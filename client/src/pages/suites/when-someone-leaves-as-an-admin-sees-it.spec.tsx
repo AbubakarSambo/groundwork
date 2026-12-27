@@ -66,7 +66,7 @@ describe('Grace, an admin', () => {
     open(GRACE, BOARD)
     const region = await screen.findByRole('region', { name: 'Tom Odhiambo leaves on 9 October' })
     expect(within(region).getByText('0 of 4 done')).toBeInTheDocument()
-    const rows = [...region.querySelectorAll('li')]
+    const rows = [...region.querySelectorAll('[role="listitem"]')]
     expect(rows.map(r => r.querySelector('b')?.textContent)).toEqual([
       'Hand over Tom’s work', 'Collect Tom’s laptop and phone', 'Remove Tom’s access on their last day' /* Changed in the privacy sweep: the name was said twice; "their" is the person's own last day, no pronoun guessed. */, 'Work out Tom’s final pay',
     ])

@@ -1,9 +1,11 @@
 import type { PrismaService } from '../prisma/prisma.service';
 import { theirSignIn, theirRosterEntry } from './a-roster-entry-and-its-sign-in';
-import { readDuties, whoHolds, type Duties } from './who-holds-each-duty';
+import { itCovers, readDuties, whoHolds, type AStandIn, type Duties } from './who-holds-each-duty';
+import type { AStandInsSuite } from './somebody-approves-in-their-place';
 import { THE_LINE_STEP, type AWorkflow } from './the-approval-steps';
 export { THE_LINE_STEP };
-import { coverToday, type Lookups } from './the-lookups';
+import { leaveToday, type Lookups } from './the-lookups';
+import { thePersonForRules } from './the-people-and-their-lines';
 import { theThresholdCrossed, THE_STEPS_BELOW_EVERY_AMOUNT, type AThreshold } from './the-spending-rules';
 
 /**
@@ -62,6 +64,8 @@ export interface ARequest {
   managerExternalId?: string | null;
   /** The team the request counts against. Leave it out, or null, and the requester's directory department is used. */
   team?: string | null;
+  /** The kind of request, so a stand-in named for some kinds only decides only those (D-095). */
+  suite?: AStandInsSuite | null;
 }
 
 /** Who may decide: one person by rule, or any admin. */
@@ -85,8 +89,8 @@ export interface Known {
   lookups?: Lookups;
   /** The day it is decided for, for who stands in for somebody away. Left out: now. */
   on?: Date;
-  /** Who is away today and who stands in, read once for this resolution when no lookups were given. */
-  cover?: Map<string, string>;
+  /** Who is away today and who stands in (on leave, and named with days), read once for this resolution when no lookups were given. */
+  cover?: { cover: Map<string, string>; named: Map<string, AStandIn> };
   /** Never hand a step to a stand-in: for a review, which is written by whoever the rule names and is not a request waiting for an answer. */
   noCover?: boolean;
 }
@@ -157,6 +161,16 @@ export async function whoDecidesFrom(prisma: PrismaService, rules: ARule[], requ
 }
 
 async function withWhoStandsIn(prisma: PrismaService, who: WhoDecides, request: ARequest, known: Known): Promise<WhoDecides> {
+  if (who.kind === 'admin' || known.noCover) return who;
+  const today = known.lookups ? known.lookups : (known.cover ??= await leaveToday(prisma, request.organizationId, known.on ?? new Date(), { duties: known.duties }));
+  /*
+   * NAMED TO APPROVE IN THEIR PLACE, WITH DAYS (Hafsah, 14 December 2026). An admin, or the person themselves, chose this stand-in for
+   * these days (who-holds-each-duty.ts AStandIn), so every step of the kinds she named that names the person is the stand-in's between those
+   * days, and nothing else is. Somebody not in the organisation, a guest or the person who asked is passed over, and the step stays put.
+   */
+  const s = today.named?.get(who.userId);
+  const named = s && itCovers(s, request.suite) ? s.standInUserId : null;
+  if (named && named !== who.userId && (await aPersonWhoMay(prisma, request, named, known))) return { kind: 'person', rule: 'named', userId: named, standingInFor: who.userId };
   /*
    * ONLY THE MANAGER'S STEP, AND ONLY TO A LEAD OR AN ADMIN. Approvers are named by rule and never by person (decision 85), so a
    * stand-in decides only a step the "manager" rule names, because "the person's manager" is who is on leave and the stand-in is
@@ -164,9 +178,8 @@ async function withWhoStandsIn(prisma: PrismaService, who: WhoDecides, request: 
    * handed over: it passes on by rule when it waits too long or the person is away, as it always did. A plain member who stands in
    * gets no right to decide, and so reads no leave balance, budget or anybody's request through it.
    */
-  if (who.kind !== 'manager' || known.noCover) return who;
-  const cover = known.lookups ? known.lookups.cover : (known.cover ??= await coverToday(prisma, request.organizationId, known.on ?? new Date()));
-  const standIn = cover.get(who.userId);
+  if (who.kind !== 'manager') return who;
+  const standIn = today.cover.get(who.userId);
   if (!standIn || standIn === who.userId) return who;
   const role = await roleIn(prisma, request.organizationId, standIn, known);
   if ((role !== 'LEAD' && role !== 'ADMIN') || !(await aPersonWhoMay(prisma, request, standIn, known))) return who;
@@ -400,13 +413,13 @@ async function isSomebodysManager(prisma: PrismaService, organizationId: string,
   return !!below;
 }
 
-/** The request's team, or else the requester's department in the staff directory. */
+/** The request's team, or else the requester's own team (the-people-and-their-lines.ts, aPersonsTeam). */
 async function theTeamOf(prisma: PrismaService, request: ARequest, known: Known = {}): Promise<string | null> {
   if (request.team?.trim()) return request.team.trim();
   if (!request.requesterUserId) return null;
+  if (known.lookups?.teamOf) return known.lookups.teamOf.get(request.requesterUserId) ?? null;
   if (known.lookups) return known.lookups.entryOf.get(request.requesterUserId)?.department?.trim() || null;
-  const me = await theirRosterEntry(prisma, request.organizationId, request.requesterUserId, { department: true });
-  return me?.department?.trim() || null;
+  return (await thePersonForRules(prisma, request.organizationId, request.requesterUserId).catch(() => null))?.team ?? null;
 }
 
 

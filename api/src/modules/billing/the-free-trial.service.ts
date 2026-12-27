@@ -124,7 +124,7 @@ export class TheFreeTrialService {
       const until = aFreeRunEndsOn(now, months);
       const written = await this.prisma.organization.updateMany({
         where: { id: organizationId, freeTrialStartedAt: null, freeUntil: null },
-        data: { ...(alsoTheRegular ? { freeTrialStartedAt: now } : {}), freeUntil: until, freePlan: plan },
+        data: { ...(alsoTheRegular ? { freeTrialStartedAt: now } : {}), freeUntil: until, freePlan: plan, whatsappFreeUntil: until },
       });
       if (!written.count) return { granted: false, why: 'it changed while we looked' };
       this.logger.log(`Anchor trial given to ${organizationId}: ${months} month(s) on ${plan}, ending ${until.toISOString().slice(0, 10)}${alsoTheRegular ? ', which is also its regular trial' : ''}.`);
@@ -211,7 +211,8 @@ export class TheFreeTrialService {
       /* Only if still untouched, so two answers at once cannot give it twice or overwrite a free run. */
       const written = await this.prisma.organization.updateMany({
         where: { id: organizationId, freeTrialStartedAt: null, freeUntil: org.freeUntil },
-        data: { freeTrialStartedAt: now, freeUntil: until, freePlan: planGiven },
+        /* WhatsApp's free period is the free run's, from the product's clock (D-18-03): one date everywhere. */
+        data: { freeTrialStartedAt: now, freeUntil: until, freePlan: planGiven, whatsappFreeUntil: until },
       });
       if (!written.count) return { granted: false, why: 'it changed while we looked' };
       this.logger.log(`Free trial given to ${organizationId}: ${trial.months} months on ${planGiven}, ending ${until.toISOString().slice(0, 10)}.`);

@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { copy } from '@/components/gw/copying-can-fail'
+import { useALinksQrCode } from '@/lib/a-links-qr-code'
 
 /*
  * "OR SHARE A LINK" (U.6, B1), in the words of docs/prototype/screens/B1-starting-a-check-in/setup.txt.
@@ -24,15 +25,9 @@ export const SHARE_A_LINK = {
 } as const
 
 export function ShareSection({ joinToken }: { joinToken: string }) {
-  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const joinUrl = `${window.location.origin}/answer?t=${joinToken}`
-
-  useEffect(() => {
-    import('qrcode').then(QRCode => {
-      QRCode.toDataURL(joinUrl, { width: 360, margin: 1 }).then(setQrDataUrl).catch(() => {})
-    }).catch(() => {})
-  }, [joinUrl])
+  const qrDataUrl = useALinksQrCode(joinUrl)
 
   async function copyLink() {
     if (await copy(joinUrl)) {
@@ -45,7 +40,7 @@ export function ShareSection({ joinToken }: { joinToken: string }) {
 
   return (
     <section aria-label={SHARE_A_LINK.heading} style={{ background: 'white', border: '1px solid var(--gw-border)', borderRadius: 10, padding: 16, marginTop: 14 }}>
-      <h3 style={{ fontSize: 14, fontWeight: 700, color: 'var(--gw-text)', margin: '0 0 3px' }}>{SHARE_A_LINK.heading}</h3>
+      <h3 style={{ fontSize: 14, fontWeight: 600, color: 'var(--gw-text)', margin: '0 0 3px' }}>{SHARE_A_LINK.heading}</h3>
       <p style={{ fontSize: 13, color: 'var(--gw-sub)', lineHeight: '20px', margin: '0 0 12px' }}>{SHARE_A_LINK.forWhom}</p>
       <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start', flexWrap: 'wrap' }}>
         {qrDataUrl && (
@@ -56,7 +51,7 @@ export function ShareSection({ joinToken }: { joinToken: string }) {
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
             <button type="button" className="gw-btn-sec" onClick={copyLink}>{copied ? SHARE_A_LINK.copied : SHARE_A_LINK.copy}</button>
             {qrDataUrl && (
-              <a href={qrDataUrl} download="check-in-qr-code.png" style={{ fontSize: 13, fontWeight: 700, color: 'var(--gw-navy)' }}>{SHARE_A_LINK.download}</a>
+              <a href={qrDataUrl} download="check-in-qr-code.png" style={{ fontSize: 13, fontWeight: 600, color: 'var(--gw-navy)' }}>{SHARE_A_LINK.download}</a>
             )}
           </div>
         </div>

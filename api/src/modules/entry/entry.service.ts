@@ -1,5 +1,7 @@
 import { theSessionANewcomerStartsIn } from '../grounds/the-session-a-person-is-on';
+import { aReadIsUnderWay } from '../conversation/the-read-is-owed';
 import { whenTheirFirstSessionOpens } from '../grounds/the-session-for-a-day';
+import { theSuitesOfferedAtTheStart } from '../assistant/the-suites-offered-at-the-start';
 import { REFERENCES_AND_RESOURCES, PEOPLE_AND_SETUP } from '../../common/the-tab-names';
 import { ABOUT_HOW_LONG } from '../../common/how-long-a-check-in-takes';
 import { notTheLeadHerself, herSetupWordsAsATurn, howSheDescribesHerself, aLineThatDescribesNothing } from './the-lead-is-you-in-her-report';
@@ -10,11 +12,13 @@ import { stripCloseMarker } from '../conversation/prompt-library';
 import { theAssessmentIn, theColumnWith } from '../conversation/the-assessment';
 import { withAQuestion as withAQuestionForTheFirstCheckIn } from '../conversation/nobody-is-left-looking-at-a-paragraph';
 import { readUntilItLands } from './a-slow-reading-does-not-hold-the-save';
+import { theTargetsInHerSetUp, keepTheTargetsGiven, theStartingPointSaid } from '../assistant/the-targets-given-at-set-up';
+import { BoardService } from '../board/board.service';
 import { theReportAsItIsKept } from './the-report-as-it-is-kept';
 import { withoutTheUserLabel } from './the-lead-is-never-the-user';
 import { tooManyPeopleFor } from './how-many-people-one-check-in-holds';
 import { tooManyForTheAnchor, THE_PEOPLE_STEP_RULES } from './the-anchor-people-step';
-import { theAddressOfAColleague, NOT_SOMEONE_HERE, colleaguesOf, type AColleague } from '../../common/colleagues';
+import { theColleaguePickedById, NOT_SOMEONE_HERE, colleaguesOf, type AColleague } from '../../common/colleagues';
 import { hashed } from '../auth/a-token-is-stored-as-its-hash';
 import { sessionClaims } from '../auth/a-session-token';
 import {
@@ -26,13 +30,12 @@ import {
 import { Injectable, Optional, Logger, BadRequestException, ForbiddenException, UnauthorizedException, NotFoundException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { GroundScenario, GroundMoment, CheckInStatus, PartyType, Cadence, TokenType, UsageEventType, Prisma } from '@prisma/client';
-import { namesWithoutPossessives } from './a-name-is-not-a-possessive';
+import { namesWithoutPossessives, theNameWithoutThePossessive } from './a-name-is-not-a-possessive';
 import { withHeadingsThatReadAsHeadings } from './a-heading-is-a-noun-phrase';
 import { splitMentions } from './a-client-is-not-a-colleague';
 import { theSetupPackFor } from './the-first-question-for-this-situation';
-import { isASecondOrganisation, GUEST_ROLE } from '../participants/joining-a-second-organisation';
-import { needsApproval, WAITING_TO_BE_LET_IN } from '../participants/nobody-joins-your-company-by-being-invited-to-a-check-in';
-import { tellTheAdminsSomebodyIsWaiting } from '../participants/somebody-is-waiting-at-the-door';
+import { WAITING_FOR_AN_ADMINS_YES } from '../participants/held-for-a-seat';
+import { theirPlaceHereOnceAdded } from '../participants/a-guest-is-a-guest-from-the-moment-they-are-added';
 import { isCovered, WHAT_COVER_READS } from '../../common/subscription';
 import { theGraceInForce } from '../billing/the-trial-grace';
 import { freeSeatLimitMessage } from '../billing/billing.service';
@@ -59,7 +62,6 @@ import { withoutWhatTheyDeclined, saysTheOppositeOfWhatItMeans, putTheMissingWor
 import { alreadyEstablished } from '../conversation/setup-already-asked-this';
 import { aNameAPersonGave, aPersonNeverReadsAnInternalName } from '../../common/no-internal-name-reaches-a-person';
 import { theBusinessTheyNamed } from './the-business-they-named';
-import { isAMadeUpWorkspaceName } from '../assistant/ask-name';
 import { VOCABULARY_RULE, OPEN_WITH_SOMETHING_THEY_DO_NOT_ALREADY_HAVE, ONE_VOICE } from '../conversation/prompt-library';
 import { PLAIN_WORDS } from '../conversation/plain-words';
 import { forHumans, whatIsNewSince, theFinishedPart } from '../presentation/outbound';
@@ -67,15 +69,14 @@ import { DEFAULT_FREE_MEMBER_LIMIT } from '../billing/pricing.service';
 import { recordRoundCompletion } from '../grounds/round-completion';
 import { screen, ASK_AGAIN, SentenceGate } from '../conversation/nothing-invented-reaches-them';
 import { SESSION_CLOSE_MARKER } from '../conversation/prompt-library';
-import { mayOpen, HOW_A_NEW_ORG_WORKS } from '../grounds/who-may-open-a-check-in';
 import { whyAJoinLinkRefuses } from '../grounds/a-ground-that-has-ended';
 import { theThingsThatCannotBeMissed } from '../conversation/the-last-thing-it-reads-is-the-thing-it-must-not-miss';
 import { whatYouAskedLastTurn } from '../conversation/you-asked-that-last-turn';
-import { knownDontAsk, whatSetupKnowsNow, type WhatSetupHasSoFar, type WhatSetupKnows } from './what-setup-knows';
+import { knownDontAsk, whatSetupKnowsNow, theKeyFactsSaid, theQuestionsSetUp, aTimeOfDay, keepTheTimeACheckInAsks, theQuestionsSheWasShown, type AQuestionSetUp, type AKeyFactSaid, type WhatSetupHasSoFar, type WhatSetupKnows } from './what-setup-knows';
 import { whatTheyAskedFor } from './what-they-asked-for-in-so-many-words';
 import { theAddressesTheyGave, withoutThePersonSettingItUp } from './the-people-the-lead-named-are-other-people';
 import { whatTheyAlreadyHave, thePeopleAlreadyHere, ENOUGH_TO_RECOGNISE_THEM } from './setup-is-not-a-stranger-to-somebody-who-is-signed-in';
-import { THE_FIRST_UPDATE_TOO, SETUP_IS_DONE, withoutTalkOfTheNextScreen } from './setup-is-the-first-check-in';
+import { THE_FIRST_UPDATE_TOO, theLastLineOfSetup } from './setup-is-the-first-check-in';
 import { HOW_SETUP_ENDS } from '../conversation/a-short-day';
 import { onboardingIsReady as theGate, whatSetupNeverGot, anAimIsOwedHere } from './a-check-in-with-no-aim-has-nothing-to-read-against';
 import { PromptsService } from '../prompts';
@@ -90,8 +91,10 @@ import type { TheLeadsReveal, ThePeopleStepRules } from './the-anchor-served-sha
 import { draftFromASetUp, type ASetUpToStartFrom } from './a-set-up-can-start-from-a-recommendation';
 import { readTheSituationAndTheKind, whatTheReadingSets } from './which-situation-this-is';
 import { keepWhatTheLeadTyped } from '../grounds/what-the-lead-said-at-set-up';
+import { aLineToKeep } from '../grounds/references-and-resources';
 import { isAReplayRatherThanASecondSetup } from './a-second-setup-is-a-second-check-in';
 import { WHAT_ONE_PERSON_BUILDS } from './what-we-call-the-thing-a-person-builds';
+import { keepTheItemsAFileLists } from '../board/the-items-a-file-lists';
 import { thisAlreadyHappened, LOOK_BACK_INSTEAD } from './this-already-happened';
 import { withoutBankDetails, withoutBankDetailsAnywhere } from '../documents/bank-details-are-never-kept';
 
@@ -195,6 +198,9 @@ const DEFAULT_SCENARIO = GroundScenario.NEW_PROJECT;
 // ONE of four uncoordinated end-detection sources (see BEHAVIOR_INVENTORY.md D / task_35534866:
 // auth closesInOtherWords (marker, or asked-to-finish plus no question), this list, entry.controller '[session complete]', client
 // SESSION_END_PATTERNS). They do NOT match - the behavior-entry-report-end tripwire surfaces it.
+/** Said when a setup another person typed is sent to be kept under this sign-in (D-024). */
+export const A_SETUP_IS_ITS_WRITERS = 'This set-up was started by somebody else on this browser, so it is not kept for you. Start your own set-up.';
+
 export const ENTRY_COMPLETION_PHRASES = [
   '[session complete]', 'here is what you shared', 'here is what you shared',
   'what you shared is saved as it is', 'cannot be verified from this account', 'your contribution is saved',
@@ -212,7 +218,7 @@ export const ENTRY_COMPLETION_PHRASES = [
  */
 export const ENTRY_SESSION_ADDENDUM = `
 # Entry session context
-This is the person's first session. They have not yet created an account.
+This is the person's first session. They have not signed up yet.
 There is no prior check-in data, no longitudinal patterns, no other-party record yet.
 Do not reference prior sessions or what anybody else said.
 Do not mention saving or payment unless the person asks.
@@ -272,9 +278,9 @@ You are Groundwork. A person has just completed their first check-in session. Ge
 Rules:
 - Begin the report with a single framing line, exactly: "This is what you said in session 1. Nobody else has checked in yet."
 - No verdicts. No judgements of any person.
-- Never name anybody else personally. Use their role, or "the others". Avoid the vocabulary of a legal dispute: this is usually a team getting a read on something, not two camps in an argument.
+- Call every person they named by the name they gave, never by their role alone ("Ada Obi", not "the finance officer"). They told you who these people are; a role in their place reads as if you did not listen. Say nothing about how anybody performs. Avoid the vocabulary of a legal dispute: this is usually a team getting a read on something, not two camps in an argument.
 - Be specific to what was actually said. Do not invent. Never introduce a timeframe, date, number, or standard the person did not state (do not write "90 days" unless they said it).
-- Address the person directly as "you" and call it "what you shared". NEVER refer to them as "this account" or "the user".
+- Address the person directly as "you" and call it "what you shared". NEVER call them "the user".
 - CRITICAL: only this person has checked in. Alignment needs more than one person and CANNOT exist yet. Do NOT use the word "Aligned" or say alignment has been "reached". The ceiling when one person has answered is "Clear" (what they said is clear). Reserve "Aligned" for when somebody else has checked in separately.
 - alignmentReached items are things this person has said clearly. Each one is "clear, waiting on everybody else" and was never agreed by both. Each title is the first line of a card. A person reads it on its own, so write it as one plain, full sentence. "The quarterly target of five hundred contracts is clear" works; "quarter" does not.
 - The alignment status reflects THIS session only. No cross-reference yet, because nobody else has checked in.
@@ -306,13 +312,11 @@ Rules:
 
 - THE READER IS THE PERSON WHO JUST DID THIS, AND THEY ARE NOT BEING MARKED. Write what is open as something to bring to the next conversation, not as a fault they left behind. Describe the thing, not what they failed to do. No open item may be phrased as an instruction to correct their own behaviour.
 - In mentionedPeople, list any person named or meaningfully referenced in the conversation who is not the person checking in. If someone was already confirmed as a participant in this check-in earlier in the conversation, still include them - the admin needs to see the full cast. Omit only truly anonymous or generic references with no name or identifiable role.
-- In suggestedParties, name any role whose independent account would materially change or strengthen this check-in's picture, but who was not mentioned by the person checking in. Typical triggers: a regulated sector with a clinical or compliance lead whose sign-off affects decisions described; a multi-layer authority structure where a board or chair sits above the mandate-giver; a finance function that controls data the person says they need. Do not suggest roles already confirmed as participants. If nothing is missing, return an empty array.
+- In suggestedParties, name any role whose own independent view would materially change or strengthen this check-in's picture, but who was not mentioned by the person checking in. Typical triggers: a regulated sector with a clinical or compliance lead whose sign-off affects decisions described; a multi-layer authority structure where a board or chair sits above the mandate-giver; a finance function that controls data the person says they need. Do not suggest roles already confirmed as participants. If nothing is missing, return an empty array.
 - Authorship backstop: scan the conversation for any language where the person describes work produced by others - "I guided", "I helped them", "we built", "I shaped", "I oversaw", "I developed with". If the authorship of any output was not explicitly anchored to a named person during the session, add an entry in areasRequiringAlignment with title "Authorship not anchored" and observation "This session contains claims about work involving others where it was not made clear who produced the output. What was shared cannot confirm who authored what."
 - Clinical trigger: if the conversation mentions clinical work, patients, protocols, regulated procedures, medical decisions, or compliance sign-off, add a suggestedParties entry for a clinical lead, compliance officer, or protocol authority if not already named as a participant.
 
-${PLAIN_WORDS}
-
-ONE THING IN THE RULES ABOVE DOES NOT APPLY HERE. They say to use people's names. This report is written before anybody else has checked in, and the rule further up says to name nobody else personally - that rule wins. Say "the others" or name the role. Everything else in the rulebook holds: full sentences, plain words, no fragments, no management words, and the reader is "you".`;
+${PLAIN_WORDS}`;
 
 const ENTRY_REPORT_SCHEMA = {
   name: 'emit_entry_report',
@@ -372,7 +376,7 @@ const ENTRY_REPORT_SCHEMA = {
               description:
                 'One plain, full sentence saying what is settled. It is the first line of a card and it is read on its own, beside others like "You and the team agreed what counts as evidence" and "Everybody who is taking part has been named", so a person who reads only this sentence should know what was settled. Never a heading and never a bare noun lifted from the conversation: a live report produced the single word "quarter", which tells the reader nothing.',
             },
-            note: { type: 'string', description: 'What is clear and agreed in this account.' },
+            note: { type: 'string', description: 'What is clear and agreed in what they said.' },
           },
           required: ['title', 'note'],
         },
@@ -436,7 +440,7 @@ export interface EntryReport {
 
 /* The eleven openers named by a card's label were never reached (only the anchor asks for an opener), and were removed with Hafsah's yes (fix list, item 7, docs/question-wording.md). Any other situation is opened by DEFAULT_OPENER. */
 
-const DEFAULT_OPENER = "Welcome to Groundwork. This is a space to build a clear, shared record of a working relationship or situation, one that captures each person's account independently and then shows you where you agree, where you differ, and what the gap is.\n\nThe best way to see how it works is to try it on something real. Tell me what is on your mind. Who is involved, and what are you trying to get right?";
+const DEFAULT_OPENER = "Welcome to Groundwork. This is a space to build a clear, shared record of a working relationship or situation, one that hears from each person on their own and then shows you where you agree, where you differ, and what the gap is.\n\nThe best way to see how it works is to try it on something real. Tell me what is on your mind. Who is involved, and what are you trying to get right?";
 
 function isLikelyQuestion(text: string): boolean {
   const t = text.trim();
@@ -598,11 +602,55 @@ export class EntryService {
     private events: EventEmitter2,
     /* The stored version of the anchor conversation's words (anchor piece 5 to 7). Optional so that every other way of building this service is unchanged. */
     @Optional() private prompts?: PromptsService,
+    /* The board's writer of a target, which the targets she gave setting it up are kept through (the-targets-given-at-set-up.ts). */
+    @Optional() private board?: BoardService,
   ) {}
 
   private anchorDoor?: TheAnchorDoor;
   private get theAnchorDoor(): TheAnchorDoor {
     return (this.anchorDoor ??= new TheAnchorDoor(this.prisma));
+  }
+
+  /** The targets she gave on /start, read from her own words and kept through the set-up's one writer. Throws when they could not be read, so it is tried again. */
+  private async keepTheTargetsSheGave(groundId: string, leadUserId: string, history: { role: string; content: string }[]): Promise<void> {
+    if (!this.board) return;
+    const rows: any[] = (await this.prisma.groundParticipant.findMany({ where: { groundId, managingOnly: false, NOT: { partyType: 'INITIATOR' as any } }, select: { id: true, email: true, nameGiven: true, user: { select: { firstName: true, lastName: true } } } })) ?? [];
+    /* The name she gave before they sign in, never their address's first part: the starting point read "for hamid" (D-349W). */
+    const people = rows.map((r) => ({ participantId: String(r.id), name: [r.user?.firstName, r.user?.lastName].filter(Boolean).join(' ').trim() || String(r.nameGiven ?? '').trim() || String(r.email ?? '').split('@')[0] })).filter((p) => p.name);
+    const words = (history ?? []).filter((t) => t.role === 'user').map((t) => String(t.content ?? ''));
+    const targets = await theTargetsInHerSetUp(this.anthropic as any, words, people, new Date());
+    if (!targets) throw new Error('the targets she gave could not be read');
+    await keepTheTargetsGiven(this.board, groundId, leadUserId, targets, people, (m) => this.logger.warn(m));
+    /* Where each stood when she set it up is the check-in's starting point, kept as written (D-340W: People and setup read "Nothing
+       recorded yet" though she gave "6 of the 25" and "about 27 hours"). Saving the set-up is her yes to it. */
+    const startingPoint = theStartingPointSaid(targets);
+    if (startingPoint.length) await Promise.resolve(this.prisma.groundBaselineEntry?.createMany?.({ data: startingPoint.map((text) => ({ groundId, text, capturedAtSession: 1 })) })).catch((e) => this.logger.warn(`The starting point could not be kept: ${e?.message ?? e}`));
+    await this.theThingsSheListedAreItsItems(groundId, words);
+  }
+
+  /**
+   * WHAT SHE LISTED TO FOLLOW IS THE CHECK-IN'S OPEN ITEMS FROM THE FIRST DAY (the 19 December demo run, F1.3: the three bills to watch were
+   * kept only as key facts, so the watchlist had no place of its own). Her words at set-up are one line of hers, read by the reader a file sent
+   * to the check-in goes through (board/the-items-a-file-lists.ts), after her targets, so a target is not kept again as an item.
+   */
+  private async theThingsSheListedAreItsItems(groundId: string, words: string[]): Promise<void> {
+    const said = words.map((w) => w.trim()).filter(Boolean).join('\n');
+    if (!said) return;
+    const lead: any = await Promise.resolve((this.prisma as any).groundParticipant?.findFirst?.({ where: { groundId, partyType: 'INITIATOR' }, select: { id: true } })).catch(() => null);
+    if (!lead?.id) return;
+    await keepTheItemsAFileLists({ id: `set-up:${groundId}`, groundId, participantId: lead.id, fileName: 'the set-up', words: said, at: new Date() });
+  }
+
+  /** Her key facts, kept by the page's own rule for one (aLineToKeep), with their ids so a later read does not keep one twice. Every save path. */
+  private async keepTheKeyFacts(groundId: string, authorUserId: string, keyFacts: { label?: string | null; fact: string }[] | undefined): Promise<{ id: string; text: string }[]> {
+    if (!keyFacts?.length) return [];
+    return this.prisma.groundContextItem.createManyAndReturn({
+      select: { id: true, text: true },
+      data: keyFacts.map((f) => {
+        const line = aLineToKeep({ kind: 'KEY_FACT', label: f.label as any, text: f.fact }, [], authorUserId);
+        return { groundId, kind: line.kind as any, text: line.text, audience: line.audience as any, source: 'LEAD', authorUserId };
+      }),
+    });
   }
 
   /** The anchor's size, said to billing and waited for (see commit). Never throws. */
@@ -771,6 +819,8 @@ export class EntryService {
      * happens to exist is read. See setup-is-not-a-stranger-to-somebody-who-is-signed-in.
      */
     askedBy?: { userId: string; organizationId: string } | null,
+    /** Called once with the reply as soon as it is written, before the reading of the conversation has finished (D-076). */
+    onReply?: (r: { reply: string; ready: boolean }) => void,
   ): Promise<{
     reply: string;
     extracted: {
@@ -791,6 +841,8 @@ export class EntryService {
       peoplePhones?: Record<string, string>;
       /** What each named person does, as the lead described them, by the name on the list. */
       peopleRoles?: Record<string, string>;
+      /** The company each named guest answers for, as said, by the name on the list (D-258A). */
+      peopleOrganisations?: Record<string, string>;
     } & TheSevenItems;
     ready: boolean;
     /** Party path only: setup can finish, but nobody has been named yet and they are told so. */
@@ -808,7 +860,7 @@ export class EntryService {
      * before it was a situation, and everything below this block is what it always was.
      */
     if (scenarioInput === ANCHOR_ENTRY_SCENARIO) {
-      if (await theAnchorScenarioIsOn(this.prisma)) return this.onboardTheAnchorLead(messages, soFar, onDelta);
+      if (await theAnchorScenarioIsOn(this.prisma)) return this.onboardTheAnchorLead(messages, soFar, onDelta, onReply);
       scenarioInput = undefined;
     }
 
@@ -867,8 +919,8 @@ Your job is to gather these things through natural conversation:
    next. Hafsah, 11 October 2026: remove it, no intro line at all. Setup now carries straight on into the lead's
    first check-in in the same conversation (decision 133), so a line announcing it is noise at best,
    and the screen does the moving on. Ask the next question and nothing else.
-   Never call what they type here an account, official or otherwise, and never tell them what this
-   does NOT count as.
+   What they type here is what they said, and nothing grander, and never tell them what this does NOT
+   count as.
 
    AND NEVER FRAME IT AS TAKING A SIDE. Somebody setting this up read that phrasing back as a
    courtroom: she was setting the context for a team, not filing a case. Side language belongs to
@@ -884,7 +936,7 @@ Your job is to gather these things through natural conversation:
    two buttons. Two reasons, and the second is the one that matters.
 
    THE OLD REASON FOR ASKING IT FIRST HAS GONE. It came first because it decided what every word
-   after it WAS - a party's words are their own account, a non-party's are context about other
+   after it WAS - a party's words are their own view of the work, a non-party's are context about other
    people. That depended on a third answer, "somebody else sets the context and you are only setting
    this up", which has been removed. Both remaining answers write their own context, so setup's words
    are the context either way and nothing about them changes with the answer.
@@ -898,14 +950,14 @@ Your job is to gather these things through natural conversation:
 
    AND IF THEY SAY THEY DO NOT WANT TO CHECK IN THEMSELVES, THAT IS A SUPPORTED SETUP. SAY SO.
    Asked live - "I do not want to check in, I want to set the context and she checks in against
-   it" - the answer came back "the system is designed for both people to give their account", which
-   is false. Running a check-in without giving an account of your own is a real option, chosen with
+   it" - the answer came back "the system is designed for both people to check in", which
+   is false. Running a check-in without checking in yourself is a real option, chosen with
    a button at the end of setup, and the product has always supported it. Telling somebody the
    product cannot do the thing it does is the worst answer available.
    Say plainly that they can do exactly that: they set the context and the other person answers
    against it, and they read what comes back. Then say the trade honestly in one line - with only
-   one account there is nothing to compare it against, so the report says what that person said
-   rather than where two accounts differ - and leave the choice with them. Do not argue for it and
+   one person checking in there is nothing to compare what they say against, so the report says what that
+   person said rather than where two people differ - and leave the choice with them. Do not argue for it and
    do not argue against it.
 
    IF SOMEBODY SAYS THEY WERE TOLD TO SET THIS UP AND DO NOT KNOW THE DETAIL, do not offer to hand it
@@ -983,7 +1035,7 @@ Your job is to gather these things through natural conversation:
    than individuals ("we work with Afrimash, Bayer and NABG"), that is a good answer to a
    different question, and you are not finished. Ask once, in one sentence, who the person
    responsible is inside them - by name if they know it, by role if they do not. A record is
-   built from accounts that individual people give; an organisation cannot check in. If they say
+   built from what individual people say; an organisation cannot check in. If they say
    they do not know yet, accept it and move on: never press twice, and never invent a name.
 5. decision: why now. It is not a question (see HOW LONG AND HOW OFTEN ARE NOT QUESTIONS above): keep it when they say it, in
    their first message or later, and never ask for it. Their first message nearly always says it already.
@@ -999,8 +1051,8 @@ Your job is to gather these things through natural conversation:
    saying so is a real answer that shapes the check-ins. What is not acceptable is not asking.
    Watched live: somebody setting quarterly OKRs for two sales managers was asked for the team's
    objectives and never for either person's, and said the questions were unproductive. They were:
-   the same lump sum, asked twice, is one fact - and the whole point is the gap between two
-   accounts of the same work.
+   the same lump sum, asked twice, is one fact - and the whole point is the gap between what two
+   people say about the same work.
 7. brief: anything specific they want the questions to focus on (optional)
 
 Rules:
@@ -1028,7 +1080,7 @@ Rules:
   opens and "check-in" IS the product's own word for it, so use it plainly. This rule used to ban
   "check-in" as well, which is why the copy came out contorted: the model had to describe the thing
   a person was doing without being allowed to name it. Say "session" for one round inside it. Avoid
-  "on record" and "your account" as nouns aimed at a person - say "saved", "what you said", or
+  "on record" aimed at a person - say "saved", "what you said", or
   "${WHAT_ONE_PERSON_BUILDS}". Never frame it as taking a position.
 - Do not use dashes of any kind. Straight quotes only.
 - Acknowledge what the person says before asking the next question.
@@ -1049,11 +1101,6 @@ Rules:
   and End session opens it too. When they want to add their team, say that in one sentence and carry on with the
   work. Never say the team can only be added later (round 6, 1 November 2026: a lead asked eleven times to add her
   team and was told "I can't add them right now").
-- If someone asks who will see this: say what is actually true, which is narrower than it used to
-  say here and is the version both invite pages already give. Nobody on their team sees the words
-  they write. Once everybody has checked in, the shared picture shows where what people said lines
-  up and where it does not, and it never quotes anybody. It used to promise that both people see
-  each other's responses at the same time. They do not, and never did.
 - If someone asks what they will get at the end: say they get a private summary for themselves, and a shared picture showing where people agree and where the conversation still needs to happen.
 - If someone seems confused about what this is: say it is a way for everybody involved to say what they are seeing, separately, so the shared picture can show where they agree and where they see it differently.
 - ASK FOR ONE THING, PLAINLY, THE WAY A COLLEAGUE WOULD. Never "I need to know". No sentence about why the
@@ -1138,11 +1185,13 @@ Rules:
      */
     /* And the kind of work, read in the same call, on every turn until one is read: "need to set quarterly goals for my 3 teams" names
        no kind, and the answer "each team hits its own revenue target, 12m in total" does. The situation already read is kept. */
-    const reading = (!scenarioInput || !soFar?.kindOfWork) && theirWords.trim().length > 12
-      ? await this.classifyIntent(theirWords, undefined, scenarioInput).catch(() => null)
-      : null;
+    const readingInFlight = (!scenarioInput || !soFar?.kindOfWork) && theirWords.trim().length > 12
+      ? this.classifyIntent(theirWords, undefined, scenarioInput).catch(() => null)
+      : Promise.resolve(null);
+    /* The reply waits for it only while the situation is not known, to ask that situation's question; reading only the kind runs beside the
+       reply (20-day run, D-076: every one of Kevin's turns waited 5 to 8 seconds for a kind his agreement never has). */
+    const reading = scenarioInput ? null : await readingInFlight;
     const scenarioForTheQuestion = scenarioInput ? scenarioInput : reading?.scenario ?? undefined;
-    const kindReadHere = reading?.kind;
     if (!scenarioInput && scenarioForTheQuestion) {
       this.logger.log(`Setup: read "${theirWords.slice(0, 60)}" as ${scenarioForTheQuestion}, asking that situation's own first question.`);
     }
@@ -1196,7 +1245,9 @@ Fields:
   value: handing the context to somebody else was removed.
   Extract it as soon as they answer, and do not infer it from how they describe the situation: a lead
   describing somebody else's problem in detail reads exactly like a party, and getting this wrong
-  changes whether their words are treated as an account or as context about other people.
+  changes whether their words are treated as their own view or as context about other people.
+- leadName: only when they said somebody else runs or leads this check-in, not them ("Thabo runs it, he should confirm first"): that
+  person's name as in peopleNamed. That person is the lead and confirms it before anybody is invited. Leave it out otherwise.
 - whoInvolved: who else is part of this
 - peopleNamed: an array with ONE ENTRY PER INDIVIDUAL PERSON, named where you have a name and described
   by their role where you do not ("Priya", "Tom", "the finance lead"). A team, a company, a client or a
@@ -1205,7 +1256,10 @@ Fields:
   and is not somebody to invite. Leave it out entirely if no individual has been identified - an empty
   list is an honest answer and is handled.
 - peoplePhones: for each person in peopleNamed whose phone number they typed, that person's name exactly as
-  in peopleNamed and the number exactly as they typed it. Only numbers they typed; leave it out if none.
+  in peopleNamed and the number exactly as they typed it. Use only numbers they typed, and leave it out if they typed none.
+- peopleOrganisations: for each person in peopleNamed who works for another company than the person writing (a client, a supplier,
+  the other side of an agreement), that person's name exactly as in peopleNamed and the company's name as they said it ("Halima,
+  contracts manager at Safi Cleaners" -> Safi Cleaners). Only a company they named; leave it out if none.
 - peopleRoles: for each person in peopleNamed whose job or part in this they described, that person's name
   exactly as in peopleNamed and what they do, in a few of their own words ("clinic manager, runs check-in at
   her clinic"). Only what they said; leave it out if they did not say.
@@ -1218,11 +1272,21 @@ Fields:
   the product inventing content and it teaches people the summary cannot be trusted.
 - goals: array of what they need from this
 - brief: anything specific to focus on or probe. Write who does what in plain words: the person setting this up is "the lead" and the assistant is "Groundwork". Their "you" or "yourself" means Groundwork: "follow up with him yourself, not through me" is "Groundwork follows up with Ibrahim about missing months, not the lead."
-- cadence: how often they check in, IF they said. One of "DAILY", "WEEKLY", "FORTNIGHTLY", "MONTHLY", "ONE_TIME". Map their own words: "daily", "every day", "every working day" or "each day" -> DAILY; "weekly" or "every week" -> WEEKLY; "every two weeks", "fortnightly", "every other week" -> FORTNIGHTLY; "monthly" or "once a month" -> MONTHLY; "just once", "a single check-in" -> ONE_TIME. Only words about how often THIS CHECK-IN happens count: "I own the weekly review" or "our monthly target" names another meeting or a number, not the check-in's rhythm, and never changes a rhythm they already gave. Omit it entirely if they did not say.
+- cadence: how often they check in, IF they said. One of "DAILY", "WEEKLY", "FORTNIGHTLY", "MONTHLY", "ONE_TIME". Map their own words: "daily", "every day", "every working day" or "each day" -> DAILY; "weekly" or "every week" -> WEEKLY; "every two weeks", "fortnightly", "every other week" -> FORTNIGHTLY; "monthly" or "once a month" -> MONTHLY; "just once", "one time only", "a single check-in" -> ONE_TIME. Only words about how often THIS CHECK-IN happens count: "I own the weekly review", "our monthly target" or "delivery every two weeks" in an agreement names another meeting, a number or a term of what they are checking on, not the check-in's rhythm, and never changes a rhythm they already gave. When they correct the rhythm, the last thing they said about the check-in itself stands. Omit it entirely if they did not say.
+- opensAt: the time of day the check-in asks its question, as HH:MM on a 24-hour clock, IF they named a time ("at 7:30" -> "07:30", "at 2 in the afternoon" -> "14:00"). A part of the day alone, such as "every weekday morning", is not a time: omit it, and the question goes at 8 in the morning. When they correct the time, the last one they said stands.
+- anchorDay: the one weekday the check-in happens on, when they named one in any words ("a Monday pulse", "every Friday", "on
+  Wednesdays"): 0 is Sunday and 6 is Saturday. Omit it when they named no day.
 - cadenceDays: ONLY when they said the check-in happens more than once a week on days they named ("twice a week, on Monday and Thursday", "Mondays and Thursdays"): those weekdays as numbers, 0 is Sunday and 6 is Saturday, with cadence "WEEKLY". Omit it for once a week, or when they named no days.
 - runsUntilEnded: true ONLY if they said it runs until they end it themselves ("when I end it", "until I stop it", "no end date"). Then leave timelineDays out.
 - timelineDays: how long the whole period runs, in days, IF they said. "90 days" or "three months" -> 90; "60 days" -> 60; "a quarter" -> 90; "two weeks" -> 14; "three weeks" -> 21; "a month" -> 30. Omit if they did not say. A goal or milestone inside the period is not its length: "by day 30 he should know the routes", "in his first month he shadows Ada" or "settled in within two weeks" say what should be true by then, not when the check-in ends, so they give no timelineDays.
 - endsOn: the day the whole period ends, as YYYY-MM-DD, IF they named when it ends rather than how long it runs: "200 traders trained by March" -> the last day of March, "until 30 December" -> that day. A milestone inside it ("by day 30") is not when it ends. Omit if they did not say.
+- questions: the questions the check-in will ask its people, word for word. Take each one the assistant said back in quotation marks.
+  Take each one the lead gave to be asked word for word, exactly as she wrote it. A question she asked for is a question, never a note
+  on how the team works.
+  Each has who ("everyone", or one name exactly as in peopleNamed when it is for that person only) and question, the sentence as said.
+  At most five, and each one once. When the lead changed one, give the new wording; when they dropped one, leave it out. Never draft a
+  question nobody said: leave this out until the lead or the assistant has said one.
+- keyFacts: what the check-in is about that everybody on it should know, as they gave it: the terms of an agreement, a price, a level of service, an amount, a limit, a date that matters, a place, a number the work is held to. Each has a label, a few words saying what it is about ("Uptime", "Price", "Support"), and a fact, one full sentence in their own figures and words ("Nimbus Hosting promises 99.9% uptime each month, with a credit of 10% of the monthly fee for each hour below that."). At most three: put related terms in one fact, so that nothing they gave is left out. Never something about a person, never how often the check-in runs, how long it runs, who is in it or its name. Omit it if they gave none.
 
 Only include a field if it has been clearly communicated. Omit fields that are still unknown.
 Never guess a cadence or a duration. Somebody who did not mention how often, or for how long,
@@ -1248,7 +1312,7 @@ from finishing at all.`;
              ABOUT IN HER WORDS (Msingi round 3, M10): Baraka described "the new stock system, four depots" and "depot spend", and the screen
              named them "Operations updates" and "Get updates from your team", a word list's and a situation's titles. The reading names it,
              as the set-up by talking does (a-check-in-set-up-by-talking, theNameFor), so every door names a check-in the same way. */
-          name: { type: 'string', description: 'The check-in\'s name. The name the person setting this up gave it, in their own words, however they said it ("call it X", "the check-in is called X", "name it X"). Where they gave none, what they want updates on or to track, in a few of their own words, as a short name with a capital letter (for example "The AI project" or "Deals, payments and visits"). Just the name, never the schedule. Never the situation\'s title, a general phrase that would fit any team ("Team updates"), a person, something said about a person, or the organisation. Leave it out until they have said what it is about.' },
+          name: { type: 'string', description: 'The check-in\'s name. The name the person setting this up gave it, in their own words, however they said it ("call it X", "the check-in is called X", "name it X", or a name written first, before the rest of their message). Keep it exactly as they wrote it, every word, letter, number and code in it ("D2W2 Namanga line", never "Namanga line"). Where they gave none, what they want updates on or to track, in a few of their own words, as a short name with a capital letter (for example "The AI project" or "Deals, payments and visits"). Just the name, never the schedule. Never the situation\'s title, a general phrase that would fit any team ("Team updates"), a person, something said about a person, or the organisation. Leave it out until they have said what it is about.' },
           /**
            * STRUCTURED, NOT INFERRED. It used to live only inside the prose for whoInvolved, so the
            * person's own role was read out of a sentence about other people - and the instruction to
@@ -1256,6 +1320,10 @@ from finishing at all.`;
            * does not; an instruction is a request.
            */
           yourRole: { type: 'string', enum: ['a_party', 'setting_up_for_others'] },
+          /* WHO RUNS IT, WHEN THAT IS SOMEBODY ELSE (20-day run day 02, D-190). Baraka said "Thabo runs it, not me. He should look it over and
+             confirm before anyone is asked", and the save made Baraka the lead and invited Thabo as a participant. The reading names the lead;
+             the save hands it to the one path for that (createForLead), which waits for the lead to confirm before anybody is invited. */
+          leadName: { type: 'string', description: 'Only when the person setting this up said that somebody else runs or leads this check-in, not them: that person\'s name, exactly as it appears in peopleNamed. Leave it out when they run it themselves or did not say.' },
           whoInvolved: { type: 'string' },
           /**
            * THE PEOPLE, COUNTABLE. `whoInvolved` is a free string, so ANY string satisfies it -
@@ -1273,7 +1341,9 @@ from finishing at all.`;
              team is added with their numbers). The model reads whose number is whose; only a number they typed is kept. */
           peoplePhones: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, phone: { type: 'string' } }, required: ['name', 'phone'] } },
           /* What each named person does, as the lead described it (round 7, the clinic: four roles said in setup, each set again by hand). */
-          peopleRoles: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, role: { type: 'string' } }, required: ['name', 'role'] } },
+          /* Only a role said about that person (D-197): "my country managers" said in passing made two freight planners "country manager". */
+          peopleOrganisations: { type: 'array', description: 'Only a company the person setting this up named for a named person from another company, never a guess.', items: { type: 'object', properties: { name: { type: 'string' }, organisation: { type: 'string' } }, required: ['name', 'organisation'] } },
+          peopleRoles: { type: 'array', description: 'Only what the person setting this up said a named person does, about that person. Never a word said loosely about a group ("my country managers"), and never a guess.', items: { type: 'object', properties: { name: { type: 'string' }, role: { type: 'string' } }, required: ['name', 'role'] } },
           decision: { type: 'string' },
           goals: { type: 'array', items: { type: 'string' } },
           brief: { type: 'string' },
@@ -1286,7 +1356,15 @@ from finishing at all.`;
           timelineDays: { type: 'number', description: 'How long the whole period runs, in days, only if they said its length. Never a milestone inside it.' },
           endsOn: { type: 'string', description: 'The day the whole period ends, YYYY-MM-DD, only if they named when it ends.' },
           cadenceDays: { type: 'array', items: { type: 'integer', minimum: 0, maximum: 6 } },
+          /* The weekday she named, read rather than matched (D-223): "a Monday pulse" passed the word matcher and was saved on today's weekday. */
+          anchorDay: { type: 'integer', minimum: 0, maximum: 6 },
+          /* The time of day it asks, when they named one (the 19 December demo recording, F1.2): kept on the check-in as Ground.opensAt; none is 8 in the morning. */
+          opensAt: { type: 'string' },
           runsUntilEnded: { type: 'boolean' },
+          /* What the lead said the check-in is about, kept as its key facts and said back on the save panel (20-day run, D-073). */
+          keyFacts: { type: 'array', items: { type: 'object', properties: { label: { type: 'string' }, fact: { type: 'string' } }, required: ['label', 'fact'] } },
+          /* The questions it will ask, word for word, for the lead to keep, change or drop (row 02.05). */
+          questions: { type: 'array', items: { type: 'object', properties: { who: { type: 'string' }, question: { type: 'string' } }, required: ['who', 'question'] } },
         },
         /**
          * MODE REQUIRED, AND THIS IS WHY THE SETUP USED TO DEAD-END.
@@ -1306,19 +1384,48 @@ from finishing at all.`;
       },
     };
 
-    let extracted: { mode?: string; name?: string; initial?: string; whoInvolved?: string; peopleNamed?: string[]; decision?: string; goals?: string[]; brief?: string; cadence?: string; cadenceDays?: number[]; timelineDays?: number; endsOn?: string; runsUntilEnded?: boolean; yourRole?: string } = {};
+    let extracted: { mode?: string; name?: string; initial?: string; whoInvolved?: string; peopleNamed?: string[]; decision?: string; goals?: string[]; brief?: string; cadence?: string; cadenceDays?: number[]; timelineDays?: number; endsOn?: string; runsUntilEnded?: boolean; yourRole?: string; leadName?: string; anchorDay?: number; opensAt?: string; keyFacts?: AKeyFactSaid[]; questions?: AQuestionSetUp[] } = {};
     /* Kept out of the try so a failed reply still fails the turn; a failed extraction is logged below. */
     const extractionInFlight: Promise<typeof extracted | null | Error> = (async () =>
       this.anthropic.extract<typeof extracted>(
-        peopleHereForTheReading ? `${EXTRACT_SYSTEM}\n\n${peopleHereForTheReading}\nFor peopleNamed: when they mean people on this list, give each one by the name shown.` : EXTRACT_SYSTEM,
+        (peopleHereForTheReading ? `${EXTRACT_SYSTEM}\n\n${peopleHereForTheReading}\nFor peopleNamed: when they mean people on this list, give each one by the name shown.` : EXTRACT_SYSTEM)
+          /* The questions already drafted stay word for word unless the lead changed them, so the ones she reads are the ones kept. */
+          + (soFar?.questions?.length ? `\n\nTHE QUESTIONS DRAFTED SO FAR, word for word. Give them back unchanged unless the lead changed, dropped or added one:\n${soFar.questions.map((q) => `- who: ${q.who}; question: ${q.question}`).join('\n')}` : ''),
         messages, EXTRACT_TOOL, { fast: true }))()
       .catch((err: Error) => err);
     const { reply: firstReply, closed: theModelFinished } = await replyInFlight;
+    /*
+     * READY IS THE MODEL'S CLOSE, READ ONCE (HOW_SETUP_ENDS): it read back what it set up, the lead said it is right or that she wants
+     * to move on, and it closed. A word list that guessed "it has stopped asking" from two replies without a question mark is gone: the
+     * close was lost before it reached here (see guardedReplyWithClose), which is what the guess was covering for. End session stays on
+     * screen the whole time.
+     */
+    const ready = theModelFinished;
+    /*
+     * Whichever way setup ended, its last line is the product's, about what is sent next: the invitations go when she says, which the
+     * model is never asked to word (rule 4: what is sent is said the same way every time).
+     */
+    const mayOpen = ready && askedBy?.userId ? await Promise.resolve().then(() => this.grounds.mayOpenHere(askedBy.organizationId, askedBy.userId)).catch(() => null) : null;
+    const waits = !!mayOpen && mayOpen.may && mayOpen.waits;
+    const lastLine = theLastLineOfSetup(waits, soFar?.leadName);
+    const out = ready && !firstReply.includes(lastLine) ? `${firstReply.trim()}\n\n${lastLine}` : firstReply;
+    /*
+     * THE REPLY GOES OUT WHEN IT IS WRITTEN, NOT WHEN THE READING IS (20-day run, D-076). Kevin read the question and the answer box stayed
+     * shut for 45 seconds with nothing shown as running: the reading of the conversation, which runs beside the reply, had hung until its
+     * own clock gave up. The reply, and whether it closed setup, are known here; the panel's reading follows in `done`.
+     */
+    onReply?.({ reply: out, ready });
     try {
       const result = await extractionInFlight;
       if (result instanceof Error) throw result;
       /* The lead is "you", never "the user" (B-013). See the-lead-is-never-the-user. */
       if (result) extracted = withoutTheUserLabel(result);
+      if (extracted.keyFacts) extracted.keyFacts = theKeyFactsSaid(extracted.keyFacts);
+      if (extracted.opensAt !== undefined) extracted.opensAt = aTimeOfDay(extracted.opensAt) ?? undefined;
+      /* A name is who somebody is, never "Thabo's" from "Thabo's team": the say-back read "for Thabo's to run" (D-248W). */
+      if (extracted.leadName) extracted.leadName = theNameWithoutThePossessive(extracted.leadName);
+      if (extracted.peopleNamed) extracted.peopleNamed = extracted.peopleNamed.map(theNameWithoutThePossessive);
+      if (extracted.questions) extracted.questions = theQuestionsSetUp(extracted.questions).map((q) => ({ ...q, who: theNameWithoutThePossessive(q.who) }));
     } catch { /* extraction is best-effort */ }
 
     /*
@@ -1328,7 +1435,9 @@ from finishing at all.`;
      */
     {
       const said = whatTheyAskedFor(messages.filter((m) => m.role === 'user').map((m) => m.content));
-      if (said.cadence) extracted.cadence = said.cadence;
+      /* The rhythm is the reading's, which understands a correction ("one time only; the delivery every two weeks is part of the
+         agreement, not how often we check in"); the words here fill it only when the reading heard none (20-day run, D-039). */
+      if (said.cadence && !extracted.cadence) extracted.cadence = said.cadence;
       if (said.timelineDays && extracted.runsUntilEnded !== true) extracted.timelineDays = said.timelineDays;
       /* The people they named are other people (never the one setting it up), and an address typed beside a name stays with it (F-6). */
       if (extracted.peopleNamed?.length) {
@@ -1355,16 +1464,16 @@ from finishing at all.`;
           if (who && role) theirRoles[who] = role;
         }
         if (Object.keys(theirRoles).length) (extracted as any).peopleRoles = theirRoles; else delete (extracted as any).peopleRoles;
+        /* And the company a guest answers for, for somebody on the list only: it is written on their place in the check-in (D-258A). */
+        const theirCompanies: Record<string, string> = {};
+        for (const x of ((extracted as any).peopleOrganisations ?? []) as { name?: string; organisation?: string }[]) {
+          const who = extracted.peopleNamed.find((p) => p.trim().toLowerCase() === String(x.name ?? '').trim().toLowerCase());
+          const company = String(x.organisation ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+          if (who && company) theirCompanies[who] = company;
+        }
+        if (Object.keys(theirCompanies).length) (extracted as any).peopleOrganisations = theirCompanies; else delete (extracted as any).peopleOrganisations;
       }
     }
-    /*
-     * READY IS THE MODEL'S CLOSE, READ ONCE (HOW_SETUP_ENDS): it read back what it set up, the lead said it is right or that she wants
-     * to move on, and it closed. A word list that guessed "it has stopped asking" from two replies without a question mark is gone: the
-     * close was lost before it reached here (see guardedReplyWithClose), which is what the guess was covering for. End session stays on
-     * screen the whole time.
-     */
-    const reply = firstReply;
-    const ready = theModelFinished;
     const forThisSituation = scenarioForTheQuestion ?? scenarioInput ?? undefined;
     if (ready && !theGate(extracted, forThisSituation)) {
       this.logger.warn(`Setup finished without ${whatSetupNeverGot(extracted, forThisSituation).join(', ')}.`);
@@ -1394,18 +1503,11 @@ from finishing at all.`;
      * field they invent, which is the whole history of "My team".
      */
 
-    let out = reply;
-
-    /* Nobody reads the word "account" for what somebody says (user journeys, F-6): where the reply still says it, it says who checks in. */
-    out = out
-      .replace(/\bwho (?:gives|should give|will give) (?:the |their |your )?accounts?\b/gi, 'whether you will check in too')
-      .replace(/\bwho (?:gives|should give|will give) (?:an? )?account\b/gi, 'whether you will check in too');
-    /* Whichever way setup ended, its last line says what was set up and what happens next. */
-    if (ready && !out.includes(SETUP_IS_DONE)) out = `${withoutTalkOfTheNextScreen(out).trim()}\n\n${SETUP_IS_DONE}`;
     /*
      * WHAT SETUP KNOWS NOW, THE ONE READING (what-setup-knows): what it knew before this turn with what this turn read, including the
      * kind of check-in it read from their first message. The panel shows it as it is and the screen hands it back with the next message.
      */
+    const kindReadHere = (await readingInFlight)?.kind;
     const known = whatSetupKnowsNow(soFar, { ...(extracted as Partial<WhatSetupKnows>), ...(forThisSituation ? { classifiedScenario: forThisSituation } : {}), ...(kindReadHere ? { kindOfWork: kindReadHere } : {}) });
     return { reply: out, extracted: known, ready, needsPeople: !known.peopleNamed?.length };
   }
@@ -1416,7 +1518,7 @@ from finishing at all.`;
    * second question never repeats the opening one, and what the screen reads back is the seven things in the lead's own words.
    * The read runs first here, because a turn that learns the last of the seven has to close rather than ask one more thing.
    */
-  private async onboardTheAnchorLead(messages: ChatTurn[], soFar: WhatSetupHasSoFar | null | undefined, onDelta?: (text: string) => void) {
+  private async onboardTheAnchorLead(messages: ChatTurn[], soFar: WhatSetupHasSoFar | null | undefined, onDelta?: (text: string) => void, onReply?: (r: { reply: string; ready: boolean }) => void) {
     const read = await this.anthropic
       .extract<TheSevenItems & { peopleNamed?: string[]; initial?: string }>(THE_EXTRACTION_SYSTEM, messages, THE_EXTRACTION_TOOL, { fast: true })
       .catch((err: Error) => { this.logger.warn(`The anchor read failed this turn: ${err?.message}`); return null; });
@@ -1437,6 +1539,7 @@ from finishing at all.`;
     ].filter(Boolean).join('\n\n---\n\n');
     const reply = await this.guardedReply(system, messages, onDelta);
     const ready = closes && !reply.includes('?');
+    onReply?.({ reply, ready });
     return {
       reply,
       extracted: { ...theReadTheScreenAlreadyKnows(heard, { initial: read?.initial, peopleNamed }), ...heard },
@@ -1490,13 +1593,14 @@ from finishing at all.`;
      */
     const anchor = await theAnchorGuidance(() => theAnchorScenarioIsOn(this.prisma), this.prompts, scenario, messages);
     const entrySystem = `${buildEntrySystemPrompt(mapped, aNameAPersonGave(groundLabel) ?? '', PartyType.INITIATOR, undefined, peopleNamed, anchor?.text)}\n\n---\n\n${theThingsThatCannotBeMissed()}${anchor ? `\n\n---\n\n${anchor.last}` : ''}`;
-    const out = await this.guardedReplyWithClose(
+    const guarded = await this.guardedReplyWithClose(
       entrySystem,
       messages,
       onDelta,
       /* Theirs: the people they named, what they called it, and everything they typed in setup. */
       [...(peopleNamed ?? []), groundLabel ?? '', ...(alreadySaid ?? [])],
     );
+    const out = this.endedByThem(guarded, messages);
     return anchor ? { ...out, promptVersionId: anchor.promptVersionId } : out;
   }
 
@@ -1532,6 +1636,19 @@ from finishing at all.`;
    * text reaches a person, so the fact has to travel beside the reply - never on the service, which is
    * one instance serving every concurrent visitor to a public route.
    */
+  /**
+   * Saying they are done ends their own check-in, because that is the person ending the conversation, like End session, and it ends on
+   * the check-in's close. Only on their check-in (chat): setup is ended by the model reading her (HOW_SETUP_ENDS) and closes on the
+   * product's one last line, so "That's all, no targets." is what she wants asked, never "That's all for today. Below is what I wrote
+   * down" stacked on the set-up's own close with nothing below it (D-341W).
+   */
+  private endedByThem(guarded: { reply: string; closed: boolean }, messages: ChatTurn[]): { reply: string; closed: boolean } {
+    const theirLast = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
+    if (!theirLast || !(askedToFinish([theirLast]) || isTheWordFinish(theirLast))) return guarded;
+    this.logger.log('entry chat: they said they are done; the conversation closes.');
+    return { reply: endingOnTheClose(withoutTheGoodbyeOrTheirLeaving(guarded.reply, theirLast), 'web'), closed: true };
+  }
+
   private async guardedReplyWithClose(
     system: string,
     messages: ChatTurn[],
@@ -1591,13 +1708,8 @@ from finishing at all.`;
      * NO WORD MATCHERS AFTER THE FACT (fix plan, group 5). Six checks read each reply for a repeat, a question asked again, their words
      * said back, a job question, a verdict or an essay, and cut sentences out or only logged it. They are gone from this path: setup is
      * told what it knows (what-setup-knows) and asks only what that does not answer, and the model reads what the person means.
-     * Saying they are done still ends it, because that is the person ending the conversation, like End session.
+     * Saying they are done ends their own check-in (chat, above); setup is ended by the model and End session.
      */
-    const theirLast = personSaid[personSaid.length - 1] ?? '';
-    if (theirLast && (askedToFinish([theirLast]) || isTheWordFinish(theirLast))) {
-      this.logger.log('entry chat: they said they are done; the conversation closes.');
-      return { reply: endingOnTheClose(forHumans(withoutTheGoodbyeOrTheirLeaving(restored, theirLast)), 'web'), closed: true };
-    }
     return { reply: forHumans(restored), closed };
   }
 
@@ -1815,19 +1927,31 @@ from finishing at all.`;
     const out: (T & { email: string })[] = [];
     for (const c of contributors) {
       if (!c.colleagueId) { out.push(c as T & { email: string }); continue; }
-      const address = await theAddressOfAColleague(this.prisma as any, organizationId, c.colleagueId);
-      if (!address) throw new BadRequestException(NOT_SOMEONE_HERE);
+      /* Their address and their name: the name is how the set-up's reading names the lead (D-190: Wairimu, picked from the list, was
+         not found as the lead because a colleague came with no name, and was invited as a participant). */
+      const picked = await theColleaguePickedById(this.prisma as any, organizationId, c.colleagueId);
+      if (!picked) throw new BadRequestException(NOT_SOMEONE_HERE);
       const { colleagueId: _picked, ...rest } = c;
-      out.push({ ...(rest as T), email: address });
+      out.push({ ...(rest as T), email: picked.email, ...((rest as any).displayName || !picked.name ? {} : { displayName: picked.name }) });
     }
     return out;
   }
 
   /** Saves the setup as a check-in; once it is one, it is no longer kept as a setup waiting to be finished, on any device. */
-  async commit(organizationId: string, initiatorId: string, dto: Parameters<EntryService['commitTheSetup']>[2]): ReturnType<EntryService['commitTheSetup']> {
+  async commit(organizationId: string, initiatorId: string, dto: Parameters<EntryService['commitTheSetup']>[2]): Promise<Awaited<ReturnType<EntryService['commitTheSetup']>> & { suitesOffer?: string }> {
     const made = await this.commitTheSetup(organizationId, initiatorId, dto);
     await this.keepTheUnfinishedSetup(initiatorId, null).catch(() => undefined);
-    return made;
+    /* The end of the setup chat is the start: an admin is offered the suites, once, and their answer is read in Ask (the-suites-offered-at-the-start.ts). */
+    const suitesOffer = (made as any)?.groundId ? await this.theSuitesOffered(organizationId, initiatorId).catch(() => null) : null;
+    return suitesOffer ? { ...made, suitesOffer } : made;
+  }
+
+  /** The suites offered to this admin at the end of the setup chat, parked under the key their Ask uses; null when they are not offered them now. */
+  private async theSuitesOffered(organizationId: string, userId: string): Promise<string | null> {
+    /* Their Ask entry, or the key Ask makes one under on their first question (ask.service.ts, whoIsAsking). */
+    const mine = await this.prisma.person.findFirst({ where: { organizationId, active: true, linkedUserId: userId }, select: { externalId: true } }).catch(() => null);
+    const extract = typeof (this.anthropic as any)?.extract === 'function' ? (...a: any[]) => (this.anthropic as any).extract(...a) : undefined;
+    return theSuitesOfferedAtTheStart(this.prisma as any, extract, { organizationId, userId, who: mine?.externalId ?? userId });
   }
 
   private async commitTheSetup(
@@ -1865,10 +1989,16 @@ from finishing at all.`;
       /** Documents attached during the anonymous chat, kept as real records. */
       documents?: { fileName: string; content: string; mimeType?: string }[];
       report?: EntryReport | null;
+      /** What the lead said the check-in is about, as the save panel said it back: its key facts (D-073). */
+      keyFacts?: AKeyFactSaid[];
+      /** The questions the check-in will ask, as setup said them back and the lead kept them (row 02.05). */
+      questions?: AQuestionSetUp[];
+      /** The time of day it asks, as the set-up reading heard it (HH:MM); none is 8 in the morning. */
+      opensAt?: string;
       /** The setter's own part in this, from the report's yourRole or typed by them. */
       roleAsDescribed?: string;
       /** `colleagueId` instead of `email` for a colleague picked from the list (U.4); resolved in commitInner. */
-      contributors: { email: string; colleagueId?: string; context?: string; displayName?: string; phone?: string; inviteToken?: string; note?: string }[];
+      contributors: { email: string; colleagueId?: string; context?: string; displayName?: string; phone?: string; inviteToken?: string; note?: string; runsIt?: boolean; organisation?: string }[];
     },
   ): Promise<{ groundId: string; joinToken: string | null; contributors: { email: string; devUrl?: string; waiting?: boolean }[]; failedInvites: string[]; whyInvitesFailed?: { email: string; because: string }[]; numbersNotKept?: { email: string; because: string }[] }> {
     /* Decision 35: a bank or card number typed here is hidden before it is kept or read by a model. See documents/bank-details-are-never-kept. */
@@ -2076,14 +2206,33 @@ from finishing at all.`;
     throw new BadRequestException({ message: 'COMMIT_IN_PROGRESS', code: 'COMMIT_IN_PROGRESS' });
   }
 
-  /** The organisation takes the business she named, when its name is still one Groundwork made up. */
-  private async renameAMadeUpWorkspaceFromTheirWords(organizationId: string, theirWords: string[], peopleNamed: string[]): Promise<void> {
-    const named = theBusinessTheyNamed(theirWords, peopleNamed);
-    if (!named) return;
-    const org = await Promise.resolve(this.prisma.organization?.findUnique?.({ where: { id: organizationId }, select: { name: true } })).catch(() => null);
-    if (!org || !isAMadeUpWorkspaceName(org.name)) return;
-    await this.prisma.organization.update({ where: { id: organizationId }, data: { name: named } });
-    this.logger.log(`Named the organisation from what its admin said in setup, in place of "${org.name}".`);
+  /**
+   * THE ORGANISATION'S NAME IS AN ADMIN'S TO GIVE (20-day run, D-015).
+   *
+   * Chausiku joined Tausi Pottery by its email domain, as "Takes part". Her sign-up form had filled in "Tausipottery" from her
+   * address, the payload kept it, and the moment her first check-in was saved this wrote it over Tausi Pottery for the whole
+   * company. A name typed or suggested at sign-up belongs only to an organisation that person creates, and only an admin names
+   * one, so a setup by anybody else never touches the name. For an admin it is written when they typed one that differs (a name
+   * only suggested from their address is not theirs), or, when the name is still one Groundwork made up (`nameMadeUp`), from the
+   * business they named in the conversation. Either way a person gave it, so nobody asks for the real one again (D-008).
+   */
+  private async anAdminNamesTheOrganisation(
+    organizationId: string,
+    dto: { orgName?: string; leadsOwnWords?: unknown[]; history?: { role: string; content: string }[]; contributors?: { displayName?: string }[] },
+  ): Promise<void> {
+    const org = await Promise.resolve(this.prisma.organization?.findUnique?.({ where: { id: organizationId }, select: { name: true, nameMadeUp: true } })).catch(() => null);
+    if (!org) return;
+    const typed = (dto as { orgNameSuggested?: boolean }).orgNameSuggested === true ? '' : (dto.orgName ?? '').trim();
+    /* Naomi left the box empty and wrote "I run Ridge Bakery in Eldoret"; every page then said "Naomi's workspace". */
+    const named = typed || (org.nameMadeUp
+      ? theBusinessTheyNamed([
+        ...(dto.leadsOwnWords ?? []).filter((t): t is string => typeof t === 'string'),
+        ...(dto.history ?? []).filter((t) => t?.role === 'user').map((t) => t.content),
+      ], (dto.contributors ?? []).map((c) => c.displayName ?? '').filter(Boolean))
+      : null);
+    if (!named || named === org.name) return;
+    await this.prisma.organization.update({ where: { id: organizationId }, data: { name: named, nameMadeUp: false } });
+    this.logger.log(`An admin named the organisation in setup, in place of "${org.name}".`);
   }
 
   private async commitInner(
@@ -2098,6 +2247,10 @@ from finishing at all.`;
        door every save passes, and given its shape by the server (`the-report-as-it-is-kept.ts`). */
     const sent = dto as typeof dto & { reportSummary?: unknown };
     dto = { ...dto, contributors: await this.withColleaguesAddressed(organizationId, (dto.contributors ?? []) as any[]), report: dto.report ?? theReportAsItIsKept(sent.reportSummary) ?? null };
+    /* THE LEAD THE SET-UP NAMED IS THE LEAD (D-190), BY WHO THEY ARE, NEVER BY A NAME. The page marks the one person the set-up's reading
+       says runs it; they are taken out of the people and set up as the lead (createForLead, below), and nobody is invited before they confirm. */
+    const theLead = !dto.lead ? dto.contributors.find((c) => c.runsIt === true) : undefined;
+    if (theLead) dto = { ...dto, lead: { email: theLead.email, name: theLead.displayName }, contributors: dto.contributors.filter((c) => c !== theLead) };
     /*
      * NOTHING USABLE FROM ANY SOURCE, AND THERE ARE THREE OF THEM NOW.
      *
@@ -2116,30 +2269,9 @@ from finishing at all.`;
       throw new BadRequestException({ message: 'NO_ENTRY_SESSION', code: 'NO_ENTRY_SESSION' });
     }
 
-    /*
-     * MAY THIS PERSON OPEN A CHECK-IN HERE AT ALL.
-     *
-     * Asked once, at the top, because this method has two ways out - one that opens a check-in for
-     * the person themselves and one that hands it to a lead - and both create a check-in in an
-     * organisation that may have said who is allowed to.
-     *
-     * `POST /entry/commit` is authenticated, and anybody signed in can walk the entry chat: an
-     * admin, a lead, or somebody who takes part in other people's check-ins. Without this, the
-     * entry chat was the way round the setting - refused at the create page, allowed here.
-     *
-     * A BRAND NEW SIGN-UP IS UNAFFECTED. They are the admin of the organisation just made for them,
-     * and an admin is subject to neither setting.
-     */
+    /* Whether this person may open a check-in here, and whether it waits for an admin, is the one rule grounds.create and createForLead ask
+       (mayOpenHere); this door does not keep its own copy. The role is read once, for naming the organisation and for create. */
     const role = await this.roleOf(initiatorId);
-    const org = await this.prisma.organization.findUnique({
-      where: { id: organizationId },
-      select: { whoMayOpenCheckIns: true, checkInsNeedApproval: true },
-    });
-    const answer = mayOpen({ role }, {
-      whoMayOpen: (org?.whoMayOpenCheckIns as 'NAMED_LEADS' | 'EVERYONE') ?? HOW_A_NEW_ORG_WORKS.whoMayOpen,
-      needsApproval: org?.checkInsNeedApproval ?? HOW_A_NEW_ORG_WORKS.needsApproval,
-    });
-    if (!answer.may) throw new ForbiddenException(answer.because);
 
     const label = (dto.groundLabel ?? '').trim() || 'My first ground';
     const scenario = await theSituationForThisDoor(this.prisma, dto.scenario);
@@ -2154,20 +2286,8 @@ from finishing at all.`;
       if (tooManyForThisOne) throw new BadRequestException(tooManyForThisOne);
     }
 
-    // Update org name if the admin filled it in.
-    if (dto.orgName?.trim()) {
-      await this.prisma.organization.update({
-        where: { id: organizationId },
-        data: { name: dto.orgName.trim() },
-      });
-    } else {
-      /* Naomi left the box empty and wrote "I run Ridge Bakery in Eldoret"; every page then said "Naomi's
-         workspace". Only a name Groundwork made up is replaced, never one somebody gave. */
-      await this.renameAMadeUpWorkspaceFromTheirWords(organizationId, [
-        ...(dto.leadsOwnWords ?? []).filter((t) => typeof t === 'string'),
-        ...(dto.history ?? []).filter((t) => t?.role === 'user').map((t) => t.content),
-      ], (dto.contributors ?? []).map((c) => c.displayName ?? '').filter(Boolean));
-    }
+    /* Only an admin names the organisation (D-015); see anAdminNamesTheOrganisation. */
+    if (role === 'ADMIN') await this.anAdminNamesTheOrganisation(organizationId, dto);
 
     // Create the ground. This also creates session 1 check-in (NOT_STARTED) and
     // the initiator participant in one transaction.
@@ -2203,6 +2323,8 @@ from finishing at all.`;
     // LeadContextNote (participantId null = about the ground).
     if (dto.lead) {
       const ground = await this.grounds.createForLead(organizationId, initiatorId, {
+        /* Read only for whether the answers are to be kept apart (the-mode-at-the-save.ts, D-10-01). */
+        leadsOwnWords: (dto.leadsOwnWords ?? []).filter((t): t is string => typeof t === 'string'),
         leadEmail: dto.lead.email,
         leadName: dto.lead.name,
         label,
@@ -2224,7 +2346,8 @@ from finishing at all.`;
         cadence: chosenCadence,
         ...(howLongTheyAsked ? { timelineDays: howLongTheyAsked } : {}),
         runsUntilEnded: dto.runsUntilEnded === true ? true : undefined,
-        cadenceAnchorDay: dto.cadenceAnchorDay ?? undefined,
+        /* A day nobody said is not set: "Every Wednesday" came from the page's default (D-190). */
+        cadenceAnchorDay: chosenCadence ? dto.cadenceAnchorDay ?? undefined : undefined,
         cadenceDays: chosenCadence === Cadence.WEEKLY ? dto.cadenceDays ?? undefined : undefined,
         workingDays: dto.workingDays ?? undefined,
         // Mirrors the self path a few lines below (dto.checkInBy/lastCheckInBy
@@ -2235,12 +2358,38 @@ from finishing at all.`;
         startsAt: dto.checkInBy || undefined,
         endsAt: dto.lastCheckInBy || undefined,
         brief: dto.brief?.trim() || undefined,
-        participants: dto.contributors.map((c) => ({ email: c.email, roleAsDescribed: c.context })),
-      });
+        /* The kind the set-up read and said back, kept in the save as on her own path (D-356W, retest 10: Durban was read 17 seconds later). */
+        kindOfWork: dto.kindOfWork,
+        participants: dto.contributors.map((c) => ({ email: c.email, roleAsDescribed: c.context, ...(c.displayName?.trim() ? { displayName: c.displayName.trim() } : {}), ...(c.organisation?.trim() ? { organisationGiven: c.organisation.trim() } : {}) })),
+      /* The lead reads it and confirms it first; nobody in it is invited until they do (D-190, as the chat's set-up does for D-163). The kind
+         carried here is the one said back, so it is kept as agreed (D-09-R5-02). */
+      }, { theLeadConfirmsFirst: true, ...(dto.kindOfWork ? { theKindWasAgreed: true } : {}) });
       if (dto.lead.contextNote?.trim()) {
         await this.prisma.leadContextNote.create({
           data: { groundId: ground.id, authorUserId: initiatorId, text: dto.lead.contextNote.trim() },
         });
+      }
+      /* The number the lead gave beside each person, kept by the one writer where the sender reads it, so the invitations that wait for the
+         lead go on WhatsApp too, as the save said they would (D-289M). A number that does not keep leaves them on it. */
+      for (const c of dto.contributors.filter((x) => x.phone?.trim())) {
+        const placed = await this.prisma.groundParticipant.findFirst({ where: { groundId: ground.id, email: c.email.toLowerCase() }, select: { id: true } }).catch(() => null);
+        if (placed) await this.grounds.addTheirWhatsAppNumber({ groundId: ground.id, participantId: placed.id, organizationId, userId: initiatorId, role: '', phone: c.phone! })
+          .catch((err: any) => this.logger.warn(`entry commit: the number given for ${c.email} was not kept: ${err?.message}`));
+      }
+      /* The questions wait for the lead who runs it to confirm them: the person saving is not the lead, so nothing is confirmed (row 02.05). */
+      await this.keepTheQuestionsSetUpAsked(ground.id, initiatorId, dto.questions, dto.history);
+      await this.keepTheTimeItAsks(ground.id, dto.opensAt);
+      /* Her key facts and her targets, kept by the same writers as a check-in she runs herself, so the named lead confirms what was said back
+         (D-339W: Baraka's two targets for Thabo were said back and summed up, and none was stored). The targets are the named lead's to hold. */
+      await this.keepTheKeyFacts(ground.id, initiatorId, dto.keyFacts);
+      /* The kind is read in the save itself where the set-up did not give one, on every path (D-356W), so nobody opens it before it has one. */
+      await Promise.resolve(this.grounds.aKindByFitWhereItHasNone?.(ground.id)).catch(() => undefined);
+      if (dto.history.length > 0) {
+        const leadsUserId = String((ground as any).initiatorId ?? initiatorId);
+        void readUntilItLands(
+          () => this.keepTheTargetsSheGave(ground.id, leadsUserId, dto.history),
+          (err, tried, willTryAgain) => this.logger.error(`commit: the targets given at set-up on ${ground.id} could not be read (try ${tried}): ${err?.message}${willTryAgain ? '; trying again' : '; giving up'}`),
+        ).then((landed) => { if (landed) this.events?.emit?.(GroundworkEvents.SETUP_READ, { groundId: ground.id } satisfies SetupReadEvent); });
       }
       const leadJoinToken = (ground as { joinToken?: string | null }).joinToken ?? null;
       return {
@@ -2318,6 +2467,8 @@ from finishing at all.`;
     const ground = await this.grounds.create(organizationId, initiatorId, {
       label,
       scenario,
+      /* Read only for whether she asked for the answers to be kept apart (the-mode-at-the-save.ts, D-10-01). */
+      leadsOwnWords: (dto.leadsOwnWords ?? []).filter((t): t is string => typeof t === 'string'),
       /* The kind of work the setup read with the situation, the one reading of it (which-situation-this-is.ts). */
       kindOfWork: dto.kindOfWork,
       /**
@@ -2357,7 +2508,9 @@ from finishing at all.`;
        * sign-up is genuinely an ADMIN, so nothing about that case changes.
        */
       /* Whether she takes part is not asked here: she runs it and is not one of the people in it unless she asks (check-in-yourself.ts). */
-    }, role);
+    /* The kind carried to the save is the one said back ("It gets the board for ...", theBoardSaidBack) and saving it is her yes, so it is kept
+       as her choice and no later read replaces it, as on the set-up by talking (D-03-R4-01, D-09-R5-02). */
+    }, ...(dto.kindOfWork ? [{ theKindWasAgreed: true }] : []));
 
     /* A check-in saved from the anchor conversation remembers it, once, so the weeks that follow read as the anchor's weeks. Only with the switch on. */
     if (dto.scenario === ANCHOR_ENTRY_SCENARIO && (await theAnchorScenarioIsOn(this.prisma))) {
@@ -2365,6 +2518,14 @@ from finishing at all.`;
       /* The anchor's one-month trial, given by billing only while its own setting is on (anchor piece 34). */
       this.events?.emit?.(GroundworkEvents.ANCHOR_CHECK_IN_STARTED, { organizationId, groundId: ground.id });
     }
+
+    /*
+     * WHAT SHE SAID IT IS ABOUT IS KEPT AS ITS KEY FACTS, AT THE SAVE (20-day run, D-073). Kevin gave an agreement's four terms; the save
+     * panel did not say them back, References read "No key facts have been added yet.", and two minutes later the setup's assessment filed
+     * them under How we work as rules. The setup reading reads them, the panel says them back, and saving them is her yes, so they are
+     * written here, by the page's own rule for a key fact (aLineToKeep), before anybody opens the check-in.
+     */
+    const keptFacts = await this.keepTheKeyFacts(ground.id, initiatorId, dto.keyFacts);
 
     // Find the session 1 check-in and the initiator participant just created.
     const participant = await this.prisma.groundParticipant.findFirst({
@@ -2413,8 +2574,8 @@ from finishing at all.`;
      * words reach the assessment once, as setup (setupGiven, below). It used to be her session 1, so Today said "Your first check-in" and
      * her later messages were filed into it.
      */
-    /* What setup wrote on her record, once written; nothing to wait for where there is none. */
-    let theLeadsRecordIsRead: Promise<unknown> = Promise.resolve();
+    /* Her set-up assessed, started once her targets are stored (below); nothing to do where there is none. */
+    let assessTheSetUp: () => Promise<unknown> = () => Promise.resolve();
     const theConversation = (dto.history ?? []).filter((t: any) => t && typeof t.content === 'string' && t.content.trim());
     const theyAnswered = theConversation.some((t: any) => t.role === 'user');
 
@@ -2521,11 +2682,13 @@ from finishing at all.`;
           ...(dto.cadence ? [`How often: ${dto.cadence}`] : []),
           ...(dto.workingDays?.length ? [`Working days (0 is Sunday): ${dto.workingDays.join(', ')}`] : []),
           ...(dto.brief?.trim() ? [`The brief: ${dto.brief.trim()}`] : []),
+          ...keptFacts.map((k) => `Key fact ${k.id}, kept on the check-in for everybody: ${k.text.replace('\n', '. ')}`),
         ],
       };
       const closedAt = new Date();
-      /* Kept as a promise: where this stood at the start is read from her record once the assessment has written it (keepWhatSetupGave, below). */
-      theLeadsRecordIsRead = Promise.resolve(this.conversation?.assessAndThenRead?.({ id: checkIn.id, participantId: participant.id, groundId: ground.id, sessionNumber: 1 }, { howItEnded: 'setup saved', closedAt, setup: setupGiven }))
+      /* Started after her targets are stored, never beside them: written first, it asked who holds targets that already had owners (D2X, report
+         13:33, targets 13:34). Where this stood at the start is read from her record once it is written (keepWhatSetupGave, below). */
+      assessTheSetUp = () => Promise.resolve(this.conversation?.assessAndThenRead?.({ id: checkIn.id, participantId: participant.id, groundId: ground.id, sessionNumber: 1 }, { howItEnded: 'setup saved', closedAt, setup: setupGiven }))
         .catch((err: any) => this.logger.warn(`entry commit: the assessment of ${ground.id}'s setup could not be written: ${err?.message ?? err}`));
     }
 
@@ -2555,6 +2718,7 @@ from finishing at all.`;
           email: c.email,
           roleAsDescribed: c.context,
           ...(c.displayName?.trim() ? { displayName: c.displayName.trim() } : {}),
+          ...(c.organisation?.trim() ? { organisationGiven: c.organisation.trim() } : {}),
           note: c.note,
           /* U.6 review: the check-in's start, so a future start holds the invitation until the
              morning it starts (the on-the-day cron sends it), as adding someone on the check-in's
@@ -2632,9 +2796,9 @@ from finishing at all.`;
      * BUT NOT WHILE IT WAITS FOR AN ADMIN. A check-in the organisation holds for approval stays held, whether or
      * not anybody is named on it: this line moved a held check-in to ACTIVE, so the lead could then add people
      * from its settings page and invitations went out before any admin had said yes (user journeys, F-8).
-     * `grounds.create` already decided whether it waits, by the same rule as POST /grounds.
+     * `grounds.create` already decided whether it waits, by the same rule as POST /grounds, and the check-in it made says so.
      */
-    if (dto.contributors.length === 0 && !answer.waits) {
+    if (dto.contributors.length === 0 && (ground as any).status !== 'AWAITING_APPROVAL') {
       await this.prisma.ground.update({ where: { id: ground.id }, data: { status: 'ACTIVE' as any } });
     }
 
@@ -2657,19 +2821,36 @@ from finishing at all.`;
      * Awaited: the report is built moments later and reads the board, and a target that arrives
      * after it is a target the lead does not see where she would look for it.
      */
+    /* The questions, on the people they are for now they exist; confirmed only where she heard each word for word and answered (D-272W). */
+    await this.keepTheQuestionsSetUpAsked(ground.id, initiatorId, dto.questions, dto.history);
+    await this.keepTheTimeItAsks(ground.id, dto.opensAt);
+    /* The kind is read in the save itself where the set-up did not give one (D-356W: the Monday ask was saved with none and read 21
+       seconds later), from her words and what the organisation does; the reading after her targets land may refine it. */
+    await Promise.resolve(this.grounds.aKindByFitWhereItHasNone?.(ground.id)).catch(() => undefined);
+
     if (dto.history.length > 0) {
       /* After the save has answered (Hafsah's speed brief, 3 November 2026): nothing here holds the save. The targets are read first, tried
          again if the reading fails, and the board is warmed again when they land (SETUP_READ); then what else setup gave, and the report. */
+      /* The read of her set-up is under way until all of it has run, said to the one owner of reads under way (conversation/the-read-is-owed.ts),
+         which her board reads for "The report on what you set up will be in My work in a moment." About no one person's answers, so no row says it. */
+      const theSetUpIsRead = aReadIsUnderWay({ groundId: ground.id, participantId: null, checkInId: checkIn.id });
       void readUntilItLands(
         /* From the setup conversation, which is no longer copied onto her session. See extractExpectations: the targets are what she said
            the check-in is FOR, not her account of the work, so setup is still the right place to read them from. */
         () => this.conversation.extractExpectations(checkIn.id, participant.id, ground.id, dto.history),
         (err, tried, willTryAgain) => this.logger.error(`commit: aims and targets failed for initiator on ${ground.id} (try ${tried}): ${err?.message}${willTryAgain ? '; trying again' : '; giving up'}`),
       ).then(async (landed) => {
+        /* Her targets, read and kept by the one writer the chat set-up keeps them by (D-247W, D-166): a limit as a limit, "each" as one target
+           for every person, a person's as theirs, and every goal of a plan she pasted with its owner and its day. */
+        const targetsLanded = await readUntilItLands(
+          () => this.keepTheTargetsSheGave(ground.id, initiatorId, dto.history),
+          (err, tried, willTryAgain) => this.logger.error(`commit: the targets given at set-up on ${ground.id} could not be read (try ${tried}): ${err?.message}${willTryAgain ? '; trying again' : '; giving up'}`),
+        );
+        landed = landed || targetsLanded;
         if (landed) this.events?.emit?.(GroundworkEvents.SETUP_READ, { groundId: ground.id } satisfies SetupReadEvent);
-        /* And everything else the lead said in setup, where each part lives (GroundsService.keepWhatSetupGave), after the targets and
-           once the first session's record is written, so nothing is written twice. */
-        await theLeadsRecordIsRead;
+        /* Her set-up assessed now the targets are on the board, then everything else the lead said in setup, where each part lives
+           (GroundsService.keepWhatSetupGave), once the first session's record is written, so nothing is written twice. */
+        await assessTheSetUp();
         await this.grounds.keepWhatSetupGave(ground.id, initiatorId, checkIn.id)
           .catch((err: any) => this.logger.error(`commit: what setup gave could not be kept on ${ground.id}: ${err?.message}`));
         /*
@@ -2691,14 +2872,33 @@ from finishing at all.`;
           const assessed = theAssessmentIn(before?.sessionReport);
           await this.prisma.checkIn.update({ where: { id: checkIn.id }, data: { sessionReport: (assessed ? theColumnWith(assessed, made) : made) as object } }).catch(() => undefined);
         }
-        /* The lead is on the board already, reading "Your full report is ready in a moment." (Hafsah, 3 November evening): the same event
-           warms it again now the report is there, and the board stops saying it is coming. */
+        /* The lead is on the board already, reading "The report on what you set up will be in My work in a moment." (Hafsah, 3 November evening): the same event
+           warms it again now the report is there, and the board stops saying it is coming: the read has run, so it is said to have ended first. */
+        theSetUpIsRead();
         this.events?.emit?.(GroundworkEvents.SETUP_READ, { groundId: ground.id } satisfies SetupReadEvent);
-      }).catch((err: any) => this.logger.error(`commit: what setup gave could not be read after the save on ${ground.id}: ${err?.message ?? err}`));
-    }
+      }).catch((err: any) => this.logger.error(`commit: what setup gave could not be read after the save on ${ground.id}: ${err?.message ?? err}`))
+        .finally(theSetUpIsRead);
+    } else void assessTheSetUp();
 
     const joinToken = (await this.prisma.ground.findUnique({ where: { id: ground.id }, select: { joinToken: true } }))?.joinToken ?? null;
     return { groundId: ground.id, joinToken, contributors: inviteResults, failedInvites, whyInvitesFailed, numbersNotKept };
+  }
+
+  /**
+   * THE TIME OF DAY IT ASKS, AS THE SET-UP AGREED IT (the 19 December demo recording, F1.2). Kept on the check-in (Ground.opensAt), the one place every
+   * sender reads it from; none said leaves it empty, which is 8 in the morning in the organisation's zone. Logged, never a failed save.
+   */
+  private async keepTheTimeItAsks(groundId: string, opensAt: string | undefined): Promise<void> {
+    await keepTheTimeACheckInAsks(this.prisma, groundId, opensAt)
+      .catch((err: any) => this.logger.warn(`The time of day for ${groundId} could not be kept: ${err?.message ?? err}`));
+  }
+
+  /** A question that could not be kept is logged, never a failed save: the check-in and its people are already made. */
+  private async keepTheQuestionsSetUpAsked(groundId: string, savedBy: string, questions: AQuestionSetUp[] | undefined, history: ChatTurn[] | undefined): Promise<void> {
+    const said = theQuestionsSheWasShown(questions, history);
+    if (!said.length) return;
+    await Promise.resolve(this.grounds.keepTheQuestionsSetUpAsked(groundId, savedBy, said))
+      .catch((err: any) => this.logger.warn(`The questions from setup could not be kept on ${groundId}: ${err?.message ?? err}`));
   }
 
   /**
@@ -2715,7 +2915,9 @@ from finishing at all.`;
   }
 
   async keepTheUnfinishedSetup(userId: string, setup: Record<string, unknown> | null): Promise<void> {
-    const kept = setup ? (setup as Prisma.InputJsonValue) : Prisma.DbNull;
+    /* A setup belongs to the person who typed it (D-024): one marked as somebody else's is never kept as this person's. */
+    if (setup && typeof setup.owner === 'string' && setup.owner !== userId) throw new ForbiddenException(A_SETUP_IS_ITS_WRITERS);
+    const kept = setup ? ({ ...setup, owner: userId } as Prisma.InputJsonValue) : Prisma.DbNull;
     /* A lead with no draft row yet gets one with nothing in it to save from (consumedAt set): the save makes the check-in from what the
        page sends, as a new setup, and the nightly sweep of abandoned anonymous drafts leaves it alone. */
     await this.prisma.entryDraft.upsert({
@@ -2913,108 +3115,23 @@ from finishing at all.`;
     const lastName = pending.lastName ?? '';
 
     /**
-     * A JOIN LINK IS A WAY INTO A CHECK-IN, NOT A WAY INTO THE COMPANY.
-     *
-     * The invitation path (participants.service.ts accept) asks four things before anybody is let
-     * in: does this person need an admin's approval, is their account marked as waiting, is the
-     * request queued for the admins, and is there a seat. This path asked none of them. It made a
-     * MEMBER with a live check-in for whoever opened the link - and a join link is designed to be
-     * forwarded to a cohort, so whoever received a forward was in. The same four steps now, in the
-     * same order, in one transaction, with the same rule (`needsApproval`) deciding. A join link is
-     * not an admin adding somebody, so nobody is treated as pre-approved by it.
-     *
-     * Kept beside the invitation path rather than extracted from it, because four source-text
-     * specs pin that path's wording line by line and each is a recorded argument; the shared parts
-     * - the rule, the role, the notice - are already shared.
+     * A JOIN LINK IS A WAY INTO A CHECK-IN, NOT A WAY INTO THE COMPANY. A join link is designed to be forwarded to a cohort, so whoever
+     * opens it is placed by the same owner as anybody added to a check-in (theirPlaceHereOnceAdded), never as somebody an admin added.
      */
     let existingAccount = false;
-    let queuedForApproval = false;
+    let waiting = false;
     const { user, checkIn } = await this.prisma.$transaction(async (tx) => {
-      let user = await tx.user.findUnique({ where: { email } });
-      existingAccount = !!user;
-      const brandNew = !user;
-
-      /* Worked out BEFORE the account is created: once it exists its own organisationId answers
-         "is this their org?" with yes and the question can no longer be asked. */
-      const alreadyAMemberHere = user
-        ? user.organizationId === ground.organizationId ||
-          (await tx.organizationMembership.findUnique({
-            where: { userId_organizationId: { userId: user.id, organizationId: ground.organizationId } },
-            select: { id: true },
-          })) !== null
-        : false;
-      const wait = needsApproval({
-        groundOrganizationId: ground.organizationId,
-        theirHomeOrganizationId: user?.organizationId ?? null,
-        alreadyAMemberHere,
-        /* Whoever made the link may well be an admin here. Broadcasting a link is not the same act as
-           adding a named person, and the approval it would stand in for was never given for THIS one. */
-        addedByAnAdminOfThisOrg: false,
-      });
-
-      if (user && isASecondOrganisation(user.organizationId, ground.organizationId)) {
-        /* Somebody with an account elsewhere, joining a check-in here. Without this the organisation
-           never appears in their switcher and every org-scoped read returns nothing, because their
-           token still carries their home organisation - the third of the three paths that skipped it.
-           GUEST, never the role they hold at home. */
-        await tx.organizationMembership.upsert({
-          where: { userId_organizationId: { userId: user.id, organizationId: ground.organizationId } },
-          create: { userId: user.id, organizationId: ground.organizationId, role: GUEST_ROLE },
-          /* Nothing on a second one: a role somebody was given here is theirs to keep. */
-          update: {},
-        });
-      }
-      /* pending.roleAsDescribed is what THIS PERSON typed about THEMSELVES on the join page
-         ("Your part in this" - JoinPage.tsx) - their own words about their own role, never the
-         lead's private description of somebody (that is GroundParticipant.roleAsDescribed,
-         decision 30; PendingJoin's own comment says "what they told us about themselves"). Own
-         words about one's own role go to the person's own profile field, User.jobTitle - the same
-         distinction and the same field participants.service.ts#updateRole and
-         conversation.service.ts's role-correction write to, and never into roleAsDescribed. */
-      if (!user) {
-        user = await tx.user.create({
-          data: {
-            organizationId: ground.organizationId,
-            email,
-            firstName,
-            lastName,
-            role: 'MEMBER',
-            /* Proved by construction: this only runs because the link opened. */
-            isEmailVerified: true,
-            passwordHash: null,
-            /* Holds no seat and cannot check in until somebody says yes. */
-            awaitingOrgApproval: wait,
-            jobTitle: pending.roleAsDescribed ?? null,
-          },
-        });
-      } else if (pending.roleAsDescribed) {
-        /* An existing account, joining a further check-in, just typed their own words again - the
-           same statement updateRole writes whenever the person themselves gives it. */
-        user = await tx.user.update({ where: { id: user.id }, data: { jobTitle: pending.roleAsDescribed } });
-      }
-
-      /* THE QUEUE. One row per (organisation, person); a second link joins the request already waiting. */
-      if (wait) {
-        queuedForApproval = true;
-        /* Nobody with an existing account waits any more (see needsApproval), so the flag is only ever
-           set on the row created above - never on an account that has check-ins elsewhere to be locked
-           out of. `brandNew` is kept as the assertion of that. */
-        if (!brandNew) {
-          this.logger.error(`needsApproval said existing account ${user.id} should wait; refusing to flag it, because the flag is account-wide and would lock them out of their own organisation.`);
-        }
-        await tx.membershipRequest.upsert({
-          where: { organizationId_userId: { organizationId: ground.organizationId, userId: user.id } },
-          create: {
-            organizationId: ground.organizationId,
-            userId: user.id,
-            email,
-            requestedByUserId: ground.initiatorId,
-            groundId: ground.id,
-          },
-          /* A request already decided is not reopened; a pending one is left as the admin sees it. */
-          update: {},
-        });
-      }
+      existingAccount = !!(await tx.user.findUnique({ where: { email }, select: { id: true } }));
+      /*
+       * THEIR PLACE HERE, DECIDED BY THE ONE OWNER (theirPlaceHereOnceAdded), as for anybody added to a check-in: a guest inside the free
+       * allowance comes in, and anybody who would take a seat waits for an admin's yes (20-day run, D-074; group C review). A link is not an
+       * admin adding a named person, so it is never treated as one. Their account is made there if they have none.
+       */
+      const placed = await theirPlaceHereOnceAdded(tx as any, ground.organizationId, email, { name: [firstName, lastName].filter(Boolean).join(' ') || null, byAnAdmin: false, addedBy: ground.initiatorId, groundId: ground.id, byALink: true });
+      waiting = placed === 'waiting for a yes';
+      /* Opening this link proves the address. pending.roleAsDescribed is what THIS PERSON typed about THEMSELVES on the join page, so it
+         goes to their own profile field (User.jobTitle), never the lead's private description (decision 30). */
+      const user = await tx.user.update({ where: { email }, data: { isEmailVerified: true, ...(pending.roleAsDescribed ? { jobTitle: pending.roleAsDescribed } : {}) } });
 
       let participant = await tx.groundParticipant.findUnique({
         where: { groundId_email: { groundId: ground.id, email } },
@@ -3064,10 +3181,6 @@ from finishing at all.`;
     });
 
     /* No "Set a password" email after joining (batch 2, group 6, S14): an emailed link signs them back in. */
-    if (queuedForApproval) {
-      tellTheAdminsSomebodyIsWaiting({ prisma: this.prisma, email: this.email, logger: this.logger }, ground.organizationId, ground.id, ground.initiatorId, email, { cameThroughTheLink: true })
-        .catch((err: any) => this.logger.warn(`Could not tell the admins about ${email}: ${err.message}`));
-    }
 
     /* Marked used only now. A failure anywhere above leaves the link usable, which
        is the right way round: a wasted link is an annoyance, a half-made join is a
@@ -3080,11 +3193,13 @@ from finishing at all.`;
        organisation from the user row on every request in any case. */
     /* The same claims every session token carries - see a-session-token.ts for why not a hand-copied payload. */
     const accessToken = this.jwt.sign(sessionClaims(user, 'link'));
-    this.logger.log(`join-confirm: ${email} joined ground ${ground.id} -> check-in ${checkIn.id} (new user: ${!existingAccount}, queued: ${queuedForApproval})`);
+    this.logger.log(`join-confirm: ${email} joined ground ${ground.id} -> check-in ${checkIn.id} (new user: ${!existingAccount}, waiting for an admin: ${waiting})`);
     return {
       groundId: ground.id, checkInId: checkIn.id, accessToken, userId: user.id, existingAccount,
-      queuedForApproval,
-      ...(queuedForApproval ? { saying: WAITING_TO_BE_LET_IN } : {}),
+      /* Waiting for an admin's yes, they do their own check-in meanwhile, so they go to it, told what opens once they are let in. Never
+         "Almost in", which is for somebody with no check-in to do (third review, item 6). */
+      queuedForApproval: false,
+      ...(waiting ? { saying: WAITING_FOR_AN_ADMINS_YES } : {}),
     };
   }
 }

@@ -2,7 +2,7 @@ import { mayReadTheLine, EVERYBODY } from '../conversation/who-may-read-a-line';
 import { whatTheSwitchboardServes } from './the-switchboard';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
 import { BILL, F, NOT_YET_RAISED, aDay, theCollectionsTypeFor } from './the-collections-record';
-import { withTheStageKept } from './a-deals-stages-are-kept';
+import { withTheStageKept, whereItStands } from './a-deals-stages-are-kept';
 
 /**
  * A FEE NOTE DUE ON AN EVENT (release plan, Release 2: "Due on an event: when the litigation check-in reports the event a fee note
@@ -232,7 +232,7 @@ export function theBillMadeDue(bill: { stage: string | null; fields: unknown }, 
   delete fields[MAY_BE_DUE];
   const stage = bill.stage === 'Invoiced' ? 'Due' : bill.stage;
   if (stage !== bill.stage) fields = withTheStageKept(fields, stage, new Date(kept.at), 'check-in', { stage: bill.stage, since: null });
-  return { stage, fields, dueAt: new Date(`${kept.day}T00:00:00.000Z`) };
+  return { stage: whereItStands(fields) ?? stage, fields, dueAt: new Date(`${kept.day}T00:00:00.000Z`) };
 }
 
 /** The bills of the organisation's fee notes check-ins that wait for an event, with their check-in. */
@@ -280,7 +280,7 @@ export async function fileTheFeeNotesDueOnAnEvent(
     const lines = (((await prisma.recordEntry.findMany({
       where: { checkInId: e.checkInId, disputedAt: null },
       orderBy: { createdAt: 'asc' },
-      select: { id: true, text: true, participantId: true, createdAt: true, aboutParticipantId: true, standing: true },
+      select: { id: true, text: true, participantId: true, createdAt: true, aboutParticipantId: true, standing: true, replacedAt: true },
     })) ?? []) as any[]).filter((l) => mayReadTheLine(l, EVERYBODY)).map((l) => ({ ...l, text: String(l.text ?? '').replace(/\[[^\]]*\]/g, '').trim() })).filter((l) => l.text);
     if (!lines.length) return 0;
     const bills = await theBillsThatWait(prisma, ground.organizationId);
@@ -306,14 +306,7 @@ export async function fileTheFeeNotesDueOnAnEvent(
           await prisma.workItem.update({ where: { id: bill.id }, data: { stage: after.stage, fields: after.fields, dueAt: after.dueAt } });
           bill.stage = after.stage;
           bill.fields = after.fields;
-          /* And the waits for the same event end with it, in the fee note's check-in and wherever they name its client (findings 11, 13). */
-          const ev = theEventWaitedFor(w.dueWhen);
-          if (ev) {
-            const open = ((await Promise.resolve(prisma.groundDependency?.findMany?.({ where: { ground: { organizationId: ground.organizationId }, clearedAt: null, status: { in: ['WAITING', 'BLOCKING'] } }, select: { id: true, groundId: true, what: true, status: true, clearedAt: true, createdAt: true } })).catch(() => [])) ?? []) as any[];
-            const theOnlyOneWaitingHere = waiting.filter((x) => x.groundId === bill.groundId && plainWords(x.dueWhen) === plainWords(w.dueWhen)).length === 1;
-            const ends = theWaitsThisEventEnds(open, ev, { groundId: bill.groundId, client: w.client, matter: w.matter, theOnlyOneWaitingHere }, at);
-            if (ends.length) await prisma.groundDependency.updateMany({ where: { id: { in: ends }, clearedAt: null }, data: { status: 'CLEARED', clearedAt: at } });
-          }
+          /* The waits for the same event end through the one reading of waits, which is handed this line (a-wait-is-over-from-what-it-means, U2). */
         } else {
           const list: ALineKept[] = Array.isArray(bill.fields?.[MAY_BE_DUE]) ? bill.fields[MAY_BE_DUE] : [];
           if (list.some((x) => x.lineId === l.id)) continue;
@@ -330,39 +323,6 @@ export async function fileTheFeeNotesDueOnAnEvent(
     deps.logger?.warn(`Reading check-in ${e.checkInId} for the events fee notes wait for failed: ${err?.message}`);
     return 0;
   }
-}
-
-/**
- * AN EVENT REPORTED IN ONE CHECK-IN ENDS THE WAITS FOR IT IN THE OTHERS (Hafsah, 19 October, point 4: "an event reported in one check-in
- * (the hearing date set) clears the waits in others, on the board and in 'Your week'"; messages test after the fixes, findings 11 and 13).
- *
- * Muchemi & Co. (test). On Monday 12 October, in "Fee notes", Njeri said "I'll raise the next Kasarani Foods fee note when the hearing
- * date is set.", and the record kept her wait for "the hearing date to be set". On Wednesday 14 October, in "Litigation team daily",
- * David said "I was at the registry for Kasarani Foods v. Tumaini Traders. The hearing date is set for 12 November.", and the fee note
- * was made due. Njeri's "Your week" on Thursday still said "You are waiting for "the hearing date to be set"", and the Fee notes board
- * still told Wanjiru "You need to find out who can provide the hearing date to be set that Njeri Wambui is waiting for, because nobody
- * has been named yet."
- *
- * When a line makes a fee note due, the open waits for that same event end with it, on the day the line was said:
- *  - in the fee note's own check-in, a wait for the thing the event is about ("the hearing date"), where that fee note is the only one
- *    there waiting for that event, so the wait cannot be about another;
- *  - anywhere else in the organisation, only a wait that also names the fee note's client or matter.
- * Never a wait said after the line, and never one that is already cleared.
- */
-export function theWaitsThisEventEnds(
-  waits: readonly { id: string; groundId: string; what: string; status?: string | null; clearedAt?: Date | string | null; createdAt: Date | string }[],
-  ev: AnEventWaitedFor,
-  bill: { groundId: string; client: string; matter: string | null; theOnlyOneWaitingHere: boolean },
-  at: Date,
-): string[] {
-  const subject = ` ${plainWords(ev.subject)} `;
-  return waits.filter((w) => {
-    if (String(w.status ?? '').toUpperCase() === 'CLEARED' || w.clearedAt) return false;
-    if (new Date(w.createdAt).getTime() > at.getTime()) return false;
-    if (!` ${plainWords(w.what)} `.includes(subject)) return false;
-    if (w.groundId === bill.groundId && bill.theOnlyOneWaitingHere) return true;
-    return !!whatALineNames(w.what, { client: bill.client, matter: bill.matter });
-  }).map((w) => w.id);
 }
 
 /**

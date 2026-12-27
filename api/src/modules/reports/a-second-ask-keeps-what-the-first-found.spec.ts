@@ -1,9 +1,12 @@
+import { CITE_EACH_SIDE } from './each-side-is-the-lines-it-cites';
+import { aDaySaidInFull } from '../board/a-day-said-in-full';
 import { ReportsService } from './reports.service';
 import { THE_LINES_REWRITTEN } from './every-line-is-read-before-it-is-kept';
 import { THE_PICTURE_SCHEMA } from './the-picture-in-plain-sentences';
 import { THE_JUDGEMENT_SCHEMA, THE_ROOM_JUDGEMENT_SCHEMA } from './the-judgement-over-the-answers';
 import { liftedRunIn, A_LINE_WE_COULD_NOT_RESTATE } from './said-in-its-own-words';
 import { keepWhatTheFirstFound, isAnEmptyReport } from './a-second-ask-keeps-what-the-first-found';
+import { aModelWhoseCheckFindsNothing } from '../account/the-writers-check.stand-in';
 
 /**
  * ASKING AGAIN MAY NOT LOSE WHAT THE FIRST DRAFT FOUND.
@@ -49,9 +52,10 @@ const FIRST_DRAFT = {
   agreements: ['Both want the new invoicing screens finished.'],
   divergences: [{
     topic: THE_DIFFERENCE,
+    /* Changed 26 December (fix round 29, CB): each side is the lines it cites, with what they say; its person and day are the lines'. */
     positions: [
-      { participantLabel: 'the initiator', view: 'The initiator sees the project as the invoicing screens only.' },
-      { participantLabel: 'Participant A', view: 'Participant A sees the reconciliation work as part of the project.' },
+      { lines: ['r2'], says: 'the project is the invoicing screens only' },
+      { lines: ['r1'], says: 'the reconciliation work is part of the project' },
     ],
     evidence: ['Participant A said the daily reconciliation has to be automated before we can call it done.'],
     atStake: 'When the project can be called finished.',
@@ -78,6 +82,7 @@ function harness(restatement: 'drops it too' | 'restates it', theCase: ACase = {
   const firstDraft = theCase.firstDraft ?? FIRST_DRAFT;
   const upserts: any[] = [];
   const asks: string[] = [];
+  const firstAsk: { system: string; reads: string }[] = [];
   const any = () => jest.fn(async () => [] as any[]);
   const prisma: any = new Proxy({
     groundBaseline: { findFirst: jest.fn(async () => null) },
@@ -123,7 +128,7 @@ function harness(restatement: 'drops it too' | 'restates it', theCase: ACase = {
     },
   });
 
-  const anthropic: any = {
+  const anthropic: any = aModelWhoseCheckFindsNothing({
     respond: jest.fn(async (_s: string, h: any[]) => String(h?.[0]?.content ?? '')),
     extract: jest.fn(async (_system: string, history: any[], schema: any) => {
       const content = String(history?.[0]?.content ?? '');
@@ -150,12 +155,13 @@ function harness(restatement: 'drops it too' | 'restates it', theCase: ACase = {
         return restated;
       }
       asks.push('first');
+      firstAsk.push({ system: _system, reads: content });
       return structuredClone(firstDraft);
     }),
-  };
+  });
 
   const service = new ReportsService(prisma, { getActive: jest.fn(async () => ({ id: 'pv1', content: 'synthesize this.' })) } as any, anthropic, {} as any, {} as any, { emit: () => Promise.resolve() } as any, {} as any, { tell: async () => [] } as any);
-  return { service, upserts, asks };
+  return { service, upserts, asks, firstAsk };
 }
 
 function everyString(v: any, out: string[] = []): string[] {
@@ -173,6 +179,7 @@ async function run(restatement: 'drops it too' | 'restates it') {
   const ground = { scenario: 'DRIFT', peersVisibleToEachOther: true, participants: PARTICIPANTS, report: { ...stored, sharedAs: null } };
   return {
     asks: h.asks,
+    firstAsk: h.firstAsk,
     stored,
     lead: h.service.theReportAsItWasShared(ground, 'pid-1', true),
     tomas: h.service.theReportAsItWasShared(ground, 'pid-2', false),
@@ -184,6 +191,11 @@ describe('a second ask keeps what the first draft found', () => {
     let r: Awaited<ReturnType<typeof run>>;
     beforeAll(async () => { r = await run('drops it too'); });
 
+    it('the writer is told each side is its lines, whatever version of the synthesis prompt is stored, and reads each line with its id', () => {
+      expect(r.firstAsk[0].system).toContain(CITE_EACH_SIDE);
+      expect(r.firstAsk[0].reads).toMatch(/\(line r1\) \[Participant A/);
+    });
+
     it('the report was asked again, and asked to restate, as in run 26', () => {
       expect(r.asks).toEqual(['first', 'again', 'restate']);
     });
@@ -193,16 +205,22 @@ describe('a second ask keeps what the first draft found', () => {
       expect(r.stored.centralQuestion).toBe('Does this project include automating the daily reconciliation?');
     });
 
-    it('and contains no passage copied from anybody, with the line that could not be restated saying so', () => {
+    it('and contains no passage copied from anybody, and nothing standing in for the line that was withheld', () => {
       const copied = everyString(r.stored).map((s) => liftedRunIn(s, THE_ORIGINALS)).filter(Boolean);
       expect(copied).toEqual([]);
-      expect(r.stored.divergences[0].evidence).toEqual([A_LINE_WE_COULD_NOT_RESTATE]);
+      /* Changed for D-353W: the withheld line leaves nothing in its place, never the note. */
+      expect(JSON.stringify(r.stored)).not.toContain(A_LINE_WE_COULD_NOT_RESTATE.slice(1, 40));
     });
 
     for (const who of ['lead', 'tomas'] as const) {
       it(`${who === 'lead' ? 'Amara, the lead,' : 'Tomas'} reads the difference, and none of Tomas's words copied`, () => {
         const served = r[who];
         expect(served.divergences.map((d: any) => d.topic)).toEqual([THE_DIFFERENCE]);
+        /* Each side is said as the person whose line it cites, on the day of that line (each-side-is-the-lines-it-cites). */
+        const day = aDaySaidInFull(RECORD_ROWS[0].createdAt);
+        expect(served.divergences[0].positions.map((p: any) => p.view)).toEqual(who === 'lead'
+          ? [`You said on ${day} that the project is the invoicing screens only.`, `Tomas Reyes said on ${day} that the reconciliation work is part of the project.`]
+          : [`Amara Obi said on ${day} that the project is the invoicing screens only.`, `You said on ${day} that the reconciliation work is part of the project.`]);
         expect(everyString(served).map((s) => liftedRunIn(s, THE_ORIGINALS)).filter(Boolean)).toEqual([]);
       });
     }

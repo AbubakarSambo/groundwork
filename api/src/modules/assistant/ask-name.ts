@@ -18,12 +18,31 @@ export function isAMadeUpWorkspaceName(name?: string | null): boolean {
 }
 
 /**
- * "[FIRST NAME]'S ASSISTANT" (Hafsah's standards, 2 November 2026, which replace decision 100's "Ask [organisation]"). In a sentence to the
- * reader it is "your assistant"; at the start of one, "Your assistant" (theAssistant). The organisation is named under it, as the Desk it helps
- * with (theAssistantsCaption). The argument is kept so every caller reads the one name; the organisation no longer goes into it.
+ * THE ASSISTANT IS NAMED FOR THE ORGANISATION, WHEREVER IT SPEAKS (decision 100; the 19 December demo run, 19 December 2026, issue 12). Its messages
+ * said "This is Groundwork" and "your Groundwork assistant", and nothing called it Ask Halden. This is the one place its name is decided,
+ * and every sentence that names it (on WhatsApp, by email and in Ask) reads it: "Ask" and the organisation's short name, its name without
+ * a note in brackets at the end ("Halden (demo)" is Ask Halden). With no real organisation name yet, it is "your assistant". The panel's
+ * own title and caption are theAssistantsTitle and theAssistantsCaption, below (Hafsah's standards of 2 November 2026).
  */
-export function askName(_organisationName?: string | null): string {
-  return 'your assistant';
+export function askName(organisationName?: string | null): string {
+  const short = theShortName(organisationName);
+  return short ? `Ask ${short}` : 'your assistant';
+}
+
+/**
+ * WHAT COMES AFTER "Ask" IN THE FIRST WHATSAPP MESSAGE TO A NUMBER ("This is Ask {{1}}.", groundwork_first_contact; Hafsah, 19 December 2026).
+ * The same short name askName reads, and "Groundwork" where there is no real organisation name yet (decision 100: Ask Groundwork). Every
+ * sender that fills that template's first blank reads it here.
+ */
+export function theNameAfterAsk(organisationName?: string | null): string {
+  return theShortName(organisationName) ?? 'Groundwork';
+}
+
+/** The organisation's name without a note in brackets at its end, or null where there is no real name yet: what a report's title names it by. */
+export function theShortName(organisationName?: string | null): string | null {
+  const name = (organisationName ?? '').replace(/\s+/g, ' ').trim();
+  if (!name || isAMadeUpWorkspaceName(name)) return null;
+  return name.replace(/\s*\([^()]*\)$/, '').trim() || name;
 }
 
 /** The same name opening a sentence. */
@@ -69,20 +88,21 @@ export function askFirstWelcome(
   /** Which of leave and spending are on here, and whether the reader is a guest: what the welcome says Ask can do is only what is true for them. */
   who: { leaveIsOn?: boolean; spendingIsOn?: boolean; isAGuest?: boolean } = { leaveIsOn: true, spendingIsOn: true },
 ): string {
-  const name = organisationName && !isAMadeUpWorkspaceName(organisationName) ? organisationName.trim() : null;
+  const name = askName(organisationName);
+  const thisIs = `This is ${name}`;
   if (who.isAGuest) {
-    return `This is your assistant${name ? ` at ${name}` : ''}. You are a guest here, so I answer you only about your own check-in.`;
+    return `${thisIs}. You are a guest here, so I answer you only about your own check-in.`;
   }
   const request = who.leaveIsOn && who.spendingIsOn ? 'for leave or to spend money' : who.leaveIsOn ? 'for leave' : who.spendingIsOn ? 'to spend money' : null;
   /* While adding context or a document is hidden at release (`release.contextInAskGroundwork`), the welcome neither offers it nor explains it. */
-  return (`This is your assistant${name ? ` at ${name}` : ''}. I answer about the whole organisation and about your own work, and you can point me at one of your check-ins whenever you want to. `
+  return (`${thisIs}. I answer about the whole organisation and about your own work, and you can point me at one of your check-ins whenever you want to. `
     + (contextIsHere
       ? `Ask me about the company, about your work, or about your check-ins. You can add context or a document to one of your check-ins here${request ? `, and ask ${request}` : ''}. `
       : `Ask me about the company, about your work, or about your check-ins.${request ? ` You can also ask me ${request}.` : ''} `)
     + (contextIsHere ? `Anything you add to a check-in is said back to you first, goes in only once you say yes, and from then on is part of that check-in.` : '')).trim();
 }
 
-/** Looks up the name of one organisation. A missing organisation gives "Ask Groundwork". */
+/** Looks up the name of one organisation. A missing organisation gives "your assistant". */
 export async function askNameOf(
   prisma: { organization: { findUnique: (a: any) => Promise<{ name: string | null } | null> } },
   organizationId?: string | null,

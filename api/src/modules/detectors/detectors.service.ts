@@ -35,6 +35,11 @@ export const UNMENTIONED_DAYS = 60;
 @Injectable()
 export class DetectorsService {
   private readonly logger = new Logger(DetectorsService.name);
+  /** The findings a run still sees, by organisation, while it runs: what a run no longer sees is retired at its end (D-101). */
+  private readonly seenIn = new Map<string, Set<string>>();
+  private stillSees(organizationId: string, id: string): void {
+    this.seenIn.get(organizationId)?.add(id);
+  }
 
   constructor(
     private readonly prisma: PrismaService,
@@ -166,6 +171,7 @@ export class DetectorsService {
          * the day their CRM started pushing the number - the day it became certain - nothing about
          * it changed. A standing finding has to be allowed to get more serious.
          */
+        this.stillSees(organizationId, existing.id);
         await this.prisma.detectorResult.update({
           where: { id: existing.id },
           data: { evidence, severity: gap.theirFigure ? 'high' : 'medium', lastSeenAt: new Date() },
@@ -234,6 +240,7 @@ export class DetectorsService {
         where: { organizationId, key: 'objective_unmentioned', resolvedAt: null, subjectExternalId: r.externalId },
       });
       if (existing) {
+        this.stillSees(organizationId, existing.id);
         await this.prisma.detectorResult.update({ where: { id: existing.id }, data: { evidence: { says, lastMentionedAt: last ? new Date(last) : null } as any, lastSeenAt: new Date() } });
       } else {
         await this.prisma.detectorResult.create({
@@ -312,6 +319,7 @@ export class DetectorsService {
         });
         const evidence = { between: d.between, overlap: d.overlap, says: sayDivergence(d, title) } as any;
         if (existing) {
+          this.stillSees(organizationId, existing.id);
           await this.prisma.detectorResult.update({ where: { id: existing.id }, data: { evidence, lastSeenAt: new Date() } });
         } else {
           await this.prisma.detectorResult.create({
@@ -568,6 +576,7 @@ export class DetectorsService {
       where: { organizationId, key, resolvedAt: null, personExternalId, subjectExternalId },
     });
     if (existing) {
+      this.stillSees(organizationId, existing.id);
       await this.prisma.detectorResult.update({ where: { id: existing.id }, data: { evidence, lastSeenAt: new Date() } });
       return 0;
     }
@@ -655,6 +664,7 @@ export class DetectorsService {
       });
       const evidence = { says, ...extra } as any;
       if (existing) {
+        this.stillSees(organizationId, existing.id);
         await this.prisma.detectorResult.update({ where: { id: existing.id }, data: { evidence, lastSeenAt: now } });
       } else {
         await this.prisma.detectorResult.create({
@@ -751,6 +761,31 @@ export class DetectorsService {
       return { ran: false, quietUntil: quiet, found: 0 };
     }
 
+    /*
+     * A RUN'S RESULT IS THE ONE CURRENT SET (D-101). A finding this run no longer sees is retired, so GET /findings and
+     * before-a-conversation stop serving it: Aisha's "never checked in" of 11 January was still served, in words since changed, after a
+     * run that did not find it. Findings mirrored from a check-in are not this run's, and are left as they are.
+     */
+    const before = await this.prisma.detectorResult.findMany({
+      where: { organizationId, resolvedAt: null, sourcePatternDetectionId: null },
+      select: { id: true },
+    });
+    const seen = new Set<string>();
+    this.seenIn.set(organizationId, seen);
+    try {
+      const result = await this.lookAgain(organizationId);
+      const gone = before.map((r) => r.id).filter((id) => !seen.has(id));
+      if (gone.length) {
+        await this.prisma.detectorResult.updateMany({ where: { id: { in: gone }, resolvedAt: null }, data: { resolvedAt: new Date() } });
+        this.logger.log(`Org ${organizationId}: ${gone.length} finding(s) this run no longer sees, retired.`);
+      }
+      return result;
+    } finally {
+      if (this.seenIn.get(organizationId) === seen) this.seenIn.delete(organizationId);
+    }
+  }
+
+  private async lookAgain(organizationId: string) {
     const rows = await this.prisma.subject.findMany({
       where: { organizationId, sourceDeletedAt: null },
       select: { externalId: true, title: true, ownerExternalId: true, contributorExternalIds: true, parentExternalId: true },
@@ -855,6 +890,7 @@ export class DetectorsService {
       } as any;
 
       if (existing) {
+        this.stillSees(organizationId, existing.id);
         await this.prisma.detectorResult.update({
           where: { id: existing.id },
           data: { evidence, lastSeenAt: d.lastSeenAt },

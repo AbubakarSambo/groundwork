@@ -1,6 +1,6 @@
 import { aReceiptOrAnInvoice } from './a-receipt-is-not-a-conversation';
 import { looksLikeAConversation } from './a-conversation-belongs-to-the-people-in-it';
-import { originFromTheFile, whatThisDocumentIs, originLabel, COUNTS_AS_A_SOURCE } from './what-kind-of-thing-a-document-is';
+import { originFromTheFile, whatThisDocumentIs, originLabel, mayBeProof } from './what-kind-of-thing-a-document-is';
 import { theEndCard } from '../conversation/the-end-card';
 
 /*
@@ -66,8 +66,8 @@ describe('a photo of a receipt or an invoice', () => {
   });
 
   it('a receipt and an invoice count as proof, and the person is told which it was', () => {
-    expect(COUNTS_AS_A_SOURCE.has('receipt')).toBe(true);
-    expect(COUNTS_AS_A_SOURCE.has('invoice')).toBe(true);
+    expect(mayBeProof('receipt')).toBe(true);
+    expect(mayBeProof('invoice')).toBe(true);
     const card = theEndCard([
       { type: 'OUTCOME', text: 'I bought the printer paper', recallBased: false, anchoredDocumentId: 'r', anchoredOrigin: 'receipt' },
       { type: 'OUTCOME', text: 'Green Mart was invoiced for 500,000', recallBased: false, anchoredDocumentId: 'i', anchoredOrigin: 'invoice' },

@@ -97,13 +97,13 @@ describe('fix 9: "or", and the engine\'s own "Only yours" note', () => {
    * whole - the lead may well have added one for somebody else. The body sentence now says so
    * ("None of the releases or tasks so far is yours."), beside the same "Only yours." note.
    */
-  /* Changed 21 November 2026 (Batch E, N13): the sentence stays; the "Only yours." note beside the heading is gone (a privacy note the standards forbid). */
-  it('reads "None of the releases or tasks so far is yours.", with no "Only yours." note', async () => {
+  /* Changed 21 November 2026 (Batch E, N13): the "Only yours." note beside the heading is gone (a privacy note the standards forbid).
+     Changed 19 December 2026 (retest 7): a part with nothing of hers in it is not drawn for her at all, so no sentence about it is read. */
+  it('Aisha, with none of her own there, is not drawn the empty grid, and reads no "Only yours." note', async () => {
     me = { id: 'p-aisha', firstName: 'Aisha', role: 'MEMBER' }
     renderBoard(ENG_PARTICIPANT_BOARD)
     await screen.findByRole('heading', { name: 'Engineering release, test' })
-    expect(screen.getByText(/None of the releases or tasks so far is yours\./)).toBeTruthy()
-    expect(screen.queryByText(/None of the releases and tasks so far is yours\./)).toBeNull()
+    expect(screen.queryByText(/so far is yours|have come up yet/)).toBeNull()
     expect(screen.queryByText('Only yours.')).toBeNull()
   })
 })

@@ -2,6 +2,7 @@ import { sameSentenceKey } from '../board/what-needs-you-and-what-to-do';
 import { withoutTheOldEnding } from '../reports/what-people-said-differently-about';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
 import type { AThingOutstanding, WhatIsOutstanding } from './the-leads-daily-nudge';
+import { A_NUMBER } from '../../common/a-number-as-written';
 
 /**
  * THE MORNING SUMMARY SAYS WHAT THE LEAD'S BOARD SAYS (Hafsah, 19 October, point 1). The template lead_daily_summary is unchanged;
@@ -74,7 +75,7 @@ const aDay = (at: Date | string) => whenItWas(at, 'weekdayAndDay');
 const A_PRONOUN_FIRST = /^(?:she|he|they|it|this|that|these|those|we|i)\b/i;
 const unitsOf = (fields: Record<string, unknown> | null | undefined): string | null => {
   const u = String((fields as any)?.Units ?? '').trim();
-  return /^\d[\d,]*$/.test(u) ? u : null;
+  return new RegExp(String.raw`^${A_NUMBER}$`).test(u) ? u : null;
 };
 
 export function aDecisionSaidFromTheRecord(d: { question?: string | null; source?: string | null }, board: any, record: TheRecordBesideTheBoard | undefined): string | null {
@@ -113,7 +114,7 @@ export function theGapSaid(gap: { gap: number; aim: string; says?: string | null
   const toReach = typeof target === 'number' ? ` to reach the target of ${target}${units ? ' units' : ''}` : ` for the target ${quoted(gap.aim)}`;
   /* The board's own sentence about the open deals, said for a message: "here" is the board's list, which a message does not have. */
   const deals = String(gap.says ?? '')
-    .replace(/^\d[\d,]* more (?:units? )?(?:is|are) needed[^.]*\.\s*/i, '')
+    .replace(new RegExp(String.raw`^${A_NUMBER} more (?:units? )?(?:is|are) needed[^.]*\.\s*`, 'i'), '')
     .replace(/\bEven if all (\w+) here close\b/g, 'Even if all $1 open deals close')
     .replace(/\bEven if this one closes\b/g, 'Even if the one open deal closes')
     .trim();

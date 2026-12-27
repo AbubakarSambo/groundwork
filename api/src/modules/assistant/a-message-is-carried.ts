@@ -1,18 +1,24 @@
 import * as crypto from 'crypto';
-import { A_GROUND_IS_OVER, A_GROUND_HAS_STOPPED } from '../grounds/a-ground-that-has-ended';
-import { theRiskKeptOn, aRiskSaidInParts, theDayToActOn, theDayIn, afterTheRecordChanged } from '../board/the-risk-writer';
+import { A_GROUND_IS_OVER, A_GROUND_HAS_STOPPED, howACheckInStands } from '../grounds/a-ground-that-has-ended';
+import { theRecordChanged, theItemsAreReadAgainIn } from '../account/the-record-changed';
+import { aRiskSaidInParts, theDayToActOn, theDayIn, theRisksOn, theRisksThisReaderMayRead, type ARiskKept } from '../board/the-risk-writer';
 import { sendTheSameDay, type TheSameDayDoors, type HowItWent } from '../engagement/a-risk-told-the-same-day';
-import { aRiskToldKey } from '../engagement/the-direct-morning';
+import { aRiskToldKey, theFactsUnder } from '../engagement/the-direct-morning';
 import { nowToldOnce } from '../engagement/a-message-sent-once';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
 import { theirRosterEntry } from '../suites/a-roster-entry-and-its-sign-in';
 import { withoutBankDetails } from '../documents/bank-details-are-never-kept';
-import { understandHerAnswer, askTheModelForAnAnswer } from '../executive-onboarding/her-answer';
+import { whatTheyDoWithTheSayBack } from './who-a-message-is-for';
+import { theChannel, byEmail, onWhatsApp, whatWaitsBesideTheMailTheyRepliedTo } from './a-check-in-kept-in-the-app-is-not-read-on-whatsapp';
+import { theWordsTheyWrote } from './the-reading-of-this-message';
 import { aNumberInWords } from '../engagement/a-number-in-words';
 import { whatWasDone } from './what-was-done';
+import { CARRY, whenTheNightIsOver, whatHappenedToIt } from '../conversation/what-was-sent-through-groundwork';
+import { clearTheWaitsTheRecordEnds } from '../conversation/a-wait-is-over-from-what-it-means';
 import { A_MESSAGE_CARRIED_PROMPT_KEY, A_MESSAGE_CARRIED_PROMPT, A_MESSAGE_CARRIED_SCHEMA } from './a-message-is-carried.prompt';
 import { peersAreNamedOn } from '../reports/peers-are-named';
 import { theyMayReadThisRecord, theCheckInsWallFor, whoseRecordItIs } from '../board/who-may-read-a-record';
+import { theFillerFor } from '../account/the-facts-said';
 import { aboutOneOfThem, theLeadsLineAsAParticipantMayRead, theLeadsNamesOf } from '../reports/one-persons-circumstances-stay-their-own';
 
 /**
@@ -45,7 +51,7 @@ import { aboutOneOfThem, theLeadsLineAsAParticipantMayRead, theLeadsNamesOf } fr
  * for the yes (state proposed, then done or stopped).
  */
 
-export const CARRY = 'carry:';
+export { CARRY } from '../conversation/what-was-sent-through-groundwork';
 export { A_MESSAGE_CARRIED_PROMPT_KEY, A_MESSAGE_CARRIED_PROMPT, A_MESSAGE_CARRIED_SCHEMA };
 
 type Engine = { extract?: (p: string, h: { role: 'user' | 'assistant'; content: string }[], t: any, o?: any) => Promise<any> } | null | undefined;
@@ -72,6 +78,8 @@ export interface APersonToCarryTo {
   places: Record<string, string>;
   /** How they are listed for the model: "who runs “IDEC import duty exemptions”". */
   how: string;
+  /** The sender leads them: they are in a check-in the sender runs, report to the sender, or the sender is an admin and they are on the list. */
+  leads?: boolean;
 }
 
 /** A line of the record the sender may read, said in full sentences that name nobody's judgement. */
@@ -99,6 +107,8 @@ const fullName = (u: any) => [u?.firstName, u?.lastName].filter(Boolean).join(' 
 const LIVE = (stage: unknown) => !/^(?:done|won|lost|dropped|closed|paid|cancelled|canceled)$/i.test(String(stage ?? '').trim());
 const A_BANK_FIELD = /\b(?:account|acct|a\/c|iban|nuban|sort code|swift|card|bank details|routing)\b/i;
 const quoted = (t: string) => `“${String(t ?? '').replace(/\s+/g, ' ').trim().replace(/^["“”']+|["“”']+$/g, '')}”`;
+/* Quote marks only around the sender's exact words; words I changed are said plainly, as mine (channels month, run 14, R14-4). */
+const asSent = (t: string, exact?: boolean) => (exact ? quoted(t) : aSentence(String(t ?? '').replace(/^["“”']+|["“”']+$/g, '')));
 const listed = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const aSentence = (t: string) => { const s = String(t ?? '').replace(/\s+/g, ' ').trim(); return s ? (/[.!?]$/.test(s) ? s : `${s}.`) : ''; };
 
@@ -109,7 +119,7 @@ async function theirCheckIns(prisma: any, organizationId: string, userId: string
   return ((await Promise.resolve(prisma.ground?.findMany?.({
     where: { organizationId, status: { notIn: [...A_GROUND_IS_OVER, ...A_GROUND_HAS_STOPPED] }, OR: [{ initiatorId: userId }, { participants: { some: { userId, leftAt: null } } }] },
     select: {
-      id: true, label: true, initiatorId: true, scenario: true, peersVisibleToEachOther: true,
+      id: true, label: true, status: true, initiatorId: true, scenario: true, peersVisibleToEachOther: true,
       initiator: { select: { id: true, firstName: true, lastName: true, email: true, phoneNumber: true } },
       participants: { where: { leftAt: null }, select: { id: true, userId: true, email: true, nameGiven: true, partyType: true, managingOnly: true, createdAt: true, user: { select: { firstName: true, lastName: true, email: true, phoneNumber: true } } } },
     },
@@ -131,7 +141,7 @@ export async function whoTheyCanCarryTo(prisma: any, organizationId: string, use
   const mine: Record<string, string> = {};
   let withheld = false;
   const same = (p: APersonToCarryTo, a: { userId: string | null; email: string | null }) => (!!a.userId && p.userId === a.userId) || (!!a.email && !!p.email && p.email.toLowerCase() === a.email.toLowerCase());
-  const add = (a: { userId: string | null; email: string | null; name: string; phone: string | null; groundId: string; place: string | null; runs: boolean; label: string }) => {
+  const add = (a: { userId: string | null; email: string | null; name: string; phone: string | null; groundId: string; place: string | null; runs: boolean; label: string; leads?: boolean }) => {
     if (a.userId && a.userId === userId) return;
     let p = people.find((x) => same(x, a));
     if (!p) {
@@ -140,6 +150,7 @@ export async function whoTheyCanCarryTo(prisma: any, organizationId: string, use
     }
     if (a.runs && !p.runs.includes(a.groundId)) p.runs.push(a.groundId);
     if (a.place) p.places[a.groundId] = a.place;
+    if (a.leads) p.leads = true;
     p.how = [p.runs.length ? `who runs ${listed(grounds.filter((g) => p!.runs.includes(g.id)).map((g) => quoted(g.label)))}` : '', Object.keys(p.places).filter((g) => !p!.runs.includes(g)).length ? `in ${listed(grounds.filter((g) => p!.places[g.id] && !p!.runs.includes(g.id)).map((g) => quoted(g.label)))}` : ''].filter(Boolean).join(', and ');
   };
   for (const g of grounds) {
@@ -152,10 +163,31 @@ export async function whoTheyCanCarryTo(prisma: any, organizationId: string, use
     }
     for (const x of g.participants ?? []) {
       if (x.userId === g.initiatorId) continue;
-      add({ userId: x.userId ?? null, email: x.user?.email ?? x.email ?? null, name: fullName(x.user) || String(x.nameGiven ?? '').trim() || String(x.email ?? '').trim(), phone: x.user?.phoneNumber ?? null, groundId: g.id, place: x.id, runs: false, label: g.label });
+      add({ userId: x.userId ?? null, email: x.user?.email ?? x.email ?? null, name: fullName(x.user) || String(x.nameGiven ?? '').trim() || String(x.email ?? '').trim(), phone: x.user?.phoneNumber ?? null, groundId: g.id, place: x.id, runs: false, label: g.label, leads: g.initiatorId === userId });
     }
   }
-  return { people: people.filter((p) => p.name), grounds, mine, withheld };
+  /*
+   * AND THE PEOPLE ON THE ROSTER THEY ARE RESPONSIBLE FOR, IN A CHECK-IN OR NOT (channels month, run 9, R9-9). Groundwork passes what somebody
+   * in no check-in sends to whoever runs the organisation, so the way back is open too: Amani's "Tell Faith yes, waive the reconnection fee"
+   * was refused because Faith was in none of his check-ins. An admin reaches anybody on the organisation's list, as People shows it to them;
+   * anybody else reaches the people who report to them. Still said back, and sent only on their yes.
+   */
+  const membership: any = await Promise.resolve().then(() => prisma.organizationMembership?.findUnique?.({ where: { userId_organizationId: { userId, organizationId } }, select: { role: true } })).catch(() => null);
+  const me: any = await Promise.resolve().then(() => prisma.person?.findFirst?.({ where: { organizationId, linkedUserId: userId }, select: { externalId: true, managerExternalId: true } })).catch(() => null);
+  const onTheList = membership?.role === 'ADMIN' ? { organizationId, active: true } : me?.externalId ? { organizationId, active: true, managerExternalId: me.externalId } : null;
+  const roster: any[] = onTheList ? ((await Promise.resolve().then(() => prisma.person?.findMany?.({ where: onTheList, select: { displayName: true, givenName: true, familyName: true, email: true, phone: true, linkedUserId: true }, take: 200 })).catch(() => [])) ?? []) : [];
+  /* And the person they report to, so "send it to Wanjiru, she is my manager" reaches her, in a check-in together or not (D-211). */
+  const theirManager: any = me?.managerExternalId ? await Promise.resolve().then(() => prisma.person?.findFirst?.({ where: { organizationId, active: true, externalId: me.managerExternalId }, select: { displayName: true, givenName: true, familyName: true, email: true, phone: true, linkedUserId: true } })).catch(() => null) : null;
+  for (const r of [...roster, ...(theirManager ? [{ ...theirManager, reportsTo: true }] : [])]) {
+    const a = { userId: r.linkedUserId ?? null, email: r.email ?? null };
+    if ((a.userId && a.userId === userId) || people.some((p) => same(p, a))) continue;
+    const name = String(r.displayName || [r.givenName, r.familyName].filter(Boolean).join(' ')).trim();
+    if (name && (a.email || r.phone)) people.push({ name, first: firstOf(r.givenName || name), userId: a.userId, email: a.email, phone: r.phone ?? null, runs: [], places: {}, how: r.reportsTo ? 'who you report to' : membership?.role === 'ADMIN' ? 'on your organisation\'s list' : 'who reports to you', leads: !r.reportsTo });
+  }
+  /* A first name two of them share is said in full wherever it is said, so a say-back names the one meant ("Musa Kiprono", D-194). */
+  const named = people.filter((p) => p.name);
+  for (const p of named) if (named.some((q) => q !== p && q.first.toLowerCase() === p.first.toLowerCase())) p.first = p.name;
+  return { people: named, grounds, mine, withheld };
 }
 
 /**
@@ -193,9 +225,12 @@ function mayRead(who: { userId: string | null; runs: string[]; places: Record<st
  * carry's one reading from its details (`facts`), and a line it writes none for is not carried. Field names are never strung together for a
  * person to read. Bank details are left out of what the model is handed.
  */
-export function aLineOnRecord(item: { id: string; groundId: string; name: string; ownerParticipantId: string | null; saidByParticipantId?: string | null; fields: any }, today: string, theLead: string): ALineToCarry {
+export function aLineOnRecord(
+  item: { id: string; groundId: string; name: string; ownerParticipantId: string | null; saidByParticipantId?: string | null; fields: any }, today: string, theLead: string,
+  /* The risk kept on it, only where the sender may read it, through the store's own reader wall (theRisksThisReaderMayRead). */
+  risk: ARiskKept | null,
+): ALineToCarry {
   const fields = item.fields && typeof item.fields === 'object' ? (item.fields as Record<string, unknown>) : {};
-  const risk = theRiskKeptOn(fields);
   let bankDetailsLeftOut = false;
   let said = '';
   if (risk) {
@@ -224,12 +259,24 @@ async function theLinesTheyMayRead(prisma: any, organizationId: string, grounds:
   const lineOf = new Map(said.map((r) => [String(r.id), r]));
   const zone = (await theOrganisationsZone(prisma, organizationId).catch(() => null)) ?? THE_PRODUCTS_OWN_ZONE;
   const today = theDayIn(now, zone);
+  /* Each risk the sender may read, from the one store through its own reader wall (one-source audit, R5): whoever runs the check-in reads every
+     one, anybody else only those on their own records with words written for the team, never one read off an item's fields. */
+  const riskOf = new Map<string, ARiskKept>();
+  for (const g of grounds) {
+    const reader = { runsIt: sender.runs.includes(g.id), participantId: sender.places[g.id] ?? null };
+    if (!reader.runsIt && !reader.participantId) continue;
+    const wall = theCheckInsWallFor(g, { participantId: reader.participantId, isLead: reader.runsIt });
+    const risks = theRisksThisReaderMayRead(await theRisksOn(prisma, g.id).catch(() => []), reader, wall);
+    /* The team's sentence, its facts filled as the person whose record it is reads them, the one it was written for (theFillerFor). */
+    const fill = risks.length ? await theFillerFor(prisma, g.id, now) : null;
+    for (const { itemId, risk, ...r } of risks) riskOf.set(itemId, { ...risk, says: { ...risk.says, toTheTeam: fill && risk.says.toTheTeam ? fill({ participantId: whoseRecordItIs(r), runsIt: false }, risk.says.toTheTeam) : risk.says.toTheTeam } });
+  }
   return stored
     .filter((i) => LIVE(i.stage))
     .map((i) => {
       const line = i.sourceEntryId ? lineOf.get(String(i.sourceEntryId)) : null;
       const stands = !i.sourceEntryId || (!!line && !line.disputedAt);
-      const said = aLineOnRecord({ id: String(i.id), groundId: String(i.groundId), name: String(i.name ?? ''), ownerParticipantId: i.ownerParticipantId ?? null, saidByParticipantId: line?.participantId ?? null, fields: i.fields }, today, firstOf(fullName(grounds.find((g) => g.id === i.groundId)?.initiator)) || 'The person who runs it');
+      const said = aLineOnRecord({ id: String(i.id), groundId: String(i.groundId), name: String(i.name ?? ''), ownerParticipantId: i.ownerParticipantId ?? null, saidByParticipantId: line?.participantId ?? null, fields: i.fields }, today, firstOf(fullName(grounds.find((g) => g.id === i.groundId)?.initiator)) || 'The person who runs it', riskOf.get(String(i.id)) ?? null);
       return { ...said, stands };
     })
     .filter((l) => mayRead(sender, l, grounds))
@@ -238,71 +285,139 @@ async function theLinesTheyMayRead(prisma: any, organizationId: string, grounds:
 
 /* ------------------------------------------------------------------------------------------------------------------ what is said */
 
-/** What the sender is told before anything goes, and asked. Each sentence is what will go. */
-export function theCarrySaidBack(a: { first: string; to: string; words: string | null; lines: ALineToCarry[]; share: boolean; instead?: { runs: string } | null }): string {
+/**
+ * WHETHER THE WORDS THAT GO ARE THE SENDER'S OWN, WORD FOR WORD (channels month, run 13, R13-8). Amani read "I have sent Zawadi your message by
+ * email, as you wrote it. “Approve the 84,000 for the pickup. You can pay it today.”" He wrote "Zawadi can pay it today": the words were
+ * turned to speak to her. A sent message says "as you wrote it" only when it is so, read from the words themselves, never from the model's say.
+ */
+export function wordForWord(words: string | null | undefined, message: string): boolean {
+  const squashed = (t: string) => t.replace(/\s+/g, ' ').trim();
+  return !!words && !!squashed(words) && squashed(message).includes(squashed(words));
+}
+
+/** What the sender is told before anything goes, and asked: their words as they go, and what the record shows about, by name. */
+export function theCarrySaidBack(a: { first: string; to: string; words: string | null; lines: ALineToCarry[]; share: boolean; instead?: { runs: string } | null; exact?: boolean }): string {
   const lines = a.lines.map((l) => l.said).join(' ');
   const bank = a.lines.some((l) => l.bankDetailsLeftOut) ? ' Bank details stay out of it.' : '';
   if (a.share) {
     const n = a.lines.length;
     const what = n === 1 ? 'this line' : `these ${aNumberInWords(n)} lines`;
-    return `${a.first ? `${a.first}, ` : ''}I will send ${a.to} ${what} from your record today, and nothing else from it. ${lines}${bank}${a.words ? ` With ${n === 1 ? 'it' : 'them'}, your words as you wrote them. ${quoted(a.words)}` : ''} Shall I send ${n === 1 ? 'it' : 'them'}?`;
+    return `${a.first ? `${a.first}, ` : ''}I will send ${a.to} ${what} from your record, and nothing else from it. ${lines}${bank}${a.words ? ` With ${n === 1 ? 'it' : 'them'}, ${a.exact ? 'your words as you wrote them' : 'this summary of your message'}. ${asSent(a.words, a.exact)}` : ''} Shall I send ${n === 1 ? 'it' : 'them'}?`;
   }
-  const record = a.lines.length ? ` With it, I will send what the record shows. ${lines}${bank}` : '';
-  /* Offered to the person who runs their check-in instead, where colleagues do not see each other: never whether the person named is in it. */
-  if (a.instead) return `${a.first ? `${a.first}, ` : ''}I can pass a message only to ${a.to}, who runs ${a.instead.runs}. I will send ${a.to} your message today, as you wrote it. ${quoted(a.words ?? '')}${record} Shall I send it?`;
-  return `${a.first ? `${a.first}, ` : ''}I will send ${a.to} your message today, as you wrote it. ${quoted(a.words ?? '')}${record} Shall I send it?`;
+  /*
+   * THEIR WORDS, OR A SUMMARY SAID TO BE ONE, AND NO "TODAY" (20-day run, retest 16, D-12-R16-06, D-08-R16-02). Grace read "I will send Lilian
+   * this today, in your words. Grace Chelimo says ...": the model's version, in the third person, called her words, and "today" for a message
+   * the night then held to 7am Monday. What goes is called her words only when it is word for word (wordForWord); otherwise it is called a
+   * summary. When it goes is said only after the yes, from the send itself (whatWasDoneWithTheCarry).
+   * Offered to the person who runs their check-in instead, where colleagues do not see each other: never whether the person named is in it.
+   */
+  const message = a.exact ? 'your message, as you wrote it.' : 'this summary of your message.';
+  if (a.instead) return `${a.first ? `${a.first}, ` : ''}I can pass a message only to ${a.to}, who runs ${a.instead.runs}. I will send ${a.to} ${message} ${asSent(a.words ?? '', a.exact)} Shall I send it?`;
+  return `${a.first ? `${a.first}, ` : ''}I will send ${a.to} ${message} ${asSent(a.words ?? '', a.exact)} Shall I send it?`;
 }
 
 /** What the person it is for receives. */
-export function theCarriedMessage(a: { toFirst: string; fromFirst: string; words: string | null; lines: ALineToCarry[]; share: boolean; link: string | null }): string {
+export function theCarriedMessage(a: { toFirst: string; fromFirst: string; words: string | null; lines: ALineToCarry[]; share: boolean; link: string | null; exact?: boolean }): string {
   const lines = a.lines.map((l) => l.said);
   const parts: string[] = [];
+  /* Whose words they are, so an "I" in them reads as the sender (D-348M), and a summary is said to be one (D-12-R16-06). */
   if (a.share) {
     parts.push(`${a.toFirst ? `${a.toFirst}, ` : ''}${a.fromFirst} asked me to share ${lines.length === 1 ? 'this' : 'these'} from the record with you.`, ...lines);
-    if (a.words) parts.push(`${a.fromFirst} wrote this for you. ${quoted(a.words)}`);
+    if (a.words) parts.push(`${a.fromFirst} ${a.exact ? 'wrote this for you' : `asked me to tell you this, and it is my summary of what ${a.fromFirst} said`}. ${asSent(a.words, a.exact)}`);
   } else {
-    parts.push(`${a.toFirst ? `${a.toFirst}, ` : ''}${a.fromFirst} asked me to pass this to you today, as ${a.fromFirst} wrote it. ${quoted(a.words ?? '')}`);
-    if (lines.length) parts.push(`Here is what the record shows about it. ${lines.join(' ')}`);
+    parts.push(`${a.toFirst ? `${a.toFirst}, ` : ''}${a.fromFirst} asked me to pass this to you${a.exact ? `, as ${a.fromFirst} wrote it` : `. This is my summary of what ${a.fromFirst} said`}. ${asSent(a.words ?? '', a.exact)}`);
     parts.push(`To answer, write to ${a.fromFirst}, or tell me what to pass on.`);
   }
   if (a.link) parts.push(`You can see it with everything else on your board here ${a.link}`);
   return parts.join('\n\n');
 }
 
+/** A time as a person says it, in the organisation's day: "7am on Thursday 14 January". */
 /**
  * What the sender is told after the yes, made only from what the send returned, through the one function that says something was done
  * (what-was-done.ts, group 7): a send that went is said done; one that went nowhere ends "Nothing was changed."
  */
-export function whatWasDoneWithTheCarry(how: HowItWent, a: { to: string; share: boolean; n: number }): string {
-  const it = a.share ? (a.n === 1 ? 'the line' : `the ${aNumberInWords(a.n)} lines`) : 'your message';
-  const rest = a.share ? ', and nothing else from your record' : '';
+export function whatWasDoneWithTheCarry(how: HowItWent, a: { to: string; share: boolean; n: number; words?: string | null; exact?: boolean; goesAt?: Date | null; zone?: string; now?: Date }): string {
+  /* Sent at once, with no say-back before it, so they read what went (theLeadsOwnWordsGoAtOnce): their words where they are word for word, otherwise "this", what went. */
+  const it = a.share ? (a.n === 1 ? 'the line' : `the ${aNumberInWords(a.n)} lines`) : a.words && !a.exact ? 'this summary of your message' : 'your message';
+  const rest = a.share ? ', and nothing else from your record.' : a.words ? `${a.exact ? ', as you wrote it' : ''}. ${asSent(a.words, a.exact)}` : '.';
   const said: Record<NonNullable<HowItWent['went']>, string> = {
-    whatsapp: `I have sent ${a.to} ${it} on WhatsApp${rest}.`,
-    email: `I have sent ${a.to} ${it} by email${rest}.`,
-    'email-held': `Nothing has reached ${a.to} yet. ${it.charAt(0).toUpperCase()}${it.slice(1)} is waiting to go by email, and goes as soon as ${a.to} can be written to.`,
+    whatsapp: `I have sent ${a.to} ${it} on WhatsApp${rest}`,
+    email: `I have sent ${a.to} ${it} by email${rest}`,
+    'email-held': `Nothing has reached ${a.to} yet. ${whatHappenedToIt({ went: 'email-held', on: a.now ?? new Date(), goesAt: a.goesAt ?? null }, a.to, a.zone ?? THE_PRODUCTS_OWN_ZONE, a.now ?? new Date())}`,
   };
   return whatWasDone(how.went
     ? { kind: 'written', wrote: how.went, says: said[how.went] }
     : { kind: 'not written', why: `Nothing was sent. I could not reach ${a.to} on WhatsApp or by email, so please tell ${a.to} yourself.` });
 }
 
-export const NOTHING_SENT_ON_A_NO = (to: string) => `All right. I have not sent anything to ${to}.`;
-export const WHO_IS_IT_FOR = (first: string) => `${first ? `${first}, ` : ''}I could not tell who this is for. Please send it again with the name of the person I should pass it to.`;
+/* Only that message: another one may have gone to them already (D-309A: "I have not sent anything to Wanjiru" after her commission message went). */
+export const NOTHING_SENT_ON_A_NO = (to: string) => `All right. I have not sent that message to ${to}.`;
 export const NOBODY_TO_SHARE = (first: string, to: string) => `${first ? `${first}, ` : ''}I could not find those things among what you may share from your record, so nothing will go to ${to}. Please say which items you mean.`;
 
 /* ------------------------------------------------------------------------------------------------------------------ the waiting say-back */
 
 /** The carry said back and waiting for this sender's yes, newest first. */
-export async function theCarryWaiting(prisma: any, organizationId: string, userId: string): Promise<any | null> {
+export async function theCarryWaiting(prisma: any, organizationId: string, userId: string, anyChannel = false): Promise<any | null> {
   const rows: any[] = ((await Promise.resolve(prisma.persistentJob?.findMany?.({ where: { organizationId, principalUserId: userId, state: 'proposed', kind: { startsWith: CARRY } } })).catch(() => [])) ?? []) as any[];
-  return rows.filter((j) => String(j.kind).startsWith(CARRY)).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0] ?? null;
+  /* A message waiting for a yes waits on the channel it was said back on, as a say-back does (waitingHere): Mercy's email say-back was let go by
+     a WhatsApp message about a taxi, so her email "Yes, send it." found nothing waiting and was asked who it was for (D-243M). */
+  const job = rows.filter((j) => String(j.kind).startsWith(CARRY) && (anyChannel || (j.details?.channel ?? theChannel()) === theChannel())).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0] ?? null;
+  /*
+   * AN OFFER BELONGS TO THE TURN IT WAS MADE IN (fix round 29, D-12-R29-01). Grace's offer to send Lilian her banking-day correction was made in
+   * retest 24 and never answered; days later "Okay. Then what is left for me to do on the Chemka 2 pump?" sent it. Once Groundwork has said
+   * anything else to them in Ask since the offer, its one reply has come and gone, so it lapses and nothing is sent on it.
+   */
+  if (!job || !(await theOfferHadItsReply(prisma, organizationId, userId, job))) return job;
+  await Promise.resolve(prisma.persistentJob.update({ where: { id: job.id }, data: { state: 'stopped', nextAction: LAPSED } })).catch(() => undefined);
+  return null;
+}
+
+const LAPSED = 'Their next reply did not take it up.';
+
+/** Their newest message to carry, where it lapsed unanswered; null where a newer one was made or it ended any other way. */
+async function theOfferThatLapsed(prisma: any, organizationId: string, userId: string): Promise<any | null> {
+  const rows: any[] = ((await Promise.resolve(prisma.persistentJob?.findMany?.({ where: { organizationId, principalUserId: userId, kind: { startsWith: CARRY } } })).catch(() => [])) ?? []) as any[];
+  const job = rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
+  return job?.state === 'stopped' && job?.nextAction === LAPSED ? job : null;
+}
+
+/** Whether Groundwork has said something other than this offer to them in Ask since it was made. */
+async function theOfferHadItsReply(prisma: any, organizationId: string, userId: string, job: any): Promise<boolean> {
+  const me: any = await Promise.resolve(prisma.person?.findFirst?.({ where: { organizationId, linkedUserId: userId }, select: { externalId: true } })).catch(() => null);
+  if (!me?.externalId) return false;
+  const since: any[] = ((await Promise.resolve(prisma.assistantTurn?.findMany?.({ where: { organizationId, personExternalId: me.externalId, role: 'assistant', createdAt: { gt: new Date(job.createdAt) } }, select: { content: true } })).catch(() => [])) ?? []) as any[];
+  return since.some((t) => !String(t.content ?? '').includes(String(job.details?.question ?? '')));
+}
+
+/**
+ * WHAT ELSE THEY ASKED BESIDE A MESSAGE THAT WENT AT ONCE (D-243M, day 02 retest 4). Thandiwe's "Please tell Riaan the fixed asset register
+ * reconciliation is late and I need it by 25 January. Put the 25th on his record as his deadline too." went to Riaan at once, and the deadline,
+ * kept on the carry as `rest`, was read again as a message to pass on: "Is this for Riaan Botha or for Sipho Dlamini?", then her answer was
+ * made into a message to Riaan. The rest is handed back once, to be answered by Ask's own road, and taken off the carry.
+ */
+export async function theRestOfWhatWentAtOnce(prisma: any, organizationId: string, userId: string | null): Promise<string | null> {
+  if (!userId) return null;
+  const rows: any[] = ((await Promise.resolve(prisma.persistentJob?.findMany?.({ where: { organizationId, principalUserId: userId, kind: { startsWith: CARRY } } })).catch(() => [])) ?? []) as any[];
+  const job = rows.filter((j) => String(j.kind).startsWith(CARRY)).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
+  /* Once it went, at once or on their yes, what else they asked is handed back. */
+  const rest = (job?.details?.atOnce || job?.state === 'done') && typeof job.details?.rest === 'string' ? job.details.rest.trim() : '';
+  if (!rest) return null;
+  await Promise.resolve(prisma.persistentJob.update({ where: { id: job.id }, data: { details: { ...job.details, rest: null } } })).catch(() => undefined);
+  return rest;
+}
+
+/** A message said back, and their reply about something else: it lapses with that reply, so they are told once that it did not go (R11-5, D-12-R29-01). */
+export function theCarryStillWaits(job: any): string {
+  const to = String(job?.details?.toFirst ?? job?.details?.to?.first ?? '').trim();
+  return `I have not sent your message${to ? ` to ${to}` : ''}. Ask me again if you still want it sent.`;
 }
 
 /** For the one reading: a carry waiting for their yes, so a short reply is read as an answer to it. */
 export async function aCarryWaitingForTheReading(prisma: any, organizationId: string, userId: string | null): Promise<{ for: 'carry'; what: string } | null> {
   if (!userId) return null;
   const job = await theCarryWaiting(prisma, organizationId, userId).catch(() => null);
-  return job ? { for: 'carry', what: `Groundwork said back a message to pass on and is waiting for their yes: ${String(job.details?.question ?? job.title ?? '')}` } : null;
+  return job ? { for: 'carry', what: job.details?.asksWho ? `Groundwork asked who their message is for and is waiting for their answer: ${String(job.details.question ?? '')} Their message: ${String(job.title ?? '')}` : `Groundwork said back a message to pass on and is waiting for their yes: ${String(job.details?.question ?? job.title ?? '')}` } : null;
 }
 
 /* ------------------------------------------------------------------------------------------------------------------ the one entry */
@@ -317,61 +432,161 @@ export async function aCarryWaitingForTheReading(prisma: any, organizationId: st
  * yes or a no, so the caller reads it as anything else. Every door hears it here first, so a "yes" after a say-back is never read as an answer
  * to a check-in.
  */
-export async function answerTheCarryWaiting(doors: TheCarryDoors, a: { organizationId: string; userId: string | null; message: string; now?: Date }): Promise<{ said: string; waiting: any } | { said: null; waiting: any | null }> {
+export async function answerTheCarryWaiting(doors: TheCarryDoors, a: { organizationId: string; userId: string | null; message: string; now?: Date }): Promise<{ said: string; waiting: any; besides?: string } | { said: null; waiting: any | null; change?: { andYes: boolean } }> {
   const { prisma } = doors;
   if (!a.userId || !String(a.message ?? '').trim()) return { said: null, waiting: null };
-  const waiting = await theCarryWaiting(prisma, a.organizationId, a.userId).catch(() => null);
+  const here = await theCarryWaiting(prisma, a.organizationId, a.userId).catch(() => null);
+  /*
+   * A YES TO A MESSAGE SAID BACK ON ANOTHER CHANNEL IS ITS YES, AND NEVER A MESSAGE OF ITS OWN (day 01 retest 13, D-309A). Mercy's message was said
+   * back by email and her "Yes please." came in the app, where nothing waited, so it was offered as the message: "I will send Wanjiru your message
+   * today, as you wrote it. “Yes please.”". A message waiting elsewhere is read for her yes only; anything else leaves it waiting there, as it was.
+   */
+  const elsewhere = here ? null : await theCarryWaiting(prisma, a.organizationId, a.userId, true).catch(() => null);
+  const waiting = here ?? elsewhere;
   if (!waiting) return { said: null, waiting: null };
-  const reader = { readAnAnswer: (q: { question: string; text: string }) => askTheModelForAnAnswer(doors.engine as any, doors.prompts as any, q) };
-  const answer = await understandHerAnswer(reader, { question: String(waiting.details?.question ?? ''), text: a.message });
-  if (answer === 'no') {
+  /* The one reader of every say-back (whatTheyDoWithTheSayBack): a yes with something else beside it is a yes, so "Yes send it. Also ..." sends
+     it, and never stops it as if replaced (D-212, D-178). What was said beside it is the caller's to answer. Unread, nothing waiting is settled. */
+  /* By email, beside the mail they replied to, so the model reads whether their words answer this offer or that mail (D-244M, D-12-R15-01). */
+  /* Only the model's read of their reply as a yes sends it (D-12-R29-01): unread, nothing goes. */
+  const read = await whatTheyDoWithTheSayBack(doors.engine as any, doors.prompts as any, { message: a.message, sayBack: whatWaitsBesideTheMailTheyRepliedTo(String(waiting.details?.question ?? '')) });
+  if (elsewhere && read?.does !== 'yes') return { said: null, waiting: null };
+  /* Asked who it is for: whatever they say other than no answers that, and is read with what they first wrote; nothing is sent on it. */
+  if (waiting.details?.asksWho && read?.does !== 'no') return { said: null, waiting, change: { andYes: false } };
+  if (read?.does === 'no') {
     await prisma.persistentJob.update({ where: { id: waiting.id }, data: { state: 'stopped', nextAction: 'The answer was no.' } });
     return { said: NOTHING_SENT_ON_A_NO(String(waiting.details?.toFirst ?? 'them')), waiting };
   }
-  if (answer === 'yes') {
+  if (read?.does === 'yes') {
     const me: any = await Promise.resolve(prisma.user?.findUnique?.({ where: { id: a.userId }, select: { firstName: true } })).catch(() => null);
-    return { said: await carryIt(doors, waiting, firstOf(me?.firstName) || '', a.now ?? new Date()), waiting };
+    /* What else they asked in the message that was said back, kept with it, is heard after the yes too, so no part of it is dropped (D-228). */
+    const besides = [read.besides, waiting.details?.rest].filter((x) => String(x ?? '').trim()).join(' ');
+    const said = await carryIt(doors, waiting, firstOf(me?.firstName) || '', a.now ?? new Date());
+    /* Kept on the message that went, so every door hands it on once to be answered with the yes (theRestOfWhatWentAtOnce): Mercy's "when is my next
+       check-in?" beside her message to Wanjiru was answered only when she asked again, on WhatsApp and by email (D-243M). */
+    const row: any = await Promise.resolve(prisma.persistentJob?.findUnique?.({ where: { id: waiting.id }, select: { details: true } })).catch(() => null);
+    await Promise.resolve(prisma.persistentJob?.update?.({ where: { id: waiting.id }, data: { details: { ...(row?.details ?? waiting.details ?? {}), rest: besides || null } } })).catch(() => undefined);
+    return { said, waiting, ...(besides ? { besides } : {}) };
   }
+  /* A change to what was said back is read with it, for the same person; with a yes beside it, it goes changed (D-228, D-235). */
+  if (read?.does === 'changes') return { said: null, waiting, change: { andYes: read.andYes === true } };
+  /* Their reply did not take it up, so it lapses (D-12-R29-01): only the very next reply can. */
+  if (read) await Promise.resolve(prisma.persistentJob.update({ where: { id: waiting.id }, data: { state: 'stopped', nextAction: LAPSED } })).catch(() => undefined);
   return { said: null, waiting };
 }
 
-export async function hearACarry(doors: TheCarryDoors, a: { organizationId: string; userId: string | null; message: string; checkInId?: string | null; now?: Date }): Promise<string | null> {
+export async function hearACarry(doors: TheCarryDoors, a: { organizationId: string; userId: string | null; message: string; checkInId?: string | null; now?: Date; onlyAtOnce?: boolean }): Promise<string | null> {
   const { prisma } = doors;
   const now = a.now ?? new Date();
   if (!a.userId || !String(a.message ?? '').trim()) return null;
   const me: any = await Promise.resolve(prisma.user?.findUnique?.({ where: { id: a.userId }, select: { firstName: true, lastName: true } })).catch(() => null);
   const first = firstOf(me?.firstName) || '';
 
-  const answered = await answerTheCarryWaiting(doors, { ...a, now });
+  /* Asked by another road for what goes at once only (onlyAtOnce), a carry waiting is left as it is. */
+  const answered = a.onlyAtOnce ? { said: null, waiting: null } : await answerTheCarryWaiting(doors, { ...a, now });
+  /* A yes with something else beside it: the yes went, and the rest is Ask's to answer by its own road (withWhatElseTheySaid), never put back
+     through this reader as a message to pass on (D-256A: "How many leave days have I got left" came back as "Who should I pass that on to"). */
   if (answered.said !== null) return answered.said;
   /* Not a yes or a no: a new message to carry, which replaces the one waiting. */
   if (answered.waiting) await prisma.persistentJob.update({ where: { id: answered.waiting.id }, data: { state: 'stopped', nextAction: 'Replaced by a newer message.' } }).catch(() => undefined);
+  /* A change to the message waiting: read with what they first wrote, for the person already settled, and sent at once when they said yes with it. */
+  const change = answered.waiting && 'change' in answered ? answered.change ?? null : null;
+  /* AN OFFER THAT LAPSED KEEPS WHOM IT NAMED (retest 31, D-12-R31-03). Grace's offer to tell Lilian lapsed when she asked about her next check-in
+     first; her "Okay." was then read as a new message, and she was asked who it was for. Where nothing waits, their words are read against the
+     offer that lapsed last, by the one reader of a say-back: one that takes it up is said back again for the same person, never sent on it. */
+  const lapsed = answered.waiting || a.onlyAtOnce ? null : await theOfferThatLapsed(prisma, a.organizationId, a.userId);
+  const takenUp = lapsed ? await whatTheyDoWithTheSayBack(doors.engine as any, doors.prompts as any, { message: a.message, sayBack: String(lapsed.details?.question ?? '') }) : null;
+  if (lapsed && takenUp?.does === 'no') return NOTHING_SENT_ON_A_NO(String(lapsed.details?.toFirst ?? 'them'));
+  const was: any = change ? answered.waiting : takenUp?.does === 'yes' || takenUp?.does === 'changes' ? lapsed : null;
+  const before: any = was ? was.details ?? {} : null;
 
   const { people, grounds, mine, withheld } = await whoTheyCanCarryTo(prisma, a.organizationId, a.userId);
   if (!people.length || typeof doors.engine?.extract !== 'function') return null;
   const sender = { userId: a.userId, runs: grounds.filter((g) => g.initiatorId === a.userId).map((g) => g.id), places: mine };
   const lines = await theLinesTheyMayRead(prisma, a.organizationId, grounds, sender, now);
-  const words = withoutBankDetails(String(a.message));
+  const fromGround: any = a.checkInId ? await Promise.resolve(prisma.checkIn?.findUnique?.({ where: { id: a.checkInId }, select: { groundId: true } })).catch(() => null) : null;
+  const cameFrom: string | null = grounds.find((g) => g.id === fromGround?.groundId)?.label ?? null;
+  /* A change is read with the waiting message's own words, never its title: the title is the whole message it came in, and what else was asked
+     in it was already split off (D-256A: an old "... And how many leave days have I got left?" came back as "You also asked" on a new message). */
+  const words = withoutBankDetails(before ? `${String(before.words || was.title || '')}\nThen they said, about the message to ${before.toFirst ?? 'them'}: ${a.message}` : String(a.message));
+  /* What they wrote themselves, the one thing "as you wrote it" is checked against: this message whole, and what they first wrote where this changes it. */
+  const theirOwn = withoutBankDetails([before ? String(was.title ?? '') : '', theWordsTheyWrote(String(a.message))].filter(Boolean).join('\n'));
   const content = [
     `Who wrote: ${fullName(me) || 'somebody'}.`,
     '',
     'The people they can write to through Groundwork:',
     ...people.map((p, i) => `${i + 1}. ${p.name}${p.how ? `, ${p.how}` : ''}`),
     '',
+    /* How each of their check-ins stands, from the one owner, so a note for people in one waiting for an admin is said as waiting for them all (D-188). */
+    'Their check-ins:',
+    ...grounds.map((g, i) => `${i + 1}. ${quoted(g.label)}${howACheckInStands(g.status)}.`),
+    '',
     'The things on record they may read:',
     ...(lines.length ? lines.map((l, i) => `${i + 1}. ${l.name} (in ${quoted(grounds.find((g) => g.id === l.groundId)?.label ?? '')}). ${l.said ? `Said already: ${l.said}` : `Its details: ${l.facts}`}`) : ['None.']),
     '',
+    /* Where they wrote it: a name two people share is read first as the one in that check-in (D-194: "Musa" in Achieng's own check-in, with
+       Musa Kiprono in it, was asked as "Musa Kiprono or Musa Ibe?"). */
+    ...(cameFrom ? [`They wrote this in their check-in ${quoted(cameFrom)}.`, ''] : []),
     `Their message: ${words.slice(0, 2000)}`,
   ].join('\n');
   const version = await doors.prompts?.getActive(A_MESSAGE_CARRIED_PROMPT_KEY).catch(() => null);
   const read: any = await doors.engine.extract(version?.content ?? A_MESSAGE_CARRIED_PROMPT, [{ role: 'user', content }], A_MESSAGE_CARRIED_SCHEMA, { fast: true }).catch(() => null);
+  /*
+   * A NOTE FOR EVERYONE IN ONE CHECK-IN (D-188: Patrick's "Let everyone in D2R Field plan know ..." was carried to one person, or offered one at a time).
+   * Only the person who runs it sends to everyone in it. Said back with each name before anything goes; one message each on the yes. A check-in nobody
+   * has been invited to yet is said plainly, and nothing is sent or kept.
+   */
+  const e = Number(read?.everyone);
+  const forAll = Number.isInteger(e) && e >= 1 && e <= grounds.length ? grounds[e - 1] : null;
+  if (forAll && !a.onlyAtOnce && sender.runs.includes(forAll.id)) {
+    const each = people.filter((p) => p.places[forAll.id] && p.userId !== a.userId);
+    const names = listed(each.map((p) => p.first));
+    const note = typeof read?.words === 'string' && read.words.trim() ? withoutBankDetails(read.words.trim()).slice(0, 1200) : words.trim().slice(0, 1200);
+    if (!each.length) return `${first ? `${first}, there` : 'There'} is nobody in ${quoted(forAll.label)} besides you yet, so there is nobody to send this to.`;
+    if (['AWAITING_APPROVAL', 'AWAITING_LEAD'].includes(String(forAll.status))) {
+      return `${first ? `${first}, nobody` : 'Nobody'} has been invited to ${quoted(forAll.label)} yet${howACheckInStands(forAll.status).replace(/^, and it is/, ', because it is').replace(/, so nobody has been invited to it yet$/, '')}. I have not sent or kept your note. Once ${each.length === 1 ? `${names} is` : `${names} are`} invited, tell me again and I will send it to ${each.length === 1 ? 'them' : 'each of them'}.`;
+    }
+    const exactAll = wordForWord(note, theirOwn);
+    const question = `${first ? `${first}, ` : ''}I will send this to everyone in ${quoted(forAll.label)}, which is ${names}, as one message each${exactAll ? ', as you wrote it' : ''}.${exactAll ? '' : ' It is my summary of your message.'} ${asSent(note, exactAll)} Shall I send it?`;
+    await prisma.persistentJob.create({
+      data: {
+        organizationId: a.organizationId, principalUserId: a.userId, kind: `${CARRY}${crypto.randomUUID()}`, title: theirOwn.replace(/\s+/g, ' ').trim().slice(0, 140), state: 'proposed',
+        nextAction: 'Waiting for the yes.', authorisedActorUserId: a.userId,
+        details: {
+          question, share: false, words: note, exact: exactAll, lines: [], fromFirst: first, toFirst: names, groundId: forAll.id, proposedAt: now.toISOString(), channel: theChannel(),
+          toEach: each.map((p) => ({ name: p.name, first: p.first, userId: p.userId, email: p.email, phone: p.phone, runs: p.runs })),
+        },
+      },
+    });
+    return question;
+  }
   const n = Number(read?.to);
   const named = Number.isInteger(n) && n >= 1 && n <= people.length ? people[n - 1] : null;
   /* Where colleagues were left out because they do not see each other, a message for somebody not offered is offered to the one person who runs their check-in. */
   const runsTheirs = withheld && !named ? people.filter((p) => p.runs.length) : [];
-  const to = named ?? (runsTheirs.length === 1 ? runsTheirs[0] : null);
-  if (!to) return WHO_IS_IT_FOR(first);
-  const instead = named ? null : { runs: listed(grounds.filter((g) => to.runs.includes(g.id)).map((g) => quoted(g.label))) };
+  const kept = before?.to ? people.find((p) => (!!before.to.userId && p.userId === before.to.userId) || (!!before.to.email && p.email === before.to.email) || (!!before.to.phone && p.phone === before.to.phone) || (!p.userId && !p.email && p.name === before.to.name)) ?? null : null;
+  const to = named ?? kept ?? (runsTheirs.length === 1 ? runsTheirs[0] : null);
+  /*
+   * NOT SURE WHO IT IS FOR (channels month, run 12, R12-9). Amani's "Approve the 84,000 for the pickup. Zawadi can pay it today." was answered
+   * "I could not tell who this is for. Please send it again with the name of the person I should pass it to.", though he had named her. Nobody
+   * is asked to send again what they sent: the model asks about the one thing it is unsure of, in its own words, and where it wrote nothing,
+   * or another road asked only for what goes at once, the message is handed back as before.
+   */
+  if (!to) {
+    const ask = !a.onlyAtOnce && typeof read?.ask === 'string' ? aSentence(read.ask.trim()) : '';
+    /* The question waits with what they wrote, so their answer ("Kiprono.") is read with it, as a change to it, and never asked again (D-194:
+       Achieng's "Kiprono." was read alone, and "Is this for Musa Kiprono or for Musa Ibe?" came back). Nothing goes before a say-back and a yes. */
+    if (ask) {
+      await prisma.persistentJob.create({
+        data: {
+          organizationId: a.organizationId, principalUserId: a.userId, kind: `${CARRY}${crypto.randomUUID()}`, title: theirOwn.replace(/\s+/g, ' ').trim().slice(0, 140), state: 'proposed',
+          nextAction: 'Waiting to know who it is for.', authorisedActorUserId: a.userId,
+          details: { question: ask, asksWho: true, words: words.slice(0, 2000), fromFirst: first, proposedAt: now.toISOString(), channel: theChannel() },
+        },
+      }).catch(() => undefined);
+    }
+    return ask || null;
+  }
+  const instead = named || kept ? null : { runs: listed(grounds.filter((g) => to.runs.includes(g.id)).map((g) => quoted(g.label))) };
   const share = read?.share === true;
   /* Each line goes as its own sentence: the risk's, or the one the model wrote from its details. A line with neither is not carried. */
   const written = new Map<number, string>();
@@ -383,33 +598,67 @@ export async function hearACarry(doors: TheCarryDoors, a: { organizationId: stri
   const chosen = (Array.isArray(read?.lines) ? read.lines : []).map((x: any) => Number(x)).filter((x: number) => Number.isInteger(x) && x >= 1 && x <= lines.length)
     .map((x: number) => ({ ...lines[x - 1], said: lines[x - 1].said || written.get(x) || '' }))
     .filter((l: ALineToCarry) => !!l.said);
-  const unique = chosen.filter((l: ALineToCarry, i: number) => chosen.findIndex((c: ALineToCarry) => c.itemId === l.itemId) === i);
-  /* A share widens who reads lines, so only the person who runs their check-in may make one; a message carries only what its reader may read too. */
-  const carried: ALineToCarry[] = share ? unique.filter((l: ALineToCarry) => sender.runs.includes(l.groundId)) : unique.filter((l: ALineToCarry) => mayRead(to, l, grounds));
-  if (share && !carried.length) return NOBODY_TO_SHARE(first, to.first);
+  /* Each sentence goes once: two items read from the same line say the same thing, and Amani read "Ask Baraka to go back ..." twice (D-08-R11-02). */
+  const unique = chosen.filter((l: ALineToCarry, i: number) => chosen.findIndex((c: ALineToCarry) => c.itemId === l.itemId || c.said === l.said) === i);
   /* Offered to somebody else instead, the message goes whole, as they wrote it. */
   const theirWords = !instead && typeof read?.words === 'string' && read.words.trim() ? withoutBankDetails(read.words.trim()).slice(0, 1200) : share ? null : words.trim().slice(0, 1200);
-  const question = theCarrySaidBack({ first, to: to.first, words: theirWords, lines: carried, share, instead });
+  /*
+   * A LEAD'S OWN WORDS TO SOMEBODY THEY LEAD GO AT ONCE (channels month, run 11, R11-5). Amani's "Tell Faith yes, waive the reconnection fee but
+   * only for the December estimate cases" was said back with three sentences from the record and "Shall I send it?"; his next message was about
+   * something else, and Faith never got his answer. When the sender leads the person, plainly asks for their own words to be passed on, and the
+   * model gives those words with nothing added or reworded (asWritten), they go now, as written, with nothing from the record, and he is told
+   * what went. A share, a message offered to somebody else instead, and anything Groundwork would add or rewrite are still said back first.
+   */
+  const atOnce = (!share && !instead && !!to.leads && read?.asWritten === true && !!theirWords) || change?.andYes === true;
+  /* Another road asked only for what goes at once (an approval with nothing filed, R11-8): anything that would be said back is left to it. */
+  if (a.onlyAtOnce && !atOnce) return null;
+  /* A share widens who reads lines, so only the person who runs their check-in may make one.
+   * A MESSAGE CARRIES THE SENDER'S WORDS AND NOTHING THAT CAN CONTRADICT THEM (20-day run, retest 14, D-12-R14-01). It went with "what the record
+   * shows about it", read from where things stood before the sender's own words were read: Lilian read Mercy's "Peter passed Chemka 2 today."
+   * and then "Peter Langat still has to inspect it again before it can be counted." The message is the sender's; where things stand is on the
+   * board of whoever runs the check-in, read after the sender's words, so a message goes alone. A share is lines by choice, and goes as before. */
+  const carried: ALineToCarry[] = share && !atOnce ? unique.filter((l: ALineToCarry) => sender.runs.includes(l.groundId)) : [];
+  if (share && !carried.length) return NOBODY_TO_SHARE(first, to.first);
+  const exact = wordForWord(theirWords, theirOwn);
+  /* Nothing she asked is dropped from the say-back: anything else in the same message is said, and heard after her yes (D-228). */
+  const rest = typeof read?.rest === 'string' && read.rest.trim() ? withoutBankDetails(read.rest.trim()).slice(0, 600) : '';
+  /*
+   * THE SENDER READS THE VERY WORDS THAT GO (20-day run, D-02-R15-03). A second wording for the sender (toTheSender, D-350M) read to Otieno as
+   * an order to him, "Ask Achieng to send you the electrician's number", while Achieng was sent "Please send Otieno the electrician's number".
+   * One wording now: the sender reads what the person it is for will read, after "I will send Achieng this summary of your message.", and
+   * the person it is for reads "This is my summary of what Otieno said.", so both say whose message it is and that it is not word for word.
+   */
+  const question = `${theCarrySaidBack({ first, to: to.first, words: theirWords, lines: carried, share, instead, exact })}${rest ? ` You also asked ${quoted(rest.replace(/[.!?]+$/, ''))}, and I will come to that once you have answered this.` : ''}`;
   const checkIn: any = a.checkInId ? await Promise.resolve(prisma.checkIn?.findUnique?.({ where: { id: a.checkInId }, select: { groundId: true, participantId: true } })).catch(() => null) : null;
-  await prisma.persistentJob.create({
+  const job = await prisma.persistentJob.create({
     data: {
-      organizationId: a.organizationId, principalUserId: a.userId, kind: `${CARRY}${crypto.randomUUID()}`, title: words.replace(/\s+/g, ' ').trim().slice(0, 140), state: 'proposed',
+      organizationId: a.organizationId, principalUserId: a.userId, kind: `${CARRY}${crypto.randomUUID()}`, title: theirOwn.replace(/\s+/g, ' ').trim().slice(0, 140), state: 'proposed',
       nextAction: 'Waiting for the yes.', authorisedActorUserId: a.userId,
       details: {
-        question, share, words: theirWords, lines: carried.map(({ facts: _f, ...l }) => l), fromFirst: first,
+        question, share, words: theirWords, exact, lines: carried.map(({ facts: _f, ...l }) => l), fromFirst: first, channel: theChannel(),
         to: { name: to.name, first: to.first, userId: to.userId, email: to.email, phone: to.phone, runs: to.runs },
-        toFirst: to.first, proposedAt: now.toISOString(),
+        toFirst: to.first, proposedAt: now.toISOString(), ...(rest ? { rest } : {}),
         ...(checkIn?.groundId ? { groundId: checkIn.groundId, participantId: checkIn.participantId ?? null } : {}),
+        ...(atOnce ? { atOnce: true } : {}),
       },
     },
   });
-  return question;
+  if (!atOnce) return question;
+  return carryIt(doors, job, first, now);
 }
 
 /** On the yes: one message, the same day, by the one send path. What they read after is made from what it returned. */
 async function carryIt(doors: TheCarryDoors, job: any, senderFirst: string, now: Date): Promise<string> {
   const { prisma } = doors;
   const d = job.details ?? {};
+  /* A note for everyone in a check-in goes as one message to each, by the same road, and they read what went to each (D-188). */
+  if (Array.isArray(d.toEach)) {
+    const said: string[] = [];
+    for (const [i, to] of d.toEach.entries()) said.push(await carryIt(doors, { ...job, kind: `${job.kind}:${i + 1}`, details: { ...d, toEach: undefined, to, toFirst: to.first } }, senderFirst, now));
+    const went = !said.every((x) => /^Nothing was sent/.test(x));
+    await prisma.persistentJob.update({ where: { id: job.id }, data: { state: went ? 'done' : 'stopped', nextAction: went ? 'Carried.' : 'It could not be sent.', lastMeaningfulContactAt: now } }).catch(() => undefined);
+    return said.join(' ');
+  }
   const to = d.to ?? {};
   const lines: ALineToCarry[] = Array.isArray(d.lines) ? d.lines : [];
   const toFirst = String(to.first ?? d.toFirst ?? 'them');
@@ -418,7 +667,7 @@ async function carryIt(doors: TheCarryDoors, job: any, senderFirst: string, now:
   const base = String(doors.send.frontendUrl ?? '').replace(/\/$/, '');
   const link = onTheirBoard && base ? `${base}/grounds/${onTheirBoard.groundId}/board` : null;
   const fromFirst = String(d.fromFirst ?? senderFirst ?? '') || 'Somebody';
-  const text = theCarriedMessage({ toFirst, fromFirst, words: d.words ?? null, lines, share: !!d.share, link });
+  const text = theCarriedMessage({ toFirst, fromFirst, words: d.words ?? null, lines, share: !!d.share, link, exact: d.exact === true });
   const entry = to.userId ? await theirRosterEntry(prisma, job.organizationId, to.userId, { phone: true }).catch(() => null) : null;
   const how = await sendTheSameDay(doors.send, {
     organizationId: job.organizationId, phone: entry?.phone ?? to.phone ?? null, email: to.email ?? null, text,
@@ -426,17 +675,47 @@ async function carryIt(doors: TheCarryDoors, job: any, senderFirst: string, now:
     kind: 'carried', mayGoToAPhone: true, emailWhenThePhoneHoldsIt: true, oneMessageKey: String(job.kind),
   }).catch(() => ({ went: null, heldOnThePhone: false } as HowItWent));
   const went = how.went !== null;
+  const zone = (await theOrganisationsZone(prisma, job.organizationId).catch(() => null)) ?? THE_PRODUCTS_OWN_ZONE;
+  const goesAt = how.went === 'email-held' ? whenTheNightIsOver(now, zone) : null;
   await prisma.persistentJob.update({
     where: { id: job.id },
-    data: { state: went ? 'done' : 'stopped', details: { ...d, confirmedAt: now.toISOString(), went: how.went }, nextAction: went ? 'Carried.' : 'It could not be sent.', lastMeaningfulContactAt: now },
+    data: { state: went ? 'done' : 'stopped', details: { ...d, confirmedAt: now.toISOString(), went: how.went, ...(goesAt ? { goesAt: goesAt.toISOString() } : {}) }, nextAction: went ? 'Carried.' : 'It could not be sent.', lastMeaningfulContactAt: now },
   }).catch(() => undefined);
   if (went) {
     /* The lead told of a risk here is not told it again by the same-day sweep or her morning: one message. */
-    for (const l of lines) if (l.riskKey && runs.includes(l.groundId)) await nowToldOnce(prisma, aRiskToldKey(l.itemId, l.riskKey), 'sent').catch(() => undefined);
-    /* Said in a check-in, the words are read by the risk writer against the record, so what they change reaches the lead (group 11). */
-    if (d.groundId && d.words && doors.engine?.extract) void afterTheRecordChanged({ prisma, anthropic: doors.engine as any }, d.groundId, { participantId: d.participantId ?? null, words: String(d.words), on: now });
+    for (const l of lines) if (l.riskKey && runs.includes(l.groundId)) await nowToldOnce(prisma, aRiskToldKey(l.itemId, l.riskKey), 'sent', null, Object.values(await theFactsUnder(prisma, l.groundId, [{ itemId: l.itemId, risk: { key: l.riskKey } }]))[0]).catch(() => undefined);
+    if (d.words && doors.engine?.extract) void whatTheWordsSentChange(doors, job, d, now).catch(() => undefined);
   }
-  return whatWasDoneWithTheCarry(how, { to: toFirst, share: !!d.share, n: lines.length });
+  return whatWasDoneWithTheCarry(how, { to: toFirst, share: !!d.share, n: lines.length, words: d.atOnce ? d.words ?? null : null, exact: d.exact === true, goesAt, zone, now });
+}
+
+/**
+ * WHAT THE WORDS SENT CHANGE ON THE RECORD (R11-13, R12-6). The words are kept on the carry's own row, which the readers of the record read
+ * (what-was-sent-through-groundwork.ts). Once they went, the waits are read again first, so Amani's yes to Faith ends her wait for it, the
+ * one record the summary, the morning, Today, the board and Ask read "waiting on you" from; then the risk writer reads again what the risks
+ * rest on, with the wait already ended. Said in a check-in, that check-in, with the words heard; said in Ask, the running check-ins the
+ * sender runs with that person.
+ */
+async function whatTheWordsSentChange(doors: TheCarryDoors, job: any, d: any, now: Date): Promise<void> {
+  const { prisma } = doors;
+  const to = d.to ?? {};
+  const theirs: string[] = d.groundId ? [String(d.groundId)] : to.userId
+    ? (((await Promise.resolve(prisma.ground?.findMany?.({ where: { organizationId: job.organizationId, initiatorId: job.principalUserId, closedAt: null, workItems: { some: {} }, participants: { some: { userId: to.userId, leftAt: null } } }, select: { id: true } })).catch(() => [])) ?? []) as any[]).map((g) => String(g.id))
+    : [];
+  /* A wait on an item ends in its item's reading, which reads what the two of them sent each other: each check-in they are both in reads its items first. */
+  const both = to.userId ? ((await Promise.resolve(prisma.ground?.findMany?.({
+    where: { organizationId: job.organizationId, closedAt: null, AND: [{ participants: { some: { userId: job.principalUserId, leftAt: null } } }, { participants: { some: { userId: to.userId, leftAt: null } } }] },
+    select: { id: true },
+  })).catch(() => [])) ?? []) as any[] : [];
+  for (const g of both) await theItemsAreReadAgainIn(String(g.id));
+  /* The record changed: its follower reads the waits first (afterTheRecordChanged). With no check-in of theirs to write, any check-in of the organisation
+     names it to the reader of waits, which reads every wait in the organisation. */
+  if (!theirs.length) {
+    const anyOfTheirs = (await Promise.resolve(prisma.ground?.findFirst?.({ where: { organizationId: job.organizationId }, select: { id: true } })).catch(() => null))?.id;
+    if (anyOfTheirs) await clearTheWaitsTheRecordEnds(prisma, doors.engine as any, doors.prompts as any, String(anyOfTheirs)).catch(() => null);
+  }
+  if (d.groundId) await theRecordChanged(String(d.groundId), { participantId: d.participantId ?? null, words: String(d.words), on: now });
+  else for (const g of theirs) void theRecordChanged(g);
 }
 
 /* ------------------------------------------------------------------------------------------------------------------ the check-in in the app */
@@ -447,12 +726,16 @@ async function carryIt(doors: TheCarryDoors, job: any, senderFirst: string, now:
  * service that owns that road hands it here when it starts, so the conversation asks it without depending on it. Null where it is not a
  * message to carry, or nothing is registered (a test that builds the conversation alone), and the check-in carries on as before.
  */
-type ACheckInsCarry = (a: { checkInId: string; message: string }) => Promise<string | null>;
+/* `offered`: the check-in was asked to pass it on (theModelSaidPassItOn), so it is the carry's to say back, with no reading of what it is. */
+type ACheckInsCarry = (a: { checkInId: string; message: string; offered?: boolean }) => Promise<string | null>;
 let theCheckInsCarry: ACheckInsCarry | null = null;
 export function aCheckInCarriesWith(carry: ACheckInsCarry | null): void {
   theCheckInsCarry = carry;
 }
-export async function carriedFromTheCheckIn(a: { checkInId: string; message: string }): Promise<string | null> {
-  if (!theCheckInsCarry || !String(a.message ?? '').trim()) return null;
-  return theCheckInsCarry(a).catch(() => null);
+export async function carriedFromTheCheckIn(a: { checkInId: string; message: string; offered?: boolean; door?: string }): Promise<string | null> {
+  const carry = theCheckInsCarry;
+  if (!carry || !String(a.message ?? '').trim()) return null;
+  /* Kept on the door the check-in was answered on, so their yes there finds it waiting (theCarryWaiting reads its own channel). */
+  const said = () => carry({ checkInId: a.checkInId, message: a.message, offered: a.offered });
+  return (a.door === 'email' ? byEmail(said) : a.door === 'whatsapp' ? onWhatsApp(said) : said()).catch(() => null);
 }

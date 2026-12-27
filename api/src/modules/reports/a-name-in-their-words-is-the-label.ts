@@ -113,7 +113,7 @@ export function aNameInTheirWordsIsTheLabel(
 
   /* Every full name before any first name, and longer before shorter, so "Nadia Haddad" is spent
      whole and cannot be left as "the initiator Haddad". The name without its title too: "Amina Bello". */
-  const swaps: { find: string; label: string }[] = [];
+  const swaps: { find: string; label: string; first?: true }[] = [];
   for (const p of named) {
     if (p.name.includes(' ')) swaps.push({ find: p.name, label: p.label });
     const untitled = withoutItsTitles(p.name);
@@ -124,14 +124,15 @@ export function aNameInTheirWordsIsTheLabel(
     if (first.length < 2 || (shared.get(first) ?? 0) > 1) continue;
     if (first === p.name && p.name.includes(' ')) continue;
     if (opts.asTheReadSeesIt && A_WORD_AS_OFTEN_AS_A_NAME.has(first.toLowerCase())) continue;
-    swaps.push({ find: first, label: p.label });
+    swaps.push({ find: first, label: p.label, first: true });
   }
   swaps.sort((a, b) => b.find.length - a.find.length);
   const theseSwaps = opts.only ? swaps.filter((x) => x.label === opts.only) : swaps;
 
   let out = text;
   for (const s of theseSwaps) {
-    const re = new RegExp(`${NOT_A_LETTER_BEFORE}${esc(s.find)}(['’]s)?${NOT_A_LETTER_AFTER}`, 'gu');
+    /* A first name with another surname after it is somebody else: the minutes' "Esther Kiptoo" is not Esther Kiprop (fix round 27, D-12-R27-02). */
+    const re = new RegExp(`${NOT_A_LETTER_BEFORE}${esc(s.find)}(['’]s)?${NOT_A_LETTER_AFTER}${s.first ? '(?!\\s+\\p{Lu}\\p{Ll})' : ''}`, 'gu');
     out = out.replace(re, (_m: string, possessive: string | undefined, offset: number, whole: string) => {
       const label = startsASentence(whole, offset) ? withACapital(s.label) : s.label;
       /* The straight apostrophe, because that is the one withNames turns into "your". */

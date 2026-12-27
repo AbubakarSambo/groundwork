@@ -64,6 +64,8 @@ export interface AnInstance {
 
 export interface ALineThatSaysOtherwise {
   who: string; on: string | null; words: string; saidWordForWord: boolean;
+  /** The line's id on the record, so what it is about is the record's (fix round 29, CB). */
+  lineId?: string;
   /** What the line says, as the model wrote it in the third person, for a line not typed word for word: its own words may say "I" of somebody else. */
   says?: string;
 }
@@ -221,27 +223,45 @@ export function theEvidenceOnTheRecord(seen: AnAssessmentSeen[]): { checkInId: s
     const claims = (s.assessment.claims ?? []) as AnItem[];
     return ((s.assessment.documents ?? []) as AnItem[]).map((d) => {
       const named = text(d.provesItem);
-      const here = claims.filter((c) => shareAMessage(c, d) || (named && text(c.id) === named)).map((c) => ownKey(s, c));
+      /* Where the read said which claim in that message the file shows (proof "proved"), the file proves that claim and no other. Only where
+         it marked none does the file stand for the message it came with. Wairimu sent an outage notice in the message that said "Kenya
+         cleared 22 shipments"; the read marked the outage proved, and the 22 still read as proved work (round 4 review). */
+      const inItsMessage = claims.filter((c) => shareAMessage(c, d));
+      const shown = inItsMessage.some((c) => c.proof === 'proved') ? inItsMessage.filter((c) => c.proof === 'proved') : inItsMessage;
+      const here = claims.filter((c) => shown.includes(c) || (named && text(c.id) === named)).map((c) => ownKey(s, c));
       const before = prev && named ? [`${prev}/${named}`] : [];
       return { checkInId: s.checkInId, document: d, proves: [...here, ...before] };
     });
   });
 }
 
-function theClaimsRead(seen: AnAssessmentSeen[]) {
+/**
+ * WHETHER TWO LINES ARE ABOUT THE SAME ITEM, AS THE ACCOUNT TIES THEM (fix round 28, BG: D-02-R28-08). A claim is weighed against another
+ * person's line only where both are about one item of the check-in's account: Neema's 7 o'clock call to Musa was set against Musa's "nothing
+ * else open on my side" of 17 January, and she read as somebody saying things nothing backs. Every pair is one item where no account is read.
+ * The other line is read as the record holds it, its own words and what the account ties it to, never the writer's sentence about it
+ * (`says`), which could name an item the line never did (fix round 29, CB).
+ */
+export type AreAboutOneItem = (claim: string, otherLine: Pick<ALineThatSaysOtherwise, 'lineId' | 'words'>) => boolean;
+const ANY_PAIR: AreAboutOneItem = () => true;
+
+function theClaimsRead(seen: AnAssessmentSeen[], aboutOneItem: AreAboutOneItem = ANY_PAIR) {
   const claims = new Map<string, AClaimRead>();
   /* Which earlier item a later one is the same as, so proof anywhere settles it. */
   const sameAs = new Map<string, string>();
   const root = (k: string) => { let r = k; const been = new Set<string>(); while (sameAs.has(r) && !been.has(r)) { been.add(r); r = sameAs.get(r)!; } return r; };
   for (const s of answered(seen)) {
     const prev = s.assessment.comparedWithLastTime?.previousCheckInId;
-    for (const c of (s.assessment.claims ?? []) as AnItem[]) {
+    for (const read of (s.assessment.claims ?? []) as AnItem[]) {
+      const other = read.otherLine as ALineThatSaysOtherwise | undefined;
+      const c = read.theRecord === 'says otherwise' && !aboutOneItem(theClaim(read), { lineId: other?.lineId, words: String(other?.words ?? '') }) ? { ...read, theRecord: undefined, otherLine: undefined } as AnItem : read;
       const key = ownKey(s, c);
       const earlier = prev && text(c.previousItem) ? `${prev}/${text(c.previousItem)}` : null;
       if (earlier && claims.has(root(earlier))) sameAs.set(key, root(earlier));
       const r = root(key);
       const proved = c.proof === 'proved';
-      const backed = proved || c.theRecord === 'agrees';
+      /* Settled by the person who runs the check-in (keepItSettledByTheLead): nobody is asked to prove it again, and nothing says it is unbacked. */
+      const backed = proved || c.theRecord === 'agrees' || !!c.settledByTheLead;
       const had = claims.get(r);
       /* The latest read of the record wins: a claim somebody agrees with later is no longer one somebody says otherwise about. */
       if (had) {
@@ -361,10 +381,10 @@ function whereTheirEffortGoes(name: string, seen: AnAssessmentSeen[]): WhereThei
  * THE PATTERNS FOR ONE PERSON.
  * ------------------------------------------------------------------------------------------------------------------- */
 
-function thePatternsFor(participantId: string, name: string, seen: AnAssessmentSeen[]): APatternAcrossAssessments[] {
+function thePatternsFor(participantId: string, name: string, seen: AnAssessmentSeen[], aboutOneItem: AreAboutOneItem = ANY_PAIR): APatternAcrossAssessments[] {
   const first = firstNameOf(name);
   const promises = thePromisesRead(seen);
-  const claims = theClaimsRead(seen);
+  const claims = theClaimsRead(seen, aboutOneItem);
   const found: (APatternAcrossAssessments | null)[] = [];
 
   found.push(aPattern('slipping-promises', participantId, 'needs work',
@@ -433,7 +453,7 @@ function whatToAskNextTime(name: string, seen: AnAssessmentSeen[]): string[] {
     const what = (text(p.clear) || text(p.action)).replace(/^I will /i, '').replace(/\.$/, '');
     if (what) out.push(`Last time you said you would ${lowerFirst(what)}. Did it happen?`);
   }
-  for (const q of ((latest?.assessment.stillOpen ?? []) as AnItem[])) { const t = text(q.question); if (t) out.push(/[.?!]$/.test(t) ? t : `${t}?`); }
+  for (const q of ((latest?.assessment.stillOpen ?? []) as AnItem[]).filter((q) => !q.settledByTheLead)) { const t = text(q.question); if (t) out.push(/[.?!]$/.test(t) ? t : `${t}?`); }
   return [...new Set(out)].slice(0, 8);
 }
 
@@ -467,10 +487,11 @@ export function theRecordAcrossTime(
   participantId: string,
   seen: AnAssessmentSeen[],
   leadsView: TheLeadsView | null = null,
+  aboutOneItem: AreAboutOneItem = ANY_PAIR,
 ): TheRecordAcrossTime {
   const name = seen[seen.length - 1]?.assessment.about.who ?? 'This person';
   const isTheLead = !!seen[seen.length - 1]?.assessment.about.isTheLead;
-  const patterns = isTheLead ? [] : thePatternsFor(participantId, name, seen);
+  const patterns = isTheLead ? [] : thePatternsFor(participantId, name, seen, aboutOneItem);
   const role = isTheLead ? null : theRoleTheyPlay(name, seen, leadsView?.role ?? null);
   const focus = isTheLead ? null : whereTheirEffortGoes(name, seen);
   if (role?.fits === 'differs') {
@@ -486,7 +507,7 @@ export function theRecordAcrossTime(
   const bias = isTheLead ? null : theLeadsBias({ participantId, name }, leadsView, patterns);
   if (bias) patterns.push(bias);
   for (const p of patterns) p.who = firstNameOf(name);
-  return { patterns, role, focus, toAskNextTime: isTheLead ? [] : whatToAskNextTime(name, seen), settled: theClaimsRead(seen).settled };
+  return { patterns, role, focus, toAskNextTime: isTheLead ? [] : whatToAskNextTime(name, seen), settled: theClaimsRead(seen, aboutOneItem).settled };
 }
 
 /** The lead's view of one person, read from her setup assessment: what she said about them there, and the role she gave them. */

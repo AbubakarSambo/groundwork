@@ -206,7 +206,9 @@ const firstSentence = (t: string) => theSentencesOf(oneLine(t))[0] ?? oneLine(t)
  */
 /** A document's one name (aDocumentsName), from what the year-end calls it, such as the note "Abuja office activity note, March 2026". Never its file name. */
 const aDocumentIn = (e: YearEndContent['evidence'][number]): string => aDocumentsName({ fileName: e.fileName, called: e.label, sentOn: e.at });
-const theSourceSaid = (e: YearEndContent['evidence'][number]): string => `This is ${e.fileName ? aDocumentIn(e) : theSourceName(e)}.`;
+/* Each source in "the order they arrived" says the day it arrived, named as the first part names it (theSourceName), so the two parts read
+   the same. Since R9-33 aDocumentsName drops the day from a name that names a month, which left "the note \"... March 2026\"" with no day. */
+const theSourceSaid = (e: YearEndContent['evidence'][number]): string => `This is ${theSourceName(e)}.`;
 /** What a source says, in its own first whole sentences, up to about `most` characters, and never a sentence cut in two. */
 function whatASourceSays(e: YearEndContent['evidence'][number], most = 400): string {
   const all = theSentencesOf(plain(e.said));

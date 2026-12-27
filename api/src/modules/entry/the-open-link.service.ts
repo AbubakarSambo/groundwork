@@ -1,3 +1,5 @@
+import { THE_TIME_IT_OPENS } from '../grounds/the-check-ins-own-schedule';
+import { AN_UNCLAIMED_ADDRESS } from './an-unclaimed-address';
 import { theSessionANewcomerStartsIn } from '../grounds/the-session-a-person-is-on';
 import { whenTheirFirstSessionOpens } from '../grounds/the-session-for-a-day';
 import { Injectable, Logger, BadRequestException, NotFoundException } from '@nestjs/common';
@@ -27,7 +29,7 @@ import { ConversationService } from '../conversation/conversation.service';
  * it by name. Somebody who answers and then closes the tab leaves a record with no address on it,
  * which is exactly what happened: an answer from somebody who chose not to be named.
  */
-export const AN_UNCLAIMED_ADDRESS = '@unclaimed.invalid';
+export { AN_UNCLAIMED_ADDRESS };
 
 @Injectable()
 export class TheOpenLinkService {
@@ -39,7 +41,7 @@ export class TheOpenLinkService {
   async whatThisIs(joinToken: string) {
     const ground = await this.prisma.ground.findUnique({
       where: { joinToken },
-      select: { id: true, label: true, brief: true, scenario: true, status: true, cadence: true, cadenceDays: true, cadenceAnchorDay: true, workingDays: true, endsAt: true, initiator: { select: { firstName: true } } },
+      select: { id: true, label: true, brief: true, scenario: true, status: true, cadence: true, cadenceDays: true, cadenceAnchorDay: true, ...THE_TIME_IT_OPENS, workingDays: true, endsAt: true, initiator: { select: { firstName: true } } },
     });
     if (!ground) throw new NotFoundException('That link does not open anything.');
     if (['CLOSED', 'RESOLVED', 'STALLED', 'PAUSED'].includes(ground.status)) {

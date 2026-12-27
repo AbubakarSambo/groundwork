@@ -51,6 +51,8 @@ export type TheSchedule = {
   startedAt: Date;
   /** The organisation's own time zone. */
   zone?: string | null;
+  /** The check-in's own time of day, "HH:MM" in that zone (Ground.opensAt); null or unreadable is 8 in the morning. */
+  opensAt?: string | null;
 };
 
 /** A calendar day as midnight UTC, so the weekday and the date never depend on the server's zone. */
@@ -221,11 +223,26 @@ export function howManyRoundsUpTo(s: Omit<TheSchedule, 'startedAt' | 'zone'>, st
 export function whenTheNextSessionOpens(s: TheSchedule, lastOpenedAt: Date, now: Date = new Date()): Date {
   const zone = isAZone(s.zone) ? s.zone : THE_PRODUCTS_OWN_ZONE;
   const today = theDay(zone, now);
-  const after = theRoundAfter(s, zone, lastOpenedAt) ?? today + DAY;
-  /* A whole round late: the round running now, open straight away. Not that round's first day, which has
-     gone, so reminders count from when it really opened for them. */
-  if (after <= today) return now;
-  return theHourItOpens(s, zone, after);
+  /*
+   * THE ROUND AFTER, AT LEAST HALF A ROUND ON (channels month, run 6, R6-29). A weekly Monday check-in moved to Tuesday put Joseph's Monday
+   * session in a round that ended the next day, so finishing it late opened another at once: two in a row. The next round is the first one
+   * at least half a round after the last one opened, whatever the schedule was when it opened: half a week, a fortnight or a month (a daily
+   * one, or one that meets several days a week, has no such gap). A session that opened on its own day is a whole round from the next, so
+   * nothing else changes.
+   */
+  const opened = theDay(zone, lastOpenedAt);
+  const halfARound = ({ week: 3.5, fortnight: 7, month: 14 } as Record<string, number>)[theUnitOfARound(s) ?? ''] ?? 0;
+  let next = theRoundOnADay(s, zone, opened).nextDay;
+  while (next != null && next - opened < halfARound * DAY) next = theRoundOnADay(s, zone, next).nextDay;
+  const after = next ?? today + DAY;
+  /*
+   * AT ITS OWN TIME, EVEN WHEN ITS DAY HAS ALREADY BEGUN (the 19 December demo recording, issue 1). A session quiet all day closes at midnight
+   * where the office is, which is already the next round's day, so the next one opened at once, a minute after midnight, and its message was
+   * held for the night and sent at seven: not the 8am set, and not the 10am Patience chose. Now it opens at the check-in's own time that day.
+   * Only once that time has passed (a whole round late, or later that day) does it open straight away, never in a round already gone.
+   */
+  const at = theHourItOpens(s, zone, after);
+  return at > now ? at : now;
 }
 
 /**
@@ -236,10 +253,25 @@ export function whenTheNextSessionOpens(s: TheSchedule, lastOpenedAt: Date, now:
  * when the next one opens, at 8, so there are never two at once.
  */
 export const A_CHECK_IN_OPENS_AT_HOUR = 8;
-/** The hour of the day a check-in opens: 8 for every rhythm that has a next session; null for one that opens when it is made or when the lead checks in. */
-export const theHourACheckInOpens = (cadence: string): number | null => (cadence === Cadence.ONE_TIME || cadence === Cadence.SEQUENTIAL ? null : A_CHECK_IN_OPENS_AT_HOUR);
-function theHourItOpens(_s: Pick<TheSchedule, 'cadence'>, zone: string, day: Day): Date {
-  return theStartOfTheDayIn(zone, day + A_CHECK_IN_OPENS_AT_HOUR * 3_600_000);
+/*
+ * AT THE CHECK-IN'S OWN TIME, WHERE IT HAS ONE (the 19 December demo recording, issue 3). Every check-in opened at 8, so "Send the Federal liaison
+ * question at 9am" had nowhere to go. Ground.opensAt holds the time, "HH:MM" in the organisation's day, and this is its one reader: every
+ * session's opening, the round's close, and every sentence that says when it asks. Null, or anything that is not a time, is 8 as before.
+ */
+export function theTimeACheckInOpens(cadence: string, opensAt?: string | null): { hour: number; minute: number } | null {
+  if (cadence === Cadence.ONE_TIME || cadence === Cadence.SEQUENTIAL) return null;
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(opensAt ?? '').trim());
+  const hour = m ? Number(m[1]) : NaN;
+  const minute = m ? Number(m[2]) : NaN;
+  return hour >= 0 && hour < 24 && minute >= 0 && minute < 60 ? { hour, minute } : { hour: A_CHECK_IN_OPENS_AT_HOUR, minute: 0 };
+}
+/** The hour of the day a check-in opens: its own (opensAt), else 8, for every rhythm that has a next session; null for one that opens when it is made or when the lead checks in. */
+export const theHourACheckInOpens = (cadence: string, opensAt?: string | null): number | null => theTimeACheckInOpens(cadence, opensAt)?.hour ?? null;
+/** The Ground field a select needs for the time a check-in opens. Cast until the client is generated with Ground.opensAt. */
+export const THE_TIME_IT_OPENS = { opensAt: true } as {};
+function theHourItOpens(s: Pick<TheSchedule, 'cadence' | 'opensAt'>, zone: string, day: Day): Date {
+  const t = theTimeACheckInOpens(String(s.cadence), s.opensAt) ?? { hour: A_CHECK_IN_OPENS_AT_HOUR, minute: 0 };
+  return theStartOfTheDayIn(zone, day + t.hour * 3_600_000 + t.minute * 60_000);
 }
 
 /** The day the round after the one a session opened in begins, or null when the schedule has none. */

@@ -11,6 +11,7 @@ vi.mock('@/api/client', () => ({ apiClient: { get: vi.fn(), put: vi.fn() } }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 import { apiClient } from '@/api/client'
 import { TheLeavePolicy } from './TheLeavePolicy'
+import { useAuthStore } from '@/stores/auth'
 
 const RULES = {
   rules: { kinds: [{ key: 'annual', name: 'Annual leave', days: 21 }, { key: 'sick', name: 'Sick leave', days: 10, paid: true, noticeDays: 0 }], country: 'Kenya' },
@@ -33,6 +34,14 @@ describe('the leave policy, as Grace the admin sees it', () => {
     for (const line of [...RULES.said, ...PLACES.said]) expect(await screen.findByText(line)).toBeTruthy()
     expect(screen.getByText(/Madaraka Day, on Tuesday 1 June\. It is not confirmed yet, so it does not count\./)).toBeTruthy()
     expect(screen.getByText('The Lagos office is in Nigeria.')).toBeTruthy()
+  })
+
+  /* The 21 December demo run: what to tell the assistant names it for the organisation, never Groundwork. */
+  it('says she can tell Ask Baridi Appliances a change, or paste her written policy to it', async () => {
+    useAuthStore.setState({ user: { id: 'u-g', firstName: 'Grace', role: 'ADMIN', organizationName: 'Baridi Appliances' }, token: 't', isAuthenticated: true } as any)
+    ;(apiClient.get as any).mockImplementation(async (url: string) => ({ data: url.endsWith('/places') ? PLACES : RULES }))
+    draw()
+    expect(await screen.findByText('You can change any of this below, or tell Ask Baridi Appliances, for example “sick leave is 10 days a year”. You can also paste your written leave policy to Ask Baridi Appliances and it will set it up from that.')).toBeTruthy()
   })
 
   it('changes sick leave to 12 days a year through the leave rules', async () => {

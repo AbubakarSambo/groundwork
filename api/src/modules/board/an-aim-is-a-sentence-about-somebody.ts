@@ -1,4 +1,5 @@
 import { numbersIn } from './what-the-record-says-a-number-is';
+import { A_NUMBER } from '../../common/a-number-as-written';
 /**
  * AN AIM IS A SENTENCE ABOUT SOMEBODY, BY NAME (review of 1 October 2026).
  *
@@ -50,10 +51,10 @@ export function theNumbersPeopleCanRead(text: string): string {
   const value = (digits: string, scale?: string) => Number(digits.replace(/,/g, '')) * (scale ? SCALE[scale.toLowerCase()] ?? 1 : 1);
   return text
     /* Naira: "N120 million", "N120m", "₦120m", "N 254,000". */
-    .replace(/(?<![\p{L}\p{N}])(?:N|₦)\s?(\d[\d,]*(?:\.\d+)?)(?:\s?(million|thousand|billion|bn|m|k|b)(?![\p{L}]))?/gu,
+    .replace(new RegExp(String.raw`(?<![\p{L}\p{N}])(?:N|₦)\s?(${A_NUMBER}(?:\.\d+)?)(?:\s?(million|thousand|billion|bn|m|k|b)(?![\p{L}]))?`, 'gu'),
       (_m, d: string, s?: string) => `${aNumberPeopleCanRead(value(d, s))} naira`)
     /* A scale written as a letter: "254k", "1.5m", "2bn". */
-    .replace(/(?<![\p{L}\p{N}.,])(\d[\d,]*(?:\.\d+)?)(k|m|bn)(?![\p{L}\p{N}])/gu,
+    .replace(new RegExp(String.raw`(?<![\p{L}\p{N}.,])(${A_NUMBER}(?:\.\d+)?)(k|m|bn)(?![\p{L}\p{N}])`, 'gu'),
       (_m, d: string, s: string) => aNumberPeopleCanRead(value(d, s)))
     /* A long bare number: "120000000". */
     .replace(/(?<![\p{L}\p{N}.,])(\d{5,})(?![\p{N},.]\d|[\p{L}])/gu, (_m, d: string) => aNumberPeopleCanRead(Number(d)));
@@ -210,14 +211,14 @@ const theFirstPartAlone = (what: string): string | null => {
  * in their check-in, word for word; only the aim's name is the thing. Empty when no thing can be found.
  */
 const THEIR_OWN_SENTENCE = /^(?:i|i'm|i'll|i've|my|we|we'll|our|this week|next week|today|tomorrow)\b|\b(?:i will|i'll|i can|i am|i'm|my plan)\b/i;
-const A_NUMBER = '(?:\\d+(?:[.,]\\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|hundred)';
+const A_COUNT_OR_WORD = `(?:${A_NUMBER}(?:\\.\\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|hundred)`;
 /**
  * THE THING A NUMBER COUNTS, the word after the aim's first number ("kits" in "five kits to the shops", "drop" in "Activate 4 Drop
  * Access points"), or null where the number counts nothing named ("on track for 30", "30 by October", "30 per week").
  */
 export function theThingItsNumberCounts(name: string): { word: string; at: number; length: number } | null {
   const t = String(name ?? '').replace(/\s+/g, ' ').trim();
-  const m = new RegExp(`\\b${A_NUMBER}\\s+([a-z][a-z'-]*)`, 'i').exec(t);
+  const m = new RegExp(`\\b${A_COUNT_OR_WORD}\\s+([a-z][a-z'-]*)`, 'i').exec(t);
   if (!m || /^(to|for|of|and|or|a|the|on|in|by|this|next|more|times?|per|each|every)$/i.test(m[1])) return null;
   return { word: m[1], at: m.index, length: m[0].length };
 }
@@ -261,6 +262,17 @@ export function inTheirWords(who: string, sentence: string): string {
   return `${who} said, "${t}".`;
 }
 
+/** An aim written with a capital ("Freezers sold a week") is said at the start of its sentence, as written, never lowered (D-324W). */
+export function anAimStartsTheSentence(what: string | null | undefined): boolean {
+  return /^\p{Lu}/u.test(String(what ?? ''));
+}
+
+/** "Freezers sold a week should reach 8", or the aim alone where it has no number to reach or already says it. */
+export function anAimWithItsNumber(what: string, target: number | null | undefined): string {
+  const n = target != null ? aNumberPeopleCanRead(target) : null;
+  return n != null && !what.includes(n) ? `${what} should reach ${n}` : what;
+}
+
 export function theAimItself(name: string, target: number | null): string | null {
   /* Read from their whole sentence first ("My goal is 14 approved facilities this quarter" is "14 approved facilities this
      quarter", never "approved"); only where that finds nothing, from the thing after its first number ("8 kits"). */
@@ -279,7 +291,6 @@ function theAimFrom(name: string, target: number | null): string | null {
   if (onlySaysWhatIsCounted(t)) {
     const words = t.replace(/[.,;:]+$/, '').split(/\s+/);
     if (words.length > 1 && /(?:'|’)s$/i.test(words[0])) words.shift();
-    if (/^\p{Lu}\p{Ll}*(?:-\p{Ll}+)*$/u.test(words[0] ?? '') && (words.length === 1 || /^\p{Ll}/u.test(words[1]))) words[0] = words[0].toLowerCase();
     what = words.join(' ');
   } else {
     const m = /\b(?:am|is|are|['’]m|['’]re)\s+aiming\s+(?:for|at|to\s+(?:get|reach|hit|close|sign|onboard|make|do))\s+(.+)$/i.exec(t)
@@ -292,8 +303,10 @@ function theAimFrom(name: string, target: number | null): string | null {
   }
   if (what && A_PERSON_IN_IT.test(what)) what = theFirstPartAlone(what);
   if (!what) return null;
-  /* "twelve approved facilities" already says its number: never "12 twelve approved facilities". */
-  if (target != null && !/^\d/.test(what) && !A_NUMBER_IN_WORDS.test(what)) {
+  /* "twelve approved facilities" already says its number: never "12 twelve approved facilities". An aim that starts with a capital is
+     said as it was written, never lowered (D-324W), so its number is not put before it: the sentence that says it starts with it and
+     gives the number after (anAimStartsTheSentence). */
+  if (target != null && !/^\d/.test(what) && !A_NUMBER_IN_WORDS.test(what) && !anAimStartsTheSentence(what)) {
     const n = aNumberPeopleCanRead(target);
     if (!what.includes(n)) what = `${n} ${what}`;
   }
@@ -316,8 +329,15 @@ function anAimTheySetThemselves(sentence: string, name: string, who: WhoAnAimIsA
   const what = theAimItself(name, who.target);
   if (!what) return theirs ? `${holder} set this aim. ${inTheirWords(holder, theirs)}` : `${sentence} ${holder} set this aim.`;
   const by = who.dueOnSays && !/\bby\b/i.test(what) ? ` by ${who.dueOnSays}` : '';
+  const said = theirs ? ` ${inTheirWords(holder, theirs)}` : '';
+  /* Written with a capital, it starts the sentence: "Freezers sold a week should reach 8. This is Kito Dube's own aim." */
+  if (anAimStartsTheSentence(what)) {
+    const ours = /^you$/i.test(holder) ? 'your' : `${holder}'s`;
+    const withN = anAimWithItsNumber(what, who.target);
+    return withN !== what ? `${withN}${by}. This is ${ours} own aim.${said}` : `${what}${by} is ${ours} own aim.${said}`;
+  }
   /* The label, then their own sentence beside it: never the label alone. */
-  return `${whose} own aim is ${what}${by}.${theirs ? ` ${inTheirWords(holder, theirs)}` : ''}`;
+  return `${whose} own aim is ${what}${by}.${said}`;
 }
 
 /**
@@ -384,7 +404,12 @@ export function anAimAsASentence(name: string, who: WhoAnAimIsAbout): string {
   const whoSaidIt = who.holder ?? who.speaker;
   if (theirs && whoSaidIt && !who.setByTheHolder && onlySaysWhatIsCounted(t)) {
     const what = theAimItself(name, who.target);
-    const aim = what && (who.direction == null || who.direction === 'AIM') ? `${whoSaidIt} is aiming for ${what}. ` : '';
+    const aimed = who.direction == null || who.direction === 'AIM';
+    /* Written with a capital, it starts the sentence (D-324W): "Freezers sold should reach 8 for Kito Dube." */
+    const forThem = /^you$/i.test(whoSaidIt) ? 'you' : whoSaidIt;
+    const aim = !what || !aimed ? ''
+      : anAimStartsTheSentence(what) ? (anAimWithItsNumber(what, who.target) !== what ? `${anAimWithItsNumber(what, who.target)} for ${forThem}. ` : `${what} is what ${forThem} ${/^you$/i.test(whoSaidIt) ? 'are' : 'is'} aiming for. `)
+        : `${whoSaidIt} is aiming for ${what}. `;
     const said = `${aim}${inTheirWords(whoSaidIt, theirs)}`;
     return said.charAt(0).toUpperCase() + said.slice(1);
   }
@@ -401,12 +426,27 @@ export function anAimAsASentence(name: string, who: WhoAnAimIsAbout): string {
       return t.charAt(0).toUpperCase() + t.slice(1);
     }
     if (words.length > 1 && /(?:'|’)s$/i.test(words[0]) && who.holder) words.shift();
-    if (/^\p{Lu}\p{Ll}*(?:-\p{Ll}+)*$/u.test(words[0] ?? '') && (words.length === 1 || /^\p{Ll}/u.test(words[1]))) words[0] = words[0].toLowerCase();
     const what = words.join(' ');
     const howMany = who.target != null && !/^\d/.test(what) && !A_NUMBER_IN_WORDS.test(what) ? `${aNumberPeopleCanRead(who.target)} ` : '';
+    /*
+     * THE AIM IN THE LEAD'S OWN WORDS, NEVER RECASED (D-324W). Its first word was made lower case to fit mid-sentence, which
+     * turned "Malaba border dwell per truck" into "malaba border dwell per truck". Nothing in the words tells a place from an
+     * ordinary word, so an aim that starts with a capital starts the sentence instead, as the lead wrote it, with a verb that
+     * reads the same for one thing or many, and whose it is at the end: "Freezers sold a week should reach 8 for Kito Dube.",
+     * "Spending on field visits should stay at no more than 180,000 for the team." To its holder it ends "for you". One with no number
+     * is what they are working towards, never "Menus should be met for Kito Mwangi." (D-08-R3-01).
+     */
+    const n = who.target != null ? aNumberPeopleCanRead(who.target) : null;
+    const forWhom = /^you$/i.test(holder) ? 'you' : holder;
+    t = /^\p{Lu}/u.test(what)
+      ? who.direction === 'ZERO' ? `${what} should stay at zero for ${forWhom}.`
+        : who.direction === 'DEADLINE' ? `${what} must be done by a set date for ${forWhom}.`
+          : n != null && who.direction === 'RATE' ? `${what} should stay at ${n}% or more for ${forWhom}.`
+            : n != null && who.direction === 'LIMIT' ? `${what} should stay at no more than ${n} for ${forWhom}.`
+              : n != null && howMany ? `${what} should reach ${n} for ${forWhom}.` : `${what} is what ${forWhom} ${forWhom === 'you' ? 'are' : 'is'} working towards.`
     /* A limit the lead set is not something anybody is aiming for (decision 69), and each of the other
        kinds says what it is (decision 75, item 17). */
-    t = who.direction === 'ZERO' ? `${holder} is keeping ${what} at zero.`
+    : who.direction === 'ZERO' ? `${holder} is keeping ${what} at zero.`
       : who.direction === 'DEADLINE' ? `${holder} has a date to meet for ${what}.`
         : who.target != null && who.direction === 'RATE' ? `${holder} is aiming to keep ${what} at ${aNumberPeopleCanRead(who.target)}% or more.`
           : who.target != null && who.direction === 'LIMIT'

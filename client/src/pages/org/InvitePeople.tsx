@@ -3,8 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ThisAddsASeat, useTheNextSeat } from '@/components/gw/this-adds-a-seat'
 import { toast } from 'sonner'
 import { apiClient } from '@/api/client'
-import { Section, Panel, Stack, TextArea, Select, Button, Note, Tag } from '@/components/gw/ui'
+import { Section, Panel, Stack, FlexRow, TextArea, Select, Button, Note, Tag } from '@/components/gw/ui'
 import { ATeamPicker } from './ATeamPicker'
+import { groundsApi } from '@/api/grounds'
 
 /**
  * "INVITE PEOPLE" (A4 people.txt): one per line, a name and an email, or a list from a spreadsheet,
@@ -61,20 +62,67 @@ const ROLE_NAMES: Record<string, string> = {
 }
 const THE_STRICTER: string[] = ['MEMBER']
 
-function pasteMany(pasted: string, preview: boolean, role: string, team: string): Promise<PasteAnswer> {
-  return apiClient.post('/users/invitations', { pasted, preview, role, ...(team.trim() ? { team } : {}) }).then((r) => r.data.data ?? r.data)
+function pasteMany(pasted: string, preview: boolean, role: string, team: string, checkIns: string[] = []): Promise<PasteAnswer> {
+  return apiClient.post('/users/invitations', { pasted, preview, role, ...(team.trim() ? { team } : {}), ...(checkIns.length ? { checkIns } : {}) }).then((r) => r.data.data ?? r.data)
 }
+
+/**
+ * THE PLACES ON YOUR PLAN (the 19 December demo run, F1.6). The page said "Your plan has room for 5 more people" where the plan's ten
+ * places were wanted: how many are left and who has each one taken. Read from
+ * the one seat count People and Plan and billing read (GET /billing/status, `people`), with the names of the people in the seats from the
+ * same rule (common/seats.ts whoHoldsTheSeats), served to an admin only. A place a guest from another company takes is said as one. A plan with no limit lists none.
+ */
+type ASeat = { name: string; phone: string | null }
+type TheSeats = { people?: { count: number; cap: number | null; inTheSeats?: ASeat[] } }
+export function ThePlacesOnYourPlan() {
+  const status = useQuery({
+    queryKey: ['billing-status-people'],
+    queryFn: () => apiClient.get('/billing/status').then((r: any) => (r.data.data ?? r.data) as TheSeats),
+    retry: false,
+  })
+  const people = status.data?.people
+  if (!people || people.cap == null || people.cap <= 0) return null
+  /* The names are served to an admin only (billing.controller.ts theStatusAsTheyMayReadIt); anybody else reads that a place is taken. */
+  const named = (people.inTheSeats ?? []).slice(0, people.count)
+  const unnamed = Math.max(0, people.count - named.length)
+  const byWhom = people.inTheSeats ? 'A guest from another company has' : 'Somebody has'
+  const free = Math.max(0, people.cap - people.count)
+  /* Each person's phone number is always shown under People (recording 18, F4.D1). */
+  const rows: { says: (n: number) => string; phone?: string }[] = [
+    ...named.map((p) => ({ says: (n: number) => `${p.name} has place ${n}.`, phone: p.phone ? `Their phone number is ${p.phone}.` : 'They have no phone number yet.' })),
+    ...Array.from({ length: unnamed }, () => ({ says: (n: number) => `${byWhom} place ${n}.` })),
+  ]
+  /* How many places, as one bar that fills. Who has them opens with a tap. */
+  return (
+    <section aria-labelledby="places-on-your-plan" className="nl-places">
+      <p id="places-on-your-plan"><b>{free === 0 ? 'Every place on your plan is taken' : `${free} ${free === 1 ? 'place' : 'places'} left on your plan`}</b><span>{`${people.count} of ${people.cap}`}</span></p>
+      <progress className={free === 0 ? 'nl-warn' : undefined} max={people.cap} value={people.count} aria-label={`${people.count} of ${people.cap} places taken`} />
+      {rows.length > 0 && <details className="nl-why"><summary>Who has a place</summary><ol aria-label="The places on your plan">{rows.map((r, i) => <li key={i}>{r.says(i + 1)}{r.phone ? ` ${r.phone}` : ''}</li>)}</ol></details>}
+    </section>
+  )
+}
+
+/** An example number in the organisation's country, "+234 700 000 0000", or the whole number with its country code where none is known. */
+const anExampleNumber = (code?: string | null) => (code ? `+${code} 700 000 0000` : 'their phone number with its country code')
+
+/* Check-ins that are over take nobody new. */
+const OVER = new Set(['CLOSED', 'RESOLVED'])
 
 export function InvitePeople() {
   const qc = useQueryClient()
   const [pasted, setPasted] = useState('')
   const [role, setRole] = useState<string>('MEMBER')
   const [team, setTeam] = useState('')
+  /* THE CHECK-INS THEY JOIN (the 19 December demo run, F1.6): chosen as they are invited, and each check-in's invitation is their welcome. */
+  const [checkIns, setCheckIns] = useState<string[]>([])
+  const grounds = useQuery({ queryKey: ['grounds-to-invite-to'], queryFn: groundsApi.list, retry: false })
+  const open = (grounds.data ?? []).filter((g: any) => !OVER.has(String(g.status)))
   const [answer, setAnswer] = useState<PasteAnswer | null>(null)
   const file = useRef<HTMLInputElement>(null)
+  const listBox = useRef<HTMLTextAreaElement>(null)
   const adding = useQuery({
     queryKey: ['org-adding-people'],
-    queryFn: () => apiClient.get('/users/organization/adding-people').then((r) => (r.data.data ?? r.data) as { rolesYouMayGive: string[] }),
+    queryFn: () => apiClient.get('/users/organization/adding-people').then((r) => (r.data.data ?? r.data) as { rolesYouMayGive: string[]; countryCode?: string | null }),
     retry: false,
   })
   const roles = adding.data?.rolesYouMayGive?.length ? adding.data.rolesYouMayGive : THE_STRICTER
@@ -82,10 +130,11 @@ export function InvitePeople() {
   const nextSeat = useTheNextSeat()
 
   const send = useMutation({
-    mutationFn: () => pasteMany(pasted, false, role, team),
+    mutationFn: () => pasteMany(pasted, false, role, team, checkIns),
     onSuccess: async (a) => {
       setAnswer(a)
       setPasted('')
+      setCheckIns([])
       qc.invalidateQueries({ queryKey: ['org-members'] })
       /* And the head count, "N people, on the … plan", which went stale until a reload (U.4 review). */
       qc.invalidateQueries({ queryKey: ['billing-status-people'] })
@@ -94,7 +143,7 @@ export function InvitePeople() {
     onError: (e: any) => toast.error(e?.response?.data?.message ?? 'None of those invitations went out, and nobody has been emailed. Try again.'),
   })
   const check = useMutation({
-    mutationFn: () => pasteMany(pasted, true, role, team),
+    mutationFn: () => pasteMany(pasted, true, role, team, checkIns),
     onSuccess: (a) => {
       /* Every line can go: send, as the prototype's one button does. Anything else: show it first. */
       if (a.rows.length > 0 && a.rows.every((r) => r.result === 'invited') && !nextSeat.data?.needsAYes) send.mutate()
@@ -107,6 +156,8 @@ export function InvitePeople() {
 
   return (
     <Section heading="Invite people">
+      {/* The invitation, the places on your plan and the answer each stand apart (recording 17, F1.6: the places line sat flush against the card). */}
+      <Stack gap={18}>
       <Panel>
         <Stack gap={10}>
           <label htmlFor="invite-list" className="gwui-panel-text" style={{ display: 'block' }}>
@@ -115,12 +166,35 @@ export function InvitePeople() {
             Write one person on each line, with their name, their email and their phone number. Or paste a list from a spreadsheet.
           </label>
           <TextArea
+            ref={listBox}
             id="invite-list"
             rows={4}
             value={pasted}
             onChange={(e) => { setPasted(e.target.value); setAnswer(null) }}
-            placeholder={'Faith Kerubo, faith@yourcompany.com, +254 712 345 678\nJoseph Kiprono, joseph@yourcompany.com, +254 722 118 440'}
+            /* In the organisation's own country, from the one owner of it (the-organisations-country.ts): recording 18, F4.D1 showed Kenyan
+               names and +254 numbers to an office in Abuja. No made-up names, so nothing is from the wrong place. */
+            placeholder={`Their whole name, name@yourcompany.com, ${anExampleNumber(adding.data?.countryCode)}`}
           />
+          {open.length > 0 && (
+            /* Built from the shared parts (Stack and FlexRow), not a class of its own (no-new-class-without-a-shared-part.spec.ts). */
+            <div role="group" aria-labelledby="invite-check-ins" className="nl-join">
+              <Stack gap={4}>
+                <p id="invite-check-ins" className="gwui-panel-text">Which check-ins do they join? You can leave this for later.</p>
+                <FlexRow gap={16} wrap>
+                  {open.map((g: any) => (
+                    <label key={g.id} className="gwui-check-row">
+                      <input
+                        type="checkbox"
+                        checked={checkIns.includes(g.id)}
+                        onChange={(e) => { setCheckIns((was) => (e.target.checked ? [...was, g.id] : was.filter((x) => x !== g.id))); setAnswer(null) }}
+                      />{' '}
+                      {g.label}
+                    </label>
+                  ))}
+                </FlexRow>
+              </Stack>
+            </div>
+          )}
           <div className="gwui-invite-actions">
             {roles.length > 1 ? (
               <label className="gwui-inline-label">
@@ -136,7 +210,8 @@ export function InvitePeople() {
               Team{' '}
               <ATeamPicker value={team} onChange={setTeam} noneSays="No team yet" />
             </label>
-            <Button disabled={!pasted.trim() || check.isPending || send.isPending} onClick={() => check.mutate()}>
+            {/* Never drawn greyed out (recording 18, F4.D1): with nothing written yet, it takes you to the box to write in. */}
+            <Button disabled={check.isPending || send.isPending} onClick={() => (pasted.trim() ? check.mutate() : listBox.current?.focus())}>
               {check.isPending || send.isPending ? 'Sending…' : 'Send their invitations'}
             </Button>
             <Button kind="quiet" onClick={() => file.current?.click()}>Upload a list</Button>
@@ -156,23 +231,19 @@ export function InvitePeople() {
               }}
             />
           </div>
-          <Note>They’ll get an email with a link to set themselves up.</Note>
+          <Note>{checkIns.length
+            ? 'They’ll get a welcome from you to each check-in ticked, with a link to start.'
+            : 'They’ll get a welcome from you, with a link to set themselves up.'}</Note>
           {role === 'GUEST' && <Note>Guests only see the check-ins they are added to.</Note>}
           <ThisAddsASeat />
         </Stack>
       </Panel>
-
+      {/* What sending did, straight under the form where the person pressed Send, not under the list of places (recording 19, F1.6:
+          "1 person was invited." sat below ten places, out of view). */}
       {answer && (
         <div className="gwui-invite-answer">
           <p className="gwui-panel-text"><b>{answer.summary}</b></p>
-          {answer.seatsLeft !== null && (
-            <Note>
-              {answer.seatsLeft === 0
-                ? 'Your plan has no room for anyone else.'
-                : `Your plan has room for ${answer.seatsLeft} more ${answer.seatsLeft === 1 ? 'person' : 'people'}.`}{' '}
-              {answer.rows.some((r) => r.result === 'no seat') && <a href="/billing">See the plans</a>}
-            </Note>
-          )}
+          {answer.rows.some((r) => r.result === 'no seat') && <Note>Some of them have no place on your plan. <a href="/billing">See the plans</a></Note>}
           <div>
             {answer.rows.map((r, i) => {
               const how = HOW_IT_READS[r.result] ?? { says: r.result, tone: 'quiet' as const }
@@ -198,6 +269,8 @@ export function InvitePeople() {
           )}
         </div>
       )}
+      <ThePlacesOnYourPlan />
+      </Stack>
     </Section>
   )
 }

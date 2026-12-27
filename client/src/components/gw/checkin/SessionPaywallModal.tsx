@@ -45,13 +45,13 @@ export function SessionPaywallModal({
 
         {canPayHere ? (
           <>
-            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--gw-dark)', marginBottom: 4 }}>Your check-in is complete.</div>
+            <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--gw-dark)', marginBottom: 4 }}>Your check-in is complete.</div>
             <div style={{ fontSize: 13, color: 'var(--gw-sub)', marginBottom: 20, lineHeight: '21px' }}>
               Did Groundwork help your team move forward? Choose what works best for you.
             </div>
 
             <div style={{ border: '1px solid var(--gw-border)', borderRadius: 10, padding: '14px 16px', marginBottom: 16 }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--gw-navy)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 6 }}>Upgrade organisation</div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--gw-navy)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 6 }}>Upgrade organisation</div>
               <div style={{ fontSize: 13, color: 'var(--gw-text)', lineHeight: '21px', marginBottom: 12 }}>
                 Your team is getting value from Groundwork. Unlock unlimited check-ins and unlimited check-ins for everyone in your organisation with one simple monthly subscription.
               </div>
@@ -72,7 +72,7 @@ export function SessionPaywallModal({
           </>
         ) : (
           <>
-            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--gw-dark)', marginBottom: 8 }}>Check-in needed to continue</div>
+            <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--gw-dark)', marginBottom: 8 }}>Check-in needed to continue</div>
             <div style={{ background: 'var(--gw-paper-2)', borderRadius: 8, padding: '12px 14px', marginBottom: 14, fontSize: 13, color: 'var(--gw-sub-d)', lineHeight: '21px' }}>
               Only an organisation admin can add check-ins. I have told them you are waiting.
             </div>

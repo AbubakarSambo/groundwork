@@ -1,4 +1,5 @@
 import { aNumberPeopleCanRead, theThingItsNumberCounts } from './an-aim-is-a-sentence-about-somebody';
+import { theFilingsOnItems, itIsAPayment, itIsASignedOrder, A_PAYMENT, A_SIGNED_ORDER, type AFilingOnAnItem } from './the-proof-on-each-item';
 import { isADispatchNotADeal } from './each-deal-in-its-group';
 import { proofNamesTheDeal } from './one-deal-per-customer';
 import { RECORDS_FOR_EACH_KIND, stagesFor, plainFields } from './the-kind-of-work';
@@ -12,6 +13,7 @@ import { aLineIsAbout } from './a-deals-value-and-buying-date';
 import { theDayTheyMeant } from '../grounds/when-a-handoff-is-due';
 import { aDaySaidInFull } from './a-day-said-in-full';
 import { theLeadSetTheRuleForASale } from './a-sale-counts-only-with-proof';
+import { A_NUMBER } from '../../common/a-number-as-written';
 
 /**
  * A SALES AIM IS COUNTED FROM THE DEALS ON RECORD (Drop Access, 16 October 2026; Hafsah's answers of 17 October).
@@ -50,14 +52,14 @@ export interface WhatTheAimCounts {
   thing: string;
 }
 
-const A_LEAD = /\bnew leads?\b|\b(?:open|opened|add|added|find|found|get|got|bring in)\s+(?:\d[\d,]*\s+)?(?:new\s+)?leads?\b|\bleads?\s+(?:opened|added|found)\b/i;
+const A_LEAD = new RegExp(String.raw`\bnew leads?\b|\b(?:open|opened|add|added|find|found|get|got|bring in)\s+(?:${A_NUMBER}\s+)?(?:new\s+)?leads?\b|\bleads?\s+(?:opened|added|found)\b`, 'i');
 const A_WEEK = /\b(?:this|each|every|a|per)\s+week\b|\bweekly\b/i;
 const MONEY = /\b(?:kes|ksh|ngn|usd|naira|shillings?|dollars?|revenue|turnover|sales value|value|worth)\b|[₦$£€]/i;
-const SALES_OR_DEALS = /\b(\d[\d,]*\s+)?(?:sales|deals|orders)\b/i;
+const SALES_OR_DEALS = new RegExp(String.raw`\b(${A_NUMBER}\s+)?(?:sales|deals|orders)\b`, 'i');
 const UNITS = /\bunits?\b/i;
 const A_SALE = /\b(?:sales?|sold|sell|selling|revenue|turnover|won|closed|deals?|orders?)\b/i;
 /* "sell 120 water dispensers", "sold 40 freezers": what comes after the number. */
-const SELL_A_THING = /\b(?:sell|sold|selling)\s+(?:\d[\d,]*)\s+([a-z][a-z ]{1,40}?)(?=\s+(?:by|in|this|before|for|each|every|per|a)\b|[.,;!?]|$)/i;
+const SELL_A_THING = new RegExp(String.raw`\b(?:sell|sold|selling)\s+(?:${A_NUMBER})\s+([a-z][a-z ]{1,40}?)(?=\s+(?:by|in|this|before|for|each|every|per|a)\b|[.,;!?]|$)`, 'i');
 
 /** What a sales aim counts, read from its own words, or null where they say none of the things the deals hold. */
 export function whatASalesAimCounts(name: string | null | undefined): WhatTheAimCounts | null {
@@ -529,13 +531,9 @@ export async function theDealsOnRecord(prisma: any, groundId: string, opts: { pa
    * bought. Nothing written shows it yet, only what Kevin Omondi said." The evidence row filed on the deal is read here: a payment filed on
    * it is its payment record, a signed order its signed order, and either backs it. Only where the payment record is read.
    */
-  const filed: { workItemId: string; countsAs: string; createdAt: Date }[] = opts.paymentRecord
-    ? (((await Promise.resolve(prisma.itemEvidence?.findMany?.({
-      where: { groundId, workItemId: { in: items.map((i) => i.id) }, countsAsProof: true },
-      select: { workItemId: true, countsAs: true, createdAt: true },
-    })).catch(() => [])) ?? []) as any[]).map((e) => ({ workItemId: String(e.workItemId), countsAs: String(e.countsAs ?? ''), createdAt: new Date(e.createdAt) }))
-    : [];
-  const filedOn = (id: string, countsAs: string) => filed.filter((e) => e.workItemId === id && e.countsAs === countsAs).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  /* What is filed on each deal as its payment or its signed order, from the one owner of proof (the-proof-on-each-item.ts). */
+  const filed: AFilingOnAnItem[] = opts.paymentRecord ? await theFilingsOnItems(prisma, groundId, { as: [A_PAYMENT, A_SIGNED_ORDER], itemIds: items.map((i) => i.id) }) : [];
+  const filedOn = (id: string, as: (f: AFilingOnAnItem) => boolean) => filed.filter((e) => e.workItemId === id && as(e)).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
   const out: ADealOnRecord[] = [];
   /* With Release 1's rules (the payment record read), the people at each customer and whether each deal was dropped, as the board reads them. */
   const peopleAt = opts.paymentRecord
@@ -549,8 +547,8 @@ export async function theDealsOnRecord(prisma: any, groundId: string, opts: { pa
     const owner: string | null = line?.participantId ?? i.ownerParticipantId ?? null;
     /* The line's proof counts for this deal only where its document is about this deal (theMarkForTheDeal). */
     const sourceMark = line ? theMarkForTheDeal(theMarkOf({ ...line, text: cleanText(line.text ?? '') }, whoAdded), theDocumentBehind(line.anchoredDocumentId, docOf).documentWords, { name: i.name, fields: plainFields(i.fields) }) : null;
-    const paymentFiled = filedOn(i.id, 'A payment');
-    const orderFiled = filedOn(i.id, 'A signed order');
+    const paymentFiled = filedOn(i.id, itIsAPayment);
+    const orderFiled = filedOn(i.id, itIsASignedOrder);
     const proven = sourceMark === 'proven' || proofNamesTheDeal(i.name, marked, owner) || paymentFiled.length > 0 || orderFiled.length > 0;
     const said = plainFields(i.fields);
     const payments = paymentsBy(owner);

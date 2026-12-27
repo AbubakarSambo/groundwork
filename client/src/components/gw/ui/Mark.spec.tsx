@@ -40,7 +40,7 @@ describe('Mark', () => {
 
   it('matches auth-kit\'s already-checked mark values: 18px bold navy, 9px gap', () => {
     expect(CSS).toMatch(/\.gwui-mark \{[^}]*font-size: 18px/)
-    expect(CSS).toMatch(/\.gwui-mark \{[^}]*font-weight: 700/)
+    expect(CSS).toMatch(/\.gwui-mark \{[^}]*font-weight: 600/)
     expect(CSS).toMatch(/\.gwui-mark \{[^}]*gap: 8px/)
     expect(CSS).toMatch(/\.gwui-mark \{[^}]*color: var\(--gw-navy\)/)
   })
@@ -105,7 +105,7 @@ describe('SubHeading', () => {
   /* U.20 sixth round (Hafsah's first review): 14.5px, matching the prototype exactly - not 15px. */
   it('is about 14.5px bold ink, not Section\'s 21px', () => {
     expect(CSS).toMatch(/\.gwui-subheading \{[^}]*font-size: 14px/)
-    expect(CSS).toMatch(/\.gwui-subheading \{[^}]*font-weight: 700/)
+    expect(CSS).toMatch(/\.gwui-subheading \{[^}]*font-weight: 600/)
     expect(CSS).toMatch(/\.gwui-subheading \{[^}]*color: var\(--gw-text\)/)
   })
 

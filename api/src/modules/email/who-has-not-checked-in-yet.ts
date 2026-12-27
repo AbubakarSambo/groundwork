@@ -16,7 +16,8 @@ export interface SomebodyInTheRound {
   managingOnly?: boolean | null;
   /** The lead (INITIATOR) checks in when they choose and is never left to check in (decision 133). */
   partyType?: string | null;
-  user?: { email?: string | null; firstName?: string | null; isActive?: boolean | null; deletedAt?: Date | null; awaitingOrgApproval?: boolean | null } | null;
+  user?: { email?: string | null; firstName?: string | null; isActive?: boolean | null; deletedAt?: Date | null } | null;
+  notLetIn?: boolean;
   checkIns: { id?: string }[];
 }
 

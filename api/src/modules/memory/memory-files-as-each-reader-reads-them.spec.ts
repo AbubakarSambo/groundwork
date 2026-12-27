@@ -76,11 +76,12 @@ describe('memory files, as each person who may open them reads them', () => {
     expect(await reads(prisma, librarian, ADMIN.userId, `person/${LUCY.participantId}.md`)).toBeNull();
   });
 
-  it("the team's book gives the team its purpose and targets, and gives only the lead the brief, the risks and who is waiting", async () => {
+  /* Changed in the B1 fix round (D-383M): the book holds no targets, so a target renamed or split later can never be read from an old book. */
+  it("the team's book gives the team its purpose and no targets, and gives only the lead the brief, the risks and who is waiting", async () => {
     const { prisma, librarian } = await shelf();
     const sam = (await reads(prisma, librarian, SAM.userId, `team/${GROUND}.md`))!;
     expect(sam).toContain('This check-in keeps track of sales and what is in the way.');
-    expect(sam).toContain('A target of the team is Paying companies, at 12.');
+    expect(sam).not.toContain('A target of the team');
     expect(sam).toContain('Work here moves through these stages, in order: quote, order, delivery.');
     expect(sam).not.toMatch(/Two reps may leave|40 million|waiting for/);
     const lucy = (await reads(prisma, librarian, LUCY.userId, `team/${GROUND}.md`))!;

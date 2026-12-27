@@ -11,7 +11,6 @@ import { yourOwnReadSaysYou } from './your-own-read-says-you';
  */
 const setup = {
   checkIns: [answered('p-rukia', 1), answered('p-baraka', 1), answered('p-rukia', 2), answered('p-baraka', 2)],
-  waitsAreReadOnTheirOwn: true,
   dependencies: [handoff('d-creds', 'p-rukia', 'the sandbox credentials', { onLabel: 'the new provider', status: 'BLOCKING' })],
   lines: [
     { id: 'l-1', participantId: 'p-rukia', type: 'PROGRESS', text: 'I requested the sandbox credentials from the provider on 20 September.', verifiability: 'HIGH', checkIn: { sessionNumber: 1 }, disputedAt: null },

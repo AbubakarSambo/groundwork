@@ -82,7 +82,7 @@ export function whoThePanelIsSignedInAs(
     return {
       linked: false,
       because:
-        'Nobody has signed in with that address yet, so there is no account to open their check-in as. They sign in once, and this connects itself.',
+        'Nobody has signed in with that address yet, so their check-in cannot be opened as them yet. They sign in once, and this connects itself.',
     };
   }
 

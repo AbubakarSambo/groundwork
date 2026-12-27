@@ -1,3 +1,4 @@
+import { A_NUMBER } from '../../common/a-number-as-written';
 /**
  * MONEY, DONE IN CODE (Ebele, increment 6b; plan section 12: "All financial arithmetic must be deterministic").
  * An amount is read once into whole minor units (kobo, cents), every sum is a sum of those whole numbers, and a total is only ever added within one
@@ -19,7 +20,7 @@ export function readMoney(raw: string | number | null | undefined, currencyHint?
   const text = String(raw).trim();
   if (!text) return null;
   const currency = currencyIn(text) ?? (currencyHint ? currencyIn(currencyHint) ?? currencyHint.trim().toUpperCase().slice(0, 3) : null);
-  const m = /(-?\d[\d,]*(?:\.\d+)?)\s*(k|m|bn|b)?\b/i.exec(text.replace(/\s+/g, ' '));
+  const m = new RegExp(String.raw`(-?${A_NUMBER}(?:\.\d+)?)\s*(k|m|bn|b)?\b`, 'i').exec(text.replace(/\s+/g, ' '));
   if (!m) return null;
   const number = m[1].replace(/,/g, '');
   if (!/^-?\d+(\.\d+)?$/.test(number)) return null;
@@ -67,6 +68,13 @@ export function totalsByCurrency(amounts: (AMoney | null)[]): { currency: string
 }
 
 export const sayTotals = (totals: { currency: string | null; minor: number }[]): string => totals.map((t) => sayMoney({ minor: t.minor, currency: t.currency })).join(' and ');
+
+/**
+ * HOW AN AMOUNT IS STORED. Whole minor units go into a 64-bit column (a figure's and a difference's `minorUnits`), because ₦92,500,000 is
+ * 9,250,000,000 kobo, past what a 32-bit column holds. The database hands a 64-bit column back as a bigint; every reader turns it back into a
+ * number here, so all the arithmetic above stays on whole numbers. Every amount an office handles is a safe integer in kobo.
+ */
+export const minorUnitsStored = (stored: bigint | number | null | undefined): number => Number(stored ?? 0);
 
 /** The Decimal column's text, "1250000.50", from minor units. */
 export const toDecimalText = (minor: number): string => `${minor < 0 ? '-' : ''}${Math.floor(Math.abs(minor) / 100)}.${String(Math.abs(minor) % 100).padStart(2, '0')}`;

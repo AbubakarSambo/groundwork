@@ -254,17 +254,18 @@ export function buildTheMatterBoard(input: TheMatterInput): TheMatterBoard {
     intro,
     question: n === 1 ? 'Where the matter stands' : 'Where the matters stand',
     matters,
-    mattersEmpty: n ? null : intro,
+    /* Said once, in the intro above it (D-19-R5-02: "No matter is on record in this check-in yet." was read twice). */
+    mattersEmpty: null,
     decide,
     changed: {
-      heading: 'What changed this week, and what it changed',
+      heading: 'What changed this week',
       rows: changedRows,
       empty: changedRows.length ? null : (reader.runsIt ? 'Nothing has been said about the matters this week yet.' : 'You have not said anything about the matters this week yet.'),
       legend: [{ mark: 'proven', says: MARK_SAYS.proven }, { mark: 'said', says: MARK_SAYS.said }],
       note: 'What each line changed is shown where the record holds it, such as a fee note that fell due when the event it waited for was reported.',
     },
     feesNote: reader.runsIt
-      ? `Each matter’s fees are read from the ${bills} check-in.`
-      : `Each matter’s fees are read from the ${bills} check-in, and you read only the ${bills} you follow up.`,
+      ? `The fees come from the ${bills} check-in.`
+      : `The fees come from the ${bills} check-in, and you read only the ${bills} you follow up.`,
   };
 }

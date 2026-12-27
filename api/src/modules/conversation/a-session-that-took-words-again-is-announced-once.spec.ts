@@ -43,7 +43,9 @@ function aSession() {
   for (const m of ['itIsFinished', 'waitForTheCardBeingBuilt', 'theEndCardAtTheEnd', 'scoreSessionSpecificity', 'fitTheirAnswer', 'extractStatedFigures', 'extractExpectations',
     'extractWhatTheySayHappened', 'extractOperatingDifferences', 'extractObjection', 'extractRoleConfirmation', 'observeForCoaching', 'rememberStyle', 'ensureNextSession',
     'whatChangedOnTheirDealsToday']) service[m] = jest.fn(async () => null);
-  service.assessAndThenRead = jest.fn(async () => null);
+  /* The read under the one read at a time (oneReadAtATime, D-12-R12-04): a close of a session opened again reads through it from inside the
+     gate, so the read itself is what is stood in for and counted. */
+  service.assessAndThenReadNow = jest.fn(async () => null);
   const row = () => ({ id: 's1', groundId: 'g-stock', participantId: 'p-lerato', sessionNumber: 1, completedAt });
   const close = () => service.finishTheSession(row(), 'the person', { waitForTheCard: false });
   return { service, webhooks, close };
@@ -61,7 +63,7 @@ describe('a session that took words again is announced once', () => {
     await close();
     await new Promise((r) => setImmediate(r));
     expect(webhooks.emit).toHaveBeenCalledTimes(1);
-    expect(service.assessAndThenRead).toHaveBeenCalledTimes(2);
+    expect(service.assessAndThenReadNow).toHaveBeenCalledTimes(2);
     expect(service.usage.emit).toHaveBeenCalledTimes(1);
     expect(service.ensureNextSession).toHaveBeenCalledTimes(1);
   });

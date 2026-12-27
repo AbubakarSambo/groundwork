@@ -1,10 +1,10 @@
 import 'reflect-metadata';
 import { TodayController } from '../grounds/today.controller';
 import { everythingOutstandingFor, sendTheLeadsDailyNudges, theWindowForm, theTemplateParagraph, theNudgeParts, theNudgeSubject, atMostThreeLines, type WhatIsOutstanding } from './the-leads-daily-nudge';
-import { TEMPLATES, A_TEMPLATE_BODY_LIMIT, OUTSIDE_THE_WINDOW, NOT_TODAY, THEY_SAID_NOT_NOW, NOT_TURNED_ON_QUIETLY } from '../whatsapp/a-message-outside-the-window';
+import { TEMPLATES, A_TEMPLATE_BODY_LIMIT, OUTSIDE_THE_WINDOW, NOT_TODAY, THEY_SAID_NOT_NOW } from '../whatsapp/a-message-outside-the-window';
 import { THEY_HAD_ONE_TODAY } from './one-routine-message-a-day';
 import { THEIR_KEYS_CANNOT_BE_OPENED } from '../whatsapp/an-organisations-own-keys';
-import { WHATSAPP_NOT_ON_A_PAID_PLAN } from '../billing/whatsapp-add-on.service';
+import { whatThePersonReads } from '../billing/whatsapp-add-on.service';
 import { theFirstContactLine, ITS_OWN_WORDS_AT_MOST } from '../whatsapp/the-first-message-to-a-number';
 
 /**
@@ -15,14 +15,16 @@ import { theFirstContactLine, ITS_OWN_WORDS_AT_MOST } from '../whatsapp/the-firs
  */
 const NOW = new Date('2026-10-12T06:00:00Z');
 const day = (s: string) => new Date(`${s}T00:00:00Z`);
-const person = (userId: string, first: string, extra: any = {}) => ({ userId, email: `${first.toLowerCase()}@x.test`, nameGiven: null, managingOnly: false, leftAt: null, user: { firstName: first, lastName: null, awaitingOrgApproval: false }, ...extra });
+const person = (userId: string, first: string, extra: any = {}) => ({ userId, email: `${first.toLowerCase()}@x.test`, nameGiven: null, managingOnly: false, leftAt: null, user: { firstName: first, lastName: null }, ...extra });
 const PEOPLE: Record<string, any> = {
   'p-wairimu': { id: 'p-wairimu', groundId: 'g-sales', ...person('u-wairimu', 'Wairimu') },
   'p-omar': { id: 'p-omar', groundId: 'g-sales', ...person('u-omar', 'Omar') },
   'p-bisi': { id: 'p-bisi', groundId: 'g-sales', ...person('u-bisi', 'Bisi') },
   'p-kofi': { id: 'p-kofi', groundId: 'g-sales', ...person('u-kofi', 'Kofi') },
   'p-amina': { id: 'p-amina', groundId: 'g-sales', ...person('u-amina', 'Amina') },
-  'p-juma': { id: 'p-juma', groundId: 'g-sales', ...person('u-juma', 'Juma', { user: { firstName: 'Juma', lastName: null, awaitingOrgApproval: true } }) },
+  /* Updated 15 December 2026 (group C fourth review): Juma waits by his place here, held, with a request for an admin's yes (the fakes
+     below), as the one reader of waiting reads it; the old flag on his sign-in is no longer read by anybody. */
+  'p-juma': { id: 'p-juma', groundId: 'g-sales', ground: { organizationId: 'org-1' }, ...person('u-juma', 'Juma') },
   'p-femi': { id: 'p-femi', groundId: 'g-pip', ...person('u-femi', 'Femi') },
 };
 const SALES = { id: 'g-sales', label: 'Sales team, Q3', scenario: 'ALIGNMENT', overWhatsApp: null, organizationId: 'org-1', initiatorId: 'u-wairimu', timelineDays: 84, cadence: 'WEEKLY', workingDays: [] };
@@ -55,10 +57,12 @@ function aMorning(o: Opts = {}) {
     person: { findFirst: jest.fn(async () => ({ phone: o.phone === undefined ? '+254711000111' : o.phone, externalId: 'e-wairimu' })), findMany: jest.fn(async () => []) },
     leaveRequest: { findMany: jest.fn(async () => (o.onLeave ? [{ startsOn: day('2026-10-12'), endsOn: day('2026-10-13') }] : [])) },
     groundParticipant: {
-      findMany: jest.fn(async ({ where }: any) => (where.userId ? [PEOPLE['p-wairimu']] : Object.values(PEOPLE).filter((p) => where.groundId.in.includes(p.groundId) && p.userId !== 'u-wairimu'))),
+      /* Wairimu is the one who runs it (INITIATOR): left out where only the people on her check-ins are asked for. */
+      findMany: jest.fn(async ({ where }: any) => (where.userId ? [PEOPLE['p-wairimu']] : Object.values(PEOPLE).filter((p) => where.groundId.in.includes(p.groundId) && (!where.partyType || p.userId !== 'u-wairimu')))),
     },
     personObjective: { findMany: jest.fn(async () => promises) },
-    groundDependency: { findMany: jest.fn(async () => o.waits ?? []) },
+    /* Each check-in's own waits, as the database reads them by check-in. */
+    groundDependency: { findMany: jest.fn(async ({ where }: any = {}) => (o.waits ?? []).filter((w) => typeof where?.groundId !== 'string' || w.groundId === where.groundId)) },
     /* The colleagues' own promises: only these confirm a wait on them (decision 137). */
     groundCommitment: { findMany: jest.fn(async () => o.colleaguesPromises ?? []) },
     subject: { findMany: jest.fn(async () => []) },
@@ -66,6 +70,8 @@ function aMorning(o: Opts = {}) {
     groundObjectiveSnapshot: { findMany: jest.fn(async () => o.snapshots ?? []) },
     checkIn: { findMany: jest.fn(async ({ where }: any) => (o.quiet && where.groundId === 'g-sales' ? o.quietRows ?? QUIET_ROWS : [])) },
     notification: { findMany: jest.fn(async () => []) },
+    organizationMembership: { findMany: jest.fn(async ({ where }: any) => (where?.heldForASeat === true && (where?.userId?.in ?? []).includes('u-juma') ? [{ userId: 'u-juma' }] : [])) },
+    membershipRequest: { findMany: jest.fn(async () => [{ userId: 'u-juma', status: 'PENDING', decidedByUserId: null, decidedAt: null }]) },
   };
   const whatsapp: any = {
     isEnabled: jest.fn(async () => o.whatsappOn !== false),
@@ -201,10 +207,17 @@ describe('who gets it, and how', () => {
   it.each([
     ['the day\'s one message has already gone', NOT_TODAY],
     ['she replied "Not now" today', THEY_SAID_NOT_NOW],
-    ['her organisation has not turned WhatsApp on', NOT_TURNED_ON_QUIETLY],
     ['she has had her one routine message today', THEY_HAD_ONE_TODAY],
   ])('when %s, nothing more is sent by any door', async (_why, error) => {
     const m = aMorning({ sendResult: { sent: false, error } });
+    expect(await m.run()).toEqual({ tried: 1 });
+    expect(m.whats).toHaveLength(1);
+    expect(m.mails).toEqual([]);
+  });
+
+  /* Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per person and the 20-person cap are gone. */
+  it('a lead whose organisation never turned WhatsApp on gets it on WhatsApp like everyone, and no email', async () => {
+    const m = aMorning({ sendResult: { sent: true } });
     expect(await m.run()).toEqual({ tried: 1 });
     expect(m.whats).toHaveLength(1);
     expect(m.mails).toEqual([]);
@@ -215,7 +228,8 @@ describe('who gets it, and how', () => {
     ['Meta refuses it', '{"error":{"message":"(#131026) Message undeliverable","type":"OAuthException","code":131026}}'],
     ['WhatsApp is not configured on this server', 'WhatsApp is not configured on this deployment'],
     ['the organisation\'s keys cannot be opened', THEIR_KEYS_CANNOT_BE_OPENED],
-    ['the WhatsApp add-on is held', WHATSAPP_NOT_ON_A_PAID_PLAN],
+    /* Hafsah, 10 December 2026: the add-on is gone; the only WhatsApp hold left is the month's limit. */
+    ['the organisation has used all its WhatsApp messages this month', whatThePersonReads(new Date('2026-10-12T06:00:00Z'))],
     ['the template could not be sent', 'template send failed'],
     ['no reason is given', undefined],
   ])('when %s, she is owed it by email, once, with the same facts', async (_why, error) => {
@@ -279,7 +293,7 @@ describe('the risks', () => {
       waits: [{ id: 'w-2', groundId: 'g-sales', what: 'the pricing for Q4', namedTheThing: true, onLabel: null, status: 'WAITING', createdAt: day('2026-10-08'), dueOn: null, blockerKind: 'DECISION', fromParticipantId: 'p-kofi', onParticipantId: 'p-wairimu', fromParticipant: PEOPLE['p-kofi'], onParticipant: PEOPLE['p-wairimu'] }],
     });
     await m.run();
-    expect(m.mails[0][2].needsYou).toEqual(['Kofi is waiting on you for the pricing for Q4 since Thursday 8 October.']);
+    expect(m.mails[0][2].needsYou).toEqual(['Kofi is waiting on you for the pricing for Q4, since Thursday 8 October.']);
   });
 
   it('an answer somebody is waiting on her for, with no day and no kind, needs her too (Drop Access, 16 October), with Release 1\'s switch on', async () => {
@@ -288,7 +302,7 @@ describe('the risks', () => {
       waits: [{ id: 'w-9', groundId: 'g-sales', what: 'an answer about the KES 4,500 price for Juja Hardware', namedTheThing: true, onLabel: null, status: 'WAITING', createdAt: day('2026-10-08'), dueOn: null, blockerKind: null, fromParticipantId: 'p-kofi', onParticipantId: 'p-wairimu', fromParticipant: PEOPLE['p-kofi'], onParticipant: PEOPLE['p-wairimu'] }],
     });
     await m.run();
-    expect(m.mails[0][2].needsYou).toEqual(['Kofi is waiting on you for an answer about the KES 4,500 price for Juja Hardware since Thursday 8 October.']);
+    expect(m.mails[0][2].needsYou).toEqual(['Kofi is waiting on you for an answer about the KES 4,500 price for Juja Hardware, since Thursday 8 October.']);
   });
 
   it('a wait with a day that has passed is overdue on the team, in the one who owes it, once they said it is theirs', async () => {
@@ -298,7 +312,7 @@ describe('the risks', () => {
       waits: [{ id: 'w-3', groundId: 'g-sales', what: 'the stock count', namedTheThing: true, onLabel: null, status: 'WAITING', createdAt: day('2026-10-01'), dueOn: day('2026-10-09'), blockerKind: null, fromParticipantId: 'p-kofi', onParticipantId: 'p-omar', fromParticipant: PEOPLE['p-kofi'], onParticipant: PEOPLE['p-omar'] }],
     });
     await m.run();
-    expect(m.mails[0][2].overdueOnYourTeam).toEqual(['Kofi is waiting on Omar for the stock count, which was due on Friday 9 October and is three days late.']);
+    expect(m.mails[0][2].overdueOnYourTeam).toEqual(['Kofi is waiting on Omar for the stock count, since Thursday 1 October, which was due on Friday 9 October and is three days late.']);
   });
 
   /*
@@ -327,7 +341,7 @@ describe('the risks', () => {
     await m.run();
     /* Hafsah, 12 October: with his attempt in the record it is a confirmed block, so it reads as any wait does, late and all. */
     expect(m.mails[0][2].risks).toEqual([]);
-    expect(m.mails[0][2].overdueOnYourTeam).toEqual(['Kofi is waiting on Omar for the stock count, which was due on Friday 9 October and is three days late.']);
+    expect(m.mails[0][2].overdueOnYourTeam).toEqual(['Kofi is waiting on Omar for the stock count, since Thursday 1 October, which was due on Friday 9 October and is three days late.']);
   });
 });
 
@@ -351,7 +365,7 @@ describe('a commitment stored in the person\'s own first-person words is said as
       phone: null, waiting: false,
       promises: [
         promise({ text: 'If I don\'t hear back by Friday, I will re-escalate to the Head of Credit', dueDate: day('2026-10-06') }),
-        promise({ text: 'chase it on Monday', dueDate: day('2026-10-06'), participantId: 'p-bisi', participant: { ...PEOPLE['p-bisi'], nameGiven: null, user: { firstName: null, lastName: null, awaitingOrgApproval: false }, ground: SALES } }),
+        promise({ text: 'chase it on Monday', dueDate: day('2026-10-06'), participantId: 'p-bisi', participant: { ...PEOPLE['p-bisi'], nameGiven: null, user: { firstName: null, lastName: null }, ground: SALES } }),
       ],
     });
     await m.run();
@@ -437,7 +451,7 @@ describe('a wait is told only when it reads as a sentence', () => {
     ['with nobody who holds it', { onParticipantId: null, onParticipant: null, onLabel: null }],
     ['when the person did not name the thing', { namedTheThing: false, what: 'how this connects to anything' }],
     ['as a clause and not a thing ("how it ties to the target")', { what: 'how it ties to the group target' }],
-    ['when the one waiting has no name anybody knows ("Someone")', { fromParticipant: { ...PEOPLE['p-bisi'], nameGiven: null, user: { firstName: null, lastName: null, awaitingOrgApproval: false } } }],
+    ['when the one waiting has no name anybody knows ("Someone")', { fromParticipant: { ...PEOPLE['p-bisi'], nameGiven: null, user: { firstName: null, lastName: null } } }],
   ])('not %s', async (_why, over) => {
     const m = aMorning({ phone: null, promises: [], waiting: false, waits: [wait(over)] });
     expect(await m.run()).toEqual({ tried: 0 });

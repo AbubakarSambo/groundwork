@@ -71,6 +71,25 @@ describe('the plan for this session', () => {
   });
 });
 
+describe('a planned question the record answers is not asked (the 21 December demo run, F1.10)', () => {
+  it('a later turn is told that what they confirmed in a read-back answers a planned question, as their own words do', () => {
+    /* Tunde confirmed read-backs that gave both reply dates, then was asked the plan's "by what date does the answer have to come?". */
+    const plan = tidyThePlan({
+      mustEstablish: 'Which federal requests are open, and the date each answer is needed by.',
+      questions: [{ ask: 'Which federal requests are open right now?', why: '' }, { ask: 'For the most urgent one, by what date does the answer have to come?', why: '' }],
+      watchFor: [], doneWhen: 'Each open request has a needed-by date.', doNotAsk: [],
+    })!;
+    const later = sayThePlan(plan, [
+      { role: 'AI', content: 'I have your letter from the Ministry of Finance, with a reply due by 30 November 2026. Is that right?' },
+      { role: 'PERSON', content: 'Yes, the rest is right.' },
+    ], false);
+    expect(later).toContain('what you read back to them from a file, a photo or a voice note that they confirmed');
+    expect(later).toContain('Never ask for what they have told you or confirmed');
+    expect(later).not.toContain('read what they have said in this session:');
+    expect(sayThePlan(plan, [], true)).not.toContain('that they confirmed');
+  });
+});
+
 describe('a plan is not a guess about the person', () => {
   it('a stacked question keeps its first question; a coaching path with nothing seen is dropped', () => {
     const plan = tidyThePlan({

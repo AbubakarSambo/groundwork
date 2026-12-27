@@ -8,6 +8,15 @@ export function wasAQuietClose(c: { closedReason?: string | null; turns?: unknow
 }
 
 /**
+ * A ROW THAT IS ONE OF THE TEAM'S SESSIONS, the server's rule (grounds/the-sessions-done.ts, isASessionOfTheirs): not the set-up, a
+ * correction, a clarification, a line after sign-off or a lead's own extra check-in. Reports listed Achieng's extra check-in as
+ * "Check-in 3, 1 of 4 checked in" beside the board's "2 of the 11 check-ins are done" (D-335W).
+ */
+export function isASessionOfTheirs(c: { isSetup?: boolean | null; isSelfCorrection?: boolean | null; isClarification?: boolean | null; isPostSignOff?: boolean | null; optional?: boolean | null }): boolean {
+  return !c.isSetup && !c.isSelfCorrection && !c.isClarification && !c.isPostSignOff && !c.optional
+}
+
+/**
  * WHETHER A SESSION'S TEAM PICTURE HAS BEEN SHARED, THE SAME RULE THE ENGINE USES.
  *
  * SCREEN FAULT 1 (FINAL WALK): "NOT SHARED" WHEN THE REPORT WAS SHARED. `SessionRow.closed` answers
@@ -32,6 +41,13 @@ export function isSessionShared(
   if (list === null) return true
   return list.includes(sessionNumber)
 }
+
+/**
+ * THE TEAM'S CHECK-IN A ROW IS IN, AS THE SERVER NUMBERS IT (`inTheTeams`, which-round-is-open.ts): the header, the board and the Reports
+ * list say one number for each round. R9-08 listed "Check-in 2 opens on 28 January. Ready to read." from rows answered early, which are the
+ * team's check-in 1 (retest 19, D-08-R17-02). A row served without it reads its own number, as before.
+ */
+export const inTheTeams = (c: { sessionNumber?: number | null; inTheTeams?: number | null }): number => Number(c.inTheTeams ?? c.sessionNumber)
 
 /**
  * ONE ROW PER SESSION, AND WHO EACH ROW IS COUNTING.
@@ -82,9 +98,10 @@ export function buildSessionRows(
 ): SessionRow[] {
   const everybody = (ground?.participants ?? []) as any[]
   const checkIns = (ground?.checkIns ?? []) as any[]
-  const report = (ground as any)?.report as { releasedAt?: string | null; releasedSessions?: number[] | null } | null | undefined
-  const numbers = [...new Set(checkIns.filter((c) => !c.isSetup).map((c) => c.sessionNumber as number))]
-    .filter((n) => checkIns.some((c) => c.sessionNumber === n && c.status === 'COMPLETED'))
+  const report = (ground as any)?.report as { releasedAt?: string | null; releasedSessions?: number[] | null; builtAt?: string | null } | null | undefined
+  const sessions = checkIns.filter(isASessionOfTheirs)
+  const numbers = [...new Set(sessions.map((c) => inTheTeams(c) as number))]
+    .filter((n) => sessions.some((c) => inTheTeams(c) === n && c.status === 'COMPLETED'))
     /* A round the server served no count for was opened in a pause and sent to nobody, so it is not a row ("0 of 0 checked in", and one more in "All N check-ins"). A payload that carries no count at all lists as before. */
     .filter((n) => !(ground as { theCount?: TheCountAsServed | null } | null | undefined)?.theCount || !!theCountOf(ground, n))
     .sort((a, b) => b - a)
@@ -99,7 +116,7 @@ export function buildSessionRows(
     const byId = new Map<string, any>([...(fullParticipants ?? []), ...everybody].map((p: any) => [p.id, p]))
     const closed = ((ground?.roundCompletions ?? []) as any[]).some((r) => r.sessionNumber === n)
     const mine = checkIns.find(
-      (c) => c.sessionNumber === n && c.status === 'COMPLETED'
+      (c) => inTheTeams(c) === n && c.status === 'COMPLETED'
         && everybody.some((p) => p.id === c.participantId && p.userId === userId),
     )
     /* "3 of 4 checked in" is the served count, as it is (howManyCheckedIn): the check-ins page, Today and every board read the same numbers. */
@@ -126,26 +143,26 @@ export function buildSessionRows(
        * among that session's check-ins - the first account that is actually in. This copies the
        * same rule, so the two places on the board agree.
        */
-      opened: (() => {
+      ...(() => {
         /* The lead's own optional row never dates the team's round: session 1 read "Mon 12 Oct", the day of her setup,
            for a round the team ran from 19 October (night quality run 1, problem 4). Nor does a session nobody answered. */
-        const all = checkIns.filter((c) => c.sessionNumber === n && !wasAQuietClose(c))
-        const theTeams = all.filter((c) => !c.optional && c.completedAt)
-        const these = theTeams.length ? theTeams : all
-        const completed = these.map((c) => c.completedAt).filter(Boolean)
-        return completed.length
-          ? completed.map((t: string) => new Date(t)).sort((a: Date, b: Date) => a.getTime() - b.getTime())[0].toISOString()
-          : null
+        const all = sessions.filter((c) => inTheTeams(c) === n && !wasAQuietClose(c))
+        const completed = all.map((c) => c.completedAt).filter(Boolean)
+        const earliest = (times: string[]) => times.length ? times.map((t) => new Date(t)).sort((a, b) => a.getTime() - b.getTime())[0] : null
+        const firstAnswer = earliest(completed)
+        /* The scheduled day it opens, said as "opens on" only while that day is still to come: "Check-in 5, opens on 11 Jan" was read on
+           13 January (D-313A). A day already past is the day it opened. */
+        const scheduled = earliest(sessions.filter((c) => inTheTeams(c) === n).map((c) => c.availableFrom).filter(Boolean))
+        const stillToCome = !!scheduled && scheduled.getTime() > Date.now()
+        return {
+          opened: firstAnswer ? firstAnswer.toISOString() : scheduled && !stillToCome ? scheduled.toISOString() : null,
+          opensOn: stillToCome ? scheduled!.toISOString() : null,
+        }
       })(),
-      /* The scheduled day this session opens, for a round nobody has started yet - said as
-         "opens on", never confused with the date above, which is when it really did. */
-      opensOn: (() => {
-        const these = checkIns.filter((c) => c.sessionNumber === n)
-        const times = these.map((c) => c.availableFrom).filter(Boolean)
-        return times.length
-          ? times.map((t: string) => new Date(t)).sort((a: Date, b: Date) => a.getTime() - b.getTime())[0].toISOString()
-          : null
-      })(),
+      /* Whether there is a team report of THIS check-in to share: "Share it" was offered for 34 minutes before Kevin's first report existed,
+         and for Water points check-in 6, answered after the report was last written (D-313A, retest 16). Written once the report was
+         written from an answer of it; a report with no stamp counts as written, as before. */
+      written: !!report && (!report.builtAt || sessions.some((c) => inTheTeams(c) === n && c.status === 'COMPLETED' && !!c.completedAt && new Date(c.completedAt).getTime() <= new Date(report.builtAt!).getTime())),
     }
   })
 }

@@ -17,9 +17,12 @@ import { periodOf, THE_SCHEDULE_FOR_A_PERIOD, theDayASessionOpened, type GroundF
  * by the query, as they count toward no read.
  *
  * Built once per check-in and handed, as the same text, to all five reads.
+ *
+ * EVERY LINE AS THEY SAID IT, WITH NO KIND PUT ON IT (20-day run, day 01 retest 4, the missed B2 for Tolu). Each line used to carry the
+ * kind the record gave it, and only six kinds were sent. "400 tonnes of maize lined up in Ibadan, all delivered by Friday." reached the
+ * detector as "Reported as done", so the next week's "Friday slipped" was not read as a promise not kept; and "Wednesday became Saturday
+ * because of trucks" was kept as what success looks like, so it was not sent at all. The detector reads their words and judges them.
  */
-
-export const EARLIER_RECORD_TYPES = ['COMMITMENT', 'PROGRESS', 'ASK', 'INTENT', 'WORRY', 'TENSION'] as const;
 
 /** The most lines the detector is given, so a long history cannot crowd out the check-in itself. */
 export const MOST_EARLIER_LINES = 30;
@@ -27,7 +30,6 @@ const HOW_MANY_PERIODS = 2;
 const MOST_CHARACTERS_PER_LINE = 240;
 
 export interface AnEarlierLine {
-  type: string;
   text: string;
   createdAt?: Date | string | null;
   checkIn?: {
@@ -40,22 +42,12 @@ export interface AnEarlierLine {
   } | null;
 }
 
-/** What each kind of line means, in words the reader of the record already uses. */
-const WHAT_IT_IS: Record<string, string> = {
-  COMMITMENT: 'Promised',
-  PROGRESS: 'Reported as done',
-  ASK: 'Asked for',
-  INTENT: 'Said they intended',
-  WORRY: 'Raised as a worry or problem',
-  TENSION: 'Named as a tension',
-};
-
 const tidy = (s: string) =>
   s.replace(/\[VERIFIABILITY:\w+\]\s*/g, '').replace(/\s+/g, ' ').trim().slice(0, MOST_CHARACTERS_PER_LINE);
 
 export function theirOwnEarlierRecord(lines: AnEarlierLine[], thisPeriod: number): string {
   const withPeriod = (lines ?? [])
-    .filter((l) => l?.checkIn && l.text?.trim() && WHAT_IT_IS[l.type])
+    .filter((l) => l?.checkIn && l.text?.trim())
     .map((l) => ({
       line: l,
       period: periodOf({ sessionNumber: l.checkIn!.sessionNumber, when: theDayASessionOpened(l.checkIn!) }, l.checkIn!.ground),
@@ -68,7 +60,7 @@ export function theirOwnEarlierRecord(lines: AnEarlierLine[], thisPeriod: number
   for (const [i, p] of periods.entries()) {
     const label = p < 10000 ? `Period ${p}` : i === 0 ? 'The most recent earlier period' : 'The period before that';
     for (const x of withPeriod.filter((y) => y.period === p).sort((a, b) => +new Date(a.line.createdAt ?? 0) - +new Date(b.line.createdAt ?? 0))) {
-      out.push(`- ${label}. ${WHAT_IT_IS[x.line.type]}: ${tidy(x.line.text)}`);
+      out.push(`- ${label}. ${tidy(x.line.text)}`);
     }
   }
   /* Keep the newest lines if there are too many: the most recent period matters most. */
@@ -81,17 +73,18 @@ export function theirOwnEarlierRecord(lines: AnEarlierLine[], thisPeriod: number
   );
 }
 
-export const earlierRecordQuery = (participantId: string, sessionNumber: number) => ({
+/* `theLines` is the owner's rule for the reader (who-may-read-a-line.ts): their current word only, never a line they later replaced (fix plan 14, T5). */
+export const earlierRecordQuery = (participantId: string, sessionNumber: number, theLines: object = {}) => ({
   where: {
     participantId,
     disputedAt: null,
-    type: { in: [...EARLIER_RECORD_TYPES] as any },
     checkIn: { sessionNumber: { lt: sessionNumber } },
+    ...theLines,
   },
   orderBy: { createdAt: 'desc' as const },
   take: 120,
   select: {
-    type: true, text: true, createdAt: true,
+    text: true, createdAt: true,
     checkIn: { select: { sessionNumber: true, completedAt: true, startedAt: true, createdAt: true, availableFrom: true, ground: { select: THE_SCHEDULE_FOR_A_PERIOD } } },
   },
 });

@@ -73,7 +73,8 @@ describe('who would be asked', () => {
    sentence (askWhoIsInIt is gone). They are marked for the model as reporting to her, and taken only when the model names them by their
    roster id, which is checked against the roster. "Who should be in it" is now one of the things still missing, not a fixed question. */
 describe('the confirmation', () => {
-  const people = [{ name: 'Adam', email: 'adam@x.co' }, { name: 'Kemi', email: 'kemi@x.co' }];
+  /* Changed 15 December 2026 (round 4, group F, D-094): how each is invited is the sender's decision, read for each person before the say-back (howEachIsInvited), never guessed from the address. */
+  const people = [{ name: 'Adam', email: 'adam@x.co', invited: { byEmail: true, onWhatsApp: false } }, { name: 'Kemi', email: 'kemi@x.co', invited: { byEmail: true, onWhatsApp: false } }];
   /* Changed 1 December 2026 (Halden round 3, group 6): the set-up holds a list of new check-ins and changes now; the same promises hold for each. */
   const back = saidBack({ newOnes: [{ updatesOn: 'Adam joining', people, cadence: 'WEEKLY' }], changes: [], asked: 'confirm', said: [] });
 
@@ -82,8 +83,9 @@ describe('the confirmation', () => {
     expect(back).not.toMatch(/\d+ others?|and others/);
   });
 
-  it('and says they will be emailed, before anything is', () => {
-    expect(back).toContain('emailed an invitation');
+  /* Changed 11 December 2026: each person is invited by email and on WhatsApp, so the say-back names how, from what is known for them. */
+  it('and says how they will be invited, before anything is', () => {
+    expect(back).toMatch(/will be invited (by email|on WhatsApp)/);
     expect(back).toContain('Shall I open it?');
   });
 
@@ -175,5 +177,36 @@ describe('a yes with nobody named', () => {
   it('has nothing to say yes to: the say-back is never reached with nobody in it, or with somebody who cannot be reached', () => {
     expect(readyToSayBack({ newOnes: [{ updatesOn: 'x', people: [], cadence: 'WEEKLY' }], changes: [], asked: 'talking', said: [] })).toBe(false);
     expect(readyToSayBack({ newOnes: [{ updatesOn: 'x', people: [{ name: 'Adam' }], cadence: 'WEEKLY' }], changes: [], asked: 'talking', said: [] })).toBe(false);
+  });
+
+  it('keeps the day and the start she named, says them back, and the model is told today (channels week 1, run 3)', () => {
+    const roster = [
+      { externalId: 'sam', displayName: 'Sam', email: 'sam@x.co', managerExternalId: null },
+      { externalId: 'adam', displayName: 'Adam Bello', email: 'adam@x.co', managerExternalId: 'sam' },
+    ];
+    const taken = theModelsTurn(
+      { reply: 'Right.', newCheckIns: [{ updatesOn: 'what they achieved', cadence: 'WEEKLY', day: 'Monday', startsOn: '2026-12-14', people: [{ id: 'adam', name: 'Adam' }] }] },
+      { newOnes: [], changes: [], asked: 'talking', said: [] }, roster, 'sam', 'every Monday, start next week',
+    );
+    expect(taken?.so.newOnes[0]).toMatchObject({ day: 1, startsOn: '2026-12-14' });
+    expect(saidBack(taken!.so)).toContain('They will check in every Monday, from 8 in the morning, starting on Monday 14 December.');
+    expect(theModelsTurn({ reply: 'x', newCheckIns: [{ day: 'Someday', startsOn: 'next week', people: [] }] }, { newOnes: [], changes: [], asked: 'talking', said: [] }, roster, 'sam', 'x')?.so.newOnes[0]).not.toHaveProperty('day');
+    expect(theTurnForTheModel(taken!.so, roster, 'sam', 'ok', undefined, 'Friday 11 December 2026')).toMatch(/^Today is Friday 11 December 2026\./);
+  });
+});
+
+/* Channels month, run 13, R13-9: Nafula, who had started "Site supervisors, weekly" again, read that it "has gone quiet and last asked anybody anything on 25 November". */
+describe('a check-in started again says when it next asks', () => {
+  const { CHECK_IN_SETUP_PROMPT } = require('./a-check-in-set-up-by-talking');
+  const site = { id: 'g', label: 'Site supervisors, weekly', brief: null, cadence: 'WEEKLY', people: [] };
+  it('the model reads when it next asks, never only when it last asked, and is told one that says so is running', () => {
+    const turn = theTurnForTheModel({ newOnes: [], changes: [], asked: 'talking', said: [] }, [], 'nafula', 'Who is in it now?', { live: [{ ...site, nextAsksAt: new Date('2027-02-01T05:00:00Z'), lastAskedAt: null }], herNumberIsMissing: false });
+    expect(turn).toContain('"Site supervisors, weekly", every week, next asks everybody on Mon Feb 01 2027');
+    expect(turn).not.toContain('last asked anybody anything');
+    expect(CHECK_IN_SETUP_PROMPT).toContain('One that says when it next asks is running: say that day, and never call it quiet.');
+  });
+  it('one with nothing made after it still says when it last asked', () => {
+    const turn = theTurnForTheModel({ newOnes: [], changes: [], asked: 'talking', said: [] }, [], 'nafula', 'Who is in it now?', { live: [{ ...site, lastAskedAt: new Date('2026-11-25T03:00:00Z') }], herNumberIsMissing: false });
+    expect(turn).toContain('last asked anybody anything on Wed Nov 25 2026');
   });
 });

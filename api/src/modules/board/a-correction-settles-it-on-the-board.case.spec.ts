@@ -34,7 +34,9 @@ const REPORT = {
   },
 };
 const RUN: Setup = { ...SALES_RUN, kindOfWork: 'sales org', releaseOneSalesBoard: true, lines: LINES, recordLines: LINES, report: REPORT };
-const everything = (b: any) => JSON.stringify(b);
+/* Changed 25 December: who owns what lists each person's lines word for word, so a figure somebody said and then corrected is there, in their
+   own words. What this checks is that Groundwork never says it as a difference. */
+const everything = ({ whoOwnsWhat: _theirOwnWords, ...b }: any) => JSON.stringify(b);
 
 describe('a person correcting themselves is not a difference on the board, for the lead or for them', () => {
   it('Bisi reads no difference, no question and no judgement line about KES 120,000', async () => {
@@ -46,8 +48,8 @@ describe('a person correcting themselves is not a difference on the board, for t
     const n = await boardAs(RUN, ...NGOZI);
     expect(everything(n)).not.toMatch(/first reported|120,000/);
   });
-  it('with the switch off, the board reads the stored report as before', async () => {
+  it('with the switch off, it is no difference either (it was shown there before; only who owns what still had the figure, in her own words)', async () => {
     const b = await boardAs({ ...RUN, releaseOneSalesBoard: false }, ...BISI);
-    expect(everything(b)).toMatch(/120,000/);
+    expect(everything(b)).not.toMatch(/120,000/);
   });
 });

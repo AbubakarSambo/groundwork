@@ -1,16 +1,20 @@
+import type { TheCoachingWorded } from './the-coaching-in-our-own-words';
 import { theWordsNameTheDeal } from './a-deals-proof-is-about-that-deal';
 import { aLineNamesTheCustomer } from './one-deal-per-customer';
 import { theUnitsTheyGave } from '../conversation/their-own-deals-and-what-is-on-file';
 import { theDayTheyMeant } from '../grounds/when-a-handoff-is-due';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
 import { cleanText } from '../reports/what-the-record-actually-holds';
-import { dedupeDependencies } from './reads';
 import { aWaitSomebodyElseChases } from './a-wait-somebody-else-chases';
 import { notABlockerTheyRaised } from './not-a-blocker-they-raised';
 import { intoSentences } from '../conversation/nothing-invented-reaches-them';
 import { saidWhatTheyTried } from '../grounds/a-wait-is-the-speakers-account';
-import { theCheckInsCounted, theFirstAnswerIn, type ASessionToCount } from './a-day-they-checked-in';
+import { theCheckInsCounted, theFirstAnswerIn, theShareNamed, type ASessionToCount } from './a-day-they-checked-in';
 import { CHECK_INS_BEFORE_A_PATTERN } from '../patterns/patterns-across-the-assessments';
+import { mayReadTheLine, type ALineReader } from '../conversation/who-may-read-a-line';
+import { itIsAPayment, WHAT_SHOWS_A_PROVED_LINE, type AProofOnAnItem, type HowALineWasProved } from './the-proof-on-each-item';
+import { aWaitIsStillWaitedFor } from '../account/a-wait-is-open';
+import { aFilesNameToStart } from '../documents/a-documents-name';
 
 /**
  * A RECORD FOR EACH PERSON, KEPT FROM THE RECORD (Groundwork does the managing, part 1; Hafsah, 21 October 2026: "The lead relies on
@@ -22,7 +26,8 @@ import { CHECK_INS_BEFORE_A_PATTERN } from '../patterns/patterns-across-the-asse
  *    rows), proof filed on the item (ItemEvidence), or an M-Pesa code they typed for it (#388: a code in words counts). A claim they
  *    took back later in their own words is kept, with the words that took it back, and is not counted as only said.
  *  - PROMISES. Each promise they made, read by the day it was due (a day said is read on the day it was said), as kept on time, kept
- *    late, not done, past its day with nothing said, or still open. A promise the record says is done is kept (a-promise-said-done-is-kept).
+ *    late, not done, past its day with nothing said, or still open. A promise is kept only when its stored end says so (DONE, set by its one writer, a-commitment-has-one-writer): a line that seems to
+ *    say it happened is never a second owner of done (retest 21, D-02-R21-03).
  *    A promise with no day is never late.
  *  - CLAIMS THAT CHANGED. A figure they gave for one customer that changed from one day to another (#389's figures per customer), and a
  *    payment or sale they said and then took back. A figure they put right themselves is kept as put right, never as a change.
@@ -51,7 +56,12 @@ export interface ALineOfTheirs {
   text: string;
   createdAt: Date | string;
   mark: AMark;
-  anchoredDocumentId?: string | null;
+  /** How the line stands proved, and the document behind it, as the one owner of proof reads it (the-proof-on-each-item.ts). */
+  proved?: HowALineWasProved | null;
+  documentBehind?: string | null;
+  /** What the owner of who may read a line reads (who-may-read-a-line.ts): kept on the record, so it is narrowed for each reader when served. */
+  standing?: string | null;
+  aboutParticipantId?: string | null;
 }
 
 export interface AnItemOfTheirs {
@@ -67,8 +77,8 @@ export interface AnItemOfTheirs {
   /** The M-Pesa code that is its payment record, where it is one (theMPesaCodeFor). */
   mpesaCode?: string | null;
   fields?: Record<string, string> | null;
-  /** Proof filed on the item, each with what it was read as. */
-  evidence?: { id: string; readAs: string; countsAs?: string | null; countsAsProof: boolean }[];
+  /** The proof on the item, from the one owner of proof (theProofOnEachItem): what is filed on it and the proved line it came from. */
+  evidence?: AProofOnAnItem[];
   /** Other names the item answers to: a fee note's client ("Baraka Hardware" for FN-006). */
   alsoCalled?: string[];
 }
@@ -116,11 +126,11 @@ export interface ThePersonsInputs {
   /** A sales check-in: the deals' figures and focus are read. */
   sales: boolean;
   checkIns: ACheckInOfTheirs[];
+  /** The check-ins of theirs Groundwork is still reading, by id: from the read's one owner (theAnswersStillBeingRead), never from a missing grade. */
+  beingRead: ReadonlySet<string>;
   lines: ALineOfTheirs[];
   items: AnItemOfTheirs[];
   commitments: ACommitmentOfTheirs[];
-  /** The open promises the record says are done, with the moment it was said (a-promise-said-done-is-kept). */
-  saidDone: Record<string, Date | string>;
   blockers: ABlockerOfTheirs[];
   /** What colleagues here chase or promise themselves, to tell which of this person's waits are somebody else's to chase. */
   othersChase?: string[];
@@ -129,8 +139,6 @@ export interface ThePersonsInputs {
   ourTurns: OneOfOurTurns[];
   /** Their own turns, to tell when in the check-in they said a thing: a line is kept after the check-in ends. */
   theirTurns?: OneOfOurTurns[];
-  /** The check-in opens a session each working day (cadence DAILY), on these days: a session left open is missed on each of them. */
-  daily?: { workingDays?: number[] | null } | null;
   /** Everybody's names in this check-in, first and last, to tell a wait on people here ("Kevin, Mercy, Joseph, and Peter"). */
   namesHere?: string[][];
   /** This person runs the check-in. */
@@ -138,6 +146,9 @@ export interface ThePersonsInputs {
   /** THE CLAIMS LAYER 2 SETTLES (patterns-across-the-assessments.ts, `acrossTime.settled`), by check-in and in their words: the one owner
    *  of whether something anywhere on the record (a document, another person's line) backs what they said. */
   settled?: { checkInId: string; words: string }[];
+  /** THE CLAIMS THE READ SAYS ARE A PIECE OF THEIR OWN WORK DONE (the model's `whatItIs`, read back as `isWork`), by check-in and in their
+   *  words: the one owner of whether a line of theirs claims something done, so a line is never made a claim by its words alone. */
+  theirOwnWorkDone?: { checkInId: string; words: string }[];
 }
 
 /* ------------------------------------------------------------------------------------------------ the entries */
@@ -205,6 +216,8 @@ export interface AFocus {
   /** The fact on record that says so. */
   because: string | null;
   becauseOn: string | null;
+  /** The line that says so, where a line does. */
+  becauseLineId?: string | null;
   /** The sessions they talked about it in, after the fact was on record where there is one. */
   sessions: number[];
 }
@@ -224,8 +237,13 @@ export interface ACheckInRead {
   sessionNumber: number;
   on: string | null;
   done: boolean;
+  /** Started and not finished, by the one count (D-03-R4-02). */
+  started: boolean;
   onTime: boolean;
   specific: boolean;
+  notReadYet: boolean;
+  /** Groundwork is still reading it, by the read's one owner. */
+  beingRead: boolean;
 }
 
 export interface ThePersonsRecord {
@@ -236,7 +254,12 @@ export interface ThePersonsRecord {
   blockers: ABlocker[];
   checkIns: ACheckInRead[];
   summary: TheSummary;
+  /** Each line an entry rests on, as who-may-read-a-line.ts reads it. The record is kept whole, as the lead reads it, and each reader is
+   *  served what they may read of it (theRecordAsThisReaderReadsIt). */
+  lines?: Record<string, ALineAsTheOwnerReadsIt>;
 }
+
+export interface ALineAsTheOwnerReadsIt { participantId: string; type: string; standing: string | null; aboutParticipantId: string | null }
 
 export interface TheSummary {
   claims: number;
@@ -258,6 +281,12 @@ export interface TheSummary {
   checkInsDone: number;
   checkInsOnTime: number;
   checkInsSpecific: number;
+  /** Answered and not read yet for whether they named the item, what changed and the day. */
+  checkInsNotReadYet: number;
+  /** Of those, the ones Groundwork is still reading, by the read's one owner. */
+  checkInsBeingRead?: number;
+  /** Started and not finished, by the one count (D-03-R4-02). */
+  checkInsStarted?: number;
 }
 
 /* ------------------------------------------------------------------------------------------------ reading words */
@@ -283,11 +312,10 @@ const TAKEN_BACK = /\b(?:was mistaken|i was wrong|not actually|hasn['’]t actua
 /** Whether one sentence of theirs says something was sold, paid or signed, and which. */
 export function aClaimIn(sentence: string): 'payment' | 'sale' | null {
   const s = String(sentence ?? '');
-  if (NOT_A_CLAIM.test(s.replace(/\[[^\]]*\]/g, ' '))) return null;
-  if (A_PAYMENT.test(s)) return 'payment';
-  if (A_SALE.test(s)) return 'sale';
-  return null;
+  return NOT_A_CLAIM.test(s.replace(/\[[^\]]*\]/g, ' ')) ? null : whichClaim(s);
 }
+/** Of a claim the read already holds as their own work done, whether it is a payment or a sale. */
+const whichClaim = (s: string): 'payment' | 'sale' | null => (A_PAYMENT.test(s) ? 'payment' : A_SALE.test(s) ? 'sale' : null);
 
 /**
  * Whether a sentence names this customer or item: a fee note's number as written ("FN-006"), the name in full with or without a
@@ -356,30 +384,6 @@ export function theDaysAnOpenDailySessionWasMissed(c: ACheckInOfTheirs, now: Dat
   return out;
 }
 
-/*
- * A PROMISE THEY SAID IS STILL NOT DONE (final real-model check, item 18). Mercy promised on Monday "I need to call Mrs. Achola today", and
- * on Wednesday said "Still haven't called Greenfield, I know, I know." Her record said the promise was "past its day, with nothing said
- * about it yet". A sentence of theirs, said after the promise was made, that says they have not done it, about the same thing (a word of
- * the promise's own, such as "call", or the same customer), is them saying it was not done.
- */
-const NOT_DONE_YET = /\b(?:still\s+)?(?:haven['’]?t|hasn['’]?t|have not|has not|didn['’]?t|did not|never)\b|\bnot yet\b/i;
-const PROMISE_ORDINARY = new Set(['need', 'needs', 'will', 'shall', 'today', 'tomorrow', 'this', 'that', 'with', 'them', 'they', 'their', 'there', 'about', 'from', 'week', 'morning', 'afternoon', 'evening', 'first', 'thing', 'follow', 'units', 'unit', 'also', 'still', 'know', 'just', 'going', 'make', 'sure', 'again', 'back', 'next']);
-const promiseWords = (x: string) => new Set(String(x ?? '').toLowerCase().replace(/[’']/g, "'").replace(/[^a-z' ]+/g, ' ').split(/\s+/)
-  .map((w) => w.replace(/'s$/, '').replace(/(?:ed|ing|s)$/, '')).filter((w) => w.length >= 4 && !PROMISE_ORDINARY.has(w)));
-export function theySaidItIsNotDone(c: { text: string; createdAt: Date | string }, due: Date, theirTurns: readonly OneOfOurTurns[], items: readonly AnItemOfTheirs[]): boolean {
-  const mine = promiseWords(c.text);
-  const itsItem = theItemNamed(c.text, items);
-  for (const turn of theirTurns) {
-    if (t(turn.at) <= t(c.createdAt)) continue;
-    for (const sentence of intoSentences(String(turn.content ?? ''))) {
-      if (!NOT_DONE_YET.test(sentence)) continue;
-      const sameItem = !!itsItem && theItemNamed(sentence, items)?.id === itsItem.id;
-      if (sameItem || [...promiseWords(sentence)].some((w) => mine.has(w))) return true;
-    }
-  }
-  return false;
-}
-
 /** Done within a day of opening. */
 export function aCheckInWasOnTime(c: ACheckInOfTheirs): boolean {
   if (c.status !== 'COMPLETED' || !c.completedAt) return false;
@@ -387,23 +391,19 @@ export function aCheckInWasOnTime(c: ACheckInOfTheirs): boolean {
   if (!opened) return true;
   return t(c.completedAt) - t(opened) <= DAY;
 }
-/** Specific by the board's own rule: its own read says so, or at least one thing in it could be checked. */
-export function aCheckInWasSpecific(c: ACheckInOfTheirs): boolean {
-  return c.specificityLevel === 'specific' || (c.specificityDimensions as any)?.checkable === 'specific';
-}
 
 /* ------------------------------------------------------------------------------------------------ focus */
 
 const NOT_NOW = /\b(?:no budget|can['’]?t afford|cannot afford|not affordable|wants? to wait|wait(?:s|ing)? until|not until|until (?:january|february|march|april|may|june|july|august|september|october|november|december|next (?:year|month|quarter))|said no|is a no-go|no-go|not interested|already buy from)\b/i;
 
-function whatSaysItCannotBuyNow(d: AnItemOfTheirs, lines: readonly ALineOfTheirs[]): { because: string; at: string } | null {
+function whatSaysItCannotBuyNow(d: AnItemOfTheirs, lines: readonly ALineOfTheirs[]): { because: string; at: string; lineId: string | null } | null {
   const budget = String(d.fields?.['Budget stated'] ?? '').trim();
   if (budget && NOT_NOW.test(budget)) {
     const said = lines.find((l) => aLineNamesTheCustomer(l.text, d.name) && NOT_NOW.test(l.text));
-    return { because: asTheySaidIt(said?.text ?? `${d.name} has ${budget}`), at: iso(said?.createdAt ?? new Date(0)) };
+    return { because: asTheySaidIt(said?.text ?? `${d.name} has ${budget}`), at: iso(said?.createdAt ?? new Date(0)), lineId: said?.id ?? null };
   }
   const said = [...lines].sort((a, b) => t(a.createdAt) - t(b.createdAt)).find((l) => aLineNamesTheCustomer(l.text, d.name) && NOT_NOW.test(l.text));
-  return said ? { because: asTheySaidIt(said.text), at: iso(said.createdAt) } : null;
+  return said ? { because: asTheySaidIt(said.text), at: iso(said.createdAt), lineId: said.id } : null;
 }
 function itCanBuy(d: AnItemOfTheirs): boolean {
   const f = d.fields ?? {};
@@ -446,11 +446,16 @@ export function thePersonsRecord(input: ThePersonsInputs): ThePersonsRecord {
 
   /* SAID AND PROVED */
   const settled = new Set((input.settled ?? []).map((c) => `${c.checkInId}\u0000${c.words}`));
+  /* A line claims something done only where the read holds it as their own work done (retest 26, D-02-R26-02): Joy's "Doing well is everyone
+     paid right and on time" says what doing well means, and her words alone made it a payment she said was made. */
+  const ownWork = new Set((input.theirOwnWorkDone ?? []).map((c) => `${c.checkInId}\u0000${cleanText(c.words)}`));
+  const aClaimOf = (x: ALineOfTheirs) => (x.checkInId && ownWork.has(`${x.checkInId}\u0000${cleanText(x.text)}`)
+    ? intoSentences(String(x.text ?? '').replace(/\b(Mr|Mrs|Ms|Dr|Prof|St)\./g, '$1\u2024')).map((s) => whichClaim(s.replace(/\u2024/g, '.'))).find(Boolean) ?? null
+    : null);
   const claims: AClaim[] = [];
   for (const l of lines) {
     if (String(l.type).toUpperCase() !== 'PROGRESS') continue;
-    const sentences = intoSentences(String(l.text ?? '').replace(/\b(Mr|Mrs|Ms|Dr|Prof|St)\./g, '$1\u2024')).map((s) => s.replace(/\u2024/g, '.').trim()).filter(Boolean);
-    const kind = sentences.map(aClaimIn).find(Boolean) ?? null;
+    const kind = aClaimOf(l);
     if (!kind) continue;
     /* A sale is a sales team's: "the client sent the signed affidavit" is not something Brian sold or signed (final check, item 6). */
     if (kind === 'sale' && !input.sales) continue;
@@ -460,12 +465,18 @@ export function thePersonsRecord(input: ThePersonsInputs): ThePersonsRecord {
     let proofSays: string | null = null;
     const proofIds: string[] = [];
     const typedCode = /\b(?=[A-Z0-9]{10}\b)(?=[A-Z0-9]*\d)(?=(?:[0-9]*[A-Z]){2})[A-Z0-9]{10}\b/.exec(l.text)?.[0] ?? null;
-    if (l.mark === 'proven') {
-      if (l.anchoredDocumentId) { proof = 'a document they added'; proofSays = 'A document you added'; proofIds.push(l.anchoredDocumentId); }
-      else if (typedCode) { proof = 'an M-Pesa code'; proofSays = `The M-Pesa code ${typedCode}`; }
+    /* How the line stands proved is the one owner's (the-proof-on-each-item.ts), said as it was proved. */
+    if (l.proved === 'by a document' && l.documentBehind) {
+      proof = 'a document they added'; proofSays = WHAT_SHOWS_A_PROVED_LINE[l.proved]; proofIds.push(l.documentBehind);
+    } else if (l.proved === 'by the person who received it') {
+      proof = 'a colleague confirmed it'; proofSays = WHAT_SHOWS_A_PROVED_LINE[l.proved];
+    } else if (l.mark === 'proven') {
+      if (typedCode) { proof = 'an M-Pesa code'; proofSays = `The M-Pesa code ${typedCode}`; }
       else { proof = 'a reference they typed'; proofSays = 'A reference you typed'; }
     } else if (l.mark === 'confirmed') {
       proof = 'a colleague confirmed it'; proofSays = 'A colleague confirmed it';
+    } else if (l.proved) {
+      proof = 'the record bears it out'; proofSays = WHAT_SHOWS_A_PROVED_LINE[l.proved];
     } else if (item && (item.paid || (kind === 'sale' && item.signed))) {
       /*
        * A code given in words is said as the M-Pesa code (Hafsah, 19 October), on the sale it pays for as well (polish round 15, U14): the
@@ -477,9 +488,9 @@ export function thePersonsRecord(input: ThePersonsInputs): ThePersonsRecord {
       proof = item.paid ? (near ? 'an M-Pesa code' : 'a payment record') : 'a signed order';
       proofSays = item.paid ? (near ? `The M-Pesa code ${near}` : 'A payment record') : 'A signed order';
       proofIds.push(item.id);
-    } else if (item && (item.evidence ?? []).some((e) => e.countsAsProof && (kind === 'sale' || e.countsAs === 'A payment'))) {
-      const e = (item.evidence ?? []).find((x) => x.countsAsProof && (kind === 'sale' || x.countsAs === 'A payment'))!;
-      proof = 'proof filed on it'; proofSays = e.readAs; proofIds.push(e.id);
+    } else if (item && (item.evidence ?? []).some((e) => kind === 'sale' || itIsAPayment(e))) {
+      const e = (item.evidence ?? []).find((x) => kind === 'sale' || itIsAPayment(x))!;
+      proof = 'proof filed on it'; proofSays = aFilesNameToStart(e); proofIds.push(e.id);
     } else if (typedCode && kind === 'sale' || typedCode && kind === 'payment') {
       /* The code typed in the same line as the sale is what shows it (polish round 2: Joseph's Juja Hardware line carried TGH5K2M9QX, and read "Nothing on file shows it"). */
       proof = 'an M-Pesa code'; proofSays = `The M-Pesa code ${typedCode}`;
@@ -500,7 +511,7 @@ export function thePersonsRecord(input: ThePersonsInputs): ThePersonsRecord {
         if (!asked || !(ASKS_FOR_PROOF.test(String(asked.content ?? '')) || /\bwhat (?:would )?shows?\b/i.test(String(asked.content ?? '')))) return false;
         /* No other sale of theirs was said between this one and the code. */
         return !lines.some((x) => x !== l && x.checkInId === l.checkInId && String(x.type).toUpperCase() === 'PROGRESS'
-          && intoSentences(String(x.text ?? '')).some((s) => !!aClaimIn(s))
+          && !!aClaimOf(x)
           && (() => { const w = t(whenTheySaidIt(x, [])); return w > saidAt && w < at; })());
       });
       if (answered) { proof = 'an M-Pesa code'; proofSays = `The M-Pesa code ${answered.code}`; }
@@ -521,7 +532,7 @@ export function thePersonsRecord(input: ThePersonsInputs): ThePersonsRecord {
      * Read after the proof is worked out (release test fixes, 22 November): Joseph's "Mr. Mutua bought 2 units yesterday" names no deal,
      * and the M-Pesa code he typed in answer to "What shows the sale of those two units?" shows it, so it is a sale with proof, not a count.
      */
-    if (!item && proof === 'nothing' && /\b\d+\b/.test(sentences.find((x) => aClaimIn(x)) ?? '')) continue;
+    if (!item && proof === 'nothing' && /\b\d+\b/.test(intoSentences(String(l.text ?? '')).find((x) => whichClaim(x)) ?? '')) continue;
     const proven = proof !== 'nothing';
     const names = item ? theNamesOf(item) : [];
     const back = proven ? null : lines.find((x) => t(x.createdAt) > t(l.createdAt) && TAKEN_BACK.test(x.text) && (item ? names.some((n) => aSentenceNames(x.text, n)) : false));
@@ -566,15 +577,12 @@ export function thePersonsRecord(input: ThePersonsInputs): ThePersonsRecord {
     const due = sameDay ?? (words && /\b(?:today|tonight|tomorrow|end of (?:the )?day|eod|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d{1,2}(?:st|nd|rd|th)?\s+[a-z]{3,}|[a-z]{3,}\s+\d{1,2})\b/i.test(words)
       ? theDayTheyMeant(words, new Date(c.createdAt)) : null);
     const dueEnd = due ? due.getTime() + DAY : null;
-    const saidDoneAt = input.saidDone[c.id] ? new Date(input.saidDone[c.id]) : null;
     let outcome: APromiseOutcome = 'open';
     let keptAt: Date | null = null;
-    if (c.status === 'DONE' || (c.status !== 'NOT_DONE' && saidDoneAt)) {
-      keptAt = c.status === 'DONE' && c.settledAt ? new Date(c.settledAt) : saidDoneAt;
+    if (c.status === 'DONE') {
+      keptAt = c.settledAt ? new Date(c.settledAt) : null;
       outcome = dueEnd && keptAt && keptAt.getTime() > dueEnd ? 'kept late' : 'kept on time';
     } else if (c.status === 'NOT_DONE') outcome = 'not done';
-    /* They said themselves, after it was due, that it is still not done: that is said, not "nothing said about it" (item 18). */
-    else if (due && due.getTime() < today && theySaidItIsNotDone(c, due, input.theirTurns ?? [], items)) outcome = 'not done';
     else if (due && due.getTime() < today) outcome = 'late';
     promises.push({
       commitmentId: c.id,
@@ -640,13 +648,14 @@ export function thePersonsRecord(input: ThePersonsInputs): ThePersonsRecord {
         canBuy: notNow ? 'not now' : itCanBuy(d) ? 'yes' : 'not known',
         because: notNow?.because ?? null,
         becauseOn: notNow ? dayIn(notNow.at, zone) : null,
+        becauseLineId: notNow?.lineId ?? null,
         sessions,
       });
     }
   }
 
   /* OWNERSHIP */
-  const raised = dedupeDependencies(input.blockers
+  const raised = (input.blockers
     .filter((d) => d.onParticipantId !== input.participantId && !aWaitSomebodyElseChases(String(d.what ?? ''), input.othersChase ?? []))
     /* A customer's own budget or approval, asking for a view, or waiting for a check-in is not a blocker they raised (final check, item 2). */
     .filter((d) => !notABlockerTheyRaised(d as any, { sales: input.sales, namesHere: input.namesHere, theLeadOnHerTeam: input.runsIt })) as any[]) as ABlockerOfTheirs[];
@@ -672,32 +681,49 @@ export function thePersonsRecord(input: ThePersonsInputs): ThePersonsRecord {
       on: dayIn(at, zone),
       /* "I haven't done anything about that yet" is not something tried. */
       tried: saidWhatTheyTried(d.triedSaid) ? String(d.triedSaid).trim() : null,
-      cleared: String(d.status ?? '').toUpperCase() === 'CLEARED',
+      cleared: !aWaitIsStillWaitedFor(d),
     };
   });
 
   /*
-   * CHECK-IN QUALITY, FROM WHAT ACTUALLY HAPPENED (a-day-they-checked-in.ts; polish round 15). Done is a session they answered in, on any
-   * channel, whatever its status, and on time where their first answer came within a day of it opening. On a check-in that opens each
-   * working day, each working day counts once: Kevin's Tuesday session, opened the evening before from his email and closed by the clock
-   * that morning, read "On Tuesday 13 October, the check-in was not done" beside his Tuesday answer. A day with nothing from them is not
-   * done (item 5 of the final check: a daily session left open stands for each working day since).
+   * CHECK-IN QUALITY, BY THE ACCOUNT'S ONE COUNT (a-day-they-checked-in.ts theCheckInsCounted; fix round 27, AA). Done is a session they
+   * finished with an answer of theirs, on any channel, and on time where they answered before the next one opened (Hafsah, 25 December 2026).
    */
   const firstAnswer = theFirstAnswerIn(input.theirTurns ?? []);
   const toCount = (c: ACheckInOfTheirs): ASessionToCount => ({
-    ...c, answers: c._count?.turns ?? null, firstAnsweredAt: firstAnswer.get(c.id) ?? null, specific: aCheckInWasSpecific(c),
+    ...c, answers: c._count?.turns ?? null, firstAnsweredAt: firstAnswer.get(c.id) ?? null,
   });
-  const checkIns: ACheckInRead[] = theCheckInsCounted(input.checkIns.map(toCount), { now, zone, daily: input.daily, due: (s) => aCheckInWasDue(s as any, now) })
+  const checkIns: ACheckInRead[] = theCheckInsCounted(input.checkIns.map(toCount), { now, zone, due: (s) => aCheckInWasDue(s as any, now), beingRead: input.beingRead })
     .map((c) => ({
       checkInId: c.checkInId ?? '',
       sessionNumber: c.sessionNumber ?? 0,
       on: c.day ? whenItWas(new Date(`${c.day}T12:00:00Z`), 'weekdayAndDay', 'UTC') : null,
       done: c.done,
+      started: c.started,
       onTime: c.onTime,
       specific: c.specific,
+      notReadYet: c.notReadYet,
+      beingRead: c.beingRead,
     }));
 
-  return { claims, promises, changes, focus, blockers, checkIns, summary: theSummaryOf({ claims, promises, changes, focus, blockers, checkIns }) };
+  /* Each line an entry rests on, with what the owner of who may read a line reads, so each reader is served what they may read of it. */
+  const restsOn = new Set([...claims.flatMap((c) => [c.lineId, c.takenBack?.lineId]), ...changes.flatMap((c) => c.lineIds), ...focus.map((f) => f.becauseLineId)]);
+  const kept = Object.fromEntries(lines.filter((l) => restsOn.has(l.id)).map((l) => [l.id, { participantId: input.participantId, type: String(l.type ?? ''), standing: l.standing ?? null, aboutParticipantId: l.aboutParticipantId ?? null }]));
+  return { claims, promises, changes, focus, blockers, checkIns, summary: theSummaryOf({ claims, promises, changes, focus, blockers, checkIns }), lines: kept };
+}
+
+/**
+ * THE RECORD AS ONE READER MAY READ IT (one-source audit, R1). One record is kept for each person and served to them and to the lead, so it
+ * is kept whole and narrowed here, when it is served, by the owner of who may read a line (who-may-read-a-line.ts): the lead reads it all,
+ * and the person reads none of the entries that rest on a line they may not read (a line read as cannot be true is the lead's alone).
+ */
+export function theRecordAsThisReaderReadsIt(r: ThePersonsRecord, reader: ALineReader): ThePersonsRecord {
+  const may = (id: string | null | undefined) => { const l = id ? r.lines?.[id] : null; return !l || mayReadTheLine(l, reader); };
+  const claims = r.claims.filter((c) => may(c.lineId)).map((c) => (c.takenBack && !may(c.takenBack.lineId) ? { ...c, takenBack: null } : c));
+  const changes = r.changes.filter((c) => c.lineIds.every(may));
+  const focus = r.focus.map((f) => (may(f.becauseLineId) ? f : { ...f, canBuy: 'not known' as const, because: null, becauseOn: null, becauseLineId: null }));
+  const part = { claims, promises: r.promises, changes, focus, blockers: r.blockers, checkIns: r.checkIns };
+  return { ...part, summary: theSummaryOf(part), ...(r.lines ? { lines: Object.fromEntries(Object.entries(r.lines).filter(([id]) => may(id))) } : {}) };
 }
 
 /** The counts, from the entries. */
@@ -724,6 +750,9 @@ export function theSummaryOf(r: Omit<ThePersonsRecord, 'summary'>): TheSummary {
     checkInsDone: checkIns.filter((c) => c.done).length,
     checkInsOnTime: checkIns.filter((c) => c.onTime).length,
     checkInsSpecific: checkIns.filter((c) => c.specific).length,
+    checkInsNotReadYet: checkIns.filter((c) => c.notReadYet).length,
+    checkInsBeingRead: checkIns.filter((c) => c.beingRead).length,
+    checkInsStarted: checkIns.filter((c) => c.started).length,
   };
   return summary;
 }
@@ -768,6 +797,8 @@ export interface ACoaching {
   outcome: 'better' | 'the same' | 'worse' | null;
   /** True once it got better: the next coaching may then be about something else. */
   done: boolean;
+  /** The same coaching written by the model from the pattern and their words (the-coaching-in-our-own-words.ts), where it was. Read first by everyone. */
+  worded?: TheCoachingWorded;
 }
 
 /** How that one thing went in the sessions in `which`: the share that went well, and how many it was read from. */
@@ -813,13 +844,13 @@ export function theOneThingToCoach(r: ThePersonsRecord): AThingToCoach | null {
   const done = r.checkIns.filter((c) => c.done).length;
   const onNotNow = new Set(r.focus.filter((f) => f.canBuy === 'not now').flatMap((f) => f.sessions)).size;
   /* At least two check-ins that fell short (not done, late or vague), and too few that did not. */
-  const short = r.checkIns.filter((c) => !c.done || !c.onTime || !c.specific).length;
+  const short = r.checkIns.filter((c) => !c.done || !c.onTime || (!c.specific && !c.notReadYet)).length;
   const needsWork: [AThingToCoach, boolean][] = [
     ['proof', s.claims > 0 && s.proven / s.claims < 0.5],
     ['changes', s.changed >= 1],
     ['promises', settled >= 4 && s.late + s.notDone > s.keptOnTime + s.keptLate],
     ['focus', done >= 3 && onNotNow >= 3 && onNotNow > done / 2],
-    ['check-ins', s.checkInsDue >= 3 && short >= 2 && (s.checkInsDone / s.checkInsDue < 0.8 || s.checkInsOnTime / s.checkInsDue < 0.7 || (s.checkInsDone ? s.checkInsSpecific / s.checkInsDone : 0) < 0.7)],
+    ['check-ins', s.checkInsDue >= 3 && short >= 2 && (s.checkInsDone / s.checkInsDue < 0.8 || s.checkInsOnTime / s.checkInsDue < 0.7 || (s.checkInsDone ? theShareNamed({ done: s.checkInsDone, specific: s.checkInsSpecific, notReadYet: s.checkInsNotReadYet }) : 0) < 0.7)],
   ];
   /* A PATTERN, NEVER ONE INSTANCE (Halden round 3, group 14: Zainab was given the blocker line on one wait). A line is offered only when
      the thing went badly in two or more different check-ins, as layer 2 counts a pattern; the counts each line kept of its own go. */

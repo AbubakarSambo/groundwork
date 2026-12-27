@@ -1,5 +1,6 @@
 import { theTargetItSaysAgain, eachTargetOnce, type ATargetOnRecord } from '../board/a-target-said-again-is-that-target';
 import { isASalesKind } from '../board/the-kind-of-work';
+import { theNumbersIn } from '../../common/a-number-as-written';
 
 /**
  * THE CONTEXT TAB READS EACH TARGET ONCE (Hafsah, 18 October 2026: "Repeated targets in the Context tab: apply the board's fix
@@ -28,7 +29,7 @@ const A_DAY = new RegExp(`\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTHS}\\b
 /** The numbers said in a line, leaving out the day of a date ("by October 30th"). */
 export function theNumbersSaid(text: string): number[] {
   const withoutDays = String(text ?? '').replace(A_DAY, ' ');
-  return (withoutDays.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => Number(n.replace(/,/g, ''))).filter((n) => Number.isFinite(n) && n > 0);
+  return theNumbersIn(withoutDays).map(Number).filter((n) => Number.isFinite(n) && n > 0);
 }
 
 const SAYS_IT_IS_AN_AIM = /\b(?:aim|aims|aiming|goal|goals|target|targets)\b/i;

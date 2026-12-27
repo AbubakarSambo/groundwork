@@ -26,7 +26,7 @@ describe('the daily usage summary row', () => {
   it('says when it goes and who it goes to', async () => {
     ;(adminApi.getDailyUsage as any).mockResolvedValue({ on: true, hour: 8, to: ['hjumare@gmail.com'], hours: HOURS })
     renderIt()
-    expect(await screen.findByText(/Every day at 8 in the morning, Lagos time, an email lists every organisation that has signed up, with its usage, and the totals\. It holds counts and organisation names only\. It goes to hjumare@gmail\.com, everybody on the back-office team with a connected account, who are also told about each new sign-up\./)).toBeTruthy()
+    expect(await screen.findByText(/Every day at 8 in the morning, Lagos time, an email lists every organisation that has signed up, with its usage, and the totals\. It holds counts and organisation names only\. It goes to hjumare@gmail\.com, everybody on the back-office team who signs in to Groundwork with their own email address\. They are also told about each new sign-up\./)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Turn it off' })).toBeTruthy()
   })
 
@@ -46,6 +46,6 @@ describe('the daily usage summary row', () => {
   it('says plainly when nobody would receive it', async () => {
     ;(adminApi.getDailyUsage as any).mockResolvedValue({ on: true, hour: 8, to: [], hours: HOURS })
     renderIt()
-    expect(await screen.findByText(/Nobody on the back-office team has a connected account yet, so nobody receives it\. Connect an account in the back office, under People\./)).toBeTruthy()
+    expect(await screen.findByText(/Nobody on the back-office team signs in to Groundwork yet, so nobody receives it\. Add the email address each of them signs in with in the back office, under People\./)).toBeTruthy()
   })
 })

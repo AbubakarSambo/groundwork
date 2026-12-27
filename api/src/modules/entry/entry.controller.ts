@@ -8,8 +8,10 @@ import { EntryService } from './entry.service';
 import { TheOpenLinkService } from './the-open-link.service';
 import { A_ROOM_MAY_START_PER_MINUTE, A_PERSON_MAY_SAY_PER_MINUTE } from '../../common/guards/a-room-of-people-is-not-one-person';
 import { HOW_MANY_PEOPLE_ONE_CHECK_IN_HOLDS } from './how-many-people-one-check-in-holds';
+import { KEY_FACTS_SHOWN } from '../grounds/references-and-resources';
+import { QUESTIONS_SET_UP_AT_MOST } from './what-setup-knows';
 import { A_CHECK_IN_TAKES } from '../../common/how-long-a-check-in-takes';
-import { IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, MaxLength, ValidateNested, ArrayMaxSize, IsObject, Min, Max, ValidateIf } from 'class-validator';
+import { IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, ValidateNested, ArrayMaxSize, IsObject, Min, Max, ValidateIf } from 'class-validator';
 import { Type } from 'class-transformer';
 import { peopleOnLines, MOST_IN_ONE_PASTE } from '../users/putting-a-whole-company-on';
 
@@ -248,6 +250,10 @@ class ContributorDto {
   @IsOptional() @IsString() @MaxLength(40) phone?: string;
   @IsOptional() @IsString() inviteToken?: string;
   @IsOptional() @IsString() note?: string;
+  /* This person runs the check-in, as the set-up's reading heard it, resolved to them by the page's one resolver (D-190). */
+  @IsOptional() @IsBoolean() runsIt?: boolean;
+  /* The company this person answers for, when the set-up heard one that is not the lead's own (D-258A). */
+  @IsOptional() @IsString() @MaxLength(120) organisation?: string;
 }
 
 // Coordinator path: the committer is setting the ground up for someone ELSE to
@@ -264,6 +270,17 @@ export class EntryDocumentDto {
   /** Plain text only. The entry chat extracts text client-side before upload. */
   @IsString() @MaxLength(500_000) content: string;
   @IsOptional() @IsString() @MaxLength(120) mimeType?: string;
+}
+
+/** One key fact the setup reading said back and the lead saved (20-day run, D-073): what it is about, and the fact in one sentence. */
+class KeyFactDto {
+  @IsString() @IsNotEmpty() @MaxLength(60) label: string;
+  @IsString() @IsNotEmpty() @MaxLength(600) fact: string;
+}
+
+class QuestionSetUpDto {
+  @IsString() @IsNotEmpty() @MaxLength(80) who: string;
+  @IsString() @IsNotEmpty() @MaxLength(400) question: string;
 }
 
 export class EntryCommitDto {
@@ -345,6 +362,25 @@ export class EntryCommitDto {
 
   @IsOptional()
   report?: any;
+
+  /** What the lead said the check-in is about, as the save panel said it back: kept as its key facts on References and resources. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(KEY_FACTS_SHOWN)
+  @ValidateNested({ each: true })
+  @Type(() => KeyFactDto)
+  keyFacts?: KeyFactDto[];
+
+  /** The questions the check-in will ask, as setup said them back word for word and the lead kept them (row 02.05). */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(QUESTIONS_SET_UP_AT_MOST)
+  @ValidateNested({ each: true })
+  @Type(() => QuestionSetUpDto)
+  questions?: QuestionSetUpDto[];
+
+  /** The time of day the check-in asks, HH:MM, as the setup reading heard it; none is 8 in the morning. */
+  @IsOptional() @Matches(/^\d{2}:\d{2}$/) opensAt?: string;
 
   /** The setter's own part in this, one line. Setup asks it; this is where the answer lands. */
   @IsOptional() @IsString() @MaxLength(300) roleAsDescribed?: string;
@@ -453,7 +489,8 @@ export class EntryController {
     const stillWorking = this.openStream(res);
     const write = (data: unknown) => res.write(`data: ${JSON.stringify(data)}\n\n`);
     try {
-      const out = await this.service.onboard(dto.messages, dto.scenario, dto.moment, (text) => write({ type: 'delta', text }), dto.soFar as any, whoIsAsking(req));
+      /* The reply as soon as it is written, so the box opens with it; `done` follows with the reading of the conversation (D-076). */
+      const out = await this.service.onboard(dto.messages, dto.scenario, dto.moment, (text) => write({ type: 'delta', text }), dto.soFar as any, whoIsAsking(req), (r) => write({ type: 'reply', ...r }));
       write({ type: 'done', ...out });
     } catch (err: any) {
       this.logger.warn(`Entry stream failed: ${err?.message}`);

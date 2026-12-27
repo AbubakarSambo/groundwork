@@ -23,6 +23,8 @@ const grounds = (ground: any) => {
 const entry = (ground: any) => {
   const prisma: any = {
     $transaction: async (fn: any) => fn(prisma),
+    /* The organisation's lock, taken by the one owner of a place (group C third review). */
+    $executeRaw: jest.fn(async () => 1),
     ground: { findUnique: jest.fn(async () => ground) },
     organization: { findUnique: jest.fn(async () => ({ subscriptionPlan: null, subscriptionStatus: null })) },
     organizationMembership: { findUnique: jest.fn(async () => null), upsert: jest.fn(async () => ({})) },
@@ -32,7 +34,7 @@ const entry = (ground: any) => {
       findUnique: jest.fn(async () => ({ id: 'pj', joinToken: 'jt', email: 'a@b.c', token: 't', expiresAt: new Date(Date.now() + 60_000), usedAt: null })),
       update: jest.fn(),
     },
-    user: { findUnique: jest.fn(async () => null), create: jest.fn(), update: jest.fn(), findMany: jest.fn(async () => []) },
+    user: { findUnique: jest.fn(async () => null), create: jest.fn(async (a: any) => ({ id: 'u-new', ...a.data })), update: jest.fn(), findMany: jest.fn(async () => []), count: jest.fn(async () => 0) },
     groundParticipant: { findUnique: jest.fn(async () => null), create: jest.fn() },
     checkIn: { findFirst: jest.fn(async () => null), create: jest.fn() },
   };
@@ -86,7 +88,13 @@ describe('the confirm', () => {
 
   it('a live ground still lets the person in', async () => {
     const { svc, prisma } = entry(live);
-    prisma.user.create = jest.fn(async (a: any) => ({ id: 'u', ...a.data }));
+    /* Updated 15 December 2026 (group C second review): the one owner of a place makes the sign-in and counts the seats; the link then
+       confirms the address with an update. */
+    let made: any = null;
+    prisma.user.create = jest.fn(async (a: any) => (made = { id: 'u', ...a.data }));
+    prisma.user.findUnique = jest.fn(async () => made);
+    prisma.user.update = jest.fn(async (a: any) => ({ ...made, ...a.data }));
+    prisma.user.count = jest.fn(async () => 0);
     prisma.emailVerificationToken = { create: jest.fn(async () => ({})) };
     prisma.groundParticipant.create = jest.fn(async (a: any) => ({ id: 'p', ...a.data }));
     prisma.checkIn.create = jest.fn(async (a: any) => ({ id: 'ci', ...a.data }));

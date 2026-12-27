@@ -1,5 +1,5 @@
 import { theFirstNameOfAParticipant } from '../reports/a-title-is-not-a-first-name';
-import { blockerHasSubstance, dedupeDependencies, type ReadDependency } from '../board/reads';
+import { blockerHasSubstance, type ReadDependency } from '../board/reads';
 import { peersAreNamedOn, theReaderBySignIn } from '../reports/peers-are-named';
 import { theDueFields } from './when-a-handoff-is-due';
 
@@ -107,7 +107,7 @@ function youArePartOf(r: LinkRow, reader: LinkReader) {
 }
 
 function real<T extends LinkRow>(rows: T[]): T[] {
-  return dedupeDependencies(rows).filter(blockerHasSubstance);
+  return (rows).filter(blockerHasSubstance);
 }
 
 export function checkInLinks(

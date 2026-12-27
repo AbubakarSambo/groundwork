@@ -1,8 +1,8 @@
+import { THE_ANSWER_IS_LATE } from './a-late-answer-is-sent-when-ready';
 import { GroundScenario, PartyType, CheckInStatus } from '@prisma/client';
 import { ConversationService } from './conversation.service';
 import { ConversationContextService } from './context.service';
 import { engineUnavailable } from './anthropic.service';
-import { THE_ENGINE_COULD_NOT_BE_REACHED } from './a-failed-open-says-the-right-thing-to-each-reader';
 
 /**
  * A REPLY THAT FAILS KEEPS THE WORDS (Halden round 3 fix plan, group 2).
@@ -103,12 +103,24 @@ describe('a reply that fails keeps the words', () => {
 
     const said = failed?.response?.message ?? failed?.message;
     console.log(`ZAINAB READS, WHEN THE REPLY FAILED\n${said}`);
-    expect(said).toBe(THE_ENGINE_COULD_NOT_BE_REACHED);
-    expect(said).toContain('Nothing you have already said has been lost.');
+    /* Fix round 5, F1 (D-03-R4-03): her words are kept and the answer follows when the model can, so she is told that, not to try again. */
+    expect(said).toBe(THE_ANSWER_IS_LATE);
+    expect(said).not.toMatch(/try again/i);
     expect(theirTurnsWritten(writes).map((d) => d.content)).toEqual([ZAINAB_SAID]);
     expect(turnsDeleted(writes)).toEqual([]);
     /* On the conversation as stored, which is what the assessment at the close reads for the record. */
     expect(turns.filter((t) => t.role === 'PERSON').map((t) => t.content)).toEqual([ZAINAB_SAID]);
+  });
+
+  it('building the reply fails before the model is asked: her words are already kept (20-day run, D-194, Achieng on Add something)', async () => {
+    const turns: Parameters<typeof aCheckIn>[0] = [{ ...asked, content: 'What would you like to add?' }];
+    const { service, writes } = aService(turns, jest.fn(async () => 'unused'));
+    const ACHIENG_ADDED = 'Musa owns the Namanga bond renewal, due 29 January. Proof is the renewed bond letter from the insurer.';
+    (service as any).composeSystemPrompt = jest.fn(async () => { throw engineUnavailable(new Error('Gemini extract() timed out after 45s')); });
+    await service.sendMessage('ci1', 'u-zainab', ACHIENG_ADDED).catch(() => undefined);
+    /* What the check-in holds when it is opened again in another tab: her words, under the question. */
+    expect(turns.map((t) => t.content)).toEqual(['What would you like to add?', ACHIENG_ADDED]);
+    expect(turnsDeleted(writes)).toEqual([]);
   });
 
   it('she sends the same words again: they are answered from the kept turn, not written twice, and not met with "Still reading"', async () => {

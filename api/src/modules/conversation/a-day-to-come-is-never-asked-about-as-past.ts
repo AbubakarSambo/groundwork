@@ -13,45 +13,38 @@
  * the day they said it. Where that day is after today, the question is not sent; "What has happened since then?" goes in its place,
  * or the plain question this check-in has not asked yet. And where the turn puts back that weekday, it is said with its date ("on
  * Friday 16 October"), so nobody reads it as a day gone by. Only from their own words on record; a weekday nobody said is left alone.
+ * The day each weekday meant is read by the product's one day reader (`theDayTheyMeant`); this file only finds the weekdays.
  */
 import { intoSentences } from './nothing-invented-reaches-them';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
-import type { AnEarlierWord } from './earlier-words-keep-their-own-day';
+export interface AnEarlierWord { content: string; at: Date | string }
+import { outsideTheirQuotes } from './a-day-is-named-right';
+import { theDayTheyMeant, theDayIn } from '../grounds/when-a-handoff-is-due';
 
-const DAY = 86_400_000;
-const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 const A_WEEKDAY = /\b(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/gi;
 /* Asked as something that has happened. */
 const ASKED_AS_PAST = /\b(?:what happened|what has happened with|how did|how was|how were|did you|did (?:he|she|they|it|joseph|\w+) |when you went|when (?:he|she|they) (?:came|brought|went|did)|what came of|what was the outcome|what did (?:you|he|she|they) (?:find|learn|hear|get))\b/i;
 const A_FUTURE = /\b(?:will|shall|going to|gonna|need to|needs to|have to|has to|plan(?:ning)? to|would|until|by|next)\b|'ll\b|'d\b/i;
 export const SINCE_THEN = 'What has happened since then?';
 
-/** Midnight of the day `d` falls on, in the zone, as a UTC timestamp. */
-const dayIn = (d: Date, zone?: string): number => {
-  const [y, m, dd] = new Intl.DateTimeFormat('en-CA', { timeZone: zone || 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d).split('-').map(Number);
-  return Date.UTC(y, m - 1, dd);
-};
+/** The day `d` falls on, in the zone. */
+const dayIn = (d: Date, zone?: string): number => theDayIn(zone || 'Africa/Lagos', d).getTime();
 
-/** The day a weekday named on `saidOn` meant: that weekday on or after the day it was said, never before. */
-function theDayMeant(weekday: number, saidOn: number): number {
-  const ahead = (weekday - new Date(saidOn).getUTCDay() + 7) % 7;
-  return saidOn + ahead * DAY;
-}
-
-/** For each weekday their earlier words name, the latest day it meant. */
-function theWeekdaysTheySaid(earlier: readonly AnEarlierWord[], zone?: string): Map<number, number> {
-  const out = new Map<number, number>();
+/** For each weekday their earlier words name ("friday"), the latest day it meant, as the one day reader reads it from the day it was said. */
+function theWeekdaysTheySaid(earlier: readonly AnEarlierWord[], zone?: string): Map<string, number> {
+  const out = new Map<string, number>();
   for (const e of earlier) {
     const at = new Date(e.at);
     if (Number.isNaN(at.getTime())) continue;
-    const saidOn = dayIn(at, zone);
+    const saidOn = new Date(dayIn(at, zone));
     /* Only a weekday said of what is to come ("I need to go back on Friday", "he'd have them for me on Thursday"); "I called him on
        Tuesday" is a day gone by, and a question about it is right. */
     for (const sentence of intoSentences(String(e.content ?? ''))) {
       if (!A_FUTURE.test(sentence.replace(/[‘’]/g, "'"))) continue;
       for (const m of sentence.matchAll(A_WEEKDAY)) {
-        const i = WEEKDAYS.indexOf(m[1].toLowerCase());
-        out.set(i, Math.max(out.get(i) ?? 0, theDayMeant(i, saidOn)));
+        const w = m[1].toLowerCase();
+        const meant = theDayTheyMeant(w, saidOn)?.getTime() ?? 0;
+        out.set(w, Math.max(out.get(w) ?? 0, meant));
       }
     }
   }
@@ -64,12 +57,15 @@ export function withNoPastQuestionAboutADayToCome(reply: string, earlier: readon
   const today = dayIn(now, opts.zone);
   const said = theWeekdaysTheySaid(earlier, opts.zone);
   /* The weekdays in this reply that, as they said them, are still to come. */
-  const toCome = (s: string): number[] => [...s.matchAll(A_WEEKDAY)].map((m) => WEEKDAYS.indexOf(m[1].toLowerCase())).filter((i) => (said.get(i) ?? 0) > today);
+  const toCome = (s: string): string[] => [...s.matchAll(A_WEEKDAY)].map((m) => m[1].toLowerCase()).filter((w) => (said.get(w) ?? 0) > today);
   const sentences = intoSentences(reply);
   const cut: string[] = [];
   const out: string[] = [];
   let changed = false;
+  let inAQuote = false;
   sentences.forEach((s, i) => {
+    const startsInAQuote = inAQuote;
+    inAQuote = outsideTheirQuotes(s, inAQuote, (part) => part)[1];
     const q = /\?\s*$/.test(s) && ASKED_AS_PAST.test(s.replace(/"[^"\n]*"|“[^”]*”/g, ' '));
     const named = toCome(s);
     const before = i > 0 ? toCome(sentences[i - 1]) : [];
@@ -80,15 +76,16 @@ export function withNoPastQuestionAboutADayToCome(reply: string, earlier: readon
       return;
     }
     A_WEEKDAY.lastIndex = 0;
-    /* Put back with its date: "on Friday" is "on Friday 16 October", where that Friday is still to come. */
+    /* Put back with its date: "on Friday" is "on Friday 16 October", where that Friday is still to come. Never inside quotation marks:
+       a quotation is their words as they wrote them (D-02-R3-01: Achieng's "on Wednesday", a day gone by, was quoted back to her as
+       "on Wednesday 20 January", a day she never wrote, because another line of hers named a Wednesday to come). */
     if (named.length) {
-      const dated = s.replace(A_WEEKDAY, (w: string) => {
-        const at = said.get(WEEKDAYS.indexOf(w.toLowerCase()));
+      const [dated] = outsideTheirQuotes(s, startsInAQuote, (part) => part.replace(A_WEEKDAY, (w: string, _d: string, at0: number) => {
+        const at = said.get(w.toLowerCase());
         if (!at || at <= today) return w;
-        const after = s.slice(s.indexOf(w) + w.length);
-        if (/^\s*,?\s*\d{1,2}\b/.test(after)) return w;
+        if (/^\s*,?\s*\d{1,2}\b/.test(part.slice(at0 + w.length))) return w;
         return `${w} ${whenItWas(new Date(at), 'dayAndMonthLong', 'UTC')}`;
-      });
+      }));
       if (dated !== s) changed = true;
       out.push(dated);
       return;

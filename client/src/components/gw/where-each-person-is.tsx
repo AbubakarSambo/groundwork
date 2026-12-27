@@ -1,4 +1,5 @@
 import { ShowAFew } from './a-long-list-is-not-a-page'
+import { howATargetStands } from '@/lib/how-a-target-stands'
 import { PeopleTable, PersonRow, Tag, type TagTone, Note, Stack } from './ui'
 import { initialsOf } from '@/pages/org/people-here'
 
@@ -19,7 +20,7 @@ import { initialsOf } from '@/pages/org/people-here'
  * could read off the board. What a manager can act on is how long something has sat against what
  * has actually been tried, and one move to put to them.
  */
-export type Reason = 'has not answered' | 'something in the way two weeks' | 'behind the pace' | 'nothing checkable' | 'waiting on someone' | 'nothing to do' | 'not let in'
+export type Reason = 'has not answered' | 'something in the way two weeks' | 'behind the pace' | 'nothing checkable' | 'being read' | 'not finished' | 'waiting on someone' | 'nothing to do' | 'not let in'
 
 export interface Row {
   participantId: string
@@ -31,6 +32,17 @@ export interface Row {
   /** What the number counts (the matching objective's own name, e.g. "shops in Westlands") - so
       the count reads as a sentence, not a bare "0 of 4" (re-review, 30 September). */
   targetName?: string | null
+  /** The target's own unit as stored ("containers"), so the count says what it counts without reading it out of a sentence (D-334W). */
+  targetUnit?: string | null
+  /** Whether anybody has reported against this target; false is nothing reported, never a 0 (D-322W). */
+  targetReported?: boolean | null
+  /** What they said is still being read against the target: no count is stated until it is (R7-03). */
+  targetBeingRead?: boolean
+  /** What they said of their own target while it is not the count, from the server ("Brian Okello says 5 of the 14 so far. It is not
+      counted until it is shown."), said in place of "has none of the 14" (D-03-R5-03). */
+  saidOfTheirTarget?: string | null
+  /** The target is a limit not to go over: said as "At most 2,000. 0 so far.", never as progress (D-247W). */
+  aLimit?: boolean
   reason: Reason
   /** What happened and what would change it, a full sentence from the server. Shown under the pill in place of a fixed phrase. */
   says: string
@@ -64,6 +76,10 @@ const LABEL: Record<Reason, string> = {
   'something in the way two weeks': 'Something in the way for two weeks',
   'behind the pace': 'Behind the pace',
   'nothing checkable': 'Nothing checkable',
+  /* What they answered or sent is still being read (D-03-R8-01): never "Nothing checkable" before it is. */
+  'being read': 'Being read',
+  /* Started this check-in and not finished it, by the one count (D-12-R3-02): never "has checked in" while it is open. */
+  'not finished': 'Not finished',
   /* Engine request 115 (d): somebody waiting on a colleague is no longer sent as "nothing to do". */
   'waiting on someone': 'Waiting on someone',
   'nothing to do': 'Nothing to do',
@@ -75,6 +91,8 @@ const TONE: Record<Reason, TagTone> = {
   'something in the way two weeks': 'concern',
   'behind the pace': 'attention',
   'nothing checkable': 'attention',
+  'being read': 'plain',
+  'not finished': 'plain',
   'waiting on someone': 'attention',
   'nothing to do': 'plain',
   'not let in': 'plain',
@@ -133,6 +151,26 @@ function cleanedTargetName(target: number, targetName: string | null | undefined
   return { noun: `${target} ${noun || name}`, date }
 }
 
+/**
+ * WHAT THE ROW'S NUMBER COUNTS (D-334W). "Hamid Qureshi has none of their 25 for Hamid Qureshi yet." The objective's name is now a whole
+ * sentence about its holder ("Containers through Jebel Ali to Mombasa should reach 25 for Hamid Qureshi."), and reading the thing counted
+ * out of it kept only what followed the number. The target's own unit says it: "Hamid Qureshi has none of the 25 containers yet." Only
+ * where no unit is stored is the name read, with its holder taken off the end, since the row already names them.
+ */
+function theCountedPhrase(r: Pick<Row, 'target' | 'targetName' | 'targetUnit' | 'who'>): string {
+  const target = r.target as number
+  const unit = String(r.targetUnit ?? '').trim()
+  if (unit && unit !== '%') return `${target.toLocaleString('en-GB')} ${unit}`
+  return targetPhrase(target, withoutTheHolder(r.targetName, r.who))
+}
+
+/** The name without " for <the row's person>" (or " for you") on its end: the row already says whose it is. */
+function withoutTheHolder(name: string | null | undefined, who: string): string | null {
+  if (!name) return name ?? null
+  const holder = who === 'You' ? 'you' : who.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return name.replace(new RegExp(`\\s+for\\s+${holder}\\.?\\s*$`, 'i'), '.')
+}
+
 export function targetPhrase(target: number, targetName: string | null | undefined): string {
   return cleanedTargetName(target, targetName).noun
 }
@@ -154,10 +192,13 @@ export function targetPhrase(target: number, targetName: string | null | undefin
  * combination - capitalised, and with no digit of the target's own number in it - is read as a
  * verb phrase; a clean noun phrase is never mistaken for one.
  */
-function isAVerbPhraseWithNoNumber(target: number, targetName: string | null | undefined): boolean {
+function isAVerbPhraseWithNoNumber(target: number, targetName: string | null | undefined, unit?: string | null): boolean {
+  /* A target with its own unit stored is a count, said from the count (D-02-R2-02: "Storage charges ... should reach 18,000." with
+     dollars stored was read as a verb phrase, because "18,000" is not "18000", and said "It is done." at 11,500). */
+  if (String(unit ?? '').trim()) return false
   const withoutStop = (targetName ?? '').replace(/\.+\s*$/, '').trim()
   if (!withoutStop) return false
-  const hasTheNumber = new RegExp(`\\b${target}\\b`).test(withoutStop)
+  const hasTheNumber = [String(target), target.toLocaleString('en-GB')].some((n) => new RegExp(`(^|[^\\d,])${n}(?![\\d,])`).test(withoutStop))
   if (hasTheNumber) return false
   return /^[A-Z]/.test(withoutStop)
 }
@@ -218,7 +259,9 @@ export function WhereEachPersonIs({ rows, squaresFor }: { rows: Row[]; squaresFo
                   number counts, said as a sentence, using the matching objective's own name where
                   the server sent one. */}
               {r.target != null && (
-                isAVerbPhraseWithNoNumber(r.target, r.targetName) ? (
+                r.aLimit ? (
+                  <Note>{`${r.who === 'You' ? 'Your' : `${r.who}’s`} limit. ${howATargetStands({ count: r.count, target: r.target, direction: 'LIMIT', reported: r.targetReported, beingRead: r.targetBeingRead })}`}</Note>
+                ) : isAVerbPhraseWithNoNumber(r.target, withoutTheHolder(r.targetName, r.who), r.targetUnit) ? (
                   /*
                    * ONBOARDING BOARD FIX 4 (SECOND REVIEW): TWO FULL SENTENCES, NOT ONE JOINED ON
                    * A COLON. "Tobi Adewale has not yet done this: "..."" still joined a name to a
@@ -230,11 +273,18 @@ export function WhereEachPersonIs({ rows, squaresFor }: { rows: Row[]; squaresFo
                    * their own name.
                    */
                   <Note>
-                    {r.who === 'You' ? 'Your' : `${r.who}’s`} target is &ldquo;{verbPhraseSentence(r.targetName)}&rdquo; It is {r.count === 0 ? 'not done yet' : 'done'}.
+                    {r.who === 'You' ? 'Your' : `${r.who}’s`} target is &ldquo;{verbPhraseSentence(withoutTheHolder(r.targetName, r.who))}&rdquo; {r.count >= r.target ? 'It is done.' : r.count === 0 ? 'It is not done yet.' : `It is not done yet. ${r.count.toLocaleString('en-GB')} of ${r.target.toLocaleString('en-GB')} so far.`}
+                    {r.saidOfTheirTarget ? ` ${r.saidOfTheirTarget}` : null}
                   </Note>
                 ) : (
                   <Note>
-                    {r.who} has {r.count === 0 ? 'none' : r.count} of {r.count === 0 ? 'their' : 'the'} {targetPhrase(r.target, r.targetName)}{r.count === 0 ? ' yet' : ' so far'}.
+                    {r.saidOfTheirTarget
+                      ? r.saidOfTheirTarget
+                      : r.count === 0 && r.targetBeingRead
+                      ? `Groundwork is still reading what ${r.who === 'You' ? 'you' : r.who} said about the ${theCountedPhrase(r)}.`
+                      : r.count === 0 && r.targetReported === false
+                      ? `${r.who} ${r.who === 'You' ? 'have' : 'has'} not reported any of the ${theCountedPhrase(r)} yet.`
+                      : `${r.who} has ${r.count === 0 ? 'none' : r.count.toLocaleString('en-GB')} of the ${theCountedPhrase(r)}${r.count === 0 ? ' yet' : ' so far'}.`}
                     {/* SALES BOARD, ITEM 4: a deadline carried inside `targetName` ("...by 20
                         December...") used to run on into this same sentence, after "for their own
                         work" had already been bolted in ahead of it. It is now its own short

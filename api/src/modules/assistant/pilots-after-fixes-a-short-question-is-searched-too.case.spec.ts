@@ -46,15 +46,15 @@ describe('a short question is answered from the documents too', () => {
     const said = await answerFromTheDocuments({ prisma: w.prisma, engine: w.engine }, { organizationId: 'o1', userId: 'u-njeri', question: 'When is the Kamau defence due?' });
     expect(said).toBe('The defence in Kamau v. Apex Ltd is due on 22 October 2026, according to matter-list.pdf.');
     expect(w.picks).toEqual([]);
-    expect(w.sent[0]).toContain('DOCUMENT "matter-list.pdf"');
+    expect(w.sent[0]).toContain('DOCUMENT the file "matter-list.pdf"');
   });
   it('when they do not fit, the model picks the matter list from one line about each, and it is opened whole', async () => {
     const w = world(Array.from({ length: 6 }, (_x, i) => ({ fileName: `minutes-${i}.pdf`, content: 'Minutes of the meeting. '.repeat(600), isConversation: false })));
     const said = await answerFromTheDocuments({ prisma: w.prisma, engine: w.engine }, { organizationId: 'o1', userId: 'u-njeri', question: 'When is the Kamau defence due?' });
     expect(said).toBe('The defence in Kamau v. Apex Ltd is due on 22 October 2026, according to matter-list.pdf.');
     expect(w.picks[0]).toContain('matter-list.pdf');
-    expect(w.sent[0]).toContain('DOCUMENT "matter-list.pdf"');
-    expect(w.sent[0]).not.toContain('DOCUMENT "minutes-0.pdf"');
+    expect(w.sent[0]).toContain('DOCUMENT the file "matter-list.pdf"');
+    expect(w.sent[0]).not.toContain('DOCUMENT the file "minutes-0.pdf"');
     expect(w.sent[0]).toMatch(/ALSO ON RECORD, NOT OPENED FOR THIS QUESTION[\s\S]*minutes-0\.pdf/);
     expect(w.sent[0]).not.toMatch(/did not fit in this read|could not read/i);
   });

@@ -1,4 +1,4 @@
-import { theCheckInsSaid, theCheckInsDone } from './a-day-they-checked-in';
+import { theCheckInsSaid, theCheckInsDone, theShareNamed } from './a-day-they-checked-in';
 import type { ThePersonsRecord, ACoaching, AClaim, APromise } from './the-persons-record';
 
 /**
@@ -88,13 +88,18 @@ function aPromiseSaid(p: APromise, w: Who): string {
  * told to check in on time; Msingi round 3: Tobi, who named the item in three of four but was on time in one, read "Naming the item, what
  * changed and the day, every time, would change this."). On time is read against the check-ins they did.
  */
-function whatWouldChangeTheirCheckIns(s: ThePersonsRecord['summary']): string | null {
-  if (s.checkInsDue < 3) return null;
+/** Which parts of their check-ins fell short, as things to do: the one reading the board's line and the lead's plan suggestion both say. */
+export function whatTheirCheckInsNeed(s: ThePersonsRecord['summary']): string[] {
+  if (s.checkInsDue < 3) return [];
   const missed = s.checkInsDone / s.checkInsDue < 0.8;
   const late = !!s.checkInsDone && s.checkInsOnTime / s.checkInsDone < 0.7;
-  const vague = (s.checkInsDone ? s.checkInsSpecific / s.checkInsDone : 0) < 0.7;
-  if (vague && !missed && !late) return 'Naming the item, what changed and the day, every time, would change this.';
-  const doing = [missed && 'checking in every time', late && 'checking in on the day each check-in opens', vague && 'naming the item, what changed and the day'].filter((x): x is string => !!x);
+  const vague = (s.checkInsDone ? theShareNamed({ done: s.checkInsDone, specific: s.checkInsSpecific, notReadYet: s.checkInsNotReadYet }) : 0) < 0.7;
+  return [missed && 'checking in every time', late && 'answering each check-in before the next one opens', vague && 'naming the item, what changed and the day'].filter((x): x is string => !!x);
+}
+
+function whatWouldChangeTheirCheckIns(s: ThePersonsRecord['summary']): string | null {
+  const doing = whatTheirCheckInsNeed(s);
+  if (doing.length === 1 && doing[0].startsWith('naming')) return 'Naming the item, what changed and the day, every time, would change this.';
   if (!doing.length) return null;
   const said = doing.length > 1 ? `${doing.slice(0, -1).join(', ')} and ${doing[doing.length - 1]}` : doing[0];
   return `${cap(said)} would change this.`;
@@ -128,12 +133,14 @@ export function theRecordInWords(r: ThePersonsRecord, coaching: readonly ACoachi
   if (due.length) {
     const kept = s.keptOnTime + s.keptLate;
     const bits = [
+      /* A promise past its day with nothing said is not a promise broken: only what was said or shown is (D-217). "It was not kept" was
+         said of Musa, who had not checked in since the day passed. */
       due.length === 1
-        ? (kept ? `${You(w)} kept the one promise that came due${s.keptLate ? ', late' : ''}.` : `${You(w)} made one promise that came due, and it was not kept.`)
+        ? (kept ? `${You(w)} kept the one promise that came due${s.keptLate ? ', late' : ''}.` : s.notDone ? `${You(w)} made one promise that came due, and it was not kept.` : '')
         : kept === 0
-          ? `${due.length === 2 ? 'Neither' : 'None'} of the ${plural(due.length, 'promise')} ${w.self ? 'you made' : `${w.first} made`} that came due was kept.`
+          ? (s.notDone ? `${due.length === 2 ? 'Neither' : 'None'} of the ${plural(due.length, 'promise')} ${w.self ? 'you made' : `${w.first} made`} that came due was kept.` : `${You(w)} made ${plural(due.length, 'promise')} that came due.`)
           : `${You(w)} kept ${inWords(kept)} of the ${plural(due.length, 'promise')} that came due${s.keptLate ? `, ${inWords(s.keptLate)} of them late` : ''}.`,
-      due.length === 1 ? (s.notDone ? `${You(w)} said later it was not done.` : s.late ? `It is past its day, with nothing said about it yet.` : '') : '',
+      due.length === 1 ? (s.notDone ? `${You(w)} said later it was not done.` : s.late && !kept ? `It is past its day, with nothing said about it yet.` : '') : '',
       due.length > 1 && s.notDone ? `${cap(inWords(s.notDone))} ${s.notDone === 1 ? 'was' : 'were'} not done.` : '',
       due.length > 1 && s.late ? `${cap(inWords(s.late))} ${s.late === 1 ? 'is' : 'are'} past ${s.late === 1 ? 'its' : 'their'} day with nothing said about ${s.late === 1 ? 'it' : 'them'} yet.` : '',
     ].filter(Boolean);
@@ -141,7 +148,7 @@ export function theRecordInWords(r: ThePersonsRecord, coaching: readonly ACoachi
       key: 'promises',
       heading: 'Promises',
       says: bits.join(' '),
-      toChange: s.late + s.notDone > kept ? 'Promising less, and saying early when a date will move, would change this.' : s.late ? `Saying what happened to ${s.late === 1 ? 'it' : 'them'} in ${your(w)} next check-in would change this.` : null,
+      toChange: s.notDone > kept ? 'Promising less, and saying early when a date will move, would change this.' : s.late ? `Saying what happened to ${s.late === 1 ? 'it' : 'them'} in ${your(w)} next check-in would change this.` : null,
       evidence: [...due.filter((p) => p.outcome === 'late'), ...due.filter((p) => p.outcome !== 'late')].map((p) => aPromiseSaid(p, w)),
     });
   }
@@ -197,10 +204,15 @@ export function theRecordInWords(r: ThePersonsRecord, coaching: readonly ACoachi
       heading: 'Blockers',
       says: `${You(w)} raised ${plural(r.blockers.length, 'blocker')}.`,
       toChange: null,
+      /* Each as a short record: what it waits on, the day it was raised, whether it is still open, and what they said of it, quoted. */
       evidence: r.blockers.map((b) => {
-        const waiting = `On ${b.on} ${you(w)} raised a blocker, waiting ${/^to\b/i.test(b.what) ? '' : 'for '}${lowerFirst(b.what.replace(/[.\s]+$/, ''))}`;
+        const what = `${/^to\b/i.test(b.what) ? '' : 'for '}${lowerFirst(b.what.replace(/[.\s]+$/, ''))}`;
+        const record = b.cleared
+          ? `On ${b.on} ${you(w)} raised a blocker, waiting ${what}. It is cleared now.`
+          : `${You(w)} ${w.self ? 'are' : 'is'} waiting ${what}. ${You(w)} raised it on ${b.on}, and it is still open.`;
         /* Not dated: what they tried may have been said on another day than the blocker ("I did follow up yesterday", said two days later). */
-        return b.tried ? `${waiting}. ${You(w)} said what was tried on it, ${quote(b.tried)}.` : `${waiting}.`;
+        const said = b.tried ? quote(b.tried) : '';
+        return said ? `${record} ${You(w)} said ${said}${/[.!?]”$/.test(said) ? '' : '.'}` : record;
       }),
     });
   }
@@ -210,9 +222,9 @@ export function theRecordInWords(r: ThePersonsRecord, coaching: readonly ACoachi
     parts.push({
       key: 'check-ins',
       heading: `${Your(w)} check-ins`,
-      says: theCheckInsSaid(You(w), { done: s.checkInsDone, due: s.checkInsDue, onTime: s.checkInsOnTime, specific: s.checkInsSpecific }, { say: inWords }),
+      says: theCheckInsSaid(You(w), { done: s.checkInsDone, due: s.checkInsDue, onTime: s.checkInsOnTime, specific: s.checkInsSpecific, notReadYet: s.checkInsNotReadYet, beingRead: s.checkInsBeingRead, started: s.checkInsStarted }, { say: inWords }),
       toChange: whatWouldChangeTheirCheckIns(s),
-      evidence: r.checkIns.filter((c) => !c.done || !c.onTime || !c.specific).map((c) => `${c.on ? `On ${c.on}` : `In session ${c.sessionNumber}`}, ${!c.done ? 'the check-in was not done' : !c.onTime ? 'the check-in was done after the day it opened' : 'the check-in did not name the item, what changed and the day'}.`),
+      evidence: r.checkIns.filter((c) => !c.done || !c.onTime || (!c.specific && !c.notReadYet)).map((c) => `${c.on ? `On ${c.on}` : `In session ${c.sessionNumber}`}, ${c.started ? 'the check-in was started and not finished' : !c.done ? 'the check-in was not done' : !c.onTime ? 'the check-in was done after the day it opened' : 'the check-in did not name the item, what changed and the day'}.`),
     });
   }
 
@@ -228,7 +240,8 @@ export function theRecordInWords(r: ThePersonsRecord, coaching: readonly ACoachi
 /** One coaching, what it said and when, and whether it worked. */
 export function theCoachingInWords(c: ACoaching, who: Who | { self: boolean; firstName: string }): ACoachingInWords {
   const w: Who = 'first' in who ? who : { self: who.self, first: who.firstName || 'This person' };
-  const line = c.said.trim();
+  /* What Groundwork tells them in their check-in: the model's sentence from their own words where there is one, the fixed line otherwise. */
+  const line = (c.worded?.forThem ?? c.said).trim();
   const said = `After ${your(w)} check-in on ${c.givenOn}, Groundwork told ${you(w)} ${quote(line)}`;
   const since = !c.since || !c.outcome
     ? `No check-in since then shows whether it has changed yet.`
@@ -244,7 +257,7 @@ const theThing = (c: ACoaching, w: Who) => ({
   proof: `Backing what ${you(w)} ${w.self ? 'say' : 'says'} with proof`,
   changes: 'Saying when a figure changes',
   promises: 'Keeping promises',
-  blockers: 'Trying something before raising a blocker',
+  blockers: 'Trying something before saying you are stuck',
   focus: 'Spending time on deals that can buy',
   'check-ins': `How specific and on time ${your(w)} check-ins are`,
 }[c.about]);

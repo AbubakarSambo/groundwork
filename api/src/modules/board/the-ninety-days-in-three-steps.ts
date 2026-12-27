@@ -1,6 +1,7 @@
 import { whoIs, whoIsWaitedOn, type ACommitment, type AHandoff, type ASession, type WhoIsReading } from './the-switchboards-own-sections';
 import { dayOneOf, theDayNumber, stepOfDay, aPromiseNotAGoal, type AnAgreedGoal } from './what-was-agreed-at-the-start';
 import { notToldYet } from '../grounds/a-goal-not-told-stays-with-the-lead';
+import { aWaitIsStillWaitedFor } from '../account/a-wait-is-open';
 
 /**
  * THE 90 DAYS, IN THREE STEPS (request 123, the onboarding board).
@@ -97,7 +98,7 @@ export function theNinetyDaysInThreeSteps(a: {
   const readable = a.commitments.filter((c) => c.participantId && subjects.includes(c.participantId) && r.commitmentMayBeRead(c));
   const done = readable.filter((c) => String(c.status).toUpperCase() === 'DONE').length;
   const openCommitments = readable.filter((c) => !['DONE', 'NOT_DONE', 'DROPPED'].includes(String(c.status).toUpperCase())).length;
-  const waits = a.handoffs.filter((d) => subjects.includes(d.fromParticipantId) && !d.clearedAt && String(d.status).toUpperCase() !== 'CLEARED' && r.handoffMayBeRead(d));
+  const waits = a.handoffs.filter((d) => subjects.includes(d.fromParticipantId) && aWaitIsStillWaitedFor(d) && r.handoffMayBeRead(d));
   const subjectsAsSentenceStart = andList(names.map((n) => (you(n) ? 'You' : n)));
   const manyOrYou = names.length > 1 || names.some(you);
 

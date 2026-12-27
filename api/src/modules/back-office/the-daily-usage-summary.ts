@@ -263,7 +263,7 @@ export function theUsageEmail(u: TheUsage, hour: number): { subject: string; tex
   const leftOut = u.leftOut.length
     ? `${n(u.leftOut.length, 'organisation is', 'organisations are')} left out of everything above, because ${u.leftOut.length === 1 ? 'it is' : 'they are'} for tests or demos or ${u.leftOut.length === 1 ? 'is' : 'are'} Groundwork's own. ${u.leftOut.length === 1 ? 'It is' : 'They are'} ${andList(u.leftOut)}. Groundwork's own team are also left out as people wherever they took part.`
     : "Groundwork's own team are left out as people wherever they took part.";
-  const closing = 'This email goes to everybody on the back-office team with a connected account, the same people who are told about each new sign-up. It holds counts and organisation names only, and nothing anybody said. To turn it off or change the hour, go to Admin, then System, then Daily usage summary.';
+  const closing = 'This email goes to everybody on the back-office team who signs in to Groundwork. They are also told about each new sign-up. It holds counts and organisation names only, and nothing anybody said. To turn it off or change the hour, go to Admin, then System, then Daily usage summary.';
 
   const text: string[] = [opening, '', 'Organisations', ...growth, '', 'Sessions and people', ...totals, '', listHeading, ''];
   const html: string[] = [`<p>${esc(opening)}</p>`,
@@ -291,7 +291,7 @@ export async function sendTheDailyUsageSummary(doors: TheUsageDoors, now: Date =
   const setting = await theDailyUsageSetting(doors.prisma);
   if (!setting.on) return { sent: 0, to: [], why: 'The daily usage summary is turned off.' };
   const to = recipients(await theBackOfficeRoster(doors.prisma));
-  if (!to.length) return { sent: 0, to, why: 'Nobody on the back-office roster has a connected account.' };
+  if (!to.length) return { sent: 0, to, why: 'Nobody on the back-office team signs in to Groundwork yet.' };
   const mail = theUsageEmail(theUsage(theCountedRecord(await readTheRows(doors.prisma)), now), setting.hour);
   let sent = 0;
   for (const address of to) if ((await doors.email.sendTheDailyUsageSummary(address, mail.subject, mail.html, mail.text))?.sent) sent += 1;

@@ -1,3 +1,4 @@
+import { AN_UPDATE } from './what-the-report-said-at-the-time';
 /**
  * A SENTENCE THAT WAS STORED BEFORE THE WORDING RULES READS RIGHT WHEN IT IS SERVED (decision 91, item 2).
  *
@@ -18,6 +19,7 @@
 import { theSentencesAndTheSpacesOf } from '../../common/sentences';
 import { theQuotesKept } from './a-quote-is-what-they-said';
 import { aNameSaidAgainInOneSentence } from './a-name-said-twice-in-a-row';
+import { A_NUMBER } from '../../common/a-number-as-written';
 
 /* A word that, after a full stop, means the full stop was a label's and not a sentence's. */
 const CONTINUES = 'is|are|was|were|be|been|has|have|had|will|would|can|could|should|may|might|must|does|did|owes|owe|believes|committed|said|says|wants|needs|works|waits|for|on|to|about|from|with|in|at|by|of|and|or|but|because|which|that';
@@ -59,8 +61,10 @@ const OLD_WORDING: Array<[RegExp, string | ((...m: string[]) => string)]> = [
   [/This early, that is worth showing you rather than asking about\./g, 'It is early. What is being held up, and would help raising it be useful?'],
   [/This early, that is worth showing ([^.]+?) rather than asking about\./g, 'It is early, so ask $1 what is being held up and whether help raising it would be useful.'],
   /* A colon joining two pieces (request 131 item 3). */
-  [/(Updated after somebody added to or corrected their own check-in\.) What changed: ([^.]*?(?:,| and )[^.]*)\./g, '$1 The parts that changed were $2.'],
-  [/(Updated after somebody added to or corrected their own check-in\.) What changed: ([^.]+)\./g, '$1 The part that changed was $2.'],
+  [/Updated after somebody added to or corrected their own check-in\. What changed: ([^.]*?(?:,| and )[^.]*)\./g, `${AN_UPDATE} The parts that changed were $1.`],
+  [/Updated after somebody added to or corrected their own check-in\. What changed: ([^.]+)\./g, `${AN_UPDATE} The part that changed was $1.`],
+  /* A round written again was said to be "corrected" whether or not anybody corrected anything (retest 20, D-12-R20-03): kept notes say what the writer says now. */
+  [/Updated after somebody added to or corrected their own check-in\./g, AN_UPDATE],
   /* Several things, but "it" (request 132 g). */
   [/(\d+ things are waiting on somebody outside this check-in, and nothing on record says anybody has chased) it\. Ask what has been tried beyond writing to them\./g, '$1 them. Ask what has been tried beyond writing to those people.'],
   [/(\d+ things are waiting on somebody in this check-in, and nothing on record says anybody has gone back about) it\. Ask whether it was raised/g, '$1 them. Ask whether they were raised'],
@@ -154,7 +158,7 @@ const aNumberIsNotTwoSentences = (t: string) => t.replace(/(\d)\.\s+(\d+%)/g, '$
  * first number is the larger: "49 units, 19 more than your 30". A count within the target is left exactly as it was written.
  */
 export function moreThanTheTargetSaidSo(text: string): string {
-  return text.replace(/\b(\d[\d,]*) of your (\d[\d,]*)(?: ([a-z]+))?\b/g, (m, a: string, b: string, word?: string) => {
+  return text.replace(new RegExp(String.raw`\b(${A_NUMBER}) of your (${A_NUMBER})(?: ([a-z]+))?\b`, 'g'), (m, a: string, b: string, word?: string) => {
     const n = Number(a.replace(/,/g, ''));
     const t = Number(b.replace(/,/g, ''));
     if (!(t > 0 && n > t)) return m;

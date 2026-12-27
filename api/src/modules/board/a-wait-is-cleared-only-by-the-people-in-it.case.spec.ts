@@ -19,7 +19,8 @@ describe('a wait is cleared only by the people in it', () => {
     const b = await boardAs(SETUP as any, ...BISI);
     const ngozi = (b.blockers as any[]).find((x) => x.name === 'a date for the credit decision');
     expect(ngozi.wouldClearIt).toBeNull();
-    expect(ngozi.wouldClearItSays).toBe('Nobody has said what would clear it yet.');
+    /* Changed in fix plan 10 (M2, D-03-R9-03): what would clear a wait is said only where somebody said it; the card already says what it waits for. */
+    expect(ngozi.wouldClearItSays).toBeNull();
     expect(JSON.stringify(ngozi)).not.toMatch(/Femi/);
   });
 });

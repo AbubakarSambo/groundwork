@@ -71,7 +71,7 @@ describe('Grace, an admin, sets up the leave process by talking', () => {
     const o = anOrganisationToSetUp();
     await o.talk('u-grace', GRACES_ANSWERS);
     const done = await o.says('u-grace', 'yes');
-    expect(done).toBe(`I have set it up, and leave requests are switched on. ${THE_RULES_SAID} You can change any of it by telling me, or on the Suites page.`);
+    expect(done).toBe(`I have set it up, and leave requests are switched on.\n\n${THE_RULES.join('\n')}\n\nYou can change any of it by telling me, or on the Suites page.`);
 
     /* What is stored, read through the same service the Suites page reads. */
     const grace = o.as('u-grace');
@@ -119,7 +119,8 @@ describe('Grace, an admin, sets up the leave process by talking', () => {
     const o = anOrganisationToSetUp();
     await o.talk('u-grace', GRACES_ANSWERS);
     const changed = await o.says('u-grace', 'make it three working days');
-    expect(changed).toBe(`I have changed that. ${SAID_BACK.replace(/two working days/g, 'three working days')}`);
+    /* Changed 15 December 2026 (round 4, group F, D-091): "I have changed that." now says the lines that changed, read from the say-back kept for the yes, before the whole of it. */
+    expect(changed).toBe(`I have changed that. If the manager has not answered after three working days, or is on leave that day, it goes to the head of the person’s team. If the head of the team has not answered after three working days, or is on leave that day, it goes to an admin.\n\n${SAID_BACK.replace(/two working days/g, 'three working days')}`);
     const hr = await o.says('u-grace', 'HR only needs to see the approved ones');
     expect(hr).toContain('You look after HR, so you see each approved leave request on the leave board.');
     expect(hr).not.toMatch(/Grace/);
@@ -284,7 +285,7 @@ describe('Grace sets up leave by length, as Hafsah said it', () => {
   it('on her yes, the length is kept as a threshold of the leave rules, and she reads back what she agreed to', async () => {
     const o = anOrganisationToSetUp();
     await o.talk('u-grace', LONGER_ANSWERS);
-    expect(await o.says('u-grace', 'yes')).toBe(`I have set it up, and leave requests are switched on. ${LONGER_SAID} You can change any of it by telling me, or on the Suites page.`);
+    expect(await o.says('u-grace', 'yes')).toBe(`I have set it up, and leave requests are switched on.\n\n${LONGER_RULES.join('\n')}\n\nYou can change any of it by telling me, or on the Suites page.`);
     const grace = o.as('u-grace');
     expect((await o.suites.leaveRules(grace)).rules).toEqual({ country: 'Kenya', tellHr: 'every', thresholds: [{ above: 10, steps: [['manager', 'admin'], ['departmentHead', 'admin']] }] });
     expect((await o.suites.workflows(grace)).suites.find((s) => s.key === 'leave')!.steps).toEqual([['manager', 'admin']]);

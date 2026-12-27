@@ -72,7 +72,9 @@ describe('recommended check-ins, as the lead reads them', () => {
     const { offers } = await w.service.forTheLead(GROUND, LEAD);
     expect(offers.map((o) => o.says)).toEqual([
       'You and Kennedy seem to have different expectations about how work is handed over between you. Two handoffs between you are still waiting.',
-      'Five people are waiting on each other, and several handoffs keep appearing.',
+      /* Changed 22 December 2026 (fix plan 18, X1, D-02-R18-01): the card counts the people waiting (Wairimu, Kennedy, Femi and Omar), never
+         Bisi, who is only waited on, so it agrees with Blockers and the report. */
+      'Four people are waiting on somebody in this check-in, and several handoffs keep appearing.',
       'Nobody has been named as the owner of "Win the Nairobi tender", and three people are each carrying something open. Their responsibilities may not be completely clear.',
     ]);
     expect(offers.map((o) => o.question)).toEqual(['Would a separate check-in help you align on this?', 'Set up a project check-in?', 'Set up a check-in for this aim?']);
@@ -86,6 +88,27 @@ describe('recommended check-ins, as the lead reads them', () => {
     await w.service.onCheckInCompleted({ groundId: GROUND });
     await w.service.onCheckInCompleted({ groundId: GROUND });
     expect(w.rows).toHaveLength(3);
+  });
+
+  it('a bigger tangle writes the offer of its kind again, never a second one beside it (fix plan 17, W1: R9-08 read Four to Nine people at once)', async () => {
+    const w = aWorld();
+    await w.service.onCheckInCompleted({ groundId: GROUND });
+    /* Grace joins the tangle: one more person waiting. */
+    const deps = await w.prisma.groundDependency.findMany();
+    const people = await w.prisma.groundParticipant.findMany({});
+    w.prisma.groundParticipant.findMany = jest.fn(async () => [...people,
+      { id: 'p-grace', userId: 'u-g', nameGiven: null, managingOnly: false, email: 'grace@baridi.test', user: { firstName: 'Grace', lastName: null } }]);
+    w.prisma.groundDependency.findMany = jest.fn(async () => [...deps, { fromParticipantId: 'p-grace', onParticipantId: 'p-kennedy' }]);
+    await w.service.onCheckInCompleted({ groundId: GROUND });
+    const { offers } = await w.service.forTheLead(GROUND, LEAD);
+    /* Changed 22 December 2026 (X1): five people waiting now, Grace with the four. */
+    expect(offers.map((o) => o.says).filter((s) => /waiting on somebody/.test(s))).toEqual(['Five people are waiting on somebody in this check-in, and several handoffs keep appearing.']);
+    expect(w.rows.filter((r) => r.kind === 'anchor_project_check_in')).toHaveLength(1);
+    /* And once the handoffs clear, the offer is overtaken rather than left saying what is no longer so. */
+    w.prisma.groundDependency.findMany = jest.fn(async () => []);
+    await w.service.onCheckInCompleted({ groundId: GROUND });
+    expect((await w.service.forTheLead(GROUND, LEAD)).offers.map((o) => o.kind)).toEqual(['anchor_aim_check_in']);
+    expect(w.rows.filter((r) => r.state === 'EXPIRED').map((r) => r.kind).sort()).toEqual(['anchor_pair_check_in', 'anchor_project_check_in']);
   });
 
   it('a yes creates nothing and invites nobody; it hands back what a new check-in would start from', async () => {

@@ -13,14 +13,18 @@ import { WhatsAppService } from './whatsapp.service';
 export class HeldForTheNightCron {
   private readonly logger = new Logger(HeldForTheNightCron.name);
 
+  /** How often it passes: what was held waits one pass for the morning's first message to carry it, then goes on its own. */
+  static readonly A_PASS_MS = 15 * 60 * 1000;
+
   constructor(private readonly prisma: PrismaService, private readonly whatsapp: WhatsAppService) {}
 
   @Cron('*/15 * * * *', { timeZone: 'UTC' })
   async sendWhatIsDue(now: Date = theQuietHoursNow()): Promise<number> {
     let sent = 0;
     await this.prisma.withAdvisoryLock(CronLock.HELD_WHATSAPP, async () => {
+      /* A pass after its morning came: in between, the first message that goes to the person carries it (withWhatWasHeldForTheNight). */
       const due = await (this.prisma as any).scheduledWhatsApp.findMany({
-        where: { sentAt: null, notBefore: { lte: now } },
+        where: { sentAt: null, notBefore: { lte: new Date(now.getTime() - HeldForTheNightCron.A_PASS_MS) } },
         orderBy: { notBefore: 'asc' },
         take: 200,
       });

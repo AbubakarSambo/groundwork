@@ -27,8 +27,19 @@ export const ORIGIN_LABEL: Record<DocumentOrigin, string> = {
   invoice: 'an invoice',
 };
 
-/** Origins that count as an independent source in the documented share. */
-export const COUNTS_AS_A_SOURCE: ReadonlySet<string> = new Set<DocumentOrigin>(['typed', 'photo', 'scan', 'screenshot', 'pasted', 'conversation', 'receipt', 'invoice']);
+/** Origins that count as an independent source. */
+const COUNTS_AS_A_SOURCE: ReadonlySet<string> = new Set<DocumentOrigin>(['typed', 'photo', 'scan', 'screenshot', 'pasted', 'conversation', 'receipt', 'invoice']);
+
+/**
+ * NOTES WRITTEN BY AN AI NEVER COUNT AS PROOF (Hafsah, 25 December 2026). The report asked this of a line's document and the board, the boards'
+ * filings and the read of a check-in did not, so one line was proved on the board and only said in the report. Every place that lets a
+ * document prove something asks here. A document nobody has told the kind of counts, as before.
+ */
+export const mayBeProof = (origin: string | null | undefined): boolean => origin == null || COUNTS_AS_A_SOURCE.has(origin);
+
+/** Whether this document may back a line: it may be proof, and it is not one that reads differently from how its sender described it. */
+export const mayBackALine = (d: { origin?: string | null; descriptionCheck?: unknown }): boolean =>
+  mayBeProof(d.origin) && (d.descriptionCheck as any)?.matches !== false;
 
 export function originLabel(origin: string | null | undefined): string | null {
   return origin && origin in ORIGIN_LABEL ? ORIGIN_LABEL[origin as DocumentOrigin] : null;

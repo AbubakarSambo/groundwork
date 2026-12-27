@@ -19,7 +19,18 @@ export const ONE_READ = 60_000;
 /** Below this, a reader that has run out of room leaves a document out rather than give a sliver that reads as the whole thing. */
 const TOO_LITTLE_TO_GIVE = 400;
 
-export type ADocumentsText = { fileName?: string | null; content?: string | null; synthesis?: string | null };
+export type ADocumentsText = { fileName?: string | null; content?: string | null; synthesis?: string | null; holds?: unknown };
+
+/**
+ * WHAT THE PERSON WHO SENT IT CORRECTED, KEPT ON THE DOCUMENT (the first principle; the 19 December demo recording, F1.10 and F4.D5). Tunde said the
+ * ministry's letter was dated 14 October, not the day he sent the photo, and the date stayed wrong everywhere. A correction that holds up is
+ * kept on the document it is about (`holds.corrections`, written by the one check of a correction), and every reader of the document reads
+ * it first, so it is never said wrong again.
+ */
+export function whatWasCorrectedIn(doc: ADocumentsText): string[] {
+  const held = doc.holds && typeof doc.holds === 'object' ? (doc.holds as any).corrections : null;
+  return (Array.isArray(held) ? held : []).map((c: any) => String(c?.says ?? '').trim()).filter(Boolean);
+}
 
 const READ_WHOLE = 'This document is longer than one read, so what follows is Groundwork\'s reading of the whole of it, part by part, with its facts, numbers, names and dates kept. Its own words are not all here, so quote only what is written below.';
 
@@ -30,10 +41,12 @@ export function notReadWholeYet(doc: ADocumentsText): boolean {
 
 /** The words to read: the document itself when it fits one read, otherwise its reading of the whole of it. Never cut here. */
 export function theWordsToRead(doc: ADocumentsText): string {
+  const corrected = whatWasCorrectedIn(doc);
+  const first = corrected.length ? `[Corrected by the person who sent it, checked against the record, and true over anything below: ${corrected.join(' ')}]\n\n` : '';
   const content = String(doc.content ?? '');
   const whole = String(doc.synthesis ?? '').trim();
-  if (content.length <= ONE_READ || !whole) return content;
-  return `[${READ_WHOLE}]\n\n${whole}`;
+  if (content.length <= ONE_READ || !whole) return `${first}${content}`;
+  return `${first}[${READ_WHOLE}]\n\n${whole}`;
 }
 
 /** As much as fits in `room`, and, when that is not all of it, a plain line saying how much and that the rest is not here. */
@@ -166,8 +179,38 @@ export async function theReadingIfItLandsSoon(docId: string, waitMs: number): Pr
   return Promise.race([reading.catch(() => null), late]).finally(() => clearTimeout(timer));
 }
 
+/*
+ * A FILE SENT IN A CHECK-IN STILL BEING ANSWERED (recording 17, F1.9 and F1.10): its own reply and its card, what it suggests, are written
+ * after the upload is answered, the card last. A page opened again in between read the reply, stopped waiting and never drew the card. The
+ * transcript says the file is still being answered while this process writes either, so the page reads it again until both are there.
+ * Kept in this process only, as the reading is. Each write marks it, and it is answered once every write is done.
+ */
+const beingAnswered = new Map<string, number>();
+/** Marks one write for this file under way; the function it returns marks it done, or given up. */
+export function aFileIsBeingAnswered(docId: string): () => void {
+  beingAnswered.set(docId, (beingAnswered.get(docId) ?? 0) + 1);
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    const left = (beingAnswered.get(docId) ?? 1) - 1;
+    if (left > 0) beingAnswered.set(docId, left); else beingAnswered.delete(docId);
+  };
+}
+export const theFileIsStillBeingAnswered = (docId: string): boolean => beingAnswered.has(docId);
+
 /** True while this process is still reading this document. */
 export const isBeingRead = (docId: string): boolean => underWay.has(docId);
 
 /** Spread into a document `select` so the reading of the whole of it comes back with its text. Typed loosely so a client generated before the column existed still compiles. */
 export const WITH_ITS_READING = { synthesis: true } as {};
+
+/** The one writer of `holds.corrections`: a correction that held up, kept on the document it is about, with who gave it and when. */
+export async function keepACorrectionOnTheDocument(prisma: any, a: { documentId: string; says: string; by: string | null; on: Date }): Promise<boolean> {
+  const row = await Promise.resolve(prisma.groundDocument?.findUnique?.({ where: { id: a.documentId }, select: { holds: true } })).catch(() => null);
+  if (!row) return false;
+  const holds = row.holds && typeof row.holds === 'object' ? row.holds : {};
+  const corrections = [...(Array.isArray(holds.corrections) ? holds.corrections : []), { says: a.says, by: a.by, on: a.on.toISOString() }];
+  await prisma.groundDocument.update({ where: { id: a.documentId }, data: { holds: { ...holds, corrections } } });
+  return true;
+}

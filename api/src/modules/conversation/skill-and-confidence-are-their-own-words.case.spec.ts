@@ -1,4 +1,4 @@
-import { whatTheySaidAboutWhy, SAYS_SKILL, SAYS_CONFIDENCE } from './they-said-why-themselves';
+import { SAYS_SKILL, SAYS_CONFIDENCE } from './they-said-why-themselves';
 import { whyNot, WhatIsKnown } from '../reports/why-it-is-not-happening';
 
 const LATE: WhatIsKnown = {
@@ -13,23 +13,8 @@ const LATE: WhatIsKnown = {
 const NOW = new Date('2026-08-30');
 
 describe('not knowing how and not wanting to are different things', () => {
-  it('hears somebody say they do not know how, and calls it skill', () => {
-    const s = whatTheySaidAboutWhy(['I have never done one before, so I left it.']);
-    expect(s).toEqual({ kind: 'SKILL', quote: 'I have never done one before, so I left it.' });
-  });
-
-  it('hears somebody say they have been putting it off, and calls it confidence', () => {
-    const s = whatTheySaidAboutWhy(["Honestly I've been putting it off all week."]);
-    expect(s?.kind).toBe('CONFIDENCE');
-  });
-
-  it('teaches rather than probes when they said both in one breath', () => {
-    /* "Never done one and I keep putting it off" is a request to be shown. Reading it as avoidance
-       has somebody talked to about their nerve when what they wanted was showing. */
-    const s = whatTheySaidAboutWhy(['I have never done this before and I keep putting it off.']);
-    expect(s?.kind).toBe('SKILL');
-  });
-
+  /* The word match that set these from a person's message is deleted (fix round 25, cause D: it read "I do not know how long the sunset
+     sail lasts" as not knowing how to work). Its own tests went with it; how each is said, and where it ranks, stay. */
   it('does not put their sentence in front of anybody unless the surface said it may', () => {
     /*
      * The design of these two was "quote them rather than describe them", and it is how "I have been
@@ -51,26 +36,6 @@ describe('not knowing how and not wanting to are different things', () => {
     expect(SAYS_CONFIDENCE('x')).toContain('rather than about the task');
   });
 
-  it('says nothing at all about somebody who did not say anything like it', () => {
-    expect(whatTheySaidAboutWhy(['I called four of them and two picked up.'])).toBeNull();
-    expect(whatTheySaidAboutWhy([])).toBeNull();
-  });
-
-  it('never reads a third party describing them as them saying it', () => {
-    /*
-     * The one way to misuse this. Every phrase is first person, so a colleague's opinion cannot
-     * match - and a colleague's opinion becoming a recorded explanation of somebody is exactly the
-     * label this product refuses to carry.
-     */
-    for (const aboutThem of [
-      'He does not know how to run one of these.',
-      'She has been avoiding the difficult accounts.',
-      'They are not confident on pricing.',
-      'Dele is nervous about calling.',
-    ]) {
-      expect(whatTheySaidAboutWhy([aboutThem])).toBeNull();
-    }
-  });
 });
 
 describe('where the two new explanations sit among the others', () => {

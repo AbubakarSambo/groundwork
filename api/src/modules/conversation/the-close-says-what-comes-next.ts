@@ -13,7 +13,7 @@
  * promise of another talk come off, and the prototype's sentences go on the end.
  */
 
-export const THE_CLOSE = 'That’s all for today. Below is what I wrote down from your answers. Is anything wrong?';
+export const THE_CLOSE = 'Below is what I wrote down from your answers. Is anything wrong?';
 
 /**
  * AND ONLY WHERE THERE IS A CARD BELOW IT.
@@ -29,9 +29,9 @@ export const THE_CLOSE = 'That’s all for today. Below is what I wrote down fro
 export type Door = 'web' | 'whatsapp' | 'email' | 'api';
 export const THE_CLOSE_ON: Record<Door, string> = {
   web: THE_CLOSE,
-  whatsapp: 'That’s all for today. Reply "finish" to close this check-in, and your report will come here.',
-  email: 'That’s all for today. Your check-in is finished, and everything you said is kept on your record.',
-  api: 'That’s all for today. Thank you for your answers. When this check-in is closed, they go into the report.',
+  whatsapp: 'Reply "finish" to close this check-in, and your report will come here.',
+  email: 'Your check-in is finished, and your answers are in. Your record is being written.',
+  api: 'When this check-in is closed, your answers go into the report.',
 };
 
 /**
@@ -42,10 +42,10 @@ export const THE_CLOSE_ON: Record<Door, string> = {
  * sentences above, unchanged.
  */
 export const THE_CLOSE_ON_IN_SIMPLER_WORDS: Record<Door, string> = {
-  web: 'That is all for today. Below is what I wrote down from what you said. Is anything wrong?',
-  whatsapp: 'That is all for today. Write "finish" to end this check-in. Your report will come to this chat.',
-  email: 'That is all for today. Your check-in is finished. Everything you said is kept on your record.',
-  api: 'That is all for today. Thank you for your answers. When this check-in is closed, your answers go into the report.',
+  web: 'Below is what I wrote down from what you said. Is anything wrong?',
+  whatsapp: 'Write "finish" to end this check-in. Your report will come to this chat.',
+  email: 'Your check-in is finished. Your answers are in. Your record is being written.',
+  api: 'When this check-in is closed, your answers go into the report.',
 };
 
 /**
@@ -55,10 +55,18 @@ export const THE_CLOSE_ON_IN_SIMPLER_WORDS: Record<Door, string> = {
  * was told to look at a box with nothing in it). The close is chosen from what is saved, and nothing here depends on the read.
  */
 export type TheCloseKind = 'usual' | 'already asked' | 'read still to come';
-const THE_CLOSE_ALREADY_ASKED = 'That’s all for today. Below is what I wrote down from your answers.';
-const THE_CLOSE_ALREADY_ASKED_PLAIN = 'That is all for today. Below is what I wrote down from what you said.';
-const THE_CLOSE_READ_STILL_TO_COME = 'That’s all for today. Everything you said is saved, and your report will be ready as soon as Groundwork has finished reading it.';
-const THE_CLOSE_READ_STILL_TO_COME_PLAIN = 'That is all for today. Everything you said is saved. Your report will be ready as soon as Groundwork has finished reading it.';
+const THE_CLOSE_ALREADY_ASKED = 'Below is what I wrote down from your answers.';
+const THE_CLOSE_ALREADY_ASKED_PLAIN = 'Below is what I wrote down from what you said.';
+/* Where the report goes is the chat's own last line on the web, with its link and whether it is ready ("Done. Your report is being written, and
+   it will be in My work when it is done."), so the close says only what is saved, and the two never say it twice (D-341W, retest 10). */
+/*
+ * ONE SENTENCE FOR "WHAT IS STORED NOW", SAID THE MOMENT THE ANSWERS ARE IN (D-03-12, D-375W). "Everything you said is saved" and "complete and
+ * on record" were said before the record was written, and sometimes it never was. When the close is said, their words are stored and the
+ * record is still to be written, so that is what it says. Every door that closes a check-in reads it from here.
+ */
+export const THE_ANSWERS_ARE_IN = 'Your answers are in. Your record is being written.';
+const THE_CLOSE_READ_STILL_TO_COME = THE_ANSWERS_ARE_IN;
+const THE_CLOSE_READ_STILL_TO_COME_PLAIN = THE_ANSWERS_ARE_IN;
 
 /** The close for this door, in the plainer form when the check-in is set to use simpler words. Only the web shows a card, so only the web close varies. */
 export function theCloseFor(door: Door, simplerWords?: boolean | null, kind: TheCloseKind = 'usual'): string {
@@ -67,7 +75,33 @@ export function theCloseFor(door: Door, simplerWords?: boolean | null, kind: The
   return (simplerWords ? THE_CLOSE_ON_IN_SIMPLER_WORDS : THE_CLOSE_ON)[door] ?? THE_CLOSE;
 }
 
+/*
+ * THE PRODUCT'S LINE SAYS ONLY WHAT COMES NEXT (D-341W, decided 17 December 2026). The goodbye is the model's, since the conversation stays
+ * model-led; the product's line added its own "That’s all for today", so two closes were stacked ("Thank you, Halima, I have everything I need
+ * for your offer." then "That’s all for today. Everything you said is saved..."). The closes stored before then are still known, so a turn
+ * that holds one is still read as the close and never gets a second.
+ */
+const CLOSES_SAID_BEFORE = [
+  'Everything you said is saved. Your report will be in My work once it is written.',
+  'That’s all for today. Below is what I wrote down from your answers. Is anything wrong?',
+  'That’s all for today. Reply "finish" to close this check-in, and your report will come here.',
+  'That’s all for today. Your check-in is finished, and everything you said is kept on your record.',
+  'That’s all for today. Thank you for your answers. When this check-in is closed, they go into the report.',
+  'That is all for today. Below is what I wrote down from what you said. Is anything wrong?',
+  'That is all for today. Write "finish" to end this check-in. Your report will come to this chat.',
+  'That is all for today. Your check-in is finished. Everything you said is kept on your record.',
+  'That is all for today. Thank you for your answers. When this check-in is closed, your answers go into the report.',
+  'That’s all for today. Below is what I wrote down from your answers.',
+  'That is all for today. Below is what I wrote down from what you said.',
+  'That’s all for today. Everything you said is saved, and your report will be ready as soon as Groundwork has finished reading it.',
+  'That is all for today. Everything you said is saved. Your report will be ready as soon as Groundwork has finished reading it.',
+  /* Said before 17 December (D-03-12); the shorter ones last, so a longer close that holds one is taken out whole. */
+  'Your check-in is finished, and everything you said is kept on your record.',
+  'Your check-in is finished. Everything you said is kept on your record.',
+  'Everything you said is saved.',
+];
 const EVERY_CLOSE = [
+  ...CLOSES_SAID_BEFORE,
   ...Object.values(THE_CLOSE_ON), ...Object.values(THE_CLOSE_ON_IN_SIMPLER_WORDS),
   THE_CLOSE_ALREADY_ASKED, THE_CLOSE_ALREADY_ASKED_PLAIN, THE_CLOSE_READ_STILL_TO_COME, THE_CLOSE_READ_STILL_TO_COME_PLAIN,
 ];
@@ -85,6 +119,11 @@ const EVERY_CLOSE = [
  * they said, is kept exactly as written. Nothing here changes a word that stays.
  */
 export function withoutQuestionSentences(text: string): string {
+  return withoutTheSentences(text, (p) => /\?["”’)\]]*\s*$/.test(p));
+}
+
+/** The text without each whole sentence `drop` picks; every other sentence stays exactly as written. */
+function withoutTheSentences(text: string, drop: (sentence: string) => boolean): string {
   const pieces: string[] = [];
   let at = 0;
   for (const m of text.matchAll(/[.!?]["”’)\]]*(?:\s+|$)|\n+/g)) {
@@ -92,34 +131,45 @@ export function withoutQuestionSentences(text: string): string {
     at = m.index! + m[0].length;
   }
   if (at < text.length) pieces.push(text.slice(at));
-  return pieces.filter((p) => !/\?["”’)\]]*\s*$/.test(p)).join('');
+  return pieces.filter((p) => !drop(p)).join('');
 }
 
-const NOT_BEFORE_THE_CARD = [
-  /\b(?:your|the)\s+(?:session\s+)?report\s+is\s+(?:ready|done|finished|complete)(?:\s+now)?\b[^.!?\n]*[.!?]?/gi,
-  /\b(?:speak|talk|chat)\s+(?:to you\s+)?(?:soon|again|next time)\b[.!]?/gi,
-  /\b(?:see|catch)\s+you\s+(?:soon|again|next time|then)\b[.!]?/gi,
-  /\buntil (?:next time|then)\b[.!]?/gi,
-  /\bthat(?:’|')?s all for today\b[.!]?/gi,
-];
+/*
+ * A GOODBYE OR "YOUR REPORT IS READY" BEFORE THE CARD GOES AS A WHOLE SENTENCE, NEVER AS WORDS CUT FROM ONE (20-day run, retest 13,
+ * D-12-R13-03). These were cut out of the sentence they were in, and Mercy's closing email read "Thank you, Mercy, I have everything you
+ * shared for this check-in, and I will." where the model wrote "... and I will speak to you soon."
+ */
+const NOT_BEFORE_THE_CARD = /\b(?:your|the)\s+(?:session\s+)?report\s+is\s+(?:ready|done|finished|complete)\b|\b(?:speak|talk|chat)\s+(?:to you\s+)?(?:soon|again|next time)\b|\b(?:see|catch)\s+you\s+(?:soon|again|next time|then)\b|\buntil (?:next time|then)\b/i;
 
 /** The closing turn, ending on the prototype's sentences. Said once, however often it is run. */
 export function endingOnTheClose(text: string, door: Door = 'web', simplerWords?: boolean | null, kind: TheCloseKind = 'usual'): string {
   const close = theCloseFor(door, simplerWords, kind);
   let out = String(text ?? '');
   for (const c of EVERY_CLOSE) if (out.includes(c)) out = out.split(c).join(' ');
-  for (const rx of NOT_BEFORE_THE_CARD) out = out.replace(rx, ' ');
-  /* The plainer close says "That is all for today." in full, so the model's own, said in full, is taken out too. Only then, so the usual close is exactly as it was. */
-  if (simplerWords) out = out.replace(/\bthat is all for today\b[.!]?/gi, ' ');
-  out = withoutQuestionSentences(out);
+  out = withoutTheSentences(out, (p) => NOT_BEFORE_THE_CARD.test(p) || /\?["”’)\]]*\s*$/.test(p));
   out = out
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/\s+([.,;!?])/g, '$1')
     .replace(/[\s,;]+(?:and|but|so)\s*$/i, '')
     .replace(/^[\s,;.]+|[\s,;]+$/g, '')
-    .replace(/,\s*$/, '.')
     .trim();
+  /* What is left ends as a sentence: Neema's closing email read "Thank you  Your check-in is finished" once the question after her thanks
+     was taken out (D-01-R7-03). The trailing comma was stripped above, so the line that made it a full stop never ran. */
+  if (out && !/[.!?]["”’)\]]*$/.test(out)) out = `${out}.`;
   return out ? `${out}\n\n${close}` : close;
+}
+
+/**
+ * "BELOW IS WHAT I WROTE DOWN" ONLY WHERE SOMETHING IS BELOW IT (20-day run, D-306A and D-332W). Halima and Achieng finished, and their
+ * transcripts still read "Below is what I wrote down from your answers." above "Done. Your report is being written", with nothing between.
+ * What was said is kept as it was said; when the transcript is served, the sentence goes from a closing turn that no card stands on and
+ * none is being written for.
+ */
+/* With no card, the question about it goes too: it would ask about nothing (D-341W). */
+const POINTS_BELOW = /[ \t]*Below is what I wrote down from (?:your answers|what you said)\.(?:[ \t]*Is anything wrong\?)?[ \t]*/g;
+export function theCloseAsServed(text: string, aCardFollows: boolean): string {
+  if (aCardFollows) return text;
+  return String(text ?? '').replace(POINTS_BELOW, '').trim();
 }
 
 /** Whether a stored turn is the one that closed: it ends on the close of any door. */

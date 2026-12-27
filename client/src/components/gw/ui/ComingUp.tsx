@@ -16,7 +16,9 @@ export interface ComingUpItem {
   to: string
 }
 
-export function ComingUp({ items, heading = 'Coming up', first }: { items: ComingUpItem[]; heading?: string; /** Show this many, then "And N more" (the design pass). */ first?: number }) {
+export function ComingUp({ items: given, heading = 'Coming up', first }: { items: ComingUpItem[]; heading?: string; /** Show this many, then "And N more" (the design pass). */ first?: number }) {
+  /* Rows on the same day sit under that day said once (screenshot audit, 17 December: four rows each read "Tomorrow, 3am"). */
+  const items = given.map((i, n) => ({ ...i, saysWhen: n === 0 || given[n - 1].when !== i.when }))
   /* ON A REBUILT PAGE, a section like any other: its title, then the day beside what happens on thin rules (blocks.css, .ds-when). */
   const ds = useTheDesignSystem()
   if (ds) {
@@ -27,7 +29,7 @@ export function ComingUp({ items, heading = 'Coming up', first }: { items: Comin
         <div role="list" aria-label={heading}>
           {items.map((i) => (
             <div key={i.when + i.what} className="ds-when" role="listitem">
-              <span className="ds-text-secondary"><b>{i.when}</b></span>
+              <span className="ds-text-secondary">{i.saysWhen && <b>{i.when}</b>}</span>
               <Link className="ds-text-secondary" to={i.to}>{i.what}</Link>
             </div>
           ))}
@@ -43,9 +45,9 @@ export function ComingUp({ items, heading = 'Coming up', first }: { items: Comin
         <h2 id="gwui-comingup-h" className="t-h3">{heading}</h2>
         <div>
           {(() => {
-            const row = (i: ComingUpItem) => (
+            const row = (i: ComingUpItem & { saysWhen: boolean }) => (
               <div key={i.when + i.what} className="gw-when-row">
-                <b className="t-small">{i.when}</b>
+                <b className="t-small">{i.saysWhen ? i.when : ''}</b>
                 <Link className="t-small" to={i.to}>{i.what}</Link>
               </div>
             )

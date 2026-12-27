@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { whereYourReportLives } from '@/pages/grounds/ground-tabs'
 import { TheSharedPictureAPartyReads } from './the-shared-picture-a-party-reads'
+import { thereIsANextCheckIn } from '@/lib/a-ground-that-has-ended'
 import { howCheckable } from './how-checkable-was-that-session'
 import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
 import { Button, Note, Section, Stack, Text } from './ui'
@@ -69,15 +70,18 @@ export function SharedReportForAParty({
           <Text size="body" as="p">{(report as any).saying}</Text>
         </Section>
       ) : report.releasedAt ? (
-        <TheSharedPictureAPartyReads report={report} />
+        <TheSharedPictureAPartyReads report={report} nextCheckIn={thereIsANextCheckIn(ground)} />
       ) : null}
 
       {/* The team board, for every situation that draws one: one main button, holding only its label. */}
       {boardRenders && <div><Button kind="primary" onClick={() => onOpenBoard()}>Open the team board</Button></div>}
 
-      <Section heading="This week">
-        <Button kind="quiet" onClick={() => onOpenWeek()}>What kept happening for three check-ins in a row or more</Button>
-      </Section>
+      {/* A one-time check-in has no week to read, so no heading points at nothing (D-322A). */}
+      {ground?.cadence !== 'ONE_TIME' && (
+        <Section heading="This week">
+          <Button kind="quiet" onClick={() => onOpenWeek()}>What keeps happening, check-in after check-in</Button>
+        </Section>
+      )}
 
       {mySessions.length > 0 && (
         <Section heading="Your check-ins">

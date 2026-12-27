@@ -85,7 +85,8 @@ describe("Imani's read is handed what the others in the check-in sent, as everyb
   it("Kito's inspection report is beside the others' lines, and a document only he may open is not", async () => {
     const { given } = await imanisRead({ summary: '', nothingToRecord: [1] });
     expect(given).toContain('WHAT OTHER PEOPLE IN THIS CHECK-IN HAVE SAID AND SENT');
-    expect(given).toMatch(/\[o1\] Kito Dube, 2026-11-24: sent "Nakuru inspection report\.pdf", which says: County health inspection/);
+    /* Named as every reader names a file (documents/a-documents-name.ts): a file nothing has named yet is "the file" with the name its sender gave (the 21 December demo run, F2.6). */
+    expect(given).toMatch(/\[o1\] Kito Dube, 2026-11-24: sent the file "Nakuru inspection report\.pdf", which says: County health inspection/);
     expect(given).not.toContain('payslip');
     expect(given).not.toContain('61,000');
   });

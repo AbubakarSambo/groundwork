@@ -1,7 +1,7 @@
 import { hasBeenToldOnce } from '../engagement/a-message-sent-once';
 import { anOpeningToldByEmailInstead } from '../whatsapp/by-email-instead';
-import { whatsAppIsOnFor } from '../whatsapp/only-where-whatsapp-is-turned-on';
 import { keptOffThePhone } from '../whatsapp/a-check-in-kept-off-the-phone';
+import { theyAnswerByEmail } from '../whatsapp/connect-whatsapp';
 
 /**
  * EACH OPENING GOES ON ONE CHANNEL ONLY: WHATSAPP IF THEY CAN BE REACHED THERE, OTHERWISE EMAIL (Hafsah's standing rule, release plan
@@ -15,7 +15,7 @@ import { keptOffThePhone } from '../whatsapp/a-check-in-kept-off-the-phone';
  *   - it was tried and did not go (no approved template, STOP, the month's limit): the email goes;
  *   - nothing is recorded yet, and they can be reached on WhatsApp (a number, WhatsApp on for the organisation, the check-in not kept
  *     in the app): the WhatsApp opening is still on its way, so the email waits for the next sweep, half an hour at the most;
- *   - they cannot be reached on WhatsApp: the email goes.
+ *   - they cannot be reached on WhatsApp, or they answer by email (connect-whatsapp.ts, theyAnswerByEmail): the email goes, and no WhatsApp opening.
  */
 export type WhatBecameOfTheOpening = 'went' | 'did-not-go' | 'not-yet';
 
@@ -36,14 +36,13 @@ export async function theEmailOpeningShould(
 ): Promise<'send' | 'skip' | 'wait'> {
   /* Already told by email instead, when WhatsApp could not take the opening (by-email-instead.ts): one channel, one email. */
   if (prisma.platformSetting?.findUnique && (await hasBeenToldOnce(prisma, anOpeningToldByEmailInstead(ci.id)).catch(() => false))) return 'skip';
+  const g = ci.participant.ground;
+  if (await theyAnswerByEmail(prisma, { organizationId: g.organizationId, userId: ci.participant.userId, email: ci.participant.email })) return 'send';
   const rows: any[] = await Promise.resolve(prisma.whatsAppSend?.findMany?.({ where: { checkInId: ci.id, kind: { startsWith: 'checkin-open' } }, select: { kind: true, sentAt: true } }) ?? []).catch(() => []);
   const became = whatBecameOfIt(Array.isArray(rows) ? rows : []);
   if (became === 'went') return 'skip';
   if (became === 'did-not-go') return 'send';
-  const g = ci.participant.ground;
   if (keptOffThePhone(g)) return 'send';
-  const org = await Promise.resolve(prisma.organization?.findUnique?.({ where: { id: g.organizationId }, select: { whatsappAddOnOn: true, whatsappFreeUntil: true } })).catch(() => null);
-  if (!whatsAppIsOnFor(org)) return 'send';
   const person = ci.participant.email
     ? await Promise.resolve(prisma.person?.findFirst?.({ where: { organizationId: g.organizationId, email: { equals: ci.participant.email, mode: 'insensitive' }, active: true }, select: { phone: true, whatsappStoppedAt: true } })).catch(() => null)
     : null;

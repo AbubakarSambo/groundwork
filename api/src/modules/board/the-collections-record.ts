@@ -1,7 +1,8 @@
 import { PLAIN_WORDS } from '../conversation/plain-words';
-import { withTheStageKept, theStagesToKeep, theStagesKept } from './a-deals-stages-are-kept';
+import { withTheStageKept, theStagesToKeep, theStagesKept, whereItStands } from './a-deals-stages-are-kept';
 import { isOneOfThePeople, type APersonALineMayName, type AnOfferedRecord } from './the-kind-of-work';
 import { theTypeOnRecord, theTypeToOffer } from './the-switchboard';
+import { theFilingsOnItems, A_PAYMENT } from './the-proof-on-each-item';
 import { theRelease2CollectionsIsOn } from '../grounds/release-2-collections';
 import { theWordForTheBill, theBillsPlural, type ACollectionsType } from '../grounds/collect-whats-owed';
 
@@ -264,7 +265,7 @@ export function theBillAfter(onFile: ABillOnFile | null, kept: ABillKept, type: 
   const moved = stage === NOT_YET_RAISED && kept.fields[F.number] && !kept.stage ? 'Invoiced' : stage;
   fields = withTheStageKept(fields, moved, saidOn, 'check-in', onFile ? { stage: onFile.stage, since: null } : null);
   const due = aDay(fields[F.fallsDue]);
-  return { stage: moved, fields, dueAt: due ? new Date(`${due}T00:00:00.000Z`) : null };
+  return { stage: whereItStands(fields) ?? moved, fields, dueAt: due ? new Date(`${due}T00:00:00.000Z`) : null };
 }
 
 /**
@@ -348,7 +349,8 @@ export async function fileTheBillsSaid(
       schema,
     );
     const kept = onlyBillsTheLinesSay(it.type, answer?.records ?? [], lines, people);
-    const proven = new Set(((await Promise.resolve(prisma.itemEvidence?.findMany?.({ where: { groundId: e.groundId, countsAs: 'A payment', workItemId: { not: null } }, select: { workItemId: true } })).catch(() => [])) ?? []).map((x: any) => x.workItemId));
+    /* A bill with a payment filed on it, from the one owner of proof (the-proof-on-each-item.ts). */
+    const proven = new Set((await theFilingsOnItems(prisma, e.groundId, { as: [A_PAYMENT] })).map((x) => x.workItemId));
     const at = new Map(lines.map((l) => [l.id, l.createdAt]));
     let written = 0;
     for (const k of kept) {

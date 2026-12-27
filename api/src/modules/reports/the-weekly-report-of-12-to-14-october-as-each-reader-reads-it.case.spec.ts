@@ -43,7 +43,7 @@ describe('the weekly report for 12 to 14 October', () => {
   it('W-3, W-8: what this week shows says what each person sold and one line about the work, then the amber strip', () => {
     expect(grace.whatThisWeekShows).toEqual([
       'Sales moved forward this week, but much more for some people than for others.',
-      'Mercy Wairimu has 25 units on a signed order from Greenfield Supermarket. Tuskys Westgate waits on Joseph Kariuki\'s samples. Mama Mboga Mart has a quote and nothing booked. Joseph has sold none of the 40 units yet. Wanjiru\'s discount has had no answer since 12 October. No buying date is on record for any of Joseph\'s open deals. Kevin Omondi sold 40 units, paid, to Kilele Hotel. Kevin quoted Savannah Cafe and Ngong Road Minimart before asking the budget.',
+      'Mercy Wairimu has 25 units on a signed order from Greenfield Supermarket. Tuskys Westgate waits on Joseph Kariuki\'s samples. Mama Mboga Mart has a quote and nothing booked. Joseph has sold none of the 40 units yet. Wanjiru\'s discount has had no answer since 12 October. None of Joseph\'s open deals has a buying date yet. Kevin Omondi sold 40 units, paid, to Kilele Hotel. Kevin quoted Savannah Cafe and Ngong Road Minimart before asking the budget.',
     ]);
     expect(grace.acrossTheTeam).toEqual(['Joseph Kariuki’s two deals and Mercy Wairimu’s Tuskys Westgate all wait on one person each.']);
   });
@@ -66,7 +66,8 @@ describe('the weekly report for 12 to 14 October', () => {
     expect(grace.forNextWeek.map((t: any) => [t.do, t.why])).toEqual([
       ['Answer Joseph Kariuki on 5 units at KES 4,500 for Juja Hardware', 'Mr Kariuki is waiting for Joseph Kariuki to call back.'],
       ['Decide whether Mama Pima Stores can have 10 units for KES 38,000, which is KES 12,000 off', 'Wanjiru asked Joseph Kariuki on 12 October and has had no answer. You said on 12 October that you would decide that day.'],
-      ['Decide what to do about the samples for Tuskys Westgate', 'Joseph Kariuki promised it three check-ins running, and Mercy Wairimu is still waiting.'],
+      /* Changed 26 December (37683c388, fix round 27, D-08-R26-01): a wait is said in its own sentence, never inside "Decide what to do about". */
+      ['Mercy Wairimu is still waiting for the samples for Tuskys Westgate', 'Joseph Kariuki promised it three check-ins running.'],
       /* Changed 19 October (messages test, finding 5): the reason says what came and when, never "before there was a payment" beside a record that holds one. */
       ['Tell the team a sale counts only with a payment or a signed order', 'Mercy Wairimu counted Greenfield Supermarket as sold on 12 October, and the first document about it came on 13 October.'],
       ['Decide whether Kevin Omondi drops Upper Hill Offices', 'Paul has not answered three calls from Kevin Omondi, on 13 and 14 October. No stall rule is set yet.'],

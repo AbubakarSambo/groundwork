@@ -48,8 +48,8 @@ describe('the quiet note on Today once the free month has ended, as each reader 
     const admin = await theFreeTrialLine(org(ended, ON) as any, `org-${++n}`, 'u-grace', 'ADMIN', IN_THE_WEEKS);
     const lead = await theFreeTrialLine(org(ended, ON) as any, `org-${++n}`, 'u-wanjiru', 'LEAD', IN_THE_WEEKS);
     console.log(`GRACE, AN ADMIN, READS: ${admin}\nWANJIRU, A LEAD, READS: ${lead}`);
-    expect(admin).toBe('Your free month has ended. Everything keeps working until 16 November, and then Groundwork pauses until you choose a plan.');
-    expect(lead).toBe('The free month at Baridi Appliances has ended. Everything keeps working until 16 November, and then Groundwork pauses until an admin chooses a plan.');
+    expect(admin).toBe('Your free time has ended. Everything keeps working until 16 November, and then Groundwork pauses until you choose a plan.');
+    expect(lead).toBe('The free time at Baridi Appliances has ended. Everything keeps working until 16 November, and then Groundwork pauses until an admin chooses a plan.');
   });
 
   it('once paused, an admin and a lead each read that it is paused and that nothing is lost', async () => {

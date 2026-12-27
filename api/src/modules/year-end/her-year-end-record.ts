@@ -31,10 +31,12 @@ async function theYearEndsTheyRead(prisma: any, organizationId: string, userId: 
   return [...new Set([userId, ...grants.map((g) => g.principalUserId)])];
 }
 
-/** Whether the principal has year-end work: a senior person's setup, the year-end job, or a draft. */
+/**
+ * Whether the principal has year-end work: the year-end job, or a draft. Being added as somebody senior who does not sign in is not year-end
+ * work by itself (20-day run day 01, D-025 and D-026): Tausi Pottery's board member was told she was a senior person whose year-end report is
+ * prepared, and offered things she could not get. The job exists only when her administrator asked for it.
+ */
 async function hasYearEndWork(prisma: any, organizationId: string, principalUserId: string): Promise<boolean> {
-  const setup = await Promise.resolve(prisma.principalSetup?.findFirst?.({ where: { organizationId, principalUserId }, select: { id: true } })).catch(() => null);
-  if (setup) return true;
   const job = await Promise.resolve(prisma.persistentJob?.findFirst?.({ where: { organizationId, principalUserId, kind: 'annual_report' }, select: { id: true } })).catch(() => null);
   if (job) return true;
   const draft = await Promise.resolve(prisma.yearEndDraft?.findFirst?.({ where: { organizationId, principalUserId }, select: { id: true } })).catch(() => null);

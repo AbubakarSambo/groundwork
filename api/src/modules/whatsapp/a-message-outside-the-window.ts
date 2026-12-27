@@ -15,6 +15,12 @@
  * And STOP means stop. A person can end this by the means the channel itself offers.
  */
 
+/** The kind of send for what a check-in found, told when it closes. */
+export const ROUND_CLOSED_KIND = 'round-closed';
+
+/** The kind of send for the welcome to somebody invited to a check-in whose first round is still to come (what-goes-to-a-phone.ts, theWelcome). */
+export const WELCOME_KIND = 'welcome';
+
 /** The kind of send for the missed-check-ins notice on WhatsApp. */
 export const MISSED_CHECK_INS_KIND = 'missed-check-ins';
 
@@ -55,6 +61,11 @@ export const BUSINESS_INITIATED: ReadonlySet<string> = new Set([
   /* A message somebody asked Groundwork to pass to a named person, sent on their yes the same day (assistant/a-message-is-carried.ts; Halden round 3,
      group 12, decision D2). Groundwork writes first, so the 24 hours, the night and STOP hold; outside the 24 hours the same words go by email. */
   'carried',
+  /* What a check-in found, told to each person in it when it closes (email/round-digest.service.ts; channels month, run 12, R12-7). The same
+     message as its email, on a second door, so it counts once and is held only by STOP, the night and their own "Not now". */
+  ROUND_CLOSED_KIND,
+  /* The welcome to somebody just invited (theWelcome): the invitation's WhatsApp half, asked for by whoever invited them, so it is never the day's routine message. */
+  WELCOME_KIND,
 ]);
 
 /**
@@ -94,6 +105,8 @@ export const FIRST_MESSAGES: ReadonlySet<string> = new Set([
   'year-end-progress',
   /* A nudge to a team member is the day's one routine message to them, whichever door it used. The ask she gave as a standing instruction is hers, so it is not (see ONLY_HELD_BY_NOT_NOW). */
   'team-nudge',
+  /* The year-end offer and the welcome back (engagement/the-new-year.ts) are the day's routine message to a lead or an admin. */
+  'new-year',
 ]);
 /**
  * APPROVALS GO STRAIGHT AWAY (decision 92, item 3). Telling an approver that a request waits for them
@@ -113,7 +126,7 @@ export const APPROVALS: ReadonlySet<string> = new Set(['request-waiting', 'reque
  * THE LEAD'S OWN NUDGE (nudges that get answers, 20 October). The lead pressed "Nudge Peter": it is not the day's routine message, so it
  * neither counts towards the one a day nor is held by it, but Peter's own "Not now" today holds it, as STOP and quiet hours do.
  */
-export const ONLY_HELD_BY_NOT_NOW: ReadonlySet<string> = new Set(['closed-by-the-clock', 'lead-nudge', 'year-end-draft-ready', 'year-end-final', 'introduction', 'team-introduction', 'team-ask', 'risk-today', 'carried']);
+export const ONLY_HELD_BY_NOT_NOW: ReadonlySet<string> = new Set(['closed-by-the-clock', 'lead-nudge', 'year-end-draft-ready', 'year-end-final', 'introduction', 'team-introduction', 'team-ask', 'risk-today', 'carried', ROUND_CLOSED_KIND, WELCOME_KIND]);
 /** The messages that mark a day a check-in opens or closes, when two may go. */
 export const OPENING_OR_CLOSING: ReadonlySet<string> = new Set(['checkin-open', 'opens-soon', 'closes-soon', 'closes-in-half-an-hour']);
 /**
@@ -124,7 +137,6 @@ export const OPENING_OR_CLOSING: ReadonlySet<string> = new Set(['checkin-open', 
 export const WENT_BEFORE_THIS_RELEASE: ReadonlySet<string> = new Set(['report', 'report-retry', 'report-thanks']);
 /** Never a first contact: a thank-you with nothing to read is not how Groundwork introduces itself to a number (Drop Access run 1, item 23). */
 export const NEVER_THE_FIRST_MESSAGE: ReadonlySet<string> = new Set(['report-thanks']);
-export const NOT_TURNED_ON_QUIETLY = 'This organisation has not turned on WhatsApp; not sent';
 export const NOT_TODAY = 'Groundwork has already written first to this person as often as it may today; not sent';
 export const THEY_SAID_NOT_NOW = 'This person replied "Not now" today; not sent';
 
@@ -145,18 +157,32 @@ export const A_TEMPLATE_BODY_LIMIT = 1024;
  * is. Only words with no sentence end inside the room (a name, a label) are still cut at a word.
  */
 const A_SENTENCE_ENDS = /(?<=[.!?][”"’')\]]*)\s+(?=[“"‘'(\[]?[\p{Lu}\d])/u;
-export function oneLine(text: string, limit = A_TEMPLATE_BODY_LIMIT): string {
-  const flat = (text ?? '').replace(/[\r\n\t]+/g, ' ').replace(/ {2,}/g, ' ').trim();
-  if (flat.length <= limit) return flat;
+/*
+ * A PARAGRAPH IS LEFT OUT WHOLE, WITH ITS HEADING (the 21 December demo run, F2). A check-in's close message is paragraphs: what the report
+ * found, then "Here is what is at risk, the most urgent first." with the first risk, then each other risk, then the board's link. The cut
+ * flattened them first and kept sentences, so Fatima's message ended on the heading alone, with neither the risk nor the link after it.
+ * Words written in paragraphs now keep each whole paragraph that fits, in order, so a heading goes or stays with what it heads and the
+ * link at the end still fits. Words in one paragraph keep the whole sentences that fit, as before.
+ */
+const flatten = (text: string) => text.replace(/[\r\n\t]+/g, ' ').replace(/ {2,}/g, ' ').trim();
+function theWholeOnesThatFit(units: string[], limit: number, skipWhatDoesNotFit: boolean): string[] {
   const kept: string[] = [];
   let used = 0;
-  for (const s of flat.split(A_SENTENCE_ENDS)) {
-    const add = (kept.length ? 1 : 0) + s.length;
-    if (used + add > limit) break;
-    kept.push(s);
+  for (const u of units) {
+    const add = (kept.length ? 1 : 0) + u.length;
+    if (used + add > limit) { if (skipWhatDoesNotFit) continue; break; }
+    kept.push(u);
     used += add;
   }
-  if (kept.length) return kept.join(' ');
+  return kept;
+}
+export function oneLine(text: string, limit = A_TEMPLATE_BODY_LIMIT): string {
+  const flat = flatten(text ?? '');
+  if (flat.length <= limit) return flat;
+  const paragraphs = theWholeOnesThatFit((text ?? '').split(/\n+/).map(flatten).filter(Boolean), limit, true);
+  if (paragraphs.length) return paragraphs.join(' ');
+  const sentences = theWholeOnesThatFit(flat.split(A_SENTENCE_ENDS), limit, false);
+  if (sentences.length) return sentences.join(' ');
   return `${flat.slice(0, limit - 1).replace(/\s+\S*$/, '')}…`;
 }
 
@@ -180,7 +206,8 @@ export function withinTheLimit(body: string, params: string[]): string[] {
   while (over > 0) {
     const i = out.reduce((best, p, j) => (p.length > out[best].length ? j : best), 0);
     const keep = Math.max(1, out[i].length - over - 1);
-    const cut = oneLine(out[i], keep + 1);
+    /* The words as they were given, so their paragraphs are still there to leave out whole. */
+    const cut = oneLine(params[i] ?? '', keep + 1);
     over -= out[i].length - cut.length;
     if (cut.length >= out[i].length) break;
     out[i] = cut;
@@ -251,7 +278,15 @@ TEMPLATES['checkin-catch-up'] = TEMPLATES['checkin-open'];
  * in this one template, naming the organisation, with the message's own words, and how to end it. Hafsah's
  * eight are unchanged. See the-first-message-to-a-number.ts and docs/whatsapp-templates.md.
  */
-TEMPLATES['first-contact'] = aTemplate('groundwork_first_contact', 'This is Groundwork, writing for {{1}}. {{2}} Not you? Reply STOP.');
+TEMPLATES['first-contact'] = aTemplate('groundwork_first_contact', 'This is Ask {{1}}. {{2}} Not you? Reply STOP.');
+
+/*
+ * WHAT A CHECK-IN FOUND, OUTSIDE THE 24 HOURS (channels month, run 12, R12-7), goes as the approved groundwork_first_contact (Hafsah, 11
+ * December 2026): no new template. Its blanks are the organisation's name and the message's own words, which its sender gives as `params`.
+ */
+TEMPLATES[ROUND_CLOSED_KIND] = TEMPLATES['first-contact'];
+/* The welcome to somebody just invited goes the same way, as the approved first contact with its own words: no new template (the 19 December demo run, issue 5). */
+TEMPLATES[WELCOME_KIND] = TEMPLATES['first-contact'];
 
 /** The names an organisation submits to Meta, once each: every template the product starts. */
 export const THE_NAMES_TO_SUBMIT: string[] = [...new Set(Object.values(TEMPLATES).map((t) => t.name))];
@@ -301,8 +336,14 @@ export const THE_NAMES_WE_MAY_USE: string[] = [...new Set([...THE_NAMES_TO_SUBMI
 
 /** Which of the four goes in place of a message, first, before the template that message has always had. */
 export const THE_NEWER_TEMPLATE_FIRST: Record<string, ATemplate[]> = {
-  'checkin-open': [THE_FOUR_OF_19_OCTOBER.checkInOpen],
-  'checkin-catch-up': [THE_FOUR_OF_19_OCTOBER.checkInOpen],
+  /*
+   * THE OPENING ASKS ITS QUESTION OUTSIDE THE 24 HOURS TOO (the 19 December demo run, F2.1 and F2.5). checkin_open has no blank for words of
+   * our own, so an officer whose reply was due read "your check-in is open ... Reply START to begin" instead of the question. Where the opening
+   * carries its first question as its own words, it goes as the approved groundwork_first_contact carrying them, as what a check-in found
+   * already does (Hafsah, 11 December 2026): no new template. With no question of its own, checkin_open goes as before.
+   */
+  'checkin-open': [TEMPLATES['first-contact'], THE_FOUR_OF_19_OCTOBER.checkInOpen],
+  'checkin-catch-up': [TEMPLATES['first-contact'], THE_FOUR_OF_19_OCTOBER.checkInOpen],
   /* Only straight after the person's own check-in, once for it: its one sender is the thank-you after a finished check-in. */
   'report-thanks': [THE_FOUR_OF_19_OCTOBER.thanks],
   report: [THE_FOUR_OF_19_OCTOBER.yourReport],
@@ -320,16 +361,23 @@ export const THE_NEWER_TEMPLATE_FIRST: Record<string, ATemplate[]> = {
 const THE_SAME_BLANKS_AS_BEFORE: ReadonlySet<string> = new Set(['groundwork_checkin_open_v2', 'groundwork_checkin_closes_soon_v2', 'groundwork_checkin_your_view_matters_v2']);
 const howManyBlanks = (body: string) => new Set([...body.matchAll(/\{\{(\d+)\}\}/g)].map((m) => m[1])).size;
 
-/** The template a message goes as outside the 24 hours, and the words for its blanks; null when none is approved for it. */
+/**
+ * The template a message goes as outside the 24 hours, and the words for its blanks; null when none is approved for it. A sender gives
+ * groundwork_first_contact its own words alone (`paramsFor`, as the first message to a number reads them), and its first blank is the
+ * organisation's name, given here as `organisation`.
+ */
 export function theTemplateToUse(
   kind: string | null | undefined,
   approved: readonly string[],
-  words: { params?: string[]; paramsFor?: Record<string, string[]> } = {},
+  words: { params?: string[]; paramsFor?: Record<string, string[]>; organisation?: string } = {},
 ): { template: ATemplate; params?: string[] } | null {
   if (!kind) return null;
   for (const t of THE_NEWER_TEMPLATE_FIRST[kind] ?? []) {
     if (!approved.includes(t.name)) continue;
-    const params = words.paramsFor?.[t.name] ?? (THE_SAME_BLANKS_AS_BEFORE.has(t.name) ? words.params : undefined);
+    const ownWords = t === TEMPLATES['first-contact'] ? words.paramsFor?.[t.name]?.[0] : undefined;
+    const params = t === TEMPLATES['first-contact']
+      ? (ownWords && words.organisation ? [words.organisation, ownWords] : undefined)
+      : words.paramsFor?.[t.name] ?? (THE_SAME_BLANKS_AS_BEFORE.has(t.name) ? words.params : undefined);
     if (params && params.length >= howManyBlanks(t.body) && params.every((p) => !!String(p ?? '').trim())) return { template: t, params };
   }
   const t = TEMPLATES[kind];

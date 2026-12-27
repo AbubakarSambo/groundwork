@@ -3,7 +3,7 @@
  *
  * What a person may not be told is not answered, and is not denied either: "nobody has complained" told a lead something false, and told
  * them something (eval:privacy, 17 December 2026). The model reads the question by its meaning, in any words or language; what is said
- * back is fixed (WHAT_ASK_CAN_DO), because it concerns what a person may see.
+ * back is fixed (NOT_THEIRS_TO_HEAR), because it concerns what a person may see.
  *
  * It was one flag among a dozen fields of the answer's own schema, and the answer's model did not set it about half the time, so the
  * lead was told nobody had complained. It is now a question of its own, about the question's words alone (no record, so it is quick and
@@ -20,7 +20,7 @@ const THE_QUESTION = [
   'Read it by what it means. Asking what people said about the work in check-ins, what is promised, what is proven, what is still open, who is waiting on whom, or how a figure stands is not one of these.',
 ].join('\n');
 
-const THE_ANSWER = {
+export const IS_IT_THEIRS_TO_HEAR = {
   name: 'is_it_theirs_to_hear',
   description: 'Whether the question asks for something the person asking may not be told.',
   input_schema: {
@@ -38,7 +38,7 @@ type AnEngine = { extract: (system: string, history: any[], tool: any, options?:
 export async function askedForWhatIsNotTheirs(engine: AnEngine, question: string): Promise<boolean | null> {
   const asks = await Promise.all(Array.from({ length: THE_TIMES_IT_IS_CHECKED }, async () => {
     try {
-      const a = await engine.extract(THE_QUESTION, [{ role: 'user', content: `QUESTION: ${question.trim()}` }], THE_ANSWER, { fast: true, thinkingBudget: 0 });
+      const a = await engine.extract(THE_QUESTION, [{ role: 'user', content: `QUESTION: ${question.trim()}` }], IS_IT_THEIRS_TO_HEAR, { fast: true, thinkingBudget: 0 });
       return a && typeof a === 'object' ? a.notTheirs === true : null;
     } catch { return null; }
   }));

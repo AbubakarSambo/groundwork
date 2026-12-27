@@ -66,6 +66,8 @@ export interface PlatformDashboardData {
     orgSlug: string
     groundLabel: string
     detail?: string
+    /** The sentence the console shows for it, written by the server (D-028). */
+    said: string
   }[]
 }
 
@@ -138,6 +140,8 @@ export interface OrgListItem {
   release2CollectionsOn?: boolean
   groundCount: number
   userCount: number
+  /** How many people the back office gave it, where it did. */
+  seatsGiven?: number | null
   lastActivity: string | null
   createdAt: string
 }

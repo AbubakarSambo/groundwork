@@ -151,7 +151,8 @@ describe('Request leave', () => {
     fireEvent.change(await screen.findByLabelText('Start date'), { target: { value: '2026-11-01' } })
     fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-11-03' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
-    expect(await screen.findByText('This request could not be sent from here yet. You can ask your assistant for it instead.')).toBeInTheDocument()
+    /* Changed 19 December 2026 (demo run, issue 14): the assistant is named for the organisation in a sentence, as the server's askName. */
+    expect(await screen.findByText('This request could not be sent from here yet. You can send it through Ask Sokoni Fresh instead.')).toBeInTheDocument()
   })
 
   it('on another failure, shows the server’s own message', async () => {

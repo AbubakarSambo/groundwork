@@ -6,7 +6,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AN_ADMIN_SWITCHES_IT_ON } from './a-suite-that-is-off-says-what-to-do';
 import { decidesIt, theStepsFor, whoDecidesNow, type DecidesNow } from './who-may-decide';
 import { dutiesFrom } from './who-holds-each-duty';
-import { loadLookups, type Lookups } from './the-lookups';
+import { loadLookups, theTeamIn, type Lookups } from './the-lookups';
 import { WORKFLOWS_ROW, workflowsFrom, type AWorkflow } from './the-approval-steps';
 import { LEAVE_RULES_ROW, everyDayCounts, inASentence, leaveRulesFrom, theCalendarRulesOf, theKindOf, theRulesThatApply, type LeaveRules } from './the-leave-rules';
 import { readLeaveCalendars } from './the-leave-calendar';
@@ -15,7 +15,7 @@ import { theRuleForEach } from './who-a-rule-is-for';
 import { DUTIES_ROW } from './who-holds-each-duty';
 import { theDaysOf } from './the-leave-board.service';
 import { workingDaysSince } from './a-request-waits-too-long';
-import { leaveInWords, spendInWords, whatTheMoneyIsFor, whereItIsOnTheBoard } from './a-request-in-words';
+import { askedToSpendSaid, leaveInWords, whereItIsOnTheBoard } from './a-request-in-words';
 import { theClashSaid, whoIsOffNamed } from './a-leave-request-as-the-approver-reads-it';
 import { saidAsADay } from './who-is-away';
 
@@ -230,14 +230,14 @@ export class ApprovalsQueueService {
     const asker = (r: Row) => ({ organizationId: org, requesterUserId: r.userId, managerExternalId: lookups.entryOf.get(r.userId)?.managerExternalId ?? null });
     for (const r of leaveRows ?? []) {
       const days = theDaysOf(r as any, leaveAnswers);
-      const now = await whoDecidesNow(this.prisma, theStepsFor('leave', leaveAnswers, days, (r as any).kind ?? null), { ...asker(r), team: lookups.entryOf.get(r.userId)?.department ?? null }, r, { lookups, on: today });
+      const now = await whoDecidesNow(this.prisma, theStepsFor('leave', leaveAnswers, days, (r as any).kind ?? null), { ...asker(r), suite: 'leave', team: theTeamIn(lookups, r.userId) }, r, { lookups, on: today });
       waiting.push({ suite: 'leave', row: r, now, since: r.stepSince ?? r.askedAt ?? today, days });
     }
     /* How much each person's manager approves on their own, where an admin set it for some people (who-a-rule-is-for.ts). */
     const limitOf = spendRows?.length ? await theRuleForEach(this.prisma, org, 'spend.limit').catch(() => new Map<string, number>()) : new Map<string, number>();
     for (const r of spendRows ?? []) {
-      const team = r.team?.trim() || lookups.entryOf.get(r.userId)?.department?.trim() || null;
-      const now = await whoDecidesNow(this.prisma, theStepsFor('spend', withTheLimitFor(spendAnswers, limitOf.get(r.userId)), num(r.amount)), { ...asker(r), team }, r, { lookups, on: today });
+      const team = r.team?.trim() || theTeamIn(lookups, r.userId);
+      const now = await whoDecidesNow(this.prisma, theStepsFor('spend', withTheLimitFor(spendAnswers, limitOf.get(r.userId)), num(r.amount)), { ...asker(r), suite: 'spend', team }, r, { lookups, on: today });
       waiting.push({ suite: 'spend', row: r, now, since: r.stepSince ?? r.createdAt ?? today });
     }
     /* Oldest first, and by id after that, so no two pages ever hold the same request. */
@@ -277,7 +277,7 @@ export class ApprovalsQueueService {
       const r = m.row;
       const waited = workingDaysSince(m.since, c.today);
       const first = firstOf(r.userId);
-      const team = (m.suite === 'spend' ? r.team?.trim() : null) || c.lookups.entryOf.get(r.userId)?.department?.trim() || null;
+      const team = (m.suite === 'spend' ? r.team?.trim() : null) || theTeamIn(c.lookups, r.userId);
       const approvedBy = (r.approvedByIds ?? []).map(you).filter(Boolean);
       const where = whereItIsOnTheBoard({ status: 'waiting', approvedBy, waitingFor: 'you' });
       const pastTheDeadline = c.late(m);
@@ -298,7 +298,7 @@ export class ApprovalsQueueService {
         const every = everyDayCounts(rules, kind);
         const off = team
           ? whoIsOffNamed(
-            approved.filter((a) => a.userId !== r.userId && c.lookups.entryOf.get(a.userId)?.department?.trim() === team && overlaps(a, r as { startsOn: Date; endsOn: Date }))
+            approved.filter((a) => a.userId !== r.userId && theTeamIn(c.lookups, a.userId) === team && overlaps(a, r as { startsOn: Date; endsOn: Date }))
               .map((a) => ({ id: a.userId, first: firstOf(a.userId), full: fullOf(a.userId), startsOn: a.startsOn, endsOn: a.endsOn })),
             r as { startsOn: Date; endsOn: Date })
           : { count: 0, names: [] as string[], busiest: 0 };
@@ -313,10 +313,10 @@ export class ApprovalsQueueService {
       const amount = num(r.amount);
       return {
         id: r.id, suite: 'spend', name: fullOf(r.userId), firstName: first, team, waitingSince: m.since.toISOString(), workingDaysWaiting: waited, pastTheDeadline,
-        says: `${first} asked to spend ${c.spendAnswers.currency ? `${c.spendAnswers.currency} ` : ''}${amount.toLocaleString('en-US')} on ${whatTheMoneyIsFor(r.what ?? '', c.lookups.knownNames)}.${(() => { const att = whatWasAttachedSaid(first || 'They', r as any); return att ? ` ${att}` : ''; })()}`,
+        says: `${askedToSpendSaid(first, amount, c.spendAnswers.currency, r.what ?? '', c.lookups.knownNames)}${(() => { const att = whatWasAttachedSaid(first || 'They', r as any); return att ? ` ${att}` : ''; })()}`,
         /* What they attached, with its words where they could be read, for the approver to read before deciding (polish round 1, 25 October). */
         attached: (r as any).attachedName ? { name: (r as any).attachedName, kind: (r as any).attachedKind, words: (r as any).attachedText ?? null } : null,
-        waitedSays, where, amount, line: `${first}: ${spendInWords(amount, c.spendAnswers.currency, r.what ?? '', c.lookups.knownNames)}`, startsOn: null, endsOn: null, clash: null, standingIn,
+        waitedSays, where, amount, line: askedToSpendSaid(first, amount, c.spendAnswers.currency, r.what ?? '', c.lookups.knownNames), startsOn: null, endsOn: null, clash: null, standingIn,
       };
     }).filter((i) => i.name);
   }

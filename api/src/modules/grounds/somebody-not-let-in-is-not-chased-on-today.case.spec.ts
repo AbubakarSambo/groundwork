@@ -27,12 +27,12 @@ describe('Today as Rukia, who runs the sales team', () => {
   it('before: Faraji, declined at the door, was counted and named', () => {
     // The list counts him as waiting until Today is told he was not let in.
     const r = whatNeedsYou([sales(undefined)], { userId: RUKIA, role: 'MEMBER', organizationId: 'org' }, [], NOW);
-    expect(r.line).toBe('In Sales team, Q3, 4 of 6 have checked in for the second check-in. Brian and Faraji have not checked in yet.');
+    expect(r.line).toBe('In Sales team, Q3, 4 of 6 have answered the second check-in. Brian and Faraji have not checked in yet.');
   });
 
   it('after: he is neither counted nor named, in full sentences', () => {
     const r = whatNeedsYou([sales({ notLetIn: true })], { userId: RUKIA, role: 'MEMBER', organizationId: 'org' }, [], NOW);
-    expect(r.line).toBe('In Sales team, Q3, 4 of 5 have checked in for the second check-in. Brian has not checked in yet.');
+    expect(r.line).toBe('In Sales team, Q3, 4 of 5 have answered the second check-in. Brian has not checked in yet.');
     expect(r.line).not.toMatch(/Faraji|session|;/);
   });
 
@@ -55,13 +55,14 @@ describe('Today as Amani, a participant in the same check-in', () => {
 describe('the service reads who an admin declined, through the one function the board uses', () => {
   it('marks only the person whose latest request was declined', async () => {
     const list = [sales(undefined)] as any[];
-    list[0].participants[5].user.awaitingOrgApproval = true;
+    /* Updated 15 December 2026 (group C third review): Faraji waits by the one fact of waiting, his place here held with a request. */
     const prisma: any = {
-      user: { findUnique: async () => ({ awaitingOrgApproval: false }) },
+      user: { findUnique: async () => ({}) },
+      organizationMembership: { findMany: async ({ where }: any) => (where?.heldForASeat === true ? [{ userId: 'u-Faraji' }] : []), findUnique: async () => ({ role: 'MEMBER', heldForASeat: false }) },
       membershipRequest: { findMany: async () => [{ userId: 'u-Faraji', status: 'DECLINED', decidedByUserId: 'u-admin', decidedAt: new Date() }] },
     };
     const svc = new WhatNeedsYouService(prisma, { list: async () => list, listAwaitingApproval: async () => [] } as any);
     const r = await svc.forReader(RUKIA, 'rukia@example.test', 'org', 'MEMBER');
-    expect(r.line).toBe('In Sales team, Q3, 4 of 5 have checked in for the second check-in. Brian has not checked in yet.');
+    expect(r.line).toBe('In Sales team, Q3, 4 of 5 have answered the second check-in. Brian has not checked in yet.');
   });
 });

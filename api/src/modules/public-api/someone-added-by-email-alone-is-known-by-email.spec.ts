@@ -1,6 +1,7 @@
 import { aWorldForMail } from './a-world-for-mail-to-the-assistant';
 import { theirPlaceHereOnceAdded } from '../participants/a-guest-is-a-guest-from-the-moment-they-are-added';
 import { whoThisIs } from '../people/who-this-is';
+import { whatTheOwnerOfAPlaceNeeds } from '../participants/a-place-in-an-organisation-for-specs';
 
 /**
  * SOMEBODY ADDED TO A CHECK-IN BY THEIR ADDRESS ALONE IS KNOWN BY THAT ADDRESS (Msingi round 2, M1 and M2; round 3, group 3).
@@ -66,6 +67,8 @@ describe('Tobi, added to a check-in by his address alone', () => {
         updateMany: async () => ({ count: 0 }),
       },
     };
+    /* Updated 15 December 2026 (group C third review): the owner of a place counts under the organisation's lock, which this store now has. */
+    whatTheOwnerOfAPlaceNeeds(db);
     await theirPlaceHereOnceAdded(db, MSINGI.id, 'Tobi@msingi.test', { name: 'Tobi Mwangi', byAnAdmin: true, addedBy: 'u-baraka', groundId: 'g-ops' });
     expect(people).toEqual([expect.objectContaining({ organizationId: MSINGI.id, email: 'tobi@msingi.test', givenName: 'Tobi', familyName: 'Mwangi', linkedUserId: 'u-tobi', active: true })]);
   });

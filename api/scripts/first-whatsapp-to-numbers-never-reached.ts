@@ -60,7 +60,6 @@ async function main() {
   const { WhatsAppAddOnService } = await import('../src/modules/billing/whatsapp-add-on.service');
   const { WhatsAppService } = await import('../src/modules/whatsapp/whatsapp.service');
   const { theOpeningsGoToANumberJustSaved } = await import('../src/modules/grounds/the-lead-adds-a-whatsapp-number');
-  const { organisationsThatTurnedWhatsAppOn } = await import('../src/modules/whatsapp/only-where-whatsapp-is-turned-on');
   const { theNumberOnRecord } = await import('../src/modules/whatsapp/one-number-for-a-person');
   const { whereTheyAreOnWhatsApp } = await import('../src/modules/whatsapp/where-they-are-on-whatsapp');
   const { formsOfTheSameNumber } = await import('../src/modules/whatsapp/a-number-whatsapp-can-reach');
@@ -84,12 +83,11 @@ async function main() {
     if (!(await whatsapp.isEnabled())) { console.log('WhatsApp is not set up on this server (its number, its keys or its switch), so nothing can go. Nothing was sent.'); return; }
 
     const orgs: { id: string; name: string }[] = await prisma.organization.findMany({ where: only ? { id: only } : {}, select: { id: true, name: true }, orderBy: { createdAt: 'asc' } });
-    const on = await organisationsThatTurnedWhatsAppOn(prisma, whatsapp, orgs.map((o) => o.id));
     console.log(may.writes ? 'Sending.' : 'A dry run: nothing will be sent.');
     let would = 0; let went = 0; let failed = 0; let held = 0; let waiting = 0;
 
     for (const org of orgs) {
-      if (!on.has(org.id)) { if (only) console.log(`WhatsApp is off for ${org.name}: its add-on is off and its free WhatsApp month has ended. Nothing goes until an admin turns it on at Settings, Billing.`); continue; }
+      /* WhatsApp is part of every plan (10 December 2026): with the platform's switch on, as checked above, it is on for every organisation. */
       const canWriteFirst = await whatsapp.canSendFirstContact(org.id);
 
       const participants: any[] = await prisma.groundParticipant.findMany({

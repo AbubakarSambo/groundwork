@@ -94,18 +94,33 @@ export async function whoHasNotJoinedYet(prisma: any, people: SomebodyInvited[])
   return out;
 }
 
-/** "Amina Otieno was invited and has not joined yet." Several: "Amina Otieno and Jared Okoth were invited and have not joined yet." */
+/**
+ * "Amina Otieno has not joined yet." Several: "Amina Otieno and Jared Okoth have not joined yet." Never "was invited": whether an invitation
+ * went is People and setup's to say, from the row's own invitedAt, and before an admin approves a check-in nobody is invited (D-113).
+ */
 export function theNotJoinedYetLine(names: (string | null)[]): string | null {
   const named = names.map((n) => n?.trim()).filter((x): x is string => !!x);
   const unnamed = names.length - named.length;
   const out: string[] = [];
   if (named.length) {
     const who = named.length === 1 ? named[0] : `${named.slice(0, -1).join(', ')} and ${named[named.length - 1]}`;
-    out.push(named.length === 1 ? `${who} was invited and has not joined yet.` : `${who} were invited and have not joined yet.`);
+    out.push(named.length === 1 ? `${who} has not joined yet.` : `${who} have not joined yet.`);
   }
   if (unnamed) {
     const subject = named.length ? (unnamed === 1 ? '1 other person' : `${unnamed} other people`) : (unnamed === 1 ? '1 person' : `${unnamed} people`);
-    out.push(unnamed === 1 ? `${subject} was invited and has not joined yet.` : `${subject} were invited and have not joined yet.`);
+    out.push(unnamed === 1 ? `${subject} has not joined yet.` : `${subject} have not joined yet.`);
   }
   return out.length ? out.join(' ') : null;
+}
+
+/**
+ * A TARGET HELD BY SOMEBODY WHO HAS NOT JOINED YET (20-day run, KPA gate pass): the board said Musa Kiprono was working on it when he had
+ * never joined, so he had never seen it. "Musa Kiprono has been invited and has not joined yet, so Musa has not seen this target." The
+ * invitation is said only where the row records one went (D-113); the first name stands where a pronoun would be guessed.
+ */
+export function theTargetTheyHaveNotSeenLine(name: string | null, invited: boolean): string | null {
+  const who = name?.trim();
+  if (!who) return null;
+  const first = who.split(/\s+/)[0];
+  return `${who} ${invited ? 'has been invited and has not joined yet' : 'has not joined yet'}, so ${first} has not seen this target.`;
 }

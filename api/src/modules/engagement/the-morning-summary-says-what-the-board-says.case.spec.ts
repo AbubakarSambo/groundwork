@@ -70,7 +70,7 @@ function graceMorning(o: { board?: any; releaseOne?: boolean; said?: any[] } = {
     platformSetting: { findUnique: jest.fn(async ({ where }: any) => (String(where?.key ?? '').includes('direct-morning') ? null : { value: { at: '2026-09-01T00:00:00Z' } })), create: jest.fn(), update: jest.fn() },
     user: { findUnique: jest.fn(async () => ({ firstName: 'Grace', email: 'grace@dropaccess.test', phoneNumber: null, deletedAt: null, isActive: true })), findMany: jest.fn(async () => []) },
     person: { findFirst: jest.fn(async () => ({ phone: '+254700300001', externalId: 'grace' })), findMany: jest.fn(async () => []) },
-    groundParticipant: { findMany: jest.fn(async ({ where }: any) => (where?.userId ? [{ id: 'gp-grace', groundId: G }] : PEOPLE.filter((p) => p.partyType !== 'INITIATOR').map((p) => ({ ...p, groundId: G, email: null, managingOnly: false, leftAt: null, user: { ...p.user, lastName: null, awaitingOrgApproval: false } })))) },
+    groundParticipant: { findMany: jest.fn(async ({ where }: any) => (where?.userId ? [{ id: 'gp-grace', groundId: G }] : PEOPLE.filter((p) => p.partyType !== 'INITIATOR').map((p) => ({ ...p, groundId: G, email: null, managingOnly: false, leftAt: null, user: { ...p.user, lastName: null } })))) },
     groundDependency: { findMany: jest.fn(async () => [SAMPLES]) },
     recordEntry: { findMany: jest.fn(async () => (o.said ?? SAID).map((l: any, i: number) => ({ id: `re-${i}`, checkInId: null, disputedAt: null, ...l }))) },
     workItem: { findMany: jest.fn(async () => ON_RECORD) },

@@ -1,3 +1,4 @@
+import { theWaitsAsTheAccountReadsThem } from '../account/the-account';
 import { PartyType } from '@prisma/client';
 import { forTheLeadFrom, type Reader } from './what-today-reads-from-the-record';
 import { whatTheLeadsWeeklyReportSays } from '../engagement/the-leads-own-weekly-report';
@@ -25,18 +26,28 @@ async function wanjirusList() {
   };
   const reader: Reader = { userId: 'u-wanjiru', isAdmin: false };
   const nameOf = (pid: string) => { const p = PEOPLE.find((x) => x.id === pid); return p ? `${p.user.firstName} ${p.user.lastName}` : 'a colleague'; };
-  return (await forTheLeadFrom(prisma, 'g-fees', { ground, participants: PEOPLE, checkIns: [], nameOf } as any, reader, 8))!;
+  /* Changed in fix round 27 (37683c388): a wait is said by the account's one sentence for it, so the record handed in carries its account, as load() gives it. */
+  const waits = theWaitsAsTheAccountReadsThem((ground as any).dependencies ?? []);
+  return (await forTheLeadFrom(prisma, 'g-fees', { waits, account: { waits, items: [], documents: [], asOf: null }, ground, participants: PEOPLE, checkIns: [], nameOf } as any, reader, 8))!;
 }
 
 describe("Wanjiru's list of what to do this week", () => {
   it('"my reminder" is Aisha Kamau\'s, never said in Wanjiru\'s letter as hers', async () => {
     const item = (await wanjirusList()).find((x) => x.decide.includes('reminder'))!;
-    expect(item.decide).toBe('Decide what to do about a response to Aisha Kamau’s reminder.');
+    /* Changed in fix round 27 (37683c388): the wait is said in the account's one sentence for it; "my" is still Aisha's, never Wanjiru's. */
+    /* Changed 26 December: since f9d2abe72 what somebody waits for is said from the reader's side by the one owner (aThingInTheirOwnWords), so
+       "my reminder", after "Aisha Kamau is waiting", is "their reminder": still hers, never Wanjiru's. This case was set against the older words. */
+    expect(item.decide).toBe('Aisha Kamau is waiting on Upendo Schools for a response to their reminder, since Monday 12 October 2026.');
+    expect(JSON.stringify(item)).not.toMatch(/\bmy\b/);
   });
   it('the letter keeps "Mr. Baraka" whole', async () => {
     const item = (await wanjirusList()).find((x) => x.decide.includes('proof of payment'))!;
-    expect(item.why).toBe('Aisha Kamau cannot move until it is settled, and it is waiting on Mr. Baraka.');
+    /* Changed in fix round 27 (37683c388): the holder is in the wait's own sentence now, whole, and the reason says only who cannot move. */
+    expect(item.decide).toBe('Aisha Kamau is waiting on Mr. Baraka for proof of payment, since Monday 12 October 2026.');
+    expect(item.why).toBe('Aisha Kamau cannot move until it is settled.');
     const letter = whatTheLeadsWeeklyReportSays({ weekStart: '2026-10-12', forNextWeek: [{ do: item.decide, why: `${item.why} Once it is settled, I can close it.` }] }, new Date('2026-10-16T14:00:00Z'))!;
-    expect(letter.toDo[0].why).toBe('Aisha Kamau cannot move until it is settled, and it is waiting on Mr. Baraka.');
+    console.log(`WHAT WANJIRU'S LETTER SAYS\n${letter.toDo[0].do} ${letter.toDo[0].why}`);
+    expect(letter.toDo[0].do).toContain('waiting on Mr. Baraka for proof of payment');
+    expect(letter.toDo[0].why).toBe('Aisha Kamau cannot move until it is settled.');
   });
 });

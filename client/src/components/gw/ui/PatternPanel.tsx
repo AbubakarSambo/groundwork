@@ -102,9 +102,9 @@ export function PatternPanel({
 
   return (
     <Panel className="gwui-panel-caution">
-      {name && <div className="gwui-fs-13 gwui-ink-dark gwui-mb-4" style={{ fontWeight: 700 }}>{name}</div>}
+      {name && <div className="gwui-fs-13 gwui-ink-dark gwui-mb-4" style={{ fontWeight: 600 }}>{name}</div>}
       <Stack gap={6}>
-        <p className="gwui-panel-text" style={{ fontWeight: 700 }}>{pattern.heading}</p>
+        <p className="gwui-panel-text" style={{ fontWeight: 600 }}>{pattern.heading}</p>
         {(pattern.whatHappened || pattern.howOften) && (
           <p className="gwui-panel-text">
             {[pattern.howOften, pattern.whatHappened].filter(Boolean).join(' ')}
@@ -170,7 +170,7 @@ export function PatternPanel({
         */}
         {!pattern.yours && (
           <Stack gap={4}>
-            <p className="gwui-panel-text" style={{ fontWeight: 700 }}>After talking it through, was this right?</p>
+            <p className="gwui-panel-text" style={{ fontWeight: 600 }}>After talking it through, was this right?</p>
             <FlexRow gap={8} wrap>
               {([
                 ['RIGHT', 'Right'],

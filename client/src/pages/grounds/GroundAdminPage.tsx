@@ -1,4 +1,6 @@
+import { SharingNow } from '@/components/gw/HowTheSharingIsGoing'
 import { WaitingForYouToConfirm } from '@/components/gw/ThePlanPage'
+import { theCheckInPagesTabs } from '@/pages/grounds/ground-tabs'
 import { AnAdminDecidesWhetherItStarts } from './an-admin-decides-whether-it-starts'
 import { howItEnded, hasStalled, itRanOutOfTime } from '@/lib/a-ground-that-has-ended'
 import { scrollToId } from '@/lib/scroll-to'
@@ -7,14 +9,13 @@ import { plannedSessionsFor } from '@/lib/sessionCount'
 import { hasDoneThisSession, whichSessionIsThisCheckInOn } from '@/lib/which-session-are-we-on'
 import { theCountOf } from '@/lib/the-one-count'
 import { useState, useEffect, useRef } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { ContextPage } from '@/components/gw/ContextPage'
 import { ReferencesAndResourcesPage } from './ReferencesAndResources'
 import { MyWorkPage } from './MyWorkPage'
-import { REFERENCES_AND_RESOURCES } from '@/lib/the-references-tab'
 import { YourWork } from '@/components/gw/checkin/YourWork'
-import { Note, Callout, Button, Panel, Stack, Empty, Folded, Modal, Skeleton } from '@/components/gw/ui'
+import { Note, Callout, Button, Stack, Empty, Modal, Skeleton } from '@/components/gw/ui'
 import { theClosingAfterYourFirstCheckIn, takeTheFirstCheckInClosing, theRhythmInFull } from '@/lib/the-closing-after-your-first-check-in'
 import { GroundGone } from '@/components/gw/GroundGone'
 import { useAuthStore } from '@/stores/auth'
@@ -25,6 +26,7 @@ import { cadenceLabel } from '@/lib/cadence'
 import { personLabel as onePersonsLabel, peopleLabels, atTheStart } from '@/lib/utils'
 import { TheReportIsAListOfSessions, type SessionRow } from '@/components/gw/TheReportIsAListOfSessions'
 import { buildSessionRows } from '@/lib/session-rows'
+import { boardApi } from '@/api/board'
 import { reportsApi } from '@/api/reports'
 import { participantsApi } from '@/api/participants'
 import { toast } from 'sonner'
@@ -33,6 +35,9 @@ import { useOpenSession } from '@/hooks/useOpenSession'
 import { SessionPaywallModal } from '@/components/gw/checkin/SessionPaywallModal'
 import { BetweenCheckIns } from '@/components/gw/BetweenCheckIns'
 import { UntilTheNextOne } from '@/components/gw/UntilTheNextOne'
+
+/** What the person named to run a check-in reads on its Check-in tab before they confirm it (D-271W). */
+const WAITING_FOR_YOUR_YES_HERE = 'This check-in was set up for you to run, and it starts when you confirm it. Nobody in it is invited until then.'
 import { ChatPage } from '@/pages/chat/ChatPage'
 import { useWhatsAppIsOn } from '@/lib/whatsapp-is-on'
 import { CheckInHeader } from '@/components/gw/ui/CheckInHeader'
@@ -42,7 +47,7 @@ import { CheckInPeopleAndSetup } from './CheckInPeopleAndSetup'
 import { rememberWhoWasNotInvited } from './who-was-not-invited'
 import { TheyWereNotInvited } from './TheyWereNotInvited'
 import { SendTheReportToEveryone } from '@/components/gw/SendTheReportToEveryone'
-import { GETTING_YOUR_FIRST_QUESTION_READY } from '@/lib/opening-is-slow'
+import { GettingYourFirstQuestion } from '@/components/gw/ui/GettingYourFirstQuestion'
 
 /**
  * THE THIRD COPY OF THE SITUATION NAMES, DELETED.
@@ -152,6 +157,9 @@ function sentencesFor(why: { starts_later: number; no_seat: number; mail_failed:
   return out
 }
 
+/** The length the timeframe editor starts on until the check-in's own is read. */
+const A_LENGTH_NOT_YET_CHOSEN = 90
+
 export function GroundAdminPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
@@ -195,10 +203,9 @@ export function GroundAdminPage() {
    *
    * Same map the tab row uses below, so a link cannot mean one thing to the row and another here.
    */
-  const [tab, setTab] = useState<Tab>(() => {
-    const asked = searchParams.get('tab') ?? ''
-    return FROM_TAB_KEY[asked] ?? (['chat', 'docs', 'report', 'settings'].includes(asked) ? (asked as Tab) : 'chat')
-  })
+  /* The tab is the address's, never a copy of it, so a link that changes the address changes the tab (D-304A). */
+  const asked = searchParams.get('tab') ?? ''
+  const tab: Tab = FROM_TAB_KEY[asked] ?? (['chat', 'docs', 'report', 'settings'].includes(asked) ? (asked as Tab) : 'chat')
   /*
    * THE CURRENT TAB, READABLE FROM INSIDE AN ALREADY-IN-FLIGHT REQUEST. `tab` itself is fine for
    * anything that renders, but the auto-open effect below fires a request the moment the page
@@ -210,7 +217,6 @@ export function GroundAdminPage() {
   useEffect(() => { tabRef.current = tab }, [tab])
   /** So a tab can be linked to and come back to. Replace, not push: tabs are not history. */
   const goTab = (t: Tab) => {
-    setTab(t)
     const key = TO_TAB_KEY[t]
     const next = new URLSearchParams(searchParams)
     if (key) next.set('tab', key); else next.delete('tab')
@@ -225,7 +231,7 @@ export function GroundAdminPage() {
      People and setup entirely - so switching there is not enough, the timeframe editor there has
      to open too. Passed down as `forceOpenTimeframe`; CheckInPeopleAndSetup opens on it once. */
   const [openTimeframe, setOpenTimeframe] = useState(false)
-  const [timelineDaysDraft, setTimelineDaysDraft] = useState(90)
+  const [timelineDaysDraft, setTimelineDaysDraft] = useState(A_LENGTH_NOT_YET_CHOSEN)
   const [cadenceDraft, setCadenceDraft] = useState<GroundCadence>('WEEKLY')
   /* Which days a check-in may open on. Empty means nobody said, which is not the same as every
      day - see WhichDaysTheyWork. This is the only place the rhythm can be changed after creation,
@@ -292,6 +298,23 @@ export function GroundAdminPage() {
     queryKey: ['ground', id],
     queryFn: () => groundsApi.get(id!),
     enabled: !!id,
+  })
+
+  /* The board's own line for each session (phaseSpine.sessions[].says), read from the board's query so "Every check-in" and the board say the same thing. */
+  const { data: board } = useQuery({
+    queryKey: ['board', id, undefined],
+    queryFn: () => boardApi.get(id!),
+    enabled: !!id && tab === 'report' && (ground as any)?.boardRenders !== false,
+    retry: false,
+  })
+  /* When today's report is shared, from its one owner (howTodaysReportIsShared), the same sentence the board and the report read: a check-in
+     that repeats shares at its set time, and this page said "When the last person answers" of it (Y5, D-12-R19-03). */
+  const { data: sharing } = useQuery({
+    queryKey: ['report-sharing', id],
+    queryFn: () => reportsApi.sharing(id!),
+    enabled: !!id && tab === 'report',
+    retry: false,
+    staleTime: 30_000,
   })
 
   /*
@@ -417,7 +440,8 @@ export function GroundAdminPage() {
   /* REVIEW ROUND 3, ITEM 1's RULE, HERE TOO: an IN_PROGRESS session is open, whatever its
      availableFrom says - that date gates a session that has not started, not one already
      running. Same fix as GroundParticipantPage.tsx's myOpenForAutoOpen/opensLater. */
-  const myOpenOpensLater = !!myOpenAvailableFrom && new Date(myOpenAvailableFrom).getTime() > Date.now() && (myOpenCheckIn as any)?.status !== 'IN_PROGRESS'
+  /* The server's, by its own clock (20-day run, D-066). */
+  const myOpenOpensLater = !!(myOpenCheckIn as any)?.opensLater
   /**
    * THE SAME TWO VALUES THE COMPOSER (AND, BEFORE ROUND 4, GroundChat) READ FOR "OPENS ON" - see
    * people-and-setup-as-each-reader-reads-it.spec.tsx, which pins this exact derivation as a source check,
@@ -981,7 +1005,8 @@ export function GroundAdminPage() {
     if (ground?.label) setGroundLabel(prev => prev || ground.label)
     // Seed the timeframe controls from what the ground actually is, so the form
     // opens showing the truth rather than a default that would silently change it.
-    if (ground?.timelineDays) setTimelineDaysDraft(ground.timelineDays)
+    /* Its own length, 0 included: a check-in that runs until it is ended holds 0, and the 90 default read as a change nobody made (D-350W). */
+    if (ground?.timelineDays != null) setTimelineDaysDraft(ground.timelineDays)
     if (ground?.cadence) setCadenceDraft(ground.cadence as GroundCadence)
     /* Seeded like the rest: an empty picker on a check-in that already skips weekends would offer
        to put it back on Sundays by pressing save. */
@@ -1003,7 +1028,8 @@ export function GroundAdminPage() {
   const sameDays = (a: number[] | null | undefined, b: number[] | null | undefined) =>
     workingDaysOf(a).join(',') === workingDaysOf(b).join(',')
   const theTimeframeChanged = !!ground && (
-    timelineDaysDraft !== ground.timelineDays
+    /* A check-in that runs until it is ended is served no length, so the draft still holds the one it started with (D-350W). */
+    timelineDaysDraft !== (ground.timelineDays ?? A_LENGTH_NOT_YET_CHOSEN)
     || cadenceDraft !== ground.cadence
     || !sameDays(workingDaysDraft, (ground as { workingDays?: number[] }).workingDays)
     || anchorDayDraft !== (((ground as any)?.cadenceAnchorDay ?? null) as number | null)
@@ -1376,20 +1402,25 @@ export function GroundAdminPage() {
         /* Carried for every reader. CheckInPeopleAndSetup's roster matches its own rows to this by `id`, so it can fold the
            session-completion fact into a row that already has the person's own label (no name of its own: issue 66). */
         id: p.id as string,
-        done: hasDoneThisSession(theirs, current),
+        /* Whether they answered it is the one count's, the same the header's "N of M" reads (the 19 December demo run, F2.9: Tunde's row said he had
+           not checked in while the count had him). The grid's own rule is read only where the server served no count. */
+        done: thisSessionsCount ? thisSessionsCount.answered.includes(p.id) : hasDoneThisSession(theirs, current),
+        /* Said something in it and not finished, by the same count (recording 15, F2.9: Tunde's "Done." in check-in 4 read "has not checked in"). */
+        started: !!thisSessionsCount?.started?.includes(p.id),
+        session: current as number,
         isSelf: p.userId === user?.id,
         /* GROUP 3'S REVIEW, CONTRADICTION 4: held outside the organisation, by an admin - not by
            the session's own clock. Read with `p?.` (not
            `p.`) only so this is not a second match for waiting-on-your-org-is-not-waiting-on-them
            .spec.ts's check that "Invite pending" is decided before this field is - that rule is
            about the roster row below, not this one. */
-        waitingToBeLetIn: !!p?.user?.awaitingOrgApproval,
+        waitingToBeLetIn: !!p?.notLetInYet && !p?.notLetIn,
         notJoinedYet: !!(p as any)?.notJoinedYet,
       }
     })
 
   return (
-    <div className="gwui-page-shell">
+    <div className={tab === 'chat' ? 'gwui-page-shell nl nl-check-in' : 'gwui-page-shell'}>
       {/*
         HAFSAH, 30 SEPTEMBER, THE SETTING ROW, ITEM 3: THE SHARED PAGE FRAME, NOT A NARROWER ONE OF
         THIS PAGE'S OWN.
@@ -1406,7 +1437,7 @@ export function GroundAdminPage() {
         <CheckInHeader
           crumbs={[{ label: 'Check-ins', to: '/grounds' }, { label: ground.label }]}
           title={ground.label}
-          subtitle={(ground as any).cadence ? (theRhythmInFull(ground as any, { untilEnded: !!(ground as any).runsUntilEnded }) ?? `${cadenceLabel((ground as any).cadence, (ground as any).cadenceDays)}.`) : undefined}
+          subtitle={(ground as any).cadence ? (theRhythmInFull(ground as any, { untilEnded: (ground as any).untilItIsEnded }) ?? `${cadenceLabel((ground as any).cadence, (ground as any).cadenceDays)}.`) : undefined}
           action={(
             <div>
               {/*
@@ -1481,16 +1512,8 @@ export function GroundAdminPage() {
              * excludes it for. This one tab reads `viewerChecksIn` on its own; every other tab
              * keeps the existing rule.
              */
-            [
-              /* No Board tab for a check-in the server says has no board (Hafsah, 15 November 2026): nobody is sent to a page that only points elsewhere. */
-              ...((ground as any).boardRenders === false ? [] : [{ key: 'board', label: 'Board', to: `/grounds/${id}/board` }]),
-              { key: 'checkin', label: 'Check-in' },
-              { key: 'context', label: REFERENCES_AND_RESOURCES },
-              { key: 'mywork', label: 'My work' },
-              { key: 'people', label: 'People and setup' },
-            ].filter(t => t.key === 'checkin'
-              ? viewerChecksIn
-              : (isInitiator || viewerIsAParty) || (t.key === 'board' || t.key === 'context' || t.key === 'people'))
+            /* From the one owner of which tabs a person has, the same list the board and the report pages draw (ground-tabs.ts). */
+            theCheckInPagesTabs(id!, ground, user?.id)
           }
           onSelectTab={(k) => {
             if (k === 'checkin') goTab('chat')
@@ -1510,7 +1533,8 @@ export function GroundAdminPage() {
         */}
         {!isInitiator && (
           <Note>
-            You can read this check-in’s board and reports. {(() => {
+            {/* An admin who may change how it is set up is told so (the 19 December demo run, issue 8). */}
+            {(ground as any).mayChangeSetup === true ? 'You can read this check-in’s board and reports, and change how it is set up. ' : 'You can read this check-in’s board and reports. '}{(() => {
               const lead = (ground.participants ?? []).find((p: any) => p.partyType === 'INITIATOR')
               const first = (lead?.user?.firstName ?? '').trim()
               const last = (lead?.user?.lastName ?? '').trim()
@@ -1659,7 +1683,7 @@ export function GroundAdminPage() {
             })()}
           />
         )}
-        {/* WHAT NEEDS THE LEAD, AT THE TOP OF HER CHECK-IN (Rhea call, 25 November 2026: Clinton and Leah could not find where to approve
+        {/* WHAT NEEDS THE LEAD, AT THE TOP OF HER CHECK-IN (Kilimo call, 25 November 2026: Clinton and Leah could not find where to approve
             their targets). The targets read from a plan or her own check-in wait for her yes in one list, which no tab drew any more. Nothing
             is drawn when nothing waits. */}
         {isInitiator && tab !== 'chat' && <WaitingForYouToConfirm groundId={id!} heading="Needs you" />}
@@ -1707,14 +1731,18 @@ export function GroundAdminPage() {
         */}
         {tab === 'chat' && (() => {
           const ended = hasStalled(ground.status) || !!howItEnded(ground as any)
-          const myRows = ((ground?.checkIns ?? []) as any[]).filter((c) => c.participantId === myParticipantId)
+          /* Her set-up is never one of her check-ins (D-17-R1-01): Lilian, who only runs "S12 Mto Mawe pump", opened My work on "This check-in is
+             closed. You gave no answers in it", her done set-up row, while the check-in was open. */
+          const myRows = ((ground?.checkIns ?? []) as any[]).filter((c) => c.participantId === myParticipantId && !c.isSetup)
           const lastFinished = myRows.filter((c) => c.status === 'COMPLETED').sort((x, y) => (y.sessionNumber ?? 0) - (x.sessionNumber ?? 0))[0] ?? null
           /* Decision 133: after her first, the lead checks in when she chooses, so nothing is opened for her unless she has started. */
           const choosing = theLeadChecksInWhenSheChooses && (myOpenCheckIn as any)?.status !== 'IN_PROGRESS'
           const due = viewerChecksIn && !ended && !!myOpenCheckIn && !myOpenOpensLater && !choosing
           const showing: string | null = searchParams.get('c') ?? (due ? null : lastFinished?.id ?? null)
-          /* Decision 133: the lead checks in when she chooses, so her box starts her check-in rather than adding a note. */
-          const lead = isInitiator
+          /* Decision 133: the lead checks in when she chooses, so her box starts her check-in rather than adding a note. A lead who only runs it
+             (managingOnly) has no check-in of her own, so she is never told she has not checked in yet; she reads what anybody who does not
+             answer it reads (the 21 December demo run, F1.3: Abubakar, who had said he has no part in it, was told "You have not checked in here yet"). */
+          const lead = isInitiator && viewerChecksIn
           const firstClosing = isInitiator && theFirstClosing ? (() => {
             const c = theClosingAfterYourFirstCheckIn(ground as any)
             return (
@@ -1737,6 +1765,15 @@ export function GroundAdminPage() {
               </Callout>
             )
           if (ended && !showing) return endedNote
+          /* Waiting for the person named to run it, from the one waiting state (D-271W): his Check-in tab showed only "Check in again". */
+          if (ground.status === 'AWAITING_LEAD' && !showing) {
+            return (
+              <Callout tone="info">
+                {isInitiator ? WAITING_FOR_YOUR_YES_HERE : 'This check-in has not started yet. It is waiting for the person named to run it to confirm it, and nobody in it is invited until they do.'}
+                {isInitiator && <>{' '}<button type="button" className="gwui-plain-link" onClick={() => goTab('settings')}>Read it and confirm it on People</button></>}
+              </Callout>
+            )
+          }
           if (showing) {
             return (
               <>
@@ -1751,15 +1788,12 @@ export function GroundAdminPage() {
             )
           }
           if (due) {
-            return myOpenSessionFailed ? (
-              <Note>
-                {myOpenSessionError}{' '}
-                <Button kind="quiet" size="small" onClick={() => { retryMyOpenSession(); openMySession(myOpenCheckIn, { isFreeGround: (ground as any)?.isFreeGround, groundLabel: (ground as any)?.label, isInitiator }) }}>
-                  Try again
-                </Button>
-              </Note>
-            ) : (
-              <Note>{GETTING_YOUR_FIRST_QUESTION_READY}</Note>
+            return (
+              <GettingYourFirstQuestion
+                failed={myOpenSessionFailed}
+                error={myOpenSessionError}
+                onRetry={() => { retryMyOpenSession(); openMySession(myOpenCheckIn, { isFreeGround: (ground as any)?.isFreeGround, groundLabel: (ground as any)?.label, isInitiator }) }}
+              />
             )
           }
           if (lead) return <UntilTheNextOne groundId={id!} myCheckIns={myRows} theLeadChecksInWhenSheChooses />
@@ -1774,16 +1808,10 @@ export function GroundAdminPage() {
               />
             )
           }
-          return (
-            <Panel>
-              <Stack gap={10}>
-                <p className="gwui-panel-text">
-                  You do not answer this check-in yourself. The board shows what has come from it so far.
-                </p>
-                <Link className="gwui-plain-link" to={`/grounds/${id}/board`}>Go to the board</Link>
-              </Stack>
-            </Panel>
-          )
+          /* Somebody who does not answer it has no Check-in tab, so the page opens on the board, a tab they have, never on a card that only
+             points there under no tab marked open (recording 17, F1.3, after saving a check-in Abubakar runs and does not answer). Where
+             there is no board, on People and setup. */
+          return <Navigate replace to={(ground as any).boardRenders === false ? `/grounds/${id}?tab=people` : `/grounds/${id}/board`} />
         })()}
 
         {/**
@@ -1925,7 +1953,7 @@ export function GroundAdminPage() {
             {!(ground as any).atLeastTwoInThisRound && (
               <Callout tone="warning" role="status">
                 The shared report compares two accounts. Add somebody and this will build.{' '}
-                <button type="button" className="gwui-plain-link" onClick={() => setTab('settings')}>Add a person</button>
+                <button type="button" className="gwui-plain-link" onClick={() => goTab('settings')}>Add a person</button>
               </Callout>
             )}
             {/* What success looks like is deliberately NOT here - see the note in
@@ -1936,7 +1964,8 @@ export function GroundAdminPage() {
               boardRenders={!!(ground as any).boardRenders}
               onOpenBoard={() => navigate(`/grounds/${ground.id}/board`)}
               onOpenSession={(n: number) => navigate(`/grounds/${ground.id}/session/${n}`)}
-              onOpenWeek={() => navigate(`/grounds/${ground.id}/report/week`)}
+              onOpenWeek={(ground as any).cadence === 'ONE_TIME' ? undefined : () => navigate(`/grounds/${ground.id}/report/week`)}
+              lines={(board as any)?.phaseSpine?.sessions ?? []}
             />
 
             {/*
@@ -1946,11 +1975,14 @@ export function GroundAdminPage() {
               screen's one navy button is the header's own "Your check-in".
             */}
             {isInitiator && (
-              <SendTheReportToEveryone
+              <details className="nl-fold-card"><summary>Send this check-in’s report</summary><SendTheReportToEveryone
                 groundId={id!}
                 participants={(ground.participants ?? []) as any[]}
-                answered={new Set(((ground.checkIns ?? []) as any[]).filter((c) => c.status === 'COMPLETED' && c.sessionNumber === Math.max(1, roundDone > 0 ? openRound : openRound - 1)).map((c) => c.participantId))}
-              />
+                /* Who answered is the one count's (the-one-count.ts), the same as the board's "5 of 5 checked in": Peter Langat finished his
+                   check-in and then added his checklists, so his row is open again, and this read only COMPLETED rows and left him out of
+                   the send (retest 18, D-12-R18-02). */
+                answered={new Set(theCountOf(ground, Math.max(1, roundDone > 0 ? openRound : openRound - 1))?.answered ?? [])}
+              /></details>
             )}
 
             {/*
@@ -1967,16 +1999,14 @@ export function GroundAdminPage() {
             */}
             {/* Folded, under the board and the session list: it is the exception, not the page. */}
             {isInitiator && (ground as any).report && !(ground as any).report.releasedAt && (
-              <Folded summary="Closing a check-in early">
+              <details className="nl-fold-card"><summary>Close this check-in early</summary>
                 <Note>
-                  When the last person answers, the report goes out to everybody on its own - you do
-                  not have to do anything. If you need to stop waiting, you can close this check-in
-                  now and publish what there is. It will be missing whoever has not answered.
+                  {sharing?.says ? `${sharing.says.trim().replace(/([^.!?])$/, '$1.')} ` : ''}Don’t want to wait? You can close this check-in and share what there is. Anyone who hasn’t answered will be left out.
                 </Note>
                 {!showReleaseConfirm ? (
                   <Stack gap={10}>
                     <Button kind="quiet" size="small" onClick={() => setShowReleaseConfirm(true)}>
-                      Close this check-in now and publish what there is
+                      Close it and share what there is
                     </Button>
                   </Stack>
                 ) : (
@@ -1990,16 +2020,16 @@ export function GroundAdminPage() {
                       anybody who has not answered loses their turn on this check-in.
                     </Callout>
                     <div className="gwui-button-row">
-                      <Button kind="secondary" redText size="small" disabled={releaseReport.isPending} onClick={() => releaseReport.mutate()}>
-                        {releaseReport.isPending ? 'Publishing…' : 'Publish it now'}
-                      </Button>
+                      {releaseReport.isPending ? <SharingNow going failed={null} /> : <Button kind="secondary" redText size="small" onClick={() => releaseReport.mutate()}>
+                        Publish it now
+                      </Button>}
                       <Button kind="quiet" size="small" onClick={() => setShowReleaseConfirm(false)}>
                         Keep waiting
                       </Button>
                     </div>
                   </Stack>
                 )}
-              </Folded>
+              </details>
             )}
           </Stack>
         )}

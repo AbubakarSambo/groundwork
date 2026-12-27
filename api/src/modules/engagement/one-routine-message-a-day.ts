@@ -29,6 +29,8 @@ export const ROUTINE_EMAILS: ReadonlySet<string> = new Set([
   'sendTheRoutineMessageByEmail',
   /* The year-end progress note (Ebele, increment 4): only when something meaningful is new, and then still the day's one. */
   'sendTheYearEndProgress',
+  /* The year-end offer and the welcome back (engagement/the-new-year.ts, 11 December 2026): Groundwork decides to send them, so each is the day's one. */
+  'sendTheNewYearMessage',
   /* Not 'sendTimeRunningOut' (Release 1, pull request 5): "runs out in 7 days" is the only warning before a check-in is stalled, and the
      summary's lines can be cut for room, so it stays an email of its own rather than waiting for the summary and folding into it
      (docs/release-questions.md). It never holds the summary back: the summary is never held by the day's count. */

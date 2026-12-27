@@ -6,6 +6,7 @@ import {
   theirOwnSentence,
   type WhoAnAimIsAbout,
 } from '../board/an-aim-is-a-sentence-about-somebody';
+import { A_NUMBER } from '../../common/a-number-as-written';
 
 /**
  * A COUNT THAT MOVED IS SAID IN PLAIN SENTENCES, WITH NUMBERS A PERSON CAN READ (review of 1 October
@@ -34,7 +35,7 @@ import {
  * aim".
  */
 
-const MONEY = /\b\d[\d,.]*(?:\s+(?:thousand|million|billion))?\s+(naira|dollars|shillings|cedis|rand|pounds|euros|kwacha)\b/i;
+const MONEY = new RegExp(String.raw`\b${A_NUMBER}(?:\.\d+)?(?:\s+(?:thousand|million|billion))?\s+(naira|dollars|shillings|cedis|rand|pounds|euros|kwacha)\b`, 'i');
 
 /** The money word a name counts in ("naira"), or null where it does not count money. */
 export function theMoneyItCountsIn(readableName: string): string | null {

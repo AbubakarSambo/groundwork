@@ -23,8 +23,10 @@
 import './ui/gw-ui.css'
 import { BOARD_MUTED_INK, BOARD_BODY_INK } from './the-board-reads-on-a-dark-ground'
 
-export function WhatToSettleTogether({ question, tone = 'light' }: {
+export function WhatToSettleTogether({ question, tone = 'light', nextCheckIn }: {
   question: string | null | undefined
+  /* Whether there is a next check-in to bring it to (thereIsANextCheckIn); every caller says, so a finished one-time check-in is never told to. */
+  nextCheckIn: boolean
   /* The board is the one dark surface in this product. Nothing else changes. */
   tone?: 'light' | 'dark'
 }) {
@@ -48,7 +50,7 @@ export function WhatToSettleTogether({ question, tone = 'light' }: {
       <div className="gwui-settle-label">What to settle together</div>
       <div className="gwui-settle-body">{question}</div>
       {/* Where it goes. A question with nowhere to put it is a question somebody reads and drops. */}
-      <div className="gwui-settle-note">Bring this to your next check-in.</div>
+      <div className="gwui-settle-note">{nextCheckIn ? 'Bring this to your next check-in.' : 'This check-in has finished, so settle this between you directly.'}</div>
     </div>
   )
 }

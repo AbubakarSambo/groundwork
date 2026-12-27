@@ -140,8 +140,31 @@ export type DigestFacts = {
    * none, as if the same report had two counts. Nobody is told of a risk they may not read, nor that there is one.
    */
   onlyTheirOwn?: boolean;
+  /**
+   * WHAT THE CHECK-IN FOUND, FOR THIS READER (channels month, run 11, R11-7; run 12, R12-7): the report's first findings and its risks in full
+   * sentences, as this reader reads them on the board (whatTheReportFoundAndWhatIsAtRisk): the lead's as her weekly letter reads them, and
+   * anybody else's own finding and the risks on their own part. Given, they are the message, and the link is an extra; the count of risks
+   * is not said again.
+   */
+  found?: string[];
+  /**
+   * THEIR OWN PART OF IT, FOR SOMEBODY WHO IS ASKED IN IT (channels month, run 13, R13-7). Faith and Zawadi read only "3 of 4 people checked in"
+   * and a link, and Zawadi, the one who had not checked in, was never told so. Whether they answered this one, from the one count, and their
+   * own next check-in, from its row: open now, or the day it opens. Absent for the person who runs it, whose message is what it found.
+   */
+  yours?: { answered: boolean; next: { number: number; openNow: boolean; day: string | null } | null };
   permalink: string;
 };
+
+/** What somebody asked in the check-in reads about their own part: that their answer is in, or that they missed it and it still counts, and what comes next. */
+export function theirOwnPart(y: NonNullable<DigestFacts['yours']>): string[] {
+  const next = y.next;
+  if (y.answered) {
+    return ['Your answer is in.' + (!next ? '' : next.openNow ? ` Check-in ${next.number} is open now.` : next.day ? ` The next one opens on ${next.day}.` : '')];
+  }
+  if (next?.openNow) return [`You did not check in for this one. Check-in ${next.number} is open now, so you can still send your update, and it will count.`];
+  return [`You did not check in for this one. You can still send me your update, and it will count.${next?.day ? ` The next one opens on ${next.day}.` : ''}`];
+}
 
 export function digestSubject(f: DigestFacts): string {
   return `${f.groundLabel} - check-in ${f.sessionNumber} is complete`;
@@ -174,10 +197,12 @@ export function digestBody(f: DigestFacts): string {
      report-ready mail read (howManyHaveAnswered), never the event's (Msingi round 8, R7-7: "2 people took part" where 2 of 4 had). */
   const gave = f.accountsGiven ?? f.participantCount;
   const of = f.participantCount;
+  const found = [...(f.yours ? theirOwnPart(f.yours) : []), ...(f.found ?? []).filter((x) => x.trim())];
   const said = gave >= of
     ? [`Everyone has checked in for check-in ${f.sessionNumber} of ${f.groundLabel}.`,
-      `${of} ${of === 1 ? 'person' : 'people'} took part.${attention}`]
+      `${of} ${of === 1 ? 'person' : 'people'} took part.${found.length ? '' : attention}`]
     : [`Check-in ${f.sessionNumber} of ${f.groundLabel} has closed.`,
-      `${gave} of ${of} ${of === 1 ? 'person' : 'people'} checked in.${attention}`];
+      `${gave} of ${of} ${of === 1 ? 'person' : 'people'} checked in.${found.length ? '' : attention}`];
+  if (found.length) return [...said, ...found, `You can read all of it on the check-in's board at ${f.permalink}`].join('\n');
   return [...said, `Read it on the check-in's board at ${f.permalink}`].join('\n');
 }

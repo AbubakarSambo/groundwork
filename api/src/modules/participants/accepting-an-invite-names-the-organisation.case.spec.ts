@@ -25,14 +25,17 @@ function makeServices() {
       findUnique: jest.fn(async () => groundParticipant),
       findFirst: jest.fn(async () => groundParticipant),
       update: jest.fn(async (a: any) => a),
+      updateMany: jest.fn(async () => ({ count: 0 })),
     },
     ground: { findUnique: jest.fn(async () => ({ id: 'g1', organizationId: 'org1', initiatorId: 'admin1' })) },
     organizationMembership: {
       findUnique: jest.fn(async () => null),
       upsert: jest.fn(async () => ({})),
+      updateMany: jest.fn(async () => ({ count: 1 })),
       count: jest.fn(async () => 0),
     },
-    membershipRequest: { upsert: jest.fn(async () => ({})) },
+    /* An admin's yes answers any request and starts any paused check-in (letThemIn, through the one owner of a place). */
+    membershipRequest: { upsert: jest.fn(async () => ({})), updateMany: jest.fn(async () => ({ count: 0 })) },
     user: {
       findUnique: jest.fn(async ({ where }: any) => {
         if (where?.id === 'admin1') return { role: 'ADMIN', organizationId: 'org1' };
@@ -48,7 +51,9 @@ function makeServices() {
         }
         return null;
       }),
-      update: jest.fn(async () => ({})),
+      /* Updated 15 December 2026 (group C second review): the one owner of a place makes the sign-in, and accepting confirms its address
+         with an update, so the update answers with the person. */
+      update: jest.fn(async () => ({ id: 'neema-1', email: 'neema@kilima-traders.test', firstName: 'Neema', lastName: 'Otieno', role: 'MEMBER', organizationId: 'org1', passwordHash: 'x' })),
       create: jest.fn(async () => ({
         id: 'neema-1', email: 'neema@kilima-traders.test', firstName: 'Neema', lastName: 'Otieno',
         role: 'MEMBER', organizationId: 'org1', passwordHash: 'x',
@@ -57,6 +62,8 @@ function makeServices() {
     checkIn: { findFirst: jest.fn(async () => ({ id: 'ci1' })) },
     emailVerificationToken: { create: jest.fn(async () => ({})) },
     $transaction: jest.fn(async (fn: any) => fn(prisma)),
+    /* The organisation's lock a placement takes (theirPlaceHereOnceAdded): nothing to wait for here. */
+    $executeRaw: jest.fn(async () => 1),
   };
   const auth = new AuthService(
     prisma, { sign: () => 'tok' } as any, { get: () => undefined } as any,

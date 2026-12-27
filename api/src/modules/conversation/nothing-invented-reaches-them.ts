@@ -24,6 +24,7 @@ import { asAnExample } from './a-turn-asks-one-thing';
 import { claimsTheNumbersDoNotSupport } from './a-claim-the-numbers-do-not-support';
 import { namesWorthReporting, restoreTheirWords } from './the-record-holds-what-was-said';
 import { inYourPerson } from './their-words-in-your-person';
+import { insideAQuotation } from '../../common/sentences';
 
 /**
  * Sentence boundaries, keeping the terminator AND the space after it.
@@ -48,6 +49,14 @@ export function intoSentences(text: string): string[] {
     /* Nor after a title or a short form: "Mr. Kiprop" was cut into "Mr" and "Kiprop", and Grace read "Kevin and Joseph are on installations, and
        Mr Before we finish" (polish round 3). */
     if (ch === '.' && /(?:^|[^\p{L}])(?:Mr|Mrs|Ms|Dr|Prof|St|Mt|Jr|Sr|v|vs|No|Ltd|Co|Inc|etc)$/u.test(text.slice(Math.max(start, i - 6), i))) continue;
+    /* A closing quotation mark or bracket after the stop belongs to the sentence it closes, and a stop inside a quotation that closes later
+       ends nothing, by the one splitter's rule (common/sentences.ts). R4-03's report said 'Participant A said "No log sheet, sorry. The
+       technician wrote it on his job card and kept the card".': this split it at "sorry.", the final check took the first half, and the
+       board read 'kept the card". On Tuesday' (retest 20, D-03-R20-02). */
+    if (ch !== '\n') {
+      while (end < text.length && /["”’)\]]/.test(text[end])) end++;
+      if (insideAQuotation(text.slice(start, end), text.slice(end))) continue;
+    }
     while (end < text.length && (text[end] === ' ' || text[end] === '\t')) end++;
     out.push(text.slice(start, end));
     start = end;
@@ -433,16 +442,6 @@ export const ASK_AGAIN = 'That did not come out right. Say that again and I will
  */
 export function whatIsSaidWhenNothingIsLeft(o: { closing: boolean; acknowledgement: boolean }): string {
   return o.closing ? 'Thank you.' : o.acknowledgement ? 'Noted.' : ASK_AGAIN;
-}
-
-/**
- * WHAT THE MODEL IS TOLD WHEN IT IS ASKED AGAIN. Named, not described: "you wrote 30 August" lets
- * it see the exact thing. And the way out is always the same: ask about it rather than state it.
- */
-export function askInsteadOfInventing(hits: Hit[]): string {
-  const named = [...new Set(hits.flatMap((h) => h.offending).filter(Boolean))];
-  const what = named.length ? named.map((n) => `"${n}"`).join(', ') : 'something nobody in this conversation said';
-  return `YOUR LAST REPLY WAS NOT SHOWN. It used ${what}, which appears nowhere in what this person wrote, in who is in this check-in, or in anything shared with them. Do not state names, dates or figures they have not given you. If you need one, ask for it. Write the reply again.`;
 }
 
 /*

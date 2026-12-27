@@ -9,7 +9,6 @@ import { howOften } from '@/pages/grounds/how-a-row-reads'
 import { theRhythmInFull } from './the-closing-after-your-first-check-in'
 import { plannedSessionsFor } from './sessionCount'
 import { theScheduleInWords } from '@/pages/board/pictured/ThePicturedSalesBoard'
-import { theRhythmLine } from '@/pages/grounds/CheckInPeopleAndSetup'
 
 describe('a check-in that meets twice a week', () => {
   it('reads "Twice a week, on Monday and Thursday." on its row, its label and its rhythm', () => {
@@ -37,7 +36,10 @@ describe('every cadence line reads the days', () => {
     expect(theScheduleInWords(field, null)).toBe('Twice a week, on Monday and Thursday.')
     expect(theScheduleInWords({ ...field, cadenceDays: [] }, null)).toBe('Every Thursday.')
   })
+  /* Changed for the round 4 review (20-day run): theRhythmLine had only spec callers and is deleted; People and setup says the rhythm
+     with theRhythmInFull and the one count with plannedSessionsFor, read here as the page reads them. */
   it('People and setup says the rhythm and the one count, with no single day it lands on', () => {
-    expect(theRhythmLine(field)).toBe('Twice a week, on Monday and Thursday. 13 check-ins in total.')
+    expect(theRhythmInFull(field)).toBe('Twice a week, on Monday and Thursday.')
+    expect(plannedSessionsFor(field.timelineDays, field.cadence, null, field.cadenceDays)).toBe(13)
   })
 })

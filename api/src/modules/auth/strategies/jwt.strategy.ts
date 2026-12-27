@@ -14,6 +14,8 @@ export interface JwtPayload {
   via?: string;
   /** See User.tokenEpoch. Absent on tokens minted before the column; read as 0. */
   epoch?: number;
+  /** 'machine' on a key token (public-api oauth/token). A key token names an organisation, never a person. */
+  typ?: string;
 }
 
 @Injectable()
@@ -36,7 +38,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
 
     if (!user || !user.isActive || user.deletedAt) {
-      throw new UnauthorizedException('Your sign-in is no longer active, so sign in again.');
+      /* A key token was never a sign-in, so "no longer active" is untrue of it (D-135). */
+      throw new UnauthorizedException(payload.typ === 'machine'
+        ? 'This call needs a person signed in to Groundwork, and a key token is not a sign-in. Use the routes that take a key token, listed on the Connect page.'
+        : 'Your sign-in is no longer active, so sign in again.');
     }
     /*
      * A TOKEN ASSERTS A FACT THAT WAS TRUE WHEN IT WAS MINTED. A password reset bumps the epoch;

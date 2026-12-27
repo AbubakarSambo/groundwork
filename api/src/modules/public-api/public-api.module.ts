@@ -74,6 +74,7 @@ import { AskService } from '../ask/ask.service';
 import { ParticipantsModule } from '../participants/participants.module';
 import { MemoryModule } from '../memory/memory.module';
 
+import { SomebodyNewWritesService } from './somebody-new-writes.service';
 @Module({
   imports: [
     PrismaModule,
@@ -111,7 +112,7 @@ import { MemoryModule } from '../memory/memory.module';
     }),
   ],
   controllers: [LocalInboundMailController, PublicApiController, ConnectionsAtAGlanceController, WhatsAppForAnOrganisationController, WhatsAppController, CredentialsController, ImportsController, EmbedSetupController, EmbedAssetsController, RetentionController, KnowledgeController, DetectorsController, CheckinsController, DraftsController, WhatICanSeeController, AskController, ExecutiveOnboardingController, ReportsOnRequestController],
-  providers: [{ provide: TRANSCRIBER, useClass: GeminiTranscriber }, AForwardFromATeamMemberService, CredentialsService, ConnectionsAtAGlanceService, IdempotencyService, IdempotencyInterceptor, MachineTokenGuard, SubjectsService, ScimService, BulkImportService, ImportsBootstrap, EmbedService, EmbedSessionGuard, AssistantService, YearEndService, YearEndNarratorService, TeamLoopService, { provide: 'TEAM_LOOP', useExisting: TeamLoopService }, ExecutiveOnboardingService, HandoverService, DepartureService, GroundsByApiService, WhatHappenedWithACustomerService, OnboardingService, ScenariosService, KnowledgeService, DetectorsService, RolesService, DraftsService, ACheckInACustomerCanRunService, CommitmentsByApiService, TodosByApiService, WhatsAppForAnOrganisationService, ApiAccessService, ApiWatchCron, ApprovedOrMachineGuard, WhatIsTrueService, ReadItIfWeCanService, ReportsForMyPeopleService, ReviewsComingUpService, ReviewsComingUpCron, AskService, ReportsOnRequestService],
+  providers: [{ provide: TRANSCRIBER, useClass: GeminiTranscriber }, AForwardFromATeamMemberService, CredentialsService, ConnectionsAtAGlanceService, IdempotencyService, IdempotencyInterceptor, MachineTokenGuard, SubjectsService, ScimService, BulkImportService, ImportsBootstrap, EmbedService, EmbedSessionGuard, AssistantService, YearEndService, YearEndNarratorService, TeamLoopService, { provide: 'TEAM_LOOP', useExisting: TeamLoopService }, ExecutiveOnboardingService, HandoverService, DepartureService, GroundsByApiService, WhatHappenedWithACustomerService, OnboardingService, ScenariosService, KnowledgeService, DetectorsService, RolesService, DraftsService, ACheckInACustomerCanRunService, CommitmentsByApiService, TodosByApiService, WhatsAppForAnOrganisationService, SomebodyNewWritesService, ApiAccessService, ApiWatchCron, ApprovedOrMachineGuard, WhatIsTrueService, ReadItIfWeCanService, ReportsForMyPeopleService, ReviewsComingUpService, ReviewsComingUpCron, AskService, ReportsOnRequestService],
   exports: [CredentialsService],
 })
 export class PublicApiModule {}

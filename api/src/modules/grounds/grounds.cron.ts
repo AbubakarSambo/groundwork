@@ -1,3 +1,4 @@
+import { THE_TIME_IT_OPENS } from './the-check-ins-own-schedule';
 import { inviteExpiryFrom } from '../participants/how-long-an-invite-lasts';
 import { theQuietHoursNow } from '../../common/the-clock';
 import { pauseThoseNotLetInWithinAWeek } from '../participants/a-guest-is-a-guest-from-the-moment-they-are-added';
@@ -12,11 +13,12 @@ import { theCheckInIsOpen } from '../whatsapp/what-goes-to-a-phone';
 import { theOrganisationsPausedNow } from '../billing/the-trial-grace';
 import { Injectable, Logger, OnApplicationBootstrap, Optional } from '@nestjs/common';
 import { owesThisSession } from './the-lead-checks-in-when-they-choose';
-import { NOT_HELD_FOR_A_SEAT } from '../participants/held-for-a-seat';
+import { NOT_HELD_FOR_A_SEAT, whoTheSweepsMayWriteTo } from '../participants/held-for-a-seat';
+import { tellTheAdminsOfEveryoneNewlyWaiting, TOLD_WHO_IS_WAITING_FROM_KEY } from '../participants/somebody-is-waiting-at-the-door';
 import { LeaveBoardService } from '../suites/the-leave-board.service';
 import { TimeSheetsService } from '../suites/the-time-sheets.service';
 import { SpendingService } from '../suites/the-spending.service';
-import { organisationsThatTurnedWhatsAppOn } from '../whatsapp/only-where-whatsapp-is-turned-on';
+import { organisationsWhereWhatsAppIsOn } from '../whatsapp/only-where-whatsapp-is-turned-on';
 import { sendTheLeadsDailyNudges } from '../engagement/the-leads-daily-nudge';
 import { writeTheRisksEachMorning } from '../board/the-risk-writer';
 import { tellTheLeadsTheSameDay } from '../engagement/a-risk-told-the-same-day';
@@ -25,7 +27,7 @@ import { sendTheAnchorWeeklyInsights } from '../whatsapp/the-anchor-weekly-insig
 import { sendTheLeadsWeeklyLetters } from '../email/the-leads-weekly-letter';
 import { theAnchorScenarioIsOn, theHalfwayMessagesAreOn } from '../admin/what-is-hidden-at-release';
 import { onceAcrossCopies, theDay, theWeek } from '../prisma/once-across-copies';
-import { theReleaseMoment, reachedTheWarningPointBefore } from './the-release-moment';
+import { aMomentWrittenOnce, theReleaseMoment, reachedTheWarningPointBefore } from './the-release-moment';
 import { theSessionsNobodyOpened } from './a-session-nobody-opened';
 import { isAGuestIn } from '../participants/a-guest-is-never-somebody-on-the-hosts-list';
 import { deadlineOf } from './when-the-clock-starts';
@@ -45,6 +47,8 @@ import { EmailService } from '../email/email.service';
 import { aFirstName, theSubjectOfOurReply, whatWeSayToTheirAnswer } from '../email/a-forward-from-a-team-member';
 import { theAssistantsAddress } from '../email/the-assistants-address';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
+import { TEMPLATES } from '../whatsapp/a-message-outside-the-window';
+import { FIRST_CONTACT } from '../whatsapp/the-first-message-to-a-number';
 import { keptOffThePhone } from '../whatsapp/a-check-in-kept-off-the-phone';
 import { whatToSendThisMorning, whichChase, whenItIsDue, itIsOverdue, itIsDueTomorrow, theTeamIsAlmostIn, yourViewMatters, itOpensSoon, MORNING_ORDER, itFollowsUpTheirPromise, theCheckInIsStillOpen } from '../whatsapp/what-goes-to-a-phone';
 import { theirTimeZone } from '../whatsapp/the-persons-own-time-zone';
@@ -52,6 +56,7 @@ import { endTheMonthsThatHaveEnded } from '../board/the-anchor-month-end-event';
 import { STARTED_FROM_THE_ANCHOR } from '../conversation/the-anchor-weekly-check-in';
 import { sendWhoHasGoneQuiet as sendWhoHasGoneQuietToLeads } from '../engagement/who-has-gone-quiet';
 import { sendTheReportFollowUps } from '../engagement/the-report-follow-up';
+import { sendTheNewYearMessages } from '../engagement/the-new-year';
 import { sendWhatGroundworkIsDoing as sendWhatGroundworkIsDoingToLeads } from '../engagement/waiting-on-the-people-you-invited';
 import { whatTheLeadsWeeklyReportSays } from '../engagement/the-leads-own-weekly-report';
 import { theFirstOpenDifference } from '../engagement/the-first-insight';
@@ -71,7 +76,7 @@ import { theOpeningNeverReachedThem, itHasBeenOpenLongEnough } from '../engageme
 import { itWasOpenedByEmailOnly } from '../whatsapp/a-session-opened-by-email';
 import { formsOfTheSameNumber } from '../whatsapp/a-number-whatsapp-can-reach';
 import { isEvaluationCheckIn } from '../reports/is-this-an-evaluation-check-in';
-import { isNotLetInYet } from './who-an-admin-did-not-let-in';
+import { isNotLetInYet, withWhoIsNotLetInMarked } from './who-an-admin-did-not-let-in';
 import { theNamesOfReadersCheckIns } from './the-names-of-a-readers-check-ins';
 import { isAWorkingDay } from './which-days-this-team-works';
 
@@ -87,11 +92,9 @@ import { endingWithoutTheFinishLine } from '../conversation/the-close-says-what-
 import { theCheckInIsCompleteSaying } from './what-is-sent-in-simpler-words';
 
 import { WARN_BEFORE_IT_LAPSES_DAYS } from '../participants/how-long-an-invite-lasts';
-import { remindThemToCarryOn, warnTheirPhone, tellThemTheClockClosedIt, theLastRealTurn, THE_WARNING_TURN } from '../whatsapp/a-check-in-left-halfway';
+import { remindThemToCarryOn, warnTheirPhone, tellThemTheClockClosedIt, theLastRealTurn, THE_WARNING_TURN, whenAQuietSessionCloses, THE_WARNING_COMES_BEFORE_MS } from '../whatsapp/a-check-in-left-halfway';
 
-const INACTIVITY_AUTO_CLOSE_MS = 12 * 60 * 60 * 1000;     // 12 hours
-const WARNING_WINDOW_START_MS = 11 * 60 * 60 * 1000;       // 11h of inactivity
-const WARNING_WINDOW_END_MS = 11.5 * 60 * 60 * 1000;       // 11h30m of inactivity
+const WARNING_WINDOW_START_MS = 11 * 60 * 60 * 1000;       // 11h of inactivity: the reminder to carry on is not sent after this
 
 /* One list, in one place: a-ground-that-has-ended.ts. */
 /*
@@ -131,7 +134,10 @@ const NUDGE_THROTTLE_DAYS = 3;
 const OPEN_STATUSES: CheckInStatus[] = [CheckInStatus.NOT_STARTED, CheckInStatus.IN_PROGRESS];
 
 /** How long their words wait for a reply before the clock answers them: longer than any reply's own tries take. */
-export const LEFT_WITHOUT_A_REPLY_FOR_MS = 5 * 60_000;
+/* A minute (channels month, run 8): nobody should wait ten minutes for an answer to "What is this?". An answer still being worked on is
+   never taken: a check-in's carries answeringSince, and words kept in a first conversation or a question kept by Ask are kept only after
+   their answer failed. */
+export const LEFT_WITHOUT_A_REPLY_FOR_MS = 60_000;
 /* The longest an answer is taken to be worked on. Past it, a copy that died while answering is taken to have stopped, and the clock
    answers. Round 7's slowest reply took 56 minutes. */
 export const AN_ANSWER_TAKES_AT_MOST_MS = 60 * 60_000;
@@ -151,6 +157,8 @@ export const THE_MORNING_JOBS: { name: string; at: string; days?: number[]; meth
   { name: 'missed-check-ins', at: '08:40', method: 'sendTheMissedCheckInsInner' },
   { name: 'who-has-gone-quiet', at: '08:45', days: [3], method: 'sendWhoHasGoneQuietInner' },
   { name: 'lead-daily-summary', at: '09:00', method: 'sendTheLeadsDailyNudgesInner' },
+  /* After the summary, so the summary keeps its place and these go only on a day nothing routine went (engagement/the-new-year.ts). */
+  { name: 'the-new-year', at: '09:15', days: WEEKDAYS, method: 'sendTheNewYearMessagesInner' },
   { name: 'send-whatsapp-reminders', at: '09:30', method: 'sendWhatsAppRemindersInner' },
   { name: 'participants-week', at: '12:15', days: [4], method: 'sendTheParticipantsWeeksInner' },
   { name: 'lead-weekly-letter', at: '15:00', days: [5], method: 'sendTheLeadsWeeklyLettersInner' },
@@ -197,6 +205,9 @@ export class GroundsCron implements OnApplicationBootstrap {
     } catch (err: any) {
       this.logger.warn(`The engagement moment could not be read or written yet: ${err?.message ?? err}`);
     }
+    /* And the moment the admins began to be told who is waiting, by the one owner of telling them, written at the first start. */
+    await aMomentWrittenOnce(this.prisma, TOLD_WHO_IS_WAITING_FROM_KEY, 'the first start of telling the admins who is waiting')
+      .catch((err: any) => this.logger.warn(`The moment the admins began to be told who is waiting could not be read or written yet: ${err?.message ?? err}`));
   }
 
   /**
@@ -574,10 +585,13 @@ export class GroundsCron implements OnApplicationBootstrap {
           sessionNumber: true,
           startedAt: true,
           createdAt: true,
+          ground: { select: { organizationId: true } },
         },
       });
 
       if (inProgress.length === 0) return;
+      const zones = new Map<string, string | null>();
+      const zoneOf = async (orgId: string) => { if (!zones.has(orgId)) zones.set(orgId, await theOrganisationsZone(this.prisma as any, orgId).catch(() => null)); return zones.get(orgId) ?? null; };
 
       const now = new Date();
       let closed = 0;
@@ -592,9 +606,10 @@ export class GroundsCron implements OnApplicationBootstrap {
           ? now.getTime() - latestTurn.createdAt.getTime()
           : sessionAgeMs;
 
-        if (lastActivityMs < INACTIVITY_AUTO_CLOSE_MS) continue;
+        /* Twelve quiet hours, and the day of the last word over where the organisation is (whenAQuietSessionCloses). */
+        if (now < whenAQuietSessionCloses(new Date(now.getTime() - lastActivityMs), await zoneOf((checkIn as any).ground?.organizationId ?? ''))) continue;
 
-        const reason = `inactivity ${Math.round(lastActivityMs / 3_600_000)}h >= 12h`;
+        const reason = `inactivity ${Math.round(lastActivityMs / 3_600_000)}h, and its day is over`;
 
         /*
          * THE CLOCK FINISHES A SESSION THE WAY A PERSON DOES. This used to write COMPLETED itself,
@@ -617,6 +632,15 @@ export class GroundsCron implements OnApplicationBootstrap {
     }
   }
 
+  /** Every minute, the admins are told of everybody newly waiting for their yes, once each, by the one owner (group C fifth review, item 2). */
+  @Cron('* * * * *', { timeZone: 'UTC' })
+  async tellTheAdminsWhoIsWaiting() {
+    const now = new Date();
+    await onceAcrossCopies(this.prisma, 'tell-the-admins-who-is-waiting', now.toISOString().slice(0, 16), () =>
+      tellTheAdminsOfEveryoneNewlyWaiting({ prisma: this.prisma, email: this.email, logger: this.logger }, now),
+    ).catch((err: any) => this.logger.warn(`Telling the admins who is waiting failed: ${err?.message}`));
+  }
+
   /**
    * NOBODY'S WORDS ARE LEFT WITHOUT A REPLY (Msingi round 6, R6-7; this was a counter that only logged them).
    *
@@ -625,16 +649,17 @@ export class GroundsCron implements OnApplicationBootstrap {
    * process dies between the two writes, nothing is told at all. Either way their words sat with no reply after them, and only a log line
    * knew.
    *
-   * Now they are answered. Every five minutes, each open session whose last turn is the person's, more than five minutes old and less
+   * Now they are answered. Every minute, each open session whose last turn is the person's, more than a minute old and less
    * than a day, and with no answer being worked on for it on any copy of the API (`answeringSince`, which the one reply entry,
    * `sendMessage`, sets for every message whatever way it came), is answered through that same entry, which answers the turn on record
    * and never writes it again. The reply goes the way they last wrote (the turn's `door`): to their phone, to their email, or in the app,
    * where the check-in shows it. A reply that fails again is tried at the next sweep.
    */
-  @Cron('*/5 * * * *', { timeZone: 'UTC' })
+  @Cron('* * * * *', { timeZone: 'UTC' })
   async countOrphanedTurns() {
     const now = new Date();
-    await onceAcrossCopies(this.prisma, 'answer-the-turns-left-without-a-reply', now.toISOString().slice(0, 15), () => this.answerTheTurnsLeftWithoutAReply(now));
+    /* Once a minute across copies: the key is the minute (it was the first 15 characters, ten minutes, so it ran at most once in ten). */
+    await onceAcrossCopies(this.prisma, 'answer-the-turns-left-without-a-reply', now.toISOString().slice(0, 16), () => this.answerTheTurnsLeftWithoutAReply(now));
   }
 
   async answerTheTurnsLeftWithoutAReply(now: Date = new Date()): Promise<{ answered: string[]; stillWaiting: string[] }> {
@@ -679,7 +704,19 @@ export class GroundsCron implements OnApplicationBootstrap {
         await Promise.resolve().then(() => this.prisma.checkIn.updateMany({ where: { id: c.id, answeringSince: now }, data: { answeringSince: null } })).catch(() => undefined);
       }
     }
-    if (answered.length) this.logger.log(`Answered ${answered.length} check-in(s) whose last words had no reply: ${answered.join(', ')}`);
+    /* Somebody new, before they start, the same way and in the same window (channels month, run 8, R8-1: Kevin was told to write again). */
+    const { SomebodyNewWritesService } = await import('../public-api/somebody-new-writes.service');
+    const firsts = await Promise.resolve()
+      .then(() => this.moduleRef?.get(SomebodyNewWritesService, { strict: false })?.answerTheOnesLeftWithoutAReply(leftFor, tooLongAgo))
+      .catch((err: any) => { this.logger.warn(`First conversations left without a reply could not be answered at this sweep: ${err?.message ?? err}`); return null; });
+    if (firsts) { answered.push(...firsts.answered); stillWaiting.push(...firsts.stillWaiting); }
+    /* And a question to Ask kept because of our failure, never answered with "ask me again" (channels month, run 8). */
+    const { AssistantService } = await import('../assistant/assistant.service');
+    const questions = await Promise.resolve()
+      .then(() => this.moduleRef?.get(AssistantService, { strict: false })?.answerTheAskTurnsLeftWithoutAReply(leftFor, tooLongAgo))
+      .catch((err: any) => { this.logger.warn(`Questions to Ask left without a reply could not be answered at this sweep: ${err?.message ?? err}`); return null; });
+    if (questions) { answered.push(...questions.answered); stillWaiting.push(...questions.stillWaiting); }
+    if (answered.length) this.logger.log(`Answered ${answered.length} conversation(s) whose last words had no reply: ${answered.join(', ')}`);
     return { answered, stillWaiting };
   }
 
@@ -751,7 +788,7 @@ export class GroundsCron implements OnApplicationBootstrap {
       const candidates = await this.prisma.checkIn.findMany({
         /* Same as the auto-close above: nobody is warned that a held session is closing, because it is not. */
         where: { status: CheckInStatus.IN_PROGRESS, warningFiredAt: null, ground: { status: { notIn: HELD } } },
-        select: { id: true, groundId: true, participantId: true, sessionNumber: true },
+        select: { id: true, groundId: true, participantId: true, sessionNumber: true, ground: { select: { organizationId: true } } },
       });
 
       if (candidates.length === 0) return;
@@ -770,8 +807,9 @@ export class GroundsCron implements OnApplicationBootstrap {
 
         const inactiveMs = now.getTime() - latestTurn.createdAt.getTime();
 
-        // Window: inactive between 11h and 11h30m
-        if (inactiveMs < WARNING_WINDOW_START_MS || inactiveMs >= WARNING_WINDOW_END_MS) continue;
+        /* Half an hour before the one closing moment (whenAQuietSessionCloses), never after it. */
+        const closesAt = whenAQuietSessionCloses(latestTurn.createdAt, await theOrganisationsZone(this.prisma as any, (checkIn as any).ground?.organizationId ?? '').catch(() => null));
+        if (now.getTime() < closesAt.getTime() - THE_WARNING_COMES_BEFORE_MS || now >= closesAt) continue;
 
         await this.prisma.conversationTurn.create({
           data: {
@@ -983,20 +1021,22 @@ export class GroundsCron implements OnApplicationBootstrap {
    */
   async sendWhatsAppRemindersInner(now: Date = new Date()): Promise<{ sent: number }> {
     const nameFor = theNamesOfReadersCheckIns(this.prisma);
+    /* A chase, so nobody waiting for an admin's yes is in it; they are told when a check-in opens, by the sweeps that say so, and never chased (seventh review, item 4). */
+    const mayWrite = await whoTheSweepsMayWriteTo(this.prisma);
     const waiting: any[] = await everyRowAPageAtATime((page) => this.prisma.checkIn.findMany({
       where: {
         status: CheckInStatus.NOT_STARTED,
         OR: [{ availableFrom: null }, { availableFrom: { lte: now } }],
-        participant: { userId: { not: null }, ...NOT_HELD_FOR_A_SEAT, ground: { status: { notIn: [...TERMINAL, ...HELD] }, ...inThisRunsOrganisation() } },
+        participant: { userId: { not: null }, ...mayWrite, ground: { status: { notIn: [...TERMINAL, ...HELD] }, ...inThisRunsOrganisation() } },
       },
       select: {
         id: true, groundId: true, sessionNumber: true, createdAt: true, availableFrom: true, participantId: true,
-        ground: { select: { label: true, scenario: true, organizationId: true, overWhatsApp: true, cadence: true, cadenceDays: true, cadenceAnchorDay: true, startsAt: true, createdAt: true, chaseAfterDays: true, chasingStopped: true, tellTheLead: true, workingDays: true, startedFrom: true, simplerWords: true, initiatorId: true, initiator: { select: { firstName: true } } } },
+        ground: { select: { label: true, scenario: true, organizationId: true, overWhatsApp: true, cadence: true, cadenceDays: true, cadenceAnchorDay: true, ...THE_TIME_IT_OPENS, startsAt: true, createdAt: true, chaseAfterDays: true, chasingStopped: true, tellTheLead: true, workingDays: true, startedFrom: true, simplerWords: true, initiatorId: true, initiator: { select: { firstName: true } } } },
         participant: { select: { id: true, email: true, userId: true, remindersStoppedAt: true, user: { select: { firstName: true, email: true, phoneNumber: true, isActive: true, deletedAt: true } } } },
       },
       ...page,
     }));
-    const turnedOn = await organisationsThatTurnedWhatsAppOn(this.prisma, this.whatsapp, waiting.map((c) => c.ground.organizationId));
+    const turnedOn = await organisationsWhereWhatsAppIsOn(this.whatsapp, waiting.map((c) => c.ground.organizationId));
     const leave = await leaveOfThePeopleOn(this.prisma, [...new Set(waiting.map((c) => c.groundId))]);
     const hoursSince = (d: Date | null | undefined) => (d ? (now.getTime() - new Date(d).getTime()) / 3_600_000 : null);
 
@@ -1049,7 +1089,7 @@ export class GroundsCron implements OnApplicationBootstrap {
         if (catchUp) {
           said = theCheckInIsStillOpen(who, ci.ground.simplerWords);
           const personal = await aTeamMembersOpeningFor(this.prisma, { groundId: ci.groundId, participantId: ci.participantId, sessionNumber: ci.sessionNumber, now }).catch(() => null);
-          if (personal) said = { ...said, text: personal.text };
+          if (personal) said = { ...said, text: personal.text, paramsFor: { [TEMPLATES[FIRST_CONTACT].name]: [personal.text] } };
         }
         else if (what === 'overdue') said = itIsOverdue(who, ci.ground.simplerWords);
         else if (what === 'due-tomorrow') said = itIsDueTomorrow(who, dueAt!, ci.ground.simplerWords);
@@ -1078,7 +1118,7 @@ export class GroundsCron implements OnApplicationBootstrap {
             await writeDownTheSkip(this.prisma, { channel: 'whatsapp', to: ci.participant.email ?? user?.email ?? phone, sender: message.kind, organizationId: ci.ground.organizationId });
             return;
           }
-          const went = await this.whatsapp.sendFor(ci.ground.organizationId, phone, message.text, { checkInId: ci.id, kind: message.kind, params: message.params });
+          const went = await this.whatsapp.sendFor(ci.ground.organizationId, phone, message.text, { checkInId: ci.id, kind: message.kind, params: message.params, paramsFor: message.paramsFor });
           if (went?.sent || isHeldForTheNight(went?.error)) await rememberTheWords(this.prisma, ci.groundId, ci.participantId, message.text, now);
           return went;
         } });
@@ -1285,6 +1325,18 @@ export class GroundsCron implements OnApplicationBootstrap {
   }
 
   /**
+   * THE YEAR-END OFFER IN DECEMBER AND THE WELCOME BACK ON 5 JANUARY (Hafsah's year-end plan, 11 December 2026), at a quarter past nine where
+   * the organisation is on weekdays, after the lead's summary: each once, to leads and admins, as their one routine message that day. See
+   * engagement/the-new-year.ts. Outside its days it sends nothing.
+   */
+  async sendTheNewYearMessagesInner(now: Date = new Date()): Promise<{ sent: number }> {
+    const result = await sendTheNewYearMessages({ prisma: this.prisma, email: this.email as any, whatsapp: this.whatsapp as any }, now)
+      .catch((err: any) => { this.logger.warn(`The year-end messages could not be sent: ${err?.message}`); return { sent: 0 }; });
+    if (result.sent) this.logger.log(`The year-end messages: ${result.sent} sent.`);
+    return result;
+  }
+
+  /**
    * THE FOLLOW-UP AFTER A REPORT (decision 109; section 36, journey 6), at a quarter past eight where the organisation is on weekdays, before the morning's reminders (see below): a week after a report went out, once, to a
    * lead who has not opened a next session. See engagement/the-report-follow-up.ts.
    */
@@ -1373,8 +1425,11 @@ export class GroundsCron implements OnApplicationBootstrap {
   private async whoHasAnswered(groundId: string, sessionNumber: number): Promise<{ answered: number; ofHowMany: number }> {
     const rows: any[] = await this.prisma.checkIn.findMany({
       where: { groundId, sessionNumber },
-      select: { status: true, participant: { select: { managingOnly: true, partyType: true, user: { select: { awaitingOrgApproval: true } } } } },
+      select: { status: true, participant: { select: { id: true, userId: true, managingOnly: true, partyType: true, ground: { select: { organizationId: true } } } } },
     });
+    /* Who is not let in yet, by the one reader at the door (group C third review). */
+    const marked = new Map((await withWhoIsNotLetInMarked(this.prisma, rows.map((r) => r.participant).filter(Boolean))).map((p) => [p.id, p]));
+    for (const r of rows) if (r.participant) r.participant = marked.get(r.participant.id) ?? r.participant;
     /* Decision 133: the lead counts only when they checked in this session. */
     const counted = rows.filter((r) => (owesThisSession(r.participant) || r.status === CheckInStatus.COMPLETED) && !isNotLetInYet(r.participant));
     return { answered: counted.filter((r) => r.status === CheckInStatus.COMPLETED).length, ofHowMany: counted.length };
@@ -1404,7 +1459,7 @@ export class GroundsCron implements OnApplicationBootstrap {
       },
       ...page,
     }), 200);
-    const turnedOn = await organisationsThatTurnedWhatsAppOn(this.prisma, this.whatsapp, soon.map((c) => c.ground.organizationId));
+    const turnedOn = await organisationsWhereWhatsAppIsOn(this.whatsapp, soon.map((c) => c.ground.organizationId));
     const leave = await leaveOfThePeopleOn(this.prisma, [...new Set(soon.map((c) => c.groundId))]);
     let sent = 0;
     for (const ci of soon) {
@@ -1469,7 +1524,7 @@ export class GroundsCron implements OnApplicationBootstrap {
       take: 200,
     }).catch(() => []);
     if (!waiting.length) return { sent: 0 };
-    const turnedOn = await organisationsThatTurnedWhatsAppOn(this.prisma, this.whatsapp, waiting.map((c) => c.participant.ground.organizationId));
+    const turnedOn = await organisationsWhereWhatsAppIsOn(this.whatsapp, waiting.map((c) => c.participant.ground.organizationId));
     let sent = 0;
     for (const ci of waiting) {
       try {
@@ -1516,6 +1571,12 @@ export class GroundsCron implements OnApplicationBootstrap {
     });
     for (const ci of opened) {
       try {
+        /*
+         * THE OPENING IS THE CHECK-IN'S OWN FIRST QUESTION (the 19 December demo recording, issue 3). A session whose opener nobody prepared (the one before
+         * it was missed, or nothing changed the record) went out as "your check-in is open", so nobody was asked anything. Its opener and first
+         * question are prepared here, before the opening goes, from the record as it stands; a draft nothing has changed since is left as it is.
+         */
+        await Promise.resolve(this.conversation.prepareTheOpening?.(ci.id)).catch(() => null);
         /* A guest's check-in is announced as nobody's on the host's list. See a-guest-is-never-somebody-on-the-hosts-list. */
         const person = ci.participant.email && !(await isAGuestIn(this.prisma, ci.participant.ground.organizationId, ci.participant))
           ? await this.prisma.person.findFirst({

@@ -1,6 +1,7 @@
 import { ReportsService } from './reports.service';
 import { THE_PICTURE_SCHEMA } from './the-picture-in-plain-sentences';
 import { THE_JUDGEMENT_SCHEMA, THE_ROOM_JUDGEMENT_SCHEMA } from './the-judgement-over-the-answers';
+import { aModelWhoseCheckFindsNothing } from '../account/the-writers-check.stand-in';
 
 /**
  * A DIFFERENCE IS ONLY EVER WITHIN ONE WEEK, END TO END (Hafsah, 12 October 2026; night quality run 2).
@@ -106,7 +107,7 @@ function harness() {
     }),
   };
 
-  const service = new ReportsService(prisma, { getActive: jest.fn(async () => ({ id: 'pv1', content: 'synthesize this.' })) } as any, anthropic, {} as any, {} as any, { emit: () => Promise.resolve() } as any, {} as any, { tell: async () => [] } as any);
+  const service = new ReportsService(prisma, { getActive: jest.fn(async () => ({ id: 'pv1', content: 'synthesize this.' })) } as any, aModelWhoseCheckFindsNothing(anthropic), {} as any, {} as any, { emit: () => Promise.resolve() } as any, {} as any, { tell: async () => [] } as any);
   return { service, upserts };
 }
 

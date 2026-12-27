@@ -57,7 +57,7 @@ const spellOne = (n: number) => (n === 1 ? 'One' : String(n))
  * "SESSION", NOT "ROUND" (real-user walk, Kijani Foods, fault 2): the wording rule says "session"
  * everywhere a person reads about one of these; "round" was the old, jargon word.
  */
-function roundsSentence(progress: Glance['progress']): string {
+function roundsSentence(progress: Glance['progress']): string | null {
   const { roundsPlanned } = progress
   /*
    * B-057: A COUNT THAT CAN NEVER PASS THE PLANNED NUMBER. E1 on Riverbank Trading's old data
@@ -69,8 +69,10 @@ function roundsSentence(progress: Glance['progress']): string {
    */
   const roundsDone = roundsPlanned ? Math.min(progress.roundsDone, roundsPlanned) : progress.roundsDone
   const verb = roundsDone === 1 ? 'is' : 'are'
-  /* None done yet reads as a sentence, not "0 of the 12 sessions are done." */
-  if (roundsDone === 0) return roundsPlanned ? `None of the ${roundsPlanned} check-ins is done yet.` : 'No check-in is done yet.'
+  /* None done yet is not said: the count beside it says who has answered, from the one count (answered and started). "None of the 11
+     check-ins is done yet" stood beside Achieng's eighth check-in, and "No check-in is done yet. Nobody has checked in yet." beside Wanza's
+     answers being read (D-02-R4-01, D-01-R5-01). The list says nothing here either (howManyAreDone). */
+  if (roundsDone === 0) return null
   if (roundsPlanned && roundsDone < roundsPlanned) {
     return `${spellOne(roundsDone)} of the ${roundsPlanned} check-ins ${verb} done.`
   }
@@ -165,9 +167,9 @@ export function HowItIsGoing({ summary, brief, glance, tone = 'light', waitingTo
               count drops the total: the rounds are done, the run is still going, and how far
               through is no longer the useful fact.
             */}
-            <span className="gwui-how-strong">{roundsSentence(glance.progress)}</span>
+            {roundsSentence(glance.progress) && <span className="gwui-how-strong">{roundsSentence(glance.progress)} </span>}
             {glance.progress.ofPeople > 0 && (
-              <span className="gwui-how-people"> {theCountSays || answeredSentence(glance.progress, readerIsTheOnlyPerson)}</span>
+              <span className="gwui-how-people">{theCountSays || answeredSentence(glance.progress, readerIsTheOnlyPerson)}</span>
             )}
           </div>
           {/* Decision 77: beside the count, never inside it - a fact about the organisation's own

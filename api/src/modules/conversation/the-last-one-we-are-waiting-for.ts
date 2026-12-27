@@ -20,7 +20,7 @@ export interface SomeoneInTheRound {
   /** The lead (INITIATOR) is never waited for (decision 133). */
   partyType?: string | null;
   notLetIn?: boolean | null;
-  user?: { awaitingOrgApproval?: boolean | null; isActive?: boolean | null; deletedAt?: Date | null } | null;
+  user?: { isActive?: boolean | null; deletedAt?: Date | null } | null;
   /** This person's check-ins for the session being chased. */
   checkIns?: { status: CheckInStatus | string }[];
 }

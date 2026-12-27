@@ -59,7 +59,7 @@ describe('Help, read by a member who cannot open a check-in', () => {
     fireEvent.click(screen.getAllByText('How to use it')[0])
     expect(screen.getByText('Answer your check-in on your own, and be specific')).toBeInTheDocument()
     expect(screen.getByText('Read the report once everyone has answered')).toBeInTheDocument()
-    expect(screen.getByText('Ask Groundwork if anything is unclear')).toBeInTheDocument()
+    expect(screen.getByText('Ask your assistant if anything is unclear')).toBeInTheDocument()
     expect(screen.queryByText('Open a check-in before the situation becomes urgent')).not.toBeInTheDocument()
   })
 

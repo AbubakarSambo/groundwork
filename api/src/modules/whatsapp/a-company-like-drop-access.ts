@@ -236,7 +236,7 @@ export class Db {
 /** Drop Access as it stood when Grace started adding the team's numbers: nobody has a number, and nothing has been sent. */
 export function aCompanyLikeDropAccess(o: { now: Date; connection?: Row | null } = { now: new Date() }): Db {
   const opened = new Date(o.now.getTime() - 2 * 60 * 60 * 1000);
-  const users = Object.values(PEOPLE).map((p) => ({ ...p, organizationId: DROP, phoneNumber: null, isActive: true, isEmailVerified: true, deletedAt: null, awaitingOrgApproval: false, createdAt: new Date('2026-10-01T07:00:00Z') }));
+  const users = Object.values(PEOPLE).map((p) => ({ ...p, organizationId: DROP, phoneNumber: null, isActive: true, isEmailVerified: true, deletedAt: null, createdAt: new Date('2026-10-01T07:00:00Z') }));
   return new Db({
     organization: [{
       id: DROP, name: 'Drop Access', timeZone: 'Africa/Nairobi', whatsappAddOnOn: true, whatsappFreeUntil: new Date('2026-11-30T00:00:00Z'),

@@ -179,7 +179,7 @@ export async function theShareableTextFor(
     Promise.resolve().then(() => f() ?? fallback).catch(() => fallback);
   const [entries, objectives] = await Promise.all([
     /* Only what everybody may read makes words sayable to a member (who-may-read-a-line.ts). */
-    read(() => prisma.recordEntry?.findMany?.({ where: { participant: { groundId: ground.id } }, select: { text: true, aboutParticipantId: true, standing: true } }), [] as any[]).then((rows: any[]) => (Array.isArray(rows) ? rows : []).filter((r) => mayReadTheLine(r, EVERYBODY))),
+    read(() => prisma.recordEntry?.findMany?.({ where: { participant: { groundId: ground.id } }, select: { text: true, aboutParticipantId: true, standing: true, replacedAt: true } }), [] as any[]).then((rows: any[]) => (Array.isArray(rows) ? rows : []).filter((r) => mayReadTheLine(r, EVERYBODY))),
     read(() => prisma.groundObjective?.findMany?.({ where: { groundId: ground.id }, select: { name: true } }), [] as any[]),
   ]);
   const room = ground.whatTheRoomIsAbout as { aims?: { aim?: string }[] } | null | undefined;

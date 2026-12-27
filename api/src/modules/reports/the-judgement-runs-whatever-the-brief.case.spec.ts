@@ -25,7 +25,7 @@ describe('what the room judgement is told', () => {
    * directly above, which invites a finding about how the lead is running things.
    */
   it('forbids a charge no account made, and says where the line is', () => {
-    expect(it_).toContain("NOTHING IS ANYBODY'S FAULT UNLESS AN ACCOUNT SAYS SO");
+    expect(it_).toContain("NOTHING IS ANYBODY'S FAULT UNLESS SOMEBODY SAYS SO");
     expect(it_).toContain('unless one of the blocks actually says it');
     expect(it_).toContain('a charge nobody made is an invention');
   });
@@ -37,7 +37,7 @@ describe('what the room judgement is told', () => {
 
   it('puts the limit immediately after the licence it limits', () => {
     const licence = it_.indexOf('Where the record shows something about how they are running it');
-    const limit = it_.indexOf("NOTHING IS ANYBODY'S FAULT UNLESS AN ACCOUNT SAYS SO");
+    const limit = it_.indexOf("NOTHING IS ANYBODY'S FAULT UNLESS SOMEBODY SAYS SO");
     expect(licence).toBeGreaterThan(-1);
     expect(limit).toBeGreaterThan(licence);
   });
@@ -49,7 +49,7 @@ describe('what the room judgement is told', () => {
    */
   it('tells it to read across the blocks, which is where that finding lives', () => {
     expect(it_).toContain('THE SAME THING IN TWO BLOCKS IS USUALLY THE FINDING');
-    expect(it_).toContain('two people’s accounts who do not know about each other'.replace('’', "'"));
+    expect(it_).toContain('what two people said when neither knows about the other'.replace('’', "'"));
     expect(it_).toContain('Two people costing the same contractor into two different plans');
     expect(it_).toContain('it only exists between them');
   });
@@ -109,7 +109,7 @@ describe('the judgement does not invent a reason or a move', () => {
 
   it('and none of the rules it already had were traded for these', () => {
     expect(it_).toContain('THE ONE RULE: every sentence names a PERSON');
-    expect(it_).toContain("NOTHING IS ANYBODY'S FAULT UNLESS AN ACCOUNT SAYS SO");
+    expect(it_).toContain("NOTHING IS ANYBODY'S FAULT UNLESS SOMEBODY SAYS SO");
     expect(it_).toContain('THE SAME THING IN TWO BLOCKS IS USUALLY THE FINDING');
     expect(it_).toContain('NEVER DECIDE ABOUT A PERSON');
   });

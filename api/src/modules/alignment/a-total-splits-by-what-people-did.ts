@@ -94,9 +94,20 @@ export function weightFor(months: number): number {
  * they did the same and had half the time. Comparing the raw figures would hand the newest people
  * the largest growth targets for the worst reason.
  */
-export function runRateOf(p: Person): number {
-  if (p.months >= MONTHS_IN_A_YEAR || p.months <= 0) return p.lastPeriod;
-  return (p.lastPeriod * MONTHS_IN_A_YEAR) / p.months;
+export function runRateOf(p: Person, period: APeriod = A_YEAR): number {
+  if (p.months >= period.months || p.months <= 0) return p.lastPeriod;
+  return (p.lastPeriod * period.months) / p.months;
+}
+
+/** How long the last period was, from what the caller knows (the check-in's own rhythm), and its word. A year where nothing says. */
+export interface APeriod { word: string; months: number }
+export const A_YEAR: APeriod = { word: 'year', months: MONTHS_IN_A_YEAR };
+const PERIOD_OF_A_RHYTHM: Record<string, APeriod> = {
+  DAILY: { word: 'day', months: 12 / 365 }, WEEKLY: { word: 'week', months: 12 / 52 }, FORTNIGHTLY: { word: 'fortnight', months: 12 / 26 }, MONTHLY: { word: 'month', months: 1 },
+};
+/** The last period is one round of the check-in's rhythm, where it has one (D-224: Achieng's loads are weekly, not yearly). */
+export function thePeriodOf(cadence: string | null | undefined): APeriod {
+  return PERIOD_OF_A_RHYTHM[String(cadence ?? '')] ?? A_YEAR;
 }
 
 /**
@@ -106,11 +117,11 @@ export function runRateOf(p: Person): number {
  * fraction land anywhere from 265 to 275, and a split that does not add up to the number committed
  * to the board is not a split, it is a suggestion.
  */
-export function splitTheTotal(people: Person[], total: number): Share[] {
+export function splitTheTotal(people: Person[], total: number, period: APeriod = A_YEAR): Share[] {
   if (!people.length || total <= 0) return [];
 
   const weighted = people.map((p) => {
-    const runRate = runRateOf(p);
+    const runRate = runRateOf(p, period);
     const band = headroomFor(p.months);
     return { p, runRate, band, raw: Math.max(0, runRate * weightFor(p.months)) };
   });
@@ -139,7 +150,7 @@ export function splitTheTotal(people: Person[], total: number): Share[] {
     const target = share[i];
     const runRate = Math.round(w.runRate * 10) / 10;
     const upliftPct = runRate > 0 ? Math.round(((target - runRate) / runRate) * 100) : 0;
-    const partYear = w.p.months < MONTHS_IN_A_YEAR && w.p.months > 0;
+    const partYear = w.p.months < period.months && w.p.months > 0;
     return {
       key: w.p.key,
       target,
@@ -147,12 +158,26 @@ export function splitTheTotal(people: Person[], total: number): Share[] {
       upliftPct,
       because: even
         ? 'Nothing in the last period to divide by, so the total is split evenly.'
-        : `Closed ${w.p.lastPeriod} in ${w.p.months} months` +
-          (partYear ? `, which is about ${runRate} a year at that rate` : '') +
+        : `${w.p.lastPeriod} in the last ${period.word}, after ${timeInTheJob(w.p.months)} in the job` +
+          (partYear ? `. They were in the job for only part of that ${period.word}, so that is about ${runRate} a ${period.word} at that rate` : '') +
           `. ${w.band.saying.charAt(0).toUpperCase()}${w.band.saying.slice(1)}. ` +
           `${target} asks for ${upliftPct >= 0 ? `${upliftPct}% more` : `${Math.abs(upliftPct)}% less`} than that.`,
     };
   });
+}
+
+/*
+ * THE LAST PERIOD IS NOT THE TIME IN THE JOB (20-day run, D-224). "Thabo, 44, 6 years" read "Closed 44 in 72 months": the loads of
+ * one week said as six years of them, in months nobody counts in, and in a sales word on a freight check-in. The figure is said as
+ * the last period's and the tenure as tenure, in years where it is years.
+ */
+export function timeInTheJob(months: number): string {
+  const m = Math.max(0, Math.round(months));
+  const years = Math.floor(m / MONTHS_IN_A_YEAR);
+  const rest = m % MONTHS_IN_A_YEAR;
+  const say = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+  if (!years) return say(rest, 'month');
+  return rest ? `${say(years, 'year')} and ${say(rest, 'month')}` : say(years, 'year');
 }
 
 /** The one line that goes above the table, so nobody has to add the column up to trust it. */

@@ -14,7 +14,7 @@ const people = Object.values(LENDER_PEOPLE).map((p) => ({ id: p.participantId, n
 const bills = lenderLoanItems().map((b: any) => ({ ...b, proof: b.id === 'w-loan-achieng' ? [{ readAs: 'A payment' }] : [], saidIn: [] }));
 const morning = () => theCollectionsDirectMorning({
   groundId: 'g-lender-loans', label: 'Freezer loans, cohort 1', billWord: 'invoice', loans: true, bills: bills as any, served: null, people, hers: new Set([LENDER_PEOPLE.halima.participantId]),
-  waits: [], lastCheckIn: {}, firstOpened: {}, workingDays: [1], now: NOW, zone: ZONE,
+  account: { waits: [], items: [], people: [], asOf: NOW } as any, lastCheckIn: {}, firstOpened: {}, workingDays: [1], now: NOW, zone: ZONE,
 });
 const lines = () => morning().parts.flatMap((p) => p.lines.map((l) => l.text));
 

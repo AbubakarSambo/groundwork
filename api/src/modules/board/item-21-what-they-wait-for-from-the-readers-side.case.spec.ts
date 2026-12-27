@@ -35,14 +35,14 @@ describe('what Rukia waits for, as each reader reads it', () => {
 
 describe('the Blockers tile, on the same wait', () => {
   /* Amaka read "The grinding machine I was approved for. 1 more is holding work up." as if it were a sentence. */
-  const onTheTile = { ...setup, report: A_RELEASED_REPORT, waitsAreReadOnTheirOwn: true,
+  const onTheTile = { ...setup, report: A_RELEASED_REPORT,
     dependencies: setup.dependencies.map((d: any) => ({ ...d, sourceCheckInId: 'c1-p-rukia' })) };
   it.each([['Amina, who runs it', AMINA], ['Juma, an admin', JUMA]])('%s reads it as a thing held up', async (_w, reader) => {
     const t = ((await boardAs(onTheTile as any, ...(reader as readonly [string, string]))).quickRead ?? []).find((x: any) => x.label === 'Blockers');
-    expect(t.sub).toMatch(/^Work is held up by the grinding machine they were approved for/);
+    expect(t.says).toContain('waiting for the grinding machine they were approved for');
   });
   it('Rukia reads it as hers', async () => {
     const t = ((await boardAs(onTheTile as any, ...RUKIA)).quickRead ?? []).find((x: any) => x.label === 'Blockers');
-    expect(t.sub).toMatch(/^Work is held up by the grinding machine you were approved for/);
+    expect(t.says).toContain('waiting for the grinding machine you were approved for');
   });
 });

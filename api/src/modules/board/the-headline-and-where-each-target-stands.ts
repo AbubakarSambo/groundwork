@@ -4,8 +4,8 @@ import { theDayInWords } from './the-day-in-words';
 import { theSalesAnswer, type ACountFromTheDeals } from './a-sales-aim-is-counted-from-the-deals';
 
 /** The direction a target is read in: the lead's, or a limit where its words say so, or not said. */
-export function theDirectionToReadIn(said: TargetDirection | null, name: string | null | undefined): TargetDirection | null {
-  return said ?? (theWordsSayItIsALimit(name) ? 'LIMIT' : null);
+export function theDirectionToReadIn(said: TargetDirection | null, name: string | null | undefined, target?: number | null): TargetDirection | null {
+  return said ?? (theWordsSayItIsALimit(name, target) ? 'LIMIT' : null);
 }
 
 /**
@@ -201,10 +201,25 @@ export interface ATeamAim {
   word: AStandingWord | null;
   /** For a date to meet: the day it is due, in words. */
   dueDay?: string | null;
+  /** Nobody has reported a figure against it yet, so its 0 is not a count (D-322W). */
+  nothingReported?: boolean;
+  /** What people said is still being read against it (the one pending state, conversation/the-read-is-owed.ts): no count is said until it is. */
+  beingRead?: boolean;
   /** On a sales check-in, where the count is the deals on record (a-sales-aim-is-counted-from-the-deals). */
   fromTheDeals?: ACountFromTheDeals | null;
   /** What the deals under "Likely" hold, in the same measure. */
   likely?: number;
+  /** The target's unit as the lead gave it ("hours", "dollars"), said beside its numbers (D-372W). */
+  unit?: string | null;
+}
+
+/** A number with the aim's unit: "3 hours", "KES 900", "91%". The same rule as the screens' (client/src/lib/how-a-target-stands.ts). */
+function inItsUnit(n: number, unit: string | null | undefined): string {
+  const v = read(n);
+  const u = String(unit ?? '').trim();
+  if (!u || u === '%') return v;
+  if (/^[A-Z]{3}\b/.test(u)) return `${u.slice(0, 3)} ${v}${u.slice(3)}`;
+  return /^[a-z]{1,3}$/.test(u) ? `${v}${u}` : `${v} ${u}`;
 }
 
 export { theDayInWords } from './the-day-in-words';
@@ -218,7 +233,9 @@ const STARTS_WITH_A_DOING_WORD = /^(reach|hit|close|sell|sign|train|deliver|laun
 /** An aim stored as a sentence about somebody ("They want to get 12 shops onboarded.") is not a phrase to ask with. */
 const SAID_AS_A_SENTENCE = /^(i|we|they|he|she|you|our|my|the team|everybody|everyone)\b|[.!]$|\b(is aiming|are aiming|wants?|would like)\b/i;
 
-const lowerFirst = (s: string): string => (/^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
+/* A name stays as it was written: "Malindi Sands hotel brochure fee" read "0 of the 520,000 malindi Sands hotel brochure fee" (D-08-R8-02). A
+   first word followed by another written with a capital is part of a name. */
+const lowerFirst = (s: string): string => (/^[A-Z][a-z]+\s+[A-Z]/.test(s) ? s : /^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 
 function theNumberIsInIt(name: string, target: number): boolean {
   const flat = name.replace(/,/g, '');
@@ -272,9 +289,9 @@ function aPhraseFor(aim: ATeamAim): APhrase | null {
   }
   if (STARTS_WITH_A_DOING_WORD.test(body)) return null;
   const thing = lowerFirst(body);
-  if (aim.direction === 'LIMIT') return { verbPhrase: `keep ${thing} within ${read(aim.target)}`, thing, tail, aim };
+  if (aim.direction === 'LIMIT') return { verbPhrase: `keep ${thing} within ${inItsUnit(aim.target, aim.unit)}`, thing, tail, aim };
   if (aim.direction === 'RATE') return { verbPhrase: `keep ${thing} at ${read(aim.target)}% or more`, thing, tail, aim };
-  if (aim.journeyDirection === 'down') return { verbPhrase: `bring ${thing} down to ${read(aim.target)}`, thing, tail, aim };
+  if (aim.journeyDirection === 'down') return { verbPhrase: `bring ${thing} down to ${inItsUnit(aim.target, aim.unit)}`, thing, tail, aim };
   return { verbPhrase: `reach ${read(aim.target)} ${thing}`, thing, tail, aim };
 }
 
@@ -303,6 +320,10 @@ function anAnswerFor(p: APhrase, when: string | null): string {
       : `So far there ${a.count === 1 ? 'has been 1' : `have been ${read(a.count)}`}, and any at all is a breach.`;
   }
   const target = a.target as number;
+  /* While what people said is still being read, there is no count to give yet (R7-03: "Nothing has been reported" stood for ten minutes). */
+  if (a.beingRead && !a.fromTheDeals) return 'What people said about it is still being read.';
+  /* A limit or an aim nobody has reported against has no count to give: "So far it is 0, within the limit of 2,000." said a 0 nobody gave (D-322W). */
+  if (a.nothingReported && !a.fromTheDeals && a.direction === 'LIMIT') return 'Nothing has been reported yet.';
   if (a.direction === 'RATE') {
     return a.count >= target
       ? `Yes. It is ${read(a.count)}%, which meets the aim of ${read(target)}% or more.`
@@ -310,8 +331,8 @@ function anAnswerFor(p: APhrase, when: string | null): string {
   }
   if (a.direction === 'LIMIT') {
     return a.count > target
-      ? `So far it is ${read(a.count)}, which is ${read(a.count - target)} over the limit of ${read(target)}.`
-      : `So far it is ${read(a.count)}, within the limit of ${read(target)}.`;
+      ? `So far it is ${inItsUnit(a.count, a.unit)}, which is ${inItsUnit(a.count - target, a.unit)} over the limit of ${inItsUnit(target, a.unit)}.`
+      : `So far it is ${inItsUnit(a.count, a.unit)}, within the limit of ${inItsUnit(target, a.unit)}.`;
   }
   /*
    * AN AIM COUNTED FROM THE DEALS IS ANSWERED IN THE PROTOTYPE'S SHAPE (board-as-lead.txt: "Not yet. 21 freezers are sold and
@@ -327,6 +348,8 @@ function anAnswerFor(p: APhrase, when: string | null): string {
   if (goesDown) return `It is ${read(a.count)} so far, and the aim is to bring it down to ${read(target)}${when ? ` ${when}` : ''}.`;
   const gap = target - a.count;
   const more = `${read(gap)} more ${gap === 1 ? 'is' : 'are'} needed${when ? ` ${when}` : ''}.`;
+  /* An aim nobody has reported against says so, with what is still needed (D-322W). */
+  if (a.nothingReported && !a.fromTheDeals) return `Nothing has been reported yet. ${more}`;
   return a.count === 0 && a.start == null ? `Nothing has been counted yet. ${more}` : `So far it is ${of}. ${more}`;
 }
 
@@ -375,7 +398,8 @@ function theQuestionOf(aims: ATeamAim[], deadline: Date | null, now: Date): AHea
     const question = counted.length === 1 && counted[0].subject
       ? `Will ${counted[0].subject} ${counted[0].verbPhrase}${when ? `${beforeTheDay(counted[0].verbPhrase)}${when}` : ''}?`
       : `Will we ${joined}${when ? `${beforeTheDay(joined)}${when}` : ''}?`;
-    const answer = counted.map((p) => anAnswerFor(p, counted.length === 1 ? (p.tail ?? byDate) : null)).join(' ');
+    /* Each sentence once: two limits nobody has reported against read "Nothing has been reported yet. Nothing has been reported yet." (D-06-R4-01). */
+    const answer = [...new Set(counted.map((p) => anAnswerFor(p, counted.length === 1 ? (p.tail ?? byDate) : null)))].join(' ');
     return { question, answer, bars: counted.map((p) => aBar(p.aim)).filter((b): b is AHeadlineBar => !!b) };
   }
   const words = phrases.find((p) => p.aim.target == null);

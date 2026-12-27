@@ -132,7 +132,7 @@ export class AdminService implements OnApplicationBootstrap {
     return {
       ...row,
       says: on
-        ? `${row.name} can now start a check-in to collect what is owed, and its leads confirm each check-in's type in People and setup. No existing check-in changes.`
+        ? `${row.name} can now start a check-in to collect what is owed, and its leads confirm each check-in's type on the People page. No existing check-in changes.`
         : `${row.name} is back to what it had before. No new check-in can be started to collect what is owed, and nothing is lost.`,
     };
   }
@@ -1007,5 +1007,10 @@ export class AdminService implements OnApplicationBootstrap {
     });
 
     return true;
+  }
+
+  /** How many people an organisation made in the back office holds (the 19 December demo run, issue 13); billing reads it as its seat cap. */
+  async giveItSeats(organizationId: string, seats: number): Promise<void> {
+    await this.prisma.organization.update({ where: { id: organizationId }, data: { seatsGiven: seats } });
   }
 }

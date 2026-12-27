@@ -22,3 +22,14 @@ export function theirWordsAsSaid(words: string, saidWordForWord: boolean | null 
 
 /** Whether a line may be quoted at all: only what they typed word for word. */
 export const mayBeQuoted = (saidWordForWord: boolean | null | undefined): boolean => saidWordForWord === true;
+
+/**
+ * WHAT SOMEBODY SAID SINCE, WHEN IT IS NOT THEIR WORDS (20-day run, D-02-R26-04). The line kept on an open promise is quoted as theirs only
+ * where they typed it word for word. Any other line is the record's sentence about what they said ("Achieng says she handed Faith a new
+ * gate book on Wednesday."), so it follows the sentence that says who spoke, said plainly: "You said where it stands on Wednesday 20
+ * January. Achieng says she handed Faith ...", never "You said "Achieng says ..."".
+ */
+export function whatTheyNowSaySaid(whoSaidOn: string, words: string): string {
+  const w = theWordsAlone(words);
+  return w ? `${whoSaidOn} where it stands. ${w.charAt(0).toUpperCase()}${w.slice(1)}.` : `${whoSaidOn} where it stands.`;
+}

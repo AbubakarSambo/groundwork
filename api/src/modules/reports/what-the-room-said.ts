@@ -48,6 +48,7 @@ export type TheDirection = {
 
 import { theSentenceSpansOf } from '../../common/sentences';
 import { PLAIN_WORDS } from '../conversation/plain-words';
+import { A_NUMBER } from '../../common/a-number-as-written';
 
 export const THE_LISTS: (keyof Omit<TheDirection, 'outOf'>)[] = [
   'regions', 'markets', 'valueChains', 'actors', 'dataGaps', 'networks', 'pilots', 'nextTwelveMonths',
@@ -290,7 +291,7 @@ export function inChunks<T>(items: T[], size: number): T[][] {
  * sentence in somebody's record that carries a number with a unit and a when. Added under their label
  * where the model's list does not already carry that figure.
  */
-const A_QUANTITY = /\b(\d[\d,.]*|one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty|thirty|forty|fifty|hundred)\s?(k|m|bn|tonnes?|tons?|bags?|hectares?|acres?|dealers?|aggregators?|agents?|birds?|eggs?|farmers?|cooperatives?|trucks?|lines?|stores?|warehouses?|enumerators?|staff|people|percent|%|per cent|units?|litres?|kg|customers?|accounts?|outlets?|markets?)\b/i;
+const A_QUANTITY = new RegExp(String.raw`\b(${A_NUMBER}(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty|thirty|forty|fifty|hundred)\s?(k|m|bn|tonnes?|tons?|bags?|hectares?|acres?|dealers?|aggregators?|agents?|birds?|eggs?|farmers?|cooperatives?|trucks?|lines?|stores?|warehouses?|enumerators?|staff|people|percent|%|per cent|units?|litres?|kg|customers?|accounts?|outlets?|markets?)\b`, 'i');
 const A_WHEN = /\b(by|before|within|in|next|this)\s+(?:the\s+)?(?:next\s+)?(january|february|march|april|may|june|july|august|september|october|november|december|q[1-4]|\d{4}|(?:\w+\s+)?(?:harvest|season|rains|quarter|year|month|planting|dry season|wet season))\b|\b(?:end of|start of)\s+(?:the\s+)?(?:year|quarter|season|month)\b|\btwelve months\b|\b12 months\b/i;
 const NUMBER_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, hundred: 100 };
 const figureOf = (m: RegExpMatchArray): number => {

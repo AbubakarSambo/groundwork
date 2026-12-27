@@ -13,14 +13,47 @@ import { A_GROUND_IS_HELD, A_GROUND_IS_OVER, A_GROUND_HAS_STOPPED, WHILE_IT_IS_H
  * setup for the brief's readers and which no session count, Today or reminder reads. Every lead right reads `initiatorId`, so
  * none of them changes. The way to take part is hers to ask for: "Check in yourself" (openTheLeadsCheckIn, below).
  */
-export async function theLeadsPlaceIn(tx: any, groundId: string, lead: { userId: string; email: string | null; roleAsDescribed?: string | null }) {
+export async function theLeadsPlaceIn(tx: any, groundId: string, lead: { userId: string; email: string | null; roleAsDescribed?: string | null; heldTheSetUp: boolean; takesPart?: boolean }) {
   const row = await tx.groundParticipant.create({
     data: { groundId, userId: lead.userId, email: lead.email, partyType: PartyType.INITIATOR, managingOnly: true, ...(lead.roleAsDescribed ? { roleAsDescribed: lead.roleAsDescribed } : {}) },
   });
-  await tx.checkIn.create({
-    data: { groundId, participantId: row.id, sessionNumber: 1, status: CheckInStatus.COMPLETED, completedAt: new Date(), isSetup: true, optional: true },
-  });
+  /* A set-up that says she takes part ("I take part myself") gives her a first check-in like anybody else's, never a done one (D-08-04). */
+  if (lead.takesPart) {
+    await theLeadTakesPart(tx, groundId, row.id);
+    return { ...row, managingOnly: false };
+  }
+  /* The set-up row is the conversation she held. A lead named by somebody else held none, so nothing of theirs is done: Thabo read
+     "Done. Your report is being written" about Baraka's set-up (D-271W). Their first check-in is made when they confirm (confirmLead). */
+  if (lead.heldTheSetUp) {
+    await tx.checkIn.create({
+      data: { groundId, participantId: row.id, sessionNumber: 1, status: CheckInStatus.COMPLETED, completedAt: new Date(), isSetup: true, optional: true },
+    });
+  }
   return row;
+}
+
+/**
+ * THE LEAD WHO IS ONE OF THE PEOPLE IN IT (20-day run, D-08-04 and D-09-04). Amani set up "Jabari and me", and Nadia an agreement where each
+ * side answers on its own; both leads' rows were the done set-up row with no turns, so neither was ever asked, and Amani read "Done. Your report
+ * is being written" on a check-in she never answered. When the lead is in it, her row is like anybody else's: taking part, with a first check-in
+ * to answer that counts like the others'. The set-up row becomes that first check-in where nothing was said in it; where it holds the set-up
+ * conversation it is kept, and her first check-in is the next one. A lead who only runs it keeps no row to answer.
+ */
+export async function theLeadTakesPart(db: any, groundId: string, leadRowId: string): Promise<void> {
+  await db.groundParticipant.update({ where: { id: leadRowId }, data: { managingOnly: false } });
+  const first = await db.checkIn.findFirst({ where: { participantId: leadRowId }, orderBy: { sessionNumber: 'asc' }, select: { id: true, sessionNumber: true, isSetup: true } });
+  if (!first) {
+    await db.checkIn.create({ data: { groundId, participantId: leadRowId, sessionNumber: 1, status: CheckInStatus.NOT_STARTED } });
+    return;
+  }
+  if (!first.isSetup) return;
+  const said = (await Promise.resolve(db.conversationTurn?.count?.({ where: { checkInId: first.id } })).catch(() => 0)) ?? 0;
+  if (!said) {
+    await db.checkIn.update({ where: { id: first.id }, data: { status: CheckInStatus.NOT_STARTED, completedAt: null, isSetup: false, optional: false } });
+    return;
+  }
+  const mine = await db.checkIn.findFirst({ where: { participantId: leadRowId, isSetup: false }, select: { id: true } });
+  if (!mine) await db.checkIn.create({ data: { groundId, participantId: leadRowId, sessionNumber: first.sessionNumber + 1, status: CheckInStatus.NOT_STARTED } });
 }
 
 /**
@@ -36,7 +69,7 @@ export async function theLeadsPlaceIn(tx: any, groundId: string, lead: { userId:
  */
 export const ONLY_THE_LEAD_CHECKS_IN_HERE = 'Only the person who runs this check-in can use Check in yourself.';
 export const THIS_CHECK_IN_HAS_ENDED = 'This check-in has ended, so there is nothing more to check in to.';
-export const THIS_CHECK_IN_HAS_STOPPED = 'This check-in has stopped. Give it more time on People and setup before you check in again.';
+export const THIS_CHECK_IN_HAS_STOPPED = 'This check-in has stopped. Give it more time on the People page before you check in again.';
 
 export async function openTheLeadsCheckIn(prisma: any, groundId: string, organizationId: string | null | undefined, userId: string) {
   const ground = await prisma.ground.findUnique({ where: { id: groundId }, select: { id: true, status: true, initiatorId: true, organizationId: true } });

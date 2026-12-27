@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { SuitesService, REFUSED, type ForAnAdmin } from './suites.service';
 import { SUITES } from './the-ten-suites';
+import { StockService } from './the-stock.service';
 
 /**
  * THE SUITES PAGE, AS EACH PERSON IS SERVED IT (E, U.17).
@@ -30,6 +31,7 @@ type Who = keyof typeof people;
 function setup() {
   const rows: any[] = [];
   const prisma: any = {
+    organization: { findUnique: jest.fn(async () => ({ name: 'Baridi Appliances (demo)' })) },
     organizationMembership: {
       findUnique: jest.fn(async ({ where }: any) => {
         const p = Object.values(people).find((x) => x.userId === where.userId_organizationId.userId);
@@ -54,7 +56,7 @@ function setup() {
   };
   const svc = new SuitesService(prisma);
   const as = (who: Who) => ({ userId: people[who].userId, organizationId: ORG });
-  return { svc, as, rows };
+  return { svc, as, rows, prisma };
 }
 
 const served = (x: unknown) => JSON.stringify(x);
@@ -105,7 +107,48 @@ describe('switching a suite on or off', () => {
     await expect(svc.switch(as('grace'), 'equipment', { on: true, answers: { keeper: 'u-nobody' } })).rejects.toThrow(BadRequestException);
     const page = (await svc.switch(as('grace'), 'equipment', { on: true, answers: { keeper: 'u-kamau' } })) as ForAnAdmin;
     expect(page.groups.flatMap((g) => g.suites).find((s) => s.key === 'equipment')!.answers).toEqual({ keeper: 'u-kamau' });
+    /* Recording 20, F1.1: the card read "laptop, phone and demo freezer" to a government liaison office; its example is neutral. */
+    expect(page.groups.flatMap((g) => g.suites).find((s) => s.key === 'equipment')!.line).toBe('See who has each laptop, phone and other piece of equipment, and what needs fixing.');
+    /* Recording 21, F1.1: Customers and deals said it was "kept up to date by the sales check-ins" to a government office; it now says where the list comes from, as its page does. */
+    expect(page.groups.flatMap((g) => g.suites).find((s) => s.key === 'customers')!.line).toBe('One list of customers and deals for the whole organisation, from the customer records your organisation brings in.');
     expect(page.people.map((p) => p.name)).not.toContain('Tomas Guest');
+  });
+
+  /* The 19 December demo run, F4.D3 and F5.D3: the stock keeper was never told the list was hers. The 20 December demo run, F5.I1: by email she
+     was never asked what each item should record; she is asked it in the words the assistant asks it, the same as on WhatsApp. */
+  it('the person named to keep the stock list is told, once, in plain words, and asked what each item should record, with how to answer', async () => {
+    const { svc, as, prisma, rows } = setup() as any;
+    prisma.organizationSuite.findUnique = jest.fn(async ({ where }: any) => rows.find((r: any) => r.organizationId === where.organizationId_suite.organizationId && r.suite === where.organizationId_suite.suite) ?? null);
+    prisma.stockItem = { findMany: jest.fn(async () => []) };
+    (svc as any).stock = new StockService(prisma);
+    const mails: any[] = [];
+    (svc as any).mailer = { sendTheAssistantsReply: jest.fn(async (to: string, subject: string, text: string, replyTo: string) => { mails.push({ to, subject, text, replyTo }); return 'sent'; }) };
+    const users: Record<string, any> = { 'u-kamau': { email: 'kamau@baridi.test', firstName: 'Kamau' }, 'u-grace': { firstName: 'Grace' } };
+    prisma.user = { findUnique: jest.fn(async ({ where }: any) => users[where.id] ?? null) };
+    prisma.organization = { findUnique: jest.fn(async () => ({ name: 'Baridi Appliances', slug: 'baridi' })) };
+    prisma.ground = { findMany: jest.fn(async () => []) };
+    await svc.switch(as('grace'), 'stock', { on: true, answers: { keeper: 'u-kamau' } });
+    expect(mails).toEqual([{
+      to: 'kamau@baridi.test',
+      subject: 'Grace has asked you to keep the stock list at Baridi Appliances',
+      text: 'Hello Kamau,\n\nGrace has asked you to keep the stock list at Baridi Appliances. What should I record for each item? For example its name, how many there are, what they are counted in, and where they are kept. Tell me in your own words, and add anything else you want kept, such as the supplier. Please send me your current stock list, as a spreadsheet, a photo of the paper list, or typed out, and I will set it up and send it back to you to check. After that, tell me what comes in and goes out, for example “5 boxes of printer paper in”.\n\nYou can answer by replying to this email, and you can attach a photo or a document, or forward an email or a letter to me.',
+      replyTo: 'assistant+baridi@myground.work',
+    }]);
+    /* Saved again with the same keeper, nobody is told twice. */
+    await svc.switch(as('grace'), 'stock', { on: true, answers: { keeper: 'u-kamau' } });
+    expect(mails).toHaveLength(1);
+  });
+
+  it('the person named to keep the equipment, a list with nothing to set up first, is told what they will be asked about', async () => {
+    const { svc, as, prisma } = setup() as any;
+    const mails: any[] = [];
+    (svc as any).mailer = { sendTheAssistantsReply: jest.fn(async (to: string, subject: string, text: string) => { mails.push({ to, subject, text }); return 'sent'; }) };
+    const users: Record<string, any> = { 'u-kamau': { email: 'kamau@baridi.test', firstName: 'Kamau' }, 'u-grace': { firstName: 'Grace' } };
+    prisma.user = { findUnique: jest.fn(async ({ where }: any) => users[where.id] ?? null) };
+    prisma.organization = { findUnique: jest.fn(async () => ({ name: 'Baridi Appliances', slug: 'baridi' })) };
+    prisma.ground = { findMany: jest.fn(async () => []) };
+    await svc.switch(as('grace'), 'equipment', { on: true, answers: { keeper: 'u-kamau' } });
+    expect(mails.map((m) => m.text)).toEqual(['Hello Kamau,\n\nGrace has asked you to keep the equipment at Baridi Appliances. You keep the equipment, so I will ask you about it when something needs you, and you can tell me what changes at any time.\n\nYou can answer by replying to this email, and you can attach a photo or a document, or forward an email or a letter to me.']);
   });
 
   it('a list answer keeps one line each, and is refused when empty', async () => {
@@ -133,10 +176,21 @@ describe('what the admin, Grace, reads', () => {
     expect(page.groups.map((g: any) => [g.name, g.suites.map((s: any) => s.name)])).toEqual([
       ['People', ['Onboarding', 'Leave requests', 'Time sheets', 'Performance reviews', 'When someone leaves', 'Role map']],
       ['Money', ['Spending and budgets']],
-      ['Work', ['To-dos', 'Customers and deals', 'Equipment']],
+      /* The 19 December demo run, issue 12: the office's supplies are a suite of their own, the Stock list. */
+      ['Work', ['To-dos', 'Customers and deals', 'Equipment', 'Stock list']],
     ]);
-    expect(page.groups[0].suites[1].line).toBe('People ask for time off in a check-in or chat. Groundwork checks their days left and who else is off.');
+    /* Changed (the 21 December demo run, F3.1): the assistant is named for the organisation, as it is everywhere else, never "Groundwork". */
+    expect(page.groups[0].suites[1].line).toBe('People ask for time off in a check-in or chat, and Ask Baridi Appliances checks their days left and who else is off.');
     expect(page.groups.flatMap((g: any) => g.suites).every((s: any) => s.on === false)).toBe(true);
+  });
+
+  it('every line that names the assistant names it Ask and the organisation, never Groundwork (the 21 December demo run, F3.1)', async () => {
+    const { svc, as } = setup();
+    const page: any = await svc.forReader(as('grace'));
+    const lines = Object.fromEntries(page.groups.flatMap((g: any) => g.suites).map((s: any) => [s.key, s.line]));
+    expect(lines.stock).toBe('Count the office’s supplies, such as paper, toner, soap and mops, and where each is kept. People tell Ask Baridi Appliances what comes in and goes out.');
+    expect(lines.spend).toBe('People ask to spend in chat, and Ask Baridi Appliances checks the budget and sends it to the right person. Shows each team’s budget against what was spent.');
+    expect(JSON.stringify(page)).not.toMatch(/Groundwork|\{the assistant\}/);
   });
 
   it('the organisation’s own people by name, for the person questions, with no addresses', async () => {
@@ -176,6 +230,13 @@ describe('what the lead, Wairimu, reads', () => {
     });
     expect(served(page)).not.toMatch(/Naivas|u-kamau|"answers"|"questions"|"people"|"on"/);
   });
+
+  it('the leave and spending lines name the assistant as the admin reads them (the 21 December demo run, F3.1)', async () => {
+    const { svc, as } = setup();
+    await svc.switch(as('grace'), 'leave', { on: true, answers: { days: 21 } }).catch(() => null);
+    const page: any = await svc.forReader(as('wairimu'));
+    for (const s of page.suites) expect(s.line).not.toMatch(/Groundwork|\{the assistant\}/);
+  });
 });
 
 describe('a member and a guest', () => {
@@ -188,8 +249,8 @@ describe('a member and a guest', () => {
 });
 
 describe('the ten suites', () => {
-  it('three are for admins only, as docs/modules.md has it', () => {
-    expect(SUITES.filter((s) => !s.forLeads).map((s) => s.key)).toEqual(['leaving', 'roles', 'equipment']);
+  it('four are for admins only: the three docs/modules.md has, and the stock list, which an admin hands to its keeper (the 19 December demo run, issue 12)', () => {
+    expect(SUITES.filter((s) => !s.forLeads).map((s) => s.key)).toEqual(['leaving', 'roles', 'equipment', 'stock']);
   });
   it('no suite asks more than three questions first', () => {
     for (const s of SUITES) expect(s.questions.length).toBeLessThanOrEqual(3);

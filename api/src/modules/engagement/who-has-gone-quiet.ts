@@ -1,6 +1,9 @@
-import { wasAQuietClose } from '../grounds/an-answer-includes-a-refusal';
-import { CheckInStatus, GroundStatus } from '@prisma/client';
-import { whoHasAnswered } from '../reports/how-many-have-answered';
+import { isAnAccountGiven } from '../grounds/an-answer-includes-a-refusal';
+import { thePromisesNow } from '../board/where-each-thing-stands-now';
+import { isNotLetInYet, withWhoIsNotLetInMarked } from '../grounds/who-an-admin-did-not-let-in';
+import { GroundStatus } from '@prisma/client';
+import { theSessionAndItsCount } from '../grounds/this-sessions-count';
+import { markedWithWhatEachSent, whatEachPersonSent } from '../board/did-they-say-anything';
 import { A_GROUND_NO_MESSAGE_IS_ABOUT } from '../grounds/a-ground-that-has-ended';
 import { theEngagementMoment } from './the-engagement-release-moment';
 import { nameToCall, namesWithTheRestCounted } from './a-name-to-call-them';
@@ -110,12 +113,27 @@ export function theAcrossWords(firstName: string | null | undefined, cs: AQuietC
 const TERMINAL: GroundStatus[] = A_GROUND_NO_MESSAGE_IS_ABOUT;
 
 /**
+ * THE SAME CHECK-IN ROWS, WITH WHO IS NOT LET IN YET MARKED ON THEIR PARTICIPANT by the one reader at the door (group C third review), so
+ * somebody waiting for an admin's yes, or declined, is never counted as gone quiet (decision 77).
+ */
+export async function withTheDoorMarkedOn<T extends { participantId: string; participant?: any }>(prisma: any, rows: T[]): Promise<T[]> {
+  const seen = [...new Map((rows ?? []).filter((r) => r.participant).map((r) => [r.participantId, { id: r.participantId, userId: r.participant.userId ?? null }])).values()];
+  const held = new Set((await withWhoIsNotLetInMarked(prisma, seen)).filter(isNotLetInYet).map((p) => p.id));
+  return (rows ?? []).map((r) => (held.has(r.participantId) && r.participant ? { ...r, participant: { ...r.participant, notLetIn: true } } : r));
+}
+
+/**
  * One check-in's quiet people, from its rows. EVERYONE who can answer is counted, not only those with a row for the newest session: a person still on an
  * earlier session has been asked and has said nothing, and was left out before (six people, four of them behind, read as "the one person who can answer").
  * A person is quiet when the newest session they have been given is not answered and opened more than a week ago. Null when nobody is quiet or it began
  * before the release.
  */
-export function theQuietIn(rows: any[], label: string, leadUserId: string, now: Date, release: Date, away: ReadonlySet<string> = new Set()): AQuietCheckIn | null {
+export function theQuietIn(
+  asRead: any[], label: string, leadUserId: string, now: Date, release: Date, away: ReadonlySet<string> = new Set(),
+  /* What each person sent (board/did-they-say-anything.ts): a session answered only by a file is not quiet, as the count reads it. */
+  sent: ReadonlyMap<string, readonly (Date | string)[]> | null = null,
+): AQuietCheckIn | null {
+  const rows = markedWithWhatEachSent(asRead, sent, now);
   if (!rows.length) return null;
   const opensAt = (r: any) => new Date(r.availableFrom ?? r.createdAt).getTime();
   /* Each person's own newest row. A session opens when it becomes available, not when its row was made: the row is made when the one before is answered, a week or more earlier (found on the test bed). */
@@ -129,20 +147,20 @@ export function theQuietIn(rows: any[], label: string, leadUserId: string, now: 
    * board and the report count them. Today said "Two of the three people" while the Check-ins page said "4 people.". The lead, who
    * checks in when she chooses, is never quiet.
    */
-  const people = [...newestOf.values()].filter((r) => !r.participant?.leftAt).map((r) => ({
+  /* Read by the one count of the round (theSessionAndItsCount, one-source audit R4), in the team's numbering: somebody away is not counted. */
+  const people = [...newestOf.values()].filter((r) => !r.participant?.leftAt && !away.has(r.participantId)).map((r) => ({
     id: r.participantId, userId: r.participant?.userId ?? null, managingOnly: r.participant?.managingOnly ?? false,
     partyType: r.participant?.userId && r.participant.userId === leadUserId ? 'INITIATOR' : 'PARTICIPANT',
-    user: r.participant?.user ?? null, awayUntil: away.has(r.participantId) ? 'away' : null,
-    checkIns: rows.filter((x) => x.participantId === r.participantId),
+    user: r.participant?.user ?? null, notLetIn: r.participant?.notLetIn === true,
   }));
-  const latest = Math.max(...people.flatMap((p) => p.checkIns.map((c: any) => c.sessionNumber ?? 0)), 0);
-  const one = whoHasAnswered(people, latest);
+  const { count, bySession } = theSessionAndItsCount({ participants: people, checkIns: rows.filter((x) => people.some((p) => p.id === x.participantId)), sent }, { now });
+  const one = { onTheCheckIn: bySession[count.session]?.onTheCheckIn ?? count.waitingOn };
   const on = new Set(one.onTheCheckIn);
   const counted = [...newestOf.values()].filter((r) => on.has(r.participantId) && r.participant?.userId !== leadUserId);
   if (!counted.length) return null;
   /* Answered means they said something: a session the clock closed with nothing said is a missed one, not an answer
      (night quality run 1, Jared Okoth: two clock-closed sessions read as answered, so he was never counted as quiet). */
-  const answered = (r: any) => r.status === CheckInStatus.COMPLETED && !wasAQuietClose(r);
+  const answered = (r: any) => isAnAccountGiven(r);
   let never = 0;
   const stopped: string[] = [];
   for (const r of counted) {
@@ -182,15 +200,15 @@ export async function sendWhoHasGoneQuiet(
       if (await hasBeenToldOnce(prisma, once)) continue;
       const found: (AQuietCheckIn & { groundId: string })[] = [];
       for (const g of theirs) {
-        const rows: any[] = await prisma.checkIn.findMany({
+        const rows: any[] = await withTheDoorMarkedOn(prisma, await prisma.checkIn.findMany({
           where: { groundId: g.id },
-          select: { participantId: true, sessionNumber: true, status: true, createdAt: true, availableFrom: true, closedReason: true, turns: { where: { role: 'PERSON' }, take: 1, select: { id: true } }, participant: { select: { userId: true, managingOnly: true, leftAt: true, nameGiven: true, user: { select: { firstName: true, lastName: true, awaitingOrgApproval: true } } } } },
-        });
+          select: { participantId: true, sessionNumber: true, status: true, createdAt: true, availableFrom: true, closedReason: true, turns: { where: { role: 'PERSON' }, take: 1, select: { id: true } }, participant: { select: { userId: true, managingOnly: true, leftAt: true, nameGiven: true, user: { select: { firstName: true, lastName: true } } } } },
+        }));
         /* Somebody on approved leave is not one who has gone quiet. */
         const away = await Promise.resolve(whoOnACheckInIsAway(prisma, g.id, now)).catch(() => new Map());
-        const q = theQuietIn(rows, g.label, leadId, now, release, new Set([...(away as Map<string, unknown>).keys()]));
+        const q = theQuietIn(rows, g.label, leadId, now, release, new Set([...(away as Map<string, unknown>).keys()]), await whatEachPersonSent(prisma, [g.id]).catch(() => null));
         if (q && quietIn(q) > 0) {
-          const closed: any[] = await Promise.resolve(prisma.groundCommitment?.findMany?.({ where: { groundId: g.id, status: 'DONE', participantId: { not: null }, settledAt: { gte: new Date(now.getTime() - 14 * DAY) } }, select: { participantId: true } })).catch(() => []) ?? [];
+          const closed: any[] = await thePromisesNow(prisma, { groundId: g.id, status: 'DONE', participantId: { not: null }, settledAt: { gte: new Date(now.getTime() - 14 * DAY) } }, { select: { participantId: true } });
           const by = new Map<string, number>();
           for (const c of Array.isArray(closed) ? closed : []) by.set(c.participantId, (by.get(c.participantId) ?? 0) + 1);
           const onlyOne = by.size === 1 ? [...by][0] : null;

@@ -56,7 +56,7 @@ function matches(row: any, where: any): boolean {
 
 const d = (s: string) => new Date(`${s}T00:00:00.000Z`);
 const h = (userId: string, client: string, day: string, hours: number, billable?: boolean) =>
-  ({ organizationId: ORG, userId, client, onDay: d(day), minutes: hours * 60, createdAt: d(day), ...(billable === undefined ? {} : { billable }) });
+  ({ id: `h-${userId}-${client}-${day}-${hours}`, organizationId: ORG, userId, client, onDay: d(day), minutes: hours * 60, createdAt: d(day), ...(billable === undefined ? {} : { billable }) });
 
 /** The record a week is drafted from (build step 11): each person's own sessions, kept commitments and owned items. */
 export interface ARecordForSpecs {
@@ -99,7 +99,7 @@ export function aTimeSheetsOrganisation(opts: { rules?: unknown; on?: boolean; w
         const { userId, organizationId } = where.userId_organizationId;
         return organizationId === ORG && roles[userId] ? { role: roles[userId] } : null;
       }),
-      findMany: jest.fn(async ({ where }: any = {}) => Object.keys(roles).filter((u) => !(where?.role?.not && roles[u] === where.role.not)).map((userId) => ({ userId, user: { firstName: names[userId][0], lastName: names[userId][1] } }))),
+      findMany: jest.fn(async ({ where }: any = {}) => Object.keys(roles).filter((u) => !(where?.role?.not && roles[u] === where.role.not) && !(typeof where?.role === 'string' && roles[u] !== where.role)).map((userId) => ({ userId, user: { firstName: names[userId][0], lastName: names[userId][1] } }))),
     },
     person: {
       findMany: jest.fn(async ({ where }: any = {}) => DIRECTORY.filter((p) => matches(p, { linkedUserId: where?.linkedUserId, department: where?.department, active: where?.active }))),
@@ -107,11 +107,14 @@ export function aTimeSheetsOrganisation(opts: { rules?: unknown; on?: boolean; w
     },
     user: {
       findMany: jest.fn(async ({ where }: any) => (where.id?.in ?? []).filter((id: string) => names[id]).map((id: string) => ({ id, firstName: names[id][0], lastName: names[id][1], email: null }))),
-      findUnique: jest.fn(async ({ where }: any) => (names[where.id] ? { firstName: names[where.id][0], phoneNumber: null, deletedAt: null, awaitingOrgApproval: false } : null)),
+      findUnique: jest.fn(async ({ where }: any) => (names[where.id] ? { firstName: names[where.id][0], lastName: names[where.id][1], phoneNumber: null, deletedAt: null } : null)),
     },
     timeEntry: {
       findMany: jest.fn(async ({ where }: any) => entries.filter((e) => matches(e, where))),
-      createMany: jest.fn(async ({ data }: any) => { entries.push(...data.map((x: any) => ({ createdAt: TODAY, ...x }))); return { count: data.length }; }),
+      findFirst: jest.fn(async ({ where }: any) => [...entries].reverse().find((e) => matches(e, where)) ?? null),
+      update: jest.fn(async ({ where, data }: any) => Object.assign(entries.find((e) => e.id === where.id), data)),
+      createMany: jest.fn(async ({ data }: any) => { entries.push(...data.map((x: any) => ({ id: `te-${entries.length + 1}-${Math.random().toString(36).slice(2, 8)}`, createdAt: TODAY, ...x }))); return { count: data.length }; }),
+      deleteMany: jest.fn(async ({ where }: any) => { const before = entries.length; for (let i = entries.length - 1; i >= 0; i--) if (matches(entries[i], where)) entries.splice(i, 1); return { count: before - entries.length }; }),
     },
     timeWeek: {
       findMany: jest.fn(async ({ where }: any) => weeks.filter((w) => matches(w, where))),

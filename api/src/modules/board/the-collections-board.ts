@@ -1,3 +1,4 @@
+import { mayReadWhatAFileShows } from '../account/the-account-for-this-reader';
 import type { ACollectionsType } from '../grounds/collect-whats-owed';
 import { theBillsPlural } from '../grounds/collect-whats-owed';
 import { F, FOLLOWS_UP_ID, NOT_YET_RAISED, LOAN_OWED, aDay, thePromisesKept, theStagesKept, type ACollectionsBoardType } from './the-collections-record';
@@ -43,7 +44,7 @@ const LOAN_GROUPS: readonly AGroup[] = ['paid', 'on-track', 'behind-in-touch', '
 /** Days without a word from the client, or without a check-in from a borrower, before they are "not heard from". */
 export const NOT_HEARD_DAYS = 21;
 
-export interface APayment { readAs: string; shows: string | null; on: Date | string; addedBy?: string | null; /** On an office's item, the step the document shows (an-offices-open-items.ts). */ countsAs?: string | null }
+export interface APayment { readAs: string; /** Its one name in a sentence (aFilesName). */ name?: string; shows: string | null; on: Date | string; addedBy?: string | null; /** On an office's item, the step the document shows (an-offices-open-items.ts). */ countsAs?: string | null }
 
 export interface ABillOnTheBoard {
   id: string;
@@ -298,8 +299,8 @@ export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollect
   let bar: TheCollectionsBoard['bar'] = null;
   if (!rows.length) {
     answer = reader.runsIt
-      ? (loans ? 'No loan is on record yet.' : `No ${bill} is on record yet.`)
-      : (loans ? 'Your loan is not on record yet.' : `No ${bill} that you follow up is on record yet.`);
+      ? (loans ? 'There are no loans here yet.' : `There are no ${bills} here yet.`)
+      : (loans ? 'Your loan has not been added yet.' : `You do not follow up any ${bills} yet.`);
   } else if (!dueRows.length) {
     answer = loans ? 'No repayment has fallen due yet.' : `No ${bill} has fallen due yet.`;
   } else {
@@ -308,7 +309,7 @@ export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollect
     const share = dueAmount > 0 ? Math.round((provenAmount / dueAmount) * 100) : Math.round((proven.length / dueRows.length) * 100);
     const saidShare = dueAmount > 0 ? Math.round((saidAmount / dueAmount) * 100) : Math.round((saidOnly.length / dueRows.length) * 100);
     bar = { proven: share, said: saidShare };
-    const first = `${share}% of what’s due ${loans ? 'is repaid' : 'is paid'}, on proof.`;
+    const first = `${share}% of what’s due ${loans ? 'is repaid' : 'is paid'}, with proof.`;
     if (!reader.runsIt) {
       /* A person reads their own, as "you". */
       const mineOpen = rows.filter(({ group }) => group !== 'paid' && group !== 'on-event' && group !== 'not-raised');
@@ -325,7 +326,7 @@ export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollect
       }
     }
     const second = saidOnly.length
-      ? ` A further ${dueAmount > 0 ? money(saidAmount, currency) : nOf(saidOnly.length)} is paid on somebody’s word, with no proof yet.`
+      ? ` A further ${dueAmount > 0 ? money(saidAmount, currency) : nOf(saidOnly.length)} is paid because somebody said so, with no proof yet.`
       : '';
     const third = behind.length
       ? ` ${nOf(behind.length)} ${behind.length === 1 ? 'is' : 'are'} behind, but ${loans ? 'still in touch' : `the ${behind.length === 1 ? 'client is' : 'clients are'} in touch`}.`
@@ -444,8 +445,8 @@ export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollect
     switch (g) {
       case 'paid': {
         const p = rows.filter((x) => x.group === 'paid' && x.r.proof.length).length;
-        if (!p) return n === 1 ? 'On somebody’s word only, with no proof yet.' : 'All on somebody’s word only, with no proof yet.';
-        return p === n ? (n === 1 ? 'With proof.' : 'All with proof.') : `${count(p)} with proof, and ${countLower(n - p)} on somebody’s word only.`;
+        if (!p) return n === 1 ? 'Somebody said so, with no proof yet.' : 'Somebody said so for all of them, with no proof yet.';
+        return p === n ? (n === 1 ? 'With proof.' : 'All with proof.') : `${count(p)} with proof, and ${countLower(n - p)} said to be paid, with no proof yet.`;
       }
       case 'on-track': {
         if (loans) return 'Repaying on time.';
@@ -484,7 +485,7 @@ export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollect
         : `${aDayInWords(due, zone)}${r.event ? `, when ${asHappened(r.event.event)}` : ''}`)
       : when ? `When ${stop(when.replace(/^when\s+/i, '')).replace(/^./, (c) => c.toLowerCase())}` : 'Not said yet';
     /* What a document says is read by whoever runs the check-in and by the person who added it (Release 1B's rule for evidence); anybody else reads only that proof is there. */
-    const proofWords = r.proof.filter((p) => reader.runsIt || (!!reader.participantId && p.addedBy === reader.participantId)).map((p) => `${p.readAs === 'A payment' ? 'A payment record' : p.readAs} was added on ${aDayInWords(new Date(p.on), zone)}.${p.shows ? ` ${stop(p.shows)}.` : ''}`);
+    const proofWords = r.proof.filter((p) => mayReadWhatAFileShows(reader, p.addedBy)).map((p) => `${p.name ? `${p.name.charAt(0).toUpperCase()}${p.name.slice(1)}` : 'A payment record'} was added on ${aDayInWords(new Date(p.on), zone)}.${p.shows ? ` ${stop(p.shows)}.` : ''}`);
     const payment: ACollectionsRow['payment'] = group === 'paid'
       ? (r.proof.length
         ? { says: `Paid${paidDay ? ` on ${aDayInWords(paidDay, zone)}` : ''}, with proof`, mark: 'proven' }
@@ -542,7 +543,7 @@ export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollect
     /* Browser test, 20 October: a borrower with one loan read "It is shown. Each one’s proof is filed on it". One row is said as one. */
     foot: !eachRow.length ? null
       : eachRow.length === 1 ? ((eachRow[0].proof ?? []).length || eachRow[0].payment?.mark === 'proven' ? 'Its proof is filed on it, from the slips and messages people added.' : 'Nothing is filed on it yet. A slip or a message added to it shows here.')
-      : `All ${countLower(eachRow.length)} are shown. Each one’s proof is filed on it, from the slips and messages people added.`,
+      : `${eachRow.length === 2 ? 'Both' : `All ${countLower(eachRow.length)}`} are shown. Each one’s proof is filed on it, from the slips and messages people added.`,
   };
 
   /* ------------------------------------------------------------ one client, one kind of work, or how we bill? */
@@ -579,7 +580,7 @@ export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollect
   /* RELEASE 3: the raising pattern, named after it has happened more than once, with its instances. */
   if (input.raising?.pattern && reader.runsIt) patternRows.unshift({ title: input.raising.pattern.says, says: input.raising.pattern.instances.join(' '), tag: 'Raised late' } as any);
   const patterns = {
-    heading: loans ? 'One person, a place, or the model?' : 'One client, one kind of work, or how we bill?',
+    heading: loans ? 'One person, a place, or the model?' : 'What keeps causing late payment?',
     note: 'Patterns named after three check-ins in a row',
     rows: patternRows,
     empty: patternRows.length ? null : 'Nothing has come up in three check-ins in a row yet.',
@@ -613,7 +614,7 @@ export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollect
   const followUp = {
     heading: loans ? 'Support given, and whether it helped' : 'Follow-up given, and whether it helped',
     rows: followRows,
-    empty: followRows.length ? null : 'No follow-up is on record yet.',
+    empty: followRows.length ? null : 'Nobody has followed up yet.',
   };
 
   /* ------------------------------------------------------------ what the systems show */
@@ -646,7 +647,7 @@ export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollect
       outcomes,
       outcomesSays: outcomes.length ? null : 'Nothing is behind, disputed or waiting to be raised, so there is nothing to decide yet.',
       signals,
-      signalsSays: signals.length ? null : 'No signal is on record yet.',
+      signalsSays: signals.length ? null : 'There are no signals yet.',
       whatWouldSettleIt: loans
         ? 'A check-in from each borrower behind or not heard from, and a repayment record for each repayment said.'
         : `A date from each client behind, and a slip, a message or the accounting system’s record for each payment said.`,

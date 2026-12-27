@@ -14,9 +14,12 @@ const glance = (progress: Partial<Glance['progress']> = {}): Glance => ({
 })
 
 describe('HowItIsGoing: the sessions line', () => {
-  it('reads "None of the 12 sessions is done yet." before any round is done', () => {
-    render(<HowItIsGoing glance={glance({ roundsDone: 0, roundsPlanned: 12 })} />)
-    expect(screen.getByText('None of the 12 check-ins is done yet.')).toBeTruthy()
+  /* Changed 19 December (D-02-R4-01, D-01-R5-01): "None of the 11 check-ins is done yet" stood beside Achieng's eighth check-in and
+     "No check-in is done yet. Nobody has checked in yet." beside Wanza's answers. With none done, only the one count is said. */
+  it('says no count of check-ins done before any is done, only who has answered, from the one count', () => {
+    render(<HowItIsGoing glance={glance({ roundsDone: 0, roundsPlanned: 11, ofPeople: 1 })} theCountSays="The one person in it has started and not finished yet." />)
+    expect(document.body.textContent).toBe('The one person in it has started and not finished yet.Nothing is in the way.')
+    expect(screen.queryByText(/done yet/)).toBeNull()
   })
   it('reads "One of the 12 sessions is done." for a single round done, short of the plan', () => {
     render(<HowItIsGoing glance={glance({ roundsDone: 1, roundsPlanned: 12 })} />)
@@ -106,7 +109,7 @@ describe('HowItIsGoing: "in the way", since a fixed day rather than a count that
     }} />)
     expect(screen.getByText('1 thing is in the way, the oldest being the price list, waiting 2 days.')).toBeTruthy()
   })
-  it('says what stops the team\'s work instead of "Nothing is in the way." when a goal changed because the work stopped (Drop Access, 22 November)', () => {
+  it('says what stops the team\'s work instead of "Nothing is in the way." when a goal changed because the work stopped (Baridi Appliances, 22 November)', () => {
     render(<HowItIsGoing glance={{
       progress: { roundsDone: 1, roundsPlanned: 12, answeredThisRound: 0, ofPeople: 3 },
       inTheWay: { count: 0, oldest: null, daysWaiting: null, stopped: 'On 22 November the goal changed, because freezers are out of stock.' },

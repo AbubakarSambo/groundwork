@@ -102,7 +102,8 @@ describe('and the synthesis runs it', () => {
   /* Counted as separate PEOPLE, not as completed check-ins: one person who answered twice is one
      account, and the merge in the open link deliberately keeps both of their sessions. */
   it('and counts people rather than check-ins', () => {
-    expect(SRC).toMatch(/new Set\(rows\.map\(\(r\) => r\.participantId\)\)\.size/);
+    /* A set of people, from the one count of the round (R4): everybody who has given an account, never a check-in count. */
+    expect(SRC).toMatch(/const howManyAnswered = whoHasGivenAnAccount\([^;]*\)\.size;/);
   });
 
   /* A report that already succeeded must never be lost to the second read. */

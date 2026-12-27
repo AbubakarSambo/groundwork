@@ -16,7 +16,7 @@
  */
 import { isHeldForTheNight } from '../whatsapp/quiet-hours-are-the-organisations';
 import { FIRST_CONTACT_NOT_APPROVED } from '../whatsapp/the-first-message-to-a-number';
-import { NOT_TODAY, NOT_TURNED_ON_QUIETLY, OUTSIDE_THE_WINDOW, THEY_SAID_NOT_NOW, THEY_SAID_STOP } from '../whatsapp/a-message-outside-the-window';
+import { NOT_TODAY, OUTSIDE_THE_WINDOW, THEY_SAID_NOT_NOW, THEY_SAID_STOP } from '../whatsapp/a-message-outside-the-window';
 
 export interface TheOnboardingPorts {
   email: { send(a: { organizationId: string; to: string; subject: string; text: string; replyTo: string; sendKey: string }): Promise<'sent' | 'held' | 'suppressed'> };
@@ -32,7 +32,6 @@ export function whyWhatsAppHeldIt(error: string | undefined | null): { state: AD
   if (e === THEY_SAID_STOP) return { state: 'suppressed', reason: 'Nothing was sent, because this number asked Groundwork to stop sending WhatsApp messages.' };
   if (e === FIRST_CONTACT_NOT_APPROVED) return { state: 'held', reason: 'This message is waiting. Groundwork cannot write first to this number on WhatsApp yet, because Meta has not approved the opening message. It will go once the opening message is approved, or once the person writes first.' };
   if (e === OUTSIDE_THE_WINDOW) return { state: 'held', reason: 'WhatsApp only lets Groundwork write first with an approved opening message, and there is not one for this yet. This message is waiting, and it will go as soon as one is approved, or after the person writes to this number first.' };
-  if (e === NOT_TURNED_ON_QUIETLY) return { state: 'held', reason: 'This organisation has not turned on WhatsApp, so this message is waiting. It goes when WhatsApp is turned on.' };
   if (e === NOT_TODAY || e === THEY_SAID_NOT_NOW) return { state: 'held', reason: 'This message is waiting for another day. Groundwork has written to this number as often as it may today, or the person asked not to be written to just now.' };
   return { state: 'held', reason: 'WhatsApp did not take the message, and I will try again.' };
 }

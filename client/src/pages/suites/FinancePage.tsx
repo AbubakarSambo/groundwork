@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { financeApi, type ATotal, type FinanceRequest, type FinanceView, type TheMonthsTotals } from '@/api/suites'
 import { useAuthStore } from '@/stores/auth'
-import { Page, PageTitle, Section, Panel, Button, Note, Empty, RowList, Row, FieldLabel, TextField, Select, Skeleton } from '@/components/gw/ui'
+import { Page, PageTitle, Section, Panel, Button, Note, Empty, RowList, Row, FieldLabel, TextField, Select, Skeleton, OpenRow, OpenRows } from '@/components/gw/ui'
 import { maySeeSuites, SuiteOffMessage, theToneForARefusal } from '@/lib/suite-is-off'
 import { midSentence } from '@/lib/a-colleague'
 import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
@@ -27,26 +27,23 @@ import { TheAttachedFile } from './TheAttachedFile'
  */
 const DID_NOT_GO = 'That did not go through, and nothing has changed. Try again.'
 const EVIDENCE: Record<string, string> = { receipt: 'a receipt', quote: 'a quote' }
-const todayIs = () => new Date().toISOString().slice(0, 10)
 const withCurrency = (currency: string | null, n: number) => {
   const money = n.toLocaleString('en-US', { maximumFractionDigits: 2 })
   return currency ? `${currency} ${money}` : money
 }
 
-/** "2026-10", this month. */
-const thisMonth = () => new Date().toISOString().slice(0, 7)
 /**
- * This month and the eleven before it, oldest last, as the month choice for the totals (item 5:
- * "a month choice (this month and the previous ones)"). Only navigation, never a served number.
+ * The month the server is in and the eleven before it, oldest last, as the month choice for the totals (item 5: "a month choice
+ * (this month and the previous ones)"). The month is the server's, never the browser's clock (fix round 27, AF: D-14-R27-01, where
+ * the page opened on December 2026 while the organisation's day was in January 2027). Only navigation, never a served number.
  */
-function monthChoices(): { value: string; label: string }[] {
-  const now = new Date()
-  const out: { value: string; label: string }[] = []
-  for (let i = 0; i < 12; i += 1) {
-    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1))
-    out.push({ value: d.toISOString().slice(0, 7), label: `${whenItWas(d, 'month', 'UTC')} ${d.getUTCFullYear()}` })
-  }
-  return out
+function monthChoices(thisMonth: string | null): { value: string; label: string }[] {
+  if (!thisMonth) return []
+  const [y, m] = thisMonth.split('-').map(Number)
+  return Array.from({ length: 12 }, (_, i) => {
+    const d = new Date(Date.UTC(y, m - 1 - i, 1))
+    return { value: d.toISOString().slice(0, 7), label: `${whenItWas(d, 'month', 'UTC')} ${d.getUTCFullYear()}` }
+  })
 }
 
 export function FinancePage() {
@@ -60,19 +57,23 @@ export function FinancePage() {
   })
   const refused = (error as { response?: { status?: number; data?: { message?: string } } } | null)?.response
   const [problem, setProblem] = useState<string | null>(null)
-  const [month, setMonth] = useState(thisMonth())
+  /* Nothing picked yet: the server answers for its own month, and that month heads the choice. */
+  const [picked, setMonth] = useState<string | null>(null)
   /* Only read once the main view above has already let this reader in (finance or an admin): no
      separate guard is needed, since this query is never reached by anybody the page itself refused. */
   const totals = useQuery({
-    queryKey: ['suite-finance-totals', month],
-    queryFn: () => financeApi.totals(month),
+    queryKey: ['suite-finance-totals', picked],
+    queryFn: () => financeApi.totals(picked ?? undefined),
     enabled: !!data,
     retry: false,
   })
+  const [thisMonth, setThisMonth] = useState<string | null>(null)
+  if (!thisMonth && !picked && totals.data?.month) setThisMonth(totals.data.month)
+  const month = picked ?? thisMonth ?? ''
   /* The month the heading follows: the server's own words for it once they arrive (`monthSays`,
      "October 2026"), the month choice's own label while they are still loading, so the heading never
      lags a tick behind the month this reader just picked. */
-  const headingMonth = (totals.data?.month === month ? totals.data?.monthSays : null) ?? monthChoices().find(m => m.value === month)?.label ?? null
+  const headingMonth = (totals.data?.month === month ? totals.data?.monthSays : null) ?? monthChoices(thisMonth).find(m => m.value === month)?.label ?? null
   const download = useMutation({
     mutationFn: async (format: 'csv' | 'xlsx') => {
       const { blob, fileName } = await financeApi.file(format)
@@ -118,7 +119,7 @@ export function FinancePage() {
           <Section
             heading={headingMonth ? `Spending in ${headingMonth}` : 'Spending'}
             action={<Select aria-label="Month" value={month} onChange={e => setMonth(e.target.value)}>
-              {monthChoices().map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
+              {monthChoices(thisMonth).map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
             </Select>}
           >
             {totals.isLoading && <Skeleton what="Getting this page" shape="rows" />}
@@ -138,9 +139,9 @@ export function FinancePage() {
             {(data.toPay ?? []).length === 0
               ? <Empty>Nothing is waiting to be paid.</Empty>
               : (
-                <RowList label="Waiting to be paid">
+                <OpenRows label="Waiting to be paid">
                   {(data.toPay ?? []).map(r => <ARequest key={r.id} r={r} view={data} />)}
-                </RowList>
+                </OpenRows>
               )}
             {(data.toPay ?? []).length > 0 && <p className="gwui-panel-text-muted">The file only holds the requests that are waiting to be paid.</p>}
           </Section>
@@ -149,16 +150,9 @@ export function FinancePage() {
             {(data.paid ?? []).length === 0
               ? <Empty>Nothing has been paid in the last 60 days.</Empty>
               : (
-                <RowList label="Paid in the last 60 days">
-                  {(data.paid ?? []).map(r => (
-                    <Row key={r.id} columns="minmax(0, 1fr)">
-                      <div>
-                        <b>{title(r, data.currency)}</b>
-                        <Said r={r} />
-                      </div>
-                    </Row>
-                  ))}
-                </RowList>
+                <OpenRows label="Paid in the last 60 days">
+                  {(data.paid ?? []).map(r => <OpenRow key={r.id} name={r.name} round sub={r.what} side={withCurrency(data.currency, r.amount)}><Said r={r} /></OpenRow>)}
+                </OpenRows>
               )}
           </Section>
         </>
@@ -206,7 +200,8 @@ function Said({ r }: { r: FinanceRequest }) {
 function ARequest({ r, view }: { r: FinanceRequest; view: FinanceView }) {
   const qc = useQueryClient()
   const [code, setCode] = useState(r.code ?? '')
-  const [day, setDay] = useState(todayIs())
+  /* The day it was paid starts at today on the server's one clock, never the browser's (fix round 27, AF). */
+  const [day, setDay] = useState(view.today ?? '')
   const [problem, setProblem] = useState<string | null>(null)
   const done = (v: FinanceView) => { setProblem(null); qc.setQueryData(['suite-finance'], v) }
   const failed = (e: any) => setProblem(e?.response?.data?.message || DID_NOT_GO)
@@ -219,18 +214,19 @@ function ARequest({ r, view }: { r: FinanceRequest; view: FinanceView }) {
   const listId = `finance-lines-${r.id}`
 
   return (
-    <Row columns="minmax(0, 1fr)">
-      <div>
-        <b>{title(r, view.currency)}</b>
-        <Said r={r} />
-
-        <div className="gwui-edge-acts">
+    <OpenRow name={r.name} round show={!!problem} sub={r.what} side={withCurrency(view.currency, r.amount)} late={missing.length > 0}
+      act={!r.checked || missing.length > 0 ? (
+        <>
           {!r.checked && <Button kind="secondary" size="small" onClick={() => check.mutate()} disabled={busy} aria-label={`Check ${r.name}’s request`}>Check it</Button>}
           {missing.map(e => (
-            <Button key={e} kind="secondary" size="small" onClick={() => evidence.mutate(e)} disabled={busy}
-              aria-label={`Finance has ${EVIDENCE[e] ?? e} for ${r.name}’s request`}>{`Finance has the ${e}`}</Button>
+            <Button key={e} kind="quiet" size="small" onClick={() => evidence.mutate(e)} disabled={busy} aria-label={`Finance has ${EVIDENCE[e] ?? e} for ${r.name}’s request`}>{`I have ${String(EVIDENCE[e] ?? e).replace(/^[A-Z]/, (c) => c.toLowerCase())}`}</Button>
           ))}
-        </div>
+        </>
+      ) : undefined}>
+      <div>
+        <p className="gwui-panel-text">{title(r, view.currency)}</p>
+        <Said r={r} />
+
 
         <form className="gwui-suite-ask" onSubmit={e => { e.preventDefault(); if (code.trim()) saveCode.mutate() }}>
           <div className="gwui-suite-q">
@@ -245,13 +241,13 @@ function ARequest({ r, view }: { r: FinanceRequest; view: FinanceView }) {
           <form className="gwui-suite-ask" onSubmit={e => { e.preventDefault(); if (day) paid.mutate() }}>
             <div className="gwui-suite-q">
               <FieldLabel htmlFor={`paid-${r.id}`}>The day it was paid</FieldLabel>
-              <TextField id={`paid-${r.id}`} type="date" value={day} max={todayIs()} min={r.askedOn} onChange={e => setDay(e.target.value)} />
+              <TextField id={`paid-${r.id}`} type="date" value={day} max={view.today} min={r.askedOn} onChange={e => setDay(e.target.value)} />
             </div>
             <div><Button kind="secondary" size="small" type="submit" disabled={!day || busy} aria-label={`Mark ${r.name}’s request paid`}>Mark it paid</Button></div>
           </form>
         )}
         {problem && <Note tone="error">{problem}</Note>}
       </div>
-    </Row>
+    </OpenRow>
   )
 }

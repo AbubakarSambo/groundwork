@@ -29,7 +29,7 @@ const SHAPES: { route: RegExp; only?: (data: Record<string, unknown>) => boolean
     promises: {
       numbers: [], toDo: { othersNeed: [], own: [], emptySays: '' }, achieved: { items: [], note: '', emptySays: '' },
       performing: { note: '', behaviours: [], libraryNote: '' }, coaching: { better: [], keep: [], betterEmpty: '', keepEmpty: '' },
-      checkIns: { heading: '', due: 0, done: 0, onTime: 0, specific: 0, emptySays: null },
+      checkIns: { heading: '', due: 0, done: 0, onTime: 0, specific: 0, specificOf: 0, emptySays: null },
       reports: { heading: '', items: [], emptySays: '' }, items: { heading: '', note: '', itemWord: '', rows: [], emptySays: '' },
     } },
   { route: /^\/today$/, promises: { needs: [], comingUp: [], count: 0 } },

@@ -56,13 +56,17 @@ export function theCorrectionAnswered(found: { sentence: string; at: Date; label
  * (Halden quarter test, round 2, change A).
  */
 
-/** A sale, a payment or a signing said done: it is their word until something shows it (Joseph's "Mama Pima is a done deal"). */
-const SAID_DONE = /\b(?:done\s+deal|sold|paid|signed|closed|came\s+through|delivered)\b/i;
-
-export function theChangePutOnRecord(found: { sentence: string; at: Date; label: string | null }, message: string, onAPhoneChat = false): string {
-  const said = `I checked. On ${onTheDay(found.at)}${found.label ? `, in “${found.label}”,` : ','} you wrote: “${found.sentence.replace(/[“”"]/g, '')}”`;
-  const proof = SAID_DONE.test(message) ? ' It counts as done once something shows it, such as the payment message or the signed order.' : '';
-  return `${said} What you have just told me is not on your record yet.${proof} To put it there, ${onAPhoneChat ? 'say it in your next check-in' : 'press Add something on your check-in, or say it in your next check-in'}.`;
+/*
+ * An update is thanked first, as a colleague would, and never met with "I checked" as if it were a claim under test (channels month, run 9, R9-23).
+ * Nor is it asked for proof here: a word list decided that ("paid" in "Tomas still has not paid my December commission"), so Mercy's complaint
+ * about somebody else was told it "counts as done once something shows it" (D-243). Proof is asked for where a claim goes on the record, in the
+ * check-in, by the model reading what was claimed.
+ */
+/* What she already said stays on her record, so it is never called "not on your record" right after it is quoted to her (20-day run, day 01,
+   retest 14: Mercy's complaint about her commission). What she adds goes in her check-in, and anybody she wants told is told by the carry. */
+export function theChangePutOnRecord(found: { sentence: string; at: Date; label: string | null }, onAPhoneChat = false): string {
+  const said = `Thank you. On ${onTheDay(found.at)}${found.label ? `, in “${found.label}”,` : ','} you wrote “${found.sentence.replace(/[“”"]/g, '').trim().replace(/[.!?]+$/, '')}”, and that stays on your record.`;
+  return `${said} To add what you have just told me, ${onAPhoneChat ? 'say it in your next check-in' : 'press Add something on your check-in, or say it in your next check-in'}. If you want somebody told, tell me who, and I will pass it on.`;
 }
 
 /**

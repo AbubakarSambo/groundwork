@@ -15,6 +15,7 @@
  * has been overtaken, an assumption nobody tested. What changes is only the opening move.
  */
 import { ObjectiveKind, ObjectiveScope, ObjectiveCheck, ObjectiveDue } from '@prisma/client';
+import { theDayTheyMeant } from '../grounds/when-a-handoff-is-due';
 
 export type SeedInput = {
   personExternalId: string;
@@ -52,12 +53,17 @@ const enumOr = <T extends object>(e: T, v: string | undefined, fallback: T[keyof
  * a TARGET is a number crossing a line, a COMMITMENT is a to-do somebody else is waiting on and
  * carries who, a ROLE_EXPECTATION is standing with no end. Nothing new was needed.
  */
-export function normalise(input: SeedInput) {
+export function normalise(input: SeedInput, saidOn: Date = new Date()) {
+  /* The date, read once from the words sent by the reader a check-in uses, into the fields every check reads (20-day run, D-084). */
+  const dueSaid = input.dueSaid?.trim() || null;
+  const dueDate = theDayTheyMeant(dueSaid, saidOn);
   return {
     kind: enumOr(ObjectiveKind, input.kind, ObjectiveKind.GOAL),
     scope: enumOr(ObjectiveScope, input.scope, ObjectiveScope.ONE_PERSON),
     check: input.check ? enumOr(ObjectiveCheck, input.check, ObjectiveCheck.NOT_CHECKABLE) : null,
-    dueKind: input.dueKind ? enumOr(ObjectiveDue, input.dueKind, ObjectiveDue.NOT_SAID) : null,
+    dueKind: dueDate ? ObjectiveDue.A_DATE : input.dueKind ? enumOr(ObjectiveDue, input.dueKind, ObjectiveDue.NOT_SAID) : null,
+    dueSaid,
+    dueDate,
   };
 }
 

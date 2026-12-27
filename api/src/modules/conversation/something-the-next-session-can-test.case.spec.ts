@@ -76,10 +76,10 @@ describe('and the answer is actually kept', () => {
      *
      * One promise, one owner (1 November 2026): everybody's promises, the lead's included, are read
      * from their conversation's assessment and kept once (writeWhatTheyPromised, after every close).
-     * The second read of the lead's promises before her targets is gone. Since 2 November 2026 a participant's own aims are
-     * kept from the assessment too (keepTheirOwnAims, from the assessment's targets), with no read of their own.
+     * The second read of the lead's promises before her targets is gone. What a participant says is their promise or where they
+     * stand on a target, never a target of their own (D-08-R7-01), so nothing keeps their sentences as aims.
      */
-    expect(SERVICE.match(/await this\.keepTheirOwnAims\(/g) ?? []).toHaveLength(1);
+    expect(SERVICE).not.toMatch(/keepTheirOwnAims|keepTheAimsTheySetThemselves/);
     expect(SERVICE).not.toMatch(/writeTheirOwnPromises/);
     expect(SERVICE).toMatch(/this\.writeWhatTheyPromised\(checkIn\.id\)/);
   });
@@ -87,8 +87,8 @@ describe('and the answer is actually kept', () => {
   it('and still keeps expectations of others separate from promises of your own', () => {
     /* Different things about different people, stored differently. A lead has both. */
     expect(SERVICE).toMatch(/EXPECTATION_PROMPT/);
-    /* A person's own aims are their assessment's items now (2 November 2026), kept on their own rows. */
-    expect(SERVICE).toMatch(/authoredBy: 'self'/);
+    /* A person's own promises are their assessment's, kept once as promises (writeWhatTheyPromised). */
+    expect(SERVICE).toMatch(/writeWhatTheyPromised/);
   });
 
   it('on a scenario pack that already asks for the person’s own part', () => {

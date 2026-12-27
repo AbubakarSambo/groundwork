@@ -123,7 +123,7 @@ describe('the setting', () => {
   it('is in force only while the free trial is on, from the later of the two moments', async () => {
     const prisma = (trial: any) => ({ platformSetting: { findUnique: async ({ where }: any) => (where.key === 'pricing.freeTrial' ? { value: trial } : { value: { weeks: 5, onSince: '2026-10-20T00:00:00Z' } }) } });
     expect(await theGraceInForce(prisma({ on: false }))).toBeNull();
-    expect(await theGraceInForce(prisma({ on: true, onSince: '2026-11-01T00:00:00Z' }))).toEqual({ weeks: 5, notBefore: new Date('2026-11-01T00:00:00Z'), payingIsPossible: true });
+    expect(await theGraceInForce(prisma({ on: true, onSince: '2026-11-01T00:00:00Z' }))).toEqual({ weeks: 5, notBefore: new Date('2026-11-01T00:00:00Z'), payingIsPossible: true, everyoneFreeUntil: null });
   });
 });
 

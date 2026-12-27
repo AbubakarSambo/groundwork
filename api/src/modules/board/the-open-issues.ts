@@ -144,7 +144,7 @@ export function theOpenIssues(from: WhatTheIssuesAreReadFrom): AnOpenIssue[] {
       says: q.raisedIn >= 2
         ? `This has come up in ${q.raisedIn} check-ins. Nobody has decided, and nobody owns it.`
         : 'Nobody has decided, and nobody owns it.',
-      action: { label: 'Name who decides, and by when', says: `Say under ${REFERENCES_AND_RESOURCES} who decides this, and by when.`, goesTo: 'context' },
+      action: { label: 'Name who decides, and by when', says: `Say on the ${REFERENCES_AND_RESOURCES} page who decides this, and by when.`, goesTo: 'context' },
     });
   }
 

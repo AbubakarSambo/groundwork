@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
-import { GroundworkEvents, type AssessmentReadyEvent, type CommitmentsSettledEvent, type SetupReadEvent } from '../../common';
+import { GroundworkEvents, type AssessmentReadyEvent, type CommitmentsSettledEvent, type InvitationSentEvent, type SetupReadEvent } from '../../common';
 import { ConversationService } from './conversation.service';
 
 /**
@@ -25,6 +25,12 @@ export class TheOpeningsPreparedAgainListener {
   @OnEvent(GroundworkEvents.SETUP_READ, { async: true })
   async afterSetup(event: SetupReadEvent) {
     if (event?.groundId) await this.conversation.prepareTheOpeningsIn(event.groundId).catch(() => undefined);
+  }
+
+  /* And when an invitation goes out (recording 18, F1.8): somebody added after setup has a first session nothing had prepared. */
+  @OnEvent(GroundworkEvents.INVITATION_SENT, { async: true })
+  async afterAnInvitation(event: InvitationSentEvent) {
+    if (event?.groundId) await this.conversation.prepareTheOpeningsIn(event.groundId, event.participantId).catch(() => undefined);
   }
 
   @OnEvent(GroundworkEvents.COMMITMENTS_SETTLED, { async: true })

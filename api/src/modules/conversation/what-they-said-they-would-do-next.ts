@@ -41,19 +41,20 @@ export interface ACommitmentTheyMade {
 }
 
 export const READ_WHAT_THEY_PROMISED = [
-  'You are given one person\'s own words from one check-in. Pull out only the things THIS PERSON said THEY would do next.',
+  'You are given one person\'s own words from one check-in. Pull out every promise THIS PERSON made: what they said they would do, or would have done, by a time they gave.',
   '',
   'Each of their answers comes after the question Groundwork asked, so you can tell who "her", "them", "that" and "then" are.',
   '',
   'TAKE:',
   '  - an action they said they will take ("I will call her on Friday", "I am going to write to the Permanent Secretary").',
   '  - an action they are in the middle of, only where they said when it will be finished ("I am drafting the costs claim and will send it on Thursday").',
+  '  - a result in their own part of the work that they say will be true by a day, however the sentence is built and whatever its tone. A buyer who says "the rest of the cement will be on site by Tuesday", or a planner who says "the roster is out by the 3rd", is promising it: getting it there is their job, and they answered for the day. Read whose job it is from what they do and what they were asked, not from who the sentence names. A confident or casual tone ("no problem", "easy") does not make it less of a promise.',
   '',
   'LEAVE:',
   '  - anything already done. That is a report, not a commitment.',
   '  - work in progress with no finish ("I am drafting the costs claim"), a hedge ("I would have to check that", "I was planning to", "maybe"), and a promise they say they missed ("I forgot to call Upper Hill"): none of these is a new promise.',
   '  - a few words that are not an action ("Today. I promise.", "Ask Grace today." where they had already said what to ask her).',
-  '  - anything somebody else is to do, including what they are waiting for. Read who will do it, however it is said: "Cement legal will come" is the lawyers\' to do, and "Draft for you to sign this week", said to the person who runs the check-in, is theirs to sign. Neither is this person\'s promise.',
+  '  - anything somebody else is to do, including what they are waiting for and do not answer for. Read who will do it, however it is said: "Cement legal will come" is the lawyers\' to do, and "Draft for you to sign this week", said to the person who runs the check-in, is theirs to sign. Neither is this person\'s promise. Where the result is their own work that others help with, and they give the day, it is theirs.',
   '  - anything the interviewer suggested that they did not take up in their own words.',
   '  - wishes and hopes with no action in them ("it would be good if the ministry moved faster").',
   '  - what they already keep doing or do as part of the job, with nothing new to do ("I keep calling and texting them", "I am following up", "I will keep pushing", "conducting interviews", "general maintenance").',

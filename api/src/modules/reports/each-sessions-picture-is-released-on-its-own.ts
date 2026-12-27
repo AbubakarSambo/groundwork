@@ -1,3 +1,4 @@
+import { theRoundOn, theLatestRoundWithAnAccount } from '../grounds/this-sessions-count';
 /**
  * EACH SESSION'S TEAM PICTURE IS RELEASED ON ITS OWN (decision 76, item 4, 2 October 2026).
  *
@@ -53,16 +54,13 @@ export function theLatestReleasedSession(report: AReleasable, heldSession: numbe
 }
 
 /**
- * THE SESSION THE STORED REPORT HOLDS NOW: the highest session anybody has finished. The report is
- * written again each time somebody finishes, so this is the session its picture has reached. The
- * same count `release()` has always used for "this round". A setup conversation is not a session.
+ * THE SESSION THE STORED REPORT HOLDS NOW: the latest round somebody gave an account in, in the team's numbering, from the one count of
+ * the round (grounds/this-sessions-count.ts, one-source audit R4). The report is written again each time somebody finishes, so this is
+ * the session its picture has reached. A set-up conversation, a lead's own extra check-in, a decline and a round the clock closed with
+ * nothing said are none, and a late joiner's first check-in is the team's round, never their own "1".
  */
 export async function theSessionTheReportHolds(prisma: any, groundId: string): Promise<number> {
-  const r = await (prisma?.checkIn?.aggregate?.({
-    where: { groundId, status: 'COMPLETED', isSetup: false },
-    _max: { sessionNumber: true },
-  }) ?? Promise.resolve(null)).catch(() => null);
-  return (r?._max?.sessionNumber as number | null | undefined) ?? 1;
+  return theLatestRoundWithAnAccount(await theRoundOn(prisma, groundId).catch(() => null)) || 1;
 }
 
 /**

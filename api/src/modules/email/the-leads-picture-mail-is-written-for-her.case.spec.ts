@@ -75,9 +75,16 @@ describe('the shared-picture email Grace reads is written for her', () => {
     }
   });
 
-  it('what each person said, never "your account states"', () => {
-    const lines = theFirstInsight(TUESDAY, 'Sales team, Q4', { isTheLead: true })!.lines;
-    expect(lines[0]).toBe('You said that no sales have been confirmed with proof of payment, while Kevin Omondi said that a 40-unit sale has been closed and paid for, and one more difference is still open.');
-    expect(lines.join(' ')).not.toMatch(/\baccount\b/);
+  /* The words come from the report's own synthesis, so that is where "account" is never asked for (round 4, group G part 2). The rewrite
+     of the mail's sentence that turned "Your account states" into "You said that" is deleted; the first insight says the report's sentence
+     as the report wrote it. */
+  it('what each person said, never "your account states": the synthesis is never told to write the word', () => {
+    const { REPORT_SYNTHESIS } = require('../conversation/prompt-library');
+    const { SYNTHESIS_RULES } = require('../reports/reports.service');
+    expect(REPORT_SYNTHESIS).not.toMatch(/\baccounts?\b/i);
+    expect(SYNTHESIS_RULES).not.toMatch(/write it as[^.]*\baccount/i);
+    const said = 'You said that no sales have been confirmed with proof of payment, while Kevin Omondi said that a 40-unit sale has been closed and paid for';
+    const lines = theFirstInsight({ ...TUESDAY, whereThingsStand: { ...TUESDAY.whereThingsStand, differences: [said, 'Another'] } }, 'Sales team, Q4', { isTheLead: true })!.lines;
+    expect(lines[0]).toBe(`${said}, and one more difference is still open.`);
   });
 });

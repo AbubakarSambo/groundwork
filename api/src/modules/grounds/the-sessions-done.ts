@@ -1,6 +1,6 @@
 import { CheckInStatus } from '@prisma/client';
 import { awayUntilOn, type Stretch } from '../suites/who-is-away';
-import { wasAQuietClose } from './an-answer-includes-a-refusal';
+import { isAnAccountGiven } from './an-answer-includes-a-refusal';
 import { isNotLetInYet } from './who-an-admin-did-not-let-in';
 import { inTheTeamsNumbering } from '../board/which-round-is-open';
 
@@ -16,11 +16,22 @@ import { inTheTeamsNumbering } from '../board/which-round-is-open';
  */
 export const A_SESSION_OF_THEIRS = { isSetup: false, isSelfCorrection: false, isClarification: false, isPostSignOff: false, optional: false } as const;
 
+/**
+ * WHAT A ROW MUST CARRY FOR ANY COUNT TO TELL A SESSION FROM SOMETHING ELSE (D-335W, retest 8). Every query that reads check-in rows for
+ * a count selects these, so a lead's own extra check-in (optional) is never counted as check-in 2 or 3: Mombasa road read "Check-in 2 of
+ * 11" and "2 of the 11 check-ins are done" before anybody had answered, because its rows came without `optional`.
+ */
+export const THE_FIELDS_A_SESSION_IS_TOLD_BY = { isSetup: true, isSelfCorrection: true, isClarification: true, isPostSignOff: true, optional: true } as const;
+
+/** The same rule for rows already read (D-335W): a lead's own extra check-in is not a session, so no count calls it check-in 3. */
+export const isASessionOfTheirs = (ci: Partial<Record<keyof typeof A_SESSION_OF_THEIRS, boolean | null>>): boolean =>
+  (Object.keys(A_SESSION_OF_THEIRS) as (keyof typeof A_SESSION_OF_THEIRS)[]).every((k) => !ci[k]);
+
 /** The session rows that count: set-up rows are not sessions, and a row still to answer for somebody not let in yet is not waited on. */
-export function theSessionRowsOf<T extends { participantId?: string | null; status: any; isSetup?: boolean | null }>(checkIns: T[], participants: unknown[]): T[] {
+export function theSessionRowsOf<T extends { participantId?: string | null; status: any; isSetup?: boolean | null; optional?: boolean | null }>(checkIns: T[], participants: unknown[]): T[] {
   const heldOut = new Set((participants as any[]).filter(isNotLetInYet).map((p: any) => p.id));
   /* In the team's numbering: somebody added late does their first session in the team's session (inTheTeamsNumbering). */
-  return (inTheTeamsNumbering((checkIns ?? []).filter((ci) => !ci.isSetup) as any[]) as T[])
+  return (inTheTeamsNumbering((checkIns ?? []).filter((ci) => isASessionOfTheirs(ci as any)) as any[]) as T[])
     .filter((ci) => !(ci.participantId && heldOut.has(ci.participantId) && ci.status !== CheckInStatus.COMPLETED && ci.status !== CheckInStatus.DECLINED));
 }
 
@@ -46,11 +57,21 @@ export function theRoundsDone(sessions: { sessionNumber: number; status: any; pa
   }).length;
 }
 
-/** One person's own sessions done: distinct session numbers, so a session answered and then corrected counts once. */
-export function theSessionsDoneBy(checkIns: { participantId?: string | null; status: any; isSetup?: boolean | null; sessionNumber?: number | null; closedReason?: string | null; turns?: unknown[] | null }[], participantId: string): number {
+/**
+ * WHETHER A PERSON HAS CHECKED IN, AND HOW MANY TIMES (D-335W, D-365W, retest 10). The other fact, and its one owner: every finished row of
+ * theirs except the set-up, a correction, a clarification and a line after sign-off. A lead's own extra check-in IS one of hers, so it is
+ * counted here, though it never moves the team's session number (A_SESSION_OF_THEIRS). Achieng had checked in twice on Kitengela and read
+ * "You have not finished a check-in yet." because this count read the team's sessions.
+ */
+export const A_CHECK_IN_OF_THEIRS = { isSetup: false, isSelfCorrection: false, isClarification: false, isPostSignOff: false } as const;
+export const isACheckInOfTheirs = (ci: Partial<Record<keyof typeof A_CHECK_IN_OF_THEIRS, boolean | null>>): boolean =>
+  (Object.keys(A_CHECK_IN_OF_THEIRS) as (keyof typeof A_CHECK_IN_OF_THEIRS)[]).every((k) => !ci[k]);
+
+/** One person's own check-ins done (A_CHECK_IN_OF_THEIRS): distinct session numbers, so a check-in answered and then corrected counts once. */
+export function theSessionsDoneBy(checkIns: { participantId?: string | null; status: any; completedAt?: Date | string | null; isSetup?: boolean | null; optional?: boolean | null; sessionNumber?: number | null; closedReason?: string | null; turns?: unknown[] | null }[], participantId: string): number {
   return new Set(
     (checkIns ?? [])
-      .filter((c) => c.participantId === participantId && c.status === 'COMPLETED' && !c.isSetup && !wasAQuietClose(c))
+      .filter((c) => c.participantId === participantId && isAnAccountGiven(c as any) && isACheckInOfTheirs(c as any))
       .map((c) => c.sessionNumber ?? 0),
   ).size;
 }

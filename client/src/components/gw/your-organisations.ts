@@ -95,6 +95,34 @@ export function roleWord(role: string | null | undefined): string {
 }
 
 /**
+ * "RUNS 2 CHECK-INS": somebody every one of whose check-ins is one they run (the server's `runsIt` on People, `viewerIsInitiator` on
+ * the list), so none is a seat they answer from. Null otherwise. The one owner of the line: People's status (statusWord) and the line
+ * under the organisation's name read it. Hajiya Fatima runs both of Halden Abuja's check-ins and takes part in neither, and the new
+ * screens called her "Takes part" with no status where recordings 5 and 14 read "Runs 2 check-ins" (recording 15, F1.6 and F1.8).
+ */
+export function theCheckInsTheyOnlyRun(checkIns: readonly { runsIt?: boolean | null }[] | null | undefined): string | null {
+  const all = checkIns ?? []
+  if (!all.length || !all.every((c) => !!c.runsIt)) return null
+  return `Runs ${all.length} check-in${all.length === 1 ? '' : 's'}`
+}
+
+/**
+ * THE CHECK-INS THAT ARE YOURS: the ones you run (`viewerIsInitiator`) and the ones you take part in (you are one of its people). Any other
+ * check-in an admin can read is not one you are on. Patience, an admin, read "Open one to take part" on Today while her check-ins page
+ * said she runs or takes part in none (recording 16, F1.5).
+ */
+export function yourOwnCheckIns<G extends { viewerIsInitiator?: boolean; participants?: readonly { userId: string | null }[] }>(checkIns: readonly G[], me: string | null | undefined): (G & { runsIt: boolean })[] {
+  return checkIns
+    .filter((g) => !!g.viewerIsInitiator || (g.participants ?? []).some((p) => !!me && p.userId === me))
+    .map((g) => ({ ...g, runsIt: !!g.viewerIsInitiator }))
+}
+
+/** What you are here, under the organisation's name: an admin is "Admin"; somebody who only runs check-ins is told so; anybody else their role. */
+export function whatYouAreHere(role: string | null | undefined, checkIns: readonly { runsIt?: boolean | null }[] | null | undefined): string {
+  return ((role ?? '').toUpperCase() !== 'ADMIN' && theCheckInsTheyOnlyRun(checkIns)) || roleWord(role)
+}
+
+/**
  * What a row on "Choose an organisation" says to a screen reader, in full sentences (U.3 review):
  * "Open Baridi Appliances. You are an admin there. 3 new things need you." The one you are in says so.
  */

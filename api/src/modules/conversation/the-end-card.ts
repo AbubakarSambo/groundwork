@@ -60,7 +60,7 @@ export const HOW: Record<'photo' | 'screenshot' | 'receipt' | 'invoice' | 'docum
 };
 
 export const WHAT_WOULD_MAKE_IT_PROVEN =
-  'If you have something written for any of these, such as a message or a photo, add it. Then that line counts as proven.';
+  'If you have something written for any of these, such as a message or a photo, add it.';
 
 /**
  * THE CARD'S WORDS IN THE PLAINER FORM, FOR A CHECK-IN SET TO "USE SIMPLER WORDS". Short sentences,
@@ -79,7 +79,7 @@ export const HOW_IN_SIMPLER_WORDS: typeof HOW = {
   said: 'You said this.',
 };
 export const WHAT_WOULD_MAKE_IT_PROVEN_IN_SIMPLER_WORDS =
-  'Do you have something written for any of these, like a message or a photo? Add it. Then that line is proven.';
+  'Do you have something written for any of these, like a message or a photo? Add it.';
 
 /** At most this many lines: the card is read in the moment before finishing, on a phone. Commitments come first, and a card that leaves lines out says how many. */
 export const AT_MOST = 6;
@@ -156,8 +156,9 @@ export function whatTheyWereAskedToShow(questions: readonly (string | null | und
     const said = String(q ?? '');
     const m = said.match(/\b(?:photo|picture|copy|screenshot) of (?:the|your) ([a-z]+)\b/i)
       ?? said.match(/\b(?:add|send|upload|share) (?:the|your) ([a-z]+)\b/i);
-    const thing = m?.[1]?.toLowerCase();
-    if (thing && !NOT_A_THING_TO_SHOW.has(thing)) found = thing;
+    /* A thing is an ordinary word as Groundwork wrote it: "the KES 1,000" is an amount, never "a photo of the kes" (D-307A). */
+    const thing = m?.[1];
+    if (thing && thing === thing.toLowerCase() && !NOT_A_THING_TO_SHOW.has(thing)) found = thing;
   }
   return found;
 }
@@ -181,7 +182,7 @@ export function theEndCard(lines: readonly ALineForTheCard[], simplerWords = fal
     .map((l) => {
       const known = markFor(l, simplerWords);
       const aboutIt = askedToShow && known.mark === 'said' && l.type !== 'COMMITMENT'
-        && new RegExp(`\\b${askedToShow}s?\\b`, 'i').test(l.text);
+        && new RegExp(`\\b${askedToShow}s?\\b`, 'i').test(l.text.replace(/\b[A-Z]{2,}\b/g, ''));
       return { says: asTheyReadIt(l.text), ...known, ...(aboutIt ? { how: whatAPhotoWouldProve(askedToShow!) } : {}), type: l.type };
     });
   if (!shown.length) return null;

@@ -11,7 +11,7 @@ import { ENGAGEMENT_MOMENT_KEY } from './the-engagement-release-moment';
  */
 const RELEASE = new Date('2026-10-01T00:00:00Z');
 const NOW = new Date('2026-10-02T05:30:00Z');
-const row = (first: string, status: string) => ({ status, sessionNumber: 1, participant: { userId: `u-${first}`, managingOnly: false, nameGiven: null, user: { firstName: first, lastName: '', email: '', awaitingOrgApproval: false } } });
+const row = (first: string, status: string) => ({ status, sessionNumber: 1, participant: { userId: `u-${first}`, managingOnly: false, nameGiven: null, user: { firstName: first, lastName: '', email: '' } } });
 
 function lead(grounds: any[]) {
   const sent: any[] = [];
@@ -54,9 +54,9 @@ describe('two check-ins with the same name are told apart in words the lead alre
     await w.run();
     const lines: string[] = w.sent[0].lines;
     /* Changed 3 November (F5 part 3): each line says the one count's own sentence (grounds/this-sessions-count.ts). */
-    expect(lines).toContain('In "Sales team, Q4", which you started on 12 September, 1 of 2 has checked in; Omar hasn’t started yet.');
-    expect(lines).toContain('In "Sales team, Q4", which you started on 3 September, 1 of 2 has checked in; Omar hasn’t started yet.');
-    expect(lines.find((l) => l.startsWith('In "Kenya launch"'))).toMatch(/^In "Kenya launch", 1 of 2 has checked in/);
+    expect(lines).toContain('In "Sales team, Q4", which you started on 12 September, 1 of 2 has answered the first check-in; Omar hasn’t started yet.');
+    expect(lines).toContain('In "Sales team, Q4", which you started on 3 September, 1 of 2 has answered the first check-in; Omar hasn’t started yet.');
+    expect(lines.find((l) => l.startsWith('In "Kenya launch"'))).toMatch(/^In "Kenya launch", 1 of 2 has answered the first check-in/);
   });
 });
 

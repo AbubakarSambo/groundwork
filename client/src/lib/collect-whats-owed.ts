@@ -25,10 +25,10 @@ export const COLLECT_WHATS_OWED_CARD: ScenarioCard = {
   cardKey: 'COLLECTIONS',
   scenario: 'COLLECTIONS',
   label: COLLECT_WHATS_OWED,
-  desc: 'Agree which bills each person follows up, and what counts as paid. Each check-in asks about every open bill by name: what makes it due, what has been paid with proof, and what is in the way.',
+  desc: 'Agree which bills each person follows up, and what counts as paid. Each check-in asks about every open bill by name. It asks what makes the bill due, what has been paid with proof, and what is in the way.',
   moment: COLLECT_WHATS_OWED_ONE_LINE,
   agreed: 'Agree which bills each person follows up, and what counts as paid.',
-  tests: 'Each check-in asks about every open bill by name: what makes it due, what has been paid with proof, and what is in the way.',
+  tests: 'Each check-in asks about every open bill by name. It asks what makes the bill due, what has been paid with proof, and what is in the way.',
   examples: [
     'Fee notes go out late, and nobody knows which clients have paid.',
     'Borrowers repay each week, and you only hear about the ones who stop.',

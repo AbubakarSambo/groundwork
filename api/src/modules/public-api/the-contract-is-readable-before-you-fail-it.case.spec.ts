@@ -32,9 +32,11 @@ describe('the sequence', () => {
      * nightly job and then discovers that a person has to sign in - and by then
      * the job is written, which is the expensive moment to find out.
      */
-    const signIn = THE_SEQUENCE.find((s) => /signs in/i.test(s.call));
-    expect(signIn).toBeDefined();
-    expect(signIn!.watchOutFor).toMatch(/human step/);
+    /* Step 2 names the call that sends the sign-in link, and says how a person is signed in (D-102). */
+    const signIn = THE_SEQUENCE.find((s) => s.n === 2)!;
+    expect(signIn.call).toBe('POST /api/v1/auth/member-signin  { email }');
+    expect(signIn.why).toMatch(/emails them a sign-in link\. They are signed in once they open it\./);
+    expect(signIn.watchOutFor).toMatch(/human step/);
   });
 
   it('and warns about the 200 that writes nothing', () => {

@@ -1,6 +1,6 @@
 import { answerFirst } from './answer-the-webhook-then-do-the-work';
 import * as crypto from 'crypto';
-import { Controller, Get, Post, Query, Body, Logger, ForbiddenException, Req, Res } from '@nestjs/common';
+import { Controller, Get, Post, Query, Body, Logger, ForbiddenException, Req, Res, Optional } from '@nestjs/common';
 import type { RawBodyRequest } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { Throttle } from '@nestjs/throttler';
@@ -12,7 +12,8 @@ import { WhatsAppService } from './whatsapp.service';
 import { UNKNOWN_NUMBER_SAYING } from './a-message-outside-the-window';
 import { theFirstTimeThisIsSaidTo, toldTheNumberIsNotLinkedOn } from './said-once-to-a-number';
 import { WhatsAppForAnOrganisationService } from '../public-api/whatsapp-for-an-organisation.service';
-import { pickWasAsked, pickedOrganisation, whichOrganisationAsText, anOrganisationSaid, A_SWITCH_WORD, type AnOrganisationTheyAreIn } from '../public-api/a-whatsapp-message-is-routed';
+import { SomebodyNewWritesService } from '../public-api/somebody-new-writes.service';
+import { pickWasAsked, pickedOrganisation, anotherOrganisationNamed, whichOrganisationAsText, anOrganisationSaid, A_SWITCH_WORD, type AnOrganisationTheyAreIn } from '../public-api/a-whatsapp-message-is-routed';
 import { theOrganisationsZone } from '../../common/the-organisations-own-day';
 
 /**
@@ -37,6 +38,8 @@ export class WhatsAppController {
     private prisma: PrismaService,
     private whatsapp: WhatsAppService,
     private inbound: WhatsAppForAnOrganisationService,
+    /* Somebody no organisation knows: a conversation led by the model, and their own workspace when they start (sign-up by chat). */
+    @Optional() private somebodyNew?: SomebodyNewWritesService,
   ) {}
 
   /* Bare text, not the { success, data } envelope: Meta compares the body to the challenge byte for byte. Found 10 Sep 2026. */
@@ -102,7 +105,8 @@ export class WhatsAppController {
       const message = body?.entry?.[0]?.changes?.[0]?.value?.messages?.[0];
       if (!message?.from) return { received: true };
       const fromNumber: string = message.from;
-      const organizationId = await this.whichOrganisation(fromNumber, message);
+      const shown = (body?.entry?.[0]?.changes?.[0]?.value?.contacts?.[0]?.profile?.name ?? null) as string | null;
+      const organizationId = await this.whichOrganisation(fromNumber, message, shown);
       /* Written to Groundwork's number, so every reply goes back on Groundwork's number (survey item 8). */
       if (organizationId) await this.inbound.handle(organizationId, body, 'ours');
     } catch (err: any) {
@@ -129,9 +133,21 @@ export class WhatsAppController {
    * check-in open for them is used without asking; only when that does not settle it are they asked, and what they wrote is kept and
    * answered in the one they choose. With no model, a bare number answers the list and a bare "switch" asks again, as before.
    */
-  private async whichOrganisation(fromNumber: string, message: any): Promise<string | null> {
+  private async whichOrganisation(fromNumber: string, message: any, shown: string | null = null): Promise<string | null> {
     const orgs = await (this.whatsapp.whichOrganisationsWhereItWorks?.(fromNumber) ?? this.whatsapp.whichOrganisations(fromNumber));
+    /*
+     * ON NO ROSTER: A CONVERSATION, NOT A REFUSAL (sign-up by chat, 11 December 2026). The number still never acts inside an
+     * organisation that exists; it is talked with, and gets its own workspace when the person starts (somebody-new-writes.service.ts).
+     */
     if (orgs.length === 0) {
+      if (this.somebodyNew) {
+        const text: string = message?.type === 'text' ? (message.text?.body ?? '') : (message?.caption ?? message?.[message?.type]?.caption ?? '');
+        const started = await this.somebodyNew.onWhatsApp(fromNumber, text, shown);
+        if (!started) return null;
+        /* The new account's assistant reads all they said before it was made, as one message of theirs. */
+        if (message?.type === 'text' && message.text) message.text.body = started.everythingTheySaid;
+        return started.organizationId;
+      }
       if (await theFirstTimeThisIsSaidTo(this.prisma, fromNumber, toldTheNumberIsNotLinkedOn(), null)) await this.whatsapp.sendMessage(fromNumber, UNKNOWN_NUMBER_SAYING, { kind: 'refusal' });
       return null;
     }
@@ -180,6 +196,13 @@ export class WhatsAppController {
       const picked = listOffered ? pickedOrganisation(text, described) : null;
       if (picked) { await moveTo(picked, held); return null; }
       if (current && A_SWITCH_WORD.test(text)) { await askWhich(null); return null; }
+    }
+    /* One of the others named in a question of theirs: it goes there, and so does what they write next (channels week 1). */
+    const other = current ? anotherOrganisationNamed(text, orgs, current) : null;
+    if (other) {
+      await this.prisma.whatsAppOrganisationPick.update({ where: { phone }, data: { organizationId: other.id } });
+      await reply(`This is about ${other.name}, so it goes there, and so does what you write next. Write "switch" to choose again.`);
+      return other.id;
     }
     if (current) return current;
     const withSomethingOpen = described.filter((o) => (o.open ?? []).length > 0);

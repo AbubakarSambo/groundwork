@@ -33,7 +33,7 @@ function prismaFor() {
       findMany: jest.fn(async ({ where }: any) => ground.participants.filter((x) => x.userId === where?.userId && HELD_USERS.has(x.userId)).map((x) => ({ id: x.id, groundId: GROUND, awaitingSeat: true }))),
     },
     checkIn: { findMany: jest.fn(async ({ where }: any) => (where?.participantId?.in ?? []).filter((id: string) => id === 'p-answered' && where.status === 'COMPLETED').map((participantId: string) => ({ participantId }))), findFirst: jest.fn(async () => null), count: jest.fn(async () => 0) },
-    user: { findUnique: jest.fn(async () => ({ role: 'MEMBER', organizationId: 'org1', awaitingOrgApproval: false })) },
+    user: { findUnique: jest.fn(async () => ({ role: 'MEMBER', organizationId: 'org1' })) },
     ground: { findUnique: jest.fn(async () => ground), findFirst: jest.fn(async () => ground) },
   };
   return new Proxy(own, {

@@ -23,6 +23,25 @@ describe('who looks after what', () => {
     await waitFor(() => expect(apiClient.put).toHaveBeenCalledWith('/suites/duties', { finance: 'u-njeri' }))
   })
 
+  it('an admin names Brian to approve in Tomas’s place from 18 to 22 January, and reads it listed in a full sentence (Hafsah, 14 December 2026)', async () => {
+    role = 'ADMIN'
+    const people = [{ id: 'u-tomas', name: 'Tomas Okello' }, { id: 'u-brian', name: 'Brian Otieno' }]
+    const listed = { forUserId: 'u-tomas', standInUserId: 'u-brian', from: '2027-01-18', until: '2027-01-22', said: 'Brian Otieno approves in Tomas Okello’s place from 18 to 22 January 2027.' }
+    ;(apiClient.get as any).mockResolvedValue({ data: { ...DUTIES, people, standIns: [listed] } })
+    ;(apiClient.put as any).mockResolvedValue({ data: {} })
+    draw()
+    expect(await screen.findByText('Brian Otieno approves in Tomas Okello’s place from 18 to 22 January 2027.')).toBeTruthy()
+    expect(screen.getByText('On the days you choose, the requests that would go to the person who is away go to the person you name, and only those. After the last day they go back by themselves.')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Who will be away?'), { target: { value: 'u-tomas' } })
+    fireEvent.change(screen.getByLabelText('Who approves in their place?'), { target: { value: 'u-brian' } })
+    fireEvent.change(screen.getByLabelText('First day'), { target: { value: '2027-01-18' } })
+    fireEvent.change(screen.getByLabelText('Last day'), { target: { value: '2027-01-22' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(apiClient.put).toHaveBeenCalledWith('/suites/duties/stand-in', { forUserId: 'u-tomas', standInUserId: 'u-brian', from: '2027-01-18', until: '2027-01-22' }))
+    fireEvent.click(screen.getByRole('button', { name: 'End it now' }))
+    await waitFor(() => expect(apiClient.put).toHaveBeenCalledWith('/suites/duties/stand-in', { forUserId: 'u-tomas', standInUserId: null }))
+  })
+
   it('a lead is shown nothing, and nothing is asked of the server', async () => {
     role = 'LEAD'
     ;(apiClient.get as any).mockClear()

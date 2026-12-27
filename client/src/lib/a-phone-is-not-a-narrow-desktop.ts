@@ -20,6 +20,18 @@ import { useEffect, useState } from 'react'
  */
 export const A_PHONE_ENDS_AT = 640
 
+/* Between a phone and this width the sidebar starts folded to its icons, so a 660 to 1023 pixel
+   window gives its room to the page rather than a third of it to the sidebar. Kept here beside the
+   phone's number, so the two breakpoints live in one place. */
+export const THE_SIDEBAR_FOLDS_BELOW = 1024
+
+export function aNarrowWindow(): boolean {
+  if (typeof window === 'undefined') return false
+  return typeof window.matchMedia === 'function'
+    ? window.matchMedia(`(max-width: ${THE_SIDEBAR_FOLDS_BELOW - 1}px)`).matches
+    : window.innerWidth < THE_SIDEBAR_FOLDS_BELOW
+}
+
 export function useIsAPhone(): boolean {
   const [yes, setYes] = useState(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'

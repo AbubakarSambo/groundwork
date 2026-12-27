@@ -56,5 +56,3 @@ export function TheLeadsOwnWayIn({ groundId, saying, asLinks }: { groundId: stri
     </div>
   )
 }
-
-export const YOU_CHECK_IN_WHEN_YOU_CHOOSE = 'You check in when you choose. Use Check in yourself any time.'

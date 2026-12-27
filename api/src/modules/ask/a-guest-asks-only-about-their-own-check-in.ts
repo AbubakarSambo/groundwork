@@ -26,8 +26,9 @@ import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
  *                         refuses anybody who is not a party to it.
  *
  * No query here reads anything those two reads do not. No model is asked, so nothing can be
- * inferred beyond what the reads say. And nothing here writes to the host: a request to do
- * something is refused in plain words, not said back for a yes.
+ * inferred beyond what the reads say. A request to do something is refused in plain words, not
+ * said back for a yes, unless it tells how her own work stands now (a promise called off): that goes
+ * through the members' one correction lane, which reads only her own record (D-12-R24-07).
  *
  * WEEK 24 ADDS SIX MORE, each scoped the same way: what you said (your own lines on your own record),
  * what the check-in is for (what you were told, by the same function that tells a participant), who
@@ -45,6 +46,7 @@ import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
  */
 
 import { readAMove } from '../assistant/a-change-said-back-first';
+import { saidAsAList } from '../assistant/what-a-new-check-in-would-be';
 import { GroundScenario } from '@prisma/client';
 import { isEvaluationCheckIn } from '../reports/is-this-an-evaluation-check-in';
 import { whoCanReadWhatYouSay } from '../grounds/who-may-read-this-check-in';
@@ -110,16 +112,21 @@ export const NEEDS_THE_REPORT: Record<AGuestsQuestion, boolean> = {
  * ---------------------------------------------------------------------------------------------- */
 
 export const A_GUEST_CANNOT_ASK_FOR_THINGS = (ask: string = askName(null)) =>
-  `You are a guest here from another organisation, so ${ask} cannot do things for you here, such as adding a to-do or changing a target. It can answer questions about your own check-in, and it can mark one of your own commitments as done or move its day, once you say yes.`;
+  `You are a guest here from another organisation, so ${ask} cannot do things for you here, such as adding a to-do or changing a target. It can answer questions about your own check-in, and it can mark one of your own commitments as done or move its day, once you say yes. You can also tell it when one of them is called off.`;
 export const A_GUEST_ASKS_ONLY_ABOUT_THEIR_CHECK_IN = (ask: string = askName(null)) =>
   `You are a guest here from another organisation, so ${ask} can only answer questions about your own check-in, such as what you said, what you said you would do, what the check-in is for, who reads what you say, and when your next check-in is.`;
 export const A_GUEST_WITH_NO_CHECK_IN = (ask: string = askName(null)) =>
   `You are not part of any open check-in here, so there is nothing ${ask} can answer for you.`;
-export const A_GUEST_IN_MORE_THAN_ONE =
-  'You take part in more than one check-in here. Choose the one you are asking about under About, and then ask again.';
+/**
+ * WHICH CHECK-IN, ASKED IN WORDS THAT WORK ON EVERY CHANNEL (the 19 December demo recording, Flow 5). "Choose the one you are asking about under About"
+ * cannot be done by email, and Hajiya Fatima got it three times. The check-ins are named, and their reply naming one answers the question
+ * they asked before it (see answerTheGuest).
+ */
+export const aGuestInMoreThanOne = (labels: string[]) =>
+  `You take part in ${saidAsAList(labels)} here. Which one are you asking about? Tell me its name, and I will answer your question.`;
 
 export const whatAGuestCanAsk = (label: string) =>
-  `I can answer questions about ${label}, the check-in you are part of here. You can ask me what you said, what you said you would do, what to do next, what the check-in is for, who reads what you say, what you agreed, what is stuck, when your next check-in is, or what the report says. I can also mark one of your own commitments as done, or move its day, after you say yes.`;
+  `I can answer questions about ${label}, the check-in you are part of here. You can ask me what you said, what you said you would do, what to do next, what the check-in is for, who reads what you say, what you agreed, what is stuck, when your next check-in is, or what the report says. I can also mark one of your own commitments as done, or move its day, after you say yes, and you can tell me when one of them is called off.`;
 
 /** The four fields of the served report a guest's answers are built from. Nothing else is looked at. */
 export interface TheReportAsServed {
@@ -130,7 +137,7 @@ export interface TheReportAsServed {
   agreements: string[];
   /** Their own, and only their own, commitments over time, as served. */
   mine: string[];
-  /** What they are waiting on, or what is waiting on them, as served. */
+  /** What they are waiting on, as served. What is on them is their account's (onThem). */
   waiting: string[];
 }
 
@@ -167,13 +174,13 @@ export function fromTheServedReport(served: any, myParticipantId: string | null)
       : [],
     waiting: mine
       ? dependencies
-        .filter((d) => d && (d.fromParticipantId === myParticipantId || d.onParticipantId === myParticipantId))
+        .filter((d) => d && d.fromParticipantId === myParticipantId)
         .map((d) => sentence(d.say)).filter(Boolean) as string[]
       : [],
   };
 }
 
-const asASentence = (line: string) => (/[.!?]$/.test(line) ? line : `${line}.`);
+export const asASentence = (line: string) => (/[.!?]$/.test(line) ? line : `${line}.`);
 const lines = (items: string[]) => items.map(asASentence).join('\n');
 
 export const noReportYet = (label: string) =>
@@ -183,7 +190,7 @@ export const noReportYet = (label: string) =>
 export function answerAGuest(
   question: AGuestsQuestion,
   label: string,
-  reads: { report?: TheReportAsServed | null; checkIns?: { sessionNumber: number; status: string; availableFrom: Date | string | null; closedReason?: string | null; personTurns?: number | null }[] },
+  reads: { report?: TheReportAsServed | null; checkIns?: { sessionNumber: number; status: string; availableFrom: Date | string | null; closedReason?: string | null; personTurns?: number | null }[]; /** What is on them, as Today says it (whatYourCheckInsHoldForYou). */ onThem?: string[] },
   now: Date = new Date(),
   ask: string = askName(null),
 ): Reply {
@@ -226,8 +233,11 @@ export function answerAGuest(
       : `You have not said you would do anything specific in ${label} yet.`));
   }
   if (question === 'stuck') {
-    return rules(lane, text(r.waiting.length
-      ? `This is what is waiting in ${label}, for you or on you.\n${lines(r.waiting)}`
+    /* What is on them is their own account, as Today reads it, their open promises with it (retest 31, D-01-R31-01: Faith was told nobody
+       waited on her while her Today showed her open quote promise to Kevin); what they wait on is the served report's. */
+    const waiting = [...(reads.onThem ?? []), ...r.waiting];
+    return rules(lane, text(waiting.length
+      ? `This is what is waiting in ${label}, for you or on you.\n${lines(waiting)}`
       : `In ${label}, you have not said you are waiting on anybody, and nobody has said they are waiting on you.`));
   }
   /* report */

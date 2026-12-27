@@ -1,4 +1,5 @@
 import { CLOSED_BY_THE_CLOCK } from '../../common/closed-by-the-clock';
+import { isAnAnswer } from '../grounds/an-answer-includes-a-refusal';
 
 /**
  * A DAY THEY CHECKED IN, COUNTED FROM WHAT ACTUALLY HAPPENED (polish round 15, Drop Access and Muchemi & Co).
@@ -19,8 +20,7 @@ import { CLOSED_BY_THE_CLOCK } from '../../common/closed-by-the-clock';
  *   - On a check-in that opens each working day, a session with no answer, on a day they answered another session of the same check-in,
  *     is not a missed day: they checked in that day. That day counts once, as done. (Once a week or less often, each session is its own
  *     check-in: answering last week's late does not answer this week's.)
- *   - On time: their first answer came on the day the session opened, on a check-in that opens each working day; on any other, within a
- *     day of it opening.
+ *   - On time: their first answer came before the next session opened, for every kind of check-in (Hafsah, 25 December 2026).
  */
 export interface ASessionAsItHappened {
   id?: string;
@@ -36,9 +36,10 @@ export interface ASessionAsItHappened {
   firstAnsweredAt?: Date | string | null;
   /** The first thing they sent to the check-in in this session's window, on a session with no turn of theirs (did-they-say-anything.ts). */
   sentInItsWindowAt?: Date | string | null;
+  /** Their own turns in it, as a row read with its person turns carries them: read where `answers` was not counted. */
+  turns?: unknown[] | null;
 }
 
-const DAY = 86_400_000;
 const at = (d: Date | string | null | undefined): Date | null => {
   if (!d) return null;
   const x = new Date(d);
@@ -58,12 +59,17 @@ export const theDayIn = (d: Date | string, zone: string): string =>
 export function theyAnsweredIn(s: ASessionAsItHappened): boolean {
   /* They sent something to the check-in while this session was the one to answer: answered, whatever its status (did-they-say-anything.ts). */
   if (at(s.sentInItsWindowAt)) return true;
+  /* An answer of theirs in it is an answer while it is still open: Esther Wambui answered by email, and the board said "has not checked in
+     yet" beside her own incident line until the session closed (D-12-R2-01). */
+  if (anAnswerOfTheirsIn(s)) return true;
   const status = String(s.status ?? '').toUpperCase();
   if (status !== 'COMPLETED' && status !== 'DECLINED') return false;
   if (s.closedReason !== CLOSED_BY_THE_CLOCK) return true;
   /* Closed by the clock: an answer only where something of theirs is in it. */
-  return typeof s.answers === 'number' ? s.answers > 0 : !!at(s.firstAnsweredAt);
+  return anAnswerOfTheirsIn(s);
 }
+const anAnswerOfTheirsIn = (s: ASessionAsItHappened): boolean =>
+  typeof s.answers === 'number' ? s.answers > 0 : Array.isArray(s.turns) ? s.turns.length > 0 : !!at(s.firstAnsweredAt);
 
 /** When the session opened for them. */
 export const whenItOpened = (s: ASessionAsItHappened): Date | null => at(s.availableFrom) ?? at(s.createdAt);
@@ -97,12 +103,15 @@ export function aQuietSessionOnADayTheyCheckedIn(s: ASessionAsItHappened, all: r
   return !!day && theDaysTheyCheckedIn(all, zone).has(day);
 }
 
-/** On time: their first answer came within a day of the session opening. */
-export function answeredOnTime(s: ASessionAsItHappened): boolean {
+/**
+ * ON TIME, ONE RULE FOR EVERY KIND OF CHECK-IN, DAILY INCLUDED (Hafsah, 25 December 2026): answered before the next one opened. With no
+ * next one opened yet, an answer is on time. Every count of on time reads this, through the account and through theCheckInsCounted.
+ */
+export function answeredBeforeTheNextOpened(s: ASessionAsItHappened, next: ASessionAsItHappened | null | undefined): boolean {
   const answered = whenTheyAnswered(s);
   if (!answered) return false;
-  const opened = whenItOpened(s);
-  return !opened || answered.getTime() - opened.getTime() <= DAY;
+  const opens = next ? whenItOpened(next) : null;
+  return !opens || answered.getTime() < opens.getTime();
 }
 
 /** The first answer of theirs in each session, from their own turns. */
@@ -125,70 +134,86 @@ export interface ACheckInCounted {
   /** YYYY-MM-DD, in the zone. */
   day: string | null;
   done: boolean;
+  /** An answer of theirs is in it and it is not finished: started, by the one count, never done (D-03-R4-02). */
+  started: boolean;
   onTime: boolean;
   specific: boolean;
+  /** Finished, and no grade of whether it named the item, what changed and the day is written: neither named nor not named (D-12-R3-02). */
+  notReadYet: boolean;
+  /** Of those, Groundwork is still reading it, by the read's one owner: only this says "Groundwork is still reading it" (one-source audit, R5). */
+  beingRead: boolean;
 }
 
 export interface ASessionToCount extends ASessionAsItHappened {
   id: string;
   sessionNumber: number;
-  /** Its own read says it named the item, what changed and the day. */
-  specific?: boolean;
+  /** Its own read of how specific it was, made once it is finished. */
+  specificityLevel?: string | null;
+  specificityDimensions?: unknown;
 }
 
-const noon = (k: string) => new Date(`${k}T12:00:00Z`);
-const nextDay = (k: string) => new Date(noon(k).getTime() + DAY).toISOString().slice(0, 10);
+/**
+ * SPECIFIC, BY ITS OWN READ, AND NEVER JUDGED BEFORE THAT READ (20-day run, D-12-R3-02). A session is read for whether it named the item,
+ * what changed and the day when it is finished. Mercy Jeptoo answered by email, naming the bank branch, the Wednesday and the ID copies that
+ * came on Tuesday; her session was still open, so it had no read yet, and her record said "It did not name the item, what changed and the
+ * day." An answer in a session not finished yet is not judged on this until it is read. One reading for the person's record and My work.
+ */
+/*
+ * THE ONE RULE FOR EVERY READER (20-day run, retest 7, D-12-R3-02). Peter Langat's row said his check-in named the item, what changed and the
+ * day, and Ask counted it as not specific, because Ask read the level alone. The level is an average over every turn, and on the night run's
+ * 50 read sessions it was 'vague' every time, beside a checkable turn naming the deal, the units and the day; read alone it would tell Kevin
+ * and Mercy that none of their check-ins named anything. So the rule stays, and Ask reads it too.
+ */
+export function aCheckInWasSpecific(s: Pick<ASessionToCount, 'specificityLevel' | 'specificityDimensions'>): boolean {
+  return s.specificityLevel === 'specific' || (s.specificityDimensions as any)?.checkable === 'specific';
+}
 
 /**
- * THE CHECK-INS THAT WERE DUE, AND WHICH WERE DONE. On a check-in that opens each working day (cadence DAILY) each working day counts
- * once, from the day their first session opened: done where they answered any session that day, and missed where they answered none.
- * Today counts only once they have answered. Any other check-in counts each session that was due (`due`) or that they answered, and
- * a session with no answer on a day they answered another is left out.
+ * STARTED AND NOT FINISHED, OR FINISHED, BY THE ONE COUNT (reports/how-many-have-answered.ts). Grace Kunihira's check-in had been open since
+ * 15 January with 4,200 of 6,000 nets in it, and her record said "Grace did one of one check-in, and it was on time. Groundwork is still
+ * reading it." while the count said she had started and not finished (D-03-R4-02, D-12-R3-02). A session with an answer of theirs is done
+ * once it is finished (isAnAnswer); before that it is started, and said so.
+ */
+const finished = (s: ASessionAsItHappened): boolean => isAnAnswer({ status: String(s.status ?? '').toUpperCase(), completedAt: s.completedAt ?? null });
+
+/**
+ * THE CHECK-INS THAT WERE DUE, AND WHICH WERE DONE, BY THE ACCOUNT'S ONE COUNT (the-account.ts checkIns; fix round 27, AA). Each session is
+ * its own check-in, whatever the cadence: those that were due or that they answered, leaving out a quiet one on a day they answered another.
+ * Done is finished with an answer of theirs, and on time is answered before the next one opened (Hafsah, 25 December 2026). The count by
+ * working day and the on-time rule by the day a session opened are gone: they made the person's record say 5 of 6 where the account said 6.
  */
 export function theCheckInsCounted(
   sessions: readonly ASessionToCount[],
-  o: { now: Date; zone: string; daily?: { workingDays?: number[] | null } | null; due: (s: ASessionToCount) => boolean },
+  o: {
+    now: Date; zone: string; due: (s: ASessionToCount) => boolean;
+    /**
+     * The check-ins whose answers Groundwork is still reading, by id, from the one owner of that (conversation/the-read-is-owed.ts,
+     * `theAnswersStillBeingRead`). "Groundwork is still reading it" is said from this, never from a grade not written yet: a grade that
+     * never came is not a read under way (one-source audit, R5).
+     */
+    beingRead: ReadonlySet<string>;
+  },
 ): ACheckInCounted[] {
-  const { now, zone } = o;
-  /* On a daily check-in the day's window is the day it opened: Tuesday's session answered on Wednesday was late. */
-  const onTheDayItOpened = (s: ASessionToCount) => {
-    const answered = whenTheyAnswered(s);
-    const opened = whenItOpened(s);
-    return !!answered && (!opened || theDayIn(answered, zone) === theDayIn(opened, zone));
-  };
-  const read = (s: ASessionToCount): ACheckInCounted => {
-    const done = theyAnsweredIn(s);
-    return { checkInId: s.id, sessionNumber: s.sessionNumber, day: theDayItCountsOn(s, zone), done, onTime: o.daily ? onTheDayItOpened(s) : answeredOnTime(s), specific: done && !!s.specific };
-  };
   const ordered = [...sessions].sort((a, b) => a.sessionNumber - b.sessionNumber);
-  /* Once a week or less often: each session is its own check-in, and answering last week's late does not answer this week's. */
-  if (!o.daily) return ordered.filter((s) => o.due(s) || theyAnsweredIn(s)).map(read);
-  const works = (o.daily.workingDays ?? []).length ? new Set(o.daily.workingDays) : new Set([1, 2, 3, 4, 5]);
-  const today = theDayIn(now, zone);
-  const opened = ordered.map((s) => whenItOpened(s)).filter((d): d is Date => !!d && d <= now);
-  if (!opened.length) return [];
-  const first = theDayIn(new Date(Math.min(...opened.map((d) => d.getTime()))), zone);
-  const answered = ordered.filter(theyAnsweredIn).map(read);
-  const out: ACheckInCounted[] = [];
-  for (let k = first, n = 0; k <= today && n < 800; k = nextDay(k), n++) {
-    const that = answered.filter((r) => r.day === k);
-    if (that.length) {
-      out.push({ ...that[0], onTime: that.some((r) => r.onTime), specific: that.some((r) => r.specific) });
-      continue;
-    }
-    if (k === today || !works.has(noon(k).getUTCDay())) continue;
-    /* The session that was open that day: the last of theirs opened by its end. */
-    const openThen = [...ordered].reverse().find((s) => { const at = whenItOpened(s); return !!at && theDayIn(at, zone) <= k; }) ?? null;
-    out.push({ checkInId: openThen?.id ?? null, sessionNumber: openThen?.sessionNumber ?? null, day: k, done: false, onTime: false, specific: false });
-  }
-  return out;
+  return ordered.map((s, k): ACheckInCounted | null => {
+    const answered = theyAnsweredIn(s);
+    if ((!o.due(s) && !answered) || aQuietSessionOnADayTheyCheckedIn(s, ordered, o.zone)) return null;
+    const done = answered && finished(s);
+    return { checkInId: s.id, sessionNumber: s.sessionNumber, day: theDayItCountsOn(s, o.zone), done, started: answered && !done, onTime: done && answeredBeforeTheNextOpened(s, ordered[k + 1]), specific: done && aCheckInWasSpecific(s), notReadYet: done && s.specificityLevel == null && !aCheckInWasSpecific(s), beingRead: done && o.beingRead.has(s.id) };
+  }).filter((x): x is ACheckInCounted => !!x);
 }
 
 /* ------------------------------------------------------------------------------------------------------------------------- */
 /* How a person's check-ins are said: one writer for My work, their record in words, the lead's line about them and Ask        */
 /* ------------------------------------------------------------------------------------------------------------------------- */
 
-export interface TheCheckInsCounted { done: number; due: number; onTime: number; specific: number }
+export interface TheCheckInsCounted { done: number; due: number; onTime: number; specific: number; notReadYet?: number; beingRead?: number; started?: number }
+
+/** Of the check-ins read, the share that named the item, what changed and the day; 1 where none is read yet, so nobody is coached on an answer not read. */
+export function theShareNamed(c: { done: number; specific: number; notReadYet?: number }): number {
+  const read = c.done - (c.notReadYet ?? 0);
+  return read > 0 ? c.specific / read : 1;
+}
 const checkInsOf = (n: number, say: (n: number) => string) => `${say(n)} ${n === 1 ? 'check-in' : 'check-ins'}`;
 
 /** "Amani did 2 of 3 check-ins": the count alone, for a sentence that lists several things. `who` is "You", "you" or a name. */
@@ -206,10 +231,22 @@ export function theCheckInsSaid(who: string, c: TheCheckInsCounted, o: { say?: (
   const say = o.say ?? String;
   const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
   const count = theCheckInsDone(who, c, say);
-  if (o.judged === false || !c.done) return `${count}.`;
+  /* Started and not finished, in the one count's words (D-03-R4-02): "Grace has started one check-in and not finished it yet." */
+  const has = who.toLowerCase() === 'you' ? `${who} have` : `${who} has`;
+  const started = c.started ?? 0;
+  if (started && !c.done) return `${has} started ${started === 1 ? 'one check-in' : checkInsOf(started, say)} and not finished ${started === 1 ? 'it' : 'them'} yet.`;
+  const alsoStarted = started ? ` ${has.charAt(0).toUpperCase()}${has.slice(1)} also started ${started === 1 ? 'one more' : `${say(started)} more`} and not finished ${started === 1 ? 'it' : 'them'} yet.` : '';
+  if (o.judged === false || !c.done) return `${count}.${alsoStarted}`;
   const timing = c.onTime === c.done ? (c.done === 1 ? 'and it was on time' : 'all on time') : c.onTime === 0 ? 'none of them on time' : `${say(c.onTime)} of them on time`;
-  const specific = c.done === 1
-    ? (c.specific ? 'It named the item, what changed and the day.' : 'It did not name the item, what changed and the day.')
-    : `${cap(c.specific === 0 ? 'none' : say(c.specific))} of them named the item, what changed and the day.`;
-  return `${count}, ${timing}. ${specific}`;
+  /* An answer with no grade yet is said as neither named nor not named (D-12-R3-02, follow-up), and as being read only where the read's one
+     owner says Groundwork is still reading it (one-source audit, R5): a grade that never came is not a read under way. */
+  const notRead = Math.min(c.notReadYet ?? 0, c.done);
+  const reading = Math.min(c.beingRead ?? 0, notRead);
+  const stillReading = reading === 0 ? '' : reading === c.done ? `Groundwork is still reading ${c.done === 1 ? 'it' : 'them'}.` : `Groundwork is still reading ${reading === 1 ? 'one more' : `${say(reading)} more`}.`;
+  const specific = notRead === c.done
+    ? stillReading
+    : c.done === 1
+      ? (c.specific ? 'It named the item, what changed and the day.' : 'It did not name the item, what changed and the day.')
+      : [`${cap(c.specific === 0 ? 'none' : say(c.specific))} of them named the item, what changed and the day.`, stillReading].filter(Boolean).join(' ');
+  return `${count}, ${timing}.${specific ? ` ${specific}` : ''}${alsoStarted}`;
 }

@@ -86,10 +86,11 @@ describe('the judgement, written at synthesis', () => {
     expect(fn).toMatch(/talksLikeAPerson\(/);
   });
 
-  /* Whatever the lead asked to see about their own people, joined on from what was measured. */
+  /* Whatever the lead asked to see about their own people, joined on from what was measured. Proof is the one owner's (aLineIsProved,
+     one-source audit R2, 20 December). */
   it('and carries what the conversation measured about each person', () => {
     expect(fn).toMatch(/specificityHistory/);
-    expect(fn).toMatch(/verifiability === 'HIGH' \|\| !!e\.anchoredDocumentId/);
+    expect(fn).toMatch(/verifiability === 'HIGH' \|\| aLineIsProved\(e\)/);
   });
 
   /* A failed judgement leaves the last one standing rather than blanking it. */

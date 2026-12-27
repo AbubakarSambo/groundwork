@@ -28,7 +28,7 @@
 import { ContextItemKind } from '@prisma/client';
 import { whatTheWordsSuggest, theListsWordsFor, A_LIMIT_NOT_TO_GO_OVER, THE_FIVE_KINDS_SAID, type TargetDirection } from '../board/an-aim-or-a-limit';
 import { ABOUT_SOMEBODY } from './what-this-check-in-knows';
-import { NONE_IS_ASKED_UNTIL_YOU_CONFIRM_IT,THIS_ONE_IS_NOT_ASKED_UNTIL_YOU_CONFIRM_IT, plainQuestionFrom, whatGroundworkWillAsk } from './a-question-asked-word-for-word';
+import { NONE_IS_ASKED_UNTIL_YOU_CONFIRM_IT,THIS_ONE_IS_NOT_ASKED_UNTIL_YOU_CONFIRM_IT, plainQuestionFrom, whatTheAssistantWillAsk } from './a-question-asked-word-for-word';
 
 export interface ADumpRead {
   /** What doing well looks like, in the lead's own words. */
@@ -398,13 +398,13 @@ export function whatWeTookFromThat(
    */
   if (got.questionsForPeople?.length) {
     const one = got.questionsForPeople.length === 1;
-    lines.push('', one ? 'A question you want asked, exactly as Groundwork will ask it.' : 'Questions you want asked, each one exactly as Groundwork will ask it.');
+    lines.push('', one ? 'A question you want asked, exactly as your assistant will ask it.' : 'Questions you want asked, each one exactly as your assistant will ask it.');
     for (const q of got.questionsForPeople) {
       const thatQuestion = q.exactQuestion?.trim() || plainQuestionFrom(q.question, q.who);
       /* A question the lead put to themselves is said as theirs, and nobody else is asked it. */
       lines.push(opts.reader?.participantId && q.participantId === opts.reader.participantId
         ? `- ${A_QUESTION_YOU_PUT_TO_YOURSELF(thatQuestion)}`
-        : `- ${whatGroundworkWillAsk(q.who, thatQuestion)}`);
+        : `- ${whatTheAssistantWillAsk(q.who, thatQuestion)}`);
     }
     lines.push(one ? THIS_ONE_IS_NOT_ASKED_UNTIL_YOU_CONFIRM_IT : NONE_IS_ASKED_UNTIL_YOU_CONFIRM_IT);
   }

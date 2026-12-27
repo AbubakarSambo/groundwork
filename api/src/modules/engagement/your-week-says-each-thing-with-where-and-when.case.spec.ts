@@ -21,12 +21,13 @@ describe('your week says each thing with where and when it was said', () => {
       ['I need to ask Grace if that price is okay', 'Wednesday 14 October'],
       ['Call her next week, as she asked', 'Wednesday 14 October'],
       ['I am working on a few leads', 'Wednesday 14 October'],
-    ].map(([text, day]) => ({ text, checkIn: 'Sales team, Q4', day }));
+    ].map(([text, day]) => ({ text, checkIn: 'Sales team, Q4', day, ...(/^I\b/.test(text) ? { theirWords: text } : {}) }));
+    /* Changed 26 December (D-02-R26-04): a promise's text is the promise as an action, not their words. It is quoted as "you said" only where their own words were typed word for word (theirWords); otherwise it is said plainly. */
     const m = theirWeekInWords('Joseph', { kept: null, open: open.map((o) => o.text), openSaid: open, waitingOn: [], waitingOnYou: [] })!;
     expect(m.lines.slice(1)).toEqual([
       'Eight things you said you would do are still open.',
       'On Wednesday 14 October, in "Sales team, Q4", you said "I am working on a few leads".',
-      'On Wednesday 14 October, in "Sales team, Q4", you said "Call her next week, as she asked".',
+      'On Wednesday 14 October, in "Sales team, Q4", you said you would do this. Call her next week, as she asked.',
       'On Wednesday 14 October, in "Sales team, Q4", you said "I need to ask Grace if that price is okay".',
       'The other five are on your page.',
     ]);
@@ -49,7 +50,7 @@ describe('your week says each thing with where and when it was said', () => {
     const prisma: any = {
       platformSetting: { findUnique: async ({ where }: any) => (where.key === ENGAGEMENT_MOMENT_KEY ? { value: { at: '2026-10-01T00:00:00Z' } } : null) },
       groundParticipant: { findMany: async () => [{ id: 'b6906770-b285-4677-9fe5-c4390c1db17d', userId: 'u-mercy', groundId: 'g', partyType: 'PARTICIPANT', ground: { label: 'Sales team, Q4', runsUntilEnded: true }, checkIns: [] }] },
-      user: { findUnique: async () => ({ email: 'mercy@dropaccess.test', firstName: 'Mercy', role: 'MEMBER', organizationId: 'drop', isActive: true, deletedAt: null, awaitingOrgApproval: false }) },
+      user: { findUnique: async () => ({ email: 'mercy@dropaccess.test', firstName: 'Mercy', role: 'MEMBER', organizationId: 'drop', isActive: true, deletedAt: null }) },
       groundDependency: { findMany: async () => [] },
       groundCommitment: { findMany: async () => [{ status: 'DONE', text: "I'll call Mrs. Njeri tomorrow, Tuesday, October 13th.", createdAt: new Date('2026-10-12T11:06:00Z'), settledAt: new Date('2026-10-14T06:33:00Z') }] },
       organization: { findUnique: async () => ({ timeZone: 'Africa/Nairobi' }) },
@@ -62,6 +63,7 @@ describe('your week says each thing with where and when it was said', () => {
     await sendTheParticipantsWeeks({ prisma, board, email: { sendYourWeek: async (to: string, subject: string, lines: string[]) => { sent.push({ to, subject, lines }); } }, frontendUrl: 'http://localhost:5196' }, now);
     /* Said on Monday 12 October, read that week: "since Monday 12 October", not "in the last four weeks" (engine test, Mercy's week). */
     expect(sent[0].lines).toContain('You kept the one thing you said you would do since Monday 12 October, "Call Mrs. Njeri tomorrow, Tuesday, October 13th".');
-    expect(sent[0].lines).toContain('On Wednesday 14 October, in "Sales team, Q4", you said "Call Rose tomorrow to follow up on the two units".');
+    /* Changed 26 December (D-02-R26-04): a promise's text is the promise as an action, not their words. It is quoted as "you said" only where their own words were typed word for word (theirWords); otherwise it is said plainly. */
+    expect(sent[0].lines).toContain('On Wednesday 14 October, in "Sales team, Q4", you said you would do this. Call Rose tomorrow to follow up on the two units.');
   });
 });

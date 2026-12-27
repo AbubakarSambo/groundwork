@@ -13,7 +13,7 @@ const ADMIN = 'user-admin';
 function ground(): any {
   const p = (id: string, userId: string, first: string, last: string, partyType = 'PARTICIPANT') => ({
     id, userId, email: `${first.toLowerCase()}@baridi.test`, partyType, createdAt: new Date('2026-09-01'), managingOnly: false,
-    user: { firstName: first, lastName: last, awaitingOrgApproval: false },
+    user: { firstName: first, lastName: last },
   });
   return {
     id: 'g1', organizationId: 'org1', initiatorId: LEAD, createdByUserId: LEAD, label: 'Sales team, Q3', status: 'ACTIVE',
@@ -42,10 +42,11 @@ describe('request 206: the list says whether the lead has left', () => {
     expect(row.leadHasLeft).toBe(true);
     expect(row.mayChangeSetup).toBe(true);
   });
-  it('while Wairimu is still in the organisation the same admin reads that she has not left, and may not', async () => {
+  /* The 19 December demo run, issue 8 (an exception to decision 63, for Hafsah to confirm): an admin of the organisation may while she is there too. */
+  it('while Wairimu is still in the organisation the same admin reads that she has not left, and may still change it', async () => {
     const row = await rowAs(ADMIN, 'ADMIN', true);
     expect(row.leadHasLeft).toBe(false);
-    expect(row.mayChangeSetup).toBe(false);
+    expect(row.mayChangeSetup).toBe(true);
   });
   it('Miriam, who checks in, is told nothing about it even when Wairimu has left, and may not change the setup', async () => {
     const row = await rowAs(MIRIAM, 'MEMBER', false);

@@ -1,6 +1,6 @@
+import { THE_PRIVACY_PAGE } from '@/lib/marketing'
 import { Skeleton } from '@/components/gw/ui/Skeleton'
 import { useEffect, useState } from 'react'
-import { THE_PRIVACY_PAGE } from '@/lib/marketing'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { InvitationExpired } from './InvitationExpired'
@@ -130,7 +130,7 @@ export function InvitePage() {
        * The middle case is the one that keeps a forwarded link worthless to
        * whoever received it, without the link ever being worthless to its owner.
        */
-      /* Queued for approval, first time or coming back: "Almost in", never a check-in that refuses them. */
+      /* Queued with nothing to do here, first time or coming back: "Almost in". */
       if ((res as any).resumed && res.queuedForApproval) {
         navigate('/join/waiting', { replace: true })
         return
@@ -162,6 +162,8 @@ export function InvitePage() {
         void saveMyNumber(phone)
         const checkInId = (res as any).checkInId as string | null
         const groundId = (res as any).groundId as string
+        /* Waiting for an admin to let them into the organisation: they do their own check-in meanwhile, and are told what opens once they do. */
+        if (res.saying) toast.info(res.saying)
         /* A link that names where it goes (the "report is ready" mail) goes there, for the person already signed in as well as the person
            who is signing in now. It used to open the check-in either way, so Joel pressed "Your report is ready" and started a new check-in. */
         if (next.startsWith('/grounds/')) {
@@ -179,9 +181,8 @@ export function InvitePage() {
       }
       setAuth(res.user, res.accessToken)
       void saveMyNumber(phone)
-      if ((res as any).existingAccount) {
-        toast.info(`Welcome back - continuing as ${res.user.email}`)
-      }
+      /* Only somebody who has been here before is welcomed back, and by their name, never their address (recording 15, F1.8). */
+      if (res.beenHereBefore) toast.info(res.user.firstName?.trim() ? `Welcome back, ${res.user.firstName.trim()}.` : 'Welcome back.')
       qc.invalidateQueries({ queryKey: ['grounds'] })
       /* Signed in, and not yet let in. Sending them to a check-in that will refuse them, with a
          message about something else and a retry that can never work, is P4-B03. Told here. */
@@ -196,6 +197,8 @@ export function InvitePage() {
       // page only if no open check-in was found.
       const checkInId = (res as any).checkInId as string | null
       const groundId = (res as any).groundId as string
+      /* Waiting for an admin to let them into the organisation: they do their own check-in meanwhile, and are told what opens once they do. */
+      if (res.saying) toast.info(res.saying)
       if (next.startsWith('/grounds/')) {
         navigate(next, { replace: true })
         return
@@ -366,12 +369,13 @@ export function InvitePage() {
         kind="invite"
         detail={signedIn
           ? 'I do not recognise this link. Ask the person who added you for a new invitation.'
-          : 'We do not recognise this link. If you have already joined, sign in with your email. If you have not, ask the person who added you for a new invitation.'}
+          : 'We do not recognise this link. Sign in with your email if you have already joined. Otherwise, ask the person who added you for a new invitation.'}
       />
     </Page>
   )
 
-  const opensLater = preview.opensOn && new Date(preview.opensOn).getTime() > Date.now() ? preview.opensOn : null
+  /* The server sends opensOn only while the first check-in opens later, by its own clock (participants.service.ts), so it is read as sent. */
+  const opensLater = preview.opensOn ?? null
   /**
    * THE SCENARIO'S OWN WORDS, SERVED LIKE ANY SCENARIO'S (decision 114; docs/answers-from-engine.md,
    * "8 October (later): the anchor through the ordinary routes, route by route"). `invitationWords`
@@ -514,15 +518,8 @@ export function InvitePage() {
                     <p className="gwui-panel-text">{preview.schedule}</p>
                   </div>
                 )}
-                {preview.whoCanReadWhatYouSay && (
-                  <div>
-                    <SubHeading>Who sees your answers</SubHeading>
-                    {/* The one sentence, served by the server, so this page never guesses who may read what. */}
-                    <p className="gwui-panel-text">{preview.whoCanReadWhatYouSay}</p>
-                    {/* Where answers are kept and who processes them is said on the public privacy page. */}
-                    <p className="gwui-panel-text"><a href={THE_PRIVACY_PAGE} target="_blank" rel="noreferrer">How Groundwork handles your answers</a></p>
-                  </div>
-                )}
+                {/* No "Who sees your answers" (Hafsah's standards of 2 November 2026: "no privacy notes in messages or screens";
+                    channels month, run 12, R12-11). Who may read what is the server's rule and is unchanged. */}
                 {/* "Your number" (U.20 ninth round): shown only when the server says WHO would see
                     this person's own share of a target, through the engine's own visibility rule
                     (targetsFor, participants.service.ts's preview) - never the number itself, since
@@ -592,6 +589,11 @@ export function InvitePage() {
               </Stack>
             )}
           </Stack>
+          {/* The privacy page, a legal page every reader needs (Hafsah's standards: nothing people need is removed). A plain link at
+              the foot of the page, with no sentence about who reads what (R12-11). */}
+          <p className="gwui-fine" style={{ textAlign: 'center' }}>
+            <a href={THE_PRIVACY_PAGE} target="_blank" rel="noreferrer">How Groundwork handles your answers</a>
+          </p>
         </Stack>
       </Stack>
     </Page>
@@ -640,7 +642,7 @@ export function theInvitation(p: { leadFirstName?: string | null; initiatorName:
  * everywhere once nothing overrides it; this screen should not be the one surface that does.
  */
 export function whereAndUntil(p: { organisationName?: string | null; endsAt?: string | null; today?: Date }): string {
-  const until = p.endsAt ? theLastDay(p.endsAt, p.today ?? new Date()) : null
+  const until = p.endsAt ? theLastDay(p.endsAt, p.today) : null
   const org = (p.organisationName ?? '').trim()
   /* The approved journey's words (stage 6, Hafsah 1 November 2026), as join-invite.txt has them. */
   if (org && until) return `${org}, until ${until}.`

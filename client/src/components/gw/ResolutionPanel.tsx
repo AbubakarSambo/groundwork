@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { Confirm } from './a-second-press-before-it-is-gone'
 import { Panel, Callout, Button, Note } from './ui'
 import { useAuthStore } from '@/stores/auth'
+import { isAnEnding } from '@/pages/board/WhereThisIsHeadingBody'
 
 /**
  * HOW A GROUND ENDS.
@@ -28,8 +29,8 @@ import { useAuthStore } from '@/stores/auth'
  * - `board-top`: the top of the board. Once the check-in has ended, everyone reads how it ended
  *   there ("The board shows it at the top"). Near the end, the lead reads "It’s yours to decide how
  *   this ends." with a way to the page where they decide.
- * - `board-bottom`: the foot of the board, for everyone except the lead while it is still open, as
- *   before. The lead decides on the ending page instead, and an ending shows at the top.
+ * - `board-bottom`: the foot of the board, for the people in the check-in except the lead while it is
+ *   still open. The lead decides on the ending page instead, and an ending shows at the top.
  * - Left out: the whole panel, as on the ending page and on "My record".
  */
 export type WhereThePanelSits = 'board-top' | 'board-bottom'
@@ -89,8 +90,11 @@ export function ResolutionPanel({ groundId, nearTheEnd, lastSessionDone, place }
       setPicked(null)
       setWhy('')
       setConfirming(false)
+      /* What the server says it did is what the lead reads: "not settled yet" keeps it running, and says so (D-195). */
+      const saying = (state as { saying?: string } | undefined)?.saying
       toast.success(
-        state?.resolution?.closedAt
+        saying ? saying
+          : state?.resolution?.closedAt
           ? 'This check-in has ended. Everyone in it can read the outcome and your reason.'
           : 'Your choice is recorded.',
       )
@@ -136,7 +140,7 @@ export function ResolutionPanel({ groundId, nearTheEnd, lastSessionDone, place }
   const paraClass = 'gwui-fs-13 gwui-ink-sub gwui-mb-12'
   const paraStyle = { lineHeight: 1.6 } as const
   const subheadingClass = 'gwui-fs-13 gwui-ink-text gwui-mt-14 gwui-mb-6'
-  const subheadingStyle = { fontWeight: 700 } as const
+  const subheadingStyle = { fontWeight: 600 } as const
 
   /* What a participant reads while it is open. The lead is shown the same words, word for word. */
   const whatTheyRead = viewerIsParty
@@ -147,7 +151,7 @@ export function ResolutionPanel({ groundId, nearTheEnd, lastSessionDone, place }
   const howItEnded = closed && resolution && (
     <Panel className="gwui-mb-12">
       <div className={headingClass}>How this ended</div>
-      <div className="gwui-fs-15 gwui-ink-green" style={{ fontWeight: 700 }}>{label(resolution.endState)}</div>
+      <div className="gwui-fs-15 gwui-ink-green" style={{ fontWeight: 600 }}>{label(resolution.endState)}</div>
       <div className="gwui-mt-4">
         <Note>
           {viewerIsLead
@@ -183,7 +187,9 @@ export function ResolutionPanel({ groundId, nearTheEnd, lastSessionDone, place }
       </Panel>
     )
   }
-  if (place === 'board-bottom' && (closed || viewerIsLead)) return null
+  /* An admin outside the check-in reads the possible outcomes once, in the board's "Where this is heading", never a second list
+     here (D-259A). This panel at the foot is for the people in the check-in. */
+  if (place === 'board-bottom' && (closed || viewerIsLead || !viewerIsParty)) return null
   if (closed) return howItEnded || null
 
   /* ------------------------------------------------------------------ still open */
@@ -216,31 +222,22 @@ export function ResolutionPanel({ groundId, nearTheEnd, lastSessionDone, place }
         </div>
       )}
 
-      {canChoose && <div className={subheadingClass} style={subheadingStyle}>The outcome</div>}
-      <div className="gwui-gap-6 gwui-mb-12" style={{ display: 'flex', flexDirection: 'column' }}>
-        {options.map(o => canChoose ? (
+      <div className="gwui-mb-12 nl-picks" role="group" aria-label="The outcome">
+        {options.filter((o) => canChoose || isAnEnding(o)).map(o => canChoose ? (
           <button
             key={o.value}
             type="button"
             aria-pressed={picked === o.value}
             onClick={() => setPicked(o.value)}
-            className="gwui-rule gwui-fs-13 gwui-pt-10 gwui-pr-12 gwui-pb-10 gwui-pl-12"
-            style={{
-              textAlign: 'left', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit',
-              borderColor: picked === o.value ? 'var(--gw-navy)' : undefined,
-              borderWidth: picked === o.value ? 2 : undefined,
-              background: picked === o.value ? 'var(--gw-blue-bg)' : 'white',
-            }}
+            className="nl-pick"
           >
-            <div className="gwui-ink-text" style={{ fontWeight: 700 }}>{o.label}</div>
-            {o.description && (
-              <div className="gwui-fs-13 gwui-ink-sub gwui-mt-3" style={{ lineHeight: '19px' }}>{o.description}</div>
-            )}
+            <i aria-hidden />
+            <span><b>{o.label}</b>{o.description && <small>{o.description}</small>}</span>
           </button>
         ) : (
           /* A person who does not decide sees the outcomes as a list, never as buttons to press. */
           <div key={o.value} className="gwui-rule gwui-fs-13 gwui-pt-8 gwui-pr-12 gwui-pb-8 gwui-pl-12" style={{ borderRadius: 8 }}>
-            <div className="gwui-ink-text" style={{ fontWeight: 700 }}>{o.label}</div>
+            <div className="gwui-ink-text" style={{ fontWeight: 600 }}>{o.label}</div>
             {o.description && (
               <div className="gwui-fs-13 gwui-ink-sub gwui-mt-3" style={{ lineHeight: '19px' }}>{o.description}</div>
             )}
@@ -248,7 +245,8 @@ export function ResolutionPanel({ groundId, nearTheEnd, lastSessionDone, place }
         ))}
       </div>
 
-      {canChoose && (
+      {/* One step at a time: the reason and the button come once an outcome is chosen. */}
+      {canChoose && picked && (
         <>
           <label htmlFor={`why-${groundId}`} className={subheadingClass} style={{ ...subheadingStyle, display: 'block' }}>Why, in a sentence or two</label>
           <textarea
@@ -266,14 +264,15 @@ export function ResolutionPanel({ groundId, nearTheEnd, lastSessionDone, place }
         </>
       )}
 
-      {canChoose && !confirming && (
+      {canChoose && picked && !confirming && (
         <button
           type="button"
           onClick={() => picked && setConfirming(true)}
           disabled={!picked || !why.trim() || proposeMut.isPending}
           className="btn pri"
         >
-          {proposeMut.isPending ? 'Saving…' : leadDecides ? 'Save the outcome and end it' : 'This is my answer'}
+          {/* "Not settled yet" ends nothing, so the button does not say it does (D-225), as the confirm after it (D-195). */}
+          {proposeMut.isPending ? 'Saving…' : !leadDecides ? 'This is my answer' : picked === 'NOT_YET' ? 'Save it and keep it running' : 'Save the outcome and end it'}
         </button>
       )}
       {/*
@@ -282,8 +281,11 @@ export function ResolutionPanel({ groundId, nearTheEnd, lastSessionDone, place }
       */}
       {canChoose && confirming && picked && (
         <Confirm danger={false}
-          saying={`End it as "${label(picked)}"? As the lead, your answer closes this check-in. Nobody can add to it after that.`}
-          confirmLabel="Yes, end it" keepLabel="Not yet" pending={proposeMut.isPending} pendingLabel="Saving…"
+          saying={picked === 'NOT_YET'
+            /* "Not settled yet" ends nothing, so the confirm does not say it closes the check-in (D-195); the server's answer follows it. */
+            ? `Keep it as "${label(picked)}"? Nothing ends. This check-in keeps running, and your reason is kept.`
+            : `End it as "${label(picked)}"? As the lead, your answer closes this check-in. Nobody can add to it after that.`}
+          confirmLabel={picked === 'NOT_YET' ? 'Yes, keep it running' : 'Yes, end it'} keepLabel="Not yet" pending={proposeMut.isPending} pendingLabel="Saving…"
           onConfirm={() => proposeMut.mutate({ endState: picked, reason: why.trim() })} onKeep={() => setConfirming(false)}
         />
       )}
@@ -291,12 +293,16 @@ export function ResolutionPanel({ groundId, nearTheEnd, lastSessionDone, place }
       {viewerIsLead && (
         <>
           <div className="gwui-fs-13 gwui-ink-sub gwui-mt-12" style={{ lineHeight: '21px' }}>
-            {oneOther
+            {/* The line follows the choice: "Not yet" ends nothing, so it never says what ending means (D-225). */}
+            {picked === 'NOT_YET'
+              ? 'Nothing ends. This check-in keeps running, and your reason is kept with it.'
+              : oneOther
               ? `Ending means nobody can add to it. Both of you keep your own history, and ${oneOther} can still correct what they said.`
               : 'Ending means nobody can add to it. Everyone keeps their own history, and can still correct what they said.'}
           </div>
-          <div className={subheadingClass} style={subheadingStyle}>{oneOther ? `What ${oneOther} sees now` : 'What everyone else sees now'}</div>
+          <details className="nl-why"><summary>{oneOther ? `What ${oneOther} sees now` : 'What everyone else sees now'}</summary>
           <div className="gwui-fs-13 gwui-ink-sub" style={{ lineHeight: '21px' }}>“{`These are the outcomes this check-in can reach. ${leadNameAsOthersReadIt} ${decidesVerb(leadNameAsOthersReadIt)} which one it is. Your words are kept either way, and you can still correct or add to them.`}”</div>
+          </details>
         </>
       )}
 

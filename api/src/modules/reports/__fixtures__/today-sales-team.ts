@@ -73,6 +73,8 @@ export function prismaFor(viewerRole = 'MEMBER') {
   });
   const prisma: any = new Proxy({
     ground: model('ground', { findUnique: jest.fn(async () => structuredClone(GROUND)) }),
+    /* The waits are their own table, read by the check-in's account (one-source plan, step 1). */
+    groundDependency: model('groundDependency', { findMany: jest.fn(async () => structuredClone((GROUND as any).dependencies ?? [])) }),
     user: model('user', { findUnique: jest.fn(async () => ({ role: viewerRole, organizationId: 'org-1' })) }),
     checkIn: model('checkIn', { findMany: jest.fn(async () => structuredClone(CHECK_INS)) }),
     groundContextItem: model('groundContextItem', { findMany: jest.fn(async () => structuredClone(NOTES)) }),

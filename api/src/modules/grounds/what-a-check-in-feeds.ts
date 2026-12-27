@@ -6,9 +6,17 @@
  * priority yet". One rule, read by both the Desk (the-company-page.ts, through company.service.ts) and the company picture
  * (the-company-picture.service.ts): a check-in feeds what it is tied to; one tied to nothing feeds the priority its lead
  * owns, when the lead owns exactly one. A lead who owns several is not guessed for.
+ *
+ * A GOAL ADDED ON THE DESK IS FED ONLY BY THE CHECK-INS TICKED FOR IT (20-day run, D-06-01). Thandiwe ticked D2 Month-end close and the
+ * goal read "Fed by" seven check-ins, closed ones and ones never approved among them, because every check-in of hers tied to nothing was
+ * guessed to feed the one goal she owned. The tick list is the lead's own answer, so it is never guessed past. The guess is kept only for
+ * goals that came from the organisation's own system, where nobody was asked to tick anything.
  */
 export interface AGround { id: string; initiatorId: string | null; subjectExternalId: string | null }
-export interface APriority { externalId: string; ownerExternalId: string | null; parentExternalId?: string | null; type?: string; sourceDeletedAt?: Date | null }
+export interface APriority { externalId: string; ownerExternalId: string | null; parentExternalId?: string | null; type?: string; sourceDeletedAt?: Date | null; sourceSystem?: string | null }
+
+/** Goals added on the Desk carry this as their source (a-goal-on-the-desk.ts keeps the same word). */
+const ADDED_ON_THE_DESK = 'desk';
 
 export function whatEachCheckInFeeds(
   grounds: AGround[],
@@ -21,7 +29,7 @@ export function whatEachCheckInFeeds(
   for (const g of grounds) {
     if (g.subjectExternalId) { out.set(g.id, g.subjectExternalId); continue; }
     const lead = g.initiatorId ? personOfUser.get(g.initiatorId) : undefined;
-    const owned = lead ? top.filter((s) => s.ownerExternalId === lead) : [];
+    const owned = lead ? top.filter((s) => s.ownerExternalId === lead && s.sourceSystem !== ADDED_ON_THE_DESK) : [];
     out.set(g.id, owned.length === 1 ? owned[0].externalId : null);
   }
   return out;

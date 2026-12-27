@@ -53,6 +53,11 @@ export interface PersonInput {
   now: Date;
 }
 
+/* A piece put inside a sentence ends without its own full stop (D-355M: "later today., later today."). */
+const bare = (x: unknown) => str(x).replace(/[.!?\s]+$/, '');
+/* A day already in what was promised is not said again after it. */
+const andWhen = (what: string, when: unknown) => (bare(when) && !what.toLowerCase().includes(bare(when).toLowerCase()) ? `, ${bare(when)}` : '');
+
 export function buildPersonFile(i: PersonInput): AFileToWrite {
   const day = theDay(i.now);
   const name = i.person.name;
@@ -65,21 +70,21 @@ export function buildPersonFile(i: PersonInput): AFileToWrite {
     const a = newest.assessment;
     const asOf = newest.on;
     for (const w of inTheCheckIn(a.workUpdates)) {
-      const what = str(w.work) || str(w.words);
+      const what = bare(w.work) || bare(w.words);
       if (!what) continue;
-      work.push({ text: sentence(`Work on ${what}${str(w.stage) ? ` is at ${str(w.stage)}` : ' was mentioned'}${str(w.nextStep) ? `, and the next step is ${str(w.nextStep)}` : ''}`), cites: cited([mine(newest)]), asOf });
+      work.push({ text: sentence(`Work on ${what}${str(w.stage) ? ` is at ${str(w.stage)}` : ' was mentioned'}${(Array.isArray(w.details) ? w.details : []).filter((d: any) => /^next step$/i.test(str(d?.label))).map((d: any) => `, and the next step is ${str(d.value).replace(/[.\s]+$/, "")}`)[0] ?? ''}`), cites: cited([mine(newest)]), asOf });
     }
     for (const b of inTheCheckIn(a.blockers)) {
       if (str(b.state) === 'cleared' || str(b.status).toLowerCase() === 'cleared') continue;
-      const what = str(b.what) || str(b.words);
+      const what = bare(b.what) || bare(b.words);
       if (what) work.push({ text: sentence(`${name} is waiting for ${what}${str(b.onName) ? ` from ${str(b.onName)}` : ''}${str(b.since) ? `, since ${str(b.since)}` : ''}`), cites: cited([mine(newest)]), asOf });
     }
     for (const p of inTheCheckIn(a.promises).filter(aPromiseOfTheirOwn)) {
-      const what = str(p.clear) || str(p.action) || str(p.words);
-      if (what) work.push({ text: sentence(`${name} promised to ${lower(what).replace(/^(i will |i'll |will |to )/i, '')}${str(p.when) ? `, ${str(p.when)}` : ''}`), cites: cited([mine(newest)]), asOf });
+      const what = bare(p.clear) || bare(p.action) || bare(p.words);
+      if (what) work.push({ text: sentence(`${name} promised to ${lower(what).replace(/^(i will |i'll |will |to )/i, '')}${andWhen(what, p.when)}`), cites: cited([mine(newest)]), asOf });
     }
     for (const c of inTheCheckIn(a.claims)) {
-      const what = str(c.claim) || str(c.words);
+      const what = bare(c.claim) || bare(c.words);
       if (what) work.push({ text: sentence(`${name} said ${lower(what)}, and it is ${c.proof === 'proved' ? 'proved' : 'not yet proved'}`), cites: cited([mine(newest)]), asOf });
     }
   }
@@ -90,7 +95,11 @@ export function buildPersonFile(i: PersonInput): AFileToWrite {
   for (const l of i.saidAboutThem) {
     const items = [...(l.assessment.workUpdates ?? []), ...(l.assessment.claims ?? []), ...(l.assessment.numbers ?? []), ...(l.assessment.everythingElse ?? []), ...(l.assessment.observations ?? [])]
       .filter((x) => x.whoMaySee === THE_LEAD_AND_WHOM_IT_IS_ABOUT && x.aboutParticipantId === i.person.participantId && x.saidWordForWord === true && str(x.words));
-    for (const x of items) leadSaid.push({ text: `The lead said about ${name}'s work, "${str(x.words)}"`, cites: cited([mine(l)]), asOf: l.on });
+    /* One thing she said is kept once, though the assessment files the same words under more than one kind (D-355M). */
+    for (const x of items) {
+      const text = `The lead said about ${name}'s work, "${str(x.words)}"`;
+      if (!leadSaid.some((s) => s.text === text)) leadSaid.push({ text, cites: cited([mine(l)]), asOf: l.on });
+    }
   }
 
   const lead: AStatement[] = [];
@@ -135,7 +144,6 @@ export function retiredPersonFile(p: AboutAPerson): AFileToWrite {
 
 export interface TeamInput {
   ground: { id: string; label: string; toldToParticipants: string | null; brief: string | null; kindOfWork: string | null; workStages: unknown };
-  objectives: { id: string; name: string; target: number | null }[];
   /** The lead's own newest assessment that holds her setup, when there is one. */
   setup: AnAssessmentOf | null;
   /** Each current person's newest assessment, for the waits the lead should know about. */
@@ -151,12 +159,18 @@ export function buildTeamFile(i: TeamInput): AFileToWrite {
   const purpose: AStatement[] = [];
   if (str(g.toldToParticipants)) purpose.push({ text: sentence(str(g.toldToParticipants)), cites: cited([`r:ground:${g.id}`]), asOf: day });
   if (str(g.kindOfWork)) purpose.push({ text: sentence(`This check-in is about ${lower(str(g.kindOfWork))}`), cites: cited([`r:ground:${g.id}`]), asOf: day });
-  for (const o of i.objectives) purpose.push({ text: o.target == null ? sentence(`A target of the team is ${o.name}`) : sentence(`A target of the team is ${o.name}, at ${o.target}`), cites: cited([`r:objective:${o.id}`]), asOf: day });
+  /*
+   * NO TARGETS IN THE TEAM'S BOOK (20-day run, D-344M, D-383M, D-366M). The book is written when a check-in is assessed, so a target renamed
+   * or split since stayed in it as it was ("A target of the team is The team ships 12 screens by 26 February, split with Aisha taking 8 and
+   * Faith taking 4., at 12."), and Ask read a colleague's share from it. The goal rows are the one owner of every target, and Ask reads them
+   * through the board's rule (theGoalsOnRecord), so the book holds none.
+   */
   const stages = Array.isArray(g.workStages) ? (g.workStages as unknown[]).map((s) => (typeof s === 'string' ? s : str((s as any)?.name))).filter(Boolean) : [];
   const moves: AStatement[] = stages.length ? [{ text: sentence(`Work here moves through these stages, in order: ${stages.join(', ')}`), cites: cited([`r:ground:${g.id}`]), asOf: day }] : [];
 
   const leads: AStatement[] = [];
-  if (str(g.brief)) leads.push({ text: sentence(`The lead's brief for this check-in is ${lower(str(g.brief))}`), cites: cited([`r:ground:${g.id}`]), asOf: day });
+  /* The brief once: where the team was told the same words, they are already in "What the team is for" (D-366M). */
+  if (str(g.brief) && str(g.brief) !== str(g.toldToParticipants)) leads.push({ text: sentence(`The lead's brief for this check-in is ${lower(str(g.brief))}`), cites: cited([`r:ground:${g.id}`]), asOf: day });
   if (i.setup) {
     const s = i.setup.assessment.setup;
     for (const [k, said] of [['rules', 'A rule the lead set is'], ['risks', 'A risk the lead named is'], ['strategy', 'The lead means to get there by']] as const) {

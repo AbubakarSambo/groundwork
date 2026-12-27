@@ -21,7 +21,7 @@ vi.mock('@/components/gw/ResolutionPanel', () => ({ ResolutionPanel: () => null 
 vi.mock('@/components/gw/WhatSuccessLooksLike', () => ({ WhatSuccessLooksLikeFor: () => null }))
 vi.mock('@/components/gw/TheOtherBoardsYouAreIn', () => ({ TheOtherBoardsYouAreIn: () => null }))
 
-const target = (count: number, delta: number) => ({
+const target = (count: number, delta: number | null) => ({
   id: 'o-depots', name: 'Depots moved onto Ledgerline', count, prevCount: 0, target: 4, delta, isNew: false, askedOf: null,
   suggestedCount: null, notSettled: null,
   journey: { direction: 'up' as const, start: 2, now: count, target: 4, say: '', covered: 75 },
@@ -66,6 +66,24 @@ describe('Baraka’s board at the month’s end (Msingi round 8)', () => {
     renderBoard(BOARD(target(2, -1)))
     await screen.findByRole('heading', { name: 'Ledgerline stock system move' })
     expect(screen.getByText('Down 1 this check-in.')).toBeTruthy()
+  })
+
+  /* D-02-R4-01 (retest 4): Achieng's board said "No change this check-in." beside 5 hours that had been 3, because no count from before
+     this check-in was on record to compare with. Nothing to compare with says nothing. */
+  it('says nothing of movement where there is no count from before this check-in to compare with (D-02-R4-01)', async () => {
+    renderBoard(BOARD(target(3, null)))
+    await screen.findByRole('heading', { name: 'Ledgerline stock system move' })
+    expect(screen.queryByText('No change this check-in.')).toBeNull()
+    expect(screen.queryByText(/this check-in\./)).toBeNull()
+  })
+
+  /* D-06-R4-01: the "new" tag is its own word, never "for the team.new". */
+  it('reads a new target’s name and its tag as two words (D-06-R4-01)', async () => {
+    renderBoard(BOARD({ ...target(3, 0), name: 'Held payments total for the team.', isNew: true }))
+    await screen.findByRole('heading', { name: 'Ledgerline stock system move' })
+    const nameRow = screen.getByText('Held payments total for the team.', { exact: false })
+    expect(nameRow.textContent).not.toMatch(/team\.new/)
+    expect(nameRow.textContent).toMatch(/team\. new/)
   })
 
   it('labels Lerato’s 9 November words with the day she said them, not the check-in they landed in (U-B)', async () => {

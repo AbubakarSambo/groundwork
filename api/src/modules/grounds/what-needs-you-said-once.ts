@@ -42,10 +42,11 @@ export interface TheOutstanding {
 }
 
 /** The records a sentence of the summary is about. A quiet check-in is about the check-in's people going quiet, so it is its own thing. */
-const recordsOf = (a: TheAbout | undefined): string[] => (!a ? [] : a.kind === 'quiet' ? a.ids.map((id) => `quiet:${id}`) : a.ids.filter(Boolean));
+export const recordsOf = (a: TheAbout | undefined): string[] => (!a ? [] : a.kind === 'quiet' ? a.ids.map((id) => `quiet:${id}`) : a.ids.filter(Boolean));
 
-/** The board's own ids and refs carry the record they are about after a known prefix ("wait-<id>", "waiting-on-the-lead-<id>", "risk-<itemId>", "bill-<id>"). */
-const BOARD_REF = /^(?:wait|waiting-on-the-lead|nobody-named|the-leads-own-decision|risk|difference|bill)-(.+)$/;
+/** The board's own ids and refs carry the record they are about after a known prefix ("wait-<id>", "waiting-on-the-lead-<id>", "risk-<itemId>", "bill-<id>",
+    and the lead's own promise "own-<id>", so it is said once beside the same promise read from the account: D-02-R26-03). */
+const BOARD_REF = /^(?:wait|waiting-on-the-lead|nobody-named|the-leads-own-decision|risk|difference|bill|own)-(.+)$/;
 export function theRecordABoardRowIsAbout(ref: unknown): string[] {
   const m = BOARD_REF.exec(String(ref ?? ''));
   return m ? [m[1]] : [];
@@ -153,4 +154,30 @@ export function whatNeedsYouSaidOnce(input: {
 /** One check-in's share of the one list: what needs this reader in that check-in, in Today's order and words (R7-4). */
 export function theShareOf<N extends { groundId: string }>(needs: readonly N[], groundId: string): N[] {
   return needs.filter((n) => !!groundId && n.groundId === groundId);
+}
+
+/**
+ * A MESSAGE'S OWN LINES, SAID ONCE BY THIS LIST'S RULE (one-source audit, 20 December, R5). The lead's morning, and the summary that goes when
+ * the morning has nothing to say, write their own sentences in their own parts ("Needs you today:", "Your team:"), and each put its list
+ * together itself: a risk from the store beside a board row or a wait about the same record, said twice in one message, where Today said
+ * it once. Each now hands its lines here, with the records each is about, and keeps only those this list keeps: a risk first, its waits
+ * read as its item, and a line whose records are all said above, or the very same sentence, is the same thing again. Each line keeps its
+ * place and its words; nothing is added.
+ */
+export function theLinesSaidOnce<L>(
+  lines: readonly L[],
+  aboutOf: (l: L) => { text: string; records: string[]; aRisk?: boolean },
+): L[] {
+  const read = lines.map((l, i) => ({ i, ...aboutOf(l) }));
+  const risks = read.filter((x) => x.aRisk);
+  const rest = read.filter((x) => !x.aRisk);
+  const kept = new Set(whatNeedsYouSaidOnce({
+    organizationId: '',
+    first: [],
+    needs: rest.map((x) => ({ key: `line-${x.i}`, kind: 'look' as const, title: x.text, detail: null, action: { label: 'Open', to: '' }, groundId: '', organizationId: '', about: x.records })),
+    outstanding: { needsYou: [], overdueOnYourTeam: [], risks: risks.map((x) => x.text), about: { needsYou: [], overdueOnYourTeam: [], risks: risks.map((x) => ({ kind: 'risk', ids: x.records })) } },
+    forTheLead: null,
+  }).map((n) => n.key));
+  const keyOf = (i: number) => { const r = risks.findIndex((x) => x.i === i); return r >= 0 ? `outstanding-risks-${r}` : `line-${i}`; };
+  return lines.filter((_l, i) => kept.has(keyOf(i)));
 }

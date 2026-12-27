@@ -27,7 +27,7 @@
 export const THE_DIRECT_MORNING_BLOCKS = 'the-direct-morning-blocks-2';
 
 const IT_COMES_LAST =
-  'THE DIRECT MORNING. This organisation reads its reports written straight. This block comes last on purpose: it overrides every earlier line, stored or not, about voice, style, framing and what may be recommended. It does not change the facts you may use, the fields you return, who reads what, or any earlier rule about quotations, labels, counting accounts, inferences, numbers or what a person said in private.';
+  'THE DIRECT MORNING. This organisation reads its reports written straight. This block comes last on purpose: it overrides every earlier line, stored or not, about voice, style, framing and what may be recommended. It does not change the facts you may use, the fields you return, who reads what, or any earlier rule about quotations, labels, counting how many people said a thing, inferences, numbers or what a person said in private.';
 
 const SAY_IT_STRAIGHT = [
   'HOW EVERY SENTENCE IS WRITTEN:',

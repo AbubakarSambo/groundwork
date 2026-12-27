@@ -125,7 +125,8 @@ export function theNumbersDoNotMeet(
   const whole = (objectives ?? []).find((o) => !o.ownerParticipantId && typeof o.target === 'number' && o.target! >= 10);
   if (!whole) return null;
   const objectiveFigure = String(whole.target);
-  if ((earlierAiTurns ?? []).some((t) => (t ?? '').replace(/,/g, '').includes(objectiveFigure) && /your own part of it|something else\?/i.test(t ?? ''))) return null;
+  /* Asked once in the session is settled, whatever they answered: a correction is never asked about again (D-374W). */
+  if ((earlierAiTurns ?? []).some((t) => (t ?? '').replace(/,/g, '').includes(objectiveFigure) && /your own part of it|something else\?|aiming at/i.test(t ?? ''))) return null;
 
   const said = theNumbersIn(theyJustSaid);
   if (!said.length) return null;
@@ -155,9 +156,11 @@ export function askWhichItIs(gap: WhatDoesNotMeet): string {
   const objective = gap.objective.toLocaleString('en-US');
   return `THE NUMBER THEY JUST SAID AND THE OBJECTIVE ON THIS CHECK-IN DO NOT MEET.
 
-This check-in is aiming at ${objective} (${gap.objectiveName}). They have just described ${theirs}, which is a fraction of it, and nothing on record says the rest belongs to anybody else.
+This check-in is aiming at ${objective} (${gap.objectiveName}). Their message has ${theirs} in it, which is a fraction of that, and nothing on record says the rest belongs to anybody else.
 
-Ask about it once, in your next reply, with BOTH numbers in the sentence: "This check-in is aiming at ${objective}. You have said ${theirs} - is that your own part of it, or is the ${objective} something else?"
+First read what ${theirs} is in their words. Ask only when their words put ${theirs} on this same target (${gap.objectiveName}). When ${theirs} counts something else, or belongs to another target or another person ("19 is Hamid's containers, not overtime"), or they say your reading of it was wrong, it is not a gap: never ask this, take what they said as the correction it is, and go on.
+
+When it is about this target, ask about it once, in your next reply, with BOTH numbers in the sentence: "This check-in is aiming at ${objective}. You have said ${theirs} - is that your own part of it, or is the ${objective} something else?"
 
 DO NOT CONCLUDE ANYTHING. There are three innocent answers - their number is their share, the objective is somebody else's to hit, or one of the two is wrong - and you cannot tell which. You are not saying they are behind, you are not scoring anybody, and you are not implying somebody has failed to divide the work up. Both numbers, one question, and take whatever they say.
 

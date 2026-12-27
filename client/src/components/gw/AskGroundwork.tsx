@@ -1,7 +1,7 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { askApi, type AskBlock, type AskReply, type TextBlock, type ClaimBlock, type ProposalBlock, type PickerBlock, type NextStepBlock } from '@/api/ask'
+import { askApi, type AskBlock, type AskReply, type AskTurn, type TextBlock, type ClaimBlock, type ProposalBlock, type PickerBlock, type NextStepBlock } from '@/api/ask'
 import { anOldAskAnswerReadsProperly } from '@/lib/an-old-ask-answer-reads-properly'
 import { documentsApi } from '@/api/documents'
 import { groundsApi } from '@/api/grounds'
@@ -15,7 +15,6 @@ import { ChatBar } from './ui/ChatBar'
 import { GroundworkIsWriting } from './ui/GroundworkIsWriting'
 import { STILL_READING_WHAT_YOU_WROTE } from '@/lib/opening-is-slow'
 import { whatTheServerSaid } from '@/lib/what-the-server-said'
-import { useTheDesignPass } from '@/lib/the-design-pass'
 
 /** What the Context page already says while a document's read has not landed yet (AddADocument.tsx). */
 const STILL_READING = 'Reading it now.'
@@ -28,6 +27,46 @@ const FOR_THE_ORGANISATION = 'organisation'
 const FOR_THE_REPORT = 'report_on_request'
 /** The picker's target when the "+" beside the message box opened it: the file is chosen first, and Ask decides where it goes. */
 const CHOSEN_FIRST = 'chosen-first'
+/** While an answer that could not be made at once is owed (the server's notReached), the words WhatsApp reads in the same wait. */
+export const GIVE_ME_A_MOMENT = 'Give me a moment.'
+/** Said once the check-backs stop with the answer still owed. It is kept, and is here the next time Ask opens. */
+export const STILL_OWED = 'Your answer is taking longer than usual. It will be here the next time you open Ask.'
+
+/**
+ * THE ANSWER TO A QUESTION KEPT FOR LATER, FROM THE TURNS GET /ask SERVES (channels month, R8-2): the answer after the latest time they
+ * asked it. Null while it is still owed.
+ */
+export function theLateAnswerTo(question: string, turns: { from: 'you' | 'groundwork'; says: string }[]): string | null {
+  let asked = -1
+  turns.forEach((t, i) => { if (t.from === 'you' && t.says.trim() === question.trim()) asked = i })
+  if (asked < 0) return null
+  const answer = turns.slice(asked + 1).find((t) => t.from === 'groundwork')
+  return answer?.says ?? null
+}
+/**
+ * THE REPORTS THAT CAME AFTER "I AM WRITING THE REPORT NOW" (the 19 December demo run, issue 10; the 21 December demo run, F2.8; recording 15,
+ * F2.8). A report is said in this chat when it is ready, minutes later, and the server says which line it answers (`answers`, the id the
+ * writing line was kept under). `writing` is the id of every writing line still waiting; this gives the reports that answer them, in order.
+ */
+export function theReportsThatCameAfter(writing: string[], turns: AskTurn[]): AskTurn[] {
+  return turns.filter((t) => !!t.answers && writing.includes(t.answers))
+}
+/** The history as it reads: each turn said later sits under the turn it answers, after any said under it before; the rest in time order. */
+export function eachUnderWhatItAnswers(turns: AskTurn[]): AskTurn[] {
+  const ids = new Set(turns.map((t) => t.id))
+  const placed = turns.filter((t) => !(t.answers && ids.has(t.answers)))
+  for (const t of turns) {
+    if (!(t.answers && ids.has(t.answers))) continue
+    let at = placed.findIndex((p) => p.id === t.answers)
+    while (at + 1 < placed.length && placed[at + 1].answers === t.answers) at += 1
+    placed.splice(at + 1, 0, t)
+  }
+  return placed
+}
+/** Said under the conversation while a report is still being written, so a report that lands for an earlier ask is never taken for the new one. */
+export const STILL_WRITING_THE_REPORT = (n: number) => (n === 1
+  ? 'I am still writing your report. It will appear here when it is ready.'
+  : `I am still writing ${n} of your reports. Each will appear here when it is ready.`)
 /** What the "+" says to Ask once a file is chosen: the same words a person could type (Hafsah, 15 October). */
 export const ADDING_A_FILE = 'I want to add a document.'
 export const ADDING_A_FILE_FOR_EVERYONE = 'I want to add a document for the whole organisation.'
@@ -107,15 +146,18 @@ const uploadGroundId = (b: NextStepBlock & { id: string }): string =>
 const bubble = (mine: boolean): string => (mine ? 'ds-bubble ds-bubble-me' : 'ds-bubble ds-bubble-them')
 const chip = 'ds-chip'
 
-/**
- * THE DESIGN PASS (21 November 2026): a long answer in paragraphs is drawn as one bubble a paragraph,
- * the way a person sends several short messages, instead of one tall block. With the pass off, one
- * bubble, as before.
+/*
+ * EACH OF GROUNDWORK'S MESSAGES IS ONE GROUP (the 21 December demo run, F2.8). A long answer is drawn as one bubble a paragraph, so a report
+ * that finished while Hajiya Fatima was answering the next outline ran straight on from the outline's last bubble, and the two read as one
+ * message. Each message is drawn as one group (.ds-chat-turn, blocks.css), and one that follows another of Groundwork's, as a report that
+ * lands later does, opens under a rule.
  */
-function GroundworksWords({ text, apart }: { text: string; apart: boolean }) {
-  const parts = apart ? text.split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean) : [text]
-  if (parts.length <= 1) return <p className={bubble(false)}>{text}</p>
-  return <>{parts.map((t, i) => <p key={i} className={bubble(false)}>{t}</p>)}</>
+/**
+ * ONE MESSAGE, ONE BUBBLE (recording 15, F2.8). A long answer was drawn a paragraph a bubble, so a three-section outline came as a column of
+ * one-line bubbles. Each message is one bubble, and its paragraphs keep their breaks (white-space, blocks.css).
+ */
+function GroundworksWords({ text }: { text: string }) {
+  return <p className={bubble(false)}>{text}</p>
 }
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
@@ -160,6 +202,10 @@ export function AskGroundwork({
   aboutGroundId,
   /* Real values in the product; a test hands in small ones so it does not wait a minute. */
   pollIntervalMs = 2000, pollTimeoutMs = 60_000,
+  /* How often an owed answer is checked for, and for how long (the sweep that answers it runs every minute). */
+  owedIntervalMs = 15_000, owedForMs = 10 * 60_000,
+  /* And a report being written, for as long as a long one takes. */
+  reportForMs = 30 * 60_000,
 }: {
   onClose?: () => void
   initialMessage?: string | null
@@ -180,9 +226,10 @@ export function AskGroundwork({
   aboutGroundId?: string | null
   pollIntervalMs?: number
   pollTimeoutMs?: number
+  owedIntervalMs?: number
+  owedForMs?: number
+  reportForMs?: number
 }) {
-  /* The design pass: a long answer drawn a paragraph a bubble (GroundworksWords above). */
-  const designPass = useTheDesignPass()
   const location = useLocation()
   const user = useAuthStore(s => s.user)
   const isAnAdmin = user?.role === 'ADMIN'
@@ -258,6 +305,10 @@ export function AskGroundwork({
      check-in conversation's own four seconds (ChatPage.tsx, opening-is-slow.ts). */
   const [waitedAWhile, setWaitedAWhile] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  /* A question whose answer could not be made at once (notReached): checked back for until its answer lands, then never again. */
+  const [owed, setOwed] = useState<{ question: string; gaveUp: boolean } | null>(null)
+  /* The reports being written: the id of the line said as each started, oldest first, looked for until each report lands. Something said after it does not stop the look. */
+  const [writing, setWriting] = useState<string[]>([])
   /* Set the moment a file is chosen, cleared once "I've uploaded it." has been sent (or the
      upload itself failed). Drawn as its own line, in the Context page's own words. */
   const [reading, setReading] = useState(false)
@@ -289,7 +340,12 @@ export function AskGroundwork({
 
   /* Opens on the newest answer, earlier ones included once they load (26 October 2026: it opened on the oldest). */
   const earlierTurns = page.data?.turns?.length ?? 0
-  useEffect(() => { end.current?.scrollIntoView?.({ block: 'end' }) }, [said.length, reading, sending, earlierTurns])
+  /* Only the conversation scrolls to its newest line, never the page around it (20-day run, D-027): scrollIntoView also scrolled the
+     phone's page, so Chat's box sat half off the top with the lower half of the screen empty. */
+  useEffect(() => {
+    const body = end.current?.closest('.ds-chat-body') as HTMLElement | null
+    if (body) body.scrollTop = body.scrollHeight
+  }, [said.length, reading, sending, earlierTurns])
 
   useEffect(() => {
     if (!sending) { setWaitedAWhile(false); return }
@@ -298,20 +354,82 @@ export function AskGroundwork({
   }, [sending])
 
   /*
+   * AN ANSWER OWED IS SHOWN WHEN IT LANDS (channels month, R8-2). When the answer could not be made at once, the server keeps the
+   * question and answers it a minute or two later; the panel showed it only after a reload. It now reads its own turns again (GET /ask)
+   * every so often while the answer is owed, and stops the moment it lands, when something new is said, when the panel closes, or after
+   * `owedForMs`, when it says the answer will be here next time.
+   */
+  useEffect(() => {
+    if (!owed || owed.gaveUp) return
+    let stopped = false
+    const until = Date.now() + owedForMs
+    const look = async () => {
+      if (stopped) return
+      const turns = await askApi.mine().then((p) => p.turns ?? []).catch(() => [])
+      if (stopped) return
+      const answer = theLateAnswerTo(owed.question, turns)
+      if (answer) {
+        setSaid((s) => [...s, { from: 'groundwork' as const, reply: { blocks: [{ type: 'text', body: anOldAskAnswerReadsProperly(answer) }], composedBy: 'model', lane: 'answered_later' } }])
+        setOwed(null)
+        return
+      }
+      if (Date.now() >= until) { setOwed({ ...owed, gaveUp: true }); return }
+      timer = setTimeout(look, owedIntervalMs)
+    }
+    let timer = setTimeout(look, owedIntervalMs)
+    return () => { stopped = true; clearTimeout(timer) }
+  }, [owed, owedIntervalMs, owedForMs])
+
+  /* THE REPORT IS SHOWN WHEN IT IS WRITTEN (the 19 December demo run, issue 10): web Ask showed only "I am writing the report now" until a reload.
+     Each report is shown as it lands, and the look goes on until every report asked for has (the 21 December demo run, F2.8). */
+  useEffect(() => {
+    if (!writing.length) return
+    let stopped = false
+    const until = Date.now() + reportForMs
+    const look = async () => {
+      if (stopped) return
+      const turns = await askApi.mine().then((p) => p.turns ?? []).catch(() => [])
+      if (stopped) return
+      const landed = theReportsThatCameAfter(writing, turns)
+      if (landed.length) {
+        /* Each report sits under the "I am writing it" line it answers, by that line's id, not under whatever was asked since (recording 15, F2.8). */
+        setSaid((s) => landed.reduce((acc, report) => {
+          const at = acc.findIndex((x) => x.from === 'groundwork' && x.reply.comesLater === report.answers)
+          const turn = { from: 'groundwork' as const, reply: { blocks: [{ type: 'text' as const, body: anOldAskAnswerReadsProperly(report.says) }], composedBy: 'model' as const, lane: 'answered_later' } }
+          return at < 0 ? [...acc, turn] : [...acc.slice(0, at + 1), turn, ...acc.slice(at + 1)]
+        }, s))
+        setWriting((w) => w.filter((id) => !landed.some((r) => r.answers === id)))
+        return
+      }
+      if (Date.now() >= until) { setWriting([]); return }
+      timer = setTimeout(look, owedIntervalMs)
+    }
+    let timer = setTimeout(look, owedIntervalMs)
+    return () => { stopped = true; clearTimeout(timer) }
+  }, [writing, owedIntervalMs, reportForMs])
+
+  /*
    * ONLY THE NEWEST WAITING PROPOSAL CAN BE ANSWERED (decision 50). Once a newer one arrives, an
    * older one shows no buttons at all - pressing them would only earn a 409, and the person cannot
    * tell which proposal is still live by looking at it, so the screen decides for them.
    */
-  const latestProposalId = useMemo(() => {
-    let last: string | null = null
-    for (const s of said) {
-      if (s.from !== 'groundwork') continue
-      for (const b of s.reply.blocks) {
-        if (isProposal(b)) last = b.proposalId
-      }
-    }
+  /*
+   * The buttons are drawn once, on the newest place it is said (D-16-R8-03): a say-back said again after a change carries the same
+   * proposal, and the first one kept its buttons beside the second. A say-back the server says still waits (`sayBack`) is the first
+   * place, under the earlier answers, so its buttons are there again after they go to Today and come back.
+   */
+  const waitingSayBack = page.data?.sayBack ?? null
+  const latestProposalAt = useMemo(() => {
+    let last: string | null = waitingSayBack ? 'waiting' : null
+    /* Only while the reply that asks is the newest: a later reply answered it, whether the yes was pressed or typed (recording 18,
+       F4.F1.4: Abubakar typed "Yes.", the change was made, and Yes and No stayed live above it). */
+    said.forEach((s, i) => {
+      if (s.from !== 'groundwork') return
+      last = null
+      s.reply.blocks.forEach((b, j) => { if (isProposal(b)) last = `${i}-${j}` })
+    })
     return last
-  }, [said])
+  }, [said, waitingSayBack])
 
   /*
    * ONLY THE NEWEST REPLY'S OPTION BUTTONS CAN BE PRESSED - the same reasoning as a proposal's Yes
@@ -327,13 +445,25 @@ export function AskGroundwork({
   async function send(message: string, how: () => Promise<AskReply>, clearDraft: boolean) {
     setSending(true)
     setProblem(null)
+    /* Something new said moves on from an owed answer: the server leaves a question they have moved on from. */
+    setOwed(null)
+    /* Their own message is on screen from the moment it is sent, with the sign of work under it, never only once the reply comes (fix round
+       30, D-03-R29-02: Moses's message was gone for the eight minutes his reply took). The very first message of a check-in-setup opening is
+       sent empty, read as "start": there is nothing of the asker's own to show for that one. */
+    const mine = message ? { from: 'you' as const, says: message } : null
+    if (mine) setSaid((s) => [...s, mine])
+    if (clearDraft) setDraft('')
     try {
       const reply = await how()
-      /* The very first message of a check-in-setup opening is sent empty, read as "start" - there
-         is nothing of the asker's own to show as a bubble for that one. */
-      setSaid((s) => [...s, ...(message ? [{ from: 'you' as const, says: message }] : []), { from: 'groundwork' as const, reply }])
-      if (clearDraft) setDraft('')
+      /* An answer owed is shown when it lands, below. */
+      if (!reply.notReached) setSaid((s) => [...s, { from: 'groundwork' as const, reply }])
+      if (reply.notReached && message) setOwed({ question: message, gaveUp: false })
+      const line = reply.comesLater
+      if (line) setWriting((w) => [...w, line])
     } catch (e: unknown) {
+      /* Not sent: the message comes off the screen and goes back in the box. */
+      if (mine) setSaid((s) => s.filter((x) => x !== mine))
+      if (clearDraft) setDraft(message)
       setProblem(whatTheServerSaid(e, 'That did not send. What you wrote is still here, so you can try again.'))
     } finally {
       setSending(false)
@@ -474,11 +604,18 @@ export function AskGroundwork({
     void send(yes ? 'Yes' : 'No', () => askApi.answer(proposalId, yes ? 'yes' : 'no'), false)
   }
 
+  const yesAndNo = (proposalId: string) => (
+    <div className="ds-chat-answers">
+      <button type="button" className="ds-btn ds-btn-main" disabled={sending} onClick={() => answer(proposalId, true)}>Yes</button>
+      <button type="button" className="ds-btn ds-btn-second" disabled={sending} onClick={() => answer(proposalId, false)}>No</button>
+    </div>
+  )
+
   function drawBlocks(reply: AskReply, key: number, isLatest: boolean, fileTaken = false) {
     const texts = new Set(reply.blocks.filter(isText).map((b) => b.body))
     return reply.blocks.map((b: AskBlock, i) => {
       const k = `${key}-${i}`
-      if (isText(b)) return <GroundworksWords key={k} text={b.body} apart={designPass} />
+      if (isText(b)) return <GroundworksWords key={k} text={b.body} />
       if (isClaim(b)) {
         /* A claim with how it is known (request 16). The mark comes from the record, never from here. */
         return <p key={k} className={bubble(false)}><ProofMark mark={b.mark} /> {b.says}</p>
@@ -487,12 +624,7 @@ export function AskGroundwork({
         return (
           <div key={k} className="ds-chat-ask">
             {!texts.has(b.summary) && <p className={bubble(false)}>{b.summary}</p>}
-            {b.proposalId === latestProposalId && !answered.has(b.proposalId) && (
-              <div className="ds-chat-answers">
-                <button type="button" className="ds-btn ds-btn-main" disabled={sending} onClick={() => answer(b.proposalId, true)}>Yes</button>
-                <button type="button" className="ds-btn ds-btn-second" disabled={sending} onClick={() => answer(b.proposalId, false)}>No</button>
-              </div>
-            )}
+            {k === latestProposalAt && !answered.has(b.proposalId) && yesAndNo(b.proposalId)}
           </div>
         )
       }
@@ -534,11 +666,12 @@ export function AskGroundwork({
   return (
     /* D1 (ask-panel-lead.jpg, ask-on-a-phone.jpg), on the design system: the name and About at the top, the
        conversation, then the bar to write in. Beside a page in the drawer, or its own page on a phone. */
-    <section aria-labelledby="gw-ask-title" className={onClose ? 'ds-chat' : 'ds-chat ds-chat-page'}>
+    /* Beside a page it names itself; as its own page, the page's title is its name (AskPage), so the name is said once. */
+    <section {...(onClose ? { 'aria-labelledby': 'gw-ask-title' } : { 'aria-label': askDisplayName })} className={onClose ? 'ds-chat' : 'ds-chat ds-chat-page'}>
       <header className="ds-chat-head">
         <div className="ds-chat-name">
           {/* Named for the organisation (decision 100). */}
-          <h2 id="gw-ask-title" className="ds-text-card">{askDisplayName}</h2>
+          {onClose && <h2 id="gw-ask-title" className="ds-text-card">{askDisplayName}</h2>}
           {onClose && (
             <button type="button" className="ds-chat-close" onClick={onClose} aria-label="Close">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -574,11 +707,18 @@ export function AskGroundwork({
          * sitting on screen once this same visit has already asked something.
          */}
         {page.data?.canAsk && page.data.welcome && said.length === 0 && <p className={bubble(false)}>{page.data.welcome}</p>}
-        {(page.data?.turns ?? []).map((t, i) => (
+        {eachUnderWhatItAnswers(page.data?.turns ?? []).map((t, i) => (
           t.from === 'you'
             ? <p key={`t-${i}`} className={bubble(true)}>{t.says}</p>
-            : <GroundworksWords key={`t-${i}`} text={anOldAskAnswerReadsProperly(t.says)} apart={designPass} />
+            : <div key={`t-${i}`} className="ds-chat-turn"><GroundworksWords text={anOldAskAnswerReadsProperly(t.says)} /></div>
         ))}
+        {waitingSayBack && latestProposalAt === 'waiting' && !answered.has(waitingSayBack.proposalId) && (
+          <div className="ds-chat-ask">
+            {/* Its words are the last earlier answer; said here only when they are not. */}
+            {!((page.data?.turns ?? []).slice(-1)[0]?.says ?? '').includes(waitingSayBack.summary) && <p className={bubble(false)}>{waitingSayBack.summary}</p>}
+            {yesAndNo(waitingSayBack.proposalId)}
+          </div>
+        )}
         {/* The questions you could ask, as the prototype's chips, until you ask something this visit. The server chooses
             them and how many, with the reader's own role first (ask-name.ts, askStartersFor). */}
         {page.data?.canAsk && (page.data?.starters ?? []).length > 0 && said.length === 0 && (
@@ -590,7 +730,10 @@ export function AskGroundwork({
         )}
         {said.map((s, i) => s.from === 'you'
           ? <p key={`s-${i}`} className={bubble(true)}>{s.says}</p>
-          : <Fragment key={`s-${i}`}>{drawBlocks(s.reply, i, i === latestGroundworkIndex, s.fileTaken)}</Fragment>)}
+          : <div key={`s-${i}`} className="ds-chat-turn">{drawBlocks(s.reply, i, i === latestGroundworkIndex, s.fileTaken)}</div>)}
+        {owed && <p role="status" className={bubble(false)}>{owed.gaveUp ? STILL_OWED : GIVE_ME_A_MOMENT}</p>}
+        {/* Once anything is said after the writing line, a report landing is never read as the new one while it is still being written. */}
+        {writing.length > 0 && !sending && !(said.length && said[said.length - 1].from === 'groundwork' && (said[said.length - 1] as { reply: AskReply }).reply.comesLater) && <p role="status" className={bubble(false)}>{STILL_WRITING_THE_REPORT(writing.length)}</p>}
         {reading && <p className={bubble(false)}>{STILL_READING}</p>}
         {sending && (
           /* A sign of work while a reply is on its way (up to 90 seconds), and after four seconds the check-in's own sentence. */

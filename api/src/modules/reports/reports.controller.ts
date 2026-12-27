@@ -1,16 +1,8 @@
-import { Controller, Get, Post, Param, Body, NotFoundException, ForbiddenException, ParseIntPipe, Optional } from '@nestjs/common';
+import { Controller, Get, Post, Param, Body, Query, NotFoundException, ForbiddenException, ParseIntPipe, Optional } from '@nestjs/common';
 import { yourRecordInYourReport } from '../board/the-persons-record-store';
 import { PrismaService } from '../prisma/prisma.service';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { ReportsService } from './reports.service';
-import { releasedSessionsOf, whatReleasingThisSessionDoes } from './each-sessions-picture-is-released-on-its-own';
-
-/** The sessions now released, the one this release shared, and the sentence that says so. */
-function whatWasReleased(report: { releasedSessions?: number[] | null } | null) {
-  const releasedSessions = releasedSessionsOf(report) ?? [];
-  const sessionNumber = releasedSessions.length ? releasedSessions[releasedSessions.length - 1] : null;
-  return { releasedSessions, sessionNumber, saying: sessionNumber ? whatReleasingThisSessionDoes(sessionNumber) : null };
-}
 import { CurrentUser, Roles, Role } from '../../common';
 import { theSessionReportAtAGlance, withItsFacts } from './a-report-at-a-glance';
 import { readsTheirExactWords, inOurWordsOn } from './who-reads-their-exact-words';
@@ -169,17 +161,26 @@ export class ReportsController {
     @Param('groundId') groundId: string,
     @CurrentUser('id') userId: string,
     @CurrentUser('organizationId') organizationId: string,
+    @Body() body?: { sessionNumber?: number },
   ) {
     /* THE STORED ROW NEVER GOES BACK OVER THE WIRE. This returned the raw report: every person's
        ratings, every private guide and the concern flags, to any admin who pressed Release. Hafsah,
        28 September 2026: leads and admins are never sent how anyone's answers were rated. The
-       screen only refreshes after this; it reads the report through GET, which filters it. */
+       screen reads the report through GET, which filters it. */
     /* Only the person who runs the check-in shares its report (request 57); another admin is refused. */
-    const released = await this.reports.releaseAsTheLead(groundId, userId, organizationId);
-    /* Each session's picture is released on its own (decision 76, item 4), and the lead is told
-       plainly which one went: "This shares the team's picture of session 2 with everyone in the
-       check-in." */
-    return { groundId, releasedAt: (released as any)?.releasedAt ?? null, ...whatWasReleased(released as any) };
+    return this.reports.askToShare(groundId, userId, organizationId, { sessionNumber: body?.sessionNumber });
+  }
+
+  /** Whether a check-in's report is being shared, is shared, or could not be, for whoever may share it (a-share-is-a-job.ts). */
+  @Get('share')
+  @ApiOperation({ summary: "Whether a check-in's report is being shared, shared or failed" })
+  async share(
+    @Param('groundId') groundId: string,
+    @CurrentUser('id') userId: string,
+    @CurrentUser('organizationId') organizationId: string,
+    @Query('session') session?: string,
+  ) {
+    return this.reports.theShareOf(groundId, userId, organizationId, session ? Number(session) : undefined);
   }
 
   /**
@@ -187,6 +188,7 @@ export class ReportsController {
    * release the report to everyone at the end." Whoever runs the check-in presses it: the report is
    * synthesised and released if it is not yet, and everybody who answered and asked for it gets the
    * link to this round's report, once. Pressing it again sends to anyone who answered since.
+   * It answers at once and the server finishes it; `GET report/share` says how it is going.
    */
   @Post('send-to-everyone')
   @ApiOperation({ summary: 'Send this round\'s report to everyone who answered and asked for it, named or anonymised' })
@@ -196,9 +198,10 @@ export class ReportsController {
     @CurrentUser('organizationId') organizationId: string,
     /* The organiser's answer, not the product's. Absent means named, which is what it did before
        this choice existed - a silent change to anonymised would be the product deciding. */
-    @Body() body: { as?: string },
+    /* And the check-in whose report they pressed it on. A page that shares the newest one, whichever that is, names none. */
+    @Body() body: { as?: string; sessionNumber?: number },
   ) {
-    return this.reports.sendToEveryone(groundId, userId, organizationId, body?.as === 'ANONYMOUS' ? 'ANONYMOUS' : 'NAMED');
+    return this.reports.askToShare(groundId, userId, organizationId, { as: body?.as === 'ANONYMOUS' ? 'ANONYMOUS' : 'NAMED', sessionNumber: body?.sessionNumber });
   }
 
   @Post('activate')

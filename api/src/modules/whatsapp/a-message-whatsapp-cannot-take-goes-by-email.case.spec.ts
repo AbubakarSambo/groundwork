@@ -75,6 +75,13 @@ describe('a message WhatsApp cannot take goes by email instead (point 2)', () =>
     }]);
   });
 
+  it('a message that opens with a greeting goes by email under the subject its writer gave it, never "Hi Fatima" (the 21 December demo run, F1.5)', async () => {
+    const { wa, mails } = aSender({ approved: [] });
+    const line = 'Hi Fatima. Patience changed when "Federal requests" asks. It will now ask at 10am instead of 8am, from its next check-in.';
+    await wa.sendFor('org-muchemi', '+254700400002', line, { kind: 'carried', subject: '"Federal requests" now asks at another time', oneMessageKey: 'move-1' });
+    expect(mails.map((m) => [m.subject, m.text])).toEqual([['"Federal requests" now asks at another time', line]]);
+  });
+
   it('one email for one message: the report and its retry are one, and the thank-you is said once', async () => {
     const { wa, mails } = aSender({ approved: [] });
     await wa.sendFor('org-muchemi', '+254700400002', 'Your report for Fee notes is ready. Two things are agreed. Open Groundwork to read it.', { checkInId: 'ci-brian', kind: 'report' });
@@ -151,6 +158,21 @@ describe('the four templates of 19 October, each only once it is listed (point 1
     await after.wa.sendFor('org-drop', '+254700300003', said.text, { checkInId: 'ci-mercy', kind: said.kind, params: said.params });
     expect(sent().template.name).toBe('groundwork_checkin_open_v2');
     expect(read(sent(), THE_FOUR_OF_19_OCTOBER.checkInOpen)).toBe('Hi Mercy, your check-in for Sales team, Q4 is open. It takes about ten minutes, and you can answer right here. Reply START to begin.');
+  });
+
+  /* The 19 December demo run, F2.1 and F2.5: the officer whose reply was due read "Reply START to begin" instead of the question. */
+  it('an opening that carries its own first question asks it outside the 24 hours too, in the approved first contact, never "Reply START"', async () => {
+    const said = theCheckInIsOpen({ firstName: 'Mercy', label: 'Sales team, Q4' });
+    const question = 'Mercy, the reply on the quote for Tuskys Westgate was due today. Is there any news?';
+    const { wa } = aSender({ approved: THE_NAMES_TO_SUBMIT });
+    await wa.sendFor('org-drop', '+254700300003', question, { checkInId: 'ci-mercy', kind: said.kind, params: said.params, paramsFor: { groundwork_first_contact: [question] } });
+    expect(sent().template.name).toBe('groundwork_first_contact');
+    expect(read(sent(), TEMPLATES['first-contact'])).toMatch(/^This is Ask .+\. Mercy, the reply on the quote for Tuskys Westgate was due today\. Is there any news\? Not you\? Reply STOP\.$/);
+    expect(read(sent(), TEMPLATES['first-contact'])).not.toMatch(/START/);
+    /* Where the first contact is not approved, the opening goes as checkin_open, as before. */
+    expect(theTemplateToUse('checkin-open', ['checkin_open'], { params: said.params, paramsFor: { groundwork_first_contact: [question] }, organisation: 'Drop Access' })?.template.name).toBe('checkin_open');
+    /* And with no question of its own, it is checkin_open. */
+    expect(theTemplateToUse('checkin-open', THE_NAMES_TO_SUBMIT, { params: said.params, organisation: 'Drop Access' })?.template.name).toBe('checkin_open');
   });
 
   it("Brian's thank-you goes as groundwork_checkin_thanks once it is listed, and then nothing goes by email", async () => {

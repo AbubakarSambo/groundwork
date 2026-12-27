@@ -182,9 +182,17 @@ export function draftThePicture(i: PictureInput): Drafted[] {
     });
   }
   if (i.blockers.length && !i.oneTime) {
-    const byKind = new Map<string, typeof i.blockers>();
-    for (const b of i.blockers) byKind.set(b.kind ?? '', [...(byKind.get(b.kind ?? '') ?? []), b]);
-    for (const [kind, bs] of byKind) {
+    /*
+     * ONE SENTENCE FOR EACH KIND AND EACH PERSON WAITED ON, read from each wait's own row (fix plan 16, V2: D-02-R16-05). D2U2's report said
+     * "Hamid Qureshi, Faith Wanjiru and Otieno Barasa are waiting on you for 3 things, starting with the electrical check on reefer unit 14",
+     * while that wait is on the electrician: the waits of one kind were said as one, with every holder in the sentence put on all of them.
+     */
+    const byKind = new Map<string, { kind: string; bs: typeof i.blockers }>();
+    for (const b of i.blockers) {
+      const key = `${b.kind ?? ''}|${b.onIsPerson ? b.on ?? '' : ''}`;
+      byKind.set(key, { kind: b.kind ?? '', bs: [...(byKind.get(key)?.bs ?? []), b] });
+    }
+    for (const [key, { kind, bs }] of byKind) {
       /* Five asks read out in one breath ("the rota, a clear list of what is mine, to be paid for
          the nights, a reply and...") is a list wearing a sentence. Past two, count them and name
          the first; the rows themselves sit in What people said. */
@@ -234,7 +242,7 @@ export function draftThePicture(i: PictureInput): Drafted[] {
       const head = `${whoSaid} ${who.length > 1 || subjectIsYou ? 'are' : 'is'} waiting${on.length ? ` on ${andList(on.map(mid))}` : ''} for ${items}${escalated ? `, ${escalated === bs.length ? (who.length > 1 || subjectIsYou ? 'and have escalated it' : 'and has escalated it') : `and ${escalated} of ${bs.length} has been escalated`}` : ', with no escalation on record'}.`;
       const tail = kind ? ` ${WHAT_IT_MEANS[kind as Kind]} ${WHO_CAN_MOVE_IT[kind as Kind]}` : '';
       out.push({
-        key: `block-${kind || 'unkinded'}`,
+        key: `block-${key || 'unkinded'}`,
         text: head + tail,
         /* Only the things somebody actually named are held through the rewrite. "something they
            have not named" is the product's own phrasing and does not need protecting. */

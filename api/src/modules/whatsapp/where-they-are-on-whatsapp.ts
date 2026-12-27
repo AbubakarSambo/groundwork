@@ -15,7 +15,8 @@ export const WHERE_ON_WHATSAPP_SAYS: Record<WhereOnWhatsApp, string> = {
   'no-number': 'No WhatsApp number yet.',
   'not-connected': 'Not connected yet. Nothing has been sent to this number.',
   waiting: 'They have not written on WhatsApp yet.',
-  connected: 'Connected. They have written to Groundwork from this number.',
+  /* Read by the lead on People and setup: what the person did, with nobody else named (the 21 December demo run, F2.9). */
+  connected: 'Connected. They have written from this number.',
 };
 
 export async function whereTheyAreOnWhatsApp(prisma: any, phone: string | null | undefined): Promise<WhereOnWhatsApp> {

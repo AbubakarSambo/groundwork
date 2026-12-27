@@ -63,7 +63,13 @@ function andList(names: string[]): string {
  * Plan round 32: the law firm lead named three people, then gave their emails in the chat, and the panel went on saying "Add their
  * emails here when you have them", because a name already on a line was never written again.
  */
-export function withTheNamedAdded(now: string, prefilled: string[]): string {
+/*
+ * AND WITHOUT WHOEVER THE SETUP NO LONGER HOLDS (20-day run, D-153). Kwabena said "Not Adwoa, put Kojo instead": the setup's reading took
+ * Adwoa off and the say-back read four people, while the box, which only ever added, kept her line and the panel listed five. The reading
+ * is the one owner of who is in it, so a person it named before and has now dropped leaves the box too. `noLongerNamed` is only ever
+ * people the reading itself named; somebody the lead typed in the box and never named in the chat is the lead's, and stays.
+ */
+export function withTheNamedAdded(now: string, prefilled: string[], noLongerNamed: string[] = []): string {
   /*
    * WHO A LINE IS ABOUT IS THE NAME ON IT, WHETHER IT WAS TYPED "Ruth, ruth@x.com" OR "Ruth Njeri ruth@x.com +254 700 000 000", AND "Ruth" IS "Ruth Njeri"
    * (fix plan 16 November, group 3). It was the text before the first comma, so a line typed with spaces was never found, and the conversation's bare
@@ -74,7 +80,8 @@ export function withTheNamedAdded(now: string, prefilled: string[]): string {
   /* Word by word, not part by part: the conversation's "Catherine" is in "Catherine Mwangi, catherine@x.com, +254 711 000 001" (an evaluation lead,
      23 November 2026: she gave the three emails in the chat and nobody was invited, because "catherine" was compared with "catherine mwangi"). */
   const tokensOf = (l: string) => l.split(/[\s,]+/).map((x) => x.trim().toLowerCase()).filter(Boolean)
-  const lines = now.split('\n').map((l) => l.trim()).filter(Boolean)
+  const gone = noLongerNamed.map((n) => words(n))
+  const lines = now.split('\n').map((l) => l.trim()).filter(Boolean).filter((l) => !gone.some((g) => sameName(g, words(l))))
   const kept = lines.map((l) => {
     const fuller = prefilled.find((p) => sameName(words(p), words(l)))
     return fuller && tokensOf(l).every((x) => tokensOf(fuller).includes(x)) ? fuller : l
@@ -262,7 +269,7 @@ export function TheTeamBox({ prefilled, onAdd, adding, heading, text: textGiven,
               onMouseDown={(e) => { e.preventDefault(); void pick(p) }}
               style={{ padding: '8px 12px', cursor: 'pointer', borderTop: i ? '1px solid var(--gw-border)' : 'none', background: i === active ? 'var(--gw-bg)' : 'white' }}
             >
-              <span style={{ display: 'block', fontSize: 13, fontWeight: 700, color: 'var(--gw-text)' }}>{p.name}</span>
+              <span style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--gw-text)' }}>{p.name}</span>
               {roleAndTeam(p) && <span style={{ display: 'block', fontSize: 12, color: 'var(--gw-muted)' }}>{roleAndTeam(p)}</span>}
             </li>
           ))}

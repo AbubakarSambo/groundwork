@@ -68,13 +68,14 @@ export class DocumentsController {
     @Param('groundId') groundId: string,
     @UploadedFile() file: Express.Multer.File,
     @CurrentUser('id') userId: string,
-    @Body() body: { consentConfirmed?: string | boolean; uploaderNote?: string; fromTheCheckIn?: string | boolean },
+    @Body() body: { consentConfirmed?: string | boolean; uploaderNote?: string; checkInId?: string },
   ) {
     /* Multipart, so it arrives as the string "true" rather than a boolean. */
     const confirmed = body?.consentConfirmed === true || body?.consentConfirmed === 'true';
-    /* Release 1B: added in the person's own check-in, so it may be filed as evidence on its item (proof-filed-on-its-item.ts). */
-    const fromTheCheckIn = body?.fromTheCheckIn === true || body?.fromTheCheckIn === 'true';
-    return this.docs.upload(groundId, userId, file, confirmed, body?.uploaderNote, fromTheCheckIn ? { fromTheCheckIn: true } : {});
+    /* Added in the person's own check-in: filed as evidence on its item (Release 1B, proof-filed-on-its-item.ts), and answered there by the
+       server, with their note kept as what they said (the 21 December demo run, F1.9). */
+    const checkInId = typeof body?.checkInId === 'string' && body.checkInId.trim() ? body.checkInId.trim() : undefined;
+    return this.docs.upload(groundId, userId, file, confirmed, body?.uploaderNote, checkInId ? { checkInId } : {});
   }
 
   @Get()

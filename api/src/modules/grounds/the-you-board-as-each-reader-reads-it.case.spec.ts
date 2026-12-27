@@ -60,16 +60,18 @@ const rows = {
     { id: 'k-m3', groundId: 'g-sales', participantId: 'p-miriam', text: 'Something she dropped', whenSaid: null, status: 'DROPPED', createdAt: ago(6) },
     { id: 'k-b1', groundId: 'g-sales', participantId: 'p-brian', text: 'BRIAN-SAID: Hand over the records', whenSaid: null, status: 'UNKNOWN', createdAt: ago(3) },
     { id: 'k-none', groundId: 'g-sales', participantId: null, text: 'NOBODY-OWNS-THIS', whenSaid: null, status: 'UNKNOWN', createdAt: ago(3) },
+    /* Wairimu's promise, made from her line r-w1 and tied to it by its id (fix round 28, BB): the promise is what every page reads. */
+    { id: 'k-w1', groundId: 'g-sales', participantId: 'p-wairimu', recordEntryId: 'r-w1', text: 'I will call the Naivas buyer about the Westlands listing.', whenSaid: null, status: 'UNKNOWN', createdAt: ago(8) },
   ],
   /*
    * The record's own commitment lines, which the board shows under each name in "Who owns what" (bug 50, release test of 21 November).
-   * Wairimu's promise is kept only here; Miriam's is the same as a stored promise; one of Wairimu's she disputed.
+   * A line is never read as a promise (fix round 28, BB): Wairimu's promise is the one made from r-w1; one of her lines she disputed.
    */
   recordEntry: [
-    { id: 'r-w1', participantId: 'p-wairimu', type: 'COMMITMENT', text: 'I will call the Naivas buyer about the Westlands listing.', disputedAt: null, createdAt: ago(8), participant: { groundId: 'g-sales' } },
-    { id: 'r-w2', participantId: 'p-wairimu', type: 'COMMITMENT', text: 'WAIRIMU-DISPUTED: a line she said was not hers.', disputedAt: ago(1), createdAt: ago(8), participant: { groundId: 'g-sales' } },
-    { id: 'r-m1', participantId: 'p-miriam', type: 'COMMITMENT', text: 'Visit Westgate Deli', disputedAt: null, createdAt: ago(0), participant: { groundId: 'g-sales' } },
-    { id: 'r-b1', participantId: 'p-brian', type: 'COMMITMENT', text: 'BRIAN-LINE: Hand over the records', disputedAt: null, createdAt: ago(3), participant: { groundId: 'g-sales' } },
+    { id: 'r-w1', participantId: 'p-wairimu', type: 'COMMITMENT', text: 'I will call the Naivas buyer about the Westlands listing.', disputedAt: null, replacedAt: null, createdAt: ago(8), participant: { groundId: 'g-sales' } },
+    { id: 'r-w2', participantId: 'p-wairimu', type: 'COMMITMENT', text: 'WAIRIMU-DISPUTED: a line she said was not hers.', disputedAt: ago(1), replacedAt: null, createdAt: ago(8), participant: { groundId: 'g-sales' } },
+    { id: 'r-m1', participantId: 'p-miriam', type: 'COMMITMENT', text: 'Visit Westgate Deli', disputedAt: null, replacedAt: null, createdAt: ago(0), participant: { groundId: 'g-sales' } },
+    { id: 'r-b1', participantId: 'p-brian', type: 'COMMITMENT', text: 'BRIAN-LINE: Hand over the records', disputedAt: null, replacedAt: null, createdAt: ago(3), participant: { groundId: 'g-sales' } },
   ],
   coachingState: [
     { participantId: 'p-miriam', currentStep: 'Ask Westgate what would get the deposit paid this week.', updatedAt: ago(1) },
@@ -116,6 +118,8 @@ function setup(patternRows: any[] = []) {
     todo: table('todo'),
     groundDependency: table('groundDependency'),
     patternDetection: { ...table('patternDetection'), updateMany: jest.fn(async () => ({ count: 0 })) },
+    /* Each finished check-in has its report written, so "Your report ... Read it" is listed (D-255A). */
+    checkIn: { findMany: jest.fn(async ({ where }: any) => ((sales as any).checkIns as any[]).filter((c) => (where?.id?.in ?? []).includes(c.id)).map((c) => ({ ...c, sessionReport: { summary: 'What they said, read back.' } }))) },
   };
   const grounds: any = {
     list: jest.fn(async (_org: string, userId: string, _email: string, role: string) =>
@@ -378,5 +382,14 @@ describe('a check-in answered and then corrected is one check-in finished on the
     expect(theSessionsDoneBy(rows, 'p-joel')).toBe(1);
     const src = require('fs').readFileSync(__dirname + '/your-board.ts', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     expect(src).toContain('sessionsLine(doneCount)');
+  });
+});
+
+describe('an aim that ends with whose it is is said to its holder as "for you" (D-324W)', () => {
+  it('Kito reads "Freezers sold a week should reach 8 for you."', () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { aboutTheReaderAsYou } = require('./your-board');
+    expect(aboutTheReaderAsYou('Freezers sold a week should reach 8 for Kito Dube.', ['Kito'])).toBe('Freezers sold a week should reach 8 for you.');
+    expect(aboutTheReaderAsYou('Freezers sold a week should reach 8 for Lerato Nkosi.', ['Kito'])).toBe('Freezers sold a week should reach 8 for Lerato Nkosi.');
   });
 });

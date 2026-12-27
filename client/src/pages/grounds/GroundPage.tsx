@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useParams } from 'react-router-dom'
+import { Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { groundsApi } from '@/api/grounds'
 import { useAuthStore } from '@/stores/auth'
@@ -35,6 +35,7 @@ import { rememberOpened } from '@/components/gw/recently-opened-check-ins'
 export function GroundPage() {
   const { id } = useParams<{ id: string }>()
   const user = useAuthStore(s => s.user)
+  const [searchParams] = useSearchParams()
 
   /* The sidebar's "recently opened" fallback (HAFSAH'S FAULT 4): remembered here, the one place
      every way into a check-in - the rail, "Jump to", the People page, a link in Today - lands. */
@@ -48,6 +49,9 @@ export function GroundPage() {
     enabled: !!id,
     retry: false,
   })
+
+  /* The board is its own address, not a tab of this page, so ?tab=board is sent there and never lands on the Check-in tab (D-310A). */
+  if (id && searchParams.get('tab') === 'board') return <Navigate to={`/grounds/${id}/board`} replace />
 
   /**
    * While it loads, render the lead's page. It draws its own loading and not-found states, which is

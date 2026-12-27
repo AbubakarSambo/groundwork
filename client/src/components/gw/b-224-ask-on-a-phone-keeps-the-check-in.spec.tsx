@@ -22,7 +22,7 @@ import { useAskStore } from '@/stores/ask'
  * name of its own, not `?about=`, which already means something else to that page (B-210's
  * first-insight link, which also asks its own canned question).
  */
-vi.mock('@/lib/a-phone-is-not-a-narrow-desktop', () => ({ useIsAPhone: () => true, A_PHONE_ENDS_AT: 640 }))
+vi.mock('@/lib/a-phone-is-not-a-narrow-desktop', () => ({ useIsAPhone: () => true, A_PHONE_ENDS_AT: 640, THE_SIDEBAR_FOLDS_BELOW: 1024, aNarrowWindow: () => false }))
 
 const USER = { id: 'u1', email: 'aisha@x.test', firstName: 'Aisha', role: 'MEMBER', organizationName: 'Mawe' }
 

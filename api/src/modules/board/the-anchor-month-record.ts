@@ -1,9 +1,11 @@
+import { thePromisesNow } from './where-each-thing-stands-now';
+import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from '../grounds/the-sessions-done';
 import { CheckInStatus } from '@prisma/client';
 import { owesThisSession } from '../grounds/the-lead-checks-in-when-they-choose';
 import { theFirstNameOfAParticipant } from '../reports/a-title-is-not-a-first-name';
-import { isNotLetInYet } from '../grounds/who-an-admin-did-not-let-in';
-import { theSameWaitInOtherWords } from './reads';
+import { isNotLetInYet, withWhoIsNotLetInMarked } from '../grounds/who-an-admin-did-not-let-in';
 import { inOurVoice } from '../reports/what-the-record-shows-over-time';
+import { aWaitIsStillWaitedFor } from '../account/a-wait-is-open';
 
 /**
  * WHAT THE RECORD HOLDS OF ONE ANCHOR CHECK-IN'S MONTH (request 149). Counts, and the names of who is waiting
@@ -50,9 +52,9 @@ const THE_ANCHOR_OFFERS = { anchor_pair_check_in: 'pair', anchor_project_check_i
 
 export async function readTheMonthRecord(prisma: any, groundId: string, openRound: number): Promise<TheMonthRecord> {
   const [people, finished, commitments, handoffs, offers, ground] = await Promise.all([
-    prisma.groundParticipant.findMany({ where: { groundId }, select: { id: true, userId: true, managingOnly: true, partyType: true, nameGiven: true, createdAt: true, user: { select: { firstName: true, lastName: true, awaitingOrgApproval: true } } } }),
-    prisma.checkIn.findMany({ where: { groundId, status: CheckInStatus.COMPLETED }, select: { participantId: true, sessionNumber: true, isSetup: true, status: true } }),
-    prisma.groundCommitment.findMany({ where: { groundId }, select: { participantId: true, status: true, text: true, source: true, explicit: true, settledAt: true, settledBy: true, updatedAt: true, statedInSession: true } }),
+    prisma.groundParticipant.findMany({ where: { groundId }, select: { id: true, userId: true, managingOnly: true, partyType: true, nameGiven: true, createdAt: true, user: { select: { firstName: true, lastName: true } } } }).then((rows: any[]) => withWhoIsNotLetInMarked(prisma, rows ?? [])),
+    prisma.checkIn.findMany({ where: { groundId, status: CheckInStatus.COMPLETED }, select: { participantId: true, sessionNumber: true, ...THE_FIELDS_A_SESSION_IS_TOLD_BY, status: true } }),
+    thePromisesNow(prisma, { groundId }, { select: { participantId: true, status: true, text: true, source: true, explicit: true, settledAt: true, settledBy: true, updatedAt: true, statedInSession: true } }),
     prisma.groundDependency.findMany({ where: { groundId }, select: { fromParticipantId: true, onParticipantId: true, onLabel: true, what: true, status: true } }),
     prisma.recommendation.findMany({ where: { subjectExternalId: `check-in:${groundId}`, kind: { in: Object.keys(THE_ANCHOR_OFFERS) }, state: { in: ['PROPOSED', 'ACCEPTED'] } }, select: { kind: true } }),
     prisma.ground.findUnique({ where: { id: groundId }, select: { startsAt: true, createdAt: true, initiatorId: true } }),
@@ -72,9 +74,8 @@ export async function readTheMonthRecord(prisma: any, groundId: string, openRoun
     return p ? theFirstNameOfAParticipant(p) ?? null : null;
   };
   const mine = (commitments as any[]).filter((c) => c.participantId && ids.has(c.participantId));
-  /* The same wait said twice in different words is listed once (found on "What's still stuck"). */
-  const stillOpen = (handoffs as any[]).filter((d) => d.status !== 'CLEARED');
-  const open: any[] = stillOpen.reduce((kept: any[], d: any) => (kept.some((k) => theSameWaitInOtherWords(k, d)) ? kept : [...kept, d]), []);
+  /* Each open wait once: one row per thing is the writer's (U2). */
+  const open: any[] = (handoffs as any[]).filter((d) => aWaitIsStillWaitedFor(d));
   const startedOn = (ground?.startsAt ?? ground?.createdAt ?? (people as any[]).map((p) => p.createdAt).filter(Boolean).sort((a: Date, b: Date) => a.getTime() - b.getTime())[0] ?? null) as Date | null;
   const byKind = { pair: 0, project: 0, aim: 0 };
   for (const o of offers as any[]) byKind[THE_ANCHOR_OFFERS[o.kind as keyof typeof THE_ANCHOR_OFFERS]]++;
@@ -90,7 +91,7 @@ export async function readTheMonthRecord(prisma: any, groundId: string, openRoun
     /* The month record is read by the lead alone (the month board, the end of the month, the weekly insight), so a wait on her is
        a wait on "you", never on her own name (release check, 9 October: "Lerato is waiting on Baraka for labels" said to Baraka). */
     waiting: open.map((d) => ({ from: firstName(d.fromParticipantId) ?? 'Someone', on: d.onParticipantId ? (theLeadsRow && d.onParticipantId === theLeadsRow ? 'you' : firstName(d.onParticipantId)) : (d.onLabel ?? null), what: d.what ?? null })),
-    handoffsCleared: (handoffs as any[]).length - stillOpen.length,
+    handoffsCleared: (handoffs as any[]).length - open.length,
     offers: byKind,
     startedOn,
     ideas: ideaRows.filter((i) => i.kind === 'idea').map((i) => ({ id: i.id, name: i.name, ownerParticipantId: i.ownerParticipantId ?? null, raisedBy: firstName(i.ownerParticipantId ?? null) })),

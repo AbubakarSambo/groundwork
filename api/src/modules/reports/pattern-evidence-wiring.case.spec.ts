@@ -1,4 +1,5 @@
 import { ReportsService } from './reports.service';
+import { aModelWhoseCheckFindsNothing } from '../account/the-writers-check.stand-in';
 
 /**
  * Pattern-evidence-into-report wiring tripwire (GW-PATTERN-WIRE-B).
@@ -107,7 +108,7 @@ function makeService(overrides: {
   /* The judgement announces itself in its own first line; synthesis is everything else. */
   const isTheJudgement = (p: string) => p.includes('You are writing the judgement over a check-in');
 
-  const service = new ReportsService(prisma, prompts, anthropic, {} as any, {} as any, {} as any, {} as any, { tell: async () => [] } as any);
+  const service = new ReportsService(prisma, prompts, aModelWhoseCheckFindsNothing(anthropic), {} as any, {} as any, {} as any, {} as any, { tell: async () => [] } as any);
   return {
     service,
     getCorpus: () => (everyCall.find((c) => !isTheJudgement(c.systemPrompt))?.corpus ?? capturedCorpus),

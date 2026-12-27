@@ -1,3 +1,4 @@
+import { theRoundOn, theAccountsGiven } from '../grounds/this-sessions-count';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
 import { theCollectionsStallRuleIn } from '../grounds/collect-whats-owed';
 import { theCollectionsTypeFor } from '../board/the-collections-record';
@@ -43,9 +44,8 @@ async function theInput(prisma: any, groundId: string, reader: { runsIt: boolean
     isTheLead: p.partyType === 'INITIATOR' || (!!ground.initiatorId && p.userId === ground.initiatorId),
   }));
   const whose = [...new Set(rows.map((r) => r.ownerParticipantId).filter(Boolean) as string[])];
-  const done = whose.length ? (((await Promise.resolve(prisma?.checkIn?.findMany?.({
-    where: { groundId, status: 'COMPLETED', isSetup: false, participantId: { in: whose } }, select: { participantId: true, completedAt: true },
-  })).catch(() => [])) ?? []) as any[]) : [];
+  /* Each owner's accounts given, from the one count of the round (R4): a set-up, a decline or a quiet close is not a check-in. */
+  const done = theAccountsGiven(await theRoundOn(prisma, groundId).catch(() => null)).filter((c) => whose.includes(c.participantId));
   const lastCheckIn: Record<string, Date | null> = {};
   for (const c of done) { const at = c.completedAt ? new Date(c.completedAt) : null; if (at && (!lastCheckIn[c.participantId] || at > (lastCheckIn[c.participantId] as Date))) lastCheckIn[c.participantId] = at; }
   const ways = ((await Promise.resolve(prisma?.groundContextItem?.findMany?.({ where: { groundId, kind: 'WAY_OF_WORKING' }, select: { text: true, kind: true, closedAt: true } })).catch(() => [])) ?? []) as any[];
@@ -67,10 +67,9 @@ export async function withTheCollectionsReadings<T>(prisma: any, groundId: strin
   const reader = { runsIt, participantId: me?.id ?? null };
   const it = await theInput(prisma, groundId, reader, now);
   if (!it) return served;
-  const theSession = ((await Promise.resolve(prisma?.checkIn?.findMany?.({
-    where: { groundId, sessionNumber, isSetup: false }, select: { id: true, participantId: true, status: true, completedAt: true },
-  })).catch(() => [])) ?? []) as any[];
-  const done = theSession.filter((c) => c.status === 'COMPLETED' && c.completedAt);
+  /* This round, from the one count (R4), in the team's numbering: who gave an account in it, and who it counts. */
+  const round = await theRoundOn(prisma, groundId).catch(() => null);
+  const done = theAccountsGiven(round).filter((c) => c.sessionNumber === sessionNumber && c.completedAt);
   const ids = new Set(done.map((c) => c.id));
   const lines = ((await Promise.resolve(prisma?.recordEntry?.findMany?.({
     where: { participant: { groundId }, disputedAt: null }, select: { participantId: true, checkInId: true, text: true, createdAt: true, anchoredDocumentId: true },
@@ -81,7 +80,7 @@ export async function withTheCollectionsReadings<T>(prisma: any, groundId: strin
     /* A person reads only their own lines; whoever runs it reads everybody's in this check-in. */
     lines: lines.filter((l) => l.checkInId && ids.has(l.checkInId) && (runsIt || l.participantId === me?.id))
       .map((l) => ({ participantId: l.participantId, checkInId: l.checkInId, text: String(l.text ?? '').replace(/\[[^\]]*\]/g, '').trim(), createdAt: l.createdAt, documented: !!l.anchoredDocumentId })),
-    due: new Set(theSession.map((c) => c.participantId)).size,
+    due: round?.bySession[sessionNumber]?.onTheCheckIn.length ?? 0,
   };
   const input = { ...it.base, session };
   return runsIt

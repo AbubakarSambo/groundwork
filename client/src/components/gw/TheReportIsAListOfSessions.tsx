@@ -1,4 +1,5 @@
-import { useNavigate } from 'react-router-dom'
+import { TheRing } from '@/components/gw/ui/ThingsToDo'
+import type { ReactNode } from 'react'
 import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
 import { Tag } from './kit'
 import { atTheStart } from '@/lib/a-colleague'
@@ -55,6 +56,8 @@ export interface SessionRow {
   /** The day this session is scheduled to open, for a round nobody has started - "opens on 6
       Oct", never shown once `opened` is known. */
   opensOn?: string | null
+  /** Whether a team report has been written to share; absent reads as written (D-313A). */
+  written?: boolean
 }
 
 export const EVERY_SESSION = {
@@ -77,6 +80,36 @@ export function checkedIn(answered: number | null, total: number | null): string
   return `${answered} of ${total} checked in`
 }
 
+/**
+ * A SESSION THAT HAS NOT OPENED SAYS SO, IN THE SERVER'S OWN SENTENCE (D-149, D-157). Before an admin accepted the check-in the Reports
+ * row read "Check-in 1, 12 Jan" and "0 of 2 checked in", while the board's pill said it had not opened. A session with no day it opened
+ * reads the board's line for it (`phaseSpine.sessions[].says`, whatEachSessionSays), never a count of people nobody has asked yet.
+ */
+export type ASessionLine = { n?: number; says?: string; openedOn?: string | null; closedOn?: string | null; state?: string }
+
+/**
+ * THE DAY A FINISHED CHECK-IN'S ROW SAYS IS THE DAY IT FINISHED (X2, D-02-R18-05): D2U2's row read "Check-in 1, 16 Jan" (the day it opened)
+ * beside the board's "Check-in 1 finished on 18 January". A finished round reads its close from the board's one line (whatEachSessionSays'
+ * closedOn), and a round still open the day it opened.
+ */
+export function theDayARowSays(r: Pick<SessionRow, 'opened'>, line?: ASessionLine | null): string | null {
+  return line?.closedOn ?? r.opened ?? null
+}
+
+/** The server's sentence for a session that has not opened, or null once it has. The board's row and the admin's list both read it. */
+export function notOpenedYet(line?: ASessionLine | null): string | null {
+  return line?.says?.trim() && !line.openedOn && line.state !== 'done' ? line.says.trim() : null
+}
+
+export function whatASessionRowSays(r: SessionRow, line?: ASessionLine | null): { title: string; detail: string | null } {
+  const says = notOpenedYet(line)
+  if (says) return { title: `Check-in ${r.sessionNumber}`, detail: says }
+  return {
+    title: `Check-in ${r.sessionNumber}${theDayARowSays(r, line) ? `, ${whenItWas(theDayARowSays(r, line)!, 'dayAndMonth')}` : r.opensOn ? `, opens on ${whenItWas(r.opensOn, 'dayAndMonth')}` : ''}`,
+    detail: checkedIn(r.answered, r.total),
+  }
+}
+
 /** "Omar has not checked in yet." Names, never a count alone, because the lead needs to know who. */
 export function stillToCheckIn(given: string[]): string {
   if (given.length === 0) return ''
@@ -95,8 +128,11 @@ export function TheReportIsAListOfSessions({
   onOpenBoard,
   onOpenSession,
   onOpenWeek,
+  lines = [],
 }: {
   rows: SessionRow[]
+  /** The board's own line for each session (`phaseSpine.sessions`), so this list and the board cannot disagree. */
+  lines?: ASessionLine[]
   boardRenders: boolean
   onOpenBoard: () => void
   /** Opening a session with no check-in of your own on it - the lead's view of a round. */
@@ -110,82 +146,43 @@ export function TheReportIsAListOfSessions({
    */
   onOpenWeek?: () => void
 }) {
-  const navigate = useNavigate()
 
   return (
-    <section aria-labelledby="every-session">
-      <h2 id="every-session" style={{ fontSize: 17, fontWeight: 700, margin: '0 0 4px', color: 'var(--gw-text)' }}>{EVERY_SESSION.heading}</h2>
-
-      {boardRenders && (
-        <button
-          onClick={onOpenBoard}
-          style={{
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%',
-            background: 'white', color: 'var(--gw-text)', border: '1px solid var(--gw-border)',
-            borderRadius: 10, padding: '14px 16px', marginBottom: 12, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left',
-          }}
-        >
-          <span>
-            <span style={{ display: 'block', fontSize: 15, fontWeight: 700 }}>{EVERY_SESSION.board}</span>
-            <span style={{ display: 'block', fontSize: 13, color: 'var(--gw-sub)', marginTop: 2 }}>{EVERY_SESSION.boardSub}</span>
-          </span>
-          <span aria-hidden style={{ fontSize: 14, color: 'var(--gw-navy)' }}>&rarr;</span>
-        </button>
-      )}
-
-      {onOpenWeek && (
-        <button
-          onClick={onOpenWeek}
-          style={{
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%',
-            background: 'white', color: 'var(--gw-text)', border: '1px solid var(--gw-border)',
-            borderRadius: 10, padding: '14px 16px', marginBottom: 12, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left',
-          }}
-        >
-          <span>
-            <span style={{ display: 'block', fontSize: 15, fontWeight: 700 }}>This week</span>
-            <span style={{ display: 'block', fontSize: 13, color: 'var(--gw-sub)', marginTop: 2 }}>What kept happening for three check-ins in a row or more</span>
-          </span>
-          <span aria-hidden style={{ fontSize: 14, color: 'var(--gw-navy)' }}>&rarr;</span>
-        </button>
-      )}
-
-      {rows.length === 0 ? (
-        <div style={{ border: '1px solid var(--gw-border)', borderRadius: 10, padding: 20, fontSize: 14, color: 'var(--gw-sub)', lineHeight: '22px' }}>
-          {EVERY_SESSION.nothingYet}
-        </div>
-      ) : (
-        <div style={{ border: '1px solid var(--gw-border)', borderRadius: 10, overflow: 'hidden' }}>
-          {rows.map((r, i) => (
-            <button
-              key={r.sessionNumber}
-              onClick={() => (r.myCheckInId ? navigate(`/checkin/${r.myCheckInId}/report`) : onOpenSession(r.sessionNumber))}
-              style={{
-                display: 'flex', width: '100%', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap',
-                gap: '6px 14px', padding: '13px 16px', background: 'white', border: 'none',
-                borderTop: i > 0 ? '1px solid var(--gw-border)' : undefined,
-                cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left',
-              }}
-            >
-              <span style={{ minWidth: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '2px 16px' }}>
-                <span style={{ fontSize: 15, fontWeight: 700 }}>Check-in {r.sessionNumber}</span>
-                {r.opened
-                  ? <span style={{ fontSize: 14, color: 'var(--gw-sub)' }}>{sessionDay(r.opened)}</span>
-                  : r.opensOn && <span style={{ fontSize: 14, color: 'var(--gw-sub)' }}>opens on {sessionDay(r.opensOn)}</span>}
-                {checkedIn(r.answered, r.total) && (
-                  <span style={{ fontSize: 14, color: 'var(--gw-sub)' }}>{checkedIn(r.answered, r.total)}</span>
-                )}
-                {!r.closed && r.waitingOn.length > 0 && (
-                  <span style={{ flexBasis: '100%', fontSize: 13, color: 'var(--gw-sub)' }}>{stillToCheckIn(r.waitingOn)}</span>
-                )}
-              </span>
-              <span style={{ whiteSpace: 'nowrap' }}>
-                <Tag tone={r.shared ? 'proven' : 'attention'}>{r.shared ? EVERY_SESSION.shared : EVERY_SESSION.notShared}</Tag>
-              </span>
-            </button>
-          ))}
+    <section aria-labelledby="every-session" className="ds-section">
+      <h2 id="every-session" className="ds-text-section">{EVERY_SESSION.heading}</h2>
+      {(boardRenders || onOpenWeek) && (
+        <div className="nl-ors">
+          {boardRenders && (<AWayIn name={EVERY_SESSION.board} sub={EVERY_SESSION.boardSub} onClick={onOpenBoard} />)}
+          {onOpenWeek && <AWayIn name="This week" sub="What keeps happening, check-in after check-in" onClick={onOpenWeek} />}
         </div>
       )}
+      <div className="nl-ors nl-sessions">
+        {rows.length === 0 ? <p className="nl-nothing">{EVERY_SESSION.nothingYet}</p> : rows.map((r) => {
+          const line = lines.find((l) => l.n === r.sessionNumber), says = notOpenedYet(line), day = theDayARowSays(r, line)
+          const when = says ?? (day ? sessionDay(day) : r.opensOn ? `opens on ${sessionDay(r.opensOn)}` : null), count = says ? null : checkedIn(r.answered, r.total)
+          return (
+            /* The Report tab is the team's reports, one row a check-in, so a row opens that check-in's report (retest 22, D-08-R22-02): Amani's
+               own check-in in round 1 sent "Check-in 1" to her own report in My work, and she could not read the team's. Her own is in My work. */
+            <AWayIn key={r.sessionNumber} ring={!says && r.answered != null && r.total ? [r.answered, r.total] : undefined} name={`Check-in ${r.sessionNumber}`} onClick={() => onOpenSession(r.sessionNumber)}
+              sub={<>{when && <span>{when}</span>}{when && count && <span>. </span>}{count && <span>{count}</span>}{(when || count) && !says && '.'}{!r.closed && r.waitingOn.length > 0 && <span className="nl-block">{stillToCheckIn(r.waitingOn)}</span>}</>}
+              side={<Tag tone={r.shared ? 'proven' : 'attention'}>{r.shared ? EVERY_SESSION.shared : EVERY_SESSION.notShared}</Tag>} />
+          )
+        })}
+      </div>
     </section>
+  )
+}
+
+/** One row that opens a page. */
+function AWayIn({ ring, name, sub, side, onClick }: { /** How many of how many have checked in, as a ring. */ ring?: [number, number]; name: string; sub?: ReactNode; side?: ReactNode; onClick: () => void }) {
+  return (
+    <div className="nl-or">
+      <button type="button" className="nl-or-head" onClick={onClick}>
+        {ring && <TheRing n={ring[0]} of={ring[1]} />}
+        <span className="nl-or-main"><b>{name}</b>{sub && <span>{sub}</span>}</span>
+        {side && <span className="nl-or-side">{side}</span>}
+        <svg className="nl-chev" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M9 6l6 6-6 6" /></svg>
+      </button>
+    </div>
   )
 }

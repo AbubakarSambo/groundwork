@@ -3,14 +3,15 @@ import {
   UseInterceptors,
   UploadedFile,
   Controller, Post, Get, Put, Patch, Delete, Body, Param, Query, Headers, Req,
-  UseGuards, UnauthorizedException, BadRequestException, HttpCode, ForbiddenException } from '@nestjs/common';
+  UseGuards, UnauthorizedException, BadRequestException, HttpCode, ForbiddenException, RequestMethod } from '@nestjs/common';
+import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { ApiOperation, ApiTags, ApiExcludeEndpoint, ApiConsumes } from '@nestjs/swagger';
 import { JwtService } from '@nestjs/jwt';
 import { AMessageIntoACheckInDto } from '../../common/dto';
 import { CredentialsService } from './credentials.service';
 import { SubjectsService, SubjectPush } from '../subjects/subjects.service';
 import { ApprovedOrMachineGuard } from './approved-or-machine.guard';
-import { MachineTokenGuard, RequiresScope, MachineCaller } from './machine-token.guard';
+import { MachineTokenGuard, RequiresScope, MachineCaller, REQUIRED_SCOPE } from './machine-token.guard';
 import { IdempotencyService } from './idempotency.service';
 import { IdempotencyInterceptor } from './idempotency.interceptor';
 import { resolveGrantedScopes } from './scopes';
@@ -37,12 +38,20 @@ import { CommitmentsByApiService } from './commitments-by-api.service';
 import { TodosByApiService } from './todos-by-api.service';
 import { ReportsForMyPeopleService } from '../reports/reports-for-my-people.service';
 import { ReviewsComingUpService } from '../reports/reviews-coming-up.service';
-import { THE_SEQUENCE, VOCABULARY, WORDS_THAT_DIFFER, THE_PANEL, THE_ERROR_SHAPE } from './what-you-need-to-know-before-you-start';
+import { THE_SEQUENCE, AND_AFTER_THAT, VOCABULARY, WORDS_THAT_DIFFER, THE_PANEL, THE_ERROR_SHAPE } from './what-you-need-to-know-before-you-start';
+import { DetectorsController } from '../detectors/detectors.controller';
 import { SENDABLE_EVENTS } from '../webhooks/events-we-can-actually-send';
 
 /** Short, because a leaked one should stop working before anybody has finished reading the log. */
 /* Five minutes, from fifteen: the guard now refuses a revoked credential at once, and a short life is the second line (A10). */
 const TOKEN_TTL_SECONDS = 300;
+
+/** The scope the route answering `call` ("POST /grounds") declares, or nothing for a human step. */
+function theScopeOf(call: string): { scope?: string } {
+  const routes = [PublicApiController, DetectorsController].flatMap((c) => Object.getOwnPropertyNames(c.prototype).map((name) => (c.prototype as any)[name]));
+  const route = routes.find((fn) => Reflect.hasMetadata(PATH_METADATA, fn) && `${RequestMethod[Reflect.getMetadata(METHOD_METADATA, fn)]} /${Reflect.getMetadata(PATH_METADATA, fn)}` === call);
+  return route ? { scope: Reflect.getMetadata(REQUIRED_SCOPE, route) } : {};
+}
 
 /**
  * THE INTEGRATION SURFACE, DELIBERATELY SEPARATE FROM EVERYTHING INTERNAL.
@@ -130,8 +139,6 @@ export class PublicApiController {
     });
     if (!mayUseTheApi(access)) throw new ForbiddenException(whyTheApiIsRefused(access));
 
-    await this.credentials.stampUse(cred.id);
-
     const access_token = await this.jwt.signAsync(
       {
         sub: cred.clientId, org: cred.organizationId, scopes: granted.scopes, typ: 'machine',
@@ -163,13 +170,16 @@ export class PublicApiController {
   @ApiOperation({ summary: 'The six calls, the closed sets, and what usually goes wrong' })
   howToConnect() {
     return {
-      sequence: THE_SEQUENCE,
+      /* Each step names the scope its route declares, read off the route itself, so the guide and
+         the guard cannot disagree about what a key needs (D-086). */
+      sequence: THE_SEQUENCE.map((step) => ({ ...step, ...theScopeOf(step.call) })),
+      andAfterThat: AND_AFTER_THAT.map((step) => ({ ...step, ...theScopeOf(step.call) })),
       vocabulary: VOCABULARY,
       wordsThatDiffer: WORDS_THAT_DIFFER,
       webhookEvents: SENDABLE_EVENTS,
       thePanel: THE_PANEL,
       errors: THE_ERROR_SHAPE,
-      says: 'Six calls. One of them is a person signing in, which nothing else will tell you.',
+      says: 'Six calls connect your system, and one of them is each person signing in. The calls after them agree objectives with your people, read the findings, sense-check the objectives and read the report.',
     };
   }
 
@@ -571,7 +581,7 @@ export class PublicApiController {
     @Param('groundId') groundId: string,
     @Body() dto: { objectives: any[] },
   ) {
-    return this.groundsByApi.seedObjectives(req.machine.organizationId, groundId, dto?.objectives);
+    return this.groundsByApi.seedObjectives(req.machine.organizationId, groundId, dto?.objectives, req.machine);
   }
 
   /**
@@ -1136,7 +1146,7 @@ export class PublicApiController {
   @RequiresScope('grounds:write')
   @ApiOperation({ summary: 'Record that a proposed change was approved or rejected.' })
   async resolveChange(@Req() req: { machine: MachineCaller }, @Param('id') id: string, @Body() dto: any) {
-    return this.groundsByApi.resolveChange(req.machine.organizationId, id, dto);
+    return this.groundsByApi.resolveChange(req.machine.organizationId, id, dto, req.machine);
   }
 
   /**

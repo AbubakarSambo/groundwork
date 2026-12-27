@@ -51,7 +51,7 @@ describe('the read that feeds it', () => {
        leaves the marker one refactor away from the screen. */
     const at = service.indexOf('theSessionReport({');
     expect(at).toBeGreaterThan(-1);
-    const call = service.slice(at, at + 1800);
+    const call = service.slice(at, at + 4000);
     expect(call).toContain('text: cleanText(e.text)');
     expect(call).not.toMatch(/text: e\.text,/);
   });
@@ -106,9 +106,11 @@ describe('the four reads', () => {
         { ...entry(RecordEntryType.COMMITMENT, 'From the brief'), recallBased: false },
         entry(RecordEntryType.COMMITMENT, 'From memory'),
       ],
+      proof: { said: 2, proved: 1 },
     });
-    expect(read(out, 'How much was said').value).toBe('50% documented');
-    expect(read(theSessionReport(base), 'How much was said').value).toBe('Nothing on record yet');
+    /* Changed 25 December: since 21 December the count comes from the one owner of what is proved (whatIsProvedOfTheLinesSaid) and is said as a count of lines. */
+    expect(read(out, 'How much was said').value).toBe('1 of 2 documented');
+    expect(read(theSessionReport(base), 'How much was said').value).toBe('Nothing here yet');
   });
 });
 

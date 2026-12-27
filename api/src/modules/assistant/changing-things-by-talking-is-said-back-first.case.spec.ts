@@ -197,9 +197,17 @@ describe('adding a commitment', () => {
 
   it('a day that cannot be read is asked for, not guessed', async () => {
     const w = world();
-    const r = await w.say('add a commitment: Book the room for the launch by the 5th');
-    expect(words(r)).toBe('I could not read a date from "by the 5th". Which day do you mean? For example, Tuesday 7 October.');
+    const r = await w.say('add a commitment: Book the room for the launch next week');
+    expect(words(r)).toBe('I could not read a date from "next week". Which day do you mean? For example, Tuesday 7 October.');
     expect(w.proposals).toHaveLength(0);
+  });
+
+  /* "By the 5th" was this case's unreadable day. The product's one day reader reads it as the nearest 5th (one-source audit R6, as P6 decided
+     for "the 12th"), so it is now said back as a day for a yes, and nothing is written before the yes. */
+  it('"by the 5th" is read as the coming 5th and said back for a yes', async () => {
+    const w = world();
+    const r = await w.say('add a commitment: Book the room for the launch by the 5th');
+    expect(words(r)).toBe('Shall I add "Book the room for the launch" as something you will do by Monday 5 October?');
   });
 });
 

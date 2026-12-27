@@ -19,7 +19,7 @@
  */
 import { addACommitment } from '../assistant/a-commitment-has-one-writer';
 import { aCommitmentKey } from '../conversation/what-happened-to-what-they-said';
-import { whenTheyMeant } from '../conversation/when-words-mean-a-date';
+import { theDayTheyMeant } from '../grounds/when-a-handoff-is-due';
 import { recordTheMatchAnswer, type TheRegister, type TheRegisterRow } from './the-outstanding-register';
 
 export const READ_THE_RECORD_WHOLE_PROMPT_KEY = 'year-end.read-the-record-whole';
@@ -109,7 +109,7 @@ export async function readTheRecordWhole(prisma: any, read: ReadTheRecordWhole |
     if (row) {
       const s = row.sources.find((x) => x.kind === 'commitment') ?? row.sources[0];
       if (!s) continue;
-      chosen.set(`${s.kind}:${s.id}`, { sourceKind: s.kind, sourceId: s.id, question, dueOn: row.dueOn ?? (by ? whenTheyMeant(by, a.now) : null) });
+      chosen.set(`${s.kind}:${s.id}`, { sourceKind: s.kind, sourceId: s.id, question, dueOn: row.dueOn ?? (by ? theDayTheyMeant(by, a.now) : null) });
       continue;
     }
     const m = messages.get(str(d?.message, 8));
@@ -122,7 +122,7 @@ export async function readTheRecordWhole(prisma: any, read: ReadTheRecordWhole |
     const row2 = theirs.find((c) => aCommitmentKey(c.text, c.dueSaid) === aCommitmentKey(matter, by || null))
       ?? (await addACommitment(prisma, { organizationId: a.organizationId, personExternalId: person.externalId, text: matter, dueSaid: by || null, dueAt: null, source: 'team_reply', statedAt: m.receivedAt }));
     if (blocker && !row2.waitingOn && squash(m.text).includes(squash(blocker))) await prisma.commitment.update({ where: { id: row2.id }, data: { waitingOn: blocker } }).catch(() => undefined);
-    chosen.set(`commitment:${row2.id}`, { sourceKind: 'commitment', sourceId: row2.id, question, dueOn: by ? whenTheyMeant(by, m.receivedAt) : null });
+    chosen.set(`commitment:${row2.id}`, { sourceKind: 'commitment', sourceId: row2.id, question, dueOn: by ? theDayTheyMeant(by, m.receivedAt) : null });
   }
 
   /* What waits on her is this reading's: one it no longer finds is cleared, so a matter that was settled stops waiting. */

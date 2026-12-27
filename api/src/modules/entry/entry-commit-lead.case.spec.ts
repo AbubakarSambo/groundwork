@@ -112,6 +112,19 @@ describe('GW-ENTRY-LEAD: coordinator commit routes through for-lead, fabricates 
     expect(prisma.leadContextNote.create).not.toHaveBeenCalled();
   });
 
+  it('the kind said back on the set-up page is saved as agreed, so no later read replaces the board she said yes to (D-09-R5-02)', async () => {
+    const { service, grounds } = makeService();
+    await service.commit('org1', 'admin1', { ...baseDto, kindOfWork: 'a government programme' } as any);
+    expect(grounds.createForLead.mock.calls[0][2].kindOfWork).toBe('a government programme');
+    expect(grounds.createForLead.mock.calls[0][3]).toEqual({ theLeadConfirmsFirst: true, theKindWasAgreed: true });
+  });
+
+  it('with no kind said back, nothing is marked as agreed and the save reads one', async () => {
+    const { service, grounds } = makeService();
+    await service.commit('org1', 'admin1', baseDto as any);
+    expect(grounds.createForLead.mock.calls[0][3]).toEqual({ theLeadConfirmsFirst: true });
+  });
+
   it('passes the admin-chosen start/end dates through to createForLead (was silently dropped)', async () => {
     const { service, grounds } = makeService();
     await service.commit('org1', 'admin1', { ...baseDto, checkInBy: '2026-08-01', lastCheckInBy: '2026-09-01' } as any);

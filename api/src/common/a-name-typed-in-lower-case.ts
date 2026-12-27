@@ -10,5 +10,7 @@
  */
 export function aNameTypedInLowerCase(name: string | null | undefined): string {
   if (!name) return name ?? '';
+  /* A name that starts with a capital was typed with care, and is kept exactly as typed: "Pieter van Wyk", never "Pieter Van Wyk" (D-352W). */
+  if (/^\s*\p{Lu}/u.test(name)) return name;
   return name.replace(/[^\s\-']+/g, (part) => (part === part.toLowerCase() && /^\p{Ll}/u.test(part) ? part.charAt(0).toUpperCase() + part.slice(1) : part));
 }

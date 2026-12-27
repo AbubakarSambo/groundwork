@@ -66,6 +66,16 @@ export function whoCanAddLine(who: 'ADMINS' | 'ANYONE', orgName: string): string
     : `Only admins can invite people to ${orgName}.`
 }
 
+/**
+ * THE DOMAIN'S SENTENCE COMES FROM THE SWITCH (20-day run day 01, D-014). It said "They can join ... without an invitation"
+ * with the switch off, which was untrue. One function says what is true now, for both looks of this page.
+ */
+export function joiningLine(on: boolean, orgName: string): string {
+  return on
+    ? `They can join ${orgName} without an invitation, as “Takes part”. You can change their role after.`
+    : `They cannot join ${orgName} without an invitation until you turn this on.`
+}
+
 export function WhoCanJoin({ orgName }: { orgName: string }) {
   const qc = useQueryClient()
   const { user } = useAuthStore()
@@ -124,7 +134,7 @@ export function WhoCanJoin({ orgName }: { orgName: string }) {
         <span className="dp-row-main">
           <span className="dp-row-title">{data.domain ? `Anyone with an @${data.domain} email` : 'Anyone at your email domain'}</span>
           <span className="dp-row-line">
-            {data.domain ? `They can join ${orgName} without an invitation, as “Takes part”. You can change their role after.` : data.whyNot}{' '}
+            {data.domain ? joiningLine(data.on, orgName) : data.whyNot}{' '}
             {/* Which domain is a second setting: changed from its own line, so the row has one control, its switch. */}
             <button type="button" className="gwui-plain-link" onClick={() => setConfirming(true)} disabled={change.isPending}>{data.domain ? 'Change the domain' : 'Name it'}</button>
           </span>
@@ -165,7 +175,7 @@ export function WhoCanJoin({ orgName }: { orgName: string }) {
             <Stack gap={10}>
               <SwitchRow
                 title={`Anyone with an @${data.domain} email`}
-                detail={`They can join ${orgName} without an invitation, as “Takes part”. You can change their role after.`}
+                detail={joiningLine(data.on, orgName)}
                 on={data.on}
                 onChange={() => set.mutate(!data.on)}
                 disabled={set.isPending}

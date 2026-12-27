@@ -148,7 +148,7 @@ describe('Drop Access: Grace types the team\'s numbers, on every place a number 
       expect(went).toHaveLength(1);
       expect(went[0].from).toBe(GROUNDWORKS_NUMBER_ID);
       expect(went[0].template).toBe('groundwork_first_contact');
-      expect(went[0].words.startsWith('This is Groundwork, writing for Drop Access.')).toBe(true);
+      expect(went[0].words.startsWith('This is Ask Drop Access.')).toBe(true);
       expect(went[0].words).toContain('Sales team, Q4');
       expect(went[0].words.endsWith('Not you? Reply STOP.')).toBe(true);
     }
@@ -201,7 +201,7 @@ describe('Drop Access: Grace types the team\'s numbers, on every place a number 
       .rejects.toThrow(THAT_IS_A_TEAM_MEMBERS_NUMBER('Kevin Omondi'));
     expect(db.rows.whatsAppConnection).toEqual([]);
     /* And the message she reads, word for word. */
-    expect(THAT_IS_A_TEAM_MEMBERS_NUMBER('Kevin Omondi')).toBe("Nothing was saved, because that is Kevin Omondi's number, not a WhatsApp Business number. This is for connecting your organisation's own WhatsApp Business number. To let a team member check in on WhatsApp, add their number on People and setup.");
+    expect(THAT_IS_A_TEAM_MEMBERS_NUMBER('Kevin Omondi')).toBe("Nothing was saved, because that is Kevin Omondi's number, not a WhatsApp Business number. This is for connecting your organisation's own WhatsApp Business number. To let a team member check in on WhatsApp, send me their name and number in Ask, and I will add them.");
     if (was === undefined) delete process.env.SETTINGS_ENCRYPTION_KEY; else process.env.SETTINGS_ENCRYPTION_KEY = was;
   });
 });
@@ -323,14 +323,17 @@ describe('Drop Access: Grace\'s board shows her prospective clients, each deal\'
     const open = grid.rows.filter((r: any) => r.stage !== 'Won').map((r: any) => [r.name, r.stage, r.nextSays]);
     expect(open).toEqual(expect.arrayContaining([
       ['Juja Hardware', 'Qualified', 'Your answer on KES 4,500 a unit, then a buying date from Mr. Kariuki.'],
-      ['Mama Pima', 'Contacted', 'Joseph said the next step is “call her next week”.'],
-      ['Kawangware Fresh', 'Qualified', 'Mercy said the next step is “follow up with Esther to see if she has a budget”, by tomorrow.'],
-      ['Lavington Spa', 'Contacted', 'Kevin said the next step is “follow up with Lavington Spa tomorrow morning”.'],
+      /* Changed in fix plan 12 (P3: D-02-R12-01): the kept next step is the reading's sentence, said as written and never quoted as the
+         rep's words. These rows were read before the reading wrote it as a whole sentence that says who does it. */
+      ['Mama Pima', 'Contacted', 'Call her next week.'],
+      ['Kawangware Fresh', 'Qualified', 'Follow up with Esther to see if she has a budget, by tomorrow.'],
+      ['Lavington Spa', 'Contacted', 'Follow up with Lavington Spa tomorrow morning.'],
     ]));
   });
 
   it('the gap to the target, and whether the open deals cover it', () => {
-    expect(board.toCloseTheGap.aim).toBe('The team is aiming for 120 units sold by 30 October');
+    /* Changed for D-324W (one shape for every aim, 2586e1ef4): the aim as written starts the sentence, its number after it. */
+    expect(board.toCloseTheGap.aim).toBe('Units sold by 30 October should reach 120 for the team');
     expect(board.toCloseTheGap.gap).toBe(19);
     expect(board.toCloseTheGap.says).toBe('Even if all five here close, that is 22 units, enough to close the gap.');
   });

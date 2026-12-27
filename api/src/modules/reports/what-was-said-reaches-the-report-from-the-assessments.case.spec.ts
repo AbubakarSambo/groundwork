@@ -83,7 +83,8 @@ describe('what was said reaches the session report from the assessments', () => 
   beforeAll(async () => { read = await whatTheSynthesisReads(); });
 
   it('reads Brian’s fee note in his own words, with its figure, though the record’s lines are empty', () => {
-    expect(read).toContain(`(numbers) ${BRIAN_SAID} (KES 380,000, for the fee note for Baraka Hardware)`);
+    /* With its standing, as every line the synthesis reads (round 4, group G part 2: a line from the assessments said nothing when it was only their word). */
+    expect(read).toContain(`(numbers, their word) ${BRIAN_SAID} (KES 380,000, for the fee note for Baraka Hardware)`);
   });
 
   /*

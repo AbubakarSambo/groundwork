@@ -53,7 +53,8 @@ describe('the lead, about a bill from outside', () => {
   it('is told the right total when the check lands after the note, and the sender is told nothing of it', async () => {
     const w = aWorld();
     await w.s.fromSomeoneNobodyAdded(w.org, INVOICE);
-    expect(w.sent.map((m) => m.to)).toEqual(['baraka@msingi.test', 'owen@ledgerline.test']);
+    /* The writer is answered first; the lead's note follows (R11-18). */
+    expect(w.sent.map((m) => m.to)).toEqual(['owen@ledgerline.test', 'baraka@msingi.test']);
     await w.theCheckLands([BILLED]);
     expect(w.sent).toHaveLength(3);
     expect(w.sent[2].to).toBe('baraka@msingi.test');

@@ -12,7 +12,10 @@ describe('activation', () => {
   it('sends the report mail and no second announcement', () => {
     const listener = strip(readFileSync(join(__dirname, '..', 'reports', 'reports.listener.ts'), 'utf8'));
     expect(listener).not.toContain('sendGroundActivated');
-    expect(listener).toMatch(/await this\.reports\.release\(event\.groundId, g\.organizationId\);/);
+    /* CHANGED (09495380d, recording 15): the listener shares the session through the one share job a press uses, shareItself, which tells each
+       person once the report holds every answer of the session; it no longer calls release itself. Still one mail, from that one job. */
+    expect(listener).toMatch(/await this\.reports\.shareItself\(event\.groundId, sessionNumber\);/);
+    expect(listener).not.toMatch(/this\.reports\.release\(/);
     expect(strip(readFileSync(join(__dirname, 'email.service.ts'), 'utf8'))).not.toContain('sendGroundActivated');
   });
 });

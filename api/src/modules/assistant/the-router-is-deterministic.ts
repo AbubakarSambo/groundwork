@@ -10,13 +10,12 @@
  * honest default. The default is the important half.
  */
 import { quotedThenEnding } from './a-quote-takes-no-second-mark';
-import { askedOnWhatsApp } from './a-check-in-kept-in-the-app-is-not-read-on-whatsapp';
+import { theChannel } from './a-check-in-kept-in-the-app-is-not-read-on-whatsapp';
 import { NOT_IN_A_RUNNING_CHECK_IN } from '../grounds/the-session-for-a-day';
 import { parseAskAPerson } from './a-line-or-a-note-typed-in-chat';
 import { SET_UP_A_SUITE_PATTERNS } from './a-suite-set-up-by-talking';
 import { WHAT_YOU_CAN_HELP_WITH_PATTERNS } from './what-you-can-ask-here';
 import { ASKS_FOR_A_NEW_ONE_BY_SAYING_SO } from './what-a-new-check-in-would-be';
-import { SWITCH_A_SUITE_PATTERNS } from './a-suite-switched-by-talking';
 import { CONNECT_A_PLATFORM_PATTERNS } from './connecting-a-platform-by-asking';
 import { THE_ROLE_MAP_PATTERNS } from './the-role-map-by-asking';
 import { SET_UP_A_DELEGATE_PATTERNS, STOP_A_DELEGATE_PATTERNS } from '../outstanding/a-delegate-acts-for-a-principal';
@@ -58,6 +57,8 @@ export type Lane =
   | 'ask_to_spend'
   /** An approver deciding a leave, hours or spending request by saying so: said back, and decided on a yes (decision 82, item 1). */
   | 'decide_a_request'
+  /** A human coach asked for: said back, and sent on a yes to the coaching form's own store (D-12-07). */
+  | 'ask_for_a_coach'
   /** An admin setting a suite up by describing it (decision 85): asked only what is missing, said back, written on a yes. */
   | 'set_up_a_suite'
   /** Your own leave days left, where your own requests stand, and what waits for you to approve (read, never written). */
@@ -122,10 +123,9 @@ const RULES = [
    */
   rule('set_up_a_suite', SET_UP_A_SUITE_PATTERNS),
   /*
-   * CHAT IS KING, SECTION 8: four things the screens have and the chat had not. Each is narrow, and each sits here so a general lane below
+   * CHAT IS KING, SECTION 8: things the screens have and the chat had not. Switching a suite on or off is read by the model (D-16-02). Each is narrow, and each sits here so a general lane below
    * ("how is the team", "who is ...", "what came of it") never reads its words first.
    */
-  rule('switch_a_suite', SWITCH_A_SUITE_PATTERNS),
   rule('connect_a_platform', CONNECT_A_PLATFORM_PATTERNS),
   rule('role_map', THE_ROLE_MAP_PATTERNS),
   /*
@@ -183,7 +183,8 @@ const RULES = [
   rule('my_to_dos', [
     /\bwhat(?:'s| is)\s+on\s+my\s+(?:list|to[- ]?dos?)\b/i,
     /\b(?:my|the)\s+to[- ]?dos?(?:\s+list)?\s*\??$/i,
-    /\bwhat\s+do\s+i\s+(?:have|need|still\s+have)\s+to\s+do\b/i,
+    /* The whole question, never its start: "What do I need to do to end the subscription?" read "Your list is empty" (D-18-R3-01). */
+    /\bwhat\s+do\s+i\s+(?:have|need|still\s+have)\s+to\s+do\s*\??$/i,
     /\bshow\s+(?:me\s+)?my\s+(?:list|to[- ]?dos?)\b/i,
   ]),
   rule('add_a_document', [
@@ -494,6 +495,8 @@ export const OPTIONS_THE_SHRUG_OFFERS: { key: Lane; label: string }[] = [
  * What a hello on WhatsApp is told about their check-ins, from their sessions for this period (grounds/the-session-for-a-day.ts, theirSessionsNow):
  * "You have no check-in open right now, and I will message you here when the next one opens" was said to people whose session for the period was
  * taking their words (Halden round 3, the thank-you and hello replies). `running` is the names of those check-ins; null when they were not read.
+ * With none running, the model writes the hello from where they stand (said-with-no-check-in-running.ts, R12-17); this line is said only when
+ * that call fails.
  */
 export function aHelloOnWhatsApp(running: string[] | null): string {
   if (running === null) return 'Hello. You can ask me something, or tell me about your work.';
@@ -503,12 +506,12 @@ export function aHelloOnWhatsApp(running: string[] | null): string {
   return `Hello. Your check-in ${which} ${named.length === 1 ? 'is' : 'are'} open to you for this period, so what you tell me about your work goes into ${named.length === 1 ? 'it' : 'the one it is about'}. You can also ask me something.`;
 }
 
-export function whatICanDoWith(input: string, running: string[] | null = null): { line: string; options: { key: string; label: string }[] } {
+export function whatICanDoWith(input: string, running: string[] | null = null): { line: string; options: { key: string; label: string }[]; hello?: boolean } {
   const trimmed = (input ?? '').trim();
   /* A greeting is not a failed question (B-106). */
   if (/^\s*((hi|hello|hey|hiya|yo)(\s+there)?|good\s+(morning|afternoon|evening))\s*[.!]*\s*$/i.test(trimmed)) {
     /* On WhatsApp the person is told what is theirs to answer now, rather than only invited to ask (run 9). */
-    return { line: askedOnWhatsApp() ? aHelloOnWhatsApp(running) : 'Hello. Ask me something, or pick one of these.', options: OPTIONS_THE_SHRUG_OFFERS.map((o) => ({ key: o.key as string, label: o.label })) };
+    return { line: theChannel() !== 'web' ? aHelloOnWhatsApp(running) : 'Hello. Ask me something, or pick one of these.', options: OPTIONS_THE_SHRUG_OFFERS.map((o) => ({ key: o.key as string, label: o.label })), hello: true };
   }
   const short = trimmed.length <= 60 ? trimmed : `${trimmed.slice(0, 57)}…`;
   return {

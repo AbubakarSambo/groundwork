@@ -1,6 +1,7 @@
 import { BUYING_DATE, aLineIsAbout } from './a-deals-value-and-buying-date';
 import { theContactOf } from './a-deal-that-has-stalled';
 import { aLineNamesTheCustomer } from './one-deal-per-customer';
+import { A_NUMBER } from '../../common/a-number-as-written';
 
 /**
  * A DEAL'S FOUR CRITERIA, AND THE STAGE ITS RECORD MEETS (Hafsah's answer to Needs Hafsah 7, 17 October 2026;
@@ -105,7 +106,7 @@ export function theCriteriaOnRecord(
 /** A budget said as a range: "KES 10,000 to 15,000", "between 10k and 15k", "10,000-15,000". */
 export function isAPriceRange(budget: string | null | undefined): boolean {
   const t = String(budget ?? '').toLowerCase();
-  return /\d[\d,.]*\s*(?:k|thousand)?\s*(?:-|–|—|to|and)\s*(?:kes|ksh|kshs)?\s*\d/.test(t);
+  return new RegExp(String.raw`${A_NUMBER}(?:\.\d+)?\s*(?:k|thousand)?\s*(?:-|–|—|to|and)\s*(?:kes|ksh|kshs)?\s*\d`).test(t);
 }
 
 /** Grace's answer, as kept in how we work: 'yes' a range counts, 'no' it does not, null not decided. */
@@ -299,10 +300,10 @@ const NUMBER_WORDS = ['None', 'One', 'Two', 'Three', 'Four'];
 /** "All four criteria are on record." or "Two of the four criteria are on record. The budget the customer stated and the decision maker are not on record yet." */
 export function theCriteriaInASentence(ticks: ATick[]): string {
   const met = ticks.filter((t) => t.met).length;
-  if (met === 4) return 'All four criteria are on record.';
-  if (met === 0) return 'None of the four criteria is on record yet.';
+  if (met === 4) return 'All four criteria are known.';
+  if (met === 0) return 'None of the four criteria is known yet.';
   const missing = ticks.filter((t) => !t.met).map((t) => SAID_AS[t.criterion]);
-  return `${NUMBER_WORDS[met]} of the four criteria ${met === 1 ? 'is' : 'are'} on record. ${cap(listed(missing))} ${missing.length === 1 ? 'is' : 'are'} not on record yet.`;
+  return `${NUMBER_WORDS[met]} of the four criteria ${met === 1 ? 'is' : 'are'} known. ${cap(listed(missing))} ${missing.length === 1 ? 'is' : 'are'} not known yet.`;
 }
 
 /* ------------------------------------------------------------------------------- the lead's answer on a price range */

@@ -1,3 +1,4 @@
+import { theNumbersIn } from '../../common/a-number-as-written';
 /**
  * A TARGET SAID AGAIN IS THAT TARGET (Hafsah's point 9, 17 October; Drop Access).
  *
@@ -133,7 +134,7 @@ export function eachTargetOnce<T extends ATargetOnRecord>(objectives: readonly T
  */
 export interface ASide { participantLabel?: string | null; view?: string | null; who?: string | null }
 
-const NUMBERS = (t: string): number[] => (t.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => Number(n.replace(/,/g, ''))).filter((n) => Number.isFinite(n) && n > 0);
+const NUMBERS = (t: string): number[] => theNumbersIn(t).map(Number).filter((n) => Number.isFinite(n) && n > 0);
 const ONLY_WHERE_IT_STANDS = /^\s*(?:i|we)\s+(?:have\s+not|haven['’]t|has\s+not|hasn['’]t|did\s+not|didn['’]t|am\s+not|are\s+not)\s+(?:yet\s+)?(?:planned|plan|started|begun|set\s+up|worked\s+out|decided|thought\s+about)\b/i;
 
 export function isOnlyATargetSaidAgainOrWhereWorkStands(sides: readonly ASide[], targetsFor: (side: ASide) => readonly number[]): boolean {

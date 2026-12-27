@@ -64,30 +64,21 @@ const sessionOf = (id: string | null | undefined) => (id ? CI.indexOf(id) + 1 ||
 const read = (meId: string, withTheKit: boolean) =>
   theBlockers([theWait], [], lines, sessionOf, asReader(meId), NOW, withTheKit ? { theKitsCard: kit } : {})[0];
 
-describe('a wait raised in check-ins on three days reads all three days', () => {
-  it('the lead reads it raised 3 times, from 12 to 14 October, in check-ins 1, 2 and 3', () => {
-    const b = read('p-grace', true);
-    expect(b.raised?.says).toBe('3 times, from 12 to 14 October.');
-    expect(b.raised?.inSessions).toBe('It was raised in check-ins 1, 2 and 3.');
-  });
-
-  it('Mercy, whose wait it is, reads the same three days', () => {
-    expect(read('p-mercy', true).raised?.says).toBe('3 times, from 12 to 14 October.');
-  });
-
-  it('Joseph, who holds it, reads the same three days', () => {
-    expect(read('p-joseph', true).raised?.says).toBe('3 times, from 12 to 14 October.');
-  });
-
-  it('without the kit\'s card the range still runs from the first day to the last, never pairing day 1 with check-in 3', () => {
-    const b = read('p-grace', false);
-    expect(b.raised?.firstRaisedAt).toBe('2026-10-12');
-    expect(b.raised?.lastRaisedAt).toBe('2026-10-14');
-  });
-
-  it('a wait never restated is one raising, on its own day', () => {
-    const once = theBlockers([{ ...theWait, sourceCheckInId: CI[0] }], [], lines.slice(0, 1), sessionOf, asReader('p-grace'), NOW, { theKitsCard: kit })[0];
-    expect(once.raised?.says).toBe('Once, on 12 October.');
+/*
+ * Changed 21 December 2026 (fix plan 15, U2b). "3 times, from 12 to 14 October" was counted from the line nearest in time to the row and the
+ * lines whose words matched the thing, since a row does not know the check-ins it was raised in. S3-12's board said "This was raised once"
+ * of a wait carried across check-ins. Until a row knows where it was raised, how often is not said: every reader reads the day it was
+ * first raised, from the row, and never a count.
+ */
+describe('a wait raised in check-ins on three days', () => {
+  it('every reader reads the day it was first raised, and no count', () => {
+    for (const me of ['p-grace', 'p-mercy', 'p-joseph']) {
+      for (const kitOn of [true, false]) {
+        const b = read(me, kitOn);
+        expect(b.raised?.says).toBe('This wait began on 12 October.');
+        expect(JSON.stringify(b)).not.toMatch(/\b(?:once|twice|\d+ times)\b/i);
+      }
+    }
   });
 });
 
@@ -105,21 +96,14 @@ describe('a wait in a check-in that runs over two days is dated by when it was s
 
   it('a wait said only on day 2 reads day 2, not the day the check-in opened', () => {
     const b = asTheLead({ ...theWait, createdAt: AT[1], sourceCheckInId: ONE }, [dayOne, dayTwoSamples]);
-    expect(b.raised?.says).toBe('Once, on 13 October.');
+    expect(b.raised?.says).toBe('This wait began on 13 October.');
   });
 
-  it('a wait said on day 1 and said again on day 2 of the same check-in is one raising, on day 1', () => {
-    const b = asTheLead({ ...theWait, createdAt: AT[0], sourceCheckInId: ONE }, [line('d1s', 'Still waiting on Joseph for the samples.', AT[0], ONE), dayTwoSamples]);
-    expect(b.raised?.says).toBe('Once, on 12 October.');
-  });
-
-  it('a wait restated on the second day of a later check-in reads that day, not the day the later check-in opened', () => {
-    const LATER = 'ci-later';
-    const b = asTheLead({ ...theWait, createdAt: AT[0], sourceCheckInId: LATER }, [
+  it('a wait restated in a later check-in still reads the day it was first raised', () => {
+    const b = asTheLead({ ...theWait, createdAt: AT[0], sourceCheckInId: 'ci-later' }, [
       line('a', 'I need Joseph to bring me the samples he promised.', AT[0], 'ci-first'),
-      line('b', 'I visited three shops in Westlands today.', AT[1], LATER),
-      line('c', 'The samples are still not here.', AT[2], LATER),
-    ], ['ci-first', LATER]);
-    expect(b.raised?.says).toBe('2 times, from 12 to 14 October.');
+      line('c', 'The samples are still not here.', AT[2], 'ci-later'),
+    ], ['ci-first', 'ci-later']);
+    expect(b.raised?.says).toBe('This wait began on 12 October.');
   });
 });

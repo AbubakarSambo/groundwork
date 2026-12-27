@@ -292,4 +292,6 @@ export function withTheOneMoreLine(before: string, ask: string): string {
  */
 export const ASK_ONE_THING = `YOUR LAST REPLY ASKED MORE THAN ONE QUESTION. A person answers the last thing they are asked, so the first question gets lost, and a message with two questions reads as a list to work through.
 
-Write the reply again with exactly one question mark in it. Keep the question that matters most. If you want to give examples of the kind of answer you mean, put them in a sentence of their own that is not a question, for instance: "For instance, a signed order or a delivery note." Do not ask the same thing a second time in other words.`;
+Write the reply again with exactly one question mark in it. Keep the question that matters most. If you want to give examples of the kind of answer you mean, put them in a sentence of their own that is not a question, for instance: "For instance, a signed order or a delivery note." Do not ask the same thing a second time in other words.
+
+One question mark is not one long noun. Ask it the way a person would ask it out loud, in their own words. Where the one thing you need has two halves, say both plainly in one sentence: "Which was bigger, the fuel or the pump service, and how much was it?", never "How much did the biggest expense between the fuel and the borehole pump service cost in KES?". Never add a currency or a unit to the end of a question; they answer in the money and units they use.`;

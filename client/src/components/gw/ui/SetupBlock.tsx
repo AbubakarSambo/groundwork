@@ -1,4 +1,4 @@
-import React, { useId } from 'react'
+import React, { useId, useState } from 'react'
 import './gw-ui.css'
 
 /**
@@ -14,16 +14,24 @@ import './gw-ui.css'
  * `aria-labelledby` points the block at its own heading, so it is a named region
  * (`getByRole('region', { name: heading })`), the same way `Section` is.
  */
-export function SetupBlock({ heading, help, children }: {
+export function SetupBlock({ heading, help, said, done, children }: {
   heading: string
   help?: string
+  /** What is set now, on one line. Given, the block is a line that opens with a tap; without it, it is drawn open. */
+  said?: string
+  /** A tick when it has been settled, an empty circle while it has not. */
+  done?: boolean
   children: React.ReactNode
 }) {
   const headingId = useId()
+  const [open, setOpen] = useState(false)
+  const folds = said !== undefined
   return (
-    <section className="gwui-setup-block" aria-labelledby={headingId}>
+    <section className={`gwui-setup-block${folds ? ` nl-folds${open ? ' nl-open' : ''}` : ''}`} aria-labelledby={headingId}>
       <div>
+        {folds && <span className={`nl-check${done ? ' on' : ''}`} aria-hidden>{done ? '✓' : ''}</span>}
         <h2 id={headingId} className="gwui-setup-block-title">{heading}</h2>
+        {folds && <button type="button" className="nl-folds-said" aria-expanded={open} aria-label={`${heading}, ${said}. ${done ? 'Done. ' : 'You can skip this. '}${open ? 'Close' : 'Change'}`} onClick={() => setOpen((v) => !v)}>{said}</button>}
         {help && <p className="gwui-setup-block-help">{help}</p>}
       </div>
       <div className="gwui-setup-block-body">{children}</div>

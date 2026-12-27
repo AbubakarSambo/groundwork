@@ -87,6 +87,22 @@ export function withoutTheSetupAnswers(brief: string | null | undefined): string
   return (at >= 0 ? text.slice(0, at) : text).trim();
 }
 
+/*
+ * THE BRIEF'S ANSWER ABOUT WHAT THIS IS AIMING AT IS A COPY OF THE TARGETS (D-02-R4-01, day 2 retest 10). Setup keeps "When asked what this
+ * is aiming at, ... Hamid Qureshi to reach 60 containers ... (14 done so far)." in the brief, and the targets themselves on the target rows.
+ * The report everybody reads was handed both, so its opening said "no update beyond the starting 14 of 60" beside 60 of 60, and a person's own
+ * target reached a page shared with others where each person sees only their own. The targets are read from the target rows alone, where
+ * whoSeesTargets decides who is given each one; what the lead asked to be told is the rest of her brief.
+ */
+const THE_AIMS_ANSWER = /^(?:When asked what this is aiming at|Asked what this is aiming at|It is aiming at|What it is aiming at:)/;
+export function withoutTheAimsAnswer(brief: string | null | undefined): string {
+  const text = (brief ?? '').trim();
+  const starts = [...text.matchAll(new RegExp(THE_SETUP_ANSWERS_BEGIN.source, 'g'))].map((m) => m.index as number);
+  if (!starts.length) return text;
+  const parts = [text.slice(0, starts[0]), ...starts.map((at, i) => text.slice(at, starts[i + 1] ?? text.length))];
+  return parts.filter((part) => !THE_AIMS_ANSWER.test(part)).join('').replace(/\s+/g, ' ').trim();
+}
+
 /** The situation as the brief describes it: declarative sentences only, at most three, never the setup answers. */
 export function theSituationIn(brief: string | null | undefined, max = 3): string | null {
   const kept = sentencesOf(withoutTheSetupAnswers(brief)).filter((s) => !AN_INSTRUCTION.test(s) && !A_RULE_ABOUT_THEM.test(s) && !ABOUT_THE_INTERVIEW.test(s) && !THE_LEAD_TO_THE_PRODUCT.test(s));
@@ -201,6 +217,8 @@ export const THE_TELLING_PROMPT = [
   'Write, addressed to the participant as "you":',
   '  1. One sentence on the situation this check-in sits in, in plain words, without naming or listing other people or their affairs.',
   '  2. One sentence on what the check-in is for, as its purpose, not as the lead\'s wish ("This check-in is for seeing how the loan is working for your business, not only whether you are paying" - never "the lead wants to know").',
+  /* D-312A: Halima, whose company made the offer, was asked to "share your view on it". The side that made an offer is asked for it. */
+  '     When the person is from the side that made an offer, a quote or a proposal the lead is deciding on, say they are asked to set out what they are offering and on what terms (what is included, the price, the dates), never to share their view on it.',
   /*
    * THE PURPOSE THE LEAD GAVE, NOT A STOCK ONE (Msingi round 8, R8-13, mail 6). Baraka set up the depots' spend so "the month's spend and
    * what is left of the budget are in one place", and Fatuma was told "This check-in is for seeing how that weekly sheet is working for
@@ -228,6 +246,7 @@ export const THE_TELLING_PROMPT = [
    */
   'Name the lead\'s own subjects, in their words: the places, the products, the people, the risks they actually listed. A long brief needs at least three of them; a telling that names none of them is refused.',
   'Say nothing about what happens to the answers - not the report, not who receives it, not that it is consolidated. The page already says that.',
+  'Never say whether the check-in is private, confidential, anonymous or shared, or who will see the answers: the page says that from the check-in\'s own setting.',
   'Rules: no instructions to anybody. No "I" or "we". No numbers or targets (they are shown separately). No names of other participants. Nothing about how the interview will be run. Everyday words, at most 60 words in total. Answer with the sentences only.',
   '',
   PLAIN_WORDS,
@@ -306,6 +325,22 @@ const A_PROMISE_OF_MORE =
  */
 const A_PROMISE_OF_A_REPORT = /\b(?:consolidated|combined)\s+report\b|\beveryone\b[^.]*\b(?:will\s+)?(?:receive|get)\b[^.]*\breport\b/i;
 
+/**
+ * A PROMISE OF WHO SEES THE ANSWERS (20-day run, D-10-01). Kito was told "This is a one-time, private check-in" on a check-in stored as
+ * shared. Who sees what has one owner, the check-in's stored mode, which the page says; the telling, written from the lead's words, never
+ * says it, so the two cannot disagree.
+ */
+const A_PROMISE_OF_PRIVACY = /\b(?:private|privately|confidential|anonymous|anonymously|in confidence|shared with|nobody else|no one else|will not see|won't see|only you|each other'?s? answers)\b|\bonly \w+ (?:sees?|reads?|will (?:see|read))\b/i;
+
+/**
+ * THE TELLING AS IT IS SERVED, WITHOUT A PROMISE OF WHO SEES (D-10-01, retest 1). A telling written by a door that does not run it through
+ * theTellingHolds (the chat's say-back, kept word for word) said "Only Amani sees your answers." on a check-in stored shared. Who sees what is
+ * said from the stored mode alone, so a sentence promising it is left out wherever a telling is served, whichever door wrote it.
+ */
+export function withoutAPromiseOfWhoSees(told: string | null | undefined): string {
+  return sentencesOf(told ?? '').filter((t) => !A_PROMISE_OF_PRIVACY.test(t)).join(' ').trim();
+}
+
 /** Whether the rewrite says anything the lead's own words say. True when there is nothing to check against. */
 /**
  * ONE WORD IS ENOUGH FOR A SHORT BRIEF AND NOWHERE NEAR ENOUGH FOR A LONG ONE.
@@ -354,7 +389,7 @@ export function theTellingHolds(rewrite: string | null | undefined, opts?: { oth
     .filter((t) => !/\d/.test(t))
     /* One round is one conversation, and the telling does not promise a second - see A_PROMISE_OF_MORE. */
     .filter((t) => !(opts?.rounds != null && opts.rounds <= 1 && A_PROMISE_OF_MORE.test(t)))
-    .filter((t) => !A_PROMISE_OF_A_REPORT.test(t));
+    .filter((t) => !A_PROMISE_OF_A_REPORT.test(t) && !A_PROMISE_OF_PRIVACY.test(t));
   if (!kept.length) return null;
   const told = kept.slice(0, opts?.max ?? 3).join(' ');
   /* Checked against the subject as a whole, not sentence by sentence: only one sentence has to name it. */
@@ -381,7 +416,7 @@ export function whatAParticipantIsToldAboutThis(
   const parts: string[] = [];
   /* Decision 75, item 13: the short version the lead confirmed, never the brief's own sentences in its place.
      On a team update the lead's one line is the question the team is sent, so it is theirs to read. */
-  const situation = (opts?.told ?? '').trim() || (opts?.scenario === 'TEAM_UPDATES' ? (brief ?? '').trim() : '');
+  const situation = withoutAPromiseOfWhoSees(opts?.told) || (opts?.scenario === 'TEAM_UPDATES' ? (brief ?? '').trim() : '');
   if (situation) parts.push(situation);
   const named = (goals ?? []).filter((g) => g?.name?.trim());
   const mine = opts?.readerParticipantId ? named.filter((g) => g.ownerParticipantId === opts.readerParticipantId) : [];

@@ -42,7 +42,7 @@ export function whatDoesNotAddUpPerPerson(people: APersonOnRecord[], thisSession
     'WHAT DOES NOT ADD UP, PER PERSON. Worked out by the product from each person\'s own record; the words are theirs. ' +
     'For each person listed here, write one plain sentence that says both of their own lines. Never smooth it over. Never turn it into "all are on track". ' +
     /* One person's own lines against each other, or against a target, are not two people disagreeing (Msingi Foods, L8). */
-    'Each of these is one person\'s own words or figures, set against each other or against a target. Nobody else said otherwise, so none of them is a difference between people: never put one in divergences. Say it in the picture, or in stillOpen, as what it is. ' +
+    'Each of these is one person\'s own words or figures, set against each other or against a target. Nobody else said otherwise, so none of them is a difference between people: never put one in divergences. Say it in the picture, as what it is. ' +
     'Where a person is not listed, do not invent a gap for them.\n' +
     lines.join('\n') +
     '\n\n'

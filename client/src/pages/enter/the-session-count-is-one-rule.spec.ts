@@ -16,7 +16,7 @@ describe('setup counts the sessions the server saves', () => {
   it('weekly on Mondays, "Now" on Sunday 11 October, until Sunday 29 November: 7', () => {
     expect(whenTheyOpen({ cadence: 'WEEKLY', anchorDay: 1, startsOn: '', endsOn: '2026-11-29', workingDays: [], today: SUNDAY }))
       /* Updated (Msingi round 5, R5-1): the first check-in is the first Monday, 12 October, not the Sunday it was set up. Still 7. */
-      .toBe('Check-ins open on Mon 12 October, Mon 19, Mon 26, Mon 2 November, Mon 9 and on from there, until 29 November, 7 check-ins in all.')
+      .toBe('Check-ins open on Mon 12 October, Mon 19, Mon 26, Mon 2 November, Mon 9 and so on, until 29 November, 7 check-ins in all.')
   })
   /* Updated (Msingi round 5, R5-1): every other Monday from the first Monday, 12 October, so four. It listed Sunday 11 and Monday 19, a week apart. */
   it('fortnightly on Mondays, until Monday 30 November: 4', () => {
@@ -33,7 +33,7 @@ describe('setup counts the sessions the server saves', () => {
 describe('the end date is never read as the day it was made', () => {
   it('setup says the year of an end in another year', () => {
     expect(whenTheyOpen({ cadence: 'DAILY', anchorDay: null, startsOn: '', endsOn: '2027-10-11', workingDays: [1, 2, 3, 4, 5], today: SUNDAY }))
-      .toBe('Check-ins open on Mon 12 October, Tue 13, Wed 14, Thu 15, Fri 16 and on from there, until 11 October 2027, 261 check-ins in all.')
+      .toBe('Check-ins open on Mon 12 October, Tue 13, Wed 14, Thu 15, Fri 16 and so on, until 11 October 2027, 261 check-ins in all.')
   })
   it('the invitation says it too, and keeps the prototype\'s "until 30 September" in the same year', () => {
     expect(whereAndUntil({ organisationName: 'Brightloom', endsAt: '2027-10-11T00:00:00.000Z', today: SUNDAY })).toBe('Brightloom, until 11 October 2027.') /* F5: the target journey's words */

@@ -1,4 +1,14 @@
-import { A_SESSION_OF_THEIRS } from '../grounds/the-sessions-done';
+import { whenAWaitBegan } from '../grounds/when-a-wait-began';
+import { theAccountOf } from '../account/the-account';
+import { theAccountForThisReader } from '../account/the-account-for-this-reader';
+import { whatTheyReportedBesideTheTarget } from './what-people-said-against-a-target';
+import { isAnAccountGiven } from '../grounds/an-answer-includes-a-refusal';
+import { theRoundOn } from '../grounds/this-sessions-count';
+import { theAnswersStillBeingRead } from '../conversation/the-read-is-owed';
+import { Prisma } from '@prisma/client';
+import { howATargetStands, isALimit } from './how-a-target-stands';
+import { A_CHECK_IN_OF_THEIRS } from '../grounds/the-sessions-done';
+import { theCheckInsWhoseReportIsReady } from '../conversation/where-a-sessions-report-stands';
 import { theCheckInsSaid } from './a-day-they-checked-in';
 import { theQuietHoursNow } from '../../common/the-clock';
 import { theirWordsAsSaid, theWordsAlone, mayBeQuoted } from '../conversation/their-words-as-said';
@@ -11,7 +21,6 @@ import { theReferencesTemplateFor } from '../grounds/the-references-template';
 import { theDayTheyMeant } from '../grounds/when-a-handoff-is-due';
 import { whenItWasFor } from '../grounds/a-day-said-is-read-on-the-day-it-was-said';
 import { asAnAction } from '../grounds/a-promise-as-an-action';
-import { dedupeDependencies } from './reads';
 import { targetsFor } from './whose-number-is-whose-business';
 import { theUnitsOf } from './a-sales-aim-is-counted-from-the-deals';
 import { peersAreNamedOn, theReaderBySignIn } from '../reports/peers-are-named';
@@ -20,15 +29,17 @@ import { plainNameOf } from '../patterns/plain-pattern-names';
 import { THE_SEVEN_BEHAVIOURS, theBehaviour, type ABehaviourKey } from '../patterns/the-seven-behaviours';
 import { thePersonJudgementsAreOn, NOT_SHOWN_IN_THIS_ORGANISATION } from '../organisation/person-judgements';
 import { readThePersonsRecord, readTheirOtherRecords } from './the-persons-record-store';
+import { theReader, THE_LEAD } from '../conversation/who-may-read-a-line';
 import { theRecordInWords, acrossTheirCheckIns, type TheRecordInWords } from './the-persons-record-in-words';
 import { thePraiseFromYourLead } from './the-praise-from-your-lead';
-import { withTheirCountNow } from './an-aim-is-counted-now';
+import { theTargetsNow } from './where-each-thing-stands-now';
 import { thePromisesOf, thePromisesCounted } from '../grounds/the-promises-counted-once';
 import { theDirectReportsOf } from '../suites/who-may-decide';
 import { theCheckInsCounted } from './a-day-they-checked-in';
 import { aRoundIsCounted, whenACheckInBegan } from '../grounds/a-round-that-could-be-answered';
 import { whenTheseOrganisationsPaused } from '../billing/the-trial-grace';
 import { theFactsOnRecord, type AFact } from '../conversation/the-facts-on-record';
+import { aWaitIsStillWaitedFor } from '../account/a-wait-is-open';
 
 /**
  * MY WORK, AS EACH READER IS SERVED IT (Release 1B, pull request 3 of 3; Hafsah's references-and-my-work.md of 17 October 2026,
@@ -102,7 +113,12 @@ export interface MyWorkServed {
   topLine: string;
   numbers: { value: string; label: string }[];
   focus: { line: string; why: string } | null;
-  focusEmpty: string;
+  /** What is open for them, to-dos and blockers alike, in one sentence. Not a judgement, so served whether judgements are on or off. */
+  open: string;
+  /** How many of their check-ins they answered, a line of its own: a check-in answered is not work done. Null while none was due. */
+  answered: string | null;
+  /** What they last reported of their target, in their words, while it is not the count (the board's sentence). Null when there is nothing. */
+  reported: string | null;
   toDo: {
     othersNeed: { id: string; text: string; when: string }[];
     own: { id: string; text: string; when: string | null; done: boolean; late: boolean; whose: string | null }[];
@@ -111,7 +127,7 @@ export interface MyWorkServed {
   achieved: { items: { text: string; proof: string }[]; note: string; emptySays: string };
   performing: { note: string; behaviours: ABehaviourRead[]; libraryNote: string };
   coaching: { better: ACoachingLine[]; keep: string[]; betterEmpty: string; keepEmpty: string };
-  checkIns: { due: number; done: number; onTime: number; specific: number; heading: string; emptySays: string | null };
+  checkIns: { due: number; done: number; onTime: number; specific: number; specificOf: number; heading: string; emptySays: string | null };
   reports: { heading: string; items: { checkInId: string; when: string; line: string }[]; emptySays: string; private?: boolean } ;
   items: {
     heading: string;
@@ -186,6 +202,8 @@ export interface TheRecordForOnePerson {
   kindOfWork: string | null;
   /** The board's rows this reader is served, owned by this person. */
   items: (AServedRecord & { evidence?: { readAs: string; countsAsProof: boolean }[] })[];
+  /** The check-ins of theirs Groundwork is still reading, by id: from the read's one owner (theAnswersStillBeingRead), never from a missing grade. */
+  beingRead: ReadonlySet<string>;
   commitments: ACommitmentRow[];
   /** Open handoffs where somebody waits on this person. */
   waitsOnThem: AHandoffRow[];
@@ -201,17 +219,24 @@ export interface TheRecordForOnePerson {
   checkIns: ACheckInRow[];
   /** The person's own first line in each finished check-in. Read for the person alone. */
   ownLines: { checkInId: string; text: string; saidWordForWord?: boolean }[];
+  /**
+   * Her own reports from check-ins the sessions count leaves out (the set-up, or one of hers that was optional), once written: the report
+   * the chat promises is in My work (D-191). For the person alone.
+   */
+  moreReports?: { checkInId: string; completedAt: Date | string | null; sessionNumber: number; isSetup: boolean }[];
+  /** How many of their check-ins Your check-ins lists under it (their transcript), optional ones included (D-325W). */
+  listed?: number;
+  /** Their finished check-ins whose own report is ready, by the one state (theCheckInsWhoseReportIsReady); absent lists every one (D-255A). */
+  reportReady?: Set<string>;
   /** The person's patterns as the pattern rules serve them to this reader. */
   patterns: { heading: string; kind: string; oneStep?: string | null; yours?: boolean }[];
   teamCoaching: string[];
   /** The lead's "help them with" line for this person: only where this reader may read it. */
   helpWith: string | null;
   /** With the deals' own count where the deals count it (an-aim-is-counted-now.ts): what the sold tile says too. */
-  target: { count: number; target: number; fromTheDeals?: { count: number; proven: number; shown: number; deposit: number; thing: string } } | null;
+  target: { count: number; target: number; direction?: string | null; reported?: boolean; saidBeside?: string | null; fromTheDeals?: { count: number; proven: number; shown: number; deposit: number; thing: string } } | null;
   now: Date;
   timeZone: string;
-  /** The check-in opens a session each working day, on these days (cadence DAILY). */
-  daily?: { workingDays?: number[] | null } | null;
   /** Everybody's names in this check-in, to tell a wait on people here. */
   namesHere?: string[][];
   /** The person whose page it is runs the check-in. */
@@ -221,7 +246,11 @@ export interface TheRecordForOnePerson {
 const DAY = 86_400_000;
 const firstOf = (name: string | null | undefined) => (name ?? '').trim().split(/\s+/)[0] || '';
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const pluralOf = (word: string) => (/[^aeiou]y$/.test(word) ? `${word.slice(0, -1)}ies` : `${word}s`);
+/* The head noun takes the plural: "piece of work" is "pieces of work", never "piece of works" (day 1 retest 4, D-107). */
+const pluralOf = (word: string) => {
+  const [head, ...rest] = word.split(' of ');
+  return [/[^aeiou]y$/.test(head) ? `${head.slice(0, -1)}ies` : `${head}s`, ...rest].join(' of ');
+};
 const cap = (s: string) => (s ? `${s.charAt(0).toUpperCase()}${s.slice(1)}` : s);
 const stop = (s: string) => (/[.!?”]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
 
@@ -268,16 +297,19 @@ function theProofOf(r: TheRecordForOnePerson['items'][number]): { proven: boolea
 /* What the record says when a customer cannot buy now (the person's record reads it the same way). */
 const CANNOT_BUY_NOW = /\b(?:no budget|can['’]?t afford|cannot afford|not affordable|until (?:january|february|march|april|may|june|july|august|september|october|november|december|next (?:year|month|quarter))|next year|said no|not interested)\b/i;
 
-/** Whether a next step names a day. */
-function hasADay(r: AServedRecord, now: Date): boolean {
-  if (r.due) return true;
+/**
+ * Whether it has a next step with a day: the step the list under it shows ("Nothing booked" where there is none), with its due day or a
+ * day in its words. A due day with no step is not a step booked (fix round 25, cause G: D-03-R25-02; Moses read "Every open milestone you
+ * have has a next step and a day" above two milestones that said "Nothing booked").
+ */
+function hasANextStepWithADay(r: AServedRecord, now: Date): boolean {
   const words = String(r.nextStep ?? r.next ?? '').trim();
-  return !!words && !!theDayTheyMeant(words, now);
+  return !!words && (!!r.due || !!theDayTheyMeant(words, now));
 }
 
 /** A check-in that was due by now, which the person was asked to answer. */
 function wasDue(c: ACheckInRow, now: Date): boolean {
-  if (c.status === 'COMPLETED') return true;
+  if (isAnAccountGiven(c)) return true;
   const opened = c.availableFrom ?? c.createdAt ?? null;
   /* Open for more than a day and not done: it was due, and it was missed. One opened today is not counted yet. */
   return !!opened && new Date(opened).getTime() + DAY <= now.getTime();
@@ -311,12 +343,11 @@ export function myWorkFrom(r: TheRecordForOnePerson, checkInName: string): Omit<
   const settledN = promisesCounted.kept + promisesCounted.notDone;
   const keptN = promisesCounted.kept;
   /*
-   * A daily session left open counts once for each working day it stayed open, as the person's record counts it (final check, item 5).
-   * Done is a session they answered in, and a day they answered on is done whatever else opened and closed quietly that day: Peter's own
-   * page read "You did 4 of 5 check-ins on time" when he had answered on two days (polish round 15; a-day-they-checked-in.ts).
+   * The account's one count, as the person's record counts it (a-day-they-checked-in.ts theCheckInsCounted; fix round 27, AA): a quiet
+   * session on a day they answered another is left out, and on time is answered before the next one opened (Hafsah, 25 December 2026).
    */
-  const counted = theCheckInsCounted(r.checkIns.map((c) => ({ ...c, specific: c.specificityLevel === 'specific' || (c.specificityDimensions as any)?.checkable === 'specific' })), {
-    now: r.now, zone: r.timeZone, daily: r.daily, due: (c) => wasDue(c as ACheckInRow, r.now),
+  const counted = theCheckInsCounted(r.checkIns as any[], {
+    now: r.now, zone: r.timeZone, due: (c) => wasDue(c as ACheckInRow, r.now), beingRead: r.beingRead,
   });
   const rowOf = new Map(r.checkIns.map((c) => [c.id, c]));
   const asRow = (x: (typeof counted)[number]): ACheckInRow => ({ ...(rowOf.get(x.checkInId ?? '') ?? { id: x.checkInId ?? '', sessionNumber: x.sessionNumber ?? 0, status: 'NOT_STARTED' }), status: x.done ? 'COMPLETED' : 'NOT_STARTED' });
@@ -326,16 +357,19 @@ export function myWorkFrom(r: TheRecordForOnePerson, checkInName: string): Omit<
   /*
    * SPECIFIC BY THE BOARD'S OWN RULE (engine test, Drop Access). Kevin gave the M-Pesa code QJK4TL2MX9, "Jane wants 6 units, so I sent
    * a quote for 30k", names, days and amounts, and his My work said "0 of 6 were specific", while the board read the same rounds as
-   * checkable. A check-in is specific where its own read says so, or where at least one thing in it could be checked: the board's
-   * first test of whether a round can be checked (aRoundCanBeChecked).
+   * checkable. A check-in is specific where its own read says so, or where at least one thing in it could be checked (aCheckInWasSpecific).
+   * Out of the finished check-ins whose read is in: while a check-in is not read yet nothing is said of it, never "Specific 0 of 1" or
+   * "Most of this is general" before anybody has read it (D-302A).
    */
-  const specific = counted.filter((x) => x.specific);
+  const readYet = counted.filter((x) => x.done && !x.notReadYet);
+  /* Counted as specific only once read, so the count is never more than those read (a-day-they-checked-in.ts aCheckInWasSpecific). */
+  const specific = readYet.filter((x) => x.specific);
   /* Not a blocker of theirs to have tried on: a wait a colleague here is chasing or has promised (a-wait-somebody-else-chases). */
   /* Nor a customer's own budget or approval, asking for a view, or waiting for a check-in (final check, item 2). */
-  const raised = dedupeDependencies(r.raised.filter((d) => d.onParticipantId !== r.person.participantId && !aWaitSomebodyElseChases(String((d as any).what ?? ''), r.othersChase ?? []) && !notABlockerTheyRaised(d as any, { sales: words.sales, namesHere: r.namesHere, theLeadOnHerTeam: r.personRunsIt })) as any[]) as AHandoffRow[];
+  const raised = (r.raised.filter((d) => d.onParticipantId !== r.person.participantId && !aWaitSomebodyElseChases(String((d as any).what ?? ''), r.othersChase ?? []) && !notABlockerTheyRaised(d as any, { sales: words.sales, namesHere: r.namesHere, theLeadOnHerTeam: r.personRunsIt })) as any[]) as AHandoffRow[];
   /* What they said they tried: Peter's "I haven't done anything about that yet" is not something tried (Drop Access, second night run). */
   const tried = raised.filter((d) => saidWhatTheyTried(d.triedSaid));
-  const cleared = raised.filter((d) => d.status === 'CLEARED');
+  const cleared = raised.filter((d) => !aWaitIsStillWaitedFor(d));
   const creditors = [...new Set(r.credits.map((c) => c.fromName ?? 'A colleague'))];
   const creditCheckIns = new Set(r.credits.map((c, i) => c.checkInId ?? `credit-${i}`)).size;
   const attention = r.patterns.filter((p) => p.kind === 'attention');
@@ -369,7 +403,7 @@ export function myWorkFrom(r: TheRecordForOnePerson, checkInName: string): Omit<
         const toPlan = open.filter((i) => !CANNOT_BUY_NOW.test(String(((i as any).fields ?? {})['Budget stated'] ?? '')))
           .filter((i) => words.sales || !!i.due || !!String(i.nextStep ?? i.next ?? '').trim());
         if (!words.keepsItems || toPlan.length < 2) return read(b.key, 'Not enough yet', '', null);
-        const without = toPlan.filter((i) => !hasADay(i, r.now)).length;
+        const without = toPlan.filter((i) => !hasANextStepWithADay(i, r.now)).length;
         const strong = without === 0 || (without === 1 && toPlan.length >= 5);
         const happened = without === 0
           ? `Every open ${words.itemWord} ${self ? 'you have' : `${first} has`} has a next step and a day.`
@@ -427,7 +461,7 @@ export function myWorkFrom(r: TheRecordForOnePerson, checkInName: string): Omit<
            One missed check-in in four is not "Needs work" here while their record does not coach on it. */
         const fellShort = due.length - counted.filter((x) => x.done && x.onTime && x.specific).length;
         const strong = fellShort < 2 || (done.length / due.length >= 0.8 && onTime.length / due.length >= 0.7 && (done.length ? specific.length / done.length : 0) >= 0.7);
-        const happened = theCheckInsSaid(You, { done: done.length, due: due.length, onTime: onTime.length, specific: specific.length });
+        const happened = theCheckInsSaid(You, { done: done.length, due: due.length, onTime: onTime.length, specific: specific.length, notReadYet: counted.filter((x) => x.notReadYet).length, beingRead: counted.filter((x) => x.beingRead).length, started: counted.filter((x) => x.started).length });
         return read(b.key, strong ? 'Strength' : 'Needs work', happened, plural(due.length, 'check-in'));
       }
     }
@@ -470,19 +504,26 @@ export function myWorkFrom(r: TheRecordForOnePerson, checkInName: string): Omit<
       : { value: String(finished.length), label: onADeposit.length ? `${words.doneWord}, ${paidInFull.length} paid with proof, ${onADeposit.length} on a deposit` : `${words.doneWord}, ${proven.length} with proof` });
   }
   if (r.target) {
-    numbers.push(r.target.count > r.target.target
-      ? { value: `${r.target.count - r.target.target} over`, label: `${your} target of ${r.target.target}` }
-      : { value: `${r.target.count} of ${r.target.target}`, label: `${your} target` });
+    /* A limit is said as a limit, in the one sentence every board says (how-a-target-stands.ts, D-247W); an aim is the tile's figure, "4 of 40". */
+    numbers.push(isALimit(r.target)
+      ? { value: howATargetStands(r.target), label: `${your} limit` }
+      /* Nothing reported is said so, never "0 of 30" (D-322W). */
+      : r.target.reported === false && !r.target.fromTheDeals
+      ? { value: howATargetStands(r.target), label: `${your} target` }
+      : r.target.count > r.target.target
+      ? { value: `${(r.target.count - r.target.target).toLocaleString('en-GB')} over`, label: `${your} target of ${r.target.target.toLocaleString('en-GB')}` }
+      : { value: `${r.target.count.toLocaleString('en-GB')} of ${r.target.target.toLocaleString('en-GB')}`, label: `${your} target` });
   }
   if (settledN) numbers.push({ value: `${keptN} of ${settledN}`, label: 'promises kept' });
-  if (numbers.length < 3 && due.length) numbers.push({ value: `${done.length} of ${due.length}`, label: 'check-ins' });
+  /* The check-ins answered are a line of their own, never a tile beside the work: Halima's "1 of 1" sat over "Nothing needs work yet". */
+  const answered = due.length ? `${self ? 'You have' : `${first} has`} answered ${done.length} of ${due.length} check-ins.` : null;
 
   const needsWork = behaviours.find((b) => b.verdict === 'Needs work');
   const focus = needsWork ? { line: needsWork.toImprove!, why: needsWork.happened } : null;
 
   /* ------------------------------------------------------------------ to do */
   const othersNeed = r.waitsOnThem
-    .filter((d) => d.status !== 'CLEARED' && d.fromParticipantId !== r.person.participantId)
+    .filter((d) => aWaitIsStillWaitedFor(d) && d.fromParticipantId !== r.person.participantId)
     .map((d) => {
       const who = d.fromName || 'A colleague';
       const by = String(d.dueSaid ?? '').trim().replace(/^by\s+/i, '');
@@ -490,7 +531,7 @@ export function myWorkFrom(r: TheRecordForOnePerson, checkInName: string): Omit<
         id: d.id,
         /* "Wanjiru is waiting on you to see the payment for FN-004 in the bank", never "for to see" (Muchemi & Co, second night run). */
         text: `${who} ${who === 'You' ? 'are' : 'is'} waiting on ${self ? 'you' : first} ${/^to\b/i.test(String(d.what).trim()) ? '' : 'for '}${String(d.what).trim().replace(/[.\s]+$/, '')}.`,
-        when: by ? `By ${by}` : `Since ${aDay(d.createdAt, r.timeZone)}`,
+        when: by ? `By ${by}` : `Since ${aDay(whenAWaitBegan(d as any)!, r.timeZone)}`,
       };
     });
   const recentlyDone = (c: ACommitmentRow) => c.status === 'DONE' && !!c.settledAt && r.now.getTime() - new Date(c.settledAt).getTime() <= 14 * DAY;
@@ -510,6 +551,24 @@ export function myWorkFrom(r: TheRecordForOnePerson, checkInName: string): Omit<
       };
     })
     .sort((a, b) => Number(a.done) - Number(b.done) || Number(b.late) - Number(a.late));
+
+  /*
+   * WHAT IS OPEN, IN ONE SENTENCE, FROM THE TO-DOS AND THE BLOCKERS TOGETHER. Halima's page said "Nothing needs work yet" above her open
+   * blocker, the signed office cleaning agreement, because the line was written without the blockers.
+   */
+  const openWaits = raised.filter((d) => aWaitIsStillWaitedFor(d));
+  const openToDos = othersNeed.length + own.filter((t) => !t.done).length;
+  const waitingFor = openWaits.length === 1
+    ? `waiting ${/^to\b/i.test(String(openWaits[0].what).trim()) ? '' : 'for '}${String(openWaits[0].what).trim().replace(/[.\s]+$/, '').replace(/^./, (c) => c.toLowerCase())}`
+    : `waiting on ${plural(openWaits.length, 'thing')} from somebody else`;
+  const isOrAre = self ? 'are' : 'is';
+  const openSays = openToDos && openWaits.length
+    ? `${You} ${self ? 'have' : 'has'} ${plural(openToDos, 'thing')} to do, and ${isOrAre} ${waitingFor}.`
+    : openWaits.length
+    ? `${You} ${isOrAre} ${waitingFor}. Nothing else is open.`
+    : openToDos
+    ? `${You} ${self ? 'have' : 'has'} ${plural(openToDos, 'thing')} to do.`
+    : `Nothing is open for ${self ? 'you' : first} right now.`;
 
   /* ------------------------------------------------------------------ what you achieved */
   const achieved: { text: string; proof: string }[] = [
@@ -538,12 +597,20 @@ export function myWorkFrom(r: TheRecordForOnePerson, checkInName: string): Omit<
   const reports: MyWorkServed['reports'] = self
     ? {
         heading: 'Your reports',
-        items: [...done].reverse().slice(0, 3).map((c) => ({
+        items: [
+          /* Only a check-in whose own report is ready, as the board and the end of the check-in say (D-255A). */
+          ...done.filter((c) => !r.reportReady || r.reportReady.has(c.id)).map((c) => ({ c, at: c.completedAt ?? c.availableFrom ?? null, setUp: false, extra: !!(c as any).optional })),
+          /* And her reports from the check-ins the sessions count leaves out: the set-up, or an optional one of hers (D-191). */
+          ...(r.moreReports ?? []).filter((m) => !done.some((c) => c.id === m.checkInId)).map((m) => ({ c: { id: m.checkInId, sessionNumber: m.sessionNumber } as any, at: m.completedAt, setUp: m.isSetup, extra: !m.isSetup })),
+        ].sort((x, y) => new Date(y.at ?? 0).getTime() - new Date(x.at ?? 0).getTime()).slice(0, 3).map(({ c, at, setUp, extra }: { c: any; at: any; setUp: boolean; extra?: boolean }) => ({
           checkInId: c.id,
-          when: aDayWithItsName(c.completedAt ?? c.availableFrom ?? r.now, r.timeZone, r.now),
+          when: aDayWithItsName(at ?? r.now, r.timeZone, r.now),
           /* What they said, worded as said: their word, not a fact the page states. */
           /* In quotation marks only when they typed it word for word (their-words-as-said.ts); otherwise said plainly. */
-          line: lineOf.get(c.id) ? (mayBeQuoted(lineOf.get(c.id)!.saidWordForWord) ? `You said ${theirWordsAsSaid(lineOf.get(c.id)!.text, true)}.` : `${capTheFirst(theWordsAlone(lineOf.get(c.id)!.text))}.`) : `Check-in ${c.sessionNumber}.`,
+          line: setUp ? 'Your report from setting up this check-in.'
+            : lineOf.get(c.id) ? (mayBeQuoted(lineOf.get(c.id)!.saidWordForWord) ? `You said ${theirWordsAsSaid(lineOf.get(c.id)!.text, true)}.` : `${capTheFirst(theWordsAlone(lineOf.get(c.id)!.text))}.`)
+              /* An extra check-in of hers is not a session, so it is never called by a session's number (D-335W). */
+              : extra ? 'Your report from a check-in you added.' : `Check-in ${c.sessionNumber}.`,
         })),
         emptySays: 'You have no report of your own yet.',
       }
@@ -584,7 +651,9 @@ export function myWorkFrom(r: TheRecordForOnePerson, checkInName: string): Omit<
         : `What ${first} needs to do and what ${first} has done.`,
       numbers: numbers.slice(0, 3),
       focus: null,
-      focusEmpty: NOT_SHOWN_IN_THIS_ORGANISATION,
+      open: openSays,
+      answered,
+      reported: r.target?.saidBeside ?? null,
       toDo: {
         othersNeed,
         own,
@@ -609,18 +678,21 @@ export function myWorkFrom(r: TheRecordForOnePerson, checkInName: string): Omit<
         done: done.length,
         onTime: 0,
         specific: 0,
-        emptySays: due.length ? null : (self ? 'No check-in has been due yet.' : `No check-in has been due for ${first} yet.`),
+        specificOf: 0,
+        /* Said only where no check-in is listed at all: "No check-in has been due yet." sat above Achieng's own check-ins 2 and 3 (D-325W). */
+        emptySays: due.length || r.checkIns.length || r.listed ? null : (self ? 'No check-in has been due yet.' : `No check-in has been due for ${first} yet.`),
       },
       reports,
       items: {
-        heading: `${Your} ${words.itemsWord}`,
+        /* A check-in that keeps no items (an agreement, a new hire's, an evaluation) draws no items section at all (D-319A). */
+        heading: rows.length || words.keepsItems ? `${Your} ${words.itemsWord}` : '',
         note: `${open.length} open`,
         itemWord: words.itemWord,
         rows,
         /* Said only where there are none: "You have no deals on the board yet." was served beside Kevin's four deals (polish round 15, U8). */
         emptySays: rows.length ? '' : words.keepsItems
           ? (self ? `You have no ${words.itemsWord} on the board yet.` : `${first} has no ${words.itemsWord} on the board yet.`)
-          : 'This check-in keeps no items on its board.',
+          : '',
       },
     };
   }
@@ -635,9 +707,9 @@ export function myWorkFrom(r: TheRecordForOnePerson, checkInName: string): Omit<
       : `What ${first} needs to do, what ${first} has done, and how ${first} can get better.`,
     numbers: numbers.slice(0, 3),
     focus,
-    focusEmpty: self
-      ? 'Nothing needs work yet.'
-      : 'Nothing needs work yet.',
+    open: openSays,
+    answered,
+    reported: r.target?.saidBeside ?? null,
     toDo: {
       othersNeed,
       own,
@@ -669,18 +741,20 @@ export function myWorkFrom(r: TheRecordForOnePerson, checkInName: string): Omit<
       done: done.length,
       onTime: onTime.length,
       specific: specific.length,
-      emptySays: due.length ? null : (self ? 'No check-in has been due yet.' : `No check-in has been due for ${first} yet.`),
+      specificOf: readYet.length,
+      emptySays: due.length || r.checkIns.length || r.listed ? null : (self ? 'No check-in has been due yet.' : `No check-in has been due for ${first} yet.`),
     },
     reports,
     items: {
-      heading: `${Your} ${words.itemsWord}`,
+      /* A check-in that keeps no items (an agreement, a new hire's, an evaluation) draws no items section at all (D-319A). */
+        heading: rows.length || words.keepsItems ? `${Your} ${words.itemsWord}` : '',
       note: `${open.length} open`,
       itemWord: words.itemWord,
       rows,
       /* Said only where there are none: "You have no deals on the board yet." was served beside Kevin's four deals (polish round 15, U8). */
       emptySays: rows.length ? '' : words.keepsItems
         ? (self ? `You have no ${words.itemsWord} on the board yet.` : `${first} has no ${words.itemsWord} on the board yet.`)
-        : 'This check-in keeps no items on its board.',
+        : '',
     },
   };
 }
@@ -700,6 +774,8 @@ const GROUND_SELECT = {
     select: {
       id: true, userId: true, email: true, nameGiven: true, partyType: true, managingOnly: true, createdAt: true, joinedAt: true,
       user: { select: { firstName: true, lastName: true } },
+      /* Whether they have finished a check-in of their own, so a lead who only manages still has My work once she has (D-191). */
+      checkIns: { where: { status: 'COMPLETED' }, select: { id: true }, take: 1 },
     },
   },
 };
@@ -730,7 +806,8 @@ export async function readMyWork(
   if (!isLead && !mine && !asTheirManager) throw new ForbiddenException('My work is for each person in this check-in and the person who runs it.');
 
   /* Whose page: a person only ever their own; the lead anybody's who takes part. Refused before anything about them is read. */
-  const checksIn = (p: any) => !p.managingOnly;
+  /* Somebody who checks in, or a lead who only manages and has finished a check-in of her own: her report is hers (D-191). */
+  const checksIn = (p: any) => !p.managingOnly || (p.checkIns?.length ?? 0) > 0;
   const people = participants.filter((p) => checksIn(p) && (p.userId !== ground.initiatorId || p.id === mine?.id));
   let person: any;
   if (asTheirManager) {
@@ -771,14 +848,21 @@ export async function readMyWork(
   const items = boardRows.filter((row: any) => row?.ownerParticipantId === pid);
   const patterns = ((served?.patterns ?? []) as any[]).filter((p: any) => p?.participantId === pid);
 
-  const [promises, deps, mentions, allTheirCheckIns, lines, objectives] = await Promise.all([
+  /* The check-in's account (one-source plan, step 1): the waits they raised and the waits on them, each with whether it is open, as every
+     page reads them, cut for this reader by the one filter. */
+  const account = await theAccountOf(prisma, ground.id, now);
+  const deps = theAccountForThisReader(account, { participantId: mine?.id ?? null, runsIt: isLead }).waits
+    .filter((d) => d.fromParticipantId === pid || d.onParticipantId === pid);
+  const [promises, mentions, allTheirCheckIns, lines, objectives] = await Promise.all([
     /* Their promises, read once for every page (grounds/the-promises-counted-once.ts). */
     thePromisesOf(prisma, [pid], () => ground.label ?? '', { groundId: ground.id, now }),
-    prisma.groundDependency?.findMany?.({ where: { groundId: ground.id, OR: [{ fromParticipantId: pid }, { onParticipantId: pid }] }, orderBy: { createdAt: 'asc' } }).catch(() => []) ?? [],
     prisma.workMention?.findMany?.({ where: { groundId: ground.id, aboutParticipantId: pid, kind: 'CREDIT' }, select: { sourceParticipantId: true, checkInId: true } }).catch(() => []) ?? [],
     prisma.checkIn?.findMany?.({
-      where: { participantId: pid, groundId: ground.id, ...A_SESSION_OF_THEIRS },
+      /* Her check-ins, the one owner of whether and how often she checked in (A_CHECK_IN_OF_THEIRS): a lead's own extra ones are hers, so
+         "None of your check-ins has been due yet" never sits above the check-ins she did (D-325W, retest 10). */
+      where: { participantId: pid, groundId: ground.id, ...A_CHECK_IN_OF_THEIRS },
       select: {
+        optional: true,
         id: true, sessionNumber: true, status: true, availableFrom: true, createdAt: true, completedAt: true, specificityLevel: true, specificityDimensions: true, closedReason: true,
         /* Their own answers in it, to count what actually happened (a-day-they-checked-in.ts). */
         turns: { where: { role: 'PERSON' }, select: { createdAt: true }, orderBy: { createdAt: 'asc' } },
@@ -790,7 +874,8 @@ export async function readMyWork(
       select: { kind: true, text: true, audience: true, aboutParticipantId: true, createdAt: true },
       orderBy: { createdAt: 'asc' },
     }).catch(() => []) ?? [],
-    prisma.groundObjective?.findMany?.({ where: { groundId: ground.id, ownerParticipantId: pid }, select: { id: true, name: true, target: true, count: true, ownerParticipantId: true, isADecisionAboutAPerson: true }, /* The same order as the You page lists them, so both lead with one target (two-week check, Joseph). */ orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] }).catch(() => []) ?? [],
+    /* Each target's number as it is counted now, as the board and the You page count it (where-each-thing-stands-now.ts), never a number stored earlier. */
+    theTargetsNow(prisma, { groundId: ground.id, ownerParticipantId: pid }, { select: { id: true, name: true, target: true, count: true, direction: true, ownerParticipantId: true, isADecisionAboutAPerson: true }, /* The same order as the You page lists them, so both lead with one target (two-week check, Joseph). */ orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] }, now),
   ]);
 
   /*
@@ -813,18 +898,16 @@ export async function readMyWork(
       ...(p.explicit !== undefined ? { explicit: p.explicit } : {}),
     }));
 
-  /* Colleagues' own waits and promises here, to tell which waits are theirs to chase. Never served. */
-  const [othersDeps, othersCommitments] = await Promise.all([
-    prisma.groundDependency?.findMany?.({ where: { groundId: ground.id, fromParticipantId: { not: pid } }, select: { what: true } }).catch(() => []) ?? [],
-    prisma.groundCommitment?.findMany?.({ where: { groundId: ground.id, participantId: { not: pid } }, select: { text: true } }).catch(() => []) ?? [],
-  ]);
+  /* Colleagues' own waits and promises here, from the whole account, to tell which waits are theirs to chase. Never served. */
+  const othersDeps = account.waits.filter((d) => d.fromParticipantId !== pid);
+  const othersCommitments = account.promises.filter((c) => c.participantId !== pid);
 
   /*
    * Their own first line in each finished check-in, for the person alone: a person's own report is private, always. Read through the one
    * reader of the assessments, as the person reads their own, so how each thing stands comes with it: what the read says cannot be true
    * as said is never offered back to them (Hafsah, 4 November 2026; theStandingOf in the-assessment.ts).
    */
-  const done = (checkIns as any[]).filter((c) => c.status === 'COMPLETED');
+  const done = (checkIns as any[]).filter((c) => isAnAccountGiven(c));
   const doneIds = new Set(done.map((c) => c.id));
   const ownLines = reader === 'self' && done.length
     ? ((await theFactsOnRecord(prisma, { groundId: ground.id, reader: { kind: 'the person', participantId: pid } }).catch(() => [] as AFact[]))
@@ -834,12 +917,21 @@ export async function readMyWork(
       }, []))
     : [];
 
+  /* Her own reports from finished check-ins the sessions count leaves out (A_SESSION_OF_THEIRS): the set-up, or an optional one of hers. Each is
+     hers, and the chat says it will be in My work (D-191). */
+  const moreReports = reader === 'self'
+    ? (((await Promise.resolve(prisma.checkIn?.findMany?.({ where: { participantId: pid, groundId: ground.id, status: 'COMPLETED', sessionReport: { not: Prisma.DbNull }, OR: [{ isSetup: true }, { optional: true }] }, select: { id: true, completedAt: true, sessionNumber: true, isSetup: true } })).catch(() => [])) ?? []) as any[])
+    : [];
+
+  /* The rounds that have been due to them, by the one count of the round (one-source audit, R4), so "No check-in has been due yet." is said only when none has (D-325W). */
+  const theRound = await theRoundOn(prisma, ground.id, { now }).catch(() => null);
+  const listed = Object.values(theRound?.bySession ?? {}).filter((s) => s.onTheCheckIn.includes(pid) || s.answered.includes(pid)).length;
+
   const helpWith = !asTheirManager && (reader === 'lead' || THE_LEADS_NOTE_SHOWS_ON_THEIR_OWN_MY_WORK)
     ? [...(lines as any[])].reverse().find((l) => l.kind === 'HELP_WITH' && l.aboutParticipantId === pid && String(l.text ?? '').trim())?.text ?? null
     : null;
   /* The person's own target, through the one rule for whose number is whose: the lead reads every one, a person their own. */
-  /* Each target's number as it is counted now, as the board and the You page count it (an-aim-is-counted-now.ts), never a number stored earlier. */
-  const objectivesNow = await withTheirCountNow(prisma, ground as any, (objectives as any[]) ?? [], now).catch(() => (objectives as any[]) ?? []);
+  const objectivesNow = (objectives as any[]) ?? [];
   const mayRead = targetsFor(objectivesNow as any[], mine?.id ?? null, 'their own', { isLead }).shown as any[];
   const target = mayRead.find((o) => o.ownerParticipantId === pid && !o.isADecisionAboutAPerson && typeof o.target === 'number' && o.target > 0) ?? null;
 
@@ -862,14 +954,21 @@ export async function readMyWork(
     ].filter((t) => t.trim()),
     credits: (mentions as any[]).filter((m) => m.sourceParticipantId !== pid).map((m) => ({ fromName: nameOf(m.sourceParticipantId), checkInId: m.checkInId ?? null })),
     checkIns: checkIns as any[],
+    beingRead: new Set((await theAnswersStillBeingRead(prisma, ground.id, pid, now)).map((x) => x.checkInId).filter((id): id is string => !!id)),
     ownLines,
+    listed,
+    reportReady: reader === 'self' ? await theCheckInsWhoseReportIsReady(prisma, (checkIns as any[]).filter((c) => c.status === 'COMPLETED').map((c) => c.id).filter(Boolean)) : undefined,
+    moreReports: moreReports.map((m) => ({ checkInId: m.id, completedAt: m.completedAt ?? null, sessionNumber: m.sessionNumber ?? 0, isSetup: !!m.isSetup })),
     patterns: judgements ? patterns.map((p: any) => ({ heading: String(p.heading ?? ''), kind: String(p.kind ?? ''), oneStep: p.oneStep ?? null, yours: p.yours })) : [],
     teamCoaching: (lines as any[]).filter((l) => l.kind === 'COACHING').map((l) => String(l.text ?? '').trim()).filter(Boolean),
     helpWith: judgements ? helpWith : null,
-    target: target ? { count: target.count ?? 0, target: target.target, ...(target.fromTheDeals ? { fromTheDeals: { count: target.fromTheDeals.count, proven: target.fromTheDeals.proven ?? 0, shown: target.fromTheDeals.shown ?? 0, deposit: target.fromTheDeals.deposit ?? 0, thing: target.fromTheDeals.thing } } : {}) } : null,
+    target: target ? { count: target.count ?? 0, target: target.target, direction: target.direction ?? null, ...(() => {
+      /* What they last reported of it, the board's sentence from the account's line (fix round 27, AA: D-03-R27-01). */
+      const x = account.targets.find((t) => t.id === target.id)?.reported?.find((y) => y.participantId === pid);
+      return { reported: !!x || !!target.count, saidBeside: x ? whatTheyReportedBesideTheTarget(x, { name, isYou: reader === 'self' }, target.count ?? 0, now) : null };
+    })(), ...(target.fromTheDeals ? { fromTheDeals: { count: target.fromTheDeals.count, proven: target.fromTheDeals.proven ?? 0, shown: target.fromTheDeals.shown ?? 0, deposit: target.fromTheDeals.deposit ?? 0, thing: target.fromTheDeals.thing } } : {}) } : null,
     now,
     timeZone,
-    daily: String((ground as any).cadence ?? '').toUpperCase() === 'DAILY' ? { workingDays: (ground as any).workingDays ?? null } : null,
     namesHere: participants.map((p: any) => [p.user?.firstName ?? '', p.user?.lastName ?? ''].filter(Boolean)),
     personRunsIt: !!person.userId && person.userId === ground.initiatorId,
   };
@@ -884,14 +983,15 @@ export async function readMyWork(
     : built;
   /* The person's record, read from where it is kept and never rebuilt here: the person's own, or, for the lead, the person's in this check-in. */
   const theirRecord = judgements && page.on === true && !(page as any).judgements
-    ? await theRecordOnTheirPage(prisma, { groundId: ground.id, organizationId: ground.organizationId, label: ground.label || 'this check-in', pid, firstName: firstOf(name), self: reader === 'self', userId: person.userId ?? null, leadFirst, timeZone })
+    ? await theRecordOnTheirPage(prisma, { groundId: ground.id, organizationId: ground.organizationId, label: ground.label || 'this check-in', pid, firstName: firstOf(name), self: reader === 'self', runsIt: isLead, userId: person.userId ?? null, leadFirst, timeZone })
     : null;
   return { ...page, ...(theirRecord ? { record: theirRecord } : {}), ...(peopleList ? { people: peopleList } : {}) };
 }
 
 /** The record part of the page, for the person or the lead. Across their other check-ins only for the person themself. */
-async function theRecordOnTheirPage(prisma: any, o: { groundId: string; organizationId: string | null; label: string; pid: string; firstName: string; self: boolean; userId: string | null; leadFirst?: string; timeZone?: string }): Promise<MyWorkServed['record'] | null> {
-  const stored = await readThePersonsRecord(prisma, o.pid);
+async function theRecordOnTheirPage(prisma: any, o: { groundId: string; organizationId: string | null; label: string; pid: string; firstName: string; self: boolean; runsIt: boolean; userId: string | null; leadFirst?: string; timeZone?: string }): Promise<MyWorkServed['record'] | null> {
+  /* The person reads their own record as the owner of who may read a line lets them; the lead (and their manager, as the lead) reads it whole. */
+  const stored = await readThePersonsRecord(prisma, o.pid, o.self ? theReader(o.runsIt, o.pid) : THE_LEAD);
   if (!stored) return null;
   const words = theRecordInWords(stored.record, stored.coaching, { self: o.self, firstName: o.firstName }, o.label);
   if (!o.self) return words;
@@ -907,12 +1007,12 @@ function emptyFor(label: string | null) {
   return {
     heading: 'My work',
     topLine: 'Nobody is on this check-in yet.',
-    numbers: [], focus: null, focusEmpty: '',
+    numbers: [], focus: null, open: '', answered: null,
     toDo: { othersNeed: [], own: [], emptySays: '' },
     achieved: { items: [], note: '', emptySays: '' },
     performing: { note: '', behaviours: [], libraryNote: '' },
     coaching: { better: [], keep: [], betterEmpty: '', keepEmpty: '' },
-    checkIns: { heading: '', due: 0, done: 0, onTime: 0, specific: 0, emptySays: null },
+    checkIns: { heading: '', due: 0, done: 0, onTime: 0, specific: 0, specificOf: 0, emptySays: null },
     reports: { heading: '', items: [], emptySays: '' },
     items: { heading: '', note: '', itemWord: '', rows: [], emptySays: '' },
     checkInName: label || 'This check-in',

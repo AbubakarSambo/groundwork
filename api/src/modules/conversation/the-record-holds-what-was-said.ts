@@ -219,9 +219,15 @@ export function restoreTheirWords(reply: string, personSaid: string[]): string {
 
   for (const invented of namesNobodySaid(reply, personSaid)) {
     const first = norm(invented.split(/\s+/)[0]);
+    /*
+     * ONLY A SHORTENING OF THEIR WORD IS THEIRS, NEVER A LONGER WORD THAT HAPPENS TO START WITH ONE (20-day run, D-010). This also
+     * took a word that merely began with one of theirs, so after somebody wrote "what is finished and what is stuck", the set-up's
+     * "a phone number if they use WhatsApp" reached them as "if they use what", and "Kenyans" could become "Kenya". A shortened name
+     * is the mangling this repairs ("Microchip" for "microchipshit"); a longer word is a different word.
+     */
     const theirs = theirWords.find((w) => {
       const n = norm(w);
-      return n.length >= 4 && (n.startsWith(first) || first.startsWith(n)) && n !== first;
+      return n.length >= 4 && n.startsWith(first) && n !== first;
     });
     if (theirs) {
       out = out.split(invented).join(theirs);

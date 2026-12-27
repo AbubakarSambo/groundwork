@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { WhatsAppAddOnService } from './whatsapp-add-on.service';
-import { whatsAppIsOnFor } from '../whatsapp/only-where-whatsapp-is-turned-on';
+import { organisationsWhereWhatsAppIsOn } from '../whatsapp/only-where-whatsapp-is-turned-on';
 
 /* Comments are taken out before anything is matched, so a sentence in a comment cannot satisfy a check (a-guard-that-a-comment-satisfies-is-not-a-guard). */
 const withoutComments = (t: string): string => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
@@ -14,6 +14,9 @@ const withoutComments = (t: string): string => t.replace(/\/\*[\s\S]*?\*\//g, ''
  *
  * Read as the admin of a paying organisation that never added WhatsApp, and as a person in it: in the free month, and
  * after it. Nothing here is charged; Stripe is not reached.
+ *
+ * Rewritten 24 December 2026 (Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per
+ * person and the 20-person cap are gone). The free month no longer decides anything: WhatsApp is on before it, in it and after it.
  */
 const NOW = new Date('2026-10-15T10:00:00Z');
 const PLANS = [{ plan: 'SMALL_TEAM', amountCents: 9000, memberCap: 20, whatsappAddOnCents: 7200, whatsappMonthlyLimit: 2000, whatsappAddOnStripePriceId: null, whatsappPersonCents: 400 }];
@@ -30,47 +33,36 @@ function addOnFor(org: any) {
     whatsAppMonthlyUse: { findUnique: jest.fn(async () => null) },
   };
   const pricing: any = { getFreeTrial: async () => ({ on: true, teamsUnder: 20, months: 1, onSince: '2026-09-01T00:00:00Z' }), getFreeMemberLimit: async () => 5 };
-  return new WhatsAppAddOnService(prisma, pricing, { isConfigured: false } as any);
+  return new WhatsAppAddOnService(prisma, pricing);
 }
 
-describe('every organisation has WhatsApp on for a free month', () => {
-  it('in its free month, WhatsApp goes without anybody turning it on, and nothing is charged', async () => {
+describe('every organisation has WhatsApp on, in its free month and after it', () => {
+  it('in its free month, WhatsApp goes without anybody turning it on', async () => {
     const addOn = addOnFor({ ...PAYING, whatsappFreeUntil: new Date('2026-11-13T00:00:00Z') });
     const s = await addOn.standing('org-baridi', NOW);
     expect(s.sending).toBe(true);
-    expect(s.charged).toBe(false);
-    expect(whatsAppIsOnFor({ whatsappAddOnOn: false, whatsappFreeUntil: new Date('2026-11-13T00:00:00Z') }, NOW)).toBe(true);
+    expect(s.heldBecause).toBeNull();
+    expect(await organisationsWhereWhatsAppIsOn({ isEnabled: async () => true }, ['org-baridi'])).toEqual(new Set(['org-baridi']));
   });
 
-  it('nothing is charged for WhatsApp during the free month, even when a paying organisation adds it to its subscription', async () => {
-    /* Paying, past its trial, the switch on: the line goes on the bill only once the free month has ended (Hafsah, fix list item 2). */
-    const stripe: any = { isConfigured: true, stripe: { subscriptionItems: { create: jest.fn(), update: jest.fn(), retrieve: jest.fn(), del: jest.fn() } } };
+  /* Hafsah, 10 December 2026: WhatsApp is in the plan's price, so the free month ending changes nothing and nothing reaches Stripe. */
+  it('when the free month ends nothing changes: it still goes, and the service has nothing that writes to Stripe', async () => {
     const org = { ...PAYING, whatsappAddOnOn: true, whatsappFreeUntil: new Date('2026-11-13T00:00:00Z') };
-    const addOn = new WhatsAppAddOnService((addOnFor(org) as any).prisma, (addOnFor(org) as any).pricing, stripe);
-    const s = await addOn.standing('org-baridi', NOW);
-    expect(s.sending).toBe(true);
-    expect(s.charged).toBe(false);
-    await addOn.syncTheStripeLine('org-baridi', NOW);
-    expect(stripe.stripe.subscriptionItems.create).not.toHaveBeenCalled();
-    expect(stripe.stripe.subscriptionItems.update).not.toHaveBeenCalled();
+    const addOn = addOnFor(org);
+    expect((await addOn.standing('org-baridi', NOW)).sending).toBe(true);
+    expect((await addOn.standing('org-baridi', new Date('2026-11-14T10:00:00Z'))).sending).toBe(true);
+    expect((addOn as any).syncTheStripeLine).toBeUndefined();
     const read: any = await addOn.whatTheyRead('org-baridi', true, NOW);
-    expect(read.says.charge).toBe('Nothing is charged for WhatsApp until its free month ends on 13 November 2026.');
-    expect(read.says.freeMonth).toBe('WhatsApp is free until 13 November 2026. After that it is paid as part of your subscription.');
-
-    /* The day after the month ends, it is charged: $4 for each person who used it (fix list item 6). */
-    const after = new Date('2026-11-14T10:00:00Z');
-    expect((await addOn.standing('org-baridi', after)).charged).toBe(true);
+    expect(JSON.stringify(read)).not.toMatch(/free month|charged|subscription/);
   });
 
-  it('the admin reads the WhatsApp part, with the free month and how to keep it', async () => {
+  it('the admin reads that WhatsApp is included, with nothing about a free month or a switch', async () => {
     const addOn = addOnFor({ ...PAYING, whatsappFreeUntil: new Date('2026-11-13T00:00:00Z') });
     const read: any = await addOn.whatTheyRead('org-baridi', true, NOW);
-    expect(read.says.onOrOff).toBe('WhatsApp is on for your organisation during its free month.');
-    /* Since 4ec8f748f (25 November 2026), the free month carries WhatsApp free for up to 20 people. */
-    expect(read.says.freeMonth).toBe('WhatsApp is free for up to 20 people until 13 November 2026. To keep it after that, add it to your subscription with the switch above.');
-    expect(read.on).toBe(false);
-    /* The one fact every page reads (15 October): on for the organisation, which is what onOrOff says. */
-    expect(read.onForTheOrganisation).toBe(true);
+    expect(read.says.included).toBe('WhatsApp is included in your plan.');
+    expect(read.says).not.toHaveProperty('freeMonth');
+    expect(read).not.toHaveProperty('on');
+    expect(read).not.toHaveProperty('onForTheOrganisation');
   });
 
   it('a person in it is not told WhatsApp is off', async () => {
@@ -79,16 +71,16 @@ describe('every organisation has WhatsApp on for a free month', () => {
     expect(read).toEqual({ sending: true, says: null });
   });
 
-  it('after the month, it is off until it is added to the subscription, and the admin is told so', async () => {
+  it('after the month, it is still on without being added to anything, and the admin is told nothing is off', async () => {
     const addOn = addOnFor({ ...PAYING, whatsappFreeUntil: new Date('2026-10-14T00:00:00Z') });
     const s = await addOn.standing('org-baridi', NOW);
-    expect(s.sending).toBe(false);
-    expect(s.heldBecause).toBe('not turned on');
+    expect(s.sending).toBe(true);
+    expect(s.heldBecause).toBeNull();
     const read: any = await addOn.whatTheyRead('org-baridi', true, NOW);
-    expect(read.says.onOrOff).toBe('WhatsApp is off for your organisation, so check-ins stay in the app.');
-    expect(read.says.freeMonth).toBeNull();
+    expect(JSON.stringify(read)).not.toMatch(/off for your organisation|stay in the app/);
   });
 
+  /* The column stays for one release in case of a rollback; nothing reads it any more. */
   it('organisations already here get the month from the day it came in, and new ones from when they are made', () => {
     const sql = withoutComments(readFileSync(join(__dirname, '..', '..', '..', 'prisma', 'migrations', '20261014090000_whatsapp_is_free_for_a_month', 'migration.sql'), 'utf8'));
     expect(sql).toContain(`ALTER TABLE "organizations" ADD COLUMN IF NOT EXISTS "whatsapp_free_until" TIMESTAMP(3);`);

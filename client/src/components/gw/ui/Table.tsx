@@ -1,4 +1,5 @@
 import React from 'react'
+import { useRowsOpenInPlace } from './rows-open-in-place'
 import { Tag, type TagTone } from './Tag'
 import { Button } from './Button'
 import { useTheDesignSystem } from './the-design-system'
@@ -113,7 +114,12 @@ export function Table({ caption, columns: allColumns, rows: allRows, totals, hid
   const phoneScreen = useIsAPhone()
   const cut = phoneScreen && !showAll && allRows.length > limit
   const rows = cut ? allRows.slice(0, limit) : allRows
-  const stack = phone === 'stack'
+  const inPlace = useRowsOpenInPlace()
+  /* Nothing on a board scrolls sideways on a phone. */
+  const stack = phone === 'stack' || (inPlace && phoneScreen && columns.length > 3)
+  /* On a board, a record on a phone is its name, its figures, its stage and what is next; a tap shows the rest of it in place. */
+  const opens = inPlace && stack && !hideHeader && columns.length > 3 && phoneScreen
+  const [openRows, setOpenRows] = React.useState<Record<number, boolean>>({})
   const r = (role: string) => (stack ? { role } : {})
   // A stacked cell has no column beside it, so it carries its column's name, drawn small above its value on a phone only (the
   // stylesheet draws `data-label`, so the name is not a second copy in the page's text). Skipped where the header is hidden on purpose
@@ -136,7 +142,7 @@ export function Table({ caption, columns: allColumns, rows: allRows, totals, hid
         </thead>
         <tbody {...r('rowgroup')}>
           {rows.map((row, i) => (
-            <tr key={i} className={row._highlight ? k.hl : undefined} {...r('row')}>
+            <tr key={i} className={[row._highlight && k.hl, opens && 'nl-rec', opens && openRows[i] && 'nl-open'].filter(Boolean).join(' ') || undefined} {...r('row')}>
               {columns.map((c) =>
                 c.rowHeader ? (
                   <th key={c.key} scope="row" className={k.rowhead} {...r('rowheader')}>{cell(row[c.key])}</th>
@@ -154,6 +160,13 @@ export function Table({ caption, columns: allColumns, rows: allRows, totals, hid
                 /* One line a row on a phone, where there are two or more gaps; a single gap keeps its own cell. */
                 return gaps.length > 1 ? <td className={k.gaps} {...r('cell')}>{`Not said yet for ${wordsOf(gaps)}.`}</td> : null
               })()}
+              {opens && (
+                <td className="nl-rec-open" {...r('cell')}>
+                  <button type="button" aria-expanded={!!openRows[i]} aria-label={openRows[i] ? 'Show less' : 'Show all of it'} onClick={() => setOpenRows((v) => ({ ...v, [i]: !v[i] }))}>
+                    <svg className="nl-chev" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M9 6l6 6-6 6" /></svg>
+                  </button>
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

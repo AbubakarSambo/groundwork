@@ -1,5 +1,7 @@
 import { theUnitsOf, theMoneyOf } from './a-sales-aim-is-counted-from-the-deals';
 import { theContactOf } from './a-deal-that-has-stalled';
+import { A_NUMBER } from '../../common/a-number-as-written';
+import { theDayTheyMeant } from '../grounds/when-a-handoff-is-due';
 
 /**
  * A DEAL'S VALUE AND ITS BUYING DATE, FROM WHAT WAS SAID (Hafsah's points 5 and 6, 17 October; Drop Access).
@@ -93,7 +95,7 @@ export function theNumbersSaid(text: string): Set<number> {
 const UNITS_KEY = /^(?:units?|quantity|qty|how many)$/i;
 const NEED_KEY = /^need$/i;
 /* "five units if they're KES 4,500 each", "6 units", "two units": the number of units the customer's need says. */
-const UNITS_IN_A_NEED = /\b(\d[\d,]*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty)\s+(?:units?|pieces?|dispensers?)\b/i;
+const UNITS_IN_A_NEED = new RegExp(String.raw`\b(${A_NUMBER}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty)\s+(?:units?|pieces?|dispensers?)\b`, 'i');
 
 /**
  * ONLY THE NUMBERS THAT WERE SAID (Drop Access run 1, A2). Juja Hardware read "KES 180,000": the record reader wrote "Units: 40"
@@ -156,49 +158,21 @@ export function withTheValueWorkedOut(fields: Record<string, string> | null | un
 
 export const BUYING_DATE = 'Buying date';
 
-const MONTHS: Record<string, number> = {
-  january: 1, jan: 1, february: 2, feb: 2, march: 3, mar: 3, april: 4, apr: 4, may: 5, june: 6, jun: 6, july: 7, jul: 7,
-  august: 8, aug: 8, september: 9, sep: 9, sept: 9, october: 10, oct: 10, november: 11, nov: 11, december: 12, dec: 12,
-};
-const MONTH = '(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec)';
-const DAY = '(\\d{1,2})(?:st|nd|rd|th)?';
-const MONTH_DAY = new RegExp(`\\b${MONTH}\\.?\\s+${DAY}\\b`, 'i');
-const DAY_MONTH = new RegExp(`\\b${DAY}\\s+(?:of\\s+)?${MONTH}\\b`, 'i');
-const END_OF_THE_MONTH = /\b(?:at\s+)?the\s+end\s+of\s+(?:the|this)\s+month\b/i;
 /* The customer buying: "she will buy", "they are going to order", "Rose wants to buy". Never "I will buy" or "we will order". */
 const THEY_BUY = /\b(?:she|he|they|it)\s+(?:will|['’]ll|is going to|are going to|plans? to|wants? to|is ready to|are ready to)\s+(?:buy|order|purchase|pay|place\s+(?:the|an|her|his|their)\s+order)\b|\b[A-Z][a-z]+\s+(?:will|is going to|plans? to|wants? to)\s+(?:buy|order|purchase|pay)\b|\b(?:buying|purchase)\s+date\b|\bwill\s+be\s+buying\b/;
 const WE_BUY = /^\s*(?:i|we)\s+(?:will|['’]ll|am going to|are going to)\s+(?:buy|order|purchase|pay)\b/i;
 
-const iso = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 const aRealDay = (y: number, m: number, d: number) => {
   const t = new Date(Date.UTC(y, m - 1, d));
   return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
 };
 
-/** The day a line says the customer will buy, as YYYY-MM-DD, or null. The year is the one the line was said in, or the next where the day has passed. */
+/** The day a line says the customer will buy, as YYYY-MM-DD, or null: the day the one day reader reads in it, counted from the day it was said. */
 export function aBuyingDateSaid(line: string, saidOn: Date): string | null {
   const text = String(line ?? '');
   if (!THEY_BUY.test(text) || WE_BUY.test(text)) return null;
-  const y = saidOn.getUTCFullYear();
-  const md = MONTH_DAY.exec(text);
-  const dm = md ? null : DAY_MONTH.exec(text);
-  let month: number | null = null;
-  let day: number | null = null;
-  if (md) { month = MONTHS[md[1].toLowerCase()]; day = Number(md[2]); }
-  else if (dm) { month = MONTHS[dm[2].toLowerCase()]; day = Number(dm[1]); }
-  if (month && day) {
-    let year = y;
-    if (!aRealDay(year, month, day)) return null;
-    /* A day more than a month before the line was said is next year's. */
-    if (Date.UTC(year, month - 1, day) < saidOn.getTime() - 31 * 86_400_000) year += 1;
-    return aRealDay(year, month, day) ? iso(year, month, day) : null;
-  }
-  if (END_OF_THE_MONTH.test(text)) {
-    const m = saidOn.getUTCMonth() + 1;
-    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
-    return iso(y, m, last);
-  }
-  return null;
+  const day = theDayTheyMeant(text, saidOn);
+  return day ? day.toISOString().slice(0, 10) : null;
 }
 
 const squash = (s: string) => (s ?? '').toLowerCase().replace(/[‘’“”'"]/g, '').replace(/\s+/g, ' ').trim();

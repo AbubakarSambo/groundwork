@@ -81,7 +81,7 @@ export function aLastTimeInTheirOwnWords(reply: string, earlier: AWordTheyWrote[
   /* A question right after a claim that was cut, pointing back at it ("What exists in the record now to show that?"), points at nothing. */
   let cutJustBefore = false;
   const POINTS_BACK = /\b(?:that|it|those|them)\b(?!\s+(?:week|month|day|morning|afternoon|quarter))/i;
-  const out = reply.split(/\n/).map((line) => sentencesOf(line).map((s) => {
+  const out = reply.split(/\n/).map((line) => sentencesOf(line).map((s, i, all) => {
     if (cutJustBefore) {
       cutJustBefore = false;
       if (POINTS_BACK.test(s) && /\?\s*$/.test(s)) return 'What has moved since your last check-in?';
@@ -89,16 +89,26 @@ export function aLastTimeInTheirOwnWords(reply: string, earlier: AWordTheyWrote[
     if (!A_LAST_TIME.test(s) && !ALSO_YOU_SAID.test(s)) return s;
     /* A quotation that is word for word theirs already is the citation. */
     const quoted = /["“]([^"”]{6,})["”]/.exec(s)?.[1];
-    if (quoted && earlier.some((t) => t.text.toLowerCase().includes(quoted.toLowerCase().replace(/[.!?]+$/, '')))) return s;
+    if (quoted && earlier.some((t) => t.text.toLowerCase().includes(quoted.toLowerCase().replace(/[.!?]+$/, '')))) {
+      /* Theirs word for word, and still the one pick: where a question follows, the sentence quoted is the one that question is about (D-364W:
+         Hamid's containers line quoted word for word before "How much was yard overtime this week, in dollars?"). */
+      const next = all[i + 1] ?? '';
+      const leads = /\?\s*$/.test(next) ? theirSentenceAbout(next, earlier) : null;
+      if (!leads || leads.sentence.toLowerCase().includes(quoted.toLowerCase().replace(/[.!?]+$/, '').slice(0, 40))) return s;
+      changed = true;
+      return `You wrote on ${onTheDay(leads.at)}, “${leads.sentence.replace(/[“”"]/g, '')}”`;
+    }
     /* "...; has that happened?" or "... . What is next?": the question is the model's, and stays. */
     const cut = s.search(/[;—–]\s+(?=[^;—–]*\?\s*$)/);
     const claim = cut > 0 ? s.slice(0, cut) : s;
     const question = cut > 0 ? capital(s.slice(cut + 1).trim()) : null;
-    const theirs = theirSentenceAbout(claim, earlier);
+    /* The quote leads to the question: where the question is about something they wrote, that is the sentence quoted, never a line about
+       another thing (D-345W: Hamid's containers quoted before a question about Musa's permit). */
+    const theirs = (question ? theirSentenceAbout(question, earlier) : null) ?? theirSentenceAbout(claim, earlier);
     /* In the middle of a check-in the sentence stays where it is theirs; only a claim of theirs that nothing they wrote supports is cut. */
     if (theirs && opts.keepWhatIsTheirs) return s;
     changed = true;
-    const citation = theirs ? `You wrote on ${onTheDay(theirs.at)}: “${theirs.sentence.replace(/[“”"]/g, '')}”` : '';
+    const citation = theirs ? `You wrote on ${onTheDay(theirs.at)}, “${theirs.sentence.replace(/[“”"]/g, '')}”` : '';
     if (theirs && question) return `${citation} ${question}`;
     if (theirs) return /\?\s*$/.test(s) ? `${citation} Is that still where it stands?` : citation;
     if (!question) cutJustBefore = true;

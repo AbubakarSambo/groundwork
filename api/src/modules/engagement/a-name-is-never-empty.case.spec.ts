@@ -49,7 +49,7 @@ describe('the not-started email, when somebody has no first name', () => {
     expect(`${told[0].subject} ${told[0].text}`).not.toMatch(/amina|otieno|@x\.test/i);
   });
   it('two people with no name at all are two people, not one', async () => {
-    const q = (n: string) => ({ participantId: n, sessionNumber: 2, status: 'NOT_STARTED', createdAt: new Date('2026-10-12T08:00:00Z'), participant: { userId: `u${n}`, managingOnly: false, nameGiven: null, user: { firstName: '', lastName: '', email: '', awaitingOrgApproval: false } } });
+    const q = (n: string) => ({ participantId: n, sessionNumber: 2, status: 'NOT_STARTED', createdAt: new Date('2026-10-12T08:00:00Z'), participant: { userId: `u${n}`, managingOnly: false, nameGiven: null, user: { firstName: '', lastName: '', email: '' } } });
     const before = (n: string) => ({ ...q(n), sessionNumber: 1, status: 'COMPLETED' });
     const out = theQuietIn([q('a'), q('b'), before('a'), before('b')], 'X', 'u-lead', NOW, new Date('2026-10-01T00:00:00Z'));
     expect(out!.stoppedAfterAnswering).toEqual(['Someone', 'Someone']);
@@ -60,7 +60,7 @@ describe('the not-started email, when somebody has no first name', () => {
 
 describe('no email address, nor any piece of one, appears as a name in any message', () => {
   const ADDRESS_BITS = /@|x\.test|amina|otieno|mensah|unclaimed|open-|[0-9a-f]{8}/i;
-  const nameless = (n: string, email: string) => ({ participantId: n, sessionNumber: 2, status: 'NOT_STARTED', createdAt: new Date('2026-10-12T08:00:00Z'), participant: { userId: `u${n}`, managingOnly: false, nameGiven: null, email, user: { firstName: '', lastName: '', email, awaitingOrgApproval: false } } });
+  const nameless = (n: string, email: string) => ({ participantId: n, sessionNumber: 2, status: 'NOT_STARTED', createdAt: new Date('2026-10-12T08:00:00Z'), participant: { userId: `u${n}`, managingOnly: false, nameGiven: null, email, user: { firstName: '', lastName: '', email } } });
   it('the lead\'s not-started email, the quiet email, the weekly letter, what is new and the participant\'s week', () => {
     const people = ['amina.otieno@x.test', 'k.mensah2@x.test', 'open-2a3aa45daca8@unclaimed.invalid'];
     const names = people.map((e) => nameToCall({ user: { firstName: '', lastName: '', email: e }, email: e }));

@@ -7,7 +7,6 @@ import { GroundsModule } from '../grounds/grounds.module';
 import { ReportsModule } from '../reports/reports.module';
 import { TheLeadsOwnNudgeController } from './the-leads-own-nudge.controller';
 import { TheLeadsOwnNudgeService } from '../engagement/the-leads-own-nudge';
-import { ThePersonsRecordService } from './the-persons-record.service';
 
 @Module({
   /*
@@ -27,7 +26,7 @@ import { ThePersonsRecordService } from './the-persons-record.service';
    */
   imports: [forwardRef(() => GroundsModule), forwardRef(() => ReportsModule)],
   controllers: [BoardController, MyWorkController, TheLeadsOwnNudgeController],
-  providers: [BoardService, BoardListener, TheLeadsOwnNudgeService, ThePersonsRecordService],
+  providers: [BoardService, BoardListener, TheLeadsOwnNudgeService],
   exports: [BoardService],
 })
 export class BoardModule {}

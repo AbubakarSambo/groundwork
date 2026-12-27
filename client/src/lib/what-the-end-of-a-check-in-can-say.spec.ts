@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { whenTheNextOneOpens, theNextOpenCheckInId, whoRunsThis } from './what-the-end-of-a-check-in-can-say'
+import { whenTheNextOneOpens, theNextOpenCheckInId, whoRunsThis, theNextOne } from './what-the-end-of-a-check-in-can-say'
 
 /* The sentence the end card and the Done page say about the next check-in (check-in-end-card.txt:
    "Your next check-in opens tomorrow at 4pm."). Dates are read in the test machine's time zone. */
@@ -8,15 +8,15 @@ describe('when the next check-in opens, in one sentence', () => {
   const at = (d: number, h: number, m = 0) => new Date(2026, 8, d, h, m).toISOString()
 
   it('tomorrow', () => {
-    expect(whenTheNextOneOpens([{ id: 'next', sessionNumber: 39, status: 'NOT_STARTED', availableFrom: at(24, 16) }], 'this', now))
+    expect(whenTheNextOneOpens([{ id: 'next', sessionNumber: 39, status: 'NOT_STARTED', availableFrom: at(24, 16), opensLater: true }], 'this', now))
       .toBe('Your next check-in opens tomorrow at 4pm.')
   })
   it('later today, with minutes when there are some', () => {
-    expect(whenTheNextOneOpens([{ id: 'next', sessionNumber: 39, status: 'NOT_STARTED', availableFrom: at(23, 20, 30) }], 'this', now))
+    expect(whenTheNextOneOpens([{ id: 'next', sessionNumber: 39, status: 'NOT_STARTED', availableFrom: at(23, 20, 30), opensLater: true }], 'this', now))
       .toBe('Your next check-in opens today at 8:30pm.')
   })
   it('further off, with the day', () => {
-    expect(whenTheNextOneOpens([{ id: 'next', sessionNumber: 39, status: 'NOT_STARTED', availableFrom: at(28, 9) }], 'this', now))
+    expect(whenTheNextOneOpens([{ id: 'next', sessionNumber: 39, status: 'NOT_STARTED', availableFrom: at(28, 9), opensLater: true }], 'this', now))
       .toBe('Your next check-in opens on Monday 28 September at 9am.')
   })
   it('open already', () => {
@@ -69,7 +69,7 @@ describe('the id to open when the next check-in is already open', () => {
       .toBe('next')
   })
   it('is null when the next row opens later, or there is none, or nothing is known yet', () => {
-    expect(theNextOpenCheckInId([{ id: 'next', sessionNumber: 39, status: 'NOT_STARTED', availableFrom: at(24, 9) }], 'this', now))
+    expect(theNextOpenCheckInId([{ id: 'next', sessionNumber: 39, status: 'NOT_STARTED', availableFrom: at(24, 9), opensLater: true }], 'this', now))
       .toBeNull()
     expect(theNextOpenCheckInId([{ id: 'this', sessionNumber: 38, status: 'IN_PROGRESS' }], 'this', now)).toBeNull()
     expect(theNextOpenCheckInId(undefined, 'this', now)).toBeNull()
@@ -103,5 +103,21 @@ describe('when the next one opens, from the schedule, before its row exists', ()
   it('says nothing when the server has no time for it (a lead, or the last one)', () =>
     expect(whenTheNextOneOpens(mid, 'ci23', now, { nextOpensAt: null, zone: 'Africa/Lagos' })).toBeNull())
   it('a next row that exists wins over the schedule', () =>
-    expect(whenTheNextOneOpens([...mid, { id: 'ci24', sessionNumber: 24, status: 'NOT_STARTED', availableFrom: '2026-10-16T09:00:00.000Z' }], 'ci23', now, { nextOpensAt: '2026-10-16T07:00:00.000Z', zone: 'Africa/Lagos' })).toBe('Your next check-in opens tomorrow at 10am.'))
+    expect(whenTheNextOneOpens([...mid, { id: 'ci24', sessionNumber: 24, status: 'NOT_STARTED', availableFrom: '2026-10-16T09:00:00.000Z', opensLater: true }], 'ci23', now, { nextOpensAt: '2026-10-16T07:00:00.000Z', zone: 'Africa/Lagos' })).toBe('Your next check-in opens tomorrow at 10am.'))
+})
+
+/*
+ * THE SERVER SAYS WHETHER IT IS OPEN, NOT THE BROWSER'S CLOCK (20-day run, day 01, D-066). Thabo's browser was a month behind the
+ * server: check-in 5's opening time, 8am on Monday 11 January, was still to come by the browser and had passed by the server, and his
+ * check-in tab said "Your next check-in opens on Monday 11 January at 8am." while Today said it was open.
+ */
+describe('whether the next one is open is the server\'s', () => {
+  const thabosBrowser = new Date('2026-12-14T16:19:00.000Z')
+  const checkInFive = { id: 'ci5', sessionNumber: 5, status: 'NOT_STARTED', availableFrom: '2027-01-11T05:00:00.000Z' }
+  it('is open now when the server says it no longer opens later, whatever the browser\'s clock says', () => {
+    expect(theNextOne([{ ...checkInFive, opensLater: false }], null, thabosBrowser)).toEqual({ openId: 'ci5', says: 'Your next check-in is open now.' })
+  })
+  it('says when it opens only when the server says it opens later', () => {
+    expect(theNextOne([{ ...checkInFive, opensLater: true }], null, thabosBrowser).openId).toBeNull()
+  })
 })

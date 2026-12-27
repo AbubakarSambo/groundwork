@@ -25,20 +25,22 @@ describe('the sales run, as Bisi who runs it', () => {
       who: 'Femi Okonkwo',
       state: 'blocking',
       says: 'Femi Okonkwo is waiting for the bank statements.',
-      raised: { times: 1, says: 'This was raised once, on 16 September.', inSessions: 'It was raised in check-in 2.', sessions: [2] },
-      proof: { state: 'none', says: 'Nothing on record proves it yet. It rests on what Femi Okonkwo said.' },
+      /* Changed 21 December 2026 (fix plan 15, U2b): the day it was first raised, and no count a row cannot know. */
+      raised: { says: 'This wait began on 16 September.' },
       timeGiven: 'No time has been given for it.',
       wouldClearIt: 'Femi Okonkwo said, "I will visit a few of them again this week to see if I can collect the statements myself."',
     });
+    /* Changed in fix plan 16 (V3, D-12-R16-05): a wait makes no proof claim; its row has no link to the item it is about. */
+    expect(JSON.stringify(b)).not.toMatch(/proves it|backs what|rests on what/);
     expect(b['a date for the credit decision']).toMatchObject({
       says: 'Ngozi Eze is waiting on Mr. Adebayo for a date for the credit decision.',
       wouldClearIt: null,
-      wouldClearItSays: 'Nobody has said what would clear it yet.',
+      /* Changed in fix plan 10 (M2, D-03-R9-03): what would clear a wait is said only where somebody said it; the card already says what it waits for. */
+      wouldClearItSays: null,
     });
     expect(b['the approval of five applications']).toMatchObject({
       says: 'Kwame Mensah says the work is waiting on you for the approval of five applications.',
       state: 'waiting',
-      raised: { inSessions: null },
     });
   });
 
@@ -55,7 +57,6 @@ describe('the sales run, as each person who checks in', () => {
     expect(b['the bank statements']).toMatchObject({
       who: 'You',
       says: 'You are waiting for the bank statements.',
-      proof: { says: 'Nothing on record proves it yet. It rests on what you said.' },
       wouldClearIt: 'You said, "I will visit a few of them again this week to see if I can collect the statements myself."',
     });
   });
@@ -86,12 +87,14 @@ describe('the sales run, as an admin', () => {
 });
 
 describe('a blocker raised in three sessions, with a document behind one line and a time given', () => {
+  /* Changed 21 December (fix plan 15, U2): the board no longer folds rows whose words look alike (D-12-R14-02, D-12-R15-02, where it folded
+       Mercy's cleared Chemka 2 re-inspection into her open Chemka 4 inspection). One thing said again is one row, carried on by the reading
+       (theSameWaitOnRecord), so the fixture is that one row. How often a wait was raised was counted only from rows folded by their words;
+       with one row per thing it has no source yet, so it is not asserted here (named in the U2 report as needing its own owner). */
   const SETUP = {
     checkIns: [answered('p-rukia', 1, '2026-09-01T16:00:00Z'), answered('p-rukia', 2, '2026-09-10T16:00:00Z'), answered('p-rukia', 3, '2026-09-23T16:00:00Z'), answered('p-baraka', 1)],
     dependencies: [
-      handoff('d-1', 'p-rukia', 'the pipeline fix', { onParticipantId: 'p-baraka', sourceCheckInId: 'c1-p-rukia', dueSaid: 'by Friday', dueOn: new Date('2026-09-05T00:00:00Z'), then: 'the reporting system can restart', createdAt: new Date('2026-09-01T09:00:00Z') }),
-      handoff('d-2', 'p-rukia', 'pipeline fix', { onParticipantId: 'p-baraka', sourceCheckInId: 'c2-p-rukia', createdAt: new Date('2026-09-10T09:00:00Z') }),
-      handoff('d-3', 'p-rukia', 'the pipeline fix', { onParticipantId: 'p-baraka', sourceCheckInId: 'c3-p-rukia', createdAt: new Date('2026-09-23T09:00:00Z') }),
+      handoff('d-1', 'p-rukia', 'the pipeline fix', { onParticipantId: 'p-baraka', sourceCheckInId: 'c1-p-rukia', dueSaid: 'by Friday', dueOn: new Date('2026-09-05T00:00:00Z'), then: 'The reporting system can restart.', createdAt: new Date('2026-09-01T09:00:00Z') }),
     ],
     lines: [{ id: 'e-1', participantId: 'p-rukia', type: 'PROGRESS', text: 'The ticket shows the pipeline fix was asked for on 1 September.', checkInId: 'c1-p-rukia', recallBased: false, anchoredDocumentId: 'doc-1', anchoredOrigin: null }],
     turns: [{ checkInId: 'c1-p-rukia', content: 'I need the pipeline fix by Friday.' }],
@@ -102,11 +105,11 @@ describe('a blocker raised in three sessions, with a document behind one line an
     expect(Object.keys(b)).toEqual(['the pipeline fix']);
     const x = b['the pipeline fix'];
     expect(x.says).toBe('Rukia Mwangi says the work is waiting on Baraka Otieno for the pipeline fix.');
-    expect(x.raised.says).toBe('This has been raised 3 times, from 1 September to 23 September.');
-    expect(x.raised.inSessions).toBe('It was raised in check-ins 1, 2 and 3.');
-    expect(x.proof).toEqual({ state: 'shown', says: 'A document backs what Rukia Mwangi said about it.' });
-    expect(x.timeGiven).toBe('The time given for it was "by Friday". It was raised again after 5 September, the day it was due.');
-    expect(x.holdingUp).toBe('Once it is cleared, the reporting system can restart.');
+    /* Changed in fix plan 16 (V3, D-12-R16-05): a wait makes no proof claim; its row has no link to the item it is about. */
+    expect(x.proof).toBeUndefined();
+    expect(x.timeGiven).toBe('The time given for it was "by Friday".');
+    /* Changed (fix plan 15, U7, D-02-R15-05): the writer's whole sentence is said as it is, never joined after "Once it is cleared,". */
+    expect(x.holdingUp).toBe('The reporting system can restart.');
   });
 
   it('Baraka, who is waited on, reads it with "you"', async () => {

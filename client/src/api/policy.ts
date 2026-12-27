@@ -18,6 +18,8 @@ export interface TheSetup {
   noDocuments: string
   /** Rules that name somebody who holds no role yet, so approving cannot make them a setting. */
   cannotBeSetYet?: string[]
+  /** Documents kept whose rules are still being read (D-06-07). */
+  stillReading?: string[]
 }
 const data = <T,>(r: any) => ((r.data as any)?.data ?? r.data) as T
 

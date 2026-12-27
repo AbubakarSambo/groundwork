@@ -4,16 +4,15 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '@/api/client'
 import { useWhatsAppIsOn } from '@/lib/whatsapp-is-on'
-import { PLAN_LABELS, type SubscriptionPlan } from '@/api/billing'
+import { thePeopleHere } from '@/pages/billing/what-plan-and-billing-says'
 import { groundsApi } from '@/api/grounds'
 import { ShowAFew } from '@/components/gw/a-long-list-is-not-a-page'
 import { Paged } from '@/components/gw/ui/Paged'
 import {
   Section, Stack, Folded, TextField, Select, Choices, Button, PeopleTable, PeopleTableHead, PersonRow, Tag, Note, Empty,
-  type TagTone, Skeleton
-} from '@/components/gw/ui'
+  type TagTone, Skeleton, OpenRow, OpenRows } from '@/components/gw/ui'
 import {
-  type OrgMember, fetchMembers, nameOf, firstNameOf, initialsOf, isNamePlaceholder, roleWord, statusWord, needsSomething, whereTheySitLine, checkInsPartsApart,
+  type OrgMember, fetchMembers, nameOf, firstNameOf, initialsOf, isNamePlaceholder, roleWord, theRoleLine, statusWord, needsSomething, whereTheySitLine, checkInsPartsApart,
 } from './people-here'
 import { TheirNumberInTheRow } from './their-number'
 import { RemoveFromTheOrganisation } from './ask-first-in-the-page'
@@ -65,16 +64,15 @@ function namesAnd(names: string[]): string {
 }
 
 /**
- * "27 people, on the Growth plan, which is for up to 100." The prototype's colon, as a sentence.
+ * "27 people, on the Growth plan, which is for up to 100. 27 of them take a seat." The prototype's colon, as sentences, in the words
+ * Plan and billing says too (thePeopleHere, D-069). Nothing is said until both numbers are read.
  *
- * THE TWO COUNTS ON THIS PAGE DISAGREED (U.4 people-group review, item 1). `count` is the seat count
- * billing charges for; the table below can show more rows than that, because somebody waiting to be
- * let in, or on a check-in with no seat for them, is shown here too (so an admin can act on them)
- * without holding a seat. Rather than leave the two numbers to contradict each other, this names the
- * difference, when there are few enough people to name.
+ * THE TWO COUNTS ON THIS PAGE DISAGREED (U.4 people-group review, item 1). The rows below can include somebody waiting to be let in,
+ * or on a check-in with no seat for them, without a seat; the sentences after the first name the difference, when there are few
+ * enough people to name.
  */
 export function howManyHere(
-  count: number, plan: string | null | undefined, cap: number | null | undefined,
+  counts: { people: number; seats: number } | null, plan: string | null | undefined, cap: number | null | undefined,
   waitingToBeLetIn: string[] = [], heldForASeat: string[] = [], notLetIn: string[] = [],
   /* Release check, 9 October: people waiting for a seat who are on no check-in (the plan is full, or a paste's invitation is kept)
      read "Omondi is on a check-in with no seat for them", which was not true. They are said apart, and the server's own sentence
@@ -82,13 +80,14 @@ export function howManyHere(
   waitingWithNoCheckIn: string[] = [], overThePlanSays: string | null = null,
   /* Invited with no account yet (run 9): a row below that holds no seat, so the head count never disagrees with the rows shown. */
   invitedWithNoAccount: string[] = [],
+  /* Never signs in (D-009, D-025): on the roster only, or a senior person added that way. Read from the flag the rows' "Does not sign in"
+     reads (statusWord), so the sentence names everybody the rows show that way (20-day run, D-050). */
+  doesNotSignIn: string[] = [],
+  /* With no account, on a check-in whose invitation is still held: their row reads "Not invited yet" (the 21 December demo run, F1.6). */
+  notInvitedYet: string[] = [],
 ): string {
   const peopleCount = (n: number) => (n === 1 ? '1 person' : `${n} people`)
-  const people = peopleCount(count)
-  const first = cap == null ? `${people}.` : (() => {
-    if (!plan) return `${people}, with no plan chosen yet, which covers up to ${cap}.`
-    return `${people}, on the ${PLAN_LABELS[plan as SubscriptionPlan] ?? plan} plan, which is for up to ${cap}.`
-  })()
+  const first = counts && thePeopleHere(counts.people, counts.seats, cap, plan ?? null)
   /*
    * B-212: "SOMEONE AND SOMEONE ARE WAITING TO BE LET IN." `names` here are already first names
    * (firstNameOf), and for a person with no name that is the placeholder sentence's own first word
@@ -108,7 +107,7 @@ export function howManyHere(
   /*
    * SOMEBODY DECLINED IS NOT "WAITING" (U.4 re-review, item 2b). Their row already reads "Not let
    * in"; the count line used to say "Faraji is waiting to be let in." about the very same person,
-   * because it read `awaitingOrgApproval` alone, which an admin's "no" does not clear. Told apart
+   * because it read being marked waiting alone, which an admin's "no" does not clear. Told apart
    * here so the two sentences on the same page agree with each other.
    */
   const wasNotSentence = (names: string[]): string | null => {
@@ -122,12 +121,12 @@ export function howManyHere(
     wasNotSentence(notLetIn),
     /* Never "account" (page audit, 24 November 2026, row 15): said as whether they have joined. */
     sentence(invitedWithNoAccount, ['invited and hasn’t joined yet', 'invited and haven’t joined yet'], 'people are invited and haven’t joined yet'),
+    sentence(notInvitedYet, 'not invited yet', 'people are not invited yet'),
+    sentence(doesNotSignIn, ['on your list and does not sign in. Groundwork reaches them by email or WhatsApp', 'on your list and do not sign in. Groundwork reaches them by email or WhatsApp'], 'people are on your list and do not sign in. Groundwork reaches them by email or WhatsApp'),
     sentence(heldForASeat, 'on a check-in with no seat for them', 'people are on a check-in with no seat for them'),
     overThePlanSays?.trim() || sentence(waitingWithNoCheckIn, 'waiting for a seat on your plan', 'people are waiting for a seat on your plan'),
   ].filter((s): s is string => !!s)
-  /* More people than the plan is for, with nothing else already saying why (a plan that fell back to the free one): said, so "4 people, which is for up to 1" never contradicts itself. */
-  if (cap != null && count > cap && !overThePlanSays?.trim() && heldForASeat.length === 0 && waitingWithNoCheckIn.length === 0) extra.push('That is more people than the plan covers.')
-  return [first, ...extra].join(' ')
+  return [first, ...extra].filter(Boolean).join(' ')
 }
 
 /** Blue for who runs the place, amber for a guest, green for checking in, red for a problem (design-audit.md item 9 and 16). */
@@ -218,10 +217,12 @@ function TheTree({ people }: { people: OrgMember[] }) {
 
 /**
  * ONE PERSON'S LINE ON PEOPLE, IN SENTENCES (the design pass): who they are and who they report to, their team, what they can do
- * here, and how they are doing, in the same words the table's columns used. A status that needs something is said by its tag
- * beside the row instead, so it is never said twice.
+ * here. How they are doing is said by the status tag beside the row (statusWord), whatever it is, so it is never said twice: the row
+ * showed a status only where it needed something, so Hajiya Fatima, who runs both check-ins, read "Takes part" and nothing else
+ * (recording 15, F1.6).
  */
-export function aPersonsLine(m: OrgMember, role: string, status: string): string {
+/** `role` is their role line (theRoleLine), null where their status tag already says what they are here. */
+export function aPersonsLine(m: OrgMember, role: string | null): string {
   const where = whereTheySitLine(m)
   const team = m.team?.trim() ? `In ${m.team.trim()}.` : 'No team yet.'
   const can = ({
@@ -230,9 +231,8 @@ export function aPersonsLine(m: OrgMember, role: string, status: string): string
     'Can open check-ins': 'Can open check-ins.',
     'Takes part': 'Takes part in check-ins.',
     Guest: 'A guest.',
-  } as Record<string, string>)[role] ?? `${role}.`
-  const how = needsSomething(m) ? '' : `${status}.`
-  return [where ? `${where}.` : '', team, can, how].filter(Boolean).join(' ')
+  } as Record<string, string>)[role ?? ''] ?? (role ? `${role}.` : '')
+  return [where ? `${where}.` : '', team, can].filter(Boolean).join(' ')
 }
 
 export function EveryoneHere({ orgName, ownerId }: { orgName: string; ownerId: string | null }) {
@@ -248,7 +248,7 @@ export function EveryoneHere({ orgName, ownerId }: { orgName: string; ownerId: s
   const startOf = useMemo(() => new Map((grounds.data ?? []).map((g) => [g.id, { startsAt: g.startsAt, createdAt: g.createdAt }])), [grounds.data])
   const status = useQuery({
     queryKey: ['billing-status-people'],
-    queryFn: () => apiClient.get('/billing/status').then((r: any) => (r.data.data ?? r.data) as { people?: { count: number; cap: number | null }; subscription?: { plan: string | null }; onTheHouse?: { plan: string } | null }),
+    queryFn: () => apiClient.get('/billing/status').then((r: any) => (r.data.data ?? r.data) as { people?: { count: number; cap: number | null; guestsSay?: string; listed?: number | null }; overThePlanSays?: string | null; subscription?: { plan: string | null }; onTheHouse?: { plan: string } | null }),
     retry: false,
   })
   const [find, setFind] = useState('')
@@ -283,22 +283,29 @@ export function EveryoneHere({ orgName, ownerId }: { orgName: string; ownerId: s
      24 November, row 15). A person with no name keeps the placeholder sentence the count reads as a number. */
   const callThem = namesToCallAmong(everybody.map(nameOf))
   const called = (m: OrgMember) => (isNamePlaceholder(firstNameOf(m)) ? firstNameOf(m) : callThem(nameOf(m)) || firstNameOf(m))
-  const waitingToBeLetIn = everybody.filter((m) => m.awaitingOrgApproval && !m.notLetIn).map(called)
+  const waitingToBeLetIn = everybody.filter((m) => m.waitingToBeLetIn && !m.notLetIn).map(called)
   const heldForASeat = everybody.filter((m) => m.heldForASeat && (m.checkInsOn ?? 0) > 0).map(called)
   const waitingWithNoCheckIn = everybody.filter((m) => m.heldForASeat && (m.checkInsOn ?? 0) === 0).map(called)
   const notLetIn = everybody.filter((m) => m.notLetIn).map(called)
-  const invitedWithNoAccount = everybody.filter((m) => m.noAccountYet && !m.heldForASeat && !m.notLetIn && !m.awaitingOrgApproval).map(called)
+  /* Split by what their row reads (statusWord): invited, or still held and not invited yet (the 21 December demo run, F1.6). */
+  const onTheListWithNoAccount = everybody.filter((m) => m.noAccountYet && !m.doesNotSignIn && !m.heldForASeat && !m.notLetIn && !m.waitingToBeLetIn)
+  const invitedWithNoAccount = onTheListWithNoAccount.filter((m) => statusWord(m) !== 'Not invited yet').map(called)
+  const notInvitedYet = onTheListWithNoAccount.filter((m) => statusWord(m) === 'Not invited yet').map(called)
+  /* The same people whose row reads "Does not sign in" (statusWord), from the same flag (D-050). */
+  const doesNotSignIn = everybody.filter((m) => m.doesNotSignIn).map(called)
 
   const headCount = howManyHere(
-    status.data?.people?.count ?? everybody.length,
+    status.data?.people?.count != null && status.data.people.listed != null ? { people: status.data.people.listed, seats: status.data.people.count } : null,
     status.data?.subscription?.plan ?? status.data?.onTheHouse?.plan,
     status.data?.people?.cap,
     waitingToBeLetIn,
     heldForASeat,
     notLetIn,
     waitingWithNoCheckIn,
-    data?.overThePlanSays ?? null,
+    status.data?.overThePlanSays ?? null,
     invitedWithNoAccount,
+    doesNotSignIn,
+    notInvitedYet,
   )
 
   /*
@@ -314,7 +321,7 @@ export function EveryoneHere({ orgName, ownerId }: { orgName: string; ownerId: s
       <>
         <Section heading={`Everyone at ${orgName}`} note={headCount}>
           <Stack gap={18}>
-            {status.data?.people && everybody.some((m) => m.role === 'GUEST') && <Note>Guests with no account don’t take a seat.</Note>}
+            {status.data?.people?.guestsSay && everybody.some((m) => m.role === 'GUEST') && <Note>{status.data.people.guestsSay}</Note>}
             {(
               <div className="gwui-filters-row">
                 <TextField value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a person or a check-in"
@@ -338,44 +345,35 @@ export function EveryoneHere({ orgName, ownerId }: { orgName: string; ownerId: s
             {shown.length === 0 ? (
               <Empty>{find.trim() ? `Nobody here matches "${find.trim()}".` : 'Nobody here matches that.'}</Empty>
             ) : (
-              <ul className="dp-rows dp-people" aria-label={`Everyone at ${orgName}`}>
-                {/* The table's own headings, on a computer; on a phone each row says the same in a sentence. */}
-                <li className="dp-row dp-people-row dp-people-head" aria-hidden="true">
-                  <span>Person</span><span>Team</span><span>Role</span><span>Status</span><span>Check-ins</span><span />
-                </li>
+              <OpenRows label={`Everyone at ${orgName}`}>
                 <Paged items={shown} label="people" render={(m: OrgMember) => {
                     const name = nameOf(m)
                     const st = statusWord(m)
-                    const role = roleWord(m, ownerId)
+                    const role = theRoleLine(m, ownerId)
                     const where = whereTheySitLine(m)
                     const theirCheckIns = checkInsPartsApart(m, startOf).map((c) => `“${c}”`)
                     return (
-                      <li key={m.id} className="dp-row dp-people-row">
-                        <span className="dp-row-main">
-                          <span className="dp-row-title">{name}</span>
-                          {where && <span className="dp-row-line">{where}</span>}
-                          {directReportsOf(m).length > 0 && <span className="dp-row-line">{`${namesAnd(directReportsOf(m))} ${directReportsOf(m).length === 1 ? 'reports' : 'report'} to them.`}</span>}
-                          {m.email && <span className="dp-row-line">{m.email}</span>}
-                          <span className="dp-row-line dp-on-a-phone">{aPersonsLine({ ...m, level: null, reportsTo: null } as OrgMember, role, st)}</span>
-                          <TheirNumberInTheRow m={m} first={firstNameOf(m)} whatsappOn={whatsappOn} />
-                          {/* Each check-in in quotes, so a name with a comma of its own still reads as one check-in. */}
-                          <span className="dp-row-line dp-on-a-phone">{theirCheckIns.length > 0 ? `On ${namesAnd(theirCheckIns)}.` : 'On none of the check-ins yet.'}</span>
-                        </span>
-                        <span className="dp-cell">{m.team?.trim() || 'No team'}</span>
-                        <span className="dp-cell">{role}</span>
-                        <span className="dp-cell">{needsSomething(m) ? <Tag tone={statusTagTone(st)}>{st}</Tag> : st}</span>
-                        <span className="dp-cell">{theirCheckIns.length > 0 ? namesAnd(theirCheckIns) : 'None'}</span>
-                        <span className="dp-row-acts">
-                          {needsSomething(m) && <span className="dp-on-a-phone"><Tag tone={statusTagTone(st)}>{st}</Tag></span>}
+                      <OpenRow key={m.id} name={name} round sub={[m.level, m.team?.trim()].filter(Boolean).join(', ') || role || undefined}
+                        side={<Tag tone={statusTagTone(st)}>{st}</Tag>}
+                        /* Their number on the list itself, with Change, never only inside the row (Hafsah's standard: phone numbers are
+                           always shown and editable under People; recording 15, F1.6). */
+                        act={<TheirNumberInTheRow m={m} first={firstNameOf(m)} whatsappOn={whatsappOn} />}>
+                        {where && <p>{where}</p>}
+                        {directReportsOf(m).length > 0 && <p>{`${namesAnd(directReportsOf(m))} ${directReportsOf(m).length === 1 ? 'reports' : 'report'} to them.`}</p>}
+                        {m.email && <p>{m.email}</p>}
+                        <p>{aPersonsLine({ ...m, level: null, reportsTo: null } as OrgMember, role)}</p>
+                        {/* Each check-in in quotes, so a name with a comma of its own still reads as one check-in. */}
+                        <p>{theirCheckIns.length > 0 ? `On ${namesAnd(theirCheckIns)}.` : 'On none of the check-ins yet.'}</p>
+                        <div className="nl-or-links">
                           {!m.noAccountYet && <Link className="gwui-plain-link" aria-label={`Open ${name}`} to={`/org/members/${m.id}`}>Open</Link>}
                           {!m.noAccountYet && m.id !== me?.id && m.id !== ownerId && (
                             <button type="button" className="gwui-plain-link" aria-label={`Remove ${name}`} onClick={() => setRemoving(m)}>Remove</button>
                           )}
-                        </span>
-                      </li>
+                        </div>
+                      </OpenRow>
                     )
                   }} />
-              </ul>
+              </OpenRows>
             )}
             {data?.meta?.total != null && data.meta.total > everybody.length && <Note>{`Showing ${everybody.length} of ${data.meta.total} people.`}</Note>}
           </Stack>
@@ -400,26 +398,15 @@ export function EveryoneHere({ orgName, ownerId }: { orgName: string; ownerId: s
 
       <Section
         heading={`Everyone at ${orgName}`}
-        note={howManyHere(
-          status.data?.people?.count ?? everybody.length,
-          status.data?.subscription?.plan ?? status.data?.onTheHouse?.plan,
-          status.data?.people?.cap,
-          waitingToBeLetIn,
-          heldForASeat,
-          notLetIn,
-          waitingWithNoCheckIn,
-          data?.overThePlanSays ?? null,
-          invitedWithNoAccount,
-              )}
+        note={headCount}
       >
         <Stack gap={18}>
           {/*
-            THE SAME NUMBER AS PLAN AND BILLING (U.19): billing's seat count. Everybody with an account
-            here takes a seat, guests included, as the prototype says (U.4 re-review); only somebody
-            answering by link with no account does not, and a guest held for a seat does not yet.
+            THE SAME NUMBER AS PLAN AND BILLING (U.19): billing's seat count, and billing's own sentence for how guests
+            are counted (Hafsah, 14 December 2026): guests from other companies are free, up to five for each paid person.
           */}
-          {status.data?.people && everybody.some((m) => m.role === 'GUEST') && (
-            <Note>Guests with no account don’t take a seat.</Note>
+          {status.data?.people?.guestsSay && everybody.some((m) => m.role === 'GUEST') && (
+            <Note>{status.data.people.guestsSay}</Note>
           )}
 
           <div className="gwui-filters-row">

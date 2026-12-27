@@ -69,7 +69,7 @@ const STATE: Record<'everyone' | 'only-yours', Record<ConditionState, { word: st
  */
 const Heading = ({ children, note }: { children: React.ReactNode; note?: string | null }) => (
   <div className="gwui-gap-10 gwui-mb-8" style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
-    <div className="gwui-fs-18 gwui-ink-text" style={{ fontWeight: 700 }}>
+    <div className="gwui-fs-18 gwui-ink-text" style={{ fontWeight: 600 }}>
       {children}
     </div>
     {note ? <div className="gwui-fs-13 gwui-ink-muted" style={{ flexShrink: 0 }}>{note}</div> : null}
@@ -113,7 +113,7 @@ export function WhatSuccessLooksLike({
     if (!line) return null
     return (
       <div className={`gwui-fs-13 ${data.stated ? 'gwui-ink-text' : 'gwui-ink-muted'}`} style={{ lineHeight: '21px' }}>
-        <span className="gwui-ink-text" style={{ fontWeight: 700 }}>What success looks like. </span>
+        <span className="gwui-ink-text" style={{ fontWeight: 600 }}>What success looks like. </span>
         {line}
       </div>
     )
@@ -238,7 +238,7 @@ export function WhatSuccessLooksLike({
                */
               return (
                 <div key={i} className="gwui-fs-13 gwui-ink-sub" style={{ lineHeight: '20px' }}>
-                  <span className="gwui-ink-text" style={{ fontWeight: 700 }}>{who}</span>{' '}
+                  <span className="gwui-ink-text" style={{ fontWeight: 600 }}>{who}</span>{' '}
                   said, “{d.text}”
                 </div>
               )

@@ -301,7 +301,7 @@ export function theCollectionsWeekServed(week: TheCollectionsWeek, reader: { run
       figure: money(collected, cur), of: 'collected this week',
       says: !paidThisWeek.length ? 'Nothing was collected this week.'
         : provenThisWeek.length === paidThisWeek.length ? `${money(collected, cur)} was collected this week, all of it with proof.`
-        : `${money(collected, cur)} was collected this week. ${money(total(provenThisWeek), cur)} of it has proof, and ${money(collected - total(provenThisWeek), cur)} is on somebody’s word only.`,
+        : `${money(collected, cur)} was collected this week. ${money(total(provenThisWeek), cur)} of it has proof, and ${money(collected - total(provenThisWeek), cur)} is said to be paid, with no proof yet.`,
     },
     {
       figure: money(total(dueThisWeek), cur), of: 'due this week',
@@ -330,7 +330,7 @@ export function theCollectionsWeekServed(week: TheCollectionsWeek, reader: { run
     const head = loans ? `${Cap(you ? 'your loan' : `${who}’s loan`)}` : `${Cap(who)} ${you ? 'follow' : 'follows'} up ${nOf(theirs.length)}.`;
     const said: string[] = loans ? [] : [head];
     for (const b of theirs) {
-      if (b.group === 'paid' && inWeek(b.paidDay)) said.push(`${Cap(called(b))} was paid this week${b.proven ? ', with proof' : ', on somebody’s word only'}.`);
+      if (b.group === 'paid' && inWeek(b.paidDay)) said.push(`${Cap(called(b))} ${b.proven ? 'was paid this week, with proof' : 'is said to be paid this week, with no proof yet'}.`);
       else if (b.promiseMissedOn) said.push(`${Cap(called(b))} is past the date ${loans ? (you ? 'you' : 'they') : 'the client'} promised, ${aDayInWords(b.promiseMissedOn, zone)}.`);
       else if (b.group === 'blocked') said.push(`${Cap(called(b))} is disputed.`);
       else if (b.group === 'not-heard') said.push(loans ? `${Cap(called(b))} has had no check-in and no repayment for three weeks.` : `Nobody has heard from the client on ${called(b)}.`);
@@ -339,7 +339,7 @@ export function theCollectionsWeekServed(week: TheCollectionsWeek, reader: { run
     return said.length > (loans ? 0 : 1) ? said.join(' ') : loans ? `${Cap(called(theirs[0]))} is on time.` : `${head} Nothing on them needs following up this week.`;
   });
 
-  const moved = mine.flatMap((b) => b.moves.map((m) => `${Cap(called(b))} ${m.to === 'Paid' ? (b.proven ? 'was paid, with proof,' : 'was paid, on somebody’s word only,') : b.kind === LOAN_OWED && m.to === 'Chased' ? 'was followed up with a call' : aStageInWords(m.to)} on ${aDayInWords(new Date(m.on), zone, true)}.`));
+  const moved = mine.flatMap((b) => b.moves.map((m) => `${Cap(called(b))} ${m.to === 'Paid' ? (b.proven ? 'was paid, with proof,' : 'is said to be paid, with no proof yet,') : b.kind === LOAN_OWED && m.to === 'Chased' ? 'was followed up with a call' : aStageInWords(m.to)} on ${aDayInWords(new Date(m.on), zone, true)}.`));
   const dropped = mine.filter((b) => b.promiseMissedOn && inWeek(b.promiseMissedOn)).map((b) => `${Cap(called(b))} was not paid by ${aDayInWords(b.promiseMissedOn!, zone, true)}, the date ${loans ? 'promised' : 'the client promised'}.`);
   const whatChanged: WhatChanged = {
     moved: moved.length ? moved : [`No ${bill} moved this week.`],
@@ -358,7 +358,7 @@ export function theCollectionsWeekServed(week: TheCollectionsWeek, reader: { run
   for (const b of mine) {
     if (b.promiseMissedOn) forNextWeek.push({ do: reader.runsIt ? `Decide what happens next on ${called(b)}.` : `Ask about ${called(b)} again.`, why: `${loans ? (b.ownerParticipantId === reader.participantId ? 'You' : Cap(nameOf(b.ownerParticipantId))) : 'The client'} promised to pay by ${aDayInWords(b.promiseMissedOn, zone)}, and nothing has come in.`, comesFrom: `This comes from the ${bill}.` });
     else if (b.group === 'not-heard') forNextWeek.push({ do: loans ? `Reach ${nameOf(b.ownerParticipantId)} about the loan.` : `Reach the client on ${called(b)}.`, why: loans ? 'No check-in and no repayment for three weeks.' : 'Nobody has heard from them since it fell due.', comesFrom: `This comes from the ${bill}.` });
-    else if (b.group === 'paid' && !b.proven) forNextWeek.push({ do: `Get the slip or the message for ${called(b)}.`, why: 'It is paid on somebody’s word only.', comesFrom: `This comes from the ${bill}.` });
+    else if (b.group === 'paid' && !b.proven) forNextWeek.push({ do: `Get the slip or the message for ${called(b)}.`, why: 'Somebody said it is paid, and there is no proof yet.', comesFrom: `This comes from the ${bill}.` });
     else if (!reader.runsIt && b.group !== 'paid' && b.nextStep && b.nextStepBy) forNextWeek.push({ do: `${Cap(stop(b.nextStep))}.`, why: `You said you would, by ${aDayInWords(b.nextStepBy, zone, true)}.`, comesFrom: 'This comes from your check-in.' });
   }
   return { inNumbers, whatThisWeekShows, whatChanged, saidAndProof, forNextWeek: forNextWeek.slice(0, 5) };

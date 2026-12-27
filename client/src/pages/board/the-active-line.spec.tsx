@@ -68,7 +68,7 @@ describe('the active line, for the lead', () => {
     ;(boardApi.get as any).mockResolvedValue(board())
     ;(groundsApi.get as any).mockResolvedValue({ initiatorId: 'u1', participants: [] })
     renderBoard()
-    await screen.findByText('The team today')
+    await screen.findByText('Your team')
     expect(screen.queryByText(/active/)).toBeNull()
   })
 
@@ -89,7 +89,7 @@ describe('the active line, for a participant, not the lead', () => {
     ;(boardApi.get as any).mockResolvedValue(board({ active: 18, total: 20, nudged: 2, line: '18/20 active · Groundwork has nudged the remaining 2.' }))
     ;(groundsApi.get as any).mockResolvedValue({ initiatorId: 'u1', participants: [] })
     renderBoard()
-    await screen.findByText('The team today')
+    await screen.findByText('Your team')
     expect(screen.queryByText('18/20 active · Groundwork has nudged the remaining 2.')).toBeNull()
   })
 })

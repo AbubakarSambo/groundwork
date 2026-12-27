@@ -1,7 +1,7 @@
 import { ABOUT_HOW_LONG } from '../../common/how-long-a-check-in-takes';
 import { GroundStatus } from '@prisma/client';
 import { A_GROUND_NO_MESSAGE_IS_ABOUT } from '../grounds/a-ground-that-has-ended';
-import { isNotLetInYet } from '../grounds/who-an-admin-did-not-let-in';
+import { isNotLetInYet, withWhoIsNotLetInMarked } from '../grounds/who-an-admin-did-not-let-in';
 import { theEngagementMoment } from './the-engagement-release-moment';
 import { nameToCall, namesWithTheRestCounted } from './a-name-to-call-them';
 import { everyRowAPageAtATime } from '../whatsapp/every-row-a-page-at-a-time';
@@ -52,7 +52,8 @@ export function theWaitingWords(firstName: string | null | undefined, w: WhoWasI
   const day = (d: Date) => whenItWas(d, 'weekdayAndDay');
   const next = w.remindingAgainOn.map(day);
   return {
-    subject: one ? `${capital(who)} has not started "${w.label}" yet` : `Nobody has started "${w.label}" yet`,
+    /* "Nobody" read as untrue beside the lead's own finished session (D-02-R30-04): it is the people she invited, so it says so. */
+    subject: one ? `${capital(who)} has not started "${w.label}" yet` : `None of the people you invited has started "${w.label}" yet`,
     lines: [
       `Hello ${firstName?.trim() || 'there'}. ${capital(who)} ${one ? 'was' : 'were'} invited to "${w.label}" on ${day(w.invitedOn)}${one ? ' and has not started yet.' : ', and none of them has started yet.'}`,
       ...(w.reminded.length ? [`Groundwork has already sent ${reminded} a reminder.`] : []),
@@ -65,11 +66,11 @@ export function theWaitingWords(firstName: string | null | undefined, w: WhoWasI
 
 /** The columns of a check-in that `whoIsWaitedOn` reads. */
 export const WHAT_WAITING_READS = {
-  id: true, label: true, initiatorId: true, chaseAfterDays: true,
+  id: true, label: true, initiatorId: true, chaseAfterDays: true, organizationId: true,
   participants: {
     select: {
       id: true, userId: true, email: true, managingOnly: true, nameGiven: true, invitedAt: true, createdAt: true, lastNudgedAt: true,
-      user: { select: { firstName: true, lastName: true, awaitingOrgApproval: true } },
+      user: { select: { firstName: true, lastName: true } },
       checkIns: { select: { status: true, createdAt: true, availableFrom: true } },
     },
   },
@@ -81,7 +82,9 @@ export const WHAT_WAITING_READS = {
  * somebody has started, the reminders have not begun or are over, or nobody can be reminded by email. Whether it has been sent already is not decided here.
  */
 export async function whoIsWaitedOn(prisma: any, g: any, now: Date): Promise<WhoWasInvited | null> {
-  const others = (g.participants as any[]).filter((p) => p.userId !== g.initiatorId && !p.managingOnly && !isNotLetInYet(p) && !/@unclaimed\.invalid$/i.test(p.email ?? ''));
+  /* Nobody not let in yet is waited on: marked by the one reader at the door (group C third review; decision 77). */
+  const marked = await withWhoIsNotLetInMarked(prisma, (g.participants ?? []) as any[], g.organizationId);
+  const others = marked.filter((p: any) => p.userId !== g.initiatorId && !p.managingOnly && !isNotLetInYet(p) && !/@unclaimed\.invalid$/i.test(p.email ?? ''));
   if (!others.length) return null;
   /* Somebody has started: it is a partial picture, said by another message. */
   if (others.some((p) => (p.checkIns as any[]).some((c) => c.status !== 'NOT_STARTED'))) return null;

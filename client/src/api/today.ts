@@ -22,6 +22,8 @@ export interface Need {
   missedReason?: { checkInId: string; given: string | null }
   /** The ids of the records it is about (a wait, a bill, a risk's item), so a board that draws the same thing in a row of its own does not draw it twice. */
   about?: string[]
+  /** A risk, from the risk writer's one store: `about` starts with its item, then the waits it is about. */
+  aRisk?: true
 }
 
 export interface ComingUp {
@@ -32,6 +34,8 @@ export interface ComingUp {
   /** The check-in it is about, and the day it started, so two close names can be told apart by the thing (request 193). */
   groundId?: string
   checkInStartedOn?: string
+  /** A day with no time (the day a check-in ends): said as the day alone, never as "3am". */
+  dayOnly?: true
 }
 
 /**

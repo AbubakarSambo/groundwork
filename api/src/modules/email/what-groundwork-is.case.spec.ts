@@ -33,11 +33,12 @@ describe('where it belongs', () => {
 });
 
 describe('what it says', () => {
-  it('says what the product is and who sees what somebody writes', () => {
+  it('says what the product is, and nothing about who sees what somebody writes', () => {
     expect(WHAT_GROUNDWORK_IS).toMatch(/each say how it is going in their own words/);
     /* Changed on 7 October: it said "not shown to anybody until the record is released ... does not quote you", which is not true (decision 4).
        It now says what the invitation says: who can read what a person says. */
-    expect(WHAT_GROUNDWORK_IS).toMatch(/Nobody else reads your conversation\./);
+    /* Changed 13 December 2026 (channels month, run 12, R12-11; Hafsah's standards of 2 November 2026: "no privacy notes in messages or screens"): it no longer says who reads what. */
+    expect(WHAT_GROUNDWORK_IS).not.toMatch(/Nobody else reads your conversation|shares a team report/);
     expect(WHAT_GROUNDWORK_IS).not.toMatch(/not shown to anybody|does not quote you|privately/);
   });
 

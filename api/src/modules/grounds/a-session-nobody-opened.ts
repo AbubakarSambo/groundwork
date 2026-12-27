@@ -2,9 +2,9 @@ import { Cadence, CheckInStatus, GroundStatus } from '@prisma/client';
 import { theOrganisationsZone } from '../../common/the-organisations-own-day';
 import { A_GROUND_IS_HELD, A_GROUND_THE_JOBS_LEAVE_ALONE } from './a-ground-that-has-ended';
 import { checksInOnlyWhenTheyChoose } from './the-lead-checks-in-when-they-choose';
-import { whenTheRoundCloses } from './the-check-ins-own-schedule';
+import { whenTheRoundCloses, THE_TIME_IT_OPENS } from './the-check-ins-own-schedule';
 import { whoHasNotJoinedYet } from './invited-not-joined-yet';
-import { isNotLetInYet } from './who-an-admin-did-not-let-in';
+import { isNotLetInYet, withWhoIsNotLetInMarked } from './who-an-admin-did-not-let-in';
 
 /**
  * A SESSION NOBODY OPENED IS CLOSED BY THE CLOCK WHEN ITS ROUND CLOSES (journey test, round 3, 12 October 2026).
@@ -67,17 +67,19 @@ export async function theSessionsNobodyOpened(prisma: any, now: Date, releaseMom
     },
     select: {
       id: true, groundId: true, participantId: true, sessionNumber: true, availableFrom: true, createdAt: true,
-      participant: { select: { id: true, userId: true, partyType: true, managingOnly: true, cameThroughTheLink: true, user: { select: { awaitingOrgApproval: true } } } },
-      ground: { select: { cadence: true, cadenceDays: true, cadenceAnchorDay: true, workingDays: true, startsAt: true, createdAt: true, organizationId: true } },
+      participant: { select: { id: true, userId: true, partyType: true, managingOnly: true, cameThroughTheLink: true } },
+      ground: { select: { cadence: true, cadenceDays: true, cadenceAnchorDay: true, ...THE_TIME_IT_OPENS, workingDays: true, startsAt: true, createdAt: true, organizationId: true } },
     },
     orderBy: [{ sessionNumber: 'asc' }],
   });
   const out: ASessionToClose[] = [];
   const notJoined = await whoHasNotJoinedYet(prisma, (rows ?? []).map((r) => r.participant).filter(Boolean));
+  /* Who is not let in yet, by the one reader at the door, against each check-in's own organisation (group C third review). */
+  const atTheDoor = new Set((await withWhoIsNotLetInMarked(prisma, (rows ?? []).filter((r) => r.participant).map((r) => ({ ...r.participant, ground: r.ground })))).filter(isNotLetInYet).map((p) => p.id));
   const zones = new Map<string, string | null>();
   for (const r of rows ?? []) {
     if (checksInOnlyWhenTheyChoose(r.participant)) continue;
-    if (notJoined.has(r.participant?.id) || isNotLetInYet(r.participant)) continue;
+    if (notJoined.has(r.participant?.id) || atTheDoor.has(r.participant?.id)) continue;
     const g = r.ground;
     if (!g || !ON_A_CLOCK.includes(g.cadence)) continue;
     const orgId = g.organizationId as string | null;
@@ -90,6 +92,7 @@ export async function theSessionsNobodyOpened(prisma: any, now: Date, releaseMom
       {
         cadence: g.cadence,
         anchorDay: g.cadenceAnchorDay ?? null,
+        opensAt: (g as any).opensAt ?? null,
         days: (g as any).cadenceDays ?? null,
         workingDays: g.workingDays ?? [],
         startedAt: g.startsAt ?? g.createdAt ?? openedAt,

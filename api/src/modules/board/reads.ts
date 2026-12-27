@@ -28,6 +28,7 @@ import {
 import { roleMapFor } from './role-maps';
 import { aFunctionThatMayBeUsed } from './function-detection';
 import { anArticleSaidMidSentence } from './a-holder-in-their-own-words';
+import { aWaitIsStillWaitedFor } from '../account/a-wait-is-open';
 
 // ---------------------------------------------------------------------------
 // Input shapes - plain data, no Prisma client, no ground object.
@@ -200,12 +201,7 @@ export function confidenceOf(args: {
 
 const stamp = (d?: Date | number) => (d instanceof Date ? d.getTime() : (d ?? 0));
 
-/**
- * THE SAME WAIT, SAID IN DIFFERENT WORDS (found on the anchor's "What's still stuck": "Juma is waiting on Wanjiru for permission to call dispatch" and
- * "Juma is waiting on Wanjiru for confirmation that it's fine to call dispatch" were both listed). Two waits are one when the same person waits on the
- * same other person and the thing they wait for is the same once the words that only ask for it are taken away (permission, confirmation, approval,
- * "fine to"): what is left of the shorter one, at least two words, is all in the longer. Done in code, so no model decides it.
- */
+/* The words of a thing once the words that only ask for it are taken away (permission, confirmation, approval, "fine to"). */
 const WORDS_THAT_ONLY_ASK = new Set([
   'the', 'a', 'an', 'my', 'our', 'his', 'her', 'their', 'this', 'that', 'these', 'those', 'some', 'any', 'more', 'for', 'to', 'of', 'on', 'in', 'from', 'with', 'and', 'or', 'about', 'if', 'whether', 'is', 'are', 'be', 'it', 'its', 'they', 'them', 'fine', 'ok', 'okay', 'alright', 'allowed', 'can', 'could', 'may', 'should', 'will', 'would', 'go', 'ahead', 'permission', 'confirmation', 'confirm', 'confirmed', 'approval', 'approve', 'approved', 'authorisation', 'authorization', 'clearance', 'agreement', 'word', 'say', 'so', 'yes', 'nod',
   /* "A decision on the KES 4,500 price", "an answer about the KES 4,500 price": asking for a decision or an answer on a thing is asking for the thing (Drop Access run 1, item 14). */
@@ -220,32 +216,6 @@ const coreOfAWait = (what: string | null | undefined): Set<string> =>
   );
 /** An amount in a wait's words: a number of three digits or more ("4500" from "KES 4,500"). */
 const AN_AMOUNT = /^\d{3,}$/;
-export function theSameWaitInOtherWords(
-  a: { fromParticipantId?: string | null; onParticipantId?: string | null; onLabel?: string | null; what?: string | null },
-  b: { fromParticipantId?: string | null; onParticipantId?: string | null; onLabel?: string | null; what?: string | null },
-): boolean {
-  if (!a.fromParticipantId || a.fromParticipantId !== b.fromParticipantId) return false;
-  const label = (x: { onLabel?: string | null }) => String(x.onLabel ?? '').trim().toLowerCase();
-  const sameHolder = a.onParticipantId || b.onParticipantId ? a.onParticipantId === b.onParticipantId : !!label(a) && label(a) === label(b);
-  if (!sameHolder) return false;
-  if (theSameThingInOtherWords(a.what, b.what)) return true;
-  /*
-   * ONE WAIT PER HOLDER AND THING (Drop Access short run, item 9). Mercy waited on Joseph for "the sample units he promised" (12
-   * October) and for "the samples for Tuskys Westgate" (14 October), and every board listed both. On the same colleague, a thing
-   * that is one word once the words that only say how many or whose are gone ("sample"), named again in the other wait, is that
-   * thing: one wait. Only for a colleague in the check-in, where the holder is surely the same person.
-   */
-  if (!a.onParticipantId || a.onParticipantId !== b.onParticipantId) return false;
-  const x = theThingItself(a.what);
-  const y = theThingItself(b.what);
-  return x.size >= 1 && x.size === y.size && [...x].every((w) => y.has(w));
-}
-
-/* The words that say how many, whose or for whom, not what: "the sample units he promised" and "the samples for Tuskys Westgate" are both "sample"; "the budget review for the north region" is "budget review", never "budget". */
-const ONLY_HOW_MANY_OR_WHOSE = new Set(['unit', 'piece', 'item', 'thing', 'stuff', 'promised', 'promise', 'said', 'agreed', 'owed', 'one', 'lot', 'set', 'batch', 'him', 'she', 'he', 'they']);
-const theThingItself = (what: string | null | undefined): Set<string> =>
-  new Set([...coreOfAWait(String(what ?? '').replace(/\s+(?:for|at|from|to|so|by)\s+.*$/i, ''))].map((w) => (w.length > 4 ? w.replace(/(?:ies)$/, 'y').replace(/(?<=[^s])s$/, '') : w)).filter((w) => !ONLY_HOW_MANY_OR_WHOSE.has(w) && !/^\d/.test(w)));
-
 /** The thing two waits are for, the same once the words that only ask for it are taken away, or the same amount and another word of it in common. */
 export function theSameThingInOtherWords(aWhat: string | null | undefined, bWhat: string | null | undefined): boolean {
   const x = coreOfAWait(aWhat);
@@ -261,67 +231,12 @@ export function theSameThingInOtherWords(aWhat: string | null | undefined, bWhat
   return shared.some((w) => AN_AMOUNT.test(w)) && shared.some((w) => !AN_AMOUNT.test(w) && !/^\d/.test(w) && w !== 'kes' && w !== 'ksh' && w !== 'ngn' && w !== 'usd');
 }
 
-/**
- * Collapse handoffs that are really the same one.
- *
- * Extraction dedupes on write, but every ground created before that fix has the
- * duplicates already - 27 rows for about 4 real handoffs in the live run, which
- * made the summary read "13 blocked" when 2 people were. Deduping on READ too
- * means existing grounds are fixed as well as new ones.
- *
- * The newest row wins, because a handoff someone has stopped describing as
- * blocking is no longer blocking.
+/*
+ * ONE WAIT PER THING IS THE WRITER'S (fix plan 15, U2). A read-side merge of waits by their words stood here (dedupeDependencies): it folded
+ * Mercy's cleared wait for the Chemka 2 re-inspection and her open wait for the Chemka 4 inspection into one row that read "Chemka 2 ...
+ * Blocking", and the signature wait and the 45,000 change into one dated by the first. The writer reads every new wait against the waits on
+ * record and keeps one row per thing (the assessment's `sameAs` on each wait), so every reader reads the rows as they are written.
  */
-export function dedupeDependencies<T extends ReadDependency>(deps: T[], alsoKeep?: (kept: T, said: T) => void): T[] {
-  const norm = (t: string) =>
-    (t ?? '')
-      .toLowerCase()
-      .replace(/[^a-z0-9 ]/g, ' ')
-      .replace(/\b(the|a|an|my|our|his|her|their|this|that|some|more|any|for|to)\b/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-  const out: T[] = [];
-  for (const d of [...deps].sort((a, b) => stamp(a.createdAt) - stamp(b.createdAt))) {
-    const key = norm(d.what);
-    const hit = out.find(
-      (e) =>
-        e.fromParticipantId === d.fromParticipantId &&
-        (norm(e.what) === key || norm(e.what).includes(key) || key.includes(norm(e.what)) || theSameWaitInOtherWords(e, d)),
-    );
-    if (hit) {
-      (hit as any).status = d.status;
-      /*
-       * THE NEWEST STATUS, THE FULLEST WORDS - and they are not the same choice.
-       *
-       * This took the newest text too, and the newest is often the shortest: somebody says "the
-       * finance sign-off" in one round and "finance sign-off" in the next. Two words instead of
-       * three, and `blockerHasSubstance` needs three - so merging a real blocker with a briefer
-       * restatement of itself pushed it under the bar and the board stopped showing it at all.
-       * Found by counting blockers for the check-in list and getting none where there was one.
-       *
-       * The note above is about STATUS, and it still holds: a handoff nobody is describing as
-       * blocking any more is no longer blocking. It was never an argument for forgetting the better
-       * description of the thing.
-       */
-      if ((d.what ?? '').trim().length > ((hit as any).what ?? '').trim().length) (hit as any).what = d.what;
-      (hit as any).onParticipantId = d.onParticipantId ?? hit.onParticipantId;
-      (hit as any).onLabel = d.onLabel ?? hit.onLabel;
-      /* Each time it was said, kept so the board can say how often it was raised (request 107 c). */
-      (hit as any).raisedAt = [...((hit as any).raisedAt ?? []), { at: d.createdAt ?? null, checkInId: (d as any).sourceCheckInId ?? null }];
-      /* Every row it stands for, so a message about it is one item for all of them, by the record's ids (Drop Access run 1, item 14). */
-      (hit as any).ids = [...((hit as any).ids ?? [(hit as any).id]), (d as any).id].filter(Boolean);
-      /* What they said they tried, from whichever time they said it: the fullest, with when it was said (item 18). */
-      const tried = String((d as any).triedSaid ?? '').trim();
-      if (tried && tried.length > String((hit as any).triedSaid ?? '').trim().length) { (hit as any).triedSaid = tried; (hit as any).triedSaidAt = d.createdAt ?? null; }
-      else if (!(hit as any).triedSaidAt && String((hit as any).triedSaid ?? '').trim()) (hit as any).triedSaidAt = hit.createdAt ?? null;
-      /* Anything else a caller needs kept from a later mention. No caller passes it, nothing changes. */
-      alsoKeep?.(hit, d);
-      continue;
-    }
-    out.push({ ...d, raisedAt: [{ at: d.createdAt ?? null, checkInId: (d as any).sourceCheckInId ?? null }] } as T);
-  }
-  return out;
-}
 
 /**
  * Does this handoff have enough substance to protect the person behind it? (R3)
@@ -338,8 +253,7 @@ export function dedupeDependencies<T extends ReadDependency>(deps: T[], alsoKeep
  * mention, not to make people prove they are stuck.
  */
 export function blockerHasSubstance(d: ReadDependency): boolean {
-  const open = d.status === DependencyStatus.BLOCKING || d.status === DependencyStatus.WAITING;
-  if (!open) return false;
+  if (!aWaitIsStillWaitedFor(d)) return false;
 
   // YOU CANNOT BE BLOCKED ON YOURSELF.
   //
@@ -359,7 +273,7 @@ export function blockerHasSubstance(d: ReadDependency): boolean {
 
 /** Who is genuinely waiting on someone else, after deduping and the substance bar. */
 export function blockedParticipantIds(deps: ReadDependency[]): Set<string> {
-  return new Set(dedupeDependencies(deps).filter(blockerHasSubstance).map((d) => d.fromParticipantId));
+  return new Set((deps).filter(blockerHasSubstance).map((d) => d.fromParticipantId));
 }
 
 // ---------------------------------------------------------------------------
@@ -652,7 +566,7 @@ export function buildContribution(input: ReadInput, nameOf: NameOf): Contributio
           confidence: 0,
           evidenceCount: 0,
           shown: true,
-          basis: 'Nothing is on record yet, because there has been no check-in.',
+          basis: 'Nothing here yet, because there has been no check-in.',
         };
       }
 
@@ -753,8 +667,8 @@ export function buildContribution(input: ReadInput, nameOf: NameOf): Contributio
             .filter((m) => m.aboutParticipantId === p.id && m.sourceParticipantId !== p.id && m.kind === 'CREDIT')
             .map((m) => m.sourceParticipantId),
         );
-        const waitingOnThem = dedupeDependencies(input.dependencies)
-          .filter((d) => d.onParticipantId === p.id && String(d.status).toUpperCase() !== 'CLEARED');
+        const waitingOnThem = (input.dependencies)
+          .filter((d) => d.onParticipantId === p.id && aWaitIsStillWaitedFor(d));
         const allFromOne = whoCredited.size === 1;
         const theOne = [...whoCredited][0] ?? null;
         const thatOneIsWaiting = allFromOne && waitingOnThem.some((d) => d.fromParticipantId === theOne);
@@ -786,8 +700,8 @@ export function buildContribution(input: ReadInput, nameOf: NameOf): Contributio
          * outside who has been escalated to, which is the record showing it was chased. Waiting on
          * an organisation with nothing on record about chasing it is said plainly instead.
          */
-        const theirs = dedupeDependencies(input.dependencies)
-          .filter((d) => d.fromParticipantId === p.id && String(d.status).toUpperCase() !== 'CLEARED');
+        const theirs = (input.dependencies)
+          .filter((d) => d.fromParticipantId === p.id && aWaitIsStillWaitedFor(d));
         const somebodyHoldsIt = theirs.some((d) => !!d.onParticipantId || !!d.escalatedAt);
         reasonParts.push(
           somebodyHoldsIt

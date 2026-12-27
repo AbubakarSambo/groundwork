@@ -45,6 +45,18 @@ function renderBoard(payload: any) {
   )
 }
 
+describe('a target with a day and no number (D-247W)', () => {
+  it('says the day it is due, as the server says it', async () => {
+    renderBoard(board({
+      id: 'o-musa', name: 'Namanga bond guarantee renewed', count: 0, prevCount: null, target: null, delta: 0, isNew: false, askedOf: null,
+      suggestedCount: null, notSettled: null, ownerParticipantId: 'p-musa', dueSays: 'It is due on 29 January.',
+      journey: { direction: 'unknown' as const, start: null, now: 0, target: null, say: 'Nothing has been counted for it yet.', covered: null },
+    } as any))
+    await screen.findByRole('heading', { name: 'Sales team, Q3' })
+    expect(screen.getByText('It is due on 29 January.')).toBeTruthy()
+  })
+})
+
 describe('the objective row: "up"/"down from" only when the count has actually moved', () => {
   it('reads "0 of 4." when the count has not moved from its start, never "up from 0"', async () => {
     renderBoard(board({

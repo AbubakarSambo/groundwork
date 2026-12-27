@@ -1,4 +1,5 @@
 import { aDayPeopleRead } from './one-count-for-the-sessions';
+import { theDueDaySaid } from '../account/the-account';
 import { someOfThemHave } from '../reports/some-of-them-has-or-have';
 import { WHAT_A_NUMBER_IS_NOT } from '../public-api/a-number-does-not-argue';
 import type { KindOfWork } from './the-kind-of-work';
@@ -32,13 +33,22 @@ import { peopleSaidDifferentThingsAbout } from '../reports/what-people-said-diff
  * nothing (decision 7). No sentence rates or labels anybody.
  */
 
+/** What each of the five shaped boards shows besides its lists, in the headings above, for the read that chooses a board by fit (M5). */
+export const WHAT_A_SHAPED_BOARD_SHOWS: Partial<Record<KindOfWork, string>> = {
+  'a government programme': 'what each level of the programme understood, the counties one by one, and the visits from the visit log set against the aim',
+  'asset loans': 'where the cohort of borrowers stands, and the support given',
+  'a law firm matter': 'where the matter stands, what you need to decide, and the fees from the invoices check-in',
+  'MarketView where next': 'what people said by who they are, and where they disagree',
+  'MarketView Q4': 'what the payment systems show, and where people and the systems differ',
+};
+
 export interface APerson {
   id: string;
   /** The name this reader may read, or "A colleague". */
   name: string;
   managingOnly: boolean;
   isLead: boolean;
-  /** Whether they have finished at least one check-in. */
+  /** Whether they have answered any session, one still open or being read included (the one count's answered and started). */
   answered: boolean;
   /**
    * Whether the check-in counts them, by the one count (theSessionAndItsCount): everybody on it, somebody invited who has not joined
@@ -77,11 +87,6 @@ export interface WhatTheKindsBoardIsBuiltFrom {
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const listed = (ns: string[]) => (ns.length <= 1 ? ns.join('') : `${ns.slice(0, -1).join(', ')} and ${ns[ns.length - 1]}`);
 const atTheStart = (t: string) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
-const asADay = (iso: string | null | undefined, now: Date) => {
-  if (!iso) return null;
-  const d = new Date(`${String(iso).slice(0, 10)}T12:00:00Z`);
-  return Number.isNaN(d.getTime()) ? null : aDayPeopleRead(d, now);
-};
 const sectionOf = (board: any, name: string) => ((board.workRecords ?? []) as any[]).find((s) => s.section === name);
 const rowsOf = (board: any, name: string, kind?: string) => ((sectionOf(board, name)?.rows ?? []) as any[]).filter((r) => !kind || r.kind === kind);
 
@@ -147,7 +152,7 @@ function theCounties(i: WhatTheKindsBoardIsBuiltFrom) {
   /* gov-board.jpg: "The three counties", how many there are said in words, up to ten. */
   const IN_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
   const heading = counties.length >= 2 && counties.length <= 10 ? `The ${IN_WORDS[counties.length]} counties` : 'The counties';
-  if (!counties.length) return { heading, state: 'none-yet' as const, says: 'No county is on record yet.' };
+  if (!counties.length) return { heading, state: 'none-yet' as const, says: 'There are no counties here yet.' };
   const under = (county: string) => projects.filter((p) => Object.values(p.fields ?? {}).some((v) => String(v).trim().toLowerCase() === county.trim().toLowerCase()));
   return {
     heading,
@@ -174,7 +179,7 @@ function theCounties(i: WhatTheKindsBoardIsBuiltFrom) {
 
 export const NO_LOAN_RECORDS = 'No loan record says who is repaying or who is behind yet.';
 export const NO_SUPPORT_ON_RECORD =
-  'Nothing on record says what support each person was given, or whether it helped, so this cannot be shown yet.';
+  'Nobody has said what support each person was given, or whether it helped, so this cannot be shown yet.';
 
 function whereTheCohortStands(i: WhatTheKindsBoardIsBuiltFrom) {
   const heading = 'Where the cohort stands';
@@ -249,13 +254,15 @@ function whatNeedsDeciding(i: WhatTheKindsBoardIsBuiltFrom): { question: string;
 function whereTheMatterStands(i: WhatTheKindsBoardIsBuiltFrom, now: Date) {
   const heading = 'Where the matter stands';
   const says: string[] = [];
-  const deadlines = rowsOf(i.board, 'Timeline', 'deadline').filter((d) => d.due).sort((a, b) => String(a.due).localeCompare(String(b.due)));
-  for (const d of deadlines) says.push(`${atTheStart(String(d.name).trim())} is due on ${asADay(d.due, now)}.`);
+  /* Every dated row of the Timeline, a check-in's dated goals among them (D-19-R6-01). */
+  const deadlines = rowsOf(i.board, 'Timeline').filter((d) => d.due).sort((a, b) => String(a.due).localeCompare(String(b.due)));
+  /* Said by the account's one owner of a due day, with what is due on it where that is not the thing itself (recording 18, F4.E1). */
+  for (const d of deadlines) says.push(`${atTheStart(String(d.name).trim())} ${theDueDaySaid({ day: String(d.due).slice(0, 10), fromTarget: null, ...(d.dueWhat ? { what: d.dueWhat } : {}) }, now)}.`);
   const open = ((i.board.blockers ?? []) as any[]).length;
   says.push(open ? `${plural(open, 'thing is', 'things are')} in the way and not cleared yet.` : 'Nothing is in the way that has not been cleared.');
   const toDecide = whatNeedsDeciding(i).length;
   if (toDecide) says.push(`${plural(toDecide, 'thing is', 'things are')} waiting for a decision.`);
-  if (!deadlines.length) says.unshift('No deadline is on record yet.');
+  if (!deadlines.length) says.unshift('There are no deadlines yet.');
   /* How each line above is known (fix 3): from what is on record for the matter, and what people said is said, not proven. */
   const answeredHere = i.people.filter((p) => p.counted && p.answered).length;
   says.push(answeredHere ? `This is from the matter’s record and from what ${plural(answeredHere, 'person', 'people')} said in their check-ins. A document counts only where it is attached to the matter.` : 'Nobody has answered yet, so this is only what is on the matter’s record.');
@@ -271,10 +278,10 @@ function whatYouNeedToDecide(i: WhatTheKindsBoardIsBuiltFrom) {
 }
 
 export const WHAT_IT_CHANGED_IS_NOT_ON_RECORD =
-  'Nothing on record links each change to what it changed, so this shows what was said in the newest check-in and how each line is known.';
+  'Nobody has said what each change led to, so this shows what was said in the newest check-in and how each line is known.';
 
 function whatChangedThisWeek(i: WhatTheKindsBoardIsBuiltFrom) {
-  const heading = 'What changed this week, and what it changed';
+  const heading = 'What changed this week';
   const rows = ((i.board.whoOwnsWhat ?? []) as any[]).flatMap((r) => ((r.items ?? []) as any[]).map((it) => ({ ...it, participantId: r.participantId, who: r.name })));
   const newest = rows.reduce((m, it) => Math.max(m, typeof it.sessionNumber === 'number' ? it.sessionNumber : 0), 0);
   const lines = rows.filter((it) => newest > 0 && it.sessionNumber === newest && it.type !== 'SUCCESS_DEFINITION');
@@ -380,7 +387,9 @@ function theOpeningSentences(i: WhatTheKindsBoardIsBuiltFrom, now: Date) {
   const asked = i.people.filter((p) => !p.managingOnly && !p.isLead);
   /* Who said it is the one count's (APerson.counted), the count the rest of the board reads: a lead who checked in has said it too. */
   const answered = i.people.filter((p) => p.counted && p.answered).length;
-  const inTheWay = ((i.board.blockers ?? []) as any[]).filter((b) => b.state === 'blocking').length;
+  /* Every blocker on the board is open, whether it stops the work or the work goes on meanwhile: Moses was waiting on the second truck, and
+     the programme read "Nobody has said yet what is in the way" (D-03-R4-02). */
+  const inTheWay = ((i.board.blockers ?? []) as any[]).length;
   const aims = ((i.board.objectives ?? []) as any[]).filter((o) => !o.ownerParticipantId && typeof o.name === 'string' && o.name.trim()).map((o) => String(o.name).trim().replace(/[.\s]+$/, ''));
   const risk = (n: number, what: string) => (n ? `${plural(n, `thing is ${what}`, `things are ${what}`)} and not cleared yet.` : null);
   const said = answered ? `${plural(answered, 'person', 'people')} said this in their check-ins` : 'Nobody has checked in yet, so none of this is said by anybody';
@@ -404,7 +413,7 @@ function theOpeningSentences(i: WhatTheKindsBoardIsBuiltFrom, now: Date) {
       const loans = rowsOf(i.board, 'Deal grid', 'loan');
       const repaying = loans.filter((l) => ['repaying', 'repaid'].includes(String(l.stage ?? '').toLowerCase())).length;
       const behind = loans.filter((l) => String(l.stage ?? '').toLowerCase() === 'late').length;
-      answer = loans.length ? `${plural(repaying, 'loan is', 'loans are')} being repaid and ${plural(behind, 'is', 'are')} behind, out of ${loans.length} on record.` : 'No loan is on record yet, so nobody can say who is repaying.';
+      answer = loans.length ? `${plural(repaying, 'loan is', 'loans are')} being repaid and ${plural(behind, 'is', 'are')} behind, out of ${loans.length} on record.` : 'There are no loans here yet, so nobody can say who is repaying.';
       const ofTheCohort = asked.filter((p) => p.answered).length;
       standsAt = asked.length ? `${plural(asked.length, 'person is', 'people are')} in this cohort and ${ofTheCohort} of them ${ofTheCohort === 1 ? 'has' : 'have'} checked in.` : 'Nobody is in this cohort yet.';
       atRisk = risk(inTheWay, 'stopping somebody');
@@ -414,8 +423,10 @@ function theOpeningSentences(i: WhatTheKindsBoardIsBuiltFrom, now: Date) {
     default:
       return null;
   }
+  /* With no aim on record the line is not written: "Nobody has said yet what this is aiming for" stood over a check-in its lead set up to
+     count bed nets against each sub-county's quota (D-03-R4-02). Every line comes from the record or is not written. */
   const lines = [
-    answer ?? 'Nobody has said yet what this is aiming for.',
+    answer,
     standsAt,
     atRisk ?? 'Nobody has said yet what is in the way.',
   ].filter((x): x is string => !!x);

@@ -18,7 +18,10 @@ describe('what the team gets', () => {
     /* Five, not two: across a hundred real conversations the median was six answers. And the mail
        now says what arrives at the end, which is the reason to spend them. */
     expect(lines[2]).toBe('It takes about ten minutes. Reply by Friday.');
-    expect(lines[3]).toBe('You will get the consolidated report at the end.');
+    /* The report is said once, at the foot of the mail ("Hafsah reads the answers, and they go into one report that everybody who took
+       part receives."), so these lines no longer say it a first time with "consolidated" (D-134). */
+    expect(lines).toHaveLength(3);
+    expect(lines.join(' ')).not.toMatch(/report|consolidated/i);
   });
 
   /* The lead's question is quoted, never paraphrased: it is what they are being asked, and the
@@ -67,6 +70,8 @@ describe('what the lead gets', () => {
   it('leads with who answered, by name', () => {
     const { subject, lines } = whatTheLeadGets({ theOneLine: THE_LINE, whoAnswered: SIX, runsIt: true });
     expect(subject).toBe('Your team has all checked in');
+    /* Its check-in named where the label is given, so one lead running two check-ins can tell their mails apart (the 21 December demo run). */
+    expect(whatTheLeadGets({ theOneLine: THE_LINE, whoAnswered: SIX, runsIt: true, label: 'Federal requests' }).subject).toBe('Your team has all checked in on "Federal requests"');
     expect(lines[0]).toBe('Amina Yusuf, Kwame Mensah, Wanjiru Kamau, Peter Otieno, Mercy Atieno and Joseph Kariuki have answered. Here is one report.');
   });
 

@@ -1,6 +1,5 @@
 import { GroundScenario } from '@prisma/client';
 import { endStatesForGround, theEndingSaid, theOutcomeIsThat, TheEndingIsAbout } from '../resolution/end-states';
-import { THE_SCENARIO_TABLE } from '../conversation/the-scenario-table';
 import { theDayInWords } from './the-headline-and-where-each-target-stands';
 import { isAWholeSentence } from '../reports/what-people-said-differently-about';
 
@@ -31,9 +30,9 @@ import { isAWholeSentence } from '../reports/what-people-said-differently-about'
  * person. The caller enforces both.
  */
 
-export const NO_OUTCOMES_ON_RECORD = 'Nothing on record names the possible outcomes for this check-in yet.';
-export const NO_SIGNALS_YET = 'Nothing on record points towards one outcome or another yet.';
-export const NOTHING_SAYS_WHAT_WOULD_SETTLE_IT = 'Nothing on record says yet what would settle it.';
+export const NO_OUTCOMES_ON_RECORD = 'Nobody has named the possible outcomes for this check-in yet.';
+export const NO_SIGNALS_YET = 'It is too early to say which way this is going.';
+export const NOTHING_SAYS_WHAT_WOULD_SETTLE_IT = 'Nobody has said yet what would settle it.';
 
 export interface ASignal {
   says: string;
@@ -43,7 +42,7 @@ export interface ASignal {
 
 export interface WhereThisIsHeading {
   heading: 'Where this is heading';
-  /** What this check-in is for, in the situation's own name. */
+  /** Which check-in this is, by its own name (D-19-R5-02: the situation's fixed name read "Build a workplan and budget" on an audit). */
   about: string | null;
   outcomes: { value: string; says: string; more: string | null }[];
   /** Said only where there are no outcomes. */
@@ -70,6 +69,8 @@ const HAS_A_VERB_OF_ITS_OWN = /\b(?:is|are|was|were|has|have|had|does|do|did|can
 
 export function whereThisIsHeading(a: {
   scenario: GroundScenario;
+  /** The check-in's own name, read from it. */
+  label?: string | null;
   hadAnObjective: boolean;
   readerIsTheLead: boolean;
   leadName: string | null;
@@ -142,14 +143,14 @@ export function whereThisIsHeading(a: {
 
   return {
     heading: 'Where this is heading',
-    about: THE_SCENARIO_TABLE[a.scenario]?.name ?? null,
+    about: String(a.label ?? '').trim() || null,
     outcomes,
     outcomesSays: outcomes.length ? null : NO_OUTCOMES_ON_RECORD,
     signals,
     signalsSays: signals.length ? null : NO_SIGNALS_YET,
     whatWouldSettleIt: stillToDecide,
     whatWouldSettleItSays: stillToDecide.length
-      ? (a.sales?.whatWouldSettleIt.length ? null as unknown as string : `${lead} wrote ${stillToDecide.length === 1 ? 'this' : 'these'} down as still to decide.`)
+      ? (a.sales?.whatWouldSettleIt.length ? null as unknown as string : `${lead} raised ${stillToDecide.length === 1 ? 'this' : 'these'} as still to decide.`)
       : NOTHING_SAYS_WHAT_WOULD_SETTLE_IT,
     whoDecides: `${lead} decide${lead === 'You' ? '' : 's'}.`,
     recordTheDecision: a.readerIsTheLead && !a.decided ? 'Record the decision' : null,
@@ -192,7 +193,7 @@ export function theSalesSignals(f: TheSalesHeadingFacts): { signals: ASignal[]; 
   const from = f.wonDeals.length
     ? `From the deals. The ${n(f.sold)} sold came from ${f.wonDeals.length === 1 ? 'one order' : `${inWords(f.wonDeals.length)} orders`}, ${listed(f.wonDeals)}.`
     : 'From the deals.';
-  signals.push({ says: `Forecast: ${n(f.sold)} of ${n(f.target)}, and ${n(f.openHold)} more at most from open deals`, from });
+  signals.push({ says: `${n(f.sold)} of ${n(f.target)} so far. Open deals could add ${n(f.openHold)} at most.`, from });
   for (const p of f.answersWaiting.filter((x) => x.count > 0)) {
     const what = p.aboutPrice ? 'price answers' : 'answers';
     signals.push({

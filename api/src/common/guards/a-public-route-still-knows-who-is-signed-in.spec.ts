@@ -37,8 +37,19 @@ describe('the guard', () => {
 
   it('and on a protected route a missing token is still refused', () => {
     const g = guardFor({});
-    expect(() => g.handleRequest(null, null, null, ctxWith({}))).toThrow(/Your sign-in has run out/);
+    expect(() => g.handleRequest(null, null, null, ctxWith({}))).toThrow('This is not a sign-in Groundwork made, so sign in to get one.');
     void reflector;
+  });
+
+  /* D-141: the refusal says what is true. Passport's reason comes in info. */
+  it('says a sign-in has run out only when a real one has', () => {
+    const g = guardFor({});
+    const expired = Object.assign(new Error('jwt expired'), { name: 'TokenExpiredError' });
+    const unreadable = Object.assign(new Error('jwt malformed'), { name: 'JsonWebTokenError' });
+    const forged = Object.assign(new Error('invalid signature'), { name: 'JsonWebTokenError' });
+    expect(() => g.handleRequest(null, null, expired, ctxWith({}))).toThrow('Your sign-in has run out, so sign in again.');
+    expect(() => g.handleRequest(null, null, unreadable, ctxWith({}))).toThrow('This is not a sign-in Groundwork made, so sign in to get one.');
+    expect(() => g.handleRequest(null, null, forged, ctxWith({}))).toThrow('This is not a sign-in Groundwork made, so sign in to get one.');
   });
 });
 

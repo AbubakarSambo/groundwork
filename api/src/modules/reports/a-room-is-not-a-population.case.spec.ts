@@ -56,7 +56,7 @@ describe('a room is not a population', () => {
       2,
     );
     expect(out).toContain('said they would, nobody has closed it: "I will visit more businesses"');
-    expect(out).toContain('WHERE THE ACCOUNTS DIFFER');
+    expect(out).toContain('WHERE WHAT PEOPLE SAID DIFFERS');
     expect(out).toContain('Femi: customers are slow');
   });
 
@@ -107,7 +107,7 @@ describe('a room is not a population', () => {
     });
 
     it('keeps both inside the limits that were already there', () => {
-      expect(it0).toContain('NOTHING IS ANYBODY\'S FAULT UNLESS AN ACCOUNT SAYS SO');
+      expect(it0).toContain('NOTHING IS ANYBODY\'S FAULT UNLESS SOMEBODY SAYS SO');
       expect(it0).toContain('every sentence names a PERSON');
     });
 

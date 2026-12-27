@@ -6,4 +6,4 @@ import type { APicturedSection } from './pictured/ThePicturedBoard'
  * folded, as every other board.
  */
 /* What needs you and Blockers, the board's own sections, so a project's lead reads her decisions and what is stuck (boards audit R5-1). */
-export const PROJECT_ORDER: APicturedSection[] = ['plan', 'money', 'stakeholders', 'projectComingUp', 'offTrack', 'needsYou', 'blockers', 'whoCheckedIn', 'reports', 'everySession', 'heading', 'recommends']
+export const PROJECT_ORDER: APicturedSection[] = ['plan', 'money', 'stakeholders', 'projectComingUp', 'offTrack', 'needsYou', 'blockers', 'whoCheckedIn', 'reports', 'heading', 'recommends']

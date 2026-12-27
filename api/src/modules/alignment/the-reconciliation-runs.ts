@@ -17,6 +17,7 @@
  * a `Difference`, read by the board, Ask and the reply to the person who sent it.
  */
 import { Logger } from '@nestjs/common';
+import { minorUnitsStored } from '../principal-work/the-money';
 import {
   RECONCILE_PROMPT, reconcile, theReadingIn, theReconciliationAsked, theFilesHandedOver, stillOpen, theQuestionTheDifferencesAsk, theDifferenceSaid, THE_RECONCILIATION_STAYS_OPEN, theDifferencesInWords,
   CHECK_A_DOCUMENT_PROMPT, theCheckAsked, theCheckIn, checkADocument, RECONCILED_KINDS, CHECKED_KINDS, isADocumentsOwnCheck,
@@ -247,7 +248,10 @@ async function reconcileTheLedgers(db: any, engine: AnEngineThatWorksThingsOut, 
 
 const beingChecked = new Map<string, Promise<unknown>>();
 
-/** The reading and the check of a document just kept, so the reply to the person who sent it can say what the check found (round 3b). */
+/**
+ * The reading and the check of a document just kept, so the reply to the person who sent it can say what the check found (round 3b). Whether
+ * a check-in still has documents being read is the one pending state's (the-read-is-owed.ts), which the upload marks for the whole read.
+ */
 export function whileItIsChecked<T>(docId: string, reading: Promise<T>): Promise<T> {
   beingChecked.set(docId, reading);
   return reading.finally(() => { if (beingChecked.get(docId) === reading) beingChecked.delete(docId); });
@@ -290,7 +294,7 @@ export async function theDifferencesOf(db: any, groundId: string): Promise<ADiff
   return rows.map((r) => {
     const lines = (Array.isArray(r.lines) ? r.lines : []) as (ALineKept & { sentBy?: string | null })[];
     return {
-      id: r.id, key: r.key ?? null, cause: r.cause ?? null, minorUnits: r.minorUnits, currency: r.currency ?? 'NGN', periodTo: r.periodTo, lines, state: r.state,
+      id: r.id, key: r.key ?? null, cause: r.cause ?? null, minorUnits: minorUnitsStored(r.minorUnits), currency: r.currency ?? 'NGN', periodTo: r.periodTo, lines, state: r.state,
       accountedForBy: r.accountedForBy ?? null, saidSettled: (r.saidSettled ?? null) as any, lastAsked: r.lastAsked ?? null, lastAskedAt: r.lastAskedAt ?? null,
       ownerParticipantId: (lines.find((l) => l.side === 'cash book')?.sentBy ?? lines[0]?.sentBy) ?? null,
     };

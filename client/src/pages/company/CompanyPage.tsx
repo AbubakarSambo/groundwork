@@ -6,14 +6,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   companyApi, type CompanyPage as Page, type CompanyPriority, type CompanyLevel, type DeskDocument, type DirectoryEntry, type NotYourDesk,
 } from '@/api/company'
+import { useSuitesOnForYou } from '@/hooks/useSuitesOnForYou'
 import { useAuthStore } from '@/stores/auth'
 import { useAskStore } from '@/stores/ask'
 import { useTheDesignPass } from '@/lib/the-design-pass'
 import { mayOpenPeople } from '@/lib/who-may-open-people'
 import { ChooseAFile } from '@/components/gw/ChooseAFile'
 import {
-  Page as PageFrame, PageTitle, Section, Panel, Button, Tag, Note, Empty, RowList, Row, SubHeading, Skeleton, FieldLabel, TextField, TextArea,
-} from '@/components/gw/ui'
+  Page as PageFrame, PageTitle, Section, Panel, Button, Tag, Note, Empty, RowList, Row, SubHeading, Skeleton, FieldLabel, TextField, TextArea, Placed } from '@/components/gw/ui'
 import { ShowAll } from '@/components/gw/ui/ShowAll'
 import { TheDeskAsPictured } from './TheDeskAsPictured'
 import { Paged } from '@/components/gw/ui/Paged'
@@ -54,6 +54,9 @@ export function CompanyPage() {
   const name = data?.name || user?.organizationName || 'your organisation'
   const directionOn = useQuery({ queryKey: ['direction'], queryFn: directionApi.read, retry: false, staleTime: 60_000, enabled: !!page }).data?.on === true
   const policyOn = useQuery({ queryKey: ['policy'], queryFn: policyApi.board, retry: false, staleTime: 60_000, enabled: !!page }).data?.on === true
+  /* The stock list, linked only for whoever it opens for, by its own rule on the server (StockService.mayRead): its keeper, an admin, or
+     somebody who leads a check-in here (Hafsah, 26 December 2026). */
+  const stockOn = useSuitesOnForYou().stockList
 
   /* With the design switch on, the Desk is the prototype's own board, ported from its markup (TheDeskAsPictured), with the Desk's
      documents after it. Who works here is on People for everyone who may open People (page audit row 3, Hafsah, 24 November 2026), so
@@ -69,17 +72,18 @@ export function CompanyPage() {
           askWith={(q) => useAskStore.getState().showWith(q)}
           teams={toPeople ? '/org/members' : '#who-works-here'}
           goals={<TheGoalsYouCanChange />}
-          links={(directionOn || policyOn) ? (
+          links={(directionOn || policyOn || stockOn) ? (
             <>
-              {directionOn && <Link className="btn sec" to="/direction">The company’s direction</Link>}
-              {policyOn && <Link className="btn sec" to="/policies">The policy board</Link>}
+              {directionOn && <Link className="btn quiet sm" to="/direction">The company’s direction</Link>}
+              {policyOn && <Link className="btn quiet sm" to="/policies">The policy board</Link>}
+              {stockOn && <Link className="btn quiet sm" to="/suite/stock">The stock list</Link>}
             </>
           ) : null}
           theDesksOwnParts={(
             <>
               <div id="documents"><TheDocuments name={name} documents={page.desk?.documents ?? []} mayAdd={page.desk?.mayAdd === true} /></div>
               {toPeople
-                ? <p className="t-body">Everyone who works here, with their phone numbers, is on <Link to="/org/members">People</Link>.</p>
+                ? <Placed as="Who works here"><p className="t-body">Everyone who works here, with their phone numbers, is on <Link to="/org/members">People</Link>.</p></Placed>
                 : <div id="who-works-here"><TheDirectory people={page.desk?.directory ?? []} /></div>}
             </>
           )}
@@ -110,6 +114,7 @@ export function CompanyPage() {
             {/* Release 6 and release 9: each only where it is switched on (the server says). */}
             {directionOn && <Link className="gwui-plain-link" to="/direction">The company’s direction, and what it means for each team</Link>}
             {policyOn && <Link className="gwui-plain-link" to="/policies">The policy board, with every rule the organisation runs on</Link>}
+            {stockOn && <Link className="gwui-plain-link" to="/suite/stock">The stock list, with what came in and went out</Link>}
           </div>
           {page.line && <Note>{page.line}</Note>}
 
@@ -292,7 +297,7 @@ export function aDirectoryLine(p: DirectoryEntry, isYou = false): string {
   return [where, to, phone].filter(Boolean).join(' ')
 }
 
-function TheDirectory({ people }: { people: DirectoryEntry[] }) {
+export function TheDirectory({ people }: { people: DirectoryEntry[] }) {
   const designPass = useTheDesignPass()
   const me = useAuthStore(s => s.user?.id)
   if (designPass) {
@@ -441,7 +446,7 @@ function Priority({ pr }: { pr: CompanyPriority }) {
       </div>
       <h3 className="t-h3">{pr.title}</h3>
       {/* Who owns it, as a sentence (it was "Owner: Wairimu Kamau" on company context). "Nobody owns it yet" is its tag. */}
-      {pr.owner && <p className="gwui-panel-text">{pr.owner} is responsible for this.</p>}
+      {pr.owner && <p className="gwui-panel-text">{pr.owner} owns this.</p>}
       {pr.reading?.says && <p className="gwui-panel-text">{pr.reading.says}</p>}
       {pr.staleSays && <p className="gwui-panel-text-muted">{pr.staleSays}</p>}
       {pr.fedBy && <p className="gwui-panel-text-muted">{pr.fedBy}</p>}

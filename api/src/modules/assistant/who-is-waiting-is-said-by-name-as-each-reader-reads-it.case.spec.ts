@@ -1,3 +1,4 @@
+import { isTheCheck, NOTHING_FOUND } from '../account/the-writers-check.stand-in';
 import { AssistantService } from './assistant.service';
 import { WhatIsTrueService } from './what-is-true.service';
 import { BoardService } from '../board/board.service';
@@ -121,7 +122,9 @@ function aBaridi() {
     organizationMembership: { findUnique: jest.fn(async ({ where }: any) => ({ role: Object.values(PEOPLE).find((p) => p.linkedUserId === where.userId_organizationId.userId)?.role ?? null })) },
     ground: {
       findMany: jest.fn(async ({ where }: any) => Object.values(GROUNDS).filter((g) => g.organizationId === where.organizationId
-        && (where.overWhatsApp === undefined || g.overWhatsApp === where.overWhatsApp))),
+        && (where.overWhatsApp === undefined || g.overWhatsApp === where.overWhatsApp)
+        /* Honours "nobody invited yet" too (added for the 21 December demo run, F4.D1): every check-in here has somebody in it. */
+        && (!where.participants?.none || !g.participants.some((p: any) => p.partyType !== 'INITIATOR' && (p.userId || p.invitedAt))))),
     },
     groundDependency: { findMany: jest.fn(async ({ where }: any) => WAITS.filter((w) => allowed(w.groundId, where))) },
     checkIn: { findMany: jest.fn(async () => []) },
@@ -140,7 +143,7 @@ function aBaridi() {
   const given: string[] = [];
   const engine: any = {
     extract: jest.fn(async (system: string, messages: any[], tool: any) => {
-      if (tool?.name === 'is_it_theirs_to_hear') return { notTheirs: false };
+      if (isTheCheck(tool)) return NOTHING_FOUND;
       prompts.push(`${system}\n${messages.map((m) => m.content).join('\n')}`);
       if (tool?.name === 'what_the_message_is') return { is: 'question' };
       if (tool?.name === 'which_to_open') return { open: [] };

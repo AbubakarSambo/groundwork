@@ -43,7 +43,7 @@ function groundsFor(userId: string) {
     leadContextNote: { findMany: async () => [] },
   };
   const reports = new ReportsService(prisma, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
-  return new GroundsService(prisma, {} as any, {} as any, {} as any, {} as any, {} as any, { respond: async () => '' } as any, { get: () => reports } as any);
+  return new GroundsService(prisma, {} as any, {} as any, {} as any, {} as any, {} as any, { respond: async () => '' } as any, { get: (what: any) => (what?.name === 'WhatsAppService' ? { isEnabled: async () => false } : reports) } as any);
 }
 
 /* ---- GET /grounds/org-roster (admins only) ---- */

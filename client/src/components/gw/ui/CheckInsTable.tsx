@@ -1,6 +1,6 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
-import { Panel } from './Panel'
+import { lettersOf } from './OpenRow'
 import './gw-ui.css'
 
 /**
@@ -11,22 +11,11 @@ import './gw-ui.css'
  * quieter line underneath). The whole row opens the check-in; a phone stacks it into a card.
  */
 export function CheckInsTable({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <Panel pad={false}>
-      <table className="gwui-ci-table" aria-label={label}>
-        <thead>
-          <tr>
-            <th scope="col">Check-in</th>
-            <th scope="col">What it’s for</th>
-            <th scope="col">Needs you</th>
-            <th scope="col">Where it stands</th>
-          </tr>
-        </thead>
-        <tbody>{children}</tbody>
-      </table>
-    </Panel>
-  )
+  return <div role="list" aria-label={label} className="nl-ors">{children}</div>
 }
+
+/** What a check-in needs from the reader. Their own turn is a green dot, read out as "Your turn"; anything else is a word. */
+export const WhatItNeeds = ({ text, children }: { text: string; children: React.ReactNode }) => (text === 'Your turn' ? <span className="nl-yours"><span className="gwui-sr-only">Your turn</span></span> : <>{children}</>)
 
 export function CheckInRow({ to, name, about, forWhat, needs, stands, standsTo, also, onClick }: {
   to: string
@@ -40,19 +29,13 @@ export function CheckInRow({ to, name, about, forWhat, needs, stands, standsTo, 
   onClick?: () => void
 }) {
   return (
-    <tr onClick={onClick}>
-      <td>
-        {/* SCREEN FAULT 10: 25px TALL ON A PHONE, BELOW THE 40px TAP FLOOR - `.gwui-tap-44` (gw-ui.css)
-            gives it one there without touching the 17px bold look at any other width. */}
-        <Link to={to} className="gwui-ci-table-name gwui-tap-44" onClick={e => e.stopPropagation()}>{name}</Link>
-        {about && <div className="gwui-ci-table-about">{about}</div>}
-      </td>
-      <td>{forWhat}</td>
-      <td>{needs}</td>
-      <td>
-        {standsTo ? <Link to={standsTo} onClick={e => e.stopPropagation()}>{stands}</Link> : stands}
-        {also && <div className="gwui-ci-table-also">{also}</div>}
-      </td>
-    </tr>
+    <div role="listitem" className="nl-or nl-ci" onClick={onClick}>
+      <span className="nl-tile" aria-hidden>{lettersOf(name)}</span>
+      <div className="nl-or-main">
+        <p className="nl-deal-top"><Link to={to} className="gwui-ci-table-name" onClick={e => e.stopPropagation()}>{name}</Link>{needs}</p>
+        <p>{standsTo ? <Link to={standsTo} onClick={e => e.stopPropagation()}>{stands}</Link> : stands}{also && <>{typeof stands === 'string' && !/[.!?]$/.test(stands) ? '. ' : ' '}{also}</>}</p>
+        <p className="nl-about">{about}{about && forWhat ? ' ' : null}{forWhat}</p>
+      </div>
+    </div>
   )
 }

@@ -11,7 +11,9 @@ import { UsersService } from './users.service';
 function aService({ members = [] as any[], held = [] as any[] } = {}) {
   const prisma: any = {
     organizationMembership: {
-      findMany: jest.fn(async ({ where }: any) => (where.user ? members : [])),
+      /* Updated 15 December 2026 (D-069, group C second review): who already has a membership here is read from every membership, not
+         only the page's rows, by the one reader People and Plan and billing share (who-people-lists.ts). */
+      findMany: jest.fn(async () => members),
       count: jest.fn(async () => members.length),
     },
     groundParticipant: {
@@ -32,7 +34,7 @@ const AMANI = {
   heldForASeat: false,
   user: {
     id: 'amani', email: 'amani.u8@example.test', firstName: 'Amani', lastName: 'Wekesa',
-    isActive: true, isEmailVerified: true, createdAt: new Date('2026-09-01'), phoneNumber: null, awaitingOrgApproval: false,
+    isActive: true, isEmailVerified: true, createdAt: new Date('2026-09-01'), phoneNumber: null,
   },
 };
 

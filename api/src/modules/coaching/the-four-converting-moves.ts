@@ -12,6 +12,7 @@
  * else. `coaching-can-never-justify-a-firing.spec.ts` is the rule; this file is inside it.
  */
 import { CommitmentState, DependencyStatus } from '@prisma/client';
+import { aWaitIsStillWaitedFor } from '../account/a-wait-is-open';
 
 export type Load = {
   id: string;
@@ -73,7 +74,7 @@ export type Mirror = { carrying: number; yours: number; waitingOnOthers: number 
 export function theMirror(load: Load[], waiting: Waiting[]): Mirror | null {
   const open = load.filter((l) => l.state === CommitmentState.OPEN || l.state === CommitmentState.SLIPPED);
   if (!open.length) return null;
-  const blocked = waiting.filter((w) => w.status !== DependencyStatus.CLEARED).length;
+  const blocked = waiting.filter((w) => aWaitIsStillWaitedFor(w)).length;
   return {
     carrying: open.length,
     /* Never below zero, and never a percentage: a proportion invites a comparison between people,

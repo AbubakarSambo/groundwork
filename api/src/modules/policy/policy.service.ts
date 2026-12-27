@@ -149,7 +149,8 @@ export class PolicyService {
     /* In the prototype's order: people, teams, then the rule areas, then clients, direction and the role map. */
     const pick = (k: string) => records.filter((x) => x.area === k);
     const areas = [...pick('people'), ...pick('teams'), ...page.areas, ...pick('clients'), ...pick('direction'), ...pick('roles')];
-    return { on: true, setup: { ...page, areas, cannotBeSetYet: await this.whatCannotBeSet(r, all) } };
+    const stillReading = [...this.beingRead.values()].filter((x) => x.organizationId === r.organizationId).map((x) => x.name);
+    return { on: true, setup: { ...page, areas, cannotBeSetYet: await this.whatCannotBeSet(r, all), stillReading } };
   }
 
   /**
@@ -164,13 +165,34 @@ export class PolicyService {
     if (!text) throw new BadRequestException(`I could not find any words in ${name}. If it is a scan, try a copy that has the text in it.`);
     if (text.length > MOST_WORDS) throw new BadRequestException(`${name} is too long to read in one go. Add it in parts, such as one section at a time.`);
     const doc = await (this.prisma as any).policyDocument.create({ data: { organizationId: r.organizationId, name, text, addedById: r.userId } });
-    const answer = await this.anthropic.extract<unknown>(RULES_FROM_A_DOCUMENT_PROMPT, [{ role: 'user', content: `${name}\n\n${text}` }], RULES_FROM_A_DOCUMENT_SCHEMA)
-      .catch((err: any) => { this.logger.warn(`The rules could not be read from ${doc.id}: ${err?.message ?? err}`); return null; });
-    const read = onlyTheRulesThatHold(answer, name);
-    for (const x of read) await (this.prisma as any).policyRule.create({ data: { organizationId: r.organizationId, documentId: doc.id, ...x, state: 'proposed' } });
-    /* And the records it holds (people, teams, clients, goals, roles), each proposed until its area is approved. */
-    for (const x of onlyTheRecordsThatHold(answer)) await (this.prisma as any).setupItem?.create?.({ data: { organizationId: r.organizationId, documentId: doc.id, area: x.area, data: x.data, document: name, where: null, state: 'proposed' } });
+    /* THE PAGE NEVER WAITS ON THE READ WITHOUT A LIMIT (D-06-07). "Reading it" showed for over ten minutes and the areas appeared only on a
+       reload. The document is kept first; the read runs on its own, and the page waits for it a short while. Past that, the page says it is
+       still being read and asks again until its rules are there. */
+    const reading = this.readTheRules(r.organizationId, doc.id, name, text);
+    this.beingRead.set(doc.id, { organizationId: r.organizationId, name });
+    void reading.finally(() => this.beingRead.delete(doc.id));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([reading, new Promise<void>((done) => { timer = setTimeout(done, PolicyService.THE_PAGE_WAITS_FOR_THE_READ_MS); timer.unref?.(); })]);
+    if (timer) clearTimeout(timer);
     return this.setup(r);
+  }
+
+  /** How long adding a document waits for its rules before the page is answered and the read carries on alone. */
+  static THE_PAGE_WAITS_FOR_THE_READ_MS = 20_000;
+  /** Documents whose rules are still being read, so the setup page can say so and ask again. */
+  private readonly beingRead = new Map<string, { organizationId: string; name: string }>();
+
+  private async readTheRules(organizationId: string, docId: string, name: string, text: string): Promise<void> {
+    try {
+      const answer = await this.anthropic.extract<unknown>(RULES_FROM_A_DOCUMENT_PROMPT, [{ role: 'user', content: `${name}\n\n${text}` }], RULES_FROM_A_DOCUMENT_SCHEMA)
+        .catch((err: any) => { this.logger.warn(`The rules could not be read from ${docId}: ${err?.message ?? err}`); return null; });
+      const read = onlyTheRulesThatHold(answer, name);
+      for (const x of read) await (this.prisma as any).policyRule.create({ data: { organizationId, documentId: docId, ...x, state: 'proposed' } });
+      /* And the records it holds (people, teams, clients, goals, roles), each proposed until its area is approved. */
+      for (const x of onlyTheRecordsThatHold(answer)) await (this.prisma as any).setupItem?.create?.({ data: { organizationId, documentId: docId, area: x.area, data: x.data, document: name, where: null, state: 'proposed' } });
+    } catch (err: any) {
+      this.logger.warn(`The rules read from ${docId} could not be kept: ${err?.message ?? err}`);
+    }
   }
 
   /** Where two documents disagree, the admin keeps one rule; the others setting the same thing are set aside. */

@@ -70,7 +70,7 @@ describe('"Waiting on" is one sentence, and draws blockers[].holdingUp', () => {
   it('reads "This is waiting on the pipeline." and the engine\'s own holdingUp sentence', async () => {
     renderBoard()
     await screen.findByRole('heading', { name: 'Engineering release, test' })
-    const blockers = screen.getByRole('heading', { name: 'Blockers' }).closest('section') as HTMLElement
+    const blockers = screen.getByRole('heading', { name: 'What’s stuck' }).closest('section') as HTMLElement
     expect(within(blockers).getByText('Aisha Wanjiku is waiting on the pipeline for a fix for the pipeline.')).toBeTruthy()
     expect(screen.getAllByText('Aisha Wanjiku said that once it is cleared, "I will deploy the refund endpoint to staging on Thursday 1 October."')).toHaveLength(1)
     expect(screen.queryByText(/Waiting on:/)).toBeNull()
@@ -96,9 +96,31 @@ describe('"Waiting on" is one sentence, and draws blockers[].holdingUp', () => {
     )
     await screen.findByRole('heading', { name: 'Engineering release, test' })
     const section = screen.getByRole('heading', { name: 'Waiting on' }).closest('section') as HTMLElement
-    expect(within(section).getByText(/This is waiting on/)).toBeTruthy()
+    /* UPDATED 17 DECEMBER (D-275W): who waits on whom is said once, as one sentence, no longer "This is waiting on" and then the thing and the holder again. */
+    expect(within(section).getByText((_t, el) => el?.textContent === 'Aisha Wanjiku is waiting on the data team.')).toBeTruthy()
     expect(within(section).getAllByText('the data team').length).toBeGreaterThan(0)
     expect(within(section).queryByText(/a fix for the pipeline/i)).toBeNull()
     expect(within(section).queryByText(/Waiting on:/)).toBeNull()
+  })
+  it('says a cleared wait once, with the thing only in its title (D-275W, Musa on Freight operations)', async () => {
+    ;(boardApi.get as any).mockResolvedValue({
+      ...BOARD,
+      dependencies: [...BOARD.dependencies, {
+        id: 'w-3', from: 'Musa Kiprono', fromParticipantId: 'p-musa', what: "the importer's IDF form for the MV Tana shipment", on: "the importer's IDF form filing", onParticipantId: null,
+        status: 'CLEARED' as const, then: null,
+      }],
+    })
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={['/grounds/g1/board']}>
+          <Routes><Route path="/grounds/:id/board" element={<BoardPage />} /></Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    await screen.findByRole('heading', { name: 'Engineering release, test' })
+    const section = screen.getByRole('heading', { name: 'Waiting on' }).closest('section') as HTMLElement
+    expect(within(section).getByText("The importer's IDF form for the MV Tana shipment")).toBeTruthy()
+    expect(within(section).getByText((_t, el) => el?.textContent === "Musa Kiprono was waiting on the importer's IDF form filing, and that has been cleared.")).toBeTruthy()
+    expect(within(section).queryByText(/needs the importer/)).toBeNull()
   })
 })

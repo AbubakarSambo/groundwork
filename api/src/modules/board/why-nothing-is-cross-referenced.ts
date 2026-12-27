@@ -22,7 +22,10 @@ export function whyNothingIsCrossReferenced(a: {
   stillToAnswer: number | null | undefined;
   /** How many people are expected to answer at all. Below two, no round can ever compare anything. */
   peopleExpected: number | null | undefined;
+  /** Why it has opened for nobody yet (whyItHasNotOpened), so nobody has been asked anything (D-149, D-245W). */
+  notOpenBecause?: string | null;
 }): string {
+  if (a.notOpenBecause) return `Nobody has been asked anything yet, because ${a.notOpenBecause}.`;
   const expected = a.peopleExpected ?? 0;
   if (expected > 0 && expected < 2) {
     return 'There is nothing to compare yet.';

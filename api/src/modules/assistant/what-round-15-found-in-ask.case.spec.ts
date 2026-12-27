@@ -30,7 +30,9 @@ describe('Ask counts the sales the way the board counts them (U3, U4)', () => {
     const doc = await recordAs(thePersonOfRound15('Kevin').userId);
     expect(doc.content).toContain('- Kevin Omondi’s own aim, “I\'m aiming to hit my 30 units”, is 30. 51 sold, 51 with proof of payment. Yes. 51 units are sold, and 30 were needed.');
     expect(doc.content).toContain('- Ngong Road Minimart is sold by Kevin Omondi, 5 units for KES 25,000. It is paid, and the M-Pesa code SFK2P8LQ4C shows it.');
-    expect(doc.content).not.toMatch(/Joseph|Juja|Mercy|The team’s aim/);
+    /* The sales and goals Kevin reads are his own. Since fix plan 24, DD4 (Hafsah, 22 December, D-12-R24-01) the waits of everybody in his
+       check-in come after them, by name, as his board shows them, so this is checked on what comes before the waits. */
+    expect(doc.content.split('WHO IS WAITING ON SOMEBODY')[0]).not.toMatch(/Joseph|Juja|Mercy|The team’s aim/);
   });
   it('a code typed in full is proof, and a document somebody else added proves nothing of Peter’s (U28)', async () => {
     const grace = await recordAs(R15.drop.ground.initiatorId);
@@ -49,13 +51,13 @@ const promises = [
   { id: 'c1', participantId: 'p-kevin', groundId: 'g', text: 'I need to send a price list to Savannah Cafe', whenSaid: null, status: 'UNKNOWN', createdAt: new Date('2026-10-12T11:03:00Z'), ground: { label: 'Sales team, Q4' } },
   { id: 'c2', participantId: 'p-kevin', groundId: 'g', text: 'Follow up with Savannah Cafe on that quote', whenSaid: null, status: 'UNKNOWN', createdAt: new Date('2026-10-13T11:03:00Z'), ground: { label: 'Sales team, Q4' } },
 ];
-function anAssistantFor(lines: any[] = []) {
+function anAssistantFor(lines: any[] = [], theirs: any[] = promises) {
   const prisma = withNothing({
     recordEntry: { findMany: jest.fn(async () => lines) },
     person: { findFirst: jest.fn(async () => KEVIN) },
     commitment: { findMany: jest.fn(async () => []) },
     todo: { findMany: jest.fn(async () => []) },
-    groundCommitment: { findMany: jest.fn(async () => promises) },
+    groundCommitment: { findMany: jest.fn(async () => theirs) },
     groundParticipant: { findMany: jest.fn(async () => [{ id: 'p-kevin', groundId: 'g', nameGiven: 'Kevin Omondi', user: { firstName: 'Kevin', lastName: 'Omondi' } }]) },
   });
   const svc: any = Object.create(AssistantService.prototype);
@@ -80,7 +82,9 @@ describe('“What did I promise?” and “What should I do next?” read the sa
     expect(promised).toContain('You said you would do 2 things that are still waiting.');
   });
   it('promises the record shows were done are open in neither: Kevin sent the price list and the quote on 13 October', async () => {
-    const svc = anAssistantFor([{ id: 'l1', participantId: 'p-kevin', type: 'PROGRESS', text: 'I sent [Savannah Cafe] the price list this morning. The owner, Jane, wants 6 units, so I sent her a quote for KES 30,000.', createdAt: new Date('2026-10-13T11:03:31Z') }]);
+    const svc = anAssistantFor([{ id: 'l1', participantId: 'p-kevin', type: 'PROGRESS', text: 'I sent [Savannah Cafe] the price list this morning. The owner, Jane, wants 6 units, so I sent her a quote for KES 30,000.', createdAt: new Date('2026-10-13T11:03:31Z') }],
+      /* Changed 25 December: a promise's state is its row's, as its one writer settled it from what he said (retest 24, D-03-R21-01). */
+      promises.map((p) => ({ ...p, status: 'DONE', settledAt: new Date('2026-10-13T11:04:00Z') })));
     /* CHANGED 1 December 2026 (Halden round 3, group 5): the what-next lane is gone (see above); the one list of promises still leaves done ones out. */
     const promised = said(await svc.myCommitments(ORG, KEVIN.id));
     expect(svc.whatNext).toBeUndefined();

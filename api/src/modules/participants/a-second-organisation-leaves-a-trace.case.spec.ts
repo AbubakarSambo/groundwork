@@ -36,31 +36,35 @@ describe('the rule', () => {
   });
 });
 
+const OWNER = read('a-guest-is-a-guest-from-the-moment-they-are-added.ts');
+
 describe('every path that reuses an existing account writes one', () => {
+  /* Updated 15 December 2026 (20-day run, group C third review): every way in places the person through the one owner
+     (theirPlaceHereOnceAdded), which writes the membership, GUEST for somebody whose account lives elsewhere. The lead path no longer
+     keeps its own GUEST write, so the exception this file used to pin ("the lead path only writes one when...") is gone with it. */
   it.each([
     ['accepting a participant invite', PARTICIPANTS],
-    ['being made the lead of somebody else’s check-in', GROUNDS],
     ['joining from a broadcast link', ENTRY],
-  ])('%s', (_name, src) => {
-    expect(src).toContain('isASecondOrganisation');
-    expect(src).toContain('organizationMembership.upsert');
-    expect(src).toContain('role: GUEST_ROLE');
+  ])('%s, through the one owner of a place', (_name, src) => {
+    expect(src).toContain('theirPlaceHereOnceAdded(tx as any, ground.organizationId, email,');
+    expect(src).not.toContain('organizationMembership.upsert');
+  });
+
+  it('being made the lead of somebody else’s check-in, through the one owner of a place', () => {
+    const lead = GROUNDS.slice(GROUNDS.indexOf('private async findOrCreateUserForEmail('), GROUNDS.indexOf('private async buildPasswordSetupUrl('));
+    expect(lead).toContain('await theirPlaceHereOnceAdded(tx as any, organizationId, email,');
+    expect(lead).not.toContain('organizationMembership.upsert');
+    expect(lead).not.toContain('user.create(');
+  });
+
+  it('the owner writes GUEST for an account that lives elsewhere', () => {
+    expect(OWNER).toContain("user.organizationId === organizationId || !user.organizationId ? 'MEMBER' : GUEST_ROLE");
   });
 
   it('and none of them overwrites a role somebody already has there', () => {
-    /* `update: {}` on the upsert. A second acceptance must not demote somebody who was later made
-       an admin of that organisation for real. */
-    for (const src of [PARTICIPANTS, GROUNDS, ENTRY]) {
-      const at = src.indexOf('organizationMembership.upsert');
-      expect(src.slice(at, at + 400)).toMatch(/update:\s*\{\s*\}/);
-    }
-  });
-
-  it('and the lead path only writes one when it is genuinely a second organisation', () => {
-    /* Writing one for somebody's own organisation would put a GUEST membership beside their real
-       role and make the switcher show their own company twice. */
-    const at = GROUNDS.indexOf('const existing = await db.user.findUnique');
-    const branch = GROUNDS.slice(at, at + 900);
-    expect(branch.indexOf('isASecondOrganisation')).toBeLessThan(branch.indexOf('organizationMembership.upsert'));
+    /* A second acceptance must not demote somebody who was later made an admin of that organisation for real. */
+    expect(OWNER).toContain("if (here && !here.heldForASeat) return 'already here';");
+    const own = OWNER.indexOf('organizationMembership.upsert');
+    expect(OWNER.slice(own, own + 400)).toContain('update: { heldForASeat: noSeatYet },');
   });
 });

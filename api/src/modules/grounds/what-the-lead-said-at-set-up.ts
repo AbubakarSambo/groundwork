@@ -10,6 +10,7 @@
 import { GroundworkEvents, type SetupReadEvent } from '../../common/events';
 import type { TheSetupGiven } from '../conversation/assess-the-conversation';
 import { readUntilItLands } from '../entry/a-slow-reading-does-not-hold-the-save';
+import { theLeadAskedForPrivacy } from './the-mode-at-the-save';
 
 export async function whatTheLeadSaidAtSetUp(prisma: any, groundId: string): Promise<string> {
   const own = await Promise.resolve(prisma.leadSetupWords?.findUnique?.({ where: { groundId }, select: { text: true } })).catch(() => null);
@@ -48,6 +49,12 @@ export async function keepWhatTheLeadTyped(prisma: any, groundId: string, author
     create: { groundId, authorUserId, text: words },
     update: { authorUserId, text: words },
   })).catch((err: any) => logger?.warn(`Could not keep the lead's setup words on ${groundId}: ${err?.message}`));
+  /* Her words decide who reads each other's answers (D-10-01). A door that keeps them only after the save (the chat) still gets the mode they
+     ask for: where they ask for the answers to be kept apart, a check-in stored shared is made private. Only ever narrowed, never widened. */
+  if (theLeadAskedForPrivacy(words)) {
+    await Promise.resolve(prisma.ground?.updateMany?.({ where: { id: groundId, mode: 'SHARED' }, data: { mode: 'PRIVATE' } }))
+      .catch((err: any) => logger?.warn(`Could not keep ${groundId} private as the lead asked: ${err?.message}`));
+  }
 }
 
 /** What reading her set-up needs: the record, the conversation's writers, the check-in's own writer and the events. */
@@ -65,8 +72,8 @@ export interface TheSetUpReaders {
 /**
  * WHAT SHE SAID AT SET-UP, READ ONTO THE RECORD, AFTER THE PEOPLE ARE ON IT (a check-in set up in the chat, 22 November 2026).
  *
- * The same readers a save on /start runs, in the same order: her set-up is assessed as set-up (the team's aims), the targets for each
- * person are read from her words (extractExpectations), the board is warmed again when they land (SETUP_READ), and once the assessment is
+ * The same readers a save on /start runs, in the same order: the targets for each person are read from her words (extractExpectations),
+ * the board is warmed again when they land (SETUP_READ), then her set-up is assessed as set-up (the team's aims), and once the assessment is
  * written, what else set-up gave goes where it lives (keepWhatSetupGave). Saving it is her yes, so nothing she gave here waits for a card.
  *
  * `setup` is her set-up as she gave it: her messages and what was given beside them. Without it (a check-in saved before, read again by
@@ -84,16 +91,16 @@ export async function readTheTargetsSheGaveAtSetUp(d: TheSetUpReaders, groundId:
   const words = setup?.words?.length ? setup.words : [(await whatTheLeadSaidAtSetUp(d.prisma, groundId)).trim()].filter(Boolean);
   if (!words.length) return false;
   const herSetUp = setup?.words?.length ? setup : null;
-  const assessed = herSetUp && d.conversation.assessAndThenRead
-    ? Promise.resolve().then(() => d.conversation.assessAndThenRead!({ id: first.id, participantId: lead.id, groundId, sessionNumber: first.sessionNumber ?? 1 }, { howItEnded: 'setup saved', closedAt: new Date(), setup: herSetUp }))
-      .catch((err: any) => d.logger?.warn(`The assessment of ${groundId}'s setup could not be written: ${err?.message ?? err}`))
-    : Promise.resolve();
   const landed = await readUntilItLands(
     () => d.conversation.extractExpectations(first.id, lead.id, groundId, words.map((content) => ({ role: 'user', content }))),
     (err, tried, willTryAgain) => d.logger?.warn(`The targets given at set-up on ${groundId} could not be read (try ${tried}): ${err?.message}${willTryAgain ? '; trying again' : '; giving up'}`),
   );
   if (landed) d.events?.emit?.(GroundworkEvents.SETUP_READ, { groundId } satisfies SetupReadEvent);
-  await assessed;
+  /* The assessment after the targets have landed, never beside them: written first, it asked who holds targets that already had owners (D2X). */
+  if (herSetUp && d.conversation.assessAndThenRead) {
+    await Promise.resolve().then(() => d.conversation.assessAndThenRead!({ id: first.id, participantId: lead.id, groundId, sessionNumber: first.sessionNumber ?? 1 }, { howItEnded: 'setup saved', closedAt: new Date(), setup: herSetUp }))
+      .catch((err: any) => d.logger?.warn(`The assessment of ${groundId}'s setup could not be written: ${err?.message ?? err}`));
+  }
   if (herSetUp && d.grounds) {
     await Promise.resolve().then(() => d.grounds!.keepWhatSetupGave(groundId, ground.initiatorId, first.id))
       .catch((err: any) => d.logger?.warn(`What setup gave could not be kept on ${groundId}: ${err?.message ?? err}`));

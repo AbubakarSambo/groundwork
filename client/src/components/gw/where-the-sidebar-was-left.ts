@@ -6,25 +6,29 @@
  * person to their phone, so it lives in this browser only.
  *
  * Browser storage can be missing or refuse (a private window, blocked site data), and then the
- * sidebar simply opens unfolded, which is how it starts for everybody.
+ * sidebar follows the window: open on a wide screen, folded to its icons on a narrow one.
  */
 /* Starts with `gw-`, so signing out sweeps it with everything else this app wrote (see
    what-signing-out-takes-with-it). On a shared computer the next person starts with it open. */
 const KEY = 'gw-sidebar-folded'
 
-export function sidebarWasFolded(): boolean {
+/**
+ * What the person chose last time: true folded, false open, null if they never chose. Only the fold
+ * button writes it, so a sidebar folded because the window was narrow is not remembered as a choice.
+ */
+export function sidebarChoice(): boolean | null {
   try {
-    return window.localStorage.getItem(KEY) === '1'
+    const v = window.localStorage.getItem(KEY)
+    return v === '1' ? true : v === '0' ? false : null
   } catch {
-    return false
+    return null
   }
 }
 
 export function rememberSidebarFolded(folded: boolean): void {
   try {
-    if (folded) window.localStorage.setItem(KEY, '1')
-    else window.localStorage.removeItem(KEY)
+    window.localStorage.setItem(KEY, folded ? '1' : '0')
   } catch {
-    /* Nothing to do: it will open unfolded next time. */
+    /* Nothing to do: next time it follows the window's width. */
   }
 }

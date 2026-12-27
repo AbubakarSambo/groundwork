@@ -26,6 +26,8 @@ function serviceFor(opts: { released: boolean; peersVisible: boolean | null; vie
     checkIns: [
       { id: 'cA', participantId: 'pA', sessionNumber: 1, status: 'COMPLETED' },
       { id: 'cB', participantId: 'pB', sessionNumber: 1, status: 'NOT_STARTED' },
+      /* The session the report holds is the latest one somebody finished: Ada's, up to it. */
+      ...Array.from({ length: Math.max(0, (opts.held ?? 1) - 1) }, (_, i) => ({ id: `cA${i + 2}`, participantId: 'pA', sessionNumber: i + 2, status: 'COMPLETED' })),
     ],
     resolution: null, patternDetections: [],
     report: {
@@ -43,11 +45,11 @@ function serviceFor(opts: { released: boolean; peersVisible: boolean | null; vie
     organization: { findUnique: async () => ({ subscriptionPlan: 'FREE', subscriptionStatus: 'ACTIVE', freeExtensionUsed: false }) },
     leadContextNote: { findMany: async () => [] },
     /* For the session progress the read works out while the report is not yet released. */
-    checkIn: { aggregate: async () => ({ _max: { sessionNumber: opts.held ?? 1 } }), findMany: async () => [], count: async () => 0 },
+    checkIn: { findMany: async () => [], count: async () => 0 },
   };
   /* The real report service, for its one naming door; nothing else of it is used. */
   const reports = new ReportsService(prisma, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
-  const moduleRef: any = opts.noDoor ? undefined : { get: () => reports };
+  const moduleRef: any = opts.noDoor ? undefined : { get: (what: any) => (what?.name === 'WhatsAppService' ? { isEnabled: async () => false } : reports) };
   return new GroundsService(prisma, {} as any, {} as any, {} as any, {} as any, {} as any, { respond: async () => '' } as any, moduleRef);
 }
 

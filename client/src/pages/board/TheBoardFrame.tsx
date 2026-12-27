@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Page, Tabs } from '@/components/gw/ui'
+import { TheTabsOfABoard } from './TheTabsOfABoard'
 
 /** board-as-lead.txt, under the tab bar: the sentence that follows "Last updated on …". Kept for the boards not yet in the frame; the
     frame itself does not draw it (rule 6). */
@@ -27,7 +28,8 @@ export function TheBoardFrame({ title, lede, action, tabs, views, updated, child
   children: ReactNode
 }) {
   return (
-    <Page title={title} crumbs={[{ label: 'Check-ins', to: '/grounds' }, { label: title }]} lede={lede} action={action}>
+    <div className="nl nl-board">
+    <Page title={title} crumbs={[{ label: 'Check-ins', to: '/grounds' }, { label: title }]} lede={typeof updated === 'string' ? <>{lede} <span className="nl-updated">{updated}</span></> : lede} action={action}>
       <div className="ds-pair">
         <div className="ds-tabs-row">
           <Tabs label="This check-in" active="board" items={tabs} />
@@ -35,10 +37,11 @@ export function TheBoardFrame({ title, lede, action, tabs, views, updated, child
         </div>
         {/* "Last updated on …" alone: the sentence after it in the prototype explains how the board works, which the screen does not
             do (design guide, rule 6; issue 40, batch 2). */}
-        {updated && (typeof updated === 'string' ? <p className="ds-text-meta">{updated}</p> : updated)}
+        {updated && typeof updated !== 'string' && updated}
       </div>
-      {children}
+      <TheTabsOfABoard>{children}</TheTabsOfABoard>
     </Page>
+    </div>
   )
 }
 

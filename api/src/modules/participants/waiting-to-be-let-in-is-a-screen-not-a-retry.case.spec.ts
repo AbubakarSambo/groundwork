@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { WAITING_TO_BE_LET_IN } from './nobody-joins-your-company-by-being-invited-to-a-check-in';
+import { WAITING_FOR_AN_ADMINS_YES } from './held-for-a-seat';
 
 /**
  * WAITING TO BE LET IN IS A SCREEN, NOT A RETRY. A person queued for approval was signed in, sent to
@@ -13,7 +13,11 @@ const page = strip(readFileSync(join(__dirname, '..', '..', '..', '..', 'client'
 
 describe('accept', () => {
   it('returns whether they are queued, with the sentence', () => {
-    expect(service).toMatch(/queuedForApproval,\s*\.\.\.\(queuedForApproval \? \{ saying: WAITING_TO_BE_LET_IN \} : \{\}\),/);
+    /* Updated 15 December 2026 (group C third review): somebody who accepted an invitation to a check-in and waits for an admin's yes
+       does their own check-in meanwhile, so they go to it and are told what opens once they are let in. "Almost in" is for somebody
+       with no check-in to do (the organisation's own link). */
+    expect(service).toMatch(/\.\.\.\(waiting \? \{ saying: WAITING_FOR_AN_ADMINS_YES \} : \{\}\),/);
+    expect(service).not.toMatch(/queuedForApproval: true|WAITING_TO_BE_LET_IN/);
   });
   it('and an unknown token says the true thing, not "already been used"', () => {
     const link = strip(readFileSync(join(__dirname, 'an-invite-link-still-opens.ts'), 'utf8'));
@@ -50,7 +54,8 @@ describe('the invite page', () => {
     expect(waiting).not.toMatch(/navigate\(/);
   });
   it('the server says they are still waiting when they come back on the same browser', () => {
-    expect(service).toMatch(/if \(waitingStill\?\.awaitingOrgApproval\) \{\s*return \{ resumed: true as const, groundId: participant\.groundId, checkInId: null, queuedForApproval: true, saying: WAITING_TO_BE_LET_IN \};/);
+    /* Updated 15 December 2026 (group C third review): by the one reader of waiting, and straight to their own check-in. */
+    expect(service).toMatch(/const waitingStill = await waitingForAnAdminsYesIn\(this\.prisma, ground\.organizationId, participant\.userId\);\s*return \{ resumed: true as const, groundId: participant\.groundId, checkInId: checkIn\?\.id \?\? null, \.\.\.\(waitingStill \? \{ saying: WAITING_FOR_AN_ADMINS_YES \} : \{\}\) \};/);
   });
   it('prints the server\'s sentence on failure when there is one', () => {
     /* The sentence is kept on the page as well as toasted (fix plan C7). */
@@ -61,7 +66,11 @@ describe('the invite page', () => {
 
 describe('the sentence', () => {
   it('does not use the banned word', () => {
-    expect(WAITING_TO_BE_LET_IN).not.toMatch(/\baccount\b/i);
-    expect(WAITING_TO_BE_LET_IN).toMatch(/^Your sign-in is ready/);
+    /* Updated 15 December 2026 (group C fourth review): the sentence somebody waiting reads is WAITING_FOR_AN_ADMINS_YES; the old
+       "one thing has to happen before you can start" sentence told somebody who may check in that they could not, and is gone. */
+    expect(WAITING_FOR_AN_ADMINS_YES).not.toMatch(/\baccount\b/i);
+    /* Updated 15 December 2026 (group C seventh review, item 5): "from your invitation" was untrue for somebody who came by a link and wrong
+       on the check-in page itself, so the sentence ends without it. Still pinned whole, to its end. */
+    expect(WAITING_FOR_AN_ADMINS_YES).toMatch(/You can do your own check-in in the meantime\.$/);
   });
 });

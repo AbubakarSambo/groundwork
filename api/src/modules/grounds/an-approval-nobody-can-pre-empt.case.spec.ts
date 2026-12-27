@@ -57,6 +57,8 @@ describe('a ground created by somebody who is not an admin', () => {
         })),
       },
       groundParticipant: { findFirst: jest.fn(async () => null), count: jest.fn(async () => 0) },
+      /* The role is read from the membership row, its one source (mayOpenHere, D-082; group C review): each test puts the role there. */
+      organizationMembership: { findUnique: jest.fn(async () => over.member ?? null) },
     };
     const billing: any = { canCreateGround: jest.fn(async () => ({ allowed: true })) };
     const email: any = {
@@ -79,8 +81,8 @@ describe('a ground created by somebody who is not an admin', () => {
   const dto: any = { label: 'A ground', scenario: 'NEW_PROJECT', moment: 'Starting' };
 
   it('waits for an admin to accept it', async () => {
-    const { service, created } = makeService();
-    await service.create('org1', 'u1', dto, 'LEAD');
+    const { service, created } = makeService({ member: { role: 'LEAD' } });
+    await service.create('org1', 'u1', dto);
     expect(created[0].status).toBe(GroundStatus.AWAITING_APPROVAL);
   });
 
@@ -94,35 +96,35 @@ describe('a ground created by somebody who is not an admin', () => {
    * still refuses while AWAITING_APPROVAL holds.
    */
   it('does not wait when the organisation has turned approval off', async () => {
-    const { service, created } = makeService({ needsApproval: false });
-    await service.create('org1', 'u1', dto, 'LEAD');
+    const { service, created } = makeService({ needsApproval: false, member: { role: 'LEAD' } });
+    await service.create('org1', 'u1', dto);
     expect(created[0].status).toBe(GroundStatus.OPEN);
   });
 
   it('refuses somebody who has not been named, rather than queueing them', async () => {
     /* They are not waiting for approval. They cannot open one at all, and are told they can still
        take part in anybody else's. */
-    const { service, created } = makeService();
-    await expect(service.create('org1', 'u1', dto, 'MEMBER')).rejects.toThrow(/named/i);
+    const { service, created } = makeService({ member: { role: 'MEMBER' } });
+    await expect(service.create('org1', 'u1', dto)).rejects.toThrow(/named/i);
     expect(created).toHaveLength(0);
   });
 
   it('and lets them through once the organisation opens it to everyone', async () => {
-    const { service, created } = makeService({ whoMayOpen: 'EVERYONE' });
-    await service.create('org1', 'u1', dto, 'MEMBER');
+    const { service, created } = makeService({ whoMayOpen: 'EVERYONE', member: { role: 'MEMBER' } });
+    await service.create('org1', 'u1', dto);
     expect(created[0].status).toBe(GroundStatus.AWAITING_APPROVAL);
   });
 
   it('refuses before anything is spent, so a no costs nothing', async () => {
     /* Outside the transaction and before the write: no seat consumed, no free ground spent. */
-    const { service, prisma } = makeService();
-    await expect(service.create('org1', 'u1', dto, 'MEMBER')).rejects.toThrow();
+    const { service, prisma } = makeService({ member: { role: 'MEMBER' } });
+    await expect(service.create('org1', 'u1', dto)).rejects.toThrow();
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
   it("and an admin's own ground does not wait", async () => {
-    const { service, created } = makeService();
-    await service.create('org1', 'u1', dto, 'ADMIN');
+    const { service, created } = makeService({ member: { role: 'ADMIN' } });
+    await service.create('org1', 'u1', dto);
     expect(created[0].status).toBe(GroundStatus.OPEN);
   });
 
@@ -136,14 +138,14 @@ describe('a ground created by somebody who is not an admin', () => {
      * the organisation limits opening to its leads.
      */
     const { service, created } = makeService();
-    await expect(service.create('org1', 'u1', dto, undefined)).rejects.toThrow(/named/i);
+    await expect(service.create('org1', 'u1', dto)).rejects.toThrow(/named/i);
     expect(created).toHaveLength(0);
   });
 
   it('and still waits, rather than opening, where anybody may open one', async () => {
     /* The original point of the test: a missing role must never read as ADMIN. */
     const { service, created } = makeService({ whoMayOpen: 'EVERYONE' });
-    await service.create('org1', 'u1', dto, undefined);
+    await service.create('org1', 'u1', dto);
     expect(created[0].status).toBe(GroundStatus.AWAITING_APPROVAL);
   });
 });
@@ -190,11 +192,14 @@ describe('the entry flow creates a ground that is ready to run', () => {
    * brand new sign-up IS the admin of the organisation made for them moments earlier, so reading
    * their role returns ADMIN and their ground is not held for an approver who does not exist.
    */
-  it('passes the creator\'s real role to grounds.create, not an assumption', () => {
+  /* Updated 15 December 2026 (20-day run, D-082, group C second review): the door passes no role at all now. grounds.create reads the
+     creator's role from their membership here (mayOpenHere), the one source, so no caller can pass a stale or assumed one. */
+  it('passes no role to grounds.create, so the role is read from the membership row, never assumed', () => {
     const call = SRC.slice(SRC.indexOf('this.grounds.create(organizationId, initiatorId, {'));
     const end = call.indexOf(');');
-    expect(call.slice(0, end)).toMatch(/\}, role/);
+    expect(call.slice(0, end)).not.toMatch(/\}, role/);
     expect(call.slice(0, end)).not.toMatch(/\}, 'ADMIN'/);
+    expect(readFileSync(join(__dirname, 'grounds.service.ts'), 'utf8')).toMatch(/await this\.mayOpenHere\(organizationId, initiatorId\)/);
   });
 
   it('reads it from the row, and treats a missing user as the weakest', () => {
@@ -204,7 +209,12 @@ describe('the entry flow creates a ground that is ready to run', () => {
   });
 
   it('and asks whether they may open one at all, before either way out', () => {
-    /* Two ways out of commit - their own check-in, or a hand-off to a lead - and both create one. */
-    expect(SRC).toMatch(/if \(!answer\.may\) throw new ForbiddenException/);
+    /* Two ways out of commit - their own check-in, or a hand-off to a lead - and both create one. The entry keeps no copy of the rule
+       any more (de546f2f4): both ways out are grounds.create and grounds.createForLead, and each asks the one rule before it writes. */
+    const GROUNDS = require('fs').readFileSync(require('path').join(__dirname, 'grounds.service.ts'), 'utf8');
+    for (const door of ['  async create(', '  async createForLead(']) {
+      const body = GROUNDS.slice(GROUNDS.indexOf(door), GROUNDS.indexOf('$transaction', GROUNDS.indexOf(door)));
+      expect(body).toMatch(/const answer = await this\.mayOpenHere\(organizationId, \w+\);\s+if \(!answer\.may\) throw new ForbiddenException/);
+    }
   });
 });

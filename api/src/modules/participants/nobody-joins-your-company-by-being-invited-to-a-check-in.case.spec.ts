@@ -93,10 +93,13 @@ describe('who added them decides, not who runs the check-in', () => {
     const service = strip(readFileSync(join(__dirname, 'participants.service.ts'), 'utf8'));
     /* Asked through howTheyStandIn since 15 October, so an admin with another organisation open still counts as an admin here. */
     expect(service).toMatch(/howTheyStandIn\(tx, whoToAsk\(participant\.addedByUserId, ground\.initiatorId\), ground\.organizationId\)/);
-    expect(service).toMatch(/addedByAnAdminOfThisOrg: isAnAdminOf\(ground\.organizationId, inviter\)/);
+    /* Updated 15 December 2026 (group C second review): the adder being an admin is handed to the one owner of a place, which decides. */
+    expect(service).toMatch(/const byAnAdmin = isAnAdminOf\(ground\.organizationId, inviter\)/);
+    expect(service).toMatch(/theirPlaceHereOnceAdded\(tx as any, ground\.organizationId, email, \{[^}]*byAnAdmin,/);
     const grounds = strip(readFileSync(join(__dirname, '..', 'grounds', 'grounds.service.ts'), 'utf8'));
-    /* createForLead: the admin setting it up. addParticipant: the lead, or the admin who set it up. */
-    expect(grounds).toMatch(/addedByUserId: adminUserId,/);
+    /* addParticipant records who added them: the lead, or whoever set it up. createForLead adds its people through it, as the one
+       who set it up (group C review, item 3), so both doors record who did. */
     expect(grounds).toMatch(/addedByUserId: initiatorId,/);
+    expect(grounds).toMatch(/await this\.addParticipant\(ground\.id, organizationId, adminUserId,/);
   });
 });

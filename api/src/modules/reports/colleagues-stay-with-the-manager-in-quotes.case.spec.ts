@@ -68,7 +68,6 @@ function makeService(ground: any, userRole: 'ADMIN' | 'MEMBER' = 'MEMBER') {
     ground: { findUnique: jest.fn(async () => clone()) },
     user: {
       findUnique: jest.fn(async ({ select }: any) => {
-        if (select && 'awaitingOrgApproval' in select) return { awaitingOrgApproval: false };
         return { role: userRole, organizationId: 'org-1' };
       }),
     },

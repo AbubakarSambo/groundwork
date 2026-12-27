@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 import { anInboundHarness } from '../whatsapp/a-whatsapp-inbound-harness';
+import { AssistantService } from '../assistant/assistant.service';
 
 /**
  * Kevin, 13 October 2026 (polish round 1): his day's update, written before the 8am check-in opened, went to Ask and was lost. Any message
@@ -18,8 +19,6 @@ import { anInboundHarness } from '../whatsapp/a-whatsapp-inbound-harness';
 function kevin(reading: { is: string; checkInId?: string | null }) {
   const h = anInboundHarness({ open: [], who: { personId: 'person-kevin', userId: 'u-kevin' } });
   h.prisma.checkIn.update = jest.fn(async () => ({}));
-  /* No opening went to them as a message, so what they wrote is the first answer (the harness's send log does not read the kind). */
-  (h.service as any).thePersonalOpeningWentAsAMessage = jest.fn(async () => false);
   (h.service as any).theirSessionsNow = jest.fn(async () => [{ id: 'ci-next', label: 'Sales team daily', status: 'NOT_STARTED', sessionNumber: 3 }]);
   h.assistant.whatTheMessageIs = jest.fn(async () => ({ is: reading.is, checkInId: reading.checkInId ?? null, stops: false }));
   return h;
@@ -47,7 +46,6 @@ describe('an update sent before the check-in opens goes into it', () => {
 
 /** Mercy, polish round 2: her "yes" to Ask's "Shall I send it to an admin to approve?" opened her check-in, and the leave was never sent. */
 describe('a yes or no to what Ask just said back is Ask\'s', () => {
-  const assistant = fs.readFileSync(path.join(__dirname, '..', 'assistant', 'assistant.service.ts'), 'utf8');
   it('is sent to Ask, and nothing in the check-in reads it', async () => {
     const h = anInboundHarness({ open: [{ id: 'ci-1', label: 'Leave team', status: 'IN_PROGRESS' }] });
     h.assistant.whatTheMessageIs = jest.fn(async () => ({ is: 'request', checkInId: null, stops: false }));
@@ -55,9 +53,31 @@ describe('a yes or no to what Ask just said back is Ask\'s', () => {
     expect(h.assistant.respond).toHaveBeenCalledTimes(1);
     expect(h.conversation.sendMessage).not.toHaveBeenCalled();
   });
-  it('what Ask said back is waiting for fifteen minutes, and the reading is told so', () => {
-    expect(assistant).toContain("state: 'PARKED', createdAt: { gte: new Date(Date.now() - 15 * 60_000) }");
-    expect(assistant).toContain('Groundwork said this back and is waiting for their answer');
+  /*
+   * Changed 15 December 2026 (round 4, group F): this read the source of assistant.service.ts for one line of its query, which changed when a
+   * check-in set-up began to wait however long ago it was asked (a62586e8b), so it failed while the behaviour held. It now asks the service
+   * what the reading is told, with one say-back from five minutes ago and one from twenty, and proves the same two things from what it says.
+   */
+  /* Changed in round 4 (group J): what Ask said back is told to the reading while it is the last thing Groundwork said to them (the one
+     reader, aSayBackWaitingFor, D-046), not for a quarter of an hour; a say-back with something said since is no longer told. */
+  it('what Ask said back is waiting while it is the last thing said, and the reading is told so', async () => {
+    const leave = { id: 'pr-1', kind: 'leave_request', state: 'PARKED', summary: 'Your leave from 25 to 29 January goes to Brian to approve. Shall I send it?' };
+    const told = async (lastSaid: string) => {
+      const service: any = Object.create(AssistantService.prototype);
+      service.prisma = {
+        person: { findFirst: jest.fn(async () => ({ externalId: 'mercy', linkedUserId: null, email: null })) },
+        /* Changed 20 December 2026: the double answered every findFirst with the leave, so the read for the suites offered at the start (kind
+           SUITES_OFFER_KIND) found it too and said the leave as an offer of tools. It now answers a read for another kind with nothing, as the database does. */
+        assistantProposal: { findMany: jest.fn(async () => []), findFirst: jest.fn(async ({ where }: any) => (typeof where?.kind === 'string' && where.kind !== leave.kind ? null : leave)) },
+        assistantTurn: { findMany: jest.fn(async () => [{ content: lastSaid }]) },
+      };
+      service.aSetUpSetAside = jest.fn(async () => null);
+      service.aQuestionWaitsForYourAnswer = jest.fn(async () => null);
+      service.somethingWaitsForYouToDecide = jest.fn(async () => false);
+      return ((await service.whatAskIsWaitingOn('org-1', 'person-mercy')) as { what: string }[]).map((t) => t.what);
+    };
+    expect(await told(leave.summary)).toContain(`Groundwork said this back and is waiting for their answer: ${leave.summary}`);
+    expect((await told('You have 12 days of annual leave left this year.')).some((t) => t.includes('25 to 29 January'))).toBe(false);
   });
 });
 

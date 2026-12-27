@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { render, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -33,6 +33,41 @@ function mount() {
 }
 
 beforeEach(() => window.localStorage.clear())
+
+/* A window of a given width, as matchMedia answers it. jsdom has no matchMedia of its own. */
+const realMatchMedia = window.matchMedia
+function aWindow(width: number) {
+  window.matchMedia = ((q: string) => {
+    const max = Number(/max-width: (\d+)px/.exec(q)?.[1] ?? Infinity)
+    return { matches: width <= max, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }
+  }) as any
+}
+afterEach(() => { window.matchMedia = realMatchMedia })
+
+describe('on a narrow window the sidebar starts folded, and the person can still open it', () => {
+  it('at 660px it starts as the icon rail, with every door still named', () => {
+    aWindow(660)
+    const { rail } = mount()
+    expect(within(rail).getByRole('button', { name: 'Open the sidebar' })).toHaveAttribute('aria-expanded', 'false')
+    expect(rail.style.width).toBe('64px')
+    expect(within(rail).getByRole('link', { name: 'Today' })).toBeInTheDocument()
+  })
+
+  it('at 1280px it starts open', () => {
+    aWindow(1280)
+    const { rail } = mount()
+    expect(within(rail).getByRole('button', { name: 'Fold the sidebar away' })).toBeInTheDocument()
+  })
+
+  it('opened by the person on a narrow window, it stays open next time', () => {
+    aWindow(800)
+    const first = mount()
+    fireEvent.click(within(first.rail).getByRole('button', { name: 'Open the sidebar' }))
+    first.unmount()
+    const again = mount()
+    expect(within(again.rail).getByRole('button', { name: 'Fold the sidebar away' })).toBeInTheDocument()
+  })
+})
 
 describe('the folded sidebar is remembered', () => {
   it('starts open for somebody who has never folded it', () => {

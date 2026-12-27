@@ -1,5 +1,7 @@
 import { withTheValueWorkedOut, theBuyingDateOf, aBuyingDateSaid, aLineIsAbout, BUYING_DATE } from './a-deals-value-and-buying-date';
-import { PLAIN_WORDS } from '../conversation/plain-words';
+import { DUE_FOR } from './what-is-due-on-a-due-date';
+import { PLAIN_WORDS, A_DAY_IN_A_SENTENCE } from '../conversation/plain-words';
+import { withoutTheAimsAnswer } from '../grounds/what-a-participant-is-told-about-this';
 
 /**
  * THE KIND OF WORK A CHECK-IN IS ABOUT, AND THE RECORDS ITS BOARD NEEDS.
@@ -22,7 +24,7 @@ import { PLAIN_WORDS } from '../conversation/plain-words';
  *
  * THE RECORDS. `WorkItem` rows, one table for every kind, each written either from a line somebody
  * said in a check-in or by the lead. Nothing here is invented: a row the model offers from a check-in
- * is kept only when its name is in the words of the line it points at.
+ * is kept only when every word of its name is a word of the line it points at.
  */
 
 export const KINDS_OF_WORK = [
@@ -198,15 +200,27 @@ export interface AServedRecord {
   stage: string | null;
   owner: string | null;
   ownerParticipantId: string | null;
+  /**
+   * THE ITEM'S OWN OWNER (owner_participant_id), as this reader names them ("You" for their own). `owner` is whose record it is, the
+   * speaker of its line (who-may-read-a-record.ts); who keeps in touch with a stakeholder is a fact about the item, and a correction moves it
+   * (retest 21, D-08-R21-03: Amani's correction stored her as the owner and the board went on naming the speaker of the row's line).
+   */
+  keptBy?: string | null;
   due: string | null;
+  /** What is due on `due`, where it is not the item itself ("the memo"), from theDayAThingIsDue. */
+  dueWhat?: string | null;
+  /** True where its stage is a finished one, from the one list (release-5-projects THE_FINISHED_STAGES). */
+  finished?: boolean;
   /** The day somebody last spoke about it in a check-in, "2026-09-30": the day of the line it came from. Null for one added on the board. */
   lastSaidOn?: string | null;
+  /** The target whose due day it carries (theDayAThingIsDue): that target's milestone on the plan. */
+  partOf?: string | null;
   /** Its group on a sales deal grid (request 112 a), and why it is there, in sentences from its own record. */
   group?: 'likely' | 'possible' | 'next-quarter' | 'cooling' | 'cold' | 'won';
   groupSays?: string;
   fields: Record<string, string>;
   /** "said" when it came from a check-in line, "lead" when the lead added it. */
-  from: 'said' | 'lead';
+  from: 'said' | 'lead' | 'goal';
   /** The line it came from, word for word, when it came from a check-in. */
   said?: string;
   /**
@@ -331,17 +345,9 @@ export function theDetailsOf(fields: unknown): string {
   return said.length ? ` (${said.join('; ')})` : '';
 }
 
-/**
- * WHAT THE LEAD SAID SHE WANTS TO KNOW ABOUT EACH RECORD (Halden quarter test, R50). Ebele set up the Abuja office's check-ins saying that
- * for each open item she wants the business unit (Cement, Fertilizer or Sugar), who sent it, the date and the rest; the reading never saw
- * it, so most items said "From: Not said". Her brief, and the fields read from it, in her words, given to the reading as they are.
- */
-export function theLeadsOwnListFor(ground: { brief?: string | null; whatACompleteAnswerHolds?: unknown } | null | undefined): string | null {
-  const brief = String(ground?.brief ?? '').replace(/\s+/g, ' ').trim().slice(0, 2000);
-  const fields = (Array.isArray(ground?.whatACompleteAnswerHolds) ? (ground!.whatACompleteAnswerHolds as any[]) : [])
-    .map((f) => String(f?.asks ?? '').trim()).filter(Boolean);
-  const said = [brief, ...(fields.length ? [`The answers she asked for: ${fields.join('; ')}.`] : [])].filter(Boolean).join(' ');
-  return said || null;
+/** What the check-in is for, in the lead's words: her brief, never its answer about the aims (whoSeesTargets decides who is given each target; D-02-R4-01). */
+export function whatTheCheckInIsFor(ground: { brief?: string | null } | null | undefined): string | null {
+  return withoutTheAimsAnswer(ground?.brief).slice(0, 2000).trim() || null;
 }
 
 // --- Reading the kind of work from setup -------------------------------------------------------
@@ -355,20 +361,18 @@ export const THE_KINDS_IN_WORDS = `- "sales team": one team selling to customers
 - "sales org": a sales organisation of several sales teams, each with its own lead, such as teams for different regions or products, selling to customers with deals that move through stages.
 - "engineering release": engineers building and shipping software, with tasks and releases.
 - "support desk": a customer support team answering customers' questions and problems, as tickets, emails or chats, however its work is described.
-- "distribution operations": the day-to-day running of sites, deliveries, equipment and suppliers, with incidents as they happen. A project that changes how the sites work, such as moving them onto a new system, is not distribution operations: it is a project, which is none of these kinds.
+- "distribution operations": the day-to-day running of sites, warehouses, routes, deliveries, freight, equipment and suppliers, by an organisation whose work is moving, storing or supplying goods, with incidents and losses as they happen. A break-in or a loss at an organisation whose work is something else is a one-off event, not distribution operations. A project that changes how the sites work, such as moving them onto a new system, is not distribution operations: it is a project, so give the project kind that fits best.
 - "trader training programme": a training or development programme for groups of people across places, with check-ins.
 - "founder's own check-in": a founder, owner or chief executive checking in on their own, about their own commitments and decisions and a read on everything they run.
-- "asset loans": a cohort of people who borrowed money to buy equipment or stock for their business and are repaying it. Money that customers or clients owe for work done, such as unpaid invoices, bills or fee notes, is not a loan, and is none of these kinds.
-- "MarketView where next": a workshop of many people choosing priorities or where to focus next. Choosing between a few options, such as suppliers or vendors, is a decision, which is a situation and none of these kinds.
+- "asset loans": a cohort of people who borrowed money to buy equipment or stock for their business and are repaying it. Money that customers or clients owe for work done, such as unpaid invoices, bills or fee notes, is not a loan.
+- "MarketView where next": a workshop of many people choosing priorities or where to focus next. Choosing between a few options, such as suppliers or vendors, is a decision, which is a situation, not this kind.
 - "MarketView Q4": a quarter's goals for a product, such as paying subscribers and weekly users, checked against a payments system.
 - "a law firm matter": a legal case or matter, with parties, a court and deadlines.
 - "a government programme": a government or public programme run through counties or regions and their projects. A company or office dealing with what a legislature, a ministry or a regulator asks of it (bills, hearings, letters, waivers, permits) is not running one: it is an office's open items.
 - "leadership": a leadership or executive team, such as a chief executive and the directors, agreeing the company's priorities across its teams and where they are not aligned. The lead has to say it is that team. "The business", "the company" or "my team" with something going wrong is not leadership.
 - "a funded project": a project paid for by a donor, funder or grant, with a workplan, milestones, a budget, money in and out, and partners or stakeholders to report to.
-- "client delivery": work delivered to a client under an agreement, such as a website, a software build or a branding project, with deliverables, approvals, milestones and invoices. Money that clients owe for work already done, such as unpaid invoices, bills or fee notes, is not client delivery: the work is finished and the question is collecting what is owed, so it is none of these kinds.
-- "an office's open items": an office tracking items it must act on by a date, such as letters, invitations and requests from government bodies, applications such as import duty exemptions, bills and hearings before a legislature, or payments to reconcile against a bank. Each item has an owner and a due date, and it is done only when it is shown.`;
-
-export const HOW_A_KIND_IS_CHOSEN = `Choose a kind only when the lead's words clearly say it. What the check-in is for is why the lead set it up, and it is not a kind of work: a new hire's first weeks, one person's plan, or getting a new project off to a good start, such as moving sites onto a new system, is none of these kinds, unless the lead's own words say the check-in is about that kind of work itself, such as a sales team's deals or a support desk's tickets. Never decide from the job titles of the people in it, or from a place or a word that appears in passing; what the lead says about themselves, such as "founder here", is the lead's own words and counts. When the work is selling and nothing says there are several sales teams, it is a "sales team". When the work is none of these, or you are not sure, give none. A lead who says only that something is wrong, or that they are worried, without saying who is involved or what the work is, has not named a kind: give none, so the conversation asks. A lead whose people each keep track of items the office must act on by a date (letters and requests from a ministry, duty exemption applications, bills and hearings before a legislature, payments to reconcile against the bank) is running an office's open items. A lead who only asks people for their reports or updates about their area, with no items to act on by a date, is collecting reports: give none, so the check-in runs as a collection of updates. A wrong kind is worse than none.`;
+- "client delivery": work delivered to a client under an agreement, such as a website, a software build or a branding project, with deliverables, approvals, milestones and invoices. Money that clients owe for work already done, such as unpaid invoices, bills or fee notes, is not client delivery: the work is finished and the question is collecting what is owed.
+- "an office's open items": an office tracking items it must act on by a date, such as letters, invitations and requests from government bodies, applications such as import duty exemptions, bills and hearings before a legislature, or payments to reconcile against a bank, or files, returns and requests to complete. Each item has an owner and a due date, and it is done only when it is shown. An offer or an agreement with another company, whose terms the two sides set out (a price, a visit day, a term, notice), is not an office's open items: its terms are the two sides of the agreement.`;
 
 /**
  * The lead's words the read is given: the name, the brief, and the end they are working toward; and, where they are known,
@@ -402,19 +406,26 @@ export function theSetupWords(
 // --- Reading records from what people said -----------------------------------------------------
 
 /**
+ * THE NEXT STEP, ONE WAY FOR EVERY KIND (fix plan 12, P3: D-02-R12-01). Each kind asked for it "in a few words" but the incidents, so a
+ * board said a deal's "send the quote" and an incident's whole sentence side by side, and put the sentence in quote marks as somebody's
+ * words. It is a whole sentence of the reading, said as written, never quoted as anybody's.
+ */
+const THE_NEXT_STEP = 'Next step (what happens next, as one whole plain sentence that says who does it, such as "Ruth asks the technician for a photo of the job card on Tuesday.")';
+
+/**
  * A SALES DEAL AND ITS DETAILS (Hafsah, 16 October 2026). What reps say becomes deals and leads on the record, one per
  * customer, with the details the board shows: what it is worth, who they dealt with, and the next step with its day. A lead is
  * a deal at its first stage. The labels are fixed so the board can read them (theValueOf reads "Value"; the next step is read
  * from "Next step" where no commitment names the customer).
  */
-export const A_DEAL_AND_ITS_DETAILS = `For a sales team, every customer a line names is one deal, a new lead included: give it once per customer, named only as the business is named ("Savannah Cafe", never "Jane Mwende at Savannah Cafe"; the person goes in Contact), and never as a person in the team. A line that names no business ("two shops on Ngong Road") names no deal. What each stage means: Contacted is a business and a person reached, and a new lead is Contacted; Need established is the customer's need said; Pitched is an offer made with its price; Qualified is a need, a budget the customer stated, who decides and a buying date; Quoted is a quote the customer received; Won is paid or an order signed, and a yes with the payment or the order still to come is not Won. Give the stage the line supports, and none when it does not say. Read every line about a customer together, with the document a line was added with: where one line says the customer signed up and another says it is a verbal yes, or that they will sign later, or the document shows another customer's order, it is not Won. A customer said in two ways in these lines or on record (a short name and a longer one, such as a shop's name with and without the word for shop, where the lines and the documents make clear it is one shop) is one customer: give one record, by the fullest name said, and sameAs where it is on record. Use only these labels for details, each only when the line says it: Value (what the whole deal is worth, such as KES 30,000 for 6 units; never the price of one unit, and never a discount), Price each (the price of one unit, such as KES 4,500, when that is what the line says), Units (how many), Contact (the person they dealt with at the customer), Next step (what happens next, in a few words), Next step by (its day, as said), Buying date (the day the customer said they will buy, as YYYY-MM-DD; it is the customer's date, never the rep's own next step), Need (what the customer needs, in the customer's own words as the line gives them, such as "3 units for the members' area"; a discount or a lower price the customer asks for is never their need), Budget stated (the money the customer said they have or will spend, as said: an amount such as KES 15,000, or a range kept as the range, such as KES 10,000 to 15,000; never the rep's own price or quote), Decision maker (who at the customer decides, by name or by role, such as "the owner" or "Mrs Njeri, the buyer"). A discount the customer asked for is not a value. A line that names only the person at a customer, as the deals on record give them ("Rose said she will buy on October 30th", where Rose is the contact at Mama Mboga Mart), is about that customer's deal: give the deal by its name on record, and its id as sameAs.`;
+export const A_DEAL_AND_ITS_DETAILS = `For a sales team, every customer a line names is one deal, a new lead included: give it once per customer, named only as the business is named ("Savannah Cafe", never "Jane Mwende at Savannah Cafe"; the person goes in Contact), and never as a person in the team. A line that names no business ("two shops on Ngong Road") names no deal. What each stage means: Contacted is a business and a person reached, and a new lead is Contacted; Need established is the customer's need said; Pitched is an offer made with its price; Qualified is a need, a budget the customer stated, who decides and a buying date; Quoted is a quote the customer received; Won is paid or an order signed, and a yes with the payment or the order still to come is not Won. Give the stage the line supports, and none when it does not say. Read every line about a customer together, with the document a line was added with: where one line says the customer signed up and another says it is a verbal yes, or that they will sign later, or the document shows another customer's order, it is not Won. A customer said in two ways in these lines or on record (a short name and a longer one, such as a shop's name with and without the word for shop, where the lines and the documents make clear it is one shop) is one customer: give one record, by the fullest name said, and sameAs where it is on record. Use only these labels for details, each only when the line says it: Value (what the whole deal is worth, such as KES 30,000 for 6 units; never the price of one unit, and never a discount), Price each (the price of one unit, such as KES 4,500, when that is what the line says), Units (how many), Contact (the person they dealt with at the customer), ${THE_NEXT_STEP}, Next step by (its day, as said), Buying date (the day the customer said they will buy, as YYYY-MM-DD; it is the customer's date, never the rep's own next step), Need (what the customer needs, in the customer's own words as the line gives them, such as "3 units for the members' area"; a discount or a lower price the customer asks for is never their need), Budget stated (the money the customer said they have or will spend, as said: an amount such as KES 15,000, or a range kept as the range, such as KES 10,000 to 15,000; never the rep's own price or quote), Decision maker (who at the customer decides, by name or by role, such as "the owner" or "Mrs Njeri, the buyer"). A discount the customer asked for is not a value. A line that names only the person at a customer, as the deals on record give them ("Rose said she will buy on October 30th", where Rose is the contact at Mama Mboga Mart), is about that customer's deal: give the deal by its name on record, and its id as sameAs.`;
 
 /**
  * A LOAN AND THE FIGURES THE TRADER GAVE (pilot, Hafsah's ruling of 14 November 2026, build order 3). The loans board draws
  * what each trader said in their own check-in, as said and never as proven. The labels are fixed so the board can read them.
  * The model gives only what the line says; nothing is worked out or added up.
  */
-export const A_LOAN_AND_ITS_DETAILS = `For an asset loans cohort, every loan a person speaks of is one loan, named as they name it. Use only these labels for details, each only when the line says it, in the person's own words and figures: Business (what they sell or run), Place (where, such as a market or a town), Sales (what they say they have sold lately, with the amount and the period as said, such as KES 38,000 in four weeks; never a repayment, and never a figure added up from several lines), Repayment (how they say their repayments stand, such as "on time" or "two weeks behind"), In the way (what they say is getting in the way of selling or repaying, as they say it), Next step (what happens next, in a few words). A figure the line does not say is left out.`;
+export const A_LOAN_AND_ITS_DETAILS = `For an asset loans cohort, every loan a person speaks of is one loan, named as they name it. Use only these labels for details, each only when the line says it, in the person's own words and figures: Business (what they sell or run), Place (where, such as a market or a town), Sales (what they say they have sold lately, with the amount and the period as said, such as KES 38,000 in four weeks; never a repayment, and never a figure added up from several lines), Repayment (how they say their repayments stand, such as "on time" or "two weeks behind"), In the way (what they say is getting in the way of selling or repaying, as they say it), ${THE_NEXT_STEP}. A figure the line does not say is left out.`;
 
 /**
  * A TICKET, INCIDENT OR TASK AND THE FIGURES PEOPLE GAVE ABOUT IT (pilot, tickets family, November 2026). The support, operations and
@@ -424,9 +435,9 @@ export const A_LOAN_AND_ITS_DETAILS = `For an asset loans cohort, every loan a p
  */
 const THE_TICKET_DETAILS_RULE = 'Use only these labels for details, each only when the line says it, in the person\'s own words and figures, and never a figure added up from several lines or worked out';
 export const THE_TICKETS_FAMILY_DETAILS: Partial<Record<KindOfWork, string>> = {
-  'support desk': `For a support desk, every ticket a line names is one ticket, named as it is named (its number and what it is about). ${THE_TICKET_DETAILS_RULE}: Where it stands (such as waiting on engineering, reopened or passed to engineering), Queue (the group of tickets it sits in), Cause (what caused it, as the person says it), Seen before (how many like it, as said), Within a day (the share or number of tickets answered within a day, with its period and queue, as said), Reopened (how many were opened again, as said), Passed to engineering (how many, as said), Next step (what happens next, in a few words).`,
-  'distribution operations': `For an operations team, every incident a line names is one incident, named as it is named. ${THE_TICKET_DETAILS_RULE}: Where it stands (such as repeat or plan missed), Site (the branch or place), Type (what kind of problem it is, in one or two words as said, such as equipment, transport or power), Impact (what it cost, such as hours down or orders late, as said), Cause (as the person says it), Fix (what was done), Prevention (what will stop it happening again), On time (the share of orders on time at the site, as said), Downtime (hours down, as said), Next step (what happens next, in a few words).`,
-  'engineering release': `For an engineering team, every task or release a line names is one record, named as it is named. ${THE_TICKET_DETAILS_RULE}: Area (the part of the work it belongs to, such as payments), Done (how far along it is, as said, such as 60% done), Change (what was changed), Test (what testing was done, as said), Deploy (when or whether it went out, as said), Blocked (what it is blocked on, as said), Released (whether it has been released, as said), Next step (what happens next, in a few words).`,
+  'support desk': `For a support desk, every ticket a line names is one ticket, named as it is named (its number and what it is about). ${THE_TICKET_DETAILS_RULE}: Where it stands (one short plain sentence about the ticket, such as "It is waiting on engineering.", "It was opened again." or "It was passed to engineering."), Queue (the group of tickets it sits in), Cause (what caused it, as the person says it, as one whole plain sentence), Seen before (how many like it, as said), Within a day (the share or number of tickets answered within a day, with its period and queue, as said), Reopened (how many were opened again, as said), Passed to engineering (how many, as said), ${THE_NEXT_STEP}.`,
+  'distribution operations': `For an operations team, every incident a line names is one incident, named as it is named. ${THE_TICKET_DETAILS_RULE}: Where it stands (one short plain sentence about the incident, such as "It has happened before." or "It missed its plan."), Site (the branch or place), Type (what kind of problem it is, in one or two words as said, such as equipment, transport or power), Impact (what it cost, such as hours down or orders late, as one whole plain sentence, such as "Kigulya sent mothers to Bulima for their vaccines."), Cause (why it happened, as the person says it, as one whole plain sentence), Fix (what was done, as one whole plain sentence), Prevention (what will stop it happening again, as one whole plain sentence), On time (the share of orders on time at the site, as said), Downtime (hours down, as said), ${THE_NEXT_STEP}. An overtime bill, a weekly figure or a question to Groundwork is no incident: an incident is something that went wrong.`,
+  'engineering release': `For an engineering team, every task or release a line names is one record, named as it is named. ${THE_TICKET_DETAILS_RULE}: Area (the part of the work it belongs to, such as payments), Done (how far along it is, as said, such as 60% done), Change (what was changed), Test (what testing was done, as said), Deploy (when or whether it went out, as said), Blocked (what it is blocked on, as said), Released (whether it has been released, as said), ${THE_NEXT_STEP}.`,
 };
 
 /**
@@ -437,9 +448,9 @@ export const THE_TICKETS_FAMILY_DETAILS: Partial<Record<KindOfWork, string>> = {
  * or filled in.
  */
 export const THE_PROGRAMME_FAMILY_DETAILS: Partial<Record<KindOfWork, string>> = {
-  'trader training programme': `For a trader training programme, every group of traders a line names is one group, named as it is named. ${THE_TICKET_DETAILS_RULE}: County (where the group trains), Group size (how many people are in it), Women (how many or what share are women, as said, such as 26 of 42 or 62%), Attended (who came to a check-in, with the check-in, as said, such as 38 of 42 at check-in 2), Completed (how many or what share finished all the check-ins, as said), Reached (how many traders have been reached in a place, as said), Drop-off (where people stopped coming, as said), Why missed (why people missed a check-in, as said), Budget spent (what has been spent, as said), Cost per trainee (as said), Next step (what happens next, in a few words).`,
+  'trader training programme': `For a trader training programme, every group of traders a line names is one group, named as it is named. ${THE_TICKET_DETAILS_RULE}: County (where the group trains), Group size (how many people are in it), Women (how many or what share are women, as said, such as 26 of 42 or 62%), Attended (who came to a check-in, with the check-in, as said, such as 38 of 42 at check-in 2), Completed (how many or what share finished all the check-ins, as said), Reached (how many traders have been reached in a place, as said), Drop-off (where people stopped coming, as said), Why missed (why people missed a check-in, as said), Budget spent (what has been spent, as said), Cost per trainee (as said), ${THE_NEXT_STEP}.`,
   'a government programme': `For a government programme, every county and every project a line names is one record, named as it is named, with kind "county" or "project". ${THE_TICKET_DETAILS_RULE}: County (for a project, the county it belongs to), Reached (how many people or farmers have been reached, and any change, as said), Activity (the work done, such as visits made, and any change, as said), In the way (what is holding it back, as said).`,
-  'MarketView where next': `For a workshop choosing where to focus next, every priority a person names is one priority, named as they name it. ${THE_TICKET_DETAILS_RULE}: Theme (what the priority is about, in a few words, taken from the person's own words, such as a market, a product or a kind of customer), Would pay (whether they say they would pay, and for what, as said), Next step (what they say should happen next, in a few words).`,
+  'MarketView where next': `For a workshop choosing where to focus next, every priority a person names is one priority, named as they name it. ${THE_TICKET_DETAILS_RULE}: Theme (what the priority is about, in a few words, taken from the person's own words, such as a market, a product or a kind of customer), Would pay (whether they say they would pay, and for what, as said), ${THE_NEXT_STEP}.`,
 };
 
 /**
@@ -450,7 +461,7 @@ export const THE_PROGRAMME_FAMILY_DETAILS: Partial<Record<KindOfWork, string>> =
  * worked out, added up or filled in.
  */
 export const THE_NUMBER_TRACKING_DETAILS: Partial<Record<KindOfWork, string>> = {
-  "founder's own check-in": `For a founder's own check-in, the commitments and decisions a line names are records, named as they are named. ${THE_TICKET_DETAILS_RULE}: Money (an amount of money the commitment or decision is about, with its currency and what it is for, as said, such as KES 2.1 million in deals with a signed letter), Runway (how long the money lasts, as said, such as 11 months), Each week (how many the person says they do or will do each week, as said, such as 3 investor emails), Next step (what happens next, in a few words).`,
+  "founder's own check-in": `For a founder's own check-in, the commitments and decisions a line names are records, named as they are named. ${THE_TICKET_DETAILS_RULE}: Money (an amount of money the commitment or decision is about, with its currency and what it is for, as said, such as KES 2.1 million in deals with a signed letter), Runway (how long the money lasts, as said, such as 11 months), Each week (how many the person says they do or will do each week, as said, such as 3 investor emails), ${THE_NEXT_STEP}.`,
   'MarketView Q4': `For a quarter's numbers, every metric a line states is one record with kind "metric", named as it is named (such as paid subscriptions or weekly users), and it is separate from a subscription. ${THE_TICKET_DETAILS_RULE}: Said (the figure the person gives for it now, as said, such as 31 or 31 of 40), Goal (the goal a person states for it, as said, such as 40 or 40 this quarter; never a figure the person gives only as where it is now), Source (where the person says the figure comes from, such as Paystack, as said).`,
 };
 
@@ -470,7 +481,7 @@ export const THE_NUMBER_TRACKING_DETAILS: Partial<Record<KindOfWork, string>> = 
  * Every alert, morning and board row is titled by this name. Asked of the real model on 10 December, part of a sentence was an item's
  * name in 7 readings of 8 without the rule and none of 10 with it, and 1 of 4 without its second sentence (journey/live/round-10-item-names-live.ts).
  */
-export const AN_OFFICES_OPEN_ITEM = `For an office's open items, every item a line names is one record with kind "office item", named word for word as the line names it, using as much of the line's own words as lets somebody find it again: an application by its number and what it is for where the line says both (such as "IDEC-2026-030 girth gear"), a letter or an invitation by who sent it and what it is about (such as "trade fair invitation"), a bill by its number (such as "HB. 1423"), a payment by what it is. The name is always words the line itself says, in the order it says them. It is the thing itself, never what the line says about it: from "Front door is a bit stiff, two or three tries" the name is "Front door". A line that only says more about a thing another line names, such as why it is so, what is in it or what it is worth, is about that thing: give it the same "thing", and never an item of its own. Give the stage the line supports: Logged (it came in and is written down), In progress (somebody in the office is working on it and nothing is sent yet), Waiting on someone else (it was filed, sent or queried and an answer is still to come, or it waits for another office, a ministry, a committee or a business unit to act or decide), Done (what was asked is finished and nothing more is owed on it: the certificate or the approval came back, the reply or the information that was asked for was sent, the meeting was attended). Filing an application or sending a request is not Done: the item then waits for the answer. A payment is never Done from a line, a cash book or a voucher: somebody saying it was paid, or a cash book line, gives it In progress, and only the bank statement filed on it shows it Done. A line that does not say which item it is about, where more than one item on record could be the one ("We've responded to the ministry" while several ministry items are open), names no item: give no record for it. Give the due date only as the day it must be answered or acted on, as YYYY-MM-DD. ${THE_TICKET_DETAILS_RULE}: From (who sent it or asked for it, such as a ministry, a committee or a business unit), What is asked (what the office must do, in a few words), Business unit (the part of the company it is for), Amount at stake (an amount of money it is about, with its currency exactly as said, such as ₦45 million or USD 12,000; never changed into another currency), Raised by (the person who brought it up, by name, or "Groundwork" when the line says it was Groundwork that saw the risk). For a bill, also: Bill number, Sponsor, Stage in the house (such as second reading), Committee, Who must respond, How (such as a memorandum or an appearance at a hearing), By when (as said). For goods, a permit or a certificate, also: ETA (the day a shipment is expected, as YYYY-MM-DD), Expiry (the day a permit, a certificate or a Form M runs out, as YYYY-MM-DD), Cost per day (what each day of delay costs, with its currency exactly as said). Read these from the document a line was added with as well as from the line: a tracker or a shipping notice often gives the ETA and the expiry when the line does not. Where the lead said what she wants to know about each item (her words are given), fill each of those details that the line or the document it was added with says: who sent it and which business unit it is for are often named in the letter, the notice or the tracker, even when the line does not repeat them. A line about an item already on record is about that item, however it is worded: "Petition adjourned again, to 21st Oct" is about the petition on record, so give that item's id as sameAs, and give the new day it must be acted on as its due date. Read each line against the items on record by what it is about, never by its exact words, and make a new item only for something none of them is.`;
+export const AN_OFFICES_OPEN_ITEM = `For an office's open items, every item a line names is one record with kind "office item", named word for word as the line names it, using as much of the line's own words as lets somebody find it again: an application by its number and what it is for where the line says both (such as "IDEC-2026-030 girth gear"), a letter or an invitation by who sent it and what it is about (such as "trade fair invitation"), a bill by its number (such as "HB. 1423"), a payment by what it is. Give the stage the line supports: Logged (it came in and is written down), In progress (a line says somebody has started working on it and nothing is sent yet), Waiting on someone else (the office filed it, sent it or queried it and an answer is still to come, it failed a check or an inspection and waits for a repair or a fix, or it waits for another office, a ministry, a committee or a business unit to act or decide), Done (what was asked is finished and nothing more is owed on it: the certificate or the approval came back, the reply or the information that was asked for was sent, the meeting was attended). Filing an application or sending a request is not Done: the item then waits for the answer. When the other side asks the office for something on it, such as documents by a day, the next move is the office's: the item is In progress, with that day as its due date and what was asked as dueFor. A payment is never Done from a line, a cash book or a voucher: somebody saying it was paid, or a cash book line, gives it In progress, and only the bank statement filed on it shows it Done. A line that does not say which item it is about, where more than one item on record could be the one ("We've responded to the ministry" while several ministry items are open), names no item: give no record for it. Give the due date as the day it must be answered or acted on, or the day whoever does it says it will be done or ready by, as YYYY-MM-DD: that day is the item's due date, never a detail beside it. ${THE_TICKET_DETAILS_RULE}: From (who sent it or asked for it, such as a ministry, a committee or a business unit), What is asked (what the office is asked to do, as one whole plain sentence that says who asks it, such as "Jubilee asks for the KPLC outage notice before the claim is filed."), Business unit (the part of the company it is for), Amount at stake (an amount of money it is about, with its currency exactly as said, such as ₦45 million or USD 12,000; never changed into another currency), Sent (the day the office filed, sent or submitted it, as YYYY-MM-DD, read against the day the line was said, so "sent today" is that day), Raised by (the person who brought it up, by name, or "Groundwork" when the line says it was Groundwork that saw the risk). For a bill, also: Bill number, Sponsor, Stage in the house (such as second reading), Committee, Who must respond, How (such as a memorandum or an appearance at a hearing), By when (as said). For goods, a permit or a certificate, also: ETA (the day a shipment is expected, as YYYY-MM-DD), Expiry (the day a permit, a certificate or a Form M runs out, as YYYY-MM-DD), Cost per day (what each day of delay costs, with its currency exactly as said). Read these from the document a line was added with as well as from the line: a tracker or a shipping notice often gives the ETA and the expiry when the line does not. Who sent it and which business unit it is for are often named in the letter, the notice or the tracker a line was added with, even when the line does not repeat them. A line about an item already on record is about that item, however it is worded: "Petition adjourned again, to 21st Oct" is about the petition on record, so give that item's id as sameAs, and give the new day it must be acted on as its due date. Read each line against the items on record by what it is about, never by its exact words, and make a new item only for something none of them is.`;
 
 export function theRecordsPrompt(kind: KindOfWork): string {
   const sections = RECORDS_FOR_EACH_KIND[kind].filter((s) => s.itemKinds.length);
@@ -478,13 +489,23 @@ export function theRecordsPrompt(kind: KindOfWork): string {
   return `You are reading lines people said in a check-in about ${kind === "founder's own check-in" ? 'their own work' : /^an? /.test(kind) ? kind : `a ${kind}`}, to pick out the records its board keeps:
 ${lines.join('\n')}
 
-Each line has an id. For every record a line names, give the id of the line, the kind, and the record's name as it was said in that line, word for word, such as a customer's name, a release's name, a ticket, a county or a party. Give a stage only when the line says it, using one of the stages above. Give a due date only when the line says one, as YYYY-MM-DD. Each line says the day it was said: a date the line gives without a year ("next sitting 2nd Dec") is in the year that puts it nearest that day, never another year. Give other details only when the line says them, as short label and value pairs, such as Value and KES 90K.
+Each line has an id. A line may give the question it was answering, the whole message it was cut from, and what Groundwork read it to mean: read the line with them, so "Done." read as the reply on one item being done names that item, a line that names a thing in a few words ("One more order is stuck.") is about what the rest of its message says that thing is, and "₦90,000." answering "What is the generator repair worth?" is that repair's value, said in that line. For every record a line names, give the id of the line, the kind, and the record's name as it was said in that line, word for word, such as a customer's name, a release's name, a ticket, a county or a party. The name is always words the line itself says, in the order it says them. It is the thing itself, never what the line says about it: from "Front door is a bit stiff, two or three tries" the name is "Front door". A line that only says more about a thing another line names, such as why it is so, what is in it or what it is worth, is about that thing: give it the same "thing", and never an item of its own. The name is a whole thing that is delivered or due, never a step of work or the rest of a sentence: from "I need about two weeks to retouch the rest, so mid-February for all 60", said after a line about the photos, the thing is those photos, so give it the same "thing" (and the item on record as sameAs), never an item named "retouch the rest". A name that only points back at things said before ("both pages", "the two pages", "her report", "it") names nothing anybody could find again: the line is about those things, so give each of them its own "thing" (and the item on record as sameAs), never an item under those words. The pages of a website and the copy for them, said in two ways, are one thing. The check-in's own name, or the job as a whole, is never an item of it. One item is one real thing that is followed up: a count, a figure or a list of places inside a line ("15 tanks", "the other 9", "Delivered 5, Accepted 1", the sites where the work was done, "the other three clinics") says more about the thing the line is about, so give it that thing's "thing", never an item of its own. Two items on record that are one real thing named in two ways ("bank account" and "account at the Kabarnet branch of the cooperative bank") are one: give the fuller one as sameAs and the other in merges. Read every line about a thing, and the item on record, before you give its stage or its date, the lines said in the other check-ins included: they are about the same items, but give records only for the lines of this check-in. A line marked as proved, however it was proved, says where a thing stands over a line that is only somebody's word, even a later one, unless a later line says the thing itself changed since, or somebody says the document behind it is not what it says it is (not theirs, never seen, from somewhere else): then that document shows nothing about where the thing stands, so its stage is where the other lines say it stands, and where they say it is not done, give the stage that says so, never a finished one. Its stage is where the latest line about it says it stands now, read for what it means, using one of the stages above. A condition or a plan is not where it stands: from "We hand over all four together once Chemka 2 is fixed", Chemka 2 has no stage, because the line does not say anybody is working on it. A thing that failed a check or an inspection, or waits for a repair, a part, a payment or somebody else's answer, is not under way: from "Chemka 2 failed because the tap stand is leaking", it waits on the repair, so give the stage for waiting on somebody else where there is one, and otherwise none; it is under way only where a line says somebody has started the work. A thing a line says is finished (shot, delivered, repaired, opened, handed over) takes the stage that says so. Its due date is the day any line about it gives, as YYYY-MM-DD, even when that line names it in other words: where one line says the rooms are shot on Wednesday next week and another says "Restaurant can be done the same day", both are due that Wednesday. A day said of only part of a thing is not the whole thing's due date: from "Six are repaired, and the other 9 should be finished by around 26 February", said of 15 tanks, 26 February is when those 9 are due, never the 15 tanks. Give the whole thing a due date only from a line that gives the day for all of it, and say the part's day in a detail, such as Still to do and "The other 9 should be finished by around 26 February." A date belongs to the thing that is due that day, never to the person or the company who said it. Give no due date where no line gives one. A day somebody asks for something by ("can you ask him to send the prices by Wednesday?") is when that request is due, never the due date of the work it is for. A day a visit or a meeting about a thing happens on is not that thing's due date. A date said loosely is the day it names: "mid-February" is the 15th of February, "the end of March" is its last day. Each line says the day it was said: a date the line gives without a year ("next sitting 2nd Dec") is in the year that puts it nearest that day, never another year. Give other details only when the line says them, each as a short label and, unless the kind's own labels above say how its value is given, one whole plain sentence about the thing as its value, ending with its full stop, such as Status and "It is closed for an audit until Monday." or Retouched and "Seven of the 18 photos are retouched.": a value is read on its own, so never a bare word or figure. A line that says something on an item was fixed, done or changed is progress on that item, whatever else it asks for or waits on: where it changes what one of the item's details on record says, such as a new valve fitted where the detail says the tap stand is leaking, give that detail again under the same label as it stands now (what is in the way now, such as the re-inspection still to come), so the item never keeps saying what is no longer true. A detail is only what a sentence of a line, or the document it was added with, says: a count or a figure only where that sentence gives the number, and a count nobody gave is left out, never 0 or 1. What the check-in is for tells you what the work is, never labels to fill.
+
+A PERSON IS NEVER A PIECE OF WORK. Somebody who does a part of the work, is waited on, or is asked for something ("the sunset photos the photographer shot", "ask the photographer to reshoot") is no record of any kind, a stakeholder included: a stakeholder is a party the work is reported to or delivered for. Nor is something a piece of work needs from somebody, such as photos, prices, a menu or a signature, or materials and the approval to get them ("I am short of iron sheets for two more roofs, can you approve another 20?"), nor a request to pass something on: it says more about the work that waits for it, so give it that work's "thing", and where no item on record is that work, give no record for it. A place where the work is done (a school, a clinic, a site visited) is a record only where the kinds above keep places; otherwise it says more about the work done there.
 
 ${isASalesKind(kind) ? `${A_DEAL_AND_ITS_DETAILS}\n\n` : ''}${kind === 'asset loans' ? `${A_LOAN_AND_ITS_DETAILS}\n\n` : ''}${THE_TICKETS_FAMILY_DETAILS[kind] ? `${THE_TICKETS_FAMILY_DETAILS[kind]}\n\n` : ''}${THE_PROGRAMME_FAMILY_DETAILS[kind] ? `${THE_PROGRAMME_FAMILY_DETAILS[kind]}\n\n` : ''}${THE_NUMBER_TRACKING_DETAILS[kind] ? `${THE_NUMBER_TRACKING_DETAILS[kind]}\n\n` : ''}${kind === "an office's open items" ? `${AN_OFFICES_OPEN_ITEM}\n\n` : ''}Leave out anything the line does not say. Never make up a record, a name, a stage or a date. When no line names a record, give an empty list.
 
+A DAY IN A DETAIL. A detail's value is read by a person, so a day in it is said the one way: ${A_DAY_IN_A_SENTENCE} Only the due date itself is given as YYYY-MM-DD.
+
+WHAT IS DUE ON THE DUE DATE. Where the day is due for something other than the item itself, such as a memo on a bill or a hearing on a petition, give what is due in a few words as dueFor ("the memo", "the public hearing"), so nobody reads that the bill itself is due. Leave it out where the item itself is what is due.
+
 Read all the lines together, with the items on record, before you give anything. One thing said in several ways, in several lines or by several people ("the levy bill", "HB 1423" and "the solid minerals bill"), is one thing: give every line about it the same "thing", a few words of your own that name it, and give the item on record it is as sameAs. A line that says two items on record are one thing, or corrects which thing a line was about, gives the item it is as sameAs and each other one in merges.
 
-Each line says who said it. The owner of a record is whoever will do the thing, which is often the speaker and may be somebody else in the check-in, the lead included: "Draft for you to sign this week", said to the lead, is the lead's to sign. Give owner only when it is somebody other than the speaker, by their name exactly as the list of people in this check-in gives it. Something an outside party will do ("Cement legal will come") stays with the speaker who follows it up: leave owner out.
+A LINE SOMEBODY TOOK BACK OR REPLACED IS NO LONGER TRUE. Where lines are given that a person later took back or replaced with a newer word, read each item on record's details against them: a detail that only those lines said, or that rests on a document sent with them, and that no other line says now, is no longer said, so give the item's id and that detail's label in noLongerSaid. A detail another line still says, even in other words, stays. Never give a record for a replaced line.
+
+THE WAITS ON AN ITEM ARE READ WITH IT. An item on record may list somebody waiting on somebody else for something about it, each wait with its own id. Read each wait with the lines as you read the item's stage, in one reading, so the two never disagree: where a line of this check-in shows that what was waited for came, was done, was decided or is no longer needed, in any words, give the wait's id in waitsOver with that line's id, and give the item the stage it is at now. A message people in this check-in sent each other through Groundwork is something its sender said: where one shows a wait is over, give the wait's id with the message's id, and never give a record or a detail from a message. An item that stands waiting stays waiting while a wait on it is open, and an item done has nothing left to wait for. A later stage alone ends no wait: a deal put at Quoted does not end a wait for the price approval on it.
+
+Each line says who said it. The owner of a record is whoever will do the thing, which is often the speaker and may be somebody else in the check-in, the lead included: "Draft for you to sign this week", said to the lead, is the lead's to sign. Give owner when it is somebody other than the speaker, by their name exactly as the list of people in this check-in gives it; for a stakeholder, give the person who deals with them even when that is the speaker. Something an outside party will do ("Cement legal will come") stays with the speaker who follows it up: leave owner out. A stakeholder is owned by the person the lines say deals with them, never by whoever named them last: from "Halima at the guesthouse does not answer my messages, only yours", said to Amani, the guesthouse is Amani's.
 
 ${PLAIN_WORDS}`;
 }
@@ -505,6 +526,7 @@ export const THE_RECORDS_SCHEMA = {
             name: { type: 'string' },
             stage: { type: 'string' },
             due: { type: 'string' },
+            dueFor: { type: 'string', description: 'What is due on that day, in a few words, where it is not the item itself ("the memo"). Omit where the item itself is due.' },
             details: { type: 'array', items: { type: 'object', properties: { label: { type: 'string' }, value: { type: 'string' } } } },
             sameAs: { type: 'string', description: 'The id of the item on record this line is about, when it is one of them: the same customer or thing, however it is named ("Mama Rose" and "Mama Rose\'s kiosk"). Omit when it is new.' },
             thing: { type: 'string', description: 'A few words naming the thing this record is about, the same for every line in this batch about the same thing, however each line names it.' },
@@ -512,6 +534,27 @@ export const THE_RECORDS_SCHEMA = {
             merges: { type: 'array', items: { type: 'string' }, description: 'Ids of other items on record that this line shows are the same thing as sameAs.' },
           },
           required: ['lineId', 'kind', 'name'],
+        },
+      },
+      waitsOver: {
+        type: 'array',
+        description: 'Waits on items on record that a line of this check-in shows are over.',
+        items: {
+          type: 'object',
+          properties: { waitId: { type: 'string', description: 'The id of the wait, as the item on record lists it.' }, lineId: { type: 'string', description: 'The id of the line, or of the message sent through Groundwork, that shows it is over.' } },
+          required: ['waitId', 'lineId'],
+        },
+      },
+      noLongerSaid: {
+        type: 'array',
+        description: 'Items on record with a detail that rests only on lines the same person later replaced, so the detail is no longer true.',
+        items: {
+          type: 'object',
+          properties: {
+            id: { type: 'string', description: 'The id of the item on record.' },
+            labels: { type: 'array', items: { type: 'string' }, description: 'The labels of its details, exactly as on record, that only the replaced lines said.' },
+          },
+          required: ['id', 'labels'],
         },
       },
     },
@@ -525,6 +568,8 @@ export interface AnOfferedRecord {
   name?: string;
   stage?: string;
   due?: string;
+  /** What is due on that day, where it is not the item itself ("the memo"). */
+  dueFor?: string;
   /** The person the line names as the one whose record it is, when that is not the speaker. */
   owner?: string;
   details?: { label?: string; value?: string }[];
@@ -574,6 +619,19 @@ export function theOwnerTheLineNames(
 const squash = (s: string) => s.toLowerCase().replace(/[‘’“”'"]/g, '').replace(/\s+/g, ' ').trim();
 
 /*
+ * A NAME IS IN A LINE'S WORDS WHEN EVERY WORD OF IT IS ONE OF THE LINE'S WORDS (the 20 December demo run, F2.3). Tunde said "We also sent
+ * a new IDEC application to the ministry today, for the boiler parts.", the reading named it "IDEC application for the boiler parts", and
+ * the name was dropped because those words are not one unbroken run of the line, so the application and its ₦40,000,000 never reached
+ * the board. The name still has to be made of the line's own words; only their being next to each other is no longer asked.
+ */
+const theWordsOf = (s: string) => new Set(String(s ?? '').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+export function theLineSaysTheName(line: string, name: string): boolean {
+  const said = theWordsOf(line);
+  const named = [...theWordsOf(name)];
+  return named.length > 0 && named.every((w) => said.has(w));
+}
+
+/*
  * A WORD THAT POINTS AT SOMETHING ELSE IS NOT A RECORD'S NAME (item 21, the engineering board). Ifeoma's task list
  * held rows named "it" ("I expect it to take about five weeks."), "that migration" and "this": a name that is only a
  * pronoun, or "that", "this", "these" or "those" before one or two words, names nothing anybody could find again. Not
@@ -608,7 +666,8 @@ const A_CUSTOMER_NAMED = /\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\s+(?:Cafe|Gym|Hotel|S
 export function onlyRecordsTheLinesSay(
   kind: KindOfWork,
   offered: AnOfferedRecord[] | null | undefined,
-  lines: { id: string; text: string; participantId: string; createdAt?: Date | string | null }[],
+  /** `type` is the record's own kind of line: COMMITMENT where it is somebody's promise. */
+  lines: { id: string; text: string; participantId: string; createdAt?: Date | string | null; type?: string | null }[],
   leadsStages: unknown,
   /** The people in the check-in, so a record the speaker says is somebody else's is theirs. See theOwnerTheLineNames. */
   people: readonly APersonALineMayName[] = [],
@@ -616,11 +675,22 @@ export function onlyRecordsTheLinesSay(
   dealsOnRecord: readonly { name: string; fields?: Record<string, string> | null; ownerParticipantId?: string | null }[] = [],
   /** Every record on file, so a line the model reads as about one of them ("Petition adjourned again") is that record, however it is worded. */
   onRecord: readonly { id: string; kind: string; name: string }[] = [],
-): { kind: string; name: string; stage: string | null; dueAt: Date | null; fields: Record<string, string>; sourceEntryId: string; ownerParticipantId: string; ownerNamed: boolean; sameAs: string | null; thing: string | null; merges: string[] }[] {
+): { kind: string; name: string; saidAs: string | null; stage: string | null; dueAt: Date | null; fields: Record<string, any>; sourceEntryId: string; ownerParticipantId: string; ownerNamed: boolean; sameAs: string | null; thing: string | null; merges: string[] }[] {
   const byId = new Map(lines.map((l) => [l.id, l]));
   const allowed = new Set(itemKindsFor(kind));
   const out: ReturnType<typeof onlyRecordsTheLinesSay> = [];
   const seen = new Set<string>();
+  /*
+   * A LINE ABOUT A THING ANOTHER LINE OF THE BATCH NAMES IS KEPT ON IT, UNDER THAT NAME (the 19 December demo run, F5.E3). "We sent a new IDEC
+   * application for the boiler parts" and then "₦40,000,000." are one thing, and the reading gives both the same `thing`; the second was
+   * dropped because the name was not in its words, so the value never reached the item. The name only has to be said once in the batch.
+   */
+  const namedInTheBatch = new Map<string, string>();
+  for (const r of offered ?? []) {
+    const line = r.lineId ? byId.get(r.lineId) : undefined;
+    const n = (r.name ?? '').trim();
+    if (line && r.thing && n && theLineSaysTheName(line.text, n) && !namedInTheBatch.has(squash(r.thing))) namedInTheBatch.set(squash(r.thing), n);
+  }
   for (let r of offered ?? []) {
     const line = r.lineId ? byId.get(r.lineId) : undefined;
     /*
@@ -628,13 +698,16 @@ export function onlyRecordsTheLinesSay(
      * petition hearing on record. The model reads which record a line is about from its meaning and says so in sameAs; that record is
      * kept under its own name, so the update reaches it, never a second item named from the new wording.
      */
-    /* The item on record it is, by its id alone: the model read it by meaning, and its kind is the item's own (rule 2: no kind check). */
+    /* The item on record it is, by its id alone: the model read it by meaning. Its kind is what this reading says it is, where that is a
+       kind this check-in keeps, else the item's own (rule 2: no kind check). An item kept before the check-in's kind was read is what the
+       latest reading says, so Ruth's Kigulya fridge, kept as an office's item, is an incident once she reports on distribution (D-03-R7-02). */
     const onFile = r.sameAs ? onRecord.find((a) => a.id === r.sameAs) : undefined;
-    const name = (onFile?.name ?? r.name ?? '').trim();
-    const theKind = onFile?.kind ?? r.kind;
+    const namedElsewhere = !onFile && r.thing ? namedInTheBatch.get(squash(r.thing)) : undefined;
+    const name = (onFile?.name ?? namedElsewhere ?? r.name ?? '').trim();
+    const theKind = r.kind && allowed.has(r.kind) ? r.kind : onFile?.kind ?? r.kind;
     if (!line || !theKind || !allowed.has(theKind) || !name || name.length > 120 || !aNameThatNamesSomething(name)) continue;
     r = { ...r, kind: theKind };
-    if (!onFile && !squash(line.text).includes(squash(name))) {
+    if (!onFile && !namedElsewhere && !theLineSaysTheName(line.text, name)) {
       /* A line that names only the contact at a customer the speaker already has on record is about that deal (Hafsah's point 6). */
       const theirs = r.kind === 'deal' ? dealsOnRecord.find((d) => squash(d.name) === squash(name) && (!d.ownerParticipantId || d.ownerParticipantId === line.participantId)) : undefined;
       /*
@@ -646,7 +719,7 @@ export function onlyRecordsTheLinesSay(
       const at = lines.indexOf(line);
       const before = at > 0 ? lines[at - 1] : null;
       const goesOn = r.kind === 'deal' && !!before && before.participantId === line.participantId && !A_CUSTOMER_NAMED.test(line.text)
-        && (squash(before.text).includes(squash(name)) || (!!theirs && aLineIsAbout(before.text, theirs)));
+        && (theLineSaysTheName(before.text, name) || (!!theirs && aLineIsAbout(before.text, theirs)));
       if (!goesOn && (!theirs || !aLineIsAbout(line.text, theirs))) continue;
     }
     /* A person in the check-in is never a customer, a deal or any other record (pilots after fixes, 14 October): Joseph's
@@ -656,9 +729,15 @@ export function onlyRecordsTheLinesSay(
     const stages = stagesFor(section, leadsStages) ?? [];
     const stage = stages.find((s) => s.toLowerCase() === (r.stage ?? '').trim().toLowerCase()) ?? null;
     const saidOn = line.createdAt ? new Date(line.createdAt) : new Date();
-    const dueDay = aDayInTheYearItWasSaid((r.due ?? '').trim(), line.text, saidOn);
+    /* A day given for something other than the item, in a line that is somebody's promise, is that promise's own day, kept on the promise: never
+       the item's (retest 34, D-17-R34-01: George's "I'll get a photo of the voucher on Monday morning" made Monday 25 January the payment's due
+       day, and every writer then said "the payment is due on Monday 25 January", after the promise was called off too). */
+    const forTheirPromise = !!String(r.dueFor ?? '').trim() && line.type === 'COMMITMENT';
+    const dueDay = forTheirPromise ? null : aDayInTheYearItWasSaid((r.due ?? '').trim(), line.text, saidOn);
     const due = dueDay ? new Date(`${dueDay}T00:00:00.000Z`) : null;
-    let fields = plainFields(Object.fromEntries((r.details ?? []).map((d) => [d?.label ?? '', d?.value ?? ''])));
+    let fields: Record<string, any> = plainFields(Object.fromEntries((r.details ?? []).map((d) => [d?.label ?? '', d?.value ?? ''])));
+    /* What is due on that day, kept with the day, so a day a later line moves never carries it (theThingDue). */
+    if (dueDay && String(r.dueFor ?? '').trim()) fields[DUE_FOR] = { day: dueDay, what: String(r.dueFor).trim() };
     if (isASalesKind(kind) && r.kind === 'deal') {
       /*
        * The value is the whole deal's: a price for one unit or a discount is kept under its own name (Hafsah's point 5). And only
@@ -677,10 +756,15 @@ export function onlyRecordsTheLinesSay(
     const key = `${r.kind}|${squash(name)}|${line.id}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    const owner = theOwnerTheLineNames(r.owner, line, people);
+    /* Named, the speaker included: a stakeholder the speaker says they deal with is theirs, never left with whoever named it first (D-08-R14-05). */
+    const named = theOwnerTheLineNames(r.owner, { ...line, participantId: '' }, people);
+    const owner = named || line.participantId;
+    /* The name this line gives an item on record, where the line says it word for word: the item's own name stays its name unless the reading
+       that owns the item gives it again (board.listener, D-08-R19-01). */
+    const saidAs = onFile && r.name?.trim() && squash(line.text).includes(squash(r.name)) && aNameThatNamesSomething(r.name.trim()) ? r.name.trim() : null;
     out.push({
-      kind: theKind, name, stage, dueAt: due && !isNaN(due.getTime()) ? due : null, fields, sourceEntryId: line.id,
-      ownerParticipantId: owner, ownerNamed: owner !== line.participantId,
+      kind: theKind, name, saidAs, stage, dueAt: due && !isNaN(due.getTime()) ? due : null, fields, sourceEntryId: line.id,
+      ownerParticipantId: owner, ownerNamed: !!named,
       sameAs: onFile?.id ?? null,
       thing: squash(String(r.thing ?? '')) || null,
       merges: onFile ? [...new Set((r.merges ?? []).filter((m) => m !== onFile.id && onRecord.some((a) => a.id === m)))] : [],

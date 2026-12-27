@@ -1,3 +1,6 @@
+import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from '../grounds/the-sessions-done';
+import { whatEachPersonSent } from '../board/did-they-say-anything';
+import { withWhoIsNotLetInMarked } from '../grounds/who-an-admin-did-not-let-in';
 import { WHAT_SAYS_SOMEBODY_JOINED } from '../grounds/invited-not-joined-yet';
 import { GroundStatus } from '@prisma/client';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
@@ -25,7 +28,7 @@ export const WHATS_NEW_SENDER = 'sendHeresWhatIsNew';
 
 const TERMINAL: GroundStatus[] = A_GROUND_NO_MESSAGE_IS_ABOUT;
 
-export interface AnExistingCheckIn { label: string; ofHowMany: number; answered: number; notYet: string[]; /** Whether it has a session still to come, which is what the follow-up is for. */ moreToCome?: boolean; /** Set only when another listed check-in has the same name: when this one was started, as the lead reads a date ("3 September"). */ startedOn?: string; groundId?: string; /** Which round the count is about. */ round?: number; /** The one count's own sentence, by name, as the board and the check-in's page say it (this-sessions-count.ts). */ says: string }
+export interface AnExistingCheckIn { label: string; ofHowMany: number; answered: number; /** How many have answers of their own in it and have not finished: the one count's `started` (D-01-R5-01). */ started?: number; notYet: string[]; /** Whether it has a session still to come, which is what the follow-up is for. */ moreToCome?: boolean; /** Set only when another listed check-in has the same name: when this one was started, as the lead reads a date ("3 September"). */ startedOn?: string; groundId?: string; /** Which round the count is about. */ round?: number; /** The one count's own sentence, by name, as the board and the check-in's page say it (this-sessions-count.ts). */ says: string }
 
 /**
  * WHETHER THIS CHECK-IN HAS A SESSION STILL TO COME. The follow-up (a person's own promise, said back to them) is sent for a session that begins after
@@ -69,7 +72,7 @@ export function theWhatIsNewWords(firstName: string | null | undefined, checkIns
   if (!follow) return null;
   /* The count, in the one count's own words (theCountSaid), the same count the body says. */
   const subject = checkIns.length === 1
-    ? `${theCountSaid(checkIns[0].answered, checkIns[0].ofHowMany) || 'Nobody has checked in yet'} on "${checkIns[0].label}", and here is what is new`
+    ? `${theCountSaid(checkIns[0].answered, checkIns[0].ofHowMany, checkIns[0].started ?? 0, checkIns[0].round ?? 1) || 'Nobody has checked in yet'} on "${checkIns[0].label}", and here is what is new`
     : `Here is where your ${aNumberInWords(checkIns.length + andMore)} check-ins stand, and what is new`;
   const lines = [
     `Hello ${firstName?.trim() || 'there'}. Here is where your check-ins stand today.`,
@@ -92,9 +95,9 @@ export async function theOpenSession(prisma: any, groundId: string, leadUserId: 
   const rows: any[] = await prisma.checkIn.findMany({
     where: { groundId },
     select: {
-      status: true, sessionNumber: true, isSetup: true, availableFrom: true, startedAt: true, completedAt: true, closedReason: true,
+      status: true, sessionNumber: true, ...THE_FIELDS_A_SESSION_IS_TOLD_BY, availableFrom: true, startedAt: true, completedAt: true, closedReason: true,
       turns: { where: { role: 'PERSON' }, take: 1, select: { id: true } },
-      participant: { select: { id: true, ...WHAT_SAYS_SOMEBODY_JOINED, userId: true, managingOnly: true, nameGiven: true, invitedAt: true, inviteTokenExpiresAt: true, user: { select: { firstName: true, lastName: true, awaitingOrgApproval: true } } } },
+      participant: { select: { id: true, ...WHAT_SAYS_SOMEBODY_JOINED, userId: true, managingOnly: true, nameGiven: true, invitedAt: true, inviteTokenExpiresAt: true, user: { select: { firstName: true, lastName: true } } } },
     },
   });
   if (!rows.length) return null;
@@ -108,11 +111,12 @@ export async function theOpenSession(prisma: any, groundId: string, leadUserId: 
     cadence: ground?.cadence ?? null, cadenceDays: ground?.cadenceDays ?? null, runsUntilEnded: ground?.runsUntilEnded ?? false, participants: everybody,
     checkIns: rows.map(({ participant, ...r }) => ({ ...r, participantId: idOf(participant) })),
   };
-  const marked = await withWhoHasNotJoinedMarked(prisma, g.participants ?? []);
+  /* Who has not joined yet, and who is not let in yet by the one reader at the door (group C third review). */
+  const marked = await withWhoIsNotLetInMarked(prisma, await withWhoHasNotJoinedMarked(prisma, g.participants ?? []), g.organizationId);
   /* The joined rule's own sessions ride on the row; the count reads every row of the session, so they are taken off here. */
   const people = marked.map(({ checkIns: _own, ...p }: any) => p);
   const { count } = theSessionAndItsCount(
-    { participants: people, checkIns: g.checkIns, scenario: g.scenario, timelineDays: g.timelineDays, cadence: g.cadence, cadenceDays: g.cadenceDays, runsUntilEnded: g.runsUntilEnded },
+    { participants: people, checkIns: g.checkIns, sent: await whatEachPersonSent(prisma, [groundId]).catch(() => null), scenario: g.scenario, timelineDays: g.timelineDays, cadence: g.cadence, cadenceDays: g.cadenceDays, runsUntilEnded: g.runsUntilEnded },
     { names: { readerUserId: leadUserId } },
   );
   if (!count.ofPeople) return null;
@@ -126,7 +130,7 @@ export async function theOpenSession(prisma: any, groundId: string, leadUserId: 
     .map((p: any) => (p?.userId === leadUserId ? 'you' : nameToCall(p)))
     .filter(aNameToList)
     .sort((a: string, b: string) => (a === 'you' ? -1 : b === 'you' ? 1 : 0));
-  return { label: '', ofHowMany: count.ofPeople, answered: count.answered, notYet, round: count.session, says: count.says };
+  return { label: '', ofHowMany: count.ofPeople, answered: count.answered, started: count.started.length, notYet, round: count.session, says: count.says };
 }
 
 /** The sweep. Returns how many were tried; the sender decides whether each may go. */

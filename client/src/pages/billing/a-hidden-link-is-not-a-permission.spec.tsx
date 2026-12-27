@@ -86,7 +86,7 @@ describe('a member who types the URL', () => {
   it('is refused the page, not just the link', async () => {
     renderBilling()
     await waitFor(() => expect(screen.getByText('Only an admin can open Plan and billing.')).toBeTruthy())
-    expect(screen.getByText(/Your role here is not an admin/)).toBeTruthy()
+    expect(screen.getByText(/You’re not an admin here\. If you need something changed, ask/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Back to your check-ins' })).toBeTruthy()
   })
 

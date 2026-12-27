@@ -9,23 +9,24 @@ import { whoseIsIt } from '../grounds/a-blocker-that-says-her-or-his';
  * on; otherwise it is said as whoever the row waits on.
  */
 const FEMIS_WAIT = handoff('d-femi', 'p-femi', 'their documents, especially the bank statements', { status: 'BLOCKING', onLabel: 'The customers', sourceCheckInId: 'c2-p-femi', createdAt: new Date('2026-09-02T16:00:00Z') });
-const RUN: Setup = { ...SALES_RUN, dependencies: [FEMIS_WAIT], report: A_RELEASED_REPORT, waitsAreReadOnTheirOwn: true };
+const RUN: Setup = { ...SALES_RUN, dependencies: [FEMIS_WAIT], report: A_RELEASED_REPORT };
+/* Changed 25 December: since 21 December the tile gives the count of the one list of waits and the board's own top line (theBlockersTileIsTheTopLine). */
 const read = async (reader: readonly [string, string]) => {
   const b = await boardAs(RUN, reader[0], reader[1]);
-  return { top: b.howItIsGoing.glance.inTheWay.oldest, tile: b.quickRead?.find((t: any) => t.label === 'Blockers')?.sub ?? null };
+  return { top: b.howItIsGoing.glance.inTheWay.oldest, tile: b.quickRead?.find((t: any) => t.label === 'Blockers')?.says ?? null };
 };
 
 describe('Femi\'s wait on the customers, as each reader of the sales board reads it', () => {
   it('Bisi, who runs it, reads the customers\' documents, and no colleague\'s', async () => {
     const r = await read(BISI);
     expect(r.top).toBe("the customers' documents, especially the bank statements");
-    expect(r.tile).toBe("Work is held up by the customers' documents, especially the bank statements.");
+    expect(r.tile).toContain("waiting for the customers' documents, especially the bank statements since 2 September.");
   });
 
   it('Femi, whose wait it is, reads the same', async () => {
     const r = await read(FEMI);
     expect(r.top).toBe("the customers' documents, especially the bank statements");
-    expect(r.tile).toBe("Work is held up by the customers' documents, especially the bank statements.");
+    expect(r.tile).toContain("waiting for the customers' documents, especially the bank statements since 2 September.");
   });
 
   it('Juma, an admin who only reads, reads the same at the top', async () => {

@@ -111,8 +111,15 @@ describe('the record\'s lines carry whom they are about, and every reader of col
     expect(mayReadTheLine(row, thePerson(REMY))).toBe(true);
     expect(mayReadTheLine(row, thePerson(STELLA))).toBe(true);
     expect(mayReadTheLine(row, THE_LEAD)).toBe(true);
-    expect(theLinesThisReaderMayRead(thePerson(RITA), 'EVERYBODY')).toEqual({ NOT: [{ standing: { not: null, equals: 'cannot be true' } }, { aboutParticipantId: { not: null, notIn: [RITA] }, participantId: { not: RITA } }] });
-    expect(theLinesThisReaderMayRead(THE_LEAD, 'THEIR_OWN')).toEqual({});
+    /* CHANGED 21 DECEMBER 2026 (fix plan 14, T5): the one rule also leaves out a line its person later replaced, for every reader, the lead
+       included, so each clause now carries `replacedAt: null`. Who may read a line about somebody is unchanged. */
+    expect(theLinesThisReaderMayRead(thePerson(RITA), 'EVERYBODY')).toEqual({ replacedAt: null, NOT: [{ standing: { not: null, equals: 'cannot be true' } }, { aboutParticipantId: { not: null, notIn: [RITA] }, participantId: { not: RITA } }] });
+    expect(theLinesThisReaderMayRead(THE_LEAD, 'THEIR_OWN')).toEqual({ replacedAt: null });
+  });
+  it('a line its person later replaced is read by nobody as now, the lead included, and stays on the record (fix plan 14, T5)', () => {
+    const replaced = { participantId: STELLA, aboutParticipantId: null, text: 'I called Naivas on Friday.', replacedAt: new Date('2027-01-16T05:08:00Z') };
+    for (const reader of [THE_LEAD, EVERYBODY, thePerson(STELLA), thePerson(RITA)]) expect(mayReadTheLine(replaced, reader)).toBe(false);
+    expect(mayReadTheLine({ ...replaced, replacedAt: null }, thePerson(RITA))).toBe(true);
   });
 });
 

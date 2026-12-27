@@ -18,18 +18,19 @@ const PEOPLE = [
   person('p-joseph', 'u-joseph', 'Joseph', 'Kariuki'),
 ];
 const at = (s: string) => new Date(s);
-const line = (id: string, participantId: string, type: string, text: string, n: number, createdAt: string) => ({
-  id, participantId, type, text, checkInId: `c${n}-${participantId}`, recallBased: true, createdAt: at(createdAt), disputedAt: null,
+/* `saidWordForWord` as the record sets it: true where the line is found whole in what they typed (the board quotes by it, D-20-R25-01). */
+const line = (id: string, participantId: string, type: string, text: string, n: number, createdAt: string, saidWordForWord = true) => ({
+  id, participantId, type, text, checkInId: `c${n}-${participantId}`, recallBased: true, createdAt: at(createdAt), disputedAt: null, saidWordForWord,
 });
 const MERCY_AT = '2026-10-14T11:07:55Z';
 const JOSEPH_AT = '2026-10-14T11:09:48Z';
 const KEVIN_AT = '2026-10-14T11:03:26Z';
 const LINES = [
   line('m-pay', 'p-mercy', 'COMMITMENT', "Delivery is set for Friday, and they'll pay then.", 3, MERCY_AT),
-  line('m-call', 'p-mercy', 'COMMITMENT', "I'll call Joseph again on Thursday morning.", 3, MERCY_AT),
-  line('m-gf', 'p-mercy', 'PROGRESS', "For Greenfield, we got the order signed yesterday for 25 units. It's actually KES 125,000.", 3, MERCY_AT),
+  line('m-call', 'p-mercy', 'COMMITMENT', "I'll call Joseph again on Thursday morning.", 3, MERCY_AT, false),
+  line('m-gf', 'p-mercy', 'PROGRESS', "For Greenfield, we got the order signed yesterday for 25 units. It's actually KES 125,000.", 3, MERCY_AT, false),
   line('j-call', 'p-joseph', 'COMMITMENT', "I'll ask Grace first about the price, then I'll call him back.", 3, JOSEPH_AT),
-  line('j-juja', 'p-joseph', 'SUCCESS_DEFINITION', "Mr Kariuki wants five units if they're KES 4,500 each.", 3, JOSEPH_AT),
+  line('j-juja', 'p-joseph', 'SUCCESS_DEFINITION', "Mr Kariuki wants five units if they're KES 4,500 each.", 3, JOSEPH_AT, false),
   line('k-mon', 'p-kevin', 'COMMITMENT', "I'll follow up with him on Monday.", 3, KEVIN_AT),
 ];
 const T = (n: string, role: 'AI' | 'PERSON', content: string) => ({ checkInId: `c3-${n}`, role, content });
@@ -78,12 +79,15 @@ const willDo = (b: any, who: string, session: number): string | null => {
 describe('with Release 1\'s sales board on, as Grace reads her team report', () => {
   it('says who "him" is where the check-in names him, keeps Kevin\'s own words in quotation marks, and Greenfield\'s promise is not Mercy\'s', async () => {
     const b = await boardAs(run(), 'u-grace', 'MEMBER');
-    expect(willDo(b, 'Mercy Wairimu', 3)).toBe("I'll call Joseph again on Thursday morning. I'll follow up again on Thursday if they're not there.");
+    /* Changed on 25 December (D-20-R25-01): Mercy's line is the record's own words, which already name Joseph, said plainly. It was the
+       sentences of hers it was matched to, picked out of everything she typed, with "him" named. */
+    expect(willDo(b, 'Mercy Wairimu', 3)).toBe("I'll call Joseph again on Thursday morning.");
     expect(willDo(b, 'Joseph Kariuki', 3)).toBe("I'll ask Grace first about the price, then I'll call Mr Kariuki back.");
     expect(willDo(b, 'Kevin Omondi', 3)).toBe('"I\'ll follow up with him on Monday."');
     /* Their own words in the marks are never changed, and the helper is never served. */
     const mercy = (b.whoOwnsWhat ?? []).find((w: any) => w.name === 'Mercy Wairimu');
-    expect(mercy.items.find((i: any) => i.withTheName).text).toBe('Mercy Wairimu said, "I\'ll call him again on Thursday morning. I\'ll follow up again on Thursday if they\'re not there."');
+    const joseph = (b.whoOwnsWhat ?? []).find((w: any) => w.name === 'Joseph Kariuki');
+    expect(joseph.items.find((i: any) => i.withTheName).text).toBe('Joseph Kariuki said, "I\'ll ask Grace first about the price, then I\'ll call him back."');
     expect(JSON.stringify(b.whoOwnsWhat)).not.toMatch(/theNameForHim|wordsWithHim/);
     /* "Delivery is set for Friday, and they'll pay then." is what happened, never one of Mercy's commitments. */
     const pay = mercy.items.find((i: any) => /pay then/.test(i.text));
@@ -93,7 +97,7 @@ describe('with Release 1\'s sales board on, as Grace reads her team report', () 
 
   it('Mercy reads her own "Will do" with Joseph named', async () => {
     const b = await boardAs(run(), 'u-mercy', 'MEMBER');
-    expect(willDo(b, 'You', 3)).toBe("I'll call Joseph again on Thursday morning. I'll follow up again on Thursday if they're not there.");
+    expect(willDo(b, 'You', 3)).toBe("I'll call Joseph again on Thursday morning.");
   });
 });
 

@@ -1,4 +1,4 @@
-import { theirOwnFirstNameAsYour, withoutTheSetupAnswers } from './what-a-participant-is-told-about-this';
+import { theirOwnFirstNameAsYour, withoutTheSetupAnswers, withoutAPromiseOfWhoSees } from './what-a-participant-is-told-about-this';
 
 /**
  * WHAT SOMEBODY WHO DOES NOT RUN A CHECK-IN READS ABOUT WHAT IT IS FOR (U.7 third review).
@@ -28,8 +28,9 @@ export function whatSomeoneWhoDoesNotRunItReads(
   reader?: { firstName?: string | null; lastName?: string | null } | null,
 ): string | null {
   /* On a team update the lead's one line IS the question the team is sent, so it is theirs to read, but never the lead's setup answers after it. */
-  if (g.scenario === 'TEAM_UPDATES') return (g.toldToParticipants ?? '').trim() || unlessItIsAboutTheReader(withoutTheSetupAnswers(g.brief), reader);
-  return (g.toldToParticipants ?? '').trim() || null;
+  const told = withoutAPromiseOfWhoSees(g.toldToParticipants);
+  if (g.scenario === 'TEAM_UPDATES') return told || unlessItIsAboutTheReader(withoutTheSetupAnswers(g.brief), reader);
+  return told || null;
 }
 
 /**

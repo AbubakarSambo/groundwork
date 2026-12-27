@@ -1,4 +1,5 @@
 import { thePromisesOf, thePromisesCounted, whatHappenedToThePromises } from '../grounds/the-promises-counted-once';
+import { aFilingIsProof, theDocumentsProvedLinesRestOn } from '../board/the-proof-on-each-item';
 /**
  * RELEASE 7: EACH PERSON'S RUNNING RECORD, ON THEIR YOU BOARD (docs/release-plan.md, Release 7: "commitment → action → evidence →
  * learning → adaptation → outcome. It builds up from every check-in they're in, across all scenarios").
@@ -20,6 +21,8 @@ export interface ACommitmentOnRecord {
   madeOn: string;
   /** False where the lead asked for it rather than the person saying it: not theirs to count. */
   explicit?: boolean | null;
+  /** The first name of somebody else whose words settled it, from the promise (settledByParticipantId); null where it was their own. */
+  settledByWho?: string | null;
 }
 export interface ProofOnRecord { itemName: string; countsAsProof: boolean; on: string }
 export interface AGoalChange { name: string; outcome: 'continued' | 'changed' | 'stopped'; newName: string | null; on: string; byThem: boolean }
@@ -64,7 +67,7 @@ export function theRunningRecord(commitments: ACommitmentOnRecord[], proof: Proo
       : s === 'NOT_DONE' ? `Not done${c.settledOn ? `, marked on ${dayAndMonth(c.settledOn)}` : ''}.`
         : s === 'DROPPED' ? 'Dropped.' : 'Still open.';
     const backed = proof.find((p) => p.countsAsProof && touches(c.text, p.itemName));
-    const shows = backed ? `A document backs it, added on ${dayAndMonth(backed.on)}.` : s === 'DONE' ? 'Your word only, no document yet.' : 'Nothing to show yet.';
+    const shows = backed ? `A document backs it, added on ${dayAndMonth(backed.on)}.` : s === 'DONE' ? (c.settledByWho ? `${c.settledByWho}'s word, no document yet.` : 'Your word only, no document yet.') : 'Nothing to show yet.';
     return {
       id: c.id,
       title: cap(clean(c.text)),
@@ -119,12 +122,18 @@ export async function theRunningRecordFrom(prisma: any, ids: string[], label: Ma
   if (!ids.length) return theRunningRecord([], [], []);
   const [promises, proof, versions] = await Promise.all([
     thePromisesOf(prisma, ids, (g) => label.get(g) ?? 'a check-in'),
-    Promise.resolve(prisma.itemEvidence?.findMany?.({ where: { participantId: { in: ids } }, select: { itemName: true, countsAsProof: true, createdAt: true } })).catch(() => []),
+    Promise.resolve(prisma.itemEvidence?.findMany?.({ where: { participantId: { in: ids } }, select: { itemName: true, documentId: true, countsAs: true, createdAt: true } })).catch(() => []),
     Promise.resolve(prisma.goalVersion?.findMany?.({ where: { ownerParticipantId: { in: ids } }, select: { name: true, outcome: true, newName: true, decidedBy: true, decidedAt: true } })).catch(() => []),
   ]);
+  /* Whether each counts as proof, from the one owner of proof (the-proof-on-each-item.ts). */
+  const provedDocuments = await theDocumentsProvedLinesRestOn(prisma, { participantIds: ids });
+  /* Whose words settled each, where they were somebody else's (D-02-R29-04: Achieng's correction read "Your word only" to Wairimu). */
+  const others = [...new Set(promises.map((c) => c.settledByParticipantId).filter((p): p is string => !!p && !ids.includes(p)))];
+  const settlers = others.length ? ((await Promise.resolve(prisma.groundParticipant?.findMany?.({ where: { id: { in: others } }, select: { id: true, nameGiven: true, user: { select: { firstName: true } } } })).catch(() => [])) ?? []) as any[] : [];
+  const firstNameOf = new Map(settlers.map((p) => [p.id, String(p.user?.firstName ?? p.nameGiven ?? '').trim().split(/\s+/)[0] || null]));
   return theRunningRecord(
-    promises.filter((c) => label.has(c.groundId)).map((c) => ({ id: c.id, text: c.text, status: c.status, checkIn: label.get(c.groundId)!, session: null, settledOn: day(c.settledAt), madeOn: day(c.createdAt) ?? day(c.t)!, explicit: c.explicit })),
-    ((proof as any[]) ?? []).map((x) => ({ itemName: String(x.itemName ?? ''), countsAsProof: x.countsAsProof === true, on: day(x.createdAt)! })),
+    promises.filter((c) => label.has(c.groundId)).map((c) => ({ id: c.id, text: c.text, status: c.status, checkIn: label.get(c.groundId)!, session: null, settledOn: day(c.settledAt), madeOn: day(c.createdAt) ?? day(c.t)!, explicit: c.explicit, settledByWho: c.settledByParticipantId ? firstNameOf.get(c.settledByParticipantId) ?? null : null })),
+    ((proof as any[]) ?? []).map((x) => ({ itemName: String(x.itemName ?? ''), countsAsProof: aFilingIsProof(x, provedDocuments), on: day(x.createdAt)! })),
     ((versions as any[]) ?? []).map((v) => ({ name: v.name, outcome: v.outcome === 'stopped' ? 'stopped' : v.outcome === 'continued' ? 'continued' : 'changed', newName: v.newName ?? null, on: day(v.decidedAt)!, byThem: v.decidedBy === 'person' })),
   );
 }

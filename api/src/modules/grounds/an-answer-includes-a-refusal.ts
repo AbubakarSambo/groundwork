@@ -20,6 +20,24 @@ import { CLOSED_BY_THE_CLOCK } from '../../common/closed-by-the-clock';
  */
 export const AN_ANSWER: CheckInStatus[] = [CheckInStatus.COMPLETED, CheckInStatus.DECLINED];
 
+/**
+ * A SESSION FINISHED ONCE STAYS ANSWERED WHEN THEY ADD TO IT. Adding something between check-ins opens their finished session again
+ * (aFinishedSessionTakesWords) so the words are read like any answer, and it was then counted as not answered: the board said "Check in
+ * first" to somebody who had (gap list, 12 December). Finished once is `completedAt`, which adding never clears.
+ */
+export const anAnswerWhere = { OR: [{ status: { in: AN_ANSWER } }, { status: CheckInStatus.IN_PROGRESS, completedAt: { not: null } }] };
+export const isAnAnswer = (c: { status: string; completedAt?: Date | string | null }): boolean =>
+  (AN_ANSWER as string[]).includes(c.status) || (c.status === CheckInStatus.IN_PROGRESS && !!c.completedAt);
+
+/**
+ * AN ACCOUNT GIVEN: an answer that is not a decline and not a session the clock closed with nothing said. The one rule for "they checked
+ * in" over a row, read by the round's count (who said no), a person's own check-ins done, Ask and the weekly report. Peter Langat's session,
+ * finished and then opened again for his emailed checklists, is IN_PROGRESS with completedAt: the round and the board counted him as
+ * checked in, the report as declined and Ask as "not finished yet", each from its own reading of the status (D-12-R14-03).
+ */
+export const isAnAccountGiven = (c: { status: string; completedAt?: Date | string | null; closedReason?: string | null; turns?: unknown[] | null; personTurns?: number | null; sentInItsWindowAt?: Date | string | null }): boolean =>
+  isAnAnswer(c) && c.status !== CheckInStatus.DECLINED && !wasAQuietClose(c);
+
 /** What a shared report is built from. A round of refusals has answered, and has nothing to report. */
 export const AT_LEAST_ONE_ACCOUNT = 1;
 
@@ -37,8 +55,17 @@ export const AT_LEAST_ONE_ACCOUNT = 1;
  */
 export const aQuietCloseWhere = { closedReason: CLOSED_BY_THE_CLOCK, turns: { none: { role: 'PERSON' as any } } };
 
-/** Prisma: everything except a session the clock closed with nothing said. Add it under `AND`. A null reason is kept explicitly, since `not` drops nulls. */
+/**
+ * Prisma: a check-in made. Everything except a session the clock closed with nothing said, and never the lead's set-up row. Add it under
+ * `AND`. A null reason is kept explicitly, since `not` drops nulls.
+ *
+ * THE SET-UP IS NOT A CHECK-IN MADE (20-day run, D-17-R1-01). Lilian runs "S12 Mto Mawe pump" and never answers it. Her set-up row is kept
+ * done, as the place her set-up is held, and every count that read COMPLETED counted it: her weekly report said "You checked in this week,
+ * and nothing you said is on the record yet." A lead who only runs a check-in is never counted as having answered it, on any page or report
+ * that reads this filter.
+ */
 export const NOT_A_QUIET_CLOSE = {
+  isSetup: false,
   OR: [
     { closedReason: null },
     { closedReason: { not: CLOSED_BY_THE_CLOCK } },

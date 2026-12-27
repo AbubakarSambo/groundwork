@@ -44,21 +44,31 @@ describe('an admin with another organisation open still lets the people she invi
     const participant = { id: 'p1', groundId: 'g1', userId: null, inviteToken: 'tok', awaitingSeat: false, nameGiven: null, ...kevin };
     const created: any[] = [];
     const prisma: any = {
-      groundParticipant: { findUnique: jest.fn(async () => participant), findFirst: jest.fn(async () => participant), update: jest.fn(async (a: any) => a) },
+      groundParticipant: { findUnique: jest.fn(async () => participant), findFirst: jest.fn(async () => participant), update: jest.fn(async (a: any) => a), updateMany: jest.fn(async () => ({ count: 0 })) },
       ground: { findUnique: jest.fn(async () => ({ id: 'g1', ...ground })) },
       user: {
         findUnique: jest.fn(async ({ where }: any) => (where.id ? users[where.id] ?? null : null)),
         create: jest.fn(async (a: any) => { created.push(a.data); return { id: 'u-kevin', firstName: 'Kevin', lastName: 'Omondi', role: 'MEMBER', ...a.data }; }),
         update: jest.fn(async () => ({})),
+        count: jest.fn(async () => 0),
       },
-      organizationMembership: { findUnique: db.organizationMembership.findUnique, upsert: jest.fn(async () => ({})) },
-      membershipRequest: { upsert: jest.fn(async () => ({})), create: jest.fn(async () => ({})), findFirst: jest.fn(async () => null) },
+      organizationMembership: { findUnique: db.organizationMembership.findUnique, upsert: jest.fn(async () => ({})), updateMany: jest.fn(async () => ({ count: 1 })) },
+      membershipRequest: { upsert: jest.fn(async () => ({})), create: jest.fn(async () => ({})), findFirst: jest.fn(async () => null), updateMany: jest.fn(async () => ({ count: 0 })) },
       checkIn: { findFirst: jest.fn(async () => ({ id: 'ci1' })), findMany: jest.fn(async () => []) },
       emailVerificationToken: { create: jest.fn(async () => ({})) },
       $transaction: jest.fn(async (fn: any) => fn(prisma)),
+      /* The organisation's lock a placement takes (theirPlaceHereOnceAdded): nothing to wait for here. */
+      $executeRaw: jest.fn(async () => 1),
     };
-    const svc = new ParticipantsService(prisma, { sign: () => 'jwt' } as any, { sendAddPasswordEmail: async () => undefined, sendMagicLinkEmail: async () => undefined } as any, { userShapeFor: jest.fn(async (id: string) => ({ id })) } as any);
+    const svc = new ParticipantsService(prisma, { sign: () => 'jwt' } as any, { sendAddPasswordEmail: async () => undefined, sendMagicLinkEmail: async () => undefined } as any, { userShapeFor: jest.fn(async (id: string) => ({ id })) } as any,
+      /* What the plan includes, for the seat an admin's yes gives (third review, item 4): no limit here. */
+      { theSeatsThePlanIncludes: jest.fn(async () => null) } as any);
     await svc.accept('tok').catch(() => undefined);
-    expect(created[0]?.awaitingOrgApproval).toBe(false);
+    /* Updated 15 December 2026 (group C second review): accepting places the person through the one owner of a place, which writes no
+       account-wide flag; letting in is the membership's seat, and waiting is a held membership with a request for an admin's yes. */
+    /* Updated again 15 December 2026 (group C third review): a new person's place is made in the same create as their sign-in. */
+    expect(created.length).toBe(1);
+    expect(created[0].memberships.create).toEqual(expect.objectContaining({ heldForASeat: false }));
+    expect(prisma.membershipRequest.upsert).not.toHaveBeenCalled();
   });
 });

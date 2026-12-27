@@ -234,7 +234,12 @@ export function sayThePlan(plan: ThePlan, turns: ATurnInSession[], forTheOpener:
    * answer in other words read as not given, and Amani was asked "What specific progress have you made on that main piece?" straight after
    * "yes I have the signed order form from Mama Njeri", and who and by when straight after she had named Baraka, operations and Friday.
    */
-  if (!forTheOpener) lines.push('Before you ask any planned question, read what they have said in this session: if it already answers it, in any words, it is answered. Never ask for what they have just told you; ask the next thing it leaves open.');
+  /*
+   * AND WHAT THEY CONFIRMED IS SAID TOO (the 21 December demo run, F1.10). Tunde said "Yes, the rest is right" to read-backs of two letters
+   * that each gave the day a reply is due, and was asked the plan's "For the most urgent one, by what date does the answer have to come?":
+   * this line counted only his own words. It now reads the same record the block on where the work stands reads.
+   */
+  if (!forTheOpener) lines.push('Before you ask any planned question, read what this session and the record already hold: what they have said, and what you read back to them from a file, a photo or a voice note that they confirmed. If that already answers it, in any words, it is answered. Never ask for what they have told you or confirmed; ask the next thing it leaves open.');
   if (plan.watchFor.length) lines.push('WATCH FOR, WITH THIS PERSON:', ...plan.watchFor.map((w) => `  - ${w.pattern}${w.ifSeen ? ` -> ${w.ifSeen}` : ''}`));
   if (plan.coachingPath) lines.push(`COACHING PATH: noticed ${plan.coachingPath.noticed}. Toward: ${plan.coachingPath.toward}. This session's move: ${plan.coachingPath.move}`);
   lines.push(`DONE WHEN: ${plan.doneWhen}`);

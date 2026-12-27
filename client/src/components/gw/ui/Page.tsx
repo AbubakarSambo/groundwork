@@ -1,5 +1,8 @@
 import React, { createContext, useContext } from 'react'
 import { Link } from 'react-router-dom'
+import { useWhereTheReaderIs } from '@/lib/where-the-reader-is'
+import { InTabs } from './InTabs'
+import { howThisPageIsTabbed } from './how-each-page-is-tabbed'
 import { InTheDesignSystem } from './the-design-system'
 import './gw-ui.css'
 
@@ -19,7 +22,7 @@ import './gw-ui.css'
 /** Whether this page sits inside another page's frame (a check-in's tab inside the check-in's own page). */
 const InsideAPage = createContext(false)
 
-export function Page({ narrow, title, crumbs, lede, action, side, children }: {
+export function Page({ narrow, title, crumbs, lede, action, side, measured, children }: {
   narrow?: boolean
   /** The page's name. Giving it makes this a rebuilt page. */
   title?: string
@@ -31,11 +34,19 @@ export function Page({ narrow, title, crumbs, lede, action, side, children }: {
   action?: React.ReactNode
   /** A side column, a third of the width, under the main column on a phone. */
   side?: React.ReactNode
+  /**
+   * The main column at the prototype's reading width, two thirds of the page, even with no side column. Today's titles ran to 150
+   * characters a line across the full width. That was the 21 December demo run.
+   */
+  measured?: boolean
   children: React.ReactNode
 }) {
   const nested = useContext(InsideAPage)
+  const at = useWhereTheReaderIs()
+  const how = howThisPageIsTabbed(at.pathname, new URLSearchParams(at.search).get('tab'))
+  if (how) children = <InTabs how={how}>{children}</InTabs>
   if (title !== undefined) {
-    const body = <div className="ds-page-body">{children}</div>
+    const body = <div className={measured && !side ? 'ds-page-body ds-measure' : 'ds-page-body'}>{children}</div>
     /*
      * A TAB INSIDE A CHECK-IN'S PAGE (My work): the check-in's page already has the frame, its padding and its one h1, so a
      * rebuilt tab inside it adds no second padding, and its title is the h2 under that h1.
@@ -53,7 +64,8 @@ export function Page({ narrow, title, crumbs, lede, action, side, children }: {
                     {crumbs.map((c, i) => <React.Fragment key={c.label + i}>{i > 0 && ' / '}{c.to ? <Link to={c.to}>{c.label}</Link> : c.label}</React.Fragment>)}
                   </nav>
                 )}
-                <Title className="ds-text-title">{title}</Title>
+                {/* Inside a check-in's page the tab's title is a section heading under the page's one serif title, never a second one. */}
+                <Title className={nested ? 'ds-text-section' : 'ds-text-title'}>{title}</Title>
                 {lede && <p className="ds-text-body ds-page-lede">{lede}</p>}
               </div>
               {action}

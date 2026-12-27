@@ -8,7 +8,7 @@ import { aNumberInWords } from '../engagement/a-number-in-words';
 import { A_GROUND_NO_MESSAGE_IS_ABOUT } from './a-ground-that-has-ended';
 import { theConfirmedWaits } from './a-wait-is-the-speakers-account';
 import { whoHasNotJoinedYet } from './invited-not-joined-yet';
-import { isNotLetInYet } from './who-an-admin-did-not-let-in';
+import { isNotLetInYet, withWhoIsNotLetInMarked } from './who-an-admin-did-not-let-in';
 import { aQuietSessionOnADayTheyCheckedIn, theyAnsweredIn } from '../board/a-day-they-checked-in';
 import { withWhatTheySent, whatEachPersonSent } from '../board/did-they-say-anything';
 import { THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
@@ -16,6 +16,7 @@ import { theSessionClock } from '../board/one-count-for-the-sessions';
 import { whenTheseOrganisationsPaused, thePausesThatAreOver } from '../billing/the-trial-grace';
 import { whoHoldsTheClock, thePlannedSessionsOf } from './this-sessions-count';
 import { aRoundCouldHaveBeenAnswered, whenACheckInBegan } from './a-round-that-could-be-answered';
+import { theOpenWaits } from '../account/a-wait-is-open';
 
 /**
  * REPEATEDLY MISSING CHECK-INS (decision 136, change 8).
@@ -211,11 +212,11 @@ export interface SomebodyWhoMissed {
  */
 export async function whoHasMissedCheckIns(prisma: any, groundIds: string[], now: Date = new Date()): Promise<SomebodyWhoMissed[]> {
   if (!groundIds.length || !prisma?.groundParticipant?.findMany) return [];
-  const people: any[] = await prisma.groundParticipant.findMany({
+  let people: any[] = await prisma.groundParticipant.findMany({
     where: { groundId: { in: groundIds }, leftAt: null },
     select: {
       id: true, groundId: true, userId: true, partyType: true, managingOnly: true, nameGiven: true, cameThroughTheLink: true, joinedAt: true,
-      user: { select: { firstName: true, lastName: true, awaitingOrgApproval: true } },
+      user: { select: { firstName: true, lastName: true } },
       /* Whether it opens each working day: a quiet session on a day they answered another is then no miss (board/a-day-they-checked-in.ts). */
       ground: { select: { organizationId: true, cadence: true, cadenceDays: true, timelineDays: true, runsUntilEnded: true } },
       checkIns: {
@@ -227,6 +228,8 @@ export async function whoHasMissedCheckIns(prisma: any, groundIds: string[], now
     },
   }).catch(() => []);
   const notJoined = await whoHasNotJoinedYet(prisma, people);
+  /* Who is not let in yet, by the one reader at the door, each against their own check-in's organisation (group C third review). */
+  people = await withWhoIsNotLetInMarked(prisma, people);
   const theirs = people.filter((p) => !checksInOnlyWhenTheyChoose(p) && !notJoined.has(p.id) && !isNotLetInYet(p));
   if (!theirs.length) return [];
   const leave = await leaveOfThePeopleOn(prisma, [...new Set(theirs.map((p) => p.groundId as string))]).catch(() => new Map<string, Stretch[]>());
@@ -277,11 +280,11 @@ export function theMissesJustBefore(rows: ASessionOfTheirs[], leave: Stretch[] =
 export async function whoMissedTheCheckInsJustBefore(prisma: any, groundId: string, now: Date = new Date()): Promise<Map<string, number[]>> {
   const out = new Map<string, number[]>();
   if (!prisma?.groundParticipant?.findMany) return out;
-  const people: any[] = await prisma.groundParticipant.findMany({
+  let people: any[] = await prisma.groundParticipant.findMany({
     where: { groundId, leftAt: null },
     select: {
       id: true, groundId: true, userId: true, partyType: true, managingOnly: true, cameThroughTheLink: true, joinedAt: true,
-      user: { select: { awaitingOrgApproval: true } },
+      user: { select: { id: true } },
       ground: { select: { organizationId: true, cadence: true, cadenceDays: true, timelineDays: true, runsUntilEnded: true } },
       checkIns: {
         select: {
@@ -292,6 +295,8 @@ export async function whoMissedTheCheckInsJustBefore(prisma: any, groundId: stri
     },
   }).catch(() => []);
   const notJoined = await whoHasNotJoinedYet(prisma, people ?? []);
+  /* Who is not let in yet, by the one reader at the door (group C third review). */
+  people = await withWhoIsNotLetInMarked(prisma, people ?? []);
   const theirs = (people ?? []).filter((p) => !checksInOnlyWhenTheyChoose(p) && !notJoined.has(p.id) && !isNotLetInYet(p));
   if (!theirs.length) return out;
   const leave = await leaveOfThePeopleOn(prisma, [groundId]).catch(() => new Map<string, Stretch[]>());
@@ -425,7 +430,7 @@ async function theLeadsName(prisma: any, groundId: string): Promise<string | nul
 /** Whether somebody is waiting on them on this check-in, counting only waits that are confirmed (change 4). */
 async function somebodyWaitsOn(prisma: any, participantId: string): Promise<boolean> {
   const waits: any[] = await prisma.groundDependency?.findMany?.({
-    where: { onParticipantId: participantId, status: { not: 'CLEARED' } },
+    where: theOpenWaits({ onParticipantId: participantId }),
     select: { id: true, groundId: true, onParticipantId: true, what: true, status: true, triedSaid: true },
   }).catch(() => []) ?? [];
   if (!waits.length) return false;

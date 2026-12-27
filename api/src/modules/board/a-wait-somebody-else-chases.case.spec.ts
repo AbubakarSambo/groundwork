@@ -23,10 +23,10 @@ const THE_OTHERS = [
 ];
 const record = (othersChase: string[]): any => ({
   reader: 'self', person: { participantId: 'p-njeri', name: 'Njeri Wambui', firstName: 'Njeri' }, leadFirst: 'Wanjiru', kindOfWork: null,
-  items: [], commitments: [], waitsOnThem: [], raised: NJERIS_WAITS, othersChase, credits: [], checkIns: [{ id: 'c1', sessionNumber: 1, status: 'COMPLETED', availableFrom: at('2026-10-12T05:00:00Z'), createdAt: at('2026-10-12T05:00:00Z'), completedAt: at('2026-10-12T07:04:00Z'), specificityLevel: null }],
+  items: [], commitments: [], waitsOnThem: [], raised: NJERIS_WAITS, othersChase, credits: [], beingRead: new Set<string>(), checkIns: [{ id: 'c1', sessionNumber: 1, status: 'COMPLETED', availableFrom: at('2026-10-12T05:00:00Z'), createdAt: at('2026-10-12T05:00:00Z'), completedAt: at('2026-10-12T07:04:00Z'), specificityLevel: null }],
   ownLines: [], patterns: [], teamCoaching: [], helpWith: null, target: null, now: at('2026-10-12T18:30:00Z'), timeZone: 'Africa/Nairobi',
 });
-const blockers = (page: any) => page.performing.behaviours.find((b: any) => b.name === 'Handling blockers');
+const blockers = (page: any) => page.performing.behaviours.find((b: any) => b.name === 'Getting unstuck');
 
 describe("Njeri's own My work, on Monday 12 October", () => {
   it('does not count the waits Aisha and Brian chase, so it does not tell her to try one thing first', () => {

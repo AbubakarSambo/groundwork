@@ -30,5 +30,5 @@ export function closingSoonestFirst<T extends { dueAt?: Date | string | null }>(
 
 /** Said after one finishes, when another is still open. */
 export function theNextOne(next: { label: string }): string {
-  return `You also have ${named(next.label)} open. Reply START when you are ready to begin it.`;
+  return `You also have ${named(next.label)} open. Reply here whenever you are ready, and what you write is your first answer.`;
 }

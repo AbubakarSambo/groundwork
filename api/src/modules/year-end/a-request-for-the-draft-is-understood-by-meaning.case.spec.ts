@@ -110,7 +110,7 @@ describe('asking for a draft that does not exist yet (Ebele round 3)', () => {
     (w.prisma as any).persistentJob = { findFirst: async ({ where }: any) => (where.principalUserId === 'u-ebele' && where.kind === 'annual_report' ? { id: 'job-1' } : null) };
     const said = await handleTheDraftWords(w.prisma, w.ports, { organizationId: w.ORG, userId: 'u-ebele', message: 'add March to the report', channel: 'whatsapp', now: NOW });
     console.log(`SHE SAYS "add March to the report" AND READS\n${said}`);
-    expect(said).toBe('There is no draft yet, so there is nothing to change. I make the first one when there is something on the record to put in it, and I will email it as soon as it is ready. Tell me then what to change.');
+    expect(said).toBe('There is no draft yet, so there is nothing to change. I will make the first one when there is something on the record to put in it. I will email it to you as soon as it is ready. Tell me then what to change.');
   });
 });
 

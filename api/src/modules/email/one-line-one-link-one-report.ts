@@ -41,6 +41,8 @@ export function whatTheTeamGets(opts: {
   by: string | null;
   /** Said plainly rather than hidden - see BEING STRAIGHT ABOUT A TRIAL below. */
   aTrial?: boolean;
+  /** How often and for how long, in the invitation page's sentence (D-104). It says how long a check-in takes, so it replaces that line. */
+  schedule?: string | null;
 }): { subject: string; lines: string[] } {
   const by = opts.by?.trim();
   /*
@@ -64,10 +66,10 @@ export function whatTheTeamGets(opts: {
        * "Takes two minutes" was never true of a conversation that asks five or six questions -
        * measured across a hundred real ones, the median was six answers. Hafsah, 23 September 2026:
        * "should we tell people it takes 5mins and not 2?" And the reason to spend them is what
-       * arrives at the end, which this never mentioned.
+       * arrives at the end, which this never mentioned. What comes back is said once, at the foot of the mail, where the person who asked
+       * and the report everybody receives are said together (D-134).
        */
-      by ? `It takes ${ABOUT_HOW_LONG}. Reply by ${by}.` : `It takes ${ABOUT_HOW_LONG}.`,
-      'You will get the consolidated report at the end.',
+      `${opts.schedule?.trim() || `It takes ${ABOUT_HOW_LONG}.`}${by ? ` Reply by ${by}.` : ''}`,
       ...(trial ? [trial] : []),
     ],
   };
@@ -79,7 +81,7 @@ export function whatTheTeamGets(opts: {
  * meeting". Whoever runs it reads who answered, by name where she may read their names (Msingi round 8, U4). A person who was asked reads
  * that their answers are in the report and how many people answered, never their own name said about them and never the lead's line.
  */
-export function whatTheLeadGets(opts: { theOneLine: string; whoAnswered: readonly (string | null)[]; runsIt?: boolean }): {
+export function whatTheLeadGets(opts: { theOneLine: string; whoAnswered: readonly (string | null)[]; runsIt?: boolean; label?: string | null }): {
   subject: string;
   lines: string[];
 } {
@@ -88,7 +90,9 @@ export function whatTheLeadGets(opts: { theOneLine: string; whoAnswered: readonl
   const who = named.length < 2 ? named.join('') : `${named.slice(0, -1).join(', ')} and ${named[named.length - 1]}`;
   const one = opts.whoAnswered.length === 1;
   return {
-    subject: 'Your team has all checked in',
+    /* Which check-in, in the subject (the 21 December demo run, F2.6 and F5.E5): Fatima runs two daily check-ins and read four mails all
+       called "Your team has all checked in", one for each round of each, that looked like the same mail sent again. */
+    subject: opts.label?.trim() ? `Your team has all checked in on "${opts.label.trim()}"` : 'Your team has all checked in',
     lines: [
       `${who.charAt(0).toUpperCase()}${who.slice(1)} ${one ? 'has' : 'have'} answered. Here is one report.`,
       opts.theOneLine.trim(),

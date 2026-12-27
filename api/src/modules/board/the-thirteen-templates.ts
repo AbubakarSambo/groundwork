@@ -1,3 +1,4 @@
+import { A_NUMBER } from '../../common/a-number-as-written';
 /**
  * THE THIRTEEN TEMPLATES (release plan, Release 4: "The 13 templates attachable to any team, each bringing its rows,
  * stages, proof, stall rule and targets"). Copied from the prototype's template library (#/templates, SEED.TPL), word for
@@ -1269,7 +1270,7 @@ export function theTemplate(id: unknown): ATemplate | null {
 export function theUnitOfATemplateTarget(value: string): string | null {
   if (/%/.test(value)) return '%';
   if (/\bKES\b/.test(value)) return 'KES';
-  const m = value.match(/\d[\d,.]*\s*([a-z]+)\b/i);
+  const m = value.match(new RegExp(String.raw`${A_NUMBER}(?:\.\d+)?\s*([a-z]+)\b`, 'i'));
   return m ? m[1] : null;
 }
 

@@ -1,10 +1,10 @@
-import { whatsAppIsOnFor } from './only-where-whatsapp-is-turned-on';
 import type { ConfigService } from '@nestjs/config';
 import { GroundworksOwnNumber } from './groundworks-own-number';
 import { formsOfTheSameNumber } from './a-number-whatsapp-can-reach';
 import { inboundKeysFrom } from './one-number-per-conversation';
 import { itSendsFromTheirNumber, WHAT_SAYS_IT_WORKS } from './a-connection-that-works';
 import { theNumberOnRecord } from './one-number-for-a-person';
+import { whatsAppReachesThem } from './whatsapp-reaches-them';
 
 /**
  * "CONNECT WHATSAPP": ONE TAP THAT OPENS WHATSAPP WITH "Hi" ALREADY TYPED TO GROUNDWORK'S NUMBER
@@ -52,8 +52,8 @@ export async function connectWhatsAppFor(
     if (!ours.enabled || !number || !/\d{7,}/.test(number.replace(/\D/g, ''))) return null;
     const switchedOn = await prisma.platformSetting?.findUnique?.({ where: { key: 'whatsapp_enabled' } });
     if (switchedOn?.value === false) return null;
-    const org = await prisma.organization?.findUnique?.({ where: { id: who.organizationId }, select: { whatsappAddOnOn: true, whatsappFreeUntil: true } });
-    if (!whatsAppIsOnFor(org)) return null;
+    /* Never offered to somebody the door would turn away (D-03-R3-01). */
+    if (!(await whatsAppReachesThem(prisma, who.organizationId))) return null;
     /* Only an organisation number that really works points elsewhere; a half-set-up row is no connection (a-connection-that-works.ts). */
     const own = await prisma.whatsAppConnection?.findUnique?.({ where: { organizationId: who.organizationId }, select: WHAT_SAYS_IT_WORKS })?.catch?.(() => null);
     if (itSendsFromTheirNumber(own)) return null;
@@ -72,9 +72,28 @@ export async function connectWhatsAppFor(
 export async function theyAreConnectedOnWhatsApp(prisma: any, who: { organizationId: string | null | undefined; userId?: string | null; email?: string | null }): Promise<boolean> {
   try {
     if (!who.organizationId) return false;
-    const org = await prisma.organization?.findUnique?.({ where: { id: who.organizationId }, select: { whatsappAddOnOn: true, whatsappFreeUntil: true } });
-    if (!whatsAppIsOnFor(org)) return false;
-    return await theyHaveWrittenFromTheirNumber(prisma, who);
+    if (!(await theyHaveWrittenFromTheirNumber(prisma, who))) return false;
+    /* While the door is holding WhatsApp here, they are reached by email, whatever they wrote from (D-03-R3-01). */
+    return await whatsAppReachesThem(prisma, who.organizationId);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * THEY ANSWER BY EMAIL (the 19 December demo run, issue 1): they have written to their organisation's assistant by email and never from their
+ * number. In the email office Tunde and Ngozi answered every check-in by email, and the next morning's question went to their phones alone, so
+ * nobody in that office was asked "Did anything move?" where they answer. A session's opening goes where they answer: by email, and not on
+ * WhatsApp. Never throws; unreadable is false, so the opening goes as before.
+ */
+export async function theyAnswerByEmail(prisma: any, who: { organizationId: string | null | undefined; userId?: string | null; email?: string | null }): Promise<boolean> {
+  try {
+    if (!who.organizationId || (!who.userId && !who.email)) return false;
+    const byEmail = await prisma.inboundForward?.findFirst?.({
+      where: { organizationId: who.organizationId, fromAddress: { contains: '@' }, OR: [...(who.userId ? [{ userId: who.userId }] : []), ...(who.email ? [{ fromAddress: { equals: who.email, mode: 'insensitive' as const } }] : [])] },
+      select: { id: true },
+    });
+    return !!byEmail && !(await theyHaveWrittenFromTheirNumber(prisma, who));
   } catch {
     return false;
   }

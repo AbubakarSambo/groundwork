@@ -36,11 +36,11 @@ const aDatabaseWith = (g: typeof depotsSpend) => ({
 
 /* What the lead and Fatuma read about her check-ins, from the rows as they would now be kept. */
 const theCheckInsPartFor = (rows: any[], now: Date, first: string, label: string) => {
-  const record = thePersonsRecord({
+  const record = thePersonsRecord({ beingRead: new Set<string>(),
     participantId: 'p', now, zone: ZONE, sales: false,
     checkIns: rows.map((r) => ({ ...r, specificityLevel: r.answeredAt ? 'specific' : null, _count: { turns: r.answeredAt ? 6 : 0 } })),
     theirTurns: rows.filter((r) => r.answeredAt).map((r) => ({ content: 'An answer.', at: d(r.answeredAt), checkInId: r.id })),
-    lines: [], items: [], commitments: [], saidDone: {}, blockers: [], codes: [], ourTurns: [],
+    lines: [], items: [], commitments: [], blockers: [], codes: [], ourTurns: [],
   } as any);
   return theRecordInWords(record, [], { self: false, firstName: first }, label).parts.find((p: any) => /check-ins$/.test(p.heading)) as any;
 };

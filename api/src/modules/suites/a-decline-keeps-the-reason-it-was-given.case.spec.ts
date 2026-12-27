@@ -1,19 +1,19 @@
-import { aReasonIn } from './a-question-about-a-request';
+import { theDraftAsChecked, READ_THE_REQUEST_PROMPT } from '../assistant/a-request-read-by-the-model';
 
+/* Changed in fix round 31 (D-13-R31-01): the reason is the model's reading of why, no longer the words after a comma or "because". Clare's
+   "not the 16th of April, with Brian away too I can't spare you that Friday. Please decline it." was told to the person whole, her instruction to
+   Groundwork with it. What is checked here is what the rules keep of the model's reading, and that the reading is asked for only the reason. */
 /** B-022: the reason Grace gave when declining on WhatsApp was dropped, so Zawadi was told no and not why. */
 describe('the reason given with a decline', () => {
-  it.each([
-    ["decline Zawadi's request to spend KES 200,000, we cannot afford the van this quarter", 'we cannot afford the van this quarter'],
-    ["decline Aisha's leave because Sales is two short that week", 'Sales is two short that week'],
-    ["decline Brian's request since the budget is committed.", 'the budget is committed'],
-    ["decline Zawadi's request - we cannot afford the van this quarter", 'we cannot afford the van this quarter'],
-  ])('keeps the reason in "%s"', (said, reason) => {
-    expect(aReasonIn(said)).toBe(reason);
+  it('keeps the reason the model read, as the person who asked will read it', () => {
+    expect(theDraftAsChecked({ decision: 'decline', reason: 'With Brian away too I cannot spare you that Friday.' }, new Date('2027-04-01T09:00:00Z')).reason).toBe('With Brian away too I cannot spare you that Friday');
   });
-  it('invents none where none was given, and does not cut a number or a list of names', () => {
-    expect(aReasonIn("decline Zawadi's request to spend KES 200,000")).toBeNull();
-    expect(aReasonIn("decline Aisha's request")).toBeNull();
-    expect(aReasonIn("decline the requests of Aisha, Brian and Chidi")).toBeNull();
+  it('invents none where none was read', () => {
+    expect(theDraftAsChecked({ decision: 'decline' }, new Date('2027-04-01T09:00:00Z')).reason).toBeUndefined();
+    expect(theDraftAsChecked({ decision: 'decline', reason: '  ' }, new Date('2027-04-01T09:00:00Z')).reason).toBeUndefined();
+  });
+  it('asks the model for the reason alone, never what they tell Groundwork to do', () => {
+    expect(READ_THE_REQUEST_PROMPT).toContain('- reason: when they decline a request, why, in their own words, as the person who asked will read it. Only the reason: never what they tell you to do ("please decline it", "tell him")');
   });
 });
 

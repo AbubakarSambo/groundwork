@@ -1,3 +1,5 @@
+import { useAuthStore } from '@/stores/auth'
+
 /**
  * ASK IS NAMED FOR THE ORGANISATION (decision 100, 5 October; docs/ask-definition.md).
  *
@@ -27,11 +29,19 @@ export function aRealOrganisationName(name?: string | null): string | null {
 }
 
 /**
- * "[FIRST NAME]'S ASSISTANT" (Hafsah's standards, 2 November 2026; the server's ask-name.ts is the one rule, this is its copy for the
- * moment before GET /ask answers). In a sentence it is "your assistant"; at the top of the panel, theAssistantsTitle.
+ * THE ASSISTANT IS NAMED FOR THE ORGANISATION, WHEREVER IT SPEAKS (the 19 December demo run, 19 December 2026). The server's askName
+ * (api/src/modules/assistant/ask-name.ts) is the one rule; this is its copy for the moment before GET /ask answers: "Ask" and the
+ * organisation's short name, its name without a note in brackets at the end ("Halden (demo)" is Ask Halden), and "your assistant" with
+ * no real name yet. At the top of the panel it is theAssistantsTitle.
  */
-export function askNameFor(_organisationName?: string | null): string {
-  return 'your assistant'
+export function askNameFor(organisationName?: string | null): string {
+  const name = aRealOrganisationName(organisationName)
+  return name ? `Ask ${name.replace(/\s*\([^()]*\)$/, '').trim() || name}` : 'your assistant'
+}
+
+/** The assistant's name for the signed-in person's organisation, for every sentence on a page that says what to tell or ask it. */
+export function useAskName(): string {
+  return useAuthStore((s) => askNameFor(s.user?.organization?.name?.trim() || s.user?.organizationName))
 }
 
 /** "Wairimu's assistant", or "Your assistant" with no first name. */

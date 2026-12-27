@@ -1,5 +1,5 @@
 import * as RUN from './__fixtures__/the-final-check.json';
-import { dated, matches, table, withNothing, asItStoodAt, aPersonRecordTable } from './the-persons-record-bed';
+import { dated, matches, table, withNothing, asItStoodAt, aPersonRecordTable, aLineAsWrittenToday, aPromiseAsEndedToday, aCheckInAsReadToday } from './the-persons-record-bed';
 
 /**
  * THE FINAL REAL-MODEL CHECK, AS A DATABASE (test data only; Hafsah's final check, 21 October 2026).
@@ -18,7 +18,8 @@ export const THURSDAY_MORNING = new Date('2026-10-15T04:45:00.000Z');
 export const FRIDAY_EVENING = new Date('2026-10-16T14:30:00.000Z');
 
 export function theCheckAsADatabase(g: AGroundOfTheCheck, opts: { directMorning?: boolean; judgements?: boolean; personRecord?: ReturnType<typeof aPersonRecordTable>; others?: AGroundOfTheCheck[]; asOf?: Date } = {}) {
-  const R = opts.asOf ? asItStoodAt(dated(FC[g]), opts.asOf) : dated(FC[g]);
+  const asKept = dated({ ...FC[g], commitments: (FC[g].commitments as any[]).map(aPromiseAsEndedToday) });
+  const R = opts.asOf ? asItStoodAt(asKept, opts.asOf) : asKept;
   const all = [g, ...(opts.others ?? [])].map((x) => ({ key: x, R: x === g ? R : dated(FC[x]) }));
   const orgOf = (x: any) => (FC.org as any[]).find((o) => o.id === x.ground.organizationId);
   const ground = (x: any) => ({
@@ -37,9 +38,9 @@ export function theCheckAsADatabase(g: AGroundOfTheCheck, opts: { directMorning?
       findMany: jest.fn(async ({ where }: any = {}) => all.map((x) => x.R).filter((x) => matches(x.ground, where)).map((x) => structuredClone({ ...x.ground }))),
     },
     groundParticipant: table(R.participants),
-    checkIn: table(R.checkIns.map((c: any) => ({ ...c, turns: R.turns.filter((x: any) => x.checkInId === c.id) }))),
+    checkIn: table(R.checkIns.map((c: any) => ({ ...aCheckInAsReadToday(c, R.lines), turns: R.turns.filter((x: any) => x.checkInId === c.id) }))),
     /* Each line knows its check-in, as `participant: { groundId }` reads it, and the other check-ins' lines are there when asked for. */
-    recordEntry: table(all.flatMap((x) => x.R.lines.map((l: any) => ({ ...l, participant: { groundId: x.R.ground.id } })))),
+    recordEntry: table(all.flatMap((x) => x.R.lines.map((l: any) => ({ ...aLineAsWrittenToday(l), participant: { groundId: x.R.ground.id } })))),
     groundCommitment: table(R.commitments),
     groundDependency: table(R.waits),
     conversationTurn: table(R.turns.map((x: any) => ({ ...x, checkIn: { participantId: whose.get(x.checkInId) ?? null, groundId: R.ground.id } }))),

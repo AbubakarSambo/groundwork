@@ -1,3 +1,4 @@
+import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from '../grounds/the-sessions-done';
 import { withWhatEachPersonSent } from '../board/did-they-say-anything';
 import { ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { PartyType } from '@prisma/client';
@@ -134,7 +135,7 @@ export class TheLeadsOwnNudgeService {
     /* Only somebody with a session open today that they have not answered. */
     const sessions: ASessionOnRecord[] = await withWhatEachPersonSent(prisma, [groundId], await prisma.checkIn.findMany({
       where: { groundId, participantId },
-      select: { id: true, participantId: true, sessionNumber: true, status: true, isSetup: true, completedAt: true, availableFrom: true, createdAt: true, closedReason: true, turns: { where: { role: 'PERSON' as any }, orderBy: { createdAt: 'asc' }, take: 1, select: { id: true, createdAt: true } } },
+      select: { id: true, participantId: true, sessionNumber: true, status: true, ...THE_FIELDS_A_SESSION_IS_TOLD_BY, completedAt: true, availableFrom: true, createdAt: true, closedReason: true, turns: { where: { role: 'PERSON' as any }, orderBy: { createdAt: 'asc' }, take: 1, select: { id: true, createdAt: true } } },
     }), now);
     const day = theirDay(participantId, sessions, now, zone);
     if (day.answeredToday) return { nudged: false, at: null, says: `${first} has already checked in today, so no nudge was sent.` };

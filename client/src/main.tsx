@@ -19,11 +19,17 @@ import './styles/the-design-pass.css'
    only from it. Its classes are drawn only on a page rebuilt with <Page title=...>, so nothing else moves. */
 import './styles/tokens.css'
 import './components/gw/ui/blocks.css'
+/* The new look, one page at a time: the menu everywhere, and any page drawn inside `.nl`. */
+import './styles/the-new-fonts.css'
+import './styles/the-new-look.css'
 import { startTheDesignPass } from './lib/the-design-pass'
 import './lib/posthog'
+import { sayWhatArrivesPlainly } from './lib/say-what-arrives-plainly'
 import { registerServiceWorker } from './lib/service-worker'
 
 startTheDesignPass()
+/* The wording only: take this line out once the server writes these sentences plainly itself. */
+sayWhatArrivesPlainly()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

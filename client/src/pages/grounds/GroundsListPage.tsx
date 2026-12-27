@@ -1,8 +1,10 @@
+import { WhatItNeeds } from '@/components/gw/ui/CheckInsTable'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { groundsApi } from '@/api/grounds'
+import { authApi } from '@/api/auth'
 import { useAuthStore } from '@/stores/auth'
 import { useHelpStore } from '@/stores/help'
 import {
@@ -62,7 +64,7 @@ function CheckInsRows({ rows }: { rows: { g: ListRow; reads: ReturnType<typeof h
           name={g.label}
           about={reads.about}
           forWhat={reads.forWhat}
-          needs={reads.needs && <Tag tone={reads.needs.tone}>{reads.needs.text}</Tag>}
+          needs={reads.needs && <WhatItNeeds text={reads.needs.text}><Tag tone={reads.needs.tone}>{reads.needs.text}</Tag></WhatItNeeds>}
           stands={reads.stands}
           standsTo={reads.standsTo}
           also={reads.also}
@@ -93,6 +95,11 @@ export function GroundsListPage() {
     queryFn: groundsApi.list,
     enabled: !!user,
   })
+
+  /* WHY NOTHING IS LISTED, WHEN IT IS BECAUSE AN ADMIN IS STILL TO LET THEM IN (D-12-R16-07): the same reader as "Almost in", which says
+     it in one sentence; the list itself holds those check-ins back on the server. */
+  const { data: myWaiting } = useQuery({ queryKey: ['my-waiting'], queryFn: authApi.myWaiting, enabled: !!user, retry: false })
+  const listedOnceLetIn = myWaiting && myWaiting.waiting === false ? myWaiting.listedOnceLetIn : undefined
 
   /**
    * WHAT IS WAITING ON AN ADMIN. W9-7. A member's check-in does not start until an admin accepts
@@ -154,7 +161,7 @@ export function GroundsListPage() {
       />
 
       {justSetUp && (
-        <YouAreIn checkIns={isLoading || isError ? null : grounds.length} mayStart={user?.mayOpenCheckIns !== false} />
+        <YouAreIn checkIns={isLoading || isError ? null : grounds} me={user?.id} mayStart={user?.mayOpenCheckIns !== false} />
       )}
 
       {isAdmin && awaiting.length > 0 && (
@@ -172,7 +179,7 @@ export function GroundsListPage() {
                 {/* A number the product chose is said to be one, so the admin approving it knows what
                     was decided and what was assumed (B13, P6-002). */}
                 {a.timelineDays ? ` It runs for ${a.timelineDays} days${a.timelineStated === false ? ', which Groundwork suggested' : ''}.` : ''}
-                {a.cadence ? ` ${a.cadence === 'SEQUENTIAL' ? 'People check in when the lead chooses' : `People check in ${howOftenTheTeamChecksIn(a as any) ?? cadenceLabel(a.cadence as never, (a as any).cadenceDays).toLowerCase()}`}${a.cadenceStated === false ? ', which Groundwork suggested' : ''}.` : ''}
+                {a.cadence ? ` ${a.cadence === 'SEQUENTIAL' ? 'People check in when the lead chooses' : `People check in ${howOftenTheTeamChecksIn(a) ?? cadenceLabel(a.cadence as never, a.cadenceDays).toLowerCase()}`}${a.cadenceStated === false ? ', which Groundwork suggested' : ''}.` : ''}
               </p>
               {declining === a.id ? (
                 <div className="gwui-waiting-acts">
@@ -231,7 +238,9 @@ export function GroundsListPage() {
            * same door every other "Start a check-in" control already checks (`App.tsx`,
            * `AppShell.tsx`).
            */}
-          {user?.mayOpenCheckIns !== false ? (
+          {listedOnceLetIn ? (
+            <Empty title="Your check-ins are not here yet">{listedOnceLetIn}</Empty>
+          ) : user?.mayOpenCheckIns !== false ? (
             <Empty
               title="No check-ins yet"
               action={
@@ -277,7 +286,7 @@ export function GroundsListPage() {
         </Section>
       )}
       {youreIn.length > 0 && (
-        <Section heading="You’re in" note={`${youreIn.length} open`} foot="You see these boards as a participant: the team’s picture once it’s shared, and your own part in full.">
+        <Section heading="You’re in" note={`${youreIn.length} open`} foot="You see all of your own work here, and the team’s report once it’s shared.">
           <CheckInsTable label="You’re in"><CheckInsRows rows={youreIn} /></CheckInsTable>
         </Section>
       )}

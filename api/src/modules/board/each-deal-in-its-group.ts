@@ -98,7 +98,7 @@ export function whyThisDealIsHere(f: Facts, now: Date, byBuyingDate = false, cri
   if (criteriaSays) out.push(criteriaSays);
   else out.push(f.shown ? 'Proof shows it.' : f.confirmed ? 'A colleague confirmed it.' : f.addedOnTheBoard ? 'It was added on the board, not said in a check-in.' : 'There is no proof yet.');
   /* With the four criteria, a missing buying date is already said among them. */
-  if (byBuyingDate) { if (f.due || !criteriaSays) out.push(f.due ? `The customer said they will buy on ${theDayInWords(f.due, now)}.` : 'No buying date is on record for it.'); }
+  if (byBuyingDate) { if (f.due || !criteriaSays) out.push(f.due ? `The customer said they will buy on ${theDayInWords(f.due, now)}.` : 'It has no buying date yet.'); }
   else out.push(f.due ? `The date given for it is ${theDayInWords(f.due, now)}.` : 'No date has been given for it.');
   out.push(f.lastSaid ? `It was last spoken about on ${theDayInWords(f.lastSaid, now)}.` : 'Nobody has spoken about it in a check-in yet.');
   if (byBuyingDate) out.push(f.next ? 'A next step is on record.' : 'No next step is booked.');

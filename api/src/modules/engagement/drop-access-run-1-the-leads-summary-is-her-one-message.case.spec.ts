@@ -110,7 +110,7 @@ describe('the warning is not said twice', () => {
 describe('item 24: Grace is not emailed "Three of four people have checked in ... not the whole team\'s view yet"', () => {
   it('13 October, Kevin checks in first: before, "One of four people has checked in on \\"Sales team, Q4\\", and it is not the whole team\'s view yet"; now nothing', async () => {
     const sent: any[] = [];
-    const person = (id: string, first: string, last: string, done: boolean) => ({ id, managingOnly: false, user: { email: `${first.toLowerCase()}@dropaccess.test`, firstName: first, lastName: last, isActive: true, deletedAt: null, awaitingOrgApproval: false }, checkIns: done ? [{ id: `c-${id}` }] : [] });
+    const person = (id: string, first: string, last: string, done: boolean) => ({ id, managingOnly: false, user: { email: `${first.toLowerCase()}@dropaccess.test`, firstName: first, lastName: last, isActive: true, deletedAt: null }, checkIns: done ? [{ id: `c-${id}` }] : [] });
     const prisma: any = {
       ground: { findUnique: jest.fn(async () => ({ label: 'Sales team, Q4', initiator: { email: GRACE }, participants: [person('p-g', 'Grace', 'Achieng', false), person('p-k', 'Kevin', 'Omondi', true), person('p-m', 'Mercy', 'Wairimu', false), person('p-j', 'Joseph', 'Kariuki', false)] })) },
       checkIn: { findUnique: jest.fn(async () => ({ closedReason: null })) },

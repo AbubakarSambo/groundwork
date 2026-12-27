@@ -173,5 +173,5 @@ export function findNoCheckIn(
 }
 
 export function sayNoCheckIn(n: NeverCheckedIn): string {
-  return `Has been in the directory ${n.knownForDays} days and has never given their own account of their work.`;
+  return `Has been in the directory ${n.knownForDays} days and has never checked in about their own work.`;
 }

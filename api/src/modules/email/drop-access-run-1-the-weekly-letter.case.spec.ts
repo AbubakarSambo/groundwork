@@ -19,7 +19,7 @@ import { whatTheyTriedInFull } from '../grounds/a-wait-is-the-speakers-account';
 const NOW = new Date('2026-10-23T14:00:00.046Z');
 const G = { id: 'ffa3b4b1-5ce0-4651-b35b-bf5ecc42d5be', label: 'Sales team, Q4', initiatorId: 'u-grace' };
 const P = { grace: 'p-grace', joseph: 'p-joseph', mercy: 'p-mercy', kevin: 'p-kevin' };
-const person = (id: string, userId: string, first: string, last: string) => ({ id, userId, email: `${first.toLowerCase()}@dropaccess.test`, managingOnly: false, nameGiven: null, lastNudgedAt: null, acceptedAt: new Date('2026-10-12'), joinedAt: new Date('2026-10-12'), partyType: id === P.grace ? 'INITIATOR' : 'PARTICIPANT', user: { firstName: first, lastName: last, awaitingOrgApproval: false } });
+const person = (id: string, userId: string, first: string, last: string) => ({ id, userId, email: `${first.toLowerCase()}@dropaccess.test`, managingOnly: false, nameGiven: null, lastNudgedAt: null, acceptedAt: new Date('2026-10-12'), joinedAt: new Date('2026-10-12'), partyType: id === P.grace ? 'INITIATOR' : 'PARTICIPANT', user: { firstName: first, lastName: last } });
 const PEOPLE = [person(P.grace, 'u-grace', 'Grace', 'Achieng'), person(P.joseph, 'u-joseph', 'Joseph', 'Kariuki'), person(P.mercy, 'u-mercy', 'Mercy', 'Wairimu'), person(P.kevin, 'u-kevin', 'Kevin', 'Omondi')];
 
 /* Sessions 6 to 10 opened 19 to 23 October at 05:00 UTC; Joseph's 7 and 8 were closed by the clock with nothing said. */
@@ -54,11 +54,15 @@ function theRecord(releaseOne = true) {
     checkIn: { findMany: jest.fn(async (args: any) => (args?.where?.status === 'COMPLETED'
       ? SESSIONS.filter((c) => c.closedReason !== 'auto_closed' && c.completedAt >= args.where.completedAt.gte && c.completedAt <= args.where.completedAt.lte)
       : SESSIONS)) },
+    /* Changed in the one-source plan, step 4, part 6: the letter reads the promises from the check-in's account, so the stand-in holds the
+       rows (four said this week, five settled as done this week, with nobody named) where it held only the count of the done. */
     groundCommitment: {
-      findMany: jest.fn(async (args: any) => (args?.where?.status === 'DONE' ? [] : [{ participantId: P.kevin }, { participantId: P.mercy }, { participantId: P.joseph }, { participantId: P.grace }])),
-      count: jest.fn(async () => 5),
+      findMany: jest.fn(async () => [
+        ...[P.kevin, P.mercy, P.joseph, P.grace].map((participantId, i) => ({ id: `c${i}`, participantId, text: 'Next.', status: 'UNKNOWN', createdAt: new Date('2026-10-20T11:00:00Z'), settledAt: null })),
+        ...[1, 2, 3, 4, 5].map((n) => ({ id: `d${n}`, participantId: null, text: 'Done.', status: 'DONE', createdAt: new Date('2026-10-01T11:00:00Z'), settledAt: new Date('2026-10-21T11:00:00Z') })),
+      ]),
     },
-    groundDependency: { count: jest.fn(async () => 25), findMany: jest.fn(async () => ON_GRACE) },
+    groundDependency: { findMany: jest.fn(async () => ON_GRACE) },
     notification: { findMany: jest.fn(async () => []) },
     emailDelivery: { findMany: jest.fn(async () => []) },
   };

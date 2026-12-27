@@ -153,6 +153,13 @@ class UpdateTimelineDto {
   @MaxLength(40)
   endsOn?: string;
 
+  /** The time of day its question goes out, HH:MM in the organisation's own time; null is the usual 8 in the morning (the 19 December demo run, issue 8). */
+  @ApiPropertyOptional({ nullable: true, description: 'HH:MM on a 24-hour clock in the organisation\'s own time. Null is 08:00.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(5)
+  opensAt?: string | null;
+
   @ApiPropertyOptional({ description: 'Append a context note to this ground' })
   @IsOptional()
   contextNote?: string;
@@ -383,8 +390,7 @@ export class GroundsController {
   @Post()
   @ApiOperation({ summary: 'Open a new alignment ground' })
   async create(@CurrentUser() user: CurrentUserData, @Body() dto: CreateGroundDto) {
-    // The role decides whether this ground waits for an admin to accept it.
-    return this.grounds.create(user.organizationId, user.id, dto, user.role);
+    return this.grounds.create(user.organizationId, user.id, dto);
   }
 
   @Post('for-lead')

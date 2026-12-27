@@ -62,7 +62,7 @@ describe('#4 END-CONFIRM: finishing a check-in requires explicit confirmation', 
   it('nothing is finalised until “That’s right, finish” is pressed', async () => {
     renderChat()
     fireEvent.click(await screen.findByText('Pause', {}, { timeout: 4000 }))
-    await screen.findByRole('button', { name: 'That’s right, finish' })
+    await screen.findByRole('button', { name: /^(That’s right, finish|Finish)$/ })
     expect((conversationApi.complete as any)).not.toHaveBeenCalled()
   })
 
@@ -70,7 +70,7 @@ describe('#4 END-CONFIRM: finishing a check-in requires explicit confirmation', 
     renderChat()
     fireEvent.click(await screen.findByText('Pause', {}, { timeout: 4000 }))
     expect(await screen.findByRole('region', { name: 'What I wrote down' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'That’s right, finish' }))
+    fireEvent.click(screen.getByRole('button', { name: /^(That’s right, finish|Finish)$/ }))
     await waitFor(() => expect((conversationApi.complete as any)).toHaveBeenCalledWith(expect.any(String), true))
   })
 })

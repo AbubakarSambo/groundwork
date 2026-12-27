@@ -61,13 +61,15 @@ export function howOftenTheTeamChecksIn(s: TheSchedule): string | null {
 /**
  * THE RHYTHM AS A SENTENCE OF ITS OWN, for a check-in's subtitle and the setup's header: "Every
  * weekday, Monday to Friday.", "Every Thursday.", "When the lead chooses." With `untilEnded`, a check-in
- * with no last date says so instead of a count: "Every Thursday, until you end it."
+ * with no last date says so instead of a count, in the words for whoever reads it: "Every Thursday, until you end it." to the lead,
+ * "Every Monday, until Achieng ends it." to anybody else (20-day run, D-066). The server says which (`untilItIsEnded`).
  */
-export function theRhythmInFull(s: TheSchedule & { runsUntilEnded?: boolean | null }, opts: { untilEnded?: boolean; stop?: boolean } = {}): string | null {
+export function theRhythmInFull(s: TheSchedule, opts: { untilEnded?: string | null; stop?: boolean } = {}): string | null {
   const c = (s.cadence ?? '').toUpperCase()
-  const often = c === 'SEQUENTIAL' ? 'when the lead chooses' : howOftenTheTeamChecksIn(s)
+  /* A check-in that happens once is said as what it is, never the bare "Once." (screenshot audit, 17 December 2026). */
+  const often = c === 'SEQUENTIAL' ? 'when the lead chooses' : c === 'ONE_TIME' ? 'a one-time check-in' : howOftenTheTeamChecksIn(s)
   if (!often) return null
-  const words = `${often[0].toUpperCase()}${often.slice(1)}${opts.untilEnded && c !== 'ONE_TIME' ? ', until you end it' : ''}`
+  const words = `${often[0].toUpperCase()}${often.slice(1)}${opts.untilEnded && c !== 'ONE_TIME' ? `, ${opts.untilEnded}` : ''}`
   return opts.stop === false ? words : `${words}.`
 }
 

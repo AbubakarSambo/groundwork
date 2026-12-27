@@ -48,6 +48,10 @@ export const MAIL_SMALL = `font-size:13px;color:${MAIL_MUTED};`;
 /** A quoted note (somebody's own words, or a reason) set off by the warm rule. */
 export const MAIL_QUOTE = `border-left:3px solid ${MAIL_RULE};padding:8px 14px;margin:18px 0;color:${MAIL_MUTED};`;
 
+/** A table's heading cell and body cell, in the kit's rule lines (first drawn for the daily delivery alert). */
+export const MAIL_TH = `text-align:left;padding:4px 10px 4px 0;border-bottom:1px solid ${MAIL_RULE};font-size:13px`;
+export const MAIL_TD = `padding:4px 10px 4px 0;border-bottom:1px solid ${MAIL_FILL};font-size:13px`;
+
 /** Said once, so a mail that has already been dressed is never dressed twice (a held mail is dressed when it goes). */
 const DRESSED = 'data-gw-mail="kit"';
 

@@ -5,13 +5,13 @@ import { atAGlanceTiles } from './what-this-session-holds';
  * tile read "Blockers: None". Nobody had raised a dependency; they had said a worry.
  */
 describe('worries reach the Blockers tile when nothing is blocked', () => {
-  const base = { agreed: 0, stillOpen: 0, movedOnTargets: null, blocked: 0, waiting: 0, backedPct: null, numberWasSaid: false };
+  const base = { agreed: 0, stillOpen: 0, movedOnTargets: null, blocked: 0, waiting: 0, proof: null, numberWasSaid: false };
   const blockers = (tiles: any[]) => tiles.find((t) => t.label === 'Blockers');
 
   it('says how many were said and names the first, instead of None', () => {
     const b = blockers(atAGlanceTiles({ ...base, worries: 3, theWorry: 'I lost 220 birds and missed a payment.' }));
     expect(b.value).toBe('3 worries');
-    expect(b.sub).toBe('I lost 220 birds and missed a payment. There are 2 more worries on record, and no wait has been recorded against a named person.');
+    expect(b.sub).toBe('I lost 220 birds and missed a payment. There are 2 more worries on record, and no one has named a person they are waiting for.');
     expect(b.tone).toBe('warn');
   });
 
@@ -34,7 +34,7 @@ describe('worries reach the Blockers tile when nothing is blocked', () => {
  */
 describe('a tile never cuts inside a sentence', () => {
   const { atAGlanceTiles, theFirstSentenceThatFits } = require('./what-this-session-holds');
-  const blockers = (a: any) => atAGlanceTiles({ agreed: 0, stillOpen: 0, movedOnTargets: 0, blocked: 1, waiting: 0, backedPct: null, numberWasSaid: false, ...a })
+  const blockers = (a: any) => atAGlanceTiles({ agreed: 0, stillOpen: 0, movedOnTargets: 0, blocked: 1, waiting: 0, proof: null, numberWasSaid: false, ...a })
     .find((t: any) => t.label === 'Blockers')!;
 
   it('shows a one-sentence line whole', () => {
@@ -59,23 +59,23 @@ describe('a tile never cuts inside a sentence', () => {
    meetings.' I did say he..., and 3 more; nobody is waiting on anybody". */
 describe('the worry line is whole sentences, never a piece joined to a count', () => {
   const { atAGlanceTiles } = require('./what-this-session-holds');
-  const blockers = (a: any) => atAGlanceTiles({ agreed: 0, stillOpen: 0, movedOnTargets: null, blocked: 0, waiting: 0, backedPct: null, numberWasSaid: false, ...a })
+  const blockers = (a: any) => atAGlanceTiles({ agreed: 0, stillOpen: 0, movedOnTargets: null, blocked: 0, waiting: 0, proof: null, numberWasSaid: false, ...a })
     .find((t: any) => t.label === 'Blockers')!;
 
   it('the exact case: Amina\'s first worry, shown as its first sentence, and the count as a sentence', () => {
     const sub = blockers({ worries: 4, theWorry: "I haven't explicitly said 'get me out of these meetings.' I did say he would own the relationships in his interview." }).sub;
-    expect(sub).toBe("I haven't explicitly said 'get me out of these meetings.' There are 3 more worries on record, and no wait has been recorded against a named person.");
+    expect(sub).toBe("I haven't explicitly said 'get me out of these meetings.' There are 3 more worries on record, and no one has named a person they are waiting for.");
     expect(sub).not.toContain('...');
     expect(sub).not.toContain(';');
   });
 
   it('one worry, and no worry that fits', () => {
     expect(blockers({ worries: 1, theWorry: 'Diesel is N90,000 a month more.' }).sub)
-      .toBe('Diesel is N90,000 a month more. It is the only worry on record, and no wait has been recorded against a named person.');
+      .toBe('Diesel is N90,000 a month more. It is the only worry on record, and no one has named a person they are waiting for.');
     /* Changed 6 December 2026 (second review of round 8): a count with no worry shown is said as the plain fact, never with why none is shown. */
-    expect(blockers({ worries: 4, theWorry: null }).sub).toBe('Four worries are on record. No wait has been recorded against a named person.');
-    expect(blockers({ worries: 1, theWorry: null }).sub).toBe('One worry is on record. No wait has been recorded against a named person.');
-    expect(blockers({ worries: 4, theWorry: null }).sub).toBe('Four worries are on record. No wait has been recorded against a named person.');
+    expect(blockers({ worries: 4, theWorry: null }).sub).toBe('People raised four worries. No one has named a person they are waiting for.');
+    expect(blockers({ worries: 1, theWorry: null }).sub).toBe('People raised one worry. No one has named a person they are waiting for.');
+    expect(blockers({ worries: 4, theWorry: null }).sub).toBe('People raised four worries. No one has named a person they are waiting for.');
   });
 });
 
@@ -121,7 +121,7 @@ describe('the first worry is one whose line survives the quote rule whole', () =
  */
 describe('movement before a round has closed', () => {
   const { atAGlanceTiles } = require('./what-this-session-holds');
-  const tile = (a: any) => atAGlanceTiles({ agreed: 0, stillOpen: 0, movedOnTargets: null, blocked: 0, waiting: 0, backedPct: null, numberWasSaid: false, ...a })
+  const tile = (a: any) => atAGlanceTiles({ agreed: 0, stillOpen: 0, movedOnTargets: null, blocked: 0, waiting: 0, proof: null, numberWasSaid: false, ...a })
     .find((t: any) => t.label === 'Movement');
 
   it('says nothing has moved yet, and how many are set', () => {
@@ -148,7 +148,7 @@ describe('movement before a round has closed', () => {
 });
 
 describe('the Movement tile says a number a person can read (re-d, sales, session 3)', () => {
-  const base = { agreed: 0, stillOpen: 0, blocked: 0, waiting: 0, backedPct: null, numberWasSaid: false, targetsSet: 2 };
+  const base = { agreed: 0, stillOpen: 0, blocked: 0, waiting: 0, proof: null, numberWasSaid: false, targetsSet: 2 };
   const movement = (t: ReturnType<typeof atAGlanceTiles>) => t.find((x) => x.label === 'Movement')!;
   it('one target that moved by 31 million reads as one target that moved, never "+31000000" (request 107 d)', () => {
     const m = movement(atAGlanceTiles({ ...base, movedOnTargets: 31000000, targetsMoved: 1 }));
@@ -174,7 +174,8 @@ describe('run-25: the Blockers tile, as each reader of the loans check-in reads 
   const MUSAS_WAIT = { status: 'BLOCKING', fromParticipantId: 'p-musa', onParticipantId: null, what: 'the grinding machine', onLabel: 'the supplier' };
   const prisma = (deps: any[]) => ({
     checkIn: { findMany: async () => [{ id: 'c1' }] },
-    groundDependency: { findMany: async () => deps },
+    /* Changed in the one-source plan, step 4, part 6: the waits come from the check-in's account, so each says the check-in that raised it. */
+    groundDependency: { findMany: async () => deps.map((d, i) => ({ id: `d${i}`, sourceCheckInId: 'c1', ...d })) },
     groundObjective: { findMany: async () => [] },
     groundObjectiveSnapshot: { findMany: async () => [] },
     groundCommitment: { findMany: async () => [] },
@@ -183,7 +184,7 @@ describe('run-25: the Blockers tile, as each reader of the loans check-in reads 
   });
   const tileFor = async (deps: any[], reader: any) => {
     const held = await whatThisSessionHolds(prisma(deps), 'g', 1, reader);
-    return atAGlanceTiles({ agreed: 0, stillOpen: 0, movedOnTargets: null, blocked: held.blocked, waiting: held.waiting, backedPct: null, numberWasSaid: false, theBlocker: held.theFirstBlocker, worries: held.worries, theWorry: held.theFirstWorry })
+    return atAGlanceTiles({ agreed: 0, stillOpen: 0, movedOnTargets: null, blocked: held.blocked, waiting: held.waiting, proof: null, numberWasSaid: false, theBlocker: held.theFirstBlocker, worries: held.worries, theWorry: held.theFirstWorry })
       .find((t: any) => t.label === 'Blockers');
   };
 

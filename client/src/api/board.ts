@@ -196,7 +196,7 @@ export type BoardPresent = {
    * it has not. Present only on a participant's own narrowed board - absent for the lead.
    */
   /** `forDay` and `yourReportFor`: the day the reports are for, where it is not today (quality pass, 18 October, R-1). */
-  teamPicture?: { shared: true; forDay?: string; yourReportFor?: string } | { shared: false; says: string; yourOwnReport: string | null; forDay?: string; yourReportFor?: string }
+  teamPicture?: { shared: true; yourOwnReport?: string | null; forDay?: string; yourReportFor?: string } | { shared: false; says: string; yourOwnReport: string | null; forDay?: string; yourReportFor?: string }
   /**
    * "YOUR SHARE" (request 107 c; board-as-participant.txt: "4 of your 5 sales so far; 3 paid. Only
    * you and Wairimu see your share."). Only this reader's own targets with a number set, each
@@ -235,7 +235,7 @@ export type BoardPresent = {
   } | null
   participants: { id: string; name: string | null; role: string | null; managingOnly: boolean; signedOffAt: string | null; partyType?: string }[]
 
-  phaseSpine?: { startsAt: string | null; endsAt: string | null; currentSession: number; sessions: { n: number; state: string; date: string | null; /** The day it opens, for a session not yet done. */ opensOn?: string | null; /** The engine's own sentence for this session, e.g. "Session 5 opens on 12 October." */ says?: string }[] }
+  phaseSpine?: { startsAt: string | null; endsAt: string | null; currentSession: number; sessions: { n: number; state: string; date: string | null; /** The day it opens, for a session not yet done. */ opensOn?: string | null; /** The engine's own sentence for this session, e.g. "Session 5 opens on 12 October." */ says?: string; /** The day it opened; null while it has not (one-count-for-the-sessions.ts). */ openedOn?: string | null }[] }
   /**
    * The ground's pre-agreed intent, set at creation. Null when none was set.
    *
@@ -248,7 +248,7 @@ export type BoardPresent = {
   changeSinceLast?: ChangeSinceLast
   /** REQUEST 123: "The 90 days, in three steps", on the onboarding board only. */
   ninetyDays?: NinetyDays
-  quickRead?: { label: string; value: string; sub: string; tone: string }[]
+  quickRead?: { label: string; value: string; sub: string; tone: string; says?: string | null }[]
   objectives?: {
     /**
      * Where the count comes from the items on record (an-aim-counted-from-its-items.ts, Msingi U5 and U6): what people said and what
@@ -256,6 +256,8 @@ export type BoardPresent = {
      * which, as this reader may read it: every share to whoever runs the check-in, only their own to anybody else.
      */
     fromTheItems?: { says: string; said: number; proven: number; shares: string[] } | null
+    /** What each person said they had done against it, said and not shown; `says` is the server's sentence while it is not the count. */
+    saidBy?: { participantId: string; name: string | null; said: string; on?: string; says?: string | null; figure?: number | null }[]
     /** What the target assumes, the lead's lines (U.7). */
     assumes?: string[]
     /**
@@ -277,7 +279,11 @@ export type BoardPresent = {
       say: string
       covered: number | null
     }
-    id: string; name: string; count: number; prevCount: number; target: number | null; delta: number; isNew: boolean
+    id: string; name: string; count: number; prevCount: number; target: number | null; delta: number | null; isNew: boolean
+    /** Whether anybody has reported against it; false makes a count of 0 "Nothing has been reported yet." (D-322W). */
+    reported?: boolean
+    /** What people said is still being read against it: no count is stated until it is (R7-03). */
+    beingRead?: boolean
     /** The lead's own line about what is not settled here - a number nobody has defined is not agreed. */
     notSettled?: string | null
     /**
@@ -371,7 +377,9 @@ export type BoardPresent = {
     nameIsTheirRole: boolean
     target: number | null
     count: number
-    reason: 'has not answered' | 'something in the way two weeks' | 'behind the pace' | 'nothing checkable' | 'waiting on someone' | 'nothing to do' | 'not let in'
+    /** What they said of their own target while it is not the count (D-03-R5-03). */
+    saidOfTheirTarget?: string | null
+    reason: 'has not answered' | 'something in the way two weeks' | 'behind the pace' | 'nothing checkable' | 'being read' | 'not finished' | 'waiting on someone' | 'nothing to do' | 'not let in'
     /** What happened and what would change it, in a full sentence from the server. Shown under the pill in place of a fixed phrase. */
     says: string
     ask: string | null
@@ -394,6 +402,8 @@ export type BoardPresent = {
   }[]
   contribution?: {
     participantId: string; name: string | null; remit: string | null; remitDefined: boolean
+    /** Their job title on record, said as a job title, never as the lead's note (D-197). */
+    jobTitle?: string | null
     /** Always null. There is deliberately no on-track/below-track label - see board.service.ts. */
     position: null; positionLabel?: string | null; reason: string | null
     fnLabel?: string | null; fnConfident?: boolean; isBlocked?: boolean; ownVoice?: string | null
@@ -464,7 +474,7 @@ export type BoardPresent = {
   /** `action` is sent to the lead alone - see `AnAction`. */
   decisions?: { question: string; why: string; owner: string; source: 'blocker' | 'divergence' | 'still open'; action?: AnAction }[]
   /** What is still open that the person handling it can settle: on the board, never under what needs the lead (round 6, A8). */
-  stillOpen?: { question: string; why: string }[]
+  stillOpen?: { question: string; why?: string }[]
   poll?: { id: string; question: string; options: { id: string; label: string; who: (string | null)[]; whoIds: string[]; count: number }[] } | null
 
   /**
@@ -491,7 +501,7 @@ export type BoardPresent = {
    * rebuilt from `active`/`total`/`nudged` on this side.
    */
   activeLine?: TheActiveLine
-  /** "Your full report is ready in a moment." Served to the lead only, while setup's report is still being written after the save. */
+  /** "The report on what you set up will be in My work in a moment." Served to the lead only, while setup's report is still being written after the save. */
   fullReportComing?: string
   /**
    * ANCHOR PIECES 12/13/20, THE MONTH BOARD, "Are we moving together?" (section 24;
@@ -885,10 +895,9 @@ export type BoardPresent = {
     state: 'blocking' | 'waiting'
     says: string
     raised: { times: number; firstRaisedAt: string; lastRaisedAt: string; says: string; sessions: number[]; inSessions: string }
-    proof: { state: string; says: string }
     timeGiven: string
     wouldClearIt: string | null
-    wouldClearItSays: string
+    wouldClearItSays: string | null
     holdingUp: string | null
   }[]
 } & TheAnchorBoardSections
@@ -930,6 +939,8 @@ export interface AServedWorkRow {
   owner: string | null
   ownerParticipantId: string | null
   due: string | null
+  /** True where its stage is a finished one (Delivered, Accepted, Paid for), from the server's one list. */
+  finished?: boolean
   /** The day somebody last spoke about it in a check-in, "2026-09-30" - the day of the line it came from. Null for a row added on the board. */
   lastSaidOn?: string | null
   /**
@@ -941,7 +952,7 @@ export interface AServedWorkRow {
   groupSays?: string
   fields: Record<string, string>
   /** "said": read from somebody's check-in, with `said` holding their words exactly. "lead": added by the lead. */
-  from: 'said' | 'lead'
+  from: 'said' | 'lead' | 'goal'
   said?: string
   /**
    * REQUEST 89: WHO SAID THIS RECORD, as a first name ("Baraka"), or "a colleague" (lower case,

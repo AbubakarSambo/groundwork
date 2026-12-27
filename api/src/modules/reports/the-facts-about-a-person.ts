@@ -1,4 +1,5 @@
 import { numbersWithUnits } from '../conversation/what-does-not-add-up';
+import type { HowALineWasProved } from '../board/the-proof-on-each-item';
 import { theCustomerALineIsAbout } from '../board/a-deals-units-are-not-a-target';
 /**
  * WHAT THE RECORD HOLDS ABOUT ONE PERSON, AS FACTS RATHER THAN AS A PARAGRAPH.
@@ -25,7 +26,8 @@ import { theCustomerALineIsAbout } from '../board/a-deals-units-are-not-a-target
 import { whatDoesNotAddUp, type AThingOnRecord, type ATargetTheyHold } from '../conversation/what-does-not-add-up';
 import { aDefinitionOfSuccessHolds } from '../grounds/a-dump-is-many-things';
 import { carriesANumber, theNumbersIn } from './a-number-written-as-a-word-is-a-number';
-import { theDaySaid, theItemsALineNames, whereItStandsSaid, type AnItemWithItsHistory } from './an-item-and-its-history';
+import { theDaySaid } from './an-item-and-its-history';
+import { A_NUMBER } from '../../common/a-number-as-written';
 
 export interface APersonToWriteUp {
   participantId: string;
@@ -33,10 +35,11 @@ export interface APersonToWriteUp {
   label: string;
   isLead: boolean;
   /** What they said, each with `on`, the day it was written (whenALineWasSaid), where the caller knows it. */
-  said: (AThingOnRecord & { on?: Date | string | null })[];
+  /* Each line's standing and the assessment's reading of it, from the line itself (round 4 review), so a conclusion about it has its proof in front of it. */
+  /* And how the promise the line made ended, from the promise's own row (a-promise-line-carries-how-it-ended.ts): the words' cleaner takes a bracket off. */
+  /* And what the line is about, with where each of those items stands now (whatALineIsAboutSaid), said beside it. */
+  said: (AThingOnRecord & { on?: Date | string | null; standing?: string | null; proved?: HowALineWasProved | null; reading?: string | null; ended?: string | null; about?: string })[];
   targets: ATargetTheyHold[];
-  /** The items on the board that are theirs, each with its history (an-item-and-its-history.ts). */
-  items?: AnItemWithItsHistory[];
   /** The documents they sent that everybody in the check-in can open, each with what was read from it (a-document-in-the-corpus). */
   sent?: ADocumentTheySent[];
   /**
@@ -54,6 +57,8 @@ export interface ADocumentTheySent {
   called: string;
   on?: Date | string | null;
   reads: string[];
+  /** They took back what they said with it (theDocumentsTakenBack, the one owner of proof): it shows nothing (retest 23, D-12-R20-01). */
+  takenBack?: boolean;
 }
 
 /** One number this person holds, and where it came from. */
@@ -101,12 +106,6 @@ export interface PersonFacts {
   dayOfTheEarlierFigure?: string | null;
   dayOfWhatIsInTheWay?: string | null;
   /**
-   * WHERE THEIR ITEMS STAND, FROM THE RECORD, AND NOTHING ELSE (Halden round 3, group 15 review; R76). Each of their items through
-   * whereItStandsSaid: "IDEC-2026-029 is Paid, and before that waiting on somebody else to act", with no day: the day a row moved is not the day it happened (U10). The items
-   * named in what they said come first. A finding about an item starts from here; what somebody said about it is what they said, on its day.
-   */
-  whereTheirItemsStand?: string[];
-  /**
    * EVERYTHING THEY SAID, OLDEST FIRST, EACH WITH ITS DAY, AND EVERY DOCUMENT THEY SENT (Msingi round 5, R5-7).
    *
    * The fields above are picks: the latest line with a number, the latest worry, an earlier figure. They are kept, because each one names
@@ -116,8 +115,9 @@ export interface PersonFacts {
    * finding said she should finish it. The writer is now given the whole of what each person said and sent, and works out what is true
    * from it.
    */
-  everythingTheySaid: { day: string | null; text: string }[];
-  whatTheySent: { day: string | null; called: string; reads: string[] }[];
+  /** `proved`: how the line stands proved, from the one owner of proof (the-proof-on-each-item.ts). */
+  everythingTheySaid: { day: string | null; text: string; standing?: string | null; proved?: HowALineWasProved | null; reading?: string | null; ended?: string | null; about?: string }[];
+  whatTheySent: { day: string | null; called: string; reads: string[]; takenBack?: boolean }[];
   /** The latest worry or tension they named, preferring one in that session with a detail in it. */
   whatTheySayIsInTheWay: string | null;
   /**
@@ -204,14 +204,6 @@ export function everMentioned(said: AThingOnRecord[], figure: number): boolean {
   return false;
 }
 
-/** Each item where the record has it now, with its history; the items named in what they said first. */
-function whereTheirItemsStand(items: AnItemWithItsHistory[], said: string[]): string[] {
-  const named = new Set(said.flatMap((t) => theItemsALineNames(t, items)));
-  return [...items.filter((i) => named.has(i)), ...items.filter((i) => !named.has(i))]
-    .map((i) => { const w = whereItStandsSaid(i); return w ? `${i.name} is ${w}` : null; })
-    .filter((x): x is string => !!x);
-}
-
 /**
  * THE FACTS, AND NOT ONE WORD MORE.
  *
@@ -249,7 +241,7 @@ export function factsAbout(p: APersonToWriteUp, thisSession: number): PersonFact
    */
   /* Counts, not money: "40 units, KES 200,000" said again as "40 units" is the same count said again. */
   const counts = (t: string): number[] => {
-    const withoutMoney = String(t ?? '').replace(/\b(?:KES|KSh|Ksh|NGN|USD|GHS|ZAR|TZS|UGX|RWF)\s?\d[\d,]*(?:\.\d+)?\s*(?:k|m|million|thousand)?/gi, ' ');
+    const withoutMoney = String(t ?? '').replace(new RegExp(String.raw`\b(?:KES|KSh|Ksh|NGN|USD|GHS|ZAR|TZS|UGX|RWF)\s?${A_NUMBER}(?:\.\d+)?\s*(?:k|m|million|thousand)?`, 'gi'), ' ');
     const c = numbersWithUnits(withoutMoney).filter((n) => n.unit !== 'money' && n.unit !== 'percent').map((n) => n.value);
     return c.length ? c : theNumbersIn(t);
   };
@@ -349,11 +341,10 @@ export function factsAbout(p: APersonToWriteUp, thisSession: number): PersonFact
   /* A difference between how the work runs and how it is supposed to run is something the lead
      should look at, whoever turns out to be right about it. */
   const hasGap = !!twoNumbers || !!neverSaid || doesNotAddUp.length > 0 || howItReallyRuns.length > 0;
-  const items = p.items ?? [];
   /* Oldest first, by round and then by day; the same words said twice are said once. */
   const inOrder = [...said].sort((a, b) => a.session - b.session || dayOf(a) - dayOf(b));
   const everything = inOrder
-    .map((s) => ({ day: theDaySaid((s as any).on ?? null), text: clean(s.text) }))
+    .map((s) => ({ day: theDaySaid((s as any).on ?? null), text: clean(s.text), standing: s.standing ?? null, proved: s.proved ?? null, reading: s.reading ?? null, ended: (s as any).ended ?? null, ...((s as any).about ? { about: (s as any).about as string } : {}) }))
     .filter((s, i, all) => s.text && all.findIndex((x) => x.text.toLowerCase() === s.text.toLowerCase()) === i);
 
   return {
@@ -368,10 +359,9 @@ export function factsAbout(p: APersonToWriteUp, thisSession: number): PersonFact
     dayOfWhereTheyAre: theDaySaid((stand as any)?.on ?? null),
     dayOfTheEarlierFigure: theDaySaid((earlier as any)?.on ?? null),
     dayOfWhatIsInTheWay: theDaySaid((worry as any)?.on ?? null),
-    whereTheirItemsStand: whereTheirItemsStand(items, [stand, earlier, worry].map((x) => x?.text ?? '')),
     everythingTheySaid: everything,
     whatTheySent: (p.sent ?? [])
-      .map((d) => ({ day: theDaySaid(d.on ?? null), called: String(d.called ?? '').trim(), reads: (d.reads ?? []).map((r) => String(r ?? '').trim()).filter(Boolean) }))
+      .map((d) => ({ day: theDaySaid(d.on ?? null), called: String(d.called ?? '').trim(), reads: (d.reads ?? []).map((r) => String(r ?? '').trim()).filter(Boolean), ...(d.takenBack ? { takenBack: true } : {}) }))
       .filter((d) => d.called),
     whatTheySayIsInTheWay: worry ? clean(worry.text) : null,
     whyTheySayTheyAreOnIt: why ? clean(why.text) : null,

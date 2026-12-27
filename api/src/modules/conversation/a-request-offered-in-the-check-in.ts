@@ -4,6 +4,7 @@ import { STARTED_FROM_THE_ANCHOR } from './the-anchor-weekly-check-in';
 import { looksLikeARequest, shallITreatThisAs } from '../public-api/a-whatsapp-message-is-routed';
 import { readLeaveDates, soundsLikeLeave } from '../suites/leave-said-in-chat';
 import { readSpending } from '../suites/spend-said-in-chat';
+import { A_NUMBER } from '../../common/a-number-as-written';
 
 /**
  * A REQUEST OFFERED IN THE CHECK-IN (anchor pieces 26 and 27; section 22; decision 105 item 4).
@@ -55,7 +56,7 @@ const CODES: Record<string, string> = { kes: 'KES', ksh: 'KES', usd: 'USD', ngn:
  */
 export function theSumAskedFor(message: string): ThePrefill {
   const t = (message ?? '').trim();
-  const money = [...t.matchAll(/(?:(KES|KSh|Ksh|USD|NGN|GHS|GBP|EUR|ZAR|\$|£|€|₦)\s?)?(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|million|m)?\b(?:\s*(shillings?|bob|naira|dollars?|pounds?|euros?|cedis?|rand|KES|KSh|USD|NGN|GHS))?/gi)]
+  const money = [...t.matchAll(new RegExp(String.raw`(?:(KES|KSh|Ksh|USD|NGN|GHS|GBP|EUR|ZAR|\$|£|€|₦)\s?)?(${A_NUMBER}(?:\.\d+)?)\s*(k|thousand|million|m)?\b(?:\s*(shillings?|bob|naira|dollars?|pounds?|euros?|cedis?|rand|KES|KSh|USD|NGN|GHS))?`, 'gi'))]
     .filter((m) => m[1] || m[3] || m[4] || /\d{4,}|\d,\d{3}/.test(m[2]));
   if (money.length !== 1) return {};
   const m = money[0];

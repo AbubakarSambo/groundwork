@@ -24,16 +24,16 @@ import { useEntryStore, hasNoNameYet } from '@/stores/entry'
 import { useEntryFillsInPanelStore } from '@/stores/entry-fills-in-panel'
 import { useAuthStore } from '@/stores/auth'
 import { planLimitNotice } from '@/lib/the-plan-limit-notice-fits-the-reader'
-import { VennIcon } from '@/components/gw/VennIcon'
+import { cadenceLabel } from '@/lib/cadence'
 import { plannedSessionsFor } from '@/lib/sessionCount'
-import { SlowStep, CLOSING_STEPS } from '@/components/gw/SlowStep'
+import { SlowStep, SETTING_UP_STEPS } from '@/components/gw/SlowStep'
 import { toast } from 'sonner'
 import AskYourTeamOneThing from './AskYourTeamOneThing'
 import { TheDoor } from './TheDoor'
 import { rememberTheFirstCheckInClosing } from '@/lib/the-closing-after-your-first-check-in'
-import { theDayTheyNamed } from '@/lib/the-day-they-named'
 import { theDaysADailyCheckInTakes, theDaysToSave } from '@/lib/a-daily-check-in-is-weekdays'
 import { theScheduleTheySaid } from '@/lib/the-schedule-they-said'
+import { WHO_READS_WHAT_THEY_SEND } from '@/lib/who-reads-what-they-send'
 import { TheSetup, theDay, ANCHOR_PEOPLE_STEP_RULES, THE_ANCHOR_FIRST_QUESTION, takeTheServedFirstQuestion, rememberTheServedFirstQuestion, theAnchorStartSucceededForThisTab, rememberTheAnchorStartSucceeded } from './TheSetup'
 import type { ThePeopleStepRules } from '@/api/anchorShapes'
 import { TheLeadsReveal } from '@/components/gw/TheLeadsReveal'
@@ -44,7 +44,7 @@ import { theKindOfCheckIn, SAY_WHAT_IT_IS } from './ThisSoundsLike'
 import { scrollTo } from '@/lib/scroll-to'
 import { TheReportYouSawAtTheEnd } from '@/components/gw/TheReportYouSawAtTheEnd'
 import { nothingInternalReachesTheBubble } from '@/lib/nothing-internal-reaches-the-bubble'
-import { clearEntryHandover, theSetupKey, SETUP_KEY, keepTheSetup, theSetupIsKept, throwTheSetupAway, useAnUnfinishedSetup, howManyTimesTheSetupWasKept } from '@/pages/auth/entry-handover'
+import { clearEntryHandover, theSetupKey, adoptTheKeptSetupKey, SETUP_KEY, keepTheSetup, theSetupIsKept, throwTheSetupAway, useAnUnfinishedSetup, howManyTimesTheSetupWasKept } from '@/pages/auth/entry-handover'
 import { rememberWhoWasNotInvited } from '@/pages/grounds/who-was-not-invited'
 import { API_ORIGIN } from '@/lib/where-the-api-lives'
 import { useTheTrap } from '@/components/gw/a-field-nobody-can-see'
@@ -61,6 +61,7 @@ import { WhichDaysTheyWork } from '@/components/gw/WhichDaysTheyWork'
 import { Button, Callout, Note, Section, TextField, TextArea, Bubble, Composer, Modal, Mark, GroundworkIsWriting } from '@/components/gw/ui'
 import { whatTheServerSaid } from '@/lib/what-the-server-said'
 import { GETTING_YOUR_FIRST_QUESTION_READY } from '@/lib/opening-is-slow'
+import { WAITS_FOR_AN_ADMIN } from '@/lib/a-check-in-waits-for-an-admin'
 
 /*
  * A COLLEAGUE ON THE INVITE LIST, BY ID (U.4). The list of colleagues carries no addresses, so a
@@ -154,6 +155,8 @@ interface OnboardingSelections {
   peoplePhones?: Record<string, string>
   /** What each named person does, as the lead described them in the conversation (server peopleRoles). */
   peopleRoles?: Record<string, string>
+  /** The company each named guest answers for, as the server's reading heard it (D-258A). */
+  peopleOrganisations?: Record<string, string>
   goals?: string[]
   checkinTiming?: string
   timeframe?: string
@@ -171,7 +174,17 @@ interface OnboardingSelections {
   timelineDays?: number
   runsUntilEnded?: boolean
   yourRole?: string
+  /** Who runs it, when the lead said somebody else does: the server's reading (D-190). */
+  leadName?: string
+  /** The one weekday it happens on, as the server's reading heard it (D-223). */
+  anchorDay?: number
   noAimAndTheySaidSo?: boolean
+  /** What the lead said the check-in is about, as the server's reading heard it: said back on the panel and saved as key facts (D-073). */
+  keyFacts?: { label: string; fact: string }[]
+  /** The questions the check-in will ask, word for word, as setup said them back for the lead to keep, change or drop (row 02.05). */
+  questions?: { who: string; question: string }[]
+  /** The time of day it asks, HH:MM, when they named one (the 19 December demo recording, F1.2); none is 8 in the morning. */
+  opensAt?: string
   /**
    * THE ANCHOR'S SEVEN ITEMS, AS THE CONVERSATION HEARS THEM (fault 2; request 144 (2) and (3)).
    * Not served yet - every one of the seven keys is optional, and this is `{}` until the engine
@@ -311,8 +324,10 @@ const SESSION_END_PATTERNS = [
 // ready fires on a reply that still contains a question, we replace that reply
 // with a clean no-question closer. The user then sees only the closer plus the
 // wrap-up card (which has its own buttons), never a dead-end question.
+/* A question said back word for word, in quotation marks, is something the check-in will ask, not a question to her (D-314A, D-338W). */
+const outsideTheQuotes = (text: string): string => (text ?? '').replace(/[“"][^”"]*[”"]/g, '')
 export function replyHasQuestion(text: string): boolean {
-  return /\?/.test(text ?? '')
+  return /\?/.test(outsideTheQuotes(text))
 }
 /**
  * IT MUST NOT CLAIM TO HAVE WHAT IT NEEDS, BECAUSE THE CARD UNDERNEATH SAYS WHAT IT HAS.
@@ -346,12 +361,38 @@ export const ONBOARD_READY_CLOSER =
    * is actually true: there is enough from the conversation itself to move on.
    */
   /* One voice, "I" (Hafsah's fixed rule, 3 November 2026; staging check S15): Groundwork never names itself in the third person. */
-  'I have enough from the conversation to set this up. Here is what you said.'
+  /* D-274W: "Here is what you said." had nothing after it in the chat. It says what is true instead: nothing goes until she saves it. */
+  'I have enough from what you said to set this up. Nothing is sent until you save it.'
 // The reply to actually display: when the endpoint signals ready but the reply
 // still asks a question, show the clean closer instead so no question is
 // stranded. Otherwise show the reply verbatim.
 export function onboardDisplayReply(reply: string, ready: boolean): string {
-  return ready && replyHasQuestion(reply) ? ONBOARD_READY_CLOSER : reply
+  if (!ready || !replyHasQuestion(reply)) return reply
+  /* What she has to read stays: the questions the check-in will ask, word for word, under their heading. Only the lines that ask her
+     something go, and the closer takes their place, so a heading is never left with nothing under it (D-314A) and the questions she
+     keeps by saving are the ones she read (D-272W). */
+  /* D-341W: the reply already ends on the product's one last line (theLastLineOfSetup), so nothing is added after it: the closer only
+     stands in where nothing that asks her nothing is left. */
+  return theLinesThatDoNotAsk(reply) || ONBOARD_READY_CLOSER
+}
+
+/** The sentences of a reply that ask her nothing, with a heading kept only where something it introduces is kept after it. */
+function theLinesThatDoNotAsk(reply: string): string {
+  /* Sentence by sentence, so "I set it up. Here are the questions: “…?” Is that right?" keeps all but its last sentence. */
+  const pieces = reply.split('\n').flatMap((l, line) => l.split(/(?<=[.!?:][”"]?)\s+(?=[A-Z0-9“"])/).map((said) => ({ line, said })))
+    .filter((p) => !/\?/.test(outsideTheQuotes(p.said)))
+  const kept = pieces.filter((p, i) => {
+    if (!/:\s*$/.test(p.said.trim())) return true
+    const next = pieces.slice(i + 1).find((x) => x.said.trim())
+    /* What it introduces follows it in the same paragraph; the close a paragraph below is not under it. */
+    return !!next && next.line <= p.line + 1 && !/:\s*$/.test(next.said.trim())
+  })
+  return [...new Set(kept.map((p) => p.line))].map((line) => kept.filter((p) => p.line === line).map((p) => p.said).join(' ')).join('\n').trim()
+}
+
+/** While a reply is being written, a heading waits for what it introduces (D-314A: "Here are the questions for Halima:" stood alone). */
+export function whileItIsBeingWritten(draft: string): string {
+  return draft.replace(/[^.!?\n]*:\s*$/, '').trimEnd()
 }
 
 // --- Anonymous correction (ISSUE-17 safe) -----------------------------------
@@ -1268,6 +1309,14 @@ export function whatOpeningTheLinkDoes(people: number, startsOnLater: string | n
    the subject of this check-in." Shown on the lead's own page only; nothing of it reaches the person.
    SCREEN FAULT 6(b): "Your note" was a label naming the thing that follows ("note:"), not a sentence
    - "You wrote" says who said it, the way the rest of this function already reads as plain speech. */
+/** A line of the set-up panel with the person's company beside their name, as People and setup and the board show it (D-258A). */
+export function aLineWithTheirCompany(line: string, companies: Record<string, string> | undefined): string {
+  const hit = Object.entries(companies ?? {}).find(([name, company]) => name.trim() && company?.trim() && line.toLowerCase().includes(name.trim().toLowerCase()))
+  if (!hit || line.includes(`(${hit[1].trim()})`)) return line
+  const at = line.toLowerCase().indexOf(hit[0].trim().toLowerCase()) + hit[0].trim().length
+  return `${line.slice(0, at)} (${hit[1].trim()})${line.slice(at)}`
+}
+
 export function anEntryAsASentence(entry: string, shownAs: (head: string) => string = (h) => h): string {
   const [who, ...rest] = entry.split(' - ')
   const address = shownAs(who)
@@ -1969,19 +2018,29 @@ export function EntryChatPage() {
     const facts = SCENARIO_FACTS[theSituationSaved]
     if (!facts) return
     if (!cadenceChosen) setCadence(CADENCE_VALUE[facts.cadence] as typeof cadence)
-    if (!endChosen && facts.cadence !== 'One time') {
-      const from = checkInBy ? new Date(`${checkInBy}T00:00:00`) : theOrganisationsToday()
+    /* The rhythm that will be saved decides whether there is an end to work out: a check-in held one time has none, so an end
+       worked out while it was still every two weeks is taken back off (20-day run, D-039). */
+    const theRhythm = cadenceChosen ? cadence : CADENCE_VALUE[facts.cadence]
+    if (!endChosen && (theRhythm === 'ONE_TIME' || theRhythm === 'SEQUENTIAL')) setLastCheckInBy('')
+    /* No end she did not give (D-341W: the Friday word was saved to end on 31 March, the usual length of a situation that goes on, which
+       she never said). Without a length said, a situation that goes on runs until she ends it, and the summary says so where she can
+       change it. */
+    else if (!endChosen && !plannedFrom?.timelineDays && facts.ongoing) { setLastCheckInBy(''); setRunsUntilEnded(true) }
+    else if (!endChosen) {
+      /* Counted from the day the first check-in opens, never the day it is set up: six weeks of Mondays set up on a Friday ended on the sixth
+         Friday, before the sixth Monday, so it held five (25 December 2026). */
+      const [from] = whenTheCheckInsLand({ cadence: theRhythm as typeof cadence, anchorDay: cadenceAnchorDay, startsAt: checkInBy ? new Date(`${checkInBy}T00:00:00`) : null, workingDays, howMany: 1 })
       /* The length said in the conversation first ("six weeks"), else the situation's usual one. */
       const days = plannedFrom?.timelineDays ?? facts.timelineDays
       /* The end is the day of the last check-in, as many as that length holds at this rhythm. */
-      const gap = ({ DAILY: 1, WEEKLY: 7, FORTNIGHTLY: 14, MONTHLY: 30 } as Record<string, number>)[cadenceChosen ? cadence : CADENCE_VALUE[facts.cadence]] ?? 1
+      const gap = ({ DAILY: 1, WEEKLY: 7, FORTNIGHTLY: 14, MONTHLY: 30 } as Record<string, number>)[theRhythm] ?? 1
       const n = Math.max(1, Math.floor(days / gap))
       const end = gap === 30
         ? new Date(from.getFullYear(), from.getMonth() + (n - 1), from.getDate())
         : new Date(from.getFullYear(), from.getMonth(), from.getDate() + gap * (n - 1))
       setLastCheckInBy(`${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`)
     }
-  }, [theSituationSaved, cadenceChosen, cadence, endChosen, checkInBy, plannedFrom?.timelineDays, onboardingSelections.classifiedScenario, scenario, pickedSituation])
+  }, [theSituationSaved, cadenceChosen, cadence, endChosen, checkInBy, cadenceAnchorDay, workingDays, plannedFrom?.timelineDays, onboardingSelections.classifiedScenario, scenario, pickedSituation])
 
   /*
    * THE SUMMARY IS FILLED IN FROM WHAT THE LEAD SAID (setup page, piece 3a). Walked on 13 October:
@@ -1995,10 +2054,8 @@ export function EntryChatPage() {
    */
   useEffect(() => {
     const said = theScheduleTheySaid(theirOwnSetupWords(onboardingHistory))
-    /* The card and the summary read the same state, so what she said ticks both at once (setup page
-       review: the card stayed "0 of 4 set" after "Weekly, on Thursdays, with no end. Call it New
-       accounts.", when the engine's own extraction missed it). Her change on the summary stands. */
-    if (said.cadence && !cadenceChangedOnTheSummary.current) { setCadence(said.cadence); setCadenceChosen(true); keepTheRhythm({ cadence: said.cadence, cadenceChosen: true }) }
+    /* The rhythm comes from the setup reading alone (res.extracted.cadence, below), which understands a correction (D-039).
+       Her change on the summary stands. */
     if (said.workingDays && !daysChangedOnTheSummary.current) { daysAreTheDailyDefault.current = false; setWorkingDays(said.workingDays); keepTheSchedule({ workingDays: said.workingDays }) }
     if (!endChangedOnTheSummary.current) {
       if (said.endsOn) { setRunsUntilEnded(false); setLastCheckInBy(said.endsOn); setEndChosen(true); keepTheSchedule({ runsUntilEnded: false, lastCheckInBy: said.endsOn, endChosen: true }) }
@@ -2026,6 +2083,7 @@ export function EntryChatPage() {
    * The setup only came back after reloading /start. Both ways in now use this.
    */
   function restoreTheSavedSetup(saved: EntrySession) {
+      adoptTheKeptSetupKey((saved as { setupKey?: unknown }).setupKey)
       /* A setup kept before the page's own lines were left out of the record is read without them too (whatWasSaid). */
       setHistory(whatWasSaid(saved.history))
       if (saved.report) { try { setSessionReport(JSON.parse(saved.report)); setReportMadeFrom(saved.history.length) } catch { /* legacy plain text - discard */ } }
@@ -2068,7 +2126,7 @@ export function EntryChatPage() {
       if (saved.closed) setClosed(true)
       /* Her setup conversation comes back whichever step she left at. Restored only while setup was open, a lead who came back to
          the save card saved with none of her own words, so her setup was read from nothing and the target she gave never became a
-         target (Drop Access and RHEA Soil, 22 November). */
+         target (Baridi Appliances and Kilimo Traders, 22 November). */
       if ((saved as any).onboardingHistory) {
         setOnboardingHistory((saved as any).onboardingHistory)
         setOnboardingReady((saved as any).onboardingReady ?? false)
@@ -2247,7 +2305,7 @@ export function EntryChatPage() {
    * came back as "1 session planned" after a reload, with the conversation intact above it.
    */
   /* Her setup conversation is in every save, because `saveSession` writes the record whole: a save without it erased it, and the save
-     then sent none of her words, so the target she gave in setup was never read (Drop Access and RHEA Soil, 22 November). */
+     then sent none of her words, so the target she gave in setup was never read (Baridi Appliances and Kilimo Traders, 22 November). */
   function persistCheckin(h: Turn[], cl = false, rep = '') {
     saveSession({ scenario, history: h, closed: cl, report: rep, onboardingStep: ONBOARDING_STEPS, onboardingSelections, sessions, cadence, cadenceChosen, groundName, plannedFrom, thePeopleStep: thePeopleStepRules, anchorGroundLabel, schedule: theScheduleSoFar(), teamText: teamTextNow.current, onboardingHistory, onboardingReady } as any)
   }
@@ -2532,6 +2590,10 @@ export function EntryChatPage() {
    * click left the send reading the old state, so a card's first turn went out with no situation
    * and its own first question was never asked. Passed straight through, it cannot be stale.
    */
+  /* Which message is the latest sent, and which turn's reading is the newest applied: readings can arrive out of order once the box opens
+     with the reply (D-076). */
+  const setupTurnsSent = useRef(0)
+  const newestReadingFrom = useRef(0)
   async function sendOnboarding(text: string, scenarioNow?: string | null) {
     if (!text.trim() || onboardingLoading) return
     if (kindRefused.current) {
@@ -2549,6 +2611,14 @@ export function EntryChatPage() {
     setOnboardingHistory(newHistory)
     setInput('')
     setOnboardingLoading(true)
+    const thisTurn = ++setupTurnsSent.current
+    /* The reply joins the conversation, once it is written and again, the same, when the reading comes with it. */
+    const theReplyJoins = (reply: string, ready: boolean) => {
+      const h: Turn[] = [...newHistory, { role: 'assistant', content: onboardDisplayReply(reply, ready) }]
+      setOnboardingDraft('')
+      setOnboardingHistory(h)
+      return h
+    }
     /* B-220: a new attempt clears whatever the last one said, the same way the chat page's own
        "Try again" always has. */
     setOnboardingSendError(null)
@@ -2619,6 +2689,12 @@ export function EntryChatPage() {
         },
         /* The server says it is still working every ten seconds while it asks the model again (R6-1): the wait starts again each time. */
         () => { lastHeard = Date.now() },
+        /*
+         * THE BOX OPENS WITH THE REPLY (20-day run, D-076). Kevin read the question and the box stayed shut for 45 seconds, waiting on the
+         * reading of the conversation that comes after it. The reply joins the conversation and the box opens as soon as it is written;
+         * the panel fills in when the reading comes.
+         */
+        ({ reply, ready }) => { theReplyJoins(reply, ready); setOnboardingLoading(false) },
       )
       entryStreamPromise.catch(() => { /* a late answer after the watchdog already fired - see above */ })
       /*
@@ -2638,14 +2714,16 @@ export function EntryChatPage() {
           }, 1000)
         }),
       ]).finally(() => clearInterval(watchdog))
-      setOnboardingDraft('')
-      // Safety net: if the endpoint says we are ready to wrap up but the reply
-      // still asks a question, showing the wrap-up card would strand that
-      // question (the input hides). Swap the question-reply for a clean closer
-      // so the user never sees a question they cannot answer.
-      const assistantTurn: Turn = { role: 'assistant', content: onboardDisplayReply(res.reply, res.ready) }
-      const updatedHistory = [...newHistory, assistantTurn]
-      setOnboardingHistory(updatedHistory)
+      /*
+       * EVERY READING JOINS WHAT SETUP KNOWS, IN ORDER; THE CONVERSATION FOLLOWS THE LATEST MESSAGE (round 4 review, D-076). Kevin can
+       * write again before a turn's reading comes, so readings arrive out of order. Each one's values join what setup knows, but a reading
+       * older than one already applied only fills what that newer one left empty, so an older value never overwrites a newer one. The
+       * conversation, whether setup is ready and whether it ends come only from the latest message sent.
+       */
+      const theLatestMessage = setupTurnsSent.current === thisTurn
+      const aNewerReadingCame = newestReadingFrom.current > thisTurn
+      if (res.extracted && !aNewerReadingCame) newestReadingFrom.current = thisTurn
+      const updatedHistory = theLatestMessage ? theReplyJoins(res.reply, res.ready) : newHistory
       if (res.extracted) {
         /*
          * WHAT SETUP KNOWS IS THE SERVER'S ONE READING (fix plan, group 5). The server merges what it knew with what this turn read and
@@ -2655,14 +2733,19 @@ export function EntryChatPage() {
         const { responsibleFor, tryingToMove, howItContributes, seeingToday, whyItBothersYou, whatTheyDontUnderstand, whatTheyWouldDoDifferently, ...known } = res.extracted
         const seven = { responsibleFor, tryingToMove, howItContributes, seeingToday, whyItBothersYou, whatTheyDontUnderstand, whatTheyWouldDoDifferently }
         const heardAny = Object.values(seven).some((v) => v !== undefined)
+        const heardSeven = Object.fromEntries(Object.entries(seven).filter(([, v]) => v !== undefined))
+        /* What a reading adds: all it heard, or, from a reading older than one already applied, only what that newer one left empty. */
+        const joins = (heard: Record<string, unknown>, now: Record<string, unknown> | undefined) =>
+          aNewerReadingCame ? Object.fromEntries(Object.entries(heard).filter(([k, v]) => v !== undefined && now?.[k] === undefined)) : heard
         setOnboardingSelections(prev => ({
           ...prev,
-          ...(known as Partial<OnboardingSelections>),
+          ...(joins(known, prev as unknown as Record<string, unknown>) as Partial<OnboardingSelections>),
           /* The kind is never set on an anchor draft, whose kind is how they arrived. */
           ...(isAnchorDraft() ? { classifiedScenario: prev.classifiedScenario } : {}),
-          ...(heardAny ? { anchorItems: { ...prev.anchorItems, ...Object.fromEntries(Object.entries(seven).filter(([, v]) => v !== undefined)) } } : {}),
+          ...(heardAny ? { anchorItems: { ...prev.anchorItems, ...joins(heardSeven, prev.anchorItems as Record<string, unknown>) } } : {}),
         }))
-
+      }
+      if (res.extracted && !aNewerReadingCame) {
         /**
          * Use the rhythm and length they actually said.
          *
@@ -2699,7 +2782,8 @@ export function EntryChatPage() {
         }
         /* The name the reading heard, what they called it or what it is about in their words, unless they typed one in the header (user journeys, F-3). */
         if (res.extracted.name && hasNoNameYet(groundName)) setGroundName(res.extracted.name)
-        if (res.extracted.cadence) { setCadence(res.extracted.cadence); setCadenceChosen(true) }
+        /* How often, as the setup reading heard it: the one reader of the rhythm (D-039). Her change on the summary stands. */
+        if (res.extracted.cadence && !cadenceChangedOnTheSummary.current) { setCadence(res.extracted.cadence); setCadenceChosen(true); keepTheRhythm({ cadence: res.extracted.cadence, cadenceChosen: true }) }
         if (Array.isArray(res.extracted.cadenceDays) && res.extracted.cadenceDays.length >= 2) setCadenceDays(res.extracted.cadenceDays)
         /* "When I end it", as the engine heard it (piece 3a), unless she already set an end on the summary. */
         if (res.extracted.runsUntilEnded === true && !endChangedOnTheSummary.current) { setRunsUntilEnded(true); setEndChosen(true); keepTheSchedule({ runsUntilEnded: true, endChosen: true }) }
@@ -2709,8 +2793,9 @@ export function EntryChatPage() {
         /* Walk fault 5: the day she named for the check-ins ("every Monday"), unless she already chose
            one on the day picker. Without it the day came from the start date, which was a Sunday. */
         {
-          const said = theDayTheyNamed(updatedHistory.filter((t) => t.role === 'user').map((t) => t.content))
-          if (said != null && cadenceAnchorDay == null) setCadenceAnchorDay(said)
+          /* The setup's reading owns the day (D-223): "a Monday pulse" passed the word matcher that was here and was saved on today's weekday. */
+          const said = typeof res.extracted.anchorDay === 'number' ? res.extracted.anchorDay : null
+          if (said != null && cadenceAnchorDay == null) { setCadenceAnchorDay(said); keepTheSchedule({ cadenceAnchorDay: said }) }
         }
         if (res.extracted.timelineDays && res.extracted.timelineDays > 0) {
           /**
@@ -2726,9 +2811,11 @@ export function EntryChatPage() {
           if (planned != null) { setSessions(planned); setPlannedFrom({ timelineDays: res.extracted.timelineDays, cadence: res.extracted.cadence ?? cadence }) }
         }
       }
-      setOnboardingReady(res.ready)
-      persistOnboarding([], onboardingSelections, onboardingStep, updatedHistory, res.ready)
-      if (res.extracted) {
+      if (theLatestMessage) {
+        setOnboardingReady(res.ready)
+        persistOnboarding([], onboardingSelections, onboardingStep, updatedHistory, res.ready)
+      }
+      if (res.extracted && !aNewerReadingCame) {
         const heard = res.extracted
         const planned = heard.timelineDays && heard.timelineDays > 0 ? plannedSessionsFor(heard.timelineDays, heard.cadence ?? cadence, undefined, heard?.cadenceDays) : null
         keepTheRhythm({
@@ -2750,7 +2837,7 @@ export function EntryChatPage() {
        * AND NOW FOR EVERY LEAD (Hafsah, 26 October 2026): setup is the lead's first check-in. It gathered the lead's own first update and
        * ended with "Anything else I should know?", so its transcript is the first session's record and no second conversation opens.
        */
-      if (res.ready) endTheSetup(updatedHistory)
+      if (res.ready && theLatestMessage) endTheSetup(updatedHistory)
       setTimeout(() => {
         if (msgsRef.current) msgsRef.current.scrollTop = msgsRef.current.scrollHeight
       }, 50)
@@ -2791,7 +2878,7 @@ export function EntryChatPage() {
             : 'That did not send. Your message is back in the box. Try again.',
       )
     } finally {
-      setOnboardingLoading(false)
+      if (setupTurnsSent.current === thisTurn) setOnboardingLoading(false)
     }
   }
 
@@ -3083,7 +3170,9 @@ export function EntryChatPage() {
         // Each contributor gets its own token - the server generates one per participant.
         // Do NOT pass a shared inviteToken here; it would cause unique constraint failures
         // on the second contributor and silently drop them.
-        contributors: theTeamWith(box),
+        /* Who runs it, as the set-up's own reading heard it, marked on that person (D-190): the server makes them the lead, who confirms
+           before anybody is invited. */
+        contributors: withTheOneWhoRunsIt(theTeamWith(box)),
         /**
          * THE DOCUMENT SURVIVES AS A DOCUMENT, not just as words in the chat.
          *
@@ -3141,6 +3230,10 @@ export function EntryChatPage() {
          * things they typed.
          */
         leadsOwnWords: theirOwnSetupWords(onboardingHistory),
+        /* What the panel said back as the check-in's key facts, kept on References and resources at the save (D-073). */
+        ...(!isAnchorDraft() && onboardingSelections.keyFacts?.length ? { keyFacts: onboardingSelections.keyFacts } : {}),
+        ...(!isAnchorDraft() && onboardingSelections.questions?.length ? { questions: onboardingSelections.questions } : {}),
+        ...(onboardingSelections.opensAt ? { opensAt: onboardingSelections.opensAt } : {}),
         /* DECISION 133: no `managingOnly` any more. Every lead does their first check-in here and
            afterwards checks in only when they choose; the server treats every lead's later sessions
            as optional (api/src/modules/grounds/the-lead-checks-in-when-they-choose.ts). */
@@ -3212,7 +3305,7 @@ export function EntryChatPage() {
    */
   function sayWhoWasNotInvited(res: {
     groundId: string
-    contributors?: { email: string; waiting?: boolean }[]
+    contributors?: { email: string; waiting?: boolean; waitingBecause?: string }[]
     whyInvitesFailed?: { email: string; because: string }[]
     failedInvites?: string[]
     numbersNotKept?: { email: string; because: string }[]
@@ -3225,6 +3318,11 @@ export function EntryChatPage() {
     if (refused.length) {
       for (const f of refused) toast.warning(`${f.email}: ${f.because}`)
       rememberWhoWasNotInvited(res.groundId, refused)
+    }
+    /* Held for an admin: said from each person's own reason, the check-in's real state (D-022), never as a start date. */
+    if ((res.contributors ?? []).some((c) => c.waitingBecause === 'waiting_for_approval')) {
+      toast.info(WAITS_FOR_AN_ADMIN)
+      return
     }
     /* Held on purpose, so not said as waiting for a start date: Today says how many are ready to send. */
     const waiting = how.inviteLater ? 0 : (res.contributors ?? []).filter((c) => c.waiting).length
@@ -3242,7 +3340,7 @@ export function EntryChatPage() {
     if (history.length === 0) {
       setShowSave(false)
       setClosed(false)
-      toast.info('Nothing is on record yet. Your first check-in opens now; save when it closes.')
+      toast.info('Nothing is saved yet. Your first check-in opens now. Save when you finish it.')
       startCheckin.mutate()
       return
     }
@@ -3263,6 +3361,8 @@ export function EntryChatPage() {
       rememberTheFirstCheckInClosing(res.groundId)
       /* To the board (the approved journey, stage 9; plan round 32: "I have sent the invitations and I expect to see the board now"). */
       navigate(`/grounds/${res.groundId}/board`, { replace: true })
+      /* The end of setup is the start: an admin is offered the suites once, and answers in Ask, where the offer waits (Hafsah, 19 December 2026). */
+      if (res.suitesOffer) toast.info(res.suitesOffer, { duration: 60000, action: { label: 'Answer it', onClick: () => navigate('/chat') } })
       /*
        * WHERE THE PANEL THAT JUST VANISHED WENT.
        *
@@ -3502,6 +3602,11 @@ export function EntryChatPage() {
    */
   const atTheDoor = phase === 'onboarding' && onboardingHistory.length === 1 && !onboardingLoading && !pickedSituation && !anchorConversationOpensDirectly()
   /*
+   * NOTHING HAS BEEN SAID YET (25 December 2026). The first message failed and is back in the box, so there is no conversation to draw. The
+   * page was empty from the title down to the box at its foot, with "Who's in it" alone at the side. Now the box sits under the title.
+   */
+  const nothingSaidYet = phase === 'onboarding' && !atTheDoor && !onboardingLoading && !choosingAnotherKind && !closed && onboardingHistory.every((t) => t.role === 'assistant' && t.content === THE_OPENING_QUESTION)
+  /*
    * B-218: TELL THE SHELL "FillsInAsYouTalk" IS ON SCREEN, THE SAME WAY `useCheckInFocusStore`
    * already tells it about the live conversation. The panel renders exactly when
    * `phase === 'onboarding' && !atTheDoor` (see its own `{!atTheDoor && (...)}` below) - mirrored
@@ -3536,10 +3641,15 @@ export function EntryChatPage() {
 
   /* The team from the conversation, into the one team's lines (F5, stage 3; see changingTeam). Before the early returns, like every hook. */
   const namedKey = JSON.stringify([onboardingSelections.peopleNamed, onboardingSelections.peopleEmails, onboardingSelections.peoplePhones, inviteAdded])
+  /* Who the reading named last time, so somebody it has since dropped ("Not Adwoa, put Kojo instead") leaves the box too (D-153). */
+  const namedBefore = useRef<string[]>([])
   useEffect(() => {
     /* Signed in only: somebody signed out gives their email first, and their team box is filled when it is shown, as before. */
     if (!user) return
-    const next = withTheNamedAdded(teamTextNow.current, theTeamNamedInTheSetup())
+    const namedNow = (onboardingSelections.peopleNamed ?? []).map((n) => n.trim()).filter(Boolean)
+    const dropped = namedBefore.current.filter((n) => !namedNow.some((m) => m.toLowerCase() === n.toLowerCase()))
+    namedBefore.current = namedNow
+    const next = withTheNamedAdded(teamTextNow.current, theTeamNamedInTheSetup(), dropped)
     if (next !== teamTextNow.current) writeTheTeam(next)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [namedKey, !!user])
@@ -3573,7 +3683,7 @@ export function EntryChatPage() {
             <div className="gwui-ec-savecard-name-block">
               {withLabel && <div className="gwui-ec-savecard-name-label">Name this check-in</div>}
               <TextField
-                type="text" aria-label="Name this check-in" placeholder="e.g. Agent activation, Q1" value={groundName}
+                type="text" aria-label="Name this check-in" placeholder="For example, Sales team, January" value={groundName}
                 onChange={e => setGroundName(e.target.value)}
                 className="gwui-ec-savecard-field"
               />
@@ -3604,6 +3714,13 @@ export function EntryChatPage() {
    * open, filled with everybody named in the conversation and the number and email they gave: the lead types only the missing emails
    * and presses once. Somebody already in the organisation is recognised by name and needs no email.
    */
+  /** The company a guest answers for, as the set-up's reading heard it (D-258A): one reader, for the save and for the panel. */
+  function companyOf(name: string | undefined): string | undefined {
+    const companies = onboardingSelections.peopleOrganisations ?? {}
+    const n = (name ?? '').trim().toLowerCase()
+    const hit = n ? Object.keys(companies).find((k) => k.trim().toLowerCase() === n || k.trim().toLowerCase().split(/\s+/)[0] === n.split(/\s+/)[0]) : undefined
+    return hit ? companies[hit] : undefined
+  }
   /** The team as it stands, for the panel: each person who can be invited, on a line, and who was named with no email yet. */
   function theTeamAsItStands(): { people: string[]; noEmailYet: string[] } {
     const lines = teamText.split('\n').map((l) => l.trim()).filter(Boolean)
@@ -3614,8 +3731,8 @@ export function EntryChatPage() {
         /* The number the lead gave is shown with the person, so the list she saves reads "5 people" with five numbers, not names alone. */
         const head = e.split(' - ')[0].trim()
         const number = phones[head] ?? phones[head.toLowerCase()]
-        return number ? `${shownEntry(e)} Their number is ${number}.` : shownEntry(e)
-      }), ...lines.filter(reachable)],
+        return aLineWithTheirCompany(number ? `${shownEntry(e)} Their number is ${number}.` : shownEntry(e), onboardingSelections.peopleOrganisations)
+      }), ...lines.filter(reachable).map((l) => aLineWithTheirCompany(l, onboardingSelections.peopleOrganisations))],
       noEmailYet: lines.filter((l) => !reachable(l)).map(named),
     }
   }
@@ -3628,10 +3745,24 @@ export function EntryChatPage() {
     const todayIs = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
     return day > todayIs ? `Their first check-in opens on ${whenItWas(new Date(`${day}T12:00:00Z`), 'weekdayAndDay', 'UTC')}.` : 'Their first check-in opens as soon as you send this.'
   }
+  /*
+   * WHETHER SOMEBODY NAMED IN THE CONVERSATION IS ALREADY ON THE LIST, BY WHO THEY ARE (20-day run, D-011). Both readers compared the
+   * name with `shownAs`, which reads "Amina (amina@x.test)", so nobody named was ever found on the list: once a save had taken the box
+   * into the list, the box filled with the same six again and the panel said "12 people" for six. A person on the list is their
+   * address, their name as kept for that address, or the colleague they are.
+   */
+  function alreadyOnTheList(n: string): boolean {
+    const onTheList = new Set(inviteAdded.flatMap((e) => {
+      const head = e.split(' - ')[0].trim().toLowerCase()
+      return [head, (displayNames[head] ?? '').trim().toLowerCase()].filter(Boolean)
+    }))
+    const email = (onboardingSelections.peopleEmails?.[n] ?? '').trim().toLowerCase()
+    const colleague = colleagueNamed(n)
+    return onTheList.has(n.toLowerCase()) || (!!email && onTheList.has(email)) || (!!colleague && onTheList.has(`${A_COLLEAGUE}${colleague.id}`.toLowerCase()))
+  }
   function theTeamNamedInTheSetup(): string[] {
-    const onTheList = new Set(inviteAdded.map((e) => shownAs(e.split(' - ')[0]).trim().toLowerCase()))
     return (onboardingSelections.peopleNamed ?? []).map((n) => n.trim()).filter(Boolean)
-      .filter((n) => !onTheList.has(n.toLowerCase()) && !onTheList.has((colleagueNamed(n)?.name ?? '').toLowerCase()))
+      .filter((n) => !alreadyOnTheList(n))
       .map((n) => aLineFor({ name: n, email: onboardingSelections.peopleEmails?.[n] ?? null, phone: onboardingSelections.peoplePhones?.[n] ?? null }))
   }
   /**
@@ -3672,8 +3803,7 @@ export function EntryChatPage() {
      */
     /* By whole name, or by first name where the box writes only that ("Aisha, aisha@clinic.test"). */
     const inTheBox = new Set(people.flatMap((p) => { const n = (p.name ?? '').trim().toLowerCase(); return n ? [n, n.split(/\s+/)[0]] : [] }))
-    const alreadyAdded = new Set(inviteAdded.map((e) => shownAs(e.split(' - ')[0]).trim().toLowerCase()))
-    const leftOff = (onboardingSelections.peopleNamed ?? []).map((n) => n.trim()).filter((n) => n && !inTheBox.has(n.toLowerCase()) && !inTheBox.has(n.toLowerCase().split(/\s+/)[0]) && !alreadyAdded.has(n.toLowerCase()))
+    const leftOff = (onboardingSelections.peopleNamed ?? []).map((n) => n.trim()).filter((n) => n && !inTheBox.has(n.toLowerCase()) && !inTheBox.has(n.toLowerCase().split(/\s+/)[0]) && !alreadyOnTheList(n))
     /* The box is on the card for everybody now, so whoever the conversation named and the box left off is said. */
     const everyoneLeftOff = [...read.leftOut.map(whoTheyAre), ...leftOff]
     read.said = notOnTheCheckInYet(everyoneLeftOff)
@@ -3705,13 +3835,52 @@ export function EntryChatPage() {
       const hit = Object.keys(roles).find((k) => k.trim().toLowerCase() === n || k.trim().toLowerCase().split(/\s+/)[0] === n.split(/\s+/)[0])
       return hit ? roles[hit] : undefined
     }
+    /* And the company a guest answers for, as the set-up's reading heard it, kept on their place in the check-in (D-258A). */
     return entries.map((e) => {
       const person = asSomeoneToInvite(e, names, numbers)
-      if (person.context) return person
       const name = person.displayName ?? (person.colleagueId ? colleagues.find((c) => c.id === person.colleagueId)?.name : undefined)
+      const organisation = companyOf(name)
+      const withCompany = organisation ? { ...person, organisation } : person
+      if (person.context) return withCompany
       const role = roleOf(name)
-      return role ? { ...person, context: role } : person
+      return role ? { ...withCompany, context: role } : withCompany
     })
+  }
+  /**
+   * THE PERSON THE SET-UP'S READING SAYS RUNS IT, BY WHO THEY ARE (D-190). The reading names them as in its own list of people; the
+   * address the reading kept beside that name, or the colleague the page's one resolver finds for it (colleagueNamed, the same one the
+   * team list uses), is who they are. The server takes the lead by that mark, never by a name.
+   */
+  function withTheOneWhoRunsIt<T extends { email?: string; colleagueId?: string; displayName?: string }>(team: T[]): (T & { runsIt?: boolean })[] {
+    const named = isAnchorDraft() ? '' : (onboardingSelections.leadName ?? '').trim()
+    if (!named) return team
+    /* The address the reading kept beside the name, or the one on their line in the team, where one person there has that name. */
+    const sameName = team.filter((c) => (c.displayName ?? '').trim().toLowerCase() === named.toLowerCase())
+    const email = (onboardingSelections.peopleEmails?.[named] || (sameName.length === 1 ? sameName[0].email : '') || '').trim().toLowerCase()
+    const colleague = email ? null : colleagueNamed(named)
+    return team.map((c) => ((email && (c.email ?? '').trim().toLowerCase() === email) || (colleague && c.colleagueId === colleague.id) ? { ...c, runsIt: true } : c))
+  }
+  /**
+   * Everybody who could lead it, by the name the page shows, with the address that says who they are: those a save has put on the list, and
+   * those on a line in the team box, where everybody named in the chat is written. Only the list was read, so nobody named in the chat
+   * could be chosen until after a save (25 December 2026).
+   */
+  function theLeadChoices(): { name: string; email?: string }[] {
+    const onTheList = theTeamWith(NOBODY_IN_THE_BOX).flatMap((c) => {
+      const name = (c.displayName ?? (c.colleagueId ? colleagues.find((x) => x.id === c.colleagueId)?.name : undefined) ?? c.email ?? '').trim()
+      return name ? [{ name, ...(c.email ? { email: c.email } : {}) }] : []
+    })
+    const inTheBox = teamText.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => ({ name: l.split(',')[0].trim(), email: /[^\s,;<>]+@[^\s,;<>]+/.exec(l)?.[0] }))
+    return [...onTheList, ...inTheBox.filter((x) => !onTheList.some((y) => y.name.toLowerCase() === x.name.toLowerCase()))]
+  }
+  /** Choosing who leads it on the page sets what the conversation would: leadName, with their address beside it so it is them, never a name alone. */
+  function chooseTheLead(name: string | null) {
+    const chosen = name ? theLeadChoices().find((c) => c.name === name) : undefined
+    setOnboardingSelections((prev) => ({
+      ...prev,
+      leadName: chosen?.name ?? (name || undefined),
+      ...(chosen?.email ? { peopleEmails: { ...(prev.peopleEmails ?? {}), [chosen.name]: chosen.email } } : {}),
+    }))
   }
   /** Once a save has taken the box, its people are on the list the page shows and keeps in step, and the box is empty for anybody more. */
   function takeTheBoxIntoTheList(box: TheBoxRead) {
@@ -3771,7 +3940,7 @@ export function EntryChatPage() {
       : isSensitive
       ? 'Send them a link so they can give their own version of the same work. When both sides are in, the report shows where you agree and where the conversation still needs to happen. It does not score anyone.'
       /* TRUE FOR EVERY KIND OF CHECK-IN (Halden quarter test, R70): "their own version of the shared work ... where people agree" is the alignment check-in's story, and wrong for one person's cash book. */
-      : 'Each person answers for their own part of the work. What they send comes to you first, on your check-in’s page.'
+      : WHO_READS_WHAT_THEY_SEND
     return (
     <div className="gwui-ec-savecard-invite-block">
       {/* Inside the setup the block's own heading, "Who’s in it", already says this (piece 3a). */}
@@ -3789,8 +3958,8 @@ export function EntryChatPage() {
       <div className="gwui-ec-savecard-invite-banner">
         {/* Piece 3a: a signed-in lead has no email to confirm, so she is not told to confirm one. */}
         {user
-          ? 'Everyone in the box above is on the check-in when you save it. Nobody is invited before you save this check-in.'
-          : 'Everyone in the box above is on the check-in when you save it. Nobody is invited before you save this check-in and confirm your email.'}
+          ? 'Nobody is invited before you save this check-in.'
+          : 'Nobody is invited before you save this check-in and confirm your email.'}
         {!isAnchor && (
           <>
             {' '}
@@ -3823,13 +3992,13 @@ export function EntryChatPage() {
           is being asked to name the other party at the moment they are
           least sure, and silence about a later made that feel final. */}
       <div className="gwui-ec-savecard-invite-later">
-        Not ready? You can add people any time from the check-in itself. Nothing goes out until you do.
+        Not ready? You can add people later.
       </div>
       {(() => {
         const s = onboardingSelections.classifiedScenario || onboardingSelections.mode || scenario
         const notices: Record<string, string> = {
           PIP: 'Performance improvement check-ins document a process. They do not replace formal HR procedures, employment policy, or legal obligation. Ensure your organisation\'s HR process is followed in parallel.',
-          DRIFT: 'This check-in was opened on a situation that has already moved off course. Inviting people now means what they write will reflect the current state, not the original agreement. Make sure that is what you want on record.',
+          DRIFT: 'This check-in was opened on work that has already gone off course. People you invite now will write about where it stands today. They will not write about the original agreement. Make sure that is what you want.',
           REALIGN_TEAM: 'Realignment check-ins surface disagreement directly. The other participants will answer independently, and may differ significantly from yours. The report will show those gaps without filtering them.',
         }
         const notice = notices[s ?? '']
@@ -3944,7 +4113,13 @@ export function EntryChatPage() {
    * of the conversation where it does not: the same panel, the same box, the same kept lines.
    */
   const namedInTheSetup = theTeamNamedInTheSetup()
-  const thePanel = atTheDoor ? null : (
+  /*
+   * ONE WAY TO SEND, WHEREVER IT IS DRAWN (the 19 December demo recording, F1.2 to F1.4). The panel beside the conversation ended with "Send 1 invitation"
+   * alone, and the bar under it, drawn on a narrower screen, offered "Check in on your own first, invite later" too, so the same setup saved
+   * two ways depending on the width. Both now draw these same choices.
+   */
+  const theWayToSend = closed && !showSave && user && !emailSent ? { opens: whenTheirFirstCheckInOpens(), onSend: () => saveAsSignedInUser(), onLater: () => saveAsSignedInUser({ inviteLater: true }), sending: savingAsUser, why: whyItWasNotSaved || undefined, waits: user.checkInsWaitForAnAdmin === true, leadName: theTeamAsItStands().noEmailYet.includes(onboardingSelections.leadName ?? '') ? undefined : onboardingSelections.leadName } : null
+  const thePanel = atTheDoor || nothingSaidYet ? null : (
     <FillsInAsYouTalk
       /*
        * FAULT 4 (live walk, 6 October 2026): "A NAME" STAYED UNTICKED THOUGH THE PERSON
@@ -3990,10 +4165,18 @@ export function EntryChatPage() {
       /* Signed in: the team as read from the conversation. Signed out, the panel names who was mentioned and holds the box, as before. */
       people={isAnchorDraft() || !user ? undefined : theTeamAsItStands().people}
       noEmailYet={theTeamAsItStands().noEmailYet}
+      keyFacts={isAnchorDraft() ? undefined : onboardingSelections.keyFacts}
+      questions={isAnchorDraft() ? undefined : onboardingSelections.questions}
+      opensAt={onboardingSelections.opensAt}
+      leadName={onboardingSelections.leadName}
+      noPartForYou={yourRole === 'setting_up_for_others'}
+      /* Who leads it, chosen from the people in it (the 19 December demo run, issue 6): the same leadName the conversation sets, so the save makes them the lead (withTheOneWhoRunsIt). */
+      leadChoices={isAnchorDraft() || !user ? undefined : theLeadChoices().map((c) => c.name)}
+      onChooseLead={isAnchorDraft() || !user ? undefined : chooseTheLead}
       onChangeTeam={() => setChangingTeam(true)}
       onChangeSetup={closed && !showSave ? () => setShowSave(true) : undefined}
       asOneLine={!thePanelFitsBeside}
-      ready={closed && !showSave && user && !emailSent ? { opens: whenTheirFirstCheckInOpens(), onSend: saveAsSignedInUser, sending: savingAsUser, why: whyItWasNotSaved || undefined } : null}
+      ready={theWayToSend}
       /*
        * FAULT 2: THE ANCHOR'S SEVEN ITEMS, NOT THE USUAL FOUR.
        *
@@ -4056,7 +4239,8 @@ export function EntryChatPage() {
               onClick={() => (phase === 'checkin' ? setShowEndConfirm(true) : endTheSetup(onboardingHistory))}
               disabled={phase === 'checkin' ? loading : onboardingLoading}
             >
-              End check-in
+              {/* Setting up is not a check-in, so its button does not say "End check-in" (20-day run, D-043). */}
+              {phase === 'checkin' ? 'End check-in' : 'Finish setting up'}
             </button>
           )}
         </div>
@@ -4070,7 +4254,7 @@ export function EntryChatPage() {
         {phase === 'onboarding' && (
           /* Once the conversation has begun (not at the door, which draws its own card), it sits in one card with the reply row at its
              foot, and the side panel is a card beside it (start-chat.jpg; Hafsah, 22 November). */
-          <div className={atTheDoor ? 'gwui-ec-onboarding' : 'gwui-ec-onboarding gwui-ec-onboarding-talk'}>
+          <div className={atTheDoor ? 'gwui-ec-onboarding' : `gwui-ec-onboarding gwui-ec-onboarding-talk${nothingSaidYet ? ' gwui-ec-nothing-yet' : ''}`}>
           <div className="gwui-ec-onboarding-col">
             {/*
               * SAID BEFORE THE SETUP WORK, NOT AFTER IT.
@@ -4199,7 +4383,7 @@ export function EntryChatPage() {
 
               {onboardingLoading && (
                 <Bubble mine={false}>
-                  {onboardingDraft ? onboardingDraft : <GroundworkIsWriting wrap={false} />}
+                  {whileItIsBeingWritten(onboardingDraft) ? whileItIsBeingWritten(onboardingDraft) : <GroundworkIsWriting wrap={false} />}
                 </Bubble>
               )}
 
@@ -4360,16 +4544,16 @@ export function EntryChatPage() {
             {/* Input bar / save CTA */}
             {closed && !showSave && user && !emailSent && theTeamAsItStands().people.length > 0 ? (
               <div className="gwui-ec-invite-bar">
-                <ReadyToSend people={theTeamAsItStands().people.length} lines={theTeamAsItStands().people} onChange={() => setShowSave(true)} opens={whenTheirFirstCheckInOpens()} onSend={() => saveAsSignedInUser()} onLater={() => saveAsSignedInUser({ inviteLater: true })} sending={savingAsUser} why={whyItWasNotSaved || undefined} />
+                <ReadyToSend people={theTeamAsItStands().people.length} lines={theTeamAsItStands().people} onChange={() => setShowSave(true)} {...theWayToSend!} />
               </div>
             ) : closed && !showSave ? (
               <div className="gwui-ec-invite-bar">
                 <div className="gwui-ec-invite-bar-text">
-                  <div className="gwui-ec-invite-bar-title">{'What you said is on record.'}</div>
+                  <div className="gwui-ec-invite-bar-title">{'Your answers are saved.'}</div>
                   {/* FAULT 10 (live review): "RELEASES WHEN ALL PARTIES ARE IN" WAS THE PRODUCT'S OWN
                       JARGON FOR ITSELF, NOT A SENTENCE A LEAD WOULD SAY. Said plainly: everybody gets
                       the shared report once everyone involved has checked in. */}
-                  <div className="gwui-ec-invite-bar-sub">{skippedCheckin ? 'After this one, only the people you invite check in. You read what comes back.' : 'Invite others to check in. What they send comes to you first.'}</div>
+                  <div className="gwui-ec-invite-bar-sub">{skippedCheckin ? `From now on, only the people you invite check in.${isAnchorDraft() ? '' : ' You see their answers first.'}` : isAnchorDraft() ? 'Invite your people.' : 'Invite your people. You see their answers first.'}</div>
                 </div>
                 <Button kind="primary" onClick={() => setShowSave(true)}>
                   Invite and finish
@@ -4454,55 +4638,36 @@ export function EntryChatPage() {
              * conversation) still claimed a report and a record that do not exist yet - both
              * written for after the first session, not before it has started.
              */
-            const hasAnswered = history.some(m => m.role === 'user')
+            /*
+             * WHAT IT IS ABOUT, BEFORE HOW IT IS SET (Hafsah, 26 December 2026: "i still dont get the summary ... does it talk about the setup and what
+             * you are getting updates for"). It is what the server's reading heard, else the lead's own first words, else what this kind of
+             * check-in is for. Nothing is made up here.
+             */
+            const facts = (onboardingSelections.keyFacts ?? []).map((k) => k.fact.trim()).filter(Boolean).slice(0, 3)
+            const firstWords = onboardingHistory.find((t) => t.role === 'user' && !SITUATION_CARDS.some((c) => c.message === t.content))?.content.trim()
+            const kind = theKindOfCheckIn(onboardingSelections.classifiedScenario || pickedScenario || scenario, onboardingSelections.brief)?.meaning
+            const about = facts.length ? facts : firstWords ? [firstWords] : kind ? [kind] : []
+            const names = teamText.split('\n').map((l) => l.split(',')[0].trim()).filter((n) => n && !n.includes('@'))
+            const asked = names.length === 0 || names.length > 3 ? 'the people you add' : names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+            const rhythm = cadence === 'SEQUENTIAL' ? 'whenever you choose' : cadence === 'ONE_TIME' ? 'once' : cadenceLabel(cadence as never, null).toLowerCase()
+            const howItWorks = `Groundwork asks ${asked} how it’s going, ${rhythm}.${isAnchorDraft() ? '' : ' You see the answers first.'}${skippedCheckin ? ' From now on, only the people you invite check in.' : ''}`
             return (
           <div className="gwui-ec-savecard-header">
             {/* Full sentence, no dot, no capitals label (U.8 review): CLAUDE.md's wording rule
                 applies here the same as everywhere else a person reads. */}
             <div className="gwui-ec-savecard-eyebrow">
               {skippedCheckin
-                ? 'This is check-in 1. You set the context here.'
-                : hasAnswered ? 'This is check-in 1.' : 'This will be check-in 1.'}
+                ? 'You’ve given the background.'
+                : 'Almost done.'}
             </div>
-            <div className="gwui-ec-savecard-title">{groundName || (hasAnswered ? 'What you said is on record.' : 'Nothing is on record yet.')}</div>
-            <div className="gwui-ec-savecard-venn-row">
-              <div className="gwui-ec-savecard-venn-icon"><VennIcon size={22} /></div>
-              <div className="gwui-ec-savecard-venn-text">
-                {skippedCheckin
-                  ? <>You did the first check-in; after this one, only the people you invite check in. What they send comes to you first.</>
-                  /* No privacy note here (the standards: "no privacy notes in messages or screens"; Hafsah's pane test, 21 November 2026). */
-                  /* True for every kind of check-in (Halden quarter test, R70), as on the page after the sign-up link. */
-                  : <>What the people you add send comes to you first, on your check-in’s page.</>}
-              </div>
-            </div>
-            {history.filter(m => m.role === 'user').length > 0 && !reportFailed && (() => {
-              /**
-               * NOT WHEN THE REPORT FAILED.
-               *
-               * The meter is honest about what it measures - it counts the person's own turns, so
-               * it describes how much they said, not the report. But rendering "Specificity:
-               * Moderate, a solid start" directly above "We could not generate your report" reads
-               * as a page arguing with itself, which is the same defect as "Reports ready 0" over
-               * a finished report. The number was never wrong; the place was.
-               */
-              /*
-               * AND NOT A MEASUREMENT IT IS NOT. This was a five-dot bar and a grade word ("Thin",
-               * "Moderate", "Strong") under a tooltip claiming it measured how concrete the answers
-               * were. It was a turn count. The real specificity read is server-side and not on the
-               * anonymous entry report, so nothing is invented: the number is labelled as what it
-               * counts, and the bar out of five - which specificity-shows-as-what-it-is-made-of.spec
-               * records as decided may not come back - is gone with the grade word.
-               */
-              const turns = history.filter(m => m.role === 'user').length
-              /* A full sentence, not a label ("Depth:") joined to a clause with a dot (U.8 review). */
-              const said = `You gave ${turns} ${turns === 1 ? 'answer' : 'answers'}.`
-              const more = turns < 4 ? ' More answers make the report stronger.' : ''
-              return (
-                <div className="gwui-ec-savecard-stat-row">
-                  <span className="gwui-ec-savecard-stat">{said}{more}</span>
-                </div>
-              )
-            })()}
+            <div className="gwui-ec-savecard-title">{groundName || theDefaultGroundName() || 'Check this, then save'}</div>
+            {showSave && about.length > 0 && (
+              <>
+                <h3 className="nl-about-head">What you’ll get updates on</h3>
+                {about.length === 1 ? <p className="nl-about">{about[0]}</p> : <ul className="nl-about">{about.map((a) => <li key={a}>{a}</li>)}</ul>}
+              </>
+            )}
+            {showSave && <><h3 className="nl-about-head">How it works</h3><p className="nl-about">{howItWorks}</p></>}
           </div>
             )
           })()}
@@ -4526,7 +4691,7 @@ export function EntryChatPage() {
             */}
             {generatingReport && !sessionReport && (
               <div className="gwui-ec-savecard-status" role="status" aria-live="polite">
-                <SlowStep steps={CLOSING_STEPS} />
+                <SlowStep steps={SETTING_UP_STEPS} />
               </div>
             )}
 
@@ -4534,10 +4699,10 @@ export function EntryChatPage() {
             {reportFailed && (
               <div className="gwui-ec-savecard-retry">
                 <div className="gwui-ec-savecard-retry-text">
-                  I could not write your report. What you said is saved.
+                  We couldn’t write your summary just now. Your answers are safe.
                 </div>
                 <Button kind="secondary" size="small" onClick={() => generateSessionReport(reportTurnsForRetry)}>
-                  Retry
+                  Try again
                 </Button>
               </div>
             )}
@@ -4600,9 +4765,10 @@ export function EntryChatPage() {
                 * `thePeopleStepRules.button` and sends whatever is in `inviteAdded`.
                 */}
               <div className="gwui-ec-savecard-divider" />
-              <Section heading="Set up a check-in">
-                <Note>Change anything. After it starts, changes apply from the next check-in.</Note>
+              <Section heading="Check the details">
+                <Note>A tick means it’s done. You can skip the rest and save now. We’ll use what’s shown, and you can change it later.</Note>
                 <TheSetup
+                  asLines={{ name: groundName.trim() || theDefaultGroundName() || 'No name yet', named: !!groundName.trim(), endSettled: endChosen || runsUntilEnded || !!plannedFrom?.timelineDays, peopleAdded: peopleOnTheList > 0, people: peopleOnTheList === 0 ? 'Only you so far' : `${peopleOnTheList === 1 ? '1 person' : `${peopleOnTheList} people`} and you` }}
                   cadence={cadence}
                   cadenceChosen={cadenceChosen}
                   onCadence={(c) => { cadenceChangedOnTheSummary.current = true; setCadence(c); setCadenceChosen(true); keepTheRhythm({ cadence: c, cadenceChosen: true }) }}
@@ -4618,7 +4784,7 @@ export function EntryChatPage() {
                   onRunsUntilEnded={(until) => { endChangedOnTheSummary.current = true; setEndChosen(true); setRunsUntilEnded(until); keepTheSchedule({ runsUntilEnded: until, endChosen: true }) }}
                   nameField={!isAnchorDraft() ? renderTheName(false, false) : undefined}
                   /* Setup page review: "You have not added anybody else yet" is about the people, so it is said there. */
-                  peopleNote={!isAnchorDraft() && peopleOnTheList === 0 ? 'You have not added anybody else yet. A check-in with one person still works, and it stays a note to yourself until somebody joins it.' : undefined}
+                  peopleNote={!isAnchorDraft() && peopleOnTheList === 0 ? 'Only you are in it so far. You can add people now or later.' : undefined}
                   people={renderPeopleStep(true)}
                   takes={takes}
                 />
@@ -4629,16 +4795,18 @@ export function EntryChatPage() {
                 <div className="gwui-ec-savecard-whatnext-list">
                   {(user
                     ? [
-                      startsLater ? `Save this. Nobody is invited before ${theDay(new Date(`${checkInBy}T00:00:00`))}.` : 'Save this. You then see who was invited and who has to wait.',
+                      /* Held for an admin, it says so (D-022), from the same answer the save asks. */
+                      user.checkInsWaitForAnAdmin === true ? 'Save this. An admin has to say yes before anybody is invited, and you are told when they do.'
+                        : startsLater ? `Save this. Nobody is invited before ${theDay(new Date(`${checkInBy}T00:00:00`))}.` : 'Press Save. You’ll see who has been invited.',
                       /* SCREEN FAULT 1: no shared report, no round, for an anchor draft - each
                          person reads their own account, not a report that releases once everyone
                          has checked in (docs/anchor-scenario.md). */
-                      ...(isAnchorDraft() ? [] : ['Once they check in, what they send comes to you first, on your check-in’s page.']),
+                      ...(isAnchorDraft() ? [] : ['You go to your check-in’s page. Answers show there as they come in.']),
                     ]
                     : [
-                      'Save your email below to keep access to this report.',
-                      'Open the confirmation link we email you. That saves it, then shows who was invited and who has to wait.',
-                      ...(isAnchorDraft() ? [] : ['Once they check in, what they send comes to you first, on your check-in’s page.']),
+                      'Save your email below to keep this check-in.',
+                      'Open the link we email you. That saves it, and you’ll see who has been invited.',
+                      ...(isAnchorDraft() ? [] : ['When they answer, you see it first, on your check-in’s page.']),
                     ]).map((step, i) => (
                     <div key={i} className="gwui-ec-savecard-whatnext-row">
                       <div className="gwui-ec-savecard-whatnext-num">{i + 1}</div>

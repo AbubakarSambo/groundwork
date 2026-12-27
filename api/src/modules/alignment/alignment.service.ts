@@ -1,6 +1,7 @@
 import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { theGroundIsHere } from './the-ground-is-here';
+import { minorUnitsStored } from '../principal-work/the-money';
 import { Figure, howItReads as figureReads } from './a-figure-is-a-value-with-a-source';
 import { whatDoesNotAddUp, worthAsking, howItReads } from './what-does-not-add-up';
 import { whatToAskNext, CandidateKey, whenNothingIsLeft, whatWouldAccountForIt } from './an-explanation-is-a-candidate';
@@ -57,7 +58,7 @@ export class AlignmentService {
         confirmedAt: f.source === 'a document somebody uploaded' ? null : new Date(),
       },
       select: { id: true, says: true, minorUnits: true, currency: true, confirmedAt: true },
-    });
+    }).then((r) => ({ ...r, minorUnits: minorUnitsStored(r.minorUnits) }));
   }
 
   async confirmFigure(organizationId: string, groundId: string, figureId: string, userId: string) {
@@ -105,7 +106,7 @@ export class AlignmentService {
 
     const asFigure = (r: (typeof rows)[number]): Figure => ({
       says: r.says,
-      minorUnits: r.minorUnits,
+      minorUnits: minorUnitsStored(r.minorUnits),
       currency: r.currency,
       period: { from: r.periodFrom, to: r.periodTo },
       source: r.source as Figure['source'],
@@ -184,7 +185,7 @@ export class AlignmentService {
 
     const asFigure = {
       between: d.between,
-      minorUnits: d.minorUnits,
+      minorUnits: minorUnitsStored(d.minorUnits),
       currency: d.currency,
       period: { from: d.periodFrom, to: d.periodTo },
       state: d.state as any,
@@ -214,7 +215,7 @@ export class AlignmentService {
     return rows.map((d) => {
       const asFigure = {
         between: d.between,
-        minorUnits: d.minorUnits,
+        minorUnits: minorUnitsStored(d.minorUnits),
         currency: d.currency,
         period: { from: d.periodFrom, to: d.periodTo },
         state: d.state as any,
@@ -252,7 +253,7 @@ export class AlignmentService {
       id: r.id,
       says: figureReads({
         says: r.says,
-        minorUnits: r.minorUnits,
+        minorUnits: minorUnitsStored(r.minorUnits),
         currency: r.currency,
         period: { from: r.periodFrom, to: r.periodTo },
         source: r.source as Figure['source'],

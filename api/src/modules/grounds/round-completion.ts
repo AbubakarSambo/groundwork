@@ -7,6 +7,7 @@ import { inTheTeamsNumbering } from '../board/which-round-is-open';
 import { whoOnACheckInIsAway } from '../suites/who-is-away';
 import { whoIsNotLetInYet } from './who-an-admin-did-not-let-in';
 import { whoARoundWaitsFor } from './who-a-round-waits-for';
+import { theTargetsNow } from '../board/where-each-thing-stands-now';
 
 /**
  * A ROUND CLOSING, DECIDED IN ONE PLACE.
@@ -136,13 +137,14 @@ export async function recordRoundCompletion(
    * and prevCount defaults to 0, so an objective never edited reported its whole lifetime as this
    * session's movement. A snapshot per objective per round makes "moved this session" the difference
    * between two rows, and nothing at all when there is only one (what-this-session-holds.ts).
+   * Each count is where the target stands as every page reads it (theTargetsNow), never a stored copy (fix plan 15, U1).
    * Best-effort: a round closes whether or not its snapshot is written.
    */
   try {
-    const objectives = await prisma.groundObjective.findMany({ where: { groundId }, select: { id: true, count: true } });
+    const objectives = await theTargetsNow<{ id: string; count: number | null }>(prisma, { groundId }, { select: { id: true, count: true } });
     if (objectives.length) {
       await prisma.groundObjectiveSnapshot.createMany({
-        data: objectives.map((o) => ({ groundId, objectiveId: o.id, sessionNumber: roundNumber, count: o.count })),
+        data: objectives.map((o) => ({ groundId, objectiveId: o.id, sessionNumber: roundNumber, count: Math.round(Number(o.count ?? 0)) })),
         skipDuplicates: true,
       });
     }

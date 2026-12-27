@@ -92,7 +92,7 @@ describe('the type scale', () => {
       expect(PROTO).toMatch(new RegExp(`\\.${c}\\{[^}]*font-family:var\\(--name\\)`))
     }
     for (const c of ['t-h2', 't-h3']) {
-      expect(PROTO).toMatch(new RegExp(`\\.${c}\\{[^}]*font-weight:700`))
+      expect(PROTO).toMatch(new RegExp(`\\.${c}\\{[^}]*font-weight:600`))
       expect(PROTO).not.toMatch(new RegExp(`\\.${c}\\{[^}]*font-family`))
     }
     expect(PROTO).toMatch(/body\{[^}]*font-family:var\(--ui\)/)

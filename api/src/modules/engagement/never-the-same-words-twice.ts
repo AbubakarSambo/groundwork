@@ -1,3 +1,4 @@
+import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from '../grounds/the-sessions-done';
 import { withWhatEachPersonSent } from '../board/did-they-say-anything';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
 import { theirDay, aDayByName, type ASessionOnRecord } from './who-answers-and-when';
@@ -38,7 +39,7 @@ export async function theSameWordsAgain(prisma: any, opts: { groundId: string; p
     const zone = (g?.organizationId ? await theOrganisationsZone(prisma, g.organizationId).catch(() => null) : null) ?? THE_PRODUCTS_OWN_ZONE;
     const sessions: ASessionOnRecord[] = await withWhatEachPersonSent(prisma, [opts.groundId], (await prisma?.checkIn?.findMany?.({
       where: { groundId: opts.groundId, participantId: opts.participantId },
-      select: { id: true, participantId: true, sessionNumber: true, status: true, isSetup: true, completedAt: true, availableFrom: true, createdAt: true, closedReason: true, turns: { where: { role: 'PERSON' as any }, orderBy: { createdAt: 'asc' }, take: 1, select: { id: true, createdAt: true } } },
+      select: { id: true, participantId: true, sessionNumber: true, status: true, ...THE_FIELDS_A_SESSION_IS_TOLD_BY, completedAt: true, availableFrom: true, createdAt: true, closedReason: true, turns: { where: { role: 'PERSON' as any }, orderBy: { createdAt: 'asc' }, take: 1, select: { id: true, createdAt: true } } },
     })) ?? [], now);
     const day = theirDay(opts.participantId, sessions, now, zone);
     if (day.missedDays.length < 2) return null;

@@ -67,7 +67,7 @@ export function Held({ waiting = false, alsoFor = [], what, shape = 'rows', coun
   return (
     <>
       {!shown && <Skeleton what={what} shape={shape} count={count} />}
-      <div hidden={!shown} style={shown ? { display: 'contents' } : undefined}>{children}</div>
+      <div className="gwui-held" hidden={!shown} style={shown ? { display: 'contents' } : undefined}>{children}</div>
     </>
   )
 }

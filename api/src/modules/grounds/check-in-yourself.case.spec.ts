@@ -64,7 +64,7 @@ describe('the lead runs the check-in and is not one of the people in it (Hafsah,
       groundParticipant: { create: jest.fn(async ({ data }: any) => ({ id: 'p-ebele', ...data })) },
       checkIn: { create: jest.fn(async ({ data }: any) => ({ id: 'ci-setup', ...data })) },
     };
-    await theLeadsPlaceIn(tx, 'g1', { userId: 'u-ebele', email: 'ebele@halden.test', roleAsDescribed: 'Head of government relations' });
+    await theLeadsPlaceIn(tx, 'g1', { userId: 'u-ebele', email: 'ebele@halden.test', roleAsDescribed: 'Head of government relations', heldTheSetUp: true });
     expect(tx.groundParticipant.create.mock.calls[0][0].data).toMatchObject({ groundId: 'g1', userId: 'u-ebele', partyType: 'INITIATOR', managingOnly: true, roleAsDescribed: 'Head of government relations' });
     const setup = tx.checkIn.create.mock.calls[0][0].data;
     expect(setup).toMatchObject({ participantId: 'p-ebele', sessionNumber: 1, status: 'COMPLETED', isSetup: true, optional: true });

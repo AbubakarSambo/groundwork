@@ -1,3 +1,4 @@
+import { isNotLetInYet } from '../grounds/who-an-admin-did-not-let-in';
 /**
  * THE LEAD WHO MADE A CHECK-IN AND ADDED NOBODY (decision 109; spec sections 4 and 10; section 36, journey 1).
  *
@@ -23,8 +24,9 @@ export function theLeadsFirstWords(firstName: string | null | undefined, label: 
 
 /** Whether anybody besides the lead can answer in this check-in: not managing only, and let in. */
 export function nobodyElseIsIn(
-  everyone: { userId: string | null; managingOnly?: boolean | null; user?: { awaitingOrgApproval?: boolean | null } | null }[],
+  everyone: { id?: string; userId: string | null; managingOnly?: boolean | null; notLetIn?: boolean }[],
   leadUserId: string | null,
 ): boolean {
-  return !everyone.some((p) => p.userId !== leadUserId && !p.managingOnly && !p.user?.awaitingOrgApproval);
+  /* Let in, by the rows the one reader at the door marked (group C third review). */
+  return !everyone.some((p) => p.userId !== leadUserId && !p.managingOnly && !isNotLetInYet(p));
 }

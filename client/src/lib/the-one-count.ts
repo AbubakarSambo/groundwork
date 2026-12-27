@@ -15,6 +15,8 @@ export interface WhoHasAnswered {
   answered: string[]
   /** Of them, who has not answered yet and whose session is still open. */
   notYet: string[]
+  /** Of those not answered yet, who has an answer of their own in a session they have not finished: they have said something. */
+  started?: string[]
   /** Of them, who was invited and has not joined yet. */
   notJoined: string[]
   /** Of them, who answered by declining. */
@@ -91,4 +93,35 @@ export function whoHasAnsweredOnTheBoard(b: unknown): { counted: string[]; answe
   const last = (grid?.sessions ?? []).slice(-1)[0] ?? null
   const rows = (grid?.rows ?? []).filter((r) => !r.managingOnly)
   return { counted: rows.map((r) => r.participantId), answered: new Set(rows.filter((r) => (last != null ? r.cells?.[String(last)] === 'done' : Object.values(r.cells ?? {}).includes('done'))).map((r) => r.participantId)), session: last }
+}
+
+/**
+ * WHO HAS ANSWERED ANY SESSION, FROM THE SAME COUNT (20-day run, day 01, D-034). Baraka's board said "3 people have been invited and nobody
+ * has checked in yet" over four sessions everybody had answered, because it read only the session just opened. Whether anybody has ever
+ * checked in is every session of the one count; the grid's cells only where no count was served.
+ */
+export function whoHasEverAnswered(b: unknown): Set<string> {
+  const c = served(b)
+  /* Somebody with an answer of their own in a session still open has checked in, by the board's one rule (api theyAnsweredIn): Grace gave
+     4,200 of 6,000 nets in a session she had not finished, and the board said "2 people have been invited and nobody has checked in yet"
+     (D-03-R4-02). */
+  if (c) return new Set(Object.values(c.bySession ?? {}).flatMap((s) => [...(s?.answered ?? []), ...(s?.started ?? [])]))
+  const rows = (b as { checkInGrid?: { rows?: { participantId: string; managingOnly?: boolean; cells?: Record<string, string> }[] } } | null)?.checkInGrid?.rows ?? []
+  return new Set(rows.filter((r) => !r.managingOnly && Object.values(r.cells ?? {}).includes('done')).map((r) => r.participantId))
+}
+
+/**
+ * WHERE ONE PERSON STANDS IN ONE SESSION, FROM THE SAME COUNT (recording 15, F2.9). Tunde's row on People said "has not checked in for check-in 4
+ * yet" after his "Done." in it, and its dots, read from each check-in's own status, showed check-in 3 done, which the clock had closed with
+ * nothing said, beside a count of "3 of 4 check-ins done". Answered, started (an answer of theirs in a session still open), or neither, as the
+ * server counted it, or missed where the clock closed it with nothing said. Null where the server served no count for that session.
+ */
+export function whereTheyStandIn(ground: unknown, sessionNumber: number | null | undefined, participantId: string): 'answered' | 'started' | 'missed' | 'not yet' | null {
+  const c = theCountOf(ground, sessionNumber)
+  if (!c) return null
+  if (c.answered.includes(participantId)) return 'answered'
+  if ((c.started ?? []).includes(participantId)) return 'started'
+  /* Counted, not answered and not still to answer: the clock closed it with nothing said (api whoHasAnswered), so it is missed, never
+     "has not started" (recording 18, F2.9: Patience read Tunde's missed check-in 3 in grey, the key's colour for one not started). */
+  return c.onTheCheckIn.includes(participantId) && !c.notYet.includes(participantId) ? 'missed' : 'not yet'
 }

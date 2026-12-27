@@ -27,6 +27,8 @@ export type LabelParty = {
   nameGiven?: string | null;
   organisationGiven?: string | null;
   user?: { firstName?: string | null; lastName?: string | null; email?: string | null } | null;
+  /** When they left the check-in. They keep their letter, and are never named (namesVisibleTo). */
+  leftAt?: Date | string | null;
 };
 
 /**
@@ -122,6 +124,26 @@ function inAStableOrder(parties: LabelParty[]): LabelParty[] {
 
 /** The label every check-in gives the person who set it up. Written once, read in two places. */
 export const THE_LEADS_LABEL = 'the initiator';
+
+/** What a letter and a name are read from (labelsForParties, namesVisibleTo), with when somebody left. */
+const WHAT_A_LETTER_IS_READ_FROM = {
+  id: true, userId: true, partyType: true, createdAt: true, email: true, nameGiven: true, organisationGiven: true, leftAt: true,
+  user: { select: { firstName: true, lastName: true } },
+} as const;
+
+/**
+ * WHO THE LETTERS BELONG TO (the 21 December demo run, F2.3, "Ngozi Eze B"). THE ONE LIST.
+ *
+ * Letters are handed out by position, so a letter means the same person only over the same people. A report is written with everybody
+ * ever on the check-in, so every read that hands out letters or swaps them for names reads that same list: whoever has left, or has not
+ * joined yet, is in it and keeps their letter, and namesVisibleTo never names whoever has left. A read that loaded only the people
+ * still in it shifted the letters: after Abubakar left, Ngozi became "Participant A" while the report called her "Participant B", and
+ * the lead read "Ngozi Eze B". Load a check-in's people with this, as its `participants` or in `groundParticipant.findMany`, adding
+ * the fields a read needs, and narrow to who is still in it after, never in the load.
+ */
+export function everybodyTheLettersBelongTo<M extends Record<string, unknown> = Record<string, never>>(more?: M) {
+  return { orderBy: { createdAt: 'asc' as const }, select: { ...WHAT_A_LETTER_IS_READ_FROM, ...(more ?? ({} as M)) } };
+}
 
 export function labelsForParties(unordered: LabelParty[]): Map<string, string> {
   const parties = inAStableOrder(unordered);
@@ -345,6 +367,13 @@ export function namesVisibleTo(
 
   for (const p of parties) {
     const label = labels.get(p.id);
+    /*
+     * WHOEVER HAS LEFT KEEPS THEIR LETTER AND IS NEVER NAMED (run 8, 22 November; the 21 December demo run, F2.3). Letters are handed out
+     * over everybody ever on the check-in, as the report was written, so a reader is given everybody, and the one who left is not named.
+     * Given only the people still in it, Ngozi became "Participant A" while the report called her "Participant B", and the board read
+     * "can only be opened by Ngozi Eze B".
+     */
+    if (p.leftAt) continue;
     /* The address stands in for a name only where the whole identity is already this reader's to
        see: their own row, and the lead's view of their own team. Never peer to peer. */
     const isSelf = p.id === viewerParticipantId;
@@ -683,11 +712,23 @@ const NOT_THE_OBJECT_OF =
  * would reach Nadia as "as requested by you". So the inside of every quote is held aside, and every
  * rule below works on the sentence around it.
  */
+/**
+ * A NAME CARRIES WHO THEY ANSWER FOR ONCE (retest 24, D-12-R24-08). displayName puts the organisation after a guest's name, and a stored text
+ * that already says it after the label read "Ruth Wambui (Chemka community water committee) (Chemka community water committee)" four times
+ * in S3-12's weekly. Where the name put in for a label ends with their own organisation, that organisation said right after the label is the
+ * same words, so it goes with the label: the person is named once, by the one namer.
+ */
+function theirOwnOrganisationAfter(name: string): string {
+  const own = /\s\(([^()]+)\)$/.exec(name)?.[1];
+  return own ? `(?:\\s*\\(${escapeRe(own)}\\))?` : '';
+}
+
 export function withNames(
   text: string,
   visible: Map<string, string>,
   allLabels?: Iterable<string>,
-  opts?: { viewerLabel?: string | null },
+  /** `aPart`: the text is a piece a sentence is built from at the read (a promise's action), not a sentence the reader is told. */
+  opts?: { viewerLabel?: string | null; aPart?: boolean },
 ): string {
   if (!text) return text;
   /* And a plainer word where the report wrote a harder one, never inside a quotation (request 117, part 10). */
@@ -698,7 +739,7 @@ function withNamesOutsideTheQuotes(
   text: string,
   visible: Map<string, string>,
   allLabels?: Iterable<string>,
-  opts?: { viewerLabel?: string | null },
+  opts?: { viewerLabel?: string | null; aPart?: boolean },
 ): string {
   if (!text) return text;
 
@@ -760,8 +801,9 @@ function withNamesOutsideTheQuotes(
         .replace(new RegExp(`\\bthe ${hesc}\\b`, 'gi'), 'you');
     }
     text = theVerbAgreesWithYouIn(text);
-    /* And nobody is told to ask themselves. See noInstructionToAskYourself. */
-    text = noInstructionToAskYourself(text, theVerbAgreesWithYouIn);
+    /* And nobody is told to ask themselves. See noInstructionToAskYourself. Only a sentence they are told: a promise's action is what
+       somebody else will do, and "Speak to you on Tuesday morning" is Mercy's promise to Lilian, never Lilian asking herself (D-12-R14-04). */
+    if (!opts?.aPart) text = noInstructionToAskYourself(text, theVerbAgreesWithYouIn);
 
     /**
      * AND THE NEXT SENTENCE, WHICH IS STILL ABOUT THEM.
@@ -815,7 +857,7 @@ function withNamesOutsideTheQuotes(
      * entitled to a name. Found while writing a test for something else - the assertion was
      * about the tidy-up doing nothing, and the string came back mangled by the loop above it.
      */
-    out = out.replace(new RegExp(`\\b${escaped}\\b`, 'gi'), name);
+    out = out.replace(new RegExp(`\\b${escaped}\\b${theirOwnOrganisationAfter(name)}`, 'gi'), name);
   }
 
   /**
@@ -872,8 +914,8 @@ function withNamesOutsideTheQuotes(
      *
      * Word-bounded, so "participant" does not eat "participants" or "participation".
      */
-        out = out.replace(new RegExp(`\\bthe ${escaped}\\b`, 'gi'), name);
-    out = out.replace(new RegExp(`\\b${escaped}\\b`, 'gi'), name);
+        out = out.replace(new RegExp(`\\bthe ${escaped}\\b${theirOwnOrganisationAfter(name)}`, 'gi'), name);
+    out = out.replace(new RegExp(`\\b${escaped}\\b${theirOwnOrganisationAfter(name)}`, 'gi'), name);
   }
 
   /**
@@ -1236,7 +1278,7 @@ const aWordThatIsAVerbAfterYou = (word: string): boolean => {
   if (/(?:ss|us|is|ous|'s|’s)$/.test(w)) return false;
   return /s$/.test(w);
 };
-const A_CLAUSE_OPENS = '(?:and|but|while|until|unless|because|so|if|when|whereas|since|though|although|once)';
+const A_CLAUSE_OPENS = '(?:and|but|while|until|unless|because|so|if|when|whereas|since|though|although|once|after|before)';
 const SHARED_VERBS = 'is|has|was|does|reviews|stays|shares|confirms|sends|expects|wants|needs|believes|says|thinks|feels|plans|knows|works|leads|waits|asks|agrees|keeps|takes|makes|owns|holds|sees|remains|continues|hopes|intends|accepts|tracks|manages|uses|gets|shows|follows|attends|handles|decides|chooses|answers|aims|relies|depends|builds';
 const SHARES_ITS_YOU = new RegExp(
   `(,\\s+(?:and\\s+|but\\s+)?|\\s+(?:and|but)\\s+)${ADVERBS}(${SHARED_VERBS})\\b`,

@@ -34,17 +34,17 @@ export function TheirNumberInTheRow({ m, first, whatsappOn }: { m: OrgMember; fi
       </span>
     )
   }
+  /* One plain line from the server (can-they-check-in-on-whatsapp.ts theirPhoneLine): the number, whether it is connected, and
+     whether they can check in on WhatsApp (Hafsah, 21 November 2026). An older server that sends none reads as before. */
+  const said = (m.phoneLine ?? [m.phoneNumber ? `Their phone number is ${m.phoneNumber}.` : 'No phone number yet.', whatsappOn && m.whatsappSays ? m.whatsappSays : ''].filter(Boolean).join(' ')).trim()
+  /* Somebody on the roster who never signs in has a number too, and it is changed here the same way (D-009). */
+  const mayChange = !m.noAccountYet || m.onTheRosterOnly
+  /* "Change" always ends the sentence, held to its last word by a space that does not break, so it never wraps onto a line of its own
+     (recording 18: it sat alone under some people's line and at the end of others'). */
   return (
     <span className="gwui-note" data-testid="their-number">
-      {/* One plain line from the server (can-they-check-in-on-whatsapp.ts theirPhoneLine): the number, whether it is connected, and
-          whether they can check in on WhatsApp (Hafsah, 21 November 2026). An older server that sends none reads as before. */}
-      {' '}{m.phoneLine ? `${m.phoneLine} ` : (
-        <>
-          {m.phoneNumber ? `Their phone number is ${m.phoneNumber}. ` : 'No phone number yet. '}
-          {whatsappOn && m.whatsappSays ? `${m.whatsappSays} ` : ''}
-        </>
-      )}
-      {!m.noAccountYet && (
+      {' '}{mayChange ? `${said}\u00a0` : said}
+      {mayChange && (
         <Button kind="quiet" size="small" aria-label={`${m.phoneNumber ? 'Change' : 'Add'} the phone number for ${first}`} onClick={() => { setDraft(m.phoneNumber ?? ''); setEditing(true) }}>
           {m.phoneNumber ? 'Change' : 'Add'}
         </Button>

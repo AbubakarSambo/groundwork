@@ -54,15 +54,25 @@ export function alreadyAsked(stamps: (string | null | undefined)[]): Set<string>
   return new Set(stamps.filter((s): s is string => !!s && s.startsWith(READS_DIFFERENTLY)).map((s) => s.slice(READS_DIFFERENTLY.length)));
 }
 
-/** Whether this reply put the document's side of this line to them as a question. */
+/**
+ * Whether this reply put the document's side of this line to them as a question.
+ *
+ * A DIFFERENCE IS ITS TWO SIDES (R9-19). Every number in the document's words had to be in the reply, so a sheet that lists seven items
+ * and their total was never counted as asked: Zawadi was asked whether her KES 187,950 or her sheet's KES 193,450 was right, the seven item
+ * amounts were not repeated, and she was asked again a week later. The reply raised it when it carries a number of the document's that
+ * her line does not have, and one of hers the document does not have, where there is one: both sides of the difference.
+ */
 export function thisReplyRaisesIt(reply: string, line: ALineADocumentReadsDifferently): boolean {
   const said = reply ?? '';
   const doc = (line.documentSays ?? '').trim();
   if (!doc || !said.includes('?')) return false;
-  const numbers = theNumbersIn(doc);
-  if (numbers.length) {
+  const theirs = new Set(theNumbersIn(String(line.text ?? '')));
+  const docOnly = theNumbersIn(doc).filter((n) => !theirs.has(n));
+  if (docOnly.length) {
     const inReply = new Set(theNumbersIn(said));
-    return numbers.every((n) => inReply.has(n));
+    const docNumbers = new Set(theNumbersIn(doc));
+    const theirsOnly = [...theirs].filter((n) => !docNumbers.has(n));
+    return docOnly.some((n) => inReply.has(n)) && (!theirsOnly.length || theirsOnly.some((n) => inReply.has(n)));
   }
   const lower = said.toLowerCase();
   return lower.includes(doc.toLowerCase().slice(0, 40));

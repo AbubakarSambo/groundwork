@@ -1,4 +1,4 @@
-import { theAimItself } from '../board/an-aim-is-a-sentence-about-somebody';
+import { theAimItself, anAimStartsTheSentence, anAimWithItsNumber } from '../board/an-aim-is-a-sentence-about-somebody';
 
 /**
  * THE PLAN, AS AGREED (Hafsah, 18 October 2026: "Plan section: only if the prototype shows one; otherwise leave it."). The
@@ -48,7 +48,8 @@ export function thePlanAsAgreed(input: {
     const everyone = !t.ownerParticipantId && !!cadence && EACH_OF_THEM.test(name);
     if (!fromACard && !mine && !everyone) continue;
     const short = theAimItself(name, t.target ?? null) ?? name;
-    const what = typeof t.target === 'number' && !new RegExp(`\\b${t.target}\\b`).test(short) ? `${t.target} ${short}` : short;
+    /* Written with a capital, it is said as written with its number after it (D-324W): "Freezers sold should reach 8". */
+    const what = typeof t.target === 'number' && !new RegExp(`\\b${t.target}\\b`).test(short) ? (anAimStartsTheSentence(short) ? anAimWithItsNumber(short, t.target) : `${t.target} ${short}`) : short;
     const due = t.dueOn ? new Date(t.dueOn) : null;
     const when = cadence ?? (due && !Number.isNaN(due.getTime()) ? `By ${new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(due)}` : 'Ongoing');
     out.push({ id: `t-${t.id ?? out.length}`, what: what.charAt(0).toUpperCase() + what.slice(1), who: who(t.ownerParticipantId), when });

@@ -6,7 +6,7 @@
  * empty headline, and a guide to the next conversation made of three empty lines. A line with no words is not
  * a line. So at the one door every report read goes through:
  *   - a blank string in a list is not in the list;
- *   - a field that is blank is not sent, and a block whose every field was blank is not sent;
+ *   - a field that is blank is not sent, and a block left with no words, only a number or a flag, is not sent;
  *   - the central question, which the screen reads as "no question" when it is null, is null.
  * The wall is not touched and nothing it took out is put back: where it emptied the central question, the
  * reader is served none.
@@ -43,8 +43,10 @@ export function aReportWithNoEmptyLine<T>(report: T): T {
       if (w === DROP) continue;
       out[k] = w;
     }
-    /* A block whose every field was blank has nothing to say. */
-    if (keys.length > 0 && blanks === keys.length && !keys.some((k) => NO_QUESTION_IS_NULL.has(k))) return DROP;
+    /* A block whose words were all blank has nothing to say, and a number left on its own counts nothing: "One conversation never
+       reached this." was served under no item (D-238). */
+    const wordsLeft = Object.values(out).some((x) => typeof x === 'string' || (x && typeof x === 'object'));
+    if (blanks > 0 && !wordsLeft && !keys.some((k) => NO_QUESTION_IS_NULL.has(k))) return DROP;
     return out;
   };
   const walked = walk(report);
