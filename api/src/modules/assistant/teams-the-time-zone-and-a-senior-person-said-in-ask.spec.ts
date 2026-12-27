@@ -1,3 +1,4 @@
+import { reportingLinesIn } from './the-role-map-said-in-chat';
 import { AssistantService } from './assistant.service';
 import { withNothing } from '../board/the-persons-record-bed';
 import { theArrangementChecked, theArrangementSaidBack } from './an-arrangement-said-in-ask';
@@ -41,6 +42,7 @@ function anAssistant(reading: any, role = 'ADMIN') {
   const executive = { add: jest.fn(async () => ({ ok: true, said: 'I have added Margaret. Margaret does not need to register or sign in to anything. The email introduction has been sent. The WhatsApp introduction has been sent.' })) };
   const svc: any = Object.create(AssistantService.prototype);
   Object.assign(svc, {
+    logger: { warn: jest.fn() },
     prisma,
     engine: { extract: jest.fn(async () => reading) },
     executive,
@@ -158,6 +160,17 @@ describe('a senior person who never signs in, said in Ask (D-019)', () => {
     const said = theArrangementSaidBack(a, HERE);
     console.log(`JANET READS\n${said}`);
     expect(said).toContain('I will keep that Margaret wants the quarterly water points report.');
+  });
+
+  it('"I" and "me" are whoever is writing, for a duty, a team and a reporting line', () => {
+    const me = HERE.find((p) => p.firstName !== 'Zawadi')!;
+    const a = theArrangementChecked({ duties: [{ duty: 'finance', person: 'Zawadi Njeri' }, { duty: 'hr', person: 'I' }], teams: [{ team: 'Studio', people: ['me'] }] }, 'Zawadi Njeri looks after finance and I look after HR. Put me in Studio.', HERE, me.userId)!;
+    expect(a.nobodyHere).toEqual([]);
+    expect(theArrangementSaidBack(a, HERE)).toContain(`${me.name} will look after HR.`);
+    expect(theArrangementSaidBack(a, HERE)).toContain(`${me.name} will be on the Studio team.`);
+    const zawadi = HERE.find((p) => p.firstName === 'Zawadi')!.userId;
+    expect(reportingLinesIn('Zawadi reports to me', HERE, me.userId)).toEqual([{ userId: zawadi, toUserId: me.userId }]);
+    expect(reportingLinesIn('My manager is Zawadi', HERE, me.userId)).toEqual([{ userId: me.userId, toUserId: zawadi }]);
   });
 
   it('a name on a team who is nobody here is said, never guessed', () => {

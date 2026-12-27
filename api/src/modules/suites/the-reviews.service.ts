@@ -14,7 +14,7 @@ import { inTheLeadsTeam } from './a-leads-team';
 import { aRequestsHistory, recordIt } from './a-request-is-recorded';
 import { couldBeNamed, decidesIt, everyRuleIn, theOneWhoDecides, theStepsFor, type WhoDecides } from './who-may-decide';
 import { withTheirSignIns } from './a-roster-entry-and-its-sign-in';
-import { isProposedByGroundwork, theProposalSentence } from './a-review-falls-due';
+import { howOftenSaid, isProposedByGroundwork, theProposalSentence } from './a-review-falls-due';
 import { whatGroundworkNoticed } from './the-review-noticed-from-the-record';
 import {
   A_LINE_WAS_CORRECTED, aRecordLineSaid, mayReadTheLine, thePartOf, thePartsHeading, thePeriodSaid, theRecordForAReview, theReviewsPeriodFrom, theStoredRecord,
@@ -1205,7 +1205,7 @@ export class ReviewsService {
     const a = await this.suiteAnswers(reader.organizationId).catch(() => null);
     if (!a) return null;
     return [
-      `Each person is reviewed ${a.every === 'Every 12 months' ? 'every 12 months' : 'every 6 months'}.`,
+      ...(a.every ? [howOftenSaid(a.every)] : []),
       a.writer === 'An admin'
         ? 'An admin writes each review with the person.'
         : 'The person’s manager writes each review with them. If the person has no manager in Groundwork, an admin writes it instead.',

@@ -18,13 +18,22 @@ const ROSTER = [
 ];
 const HEADS = { id: 'g-heads', label: 'Department heads, weekly' };
 
+const TEAM_LIST = 'Water team. Naledi Okoro, naledi@tumaini.test, Research associate, reports to Kofi Mensah. Kofi Mensah, kofi@tumaini.test, Engagement director, reports to Amani. Zuri Ade, zuri@tumaini.test, reports to Bola.';
+
 const READ: Record<string, { guide: string; draft: any }> = {
   'Change my number to +254 711 200 099.': { guide: 'change_your_phone_number', draft: { phone: '+254 711 200 099' } },
   'Invite faith@tumaini.test and neema@tumaini.test to Groundwork.': { guide: 'invite_someone', draft: { emails: ['faith@tumaini.test', 'neema@tumaini.test'] } },
   'Make Halima an admin.': { guide: 'change_someones_role', draft: { person: 2, role: 'ADMIN' } },
+  'Let Halima Said, Joseph Kirui and Bola Ade open check-ins.': { guide: 'change_someones_role', draft: { roleFor: [2, 3], notHere: ['Bola Ade'], role: 'LEAD' } },
   'Let anyone here add people.': { guide: 'who_can_join', draft: { whoMayAddPeople: 'ANYONE' } },
   'Send the report to my team without names.': { guide: 'share_a_report', draft: { checkIn: 1, withoutNames: true } },
   'Start a review of Joseph.': { guide: 'start_a_review', draft: { person: 3 } },
+  [`Here is our team. ${TEAM_LIST}`]: { guide: 'invite_someone', draft: { toACheckIn: false, people: [
+    { name: 'Naledi Okoro', email: 'naledi@tumaini.test', title: 'Research associate', team: 'Water team', manager: 'Kofi Mensah' },
+    { name: 'Kofi Mensah', email: 'kofi@tumaini.test', title: 'Engagement director', team: 'Water', manager: 'Amani' },
+    { name: 'Zuri Ade', email: 'zuri@tumaini.test', title: 'Chief wizard', team: 'Water', manager: 'Bola' },
+    { name: 'Nobody Typed', email: 'made-up@tumaini.test' },
+  ] } },
   'Change my number.': { guide: 'change_your_phone_number', draft: {} },
   'I want to stop using Groundwork.': { guide: 'stop_using_groundwork', draft: {} },
 };
@@ -67,7 +76,7 @@ function amani(role = 'ADMIN', otherAdmins = 1) {
   (h.service as any).moduleRef = { get: (cls: any) => ({ UsersService: users, AuthService: auth, ReviewsService: reviews } as any)[cls?.name] };
   (h.service as any).reports = { askToShare: jest.fn(async (...a: any[]) => { calls.push(['reports.askToShare', ...a]); return { sessionNumber: 2, state: 'SHARING' }; }) };
   const say = async (m: string) => textOf(await h.service.respondOnWhatsApp('org-a', 'p-amani', m));
-  return { say, calls, kept };
+  return { say, calls, kept, users, prisma: h.prisma };
 }
 
 /* Changed 19 December 2026 (the 19 December demo run, F1.6): an invitation by asking goes as People sends it, signed by whoever asked and sending a held check-in invitation. */
@@ -89,6 +98,16 @@ describe('each is said back on WhatsApp, never pointed at the web, and only his 
     expect(a.calls).toEqual([call]);
   });
 
+  it('everybody named is changed on one yes, and a name not here is said', async () => {
+    const a = amani();
+    expect(await a.say('Let Halima Said, Joseph Kirui and Bola Ade open check-ins.'))
+      .toBe('I will make Halima Said and Joseph Kirui people who can open check-ins. I could not find a sign-in here for Bola Ade, so I have left that name out. Shall I make these changes?');
+    expect(a.calls).toEqual([]);
+    a.users.update.mockImplementationOnce(async () => { throw new Error('down'); });
+    expect(await a.say('Yes')).toBe('Joseph Kirui is now somebody who can open check-ins. I could not change Halima Said. Something went wrong on our side.');
+    expect(a.calls).toEqual([['users.update', 'joseph-u', 'org-a', { role: 'LEAD' }, 'amani-u']]);
+  });
+
   it('a no changes nothing', async () => {
     const a = amani();
     await a.say('Make Halima an admin.');
@@ -99,6 +118,43 @@ describe('each is said back on WhatsApp, never pointed at the web, and only his 
   it('what is missing is asked for in words he can say back, and nothing is said back yet', async () => {
     const a = amani();
     expect(await a.say('Change my number.')).toBe('Which number should it be? Write it with the country code, for example "Change my number to +254 712 345 678".');
+  });
+});
+
+/* A PASTED TEAM LIST (the Busara brief, B1.3): only the addresses were kept, so the names, titles, teams and managers were lost. */
+describe('a pasted team list is invited with each title, team and manager', () => {
+  const listed = (role = 'ADMIN') => {
+    const a = amani(role);
+    const ids: Record<string, string> = { 'naledi@tumaini.test': 'u-n', 'kofi@tumaini.test': 'u-k', 'zuri@tumaini.test': 'u-z' };
+    a.prisma.organizationMembership.findMany = jest.fn(async () => Object.entries(ids).map(([email, userId]) => ({ userId, user: { email } })));
+    a.prisma.user.updateMany = jest.fn(async (x: any) => { a.calls.push(['title', x.where.id, x.data.jobTitle]); return { count: 1 }; });
+    (a.users as any).setWhereTheySit = jest.fn(async (...x: any[]) => { a.calls.push(['sits', ...x.slice(1)]); return {}; });
+    return a;
+  };
+
+  it('an admin reads each one said back, only as typed, and his yes keeps them', async () => {
+    const a = listed();
+    expect(await a.say(`Here is our team. ${TEAM_LIST}`)).toBe([
+      'I will invite Naledi Okoro, Kofi Mensah and Zuri Ade to Tumaini Water Services, to take part. Each gets an email with a link to join.',
+      'Naledi Okoro, Research associate, will be on the Water team and will report to Kofi Mensah.\nKofi Mensah, Engagement director, will be on the Water team and will report to Amani.\nZuri Ade will be on the Water team.',
+      'I could not find Bola on your list or among your people, so I have left that manager out. You can tell me who they are afterwards.',
+      'Shall I send the invitations?',
+    ].join('\n\n'));
+    expect(a.calls).toEqual([]);
+    expect(await a.say('Yes')).toBe('2 people were invited. I have also kept the titles, teams and managers you gave.');
+    expect(a.calls[0][3]).toBe('Naledi Okoro, naledi@tumaini.test\nKofi Mensah, kofi@tumaini.test\nZuri Ade, zuri@tumaini.test');
+    expect(a.calls.slice(1)).toEqual([
+      ['title', 'u-n', 'Research associate'], ['sits', 'u-n', { team: 'Water', reportsToUserId: 'u-k' }],
+      ['title', 'u-k', 'Engagement director'], ['sits', 'u-k', { team: 'Water', reportsToUserId: 'amani-u' }],
+      ['sits', 'u-z', { team: 'Water' }],
+    ]);
+  });
+
+  it('somebody who may invite but is no admin arranges nobody, and is told so', async () => {
+    const a = listed('LEAD');
+    await a.say(`Here is our team. ${TEAM_LIST}`);
+    expect(await a.say('Yes')).toBe('2 people were invited. Only an admin can set titles, teams and managers, so I have not set those.');
+    expect(a.calls).toHaveLength(1);
   });
 });
 

@@ -184,6 +184,12 @@ export const MORNING_ORDER: AMorningMessage[] = ['overdue', 'due-tomorrow', 'cha
 export const aRequestIsWaiting = (approverFirstName: string | null | undefined, personFirstName: string, what: string) =>
   notice('request-waiting', [approverFirstName?.trim() || 'there', personFirstName.trim() || 'somebody', what]);
 
+/** The company's new direction, asked of the head of a team in the same words as any request that waits, with the direction itself where there is room for it. */
+export const theDirectionIsWaiting = (firstName: string | null | undefined, setBy: string, forWhat: string, direction: string): ANotice => {
+  const n = notice('direction-waiting', [firstName?.trim() || 'there', setBy, `your agreement to the company's new direction and what it means for ${forWhat}`]);
+  return { ...n, text: n.text.replace(/ Reply here.*$/, ` The direction is this. ${direction} Reply here in your own words with what it means for ${forWhat} and what will be done under it, and it is read back to you before anything is kept.`) };
+};
+
 /** groundwork_request_decided: the person is told what was decided about their own request, and by whom. */
 export const aRequestWasDecided = (personFirstName: string | null | undefined, what: string, outcome: 'approved' | 'declined', deciderFirstName: string | null | undefined, reasonSaid?: string | null) =>
   reasonSaid?.trim()

@@ -140,3 +140,29 @@ describe('the screen keeps up with a stream that never yields', () => {
     expect(await screen.findByText('Got it, thanks.')).toBeTruthy()
   }, 20000)
 })
+
+/** ONE CONVERSATION A WEEK (the Busara brief): when a check-in closes, the page goes on to their next one this week. */
+describe("the stream's done event names their next check-in this week", () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('says which one, with a link to it', async () => {
+    ;(conversationApi.transcript as any).mockResolvedValue({
+      checkIn: { status: 'IN_PROGRESS', sessionNumber: 2, groundId: 'g1' },
+      mayCompleteAfter: 3,
+      turns: [{ id: 't0', role: 'AI', content: 'What moved this week?' }],
+    })
+    ;(streamMessage as any).mockImplementation(async (_id: string, _m: string, h: any) => {
+      h.onDelta('Thank you. That is all for today.')
+      h.onDone({ reply: 'Thank you. That is all for today.', sessionComplete: true, next: { checkInId: 'ci2', groundId: 'g2', label: 'Kisumu water study' } })
+    })
+
+    renderChat()
+    await screen.findByText('What moved this week?', {}, { timeout: 6000 })
+    fireEvent.change(screen.getByPlaceholderText(/Type your answer/i), { target: { value: 'The guide is finished.' } })
+    fireEvent.click(screen.getByRole('button', { name: /Send message/i }))
+
+    const link = await screen.findByRole('link', { name: 'Go on to it now' }, { timeout: 6000 })
+    expect(link.getAttribute('href')).toBe('/grounds/g2?tab=chat&c=ci2')
+    expect(link.closest('p')!.textContent).toBe('You also have “Kisumu water study” to answer this week. Go on to it now.')
+  }, 20000)
+})

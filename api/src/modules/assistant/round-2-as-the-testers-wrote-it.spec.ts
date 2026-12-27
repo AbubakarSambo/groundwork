@@ -2,6 +2,7 @@ import { askGroundwork, textOf } from './request-92-harness';
 import { whatTheMessageIs, WHAT_A_MESSAGE_IS_PROMPT } from './who-a-message-is-for';
 import { theDraftAsChecked } from './a-request-read-by-the-model';
 import { DirectionService } from '../direction/direction.service';
+import * as whoMustAgree from '../direction/who-must-agree';
 
 /**
  * BATCH S ROUND 2, IN THE TESTERS' OWN WORDS (docs/browser-tests-20-nov/web.md and whatsapp-and-email.md, 20 November 2026).
@@ -345,11 +346,77 @@ describe('day 7, retest 11: an agreement to the direction is kept through the pa
     const a = asSomebody(engine, 'ADMIN');
     const kept = [{ key: 'team:Payables', for: 'team', team: 'Payables', leadUserId: 'u-sipho', leadName: 'Sipho Dlamini', approvedAt: '2027-01-16T11:00:00Z' }, { key: 'team:Receivables', for: 'team', team: 'Receivables', leadUserId: 'u-anika', leadName: 'Anika Pillay', approvedAt: null }];
     a.prisma.directionVersion = { findFirst: jest.fn(async () => ({ version: 2, setAt: new Date('2027-01-16'), setByUserId: 'u-1', now: {}, whatChanged: {}, teams: kept, whoMustAgreeSetAt: new Date('2027-01-16') })) };
-    jest.spyOn(DirectionService.prototype, 'read').mockResolvedValue({ on: true, direction: { teams: [] } } as any);
+    jest.spyOn(DirectionService.prototype, 'read').mockResolvedValue({ on: true, mayChange: true, direction: { teams: [] } } as any);
     const waiting = await a.prisma.assistantProposal.create({ data: { organizationId: 'org-a', personExternalId: 'u-1', kind: 'direction_who_agrees', summary: 'Lerato Mokoena must agree to what the direction means for them. Shall I keep this?', payload: { userIds: ['u-lerato'] } } });
     jest.spyOn(a.s, 'theirAnswerToWhatWasAsked').mockResolvedValue('drop');
     expect(await a.say(no)).toBe('All right. I have not changed who must agree. 2 people are asked to agree to what the direction means for them, and one has agreed already. You can change who must agree at any time by telling me.');
     expect(waiting.state).toBe('DECLINED');
     expect(a.kept.filter((k) => k.state === 'PARKED')).toEqual([]);
+  });
+});
+
+/* Busara demo, B8.1 and B8.2. The chief executive, an ordinary member in no check-in, sent the strategy with words and it was passed to an admin; the
+   head of a team agreed in words and a target was added to a check-in instead. */
+describe('the direction set in Ask from a document, and each head\'s words made the team\'s brief', () => {
+  afterEach(() => jest.restoreAllMocks());
+  const asks = 'This is our strategy for 2028. Please set our direction for the year from it.';
+  const strategy = 'Direction: In 2028 we will win fewer, larger projects and finish every one of them on time. What we will not do: projects under USD 40,000.';
+  const jabali = 'I agree to the 2028 direction. For FARM it means we will sign 700,000 dollars and finish every milestone on its day.';
+  const readsAs = (base: any, more: (prompt: string, h: any[], tool: any) => any) => ({ ...base, extract: jest.fn(async (prompt: string, h: any[], tool: any, ...rest: any[]) => more(prompt, h, tool) ?? (base.extract as any)(prompt, h, tool, ...rest)) });
+  const theTeams = { teams: [{ team: 'FARM', headUserId: 'u-j', headName: 'Jabali Okwiri' }, { team: 'Health', headUserId: 'u-n', headName: 'Neema Sarovi' }, { team: 'Operations', headUserId: null, headName: null }], checkIns: [], people: [] };
+  const theChief = (a: any) => { a.prisma.organizationSuite.findUnique = jest.fn(async () => ({ isOn: true, answers: { chiefExecutive: 'u-1' } })); };
+  const setsIt = (drafts: any = { direction: 'In 2028 we will win fewer, larger projects and finish every one of them on time', why: '', matters_most: 'Sign USD 1,500,000 of new projects by 31 December 2028.', decided: 'We will not take projects under USD 40,000.' }) =>
+    readsAs(aModel({ [asks]: { kind: 'wants', guide: 'set_the_direction', is: 'request' } }), (_p, _h, tool) => (tool?.name === 'what_the_file_is_for' ? { for: 'ask' } : tool?.name === 'the_direction' ? drafts : undefined));
+
+  it('as the chief executive, a member in no check-in: the strategy sent with words is read back whole, and one yes sets it with the heads of the teams', async () => {
+    const engine = setsIt();
+    const a = asSomebody(engine);
+    theChief(a);
+    jest.spyOn(whoMustAgree, 'theChoices').mockResolvedValue(theTeams as any);
+    jest.spyOn(DirectionService.prototype, 'read').mockResolvedValue({ on: true, direction: null, mayChange: true } as any);
+    const setNew = jest.spyOn(DirectionService.prototype, 'setNew').mockResolvedValue({ on: true } as any);
+    const got = await a.s.aFileArrived('org-a', 'p1', 'u-1', { fileName: 'strategy-2028.pdf', named: true, what: 'document', caption: asks, words: strategy }, { checkIn: null });
+    expect(got.for).toBe('ask');
+    expect(textOf(got.reply)).toBe([
+      'This is the direction for the company as I read it. In 2028 we will win fewer, larger projects and finish every one of them on time.',
+      'This is what matters most. Sign USD 1,500,000 of new projects by 31 December 2028.',
+      'This is what was decided. We will not take projects under USD 40,000.',
+      'The head of each team will be asked to agree to what it means for their team. Jabali Okwiri heads FARM. Neema Sarovi heads Health. Nobody heads Operations yet, so it is left out until somebody does.',
+      'Shall I set this as the direction?',
+    ].join('\n\n'));
+    /* The document reached the reader of the direction, and never the reading of what they asked for. */
+    const given = (name: string) => String(engine.extract.mock.calls.find((c: any[]) => c[2]?.name === name)?.[1]?.[0]?.content ?? '');
+    expect(given('the_direction')).toContain('projects under USD 40,000');
+    expect(setNew).not.toHaveBeenCalled();
+    jest.spyOn(a.s, 'theirAnswerToWhatWasAsked').mockResolvedValue('accept');
+    a.prisma.directionVersion = { findFirst: jest.fn(async () => ({ version: 1, setAt: new Date(), setByUserId: 'u-1', now: {}, whatChanged: {}, teams: [{ team: 'FARM', leadName: 'Jabali Okwiri' }, { team: 'Health', leadName: 'Neema Sarovi' }], whoMustAgreeSetAt: new Date() })) };
+    expect(await a.say('Yes.')).toBe('The direction is set, and everybody here can read it on the Direction page. Jabali Okwiri and Neema Sarovi are asked to agree to what it means for their teams.');
+    expect(setNew).toHaveBeenCalledWith(expect.objectContaining({ userId: 'u-1' }), { now: { achieve: 'In 2028 we will win fewer, larger projects and finish every one of them on time.', mattersMost: 'Sign USD 1,500,000 of new projects by 31 December 2028.' }, whatChanged: { decided: 'We will not take projects under USD 40,000.' }, whoMustAgree: { teams: ['FARM', 'Health'] } });
+  });
+
+  it('as an ordinary member: the direction is not theirs to set, and nothing is said back or kept', async () => {
+    const a = asSomebody(setsIt());
+    jest.spyOn(DirectionService.prototype, 'read').mockResolvedValue({ on: true, direction: null, mayChange: false } as any);
+    const got = await a.s.settingTheDirection('org-a', 'u-1', 'u-1', asks);
+    expect(textOf(got)).toBe('Only an admin or the chief executive can set the company’s direction and say who must agree to it. Nothing has changed.');
+    expect(a.kept).toEqual([]);
+  });
+
+  it('as the head of FARM, in no check-in: the words are the agreement and the brief, never a target, and one yes writes and approves both', async () => {
+    const farm = { key: 'team:FARM', for: 'team', title: 'FARM', says: '', written: false, approved: false, youLeadIt: true };
+    const engine = readsAs(aModel({ [jabali]: { kind: 'update', guide: 'agree_to_the_direction', is: 'request', means: { kind: 'update', guide: 'agree_to_the_direction' } } }), (prompt) => (/^Somebody is agreeing/.test(prompt)
+      ? { entry: 1, means: 'We will sign 700,000 dollars and finish every milestone on its day.', brief: [{ verb: 'Start', what: 'signing 700,000 dollars' }, { verb: 'Start', what: 'finishing every milestone on its day' }, { verb: 'Maybe', what: 'x' }] } : undefined));
+    const a = asSomebody(engine);
+    jest.spyOn(DirectionService.prototype, 'read').mockResolvedValue({ on: true, direction: { teams: [farm] } } as any);
+    const target = jest.spyOn(a.s, 'theGoalChangeSaidBackFirst');
+    const setBrief = jest.spyOn(DirectionService.prototype, 'setBrief').mockResolvedValue({ on: true } as any);
+    const approve = jest.spyOn(DirectionService.prototype, 'approve').mockResolvedValue({ on: true, direction: { teams: [{ ...farm, approved: true }] } } as any);
+    expect(await a.say(jabali)).toBe('You agree to what the direction means for FARM, in your words, “We will sign 700,000 dollars and finish every milestone on its day”. The brief for FARM will say this. Start signing 700,000 dollars. Start finishing every milestone on its day. Shall I keep your agreement, and the brief as approved by you?');
+    expect(target).not.toHaveBeenCalled();
+    expect(setBrief).not.toHaveBeenCalled();
+    jest.spyOn(a.s, 'theirAnswerToWhatWasAsked').mockResolvedValue('accept');
+    expect(await a.say('Yes.')).toBe('I have kept it. You have agreed to what the direction means for FARM, and the brief is written and approved by you. The Direction page shows both.');
+    expect(setBrief).toHaveBeenCalledWith(expect.objectContaining({ userId: 'u-1' }), 'team:FARM', { items: [{ verb: 'Start', what: 'signing 700,000 dollars' }, { verb: 'Start', what: 'finishing every milestone on its day' }] });
+    expect(approve).toHaveBeenCalledWith(expect.objectContaining({ userId: 'u-1' }), 'team:FARM', { means: 'We will sign 700,000 dollars and finish every milestone on its day.' });
   });
 });

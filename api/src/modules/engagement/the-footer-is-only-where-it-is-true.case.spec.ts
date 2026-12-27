@@ -37,13 +37,18 @@ describe('the participant\'s week', () => {
 
 describe('a lead\'s messages about the work', () => {
   it.each([
-    ['sendHeresWhatIsNew'], ['sendTestCheckInMovesOn'], ['sendLeadFirstCheckIn'], ['sendTheReportFollowUp'], ['sendWhoHasGoneQuiet'],
+    ['sendHeresWhatIsNew'], ['sendTheReportFollowUp'], ['sendWhoHasGoneQuiet'],
   ])('%s does not carry it', async (sender) => {
     const d = door();
     const send: any = (d.email as any)[sender].bind(d.email);
-    if (sender === 'sendLeadFirstCheckIn') await send('w@x.test', 's', ['Hello.'], 'Go', 'https://app.test', 'p1');
-    else await send('w@x.test', 's', ['Hello.'], 'Go', 'https://app.test');
+    await send('w@x.test', 's', ['Hello.'], 'Go', 'https://app.test');
     expect(d.sent[0].html).not.toMatch(THE_PARAGRAPH);
+  });
+  /* Changed 27 December 2026 (the burden test: "none when nothing needs them"): these two ask nothing of the lead, so they are not sent. */
+  it.each([['sendTestCheckInMovesOn'], ['sendLeadFirstCheckIn']])('%s asks nothing, so it is not sent', async (sender) => {
+    const d = door();
+    await (d.email as any)[sender]('w@x.test', 's', ['Hello.'], 'Go', 'https://app.test', 'p1');
+    expect(d.sent).toEqual([]);
   });
 });
 

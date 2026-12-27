@@ -26,7 +26,7 @@
  * department. The schema's note on UserRole, that a LEAD inherits nothing, is amended by this.
  */
 
-import { GroundScenario } from '@prisma/client';
+import { GroundMode, GroundScenario } from '@prisma/client';
 import { isEvaluationCheckIn, EVALUATION_SCENARIOS } from '../reports/is-this-an-evaluation-check-in';
 import { theyMayReadThisRecord } from '../board/who-may-read-a-record';
 import { peersAreNamedByDefaultOn } from '../reports/peers-are-named';
@@ -40,10 +40,14 @@ export interface Viewer {
   department?: string | null;
   /** The address on their account, so an admin the lead named as the person it is about can be recognised before they are linked to the check-in (P11). */
   email?: string | null;
+  /** They hold the chief executive or the finance duty here (readsTheOrganisationByDuty, suites/who-holds-each-duty.ts). `undefined` grants nothing. */
+  readsByDuty?: boolean;
 }
 
 export interface CheckInInView {
   organizationId: string;
+  /** Shared with its people, or kept private by its lead. Read for whoever reads by their duty, who reads only a shared one. `undefined` grants nothing. */
+  mode?: string | null;
   /**
    * The scenario, because decision 5 and request 78 make an admin's reach depend on it: on a performance
    * plan, a promotion or a renewal an admin reads only what they run, set up or take part in. `undefined`
@@ -219,6 +223,21 @@ export function leadsTheSameDepartment(viewer: Viewer | null | undefined, checkI
     && !(checkIn.scenario !== undefined && isEvaluationCheckIn(checkIn.scenario));
 }
 
+/**
+ * THE CHIEF EXECUTIVE AND FINANCE READ THE ORGANISATION'S CHECK-INS BY THEIR DUTY, WITHOUT BEING IN THEM (Hafsah's brief of December 2026, item 4).
+ * Reading only, at the `shared` level: the board, the report once it is shared, and Ask, in Groundwork's own words. Never people's exact words, the lead's
+ * notes, patterns or ratings, which each ask their own owner. Never a check-in its lead keeps private (its mode), nor one about a person
+ * (a review, a performance plan, a renewal, a probation), nor one nobody has been invited to yet, nor another organisation's. They are not
+ * in it, so they are not asked, reminded, counted or billed for it.
+ */
+export function readsByTheirDuty(viewer: Viewer | null | undefined, checkIn: CheckInInView): boolean {
+  return !!viewer?.readsByDuty
+    && viewer.organizationId === checkIn.organizationId
+    && checkIn.mode === GroundMode.SHARED
+    && !!checkIn.scenario && !isEvaluationCheckIn(checkIn.scenario)
+    && !!checkIn.status && !NOT_SHARED_YET.includes(checkIn.status);
+}
+
 /** A check-in shared with nobody in it yet: waiting for an admin to accept it, or for the person who will run it to confirm it (D-203). */
 export const NOT_SHARED_YET = ['AWAITING_APPROVAL', 'AWAITING_LEAD'];
 
@@ -236,6 +255,7 @@ export function whatTheyMayRead(userId: string, viewer: Viewer | null | undefine
   /* A lead of the same department reads it once the team's report is shared, as People and setup tells everybody, and not before:
      not while it waits for the person who runs it (D-270W, as D-203), nor while there is no shared report to read (D-326W). */
   if (sharedYet && !!checkIn.report?.releasedAt && leadsTheSameDepartment(viewer, checkIn)) return 'shared';
+  if (readsByTheirDuty(viewer, checkIn)) return 'shared';
   return null;
 }
 
@@ -281,6 +301,7 @@ export function groundsAViewerMayList(
       /* Not one still waiting for an admin to accept it, or for the person who will run it (B-126, D-203): opening it answers "not found", so the list never offers it. */
       { participants: { some: { userId } }, status: { notIn: NOT_SHARED_YET } },
       ...(viewer?.role === 'LEAD' && leadsOfTheirDepartment.length ? [{ initiatorId: { in: leadsOfTheirDepartment }, scenario: { notIn: EVALUATION_SCENARIOS }, status: { notIn: NOT_SHARED_YET }, report: { releasedAt: { not: null } } }] : []),
+      ...(viewer?.readsByDuty && viewer.organizationId === organizationId ? [{ mode: GroundMode.SHARED, scenario: { notIn: EVALUATION_SCENARIOS }, status: { notIn: NOT_SHARED_YET } }] : []),
     ],
   };
 }

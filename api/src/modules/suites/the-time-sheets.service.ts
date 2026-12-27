@@ -1,3 +1,4 @@
+import { theProjectsTheyAreOn } from './a-request-to-spend-on-a-project';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { readForWhom, theRuleFor } from './who-a-rule-is-for';
 import { thePersonForRules } from './the-people-and-their-lines';
@@ -21,6 +22,7 @@ import { readDuties } from './who-holds-each-duty';
 import { theTimeRulesSaid, anyTimeRule, isAskedForHours, isBillable, lagosDay, lagosMonday, readTimeRules, stillNeedsHours, whereYouStand, theHoursRecordedSaid, aboveTheDaysLimit, isTheWeekLocked, WHO_SETS_TIME_RULES, theSameHoursAgain, theBillableHoursSaid, dayAsRead, type TimeRules } from './the-time-sheet-rules';
 import { hoursAsRead } from './hours-said-in-chat';
 import { draftTheWeek, readTheWeeksRecord, type AWeekDrafted } from './a-week-drafted-from-the-record';
+import type { HoursTheySaid } from './hours-said-in-their-check-ins';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 import { xlsxOf, XLSX_TYPE } from '../files/one-builder-per-format';
 
@@ -454,7 +456,7 @@ export class TimeSheetsService {
 
   /** Each person's own hours, week by week. Nobody else's. */
   async mine(reader: Reader, today = new Date()) {
-    const answers = await this.suiteAnswers(reader.organizationId);
+    const answers = await this.suiteAnswers(reader.organizationId, reader.userId);
     const role = await this.roleOf(reader);
     if (!role || role === 'GUEST') throw new ForbiddenException(TIME_REFUSED.notInIt);
     const from = new Date(mondayOf(today).getTime() - WEEKS_BACK * 7 * DAY);
@@ -583,23 +585,24 @@ export class TimeSheetsService {
   /**
    * THIS WEEK DRAFTED FROM THE PERSON'S OWN RECORD (decision 85, build step 11), for that person only:
    * their check-in sessions, kept commitments and the items they own that changed, matched to the
-   * clients and projects on the list, with the hours asked a week shared out. Reads, writes nothing:
+   * clients and projects on the list, with the hours they said in their check-ins (`theySaid`), and the hours asked a week shared out only where they said none. Reads, writes nothing:
    * only the person's yes in Ask Groundwork sends it (`record`). Never read for anything about the
    * person (decision 10). See a-week-drafted-from-the-record.ts.
    */
-  async draftAWeek(reader: Reader, today = new Date()): Promise<AWeekDrafted> {
-    const answers = await this.suiteAnswers(reader.organizationId);
+  async draftAWeek(reader: Reader, today = new Date(), theySaid: HoursTheySaid[] = []): Promise<AWeekDrafted> {
+    const answers = await this.suiteAnswers(reader.organizationId, reader.userId);
     const role = await this.roleOf(reader);
     if (!role || role === 'GUEST') throw new ForbiddenException(TIME_REFUSED.notInIt);
     const rules = await this.theirTimeRules(reader);
     const me = await theirRosterEntry(this.prisma, reader.organizationId, reader.userId, { externalId: true }).catch(() => null);
     const monday = lagosMonday(today);
+    /* The week before too: hours with no day go on the working days since their last time sheet. */
     const given = await this.prisma.timeEntry.findMany({
-      where: { organizationId: reader.organizationId, userId: reader.userId, onDay: { gte: atMidnight(monday), lt: new Date(atMidnight(monday).getTime() + 7 * DAY) } },
-      select: { onDay: true },
+      where: { organizationId: reader.organizationId, userId: reader.userId, onDay: { gte: new Date(atMidnight(monday).getTime() - 7 * DAY), lt: new Date(atMidnight(monday).getTime() + 7 * DAY) } },
+      select: { onDay: true, client: true },
     });
     const found = await readTheWeeksRecord(this.prisma, { organizationId: reader.organizationId, userId: reader.userId, externalId: (me?.externalId as string | null) ?? null, clients: answers.clients, now: today });
-    return draftTheWeek(found, rules, new Set(given.map((g) => dayOf(g.onDay))), monday);
+    return draftTheWeek(found, rules, new Set(given.map((g) => dayOf(g.onDay))), monday, theySaid, new Set(given.filter((g) => dayOf(g.onDay) >= monday).map((g) => g.client)));
   }
 
   /**
@@ -706,13 +709,13 @@ export class TimeSheetsService {
     return `I have taken off the second ${hoursAsRead(minutes / 60)} on ${same[0].client} on ${dayAsRead(dayOf(onDay))}, so it is counted once.`;
   }
 
-    async forChat(organizationId: string, userId: string): Promise<{ clients: string[]; approverFirstName: string | null; rules: TimeRules }> {
-    const answers = await this.suiteAnswers(organizationId);
+    async forChat(organizationId: string, userId: string): Promise<{ clients: string[]; partners: Record<string, string>; approverFirstName: string | null; rules: TimeRules }> {
+    const answers = await this.suiteAnswers(organizationId, userId);
     const role = await this.roleOf({ userId, organizationId });
     if (!role || role === 'GUEST') throw new ForbiddenException(TIME_REFUSED.notInIt);
     const who = await whoApprovesFor(this.prisma, { organizationId, personUserId: userId, suite: 'time' });
     /* The time sheet rules (build step 11), for billable or not in the say-back. Empty with none set. */
-    return { clients: answers.clients, approverFirstName: who.kind === 'admin' ? null : who.firstName, rules: await readTimeRules(this.prisma, organizationId) };
+    return { clients: answers.clients, partners: answers.partners, approverFirstName: who.kind === 'admin' ? null : who.firstName, rules: await readTimeRules(this.prisma, organizationId) };
   }
 
   /**
@@ -720,7 +723,7 @@ export class TimeSheetsService {
    * (docs/requests-to-engine.md, request 22). There is no route: "There is no grid to fill in."
    */
   async record(organizationId: string, userId: string, entries: { client: string; onDay: Day; hours: number; billable?: boolean | null; replacesHours?: number | null }[], said: { proposalId?: string | null } = {}) {
-    const answers = await this.suiteAnswers(organizationId);
+    const answers = await this.suiteAnswers(organizationId, userId);
     const role = await this.roleOf({ userId, organizationId });
     if (!role || role === 'GUEST') throw new ForbiddenException(TIME_REFUSED.notInIt);
     const rows = (entries ?? []).map((e) => {
@@ -867,15 +870,20 @@ export class TimeSheetsService {
     return [...listed.filter((c) => used.has(c)), ...[...used].filter((c) => !listed.includes(c)).sort()];
   }
 
-  private async suiteAnswers(organizationId: string): Promise<{ clients: string[]; workflow?: AWorkflow }> {
+  /** The clients and projects on the suite, and, for one person, the running projects they are on themselves: a project set up later never waits for an admin to add it to a list. */
+  private async suiteAnswers(organizationId: string, forUserId?: string): Promise<{ clients: string[]; partners: Record<string, string>; workflow?: AWorkflow }> {
     const suite = await this.prisma.organizationSuite.findUnique({
       where: { organizationId_suite: { organizationId, suite: 'time' } },
       select: { isOn: true, answers: true },
     });
     if (!suite?.isOn) throw new NotFoundException(TIME_REFUSED.notOn);
     const a = answersUnderTheQuestionsOwnIds(suiteOf('time')!, suite.answers) as Record<string, unknown>;
+    const listed = Array.isArray(a.clients) ? a.clients.filter((c): c is string => typeof c === 'string') : [];
+    const theirs = forUserId ? await theProjectsTheyAreOn(this.prisma, organizationId, forUserId) : [];
     return {
-      clients: Array.isArray(a.clients) ? a.clients.filter((c): c is string => typeof c === 'string') : [],
+      clients: [...listed, ...theirs.map((p) => p.label).filter((p) => !listed.some((c) => c.toLowerCase() === p.toLowerCase()))],
+      /* Which partner each project is for, so hours said by the partner's name are read as the project's (the Busara run, B3.5). */
+      partners: Object.fromEntries(theirs.filter((p) => p.partner).map((p) => [p.label.toLowerCase(), p.partner!])),
       /* The steps an admin set (the-approval-steps.ts). None: one step, as before. */
       workflow: await readWorkflow(this.prisma, organizationId, 'time'),
     };

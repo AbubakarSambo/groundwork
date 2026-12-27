@@ -23,7 +23,8 @@ import { CheckInStatus, PartyType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { recordThatTheLeadReadTheWeek } from './a-lead-read-this-report';
 import { GroundworkEvents, CheckInCompletedEvent } from '../../common';
-import { whatTheyMayRead, type Viewer } from '../grounds/who-may-read-this-check-in';
+import { readsByTheirDuty, whatTheyMayRead, type Viewer } from '../grounds/who-may-read-this-check-in';
+import { readsTheOrganisationByDuty } from '../suites/who-holds-each-duty';
 import { everybodyTheLettersBelongTo, labelsForParties, namesVisibleTo, viewerLabelOf, withNames } from './party-labels';
 import { peersAreNamedOn } from './peers-are-named';
 import { whatEachLabelIsCalled, withoutInternalLabelsIn } from './no-internal-label-reaches-anyone';
@@ -563,12 +564,12 @@ export class TheWeeklyReportService {
       select: {
         organizationId: true, initiatorId: true, createdByUserId: true, scenario: true, startedFrom: true, peersVisibleToEachOther: true, whoSeesTargets: true, cadence: true, cadenceDays: true,
         /* Decision 75, item 2: the admin asked to approve an evaluation check-in reads it. */
-        status: true, approvedById: true,
+        status: true, approvedById: true, mode: true,
         participants: everybodyTheLettersBelongTo({ roleAsDescribed: true, cameThroughTheLink: true, user: { select: { firstName: true, lastName: true, email: true } } }),
       } as any,
     });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
-    const viewer: Viewer = { userId: who.userId, role: who.role, organizationId: who.organizationId };
+    const viewer: Viewer = { userId: who.userId, role: who.role, organizationId: who.organizationId, readsByDuty: await readsTheOrganisationByDuty(this.prisma, who.userId, who.organizationId) };
     const level = whatTheyMayRead(who.userId, viewer, ground);
     /* Somebody with no reach, and an admin who was not given access to an evaluation check-in, read nothing. */
     if (!level) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
@@ -628,7 +629,8 @@ export class TheWeeklyReportService {
     if (!eachPerson.length) out.saying = viewerIsLead ? NOTHING_YET_THIS_WEEK : 'Nothing has been written about you this week yet.';
     if (!facts) return finish(out);
     /* Somebody who leads the same department, and is not in this check-in, reads the sentence rule above and nothing more. */
-    if (!viewerIsLead && !me) return finish(out);
+    const byDuty = !viewerIsLead && !me && readsByTheirDuty(viewer, ground);
+    if (!viewerIsLead && !me && !byDuty) return finish(out);
 
     /* A daily check-in's week to its last check-in, and when it was written (W-1), where Release 1's switch is on; off, as before. */
     const zone = (await theOrganisationsZone(this.prisma as any, ground.organizationId).catch(() => null)) ?? THE_PRODUCTS_OWN_ZONE;
@@ -643,7 +645,7 @@ export class TheWeeklyReportService {
 
     /* THE WEEK IN NUMBERS. The team's check-ins, the things said with proof, and every target this reader may read. */
     const sum = (xs: AWeeksCount[]) => xs.reduce((a, c) => ({ said: a.said + c.said, documented: a.documented + c.documented, estimated: a.estimated + c.estimated, fromMemory: a.fromMemory + c.fromMemory }), { said: 0, documented: 0, estimated: 0, fromMemory: 0 });
-    const theirCounts = viewerIsLead ? sum(facts.counts) : sum(facts.counts.filter((c) => c.participantId === me?.id));
+    const theirCounts = viewerIsLead || byDuty ? sum(facts.counts) : sum(facts.counts.filter((c) => c.participantId === me?.id));
     const shownTargets = targetsFor(
       facts.targets.map((t) => ({ ...t })) as any[],
       me?.id ?? null,
@@ -663,7 +665,7 @@ export class TheWeeklyReportService {
        in it reads them only where the check-in's "who sees targets" is EVERYBODY, as on the board.
        With THEIR_OWN they read the counts alone. An admin who only reads, the chief executive included,
        reads them too (decision 86, which reverses that part of decision 73). */
-    const readsTheAims = viewerIsLead || (!!me && ground.whoSeesTargets === 'EVERYBODY');
+    const readsTheAims = viewerIsLead || byDuty || (!!me && ground.whoSeesTargets === 'EVERYBODY');
     /*
      * ON A SALES CHECK-IN (Hafsah's answer of 17 October): check-ins made, then the week's deals, then only the targets the
      * lead set that the deals count, each read like the board's counts. Every other check-in reads as it always has.
@@ -687,9 +689,11 @@ export class TheWeeklyReportService {
       ? [theCheckInsMade(facts.checkIns.due, facts.checkIns.made), ...theSalesWeekFigures(facts.sales)]
       : [
         theCheckInsMade(facts.checkIns.due, facts.checkIns.made),
-        theThingsWithProof(theirCounts.said, theirCounts.documented, !viewerIsLead),
+        theThingsWithProof(theirCounts.said, theirCounts.documented, !viewerIsLead && !byDuty),
         ...targetFigures.map((x) => x.f),
       ]).filter((f): f is AFigure => !!f).map((f) => ({ figure: f.figure, of: served(f.of), says: served(f.says) }));
+    /* The chief executive or finance, by their duty, read the team's week in numbers. What is about one person stays with that person and the lead. */
+    if (byDuty) { delete out.saying; return finish(out); }
 
     /*
      * WHAT THIS WEEK SHOWS, ON A SALES CHECK-IN, FROM THE DEALS (Hafsah's point 24): the team in a sentence, then what each person's

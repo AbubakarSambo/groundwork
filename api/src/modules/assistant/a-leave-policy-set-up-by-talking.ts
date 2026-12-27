@@ -444,8 +444,8 @@ export function policyFromStored(rules: LeaveRules, places: { offices: { name: s
   }
   /* Only what an admin has set is read back as answered; a calendar never set is asked. */
   const set = !!(rules.workingWeek || rules.weekendsCount || rules.holidaysCount || rules.country || rules.accrual || rules.yearStarts || rules.carryOver);
+  if (!rules.kinds?.length && (set || rules.noticeDays != null)) { p.kinds = []; p.noticeDays = rules.noticeDays ?? 0; }
   if (set) {
-    if (!rules.kinds?.length) { p.kinds = []; p.noticeDays = rules.noticeDays ?? 0; }
     p.week = rules.workingWeek ?? MONDAY_TO_FRIDAY;
     p.weekendsCount = !!rules.weekendsCount;
     p.holidaysCount = !!rules.holidaysCount;

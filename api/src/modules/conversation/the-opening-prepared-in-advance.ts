@@ -24,7 +24,7 @@ import { whereTheCheckInsWorkStands } from './where-the-check-ins-work-stands';
  *   nothing is open from last time." here, which was untrue whenever the open thing was one this short list does not read (release test,
  *   21 November 2026, bugs 6 and 11), so the line says nothing about the record.
  *
- * Only a team member's sessions are prepared: the lead checks in when she chooses, so there is no next session of hers to prepare.
+ * Only the sessions of somebody it waits on are prepared: the lead of a team checks in when she chooses, so she has no next session to prepare.
  */
 
 /** What the draft was based on, so an open can tell whether anything relevant changed since. */

@@ -2,7 +2,7 @@ import { GroundScenario } from '@prisma/client';
 import { THE_SCENARIO_TABLE } from '../conversation/the-scenario-table';
 import { THE_KINDS_IN_WORDS, KINDS_OF_WORK, RECORDS_FOR_EACH_KIND, oneOfTheKinds, itemKindsFor, type KindOfWork } from '../board/the-kind-of-work';
 import { THE_BOARD_THAT_LISTS_ANYTHING } from '../board/what-each-item-is';
-import { theScenarioAKindImplies, TYPES_A_SCENARIO_OFFERS } from '../board/the-switchboard';
+import { theScenarioAKindImplies, theScenarioTakes, theTypeOfAKind, TYPES_A_SCENARIO_OFFERS } from '../board/the-switchboard';
 import { BoardFamily, familyFor, SCENARIO_FAMILY } from '../board/board-families';
 import { WHAT_A_SHAPED_BOARD_SHOWS } from '../board/each-kind-gets-its-own-board';
 
@@ -238,7 +238,7 @@ export function whatTheReadingSets(read: Classification | null | undefined, chos
   }
   /* Words that only say something is wrong name no work yet, so the conversation asks; a situation with a board of its own keeps it. The
      kind is read again from everything said once the check-in is saved (grounds readTheKindOfWork), so it never ends on the generic board. */
-  const kind = read?.kind && read.workDescribed !== false && !hasABoardOfItsOwn(read.scenario) ? read.kind : undefined;
+  const kind = theKindItMayKeep(read, read?.scenario) ?? undefined;
   /*
    * A SITUATION THE READING IS SURE OF STANDS, WITH ITS KIND (20-day run, D-08-02, D-09-02, D-10-03). Since the kind is always given, the kind's
    * own situation overrode every reading: a handover, a new project, OKR goals, a crisis decision, drift and a break-in were all stored as
@@ -257,11 +257,21 @@ export function whatTheReadingSets(read: Classification | null | undefined, chos
 /** The situations that only keep a read on live work: where the kind of work is known, it says which situation the read runs as. */
 const A_GENERAL_READ: readonly string[] = [GroundScenario.PULSE_CHECK, GroundScenario.OPEN_READ, GroundScenario.TEAM_UPDATES, GroundScenario.SNAPSHOT];
 
+/**
+ * THE KIND A SITUATION MAY KEEP, FOR EVERY DOOR. None where the words name no work, where the situation has a board of its own, and where the
+ * situation offers types of its own and the kind is none of them: "follow the invoices our clients owe us" was read as collecting what is owed
+ * and kept "an office's open items", which that situation does not have, so its board was never drawn.
+ */
+export function theKindItMayKeep(read: Classification | null | undefined, scenario: string | null | undefined): KindOfWork | null {
+  if (!read?.kind || read.workDescribed === false || hasABoardOfItsOwn(scenario)) return null;
+  return theScenarioTakes(scenario, theTypeOfAKind(read.kind)) ? read.kind : null;
+}
+
 /** The kind a reading gives a check-in whose situation is already set: kept where the kind runs as that situation, or as none in particular. */
 export function theKindForThisSituation(read: Classification | null | undefined, scenario: string | null | undefined): KindOfWork | null {
-  if (!read?.kind || read.workDescribed === false || hasABoardOfItsOwn(scenario)) return null;
-  const implies = theScenarioAKindImplies(read.kind);
-  return !implies || implies === scenario ? read.kind : null;
+  const kind = theKindItMayKeep(read, scenario);
+  const implies = theScenarioAKindImplies(kind);
+  return !implies || implies === scenario ? kind : null;
 }
 
 /**

@@ -230,6 +230,9 @@ describe('every surface that hands out whose number it is', () => {
     /* The 21 December demo run, round 8 (c56d49762): each numbered thing in a lead's morning keeps the item or wait it named, and Ask reads
        that item as it stands now. It reads only the items her own morning already named to her, by their ids. Added here 23 December, when the spec was found failing on it. */
     'modules/engagement/what-the-morning-said.ts': "reads only the work items a lead's own morning named to her, by their ids, to say where each stands now; never a target or a number on one",
+    /* A signed contract set up as its project (24d29b689, 26 December): it closes the deal it is the contract of. It reads a deal's owner (a work item) only to find that
+       deal among the ones the person setting it up runs or owns. */
+    'modules/assistant/a-contract-in-the-set-up.ts': "reads a deal's owner (a work item) only to find the one deal of the person's own, or on a check-in they run, that the contract closes; never a target or a number",
   };
 
   it('goes through the one rule, or says why it is not a reader', () => {

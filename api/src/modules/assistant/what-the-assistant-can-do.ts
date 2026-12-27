@@ -392,7 +392,7 @@ export const CAPABILITY_BY_KEY = new Map(WHAT_THE_ASSISTANT_CAN_DO.map((c) => [c
  */
 /** "inviter" is anybody who may add people here: an admin, or anybody who is not a guest where the organisation lets anyone add people. */
 /** "manager" is anybody somebody reports to on the role map (decision O-15, Hafsah, 21 November 2026). */
-export type WhoMayUseIt = 'everyone' | 'member' | 'lead' | 'admin' | 'hr' | 'principal' | 'delegate' | 'inviter' | 'opener' | 'manager' | 'desk';
+export type WhoMayUseIt = 'everyone' | 'member' | 'lead' | 'admin' | 'hr' | 'principal' | 'delegate' | 'inviter' | 'opener' | 'manager' | 'desk' | 'chief';
 
 /** Who is reading, from their own standing. Every list below is cut from this, and nothing about anybody else. */
 export interface TheReader {
@@ -407,6 +407,8 @@ export interface TheReader {
   isAnAdmin?: boolean;
   /** They look after HR, as the admin named them under who holds each duty. */
   looksAfterHr?: boolean;
+  /** They hold the chief executive duty. Absent reads as no. */
+  isTheChiefExecutive?: boolean;
   /** A senior person an admin added, and the person who acts for one (Ebele's setup). Absent reads as no. */
   isAPrincipal?: boolean;
   actsForSomebody?: boolean;
@@ -582,7 +584,7 @@ export const THE_GUIDE: Guide[] = [
      */
     key: 'change_a_check_in', section: 3, who: ['lead', 'admin'], notOffered: true, doneByTellingMe: true, askingHowStartsIt: true, otherwiseItIs: 'set_up_a_check_in',
     /* D-240M (day 02): "send the reminders on Thursday and Monday" was not read as a change, so a free answer promised it twice and nothing was written. */
-    does: 'change a check-in you run: what it is for, which of its questions it asks, how often or on which day people check in, on which days people who have not answered are reminded and whether you are told who never started, who is in it, taking somebody off it, or who runs it', example: 'Move the Monday check-in to Tuesday from next week.',
+    does: 'confirm a check-in that was set up for you to run, or change one you run: what it is for, which of its questions it asks, how often or on which day people check in, on which days people who have not answered are reminded and whether you are told who never started, who is in it, taking somebody off it, or who runs it', example: 'Move the Monday check-in to Tuesday from next week.',
   },
   {
     /* Channels month, run 6, R6-20: "I sent the invitations again like you said. One person joined. The other one says she never got anything." was
@@ -716,9 +718,10 @@ export const THE_GUIDE: Guide[] = [
      fell to the documents answer, or to switch_a_suite, which offered the role map already on. Said back, and sent on the yes. */
   { key: 'send_the_role_interview', doneByTellingMe: true, section: 6, who: ['admin'], notOffered: true, does: 'send somebody the role interview, so Groundwork asks them in Ask what they actually do now and writes it up on the role map', example: 'Interview Collins about what he actually does now and write it up.' },
   /* D-07-05 (Hafsah, 19 December: "whatever Thandiwe decides, ask her"): the person who sets the direction says who must agree to it. Said back, kept on the yes. */
-  { key: 'who_agrees_to_the_direction', doneByTellingMe: true, section: 6, who: ['admin'], notOffered: true, does: 'say or change who must agree to what the company direction means for them, such as the head of each team, the lead of each check-in, or people you name', example: 'Each department head needs to agree to the new direction, and Riaan too.' },
+  { key: 'set_the_direction', doneByTellingMe: true, askingHowStartsIt: true, section: 6, who: ['admin', 'chief'], notOffered: true, does: 'set the company\u2019s direction, for the year or from now, in your own words or from a strategy document you send', example: 'This is our strategy for next year. Please set our direction from it.' },
+  { key: 'who_agrees_to_the_direction', doneByTellingMe: true, section: 6, who: ['admin', 'chief'], notOffered: true, does: 'say or change who must agree to what the company direction means for them, such as the head of each team, the lead of each check-in, or people you name', example: 'Each department head needs to agree to the new direction, and Riaan too.' },
   /* D-07-R11-02: Riaan agreed to the direction in Ask and was thanked while nothing was kept. Said back, kept on the yes, as on the Direction page. */
-  { key: 'agree_to_the_direction', doneByTellingMe: true, section: 6, who: ['member'], notOffered: true, does: 'agree to what the company direction means for you, in your own words, when you are one of the people asked to agree', example: 'I agree to the new direction. For payables it means every supplier statement is reconciled by day three.' },
+  { key: 'agree_to_the_direction', doneByTellingMe: true, section: 6, who: ['member'], notOffered: true, does: 'agree to what the company direction means for you or your team, and say in your own words what your team will do under it, when you are one of the people asked to agree', example: 'I agree to the new direction. For payables it means every supplier statement is reconciled by day three.' },
   { key: 'the_role_interview', section: 6, who: ['member'], notOffered: true, does: 'answer the role questions an admin sent you', example: '(answers the role questions)' },
   { key: 'a_question_the_desk_answers', section: 7, who: ['member'], notOffered: true, does: 'ask a question the company\u2019s documents answer, and be told which document', example: 'how many sick days do we get' },
   { key: 'stop_a_delegate', doneByTellingMe: true, section: 9, who: ['principal', 'lead', 'admin'], notOffered: true, does: 'end the right of somebody to act for you', example: 'Amina no longer acts for me' },
@@ -742,7 +745,7 @@ function theirRole(r: TheReader): WhoMayUseIt {
 export function mayUse(g: Guide, r: TheReader): boolean {
   if (g.who.includes('everyone')) return true;
   if (r.isAGuest || r.noSignIn) return false;
-  return g.who.includes('member') || (g.who.includes('lead') && r.runsOne) || (g.who.includes('admin') && !!r.isAnAdmin) || (g.who.includes('hr') && !!r.looksAfterHr)
+  return g.who.includes('member') || (g.who.includes('lead') && r.runsOne) || (g.who.includes('admin') && !!r.isAnAdmin) || (g.who.includes('hr') && !!r.looksAfterHr) || (g.who.includes('chief') && !!r.isTheChiefExecutive)
     || (g.who.includes('principal') && !!r.isAPrincipal) || (g.who.includes('delegate') && !!r.actsForSomebody) || (g.who.includes('inviter') && !!r.mayAddPeople) || (g.who.includes('opener') && r.mayOpen?.may === true) || (g.who.includes('manager') && !!r.managesSomebody) || (g.who.includes('desk') && !!r.mayAddToTheDesk);
 }
 
@@ -795,7 +798,7 @@ export function theDescriptionFor(r: TheReader): { role: string; things: { key: 
 export function whyTheyMayNot(g: Guide, r: TheReader): string {
   if (g.who.includes('opener') && r.mayOpen && !r.mayOpen.may) return r.mayOpen.because;
   if (g.who[0] === 'lead' && (g.section === 3 || g.who.length === 1) && !r.isAGuest) return youRunNone(r);
-  const names = g.who.filter((w) => w !== 'member' && w !== 'everyone').map((w) => (w === 'admin' || w === 'inviter' ? 'an admin' : w === 'hr' ? 'the person who looks after HR' : w === 'principal' ? 'a senior person' : w === 'delegate' ? 'the person who acts for a senior person' : w === 'manager' ? 'the person\u2019s manager' : w === 'desk' ? 'a lead' : 'somebody who runs a check-in'));
+  const names = g.who.filter((w) => w !== 'member' && w !== 'everyone').map((w) => (w === 'admin' || w === 'inviter' ? 'an admin' : w === 'hr' ? 'the person who looks after HR' : w === 'principal' ? 'a senior person' : w === 'delegate' ? 'the person who acts for a senior person' : w === 'manager' ? 'the person\u2019s manager' : w === 'desk' ? 'a lead' : w === 'chief' ? 'the chief executive' : 'somebody who runs a check-in'));
   const by = names.length <= 1 ? names[0] ?? 'an admin' : `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`;
   return `Only ${by} can ${g.does} here${by === 'an admin' ? `, so ask ${r.admins || 'one of your admins'} to do it` : ''}.`;
 }
@@ -830,7 +833,7 @@ export const WHAT_ASK_NEVER_DOES: { does: string; whoSaid: string; example: stri
 ];
 
 const THE_SECTIONS = ['Finding your way', 'Your own work', 'Check-ins', 'The team and the company', 'Requests: leave, spending, hours', 'Admin: setting things up', 'The Desk and company context', 'Reports', 'A senior person and the person who acts for her', 'What Ask must refuse or never do'];
-const WHO_IN_SHORT: Record<WhoMayUseIt, string> = { everyone: 'All', member: 'All', lead: 'L', admin: 'A', hr: 'H', principal: 'P', delegate: 'D', inviter: 'A', opener: 'M where the organisation lets them open one', manager: 'Manager', desk: 'L' };
+const WHO_IN_SHORT: Record<WhoMayUseIt, string> = { everyone: 'All', member: 'All', lead: 'L', admin: 'A', hr: 'H', principal: 'P', delegate: 'D', inviter: 'A', opener: 'M where the organisation lets them open one', manager: 'Manager', desk: 'L', chief: 'The chief executive' };
 
 /**
  * docs/use-cases/what-ask-does.md, WRITTEN FROM THE GUIDE AND NOTHING ELSE (Hafsah, 20 November 2026), so the document and what Ask does cannot

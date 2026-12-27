@@ -39,8 +39,9 @@ async function theYearEndsTheyRead(prisma: any, organizationId: string, userId: 
 async function hasYearEndWork(prisma: any, organizationId: string, principalUserId: string): Promise<boolean> {
   const job = await Promise.resolve(prisma.persistentJob?.findFirst?.({ where: { organizationId, principalUserId, kind: 'annual_report' }, select: { id: true } })).catch(() => null);
   if (job) return true;
-  const draft = await Promise.resolve(prisma.yearEndDraft?.findFirst?.({ where: { organizationId, principalUserId }, select: { id: true } })).catch(() => null);
-  return !!draft;
+  const draft = await Promise.resolve(prisma.yearEndDraft?.findFirst?.({ where: { organizationId, principalUserId }, orderBy: { createdAt: 'desc' }, select: { content: true } })).catch(() => null);
+  /* The organisation's year, made when the chief executive asked for it, is one report of theirs among others: they still ask for a board update or any other report as before. */
+  return !!draft && !draft.content?.wholeOrganisation;
 }
 
 /**
@@ -158,8 +159,10 @@ export async function herYearEndRecordForAsk(prisma: any, a: { organizationId: s
   for (const principalUserId of await theYearEndsTheyRead(prisma, a.organizationId, a.userId)) {
     /* Anybody but herself is here only through a live grant (whoThisPersonActsFor): a revoked one reads nothing. */
     const own = principalUserId === a.userId;
-    const row = (await latestDraft(prisma, { organizationId: a.organizationId, principalUserId, year }).catch(() => null))
+    const newest = (await latestDraft(prisma, { organizationId: a.organizationId, principalUserId, year }).catch(() => null))
       ?? (await latestDraft(prisma, { organizationId: a.organizationId, principalUserId, year: year - 1 }).catch(() => null));
+    /* The whole organisation's year is read by a duty, and a grant to act for somebody does not carry their duty. */
+    const row = !own && newest?.content?.wholeOrganisation ? null : newest;
     const pages = row?.content ? thePagesOfHerRecord(row, own ? 'own' : 'delegate', a.question ?? '') : [];
     const pay = await thePaymentsPage(prisma, { organizationId: a.organizationId, principalUserId, whose: own ? 'your' : `${row?.content?.principalFirstName ?? 'her'}'s` }).catch(() => null);
     /* Right after the briefing, so it is read whenever a question is about money: Ask reads the pages in order until its room is used (Batch E run: last, it was cut). */

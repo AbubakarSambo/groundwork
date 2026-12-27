@@ -32,7 +32,7 @@ function anAssistant(reading: any, role = 'ADMIN') {
   });
   const spending = { setBudget: jest.fn(async () => ({})) };
   const svc: any = Object.create(AssistantService.prototype);
-  Object.assign(svc, { prisma, engine: { extract: jest.fn(async () => reading) }, spending, signedInAs: async () => 'u-amani', compose: async (r: any) => r });
+  Object.assign(svc, { logger: { warn: jest.fn() }, prisma, engine: { extract: jest.fn(async () => reading) }, spending, signedInAs: async () => 'u-amani', compose: async (r: any) => r });
   return { svc, spending, proposals };
 }
 

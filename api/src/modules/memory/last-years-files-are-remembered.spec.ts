@@ -8,6 +8,7 @@ import { whatAFileIsFor } from '../assistant/what-a-file-is-for';
 import { checkTheFile } from './the-memory-format';
 import { buildTheHistoryFile, HISTORY_KEY_PREFIX, type AHistoryDocument } from './the-organisations-history';
 import { readTheDesk } from '../knowledge/the-desk';
+import { ResolutionService } from '../resolution/resolution.service';
 import { whatWeSayWhenThePastWasKept, whatWeSayWhenAFileIsMissing } from '../email/a-forward-from-a-team-member';
 import { AForwardFromATeamMemberService } from '../public-api/a-forward-from-a-team-member.service';
 import { aModelWhoseCheckFindsNothing } from '../account/the-writers-check.stand-in';
@@ -39,7 +40,13 @@ function theModel() {
   const extract = jest.fn(async (_system: string, history: any[], tool: any) => {
     const content = String(history?.[0]?.content ?? '');
     if (tool?.name === 'what_the_file_is_for') return { for: /petition|Bonny|Seabridge|PET\/HR|2024|2025/i.test(content.split('The file begins')[1] ?? '') ? 'history' : 'unclear' };
+    if (tool?.name === 'what_the_project_was_about_and_taught') {
+      return { topic: 'savings groups', lessons: ['Groups that met weekly saved more than groups that met monthly', 'Musa was slow with the field data.'] };
+    }
     if (tool?.name !== 'the_history_in_it') return null;
+    if (content.includes('nile-savings-final-report-2024')) {
+      return { name: 'the final report on the Nile savings study', summary: 'It reports what the study found.', period: { said: 'January to June 2024', from: '2024-01-01', to: '2024-06-30' }, project: { partner: 'Nile Foundation', country: 'Uganda', topic: 'savings groups', team: ['Amina Diallo'], done: ['The team interviewed 400 members of 32 groups'], results: 'Members who were reminded saved 18% more.' } };
+    }
     read.push(content);
     if (content.includes('lessons-note-bonny-spirit-2025')) {
       return { name: 'the note on the Bonny Spirit demurrage', summary: 'Ebele wrote it on 3 September 2025 after the Bonny Spirit demurrage.', period: { said: 'August and September 2025', from: '2025-08-01', to: '2025-09-30' }, incidents: [{ what: BONNY_SPIRIT, on: '2025-08-04', cost: 'N40,000,000', kind: 'ship that arrived before its certificate', kinds: 'ships that arrived before their certificates' }], rules: [{ rule: THE_21_DAY_RULE, agreed_on: '2025-09-03' }], lessons: ['A desk officer saying "next week" is not a plan.'] };
@@ -406,5 +413,89 @@ describe('an email that says it attaches something, with nothing attached, is an
       'Lunch menu is not about the past. You are not in a check-in that is running, so I have not added it to one. I have kept it.',
     ].join('\n'));
     expect(sent[0].text).not.toMatch(/send it (to me )?again/);
+  });
+});
+
+/**
+ * PAST PROJECTS ARE FOUND BY THEIR DETAILS (the Busara brief, item 8): a past project report sent to Ask, and a project that closes here. Musa
+ * runs the project Ebele and Zainab do not: Ebele leads another check-in, Zainab leads none, and Hajiya is an admin.
+ */
+describe('a past project is kept with who it was for, where, about what, and what came of it', () => {
+  it('a past report sent to Ask is kept with its details, and they are said back', async () => {
+    const h = halden();
+    const kept = await h.assistant.filesAboutThePast(ORG, EBELE.personId, EBELE.userId, [{ fileName: 'nile-savings-final-report-2024.pdf', mimeType: 'application/pdf', words: 'Final report, 2024.' }], 'One of our past projects.');
+    const said = textOf(kept!.reply);
+    console.log(`WHAT EBELE READS\n${said}`);
+    expect(said).toContain('I have kept the final report on the Nile savings study with the history of Halden. It describes January to June 2024. It was a project for Nile Foundation in Uganda about savings groups.');
+    await h.writer.rebuildTheHistory(ORG, NOW);
+    expect(await readsTheHistory(h, EBELE)).toContain('It was a project for Nile Foundation in Uganda about savings groups. Amina Diallo worked on it. The team interviewed 400 members of 32 groups. Members who were reminded saved 18% more.');
+  });
+
+  async function musasProjectCloses(more: Record<string, any> = {}) {
+    const h = halden();
+    const milestone = (id: string, name: string, stage: string, on: string | null) => ({ id, name, stage, dueAt: new Date('2026-06-30'), updatedAt: new Date('2026-06-30'), fields: { Client: 'Savanna Trust', _contract: { planned: '2026-06-30', country: 'Kenya' }, ...(on ? { _stages: [{ stage, on: `${on}T09:00:00.000Z`, by: 'check-in' }] } : {}) } });
+    const project = {
+      id: 'g-project', organizationId: ORG, label: 'Savings study', brief: 'Each week you say how the savings study is going.', kindOfWork: 'a funded project', scenario: 'WORKPLAN_BUDGET',
+      initiatorId: MUSA.userId, createdByUserId: null, startsAt: new Date('2026-01-12'), createdAt: new Date('2026-01-05'), closedAt: new Date('2026-07-31T10:00:00Z'),
+      participants: [{ userId: MUSA.userId, nameGiven: 'Musa Bello', user: null }, { userId: ZAINAB.userId, nameGiven: null, user: { firstName: 'Zainab', lastName: 'Yusuf' } }],
+      objectives: [{ name: 'interviews', target: 400, count: 380, unit: null, ownerParticipantId: null }, { name: 'calls by Zainab', target: 90, count: 12, unit: null, ownerParticipantId: 'gp-zainab' }, { name: 'whether Zainab stays', target: 1, count: 0, unit: null, ownerParticipantId: null, isADecisionAboutAPerson: true }], report: { sharedPicture: 'Weekly groups saved more.', releasedAt: new Date('2026-07-20') }, ...more,
+    };
+    h.db.ground.findUnique = jest.fn(async () => project);
+    h.db.groundObjective = { findMany: jest.fn(async () => project.objectives.map((o, i) => ({ id: `o-${i}`, groundId: project.id, ...o }))) };
+    h.db.workItem = { findMany: jest.fn(async () => [milestone('m1', 'the inception report', 'Accepted', '2026-02-14'), milestone('m2', 'the field data', 'Delivered', '2026-05-02'), milestone('m3', 'the film', 'Planned', null)]) };
+    h.db.ground.update = h.db.ground.updateMany = jest.fn(async () => ({}));
+    h.db.resolution = { update: jest.fn(async () => ({})) };
+    h.db.$transaction = jest.fn(async () => []);
+    const none = async () => undefined;
+    const resolution = new ResolutionService(h.db, { recordOutcome: none } as any, { recordOutcomeLearning: none } as any, { sendGroundClosed: none } as any, { get: () => '' } as any, undefined, undefined, { extract: h.model.extract } as any, (h.assistant as any).events);
+    const closes = () => (resolution as any).finalize('g-project', 'COMPLETED');
+    await closes();
+    await h.writer.rebuildTheHistory(ORG, NOW);
+    return { ...h, closes };
+  }
+
+  it('a project that closes writes its own history, and closing it again writes no second one', async () => {
+    const h = await musasProjectCloses();
+    const musa = await readsTheHistory(h, MUSA);
+    console.log(`WHAT MUSA READS IN THE HISTORY\n${musa}`);
+    expect(h.told).toContain('history.kept');
+    expect(musa).toContain('Savings study describes January 2026 to July 2026. It was a project for Savanna Trust in Kenya about savings groups. Musa Bello and Zainab Yusuf worked on it. The inception report was done on 14 February 2026. The field data was done on 2 May 2026.');
+    expect(musa).toContain('The target for interviews was 400, and it reached 380.');
+    expect(musa).not.toContain('film');
+    await h.closes();
+    expect(h.desk).toHaveLength(1);
+  });
+
+  it('what its report taught is read by who ran it and an admin, never by the lead of another check-in or somebody who leads none, and never names a person', async () => {
+    const h = await musasProjectCloses();
+    const learned = 'Groups that met weekly saved more than groups that met monthly.';
+    expect(await readsTheHistory(h, MUSA)).toContain(learned);
+    expect(await readsTheHistory(h, HAJIYA)).toContain(learned);
+    const ebele = await readsTheHistory(h, EBELE);
+    expect(ebele).toContain('It was a project for Savanna Trust in Kenya');
+    expect(ebele).not.toContain(learned);
+    expect(ebele).not.toMatch(/interviews|380/);
+    /* Nobody's own target, and no decision about a person, is kept at all. */
+    expect(JSON.stringify(h.desk)).not.toMatch(/calls by|whether Zainab/);
+    expect(await readsTheHistory(h, ZAINAB)).toBe('');
+    expect(JSON.stringify(h.desk)).not.toContain('slow with the field data');
+    /* The document's own words, which every lead may read, hold none of it either. */
+    expect(`${h.desk[0].text} ${h.desk[0].summary}`).not.toMatch(/weekly saved more|interviews/);
+  });
+
+  it('its report is read as it stands now, never from the words kept when it was written', async () => {
+    const h = await musasProjectCloses({ report: { sharedPicture: 'The words kept before.', sharedPictureParts: [{ text: 'Weekly groups saved the most. Every party agrees.' }], releasedAt: new Date('2026-07-20') } });
+    const read = h.model.extract.mock.calls.map((c: any[]) => String(c[1][0].content)).join('\n');
+    expect(read).toContain('Weekly groups saved the most.');
+    expect(read).not.toContain('The words kept before.');
+    /* And in the wording every other reader of a report is given. */
+    expect(read).not.toMatch(/\bparty\b/i);
+  });
+
+  it('a report nobody has been shown teaches nothing, and a check-in that is no project writes no history', async () => {
+    const held = await musasProjectCloses({ report: { sharedPicture: 'Weekly groups saved more.', releasedAt: null } });
+    expect(held.desk[0].history.lessons).toEqual(['The target for interviews was 400, and it reached 380.']);
+    expect(held.model.extract.mock.calls.map((c: any[]) => String(c[1][0].content)).join('\n')).not.toContain('Weekly groups saved more.');
+    expect((await musasProjectCloses({ kindOfWork: 'sales team' })).desk).toHaveLength(0);
   });
 });

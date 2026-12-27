@@ -13,6 +13,7 @@ import { whenTheTeamsNextCheckInOpens } from './when-the-teams-next-check-in-ope
 import { theNextCheckInSaid } from '../assistant/what-was-done';
 import { theSessionRowsOf, theRoundsDone, theSessionsDoneBy } from './the-sessions-done';
 import { leaveOfThePeopleOn } from '../suites/who-is-away';
+import { readDuties, type Duties } from '../suites/who-holds-each-duty';
 import { isEvaluationCheckIn } from '../reports/is-this-an-evaluation-check-in';
 import { peersAreNamedOn } from '../reports/peers-are-named';
 import { theBoardKindsOffered } from '../admin/what-is-hidden-at-release';
@@ -391,11 +392,14 @@ export async function readPeopleAndSetup(
     : null;
 
   const orgName = ground.organization?.name ?? 'your organisation';
+  /* Who reads it by their duty, said while somebody holds one (readsByTheirDuty). */
+  const duties = await readDuties(prisma, (ground as any).organizationId).catch((): Duties => ({}));
+  const byDuty = [duties.chiefExecutive ? 'the chief executive' : '', duties.finance ? 'the person who looks after finance' : ''].filter(Boolean);
   const othersWithAccess = isEvaluationCheckIn(ground.scenario)
     ? 'Only the people above can see it. An admin reads it only if they set it up or approved it.'
     /* A private check-in makes no shared team report, so nobody else reads one: told the same way the check-in tells its people (D-10-R2-01). */
     : (ground as any).mode === 'SHARED'
-      ? `The people above and the admins of ${orgName} can see it. So can a lead in the same department, once the team's report is shared.`
+      ? `The people above and the admins of ${orgName} can see it. So can a lead in the same department, once the team's report is shared.${byDuty.length ? ` ${byDuty.join(' and ').replace(/^the/, 'The')} can read it too, without being in it.` : ''}`
       : `The people above and the admins of ${orgName} can see it. No shared team report is made from it, so nobody else reads one.`;
 
   const checkInType = await theTypeInWhatItIs(prisma, ground, isLead);
@@ -432,14 +436,19 @@ export function whereTheTypeCameFrom(readFrom: string | null, confirmed: boolean
   return isLead ? 'Choose the kind of work, so the board and the reports fit it.' : `${leadFirst} has not chosen the kind of work yet.`;
 }
 
+/** The type offered for a check-in, from its own words, then its organisation's record. The set-up by talking says the same one back before it is opened. */
+export async function theTypeOfferedFor(prisma: any, ground: { id?: string; organizationId: string } & Parameters<typeof theTypeToOffer>[0], billWord: string | null) {
+  const others: any[] = await Promise.resolve(prisma.ground?.findMany?.({
+    where: { organizationId: ground.organizationId, scenario: ground.scenario, ...(ground.id ? { id: { not: ground.id } } : {}), checkInTypeConfirmedAt: { not: null } },
+    select: { checkInType: true },
+  })).catch(() => []) ?? [];
+  return theTypeToOffer(ground, { billWord, typesConfirmedHere: others.map((o) => o.checkInType).filter(Boolean) });
+}
+
 async function theTypeInWhatItIs(prisma: any, ground: any, isLead: boolean): Promise<TheTypeInWhatItIs | null> {
   const offered = TYPES_A_SCENARIO_OFFERS[ground.scenario as keyof typeof TYPES_A_SCENARIO_OFFERS];
   if (!offered) return null;
-  const others: any[] = await Promise.resolve(prisma.ground?.findMany?.({
-    where: { organizationId: ground.organizationId, scenario: ground.scenario, id: { not: ground.id }, checkInTypeConfirmedAt: { not: null } },
-    select: { checkInType: true },
-  })).catch(() => []) ?? [];
-  const read = theTypeToOffer(ground, { billWord: ground.organization?.billWord ?? null, typesConfirmedHere: others.map((o) => o.checkInType).filter(Boolean) });
+  const read = await theTypeOfferedFor(prisma, ground, ground.organization?.billWord ?? null);
   return {
     offered: offered.map((t) => ({ type: t, label: CHECK_IN_TYPE_LABEL[t] })),
     type: read.type,

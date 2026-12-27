@@ -1,14 +1,17 @@
 import { KEY } from './a-message-sent-once';
 import { theAccountAndItsFiller, type APart } from '../account/the-facts-said';
+import { theAccountOf, type TheAccount } from '../account/the-account';
+import { howAnItemStands } from '../account/the-record-changed';
 import { theRisksAsThisReaderReadsThem } from '../board/the-risk-writer';
 
 /**
- * WHAT YESTERDAY'S MORNING SAID, SO TODAY'S SAYS WHAT IS NEW (release test, 22 November 2026, bug 34).
+ * WHAT THE LEAD WAS TOLD, SO A MORNING GOES ONLY FOR WHAT IS NEW (release test, 22 November 2026, bug 34; the Busara run, B2.3).
  *
- * The lead's morning was built each day from what is open now and nothing else, so Wairimu read the same words four mornings running.
- * Each morning now keeps, on its own record of that day (the row that already says it went, a-message-sent-once.ts), the lines it said.
- * The next morning reads that record: a line said word for word yesterday is not said again, and how many of those are still open is
- * said in one sentence, so nothing is hidden and the board has them all. A line that changed (a new day late, a new number) is new.
+ * The morning was built each day from what is open now, so Wairimu read the same words four mornings running. It then left out a line said
+ * word for word the day before; but a risk is written again each day in other words, so Jabari was told five days in a row that one proposal
+ * was due on Monday 11 October. What was told is now kept by the thing and how it stood on the record, never by the words, and for as long as
+ * it is open. A thing is said when it was never told, when it changed on the record since, on the day it is due, and once when that day has
+ * passed. The rest is said in one sentence beside something new, so nothing is hidden, and is never a reason to write.
  */
 const asSaid = (t: string) => String(t ?? '').toLowerCase().replace(/\s+/g, ' ').replace(/[.!?\s]+$/, '').trim();
 
@@ -18,11 +21,61 @@ export const theDirectMorningsKey = (userId: string, day: string) => `direct-mor
 /** The day before a YYYY-MM-DD day. */
 export const theDayBefore = (day: string): string => new Date(new Date(`${day}T12:00:00Z`).getTime() - 86_400_000).toISOString().slice(0, 10);
 
-/** The lines a morning said, as it said them, from its own record of that day. Empty when it said nothing or is not recorded. */
-export async function whatTheMorningSaid(prisma: any, onceKey: string): Promise<Set<string>> {
-  const row = await Promise.resolve(prisma?.platformSetting?.findUnique?.({ where: { key: KEY(onceKey) } })).catch(() => null);
-  const said = (row as any)?.value?.said;
-  return new Set(Array.isArray(said) ? said.map((s: unknown) => asSaid(String(s))) : []);
+/** One thing a morning may tell. */
+export interface AThingToTell {
+  /** The check-in whose record holds it. */
+  groundId?: string | null;
+  /** What it is: the ids of its records on the check-in's account ("risk:<item>" for a risk on an item, "person:<participant>" for somebody), or a name of its own. */
+  is: string[];
+  /** How it stands, where the account does not hold that. */
+  stands?: string;
+  /** The day that matters, where its record has no due day of its own. */
+  dueOn?: string | null;
+  /** Its words: what it is, only where nothing on the record names it. */
+  text: string;
+}
+
+const asADay = (d: unknown): string | null => (d ? (d instanceof Date ? d.toISOString() : String(d)).slice(0, 10) : null);
+
+/** How one record stands today: what is on it, and whether its day is still to come, is today, or has passed. */
+function howItStands(a: TheAccount | null, id: string, t: AThingToTell, today: string): string {
+  const bare = id.slice(id.indexOf(':') + 1);
+  const item = a?.items.find((i) => i.id === bare);
+  const wait = a?.waits.find((w) => w.id === bare);
+  const promise = a?.promises.find((p) => p.id === bare);
+  const person = id.startsWith('person:') ? a?.people.find((p) => p.participantId === bare) : null;
+  const day = item?.due?.day ?? asADay(wait?.dueOn) ?? t.dueOn ?? null;
+  return [
+    item ? howAnItemStands(item, a!.wall.theLeadsParticipantId) : null,
+    wait ? `${wait.open}` : null, promise?.status ?? null,
+    person ? [person.checkIns.missed, person.promises.late.length, person.promises.notDone.length].join(',') : null,
+    t.stands ?? null, day ? (day > today ? 'to come' : day === today ? 'today' : 'passed') : null,
+  ].map((x) => x ?? '').join('|');
+}
+
+/** Something no morning has had to say for this long is over: if it comes back, it is new. */
+const FORGOTTEN_AFTER_DAYS = 7;
+
+/**
+ * What of these the lead has not been told, or was told of when it stood otherwise. `keep` writes them all down as told, as they stand
+ * now: once the message has gone, or on a morning with nothing new in it.
+ */
+export async function whatIsNewToTell(prisma: any, userId: string, things: readonly AThingToTell[], today: string, now: Date = new Date()): Promise<{ isNew: (t: AThingToTell) => boolean; keep: () => Promise<void> }> {
+  const key = KEY(`told-to.${userId}`);
+  const row = await Promise.resolve(prisma?.platformSetting?.findUnique?.({ where: { key } })).catch(() => null);
+  const since = new Date(new Date(`${today}T12:00:00Z`).getTime() - FORGOTTEN_AFTER_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const told = Object.fromEntries(Object.entries(((row as any)?.value?.things ?? {}) as Record<string, { stood: string; on: string }>).filter(([, v]) => v.on >= since));
+  const accounts = new Map<string, TheAccount | null>();
+  for (const g of new Set(things.map((t) => t.groundId).filter((g): g is string => !!g))) accounts.set(g, await theAccountOf(prisma, g, now).catch(() => null));
+  const each = (t: AThingToTell): [string, string][] => (t.is.length ? t.is : [asSaid(t.text)]).map((id) => [id, howItStands(accounts.get(t.groundId ?? '') ?? null, id, t, today)]);
+  return {
+    isNew: (t) => each(t).some(([id, stands]) => told[id]?.stood !== stands),
+    keep: async () => {
+      const kept = Object.fromEntries([...Object.entries(told), ...things.flatMap(each).map(([id, stood]) => [id, { stood, on: today }])]);
+      const value = { at: now.toISOString(), things: kept };
+      await Promise.resolve(row ? prisma?.platformSetting?.update?.({ where: { key }, data: { value, updatedBy: 'engagement' } }) : prisma?.platformSetting?.create?.({ data: { key, value, updatedBy: 'engagement' } })).catch(() => undefined);
+    },
+  };
 }
 
 /**
@@ -56,15 +109,12 @@ export async function rememberWhatTheMorningSaid(prisma: any, onceKey: string, l
   } catch { /* best effort: a morning that cannot remember says everything tomorrow, as before */ }
 }
 
-/** Whether this line was said, as it is now, by the morning before. */
-export const saidYesterday = (yesterday: Set<string>, line: string): boolean => yesterday.has(asSaid(line));
-
 /**
- * "One thing from yesterday is still open, and your board has it. The memo on the sugar bill is due on Friday 8 January.": how many, and what
+ * "One thing from before is still open, and your board has it. The memo on the sugar bill is due on Friday 8 January.": how many, and what
  * each one is in its short form (its own `short`, else its first sentence). The count alone left Fatima asking which thing (the 21 December
  * demo run, F4.E4).
  */
-export function stillOpenFromYesterday(lines: readonly { text: string; short?: string }[], inWords: (n: number) => string): string | null {
+export function stillOpenFromBefore(lines: readonly { text: string; short?: string }[], inWords: (n: number) => string): string | null {
   const n = lines.length;
   if (n <= 0) return null;
   const said = inWords(n);
@@ -72,7 +122,7 @@ export function stillOpenFromYesterday(lines: readonly { text: string; short?: s
     const one = String(l.short ?? '').trim() || String(l.text ?? '').trim().split(/(?<=[.!?])\s+/)[0];
     return /[.!?]$/.test(one) ? one : `${one}.`;
   });
-  return [`${said.charAt(0).toUpperCase()}${said.slice(1)} ${n === 1 ? 'thing' : 'things'} from yesterday ${n === 1 ? 'is' : 'are'} still open, and your board has ${n === 1 ? 'it' : 'them all'}.`, ...what].join(' ');
+  return [`${said.charAt(0).toUpperCase()}${said.slice(1)} ${n === 1 ? 'thing' : 'things'} from before ${n === 1 ? 'is' : 'are'} still open, and your board has ${n === 1 ? 'it' : 'them all'}.`, ...what].join(' ');
 }
 
 /**

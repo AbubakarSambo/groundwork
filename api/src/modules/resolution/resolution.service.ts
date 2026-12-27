@@ -12,6 +12,10 @@ import { endStatesFor, isValidEndState, closingNeedsEveryone, theEndingsAreOf } 
 import { GroundStatus, PartyType } from '@prisma/client';
 import { SuggestionsService } from '../suggestions/suggestions.service';
 import { ReviewsProposedService } from '../suites/the-reviews-proposed.service';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { GroundworkEvents } from '../../common';
+import { AnthropicService } from '../conversation/anthropic.service';
+import { aClosedProjectIsHistory } from '../memory/a-closed-project-is-history';
 import { theEndingPageFor } from './what-the-ending-page-reads';
 import { whoTheEndingIsAbout } from './who-the-ending-is-about';
 import { peersAreNamedOn } from '../reports/peers-are-named';
@@ -42,6 +46,8 @@ export class ResolutionService {
     private config: ConfigService,
     @Optional() private suggestions?: SuggestionsService,
     @Optional() private reviewsProposed?: ReviewsProposedService,
+    @Optional() private engine?: AnthropicService,
+    @Optional() private events?: EventEmitter2,
   ) {}
 
   /**
@@ -367,6 +373,11 @@ export class ResolutionService {
     await this.reviewsProposed?.whenACheckInEnds(groundId).catch((err: any) =>
       this.logger.error(`Proposing a review after ground ${groundId} closed failed: ${err?.message}`),
     );
+
+    /* A project that closes writes its own history, after the letters have gone, so Ask finds it from then on. Best-effort, like the rest. */
+    const kept = await Promise.resolve().then(() => aClosedProjectIsHistory(this.prisma, this.engine?.extract?.bind(this.engine), groundId))
+      .catch((err: any) => { this.logger.error(`The history of ground ${groundId} was not written: ${err?.message}`); return null; });
+    if (kept) this.events?.emit(GroundworkEvents.HISTORY_KEPT, kept);
 
     this.logger.log(`Ground ${groundId} closed with end state ${endState}. Billing stopped.`);
   }

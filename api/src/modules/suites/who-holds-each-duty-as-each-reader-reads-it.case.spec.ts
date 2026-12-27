@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { SuitesService, REFUSED, DUTIES_USED_FOR } from './suites.service';
-import { DUTIES_REFUSED, readDuties, whoHolds } from './who-holds-each-duty';
+import { DUTIES_REFUSED, readDuties, readsTheOrganisationByDuty, whoHolds } from './who-holds-each-duty';
 
 /**
  * WHO HOLDS EACH DUTY, AS EACH PERSON IS SERVED IT (decision 85; step 2 of the build list in
@@ -169,5 +169,17 @@ describe('the duties are not a suite', () => {
     expect(whoHolds(d, 'budgetOwners', 'Sales')).toBe('u-wairimu');
     expect(whoHolds(d, 'budgetOwners', 'Product')).toBeNull();
     expect(whoHolds(d, 'hr')).toBeNull();
+  });
+
+  it('the chief executive and finance read the organisation while they hold the duty, and nobody else does', async () => {
+    const { svc, as, prisma } = setup();
+    const reads = (who: Who, org = ORG) => readsTheOrganisationByDuty(prisma, people[who].userId, org);
+    expect(await reads('omar')).toBe(false);
+    await svc.setDuties(as('grace'), { finance: 'u-omar', chiefExecutive: 'u-miriam', hr: 'u-lina', budgetOwners: { Sales: 'u-wairimu' } });
+    expect(await Promise.all((['omar', 'miriam', 'lina', 'wairimu', 'grace', 'kamau'] as Who[]).map((w) => reads(w)))).toEqual([true, true, false, false, false, false]);
+    expect(await reads('omar', 'org-another')).toBe(false);
+    /* Given to somebody else, it ends at once for the one who held it. */
+    await svc.setDuties(as('grace'), { finance: 'u-kamau' });
+    expect([await reads('omar'), await reads('kamau')]).toEqual([false, true]);
   });
 });

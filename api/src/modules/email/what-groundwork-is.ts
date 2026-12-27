@@ -47,7 +47,7 @@ export const NOT_WRITTEN_TO_THE_PERSON_WHO_SAID_IT: ReadonlySet<string> = new Se
   /* To the lead or an admin, about somebody else. */
   'sendParticipantCheckedIn', 'sendWhoHasNotStarted', 'sendMoreTimeAsked', 'sendSomebodyIsWaiting', 'sendParticipantBlockedNudge',
   /* About a request, an approval, a seat or the organisation. */
-  'sendApprovalsSummary', 'sendRequestDecided', 'sendGroundApproved', 'sendGroundDeclined', 'sendYouAreInNow', 'sendTheyAreInNow', 'sendTheyWereNotLetIn',
+  'sendApprovalsSummary', 'sendRequestDecided', 'sendGroundApproved', 'sendTheLeadConfirmedIt', 'sendGroundDeclined', 'sendYouAreInNow', 'sendTheyAreInNow', 'sendTheyWereNotLetIn',
   'sendInviteBounced',
   /* About the API and the running of the product. Mail about money is its own kind ('about paying') and is left off below, by its kind. */
   'sendCoachRequestReceived',

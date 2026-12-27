@@ -175,6 +175,17 @@ describe('the other readers', () => {
     expect(r.reply).toBe(withTheOpeningLine('What moved on your deals since yesterday?'));
   });
 
+  /* The Busara run, B2.3: a lead who answers alone is asked from what is open and what moved, as anybody else is. */
+  it('a lead who answers alone: her opener is prepared from her own record', async () => {
+    const { service, row, db } = aCheckInOver('drop', 'Grace');
+    const read = db.ground.findUnique;
+    db.ground.findUnique = jest.fn(async (q: any) => { const g = await read(q); return g?.participants ? { ...g, participants: g.participants.filter((p: any) => p.partyType === 'INITIATOR').map((p: any) => ({ ...p, managingOnly: false })) } : g; });
+    Object.assign(row, { status: 'NOT_STARTED', sessionNumber: row.sessionNumber + 1 });
+    const prepared = await service.prepareTheOpening(row.id);
+    expect(prepared!.line).toMatch(/^(?:Hi )?Grace\b/);
+    expect(prepared!.question).toBe(THE_QUESTION);
+  });
+
   /*
    * Recording 18, F1.8: Tunde's first check-in had nothing on the short list, so the model wrote his whole opening while he waited, and
    * he read only how long it takes for 39 seconds. A first opening is prepared in advance too, when the check-in is set up or his

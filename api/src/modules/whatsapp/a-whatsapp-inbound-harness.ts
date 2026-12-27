@@ -15,6 +15,8 @@ export interface AnOpenRow {
   /** For "the one closing soonest first" (decision 106 item 1). */
   createdAt?: Date;
   cadence?: string;
+  /** The check-in this session is of. */
+  groundId?: string;
 }
 
 export function anInboundHarness(opts: {
@@ -45,7 +47,7 @@ export function anInboundHarness(opts: {
     checkIn: {
       findMany: jest.fn(async () => (opts.open ?? []).map((r) => ({
         id: r.id, status: r.status ?? 'IN_PROGRESS', sessionNumber: r.sessionNumber ?? 1,
-        availableFrom: null, createdAt: r.createdAt ?? new Date(), 
+        availableFrom: null, createdAt: r.createdAt ?? new Date(), groundId: r.groundId ?? null,
         ground: { label: r.label, scenario: r.scenario ?? 'PULSE_CHECK', overWhatsApp: r.overWhatsApp ?? null, cadence: r.cadence ?? 'WEEKLY' },
       }))),
       findUnique: jest.fn(async (q: any) => (opts.completed

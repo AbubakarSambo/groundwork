@@ -1,4 +1,5 @@
 import type { Answers, Suite } from './the-ten-suites';
+import { howOftenIn } from './a-review-falls-due';
 
 /**
  * A SUITE'S SETTINGS ARE KEPT AND SERVED UNDER THE QUESTIONS' OWN IDS (B-124, request 180 item 7).
@@ -50,7 +51,7 @@ export function answersUnderTheQuestionsOwnIds(
         const s = v.trim().toLowerCase();
         /* A person kept as the one who approves reads as "An admin" when she is one; anybody else is left for the admin to choose, because no choice here says it. */
         const byWords = q.options.find((o) => o.toLowerCase() === s)
-          ?? (q.id === 'every' ? (/12|twelve|year|annual/.test(s) ? 'Every 12 months' : /6|six|half/.test(s) ? 'Every 6 months' : undefined) : undefined)
+          ?? (q.id === 'every' ? howOftenIn(s) ?? undefined : undefined)
           ?? (q.options.includes('An admin') ? (adminIds.has(v) || /admin/.test(s) ? 'An admin' : undefined) : undefined);
         out[q.id] = byWords ?? '';
       } else out[q.id] = '';

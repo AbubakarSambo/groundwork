@@ -200,6 +200,12 @@ describe('a check-in that tracks work gets the closest board by fit', () => {
       await svc.aKindByFitWhereItHasNone('g1');
       expect(updates).toEqual([{ kindOfWork: "an office's open items", kindOfWorkSetBy: 'read' }]);
     });
+    it('one whose type was agreed at set-up has its board from that: it is never read for one, and never said to be still being chosen', async () => {
+      const { svc, anthropic } = build({ ...PORT_ELIZABETH, scenario: 'COLLECTIONS', checkInType: 'invoices or fee notes', checkInTypeConfirmedAt: new Date('2027-09-30') }, { kind: 'distribution operations' });
+      expect(await svc.aKindByFitWhereItHasNone('g1')).toBe(false);
+      await svc.readTheKindOfWork('g1');
+      expect(anthropic.extract).not.toHaveBeenCalled();
+    });
     it('never reads over a kind it already has', async () => {
       const { svc, anthropic } = build({ ...PAYROLL, kindOfWork: 'engineering release', kindOfWorkSetBy: 'lead' }, { kind: "an office's open items" });
       await svc.aKindByFitWhereItHasNone('g1');

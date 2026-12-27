@@ -62,13 +62,13 @@ describe('the lead, who checks in only when they choose', () => {
   });
 
   it('and the note of who did not contribute leaves the lead out by the same rule', () => {
-    expect(source).toMatch(/const absent = onTheGround\.filter\(\(p\) => [^\n]*owesThisSession\(p\)\)/);
+    expect(source).toMatch(/const absent = onTheGround\.filter\(\(p\) => [^\n]*owesThisSession\(p, parties as any\[\]\)\)/);
   });
 
   it('and the per-person facts and the judgement\'s people take the lead only when they have said something (group H, 6 December 2026)', () => {
     /* The spend report told Baraka "You did not add a check-in during check-in 1 or check-in 2 to confirm the KES 286,950": he was handed
        in as a person with no words. A lead with words of their own is still read. */
-    expect(source).toMatch(/const isReadAsAPerson = \(p: any\): boolean => owesThisSession\(p\) \|\| records\.some\(\(r\) => r\.participant\.id === p\.id\);/);
+    expect(source).toMatch(/const isReadAsAPerson = \(p: any\): boolean => owesThisSession\(p, parties as any\[\]\) \|\| records\.some\(\(r\) => r\.participant\.id === p\.id\);/);
     expect(source).toMatch(/const theFacts = parties\s*\.filter\(\(p: any\) => [^\n]*isReadAsAPerson\(p\)\)/);
     expect(source).toMatch(/people: \(parties as any\[\]\)\.filter\(\(p\) => [^\n]*isReadAsAPerson\(p\)\)/);
   });

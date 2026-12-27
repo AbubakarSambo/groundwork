@@ -2,10 +2,12 @@ import { thePatternsKeptOn } from './the-patterns-in-an-offices-items';
 import { theFillerFor } from '../account/the-facts-said';
 import { theTargetsNow } from './where-each-thing-stands-now';
 import { mayReadTheLine, EVERYBODY } from '../conversation/who-may-read-a-line';
-import { theRelease3InvoicesIsOn, thePeopleWhoMayRaise, whoRaisesInvoices, theOrganisationsBills, theRaisingPattern, theInvoicesToRaise, whatIsLateToRaise } from './raising-invoices-on-time';
+import { theRelease3InvoicesIsOn, thePeopleWhoMayRaise, whoRaisesInvoices, theOrganisationsBills, theRaisingPattern, theInvoicesToRaise, theLeadIsToldOf, whatIsLateToRaise } from './raising-invoices-on-time';
+import { withTheMilestoneEachIsFor } from './when-a-milestone-is-paid';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
 import { theCollectionsStallRuleIn } from '../grounds/collect-whats-owed';
-import { buildTheCollectionsBoard, anAmount, type ABillOnTheBoard, type TheCollectionsBoard } from './the-collections-board';
+import { theAmountWithItsCurrency } from '../principal-work/the-money';
+import { buildTheCollectionsBoard, anAmount, theSumSaid, type ABillOnTheBoard, type TheCollectionsBoard } from './the-collections-board';
 import { aClaimIn } from './the-persons-record';
 import { BILL, LOAN_OWED, FOLLOWS_UP_ID, F, OFFICE_ITEM, OFFICE_ITEMS, aBillIsNamed, theCollectionsBoardTypeFor } from './the-collections-record';
 import { buildTheOfficeItemsBoard, type AnOfficeItemOnTheBoard } from './an-offices-open-items';
@@ -28,15 +30,30 @@ import { theSetUpIsStillBeingRead } from '../conversation/the-read-is-owed';
  * The payment documents read are only those filed on a bill this reader may read, and the counts are counted from those bills.
  */
 
-export interface ACollectionsReader { runsIt: boolean; participantId: string | null }
+export interface ACollectionsReader {
+  runsIt: boolean;
+  participantId: string | null;
+  /** The chief executive or finance, outside the check-in, reading it by their duty (readsByTheirDuty): every bill, and nothing that is the lead's alone. */
+  byDuty?: boolean;
+}
+
+/**
+ * WHO FOLLOWS A BILL UP WHERE NOBODY IS NAMED FOR IT: the person who runs the check-in, where nobody else answers in it. Faraja, who collects
+ * alone, read "nobody follows it up yet, so name who will" of an invoice she sent herself. With a team, nobody is named until somebody is.
+ */
+async function whoRunsItAlone(prisma: any, groundId: string): Promise<string | null> {
+  const people = ((await Promise.resolve(prisma?.groundParticipant?.findMany?.({ where: { groundId, leftAt: null }, select: { id: true, partyType: true, managingOnly: true } })).catch(() => [])) ?? []) as any[];
+  const lead = people.find((p) => p.partyType === 'INITIATOR');
+  return lead && !people.some((p) => p.id !== lead.id && !p.managingOnly) ? lead.id : null;
+}
 
 /** Every bill or loan on record for a check-in, with the payment documents filed on it and the check-ins whose lines named it. */
-export async function theBillsOnRecord(prisma: any, groundId: string): Promise<ABillOnTheBoard[]> {
-  const items = ((await Promise.resolve(prisma?.workItem?.findMany?.({
+export async function theBillsOnRecord(prisma: any, groundId: string, now: Date = new Date()): Promise<ABillOnTheBoard[]> {
+  const items = await withTheMilestoneEachIsFor(prisma, ((await Promise.resolve(prisma?.workItem?.findMany?.({
     where: { groundId, kind: { in: [BILL, LOAN_OWED] } },
     select: { id: true, kind: true, name: true, stage: true, ownerParticipantId: true, dueAt: true, fields: true, createdAt: true },
     orderBy: { createdAt: 'asc' },
-  })).catch(() => [])) ?? []) as any[];
+  })).catch(() => [])) ?? []) as any[], now);
   if (!items.length) return [];
   const evidence = ((await Promise.resolve(prisma?.itemEvidence?.findMany?.({
     where: { groundId, workItemId: { in: items.map((i) => i.id) }, countsAs: 'A payment' },
@@ -53,8 +70,9 @@ export async function theBillsOnRecord(prisma: any, groundId: string): Promise<A
     orderBy: { createdAt: 'asc' },
   })).catch(() => [])) ?? []) as any[];
   const elsewhere = await thePaymentsSaidElsewhere(prisma, groundId, items);
+  const alone = await whoRunsItAlone(prisma, groundId);
   return items.map((i) => ({
-    id: i.id, kind: i.kind, name: i.name, stage: i.stage ?? null, ownerParticipantId: i.ownerParticipantId ?? null, dueAt: i.dueAt ?? null,
+    id: i.id, kind: i.kind, name: i.name, stage: i.stage ?? null, ownerParticipantId: i.ownerParticipantId ?? (i.kind === BILL ? alone : null), dueAt: i.dueAt ?? null,
     fields: withTheAmountSaid(i, items, said.map((x) => String(x.content ?? ''))),
     paidSaidElsewhere: elsewhere.get(i.id) ?? [],
     /* Who said it was paid: the person whose own line says so, never the person who first named the bill (item 9: "You marked FN-004 paid" of Wanjiru, when Njeri said it). */
@@ -137,11 +155,11 @@ export function withTheAmountSaid(i: { kind: string; name: string; fields: unkno
       let rest = text.slice((m.index ?? 0) + m[0].length);
       for (const o of others) { const at = rest.search(new RegExp(`(?<![A-Za-z0-9])${esc(o)}(?![0-9])`, 'i')); if (at >= 0) rest = rest.slice(0, at); }
       rest = rest.split(/(?<=[.!?])\s/)[0];
-      const amount = /\b(?:KES|KSh|Ksh|Kshs)\.?\s?[\d,]+(?:\.\d+)?\b/i.exec(rest)?.[0];
-      if (amount && !/\b(?:don['’]?t|do not|no|not)\b[^.]*\bamount\b/i.test(rest)) amounts.add(String(anAmount(amount)?.value ?? amount));
+      const amount = theAmountWithItsCurrency(rest);
+      if (amount && !/\b(?:don['’]?t|do not|no|not)\b[^.]*\bamount\b/i.test(rest)) amounts.add(theSumSaid([anAmount(amount)]));
     }
   }
-  if (amounts.size === 1) fields[F.amount] = `KES ${Number([...amounts][0]).toLocaleString('en-US')}`;
+  if (amounts.size === 1) fields[F.amount] = [...amounts][0];
   return fields;
 }
 
@@ -219,6 +237,10 @@ const theGoalsNoItemNames = (goals: AnOfficeItemOnTheBoard[], items: AnOfficeIte
 
 /** The collections board for this reader, or null where this is not a collections check-in with Release 2 on. */
 export async function theCollectionsBoardFor(prisma: any, groundId: string, reader: ACollectionsReader, now: Date = new Date()): Promise<TheCollectionsBoard | null> {
+  if (reader.byDuty && !reader.runsIt) {
+    const whole = await theCollectionsBoardFor(prisma, groundId, { runsIt: true, participantId: null }, now);
+    return whole && { ...whole, needsYou: { heading: whole.needsYou.heading, rows: [], empty: null }, patterns: { ...whole.patterns, rows: [], empty: null, foot: null }, followUp: null, heading: null };
+  }
   const board = await theCollectionsBoardTypeFor(prisma, groundId);
   if (!board) return null;
   const ground = await Promise.resolve(prisma?.ground?.findUnique?.({
@@ -259,7 +281,7 @@ export async function theCollectionsBoardFor(prisma: any, groundId: string, read
   const it = { type: board.type, billWord: board.billWord };
   const readerUserId = ((ground.participants ?? []) as any[]).find((p) => p.id === reader.participantId)?.userId ?? null;
   const isTheLead = !!readerUserId && readerUserId === ground.initiatorId;
-  const rows = await withTheEventsSaid(prisma, theBillsThisReaderMayRead(await theBillsOnRecord(prisma, groundId), reader), { userId: readerUserId, isTheLead }, zone);
+  const rows = await withTheEventsSaid(prisma, theBillsThisReaderMayRead(await theBillsOnRecord(prisma, groundId, now), reader), { userId: readerUserId, isTheLead }, zone);
   /* The latest check-in each person made: only the people whose bills this reader reads. */
   const whose = new Set(rows.map((r) => r.ownerParticipantId).filter(Boolean) as string[]);
   const done = whose.size ? (((await Promise.resolve(prisma?.checkIn?.findMany?.({
@@ -279,9 +301,9 @@ export async function theCollectionsBoardFor(prisma: any, groundId: string, read
     const raiserId = whoRaisesInvoices(mayRaise, null);
     const raiser = mayRaise.find((p) => p.id === raiserId) ?? null;
     const theirName = raiser ? (raiser.id === reader.participantId ? 'You' : raiser.firstName) : null;
-    const allHere = (await theOrganisationsBills(prisma, ground.organizationId)).filter((b) => b.groundId === groundId);
+    const allHere = (await theOrganisationsBills(prisma, ground.organizationId, now)).filter((b) => b.groundId === groundId);
     const today = now.toISOString().slice(0, 10);
-    const lateLines = theInvoicesToRaise(allHere, today).filter((i) => i.daysLate >= 1).map((i) => ({ billId: i.billId, says: whatIsLateToRaise(i, it.billWord, raiser && !raiser.isTheLead ? raiser.firstName : null) }));
+    const lateLines = theInvoicesToRaise(allHere, today).filter(theLeadIsToldOf).map((i) => ({ billId: i.billId, says: whatIsLateToRaise(i, it.billWord, raiser && !raiser.isTheLead ? raiser.firstName : null) }));
     raising = { raiser: theirName, pattern: raiser ? theRaisingPattern(allHere, raiser.firstName, it.billWord) : null, lateLines };
   }
   return buildTheCollectionsBoard({

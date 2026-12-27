@@ -1,5 +1,5 @@
 import { theCheckInsWallFor, theyMayReadThisRecord } from '../board/who-may-read-a-record';
-import { mayReadTheLine, thePerson, THE_LEAD } from '../conversation/who-may-read-a-line';
+import { mayReadTheLine, thePerson } from '../conversation/who-may-read-a-line';
 import { targetsFor, UNLESS_SOMEBODY_SAYS } from '../board/whose-number-is-whose-business';
 import type { TheAccount, AnItemsAccount, ADetail } from './the-account';
 import { DETAILS_FROM } from './a-detail-keeps-its-source';
@@ -23,6 +23,8 @@ import { DETAILS_FROM } from './a-detail-keeps-its-source';
  *     waits on whom, and only where people see each other.
  *   - An admin who is not in the check-in reads its round and who answered, and never anybody's words (Hafsah, 22 December), nor any
  *     writer's: what a model wrote is never served from their cut, only what code says (the-facts-said.ts, theFactsFilledIn).
+ *   - The chief executive and finance, reading by their duty (readsByTheirDuty), read what everybody in the check-in may read of the work, and
+ *     the report's sentences, but never a line's words and never a pattern: a line is only known to be there, so a sentence about it stands.
  */
 export interface AnAccountsReader {
   participantId: string | null;
@@ -30,6 +32,8 @@ export interface AnAccountsReader {
   runsIt: boolean;
   /** An admin reading a check-in they are not in. */
   outside?: boolean;
+  /** Somebody outside it who reads it by their duty (readsByTheirDuty, grounds/who-may-read-this-check-in.ts). */
+  byDuty?: boolean;
   /** Only the items this person owns, whatever the wall would let them read (Ask). */
   onlyTheirOwn?: boolean;
 }
@@ -40,7 +44,8 @@ export const mayReadWhatAFileShows = (reader: { runsIt: boolean; participantId?:
 
 export function theAccountForThisReader(a: TheAccount, reader: AnAccountsReader): TheAccount {
   if (reader.runsIt && !reader.outside) return a;
-  if (reader.outside) {
+  const byDuty = !!reader.outside && !!reader.byDuty;
+  if (reader.outside && !byDuty) {
     return {
       ...a,
       targets: [], items: [], waits: [], lines: [], promises: [], documents: [],
@@ -51,12 +56,12 @@ export function theAccountForThisReader(a: TheAccount, reader: AnAccountsReader)
   }
   const me = reader.participantId;
   const wall = theCheckInsWallFor({ ...a.wall, participants: a.wall.participants }, { participantId: me, isLead: false });
-  const lineReader = me ? thePerson(me) : THE_LEAD;
+  const lineReader = thePerson(me);
   const mayReadALine = (l: Parameters<typeof mayReadTheLine>[0] | null | undefined) => !!l && mayReadTheLine(l, lineReader, a.wall.whoSeesTargets);
-  const lines = a.lines.filter(mayReadALine);
+  const lines = a.lines.filter(mayReadALine).map((l) => (byDuty ? { ...l, text: '' } : l));
   const readable = new Set(lines.map((l) => l.id));
   const targets = (targetsFor(a.targets.filter((t) => !t.notToldYet) as any, me, a.wall.whoSeesTargets === 'EVERYBODY' ? 'everybody' : UNLESS_SOMEBODY_SAYS, { isLead: false }).shown as unknown as TheAccount['targets'])
-    .map((t) => ({ ...t, reported: (t.reported ?? []).filter((r) => readable.has(r.lineId)) }));
+    .map((t) => ({ ...t, reported: byDuty ? [] : (t.reported ?? []).filter((r) => readable.has(r.lineId)) }));
   const targetIds = new Set(targets.map((t) => t.id));
   const inIt = (pid: string | null | undefined) => !!me && pid === me;
   const fromALine = (f: ADetail['from']) => !f?.entryId || readable.has(f.entryId);
@@ -75,8 +80,9 @@ export function theAccountForThisReader(a: TheAccount, reader: AnAccountsReader)
       record: asKept(i.record, details),
       files: i.files.map((f) => (mayReadWhatAFileShows(reader, f.filedBy) ? f : { ...f, shows: null })),
       proof: i.proof.map((p) => (mayReadWhatAFileShows(reader, p.addedBy) ? p : { ...p, shows: null })),
-      cameFrom: mayReadALine(i.cameFrom) ? i.cameFrom : null,
-      saidSince: i.saidSince.filter(mayReadALine),
+      cameFrom: !byDuty && mayReadALine(i.cameFrom) ? i.cameFrom : null,
+      saidSince: byDuty ? [] : i.saidSince.filter(mayReadALine),
+      patterns: byDuty ? [] : i.patterns,
     }));
   const itemIds = new Set(items.map((i) => i.id));
   const people = a.people

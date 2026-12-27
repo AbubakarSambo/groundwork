@@ -511,7 +511,7 @@ export function whatNeedsYou(
       const byId = new Map((g.participants ?? []).map((p) => [p.id, p]));
       const missedIds = [...new Set(rows
         .filter((c: any) => !c.optional && wasAQuietClose(c) && !waitingIds.includes(c.participantId))
-        .filter((c) => !checksInOnlyWhenTheyChoose(byId.get(c.participantId) as any))
+        .filter((c) => !checksInOnlyWhenTheyChoose(byId.get(c.participantId) as any, g.participants as any))
         .filter((c) => !rows.some((o: any) => o.participantId === c.participantId && o.status === 'COMPLETED' && !wasAQuietClose(o)))
         /* A session left quiet on a day they answered another is no miss: that day they checked in. */
         .filter((c: any) => !opensDaily || !aQuietSessionOnADayTheyCheckedIn({ ...c, answers: Array.isArray(c.turns) ? c.turns.length : null }, theirSessions(c.participantId), THE_PRODUCTS_OWN_ZONE))

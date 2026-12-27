@@ -52,7 +52,7 @@ const THE_ANCHOR_OFFERS = { anchor_pair_check_in: 'pair', anchor_project_check_i
 
 export async function readTheMonthRecord(prisma: any, groundId: string, openRound: number): Promise<TheMonthRecord> {
   const [people, finished, commitments, handoffs, offers, ground] = await Promise.all([
-    prisma.groundParticipant.findMany({ where: { groundId }, select: { id: true, userId: true, managingOnly: true, partyType: true, nameGiven: true, createdAt: true, user: { select: { firstName: true, lastName: true } } } }).then((rows: any[]) => withWhoIsNotLetInMarked(prisma, rows ?? [])),
+    prisma.groundParticipant.findMany({ where: { groundId }, select: { id: true, userId: true, managingOnly: true, partyType: true, leftAt: true, nameGiven: true, createdAt: true, user: { select: { firstName: true, lastName: true } } } }).then((rows: any[]) => withWhoIsNotLetInMarked(prisma, rows ?? [])),
     prisma.checkIn.findMany({ where: { groundId, status: CheckInStatus.COMPLETED }, select: { participantId: true, sessionNumber: true, ...THE_FIELDS_A_SESSION_IS_TOLD_BY, status: true } }),
     thePromisesNow(prisma, { groundId }, { select: { participantId: true, status: true, text: true, source: true, explicit: true, settledAt: true, settledBy: true, updatedAt: true, statedInSession: true } }),
     prisma.groundDependency.findMany({ where: { groundId }, select: { fromParticipantId: true, onParticipantId: true, onLabel: true, what: true, status: true } }),
@@ -63,7 +63,7 @@ export async function readTheMonthRecord(prisma: any, groundId: string, openRoun
   const ideaRows = ((await prisma.workItem?.findMany?.({ where: { groundId, kind: 'idea' }, orderBy: { createdAt: 'asc' }, select: { id: true, name: true, ownerParticipantId: true, kind: true } })?.catch?.(() => [])) ?? []) as any[];
   /* Decision 133: the lead counts only when they checked in. */
   const answeredAtAll = new Set((finished as any[]).filter((c) => c.status === CheckInStatus.COMPLETED && !c.isSetup).map((c) => c.participantId));
-  const counted = (people as any[]).filter((p) => !p.managingOnly && (owesThisSession(p) || answeredAtAll.has(p.id)) && !isNotLetInYet(p));
+  const counted = (people as any[]).filter((p) => !p.managingOnly && (owesThisSession(p, people as any[]) || answeredAtAll.has(p.id)) && !isNotLetInYet(p));
   const ids = new Set(counted.map((p) => p.id));
   const real = (finished as any[]).filter((c) => c.status === CheckInStatus.COMPLETED && !c.isSetup && ids.has(c.participantId));
   const checkedInIds = new Set(real.map((c) => c.participantId));

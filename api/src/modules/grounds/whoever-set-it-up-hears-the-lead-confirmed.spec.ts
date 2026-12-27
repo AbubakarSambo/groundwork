@@ -3,7 +3,7 @@ import { EmailService } from '../email/email.service';
 
 /**
  * 20-DAY RUN, DAY 02, RETEST 3 (D-253M). Halima set up D2T Kano trucks and payments for Bashir to run, and nothing told her when he confirmed
- * it. Now confirmLead, once the invitations that waited have gone, tells her by the mail an approval already sends (sendGroundApproved).
+ * it. Now confirmLead, once the invitations that waited have gone, writes her a mail of its own (sendTheLeadConfirmedIt), which the one-a-day rule keeps on the page since 27 December 2026: it asks nothing of her.
  * What Halima reads is rendered here.
  */
 function whatHalimaReads(invited: any[], setUpBy: string | null = 'u-halima') {

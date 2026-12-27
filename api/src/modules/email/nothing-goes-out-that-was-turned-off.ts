@@ -198,6 +198,8 @@ export const WHAT_EACH_MAIL_IS: Record<string, WhatKindOfMail> = {
   /* The moment everybody has answered, which is the whole promise of that card. */
   sendTeamUpdateAllIn: 'asked for',
   sendGroundApproved: 'asked for',
+  /* "Rafiki confirmed Savings groups", to whoever set it up. It asks nothing, so the one-a-day rule keeps it on the page. */
+  sendTheLeadConfirmedIt: 'we decided to send it',
   /* The decision on a request the person made themselves (decision 106 item 7). */
   sendRequestDecided: 'asked for',
   /* What waits for the person to approve, said once. An approval is never stopped by the opt-out (decision 109 item 5); the request is also on Today. */

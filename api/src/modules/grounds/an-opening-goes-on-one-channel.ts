@@ -28,10 +28,14 @@ export function whatBecameOfIt(rows: { kind: string | null; sentAt: Date | strin
 }
 
 export const THE_WHATSAPP_OPENING_MAY_TAKE_MS = 30 * 60 * 1000;
+/** When its WhatsApp opening set off: the moment it was announced, which for somebody whose opening waited for their morning summary is after the check-in opened. */
+export function whenItWasAnnounced(ci: { openedAnnouncedAt?: Date | string | null; availableFrom?: Date | string | null }, now: Date): number {
+  return new Date(ci.openedAnnouncedAt ?? ci.availableFrom ?? now).getTime();
+}
 
 export async function theEmailOpeningShould(
   prisma: any,
-  ci: { id: string; availableFrom?: Date | string | null; participant: { email: string | null; userId: string | null; user?: { phoneNumber?: string | null } | null; ground: { organizationId: string; overWhatsApp?: boolean | null } } },
+  ci: { id: string; openedAnnouncedAt?: Date | string | null; availableFrom?: Date | string | null; participant: { email: string | null; userId: string | null; user?: { phoneNumber?: string | null } | null; ground: { organizationId: string; overWhatsApp?: boolean | null } } },
   now: Date = new Date(),
 ): Promise<'send' | 'skip' | 'wait'> {
   /* Already told by email instead, when WhatsApp could not take the opening (by-email-instead.ts): one channel, one email. */
@@ -49,6 +53,5 @@ export async function theEmailOpeningShould(
   if (person?.whatsappStoppedAt) return 'send';
   const phone = person?.phone ?? ci.participant.user?.phoneNumber ?? null;
   if (!phone) return 'send';
-  const since = ci.availableFrom ? new Date(ci.availableFrom).getTime() : now.getTime();
-  return now.getTime() - since < THE_WHATSAPP_OPENING_MAY_TAKE_MS ? 'wait' : 'send';
+  return now.getTime() - whenItWasAnnounced(ci, now) < THE_WHATSAPP_OPENING_MAY_TAKE_MS ? 'wait' : 'send';
 }

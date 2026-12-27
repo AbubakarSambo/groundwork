@@ -1,7 +1,7 @@
 import { Cadence, CheckInStatus, GroundStatus } from '@prisma/client';
 import { theOrganisationsZone } from '../../common/the-organisations-own-day';
 import { A_GROUND_IS_HELD, A_GROUND_THE_JOBS_LEAVE_ALONE } from './a-ground-that-has-ended';
-import { checksInOnlyWhenTheyChoose } from './the-lead-checks-in-when-they-choose';
+import { checksInOnlyWhenTheyChoose, WHO_ELSE_ANSWERS } from './the-lead-checks-in-when-they-choose';
 import { whenTheRoundCloses, THE_TIME_IT_OPENS } from './the-check-ins-own-schedule';
 import { whoHasNotJoinedYet } from './invited-not-joined-yet';
 import { isNotLetInYet, withWhoIsNotLetInMarked } from './who-an-admin-did-not-let-in';
@@ -68,7 +68,7 @@ export async function theSessionsNobodyOpened(prisma: any, now: Date, releaseMom
     select: {
       id: true, groundId: true, participantId: true, sessionNumber: true, availableFrom: true, createdAt: true,
       participant: { select: { id: true, userId: true, partyType: true, managingOnly: true, cameThroughTheLink: true } },
-      ground: { select: { cadence: true, cadenceDays: true, cadenceAnchorDay: true, ...THE_TIME_IT_OPENS, workingDays: true, startsAt: true, createdAt: true, organizationId: true } },
+      ground: { select: { cadence: true, cadenceDays: true, cadenceAnchorDay: true, ...THE_TIME_IT_OPENS, workingDays: true, startsAt: true, createdAt: true, organizationId: true, participants: WHO_ELSE_ANSWERS } },
     },
     orderBy: [{ sessionNumber: 'asc' }],
   });
@@ -78,7 +78,7 @@ export async function theSessionsNobodyOpened(prisma: any, now: Date, releaseMom
   const atTheDoor = new Set((await withWhoIsNotLetInMarked(prisma, (rows ?? []).filter((r) => r.participant).map((r) => ({ ...r.participant, ground: r.ground })))).filter(isNotLetInYet).map((p) => p.id));
   const zones = new Map<string, string | null>();
   for (const r of rows ?? []) {
-    if (checksInOnlyWhenTheyChoose(r.participant)) continue;
+    if (checksInOnlyWhenTheyChoose(r.participant, r.ground?.participants)) continue;
     if (notJoined.has(r.participant?.id) || atTheDoor.has(r.participant?.id)) continue;
     const g = r.ground;
     if (!g || !ON_A_CLOCK.includes(g.cadence)) continue;

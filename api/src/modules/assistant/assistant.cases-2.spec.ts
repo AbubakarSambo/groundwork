@@ -66,18 +66,18 @@ describe('starting-one-by-saying-so', () => {
 describe('the-model-words-it-and-nothing-more', () => {
   require('./the-model-words-it-and-nothing-more.case.spec');
 });
-describe('the-role-interview-through-ask-groundwork', () => {
-  require('./the-role-interview-through-ask-groundwork.case.spec');
+describe('the-release-test-of-22-november-in-ask', () => {
+  require('./the-release-test-of-22-november-in-ask.case.spec');
 });
-describe('time-sheets-set-up-by-talking-as-each-reader-reads-it', () => {
-  require('./time-sheets-set-up-by-talking-as-each-reader-reads-it.case.spec');
+describe('time-off-in-any-words-is-asked-for-its-days', () => {
+  require('./time-off-in-any-words-is-asked-for-its-days.case.spec');
 });
-describe('what-i-can-see-in-plain-words', () => {
-  require('./what-i-can-see-in-plain-words.case.spec');
+describe('what-ask-does-is-written-from-the-guide', () => {
+  require('./what-ask-does-is-written-from-the-guide.case.spec');
 });
-describe('what-they-said-and-what-is-next-as-each-reader-reads-it', () => {
-  require('./what-they-said-and-what-is-next-as-each-reader-reads-it.case.spec');
+describe('what-they-said-about-a-subject', () => {
+  require('./what-they-said-about-a-subject.case.spec');
 });
-describe('you-can-look-at-what-it-knows', () => {
-  require('./you-can-look-at-what-it-knows.case.spec');
+describe('who-is-on-which-project', () => {
+  require('./who-is-on-which-project.case.spec');
 });

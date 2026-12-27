@@ -3,7 +3,7 @@ import { ARequestToldOnWhatsApp } from './a-request-told-on-whatsapp.service';
 import { ARequestWaitsTooLongCron } from './a-request-waits-too-long.cron';
 import { TheApproversSummaryCron } from './the-approvers-summary.cron';
 import { aSpendRequest, anHoursRequest } from './a-request-in-words';
-import { TODAY, aHundredPeople, idOf } from './__fixtures__/a-hundred-people';
+import { ORG, TODAY, aHundredPeople, idOf } from './__fixtures__/a-hundred-people';
 
 /**
  * AN APPROVER IS TOLD STRAIGHT AWAY, AND ONCE FOR WHAT ARRIVES TOGETHER, AS EACH READER READS IT (suites at scale, Baobab Distribution,
@@ -312,4 +312,62 @@ describe('what the clock passes on together is said once, at once, and the summa
 
 it('aSpendRequest reads as it always did', () => {
   expect(aSpendRequest('s-1', 'u-1', 'Grace', 120000, 'KES', 'Two tablets').what).toBe('KES 120,000 for two tablets');
+});
+
+/* Busara demo, B8.2: the new direction waits for the head of each team, who is told once, as the day's one routine message. */
+describe('the head of a team is told once that the new direction waits for them', () => {
+  const world = (opts: Parameters<typeof aWorldThatMessages>[0] = {}, runsOne = false) => {
+    const x = aWorldThatMessages(opts);
+    const settings = new Map<string, any>();
+    const head = idOf('finance.m1');
+    const teams = [{ key: 'team:Health', for: 'team', team: 'Health', leadUserId: head, leadName: 'Neema Sarovi', approvedAt: null as string | null }];
+    Object.assign(x.w.prisma, {
+      organization: { findUnique: jest.fn(async () => ({ name: 'Baobab', release6DirectionOn: true })) },
+      directionVersion: {
+        findMany: jest.fn(async () => [{ organizationId: ORG }]),
+        findFirst: jest.fn(async () => ({ version: 2, setAt: TODAY, setByUserId: idOf('ceo'), now: { achieve: 'Win fewer, larger projects' }, whatChanged: {}, teams, whoMustAgreeSetAt: TODAY })),
+      },
+      ground: { findFirst: jest.fn(async () => (runsOne ? { id: 'g-1' } : null)) },
+      platformSetting: {
+        findUnique: jest.fn(async ({ where }: any) => (settings.get(where.key) ?? (where.key.startsWith('engagement.once.') ? null : { value: true }))),
+        create: jest.fn(async ({ data }: any) => { settings.set(data.key, data); return data; }), update: jest.fn(async () => ({})),
+      },
+    });
+    const byEmail: any[] = [];
+    (x.told as any).mailer.sendTheRoutineMessageByEmail = jest.fn(async (...a: any[]) => { byEmail.push(a); return 'sent'; });
+    return { ...x, head, teams, byEmail };
+  };
+  const at = lagos('07:30');
+  const first = (x: ReturnType<typeof world>) => x.user('finance.m1').firstName;
+  const setBy = (x: ReturnType<typeof world>) => x.user('ceo').firstName;
+
+  it('on WhatsApp, with the direction and how to answer it, and never a second time', async () => {
+    const x = world();
+    jest.setSystemTime(at);
+    await x.told.theDirectionSweep(at);
+    await x.told.theDirectionSweep(at);
+    expect(x.wentOnWhatsApp().map((m) => m.text)).toEqual([`Hi ${first(x)}, ${setBy(x)} has asked for your agreement to the company's new direction and what it means for Health, and it is waiting for you. The direction is this. Win fewer, larger projects. Reply here in your own words with what it means for Health and what will be done under it, and it is read back to you before anything is kept.`]);
+    expect(x.byEmail).toEqual([]);
+  });
+
+  it('by email where there is no number', async () => {
+    const x = world({ noPhone: [idOf('finance.m1')] });
+    jest.setSystemTime(at);
+    await x.told.theDirectionSweep(at);
+    expect(x.wentOnWhatsApp()).toEqual([]);
+    expect(x.byEmail[0][1]).toBe('The company has a new direction, and it waits for your agreement');
+    expect(x.byEmail[0][2]).toContain('You can say in Ask, or on the Direction page, in your own words, what it means for Health and what will be done under it, and it is read back to you before anything is kept.');
+  });
+
+  it('is held on a day they have already been written to, and nothing goes once they agreed, or where their morning summary says it', async () => {
+    const held = world({ sentToday: { [idOf('finance.m1')]: ['due-tomorrow'] } });
+    const agreed = world(); agreed.teams[0].approvedAt = TODAY.toISOString();
+    const runs = world({}, true);
+    jest.setSystemTime(at);
+    for (const x of [held, agreed, runs]) {
+      (global as any).fetch = x.fetchSpy;
+      await x.told.theDirectionSweep(at);
+      expect([x.wentOnWhatsApp(), x.byEmail]).toEqual([[], []]);
+    }
+  });
 });

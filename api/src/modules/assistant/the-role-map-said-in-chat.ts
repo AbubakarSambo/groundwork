@@ -44,8 +44,9 @@ export function thePeopleNamed<P extends Pick<APersonHere, 'userId' | 'name'> & 
   return [];
 }
 
-/** The one person these words name (thePeopleNamed). Null for nobody or more than one. */
-export function thePersonNamed(words: string, people: Pick<APersonHere, 'userId' | 'name' | 'firstName'>[]): string | null {
+/** The one person these words name (thePeopleNamed), or whoever is writing when they say "I", "me" or "my". Null for nobody or more than one. */
+export function thePersonNamed(words: string, people: Pick<APersonHere, 'userId' | 'name' | 'firstName'>[], writerUserId: string | null = null): string | null {
+  if (writerUserId && /^(?:i|me|my|myself)$/i.test(tidy(words))) return writerUserId;
   const found = thePeopleNamed(words, people);
   return found.length === 1 ? found[0].userId : null;
 }
@@ -56,7 +57,7 @@ const namesIn = (words: string) => tidy(words).split(/\s*,\s*|\s+and\s+|\s*&\s*/
 /**
  * The reporting lines said, or null when the message is not that, or names anybody who is not here. Never a question.
  */
-export function reportingLinesIn(message: string, people: Pick<APersonHere, 'userId' | 'name' | 'firstName'>[]): ALine[] | null {
+export function reportingLinesIn(message: string, people: Pick<APersonHere, 'userId' | 'name' | 'firstName'>[], writerUserId: string | null = null): ALine[] | null {
   /* A pasted list of reporting lines, one on each line, is read line by line (the role map as a document, 21 November 2026). */
   const t = tidy((message ?? '').replace(/\s*\n+\s*/g, '; '));
   if (!t || /\?\s*$/.test(message ?? '')) return null;
@@ -65,16 +66,16 @@ export function reportingLinesIn(message: string, people: Pick<APersonHere, 'use
     let below: string[] = [];
     let above = '';
     const m1 = /^(.+?)\s+(?:now\s+)?reports?\s+(?:directly\s+)?to\s+(.+)$/i.exec(clause);
-    const m2 = /^(.+?)(?:'s|’s)\s+(?:line\s+)?manager\s+is\s+(.+)$/i.exec(clause);
+    const m2 = /^(.+?)(?:'s|’s|(?<=^my))\s+(?:line\s+)?manager\s+is\s+(.+)$/i.exec(clause);
     const m3 = /^(.+?)\s+manages\s+(.+)$/i.exec(clause);
     if (m1) { below = namesIn(m1[1]); above = m1[2]; }
     else if (m2) { below = namesIn(m2[1]); above = m2[2]; }
     else if (m3) { below = namesIn(m3[2]); above = m3[1]; }
     else return null;
-    const to = thePersonNamed(above, people);
+    const to = thePersonNamed(above, people, writerUserId);
     if (!to || !below.length) return null;
     for (const b of below) {
-      const id = thePersonNamed(b, people);
+      const id = thePersonNamed(b, people, writerUserId);
       if (!id || id === to) return null;
       out.push({ userId: id, toUserId: to });
     }

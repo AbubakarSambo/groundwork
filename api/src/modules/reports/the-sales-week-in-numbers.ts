@@ -89,6 +89,8 @@ export interface AMoveThisWeek {
   won: boolean;
   /** A payment record backs it. */
   paid: boolean;
+  /** Its payments are followed by its project's invoices (itsPaymentIsTheirsToShow). */
+  paidOnItsProject?: boolean;
   /** A photo or document backs a line about it. */
   proven: boolean;
   /** The M-Pesa code typed for it, where that is its payment record. */
@@ -199,7 +201,7 @@ export function theSalesWeek(
       if (from === null) from = onRecord[i - 1].stage;
       to = onRecord[i].stage;
     }
-    const more = { ...((d as any).mpesaCode ? { mpesaCode: (d as any).mpesaCode } : {}), ...(d.deposit ? { deposit: d.deposit } : {}), ...(d.wonNeedsProof && !d.paid && !d.signed ? { notCounted: true } : {}) };
+    const more = { ...((d as any).mpesaCode ? { mpesaCode: (d as any).mpesaCode } : {}), ...(d.deposit ? { deposit: d.deposit } : {}), ...(d.paidOnItsProject ? { paidOnItsProject: true } : {}), ...(d.wonNeedsProof && !d.paid && !d.signed ? { notCounted: true } : {}) };
     if (from && to) moves.push({ name: d.name, ownerParticipantId: d.ownerParticipantId, from, to, won: wonThisWeek && to.trim().toLowerCase() === last.toLowerCase(), paid: !!d.paid, proven: !!d.proven, ...more });
     else if (wonThisWeek) moves.push({ name: d.name, ownerParticipantId: d.ownerParticipantId, from: null, to: last, won: true, paid: !!d.paid, proven: !!d.proven, ...more });
     const isWon = String(d.stage ?? '').toLowerCase() === last.toLowerCase();

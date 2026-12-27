@@ -1,5 +1,5 @@
 import { remindThemToCarryOn, warnTheirPhone, tellThemTheClockClosedIt, carryOnSaying, closesInHalfAnHourSaying, closedByTheClockSaying } from './a-check-in-left-halfway';
-import { FIRST_MESSAGES, OPENING_OR_CLOSING, isBusinessInitiated } from './a-message-outside-the-window';
+import { FIRST_MESSAGES, isBusinessInitiated } from './a-message-outside-the-window';
 
 /**
  * AMANI STOPPED HALFWAY THROUGH HER CHECK-IN ON WHATSAPP. Her words are kept; her phone is reminded once,
@@ -98,10 +98,9 @@ describe('Amani, who stopped halfway on WhatsApp', () => {
     ]);
   });
 
-  it('keeps the sender\'s gates: the reminder is the day\'s first message, the warning a closing', () => {
+  it('keeps the sender\'s gates: each is one of the day\'s messages, so a second is not sent (the burden test, 27 December 2026)', () => {
     expect([carryOnSaying('Amani', 'x'), closesInHalfAnHourSaying('x'), closedByTheClockSaying('x')].every((t) => !/\n/.test(t))).toBe(true);
-    expect(FIRST_MESSAGES.has('carry-on')).toBe(true);
-    expect(OPENING_OR_CLOSING.has('closes-in-half-an-hour')).toBe(true);
+    expect(['carry-on', 'closes-in-half-an-hour', 'closed-by-the-clock'].every((k) => FIRST_MESSAGES.has(k))).toBe(true);
     expect(['carry-on', 'closes-in-half-an-hour', 'closed-by-the-clock'].every(isBusinessInitiated)).toBe(true);
   });
 });

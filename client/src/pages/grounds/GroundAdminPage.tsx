@@ -517,13 +517,13 @@ export function GroundAdminPage() {
    * count cannot change between renders (rules of hooks), the same reason `showAsk` moved up top.
    */
   /*
-   * DECISION 133 (walk fault 2): AFTER HER FIRST CHECK-IN THE LEAD CHECKS IN WHEN SHE CHOOSES. Opening
+   * DECISION 133 (walk fault 2): AFTER HER FIRST CHECK-IN THE LEAD OF A TEAM CHECKS IN WHEN SHE CHOOSES. Opening
    * the Check-in tab (or any tab) never starts or opens a session for her; only "Check in yourself"
    * does. The same rule B-223 set for My work and People, for the lead on every tab.
    */
   /* Walk fault 3: the closing of the lead's first check-in, said once where she lands. */
   const [theFirstClosing] = useState(() => takeTheFirstCheckInClosing(id))
-  const theLeadChecksInWhenSheChooses = isInitiator && ((ground?.checkIns ?? []) as any[])
+  const theLeadChecksInWhenSheChooses = isInitiator && !ground?.leadAnswersAlone && ((ground?.checkIns ?? []) as any[])
     .some((c) => c.participantId === myParticipantId && c.status === 'COMPLETED' && !c.isSetup)
   const myOpenSessionAutoOpenFired = useRef(false)
   useEffect(() => {
@@ -1742,7 +1742,7 @@ export function GroundAdminPage() {
           /* Decision 133: the lead checks in when she chooses, so her box starts her check-in rather than adding a note. A lead who only runs it
              (managingOnly) has no check-in of her own, so she is never told she has not checked in yet; she reads what anybody who does not
              answer it reads (the 21 December demo run, F1.3: Abubakar, who had said he has no part in it, was told "You have not checked in here yet"). */
-          const lead = isInitiator && viewerChecksIn
+          const lead = isInitiator && viewerChecksIn && !ground?.leadAnswersAlone
           const firstClosing = isInitiator && theFirstClosing ? (() => {
             const c = theClosingAfterYourFirstCheckIn(ground as any)
             return (

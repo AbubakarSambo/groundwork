@@ -1,5 +1,6 @@
 import { aNumberAsItReads } from '../whatsapp/one-number-for-a-person';
 import { aFigureWithItsUnit } from '../board/release-4-teams';
+import type { ACheckInType } from '../board/the-switchboard';
 import { theBoardSaidBack, aTimeOfDay, aTimeOfDaySaid } from '../entry/what-setup-knows';
 /**
  * A CHECK-IN SET UP BY TALKING, LED BY THE MODEL (Hafsah, 24 November 2026, after a set-up on her own WhatsApp failed).
@@ -24,6 +25,7 @@ import { theBoardSaidBack, aTimeOfDay, aTimeOfDaySaid } from '../entry/what-setu
  * she reads afterwards is made from those results (whatWasDone, what-was-done.ts).
  */
 import { GOAL_CHANGE_KIND } from './a-goal-changed-in-ask';
+import { A_CONTRACT_SCHEMA, HOW_A_CONTRACT_IS_READ, theContractRead, theContractSaidBack, theContractSoFar, whatTheContractStillNeeds, type AContract } from './a-contract-in-the-set-up';
 import { saidAsAList, whichSituation } from './what-a-new-check-in-would-be';
 import { type TheRhythm as ARepeatingRhythm } from '../entry/what-they-asked-for-in-so-many-words';
 /** How often a check-in set up by talking runs: a repeating rhythm, or one time only (20-day run, D-044). The setup reading is its one owner. */
@@ -107,11 +109,15 @@ export interface ANewCheckIn {
   updatesOn?: string;
   /** What each person in it is asked, in plain words, as it reads after "it asks Zawadi": "what was spent this week and on what" (R13-2). */
   asks?: string;
+  /** Questions she gave word for word for everybody in it. Said back as she typed them, and kept on her yes by the one writer of a check-in's questions. */
+  questions?: string[];
   /** What the check-in is for, in plain sentences made from her words, as the people in it will read it. */
   brief?: string;
   people: APerson[];
   /** She answers in it herself, as the model read her among its people (withoutTheLeadAsSomebodyToInvite): her own side is asked, and the say-back tells her so (D-08-04, D-08-R1-02). */
   takesPart?: boolean;
+  /** The signed contract it is the project of, with its milestones and what each is paid (a-contract-in-the-set-up.ts). */
+  contract?: AContract;
   /** The part of the work she said she handles herself ("I'm handling the county officials and the approvals myself"), as the model read it.
       Kept on her own place in the check-in, so what the others are asked leaves it to her (20-day run, D-08-R1-02). */
   theirOwnPart?: string;
@@ -138,6 +144,8 @@ export interface ANewCheckIn {
   /** Whether it will wait for an admin to accept it before anybody is invited, as the one rule on opening decides it (mayOpenHere), read for the say-back (D-161). */
   waitsForAnAdmin?: boolean;
   kindOfWork?: string;
+  /** Its type, where its situation has types of its own (collecting what is owed), and what its board is for in the organisation's words, said back and opened with. */
+  itsType?: { type: ACheckInType; boardFor: string };
   /** The targets she gave while setting it up, read by the model, kept on the board through its one writer on her yes (D-162). */
   targets?: ATarget[];
   /** How it reminds people, when she said so, kept through the check-in's own reminder writer (setChasing; D-180, D-204). */
@@ -220,6 +228,8 @@ export interface AChange {
   resume?: boolean;
   /** A check-in somebody set up for her to run, confirmed by her as it is, so its invitations go (confirmLead; 20-day run day 02, D-202). */
   confirm?: boolean;
+  /** Nobody but her is in the one she confirms, so no invitations are promised for it. */
+  nobodyInItYet?: boolean;
   /** How it reminds people, changed (setChasing; D-180). */
   chasing?: TheChasing;
   /** Closed before anybody in it was invited: one still waiting for an admin or for the person who will run it (D-177). */
@@ -307,6 +317,8 @@ export interface ALiveCheckIn {
   onHold?: boolean;
   /** Somebody set it up for her to run, and nobody in it is invited until she confirms it (AWAITING_LEAD, D-202). */
   waitsForHer?: boolean;
+  /** The client its work is for, so "the Mavuno project" is known by it (theClientsOf). */
+  client?: string | null;
   /** It waits for an admin to accept it, and nobody in it is invited until one does (AWAITING_APPROVAL). */
   waitsForAnAdmin?: boolean;
   /** The day of the week it lands on, 0 for Sunday, when one is set. */
@@ -364,10 +376,12 @@ Give back:
   - name: what they call it. When they named it, their name for it ("IDEC", "the finance office"). When they did not, the short name they would use for it, from their own words, the way people talk about a regular meeting: when it happens and what it is, for example "Monday check-in" for "every Monday ask each department head what they achieved", or "weekly sales updates". Never a name made from the questions it asks.
   - updatesOn: what they want updates on, in a few of their own words, as it reads after "Updates on", for example "the AI project" or "deals, payments and visits". A topic is enough: never ask them to be more specific about it.
   - asks: what each person in it will be asked, in plain everyday words, as it reads after "it asks Zawadi", for example "what was spent this week and on what" or "what sold today and what ran out". Never the check-in's name again, never "updates on", and never he, she, him or her.
+  - questions: each question they gave to be asked, exactly as they typed it, only when they gave the question itself, for example "What did you finish this week?" in "The first question is: What did you finish this week?". Never one you wrote. What it asks in general stays in asks.
   - brief: what the check-in is for, in one or two plain sentences made from what they said, written for the people in it to read, in full sentences with no colons, for example "Each week you tell Brian how deals, payments and visits went, and what is stuck.", naming whoever runs it, never "me", since the people in it read it from Groundwork. A part of the work they said they handle themselves is theirs: the brief and what the others are asked leave it out, so nobody else is asked about it. Leave out anything rude or private. Everybody in it reads the same words, so it never holds a number or a share for one person ("6 for Aisha and 4 for Faith"): those go in targets, and each person is told their own. Write it from what they have said; never ask them for more to write it with.
-  - people: everybody who should be in it so far, the whole list. For somebody on the list of people, give their id. A first name means the person on the list with that first name. Put the whole team in, the people marked as reporting to them, only when they ask for the whole team; "I want updates from my team" said before they name anybody is a general wish, and once they name people, it is those people. "He is under my team" says where he is; it adds nobody. For somebody who is not on the list, give the name they used, and an email address or a phone number only if they typed it. A list of names with numbers or addresses is the people to put in. When they say which department or part of the work somebody answers for ("Field operations is Joseph"), give it as that person's department. When somebody works for another company than theirs, a client, a supplier or the other side of an agreement, give the company they named as that person's organisation ("Wanza from Sahihi Office Supplies" gives Sahihi Office Supplies). When they say they answer in it too ("me, Juma and Wambui"), put them in by their id on the list. When they name a kind of work in place of people ("ask finance"), it means the people on the list whose job title or department says they do that work: put them in, and say who you took so they can change it.
+  - people: everybody who should be in it so far, the whole list. For somebody on the list of people, give their id. A first name means the person on the list with that first name. Put the whole team in, the people marked as reporting to them, only when they ask for the whole team; "I want updates from my team" said before they name anybody is a general wish, and once they name people, it is those people. When they name a team or a department ("my Water team", "everybody in Sales"), put in everybody on the list whose line shows that team, by their id, and never ask who is in it; the person setting it up is left out, even when they are on that team, unless they say they answer too. Ask who is in it only when nobody else's line shows that team. "He is under my team" says where he is; it adds nobody. For somebody who is not on the list, give the name they used, and an email address or a phone number only if they typed it. A list of names with numbers or addresses is the people to put in. When they say which department or part of the work somebody answers for ("Field operations is Joseph"), give it as that person's department. When somebody works for another company than theirs, a client, a supplier or the other side of an agreement, give the company they named as that person's organisation ("Wanza from Sahihi Office Supplies" gives Sahihi Office Supplies). When they say they answer in it too ("me, Juma and Wambui"), put them in by their id on the list. When they name a kind of work in place of people ("ask finance"), it means the people on the list whose job title or department says they do that work: put them in, and say who you took so they can change it.
   - remindOn, remindAfterDays and tellMeWhoNeverStarted: only when they say how people are reminded. When they name days of the week ("Wednesday and Friday"), give exactly those days in remindOn and nothing in remindAfterDays: the days are worked out for you. remindAfterDays is only for days counted from when it opens ("two days after"). tellMeWhoNeverStarted is true when they want to be told who never started, false when they do not.
   - targets: ${HOW_A_TARGET_IS_READ}
+  - contract: ${HOW_A_CONTRACT_IS_READ}
   - theirOwnPart: the part of the work they said they handle themselves, in their own words, only when they said so, for example "the county officials and the approvals" in "The designer is doing the layout and I'm handling the county officials and the approvals myself".
   - lead: somebody else who will run it, only when they say so ("I want Brian to run it", "Brian leads it"), given like a person in it. They are not one of the people answering, so never put them in people as well. Leave it out when they run it themselves.
   - workingDays: the days of the week it runs on, only when they say which, for example Monday to Friday for "weekdays only".
@@ -385,7 +399,7 @@ Give back:
   - lead: when they want somebody to run it or lead it instead of whoever runs it now ("make Fatima the lead"), that person, given like a person to add: from the list of people, or with the email address or number they typed. They need not be in it, or have joined, yet: they are told that they run it. The person who runs a check-in is not one of the people answering its questions, so never put them in addPeople as well.
   - resume: true when they want a check-in that is on hold started again, for example "restart the weekly updates, same as before". Nothing else needs changing for that.
   - close: true when they want to cancel or end a check-in that is still waiting, so nobody in it has been invited, for example "Actually cancel D2 Payables daily". Nothing else needs changing for that.
-  - confirm: true when a check-in somebody set up for them waits for them to confirm it, and they say it looks right and it can start, for example "I have read it, go ahead and start it". Nothing else needs changing for that. When what Groundwork last said to them names one check-in, such as the email they are replying to, a yes like this is about that check-in alone: never ask which one.
+  - confirm: true when a check-in somebody set up for them waits for them to confirm it, and they say it looks right and it can start, for example "I have read it, go ahead and start it". Nothing else needs changing for that. When they also want something changed in it, or people added, give that in the same change beside confirm. When what Groundwork last said to them names one check-in, such as the email they are replying to, a yes like this is about that check-in alone: never ask which one.
   - removePeople: the numbers, in that check-in's list of people, of the people they want taken off it, for example somebody who has left. Only the people they plainly mean: when they do not say who, ask which, naming everybody in it.
   - remindAfterDays and tellMeWhoNeverStarted: when they change how people in it are reminded, read as for a new check-in.
   - sendAgain: the numbers, in that check-in's list of people, of the people not joined yet whose invitation they want sent, for example somebody who says they never got it. Somebody marked as never sent an invitation goes in here as soon as they name them: that is what naming them asks for, so never ask whether to. It goes by email and on WhatsApp.
@@ -434,6 +448,7 @@ export const CHECK_IN_SETUP_SCHEMA = {
             name: { type: 'string', description: 'What they call it: their own name for it, or else the short name they would use, from their own words, such as "Monday check-in" for "every Monday ask each department head ...". Never a name made from the questions it asks.' },
             updatesOn: { type: 'string' },
             asks: { type: 'string', description: 'What each person will be asked, in plain words, as it reads after "it asks Zawadi", such as "what was spent this week and on what".' },
+            questions: { type: 'array', items: { type: 'string' }, description: 'Each question they gave to be asked, exactly as they typed it. Never one you wrote.' },
             brief: { type: 'string', description: 'What the check-in is for, in one or two plain sentences, for the people in it to read, with no number or share for any one person.' },
             people: { type: 'array', items: A_PERSON_SCHEMA },
             theirOwnPart: { type: 'string', description: 'The part of the work the person setting it up said they handle themselves, in their own words, only when they said so. Nobody else in it is asked about it.' },
@@ -449,6 +464,7 @@ export const CHECK_IN_SETUP_SCHEMA = {
             opensAt: { type: 'string', description: 'The same time as HH:MM on a 24-hour clock, only when they said one, for example "07:30".' },
             endsOn: { type: 'string', description: 'The last day for answers as YYYY-MM-DD, worked out from today, only when they said when answers are due or when it ends, for example "I need her answers by Thursday".' },
             targets: { type: 'array', items: A_TARGET_GIVEN_SCHEMA },
+            contract: A_CONTRACT_SCHEMA,
           },
         },
       },
@@ -541,7 +557,8 @@ export function whatIsStillMissing(s: TheSetupSoFar): string[] {
   if (!s.newOnes.length && !s.changes.length && !s.invite?.length) return ['what you want updates on', 'who should be in it', 'how often they should check in'];
   for (const n of s.newOnes) {
     if (!n.updatesOn) out.push(`what you want updates on${forWhich(s, n)}`);
-    if (!n.people.length && !n.takesPart) out.push(`who should be in it${forWhich(s, n)}`);
+    if (n.contract) out.push(...whatTheContractStillNeeds(n.contract));
+    if (!n.people.length && !n.takesPart && !n.contract) out.push(`who should be in it${forWhich(s, n)}`);
     if (!n.cadence) out.push(`how often they should check in${forWhich(s, n)}`);
     /* Asked as a question before anything is said back, in the one sentence every way a check-in is made refuses with (D-171). */
     const backwards = anEndBeforeItsStart(n.startsOn, n.endsOn, n.cadence);
@@ -583,7 +600,7 @@ export function theTurnForTheModel(
       return `- id ${r.externalId}: ${r.displayName}${r.externalId === me ? ' (this is the person setting it up)' : ''}${about ? `, ${about}` : ''}${reports ? `, ${reports}` : ''}, ${reach}`;
     });
   const live = runs.live.map((c, i) => [
-    `${i + 1}. "${c.label}"${c.cadence && RHYTHMS.includes(c.cadence) ? `, ${howOftenSaid({ cadence: c.cadence as TheRhythm, ...(c.day != null ? { day: c.day } : {}) })}` : ''}${c.onHold ? ', on hold, so nothing is asked until it is started again' : ''}${c.waitsForHer ? ', set up for them to run and waiting for them to confirm it, so nobody in it has been invited or asked anything yet' : c.waitsForAnAdmin ? ', waiting for an admin to accept it, so nobody in it has been invited or asked anything yet' : ''}${c.waitsForHer || c.waitsForAnAdmin ? '' : c.nextAsksAt ? `, next asks everybody on ${new Date(c.nextAsksAt).toDateString()}` : c.lastAskedAt ? `, last asked anybody anything on ${new Date(c.lastAskedAt).toDateString()}` : ', has not asked anybody anything yet'}${c.cadence && RHYTHMS.includes(c.cadence) && c.cadence !== 'ONE_TIME' ? `, its question goes out at ${aTimeSaid(theTimeItGoes(c.opensAt))}` : ''}${c.brief ? `. What it is for: "${c.brief.slice(0, 400)}"` : ''}`,
+    `${i + 1}. "${c.label}"${c.client ? `, for the client ${c.client}` : ''}${c.cadence && RHYTHMS.includes(c.cadence) ? `, ${howOftenSaid({ cadence: c.cadence as TheRhythm, ...(c.day != null ? { day: c.day } : {}) })}` : ''}${c.onHold ? ', on hold, so nothing is asked until it is started again' : ''}${c.waitsForHer ? ', set up for them to run and waiting for them to confirm it, so nobody in it has been invited or asked anything yet' : c.waitsForAnAdmin ? ', waiting for an admin to accept it, so nobody in it has been invited or asked anything yet' : ''}${c.waitsForHer || c.waitsForAnAdmin ? '' : c.nextAsksAt ? `, next asks everybody on ${new Date(c.nextAsksAt).toDateString()}` : c.lastAskedAt ? `, last asked anybody anything on ${new Date(c.lastAskedAt).toDateString()}` : ', has not asked anybody anything yet'}${c.cadence && RHYTHMS.includes(c.cadence) && c.cadence !== 'ONE_TIME' ? `, its question goes out at ${aTimeSaid(theTimeItGoes(c.opensAt))}` : ''}${c.brief ? `. What it is for: "${c.brief.slice(0, 400)}"` : ''}`,
     `   People in it: ${c.people.length ? c.people.map((p, j) => `${j + 1}. ${p.name}${p.isHer ? ' (them)' : ''}${p.runsIt ? ', who runs it' : p.joined ? ', joined' : p.held ? ', not joined yet, and never sent an invitation, which is held until somebody sends it' : ', not joined yet'}`).join('; ') : 'nobody yet'}`,
     ...(c.questions?.length ? [`   Questions it asks word for word: ${c.questions.map((q, j) => `${j + 1}. "${q.text}"`).join('; ')}`] : []),
     ...(c.changedBefore?.length ? [`   Its changes so far, newest last: ${c.changedBefore.join(' ')}`] : []),
@@ -592,6 +609,8 @@ export function theTurnForTheModel(
     `New check-in ${i + 1}: ${n.name ? `called "${n.name}", ` : ''}updates on ${n.updatesOn ?? 'not said yet'}`,
     `people ${n.people.length ? n.people.map((p) => `${p.name}${p.id ? ` (id ${p.id})` : ''}${p.organisation ? `, from ${p.organisation}` : ''}${p.department ? `, for ${p.department}` : ''}, ${howTheyAreReached(p)}`).join('; ') : 'nobody yet'}`,
     ...(n.takesPart ? ['the person setting it up answers in it too'] : []),
+    ...(n.questions?.length ? [`asks word for word ${n.questions.map((q) => `"${q}"`).join('; ')}`] : []),
+    ...(n.contract ? [theContractSoFar(n.contract)] : []),
     ...(n.theirOwnPart ? [`the person setting it up handles ${n.theirOwnPart} themselves`] : []),
     ...(n.lead ? [`run by ${n.lead.name}${n.lead.id ? ` (id ${n.lead.id})` : ''}, ${howTheyAreReached(n.lead)}, who confirms it before anybody is invited`] : []),
     `how often ${n.cadence ? howOftenSaid(n) : 'not said yet'}`,
@@ -627,7 +646,7 @@ export function theTurnForTheModel(
     `Still missing: ${missing.length ? missing.join('; ') : 'nothing'}`,
     '', 'The conversation so far:', before.length ? before.join('\n') : 'Nothing yet.',
     ...(wanted ? ['', `Groundwork read their new message as asking to ${wanted}.`] : []),
-    '', `Their new message: ${message.trim() ? message.slice(0, 4000) : '(they asked Groundwork to set one up for them)'}`,
+    '', `Their new message: ${message.trim() ? message.slice(0, 20_000) : '(they asked Groundwork to set one up for them)'}`,
   ].join('\n');
 }
 
@@ -697,6 +716,9 @@ export function theModelsTurn(raw: any, s: TheSetupSoFar, roster: OnTheRosterFor
 
   const so: TheSetupSoFar = { ...s, newOnes: s.newOnes.map((n) => ({ ...n, people: [...n.people] })), changes: s.changes.map((c) => ({ ...c, add: [...c.add] })) };
   if (Array.isArray(raw.newCheckIns)) {
+    /* Only a question she typed herself counts as hers; one already said back stays until she changes them. */
+    const plain = (t: string) => t.replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim();
+    const asTyped = (given: unknown, was: string[] = []) => (Array.isArray(given) ? [...new Set(given.filter((q) => typeof q === 'string').map(plain))].filter((q) => q && q.length <= 400 && (was.includes(q) || plain(herWords).toLowerCase().includes(q.toLowerCase()))).slice(0, 5) : was);
     so.newOnes = raw.newCheckIns.filter((n: any) => n && typeof n === 'object').map((n: any, i: number): ANewCheckIn => {
       const was = s.newOnes[i] ?? { people: [] };
       /* Whoever runs it is not one of the people answering (D-163). */
@@ -704,17 +726,22 @@ export function theModelsTurn(raw: any, s: TheSetupSoFar, roster: OnTheRosterFor
       const notTheLead = (p: APerson) => !lead || (p.id ? p.id !== lead.id : p.name.toLowerCase() !== lead.name.toLowerCase());
       const name = words(n.name, 120);
       const updatesOn = words(n.updatesOn, 200)?.replace(/[.!?]+$/, '');
+      const contract = theContractRead(n.contract, was.contract, herWords);
+      const people = (Array.isArray(n.people) ? thePeople(n.people) : was.people).filter(notTheLead);
       return {
+        ...(contract ? { contract } : {}),
         ...(name ?? was.name ? { name: name ?? was.name } : {}),
-        ...(updatesOn ?? was.updatesOn ? { updatesOn: updatesOn ?? was.updatesOn } : {}),
+        ...(updatesOn ?? was.updatesOn ? { updatesOn: updatesOn ?? was.updatesOn } : contract?.client ? { updatesOn: `the work for ${contract.client}` } : {}),
         ...(words(n.asks, 200) ?? was.asks ? { asks: (words(n.asks, 200) ?? was.asks)!.replace(/[.!?]+$/, '') } : {}),
+        ...(asTyped(n.questions, was.questions).length ? { questions: asTyped(n.questions, was.questions) } : {}),
         ...(words(n.brief, 600) ?? was.brief ? { brief: words(n.brief, 600) ?? was.brief } : {}),
-        people: (Array.isArray(n.people) ? thePeople(n.people) : was.people).filter(notTheLead),
+        people,
         /* Her own part stays hers while the model leaves the people as they were; given again, it is read again from them. */
-        ...(!Array.isArray(n.people) && was.takesPart ? { takesPart: true } : {}),
+        /* A project with nobody in it yet and nobody else to run it is asked about to whoever set it up. */
+        ...((!Array.isArray(n.people) && was.takesPart && !(contract && lead)) || (contract && !people.length && !lead) ? { takesPart: true } : {}),
         ...(words(n.theirOwnPart, 120) ?? was.theirOwnPart ? { theirOwnPart: (words(n.theirOwnPart, 120) ?? was.theirOwnPart)!.replace(/[.!?]+$/, '') } : {}),
         ...(lead ? { lead } : {}),
-        ...(rhythm(n.cadence) ?? was.cadence ? { cadence: rhythm(n.cadence) ?? was.cadence } : {}),
+        ...(rhythm(n.cadence) ?? was.cadence ? { cadence: rhythm(n.cadence) ?? was.cadence } : contract ? { cadence: 'WEEKLY' as const } : {}),
         ...(DAYS.indexOf(n.day) >= 0 ? { day: DAYS.indexOf(n.day) } : was.day !== undefined ? { day: was.day } : {}),
         ...(aDay(n.startsOn) ?? was.startsOn ? { startsOn: aDay(n.startsOn) ?? was.startsOn } : {}),
         ...(theDays(n.workingDays).length ? { workingDays: theDays(n.workingDays) } : was.workingDays ? { workingDays: was.workingDays } : {}),
@@ -761,7 +788,7 @@ export function theModelsTurn(raw: any, s: TheSetupSoFar, roster: OnTheRosterFor
         add: (Array.isArray(c.addPeople) ? thePeople(c.addPeople, already, namedAgain) : was?.add ?? []).filter((p) => !handTo || (handTo.email ? p.email !== handTo.email : p.name.toLowerCase() !== handTo.name.toLowerCase())),
         ...(handTo ? { handTo } : was?.handTo ? { handTo: was.handTo } : {}),
         ...((c.resume === true || was?.resume) && it.onHold ? { resume: true } : {}),
-        ...((c.confirm === true || was?.confirm) && it.waitsForHer ? { confirm: true } : {}),
+        ...((c.confirm === true || was?.confirm) && it.waitsForHer ? { confirm: true, ...(it.people.some((p) => !p.isHer) ? {} : { nobodyInItYet: true }) } : {}),
         ...((c.close === true || was?.close) && (it.waitsForHer || it.waitsForAnAdmin) ? { close: true } : {}),
         /* A day of the week only for a check-in that meets weekly or every two weeks: a monthly one's day is a date, and a daily one has none. */
         ...(DAYS.indexOf(c.day) >= 0 && DAYS.indexOf(c.day) !== it.day && ['WEEKLY', 'FORTNIGHTLY'].includes(String(rhythm(c.cadence) ?? it.cadence)) ? { day: { to: DAYS.indexOf(c.day), from: it.day ?? null, rhythm: it.cadence } } : was?.day ? { day: was.day } : {}),
@@ -952,27 +979,33 @@ function aNewOneSaidBack(n: ANewCheckIn, first: boolean): string {
   return [
     /* Its name is said when it has one, hers or the one read from her words: a name made from what it asks for would say the same thing twice (channels run 1, 11 December). */
     /* What it asks, in plain words, where the reading gave it; never the name said again as what it asks for (R13-2: "Friday spending reports ... asks for updates on spending reports"). */
-    n.asks?.trim()
+    n.asks?.trim() && n.people.length
       ? `${opening} ${(n.name ?? '').trim() ? `It is called "${theNameFor(n)}", and it asks` : 'It asks'} ${one ? n.people[0].name.split(/\s+/)[0] : 'each of them'} ${n.asks.trim()}.`
       : `${opening} ${(n.name ?? '').trim() ? `It is called "${theNameFor(n)}", and it asks` : 'It asks'} for updates on ${updatesOn}.`,
     /* What the open will do, never more: a check-in that waits for an admin invites nobody until an admin accepts it (D-161), and one set up
        for somebody else to run invites nobody until they confirm it (D-163). */
-    n.lead
+    !n.people.length
+      ? n.lead
+        ? `${reachedAt([n.lead])} will get it first by email. ${lead} reads it, can change it, adds the people who will work on it and confirms it.`
+        : `Nobody else is in it yet, and you can tell me who to add at any time.${n.waitsForAnAdmin ? ' An admin has to accept this check-in before it starts.' : ''}`
+      : n.lead
       ? `${reachedAt(n.people)} will be in it. ${reachedAt([n.lead])} will get it first by email. ${lead} reads it, can change it, and confirms it, and nobody is invited until ${lead} does. Then ${invitedBy(later)}.`
       : n.waitsForAnAdmin
         ? `${reachedAt(n.people)} will be in it. An admin has to accept this check-in before anybody is invited, and then ${invitedBy(later)}.`
         : `${reachedAt(n.people)} will be in it, and ${invitedBy(n.people)}.`,
     /* Her own part, said to her and kept hers (D-08-R1-02): "You, Kito and Wambui each answer." */
+    ...(n.questions?.length ? [`${lead ? `Once ${lead} says yes to it, everybody` : 'Everybody'} in it is asked ${saidAsAList(n.questions.map((q) => `"${q}"`))} in those words.`] : []),
+    ...(n.contract ? [theContractSaidBack(n.contract)] : []),
     ...(n.takesPart ? [n.people.length ? `${saidAsAList(['You', ...n.people.map((p) => p.name.split(/\s+/)[0])])} each answer.` : 'You answer in it yourself.'] : []),
     /* The part she keeps, said back so her yes agrees to it, and nobody else is asked about it (D-08-R1-02). */
     ...(n.theirOwnPart ? [`You handle ${n.theirOwnPart} yourself, so nobody else in it is asked about that.`] : []),
     /* The brief is the same for everybody, and each person's own target is told to them alone (D-341M, D-251M): never everybody's shares. */
-    `${one ? 'They' : 'Each of them'} will read what it is for in these words, "${theBriefOf(n)}"${!one && n.targets?.some((t) => t.whose && t.whose !== 'team' && t.whose !== 'each' && t.whose !== 'mine') ? ', and each of them will read their own target.' : ''}`,
-    `They will check in ${howOftenAndWhen(n)}${n.startsOn ? `, starting on ${aDateSaid(n.startsOn)}` : ''}${n.endsOn ? `, and it ${n.endsOnByDefault && n.cadence !== 'ONE_TIME' ? `runs until ${aDateSaid(n.endsOn)} ${n.endsOn.slice(0, 4)}` : `closes on ${aDateSaid(n.endsOn)}`}` : ''}.${n.endsOnByDefault ? ' Tell me if you want it to end on another day.' : ''}`,
+    `${one ? 'They' : n.people.length ? 'Each of them' : 'Everybody in it'} will read what it is for in these words, "${theBriefOf(n)}"${!one && n.targets?.some((t) => t.whose && t.whose !== 'team' && t.whose !== 'each' && t.whose !== 'mine') ? ', and each of them will read their own target.' : ''}`,
+    `${n.people.length ? 'They' : n.lead ? 'Everybody in it' : 'You'} will check in ${howOftenAndWhen(n)}${n.startsOn ? `, starting on ${aDateSaid(n.startsOn)}` : ''}${n.endsOn ? `, and it ${n.endsOnByDefault && n.cadence !== 'ONE_TIME' ? `runs until ${aDateSaid(n.endsOn)} ${n.endsOn.slice(0, 4)}` : `closes on ${aDateSaid(n.endsOn)}`}` : ''}.${n.endsOnByDefault ? ' Tell me if you want it to end on another day.' : ''}`,
     ...(theTimeSheAskedFor(n) ? [theTimeSheAskedFor(n)] : []),
     ...(n.targets?.length ? [`The board will track ${n.targets.length === 1 ? 'this target' : 'these targets'}. ${n.targets.map(aTargetSaid).join(' ')}`] : []),
     /* Which board it gets, in the set-up page's own sentence (entry/what-setup-knows.ts theBoardSaidBack). */
-    ...(theBoardSaidBack(n.kindOfWork, (n as any).scenario) ? [theBoardSaidBack(n.kindOfWork, (n as any).scenario)] : []),
+    ...[theBoardSaidBack(n.itsType?.boardFor ?? n.kindOfWork, n.scenario)].filter(Boolean),
     ...(n.chasing ? [theChasingSaid(n.chasing)] : []),
   ].join(' ');
 }
@@ -1041,7 +1074,7 @@ function aChangeSaidBack(c: AChange): string {
   if (c.resume) out.push(`I will start "${c.label}" again, as it was, and the people in it will be asked at its next check-in.`);
   if (c.close) return `I will close "${c.label}". Nobody in it has been invited, so nobody is told anything.`;
   if (c.chasing) out.push(theChasingSaid(c.chasing, c.label));
-  if (c.confirm) out.push(`You confirm "${c.label}" as it is, so I will start it now and send the people in it their invitations.`);
+  if (c.confirm) out.push(`You confirm "${c.label}" as it is, so I will start it now${c.nobodyInItYet ? '' : ' and send the people in it their invitations'}.`);
   if (c.brief) out.push(`In "${c.label}", the people in it will read what it is for in these words, "${c.brief}"`);
   if (c.cadence || c.workingDays) out.push(`In "${c.label}", people will check in ${howOftenSaid({ cadence: c.cadence ?? (c.workingDays?.rhythm as TheRhythm), ...(c.workingDays ? { workingDays: c.workingDays.days } : {}) })}.`);
   if (c.startsOn) out.push(`"${c.label}" will start on ${aDateSaid(c.startsOn)}.`);
@@ -1146,6 +1179,20 @@ export async function aSayBackWaitingFor(prisma: any, organizationId: string, wh
 }
 
 /**
+ * SOMETHING OF ASK'S WAITS FOR THEIR ANSWER: THE ONE READER (the Busara run, B3.1 and B3.4). A say-back waiting for a yes (aSayBackWaitingFor), or
+ * else a question about a check-in they are setting up. Subira was asked "Which days are your session days?" and, in the same message, her weekly
+ * check-in opened with its own question, because only a say-back counted as waiting; her next words went into the check-in. `aside` is a
+ * set-up set aside: it can still be taken up, but it holds nothing else back.
+ */
+export async function whatWaitsForTheirAnswer(prisma: any, organizationId: string, who: string): Promise<{ id: string; line: string; setUp?: string; said?: string; aside?: boolean } | null> {
+  const sayBack = await aSayBackWaitingFor(prisma, organizationId, who);
+  if (sayBack) return sayBack;
+  const setUp: any = await theSetUpWaitingOn(prisma, organizationId, who);
+  if (!setUp?.summary) return null;
+  return { id: String(setUp.id), line: `Groundwork last said this to you about a check-in you are setting up, and waits for your answer: ${String(setUp.summary)}`, said: String(setUp.summary), aside: setUp.state !== 'PARKED' };
+}
+
+/**
  * THE SAY-BACK WHOSE YES AND NO ARE DRAWN AGAIN WHEREVER THEIR ASK IS READ (D-16-R8-03; 20-day run, retest 10, D-07-R10-07). Only the role
  * interview's was served, so Thandiwe's say-back of who must agree came back in the side panel without its buttons. It is the role interview
  * at its say-back, or else the say-back this one reader says waits (aSayBackWaitingFor) where it is a request said back for a yes. A set-up
@@ -1210,7 +1257,7 @@ export function saidBack(s: TheSetupSoFar, runs: Pick<WhatSheRuns, 'herNumberIsM
   if (s.myPhone) parts.push(`I will keep ${aNumberAsItReads(s.myPhone)} as your own WhatsApp number, so your check-ins reach you there as well as by email.`);
   else if (runs.herNumberIsMissing && s.newOnes.length) parts.push('Your own WhatsApp number is not on record, so your check-ins will reach you by email. Tell me your number if you want them on WhatsApp as well.');
   /* "I will give you the other three tomorrow" (channels week 1, run 3): the say-back is the product's words, so it says once that more can come. */
-  if (s.newOnes.length) parts.push('You can tell me more people to add at any time.');
+  if (s.newOnes.some((n) => n.people.length)) parts.push('You can tell me more people to add at any time.');
   if (s.alreadySo) parts.push(s.alreadySo);
   if (s.cannotDo) parts.push(s.cannotDo);
   const ask = s.myPhone || s.newOnes.length + s.changes.length + (s.invite?.length ? 1 : 0) > 1 ? 'Shall I do all of this?' : s.newOnes.length ? 'Shall I open it?' : 'Shall I make this change?';

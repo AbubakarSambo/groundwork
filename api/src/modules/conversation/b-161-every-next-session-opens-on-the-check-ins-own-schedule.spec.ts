@@ -86,6 +86,18 @@ describe('B-161: a weekly check-in set to every Monday, in Nairobi', () => {
     expect(await c.finishes('brian', 1, at('2026-10-13T13:02:41Z'))).toEqual(monday19);
   });
 
+  it('a lead who answers alone has next week too, and the lead of a team, who checks in when she chooses, has nothing scheduled', async () => {
+    const lead = (others: any[]) => ({ managingOnly: false, partyType: 'INITIATOR', ground: { participants: others } });
+    const alone = weekly();
+    alone.prisma.groundParticipant.findUnique.mockResolvedValue(lead([]));
+    alone.opened('jabari', 1, monday12);
+    expect(await alone.finishes('jabari', 1, at('2026-10-12T07:32:00Z'))).toEqual(monday19);
+    const withATeam = weekly();
+    withATeam.prisma.groundParticipant.findUnique.mockResolvedValue(lead([{ partyType: 'PARTICIPANT', managingOnly: false }]));
+    withATeam.opened('jabari', 1, monday12);
+    expect(await withATeam.finishes('jabari', 1, at('2026-10-12T07:32:00Z'))).toBeUndefined();
+  });
+
   it('someone answering on the day gets the start of next Monday, not the minute they finished', async () => {
     const c = weekly();
     c.opened('wairimu', 1, monday12);

@@ -1,5 +1,6 @@
 import { theSessionANewcomerStartsIn } from './the-session-a-person-is-on';
 import { whatEachPersonSent } from '../board/did-they-say-anything';
+import { WHO_ELSE_ANSWERS, checksInOnlyWhenTheyChoose, owesThisSession } from './the-lead-checks-in-when-they-choose';
 import { inTheTeamsNumbering } from '../board/which-round-is-open';
 import { theCheckInsStillToOpenMoveToTheDay, whenTheirFirstSessionOpens } from './the-session-for-a-day';
 import * as theSessions from './the-session-for-a-day';
@@ -147,7 +148,8 @@ import {
 import { aNameOutOfAnAddress } from '../users/a-name-out-of-an-address';
 import { theLeadsWordsAbout } from './the-leads-words-about-someone';
 import { timelineDaysForAChosenEnd } from './session-count';
-import { adminsThisOrg, askedToApproveIt, readsAsAnAdmin, readsTheLeadsPeopleNotes, maySee, groundsAViewerMayList, WHAT_AN_ADMIN_NEEDS_TO_BE_GIVEN_ACCESS, NOT_SHARED_YET } from './who-may-read-this-check-in';
+import { adminsThisOrg, askedToApproveIt, readsAsAnAdmin, readsTheLeadsPeopleNotes, maySee, readsByTheirDuty, groundsAViewerMayList, WHAT_AN_ADMIN_NEEDS_TO_BE_GIVEN_ACCESS, NOT_SHARED_YET } from './who-may-read-this-check-in';
+import { readsTheOrganisationByDuty } from '../suites/who-holds-each-duty';
 import { EVALUATION_SCENARIOS, isEvaluationCheckIn } from '../reports/is-this-an-evaluation-check-in';
 import { whoMayConfirmSetup, confirmedByAnAdminSentence, briefChangedByAnAdminSentence, ONLY_THE_LEAD_CONFIRMS_SETUP, onlyTheLeadConfirmsSetup, isTheLeadsOwnToSetUp, type CheckInForSetupConfirm, type SetupConfirmDecision } from './who-may-confirm-setup';
 import { inviteExpiryFrom } from '../participants/how-long-an-invite-lasts';
@@ -167,7 +169,7 @@ import { theContextReadsEachTargetOnce, eachTargetOnceOnTheContextTab } from './
 import { thePlanAsAgreed } from './the-plan-as-agreed';
 import { theReleaseOneSalesBoardIsOn } from '../board/release-one-sales-board';
 import { theRelease2CollectionsIsOn } from './release-2-collections';
-import { aKindTheSwitchboardNeeds, TYPES_A_SCENARIO_OFFERS, CHECK_IN_TYPE_LABEL, oneOfTheTypes } from '../board/the-switchboard';
+import { aKindTheSwitchboardNeeds, TYPES_A_SCENARIO_OFFERS, CHECK_IN_TYPE_LABEL, oneOfTheTypes, theScenarioTakes, theTypeOnRecord, theTypeOfAKind, type ACheckInType } from '../board/the-switchboard';
 import { theirAddressWaits, theInvitationsWaitFor } from './invitations-wait-for-their-address';
 import { theNumberOnRecord } from '../whatsapp/one-number-for-a-person';
 import { OnEvent } from '@nestjs/event-emitter';
@@ -480,6 +482,9 @@ function theReadingMustLeaveIt(setBy: string | null | undefined): boolean {
   return !!setBy && setBy !== 'read';
 }
 
+/** Whether a check-in waiting for an admin was set up for a lead to confirm first (kept by createForLead in its log). */
+const leadConfirmsNext = (log: unknown): boolean => (log as any)?.leadConfirmsNext === true;
+
 @Injectable()
 export class GroundsService {
   private readonly logger = new Logger(GroundsService.name);
@@ -762,8 +767,9 @@ export class GroundsService {
     return composeTheTelling(this.prisma, this.anthropic as any, groundId, brief, ceilingMs);
   }
 
-  /** `theKindWasAgreed`: the kind was said back to the person setting it up and they said yes to it, so it is kept as their choice and a later read leaves it (D-03-R4-01). */
-  async create(organizationId: string, initiatorId: string, dto: CreateGroundDto, how: { theKindWasAgreed?: boolean } = {}) {
+  /** `theKindWasAgreed`: the kind was said back to the person setting it up and they said yes to it, so it is kept as their choice and a later read leaves it (D-03-R4-01).
+      `theTypeAgreed`: the type said back the same way, kept as confirmed, as confirmTheType keeps it. */
+  async create(organizationId: string, initiatorId: string, dto: CreateGroundDto, how: { theKindWasAgreed?: boolean; theTypeAgreed?: ACheckInType } = {}) {
     /* Collect what's owed only where the organisation's Release 2 switch is on; refused before anything is spent (release-2-collections.ts). */
     await this.aNewCheckInMayBeThisSituation(organizationId, dto.scenario);
     /* The kind of work the setup read with the situation, kept where it is one of the kinds and this organisation may have it. It is
@@ -818,6 +824,7 @@ export class GroundsService {
         label: aLabelTheyCanTellApart(dto.label, labelsAlreadyHere),
         scenario: dto.scenario,
         ...(kindOfWork ? { kindOfWork, kindOfWorkSetBy: how.theKindWasAgreed ? 'lead' : 'read' } : {}),
+        ...(how.theTypeAgreed ? { checkInType: how.theTypeAgreed, checkInTypeConfirmedAt: new Date() } : {}),
         // Immutable after this point. Omitting it takes the family default so a
         // sensing-family ground is never accidentally created shared.
         mode: theModeAtTheSave(dto as any),
@@ -946,7 +953,7 @@ export class GroundsService {
     return theKindRead && ((await aKindMayBeGiven(this.prisma, theKindRead, null, organizationId)) || (await aKindTheSwitchboardNeeds(this.prisma, theKindRead, organizationId))) ? theKindRead : null;
   }
 
-  async createForLead(organizationId: string, adminUserId: string, dto: CreateGroundForLeadDto, how: { theLeadConfirmsFirst?: boolean; theKindWasAgreed?: boolean } = {}) {
+  async createForLead(organizationId: string, adminUserId: string, dto: CreateGroundForLeadDto, how: { theLeadConfirmsFirst?: boolean; theKindWasAgreed?: boolean; theTypeAgreed?: ACheckInType } = {}) {
     await this.aNewCheckInMayBeThisSituation(organizationId, dto.scenario);
     /* The kind the set-up by talking read with its say-back is kept at the save, as on the other save path, so the board fits from the first moment (D-359M). */
     const kindOfWork = await this.theKindReadAtTheSetUp(organizationId, (dto as any).kindOfWork);
@@ -980,6 +987,7 @@ export class GroundsService {
           label: dto.label,
           scenario: dto.scenario,
           ...(kindOfWork ? { kindOfWork, kindOfWorkSetBy: how.theKindWasAgreed ? 'lead' : 'read' } : {}),
+        ...(how.theTypeAgreed ? { checkInType: how.theTypeAgreed, checkInTypeConfirmedAt: new Date() } : {}),
         // Immutable after this point. Omitting it takes the family default so a
         // sensing-family ground is never accidentally created shared.
         mode: theModeAtTheSave(dto as any),
@@ -1003,6 +1011,8 @@ export class GroundsService {
           /* Asked to let the lead read it first ("let Brian review and confirm it before it begins"), it waits for them (confirmLead), and
              nobody in it is invited until they confirm (addParticipant holds them; 20-day run day 02, D-163). */
           status: answer.waits ? GroundStatus.AWAITING_APPROVAL : how.theLeadConfirmsFirst ? GroundStatus.AWAITING_LEAD : GroundStatus.OPEN,
+          /* While it waits for an admin, that its lead still confirms it afterwards is kept in its log, and approve reads it. */
+          ...(answer.waits && how.theLeadConfirmsFirst ? { groundAuditLog: { timeline: [], contextNotes: [], leadConfirmsNext: true } } : {}),
           brief: dto.brief ?? null,
           joinToken: crypto.randomBytes(24).toString('hex'),
           freeParticipantCap: howManyTheFreePlanCovers(dto.scenario, DEFAULT_FREE_MEMBER_LIMIT),
@@ -1065,7 +1075,7 @@ export class GroundsService {
   /**
    * WHOEVER SET IT UP IS TOLD WHEN ITS LEAD CONFIRMS IT (20-day run day 02, D-253M). Halima set up D2T Kano trucks and payments for Bashir,
    * and nothing told her when he confirmed it, so her Ask could only guess. She is told by the mail an approval already sends her
-   * (sendGroundApproved), naming the lead and who is invited now.
+   * (sendTheLeadConfirmedIt), naming the lead and who is invited now.
    */
   private async tellWhoSetItUpTheLeadConfirmed(ground: { id: string; label: string | null; initiatorId: string; createdByUserId: string | null }): Promise<void> {
     if (!ground.createdByUserId || ground.createdByUserId === ground.initiatorId) return;
@@ -1078,7 +1088,7 @@ export class GroundsService {
     const leadName = lead?.firstName?.trim() || 'The person you named to run it';
     const names = (invited ?? []).map((p: any) => p.user?.firstName?.trim() || String(p.nameGiven ?? '').trim().split(/\s+/)[0] || String(p.email ?? '').split('@')[0]).filter(Boolean);
     const url = `${this.config.get<string>('resend.frontendUrl') ?? ''}/grounds/${ground.id}`;
-    await this.email.sendGroundApproved(setter.email, setter.firstName ?? 'there', ground.label ?? 'the check-in', url, names.length, { lead: leadName, invited: names });
+    await this.email.sendTheLeadConfirmedIt(setter.email, setter.firstName ?? 'there', ground.label ?? 'the check-in', url, { lead: leadName, invited: names });
   }
 
   /** The lead reviews the admin's setup, optionally edits it, and confirms -
@@ -1393,7 +1403,7 @@ export class GroundsService {
     /* Who sees which check-ins is the one rule's business (who-may-read-this-check-in.ts); this is
        that rule as a query. Admins see the organisation's; everybody else what they run, set up or
        take part in; a LEAD also what the leads of their department run. */
-    const viewer = { role: userRole, organizationId };
+    const viewer = { role: userRole, organizationId, readsByDuty: await readsTheOrganisationByDuty(this.prisma, userId, organizationId) };
     const leadsOfMine = userId && userRole === 'LEAD' ? await this.leadsOfTheDepartment(userId, organizationId) : [];
     const orgGroundWhere = groundsAViewerMayList(userId, viewer, organizationId, leadsOfMine) as any;
 
@@ -1448,7 +1458,7 @@ export class GroundsService {
     const departmentOfTheLead = new Map<string, string | null>();
     if (userRole === 'LEAD') for (const id of new Set(listedByTheQuery.map((g) => g.initiatorId).filter(Boolean) as string[])) departmentOfTheLead.set(id, await this.departmentOf(id, organizationId));
     const orgGrounds = userId
-      ? listedByTheQuery.filter((g) => maySee(userId, { role: userRole, organizationId, email: userEmail, department: viewerDepartment, userId } as any, { ...(g as any), leadDepartment: g.initiatorId ? departmentOfTheLead.get(g.initiatorId) ?? null : null }))
+      ? listedByTheQuery.filter((g) => maySee(userId, { ...viewer, email: userEmail, department: viewerDepartment, userId } as any, { ...(g as any), leadDepartment: g.initiatorId ? departmentOfTheLead.get(g.initiatorId) ?? null : null }))
       : listedByTheQuery;
 
     // Also include grounds from other orgs where this user is a participant.
@@ -1574,7 +1584,7 @@ export class GroundsService {
       const mine = userId ? (g.participants ?? []).find((p: any) => p.userId === userId) : null;
       const runsIt = !!userId && (g.initiatorId === userId || theyRunThisCheckIn({ userId, role: userRole, organizationId } as any, g));
       const round = g.reportRounds[0];
-      const filled = await thePictureFilledFor(this.prisma, g.id, round, { participantId: mine?.id ?? null, runsIt, outside: !mine && !runsIt }, round.takenAt);
+      const filled = await thePictureFilledFor(this.prisma, g.id, round, { participantId: mine?.id ?? null, runsIt, outside: !mine && !runsIt, byDuty: readsByTheirDuty(viewer, g) }, round.takenAt);
       return [g.id, (filled?.sharedPicture as string | null) ?? null] as [string, string | null];
     })));
     return [...orgGrounds, ...participantGrounds]
@@ -2540,6 +2550,8 @@ export class GroundsService {
     const leadParticipantRaw = (ground.participants ?? []).find((p: any) => p.partyType === 'INITIATOR') as any;
     const leadFirstName = theFirstNameOfAParticipant(leadParticipantRaw);
     const leadAnswersToo = !!leadParticipantRaw?.userId && !leadParticipantRaw?.managingOnly;
+    /* Whether the check-in's own days hold for the lead, who is the only person answering (the-lead-checks-in-when-they-choose.ts). */
+    const leadAnswersAlone = owesThisSession(leadParticipantRaw, ground.participants as any[]);
     /**
      * WHETHER A TEAM REPORT COMES FROM THIS AT ALL - A BOOLEAN, NOT A COUNT (U.8 fifth review).
      *
@@ -2862,7 +2874,7 @@ export class GroundsService {
     if (rest.report) {
       const reader = (ground.participants ?? []).find((p: any) => !!requestingUserId && p.userId === requestingUserId) as any;
       const runsIt = viewerIsInitiator || viewerRunsIt;
-      rest.report = await thePictureFilledFor(this.prisma, (ground as any).id, rest.report, { participantId: reader?.id ?? null, runsIt, outside: !reader && !runsIt });
+      rest.report = await thePictureFilledFor(this.prisma, (ground as any).id, rest.report, { participantId: reader?.id ?? null, runsIt, outside: !reader && !runsIt, byDuty: !!mayRead?.byDuty });
     }
     // THE BROADCAST JOIN TOKEN IS THE INITIATOR'S TO GIVE OUT, NOBODY ELSE'S.
     //
@@ -3014,10 +3026,14 @@ export class GroundsService {
           .map((c: any) => ({ ...c, inTheTeams: teams.get(c.id) ?? null }));
       })(),
       participants: participantsWithCheckIns,
+      /* Whether this reader is outside it and reads it by their duty (readsByTheirDuty), so the page offers its board. */
+      readsByDuty: !!mayRead?.byDuty,
       /** The lead's first name alone, to anyone in the check-in - see the note on `leadFirstName` above. */
       leadFirstName,
       /** Whether the lead is also a party who answers a check-in, not only someone who manages it. */
       leadAnswersToo,
+      /** Whether the lead is the only person who answers it, so it opens for them on its own days. */
+      leadAnswersAlone,
       /** Whether more than one party answers this check-in - a yes/no, not a count. See the note above. */
       aTeamReportComes,
       /** Whether this round already has two people counted in it - a yes/no. See the note above. */
@@ -5867,7 +5883,7 @@ export class GroundsService {
     const g = await this.prisma.ground.findUnique({
       where: { id: groundId },
       select: {
-        label: true, brief: true, endState: true, resolutionState: true, kindOfWorkSetBy: true, kindOfWork: true, organizationId: true,
+        label: true, brief: true, endState: true, resolutionState: true, kindOfWorkSetBy: true, kindOfWork: true, organizationId: true, checkInType: true, checkInTypeConfirmedAt: true,
         /* The check-in's purpose (what it is for), never the people's job titles (Hafsah, 21 November 2026; theSetupWords). */
         scenario: true,
         /* Who is in it by where they come from, so the kind is chosen by fit (Hafsah, 17 December 2026); its targets are read below. */
@@ -5878,7 +5894,8 @@ export class GroundsService {
     if (g) (g as any).objectives = await theTargetsNow(this.prisma, { groundId }, { select: { name: true, target: true, unit: true, dueOn: true, ownerParticipantId: true } });
     /* A check-in that already has a kind keeps it, offered or not (docs/deploy.md, "Hidden at release"); one with none is always read. */
     const hasOne = g ? oneOfTheKinds(g.kindOfWork) : null;
-    if (!g || (hasOne && theReadingMustLeaveIt(g.kindOfWorkSetBy))) return null;
+    /* And one whose type was confirmed has its board from that, so no read moves it. */
+    if (!g || (hasOne && theReadingMustLeaveIt(g.kindOfWorkSetBy)) || theTypeOnRecord(g).confirmed) return null;
     /* A new hire's, an evaluation's and an agreement's check-ins have boards of their own, drawn for what they are for, never by a kind. */
     if (!hasOne && hasABoardOfItsOwn((g as any).scenario)) return null;
     /*
@@ -5910,7 +5927,8 @@ export class GroundsService {
     const reading = await readTheSituationAndTheKind(this.anthropic, words, undefined, hasOne ?? (g.kindOfWorkSetBy === 'read' ? THE_SITUATIONS_OWN_BOARD : null), whatEachIs.map((i) => i.is));
     /* No answer is a read that did not come back, never a read that leaves it: readTheKindOfWork tries it again (D-03-R4-01). */
     if (!reading) throw new Error('The read of its board did not come back');
-    const read = reading.kind ?? null;
+    /* Read as the same situation, it keeps only a kind that situation takes, as at the set-up (theKindItMayKeep). */
+    const read = reading.kind && (reading.scenario !== (g as any).scenario || theScenarioTakes(reading.scenario, theTypeOfAKind(reading.kind))) ? reading.kind : null;
     /*
      * A SALES CHECK-IN KEEPS THE SALES KIND IT HOLDS (Release 1). "sales team" came in beside "sales org"; a check-in read as a
      * sales org before keeps that, and one read as a sales team keeps that, when a later read of its words says the other. Only
@@ -5959,11 +5977,13 @@ export class GroundsService {
 
   /** True where the check-in still has no kind after the read and is drawn by its kind (not a new hire's, an evaluation's or an agreement's). */
   async aKindByFitWhereItHasNone(groundId: string): Promise<boolean> {
-    const before = async () => (await this.prisma.ground.findUnique({ where: { id: groundId }, select: { kindOfWork: true, kindOfWorkSetBy: true, scenario: true } })) as any;
+    const before = async () => (await this.prisma.ground.findUnique({ where: { id: groundId }, select: { kindOfWork: true, kindOfWorkSetBy: true, scenario: true, checkInType: true, checkInTypeConfirmedAt: true } })) as any;
     const g = await before();
     /* Read already, with the situation's own board as the fit, is chosen (kindOfWorkSetBy 'read' and no kind), where that situation still has
        an own board to give: a delivery situation's was the generic targets board, so one stored that way is read for its kind (fix plan 9, L3). */
-    const chosen = (x: any) => !!x && (!!oneOfTheKinds(x.kindOfWork) || (x.kindOfWorkSetBy === 'read' && itsOwnBoardMayBeGiven(x.scenario)) || hasABoardOfItsOwn(x.scenario));
+    /* And one whose type was confirmed has its board from that type (theTypeOnRecord), which the read leaves alone. Asked only for a kind here, an
+       invoices check-in with its type agreed at set-up read "Groundwork is choosing the board" on every open, for good (the Busara run, B4.2). */
+    const chosen = (x: any) => !!x && (theTypeOnRecord(x).confirmed || !!oneOfTheKinds(x.kindOfWork) || (x.kindOfWorkSetBy === 'read' && itsOwnBoardMayBeGiven(x.scenario)) || hasABoardOfItsOwn(x.scenario));
     if (!g || chosen(g)) return false;
     await this.readTheKindOfWork(groundId);
     return !chosen(await before());
@@ -6043,8 +6063,8 @@ export class GroundsService {
   }
 
   /**
-   * THE LEAD CONFIRMS THE TYPE (Release 2, the switchboard foundation; board/the-switchboard.ts). Written only here, only by the
-   * lead (or an admin once the lead has left, as every setting), only where the organisation's Release 2 switch is on, and only a
+   * THE LEAD CONFIRMS THE TYPE (Release 2, the switchboard foundation; board/the-switchboard.ts). Written here, and at the save where
+   * it was said back and agreed (create), only by the lead (or an admin once the lead has left, as every setting), only where the organisation's Release 2 switch is on, and only a
    * type this check-in's scenario offers. Nothing else writes it, so no existing check-in's type is ever rewritten. Refusals are
    * full sentences, and nothing is written with one.
    */
@@ -7195,7 +7215,7 @@ export class GroundsService {
             select: { sessionNumber: true },
           });
           await tx.checkIn.create({
-            data: { groundId, participantId: p.id, sessionNumber: (last?.sessionNumber ?? 0) + 1, status: CheckInStatus.NOT_STARTED, isFinal: true, ...(p.partyType === PartyType.INITIATOR ? { optional: true } : {}) },
+            data: { groundId, participantId: p.id, sessionNumber: (last?.sessionNumber ?? 0) + 1, status: CheckInStatus.NOT_STARTED, isFinal: true, ...(checksInOnlyWhenTheyChoose(p, ground.participants) ? { optional: true } : {}) },
           });
         }
         flagged += 1;
@@ -7327,16 +7347,16 @@ export class GroundsService {
   private async assertMaySeeGround(groundId: string, userId: string) {
     const ground = await this.prisma.ground.findUnique({
       where: { id: groundId },
-      select: { organizationId: true, initiatorId: true, scenario: true, createdByUserId: true, status: true, approvedById: true, report: { select: { releasedAt: true } }, participants: { select: { userId: true, email: true } } },
+      select: { organizationId: true, mode: true, initiatorId: true, scenario: true, createdByUserId: true, status: true, approvedById: true, report: { select: { releasedAt: true } }, participants: { select: { userId: true, email: true } } },
     });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     const user = await this.prisma.user.findUnique({
       where: { id: userId }, select: { role: true, organizationId: true, email: true },
     });
-    const viewer = { ...user, department: user?.role === 'LEAD' ? await this.departmentOf(userId, ground.organizationId) : null };
+    const viewer = { ...user, department: user?.role === 'LEAD' ? await this.departmentOf(userId, ground.organizationId) : null, readsByDuty: await readsTheOrganisationByDuty(this.prisma, userId, ground.organizationId) };
     const leadDepartment = user?.role === 'LEAD' && ground.initiatorId ? await this.departmentOf(ground.initiatorId, ground.organizationId) : null;
     if (!maySee(userId, { ...viewer, userId }, { ...ground, leadDepartment })) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
-    return { ...ground, viewerRole: user?.role ?? null };
+    return { ...ground, viewerRole: user?.role ?? null, byDuty: readsByTheirDuty(viewer, ground) };
   }
 
   /** A user's department is on the Person linked to them, when there is one. Null for most of a roster, and that is normal. */
@@ -7720,12 +7740,10 @@ export class GroundsService {
 
     // Parse existing audit log - migrate legacy array format to structured object.
     const rawLog = ground.groundAuditLog;
+    /* Everything else the log holds is kept as it is, such as a target's changes, and that its lead is to confirm it. */
     const auditData: { timeline: object[]; contextNotes: string[]; briefChangedBy?: { userId: string; at: string; byAnAdminSentence?: string } } =
       rawLog && !Array.isArray(rawLog) && typeof rawLog === 'object'
-        ? {
-            timeline: (rawLog as any).timeline ?? [], contextNotes: (rawLog as any).contextNotes ?? [],
-            ...((rawLog as any).briefChangedBy ? { briefChangedBy: (rawLog as any).briefChangedBy } : {}),
-          }
+        ? { ...(rawLog as any), timeline: (rawLog as any).timeline ?? [], contextNotes: (rawLog as any).contextNotes ?? [] }
         : { timeline: Array.isArray(rawLog) ? (rawLog as object[]) : [], contextNotes: [] };
 
     /*
@@ -8026,7 +8044,7 @@ export class GroundsService {
     await this.refuseAnEvaluationTheAdminWasNotGivenAccessTo(groundId, organizationId, adminUserId);
     const ground = await this.prisma.ground.findFirst({
       where: { id: groundId, organizationId },
-      select: { id: true, status: true, label: true, initiatorId: true, createdByUserId: true, organizationId: true },
+      select: { id: true, status: true, label: true, initiatorId: true, createdByUserId: true, organizationId: true, groundAuditLog: true, initiator: { select: { firstName: true } } },
     });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     if (ground.status !== GroundStatus.AWAITING_APPROVAL) {
@@ -8034,9 +8052,11 @@ export class GroundsService {
       return { id: ground.id, status: ground.status, alreadyDecided: true };
     }
 
+    /* Set up for a lead who confirms it first, it waits for them next, as whoever set it up was told, and confirmLead sends the invitations. */
+    const status = leadConfirmsNext(ground.groundAuditLog) ? GroundStatus.AWAITING_LEAD : GroundStatus.OPEN;
     const updated = await this.prisma.ground.update({
       where: { id: groundId },
-      data: { status: GroundStatus.OPEN, approvedById: adminUserId, approvedAt: new Date() },
+      data: { status, approvedById: adminUserId, approvedAt: new Date() },
       select: { id: true, status: true },
     });
     /* Everybody named on it is let in by this approval, so each takes a seat now, or is held with no invitation when there is
@@ -8051,11 +8071,11 @@ export class GroundsService {
       if (placed === 'held for a seat') await this.prisma.groundParticipant.update({ where: { id: p.id }, data: { awaitingSeat: true } });
     }
     /* The people the lead named while it waited are invited now, once each (known issue B5). */
-    const invitedNow = await this.sendTheInvitationsHeldForApproval(groundId, organizationId).catch((err: any) => { this.logger.error(`Held invitations for ground ${groundId} failed: ${err?.message}`); return 0; });
+    const invitedNow = status === GroundStatus.AWAITING_LEAD ? 0 : await this.sendTheInvitationsHeldForApproval(groundId, organizationId).catch((err: any) => { this.logger.error(`Held invitations for ground ${groundId} failed: ${err?.message}`); return 0; });
 
     /* The person who set it up is waiting on this, and nothing else would tell them. A lead somebody else named is told they lead it
        now, with a link they can use (tellTheLeadTheyLeadIt), never "Your check-in is approved" about a check-in they never asked for. */
-    await this.tellTheLeadTheyLeadIt({ ...ground, status: GroundStatus.OPEN });
+    await this.tellTheLeadTheyLeadIt({ ...ground, status });
     const creator = await this.prisma.user.findUnique({
       where: { id: ground.createdByUserId ?? ground.initiatorId },
       select: { email: true, firstName: true },
@@ -8063,7 +8083,7 @@ export class GroundsService {
     const url = `${this.config.get<string>('resend.frontendUrl') ?? ''}/grounds/${ground.id}`;
     if (creator?.email) {
       await this.email
-        .sendGroundApproved(creator.email, creator.firstName ?? 'there', ground.label, url, invitedNow)
+        .sendGroundApproved(creator.email, creator.firstName ?? 'there', ground.label, url, invitedNow, status === GroundStatus.AWAITING_LEAD ? ground.initiator?.firstName?.trim() || 'The person you named to run it' : undefined)
         .catch((err: any) => this.logger.error(`Approval email failed for ground ${ground.id}: ${err.message}`));
     }
     return { ...updated, alreadyDecided: false };
@@ -8308,11 +8328,12 @@ export class GroundsService {
       select: {
         id: true, label: true, scenario: true, createdAt: true, timelineDays: true, cadence: true, cadenceDays: true, cadenceStated: true, timelineStated: true,
         cadenceAnchorDay: true, ...THE_TIME_IT_OPENS, startsAt: true, workingDays: true, endsAt: true, runsUntilEnded: true,
-        initiator: { select: { firstName: true, lastName: true, email: true } },
+        initiator: { select: { firstName: true, lastName: true, email: true } }, groundAuditLog: true,
       },
     });
     return rows.map((g) => ({
       id: g.id,
+      leadConfirmsNext: leadConfirmsNext(g.groundAuditLog),
       label: g.label,
       scenario: g.scenario,
       createdAt: g.createdAt,
@@ -8931,7 +8952,7 @@ export class GroundsService {
     try {
       const ground = await this.prisma.ground.findUnique({
         where: { id: groundId },
-        select: { organizationId: true, status: true, cadence: true, cadenceDays: true, cadenceAnchorDay: true, ...THE_TIME_IT_OPENS, workingDays: true, startsAt: true, createdAt: true, endsAt: true, timelineDays: true },
+        select: { organizationId: true, status: true, cadence: true, cadenceDays: true, cadenceAnchorDay: true, ...THE_TIME_IT_OPENS, workingDays: true, startsAt: true, createdAt: true, endsAt: true, timelineDays: true, participants: WHO_ELSE_ANSWERS },
       });
       zone = (ground?.organizationId ? await theOrganisationsZone(this.prisma as any, ground.organizationId) : null) ?? THE_PRODUCTS_OWN_ZONE;
       if (latest && (latest.status === 'IN_PROGRESS' || latest.status === 'COMPLETED')) {

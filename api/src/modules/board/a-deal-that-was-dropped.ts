@@ -1,4 +1,6 @@
 import { theWordsNameTheDeal } from './a-deals-proof-is-about-that-deal';
+import { isLost, WHY_IT_WAS_LOST } from './the-kind-of-work';
+import type { AStageOnRecord } from './a-deals-stages-are-kept';
 import { cleanText } from '../reports/what-the-record-actually-holds';
 
 /**
@@ -15,6 +17,11 @@ import { cleanText } from '../reports/what-the-record-actually-holds';
  * rep's own words. A deal at the last stage is never dropped, and a later line saying the customer bought, ordered, paid or said
  * yes opens it again. "Wanjiru says she won't buy this month." is not dropped: this month is not never.
  *
+ * WHERE THE READING PUT IT AT LOST, THAT IS THE ANSWER (the Busara demo, B2.4). Neema wrote "We lost the Afya Demo Fund deal. They chose a
+ * cheaper team." and her board kept it at Quoted: the reading had no Lost to give, and the words below did not have hers. The one reading of
+ * what was said now puts a deal at Lost, with the reason, in any words, in a check-in and in Ask alike (the-kind-of-work.ts). The words below
+ * read only the deals whose lines were read before that.
+ *
  * Read from the record only: the deal owner's own lines about the deal, where the record's own note on a line names the customer
  * too ("Still no reply [INFERRED: from Ngong Road Minimart].").
  */
@@ -27,7 +34,7 @@ const NEGATED = /\b(?:not|no|never|won['’]?t|hasn['’]?t|haven['’]?t|didn['
 export interface ADroppedDeal {
   /** The day it was dropped, as YYYY-MM-DD. */
   on: string;
-  /** The owner's line that dropped it, as they said it. */
+  /** The owner's line that dropped it, as they said it. Empty where the reading put it at Lost: the reason, where one was given, is `because`. */
   line: string;
   /** What the line gives as the reason, after "because", or null where it gives none. */
   because: string | null;
@@ -68,16 +75,25 @@ function itDropsThisDeal(raw: string, name: string, about: (s: string) => boolea
  */
 export function theDealWasDropped(
   deal: { name: string; stage?: string | null; ownerParticipantId?: string | null; fields?: Record<string, string> | null },
-  lines: readonly { text: string; participantId?: string | null; createdAt: Date | string; disputedAt?: Date | string | null; anchoredDocumentId?: string | null }[],
-  opts: { lastStage?: string | null; peopleThere?: readonly string[]; saidInTheCheckIn?: { on: string; line: string } | null; otherDeals?: readonly string[] } = {},
+  lines: readonly { id?: string; text: string; participantId?: string | null; createdAt: Date | string; disputedAt?: Date | string | null; anchoredDocumentId?: string | null }[],
+  opts: { stagesKept?: readonly AStageOnRecord[]; lastStage?: string | null; peopleThere?: readonly string[]; saidInTheCheckIn?: { on: string; line: string } | null; otherDeals?: readonly string[] } = {},
 ): ADroppedDeal | null {
+  const read = lines.map((l) => ({ ...l, shown: !!l.anchoredDocumentId }));
+  if (isLost(deal.stage)) {
+    const at = [...(opts.stagesKept ?? [])].reverse().find((s) => isLost(s.stage));
+    const saidIn = read.find((l) => !!at?.from && l.id === at.from);
+    const why = String(deal.fields?.[WHY_IT_WAS_LOST] ?? '').trim().replace(/^because\s+/i, '').replace(/[.!\s]+$/, '')
+      /* It goes on after "because", so a pronoun or an article loses its capital; any other first word may be a name. */
+      .replace(/^(?:They|He|She|It|We|You|The|An?|Their|His|Her|Our|Its|There|This|That)\b/, (w) => w.toLowerCase());
+    return { on: (at?.on ?? new Date(saidIn?.createdAt ?? 0).toISOString()).slice(0, 10), line: '', because: why || null, ...(saidIn?.shown ? { shown: true } : {}) };
+  }
   if (opts.lastStage && String(deal.stage ?? '').trim().toLowerCase() === opts.lastStage.trim().toLowerCase()) return null;
   const about = (raw: string) => theWordsNameTheDeal(raw, deal)
     || (opts.peopleThere ?? []).some((p) => theWordsNameTheDeal(raw, { name: '', fields: { Contact: p } }));
-  const theirs = lines
+  const theirs = read
     .filter((l) => !l.disputedAt && (!deal.ownerParticipantId || l.participantId === deal.ownerParticipantId))
     .filter((l) => about(String(l.text ?? '')))
-    .map((l) => ({ raw: String(l.text ?? ''), text: cleanText(String(l.text ?? '')), at: new Date(l.createdAt), shown: !!l.anchoredDocumentId }))
+    .map((l) => ({ raw: String(l.text ?? ''), text: cleanText(String(l.text ?? '')), at: new Date(l.createdAt), shown: l.shown }))
     .filter((l) => !Number.isNaN(l.at.getTime()))
     .sort((a, b) => a.at.getTime() - b.at.getTime());
   let dropped: { line: string; at: Date; shown: boolean } | null = null;
@@ -140,7 +156,7 @@ export interface ALostDeal {
 /** The reason in the rep's own words, or null where the line gives none. */
 export function theReasonTheyGave(d: ADroppedDeal): string | null {
   if (d.because) return ended(cap(d.because));
-  if (ONLY_SAID_NO.test(d.line)) return null;
+  if (!d.line.trim() || ONLY_SAID_NO.test(d.line)) return null;
   return ended(d.line);
 }
 

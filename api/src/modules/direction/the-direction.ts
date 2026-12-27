@@ -113,6 +113,48 @@ export function theDirectionAsRead(d: ADirectionVersion, opts: { live?: ALiveGoa
   };
 }
 
+/**
+ * A DIRECTION SAID IN WORDS OR IN A DOCUMENT, READ BY THE MODEL INTO WHAT THE DIRECTION HOLDS (code-side words, no stored prompt), and said back
+ * before it is set. Only the parts that are said back are read, so nothing is set that was not read by the person who said yes.
+ */
+type Extract = (system: string, messages: { role: 'user' | 'assistant'; content: string }[], tool: any, opts?: any) => Promise<any>;
+export interface ADirectionRead { now: ADirectionNow; whatChanged: AWhatChanged }
+export async function readTheDirection(extract: Extract, said: string, waiting: string | null = null): Promise<ADirectionRead | null> {
+  const raw = await extract(
+    'Somebody who leads an organisation is setting its direction, in their own words or from a document they sent. Give its parts as whole plain sentences, in their own words and with every number and date as written. Add nothing they did not say. '
+    + 'Leave a part empty when they did not say it, and never put the same thing in two parts. When a direction read back to them is given, what they say changes that one: give every part of it again with their change made. When what they say gives no direction, or is about something other than the one read back, leave every part empty.',
+    [{ role: 'user', content: `${waiting ? `The direction read back to them, waiting for their yes: ${waiting}\n\n` : ''}What they said or sent: ${String(said ?? '').slice(0, 20_000)}` }],
+    { name: 'the_direction', description: 'The parts of the direction they gave.', input_schema: { type: 'object', properties: {
+      direction: { type: 'string', description: 'What the organisation is trying to achieve: the direction itself, in one or two sentences.' },
+      why: { type: 'string', description: 'Why it matters, only where they say why.' },
+      matters_most: { type: 'string', description: 'What matters most now, or what they will do and by when, each in its own sentence.' },
+      decided: { type: 'string', description: 'What they decided to change, stop or not do.' },
+    }, required: ['direction', 'why', 'matters_most', 'decided'] } },
+    { temperature: 0, anAnswer: true },
+  ).catch(() => null);
+  const part = (x: unknown) => sentence(String(x ?? '').replace(/\s+/g, ' ').trim().slice(0, 599));
+  const achieve = part(raw?.direction);
+  if (!achieve) return null;
+  const kept = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v)) as T;
+  return { now: kept({ achieve, why: part(raw?.why), mattersMost: part(raw?.matters_most) }), whatChanged: kept({ decided: part(raw?.decided) }) };
+}
+
+/** What will be set, said back before the yes: every part of it, and who will be asked to agree. */
+export function theDirectionSaidBack(r: ADirectionRead, heads: { team: string; leadName?: string | null }[], nobodyHeads: string[]): string {
+  return [
+    `This is the direction for the company as I read it. ${r.now.achieve}`,
+    r.now.why ? `This is why it matters. ${r.now.why}` : '',
+    r.now.mattersMost ? `This is what matters most. ${r.now.mattersMost}` : '',
+    r.whatChanged.decided ? `This is what was decided. ${r.whatChanged.decided}` : '',
+    [heads.length ? `The head of each team will be asked to agree to what it means for their team. ${heads.map((h) => `${h.leadName} heads ${h.team}.`).join(' ')}` : 'Nobody heads a team here yet, so I will ask you who must agree to it.',
+      heads.length && nobodyHeads.length ? `Nobody heads ${nobodyHeads.join(' or ')} yet, so ${nobodyHeads.length === 1 ? 'it is' : 'they are'} left out until somebody does.` : ''].filter(Boolean).join(' '),
+    'Shall I set this as the direction?',
+  ].filter(Boolean).join('\n\n');
+}
+
+/** The lines of a brief, each as one sentence: "Start signing 700,000 dollars." */
+export const theBriefInSentences = (items: { verb: string; what: string }[]): string => items.map((i) => sentence(`${i.verb} ${i.what}`)).join(' ');
+
 /** A team's brief, as the lead and the team read it: each line, then what was unclear, then the team's check-in questions now. */
 export function theTeamsBriefAsRead(d: ADirectionVersion, t: ATeamsPart) {
   return {
@@ -136,7 +178,7 @@ export function theDirectionBlock(d: ADirectionVersion | null, groundId: string,
   const t = d.teams.find((x) => !!x.groundId && x.groundId === groundId);
   if (!t) return '';
   const lines = [
-    `THE COMPANY'S DIRECTION CHANGED on ${dayAndMonth(d.setAt.slice(0, 10))}.${d.whatChanged.newDirection ? ` The new direction: ${sentence(d.whatChanged.newDirection)}` : ''}${d.whatChanged.decided ? ` What was decided: ${sentence(d.whatChanged.decided)}` : ''}`,
+    `THE COMPANY'S DIRECTION CHANGED on ${dayAndMonth(d.setAt.slice(0, 10))}.${d.whatChanged.newDirection || d.now.achieve ? ` The new direction: ${sentence(d.whatChanged.newDirection ?? d.now.achieve)}` : ''}${d.whatChanged.decided ? ` What was decided: ${sentence(d.whatChanged.decided)}` : ''}`,
     t.means && t.approvedAt ? `For this team it means: ${sentence(t.means)}` : '',
     ...(t.brief?.items ?? []).map((i) => `${i.verb}: ${i.what}${i.who ? ` (${i.who})` : ''}.`),
     (t.brief?.questionsNow ?? []).length ? `Ask about the new direction, in your own words, where it fits: ${(t.brief!.questionsNow!).map((q) => `"${q.asks}"`).join(' ')}${(t.brief!.questionsNow!).some((q) => q.replaces) ? ` Do not ask the old questions they replace: ${(t.brief!.questionsNow!).filter((q) => q.replaces).map((q) => `"${q.replaces}"`).join(' ')}` : ''}` : '',

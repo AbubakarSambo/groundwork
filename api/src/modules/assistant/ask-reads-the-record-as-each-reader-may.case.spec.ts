@@ -111,6 +111,24 @@ describe('Ask reads the record as each reader may', () => {
     /* What happened is still read: the switch holds back judgements, never the facts. */
     expect(off.content).toContain('Kilele Hotel paid for 40 units.');
   });
+  it('Zainab, who looks after finance and is not in it, reads its work and never anybody\'s words, the lead\'s notes or a judgement; without the duty she reads none of it', async () => {
+    const asZainab = async (finance: string, over: Record<string, unknown> = {}) => {
+      const prisma = aPrisma();
+      prisma.organizationSuite = { findUnique: jest.fn(async () => ({ answers: { finance } })) };
+      prisma.organizationMembership = { findUnique: jest.fn(async () => ({ role: 'MEMBER', heldForASeat: false })) };
+      const row = { id: 'g', organizationId: 'o', label: 'Sales team, Q4', initiatorId: 'u-grace', scenario: 'OKR_ALIGNMENT', mode: 'SHARED', status: 'ACTIVE', peersVisibleToEachOther: true, cadence: 'WEEKLY', cadenceDays: [1, 4], cadenceAnchorDay: 1, workingDays: [1, 2, 3, 4, 5], participants: people, ...over };
+      /* The database's own answer to the where Ask asks: her duty's part of the list, and nothing else lets her in. */
+      prisma.ground.findMany = jest.fn(async ({ where }: any) => (JSON.stringify(where).includes('"mode":"SHARED"') ? [row] : []));
+      prisma.ground.findUnique = jest.fn(async () => row);
+      return theRecordTheyMayRead(prisma, { organizationId: 'o', userId: 'u-zainab' }, NOW);
+    };
+    const [doc] = await asZainab('u-zainab');
+    console.log(`WHAT ASK IS GIVEN FOR ZAINAB\n${doc.content}`);
+    expect(doc.content).toContain('Kilele Hotel');
+    expect(doc.content).toContain("Mama Pima's units is 15.");
+    expect(doc.content).not.toMatch(/paid for 40 units|done deal|oversells|it went fine|did not say which units|I met the Bidco/);
+    expect(await asZainab('u-somebody-else')).toEqual([]);
+  });
   it('a question that judges a named person is not answered while the switch is off', async () => {
     const engine = { extract: jest.fn(async () => ({ found: true, answer: 'Kevin is your best performer this month.', judgesAPerson: true })) };
     const prisma = aPrisma(false);

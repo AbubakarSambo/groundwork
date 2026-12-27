@@ -1,6 +1,7 @@
+import { checksInOnlyWhenTheyChoose } from '../grounds/the-lead-checks-in-when-they-choose';
 import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from '../grounds/the-sessions-done';
 import { PartyType } from '@prisma/client';
-import { theDealsOnRecord, theUnitsOf, type ADealOnRecord } from '../board/a-sales-aim-is-counted-from-the-deals';
+import { theDealsOnRecord, itsPaymentIsTheirsToShow, theUnitsOf, type ADealOnRecord } from '../board/a-sales-aim-is-counted-from-the-deals';
 import { thePromisesCarriedOver } from '../board/a-promise-carried-over';
 import { notAnsweringSince, theContactOf, theNamesOnOurSide, thePeopleAtEachCustomer } from '../board/a-deal-that-has-stalled';
 import { theBillsOnRecord, theBillsThisReaderMayRead } from '../board/the-collections-board.service';
@@ -456,7 +457,7 @@ export function theThingsThatMatter(r: TheRecordForOnePerson): AThingThatMatters
 
   /* 4. A sale marked won with no payment record. The oldest first. */
   for (const d of theirs) {
-    if (!won(d) || d.paid) continue;
+    if (!won(d) || !itsPaymentIsTheirsToShow(d)) continue;
     const amount = amountOfADeal(d);
     out.push({
       key: `deal:${d.id}`, rank: 4, order: (d.stageSaidOn ?? d.firstOnRecordAt ?? new Date(0)).getTime?.() ?? 0,
@@ -536,7 +537,7 @@ export interface WhatIsOpen {
 
 /**
  * What the opening and the prepared opener's fact line are both written from (the-opening-prepared-in-advance), the things best first.
- * Null for the lead, somebody who only manages or left, an evaluation check-in or the anchor's weekly one.
+ * Null for the lead of a team, somebody who only manages or left, an evaluation check-in or the anchor's weekly one.
  */
 export async function whatIsOpenFor(
   prisma: any,
@@ -556,7 +557,7 @@ export async function whatIsOpenFor(
     const me = people.find((p) => p.id === opts.participantId);
     if (!me || me.managingOnly || me.leftAt) return null;
     const isLead = (p: any) => p.partyType === PartyType.INITIATOR || (!!ground.initiatorId && p.userId === ground.initiatorId);
-    if (isLead(me)) return null;
+    if (checksInOnlyWhenTheyChoose({ ...me, partyType: isLead(me) ? PartyType.INITIATOR : me.partyType }, people)) return null;
     const zone = (await theOrganisationsZone(prisma, ground.organizationId).catch(() => null)) ?? THE_PRODUCTS_OWN_ZONE;
     const firstOf = (p: any) => String(p?.user?.firstName ?? p?.nameGiven ?? '').trim().split(/\s+/)[0] || null;
     const named = peersAreNamedOn(ground, { participantId: opts.participantId });

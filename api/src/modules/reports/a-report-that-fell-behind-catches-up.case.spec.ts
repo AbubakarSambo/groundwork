@@ -33,8 +33,8 @@ function aBed(reports: { groundId: string; kept?: string; now?: string; running?
   const kept = (id: string) => reports.find((r) => r.groundId === id)?.kept;
   const prisma: any = {
     report: {
-      findMany: jest.fn(async ({ where }: any) => reports.filter((r) => r.running !== false && where.ground.status.notIn.includes('CLOSED')).map((r) => ({ groundId: r.groundId, engagement: r.kept ? { readFrom: { story: r.kept, items: {} } } : {} }))),
-      findUnique: jest.fn(async ({ where }: any) => ({ engagement: kept(where.groundId) ? { readFrom: { story: kept(where.groundId), items: {} } } : {} })),
+      findMany: jest.fn(async ({ where }: any) => reports.filter((r) => r.running !== false && where.ground.status.notIn.includes('CLOSED')).map((r) => ({ groundId: r.groundId, engagement: r.kept ? { readFrom: { story: r.kept, items: {}, stands: {} } } : {} }))),
+      findUnique: jest.fn(async ({ where }: any) => ({ engagement: kept(where.groundId) ? { readFrom: { story: kept(where.groundId), items: {}, stands: {} } } : {} })),
       update: jest.fn(async () => ({})),
     },
     voiceNote: { findMany: jest.fn(async () => []) },
@@ -43,7 +43,7 @@ function aBed(reports: { groundId: string; kept?: string; now?: string; running?
   jest.spyOn(service, 'synthesize').mockImplementation(async (id: string) => { synthesised.push(id); return undefined as any; });
   const listener = new ReportsListener(prisma, {} as any, service, {} as any, {} as any, { buildEveryWeek: async (id: string) => { weeks.push(id); } } as any);
   theRecord.theRecordChangedIsToldBy({ emitAsync: async (_e: string, p: any) => [await listener.onTheRecordChanged(p)] });
-  jest.spyOn(theRecord, 'theFingerprintsOf').mockImplementation(async (_db: any, id: string) => ({ story: reports.find((r) => r.groundId === id)?.now ?? 'the same', items: {} }));
+  jest.spyOn(theRecord, 'theFingerprintsOf').mockImplementation(async (_db: any, id: string) => ({ story: reports.find((r) => r.groundId === id)?.now ?? 'the same', items: {}, stands: {} }));
   jest.spyOn(thePersonsRecords, 'rebuildThePersonsRecords').mockImplementation(async (_db: any, id: any) => { rebuilt.push(id); return 1; });
   return { service, prisma, synthesised, weeks, rebuilt };
 }

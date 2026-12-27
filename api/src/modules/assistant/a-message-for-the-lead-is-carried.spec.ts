@@ -1,4 +1,4 @@
-import { hearACarry, answerTheCarryWaiting, theCarryWaiting, aLineOnRecord, CARRY, aCheckInCarriesWith, carriedFromTheCheckIn, type TheCarryDoors } from './a-message-is-carried';
+import { hearACarry, answerTheCarryWaiting, theCarryWaiting, aLineOnRecord, CARRY, aCheckInCarriesWith, carriedFromTheCheckIn, whoTheyCanCarryTo, type TheCarryDoors } from './a-message-is-carried';
 import { ExecutiveOnboardingService } from '../executive-onboarding/executive-onboarding.service';
 import { ConversationService } from '../conversation/conversation.service';
 import { A_MESSAGE_CARRIED_PROMPT, A_MESSAGE_CARRIED_PROMPT_KEY } from './a-message-is-carried.prompt';
@@ -240,7 +240,7 @@ describe('Musa\'s plea about the Kribi Star reaches Ebele the same day', () => {
       'To answer, write to Musa, or tell me what to pass on.',
     ].join('\n\n'));
     /* Nothing from the record went with it, so the risk is still hers to be told by its own path. */
-    expect(o.settings.has(KEY(aRiskToldKey('i-035', 'k-kribi')))).toBe(false);
+    expect(o.settings.has(KEY(aRiskToldKey('i-035')))).toBe(false);
     expect(o.jobs[0]).toMatchObject({ state: 'done', kind: expect.stringMatching(new RegExp(`^${CARRY}`)) });
     /* Said in his check-in, his words are read by the risk writer against the record (group 11's one entry point). */
     await new Promise((r) => setTimeout(r, 20));
@@ -257,7 +257,7 @@ describe('Musa\'s plea about the Kribi Star reaches Ebele the same day', () => {
     expect(done).toBe('Nothing was sent. I could not reach Ebele on WhatsApp or by email, so please tell Ebele yourself. Nothing was changed.');
     expect(sent).toHaveLength(0);
     expect(o.jobs[0].state).toBe('stopped');
-    expect(o.settings.has(KEY(aRiskToldKey('i-035', 'k-kribi')))).toBe(false);
+    expect(o.settings.has(KEY(aRiskToldKey('i-035')))).toBe(false);
   });
 
   it('his no sends nothing', async () => {
@@ -350,7 +350,22 @@ describe('"Tell Musa to escalate" is said back in her words', () => {
     /* Her rule from the history is hers: never carried. Nor a board link, which is hers. */
     expect(sent[0].text).not.toMatch(/21 days|demurrage|board/);
     /* Musa is not the lead, so the risk stays to be told to her by its own path. */
-    expect(o.settings.has(KEY(aRiskToldKey('i-035', 'k-kribi')))).toBe(false);
+    expect(o.settings.has(KEY(aRiskToldKey('i-035')))).toBe(false);
+  });
+
+  /* Busara demo, B4.4: finance reads every check-in by her duty and shares none with the person who runs the sale, so nobody was offered to her. */
+  it.each([['finance', true], [null, false]])('somebody in no check-in with Musa, whose duty is %s, can write to him: %s', async (duty, reaches) => {
+    const FARAJA = 'u-faraja';
+    const tables: any = {
+      ground: { findMany: async () => [] },
+      organizationMembership: { findUnique: async () => ({ role: 'MEMBER', heldForASeat: false }) },
+      organizationSuite: { findFirst: async () => ({ answers: duty ? { [duty]: FARAJA } : {} }), findUnique: async () => ({ answers: duty ? { [duty]: FARAJA } : {} }) },
+      person: { findFirst: async () => ({ externalId: 'x-faraja', managerExternalId: null }), findMany: async ({ where }: any) => (where.managerExternalId ? [] : [{ displayName: 'Musa Bello', givenName: 'Musa', email: MUSA.email, phone: MUSA.phoneNumber, linkedUserId: MUSA.id, managerExternalId: 'x-ebele' }]) },
+    };
+    const { people } = await whoTheyCanCarryTo(tables, ORG, FARAJA);
+    expect(people.map((p) => p.first)).toEqual(reaches ? ['Musa'] : []);
+    /* Read by duty is not running it: her message is still said back before it goes. */
+    expect(people.some((p) => p.leads)).toBe(false);
   });
 
   it('a message from Ebele to Zainab carries no line Zainab may not read', async () => {
@@ -653,7 +668,7 @@ describe('what Musa is told is what the send did (Halden round 3, group 12 revie
     console.log(`WHAT MUSA READS\n${done}`);
     expect(done).toBe('Nothing was sent. I could not reach Ebele on WhatsApp or by email, so please tell Ebele yourself. Nothing was changed.');
     expect(sent).toHaveLength(0);
-    expect(o.settings.has(KEY(aRiskToldKey('i-035', 'k-kribi')))).toBe(false);
+    expect(o.settings.has(KEY(aRiskToldKey('i-035')))).toBe(false);
     expect(o.jobs[0].state).toBe('stopped');
   });
 

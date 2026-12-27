@@ -4,6 +4,7 @@ import { YearEndService } from '../year-end/year-end.service';
 import { ReportsOnRequestService } from '../reports-on-request/reports-on-request.service';
 import { ExecutiveOnboardingService } from '../executive-onboarding/executive-onboarding.service';
 import { AssistantService } from '../assistant/assistant.service';
+import { byEmail } from '../assistant/a-check-in-kept-in-the-app-is-not-read-on-whatsapp';
 import { AskService } from '../ask/ask.service';
 import { asAnEmail } from './a-reply-reads-as-a-text-message';
 import { LEAVING_KIND, youLeftEarlier } from '../assistant/what-the-assistant-can-do';
@@ -23,6 +24,7 @@ import { anotherOrganisationNamed, type AnOpenCheckIn } from './a-whatsapp-messa
 import { whoAnUpdateGoesTo, whoHasItSaid } from '../assistant/what-somebody-in-no-check-in-sends';
 import { saidWithNoCheckInRunning, whereTheyStandWithNothingRunning } from '../assistant/said-with-no-check-in-running';
 import { theSessionTakesIt } from '../grounds/the-session-for-a-day';
+import { theNextQuestion } from './several-check-ins-open';
 import { Inject, Injectable, Logger, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { PrismaService } from '../prisma/prisma.service';
@@ -403,7 +405,8 @@ export class AForwardFromATeamMemberService {
       const named = new Set<string>();
       for (const x of files) {
         const read = theirFiles.find((y) => y.fileName === x.fileName);
-        const d = read ? await Promise.resolve().then(() => this.assistant!.aFileArrived(org.id, who.personId!, userId, { fileName: x.fileName, named: true, what: 'document', caption: theNewWordsOnly(f.body ?? ''), words: read.words, mimeType: x.mimeType, buffer: x.bytes }, { checkIn })).catch(() => null) : null;
+        /* Ask answers each file as by email, as it does their words (respondByEmail), so what it offers waits there for their yes. */
+        const d = read ? await byEmail(async () => this.assistant!.aFileArrived(org.id, who.personId!, userId, { fileName: x.fileName, named: true, what: 'document', caption: theNewWordsOnly(f.body ?? ''), words: read.words, mimeType: x.mimeType, buffer: x.bytes }, { checkIn })).catch(() => null) : null;
         if (!d || d.for === 'check-in') { forTheCheckIn.push(x); named.add(d?.into?.groundId ?? ''); continue; }
         if (d.for === 'set-up') setUp = true;
         const said = d.reply ? asAnEmail(d.reply as any) : '';
@@ -439,7 +442,7 @@ export class AForwardFromATeamMemberService {
     const decided = decidedWhere?.map((d) => d.for) ?? null;
     const thePlan = decided ? decided.indexOf('set-up') : -1;
     if (thePlan >= 0) {
-      const setUp = await Promise.resolve().then(() => this.assistant!.setUpFromAnEmailedFile(org.id, who.personId!, theirFiles[thePlan], theNewWordsOnly(f.body ?? ''))).catch(() => null);
+      const setUp = await byEmail(async () => this.assistant!.setUpFromAnEmailedFile(org.id, who.personId!, theirFiles[thePlan], theNewWordsOnly(f.body ?? ''))).catch(() => null);
       if (setUp) {
         if (!before) await db.inboundForward.create({ data: { ...base, status: 'SET_UP' } }).catch((err: any) => this.logger.warn(`Storing a forward failed: ${err?.message}`));
         await this.reply(late, f.fromAddress, subject, whatWeSayWhenThePastWasKept(first, asAnEmail(setUp as any), []), theAssistantsAddress(org));
@@ -454,7 +457,7 @@ export class AForwardFromATeamMemberService {
        * said back for a yes. Anything else is kept as before, and said plainly.
        */
       const past = userId && who.personId && this.assistant && files.length
-        ? await this.assistant.filesAboutThePast(org.id, who.personId, userId, theirFiles, theNewWordsOnly(f.body ?? ''), decided ?? undefined).catch((err: any) => { this.logger.warn(`Keeping mail as history failed: ${err?.message}`); return null; })
+        ? await byEmail(async () => this.assistant!.filesAboutThePast(org.id, who.personId!, userId, theirFiles, theNewWordsOnly(f.body ?? ''), decided ?? undefined)).catch((err: any) => { this.logger.warn(`Keeping mail as history failed: ${err?.message}`); return null; })
         : null;
       if (past) {
         if (!before) await db.inboundForward.create({ data: { ...base, status: past.setUp ? 'SET_UP' : past.placed ? 'PLACED' : past.left.length ? 'NO_CHECK_IN' : 'KEPT_AS_HISTORY' } }).catch((err: any) => this.logger.warn(`Storing a forward failed: ${err?.message}`));
@@ -769,6 +772,11 @@ export class AForwardFromATeamMemberService {
       const r: any = await Promise.resolve(opened ?? this.conversation.sendMessage(sessionId, userId, theirWords, { door: 'email' })
         .catch((err: any) => { if (err instanceof ServiceUnavailableException) return { reply: err.message }; throw err; }))
         .finally(() => late.answerGoes());
+      /* The conversation goes on to their next check-in this week in the same reply, as it does on WhatsApp (ConversationService.theNextThisWeek). */
+      const next = r?.sessionComplete ? await Promise.resolve().then(() => this.conversation.theNextThisWeek(sessionId, userId, 'email')).catch(() => null) : null;
+      if (next?.says) r.reply = `${r.reply}\n\n${theNextQuestion(next.label, next.says)}`;
+      const hours = r?.sessionComplete && !next ? await Promise.resolve().then(() => this.conversation.theWeeksHours(sessionId, userId)).catch(() => null) : null;
+      if (hours) r.reply = `${r.reply}\n\n${hours}`;
       const data = {
         organizationId: org.id, personId: who.personId, userId, providerId: f.providerId,
         contentHash: theHashOfAForward({ fromAddress: f.fromAddress, subject: f.subject, body: f.asSent ?? f.body, fileHashes: [] }),

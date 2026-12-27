@@ -1,4 +1,4 @@
-import { TYPES_A_SCENARIO_OFFERS, theTypeOfAKind, theScenarioAKindImplies } from '../board/the-switchboard';
+import { theScenarioTakes, theTypeOfAKind, theScenarioAKindImplies } from '../board/the-switchboard';
 
 /**
  * A SITUATION THE KIND OF WORK CANNOT RUN AS IS READ AGAIN FROM THE KIND (20-day run, D-370W). Achieng's Embakasi cold store (pallets, a
@@ -9,9 +9,8 @@ import { TYPES_A_SCENARIO_OFFERS, theTypeOfAKind, theScenarioAKindImplies } from
  * as, so the stored situation, the board and People and setup read one record. Null where nothing changes.
  */
 export function theSituationTheKindRunsAs(scenario: string | null | undefined, kind: string | null | undefined): string | null {
-  const offered = scenario ? TYPES_A_SCENARIO_OFFERS[scenario as keyof typeof TYPES_A_SCENARIO_OFFERS] : undefined;
   const type = theTypeOfAKind(kind);
-  if (!offered || !type || offered.includes(type)) return null;
+  if (!type || theScenarioTakes(scenario, type)) return null;
   const runsAs = theScenarioAKindImplies(kind);
   return runsAs && runsAs !== scenario ? runsAs : null;
 }

@@ -153,10 +153,12 @@ export function theLinesItRestsOn(r: AReadNumber, lines: ALineOnRecord[]): ALine
   return found.length && found.every(Boolean) ? (found as ALineOnRecord[]) : null;
 }
 
-/** The count is a figure one of its lines gives, or how many lines it rests on, each one thing done. Never a number nobody said. */
+/** The count is a figure one of its lines gives, how many lines it rests on, each one thing done, or what the lines add up to, a session at a time. Never a number nobody said. */
 const theCountIsWhatTheLinesSay = (r: AReadNumber) => {
   const restsOn = [...new Set([...(r.restsOn ?? []), r.said].map((x) => String(x ?? '').trim()).filter(Boolean))];
-  return restsOn.some((x) => theNumberIsInTheLine(r.count, x)) || r.count === restsOn.length;
+  /* One figure from each line, added: 36 came on Wednesday and 31 on Friday is 67. */
+  const addsUpTo = restsOn.reduce((sums, x) => new Set([...sums].flatMap((n) => [...numbersIn(x)].map((m) => n + m))), new Set([0]));
+  return restsOn.some((x) => theNumberIsInTheLine(r.count, x)) || r.count === restsOn.length || addsUpTo.has(r.count);
 };
 
 export const WHAT_THE_RECORD_SAYS_PROMPT = `You are reading a team's own words for the current value of the numbers their lead is tracking.
@@ -171,10 +173,13 @@ Where a later line supersedes an earlier one, take the later.
 
 A count of things done can be reported one at a time, across check-ins. "The Thika branch is open." and later "Ruiru opened on Monday." against "Branches opened, target 5" is 2: each thing reported done counts once, and the same thing said again is still one.
 
+A count can also be reported a session, a day or a visit at a time, each line giving only what that one session added. "36 people came today." and later "Another 31 took part on Friday." against "People interviewed, target 180" is 67: add the figure each session gave, and rest the number on every one of those lines. A line that gives the total so far ("we are at 67 now") is the total, and only sessions after it are added to it. Never add figures of a rate, a limit, or a target counted afresh each week or month: there the latest line is where it stands.
+
 For each, give the number the record reports the target is AT NOW.
 
 - "we closed the last three, so all twelve are signed" against "Contracts signed" is 12 - the total reached, not the three.
 - "seven of the thirty are onboarded" against "Sites onboarded" is 7 - what is done, never the target.
+- "24 came out of 30 who were booked" against "People interviewed" is 24 for that session - who came, never who was booked.
 - "we're at just over 4,000 users" against "Paying users" is 4000.
 - "I want us at fifty by March" is a hope, not a count. Do not read a number from it.
 - "support handled nine tickets" against "Sites onboarded" is about tickets. Do not force a match.
@@ -340,5 +345,7 @@ export function whatToDoWithTheRead(r: AReadNumber, target: ATarget, lines: ALin
   const saidSinceItWasSet = time(line?.at) > time(target.setAt);
   /* A count proof backs is the count, whoever said it: proof given counts (Hafsah, 12 October). */
   if (theNumberItProves(r, theLinesItRestsOn(r, lines)) !== null) return 'land';
-  return line?.saidByTheLead && (neverCounted || saidSinceItWasSet) ? 'land' : 'offer';
+  /* A total she did not say herself lands only where every line in it is hers or backed: a colleague's word alone is never counted. */
+  const hers = theNumberIsInTheLine(r.count, r.said) || (theLinesItRestsOn(r, lines) ?? []).every((l) => l.saidByTheLead || !!l.proven);
+  return line?.saidByTheLead && hers && (neverCounted || saidSinceItWasSet) ? 'land' : 'offer';
 }

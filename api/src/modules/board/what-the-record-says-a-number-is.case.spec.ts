@@ -187,3 +187,25 @@ describe('what came off the record', () => {
     expect(whatToDoWithTheRead({ objectiveId: 'c', count: 34, said: lines[1].text }, containers, lines.map((l) => ({ ...l, saidByTheLead: false })))).toBe('offer');
   });
 });
+
+describe('a target reported a session at a time', () => {
+  const target = { id: 'P', name: 'Participants', target: 180, count: 36, prevCount: 0, setAt: '2026-11-04T10:00:00Z' };
+  const WEDNESDAY = 'We ran four sessions today. 36 participants came out of 40 who were booked.';
+  const FRIDAY = 'Another 31 took part today, out of 35 booked.';
+  const line = (text: string, at: string, more: any = {}) => ({ text, at, who: 'p-lead', saidByTheLead: true, ...more });
+  const lines = [line(WEDNESDAY, '2026-11-04T10:00:00Z'), line(FRIDAY, '2026-11-06T10:00:00Z')];
+  const read = (count: number) => ({ objectiveId: 'P', count, said: FRIDAY, restsOn: [WEDNESDAY, FRIDAY] });
+
+  it('adds what each session gave, and the total is the count', () => {
+    expect(onlyWhatIsWorthOffering([read(67)], [target], lines)).toEqual([read(67)]);
+    expect(whatToDoWithTheRead(read(67), target, lines)).toBe('land');
+  });
+  it('drops a total the sessions do not add up to', () => {
+    expect(onlyWhatIsWorthOffering([read(90)], [target], lines)).toEqual([]);
+  });
+  it('never counts a total that rests on a colleague\'s word alone', () => {
+    const mixed = [{ ...lines[0], who: 'p-other', saidByTheLead: false }, lines[1]];
+    expect(whatToDoWithTheRead(read(67), target, mixed)).toBe('offer');
+    expect(whatToDoWithTheRead(read(67), target, [{ ...mixed[0], proven: Infinity }, lines[1]])).toBe('land');
+  });
+});

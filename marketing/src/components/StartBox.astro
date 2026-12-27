@@ -10,7 +10,7 @@ const APP_URL = import.meta.env.PUBLIC_APP_URL ?? 'https://app.myground.work';
   <input type="hidden" name="new" value="1" />
   <label for={id}>What does your team need to get done?</label>
   <div class="sb-b">
-    <textarea id={id} name="initial" rows="2" maxlength="600" required placeholder="For example, launch the new product by 31 October"></textarea>
+    <textarea id={id} name="initial" rows="2" maxlength="4000" required placeholder="For example, launch the new product by 31 October"></textarea>
     <button type="submit">Start</button>
   </div>
   {note && <small class="sb-n">{note}</small>}

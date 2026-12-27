@@ -1,3 +1,4 @@
+import * as theOneThingToday from '../conversation/the-one-thing-today';
 import { anInboundHarness } from './a-whatsapp-inbound-harness';
 
 /**
@@ -27,6 +28,17 @@ describe('Hafsah talks to Ask on WhatsApp while a check-in is open', () => {
     /* Opened once, with the line, and never again; no command word to begin it. */
     expect(h.conversation.open).toHaveBeenCalledTimes(1);
     expect(h.said.join('\n')).not.toMatch(/START/);
+  });
+
+  it('Jabali is not asked his usual question inside the answer about the contract he sent, when his record holds nothing to ask him', async () => {
+    const h = anInboundHarness({ open: [{ id: 'ci-sales', label: 'Sales check-in', status: 'NOT_STARTED' as const, sessionNumber: 3 }], sends: [] });
+    h.assistant.whatTheMessageIs = jest.fn(async () => ({ is: 'request', checkInId: null, stops: false }));
+    const nothing = { organizationId: 'org-1', firstName: 'Jabali', things: [], late: false, label: 'Sales check-in', hadASessionBefore: true, facts: [] };
+    const reads = jest.spyOn(theOneThingToday, 'whatIsOpenFor').mockResolvedValueOnce(nothing);
+    await h.service.handle('org-1', h.message('Yes, open the project'), 'ours');
+    expect(h.said).toEqual(['Ask Groundwork answered.']);
+    expect(h.conversation.open).not.toHaveBeenCalled();
+    reads.mockRestore();
   });
 
   it('Juma asks what he answers each Monday, is answered, and his check-in begins with its question; his next message is his answer (R13-11)', async () => {

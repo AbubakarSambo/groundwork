@@ -63,18 +63,21 @@ describe('reviews-set-up-by-talking-as-each-reader-reads-it', () => {
 describe('thats-not-right-on-a-line', () => {
   require('./thats-not-right-on-a-line.case.spec');
 });
-describe('the-other-six-suites-by-talking-as-each-reader-reads-it', () => {
-  require('./the-other-six-suites-by-talking-as-each-reader-reads-it.case.spec');
+describe('the-next-step-offered', () => {
+  require('./the-next-step-offered.case.spec');
 });
-describe('there-is-only-one-coach', () => {
-  require('./there-is-only-one-coach.case.spec');
+describe('the-role-interview-through-ask-groundwork', () => {
+  require('./the-role-interview-through-ask-groundwork.case.spec');
 });
-describe('ways-people-really-ask-for-leave-spending-and-hours', () => {
-  require('./ways-people-really-ask-for-leave-spending-and-hours.case.spec');
+describe('time-sheets-set-up-by-talking-as-each-reader-reads-it', () => {
+  require('./time-sheets-set-up-by-talking-as-each-reader-reads-it.case.spec');
 });
-describe('what-round-15-found-in-ask', () => {
-  require('./what-round-15-found-in-ask.case.spec');
+describe('what-i-can-see-in-plain-words', () => {
+  require('./what-i-can-see-in-plain-words.case.spec');
 });
-describe('what-was-said-is-what-is-kept', () => {
-  require('./what-was-said-is-what-is-kept.case.spec');
+describe('what-they-said-and-what-is-next-as-each-reader-reads-it', () => {
+  require('./what-they-said-and-what-is-next-as-each-reader-reads-it.case.spec');
+});
+describe('who-is-waiting-is-said-by-name-as-each-reader-reads-it', () => {
+  require('./who-is-waiting-is-said-by-name-as-each-reader-reads-it.case.spec');
 });

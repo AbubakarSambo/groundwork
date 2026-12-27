@@ -1,6 +1,7 @@
 import { GroundStatus } from '@prisma/client';
 import { theRisksAsThisReaderReadsThem, aRiskWriteIsUnderWay, type ARiskForAReader } from '../board/the-risk-writer';
 import { aRiskToldKey, theFactsUnder } from './the-direct-morning';
+import { whatIsNewToTell } from './what-the-morning-said';
 import { hasBeenToldOnce, nowToldOnce, whenItWasTold, theFactsItWasToldIn } from './a-message-sent-once';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
 import { organisationsWhereWhatsAppIsOn } from '../whatsapp/only-where-whatsapp-is-turned-on';
@@ -20,7 +21,7 @@ import { inQuietHours } from '../email/nothing-lands-at-3am';
  *
  * Read from the one store (board/the-risk-writer.ts): every risk on her check-ins whose latest useful day is today or has passed, that
  * neither her morning nor this message has told her yet. All of them in one message, said in the same sentences the morning says, and
- * each told once (`risk.told.<item>.<key>`, the key the morning marks too). Before her morning has gone and before midday, nothing goes:
+ * each told once (`risk.told.<item>`, the key the morning marks too). Before her morning has gone and before midday, nothing goes:
  * the morning will carry it.
  *
  * THE SEND PATH is the one every message to a lead takes, with its rules: on WhatsApp where she has a number, WhatsApp is on for her
@@ -106,9 +107,9 @@ export async function sendTheSameDay(doors: TheSameDayDoors, a: {
 const toldAgainKey = (itemId: string, day: string) => `risk.told-again.${itemId}.${day}`;
 
 /**
- * A RISK SHE WAS TOLD OF IS TOLD AGAIN WHEN THE FACTS UNDER IT MOVED (Msingi round 9, R9-17; recording 11, F4.E4). A risk keeps its key for its
- * item and its day, so Tobi's failed compressor, or the IDEC letters filed after her morning said "only on somebody's word", would not have
- * gone. What it was told in is its item's fingerprint, kept with the telling; new words on the same facts are not news. At most once a day for
+ * A RISK SHE WAS TOLD OF IS TOLD AGAIN WHEN THE FACTS UNDER IT MOVED (Msingi round 9, R9-17; recording 11, F4.E4). A risk is told by its
+ * item, so Tobi's failed compressor, or the IDEC letters filed after her morning said "only on somebody's word", would not have
+ * gone. What it was told in is how its item stood, kept with the telling; new words on the same facts are not news. At most once a day for
  * one item; a telling kept with no facts counts as told in the facts as they are.
  */
 async function theFactsMovedSince(prisma: any, key: string, facts: string | undefined, itemId: string, today: string): Promise<boolean> {
@@ -117,13 +118,13 @@ async function theFactsMovedSince(prisma: any, key: string, facts: string | unde
 }
 
 /** The risks on these check-ins that the lead has not been told, or whose facts moved since; and today, in her organisation's zone. */
-export interface TheRisksNotToldYet { today: string; risks: (ARiskForAReader & { label: string; groundId: string; facts?: string; again: boolean })[] }
+export interface TheRisksNotToldYet { userId: string; today: string; risks: (ARiskForAReader & { label: string; groundId: string; facts?: string; again: boolean })[] }
 
 /**
  * WHAT THE LEAD HAS NOT BEEN TOLD YET, ONE OWNER FOR EVERY MESSAGE THAT TELLS HER A RISK (recording 13, F4: at seven on Friday Fatima's close
  * message and her morning summary said the same risks in the same minute; recording 14, F2.6: again on Tuesday and Wednesday, for risks not
  * due yet). Her morning tells every risk and marks each told; this message and the close message tell only what is still untold
- * (`risk.told.<item>.<key>`), or told in facts that have moved since.
+ * (`risk.told.<item>`), or told in facts that have moved since.
  *
  * Her morning carries everything: before it has gone, and before midday, nothing is untold yet (null), so nothing is said ahead of it. The
  * night is before her morning too: a message written then is held to seven, beside it. Only a morning on record counts as gone; a read that
@@ -138,21 +139,23 @@ export async function theRisksTheLeadHasNotBeenTold(prisma: any, userId: string,
     const risks = await theRisksAsThisReaderReadsThem(prisma, g.id, { runsIt: true, participantId: null }, now).catch(() => [] as ARiskForAReader[]);
     const facts = risks.length ? await theFactsUnder(prisma, g.id, risks) : {};
     for (const r of risks) {
-      const key = aRiskToldKey(r.itemId, r.risk.key);
+      const key = aRiskToldKey(r.itemId);
       const told = await hasBeenToldOnce(prisma, key);
       if (told && !(await theFactsMovedSince(prisma, key, facts[key], r.itemId, today))) continue;
       untold.push({ ...r, label: String(g.label ?? ''), groundId: g.id, facts: facts[key], again: told });
     }
   }
-  return { today, risks: untold };
+  return { userId, today, risks: untold };
 }
 
 /** Each risk a message told her, kept as told in the facts it was told in: what the morning and every other message read. */
 export async function markTheRisksTold(prisma: any, told: TheRisksNotToldYet | null | undefined): Promise<void> {
   for (const d of told?.risks ?? []) {
-    await nowToldOnce(prisma, aRiskToldKey(d.itemId, d.risk.key), 'sent', null, d.facts);
+    await nowToldOnce(prisma, aRiskToldKey(d.itemId), 'sent', null, d.facts);
     if (d.again) await nowToldOnce(prisma, toldAgainKey(d.itemId, told!.today), 'sent');
   }
+  /* Her next morning does not say it as news either (what-the-morning-said.ts). */
+  if (told?.risks.length) await (await whatIsNewToTell(prisma, told.userId, told.risks.map((d) => ({ groundId: d.groundId, is: [`risk:${d.itemId}`], dueOn: d.risk.actBy, text: d.text })), told.today)).keep();
 }
 
 /**
@@ -198,7 +201,7 @@ export async function tellTheLeadsTheSameDay(doors: TheSameDayDoors, now: Date =
       });
       const went = how.went !== null;
       if (!went) continue;
-      await markTheRisksTold(prisma, { today, risks: due });
+      await markTheRisksTold(prisma, { userId: lead.userId, today, risks: due });
       told += 1;
     } catch {
       /* One lead who could not be told never stops the others. */

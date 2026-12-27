@@ -14,6 +14,7 @@
  * as of the day of the line its stage came from, and that is never counted as a move, because nothing on record says where it
  * was before.
  */
+import { isLost } from './the-kind-of-work';
 import { STAGE_DONE } from './an-offices-steps';
 
 export const STAGES_KEPT = '_stages';
@@ -107,12 +108,12 @@ export function theStagesOnRecord(d: { stage: string | null; stagesKept?: AStage
   return [{ stage: d.stage, on: (d.stageSaidOn ?? d.firstOnRecordAt).toISOString(), by: 'check-in', asOf: true }];
 }
 
-/** The days, inside [from, to], on which the deal moved from one stage to another. A deal's first stage on record is not a move. */
+/** The days, inside [from, to], on which the deal moved from one stage to another. A deal's first stage on record is not a move, and a deal lost has left, which is said on its own. */
 export function theMovesBetween(stages: AStageOnRecord[], from: Date, to: Date): AStageOnRecord[] {
   const out: AStageOnRecord[] = [];
   for (let i = 1; i < stages.length; i += 1) {
     const t = new Date(stages[i].on).getTime();
-    if (!same(stages[i].stage, stages[i - 1].stage) && t >= from.getTime() && t <= to.getTime()) out.push(stages[i]);
+    if (!same(stages[i].stage, stages[i - 1].stage) && !isLost(stages[i].stage) && t >= from.getTime() && t <= to.getTime()) out.push(stages[i]);
   }
   return out;
 }

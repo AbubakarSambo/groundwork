@@ -27,6 +27,10 @@ describe('the entry chat knows who setup named', () => {
     const prompt = withPeople(['Tomi', 'Zainab']);
     expect(prompt).toContain('The other people in it are: Tomi, Zainab.');
     expect(prompt).toContain('DO NOT ASK FOR ANY OF IT');
+    /* And nothing further down tells it the opposite: they are the people in it, and it is told to ask only while nobody is named. */
+    expect(prompt).toContain('OTHER_PARTIES: Tomi, Zainab');
+    expect(prompt).not.toContain('ASK WHO ELSE IS IN THIS');
+    expect(withPeople([])).toContain('ASK WHO ELSE IS IN THIS');
   });
 
   it('and the block sits above the pathway that would otherwise ask', () => {

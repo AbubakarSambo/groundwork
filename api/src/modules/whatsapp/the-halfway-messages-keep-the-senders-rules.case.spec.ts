@@ -74,15 +74,15 @@ describe('the messages for somebody who stopped halfway, through the sender', ()
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it('the warning counts as a closing, so it may be the day\'s second, but not a third', async () => {
-    expect((await send(aSender({ today: ['checkin-open'] }), SAID.warning, CLOSES_IN_HALF_AN_HOUR)).sent).toBe(true);
-    fetchSpy.mockClear();
-    expect(await send(aSender({ today: ['checkin-open', 'carry-on'] }), SAID.warning, CLOSES_IN_HALF_AN_HOUR)).toEqual({ sent: false, error: NOT_TODAY });
+  /* Changed 27 December 2026 (the burden test: one message a day at most, a reminder and the opening of the same check-in are one). */
+  it('the warning, and the clock closing it, are not a second message on the day it opened', async () => {
+    expect(await send(aSender({ today: ['checkin-open'] }), SAID.closed, CLOSED_BY_THE_CLOCK)).toEqual({ sent: false, error: NOT_TODAY });
+    expect(await send(aSender({ today: ['checkin-open'] }), SAID.warning, CLOSES_IN_HALF_AN_HOUR)).toEqual({ sent: false, error: NOT_TODAY });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it('the clock closing it never uses up the day\'s count and is never held by it', async () => {
-    expect((await send(aSender({ today: ['checkin-open', 'closes-in-half-an-hour'] }), SAID.closed, CLOSED_BY_THE_CLOCK)).sent).toBe(true);
+  it('on a day with no message yet, the clock closing it is told', async () => {
+    expect((await send(aSender({}), SAID.closed, CLOSED_BY_THE_CLOCK)).sent).toBe(true);
   });
 
   /* Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per person and the 20-person cap are gone. */

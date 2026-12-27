@@ -19,6 +19,7 @@ export const READ_THE_REQUEST_PROMPT = `Somebody wrote one message to their work
 - amount: the amount of money they want to spend or claim, as a number ("12k" is 12000, "7,978" is 7978), if they said one. currency: its three-letter code if they said it ("shillings" is KES).
 - purpose: what the money or the time off is for, in a few plain words of theirs, without the amount, the dates, and anything that is not the purpose ("receipt coming", "pls", "asap"). Write it as the thing it is for, so it reads as a whole phrase after "spend 5,000 on": keep the small words they wrote with it ("a test phone for the app", never "test phone for the app"), say their "my" as "your", as it is said back to them ("your hotel and flights"), and when they said what they will do with it, say the doing as a thing ("boosting the launch post", never "boost the launch post").
 - which: when they approve, decline, answer or ask about one of the requests in the list given to you, the id of the one they mean. Leave it out unless one plainly fits.
+- whichOnes: when they approve, accept or decline more than one of the requests in the list at once, the id of every one they mean ("accept both check-ins" is every check-in in the list, and "both" alone is the two in the list). Leave which out then.
 - decision: "approve" or "decline" when they say which, for their own request too ("just approve it for me"). "paid" when they say a request in the list has been paid for or bought and want it recorded as paid ("Aisha's test phone was bought today, please mark it paid").
 - evidence: "receipt" or "quote" when they say they have had the receipt or the quote for it ("receipt number 4471").
 - reference: the receipt, invoice or transfer number they give for a payment, exactly as they wrote it ("receipt number 4471" is 4471).
@@ -46,6 +47,7 @@ export const READ_THE_REQUEST_SCHEMA = {
       currency: { type: 'string' },
       purpose: { type: 'string' },
       which: { type: 'string' },
+      whichOnes: { type: 'array', items: { type: 'string' }, description: 'When they mean more than one request in the list at once ("both check-ins", "all of them", or several by name), the id of every one they mean.' },
       decision: { type: 'string', enum: ['approve', 'decline', 'paid'] },
       evidence: { type: 'string', enum: ['receipt', 'quote'] },
       reference: { type: 'string' },
@@ -71,6 +73,8 @@ export interface TheDraft {
   currency?: string;
   purpose?: string;
   which?: string;
+  /** Every request meant, when it is more than one. */
+  whichOnes?: string[];
   /** paid: a request waiting for finance has been paid, and they want it recorded (20-day run, day 01, D-032). */
   decision?: 'approve' | 'decline' | 'paid';
   /** What finance says it has had for it. */
@@ -122,6 +126,10 @@ export function theDraftAsChecked(raw: any, today: Date, waiting: ARequestThatWa
   if (typeof raw.currency === 'string' && /^[A-Za-z]{3}$/.test(raw.currency.trim())) out.currency = raw.currency.trim().toUpperCase();
   if (typeof raw.purpose === 'string' && raw.purpose.trim()) out.purpose = raw.purpose.trim().replace(/[.!\s]+$/, '').slice(0, 300);
   if (typeof raw.which === 'string' && waiting.some((w) => w.id === raw.which)) out.which = raw.which;
+  if (Array.isArray(raw.whichOnes)) {
+    const ids = waiting.map((w) => w.id).filter((id) => raw.whichOnes.includes(id));
+    if (ids.length > 1) out.whichOnes = ids;
+  }
   if (raw.decision === 'approve' || raw.decision === 'decline' || raw.decision === 'paid') out.decision = raw.decision;
   if (raw.evidence === 'receipt' || raw.evidence === 'quote') out.evidence = raw.evidence;
   if (typeof raw.reference === 'string' && raw.reference.trim()) out.reference = raw.reference.trim().replace(/\s+/g, ' ').slice(0, 120);

@@ -1,4 +1,5 @@
 import { theTargetsNow, thePromisesNow, EVERY_STATE_A_PROMISE_IS_IN } from '../board/where-each-thing-stands-now';
+import { monthsIn } from './a-review-falls-due';
 import type { PrismaService } from '../prisma/prisma.service';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
 import { targetsFor } from '../board/whose-number-is-whose-business';
@@ -70,11 +71,8 @@ const said = (d: string): string => whenItWas(new Date(`${d}T12:00:00.000Z`), 'f
  */
 export function theReviewsPeriodFrom(until: Date, every: string | null | undefined, previousStartedAt: Date | null | undefined): Date {
   if (previousStartedAt && previousStartedAt.getTime() < until.getTime()) return new Date(previousStartedAt);
-  const words = String(every ?? '').toLowerCase();
-  const n = Number(/(\d+)\s*month/.exec(words)?.[1]);
-  const months = Number.isFinite(n) && n > 0 ? n : /year|annual/.test(words) ? 12 : /quarter/.test(words) ? 3 : 6;
   const from = new Date(until);
-  from.setUTCMonth(from.getUTCMonth() - months);
+  from.setUTCMonth(from.getUTCMonth() - (monthsIn(every) ?? 6));
   return from;
 }
 

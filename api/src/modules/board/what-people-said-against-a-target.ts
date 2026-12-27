@@ -19,8 +19,18 @@ export function whatTheyReportedBesideTheTarget(r: AFigureReported, who: { name:
   const words = theirWordsAsSaid(r.text, r.wordForWord);
   /* Nothing to say where the figure the account read in their line is the count. Where it read one, any other number in their words is not
      it (D-02-R28-14: Hamid's "this week we are at 52 so far, last week was 60" was not said beside a count of 60, because 60 was in it). */
-  if (!words || (count > 0 && (r.figure != null ? r.figure === count : numbersIn(r.text).has(count)))) return null;
+  if (!words || r.counted || (count > 0 && (r.figure != null ? r.figure === count : numbersIn(r.text).has(count)))) return null;
+  return `${asTheySaidIt(r, words, who, now)} It is not counted until it is shown.`;
+}
+
+/** The line the count was last read from, beside it, so what came of the last session is read whole: how many ran, who came and who was booked. */
+export function theLineTheCountCameFrom(r: Pick<AFigureReported, 'text' | 'on' | 'wordForWord'>, who: { name: string | null; isYou: boolean }, now: Date): string | null {
+  const words = theirWordsAsSaid(r.text, r.wordForWord);
+  return words ? asTheySaidIt(r, words, who, now) : null;
+}
+
+function asTheySaidIt(r: Pick<AFigureReported, 'on' | 'wordForWord'>, words: string, who: { name: string | null; isYou: boolean }, now: Date): string {
   const said = who.isYou ? 'You said' : `${who.name || 'A colleague'} said`;
   /* In quotation marks only where they typed it word for word (their-words-as-said); otherwise said plainly. */
-  return `${said} on ${aDayInItsZone(r.on, theDayZone(), true, now)}, ${r.wordForWord ? words.replace(/”$/, '.”') : `${words}.`} It is not counted until it is shown.`;
+  return `${said} on ${aDayInItsZone(r.on, theDayZone(), true, now)}, ${r.wordForWord ? words.replace(/”$/, '.”') : `${words}.`}`;
 }

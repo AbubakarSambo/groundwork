@@ -40,7 +40,7 @@ function anAssistant(reading: any, role = 'ADMIN') {
   const suites = { setDuties: jest.fn(async () => ({})), setStandIn: jest.fn(async () => ({ standIn: null, told: [] })) };
   const svc: any = Object.create(AssistantService.prototype);
   Object.assign(svc, {
-    prisma, suites,
+    prisma, suites, logger: { warn: () => undefined, log: () => undefined },
     engine: { extract: jest.fn(async () => reading) },
     theUsers: async () => ({}),
     signedInAs: async () => 'u-wanjiru',
@@ -61,6 +61,22 @@ describe('who holds a duty, said in Ask (D-030)', () => {
     console.log(`SHE SAYS "yes" AND READS\n${done}`);
     expect(suites.setDuties).toHaveBeenCalledWith({ userId: 'u-wanjiru', organizationId: ORG }, { finance: 'u-tomas' });
     expect(done).toBe('Tomas Okello now looks after finance.');
+  });
+
+  it('the names of the project stages are said back, only as typed, and kept in one place on her yes (the Busara brief, item 3)', async () => {
+    const { svc, proposals } = anAssistant({ stages: ['design', 'pilot', 'data collection', 'analysis', 'report', 'Sign-off nobody typed'] });
+    svc.prisma.organizationSuite = { upsert: jest.fn(async () => ({})), findUnique: jest.fn(async () => null), findMany: jest.fn(async () => []) };
+    const back = said(await svc.theRoleMapSaid(ORG, 'wanjiru', 'u-wanjiru', 'We call our project stages design, pilot, data collection, analysis and report.'));
+    expect(back).toBe('Your projects will go through these stages, design, pilot, data collection, analysis and report. A piece of work can still be planned, at risk, delivered, accepted or paid for. Shall I do this? Nothing changes until you say yes.');
+    expect(svc.prisma.organizationSuite.upsert).not.toHaveBeenCalled();
+    expect(said(await svc.resolveParkedRoleMap(ORG, WANJIRU.id, 'wanjiru', proposals[0], 'yes'))).toMatch(/^Your projects now go through these stages, design, pilot, data collection, analysis and report\./);
+    expect(svc.prisma.organizationSuite.upsert.mock.calls[0][0].create).toEqual({ organizationId: ORG, suite: 'stages', isOn: false, answers: { projects: ['Design', 'Pilot', 'Data collection', 'Analysis', 'Report'] }, changedById: 'u-wanjiru' });
+  });
+
+  it('somebody who is no admin cannot name the stages', async () => {
+    const { svc, proposals } = anAssistant({ stages: ['design', 'pilot'] }, 'LEAD');
+    expect(said(await svc.theRoleMapSaid(ORG, 'wanjiru', 'u-wanjiru', 'We call our stages design and pilot.'))).toMatch(/admin/);
+    expect(proposals).toEqual([]);
   });
 
   it('a team duty names its team, and a refusal from the writer is said, with nothing claimed', async () => {

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { TheSpendingRoute } from './ApprovalStepsByAmount'
-import { suitesApi, reviewsApi, yourRequestsApi, type AdminSuite, type Answers, type Question, type SuitesForAnAdmin, type SuitesForALead, type SuitesForADutyHolder } from '@/api/suites'
+import { suitesApi, yourRequestsApi, type AdminSuite, type Answers, type Question, type SuitesForAnAdmin, type SuitesForALead, type SuitesForADutyHolder } from '@/api/suites'
 import { useAuthStore } from '@/stores/auth'
 import { useAskName } from '@/lib/ask-name'
 import { useSuitesOnForYou } from '@/hooks/useSuitesOnForYou'
@@ -12,37 +12,7 @@ import { WhoLooksAfterWhat } from './WhoLooksAfterWhat'
 import { WhatIsMissing } from './WhatIsMissing'
 import { ForSomePeople } from './ForSomePeople'
 import { TheLeavePolicy } from './TheLeavePolicy'
-import { everySays } from './ReviewsBoardPage'
 import { useTheDesignPass } from '@/lib/the-design-pass'
-
-/**
- * B-140: THE SAME MADE-UP CADENCE B-119 ALREADY FIXED ON THE REVIEWS BOARD, STILL HERE. The
- * catalog's own line for the reviews suite (`the-ten-suites.ts`, `key: 'reviews'`) is one sentence
- * for every organisation, "A review every 6 months, built from...", which reads as a real setting
- * even for an organisation like Kijani Foods that has never set how often (`every: null`). `GET
- * /suites` does not carry each organisation's own cadence, only `GET /suites/reviews/board` does
- * (the same call the reviews board itself reads it from), so this suite's card alone asks that too,
- * once it is on, and swaps the made-up clause out exactly as `everySays` already does on the board.
- */
-function reviewsLineFor(line: string, every: string | null | undefined): string {
-  const said = everySays(every)
-  return said ? line : 'A review is built from what each person did and proved, with their own view beside it.'
-}
-
-/** A suite's own description, with B-140's fix applied to the reviews suite alone. */
-function SuiteLine({ s }: { s: { key: string; line: string; on?: boolean } }) {
-  /* The lead's own list (`SuitesForALead`) carries only the suites that are already on, with no
-     `on` field of its own - so a lead's card is "reviews" and on whenever its key says so. */
-  const isReviews = s.key === 'reviews' && s.on !== false
-  const { data } = useQuery({
-    queryKey: ['suite-reviews-board-for-switchboard'],
-    queryFn: reviewsApi.board,
-    enabled: isReviews,
-    retry: false,
-  })
-  const line = isReviews ? reviewsLineFor(s.line, data?.every) : s.line
-  return <p className="gwui-panel-text">{line}</p>
-}
 
 /**
  * THE SUITES PAGE (E, #/settings/suites, group 2 piece 4). The wording is copied from
@@ -189,7 +159,7 @@ function ForALead({ page }: { page: SuitesForALead }) {
             <li key={s.key} className="dp-row" aria-label={s.name}>
               <div className="dp-row-main">
                 <span className="dp-row-title">{s.name}</span>
-                <SuiteLine s={s} />
+                <p className="gwui-panel-text">{s.line}</p>
               </div>
               {BOARDS[s.key] && <span className="dp-row-acts"><Link className="gwui-plain-link" to={BOARDS[s.key].to}>Open</Link></span>}
             </li>
@@ -200,7 +170,7 @@ function ForALead({ page }: { page: SuitesForALead }) {
           {page.suites.map(s => (
             <Panel as="section" key={s.key} aria-label={s.name}>
               <h3 className="t-h3">{s.name}</h3>
-              <SuiteLine s={s} />
+              <p className="gwui-panel-text">{s.line}</p>
               {BOARDS[s.key] && <Link className="gwui-plain-link" to={BOARDS[s.key].to}>Open</Link>}
             </Panel>
           ))}
@@ -396,7 +366,7 @@ function ASuite({ s, people, forYou }: { s: AdminSuite; people: SuitesForAnAdmin
       <li className="dp-row" aria-label={s.name}>
         <div className="dp-row-main">
           <span className="dp-row-title">{s.name}</span>
-          <SuiteLine s={s} />
+          <p className="gwui-panel-text">{s.line}</p>
           <div className="dp-links">
             {s.on && BOARDS[s.key] && <Link className="gwui-plain-link" to={forYou && s.key === 'spend' ? '/suite/spend/finance' : BOARDS[s.key].to}>{forYou && s.key === 'spend' ? 'Open the requests for finance' : 'Open'}</Link>}
             {s.on && s.questions.length > 0 && !asking && <button type="button" className="gwui-plain-link" onClick={openSettings}>Settings</button>}
@@ -422,7 +392,7 @@ function ASuite({ s, people, forYou }: { s: AdminSuite; people: SuitesForAnAdmin
       <div className="gwui-suite-head">
         <div>
           <h3 className="t-h3">{s.name}</h3>
-          <SuiteLine s={s} />
+          <p className="gwui-panel-text">{s.line}</p>
           {s.on && BOARDS[s.key] && <Link className="gwui-plain-link" to={forYou && s.key === 'spend' ? '/suite/spend/finance' : BOARDS[s.key].to}>{forYou && s.key === 'spend' ? 'Open the requests for finance' : 'Open'}</Link>}
           {s.on && s.questions.length > 0 && !asking && (
             <Button kind="quiet" size="small" onClick={openSettings}>Settings</Button>

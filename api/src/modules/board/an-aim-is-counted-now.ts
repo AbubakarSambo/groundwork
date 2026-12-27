@@ -6,6 +6,7 @@ import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-or
 import { theMonthItCounts, theMonthsDays } from './a-sales-aim-is-counted-from-the-deals';
 import { theCollectionsTypeFor, F } from './the-collections-record';
 import { theBillsOnRecord } from './the-collections-board.service';
+import { currencyIn } from '../principal-work/the-money';
 import { anAmount, thePaidDay, type ABillOnTheBoard } from './the-collections-board';
 import { theCountFromTheItems, theAimOnAnItem } from './an-aim-counted-from-its-items';
 import { theProofOnEachItem } from './the-proof-on-each-item';
@@ -102,14 +103,15 @@ async function theAimsTheBillsCount(
     const days = m.window === 'month' ? theMonthsDays(m.month, now, zone) : null;
     let count = 0;
     let proven = 0;
-    let currency: string | null = null;
+    /* Counted in the aim's own currency, and a payment in another is never added to it. */
+    let currency: string | null = currencyIn(String(a.name ?? ''));
     for (const b of bills) {
       if (a.ownerParticipantId && b.ownerParticipantId !== a.ownerParticipantId) continue;
       const paid = thePaidDay(b, zone);
       if (!paid || (days && (paid < days.from || paid > days.to))) continue;
       const amt = anAmount((b.fields ?? {})[F.amount]);
-      if (!amt) continue;
-      currency = currency ?? amt.currency;
+      if (!amt || (currency && amt.currency !== currency)) continue;
+      currency = amt.currency;
       count += amt.value;
       if (b.proof.length) proven += amt.value;
     }

@@ -3758,6 +3758,8 @@ export interface PromptContext {
    *
    * Labels come from `participantLabel`, so a person with no account shows as their role rather than
    * an address, and nothing here is a raw email.
+   *
+   * An empty list is the record saying nobody else answers in it. Left out means nobody knows yet: there is no check-in to read.
    */
   otherParties?: { label: string }[];
   /**
@@ -4506,10 +4508,14 @@ export function buildIntakeBlock(ctx: PromptContext): string {
           `SHARED_NOTE - how the person running this check-in has framed the situation, in their own words, read by everybody here: "${ctx.sharedNote.trim()}"\nUse it to understand what this is about and to shape what you ask. It is NOT evidence and NOT established fact: never quote it, never attribute it to anybody, never put it to somebody as though it settles anything, and never treat it as this person's own view. If it conflicts with what they tell you, what they tell you is their account and the note is the lead's framing - record both and press on the difference.\n\nATTRIBUTING IT IS QUOTING IT. Walked as a real participant: "She named 'taking on-call escalations' as the main aim of the role." That is the note, put to somebody as the lead's stated position, in the second turn of their first session - which is the thing the line above forbids, done without quotation marks. Do not write "she said", "they named", "the lead wants", "X's aim is" about anything in this note. Speak about the situation, never about who framed it.`,
         ]
       : []),
-    ...(ctx.otherParties?.length
-      ? [`OTHER_PARTIES: ${ctx.otherParties.map((p) => p.label).join(', ')}`]
+    ...(ctx.otherParties
+      ? [ctx.otherParties.length
+        ? `OTHER_PARTIES: ${ctx.otherParties.map((p) => p.label).join(', ')}`
+        /* The record's own answer: somebody who set up a check-in to answer alone was asked "who else is in this check-in with you?". */
+        : 'NOBODY ELSE ANSWERS IN THIS CHECK-IN. The record already says so, so never ask who else is in it, and never say you will check in with or ask anybody else.']
       : [
           /**
+           * ONLY BEFORE THERE IS A CHECK-IN, WHILE NOBODY HAS BEEN NAMED (`otherParties` not given).
            * NOBODY IS ON THE RECORD YET, SO DO NOT PROMISE WHAT YOU WILL DO WITH THEM.
            *
            * In the setting-up flow this session runs BEFORE anybody has been invited - invitations

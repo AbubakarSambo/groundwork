@@ -93,6 +93,19 @@ describe('the same bill, moved on', () => {
     expect(theSameBill(onFile, kept({ name: 'Nyota Logistics', fields: { Client: 'Nyota Logistics' } }))).toBeNull();
   });
 
+  it('one of several waiting is the one the model read, else the one of that milestone, else the one whose milestone is done, never the first in the list', () => {
+    const waits = (id: string, milestone: string, day: string | null = null) => ({ id, kind: BILL, name: 'Mavuno Demo Trust', stage: NOT_YET_RAISED, ownerParticipantId: null, fields: { Client: 'Mavuno Demo Trust', _fromAMilestone: { milestoneId: `m-${id}`, milestone, day } } });
+    const three = [waits('z', 'the final report'), waits('y', 'the field data'), waits('x', 'the design report')];
+    const mdt = (more: any = {}, over: any = {}) => kept({ name: 'MDT-001', stage: 'Invoiced', fields: { Number: 'MDT-001', Client: 'Mavuno Demo Trust', ...more }, ...over });
+    expect(theSameBill(three, mdt({}, { sameAs: 'x' }))?.id).toBe('x');
+    expect(theSameBill(three, mdt({ Matter: 'design report' }))?.id).toBe('x');
+    expect(theSameBill([...three.slice(0, 2), waits('x', 'the design report', '2027-11-08')], mdt())?.id).toBe('x');
+    expect(theSameBill(three, mdt())).toBeNull();
+    /* The model's reading never moves a bill that holds another number, and an id that is not on record is no bill. */
+    expect(theSameBill([{ ...three[2], stage: 'Invoiced', fields: { ...three[2].fields, Number: 'MDT-000' } }], mdt({}, { sameAs: 'x' }))).toBeNull();
+    expect(theSameBill(three, mdt({}, { sameAs: 'nobody' }))).toBeNull();
+  });
+
   it('a client\'s promise is filed on the bill as theirs, with the day it was said, and is last contact with the client', () => {
     const after = theBillAfter(onFile[3] as any, kept({ stage: 'Promised', fields: { 'Promised by': '2026-10-30' } }), 'invoices or fee notes', new Date('2026-10-19T09:00:00Z'));
     expect(after.stage).toBe('Promised');

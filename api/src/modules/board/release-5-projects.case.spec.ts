@@ -1,7 +1,11 @@
-import { theProjectBoard, theFundersBrief, aMilestoneAcceptedIsAnInvoiceToRaise, theRelease5ProjectsIsOn } from './release-5-projects';
+import { theProjectBoard, theFundersBrief, eachMilestoneHasItsInvoice, theRelease5ProjectsIsOn } from './release-5-projects';
 import { MASTERCARD_RECORDS, TODAY } from './__fixtures__/a-funded-project';
-import { FROM_A_MILESTONE } from './raising-invoices-on-time';
-import { theTargetLines } from '../engagement/the-direct-morning';
+import { fileTheBillsSaid } from './the-collections-record';
+import { theInvoicesLateToRaiseFor, whatThisPersonShouldRaise } from './raising-invoices-on-time';
+import { theMovedPaymentsToTell, thePaymentsExpected, thePaymentsThatMoved } from './when-a-milestone-is-paid';
+import { buildTheCollectionsBoard } from './the-collections-board';
+import { theBillsOnRecord } from './the-collections-board.service';
+import { theTargetLines, theCollectionsDirectMorning } from '../engagement/the-direct-morning';
 
 const COLON_JOIN = /[a-z]: [A-Za-z0-9]/;
 
@@ -10,9 +14,9 @@ describe('Release 5: the project board, from the project\'s own records', () => 
 
   it('draws the plan as the milestones in order, each with its day and its share, in full sentences', () => {
     expect(b.plan.map((r) => [r.title, r.says])).toEqual([
-      ['Milestone 1, The inception report', 'Due 30 November. 30% of the contract is paid when it is accepted. It is started.'],
-      ['Milestone 2, Field data from 6 markets', 'Due 31 January. 40% of the contract is paid when it is accepted.'],
-      ['Milestone 3, The final report and workshop', 'Due 15 March. 30% of the contract is paid when it is accepted.'],
+      ['Milestone 1, The inception report', 'Due 30 November. 30% of the contract is paid when it is done. It is started.'],
+      ['Milestone 2, Field data from 6 markets', 'Due 31 January. 40% of the contract is paid when it is done.'],
+      ['Milestone 3, The final report and workshop', 'Due 15 March. 30% of the contract is paid when it is done.'],
     ]);
   });
 
@@ -36,7 +40,7 @@ describe('Release 5: the project board, from the project\'s own records', () => 
   it('puts the funder\'s next update in what is coming up, with a brief drawn from the record, and the next milestone\'s invoice', () => {
     expect(b.comingUp.map((c) => c.title)).toEqual(['Update for The Mastercard programme lead in 10 days', 'The inception report, and its invoice']);
     expect(b.comingUp[0].rehearse).toBe(true);
-    expect(b.comingUp[1].says).toBe('When it is accepted, Brian is told the amount and terms, so the invoice goes out the same day.');
+    expect(b.comingUp[1].says).toBe('When it is done, Brian is told that its invoice is ready to go out.');
   });
 
   /* Amani reads her own stakeholder as "You", and the verb agrees with it (D-08-R12-03): never "You keeps in touch with them". */
@@ -64,7 +68,7 @@ describe('Release 5: the project board, from the project\'s own records', () => 
 
   it('calls a milestone late once its day has passed and it is not delivered', () => {
     const late = theProjectBoard(MASTERCARD_RECORDS as any, '2026-12-05');
-    expect(late.plan[0]).toMatchObject({ says: 'Due 30 November. 30% of the contract is paid when it is accepted. It is started, and it is late.', tone: 'con' });
+    expect(late.plan[0]).toMatchObject({ says: 'Due 30 November. 30% of the contract is paid when it is done. It is started, and it is late.', tone: 'con' });
     expect(late.offTrack[0]).toBe('Milestone 1, The inception report, was due on 30 November and is not delivered yet.');
   });
 
@@ -90,40 +94,186 @@ describe('Release 5: the funder\'s brief, before each update', () => {
   });
 });
 
-describe('Release 5: a milestone accepted is an invoice to raise', () => {
-  const prismaWith = (org: any, kind = 'a funded project') => {
-    const created: any[] = [];
-    return {
-      created,
-      prisma: {
-        ground: {
-          findUnique: async () => ({ organizationId: 'o1', scenario: 'NEW_PROJECT', kindOfWork: kind, label: 'Mastercard market study' }),
-          findMany: async () => [{ id: 'fees' }],
-        },
-        organization: { findUnique: async () => org },
-        workItem: {
-          findMany: async ({ where }: any) => (where.kind === 'milestone' ? [{ id: 'm1', name: 'The inception report', fields: { Amount: 'KES 1,800,000', Client: 'Mastercard Foundation', 'Accepted on': '2026-11-28' } }] : []),
-          create: async ({ data }: any) => { created.push(data); return data; },
-        },
+/**
+ * THE MONEY FOLLOWS THE PROJECT, AS EACH READER READS IT. Every milestone the contract pays for has its invoice, waiting for it: done, the
+ * invoice is ready and whoever runs the invoices is told; late, the month its payment is expected in moves, and whoever brought the work in
+ * is told. Changed on 26 December 2026 (an invoice used to be made only once a milestone was accepted, and nothing said when it is paid).
+ */
+describe('Release 5: a project\'s milestones decide its invoices and when each is paid', () => {
+  const milestone = (id: string, name: string, due: string, amount: string | null, more: any = {}) => ({
+    id, groundId: 'g1', kind: 'milestone', name, stage: null, dueAt: new Date(`${due}T00:00:00Z`), updatedAt: new Date('2026-11-01T09:00:00Z'), ...more,
+    fields: { ...(amount ? { Amount: amount, Client: 'Mastercard Foundation' } : {}), _contract: { planned: due }, ...(more.fields ?? {}) },
+  });
+  const aStore = (org: any = { release3InvoicesOn: true, release5ProjectsOn: true }, kind = 'a funded project', milestones: any[] = [
+    milestone('m1', 'The inception report', '2026-11-30', 'KES 1,800,000'),
+    milestone('m2', 'The field data', '2027-01-31', 'KES 2,400,000'),
+    milestone('m3', 'The final report', '2027-03-15', 'KES 1,800,000'),
+  ]) => {
+    const grounds = [
+      { id: 'g1', organizationId: 'o1', scenario: 'NEW_PROJECT', kindOfWork: kind, label: 'Mastercard market study', initiatorId: 'u-mercy', createdByUserId: 'u-wanjiku', closedAt: null },
+      { id: 'fees', organizationId: 'o1', scenario: 'COLLECTIONS', kindOfWork: null, label: 'Invoices', initiatorId: 'u-brian', createdByUserId: null, closedAt: null },
+    ];
+    const items: any[] = [...milestones];
+    const fits = (row: any, where: any = {}): boolean => Object.entries(where).every(([k, v]: any) =>
+      k === 'OR' ? v.some((w: any) => fits(row, w)) : k === 'ground' ? fits(grounds.find((g) => g.id === row.groundId), v)
+        : v && typeof v === 'object' && 'in' in v ? v.in.includes(row[k]) : (row[k] ?? null) === v);
+    const prisma: any = {
+      organization: { findUnique: async () => org },
+      ground: { findUnique: async ({ where }: any) => grounds.find((g) => g.id === where.id) ?? null, findMany: async ({ where }: any) => grounds.filter((g) => fits(g, where)) },
+      groundParticipant: { findMany: async () => [{ id: 'p-brian', userId: 'u-brian', roleAsDescribed: 'Finance', user: { firstName: 'Brian' } }] },
+      workItem: {
+        findMany: async ({ where }: any) => items.filter((i) => fits(i, where)).map((i) => ({ ...i, ground: { label: grounds.find((g) => g.id === i.groundId)!.label } })),
+        create: async ({ data }: any) => { const row = { id: `b${items.length}`, createdAt: new Date('2026-11-01'), ownerParticipantId: null, dueAt: null, ...data }; items.push(row); return row; },
       },
     };
+    const board = async (now: string) => buildTheCollectionsBoard({
+      type: 'invoices or fee notes', billWord: 'invoice', rows: await theBillsOnRecord(prisma, 'fees', new Date(now)), people: [{ id: 'p-brian', firstName: 'Brian', isTheLead: true }],
+      lastCheckIn: {}, now: new Date(now), zone: 'Africa/Nairobi', reader: { runsIt: true, participantId: 'p-brian' }, stallRuleSet: false, raising: { raiser: 'You', pattern: null },
+    });
+    return { prisma, items, board, m: (id: string) => items.find((i) => i.id === id)! };
   };
+  const done = (m: any, on: string) => Object.assign(m, { stage: 'Delivered', fields: { ...m.fields, _stages: [{ stage: 'Delivered', on: `${on}T09:00:00.000Z`, by: 'check-in' }] } });
 
-  it('writes one bill, not yet raised, in the organisation\'s collections check-in, due from the day it was accepted', async () => {
-    const { prisma, created } = prismaWith({ release3InvoicesOn: true, release5ProjectsOn: true });
-    expect(await aMilestoneAcceptedIsAnInvoiceToRaise(prisma, 'g1')).toBe(1);
-    expect(created[0]).toMatchObject({ groundId: 'fees', kind: 'bill', stage: 'Not yet raised', name: 'Mastercard market study, The inception report' });
-    expect(created[0].fields[FROM_A_MILESTONE]).toEqual({ milestone: "Mastercard market study's The inception report", day: '2026-11-28', milestoneId: 'm1' });
+  it('puts every invoice on the invoices board at once, each with the month it is expected, and none asks for anything yet', async () => {
+    const { prisma, board } = aStore();
+    expect(await eachMilestoneHasItsInvoice(prisma, 'g1')).toBe(3);
+    expect(await eachMilestoneHasItsInvoice(prisma, 'g1')).toBe(0);
+    const b = await board('2026-11-02T06:00:00Z');
+    expect(b.every.rows.map((r) => [r.who, r.amount, r.fallsDue, r.next])).toEqual([
+      ['Mastercard Foundation', 'KES 1,800,000', 'Expected in November 2026, when the inception report for Mastercard market study is done', "None of the project's 3 milestones is done yet."],
+      ['Mastercard Foundation', 'KES 2,400,000', 'Expected in January 2027, when the field data for Mastercard market study is done', "None of the project's 3 milestones is done yet."],
+      ['Mastercard Foundation', 'KES 1,800,000', 'Expected in March 2027, when the final report for Mastercard market study is done', "None of the project's 3 milestones is done yet."],
+    ]);
+    expect(b.needsYou.rows).toEqual([]);
+    expect(b.stand.groups.find((g) => g.group === 'on-event')).toMatchObject({ count: 3, says: 'It falls due when something happens, which has not happened yet.' });
   });
 
-  it('writes nothing with either switch off, or on a check-in that is not a project', async () => {
-    for (const org of [{ release3InvoicesOn: false, release5ProjectsOn: true }, { release3InvoicesOn: true, release5ProjectsOn: false }]) {
-      const { prisma, created } = prismaWith(org);
-      expect(await aMilestoneAcceptedIsAnInvoiceToRaise(prisma, 'g1')).toBe(0);
-      expect(created).toEqual([]);
-    }
-    const { prisma } = prismaWith({ release3InvoicesOn: true, release5ProjectsOn: true }, 'sales team');
-    expect(await aMilestoneAcceptedIsAnInvoiceToRaise(prisma, 'g1')).toBe(0);
+  it('a milestone done makes its invoice ready, and whoever runs the invoices reads it in the same words until it is late', async () => {
+    const { prisma, m, board } = aStore();
+    await eachMilestoneHasItsInvoice(prisma, 'g1');
+    done(m('m1'), '2026-11-27');
+    const ready = "The inception report for Mastercard market study is done. The invoice to Mastercard Foundation for KES 1,800,000 is ready to go out. 1 of the project's 3 milestones is done.";
+    for (const day of ['2026-11-27', '2026-11-28', '2026-12-02']) expect((await theInvoicesLateToRaiseFor(prisma, 'o1', ['fees'], new Date(`${day}T12:00:00Z`))).map((l) => l.text)).toEqual([ready]);
+    expect((await theInvoicesLateToRaiseFor(prisma, 'o1', ['fees'], new Date('2026-12-04T12:00:00Z')))[0].text)
+      .toBe('Mastercard Foundation’s invoice for KES 1,800,000 is 7 days late to raise. It was due to go out on Friday 27 November, when the inception report for Mastercard market study was done.');
+    expect((await board('2026-11-28T06:00:00Z')).needsYou.rows).toEqual([{
+      title: 'The inception report for Mastercard market study is done', says: "The invoice to Mastercard Foundation for KES 1,800,000 is ready to go out. 1 of the project's 3 milestones is done. You raise it.",
+    }]);
+    /* The milestone put back is not done, so its invoice is not ready: the day is the project's, never kept on the bill. */
+    Object.assign(m('m1'), { stage: 'Started' });
+    expect(await theInvoicesLateToRaiseFor(prisma, 'o1', ['fees'], new Date('2026-11-28T12:00:00Z'))).toEqual([]);
+  });
+
+  it('a late milestone moves the month its payment is expected in, on every surface, and only whoever brought the work in is told', async () => {
+    const { prisma, m, board } = aStore();
+    await eachMilestoneHasItsInvoice(prisma, 'g1');
+    const late = new Date('2027-02-03T06:00:00Z');
+    done(m('m1'), '2026-11-27');
+    const says = 'The field data for Mastercard market study was due on 31 January and is not done yet, so its payment of KES 2,400,000 is expected in February 2027 instead of January 2027.';
+    expect((await theMovedPaymentsToTell(prisma, { organizationId: 'o1', userId: 'u-wanjiku' }, late)).map((x) => x.text)).toEqual([says]);
+    for (const userId of ['u-mercy', 'u-brian']) expect(await theMovedPaymentsToTell(prisma, { organizationId: 'o1', userId }, late)).toEqual([]);
+    expect((await board(late.toISOString())).every.rows.map((r) => r.fallsDue)).toContain('Expected in February 2027 instead of January 2027, when the field data for Mastercard market study is done');
+    const moved = new Map((await thePaymentsThatMoved(prisma, ['g1'], late)).map((x) => [x.milestoneId, x.inShort]));
+    const plan = theProjectBoard([{ id: 'm2', kind: 'milestone', name: 'The field data', stage: null, due: '2027-01-31', fields: { Share: '40%' } }], '2027-02-03', { movedPayments: moved }).plan;
+    expect(plan[0].says).toBe('Due 31 January. 40% of the contract is paid when it is done. It is late. Its payment is now expected in February 2027 instead of January 2027.');
+    /* Its day moved by the lead says so, and the days the contract gives the client to pay count. */
+    Object.assign(m('m2'), { dueAt: new Date('2027-02-20T00:00:00Z'), fields: { ...m('m2').fields, _contract: { planned: '2027-01-31', paymentDays: 10 } } });
+    expect((await thePaymentsThatMoved(prisma, ['g1'], late))[0]?.text).toBe('The field data for Mastercard market study is now due on 20 February, so its payment of KES 2,400,000 is expected in March 2027 instead of February 2027.');
+  });
+
+  it('gives every payment expected its month once: by the milestone, by the bill once it is sent, and none once it is paid', async () => {
+    const { prisma, items, m } = aStore();
+    const read = async (now: string) => (await thePaymentsExpected(prisma, 'o1', new Date(now))).map((x) => [x.what, x.expectedMonth, x.amount?.value]);
+    const before = await read('2026-11-02T06:00:00Z');
+    expect(before).toEqual([['The inception report', '2026-11', 1_800_000], ['The field data', '2027-01', 2_400_000], ['The final report', '2027-03', 1_800_000]]);
+    await eachMilestoneHasItsInvoice(prisma, 'g1');
+    expect(await read('2026-11-02T06:00:00Z')).toEqual(before);
+    done(m('m1'), '2026-11-27');
+    const bill = items.find((i) => i.kind === 'bill');
+    Object.assign(bill, { stage: 'Invoiced', fields: { ...bill.fields, 'Promised by': '2026-12-20' } });
+    expect((await read('2026-12-01T06:00:00Z'))[0]).toEqual(['The inception report', '2026-12', 1_800_000]);
+    bill.stage = 'Paid';
+    expect((await read('2026-12-21T06:00:00Z')).map((x) => x[0])).toEqual(['The field data', 'The final report']);
+  });
+
+  /* The Busara run, B4.2 and B4.4, 9 November 2027: "I have sent Mavuno Demo Trust invoice MDT-001 for the design report, 36,000 dollars, today." went on
+     the final report's row in shillings, and she was asked when it fell due and told that nobody followed it up. */
+  it('an invoice she says she sent is the waiting one for that milestone: its number, its currency, the day it falls due, and later paid, all on one row', async () => {
+    const usd = (id: string, name: string, due: string, amount: string) => milestone(id, name, due, amount, { fields: { Client: 'Mavuno Demo Trust', _contract: { planned: due, paymentDays: 14 } } });
+    const { prisma, items, m, board } = aStore(undefined, undefined, [usd('m1', 'The design report', '2027-11-05', 'USD 36,000'), usd('m2', 'The field data', '2028-01-31', 'USD 45,000'), usd('m3', 'The final report', '2028-03-15', 'USD 45,000')]);
+    /* Written with the final report first, so its place in the list can never be what picks it. */
+    await eachMilestoneHasItsInvoice(prisma, 'g1');
+    const bills = () => items.filter((i) => i.kind === 'bill');
+    const billOf = (id: string) => bills().find((b) => b.fields._fromAMilestone.milestoneId === id)!;
+    const last = billOf('m3');
+    items.splice(items.indexOf(last), 1);
+    items.unshift(last);
+    done(m('m1'), '2027-11-08');
+    const lines: any[] = [];
+    Object.assign(prisma, {
+      recordEntry: { findMany: async ({ where }: any) => lines.filter((l) => !where?.checkInId || l.checkInId === where.checkInId) },
+      groundParticipant: { findMany: async () => [{ id: 'p-faraja', partyType: 'INITIATOR', managingOnly: false, userId: 'u-brian', user: { firstName: 'Faraja' } }] },
+    });
+    prisma.workItem.update = async ({ where, data }: any) => Object.assign(items.find((i) => i.id === where.id), data);
+    const says = async (checkInId: string, day: string, text: string, record: any) => {
+      lines.push({ id: `l-${checkInId}`, checkInId, participantId: 'p-faraja', type: 'PROGRESS', text, createdAt: new Date(`${day}T09:00:00Z`) });
+      const extract = jest.fn(async () => ({ records: [{ lineId: `l-${checkInId}`, kind: 'bill', ...record }] }));
+      await fileTheBillsSaid({ prisma, anthropic: { extract } as any }, { groundId: 'fees', checkInId }, {});
+      return (extract.mock.calls[0] as any)[1][0].content as string;
+    };
+
+    /* Before it goes out, her check-in knows how long the client has, so the day is said and never asked. */
+    const { block } = await whatThisPersonShouldRaise(prisma, { groundId: 'fees', participantId: 'p-faraja' }, new Date('2027-11-09T06:00:00Z'));
+    expect(block).toContain('It is for USD 36,000.');
+    expect(block).toContain('The client has 14 days to pay, so if it goes out today it falls due on Tuesday 23 November.');
+    expect(block).toContain('never ask when it falls due');
+
+    const told = await says('c1', '2027-11-09', 'I have sent Mavuno Demo Trust invoice MDT-001 for the design report, 36,000 dollars, today.', {
+      name: 'MDT-001', stage: 'Invoiced', sameAs: billOf('m1').id,
+      details: [{ label: 'Client', value: 'Mavuno Demo Trust' }, { label: 'Number', value: 'MDT-001' }, { label: 'Matter', value: 'the design report' }, { label: 'Amount', value: '36,000 dollars' }],
+    });
+    expect(told).toContain(`[${billOf('m1').id}] Mavuno Demo Trust, for the design report for Mastercard market study, which is done, USD 36,000, Not yet raised`);
+    expect(bills()).toHaveLength(3);
+    expect([billOf('m1').stage, billOf('m1').fields.Number, billOf('m1').fields['Falls due']]).toEqual(['Invoiced', 'MDT-001', '2027-11-23']);
+    expect([billOf('m2').stage, billOf('m3').stage]).toEqual(['Not yet raised', 'Not yet raised']);
+
+    const b = await board('2027-11-09T10:00:00Z');
+    expect(b.every.rows.find((r) => r.number)).toMatchObject({ who: 'Mavuno Demo Trust', number: 'MDT-001', amount: 'USD 36,000', fallsDue: '23 November', payment: { says: 'Not paid' } });
+    expect(JSON.stringify(b)).not.toMatch(/KES|ready to go out|Nobody has said when/);
+
+    /* Her morning, read from the same rows. */
+    const morning = async (now: string) => theCollectionsDirectMorning({
+      groundId: 'fees', label: 'Invoices', billWord: 'invoice', loans: false, bills: await theBillsOnRecord(prisma, 'fees', new Date(now)), served: { ...(await board(now)), raisingInvoices: true },
+      people: [{ id: 'p-faraja', name: 'Faraja' }], hers: new Set(['p-faraja']), account: { waits: [], promises: [], entries: [] } as any, lastCheckIn: {}, firstOpened: {}, workingDays: null, now: new Date(now), zone: 'Africa/Nairobi',
+    } as any);
+    const sent = await morning('2027-11-10T06:00:00Z');
+    expect(sent.parts.find((p) => p.key === 'target')!.lines[0].text).toBe('USD 36,000 is owed on 1 invoice. Nothing is paid with proof yet.');
+    expect(sent.parts.find((p) => p.key === 'closing')!.lines[0].text).toBe('Mavuno Demo Trust owes USD 36,000 on MDT-001, and you follow it up.');
+
+    /* Later, "MDT-001, paid" closes the same row. */
+    await says('c2', '2027-11-22', 'MDT-001, paid.', { name: 'MDT-001', stage: 'Paid', details: [{ label: 'Paid', value: '36,000' }] });
+    expect(bills()).toHaveLength(3);
+    expect([billOf('m1').stage, billOf('m1').fields.Paid, billOf('m1').fields.Amount]).toEqual(['Paid', 'USD 36,000', '36,000 dollars']);
+  });
+
+  it('a morning with no invoice sent says nothing is owed by saying nothing about it', async () => {
+    const { prisma, board } = aStore();
+    await eachMilestoneHasItsInvoice(prisma, 'g1');
+    const now = '2026-11-02T06:00:00Z';
+    const t = theCollectionsDirectMorning({
+      groundId: 'fees', label: 'Invoices', billWord: 'invoice', loans: false, bills: await theBillsOnRecord(prisma, 'fees', new Date(now)), served: { ...(await board(now)), raisingInvoices: true },
+      people: [], hers: new Set(['p-brian']), account: { waits: [], promises: [], entries: [] } as any, lastCheckIn: {}, firstOpened: {}, workingDays: null, now: new Date(now), zone: 'Africa/Nairobi',
+    } as any);
+    expect(t.parts.flatMap((p) => p.lines).filter((l) => !l.boardOnly).map((l) => l.text).join(' ')).not.toMatch(/KES|owed|paid/);
+    expect(t.subjectAfterTheName).toBe('nothing needs you today');
+  });
+
+  it('writes nothing with either switch off, on a check-in that is not a project, or for a milestone with no money that is not accepted', async () => {
+    for (const org of [{ release3InvoicesOn: false, release5ProjectsOn: true }, { release3InvoicesOn: true, release5ProjectsOn: false }]) expect(await eachMilestoneHasItsInvoice(aStore(org).prisma, 'g1')).toBe(0);
+    expect(await eachMilestoneHasItsInvoice(aStore(undefined, 'sales team').prisma, 'g1')).toBe(0);
+    const noMoney = aStore(undefined, undefined, [milestone('m1', 'The tanks fixed', '2026-11-30', null, { stage: 'Delivered' }), milestone('m2', 'The handover', '2026-11-30', null, { stage: 'Accepted' })]);
+    expect(await eachMilestoneHasItsInvoice(noMoney.prisma, 'g1')).toBe(1);
+    expect(noMoney.items.filter((i) => i.kind === 'bill').map((i) => i.name)).toEqual(['Mastercard market study, The handover']);
   });
 
   it('reads the switch off for an organisation it cannot find', async () => {
@@ -138,7 +288,7 @@ describe('Release 5: the lead\'s morning on a project', () => {
     const project = theProjectBoard(MASTERCARD_RECORDS as any, TODAY);
     const t = theTargetLines({ releaseFiveProjects: true, project, kindOfWork: 'a funded project' }, new Date('2026-11-01T05:00:00Z'), 'Africa/Nairobi');
     expect(t.lines.map((l) => l.text)).toEqual([
-      'Milestone 1, The inception report, is next. Due 30 November. 30% of the contract is paid when it is accepted. It is started.',
+      'Milestone 1, The inception report, is next. Due 30 November. 30% of the contract is paid when it is done. It is started.',
       'The tightest month is December, KES 210,000 short if nothing else comes in by then.',
     ]);
   });
