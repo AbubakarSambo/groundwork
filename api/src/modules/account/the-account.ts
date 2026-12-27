@@ -9,6 +9,7 @@ import { whatTheLeadSet } from '../board/what-the-lead-set-stays-set';
 import { targetsFor, UNLESS_SOMEBODY_SAYS } from '../board/whose-number-is-whose-business';
 import { withoutWhatTheLeadHasNotToldThemAbout } from '../board/an-untold-goal-is-not-a-board-objective';
 import { aFilesName } from '../documents/a-documents-name';
+import { documentWhereFor, EVERYBODY_ON_THE_CHECK_IN } from '../documents/who-can-see-a-document';
 import { whoseRecordItIs } from '../board/who-may-read-a-record';
 import { STAGE_DONE } from '../board/an-offices-open-items';
 import { whereItStandsInWords } from '../conversation/where-the-check-ins-work-stands';
@@ -216,7 +217,7 @@ export async function theAccountOf(prisma: any, groundId: string, now: Date = ne
 
   const sourceIds = [...new Set(items.map((i) => i.sourceEntryId).filter(Boolean).map(String))];
   const userIds = participants.map((p) => p.userId).filter((u): u is string => !!u);
-  const [targets, untold, saidLines, proof, filings, takenBack, provedLines, waitRows, promiseRowsAll, round, nextOpens, assessments, sayers, notRead, replaced, documentRows, figuresSaid] = await Promise.all([
+  const [targets, untold, saidLines, proof, filings, takenBack, provedLines, waitRows, promiseRowsAll, round, nextOpens, assessments, sayers, notRead, replaced, documentRows, openWords, figuresSaid] = await Promise.all([
     theTargetsNow<any>(prisma, { groundId, ...(opts.asOf ? { createdAt: { lte: day } } : {}) }, { select: { id: true, name: true, dueOn: true, target: true, count: true, unit: true, direction: true, ownerParticipantId: true, setByParticipantId: true, isADecisionAboutAPerson: true } }, day, { asOf: !!opts.asOf }).catch(() => []),
     Promise.resolve(prisma?.personObjective?.findMany?.({ where: { groundId, awareness: 'NOT_TOLD' }, select: { id: true, participantId: true, text: true, awareness: true, authoredBy: true, kind: true } })).catch(() => []),
     everyLineSaid(prisma, { groundId, reader: THE_LEAD }),
@@ -234,10 +235,15 @@ export async function theAccountOf(prisma: any, groundId: string, now: Date = ne
     /* A voice note kept with no words yet (theTranscriptKept): it came, and has not been read. */
     userIds.length ? Promise.resolve(prisma?.voiceNote?.findMany?.({ where: { userId: { in: userIds }, transcript: null }, select: { id: true, userId: true, createdAt: true }, orderBy: { createdAt: 'asc' } })).catch(() => []) : [],
     Promise.resolve(prisma?.recordEntry?.findMany?.({ where: { participant: { groundId }, replacedAt: { not: null } }, select: { id: true, participantId: true, checkInId: true, createdAt: true, replacedAt: true } })).catch(() => []),
-    Promise.resolve(prisma?.groundDocument?.findMany?.({ where: { groundId }, select: { id: true, participantId: true, createdAt: true, fileName: true, holds: true, content: true, evidence: { select: { id: true, shows: true, workItemId: true } } }, orderBy: { createdAt: 'asc' } })).catch(() => []),
+    Promise.resolve(prisma?.groundDocument?.findMany?.({ where: { groundId }, select: { id: true, participantId: true, createdAt: true, fileName: true, holds: true, evidence: { select: { id: true, shows: true, workItemId: true } } }, orderBy: { createdAt: 'asc' } })).catch(() => []),
+    /* The words of a file are read only where everybody on the check-in may open it: this one account is every reader's, so a private file's words
+       never decide what any of them reads (documentWhereFor; Hafsah, 26 December 2026). */
+    Promise.resolve(prisma?.groundDocument?.findMany?.({ where: documentWhereFor(groundId, EVERYBODY_ON_THE_CHECK_IN, process.env.CONTEXT_ENABLED !== 'false'), select: { id: true, content: true } })).catch(() => []),
     /* The line the numbers read tied to each target, one per person (readTheNumbersOffTheRecord). */
     Promise.resolve(prisma?.groundObjectiveSaid?.findMany?.({ where: { groundId }, select: { objectiveId: true, participantId: true, said: true, count: true } })).catch(() => []),
-  ]);  const provedDocuments = theDocumentsTheyRestOn(provedLines);
+  ]);
+  const wordsOf = new Map(((openWords ?? []) as any[]).map((d) => [String(d.id), String(d.content ?? '')]));
+  const provedDocuments = theDocumentsTheyRestOn(provedLines);
   /* A goal not told yet is told from the others partly by the names on the check-in, which are not the work ("Take the renewals over from Amina"). */
   const named = (untold as any[])?.length ? ((await Promise.resolve(prisma?.groundParticipant?.findMany?.({ where: { groundId }, select: { id: true, userId: true, nameGiven: true } })).catch(() => [])) ?? []) as any[] : [];
   const names = named.length ? ((await Promise.resolve(prisma?.user?.findMany?.({ where: { id: { in: named.map((p) => p.userId).filter(Boolean) } }, select: { id: true, firstName: true, lastName: true } })).catch(() => [])) ?? []) as any[] : [];
@@ -321,13 +327,13 @@ export async function theAccountOf(prisma: any, groundId: string, now: Date = ne
           id: String(f.documentId ?? ''), evidenceId: f.evidenceId ?? null, documentId: f.documentId ?? null, name: f.name, readAs: f.readAs ?? null, shows: f.shows ?? null, filedBy: f.participantId ?? null, on: f.createdAt,
           isProof: aFilingIsProof(f, provedDocuments, i.stage ?? null),
         })),
-        /* And a file filed on no item, on each item it names or gave a detail, so no item is said with nothing filed (recording 13, F3.7). */
+        /* And a file filed on no item, on each item it names (in its words where everybody may open it, else in what it was filed as showing) or gave a detail, so no item is said with nothing filed (recording 13, F3.7). */
         ...((documentRows ?? []) as any[]).filter((d) => !takenBack.has(String(d.id)) && (!opts.asOf || by(d.createdAt, day)))
           .flatMap((d) => {
             const onNone = ((d.evidence ?? []) as any[]).find((e) => !e.workItemId);
             if (!onNone || ((d.evidence ?? []) as any[]).some((e) => e.workItemId === String(i.id))) return [];
             const aDetailCameFromIt = theDetailsWithTheirSources(i.fields).some((x) => [x.from, ...x.alsoSaid.map((y) => y.from)].some((f) => f?.documentId === String(d.id)));
-            if (!aDetailCameFromIt && !theItemsALineNames(`${d.content ?? ''} ${onNone.shows ?? ''}`.replace(/\s+/g, ' '), [withHistory[n]]).length) return [];
+            if (!aDetailCameFromIt && !theItemsALineNames(`${wordsOf.get(String(d.id)) ?? ''} ${onNone.shows ?? ''}`.replace(/\s+/g, ' '), [withHistory[n]]).length) return [];
             return [{ id: String(d.id), evidenceId: onNone.id ?? null, documentId: String(d.id), name: aFilesName(d), readAs: null, shows: onNone.shows ?? (d.holds as any)?.whatItIs ?? null, filedBy: d.participantId ?? null, on: new Date(d.createdAt), isProof: false }];
           }),
       ],

@@ -89,4 +89,17 @@ describe('a file filed on no one item is said on each item it names (recording 1
     const a = await theAccountOf(theOffice(), 'g-assembly', NOW);
     expect(theFactSaid({ fact: 'stands', ref: 'w-grant' }, a, who)).toContain('with nothing filed that shows it yet');
   });
+
+  /* Hafsah, 26 December 2026: this one account is every reader's, so the words of a file kept private are never read into it. */
+  it('a file its sender kept private is not found on an item by its own words, for anybody', async () => {
+    const db = theOffice();
+    const files = await db.groundDocument.findMany();
+    const asked: any[] = [];
+    db.groundDocument.findMany = jest.fn(async ({ where, select }: any) => { if (select?.content) { asked.push(where); return files.filter((f: any) => f.id !== 'd-bills'); } return files.map(({ content: _words, ...f }: any) => f); });
+    const a = await theAccountOf(db, 'g-assembly', NOW);
+    expect(a.items.find((i) => i.id === 'w-sugar')!.files).toEqual([]);
+    expect(a.items.find((i) => i.id === 'w-parts')!.files.map((f) => f.documentId)).toEqual(['d-letter']);
+    expect(asked.length).toBeGreaterThan(0);
+    for (const where of asked) expect(JSON.stringify(where)).toContain('"visibility":"OPEN"');
+  });
 });

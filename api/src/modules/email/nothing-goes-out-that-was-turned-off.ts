@@ -214,6 +214,8 @@ export const WHAT_EACH_MAIL_IS: Record<string, WhatKindOfMail> = {
   sendGroundClosed: 'asked for',
   sendResolutionProposal: 'asked for',
   sendLateCorrectionNotice: 'asked for',
+  /* Who runs the check-in about them from now: told once, when it is handed over. */
+  sendWhoRunsItNow: 'asked for',
   sendParticipantCheckedIn: 'asked for',
   sendCoachRequestReceived: 'asked for',
   sendRecordPortabilityNotice: 'about paying',
