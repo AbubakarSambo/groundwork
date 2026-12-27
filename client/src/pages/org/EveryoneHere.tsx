@@ -12,7 +12,7 @@ import {
   Section, Stack, Folded, TextField, Select, Choices, Button, PeopleTable, PeopleTableHead, PersonRow, Tag, Note, Empty,
   type TagTone, Skeleton, OpenRow, OpenRows } from '@/components/gw/ui'
 import {
-  type OrgMember, fetchMembers, nameOf, firstNameOf, initialsOf, isNamePlaceholder, roleWord, theRoleLine, statusWord, needsSomething, whereTheySitLine, checkInsPartsApart,
+  type OrgMember, fetchMembers, nameOf, firstNameOf, initialsOf, isNamePlaceholder, roleWord, theRoleLine, fromGroundworkSays, statusWord, needsSomething, whereTheySitLine, checkInsPartsApart,
 } from './people-here'
 import { TheirNumberInTheRow } from './their-number'
 import { RemoveFromTheOrganisation } from './ask-first-in-the-page'
@@ -232,7 +232,7 @@ export function aPersonsLine(m: OrgMember, role: string | null): string {
     'Takes part': 'Takes part in check-ins.',
     Guest: 'A guest.',
   } as Record<string, string>)[role ?? ''] ?? (role ? `${role}.` : '')
-  return [where ? `${where}.` : '', team, can].filter(Boolean).join(' ')
+  return [where ? `${where}.` : '', team, can, fromGroundworkSays(m) ?? ''].filter(Boolean).join(' ')
 }
 
 export function EveryoneHere({ orgName, ownerId }: { orgName: string; ownerId: string | null }) {
@@ -455,7 +455,10 @@ export function EveryoneHere({ orgName, ownerId }: { orgName: string; ownerId: s
                       {/* "None" alone, at phone width where the column name has collapsed away, read
                           as a bare word with nothing to attach to (U.4 review, item 12). */}
                       <span>{m.team?.trim() || 'No team'}</span>
-                      <Tag tone={roleTagTone(role)}>{role}</Tag>
+                      <span>
+                        <Tag tone={roleTagTone(role)}>{role}</Tag>
+                        {fromGroundworkSays(m) && <span className="gwui-field-help">{fromGroundworkSays(m)}</span>}
+                      </span>
                       <span>
                         <Tag tone={statusTagTone(st)}>{st}</Tag>
                         {/* Their number, always, with "Change" to add or change it here (Hafsah, 30 October 2026); where

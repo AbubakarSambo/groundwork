@@ -625,7 +625,8 @@ export class UsersService {
           role: true,
           /* A guest added with no seat for them reads "No seat on your plan" (U.4 re-review). */
           heldForASeat: true,
-          user: { select: { id: true, email: true, firstName: true, lastName: true, isActive: true, isEmailVerified: true, createdAt: true, phoneNumber: true } },
+          /* Whether they are Groundwork's own staff, read once here and served as `fromGroundwork`, never by its own name (27 December 2026). */
+          user: { select: { id: true, email: true, firstName: true, lastName: true, isActive: true, isEmailVerified: true, createdAt: true, phoneNumber: true, isPlatformAdmin: true } },
         },
       }),
       this.prisma.organizationMembership.count({ where: inThisOrganisation }),
@@ -637,9 +638,19 @@ export class UsersService {
     /* Somebody whose place is held with a request for an admin reads "Waiting to be let in" (or "Not let in" once declined), not "No seat on
        your plan": nobody ran out of seats (26 November 2026). The same fact every reader of waiting reads (third review, item 6). */
     const askedFor = await whoIsNotLetInYet(this.prisma, rows.map((r) => ({ id: r.user.id, userId: r.user.id })), organizationId);
-    const users = rows.map((r) => askedFor.has(r.user.id)
-      ? { ...r.user, role: r.role as string, waitingToBeLetIn: true, heldForASeat: false }
-      : { ...r.user, role: r.role as string, waitingToBeLetIn: false, heldForASeat: !!r.heldForASeat || overThePlan.held.has(r.user.id) });
+    /*
+     * SOMEBODY FROM GROUNDWORK IS SHOWN AS ONE (Hafsah, 27 December 2026). The setup team's Abubakar was an admin of DIL and nobody there
+     * knew he was Groundwork's, so nobody knew he could read their check-ins. The organisation's own people list says so, and its admins
+     * can remove him as they would anybody.
+     */
+    const users = rows.map(({ role, heldForASeat, user: { isPlatformAdmin, ...user } }) => ({
+      ...user,
+      role: role as string,
+      fromGroundwork: isPlatformAdmin === true,
+      ...(askedFor.has(user.id)
+        ? { waitingToBeLetIn: true, heldForASeat: false }
+        : { waitingToBeLetIn: false, heldForASeat: !!heldForASeat || overThePlan.held.has(user.id) }),
+    }));
 
     /*
      * WHERE EACH PERSON ACTUALLY GOT TO, which is the only question an admin has at any scale

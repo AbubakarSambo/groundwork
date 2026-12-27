@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { apiClient } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import { useWhatsAppIsOn } from '@/lib/whatsapp-is-on'
-import { type OrgMember, fetchMembers, nameOf, firstNameOf, initialsOf, statusWord, A_FAILURE, whatRemovingSays } from './people-here'
+import { type OrgMember, fetchMembers, nameOf, firstNameOf, initialsOf, statusWord, A_FAILURE, whatRemovingSays, fromGroundworkSays } from './people-here'
 import { useSaveTheirNumber } from './their-number'
 import { AskFirst, RemoveFromTheOrganisation } from './ask-first-in-the-page'
 import { Page, PageTitle, Section, Panel, Stack, FieldRows, FieldRow, ChoiceCards, Tag, Button, TextField, Select, Note, Skeleton } from '@/components/gw/ui'
@@ -211,6 +211,7 @@ export function OnePersonPage() {
 
       <Section heading={`Role at ${orgName}`} note={designPass ? undefined : 'Changes apply straight away.'}>
         {isOwner && <Note>{isMe ? 'You own this organisation, so your role cannot be changed here.' : `${first} owns this organisation, so their role cannot be changed here.`}</Note>}
+        {fromGroundworkSays(m, name) && <Note>{fromGroundworkSays(m, name)}</Note>}
         {designPass ? (
           /* The design pass: the four roles as plain radio rows; the chosen one is marked by its radio, never a frame. */
           <fieldset className="dp-fieldset" aria-label={`Role at ${orgName}`}>
