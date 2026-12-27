@@ -41,14 +41,17 @@ export function everythingItTracksIsDone(items: { stage?: string | null }[]): bo
 /**
  * Nobody answered any of the three latest rounds that are over, by the one count of the round (grounds/this-sessions-count.ts, R4): a round
  * is over once a later one has begun, or everybody it counts is done with it; somebody with an answer of theirs in it has answered it. A
- * round still open today is not counted against them, and fewer than three rounds over says nothing.
+ * round still open today is not counted against them, and fewer than three rounds over says nothing. Nor does a round somebody is answering now: the
+ * check-in is in use again (27 December Busara recording: Faraja read "Nobody has answered" minutes after answering).
  */
 export function nobodyAnsweredTheLastThree(round: Pick<TheRound, 'bySession' | 'clock'>): boolean {
+  const used = (s: { answered: unknown[]; started: unknown[] }) => s.answered.length > 0 || s.started.length > 0;
   const over = Object.values(round.bySession)
     .filter((s) => s.onTheCheckIn.length && (s.sessionNumber < round.clock.currentSession || !s.notYet.length))
     .sort((a, b) => a.sessionNumber - b.sessionNumber);
   const lastThree = over.slice(-3);
-  return lastThree.length === 3 && lastThree.every((s) => !s.answered.length && !s.started.length);
+  const since = lastThree[0]?.sessionNumber;
+  return lastThree.length === 3 && !Object.values(round.bySession).some((s) => s.sessionNumber >= since && used(s));
 }
 
 /** The one line for the lead's morning, or none while the check-in is still in use. */
