@@ -1,3 +1,4 @@
+import { WHAT_SAYS_THEY_ARE_STILL_HERE, theyHaveLeft } from '../users/still-in-this-organisation';
 import { isAnAccountGiven } from '../grounds/an-answer-includes-a-refusal';
 import { thePromisesNow } from '../board/where-each-thing-stands-now';
 import { isNotLetInYet, withWhoIsNotLetInMarked } from '../grounds/who-an-admin-did-not-let-in';
@@ -185,12 +186,12 @@ export async function sendWhoHasGoneQuiet(
   const grounds: any[] = await everyRowAPageAtATime((page: any) => prisma.ground.findMany({
     /* Gated by the check-in's own date, as this file says: nothing about a check-in made before the engagement messages began. */
     where: { status: { notIn: TERMINAL }, createdAt: { gte: release }, ...inThisRunsOrganisation() },
-    select: { id: true, label: true, initiatorId: true },
+    select: { id: true, label: true, initiatorId: true, organizationId: true, initiator: { select: WHAT_SAYS_THEY_ARE_STILL_HERE } },
     orderBy: { id: 'asc' },
     ...page,
   }), 1000);
   const byLead = new Map<string, { id: string; label: string }[]>();
-  for (const g of grounds) byLead.set(g.initiatorId, [...(byLead.get(g.initiatorId) ?? []), g]);
+  for (const g of grounds) if (!theyHaveLeft(g.initiator, g.organizationId)) byLead.set(g.initiatorId, [...(byLead.get(g.initiatorId) ?? []), g]);
   const base = (deps.frontendUrl || '').replace(/\/$/, '');
   const week = `${now.getUTCFullYear()}-${Math.floor((now.getTime() - Date.UTC(now.getUTCFullYear(), 0, 1)) / (7 * DAY))}`;
   let tried = 0;
@@ -219,8 +220,8 @@ export async function sendWhoHasGoneQuiet(
       }
       const total = found.reduce((n, c) => n + quietIn(c), 0);
       if (total < 3) continue;
-      const user = await prisma.user.findUnique({ where: { id: leadId }, select: { email: true, firstName: true, deletedAt: true, isActive: true, organizationId: true } });
-      if (!user?.email || user.deletedAt || user.isActive === false) continue;
+      const user = await prisma.user.findUnique({ where: { id: leadId }, select: { email: true, firstName: true } });
+      if (!user?.email) continue;
       const mostOf = found.find(mostOfTheTeamIs);
       if (await isAlreadyHeld(prisma, QUIET_SENDER, user.email)) continue;
       const w = mostOf ? theTeamWords(user.firstName, mostOf) : theAcrossWords(user.firstName, found);

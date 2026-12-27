@@ -52,7 +52,7 @@ export function askGroundwork(opts: {
     groundContextItem: { findMany: jest.fn(async () => opts.contextItems ?? []) },
     commitment: { create: jest.fn(async () => ({})), findUnique: jest.fn(async () => null), findMany: jest.fn(async () => []) },
     checkIn: { findMany: jest.fn(async () => opts.checkIns ?? []) },
-    organizationMembership: { findUnique: jest.fn(async () => ({ role: opts.role ?? 'MEMBER' })), findMany: jest.fn(async () => []) },
+    organizationMembership: { findUnique: jest.fn(async () => ({ role: opts.role ?? 'MEMBER' })), findMany: jest.fn(async () => []), count: jest.fn(async () => 0) },
     organization: { findUnique: jest.fn(async () => ({ name: 'Baridi' })), findMany: jest.fn(async (a: any) => (opts.whatsAppIsOn ? (a?.where?.id?.in ?? []).map((id: string) => ({ id })) : [])) },
     companyPicture: { findUnique: jest.fn(async () => null) },
     subject: { findMany: jest.fn(async () => opts.subjects ?? []), count: jest.fn(async () => 0) },

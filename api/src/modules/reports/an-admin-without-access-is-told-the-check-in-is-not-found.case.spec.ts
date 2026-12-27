@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { NotFoundException } from '@nestjs/common';
 import { BoardService } from '../board/board.service';
 import { ReportsService } from './reports.service';
@@ -26,7 +27,7 @@ function prismaFor(scenario: string) {
   const reads = { findMany: jest.fn(async () => []), findFirst: jest.fn(async () => null), findUnique: jest.fn(async () => null), count: jest.fn(async () => 0), aggregate: jest.fn(async () => ({})) };
   const own: any = {
     ground: { findUnique: jest.fn(async () => structuredClone(g)), findFirst: jest.fn(async () => structuredClone(g)) },
-    user: { findUnique: jest.fn(async () => ({ role: 'ADMIN', organizationId: 'org1' })) },
+    ...usersWhoBelongAtHome({ findUnique: jest.fn(async () => ({ role: 'ADMIN', organizationId: 'org1' })) }),
     groundParticipant: { findFirst: jest.fn(async () => null), findMany: async () => [] },
   };
   return new Proxy(own, {

@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { atAGlanceTiles } from './what-this-session-holds';
 import { ReportsService } from './reports.service';
 
@@ -42,7 +43,7 @@ describe('the last tile is a sentence', () => {
     };
     const svc = Object.create(ReportsService.prototype) as any;
     const reads = { findMany: async () => [], findFirst: async () => null, findUnique: async () => null, count: async () => 1, aggregate: async () => ({ _max: {} }) };
-    svc.prisma = new Proxy({ ground: { ...reads, findUnique: async () => ground } } as any, { get: (t: any, k: string) => t[k] ?? reads });
+    svc.prisma = new Proxy({ ...usersWhoBelongAtHome({ ...reads, findUnique: async () => ({ organizationId: 'org-1' }) as any }), ground: { ...reads, findUnique: async () => ground } } as any, { get: (t: any, k: string) => t[k] ?? reads });
     svc.isAnAdminOf = async () => false;
     for (const reader of ['u-lead', 'u-miriam']) {
       const served: any = await svc.sessionReport('g-1', 2, reader, 'org-1');

@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { writeTheRisks, afterTheRecordChanged, theRisksAsThisReaderReadsThem, theRiskKeptOn, onlyTheRisksThatHold, RISK_KEPT, RISK_WRITER_VERSION, THE_RISK_WRITER_PROMPT, THE_TEAM_SENTENCE_PROMPT } from './the-risk-writer';
 import { answeringBothReadings } from './the-risk-writers-two-readings.stand-in';
 import * as theOneCount from '../reports/how-many-have-answered';
@@ -64,7 +65,7 @@ function aRecord(grounds: Ground[], extra: { lapsed?: any[] } = {}) {
       updateMany: async ({ where, data }: any) => { for (const p of extra.lapsed ?? []) if (where.id.in.includes(p.id)) Object.assign(p, data); return {}; },
     },
     groundContextItem: { findMany: async () => [] },
-    user: { findUnique: async () => EBELE, findMany: async () => [] },
+    ...usersWhoBelongAtHome({ findUnique: async () => EBELE, findMany: async () => [] }),
     organization: { findUnique: async () => ({ timeZone: 'Africa/Lagos' }), findMany: async () => [] },
     platformSetting: {
       findUnique: async ({ where }: any) => (settings.has(where.key) ? { key: where.key, value: settings.get(where.key) } : null),

@@ -19,9 +19,10 @@ function world(opts: { grounds?: any[]; had?: boolean; inactive?: boolean } = {}
   const sent: any[] = [];
   const prisma: any = {
     platformSetting: { findUnique: async () => ({ value: { at: RELEASE.toISOString() } }) },
-    ground: { findMany: async ({ where }: any) => { asked.push(where); return opts.grounds ?? [{ id: 'g1', label: 'Sales team, Q4', initiatorId: 'u-w', runsUntilEnded: true }]; } },
+    ground: { findMany: async ({ where }: any) => { asked.push(where); return opts.grounds ?? [{ id: 'g1', label: 'Sales team, Q4', initiatorId: 'u-w', organizationId: 'o1', runsUntilEnded: true, initiator: { isActive: opts.inactive === false ? false : true, deletedAt: null, memberships: [{ organizationId: 'o1' }] } }]; } },
     checkIn: { findMany: async () => [...['Miriam', 'Bisi', 'Femi', 'Kofi', 'Amina'].map((n) => row(n, 'COMPLETED')), row('Omar', 'NOT_STARTED')] },
-    user: { findUnique: async () => ({ email: 'wairimu@baridi.test', firstName: 'Wairimu', deletedAt: null, isActive: opts.inactive === false ? false : true }) },
+    /* Whether the lead has left is read off the check-in's lead (still-in-this-organisation.ts), not this lookup, which only finds where to write. */
+    user: { findUnique: async () => ({ email: 'wairimu@baridi.test', firstName: 'Wairimu' }) },
     notification: { findFirst: async () => (opts.had ? { id: 'n' } : null) },
   };
   const email = { sendHeresWhatIsNew: jest.fn(async (to: string, subject: string, lines: string[], linkLabel: string, linkUrl: string) => { sent.push({ to, subject, lines, linkLabel, linkUrl }); }) };
@@ -106,6 +107,10 @@ describe('who is not written to', () => {
   it('a lead who has had it', async () => { expect(await world({ had: true }).run()).toEqual({ tried: 0 }); });
   it('a lead with no check-in made before the release and still going', async () => { expect(await world({ grounds: [] }).run()).toEqual({ tried: 0 }); });
   it('a lead who has left', async () => { expect(await world({ inactive: false }).run()).toEqual({ tried: 0 }); });
+  it('a lead who left this organisation but still belongs to another', async () => {
+    const grounds = [{ id: 'g1', label: 'Sales team, Q4', initiatorId: 'u-w', organizationId: 'o1', runsUntilEnded: true, initiator: { isActive: true, deletedAt: null, memberships: [{ organizationId: 'o2' }] } }];
+    expect(await world({ grounds }).run()).toEqual({ tried: 0 });
+  });
   it('and it is a routine mail we decided to send, so the opt-out and the one a day hold', () => {
     expect(whatThisMailIs('sendHeresWhatIsNew')).toBe('we decided to send it');
     expect(ROUTINE_EMAILS.has('sendHeresWhatIsNew')).toBe(true);

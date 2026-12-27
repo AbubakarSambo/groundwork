@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { NotFoundException } from '@nestjs/common';
 import { EVALUATION_SCENARIOS } from '../reports/is-this-an-evaluation-check-in';
 import { GroundMode, GroundScenario, PartyType } from '@prisma/client';
@@ -107,7 +108,7 @@ function openTheBoard(ground: any, userId: string, viewer: { role: string; organ
   const checkIns = checkInsFor(ground.participants);
   const prisma: any = new Proxy({
     ground: model({ findUnique: jest.fn(async () => structuredClone({ ...ground, checkIns })) }),
-    user: model({ findUnique: jest.fn(async () => viewer) }),
+    ...usersWhoBelongAtHome(model({ findUnique: jest.fn(async () => viewer) }), ['u-guest']),
     checkIn: model({ findMany: jest.fn(async () => structuredClone(checkIns)) }),
     groundDependency: model({ findMany: jest.fn(async () => structuredClone(waits)) }),
     recordEntry: model({ findMany: jest.fn(async () => ground.participants.filter((p: any) => !p.managingOnly).map((p: any) => ({

@@ -279,11 +279,17 @@ export class UsersController {
     return this.usersService.colleaguesOf(user.organizationId, user.id);
   }
 
+  @Get('me/leave')
+  @ApiOperation({ summary: 'What leaving the organisation you are in would do, and whether you may leave it yet' })
+  async whatLeavingMeans(@CurrentUser() user: CurrentUserData) {
+    return this.usersService.whatLeavingMeans(user.id, user.organizationId);
+  }
+
   @Post('me/leave')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Deactivate own membership (self-serve leave org)' })
-  async leaveOrg(@CurrentUser('id') userId: string) {
-    return this.usersService.leaveOrg(userId);
+  @ApiOperation({ summary: 'Leave the organisation you are in; your sign-in and other organisations stay' })
+  async leaveOrg(@CurrentUser() user: CurrentUserData) {
+    return this.usersService.leaveOrg(user.id, user.organizationId);
   }
 
   /**

@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { theLinesThisReaderMayRead, thePerson, THE_LEAD } from '../conversation/who-may-read-a-line';
 import { EntryService } from '../entry/entry.service';
 import { makeService, person, entry } from './__fixtures__/a-cohort-for-the-session-report';
@@ -27,7 +28,7 @@ const SETUP = [
 async function commitTheSetup() {
   const turns: any[] = [];
   const prisma: any = {
-    user: { findUnique: jest.fn(async () => ({ role: 'ADMIN', email: 'amina@test.com' })) },
+    ...usersWhoBelongAtHome({ findUnique: jest.fn(async () => ({ role: 'ADMIN', email: 'amina@test.com' })) }),
     organization: { findUnique: jest.fn(async () => ({ whoMayOpenCheckIns: 'NAMED_LEADS', checkInsNeedApproval: false })), update: jest.fn(async () => ({})) },
     platformSetting: { findUnique: jest.fn(async () => null) },
     entryDraft: { findUnique: jest.fn(async () => null), updateMany: jest.fn(async () => ({ count: 0 })) },

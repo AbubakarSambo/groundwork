@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { GroundMode, GroundScenario, PartyType } from '@prisma/client';
 import { BAD_FAITH_CODES, CARRYING_CODES, POSITIVE_CODES } from '../patterns/pattern-library';
 
@@ -95,7 +96,7 @@ function databaseFor(ground: any, rows: any[]) {
         findUnique: jest.fn(async () => withPatterns()),
         findFirst: jest.fn(async () => withPatterns()),
       }),
-      user: model({ findUnique: jest.fn(async (a: any) => USERS[a?.where?.id] ?? null) }),
+      ...usersWhoBelongAtHome(model({ findUnique: jest.fn(async (a: any) => USERS[a?.where?.id] ?? null) }), ['u-amaka']),
       checkIn: model({ findMany: jest.fn(async () => copy(CHECK_INS)) }),
       groundParticipant: model({
         findFirst: jest.fn(async (a: any) => {

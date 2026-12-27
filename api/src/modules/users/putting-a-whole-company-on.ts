@@ -193,8 +193,8 @@ export function planFor(
 }
 
 /**
- * AN ADDRESS THAT LOOKS MISTYPED IS ASKED ABOUT ONCE (recording 22, F1.6). Patience typed Tunde's address as federal@dil-demo.tset while
- * everybody else here is at dil-demo.test, and nothing pointed it out. Read against the organisation's own record: a domain nobody here
+ * AN ADDRESS THAT LOOKS MISTYPED IS ASKED ABOUT ONCE (recording 22, F1.6). Patience typed Tunde's address as federal@office-demo.tset while
+ * everybody else here is at office-demo.test, and nothing pointed it out. Read against the organisation's own record: a domain nobody here
  * uses that is one or two letters away from one somebody here does is said back as the address it probably is. The admin fixes it, or sends
  * it as typed. Null where it reads as written.
  */

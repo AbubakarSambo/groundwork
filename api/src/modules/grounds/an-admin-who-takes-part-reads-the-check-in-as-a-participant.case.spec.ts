@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { GroundsService } from './grounds.service';
 import { GroundMode, PartyType } from '@prisma/client';
 
@@ -33,7 +34,7 @@ function service(inIt: boolean, jumaIs: 'ADMIN' | 'MEMBER') {
     groundBaseline: { findFirst: async () => null },
     personObjective: { findMany: async () => [] },
     ground: { findFirst: jest.fn(async () => JSON.parse(JSON.stringify(g))), findUnique: jest.fn(async () => JSON.parse(JSON.stringify(g))), findMany: jest.fn(async () => []) },
-    user: { findUnique: jest.fn(async ({ where }: any) => ({ role: where.id === 'u-juma' ? jumaIs : where.id === LEAD ? 'LEAD' : 'MEMBER', organizationId: 'org1', email: `${where.id}@x.test` })) },
+    ...usersWhoBelongAtHome({ findUnique: jest.fn(async ({ where }: any) => ({ role: where.id === 'u-juma' ? jumaIs : where.id === LEAD ? 'LEAD' : 'MEMBER', organizationId: 'org1', email: `${where.id}@x.test` })) }),
     groundParticipant: { findFirst: async () => null, findMany: async () => [] },
     organization: { findUnique: async () => ({ subscriptionPlan: 'FREE', subscriptionStatus: 'ACTIVE', freeExtensionUsed: false }) },
     leadContextNote: { findMany: async () => [] },

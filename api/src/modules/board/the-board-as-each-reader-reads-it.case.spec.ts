@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { BoardService } from './board.service';
 import { ReportsService } from '../reports/reports.service';
 import { GroundMode, GroundScenario, PartyType } from '@prisma/client';
@@ -86,7 +87,7 @@ function boardFor(requestingUserId: string, viewerRole = 'MEMBER', opts: { mayWo
   });
   const prisma: any = new Proxy({
     ground: model('ground', { findUnique: jest.fn(async () => JSON.parse(JSON.stringify(GROUND))) }),
-    user: model('user', { findUnique: jest.fn(async () => ({ role: viewerRole, organizationId: 'org-1' })) }),
+    ...usersWhoBelongAtHome(model('user', { findUnique: jest.fn(async () => ({ role: viewerRole, organizationId: 'org-1' })) })),
     checkIn: model('checkIn', { findMany: jest.fn(async () => JSON.parse(JSON.stringify(CHECK_INS))) }),
     groundDocument: model('groundDocument', {
       findMany: jest.fn(async () => [{ createdAt: new Date('2026-09-21T09:00:00Z') }]),

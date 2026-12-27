@@ -479,20 +479,16 @@ export interface Guide {
 
 const OPEN_SUITES = 'Open Suites in the menu.';
 /*
- * LEAVING, BY ASKING (Hafsah, 11 December 2026). Asked on email, WhatsApp or Ask, Groundwork says what leaving means and asks if they are sure;
- * only a clear yes leaves, through the Leave button's own action (users/leaving-groundwork.ts). The only admin is told what that means first,
- * and offered somebody made an admin in the chat (channels month, run 12, R12-3: Grace was sent to the People page). Who she names goes to
- * change_someones_role, which says it back and makes the change only on her yes.
+ * LEAVING, BY ASKING (Hafsah, 11 December 2026). Asked on email, WhatsApp or Ask, Groundwork says what leaving means, in the words Settings
+ * shows (users/leaving-groundwork.ts, whatLeavingMeans), and asks if they are sure; only a clear yes leaves, through the Leave button's own
+ * action. The only admin cannot leave yet, and is offered somebody made an admin in the chat (channels month, run 12, R12-3: Grace was sent to
+ * the People page). Who she names goes to change_someones_role, which says it back and makes the change only on her yes.
  */
-export const whatLeavingMeans = (organisation: string, theOnlyAdmin: boolean): string => [
-  ...(theOnlyAdmin ? [
-    `You are the only admin in ${organisation}. Once you leave, nobody there will be able to do what only an admin can do, such as adding people, changing the organisation's settings or making somebody else an admin.`,
-    'If somebody should take over, tell me who, and I will make them an admin before you go.',
-  ] : []),
-  `If you leave, you will lose access to ${organisation} straight away. What you said in your check-ins stays on the record.`,
-  `Are you sure you want to leave ${organisation}?`,
-].join(' ');
-export const youHaveLeft = (organisation: string): string => `You have left ${organisation}, so you can no longer sign in to it. What you said in your check-ins stays on the record.`;
+export const ARE_YOU_SURE = (organisation: string): string => `Are you sure you want to leave ${organisation}?`;
+export const WHO_SHOULD_TAKE_OVER = 'If somebody should take over, tell me who, and I will make them an admin.';
+export const youHaveLeft = (organisation: string, keptIn: string[] = []): string => keptIn.length
+  ? `You have left ${organisation}. You still have your sign-in and your place in ${keptIn.length < 2 ? keptIn[0] : `${keptIn.slice(0, -1).join(', ')} and ${keptIn[keptIn.length - 1]}`}. What you said in your check-ins stays on the record.`
+  : `You have left ${organisation}, so you can no longer sign in to it. What you said in your check-ins stays on the record.`;
 /** Leaving, asked for in words: what it means said back, and done only on a clear yes (Hafsah, 11 December 2026). The row it is kept in. */
 export const LEAVING_KIND = 'leave_groundwork';
 /**

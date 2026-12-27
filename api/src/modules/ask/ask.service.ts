@@ -1,4 +1,5 @@
 import type { TheReading } from '../assistant/who-a-message-is-for';
+import { stillIn } from '../users/still-in-this-organisation';
 import { whichOneDidTheySay } from '../email/a-forward-from-a-team-member';
 import { askName, askNameOf, askFirstWelcome, ASK_CAPTION, theAssistantsTitle, theAssistantsCaption, ASK_ADD_LINE, ASK_ADMIN_ADD_LINE, askStartersFor } from '../assistant/ask-name';
 import { readDuties, whoHolds } from '../suites/who-holds-each-duty';
@@ -344,7 +345,7 @@ export class AskService {
       const viewer = await this.prisma.user.findUnique({ where: { id: asker.userId }, select: { role: true, organizationId: true } });
       if (viewer?.role !== 'ADMIN' || viewer.organizationId !== asker.organizationId) return false;
       const left = await this.prisma.ground.findMany({
-        where: { organizationId: asker.organizationId, status: { notIn: A_GROUND_IS_OVER }, initiator: { isActive: false } },
+        where: { organizationId: asker.organizationId, status: { notIn: A_GROUND_IS_OVER }, NOT: { initiator: stillIn(asker.organizationId) } },
         select: { id: true },
         take: 20,
       });

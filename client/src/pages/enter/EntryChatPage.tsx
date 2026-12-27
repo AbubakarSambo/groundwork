@@ -3297,6 +3297,16 @@ export function EntryChatPage() {
    */
   const [savingAsUser, setSavingAsUser] = useState(false)
   const [saving, setSaving] = useState(false)
+  /* ONE WAY OUT OF THE CARD, FOR EVERYBODY (Hafsah, 1 December 2026: "there's no cancel button"). Signed in, its only exits were Save and Start
+     over. "Not now" and Escape close it and keep everything; the bar under the conversation opens it again. Not while it saves, and not once
+     the email is sent, where "Done" also keeps the person still in the note box. */
+  const mayCloseTheCard = !emailSent && !saving && !savingAsUser
+  useEffect(() => {
+    if (!showSave || !mayCloseTheCard) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setShowSave(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [showSave, mayCloseTheCard])
   /**
    * WHO DID NOT GET A MAIL, AND WHY - CARRIED OVER FROM THE SCREEN THAT USED TO DO IT.
    *
@@ -4944,10 +4954,6 @@ export function EntryChatPage() {
                     </div>
                   </>
                 )}
-                {/* The only way out of a full-screen save card, and a keyboard user inside it could not dismiss it. */}
-                <button type="button" className="gwui-plain-link" onClick={() => setShowSave(false)}>
-                  Not now
-                </button>
               </div>
             ) : (
               /**
@@ -5222,11 +5228,11 @@ export function EntryChatPage() {
                   })()} You can reopen this any time from the bar below.
                 </div>
               </div>
-            ) : closed ? null : (
+            ) : mayCloseTheCard ? (
               <button type="button" className="gwui-plain-link" onClick={() => setShowSave(false)}>
-                Later
+                Not now
               </button>
-            )}
+            ) : null}
           </div>
         </div>
       </div>

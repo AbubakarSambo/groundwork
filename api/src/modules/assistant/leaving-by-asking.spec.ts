@@ -10,7 +10,7 @@ import { askGroundwork, textOf } from './request-92-harness';
 const CLOSE = 'Please close my account.';
 const BOTH = 'Please close my account, or at least stop sending me the emails.';
 
-function asSomebody(opts: { role?: 'ADMIN' | 'MEMBER'; otherAdmins?: number; reads?: Record<string, any>; otherwise?: (prompt: string, content: string) => any } = {}) {
+function asSomebody(opts: { role?: 'ADMIN' | 'MEMBER'; otherAdmins?: number; othersHere?: number; alsoIn?: string; reads?: Record<string, any>; otherwise?: (prompt: string, content: string) => any } = {}) {
   const reads = opts.reads ?? { [CLOSE]: { kind: 'wants', guide: 'stop_using_groundwork' } };
   const engine = {
     respond: jest.fn(async () => { throw new Error('no composing here'); }),
@@ -23,7 +23,13 @@ function asSomebody(opts: { role?: 'ADMIN' | 'MEMBER'; otherAdmins?: number; rea
   const user = { id: 'u-1', email: 'amina@baridi.test', role: opts.role ?? 'MEMBER', organizationId: 'org-a', isActive: true, emailNotifications: true };
   h.prisma.user.findUnique = jest.fn(async ({ where }: any) => (where.id === 'u-1' || where.email === user.email ? user : null));
   h.prisma.user.update = jest.fn(async ({ where, data }: any) => { if (where.id === 'u-1') Object.assign(user, data); return user; });
-  h.prisma.user.count = jest.fn(async ({ where }: any) => (where.role === 'ADMIN' && where.id?.not === 'u-1' ? opts.otherAdmins ?? 0 : 0));
+  /* The places people hold, as the database counts them: the other admins, everybody else here, and this person's other organisation. */
+  const places = { here: true };
+  h.prisma.organizationMembership.count = jest.fn(async ({ where }: any) => (where.role === 'ADMIN' ? opts.otherAdmins ?? 0 : opts.othersHere ?? 4));
+  h.prisma.organizationMembership.findMany = jest.fn(async () => (opts.alsoIn ? [{ organizationId: 'org-b', role: 'MEMBER', heldForASeat: false, organization: { name: opts.alsoIn } }] : []));
+  h.prisma.organizationMembership.deleteMany = jest.fn(async ({ where }: any) => { if (where.userId === 'u-1' && where.organizationId === 'org-a') places.here = false; return { count: 1 }; });
+  h.prisma.groundParticipant.updateMany = jest.fn(async () => ({ count: 1 }));
+  h.prisma.$transaction = jest.fn(async (work: any) => work(h.prisma));
   h.prisma.user.updateMany = jest.fn(async () => ({ count: 1 }));
   h.prisma.person.findMany = jest.fn(async () => [{ organizationId: 'org-a', externalId: 'u-1' }]);
   h.prisma.emailPreference = { updateMany: jest.fn(async () => ({ count: 1 })), findMany: jest.fn(async () => []) };
@@ -41,10 +47,17 @@ function asSomebody(opts: { role?: 'ADMIN' | 'MEMBER'; otherAdmins?: number; rea
   h.prisma.assistantProposal.update = jest.fn(async ({ where, data }: any) => Object.assign(rows.find((r) => r.id === where.id) ?? {}, data));
   h.prisma.assistantProposal.updateMany = jest.fn(async ({ where, data }: any) => { const hit = rows.filter((r) => matches(r, where)); hit.forEach((r) => Object.assign(r, data)); return { count: hit.length }; });
   const says = async (m: string) => textOf(await h.service.respond('org-a', 'p1', m));
-  return { ...h, says, user, rows };
+  return { ...h, says, user, rows, places };
 }
 
-const WHAT_LEAVING_MEANS = 'If you leave, you will lose access to Baridi straight away. What you said in your check-ins stays on the record. Are you sure you want to leave Baridi?';
+const WHAT_LEAVING_MEANS = 'If you leave, you will lose access to Baridi straight away, and your sign-in will be turned off, because it is the only organisation you belong to. What you said in your check-ins stays on the record. Are you sure you want to leave Baridi?';
+
+const THE_ONLY_ADMIN = [
+  'You are the only admin of Baridi, so you cannot leave it yet.',
+  "Once you leave, nobody there would be able to add people, change the organisation's settings or make somebody else an admin.",
+  'Make somebody else an admin first, and then you can leave.',
+  'If somebody should take over, tell me who, and I will make them an admin.',
+].join(' ');
 
 describe('leaving Groundwork by asking, as the person who asks reads it', () => {
   it('asking to close it says plainly what will happen and asks if they are sure, and nothing changes yet', async () => {
@@ -83,14 +96,23 @@ describe('leaving Groundwork by asking, as the person who asks reads it', () => 
     expect(a.user.isActive).toBe(false);
   });
 
-  it('the only admin is told what that means for the organisation before being asked', async () => {
+  /* Changed 27 December 2026 (Hafsah): the only admin of an organisation others belong to cannot leave it, so she is not asked if she is sure. */
+  it('the only admin is told why they cannot leave yet and what to do, and nothing waits for a yes', async () => {
     const a = asSomebody({ role: 'ADMIN', otherAdmins: 0 });
-    expect(await a.says(CLOSE)).toBe([
-      "You are the only admin in Baridi. Once you leave, nobody there will be able to do what only an admin can do, such as adding people, changing the organisation's settings or making somebody else an admin.",
-      'If somebody should take over, tell me who, and I will make them an admin before you go.',
-      WHAT_LEAVING_MEANS,
-    ].join(' '));
+    expect(await a.says(CLOSE)).toBe(THE_ONLY_ADMIN);
     expect(a.user.isActive).toBe(true);
+    expect(a.rows.find((r) => r.kind === 'leave_groundwork')).toBeUndefined();
+  });
+
+  it('somebody who belongs to two organisations leaves this one only, and keeps their sign-in and the other', async () => {
+    const a = asSomebody({ alsoIn: 'Msingi Foods' });
+    expect(await a.says(CLOSE)).toBe('If you leave, you will no longer be part of Baridi, and nothing more will be sent to you from it. You keep your sign-in and your place in Msingi Foods. What you said in your check-ins stays on the record. Are you sure you want to leave Baridi?');
+    expect(a.places.here).toBe(true);
+    expect(await a.says('Yes')).toBe('You have left Baridi. You still have your sign-in and your place in Msingi Foods. What you said in your check-ins stays on the record.');
+    expect(a.places.here).toBe(false);
+    expect(a.user.isActive).toBe(true);
+    expect(a.user.organizationId).toBe('org-b');
+    expect(a.prisma.groundParticipant.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: 'u-1', leftAt: null, ground: { organizationId: 'org-a' } } }));
   });
 
   it('an admin with another admin beside them is asked as anybody is', async () => {
@@ -129,13 +151,8 @@ describe('Grace, the only admin, asks by email to close it and says yes', () => 
   const { A_STEP_WAITING_PROMPT } = require('./who-a-message-is-for');
   const HERS = "Please close my account. I don't need it.\n\nGrace";
   const YES_SHE_CONFIRMS = 'Yes, I confirm. Close it.';
-  const ONLY_ADMIN = [
-    "You are the only admin in Baridi. Once you leave, nobody there will be able to do what only an admin can do, such as adding people, changing the organisation's settings or making somebody else an admin.",
-    'If somebody should take over, tell me who, and I will make them an admin before you go.',
-    WHAT_LEAVING_MEANS,
-  ].join(' ');
-  const grace = () => asSomebody({
-    role: 'ADMIN', otherAdmins: 0,
+  const grace = (othersHere: number) => asSomebody({
+    role: 'ADMIN', otherAdmins: 0, othersHere,
     reads: { [HERS.split('\n')[0]]: { kind: 'wants', guide: 'stop_using_groundwork' }, [YES_SHE_CONFIRMS]: { kind: 'wants', guide: 'stop_using_groundwork' } },
     otherwise: (prompt, content) => {
       if (prompt === A_STEP_WAITING_PROMPT) return { for: 'the_check_in' };
@@ -145,9 +162,17 @@ describe('Grace, the only admin, asks by email to close it and says yes', () => 
   });
   const byEmail = async (a: ReturnType<typeof asSomebody>, m: string) => textOf(await a.service.respondByEmail('org-a', 'p1', m));
 
-  it('the only-admin warning is said once, with "Are you sure?", and her yes in her own words leaves', async () => {
-    const a = grace();
-    expect(await byEmail(a, HERS)).toBe(ONLY_ADMIN);
+  /* Changed 27 December 2026 (Hafsah): with others there she is refused, and her yes changes nothing; on her own there, she leaves as before. */
+  it('while others are there, she is told to make somebody else an admin first, and her yes does not leave', async () => {
+    const a = grace(4);
+    expect(await byEmail(a, HERS)).toBe(THE_ONLY_ADMIN);
+    await byEmail(a, YES_SHE_CONFIRMS);
+    expect(a.user.isActive).toBe(true);
+  });
+
+  it('with nobody else there, she is asked once if she is sure, and her yes in her own words leaves', async () => {
+    const a = grace(0);
+    expect(await byEmail(a, HERS)).toBe(WHAT_LEAVING_MEANS);
     expect(a.user.isActive).toBe(true);
     const after = await byEmail(a, YES_SHE_CONFIRMS);
     expect(after).toBe('You have left Baridi, so you can no longer sign in to it. What you said in your check-ins stays on the record.');

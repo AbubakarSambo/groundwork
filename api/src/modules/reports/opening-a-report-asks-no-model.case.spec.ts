@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { BoardService } from '../board/board.service';
 import { ReportsService } from './reports.service';
 import { GroundMode, GroundScenario, PartyType } from '@prisma/client';
@@ -93,7 +94,7 @@ function prismaFor(viewerRole: string, ground: any = { ...GROUND, cadence: 'WEEK
       if (g.report) for (const k of ['releasedAt', 'createdAt', 'updatedAt']) if (g.report[k]) g.report[k] = new Date(g.report[k]);
       return g;
     }) }),
-    user: model({ findUnique: jest.fn(async () => ({ role: viewerRole, organizationId: 'org-1' })), findFirst: jest.fn(async () => ({ id: 'u-grace' })) }),
+    ...usersWhoBelongAtHome(model({ findUnique: jest.fn(async () => ({ role: viewerRole, organizationId: 'org-1' })), findFirst: jest.fn(async () => ({ id: 'u-grace' })) })),
     checkIn: model({ findMany: jest.fn(async () => copy(CHECK_INS)) }),
     groundDocument: model({ findMany: jest.fn(async (q: any) => copy(q?.where?.id?.in ? DOCS.filter((d) => q.where.id.in.includes(d.id)) : DOCS)) }),
     recordEntry: model({

@@ -1,3 +1,4 @@
+import { WHAT_SAYS_THEY_ARE_STILL_HERE, theyHaveLeft } from '../users/still-in-this-organisation';
 import { GroundStatus } from '@prisma/client';
 import { theRisksAsThisReaderReadsThem, aRiskWriteIsUnderWay, type ARiskForAReader } from '../board/the-risk-writer';
 import { aRiskToldKey, theFactsUnder } from './the-direct-morning';
@@ -187,8 +188,8 @@ export async function tellTheLeadsTheSameDay(doors: TheSameDayDoors, now: Date =
       /* Only what cannot wait for her next morning goes the same day: a risk due by today. */
       const due = (untold?.risks ?? []).filter((r) => r.risk.actBy <= today).map((r) => ({ ...r, kept: keptOffThePhone(lead.grounds.find((g) => g.id === r.groundId)) }));
       if (!untold || !due.length) continue;
-      const user: any = await prisma.user.findUnique({ where: { id: lead.userId }, select: { firstName: true, email: true, phoneNumber: true, deletedAt: true, isActive: true } });
-      if (!user || user.deletedAt || user.isActive === false) continue;
+      const user: any = await prisma.user.findUnique({ where: { id: lead.userId }, select: { firstName: true, email: true, phoneNumber: true, ...WHAT_SAYS_THEY_ARE_STILL_HERE } });
+      if (!user || theyHaveLeft(user, lead.organizationId)) continue;
       const several = new Set(due.map((d) => d.groundId)).size > 1;
       const link = `${base}/grounds/${due[0].groundId}/board`;
       const entry = await theirRosterEntry(prisma, lead.organizationId, lead.userId, { phone: true }).catch(() => null);

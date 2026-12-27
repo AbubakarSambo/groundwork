@@ -163,8 +163,12 @@ export const authApi = {
   remindAboutMyWaiting: () =>
     apiClient.post<{ reminded: true; canRemindFrom: string }>('/users/me/waiting/remind').then(r => r.data),
 
+  /** What leaving the organisation you are in would do, in the server's words, and whether you may leave it yet. Ask says the same words. */
+  whatLeavingMeans: () =>
+    apiClient.get<{ organisation: string; mayLeave: boolean; says: string; keptIn: string[] }>('/users/me/leave').then(r => r.data),
+  /** Leaves the organisation you are in, and only that one. `next` is the organisation you still belong to, if any. */
   leaveOrg: () =>
-    apiClient.post<{ left: boolean }>('/users/me/leave').then(r => r.data),
+    apiClient.post<{ left: boolean; organisation: string; keptIn: string[]; next: string | null }>('/users/me/leave').then(r => r.data),
 
   /**
    * An org is named from the email address when nobody was asked - and until

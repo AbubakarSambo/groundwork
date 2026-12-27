@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { BoardService } from './board.service';
 import { ReportsService } from '../reports/reports.service';
 import { GroundMode, GroundScenario, PartyType } from '@prisma/client';
@@ -39,7 +40,7 @@ function aPrisma(role = 'MEMBER', settings = new Map<string, any>(), more: { dir
   const model = (own: Record<string, any> = {}) => ({ ...reads, ...own });
   return new Proxy({
     ground: model({ findUnique: jest.fn(async () => JSON.parse(JSON.stringify(ground))), findMany: jest.fn(async (a: any) => (a?.skip ? [] : [ground])) }),
-    user: model({ findUnique: jest.fn(async (a: any) => ({ role, organizationId: 'org-1', firstName: 'Rukia', email: 'rukia@baridi.test', phoneNumber: null, deletedAt: null, isActive: true, id: a?.where?.id })) }),
+    ...usersWhoBelongAtHome(model({ findUnique: jest.fn(async (a: any) => ({ role, organizationId: 'org-1', firstName: 'Rukia', email: 'rukia@baridi.test', phoneNumber: null, deletedAt: null, isActive: true, id: a?.where?.id })) })),
     organization: model({ findUnique: jest.fn(async () => ({ id: 'org-1', directMorningOn: more.directMorningOn === true })) }),
     groundDependency: model({ findMany: jest.fn(async () => JSON.parse(JSON.stringify(more.waits ?? []))) }),
     groundParticipant: model({ findMany: jest.fn(async (a: any) => (a?.select?.checkIns ? PEOPLE.map((p) => ({ ...p, checkIns: ROWS.filter((r) => r.participantId === p.id) })) : [])) }),

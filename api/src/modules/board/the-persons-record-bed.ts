@@ -81,6 +81,10 @@ export const table = (rows: any[]) => ({
   findUnique: jest.fn(async (args: any = {}) => structuredClone(rows.find((r) => matches(r, args?.where)) ?? null)),
   count: jest.fn(async (args: any = {}) => rows.filter((r) => matches(r, args?.where)).length),
 });
+/** Everybody in the check-in belongs to its organisation, as they did on the run: only a member reads an organisation's check-in (27 December 2026). */
+export const theMembers = (R: any) => table((R.participants as any[]).filter((p) => p.userId).map((p) => ({
+  id: `m-${p.id}`, userId_organizationId: { userId: p.userId, organizationId: R.ground.organizationId }, role: 'MEMBER', heldForASeat: false,
+})));
 export const nothing: any = new Proxy({}, { get: (_t, m: string) => jest.fn(async () => (m === 'findMany' ? [] : m === 'count' ? 0 : null)) });
 export const withNothing = (t: any) => new Proxy(t, { get: (x, k: string) => (k in x ? x[k] : nothing) });
 
@@ -133,6 +137,7 @@ export function theRunAsADatabase(g: AGroundOfTheRun, opts: { directMorning?: bo
       findMany: jest.fn(async ({ where }: any = {}) => all.map((x) => x.R).filter((x) => matches(x.ground, where)).map((x) => structuredClone({ ...x.ground, label: x.ground.label }))),
     },
     groundParticipant: table(R.participants),
+    organizationMembership: theMembers(R),
     /* A check-in carries its turns, as a read that selects them gets them. */
     checkIn: table(R.checkIns.map((c: any) => ({ ...aCheckInAsReadToday(c, R.lines), turns: R.turns.filter((x: any) => x.checkInId === c.id) }))),
     recordEntry: table(R.lines.map(aLineAsWrittenToday)),
