@@ -69,6 +69,8 @@ function boardAs(setup: Setup, userId: string, role: string) {
     recordEntry: model({
       findMany: jest.fn(async (args: any) => {
         const ids: string[] | undefined = args?.where?.id?.in;
+        /* The account reads every line said in the check-in, not only the ones asked for by id. None was replaced. */
+        if (!ids) return args?.where?.replacedAt?.not === null ? [] : setup.lines.filter((l: any) => !l.disputedAt).map((l) => ({ disputedAt: null, type: 'PROGRESS', createdAt: new Date(), ...l }));
         return ids ? setup.lines.filter((l) => ids.includes(l.id) && (args?.where?.disputedAt !== null || !l.disputedAt)).map((l) => ({ disputedAt: null, ...l })) : [];
       }),
     }),
@@ -119,6 +121,13 @@ const NONE_OF_THE_FOUR = {
   signedOrder: false,
 };
 
+/* The account reads each deal's own line, and a line on record always has a day, so a deal somebody said was last spoken about that day. */
+const SPOKEN_ABOUT = {
+  lastSaidOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+  groupSays: expect.stringMatching(/^None of the four criteria is known yet\. It was last spoken about on \d{1,2} \w+\. No next step is booked\.$/),
+  contactHistory: [{ how: 'in their words', on: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), says: expect.stringMatching(/^On \d{1,2} \w+, it came up in a check-in\.$/) }],
+};
+
 describe('a sales check-in: deals and their stages', () => {
   it('with Release 1\'s sales board switched off, Amina reads the sentence the board had before it, since nothing counts from the deals', async () => {
     const board = await boardAs(SALES, ...AMINA);
@@ -144,19 +153,21 @@ describe('a sales check-in: deals and their stages', () => {
           due: null, evidence: [], fields: { Value: 'KES 90K' }, from: 'said', said: 'Nyama Choma Palace paid KES 90K on 22 September, so that one is won.',
           saidBy: 'Rukia', saidByParticipantId: 'p-rukia', saidByLine: "In Rukia's words,",
           known: 'said', knownSays: 'Someone said it.', mark: 'memory', next: null, nextKnown: null, nextSays: 'Nobody has said what happens next.',
-          lastSaidOn: null, group: 'said-won', groupSays: 'None of the four criteria is known yet. Nobody has spoken about it in a check-in yet. No next step is booked.',
+          group: 'said-won',
           ...NONE_OF_THE_FOUR, stagesMet: ['Contacted'], stageMet: 'Contacted',
           /* Request 115 (b): its value as said, the days it was spoken about, and the owner's own read where there is one. */
-          value: 'KES 90K', valueSays: null, buyingDate: null, contactHistory: [], contactHistorySays: 'Each date is a day this deal came up in a check-in.', notAnsweringSince: null, theirRead: null,
+          value: 'KES 90K', valueSays: null, buyingDate: null, contactHistorySays: 'Each date is a day this deal came up in a check-in.', notAnsweringSince: null, theirRead: null,
+          ...SPOKEN_ABOUT,
         },
         {
           id: 'w-2', kind: 'deal', name: 'Eastside Foods', stage: 'Qualified', owner: 'Baraka Otieno', ownerParticipantId: 'p-baraka', keptBy: 'Baraka Otieno',
           due: null, evidence: [], fields: {}, from: 'said', said: 'Eastside Foods wants a second freezer and the owner has agreed the budget.',
           saidBy: 'Baraka', saidByParticipantId: 'p-baraka', saidByLine: "In Baraka's words,",
           known: 'said', knownSays: 'Someone said it.', mark: 'said', next: null, nextKnown: null, nextSays: 'Nobody has said what happens next.',
-          lastSaidOn: null, group: 'possible', groupSays: 'None of the four criteria is known yet. Nobody has spoken about it in a check-in yet. No next step is booked.',
+          group: 'possible',
           ...NONE_OF_THE_FOUR, stagesMet: ['Contacted'], stageMet: 'Contacted',
-          value: null, valueSays: 'Nobody has said what this deal is worth yet.', buyingDate: null, contactHistory: [], contactHistorySays: 'Each date is a day this deal came up in a check-in.', notAnsweringSince: null, theirRead: null,
+          value: null, valueSays: 'Nobody has said what this deal is worth yet.', buyingDate: null, contactHistorySays: 'Each date is a day this deal came up in a check-in.', notAnsweringSince: null, theirRead: null,
+          ...SPOKEN_ABOUT,
         },
         {
           id: 'w-3', kind: 'deal', name: 'Karen Butchery', stage: 'Contacted', owner: null, ownerParticipantId: null, keptBy: null, due: null, evidence: [], fields: {}, from: 'lead', saidBy: null, saidByParticipantId: null, saidByLine: null,

@@ -32,7 +32,7 @@ function anAsk(verdict: any) {
       findMany: jest.fn(async ({ where }: any) => {
         if (where?.id) return [];
         /* The team's open promises, in the check-ins she runs: Wairimu's, never her own. */
-        if (where?.participantId?.notIn) return [{ id: 'c-naivas', text: 'We are re-picking the Naivas order from Mombasa stock for Monday', groundId: 'g-cold', createdAt: new Date('2027-01-16T05:03:00Z'), status: 'UNKNOWN', participant: { nameGiven: null, user: { firstName: 'Wairimu', lastName: 'Kamau' } } }];
+        if (where?.OR?.some((o: any) => o?.participantId?.notIn)) return [{ id: 'c-naivas', text: 'We are re-picking the Naivas order from Mombasa stock for Monday', groundId: 'g-cold', createdAt: new Date('2027-01-16T05:03:00Z'), status: 'UNKNOWN', participant: { nameGiven: null, user: { firstName: 'Wairimu', lastName: 'Kamau' } } }];
         return [];
       }),
       update: jest.fn(async (a: any) => { writes.push(['promise', a.where.id, a.data.status]); return a; }),

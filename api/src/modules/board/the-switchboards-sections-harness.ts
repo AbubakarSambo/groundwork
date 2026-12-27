@@ -186,7 +186,9 @@ export function boardAs(setup: Setup, userId: string, role: string): Promise<any
       .map((c) => ({ ...(c.id ? { id: c.id } : {}), text: c.text })))) }),
     recordEntry: model({ findMany: jest.fn(async (args: any) => {
       if (args?.where?.id?.in) return clone((setup.recordLines ?? []).filter((l: any) => args.where.id.in.includes(l.id)).map((l: any) => ({ disputedAt: null, type: 'PROGRESS', ...l })));
-      return clone(setup.lines ?? []);
+      /* The account reads every line said in the check-in, so the lines a record came from are among them. None was replaced. */
+      if (args?.where?.replacedAt?.not === null) return [];
+      return clone([...(setup.lines ?? []), ...(setup.recordLines ?? []).filter((l: any) => !(setup.lines ?? []).some((x: any) => x.id === l.id || x.text === l.text)).map((l: any) => ({ disputedAt: null, type: 'PROGRESS', createdAt: new Date('2026-09-02T16:00:00Z'), ...l }))]);
     }) }),
     ...(setup.prismaExtras ?? {}),
   } as any, {

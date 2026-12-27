@@ -66,6 +66,8 @@ function boardAs(setup: Setup, userId: string, role: string) {
     recordEntry: model({
       findMany: jest.fn(async (args: any) => {
         const ids: string[] | undefined = args?.where?.id?.in;
+        /* The account reads every line said in the check-in, not only the ones asked for by id. None was replaced. */
+        if (!ids) return args?.where?.replacedAt?.not === null ? [] : setup.lines.filter((l: any) => !l.disputedAt).map((l) => ({ disputedAt: null, type: 'PROGRESS', createdAt: new Date('2026-09-02T16:00:00Z'), ...l }));
         return ids ? setup.lines.filter((l) => ids.includes(l.id) && (args?.where?.disputedAt !== null || !l.disputedAt)).map((l) => ({ disputedAt: null, ...l })) : [];
       }),
     }),

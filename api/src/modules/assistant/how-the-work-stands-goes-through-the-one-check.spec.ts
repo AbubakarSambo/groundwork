@@ -38,7 +38,7 @@ function anAsk(o: { me: { user: string; first: string; participant: string }; gr
     groundCommitment: {
       findMany: jest.fn(async ({ where }: any) => {
         if (where?.id) return (o.ownPromises ?? []).map((p) => ({ id: p.id }));
-        if (where?.participantId?.notIn) return o.teamPromises ?? [];
+        if (where?.OR?.some((x: any) => x?.participantId?.notIn)) return o.teamPromises ?? [];
         return o.ownPromises ?? [];
       }),
       update: jest.fn(async (a: any) => { writes.push(['promise', a.where.id, a.data.status]); return a; }),
