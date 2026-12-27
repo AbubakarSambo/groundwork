@@ -839,8 +839,9 @@ export class AnthropicService implements OnApplicationBootstrap {
     tool: { name: string; description: string; input_schema: any },
     /** `anAnswer`: Ask's answer from the record, a read a person waits on that is bigger than a chat turn; it waits as the profile says an answer does. */
     /** `theRecord`: the read that puts what somebody said on the record; `aPersonWaits`: a read a reply waits for (the brief's subjects and
-        frame: Grace's first answer waited 21 minutes behind pattern reads for one, D-01-R25-02). Neither ever queues. */
-    options: { thinkingBudget?: number; fast?: boolean; patient?: boolean; long?: boolean; temperature?: number; seed?: number; anAnswer?: boolean; theRecord?: boolean; aPersonWaits?: boolean } = {},
+        frame: Grace's first answer waited 21 minutes behind pattern reads for one, D-01-R25-02). Neither ever queues.
+        `nothingWaitsForIt`: a read no page, reply or report waits for (the patterns): let in after the rest of the background work. */
+    options: { thinkingBudget?: number; fast?: boolean; patient?: boolean; long?: boolean; temperature?: number; seed?: number; anAnswer?: boolean; theRecord?: boolean; aPersonWaits?: boolean; nothingWaitsForIt?: boolean } = {},
   ): Promise<T | null> {
     /* The stand-in finds nothing, as a model that found nothing would. */
     if (this.standIn) return null;
@@ -870,7 +871,7 @@ export class AnthropicService implements OnApplicationBootstrap {
     /* In its lane: a read somebody waits on starts at once, a background one waits its turn before its clock starts (a-person-never-waits-behind-a-report.ts).
        The read that puts what was said on the record is one somebody waits on: Ask's answer waits for it (the 21 December demo run, slowness). */
     const aPersonWaits = !!(options.fast || options.anAnswer || options.theRecord || options.aPersonWaits);
-    const lane = <R>(work: () => Promise<R>) => (aPersonWaits ? this.lanes.aPersonWaits(work) : this.lanes.inTheBackground(work));
+    const lane = <R>(work: () => Promise<R>) => (aPersonWaits ? this.lanes.aPersonWaits(work) : this.lanes.inTheBackground(work, options.nothingWaitsForIt));
     const ask = () => lane(() => tryAgainIfItIsJustBusy((stop = new AbortController()) => withADeadline(this.client.models.generateContent({
         model: theModel,
         contents,

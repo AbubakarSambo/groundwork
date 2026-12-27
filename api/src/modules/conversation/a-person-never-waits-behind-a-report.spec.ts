@@ -1,5 +1,6 @@
 import { AnthropicService } from './anthropic.service';
 import { TheTwoLanes } from './a-person-never-waits-behind-a-report';
+import { whatTheySayAgainstTheLead, THE_TIMES_IT_IS_ASKED } from './what-they-say-against-the-lead';
 
 jest.mock('@google/genai', () => ({
   GoogleGenAI: jest.fn().mockImplementation(() => ({ models: {} })),
@@ -72,6 +73,22 @@ describe('the two lanes', () => {
     await Promise.all(bg);
     expect(lanes.now).toEqual({ peopleWaiting: 0, background: 0, queued: 0 });
   });
+
+  /* The report's calls came in one at a time behind five to ten pattern reads for each person, so reports took minutes longer (27 December 2026). */
+  it('a report section goes ahead of the pattern reads already waiting, and they still run once it is in', async () => {
+    const lanes = new TheTwoLanes(1, 1);
+    const ran: string[] = [];
+    const work = (name: string) => async () => { ran.push(name); };
+    await Promise.all([
+      lanes.inTheBackground(work('pattern 1'), true),
+      lanes.inTheBackground(work('pattern 2'), true),
+      lanes.inTheBackground(work('pattern 3'), true),
+      lanes.inTheBackground(work('report 1')),
+      lanes.inTheBackground(work('report 2')),
+    ]);
+    expect(ran).toEqual(['pattern 1', 'report 1', 'report 2', 'pattern 2', 'pattern 3']);
+    expect(lanes.now).toEqual({ peopleWaiting: 0, background: 0, queued: 0 });
+  });
 });
 
 /*
@@ -120,6 +137,20 @@ describe('the read that writes the record never queues behind report work', () =
       await aTick(); await aTick();
     }
     await expect(Promise.all(patterns)).resolves.toHaveLength(8);
+  });
+
+  /* The assessment waits for it, and the report for the assessment. */
+  it('what is said against the lead is asked at once, all three times, while pattern reads hold every slot', async () => {
+    const svc = new AnthropicService({ get: () => undefined } as any);
+    const { client, asked } = aModelThatWaits();
+    (svc as any).client = client;
+    Array.from({ length: 8 }, () => svc.extract('read the patterns', [{ role: 'user', content: 'items' }], tool('emit_pattern_signals'), { nothingWaitsForIt: true }));
+    await aTick();
+    void whatTheySayAgainstTheLead((i, m, schema, o) => svc.extract<any>(i, m, schema, o), {
+      lead: 'Fatima Bello', turns: [{ role: 'person', content: 'Fatima never answers me.', n: 1 }], said: new Map([[1, 'Fatima never answers me.']]),
+    });
+    await aTick();
+    expect(asked.filter((a) => a.tool === 'record_what_is_said_against_the_lead')).toHaveLength(THE_TIMES_IT_IS_ASKED);
   });
 
   /* Fix round 25, cause F (D-01-R25-02): Grace's first answer by email waited 21 minutes for the read of what a complete answer holds,
