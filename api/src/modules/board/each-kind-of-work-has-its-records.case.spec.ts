@@ -146,7 +146,7 @@ describe('a sales check-in: deals and their stages', () => {
       section: 'Deal grid',
       holds: 'deals',
       state: 'filled',
-      stages: ['Contacted', 'Need established', 'Pitched', 'Qualified', 'Quoted', 'Won'],
+      stages: ['Contacted', 'Need established', 'Pitched', 'Qualified', 'Quoted', 'Negotiating', 'Won'],
       rows: [
         {
           id: 'w-1', kind: 'deal', name: 'Nyama Choma Palace', stage: 'Won', owner: 'Rukia Mwangi', ownerParticipantId: 'p-rukia', keptBy: 'Rukia Mwangi',

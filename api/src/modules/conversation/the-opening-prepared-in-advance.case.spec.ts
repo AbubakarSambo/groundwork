@@ -137,6 +137,20 @@ describe('Kevin\'s check-in', () => {
     expect(r.reply).toBe(withTheOpeningLine(`${KEVINS_LINE} ${THE_QUESTION}`));
   });
 
+  /* The 27 December Busara recording: Jabali's deal was won between two sessions, and the question came from a plan kept from before. */
+  it('a question written again is planned again from the record as it stands, and a draft that still holds keeps its plan', async () => {
+    const { service, row } = aCheckInOver('drop', 'Kevin');
+    row.sessionPlan = { mustEstablish: 'the plan written with the first draft' };
+    await service.prepareTheOpening(row.id);
+    expect(row.sessionPlan.mustEstablish).toBe('the plan written with the first draft');
+    expect(await service.prepareTheOpening(row.id)).toBeNull();
+    expect(row.sessionPlan.mustEstablish).toBe('the plan written with the first draft');
+    row.sessionPlan.preparedOpening.restsOn.facts = ['the deal as it stood before it was won'];
+    expect(await service.prepareTheOpening(row.id)).not.toBeNull();
+    expect(row.sessionPlan.mustEstablish).toBeUndefined();
+    expect(thePreparedOpeningIn(row.sessionPlan)?.question).toBe(THE_QUESTION);
+  });
+
   it('opened with no draft at all: the fact line and a question, never the line alone', async () => {
     const { service, anthropic, ci, userId } = aCheckInOver('drop', 'Kevin');
     const r: any = await service.open(ci.id, userId);

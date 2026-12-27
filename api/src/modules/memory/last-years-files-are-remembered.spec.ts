@@ -1,3 +1,4 @@
+import { aClosedProjectIsHistory } from './a-closed-project-is-history';
 import { AssistantService } from '../assistant/assistant.service';
 import { MemoryWriter } from './the-memory-writer';
 import { Librarian } from './the-librarian';
@@ -497,5 +498,34 @@ describe('a past project is kept with who it was for, where, about what, and wha
     expect(held.desk[0].history.lessons).toEqual(['The target for interviews was 400, and it reached 380.']);
     expect(held.model.extract.mock.calls.map((c: any[]) => String(c[1][0].content)).join('\n')).not.toContain('Weekly groups saved more.');
     expect((await musasProjectCloses({ kindOfWork: 'sales team' })).desk).toHaveLength(0);
+  });
+});
+
+/* The 27 December Busara recording: what Rafiki said was learned, on closing the Mavuno project, was in no report and so in no history. */
+describe('a project that closes keeps what was learned when it was closed', () => {
+  const closing = async (reason: string | null, lessons: string[]) => {
+    const extract = jest.fn(async (..._a: any[]) => ({ topic: 'savings groups', lessons }));
+    const upsert = jest.fn(async (_a: any) => ({}));
+    const prisma = {
+      ground: { findUnique: async () => ({
+        id: 'g-mav', organizationId: 'org', label: 'Savings groups for coffee farmers', brief: null, kindOfWork: 'a funded project', initiatorId: 'u-rafiki', createdByUserId: 'u-jabali',
+        startsAt: new Date('2027-10-19'), createdAt: new Date('2027-10-19'), closedAt: new Date('2027-12-30'), participants: [{ userId: 'u-amani', nameGiven: 'Amani Chebarus', user: null }],
+        resolution: reason ? { reason } : null, report: null,
+      }) },
+      workItem: { findMany: async () => [] }, groundObjective: { findMany: async () => [] }, deskDocument: { upsert },
+    };
+    await aClosedProjectIsHistory(prisma, extract, 'g-mav');
+    return { asked: extract.mock.calls[0][1][0].content as string, kept: (upsert.mock.calls[0][0] as any).create.history };
+  };
+
+  it('its reason is read for lessons with no report shared, only its leads and admins read them, and none names a person', async () => {
+    const { asked, kept } = await closing('Groups save more when they choose their own goal.', ['Groups save more when they choose their own goal.', "Amani's groups were the slowest."]);
+    expect(asked).toContain('Said when it was closed, for everybody in it to read: Groups save more when they choose their own goal.');
+    expect(kept.lessons).toEqual(['Groups save more when they choose their own goal.']);
+    expect(kept.learnedFor).toEqual(['u-rafiki', 'u-jabali']);
+  });
+
+  it('with neither a report nor a reason, no lesson is kept', async () => {
+    expect((await closing(null, ['Something the model made up.'])).kept.lessons).toEqual([]);
   });
 });

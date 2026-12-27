@@ -60,6 +60,19 @@ describe('the plan for this session', () => {
     expect(PLAN_TOOL.input_schema.required).toContain('mustEstablish');
   });
 
+  /* The 27 December Busara recording: Jabali was asked for ten weeks where a deal stood that was won, because the plan was written from his old words alone. */
+  it('the planner reads where the work stands now, before what they said in earlier sessions, and is told a settled piece is not asked about', () => {
+    const brief = theBriefForThePlanner({
+      scenarioLabel: 'a check-in', pack: '', sessionNumber: 4, sessionsPlanned: null, stage: 'middle', oneTime: false,
+      person: { firstName: 'Jabali', roleAsDescribed: null, isLead: false }, roleMap: null, leadBrief: null, recordAlreadyHolds: '',
+      whereTheWorkStands: "WHERE THIS CHECK-IN'S WORK STANDS\n- Mavuno Demo Trust. It is won.", doesNotAddUp: '', owed: [], declinedOrAskedTwice: [],
+      earlier: [{ session: 2, type: 'CLAIM', text: 'We are now negotiating the price and the dates.' }], patterns: [], coachingStep: null, howTheyAnswer: null,
+    });
+    expect(brief).toContain('Mavuno Demo Trust. It is won.');
+    expect(brief.indexOf('It is won.')).toBeLessThan(brief.indexOf('We are now negotiating'));
+    expect(PLAN_PROMPT).toContain('is settled, whoever said so');
+  });
+
   it('how they have answered is counted, never labelled', () => {
     const turns = ['Fine.', 'All good.', 'N14m, eleven dealers.', "I don't track that.", 'Busy.'];
     const line = howTheyAnswered(turns, (t) => /\d/.test(t), (t) => /don't track/.test(t))!;

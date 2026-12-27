@@ -38,6 +38,7 @@ export type ASetUpWrite =
   | { kind: 'started again'; groundId: string; label: string }
   | { kind: 'confirmed'; groundId: string; label: string; whatsAppWaits?: boolean; nobodyInItYet?: boolean }
   | { kind: 'closed'; groundId: string; label: string }
+  | { kind: 'project closed'; groundId: string; label: string; ending: string; finished: string[] }
   | { kind: 'not changed'; label: string; why: string }
   | { kind: 'your number'; kept: boolean; why?: string };
 
@@ -81,7 +82,7 @@ export function theNextCheckInSaid(next: { at: Date; zone: string }): string {
 function itWasDone(w: AWrite): boolean {
   switch (w.kind) {
     case 'written': return !!String(w.wrote ?? '').trim();
-    case 'opened': case 'changed': case 'added': case 'handed over': case 'started again': case 'confirmed': case 'closed': return !!w.groundId;
+    case 'opened': case 'changed': case 'added': case 'handed over': case 'started again': case 'confirmed': case 'closed': case 'project closed': return !!w.groundId;
     case 'your number': return w.kept;
     case 'invited here': return w.invited.length > 0;
     default: return false;
@@ -161,6 +162,8 @@ function saidOf(w: AWrite): string[] {
       return theHandOversSaid([w], 'now');
     case 'started again':
       return [`I have started "${w.label}" again, as it was. The people in it will be asked at its next check-in.`];
+    case 'project closed':
+      return [`I have closed "${w.label}", and everybody in it is told by email. The outcome says "${w.ending}"${w.finished.length ? ` ${saidAsAList(w.finished).replace(/^./, (c) => c.toUpperCase())} ${w.finished.length === 1 ? 'is' : 'are'} marked as finished.` : ''} It goes into your history.`];
     case 'closed':
       return [`I have closed "${w.label}". Nobody in it had been invited, so nobody was told anything.`];
     case 'confirmed':

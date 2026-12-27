@@ -161,7 +161,9 @@ import {
 } from './a-suite-set-up-by-talking';
 import { COLLECT_WHATS_OWED, theBillsPlural, theWordForTheBill } from '../grounds/collect-whats-owed';
 import { theTypeOfferedFor } from '../grounds/people-and-setup';
-import { whereInvoicesWait } from '../board/release-5-projects';
+import { whereInvoicesWait, THE_FINISHED_STAGES, THE_PROJECT_KINDS } from '../board/release-5-projects';
+import { ResolutionService } from '../resolution/resolution.service';
+import { endStatesFor, theEndingsAreOf } from '../resolution/end-states';
 import { thePoliciesPasted, thePoliciesSaid, theRulesNotHeld, thePoliciesSet, withThemPutIn, withTheUsualForTheRest, type ThePoliciesToSet } from './the-policies-pasted';
 import { reportingLinesIn, theLinesSaid, theLinesSaidBack, numbersForSomePeopleIn, theGroupsNamedIn, theNumbersSaid, thePeopleNamed, type ALine, type ANumberSaid } from './the-role-map-said-in-chat';
 import { theArrangementSaid, theArrangementSaidBack, somethingToSave, onlyTheirOwnStandIn, theDutyAsWritten, DUTY_NAMES, aBudgetSaid, theStagesSaid, type TheArrangementSaid } from './an-arrangement-said-in-ask';
@@ -3620,7 +3622,9 @@ export class AssistantService {
     const setUp: any[] = setters.length ? ((await Promise.resolve(this.prisma.user.findMany({ where: { id: { in: setters } }, select: { id: true, firstName: true, lastName: true } })).catch(() => [])) ?? []) : [];
     const setUpBy = (g: any): string | null => !g.createdByUserId || g.createdByUserId === g.initiatorId ? null : g.createdByUserId === userId ? 'you'
       : [setUp.find((u) => u.id === g.createdByUserId)?.firstName, setUp.find((u) => u.id === g.createdByUserId)?.lastName].filter(Boolean).join(' ').trim() || null;
+    const closing = await this.whatClosingEachProjectNeeds(organizationId, userId);
     const live: ALiveCheckIn[] = grounds.map((g) => ({
+      ...(closing.get(g.id)?.closing ? { closing: closing.get(g.id)!.closing } : {}),
       id: g.id, label: String(g.label ?? ''), brief: g.brief ?? null, cadence: g.cadence ?? null, day: g.cadenceAnchorDay ?? theDayItOpens(g), opensAt: g.opensAt ?? null,
       questions: questions.get(g.id) ?? [], changedBefore: theChangesSoFar(g.groundAuditLog, zone), setUpBy: setUpBy(g), client: clients.get(g.id) ?? null,
       ...(opens(g) && opens(g)! > now ? { nextAsksAt: opens(g) } : { lastAskedAt: opens(g) }),
@@ -3633,6 +3637,8 @@ export class AssistantService {
         name: [p.user?.firstName, p.user?.lastName].filter(Boolean).join(' ').trim() || String(p.nameGiven ?? '').trim() || String(p.email ?? '').split('@')[0] || 'Somebody',
       })),
     }));
+    /* A project whose run is over asks nobody anything, and still waits for her to close it. */
+    for (const [id, p] of closing) if (p.runIsOver) live.push({ id, label: p.label, brief: null, cadence: null, people: [], client: p.client, runIsOver: true, closing: p.closing });
     const whatsAppIsOn = !!this.whatsapp && (await this.whatsapp.isEnabled().catch(() => false));
     const signIn: any = me?.phone ? null : await Promise.resolve(this.prisma.user.findUnique({ where: { id: userId }, select: { phoneNumber: true } })).catch(() => null);
     /* The lists switched on here that somebody keeps, with who keeps each now, so somebody invited for that work is given it (F4.D3, F5.D3). */
@@ -3644,6 +3650,49 @@ export class AssistantService {
       return { key: String(r.suite), name: `the ${suiteOf(String(r.suite))!.name.toLowerCase()}`, keptBy: k ? [k.firstName, k.lastName].filter(Boolean).join(' ').trim() || null : null };
     });
     return { live, herNumberIsMissing: whatsAppIsOn && !me?.phone && !signIn?.phoneNumber, userId, lists };
+  }
+
+  /**
+   * EACH PROJECT SHE RUNS THAT SHE CAN CLOSE, with the endings its own page offers and its milestones still open (the 27 December Busara recording).
+   * Only whoever runs it may close it, as on the page (ResolutionService.propose), so an admin is offered nobody else's. "Not settled yet" is no
+   * ending. One whose run is over is read here too: Rafiki asked to close his after its last day, and it was on no list Ask read.
+   */
+  private async whatClosingEachProjectNeeds(organizationId: string, userId: string): Promise<Map<string, { label: string; client: string | null; runIsOver: boolean; closing: NonNullable<ALiveCheckIn['closing']> }>> {
+    const projects: any[] = (await Promise.resolve((this.prisma as any).ground?.findMany?.({
+      where: { organizationId, initiatorId: userId, kindOfWork: { in: [...THE_PROJECT_KINDS] }, status: { notIn: [...A_GROUND_IS_OVER, ...NOT_SHARED_YET] }, participants: { some: { userId } } },
+      orderBy: { createdAt: 'desc' }, take: 20, select: { id: true, label: true, status: true, scenario: true, kindOfWork: true, objectives: { select: { id: true } } },
+    })).catch(() => [])) ?? [];
+    const ids = projects.map((g) => g.id);
+    const [milestones, clients] = await Promise.all([
+      ids.length ? Promise.resolve((this.prisma as any).workItem?.findMany?.({ where: { groundId: { in: ids }, kind: 'milestone', mergedIntoId: null }, orderBy: { dueAt: 'asc' }, select: { id: true, groundId: true, name: true, stage: true } })).catch(() => []) : [],
+      theClientsOf(this.prisma, ids),
+    ]);
+    return new Map(projects.map((g) => [g.id, {
+      label: String(g.label ?? ''), client: clients.get(g.id) ?? null, runIsOver: A_GROUND_HAS_STOPPED.includes(g.status),
+      closing: {
+        endings: endStatesFor(theEndingsAreOf(g)).filter((e) => e.value !== 'NOT_YET').map((e) => ({ value: e.value, label: e.label })),
+        open: ((milestones ?? []) as any[]).filter((m) => m.groundId === g.id && !THE_FINISHED_STAGES.has(String(m.stage ?? ''))).map((m) => ({ id: m.id, name: String(m.name ?? '') })),
+      },
+    }]));
+  }
+
+  /** Her yes to closing a project: the milestones she said are finished through the board's one writer, then the page's own way to close it. */
+  private async closeTheProject(userId: string, c: AChange & { closing: NonNullable<AChange['closing']> }): Promise<AWrite> {
+    const marked: string[] = [];
+    try {
+      for (const m of c.closing.finished) {
+        await this.board.updateWorkItem(c.checkInId, m.id, userId, { stage: m.accepted ? 'Accepted' : 'Delivered' });
+        marked.push(m.name);
+      }
+      const resolution = this.moduleRef?.get(ResolutionService, { strict: false });
+      if (!resolution) throw new Error('No way to close it here');
+      await resolution.propose(c.checkInId, userId, c.closing.ending.value, c.closing.why);
+      return { kind: 'project closed', groundId: c.checkInId, label: c.label, ending: c.closing.ending.label, finished: marked };
+    } catch (err: any) {
+      /* What was marked before it failed stays marked, so it is said. */
+      const why = `It was not closed. ${whatAPersonMayReadOf(err, 'Something went wrong on our side.')}${marked.length ? ` ${saidAsAList(marked).replace(/^./, (x) => x.toUpperCase())} ${marked.length === 1 ? 'is' : 'are'} still marked as finished.` : ''}`;
+      return { kind: 'not changed', label: c.label, why };
+    }
   }
 
   /**
@@ -3690,7 +3739,7 @@ export class AssistantService {
     const aPerson = (p: APerson) => [p.name, p.email ?? '', p.phone ?? ''];
     const whatItHolds = (x: TheSetupSoFar) => JSON.stringify([
       x.newOnes.map((n) => [n.name ?? '', (n.questions ?? []).join(), n.updatesOn ?? '', n.cadence ?? '', n.day ?? '', n.startsOn ?? '', (n.workingDays ?? []).join(), n.endsOnByDefault ? '' : n.endsOn ?? '', n.lead ? aPerson(n.lead) : '', n.people.map(aPerson), (n.targets ?? []).map((t) => [t.name, t.target ?? '', t.unit ?? '', t.whose, t.dueOn ?? '', !!t.limit]), JSON.stringify(n.chasing ?? null), n.timeAsked ?? '', n.opensAt ?? '', n.contract ? theContractSoFar(n.contract) : '']),
-      x.changes.map((c) => [c.checkInId, c.brief ?? '', c.cadence ?? '', c.day?.to ?? '', c.opensAt?.to ?? '', c.name ?? '', (c.workingDays?.days ?? []).join(), c.startsOn ?? '', (c.add ?? []).map(aPerson), c.handTo ? [c.handTo.participantId ?? '', c.handTo.email ?? ''] : '', !!c.resume, !!c.confirm, !!c.close, JSON.stringify(c.chasing ?? null), (c.remove ?? []).map((p) => p.participantId), (c.sendAgain ?? []).map((p) => p.participantId), (c.leaveOut ?? []).map((q) => q.itemId)]),
+      x.changes.map((c) => [c.checkInId, c.brief ?? '', c.cadence ?? '', c.day?.to ?? '', c.opensAt?.to ?? '', c.name ?? '', (c.workingDays?.days ?? []).join(), c.startsOn ?? '', (c.add ?? []).map(aPerson), c.handTo ? [c.handTo.participantId ?? '', c.handTo.email ?? ''] : '', !!c.resume, !!c.confirm, !!c.close, JSON.stringify(c.closing ?? null), JSON.stringify(c.chasing ?? null), (c.remove ?? []).map((p) => p.participantId), (c.sendAgain ?? []).map((p) => p.participantId), (c.leaveOut ?? []).map((q) => q.itemId)]),
       x.myPhone ?? '',
       (x.invite ?? []).map(aPerson),
     ]);
@@ -5724,6 +5773,7 @@ export class AssistantService {
         return [{ kind: 'not changed', label: c.label, why: why(err) }];
       }
     }
+    if (c.closing) return [await this.closeTheProject(userId, { ...c, closing: c.closing })];
     /* How it reminds people, through the one writer its own reminder setting uses (D-180). */
     if (c.chasing) out.push(await this.itsReminders(c.checkInId, userId, c.label, c.chasing));
     if (c.confirm) {

@@ -762,7 +762,9 @@ export class TimeSheetsService {
       try {
         const now = await this.now(organizationId, userId, await this.directory(organizationId, [userId]), answers, { step: 0, escalatedTo: 0 });
         const first = await this.told.firstNameOf(userId);
-        await this.told.waiting(organizationId, await this.told.approversOf(organizationId, now.who, userId), this.inWords(userId, first, rows));
+        const approvers = await this.told.approversOf(organizationId, now.who, userId);
+        /* Each week is a request of its own, so it is told as one: 21 and 15 hours over two weeks were told as 36 hours in the first (the Busara recording). */
+        for (const w of new Set(rows.map((r) => dayOf(mondayOf(r.onDay))))) await this.told.waiting(organizationId, approvers, this.inWords(userId, first, rows.filter((r) => dayOf(mondayOf(r.onDay)) === w)));
       } catch { /* the hours stand */ }
     }
     return { recorded: rows.length, ...(needsApproval.length ? { needsApproval } : {}) };

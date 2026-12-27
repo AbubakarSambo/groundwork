@@ -584,7 +584,7 @@ export const THE_GUIDE: Guide[] = [
      */
     key: 'change_a_check_in', section: 3, who: ['lead', 'admin'], notOffered: true, doneByTellingMe: true, askingHowStartsIt: true, otherwiseItIs: 'set_up_a_check_in',
     /* D-240M (day 02): "send the reminders on Thursday and Monday" was not read as a change, so a free answer promised it twice and nothing was written. */
-    does: 'confirm a check-in that was set up for you to run, or change one you run: what it is for, which of its questions it asks, how often or on which day people check in, on which days people who have not answered are reminded and whether you are told who never started, who is in it, taking somebody off it, or who runs it', example: 'Move the Monday check-in to Tuesday from next week.',
+    does: 'confirm a check-in that was set up for you to run, or change one you run: what it is for, which of its questions it asks, how often or on which day people check in, on which days people who have not answered are reminded and whether you are told who never started, who is in it, taking somebody off it, or who runs it, or close a project you run', example: 'Move the Monday check-in to Tuesday from next week.',
   },
   {
     /* Channels month, run 6, R6-20: "I sent the invitations again like you said. One person joined. The other one says she never got anything." was

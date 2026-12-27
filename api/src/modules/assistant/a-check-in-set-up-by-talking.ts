@@ -234,6 +234,11 @@ export interface AChange {
   chasing?: TheChasing;
   /** Closed before anybody in it was invited: one still waiting for an admin or for the person who will run it (D-177). */
   close?: boolean;
+  /**
+   * A project she runs, closed: how it ended, from the list its own page offers, why in her words, and the milestones she said are finished, which
+   * are marked first so its history says so (the 27 December Busara recording: "Please close the Mavuno project" closed nothing).
+   */
+  closing?: { ending: { value: string; label: string }; why: string; finished: { id: string; name: string; accepted: boolean }[] };
   /** People in it taken off, never her (channels month, run 6, R6-19: "One of my supervisors has left and I want him off"). */
   remove?: { participantId: string; name: string }[];
   /** People in it who have not joined, whose invitation goes again by email and on WhatsApp (channels month, run 6, R6-20). */
@@ -317,6 +322,12 @@ export interface ALiveCheckIn {
   onHold?: boolean;
   /** Somebody set it up for her to run, and nobody in it is invited until she confirms it (AWAITING_LEAD, D-202). */
   waitsForHer?: boolean;
+  /**
+   * What closing it needs, on a project she runs that has not been closed: the endings its own page offers, and its milestones still open. Its run
+   * may be over (`runIsOver`), and then closing is the only change it takes.
+   */
+  closing?: { endings: { value: string; label: string }[]; open: { id: string; name: string }[] };
+  runIsOver?: boolean;
   /** The client its work is for, so "the Mavuno project" is known by it (theClientsOf). */
   client?: string | null;
   /** It waits for an admin to accept it, and nobody in it is invited until one does (AWAITING_APPROVAL). */
@@ -399,6 +410,7 @@ Give back:
   - lead: when they want somebody to run it or lead it instead of whoever runs it now ("make Fatima the lead"), that person, given like a person to add: from the list of people, or with the email address or number they typed. They need not be in it, or have joined, yet: they are told that they run it. The person who runs a check-in is not one of the people answering its questions, so never put them in addPeople as well.
   - resume: true when they want a check-in that is on hold started again, for example "restart the weekly updates, same as before". Nothing else needs changing for that.
   - close: true when they want to cancel or end a check-in that is still waiting, so nobody in it has been invited, for example "Actually cancel D2 Payables daily". Nothing else needs changing for that.
+  - closing: when they ask to close a project they run whose line lists how it can end. Give outcome, the number of the ending that fits what they said; why, the reason in one or two sentences kept to their own words, with what they said was learned; and finished, each of its open milestones they say is done, by its number, with accepted true only when they say the client accepted that one. Never guess an outcome or a reason: when they gave none, leave closing out and ask how it ended and why, in one question. A project whose run is over takes no other change.
   - confirm: true when a check-in somebody set up for them waits for them to confirm it, and they say it looks right and it can start, for example "I have read it, go ahead and start it". Nothing else needs changing for that. When they also want something changed in it, or people added, give that in the same change beside confirm. When what Groundwork last said to them names one check-in, such as the email they are replying to, a yes like this is about that check-in alone: never ask which one.
   - removePeople: the numbers, in that check-in's list of people, of the people they want taken off it, for example somebody who has left. Only the people they plainly mean: when they do not say who, ask which, naming everybody in it.
   - remindAfterDays and tellMeWhoNeverStarted: when they change how people in it are reminded, read as for a new check-in.
@@ -486,6 +498,15 @@ export const CHECK_IN_SETUP_SCHEMA = {
             resume: { type: 'boolean', description: 'True to start a check-in that is on hold again, as it was.' },
             confirm: { type: 'boolean', description: 'True when they confirm a check-in that waits for them to confirm it, so it starts.' },
             close: { type: 'boolean', description: 'True to cancel a check-in that is still waiting and has invited nobody.' },
+            closing: {
+              type: 'object', description: 'Only when they ask to close a project they run that lists how it can end.',
+              properties: {
+                outcome: { type: 'integer', description: 'The number of the ending, in that project\'s list.' },
+                why: { type: 'string', description: 'Why, in their own words, with what they said was learned.' },
+                finished: { type: 'array', items: { type: 'object', properties: { milestone: { type: 'integer' }, accepted: { type: 'boolean' } }, required: ['milestone'] } },
+              },
+              required: ['outcome', 'why'],
+            },
             remindAfterDays: { type: 'array', items: { type: 'integer' }, description: 'Whole days after each check-in opens when anybody who has not answered is reminded, only when they said.' },
             remindOn: { type: 'array', items: { type: 'string', enum: DAYS }, description: 'The days of the week they named for reminders, exactly as they named them, only when they said days of the week.' },
             tellMeWhoNeverStarted: { type: 'boolean', description: 'Whether they want to be told who never started, only when they said.' },
@@ -603,6 +624,8 @@ export function theTurnForTheModel(
     `${i + 1}. "${c.label}"${c.client ? `, for the client ${c.client}` : ''}${c.cadence && RHYTHMS.includes(c.cadence) ? `, ${howOftenSaid({ cadence: c.cadence as TheRhythm, ...(c.day != null ? { day: c.day } : {}) })}` : ''}${c.onHold ? ', on hold, so nothing is asked until it is started again' : ''}${c.waitsForHer ? ', set up for them to run and waiting for them to confirm it, so nobody in it has been invited or asked anything yet' : c.waitsForAnAdmin ? ', waiting for an admin to accept it, so nobody in it has been invited or asked anything yet' : ''}${c.waitsForHer || c.waitsForAnAdmin ? '' : c.nextAsksAt ? `, next asks everybody on ${new Date(c.nextAsksAt).toDateString()}` : c.lastAskedAt ? `, last asked anybody anything on ${new Date(c.lastAskedAt).toDateString()}` : ', has not asked anybody anything yet'}${c.cadence && RHYTHMS.includes(c.cadence) && c.cadence !== 'ONE_TIME' ? `, its question goes out at ${aTimeSaid(theTimeItGoes(c.opensAt))}` : ''}${c.brief ? `. What it is for: "${c.brief.slice(0, 400)}"` : ''}`,
     `   People in it: ${c.people.length ? c.people.map((p, j) => `${j + 1}. ${p.name}${p.isHer ? ' (them)' : ''}${p.runsIt ? ', who runs it' : p.joined ? ', joined' : p.held ? ', not joined yet, and never sent an invitation, which is held until somebody sends it' : ', not joined yet'}`).join('; ') : 'nobody yet'}`,
     ...(c.questions?.length ? [`   Questions it asks word for word: ${c.questions.map((q, j) => `${j + 1}. "${q.text}"`).join('; ')}`] : []),
+    ...(c.runIsOver ? ['   Its run is over, so it asks nobody anything. It can only be closed.'] : []),
+    ...(c.closing ? [`   It can be closed. How it can end: ${c.closing.endings.map((e, j) => `${j + 1}. ${e.label}`).join(' ')}${c.closing.open.length ? ` Its milestones still open: ${c.closing.open.map((m, j) => `${j + 1}. ${m.name}`).join('; ')}` : ''}`] : []),
     ...(c.changedBefore?.length ? [`   Its changes so far, newest last: ${c.changedBefore.join(' ')}`] : []),
   ].join('\n'));
   const aNewOne = (n: ANewCheckIn, i: number) => [
@@ -628,6 +651,7 @@ export function theTurnForTheModel(
     c.resume ? 'start it again as it was' : '',
     c.confirm ? 'they confirm it, so it starts and the people in it are invited' : '',
     c.close ? 'close it, before anybody in it is invited' : '',
+    c.closing ? `close it, ending as "${c.closing.ending.label}", because "${c.closing.why}"${c.closing.finished.length ? `, with ${saidAsAList(c.closing.finished.map((m) => m.name))} finished` : ''}` : '',
     c.chasing ? `reminders: ${theChasingSaid(c.chasing)}` : '',
     c.remove?.length ? `take ${saidAsAList(c.remove.map((p) => p.name))} off it` : '',
     c.sendAgain?.length ? `send the invitation${c.sendAgain.every((p) => p.before === false) ? '' : ' again'} to ${saidAsAList(c.sendAgain.map((p) => p.name))}` : '',
@@ -765,6 +789,12 @@ export function theModelsTurn(raw: any, s: TheSetupSoFar, roster: OnTheRosterFor
       const it = Number.isInteger(n) && n >= 1 && n <= live.length ? live[n - 1] : null;
       if (!it || changes.some((x) => x.checkInId === it.id)) continue;
       const was = s.changes.find((x) => x.checkInId === it.id);
+      const closing = theClosingGiven(c.closing, it) ?? was?.closing;
+      /* Closing it is the whole change, and the only one a project whose run is over takes. */
+      if (closing || it.runIsOver) {
+        if (closing) changes.push({ checkInId: it.id, label: it.label, add: [], closing });
+        continue;
+      }
       /* Who runs it from now: somebody in it, found by their address or their name, or somebody given with an address or a number. */
       const lead = c.lead ? thePeople([c.lead])[0] : undefined;
       const theyAreIn = lead ? it.people.find((p) => (lead.email && String(p.email ?? '').toLowerCase() === lead.email) || p.name.toLowerCase() === lead.name.toLowerCase()) : undefined;
@@ -1068,11 +1098,35 @@ export function theQuestionsLeftOut(c: Pick<AChange, 'label' | 'leaveOut'>, done
   return `In "${c.label}", I ${done ? 'no longer ask' : 'will stop asking'} ${asked}.`;
 }
 
+/** A project's closing as the model read it, held to the endings its page offers and its own open milestones; undefined without an outcome and a reason. */
+function theClosingGiven(raw: any, it: ALiveCheckIn): AChange['closing'] | undefined {
+  const ending = it.closing?.endings[Number(raw?.outcome) - 1];
+  const why = typeof raw?.why === 'string' ? raw.why.replace(/\s+/g, ' ').trim().slice(0, 1000) : '';
+  if (!it.closing || !ending || !why) return undefined;
+  const finished = (Array.isArray(raw.finished) ? raw.finished : []).flatMap((f: any) => {
+    const m = it.closing!.open[Number(f?.milestone) - 1];
+    return m ? [{ ...m, accepted: f.accepted === true }] : [];
+  });
+  return { ending, why, finished: finished.filter((m: { id: string }, i: number) => finished.findIndex((x: { id: string }) => x.id === m.id) === i) };
+}
+
+/** What closing a project will do, said before anything is written: the milestones marked, the outcome, the reason, and who is told. */
+function theClosingSaidBack(label: string, c: NonNullable<AChange['closing']>): string {
+  const as = (accepted: boolean) => c.finished.filter((m) => m.accepted === accepted).map((m) => m.name);
+  return [
+    as(true).length ? `I will mark ${saidAsAList(as(true))} as accepted by the client.` : '',
+    as(false).length ? `I will mark ${saidAsAList(as(false))} as delivered.` : '',
+    `I will close "${label}". The outcome will say "${c.ending.label}", and the reason will say "${c.why}"`,
+    'Everybody in it gets an email that says it has closed and how it ended, and they can read the reason. Nobody is asked anything more in it, and it goes into your history. A closed project cannot be opened again.',
+  ].filter(Boolean).join(' ');
+}
+
 /** One change to a check-in she runs, said back in the product's words before anything is written. */
 function aChangeSaidBack(c: AChange): string {
   const out: string[] = [];
   if (c.resume) out.push(`I will start "${c.label}" again, as it was, and the people in it will be asked at its next check-in.`);
   if (c.close) return `I will close "${c.label}". Nobody in it has been invited, so nobody is told anything.`;
+  if (c.closing) return theClosingSaidBack(c.label, c.closing);
   if (c.chasing) out.push(theChasingSaid(c.chasing, c.label));
   if (c.confirm) out.push(`You confirm "${c.label}" as it is, so I will start it now${c.nobodyInItYet ? '' : ' and send the people in it their invitations'}.`);
   if (c.brief) out.push(`In "${c.label}", the people in it will read what it is for in these words, "${c.brief}"`);
@@ -1099,7 +1153,7 @@ function aChangeSaidBack(c: AChange): string {
 export function itIsHersAlone(s: TheSetupSoFar): boolean {
   /* Her confirm of a check-in that waits for her is the yes she was asked for, so a plain start is done on her words and never asked again (D-361M:
      "Had a look, that is fine. Please start it." was answered "You confirm ... so I will start it now ... Shall I make this change?"). */
-  return !s.newOnes.length && !s.myPhone && !s.invite?.length && s.changes.length > 0 && s.changes.every((c) => !c.add.length && !c.remove?.length && !c.sendAgain?.length && !c.handTo && !c.close && !c.chasing);
+  return !s.newOnes.length && !s.myPhone && !s.invite?.length && s.changes.length > 0 && s.changes.every((c) => !c.add.length && !c.remove?.length && !c.sendAgain?.length && !c.handTo && !c.close && !c.closing && !c.chasing);
 }
 
 /**

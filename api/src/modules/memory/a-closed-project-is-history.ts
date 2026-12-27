@@ -15,17 +15,17 @@ import { HISTORY_KEY_PREFIX, theLessonsIn, theProjectSaid, type AProjectInTheHis
  *
  * WHERE EACH PART COMES FROM. The partner and the country are the contract's, the team is who was in the check-in, what was done is the
  * milestones finished with their days, and how each target came out is the team's own targets. All of it is read from the record by code. Only
- * the topic and the lessons are the model's reading, of what the check-in is for and its shared report.
+ * the topic and the lessons are the model's reading, of what the check-in is for, its shared report and the reason it was closed with.
  *
  * WHAT IT NEVER HOLDS. Nothing anybody said, no lead's note, no judgement, nobody's own target, and no lesson that names somebody in the
  * project. The figures and the lessons are read only by who reads the board and the report already: who ran the project, who set it up, and an
- * admin (`learnedFor`), never the lead of another check-in. A report not yet shared gives no lesson.
+ * admin (`learnedFor`), never the lead of another check-in. A report not yet shared gives no lesson; the reason it was closed with may.
  */
-const THE_LESSONS_PROMPT = `A project has ended. Read what it was for and its shared report, for the organisation's history.
+const THE_LESSONS_PROMPT = `A project has ended. Read what it was for, its shared report, and what was said when it was closed, for the organisation's history.
 
 Say:
 - topic: what the project was about, in two to five plain words, such as "savings groups" or "clinic attendance".
-- lessons: what was learned that would help the next project like it, each in one short, plain, full sentence. Give at most five, and none when the report draws none.
+- lessons: what was learned that would help the next project like it, each in one short, plain, full sentence. Give at most five, and none when neither draws one.
 
 Only what the text says. Write about the work and never about a person: name nobody, and say nothing about how well anybody worked.`;
 
@@ -47,6 +47,7 @@ export async function aClosedProjectIsHistory(prisma: any, extract: ((...a: any[
     select: {
       id: true, organizationId: true, label: true, brief: true, kindOfWork: true, initiatorId: true, createdByUserId: true, startsAt: true, createdAt: true, closedAt: true,
       participants: { where: { leftAt: null }, select: { userId: true, nameGiven: true, user: { select: { firstName: true, lastName: true } } } },
+      resolution: { select: { reason: true } },
       report: { select: { sharedPicture: true, sharedPictureParts: true, releasedAt: true } },
     },
   });
@@ -58,13 +59,15 @@ export async function aClosedProjectIsHistory(prisma: any, extract: ((...a: any[
   const team = [...new Set<string>((g.participants ?? []).map((p: any) => words(p.nameGiven) || words(`${p.user?.firstName ?? ''} ${p.user?.lastName ?? ''}`)).filter(Boolean))];
   /* As it stands now, so a corrected fact is right, and in the cut of somebody outside the check-in, so nothing only its lead reads is kept. */
   const report = g.report?.releasedAt ? await thePictureFilledFor(prisma, g.id, g.report, { participantId: null, runsIt: false, outside: true }) : null;
+  /* The reason it was closed with, which everybody in it reads: what was learned is often said only there. */
+  const closedWith = words(g.resolution?.reason);
   const read = typeof extract === 'function'
-    ? await extract(THE_LESSONS_PROMPT, [{ role: 'user', content: [`The project: ${words(g.label)}.`, `What it was for: ${words(g.brief) || 'not said'}`, report ? `Its shared report:\n${notTheWordParty(String(report.sharedPicture ?? '')).slice(0, 20_000)}` : 'It has no shared report.'].join('\n') }], THE_LESSONS_SCHEMA, { thinkingBudget: 512 }).catch(() => null)
+    ? await extract(THE_LESSONS_PROMPT, [{ role: 'user', content: [`The project: ${words(g.label)}.`, `What it was for: ${words(g.brief) || 'not said'}`, report ? `Its shared report:\n${notTheWordParty(String(report.sharedPicture ?? '')).slice(0, 20_000)}` : 'It has no shared report.', closedWith ? `Said when it was closed, for everybody in it to read: ${closedWith}` : ''].filter(Boolean).join('\n') }], THE_LESSONS_SCHEMA, { thinkingBudget: 512 }).catch(() => null)
     : null;
   /* A lesson that names somebody in the project is about them, so it is not kept. */
   const theirNames = team.flatMap((n) => n.split(' ')).filter((w) => w.length > 2).map((w) => w.toLowerCase());
   const namesNobody = (s: string) => !s.toLowerCase().split(/[^\p{L}'’-]+/u).some((w) => theirNames.includes(w.replace(/['’]s$/, '')));
-  const lessons = report ? theLessonsIn(read?.lessons).filter(namesNobody).slice(0, 5) : [];
+  const lessons = report || closedWith ? theLessonsIn(read?.lessons).filter(namesNobody).slice(0, 5) : [];
   /* The targets as every page counts them now, with nobody's name on them, by the one rule for whose number is whose: read here for nobody in particular. */
   const targets = await theTargetsNow<any>(prisma, { groundId }, { orderBy: { sortOrder: 'asc' }, select: { name: true, target: true, count: true, unit: true, ownerParticipantId: true, isADecisionAboutAPerson: true } });
   const results = (targetsFor(targets, null, 'their own').shown as any[]).filter((o) => typeof o.target === 'number' && words(o.name))

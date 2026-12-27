@@ -1369,6 +1369,11 @@ export class ConversationService {
     const who = { groundId: checkIn.groundId, participantId: checkIn.participantId, sessionNumber: checkIn.sessionNumber };
     const restsOn = from.kind === 'fresh' ? await whatItWouldRestOn(this.prisma, who) : await whatAFirstOpeningRestsOn(this.prisma, { ...who, checkInId: checkIn.id });
     if (!restsOn) return null;
+    /*
+     * A QUESTION WRITTEN AGAIN IS PLANNED AGAIN. Its plan was kept from the end of the session before, so a deal won since was still asked about on the
+     * morning it opened (the 27 December Busara recording). The one read of the plan writes a new one, from the record as it stands now.
+     */
+    if (thePreparedOpeningIn(checkIn.sessionPlan)) await this.prisma.checkIn.updateMany({ where: { id: checkIn.id, status: CheckInStatus.NOT_STARTED }, data: { sessionPlan: {} } }).catch(() => undefined);
     const instructions = await this.theOpenersInstructions(checkIn);
     /* A first opening is written whole, as the open writes it, and held to the same bar; one that asks nothing is not kept, and the open writes it then. */
     const question = from.kind === 'fresh'
@@ -6649,6 +6654,7 @@ The ground will close toward one of these end states: ${endStates || 'the partie
       forTheOpener: !!how?.forTheOpener,
       pack: packForThisSituation ?? '',
       recordAlreadyHolds,
+      whereTheWorkStands,
       doesNotAddUp,
       owed: stillOwedForThePlan,
       declined: declinedForThePlan,
@@ -8574,7 +8580,7 @@ ${told}` : '';
   private async thePlanForThisSession(
     checkIn: { id: string; groundId: string; participantId: string; sessionNumber: number; participant: any },
     ground: any,
-    got: { forTheOpener: boolean; pack: string; recordAlreadyHolds: string; doesNotAddUp: string; owed: string[]; declined: string[]; earlier: { text: string; type: string; session: number }[]; turnsThisSession: { role: 'AI' | 'PERSON'; content: string }[] },
+    got: { forTheOpener: boolean; pack: string; recordAlreadyHolds: string; whereTheWorkStands: string; doesNotAddUp: string; owed: string[]; declined: string[]; earlier: { text: string; type: string; session: number }[]; turnsThisSession: { role: 'AI' | 'PERSON'; content: string }[] },
   ): Promise<string> {
     const row = await this.prisma.checkIn?.findUnique?.({ where: { id: checkIn.id }, select: { sessionPlan: true, isFinal: true } as any }).catch(() => null);
     let plan = tidyThePlan((row as any)?.sessionPlan);
@@ -8615,6 +8621,7 @@ ${told}` : '';
         roleMap: roleMapFor(checkIn.participant?.detectedFunction ?? null),
         leadBrief: ground.brief ?? null,
         recordAlreadyHolds: got.recordAlreadyHolds,
+        whereTheWorkStands: got.whereTheWorkStands,
         doesNotAddUp: got.doesNotAddUp,
         owed: got.owed,
         declinedOrAskedTwice: got.declined,

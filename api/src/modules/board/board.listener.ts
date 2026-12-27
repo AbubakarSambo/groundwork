@@ -21,7 +21,7 @@ import { withTheCriteriaSaid, thePriceRangeAnswer, theLeadsRangeAnswerIn, THE_RA
 import { theAnswerAsALine } from './what-needs-you-and-what-to-do';
 import { theBackingDocuments, theDocumentBehind } from './a-deals-proof-is-about-that-deal';
 import { withTheOrganisationsStages } from './the-organisations-stage-names';
-import { oneOfTheKinds, isASalesKind, theRecordsPrompt, THE_RECORDS_SCHEMA, onlyRecordsTheLinesSay, isLost, WHY_IT_WAS_LOST, theSameName, type AnOfferedRecord, type APersonALineMayName , KINDS_THAT_ARE_NOT_WORK, theDetailsOf, whatTheCheckInIsFor } from './the-kind-of-work';
+import { THE_DEAL_STAGES, oneOfTheKinds, isASalesKind, theRecordsPrompt, THE_RECORDS_SCHEMA, onlyRecordsTheLinesSay, isLost, WHY_IT_WAS_LOST, theSameName, type AnOfferedRecord, type APersonALineMayName , KINDS_THAT_ARE_NOT_WORK, theDetailsOf, whatTheCheckInIsFor } from './the-kind-of-work';
 import { theRoomsLabelFor } from './the-room-is-stored-with-labels';
 import { fileTheBillsSaid } from './the-collections-record';
 import { theRiskWriterReadsWith } from './the-risk-writer';
@@ -1218,10 +1218,10 @@ export function theyMayReadEachOther(ground: any, a: string | null, b: string | 
   return peersAreNamedOn(ground, { participantId: a }) && peersAreNamedOn(ground, { participantId: b });
 }
 
-/** Whether `next` comes before `now` in the check-in's stages (the lead's own, or the kit's six). */
+/** Whether `next` comes before `now` in the check-in's stages (the lead's own, or THE_DEAL_STAGES). */
 function anEarlierStage(next: string | null | undefined, now: string | null | undefined, leadsStages: unknown): boolean {
   const own = Array.isArray(leadsStages) ? (leadsStages as unknown[]).filter((x): x is string => typeof x === 'string' && !!x.trim()) : [];
-  const order = own.length ? own : ['Contacted', 'Need established', 'Pitched', 'Qualified', 'Quoted', 'Won'];
+  const order = own.length ? own : [...THE_DEAL_STAGES];
   const at = (s: string | null | undefined) => order.findIndex((x) => x.trim().toLowerCase() === String(s ?? '').trim().toLowerCase());
   const a = at(next);
   const b = at(now);
