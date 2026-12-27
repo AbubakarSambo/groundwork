@@ -112,9 +112,11 @@ describe('the risk writer reads what people said, on the morning run too (U1, U2
     const { prisma } = theStockCheckIn();
     const reading = (await whatTheRiskWriterReads({ prisma, anthropic: null, history: async () => null }, 'g-stock', THE_MORNING))!;
     const kisumu = anItemGiven(reading.content, 'i-kisumu');
-    expect(kisumu).toMatchObject({ name: 'Kisumu count', kind: 'depot task', stands: "written down, and nobody has said since that it has moved, with nothing filed that shows it yet", stoodBefore: ['last said to be planned'], owner: '[p-lerato] Lerato', due: 'was due on Saturday 7 November, which has passed' });
+    /* Changed 27 December 2026, here and in the due days below: this file could not load without its pack, so it missed two changes of
+       wording the rest of the suite already holds. An item stands "on record", and its due day names it (account/the-account.ts). */
+    expect(kisumu).toMatchObject({ name: 'Kisumu count', kind: 'depot task', stands: "on record, and nobody has said since that it has moved, with nothing filed that shows it yet", stoodBefore: ['last said to be planned'], owner: '[p-lerato] Lerato', due: 'Kisumu count was due on Saturday 7 November, which has passed' });
     expect(JSON.stringify(kisumu)).not.toMatch(/Tuesday 10 November|2026-11-10|2026-11-04/);
-    expect(anItemGiven(reading.content, 'i-mombasa').due).toBe('is due on Monday 23 November');
+    expect(anItemGiven(reading.content, 'i-mombasa').due).toBe('Mombasa cutover is due on Monday 23 November');
     /* Every day in words, never in figures, so none is copied in figures into what Baraka reads (R7-9). Today's own line keeps its figures for the code. */
     expect(reading.content.split('\n').filter((l) => !l.startsWith('TODAY:')).join('\n')).not.toMatch(/\b\d{4}-\d{2}-\d{2}\b/);
   });
@@ -179,7 +181,7 @@ describe("a day somebody moved is the item's own due day, so the team's sentence
     (prisma as any).workItem.findMany = async () => moved;
     const reading = (await whatTheRiskWriterReads({ prisma, anthropic: null, history: async () => null }, 'g-stock', THE_MORNING))!;
     const mombasa = anItemGiven(reading.content, 'i-mombasa');
-    expect(mombasa.due).toBe('is due on Friday 4 December');
+    expect(mombasa.due).toBe('Mombasa cutover is due on Friday 4 December');
     expect(JSON.stringify(mombasa)).not.toContain('23 November');
   });
 
@@ -225,7 +227,7 @@ describe('Msingi round 7: what was promised and when, and what is filed, as the 
     const template = anItemGiven(reading.content, 'i-template');
     expect(template.cameFrom).toMatchObject({ by: '[p-imani] Imani', on: 'Wednesday 4 November', said: words('w01-stock-05') });
     /* Changed 22 December 2026 (fix plan 18, X4): an item with no day says so, so the writer never gives it one. */
-    expect(template.due).toBe('has no due day');
+    expect(template.due).toBe('Variance report template has no due day');
   });
 
   it('never hands it the words of a line since disputed, or one about one person', async () => {
@@ -309,7 +311,7 @@ describe('an item read from the set-up or from a file stands, and one whose line
     ];
     (prisma as any).groundDocument = { findMany: async (q: any) => (q?.where?.id?.in ?? []).includes('doc-letter') ? [{ id: 'doc-letter' }] : [] };
     const reading = (await whatTheRiskWriterReads({ prisma, anthropic: null, history: async () => null }, 'g-stock', THE_MORNING))!;
-    expect(anItemGiven(reading.content, 'i-bill')).toMatchObject({ name: 'Halden licence renewal bill', due: 'is due on Friday 13 November' });
+    expect(anItemGiven(reading.content, 'i-bill')).toMatchObject({ name: 'Halden licence renewal bill', due: 'Halden licence renewal bill is due on Friday 13 November' });
     expect(anItemGiven(reading.content, 'i-exemption')).toMatchObject({ name: 'Halden duty exemption' });
     expect(anItemGiven(reading.content, 'i-gone')).toBeUndefined();
     expect([...reading.itemIds]).toEqual(expect.arrayContaining(['i-bill', 'i-exemption']));

@@ -248,8 +248,9 @@ describe('the invitation a person on the team reads', () => {
     for (const [from, on, scenario] of [[null, true, 'NEW_PROJECT'], ['anchor', false, 'HELP_TEAM_UNDERSTAND']] as const) {
       const { svc, sent } = anEmail(from, on, scenario);
       await svc.sendTheInviteThisGroundSends({ ...theCheckIn, scenario }, 'amani@sokoni.test', 'Rukia', 'tok', undefined, { kind: 'PARTICIPANT_INVITE', groundId: 'g1' });
-      /* Changed for D-312A: the invitation mail says the invitation page's own sentence ("X invited you to the Y check-in"), never "what you are seeing ... from where you sit". */
-      expect(plain(sent[0].html)).toContain('invited you to the Help my team understand check-in.');
+      /* Changed for D-312A: the invitation mail says the invitation page's own sentence ("X invited you to the Y check-in"), never "what you are seeing ... from where you sit".
+         Changed 27 December 2026 (recording 21, F1.6A): that sentence names the organisation. */
+      expect(plain(sent[0].html)).toContain('invited you to the Help my team understand check-in at Sokoni Fresh.');
     }
   });
 

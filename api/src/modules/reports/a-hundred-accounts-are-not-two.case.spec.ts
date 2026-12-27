@@ -42,8 +42,11 @@ describe('what the shape asks for', () => {
     for (const section of [
       'whereTheyWantToGrow', 'whatMatters', 'whoTheyNeedToReach', 'dataTheyNeed',
       'whatTheyAlreadyHave', 'howTheyChooseWhoToWorkWith', 'whatWentWrong',
-      'byKindOfOrganisation', 'whereTheyWantDifferentThings', 'whereThisCouldBeUseful',
+      'byKindOfOrganisation', 'whereThisCouldBeUseful',
     ]) expect(props[section]).toBeDefined();
+    /* Changed 27 December 2026 (retest 34): where they want different things is the report's own differences, filled in when it is served
+       (account/a-board-reads-the-record-as-it-stands.spec.ts), so this read is never asked for a second list. */
+    expect(props.whereTheyWantDifferentThings).toBeUndefined();
   });
 
   /* A finding on a hundred accounts that does not say how many said it is an assertion nobody in
