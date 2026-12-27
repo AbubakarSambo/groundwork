@@ -61,7 +61,7 @@ export interface TheOfficeItemsInput {
    * THE RISK ON EACH ITEM (Halden round 3, group 11), from the risk writer's one store (the-risk-writer.ts), already walled and said for
    * this reader: what it is, its latest useful day, its cost, what it rests on and who should act. By the item's id.
    */
-  risks?: ReadonlyMap<string, { text: string; actBy: string }>;
+  risks?: ReadonlyMap<string, { text: string; actBy: string; says?: string; because?: string }>;
   people: ACollectionsPerson[];
   now: Date;
   zone: string;
@@ -151,9 +151,18 @@ export function buildTheOfficeItemsBoard(input: TheOfficeItemsInput): TheCollect
   for (const { r, group, shown: isShown } of rows) {
     const due = theDueDay(r);
     const ref = `item-${r.id}`;
-    /* An item with a risk is said once, by the lead's one list of what needs her (Today's share, drawn in this panel beside these rows),
-       with the risk's one latest day: this panel wrote it a second time, and Chemka 2, Chemka 4 and Training each read twice (D-12-R12-03). */
-    if (input.risks?.has(r.id) && group !== 'paid') continue;
+    /*
+     * AN ITEM WITH A RISK IS SAID HERE, IN THE RISK'S OWN WORDS, FOR WHOEVER READS THE BOARD (recording 22, F5.E5A). It was left to Today's share,
+     * which carries a check-in's risks only to the person it is led by (whatTheirBoardsAsk): Abubakar, an admin who runs both check-ins without
+     * leading them, read "Nothing needs you on the items right now" on National Assembly while the Sugar bill memo was overdue, and his
+     * Federal board listed an item that had no risk. The board's row is the item's row (item-<id>), so Today's risk on it is not drawn a second
+     * time beside it (theShareLessTheBoardsOwnRows), and nothing is said twice (D-12-R12-03).
+     */
+    const risk = group !== 'paid' ? input.risks?.get(r.id) : undefined;
+    if (risk) {
+      need.push({ ref, rank: 0, title: (risk.says ?? risk.text).trim(), says: (risk.because ?? '').trim() });
+      continue;
+    }
     if (group === 'not-heard' && due) {
       need.push({ ref, rank: 1, title: `Nobody has spoken of ${r.name} for ${NOT_HEARD_DAYS / 7} weeks`, says: `It was due on ${dueWords(due)}. ${hasOrHave(r.ownerParticipantId)} Nobody has said where it stands${r.lastSaidOn ? ` since ${aDayInWords(r.lastSaidOn, zone)}` : ''}.` });
     } else if (group === 'behind-in-touch' && due) {
