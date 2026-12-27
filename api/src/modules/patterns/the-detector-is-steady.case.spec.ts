@@ -136,7 +136,7 @@ describe('analyzeCheckIn reads a check-in five times, at the steady setting', ()
 
     expect(anthropic.extract).toHaveBeenCalledTimes(5);
     for (const call of anthropic.extract.mock.calls as any[]) {
-      expect(call[3]).toBe(PATTERN_DETECTION_STEADY_OPTIONS);
+      expect(call[3]).toEqual({ ...PATTERN_DETECTION_STEADY_OPTIONS, nothingWaitsForIt: true });
     }
   });
 

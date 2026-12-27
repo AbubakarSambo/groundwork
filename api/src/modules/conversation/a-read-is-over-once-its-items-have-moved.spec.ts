@@ -100,6 +100,20 @@ describe('a read is over once the items it moves have moved', () => {
       expect(itemsRead![3]).toEqual({ theRecord: true });
     });
 
+    /* The report waits for this (27 December 2026): written beside these reads, it was written again as each of them landed. */
+    it('says the check-in is read onto the board once what follows from its items is read, and says so where a read failed', async () => {
+      const said: string[] = [];
+      const events = new EventEmitter2();
+      events.on(GroundworkEvents.READ_ONTO_THE_BOARD, (x: AssessmentReadyEvent) => { said.push(`said of ${x.checkInId}`); });
+      const l = new BoardListener(prisma, { extract: async () => null } as any, events);
+      const follow = jest.spyOn(l as any, 'readTheRecordsFrom').mockImplementation(async () => { await new Promise((r) => setTimeout(r, 5)); said.push('read'); });
+      await l.onCheckInCompleted({ ...e });
+      expect(said).toEqual(['read', 'said of c-tunde-2']);
+      follow.mockRejectedValue(new Error('the model could not be reached'));
+      await l.onCheckInCompleted({ ...e }).catch(() => undefined);
+      expect(said).toEqual(['read', 'said of c-tunde-2', 'said of c-tunde-2']);
+    });
+
     it('when only told it is ready, as a caller that never said the record was written', async () => {
       const { l, read } = listener();
       await l.onCheckInCompleted({ ...e });

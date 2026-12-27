@@ -217,13 +217,13 @@ describe('somebody who finishes a session that has not been shared yet is not to
 
   it('Kito finishes session 2 while the others are still in it: session 1 was shared, session 2 was not, so he is told nothing yet', async () => {
     const { listener, tell } = aListener({ releasedAt: new Date('2026-11-26T09:00:00Z'), releasedSessions: [1] });
-    await listener.onTheAssessmentReady({ checkInId: 'ci-kito-2', groundId: 'g-spend', participantId: 'p-kito', sessionNumber: 2, howItEnded: 'finished by the person' });
+    await listener.onceItIsReadOntoTheBoard({ checkInId: 'ci-kito-2', groundId: 'g-spend', participantId: 'p-kito', sessionNumber: 2, howItEnded: 'finished by the person' });
     expect(tell).not.toHaveBeenCalled();
   });
 
   it('somebody who finishes after session 2 was shared is still told', async () => {
     const { listener, tell } = aListener({ releasedAt: new Date('2026-11-26T09:00:00Z'), releasedSessions: [1, 2] });
-    await listener.onTheAssessmentReady({ checkInId: 'ci-kito-2', groundId: 'g-spend', participantId: 'p-kito', sessionNumber: 2, howItEnded: 'finished by the person' });
+    await listener.onceItIsReadOntoTheBoard({ checkInId: 'ci-kito-2', groundId: 'g-spend', participantId: 'p-kito', sessionNumber: 2, howItEnded: 'finished by the person' });
     expect(tell).toHaveBeenCalledWith('g-spend', 2, 'p-kito');
   });
 });
@@ -258,8 +258,9 @@ describe('the record changing does not write a report for an answer its own even
     r.closes['p-kito'] = assessedAt('08:45');
     r.closes['p-tobi'] = assessedAt('08:46');
     await r.service.writeTheStoryAgain('g-spend');
-    /* Changed 26 December (fix round 30, DA): a write the record changing asks for stops if the record changes again before it is stored. */
-    expect(r.service.synthesize).toHaveBeenCalledWith('g-spend', undefined, { stopsWhenTheRecordMovesOn: true });
+    /* Changed 26 December (fix round 30, DA): a write the record changing asks for stops if the record changes again before it is stored.
+       Changed 27 December: and it asks, when its turn comes, whether the report is still behind. */
+    expect(r.service.synthesize).toHaveBeenCalledWith('g-spend', undefined, { stopsWhenTheRecordMovesOn: true, onlyIf: expect.any(Function) });
   });
 });
 
