@@ -694,7 +694,9 @@ export function aCatchAllQuestion(q: string): boolean {
 const theEnginesOwnLines = new WeakMap<object, string[]>();
 
 /** How a report write is asked for: one the record changing asked for stops once the record changes again (fix round 30, DA). */
-interface AStoryWrite { stopsWhenTheRecordMovesOn?: boolean }
+interface AStoryWrite { stopsWhenTheRecordMovesOn?: boolean; /** Asked when its turn comes: false, and nothing is written. */ onlyIf?: () => Promise<boolean> }
+/** One waiting run for each kind of ask: a rewrite that may find nothing to do is never shared with a write that must be made. */
+const theWaitingWrite = (groundId: string, sessionNumber: number | undefined, o: AStoryWrite) => `${groundId}:${sessionNumber ?? ''}${o.onlyIf ? ':where it is behind' : ''}`;
 class TheRecordMovedOn extends Error { constructor(groundId: string) { super(`The record of ${groundId} changed while its report was written.`); } }
 
 @Injectable()
@@ -1151,7 +1153,7 @@ export class ReportsService {
    * was kept on 14 December, the day check-in 1 was answered. With no session (a share, the hourly catch-up), the highest ready round is kept.
    */
   async synthesize(groundId: string, sessionNumber?: number, o: AStoryWrite = {}) {
-    const waitingFor = `${groundId}:${sessionNumber ?? ''}`;
+    const waitingFor = theWaitingWrite(groundId, sessionNumber, o);
     const waiting = this.synthesisWaiting.get(waitingFor);
     if (waiting) return waiting;
     this.synthesesOut?.begin(groundId);
@@ -1163,11 +1165,16 @@ export class ReportsService {
   }
 
   private async synthesizeInTurn(groundId: string, sessionNumber?: number, o: AStoryWrite = {}) {
-    const waitingFor = `${groundId}:${sessionNumber ?? ''}`;
+    const waitingFor = theWaitingWrite(groundId, sessionNumber, o);
     const after = this.synthesisQueue.get(groundId) ?? Promise.resolve();
-    const mine = after.then(() => {
+    const mine = after.then(async () => {
       this.synthesisWaiting.delete(waitingFor);
-      return this.synthesizeInTheOrganisationsDay(groundId, sessionNumber, o);
+      if (o.onlyIf && !(await o.onlyIf())) return undefined;
+      const written = await this.synthesizeInTheOrganisationsDay(groundId, sessionNumber, o);
+      /* A share that waited for this write is taken up now. It was asked again only at the next quarter hour, so a report written at 18:57
+         was shared at 19:00, and one that just missed it waited fifteen minutes (27 December 2026). */
+      void this.finishTheSharesAskedFor({ groundId }).catch((err: any) => this.logger?.warn?.(`Taking up the shares of ${groundId} failed, and the next quarter hour tries them again: ${err?.message}`));
+      return written;
     });
     if (this.synthesisQueue.has(groundId)) this.synthesisWaiting.set(waitingFor, mine);
     const tail = mine.catch(() => undefined);
@@ -1183,7 +1190,7 @@ export class ReportsService {
    * ONE RUN, ONCE (Msingi round 9, R9-12). A report takes minutes to write, and somebody can finish while it is written. It used to be
    * written again inline, up to three times, whenever the count of finished check-ins moved while it ran: one rewrite of a five-person
    * report took 17 to 30 minutes of model calls. Nobody finishing is left unread without it. Their finish asks for a report of its own
-   * (the reports listener, on ASSESSMENT_READY), which waits behind this run as the one waiting run (synthesizeInTurn) and reads the
+   * (the reports listener, on READ_ONTO_THE_BOARD), which waits behind this run as the one waiting run (synthesizeInTurn) and reads the
    * record as it stands when it starts; and the report is stamped with when what it read came in (builtAt), so the hourly catch-up
    * writes it again for anything that came in after.
    */
@@ -5913,25 +5920,22 @@ happened, and what is in the way.`;
      * kept when it closed, so what came in since does not move it.
      */
     if (itIsTheOneHeld) {
-      const [now, kept, notRead] = await Promise.all([theFingerprintsOf(this.prisma, groundId).catch(() => null), theFingerprintsKept(this.prisma, groundId), this.whatItHasNotReadOf(groundId, session)]);
-      /* The rewrite is waited for no longer than a model call may take, then shares itself when done (recording 13, F2.6). And an answer
+      /* The rewrite is waited for no longer than a model call may take; once done it takes up the share itself (synthesizeInTurn). And an answer
          ready after the report was written is read by writing it again, whether or not it moved the story: an answer that wrote no line
          left the story as it was, and the share below waited for it for ever with nothing writing it (recording 17, ceb8fa64). */
-      if ((now && now.story !== kept?.story) || notRead.cameInAfter > 0) {
+      if (await this.theReportIsBehind(groundId)) {
         const rewrite = this.writeTheStoryAgain(groundId).catch((err: any) => this.logger.warn(`Writing the report of ${groundId} again before sharing it failed: ${err?.message}`));
         const cap = (this.anthropic as { theLongestCall?: number } | null)?.theLongestCall ?? 0;
         let timer: ReturnType<typeof setTimeout> | undefined;
-        const done = await (cap > 0 ? Promise.race([rewrite.then(() => true), new Promise<boolean>((go) => { timer = setTimeout(() => go(false), cap); })]) : rewrite.then(() => true));
+        await (cap > 0 ? Promise.race([rewrite, new Promise<void>((go) => { timer = setTimeout(go, cap); })]) : rewrite);
         clearTimeout(timer);
-        /* Past the cap it shares as it is, where it holds every answer (below); the rewrite shares what it still holds back once done. */
-        if (!done) void rewrite.then(() => this.release(groundId, organizationId, o)).catch(() => undefined);
       }
     }
     /*
      * AND NOT UNTIL IT HOLDS EVERY ANSWER OF THE SESSION (Msingi round 9, R9-11). A close writes its lines only once its assessment is
      * ready, so a report can be newer than every line and still not hold the last answers. An answer ready after the report was written
-     * is read by writing it again now; one still being read holds the share, and its own finish shares it (the reports listener) or the
-     * next quarter hour does (shareTheReportsWhoseTimeHasCome). Everybody is then told the same thing, at the same time.
+     * is read by writing it again now; one still being read holds the share, and its own finish shares it (the reports listener), or the
+     * write that reads it does (synthesizeInTurn). Everybody is then told the same thing, at the same time.
      */
     if (!(await this.itHoldsEveryAnswerOf(groundId, session))) return ground.report;
 
@@ -9118,8 +9122,12 @@ A previous attempt had to be discarded in part. Rewrite it so that no field name
    * answer is still being read (the read's one owner, theAnswersStillBeingRead): its lines are on the record minutes before it is ready,
    * and its own finish writes the report (the reports listener, on the assessment being ready), so it is written once, not twice (month
    * run 11, 12 December 2026).
+   *
+   * AND NOT WHERE THE WRITE BEFORE IT READ THE SAME RECORD (27 December 2026). It can wait minutes behind a write under way, and nobody asked
+   * again when its turn came, so everybody finishing wrote one report twice from one record and was told of it minutes later.
+   * `whateverMoved`: asked for after a change the record does not show (who may see targets), so it is always written.
    */
-  async writeTheStoryAgain(groundId: string, o: { peopleChangedIt?: boolean } = {}): Promise<void> {
+  async writeTheStoryAgain(groundId: string, o: { peopleChangedIt?: boolean; whateverMoved?: boolean } = {}): Promise<void> {
     if ((await theAnswersStillBeingRead(this.prisma, groundId).catch(() => [])).length) return;
     /*
      * ONLY A CHANGE PEOPLE MADE STOPS THE WRITE UNDER WAY (recording 19): a line, a correction, a file or a message. Counted before this
@@ -9128,10 +9136,16 @@ A previous attempt had to be discarded in part. Rewrite it so that no field name
      * write of f796676d fourteen times in eighty minutes, and no report was stored.
      */
     if (o.peopleChangedIt) this.theRecordsChanges.set(groundId, (this.theRecordsChanges.get(groundId) ?? 0) + 1);
-    await this.synthesize(groundId, undefined, { stopsWhenTheRecordMovesOn: true }).catch((err) => {
+    await this.synthesize(groundId, undefined, { stopsWhenTheRecordMovesOn: true, ...(o.whateverMoved ? {} : { onlyIf: () => this.theReportIsBehind(groundId) }) }).catch((err) => {
       if (!(err instanceof TheRecordMovedOn)) throw err;
       this.logger.log(`The report for ${groundId} stopped part-way: the record changed again, so it is written from the record as it is now.`);
     });
+  }
+
+  /** Whether the report, as stored now, was written before the record it is on moved, or before an answer it reads was ready. */
+  private async theReportIsBehind(groundId: string): Promise<boolean> {
+    const [now, kept, notRead] = await Promise.all([theFingerprintsOf(this.prisma, groundId).catch(() => null), theFingerprintsKept(this.prisma, groundId), whatTheStoredReportHasNotReadOf(this.prisma, groundId)]);
+    return (!!now && now.story !== kept?.story) || notRead.cameInAfter > 0;
   }
 
   /** How many times each check-in's record has changed, as the record-changed lane counted it: a write it asked for reads this to stop. */

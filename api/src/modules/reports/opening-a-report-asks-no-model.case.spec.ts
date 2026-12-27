@@ -354,6 +354,8 @@ describe('a document that came in after the report was written', () => {
     expect(modelCalls()).toBe(0);
     await svc.catchUpReportsLeftBehind();
     /* Changed 26 December (fix round 30, DA): a write the record changing asks for stops if the record changes again before it is stored. */
-    expect(synthesised).toHaveBeenCalledWith('g-sales', undefined, { stopsWhenTheRecordMovesOn: true });
+    expect(synthesised).toHaveBeenCalledWith('g-sales', undefined, { stopsWhenTheRecordMovesOn: true, onlyIf: expect.any(Function) });
+    /* Changed 27 December: and it asks, when its turn comes, whether the report is still behind. Here it is, so it is written. */
+    await expect((synthesised.mock.calls[0] as any)[2].onlyIf()).resolves.toBe(true);
   });
 });

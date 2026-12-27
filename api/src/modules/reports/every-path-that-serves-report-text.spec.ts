@@ -1,5 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'fs';
 import { basename, join } from 'path';
+import { theTextsKeptAsWordsPointed } from '../account/a-kept-text-points-at-its-lines';
+import * as theAccounts from '../account/the-account';
 
 /**
  * REPORT TEXT REACHES A READER BY FOUR PATHS, AND ONLY ONE OF THEM HAD THE RULES.
@@ -34,8 +36,14 @@ function tsFiles(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+/**
+ * The one file that reads report prose and hands it to nobody: it points a kept round's words at their lines and stores the pointers beside
+ * them, for the report's own read to serve. The last test here holds it to that, so it is not taken on trust (27 December 2026).
+ */
+const HANDS_IT_TO_NOBODY = 'a-kept-text-points-at-its-lines.ts';
+
 /** Files that read report prose out of the database and hand it to somebody. */
-const SERVES_REPORT_TEXT = tsFiles(MODULES).filter((f) => {
+const SERVES_REPORT_TEXT = tsFiles(MODULES).filter((f) => basename(f) !== HANDS_IT_TO_NOBODY).filter((f) => {
   const src = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, ' ');
   return /sharedPicture:\s*true/.test(src);
 });
@@ -72,5 +80,22 @@ describe('every path that serves report text applies the rule', () => {
       return !imports.some((name) => APPLIES_IT.has(name));
     }).map((f) => f.replace(MODULES, ''));
     expect(missing).toEqual([]);
+  });
+
+  it('and the one file that hands it to nobody only stores pointers beside the words, which stay as they were', async () => {
+    const words = 'Both parties agree that the certificate arrived.';
+    const line = { id: 'l-1', participantId: 'p-a', text: 'The certificate arrived.', type: 'PROGRESS', recallBased: null, saidWordForWord: true, createdAt: new Date('2027-01-18T22:00:00Z'), checkInId: 'c-1', replacedAt: null, disputedAt: null };
+    const round = { id: 'r-1', sessionNumber: 1, sharedPicture: words, takenAt: new Date('2027-01-18T22:33:01Z') };
+    const update = jest.fn(async () => ({}));
+    const prisma: any = { reportRound: { findMany: jest.fn(async () => [round]), update }, groundParticipant: { findMany: jest.fn(async () => []) }, recordEntry: { findMany: jest.fn(async () => [line]) } };
+    jest.spyOn(theAccounts, 'theAccountOf').mockResolvedValue({
+      groundId: 'g', asOf: round.takenAt, items: [], waits: [], promises: [], targets: [], documents: [], people: [], lines: [line], checkIn: { counts: {} }, wall: { whoSeesTargets: 'THEIR_OWN' }, readByAnAdminOutside: false,
+    } as any);
+    const model: any = { extract: jest.fn(async () => ({ sentences: [{ says: words, lines: ['l-1'] }] })) };
+    /* What comes back is counts, with none of the text. */
+    expect(await theTextsKeptAsWordsPointed(prisma, model, 'g', () => 'Participant A')).toEqual({ rounds: 1, summaries: 0 });
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(Object.keys((update.mock.calls as any)[0][0].data)).toEqual(['sharedPictureParts']);
+    jest.restoreAllMocks();
   });
 });

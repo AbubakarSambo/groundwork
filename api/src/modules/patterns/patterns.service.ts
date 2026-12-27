@@ -434,7 +434,7 @@ export class PatternsService {
       detectorPrompt + recogniseBlock,
       [{ role: 'user', content }],
       PATTERN_DETECTION_SCHEMA,
-      PATTERN_DETECTION_STEADY_OPTIONS,
+      { ...PATTERN_DETECTION_STEADY_OPTIONS, nothingWaitsForIt: true },
     );
 
     for (const d of result?.detections ?? []) {

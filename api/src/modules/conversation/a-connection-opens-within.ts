@@ -16,6 +16,9 @@ export function neverOpened(err: any): boolean {
 /**
  * Node's fetch, given connections that open within `ms`, through the dispatcher it reads (the keys undici's setGlobalDispatcher writes).
  * Its own Agent is taken from the one it made, so nothing is added. False when this Node keeps it somewhere else: fetch is left as it is.
+ * Node 20 to 24.16 keeps it under `.1` alone, 24.18 keeps the one Agent under both, and a newer undici keeps a wrapper round it under `.1`: each
+ * key it uses is given the new Agent in the same shape (27 December 2026: only `.2` was looked for, so on staging's 24.10 none of this was
+ * set, and from 24.18 `.1` was given an Agent built from an Agent, which broke every fetch).
  *
  * AND A STREAM IS WAITED FOR AS LONG AS THE CALL IS (the 20-day rebuild on 3ec7c5025). undici's own body and headers timeouts, 300 seconds,
  * also end an HTTP/2 stream ("stream timeout after 300000"), so the report synthesis, given 480 seconds, was cut at 300 three times and
@@ -27,10 +30,9 @@ export async function aConnectionOpensWithin(ms: number, theLongestCall: number)
   const legacy = Symbol.for('undici.globalDispatcher.1');
   await fetch('data:,').catch(() => undefined);
   const g = globalThis as any;
-  const Agent = g[now]?.constructor;
-  if (typeof Agent !== 'function') return false;
-  const agent = new Agent({ connect: { timeout: ms }, bodyTimeout: theLongestCall, headersTimeout: theLongestCall });
-  g[now] = agent;
-  if (typeof g[legacy]?.constructor === 'function') g[legacy] = new g[legacy].constructor(agent);
+  const its = g[now] ?? g[legacy];
+  if (typeof its?.constructor !== 'function') return false;
+  const agent = new its.constructor({ connect: { timeout: ms }, bodyTimeout: theLongestCall, headersTimeout: theLongestCall });
+  for (const key of [now, legacy]) if (g[key]) g[key] = g[key] === its ? agent : new g[key].constructor(agent);
   return true;
 }

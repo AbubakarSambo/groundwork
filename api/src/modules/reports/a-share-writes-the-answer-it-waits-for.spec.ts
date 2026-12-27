@@ -7,6 +7,7 @@
  * fingerprint wrote the report again. Session 2 waited the same way. The share now writes the report again for the answer it waits for.
  */
 import { ReportsService } from './reports.service';
+import { theFingerprintsOf } from '../account/the-record-changed';
 
 jest.mock('../account/the-record-changed', () => ({
   ...jest.requireActual('../account/the-record-changed'),
@@ -59,5 +60,51 @@ describe('a share writes the report again for the answer it waits for', () => {
     await svc.release(G, 'org', { sessionNumber: 1 });
     expect(svc.writeTheStoryAgain).not.toHaveBeenCalled();
     expect(report.releasedSessions).toEqual([1]);
+  });
+});
+
+/*
+ * A REWRITE THAT WAITED ASKS AGAIN WHEN ITS TURN COMES (27 December 2026). Timed on one check-in: with everybody in, the report was written from
+ * 702s to 842s and again from 842s to 995s, and nothing on the record had moved between them.
+ */
+describe('a rewrite that waited behind another write', () => {
+  function aWriteUnderWay() {
+    const { svc, report } = aShare();
+    delete svc.writeTheStoryAgain;
+    let land!: () => void;
+    const written: string[] = [];
+    Object.assign(svc, { synthesisWaiting: new Map(), synthesisQueue: new Map(), theRecordsChanges: new Map() });
+    svc.synthesizeInTheOrganisationsDay = jest.fn(async () => {
+      written.push('a report');
+      if (written.length === 1) await new Promise<void>((r) => { land = r; });
+      report.builtAt = new Date('2027-01-05T03:10:00Z');
+    });
+    const first = svc.synthesize(G, 1);
+    return { svc, report, written, first, itLands: async () => { await new Promise((r) => setImmediate(r)); land(); } };
+  }
+
+  it('writes nothing where the write before it read the same record', async () => {
+    const w = aWriteUnderWay();
+    const again = w.svc.writeTheStoryAgain(G);
+    await w.itLands();
+    await Promise.all([w.first, again]);
+    expect(w.written).toHaveLength(1);
+  });
+
+  it('writes it where the record moved while the write before it ran', async () => {
+    const w = aWriteUnderWay();
+    const again = w.svc.writeTheStoryAgain(G);
+    (theFingerprintsOf as jest.Mock).mockResolvedValueOnce({ story: 'a story that moved' });
+    await w.itLands();
+    await Promise.all([w.first, again]);
+    expect(w.written).toHaveLength(2);
+  });
+
+  it('writes it whatever moved, where the change is one the record does not show, even beside one that may write nothing', async () => {
+    const w = aWriteUnderWay();
+    const both = [w.svc.writeTheStoryAgain(G), w.svc.writeTheStoryAgain(G, { whateverMoved: true })];
+    await w.itLands();
+    await Promise.all([w.first, ...both]);
+    expect(w.written).toHaveLength(2);
   });
 });
