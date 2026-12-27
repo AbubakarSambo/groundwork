@@ -3829,7 +3829,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
        * board's "1 of the 74". The count was this session's check-ins alone, while the words read the whole record up to `builtAt`.
        */
       proofInAll: await whatIsProvedOfTheLinesSaid(this.prisma, { groundId, reader: EVERYBODY, whoSeesTargets: (ground as any).whoSeesTargets ?? null, until: (ground.report as any)?.builtAt ?? null }).catch(() => null),
-      readsStillToCome: await howManyReadsAreStillToCome(this.prisma, groundId),
+      readsStillToCome: await howManyReadsAreStillToCome(this.prisma, groundId, null, sessionNumber),
       releaseOne: await theReleaseOneSalesBoardIsOnFor(this.prisma, groundId).catch(() => false),
       runsUntilEnded: !!(ground as any).runsUntilEnded,
       whoEndsIt,
@@ -4116,7 +4116,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
         .then(([o]) => (typeof o?.name === 'string' && o.name.trim() ? o.name.trim() : null))
       : null;
     const againstSuccess = whereYouAreAgainstWhatYouNamed({
-      readsStillToCome: await howManyReadsAreStillToCome(this.prisma, groundId),
+      readsStillToCome: await howManyReadsAreStillToCome(this.prisma, groundId, null, sessionNumber),
       counting: readableParticipantIds.length === ground.participants.length ? 'everyone' : 'only-yours',
       stated: baseline?.successLooksLike ?? theTargetTheLeadSet ?? null,
       leadHasSaidIt: everyEntrySoFar.some(
