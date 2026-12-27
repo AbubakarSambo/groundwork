@@ -57,9 +57,16 @@ export function theReviewAsPictured(input: {
       : 'with no number set for it';
     return `${n(g.count)} on “${clean(g.name)}”, ${against}.`;
   });
-  const done = commitments.filter((c) => c.status === 'DONE').length;
+  /*
+   * EVERY COMMITMENT IS COUNTED, FROM THE TOTALS. The single lines are a few of them, the late ones first, so counting those told somebody who kept
+   * most of what they said that they did a few of a dozen, and said there was none when one was open (the 27 December Busara recording).
+   */
+  const totals = lines.filter((l): l is Extract<ARecordLine, { kind: 'commitments' }> => l.kind === 'commitments');
+  const of = (k: 'made' | 'done' | 'open', s?: 'DONE' | 'OPEN') => (totals.length ? totals.reduce((t, l) => t + l[k], 0) : commitments.filter((c) => !s || c.status === s).length);
+  const made = of('made'), done = of('done', 'DONE'), open = of('open', 'OPEN');
   const outcome = outcomeLines.length ? outcomeLines.join(' ')
-    : commitments.length ? `${Who} did ${n(done)} of the ${n(commitments.length)} things ${isThePerson ? 'you' : 'they'} said ${isThePerson ? 'you' : 'they'} would do.`
+    : made && made === open ? `Nothing ${isThePerson ? 'you' : 'they'} said ${isThePerson ? 'you' : 'they'} would do is settled yet, so the outcome cannot be read from it.`
+    : made ? `${Who} did ${n(done)} of the ${n(made)} things ${isThePerson ? 'you' : 'they'} said ${isThePerson ? 'you' : 'they'} would do.${open ? ` ${n(open)} ${open === 1 ? 'is' : 'are'} still open.` : ''}`
       : 'The record holds no goal and no commitment for this period, so the outcome cannot be read from it.';
 
   /* ADAPTATION: when the direction changed, did they notice and adjust? Read from what became of their goals, and how soon. */
