@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { GroundsService } from '../grounds/grounds.service';
 import { BoardService } from './board.service';
 import { ReportsService } from '../reports/reports.service';
@@ -46,7 +47,7 @@ function contextFor(userId: string) {
     groundBaseline: { findFirst: jest.fn(async () => null) },
     personObjective: { findMany: jest.fn(async () => []) },
     ground: { findFirst: async () => ground, findUnique: async () => ground },
-    user: { findUnique: jest.fn(async () => ({ role: role(userId), organizationId: 'org1' })) },
+    ...usersWhoBelongAtHome({ findUnique: jest.fn(async () => ({ role: role(userId), organizationId: 'org1' })) }),
     groundParticipant: { findFirst: async () => null, findMany: async () => [] },
     organization: { findUnique: async () => ({ subscriptionPlan: 'FREE', subscriptionStatus: 'ACTIVE', freeExtensionUsed: false }) },
     leadContextNote: { findMany: async () => [] },
@@ -71,7 +72,7 @@ function boardFor(userId: string) {
       for (const k of ['releasedAt', 'createdAt', 'updatedAt']) g.report[k] = new Date(g.report[k]);
       return g;
     }) }),
-    user: model({ findUnique: jest.fn(async () => ({ role: role(userId), organizationId: 'org1' })) }),
+    ...usersWhoBelongAtHome(model({ findUnique: jest.fn(async () => ({ role: role(userId), organizationId: 'org1' })) })),
   }, {
     get(target: any, prop: string) {
       if (!(prop in target) && typeof prop === 'string' && !prop.startsWith('$')) target[prop] = model();
@@ -87,7 +88,7 @@ function reportFor(userId: string) {
   /* The wrapper the team report and every session report end in. */
   const prisma: any = {
     ground: { findUnique: jest.fn(async () => ({ initiatorId: BISI, organizationId: 'org1', whoSeesTargets: 'THEIR_OWN', scenario: 'OKR_ALIGNMENT', peersVisibleToEachOther: true, participants: people(), objectives: [] })) },
-    user: { findUnique: jest.fn(async () => ({ role: role(userId), organizationId: 'org1' })), findFirst: jest.fn(async () => null) },
+    ...usersWhoBelongAtHome({ findUnique: jest.fn(async () => ({ role: role(userId), organizationId: 'org1' })), findFirst: jest.fn(async () => null) }),
     groundDocument: { findMany: jest.fn(async () => []) },
     personObjective: { findMany: jest.fn(async () => []) },
   };

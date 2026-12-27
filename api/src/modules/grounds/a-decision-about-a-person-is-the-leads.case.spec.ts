@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { GroundsService } from './grounds.service';
 import { BoardService } from '../board/board.service';
 import { ReportsService } from '../reports/reports.service';
@@ -51,7 +52,7 @@ function contextFor(userId: string, whoSeesTargets = 'THEIR_OWN') {
     ground: { findFirst: async () => ground, findUnique: async () => ground },
     /* The targets are read from where each thing stands, beside the check-in (R3). */
     groundObjective: { findMany: async () => ground.objectives ?? [] },
-    user: { findUnique: jest.fn(async () => ({ role: role(userId), organizationId: 'org1' })) },
+    ...usersWhoBelongAtHome({ findUnique: jest.fn(async () => ({ role: role(userId), organizationId: 'org1' })) }),
     groundParticipant: { findFirst: async () => null, findMany: async () => [] },
     organization: { findUnique: async () => ({ subscriptionPlan: 'FREE', subscriptionStatus: 'ACTIVE', freeExtensionUsed: false }) },
     leadContextNote: { findMany: async () => [] },
@@ -71,7 +72,7 @@ function boardFor(userId: string, whoSeesTargets = 'THEIR_OWN') {
   const prisma: any = new Proxy({
     ground: model({ findUnique: jest.fn(async () => JSON.parse(JSON.stringify(ground))) }),
     groundObjective: model({ findMany: jest.fn(async () => JSON.parse(JSON.stringify(ground.objectives ?? []))) }),
-    user: model({ findUnique: jest.fn(async () => ({ role: role(userId), organizationId: 'org1' })) }),
+    ...usersWhoBelongAtHome(model({ findUnique: jest.fn(async () => ({ role: role(userId), organizationId: 'org1' })) })),
   }, {
     get(target: any, prop: string) {
       if (!(prop in target) && typeof prop === 'string' && !prop.startsWith('$')) target[prop] = model();

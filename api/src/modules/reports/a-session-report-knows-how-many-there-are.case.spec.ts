@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { ReportsService } from './reports.service';
 
 /**
@@ -21,6 +22,7 @@ describe('a session report knows how many sessions there are', () => {
     const svc = Object.create(ReportsService.prototype) as any;
     const reads = { findMany: async () => [], findFirst: async () => null, findUnique: async () => null, count: async () => 1, aggregate: async () => ({ _max: {} }) };
     svc.prisma = new Proxy({
+      ...usersWhoBelongAtHome({ ...reads, findUnique: async () => ({ organizationId: 'org-1' }) as any }),
       ground: {
         ...reads,
         /* Answers only what was asked for, as the database does. */

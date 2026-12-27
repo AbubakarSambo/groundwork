@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { ReportsService } from './reports.service';
 
 /**
@@ -61,11 +62,11 @@ function makeService(ground: any, userRole: 'ADMIN' | 'MEMBER' = 'MEMBER') {
   ];
   const prisma: any = new Proxy({
     ground: { findUnique: jest.fn(async () => clone()) },
-    user: {
+    ...usersWhoBelongAtHome({
       findUnique: jest.fn(async ({ select }: any) => {
         return { role: userRole, organizationId: 'org-1' };
       }),
-    },
+    }),
     recordEntry: { findMany: jest.fn(async () => entries), count: jest.fn(async () => entries.length) },
     checkIn: {
       findMany: jest.fn(async () => checkIns.map((c) => ({ participantId: c.participantId }))),

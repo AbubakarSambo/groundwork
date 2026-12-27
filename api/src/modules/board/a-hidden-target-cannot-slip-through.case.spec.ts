@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { GroundMode, GroundScenario, PartyType } from '@prisma/client';
 import { BoardService } from './board.service';
 import { ReportsService } from '../reports/reports.service';
@@ -188,7 +189,7 @@ function prismaFor(viewerRole: string, ground: any, checkIns: any[]) {
     ground: model({ findUnique: jest.fn(async () => copy()), findFirst: jest.fn(async () => copy()), findMany: jest.fn(async () => [copy()]) }),
     /* The targets as the database holds them, which the pages read from where each thing stands (R3). */
     groundObjective: model({ findMany: jest.fn(async () => copy().objectives.map((o: any) => ({ ...o, groundId: ground.id }))) }),
-    user: model({ findUnique: jest.fn(async () => ({ role: viewerRole, organizationId: 'org-1' })) }),
+    ...usersWhoBelongAtHome(model({ findUnique: jest.fn(async () => ({ role: viewerRole, organizationId: 'org-1' })) })),
     checkIn: model({ findMany: jest.fn(async () => JSON.parse(JSON.stringify(checkIns))) }),
     organization: model({ findUnique: jest.fn(async () => ({ subscriptionPlan: 'FREE', subscriptionStatus: 'ACTIVE', freeExtensionUsed: false })) }),
   } as any, {

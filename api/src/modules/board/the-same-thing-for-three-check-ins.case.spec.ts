@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { BoardService } from './board.service';
 import { ReportsService } from '../reports/reports.service';
 import { GroundMode, GroundScenario, PartyType } from '@prisma/client';
@@ -83,7 +84,7 @@ function prismaFor(viewerRole = 'MEMBER', data: { ground: any; checkIns: any[]; 
     ground: model('ground', { findUnique: jest.fn(async () => structuredClone(data.ground)) }),
     /* The waits are their own table, read by the check-in's account (one-source plan, step 1). */
     groundDependency: model('groundDependency', { findMany: jest.fn(async () => structuredClone(data.ground.dependencies ?? [])) }),
-    user: model('user', { findUnique: jest.fn(async () => ({ role: viewerRole, organizationId: 'org-1' })) }),
+    ...usersWhoBelongAtHome(model('user', { findUnique: jest.fn(async () => ({ role: viewerRole, organizationId: 'org-1' })) })),
     checkIn: model('checkIn', { findMany: jest.fn(async () => structuredClone(data.checkIns)) }),
     groundCommitment: model('groundCommitment', { findMany: jest.fn(async () => JSON.parse(JSON.stringify(data.commitments))) }),
     /* Samuel's own words, as he said them, that the wait's "what he tried" is read from (N4: D-02-R11-02). */

@@ -1,3 +1,4 @@
+import { theyHaveLeft, WHAT_SAYS_THEY_ARE_STILL_HERE } from '../users/still-in-this-organisation';
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { CheckInStatus, PartyType } from '@prisma/client';
 import { isEvaluationCheckIn, theSubjectOfAnEvaluationCheckIn } from '../reports/is-this-an-evaluation-check-in';
@@ -55,8 +56,8 @@ export async function handTheCheckInTo(
   if (!byTheLead && !input.anAdmin) throw new ForbiddenException(ONLY_THE_LEAD_HANDS_IT_OVER);
   if (byTheLead && !input.anAdmin && ground.createdByUserId && ground.createdByUserId !== input.userId) throw new ForbiddenException(SET_UP_BY_SOMEBODY_ELSE);
   if (!byTheLead && isTheLeadsOwnToSetUp(ground) && ground.initiatorId) {
-    const lead = await prisma.user.findUnique({ where: { id: ground.initiatorId }, select: { isActive: true } });
-    if (lead?.isActive !== false) throw new ForbiddenException(ONLY_ITS_LEAD_HANDS_THIS_ONE_OVER);
+    const lead = await prisma.user.findUnique({ where: { id: ground.initiatorId }, select: WHAT_SAYS_THEY_ARE_STILL_HERE });
+    if (!theyHaveLeft(lead, input.organizationId)) throw new ForbiddenException(ONLY_ITS_LEAD_HANDS_THIS_ONE_OVER);
   }
 
   const email = input.email?.trim().toLowerCase() || null;

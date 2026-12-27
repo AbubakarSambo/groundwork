@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { theWaitsAsTheAccountReadsThem } from '../account/the-account';
 import { GroundsService } from './grounds.service';
 import { PartyType } from '@prisma/client';
@@ -46,7 +47,7 @@ function pageFor(userId: string, role: string, goals: any[] = GOALS) {
     ground: { findFirst: async () => ground, findUnique: async () => ground },
     /* The targets are read from where each thing stands, beside the check-in (R3). */
     groundObjective: { findMany: async () => ground.objectives ?? [] },
-    user: { findUnique: jest.fn(async () => ({ role, organizationId: 'org1' })) },
+    ...usersWhoBelongAtHome({ findUnique: jest.fn(async () => ({ role, organizationId: 'org1' })) }),
     groundParticipant: { findFirst: async () => null, findMany: async () => [] },
     organization: { findUnique: async () => ({ subscriptionPlan: 'FREE', subscriptionStatus: 'ACTIVE', freeExtensionUsed: false }) },
     leadContextNote: { findMany: async () => [] },
@@ -100,7 +101,7 @@ describe('the report, which WhatsApp and the API serve as well', () => {
     const prisma: any = {
       patternDetection: { findMany: async () => [], updateMany: async () => ({ count: 0 }) },
       ground: { findUnique: jest.fn(async () => ({ initiatorId: AMINA, organizationId: 'org1', whoSeesTargets: 'EVERYBODY', scenario: 'OKR_ALIGNMENT', peersVisibleToEachOther: true, participants: people(), objectives: [{ name: UNTOLD, ownerParticipantId: 'p-tobi', target: null }] })) },
-      user: { findUnique: jest.fn(async () => ({ role, organizationId: 'org1' })), findFirst: jest.fn(async () => null) },
+      ...usersWhoBelongAtHome({ findUnique: jest.fn(async () => ({ role, organizationId: 'org1' })), findFirst: jest.fn(async () => null) }),
       groundDocument: { findMany: jest.fn(async () => []) },
       personObjective: { findMany: jest.fn(async (q: any) => GOALS.filter((g) => !q?.where?.awareness || g.awareness === q.where.awareness)) },
     };
@@ -217,7 +218,7 @@ describe('the board', () => {
         for (const k of ['releasedAt', 'createdAt', 'updatedAt']) g.report[k] = new Date(g.report[k]);
         return g;
       }) }),
-      user: model({ findUnique: jest.fn(async () => ({ role, organizationId: 'org1' })) }),
+      ...usersWhoBelongAtHome(model({ findUnique: jest.fn(async () => ({ role, organizationId: 'org1' })) })),
       personObjective: model({ findMany: jest.fn(async (q: any) => GOALS.filter((g) => !q?.where?.awareness || g.awareness === q.where.awareness)) }),
     }, {
       get(target: any, prop: string) {

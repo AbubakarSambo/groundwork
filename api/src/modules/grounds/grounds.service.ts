@@ -513,26 +513,23 @@ export class GroundsService {
    * only run once that fast path has already failed.
    */
   private async mayConfirmSetupOn(
-    checkIn: CheckInForSetupConfirm & { organizationId?: string | null },
+    checkIn: CheckInForSetupConfirm & { organizationId: string | null },
     requestingUserId: string,
     how: { theLeadsOwn?: boolean } = {},
   ): Promise<Extract<SetupConfirmDecision, { allowed: true }>> {
     const fastPath = whoMayConfirmSetup(requestingUserId, checkIn);
     if (fastPath.allowed) return fastPath;
-    const [lead, confirmer, ground] = await Promise.all([
+    const [lead, confirmer] = await Promise.all([
       checkIn.initiatorId
         ? this.prisma.user.findUnique({ where: { id: checkIn.initiatorId }, select: { ...WHAT_SAYS_THEY_ARE_STILL_HERE, firstName: true, lastName: true } })
         : Promise.resolve(null),
       this.prisma.user.findUnique({ where: { id: requestingUserId }, select: { role: true, organizationId: true, firstName: true, lastName: true } }),
-      checkIn.organizationId || !(checkIn as any).id
-        ? Promise.resolve(null)
-        : this.prisma.ground.findUnique({ where: { id: (checkIn as any).id }, select: { organizationId: true } }),
     ]);
     /* The organisation is the check-in's, never the caller's own, so an admin of another organisation is never let in. */
     const decision = whoMayConfirmSetup(requestingUserId, checkIn, {
       lead: lead as any,
       confirmer,
-      organizationId: checkIn.organizationId ?? (ground as any)?.organizationId ?? null,
+      organizationId: checkIn.organizationId,
       theLeadsOwn: how.theLeadsOwn,
     });
     if (!decision.allowed) throw new ForbiddenException(onlyTheLeadConfirmsSetup([lead?.firstName, lead?.lastName].filter(Boolean).join(' '), isTheLeadsOwnToSetUp(checkIn, how.theLeadsOwn)));
@@ -561,7 +558,7 @@ export class GroundsService {
   async mayOpenSetupChatFor(groundId: string, requestingUserId: string, organizationId: string, how: { theLeadsOwn: boolean } = { theLeadsOwn: true }): Promise<boolean> {
     const checkIn = await this.prisma.ground.findFirst({
       where: { id: groundId, organizationId },
-      select: { initiatorId: true, scenario: true },
+      select: { initiatorId: true, organizationId: true, scenario: true },
     });
     if (!checkIn) return false;
     try {
@@ -5478,7 +5475,7 @@ export class GroundsService {
     requestingUserId: string,
     dto: { participantId: string; leadWords: string; exactQuestion: string; everyRound?: boolean },
   ) {
-    const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { initiatorId: true, status: true, endState: true, scenario: true } });
+    const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { initiatorId: true, organizationId: true, status: true, endState: true, scenario: true } });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     const confirm = await this.mayConfirmSetupOn(ground, requestingUserId);
     const refused = whyItRefuses(ground.status, ground.endState, confirm.as === 'lead' ? 'the lead' : 'anybody else', ground.scenario);
@@ -5622,7 +5619,7 @@ export class GroundsService {
     itemId: string,
     dto: { exactQuestion?: string | null } = {},
   ): Promise<AQuestionForAPerson & { say: string; everyRound: boolean }> {
-    const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { initiatorId: true, status: true, endState: true, scenario: true } });
+    const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { initiatorId: true, organizationId: true, status: true, endState: true, scenario: true } });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     /* Decision 63: the lead, or - only once the lead has left the organisation - an admin standing
        in for them. See mayConfirmSetupOn and who-may-confirm-setup.ts. */
@@ -5676,7 +5673,7 @@ export class GroundsService {
 
   /** Not now: the question is left out, and is asked of nobody. Kept rather than deleted, like every line. */
   async declineQuestionForPerson(groundId: string, requestingUserId: string, itemId: string): Promise<{ id: string; status: 'left out'; say: string }> {
-    const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { initiatorId: true, scenario: true } });
+    const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { initiatorId: true, organizationId: true, scenario: true } });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     /* Decision 63: the lead, or - only once the lead has left the organisation - an admin standing
        in for them. */

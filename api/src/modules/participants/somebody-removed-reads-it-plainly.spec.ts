@@ -10,6 +10,15 @@ describe('somebody who was removed from a check-in', () => {
     await expect(refuseSomeoneHeldForASeat(prisma, 'g', 'u')).rejects.toThrow(REMOVED_FROM_THE_CHECK_IN);
     expect(REMOVED_FROM_THE_CHECK_IN).toBe('You were removed from this check-in, so you can no longer open it. If that is a mistake, ask the person who runs it.');
   });
+  it('reads nothing of an organisation they do not belong to, even where they set the check-in up, and a guest added to it still reads it', async () => {
+    const inIt = (membership: any): any => ({
+      groundParticipant: { findFirst: jest.fn(async () => ({ awaitingSeat: false, leftAt: null, ground: { initiatorId: 'u-lead', createdByUserId: 'u' } })) },
+      ground: { findUnique: jest.fn(async () => ({ organizationId: 'org' })) },
+      organizationMembership: { findUnique: jest.fn(async () => membership) },
+    });
+    await expect(refuseSomeoneHeldForASeat(inIt(null), 'g', 'u')).rejects.toThrow('That check-in could not be found, so go back to your check-ins and open it from the list.');
+    await expect(refuseSomeoneHeldForASeat(inIt({ id: 'm', role: 'GUEST', heldForASeat: false }), 'g', 'u')).resolves.toBeUndefined();
+  });
   it('is read as having left by the one filter every sweep spreads', () => {
     expect(NOT_HELD_FOR_A_SEAT.leftAt).toBeNull();
   });
