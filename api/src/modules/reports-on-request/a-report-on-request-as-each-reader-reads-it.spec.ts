@@ -702,8 +702,8 @@ describe('a report request is its own, and the file is built and delivered (Hald
     /* The difference on every row, and the totals under the figures, are formulas over the rows they come from, with their values set. */
     expect([rec.D2.f, rec.D2.v, rec.D3.f, rec.D3.v]).toEqual(['B2-C2', 50, 'B3-C3', -12]);
     expect([rec.A4.v, rec.B4.f, rec.B4.v, rec.C4.f, rec.C4.v, rec.D4.f, rec.D4.v]).toEqual(['Total', 'SUM(B2:B3)', 2000, 'SUM(C2:C3)', 1962, 'SUM(D2:D3)', 38]);
-    /* Changed 27 December 2026 (recording 22, F2.8A): the register keeps each amount and has no total, because two actions on one item counted its amount twice. */
-    expect(String(book.Sheets['Actions register'].G2.v).replace(/,/g, '')).toBe('40000');
+    /* Changed 27 December 2026 (recording 22, F2.8A): the register keeps each amount as a number and has no total, because two actions on one item counted its amount twice. */
+    expect([book.Sheets['Actions register'].G2.t, book.Sheets['Actions register'].G2.v]).toEqual(['n', 40000]);
     expect(book.Sheets['Actions register'].G3).toBeUndefined();
   });
 
