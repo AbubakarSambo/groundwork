@@ -9,7 +9,7 @@
  * added is its first turn: nothing of ours is stored before it (D-01-R1-01). Groundwork takes it, says where it goes, and
  * asks at most two follow-ups for what the board needs (a-short-day.ts), then closes.
  */
-import { theWordsLastSent } from '../engagement/never-the-same-words-twice';
+import { theOpeningLastSent } from '../engagement/never-the-same-words-twice';
 
 export const WHAT_WOULD_YOU_LIKE_TO_ADD = 'What would you like to add?';
 
@@ -43,7 +43,7 @@ export function theCheckInToAddTo<T extends { id: string; status: string; sessio
 export async function theOpeningWasToldThem(prisma: any, checkIn: { participantId?: string | null }, opening: string): Promise<boolean> {
   const said = plain(opening);
   if (!said || !checkIn.participantId) return false;
-  const sent = await theWordsLastSent(prisma, checkIn.participantId);
+  const sent = await theOpeningLastSent(prisma, checkIn.participantId);
   return !!sent && plain(sent).includes(said);
 }
 

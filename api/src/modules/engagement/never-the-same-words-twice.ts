@@ -53,20 +53,25 @@ export async function theSameWordsAgain(prisma: any, opts: { groundId: string; p
   }
 }
 
-/** The words an opening or a reminder said to this person, kept after it went. */
-export async function rememberTheWords(prisma: any, groundId: string, participantId: string, words: string, now: Date = new Date()): Promise<void> {
+/**
+ * The words an opening or a reminder said to this person, kept after it went. The opening's words are kept beside the last words, so a reminder
+ * sent after it the same day never makes the opening read as one they were not sent (theOpeningLastSent).
+ */
+export async function rememberTheWords(prisma: any, groundId: string, participantId: string, words: string, now: Date = new Date(), what: 'opening' | 'reminder' = 'reminder'): Promise<void> {
   try {
     if (!words) return;
-    const value = { words, at: now.toISOString() };
+    const opening = what === 'opening' ? words : await theOpeningLastSent(prisma, participantId);
+    const value = { words, at: now.toISOString(), ...(opening ? { opening } : {}) };
     try { await prisma.platformSetting.create({ data: { key: KEY(participantId), value, updatedBy: 'engagement' } }); }
     catch { await prisma.platformSetting.update({ where: { key: KEY(participantId) }, data: { value, updatedBy: 'engagement' } }); }
   } catch { /* a record that cannot be written never stops a message */ }
 }
 
-/** The words last sent to them as an opening, as rememberTheWords kept them: what "the opening was told them" is read from (add-something.ts). */
-export async function theWordsLastSent(prisma: any, participantId: string): Promise<string | null> {
+/** The words last sent to them as an opening, as rememberTheWords kept them: what "the opening was told them" is read from (add-something.ts). A row kept before the opening had its own place holds only the last words. */
+export async function theOpeningLastSent(prisma: any, participantId: string): Promise<string | null> {
   const last = await Promise.resolve(prisma?.platformSetting?.findUnique?.({ where: { key: KEY(participantId) } })).catch(() => null);
-  const words = (last?.value as any)?.words;
+  const kept = last?.value as any;
+  const words = kept?.opening ?? kept?.words;
   return typeof words === 'string' && words.trim() ? words : null;
 }
 

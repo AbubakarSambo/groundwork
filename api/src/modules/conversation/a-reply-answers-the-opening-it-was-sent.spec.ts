@@ -1,5 +1,6 @@
 import { ConversationService } from './conversation.service';
 import { theOpeningWasToldThem, WHAT_WOULD_YOU_LIKE_TO_ADD } from './add-something';
+import { rememberTheWords } from '../engagement/never-the-same-words-twice';
 import { anInboundHarness } from '../whatsapp/a-whatsapp-inbound-harness';
 
 /**
@@ -16,13 +17,27 @@ import { anInboundHarness } from '../whatsapp/a-whatsapp-inbound-harness';
 const LINE = 'Tunde, the reply on the Import Duty Exemption Certificate for the packaging machinery was due on Tuesday 5 January.';
 const ASKS = 'Has anything come back from the Ministry of Finance on it since Monday?';
 
-function aSession(opts: { readyAt?: Date | null; sends?: { kind: string; sentAt: Date | null }[]; opening: any }) {
+/**
+ * Changed 27 December 2026 (recording 21, F4.D4): told is read from the words that were sent to them, never from the kind of message that went,
+ * because the invitation went as the same kind as an opening and Tunde's "yes" to it was answered as if he had read a question he never got.
+ */
+function theWordsKept() {
+  const rows = new Map<string, any>();
+  return {
+    findUnique: jest.fn(async ({ where }: any) => rows.get(where.key) ?? null),
+    create: jest.fn(async ({ data }: any) => { if (rows.has(data.key)) throw new Error('already there'); rows.set(data.key, { ...data }); }),
+    update: jest.fn(async ({ where, data }: any) => { rows.set(where.key, { ...rows.get(where.key), ...data }); }),
+  };
+}
+const INVITED = 'Your first check-in is open now, so reply here whenever you are ready.';
+const REMINDED = 'A reminder about your check-in for Federal requests.';
+
+async function aSession(opts: { sent?: string; reminded?: string; opening: any }) {
   const turns: any[] = [];
   const checkIn: any = {
     id: 'ci-4', groundId: 'g-federal', sessionNumber: 4, status: 'NOT_STARTED', isSelfCorrection: false, isFinal: false, isSetup: false,
-    sessionReadyNotifiedAt: opts.readyAt ?? null, participant: { userId: 'u-tunde', partyType: 'PARTICIPANT' }, participantId: 'p-tunde',
+    sessionReadyNotifiedAt: new Date(), participant: { userId: 'u-tunde', partyType: 'PARTICIPANT' }, participantId: 'p-tunde',
   };
-  const sends = opts.sends ?? [];
   const prisma: any = {
     groundParticipant: { findMany: jest.fn(async () => [{ id: 'p-tunde' }]) },
     checkIn: { findUnique: jest.fn(async () => ({ ...checkIn })), update: jest.fn(async ({ data }: any) => { Object.assign(checkIn, data ?? {}); return checkIn; }) },
@@ -32,9 +47,7 @@ function aSession(opts: { readyAt?: Date | null; sends?: { kind: string; sentAt:
       updateMany: jest.fn(async () => ({ count: 1 })),
     },
     recordEntry: { findMany: jest.fn(async () => []), count: jest.fn(async () => 1) },
-    whatsAppSend: {
-      findFirst: jest.fn(async ({ where }: any) => sends.find((s) => s.sentAt && where.OR.some((o: any) => s.kind.startsWith(o.kind.startsWith))) ?? null),
-    },
+    platformSetting: theWordsKept(),
     conversationTurn: {
       findFirst: jest.fn(async () => turns[0] ?? null),
       findMany: jest.fn(async () => turns),
@@ -42,6 +55,8 @@ function aSession(opts: { readyAt?: Date | null; sends?: { kind: string; sentAt:
       create: jest.fn(async ({ data }: any) => { const t = { id: `t${turns.length + 1}`, createdAt: new Date(), ...data }; turns.push(t); return t; }),
     },
   };
+  if (opts.sent) await rememberTheWords(prisma, 'g-federal', 'p-tunde', opts.sent, new Date(), 'opening');
+  if (opts.reminded) await rememberTheWords(prisma, 'g-federal', 'p-tunde', opts.reminded);
   const anthropic: any = { respond: jest.fn(async () => 'A question the model wrote?'), extract: jest.fn(async () => ({})) };
   const service = new ConversationService(
     prisma, {} as any, anthropic, {} as any, { emit: jest.fn() } as any, {} as any,
@@ -57,7 +72,7 @@ const prepared = { kind: 'prepared', text: `${LINE} ${ASKS}`, line: LINE };
 
 describe('a reply answers the opening it was sent', () => {
   it('on WhatsApp, an opening that went as a template is the first turn, word for word, and "Done" is read after it', async () => {
-    const { service, anthropic, turns } = aSession({ sends: [{ kind: 'checkin-open:template', sentAt: new Date() }], opening: fresh });
+    const { service, anthropic, turns } = await aSession({ sent: `${LINE} ${ASKS}`, opening: fresh });
     const opened: any = await service.open('ci-4', 'u-tunde', WHAT_WOULD_YOU_LIKE_TO_ADD);
     const ours = turns.filter((t) => t.role === 'AI');
     expect(ours).toHaveLength(1);
@@ -69,13 +84,13 @@ describe('a reply answers the opening it was sent', () => {
   });
 
   it('by email, an opening the session-ready email carried is the first turn', async () => {
-    const { service, turns } = aSession({ readyAt: new Date(), opening: prepared });
+    const { service, turns } = await aSession({ sent: `${LINE} ${ASKS}`, opening: prepared });
     await service.open('ci-4', 'u-tunde', WHAT_WOULD_YOU_LIKE_TO_ADD);
     expect(turns.filter((t) => t.role === 'AI').map((t) => t.content).join('\n')).toContain(`${LINE} ${ASKS}`);
   });
 
   it('with nothing told, what they wrote is still the first turn, and nothing of ours is stored before it (D-01-R1-01)', async () => {
-    const { service, turns, checkIn } = aSession({ sends: [{ kind: 'checkin-open:template', sentAt: null }], opening: fresh });
+    const { service, turns, checkIn } = await aSession({ opening: fresh });
     const opened: any = await service.open('ci-4', 'u-tunde', WHAT_WOULD_YOU_LIKE_TO_ADD);
     expect(turns).toHaveLength(0);
     expect(opened.reply).toBe('');
@@ -83,19 +98,33 @@ describe('a reply answers the opening it was sent', () => {
   });
 
   it('an opening told with no question of the record in it is not put in front of their words', async () => {
-    const { service, turns } = aSession({ readyAt: new Date(), opening: { kind: 'fresh', line: 'Hi Tunde.', asks: null } });
+    const { service, turns } = await aSession({ sent: 'Hi Tunde.', opening: { kind: 'fresh', line: 'Hi Tunde.', asks: null } });
     await service.open('ci-4', 'u-tunde', WHAT_WOULD_YOU_LIKE_TO_ADD);
     expect(turns).toHaveLength(0);
   });
 
-  it('told means the session-ready stamp, or a WhatsApp opening or catch-up that went, free or as a template', async () => {
-    const prisma = (rows: any[]) => ({ whatsAppSend: { findFirst: jest.fn(async ({ where }: any) => rows.find((s) => s.sentAt && where.OR.some((o: any) => s.kind.startsWith(o.kind.startsWith))) ?? null) } });
-    expect(await theOpeningWasToldThem(prisma([]), { id: 'c', sessionReadyNotifiedAt: new Date() })).toBe(true);
-    for (const kind of ['checkin-open', 'checkin-open:template', 'checkin-catch-up', 'checkin-catch-up:template']) {
-      expect(await theOpeningWasToldThem(prisma([{ kind, sentAt: new Date() }]), { id: 'c' })).toBe(true);
-    }
-    expect(await theOpeningWasToldThem(prisma([{ kind: 'checkin-open:template', sentAt: null }]), { id: 'c' })).toBe(false);
-    expect(await theOpeningWasToldThem(prisma([{ kind: 'closes-in-half-an-hour', sentAt: new Date() }]), { id: 'c' })).toBe(false);
+  it('a reminder sent after the opening never makes the opening one they were not sent', async () => {
+    const { service, turns } = await aSession({ sent: `${LINE} ${ASKS}`, reminded: REMINDED, opening: fresh });
+    await service.open('ci-4', 'u-tunde', WHAT_WOULD_YOU_LIKE_TO_ADD);
+    expect(turns.filter((t) => t.role === 'AI').map((t) => t.content).join('\n')).toContain(`${LINE} ${ASKS}`);
+  });
+
+  it('an invitation that asked nothing is not the opening, though it went as an opening: what they wrote is the first turn', async () => {
+    const { service, turns } = await aSession({ sent: INVITED, opening: prepared });
+    await service.open('ci-4', 'u-tunde', WHAT_WOULD_YOU_LIKE_TO_ADD);
+    expect(turns).toHaveLength(0);
+  });
+
+  it('told means the opening\'s own words were sent to this person, whatever message carried them', async () => {
+    const prisma = { platformSetting: theWordsKept() };
+    const told = (participantId: string) => theOpeningWasToldThem(prisma, { participantId }, LINE);
+    expect(await told('p-tunde')).toBe(false);
+    await rememberTheWords(prisma, 'g', 'p-tunde', INVITED, new Date(), 'opening');
+    expect(await told('p-tunde')).toBe(false);
+    await rememberTheWords(prisma, 'g', 'p-tunde', `${LINE}\n${ASKS}`, new Date(), 'opening');
+    await rememberTheWords(prisma, 'g', 'p-tunde', REMINDED);
+    expect(await told('p-tunde')).toBe(true);
+    expect(await told('p-ngozi')).toBe(false);
   });
 });
 
