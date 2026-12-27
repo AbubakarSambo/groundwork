@@ -525,6 +525,14 @@ describe('the record changed: only what it touched is written again, and opening
     expect(risksWritten()).toEqual([]);
     expect(extract).not.toHaveBeenCalled();
     expect(story).toHaveBeenCalledTimes(1);
+
+    /* A write of everything writes the story too, though the record did not move (retest 33: the run that wrote all 75 reports again wrote
+       13, and the D2U2 report kept the network picture the old code wrote). Groundwork's own reading (a history Ask kept) leaves it. */
+    theRecordChangedIsToldBy({ emitAsync: async (_e: string, p: any) => [await afterTheRecordChanged({ prisma: db, anthropic: { extract } as any, story }, p.groundId, p.heard, !!p.everything, !!p.everything && !p.derived)] });
+    await theRecordChanged('g1', null, { everything: true, derived: true });
+    expect(story).toHaveBeenCalledTimes(1);
+    await theRecordChanged('g1', null, { everything: true });
+    expect(story).toHaveBeenCalledTimes(2);
   });
 
   it('opening the board, Today and My work, as every reader, fires nothing', async () => {

@@ -982,7 +982,7 @@ export async function writeTheRisks(doors: TheRiskWritersDoors, groundId: string
 const running = new Map<string, Promise<unknown>>();
 /** The longest a model call may take, for the engine of the write under way on each check-in. */
 const theLongestCallOf = new Map<string, number | undefined>();
-const waiting = new Map<string, { heard: WhatJustCameIn | null; everything: boolean }>();
+const waiting = new Map<string, { heard: WhatJustCameIn | null; everything: boolean; theStoryToo: boolean }>();
 
 /**
  * THE ONE FOLLOWER OF "THE RECORD CHANGED" (one-source plan, step 3; account/the-record-changed.ts). Run by the event alone, one run at a time
@@ -991,9 +991,9 @@ const waiting = new Map<string, { heard: WhatJustCameIn | null; everything: bool
  * the record has ended); each person's record, which writes nothing when nothing moved; the patterns across an office's items, and the
  * risks of the items whose fingerprint moved, or
  * of every item where words were heard (a probe's finding, a correction of a risk's own sentence) or what they rest on outside the record
- * changed; and the story, where its fingerprint moved. Never throws.
+ * changed; and the story, where its fingerprint moved or a write of everything that is not Groundwork's own reading asked for it. Never throws.
  */
-export function afterTheRecordChanged(doors: TheRiskWritersDoors, groundId: string, heard?: WhatJustCameIn | null, everything = false): Promise<number | null> {
+export function afterTheRecordChanged(doors: TheRiskWritersDoors, groundId: string, heard?: WhatJustCameIn | null, everything = false, theStoryToo = everything): Promise<number | null> {
   if (!groundId) return Promise.resolve(null);
   /* What code alone writes from the record (the running week, each person's record) is written for this change at once, never behind the
      model writes of a run, which take minutes (recording 14, F2.3), nor behind this run's own read of the waits: Kevin's person block said his
@@ -1002,16 +1002,17 @@ export function afterTheRecordChanged(doors: TheRiskWritersDoors, groundId: stri
   void theCodeOnlyWrites();
   const queued = waiting.has(groundId);
   /* What was heard is kept for the next run; two things heard before it runs are read together. */
-  const before = waiting.get(groundId) ?? { heard: null, everything: false };
+  const before = waiting.get(groundId) ?? { heard: null, everything: false, theStoryToo: false };
   waiting.set(groundId, {
     heard: heard?.words?.trim() ? (before.heard ? { participantId: heard.participantId, words: `${before.heard.words} ${heard.words}`, on: heard.on } : heard) : before.heard,
     everything: before.everything || everything,
+    theStoryToo: before.theStoryToo || theStoryToo,
   });
   if (queued) return (running.get(groundId) ?? Promise.resolve(null)) as Promise<number | null>;
   const prior = running.get(groundId) ?? Promise.resolve();
   const engine = { ...doors, anthropic: doors.anthropic ?? theEngine };
   const next = prior.catch(() => undefined).then(() => whenTheDocumentsBeingReadAreDone(groundId)).then(async () => {
-    const said = waiting.get(groundId) ?? { heard: null, everything: false };
+    const said = waiting.get(groundId) ?? { heard: null, everything: false, theStoryToo: false };
     waiting.delete(groundId);
     const prints = () => theFingerprintsOf(doors.prisma, groundId).catch(() => null);
     const kept = await theFingerprintsKept(doors.prisma, groundId);
@@ -1029,7 +1030,11 @@ export function afterTheRecordChanged(doors: TheRiskWritersDoors, groundId: stri
      * "14,200, not 12,400" reached Ask and the items at once, and the judgement and Today still said 12,400 when the run ended. The story
      * is started here (its door never waits for the model's write); a write the record moved past stops at its next step.
      */
-    if (doors.story && now && now.story !== kept?.story) await doors.story(groundId).catch(() => null);
+    /* A write of everything writes the story too (retest 33, D-02-R31-02, D-02-R31-03, D-20-R33-01): asked for after a change to how the
+       story is written, it skipped every report whose record had not moved, so the D2U2 report kept the network picture and the shared
+       picture the old code wrote, and the run that "wrote all 75 reports again" wrote 13. A history kept by Ask is read by the risks,
+       not the story, so it asks for everything but the story. */
+    if (doors.story && now && (said.theStoryToo || now.story !== kept?.story)) await doors.story(groundId).catch(() => null);
     const moved = now && !said.heard && !said.everything ? new Set(Object.keys(now.items).filter((id) => now.items[id] !== kept?.items?.[id])) : null;
     /* The patterns across an office's items rest on the same items, so they are read again when an item moved, before the risks, which read them. */
     if (!moved || moved.size) await readThePatternsInAnOfficesItems({ prisma: doors.prisma, anthropic: engine.anthropic as any }, groundId).catch(() => null);

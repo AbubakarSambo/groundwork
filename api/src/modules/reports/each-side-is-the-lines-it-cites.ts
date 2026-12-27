@@ -10,10 +10,10 @@
  * say in its own words (a report never ships somebody's words verbatim: said-in-its-own-words.ts, 11 September). Who said it is the line's
  * person and the day is the line's own, from the record; the writer never types either. A side is one person: a side citing two people's lines,
  * whose sentence could be either's, is not kept, and nor is a second side for somebody. A difference is
- * kept only where its sides are about one item: where any cited line is about an item (the account ties it, or its words name it), every
- * side is about one item they share, and that is the item named in `about` where any side is about that one. Lines about different items
- * are not two views of one thing. Where no cited line is about any item, the record has nothing to pair them by, and the sides stand as
- * each person's own lines.
+ * kept only where its sides are about one item: where two or more sides cite lines about items (the account ties them, or their words name
+ * them), those sides share one, and that is the item named in `about` where any side is about that one. Lines about different items are
+ * not two views of one thing. A side whose lines are about no item gives the record nothing to pair it by, either way, so the writer's
+ * reading of it stands, as each person's own lines.
  */
 import { aDaySaidInFull } from '../board/a-day-said-in-full';
 
@@ -69,10 +69,14 @@ export function eachSideFromTheLinesItCites(divergences: unknown, r: TheLinesToC
     const people = new Set(sides.map((x) => x.pid));
     /* Where any side is about an item, every side is about one they share, and the one named in `about` where it is any side's. Where no
        line is about any item (what doing well means, on a check-in with no work tracked), the record has nothing to pair them by. */
-    const itemsPerSide = sides.map((x) => new Set(x.lines.flatMap((l) => r.itemsAbout(l))));
+    /* Only the sides the record ties to items can show that two lines are about different things; a side it ties to none leaves the writer's
+       reading standing (retest 33, D-17-R33-02). George's "the supplier is not paid yet" names no item, Collins's "count the payment as
+       done" names the payment, and the difference was left out, so Lilian's quick read said nobody saw anything differently while her
+       judgement, written from the same record, named the payment as the gap between them. */
+    const itemsPerSide = sides.map((x) => new Set(x.lines.flatMap((l) => r.itemsAbout(l)))).filter((t) => t.size > 0);
     const shared = itemsPerSide.length ? [...itemsPerSide[0]].filter((id) => itemsPerSide.every((t) => t.has(id))) : [];
     const about = String(d.about ?? '').replace(/^\[|\]$/g, '').trim();
-    const onOneItem = !itemsPerSide.some((t) => t.size > 0) || (shared.length > 0 && (!about || !itemsPerSide.some((t) => t.has(about)) || shared.includes(about)));
+    const onOneItem = itemsPerSide.length < 2 || (shared.length > 0 && (!about || !itemsPerSide.some((t) => t.has(about)) || shared.includes(about)));
     if (people.size < 2 || people.size !== sides.length || !onOneItem) { leftOut.push(String(d.topic ?? '').trim()); continue; }
     kept.push({
       ...d,

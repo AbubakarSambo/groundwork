@@ -44,13 +44,31 @@ describe('each side of a difference is the lines it cites', () => {
     );
   });
 
-  it('never sets a line about one thing against a line about nothing of it (D-02-R28-08)', () => {
+  it('never sets a line about one thing against a line about another (D-02-R28-08)', () => {
     const { divergences, leftOut } = eachSideFromTheLinesItCites(
-      [{ topic: 'Whether Neema followed up.', about: 'w-release', positions: [{ lines: ['l-neema'], says: 'she called Musa' }, { lines: ['l-musa'], says: 'nothing was open on his side' }] }],
+      [{ topic: 'Whether Neema followed up.', about: 'w-release', positions: [{ lines: ['l-neema'], says: 'she called Musa' }, { lines: ['l-ruth'], says: 'the bank account was not open' }] }],
       theRecord,
     );
     expect(divergences).toEqual([]);
     expect(leftOut).toEqual(['Whether Neema followed up.']);
+  });
+
+  /* Was "never sets a line about one thing against a line about nothing of it": a line its words tie to no item was dropped, so George's
+     "the supplier is not paid yet" never stood against Collins's "count the payment as done", and Lilian's quick read said nobody saw
+     anything differently beside her judgement's gap between them (retest 33, D-17-R33-02). The record cannot pair a line about no item
+     either way, so the writer's reading stands. */
+  it('keeps a side whose lines the record ties to no item against a side about one, as the writer read them (D-17-R33-02)', () => {
+    const collins: ALineCited = { id: 'l-collins', participantId: 'p-mercy', text: 'George says the supplier is paid now, so you can count the payment as done', createdAt: at('2027-01-22T05:24:00Z') };
+    const george: ALineCited = { id: 'l-george', participantId: 'p-ruth', text: 'On the Mto Mawe pump, the invoice reached finance on Wednesday 20 January, and the supplier is not paid yet.', createdAt: at('2027-01-23T13:34:00Z') };
+    const pump = { ...theRecord, lines: new Map([[collins.id, collins], [george.id, george]]), itemsAbout: (l: ALineCited) => (l.id === 'l-collins' ? ['w-payment'] : []) };
+    const { divergences, leftOut } = eachSideFromTheLinesItCites(
+      [{ topic: 'Whether the pump supplier is paid.', about: 'w-payment', positions: [{ lines: ['l-collins'], says: 'the supplier is paid now' }, { lines: ['l-george'], says: 'the supplier is not paid yet' }] }],
+      pump,
+    );
+    expect(leftOut).toEqual([]);
+    expect(asTheLeadReadsIt(divergences[0])).toBe(
+      'Mercy said on Friday 22 January 2027 that the supplier is paid now. Ruth said on Saturday 23 January 2027 that the supplier is not paid yet.',
+    );
   });
 
   it('keeps no side that cites nobody’s line, a line not on the record, or two people’s lines as one', () => {

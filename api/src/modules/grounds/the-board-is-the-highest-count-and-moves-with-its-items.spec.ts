@@ -66,9 +66,20 @@ describe('where the record holds items, each board is counted by the items it wo
     expect(read?.kind).toBe(FUNDED);
   });
 
-  it('the open items\' board, which takes anything, is given only where no other board lists any of the items', () => {
+  /* Retest 33 (D-10-R26-01, D-11-04): this gave the open items' board by rule, so S07's roll-out, S12's pump and S3-10's break-in got the generic
+     board once one item was read as none of the kinds. Where no kind's board lists the items, the read of the whole check-in decides. */
+  it('where no kind\'s board lists any of the items, the read of the whole check-in decides, never the open items\' board by rule', () => {
     const nothingElse = S3_12.map((): string[] => []);
-    expect(readTheClassification({ scenario: 'PULSE_CHECK', confidence: 'high', kind: FUNDED, scores: [{ board: FUNDED, lists: 9 }, { board: OFFICE, lists: 6 }] }, FUNDED, nothingElse)?.kind).toBe(OFFICE);
+    expect(readTheClassification({ scenario: 'PULSE_CHECK', confidence: 'high', kind: FUNDED, scores: [{ board: FUNDED, lists: 9 }, { board: OFFICE, lists: 6 }] }, OFFICE, nothingElse)?.kind).toBe(FUNDED);
+    /* S07 Vendor portal: three owned, dated targets for a software roll-out, and an item read as none of the kinds. */
+    expect(readTheClassification({ scenario: 'NEW_PROJECT', confidence: 'high', kind: 'client delivery', scores: [{ board: 'client delivery', lists: 3 }, { board: OFFICE, lists: 0 }] }, OFFICE, [[]])?.kind).toBe('client delivery');
+    /* The read may still find the open items' board fits best: it is chosen by the count, like any other. */
+    expect(readTheClassification({ scenario: 'COLLECTIONS', confidence: 'high', kind: OFFICE, scores: [{ board: OFFICE, lists: 2 }, { board: FUNDED, lists: 0 }] }, OFFICE, [[]])?.kind).toBe(OFFICE);
+  });
+
+  it('S3-10, a break-in at a studio\'s stand with its police report on record, gets the situation\'s own board, not the open items\' or distribution operations', () => {
+    const read = readTheClassification({ scenario: 'ACUTE_SHOCK', confidence: 'high', kind: OWN, workDescribed: true, scores: [{ board: OWN, lists: 1 }, { board: 'distribution operations', lists: 0 }, { board: OFFICE, lists: 0 }] }, OFFICE, [[]]);
+    expect(read).toEqual({ scenario: 'ACUTE_SHOCK', confidence: 'high', ownBoard: true });
   });
 
   it('the read of what each item is is never told the board it is filed under, and is never offered "an open item"', () => {
@@ -76,11 +87,13 @@ describe('where the record holds items, each board is counted by the items it wo
     expect(WHAT_AN_ITEM_MAY_BE).not.toContain('office item');
   });
 
-  /* Fix round 29 (D-10-R26-01): S3-10's police report after the Watamu break-in was read as a release's task, so the break-in got the engineering board. */
-  it('the read of what each item is reads it as part of the check-in\'s own work', async () => {
-    const model = { extract: jest.fn(async () => ({ items: [{ id: 'w1', is: ['incident'] }] })) };
-    expect((await whatEachItemIs(model, [{ id: 'w1', kind: 'task', name: 'police report' }], 'Tell Amani privately what you saw when you closed up the Watamu pop-up stand.'))![0].is).toEqual(['incident']);
-    expect((model.extract.mock.calls[0] as any[])[0]).toContain("an item is a kind only where the check-in's own work is the work of a board that lists it, so a step taken about something that happened, such as a police report after a break-in, is that incident's, never a release's task");
+  /* Fix round 29 (D-10-R26-01): S3-10's police report after the Watamu break-in was read as a release's task, so the break-in got the engineering board.
+     Retest 33: it was then read as an incident, which only the distribution operations board lists, at a studio that runs no sites. The event and
+     the steps taken about it are read as none, unless the organisation's own work is the work of the board that lists them. */
+  it('the read of what each item is reads it as part of the check-in\'s own work, and the organisation\'s', async () => {
+    const model = { extract: jest.fn(async () => ({ items: [{ id: 'w1', is: [] }] })) };
+    expect((await whatEachItemIs(model, [{ id: 'w1', kind: 'task', name: 'police report' }], 'Tell Amani privately what you saw when you closed up the Watamu pop-up stand.'))![0].is).toEqual([]);
+    expect((model.extract.mock.calls[0] as any[])[0]).toContain("an item is a kind only where the check-in's own work is the work of a board that lists it, never because its name could be one. A check-in about one thing that happened, such as a break-in, a theft or an accident, is about that event: the event and the steps taken about it, such as a police report, are none, unless the organisation's own work is the work of the board that lists them.");
   });
 
   it('with no items on record the read\'s own count decides, and the situation\'s own board may be given', () => {

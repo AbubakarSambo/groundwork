@@ -29,6 +29,7 @@ export const READ_THE_REQUEST_PROMPT = `Somebody wrote one message to their work
 - replacesHours: when they correct time they gave before ("two hours, not two and a half"), the time it corrects, as a number of hours; hours is then the right time.
 - standIn: when they want time off and name somebody to cover their work while they are away ("Daniel can cover my stuff while im away"), that person's name as they wrote it.
 - reason: when they decline a request, why, in their own words, as the person who asked will read it. Only the reason: never what they tell you to do ("please decline it", "tell him"), and leave it out when they give none.
+- promise and dueOn: when they want something they will do written down, promise is what they will do, in their own words, starting with the doing and without the day ("I will finish the last five rainwater tanks by mid March" is "Finish the last five rainwater tanks"), and dueOn is the day they gave for it, as YYYY-MM-DD. Keep the day they gave: "by Monday 15 March" is 15 March, "mid March" is 15 March, "end of March" is 31 March.
 - whose: when they ask about somebody else's leave, days left or requests rather than their own, that person's name as they wrote it ("how many days does Brian still have" is Brian). Leave it out when it is about them.
 
 Leave out anything they did not say.`;
@@ -57,6 +58,8 @@ export const READ_THE_REQUEST_SCHEMA = {
       replacesHours: { type: 'number' },
       category: { type: 'string' },
       reason: { type: 'string' },
+      promise: { type: 'string' },
+      dueOn: { type: 'string' },
     },
   },
 };
@@ -92,6 +95,9 @@ export interface TheDraft {
   category?: string;
   /** Why they decline a request, as the person who asked will read it (retest 31, D-13-R31-01). */
   reason?: string;
+  /** Something they will do, in their words without the day, and the day they gave for it (retest 33, D-03-R32-01). */
+  promise?: string;
+  dueOn?: string;
 }
 
 /** A type of leave the organisation has, as the model is shown it. */
@@ -127,6 +133,8 @@ export function theDraftAsChecked(raw: any, today: Date, waiting: ARequestThatWa
   if (out.hours && typeof raw.replacesHours === 'number' && Number.isFinite(raw.replacesHours) && raw.replacesHours > 0 && raw.replacesHours <= 24) out.replacesHours = Math.round(raw.replacesHours * 60) / 60;
   if (typeof raw.category === 'string' && categories.includes(raw.category.trim())) out.category = raw.category.trim();
   if (typeof raw.reason === 'string' && raw.reason.trim()) out.reason = raw.reason.trim().replace(/[.!\s]+$/, '').slice(0, 300);
+  if (typeof raw.promise === 'string' && raw.promise.trim()) out.promise = raw.promise.trim().replace(/[.!\s]+$/, '').slice(0, 300);
+  if (out.promise && aRealDay(raw.dueOn) && raw.dueOn >= todayIs && raw.dueOn <= inTwoYears) out.dueOn = raw.dueOn;
   if (typeof raw.whose === 'string' && raw.whose.trim()) out.whose = raw.whose.trim().replace(/['’]s$/i, '').slice(0, 80);
   /* Only the first day said, and the model gave no last day: the first day is kept, so the length of the type can be counted from it. */
   if (raw.onlyTheStart === true && !out.startsOn && aRealDay(raw.startsOn) && raw.startsOn >= todayIs && raw.startsOn <= inTwoYears) {

@@ -120,7 +120,7 @@ export class ReportsListener {
       /* And the board's fit is read again with the record as it is now, whichever lane changed it (fix round 30, DJ: D-10-R26-01, S3-10 kept
          "engineering release" because nothing read its board again). A kind the lead chose is never touched (readTheKindOfWork). */
       story: (groundId) => { this.writeTheStory(groundId, !e.derived); void Promise.resolve().then(() => this.grounds.readTheKindOfWork(groundId)).catch(() => undefined); return weeks(groundId); },
-    }, e.groundId, e.heard ?? null, !!e.everything);
+    }, e.groundId, e.heard ?? null, !!e.everything, !!e.everything && !e.derived);
   }
 
   /** The story is written from the record as it is now: a write under way for an older record stops and the newest runs (writeTheStoryAgain). */

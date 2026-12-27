@@ -25,6 +25,7 @@
  * check. assess-the-conversation.ts loads, calls and stores.
  */
 import { createHash } from 'crypto';
+import { WHEN_TWO_ACCOUNTS_DISAGREE } from './plain-words';
 import { READ_WHAT_THEY_PROMISED } from './what-they-said-they-would-do-next';
 import { READ_WHAT_HAPPENED, theDayTheReadingGave } from './what-happened-to-what-they-said';
 
@@ -537,7 +538,7 @@ const anItem = (props: Record<string, any>) => ({
 });
 
 /** What a claim's `theRecord` mark means: the one rule a claim is weighed against another person's line by, when it is read and when it is read again. */
-export const THE_RECORD_MARK = 'What another person in this check-in has said about the same thing, either way round. "says otherwise" only where both cannot be true at once: a later event after an earlier one (not signed on Wednesday, signed on Friday) is not otherwise, and neither is a line about a different thing (who runs the drivers\' hours, and who keeps the overtime sheets). Left out when nobody else has said anything about the same thing.';
+export const THE_RECORD_MARK = `What another person in this check-in has said about the same thing, either way round. "says otherwise" only where they disagree. ${WHEN_TWO_ACCOUNTS_DISAGREE} Left out when nobody else has said anything about the same thing.`;
 
 export const THE_ASSESSMENT_SCHEMA = {
   name: 'emit_the_assessment',

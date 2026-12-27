@@ -48,6 +48,14 @@ export const WHAT_YOU_WERE_GIVEN = `WHAT YOU WERE GIVEN IS FOR YOU. The headings
 /** The one rule for a day in a sentence. A check-in's own day is never made into a due day (retest 20, D-03-R18-03: R8-03's "send the 6 signed job cards to you on Thursday", from the Thursday check-in). */
 export const A_DAY_IN_A_SENTENCE = 'A day said in words is read against the day the words were said, never against today: "today" is that day, "yesterday" the day before, a span such as "within two weeks" or "in ten days" runs from the day the words were said, and a weekday alone in something that has already happened, such as "it burnt out on Wednesday", is the one before the day it was said, never one still to come. The day people check in is when they next talk, not a day anybody gave: never write it as the day a thing will be done, sent or due, as in "send the job cards on Thursday" because the check-in is on Thursdays, unless somebody gave that day for that thing. Write every day in words, as people say it, such as Saturday 7 November, never 2026-11-07, 7/11 or 7 Nov. A day in this year has no year: give the year only for a day in another year. End each sentence once, with one full stop.';
 
+/*
+ * WHEN TWO ACCOUNTS DISAGREE, said once (retest 33, D-02-R31-02). The assessment's mark had it and the network read did not: the network
+ * read set Kevin's "it still wasn't signed on Wednesday" against Achieng's "I signed it on Friday afternoon" as a thing the team could not
+ * agree on, and its picture said the accounts did not add up on "whether the calibration form was ever signed". Every reader that judges
+ * whether two people disagree reads this one sentence.
+ */
+export const WHEN_TWO_ACCOUNTS_DISAGREE = 'Two accounts disagree only where both cannot be true at once. A later event after an earlier one (not signed on Wednesday, signed on Friday) is not a disagreement, and neither is a line about a different thing (who runs the drivers\' hours, and who keeps the overtime sheets).';
+
 export const PLAIN_WORDS = `HOW TO WRITE ANYTHING A PERSON WILL READ
 
 EVERY RULE BELOW IS ABOUT WORDS YOU WRITE. NONE OF THEM IS ABOUT WORDS SOMEBODY SAID.

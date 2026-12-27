@@ -33,7 +33,7 @@ import { theRoomForThisReader } from '../board/the-room-for-this-reader';
 import { aGoalTheLeadSetAndHasNotTold, goalsThisReaderMaySee, notToldYet, withoutGoalsNotToldIn, theConversationPointForTheLead, aWeekHasPassedSinceNotTold, whatThePersonReadsAfterAWeek } from './a-goal-not-told-stays-with-the-lead';
 import { areaOfGoalOrFallback } from './the-area-of-a-goal-is-worded-once';
 import { namesNotEverybodyMayOpen, withoutPrivateFileNames } from '../documents/a-private-file-is-not-named';
-import { thePrivateSummaryAsRead } from '../conversation/the-private-summary-opens-with-a-sentence';
+import { thePrivateSummaryServed } from '../account/a-kept-text-points-at-its-lines';
 import { hashed } from '../auth/a-token-is-stored-as-its-hash';
 import { theirHome } from '../participants/where-somebody-is-from';
 import { theirPlaceHereOnceAdded, anInvitationThatStands } from '../participants/a-guest-is-a-guest-from-the-moment-they-are-added';
@@ -2291,7 +2291,7 @@ export class GroundsService {
           select: { id: true, soloArtifact: true },
         })
       : [];
-    const sharedArtifactById = new Map(sharedArtifacts.map((a) => [a.id, a.soloArtifact]));
+    const sharedArtifactById = new Map(await Promise.all(sharedArtifacts.map(async (a) => [a.id, await thePrivateSummaryServed(this.prisma, id, a.soloArtifact)] as const)));
 
     // Contact-hiding (participant-to-participant). When the initiator turns this on, a
     // participant sees no OTHER participant's email address - only their own. Names,
@@ -2587,9 +2587,7 @@ export class GroundsService {
         roleAsDescribed: theLeadsWordsAbout(p, viewerIsInitiator),
         soloArtifactShared: p.soloArtifactShared ?? false,
         // Only expose the content when the participant explicitly shared it
-        sharedSoloReport: raw
-          ? thePrivateSummaryAsRead(raw)
-          : null,
+        sharedSoloReport: raw ?? null,
         checkIns: checkInsByParticipant.get(p.id) ?? [],
         objective: (() => {
           /* The single-expectation shape travels the same way as `all` above: not somebody else's,
@@ -5874,14 +5872,16 @@ export class GroundsService {
        for" the read only repeated it: a kiosk handover stayed a pulse, a mood check stayed a workplan, and a question about what slows the
        team down stayed client delivery (D-12-R3-03, D-09-R3-01, D-09-R3-02). */
     const herWords = theSetupWords(g, null, await whatTheLeadSaidAtSetUp(this.prisma, groundId));
-    const whatEachIs = await whatEachItemIs(this.anthropic as any, items, [herWords, whatACheckInTracks(g as any)].filter((w) => w.trim()).join('\n\n'));
+    /* And what the organisation does, so an item is read as a board's only where that is the organisation's own work (retest 33, D-10-R26-01). */
+    const theOrganisation = await whatTheOrganisationDoes(this.prisma, (g as any).organizationId);
+    const whatEachIs = await whatEachItemIs(this.anthropic as any, items, [herWords, whatACheckInTracks(g as any), theOrganisation].filter((w) => w.trim()).join('\n\n'));
     if (!whatEachIs) throw new Error('The read of what each item is did not come back');
     const words = [
       herWords,
       whatACheckInTracks(g as any),
       /* And what its record holds so far, so the board is scored against the check-in's own work, not only its first words (M5). */
       whatItsRecordHolds(items),
-      await whatTheOrganisationDoes(this.prisma, (g as any).organizationId),
+      theOrganisation,
     ].filter((w) => w.trim()).join('\n\n');
     if (!words.trim()) return null;
     /* The board is chosen by fit: a kind of work, or the situation's own board where that shows the work best (fix round 3, D-08-02). A
@@ -9507,7 +9507,7 @@ export class GroundsService {
       select: { soloArtifact: true, soloArtifactShared: true },
     });
     if (!participant) throw new ForbiddenException('You are not one of the people in this check-in, so ask whoever runs it to add you.');
-    const report = thePrivateSummaryAsRead(participant.soloArtifact);
+    const report = await thePrivateSummaryServed(this.prisma, groundId, participant.soloArtifact);
     return { report, shared: participant.soloArtifactShared };
   }
 

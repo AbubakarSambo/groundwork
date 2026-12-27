@@ -204,7 +204,7 @@ import { DraftsService } from '../drafts/drafts.service';
 import { whatToAskForNext } from '../drafts/a-number-nobody-argued-for';
 import { readToDo, toDoProposal, whichToDo, listToDos, addedToYourToDos } from './a-to-do-is-yours';
 import {
-  readTheDay, readAMove, thereIsNoMoveToRead, moveProposal, moveDone, NOTHING_WAS_CHANGED, onlyTheyCanChangeIt,
+  readTheDay, theDay, readAMove, thereIsNoMoveToRead, moveProposal, moveDone, NOTHING_WAS_CHANGED, onlyTheyCanChangeIt,
   readACommitment, noCommitmentToRead, additionProposal, additionDone, tickProposal, tickDone,
   type AMove, type AnAddition, type ATick,
 } from './a-change-said-back-first';
@@ -9745,13 +9745,20 @@ export class AssistantService {
     return this.parkAChange('move_a_deadline', organizationId, who, 'move_deadline', moveProposal(proposal), proposal);
   }
 
-  /** ADDING A COMMITMENT, SAID BACK. It is always the asker's own: nobody adds one in somebody else's name. */
+  /**
+   * ADDING A COMMITMENT, SAID BACK. It is always the asker's own: nobody adds one in somebody else's name.
+   * What they will do and the day they gave are read by the model into the one draft, in any words, so "I will finish the last five tanks by
+   * mid March" is asked back with 15 March, and "by Monday 15 March" is never read as next Monday (retest 33, D-03-R32-01, D-03-R33-01).
+   * The rules' reading stays only for when the model reads nothing.
+   */
   private async addACommitmentByChat(organizationId: string, who: string | null, message: string): Promise<Reply> {
     if (!who) return rules('add_a_commitment', text('I cannot see you in your organisation records, so I have nowhere to write that.'));
-    const c = readACommitment(message);
+    const draft = await this.theDraftOf(message, null, organizationId, true);
+    const on = draft.dueOn ? new Date(`${draft.dueOn}T00:00:00Z`) : null;
+    const c = draft.promise ? { text: draft.promise, dueSaid: on ? `by ${theDay(on)}` : null } : readACommitment(message);
     if (!c) return rules('add_a_commitment', text(noCommitmentToRead()));
-    let dueISO: string | null = null;
-    if (c.dueSaid) {
+    let dueISO = on?.toISOString() ?? null;
+    if (c.dueSaid && !dueISO) {
       const day = readTheDay(c.dueSaid, new Date());
       if ('ask' in day) return rules('add_a_commitment', text(day.ask));
       dueISO = day.date.toISOString();

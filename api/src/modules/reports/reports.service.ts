@@ -61,7 +61,7 @@ import { theOpenQuestionsThenTheDeals } from './the-sales-team-report-from-the-r
 import { onceAcrossCopies, theHour, theWeek } from '../prisma/once-across-copies';
 import { theJudgementWithItsConversationPoints } from './the-judgement-and-a-goal-not-told';
 import { whatEachLabelIsCalled, withoutInternalLabelsIn } from './no-internal-label-reaches-anyone';
-import { thePrivateSummaryAsRead } from '../conversation/the-private-summary-opens-with-a-sentence';
+import { thePrivateSummaryServed, theTextsKeptAsWordsPointed } from '../account/a-kept-text-points-at-its-lines';
 import { whoIsInTheRound } from './how-many-have-answered';
 import { whoHasNotJoinedYet } from '../grounds/invited-not-joined-yet';
 import { whoIsNotLetInYet, theWaitingToBeLetInLine } from '../grounds/who-an-admin-did-not-let-in';
@@ -3278,6 +3278,11 @@ Close the report by framing - neutrally, without recommending one - the choice n
     }, newestSaid).catch((err: any) =>
       this.logger.warn(`Keeping the round for ground ${groundId} failed: ${err.message}`),
     );
+    /* And every round and every person's own summary still kept as plain words is pointed at the lines it was written from, once, so a
+       line put right or taken back since is no longer said in it (retest 33, D-02-R31-03, D-20-R33-01). */
+    const pointed = await theTextsKeptAsWordsPointed(this.prisma, this.anthropic as any, groundId, (pid) => labelById.get(pid) ?? 'Somebody')
+      .catch(() => ({ rounds: 0, summaries: 0 }));
+    if (pointed.rounds || pointed.summaries) this.logger.log(`Ground ${groundId}: ${pointed.rounds} round(s) and ${pointed.summaries} summary(ies) kept as words now point at their lines.`);
 
     return report;
   }
@@ -8222,7 +8227,7 @@ happened, and what is in the way.`;
           ...(requestingUserIsMissing ? { withheldUntilYouAnswer: true, saying: A_PICTURE_IS_FORMING } : { saying }),
           teamPicture: { shared: false, sessionNumber: heldSession, says: saying },
           releasedSessions: releasedSessionsOf(ground.report as any) ?? [],
-          soloArtifact: thePrivateSummaryAsRead(participant?.soloArtifact),
+          soloArtifact: await thePrivateSummaryServed(this.prisma, groundId, participant?.soloArtifact),
           /* Their own rows, which do not wait on a release: see theirOwnRows. */
           myRows: await this.theirOwnRows(participant?.id),
           couldTry: quotesChecked(await this.whatTheyCouldTryNext(groundId, participant?.id), 'what they could try'),
@@ -8253,7 +8258,7 @@ happened, and what is in the way.`;
       // response after the FINAL release - so a participant who finished before the
       // other party had no way to see their own private record at all in the
       // meantime. Surface it here too, same as the released branch below.
-      const soloArtifact = thePrivateSummaryAsRead(participant?.soloArtifact);
+      const soloArtifact = await thePrivateSummaryServed(this.prisma, groundId, participant?.soloArtifact);
       /**
        * A PARTY WHO HAS NOT ANSWERED YET DOES NOT READ THE FORMING PICTURE.
        *
@@ -8442,7 +8447,7 @@ happened, and what is in the way.`;
         })
       : Promise.resolve(null);
 
-    const soloArtifact = thePrivateSummaryAsRead(participant?.soloArtifact);
+    const soloArtifact = await thePrivateSummaryServed(this.prisma, groundId, participant?.soloArtifact);
 
     // The arc ADVISORY is a reviewer flag, never part of the shared report:
     // only the initiator / org admin sees it, and only when the negative tier

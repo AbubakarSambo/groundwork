@@ -83,3 +83,17 @@ export function mayReadTheLine(line: { aboutParticipantId?: string | null; parti
 export function theirOwnLinesWhereverTheyAre(places: { participantId: string; runsIt?: boolean }[]): { OR: object[] } {
   return { OR: places.map((p) => ({ participantId: p.participantId, ...theLinesThisReaderMayRead(theReader(!!p.runsIt, p.participantId)) })) };
 }
+
+/** THE MODEL'S READ, for a text kept as plain words (a round, a summary) to point at the lines it was written from: every line
+ * of a check-in group said up to a moment, put right or taken back since or not, with its person as the text names them. Nothing here
+ * is served; what is served is filled through the reader's own account. Every line of a check-in group said up to a moment, put right or taken back since or not, with its person as the text names them. */
+export async function theLinesAKeptTextWasWrittenFrom(prisma: any, groundId: string, upTo: Date, whoIs: (participantId: string) => string, participantId?: string): Promise<{ id: string; who: string; on: Date; text: string; takenBack: boolean }[]> {
+  const rows: any[] = (await Promise.resolve(prisma?.recordEntry?.findMany?.({
+    where: { participant: { groundId }, ...(participantId ? { participantId } : {}), createdAt: { lte: upTo } },
+    select: { id: true, text: true, participantId: true, createdAt: true, replacedAt: true, disputedAt: true },
+    orderBy: { createdAt: 'asc' },
+  })).catch(() => [])) ?? [];
+  return rows.filter((r) => String(r.text ?? '').trim()).map((r) => ({
+    id: String(r.id), who: whoIs(String(r.participantId)), on: new Date(r.createdAt), text: String(r.text), takenBack: !!(r.replacedAt || r.disputedAt),
+  }));
+}

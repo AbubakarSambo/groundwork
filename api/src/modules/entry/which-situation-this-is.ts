@@ -130,7 +130,7 @@ ${WHAT_EACH_BOARD_LISTS}
 The situation's own board shows:
 ${THE_OWN_BOARDS_IN_WORDS}
 
-To score a board, take what this check-in tracks, its targets, the things the lead names to follow one by one and what its record holds so far, and count how many of them that board would list where they belong. A board whose lists this check-in would leave empty, or fill with things it does not track, does not fit, however many words its description shares with the lead's. Give every choice its count in scores, each thing counted only where it belongs on that board, and give as the board the one with the highest count.
+To score a board, take what this check-in tracks, its targets, the things the lead names to follow one by one and what its record holds so far, and count how many of them that board would list where they belong. A board whose lists this check-in would leave empty, or fill with things it does not track, does not fit, however many words its description shares with the lead's. A board counts a thing only where the work that board is for is this check-in's own work or the organisation's: a board for work the organisation does not do counts nothing. Give every choice its count in scores, each thing counted only where it belongs on that board, and give as the board the one with the highest count.
 
 A kind of work is right only when the check-in tracks that work itself, not because the organisation or the team does that work. A check-in about how people are doing, their workload, their role or their mood tracks people, not the team's deliveries or releases. A break-in, a theft, an accident or another one-off event tracks what happened and what is done about it, not the running of sites. Where a kind's board already shows what the check-in tracks (its deliverables and milestones, releases and tasks, incidents, deals, tickets, open items), give that kind. The situation's own board is for what no kind's work describes: how people are doing, or a one-off event and what is done about it. Targets, items, places or steps followed up one by one are a kind's work: give the kind whose board lists them. A check-in for ${(Object.keys(SCENARIO_FAMILY) as GroundScenario[]).filter((k) => !itsOwnBoardMayBeGiven(k) && !HAS_A_BOARD_OF_ITS_OWN.includes(SCENARIO_FAMILY[k])).join(' or ')} has no board of its own to give: always give it the closest kind. Never decide from the job titles of the people in it, or from a place or a word that appears in passing; what the lead says about themselves, such as "founder here", is the lead's own words and counts. When the work is selling and nothing says there are several sales teams, it is a "sales team". Say whether the work is described: a lead who says only that something is wrong, or that they are worried, without saying who is involved or what the work is, has not described the work yet, so the conversation asks.`;
 
@@ -178,8 +178,12 @@ export type Classification = { scenario: GroundScenario | null; confidence: 'hig
  * record. `itemsOnRecord` is what each item the record holds is, read whatever board it is filed under (board/what-each-item-is.ts): S3-12's
  * nine items were all filed as office items, and counting the kind they were filed under gave the open items' board 9 and every other 0.
  * Each board is counted by how many of them it lists, a board that lists none counts nothing, and the situation's own board, which lists no
- * items, is never the board of a check-in that holds some (Hafsah, 27 November). The open items' board, which takes anything, is given only
- * where no other board lists any of them.
+ * items, is never the board where a kind's board lists them (Hafsah, 27 November).
+ *
+ * WHERE NO KIND'S BOARD LISTS ANY OF THEM, THE READ OF THE WHOLE CHECK-IN DECIDES (retest 33, D-10-R26-01, D-11-04). The open items' board,
+ * which takes anything, was given then by rule, so S07's vendor portal roll-out with its three owned, dated targets, S12's pump and S3-10's
+ * break-in all got the generic board the moment one item on record was read as none of the kinds: what the check-in tracks was thrown away.
+ * The read scored every board against what the check-in tracks, its targets, its work and the event it is about, and that count decides.
  */
 export function readTheClassification(
   answer: { scenario?: string; confidence?: string; kind?: string; workDescribed?: boolean; scores?: { board?: string; lists?: number }[] } | null | undefined,
@@ -189,12 +193,12 @@ export function readTheClassification(
   if (!answer) return null;
   const key = Object.values(GroundScenario).includes(answer.scenario as GroundScenario) ? (answer.scenario as GroundScenario) : null;
   const confidence: 'high' | 'low' = answer.confidence === 'low' || !key ? 'low' : 'high';
-  const holdsItems = itemsOnRecord.length > 0;
-  const modelsCount = (Array.isArray(answer.scores) ? answer.scores : [])
-    .filter((x) => (oneOfTheKinds(x?.board) || (!holdsItems && x?.board === THE_SITUATIONS_OWN_BOARD)) && Number.isFinite(Number(x?.lists)))
-    .map((x) => ({ board: String(x.board), lists: Number(x.lists) }));
   const itemsCount = KINDS_OF_WORK.filter((k) => k !== THE_BOARD_THAT_LISTS_ANYTHING).map((k) => ({ board: k as string, lists: itemsOnRecord.filter((i) => i.some((x) => itemKindsFor(k).includes(x))).length }));
-  const scored = !holdsItems ? modelsCount : itemsCount.some((x) => x.lists > 0) ? itemsCount : [{ board: THE_BOARD_THAT_LISTS_ANYTHING as string, lists: itemsOnRecord.length }];
+  const aKindListsTheItems = itemsCount.some((x) => x.lists > 0);
+  const modelsCount = (Array.isArray(answer.scores) ? answer.scores : [])
+    .filter((x) => (oneOfTheKinds(x?.board) || (!aKindListsTheItems && x?.board === THE_SITUATIONS_OWN_BOARD)) && Number.isFinite(Number(x?.lists)))
+    .map((x) => ({ board: String(x.board), lists: Number(x.lists) }));
+  const scored = aKindListsTheItems ? itemsCount : modelsCount;
   const top = Math.max(...scored.map((x) => x.lists));
   const highest = scored.filter((x) => x.lists === top).map((x) => x.board);
   const modelsFor = (b: string) => modelsCount.find((x) => x.board === b)?.lists ?? -1;
@@ -203,7 +207,7 @@ export function readTheClassification(
       : answer.kind && highest.includes(answer.kind) ? answer.kind
         : [...highest].sort((x, y) => modelsFor(y) - modelsFor(x))[0];
   const kind = oneOfTheKinds(board);
-  const ownBoard = !kind && !holdsItems && board === THE_SITUATIONS_OWN_BOARD;
+  const ownBoard = !kind && !aKindListsTheItems && board === THE_SITUATIONS_OWN_BOARD;
   if (!key && !kind) return null;
   return { scenario: confidence === 'high' ? key : null, confidence, ...(kind ? { kind } : {}), ...(answer.workDescribed === false ? { workDescribed: false } : {}), ...(ownBoard ? { ownBoard: true } : {}) };
 }

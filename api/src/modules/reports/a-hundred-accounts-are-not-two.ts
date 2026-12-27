@@ -1,4 +1,4 @@
-import { PLAIN_WORDS, WRITTEN_ONCE_FOR_SEVERAL_READERS, EVERY_VERB_KEEPS_ITS_SUBJECT } from '../conversation/plain-words';
+import { PLAIN_WORDS, WRITTEN_ONCE_FOR_SEVERAL_READERS, EVERY_VERB_KEEPS_ITS_SUBJECT, WHEN_TWO_ACCOUNTS_DISAGREE } from '../conversation/plain-words';
 /**
  * A HUNDRED ACCOUNTS ARE NOT TWO.
  *
@@ -77,7 +77,7 @@ export const THE_NETWORK_REPORT_SCHEMA = {
     properties: {
       thePicture: {
         type: 'array',
-        description: 'What these accounts add up to, in plain language, in four to eight sentences, one entry to a sentence. Not a summary of the questions asked - a reading of what these organisations are collectively trying to do and what is in their way. Say plainly where the accounts do not add up to one thing.',
+        description: `What these accounts add up to, in plain language, in four to eight sentences, one entry to a sentence. Not a summary of the questions asked - a reading of what these organisations are collectively trying to do and what is in their way. Say plainly where the accounts do not add up to one thing. ${WHEN_TWO_ACCOUNTS_DISAGREE}`,
         items: {
           type: 'object',
           properties: { says: { type: 'string', description: 'The sentence.' }, lines: theLinesItRestsOn },
@@ -192,7 +192,7 @@ export const THE_NETWORK_REPORT_SCHEMA = {
       },
       whereTheyWantDifferentThings: {
         type: 'array',
-        description: 'Real contrasts and disagreements, including ones where both sides are reasonable. Not everything is a consensus and a report that finds none on a hundred accounts has not read them.',
+        description: `Real contrasts and disagreements, including ones where both sides are reasonable. ${WHEN_TWO_ACCOUNTS_DISAGREE} Each line gives the day it was said: read each account on its own day.`,
         items: {
           type: 'object',
           properties: {
@@ -252,7 +252,7 @@ export function theNetworkInstruction(howManyAnswered: number, theQuestionAsked:
     'WHAT YOU MUST NOT DO.',
     '1. Never write a number, a state, a crop, a volume or a season that nobody said. If three accounts named a state, say three - do not round it into "many" and do not stretch it into "the majority".',
     '2. Never turn an opinion into a fact. "We think the roads are the problem" is what somebody thinks. "We lost a truckload to a fourteen-hour checkpoint delay" is what happened. Keep them apart in how you write them.',
-    '3. Never resolve a contradiction by picking a side. If two accounts cannot both be right, that is a finding and it goes in the contrasts.',
+    `3. Never resolve a contradiction by picking a side. ${WHEN_TWO_ACCOUNTS_DISAGREE} Where two accounts do disagree, that is a finding and it goes in the contrasts.`,
     '4. Never fill a section. An empty array is a true answer and a fabricated entry is not. `whatNobodySaid` is where the gaps go.',
     '5. Never use a personal name or an organisation\'s name. Use the roster labels exactly as they are given to you. The reader\'s own copy puts the real names back where that reader is entitled to them.',
     '',

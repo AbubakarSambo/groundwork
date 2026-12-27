@@ -18,7 +18,9 @@ const SELECTS_ITS_PARTS = /\bsharedPictureParts: true\b/g;
  * The one place that reads the stored words on purpose: the report's writer, which ships the previous picture's words when a new one keeps a
  * severe fault after two passes (reports.service.ts, "shipping the previous picture instead"). It writes; it serves nobody.
  */
-const READS_THE_WORDS_TO_WRITE: Record<string, number> = { 'modules/reports/reports.service.ts': 1 };
+/* And the one that points a round kept as plain words at its lines (a-kept-text-points-at-its-lines.ts, retest 33): it reads the words of a
+   round that has no parts, to write its parts. It serves nobody. */
+const READS_THE_WORDS_TO_WRITE: Record<string, number> = { 'modules/reports/reports.service.ts': 1, 'modules/account/a-kept-text-points-at-its-lines.ts': 1 };
 
 function everyModule(dir: string, acc: { file: string; source: string }[] = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
