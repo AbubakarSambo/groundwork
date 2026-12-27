@@ -1,14 +1,14 @@
 import { readFileSync, readdirSync, statSync } from 'fs';
 import { join } from 'path';
-import { heldBy, holdsScope } from './scopes';
+import { holdsScope } from './scopes';
 
 /**
  * A READ SCOPE DOES NOT WRITE.
  *
  * POST findings/run was annotated findings:read and wrote Recommendation rows, so a customer who
  * issued a read-only credential was writing proposals with it (fix plan A11). The route carries the
- * write scope now; for one release the read scope still opens it, through the same IMPLIED map that
- * lets graph:write read the graph, and the guard logs who is relying on that.
+ * write scope now, and the one-release grace that still let findings:read open it is gone: a key
+ * holding only findings:read ran the job and wrote 12 findings in the 20-day run (D-081).
  */
 const MODULES = join(__dirname, '..');
 const strip = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
@@ -49,11 +49,15 @@ describe('every handler declared with a read scope', () => {
   });
 });
 
-describe('the grace period', () => {
-  it('lets a read-only credential through this release, and says how it was let through', () => {
-    expect(holdsScope(['findings:read'], 'proposals:write')).toBe(true);
-    expect(heldBy(['findings:read'], 'proposals:write')).toEqual({ how: 'implied', by: 'findings:read' });
-    expect(heldBy(['proposals:write'], 'proposals:write')).toEqual({ how: 'directly' });
-    expect(heldBy(['reports:read'], 'proposals:write')).toBeNull();
+describe('there is no grace for a read scope (D-081)', () => {
+  it('a key holding only findings:read may not run findings, and only the write scope opens it', () => {
+    expect(holdsScope(['findings:read'], 'proposals:write')).toBe(false);
+    expect(holdsScope(['findings:read', 'grounds:write'], 'proposals:write')).toBe(false);
+    expect(holdsScope(['proposals:write'], 'proposals:write')).toBe(true);
+  });
+
+  it('and the refusal names the scope that is missing', () => {
+    const guard = readFileSync(join(__dirname, 'machine-token.guard.ts'), 'utf8');
+    expect(guard).toContain('This key does not hold the ${required} scope, which this call needs.');
   });
 });

@@ -1,5 +1,5 @@
 {
- "about": "Test data only. yourTeam as the API serves it (api board/your-team-person-by-person.ts) to Grace (Drop Access (test), Sales team, Q4) and Wanjiru (Muchemi & Co (test), Fee notes), from the second night run (gw_night_run2) and each person's record as the run would have kept it, on Tuesday 20 October 2026 in the morning. Written by api board/zz scratch on 21 October; the API spec your-team-person-by-person-as-each-reader-reads-it.spec.ts reads the same lines.",
+ "about": "Test data only. yourTeam as the API serves it (api board/your-team-person-by-person.ts) to Grace (Baridi Appliances (test), Sales team, Q4) and Wanjiru (Muchemi & Co (test), Fee notes), from the second night run (gw_night_run2) and each person's record as the run would have kept it, on Tuesday 20 October 2026 in the morning. Written by api board/zz scratch on 21 October; the API spec your-team-person-by-person-as-each-reader-reads-it.spec.ts reads the same lines.",
  "drop": {
   "heading": "Your team, person by person",
   "note": "Each person’s part is read from what they said in their check-ins and what is on file. It changes only when something new comes in. Only you see this.",

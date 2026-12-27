@@ -1,3 +1,4 @@
+import { inTheOrganisationsDay } from '../../common/the-organisations-own-day';
 import { ReportsService } from './reports.service';
 
 /**
@@ -133,12 +134,36 @@ describe('a wait that still stands, against a word that the thing is done (Msing
      anything differently. The wait reaches the writer with the day it was raised and that it still stands, and the writer is told that a
      word from the person it waits on that the thing is done is a difference, in any week. */
   const kisumu = new Map([['imani', 'Participant D'], ['lerato', 'Participant B']]);
+  /* Patrick's photo wait (retest 22, D-03-R22-01): raised late on 18 January UTC, which was 19 January in Kampala, due "Wednesday at the earliest". */
+  it('says the day a wait was raised in the organisation\'s own day, and when it comes in the words it was given', async () => {
+    /* Run in the organisation's own day, as every writer is (inTheOrganisationsOwnDay). */
+    const out = await inTheOrganisationsDay('Africa/Kampala', () => svc({ blockers: [{ fromParticipantId: 'imani', onParticipantId: 'lerato', what: 'the photo of the Kigulya fridge logger', createdAt: new Date('2027-01-18T22:23:42Z'), dueSaid: 'Wednesday at the earliest' }] })
+      .whatTheRecordShows('g1', kisumu, 'EVERYBODY'));
+    expect(recorded(out)).toContain('Raised on Tuesday 19 January 2027, and still waiting now. They said "Wednesday at the earliest" for when it comes, so say it that way and never as a firmer day.');
+  });
+
   it('says when the wait was raised and that it still stands, and what a word that it is done against it is', async () => {
     const out = await svc({ blockers: [{ fromParticipantId: 'imani', onParticipantId: 'lerato', what: 'the Kisumu count file', createdAt: new Date('2026-11-11T09:00:00Z') }] })
       .whatTheRecordShows('g1', kisumu, 'EVERYBODY');
-    expect(recorded(out)).toContain('Raised on 2026-11-11, and still waiting now.');
+    /* Changed in retest 22 (D-03-R22-01): the day is said in the organisation's own day by its one owner, not as a UTC date. */
+    expect(recorded(out)).toMatch(/Raised on Wednesday 11 November( 2026)?, and still waiting now\./); /* the year only when it is not this one */
     expect(out).toContain('A WAIT THAT STILL STANDS IS TRUE NOW.');
     expect(out).toContain('that is a divergence, whichever was said first');
+  });
+});
+
+describe('which waits stand is the wait owner\'s (fix plan 24, DD5)', () => {
+  /* Only status WAITING was read as open, so a wait marked BLOCKING never reached the writer; and a wait whose item is done was neither open
+     nor ended. Every wait is read once, and aWaitIsStillWaitedFor, the rule the board and Today read, says which stands. */
+  const both = new Map([['imani', 'Participant D'], ['lerato', 'Participant B']]);
+  it('a BLOCKING wait is open, and one whose item is done has ended', async () => {
+    const out = await svc({ blockers: [
+      { id: 'w1', status: 'BLOCKING', fromParticipantId: 'imani', onParticipantId: 'lerato', what: 'the Kisumu count file', createdAt: new Date('2026-11-11T09:00:00Z') },
+      { id: 'w2', status: 'WAITING', workItem: { stage: 'Done' }, fromParticipantId: 'imani', onParticipantId: 'lerato', what: 'the fridge logger photo', createdAt: new Date('2026-11-10T09:00:00Z'), updatedAt: new Date('2026-11-12T09:00:00Z') },
+    ] }).whatTheRecordShows('g1', both, 'EVERYBODY');
+    expect(out).toContain('the Kisumu count file');
+    expect(out).toMatch(/still waiting now/);
+    expect(out).toContain('was waiting on Participant B for the fridge logger photo. That wait ended');
   });
 });
 

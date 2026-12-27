@@ -1,5 +1,5 @@
 import { it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BoardPage } from './BoardPage'
@@ -44,12 +44,12 @@ it('draws each target, what needs the lead, every sale and the work by team', as
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  expect(await screen.findByText('Where each target stands')).toBeTruthy()
-  expect(screen.getByText('87 of 100')).toBeTruthy()
+  expect(await screen.findByText('Targets')).toBeTruthy()
+  expect(screen.getByText('87 of 100.')).toBeTruthy()
   expect(screen.getByText('Rep2: visits without the shop’s name, for 2 weeks in a row')).toBeTruthy()
   expect(screen.getByText('2 people have not been told their target')).toBeTruthy()
   expect(screen.getByText('They are Rep3 and Rep4. This comes from the targets.')).toBeTruthy()
-  expect(screen.getByText('Every sale, and what shows it')).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Sales' })).toBeTruthy()
   expect(screen.getAllByText('Gikomba Cold Store').length).toBeGreaterThan(0)
   expect(screen.getByText('A document backs it')).toBeTruthy()
   expect(screen.getByText('By team')).toBeTruthy()
@@ -77,10 +77,12 @@ it('draws an engineering release the same way, with every task and what shows it
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  expect(await screen.findByText('Every task, and what shows it')).toBeTruthy()
-  expect(screen.getByText('Task')).toBeTruthy()
-  expect(screen.getByText('Owner')).toBeTruthy()
-  expect(screen.getByText('Reported vs evidence, stage by stage')).toBeTruthy()
+  expect(await screen.findByText('Tasks')).toBeTruthy()
+  /* The table is now a list: each row says the task, where it is and who has it, and the open one says what shows it. */
+  const task = within(screen.getByRole('list', { name: 'Tasks' })).getByRole('listitem')
+  for (const t of ['Payment integration', 'Tested', 'Aisha']) expect(task.textContent).toContain(t)
+  expect(screen.getByText('None yet. It’s Aisha’s word.')).toBeTruthy()
+  expect(screen.getByText('How far the work has got')).toBeTruthy()
   expect(screen.getByText('By area of work')).toBeTruthy()
 })
 
@@ -103,9 +105,11 @@ it('draws a support desk the same way, with every ticket and where the helpdesk 
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  expect(await screen.findByText('Every ticket, and what shows it')).toBeTruthy()
-  expect(screen.getByText('Agent')).toBeTruthy()
-  expect(screen.getByText('Volume from the helpdesk, causes from the check-ins')).toBeTruthy()
+  expect(await screen.findByText('Tickets')).toBeTruthy()
+  const ticket = within(screen.getByRole('list', { name: 'Tickets' })).getByRole('listitem')
+  for (const t of ['Password reset loop', '#4790', 'Reopened', 'Tom']) expect(ticket.textContent).toContain(t)
+  expect(screen.getByText('A document backs it')).toBeTruthy()
+  expect(screen.getByText('How many tickets, and why')).toBeTruthy()
   expect(screen.getByText('Groundwork does not keep this yet. It needs the ticket counts from the helpdesk itself.')).toBeTruthy()
 })
 
@@ -127,12 +131,13 @@ it('draws a training programme the same way, with every trader group and the wor
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  expect(await screen.findByText('Every trader, and what shows it')).toBeTruthy()
-  expect(screen.getByText('Officer')).toBeTruthy()
+  expect(await screen.findByText('Traders')).toBeTruthy()
+  const group = within(screen.getByRole('list', { name: 'Groups' })).getByRole('listitem')
+  for (const t of ['Kibera youth vendors', 'Enrolled', 'Kevin']) expect(group.textContent).toContain(t)
   /* The drop-off by session is now one section with the women's share by county, as programme.jpg draws it (programme family, pilot). */
   expect(screen.getByText('Women’s share by county, and drop-off by check-in')).toBeTruthy()
   expect(screen.getByText('By county')).toBeTruthy()
-  expect(screen.getByRole('link', { name: 'See every other part of this board' })).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Show the whole board' })).toBeTruthy()
 })
 
 it('draws a founder’s own check-in with every item, no row per person, and the reader as "You" (founder-board.jpg)', async () => {
@@ -155,10 +160,12 @@ it('draws a founder’s own check-in with every item, no row per person, and the
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  expect(await screen.findByText('Every item, and what shows it')).toBeTruthy()
-  expect(screen.getByText('You')).toBeTruthy()
+  expect(await screen.findByText('Items')).toBeTruthy()
+  const items = within(screen.getByRole('list', { name: 'Items' })).getAllByRole('listitem')
+  expect(items).toHaveLength(1)
+  expect(items[0].textContent).toContain('Done, You')
   expect(screen.queryByText('send the board update')).toBeNull()
-  expect(screen.queryByText('The team today')).toBeNull()
+  expect(screen.queryByText('Your team')).toBeNull()
 })
 
 it('draws a lending cohort with where it stands, every trader, and what keeps coming up as the cohort’s own question (loans-board.jpg)', async () => {
@@ -182,11 +189,11 @@ it('draws a lending cohort with where it stands, every trader, and what keeps co
   )
   expect(await screen.findByText('Where the cohort stands')).toBeTruthy()
   expect(screen.getByText('The loan records show 1 loan behind on repayment.')).toBeTruthy()
-  expect(screen.getByText('Every trader, and what shows it')).toBeTruthy()
+  expect(screen.getByText('Traders')).toBeTruthy()
   /* The cohort's patterns heading is the plain 'What keeps coming up' ('the model' was jargon), and 'Support given' is not drawn while nothing on record says what support was given. */
   expect(screen.queryByText('One person, a place, or the model?')).toBeNull()
   expect(screen.queryByText('Support given, and whether it helped')).toBeNull()
-  expect(screen.getByRole('link', { name: 'See every other part of this board' })).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Show the whole board' })).toBeTruthy()
 })
 
 it('the cohort board carries no note about whether a pattern is one person, a place or the way loans are set up, to the lead or to a trader', async () => {
@@ -266,7 +273,7 @@ it('draws numbers from the systems beside what people said (mvq4-board.jpg)', as
     </QueryClientProvider>,
   )
   expect(await screen.findByText('So far it is 31 of the 40 paying subscribers.')).toBeTruthy()
-  expect(screen.queryByText('Where each target stands')).toBeNull()
+  expect(screen.queryByText('Targets')).toBeNull()
   expect(screen.getByText('What the systems show')).toBeTruthy()
   const paid = screen.getByText('Paid subscriptions this quarter').closest('tr') as HTMLElement
   expect(paid.textContent).toContain('31')
@@ -295,7 +302,7 @@ it('draws a law firm matter with where it stands, what you need to decide and wh
   expect(await screen.findByText('Where the matter stands')).toBeTruthy()
   expect(screen.getByText('Our reply is due on 2 October.')).toBeTruthy()
   expect(screen.getByText('What you need to decide')).toBeTruthy()
-  expect(screen.getByText('What changed this week, and what it changed')).toBeTruthy()
+  expect(screen.getByText('What changed this week')).toBeTruthy()
   expect(screen.getByText('Leila Hassan said, "My research found the defence was filed late."')).toBeTruthy()
 })
 
@@ -322,4 +329,29 @@ it('draws a government programme with what each level understood, the visit log 
   expect(screen.queryByText('What the visit log shows')).toBeNull()
   expect(screen.getByText('The three counties')).toBeTruthy()
   expect(screen.getByText('Kiambu has no project on record yet.')).toBeTruthy()
+})
+
+/* D-02-R29-08: the reader's own task read "Proof. None yet. It's You's word." The reader's own word is "your word". */
+it('says the reader\'s own word as "your word", never "You\'s word"', async () => {
+  ;(boardApi.get as any).mockResolvedValue({
+    groundId: 'g-eng', renders: true, mode: 'SHARED', family: 'DELIVERY', sections: [], title: 'Engineering release', scenario: 'NEW_PROJECT', kindOfWork: 'engineering release',
+    myParticipantId: 'p-lead', canEditFrame: true, readOnlyNote: null,
+    participants: [{ id: 'p-lead', name: 'Joseph Kariuki', partyType: 'INITIATOR', managingOnly: true }, { id: 'p-a', name: 'Aisha Juma', partyType: 'PARTICIPANT' }],
+    objectives: [{ id: 'o1', name: 'The team is aiming for 100 tasks done.', count: 96, target: 100, stands: { word: null } }],
+    workRecords: [{ section: 'Deal grid', holds: 'releases and tasks', state: 'filled', stages: ['Worked on', 'Tested'], rows: [
+      { id: 't1', kind: 'task', name: 'Payment integration', owner: 'You', ownerParticipantId: 'p-lead', stage: 'Tested', mark: 'said', contactHistory: [] },
+    ] }],
+  })
+  ;(groundsApi.get as any).mockResolvedValue({ initiatorId: 'u-lead', leadFirstName: 'Joseph', cadence: 'DAILY', workingDays: [1, 2, 3, 4, 5], participants: [], checkIns: [], roundCompletions: [], contextItems: [] })
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={['/grounds/g-eng/board']}>
+        <Routes><Route path="/grounds/:id/board" element={<BoardPage />} /></Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  expect(await screen.findByText('Tasks')).toBeTruthy()
+  expect(screen.getByText('None yet. It’s your word.')).toBeTruthy()
+  expect(document.body.textContent).not.toContain('You’s')
 })

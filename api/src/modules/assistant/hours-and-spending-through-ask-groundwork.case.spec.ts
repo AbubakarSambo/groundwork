@@ -113,10 +113,12 @@ describe('hours said to Ask Groundwork', () => {
 
   it('asks again, and keeps nothing, when the project, the day or the hours are unreadable', async () => {
     const s = svc();
-    expect((await said(s, 'I did 6 hours on Zebra today')).text).toBe('I do not have Zebra on the list of clients and projects. Which one did you mean? The ones I have are Atlas and Lakeside.');
+    /* Changed 18 December 2026 (D-15-R2-01): words after "on" are never echoed back as a client's name, so the one question is asked with the list. */
+    expect((await said(s, 'I did 6 hours on Zebra today')).text).toBe('Which project or client was 6 hours on? Tell me which one and I will ask again. The ones I have are Atlas and Lakeside.');
     expect((await said(s, 'I did 6 hours on Atlas')).text).toMatch(/^Which day was that\?/);
     expect((await said(s, 'I did 40 hours on Atlas today')).text).toMatch(/^I could not tell how many hours/);
-    expect(s.proposals).toEqual([]);
+    /* CHANGED (20-day run, D-15-R1-01): each question now waits with the hours said before it, so the answer keeps them; no hours wait for a yes. */
+    expect(s.proposals.filter((p: any) => p.kind !== 'hours_question')).toEqual([]);
   });
 });
 

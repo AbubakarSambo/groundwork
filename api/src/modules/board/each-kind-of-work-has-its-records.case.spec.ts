@@ -113,7 +113,7 @@ const NONE_OF_THE_FOUR = {
     { criterion: 'decision maker', label: 'Decision maker', met: false, says: 'Not on record yet.' },
     { criterion: 'buying date', label: 'Buying date', met: false, says: 'Not on record yet.' },
   ],
-  criteriaSays: 'None of the four criteria is on record yet.',
+  criteriaSays: 'None of the four criteria is known yet.',
   paymentRecord: false,
   /* Added 18 October with Hafsah's answer 2 (Won is a signed order or a payment): each deal also says whether a signed order backs it. */
   signedOrder: false,
@@ -138,30 +138,30 @@ describe('a sales check-in: deals and their stages', () => {
       stages: ['Contacted', 'Need established', 'Pitched', 'Qualified', 'Quoted', 'Won'],
       rows: [
         {
-          id: 'w-1', kind: 'deal', name: 'Nyama Choma Palace', stage: 'Won', owner: 'Rukia Mwangi', ownerParticipantId: 'p-rukia',
+          id: 'w-1', kind: 'deal', name: 'Nyama Choma Palace', stage: 'Won', owner: 'Rukia Mwangi', ownerParticipantId: 'p-rukia', keptBy: 'Rukia Mwangi',
           /* Since 12 October a deal said to be won with nothing behind it says so beside its stage (baefa3f50). */
           stageSays: 'Said to be won, not shown yet',
           due: null, evidence: [], fields: { Value: 'KES 90K' }, from: 'said', said: 'Nyama Choma Palace paid KES 90K on 22 September, so that one is won.',
           saidBy: 'Rukia', saidByParticipantId: 'p-rukia', saidByLine: "In Rukia's words,",
           known: 'said', knownSays: 'Someone said it.', mark: 'memory', next: null, nextKnown: null, nextSays: 'Nobody has said what happens next.',
-          lastSaidOn: null, group: 'said-won', groupSays: 'None of the four criteria is on record yet. Nobody has spoken about it in a check-in yet. No next step is booked.',
+          lastSaidOn: null, group: 'said-won', groupSays: 'None of the four criteria is known yet. Nobody has spoken about it in a check-in yet. No next step is booked.',
           ...NONE_OF_THE_FOUR, stagesMet: ['Contacted'], stageMet: 'Contacted',
           /* Request 115 (b): its value as said, the days it was spoken about, and the owner's own read where there is one. */
           value: 'KES 90K', valueSays: null, buyingDate: null, contactHistory: [], contactHistorySays: 'Each date is a day this deal came up in a check-in.', notAnsweringSince: null, theirRead: null,
         },
         {
-          id: 'w-2', kind: 'deal', name: 'Eastside Foods', stage: 'Qualified', owner: 'Baraka Otieno', ownerParticipantId: 'p-baraka',
+          id: 'w-2', kind: 'deal', name: 'Eastside Foods', stage: 'Qualified', owner: 'Baraka Otieno', ownerParticipantId: 'p-baraka', keptBy: 'Baraka Otieno',
           due: null, evidence: [], fields: {}, from: 'said', said: 'Eastside Foods wants a second freezer and the owner has agreed the budget.',
           saidBy: 'Baraka', saidByParticipantId: 'p-baraka', saidByLine: "In Baraka's words,",
           known: 'said', knownSays: 'Someone said it.', mark: 'said', next: null, nextKnown: null, nextSays: 'Nobody has said what happens next.',
-          lastSaidOn: null, group: 'possible', groupSays: 'None of the four criteria is on record yet. Nobody has spoken about it in a check-in yet. No next step is booked.',
+          lastSaidOn: null, group: 'possible', groupSays: 'None of the four criteria is known yet. Nobody has spoken about it in a check-in yet. No next step is booked.',
           ...NONE_OF_THE_FOUR, stagesMet: ['Contacted'], stageMet: 'Contacted',
           value: null, valueSays: 'Nobody has said what this deal is worth yet.', buyingDate: null, contactHistory: [], contactHistorySays: 'Each date is a day this deal came up in a check-in.', notAnsweringSince: null, theirRead: null,
         },
         {
-          id: 'w-3', kind: 'deal', name: 'Karen Butchery', stage: 'Contacted', owner: null, ownerParticipantId: null, due: null, evidence: [], fields: {}, from: 'lead', saidBy: null, saidByParticipantId: null, saidByLine: null,
+          id: 'w-3', kind: 'deal', name: 'Karen Butchery', stage: 'Contacted', owner: null, ownerParticipantId: null, keptBy: null, due: null, evidence: [], fields: {}, from: 'lead', saidBy: null, saidByParticipantId: null, saidByLine: null,
           known: 'lead', knownSays: 'You added it on the board.', mark: 'none', next: null, nextKnown: null, nextSays: 'Nobody has said what happens next.',
-          lastSaidOn: null, group: 'possible', groupSays: 'None of the four criteria is on record yet. Nobody has spoken about it in a check-in yet. No next step is booked.',
+          lastSaidOn: null, group: 'possible', groupSays: 'None of the four criteria is known yet. Nobody has spoken about it in a check-in yet. No next step is booked.',
           ...NONE_OF_THE_FOUR, stagesMet: [], stageMet: null,
           value: null, valueSays: 'Nobody has said what this deal is worth yet.', buyingDate: null, contactHistory: [], contactHistorySays: 'Each date is a day this deal came up in a check-in.', notAnsweringSince: null, theirRead: null,
         },
@@ -261,7 +261,7 @@ describe('an engineering check-in: releases and tasks', () => {
       state: 'filled',
       stages: ['Built', 'Reviewed', 'Shipped'],
       rows: [{
-        id: 'w-1', kind: 'release', name: 'Release 2.4', stage: 'Reviewed', owner: 'Rukia Mwangi', ownerParticipantId: 'p-rukia',
+        id: 'w-1', kind: 'release', name: 'Release 2.4', stage: 'Reviewed', owner: 'Rukia Mwangi', ownerParticipantId: 'p-rukia', keptBy: 'Rukia Mwangi',
         due: '2026-09-24', evidence: [], fields: {}, from: 'said', said: 'Release 2.4 is reviewed and waits for the production test on 24 September.',
         saidBy: 'Rukia', saidByParticipantId: 'p-rukia', saidByLine: "In Rukia's words,",
         known: 'said', knownSays: 'Someone said it.', mark: 'memory', next: null, nextKnown: null, nextSays: 'Nobody has said what happens next.',
@@ -301,7 +301,7 @@ describe('a law firm matter: deadlines and parties', () => {
     ]);
     expect(section(board, 'Obligations')).toEqual({
       section: 'Obligations', holds: 'the parties', state: 'filled',
-      rows: [{ id: 'w-3', kind: 'party', name: 'Pwani Mills', stage: null, owner: null, ownerParticipantId: null, due: null, evidence: [], fields: { Side: 'The other side' }, from: 'lead', saidBy: null, saidByParticipantId: null, saidByLine: null, known: 'lead', knownSays: 'You added it on the board.', mark: 'none', next: null, nextKnown: null, nextSays: 'Nobody has said what happens next.', lastSaidOn: null }],
+      rows: [{ id: 'w-3', kind: 'party', name: 'Pwani Mills', stage: null, owner: null, ownerParticipantId: null, keptBy: null, due: null, evidence: [], fields: { Side: 'The other side' }, from: 'lead', saidBy: null, saidByParticipantId: null, saidByLine: null, known: 'lead', knownSays: 'You added it on the board.', mark: 'none', next: null, nextKnown: null, nextSays: 'Nobody has said what happens next.', lastSaidOn: null }],
     });
   });
 
@@ -357,7 +357,7 @@ describe('records are read from what somebody said, and never invented', () => {
       { lineId: 'e9', kind: 'deal', name: 'Eastside Foods' },
     ], LINES, null);
     expect(kept).toEqual([{
-      kind: 'deal', name: 'Eastside Foods', stage: 'Qualified', dueAt: new Date('2026-09-30T00:00:00.000Z'),
+      kind: 'deal', name: 'Eastside Foods', saidAs: null, stage: 'Qualified', dueAt: new Date('2026-09-30T00:00:00.000Z'),
       fields: { Wants: 'A quote' }, sourceEntryId: 'e1', ownerParticipantId: 'p-rukia',
       ownerNamed: false, sameAs: null, thing: null, merges: [],
     }]);
@@ -385,7 +385,7 @@ describe('records are read from what somebody said, and never invented', () => {
     await new BoardListener(prisma, anthropic).onCheckInCompleted({ checkInId: 'c1', groundId: 'g-1', participantId: 'p-rukia', sessionNumber: 1 });
     /* The stage it came onto the record at is kept with its day, so a later move can be counted (a-deals-stages-are-kept). The item is
        dated by the line it came from (createdAt, Msingi round 6, R5-8; a-line-is-dated-by-the-message-it-came-from.spec covers the day). */
-    expect(created).toEqual([{ groundId: 'g-1', kind: 'deal', name: 'Eastside Foods', stage: 'Qualified', dueAt: null, fields: { _stages: [{ stage: 'Qualified', on: expect.any(String), by: 'check-in' }] }, sourceEntryId: 'e1', ownerParticipantId: 'p-rukia', createdAt: expect.any(Date) }]);
+    expect(created).toEqual([{ groundId: 'g-1', kind: 'deal', name: 'Eastside Foods', stage: 'Qualified', dueAt: null, fields: { _from: {}, _stages: [{ stage: 'Qualified', on: expect.any(String), by: 'check-in' }] }, sourceEntryId: 'e1', ownerParticipantId: 'p-rukia', createdAt: expect.any(Date) }]);
     /* Karen Butchery had nobody's name on it. Rukia saying it moved is a claim, put to the lead; it does not
        make the deal Rukia's (decision 76, item 3). */
     expect(updated).toHaveLength(1);
@@ -394,7 +394,8 @@ describe('records are read from what somebody said, and never invented', () => {
     expect(fields.Value).toBe('KES 40K');
     expect(fields._ownerClaim).toMatchObject({ participantId: 'p-rukia', sourceEntryId: 'e2' });
     /* Karen Butchery had no stage kept; it was at none, so its first stage on record is Pitched, not a move. */
-    expect(fields._stages).toEqual([{ stage: 'Pitched', on: expect.any(String), by: 'check-in' }]);
+    /* CHANGED (recording 15, F2.8): a stage a line puts it at keeps that line (e2) as what it rests on, so the account reads e2 beside the deal. */
+    expect(fields._stages).toEqual([{ stage: 'Pitched', on: expect.any(String), by: 'check-in', from: 'e2' }]);
   });
 
   it('a deal added on the board with nobody\'s name on it is not made the deal of whoever says it is theirs, but put to the lead, and a named one keeps its owner (decision 76, item 3)', async () => {
@@ -434,4 +435,28 @@ describe('records are read from what somebody said, and never invented', () => {
     await new BoardListener(prisma, anthropic).onCheckInCompleted({ checkInId: 'c1', groundId: 'g-1', participantId: 'p-rukia', sessionNumber: 1 });
     expect(anthropic.extract).not.toHaveBeenCalled();
   });
+});
+
+// --- A funded project: who keeps in touch with a stakeholder (retest 21, D-08-R21-03) --------------
+
+/*
+ * Amani said she, not Zawadi, keeps in touch with the guesthouse, and the correction saved her as the item's owner; the board went on
+ * naming whoever said the row's latest line ("Thursday / Baraka Mwangi keeps in touch with them"). The row is still whose record it is (its
+ * line's speaker, who-may-read-a-record.ts, unchanged); who keeps in touch is the item's own owner, as each reader names them.
+ */
+describe('a funded project: who keeps in touch with a stakeholder', () => {
+  const PROJECT: Setup = {
+    kindOfWork: 'a funded project',
+    lines: [{ id: 'e-baraka', participantId: 'p-baraka', text: 'Shela Dunes Guesthouse has not booked the boat. By Thursday at the latest, low tide is Friday morning.' }],
+    items: [item('w-s', 'stakeholder', 'Shela Dunes Guesthouse', { ownerParticipantId: 'p-rukia', sourceEntryId: 'e-baraka' })],
+  };
+  for (const [who, reader] of Object.entries({ Amina: AMINA, Baraka: BARAKA, Juma: JUMA })) {
+    it(`as ${who}, the keeper is the item's owner, never the speaker of its line`, async () => {
+      const board = await boardAs(PROJECT, reader[0], reader[1]);
+      const row = (board.workRecords as any[]).flatMap((s) => s.rows ?? []).find((r: any) => r.id === 'w-s');
+      expect(row).toBeTruthy();
+      expect(row.keptBy).toBe('Rukia Mwangi');
+      expect(board.project.stakeholders.map((s: any) => s.says)).toEqual(['Rukia Mwangi keeps in touch with them. What they need is still to be learned.']);
+    });
+  }
 });

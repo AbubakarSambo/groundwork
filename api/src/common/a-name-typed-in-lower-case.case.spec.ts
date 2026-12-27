@@ -9,6 +9,11 @@ describe('a name typed in lower case', () => {
     expect(aNameTypedInLowerCase('ronan McDonald')).toBe('Ronan McDonald');
     expect(aNameTypedInLowerCase('Amina Otieno')).toBe('Amina Otieno');
   });
+  /* D-352W, day 02 retest 9: Baraka typed "Pieter van Wyk" and every page read "Pieter Van Wyk". */
+  it('a name that starts with a capital is kept exactly as typed', () => {
+    expect(aNameTypedInLowerCase('Pieter van Wyk')).toBe('Pieter van Wyk');
+    expect(aNameTypedInLowerCase('Ludwig van der Berg')).toBe('Ludwig van der Berg');
+  });
 });
 
 describe('the person corrects their own name when they join', () => {

@@ -48,7 +48,7 @@ describe('a live invitation', () => {
     expect(p.leadFirstName).toBe('Wairimu');
     expect(p.endsAt).toBe('2026-09-30T00:00:00.000Z');
     /* Changed 3 November 2026 (Hafsah): the hour it opens and its name, from what setup holds. */
-    expect(p.schedule).toBe('About ten minutes every weekday, Monday to Friday, from 8am, for Sales team, Q3.' /* S18, 7 November: the one cadence wording */);
+    expect(p.schedule).toBe('It asks about Sales team, Q3 every weekday, Monday to Friday, from 8am, and takes about ten minutes.' /* S18, 7 November: the one cadence wording */);
     expect(p.expired).toBeUndefined();
   });
 });
@@ -110,19 +110,19 @@ describe('"Send me a fresh link"', () => {
    does ("every weekday, Monday to Friday", "every Monday"), and a daily check-in with no days saved runs on weekdays, as it is scheduled. */
 describe('how often it asks, in words', () => {
   it.each([
-    [{ cadence: 'DAILY', workingDays: [1, 2, 3, 4, 5] }, 'About ten minutes every weekday, Monday to Friday, from 8am.'],
-    [{ cadence: 'DAILY', workingDays: [] }, 'About ten minutes every weekday, Monday to Friday, from 8am.'],
-    [{ cadence: 'DAILY', workingDays: [0, 1, 2, 3, 4, 5, 6] }, 'About ten minutes every day, from 8am.'],
-    [{ cadence: 'DAILY', workingDays: [1, 3, 5] }, 'About ten minutes every Monday, Wednesday and Friday, from 8am.'],
-    [{ cadence: 'WEEKLY', cadenceAnchorDay: 1 }, 'About ten minutes every Monday, from 8am.'],
-    [{ cadence: 'WEEKLY' }, 'About ten minutes every week, from 8am.'],
-    [{ cadence: 'FORTNIGHTLY' }, 'About ten minutes every two weeks, from 8am.'],
-    [{ cadence: 'MONTHLY' }, 'About ten minutes once a month, from 8am.'],
-    [{ cadence: 'SEQUENTIAL', leadFirstName: 'Wairimu' }, 'About ten minutes each time Wairimu checks in.'],
-    [{ cadence: 'ONE_TIME' }, 'One check-in, of about ten minutes.'],
-    [{ cadence: 'DAILY', workingDays: [1, 2, 3, 4, 5], label: 'Deal progress' }, 'About ten minutes every weekday, Monday to Friday, from 8am, for Deal progress.'],
-    [{ cadence: 'WEEKLY', cadenceAnchorDay: 1, label: 'Deal progress' }, 'About ten minutes every Monday, from 8am, for Deal progress.' /* Changed 20 November 2026 (channel test W27, Hafsah: sessions open at 8 where the team is): every rhythm now opens at 8, not only daily. */],
-    [{ cadence: 'ONE_TIME', label: 'Deal progress' }, 'One check-in, of about ten minutes, for Deal progress.'],
+    [{ cadence: 'DAILY', workingDays: [1, 2, 3, 4, 5] }, 'It asks every weekday, Monday to Friday, from 8am, and takes about ten minutes.'],
+    [{ cadence: 'DAILY', workingDays: [] }, 'It asks every weekday, Monday to Friday, from 8am, and takes about ten minutes.'],
+    [{ cadence: 'DAILY', workingDays: [0, 1, 2, 3, 4, 5, 6] }, 'It asks every day, from 8am, and takes about ten minutes.'],
+    [{ cadence: 'DAILY', workingDays: [1, 3, 5] }, 'It asks every Monday, Wednesday and Friday, from 8am, and takes about ten minutes.'],
+    [{ cadence: 'WEEKLY', cadenceAnchorDay: 1 }, 'It asks every Monday, from 8am, and takes about ten minutes.'],
+    [{ cadence: 'WEEKLY' }, 'It asks every week, from 8am, and takes about ten minutes.'],
+    [{ cadence: 'FORTNIGHTLY' }, 'It asks every two weeks, from 8am, and takes about ten minutes.'],
+    [{ cadence: 'MONTHLY' }, 'It asks once a month, from 8am, and takes about ten minutes.'],
+    [{ cadence: 'SEQUENTIAL', leadFirstName: 'Wairimu' }, 'It asks each time Wairimu checks in, and takes about ten minutes.'],
+    [{ cadence: 'ONE_TIME' }, 'It asks once, and takes about ten minutes.'],
+    [{ cadence: 'DAILY', workingDays: [1, 2, 3, 4, 5], label: 'Deal progress' }, 'It asks about Deal progress every weekday, Monday to Friday, from 8am, and takes about ten minutes.'],
+    [{ cadence: 'WEEKLY', cadenceAnchorDay: 1, label: 'Deal progress' }, 'It asks about Deal progress every Monday, from 8am, and takes about ten minutes.' /* Changed 20 November 2026 (channel test W27, Hafsah: sessions open at 8 where the team is): every rhythm now opens at 8, not only daily. */],
+    [{ cadence: 'ONE_TIME', label: 'Deal progress' }, 'It asks about Deal progress once, and takes about ten minutes.'],
   ])('%j reads "%s"', (g, sentence) => {
     expect(whenItAsks(g as any)).toBe(sentence);
   });

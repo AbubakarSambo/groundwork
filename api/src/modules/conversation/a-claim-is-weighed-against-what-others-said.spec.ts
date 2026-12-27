@@ -35,7 +35,9 @@ function leratosRead(answer: any) {
       update: jest.fn(async () => ({})),
     },
     ground: { findUnique: jest.fn(async () => ({ whoSeesTargets: null })) },
-    recordEntry: { findMany: jest.fn(async () => THE_RECORD) },
+    /* As the database answers: a line the query leaves out (theLinesThisReaderMayRead, in the query itself) is not there. */
+    recordEntry: { findMany: jest.fn(async ({ where }: any) => THE_RECORD.filter((l: any) => (typeof where?.participantId === 'string' ? l.participantId === where.participantId : l.participantId !== where?.participantId?.not) && !(where?.NOT ?? []).some((n: any) =>
+      (n.standing && l.standing === n.standing.equals) || (n.aboutParticipantId && l.aboutParticipantId) || (n.type && l.type === n.type)))) },
     groundObjective: { findMany: jest.fn(async () => []) },
     groundParticipant: { findMany: jest.fn(async () => []) },
     groundDocument: { findMany: jest.fn(async () => []) },
@@ -73,9 +75,11 @@ describe('the line that says otherwise is put on her claim from the record', () 
     expect(assessment.claims[0].otherLine).toEqual({ who: 'Imani Otieno', on: '2026-11-11', words: 'Kisumu report next week, I am waiting for the count file from Lerato.', saidWordForWord: true });
   });
 
-  it('what the line says, as the model wrote it in the third person, goes with it', async () => {
+  /* Changed 26 December (fix round 29, CB): the model's sentence about the line was kept beside a line typed word for word too, and the
+     one-item check read that sentence instead of the line. It is kept now only where the line's own words cannot be said as theirs. */
+  it('what the line says, as the model wrote it in the third person, goes with it only where the line is not their words as typed', async () => {
     const { assessment } = await leratosRead(theClaim({ theRecord: 'says otherwise', otherLine: 'o2', otherLineSays: 'the count file has not arrived from Lerato yet' }));
-    expect(assessment.claims[0].otherLine).toEqual({ who: 'Imani Otieno', on: '2026-11-11', words: 'Kisumu report next week, I am waiting for the count file from Lerato.', saidWordForWord: true, says: 'the count file has not arrived from Lerato yet' });
+    expect(assessment.claims[0].otherLine).toEqual({ who: 'Imani Otieno', on: '2026-11-11', words: 'Kisumu report next week, I am waiting for the count file from Lerato.', saidWordForWord: true });
   });
 
   it('a mark that names no line on the record is not kept', async () => {

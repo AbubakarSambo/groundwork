@@ -1,7 +1,8 @@
 import { aWorldForMail } from './a-world-for-mail-to-the-assistant';
 import { AN_OUTSIDE_EMAIL_FOR_THE_LEAD_PROMPT } from '../conversation/a-files-own-reply';
 import { createHash } from 'crypto';
-import { THE_RISK_WRITER_PROMPT, theRiskKeptOn, theRisksAsThisReaderReadsThem } from '../board/the-risk-writer';
+import { THE_RISK_WRITER_PROMPT, afterTheRecordChanged, theRiskKeptOn, theRisksAsThisReaderReadsThem } from '../board/the-risk-writer';
+import { theRecordChangedIsToldBy } from '../account/the-record-changed';
 
 /**
  * AN EMAIL FROM OUTSIDE TELLS THE LEAD WHAT IN IT MATTERS (Msingi round 2, M5; fix-plan-round-3, D1 and groups 3 and 11).
@@ -48,7 +49,7 @@ function theModel(atStake = true, kisumuToo = false) {
     }
     if (system === THE_RISK_WRITER_PROMPT) {
       /* A risk only from what it was handed: the email, as something just heard in the check-in, against the item on record. */
-      if (!/JUST SAID IN A CHECK-IN[\s\S]*KES 1,180,000/.test(content) || !content.includes('[w-mombasa]')) return withKisumu({ risks: [] });
+      if (!/JUST SAID IN A CHECK-IN[\s\S]*KES 1,180,000/.test(content) || !content.includes('"id":"w-mombasa"')) return withKisumu({ risks: [] });
       return withKisumu(content.includes('KES 155,000')
         ? { risks: [{ item: 'w-mombasa', says_to_the_lead: 'StockPro renews on 1 December for a year at KES 1,180,000 while the Mombasa depot is still on it. A one-off 30-day extension at KES 155,000 covers Mombasa to its 4 December cutover, if you ask Sokoware in writing by 30 November.', says_to_the_team: 'StockPro renews on 1 December for a year at KES 1,180,000 while the Mombasa depot is still on it. A one-off 30-day extension at KES 155,000 covers Mombasa to its 4 December cutover, if the lead asks Sokoware in writing by 30 November.', latest_useful_date: '2026-11-30', cost: { amount: 1180000, currency: 'KES', per: 'once' }, rests_on: 'record', who_acts: 'lead', from_what_was_just_said: true }] }
         : { risks: [{ item: 'w-mombasa', says_to_the_lead: 'StockPro renews for all depots on 1 December for a year at KES 1,180,000 unless written notice reaches Sokoware by 5 pm on Friday 20 November.', says_to_the_team: 'StockPro renews for all depots on 1 December for a year at KES 1,180,000 unless written notice reaches Sokoware by 5 pm on Friday 20 November.', latest_useful_date: '2026-11-20', rests_on: 'record', who_acts: 'lead', from_what_was_just_said: true }] });
@@ -58,7 +59,7 @@ function theModel(atStake = true, kisumuToo = false) {
 }
 
 function msingi(opts: { atStake?: boolean; items?: boolean; model?: boolean; kisumuOnTheBoard?: boolean; mombasa?: boolean } = {}) {
-  return aWorldForMail({
+  const w = aWorldForMail({
     org: MSINGI,
     users: [
       { id: 'u-baraka', organizationId: MSINGI.id, email: 'baraka@msingi.test', firstName: 'Baraka', role: 'ADMIN', deletedAt: null, isEmailVerified: true },
@@ -81,6 +82,9 @@ function msingi(opts: { atStake?: boolean; items?: boolean; model?: boolean; kis
     ],
     model: opts.model === false ? undefined : theModel(opts.atStake ?? true, opts.kisumuOnTheBoard ?? false),
   });
+  /* The risk writer follows the record-changed event (24 December), as the reports listener wires it. */
+  theRecordChangedIsToldBy({ emitAsync: async (_e: string, p: any) => [await afterTheRecordChanged({ prisma: w.prisma, anthropic: (w.service as any).anthropic }, p.groundId, p.heard, !!p.everything)] });
+  return w;
 }
 
 const theNoteTo = (w: ReturnType<typeof msingi>, address: string) => w.sent.filter((x) => x.to === address);
@@ -104,7 +108,7 @@ describe('Sokoware confirms the StockPro renewal, on 23 November', () => {
       WHAT_IT_MEANS_NOW,
       'I have kept it with your check-in “Stock system”, and I read it as from someone at Sokoware.',
       'I have put it on your board as something that needs you. The latest useful day to act is Monday 30 November.',
-      'If this person should be on your team, add them on People, and their next email will be theirs.',
+      'Tell me if this person works with you. I will add them, so their next email is theirs, and I will ask them for their updates in a check-in.',
     ].join('\n'));
     expect(toBaraka.text).toContain('KES 1,180,000');
     expect(toBaraka.text).toContain('20 November');
@@ -131,10 +135,10 @@ describe('Sokoware confirms the StockPro renewal, on 23 November', () => {
     expect(writer.content).toContain('An email from someone at Sokoware, kept for the lead.');
     expect(writer.content).toContain('KES 155,000');
     const risk = theRiskKeptOn(w.items.find((i) => i.id === 'w-mombasa')!.fields)!;
-    console.log(`THE RISK ON THE BOARD\n${risk.says.toTheLead} (latest useful day ${risk.actBy})`);
+    console.log(`THE RISK ON THE BOARD\n${JSON.stringify(risk.says.toTheLead)} (latest useful day ${risk.actBy})`);
     expect(risk).toMatchObject({ actBy: '2026-11-30', actsParticipantId: null });
-    expect(risk.says.toTheLead).toContain('KES 1,180,000');
-    expect(risk.says.toTheLead).toContain('KES 155,000');
+    expect(JSON.stringify(risk.says.toTheLead)).toContain('KES 1,180,000');
+    expect(JSON.stringify(risk.says.toTheLead)).toContain('KES 155,000');
   });
 
   it('Sokoware is thanked and told nothing from the record; Wanjiku, who runs the other check-in, is told nothing', async () => {
@@ -142,7 +146,7 @@ describe('Sokoware confirms the StockPro renewal, on 23 November', () => {
     await w.mail(FROM, CONFIRMED);
     const [toSokoware] = theNoteTo(w, 'wanjiru@sokoware.test');
     console.log(`WHAT SOKOWARE READS\n${toSokoware.text}`);
-    expect(toSokoware.text).toBe('Hello,\n\nThank you for writing. Your message has reached Msingi Foods, and I have passed it on.');
+    expect(toSokoware.text).toBe('Hello,\n\nThank you for writing. Your message has reached Msingi Foods, and I have passed it on to the person it is for.');
     expect(toSokoware.text).not.toMatch(/Baraka|Stock system|board|KES|November/);
     expect(theNoteTo(w, 'wanjiku@msingi.test')).toEqual([]);
   });
@@ -194,10 +198,10 @@ describe('what the note says only when it is true', () => {
     expect(toBaraka.text).not.toContain('board');
   });
 
-  it('nothing at stake: the risk writer is not asked, and the note says nothing about the board', async () => {
+  it('nothing at stake: the risk writer reads it once, as it reads every arrival, and the note says nothing about the board', async () => {
     const w = msingi({ atStake: false });
     await w.mail(FROM, CONFIRMED);
-    expect(w.asked.some((a) => a.system === THE_RISK_WRITER_PROMPT)).toBe(false);
+    expect(w.asked.filter((a) => a.system === THE_RISK_WRITER_PROMPT)).toHaveLength(1);
     const [toBaraka] = theNoteTo(w, 'baraka@msingi.test');
     expect(toBaraka.text).toContain(WHAT_IT_MEANS_NOW);
     expect(toBaraka.text).not.toContain('board');

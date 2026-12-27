@@ -25,7 +25,9 @@ function world(theDifference?: (r: any) => Promise<string | null>) {
     report: { findMany: jest.fn(async () => [{ groundId: 'g1', releasedAt: WENT_OUT, releasedSessions: [1, 2], ground: { label: 'Sales team, Q4', scenario: 'ALIGNMENT', organizationId: 'org1', initiatorId: 'u-w', initiator: { email: 'wairimu@x.test', firstName: 'Wairimu', deletedAt: null, isActive: true } } }]) },
     checkIn: { findFirst: jest.fn(async () => null) },
     groundCommitment: { count: jest.fn(async ({ where }: any) => (where.status === 'DONE' ? 2 : 4)) },
-    groundDependency: { count: jest.fn(async ({ where }: any) => (where.status === 'CLEARED' ? 1 : 3)) },
+    /* Changed 23 December 2026 (one-source plan, step 1): a wait has ended when it was cleared or its item was said to be done, read by the one
+       owner (theWaitsEndedBetween), which reads the rows and their days rather than counting rows marked cleared. */
+    groundDependency: { count: jest.fn(async () => 3), findMany: jest.fn(async () => Array.from({ length: 1 }, () => ({ status: 'CLEARED', clearedAt: new Date(WENT_OUT.getTime() + 60_000) }))) },
   };
   const email = { sendTheReportFollowUp: jest.fn(async (to: string, subject: string, lines: string[]) => { sent.push({ to, subject, lines }); return 'sent'; }) };
   const wrapped = theDifference ? async (r: any) => { asked.push(r); return theDifference(r); } : undefined;

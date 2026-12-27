@@ -7,10 +7,10 @@ describe('the still-open line after an Ask answer', () => {
   const current = { id: 'c1', label: 'Ward handover, weekly', status: 'NOT_STARTED' };
 
   it('is not added when the answer already names the check-in', async () => {
-    expect(await svc.sayOnceADayThatItIsStillOpen(current, 'o1', '+254700000001', 'Your check-in for Ward handover, weekly is open now.')).toBe('');
+    expect(await svc.sayOnceADayThatItIsStillOpen(current, 'o1', '+254700000001', null, 'Your check-in for Ward handover, weekly is open now.')).toBe('');
   });
 
   it('is still added, once a day, after an answer about something else', async () => {
-    expect(await svc.sayOnceADayThatItIsStillOpen(current, 'o1', '+254700000002', 'Nobody in your team is off next week.')).toContain('Your check-in for Ward handover, weekly is still open.');
+    expect(await svc.sayOnceADayThatItIsStillOpen(current, 'o1', '+254700000002', null, 'Nobody in your team is off next week.')).toContain('Your check-in for Ward handover, weekly is still open.');
   });
 });

@@ -80,19 +80,19 @@ describe('the cadence nobody picked', () => {
     await saveTheGround()
     // THE REGRESSION: this read as a settled choice with nothing to indicate
     // otherwise.
-    await waitFor(() => expect(screen.getByText(/Not set yet/i)).toBeTruthy())
-    expect(screen.getByText(/run every 2 weeks unless you pick/i)).toBeTruthy()
+    await waitFor(() => expect(screen.getByText(/unless you pick another/i)).toBeTruthy())
+    expect(screen.getByText(/use every 2 weeks unless you pick/i)).toBeTruthy()
   })
 
   it('stops saying so once the person picks one', async () => {
     seedSaved()
     renderPage()
     await saveTheGround()
-    await waitFor(() => expect(screen.getByText(/Not set yet/i)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/unless you pick another/i)).toBeTruthy())
 
     fireEvent.click(screen.getByRole('radio', { name: /^Every week$/i }))
 
-    await waitFor(() => expect(screen.queryByText(/Not set yet/i)).toBeNull())
+    await waitFor(() => expect(screen.queryByText(/unless you pick another/i)).toBeNull())
   })
 
   it('still offers every rhythm, including the default one', async () => {

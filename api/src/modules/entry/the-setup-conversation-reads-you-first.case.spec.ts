@@ -77,7 +77,10 @@ describe('the first question fits the situation, and the context tab exists', ()
   it('and on every turn until a situation is known, never once one is', () => {
     expect(SRC).not.toMatch(/const firstTurn =/);
     /* And while the kind of work is not read yet, with the situation already read kept (22 November 2026, the kind's one reading). */
-    expect(SRC).toMatch(/const reading = \(!scenarioInput \|\| !soFar\?\.kindOfWork\) && theirWords\.trim\(\)\.length > 12/);
+    /* Changed for D-076 (20-day run): the same reading, run beside the reply when only the kind is still to read, so it is started here
+       and the reply waits for it only while the situation is not known. */
+    expect(SRC).toMatch(/const readingInFlight = \(!scenarioInput \|\| !soFar\?\.kindOfWork\) && theirWords\.trim\(\)\.length > 12/);
+    expect(SRC).toMatch(/const reading = scenarioInput \? null : await readingInFlight/);
     expect(SRC).toMatch(/const scenarioForTheQuestion = scenarioInput \? scenarioInput : reading\?\.scenario/);
   });
 

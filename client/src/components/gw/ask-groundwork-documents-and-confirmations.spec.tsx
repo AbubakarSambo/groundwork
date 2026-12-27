@@ -89,6 +89,25 @@ describe('a proposal', () => {
     expect(screen.queryByRole('button', { name: 'No' })).toBeNull()
   })
 
+  /* Recording 18, F4.F1.4: Abubakar typed "Yes.", the change was made and said, and Yes and No stayed live above it. */
+  it('loses its buttons once a later reply answers it, a yes typed in the box included', async () => {
+    vi.mocked(askApi.ask)
+      .mockResolvedValueOnce({ lane: 'add_context', composedBy: 'rules', blocks: [{ type: 'proposal', proposalId: 'pr-lead', summary: 'I will make Fatima Bello the person who runs it. Shall I do this?' }] })
+      .mockResolvedValueOnce({ lane: 'add_context', composedBy: 'rules', blocks: [{ type: 'text', body: 'Fatima Bello now runs it and has been told so.' }] })
+    panel()
+    await askIsReady()
+    const input = screen.getByPlaceholderText(/^Ask (a question|about this check-in)$/)
+    fireEvent.change(input, { target: { value: 'Make Fatima Bello the lead.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await screen.findByText(/Shall I do this\?/)
+    expect(screen.getAllByRole('button', { name: 'Yes' })).toHaveLength(1)
+    fireEvent.change(input, { target: { value: 'Yes.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await screen.findByText('Fatima Bello now runs it and has been told so.')
+    expect(screen.queryByRole('button', { name: 'Yes' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'No' })).toBeNull()
+  })
+
   it('loses its buttons once a newer proposal arrives, and only the newest can be answered', async () => {
     vi.mocked(askApi.ask)
       .mockResolvedValueOnce({

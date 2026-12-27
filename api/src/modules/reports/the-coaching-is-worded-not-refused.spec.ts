@@ -143,7 +143,7 @@ describe('R9-1: the worded coaching note, as each reader is sent it', () => {
 
     expect(refused).toEqual([]);
     for (const userId of ['u-rukia', 'u-amani', 'u-baraka']) {
-      expect(noteOf(userId)?.whyItMatters).toBe('This is check-in 1 of this work. Nothing repeats yet, which is normal this early. What makes the later check-ins worth anything is whether what you say can be checked, with something you can point at.');
+      expect(noteOf(userId)?.whyItMatters).toBe('This is check-in 1 of 12 of this work. Nothing repeats yet, which is normal this early. What makes the later check-ins worth anything is whether what you say can be checked, with something you can point at.');
     }
     expect(noteOf('u-juma')).toBeUndefined();
   });

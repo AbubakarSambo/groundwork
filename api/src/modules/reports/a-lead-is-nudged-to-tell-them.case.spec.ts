@@ -1,5 +1,8 @@
+import { theWaitsAsTheAccountReadsThem } from '../account/the-account';
 import { GroundScenario, GroundMode, PartyType } from '@prisma/client';
 import { forTheLeadFrom, type Reader } from './what-today-reads-from-the-record';
+/* Today reads each target through where-each-thing-stands-now.ts once, in its loader (one-source audit R3, 20 December), so the record
+   handed to it carries its targets as `theTargets`. */
 
 /**
  * DECISION 56, ITEM 1: the lead's Today list nudges them to tell the person about a goal they wrote
@@ -37,7 +40,7 @@ describe('the lead is nudged to tell them (decision 56)', () => {
          week" once a week had passed in real time (1 October 2026). */
       authoredBy: 'lead', awareness: 'NOT_TOLD', createdAt: new Date(Date.now() - 2 * 24 * 3600 * 1000),
     });
-    const out = await forTheLeadFrom(prisma, 'g1', { ground, participants: ground.participants, checkIns: [], nameOf: (pid: string) => (pid === 'p-tobi' ? 'Tobi' : 'Wanjiru') } as any, reader);
+    const out = await forTheLeadFrom(prisma, 'g1', { waits: theWaitsAsTheAccountReadsThem((ground as any).dependencies ?? []), ground, theTargets: (ground as any).objectives ?? [], participants: ground.participants, checkIns: [], nameOf: (pid: string) => (pid === 'p-tobi' ? 'Tobi' : 'Wanjiru') } as any, reader);
     const item = out!.find((x) => x.id === 'not-told-o-not-told');
     expect(item).toBeTruthy();
     expect(item!.decide).toBe('Tell Tobi about the goal you set for the scheduling and the stock counts.');
@@ -51,7 +54,7 @@ describe('the lead is nudged to tell them (decision 56)', () => {
       id: 'o-week', participantId: 'p-tobi', text: 'Take over the scheduling.',
       authoredBy: 'lead', awareness: 'NOT_TOLD', createdAt: new Date('2026-09-01'),
     });
-    const out = await forTheLeadFrom(prisma, 'g1', { ground, participants: ground.participants, checkIns: [], nameOf: (pid: string) => (pid === 'p-tobi' ? 'Tobi' : 'Wanjiru') } as any, reader);
+    const out = await forTheLeadFrom(prisma, 'g1', { waits: theWaitsAsTheAccountReadsThem((ground as any).dependencies ?? []), ground, theTargets: (ground as any).objectives ?? [], participants: ground.participants, checkIns: [], nameOf: (pid: string) => (pid === 'p-tobi' ? 'Tobi' : 'Wanjiru') } as any, reader);
     const item = out!.find((x) => x.id === 'not-told-o-week');
     expect(item!.why).toBe(
       'You have not told Tobi yet. It has been a week, so Tobi has now been told that a goal exists, without any number. Talk it through with Tobi yourself.',
@@ -65,7 +68,7 @@ describe('the lead is nudged to tell them (decision 56)', () => {
       id: 'o-self', participantId: 'p-tobi', text: 'My own goal.',
       authoredBy: 'self', awareness: 'NOT_TOLD', createdAt: new Date('2026-09-01'),
     });
-    const out = await forTheLeadFrom(prisma, 'g1', { ground, participants: ground.participants, checkIns: [], nameOf: (pid: string) => (pid === 'p-tobi' ? 'Tobi' : 'Wanjiru') } as any, reader);
+    const out = await forTheLeadFrom(prisma, 'g1', { waits: theWaitsAsTheAccountReadsThem((ground as any).dependencies ?? []), ground, theTargets: (ground as any).objectives ?? [], participants: ground.participants, checkIns: [], nameOf: (pid: string) => (pid === 'p-tobi' ? 'Tobi' : 'Wanjiru') } as any, reader);
     expect(out!.some((x) => x.id === 'not-told-o-self')).toBe(false);
   });
 
@@ -74,7 +77,7 @@ describe('the lead is nudged to tell them (decision 56)', () => {
       id: 'o-told', participantId: 'p-tobi', text: 'Lead the client conversations fully.',
       authoredBy: 'lead', awareness: 'TOLD', createdAt: new Date('2026-09-01'),
     });
-    const out = await forTheLeadFrom(prisma, 'g1', { ground, participants: ground.participants, checkIns: [], nameOf: (pid: string) => (pid === 'p-tobi' ? 'Tobi' : 'Wanjiru') } as any, reader);
+    const out = await forTheLeadFrom(prisma, 'g1', { waits: theWaitsAsTheAccountReadsThem((ground as any).dependencies ?? []), ground, theTargets: (ground as any).objectives ?? [], participants: ground.participants, checkIns: [], nameOf: (pid: string) => (pid === 'p-tobi' ? 'Tobi' : 'Wanjiru') } as any, reader);
     expect(out!.some((x) => x.id === 'not-told-o-told')).toBe(false);
   });
 
@@ -84,7 +87,7 @@ describe('the lead is nudged to tell them (decision 56)', () => {
       authoredBy: 'lead', awareness: 'NOT_TOLD', createdAt: new Date('2026-09-25'),
     });
     const asTobi: Reader = { userId: 'u-tobi', isAdmin: false };
-    const out = await forTheLeadFrom(prisma, 'g1', { ground, participants: ground.participants, checkIns: [], nameOf: (pid: string) => (pid === 'p-tobi' ? 'Tobi' : 'Wanjiru') } as any, asTobi);
+    const out = await forTheLeadFrom(prisma, 'g1', { waits: theWaitsAsTheAccountReadsThem((ground as any).dependencies ?? []), ground, theTargets: (ground as any).objectives ?? [], participants: ground.participants, checkIns: [], nameOf: (pid: string) => (pid === 'p-tobi' ? 'Tobi' : 'Wanjiru') } as any, asTobi);
     expect(out).toBeNull();
   });
 });
@@ -97,7 +100,7 @@ describe('the lead is nudged to tell them (decision 56)', () => {
 describe('only a goal the lead set is "a goal you set"', () => {
   const nudgesFor = async (kind: string | null) => {
     const ground = groundWith({ id: 'o-1', participantId: 'p-tobi', text: 'Provide samples to Mercy', authoredBy: 'lead', awareness: 'NOT_TOLD', kind, createdAt: new Date(Date.now() - 86_400_000) });
-    const out = await forTheLeadFrom(prisma, 'g1', { ground, participants: ground.participants, checkIns: [], nameOf: (pid: string) => (pid === 'p-tobi' ? 'Tobi' : 'Wanjiru') } as any, reader);
+    const out = await forTheLeadFrom(prisma, 'g1', { waits: theWaitsAsTheAccountReadsThem((ground as any).dependencies ?? []), ground, theTargets: (ground as any).objectives ?? [], participants: ground.participants, checkIns: [], nameOf: (pid: string) => (pid === 'p-tobi' ? 'Tobi' : 'Wanjiru') } as any, reader);
     return (out ?? []).filter((x) => x.id === 'not-told-o-1');
   };
   it('a promise or a to-do is never nudged as a goal', async () => {

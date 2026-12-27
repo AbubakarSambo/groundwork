@@ -85,7 +85,7 @@ function world(org: any, trial: any = { on: true, teamsUnder: 20, months: 1, onS
   };
   const emails: any[] = [];
   const email: any = { sendBillingChangeNotification: jest.fn(async (...a: any[]) => { emails.push(a); }) };
-  const addOn = new WhatsAppAddOnService(prisma, new PricingService(prisma, stripe), stripe, email);
+  const addOn = new WhatsAppAddOnService(prisma, new PricingService(prisma, stripe), email);
   return { row, addOn, stripeCalls, emails };
 }
 
@@ -98,9 +98,10 @@ describe('an existing client with no cover', () => {
     expect(row.freeTrialStartedAt).toBeInstanceOf(Date);
     expect(row.freePlan).toBe('SMALL_TEAM');
     const s = await addOn.standing('org-existing', NOW);
-    expect(s).toMatchObject({ switchOn: true, inAFreeRun: true, charged: false, heldBecause: null });
+    /* Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per person and the 20-person cap are gone. */
+    expect(s).toMatchObject({ plan: 'SMALL_TEAM', sending: true, heldBecause: null });
     expect(s).not.toHaveProperty('onTheFreePlan');
-    await addOn.syncEveryLine(NOW);
+    expect((addOn as any).syncEveryLine).toBeUndefined();
     expect(stripeCalls).toEqual([]);
     expect(emails).toEqual([]);
   });
@@ -110,30 +111,32 @@ describe('an existing client in a free run Groundwork gave it', () => {
   it('keeps WhatsApp and is charged nothing during the run, and after it is given the free trial, once', async () => {
     const during = world(ON_THE_HOUSE);
     expect(await during.addOn.mayWeSend('org-existing', NOW)).toEqual({ send: true });
-    expect((await during.addOn.standing('org-existing', NOW)).charged).toBe(false);
+    /* Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per person and the 20-person cap are gone. */
+    expect((await during.addOn.standing('org-existing', NOW)).sending).toBe(true);
     const after = world(ON_THE_HOUSE_ENDED);
-    expect(await after.addOn.standing('org-existing', NOW)).toMatchObject({ inAFreeRun: true, sending: true, charged: false });
-    await after.addOn.syncEveryLine(NOW);
+    expect(await after.addOn.standing('org-existing', NOW)).toMatchObject({ sending: true, heldBecause: null });
     expect(after.stripeCalls).toEqual([]);
   });
 });
 
 describe('an existing client that pays: why the switch is a release step after a check, never a blind migration', () => {
-  it('without the add-on, its WhatsApp messages are held from the first message after the switch', async () => {
+  /* Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per person and the 20-person cap are gone. */
+  it('without the add-on, its WhatsApp messages still go after the switch', async () => {
     const { addOn } = world(PAYING);
-    const said = await addOn.mayWeSend('org-existing', NOW);
-    expect(said).toMatchObject({ send: false, why: 'not turned on' });
+    expect(await addOn.mayWeSend('org-existing', NOW)).toEqual({ send: true });
     /* While the switch is off, the same organisation sends as today. */
     const off = world(PAYING, { on: false, teamsUnder: 20, months: 1 });
     expect(await off.addOn.mayWeSend('org-existing', NOW)).toEqual({ send: true });
   });
 
-  it('with the add-on already on, the nightly sweep adds a charged line to its Stripe subscription', async () => {
+  /* Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per person and the 20-person cap are gone. */
+  it('with the old add-on flag on, nothing is added to its Stripe subscription, switch on or off', async () => {
     const { addOn, stripeCalls } = world({ ...PAYING, whatsappAddOnOn: true });
-    await addOn.syncEveryLine(NOW);
-    expect(stripeCalls.map((c) => c[0])).toContain('items.create');
+    expect(await addOn.mayWeSend('org-existing', NOW)).toEqual({ send: true });
+    expect((addOn as any).syncEveryLine).toBeUndefined();
+    expect(stripeCalls).toEqual([]);
     const off = world({ ...PAYING, whatsappAddOnOn: true }, { on: false, teamsUnder: 20, months: 1 });
-    await off.addOn.syncEveryLine(NOW);
+    expect(await off.addOn.mayWeSend('org-existing', NOW)).toEqual({ send: true });
     expect(off.stripeCalls).toEqual([]);
   });
 });

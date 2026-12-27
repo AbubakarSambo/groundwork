@@ -210,7 +210,7 @@ describe('Your work', () => {
 describe('a lead who only manages', () => {
   it('reads what she does, never a session count of her own', async () => {
     mount({ myParticipant: { id: 'p1', managingOnly: true, objective: { all: [] } }, totalSessions: 4, completedCount: 0 })
-    expect(await screen.findByText('You check in when you choose. Use Check in yourself any time.')).toBeTruthy()
+    expect(await screen.findByText('You run this check-in and answer nothing.')).toBeTruthy()
     expect(screen.queryByText('0 of 4')).toBeNull()
     expect(screen.queryByText('check-ins so far')).toBeNull()
     expect(screen.queryByText('This appears once you finish your first check-in.')).toBeNull()

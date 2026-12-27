@@ -120,3 +120,6 @@ describe('who-reads-a-review-with-release-7-on', () => {
 describe('your-requests-link-needs-one-answer', () => {
   require('./your-requests-link-needs-one-answer.case.spec');
 });
+describe('the-stock-list-as-each-reader-reads-it', () => {
+  require('./the-stock-list-as-each-reader-reads-it.case.spec');
+});

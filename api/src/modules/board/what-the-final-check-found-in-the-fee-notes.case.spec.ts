@@ -16,7 +16,7 @@ async function theFeeNotesWithTheSlipFiled() {
   const rows: any[] = [];
   db.itemEvidence = {
     create: jest.fn(async ({ data }: any) => { const r = { id: `e${rows.length}`, createdAt: new Date('2026-10-12T07:03:31Z'), ...data }; rows.push(r); return { id: r.id, itemName: r.itemName }; }),
-    findMany: jest.fn(async ({ where }: any) => rows.filter((r) => r.countsAsProof && (!where?.workItemId?.in || where.workItemId.in.includes(r.workItemId)))),
+    findMany: jest.fn(async ({ where }: any) => rows.filter((r) => r.countsAs && (!where?.workItemId?.in || where.workItemId.in.includes(r.workItemId)))),
     findFirst: jest.fn(async () => null),
   };
   const doc = FC.fees.documents[0];
@@ -64,7 +64,7 @@ describe('Wanjiru’s Thursday morning', () => {
   it('never says "People said different things about this"', () => {
     const m = theMatterDirectMorning({
       groundId: 'g', label: 'Litigation team daily', board: { decisions: [{ source: 'divergence', owner: 'You', question: 'People in this check-in said different things about this.' }] },
-      people: [], hers: new Set(), waits: [], items: [], lastCheckIn: {}, firstOpened: {}, workingDays: null, now: THURSDAY_MORNING, zone: 'Africa/Nairobi',
+      people: [], hers: new Set(), account: { waits: [], items: [], people: [], asOf: THURSDAY_MORNING } as any, lastCheckIn: {}, firstOpened: {}, workingDays: null, now: THURSDAY_MORNING, zone: 'Africa/Nairobi',
     });
     expect(JSON.stringify(m)).not.toMatch(/different things about this/);
   });

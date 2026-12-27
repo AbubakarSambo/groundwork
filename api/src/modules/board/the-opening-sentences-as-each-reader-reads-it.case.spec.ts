@@ -26,13 +26,18 @@ describe('a government programme opens with where it stands', () => {
     expect(o.howKnown).toBe('2 people said this in their check-ins, and no figure comes from another system.');
     expect(JSON.stringify(o)).not.toMatch(/Hafsah|Name0|Name1/);
   });
+  /* D-03-R4-02 (retest 6): Moses was waiting on the second truck, the work going on meanwhile, and the opening said nobody had said what is in the way. */
+  it('counts a wait the work goes on around as something in the way', () => {
+    expect(build('a government programme', { ...board, blockers: [{ state: 'waiting' }] }, true).theOpening.says[2]).toBe('1 thing is in the way and not cleared yet.');
+  });
   it('is the same words for a reader who does not run it', () => {
     expect(build('a government programme', board, false).theOpening).toEqual(build('a government programme', board, true).theOpening);
   });
-  it('says plainly what nobody has said where the record is blank, and invents no figure', () => {
+  /* Changed 19 December 2026 (D-03-R4-02): with no aim on record the aim line is not written, rather than "Nobody has said yet what this is
+     aiming for" over a check-in its lead set up with a purpose. Every line comes from the record or is not written. */
+  it('writes no aim line where no aim is on record, and invents no figure', () => {
     const o = build('a government programme', {}, true, people(0, 0)).theOpening;
     expect(o.says).toEqual([
-      'Nobody has said yet what this is aiming for.',
       'No county is on record, and the visit log has sent no numbers yet, so visits cannot be set against the aim.',
       'Nobody has said yet what is in the way.',
     ]);
@@ -47,7 +52,7 @@ describe('an asset loans cohort opens with how many are repaying', () => {
     expect(o.says[0]).toBe('2 loans are being repaid and 1 is behind, out of 3 on record.');
     expect(o.says[1]).toBe('4 people are in this cohort and 2 of them have checked in.');
     expect(o.says[2]).toBe('Nobody has said yet what is in the way.');
-    expect(build('asset loans', {}, true).theOpening.says[0]).toBe('No loan is on record yet, so nobody can say who is repaying.');
+    expect(build('asset loans', {}, true).theOpening.says[0]).toBe('There are no loans here yet, so nobody can say who is repaying.');
   });
 });
 

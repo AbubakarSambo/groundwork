@@ -10,13 +10,13 @@ describe('a file sent on WhatsApp counts as attached', () => {
 
   it('says her files are attached and not linked yet, never that nothing is attached', () => {
     const row = whatItCanSay({ ...amina, filesAttached: 2 } as any).rows.find((r) => r.says === 'Which parts have a document behind them')!
-    expect(row.because).toBe('You have attached 2 files, but nothing you said is linked to one yet')
-    expect(row.because).not.toBe('Nothing attached yet')
+    expect(row.because).toBe('You have attached 2 files, but nothing you said is linked to one yet.')
+    expect(row.because).not.toBe('Nothing is attached yet.')
   })
 
   it('and still says nothing is attached when nothing is', () => {
     const row = whatItCanSay({ ...amina, filesAttached: 0 } as any).rows.find((r) => r.says === 'Which parts have a document behind them')!
-    expect(row.because).toBe('Nothing attached yet')
+    expect(row.because).toBe('Nothing is attached yet.')
   })
 
   it('YourWork hands the tile her own files from the same list the Context tab reads', async () => {

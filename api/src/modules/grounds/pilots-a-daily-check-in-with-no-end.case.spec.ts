@@ -36,6 +36,6 @@ describe('a daily check-in with no end said', () => {
     expect(src).toContain('const endsOn = noEnd ? null : theLastDayOf(ground as any);');
     /* The clock now comes from the one count (this-sessions-count.ts, 30 October 2026), told the check-in runs until it is ended, so it plans no last session. */
     expect(src).toContain('runsUntilEnded: noEnd,');
-    expect(theSessionAndItsCount({ participants: [{ id: 'p1', userId: 'u1', partyType: 'PARTICIPANT' }], checkIns: [{ participantId: 'p1', sessionNumber: 3, status: 'IN_PROGRESS' }], cadence: 'DAILY', timelineDays: 365, runsUntilEnded: true }).clock.says).not.toMatch(/of 365/);
+    expect(theSessionAndItsCount({ sent: null, participants: [{ id: 'p1', userId: 'u1', partyType: 'PARTICIPANT' }], checkIns: [{ participantId: 'p1', sessionNumber: 3, status: 'IN_PROGRESS' }], cadence: 'DAILY', timelineDays: 365, runsUntilEnded: true }).clock.says).not.toMatch(/of 365/);
   });
 });

@@ -34,6 +34,7 @@ function fakePrisma(users: Row[], plan: string | null) {
       const role = roleIn(u, c.memberships.some.organizationId);
       return !!role
         && (c.memberships.some.role?.not === undefined || role !== c.memberships.some.role.not)
+        && (typeof c.memberships.some.role !== 'string' || role === c.memberships.some.role)
         && (c.memberships.some.heldForASeat === undefined || !!u.held === c.memberships.some.heldForASeat);
     }
     if (c.memberships?.none) {
@@ -44,7 +45,8 @@ function fakePrisma(users: Row[], plan: string | null) {
   const matches = (u: Row, where: any) =>
     (where.isActive === undefined || u.isActive === where.isActive) &&
     (where.deletedAt === undefined || (where.deletedAt === null ? u.deletedAt === null : u.deletedAt !== null)) &&
-    (!where.OR || where.OR.some((c: any) => clause(u, c)));
+    (!where.OR || where.OR.some((c: any) => clause(u, c))) &&
+    (!where.memberships || clause(u, { memberships: where.memberships }));
 
   return {
     user: { count: async ({ where }: any) => users.filter((u) => matches(u, where)).length },
@@ -156,21 +158,31 @@ describe('the gate and the billing page count the same people', () => {
  * THE PEOPLE PAGE AND PLAN AND BILLING SAY THE SAME NUMBER (U.19), and it is the number the gate
  * refuses by. A seat is somebody with a Groundwork account who belongs to this organisation.
  *
- * U.4 re-review: this case said a guest from outside holds no seat. The prototype says otherwise, and
- * the prototype is the rule: "They take a seat; you have 73 free." (A4 people.txt), and "Every person
- * with a Groundwork account at Baridi Appliances. Guests with no account don't." (F2). So a guest with
- * an account holds one; only a guest held for a seat, added when there was none, does not yet.
+ * GUESTS FROM OTHER COMPANIES ARE FREE, UP TO FIVE FOR EACH PAID PERSON (Hafsah, 14 December 2026). This case
+ * used to say a guest with an account holds a seat, as the prototype said on 27 September; Hafsah's decision
+ * replaces that. Only guests past five for each of the organisation's own people take a seat.
  */
 describe('who holds a seat, read from the memberships', () => {
-  it('a guest with an account holds a seat, on either screen, as the prototype says', async () => {
+  it('a guest from another company is free, on either screen, while there are no more than five for each paid person', async () => {
     const svc = svcFor([
       { isActive: true, deletedAt: null, here: 'ADMIN' },
       { isActive: true, deletedAt: null, here: 'LEAD' },
       { isActive: true, deletedAt: null, here: 'MEMBER' },
       { isActive: true, deletedAt: null, here: 'GUEST', lookingAt: 'org2' },
     ], 'STARTER');
-    expect((await svc.getStatus('org1')).people.count).toBe(4);
-    expect(await svc.seatsLeft('org1')).toBe(1);
+    const status = await svc.getStatus('org1');
+    expect(status.people.count).toBe(3);
+    expect(status.people.guestsSay).toBe('Guests from other companies are free, up to 5 for each paid person.');
+    expect(await svc.seatsLeft('org1')).toBe(2);
+  });
+
+  it('guests past five for each paid person take seats: one paid person and seven guests are three seats', async () => {
+    const svc = svcFor([
+      { isActive: true, deletedAt: null, here: 'ADMIN' },
+      ...Array.from({ length: 7 }, () => ({ isActive: true, deletedAt: null, here: 'GUEST', lookingAt: 'org2' } as Row)),
+    ], 'STARTER');
+    expect((await svc.getStatus('org1')).people.count).toBe(3);
+    expect(await svc.seatsLeft('org1')).toBe(2);
   });
 
   it('a guest held for a seat does not hold one until it is freed and their invitation goes', async () => {
@@ -221,7 +233,10 @@ describe('there is one definition of a seat, not a copy per call site', () => {
      * Pinned by value on purpose. A seat predicate that can gain a key without a test failing is
      * how the two screens came apart the first time.
      */
-    expect(SEAT_WHERE).toEqual({ isActive: true, deletedAt: null, awaitingOrgApproval: false });
+     /* Updated 15 December 2026 (group C third review): somebody waiting for an admin is still never charged for, but by the one fact of
+        waiting, their place here held, which every seat count reads beside this predicate (memberships some heldForASeat false). The
+        account-wide flag is no longer read, so it is no longer a key here. */
+    expect(SEAT_WHERE).toEqual({ isActive: true, deletedAt: null });
   });
 
   it('no seat site counts users without going through it', () => {

@@ -36,7 +36,8 @@ describe('no guard\'s cut ever leaves a fragment to send', () => {
     const before = 'You said you would send the rota by Friday. Speak soon.';
     expect(afterTheCut(before, 'Speak soon.', { closing: true, mayRestore: false })).toBe('Thank you. Your check-in is saved.');
     expect(afterTheCut(before, 'Speak soon.', { closing: true, mayRestore: false })).toBe(A_CLOSE_THAT_CLAIMS_NOTHING);
-    expect(afterTheCut(before, 'Speak soon.', { closing: false, mayRestore: false })).toBe('Speak soon.');
+    /* Changed for R9-24: a fragment left by an untrue cut is no longer sent; nothing goes, and the turn is asked for once more. */
+    expect(afterTheCut(before, 'Speak soon.', { closing: false, mayRestore: false })).toBe('');
   });
 
   it('on the close, a text that was a fragment before the cut becomes the plain close too', () => {
@@ -62,7 +63,8 @@ describe('no guard\'s cut ever leaves a fragment to send', () => {
 
   it('every cut site in the reply path goes through the net', () => {
     const src = readFileSync(join(__dirname, 'conversation.service.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-    expect(src.match(/!aCutThatLeavesAFragment\(screened\.text, withoutIt\)/g)).toHaveLength(3);
+    /* Two since the 21 December demo run: the third-ask guard no longer cuts or writes the reply, the model judges it (a-question-asked-again-is-judged-by-the-model). */
+    expect(src.match(/!aCutThatLeavesAFragment\(screened\.text, withoutIt\)/g)).toHaveLength(2);
     expect(src).toMatch(/if \(trimmed && !aCutThatLeavesAFragment\(better\.text, trimmed\)\)/);
     expect(src).toMatch(/afterTheCut\(screened\.text, noHomework\.text, \{ closing: closingNow, mayRestore: true \}\)/);
     expect(src).toMatch(/afterTheCut\(screened\.text, budget\.text, \{ closing: closingNow, mayRestore: true \}\)/);

@@ -116,7 +116,8 @@ describe('an invited person reads the disclosure before they commit, once', () =
     expect(INVITE).not.toMatch(/What happens to what you write/)
     expect(INVITE).not.toMatch(/Nothing here trains a model/)
     expect(INVITE).not.toMatch(/Nobody you work with reads it/)
-    expect(INVITE).toMatch(/preview\.whoCanReadWhatYouSay/)
+    /* Changed 13 December 2026 (channels month, run 12, R12-11; Hafsah's standards of 2 November 2026: "no privacy notes in messages or screens"): the sentence about who can read it is gone too. */
+    expect(INVITE).not.toMatch(/preview\.whoCanReadWhatYouSay/)
     expect(INVITE).not.toMatch(/whoCanReadThis/)
   })
 

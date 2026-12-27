@@ -7,12 +7,13 @@ import { whatTheyMayRead, maySee, groundsAViewerMayList } from './who-may-read-t
  * board and the report already refused her. The department rule now leaves out evaluation check-ins exactly as the admin rule does.
  */
 const ORG = 'org1';
-const base = { organizationId: ORG, initiatorId: 'u-manager', createdByUserId: null, status: 'ACTIVE', approvedById: null, leadDepartment: 'Sales', participants: [{ userId: 'u-hire', email: 'hire@x.test' }] };
+/* With the team's report shared: a lead of the same department reads nothing before it is (D-326W). */
+const base = { organizationId: ORG, initiatorId: 'u-manager', createdByUserId: null, status: 'ACTIVE', approvedById: null, leadDepartment: 'Sales', report: { releasedAt: new Date('2026-09-23') }, participants: [{ userId: 'u-hire', email: 'hire@x.test' }] };
 const lead = { role: 'LEAD', organizationId: ORG, department: 'Sales', email: 'other.lead@x.test' };
 const admin = { role: 'ADMIN', organizationId: ORG, department: null, email: 'grace@x.test' };
 
 describe('a lead in the same department', () => {
-  it('reads an ordinary check-in her colleague runs, as before', () => {
+  it('reads an ordinary check-in her colleague runs once its team report is shared', () => {
     expect(whatTheyMayRead('u-lead', { ...lead, userId: 'u-lead' }, { ...base, scenario: 'OKR_ALIGNMENT' } as any)).toBe('shared');
   });
   for (const scenario of EVALUATION_SCENARIOS) {

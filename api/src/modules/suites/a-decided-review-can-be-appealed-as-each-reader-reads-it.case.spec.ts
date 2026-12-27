@@ -145,6 +145,20 @@ describe('Imani appeals, and Grace, an admin who did not decide it, decides', ()
     await expect(svc.decide(as('u-baraka'), 'r-imani', { decision: 'It is now two levels.', reasons: 'Because.' })).rejects.toThrow(new BadRequestException(APPEAL_REFUSED.appealedAlready));
   });
 
+  /* D-16-R2-01: "What is his argument?" was answered with the reviewer's reasons. Read through the real reviews service, what Grace's Ask is
+     given says Imani's own argument is hers and Baraka's reasons for the decision are his, each in its own words. */
+  it('Grace asks what Imani argues: her Ask is given Imani\'s own reasons as Imani\'s, and Baraka\'s reasons as Baraka\'s', async () => {
+    const { svc, as } = setup();
+    await svc.appeal(as('u-imani'), 'r-imani', BIG_WORDS);
+    const { theReviewsTheyMayRead } = await import('../assistant/a-question-is-answered-from-the-documents');
+    const doc = await theReviewsTheyMayRead((svc as any).prisma, { organizationId: ORG, userId: 'u-grace' });
+    expect(doc!.content).toContain(`Imani's own argument, the reasons Imani gave for appealing, in Imani's words: "${BIG_WORDS}"`);
+    expect(doc!.content).toContain("The decision Imani appealed is this. Imani moves up one level in March. These are Baraka's reasons for that decision, not Imani's. She has kept nearly every commitment and led two shops.");
+    /* Baraka, who decided it, is given neither her reasons nor any appeal to decide. */
+    const his = await theReviewsTheyMayRead((svc as any).prisma, { organizationId: ORG, userId: 'u-baraka' });
+    expect(his?.content ?? '').not.toContain('Karen account');
+  });
+
   it('Imani can add to her reasons until it is decided, and Grace reads them beside the first', async () => {
     const { svc, as } = setup();
     await svc.appeal(as('u-imani'), 'r-imani', BIG_WORDS);

@@ -1,6 +1,7 @@
 import { ForbiddenException } from '@nestjs/common';
 import { GroundsService } from '../grounds/grounds.service';
 import { ReportsService } from './reports.service';
+import { aModelWhoseCheckFindsNothing } from '../account/the-writers-check.stand-in';
 
 /**
  * Lead-context separation tripwire (permanent).
@@ -150,7 +151,7 @@ describe('lead-context corpus separation (ReportsService.synthesize)', () => {
       }),
     };
 
-    const service = new ReportsService(prisma, prompts, anthropic, {} as any, {} as any, { emit: () => Promise.resolve() } as any, {} as any, { tell: async () => [] } as any);
+    const service = new ReportsService(prisma, prompts, aModelWhoseCheckFindsNothing(anthropic), {} as any, {} as any, { emit: () => Promise.resolve() } as any, {} as any, { tell: async () => [] } as any);
     await service.synthesize('g1');
 
     const lines = capturedCorpus.split('\n');
@@ -164,8 +165,10 @@ describe('lead-context corpus separation (ReportsService.synthesize)', () => {
     }
     expect(lines.findIndex((l) => l.startsWith('LEAD-SUPPLIED CONTEXT'))).toBeGreaterThanOrEqual(0);
 
-    // record-stream lines look like: [label] (TYPE) text  -- the note must NEVER be one
-    const recordStream = lines.filter((l) => /^\[[^\]]+\] \([A-Z_]+\) /.test(l));
+    // record-stream lines look like: (line id) [label] (TYPE) text  -- the note must NEVER be one
+    /* Changed 26 December (fix round 29, CB): each record line now opens with its id, so the writer can cite the lines that are each side of
+       a difference (each-side-is-the-lines-it-cites). */
+    const recordStream = lines.filter((l) => /^\(line [^)]+\) \[[^\]]+\] \([A-Z_]+\) /.test(l));
     expect(recordStream.some((l) => l.includes(NOTE))).toBe(false);
     // sanity: the party's OWN record IS a record-stream line (proves the filter works)
     expect(recordStream.some((l) => l.includes(RECORD))).toBe(true);

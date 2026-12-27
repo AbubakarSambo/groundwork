@@ -61,7 +61,8 @@ describe('waits are statuses', () => {
          the status now also says so ("Getting your first question ready. This can take up to a
          minute."), nested inside the same status element rather than a second live region - so
          the pin no longer requires the div's only child to be the opening sentence. */
-      ['pages/chat/ChatPage.tsx', /<div role="status"[^>]*>\s*Groundwork is writing…/],
+      /* The 21 December demo run (F1.8): the sentence says the assistant's name, read once by useWhoIsWriting. */
+      ['pages/chat/ChatPage.tsx', /<div role="status"[^>]*>\s*\{isWriting\}/],
     ]
     /*
      * ONE PIN RETIRED RATHER THAN TRANSLATED (1 October 2026).

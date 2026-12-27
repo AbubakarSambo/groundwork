@@ -10,7 +10,7 @@
  * A member's Desk, who cannot open People, still lists who works here with each phone number.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { CompanyPage } from './CompanyPage'
@@ -47,12 +47,17 @@ describe('the Desk ported from the prototype, as Grace reads it', () => {
     const text = container.textContent ?? ''
     const at = (w: string) => { const i = text.indexOf(w); expect(i, w).toBeGreaterThanOrEqual(0); return i }
     expect(at('Msingi Foods')).toBeLessThan(at('Ask about the whole organisation'))
-    expect(at('Is the strategy moving?')).toBeLessThan(at('Priority 1'))
-    expect(at('Priority 1')).toBeLessThan(at('Where the strategy isn’t reaching the work'))
-    expect(at('Where the strategy isn’t reaching the work')).toBeLessThan(at('Policies, handbook and documents'))
+    expect(at('What we’re working towards')).toBeLessThan(at('Priority 1'))
+    expect(at('Priority 1')).toBeLessThan(at('Policies, handbook and documents'))
     expect(at('Policies, handbook and documents')).toBeLessThan(at('Everyone who works here, with their phone numbers, is on People.'))
-    /* One card for each priority, in the prototype's markup. */
-    expect(container.querySelectorAll('#strategy > section:first-child > .panel')).toHaveLength((served as any).priorities.length)
+    /* One row for each priority, and the question about it is asked on the priority itself, not in a list of its own. */
+    const rows = within(screen.getByRole('list', { name: 'What we’re working towards' })).getAllByRole('listitem')
+    expect(rows).toHaveLength((served as any).priorities.length)
+    for (const o of (served as any).notReaching) {
+      const row = rows.find((r) => r.textContent!.includes(o.observation))!
+      expect(row, o.observation).toBeTruthy()
+      expect(within(row).getByTitle(o.question).textContent).toBe(`Ask ${o.forWhom.replace('For ', '').split(' ')[0]} who should`)
+    }
     /* Adding a document is one link; the form opens from it. */
     expect(screen.getByRole('button', { name: 'Add a document' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Its title')).toBeNull()

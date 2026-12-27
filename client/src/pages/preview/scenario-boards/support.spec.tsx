@@ -41,7 +41,7 @@ describe('The support desk example board', () => {
 
   it('names the tab row as the live product does, with no Context tab', () => {
     draw()
-    expect(screen.getByRole('tab', { name: 'References and resources' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Files' })).toBeTruthy()
     expect(screen.queryByText('Context')).toBeNull()
   })
 })

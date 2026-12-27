@@ -15,7 +15,7 @@ describe('a person with no role is still coached, and told no role', () => {
   it('the asset-loan borrower (detected as a founder, no role given) reads a coaching block that names no job', () => {
     const note = coach({ detectedFunction: 'CEO', functionConfidence: 0.9 });
     expect(note.role).not.toBeNull();
-    expect(note.role!.protectAgainst).toBe('A short account is not a weak one. If you said little, little may have happened yet, or nobody may have asked the right question. Nothing here is read against a kind of job.');
+    expect(note.role!.protectAgainst).toBe('Saying little is not doing badly. If you said little, little may have happened yet, or nobody may have asked the right question. Nothing here is read against a kind of job.');
     expect(note.role!.onTrack).toContain('has a date, a number or a name on it');
     expect(JSON.stringify(note)).not.toMatch(jobNames);
   });

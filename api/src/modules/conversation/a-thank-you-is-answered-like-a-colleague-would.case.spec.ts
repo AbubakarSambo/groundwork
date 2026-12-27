@@ -29,4 +29,14 @@ describe('a thank you', () => {
     expect(await onWhatsApp(async () => whatICanDoWith('Hello', ['Sales team, Q4']).line)).not.toMatch(/no check-in open/);
     expect(whatICanDoWith('Hello').line).toBe('Hello. Ask me something, or pick one of these.');
   });
+  /* Channels month, run 13, R13-6: Halima's emailed answer got "Hello Halima, / Hello Halima. Having the county offices ...". The email greets; the reply in the check-in never does. */
+  it('is greeted once by email: the check-in reply never begins with a greeting, and the email adds the one greeting', () => {
+    const block = buildIntakeBlock({ scenario: GroundScenario.NEW_HIRE, partyType: PartyType.PARTICIPANT, sessionNumber: 2, otherPartyCheckedIn: false, groundLabel: 'Monday check-in', moment: GroundMoment.STARTING } as any);
+    expect(block).toMatch(/Never begin a reply with "Hello", another greeting or their name/);
+    expect(block).not.toMatch(/"Hello" back/);
+    const { whatWeSayToTheirAnswer } = require('../email/a-forward-from-a-team-member');
+    const email: string = whatWeSayToTheirAnswer('Halima', 'Who at the county offices does Amani need to call?');
+    expect(email.match(/Hello/g)).toHaveLength(1);
+    expect(email.startsWith('Hello Halima,')).toBe(true);
+  });
 });

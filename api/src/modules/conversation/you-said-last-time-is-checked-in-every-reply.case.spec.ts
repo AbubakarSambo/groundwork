@@ -32,7 +32,7 @@ describe('"you said last time" in a reply in the middle of a check-in', () => {
 
   it('the opening keeps its own behaviour: what is theirs is put back in their own words with the day', () => {
     const reply = 'Last time you said the signed order for Kilele would be attached on Friday. Did it go out?';
-    expect(aLastTimeInTheirOwnWords(reply, theirWords).text).toMatch(/^You wrote on .*: “.*signed order for Kilele is attached on Friday”/);
+    expect(aLastTimeInTheirOwnWords(reply, theirWords).text).toMatch(/^You wrote on .*, “.*signed order for Kilele is attached on Friday”/);
   });
 
   it('every reply of a check-in goes through it, after the number check and before the day check', () => {

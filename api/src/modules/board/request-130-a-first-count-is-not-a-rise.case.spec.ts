@@ -12,7 +12,8 @@ describe('the first count of a number', () => {
     const b: any = await (who === 'lead' ? boardAs(first, ...BISI) : boardAs(first, ...FEMI));
     const o = b.objectives.find((x: any) => x.id === 'o-1');
     expect(o.prevCount).toBeNull();
-    expect(o.delta).toBe(0);
+    /* No count before it, so no movement is served at all: null, said as nothing, never "No change this check-in" (D-02-R4-01). */
+    expect(o.delta).toBeNull();
     expect(o.journey.say).not.toMatch(/at the start|up from/i);
     expect(o.journey.say).toMatch(/81/);
   });

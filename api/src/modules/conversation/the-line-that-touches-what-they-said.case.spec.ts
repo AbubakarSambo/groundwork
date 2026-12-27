@@ -1,4 +1,4 @@
-import { theLineWorthPuttingToThem, whatToPutToThem, theReplyAlreadyQuotesIt } from './the-line-that-touches-what-they-said';
+import { theLineWorthPuttingToThem, whatToPutToThem } from './the-line-that-touches-what-they-said';
 
 const PLAN = {
   fileName: 'handover-plan.txt',
@@ -59,61 +59,35 @@ describe('the line worth putting to them', () => {
   });
 });
 
+/**
+ * THE SESSION JUDGES WHETHER IT DISAGREES (the 19 December demo run). A line that shares a word and carries another date was put in front of
+ * the reply as "That does not match what you have just told me", and an approval was told it contradicted a letter about something else.
+ * The line now goes to the session to read against what they said, and it says it, word for word, only where the two truly differ.
+ */
 describe('what gets put to them', () => {
   const put = whatToPutToThem('The territory handover from Daniel finished in August.', [PLAN])!;
 
-  /**
-   * THE PRODUCT SAYS THE FACT. Four attempts at making the model say it - attribution on every
-   * document, instructions about what to do with them, a deterministic directive carrying the exact
-   * sentence, and an exception written into BOTH of the prompt rules that were suppressing it - got
-   * as far as "There's a document called handover-plan" and never the line. Two absolutes forbid
-   * stating a date the person did not give, both of them right, and the citation worth making is
-   * almost always a date. More prose loses to an absolute.
-   */
-  it('quotes the document exactly, and says whose it is', () => {
-    expect(put.citation).toContain('"Daniel will finish the territory handover to Margaret by 19 September."');
-    expect(put.citation).toContain('"handover-plan.txt"');
-    expect(put.citation).toContain('Demo, who runs this check-in');
+  it('hands the session the document\'s exact line, and says whose it is', () => {
+    expect(put).toContain('"Daniel will finish the territory handover to Margaret by 19 September."');
+    expect(put).toContain('"handover-plan.txt"');
+    expect(put).toContain('Demo, who runs this check-in');
   });
 
-  /** A document can be out of date, and the person is usually the one who knows. */
+  it('and leaves whether it disagrees to the reading, saying nothing where it is about something else', () => {
+    expect(put).toContain('Only if both are about the same thing and give it different values');
+    expect(put).toContain('If the line is about something else, or agrees with them, say nothing about it.');
+  });
+
+  it('and lets it quote the date, which the timeframe rule would otherwise stop', () => {
+    expect(put).toContain('Quoting the document is not stating a date they did not give.');
+  });
+
   it('and does not call them wrong', () => {
-    expect(put.citation).toContain('the document may well be the part that is wrong');
-    expect(put.citation).not.toMatch(/you are (wrong|mistaken)|that is incorrect/i);
-  });
-
-  it('and tells the session the fact is already on the screen, so it asks instead of repeating', () => {
-    expect(put.directive).toContain('ALREADY BEEN PUT TO THEM');
-    expect(put.directive).toContain('Do NOT quote the document again');
-    expect(put.directive).toContain('Ask which is right');
-  });
-
-  it('and refuses to decide who is right', () => {
-    expect(put.directive).toContain('take whatever they answer as the record');
+    expect(put).toContain('a document can be out of date and they are usually the one who knows');
+    expect(put).not.toMatch(/you are (wrong|mistaken)|that is incorrect/i);
   });
 
   it('and is nothing at all when there is nothing to put', () => {
     expect(whatToPutToThem('Everything is on track.', [PLAN])).toBeNull();
-  });
-});
-
-/**
- * ON THE ODD TURN WHERE THE MODEL DOES QUOTE IT, printing the line twice is worse than not printing
- * it at all - so the non-streaming path checks before prepending.
- */
-describe('whether the reply already quotes it', () => {
-  const LINE = 'Daniel will finish the territory handover to Margaret by 19 September.';
-
-  it('is true when the reply carries the document\'s words', () => {
-    expect(theReplyAlreadyQuotesIt('The plan says Daniel will finish the territory handover to Margaret by 19 September. Which is right?', LINE)).toBe(true);
-  });
-
-  it('and true for a near-quote, since the person has still read it', () => {
-    expect(theReplyAlreadyQuotesIt('It says "daniel will finish the territory handover to margaret" - which is right?', LINE)).toBe(true);
-  });
-
-  it('and false for the reply this whole thing exists for', () => {
-    expect(theReplyAlreadyQuotesIt('Which is right? A plan can be out of date.', LINE)).toBe(false);
-    expect(theReplyAlreadyQuotesIt("There's a document called handover-plan. Which is right?", LINE)).toBe(false);
   });
 });

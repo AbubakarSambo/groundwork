@@ -1,7 +1,7 @@
 import { whereTheTimeWent } from './the-switchboards-own-sections';
 
 /* Release 8, hand-written: Daniel's commitments over four check-ins on a plan to get back on track, read by Wairimu, who runs it. */
-const c = (id: string, text: string, session: number, pid = 'p-daniel') => ({ id, participantId: pid, text, whenSaid: null, explicit: true, status: 'OPEN', source: 'check-in', statedInSession: session, saidAgainIn: [], settledBy: null, settledAt: null, saidWordForWord: true, whenSaidWordForWord: false, createdAt: '2026-10-01' });
+const c = (id: string, text: string, session: number, pid = 'p-daniel') => ({ id, participantId: pid, text, whenSaid: null, explicit: true, status: 'OPEN', source: 'check-in', statedInSession: session, saidAgainIn: [], settledBy: null, settledAt: null, saidWordForWord: true, whenSaidWordForWord: false, theySaidIt: true, createdAt: '2026-10-01' });
 const reader: any = { commitmentMayBeRead: () => true, nameOf: (pid: string) => (pid === 'p-daniel' ? 'Daniel' : 'Brian'), aColleague: () => 'A colleague', meId: 'p-wairimu', isLead: true };
 
 describe('where the time went', () => {

@@ -94,7 +94,7 @@ describe('the read-only redirect waits for the check-in to load', () => {
     /* Check-in's own content - not Context's, which the bug would have shown instead. Changed in F5 (stage 11): with nothing open,
        the lead's Check-in tab is "Check in yourself", with no ask box of its own. */
     /* Changed in batch 2, group 5: with nothing open the lead's Check-in tab is the box that starts her check-in. */
-    expect(await screen.findByRole('textbox', { name: 'Write anything you want me to remember' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Leave a note for next time' })).toBeTruthy()
     expect(screen.queryByText('No check-in open right now')).toBeNull()
     expect(screen.queryByText('What this check-in is for')).toBeNull()
   })

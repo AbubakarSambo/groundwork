@@ -45,7 +45,7 @@ describe('what the record can support', () => {
        filing-cabinet word, and this card is about what somebody has said, not a file kept on
        them. The rule here is the face, not the wording - but the heading has to be asserted as
        something, or the card can lose its heading and still pass. */
-    expect(code(SUPPORT)).toContain('Where what you have shared stands')
+    expect(code(SUPPORT)).toContain('How clear your check-ins have been')
     expect(code(SUPPORT)).not.toContain('Where your record stands')
     expect(code(SUPPORT)).not.toMatch(/🙂|😐|🙁/)
     expect(code(SUPPORT)).not.toMatch(/\[1,2,3,4,5\]\.map/)

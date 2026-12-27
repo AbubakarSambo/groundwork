@@ -15,4 +15,13 @@ describe('a day is named right, from the calendar', () => {
       expect(aDayIsNamedRight(t, TUESDAY_13)).toEqual({ text: t, changed: false });
     }
   });
+  /* Recording 14, F4.E1: on Friday 8 January 2027 Tunde read "That approval has been waiting since Tuesday 30 November 2026". The reply said
+     Monday, the day 30 November 2026 was; this put it "right" to 30 November 2027's weekday, as it read no year. */
+  it('a date with its own year keeps that year\'s weekday', () => {
+    const FRIDAY_8_JANUARY_2027 = new Date('2027-01-08T08:15:29+01:00');
+    const said = 'The reply was due on Monday 30 November 2026, which has passed.';
+    expect(aDayIsNamedRight(said, FRIDAY_8_JANUARY_2027)).toEqual({ text: said, changed: false });
+    expect(aDayIsNamedRight('It was due on Tuesday 30 November 2026.', FRIDAY_8_JANUARY_2027).text).toBe('It was due on Monday 30 November 2026.');
+    expect(aDayIsNamedRight('The reply came on Monday 5 January.', FRIDAY_8_JANUARY_2027).text).toBe('The reply came on Tuesday 5 January.');
+  });
 });

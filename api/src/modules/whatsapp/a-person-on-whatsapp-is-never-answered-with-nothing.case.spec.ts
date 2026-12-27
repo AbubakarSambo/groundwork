@@ -104,7 +104,7 @@ describe('the platform handler', () => {
     const same = platform([{ id: 'a', name: 'Halden' }, { id: 'b', name: 'Halden' }], undefined, { phone: '+2348000000001', organizationId: 'b', pickPendingAt: null }, () => ({ means: 'switch_organisation', organisationId: null, checkInId: null }));
     await same.c.receive(inbound('switch to Halden') as any);
     expect(same.inboundHandler.handle).not.toHaveBeenCalled();
-    expect(same.sent[0]).toMatch(/^Your number is in two organisations on Groundwork\. Which one is this message for\?/);
+    expect(same.sent[0]).toMatch(/^You are in two organisations on Groundwork\. Which one is this message for\?/);
   });
 
   it('anything else they say goes to the organisation their messages go to, read by the model, not a word list', async () => {
@@ -144,7 +144,9 @@ describe('the organisation handler', () => {
   const SRC = readFileSync(join(__dirname, '../public-api/whatsapp-for-an-organisation.service.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
   it('wraps the open-and-answer path in a try whose catch says the sentence, as the finish branch already did', () => {
-    const at = SRC.indexOf("const r = await this.conversation.sendMessage(current.id, userId!, text, { door: 'whatsapp' });");
+    /* Changed 13 December 2026 (channels month, run 12, R12-21): the answer is now given inside the door's one reading, so the check-in does not read the message again. The line moved by its wrapper only. The send inside it is awaited, so the double-brackets guard's one road still finds it (allowed by Hafsah, 13 December). */
+    /* Changed for the 21 December demo run (F1.10): the call also says when the words were heard from a voice note. The same one call. */
+    const at = SRC.indexOf("const r = await withTheReadingOf(text, reading, async () => await this.conversation.sendMessage(current!.id, userId!, text, { door: 'whatsapp', ...(fromAVoiceNote ? { heard: true } : {}) }));");
     expect(at).toBeGreaterThan(0);
     /* 700, not 600 (engine test, second run): the open path now also follows today's session when the one asked for had a round
        that had closed, which put the try a few characters further back. Still the one try around the open and the answer. */

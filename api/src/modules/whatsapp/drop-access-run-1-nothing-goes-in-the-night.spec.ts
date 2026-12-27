@@ -94,7 +94,11 @@ describe("Joseph's report notice at midnight UTC (three in the morning in Nairob
     jest.setSystemTime(new Date('2026-10-17T03:45:00Z'));
     expect(await w.cron.sendWhatIsDue(new Date())).toBe(0);
     expect(w.posted).toHaveLength(0);
+    /* Changed for recording 18, F4.E4: at seven it waits one pass for the morning's first message to carry it, and with none going, it goes
+       on its own at the next pass (withWhatWasHeldForTheNight). */
     jest.setSystemTime(new Date(SEVEN_IN_NAIROBI));
+    expect(await w.cron.sendWhatIsDue(new Date())).toBe(0);
+    jest.setSystemTime(new Date(new Date(SEVEN_IN_NAIROBI).getTime() + 15 * 60 * 1000));
     expect(await w.cron.sendWhatIsDue(new Date())).toBe(1);
     expect(w.posted).toHaveLength(1);
     expect(w.posted[0].template.name).toBe('groundwork_report_ready');

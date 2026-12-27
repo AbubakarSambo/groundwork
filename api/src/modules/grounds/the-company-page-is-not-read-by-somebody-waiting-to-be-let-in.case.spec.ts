@@ -8,13 +8,16 @@ import { CompanyService, NOT_YOUR_COMPANY } from './company.service';
  * and so on). A guest from another company is refused the same page. Somebody waiting to be let in is not in the organisation yet.
  */
 const ORG = 'org-msingi';
-function setup(awaitingOrgApproval: boolean) {
+function setup(waiting: boolean) {
   const prisma: any = {
-    user: { findUnique: jest.fn(async () => ({ awaitingOrgApproval })) },
+    user: { findUnique: jest.fn(async () => ({ waiting })) },
     organization: { findUnique: jest.fn(async () => ({ name: 'Msingi Foods' })) },
     subject: { findMany: jest.fn(async () => [{ id: 's1', organizationId: ORG, type: 'OBJECTIVE', title: 'Get 40 more shops buying from us every week', ownerExternalId: 'wairimu' }]) },
     person: { findMany: jest.fn(async () => []), findFirst: jest.fn(async () => null) },
-    organizationMembership: { findMany: jest.fn(async () => []), count: jest.fn(async () => 16), findUnique: jest.fn(async () => ({ role: 'MEMBER' })) },
+    /* Updated 15 December 2026 (group C third review): Tomas waits by the one fact of waiting, his place at Msingi held with a request for
+       an admin's yes; the expectations are unchanged. */
+    organizationMembership: { findMany: jest.fn(async () => []), count: jest.fn(async () => 16), findUnique: jest.fn(async () => ({ role: 'MEMBER', heldForASeat: waiting })) },
+    membershipRequest: { findFirst: jest.fn(async ({ where }: any) => (waiting && where.status === 'PENDING' ? { id: 'r-tomas' } : null)) },
     ground: { findMany: jest.fn(async () => []) },
     companyPicture: { findUnique: jest.fn(async () => null) },
     organizationMemory: { findMany: jest.fn(async () => []) },

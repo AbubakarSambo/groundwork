@@ -94,7 +94,7 @@ describe('Grace reads her team, Drop Access (test)', () => {
     ]);
     expect(p.record.parts.find((x: any) => x.heading === 'Blockers')).toEqual({
       key: 'blockers', heading: 'Blockers', says: 'Peter raised two blockers.', toChange: null,
-      evidence: ['On Thursday 15 October Peter raised a blocker, waiting for a specific area to focus on.', 'On Monday 19 October Peter raised a blocker, waiting for a list of leads for this week.'],
+      evidence: ['Peter is waiting for a specific area to focus on. Peter raised it on Thursday 15 October, and it is still open.', 'Peter is waiting for a list of leads for this week. Peter raised it on Monday 19 October, and it is still open.'],
     });
     expect(JSON.stringify(p)).not.toMatch(/tried first|Try one thing/i);
   });
@@ -103,7 +103,7 @@ describe('Grace reads her team, Drop Access (test)', () => {
     const j = personOf(t, 'Joseph');
     expect(j.actions.map((a: any) => [a.kind, a.label, a.does])).toEqual([
       ['praise', 'Praise Joseph', 'Keeps your words in Joseph’s record, where Joseph reads them on My work and in Joseph’s own report. No message is sent.'],
-      ['plan', 'Start a plan', 'Keeps what you want to help Joseph with, here and under People on References and resources. Only you read it. Nothing is sent to Joseph.'],
+      ['plan', 'Start a plan', 'Keeps what you want to help Joseph with, here and under People on the Files page. Only you read it. Nothing is sent to Joseph.'],
       ['deadline', 'Set a deadline', 'Puts a due day on one of Joseph’s records. It shows on that record on your board, and nothing is sent to Joseph.'],
       ['reassign', 'Reassign leads', 'Gives one of Joseph’s records to somebody else on the team. From then on it is theirs on the board and in their check-ins. Nothing is sent to either of them.'],
     ]);
@@ -146,9 +146,11 @@ describe('Wanjiru reads her teams, Muchemi & Co (test)', () => {
   it('on the litigation team, David named the item more often after his coaching, so he is coached next on checking in every time and on time, with the evidence', async () => {
     const t: any = await teamOf('lit');
     const d = personOf(t, 'David');
-    expect(d.whereTheyStand.says).toBe('David did four of six check-ins, one of them on time. Two of them named the item, what changed and the day.');
+    /* Changed in fix round 27 (AA): Hafsah decided on 25 December 2026 that a check-in is on time when it is answered before the next one opens, daily
+       included, and that every count is the account's one count by session. David answered each of his four sessions before the next one opened. */
+    expect(d.whereTheyStand.says).toBe('David did four of four check-ins, all on time. Two of them named the item, what changed and the day.');
     expect(d.whereTheyStand.evidence).toEqual([
-      'Checking in every time, checking in on the day each check-in opens and naming the item, what changed and the day would change this.',
+      'Naming the item, what changed and the day, every time, would change this.',
     ]);
     expect(d.whereTheyStand.says).not.toMatch(/hard conversation/);
     expect(d.actions[3].label).toBe('Reassign work');
@@ -250,7 +252,7 @@ describe('the one-tap actions', () => {
   it('start a plan keeps a People line about Joseph that only Grace reads, and is never shown to Joseph', async () => {
     const a = aDatabaseForTheActions();
     const r = await theLeadActsOnAPerson(a.db, a.write, DROP, JOSEPH.participantId, GRACE, { kind: 'plan', text: 'Help Joseph with adding proof when saying something is done.' });
-    expect(r.says).toBe('Your plan for Joseph is kept here and under People on References and resources. Only you read it.');
+    expect(r.says).toBe('Your plan for Joseph is kept here and under People on the Files page. Only you read it.');
     expect(a.lines).toEqual([expect.objectContaining({ kind: 'HELP_WITH', audience: 'LEAD_ONLY', aboutParticipantId: JOSEPH.participantId, text: 'Help Joseph with adding proof when saying something is done.' })]);
     expect(a.kept[0]).toMatchObject({ kind: 'PLAN', itemId: 'l-1' });
     a.db.personRecord = await theRunRebuiltEachEvening('drop', rebuildThePersonsRecords);
@@ -327,7 +329,7 @@ describe('what Baraka reads about Kito and Tobi', () => {
     const t = stand('Tobi', { due: 4, done: 3, onTime: 1, specific: 3 });
     expect([t.says, ...t.evidence]).toEqual([
       'Tobi did three of four check-ins, one of them on time. Three of them named the item, what changed and the day.',
-      'Checking in every time and checking in on the day each check-in opens would change this.',
+      'Checking in every time and answering each check-in before the next one opens would change this.',
     ]);
   });
 });

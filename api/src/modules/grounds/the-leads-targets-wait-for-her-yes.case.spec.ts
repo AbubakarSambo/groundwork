@@ -65,7 +65,7 @@ describe('Grace\'s targets, read from her check-in', () => {
     expect(held[1].fromThePlan).toBe('Kevin, Mercy and Joseph each sell 40.');
     /* Changed 22 November: the card reads each target the way the board does (one sentence-maker, anAimAsASentence), so "The team’s
        target is" is now "The team is aiming for", and a sentence that already says its number is not followed by "The number is 40.". */
-    expect(held[0].says).toBe('The team is aiming for 120 water dispensers sold by 30 October.');
+    expect(held[0].says).toBe('Water dispensers sold by 30 October should reach 120 for the team.');
     expect(held[1].says).toBe('Kevin sells 40 water dispensers by 30 October.');
   });
   it('and the same targets said again are not held twice', async () => {
@@ -156,7 +156,7 @@ describe('the card reads a target as one plain sentence, whatever shape its name
   });
   it('only what is counted gets its holder and its number', () => {
     expect(card('new accounts per region', 50)).toBe('The team is aiming for 50 new accounts per region.');
-    expect(card('Revenue this quarter', 12_000_000)).toBe('The team is aiming for 12 million revenue this quarter.');
+    expect(card('Revenue this quarter', 12_000_000)).toBe('Revenue this quarter should reach 12 million for the team.');
     expect(card('10,000 units', 10_000)).toBe('The team is aiming for 10,000 units.');
   });
 });

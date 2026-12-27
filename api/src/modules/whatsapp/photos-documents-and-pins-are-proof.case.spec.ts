@@ -211,6 +211,6 @@ describe('what is written with a file', () => {
     (h.service as any).documents = d;
     const body = { entry: [{ changes: [{ value: { messages: [{ id: 'wamid.tr1', from: '254700000001', timestamp: String(TUESDAY_10_42), type: 'document', document: { id: 'm-10', mime_type: 'application/pdf', filename: 'idec-tracker.pdf', caption: 'Kiln 027 approved today. Girth gear still under review.' } }] } }] }] };
     await h.service.handle('org-1', body, 'ours');
-    expect(h.prisma.conversationTurn.create).toHaveBeenCalledWith({ data: { checkInId: 'ci-1', role: 'PERSON', content: 'Kiln 027 approved today. Girth gear still under review.' } });
+    expect(h.prisma.conversationTurn.create).toHaveBeenCalledWith({ data: { checkInId: 'ci-1', role: 'PERSON', content: 'Kiln 027 approved today. Girth gear still under review.', door: 'whatsapp' } });
   });
 });

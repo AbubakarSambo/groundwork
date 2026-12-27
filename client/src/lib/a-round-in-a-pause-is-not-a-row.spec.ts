@@ -29,8 +29,9 @@ describe('the Reports list in a pause', () => {
 describe('People, for an organisation with no plan yet', () => {
   /* Updated 22 November 2026: there is no free plan any more, only the free trial, so a team with no plan is never told it is "on the free plan". */
   it('says a team with no plan has no plan chosen yet, never "on the free plan"', () => {
-    expect(howManyHere(4, null, 1, [], [], [], [], null, [])).toBe('4 people, with no plan chosen yet, which covers up to 1. That is more people than the plan covers.')
-    expect(howManyHere(4, null, 5)).toBe('4 people, with no plan chosen yet, which covers up to 5.')
-    expect(howManyHere(4, 'SMALL_TEAM', 20)).toBe('4 people, on the Small Team plan, which is for up to 20.')
+    /* Updated 15 December 2026 (group C review): the plan being full is the server's sentence, served, not one People adds. */
+    expect(howManyHere({ people: 4, seats: 4 }, null, 1, [], [], [], [], null, [])).toBe('4 people, with no plan chosen yet, which covers up to 1. Each of them takes a seat.')
+    expect(howManyHere({ people: 4, seats: 4 }, null, 5)).toBe('4 people, with no plan chosen yet, which covers up to 5. Each of them takes a seat.')
+    expect(howManyHere({ people: 4, seats: 4 }, 'SMALL_TEAM', 20)).toBe('4 people, on the Small Team plan, which is for up to 20. Each of them takes a seat.')
   })
 })

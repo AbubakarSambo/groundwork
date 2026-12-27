@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ResolutionPanel, type WhereThePanelSits } from './ResolutionPanel'
@@ -72,7 +72,10 @@ describe('Wairimu, who runs it, on the ending page', () => {
     expect(screen.getByText(
       'This one is yours to decide. Kwame can see the possible outcomes and where things stand, and what each of you shared stays whichever way you go.',
     )).toBeTruthy()
-    expect(screen.getByText('The outcome')).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'The outcome' })).toBeTruthy()
+    /* One thing at a time: the reason and the button come once she has chosen. */
+    expect(screen.queryByLabelText('Why, in a sentence or two')).toBeNull()
+    fireEvent.click(screen.getByText('Keep the hire'))
     expect(screen.getByLabelText('Why, in a sentence or two')).toBeTruthy()
     expect(screen.getByText('Kwame reads this with the outcome.')).toBeTruthy()
     expect(screen.getByText('Save the outcome and end it')).toBeTruthy()
@@ -86,6 +89,22 @@ describe('Wairimu, who runs it, on the ending page', () => {
       '“These are the outcomes this check-in can reach. Wairimu decides which one it is. Your words are kept either way, and you can still correct or add to them.”',
     )).toBeTruthy()
     expect(container.textContent).not.toMatch(LABELS_ON_PEOPLE)
+  })
+
+  /* D-225: with "It is not settled yet" chosen, the button said "Save the outcome and end it", though nothing ends. */
+  it('reads a button that keeps it running when she picks "It is not settled yet"', async () => {
+    const s = state('wairimu', false)
+    ;(resolutionApi.get as any).mockResolvedValue({ ...s, options: [...s.options, { value: 'NOT_YET', label: 'It is not settled yet' }] })
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(<MemoryRouter><QueryClientProvider client={qc}><ResolutionPanel groundId="g1" /></QueryClientProvider></MemoryRouter>)
+    fireEvent.click(await screen.findByText('It is not settled yet'))
+    expect(screen.getByText('Save it and keep it running')).toBeTruthy()
+    expect(screen.queryByText('Save the outcome and end it')).toBeNull()
+    expect(screen.getByText('Nothing ends. This check-in keeps running, and your reason is kept with it.')).toBeTruthy()
+    expect(screen.queryByText(/Ending means nobody can add to it/)).toBeNull()
+    fireEvent.click(screen.getByText('Keep the hire'))
+    expect(screen.getByText('Save the outcome and end it')).toBeTruthy()
+    expect(screen.getByText(/Ending means nobody can add to it/)).toBeTruthy()
   })
 
   it('reads how it ended, with her own reason, once it has ended', async () => {
@@ -133,6 +152,17 @@ describe('Grace, an admin who only reads it', () => {
     )).toBeTruthy()
     expect(screen.queryByText(/Your account/)).toBeNull()
     expect(screen.queryByText('Save the outcome and end it')).toBeNull()
+  })
+
+  /* D-259A: the board's "The possible outcomes" listed five and this list six, adding "not yet". She reads the same endings the board lists. */
+  it('reads the same endings the board lists, without "not yet", which ends nothing', async () => {
+    const s = state('grace', false)
+    ;(resolutionApi.get as any).mockResolvedValue({ ...s, options: [...s.options, { value: 'NOT_YET', label: 'The contract is not ready to sign, and the open questions are named.' }] })
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(<MemoryRouter><QueryClientProvider client={qc}><ResolutionPanel groundId="g1" /></QueryClientProvider></MemoryRouter>)
+    expect(await screen.findByText('Keep the hire')).toBeTruthy()
+    expect(screen.getByText('Extend evaluation period')).toBeTruthy()
+    expect(screen.queryByText('The contract is not ready to sign, and the open questions are named.')).toBeNull()
   })
 
   it('reads the decision and its reason once it has ended', async () => {

@@ -1,3 +1,4 @@
+import { isTheCheck, NOTHING_FOUND } from '../account/the-writers-check.stand-in';
 import { askGroundwork, textOf } from './request-92-harness';
 import { route } from './the-router-is-deterministic';
 import { RoleMapService } from '../suites/the-role-map.service';
@@ -52,7 +53,7 @@ function aModel(answer: (content: string) => any = () => ({ found: true, lead: '
   return {
     respond: jest.fn(async () => { throw new Error('no composing here'); }),
     extract: jest.fn(async (_p: string, h: any[], tool: any) => {
-      if (tool?.name === 'is_it_theirs_to_hear') return { notTheirs: false };
+      if (isTheCheck(tool)) return NOTHING_FOUND;
       const content = String(h?.[0]?.content ?? '');
       if (tool?.name === 'what_they_mean') return /\breport\b/i.test(content.split('\n')[0]) ? { kind: 'report' } : { kind: 'question' };
       if (tool?.name === 'answer_from_the_documents') return answer(content);
@@ -245,25 +246,46 @@ describe('being guided through connecting a platform', () => {
 });
 
 describe('the role map, asked about', () => {
-  const ORG = 'org-a';
-  const roleMapFor = (membership: string) => new RoleMapService({
-    organizationSuite: { findUnique: async () => ({ isOn: true }) },
-    organizationMembership: { findUnique: async () => ({ role: membership }) },
-    role: { findMany: async () => [{ key: 'sales-lead', name: 'Sales lead', description: 'The sales team' }, { key: 'stock', name: 'Stock planning', description: 'Booking freezers' }] },
-    roleAssignment: { findMany: async () => [{ personExternalId: 'p-grace', roleName: 'Sales lead', endedAt: null }] },
-    person: { findMany: async () => [{ externalId: 'p-grace', displayName: 'Grace Achieng', givenName: 'Grace', familyName: 'Achieng', title: null }] },
-    roleInterviewAnswer: { findMany: async () => [] },
-    roleGapNote: { findMany: async () => [] },
-  } as any);
-  const withMap = (membership: string) => { const h = theAssistant('u-admin', membership); (h.service as any).roleMap = roleMapFor(membership); return h; };
+  /* The role map's own tables, on the one prisma both Ask's road and the role map's service read. */
+  const withMap = (membership: string, engine?: any, told: any[] = [], waiting: any[] = []) => {
+    const h = theAssistant('u-admin', membership, engine);
+    Object.assign(h.prisma, {
+      organizationSuite: { findUnique: async () => ({ isOn: true }) },
+      role: { findMany: async () => [{ key: 'sales-lead', name: 'Sales lead', description: 'The sales team' }, { key: 'stock', name: 'Stock planning', description: 'Booking freezers' }] },
+      roleAssignment: { findMany: async () => [{ personExternalId: 'p-grace', roleName: 'Sales lead', endedAt: null }, { personExternalId: 'p-kevin', roleName: 'Sales lead', endedAt: null }] },
+      roleInterviewAnswer: { findMany: async () => told },
+      roleGapNote: { findMany: async () => [] },
+    });
+    h.prisma.person.findMany = async () => [
+      { externalId: 'p-grace', displayName: 'Grace Achieng', givenName: 'Grace', familyName: 'Achieng', title: null },
+      { externalId: 'p-kevin', displayName: 'Kevin Omondi', givenName: 'Kevin', familyName: 'Omondi', title: null },
+    ];
+    h.prisma.assistantProposal.findMany = async ({ where }: any = {}) => (where?.kind === 'role_interview' ? waiting : []);
+    (h.service as any).roleMap = new RoleMapService(h.prisma);
+    return h;
+  };
+  const GRACE_TOLD = {
+    roleName: 'Sales lead', personExternalId: 'p-grace', source: 'interview', createdAt: new Date('2027-01-15T20:49:00Z'),
+    owns: 'the sales target and the Juja schools', decides: 'which school we visit first', dependsOn: 'Omondi in finance, who releases the money', dependedOnBy: 'the four sales reps',
+  };
 
-  it('an admin is read who holds each role and which jobs nobody holds', async () => {
-    const r = await ask(withMap('ADMIN'), 'who holds each role');
-    expect(r.lane).toBe('role_map');
-    expect(r.said).toContain('Sales lead is held by Grace Achieng. It owns The sales team.');
-    expect(r.said).toContain('Stock planning is a job nobody holds right now.');
-    expect(r.said).toContain('Only admins can read this');
-    expect(ORG).toBe('org-a');
+  it('an admin is answered from the map: who holds each role and which jobs nobody holds, with no note on who may read it', async () => {
+    const h = withMap('ADMIN', aModel());
+    const r = await ask(h, 'who holds each role');
+    expect(r.said).toContain('Here is what the record shows.');
+    expect(given(h)).toContain('Sales lead is held by Grace Achieng and Kevin Omondi. The role map says it owns The sales team.');
+    expect(given(h)).toContain('Stock planning is a job nobody holds right now.');
+    expect(r.said).not.toContain('Only admins can read this');
+    expect(given(h)).not.toContain('Only admins can read this');
+  });
+
+  it('Janet asking whether somebody answered the role interview is answered from what they said, in plain sentences, and who it still waits on', async () => {
+    const h = withMap('ADMIN', aModel(), [GRACE_TOLD], [{ personExternalId: 'p-kevin', payload: { roleName: 'Sales lead' } }]);
+    await ask(h, 'Has Grace Achieng answered the role questions yet, and what did she say she owns?');
+    const read = given(h);
+    expect(read).toContain('Grace Achieng answered the role interview on 15 January 2027, and said they own "the sales target and the Juja schools", they decide "which school we visit first" themselves, they depend on "Omondi in finance, who releases the money" and "the four sales reps" depend on them.');
+    expect(read).toContain('The role interview was sent to Kevin Omondi and still waits for their answers.');
+    expect(read).not.toContain('It owns I own');
   });
 
   it('asking to change it is answered that nothing was changed, here or on the page', async () => {
@@ -272,10 +294,14 @@ describe('the role map, asked about', () => {
     expect(r.said).toContain('I have changed nothing.');
   });
 
-  it('a lead and a member are refused in the page’s own words', async () => {
+  it('a lead and a member are refused in the page’s own words, and their answers from the record are never given the map', async () => {
     for (const m of ['LEAD', 'MEMBER']) {
       const r = await ask(withMap(m), 'Show me the role map');
       expect(r.said).toBe('Only an admin can open this board.');
+      const h = withMap(m, aModel(), [GRACE_TOLD]);
+      await ask(h, 'What did Grace say she owns in the role interview?');
+      expect(given(h)).not.toContain('THE ROLE MAP');
+      expect(given(h)).not.toContain('the sales target and the Juja schools');
     }
   });
 });

@@ -5,7 +5,9 @@ import { ConversationService } from './conversation.service';
  * THROUGH THE STEP EVERY REPLY IS SAVED BY, AS EACH PERSON READS IT (decision 139, must-fix 3; final evaluation, problems 4 and 5).
  *
  *   Felix (a team member) was asked about "the four items you escalated 15 days ago". He had escalated nothing (profile 2, problem 7).
- *   Victor (a team member) was told his promise "counts as a new account". The order never came (profile 3, problem 1).
+ *   Victor (a team member) was told his promise "counts as a new account". The order never came (profile 3, problem 1). That was cut by
+ *   reading "counts as" from words; step 5 of the one-source plan (24 December 2026) deleted that list, because it cut true lines too
+ *   (the F5.E4 reply on the 21 December demo run lost the item it named). Whether a promise is done is the record's to say.
  *   Wairimu (the lead) is never told in her own check-in that Groundwork reminded Brian, unless it did (profile 1, problem 2).
  */
 function aCheckIn(over: { said?: string[]; triedSaid?: (string | null)[]; ledger?: any[] } = {}) {
@@ -48,13 +50,10 @@ describe('nothing Groundwork did not do, or the record does not hold, reaches a 
     expect(await s.theTurnAsItIsSaved(member('ci-felix'), turn)).toBe(turn);
   });
 
-  it('Victor\'s promise of an order is not counted as a new account', async () => {
-    const s = aCheckIn({ said: ['And Donholm Distributors is placing a 100-bag order this week!'] });
-    const saved: string = await s.theTurnAsItIsSaved(
-      member('ci-victor'),
-      'Donholm Distributors placing a 100-bag order this week counts as a new account and meets the minimum order size. That\'s one of the six new wholesale accounts. What is stopping any other potential new accounts from placing their first orders?',
-    );
-    expect(saved).toBe('What is stopping any other potential new accounts from placing their first orders?');
+  /* The one line the promise list cut on the 20-day rebuild, with a pseudonym: true advice, read whole now. */
+  it('Wairimu reads a true line about what proof will count, whole, where the promise list used to cut it', async () => {
+    const turn = 'Check in directly with Kiprop to confirm the current stage of error states, set a due day for error states, and agree what proof will count toward the 4 payment screens by 19 March.';
+    expect(await aCheckIn().theTurnAsItIsSaved(lead, turn)).toBe(turn);
   });
 
   it('Wairimu is not told Brian was reminded when no reminder went, and is when one did', async () => {

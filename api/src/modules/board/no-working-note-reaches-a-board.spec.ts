@@ -82,7 +82,8 @@ describe('what is still unanswered, as a sentence for the reader', () => {
 
   it('a line with no plain question still says nothing of the note', async () => {
     const b = await boardAs({ gaps: [{ ...one[0], what: 'a working note nobody has written a question for yet' }] }, ...AMINA);
-    expect(b.stillUnanswered[0].says).toBe('Rukia Mwangi has something from check-in 1 that is still not answered.');
+    /* Changed for D-335W: the check-in is cited first, by the one helper (when-it-was-said.ts), so a lead's extra check-in can be cited by its day. */
+    expect(b.stillUnanswered[0].says).toBe('In check-in 1, Rukia Mwangi was asked something that is still not answered.');
     expect(JSON.stringify(b)).not.toContain('a working note nobody');
   });
 });

@@ -30,11 +30,11 @@ describe('the each-person card, as the lead reads it', () => {
         leadFirstName="Rukia"
       />,
     )
-    expect(screen.queryByText(/KilimaniNothing on record yet/)).toBeNull()
+    expect(screen.queryByText(/Kilimani\.?Nothing yet/)).toBeNull()
     /* Changed (request 177 item 1): the lead's note says it is hers. */
     /* Privacy sweep, 7 October: a heading and the note beneath it. */
     expect(screen.getByText('Your note')).toBeTruthy()
     expect(screen.getByText('I sell fridges in Kilimani.')).toBeTruthy()
-    expect(screen.getByText('Nothing on record yet')).toBeTruthy()
+    expect(screen.getByText('Nothing yet')).toBeTruthy()
   })
 })

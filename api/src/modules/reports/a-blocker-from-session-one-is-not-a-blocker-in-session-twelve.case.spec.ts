@@ -11,11 +11,13 @@ function aPrisma(o: { checkIns: { id: string }[]; deps: any[]; objectives: any[]
   return {
     checkIn: { findMany: jest.fn(async () => o.checkIns) },
     recordEntry: { findMany: jest.fn(async () => []) },
+    /* Changed in the one-source plan, step 4, part 6: the waits come from the check-in's account, one read of every wait in it, and this
+       session's are the open ones its check-ins raised. So each wait here is raised by the session's first check-in, and one raised in
+       session one is added to every read, open, which must never be counted as this session's. */
     groundDependency: {
       findMany: jest.fn(async ({ where }: any) => {
-        expect(where.clearedAt).toBeNull();
-        expect(where.sourceCheckInId.in).toEqual(o.checkIns.map((c) => c.id));
-        return o.deps;
+        expect(where).toEqual({ groundId: 'g' });
+        return [...o.deps.map((d, i) => ({ id: `d${i}`, sourceCheckInId: o.checkIns[0]?.id, ...d })), { id: 'd-session-one', sourceCheckInId: 'ci-session-one', status: 'BLOCKING', fromParticipantId: 'x', onParticipantId: 'y', what: 'the old thing' }];
       }),
     },
     groundObjective: { findMany: jest.fn(async () => o.objectives) },

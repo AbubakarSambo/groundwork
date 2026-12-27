@@ -103,7 +103,7 @@ describe('"Your check-in" in the header', () => {
     const button = await screen.findByRole('button', { name: 'Your check-in' })
     await userEvent.click(button)
     /* Changed in batch 2, group 5: the lead's Check-in tab with nothing open is the box that starts her check-in. */
-    expect(await screen.findByRole('textbox', { name: 'Write anything you want me to remember' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Leave a note for next time' })).toBeTruthy()
   })
 
   /*

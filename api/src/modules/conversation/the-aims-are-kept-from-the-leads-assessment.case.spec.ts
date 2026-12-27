@@ -13,11 +13,11 @@ import { anAssessmentHolding } from './an-assessment-for-a-spec';
  */
 const WANJIRU_SAID = 'We must collect KES 2,400,000 by the end of the year, and miss no court filing deadlines this quarter.';
 
-function theService(partyType: PartyType = PartyType.INITIATOR) {
+function theService(partyType: PartyType = PartyType.INITIATOR, herTurns: string[] = []) {
   const board: any[] = [];
   const prisma: any = new Proxy({
     ground: { findUnique: jest.fn(async () => ({ peopleWorkTogether: true, participants: [{ id: 'p-w', partyType }] })) },
-    conversationTurn: { findMany: jest.fn(async () => []) },
+    conversationTurn: { findMany: jest.fn(async () => herTurns.map((content) => ({ content }))) },
     groundObjective: { findMany: jest.fn(async () => board), createMany: jest.fn(async (a: any) => { board.push(...a.data); return { count: a.data.length }; }) },
   }, {
     get(target: any, prop: string) {
@@ -42,14 +42,22 @@ const HER_ASSESSMENT = (isTheLead: boolean) => anAssessmentHolding({
 });
 
 describe('the team\'s aims, kept from the lead\'s assessment', () => {
-  it('her setup\'s targets reach the board, each a sentence about the team, with the number only where she said it', async () => {
-    const { svc, board } = theService();
-    await svc.keepTheAimsTheySaid({ id: 'c1', participantId: 'p-w', groundId: 'g1' }, HER_ASSESSMENT(true), { words: [WANJIRU_SAID], given: [] });
+  /* Changed 17 December 2026 (D-247W, D-166): the targets she gives setting it up are kept by the set-up's one writer
+     (assistant/the-targets-given-at-set-up.ts), so this reads the aims she says in a check-in, and her set-up's assessment keeps none. */
+  it('her targets said in a check-in reach the board, each a sentence about the team, with the number only where she said it', async () => {
+    const { svc, board } = theService(PartyType.INITIATOR, [WANJIRU_SAID]);
+    await svc.keepTheAimsTheySaid({ id: 'c1', participantId: 'p-w', groundId: 'g1' }, HER_ASSESSMENT(true), null);
     expect(board.map((b) => [b.name, b.target, b.ownerParticipantId])).toEqual([
       ['The team is aiming to collect 2,400,000 Kenyan shillings by the end of the year.', 2400000, null],
       ['The team is aiming to miss no court filing deadlines this quarter.', null, null],
       ['The team is aiming to grow the firm to 40 clients.', null, null],
     ]);
+  });
+
+  it('her set-up\'s assessment keeps no target, which the set-up\'s one writer keeps', async () => {
+    const { svc, board } = theService();
+    await svc.keepTheAimsTheySaid({ id: 'c1', participantId: 'p-w', groundId: 'g1' }, HER_ASSESSMENT(true), { words: [WANJIRU_SAID], given: [] });
+    expect(board).toEqual([]);
   });
 
   it('a member\'s assessment sets no team aim', async () => {

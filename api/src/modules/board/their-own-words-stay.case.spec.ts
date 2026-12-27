@@ -41,6 +41,8 @@ const SHE_SAID = [
 const ENTRIES = SHE_SAID.map((text, i) => ({
   id: `e${i}`, participantId: 'p-rukia', type: i === 0 ? 'COMMITMENT' : 'PROGRESS', text, checkInId: 'c1-p-rukia',
   createdAt: new Date(`2026-09-02T1${i}:00:00Z`), recallBased: true, anchoredDocumentId: null, anchoredOrigin: null, documentSays: null, confirmedAt: null,
+  /* Typed word for word, as the record marks it where her words were found (D-20-R25-01: the board reads the flag, not her turns). */
+  saidWordForWord: true,
 }));
 
 function boardAs(userId: string, role: string) {

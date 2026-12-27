@@ -36,6 +36,11 @@ describe('a step, said to you, as a full sentence', () => {
     expect(aStepSaidToYou('   ')).toBeNull();
   });
 
+  it('a step that is a question is asked as one, never pasted after "is to" (D-02-R30-03)', () => {
+    expect(aStepSaidToYou('which parts of your work this week are part of your role, and which have you taken on for somebody else?'))
+      .toBe('One thing to try this week is to ask yourself this. Which parts of your work this week are part of your role, and which have you taken on for somebody else?');
+  });
+
   it('every successSignal in the library turns into a full sentence with no leftover "they/them/their"', () => {
     for (const map of Object.values(ROLE_MAPS)) {
       for (const signal of map.successSignals ?? []) {

@@ -113,7 +113,7 @@ describe('reading the record', () => {
 
   it('the opened deal says what is missing in full sentences', () => {
     const c = theCriteriaOnRecord({ Need: '3 units', 'Decision maker': 'the owner' }, null);
-    expect(theCriteriaInASentence(theFourTicks(c, null, 'You'))).toBe('Two of the four criteria are on record. The budget the customer stated and the buying date are not on record yet.');
+    expect(theCriteriaInASentence(theFourTicks(c, null, 'You'))).toBe('Two of the four criteria are known. The budget the customer stated and the buying date are not known yet.');
   });
 
   it('a question Groundwork asked about a deal\'s criterion is read from its own turns; a sentence that only tells is not a question', () => {

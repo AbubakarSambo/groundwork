@@ -36,7 +36,9 @@ describe('opening a check-in returns what it is about', () => {
     /* Gained isADecisionAboutAPerson (decision 46, 29 September 2026) alongside the rest. */
     /* And who set each target and which way it goes (decision 69, 1 October 2026). */
     /* And each goal's id (22 November, acba3e110), so a goal the lead changes is named by its id. */
-    expect(shape).toMatch(/objectives: \{ select: \{ id: true, name: true, target: true, ownerParticipantId: true, isADecisionAboutAPerson: true, setByParticipantId: true, direction: true \}/);
+    /* Since 20 December (one-source audit, R3) the targets are read from where each thing stands, beside that same query, on both paths. */
+    expect(OPEN).toMatch(/\.\.\.WHAT_THE_BRIEF_IS_READ_FROM,\s*\},\s*\}\)\.then\(\(g\) => withItsTargets<[^(]*>\(this\.prisma, checkIn\.groundId, g, THE_TARGETS_THE_BRIEF_READS\)\)/);
+    expect(CODE).toMatch(/const THE_TARGETS_THE_BRIEF_READS = \{ select: \{ id: true, name: true, target: true, ownerParticipantId: true, isADecisionAboutAPerson: true, setByParticipantId: true, direction: true \}/);
   });
 
   it('BOTH return paths carry the brief, not just a first open', () => {
@@ -46,8 +48,9 @@ describe('opening a check-in returns what it is about', () => {
      * back to finish their check-in loses the thing they were answering against, which is the
      * likelier case for a person who was invited and left it for a day.
      */
+    /* A third since D-01-R1-01: a session opened by their own first words, which stores nothing of ours before them. */
     const returns = OPEN.match(/return \{ reply:[^;]*;/g) ?? [];
-    expect(returns.length).toBe(2);
+    expect(returns.length).toBe(3);
     for (const r of returns) expect(r).toContain('brief: this.briefFor(ground,');
   });
 

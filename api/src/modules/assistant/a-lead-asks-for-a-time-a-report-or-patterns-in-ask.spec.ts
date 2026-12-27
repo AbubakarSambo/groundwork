@@ -1,3 +1,4 @@
+import { isTheCheck, NOTHING_FOUND } from '../account/the-writers-check.stand-in';
 import { AssistantService } from './assistant.service';
 import { UNDERSTAND_PROMPT } from './ask-understands-with-the-model';
 import { READ_THEIR_WORDS_PROMPT } from '../reports-on-request/the-report-on-request';
@@ -39,8 +40,8 @@ function anAsk(opts: { waiting?: any[] } = {}) {
   const prisma: any = new Proxy(known, { get: (t, k: string) => (k in t ? t[k] : k.startsWith('$') || k === 'then' ? undefined : { findMany: async () => [], findFirst: async () => null, findUnique: async () => null, count: async () => 0, create: async ({ data }: any) => data, createMany: async () => ({ count: 0 }), update: async () => ({}), updateMany: async () => ({ count: 0 }), upsert: async () => ({}), aggregate: async () => ({}), groupBy: async () => [] }) });
   const engine: any = theOneReadingAsTheOldFakeMeantIt({
     extract: jest.fn(async (_s: string, h: any[], schema: any) => {
+      if (isTheCheck(schema)) return NOTHING_FOUND;
       reached.push(schema?.name);
-      if (schema?.name === 'is_it_theirs_to_hear') return { notTheirs: false };
       if (schema?.name === 'what_they_mean') return READ_AS ?? { kind: 'question', about: null, parts: 1 };
       if (schema?.name === 'answer_from_the_documents') { given.push(String(h?.[0]?.content ?? '')); return FROM_THE_RECORD; }
       return null;
@@ -92,7 +93,9 @@ describe('"Give me the IDEC report for September." is answered from the record, 
 
   it('while an outline waits, "what patterns do you see" is read as a question, not a change to the outline', () => {
     expect(READ_THEIR_WORDS_PROMPT).toContain('a question they want answered now, even about what the report covers ("what patterns do you see, and what do they cost the Group?"');
-    expect(READ_THEIR_WORDS_PROMPT).toContain('It is a change only when they clearly ask for the outline or the report to be changed.');
+    /* CHANGED 11 December 2026 (run 6, R6-31): a fact given for the report, or whether something should go in it, is a change too ("the Kwale
+       boreholes reached 1,300 households in January, should that go in?" was read as other, and her outline was closed). A question to answer now stays other. */
+    expect(READ_THEIR_WORDS_PROMPT).toContain('It is a change when they ask for the outline or the report to be changed, give a fact for it, or ask whether something should go in it.');
   });
 });
 

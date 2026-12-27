@@ -145,6 +145,7 @@ describe('Omar, a member who heads Sales, where the department head decides', ()
       id: 'l-aisha', name: 'Aisha Otieno', startsOn: '2026-10-01', endsOn: '2026-10-02', days: 2, daysLeft: 21, team: 'Sales', alsoOff: ['Miriam'],
       /* Added by item 5 of the suites at scale: how many and who, in the sentence the queue says too. */
       clash: { count: 1, names: ['Miriam'], says: 'Miriam is also off on some of those days. On the busiest of them, Sales would be two short.' },
+      beforeTheYes: 'Miriam is also off on some of those days. On the busiest of them, Sales would be two short.',
       standIn: null, mayDecide: true,
       /* Where it is, in a full sentence (decision 85, build step 4). */
       where: 'It is waiting for you.',
@@ -172,7 +173,8 @@ describe('Omar, a member who heads Sales, where the department head decides', ()
     const { leave, as, leaveRows } = setup({ departmentHeads: { Sales: 'u-omar' } });
     const waiting = await whatWaitsForYouToDecide(as('u-omar'), { leave });
     expect(waiting.map((w) => aDecisionSaidBack(w, 'approved'))).toEqual([
-      "You are approving Aisha's leave from Thursday 1 October to Friday 2 October. Is that right?",
+      /* Who else in Sales is off those days is said where he decides, on every channel (D-13-R3-01). */
+      "You are approving Aisha's leave from Thursday 1 October to Friday 2 October. Miriam is also off on some of those days. On the busiest of them, Sales would be two short. Is that right?",
     ]);
     await leave.decide(as('u-omar'), 'l-aisha', 'approved');
     expect(leaveRows[0]).toMatchObject({ status: 'approved', decidedById: 'u-omar' });

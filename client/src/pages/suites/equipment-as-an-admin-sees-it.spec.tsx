@@ -41,14 +41,14 @@ function open(user: any, served: EquipmentBoard | Error) {
   )
 }
 const refusal = (status: number, message: string) => Object.assign(new Error(String(status)), { response: { status, data: { message } } })
-const rows = () => [...document.querySelectorAll('tbody tr')].map(tr => [...tr.children].slice(0, 3).map(c => c.textContent))
+const rows = () => [...document.querySelectorAll('.nl-or')].map(r => [r.querySelector('b')?.textContent, r.querySelector('.nl-or-main > span')?.textContent ?? ''])
 
 beforeEach(() => { vi.clearAllMocks() })
 
 describe('Grace, an admin', () => {
   it('reads the way back, the heading and the prototype’s sentence', async () => {
     open(GRACE, BOARD)
-    expect(await screen.findByRole('table')).toBeInTheDocument()
+    expect(await screen.findByRole('list', { name: 'Equipment' })).toBeInTheDocument()
     /* "Where you are" is the shared PageTitle crumb's own aria-label (group 2, piece 4 rebuild),
        in place of the page's prior "Breadcrumb". */
     expect(screen.getByRole('navigation', { name: 'Where you are' }).textContent).toBe('Suites/Equipment')
@@ -63,40 +63,25 @@ describe('Grace, an admin', () => {
 
   it('reads each item, who has it and how it is, as the prototype writes them', async () => {
     open(GRACE, BOARD)
-    await screen.findByRole('table')
-    expect([...document.querySelectorAll('thead th')].slice(0, 3).map(th => th.textContent)).toEqual(['Item', 'Who has it', 'How it is'])
-    /*
-     * FAULT 3 OF THE LIVE WALK (6 October): each stacked cell now carries its own visible label
-     * ("Who has it"/"How it is" prefixed, as ReviewsBoardPage's table already does), which `rows()`
-     * reads too, since it reads each cell's whole text content.
-     */
+    await screen.findByRole('list', { name: 'Equipment' })
     expect(rows()).toEqual([
-      ['Laptop 07', 'Who has itFaith Kerubo', 'How it isNew. Given out on Monday.'],
-      ['Phone 12', 'Who has itKwame Boateng', 'How it isWorking.'],
-      ['Demo freezer, 300 litres', 'Who has itMiriam Wanjiku', 'How it isAt Westgate Deli for a trial.'],
-      ['Laptop 03', 'Who has itKamau Njenga', 'How it isBroken screen.'],
-      ['Spare phone', 'Who has itNobody', 'How it is'],
+      ['Laptop 07', 'Faith Kerubo has it. New. Given out on Monday.'],
+      ['Phone 12', 'Kwame Boateng has it. Working.'],
+      ['Demo freezer, 300 litres', 'Miriam Wanjiku has it. At Westgate Deli for a trial.'],
+      ['Laptop 03', 'Kamau Njenga has it. Broken screen.'],
+      ['Spare phone', 'Nobody has it'],
     ])
     expect(screen.queryByText('Book a repair')).toBeNull()
     expect(screen.queryByText('How people use it')).toBeNull()
   })
 
-  it('each stacked value carries its own visible label, marked aria-hidden since a screen reader already has the real column headers (fault 3 of the live walk)', async () => {
-    open(GRACE, BOARD)
-    await screen.findByRole('table')
-    const labels = [...document.querySelectorAll('tbody .gwui-record-table-label')]
-    expect(labels.length).toBe(BOARD.items.length * 2)
-    expect(labels.every(l => l.textContent === 'Who has it' || l.textContent === 'How it is')).toBe(true)
-    expect(labels.every(l => l.getAttribute('aria-hidden') === 'true')).toBe(true)
-  })
-
   it('gives Laptop 03 to Faith and says it is fixed', async () => {
     (equipmentApi.change as any).mockResolvedValue(BOARD)
     open(GRACE, BOARD)
-    fireEvent.click(await screen.findByRole('button', { name: 'Change Laptop 03' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Laptop 03/ }))
     fireEvent.change(screen.getByLabelText('Who has Laptop 03'), { target: { value: 'p-faith' } })
     fireEvent.change(screen.getByLabelText('How Laptop 03 is'), { target: { value: 'Fixed.' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save Laptop 03' }))
     await waitFor(() => expect(equipmentApi.change).toHaveBeenCalledWith('e-3', { holderId: 'p-faith', condition: 'Fixed.' }))
   })
 
@@ -119,7 +104,7 @@ describe('Grace, an admin', () => {
 
   it('no label on anybody', async () => {
     open(GRACE, BOARD)
-    await screen.findByRole('table')
+    await screen.findByRole('list', { name: 'Equipment' })
     expect(document.body.textContent).not.toMatch(/\b(PIP|exit|at risk|score|rating)\b/i)
   })
 })

@@ -19,8 +19,7 @@ const ADMIN_ONLY = [
   'cancelAccount', 'createSubscription', 'cancelSubscription', 'keepSubscription',
   'changeSubscriptionPlan', 'pauseSubscription', 'resumeSubscription', 'applyContributorCode',
   'purchaseSession', 'redeemContributorCode', 'disableCode', 'getShareCard', 'listContributorCodes', 'portal',
-  /* Turning the WhatsApp add-on on or off (decision 78). */
-  'turnWhatsApp',
+  /* Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per person and the 20-person cap are gone.There is no route to turn WhatsApp on or off any more. */
 ];
 /* Groundwork's own staff only, whatever their role in an organisation. */
 const STAFF_ONLY = ['generateContributorCode', 'sendContributorCodeToEmail', 'platformAdminStats', 'creditSession', 'stripeFailures'];

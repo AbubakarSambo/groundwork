@@ -64,10 +64,11 @@ describe('"Your sessions" never reads more sessions done than are planned', () =
      */
     ;(groundsApi as any).peopleAndSetup.mockResolvedValue({
       on: true, view: 'lead', howItRuns: '', problems: [], sessions: '', yourSessionsDone: 1, sessionsPlanned: 6, joinedWithTheLink: '',
-      kindOfWork: null, kindsOffered: [], othersWithAccess: '', runsIt: null, organisationName: 'Acme', roleDescribed: {},
+      kindOfWork: null, kindsOffered: [], othersWithAccess: '', runsIt: null, organisationName: 'Acme', roleOnRecord: {},
     })
     renderPage()
-    expect(await screen.findByText('You have checked in for 1 of the 6 sessions.')).toBeTruthy()
-    expect(screen.queryByText(/of the 6 sessions/)?.textContent).not.toMatch(/for 9 of/)
+    expect(await screen.findByText('You have checked in once so far.')).toBeTruthy()
+    /* Changed for D-335W/D-365W (retest 10): the sentence is how many times she checked in, never set against the 6 sessions. */
+    expect(screen.queryByText(/of the 6 sessions/)).toBeNull()
   })
 })

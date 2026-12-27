@@ -1,5 +1,6 @@
 import { ReportsService } from './reports.service';
 import { aReportWithNoEmptyLine } from './a-report-has-no-empty-line';
+import { THE_JUDGEMENT_SCHEMA, THE_ROOM_JUDGEMENT_SCHEMA } from './the-judgement-over-the-answers';
 
 /**
  * THE ADVISOR CHECK-IN, RUN 29 (its served report is copied below; the run's own file is not kept in git). Peter, who takes part, was served a report with
@@ -39,6 +40,17 @@ describe('the advisor report as Peter was served it', () => {
   it('keeps the words of a line that has some, and a question that was said', () => {
     const served: any = aReportWithNoEmptyLine({ centralQuestion: 'What should come first?', postReportGuide: { openingLine: 'Thank you for this.', toAcknowledge: '', questionToCarry: '' }, list: ['One.', '', '  '] });
     expect(served).toEqual({ centralQuestion: 'What should come first?', postReportGuide: { openingLine: 'Thank you for this.' }, list: ['One.'] });
+  });
+
+  it('serves no count under an item with no words (D-238: "One conversation never reached this." stood alone)', () => {
+    const served: any = aReportWithNoEmptyLine({ theJudgement: { whatWeFailedToAsk: [{ about: '', howManyMissedIt: 1 }, { about: 'How they vet people.', howManyMissedIt: 2 }] } });
+    expect(served.theJudgement.whatWeFailedToAsk).toEqual([{ about: 'How they vet people.', howManyMissedIt: 2 }]);
+  });
+
+  it('and the judgement is asked for no empty item to begin with', () => {
+    for (const schema of [THE_JUDGEMENT_SCHEMA, THE_ROOM_JUDGEMENT_SCHEMA] as any[]) {
+      expect(schema.input_schema.properties.whatWeFailedToAsk.items.properties.about.minLength).toBe(1);
+    }
   });
 });
 

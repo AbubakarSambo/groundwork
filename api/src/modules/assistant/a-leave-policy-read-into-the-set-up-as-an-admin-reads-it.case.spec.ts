@@ -41,8 +41,9 @@ const WHAT_IT_SAYS: Record<string, string> = {
 const theModel = async (_prompt: string, history: { content: string }[], tool: any) => {
   const content = String(history[0]?.content ?? '');
   if (tool?.name === 'the_answers') {
-    /* Only the policy answers anything; a short reply ("none") is read by the set-up's rules, as before. */
-    if (!/leave policy/i.test(content)) return { answers: [] };
+    /* Only the policy answers anything; a short reply ("none") is read by the set-up's rules, as before. Read in the admin's own words, not
+       the instructions sent beside them, which name the leave policy too: the first message is read now as well (D-057). */
+    if (!/leave policy/i.test(content.split("The admin's words:")[1] ?? '')) return { answers: [] };
     const keys = [...content.matchAll(/^- (\S+): /gm)].map((m) => m[1]);
     return { answers: keys.filter((k) => WHAT_IT_SAYS[k] !== undefined).map((key) => ({ key, answer: WHAT_IT_SAYS[key] })) };
   }
@@ -93,11 +94,13 @@ describe('Grace pastes her written leave policy into the set-up', () => {
       'Everybody not tied to an office follows the public holidays of Kenya.',
       /* Changed 20 November 2026: moon holidays are not guessed, and are added on the Suites page when announced. */
       'I drafted these dates, so please check each one before you say yes.',
-      'Holidays that follow the moon, such as Eid, are not in this list, because their dates are set when they are announced.',
+      /* Changed 16 December 2026 (the long say-back): the note says the same in fewer words. */
+      'Holidays that follow the moon, such as Eid, are not listed, because their dates are set when they are announced. You can add each one on the Suites page when it is.',
       'A leave request goes to the person’s manager.',
     ]) expect(saidBack).toContain(line);
     expect(saidBack).toMatch(/The public holidays for Kenya are New Year’s Day on \w+ 1 January and Madaraka Day on \w+ 1 June\./);
-    expect(saidBack).toMatch(/The public holidays for the Lagos office are Independence Day on \w+ 1 October\./);
+    /* Changed 16 December 2026: each country's holidays are said once, by country; the office line above already says Lagos follows Nigeria's. */
+    expect(saidBack).toMatch(/The public holidays for Nigeria are Independence Day on \w+ 1 October\./);
     /* A date the model made up that is not a real day is never said. */
     expect(saidBack).not.toContain('Not a day');
     expect(saidBack).toMatch(/Shall I set it up like this\? Nothing changes until you say yes\.$/);

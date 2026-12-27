@@ -15,7 +15,8 @@ describe('a number with two check-ins open is asked which', () => {
     expect(pickedOne('9', open)).toBeNull();
   });
   it('names the session on the phone', () => {
-    expect(sessionHeader(open[0])).toBe('September sprint, session 3.');
+    /* A plain sentence, not a label (the 21 December demo run, F1.8). */
+    expect(sessionHeader(open[0])).toBe('This is session 3 of your check-in for "September sprint".');
   });
 });
 

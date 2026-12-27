@@ -1,6 +1,9 @@
+import { theWaitsAsTheAccountReadsThem } from '../account/the-account';
 import { PatternsService } from '../patterns/patterns.service';
 import { SuggestionsService } from '../suggestions/suggestions.service';
 import { forTheLeadFrom, type Reader } from '../reports/what-today-reads-from-the-record';
+/* Today reads each target through where-each-thing-stands-now.ts once, in its loader (one-source audit R3, 20 December), so the record
+   handed to it carries its targets as `theTargets`. */
 import { thePersonJudgementsAreOn } from './person-judgements';
 import { PartyType } from '@prisma/client';
 
@@ -75,7 +78,7 @@ describe("Grace's list on Today and in her weekly letter", () => {
     };
     const reader: Reader = { userId: 'u-grace', isAdmin: false };
     const nameOf = (pid: string) => PEOPLE.find((p) => p.id === pid)?.user.firstName ?? 'a colleague';
-    return { items: (await forTheLeadFrom(prisma, 'g-sales', { ground, participants: PEOPLE, checkIns: [], nameOf } as any, reader, 8)) ?? [], prisma };
+    return { items: (await forTheLeadFrom(prisma, 'g-sales', { waits: theWaitsAsTheAccountReadsThem((ground as any).dependencies ?? []), ground, theTargets: (ground as any).objectives ?? [], participants: PEOPLE, checkIns: [], nameOf } as any, reader, 8)) ?? [], prisma };
   };
   /* 2 November 2026 (F2): Today's "talk with Kevin" comes from layer 3 on his assessments, not from a stored pattern, so the
      assessments are what is read with the switch on and what is not read with it off. */

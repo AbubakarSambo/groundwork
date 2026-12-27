@@ -199,7 +199,7 @@ describe('a line from the seven behaviours', () => {
       claims: claims.map((c, i) => ({ lineId: `l${i}`, sessionNumber: c.session, at: '2026-10-01T09:00:00Z', on: '2026-10-01', said: 'Ruiru paid.', about: 'Ruiru', kind: 'payment', proven: false, proof: 'nothing', proofSays: null, proofIds: [], takenBack: null, askedForProof: false })),
       checkIns: [3, 5].map((n) => ({ checkInId: `c${n}`, sessionNumber: n, on: '2026-10-01', done: true, onTime: true, specific: true })),
     };
-    return { ...part, summary: theSummaryOf(part as any) } as ThePersonsRecord;
+    return { ...part, summary: theSummaryOf(part as any) } as unknown as ThePersonsRecord;
   };
 
   it('is offered on a pattern, never on one check-in', () => {

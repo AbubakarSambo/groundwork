@@ -10,7 +10,7 @@ import { whatIsOutstandingFor, theTemplateParagraph, withPlacesWhereTheyTellApar
  * which was due on Monday 5 October and is eight days late." (nine, ten, eleven). FN-006, still unpaid, is told as it was.
  */
 const G = 'fd4e6c99-28f7-4daf-b779-2f1a8b21d886';
-const WANJIRU = { id: 'gp-wanjiru', groundId: G, userId: 'u-wanjiru', email: null, nameGiven: null, managingOnly: false, leftAt: null, partyType: 'INITIATOR', user: { firstName: 'Wanjiru', lastName: 'Muchemi', awaitingOrgApproval: false } };
+const WANJIRU = { id: 'gp-wanjiru', groundId: G, userId: 'u-wanjiru', email: null, nameGiven: null, managingOnly: false, leftAt: null, partyType: 'INITIATOR', user: { firstName: 'Wanjiru', lastName: 'Muchemi' } };
 const wait = (id: string, what: string, onLabel: string, due: string) => ({ id, groundId: G, what, namedTheThing: true, onLabel, status: 'WAITING', createdAt: new Date('2026-10-12T05:32:35Z'), dueOn: new Date(`${due}T00:00:00Z`), blockerKind: null, fromParticipantId: 'gp-wanjiru', onParticipantId: null, triedSaid: null, sourceCheckInId: null, fromParticipant: WANJIRU, onParticipant: null });
 const WAITS = [wait('w-fn004', 'payment for fee note FN-004', 'Kasarani Foods', '2026-10-05'), wait('w-fn006', 'payment for fee note FN-006', 'Baraka Hardware', '2026-09-30')];
 /*

@@ -11,7 +11,7 @@ import { atAGlanceTiles } from './what-this-session-holds';
  * count says how much; the sub-line now says what.
  */
 const base = {
-  agreed: 0, movedOnTargets: null, waiting: 0, backedPct: null, numberWasSaid: false, stillToAnswer: 0,
+  agreed: 0, movedOnTargets: null, waiting: 0, proof: null, numberWasSaid: false, stillToAnswer: 0,
 };
 const tile = (tiles: ReturnType<typeof atAGlanceTiles>, label: string) => tiles.find((t) => t.label === label)!;
 

@@ -98,6 +98,7 @@ describe('GroundsService - participant serialization (GW-01)', () => {
  * one only if the row somehow has none) and re-sends the email. Throws when
  * the participant has already accepted.
  */
+/* Updated 15 December 2026 (group C review): the people here were invited already (invitedAt), because an invitation still held is not sent again. */
 describe('GroundsService.resendParticipantInvite - GW-24', () => {
   function makePrisma(ground: any, participant: any, initiator: any) {
     const updated: any[] = [];
@@ -117,7 +118,8 @@ describe('GroundsService.resendParticipantInvite - GW-24', () => {
 
   it('generates a new token and sends the invite this situation sends', async () => {
     const ground = { id: 'g1', organizationId: 'org1', label: 'Test Ground', initiatorId: 'u1' };
-    const participant = { id: 'p1', groundId: 'g1', email: 'other@test.com', userId: null };
+    /* As the database gives the row, with what the one joined rule reads (changed for D-19-R5-01: joined is no longer a missing sign-in). */
+    const participant = { id: 'p1', groundId: 'g1', email: 'other@test.com', userId: null, partyType: 'PARTICIPANT', cameThroughTheLink: false, acceptedAt: null, invitedAt: new Date('2026-12-01T08:00:00Z') };
     const initiator = { id: 'u1', firstName: 'Alice' };
     const { prisma, updated } = makePrisma(ground, participant, initiator);
     const emailSent: any[] = [];
@@ -141,7 +143,8 @@ describe('GroundsService.resendParticipantInvite - GW-24', () => {
     // isn't the newest, they land on "this link has already been used"
     // despite never having clicked anything.
     const ground = { id: 'g1', organizationId: 'org1', label: 'Test Ground', initiatorId: 'u1' };
-    const participant = { id: 'p1', groundId: 'g1', email: 'other@test.com', userId: null, inviteToken: 'the-original-token' };
+    /* As the database gives the row, with what the one joined rule reads (changed for D-19-R5-01: joined is no longer a missing sign-in). */
+    const participant = { id: 'p1', groundId: 'g1', email: 'other@test.com', userId: null, partyType: 'PARTICIPANT', cameThroughTheLink: false, acceptedAt: null, inviteToken: 'the-original-token', invitedAt: new Date('2026-12-01T08:00:00Z') };
     const initiator = { id: 'u1', firstName: 'Alice' };
     const { prisma, updated } = makePrisma(ground, participant, initiator);
     const email: any = { sendTheInviteThisGroundSends: jest.fn(async () => undefined) };

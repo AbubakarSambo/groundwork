@@ -128,8 +128,7 @@
    "createdAt": "2026-10-30T07:40:49.587Z",
    "user": {
     "firstName": "Zawadi",
-    "lastName": "Mwangi",
-    "awaitingOrgApproval": false
+    "lastName": "Mwangi"
    },
    "notLetIn": false,
    "notLetInYet": false,
@@ -217,8 +216,7 @@
    "createdAt": "2026-10-30T07:40:49.588Z",
    "user": {
     "firstName": "Juma",
-    "lastName": "Otieno",
-    "awaitingOrgApproval": false
+    "lastName": "Otieno"
    },
    "notLetIn": false,
    "notLetInYet": false,
@@ -306,8 +304,7 @@
    "createdAt": "2026-10-30T07:40:49.583Z",
    "user": {
     "firstName": "Wairimu",
-    "lastName": "Njoroge",
-    "awaitingOrgApproval": false
+    "lastName": "Njoroge"
    },
    "notLetIn": false,
    "notLetInYet": false,
@@ -416,8 +413,7 @@
    "createdAt": "2026-10-30T07:40:49.585Z",
    "user": {
     "firstName": "Amani",
-    "lastName": "Wekesa",
-    "awaitingOrgApproval": false
+    "lastName": "Wekesa"
    },
    "notLetIn": false,
    "notLetInYet": false,
@@ -526,8 +522,7 @@
    "createdAt": "2026-10-30T07:40:49.586Z",
    "user": {
     "firstName": "Chidi",
-    "lastName": "Okeke",
-    "awaitingOrgApproval": false
+    "lastName": "Okeke"
    },
    "notLetIn": false,
    "notLetInYet": false,
@@ -693,8 +688,7 @@
    "createdAt": "2026-10-30T07:40:49.589Z",
    "user": {
     "firstName": "Neema",
-    "lastName": "Kamau",
-    "awaitingOrgApproval": false
+    "lastName": "Kamau"
    },
    "notLetIn": false,
    "notLetInYet": false,
@@ -1326,7 +1320,7 @@
  },
  "daysLeft": 67,
  "endsOn": "2027-01-28T07:40:49.580Z",
- "runsUntilItIsEnded": false,
+ "untilItIsEnded": null,
  "sessionClock": {
   "currentSession": 2,
   "plannedSessions": 12,

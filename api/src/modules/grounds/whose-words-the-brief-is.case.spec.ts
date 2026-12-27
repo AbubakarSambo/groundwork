@@ -113,10 +113,12 @@ describe('rewriting it: only the lead, unless the lead has left, and then who di
     expect(log.briefChangedBy.byAnAdminSentence).toBeUndefined();
   });
 
-  it('an admin may not rewrite a present lead\'s words, and nothing is written', async () => {
+  /* Refused before the 19 December demo run, issue 8 (an exception to decision 63, for Hafsah to confirm): an admin of the organisation may change
+     what a check-in asks while its lead is there, and is named as the admin who did it. */
+  it('an admin of the organisation may rewrite it while the lead is there, and is named as an admin', async () => {
     const { service, updated } = makeService();
-    await expect(service.updateTimeline('g1', OTIENO, { brief: 'Sell 25 water pumps this quarter.' })).rejects.toThrow(/Wanjiru Mwangi/);
-    expect(updated).not.toHaveBeenCalled();
+    await service.updateTimeline('g1', OTIENO, { brief: 'Sell 25 water pumps this quarter.' });
+    expect(updated.mock.calls[0][0].data.groundAuditLog.briefChangedBy.byAnAdminSentence).toBe('Otieno Kamau, an admin of the organisation, changed what this check-in is for.');
   });
 
   it('once the lead has left, an admin may, and the sentence naming who did it is recorded', async () => {

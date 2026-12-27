@@ -7,7 +7,7 @@ import { everythingOutstandingFor } from './the-leads-daily-nudge';
  */
 const NOW = new Date('2026-10-12T06:00:00Z');
 const day = (s: string) => new Date(`${s}T00:00:00Z`);
-const person = (userId: string, first: string) => ({ userId, email: `${first.toLowerCase()}@x.test`, nameGiven: null, managingOnly: false, leftAt: null, user: { firstName: first, lastName: null, awaitingOrgApproval: false } });
+const person = (userId: string, first: string) => ({ userId, email: `${first.toLowerCase()}@x.test`, nameGiven: null, managingOnly: false, leftAt: null, user: { firstName: first, lastName: null } });
 const SALES = { id: 'g-old', label: 'Sales team', scenario: 'ALIGNMENT', overWhatsApp: null, organizationId: 'org-1', initiatorId: 'u-wairimu', timelineDays: 84, cadence: 'WEEKLY', createdAt: day('2026-08-01') };
 const RENEWALS = { id: 'g-new', label: 'Renewals push', scenario: 'ALIGNMENT', overWhatsApp: null, organizationId: 'org-1', initiatorId: 'u-wairimu', timelineDays: 84, cadence: 'WEEKLY', createdAt: day('2026-09-20') };
 const PEOPLE: any[] = [

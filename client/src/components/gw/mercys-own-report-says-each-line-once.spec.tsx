@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { TheCheckInYouJustFinished } from './TheCheckInYouJustFinished'
 
 /**
- * THE DROP ACCESS SHORT RUN (gw_sweep_drop3), ITEM 14. Mercy's own report of 14 October, session 3, as served (myRows), read
+ * THE BARIDI APPLIANCES SHORT RUN (gw_sweep_drop3), ITEM 14. Mercy's own report of 14 October, session 3, as served (myRows), read
  * "For Greenfield, we got the order signed yesterday for 25 units. It's actually KES 125,000." and "Delivery is set for Friday,
  * and they'll pay then." under What you did well and again under What you told me. Each line is now said once, on Release 1's
  * sales check-in (the server marks the report releaseOneSalesReport only where the organisation's switch is on). With the

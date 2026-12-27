@@ -11,7 +11,7 @@ import { TheReportHeader } from './TheReportHeader'
 function renderHeader(canRunThisCheckIn: boolean) {
   return render(
     <MemoryRouter>
-      <TheReportHeader id="g1" title="Weekly sales push, Nairobi" canRunThisCheckIn={canRunThisCheckIn} isAParty={!canRunThisCheckIn} active="report" />
+      <TheReportHeader id="g1" title="Weekly sales push, Nairobi" ground={{ initiatorId: canRunThisCheckIn ? 'u-me' : 'u-lead', participants: [{ userId: 'u-me' }] }} me="u-me" active="report" />
     </MemoryRouter>,
   )
 }
@@ -27,5 +27,16 @@ describe('the check-in header link', () => {
   it('keeps "Your check-in" for the lead', () => {
     renderHeader(true)
     expect(screen.getByRole('link', { name: 'Your check-in' }).getAttribute('href')).toBe('/grounds/g1')
+  })
+
+  /* Recording 19, F1: Abubakar set up two check-ins with no part in either, and read "Your check-in" and a My work tab note on both. */
+  it('draws no "Your check-in" for a lead who takes no part in it', () => {
+    render(
+      <MemoryRouter>
+        <TheReportHeader id="g1" title="National Assembly" ground={{ initiatorId: 'u-me', participants: [{ userId: 'u-me', managingOnly: true }] }} me="u-me" active="report" />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByText('Your check-in')).toBeNull()
+    expect(screen.queryByRole('tab', { name: 'Check-in' })).toBeNull()
   })
 })

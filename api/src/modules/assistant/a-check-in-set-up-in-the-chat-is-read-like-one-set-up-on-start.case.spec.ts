@@ -5,6 +5,10 @@ import { EXPECTATION_PROMPT } from '../conversation/prompt-library';
 import { boardAs, person } from '../board/the-switchboards-sections-harness';
 import { CHECK_IN_SETUP_PROMPT } from './a-check-in-set-up-by-talking';
 
+/* The usual end of a check-in is said back before the yes (D-165), worked out from today, so the day is read as a day here. */
+const withTheUsualEnd = (s: string) => s.replace(/runs until \w+ \d+ \w+ \d{4}\./g, 'runs until (the usual end).');
+
+
 /**
  * A CHECK-IN SET UP IN THE CHAT IS READ LIKE ONE SET UP ON /start (Hafsah, in the browser, 22 November 2026: "it didn't hold").
  *
@@ -37,14 +41,15 @@ function gemini() {
     respond: jest.fn(async () => { throw new Error('no composing here'); }),
     extract: jest.fn(async (prompt: string, history: any[]) => {
       /* The one reading of the situation and the kind (which-situation-this-is.ts). */
-      if (/say which situation it is, how sure you are, and what kind of work/.test(prompt)) return { scenario: 'PULSE_CHECK', confidence: 'low', kind: 'sales team' };
+      if (/say which situation it is, how sure you are/.test(prompt)) return { scenario: 'PULSE_CHECK', confidence: 'low', kind: 'sales team' };
       /*
        * The set-up's turn (a-check-in-set-up-by-talking.ts). Changed 24 November 2026: the set-up is led by the model, which reads the whole
        * conversation and writes each reply, so this answers as Gemini would for each thing she says, instead of reading one answer into a slot.
        */
       if (prompt === CHECK_IN_SETUP_PROMPT) {
         const said = /Their new message: ([\s\S]*)$/.exec(String(history?.[0]?.content ?? ''))?.[1] ?? '';
-        if (/freezers/.test(said)) return { reply: 'Who are your two reps? Give me an email address for each of them.', newCheckIns: [{ updatesOn: 'sales of 8 freezers and activation of 4 Drop Access points' }] };
+        /* Changed 17 December 2026 (D-247W): a set-up's targets are kept by its one writer, from the set-up's own reading of them, as Gemini gives them. */
+        if (/freezers/.test(said)) return { reply: 'Who are your two reps? Give me an email address for each of them.', newCheckIns: [{ updatesOn: 'sales of 8 freezers and activation of 4 Drop Access points', targets: [{ name: 'Freezers sold a week', target: 8, unit: 'freezers', whose: 'each' }, { name: 'Drop Access points activated a week', target: 4, unit: 'points', whose: 'each' }] }] };
         if (/kito@/.test(said)) return { reply: 'How often should they check in?', newCheckIns: [{ people: [{ name: 'Kito Dube', email: 'kito@msingi.test' }, { name: 'Lerato Nkosi', email: 'lerato@msingi.test' }] }] };
         if (/Every week/.test(said)) return { reply: '', newCheckIns: [{ cadence: 'WEEKLY' }] };
         return null;
@@ -75,6 +80,7 @@ function theChat() {
 
   /* GroundsService's writers, as the chat calls them. */
   (h.service as any).grounds = {
+    mayOpenHere: async () => ({ may: true, waits: false }),
     create: jest.fn(async (_o: string, _u: string, dto: any) => {
       db.ground = { id: 'g-new', initiatorId: 'u-lead', organizationId: 'org-a', peopleWorkTogether: true, participants: PEOPLE, scenario: dto.scenario, kindOfWork: dto.kindOfWork ?? null, label: dto.label };
       return { id: 'g-new' };
@@ -109,6 +115,9 @@ function theChat() {
     await conversation.keepTheAimsTheySaid(checkIn, { about: { isTheLead: true, who: 'Neema Achieng', checkInId: checkIn.id, groundId: checkIn.groundId, participantId: checkIn.participantId }, targets: HER_SETUP_ASSESSED }, how.setup);
   });
   (h.service as any).conversation = conversation;
+  /* The board's writer of a target, which the set-up's one writer keeps her targets through. */
+  (h.service as any).board = { createObjective: jest.fn(async (_g: string, _u: string, dto: any) => { const o = { ...dto, setByParticipantId: 'p-lead' }; db.objectives.push(o); return o; }) };
+  h.prisma.groundParticipant.findMany = jest.fn(async () => [{ id: 'p-kito', email: 'kito@msingi.test' }, { id: 'p-lerato', email: 'lerato@msingi.test' }]);
   (h.service as any).events = { emit: jest.fn() };
 
   const say = async (m: string) => textOf(await h.service.respond('org-a', 'p1', m));
@@ -136,17 +145,20 @@ describe('a check-in set up in the chat, as Neema at Msingi Foods sets it up', (
 
   it('is said back and opened as a sales team, with her words kept, and her targets on record with nothing waiting for a card', async () => {
     const { said, grounds, db, conversation } = await setItUp();
-    expect(said[2]).toBe('Here is the check-in I will open. It is called "Updates on sales of 8 freezers and activation of 4 Drop Access points", and it asks for updates on sales of 8 freezers and activation of 4 Drop Access points. I will run it as a check-in to set goals and keep the team on track. Kito Dube (kito@msingi.test) and Lerato Nkosi (lerato@msingi.test) will be in it, and each of them will be emailed an invitation. Each of them will read what it is for in these words, "You check in every week with your updates on sales of 8 freezers and activation of 4 Drop Access points." They will check in every week. Shall I open it?');
-    expect(said[3]).toBe('I have opened "Updates on sales of 8 freezers and activation of 4 Drop Access points". Kito Dube and Lerato Nkosi have been invited.');
+    expect(withTheUsualEnd(said[2])).toBe('Here is the check-in I will open. It asks for updates on sales of 8 freezers and activation of 4 Drop Access points. Kito Dube (kito@msingi.test) and Lerato Nkosi (lerato@msingi.test) will be in it, and each of them will be invited by email. Each of them will read what it is for in these words, "You check in every week with your updates on sales of 8 freezers and activation of 4 Drop Access points." They will check in every week, from 8 in the morning, and it runs until (the usual end). Tell me if you want it to end on another day. The board will track these targets. Each of them has their own target of Freezers sold a week, 8 freezers, counted against what each person does. Each of them has their own target of Drop Access points activated a week, 4 points, counted against what each person does. It gets the board for sales team, because that fits what it tracks. You can change it on the People page. You can tell me more people to add at any time. Shall I open it?');
+    expect(said[3]).toBe('I have opened "Updates on sales of 8 freezers and activation of 4 Drop Access points". Kito Dube and Lerato Nkosi have been invited. The board now tracks the 4 targets you gave.');
     expect(grounds.create.mock.calls[0][2]).toEqual(expect.objectContaining({ scenario: 'OKR_ALIGNMENT', kindOfWork: 'sales team', cadence: 'WEEKLY' }));
     expect(db.setupWords?.text).toContain('They each sell 8 freezers and activate 4 Drop Access points a week.');
     /* Read as /start reads a set-up: assessed as set-up, her targets read from her words, then what else set-up gave. */
     expect(conversation.assessAndThenRead).toHaveBeenCalledWith(expect.objectContaining({ id: 'c-lead-1', participantId: 'p-lead', groundId: 'g-new' }), expect.objectContaining({ howItEnded: 'setup saved', setup: expect.objectContaining({ words: expect.arrayContaining([WHAT_SHE_SAID]) }) }));
     expect(grounds.keepWhatSetupGave).toHaveBeenCalledWith('g-new', 'u-lead', 'c-lead-1');
     expect(db.held).toEqual([]);
+    /* One target of their own for each rep, with their name on it; the set-up's assessment keeps none beside them (D-247W). */
     expect(db.objectives.map((o: any) => [o.name, o.target, o.ownerParticipantId])).toEqual([
-      ['Each rep sells 8 freezers a week.', 8, null],
-      ['Each rep activates 4 Drop Access points a week.', 4, null],
+      ['Freezers sold a week', 8, 'p-kito'],
+      ['Freezers sold a week', 8, 'p-lerato'],
+      ['Drop Access points activated a week', 4, 'p-kito'],
+      ['Drop Access points activated a week', 4, 'p-lerato'],
     ]);
   });
 
@@ -156,10 +168,23 @@ describe('a check-in set up in the chat, as Neema at Msingi Foods sets it up', (
       const b = await theBoardAs(db, userId, role);
       const served = JSON.stringify(b);
       expect(b.kindOfWork).toBe('sales team');
-      expect((b.objectives ?? []).map((o: any) => o.name)).toEqual(['Each rep sells 8 freezers a week.', 'Each rep activates 4 Drop Access points a week.']);
-      expect((b.objectives ?? []).map((o: any) => o.target)).toEqual([8, 4]);
+      const names = (b.objectives ?? []).map((o: any) => o.name);
+      if (userId === 'u-kito') expect(names).toEqual(expect.arrayContaining(['Freezers sold a week should reach 8 for you.', 'Drop Access points activated a week should reach 4 for you.']));
+      else expect(names).toEqual(['Freezers sold a week should reach 8 for Kito Dube.', 'Freezers sold a week should reach 8 for Lerato Nkosi.', 'Drop Access points activated a week should reach 4 for Kito Dube.', 'Drop Access points activated a week should reach 4 for Lerato Nkosi.']);
       expect(served).not.toContain('Nothing is on this board yet');
       expect(served).not.toContain('No targets set yet');
     }
+  });
+});
+
+/*
+ * SOMEBODY ADDED WITH THEIR OWN PART LEAVES WHAT IT IS FOR AS IT IS (20-day run, retest 14, D-08-R14-04). Amani asked Ask to bring Faith into
+ * the Shela Dunes brochure check-in, "She is doing the rates insert and the directions page", and the set-up rewrote what everybody in it reads
+ * with Faith's two pages, so Neema's invitation said the check-in is about the rates insert and the directions page. The set-up is told that
+ * adding somebody with their part is an add alone.
+ */
+describe('adding somebody with their own part', () => {
+  it('is an add alone: the set-up is told what it is for stays as it is for everybody in it', () => {
+    expect(CHECK_IN_SETUP_PROMPT).toContain("never one person's own part: somebody added with the pages or the jobs they will do is addPeople alone, and what the check-in is for stays as it is for everybody in it.");
   });
 });

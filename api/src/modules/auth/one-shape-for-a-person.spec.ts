@@ -26,11 +26,14 @@ const SRC = readFileSync(join(__dirname, 'auth.service.ts'), 'utf8')
 
 describe('one shape for a person', () => {
   it('the shape exists and computes the field rather than copying it', () => {
-    expect(SRC).toMatch(/private theUserShape\(/);
-    const start = SRC.indexOf('private theUserShape(');
-    const body = SRC.slice(start, start + 1400);
+    /* Updated 15 December 2026 (D-082, group C second review): the shape reads the role from the membership row, so it is async now. */
+    expect(SRC).toMatch(/private async theUserShape\(/);
+    const start = SRC.indexOf('private async theUserShape(');
+    /* The whole of the shape, to its closing brace: a count of characters failed when the person's own phone number was added to it (25 December 2026). */
+    const body = SRC.slice(start, SRC.indexOf('\n  }', start));
     /* The rule is asked once, and both the yes or no and its reason are read from that one answer. */
-    expect(body).toContain('const mayOpenACheckIn = mayOpen(');
+    /* Updated 15 December 2026 (group C third review): from the role they hold here, which fails closed. */
+    expect(body).toContain('const mayOpenACheckIn = roleHere ? mayOpen({ role: roleHere }');
     expect(body).toContain('mayOpenCheckIns: mayOpenACheckIn.may');
     /* The reason is sent only where they may not, in the rule's own sentence (release test bug 95, ec69054b5). Still computed, never copied. */
     expect(body).toContain('...(mayOpenACheckIn.may ? {} : { whyYouCannotOpenCheckIns: mayOpenACheckIn.because })');
@@ -46,7 +49,7 @@ describe('one shape for a person', () => {
      * The shape's OWN body is that literal, by definition, so it is cut out before looking - a check
      * that fires on the thing it protects teaches people to delete it.
      */
-    const start = SRC.indexOf('private theUserShape(');
+    const start = SRC.indexOf('private async theUserShape(');
     const outside = SRC.slice(0, start) + SRC.slice(SRC.indexOf('\n  }', start));
     const handBuilt = [...outside.matchAll(/\{\s*id:\s*user\.id,\s*email:\s*user\.email/g)];
     expect(handBuilt).toHaveLength(0);

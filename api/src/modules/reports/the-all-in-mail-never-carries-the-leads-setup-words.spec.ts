@@ -24,7 +24,9 @@ async function theAllInMails(told: string | null) {
   const answered = [{ participantId: 'fatuma', status: 'COMPLETED' }];
   const service: any = Object.create(ReportsService.prototype);
   service.prisma = {
-    ground: { findUnique: jest.fn(async () => ({ id: 'g', label: 'Weekly spend', initiatorId: 'u-baraka', scenario: 'TEAM_UPDATES', brief: BRIEF, toldToParticipants: told, participants: people })) },
+    /* With its check-ins where they are asked for, as the database gives them to the round's one count (theRoundOn). */
+    ground: { findUnique: jest.fn(async (a: any) => ({ id: 'g', label: 'Weekly spend', initiatorId: 'u-baraka', scenario: 'TEAM_UPDATES', brief: BRIEF, toldToParticipants: told, participants: people,
+      ...(a?.select?.checkIns ? { checkIns: answered.map((c: any, i: number) => ({ id: `c-${i}`, ...c, sessionNumber: 1, turns: [{ id: `t-${i}` }] })) } : {}) })) },
     reportNotice: { findMany: jest.fn(async () => []), create: jest.fn(async () => ({})), deleteMany: jest.fn() },
     groundParticipant: {
       findMany: jest.fn(async ({ where }: any) => (where?.groundId ? people.map((p) => ({ ...p, checkIns: answered.filter((c) => c.participantId === p.id).map((c) => ({ ...c, sessionNumber: 1, turns: [{ id: 't' }] })) })) : [])),

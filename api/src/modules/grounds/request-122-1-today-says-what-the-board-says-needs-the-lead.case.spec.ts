@@ -26,7 +26,7 @@ function today(list: any[]) {
   const grounds: any = { list: jest.fn(async () => list), listAwaitingApproval: jest.fn(async () => []) };
   const prisma: any = {
     organizationMembership: { findMany: jest.fn(async () => []) },
-    user: { findUnique: jest.fn(async () => ({ awaitingOrgApproval: false })) },
+    user: { findUnique: jest.fn(async () => ({})) },
   };
   const boards = { get: jest.fn(async (_id: string, userId: string) => boardAs(review5(), userId, userId === 'u-grace' ? 'ADMIN' : 'MEMBER')) };
   const moduleRef: any = { get: jest.fn(() => boards) };

@@ -92,7 +92,8 @@ describe('a document is read, not agreed', () => {
     /* Changed 4 October 2026: see above. */
     /* Changed 5 October 2026: see above. */
     expect(plain).toContain("const ourOwnWords = [contextNotSaid, tookTheNumbers, whereToTakeIt, offerAnswered.weSay].filter(Boolean).join('\\n\\n')");
-    expect(plain).toContain('data: { content: `${ourOwnWords}');
+    /* Changed 17 December 2026: the turn is saved once, through changed(), which gathers every change to it; our own words go in that way. */
+    expect(plain).toContain('changed({ content: `${ourOwnWords}');
     expect(theStreamedRouteRunsThePlainRoute(CONVO)).toBe(true);
   });
 });

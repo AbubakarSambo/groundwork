@@ -102,7 +102,7 @@ describe('Amani, a member, reads what is hers', () => {
 
   it('reads a plain sentence in every section that is empty, and no section for a suite that is off', async () => {
     open(AMANI, EMPTY, {})
-    expect(within(section('Your to-dos')).getByText('You have no to-dos open. To add one, tell Groundwork in Ask what you want to remember.')).toBeInTheDocument()
+    expect(within(section('Your to-dos')).getByText('You have no to-dos open. To add one, tell your assistant what you want to remember.')).toBeInTheDocument()
     expect(within(section('What you said you’d do')).getByText(/You have not said you would do anything in a check-in yet/)).toBeInTheDocument()
     expect(within(section('Coaching')).getByText(/There is no coaching step for you yet/)).toBeInTheDocument()
     expect(within(section('Something that keeps coming up')).getByText(/Nothing has come up often enough about your work to name/)).toBeInTheDocument()

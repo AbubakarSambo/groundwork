@@ -70,7 +70,7 @@ function setup(opts: { on?: boolean; engine?: boolean } = {}) {
       { roleName: 'Stock planning', says: 'That is why Kwame waited three weeks for freezers.', createdAt: new Date('2026-09-21') },
     ] : [])) },
   };
-  return { svc: new RoleMapService(prisma), as: (userId: string) => ({ userId, organizationId: ORG }), writes };
+  return { svc: new RoleMapService(prisma), as: (userId: string) => ({ userId, organizationId: ORG }), writes, prisma };
 }
 
 const LABELS = /\b(PIP|exit|at[- ]risk|low[- ]performer|flight risk|score|rating)\b/i;
@@ -96,11 +96,11 @@ describe('Grace, an admin', () => {
     const { svc, as } = setup();
     const b = await svc.board(as('u-grace'));
     expect(b.roles).toEqual([
-      { name: 'Head of operations', owns: 'People, pay, finance and credit terms', heldBy: ['Grace Achieng'] },
-      { name: 'Sales lead', owns: 'The sales team', heldBy: ['Wairimu Kamau'] },
-      { name: 'Sales rep', owns: 'Their own customers and deals', heldBy: ['Aisha Otieno', 'Miriam Wanjiku'] },
-      { name: 'Stock planning', owns: 'Booking freezers before customers need them', heldBy: [] },
-      { name: 'Operations lead', owns: null, heldBy: ['Kamau Njenga'] },
+      { name: 'Head of operations', owns: 'People, pay, finance and credit terms', heldBy: ['Grace Achieng'], told: [], waitsOn: [] },
+      { name: 'Sales lead', owns: 'The sales team', heldBy: ['Wairimu Kamau'], told: [], waitsOn: [] },
+      { name: 'Sales rep', owns: 'Their own customers and deals', heldBy: ['Aisha Otieno', 'Miriam Wanjiku'], told: [], waitsOn: [] },
+      { name: 'Stock planning', owns: 'Booking freezers before customers need them', heldBy: [], told: [], waitsOn: [] },
+      { name: 'Operations lead', owns: null, heldBy: ['Kamau Njenga'], told: [], waitsOn: [] },
     ]);
     expect(b.nobody).toEqual([{ name: 'Stock planning', why: null }]);
   });
@@ -110,6 +110,22 @@ describe('Grace, an admin', () => {
     const b = await svc.board(as('u-grace'));
     expect(b.roles.find((r) => r.name === 'Sales lead')?.owns).toBe('The sales target and the sales team');
     expect(b.nobody).toEqual([{ name: 'Stock planning', why: 'That is why Kwame waited three weeks for freezers.' }]);
+  });
+
+  it('reads all four answers of a role interview, by who gave them, and who the interview still waits on; a first check-in\'s reading gives only what it owns (D-16-R6-03)', async () => {
+    const { svc, as, prisma } = setup() as any;
+    prisma.roleInterviewAnswer.findMany = jest.fn(async () => [
+      { roleName: 'Sales lead', personExternalId: 'p-wairimu', source: 'interview', owns: 'the sales target', decides: 'the discount up to 10 percent', dependsOn: 'Operations for stock', dependedOnBy: 'the sales reps', createdAt: new Date('2027-01-15') },
+      { roleName: 'Sales rep', personExternalId: 'p-aisha', source: 'first_check_in', owns: 'her own customers', decides: 'which shop first', dependsOn: null, dependedOnBy: null, createdAt: new Date('2027-01-14') },
+    ]);
+    prisma.assistantProposal = { findMany: jest.fn(async () => [{ personExternalId: 'p-miriam', payload: { roleName: 'Sales rep' } }]) };
+    const b = await svc.board(as('u-grace'));
+    const lead = b.roles.find((r: any) => r.name === 'Sales lead');
+    expect(lead.told).toEqual([{ by: 'Wairimu Kamau', owns: 'the sales target', decides: 'the discount up to 10 percent', dependsOn: 'Operations for stock', dependedOnBy: 'the sales reps', on: new Date('2027-01-15'), corrections: [] }]);
+    const rep = b.roles.find((r: any) => r.name === 'Sales rep');
+    expect(rep.owns).toBe('her own customers');
+    expect(rep.told).toEqual([]);
+    expect(rep.waitsOn).toEqual(['Miriam Wanjiku']);
   });
 });
 

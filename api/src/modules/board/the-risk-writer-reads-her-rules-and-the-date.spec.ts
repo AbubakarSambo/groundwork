@@ -1,4 +1,4 @@
-import { writeTheRisks, theRisksAsThisReaderReadsThem, theRiskKeptOn, onlyTheRisksThatHold, RISK_KEPT, RISK_WRITER_VERSION, THE_RISK_WRITER_PROMPT, THE_TEAM_SENTENCE_PROMPT } from './the-risk-writer';
+import { writeTheRisks, afterTheRecordChanged, theRisksAsThisReaderReadsThem, theRiskKeptOn, onlyTheRisksThatHold, RISK_KEPT, RISK_WRITER_VERSION, THE_RISK_WRITER_PROMPT, THE_TEAM_SENTENCE_PROMPT } from './the-risk-writer';
 import { answeringBothReadings } from './the-risk-writers-two-readings.stand-in';
 import * as theOneCount from '../reports/how-many-have-answered';
 import { theDirectMorningFor, aRiskToldKey } from '../engagement/the-direct-morning';
@@ -15,6 +15,7 @@ import { theWholeCheckIn } from '../reports/the-whole-check-in-is-read';
 import { whatIsOutstandingFor } from '../engagement/the-leads-daily-nudge';
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import { aModelWhoseCheckFindsNothing } from '../account/the-writers-check.stand-in';
 
 /**
  * THE RISK WRITER READS HER RULES AND THE DATE (Halden round 3, group 11).
@@ -81,7 +82,14 @@ function aRecord(grounds: Ground[], extra: { lapsed?: any[] } = {}) {
 /**
  * THE STAND-IN MODEL. It reads only what it is given: today's date, each item's ETA, expiry, cost per day and addressee, her rules and the
  * history's lessons, and works out the latest useful date from them.
+ *
+ * Changed 24 December 2026 (one-source plan, step 4, part 1). The writer hands the account as JSON and each sentence says its facts as
+ * pointers to it (the item's name and its details), filled in when it is read; so the stand-in reads the JSON and writes parts, and what
+ * Ebele and Musa read says the item's name and each detail as the account does ("on Saturday 5 December", never the model's own "on 5
+ * December"). Changed again the same day: each sentence is its facts, said by Groundwork, then the writer's own words, so the stand-in
+ * writes sentences and the words around each detail now follow it.
  */
+const theAccountGiven = (content: string) => JSON.parse(content.split('\n').find((l) => l.startsWith('{"items"'))!);
 function aModelThatReadsWhatItIsGiven(seen: string[]): any {
   return answeringBothReadings({
     extract: async (system: string, messages: any[]) => {
@@ -91,37 +99,43 @@ function aModelThatReadsWhatItIsGiven(seen: string[]): any {
       const today = /TODAY: (\d{4}-\d{2}-\d{2})/.exec(content)![1];
       const minus = (d: string, n: number) => new Date(new Date(`${d}T12:00:00Z`).getTime() - n * 86_400_000).toISOString().slice(0, 10);
       const risks: any[] = [];
-      for (const line of content.split('\n').filter((l) => /^\[i-/.test(l))) {
-        const id = /^\[([^\]]+)\]/.exec(line)![1];
-        const owner = /owned by \[([^\]]+)\]/.exec(line)?.[1];
-        /* Every day is handed to it in words, "Saturday 5 December 2026", never in figures (R7-9). */
-        const aDay = (words?: string) => (words ? new Date(`${words} 12:00 UTC`).toISOString().slice(0, 10) : undefined);
-        const eta = aDay(/ETA \w+day (\d{1,2} \w+ \d{4})/.exec(line)?.[1]);
-        const expiry = aDay(/Expiry \w+day (\d{1,2} \w+ \d{4})/.exec(line)?.[1]);
-        const perDay = /Cost per day ₦([\d,]+)/.exec(line)?.[1];
+      for (const item of theAccountGiven(content).items) {
+        const id = item.id;
+        const owner = /^\[([^\]]+)\]/.exec(item.owner ?? '')?.[1];
+        const detail = (label: string) => item.details.find((d: any) => d.label === label)?.value as string | undefined;
+        const the = (label: string) => ({ fact: 'detail', ref: id, label });
+        /* Changed 24 December 2026 (one-source plan, step 4, the correction of direction): the stand-in says the item's details itself, in the
+           record's words, as the real writer now does, so what each reader reads is unchanged. */
+        const lc = (l: string) => l.replace(/^(?![A-Z]{2,}\b)./, (c) => c.toLowerCase());
+        const and = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+        const forIt = (labels: string[]) => `For ${item.name}, ${and(labels.map((l) => `the ${lc(l)} is ${detail(l)}`))}. `;
+        /* Every day is handed to it in words, "Saturday 5 December", never in figures (R7-9), and with no year in today's year (D-03-R17-04). */
+        const year = /^TODAY: (\d{4})/m.exec(content)?.[1];
+        const aDay = (words?: string) => (words ? new Date(`${/\d{4}$/.test(words) ? words : `${words.replace(/^\w+day /, '')} ${year}`} 12:00 UTC`).toISOString().slice(0, 10) : undefined);
+        const eta = aDay(detail('ETA'));
+        const expiry = aDay(detail('Expiry'));
+        const perDay = detail('Cost per day')?.replace(/[^\d]/g, '');
         if (eta && /21 days before its ship's ETA/.test(content)) {
+          const says = [{ about: [...(detail('Vessel') ? [the('Vessel')] : []), the('ETA'), ...(perDay ? [the('Cost per day')] : [])], says: `${forIt([...(detail('Vessel') ? ['Vessel'] : []), 'ETA', ...(perDay ? ['Cost per day'] : [])])}Their certificate is not out, because the revalidated Form M is still with the bank.` }];
           risks.push({
-            item: id, latest_useful_date: minus(eta, 21), cost: perDay ? { amount: Number(perDay.replace(/,/g, '')), currency: '₦', per: 'day' } : undefined,
-            says_to_the_lead: `The irrigation pumps for IDEC-2026-035 arrive on the MV Kribi Star on 5 December, and their certificate is not out, because the revalidated Form M is still with the bank${perDay ? `. Each day of delay would cost ₦${perDay}` : ''}.`,
-            says_to_the_team: `The irrigation pumps for IDEC-2026-035 arrive on the MV Kribi Star on 5 December, and their certificate is not out, because the revalidated Form M is still with the bank${perDay ? `. Each day of delay would cost ₦${perDay}` : ''}.`,
+            item: id, latest_useful_date: minus(eta, 21), cost: perDay ? { amount: Number(perDay), currency: '₦', per: 'day' } : undefined,
+            says_to_the_lead: says, says_to_the_team: says,
             rests_on: 'history',
             rests_on_says_to_the_lead: 'After the 2025 demurrage, the office agreed to raise a ship 21 days before its ETA when its certificate is not out.',
             rests_on_says_to_the_team: 'After the 2025 demurrage, the office agreed to raise a ship 21 days before its ETA when its certificate is not out.', who_acts: owner,
           });
         } else if (expiry && expiry >= today && expiry <= minus(today, -7) && /Form M is close to expiry/.test(content)) {
+          const says = [{ about: [the('Form M'), the('Expiry')], says: `${forIt(['Form M', 'Expiry'])}The application is still under review.` }];
           risks.push({
-            item: id, latest_useful_date: minus(expiry, 7),
-            says_to_the_lead: 'The Form M MF20260010466 for the irrigation pumps (IDEC-2026-035) expires on 15 October, and the application is still under review.',
-            says_to_the_team: 'The Form M MF20260010466 for the irrigation pumps (IDEC-2026-035) expires on 15 October, and the application is still under review.',
+            item: id, latest_useful_date: minus(expiry, 7), says_to_the_lead: says, says_to_the_team: says,
             rests_on: 'brief',
             rests_on_says_to_the_lead: 'Your own rule is to be told when a Form M is close to expiry.',
             rests_on_says_to_the_team: 'The lead\'s own rule is to be told when a Form M is close to expiry.', who_acts: owner,
           });
-        } else if (/Addressed to the Group President/.test(line) && /Group President the same day/.test(content)) {
+        } else if (/Group President/.test(detail('Addressed to') ?? '') && /Group President the same day/.test(content)) {
+          const says = [{ about: [the('From'), the('Addressed to')], says: `${forIt(['From', 'Addressed to'])}It asks for a reply about the Minister's roundtable.` }];
           risks.push({
-            item: id, latest_useful_date: today,
-            says_to_the_lead: 'The MITI letter of 4 November is addressed to the Group President, and asks for a reply about the Minister\'s roundtable on 26 November.',
-            says_to_the_team: 'The MITI letter of 4 November is addressed to the Group President, and asks for a reply about the Minister\'s roundtable on 26 November.',
+            item: id, latest_useful_date: today, says_to_the_lead: says, says_to_the_team: says,
             rests_on: 'brief',
             rests_on_says_to_the_lead: 'Your own rule is that anything addressed to the Group President reaches you the same day.',
             rests_on_says_to_the_team: 'The lead\'s own rule is that anything addressed to the Group President reaches the lead the same day.', who_acts: 'lead',
@@ -132,6 +146,11 @@ function aModelThatReadsWhatItIsGiven(seen: string[]): any {
     },
   });
 }
+
+/* What each sentence above reads, its facts filled in from the account. */
+const PUMPS = 'For IDEC-2026-035 irrigation pumps, the vessel is MV Kribi Star, the ETA is Saturday 5 December and the cost per day is ₦600,000. Their certificate is not out, because the revalidated Form M is still with the bank.';
+const FORM_M = 'For IDEC-2026-035 irrigation pumps, the form M is MF20260010466 and the expiry is Thursday 15 October. The application is still under review.';
+const LETTER = 'For MITI invitation to the Minister\'s roundtable, the from is MITI and the addressed to is the Group President. It asks for a reply about the Minister\'s roundtable.';
 
 const MUSA = { id: 'p-musa', userId: 'u-musa', nameGiven: 'Musa', leftAt: null, managingOnly: false, partyType: 'RESPONDENT', user: { firstName: 'Musa', lastName: 'Bello' } };
 const CHINEDU = { id: 'p-chinedu', userId: 'u-chinedu', nameGiven: 'Chinedu', leftAt: null, managingOnly: false, partyType: 'RESPONDENT', user: { firstName: 'Chinedu', lastName: 'Okafor' } };
@@ -149,12 +168,11 @@ describe('the risk writer reads her rules and the date', () => {
     const { prisma } = aRecord([idec(thePumps({ Vessel: 'MV Kribi Star', ETA: '2026-12-05', 'Cost per day': '₦600,000' }))]);
     const seen: string[] = [];
     const now = new Date('2026-11-14T06:00:00Z');
-    expect(await writeTheRisks({ prisma, anthropic: aModelThatReadsWhatItIsGiven(seen), history }, 'g-idec', now)).toBe(1);
+    expect(await writeTheRisks({ prisma, anthropic: aModelWhoseCheckFindsNothing(aModelThatReadsWhatItIsGiven(seen)), history }, 'g-idec', now)).toBe(1);
     /* What the model was given: today, the item's dates and money, her rule and the history's lesson. */
     expect(seen[0]).toContain('TODAY: 2026-11-14, Saturday 14 November 2026.');
-    expect(seen[0]).toContain('ETA Saturday 5 December 2026');
+    expect(theAccountGiven(seen[0]).items[0].details).toEqual(expect.arrayContaining([{ label: 'ETA', value: 'Saturday 5 December' }, { label: 'Cost per day', value: '₦600,000' }]));
     expect(seen[0]).not.toMatch(/2026-12-05/);
-    expect(seen[0]).toContain('Cost per day ₦600,000');
     expect(seen[0]).toContain(`[brief] ${IDEC_BRIEF}`);
     expect(seen[0]).toContain('21 days before its ship\'s ETA');
     /* Kept on the item, the one store, with no name in it. */
@@ -164,22 +182,22 @@ describe('the risk writer reads her rules and the date', () => {
     /* What Ebele reads. */
     const [hers] = await theRisksAsThisReaderReadsThem(prisma, 'g-idec', { runsIt: true, participantId: null }, now);
     expect(hers.text).toBe(
-      'The irrigation pumps for IDEC-2026-035 arrive on the MV Kribi Star on 5 December, and their certificate is not out, because the revalidated Form M is still with the bank. Each day of delay would cost ₦600,000. '
+      PUMPS + ' '
       + 'Today, Saturday 14 November, is the latest useful day to act. '
       + 'After the 2025 demurrage, the office agreed to raise a ship 21 days before its ETA when its certificate is not out. Musa is the one to act on it.',
     );
     /* Musa reads it on his own item, as his to act on, and not the history, which is the lead's. Chinedu, whose item it is not, reads nothing. */
     const [musas] = await theRisksAsThisReaderReadsThem(prisma, 'g-idec', { runsIt: false, participantId: 'p-musa' }, now);
-    expect(musas.text).toBe('The irrigation pumps for IDEC-2026-035 arrive on the MV Kribi Star on 5 December, and their certificate is not out, because the revalidated Form M is still with the bank. Each day of delay would cost ₦600,000. Today, Saturday 14 November, is the latest useful day to act. It is yours to act on.');
+    expect(musas.text).toBe(PUMPS + ' Today, Saturday 14 November, is the latest useful day to act. It is yours to act on.');
     expect(await theRisksAsThisReaderReadsThem(prisma, 'g-idec', { runsIt: false, participantId: 'p-chinedu' }, now)).toEqual([]);
   });
 
   it('a Form M within 7 days of expiry: on 8 October, from her own rule, said as hers to her and not to Musa', async () => {
     const { prisma } = aRecord([idec(thePumps({ 'Form M': 'MF20260010466', Expiry: '2026-10-15' }))]);
     const now = new Date('2026-10-08T06:00:00Z');
-    await writeTheRisks({ prisma, anthropic: aModelThatReadsWhatItIsGiven([]), history: async () => null }, 'g-idec', now);
+    await writeTheRisks({ prisma, anthropic: aModelWhoseCheckFindsNothing(aModelThatReadsWhatItIsGiven([])), history: async () => null }, 'g-idec', now);
     const [hers] = await theRisksAsThisReaderReadsThem(prisma, 'g-idec', { runsIt: true, participantId: null }, now);
-    expect(hers.text).toBe('The Form M MF20260010466 for the irrigation pumps (IDEC-2026-035) expires on 15 October, and the application is still under review. Today, Thursday 8 October, is the latest useful day to act. Your own rule is to be told when a Form M is close to expiry. Musa is the one to act on it.');
+    expect(hers.text).toBe(`${FORM_M} Today, Thursday 8 October, is the latest useful day to act. Your own rule is to be told when a Form M is close to expiry. Musa is the one to act on it.`);
     const [musas] = await theRisksAsThisReaderReadsThem(prisma, 'g-idec', { runsIt: false, participantId: 'p-musa' }, now);
     expect(musas.text).not.toMatch(/rule|Ebele/);
     /* A day later it has passed, and says so. */
@@ -192,12 +210,12 @@ describe('the risk writer reads her rules and the date', () => {
     const fed: Ground = { id: 'g-fed', label: 'Federal ministries', brief: FED_BRIEF, items: [letter], participants: [EBELES_ROW, CHINEDU] };
     const { prisma } = aRecord([fed]);
     const now = new Date('2026-11-04T10:00:00Z');
-    await writeTheRisks({ prisma, anthropic: aModelThatReadsWhatItIsGiven([]), history: async () => null }, 'g-fed', now);
+    await writeTheRisks({ prisma, anthropic: aModelWhoseCheckFindsNothing(aModelThatReadsWhatItIsGiven([])), history: async () => null }, 'g-fed', now);
     const [hers] = await theRisksAsThisReaderReadsThem(prisma, 'g-fed', { runsIt: true, participantId: null }, now);
-    expect(hers.text).toBe('The MITI letter of 4 November is addressed to the Group President, and asks for a reply about the Minister\'s roundtable on 26 November. Today, Wednesday 4 November, is the latest useful day to act. Your own rule is that anything addressed to the Group President reaches you the same day. It is yours to act on.');
+    expect(hers.text).toBe(`${LETTER} Today, Wednesday 4 November, is the latest useful day to act. Your own rule is that anything addressed to the Group President reaches you the same day. It is yours to act on.`);
     /* Chinedu, whose item it is, reads it with Ebele named as the one to act, and not her private rule. */
     const [his] = await theRisksAsThisReaderReadsThem(prisma, 'g-fed', { runsIt: false, participantId: 'p-chinedu' }, now);
-    expect(his.text).toBe('The MITI letter of 4 November is addressed to the Group President, and asks for a reply about the Minister\'s roundtable on 26 November. Today, Wednesday 4 November, is the latest useful day to act. Ebele is the one to act on it.');
+    expect(his.text).toBe(`${LETTER} Today, Wednesday 4 November, is the latest useful day to act. Ebele is the one to act on it.`);
   });
 
   it('keeps only what holds: a live item, a real day, a figure in its own currency, somebody in the check-in', () => {
@@ -210,33 +228,34 @@ describe('the risk writer reads her rules and the date', () => {
     ], { itemIds: new Set(['i-035']), people: new Set(['p-musa']), rules: new Map([['brief', { shared: false }]]) }, new Date('2026-11-14T06:00:00Z'), null,
     [{ item: 'i-035', says_to_the_team: 'It may cost money', rests_on_says_to_the_team: 'A rule nobody gave.' }]);
     expect([...held.keys()]).toEqual(['i-035']);
-    expect(held.get('i-035')).toMatchObject({ says: { toTheLead: 'It may cost money.', toTheTeam: 'It may cost money.' }, cost: null, restsOn: null, actsParticipantId: null });
+    /* Changed 24 December 2026 (one-source plan, step 4): a sentence is kept as the sentences the model gave, its facts and its own words, and made whole when it is read. */
+    expect(held.get('i-035')).toMatchObject({ says: { toTheLead: [{ about: [], says: 'It may cost money' }], toTheTeam: [{ about: [], says: 'It may cost money' }] }, cost: null, restsOn: null, actsParticipantId: null });
   });
 
   /* A stage that reads done is somebody's word (Msingi round 9, R9-4): the item is still read, and whether it keeps a risk is the model's reading. */
   it('reads an item that is done like any other: it keeps the risk the model reads on it, loses it when the model reads none, and keeps what it had when the model gives nothing', async () => {
     const item = thePumps({ ETA: '2026-12-05' });
     const { prisma } = aRecord([idec(item)]);
-    await writeTheRisks({ prisma, anthropic: aModelThatReadsWhatItIsGiven([]), history }, 'g-idec', new Date('2026-11-10T06:00:00Z'));
+    await writeTheRisks({ prisma, anthropic: aModelWhoseCheckFindsNothing(aModelThatReadsWhatItIsGiven([])), history }, 'g-idec', new Date('2026-11-10T06:00:00Z'));
     expect(item.fields[RISK_KEPT]).toBeDefined();
-    expect(await writeTheRisks({ prisma, anthropic: { extract: async () => null }, history }, 'g-idec', new Date('2026-11-11T06:00:00Z'))).toBeNull();
+    expect(await writeTheRisks({ prisma, anthropic: aModelWhoseCheckFindsNothing({ extract: async () => null }), history }, 'g-idec', new Date('2026-11-11T06:00:00Z'))).toBeNull();
     expect(item.fields[RISK_KEPT]).toBeDefined();
     item.stage = 'Done';
     const seen: string[] = [];
-    await writeTheRisks({ prisma, anthropic: aModelThatReadsWhatItIsGiven(seen), history }, 'g-idec', new Date('2026-11-12T06:00:00Z'));
-    expect(seen[0]).toMatch(/^\[i-035\] .*, at Done/m);
+    await writeTheRisks({ prisma, anthropic: aModelWhoseCheckFindsNothing(aModelThatReadsWhatItIsGiven(seen)), history }, 'g-idec', new Date('2026-11-12T06:00:00Z'));
+    expect(theAccountGiven(seen[0]).items[0]).toMatchObject({ id: 'i-035', stands: "done, as Musa said, with nothing filed that shows it yet" });
     expect(item.fields[RISK_KEPT]).toBeDefined();
-    await writeTheRisks({ prisma, anthropic: { extract: async () => ({ risks: [] }) as any }, history }, 'g-idec', new Date('2026-11-13T06:00:00Z'));
+    await writeTheRisks({ prisma, anthropic: aModelWhoseCheckFindsNothing({ extract: async () => ({ risks: [] }) as any }), history }, 'g-idec', new Date('2026-11-13T06:00:00Z'));
     expect(item.fields[RISK_KEPT]).toBeUndefined();
   });
 });
 
 describe('the morning, Today and the "check-in is complete" email read the same stored risk', () => {
   const now = new Date('2026-11-10T06:30:00Z');
-  const KRIBI = 'The irrigation pumps for IDEC-2026-035 arrive on the MV Kribi Star on 5 December, and their certificate is not out, because the revalidated Form M is still with the bank. Each day of delay would cost ₦600,000. The latest useful day to act is Saturday 14 November. After the 2025 demurrage, the office agreed to raise a ship 21 days before its ETA when its certificate is not out. Musa is the one to act on it.';
+  const KRIBI = PUMPS + ' The latest useful day to act is Saturday 14 November. After the 2025 demurrage, the office agreed to raise a ship 21 days before its ETA when its certificate is not out. Musa is the one to act on it.';
   async function written(extra: { lapsed?: any[] } = {}) {
     const r = aRecord([idec(thePumps({ Vessel: 'MV Kribi Star', ETA: '2026-12-05', 'Cost per day': '₦600,000' }))], extra);
-    await writeTheRisks({ prisma: r.prisma, anthropic: aModelThatReadsWhatItIsGiven([]), history }, 'g-idec', now);
+    await writeTheRisks({ prisma: r.prisma, anthropic: aModelWhoseCheckFindsNothing(aModelThatReadsWhatItIsGiven([])), history }, 'g-idec', now);
     return r;
   }
 
@@ -252,8 +271,10 @@ describe('the morning, Today and the "check-in is complete" email read the same 
     const needs = m.parts.find((p) => p.key === 'needsYou')!;
     expect(needs.lead).toBe('Needs you today:');
     expect(needs.lines[0].text).toBe(KRIBI);
-    expect(needs.lines.map((l) => l.text)).toContain('The invitations to Amal and Abubakar lapsed before they joined, so send them again from People if you still want them in.');
+    expect(needs.lines.map((l) => l.text)).toContain('The invitations to Amal and Abubakar lapsed before they joined. If you still want them in, reply "send them again" and I will.');
     expect(m.subjectAfterTheName).toBe('IDEC-2026-035 irrigation pumps needs acting on by 14 November');
+    /* Recording 14, F2.6: the morning marks every risk it tells, due or not, so her close message never tells it again beside it. */
+    expect(m.toldWhenItGoes?.risks).toEqual([expect.stringMatching(/^risk\.told\.i-035\./)]);
   });
 
   it('Today says the same sentence, first in what needs her', async () => {
@@ -266,10 +287,12 @@ describe('the morning, Today and the "check-in is complete" email read the same 
   });
 
   it('the "check-in is complete" email counts it, with its day, for Ebele and for Musa, and never says "Nothing is flagged"', async () => {
-    /* On the day it is written (10 November), so 14 November is still to come, as it was for Ebele. */
-    jest.useFakeTimers({ now: now, doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'clearImmediate', 'queueMicrotask', 'hrtime', 'performance'] });
+    /* On the day it is written (10 November), so 14 November is still to come, as it was for Ebele.
+       CHANGED (recording 14, F2.6): sent in the afternoon, after the morning's hours. At half past seven, before her morning, her morning
+       carries the risk and the close message says none, so the same risk never reaches her twice in one minute. */
+    jest.useFakeTimers({ now: new Date('2026-11-10T13:30:00Z'), doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'clearImmediate', 'queueMicrotask', 'hrtime', 'performance'] });
     const { prisma } = await written();
-    (prisma as any).ground.findUnique = async () => ({ organizationId: ORG, label: 'IDEC import duty exemptions', initiatorId: EBELE.id, participants: [{ id: 'p-ebele', userId: EBELE.id, email: EBELE.email }, { id: 'p-musa', userId: 'u-musa', email: 'musa@halden.test' }, { id: 'p-chinedu', userId: 'u-chinedu', email: 'chinedu@halden.test' }] });
+    (prisma as any).ground.findUnique = async () => ({ organizationId: ORG, label: 'IDEC import duty exemptions', initiatorId: EBELE.id, participants: [{ id: 'p-ebele', userId: EBELE.id, email: EBELE.email, user: { firstName: 'Ebele' } }, { id: 'p-musa', userId: 'u-musa', email: 'musa@halden.test', user: { firstName: 'Musa' } }, { id: 'p-chinedu', userId: 'u-chinedu', email: 'chinedu@halden.test', user: { firstName: 'Chinedu' } }] });
     (prisma as any).person = { findFirst: async ({ where }: any) => ({ externalId: where.email, timezone: 'Africa/Lagos' }) };
     (prisma as any).emailPreference = { findUnique: async () => ({ unsubscribedAt: null, roundDigest: true, nudges: true, quietBeforeHour: 0, quietAfterHour: 23 }) };
     const sent: { to: string; body: string }[] = [];
@@ -279,26 +302,36 @@ describe('the morning, Today and the "check-in is complete" email read the same 
     await digest.onRoundCompleted({ groundId: 'g-idec', sessionNumber: 11, participantCount: 2, accountsGiven: 2 } as any);
     count.mockRestore();
     const to = (who: string) => sent.find((s) => s.to === who)!.body;
+    /* CHANGED (channels month, run 11, R11-7): the person who runs the check-in reads the risk itself, as on the board and in her weekly
+       letter, and the link is an extra; the count is not said again beside it. The people now carry their first names, so Musa is named. */
     expect(to(EBELE.email)).toBe([
       'Everyone has checked in for check-in 11 of IDEC import duty exemptions.',
-      '2 people took part. One risk needs acting on by Saturday 14 November, and the check-in\'s board shows what it is and who should act.',
-      'Read it on the check-in\'s board at https://app.test/grounds/g-idec',
+      '2 people took part.',
+      `Here is what is at risk. ${PUMPS} The latest useful day to act is Saturday 14 November. After the 2025 demurrage, the office agreed to raise a ship 21 days before its ETA when its certificate is not out. Musa is the one to act on it.`,
+      'You can read all of it on the check-in\'s board at https://app.test/grounds/g-idec',
     ].join('\n'));
-    expect(to('musa@halden.test')).toContain('One risk in your part of the work needs acting on by Saturday 14 November');
-    /* Chinedu has no item it is on, so he is told nothing about it, and nothing that says nothing. */
+    /* CHANGED (channels month, run 12, R12-7): this pinned the count with the risk behind the board's link, which was the fault. Somebody who does not run the check-in now reads the risk on their own part itself, as the board says it to them; the day is the same. */
+    expect(to('musa@halden.test')).toContain(`Here is what is at risk. ${PUMPS} The latest useful day to act is Saturday 14 November. It is yours to act on.`);
+    expect(to('musa@halden.test')).not.toContain('demurrage');
+    /* Chinedu has no item it is on, so he is told nothing about it, and nothing that says nothing.
+       CHANGED (channels month, run 13, R13-7, commit 1fb375c7c): somebody asked in the check-in is now told their own part first, and the
+       link reads "You can read all of it". This pinned the message from before that change. */
     expect(to('chinedu@halden.test')).toBe([
       'Everyone has checked in for check-in 11 of IDEC import duty exemptions.',
       '2 people took part.',
-      'Read it on the check-in\'s board at https://app.test/grounds/g-idec',
+      'Your answer is in.',
+      'You can read all of it on the check-in\'s board at https://app.test/grounds/g-idec',
     ].join('\n'));
     expect(sent.map((s) => s.body).join(' ')).not.toMatch(/Nothing is flagged/);
     jest.useRealTimers();
   });
 
-  it('the board reads it on the item, first in what needs her, and only on Musa\'s own row for Musa', () => {
+  /* CHANGED (20-day run, retest 12, D-12-R12-03): the office board wrote the risk as a card of its own in What needs you, and Today's share,
+     drawn in the same panel, said it again. The share is the one writer now, so the board's own rows leave the item out, and the risk is on its row. */
+  it('the board reads it on the item, leaves What needs you to the lead\'s one list, and shows it only on Musa\'s own row for Musa', () => {
     const rows = [{ id: 'i-035', name: 'IDEC-2026-035 irrigation pumps', stage: 'Waiting on someone else', ownerParticipantId: 'p-musa', dueAt: null, fields: {}, proof: [], lastSaidOn: '2026-11-05' }] as any;
     const lead = buildTheOfficeItemsBoard({ rows, risks: new Map([['i-035', { text: KRIBI, actBy: '2026-11-14' }]]), people: [{ id: 'p-musa', firstName: 'Musa' }] as any, now, zone: 'Africa/Lagos', reader: { runsIt: true, participantId: 'p-ebele' } });
-    expect(lead.needsYou.rows[0]).toEqual({ title: 'IDEC-2026-035 irrigation pumps needs acting on by Saturday 14 November', says: KRIBI });
+    expect(lead.needsYou.rows).toEqual([]);
     expect(lead.every.rows[0].inTheWay).toBe(KRIBI);
     const musa = buildTheOfficeItemsBoard({ rows, risks: new Map(), people: [{ id: 'p-musa', firstName: 'Musa' }] as any, now, zone: 'Africa/Lagos', reader: { runsIt: false, participantId: 'p-musa' } });
     expect(musa.needsYou.rows).toEqual([]);
@@ -309,7 +342,7 @@ describe('the morning, Today and the "check-in is complete" email read the same 
     const standing = async (userId: string) => (await theRecordTheyMayRead(prisma, { organizationId: ORG, userId }, now)).map((d) => d.standing ?? '').join('\n');
     expect(await standing(EBELE.id)).toContain(`A RISK ON THE RECORD, read against today:\n- On IDEC-2026-035 irrigation pumps: ${KRIBI}`);
     const musas = await standing('u-musa');
-    expect(musas).toContain('- On IDEC-2026-035 irrigation pumps: The irrigation pumps for IDEC-2026-035 arrive on the MV Kribi Star on 5 December, and their certificate is not out, because the revalidated Form M is still with the bank. Each day of delay would cost ₦600,000. The latest useful day to act is Saturday 14 November. It is yours to act on.');
+    expect(musas).toContain(`- On IDEC-2026-035 irrigation pumps: ${PUMPS} The latest useful day to act is Saturday 14 November. It is yours to act on.`);
     expect(musas).not.toMatch(/demurrage|office agreed/);
   });
 
@@ -321,7 +354,7 @@ describe('the morning, Today and the "check-in is complete" email read the same 
 describe('a morning with nothing new that needs her is not sent', () => {
   it('goes on the first morning with the risk, and not on the next, when nothing is new', async () => {
     const r = aRecord([idec(thePumps({ Vessel: 'MV Kribi Star', ETA: '2026-12-05', 'Cost per day': '₦600,000' }))]);
-    await writeTheRisks({ prisma: r.prisma, anthropic: aModelThatReadsWhatItIsGiven([]), history }, 'g-idec', new Date('2026-11-09T05:00:00Z'));
+    await writeTheRisks({ prisma: r.prisma, anthropic: aModelWhoseCheckFindsNothing(aModelThatReadsWhatItIsGiven([])), history }, 'g-idec', new Date('2026-11-09T05:00:00Z'));
     const mails: any[] = [];
     const doors: any = {
       prisma: r.prisma,
@@ -333,8 +366,8 @@ describe('a morning with nothing new that needs her is not sent', () => {
     const lead = { userId: EBELE.id, organizationId: ORG, grounds: [{ id: 'g-idec', label: 'IDEC import duty exemptions', scenario: 'ACCOUNTABILITY_LOOP' }] };
     expect(await sendTheDirectMorningTo(doors, lead, EBELE, new Date('2026-11-09T06:30:00Z'))).toBe('sent');
     expect(mails).toHaveLength(1);
-    expect(mails[0][1]).toBe('Ebele: IDEC-2026-035 irrigation pumps needs acting on by 14 November');
-    expect(mails[0][3][0]).toEqual({ heading: 'What needs you today', lines: [expect.stringMatching(/^The irrigation pumps for IDEC-2026-035 arrive on the MV Kribi Star/)] });
+    expect(mails[0][1]).toBe('Ebele, IDEC-2026-035 irrigation pumps needs acting on by 14 November'); /* the 21 December demo run, F5.E5: no colon in the subject */
+    expect(mails[0][3][0]).toEqual({ heading: 'What needs you today', lines: [expect.stringMatching(/^1\. For IDEC-2026-035 irrigation pumps, the vessel is MV Kribi Star/)] }); /* numbered, the 19 December demo recording, issue 8 */
     /* The next morning the risk is the same, word for word: nothing new needs her, so nothing goes, not even "One thing from yesterday is still open". */
     expect(await sendTheDirectMorningTo(doors, lead, EBELE, new Date('2026-11-10T06:30:00Z'))).toBe('not-now');
     expect(mails).toHaveLength(1);
@@ -346,7 +379,7 @@ describe('a risk due before the next morning goes the same day, once', () => {
     const r = aRecord([idec(thePumps({ Vessel: 'MV Kribi Star', ETA: '2026-12-05', 'Cost per day': '₦600,000' }))]);
     /* Her morning went at seven, before the record changed. */
     r.settings.set(KEY('direct-morning.u-ebele.2026-11-14'), { at: '2026-11-14T06:00:00Z' });
-    await writeTheRisks({ prisma: r.prisma, anthropic: aModelThatReadsWhatItIsGiven([]), history }, 'g-idec', new Date('2026-11-14T11:00:00Z'));
+    await writeTheRisks({ prisma: r.prisma, anthropic: aModelWhoseCheckFindsNothing(aModelThatReadsWhatItIsGiven([])), history }, 'g-idec', new Date('2026-11-14T11:00:00Z'));
     const sent: any[] = [];
     const doors = { prisma: r.prisma, whatsapp: { sendFor: async () => ({ sent: false }), isEnabled: async () => false }, email: { sendTheMessageByEmail: async (...a: any[]) => { sent.push(a); return 'sent'; } }, frontendUrl: 'https://app.test' };
     expect(await tellTheLeadsTheSameDay(doors, new Date('2026-11-14T11:15:00Z'))).toEqual({ told: 1 });
@@ -354,8 +387,9 @@ describe('a risk due before the next morning goes the same day, once', () => {
     expect(sent[0][0]).toBe(EBELE.email);
     expect(sent[0][1]).toBe('IDEC-2026-035 irrigation pumps needs you today');
     expect(sent[0][2]).toBe([
-      'Ebele, this needs you today, before tomorrow\'s summary.',
-      'The irrigation pumps for IDEC-2026-035 arrive on the MV Kribi Star on 5 December, and their certificate is not out, because the revalidated Form M is still with the bank. Each day of delay would cost ₦600,000. Today, Saturday 14 November, is the latest useful day to act. After the 2025 demurrage, the office agreed to raise a ship 21 days before its ETA when its certificate is not out. Musa is the one to act on it.',
+      /* 14 November is a Saturday and her check-in works Monday to Friday, so her next summary is Monday's (the 21 December demo run, F5.E5). */
+      'Ebele, this needs you today, before Monday\'s summary.',
+      `${PUMPS} Today, Saturday 14 November, is the latest useful day to act. After the 2025 demurrage, the office agreed to raise a ship 21 days before its ETA when its certificate is not out. Musa is the one to act on it.`,
       'You can see it with everything else on your board here https://app.test/grounds/g-idec/board',
     ].join('\n\n'));
     expect(r.settings.has(KEY(aRiskToldKey('i-035', theRiskKeptOn(r.prisma && (await r.prisma.workItem.findUnique({ where: { id: 'i-035' } })).fields)!.key)))).toBe(true);
@@ -365,9 +399,84 @@ describe('a risk due before the next morning goes the same day, once', () => {
     expect(sent).toHaveLength(1);
   });
 
+  /*
+   * THE RISKS AS THEY ARE SENT (recording 10, F4): Fatima was sent, at 12:45, that each IDEC waited "only on somebody's word, with nothing
+   * filed", written before the two letters were filed on them, while the write that read them was still running. Everything that goes out
+   * once reads the risks through one reader, which waits for the one write under way, at most the longest a model call may take.
+   */
+  async function aWriteUnderWay(theLongestCall: number) {
+    const r = aRecord([idec(thePumps({ Vessel: 'MV Kribi Star', ETA: '2026-12-05', 'Cost per day': '₦600,000' }))]);
+    const model = { ...aModelWhoseCheckFindsNothing(aModelThatReadsWhatItIsGiven([])), theLongestCall };
+    await writeTheRisks({ prisma: r.prisma, anthropic: model, history }, 'g-idec', new Date('2026-11-14T05:00:00Z'));
+    /* The record changes, and its write is held open while the sender runs: the vessel is now the MV Lagos Star. */
+    let letItRun!: () => void;
+    const held = new Promise<void>((go) => { letItRun = go; });
+    const item = await r.prisma.workItem.findUnique({ where: { id: 'i-035' } });
+    const writing = afterTheRecordChanged({ prisma: r.prisma, anthropic: model, history, first: async () => {
+      await held;
+      await r.prisma.workItem.update({ where: { id: 'i-035' }, data: { fields: { ...item.fields, Vessel: 'MV Lagos Star' } } });
+    } } as any, 'g-idec', null, true);
+    return { r, letItRun, writing };
+  }
+  const aMoment = () => new Promise((x) => setTimeout(x, 20));
+
+  /* Changed for recording 11: the same-day message waited here up to the longest model call for each check-in with a write under way, and
+     its cron, every 15 minutes, was held (583 of 7,529 jobs in 85 minutes). It now waits for nothing: that tick skips her, and the next
+     one, after the write, sends what it kept, once. */
+  it('a write under way leaves the same-day tick returning at once; the next tick sends what the write left, once', async () => {
+    const { r, letItRun, writing } = await aWriteUnderWay(60_000);
+    r.settings.set(KEY('direct-morning.u-ebele.2026-11-14'), { at: '2026-11-14T06:00:00Z' });
+    const sent: any[] = [];
+    const doors = { prisma: r.prisma, whatsapp: { sendFor: async () => ({ sent: false }), isEnabled: async () => false }, email: { sendTheMessageByEmail: async (...a: any[]) => { sent.push(a); return 'sent'; } }, frontendUrl: 'https://app.test' };
+    const started = Date.now();
+    expect(await tellTheLeadsTheSameDay(doors, new Date('2026-11-14T11:15:00Z'))).toEqual({ told: 0 });
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(sent).toHaveLength(0);
+    letItRun();
+    await writing;
+    expect(await tellTheLeadsTheSameDay(doors, new Date('2026-11-14T11:30:00Z'))).toEqual({ told: 1 });
+    console.log(`WHAT EBELE IS SENT THE SAME DAY, AT THE TICK AFTER THE WRITE\n${sent[0][2]}`);
+    expect(sent[0][2]).toContain('the vessel is MV Lagos Star');
+    expect(sent[0][2]).not.toContain('MV Kribi Star');
+    expect(await tellTheLeadsTheSameDay(doors, new Date('2026-11-14T11:45:00Z'))).toEqual({ told: 0 });
+    expect(sent).toHaveLength(1);
+  });
+
+  const theMorningsDoors = (r: any, mails: any[]): any => ({
+    prisma: r.prisma,
+    whatsapp: { sendFor: async () => ({ sent: false }), isEnabled: async () => false },
+    email: { sendTheLeadsDailyNudge: async () => 'sent', sendTheDirectMorning: async (...a: any[]) => { mails.push(a); return 'sent'; } },
+    boards: {} as any, frontendUrl: 'https://app.test',
+    board: { get: async () => ({}) },
+  });
+  const ebelesCheckIns = { userId: EBELE.id, organizationId: ORG, grounds: [{ id: 'g-idec', label: 'IDEC import duty exemptions', scenario: 'ACCOUNTABILITY_LOOP' }] } as any;
+
+  /* Changed for recording 12: the morning waited for a write under way, check-in by check-in, and held its cron. It now goes at once with
+     what is kept, and the same-day message, which never waits, tells her the risk as the write left it at its next tick. */
+  it('the morning goes at once while a write is under way, and the same-day message then tells her the risk the write changed', async () => {
+    const { r, letItRun, writing } = await aWriteUnderWay(60_000);
+    const mails: any[] = [];
+    const started = Date.now();
+    expect(await sendTheDirectMorningTo(theMorningsDoors(r, mails), ebelesCheckIns, EBELE, new Date('2026-11-14T06:30:00Z'))).toBe('sent');
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(mails[0][3].flatMap((p: any) => p.lines).join('\n')).toContain('the vessel is MV Kribi Star');
+    /* The morning told her the risk, in the facts it had then. */
+    const told = [...r.settings.entries()].filter(([k]: any) => k.includes('risk.told.i-035.'));
+    expect(told).toHaveLength(1);
+    expect(typeof told[0][1].facts).toBe('string');
+    letItRun();
+    await writing;
+    const sent: any[] = [];
+    const doors = { prisma: r.prisma, whatsapp: { sendFor: async () => ({ sent: false }), isEnabled: async () => false }, email: { sendTheMessageByEmail: async (...a: any[]) => { sent.push(a); return 'sent'; } }, frontendUrl: 'https://app.test' };
+    expect(await tellTheLeadsTheSameDay(doors, new Date('2026-11-14T06:45:00Z'))).toEqual({ told: 1 });
+    console.log(`WHAT EBELE IS SENT THE SAME DAY, AFTER HER MORNING SAID THE RISK BEFORE THE WRITE\n${sent[0][2]}`);
+    expect(sent[0][2]).toContain('the vessel is MV Lagos Star');
+    expect(await tellTheLeadsTheSameDay(doors, new Date('2026-11-14T07:00:00Z'))).toEqual({ told: 0 });
+  });
+
   it('waits for her morning before midday, and a risk due later rides the morning', async () => {
     const r = aRecord([idec(thePumps({ Vessel: 'MV Kribi Star', ETA: '2026-12-05', 'Cost per day': '₦600,000' }))]);
-    await writeTheRisks({ prisma: r.prisma, anthropic: aModelThatReadsWhatItIsGiven([]), history }, 'g-idec', new Date('2026-11-14T04:00:00Z'));
+    await writeTheRisks({ prisma: r.prisma, anthropic: aModelWhoseCheckFindsNothing(aModelThatReadsWhatItIsGiven([])), history }, 'g-idec', new Date('2026-11-14T04:00:00Z'));
     const sent: any[] = [];
     const doors = { prisma: r.prisma, whatsapp: { sendFor: async () => ({ sent: false }), isEnabled: async () => false }, email: { sendTheMessageByEmail: async (...a: any[]) => { sent.push(a); return 'sent'; } }, frontendUrl: 'https://app.test' };
     /* Five in the morning in Lagos: her morning has not gone, and will carry it. */
@@ -409,7 +518,7 @@ describe('the report, the probe in Musa\'s check-in, and Today read the same sto
   });
 
   it('the shared synthesis holds no risk: the items go to it without what is kept under _risk, and the report service never puts one in', () => {
-    const corpus = theWholeCheckIn(ITEMS.map((i) => ({ kind: i.kind, name: i.name, stage: i.stage, dueAt: null, fields: i.fields, ownerLabel: null })), { brief: null }, 11);
+    const corpus = theWholeCheckIn(ITEMS.map((i) => ({ kind: i.kind, name: i.name, stage: i.stage, dueAt: null, fields: i.fields, ownerLabel: null, stands: null })), { brief: null }, 11);
     expect(corpus).toContain('IDEC-2026-035 irrigation pumps');
     expect(corpus).not.toMatch(/Kribi|certificate is not out|Group President reaches|latest useful/);
     const service = readFileSync(join(__dirname, '..', 'reports', 'reports.service.ts'), 'utf8');
@@ -456,7 +565,7 @@ describe('the lapsed invitations on Today and in the 9am summary', () => {
     /* A loose read that hands back every row: the state decides, not the query alone. */
     prisma.groundParticipant.findMany = async ({ where }: any) => (where?.inviteToken ? lapsed : [EBELES_ROW, MUSA]);
     const today = (await everythingOutstandingFor(prisma, { userId: EBELE.id, organizationId: ORG }, { boards: {} as any }, now))!;
-    expect(today.needsYou).toContain('The invitations to Amal and Abubakar lapsed before they joined, so send them again from People if you still want them in.');
+    expect(today.needsYou).toContain('The invitations to Amal and Abubakar lapsed before they joined. If you still want them in, reply "send them again" and I will.');
     expect(today.about.needsYou.find((a: any) => a.kind === 'lapsed-invitations')).toMatchObject({ ids: ['p-amal', 'p-abubakar'] });
     expect(today.needsYou.join(' ')).not.toMatch(/Patience|Ibrahim|Zainab/);
   });
@@ -466,14 +575,14 @@ describe('the lapsed invitations on Today and in the 9am summary', () => {
     const { prisma } = aRecord([idec(thePumps({}))], { lapsed });
     const lead = { userId: EBELE.id, organizationId: ORG, grounds: [{ id: 'g-idec', label: 'IDEC import duty exemptions', scenario: 'ACCOUNTABILITY_LOOP', overWhatsApp: false, timelineDays: null, cadence: 'WEEKLY' }] };
     const o = await whatIsOutstandingFor(prisma, lead as any, { boards: {} as any, release: null }, now);
-    expect(o.needsYou.map((t) => t.text)).toEqual(['The invitation to Amal lapsed before they joined, so send it again from People if you still want them in.']);
+    expect(o.needsYou.map((t) => t.text)).toEqual(['The invitation to Amal lapsed before they joined. If you still want them in, reply "send it again" and I will.']);
     const mails: any[] = [];
     const { sendTheLeadsDailyNudges } = await import('../engagement/the-leads-daily-nudge');
     const doors: any = { prisma, whatsapp: { sendFor: async () => ({ sent: false }), isEnabled: async () => false }, email: { sendTheLeadsDailyNudge: async (...a: any[]) => { mails.push(a); return 'sent'; } }, boards: {} as any, frontendUrl: 'https://app.test' };
     prisma.ground.findMany = async () => [{ ...lead.grounds[0], organizationId: ORG, initiatorId: EBELE.id, workingDays: null, workStages: null }];
     await sendTheLeadsDailyNudges(doors, now);
     expect(mails).toHaveLength(1);
-    expect(mails[0][2].needsYou).toEqual(['The invitation to Amal lapsed before they joined, so send it again from People if you still want them in.']);
+    expect(mails[0][2].needsYou).toEqual(['The invitation to Amal lapsed before they joined. If you still want them in, reply "send it again" and I will.']);
     expect(lapsed[0].inviteLapsedToldAt).toEqual(now);
     expect((await whatIsOutstandingFor(prisma, lead as any, { boards: {} as any, release: null }, now)).needsYou).toEqual([]);
   });
@@ -487,8 +596,12 @@ describe('the lapsed invitations on Today and in the 9am summary', () => {
  */
 describe('what a person in the check-in reads of a risk', () => {
   const now = new Date('2026-11-14T06:00:00Z');
-  const TO_EBELE = 'The irrigation pumps for IDEC-2026-035 arrive on the MV Kribi Star on 5 December without their certificate, which breaks your own rule that a ship never lands before its certificate, as the Atlantic Pearl\'s ₦105m demurrage did in 2025.';
-  const TO_THE_TEAM = 'The irrigation pumps for IDEC-2026-035 arrive on the MV Kribi Star on 5 December, and their certificate is not out.';
+  /* Changed 24 December 2026 (one-source plan, step 4): the sentences say the item's facts as pointers, and no figure in their own words, so
+     the history's year and cost are no longer in hers; the wall is still proven by her rule, the Atlantic Pearl and the slipped cost. */
+  const arrive = [{ fact: 'detail', ref: 'i-035', label: 'Vessel' }, { fact: 'detail', ref: 'i-035', label: 'ETA' }];
+  const TO_EBELE = [{ about: arrive, says: 'For IDEC-2026-035 irrigation pumps, the vessel is MV Kribi Star and the ETA is Saturday 5 December. They would land without their certificate, which breaks your own rule that a ship never lands before its certificate, as the Atlantic Pearl\'s demurrage did.' }];
+  const TO_THE_TEAM = [{ about: arrive, says: 'For IDEC-2026-035 irrigation pumps, the vessel is MV Kribi Star and the ETA is Saturday 5 December. Their certificate is not out.' }];
+  const EBELE_READS = 'For IDEC-2026-035 irrigation pumps, the vessel is MV Kribi Star and the ETA is Saturday 5 December. They would land without their certificate, which breaks your own rule that a ship never lands before its certificate, as the Atlantic Pearl\'s demurrage did.';
   /* A model that writes the history's cost as the item's own, against what it is told: the wall must hold even then. */
   const aModelThatSlips: any = answeringBothReadings({
     extract: async () => ({ risks: [{
@@ -503,7 +616,8 @@ describe('what a person in the check-in reads of a risk', () => {
 
   /* Changed 6 December 2026 (round 8, group E review): the team's sentence has its own prompt and its own reading, so the wall is what it is handed. */
   it('the team\'s sentence is written in its own call, from what it is given there alone, and the cost from the item alone', () => {
-    expect(THE_TEAM_SENTENCE_PROMPT).toContain('from what you are given here alone: its name, where it stands, its days, its figures and what is filed on it, read against what was said.');
+    /* Changed 24 December 2026 (one-source plan, step 4, the correction of direction): about lists what a sentence is about. */
+    expect(THE_TEAM_SENTENCE_PROMPT).toContain('from what you are given here alone, each listing in about the things it is about: the item, and any wait, file or line it speaks of.');
     expect(THE_RISK_WRITER_PROMPT).toContain('You write for the lead alone: what you write here is never shown to anybody else.');
     expect(THE_RISK_WRITER_PROMPT).toContain('Never a figure from the history, a document kept for the lead or another item.');
   });
@@ -513,20 +627,20 @@ describe('what a person in the check-in reads of a risk', () => {
     await writeTheRisks({ prisma, anthropic: aModelThatSlips, history }, 'g-idec', now);
     const [musas] = await theRisksAsThisReaderReadsThem(prisma, 'g-idec', { runsIt: false, participantId: 'p-musa' }, now);
     console.log(`WHAT MUSA READS\n${musas.text}`);
-    expect(musas.text).toBe('The irrigation pumps for IDEC-2026-035 arrive on the MV Kribi Star on 5 December, and their certificate is not out. Today, Saturday 14 November, is the latest useful day to act. It is yours to act on.');
+    expect(musas.text).toBe('For IDEC-2026-035 irrigation pumps, the vessel is MV Kribi Star and the ETA is Saturday 5 December. Their certificate is not out. Today, Saturday 14 November, is the latest useful day to act. It is yours to act on.');
     expect(musas.text).not.toMatch(/rule|Atlantic Pearl|demurrage|2025|105/);
     /* The probe in his own check-in, and Ask's risk lines, read the same. */
     expect(await theRisksOnTheirOwnWorkBlock(prisma, 'g-idec', { runsIt: false, participantId: 'p-musa' }, now)).not.toMatch(/rule|Atlantic Pearl|demurrage|105/);
     const [hers] = await theRisksAsThisReaderReadsThem(prisma, 'g-idec', { runsIt: true, participantId: null }, now);
     console.log(`WHAT EBELE READS\n${hers.text}`);
     expect(hers.text).toBe(
-      `${TO_EBELE} Today, Saturday 14 November, is the latest useful day to act. `
+      `${EBELE_READS} Today, Saturday 14 November, is the latest useful day to act. `
       + 'After the Atlantic Pearl demurrage in 2025, you agreed to raise a ship 21 days before its ETA. Musa is the one to act on it.',
     );
   });
 
   it('a risk kept with one sentence, before both were written, is read by whoever runs the check-in only', async () => {
-    const OLD = { key: 'k-old', says: TO_EBELE, actBy: '2026-11-14', cost: null, restsOn: null, restsOnShared: true, actsParticipantId: 'p-musa', writtenOn: '2026-11-01T03:00:00Z', writtenWith: 'test' };
+    const OLD = { key: 'k-old', says: EBELE_READS, actBy: '2026-11-14', cost: null, restsOn: null, restsOnShared: true, actsParticipantId: 'p-musa', writtenOn: '2026-11-01T03:00:00Z', writtenWith: 'test' };
     const { prisma } = aRecord([idec(thePumps({ ETA: '2026-12-05', _risk: OLD as any }))]);
     expect(await theRisksAsThisReaderReadsThem(prisma, 'g-idec', { runsIt: false, participantId: 'p-musa' }, now)).toEqual([]);
     expect(await theRisksAsThisReaderReadsThem(prisma, 'g-idec', { runsIt: true, participantId: null }, now)).toHaveLength(1);

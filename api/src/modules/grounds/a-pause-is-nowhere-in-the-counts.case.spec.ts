@@ -11,7 +11,7 @@ const NOW = new Date('2027-02-15T07:00:00Z');
 const PAUSED_FROM = new Date('2027-01-16T00:00:00Z');
 const people = ['lucy', 'sam', 'asha'].map((id, i) => ({
   id, userId: `u-${id}`, partyType: i === 0 ? 'INITIATOR' : 'PARTICIPANT', managingOnly: false, acceptedAt: new Date('2026-11-01'), notJoinedYet: false,
-  user: { firstName: id, awaitingOrgApproval: false },
+  user: { firstName: id },
 }));
 const row = (participantId: string, n: number, day: string, answered: boolean) => ({
   participantId, sessionNumber: n, isSetup: false, availableFrom: new Date(`${day}T07:00:00Z`), startedAt: answered ? new Date(`${day}T08:00:00Z`) : null,

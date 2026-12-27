@@ -30,3 +30,13 @@ describe('help nobody mentioned needs a transcript', () => {
     ]);
   });
 });
+
+/* D-02-R4-01 (20-day run, day 02): Achieng, the only one checked in, read "A colleague said Musa Kiprono helped them." about her own words. */
+describe('what the reader said herself is not a colleague telling her', () => {
+  it('Achieng reads no line made of her own credit to Musa', () => {
+    const credit = [{ sourceParticipantId: 'achieng', aboutParticipantId: 'musa', kind: 'CREDIT', text: 'chased the insurer twice' }];
+    const words = new Map([['achieng', ['Musa helped, he chased the insurer twice.']]]);
+    const name = (id: string) => ({ achieng: 'Achieng Oduya', musa: 'Musa Kiprono' } as Record<string, string>)[id] ?? null;
+    expect(helpNobodyMentioned(credit, [], [{ id: 'achieng' }, { id: 'musa' }], name, 'achieng', words)).toBeNull();
+  });
+});

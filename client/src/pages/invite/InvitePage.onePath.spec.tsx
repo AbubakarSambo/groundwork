@@ -106,12 +106,12 @@ describe('ONE-PATH: invite accept lands in the real engine', () => {
      `organisationName` and the assertions read the named form. */
   /* CHANGED 15 NOVEMBER 2026 (audit of the check-in pages, rows 12 and 14): the privacy modal behind "What happens to what you write" is
      deleted, and the callout is folded into "Who sees your answers", so the one true sentence about who can read it is said once. */
-  it('says who can read it once, inside "Who sees your answers", with no privacy modal behind a link', async () => {
+  it('says nothing about who can read it, with no privacy modal behind a link', async () => {
     renderInvite()
     await screen.findByText('Sarah invited you to the Groundwork project check-in' /* F5, stage 6 */)
-    expect(screen.getAllByText('You see your own report straight away. Sarah shares a team report when it is ready. Nobody else reads your conversation.')).toHaveLength(1)
-    expect(document.body.textContent).not.toMatch(/can see what you say in it|Admins at/)
-    expect(screen.getByText('Who sees your answers')).toBeTruthy()
+    /* Changed 13 December 2026 (channels month, run 12, R12-11; Hafsah's standards of 2 November 2026: "no privacy notes in messages or screens"): no "Who sees your answers" block and no sentence about who reads it, even though this fake server still sends one. */
+    expect(document.body.textContent).not.toMatch(/Nobody else reads your conversation|can see what you say in it|Admins at/)
+    expect(screen.queryByText('Who sees your answers')).toBeNull()
     expect(screen.queryByText('Nobody you work with reads it')).toBeNull()
     expect(screen.queryByRole('button', { name: 'What happens to what you write' })).toBeNull()
     expect(screen.queryByText(/dress up/)).toBeNull()

@@ -1,5 +1,6 @@
 import { DocumentsService } from './documents.service';
 import { fileTheProofOnItsItem, whatItCountsAs, theItemItNames, whatItShows } from './proof-filed-on-its-item';
+import { theCheckIfItLandsSoon } from '../alignment/the-reconciliation-runs';
 
 /**
  * PROOF ADDED IN A CHECK-IN IS FILED ON ITS ITEM (Release 1B, pull request 2 of 3; references-upload-in-check-in.txt). Mercy
@@ -47,15 +48,21 @@ describe('a document added in a check-in is filed on its item', () => {
     expect(out).toEqual({ id: 'e-1', itemName: 'Greenfield Hardware' });
     expect(made[0]).toEqual({
       groundId: 'g-sales', documentId: 'd-order', participantId: 'p-mercy', workItemId: 'w-greenfield', itemName: 'Greenfield Hardware',
-      readAs: 'The signed order', countsAs: 'A signed order', countsAsProof: true,
+      readAs: 'The signed order', countsAs: 'A signed order',
       shows: 'It shows that Greenfield Hardware ordered 25 dispensers for KES 112,500, signed by J. Mwangi on 13 October.',
     });
+  });
+
+  it('the same words in notes written with an AI are filed on the deal, and count as nothing', async () => {
+    const { prisma, made } = theDatabase();
+    await fileTheProofOnItsItem(prisma, reads('w-greenfield'), { ...ORDER, origin: 'generated' }, NOW);
+    expect(made[0]).toMatchObject({ workItemId: 'w-greenfield', countsAs: null });
   });
 
   it('a visit photo is a photo, not proof of a sale, and is filed on the deal her words in the check-in name', async () => {
     const { prisma, made } = theDatabase({ lastSaid: 'On delivery, next Friday. Also, this is from Mama Mboga yesterday.' });
     await fileTheProofOnItsItem(prisma, reads('w-mama'), VISIT, NOW);
-    expect(made[0]).toMatchObject({ workItemId: 'w-mama', itemName: 'Mama Mboga Mart', readAs: 'A photo', countsAs: null, countsAsProof: false });
+    expect(made[0]).toMatchObject({ workItemId: 'w-mama', itemName: 'Mama Mboga Mart', readAs: 'A photo', countsAs: null });
   });
 
   it('where the model says nothing, it is a document, and it shows what its reading says, never its raw text', async () => {
@@ -111,7 +118,9 @@ describe('the upload files it only when it was added in a check-in', () => {
     s.extractContent = async () => ORDER.content;
     s.assessDocument = async () => null;
     s.anthropic = reads('w-greenfield');
-    s.readTheRestOfIt = async () => null;
+    /* The proof is kept in the read after the upload is answered (R12-21), so the read runs, with its other readers quiet. */
+    s.whatItHolds = async () => null;
+    s.readTheAgreementInIt = async () => undefined;
     s.anchorAfterUpload = () => undefined;
     s.config = { get: () => true };
     s.prisma = {
@@ -131,7 +140,8 @@ describe('the upload files it only when it was added in a check-in', () => {
      It was filed here, as it came in, and the answer said where. */
   it('in her check-in: kept as hers and read for what it is, on no item until the check-in is over', async () => {
     const { s, filed } = svc(true);
-    const res = await s.upload('g-sales', 'u-mercy', photo, false, undefined, { fromTheCheckIn: true });
+    const res = await s.upload('g-sales', 'u-mercy', photo, false, undefined, { checkInId: 'c-mercy' });
+    await theCheckIfItLandsSoon('d-order', 5_000);
     expect(filed.map((f) => [f.documentId, f.participantId, f.workItemId, f.itemName, f.countsAs])).toEqual([['d-order', 'p-mercy', null, null, 'A signed order']]);
     expect(res.filedAsEvidence).toBeUndefined();
   });
@@ -139,12 +149,14 @@ describe('the upload files it only when it was added in a check-in', () => {
   it('sent on WhatsApp during a check-in: kept the same way', async () => {
     const { s, filed } = svc(true);
     await s.upload('g-sales', 'u-mercy', photo, false, undefined, { sharedWithTheCheckIn: true });
+    await theCheckIfItLandsSoon('d-order', 5_000);
     expect(filed).toHaveLength(1);
   });
 
   it('added anywhere else (References and resources, a plan, Ask): a document, never evidence', async () => {
     const { s, filed } = svc(true);
     const res = await s.upload('g-sales', 'u-mercy', photo, false);
+    await theCheckIfItLandsSoon('d-order', 5_000);
     expect(filed).toEqual([]);
     expect(res.filedAsEvidence).toBeUndefined();
   });

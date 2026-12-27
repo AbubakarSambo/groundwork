@@ -61,7 +61,7 @@ describe('Fatuma, who uses only email', () => {
     /* Her check-in is open and under way, so nothing reads her as never having started. */
     expect(w.sessions.find((c) => c.id === 'fatuma-1')).toMatchObject({ status: 'IN_PROGRESS', startedAt: new Date('2026-11-06T12:30:00Z') });
     /* Her words are her answer in that session, with the day she said them; the sheet is that answer's file, and her mail is not a second file. */
-    expect(w.turns).toEqual([{ checkInId: 'fatuma-1', role: 'PERSON', content: 'Hi Baraka,\n\nWeek 1 depot spend is attached. The total is KES 286,950 across the four depots.\n\nFatuma', createdAt: new Date('2026-11-06T12:30:00Z') }]);
+    expect(w.turns).toEqual([{ checkInId: 'fatuma-1', role: 'PERSON', content: 'Hi Baraka,\n\nWeek 1 depot spend is attached. The total is KES 286,950 across the four depots.\n\nFatuma', door: 'email', createdAt: new Date('2026-11-06T12:30:00Z') }]);
     expect(w.uploads.map((u) => ({ groundId: u.groundId, name: u.name, shared: u.shared }))).toEqual([{ groundId: 'g-spend', name: 'spend-w01.xlsx', shared: true }]);
     expect(w.readBacks).toEqual(['fatuma-1']);
     expect(w.forwards.map((f) => ({ status: f.status, checkInId: f.checkInId }))).toEqual([{ status: 'KEPT', checkInId: 'fatuma-1' }]);
@@ -75,7 +75,7 @@ describe('Fatuma, who uses only email', () => {
       '',
       'You sent the sheet for the week. Is there anything in it Baraka should look at first?',
       '',
-      'I will not ask again about anything you have already sent me. You do not need to sign in to anything. You can just reply to this email.',
+      'You can just reply to this email.',
     ].join('\n'));
     expect(stillWaitingFor(w, 'gp-fatuma', new Date('2026-11-09T08:00:00Z'))).toEqual([]);
   });
@@ -85,7 +85,7 @@ describe('Fatuma, who uses only email', () => {
     w.at('2026-11-20T13:20:00Z');
     await w.mail('fatuma@msingi.test', { subject: 'Fwd: Kifaru invoice', text: '---------- Forwarded message ---------\nFrom: Kifaru <billing@kifaru.test>\nInvoice KCH-77 attached.' });
     expect(w.turns).toEqual([]);
-    expect(w.uploads.map((u) => u.name)).toEqual(['Email forwarded on 2026-11-20.txt']);
+    expect(w.uploads.map((u) => u.name)).toEqual(['Email forwarded on 20 November 2026.txt']);
     expect(w.sessions.find((c) => c.id === 'fatuma-1')!.status).toBe('IN_PROGRESS');
   });
 });

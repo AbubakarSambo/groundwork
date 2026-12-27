@@ -16,9 +16,11 @@ describe('run 26: the wording faults', () => {
     expect(anArticleSaidMidSentence('Everyone')).toBe('Everyone');
   });
 
-  it('a thing that can go ahead is not given "will", and a clause with its own verb keeps it', () => {
-    expect(whatItIsHoldingUp('testing and deployment', null, 'Samuel Otieno')).toBe('Once it is cleared, testing and deployment can go ahead.');
-    expect(whatItIsHoldingUp('people can write code', null, 'You')).toBe('Once it is cleared, people can write code.');
+  /* Changed (fix plan 15, U7, D-02-R15-05): no "will" is put in front of a stored piece any more; the writer's whole sentence is said as it
+     is, and a piece is not said. This used to pin "Once it is cleared, testing and deployment can go ahead." */
+  it('a thing that can go ahead is never given "will"', () => {
+    expect(whatItIsHoldingUp('testing and deployment')).toBeNull();
+    expect(whatItIsHoldingUp('Testing and deployment can go ahead.')).toBe('Testing and deployment can go ahead.');
   });
 
   it('the provider is not said twice', () => {

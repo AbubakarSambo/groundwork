@@ -93,7 +93,8 @@ function serviceFor(kind: 'sales' | 'review') {
   };
   const prisma: any = new Proxy({
     /* A fresh copy on every read, as the database gives one: a read must not change what the next reads. */
-    ground: { ...none, findUnique: async () => structuredClone({ ...w.ground, report: w.report }), findFirst: async ({ where }: any) => (where?.id === 'g1' && (!where.organizationId || where.organizationId === 'org1') ? structuredClone({ ...w.ground, report: w.report }) : null), update: async ({ data }: any) => Object.assign(w.ground, data) },
+    /* The check-ins come with the check-in where they are asked for, as the database gives them (the round's one count reads them so). */
+    ground: { ...none, findUnique: async (args: any) => structuredClone({ ...w.ground, report: w.report, ...(args?.select?.checkIns ? { checkIns: w.checkIns } : {}) }), findFirst: async ({ where }: any) => (where?.id === 'g1' && (!where.organizationId || where.organizationId === 'org1') ? structuredClone({ ...w.ground, report: w.report }) : null), update: async ({ data }: any) => Object.assign(w.ground, data) },
     report: { ...none, findUnique: async () => w.report, update: jest.fn(async ({ data }: any) => Object.assign(w.report, data)) },
     reportRound: {
       ...none,
@@ -202,11 +203,9 @@ describe('a sales check-in, two sessions answered, only session 1 released', () 
 
   it('after Wairimu releases session 2, Amani reads both, and the lead is told what was shared', async () => {
     const { svc, controller, w } = serviceFor('sales');
-    const said = await controller.release('g1', 'u-lead', 'org1');
-    expect(said).toEqual({
-      groundId: 'g1', releasedAt: at('15'), releasedSessions: [1, 2], sessionNumber: 2,
-      saying: "This shares the team's picture of check-in 2 with everyone in the check-in.",
-    });
+    /* Changed 25 December 2026: the press is a job the server finishes, so this is the work itself; what the press answers is checked below. */
+    await svc.releaseAsTheLead('g1', 'u-lead', 'org1');
+    expect(w.report.releasedSessions).toEqual([1, 2]);
     /* The first release's moment stays; only the session is added. */
     expect(w.report.releasedAt).toEqual(at('15'));
     const read = await everythingSentTo(svc, 'u-amani');
@@ -220,7 +219,7 @@ describe('a sales check-in, two sessions answered, only session 1 released', () 
     expect(JSON.stringify(read.two)).toMatch(/BRIAN-TWO/);
     expect(read.rounds.rounds.map((r: any) => r.sessionNumber)).toEqual([1, 2]);
     /* And releasing it again changes nothing. */
-    await controller.release('g1', 'u-lead', 'org1');
+    await svc.releaseAsTheLead('g1', 'u-lead', 'org1');
     expect(w.report.releasedSessions).toEqual([1, 2]);
   });
 
@@ -240,7 +239,7 @@ describe('an evaluation check-in (a performance plan), the same two sessions, on
     expect(before.two.teamPicture.says).toBe("The team's picture of check-in 2 is not shared yet.");
     expect(before.rounds.rounds.map((r: any) => r.sessionNumber)).toEqual([1]);
 
-    await controller.release('g1', 'u-lead', 'org1');
+    await svc.releaseAsTheLead('g1', 'u-lead', 'org1');
     const after = await everythingSentTo(svc, 'u-amani');
     expect(after.whole.sharedPicture).toMatch(/TEAM-TWO-PICTURE/);
     expect(after.rounds.rounds.map((r: any) => r.sessionNumber)).toEqual([1, 2]);
@@ -259,7 +258,7 @@ describe('an evaluation check-in (a performance plan), the same two sessions, on
     const { svc, controller } = serviceFor('review');
     const before = await everythingSentTo(svc, 'u-juma');
     expect(before.all).not.toMatch(/TEAM-ONE|TEAM-TWO|AMANI-OWN/);
-    await controller.release('g1', 'u-lead', 'org1');
+    await svc.releaseAsTheLead('g1', 'u-lead', 'org1');
     const after = await everythingSentTo(svc, 'u-juma');
     expect(after.all).not.toMatch(/TEAM-ONE|TEAM-TWO|AMANI-OWN/);
   });
@@ -275,5 +274,200 @@ describe('nothing released yet', () => {
     expect(read.whole.saying).toBe("The team's picture of check-in 2 is not shared yet.");
     expect(read.whole).toHaveProperty('myRows');
     expect(read.rounds.rounds).toEqual([]);
+  });
+});
+
+/**
+ * SHARE SHARES THE REPORT IT WAS PRESSED ON, AND THE SERVER FINISHES IT (25 December 2026). The lead read check-in 1's report, pressed
+ * "Share with the team", and check-in 3's was shared: the press named no check-in and the server took the newest. And the whole share ran
+ * inside the press, about six minutes, so leaving the page lost sight of it and pressing twice ran it twice.
+ */
+describe('the lead presses Share on one check-in\'s report', () => {
+  /** The table of shares, as the database keeps it: one row for each check-in number. */
+  const theShares = () => {
+    const rows: any[] = [];
+    const is = (r: any, w: any = {}): boolean => Object.entries(w).every(([k, v]: any) => {
+      if (k === 'OR') return v.some((x: any) => is(r, x));
+      const mine = r[k] ?? null;
+      if (v && typeof v === 'object' && 'not' in v) return mine !== v.not;
+      if (k === 'NOT') return !is(r, v);
+      if (v && typeof v === 'object' && 'lt' in v) return mine !== null && mine < v.lt;
+      return mine === v;
+    });
+    const change = (r: any, data: any) => Object.assign(r, data);
+    return {
+      rows,
+      createMany: async ({ data }: any) => {
+        if (rows.some((r) => r.groundId === data.groundId && r.sessionNumber === data.sessionNumber)) return { count: 0 };
+        rows.push({ id: `s${rows.length + 1}`, ...data }); return { count: 1 };
+      },
+      updateMany: async ({ where, data }: any) => { const hit = rows.filter((r) => is(r, where)); hit.forEach((r) => change(r, data)); return { count: hit.length }; },
+      update: async ({ where, data }: any) => change(rows.find((r) => r.id === where.id), data),
+      findUnique: async ({ where }: any) => rows.find((r) => is(r, where.groundId_sessionNumber)) ?? null,
+      findMany: async ({ where }: any) => rows.filter((r) => is(r, where)).map((r) => ({ ...r, ground: { organizationId: 'org1', initiatorId: 'u-lead' } })),
+    };
+  };
+  const nothingSharedYet = () => {
+    const h = serviceFor('sales');
+    Object.assign(h.w.report, { releasedAt: null, releasedSessions: [], sharedAs: null });
+    const shares = theShares();
+    const svc = h.svc as any;
+    svc.prisma.reportShare = shares;
+    svc.prisma.report.count = async () => 1;
+    svc.writeTheStoryAgain = jest.fn(async () => undefined);
+    svc.logger = { log: jest.fn(), warn: jest.fn(), error: jest.fn() };
+    const press = (body: { as?: string; sessionNumber?: number } = {}) => h.controller.sendToEveryone('g1', 'u-lead', 'org1', body);
+    const howItIsGoing = (n: number) => h.controller.share('g1', 'u-lead', 'org1', String(n));
+    /** Until the server has finished what it was asked. */
+    const settled = async () => { for (let i = 0; i < 200 && shares.rows.some((r) => !r.finishedAt && !r.failedAt); i++) await new Promise((r) => setImmediate(r)); };
+    return { ...h, svc, shares, press, howItIsGoing, settled };
+  };
+
+  it('shares check-in 1 when it is pressed on check-in 1, and check-in 2 stays unshared', async () => {
+    const { svc, w, press, howItIsGoing, settled } = nothingSharedYet();
+    expect(await press({ as: 'NAMED', sessionNumber: 1 })).toMatchObject({ sessionNumber: 1, state: 'SHARING' });
+    await settled();
+    expect(await howItIsGoing(1)).toMatchObject({ state: 'SHARED', says: 'The report of check-in 1 is shared with the team.' });
+    expect(await howItIsGoing(2)).toMatchObject({ state: 'NOT_SHARED' });
+    expect(w.report.releasedSessions).toEqual([1]);
+    expect(svc.tellThemTheReportIsReady.mock.calls.every((c: any[]) => c[1] === 1)).toBe(true);
+    /* Check-in 1's picture is the one kept when it closed, and no guide is written from the newer report. */
+    expect(svc.writeTheStoryAgain).not.toHaveBeenCalled();
+    expect(svc.generatePostReportGuides).not.toHaveBeenCalled();
+    const read = await everythingSentTo(svc, 'u-amani');
+    expect(read.all).not.toMatch(SESSION_TWO_OF_THE_TEAM);
+    expect(read.one.released).toBe(true);
+    expect(read.two.released).toBe(false);
+  });
+
+  it.each([[{ sessionNumber: 2 }], [{}]])('shares check-in 2 when it is pressed there or the page names none (%j)', async (body) => {
+    const { w, press, settled } = nothingSharedYet();
+    expect((await press(body)).sessionNumber).toBe(2);
+    await settled();
+    expect(w.report.releasedSessions).toEqual([2]);
+  });
+
+  it('shares both when both are pressed together', async () => {
+    const { w, press, settled } = nothingSharedYet();
+    await Promise.all([press({ sessionNumber: 1 }), press({ sessionNumber: 2 })]);
+    await settled();
+    expect(w.report.releasedSessions).toEqual([1, 2]);
+  });
+
+  it.each([0, 3, 1.5, '1' as any])('refuses check-in %p, which has no report, and shares nothing', async (n) => {
+    const { svc, w, shares, press } = nothingSharedYet();
+    await expect(press({ as: 'ANONYMOUS', sessionNumber: n })).rejects.toThrow('to share yet');
+    expect(w.report).toMatchObject({ releasedSessions: [], sharedAs: null });
+    expect(shares.rows).toEqual([]);
+    expect(svc.tellThemTheReportIsReady).not.toHaveBeenCalled();
+  });
+
+  it('keeps "without names" before anybody is told, so no mail goes out with the names in', async () => {
+    const { svc, w, press, settled } = nothingSharedYet();
+    const asTheyWereTold = new Set<unknown>();
+    svc.tellThemTheReportIsReady = jest.fn(async () => { asTheyWereTold.add((w.report as any).sharedAs); return { attempted: 0, failed: 0 }; });
+    await press({ as: 'ANONYMOUS', sessionNumber: 1 });
+    await settled();
+    expect([...asTheyWereTold]).toEqual(['ANONYMOUS']);
+  });
+
+  /**
+   * EACH REPORT KEEPS ITS OWN CHOICE ABOUT NAMES (Hafsah, 25 December 2026). The choice was one for the whole check-in, so a later share with
+   * names put the names back on a report shared without them, and a report shared without names went on naming colleagues on its own page.
+   */
+  it.each([[1, 2], [2, 1]])('a report shared without names (check-in %i) stays without them when check-in %i is shared with names', async (without, withNames) => {
+    const { svc, w, press, settled } = nothingSharedYet();
+    w.rounds[1].sharedPicture = 'TEAM-ONE-PICTURE Brian said Naivas is not signed yet.';
+    w.report.sharedPicture = w.rounds[2].sharedPicture = 'TEAM-TWO-PICTURE Brian said the Tuskys order slipped a week.';
+    await press({ as: 'ANONYMOUS', sessionNumber: without });
+    await settled();
+    await press({ as: 'NAMED', sessionNumber: withNames });
+    await settled();
+    expect(w.report.releasedSessions).toEqual([1, 2]);
+    const read = await everythingSentTo(svc, 'u-amani');
+    const of = (n: number) => JSON.stringify(n === 1 ? read.one : read.two);
+    expect(of(without)).not.toMatch(/Brian|Kiptoo/);
+    expect(of(withNames)).toMatch(/Brian/);
+    /* A page that reads several reports together names nobody, because one of them was shared so. */
+    expect(JSON.stringify(read.whole)).not.toMatch(/Brian/);
+    expect(JSON.stringify(read.rounds)).not.toMatch(/Brian/);
+    /* The lead who runs it reads the names in both. */
+    const theLead = await everythingSentTo(svc, 'u-lead');
+    expect(JSON.stringify(theLead.one)).toMatch(/Brian/);
+    expect(JSON.stringify(theLead.two)).toMatch(/Brian/);
+  });
+
+  it('a press that names no choice leaves the one already made for that report', async () => {
+    const { controller, shares, press, settled } = nothingSharedYet();
+    await press({ as: 'ANONYMOUS', sessionNumber: 1 });
+    await settled();
+    await controller.release('g1', 'u-lead', 'org1', { sessionNumber: 1 });
+    await settled();
+    expect(shares.rows[0].sharedAs).toBe('ANONYMOUS');
+  });
+
+  /* The guide was written only on the very first share, so sharing check-in 1's report first left nobody a guide from check-in 2's. */
+  it('writes the guide to the next conversation when the newest report is shared, whichever was shared first', async () => {
+    const { svc, press, settled } = nothingSharedYet();
+    await press({ sessionNumber: 1 });
+    await settled();
+    expect(svc.generatePostReportGuides).not.toHaveBeenCalled();
+    await press({ sessionNumber: 2 });
+    await settled();
+    expect(svc.generatePostReportGuides).toHaveBeenCalledTimes(1);
+    expect(svc.generatePostReportGuides.mock.calls[0][0].sharedPicture).toMatch(/TEAM-TWO/);
+  });
+
+  it('answers at once while the share goes on, and a second press while it does starts nothing', async () => {
+    const { svc, press, howItIsGoing, settled } = nothingSharedYet();
+    let finish = () => {};
+    const sending = jest.spyOn(svc, 'sendToEveryone').mockImplementation(async () => { await new Promise<void>((r) => { finish = r; }); return (ReportsService.prototype as any).sendToEveryone.apply(svc, sending.mock.calls[0]); });
+    await press({ sessionNumber: 1 });
+    await new Promise((r) => setImmediate(r));
+    expect(await press({ sessionNumber: 1 })).toMatchObject({ state: 'SHARING', says: 'The report of check-in 1 is being shared. You can leave this page and it will still be shared.' });
+    await new Promise((r) => setImmediate(r));
+    expect(sending).toHaveBeenCalledTimes(1);
+    finish();
+    await settled();
+    expect(await howItIsGoing(1)).toMatchObject({ state: 'SHARED' });
+  });
+
+  it('says it failed when it did, and pressing again shares it', async () => {
+    const { svc, w, press, howItIsGoing, settled } = nothingSharedYet();
+    const told = svc.tellThemTheReportIsReady;
+    svc.tellThemTheReportIsReady = jest.fn(async () => ({ attempted: 2, failed: 2 }));
+    await press({ sessionNumber: 1 });
+    await settled();
+    expect(await howItIsGoing(1)).toMatchObject({ state: 'FAILED', says: 'The report of check-in 1 was not shared, because something went wrong on our side. Press Share to try again.' });
+    expect(w.report.releasedSessions).toEqual([]);
+    svc.tellThemTheReportIsReady = told;
+    expect(await press({ sessionNumber: 1 })).toMatchObject({ state: 'SHARING' });
+    await settled();
+    expect(await howItIsGoing(1)).toMatchObject({ state: 'SHARED' });
+  });
+
+  it('takes up a share a stopped server left, never one still being worked on, and waits while an answer is being read', async () => {
+    const { svc, w, shares, howItIsGoing } = nothingSharedYet();
+    const row = { groundId: 'g1', sessionNumber: 1, sharedAs: 'NAMED', askedByUserId: 'u-lead', finishedAt: null, failedAt: null };
+    await shares.createMany({ data: { ...row, workingAt: new Date() } });
+    await svc.finishTheSharesAskedFor();
+    expect(w.report.releasedSessions).toEqual([]);
+    shares.rows[0].workingAt = new Date(Date.now() - 6 * 60 * 1000);
+    svc.itHoldsEveryAnswerOf = async () => false;
+    await svc.finishTheSharesAskedFor();
+    expect(await howItIsGoing(1)).toMatchObject({ state: 'SHARING' });
+    svc.itHoldsEveryAnswerOf = async () => true;
+    await svc.finishTheSharesAskedFor();
+    expect(await howItIsGoing(1)).toMatchObject({ state: 'SHARED' });
+    expect(w.report.releasedSessions).toEqual([1]);
+  });
+
+  it('is asked, and read, only by whoever may share it', async () => {
+    const { controller } = nothingSharedYet();
+    for (const who of ['u-amani', 'u-juma', 'u-grace']) {
+      await expect(controller.sendToEveryone('g1', who, 'org1', { sessionNumber: 1 })).rejects.toThrow('Only the person');
+      await expect(controller.release('g1', who, 'org1')).rejects.toThrow();
+      await expect(controller.share('g1', who, 'org1', '1')).rejects.toThrow();
+    }
   });
 });

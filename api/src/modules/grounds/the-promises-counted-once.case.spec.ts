@@ -68,6 +68,6 @@ describe('what happened to the promises, as the person reads it', () => {
   it('one thing, done, and nothing yet', () => {
     expect(whatHappenedToThePromises({ said: 1, kept: 1, notDone: 0, open: 0 })).toBe('You said you would do one thing. It is done.');
     expect(whatHappenedToThePromises({ said: 3, kept: 1, notDone: 1, open: 1 })).toBe('You said you would do 3 things. 1 is done, 1 was not done and 1 is still open.');
-    expect(whatHappenedToThePromises({ said: 0, kept: 0, notDone: 0, open: 0 })).toBe('Nothing you said you would do is on record yet.');
+    expect(whatHappenedToThePromises({ said: 0, kept: 0, notDone: 0, open: 0 })).toBe('You have not said you would do anything yet.');
   });
 });

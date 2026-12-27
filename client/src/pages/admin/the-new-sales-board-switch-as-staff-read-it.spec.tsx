@@ -21,23 +21,23 @@ beforeEach(() => { vi.clearAllMocks() })
 
 describe('the new sales board switch, as staff read it', () => {
   it('reads off for an organisation that has its previous board, in a full sentence', () => {
-    renderWith(<ReleaseOneSalesBoardSwitch org={{ id: 'org-drop', name: 'Drop Access (test)', release1SalesBoardOn: false }} />)
+    renderWith(<ReleaseOneSalesBoardSwitch org={{ id: 'org-drop', name: 'Baridi Appliances (test)', release1SalesBoardOn: false }} />)
     expect(screen.getByText('The new sales board')).toBeTruthy()
-    expect(screen.getByText('Drop Access (test) has its previous board. Switch the new sales board on for a test organisation first, and for a real client only once Hafsah says so.')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Switch the new sales board on for Drop Access (test)' }).getAttribute('aria-pressed')).toBe('false')
+    expect(screen.getByText('Baridi Appliances (test) has its previous board. Switch the new sales board on for a test organisation first, and for a real client only once Hafsah says so.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Switch the new sales board on for Baridi Appliances (test)' }).getAttribute('aria-pressed')).toBe('false')
   })
 
   it('switching it on sends on for that organisation alone, and says back what the server says', async () => {
-    ;(adminApi.setReleaseOneSalesBoard as any).mockResolvedValue({ id: 'org-drop', name: 'Drop Access (test)', release1SalesBoardOn: true, says: 'Drop Access (test) now has the new sales board. Its board, team report and weekly report show it from the next time they are opened.' })
-    renderWith(<ReleaseOneSalesBoardSwitch org={{ id: 'org-drop', name: 'Drop Access (test)', release1SalesBoardOn: false }} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Switch the new sales board on for Drop Access (test)' }))
+    ;(adminApi.setReleaseOneSalesBoard as any).mockResolvedValue({ id: 'org-drop', name: 'Baridi Appliances (test)', release1SalesBoardOn: true, says: 'Baridi Appliances (test) now has the new sales board. Its board, team report and weekly report show it from the next time they are opened.' })
+    renderWith(<ReleaseOneSalesBoardSwitch org={{ id: 'org-drop', name: 'Baridi Appliances (test)', release1SalesBoardOn: false }} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Switch the new sales board on for Baridi Appliances (test)' }))
     await waitFor(() => expect(adminApi.setReleaseOneSalesBoard).toHaveBeenCalledWith('org-drop', true))
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Drop Access (test) now has the new sales board. Its board, team report and weekly report show it from the next time they are opened.'))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Baridi Appliances (test) now has the new sales board. Its board, team report and weekly report show it from the next time they are opened.'))
   })
 
   it('reads on, and says switching it off loses nothing', () => {
-    renderWith(<ReleaseOneSalesBoardSwitch org={{ id: 'org-drop', name: 'Drop Access (test)', release1SalesBoardOn: true }} />)
-    expect(screen.getByText('Drop Access (test) has the new sales board. Switching it off returns them to their previous board, and nothing is lost.')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Switch the new sales board off for Drop Access (test)' }).getAttribute('aria-pressed')).toBe('true')
+    renderWith(<ReleaseOneSalesBoardSwitch org={{ id: 'org-drop', name: 'Baridi Appliances (test)', release1SalesBoardOn: true }} />)
+    expect(screen.getByText('Baridi Appliances (test) has the new sales board. Switching it off returns them to their previous board, and nothing is lost.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Switch the new sales board off for Baridi Appliances (test)' }).getAttribute('aria-pressed')).toBe('true')
   })
 })

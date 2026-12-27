@@ -1,0 +1,471 @@
+{
+ "groundId": "2f940921-84d3-4116-9fc3-85e2a14f7a2a",
+ "renders": true,
+ "mode": "SHARED",
+ "family": "RECURRING",
+ "peopleWorkTogether": true,
+ "sections": [
+  "quickRead",
+  "objectives",
+  "whatTheRoomIsAbout",
+  "whoOwnsWhat",
+  "dependencies",
+  "checkInGrid",
+  "divergence",
+  "contribution",
+  "cascade",
+  "hiddenContributors",
+  "patterns",
+  "decisions",
+  "poll"
+ ],
+ "title": "Freight operations, weekly",
+ "scenario": "PULSE_CHECK",
+ "kindOfWork": null,
+ "groundStatus": "ACTIVE",
+ "endState": null,
+ "coverageVariant": "text",
+ "startingState": null,
+ "myParticipantId": "def8b7f9-4170-4fde-a656-b06924409892",
+ "canEditFrame": false,
+ "readOnlyNote": null,
+ "lastChangedAt": "2027-01-04T15:09:06.246Z",
+ "participants": [
+  {
+   "id": "34d896ec-d967-48a0-bee7-b4d510870ce9",
+   "name": "Achieng Oduya",
+   "role": null,
+   "managingOnly": false,
+   "signedOffAt": null,
+   "partyType": "INITIATOR"
+  },
+  {
+   "id": "def8b7f9-4170-4fde-a656-b06924409892",
+   "name": "Thabo Ndlovu",
+   "role": null,
+   "managingOnly": false,
+   "signedOffAt": null,
+   "partyType": "PARTICIPANT"
+  },
+  {
+   "id": "e97a8c33-dd5c-4140-a9e4-dba1e6b20e8d",
+   "name": "Musa Kiprono",
+   "role": null,
+   "managingOnly": false,
+   "signedOffAt": null,
+   "partyType": "PARTICIPANT"
+  },
+  {
+   "id": "def333ca-1f7f-44ff-917b-b4f9214eccf7",
+   "name": "Wairimu Kamau",
+   "role": null,
+   "managingOnly": false,
+   "signedOffAt": null,
+   "partyType": "PARTICIPANT"
+  }
+ ],
+ "aTeamReportComes": true,
+ "whoIsAway": [],
+ "waitingToBeLetIn": null,
+ "poll": null,
+ "howItIsGoing": {
+  "latestSummary": "Across the four check-ins from 14 December to 4 January, Musa Kiprono, Wairimu Kamau, and you reported on separate shipments, clearances, and loads, with no disagreement in the record. Musa needs to check the papers for the two vessels arriving on 6 January and 8 January before 6 January, and the status of the vessel due on 31 December remains unconfirmed on 4 January.",
+  "glance": {
+   "progress": {
+    "roundsDone": 4,
+    "roundsPlanned": null,
+    "answeredThisRound": 0,
+    "ofPeople": 3,
+    "waitingOn": [
+     "def8b7f9-4170-4fde-a656-b06924409892",
+     "e97a8c33-dd5c-4140-a9e4-dba1e6b20e8d",
+     "def333ca-1f7f-44ff-917b-b4f9214eccf7"
+    ]
+   },
+   "inTheWay": {
+    "count": 0,
+    "oldest": null,
+    "daysWaiting": null,
+    "since": null,
+    "sinceSays": null,
+    "says": "Nothing is in the way."
+   }
+  }
+ },
+ "theCount": {
+  "session": 5,
+  "planned": null,
+  "bySession": {
+   "1": {
+    "sessionNumber": 1,
+    "onTheCheckIn": [
+     "def8b7f9-4170-4fde-a656-b06924409892"
+    ],
+    "answered": [
+     "def8b7f9-4170-4fde-a656-b06924409892"
+    ],
+    "notYet": [],
+    "notJoined": [],
+    "declined": [],
+    "notLetIn": []
+   },
+   "2": {
+    "sessionNumber": 2,
+    "onTheCheckIn": [
+     "def8b7f9-4170-4fde-a656-b06924409892"
+    ],
+    "answered": [
+     "def8b7f9-4170-4fde-a656-b06924409892"
+    ],
+    "notYet": [],
+    "notJoined": [],
+    "declined": [],
+    "notLetIn": []
+   },
+   "3": {
+    "sessionNumber": 3,
+    "onTheCheckIn": [
+     "def8b7f9-4170-4fde-a656-b06924409892"
+    ],
+    "answered": [
+     "def8b7f9-4170-4fde-a656-b06924409892"
+    ],
+    "notYet": [],
+    "notJoined": [],
+    "declined": [],
+    "notLetIn": []
+   },
+   "4": {
+    "sessionNumber": 4,
+    "onTheCheckIn": [
+     "def8b7f9-4170-4fde-a656-b06924409892"
+    ],
+    "answered": [
+     "def8b7f9-4170-4fde-a656-b06924409892"
+    ],
+    "notYet": [],
+    "notJoined": [],
+    "declined": [],
+    "notLetIn": []
+   },
+   "5": {
+    "sessionNumber": 5,
+    "onTheCheckIn": [
+     "def8b7f9-4170-4fde-a656-b06924409892"
+    ],
+    "answered": [],
+    "notYet": [
+     "def8b7f9-4170-4fde-a656-b06924409892"
+    ],
+    "notJoined": [],
+    "declined": [],
+    "notLetIn": []
+   },
+   "6": {
+    "sessionNumber": 6,
+    "onTheCheckIn": [
+     "def8b7f9-4170-4fde-a656-b06924409892"
+    ],
+    "answered": [],
+    "notYet": [
+     "def8b7f9-4170-4fde-a656-b06924409892"
+    ],
+    "notJoined": [],
+    "declined": [],
+    "notLetIn": []
+   }
+  },
+  "said": null
+ },
+ "releaseOneSalesBoard": true,
+ "theJudgement": null,
+ "theTable": null,
+ "overTime": null,
+ "risks": [
+  {
+   "id": "risk-f590c89b-6e0a-4add-ba87-b304632b76e6",
+   "says": "The Kenya transit slots for January rest only on what was said, with no written confirmation or booking schedule on file to show the slots are secured. Without a booking record before January begins, the January shipments that depend on those slots are at risk.",
+   "because": "The latest useful day to act was Thursday 31 December, so it needs acting on now. Musa is the one to act on it."
+  }
+ ],
+ "timeline": [
+  {
+   "on": "2026-12-14",
+   "says": "On 14 December, the first answers for check-in 1 came in."
+  },
+  {
+   "on": "2026-12-21",
+   "says": "On 21 December, the first answers for check-in 2 came in."
+  },
+  {
+   "on": "2026-12-28",
+   "says": "On 28 December, the first answers for check-in 3 came in."
+  },
+  {
+   "on": "2027-01-04",
+   "says": "On 4 January 2027, the first answers for check-in 4 came in."
+  }
+ ],
+ "personHistory": [
+  {
+   "participantId": "def8b7f9-4170-4fde-a656-b06924409892",
+   "who": "You",
+   "says": "You have answered 4 check-ins, and have made no commitment on record yet.",
+   "sessions": [
+    {
+     "n": 1,
+     "on": "2026-12-14",
+     "says": "In check-in 1, you answered, and the record holds no new commitment or wait from it."
+    },
+    {
+     "n": 2,
+     "on": "2026-12-21",
+     "says": "In check-in 2, you answered, and the record holds no new commitment or wait from it."
+    },
+    {
+     "n": 3,
+     "on": "2026-12-28",
+     "says": "In check-in 3, you answered, and the record holds no new commitment or wait from it."
+    },
+    {
+     "n": 4,
+     "on": "2027-01-04",
+     "says": "In check-in 4, you answered, and the record holds no new commitment or wait from it."
+    }
+   ]
+  }
+ ],
+ "whoOwnsWhat": [
+  {
+   "participantId": "def8b7f9-4170-4fde-a656-b06924409892",
+   "name": "You",
+   "role": null,
+   "items": [
+    {
+     "id": "9c1472a5-06cd-4cb1-8fe3-123720c0d4fd",
+     "type": "PROGRESS",
+     "text": "You said, \"Johannesburg delivered 14 loads, 2 late because of the Durban backlog.\"",
+     "mark": "memory",
+     "markSays": "From memory only",
+     "sessionNumber": 1,
+     "saidOn": "14 December",
+     "settled": false
+    },
+    {
+     "id": "19916a12-460f-4790-a3f7-8611b84d81e1",
+     "type": "PROGRESS",
+     "text": "You said, \"On Friday I asked Musa for Kenya transit slots for January and he confirmed them.\"",
+     "mark": "said",
+     "markSays": "Only someone’s word",
+     "sessionNumber": 1,
+     "saidOn": "14 December",
+     "settled": false
+    },
+    {
+     "id": "8d2d82ca-b1f2-4ff3-b8b7-0678db5a859d",
+     "type": "PROGRESS",
+     "text": "You said, \"16 loads, all on time.\"",
+     "mark": "memory",
+     "markSays": "From memory only",
+     "sessionNumber": 2,
+     "saidOn": "21 December",
+     "settled": false
+    },
+    {
+     "id": "ac98e57f-a36c-4f58-9efc-2a7777f6b500",
+     "type": "PROGRESS",
+     "text": "You said, \"I sent the January rate quotes to our two big customers on Wednesday, ahead of the new rate sheet.\"",
+     "mark": "memory",
+     "markSays": "From memory only",
+     "sessionNumber": 2,
+     "saidOn": "21 December",
+     "settled": false
+    },
+    {
+     "id": "79bc9a7a-d333-43a3-83e9-d90a35d96d32",
+     "type": "PROGRESS",
+     "text": "You said, \"Holiday week, 6 loads.\"",
+     "mark": "memory",
+     "markSays": "From memory only",
+     "sessionNumber": 3,
+     "saidOn": "28 December",
+     "settled": false
+    },
+    {
+     "id": "190c2595-3e88-4289-bc7d-ea272a18fc78",
+     "type": "PROGRESS",
+     "text": "You said, \"I lined up two extra drivers for the first week of January because the customers asked.\"",
+     "mark": "memory",
+     "markSays": "From memory only",
+     "sessionNumber": 3,
+     "saidOn": "28 December",
+     "settled": false
+    },
+    {
+     "id": "13c1f227-94b6-4e2f-824f-de48eaf4d730",
+     "type": "PROGRESS",
+     "text": "You said, \"11 loads in the first week.\"",
+     "mark": "memory",
+     "markSays": "From memory only",
+     "sessionNumber": 4,
+     "saidOn": "4 January",
+     "settled": true
+    },
+    {
+     "id": "58567054-6be0-40af-bc41-b1ad28aaa027",
+     "type": "PROGRESS",
+     "text": "You said, \"Both customers signed the January quotes; copies attached.\"",
+     "mark": "said",
+     "markSays": "Only someone’s word",
+     "sessionNumber": 4,
+     "saidOn": "4 January",
+     "settled": true
+    }
+   ]
+  }
+ ],
+ "contribution": [
+  {
+   "participantId": "def8b7f9-4170-4fde-a656-b06924409892",
+   "name": "Thabo Ndlovu",
+   "remit": null,
+   "remitDefined": false,
+   "position": null,
+   "reason": null,
+   "shown": false,
+   "basis": "This situation does not run against a role."
+  }
+ ],
+ "workRecords": [
+  {
+   "section": "Deal grid",
+   "state": "not-known",
+   "why": ""
+  },
+  {
+   "section": "Forecast",
+   "state": "not-known",
+   "why": ""
+  },
+  {
+   "section": "Themes",
+   "state": "not-known",
+   "why": ""
+  },
+  {
+   "section": "Work plan",
+   "state": "not-known",
+   "why": ""
+  },
+  {
+   "section": "Timeline",
+   "state": "not-known",
+   "why": ""
+  },
+  {
+   "section": "Obligations",
+   "state": "not-known",
+   "why": ""
+  }
+ ],
+ "objectives": [],
+ "yourShare": [],
+ "yourShareSays": "There is no number of yours on this board yet, so there is no share to show.",
+ "dependencies": [],
+ "divergence": {
+  "items": [],
+  "agreements": [
+   "You arranged two additional drivers ahead of the week of 4 January in response to customer requests.",
+   "Earlier vessels finished clearance, with MV Tana clearing on Saturday 19 December after two days of demurrage and MV Simba cargo departing on Sunday 27 December.",
+   "You delivered 14 Johannesburg loads in the week of 14 December with 2 late from the Durban backlog, 16 loads on time in the week of 21 December, 6 loads in the week of 28 December, and 11 loads in the week of 4 January."
+  ],
+  "agreementMarks": [
+   {
+    "mark": "said",
+    "markSays": "Only someone’s word"
+   },
+   {
+    "mark": "said",
+    "markSays": "Only someone’s word"
+   },
+   {
+    "mark": "memory",
+    "figureIs": "from memory",
+    "markSays": "From memory only"
+   }
+  ],
+  "centralQuestion": "What advance deadline before vessel arrival will apply to checking import paperwork so that the documents for the Wednesday 6 January and Friday 8 January vessels are verified before docking and the Thursday 31 December vessel clears without further demurrage?",
+  "settled": [
+   "You arranged two additional drivers ahead of the week of 4 January in response to customer requests.",
+   "Earlier vessels finished clearance, with MV Tana clearing on Saturday 19 December after two days of demurrage and MV Simba cargo departing on Sunday 27 December.",
+   "You delivered 14 Johannesburg loads in the week of 14 December with 2 late from the Durban backlog, 16 loads on time in the week of 21 December, 6 loads in the week of 28 December, and 11 loads in the week of 4 January."
+  ],
+  "stillOpen": []
+ },
+ "whatTheAnswersSay": null,
+ "whatTheRoomIsAbout": {
+  "aims": [
+   {
+    "aim": "The aim is to get the papers sorted out so each incoming vessel clears.",
+    "held": [
+     "Musa Kiprono"
+    ]
+   }
+  ],
+  "places": [],
+  "things": [
+   {
+    "name": "steel",
+    "named": [
+     "Musa Kiprono"
+    ]
+   }
+  ],
+  "readAtSession": 4
+ },
+ "quickRead": [
+  {
+   "label": "Differences",
+   "value": "None",
+   "sub": "The written report finds no disagreement.",
+   "tone": "good"
+  },
+  {
+   "label": "Movement",
+   "value": "No target set",
+   "sub": "Nobody has set anything to measure this against.",
+   "tone": "flat"
+  },
+  {
+   "label": "Blockers",
+   "value": "None",
+   "sub": "Nobody named anything new holding work up this check-in, and 1 wait from an earlier check-in is still open.",
+   "tone": "good"
+  },
+  {
+   "label": "How much was said",
+   "value": "All from memory",
+   "sub": "Nothing said this check-in has a document behind it.",
+   "tone": "warn"
+  }
+ ],
+ "teamPicture": {
+  "shared": true
+ },
+ "releaseEight": true,
+ "situation": {
+  "scenario": "PULSE_CHECK",
+  "situation": "Keep a read on live work",
+  "group": "Keeping a read",
+  "sections": [
+   {
+    "key": "risks",
+    "heading": "Risks",
+    "why": "It shows what could go wrong next, and the facts each risk rests on."
+   }
+  ],
+  "stillToCome": "Change since last check-in, blockers and what keeps coming up appear here once a check-in gives them something to show.",
+  "empty": null
+ },
+ "releaseEightSituations": true
+}

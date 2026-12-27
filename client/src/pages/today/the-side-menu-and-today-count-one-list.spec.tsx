@@ -30,13 +30,13 @@ beforeEach(() => {
   useAuthStore.setState({ user: BARAKA, token: 't', isAuthenticated: true } as any)
 })
 
-function barakasToday() {
+function barakasToday(unfinished: unknown = null) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   qc.setQueryData(['my-waiting'], { waiting: false })
   qc.setQueryData(['grounds'], [])
   qc.setQueryData(['today'], TODAY)
   qc.setQueryData(['my-organizations'], [{ id: 'o-msingi', name: 'Msingi Foods', role: 'ADMIN', active: true }])
-  qc.setQueryData(['unfinished-setup'], null)
+  qc.setQueryData(['unfinished-setup'], unfinished)
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={['/today']}>
@@ -62,5 +62,14 @@ describe('Baraka’s side menu and Today count one list', () => {
     const titles = [...list.querySelectorAll('.ds-row .ds-text-card')].map((t) => t.textContent)
     expect(titles).toEqual(NEEDS.map((n) => n.title))
     expect(titles.filter((t) => /cold room/i.test(t ?? ''))).toHaveLength(1)
+  })
+
+  /* 20-day run, day 01, D-029: Lerato's side menu said 2 while Today said 3, because Today also counts a setup she left unfinished. */
+  it('counts a setup left unfinished in the side menu too, so both say the same number', async () => {
+    const { container } = barakasToday({ onboardingHistory: [{ role: 'user', content: 'A check-in on the clay supply agreement.' }], onboardingSelections: { initial: 'Clay supply agreement' } })
+    const rail = container.querySelector('.gw-sidebar-desktop') as HTMLElement
+    expect(await within(rail).findByText('6 things need you')).toBeTruthy()
+    expect(await screen.findByText('6 things, most important first')).toBeTruthy()
+    expect(screen.getByRole('list', { name: 'What needs you' }).children).toHaveLength(6)
   })
 })

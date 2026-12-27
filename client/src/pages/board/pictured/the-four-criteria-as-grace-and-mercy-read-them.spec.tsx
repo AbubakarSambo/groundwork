@@ -43,13 +43,13 @@ it('Mercy opens her own Tuskys Westgate and reads the range unticked, with Grace
   expect(screen.getByText('○ Budget the customer stated. The customer gave a price range, KES 120,000 to 150,000. Grace has not decided yet whether a price range counts as a budget.')).toBeTruthy()
 })
 
-it('Grace reads "Reported vs criteria met" as said and met, with the kit\'s two keys and no line saying the rules are not on record', () => {
+it('Grace reads "Reported vs criteria met" as how many are at each stage and how many of them are confirmed, with a line for each key and no line saying the rules are not on record', () => {
   const b = { reportedAgainstCriteria: { state: 'not-known', why: 'Each stage counts the deals people reported at it or later, and how many of them meet what that stage needs, from the record. Won is met with a signed order or a payment record.', stages: [
     { stage: 'Contacted', reported: 5, met: 5, withProof: 2, says: '' }, { stage: 'Qualified', reported: 3, met: 1, withProof: 2, says: '' }, { stage: 'Won', reported: 2, met: 1, withProof: 2, says: '' },
   ] } }
   wrap(<ReportedAgainstCriteria b={b} />)
   const text = document.body.textContent ?? ''
-  for (const s of ['Reported vs criteria met, stage by stage', '5 said, 5 met', '3 said, 1 met', '2 said, 1 met', 'Outlined: what people reported. Filled: what meets the criteria.']) expect(text).toContain(s)
+  for (const s of ['Reported vs criteria met, stage by stage', '5, all confirmed', '3, 1 confirmed', '2, 1 confirmed', 'The outline is what people told us. The solid part is what we could confirm.']) expect(text).toContain(s)
   /* Changed 16 November (group 10, boards pass 4 defects 5 and 6): the second key spoke of reps on every kind of board and said the same as the first. */
   expect(text).not.toContain('Dashed: what reps reported')
   expect(text).not.toContain('with proof')

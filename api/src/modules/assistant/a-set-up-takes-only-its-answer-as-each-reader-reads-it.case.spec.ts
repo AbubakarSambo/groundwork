@@ -36,14 +36,17 @@ function aModel(opts: { ask?: RegExp; policy?: Record<string, string>; wantsLeav
 }
 
 describe('a message that is not the answer lets the set-up go', () => {
-  it('Grace asks something else in the middle: the model reads it as something else, the set-up is let go, and nothing is written', async () => {
+  /* Changed for D-06-R2-01 (20-day retest 2): something else is answered as itself and never read into the set-up, as before, but the set-up
+     is no longer let go by it. It waits, and only its question is said again; only "stop" stops it. */
+  it('Grace asks something else in the middle: the model reads it as something else, it is answered, the set-up waits, and nothing is written', async () => {
     const m = aModel({ ask: /what can you help me with/i });
     const o = anOrganisationToSetUp({ engine: m.engine });
     expect(await o.says('u-grace', 'Set up our employee leave process')).toBe(theOpening('leave requests', 'How many days of leave does each person have in a year?'));
     const said = await o.says('u-grace', 'what can you help me with?');
-    expect(said).not.toContain('How many days of leave');
     expect(said).toContain('Here is what I can help you with.');
-    expect(o.proposals.every((p) => p.state !== 'PARKED')).toBe(true);
+    expect(said).toContain('This question is from setting up leave requests, and you have not answered it yet. How many days of leave does each person have in a year?');
+    expect(said).not.toContain('If you have a written policy');
+    expect(o.proposals.filter((p) => p.state === 'PARKED')).toHaveLength(1);
     expect(o.writes).toEqual([]);
     /* The model was shown the question itself, which comes after the opening's paragraphs, not the opening cut short. */
     expect(m.shown[0]).toContain('How many days of leave does each person have in a year?');

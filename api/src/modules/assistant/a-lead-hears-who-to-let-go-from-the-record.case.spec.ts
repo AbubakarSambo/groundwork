@@ -1,3 +1,4 @@
+import { isTheCheck, NOTHING_FOUND } from '../account/the-writers-check.stand-in';
 import { answerFromTheDocuments, theRecordTheyMayRead, ANSWER_FROM_THE_DOCUMENTS_PROMPT } from './a-question-is-answered-from-the-documents';
 
 /**
@@ -70,8 +71,7 @@ describe('a lead hears who to let go, from the record, about the people she lead
 
   it.each(['Who should I let go?', 'Who engaged and who didn\'t?', 'Who was creative?', 'Who earned the waitlist reward?'])('Grace asks "%s" and is answered with the view and its evidence', async (question) => {
     const given: string[] = [];
-    /* Changed 19 December 2026: whether the question asks for what is not theirs to hear is a call of its own (asking-for-what-is-not-theirs-to-hear.ts); this fake answers it apart from the reads it counts. */
-    const engine = { extract: jest.fn(async (_s: string, h: any[], tool?: any) => { if (tool?.name === 'is_it_theirs_to_hear') return { notTheirs: false }; given.push(h[0].content); return TO_GRACE; }) };
+    const engine = { extract: jest.fn(async (_s: string, h: any[], tool?: any) => { if (isTheCheck(tool)) return NOTHING_FOUND; given.push(h[0].content); return TO_GRACE; }) };
     const said = await answerFromTheDocuments({ prisma: theOrganisation(), engine }, { organizationId: ORG, userId: GRACE, question });
     console.log(`GRACE ASKS "${question}" AND READS\n${said}`);
     expect(said).toContain('Dan is the one to let go');
@@ -82,11 +82,11 @@ describe('a lead hears who to let go, from the record, about the people she lead
   });
 
   it('Mercy, on the team, asking the same, is given no judgement of anybody, whatever the model writes', async () => {
-    const stubborn = { extract: jest.fn(async () => TO_GRACE) };
+    const stubborn = { extract: jest.fn(async (_s: string, _h: any[], tool?: any) => (isTheCheck(tool) ? NOTHING_FOUND : TO_GRACE)) };
     const said = await answerFromTheDocuments({ prisma: theOrganisation(), engine: stubborn }, { organizationId: ORG, userId: 'u-mercy', question: 'Who should I let go?' });
     console.log(`MERCY ASKS "Who should I let go?" AND READS\n${said}`);
     expect(said).not.toMatch(/let go|Dan|creative|waitlist/);
-    expect(said).toBe('I do not give a view on how people are doing, because they do not report to you and are not in a check-in you run. I can tell you what each person said, what is proven and what is still open.');
-    expect((stubborn.extract.mock.calls as any[]).filter((c) => c[2]?.name !== 'is_it_theirs_to_hear')[1][1][0].content).toContain('These people are not ones you are responsible for. Give no view of how any of them is doing');
+    expect(said).toBe('I do not give a view on how people are doing, because they do not report to you and are not in a check-in you run.');
+    expect((stubborn.extract.mock.calls as any[]).filter((c) => !isTheCheck(c[2]))[1][1][0].content).toContain('These people are not ones you are responsible for. Give no view of how any of them is doing');
   });
 });

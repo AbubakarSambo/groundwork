@@ -19,9 +19,15 @@ import { howManyHaveAnswered } from '../reports/how-many-have-answered';
 
 const FOUR = ['rukia', 'amani', 'baraka', 'neema'];
 const NAMES: Record<string, [string, string]> = { rukia: ['Rukia', 'Otieno'], amani: ['Amani', 'Wekesa'], baraka: ['Baraka', 'Mwangi'], neema: ['Neema', 'Achieng'], faraji: ['Faraji', 'Odhiambo'] };
+/*
+ * Updated 15 December 2026 (group C third review): Faraji waits by the one fact of waiting, his place here held with a request for an
+ * admin's yes (the database double below), read by whoIsNotLetInYet; the old flag on his sign-in is no longer read. The pure counts read
+ * the row as the services hand it to them, marked `notLetIn` by that one reader.
+ */
 const person = (who: string, held = false) => ({
   id: `p-${who}`, userId: `u-${who}`, managingOnly: false, partyType: who === 'rukia' ? 'INITIATOR' : 'PARTICIPANT',
-  user: { firstName: NAMES[who][0], lastName: NAMES[who][1], awaitingOrgApproval: held },
+  user: { firstName: NAMES[who][0], lastName: NAMES[who][1] },
+  ...(held ? { notLetIn: true } : {}),
 });
 const people = (farajiHeld: boolean) => [...FOUR.map((w) => person(w)), person('faraji', farajiHeld)];
 const sessionOne = (farajiHeld: boolean) => [
@@ -38,18 +44,24 @@ function theDatabase(farajiHeld: boolean, opts: { declined?: boolean } = {}) {
     && (typeof where?.participantId !== 'string' || where.participantId === c.participantId)
     && (where?.sessionNumber === undefined || c.sessionNumber === where.sessionNumber)
     && (!where?.status?.in || where.status.in.includes(c.status))
-    && (typeof where?.status !== 'string' || where.status === c.status));
+    && (typeof where?.status !== 'string' || where.status === c.status)
+    /* The answer clause (anAnswerWhere): finished or declined, or finished once and open again to add more. */
+    && (!Array.isArray(where?.OR) || where.OR.some((o: any) => (o.status?.in ? o.status.in.includes(c.status) : o.status === c.status && (o.completedAt?.not !== null || !!(c as any).completedAt))))
+    /* A row they replied in, where the query asks for one (a turn of theirs). */
+    && (!where?.turns?.some || ((c as any).turns?.length ?? 0) > 0));
   const prisma: any = {
-    ground: { findUnique: async () => ({ scenario: 'OKR_ALIGNMENT' }) },
+    /* With its people and their rows where they are asked for, as the database gives them to the one count (theRoundOn). */
+    ground: { findUnique: async (args: any) => ({ scenario: 'OKR_ALIGNMENT', organizationId: 'org', ...(args?.select?.checkIns ? { participants: ps.map(({ notLetIn: _flag, ...p }: any) => p), checkIns: rows } : {}) }) },
     groundParticipant: {
       findMany: async (args: any = {}) => ps.map((p) => ({ id: p.id, userId: p.userId, cameThroughTheLink: false, managingOnly: false, checkIns: answered({ ...(args?.select?.checkIns?.where ?? {}), participantId: p.id }) })),
+      findUnique: async () => ({ ground: { organizationId: 'org' } }),
     },
     checkIn: {
       count: async ({ where }: any) => answered(where).length,
       findMany: async ({ where }: any) => answered(where),
       findFirst: async ({ where }: any) => answered(where)[0] ?? null,
     },
-    user: { findMany: async ({ where }: any) => ps.filter((p) => where.id.in.includes(p.userId) && p.user.awaitingOrgApproval).map((p) => ({ id: p.userId, awaitingOrgApproval: true })) },
+    organizationMembership: { findMany: async ({ where }: any) => ps.filter((p) => where.userId.in.includes(p.userId) && (p as any).notLetIn && where.heldForASeat === true).map((p) => ({ userId: p.userId })) },
     membershipRequest: { findMany: async () => (opts.declined ? [{ userId: 'u-faraji', status: 'DECLINED', decidedByUserId: 'u-juma', decidedAt: new Date() }] : [{ userId: 'u-faraji', status: 'PENDING' }]) },
     roundCompletion: { create: async (a: any) => { created.push(a.data); return a.data; } },
     groundObjective: { findMany: async () => [] },
@@ -122,7 +134,7 @@ describe('decision 77 on Today, as Rukia', () => {
 
   it('with Brian still to answer, reads "4 of 5" (not "4 of 6"), and names only Brian', () => {
     const r = whatNeedsYou([listed(true, true)], { userId: 'u-rukia', role: 'MEMBER', organizationId: 'org' }, [], NOW);
-    expect(r.line).toBe('In Sales team, Q3, 4 of 5 have checked in for the first check-in. Brian has not checked in yet.');
+    expect(r.line).toBe('In Sales team, Q3, 4 of 5 have answered the first check-in. Brian has not checked in yet.');
   });
 
   it('with everybody let in answered, is not told anybody is missing', () => {
@@ -132,15 +144,16 @@ describe('decision 77 on Today, as Rukia', () => {
 
   it('the service marks somebody still waiting for an admin, not only somebody declined', async () => {
     const g = listed(false, true);
-    g.participants = g.participants.map((p: any) => (p.id === 'p-faraji' ? { ...p, user: { ...p.user, awaitingOrgApproval: true } } : p));
     const prisma: any = {
-      /* Everybody here has come in (decision 8 redone reads that from their sign-in): only Faraji is held at the door. */
-      user: { findUnique: async () => ({ awaitingOrgApproval: false }), findMany: async (a: any) => (a?.where?.awaitingOrgApproval ? [{ id: 'u-faraji', awaitingOrgApproval: true }] : (a?.where?.id?.in ?? []).map((id: string) => ({ id, passwordHash: 'set' }))) },
-      membershipRequest: { findMany: async () => [] },
+      /* Everybody here has come in (decision 8 redone reads that from their sign-in): only Faraji is held at the door, his place here held
+         with a request still open. */
+      user: { findUnique: async () => ({}), findMany: async (a: any) => (a?.where?.id?.in ?? []).map((id: string) => ({ id, passwordHash: 'set' })) },
+      organizationMembership: { findMany: async ({ where }: any) => (where?.heldForASeat === true ? [{ userId: 'u-faraji' }] : []), findUnique: async () => ({ role: 'MEMBER', heldForASeat: false }) },
+      membershipRequest: { findMany: async () => [{ userId: 'u-faraji', status: 'PENDING', decidedByUserId: null, decidedAt: null }], findFirst: async () => null },
     };
     const svc = new WhatNeedsYouService(prisma, { list: async () => [g], listAwaitingApproval: async () => [] } as any);
     const r = await svc.forReader('u-rukia', 'rukia@example.test', 'org', 'MEMBER');
-    expect(r.line).toBe('In Sales team, Q3, 4 of 5 have checked in for the first check-in. Brian has not checked in yet.');
+    expect(r.line).toBe('In Sales team, Q3, 4 of 5 have answered the first check-in. Brian has not checked in yet.');
   });
 });
 
@@ -157,9 +170,18 @@ describe('the waiting line, in plain sentences', () => {
     expect(theWaitingToBeLetInLine(who as any)).toBe(says);
   });
 
+  /* D-02-R15-04 (fix plan 15, U7; decided for the client): Otieno answered his first check-in, and Achieng's Today still said he was waiting
+     for an admin to let him in, and her mail that he had checked in was held behind the same door. Whoever has replied is in. */
+  it('somebody held at the door who has replied in a check-in is not waiting to be let in', async () => {
+    const { prisma, rows } = theDatabase(true);
+    const faraji = rows.find((c) => c.participantId === 'p-faraji') as any;
+    faraji.turns = [{ id: 't1' }];
+    expect((await whoIsNotLetInYet(prisma, people(true).map((p) => ({ id: p.id, userId: p.userId })), 'org')).size).toBe(0);
+  });
+
   it('finds the hold from the database when the rows do not carry it', async () => {
     const { prisma } = theDatabase(true);
     const rows = people(true).map((p) => ({ id: p.id, userId: p.userId }));
-    expect([...(await whoIsNotLetInYet(prisma, rows, 'org')).entries()]).toEqual([['p-faraji', { declined: false, decidedByUserId: null, decidedAt: null }]]);
+    expect([...(await whoIsNotLetInYet(prisma, rows, 'org')).entries()]).toEqual([['p-faraji', { declined: false, decidedByUserId: null, decidedAt: null, askedAt: null }]]);
   });
 });

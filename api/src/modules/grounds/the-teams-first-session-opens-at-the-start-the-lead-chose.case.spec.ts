@@ -1,3 +1,4 @@
+import { whatTheOwnerOfAPlaceNeeds } from '../participants/a-place-in-an-organisation-for-specs';
 import { GroundsService } from './grounds.service';
 
 /**
@@ -41,7 +42,10 @@ function world(ground: Record<string, unknown> = {}) {
     organizationMembership: { findFirst: jest.fn(async () => null), findUnique: jest.fn(async () => null) },
   };
   const email: any = { sendTheInviteThisGroundSends: jest.fn(async () => ({})), sendParticipantInvite: jest.fn(async () => ({})) };
-  const service: any = new GroundsService(prisma, email, { seatsIncludedFor: async () => null } as any, { emit: () => undefined } as any, { emit: async () => undefined } as any, { get: () => 'http://localhost:5173' } as any, { respond: async () => '' } as any);
+  /* The organisation's lock and the reads of the one owner of a place (group C third review). */
+  whatTheOwnerOfAPlaceNeeds(prisma);
+  whatTheOwnerOfAPlaceNeeds(tx);
+  const service: any = new GroundsService(prisma, email, { seatsIncludedFor: async () => null, theSeatsThePlanIncludes: async () => null } as any, { emit: () => undefined } as any, { emit: async () => undefined } as any, { get: () => 'http://localhost:5173' } as any, { respond: async () => '' } as any);
   service.refuseAnEvaluationTheAdminWasNotGivenAccessTo = async () => undefined;
   const session1 = () => tx.checkIn.create.mock.calls.map((c: any) => c[0].data).find((d: any) => d.sessionNumber === 1);
   return { service, session1, email };

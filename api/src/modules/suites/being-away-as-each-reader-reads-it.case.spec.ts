@@ -25,7 +25,8 @@ function world(leave: { userId: string; status: string; startsOn: string; endsOn
   const checkIns: any[] = [];
   const created: any[] = [];
   const prisma: any = {
-    ground: { findUnique: jest.fn(async () => ({ scenario: 'GOAL_ALIGNMENT' })) },
+    /* With its people and their rows where they are asked for, as the database gives them to the one count (theRoundOn). */
+    ground: { findUnique: jest.fn(async (args: any) => ({ scenario: 'GOAL_ALIGNMENT', organizationId: 'org', ...(args?.select?.checkIns ? { participants: people, checkIns: checkIns.map((c, i) => ({ id: `c-${i}`, ...c })) } : {})})) },
     leaveRequest: {
       findMany: jest.fn(async ({ where }: any) =>
         leave

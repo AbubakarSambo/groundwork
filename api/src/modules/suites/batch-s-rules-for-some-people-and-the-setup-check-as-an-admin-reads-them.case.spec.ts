@@ -143,6 +143,16 @@ describe('S4: a review says what it is drawn from, who reads it and what happens
       'Amina can appeal the decision to an admin who did not make it.',
     ]);
   });
+  /* D-16-04 (retest 4): Collins read Lilian's "I will check in with him every two weeks." as if it were said to him. */
+  it('as the person reads it, once decided, the next steps are the writer’s own words', () => {
+    const lines = whatThisReviewIs({
+      ...base, hasWords: true, others: { release7: false, hr: null },
+      person: { first: 'Collins', reads: true }, writer: { first: 'Lilian', reads: false },
+      decided: { byFirst: 'Lilian', byReader: false, on: new Date('2027-01-15T07:06:00Z'), nextSteps: 'Collins confirms payments with George before he reports them. I will check in with him every two weeks.', lookAgainOn: null },
+    });
+    expect(lines).toContain('Lilian wrote the next steps in these words. “Collins confirms payments with George before he reports them. I will check in with him every two weeks.”');
+    expect(lines).not.toContain('The next steps are these. Collins confirms payments with George before he reports them. I will check in with him every two weeks.');
+  });
 });
 
 describe('S6: the role map and numbers for some people, said in Ask', () => {

@@ -65,7 +65,7 @@ function renderChat() {
  */
 async function pauseAndFinish() {
   fireEvent.click(await screen.findByText('Pause', {}, { timeout: 4000 }))
-  fireEvent.click(await screen.findByRole('button', { name: 'That’s right, finish' }))
+  fireEvent.click(await screen.findByRole('button', { name: /^(That’s right, finish|Finish)$/ }))
 }
 
 /** The server's refusal, in the shape axios delivers it. */
@@ -148,7 +148,7 @@ describe('finishing a check-in the engine already closed', () => {
     // A failure that is not the gate refusing a thin record must keep the way forward open - the
     // person has nothing new to add, and hiding the button would strand them.
     await waitFor(() => expect((conversationApi.complete as any)).toHaveBeenCalled())
-    expect(await screen.findByRole('button', { name: 'That’s right, finish' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: /^(That’s right, finish|Finish)$/ })).toBeTruthy()
   }, 15_000)
 
   it('still finishes normally when the server accepts the completion', async () => {

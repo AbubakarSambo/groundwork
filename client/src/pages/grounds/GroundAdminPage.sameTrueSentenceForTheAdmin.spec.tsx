@@ -32,7 +32,7 @@ function groundWithSomebodyWaitingOnAnAdmin(over: Record<string, any> = {}) {
     daysLeft: 40, overdue: 0, initiatorId: 'u-rukia',
     participants: [
       { id: 'p-lead', userId: 'u-rukia', email: 'rukia@x.test', partyType: 'INITIATOR', user: { firstName: 'Rukia', lastName: 'Otieno' } },
-      { id: 'p-faraji', userId: 'u-faraji', email: 'faraji@x.test', partyType: 'PARTICIPANT', user: { firstName: 'Faraji', lastName: 'Odhiambo', awaitingOrgApproval: true } },
+      { id: 'p-faraji', userId: 'u-faraji', email: 'faraji@x.test', partyType: 'PARTICIPANT', notLetInYet: true, user: { firstName: 'Faraji', lastName: 'Odhiambo' } },
     ],
     checkIns: [],
     boardRenders: true,

@@ -15,7 +15,9 @@ const THE_KIND_OF_WORK_PROMPT = theClassifierPrompt('');
  */
 describe('what the model is told about a vague text and about fee notes', () => {
   it('a lead who says only that something is wrong has named no kind', () => {
-    expect(THE_KIND_OF_WORK_PROMPT).toContain('says only that something is wrong, or that they are worried, without saying who is involved or what the work is, has not named a kind: give none');
+    /* Changed 17 December 2026 (Hafsah, "never give the generic board"): "none" is not an answer any more; the model says the work is not
+       described yet, and the door keeps no kind for it, so the conversation still asks (whatTheReadingSets). */
+    expect(THE_KIND_OF_WORK_PROMPT).toContain('says only that something is wrong, or that they are worried, without saying who is involved or what the work is, has not described the work yet, so the conversation asks');
   });
   it('"the business" is not the leadership team', () => {
     expect(THE_KIND_OF_WORK_PROMPT).toContain('"The business", "the company" or "my team" with something going wrong is not leadership.');

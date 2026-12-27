@@ -61,7 +61,8 @@ describe('help and "Talk to us" from anywhere', () => {
 
   it('the request page promises the same thing, so the two cannot drift apart', () => {
     const page = readFileSync(join(__dirname, '../../pages/talk/TalkToUsPage.tsx'), 'utf8')
-    expect(page).toContain('Tell us what you need and somebody will come back to you within two working days.')
+    /* Two sentences on the new page; the promise is the same two working days. */
+    expect(page).toContain('Tell us what you need. Someone will reply within two working days.')
   })
 
   /* U.3: U.1 kept the floating "?" on pages with no sidebar. Hafsah decided on 26 September that it goes

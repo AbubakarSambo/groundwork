@@ -1,5 +1,8 @@
 import { ConversationContextService } from './context.service';
 
+/* Updated 15 December 2026 (group C eighth review): the reader's membership is read once per turn by the composer and passed in; every case here
+   is about somebody holding a member's role (true). Who is not a member is in participants/nobody-waiting-for-the-organisation-reads-the-check-in. */
+
 /**
  * THE READ PATH, DRIVEN RATHER THAN ASSERTED FROM SOURCE.
  *
@@ -33,7 +36,7 @@ const offer = (over: any = {}) => ({
 describe('a colleague\'s note reaches whoever hits the same thing next', () => {
   it('reaches somebody describing the same problem', async () => {
     const out = await svc({ offers: [offer()] })
-      .whatOthersWorkedOut('g1', 'p2', 'I am stuck on a procurement hold at the council again');
+      .whatOthersWorkedOut('g1', 'p2', 'I am stuck on a procurement hold at the council again', true);
     expect(out).toHaveLength(1);
     expect(out[0].by).toBe('Amaka');
     expect(out[0].what).toContain('PO number');
@@ -41,7 +44,7 @@ describe('a colleague\'s note reaches whoever hits the same thing next', () => {
 
   it('does not reach somebody with a different problem', async () => {
     const out = await svc({ offers: [offer()] })
-      .whatOthersWorkedOut('g1', 'p2', 'the demo environment keeps timing out');
+      .whatOthersWorkedOut('g1', 'p2', 'the demo environment keeps timing out', true);
     expect(out).toEqual([]);
   });
 
@@ -51,7 +54,7 @@ describe('a colleague\'s note reaches whoever hits the same thing next', () => {
     const s = svc({ offers: [offer()] });
     let asked: any = null;
     s.prisma.whatWorked.findMany = async (args: any) => { asked = args; return [offer()]; };
-    await s.whatOthersWorkedOut('g1', 'p2', 'procurement hold at the council');
+    await s.whatOthersWorkedOut('g1', 'p2', 'procurement hold at the council', true);
     expect(asked.where.byParticipantId).toEqual({ not: 'p2' });
   });
 
@@ -59,18 +62,18 @@ describe('a colleague\'s note reaches whoever hits the same thing next', () => {
     const s = svc({ offers: [offer()] });
     let asked: any = null;
     s.prisma.whatWorked.findMany = async (args: any) => { asked = args; return []; };
-    await s.whatOthersWorkedOut('g1', 'p2', 'procurement hold at the council');
+    await s.whatOthersWorkedOut('g1', 'p2', 'procurement hold at the council', true);
     expect(asked.where.organizationId).toBe('org1');
   });
 
   it('gives at most two, because a wall of colleagues is not help', async () => {
     const many = Array.from({ length: 6 }, (_, i) => offer({ byName: `Person ${i}`, offeredAt: new Date(2026, 1, i + 1) }));
-    const out = await svc({ offers: many }).whatOthersWorkedOut('g1', 'p2', 'procurement hold at the council');
+    const out = await svc({ offers: many }).whatOthersWorkedOut('g1', 'p2', 'procurement hold at the council', true);
     expect(out).toHaveLength(2);
   });
 
   it('costs nobody their check-in when the lookup fails', async () => {
-    const out = await svc({ explodes: true }).whatOthersWorkedOut('g1', 'p2', 'procurement hold at the council');
+    const out = await svc({ explodes: true }).whatOthersWorkedOut('g1', 'p2', 'procurement hold at the council', true);
     expect(out).toEqual([]);
   });
 });

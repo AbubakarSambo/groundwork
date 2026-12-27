@@ -61,12 +61,12 @@ describe('an aim is their whole sentence with a label beside it, a name stays a 
     const f = aTargetThisWeek({ id: 'o-n', name: 'I want every sale to have a delivery note.', target: null, count: 0, from: 0, direction: null, ownerParticipantId: 'p-hassan', isADecisionAboutAPerson: false, setByTheHolder: true } as any, { label: 'Hassan Mwenda' }, true)!;
     expect(f.figure).toBe('Not counted yet');
     expect(f.of).toContain('Hassan Mwenda said, "I want every sale to have a delivery note".');
-    expect(f.says).toBe('Nothing on record counts this yet.');
+    expect(f.says).toBe('Nobody has counted this yet.');
   });
 
   it('"Esther is aiming for ..." keeps her name, and an aim nothing counts says so instead of 0', () => {
     const f = aTargetThisWeek({ id: 'o-e', name: 'Esther is aiming for every sale to be verifiable with an M-Pesa code or delivery note.', target: null, count: 0, from: 0, direction: null, ownerParticipantId: null, isADecisionAboutAPerson: false } as any, 'team', true)!;
-    expect(f).toEqual({ figure: 'Not counted yet', of: 'Esther is aiming for every sale to be verifiable with an M-Pesa code or delivery note', says: 'Nothing on record counts this yet.' });
+    expect(f).toEqual({ figure: 'Not counted yet', of: 'Esther is aiming for every sale to be verifiable with an M-Pesa code or delivery note', says: 'Nobody has counted this yet.' });
     const team = aTargetThisWeek({ id: 'o-t', name: 'The team is aiming to sell 24 kits a week.', target: null, count: 0, from: 0, direction: null, ownerParticipantId: null, isADecisionAboutAPerson: false } as any, 'team', true)!;
     expect(team.of).toBe('the team is aiming to sell 24 kits a week');
     expect(team.figure).toBe('Not counted yet');
