@@ -109,4 +109,10 @@ describe('what Hajiya Fatima reads on WhatsApp', () => {
   it('tells the model each part of the organisation has a point of its own, whatever the number of points', () => {
     expect(ANSWER_FROM_THE_DOCUMENTS_PROMPT).toContain('so an answer about the whole organisation covers each one, each in a point of its own, whatever number of points you are told to keep to.');
   });
+  /* The 27 December Busara recording, B8.3: the chief executive asked "How are we doing this quarter?" and read about the check-ins nobody had
+     answered, while the 180,000 dollar deal won, which the model was given, was left out. */
+  it('tells the model that how the organisation is doing starts with what was won and finished', () => {
+    expect(ANSWER_FROM_THE_DOCUMENTS_PROMPT).toContain('the lead says what was won and what was finished, with its amount');
+    expect(ANSWER_FROM_THE_DOCUMENTS_PROMPT).toContain('Check-ins with nothing on record come last, together in one sentence, and never in the lead.');
+  });
 });
