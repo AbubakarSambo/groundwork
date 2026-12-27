@@ -712,7 +712,7 @@ export class SpendingService {
    * For the engine's say-back (week 22): what `check` gives, and also the most a lead may approve on
    * their own and who exactly would approve, so the person is told before the yes if it is over a rule.
    */
-  async checkForChat(organizationId: string, userId: string, amount: number, today = new Date(), categoryName?: string | null) {
+  async checkForChat(organizationId: string, userId: string, amount: number, today = new Date(), categoryName?: string | null, withAFile = false) {
     const checked = await this.check(organizationId, userId, amount, today);
     const answers = await this.suiteAnswers(organizationId);
     const dir = await this.directory(organizationId);
@@ -736,9 +736,13 @@ export class SpendingService {
     const category = theCategoryCalled(categoryName, rules);
     const thenTo: string[] = [];
     if (crossed && crossed.steps.length > 1) {
+      /* Somebody at two steps approves once (passOnFrom), so they are said once: "Baraka must approve it, and then Baraka". */
+      const said = new Set([approverId ?? 'admin']);
       for (let step = 1; step < crossed.steps.length; step++) {
         const later = await this.now(organizationId, { userId, amount, step }, answers, byUser);
-        thenTo.push(await whoInWords(this.prisma, later.who, later.team));
+        const them = later.who.kind === 'admin' ? 'admin' : later.who.userId;
+        if (!said.has(them)) thenTo.push(await whoInWords(this.prisma, later.who, later.team));
+        said.add(them);
       }
     }
     /* THEIR OWN APPROVER (fix round 27, AE): where the rules make them an approver, the first step for any amount names them, and nobody
@@ -751,7 +755,7 @@ export class SpendingService {
       ...checked, waiting, limit: answers.limit, approverFirstName: first, theirOwnApprover,
       ...(crossed ? { bar: crossed.above, thenTo } : {}),
       rules,
-      evidence: theEvidenceSaid(theEvidenceNeeded(rules, amount, category), category, answers.currency, true),
+      evidence: theEvidenceSaid(theEvidenceNeeded(rules, amount, category), category, answers.currency, true, withAFile),
     };
   }
 

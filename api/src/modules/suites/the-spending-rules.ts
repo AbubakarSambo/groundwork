@@ -247,12 +247,14 @@ export function whichCategoryAgain(rules: SpendRules): string {
  * The evidence needed, in full sentences. For the person asking: "Spending on Fuel needs a receipt, so
  * please keep it for finance." For whoever decides: "Spending on Fuel needs a receipt."
  */
-export function theEvidenceSaid(needs: ReturnType<typeof theEvidenceNeeded>, category: ASpendCategory | null, currency: string | null, you: boolean): string[] {
+export function theEvidenceSaid(needs: ReturnType<typeof theEvidenceNeeded>, category: ASpendCategory | null, currency: string | null, you: boolean, withAFile = false): string[] {
   return needs.map((e) => {
     const what = e.because === 'category' && category
       ? `Spending on ${category.name}${e.above ? ` over ${money(currency, e.above)}` : ''}`
       : e.above ? `Any request over ${money(currency, e.above)}` : 'Every request';
     if (!you) return `${what} needs ${aOf(e.what)}.`;
+    /* Amani sent the photo of the quote with the request, and was asked to have a quote ready (the 27 December Busara recording). */
+    if (withAFile) return `${what} needs ${aOf(e.what)}, and the file you sent will go with your request.`;
     return e.what === 'receipt' ? `${what} needs a receipt, so please keep it for finance.` : `${what} needs a quote, so please have one ready for finance.`;
   });
 }
