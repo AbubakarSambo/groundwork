@@ -1,4 +1,4 @@
-import { handTheCheckInTo, NOT_JOINED_YET, ONLY_THE_LEAD_HANDS_IT_OVER, SET_UP_BY_SOMEBODY_ELSE } from './handing-a-check-in-over';
+import { handTheCheckInTo, NOT_JOINED_YET, ONLY_THE_LEAD_HANDS_IT_OVER, ONLY_ITS_LEAD_HANDS_THIS_ONE_OVER, SET_UP_BY_SOMEBODY_ELSE } from './handing-a-check-in-over';
 import { whatTheyMayRead } from './who-may-read-this-check-in';
 
 /**
@@ -8,13 +8,13 @@ import { whatTheyMayRead } from './who-may-read-this-check-in';
  * stays on it as the person it reports to and still reads all of it; Ngozi reads only her own, as before; and nobody else gains anything.
  * Read through the one rule every read calls (whatTheyMayRead), not through what a screen shows.
  */
-function halden(over: Partial<{ createdByUserId: string | null; musaUserId: string | null }> = {}) {
-  const ground: any = { id: 'idec', organizationId: 'halden', label: 'IDEC', initiatorId: 'ebele', createdByUserId: over.createdByUserId ?? null, scenario: 'PULSE_CHECK', status: 'OPEN' };
+function halden(over: Partial<{ createdByUserId: string | null; musaUserId: string | null; scenario: string; status: string; ebeleHasLeft: boolean }> = {}) {
+  const ground: any = { id: 'idec', organizationId: 'halden', label: 'IDEC', initiatorId: 'ebele', createdByUserId: over.createdByUserId ?? null, scenario: over.scenario ?? 'PULSE_CHECK', status: over.status ?? 'OPEN' };
   const other: any = { id: 'finance', organizationId: 'halden', label: 'Finance', initiatorId: 'ebele', createdByUserId: null, scenario: 'PULSE_CHECK', status: 'OPEN' };
   const rows: any[] = [
     { id: 'pp-ebele', groundId: 'idec', userId: 'ebele', partyType: 'INITIATOR', managingOnly: true, leftAt: null, user: { firstName: 'Ebele', lastName: 'Dagogo' } },
     { id: 'pp-musa', groundId: 'idec', userId: over.musaUserId === undefined ? 'musa' : over.musaUserId, partyType: 'PARTICIPANT', managingOnly: false, leftAt: null, user: { firstName: 'Musa', lastName: 'Bello' }, nameGiven: 'Musa Bello' },
-    { id: 'pp-ngozi', groundId: 'idec', userId: 'ngozi', partyType: 'PARTICIPANT', managingOnly: false, leftAt: null, user: { firstName: 'Ngozi', lastName: 'Eze' } },
+    { id: 'pp-ngozi', groundId: 'idec', userId: 'ngozi', partyType: 'PARTICIPANT', managingOnly: false, leftAt: null, email: 'ngozi@office.test', user: { firstName: 'Ngozi', lastName: 'Eze' } },
     { id: 'pp-ebele-f', groundId: 'finance', userId: 'ebele', partyType: 'INITIATOR', managingOnly: true, leftAt: null },
     { id: 'pp-patience', groundId: 'finance', userId: 'patience', partyType: 'PARTICIPANT', managingOnly: false, leftAt: null },
   ];
@@ -30,6 +30,7 @@ function halden(over: Partial<{ createdByUserId: string | null; musaUserId: stri
       update: jest.fn(({ where, data }: any) => async () => Object.assign(rows.find((r) => r.id === where.id), data)),
       create: jest.fn(({ data }: any) => async () => { rows.push({ id: `pp-${data.userId}`, leftAt: null, ...data }); }),
     },
+    user: { findUnique: jest.fn(async () => ({ isActive: !over.ebeleHasLeft })) },
     checkIn: { deleteMany: jest.fn(() => async () => ({ count: 0 })) },
     $transaction: jest.fn(async (ops: any[]) => { for (const op of ops) await op(); }),
   };
@@ -44,7 +45,7 @@ describe('a check-in handed to somebody in it, as each person then reads it', ()
     expect([h.reads('ebele'), h.reads('musa'), h.reads('ngozi')]).toEqual(['lead', 'own', 'own']);
 
     const done = await handTheCheckInTo(h.prisma, { groundId: 'idec', organizationId: 'halden', userId: 'ebele', participantId: 'pp-musa' });
-    expect(done).toEqual({ groundId: 'idec', label: 'IDEC', to: 'Musa Bello', toUserId: 'musa' });
+    expect(done).toEqual({ groundId: 'idec', label: 'IDEC', to: 'Musa Bello', toUserId: 'musa', tell: null });
     /* His sessions nobody has said anything in go, so nothing asks him as one of the people answering. */
     expect(h.prisma.checkIn.deleteMany).toHaveBeenCalledWith({ where: expect.objectContaining({ participantId: 'pp-musa', status: 'NOT_STARTED' }) });
 
@@ -71,7 +72,7 @@ describe('a check-in handed to somebody in it, as each person then reads it', ()
     const theirSignIn = jest.fn(async () => 'fatima');
     const done = await handTheCheckInTo(h.prisma, { groundId: 'idec', organizationId: 'halden', userId: 'abubakar', anAdmin: true, email: 'Fatima@office.test', name: 'Fatima Bello' }, theirSignIn);
     expect(theirSignIn).toHaveBeenCalledWith('fatima@office.test', 'Fatima Bello');
-    expect(done).toEqual({ groundId: 'idec', label: 'IDEC', to: 'Fatima Bello', toUserId: 'fatima' });
+    expect(done).toEqual({ groundId: 'idec', label: 'IDEC', to: 'Fatima Bello', toUserId: 'fatima', tell: null });
     expect(h.ground).toEqual(expect.objectContaining({ initiatorId: 'fatima', createdByUserId: 'ebele' }));
     expect(h.rows.find((r) => r.userId === 'fatima')).toEqual(expect.objectContaining({ partyType: 'INITIATOR', managingOnly: true, email: 'fatima@office.test' }));
     expect(h.reads('fatima')).toBe('lead');
@@ -92,5 +93,32 @@ describe('a check-in handed to somebody in it, as each person then reads it', ()
     await expect(handTheCheckInTo(h.prisma, { groundId: 'idec', organizationId: 'halden', userId: 'ebele', participantId: 'pp-musa' })).rejects.toThrow(SET_UP_BY_SOMEBODY_ELSE);
     expect(h.ground.initiatorId).toBe('ebele');
     expect(h.prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  /* Hafsah, 26 December 2026: a performance check-in is handed over by its lead, or by an admin once the lead has left, and the person it is
+     about is told who runs it now. */
+  describe('a performance check-in', () => {
+    const byAnAdmin = { groundId: 'idec', organizationId: 'halden', userId: 'patience', anAdmin: true, participantId: 'pp-musa' };
+
+    it('is not an admin\'s to hand over while its lead is there, and is once she has left', async () => {
+      const here = halden({ scenario: 'PIP' });
+      await expect(handTheCheckInTo(here.prisma, byAnAdmin)).rejects.toThrow(ONLY_ITS_LEAD_HANDS_THIS_ONE_OVER);
+      expect(here.ground.initiatorId).toBe('ebele');
+      const left = halden({ scenario: 'PIP', ebeleHasLeft: true });
+      await handTheCheckInTo(left.prisma, byAnAdmin);
+      expect(left.ground.initiatorId).toBe('musa');
+    });
+
+    it('tells Ngozi, the person it is about, whoever hands it over, and never the new lead', async () => {
+      for (const [over, input] of [[{}, { ...byAnAdmin, userId: 'ebele', anAdmin: false }], [{ ebeleHasLeft: true }, byAnAdmin]] as const) {
+        expect((await handTheCheckInTo(halden({ scenario: 'PIP', ...over }).prisma, input)).tell).toEqual({ email: 'ngozi@office.test', firstName: 'Ngozi' });
+      }
+    });
+
+    it('tells nobody of one that has not been approved or confirmed yet, so nobody learns of a plan before they are invited', async () => {
+      for (const status of ['AWAITING_APPROVAL', 'AWAITING_LEAD']) {
+        expect((await handTheCheckInTo(halden({ scenario: 'PIP', status }).prisma, { ...byAnAdmin, userId: 'ebele', anAdmin: false })).tell).toBeNull();
+      }
+    });
   });
 });

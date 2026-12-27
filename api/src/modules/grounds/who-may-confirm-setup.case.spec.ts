@@ -1,7 +1,7 @@
 import { whoMayConfirmSetup, confirmedByAnAdminSentence, fullNameOr, ONLY_THE_LEAD_CONFIRMS_SETUP } from './who-may-confirm-setup';
 
 describe('who may confirm setup on this check-in (decision 63)', () => {
-  const checkIn = { initiatorId: 'lead-1' };
+  const checkIn = { initiatorId: 'lead-1', scenario: 'PULSE_CHECK' as const };
 
   it('the lead may confirm, no lookup needed', () => {
     expect(whoMayConfirmSetup('lead-1', checkIn)).toEqual({ allowed: true, as: 'lead' });
@@ -28,6 +28,18 @@ describe('who may confirm setup on this check-in (decision 63)', () => {
     });
     expect(asked(true)).toEqual({ allowed: false });
     expect(asked(false)).toEqual({ allowed: true, as: 'admin', confirmedByName: 'Ngozi Bello', leadName: 'Tunde Ade' });
+  });
+
+  /* Hafsah, 26 December 2026: a performance check-in is the lead's own to set up; an admin only once the lead has left. */
+  it.each(['PIP', 'CONTRACT_RENEWAL', 'RECOGNITION', 'NEW_HIRE'] as const)('a performance check-in (%s) is the lead\'s to change while they are here, and an admin\'s once they have left', (scenario) => {
+    const asked = (isActive: boolean) => whoMayConfirmSetup('admin-1', { initiatorId: 'lead-1', scenario }, {
+      lead: { isActive, firstName: 'Tunde', lastName: 'Ade' },
+      confirmer: { role: 'ADMIN', organizationId: 'org-1', firstName: 'Ngozi', lastName: 'Bello' },
+      organizationId: 'org-1',
+    });
+    expect(asked(true)).toEqual({ allowed: false });
+    expect(asked(false)).toMatchObject({ allowed: true, as: 'admin' });
+    expect(whoMayConfirmSetup('lead-1', { initiatorId: 'lead-1', scenario })).toEqual({ allowed: true, as: 'lead' });
   });
 
   it('a participant who is neither the lead nor an admin may never confirm', () => {
