@@ -128,6 +128,9 @@ async function runScenario(prisma: any, model: AnthropicService, s: AScenario) {
     body: {
       label: s.label, scenario: s.scenario, moment: s.moment,
       timelineDays: s.timelineDays, cadence: s.cadence, workingDays: [1, 2, 3, 4, 5], brief: s.brief,
+      /* The lead answers too, as every lead did in docs/baseline.json (25 September). Since 30 November a lead takes part only when they ask
+         to, so without this their check-in never opens: 24 of 29 sessions ran without the lead, and the score compared the two. */
+      managingOnly: false,
     },
   });
   const gid = ground.id;
