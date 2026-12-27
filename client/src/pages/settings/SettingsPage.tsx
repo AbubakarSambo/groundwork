@@ -247,9 +247,20 @@ export function SettingsPage() {
     onError: () => toast.error('That did not happen. Nothing has changed - try again.'),
   })
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false)
+  const setAuth = useAuthStore(s => s.setAuth)
+  /* What leaving does, said by the server before they confirm: the same words Ask says (users/leaving-groundwork.ts). */
+  const leaving = useQuery({ queryKey: ['what-leaving-means', user?.organizationId], queryFn: authApi.whatLeavingMeans, enabled: showLeaveConfirm, staleTime: 0, retry: false })
+  /* Leaving one organisation of several keeps the sign-in: they go on in the next one. Leaving the last one signs them out. */
   const leaveOrg = useMutation({
-    mutationFn: authApi.leaveOrg,
-    onSuccess: () => { logout(); navigate('/auth') },
+    mutationFn: async () => {
+      const left = await authApi.leaveOrg()
+      return left.next ? authApi.switchOrganization(left.next) : null
+    },
+    onSuccess: (next) => {
+      if (!next) { logout(); navigate('/auth'); return }
+      setAuth(next.user, next.accessToken)
+      window.location.assign('/today')
+    },
     onError: (err: any) => toast.error(err?.response?.data?.message ?? 'Could not leave the organisation. Try again.'),
   })
 
@@ -515,13 +526,15 @@ export function SettingsPage() {
           ) : (
             <Stack gap={12}>
               <p className="gwui-panel-text-muted">
-                You will lose access to {orgName} immediately. What you said in your check-ins stays on the record.
+                {leaving.data?.says ?? (leaving.isError ? 'We could not check what leaving would do. Try again.' : 'Checking what leaving would do…')}
               </p>
               <div className="gwui-invite-actions">
-                <Button kind="danger" onClick={() => leaveOrg.mutate()} disabled={leaveOrg.isPending}>
-                  {leaveOrg.isPending ? 'Leaving…' : 'Yes, leave'}
-                </Button>
-                <Button kind="quiet" onClick={() => setShowLeaveConfirm(false)}>Cancel</Button>
+                {leaving.data?.mayLeave && (
+                  <Button kind="danger" onClick={() => leaveOrg.mutate()} disabled={leaveOrg.isPending}>
+                    {leaveOrg.isPending ? 'Leaving…' : 'Yes, leave'}
+                  </Button>
+                )}
+                <Button kind="quiet" onClick={() => setShowLeaveConfirm(false)}>{leaving.data && !leaving.data.mayLeave ? 'Close' : 'Cancel'}</Button>
               </div>
             </Stack>
           )}
