@@ -627,7 +627,7 @@ export const THE_ASSESSMENT_SCHEMA = {
       comparedWithLastTime: {
         type: 'object',
         properties: {
-          promisesDue: anItem({ promise: S('The promise.'), previousItem: S('Its id, as given.'), outcome: { type: 'string', enum: ['kept', 'not kept', 'not mentioned', 'still open'] }, happened: { type: 'string', enum: ['DONE', 'NOT_DONE', 'OPEN'] }, on: S('For DONE and NOT_DONE, the day it was done or was due and did not happen, as YYYY-MM-DD; empty where nothing says which day.'), dayPassed: { type: 'boolean', description: 'True when the day given for it is before the day of this conversation.' } }),
+          promisesDue: anItem({ promise: S('The promise.'), previousItem: S('Its id, as given.'), outcome: { type: 'string', enum: ['kept', 'not kept', 'not mentioned', 'still open'] }, happened: { type: 'string', enum: ['DONE', 'NOT_DONE', 'OPEN'], description: 'NOT_DONE only once its day has passed with it undone. Before its day, a promise they forgot or are late on and will still do is OPEN.' }, on: S('For DONE and NOT_DONE, the day it was done or was due and did not happen, as YYYY-MM-DD; empty where nothing says which day.'), dayPassed: { type: 'boolean', description: 'True when the day given for it is before the day of this conversation.' } }),
           figuresChanged: anItem({ what: S('What it measures.'), before: S('The earlier value.'), beforeOn: S('The date of the earlier value.'), now: S('The value now.'), previousItem: S('Its id.') }),
           workMoved: anItem({ work: S('The work.'), moved: { type: 'boolean' }, how: S('How it moved.'), previousItem: S('Its id.') }),
           blockers: anItem({ what: S('The blocker.'), state: { type: 'string', enum: ['new', 'still there', 'cleared'] }, previousItem: S('Its id.') }),
@@ -708,7 +708,7 @@ export interface TheMaterial {
    * words alone ("I'll tell her myself.") cannot be read against what they say in another check-in (retest 19, D-02-R14-07), so the read is
    * given both.
    */
-  openPromises: { id: string; text: string; action?: string | null; whenSaid: string | null; saidOn?: string | null; alsoSaidAs?: string[] }[];
+  openPromises: { id: string; text: string; action?: string | null; whenSaid: string | null; saidOn?: string | null; alsoSaidAs?: string[]; settled?: 'kept' | 'not kept' }[];
   /**
    * WHAT THE OTHER PEOPLE IN THIS CHECK-IN HAVE SAID, as everybody in it may read it, so each claim of this person is weighed against the
    * record and not against their own words alone (Msingi rounds 5 to 7, R5-13). Only to judge `theRecord` on a claim: never an item of theirs.
@@ -828,7 +828,7 @@ export function theMaterialAsText(m: TheMaterial): string {
 function theOpenPromisesAsText(m: TheMaterial): string[] {
   if (!m.openPromises.length) return [];
   return ['', 'THEIR PROMISES STILL OPEN ON THE RECORD, made before this conversation or earlier in it (say in comparedWithLastTime.promisesDue what happened to each; a promise to send something, such as a file, a timesheet or a document, is kept when that thing comes; a figure said in the conversation keeps a promise to give that figure; in `words`, copy the words that settled it):',
-    ...m.openPromises.map((c) => `  [${aPromisesId(c.id)}] ${c.text}${c.action && c.action !== c.text ? ` (meaning: ${c.action})` : ''}${c.saidOn || c.whenSaid ? ` (${[c.saidOn && `said on ${c.saidOn}`, c.whenSaid].filter(Boolean).join(', ')})` : ''}${c.alsoSaidAs?.length ? ` (they said this is the same promise as: ${c.alsoSaidAs.map((w) => `"${w}"`).join('; ')})` : ''}`)];
+    ...m.openPromises.map((c) => `  [${aPromisesId(c.id)}] ${c.text}${c.action && c.action !== c.text ? ` (meaning: ${c.action})` : ''}${c.saidOn || c.whenSaid ? ` (${[c.saidOn && `said on ${c.saidOn}`, c.whenSaid].filter(Boolean).join(', ')})` : ''}${c.alsoSaidAs?.length ? ` (they said this is the same promise as: ${c.alsoSaidAs.map((w) => `"${w}"`).join('; ')})` : ''}${c.settled ? ` (already marked ${c.settled} in this conversation)` : ''}`)];
 }
 
 /**
@@ -1201,7 +1201,9 @@ export function whatHappenedToTheirOpenPromises(a: TheAssessment | null, now: Da
     .filter((p) => typeof p.previousItem === 'string' && p.previousItem.startsWith('c:'))
     .map((p) => ({
       commitmentId: String(p.previousItem).slice(2),
-      happened: (['DONE', 'NOT_DONE', 'OPEN'].includes(String(p.happened)) && !(p.happened === 'DONE' && !standsInThisReading(p.words)) ? p.happened : 'OPEN') as 'DONE' | 'NOT_DONE' | 'OPEN',
+      /* Never not done before its day, by the reading's own dayPassed (retest 53, D-03-R53-01: "Birembo photo I forgot yesterday, I send it
+         today" ended the photo a day before it was due, and the next read kept it again as new). */
+      happened: (['DONE', 'NOT_DONE', 'OPEN'].includes(String(p.happened)) && !(p.happened === 'DONE' && !standsInThisReading(p.words)) && !(p.happened === 'NOT_DONE' && (p as any).dayPassed === false) ? p.happened : 'OPEN') as 'DONE' | 'NOT_DONE' | 'OPEN',
       words: String(p.words ?? ''),
       /* The day the words say it happened, from the same reading (fix round 28, BA); none, and the time it was heard is kept. */
       ...((on) => (on ? { on } : {}))(theDayTheReadingGave((p as any).on, now)),
