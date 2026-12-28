@@ -37,14 +37,14 @@ vi.mock('@/components/gw/Suggestions', () => ({ SuggestionsForTheLead: () => nul
 
 const GLANCE = '2 of the 12 check-ins are done.'
 
-function renderAs(reader: 'wairimu' | 'grace' | 'wairimu-sales', designPass: boolean) {
+function renderAs(reader: 'wairimu' | 'grace' | 'wairimu-sales', designPass: boolean, served?: unknown) {
   localStorage.clear()
   if (designPass) localStorage.setItem('gw-design-pass', 'on')
   /* The ground and the board each reader was served; the lead is whoever the ground names as running it. */
   const ground: any = reader === 'wairimu' ? groundAsWairimu : reader === 'grace' ? groundAsGrace : groundWithItsKind
   who.me = reader !== 'grace' ? { id: ground.initiatorId, firstName: 'Wairimu', role: 'LEAD' } : { id: 'u-grace', firstName: 'Grace', role: 'ADMIN' }
   ;(groundsApi.get as any).mockResolvedValue(ground)
-  ;(boardApi.get as any).mockResolvedValue(reader === 'wairimu' ? asWairimu : reader === 'grace' ? asGrace : asWairimuWithItsKind)
+  ;(boardApi.get as any).mockResolvedValue(served ? served : reader === 'wairimu' ? asWairimu : reader === 'grace' ? asGrace : asWairimuWithItsKind)
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={qc}>
@@ -143,5 +143,19 @@ describe('Sales team, Q4, as each reader reads it', { timeout: 60000 }, () => {
     expect(text).not.toContain('Nothing has come up in three check-ins in a row yet.')
     expect(text).not.toContain('These are about the work. Open anyone to see what they said and what the proof shows.')
     expect(text).not.toContain('Each person, in detail')
+  })
+
+  /* Busara recording, 28 December: Neema gave the reason, and the board still told Neema that every lost deal needs one. */
+  it('a lost deal that has its reason is not told that it needs one', async () => {
+    const board: any = structuredClone(asWairimuWithItsKind)
+    const lost = { ownerParticipantId: null, owner: 'Neema', on: '2027-10-14', reasonFrom: 'You said it.', says: '' }
+    board.workRecords[0].lost = [
+      { ...lost, id: 'a', name: 'Afya Demo Fund', reason: 'They chose a cheaper team.', lesson: null },
+      { ...lost, id: 'b', name: 'Kisima Bank', reason: null, reasonFrom: 'No reason given.', lesson: 'Every lost deal needs a reason.' },
+    ]
+    renderAs('wairimu-sales', true, board)
+    const row = async (name: string) => within((await screen.findByText(name, {}, { timeout: 8000 })).closest('tr')!)
+    expect((await row('Afya Demo Fund')).queryByText(/needs a reason/)).toBeNull()
+    expect((await row('Kisima Bank')).getByText(/needs a reason/)).toBeTruthy()
   })
 });

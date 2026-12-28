@@ -31,7 +31,7 @@ describe('the totals match the requests', () => {
       expect(line.approved).toEqual({ count: mine.filter((r) => r.status === 'approved').length, amount: sum(mine.filter((r) => r.status === 'approved')) });
       expect(line.paid).toEqual({ count: mine.filter((r) => r.status === 'approved' && r.paidOn).length, amount: sum(mine.filter((r) => r.status === 'approved' && r.paidOn)) });
       expect(line.waiting).toEqual({ count: mine.filter((r) => r.status === 'waiting').length, amount: sum(mine.filter((r) => r.status === 'waiting')) });
-      expect(line.declined.count).toBe(mine.filter((r) => r.status === 'declined').length);
+      expect(line.declined).toEqual({ count: mine.filter((r) => r.status === 'declined').length, amount: sum(mine.filter((r) => r.status === 'declined')) });
     }
     expect(t.all.asked).toEqual({ count: rows.length, amount: sum(rows) });
     expect(sum(t.byTeam.map((x) => ({ amount: x.asked.amount })))).toBe(sum(rows));
@@ -82,11 +82,23 @@ describe('in the organisation’s currency, in full sentences', () => {
     const ops = t.byTeam.find((x) => x.name === 'Operations')!;
     expect(ops.says).toMatch(/^Operations has KES [\d,]+ approved in October 2026, and KES [\d,]+ still waiting for an answer\.$/);
     /* Paid money is said where there is some: the 31,000 each team was paid was asked for in September. */
-    expect((await finance(w).totals(w.as('finance.m1'), '2026-09', TODAY)).byTeam.find((x) => x.name === 'Operations')!.says).toBe('Operations has KES 31,000 approved in September 2026, KES 31,000 of it paid, and KES 22,300 still waiting for an answer.');
+    expect((await finance(w).totals(w.as('finance.m1'), '2026-09', TODAY)).byTeam.find((x) => x.name === 'Operations')!.says).toBe('Operations has KES 31,000 approved in September 2026, KES 31,000 of it paid, KES 22,300 still waiting for an answer, and KES 64,000 declined.');
     expect(t.says).toMatch(/^In October 2026, \d+ requests were asked for, adding up to KES [\d,]+\. Across all teams, KES [\d,]+ was approved in October 2026/);
     const text = JSON.stringify(t);
     for (const p of w.people.slice(0, 30)) expect(text).not.toContain(`${p.first} ${p.last}`);
     expect(text).not.toMatch(/userId|what"|"id"/);
+  });
+
+  /* The Busara recording: a board update called a declined request "an unexplained gap" between what was asked for and what was approved. */
+  it('says what was declined, so what was asked for is never read as a gap', async () => {
+    const w = aHundredPeople();
+    const before = await finance(w).totals(w.as('finance.m1'), '2026-10', TODAY);
+    const r = inOctober(w).find((x) => x.status === 'waiting' && x.team === 'Sales')!;
+    r.status = 'declined'; r.amount = 90000;
+    const t = await finance(w).totals(w.as('finance.m1'), '2026-10', TODAY);
+    expect(t.all.declined).toEqual({ count: before.all.declined.count + 1, amount: before.all.declined.amount + 90000 });
+    expect(t.says).toMatch(/and KES [\d,]+ was declined\.$/);
+    expect(t.byTeam.find((x) => x.name === 'Sales')!.says).toMatch(/and KES [\d,]+ declined\.$/);
   });
 
   it('reads the whole, and the requests with no team or category, as sentences about requests and not as a team', async () => {

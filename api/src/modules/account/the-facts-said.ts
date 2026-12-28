@@ -31,6 +31,7 @@ export { THE_FACTS, SAY_EACH_FACT_AS_THE_RECORD_DOES, A_SENTENCE_SCHEMA, SENTENC
 export type { AFact, APart, ASaid, ASentenceKept, AFactPart } from './a-fact-is-a-pointer';
 import type { APart, ASaid, AFactPart, ASentenceKept } from './a-fact-is-a-pointer';
 import { THE_FACTS } from './a-fact-is-a-pointer';
+import { THE_PROJECT_OF_A_DEAL } from '../board/raising-invoices-on-time';
 
 /** Who each person is called, by participant id: their letter in a stored report (withNames fills the name), or their name. */
 export type WhoIsWho = ReadonlyMap<string, string>;
@@ -197,7 +198,10 @@ export function theItemSaid(i: AnItemsAccount, a: TheAccount, who: WhoIsWho | Na
   const one = (fact: AFactPart['fact'], label?: string) => theFactSaid({ fact, ref: i.id, ...(label ? { label } : {}) }, it, who);
   const files = one('files');
   return [
-    `${i.name} is ${one('stands')}`, one('due'), files === 'nothing filed' ? null : `${i.name} has ${files} filed on it`, one('files', 'shows'),
+    `${i.name} is ${one('stands')}`, one('due'),
+    /* A deal whose signed contract became a project (a-contract-in-the-set-up.ts). A board update said "no signed contract on file" for the contract that had set the project up. */
+    i.record?.fields?.[THE_PROJECT_OF_A_DEAL] ? `the signed contract for ${i.name} is on file, and its project was set up from it` : null,
+    files === 'nothing filed' ? null : `${i.name} has ${files} filed on it`, one('files', 'shows'),
     /* "Export permit application's ministry is ...", the label said as a word ("Vessel" is "vessel", and "ETA" stays "ETA"). */
     ...i.details.map((d) => `${i.name}'${/s$/i.test(i.name) ? '' : 's'} ${d.label.replace(/^(?![A-Z]{2,}\b)./, (c) => c.toLowerCase())} is ${one('detail', d.label)}`),
     ...i.waits.map((w) => theFactSaid({ fact: 'wait', ref: w.id }, it, who)),

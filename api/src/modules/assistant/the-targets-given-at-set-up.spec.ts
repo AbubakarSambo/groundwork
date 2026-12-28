@@ -52,6 +52,15 @@ describe('the targets Achieng gave setting it up on the web', () => {
     expect(rows).toEqual([{ name: 'Value of the job', target: 240000, unit: 'shillings', ownerParticipantId: null }]);
   });
 
+  /* Busara recording, 28 December: Neema opened a sales check-in with "Our one open deal is Afya Demo Fund, about 90,000 dollars, proposal
+     sent". The deal was kept as the team's target, so the board asked "Will you reach the 90,000 Afya Demo Fund deal?" after it was lost. */
+  it('a deal they hope to win is a deal and never a target, in both readings', () => {
+    for (const prompt of [CHECK_IN_SETUP_PROMPT, THE_TARGETS_GIVEN_PROMPT]) {
+      expect(prompt).toContain('is a deal and never a target');
+      expect(prompt).toContain('It is a target only where they say it is what they aim for');
+    }
+  });
+
   it('the chat and the web read a target in the same words', () => {
     const rule = /- targets: ([^\n]*)/.exec(CHECK_IN_SETUP_PROMPT)![1];
     expect(THE_TARGETS_GIVEN_PROMPT).toContain(`Give targets: ${rule}`);
