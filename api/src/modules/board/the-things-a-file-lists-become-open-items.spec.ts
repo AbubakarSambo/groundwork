@@ -96,6 +96,24 @@ describe('the things a file sent to a check-in lists become its open items', () 
     expect(data).not.toHaveProperty('ownerParticipantId');
   });
 
+  /* The 27 December Busara recording, B4.5: Faraja sent the bank slip for invoice MDT-001. The invoice became an office's item, its own reader no longer
+     found it, and the board showed a second MDT-001 as paid while the real one stayed unpaid. */
+  it('an invoice on record stays an invoice, at its own stage, when a bank slip or a line about it is read', async () => {
+    const invoice = () => ({ id: 'w-mdt', kind: 'bill', name: 'Savings groups, the design report', stage: 'Invoiced', fields: { Number: 'MDT-001', Client: 'Mavuno Demo Trust' }, ownerParticipantId: 'p-ngozi', sourceEntryId: 'e-invoice', createdAt: new Date() });
+    const said = (lineId: string) => [{ lineId, kind: 'office item', name: 'MDT-001', stage: 'Done', sameAs: 'w-mdt', details: [{ label: 'Reference', value: 'DB-7741' }] }];
+    const slip = aBoard([invoice()], said('d-slip'));
+    await keepTheItemsAFileLists({ id: 'd-slip', groundId: 'g-1', participantId: 'p-ngozi', fileName: 'slip.jpg', words: 'Demo Bank. MDT-001 paid in full. Reference DB-7741.', at: new Date('2027-11-29T07:01:09Z') });
+    const line = aBoard([invoice()], said('e-news'));
+    line.prisma.recordEntry.findMany = jest.fn(async ({ where }: any) => (where.checkInId === null && where.participant?.groundId === 'g-1' ? [{ id: 'e-news', text: 'MDT-001 is done, reference DB-7741.', participantId: 'p-ngozi', createdAt: new Date('2027-11-29T07:02:00Z') }] : []));
+    await line.listener.onTheRecordWritten({ groundId: 'g-1', checkInId: null });
+    for (const b of [slip, line]) {
+      expect(b.created).toEqual([]);
+      const moved = b.prisma.workItem.update.mock.calls.map((c: any[]) => c[0]).filter((u: any) => u.where.id === 'w-mdt');
+      expect(moved.some((u: any) => u.data.fields?.Reference === 'DB-7741')).toBe(true);
+      for (const u of moved) { expect(u.data).not.toHaveProperty('kind'); expect(u.data.stage ?? 'Invoiced').toBe('Invoiced'); }
+    }
+  });
+
   /*
    * The 21 December demo run, F5.E2: a letter from another ministry about an application on record (asking for the bill of lading) replaced the
    * application's own details, and nothing kept that Ngozi had said otherwise.
