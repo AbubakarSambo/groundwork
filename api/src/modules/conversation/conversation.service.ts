@@ -8909,7 +8909,7 @@ ${told}` : '';
 
     const theirs = await this.prisma.groundCommitment.findMany({
       where: { groundId: row.groundId, participantId: row.participantId },
-      select: { id: true, text: true, whenSaid: true, status: true, saidAgainIn: true, statedInSession: true, recordEntryId: true },
+      select: { id: true, text: true, whenSaid: true, status: true, saidAgainIn: true, statedInSession: true },
     }).catch(() => [] as any[]);
 
     /* This check-in's lines as they stand now, read through the owner, so each promise keeps the line it was written from, and goes with
@@ -8920,11 +8920,6 @@ ${told}` : '';
     for (const kept of keep) {
       /* Their quotation marks, as in the record. See their-quotation-marks-are-theirs. */
       const c = { ...kept, action: theirQuotationMarksBack(kept.action, said), when: kept.when ? theirQuotationMarksBack(kept.when, said) : kept.when };
-      /* A PROMISE IS KNOWN BY THE LINE IT CAME FROM, NOT ITS WORDS (retest 43, D-03-R43-01). Moses moved his float valves to Monday 1 February,
-         which rewrote its words and day; the check-in read again found no promise in the old words and kept it a second time, "on Thursday
-         28 January". One already kept from this line is this promise, however it has been moved or reworded since. */
-      const fromLine = theLineAPromiseCameFrom(itsLines, kept);
-      if (fromLine && (theirs as any[]).some((h) => h.recordEntryId === fromLine)) continue;
       /* The same promise said short and then whole, in this one check-in, is one row in the fuller words. */
       const fuller = (theirs as any[]).map((h) => ({ h, which: h.statedInSession === row.sessionNumber && h.status === 'UNKNOWN' ? theFullerPromise({ text: h.text ?? '', when: h.whenSaid }, { text: c.action, when: c.when }) : null })).find((x) => x.which);
       if (fuller) {
