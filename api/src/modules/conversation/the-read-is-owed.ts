@@ -152,9 +152,6 @@ function theReadsStillUnderWay() {
   return [...underWay.values()];
 }
 
-/** How long a read of a check-in waits for the one before it, at most. A model call that never answers must not hold a close for ever. */
-export const THE_LONGEST_WAIT_MS = 5 * 60 * 1000;
-
 const theReadOfEachCheckIn = new Map<string, Promise<unknown>>();
 
 /**
@@ -165,16 +162,16 @@ const theReadOfEachCheckIn = new Map<string, Promise<unknown>>();
  * Every path that reads a check-in's conversation onto the record comes here: the close (by the person, the clock or a decline), set-up's
  * save, the owed pass, an answer taken by a session that finished before, the sweep's read of a check-in opened again, the open round's read,
  * and the end card's read at the close. A read asked for while another of the same check-in runs waits for it, then runs once, reading the
- * turns as they are then; none is dropped. It waits at most `longestWaitMs`, then goes ahead, and the record writer's own check, that a line
- * already on the record is not written again, still holds.
+ * turns and the record as they are then; none is dropped.
+ *
+ * AND IT WAITS FOR THE ONE BEFORE IT HOWEVER LONG IT TAKES (retest 55, D-03-R54-01). It used to go ahead after five minutes, for a model call
+ * that might never answer. Reads under load took two to eight minutes, so Moses's check-in was read three times at once, and each read wrote
+ * what it alone judged new: "put it in on Friday" became a second promise beside the pipe it was about. A read always ends now: every model
+ * call has its own ceiling (anthropic.service.ts, theLongestCall), and a read that fails is owed and written again by the owed pass.
  */
-export function oneReadAtATime<T>(checkInId: string, work: () => Promise<T>, longestWaitMs: number = THE_LONGEST_WAIT_MS): Promise<T> {
+export function oneReadAtATime<T>(checkInId: string, work: () => Promise<T>): Promise<T> {
   const before = theReadOfEachCheckIn.get(checkInId);
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  const waited = before
-    ? Promise.race([before.catch(() => undefined), new Promise<void>((ok) => { timer = setTimeout(ok, longestWaitMs); })]).finally(() => { if (timer) clearTimeout(timer); })
-    : Promise.resolve();
-  const mine = waited.then(work);
+  const mine = (before ? before.catch(() => undefined) : Promise.resolve()).then(work);
   theReadOfEachCheckIn.set(checkInId, mine);
   const done = () => { if (theReadOfEachCheckIn.get(checkInId) === mine) theReadOfEachCheckIn.delete(checkInId); };
   mine.then(done, done);
