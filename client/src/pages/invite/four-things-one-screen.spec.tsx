@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { InvitePage, theInvitation, whereAndUntil } from './InvitePage'
@@ -60,8 +60,8 @@ describe('the invitation a participant reads', () => {
   it('starts the phone field with the number the lead gave', async () => {
     open({ ...PREVIEW, phone: '+254 712 345 678' })
     await screen.findByRole('heading', { name: 'Wairimu invited you to the Sales team, Q3 check-in' })
-    const field = document.getElementById('invite-phone') as HTMLInputElement | null
-    expect(field?.value).toBe('+254 712 345 678')
+    /* The page fills it a moment after it draws the heading, so this waits for it. */
+    await waitFor(() => expect((document.getElementById('invite-phone') as HTMLInputElement | null)?.value).toBe('+254 712 345 678'))
   })
   /*
    * U.20 fifth review (Hafsah, pictured at 1440px): "What happens to what you write" moved from an

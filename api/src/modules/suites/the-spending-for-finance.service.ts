@@ -87,8 +87,8 @@ export interface ATotal {
   paid: { count: number; amount: number };
   /** Still waiting for an answer. */
   waiting: { count: number; amount: number };
-  /** Declined: only how many, because nothing is spent. */
-  declined: { count: number };
+  /** Declined. Nothing of it is spent, and it is said so nobody looks for the money: what was asked for is approved, waiting, declined or withdrawn. */
+  declined: { count: number; amount: number };
   /** The line in one full sentence. */
   says: string;
 }
@@ -146,6 +146,7 @@ function aTotalSaid(t: Omit<ATotal, 'says'>, currency: string | null, monthSays:
   const parts = [approved];
   if (t.paid.amount > 0) parts.push(`${money(currency, t.paid.amount)} of it ${all ? 'was paid' : 'paid'}`);
   if (t.waiting.amount > 0) parts.push(`${money(currency, t.waiting.amount)} ${all ? 'is still waiting' : 'still waiting'} for an answer`);
+  if (t.declined.amount > 0) parts.push(`${money(currency, t.declined.amount)} ${all ? 'was declined' : 'declined'}`);
   const joined = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`;
   return `${who} ${joined}.`;
 }
@@ -206,7 +207,7 @@ export class SpendingForFinanceService {
       const pick = (f: (r: (typeof rows)[number]) => boolean) => { const hit = of.filter(f); return { count: hit.length, amount: hit.reduce((t, r) => t + n(r.amount), 0) }; };
       const t = {
         name, asked: pick(() => true), approved: pick((r) => r.status === 'approved'), paid: pick((r) => r.status === 'approved' && !!r.paidOn),
-        waiting: pick((r) => r.status === 'waiting'), declined: { count: of.filter((r) => r.status === 'declined').length },
+        waiting: pick((r) => r.status === 'waiting'), declined: pick((r) => r.status === 'declined'),
       };
       return { ...t, says: aTotalSaid(t, currency, monthSays) };
     };

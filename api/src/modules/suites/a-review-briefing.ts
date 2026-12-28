@@ -77,12 +77,14 @@ export function theCountsSaid(lines: readonly ARecordLine[], first: string): str
   if (sum('notDone')) rest.push(`${sum('notDone')} ${sum('notDone') === 1 ? 'was' : 'were'} not done`);
   if (sum('dropped')) rest.push(`${sum('dropped')} ${sum('dropped') === 1 ? 'was' : 'were'} dropped`);
   if (sum('open')) rest.push(`${sum('open')} ${sum('open') === 1 ? 'was' : 'were'} still open when this review started`);
+  // One commitment is said as one: "It was not settled", never "None of them was settled".
+  const theOnly = sum('open') ? 'It was not settled before this review started.' : sum('notDone') ? 'It was not done.' : sum('dropped') ? 'It was dropped.' : sum('done') ? `${first} kept it.` : '';
   const kept = `${first} kept ${sum('done') === made ? 'all of them' : sum('done') ? `${sum('done')} of them` : 'none of them'}`;
   const delayed = sum('delayed');
   return [
     `In the check-ins you are in with ${first}, ${first} made ${plural(made, 'commitment', 'commitments')} ${when}.`,
-    sum('open') === made ? 'None of them was settled before this review started.' : rest.length ? `${kept}, ${andList(rest)}.` : `${kept}.`,
-    delayed ? `Of them, ${delayed} took longer than first said, because ${delayed === 1 ? 'it was' : 'they were'} not done, or ${first} said ${delayed === 1 ? 'it' : 'them'} again in a later check-in.` : '',
+    made === 1 ? theOnly : sum('open') === made ? 'None of them was settled before this review started.' : rest.length ? `${kept}, ${andList(rest)}.` : `${kept}.`,
+    delayed && made === 1 ? `It took longer than first said, because it was not done, or ${first} said it again in a later check-in.` : delayed ? `Of them, ${delayed} took longer than first said, because ${delayed === 1 ? 'it was' : 'they were'} not done, or ${first} said ${delayed === 1 ? 'it' : 'them'} again in a later check-in.` : '',
   ].filter(Boolean).join(' ');
 }
 

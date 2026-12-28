@@ -1,4 +1,4 @@
-import { anAnswerWhere, finishedOnceWhere } from './an-answer-includes-a-refusal';
+import { anAnswerWhere, finishedOnceWhere, isAnAnswer, isFinishedOnce } from './an-answer-includes-a-refusal';
 import { recordRoundCompletion } from './round-completion';
 import { GroundsService } from './grounds.service';
 import { howACheckInIsGoing } from './how-a-check-in-is-going';
@@ -44,11 +44,11 @@ function theDatabase(farajiHeld: boolean, opts: { declined?: boolean } = {}) {
   const answered = (where: any) => rows.filter((c) => (!where?.participantId?.in || where.participantId.in.includes(c.participantId))
     && (typeof where?.participantId !== 'string' || where.participantId === c.participantId)
     && (where?.sessionNumber === undefined || c.sessionNumber === where.sessionNumber)
+    && (where?.AND ?? []).every((a: any) => (a === anAnswerWhere ? isAnAnswer(c as any) : a === finishedOnceWhere ? isFinishedOnce(c as any) : true))
     && (!where?.status?.in || where.status.in.includes(c.status))
     && (typeof where?.status !== 'string' || where.status === c.status)
     /* The answer clause (anAnswerWhere): finished or declined, or finished once and open again to add more. */
-    /* Changed 28 December (retest 37): also inside AND, as the round now counts by the shared rules. */
-    && [where?.OR, ...((where?.AND ?? []) as any[]).filter((a) => a === anAnswerWhere || a === finishedOnceWhere).map((a) => a.OR)].filter(Array.isArray).every((ors: any[]) => ors.some((o: any) => (o.status?.in ? o.status.in.includes(c.status) : o.status === c.status && (o.completedAt?.not !== null || !!(c as any).completedAt))))
+    && (!Array.isArray(where?.OR) || where.OR.some((o: any) => (o.status?.in ? o.status.in.includes(c.status) : o.status === c.status && (o.completedAt?.not !== null || !!(c as any).completedAt))))
     /* A row they replied in, where the query asks for one (a turn of theirs). */
     && (!where?.turns?.some || ((c as any).turns?.length ?? 0) > 0));
   const prisma: any = {

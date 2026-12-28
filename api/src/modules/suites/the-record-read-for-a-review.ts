@@ -1,5 +1,6 @@
 import { theTargetsNow, thePromisesNow, EVERY_STATE_A_PROMISE_IS_IN } from '../board/where-each-thing-stands-now';
 import { monthsIn } from './a-review-falls-due';
+import { NOT_A_QUIET_CLOSE } from '../grounds/an-answer-includes-a-refusal';
 import type { PrismaService } from '../prisma/prisma.service';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
 import { targetsFor } from '../board/whose-number-is-whose-business';
@@ -102,7 +103,7 @@ export async function theRecordForAReview(
 
   const [checkIns, goals, commitments, waits] = pids.length
     ? await Promise.all([
-      db.checkIn?.findMany?.({ where: { participantId: { in: pids }, status: 'COMPLETED', completedAt: { gte: from, lte: until } }, select: { participantId: true, completedAt: true } }).catch(() => []),
+      db.checkIn?.findMany?.({ where: { participantId: { in: pids }, status: 'COMPLETED', completedAt: { gte: from, lte: until }, AND: [NOT_A_QUIET_CLOSE] }, select: { participantId: true, completedAt: true } }).catch(() => []),
       theTargetsNow(db, { ownerParticipantId: { in: pids } }, { select: { id: true, ownerParticipantId: true, name: true, target: true, count: true, dueOn: true, updatedAt: true, createdAt: true, isADecisionAboutAPerson: true } }),
       /* A review says what was dropped later, so a dropped promise is asked for by name (where-each-thing-stands-now.ts). */
       thePromisesNow(db, { participantId: { in: pids }, explicit: true, source: { not: 'PASTE' }, createdAt: { gte: from, lte: until }, status: { in: EVERY_STATE_A_PROMISE_IS_IN } }, {
@@ -115,7 +116,7 @@ export async function theRecordForAReview(
     ])
     : [[], [], [], []];
 
-  /* WHAT THEY WORKED ON: each check-in they completed in the period, under the check-in it was in. */
+  /* WHAT THEY WORKED ON: each check-in they answered in the period, under the check-in it was in. A week the clock closed with nothing said is not one. */
   const leadIds = [...new Set([...groundOf.values()].map((g) => g.initiatorId).filter((x): x is string => !!x))];
   const leads: any[] = leadIds.length ? ((await db.user?.findMany?.({ where: { id: { in: leadIds } }, select: { id: true, firstName: true, lastName: true } }).catch(() => [])) ?? []) : [];
   /* A title is never said as a first name: "Dr Amina Bello" is "Amina" (a-title-is-not-a-first-name.ts). */

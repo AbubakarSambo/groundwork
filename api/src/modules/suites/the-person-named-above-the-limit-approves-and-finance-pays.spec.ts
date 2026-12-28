@@ -1,3 +1,4 @@
+import { theEvidenceSaid } from './the-spending-rules';
 import { aSpendingOrganisation, DIRECTORY, ORG, TODAY } from './a-spending-organisation-for-specs';
 import { SpendingForFinanceService } from './the-spending-for-finance.service';
 import { WhatNeedsYouService } from '../grounds/what-needs-you.service';
@@ -105,6 +106,22 @@ describe('one place says who approves: the settings, the say-back before the yes
     /* Nothing about spending is read from the workflows any more. */
     o.suiteRows.workflows = { isOn: false, answers: { spend: { steps: [['finance']], stepsAbove: [['finance']] } } };
     expect((await o.svc.checkForChat(ORG, 'u-kamau', 65000, TODAY)).approverFirstName).toBe('Fatuma');
+  });
+});
+
+/* The 27 December Busara recording: "Baraka must approve it, and then Baraka", and a quote asked for from somebody who had just sent it. */
+describe('what is said before the yes names each approver once, and a quote already sent is not asked for', () => {
+  it('Fatuma at both steps is said once, and a second person after her is still said', async () => {
+    const o = await muchemi();
+    const twice = (steps: any) => { o.suiteRows.spendRules.answers = { ...o.suiteRows.spendRules.answers, thresholds: [{ above: 10000, steps }] }; return o.svc.checkForChat(ORG, 'u-kamau', 65000, TODAY); };
+    expect(await twice([[{ named: 'u-fatuma' }], [{ named: 'u-fatuma' }]])).toMatchObject({ approverFirstName: 'Fatuma', thenTo: [] });
+    expect((await twice([[{ named: 'u-fatuma' }], [{ named: 'u-grace' }]])).thenTo).toEqual([expect.stringContaining('Grace')]);
+  });
+
+  it('says the file goes with the request in place of asking for one', () => {
+    const needs = [{ what: 'quote' as const, because: 'amount' as const, above: null }];
+    expect(theEvidenceSaid(needs, null, 'USD', true, true)).toEqual(['Every request needs a quote, and the file you sent will go with your request.']);
+    expect(theEvidenceSaid(needs, null, 'USD', true)).toEqual(['Every request needs a quote, so please have one ready for finance.']);
   });
 });
 

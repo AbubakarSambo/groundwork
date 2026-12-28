@@ -31,6 +31,7 @@ export { THE_FACTS, SAY_EACH_FACT_AS_THE_RECORD_DOES, A_SENTENCE_SCHEMA, SENTENC
 export type { AFact, APart, ASaid, ASentenceKept, AFactPart } from './a-fact-is-a-pointer';
 import type { APart, ASaid, AFactPart, ASentenceKept } from './a-fact-is-a-pointer';
 import { THE_FACTS } from './a-fact-is-a-pointer';
+import { THE_PROJECT_OF_A_DEAL } from '../board/raising-invoices-on-time';
 
 /** Who each person is called, by participant id: their letter in a stored report (withNames fills the name), or their name. */
 export type WhoIsWho = ReadonlyMap<string, string>;
@@ -197,7 +198,10 @@ export function theItemSaid(i: AnItemsAccount, a: TheAccount, who: WhoIsWho | Na
   const one = (fact: AFactPart['fact'], label?: string) => theFactSaid({ fact, ref: i.id, ...(label ? { label } : {}) }, it, who);
   const files = one('files');
   return [
-    `${i.name} is ${one('stands')}`, one('due'), files === 'nothing filed' ? null : `${i.name} has ${files} filed on it`, one('files', 'shows'),
+    `${i.name} is ${one('stands')}`, one('due'),
+    /* A deal whose signed contract became a project (a-contract-in-the-set-up.ts). A board update said "no signed contract on file" for the contract that had set the project up. */
+    i.record?.fields?.[THE_PROJECT_OF_A_DEAL] ? `the signed contract for ${i.name} is on file, and its project was set up from it` : null,
+    files === 'nothing filed' ? null : `${i.name} has ${files} filed on it`, one('files', 'shows'),
     /* "Export permit application's ministry is ...", the label said as a word ("Vessel" is "vessel", and "ETA" stays "ETA"). */
     ...i.details.map((d) => `${i.name}'${/s$/i.test(i.name) ? '' : 's'} ${d.label.replace(/^(?![A-Z]{2,}\b)./, (c) => c.toLowerCase())} is ${one('detail', d.label)}`),
     ...i.waits.map((w) => theFactSaid({ fact: 'wait', ref: w.id }, it, who)),
@@ -262,6 +266,17 @@ export function whatIsStillOpenSaid(a: TheAccount, who: WhoIsWho | Named): { ref
 /** Whether this reader's account holds a thing a sentence is about: its item, wait, person, target, line or document, a file whose content it may read, or a figure of the check-in. */
 export const holds = (a: TheAccount, p: AFactPart): boolean => !!itemIn(a, p.ref) || !!waitIn(a, p.ref) || aPersonIn(a, p.ref) || [...a.targets, ...a.lines, ...a.documents].some((x) => x.id === p.ref)
   || a.items.some((i) => i.files.some((f) => f.id === p.ref && f.shows != null)) || theFactSaid(p, a) != null;
+
+/**
+ * SEVERAL CHECK-INS READ TOGETHER, for a sentence about more than one of them ("Jabali signed Mavuno for 180,000 dollars, and its four
+ * milestones are done": the deal is in one check-in and the milestones in another). Each is already cut for this reader, so together they
+ * hold nothing the reader may not read. The check-in's own facts (its round, who answered) are the first one's.
+ */
+export function theAccountsReadTogether([first, ...rest]: readonly TheAccount[]): TheAccount {
+  if (!rest.length) return first;
+  const all = <T>(of: (a: TheAccount) => readonly T[]): T[] => [first, ...rest].flatMap((a) => [...of(a)]);
+  return { ...first, items: all((a) => a.items), waits: all((a) => a.waits), targets: all((a) => a.targets), promises: all((a) => a.promises), people: all((a) => a.people), lines: all((a) => a.lines), documents: all((a) => a.documents) };
+}
 
 /**
  * THE ONE RENDERER OF A SENTENCE: the writer's words, served only to a reader whose account holds every thing the sentence is about. Null,

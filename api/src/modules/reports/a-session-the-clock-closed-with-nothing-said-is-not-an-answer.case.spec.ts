@@ -1,5 +1,4 @@
-import { anAnswerWhere, finishedOnceWhere, isAnAnswer, isFinishedOnce } from '../grounds/an-answer-includes-a-refusal';
-/* Changed 28 December (retest 37, D-03-R37-02): the round's two counts read the shared rules for answered and finished once (where.AND). */
+import { finishedOnceWhere } from '../grounds/an-answer-includes-a-refusal';
 import { howManyHaveAnswered } from './how-many-have-answered';
 import { theCheckInAsTheRoundReadsIt } from './__fixtures__/the-check-in-as-the-round-reads-it';
 import { recordRoundCompletion } from '../grounds/round-completion';

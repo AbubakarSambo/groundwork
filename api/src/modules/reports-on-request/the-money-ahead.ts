@@ -96,7 +96,7 @@ export async function theMoneyAhead(
   if (moneyRows.length) tables.push({ title: 'Money expected in each month', columns: ['Month', 'Currency', 'Payments expected', 'Likely deals'], rows: moneyRows.map((r) => [monthSaid(r.month), r.currency, n(r.expected), n(r.likely)]), ...(oneCurrency(moneyRows.map((r) => r.currency)) ? { totals: ['Payments expected', 'Likely deals'] } : {}) });
   if (payments.length) tables.push({ title: 'Each payment expected', columns: ['Client', 'What it is for', 'Currency', 'Amount', 'Expected in'], rows: payments.map((p) => [p.client, p.what, ...amount(p.amount), monthSaid(p.expectedMonth)]) });
   if (atRisk.length) tables.push({ title: 'Payments at risk', columns: ['Client', 'What it is for', 'Currency', 'Amount', 'Why'], rows: atRisk.map((p) => [p.client, p.what, ...amount(p.amount), p.why]) });
-  if (spending.length) tables.push({ title: 'Spending', columns: ['Month', 'Currency', 'Approved', 'Paid', 'Still waiting for an answer'], rows: spending.map((t) => [t.monthSays, t.currency ?? '', n(t.all.approved.amount), n(t.all.paid.amount), n(t.all.waiting.amount)]) });
+  if (spending.length) tables.push({ title: 'Spending', columns: ['Month', 'Currency', 'Approved', 'Paid', 'Still waiting for an answer', 'Declined'], rows: spending.map((t) => [t.monthSays, t.currency ?? '', n(t.all.approved.amount), n(t.all.paid.amount), n(t.all.waiting.amount), n(t.all.declined.amount)]) });
   if (likely.length) tables.push({ title: 'Likely deals', columns: ['Deal', 'Currency', 'Amount', 'Likely to buy in'], rows: likely.map((l) => [l.name, ...amount(l.money && { currency: l.money.currency, value: l.money.amount }), monthSaid(l.month)]) });
 
   const text = [

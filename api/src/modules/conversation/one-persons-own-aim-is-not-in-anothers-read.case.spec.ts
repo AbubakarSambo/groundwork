@@ -13,12 +13,15 @@ const AIMS = [
   { name: 'Sam is aiming to sell 28 units.', ownerParticipantId: 'p-sam' },
 ];
 
+/* A fixed day: the read says its date, and on the 28th of a month it held Sam's 28. */
+const THE_DAY = new Date('2026-11-16T09:00:00Z');
+
 function whatTheModelIsGivenFor(participantId: string, partyType: 'INITIATOR' | 'PARTICIPANT', first: string) {
   const given: string[] = [];
   const prisma: any = {
     checkIn: {
       findUnique: jest.fn(async () => ({
-        id: 'ci-1', groundId: 'g', participantId, sessionNumber: 1, startedAt: new Date(), completedAt: new Date(), whatWeHave: null, sessionReport: null,
+        id: 'ci-1', groundId: 'g', participantId, sessionNumber: 1, startedAt: THE_DAY, completedAt: THE_DAY, whatWeHave: null, sessionReport: null,
         turns: [{ id: 't1', role: 'PERSON', content: 'I sold 20 this week.' }],
         participant: { partyType, nameGiven: null, roleAsDescribed: null, user: { firstName: first, lastName: 'X', jobTitle: 'Sales' } }, ground: { label: 'Sales' },
       })),
@@ -30,7 +33,7 @@ function whatTheModelIsGivenFor(participantId: string, partyType: 'INITIATOR' | 
     groundDocument: { findMany: jest.fn(async () => []) },
   };
   const anthropic = { extract: jest.fn(async (_s: string, h: any[]) => { given.push(h[0].content); return { summary: '', nothingToRecord: [1] }; }) };
-  return assessTheConversation({ prisma, anthropic: anthropic as any }, 'ci-1', { howItEnded: 'finished by the person', closedAt: new Date() }).then(() => given[0]);
+  return assessTheConversation({ prisma, anthropic: anthropic as any }, 'ci-1', { howItEnded: 'finished by the person', closedAt: THE_DAY }).then(() => given[0]);
 }
 
 describe('the aims a person\'s read is given', () => {
