@@ -266,7 +266,7 @@ export async function inTheirTurn<T>(prisma: any, what: string | null | undefine
     const turn: ATurn = { keys, over: false, waitedInVain };
     try { return await theirTurnNow.run(turn, send); } finally { turn.over = true; }
   } finally {
-    if (mine.length) await Promise.resolve().then(() => prisma.outboxClaim.deleteMany({ where: { key: { in: mine } } })).catch(() => undefined);
+    for (const key of mine) await Promise.resolve().then(() => prisma.outboxClaim.deleteMany({ where: { key } })).catch(() => undefined);
   }
 }
 

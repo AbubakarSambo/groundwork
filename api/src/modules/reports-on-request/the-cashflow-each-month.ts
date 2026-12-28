@@ -25,12 +25,13 @@ export async function whoseCashflowToSetUp(prisma: any, now: Date): Promise<{ or
   for (const { organizationId, answers } of rows) {
     const duties = (answers ?? {}) as Duties;
     for (const userId of new Set([duties.chiefExecutive, duties.finance].filter((x): x is string => typeof x === 'string' && !!x))) {
+      const key = itsKey(organizationId, userId);
       /* An unreadable record sets nothing up: it is read again in an hour. */
-      const before = await Promise.resolve(prisma.platformSetting.findUnique({ where: { key: itsKey(organizationId, userId) } })).catch(() => true);
+      const before = await Promise.resolve(prisma.platformSetting.findUnique({ where: { key } })).catch(() => true);
       if (before || !(await readsTheOrganisationByDuty(prisma, userId, organizationId)) || !(await thereIsMoneyToRead(prisma, organizationId, now))) continue;
       const theirs: any[] = (await Promise.resolve(prisma.reportOnRequest.findMany({ where: { organizationId, userId, status: 'scheduled' } })).catch(() => [])) ?? [];
       if (theirs.some((r) => r.outline?.every === 'month' && /cash\s?-?flow/i.test(`${r.outline?.about ?? ''} ${r.asked ?? ''}`))) continue;
-      const claimed = await Promise.resolve(prisma.platformSetting.create({ data: { key: itsKey(organizationId, userId), value: { at: now.toISOString() }, updatedBy: 'reports' } })).then(() => true, () => false);
+      const claimed = await Promise.resolve(prisma.platformSetting.create({ data: { key, value: { at: now.toISOString() }, updatedBy: 'reports' } })).then(() => true, () => false);
       if (claimed) out.push({ organizationId, userId });
     }
   }
@@ -44,5 +45,6 @@ async function thereIsMoneyToRead(prisma: any, organizationId: string, now: Date
 
 /** Let go of, so it is set up again: it could not be kept, or the duty passed on and may come back. */
 export async function theirCashflowMayBeSetUpAgain(prisma: any, who: { organizationId: string; userId: string }): Promise<void> {
-  await Promise.resolve(prisma.platformSetting.delete({ where: { key: itsKey(who.organizationId, who.userId) } })).catch(() => undefined);
+  const key = itsKey(who.organizationId, who.userId);
+  await Promise.resolve(prisma.platformSetting.delete({ where: { key } })).catch(() => undefined);
 }
