@@ -9,6 +9,8 @@
  */
 import { theLinesThisReaderMayRead, THE_LEAD } from './who-may-read-a-line';
 import { thePromisesNow, EVERY_STATE_A_PROMISE_IS_IN } from '../board/where-each-thing-stands-now';
+import { theSameMeasure } from '../grounds/a-dump-is-many-things';
+import { aCommitmentKey } from './what-happened-to-what-they-said';
 import { theAssessmentIn, theColumnWith, THE_ITEM_SECTIONS, type AHistoryStep, type AnItem, type TheAssessment } from './the-assessment';
 
 function theItem(a: TheAssessment, itemId: string): AnItem | null {
@@ -184,9 +186,19 @@ const sameWords = (t: unknown): string => String(t ?? '').toLowerCase().replace(
  * moves, in the reading of each of their check-ins in this check-in that holds it, with the new words and day on it, so every later reading
  * carries it (withTheCorrectionsKept) and the promise writer finds the promise as it now stands.
  */
+/**
+ * THE SAME PROMISE, ONE RULE (retest 45, D-03-R45-02). Whether a promise kept and a promise a reading holds are one promise: the rule the
+ * check-in's promise writer keeps a promise once by, and the rule a move or a fold finds the promise in a reading by, so a change made in
+ * Chat lands on the very item the writer will read next time.
+ */
+export function theSamePromise(kept: { text: string | null; whenSaid?: string | null }, read: { action: string; when?: string | null }): boolean {
+  const key = aCommitmentKey(read.action, read.when ?? null);
+  return theSameMeasure(kept.text ?? '', read.action) || (!!key && aCommitmentKey(kept.text ?? '', kept.whenSaid ?? null) === key);
+}
+
 export async function keepAMoveOnItsPromise(
   prisma: any,
-  m: { groundId: string; participantId: string; was: string; says: string; when: string; by: string | null; on: Date },
+  m: { groundId: string; participantId: string; was: { text: string; whenSaid: string | null }; says: string; when: string | null; by: string | null; on: Date },
 ): Promise<number> {
   const rows: any[] = (await Promise.resolve(prisma.checkIn?.findMany?.({ where: { groundId: m.groundId, participantId: m.participantId }, select: { id: true, sessionReport: true } })).catch(() => [])) ?? [];
   let moved = 0;
@@ -194,11 +206,15 @@ export async function keepAMoveOnItsPromise(
     const a = theAssessmentIn(row.sessionReport);
     if (!a) continue;
     const copy = JSON.parse(JSON.stringify(a)) as TheAssessment;
-    const item = ((copy.promises ?? []) as AnItem[]).find((p) => [p.action, p.clear, p.words].some((w) => sameWords(w) && sameWords(w) === sameWords(m.was)));
-    if (!item) continue;
-    const before = String(item.action ?? item.words ?? '');
-    item.history = [...(item.history ?? []), { on: m.on.toISOString(), inCheckInId: row.id, said: before, nowSays: m.says, backed: true, by: m.by, where: 'ask' }];
-    Object.assign(item, { action: m.says, clear: m.says, when: m.when });
+    /* Every item that is this promise: said twice in one check-in, both are it. */
+    const items = ((copy.promises ?? []) as AnItem[]).filter((p) => [p.action, p.clear, p.words].some((w) => sameWords(w) && sameWords(w) === sameWords(m.was.text))
+      || theSamePromise(m.was, { action: String(p.action ?? p.words ?? ''), when: (p.when as string | null) ?? null }));
+    if (!items.length) continue;
+    for (const item of items) {
+      const before = String(item.action ?? item.words ?? '');
+      item.history = [...(item.history ?? []), { on: m.on.toISOString(), inCheckInId: row.id, said: before, nowSays: m.says, backed: true, by: m.by, where: 'ask' }];
+      Object.assign(item, { action: m.says, clear: m.says, when: m.when });
+    }
     await prisma.checkIn.update({ where: { id: row.id }, data: { sessionReport: { ...(row.sessionReport as object), ...theColumnWith(copy, row.sessionReport) } as any } });
     moved += 1;
   }
