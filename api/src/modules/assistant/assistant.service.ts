@@ -1177,7 +1177,7 @@ export class AssistantService {
     const checkedUpdate = understood?.kind === 'update' && userId && !inNoCheckIn ? await this.aCorrectionChecked(organizationId, userId, message) : null;
     if (checkedUpdate && (checkedUpdate.written.length || checkedUpdate.verdict === 'needs_proof' || checkedUpdate.verdict === 'contradicted' || checkedUpdate.verdict === 'already_held')) {
       /* A promise the check read as moved to another day is that promise, never one more beside it (retest 39, D-03-R39-01: the brackets kept twice). */
-      const moved = checkedUpdate.promises.some((p) => p.nowIs === 'OPEN' && p.on);
+      const moved = checkedUpdate.promises.some((p) => p.nowIs === 'OPEN' && p.due);
       const promised = who && !moved ? await this.maybePropose(organizationId, who, message, groundId ?? null).catch(() => null) : null;
       return { ...rules('a_correction', text(checkedUpdate.reply)), blocks: [text(checkedUpdate.reply), ...(promised?.blocks ?? [])] };
     }
@@ -2051,9 +2051,9 @@ export class AssistantService {
       const p = record.promises.find((x) => x.id === settled.id);
       const open = settled.nowIs === 'OPEN';
       const settledOn = open ? now : settled.on ?? now;
-      if (!p || !await settleAPromiseByACorrection(this.prisma, { id: p.id, table: p.table, nowIs: settled.nowIs, words, byUserId: userId, dueOn: open ? settled.on ?? null : null }, settledOn).catch(() => 0)) continue;
+      if (!p || !await settleAPromiseByACorrection(this.prisma, { id: p.id, table: p.table, nowIs: settled.nowIs, words, byUserId: userId, dueOn: open ? settled.due ?? null : null }, settledOn).catch(() => 0)) continue;
       const it = `${p.who ? `${p.who}'s promise` : 'Your promise'} "${p.text}" in ${p.checkIn}`;
-      if (open && settled.on) { out.push({ id: p.id, what: it, before: null, now: null, said: `${it} is now due by ${theDay(settled.on, now)}.` }); continue; }
+      if (open && settled.due) { out.push({ id: p.id, what: it, before: null, now: null, said: `${it} is now due by ${theDay(settled.due, now)}.` }); continue; }
       const is = settled.nowIs === 'DONE' ? 'done' : settled.nowIs === 'DROPPED' ? 'called off' : open ? 'open again, still to do' : 'not done';
       const onTheDay = settled.on && !open ? ` on ${aDaySaidInFull(settled.on)}` : '';
       out.push({ id: p.id, what: it, before: null, now: null, said: `${it} is now marked ${is}${onTheDay}.` });
