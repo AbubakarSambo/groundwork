@@ -26,6 +26,8 @@ describe('Release 7: a review built from check-ins, on screen', () => {
     expect(screen.getByText('5 on “Corporate renewals”, against a first target of 5 and a later one of 8.')).toBeTruthy()
     const heads = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
     expect(heads.slice(0, 5)).toEqual(['What Daniel committed to, and what Daniel did', 'Blocked, or dropped it?', 'Daniel’s own view', 'Wairimu decides', expect.any(String)])
+    /* His view once, not again in the record below: nobody who reads it here has a box to write it in. */
+    expect(heads.filter((h) => h === 'Daniel’s own view')).toHaveLength(1)
     const blocked = screen.getByRole('list', { name: 'Blocked, or dropped it' })
     expect(within(blocked).getByText('The situation, mostly. Daniel was waiting on the accounts for a contact at four of the accounts.')).toBeTruthy()
     expect(document.body.textContent).not.toMatch(/\b(PIP|exit|at risk|score)\b/)
