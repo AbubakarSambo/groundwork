@@ -192,6 +192,8 @@ export interface ForTheWriter {
   /** Who wrote those words, by sign-in, so the screen can tell the reader's own from somebody else's even where two people share a first name (request 162, item 6). Null until they are written. */
   managersWordsById: string | null;
   theirView: string | null;
+  /** The day a view given after the decision was added, or null. */
+  theirViewCameLater: string | null;
   decision: { says: string; reasons: string } | null;
   /**
    * Who made the decision as it stands now, so the screen says "Your decision" only to that person. Once an appeal has
@@ -238,6 +240,10 @@ export interface ForThePerson {
   /** What Groundwork understands from the record about their work, every line, to correct. Null for a review started before it existed. */
   record: TheRecordServed | null;
   theirView: string | null;
+  /** After the decision, whether they may still add the view they had not given (theyMayStillAddTheirView). */
+  mayAddTheirView: boolean;
+  /** The day a view given after the decision was added, or null. */
+  theirViewCameLater: string | null;
   /**
    * What the person who writes the review has written, word for word, once they have written it (decision 93, row 15;
    * the prototype's "What Wairimu writes"). Null until then. The heading beside it is `managersWordsHeading`.
