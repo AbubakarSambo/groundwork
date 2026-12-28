@@ -593,7 +593,7 @@ export const THE_ASSESSMENT_SCHEMA = {
         /* Named in words: called `is`, gemini-2.5-pro left every promise out of its answer (0 of 8 reads kept one, 8 of 8 with this name; 25 December 2026). */
         whatTheWordsAre: { type: 'string', enum: ['promise', 'status', 'delivery'], description: 'promise: something they will do, or a result in their own work they say will be true by a day. status: where the work stands now, with no day it will be finished, never a promise. delivery: something they promised, delivered or sent now.' },
         who: S('Who promised it.'), action: S('The action, their words.'), clear: S('The same promise as one clear action.'),
-        outcome: S('What it is for, only if they said.'), when: S('The timing, their words.'), whatItMeans: S('What "it" means, where they were asked.'),
+        outcome: S('What it is for, only if they said.'), when: S('The timing, their words.'), whatItMeans: S('What "it" means, where they were asked.'), sameAs: S('Where this is one of THEIR PROMISES STILL OPEN ON THE RECORD said again, the very same thing to be done, in the same or other words, or with a new day: its id, such as c:abc. A new thing they will do alongside one on the record, or when they do it ("I will take the spare tap when I drop the ladder"), is a promise of its own: an empty string. An empty string otherwise.'),
       }),
       numbers: anItem({ figure: S('The figure.'), measures: S('What it measures.'), unit: S('Its unit.'), source: S('Where it came from.') }),
       people: anItem({ name: S('The name.'), kind: { type: 'string', enum: ['person', 'organisation'] }, role: S('Their role.'), organisation: S('Their organisation.'), spokenOf: { type: 'string', enum: ['praise', 'criticism', 'neutral'] }, theirWork: { type: 'string', enum: ['credited', 'covered for', 'none'] } }),
@@ -627,7 +627,7 @@ export const THE_ASSESSMENT_SCHEMA = {
       comparedWithLastTime: {
         type: 'object',
         properties: {
-          promisesDue: anItem({ promise: S('The promise.'), previousItem: S('Its id, as given.'), outcome: { type: 'string', enum: ['kept', 'not kept', 'not mentioned', 'still open'] }, happened: { type: 'string', enum: ['DONE', 'NOT_DONE', 'OPEN'] }, on: S('For DONE and NOT_DONE, the day it was done or was due and did not happen, as YYYY-MM-DD; empty where nothing says which day.'), dayPassed: { type: 'boolean', description: 'True when the day given for it is before the day of this conversation.' } }),
+          promisesDue: anItem({ promise: S('The promise.'), previousItem: S('Its id, as given.'), outcome: { type: 'string', enum: ['kept', 'not kept', 'not mentioned', 'still open'] }, happened: { type: 'string', enum: ['DONE', 'NOT_DONE', 'OPEN'], description: 'NOT_DONE only once its day has passed with it undone. Before its day, a promise they forgot or are late on and will still do is OPEN.' }, on: S('For DONE and NOT_DONE, the day it was done or was due and did not happen, as YYYY-MM-DD; empty where nothing says which day.'), dayPassed: { type: 'boolean', description: 'True when the day given for it is before the day of this conversation.' } }),
           figuresChanged: anItem({ what: S('What it measures.'), before: S('The earlier value.'), beforeOn: S('The date of the earlier value.'), now: S('The value now.'), previousItem: S('Its id.') }),
           workMoved: anItem({ work: S('The work.'), moved: { type: 'boolean' }, how: S('How it moved.'), previousItem: S('Its id.') }),
           blockers: anItem({ what: S('The blocker.'), state: { type: 'string', enum: ['new', 'still there', 'cleared'] }, previousItem: S('Its id.') }),
@@ -708,7 +708,7 @@ export interface TheMaterial {
    * words alone ("I'll tell her myself.") cannot be read against what they say in another check-in (retest 19, D-02-R14-07), so the read is
    * given both.
    */
-  openPromises: { id: string; text: string; action?: string | null; whenSaid: string | null; saidOn?: string | null }[];
+  openPromises: { id: string; text: string; action?: string | null; whenSaid: string | null; saidOn?: string | null; alsoSaidAs?: string[]; settled?: 'kept' | 'not kept' }[];
   /**
    * WHAT THE OTHER PEOPLE IN THIS CHECK-IN HAVE SAID, as everybody in it may read it, so each claim of this person is weighed against the
    * record and not against their own words alone (Msingi rounds 5 to 7, R5-13). Only to judge `theRecord` on a claim: never an item of theirs.
@@ -803,10 +803,7 @@ export function theMaterialAsText(m: TheMaterial): string {
     for (const c of m.draft.claims) out.push(`  - ${c}`);
     for (const l of m.draft.lines) out.push(`  - ${l}`);
   }
-  if (m.openPromises.length) {
-    out.push('', 'THEIR PROMISES STILL OPEN ON THE RECORD, made before this conversation or earlier in it (say in comparedWithLastTime.promisesDue what happened to each; a promise to send something, such as a file, a timesheet or a document, is kept when that thing comes; a figure said in the conversation keeps a promise to give that figure; in `words`, copy the words that settled it):');
-    for (const c of m.openPromises) out.push(`  [${aPromisesId(c.id)}] ${c.text}${c.action && c.action !== c.text ? ` (meaning: ${c.action})` : ''}${c.saidOn || c.whenSaid ? ` (${[c.saidOn && `said on ${c.saidOn}`, c.whenSaid].filter(Boolean).join(', ')})` : ''}`);
-  }
+  out.push(...theOpenPromisesAsText(m));
   if (m.previous) {
     out.push('', `THIS PERSON'S PREVIOUS ASSESSMENT${m.previous.on ? `, ${m.previous.on.slice(0, 10)}` : ''}:`);
     for (const i of m.previous.items) out.push(`  [${i.id}] ${i.text}`);
@@ -827,7 +824,20 @@ export function theMaterialAsText(m: TheMaterial): string {
  * The material for the second read: only what the first left unmatched, with the question each answered. Where part of a message was read,
  * the part left is given, with the whole message beside it, so it is read for what it means there (theUnmatched).
  */
-export function theUnmatchedAsText(m: TheMaterial, unmatched: Map<number, string>): string {
+/** Their open promises on record, with the ids a promise found in the conversation names in sameAs: one list, given to both reads. */
+function theOpenPromisesAsText(m: TheMaterial): string[] {
+  if (!m.openPromises.length) return [];
+  return ['', 'THEIR PROMISES STILL OPEN ON THE RECORD, made before this conversation or earlier in it (say in comparedWithLastTime.promisesDue what happened to each; a promise to send something, such as a file, a timesheet or a document, is kept when that thing comes; a figure said in the conversation keeps a promise to give that figure; in `words`, copy the words that settled it):',
+    ...m.openPromises.map((c) => `  [${aPromisesId(c.id)}] ${c.text}${c.action && c.action !== c.text ? ` (meaning: ${c.action})` : ''}${c.saidOn || c.whenSaid ? ` (${[c.saidOn && `said on ${c.saidOn}`, c.whenSaid].filter(Boolean).join(', ')})` : ''}${c.alsoSaidAs?.length ? ` (they said this is the same promise as: ${c.alsoSaidAs.map((w) => `"${w}"`).join('; ')})` : ''}${c.settled ? ` (already marked ${c.settled} in this conversation)` : ''}`)];
+}
+
+/**
+ * THE SECOND READ IS SHOWN WHAT IS ALREADY KEPT (retest 49, D-03-R49-01). It was given only the words the first read left, so an old
+ * promise said again there could not be named as the promise on record, and came back as a new one: five copies over three reads, two of
+ * them copies Moses had taken off in Chat. It is given the same promises on record as the first read, and the promises the first read
+ * already took from this conversation, so it names the one it means or leaves it out.
+ */
+export function theUnmatchedAsText(m: TheMaterial, unmatched: Map<number, string>, alreadyRead: string[] = []): string {
   const out: string[] = [`The person: ${m.who}.`, '', 'THESE WORDS WERE NOT YET RECORDED. Record what is about the work in each, an answer that nothing is stuck or nothing is needed included, and mark a message whose words left only answer a polite question, say goodbye or say they are done as nothing to record:'];
   const theWords = (n: number, whole: string) => {
     const left = unmatched.get(n) ?? '';
@@ -839,6 +849,8 @@ export function theUnmatchedAsText(m: TheMaterial, unmatched: Map<number, string
     if (t.n && unmatched.has(t.n)) out.push(asked ? `(Groundwork had asked: ${asked.slice(-300)})` : '', `[${t.n}] THE PERSON: ${theWords(t.n, t.content)}`);
   }
   for (const w of m.setup?.words ?? []) if (unmatched.has(w.n)) out.push(`[${w.n}] THE LEAD, IN SETUP: ${theWords(w.n, w.content)}`);
+  out.push(...theOpenPromisesAsText(m));
+  if (alreadyRead.length) out.push('', 'PROMISES ALREADY READ FROM THIS CONVERSATION (never list one of these again):', ...alreadyRead.map((p) => `  - ${p}`));
   return out.filter((l, i) => l || i < 3).join('\n');
 }
 
@@ -1158,12 +1170,13 @@ export function aPromiseOfTheirOwn(p: AnItem): boolean {
   return p?.byThePerson === true && whatAPromiseItemIs(p) === 'promise';
 }
 
-export function whatTheyPromisedThemselves(a: TheAssessment | null): { action: string; words?: string | null; clear?: string | null; outcome?: string | null; when?: string | null; saidAt: string | null }[] {
+export function whatTheyPromisedThemselves(a: TheAssessment | null): { action: string; words?: string | null; clear?: string | null; outcome?: string | null; when?: string | null; saidAt: string | null; sameAs: string | null }[] {
   /* A promise that cannot be true as said (a day already past when it was said) is not kept as a promise: it stays what they said. */
   const cannot = theWordsThatCannotBeTrue(a);
   return (a?.promises ?? [])
     .filter((p) => aPromiseOfTheirOwn(p) && theStandingOf(p, cannot) !== 'cannot be true')
-    .map((p) => ({ action: text(p.action) ?? text(p.words) ?? '', words: text(p.words), clear: text(p.clear), outcome: text(p.outcome), when: text(p.when), saidAt: whenItWasSaid(a, p, null) }))
+    .map((p) => ({ action: text(p.action) ?? text(p.words) ?? '', words: text(p.words), clear: text(p.clear), outcome: text(p.outcome), when: text(p.when), saidAt: whenItWasSaid(a, p, null),
+      sameAs: String((p as any).sameAs ?? '').startsWith('c:') ? String((p as any).sameAs).slice(2) : null }))
     .filter((p) => p.action);
 }
 
@@ -1188,7 +1201,9 @@ export function whatHappenedToTheirOpenPromises(a: TheAssessment | null, now: Da
     .filter((p) => typeof p.previousItem === 'string' && p.previousItem.startsWith('c:'))
     .map((p) => ({
       commitmentId: String(p.previousItem).slice(2),
-      happened: (['DONE', 'NOT_DONE', 'OPEN'].includes(String(p.happened)) && !(p.happened === 'DONE' && !standsInThisReading(p.words)) ? p.happened : 'OPEN') as 'DONE' | 'NOT_DONE' | 'OPEN',
+      /* Never not done before its day, by the reading's own dayPassed (retest 53, D-03-R53-01: "Birembo photo I forgot yesterday, I send it
+         today" ended the photo a day before it was due, and the next read kept it again as new). */
+      happened: (['DONE', 'NOT_DONE', 'OPEN'].includes(String(p.happened)) && !(p.happened === 'DONE' && !standsInThisReading(p.words)) && !(p.happened === 'NOT_DONE' && (p as any).dayPassed === false) ? p.happened : 'OPEN') as 'DONE' | 'NOT_DONE' | 'OPEN',
       words: String(p.words ?? ''),
       /* The day the words say it happened, from the same reading (fix round 28, BA); none, and the time it was heard is kept. */
       ...((on) => (on ? { on } : {}))(theDayTheReadingGave((p as any).on, now)),

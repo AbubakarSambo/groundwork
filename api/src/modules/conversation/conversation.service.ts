@@ -112,7 +112,7 @@ import { assessTheConversation, theAssessmentOf, theAssessmentIsReady, type TheS
 import { whatWasMeantForThemOnly, takeItOutOfTheCheckIn, stillWhereOthersRead, type WhatWasTakenBack } from './what-was-meant-for-them-only';
 import { howItEndedBefore, somethingTheySaidIsNotReadYet, theirLastMessageAt, inTheWindow, theOnesInTheWindow, THE_MOST_ONE_SWEEP_READS, THE_SWEEPS_BUDGET_MS } from './words-said-in-a-check-in-opened-again';
 import { theReadBackFrom, theReadBackKeptOn, theLinesReadBackIn, THE_READ_BACK_WAS_GIVEN, THE_READ_BACK_ASKS, theLastMessageToWrite } from './the-read-back';
-import { keepTheCorrectionOnItsItem, withTheReplyToTheReadBack } from './a-correction-is-kept-on-its-item';
+import { keepTheCorrectionOnItsItem, withTheReplyToTheReadBack, theSamePromise } from './a-correction-is-kept-on-its-item';
 import { theRecordChanged } from '../account/the-record-changed';
 import { checkTheCorrection } from '../assistant/a-correction-is-checked-like-a-claim';
 import { theReplyToACorrection, whatTheCheckFoundAndDidNotWrite, type AChangeWritten } from '../assistant/the-reply-to-a-correction';
@@ -9145,7 +9145,7 @@ ${told}` : '';
 
     const theirs = await this.prisma.groundCommitment.findMany({
       where: { groundId: row.groundId, participantId: row.participantId },
-      select: { id: true, text: true, whenSaid: true, status: true, saidAgainIn: true, statedInSession: true },
+      select: { id: true, text: true, whenSaid: true, status: true, saidAgainIn: true, statedInSession: true, alsoSaidAs: true },
     }).catch(() => [] as any[]);
 
     /* This check-in's lines as they stand now, read through the owner, so each promise keeps the line it was written from, and goes with
@@ -9157,7 +9157,11 @@ ${told}` : '';
       /* Their quotation marks, as in the record. See their-quotation-marks-are-theirs. */
       const c = { ...kept, action: theirQuotationMarksBack(kept.action, said), when: kept.when ? theirQuotationMarksBack(kept.when, said) : kept.when };
       /* The same promise said short and then whole, in this one check-in, is one row in the fuller words. */
-      const fuller = (theirs as any[]).map((h) => ({ h, which: h.statedInSession === row.sessionNumber && h.status === 'UNKNOWN' ? theFullerPromise({ text: h.text ?? '', when: h.whenSaid }, { text: c.action, when: c.when }) : null })).find((x) => x.which);
+      /* The promise on record the reading says this is, said again in other words: that one, never a second (retest 46, D-03-R46-01). */
+      /* Or the one they folded these words into in Chat: kept on the promise, so no reading decides it again (retest 52, D-03-R49-01). */
+      const named = (c.sameAs ? (theirs as any[]).find((h) => h.id === c.sameAs) : null)
+        ?? (theirs as any[]).find((h) => (h.alsoSaidAs ?? []).some((w: string) => theSamePromise({ text: w, whenSaid: null }, { action: c.action, when: null }))) ?? null;
+      const fuller = named ? null : (theirs as any[]).map((h) => ({ h, which: h.statedInSession === row.sessionNumber && h.status === 'UNKNOWN' ? theFullerPromise({ text: h.text ?? '', when: h.whenSaid }, { text: c.action, when: c.when }) : null })).find((x) => x.which);
       if (fuller) {
         if (fuller.which === 'existing') continue;
         const wholeText = c.action.slice(0, 400);
@@ -9178,8 +9182,7 @@ ${told}` : '';
       }
       /* The same promise said twice in one breath, once with its time on the end, is one promise. */
       /* Said in another session at another length, it is its own record and the earlier one is left as it was. */
-      const same = (theirs as any[]).find((h) => !(h.statedInSession !== row.sessionNumber && theFullerPromise({ text: h.text ?? '', when: h.whenSaid }, { text: c.action, when: c.when })) && !(h.statedInSession === row.sessionNumber && nameTwoDifferentDates({ text: h.text ?? '', when: h.whenSaid }, { text: c.action, when: c.when })) && (theSameMeasure(h.text ?? '', c.action)
-        || (!!aCommitmentKey(c.action, c.when) && aCommitmentKey(h.text ?? '', h.whenSaid) === aCommitmentKey(c.action, c.when))));
+      const same = named ?? (theirs as any[]).find((h) => !(h.statedInSession !== row.sessionNumber && theFullerPromise({ text: h.text ?? '', when: h.whenSaid }, { text: c.action, when: c.when })) && !(h.statedInSession === row.sessionNumber && nameTwoDifferentDates({ text: h.text ?? '', when: h.whenSaid }, { text: c.action, when: c.when })) && theSamePromise({ text: h.text ?? '', whenSaid: h.whenSaid }, { action: c.action, when: c.when }));
       if (same) {
         /* Already settled by a person: saying it again does not reopen it and is not counted. */
         if (same.status !== 'UNKNOWN') continue;

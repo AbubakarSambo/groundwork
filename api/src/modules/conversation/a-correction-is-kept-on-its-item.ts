@@ -9,6 +9,8 @@
  */
 import { theLinesThisReaderMayRead, THE_LEAD } from './who-may-read-a-line';
 import { thePromisesNow, EVERY_STATE_A_PROMISE_IS_IN } from '../board/where-each-thing-stands-now';
+import { theSameMeasure } from '../grounds/a-dump-is-many-things';
+import { aCommitmentKey } from './what-happened-to-what-they-said';
 import { theAssessmentIn, theColumnWith, THE_ITEM_SECTIONS, type AHistoryStep, type AnItem, type TheAssessment } from './the-assessment';
 
 function theItem(a: TheAssessment, itemId: string): AnItem | null {
@@ -173,4 +175,76 @@ export async function aLineOfNewsWritten(
   if (!made?.id) return null;
   if (promise) await prisma.groundCommitment.update({ where: { id: promise.id }, data: { saidSinceEntryId: made.id } }).catch(() => undefined);
   return { id: String(made.id), checkIn: String(me.ground?.label ?? 'your check-in') };
+}
+
+const sameWords = (t: unknown): string => String(t ?? '').toLowerCase().replace(/\s+/g, ' ').replace(/[.,;:!?\s]+$/, '').trim();
+
+/**
+ * A PROMISE MOVED OUTSIDE ITS CHECK-IN IS MOVED IN THAT CHECK-IN'S READING TOO (retest 44, D-03-R43-01; Hafsah, 28 December: "the move
+ * corrects its line"). Moses moved his ladder from Wednesday to Thursday in Chat; when his check-in was read again on WhatsApp, its reading
+ * still held "on Wednesday", and the ladder was kept a second time with the old day. The move is a step in the history of the promise it
+ * moves, in the reading of each of their check-ins in this check-in that holds it, with the new words and day on it, so every later reading
+ * carries it (withTheCorrectionsKept) and the promise writer finds the promise as it now stands.
+ */
+/**
+ * THE SAME PROMISE, ONE RULE (retest 45, D-03-R45-02). Whether a promise kept and a promise a reading holds are one promise: the rule the
+ * check-in's promise writer keeps a promise once by, and the rule a move or a fold finds the promise in a reading by, so a change made in
+ * Chat lands on the very item the writer will read next time.
+ */
+export function theSamePromise(kept: { text: string | null; whenSaid?: string | null }, read: { action: string; when?: string | null }): boolean {
+  const key = aCommitmentKey(read.action, read.when ?? null);
+  return theSameMeasure(kept.text ?? '', read.action) || (!!key && aCommitmentKey(kept.text ?? '', kept.whenSaid ?? null) === key);
+}
+
+export async function keepAMoveOnItsPromise(
+  prisma: any,
+  m: { groundId: string; participantId: string; promiseId: string; was: { text: string; whenSaid: string | null }; says: string; when: string | null; by: string | null; on: Date },
+): Promise<number> {
+  const rows: any[] = (await Promise.resolve(prisma.checkIn?.findMany?.({ where: { groundId: m.groundId, participantId: m.participantId }, select: { id: true, sessionReport: true } })).catch(() => [])) ?? [];
+  let moved = 0;
+  for (const row of rows) {
+    const a = theAssessmentIn(row.sessionReport);
+    if (!a) continue;
+    const copy = JSON.parse(JSON.stringify(a)) as TheAssessment;
+    /* Every item that is this promise: said twice in one check-in, both are it. */
+    const items = ((copy.promises ?? []) as AnItem[]).filter((p) => [p.action, p.clear, p.words].some((w) => sameWords(w) && sameWords(w) === sameWords(m.was.text))
+      || theSamePromise(m.was, { action: String(p.action ?? p.words ?? ''), when: (p.when as string | null) ?? null }));
+    if (!items.length) continue;
+    for (const item of items) {
+      const before = String(item.action ?? item.words ?? '');
+      item.history = [...(item.history ?? []), { on: m.on.toISOString(), inCheckInId: row.id, said: before, nowSays: m.says, backed: true, by: m.by, where: 'ask' }];
+      /* And which promise it now is, so no later reading decides that again (retest 51, D-03-R49-01: a fold came back). */
+      Object.assign(item, { action: m.says, clear: m.says, when: m.when, sameAs: `c:${m.promiseId}` });
+    }
+    await prisma.checkIn.update({ where: { id: row.id }, data: { sessionReport: { ...(row.sessionReport as object), ...theColumnWith(copy, row.sessionReport) } as any } });
+    moved += 1;
+  }
+  return moved;
+}
+
+/**
+ * ONCE FIXED, IT STAYS FIXED, WHEN THE CHECK-IN IS READ AGAIN (the first principle). A reading is made afresh from the messages, so a
+ * correction made in Ask on one of its items was lost the next time the check-in was read: the item came back as first said. Each item the
+ * reading before held a correction made in Ask on is matched in the new reading by the person's own words, which a new reading does not
+ * change, and keeps that history; a promise keeps the words and day it was moved to. Two promises made in one sentence have the same words
+ * ("I will drop the ladder on Wednesday and ring the clinic on Friday"), so there the one corrected is the one it first said.
+ */
+export function withTheCorrectionsKept(a: TheAssessment, before: TheAssessment | null): TheAssessment {
+  if (!before) return a;
+  for (const s of THE_ITEM_SECTIONS) {
+    const corrected = (((before as any)[s] ?? []) as AnItem[]).filter((i) => (i.history ?? []).some((h) => h.where === 'ask'));
+    if (!corrected.length) continue;
+    const now = ((a as any)[s] ?? []) as AnItem[];
+    const inOneSentence = (i: AnItem) => [now, (before as any)[s] as AnItem[]].some((read) => read.filter((x) => sameWords(x.words) === sameWords(i.words)).length > 1);
+    const firstSaid = (c: AnItem) => ({ text: (c.history ?? []).find((h) => h.where === 'ask')?.said ?? null });
+    for (const i of now) {
+      const was = corrected.find((c) => sameWords(c.words) && sameWords(c.words) === sameWords(i.words)
+        && (s !== 'promises' || !inOneSentence(i) || theSamePromise(firstSaid(c), { action: String(i.action ?? i.words ?? '') })));
+      if (!was) continue;
+      const asks = (was.history ?? []).filter((h) => h.where === 'ask');
+      i.history = [...(i.history ?? []), ...asks.filter((h) => !(i.history ?? []).some((x) => x.on === h.on && x.nowSays === h.nowSays))];
+      if (s === 'promises') for (const k of ['action', 'clear', 'when', 'sameAs'] as const) if ((was as any)[k] !== undefined) (i as any)[k] = (was as any)[k];
+    }
+  }
+  return a;
 }

@@ -29,11 +29,12 @@ import {
   theItemsToCompareAgainst, theAssessmentIn, theColumnWith, whenItWasSaid,
   type AMessage, type AnItem, type AnotherPersonsLine, type HowItEnded, type TheAssessment, type TheMaterial, type TheReadParts,
 } from './the-assessment';
+import { withTheCorrectionsKept } from './a-correction-is-kept-on-its-item';
 import { whatTheySayAgainstTheLead, THE_TIMES_IT_IS_ASKED } from './what-they-say-against-the-lead';
 import { oneOfEach } from './what-happened-to-what-they-said';
 import { withTheConfirmationsKept } from './confirmed-by-who-received-it';
 import { theLinesThisReaderMayRead, EVERYBODY, THE_LEAD } from './who-may-read-a-line';
-import { theTargetsNow, theirOpenPromisesAcrossTheOrganisation } from '../board/where-each-thing-stands-now';
+import { theTargetsNow, theirOpenPromisesAcrossTheOrganisation, thePromisesNow } from '../board/where-each-thing-stands-now';
 import { theRecordAcrossTime, theLeadsViewOf, type AnAssessmentSeen, type AreAboutOneItem } from '../patterns/patterns-across-the-assessments';
 import { theAccountOf, type TheAccount } from '../account/the-account';
 import { theItemsALineNames } from '../reports/an-item-and-its-history';
@@ -156,8 +157,14 @@ export async function assessTheConversation(deps: AssessmentDeps, checkInId: str
      */
     /* In every check-in of theirs in this organisation (theirOpenPromisesAcrossTheOrganisation, retest 14, D-02-R14-07): one person, one set of promises. */
     const openPromises = (await theirOpenPromisesAcrossTheOrganisation<any>(deps.prisma, row.groundId, row.participantId, {
-      select: { id: true, text: true, action: true, whenSaid: true, createdAt: true }, orderBy: { createdAt: 'asc' }, take: 30,
-    })).map((c) => ({ id: String(c.id), text: String(c.text ?? ''), action: String(c.action ?? '').trim() || null, whenSaid: c.whenSaid ?? null, saidOn: dayOf(c.createdAt) })).filter((c) => c.text);
+      select: { id: true, text: true, action: true, whenSaid: true, createdAt: true, alsoSaidAs: true }, orderBy: { createdAt: 'asc' }, take: 30,
+    })).map((c) => ({ id: String(c.id), text: String(c.text ?? ''), action: String(c.action ?? '').trim() || null, whenSaid: c.whenSaid ?? null, saidOn: dayOf(c.createdAt), alsoSaidAs: (c.alsoSaidAs ?? []) as string[] })).filter((c) => c.text);
+    /* And those this conversation settled, so words about one later in it name it and never keep it again (retest 53, D-03-R53-01). Known by the
+       check-in that settled it: settledAt is the day it happened, so one forgotten yesterday was settled "before" this conversation began. */
+    const settledHere = (await thePromisesNow<any>(deps.prisma, { groundId: row.groundId, participantId: row.participantId, status: { in: ['DONE', 'NOT_DONE'] }, settledInCheckInId: checkInId }, {
+      select: { id: true, text: true, action: true, whenSaid: true, createdAt: true, alsoSaidAs: true, status: true }, take: 30,
+    }).catch(() => [])).map((c) => ({ id: String(c.id), text: String(c.text ?? ''), action: String(c.action ?? '').trim() || null, whenSaid: c.whenSaid ?? null, saidOn: dayOf(c.createdAt), alsoSaidAs: (c.alsoSaidAs ?? []) as string[], settled: c.status === 'DONE' ? 'kept' : 'not kept' })).filter((c) => c.text);
+    openPromises.push(...settledHere);
     /*
      * WHAT THE LEAD ATTACHED, WHICH EVERYBODY ON THE CHECK-IN MAY OPEN. A lead who puts the team's numbers in a sheet has given
      * them as surely as if she had typed them (Hafsah, 22 September), and what her assessment reads reaches everybody: the team's
@@ -325,7 +332,7 @@ export async function assessTheConversation(deps: AssessmentDeps, checkInId: str
       /* THE COMPLETENESS CHECK: a second read only for what the first left unmatched. */
       if (unmatched.size && first && !unchecked) {
         modelCalls += 1;
-        const second = await deps.anthropic.extract<any>(instructions, [{ role: 'user', content: theUnmatchedAsText(material, unmatched) }], schema as any, { patient: true, theRecord: true })
+        const second = await deps.anthropic.extract<any>(instructions, [{ role: 'user', content: theUnmatchedAsText(material, unmatched, ((parts as any).promises ?? []).map((p: any) => [p.action ?? p.words, p.when].filter(Boolean).join(', ')).filter(Boolean)) }], schema as any, { patient: true, theRecord: true })
           .catch((err: any) => { log.warn(`Assessment of ${checkInId}: the second read failed: ${err?.message ?? err}`); return null; });
         if (second) {
           parts = withTheSecondRead(parts, thePartsFrom(second, said, { ...opts, read: 2 }));
@@ -388,6 +395,8 @@ export async function assessTheConversation(deps: AssessmentDeps, checkInId: str
     /* A line somebody confirmed, or a document of theirs backs, stays proved when the check-in is read again: the stamp on the line is the
        owner (D-04-R3-01, D-12-R6-01). */
     const confirmed = ((await deps.prisma.recordEntry?.findMany?.({ where: { checkInId, OR: [{ confirmedAt: { not: null } }, { anchoredDocumentId: { not: null } }] }, select: { text: true, confirmedAt: true, anchoredOrigin: true } })?.catch?.(() => [])) ?? []) as { text: string; confirmedAt?: Date | null; anchoredOrigin?: string | null }[];
+    /* A correction made in Ask on an item of this check-in, a move among them, stays when the check-in is read again (the first principle). */
+    withTheCorrectionsKept(assessment, theAssessmentIn(row.sessionReport));
     const kept = withTheConfirmationsKept(assessment, confirmed.filter((l) => l.confirmedAt || mayBeProof(l.anchoredOrigin)).map((l) => ({ text: l.text, byDocument: !l.confirmedAt }))) ?? assessment;
     await deps.prisma.checkIn.update({ where: { id: checkInId }, data: { sessionReport: theColumnWith(kept, row.sessionReport) as any } });
     /* What this person said is weighed against the others' claims now, in this same read, not only at their next check-in. */

@@ -61,7 +61,7 @@ import { theReplyToACorrection, whatTheCheckFoundAndDidNotWrite, whatTheReadOfTh
 import { theWordsToRead, keepACorrectionOnTheDocument } from '../documents/what-a-document-says';
 import { keepTheTimeACheckInAsks } from '../entry/what-setup-knows';
 import { checkTheCorrection, type APromiseTheyMade, type WhatTheRecordHolds, type ADocumentTheySent, type TheCorrectionChecked, type ANumberShownThem, type AnItemOfTheirs, type AnAskStillOpen, type APersonTheyLead } from './a-correction-is-checked-like-a-claim';
-import { settleAPromiseByACorrection } from './a-commitment-has-one-writer';
+import { settleAPromiseByACorrection, foldACopyIntoItsPromise } from './a-commitment-has-one-writer';
 import { thePromisesOfReplacedLinesGo } from '../conversation/a-promise-goes-with-its-line';
 import { aDocumentsName } from '../documents/a-documents-name';
 import { oneOfTheKinds, RECORDS_FOR_EACH_KIND, theStagesALineMayGive } from '../board/the-kind-of-work';
@@ -2140,6 +2140,13 @@ export class AssistantService {
     }
     for (const settled of checked.promises) {
       const p = record.promises.find((x) => x.id === settled.id);
+      /* A copy of another promise of theirs is folded into it: kept once, never counted, never called off (retest 42, D-03-R42-01). */
+      const keptOnce = settled.sameAs ? record.promises.find((x) => x.id === settled.sameAs) : null;
+      if (p && keptOnce && p.table === 'commitment' && keptOnce.table === 'commitment') {
+        if (!await foldACopyIntoItsPromise(this.prisma, p.id, keptOnce.id).catch(() => false)) continue;
+        out.push({ id: p.id, what: `Your promise "${p.text}" in ${p.checkIn}`, before: null, now: null, said: `"${p.text}" was the same promise as "${keptOnce.text}", so it is now kept once.` });
+        continue;
+      }
       const open = settled.nowIs === 'OPEN';
       const settledOn = open ? now : settled.on ?? now;
       if (!p || !await settleAPromiseByACorrection(this.prisma, { id: p.id, table: p.table, nowIs: settled.nowIs, words, byUserId: userId, dueOn: open ? settled.due ?? null : null, says: open ? settled.says ?? null : null }, settledOn).catch(() => 0)) continue;
