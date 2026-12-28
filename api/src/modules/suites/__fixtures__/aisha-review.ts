@@ -1,4 +1,5 @@
 import { ReviewsService } from '../the-reviews.service';
+import { NOT_A_QUIET_CLOSE, wasAQuietClose } from '../../grounds/an-answer-includes-a-refusal';
 
 /**
  * AISHA'S REVIEW AT BARIDI APPLIANCES, read from a record kept in memory, for the specs that serve the
@@ -41,6 +42,8 @@ const checkIns = [
   { participantId: 'pa-sales', status: 'COMPLETED', completedAt: at('2026-04-06') },
   { participantId: 'pa-sales', status: 'COMPLETED', completedAt: at('2026-05-04') },
   { participantId: 'pa-sales', status: 'COMPLETED', completedAt: at('2026-09-28') },
+  /* A week the clock closed with nothing said: it is not a check-in Aisha made. */
+  { participantId: 'pa-sales', status: 'COMPLETED', completedAt: at('2026-08-03'), closedReason: 'auto_closed', personTurns: 0 },
   { participantId: 'pa-supply', status: 'COMPLETED', completedAt: at('2026-06-10') },
   /* Before the period: not read. */
   { participantId: 'pa-sales', status: 'COMPLETED', completedAt: at('2026-02-02') },
@@ -125,7 +128,7 @@ export function setup(opts: Options = {}) {
         .filter((x) => !where.ground?.OR || where.ground.OR.some((o: any) => { const g = grounds.find((y) => y.id === x.groundId)!; return (o.initiatorId && g.initiatorId === o.initiatorId) || (o.createdByUserId && g.createdByUserId === o.createdByUserId); }))
         .map((x) => ({ ...x, ground: grounds.find((g) => g.id === x.groundId) }))),
     },
-    checkIn: { findMany: jest.fn(async ({ where, select }: any) => select?.sessionReport ? (opts.assessments ?? []).filter((x) => where.participantId.in.includes(x.participantId)).map((x, n) => ({ id: `ci-a-${n}`, ...x })).sort((a, b) => b.sessionNumber - a.sessionNumber) : checkIns.filter((x) => where.participantId.in.includes(x.participantId) && x.status === where.status && x.completedAt >= where.completedAt.gte && x.completedAt <= where.completedAt.lte)) },
+    checkIn: { findMany: jest.fn(async ({ where, select }: any) => select?.sessionReport ? (opts.assessments ?? []).filter((x) => where.participantId.in.includes(x.participantId)).map((x, n) => ({ id: `ci-a-${n}`, ...x })).sort((a, b) => b.sessionNumber - a.sessionNumber) : checkIns.filter((x) => where.participantId.in.includes(x.participantId) && x.status === where.status && x.completedAt >= where.completedAt.gte && x.completedAt <= where.completedAt.lte && !(where.AND?.includes(NOT_A_QUIET_CLOSE) && wasAQuietClose(x)))) },
     groundObjective: { findMany: jest.fn(async ({ where }: any) => goals.filter((o) => where.ownerParticipantId.in.includes(o.ownerParticipantId) && (where.isADecisionAboutAPerson === undefined || o.isADecisionAboutAPerson === where.isADecisionAboutAPerson))) },
     groundCommitment: { findMany: jest.fn(async ({ where }: any) => commitments.filter((x) => where.participantId.in.includes(x.participantId) && x.explicit === where.explicit && x.source !== where.source.not && x.createdAt >= where.createdAt.gte && x.createdAt <= where.createdAt.lte)) },
     groundDependency: { findMany: jest.fn(async ({ where }: any) => waits.filter((x) => where.fromParticipantId.in.includes(x.fromParticipantId) && x.createdAt >= where.createdAt.gte && x.createdAt <= where.createdAt.lte)) },

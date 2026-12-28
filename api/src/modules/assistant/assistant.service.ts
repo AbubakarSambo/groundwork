@@ -7192,7 +7192,8 @@ export class AssistantService {
   /** The say-back of a request to spend, parked for the yes. The category, when there is one, goes with it. */
   /** `askedToApproveIt`: they asked Groundwork to approve their own request, which nobody may, so it is said plainly (D-14-R27-02). */
   private async saySpendingBack(organizationId: string, who: string, userId: string, said: SpendSaid, category: string | null, today = new Date(), askedToApproveIt = false): Promise<Reply> {
-    const checked = await this.spending!.checkForChat(organizationId, userId, said.amount, today, category);
+    const held = await this.aFileKeptForARequest(organizationId, userId, new Date(Date.now() - 15 * 60_000)).catch(() => null);
+    const checked = await this.spending!.checkForChat(organizationId, userId, said.amount, today, category, !!held);
     const facts = { ...checked, theirOwnApprover: checked.theirOwnApprover || askedToApproveIt };
     const month = whenItWas(today, 'month', 'UTC');
     const theRules: SpendRules = (facts as any).rules ?? {};

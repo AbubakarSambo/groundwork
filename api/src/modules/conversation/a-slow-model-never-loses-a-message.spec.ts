@@ -57,6 +57,8 @@ describe('a check-in turn the model was late for', () => {
 describe('the late answer is sent when ready', () => {
   const aMoment = () => new Promise((r) => setImmediate(r));
   const wait = async (ms: number) => { const until = Date.now() + ms; while (Date.now() < until) await aMoment(); };
+  /** The job is loaded when it first runs, which a busy machine takes its time over, so its run is waited for and not guessed at. */
+  const hasRun = async (job: jest.Mock, times: number) => { const until = Date.now() + 4_000; while (job.mock.calls.length < times && Date.now() < until) await aMoment(); };
 
   it('waits a little more than the minute the job needs, by default', () => {
     expect(new ALateAnswerIsSentWhenReady().afterMs).toBe(THE_LATE_ANSWER_IS_TRIED_AFTER_MS);
@@ -71,7 +73,8 @@ describe('the late answer is sent when ready', () => {
     listener.soon();
     listener.soon();
     expect(countOrphanedTurns).not.toHaveBeenCalled();
-    await wait(120);
+    await hasRun(countOrphanedTurns, 1);
+    await wait(100);
     expect(countOrphanedTurns).toHaveBeenCalledTimes(1);
   });
 
@@ -80,9 +83,9 @@ describe('the late answer is sent when ready', () => {
     const listener = new ALateAnswerIsSentWhenReady({ get: () => ({ countOrphanedTurns }) } as any);
     listener.afterMs = 10;
     listener.soon();
-    await wait(80);
+    await hasRun(countOrphanedTurns, 1);
     listener.soon();
-    await wait(80);
+    await hasRun(countOrphanedTurns, 2);
     expect(countOrphanedTurns).toHaveBeenCalledTimes(2);
   });
 });

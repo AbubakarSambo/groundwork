@@ -264,6 +264,17 @@ export const holds = (a: TheAccount, p: AFactPart): boolean => !!itemIn(a, p.ref
   || a.items.some((i) => i.files.some((f) => f.id === p.ref && f.shows != null)) || theFactSaid(p, a) != null;
 
 /**
+ * SEVERAL CHECK-INS READ TOGETHER, for a sentence about more than one of them ("Jabali signed Mavuno for 180,000 dollars, and its four
+ * milestones are done": the deal is in one check-in and the milestones in another). Each is already cut for this reader, so together they
+ * hold nothing the reader may not read. The check-in's own facts (its round, who answered) are the first one's.
+ */
+export function theAccountsReadTogether([first, ...rest]: readonly TheAccount[]): TheAccount {
+  if (!rest.length) return first;
+  const all = <T>(of: (a: TheAccount) => readonly T[]): T[] => [first, ...rest].flatMap((a) => [...of(a)]);
+  return { ...first, items: all((a) => a.items), waits: all((a) => a.waits), targets: all((a) => a.targets), promises: all((a) => a.promises), people: all((a) => a.people), lines: all((a) => a.lines), documents: all((a) => a.documents) };
+}
+
+/**
  * THE ONE RENDERER OF A SENTENCE: the writer's words, served only to a reader whose account holds every thing the sentence is about. Null,
  * never part of a sentence, where it does not. A line break at its end is kept, so a paragraph stays one.
  */
