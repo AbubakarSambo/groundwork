@@ -25,6 +25,10 @@ describe('what they said they would do, with the day it was said and the day it 
     const block = whatTheySaidTheyWouldDo([{ text: 'I will finish reviewing the Jamii Clinics bundle', when: 'by Friday, October 16th', saidOn: at('2026-10-12T08:05:02Z') }], { now: at('2026-10-14T08:04:57Z'), zone: ZONE });
     expect(block).toContain('(said on Monday 12 October, "by Friday, October 16th", which is Friday 16 October, two days from now, so it has not come yet)');
   });
+  it('the one rule for days says a year nobody said is never added (28 December 2026)', () => {
+    /* "starting in October", said on 28 December 2026, was kept as "October 2027". */
+    expect(A_DAY_IN_A_SENTENCE).toContain('A month or a day somebody said without a year is written without one, as they said it');
+  });
   it('without the days, it reads as before', () => {
     expect(whatTheySaidTheyWouldDo([{ text: 'Call Paul', when: 'tomorrow' }])).toContain('- Call Paul (said: tomorrow)');
   });
