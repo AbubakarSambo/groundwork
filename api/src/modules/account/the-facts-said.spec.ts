@@ -122,8 +122,14 @@ describe('a sentence is the writer\'s words, served to a reader whose cut holds 
     /* Changed 24 December 2026 (the lead session's decision): an admin outside reads no writer's words at all, only what code says of the
        round and who answered. The rule is stricter, never weaker. */
     expect(say([{ fact: 'round', ref: 'round' }], 'This is check-in 3 of 12.', outside)).toBeNull();
-    expect(theFactsFilledIn([{ about: [], says: 'One of the two people has answered so far.' }, { about: [], says: 'However, nobody owns it.' }], outside, WHO))
-      .toBe(`${theFactSaid({ fact: 'round', ref: 'round' }, outside, WHO) ? `${theFactSaid({ fact: 'round', ref: 'round' }, outside, WHO)!.replace(/\.?$/, '.')} ` : ''}${theFactSaid({ fact: 'answered', ref: 'answered' }, outside, WHO)} answered.`);
+    /* Changed 28 December 2026 (DIL Abuja recording 24, F4.E4A): what code says is every round from the record's own count (theRoundsSaid),
+       not the current round with its own reading of who answered, which said "Nobody has answered yet" of a round two people had answered. */
+    const rounds = { ...outside, checkIn: { ...outside.checkIn, sessions: [{ number: 3, people: [
+      { participantId: 'p-kevin', checkIns: [{ opensOn: new Date('2027-01-11T06:00:00Z'), answeredOn: new Date('2027-01-11T08:00:00Z') }] },
+      { participantId: 'p-joseph', checkIns: [{ opensOn: new Date('2027-01-11T06:00:00Z'), answeredOn: null }] },
+    ] }] } };
+    expect(theFactsFilledIn([{ about: [], says: 'One of the two people has answered so far.' }, { about: [], says: 'However, nobody owns it.' }], rounds, WHO))
+      .toBe('Check-in 3 opened on Monday 11 January. Kevin answered it on Monday 11 January. Joseph has not answered it.');
     expect(say([ack], 'The acknowledgement shows only that the application came in.', joseph)).toBeNull();
     expect(say([ack], 'The acknowledgement shows only that the application came in.', theAccountForThisReader(a, { participantId: 'p-kevin', runsIt: false }))).toBe('The acknowledgement shows only that the application came in.');
   });

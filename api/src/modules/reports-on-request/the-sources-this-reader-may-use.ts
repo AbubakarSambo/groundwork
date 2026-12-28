@@ -48,7 +48,7 @@ import { theFactsOnRecord, aFactAsALine, type AFact } from '../conversation/the-
 import { aDaySaidInFull } from '../board/a-day-said-in-full';
 import { theAccountOf } from '../account/the-account';
 import { theAccountForThisReader } from '../account/the-account-for-this-reader';
-import { theItemSaid, whatHasEndedSaid, theItemsLineForAFact, whatALineIsAboutSaid, theRoundsSaid } from '../account/the-facts-said';
+import { theItemSaid, whatHasEndedSaid, theItemsLineForAFact, whatALineIsAboutSaid, theRoundsSaid, HOW_THE_ROUNDS_STAND } from '../account/the-facts-said';
 import { StockService } from '../suites/the-stock.service';
 import { theMoneyAhead, type ABoardToRead } from './the-money-ahead';
 import { theQuietHoursNow } from '../../common/the-clock';
@@ -63,9 +63,6 @@ export interface TheReader { userId: string; organizationId: string; role: strin
 
 /** What the lines of a check-in source are, and what each standing means on the record. */
 export const HOW_A_LINE_STANDS = 'What each person said in their check-ins, oldest first. Each line says how it stands. Proven means the file or link they sent with it is on record, so it was supplied. Their word means nothing on record backs it. Where the record holds another person\'s line on the same thing that says otherwise, that line follows, with who said it. The record holds no other disagreement between these lines. A line the record ties to an item has, beside it, where that item stands now in the record\'s own sentences: say where the item stands as those sentences do, with the line as what it rests on, never a second reading of the line.';
-
-/** What the rounds of a check-in are, said once, so a writer never counts them from the prose. */
-export const HOW_THE_ROUNDS_STAND = 'How many questions this check-in asks, and each round of it, when it opened and who answered it, from the record\'s own count.';
 
 /**
  * GROUNDWORK'S OWN LIST, NEVER A FINDING (the 21 December demo run, F4.E6 and F5.E7). The report told the head of office that "status logs

@@ -287,12 +287,8 @@ export function theSentenceSaid(s: ASaid, a: TheAccount): string | null {
   return `${ended(s.says.trim())}${/\n+$/.exec(s.says)?.[0] ?? ''}`;
 }
 
-/** What an admin outside the check-in reads in place of a writer's words: its round and who answered, as code says them. */
-function theRoundAndWhoAnswered(a: TheAccount, who: WhoIsWho): string {
-  const round = theFactSaid({ fact: 'round', ref: 'round' }, a, who);
-  const answered = theFactSaid({ fact: 'answered', ref: 'answered' }, a, who);
-  return [round ? ended(round) : null, answered === 'nobody yet' ? 'Nobody has answered yet.' : `${answered} answered.`].filter(Boolean).join(' ');
-}
+/** What the rounds of a check-in are, said once, so a writer never counts them from what was said. */
+export const HOW_THE_ROUNDS_STAND = 'How many questions this check-in asks, and each round of it, when it opened and who answered it, from the record\'s own count.';
 
 /**
  * EVERY ROUND OF THE CHECK-IN, AS THE ACCOUNT COUNTS IT (DIL Abuja recording 24, F2.1A and F4.E4A). A report on request was given each check-in
@@ -325,7 +321,8 @@ export function theRoundsSaid(a: TheAccount, name: Named | null, asks: readonly 
 export function theFactsFilledIn(parts: ASentenceKept | readonly APart[] | readonly ASaid[] | null | undefined, a: TheAccount, who: WhoIsWho = new Map()): string {
   if (parts == null) return '';
   if (typeof parts === 'string') return parts;
-  if (parts.some(isASaid) && a.readByAnAdminOutside) return theRoundAndWhoAnswered(a, who);
+  /* An admin outside the check-in reads, in place of a writer's words, its rounds and who answered, as code says them (theRoundsSaid). */
+  if (parts.some(isASaid) && a.readByAnAdminOutside) return theRoundsSaid(a, (pid) => called(who, pid)).join(' ');
   if (parts.some(isASaid)) return (parts as readonly ASaid[]).map((s) => theSentenceSaid(s, a) ?? '').reduce((x, y) => (!y ? x : !x || /\s$/.test(x) || /^\s/.test(y) ? x + y : `${x} ${y}`), '').trim();
   const kept: string[] = [];
   let sentence = '';
