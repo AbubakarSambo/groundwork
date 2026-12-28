@@ -106,3 +106,11 @@ Exit code 0: lines reached and nothing worse. 1: a line missed or a score worse.
 
 When to run it: after any change to a prompt, a model, or the code that builds a reply, a report, an Ask answer or the record. Read one run as a single draw: a single check can move by 30 points between identical runs, so judge a change over `--runs 3` or over many cases, not one check. It is offline and uses invented cases only. It does not look at production, and it covers one team and the app only: not WhatsApp, email, documents, the lead's own check-in or a second session.
 
+## The scenario judge
+
+`npm run eval:scenarios:judge -- <folder>` (`journey/all-24/judge.ts`) is for whole scenarios, not single replies. It reads the files a scenario run saved and asks four yes or no questions of each report: does it reach the scenario's right answer (`theDecision`), does it leave out something important that was said, does it make anything up, and does the participant's copy keep private things private. It runs after the scenarios in `Prompt eval (PR)`, writes its table on the run's summary page, and blocks nothing. A run costs about two dollars and takes about three minutes.
+
+- Run `npm run eval:scenarios:judge -- --controls` after any change to its questions.
+- A "no" must quote words that are really there. If it cannot, it is shown as "unsure".
+- "Not judged" means the run saved no report. The scenario's own check stays green when that happens.
+- When one run was judged twice, a few answers in a hundred changed, so a change of one or two is not evidence. Read the reasons.

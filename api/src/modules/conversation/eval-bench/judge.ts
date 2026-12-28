@@ -73,14 +73,14 @@ export function judgeClient(): GoogleGenAI {
 }
 
 let client: GoogleGenAI;
-async function ask(system: string, user: string, schema: object): Promise<any> {
+export async function ask(system: string, user: string, schema: object, maxOutputTokens = 8192): Promise<any> {
   client ??= judgeClient();
   for (let attempt = 1; ; attempt++) {
     try {
       const res = await client.models.generateContent({
         model: JUDGE_MODEL,
         contents: [{ role: 'user', parts: [{ text: user }] }],
-        config: { systemInstruction: system, temperature: 0, maxOutputTokens: 8192, responseMimeType: 'application/json', responseSchema: schema as any },
+        config: { systemInstruction: system, temperature: 0, maxOutputTokens, responseMimeType: 'application/json', responseSchema: schema as any },
       });
       countUsage(JUDGE_MODEL, res.usageMetadata);
       return JSON.parse(res.text ?? '');

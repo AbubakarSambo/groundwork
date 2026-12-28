@@ -23,6 +23,7 @@
     "eval:all": "ts-node -T src/modules/conversation/eval-bench/all.ts",
     "eval:record": "ts-node -T src/modules/conversation/eval-bench/record.ts",
     "eval:privacy": "ts-node -T src/modules/conversation/eval-bench/privacy.ts",
+    "eval:scenarios:judge": "ts-node -T journey/all-24/judge.ts",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "prisma:generate": "prisma generate",
