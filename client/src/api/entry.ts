@@ -171,6 +171,8 @@ export interface OnboardResult {
       name?: string;
       /** Twice or more a week: the weekdays she named ("Monday and Thursday"), 0 = Sunday. Absent when she named none. */
       cadenceDays?: number[];
+      /** The days it runs on, 0 = Sunday, as the save will keep them: the days she said, else Monday to Friday. Absent until how often is known. */
+      workingDays?: number[];
       /** An address the lead typed beside a name, kept with that name. */
       peopleEmails?: Record<string, string>;
       // What they actually said about rhythm and length. Absent when they did

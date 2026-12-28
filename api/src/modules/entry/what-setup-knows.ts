@@ -37,6 +37,8 @@ export interface WhatSetupKnows {
   brief?: string;
   cadence?: string;
   cadenceDays?: number[];
+  /** The days of the week it runs on, 0 is Sunday: the days she said, else the default every check-in takes (theDaysItRunsOn). */
+  workingDays?: number[];
   timelineDays?: number;
   /** The day the whole period ends, YYYY-MM-DD, where they named when it ends ("by March"). */
   endsOn?: string;
@@ -179,7 +181,7 @@ export function whatSetupKnowsNow(before: WhatSetupKnows | null | undefined, rea
   const now = read ?? {};
   const out: WhatSetupKnows = {};
   const scalars: (keyof WhatSetupKnows)[] = [
-    'mode', 'noAimAndTheySaidSo', 'initial', 'whoInvolved', 'decision', 'goals', 'brief', 'cadence', 'cadenceDays', 'timelineDays', 'endsOn',
+    'mode', 'noAimAndTheySaidSo', 'initial', 'whoInvolved', 'decision', 'goals', 'brief', 'cadence', 'cadenceDays', 'workingDays', 'timelineDays', 'endsOn',
     'runsUntilEnded', 'yourRole', 'leadName', 'anchorDay', 'opensAt', 'name', 'keyFacts', 'questions',
   ];
   for (const key of scalars) {

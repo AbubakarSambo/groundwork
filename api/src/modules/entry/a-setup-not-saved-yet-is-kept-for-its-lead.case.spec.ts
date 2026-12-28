@@ -74,4 +74,17 @@ describe('a setup not saved yet', () => {
     expect(out.groundId).toBe('g1');
     expect(keep).toHaveBeenCalledWith('u-ama', null);
   });
+
+  /* Recording 24, F5: the save emptied it and a copy the page kept a moment later put it back, so Check-ins said "Not saved yet" with
+     "Carry on" for a check-in already made, and carrying on saved the next one under the first one's key. */
+  it('once its key has made a check-in, a late copy of it is neither kept nor read back, and a new setup still is', async () => {
+    const { service, rows, prisma } = makeService();
+    rows.set('u-ama', { userId: 'u-ama', payload: { setupKey: 'k1' }, groundId: 'g1', unfinishedSetup: null });
+    await service.keepTheUnfinishedSetup('u-ama', { ...HIS_SETUP, setupKey: 'k1' });
+    expect(prisma.entryDraft.upsert).not.toHaveBeenCalled();
+    rows.set('u-ama', { ...rows.get('u-ama'), unfinishedSetup: { ...HIS_SETUP, setupKey: 'k1', owner: 'u-ama' } });
+    expect(await service.theUnfinishedSetup('u-ama')).toBeNull();
+    await service.keepTheUnfinishedSetup('u-ama', { ...HIS_SETUP, setupKey: 'k2' });
+    expect(await service.theUnfinishedSetup('u-ama')).toEqual({ ...HIS_SETUP, setupKey: 'k2', owner: 'u-ama' });
+  });
 });

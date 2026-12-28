@@ -31,7 +31,7 @@ import { toast } from 'sonner'
 import AskYourTeamOneThing from './AskYourTeamOneThing'
 import { TheDoor } from './TheDoor'
 import { rememberTheFirstCheckInClosing } from '@/lib/the-closing-after-your-first-check-in'
-import { theDaysADailyCheckInTakes, theDaysToSave } from '@/lib/a-daily-check-in-is-weekdays'
+import { theDaysToSave } from '@/lib/a-daily-check-in-is-weekdays'
 import { theScheduleTheySaid } from '@/lib/the-schedule-they-said'
 import { WHO_READS_WHAT_THEY_SEND } from '@/lib/who-reads-what-they-send'
 import { TheSetup, theDay, ANCHOR_PEOPLE_STEP_RULES, THE_ANCHOR_FIRST_QUESTION, takeTheServedFirstQuestion, rememberTheServedFirstQuestion, theAnchorStartSucceededForThisTab, rememberTheAnchorStartSucceeded } from './TheSetup'
@@ -1934,11 +1934,8 @@ export function EntryChatPage() {
   const [cadenceAnchorDay, setCadenceAnchorDay] = useState<number | null>(null)
   /* Twice or more a week: the weekdays she named, as setup's reading heard them (Ground.cadenceDays). */
   const [cadenceDays, setCadenceDays] = useState<number[]>([])
-  /* Which days this team works. Empty means any day. A daily check-in nobody gave days for is Monday to Friday
-     (Hafsah, 15 October): "Every day" made 90 check-ins with every weekend in them. See theDaysADailyCheckInTakes. */
+  /* Which days it runs on, as the setup reading on the server read them (res.extracted.workingDays), the same days the save keeps. */
   const [workingDays, setWorkingDays] = useState<number[]>([])
-  /* True while the days on the summary are that default and not anything she said or chose. */
-  const daysAreTheDailyDefault = useRef(false)
   const [bulkQueue, setBulkQueue] = useState<string[]>([])
 
   // Stable invite token - generated once and stored in entryStorage
@@ -2055,26 +2052,13 @@ export function EntryChatPage() {
    */
   useEffect(() => {
     const said = theScheduleTheySaid(theirOwnSetupWords(onboardingHistory))
-    /* The rhythm comes from the setup reading alone (res.extracted.cadence, below), which understands a correction (D-039).
+    /* The rhythm and the days come from the setup reading alone (res.extracted, below), which understands a correction (D-039).
        Her change on the summary stands. */
-    if (said.workingDays && !daysChangedOnTheSummary.current) { daysAreTheDailyDefault.current = false; setWorkingDays(said.workingDays); keepTheSchedule({ workingDays: said.workingDays }) }
     if (!endChangedOnTheSummary.current) {
       if (said.endsOn) { setRunsUntilEnded(false); setLastCheckInBy(said.endsOn); setEndChosen(true); keepTheSchedule({ runsUntilEnded: false, lastCheckInBy: said.endsOn, endChosen: true }) }
       else if (said.runsUntilEnded) { setRunsUntilEnded(true); setEndChosen(true); keepTheSchedule({ runsUntilEnded: true, endChosen: true }) }
     }
   }, [onboardingHistory])
-
-  /* A DAILY CHECK-IN IS MONDAY TO FRIDAY UNLESS SHE SAYS OTHERWISE (Hafsah, 15 October). Set while nothing she said or
-     chose names the days, and taken back off if the rhythm stops being daily, so a weekly check-in on a Saturday stays
-     on Saturday. "Any day is fine" on the summary is her choice and stands. */
-  useEffect(() => {
-    const next = theDaysADailyCheckInTakes(cadence, workingDays, daysChangedOnTheSummary.current, daysAreTheDailyDefault.current)
-    if (next === null) return
-    daysAreTheDailyDefault.current = next.length > 0
-    setWorkingDays(next)
-    keepTheSchedule({ workingDays: next })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cadence, workingDays])
 
   /*
    * PUTS BACK THE SETUP THIS DEVICE KEPT.
@@ -2789,6 +2773,9 @@ export function EntryChatPage() {
         /* How often, as the setup reading heard it: the one reader of the rhythm (D-039). Her change on the summary stands. */
         if (res.extracted.cadence && !cadenceChangedOnTheSummary.current) { setCadence(res.extracted.cadence); setCadenceChosen(true); keepTheRhythm({ cadence: res.extracted.cadence, cadenceChosen: true }) }
         if (Array.isArray(res.extracted.cadenceDays) && res.extracted.cadenceDays.length >= 2) setCadenceDays(res.extracted.cadenceDays)
+        /* The days it runs on, as the setup reading read them and the save keeps them (recording 24, F5): "every weekday, Monday to Friday"
+           read "Every week" here while the check-in was saved right. Her change on the summary stands. */
+        if (Array.isArray(res.extracted.workingDays) && res.extracted.workingDays.length && !daysChangedOnTheSummary.current) { setWorkingDays(res.extracted.workingDays); keepTheSchedule({ workingDays: res.extracted.workingDays }) }
         /* "When I end it", as the engine heard it (piece 3a), unless she already set an end on the summary. */
         if (res.extracted.runsUntilEnded === true && !endChangedOnTheSummary.current) { setRunsUntilEnded(true); setEndChosen(true); keepTheSchedule({ runsUntilEnded: true, endChosen: true }) }
         /* The end she named ("200 traders by March"), as the engine read it, unless she set one on the summary: the check-ins run to it
@@ -4180,7 +4167,7 @@ export function EntryChatPage() {
       endsOn={lastCheckInBy}
       endSaid={endChosen}
       runsUntilEnded={runsUntilEnded}
-      mentioned={onboardingSelections.peopleNamed ?? []}
+      mentioned={(onboardingSelections.peopleNamed ?? []).filter((n) => !alreadyOnTheList(n))}
       added={inviteAdded.map((e) => shownAs(e.split(' - ')[0]))}
       /* Signed in: the team as read from the conversation. Signed out, the panel names who was mentioned and holds the box, as before. */
       people={isAnchorDraft() || !user ? undefined : theTeamAsItStands().people}
@@ -4795,7 +4782,7 @@ export function EntryChatPage() {
                   anchorDay={cadenceAnchorDay}
                   onAnchorDay={(d) => { setCadenceAnchorDay(d); keepTheSchedule({ cadenceAnchorDay: d }) }}
                   workingDays={workingDays}
-                  daysPicker={<WhichDaysTheyWork value={workingDays} onChange={(d) => { daysChangedOnTheSummary.current = true; daysAreTheDailyDefault.current = false; setWorkingDays(d); keepTheSchedule({ workingDays: d }) }} />}
+                  daysPicker={<WhichDaysTheyWork value={workingDays} onChange={(d) => { daysChangedOnTheSummary.current = true; setWorkingDays(d); keepTheSchedule({ workingDays: d }) }} />}
                   startsOn={checkInBy}
                   onStartsOn={(d) => { setCheckInBy(d); keepTheSchedule({ checkInBy: d }) }}
                   endsOn={lastCheckInBy}
