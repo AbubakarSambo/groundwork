@@ -57,12 +57,12 @@ export function owesThisSession(p: SomebodyOnTheCheckIn | null | undefined, ever
  * The Prisma filter for "the people a session counts": everybody who owes it, and the lead of a team
  * only when they answered that session.
  */
-export function whoASessionCounts(sessionNumber: number, anAnswer: readonly string[]) {
+export function whoASessionCounts(sessionNumber: number, answered: object) {
   return {
     OR: [
       { managingOnly: false, partyType: PartyType.PARTICIPANT },
       /* A set-up conversation is never an answer (the anchor's own rule). */
-      { checkIns: { some: { sessionNumber, status: { in: [...anAnswer] as any }, isSetup: false } } },
+      { checkIns: { some: { sessionNumber, AND: [answered], isSetup: false } } },
       THE_LEAD_WHO_ANSWERS_ALONE,
     ],
   };

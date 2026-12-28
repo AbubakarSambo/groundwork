@@ -1,3 +1,4 @@
+import { finishedOnceWhere, isAnAnswer, isFinishedOnce } from '../grounds/an-answer-includes-a-refusal';
 import { howManyHaveAnswered, whoHasAnswered, whoIsInTheRound } from '../reports/how-many-have-answered';
 import { recordRoundCompletion } from '../grounds/round-completion';
 import { howACheckInIsGoing } from '../grounds/how-a-check-in-is-going';
@@ -41,7 +42,7 @@ function world(leave: { userId: string; status: string; startsOn: string; endsOn
       }),
     },
     checkIn: {
-      count: jest.fn(async ({ where }: any) => checkIns.filter((c) => where.participantId.in.includes(c.participantId) && where.status.in ? where.status.in.includes(c.status) : where.status === c.status).length),
+      count: jest.fn(async ({ where }: any) => checkIns.filter((c) => where.participantId.in.includes(c.participantId) && (where.AND.includes(finishedOnceWhere) ? isFinishedOnce(c) : isAnAnswer(c))).length),
       findMany: jest.fn(async ({ where }: any) => checkIns.filter((c) => where.participantId.in.includes(c.participantId))),
     },
     roundCompletion: { create: jest.fn(async ({ data }: any) => { created.push(data); }) },

@@ -1,5 +1,5 @@
 import { whoASessionCounts } from './the-lead-checks-in-when-they-choose';
-import { AN_ANSWER } from './an-answer-includes-a-refusal';
+import { anAnswerWhere, finishedOnceWhere } from './an-answer-includes-a-refusal';
 import { recordRoundCompletion } from './round-completion';
 import { GroundworkEvents } from '../../common/events';
 
@@ -77,7 +77,7 @@ describe('a round closes once', () => {
          round waits on, and is counted only when they answered it. */
       /* CHANGED 20 NOVEMBER: the same clause is now `whoARoundWaitsFor`, which still holds whoASessionCounts and also leaves out people who left
          and people who never signed in and hold no open invitation (spec: who-a-round-waits-for.spec.ts). */
-      expect.objectContaining({ where: expect.objectContaining({ groundId: 'g1', AND: [whoASessionCounts(1, AN_ANSWER)], leftAt: null }) }),
+      expect.objectContaining({ where: expect.objectContaining({ groundId: 'g1', AND: [whoASessionCounts(1, anAnswerWhere)], leftAt: null }) }),
     );
   });
 
@@ -94,9 +94,11 @@ describe('a round closes once', () => {
        single count stands in for both counts here; the where clauses are what this pins. */
     const { prisma, events } = harness({ participants: 2, done: 2 });
     await recordRoundCompletion(prisma, events, 'g1', 1);
-    const wheres = prisma.checkIn.count.mock.calls.map((c: any) => c[0].where.status);
-    expect(wheres).toContainEqual({ in: expect.arrayContaining(['COMPLETED', 'DECLINED']) });
-    expect(wheres).toContainEqual('COMPLETED');
+    /* Changed 28 December (retest 37, D-03-R37-02): both counts read the one owner of "answered", so a session finished once and opened
+       again by a later word still counts. */
+    const wheres = prisma.checkIn.count.mock.calls.map((c: any) => c[0].where.AND ?? []);
+    expect(wheres).toContainEqual(expect.arrayContaining([anAnswerWhere]));
+    expect(wheres).toContainEqual(expect.arrayContaining([finishedOnceWhere]));
   });
 
   it('but a round where everybody declined has nothing to report, and does not close', async () => {
@@ -104,7 +106,7 @@ describe('a round closes once', () => {
     const prisma: any = {
       groundParticipant: { findMany: jest.fn(async () => [{ id: 'p0' }, { id: 'p1' }]) },
       /* Two answered; none completed. */
-      checkIn: { count: jest.fn(async ({ where }: any) => (where.status === 'COMPLETED' ? 0 : 2)) },
+      checkIn: { count: jest.fn(async ({ where }: any) => ((where.AND ?? []).includes(finishedOnceWhere) ? 0 : 2)) },
       roundCompletion: { create: jest.fn(async (a: any) => { created.push(a.data); return a.data; }) },
     };
     const events: any = { emit: jest.fn() };

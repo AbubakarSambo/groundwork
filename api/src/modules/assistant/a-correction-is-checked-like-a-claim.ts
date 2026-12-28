@@ -21,7 +21,7 @@ import { A_REMARK_ABOUT_A_PERSON, A_FACT_ABOUT_THE_WORK } from '../conversation/
 
 /** `who`: somebody else's promise, in a check-in they run (retest 21, D-02-R21-01); their own has none. */
 /** `settledOn`: the day a settled promise is kept as done or not done, so a day put wrong can be put right (D-02-R23-02). */
-export interface APromiseTheyMade { id: string; table: 'commitment' | 'todo'; text: string; status: 'DONE' | 'NOT_DONE' | 'UNKNOWN' | 'DROPPED'; checkIn: string; madeOn: string; who?: string; settledOn?: string }
+export interface APromiseTheyMade { id: string; table: 'commitment' | 'todo'; text: string; status: 'DONE' | 'NOT_DONE' | 'UNKNOWN' | 'DROPPED'; checkIn: string; madeOn: string; who?: string; settledOn?: string; due?: string }
 /** What a correction shows a promise now is: ended one of three ways, or OPEN again, still to do (retest 32, D-17-R32-02). */
 export type WhatAPromiseNowIs = 'DONE' | 'NOT_DONE' | 'DROPPED' | 'OPEN';
 const WHAT_A_PROMISE_NOW_IS: readonly WhatAPromiseNowIs[] = ['DONE', 'NOT_DONE', 'DROPPED', 'OPEN'];
@@ -132,7 +132,7 @@ export interface TheCorrectionChecked {
    * ending for a promise that will not happen and that nobody failed; D-12-R23-04), or OPEN again, where Groundwork showed it ended and they say it
    * is still to do (D-17-R32-02). `on`: the day it happened, where the speaker gave one (D-02-R23-02: Achieng's "Monday afternoon").
    */
-  promises: { id: string; nowIs: WhatAPromiseNowIs; on?: Date }[];
+  promises: { id: string; nowIs: WhatAPromiseNowIs; on?: Date; due?: Date; says?: string }[];
   /** Only on "backed": every line of theirs they take back or say is not true, which comes off the record. Never a line that only rested on it (fix round 30, DB). */
   linesOff: string[];
   /**
@@ -197,7 +197,7 @@ export const CORRECTION_SCHEMA = {
     properties: {
       verdict: { type: 'string', enum: ['backed', 'already_held', 'contradicted', 'needs_proof', 'unclear'] },
       found: { type: 'string', description: 'What you checked and what the record shows, in plain sentences. Never what was or will be changed.' },
-      promises: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, is: { type: 'string', enum: [...WHAT_A_PROMISE_NOW_IS] }, on: { type: 'string', description: 'The day it happened, as YYYY-MM-DD, from their words and today\'s date: the day it was done ("they received it on Monday the 18th" is that Monday), the day it was due and did not happen, or the day it was called off ("I took that back on Tuesday" is that Tuesday); an empty string only where they give no day.' } }, required: ['id', 'is', 'on'] } },
+      promises: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, is: { type: 'string', enum: [...WHAT_A_PROMISE_NOW_IS] }, on: { type: 'string', description: 'The day it happened, as YYYY-MM-DD, from their words and today\'s date: the day it was done ("they received it on Monday the 18th" is that Monday), the day it was due and did not happen, or the day it was called off ("I took that back on Tuesday" is that Tuesday); an empty string only where they give no day.' }, due: { type: 'string', description: 'Only for a promise still to do that they say itself now happens on another day ("make the brackets Thursday, not Wednesday"): it is OPEN, and this is the new day it is due, as YYYY-MM-DD, from their words and today\'s date. An empty string otherwise.' }, says: { type: 'string', description: 'Only with due: what they will do, as a short action with no day or time in it ("Ring the Birembo in-charge to check the tank is holding"), since the day is kept in due. An empty string otherwise.' } }, required: ['id', 'is', 'on'] } },
       linesOff: { type: 'array', items: { type: 'string' }, description: 'Only the lines they take back or say are not true. Never a line that only rested on what they corrected.' },
       items: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, stage: { type: 'string' }, name: { type: 'string' }, keeper: { type: 'string' }, off: { type: 'boolean' } }, required: ['id'] } },
       lines: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, nowSays: { type: 'string' }, kind: { type: 'string', enum: [...THE_KINDS_OF_A_LINE] } }, required: ['id', 'nowSays', 'kind'] } },
@@ -215,7 +215,7 @@ const MOST_OF_THEIR_FILES = 6_000;
 
 /** What the model is handed: the message, and their own record, numbered by id. */
 export function theCorrectionAsked(message: string, r: WhatTheRecordHolds): string {
-  const promises = r.promises.map((p) => `- ${p.id}: ${p.who ? `${p.who} promised ` : ''}"${p.text}", said in ${p.checkIn} on ${p.madeOn}, now ${p.status === 'DONE' ? 'done' : p.status === 'NOT_DONE' ? 'not done' : p.status === 'DROPPED' ? 'called off' : 'open'}${p.settledOn ? `, kept as settled on ${p.settledOn}` : ''}`).join('\n') || '- none';
+  const promises = r.promises.map((p) => `- ${p.id}: ${p.who ? `${p.who} promised ` : ''}"${p.text}", said in ${p.checkIn} on ${p.madeOn}${p.due ? `, due ${p.due}` : ''}, now ${p.status === 'DONE' ? 'done' : p.status === 'NOT_DONE' ? 'not done' : p.status === 'DROPPED' ? 'called off' : 'open'}${p.settledOn ? `, kept as settled on ${p.settledOn}` : ''}`).join('\n') || '- none';
   const lines = r.lines.map((l) => `- ${l.id}: "${l.text}", in ${l.checkIn} on ${l.on}${l.proof ? ', with a document' : ''}`).join('\n') || '- none';
   const numbers = r.numbers.map((n) => `- ${n.name}: ${n.says} Counted from ${n.howItIsCounted}`).join('\n') || '- none';
   /* What each file holds, as much as the room allows, newest first: what a correction rests on is nearly always the newest. */
@@ -237,7 +237,7 @@ export function theCorrectionAsked(message: string, r: WhatTheRecordHolds): stri
 What they told Groundwork before this, in Ask, newest first:
 ${toldBefore}
 
-Their promises, and, in the check-ins they run, every promise somebody else made (named by who made it), open, settled or called off. A lead who says one of these is done or did not happen, or on which day it was done, is correcting the record about her team, as she would her own:
+Their promises, and, in the check-ins they run, every promise somebody else made (named by who made it), open, settled or called off. One they say now happens on another day, still to do, is named OPEN with the new day it is due in due. A deadline they give for the work or a target as a whole ("all 15 by 26 March, that is the deadline Patrick set") moves none of their promises: a promise moves only when they say that promise moves. A lead who says one of these is done or did not happen, or on which day it was done, is correcting the record about her team, as she would her own:
 ${promises}
 
 What they said in their check-ins. When they take back something they said themselves ("I was wrong about the burnt board, forget the 11,200"), that is their word about their own words, and it is backed: it needs no proof. A correction changes only what their words are about. Name in linesOff only each line they take back or say is not true; where they say what is true instead, name each line Groundwork showed in lines with what it now says. Every other line stays as it is, even one that rested on what they corrected, such as a plan for what to do if something did not happen, or somebody's approval of it: it was true when it was said. A promise of theirs that rested on what they took back is called off (their promise to forward the 11,200 quote they withdrew: DROPPED in promises), but only when it cannot be kept now. A promise that can still be kept stays as it is, even when it is about the same thing: a promise to send a photo of a payment voucher stands when they say the payment has not gone through yet, because the voucher is still there:
@@ -277,7 +277,7 @@ export function theVerdictMadeSafe(raw: any, r: WhatTheRecordHolds): TheCorrecti
   const once = <T extends { id: string }>(xs: T[]): T[] => xs.filter((x, i) => xs.findIndex((y) => y.id === x.id) === i);
   const promises = once(list(raw.promises)
     .filter((p) => typeof p?.id === 'string' && r.promises.some((x) => x.id === p.id) && WHAT_A_PROMISE_NOW_IS.includes(p.is))
-    .map((p) => { /* The day it happened, a day said in words is the speaker's, and the store keeps it (D-02-R23-02). */ const on = theDayTheReadingGave(p.on); return { id: p.id as string, nowIs: p.is as WhatAPromiseNowIs, ...(on ? { on } : {}) }; }));
+    .map((p) => { /* The day it happened, a day said in words is the speaker's, and the store keeps it (D-02-R23-02). */ const on = theDayTheReadingGave(p.on); /* The day it is now due is ahead, never a day it happened (retest 40, D-03-R38-01). */ const due = p.is === 'OPEN' && typeof p.due === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.due.trim()) ? new Date(`${p.due.trim()}T00:00:00Z`) : null; return { id: p.id as string, nowIs: p.is as WhatAPromiseNowIs, ...(on ? { on } : {}), ...(due && Number.isFinite(due.getTime()) ? { due, ...(typeof p.says === 'string' && p.says.trim() ? { says: p.says.trim() } : {}) } : {}) }; }));
   const kindOf = (k: unknown): AKindOfLine => ((THE_KINDS_OF_A_LINE as readonly string[]).includes(String(k)) ? (k as AKindOfLine) : 'PROGRESS');
   const linesOff = [...new Set(list(raw.linesOff).filter((id) => typeof id === 'string' && r.lines.some((l) => l.id === id)) as string[])];
   /* A stage only from the item's own stages; a name, a keeper or a take-off only in a check-in they run, a keeper only from its people. */

@@ -67,7 +67,7 @@ export async function checkACorrectionOnTheTeamsWork(
       } else {
         /* Called off is the store's DROPPED, never counted as slipped (D-12-R23-04); open again is OPEN (D-17-R32-02). */
         const state = settled.nowIs === 'NOT_DONE' ? 'SLIPPED' : settled.nowIs;
-        await prisma.commitment.update({ where: { id }, data: { state } });
+        await prisma.commitment.update({ where: { id }, data: { state, ...(state === 'OPEN' && settled.due ? { dueAt: settled.due } : {}) } });
         const promised = record.promises.find((p) => p.id === settled.id);
         const is = state === 'DROPPED' ? 'called off' : state === 'OPEN' ? 'open again, still to do' : 'not done';
         written.push({ id: settled.id, what: `The promise "${promised?.text ?? ''}"`, before: null, now: null, said: `The promise "${promised?.text ?? ''}" is now marked ${is}.` });

@@ -5,7 +5,7 @@ import { whoIsLeftToCheckIn } from '../email/who-has-not-checked-in-yet';
 import { whoIsStillExpected } from '../conversation/the-last-one-we-are-waiting-for';
 import { whyNotNudge } from '../conversation/who-is-worth-nudging';
 import { recordRoundCompletion } from './round-completion';
-import { AN_ANSWER } from './an-answer-includes-a-refusal';
+import { anAnswerWhere } from './an-answer-includes-a-refusal';
 import { whenTheirNextCheckInWouldOpen } from './when-the-teams-next-check-in-opens';
 
 /**
@@ -63,8 +63,8 @@ describe('the lead checks in when they choose', () => {
     };
     await recordRoundCompletion(prisma, { emit: jest.fn() } as any, 'g1', 2).catch(() => undefined);
     /* Since run 6 (20 November) the round asks whoARoundWaitsFor, which keeps this clause and also leaves out whoever has left or was never reached. */
-    expect((findMany.mock.calls[0] as any[])[0].where).toMatchObject({ groundId: 'g1', leftAt: null, AND: [whoASessionCounts(2, AN_ANSWER)] });
-    expect(whoASessionCounts(2, AN_ANSWER).OR[0]).toEqual({ managingOnly: false, partyType: PartyType.PARTICIPANT });
+    expect((findMany.mock.calls[0] as any[])[0].where).toMatchObject({ groundId: 'g1', leftAt: null, AND: [whoASessionCounts(2, anAnswerWhere)] });
+    expect(whoASessionCounts(2, anAnswerWhere).OR[0]).toEqual({ managingOnly: false, partyType: PartyType.PARTICIPANT });
   });
 
   /*

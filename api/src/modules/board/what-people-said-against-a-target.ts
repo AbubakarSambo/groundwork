@@ -20,6 +20,9 @@ export function whatTheyReportedBesideTheTarget(r: AFigureReported, who: { name:
   /* Nothing to say where the figure the account read in their line is the count. Where it read one, any other number in their words is not
      it (D-02-R28-14: Hamid's "this week we are at 52 so far, last week was 60" was not said beside a count of 60, because 60 was in it). */
   if (!words || r.counted || (count > 0 && (r.figure != null ? r.figure === count : numbersIn(r.text).has(count)))) return null;
+  /* A line that is the record's sentence about what they said ("Moses says the count remains ten"), not their own words, is never quoted as
+     theirs: where the figure in it was read, the figure is said (retest 37, D-03-R30-01: "You said on Sunday 24 January, Moses says ..."). */
+  if (!r.wordForWord && r.figure != null) return `${who.isYou ? 'You said' : `${who.name || 'A colleague'} said`} on ${aDayInItsZone(r.on, theDayZone(), true, now)} that the count was ${r.figure}. It is not counted until it is shown.`;
   return `${asTheySaidIt(r, words, who, now)} It is not counted until it is shown.`;
 }
 

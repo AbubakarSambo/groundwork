@@ -2,7 +2,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { CheckInStatus } from '@prisma/client';
 import { GroundworkEvents, RoundCompletedEvent } from '../../common/events';
-import { AN_ANSWER, AT_LEAST_ONE_ACCOUNT, NOT_A_QUIET_CLOSE, wasAQuietClose } from './an-answer-includes-a-refusal';
+import { anAnswerWhere, finishedOnceWhere, isAnAnswer, isFinishedOnce, AT_LEAST_ONE_ACCOUNT, NOT_A_QUIET_CLOSE, wasAQuietClose } from './an-answer-includes-a-refusal';
 import { inTheTeamsNumbering } from '../board/which-round-is-open';
 import { whoOnACheckInIsAway } from '../suites/who-is-away';
 import { whoIsNotLetInYet } from './who-an-admin-did-not-let-in';
@@ -47,7 +47,7 @@ export async function recordRoundCompletion(
    */
   const rows: any[] = (await Promise.resolve((prisma.checkIn as any)?.findMany?.({
     where: { groundId, isSetup: false },
-    select: { participantId: true, sessionNumber: true, status: true, availableFrom: true, createdAt: true, closedReason: true, turns: { where: { role: 'PERSON' as any }, take: 1, select: { id: true } } },
+    select: { participantId: true, sessionNumber: true, status: true, completedAt: true, availableFrom: true, createdAt: true, closedReason: true, turns: { where: { role: 'PERSON' as any }, take: 1, select: { id: true } } },
   })).catch(() => null)) ?? [];
   const numbered = inTheTeamsNumbering(rows);
   const theTeamsNumber = (who: string, n: number) => numbered.find((r, i) => rows[i].participantId === who && rows[i].sessionNumber === n)?.sessionNumber ?? n;
@@ -69,7 +69,7 @@ export async function recordRoundCompletion(
   const notLetIn = await whoIsNotLetInYet(prisma, everyone as any[]);
   const theyAnsweredIt = notLetIn.size
     ? new Set(((await (prisma.checkIn.findMany?.({
-      where: { groundId, sessionNumber: roundNumber, status: { in: AN_ANSWER }, participantId: { in: [...notLetIn.keys()] } },
+      where: { groundId, sessionNumber: roundNumber, AND: [anAnswerWhere], participantId: { in: [...notLetIn.keys()] } },
       select: { participantId: true },
     }) as any) ?? []) as any[]).map((c) => c.participantId))
     : new Set<string>();
@@ -81,14 +81,14 @@ export async function recordRoundCompletion(
   if (participants.length === 0) return false;
 
   /* Where somebody joined late, their rows are read in the team's numbering; otherwise the database counts as it always has. */
-  const inTheRound = (ids: string[], statuses: string[]) => numbered.filter((r) => r.sessionNumber === roundNumber && ids.includes(r.participantId) && statuses.includes(r.status));
+  const inTheRound = (ids: string[], counts: (r: any) => boolean) => numbered.filter((r) => r.sessionNumber === roundNumber && ids.includes(r.participantId) && counts(r));
   const answered = lateJoiners
-    ? inTheRound(participants.map((p) => p.id), AN_ANSWER as string[]).length
+    ? inTheRound(participants.map((p) => p.id), isAnAnswer).length
     : await prisma.checkIn.count({
       where: {
         groundId,
         sessionNumber: roundNumber,
-        status: { in: AN_ANSWER },
+        AND: [anAnswerWhere],
         participantId: { in: participants.map((p) => p.id) },
       },
     });
@@ -98,7 +98,7 @@ export async function recordRoundCompletion(
   let notWaitedOn = 0;
   if (away.size) {
     const spoke = await prisma.checkIn.findMany({
-      where: { groundId, sessionNumber: roundNumber, status: { in: AN_ANSWER }, participantId: { in: [...away.keys()] } },
+      where: { groundId, sessionNumber: roundNumber, AND: [anAnswerWhere], participantId: { in: [...away.keys()] } },
       select: { participantId: true },
     });
     const spokeIds = new Set(spoke.map((c) => c.participantId));
@@ -106,14 +106,13 @@ export async function recordRoundCompletion(
   }
   if (answered < participants.length - notWaitedOn) return false;
   const completed = lateJoiners
-    ? inTheRound(participants.map((p) => p.id), [CheckInStatus.COMPLETED]).filter((r) => !wasAQuietClose(r)).length
+    ? inTheRound(participants.map((p) => p.id), isFinishedOnce).filter((r) => !wasAQuietClose(r)).length
     : await prisma.checkIn.count({
       where: {
         groundId,
         sessionNumber: roundNumber,
-        status: CheckInStatus.COMPLETED,
         /* A session the clock closed with nothing said is not an account (the round still closes without waiting on it). */
-        AND: [NOT_A_QUIET_CLOSE],
+        AND: [finishedOnceWhere, NOT_A_QUIET_CLOSE],
         participantId: { in: participants.map((p) => p.id) },
       },
     });

@@ -33,7 +33,7 @@ import { theSessionsNobodyOpened } from './a-session-nobody-opened';
 import { isAGuestIn } from '../participants/a-guest-is-never-somebody-on-the-hosts-list';
 import { deadlineOf } from './when-the-clock-starts';
 import { A_GROUND_THE_JOBS_LEAVE_ALONE, A_GROUND_IS_HELD, A_GROUND_HAS_STOPPED, A_GROUND_NO_MESSAGE_IS_ABOUT } from './a-ground-that-has-ended';
-import { AN_ANSWER } from './an-answer-includes-a-refusal';
+import { anAnswerWhere, isFinishedOnce } from './an-answer-includes-a-refusal';
 import { recordRoundCompletion } from './round-completion';
 import { awayUntilOn, leaveOfThePeopleOn, whoOnACheckInIsAway } from '../suites/who-is-away';
 import { advanceThePersistentJobs } from '../outstanding/the-persistent-jobs';
@@ -1622,8 +1622,8 @@ export class GroundsCron implements OnApplicationBootstrap {
         const ids = parties.map((p) => p.id);
 
         const answers = await this.prisma.checkIn.findMany({
-          where: { groundId: g.id, participantId: { in: ids }, status: { in: AN_ANSWER } },
-          select: { id: true, participantId: true, sessionNumber: true, status: true },
+          where: { groundId: g.id, participantId: { in: ids }, AND: [anAnswerWhere] },
+          select: { id: true, participantId: true, sessionNumber: true, status: true, completedAt: true },
           orderBy: { sessionNumber: 'asc' },
         });
         const rounds = new Map<number, typeof answers>();
@@ -1639,7 +1639,7 @@ export class GroundsCron implements OnApplicationBootstrap {
         for (const [sessionNumber, rows] of rounds) {
           const spoke = new Set(rows.map((r) => r.participantId));
           if (parties.some((p) => !spoke.has(p.id) && !away.has(p.id))) continue;
-          const anAccount = rows.find((r) => r.status === CheckInStatus.COMPLETED);
+          const anAccount = rows.find(isFinishedOnce);
           if (!anAccount) continue;
           closed.push({ sessionNumber, anAccount });
         }

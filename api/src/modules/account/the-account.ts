@@ -414,8 +414,12 @@ export async function theAccountOf(prisma: any, groundId: string, now: Date = ne
       if (l) figure.set(l.id, Number(f.count));
       return l;
     });
+    /* The line the numbers read tied to the target wins over a later line about its work that gives no figure: Moses's latest line on the
+       tanks was that he will ring the Birembo in-charge, and it stood in place of his "ten done and five to go" (retest 37, D-03-R30-01). */
+    const tiedTo = new Set(tied.filter(Boolean).map((l) => String(l!.participantId)));
     for (const l of [...itemAccounts.filter(counts).flatMap((i) => [i.cameFrom, ...i.saidSince]), ...tied]) {
       if (!l?.participantId || l.participantId === theLeadsParticipantId) continue;
+      if (tiedTo.has(String(l.participantId)) && !figure.has(l.id)) continue;
       const before = latest.get(l.participantId);
       if (!before || before.createdAt.getTime() < l.createdAt.getTime()) latest.set(l.participantId, l);
     }

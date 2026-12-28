@@ -44,7 +44,8 @@ export function theFingerprints(a: TheAccount, promptsRunning: string[] = []): T
   /* How each promise stands is in every item's slice, as a risk may rest on a promise and a promise is on no item: Ruth's called-off call to
      Mzee Kibor stayed in a risk, as nothing its fingerprint read had moved (fix round 25, D-12-R25-01). And in the story's own: a check-in with
      no items yet has no slice to carry it, so a promise kept or called off there left the report as it was written. */
-  const promises = a.promises.map((p) => [p.id, p.status]);
+  /* And its words and its day: a promise moved to Thursday left Patrick's story saying Wednesday, as nothing it read had moved (retest 42, D-03-R42-02, D-03-R41-02). */
+  const promises = a.promises.map((p) => [p.id, p.status, p.text, p.whenSaid]);
   const items = Object.fromEntries(a.items.map((i) => [i.id, hash([anItemsSlice(i), promises])]));
   return {
     items,

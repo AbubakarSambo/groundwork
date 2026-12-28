@@ -1,3 +1,4 @@
+import { anAnswerWhere, finishedOnceWhere, isAnAnswer, isFinishedOnce } from './an-answer-includes-a-refusal';
 import { recordRoundCompletion } from './round-completion';
 import { GroundsService } from './grounds.service';
 import { howACheckInIsGoing } from './how-a-check-in-is-going';
@@ -43,6 +44,7 @@ function theDatabase(farajiHeld: boolean, opts: { declined?: boolean } = {}) {
   const answered = (where: any) => rows.filter((c) => (!where?.participantId?.in || where.participantId.in.includes(c.participantId))
     && (typeof where?.participantId !== 'string' || where.participantId === c.participantId)
     && (where?.sessionNumber === undefined || c.sessionNumber === where.sessionNumber)
+    && (where?.AND ?? []).every((a: any) => (a === anAnswerWhere ? isAnAnswer(c as any) : a === finishedOnceWhere ? isFinishedOnce(c as any) : true))
     && (!where?.status?.in || where.status.in.includes(c.status))
     && (typeof where?.status !== 'string' || where.status === c.status)
     /* The answer clause (anAnswerWhere): finished or declined, or finished once and open again to add more. */

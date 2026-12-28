@@ -28,6 +28,10 @@ export const AN_ANSWER: CheckInStatus[] = [CheckInStatus.COMPLETED, CheckInStatu
 export const anAnswerWhere = { OR: [{ status: { in: AN_ANSWER } }, { status: CheckInStatus.IN_PROGRESS, completedAt: { not: null } }] };
 export const isAnAnswer = (c: { status: string; completedAt?: Date | string | null }): boolean =>
   (AN_ANSWER as string[]).includes(c.status) || (c.status === CheckInStatus.IN_PROGRESS && !!c.completedAt);
+/** Finished once: COMPLETED, or opened again to take more words (retest 37, D-03-R37-02: Today told Moses to start the session he had finished). */
+export const finishedOnceWhere = { OR: [{ status: CheckInStatus.COMPLETED }, { status: CheckInStatus.IN_PROGRESS, completedAt: { not: null } }] };
+export const isFinishedOnce = (c: { status: string; completedAt?: Date | string | null }): boolean =>
+  c.status === CheckInStatus.COMPLETED || (c.status === CheckInStatus.IN_PROGRESS && !!c.completedAt);
 
 /**
  * AN ACCOUNT GIVEN: an answer that is not a decline and not a session the clock closed with nothing said. The one rule for "they checked
