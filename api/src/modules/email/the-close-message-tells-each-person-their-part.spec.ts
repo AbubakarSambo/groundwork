@@ -35,7 +35,7 @@ function theCheckIn() {
     checkIn: { findFirst: async (q: any) => NEXT[q?.where?.participantId] ?? null },
     person: { findFirst: async (q: any) => (typeof q?.where?.email === 'string' ? { externalId: q.where.email, timezone: 'Africa/Nairobi' } : null) },
     emailPreference: { findUnique: async () => ({ id: 'pref', roundDigest: true, nudges: true, unsubscribedAt: null, quietBeforeHour: 0, quietAfterHour: 23 }) },
-    organization: { findUnique: async () => ({ name: 'Tumaini Water Services', timezone: 'Africa/Nairobi' }) },
+    organization: { findUnique: async () => ({ name: 'Tumaini Water Services', timezone: 'Africa/Nairobi', timeZone: 'Africa/Nairobi' }) },
   };
   const prisma: any = new Proxy(tables, { get: (t, m: string) => t[m] ?? new Proxy({}, { get: (_x, k: string) => async () => (k === 'findMany' ? [] : k === 'count' ? 0 : null) }) });
   const email = { sendRoundDigest: jest.fn(async () => 'sent') };
@@ -65,8 +65,29 @@ describe('the close message is written for each person from their own part', () 
   });
 
   it('somebody who missed it with nothing open yet is told it still counts and when the next one opens', () => {
-    expect(theirOwnPart({ answered: false, next: { number: 3, openNow: false, day: 'Monday 1 February' } })).toEqual(['You did not check in for this one. You can still send me your update, and it will count. The next one opens on Monday 1 February.']);
+    expect(theirOwnPart({ answered: false, next: { number: 3, openNow: false, when: 'on Monday 1 February' } })).toEqual(['You did not check in for this one. You can still send me your update, and it will count. The next one opens on Monday 1 February.']);
     expect(theirOwnPart({ answered: true, next: null })).toEqual(['Your answer is in.']);
-    expect(digestBody({ groundLabel: 'X', sessionNumber: 1, participantCount: 2, accountsGiven: 2, needsAttention: 0, permalink: 'p', yours: { answered: true, next: { number: 2, openNow: true, day: null } } })).toContain('Your answer is in. Check-in 2 is open now.');
+    expect(digestBody({ groundLabel: 'X', sessionNumber: 1, participantCount: 2, accountsGiven: 2, needsAttention: 0, permalink: 'p', yours: { answered: true, next: { number: 2, openNow: true, when: null } } })).toContain('Your answer is in. Check-in 2 is open now.');
+  });
+
+  /*
+   * RECORDING 24, F4.E1: Thursday's close message was written in the night, held to the morning, and on Friday said "The next one opens on
+   * Friday 8 January". When the next one opens is said from the moment the message goes, seven in Nairobi here, so it is "today at 8:00 am".
+   */
+  it('a close message written in the night says the next one opens today, at its hour, when it goes in the morning', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] }).setSystemTime(new Date('2026-01-07T23:30:00Z'));
+    try {
+      const was = NEXT['gp-faith'];
+      NEXT['gp-faith'] = { sessionNumber: 2, availableFrom: new Date('2026-01-08T05:00:00Z') };
+      const { svc, email } = theCheckIn();
+      await svc.onRoundCompleted(CLOSED);
+      NEXT['gp-faith'] = was;
+      const faith = (email.sendRoundDigest.mock.calls as any[]).find((c) => c[0] === 'faith@tumaini.test')?.[2] as string;
+      console.log(`WHAT FAITH READS AT SEVEN\n${faith}`);
+      expect(faith).toContain('Your answer is in. The next one opens today at 8:00 am.');
+      expect(faith).not.toMatch(/opens on Thursday|opens on Friday/);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
