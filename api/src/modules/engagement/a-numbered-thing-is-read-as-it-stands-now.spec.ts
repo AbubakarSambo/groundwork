@@ -49,6 +49,8 @@ const world = () => {
       findUnique: async ({ where }: any) => settings.get(where.key) ?? null,
       create: async ({ data }: any) => { settings.set(data.key, { ...data, value: { ...data.value, sentAt: SENT } }); return data; },
       update: async ({ where, data }: any) => { settings.set(where.key, { ...settings.get(where.key), ...data }); return data; },
+      findMany: async ({ where, take }: any) => [...settings.entries()].filter(([k]) => k.startsWith(where.key.startsWith) && (where.key.lte ? k <= where.key.lte : k < where.key.lt))
+        .sort(([a], [b]) => b.localeCompare(a)).slice(0, take ?? Infinity).map(([key, r]) => ({ ...r, key })),
     },
     ground: { findUnique: async ({ where }: any) => (people[where.id] ? { id: where.id, initiatorId: 'u-fatima', participants: people[where.id] } : null) },
     workItem: { findMany: async ({ where }: any) => items.filter((i) => i.groundId === where.groundId) },
@@ -90,7 +92,7 @@ describe('each numbered thing keeps the record it is about', () => {
     const key = theDirectMorningsKey('u-fatima', '2027-01-11');
     const email = theEmailPartsAndItems(MORNINGS);
     await rememberWhatTheMorningSaid(prisma, key, ['x'], email.numbered);
-    const sent = await theNumberedThingsSheWasSent(prisma, (d) => theDirectMorningsKey('u-fatima', d), '2027-01-11');
+    const sent = await theNumberedThingsSheWasSent(prisma, 'u-fatima', '2027-01-11');
     expect(sent).toEqual({ day: '2027-01-11', numbered: email.numbered, sentAt: SENT });
   });
 });
