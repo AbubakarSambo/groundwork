@@ -2,6 +2,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { ForbiddenException } from '@nestjs/common';
 import { NOW, at, setup } from './__fixtures__/aisha-review';
+import { theCountsSaid } from './a-review-briefing';
 
 /**
  * THE MANAGER'S BRIEFING FOR A REVIEW, AS EACH READER READS IT (decision 85, item 4; build step 13).
@@ -173,4 +174,16 @@ describe('Groundwork never makes the decision', () => {
     expect(code).toMatch(/theRecordAsServedPatterns\(/);
     expect(code).not.toMatch(/\b(timeEntry|timeWeek|leaveRequest|theirApprovedLeave|leadMark|coachingForAPattern)\b/);
   });
+});
+
+describe('one commitment is said as one', () => {
+  const only = (over: object) => theCountsSaid([{ kind: 'commitments', made: 1, done: 0, notDone: 0, dropped: 0, open: 0, delayed: 0, first: '2027-11-02', last: '2027-11-02', ...over } as any], 'Amani');
+  const made = 'In the check-ins you are in with Amani, Amani made 1 commitment on 2 November 2027.';
+  it.each([
+    [{ open: 1 }, 'It was not settled before this review started.'],
+    [{ done: 1 }, 'Amani kept it.'],
+    [{ notDone: 1 }, 'It was not done.'],
+    [{ dropped: 1 }, 'It was dropped.'],
+    [{ done: 1, delayed: 1 }, 'Amani kept it. It took longer than first said, because it was not done, or Amani said it again in a later check-in.'],
+  ])('%j', (over, said) => expect(only(over)).toBe(`${made} ${said}`));
 });
