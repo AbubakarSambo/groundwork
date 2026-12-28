@@ -374,11 +374,18 @@ const A_NAMED_THING = /[^.!?]\s([A-Z][a-z]{2,})\b/;
 const A_THING_TO_OPEN = /\b(invoice|receipt|contract|ledger|report|spreadsheet|sheet|document|deck|email|message|photo|screenshot|record|statement|form|order|proposal|tracker|dashboard|system)s?\b/i;
 /* "All fourteen", "two candidates", "week seven": a number written as a word is still a number. */
 const A_NUMBER_IN_WORDS = /\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|fourteenth|nineteenth|twentieth)\b/i;
-export const saysSomethingCheckable = (text: string): boolean => {
-  const t = body(text);
-  if (!t || ADMITS_ABSENCE.test(t)) return false;
-  return CARRIES_SOMETHING_TO_CHECK.test(t) || A_NUMBER_IN_WORDS.test(t) || A_NAMED_THING.test(t) || A_THING_TO_OPEN.test(t);
+/**
+ * A LINE WITH A NAME, A NUMBER OR A DATE IN IT, decided here for every reader that says so: the board's read of a person and the report's
+ * note beside each person. It reads the words, never the mark stored on the line: the report counted only lines proved by a document and
+ * said "none" of nearly everybody, and the mark misses a number said in words ("The deadline is eight weeks from today").
+ */
+export const aLineWithSpecifics = (e: { text: string }): boolean => {
+  const t = body(e.text);
+  return !ADMITS_ABSENCE.test(t) && (CARRIES_SOMETHING_TO_CHECK.test(t) || A_NUMBER_IN_WORDS.test(t) || A_NAMED_THING.test(t));
 };
+/** And a thing somebody could open to check it ("It is in the ledger at my house"). */
+export const saysSomethingCheckable = (text: string): boolean =>
+  aLineWithSpecifics({ text }) || (!ADMITS_ABSENCE.test(body(text)) && A_THING_TO_OPEN.test(body(text)));
 
 /**
  * Drop the echoes of an achievement already on the record.
@@ -571,7 +578,7 @@ export function buildContribution(input: ReadInput, nameOf: NameOf): Contributio
       }
 
       const myEntries = entries.filter((e) => e.participantId === p.id);
-      const worthChecking = myEntries.filter((e) => tierOf(e.text, e.verifiability) !== 'LOW' && saysSomethingCheckable(e.text));
+      const worthChecking = myEntries.filter(aLineWithSpecifics);
       const high = worthChecking.filter((e) => tierOf(e.text, e.verifiability) === 'HIGH').length;
       const medium = worthChecking.length - high;
       const checkable = high + medium;

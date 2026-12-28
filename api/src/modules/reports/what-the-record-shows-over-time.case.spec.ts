@@ -2,6 +2,8 @@ import {
   commitmentsOverTime, dependenciesOverTime, patternsOverTime, gapsOverTime, theOnesStillOpen,
   whatThisCannotTellYou, toSettleFirst, inOurVoice,
 } from './what-the-record-shows-over-time';
+import { ReportsService } from './reports.service';
+import { buildContribution } from '../board/reads';
 
 /*
  * 30 September 2026, run 20 of the 24-scenario check: 6 of 604 served quotes were not, character for
@@ -324,6 +326,8 @@ describe('what the record shows over time', () => {
         lines: 1, checkable: 0, documented: 0, openCommitments: 0, owedToOthers: 0, sessions: 1,
       }]);
       expect(g.say).toContain('is to cover the mainland branches; Ikeja and Yaba are his.');
+      /* Nothing found is not said as "none", which could be untrue. */
+      expect(g.say).toContain('1 line of what was said and none backed by a document.');
     });
 
     /*
@@ -336,8 +340,26 @@ describe('what the record shows over time', () => {
         participantId: 'marcus', label: 'Marcus Oyelaran', expected: 'Government Liaison Consultant',
         lines: 44, checkable: 18, documented: 0, openCommitments: 5, owedToOthers: 9, sessions: 6,
       }]);
-      expect(g.say).toContain('is down as "Government Liaison Consultant", and nothing on record says what that role covers.');
+      expect(g.say).toContain('is down as "Government Liaison Consultant", and the check-in was set up without saying what that role covers.');
       expect(g.say).not.toContain('taken on for: Government Liaison Consultant');
+    });
+
+    /* 28 December 2026: the note counted only lines proved by a document, so it said "none" of 47 people in 47 while the board, reading the same lines, counted them. */
+    it('counts the lines with a name, a number or a date in them as the board does, whether or not a document backs them', async () => {
+      const lines: [string, 'HIGH' | 'MEDIUM' | 'LOW', string | null][] = [
+        ['I sent the summary to Caroline on Monday.', 'MEDIUM', null],
+        ['The deadline is eight weeks from today.', 'LOW', null],
+        ['The Meridian contract is signed for 14 March.', 'HIGH', 'doc-1'],
+        ['The system is installed.', 'MEDIUM', null],
+      ];
+      const entries = lines.map(([text, verifiability, anchoredDocumentId], i) => ({ id: `e${i}`, participantId: 'nathan', text, verifiability, anchoredDocumentId, standing: anchoredDocumentId ? 'proved' : 'said', sessionNumber: 1, createdAt: new Date('2026-12-28T09:00:00Z') }));
+      const checkIn = { participantId: 'nathan', sessionNumber: 1, status: 'COMPLETED', completedAt: new Date('2026-12-28T10:00:00Z'), createdAt: new Date('2026-12-28T09:00:00Z') };
+      const service: any = Object.create(ReportsService.prototype);
+      service.prisma = { checkIn: { findMany: async () => [checkIn] }, recordEntry: { findMany: async () => entries } };
+      const read = await service.readTheRecordOverTime('g1', [{ id: 'nathan', roleAsDescribed: 'Account manager', managingOnly: false }], new Map([['nathan', 'Nathan Owusu']]), 1, { promises: [] });
+      expect(read.gaps[0].say).toContain('4 lines of what was said, 3 with a name, a number or a date in them and 1 backed by a document');
+      const [onTheBoard] = buildContribution({ participants: [{ id: 'nathan', name: 'Nathan Owusu', roleAsDescribed: 'Account manager', managingOnly: false }], checkIns: [checkIn], entries, mentions: [], blockers: [], dependencies: [], commitments: [] } as any, () => 'Nathan Owusu');
+      expect(onTheBoard.reason).toContain('4 lines taken from what they said, 3 with a name, a number or a date in them');
     });
 
     it('says nothing about somebody whose role nobody defined', () => {

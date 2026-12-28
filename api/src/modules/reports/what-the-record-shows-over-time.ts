@@ -826,7 +826,8 @@ function whatTheRecordHolds(p: APersonsRecord): string {
   const holds = [
     aCount(p.sessions, 'check-in', 'check-ins'),
     `${aCount(p.lines, 'line', 'lines')} of what was said`,
-    `${p.checkable === 0 ? 'none' : p.checkable} with a name, a number or a date in ${p.checkable === 1 ? 'it' : 'them'}`,
+    /* Said only where there are some: a name that starts a sentence cannot be told from a word, so "none" could be untrue of somebody. */
+    ...(p.checkable ? [`${p.checkable} with a name, a number or a date in ${p.checkable === 1 ? 'it' : 'them'}`] : []),
     `${p.documented === 0 ? 'none' : p.documented} backed by a document`,
   ];
   if (p.openCommitments) holds.push(`${aCount(p.openCommitments, 'commitment', 'commitments')} still open`);
@@ -850,7 +851,8 @@ export function gapsOverTime(people: APersonsRecord[]): AGapOverTime[] {
        * First run of this section printed "Government Liaison Consultant was taken on for:
        * Government Liaison Consultant", because `roleAsDescribed` is a job title and the sentence
        * assumed it was a remit. Where the only thing on record is the title, the sentence says so
-       * plainly instead of reading it back as though it explained anything.
+       * plainly instead of reading it back as though it explained anything. It says only how the check-in was set up: the person may have
+       * said in their own check-in what they do.
        *
        * AND NO SLOT NAMES. Both sentences are whole sentences, with the person's label where a name
        * goes, so the read puts the name in (or "you", for the lead's own row).
@@ -867,7 +869,7 @@ export function gapsOverTime(people: APersonsRecord[]): AGapOverTime[] {
         expected,
         recordHolds: holds,
         say: titleOnly
-          ? `${p.label} is down as "${expected.replace(/[.\s]+$/, '')}", and nothing on record says what that role covers. Since then, the record holds ${holds}.`
+          ? `${p.label} is down as "${expected.replace(/[.\s]+$/, '')}", and the check-in was set up without saying what that role covers. Since then, the record holds ${holds}.`
           : `${aRoleWrittenAsATitle(p.label, expected) ?? `The role written down for ${p.label} is ${afterIs(asOneSentence(expected))}.`} Since then, the record holds ${holds}.`,
       };
     });
