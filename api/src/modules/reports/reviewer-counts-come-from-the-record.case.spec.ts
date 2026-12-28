@@ -1,6 +1,4 @@
-import { anAnswerWhere, finishedOnceWhere, isAnAnswer, isFinishedOnce } from '../grounds/an-answer-includes-a-refusal';
-/* Changed 28 December (retest 37, D-03-R37-02): the round's two counts read the shared rules for answered and finished once (where.AND). */
-import { CheckInStatus } from '@prisma/client';
+import { finishedOnceWhere, NOT_A_QUIET_CLOSE } from '../grounds/an-answer-includes-a-refusal';
 import { theSessionReport } from './the-session-report';
 import { digestBody } from '../email/nothing-lands-at-3am';
 import { recordRoundCompletion } from '../grounds/round-completion';
@@ -63,7 +61,7 @@ describe('the session digest email counts accounts given, not sessions closed', 
       groundParticipant: { findMany: jest.fn(async () => [{ id: 'p-grace', userId: 'u-g' }, { id: 'p-kevin', userId: 'u-k' }, { id: 'p-mercy', userId: 'u-m' }]) },
       checkIn: {
         /* All three sessions are closed; only Grace's has anything said in it. */
-        count: jest.fn(async (a: any) => ((a.where.AND ?? []).includes(finishedOnceWhere) ? 1 : 3)),
+        count: jest.fn(async (a: any) => ((a.where.AND ?? []).includes(finishedOnceWhere) && a.where.AND.includes(NOT_A_QUIET_CLOSE) ? 1 : 3)),
         findMany: jest.fn(async () => []),
       },
       roundCompletion: { create: jest.fn(async (a: any) => a.data) },

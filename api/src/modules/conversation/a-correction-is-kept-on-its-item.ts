@@ -226,15 +226,20 @@ export async function keepAMoveOnItsPromise(
  * ONCE FIXED, IT STAYS FIXED, WHEN THE CHECK-IN IS READ AGAIN (the first principle). A reading is made afresh from the messages, so a
  * correction made in Ask on one of its items was lost the next time the check-in was read: the item came back as first said. Each item the
  * reading before held a correction made in Ask on is matched in the new reading by the person's own words, which a new reading does not
- * change, and keeps that history; a promise keeps the words and day it was moved to.
+ * change, and keeps that history; a promise keeps the words and day it was moved to. Two promises made in one sentence have the same words
+ * ("I will drop the ladder on Wednesday and ring the clinic on Friday"), so there the one corrected is the one it first said.
  */
 export function withTheCorrectionsKept(a: TheAssessment, before: TheAssessment | null): TheAssessment {
   if (!before) return a;
   for (const s of THE_ITEM_SECTIONS) {
     const corrected = (((before as any)[s] ?? []) as AnItem[]).filter((i) => (i.history ?? []).some((h) => h.where === 'ask'));
     if (!corrected.length) continue;
-    for (const i of (((a as any)[s] ?? []) as AnItem[])) {
-      const was = corrected.find((c) => sameWords(c.words) && sameWords(c.words) === sameWords(i.words));
+    const now = ((a as any)[s] ?? []) as AnItem[];
+    const inOneSentence = (i: AnItem) => [now, (before as any)[s] as AnItem[]].some((read) => read.filter((x) => sameWords(x.words) === sameWords(i.words)).length > 1);
+    const firstSaid = (c: AnItem) => ({ text: (c.history ?? []).find((h) => h.where === 'ask')?.said ?? null });
+    for (const i of now) {
+      const was = corrected.find((c) => sameWords(c.words) && sameWords(c.words) === sameWords(i.words)
+        && (s !== 'promises' || !inOneSentence(i) || theSamePromise(firstSaid(c), { action: String(i.action ?? i.words ?? '') })));
       if (!was) continue;
       const asks = (was.history ?? []).filter((h) => h.where === 'ask');
       i.history = [...(i.history ?? []), ...asks.filter((h) => !(i.history ?? []).some((x) => x.on === h.on && x.nowSays === h.nowSays))];

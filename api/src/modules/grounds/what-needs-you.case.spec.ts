@@ -1,5 +1,5 @@
 import { peopleSaidDifferentThingsAbout } from '../reports/what-people-said-differently-about';
-import { whatNeedsYou, type ListedCheckIn } from './what-needs-you';
+import { whatNeedsYou, yourTurnIn, type ListedCheckIn } from './what-needs-you';
 
 /**
  * WHAT EACH READER IS TOLD ON TODAY (C1, U.5), in the words they read.
@@ -135,6 +135,14 @@ describe('Today, as Miriam, who takes part in the sales team', () => {
     const mine = whatNeedsYou([open], { userId: MIRIAM, role: 'MEMBER', organizationId: 'org' }, [], NOW);
     expect(mine.line).toBe('Your check-in for Sales team, Q3 is open.');
     expect(mine.needs[0]).toMatchObject({ title: 'Your next check-in for Sales team, Q3', detail: 'About ten minutes. It opened on 14 September.' });
+  });
+});
+
+describe('a session finished once and opened again by a later word (retest 37, D-03-R37-02)', () => {
+  const turn = (more: object) => yourTurnIn({ ...sales, checkIns: sales.checkIns!.map((c) => (c.id === 'c4' ? { ...c, status: 'IN_PROGRESS', ...more } : c)) } as any, { userId: MIRIAM }, NOW);
+  it('is not offered to her to start again, and one she never finished still is', () => {
+    expect(turn({})).toBeNull();
+    expect(turn({ completedAt: null })).toMatchObject({ sessionNumber: 2 });
   });
 });
 

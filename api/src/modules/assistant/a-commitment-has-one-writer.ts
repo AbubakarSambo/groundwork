@@ -182,12 +182,12 @@ export async function whoseWordsSettledAPromise(prisma: PrismaService, id: strin
  */
 export async function foldACopyIntoItsPromise(prisma: PrismaService, copyId: string, keptId: string): Promise<boolean> {
   const db = prisma as any;
-  const [copy, kept] = await Promise.all([copyId, keptId].map((id) => thePromisesNow<{ id: string; groundId: string; participantId: string | null; text: string | null; whenSaid: string | null }>(prisma, { id }, { select: { id: true, groundId: true, participantId: true, text: true, whenSaid: true } }).then((r) => r[0] ?? null, () => null)));
+  const [copy, kept] = await Promise.all([copyId, keptId].map((id) => thePromisesNow<{ id: string; groundId: string; participantId: string | null; text: string | null; whenSaid: string | null; alsoSaidAs?: string[] }>(prisma, { id }, { select: { id: true, groundId: true, participantId: true, text: true, whenSaid: true, alsoSaidAs: true } }).then((r) => r[0] ?? null, () => null)));
   if (!copy || !kept || copy.groundId !== kept.groundId || copy.participantId !== kept.participantId) return false;
   /* And in the readings: the copy said in a check-in is the promise kept, so reading that check-in again keeps it once (retest 45, D-03-R45-02). */
   await keepAMoveOnItsPromise(prisma, { groundId: copy.groundId, participantId: String(copy.participantId), promiseId: keptId, was: { text: String(copy.text ?? ''), whenSaid: copy.whenSaid ?? null }, says: String(kept.text ?? ''), when: kept.whenSaid ?? null, by: null, on: new Date() }).catch(() => 0);
-  /* The copy's words stay on the promise kept, so a later reading knows they are this promise (retest 52, D-03-R49-01). */
-  await db.groundCommitment.update({ where: { id: keptId }, data: { alsoSaidAs: { push: String(copy.text ?? '') } } }).catch(() => undefined);
+  /* The copy's words stay on the promise kept, with those of any copy joined to it before, so a later reading knows they are this promise (retest 52, D-03-R49-01). */
+  await db.groundCommitment.update({ where: { id: keptId }, data: { alsoSaidAs: { push: [String(copy.text ?? ''), ...(copy.alsoSaidAs ?? [])] } } }).catch(() => undefined);
   await db.groundCommitment.delete({ where: { id: copyId } });
   return true;
 }

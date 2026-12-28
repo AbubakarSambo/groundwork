@@ -248,7 +248,7 @@ export function TheSalesBoardAsPictured(p: TheSalesBoardAsPicturedProps) {
             ]}
             rows={lost.map((l) => ({
               name: l.name, who: nameIn(l.ownerParticipantId, l.owner), on: aShortDay(`${l.on}T12:00:00Z`),
-              reason: l.reason ?? 'Unknown', from: l.reasonFrom ?? 'No reason given', lesson: l.lesson ?? 'Every lost deal needs a reason',
+              reason: l.reason ?? 'Unknown', from: l.reasonFrom ?? 'No reason given', lesson: l.lesson ?? 'Nothing to learn from it yet',
             }))} />
         </Section>
       )}

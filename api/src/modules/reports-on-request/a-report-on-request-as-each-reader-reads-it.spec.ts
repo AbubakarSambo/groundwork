@@ -432,7 +432,7 @@ describe('a report on request, as each reader reads it', () => {
           'Money expected in each month': [['December 2026', 'KES', '250,000', '0'], ['January 2027', 'KES', '400,000', '900,000']],
           'Each payment expected': [['Tembo Trust', 'Tembo Trust, invoice 9', 'KES', '250,000', 'December 2026'], ['Savanna Foods', 'Savanna Foods, invoice 14', 'KES', '400,000', 'January 2027']],
           'Payments at risk': [['Tembo Trust', 'Tembo Trust, invoice 9', 'KES', '250,000', expect.stringMatching(/^It was due on .*20 November.* and has not been paid\.$/)]],
-          Spending: [['December 2026', 'KES', '80,000', '60,000', '0']],
+          Spending: [['December 2026', 'KES', '80,000', '60,000', '0', '0']],
           'Likely deals': [['Kilele Hotel', 'KES', '900,000', 'January 2027']],
         });
         expect(r.section.blocks.filter((b: any) => b.line).map((b: any) => b.line.text)).toEqual(['Tembo Trust has not paid KES 250,000']);
