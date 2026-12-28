@@ -388,6 +388,8 @@ describe('a report on request, as each reader reads it', () => {
         w.prisma.organizationSuite = { findUnique: async ({ where: q }: any) => (q.organizationId_suite.suite === 'duties' ? { answers: duties } : q.organizationId_suite.suite === 'spend' ? { isOn: true, answers: { currency: 'KES' } } : null) };
         w.prisma.organizationMembership = { findUnique: async () => ({ role: 'MEMBER', heldForASeat: false }) };
         w.prisma.spendRequest = { findMany: async () => [
+          { userId: 'u-amina', team: 'Operations', category: 'Travel', status: 'declined', amount: 90000, paidOn: null, declineReason: 'It is too early' },
+          { userId: 'u-amina', team: 'Operations', category: 'Travel', status: 'declined', amount: 5000, paidOn: null, declineReason: null },
           { userId: 'u-amina', team: 'Operations', category: 'Travel', status: 'approved', amount: 60000, paidOn: new Date('2026-12-08') },
           { userId: 'u-amina', team: 'Operations', category: 'Travel', status: 'approved', amount: 20000, paidOn: null },
         ] };
@@ -432,11 +434,16 @@ describe('a report on request, as each reader reads it', () => {
           'Money expected in each month': [['December 2026', 'KES', '250,000', '0'], ['January 2027', 'KES', '400,000', '900,000']],
           'Each payment expected': [['Tembo Trust', 'Tembo Trust, invoice 9', 'KES', '250,000', 'December 2026'], ['Savanna Foods', 'Savanna Foods, invoice 14', 'KES', '400,000', 'January 2027']],
           'Payments at risk': [['Tembo Trust', 'Tembo Trust, invoice 9', 'KES', '250,000', expect.stringMatching(/^It was due on .*20 November.* and has not been paid\.$/)]],
-          Spending: [['December 2026', 'KES', '80,000', '60,000', '0', '0']],
+          Spending: [['December 2026', 'KES', '80,000', '60,000', '0', '95,000']],
+          /* 28 December Busara recording, B8.4: the update said a request was declined and asked why, when the reason had been given. */
+          'Why requests to spend were declined': [['December 2026', 'KES 90,000', '“It is too early.”'], ['December 2026', 'KES 5,000', 'No reason was given']],
           'Likely deals': [['Kilele Hotel', 'KES', '900,000', 'January 2027']],
         });
         expect(r.section.blocks.filter((b: any) => b.line).map((b: any) => b.line.text)).toEqual(['Tembo Trust has not paid KES 250,000']);
         expect(JSON.stringify(r)).not.toMatch(/Hidden Holdings|777,000|Greenfield/);
+        expect(r.asked).toContain('A request from staff to spend KES 90,000 in December 2026 was declined, and the reason given was “It is too early.”');
+        expect(r.asked).toContain('A request from staff to spend KES 5,000 in December 2026 was declined, and no reason was given.');
+        expect(r.asked).toContain('It is never a sale, a deal or a payment from a client');
       }
       /* Somebody with neither duty: once a duty is given to somebody else, the money goes with it. */
       const without = await cashflowFor({ chiefExecutive: 'u-ebele', finance: 'u-ruth' });
