@@ -196,7 +196,7 @@ import {
 } from './a-colleague-in-an-interview-has-a-name';
 import { buildDeliveriesBlock } from './what-they-say-they-delivered';
 import { buildNotesBlock } from './between-session-notes';
-import { askedToFinish } from './close-readiness';
+import { askedToFinish, theyAreDoneTalking } from './close-readiness';
 import { observeStyle, mergeStyle, styleGuidance, simplerWordsGuidance } from './person-style';
 import { WHAT_KIND_OF_WORK_PROMPT, WHAT_KIND_OF_WORK_SCHEMA, theJobTheyDescribed } from '../board/a-job-is-read-from-what-they-do';
 import { FIGURE_PROMPT, FIGURE_SCHEMA, theFiguresTheyStated, theDayThisWasSaid } from './a-figure-is-not-a-figure-until-somebody-says-so';
@@ -2659,17 +2659,23 @@ export class ConversationService {
    * theirWeekEndsToo), with the question it asks: the one waiting in it where it was opened, else its own opening from the record, which asks what changed. The session is not opened by asking: their answer opens
    * it, so somebody who answers half still gets the other on its own day. `says` is null on the screen, which links to it instead, and where
    * nothing is prepared to ask. Null when nothing is left this week.
+   *
+   * SOMEBODY WHO SAID THAT IS ALL IS ASKED NOTHING MORE (theyAreDoneTalking): one open now is named with no question (`says` null), and one that
+   * opens later waits for its own day.
    */
   async theNextThisWeek(checkInId: string, userId: string, door: Door): Promise<{ checkInId: string; groundId: string; label: string; says: string | null } | null> {
     const from: any = await this.prisma.checkIn.findUnique({ where: { id: checkInId }, select: { groundId: true, ground: { select: { organizationId: true } } } });
     if (!from?.ground?.organizationId) return null;
     const theirs = (await theirSessionsThisWeek(this.prisma, { organizationId: from.ground.organizationId, userId, except: checkInId }))
       .filter((s) => s.groundId !== from.groundId && !(door === 'whatsapp' && s.keptInTheApp));
+    const theirLast: any = theirs.length && door !== 'web' ? await Promise.resolve(this.prisma.conversationTurn.findFirst({ where: { checkInId, role: TurnRole.PERSON }, orderBy: { createdAt: 'desc' }, select: { content: true } })).catch(() => null) : null;
+    const nothingMore = theyAreDoneTalking(theirLast?.content);
     for (const s of theirs) {
       const now: any = await this.prisma.checkIn.findUnique({ where: { id: s.id }, select: { status: true } });
       if (now?.status === CheckInStatus.COMPLETED || now?.status === CheckInStatus.DECLINED) continue;
       const it = { checkInId: s.id, groundId: s.groundId, label: s.label };
-      if (door === 'web') return { ...it, says: null };
+      if (nothingMore && s.opensLater) continue;
+      if (door === 'web' || nothingMore) return { ...it, says: null };
       if (now?.status === CheckInStatus.IN_PROGRESS) {
         const last: any = await this.prisma.conversationTurn.findFirst({ where: { checkInId: s.id }, orderBy: { createdAt: 'desc' }, select: { role: true, content: true } });
         return { ...it, says: last?.role === TurnRole.AI ? last.content : null };

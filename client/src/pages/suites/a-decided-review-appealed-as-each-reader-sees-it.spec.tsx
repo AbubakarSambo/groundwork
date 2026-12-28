@@ -134,3 +134,24 @@ describe('the reviewer', () => {
     expect(screen.queryByRole('button', { name: 'Save my decision on the appeal' })).toBeNull()
   })
 })
+
+/* The Busara run, B6.3: the page took the box away once it was decided, so Amani could never add a view. */
+describe('a view that comes after the decision', () => {
+  it('the person decided about without a view may still add it', async () => {
+    ;(reviewsApi.one as any).mockResolvedValue({ ...PERSON, theirView: null, mayAddTheirView: true })
+    ;(reviewsApi as any).view = vi.fn().mockResolvedValue({ ...PERSON, theirView: 'I covered the route.', mayAddTheirView: false, theirViewCameLater: '2026-10-12' })
+    open(U('u-j', 'Juma', 'MEMBER'))
+    expect(await screen.findByText('The decision was made before your view was in. You can still add it here, once.')).toBeInTheDocument()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your own view' }), { target: { value: 'I covered the route.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect((reviewsApi as any).view).toHaveBeenCalledWith('r1', 'I covered the route.'))
+    expect(await screen.findByText(/^Added on 12 October.*, after the decision\.$/)).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Your own view' })).toBeNull()
+  })
+  it('a view the decision was made with has no box', async () => {
+    ;(reviewsApi.one as any).mockResolvedValue({ ...PERSON, theirView: 'I covered it.', mayAddTheirView: false })
+    open(U('u-j', 'Juma', 'MEMBER'))
+    expect(await screen.findByText('“I covered it.”')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Your own view' })).toBeNull()
+  })
+})

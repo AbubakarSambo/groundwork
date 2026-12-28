@@ -1,3 +1,5 @@
+import { theSessionsNobodyOpened } from './a-session-nobody-opened';
+import { theReleaseMoment } from './the-release-moment';
 import { CheckInStatus } from '@prisma/client';
 import { isAZone, theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
 import { keptOffThePhone } from '../whatsapp/a-check-in-kept-off-the-phone';
@@ -146,8 +148,45 @@ const theDaysSummaryCarried = (email: string, now: Date) => `the-summary-carried
 /** A check-in that opens before the summaries are done for the morning; one that opens later in the day asks about that day, and goes at its own hour. */
 const THE_SUMMARY_COVERS_MS = 135 * 60_000;
 
+/**
+ * THIS WEEK'S SESSION, MADE BEFORE THE SUMMARY IS WRITTEN, for a lead who did not answer last week's in a check-in somebody else runs. A next session is
+ * made when the last one closes, and one nobody answered closes only as this week's opens: Jabali's summary went at 04:00 on 16 November with nothing
+ * to carry, the session was made at 05:00, and its opening went at 05:15, a second message that morning. (Rafiki the same, 30 November and
+ * 7 December.) Last week's session is left open until its own round closes, so nothing is counted as missed early and it can still be answered.
+ * Gives the sessions about to close, whose opening is not this morning's.
+ */
+export async function theSessionThatOpensThisMorningIsMade(prisma: any, makeTheNext: (groundId: string, participantId: string, sessionNumber: number) => Promise<unknown>, lead: { userId: string; organizationId: string }, now: Date = new Date()): Promise<string[]> {
+  const theirs: any[] = await Promise.resolve(prisma?.checkIn?.findMany?.({
+    where: {
+      status: CheckInStatus.NOT_STARTED, isSetup: false, isSelfCorrection: false, OR: [{ availableFrom: null }, { availableFrom: { lte: now } }],
+      participant: { userId: lead.userId, awaitingSeat: false, leftAt: null, ground: { organizationId: lead.organizationId, status: { notIn: A_GROUND_NO_MESSAGE_IS_ABOUT } } },
+    },
+    select: { id: true },
+  })).catch(() => []) ?? [];
+  if (!Array.isArray(theirs) || !theirs.length) return [];
+  const releasedAt = await theReleaseMoment(prisma, now);
+  const closing: string[] = [];
+  for (const { id } of theirs) {
+    /* The clock's own rule for what it will close, asked about the hour the summary covers. */
+    for (const s of await theSessionsNobodyOpened(prisma, new Date(now.getTime() + THE_SUMMARY_COVERS_MS), releasedAt, { checkInId: id })) {
+      if (s.checkInId !== id) continue;
+      await makeTheNext(s.groundId, s.participantId, s.sessionNumber);
+      closing.push(id);
+    }
+  }
+  return closing;
+}
+
+/** Whether, since their summary asked this session's question, they answered in the one before it, which was still open: then this one has not been answered or asked for. */
+export async function theyAnsweredTheOneBeforeIt(prisma: any, checkIn: { participantId: string; sessionNumber: number }, now: Date = new Date()): Promise<boolean> {
+  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  return !!(await Promise.resolve(prisma?.checkIn?.findFirst?.({
+    where: { participantId: checkIn.participantId, sessionNumber: checkIn.sessionNumber - 1, turns: { some: { role: 'PERSON', createdAt: { gte: today } } } }, select: { id: true },
+  })).catch(() => null));
+}
+
 /** The one check-in of this lead's own that opens this morning, in a check-in somebody else runs or one they answer alone. Null when there is none. */
-export async function theirOpeningThisMorning(prisma: any, lead: { userId: string; organizationId: string }, now: Date = new Date()): Promise<{ checkInId: string; groundId: string; participantId: string; sessionNumber: number; label: string; keptInTheApp: boolean } | null> {
+export async function theirOpeningThisMorning(prisma: any, lead: { userId: string; organizationId: string }, now: Date = new Date(), aboutToClose: readonly string[] = []): Promise<{ checkInId: string; groundId: string; participantId: string; sessionNumber: number; label: string; keptInTheApp: boolean } | null> {
   const rows: any[] = await Promise.resolve(prisma?.checkIn?.findMany?.({
     where: {
       status: CheckInStatus.NOT_STARTED, isSetup: false, isSelfCorrection: false, sessionReadyNotifiedAt: null, openedAnnouncedAt: null,
@@ -157,7 +196,7 @@ export async function theirOpeningThisMorning(prisma: any, lead: { userId: strin
     orderBy: { availableFrom: 'asc' },
     select: { id: true, groundId: true, participantId: true, sessionNumber: true, participant: { select: { userId: true, partyType: true, managingOnly: true } }, ground: { select: { label: true, scenario: true, overWhatsApp: true, participants: WHO_ELSE_ANSWERS } } },
   })).catch(() => []) ?? [];
-  const one = (Array.isArray(rows) ? rows : []).find((r) => r?.ground && r.participant?.userId === lead.userId && !checksInOnlyWhenTheyChoose(r.participant, r.ground.participants) && !isEvaluationCheckIn(r.ground.scenario));
+  const one = (Array.isArray(rows) ? rows : []).find((r) => r?.ground && !aboutToClose.includes(r.id) && r.participant?.userId === lead.userId && !checksInOnlyWhenTheyChoose(r.participant, r.ground.participants) && !isEvaluationCheckIn(r.ground.scenario));
   return one ? { checkInId: one.id, groundId: one.groundId, participantId: one.participantId, sessionNumber: one.sessionNumber, label: String(one.ground.label ?? 'your check-in'), keptInTheApp: keptOffThePhone(one.ground) } : null;
 }
 

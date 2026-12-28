@@ -144,3 +144,26 @@ describe('the same address is not enough on its own', () => {
     await expect(svc.writeView(as('u-aisha'), 'r-aisha', 'My view.')).rejects.toThrow();
   });
 });
+
+/* The Busara run, B6.3: decided about before giving a view, Amani could never add one. */
+describe('a view that comes after the decision', () => {
+  const decided = async (theirView: string | null) => {
+    const w = aBaridi();
+    await w.svc.start(w.as('u-wairimu'), 'd-aisha');
+    Object.assign((await (w.svc as any).prisma.performanceReview.findUnique({ where: { id: 'r-aisha' } })), { theirView, decision: 'Aisha leads the butcheries.', decisionReasons: 'Nine paid sales.', decidedAt: new Date('2026-01-05T09:00:00Z'), decidedById: 'u-wairimu' });
+    return w;
+  };
+  it('is added once, and everybody who reads it is told it came later', async () => {
+    const { svc, as } = await decided(null);
+    expect(await svc.one(as('u-aisha'), 'r-aisha')).toMatchObject({ mayAddTheirView: true, theirViewCameLater: null });
+    const read: any = await svc.writeView(as('u-aisha'), 'r-aisha', 'I want to lead the supermarket accounts.');
+    expect(read).toMatchObject({ theirView: 'I want to lead the supermarket accounts.', mayAddTheirView: false, theirViewCameLater: expect.stringMatching(/^\d{4}-\d\d-\d\d$/) });
+    expect((await svc.one(as('u-wairimu'), 'r-aisha') as any).theirViewCameLater).toBe(read.theirViewCameLater);
+    await expect(svc.writeView(as('u-aisha'), 'r-aisha', 'Something else.')).rejects.toThrow('This review is decided, so it stays as it was read.');
+  });
+  it('a view the decision was made with is never changed', async () => {
+    const { svc, as } = await decided('I want more stock.');
+    await expect(svc.writeView(as('u-aisha'), 'r-aisha', 'Something else.')).rejects.toThrow('This review is decided, so it stays as it was read.');
+    expect(await svc.one(as('u-aisha'), 'r-aisha')).toMatchObject({ theirView: 'I want more stock.', mayAddTheirView: false, theirViewCameLater: null });
+  });
+});

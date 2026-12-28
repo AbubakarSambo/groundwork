@@ -261,6 +261,8 @@ export interface ReviewForTheWriter {
   /** Who wrote them, by sign-in, so the screen can tell the reader's own words from somebody else's even where two people share a first name (request 162, item 6). Null until they are written. */
   managersWordsById?: string | null
   theirView: string | null
+  /** The day a view given after the decision was added (YYYY-MM-DD). Null where the decision was made with it, or there is none. */
+  theirViewCameLater?: string | null
   decision: { says: string; reasons: string } | null
   mayWrite: boolean
   /** Null for a review started before the record was read. */
@@ -281,6 +283,9 @@ export interface ReviewForThePerson {
   dueOn: string
   noticed: Noticed[]
   theirView: string | null
+  theirViewCameLater?: string | null
+  /** Decided without their view, and not appealed: they may still add it, once. */
+  mayAddTheirView?: boolean
   /** What the person who writes the review has written, word for word, once they have written it. Null until then. */
   managersWords: string | null
   /** Who wrote them, by sign-in (request 162, item 6). Null until they are written. */

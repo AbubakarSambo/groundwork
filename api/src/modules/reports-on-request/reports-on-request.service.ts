@@ -36,6 +36,8 @@ import {
 import { theSourcesThisReaderMayUse, type TheReader } from './the-sources-this-reader-may-use';
 import { theFileAsItCame } from '../documents/a-file-as-it-came';
 import { theQuietHoursNow } from '../../common/the-clock';
+import { readsTheOrganisationByDuty } from '../suites/who-holds-each-duty';
+import { THE_CASHFLOW_ASKED, THE_CASHFLOW_IS, WHY_THE_CASHFLOW_CAME, theirCashflowMayBeSetUpAgain, whoseCashflowToSetUp } from './the-cashflow-each-month';
 import { theirReportIsTheYearEndDraft } from '../year-end/her-year-end-record';
 import { EmailService } from '../email/email.service';
 import {
@@ -148,7 +150,7 @@ export interface AFileToRead { name: string; mimeType: string; bytes: Buffer | n
  */
 /** `answer`: Groundwork's answer the report is made from, whole, so the report keeps its period and figures (D-128). */
 /** `seen`: the sources there were when the outline was made, so a source that came after it is still read when the report is written. */
-interface TheOutlineKept { about: string | null; said: string[]; sections: ASection[] | null; every?: HowOften; revised?: string | null; lastSent?: string | null; answer?: string | null; seen?: string[] }
+interface TheOutlineKept { about: string | null; said: string[]; sections: ASection[] | null; every?: HowOften; revised?: string | null; lastSent?: string | null; answer?: string | null; seen?: string[]; /** Set up by Groundwork for a duty, and not asked for (the-cashflow-each-month.ts). */ byDuty?: boolean }
 
 /** A file the person sent Groundwork, newest first, with how to get its bytes back: kept with a report, or fetched again from the mail it came in. */
 interface AFileOfTheirs { file: AFileTheySent; mimeType: string; key: string; bytes: () => Promise<Buffer | null> }
@@ -464,16 +466,22 @@ export class ReportsOnRequestService {
   @Cron('25 * * * *', { timeZone: 'UTC' })
   async theReportsThatAreDue(now: Date = theQuietHoursNow()): Promise<number> {
     const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    await this.setUpTheCashflowEachMonth(now).catch((err: any) => this.logger.warn(`The monthly cashflow reports could not be set up: ${err?.message ?? err}`));
     const due: any[] = (await this.db.reportOnRequest.findMany({ where: { status: 'scheduled', periodTo: { lt: today } } }).catch(() => [])) ?? [];
     let written = 0;
     for (const s of due) {
       const kept = (s.outline ?? {}) as TheOutlineKept;
       const period = thePeriodOf(s);
       if (!period || !kept.every || theDayItIsWritten(period).getTime() > today.getTime()) continue;
+      if (kept.byDuty && !(await readsTheOrganisationByDuty(this.db, s.userId, s.organizationId))) {
+        await this.db.reportOnRequest.update({ where: { id: s.id }, data: { status: 'stopped' } }).catch(() => undefined);
+        await theirCashflowMayBeSetUpAgain(this.db, s);
+        continue;
+      }
       const moved = await this.db.reportOnRequest.update({ where: { id: s.id }, data: thePeriodToKeep(thePeriodAfter(period, kept.every)) }).then(() => true).catch(() => false);
       if (!moved) continue;
-      if (await theirReportIsTheYearEndDraft(this.db, s.organizationId, s.userId).catch(() => false)) continue;
-      const one: TheOutlineKept = { about: kept.about ?? null, said: [], sections: null };
+      if (!kept.byDuty && (await theirReportIsTheYearEndDraft(this.db, s.organizationId, s.userId).catch(() => false))) continue;
+      const one: TheOutlineKept = { about: kept.about ?? null, said: [], sections: null, ...(kept.byDuty ? { byDuty: true } : {}) };
       const row = await this.db.reportOnRequest.create({ data: { organizationId: s.organizationId, userId: s.userId, status: 'gathering', channel: s.channel, asked: s.asked, formats: s.formats ?? [], ...thePeriodToKeep(period), replyTo: s.replyTo ? { ...s.replyTo, subject: null } : null, outline: one as any } });
       const sources = await this.sources(s.organizationId, s.userId, row.id, s.channel, period);
       await this.anOutline(row, one, sources, s.asked, s.userId);
@@ -482,6 +490,15 @@ export class ReportsOnRequestService {
       if (now2?.status === 'outline' && after?.sections?.length) { await this.write(now2, after, s.channel); written += 1; }
     }
     return written;
+  }
+
+  /** Whoever holds the money's duties has the cashflow report set up once, this month's first (the-cashflow-each-month.ts). It goes by email, with its files. */
+  private async setUpTheCashflowEachMonth(now: Date): Promise<void> {
+    for (const who of await whoseCashflowToSetUp(this.db, now)) {
+      const kept: TheOutlineKept = { about: THE_CASHFLOW_IS, said: [], sections: null, every: 'month', byDuty: true };
+      await this.db.reportOnRequest.create({ data: { ...who, status: 'scheduled', channel: 'email', asked: THE_CASHFLOW_ASKED, formats: [], ...thePeriodToKeep(theFirstPeriod('month', null, now)), replyTo: null, outline: kept as any } })
+        .catch(async (err: any) => { this.logger.warn(`A monthly cashflow report could not be set up: ${err?.message ?? err}`); await theirCashflowMayBeSetUpAgain(this.db, who); });
+    }
   }
 
   private whatItCanDrawOn(sources: ASource[]) {
@@ -787,7 +804,7 @@ export class ReportsOnRequestService {
     /* Said where it was asked too (the 19 December demo run, issue 10): asked in the app and sent by email, the chat she asked in never had it. */
     if (channel === 'chat' || open.channel === 'chat') await this.sayInTheChat(open, text, { notIntoAQuestion: true });
     if (channel === 'whatsapp') await this.sayOnWhatsApp(open, [lead, theReportOnWhatsApp(written, formats, went)].filter(Boolean).join('\n\n'));
-    if (beforeTheFinal(written).length) await this.offerTheCheckIns(open, written).catch(() => undefined);
+    if (beforeTheFinal(written).length && !open.outline?.byDuty) await this.offerTheCheckIns(open, written).catch(() => undefined);
     return written;
   }
 
@@ -823,8 +840,13 @@ export class ReportsOnRequestService {
     if (to && this.email) {
       const subject = channel === 'email' && open.replyTo?.subject ? String(open.replyTo.subject) : written.title;
       const body = [lead, theReportInTheChat(written, { on, documents, channel: 'email', formats, went: { emailedTo: null, sentHere: [], attached: true } })].filter(Boolean).join('\n\n');
-      const outcome = await this.email.sendTheYearEndFiles(to, subject, body, files, `report-on-request:${open.id}:${formats.join('-')}:${on.getTime()}`, (await this.address(open.organizationId)) ?? undefined, true).catch(() => null);
-      if (outcome === 'sent') went.emailedTo = to;
+      const key = `report-on-request:${open.id}:${formats.join('-')}:${on.getTime()}`;
+      const replyTo = (await this.address(open.organizationId)) ?? undefined;
+      /* Nobody asked for one set up by duty, so it is one of the day's messages and waits for its turn, as any other does (one-routine-message-a-day.ts). */
+      const outcome = open.outline?.byDuty
+        ? await this.email.sendTheCashflowReport(to, subject, `${body}\n\n${WHY_THE_CASHFLOW_CAME}`, files, key, replyTo).catch(() => null)
+        : await this.email.sendTheYearEndFiles(to, subject, body, files, key, replyTo, true).catch(() => null);
+      if (outcome === 'sent' || outcome === 'held') went.emailedTo = to;
     }
     return went;
   }

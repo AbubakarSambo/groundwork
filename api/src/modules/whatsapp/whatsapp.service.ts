@@ -124,7 +124,7 @@ import { GroundworksOwnNumber, OurNumber } from './groundworks-own-number';
 import { aSignInsNumberChanged } from './one-number-for-a-person';
 import { type SomebodyOnThePhone, thePersonsKey, theAnswerStillHolds, THIS_MESSAGE_IS_FOR } from './a-phone-several-people-share';
 import { FIRST_CONTACT, FIRST_CONTACT_NOT_APPROVED, theFirstContactLine } from './the-first-message-to-a-number';
-import { whatBecomesOfIt } from '../engagement/one-routine-message-a-day';
+import { inTheirTurn, whatBecomesOfIt } from '../engagement/one-routine-message-a-day';
 import { heldUntilTheMorning, QUIET_HOURS_HELD } from './quiet-hours-are-the-organisations';
 import { giveTheAskBack, theAskWent } from '../executive-onboarding/information-gaps';
 import { theQuietHoursNow } from '../../common/the-clock';
@@ -498,6 +498,10 @@ export class WhatsAppService implements OnModuleInit {
 
   /** Our own number, once the add-on and the limit have said it may go. */
   private async sendOnOurNumber(org: string | null, to: string, text: string, context: SendContext): Promise<SendResult> {
+    return inTheirTurn(this.prisma, context.askedFor ? null : context.kind, { phone: to }, () => this.sendOnOurNumberInTheirTurn(org, to, text, context));
+  }
+
+  private async sendOnOurNumberInTheirTurn(org: string | null, to: string, text: string, context: SendContext): Promise<SendResult> {
     const gate = await this.mayInitiate(org, to, context, 'ours', text);
     if (!gate.free) {
       if (gate.quiet) return { sent: false, error: gate.because };
@@ -791,6 +795,11 @@ export class WhatsAppService implements OnModuleInit {
     /* The one outbox is asked at the one door to Meta (toMeta, below), so a message held now claims its key only when it goes. */
     const held = (await this.heldFor(organizationId, to, context, text)) ?? (await this.heldForTheNight(organizationId, to, text, context));
     if (held) return held;
+    /* The day's one message is asked about, sent and written down in one turn of this person's, so two at once are never both the first (one-routine-message-a-day.ts). */
+    return inTheirTurn(this.prisma, context.askedFor ? null : context.kind, { phone: to }, () => this.sendForInTheirTurn(organizationId, to, text, context));
+  }
+
+  private async sendForInTheirTurn(organizationId: string, to: string, text: string, context: SendContext): Promise<SendResult> {
     const own = await this.prisma.whatsAppConnection.findUnique({ where: { organizationId } }).catch(() => null);
     /* A row that is switched off, or half set up and never proven, is no connection: Groundwork's own number (a-connection-that-works.ts). */
     if (!own || !itSendsFromTheirNumber(own)) return this.sendOnOurNumber(organizationId, to, text, context);

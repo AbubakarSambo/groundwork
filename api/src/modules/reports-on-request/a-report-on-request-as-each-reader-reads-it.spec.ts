@@ -1213,6 +1213,65 @@ describe('a report already sent is changed and sent again, and a report can come
   });
 });
 
+/* THE CASHFLOW REPORT COMES WITH NOBODY ASKING (the Busara run, B4.5). */
+describe('the monthly cashflow report, for whoever holds the duty', () => {
+  const money = (duties: Record<string, string>) => {
+    const s = aService();
+    const kept = new Map<string, any>();
+    const holds: { now: Record<string, string> } = { now: duties };
+    const byDuty: any[] = [];
+    Object.assign(s.w.prisma, {
+      organizationSuite: { findMany: async () => [{ organizationId: ORG, answers: holds.now }], findUnique: async ({ where: q }: any) => (q.organizationId_suite.suite === 'duties' ? { answers: holds.now } : null) },
+      organizationMembership: { findUnique: async () => ({ role: 'MEMBER', heldForASeat: false }) },
+      spendRequest: { findFirst: async () => ({ id: 's-1' }), findMany: async () => [] },
+      platformSetting: {
+        findUnique: async ({ where: q }: any) => kept.get(q.key) ?? null,
+        create: async ({ data }: any) => { if (kept.has(data.key)) throw new Error('unique'); kept.set(data.key, data); return data; },
+        delete: async ({ where: q }: any) => { kept.delete(q.key); },
+      },
+    });
+    (s.svc as any).email.sendTheCashflowReport = async (to: string, subject: string, text: string, files: any[]) => { byDuty.push({ to, subject, text, files }); return 'held'; };
+    return { ...s, holds, byDuty };
+  };
+
+  it('is set up once for each, written on the first of the next month, and says why it came and how to stop it', async () => {
+    const { svc, w, byDuty, mailed } = money({ chiefExecutive: 'u-ebele', finance: 'u-ruth' });
+    expect(await svc.theReportsThatAreDue(new Date('2027-01-10T06:00:00Z'))).toBe(0);
+    await svc.theReportsThatAreDue(new Date('2027-01-10T07:00:00Z'));
+    expect(w.requests.map((r) => [r.userId, r.status, r.channel, r.outline.every])).toEqual([['u-ebele', 'scheduled', 'email', 'month'], ['u-ruth', 'scheduled', 'email', 'month']]);
+    expect(await svc.theReportsThatAreDue(new Date('2027-02-01T06:00:00Z'))).toBe(2);
+    for (const r of w.requests.slice(2)) await svc.whenWritten(r.id);
+    expect(byDuty.map((m) => m.to).sort()).toEqual(['ebele@acme.test', 'ruth@acme.test']);
+    expect(byDuty[0].files.length).toBeGreaterThan(0);
+    expect(byDuty[0].text).toContain('I write this for you every month, because you look after finance or are the chief executive. To change it or stop it, tell me so in Ask or on WhatsApp.');
+    /* Never by the way a report somebody asked for goes, which no count holds. */
+    expect(mailed).toEqual([]);
+    expect(w.requests[0]).toMatchObject({ periodFrom: new Date('2027-02-01'), periodTo: new Date('2027-02-28') });
+  });
+
+  it('stopped, it never comes back; when the duty passes on, theirs stops and the next holder has it', async () => {
+    const { svc, w, holds, byDuty } = money({ finance: 'u-ebele' });
+    await svc.theReportsThatAreDue(new Date('2027-01-10T06:00:00Z'));
+    w.requests[0].status = 'stopped';
+    await svc.theReportsThatAreDue(new Date('2027-02-01T06:00:00Z'));
+    expect(w.requests).toHaveLength(1);
+
+    holds.now = { finance: 'u-ruth' };
+    await svc.theReportsThatAreDue(new Date('2027-02-10T06:00:00Z'));
+    holds.now = { finance: 'u-tunde' };
+    await svc.theReportsThatAreDue(new Date('2027-03-01T06:00:00Z'));
+    expect(w.requests.map((r) => [r.userId, r.status])).toEqual([['u-ebele', 'stopped'], ['u-ruth', 'stopped'], ['u-tunde', 'scheduled']]);
+    expect(byDuty).toEqual([]);
+  });
+
+  it('nothing is set up where the organisation has no money on record', async () => {
+    const { svc, w } = money({ finance: 'u-ebele' });
+    w.prisma.spendRequest.findFirst = async () => null;
+    await svc.theReportsThatAreDue(new Date('2027-01-10T06:00:00Z'));
+    expect(w.requests).toEqual([]);
+  });
+});
+
 describe('a report that comes again is changed or stopped by saying so (R11-28)', () => {
   const ask = { organizationId: ORG, userId: 'u-ebele', channel: 'email' as const, replyTo: { email: 'ebele@acme.test', subject: 'Re: Board meeting' } };
   const setUp = async (svc: ReportsOnRequestService) => svc.start({ ...ask, message: 'They want a short report every quarter from now on, starting with January to March.' });

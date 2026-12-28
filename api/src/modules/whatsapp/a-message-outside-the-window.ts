@@ -342,6 +342,12 @@ export const THE_NEWER_TEMPLATE_FIRST: Record<string, ATemplate[]> = {
    */
   'checkin-open': [TEMPLATES['first-contact'], THE_FOUR_OF_19_OCTOBER.checkInOpen],
   'checkin-catch-up': [TEMPLATES['first-contact'], THE_FOUR_OF_19_OCTOBER.checkInOpen],
+  /*
+   * WHAT AN APPROVER MUST READ BEFORE A YES GOES OUTSIDE THE 24 HOURS TOO (the Busara run, B5.5). groundwork_request_waiting has no blank for it, so
+   * Rafiki was told of the spending and not that it was ahead of the work. Where there is something to read first, the whole notice goes as
+   * the approved groundwork_first_contact; with nothing to add, groundwork_request_waiting goes as before.
+   */
+  'request-waiting': [TEMPLATES['first-contact']],
   /* Only straight after the person's own check-in, once for it: its one sender is the thank-you after a finished check-in. */
   'report-thanks': [THE_FOUR_OF_19_OCTOBER.thanks],
   report: [THE_FOUR_OF_19_OCTOBER.yourReport],
