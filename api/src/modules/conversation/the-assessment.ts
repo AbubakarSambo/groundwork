@@ -803,10 +803,7 @@ export function theMaterialAsText(m: TheMaterial): string {
     for (const c of m.draft.claims) out.push(`  - ${c}`);
     for (const l of m.draft.lines) out.push(`  - ${l}`);
   }
-  if (m.openPromises.length) {
-    out.push('', 'THEIR PROMISES STILL OPEN ON THE RECORD, made before this conversation or earlier in it (say in comparedWithLastTime.promisesDue what happened to each; a promise to send something, such as a file, a timesheet or a document, is kept when that thing comes; a figure said in the conversation keeps a promise to give that figure; in `words`, copy the words that settled it):');
-    for (const c of m.openPromises) out.push(`  [${aPromisesId(c.id)}] ${c.text}${c.action && c.action !== c.text ? ` (meaning: ${c.action})` : ''}${c.saidOn || c.whenSaid ? ` (${[c.saidOn && `said on ${c.saidOn}`, c.whenSaid].filter(Boolean).join(', ')})` : ''}`);
-  }
+  out.push(...theOpenPromisesAsText(m));
   if (m.previous) {
     out.push('', `THIS PERSON'S PREVIOUS ASSESSMENT${m.previous.on ? `, ${m.previous.on.slice(0, 10)}` : ''}:`);
     for (const i of m.previous.items) out.push(`  [${i.id}] ${i.text}`);
@@ -827,7 +824,20 @@ export function theMaterialAsText(m: TheMaterial): string {
  * The material for the second read: only what the first left unmatched, with the question each answered. Where part of a message was read,
  * the part left is given, with the whole message beside it, so it is read for what it means there (theUnmatched).
  */
-export function theUnmatchedAsText(m: TheMaterial, unmatched: Map<number, string>): string {
+/** Their open promises on record, with the ids a promise found in the conversation names in sameAs: one list, given to both reads. */
+function theOpenPromisesAsText(m: TheMaterial): string[] {
+  if (!m.openPromises.length) return [];
+  return ['', 'THEIR PROMISES STILL OPEN ON THE RECORD, made before this conversation or earlier in it (say in comparedWithLastTime.promisesDue what happened to each; a promise to send something, such as a file, a timesheet or a document, is kept when that thing comes; a figure said in the conversation keeps a promise to give that figure; in `words`, copy the words that settled it):',
+    ...m.openPromises.map((c) => `  [${aPromisesId(c.id)}] ${c.text}${c.action && c.action !== c.text ? ` (meaning: ${c.action})` : ''}${c.saidOn || c.whenSaid ? ` (${[c.saidOn && `said on ${c.saidOn}`, c.whenSaid].filter(Boolean).join(', ')})` : ''}`)];
+}
+
+/**
+ * THE SECOND READ IS SHOWN WHAT IS ALREADY KEPT (retest 49, D-03-R49-01). It was given only the words the first read left, so an old
+ * promise said again there could not be named as the promise on record, and came back as a new one: five copies over three reads, two of
+ * them copies Moses had taken off in Chat. It is given the same promises on record as the first read, and the promises the first read
+ * already took from this conversation, so it names the one it means or leaves it out.
+ */
+export function theUnmatchedAsText(m: TheMaterial, unmatched: Map<number, string>, alreadyRead: string[] = []): string {
   const out: string[] = [`The person: ${m.who}.`, '', 'THESE WORDS WERE NOT YET RECORDED. Record what is about the work in each, an answer that nothing is stuck or nothing is needed included, and mark a message whose words left only answer a polite question, say goodbye or say they are done as nothing to record:'];
   const theWords = (n: number, whole: string) => {
     const left = unmatched.get(n) ?? '';
@@ -839,6 +849,8 @@ export function theUnmatchedAsText(m: TheMaterial, unmatched: Map<number, string
     if (t.n && unmatched.has(t.n)) out.push(asked ? `(Groundwork had asked: ${asked.slice(-300)})` : '', `[${t.n}] THE PERSON: ${theWords(t.n, t.content)}`);
   }
   for (const w of m.setup?.words ?? []) if (unmatched.has(w.n)) out.push(`[${w.n}] THE LEAD, IN SETUP: ${theWords(w.n, w.content)}`);
+  out.push(...theOpenPromisesAsText(m));
+  if (alreadyRead.length) out.push('', 'PROMISES ALREADY READ FROM THIS CONVERSATION (never list one of these again):', ...alreadyRead.map((p) => `  - ${p}`));
   return out.filter((l, i) => l || i < 3).join('\n');
 }
 

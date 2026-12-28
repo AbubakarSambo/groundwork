@@ -326,7 +326,7 @@ export async function assessTheConversation(deps: AssessmentDeps, checkInId: str
       /* THE COMPLETENESS CHECK: a second read only for what the first left unmatched. */
       if (unmatched.size && first && !unchecked) {
         modelCalls += 1;
-        const second = await deps.anthropic.extract<any>(instructions, [{ role: 'user', content: theUnmatchedAsText(material, unmatched) }], schema as any, { patient: true, theRecord: true })
+        const second = await deps.anthropic.extract<any>(instructions, [{ role: 'user', content: theUnmatchedAsText(material, unmatched, ((parts as any).promises ?? []).map((p: any) => [p.action ?? p.words, p.when].filter(Boolean).join(', ')).filter(Boolean)) }], schema as any, { patient: true, theRecord: true })
           .catch((err: any) => { log.warn(`Assessment of ${checkInId}: the second read failed: ${err?.message ?? err}`); return null; });
         if (second) {
           parts = withTheSecondRead(parts, thePartsFrom(second, said, { ...opts, read: 2 }));
