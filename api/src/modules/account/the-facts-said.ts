@@ -288,7 +288,7 @@ export function theSentenceSaid(s: ASaid, a: TheAccount): string | null {
 }
 
 /** What the rounds of a check-in are, said once, so a writer never counts them from what was said. */
-export const HOW_THE_ROUNDS_STAND = 'How many questions this check-in asks, and each round of it, when it opened and who answered it, from the record\'s own count.';
+export const HOW_THE_ROUNDS_STAND = 'How many questions this check-in asks, and each time it was held (check-in 1, check-in 2 and so on), when it opened and who answered it, from the record\'s own count.';
 
 /**
  * EVERY ROUND OF THE CHECK-IN, AS THE ACCOUNT COUNTS IT (DIL Abuja recording 24, F2.1A and F4.E4A). A report on request was given each check-in
