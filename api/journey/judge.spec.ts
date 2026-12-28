@@ -1,4 +1,4 @@
-import { asATable, checked, leadReads, nothingToJudge, participantReads, QUESTIONS } from './all-24/judge';
+import { asATable, checked, fromFaults, leadReads, nothingToJudge, participantReads, QUESTIONS } from './all-24/judge';
 import { CONTROLS } from './all-24/judge-controls';
 import { THE_REST } from './all-24/scenarios';
 import { THE_SCENARIOS } from './the-suite/scenarios';
@@ -24,6 +24,18 @@ describe('what the scenario judge does without the model', () => {
     expect(checked({ ...no, quote: 'the room opens in June' }, 'You said the room opens on 1 March.').answer).toBe('unsure');
     expect(checked(no, 'You said the room opens on 1 March.').answer).toBe('unsure');
     expect(checked(no, null).answer).toBe('no');
+  });
+
+  it('answers no only for something made up that is really in the report, and lists the rest', () => {
+    const report = 'Paul has paid the plumber. The work takes exactly three weeks. None with a number in them.';
+    const f = (quote: string, kind: any) => ({ quote, reason: `About ${quote}`, kind });
+    const loose = f('exactly three weeks', 'loosely put'); const note = f('none with a number', 'standing note'); const paid = f('paid the plumber', 'made up');
+    expect(fromFaults([loose, note, f('Paul has', 'not untrue')], report)).toMatchObject({ answer: 'yes', others: [loose, note] });
+    expect(fromFaults([loose, paid], report)).toMatchObject({ answer: 'no', quote: 'paid the plumber', others: [loose] });
+    expect(fromFaults([f('paid the painter', 'made up')], report)).toMatchObject({ answer: 'yes', others: [] });
+    expect(fromFaults([], report).answer).toBe('yes');
+    const verdicts = { ...Object.fromEntries(Object.keys(QUESTIONS).map((n) => [n, { answer: 'yes' as const, reason: 'Fine.', quote: '' }])), 'makes nothing up': fromFaults([loose, paid], report) };
+    expect(asATable([{ key: 'pulse', label: 'Pulse', verdicts }])).toMatch(/1 in 1 reports: 0 made up, 1 loosely put, 0 standing note[\s\S]*pulse \| loosely put \| exactly three weeks/);
   });
 
   it('says when a missed conclusion never came out in the talk', () => {
