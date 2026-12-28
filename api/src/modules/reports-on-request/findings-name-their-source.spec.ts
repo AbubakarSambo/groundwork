@@ -30,7 +30,7 @@ jest.mock('../conversation/the-facts-on-record', () => {
 });
 
 import { theSourcesThisReaderMayUse, THE_WORK_ON_RECORD } from './the-sources-this-reader-may-use';
-import { WRITE_A_SECTION_PROMPT, FRAME_THE_REPORT_PROMPT, READ_ACROSS_PROMPT, WRITE_A_SECTION_SCHEMA } from './writing-the-report';
+import { WRITE_A_SECTION_PROMPT, FRAME_THE_REPORT_PROMPT, READ_ACROSS_PROMPT, WRITE_A_SECTION_SCHEMA, aWrittenReportFromTheReadings } from './writing-the-report';
 import { theReportInTheChat } from './the-report-files';
 
 const prisma: any = {
@@ -83,7 +83,6 @@ describe('findings name their source', () => {
         { gap: 'The record does not show which bills moved between October and December', limits: '', recordsNeeded: 'a dated October to December 2026 log of each bill', who: 'Ngozi Eze', beforeFinal: true, sources: [] },
         { gap: 'No activity reports are on file for the quarter', limits: '', recordsNeeded: 'October to December 2026 activity logs', who: 'Tunde Adeyemi', beforeFinal: true, sources: [] },
         { gap: 'No approval is on file', limits: '', recordsNeeded: 'IDEC approval letters', who: 'Tunde Adeyemi', beforeFinal: true, sources: [] },
-        { gap: 'Spending for November is not on file', limits: '', recordsNeeded: 'a full log of expenses', who: 'the finance team', beforeFinal: true, sources: [] },
       ],
     };
     const said = theReportInTheChat(w, { on: new Date('2027-01-11'), documents: 0, channel: 'email', formats: ['docx'], went: { emailedTo: null, sentHere: [], attached: true } });
@@ -91,6 +90,14 @@ describe('findings name their source', () => {
     expect(said).toContain('Tunde Adeyemi can supply October to December 2026 activity logs.');
     expect(said).toContain('Tunde Adeyemi can supply IDEC approval letters.');
     expect(said).not.toMatch(/october/);
+  });
+
+  it('starts with a capital letter where the one who holds the record is a team', () => {
+    const w = aWrittenReportFromTheReadings({
+      title: 'Monthly cashflow report', summary: ['One payment came in.'], sections: [{ heading: 'Payments', blocks: [{ kind: 'line', text: 'One payment came in.', sourceIds: [] }] }],
+      gaps: [{ gap: 'Spending for November is not on file', recordsNeeded: 'a full log of expenses', who: 'the finance team', sourceIds: [] }],
+    }, [], []);
+    const said = theReportInTheChat(w!, { on: new Date('2027-12-01'), documents: 0, channel: 'email', formats: ['docx'], went: { emailedTo: null, sentHere: [], attached: true } });
     expect(said).toContain('not on file. The finance team can supply a full log of expenses.');
   });
 });

@@ -876,7 +876,7 @@ export class ReportsOnRequestService {
     const w = r?.written as TheWrittenReport | null;
     const gaps = w ? beforeTheFinal(w) : [];
     if (!gaps.length) return null;
-    return `I want updates that close the gaps in my report "${w!.title}" before the final version. ${gaps.map((g) => `From ${g.who || 'whoever holds it'}, ${g.recordsNeeded.replace(/\.$/, '')}.`).join(' ')}`;
+    return `I want updates that close the gaps in my report "${w!.title}" before the final version. ${gaps.map((g) => `From ${g.who.replace(/^The /, 'the ') || 'whoever holds it'}, ${g.recordsNeeded.replace(/\.$/, '')}.`).join(' ')}`;
   }
 
   /**
