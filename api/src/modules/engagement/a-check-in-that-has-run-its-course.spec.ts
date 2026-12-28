@@ -31,7 +31,7 @@ function aWorld(o: { label: string; answeredIn: number[]; items: { stage: string
       const answered = o.answeredIn.includes(n) && pid === 'pa-o';
       checkIns.push({
         id: `ci-${pid}-${n}`, groundId: 'g-1', participantId: pid, sessionNumber: n, isSetup: false, availableFrom: opened, createdAt: opened,
-        status: n === 5 ? 'NOT_STARTED' : 'COMPLETED', completedAt: n === 5 ? null : new Date(opened.getTime() + 6 * DAY),
+        status: n === 5 ? (answered ? 'IN_PROGRESS' : 'NOT_STARTED') : 'COMPLETED', startedAt: answered ? new Date(opened.getTime() + 3600_000) : null, completedAt: n === 5 ? null : new Date(opened.getTime() + 6 * DAY),
         closedReason: n === 5 || answered ? null : CLOSED_BY_THE_CLOCK, turns: answered ? [{ id: `t-${n}`, createdAt: new Date(opened.getTime() + 3600_000) }] : [],
       });
     }
@@ -57,6 +57,11 @@ describe('a check-in that has run its course, in the lead’s morning', () => {
     /* Each thing that needs her has its number, in the message and the email alike (the 19 December demo recording, issue 8). */
     expect(message).toContain(`Needs you today: 1. ${line}`);
     expect(email.find((p) => p.heading === 'What needs you today')!.lines).toContain(`1. ${line}`);
+  });
+
+  it('somebody is answering today’s round after three quiet ones: it is in use again, so nothing is said about ending it', async () => {
+    const { message } = await theMorningOf({ label: 'Market stalls, weekly', answeredIn: [1, 5], items: [] });
+    expect(message).not.toContain('Nobody has answered');
   });
 
   it('everything it set out to track is done: the morning says so and offers the step', async () => {

@@ -23,7 +23,7 @@ import { theBackingDocuments, theDocumentBehind } from './a-deals-proof-is-about
 import { withTheOrganisationsStages } from './the-organisations-stage-names';
 import { THE_DEAL_STAGES, oneOfTheKinds, isASalesKind, theRecordsPrompt, THE_RECORDS_SCHEMA, onlyRecordsTheLinesSay, isLost, WHY_IT_WAS_LOST, theSameName, type AnOfferedRecord, type APersonALineMayName , KINDS_THAT_ARE_NOT_WORK, theDetailsOf, whatTheCheckInIsFor } from './the-kind-of-work';
 import { theRoomsLabelFor } from './the-room-is-stored-with-labels';
-import { fileTheBillsSaid } from './the-collections-record';
+import { fileTheBillsSaid, COLLECTIONS_ITEM_KINDS } from './the-collections-record';
 import { theRiskWriterReadsWith } from './the-risk-writer';
 import { theRecordChanged } from '../account/the-record-changed';
 import { theAccountOf } from '../account/the-account';
@@ -627,7 +627,11 @@ export class BoardListener {
            * move it on the board.
            */
           /* Where it stands is its stages' owner's, the lines and the files together (whereItStands, a-deals-stages-are-kept.ts). */
-          const stageSaid = r.stage && !(isASalesKind(kind) && r.kind === 'deal' && anEarlierStage(r.stage, same.stage, ground?.workStages)) ? r.stage : null;
+          /* An invoice or a loan is read by its own reader (fileTheBillsSaid), which alone says what it is and where it stands. A bank slip for MDT-001, read
+             here, made the invoice an office's item; its own reader no longer found it, and put a second MDT-001 on the board as the one paid (27 December
+             Busara recording, B4.5). Its details are still taken. */
+          const readElsewhere = (COLLECTIONS_ITEM_KINDS as readonly string[]).includes(String(same.kind)) && r.kind !== same.kind;
+          const stageSaid = r.stage && !readElsewhere && !(isASalesKind(kind) && r.kind === 'deal' && anEarlierStage(r.stage, same.stage, ground?.workStages)) ? r.stage : null;
           const before = same.fields;
           const fields = overWhatTheLeadSet(same.fields, stamped(r, before, theStageOf(same, stageSaid, !same.ownerParticipantId && r.ownerParticipantId && r.ownerParticipantId === speakerOf.get(r.sourceEntryId)
             ? withAClaim(withTheirSources({ ...((same.fields as any) ?? {}), ...r.fields }, r.fields, sourceOf(r)), r.ownerParticipantId, r.sourceEntryId ?? null, new Date())
@@ -637,7 +641,7 @@ export class BoardListener {
           /* What it is follows the latest reading too (D-03-R7-02): Ruth's Kigulya fridge was read as an office's item before the check-in
              was read as distribution operations, and every reading after it named the same item, so it never became an incident and "Every
              incident" stayed empty. */
-          const itsKind = r.kind && r.kind !== same.kind && !aMilestoneOfTheContract(before) ? r.kind : null;
+          const itsKind = r.kind && r.kind !== same.kind && !readElsewhere && !aMilestoneOfTheContract(before) ? r.kind : null;
           /*
            * AN ITEM'S DUE DATE AND ITS WORDS COME FROM THE SAME LINE (20-day run, retest 17, D-08-R17-04). "Map is due on Tuesday 26 January"
            * stood over Zawadi's "done by next Wednesday": the day came from Otieno's line and the words from hers. A line becomes the item's
