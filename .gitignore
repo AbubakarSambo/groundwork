@@ -142,6 +142,8 @@ api/journey/anchor/*
 api/journey/all-24/*
 !api/journey/all-24/run.ts
 !api/journey/all-24/scenarios.ts
+!api/journey/all-24/judge.ts
+!api/journey/all-24/judge-controls.ts
 !api/journey/all-24/refresh.ts
 !api/journey/the-suite/
 api/journey/the-suite/*
