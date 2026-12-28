@@ -117,8 +117,9 @@ export function yourOwnCheckIns<G extends { viewerIsInitiator?: boolean; partici
     .map((g) => ({ ...g, runsIt: !!g.viewerIsInitiator }))
 }
 
-/** What you are here, under the organisation's name: an admin is "Admin"; somebody who only runs check-ins is told so; anybody else their role. */
-export function whatYouAreHere(role: string | null | undefined, checkIns: readonly { runsIt?: boolean | null }[] | null | undefined): string {
+/** What you are here, under the organisation's name and on People: the owner is "Owner"; an admin is "Admin"; somebody who only runs check-ins is told so; anybody else their role. */
+export function whatYouAreHere(role: string | null | undefined, checkIns: readonly { runsIt?: boolean | null }[] | null | undefined, owner = false): string {
+  if (owner) return 'Owner'
   return ((role ?? '').toUpperCase() !== 'ADMIN' && theCheckInsTheyOnlyRun(checkIns)) || roleWord(role)
 }
 
