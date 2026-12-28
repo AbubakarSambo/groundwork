@@ -8,7 +8,7 @@ import { whatWasDone } from '../assistant/what-was-done';
 import { yourTurnIn } from './what-needs-you';
 import { theQuietHoursNow } from '../../common/the-clock';
 import { whoARoundWaitsFor } from './who-a-round-waits-for';
-import { composeWhatParticipantsAreTold as composeTheTelling } from './the-telling-in-force';
+import { composeWhatParticipantsAreTold as composeTheTelling, whileItIsWritten } from './the-telling-in-force';
 import { thePromisesOf, thePromisesCounted, whatHappenedToThePromises } from './the-promises-counted-once';
 import { whatTheRecordShowsTheLead } from '../patterns/what-the-record-shows-the-lead';
 import { theWeekdaysItMeets, THE_TIME_IT_OPENS } from './the-check-ins-own-schedule';
@@ -723,27 +723,30 @@ export class GroundsService {
   /**
    * WHAT A PARTICIPANT IS TOLD, WRITTEN ONCE FROM THE BRIEF. See what-a-participant-is-told-about-this.
    * The ceiling was 12 seconds, and the telling took 11.3 to 12.3 on gemini-4-neon (10 December), so setup often waited the 12 and kept nothing (R9-8).
-   * Awaited with a ceiling, so a slow model costs a few seconds at setup and never a hang; a failure or
+   * The set-up save does not wait for it (D25-7): an invitation that needs it waits for this one write. A failure or
    * an empty rewrite leaves the column null and the read falls back to the filtered brief.
    */
   async tellParticipantsAboutThis(groundId: string, brief: string | null | undefined, scenario?: string | null): Promise<void> {
-    /* The anchor lead's conversation is hers alone, so nothing is written from it for the team to read (decision 96, item 8). */
-    /* At create the row has no mark yet, so the situation says it; on a later edit of the brief the row's own mark does. */
-    const marked = scenario === GroundScenario.HELP_TEAM_UNDERSTAND
-      || (await Promise.resolve((this.prisma.ground as any)?.findUnique?.({ where: { id: groundId }, select: { startedFrom: true } })).catch(() => null))?.startedFrom === 'anchor';
-    if (marked) {
-      this.logger.log(`Ground ${groundId}: the anchor's team is told nothing from the lead's own conversation.`);
-      return;
-    }
-    try {
-      const told = await this.composeWhatParticipantsAreTold(groundId, brief);
-      await this.prisma.ground.update({ where: { id: groundId }, data: { toldToParticipants: told } as any });
-      this.logger.log(`Ground ${groundId}: what participants are told ${told ? 'written' : 'left to the filtered brief'}.`);
-      if (told) return;
-    } catch (err: any) {
-      this.logger.warn(`Ground ${groundId}: what participants are told could not be written: ${err?.message}`);
-    }
-    if (withoutTheSetupAnswers(brief)) void this.tellThemOnASecondTry(groundId, brief);
+    /* Said to be under way while it is written, so an invitation read meanwhile waits for it (theTellingInForce; D25-7). */
+    return whileItIsWritten(groundId, (async () => {
+      /* The anchor lead's conversation is hers alone, so nothing is written from it for the team to read (decision 96, item 8). */
+      /* At create the row has no mark yet, so the situation says it; on a later edit of the brief the row's own mark does. */
+      const marked = scenario === GroundScenario.HELP_TEAM_UNDERSTAND
+        || (await Promise.resolve((this.prisma.ground as any)?.findUnique?.({ where: { id: groundId }, select: { startedFrom: true } })).catch(() => null))?.startedFrom === 'anchor';
+      if (marked) {
+        this.logger.log(`Ground ${groundId}: the anchor's team is told nothing from the lead's own conversation.`);
+        return;
+      }
+      try {
+        const told = await this.composeWhatParticipantsAreTold(groundId, brief);
+        await this.prisma.ground.update({ where: { id: groundId }, data: { toldToParticipants: told } as any });
+        this.logger.log(`Ground ${groundId}: what participants are told ${told ? 'written' : 'left to the filtered brief'}.`);
+        if (told) return;
+      } catch (err: any) {
+        this.logger.warn(`Ground ${groundId}: what participants are told could not be written: ${err?.message}`);
+      }
+      if (withoutTheSetupAnswers(brief)) void this.tellThemOnASecondTry(groundId, brief);
+    })());
   }
 
   /**
@@ -899,7 +902,8 @@ export class GroundsService {
 
       return ground;
     });
-    await this.tellParticipantsAboutThis(ground.id, dto.brief, (dto as { scenario?: string }).scenario);
+    /* Written beside the rest of the save, never waited for here: an invitation that needs it waits for this one write (D25-7). */
+    void this.tellParticipantsAboutThis(ground.id, dto.brief, (dto as { scenario?: string }).scenario);
     /* THE KIND OF WORK ON EVERY SAVE PATH (Halden round 3, group 6; M9): a check-in saved with no kind is read for one from its own words, by the
        same one reading createForLead runs. Not awaited: the check-in is made either way. */
     if (!kindOfWork) void this.readTheKindOfWork(ground.id);
@@ -6356,7 +6360,7 @@ export class GroundsService {
     );
   }
 
-  async addParticipant(groundId: string, organizationId: string, initiatorId: string, dto: AddParticipantDto) {
+  async addParticipant(groundId: string, organizationId: string, initiatorId: string, dto: AddParticipantDto, opts: { mailAfterTheAnswer?: boolean } = {}) {
     /* A colleague picked by id (U.4): their address is looked up here, never sent to the page. */
     /**
      * THEIR REAL NAME, CARRIED FORWARD WITH THE ADDRESS (U.8 re-review).
@@ -6779,6 +6783,9 @@ export class GroundsService {
      */
     /* `waitingForASeat` holds the mail for the same reason `theMailWaits` does, and the row says
        so the same way: `invitedAt` stays null, so nothing believes they have been written to. */
+    /* The mail and its stamp. The set-up save answers once the people are on it and sends their mail right after (D25-7), so a person
+       never waits on the line it tells them; every other caller waits for it, as before. */
+    const sendIt = async () => {
     if (!theMailWaits && !heldForApproval && !heldForTheirAddress && waitingForASeat.room) {
     try {
       /* Signed by the lead who runs it, whoever added them, by the one sender (sendTheInvitation). */
@@ -6833,6 +6840,9 @@ export class GroundsService {
        */
       data: { notifiedAt: theMailWaits || heldForApproval || heldForTheirAddress || !waitingForASeat.room || emailFailed ? null : new Date() },
     });
+    };
+    if (opts.mailAfterTheAnswer) void sendIt().catch((err: any) => this.logger.error(`The invitation to ${dto.email.toLowerCase()} on ${groundId} did not finish: ${err?.message ?? err}`));
+    else await sendIt();
 
     this.usage.emit(UsageEventType.PARTICIPANT_INVITED, { organizationId, groundId, participantId: participant.id }).catch(() => undefined);
 

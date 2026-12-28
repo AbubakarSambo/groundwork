@@ -2729,7 +2729,9 @@ from finishing at all.`;
              own page does. Without it the invitation went the moment the link was opened. */
           ...(dto.checkInBy ? { startsAt: dto.checkInBy } : {}),
           ...(dto.inviteLater ? { heldUntilSent: true } : {}),
-        });
+          /* Their number is kept by the one writer before their invitation goes, so its WhatsApp half reaches them (D25-7). */
+          ...(c.phone?.trim() ? { phone: c.phone.trim() } : {}),
+        }, { mailAfterTheAnswer: true });
         /*
          * WHETHER THE MAIL ACTUALLY WENT, WHICH THIS THREW AWAY.
          *
@@ -2753,15 +2755,10 @@ from finishing at all.`;
          * another browser or with Google never kept it. The one writer for a lead's number keeps it here, where they are put on the
          * check-in; the lead who is saving runs it, which is the writer's own rule. A number that does not keep leaves them on it.
          */
-        const participantId = (result as { id?: string })?.id;
-        if (c.phone?.trim() && participantId) {
-          try {
-            await this.grounds.addTheirWhatsAppNumber({ groundId: ground.id, participantId, organizationId, userId: initiatorId, role: '', phone: c.phone });
-          } catch (err: any) {
-            this.logger.warn(`entry commit: the number given for ${c.email} was not kept: ${err?.message}`);
-            const why = typeof err?.message === 'string' && err.message ? ` ${err.message}` : '';
-            numbersNotKept.push({ email: c.email, because: `The phone number for ${c.displayName?.trim() || c.email} did not save, but they are on the check-in.${why}` });
-          }
+        const phoneNotKept = (result as { phoneNotKept?: string })?.phoneNotKept;
+        if (phoneNotKept) {
+          this.logger.warn(`entry commit: the number given for ${c.email} was not kept: ${phoneNotKept}`);
+          numbersNotKept.push({ email: c.email, because: `The phone number for ${c.displayName?.trim() || c.email} did not save, but they are on the check-in. ${phoneNotKept}` });
         }
       } catch (err: any) {
         this.logger.error(`entry commit: failed to invite ${c.email}: ${err.message}`);
