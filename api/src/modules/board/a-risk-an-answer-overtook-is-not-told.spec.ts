@@ -116,7 +116,7 @@ describe('the same-day message', () => {
   const NOON = new Date('2027-11-08T10:15:00Z');
   const send = async (o: Parameters<typeof theCheckIn>[0]) => {
     const sent: string[] = [];
-    await tellTheLeadsTheSameDay({ prisma: theCheckIn(o).prisma, frontendUrl: 'http://x', whatsapp: { isEnabled: async () => false, sendFor: async () => ({ sent: false }) }, email: { sendTheMessageByEmail: async (_e, _s, text) => { sent.push(text); return 'sent'; } } } as any, NOON);
+    await tellTheLeadsTheSameDay({ prisma: theCheckIn(o).prisma, frontendUrl: 'http://x', whatsapp: { isEnabled: async () => false, sendFor: async () => ({ sent: false }) }, email: { sendTheMessageByEmail: async (_e: any, _s: any, text: any) => { sent.push(text); return 'sent'; } } } as any, NOON);
     return sent.join('\n');
   };
   it('says the design report before it is answered, and only the pilot once it is', async () => {
