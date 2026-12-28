@@ -54,22 +54,28 @@ describe('the numbered list a reply points at', () => {
         findUnique: async ({ where }: any) => rows.get(where.key) ?? null,
         create: async ({ data }: any) => { rows.set(data.key, data); return data; },
         update: async ({ where, data }: any) => { rows.set(where.key, { ...rows.get(where.key), ...data }); return data; },
+        findMany: async ({ where, take }: any) => [...rows.entries()].filter(([k]) => k.startsWith(where.key.startsWith) && (where.key.lte ? k <= where.key.lte : k < where.key.lt))
+          .sort(([a], [b]) => b.localeCompare(a)).slice(0, take ?? Infinity).map(([key, r]) => ({ ...r, key })),
       },
     };
   };
 
-  it('is the latest morning she was sent, today or the day before, in the order it numbered them', async () => {
+  it('is the latest morning she was sent, today or the last one that went, in the order it numbered them', async () => {
     const prisma = store();
     /* Kept as {n, ref} since 24 December (one-source plan, step 4, part 3); a number with no record of its own keeps its words. */
     const numbered = [aNumberedThing(1, 'g-assembly', 'risk-customs', 'The Customs bill comments are due on 19 January.'), aNumberedThing(2, 'g-federal', null, 'The packaging machinery reply was due on 5 January.')];
     await rememberWhatTheMorningSaid(prisma, theDirectMorningsKey('u-fatima', '2027-01-07'), ['a', 'b'], numbered);
-    expect(await theNumberedThingsSheWasSent(prisma, (d) => theDirectMorningsKey('u-fatima', d), '2027-01-08')).toEqual({
+    expect(await theNumberedThingsSheWasSent(prisma, 'u-fatima', '2027-01-08')).toEqual({
       day: '2027-01-07',
       /* Changed 24 December 2026 (recording 9, F4.E4): a risk's number keeps that it is the risk on its item.
          Changed 25 December 2026 (recording 10, F4): and the words she read, so the number is always the one she read. */
       numbered: [{ n: 1, groundId: 'g-assembly', item: 'customs', risk: true, words: 'The Customs bill comments are due on 19 January.' }, { n: 2, groundId: 'g-federal', words: 'The packaging machinery reply was due on 5 January.' }],
       sentAt: expect.any(String),
     });
-    expect(await theNumberedThingsSheWasSent(prisma, (d) => theDirectMorningsKey('u-somebody-else', d), '2027-01-08')).toBeNull();
+    expect(await theNumberedThingsSheWasSent(prisma, 'u-somebody-else', '2027-01-08')).toBeNull();
+    /* Monday reads Friday's list, the last morning that went (the recording); the weekend sent nothing. Changed: it read only today and the
+       calendar day before. */
+    await rememberWhatTheMorningSaid(prisma, theDirectMorningsKey('u-fatima', '2027-01-08'), ['c'], [aNumberedThing(1, 'g-federal', null, 'The IDEC letter is due today.')]);
+    expect((await theNumberedThingsSheWasSent(prisma, 'u-fatima', '2027-01-11'))?.day).toBe('2027-01-08');
   });
 });

@@ -20,8 +20,8 @@ import { aDayInWords, theDayOf, NOT_HEARD_DAYS, withNothingOfWhatItDoesNotHold, 
  * reading, with its details under the labels below, as said.
  */
 
-import { STAGE_DONE, STAGE_WAITING, theStepSaid } from './an-offices-steps';
-export { STAGE_DONE, STAGE_WAITING, STAGE_IN_PROGRESS, THE_STEPS_A_DOCUMENT_SHOWS } from './an-offices-steps';
+import { STAGE_DONE, STAGE_WAITING, theStepSaid, theItemsCounted } from './an-offices-steps';
+export { STAGE_DONE, STAGE_WAITING, STAGE_IN_PROGRESS, THE_STEPS_A_DOCUMENT_SHOWS, theItemsCounted, type TheItemsCounted } from './an-offices-steps';
 
 /** The details an item keeps, by the labels the reading is given (the-kind-of-work.ts, AN_OFFICES_OPEN_ITEM_PROMPT). */
 export const OFFICE_F = {
@@ -104,6 +104,8 @@ export function buildTheOfficeItemsBoard(input: TheOfficeItemsInput): TheCollect
   /* One reading of each item, which the headline, the counts, what needs you and each row all read: done with proof is done, with proof
      on it from the one owner of proof (the-proof-on-each-item.ts); anything else at Done is on somebody's word. */
   const rows = input.rows.map((r) => { const group = theOfficeGroupOf(r, today); return { r, group, shown: group === 'paid' && r.proof.length > 0 }; });
+  /* The one count of the items on this board (theItemsCounted): its headline says it, and Ask reads it from the board. */
+  const counted = theItemsCounted(input.rows);
   /* The reconciliation's open differences: the closing one needs the lead, each cause is an open item with no day set until it is explained. */
   const differences = (input.differences ?? []) as (ADifferenceKept & { id?: string; ownerParticipantId?: string | null })[];
   const closing = differences.find((d) => d.cause === 'the closing balances') ?? null;
@@ -132,9 +134,10 @@ export function buildTheOfficeItemsBoard(input: TheOfficeItemsInput): TheCollect
     answer = input.stillReadingTheSetUp ? 'The items you gave when you set this up are being put on the board now.' : reader.runsIt ? 'There are no items yet.' : 'You have no items yet.';
   } else {
     const onRecord = `${items(rows.length + causes.length)} ${isAre(rows.length + causes.length)} on record.`;
-    const doneWords = !done.length
+    const [doneN, shownN] = [counted.doneWithProof + counted.doneOnTheirWord, counted.doneWithProof];
+    const doneWords = !doneN
       ? 'None is done yet.'
-      : `${count(done.length)} ${isAre(done.length)} done, and ${!shown.length ? 'nothing shows it yet' : shown.length === done.length ? (done.length === 1 ? 'a document shows it' : 'documents show all of them') : `documents show ${countLower(shown.length)} of them`}.`;
+      : `${count(doneN)} ${isAre(doneN)} done, and ${!shownN ? 'nothing shows it yet' : shownN === doneN ? (doneN === 1 ? 'a document shows it' : 'documents show all of them') : `documents show ${countLower(shownN)} of them`}.`;
     const late = overdue.length + silent.length;
     const weeks = `for ${NOT_HEARD_DAYS / 7} weeks`;
     const lateWords = !late ? 'None is overdue.'
@@ -342,7 +345,7 @@ export function buildTheOfficeItemsBoard(input: TheOfficeItemsInput): TheCollect
   }
 
   return withNothingOfWhatItDoesNotHold({
-    type: OFFICE_ITEMS, billWord: 'item', question, answer, answerFrom, bar, needsYou, stand, every, patterns,
+    type: OFFICE_ITEMS, billWord: 'item', counted, question, answer, answerFrom, bar, needsYou, stand, every, patterns,
     followUp: reader.runsIt ? { heading: 'Follow-up given, and whether it helped', rows: followRows, empty: followRows.length ? null : 'Nobody has followed up yet.' } : null,
     /* About these items only (recording 22: an empty board read a generic "the bank's or a government office's system"). */
     systems: reader.runsIt ? { heading: 'What the systems show', says: 'No other system is connected to these items yet. Connect the system that keeps them, and what it shows will appear here beside what people said.' } : null,

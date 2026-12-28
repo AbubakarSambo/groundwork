@@ -179,7 +179,7 @@ import { whatTheRecordHoldsForBlame, type WhatTheRecordHoldsForBlame } from '../
 import { quotesBuiltAtTheRead, theRecordAQuoteMayComeFrom, theRecordAQuoteMayComeFromByParticipant } from './a-quote-built-at-the-read';
 import { whatTodayReads } from './what-today-reads-from-the-record';
 import { theAccountOf, type TheAccount } from '../account/the-account';
-import { theFactSaid, theFactsFilledIn, theNetworkPictureAsKept, theSentencesKeptIn, theDifferencesHeld, theSentencesGiven, theCheckLogged, theItemsTiedToALine, whatALineIsAboutSaid, theRecordInSentences, thePictureFilledFor, theAccountAndItsFiller, theItemsAsAWriterReadsThem, whatHasEndedSaid, SAY_EACH_FACT_AS_THE_RECORD_DOES, type ASaid } from '../account/the-facts-said';
+import { theFactSaid, theFactsFilledIn, theNetworkPictureAsKept, theSentencesKeptIn, theDifferencesHeld, theSentencesGiven, theCheckLogged, theItemsTiedToALine, whatALineIsAboutSaid, theRecordInSentences, thePictureFilledFor, theAccountAndItsFiller, theItemsAsAWriterReadsThem, whatHasEndedSaid, theRoundsSaid, HOW_THE_ROUNDS_STAND, SAY_EACH_FACT_AS_THE_RECORD_DOES, type ASaid } from '../account/the-facts-said';
 import { type AnAccountsReader } from '../account/the-account-for-this-reader';
 import { theSameThingForTheLead } from '../board/the-same-thing-read-from-the-record';
 import { everyLineIsReadBeforeItIsKept, AReader, REWRITE_THE_LINES, theLinesToRewrite, THE_LINES_REWRITTEN, theRewritesById } from './every-line-is-read-before-it-is-kept';
@@ -1927,7 +1927,10 @@ Close the report by framing - neutrally, without recommending one - the choice n
        is a re-ask over less than the first draft saw. See a-second-ask-keeps-what-the-first-found. */
     /* The check-in's items and waits as every writer reads them, each with its id and the record's own sentences for its facts. */
     const thePointersIds = `THE CHECK-IN'S ITEMS, each with its id:\n${theItemsAsAWriterReadsThem(theSharedAccount, labelById)}`;
-    const whatItReads = [corpus, grounding, thePointersIds].filter(Boolean).join('\n\n');
+    /* How many questions it asks and who answered each round, from the record's own count (theRoundsSaid), so the report never counts them
+       itself (recording 24, F2.1A: "nobody has answered the five check-in questions" of two questions Ngozi had answered). */
+    const theRounds = theRoundsSaid(theSharedAccount, (pid) => (pid ? labelById.get(pid) ?? null : null), Array.isArray((ground as any).subjectsToCover) ? (ground as any).subjectsToCover.map((x: any) => String(x?.ask ?? '')) : []);
+    const whatItReads = [corpus, grounding, thePointersIds, theRounds.length ? `${HOW_THE_ROUNDS_STAND}\n${theRounds.join('\n')}` : ''].filter(Boolean).join('\n\n');
     /* A WHOLE REPORT IS A LONG READ, LIKE EVERY OTHER WHOLE-DOCUMENT READ (reports-on-request; retest 24, DD2): the first ask and both
        second asks below are written over the whole record, so each gets the long read's room and the workbook's wait. Without it S3-12
        ran out of the background read's 300 seconds three times out of three. */

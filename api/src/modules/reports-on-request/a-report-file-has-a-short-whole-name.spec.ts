@@ -21,6 +21,12 @@ describe('a report file has a short, whole name from its title', () => {
     expect(name.length).toBeLessThanOrEqual(70);
     expect(aReportFileName('Tumaini Water Services Operations Report January 2027 (1 to 31 January')).toBe('Tumaini Water Services Operations Report January 2027');
   });
+  it('the period after the last comma is kept whole, and the topic is what is shortened (recording 24, F4.E6A)', () => {
+    const name = aReportFileName('Quarterly office report on the Federal requests and the National Assembly for Halden, October to December 2026');
+    expect(name.endsWith(', October to December 2026')).toBe(true);
+    expect(name.length).toBeLessThanOrEqual(70);
+    expect(aReportFileName('Quarterly office report for Halden, October to December 2026')).toBe('Quarterly office report for Halden, October to December 2026');
+  });
   it('a title with nothing usable is called Report', () => {
     expect(aReportFileName('')).toBe('Report');
     expect(aReportFileName('(1 to 31 January 2027)')).toBe('Report');

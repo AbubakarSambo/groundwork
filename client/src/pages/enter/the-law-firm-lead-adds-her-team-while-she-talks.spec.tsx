@@ -113,22 +113,18 @@ describe('the law firm lead on the save card', () => {
     expect(screen.queryByText(/This was not saved/)).toBeNull()
   })
 
-  it('a correction she makes is saved with the setup, and the report made before it is not sent', async () => {
+  /* UPDATED (Hafsah, 28 December 2026: the setup ends at its save). The report and its "This isn't right, correct it" box left the
+     setup card: while she is still talking she corrects in the conversation, and once it is saved she corrects on My work, where the
+     report is kept with "Something wrong here? Continue this check-in to correct it" (MyCheckInSessions). The card saves what is shown. */
+  it('the save card offers no correction box of its own, and saves at one press', async () => {
     seedHerSetup()
     open()
     fireEvent.click(await screen.findByRole('button', { name: 'Finish setting up' }))
-    fireEvent.click(await screen.findByText('This isn’t right, correct it'.replace('’', "'")))
-    fireEvent.change(screen.getByPlaceholderText('e.g. The deadline is not May - it is March 1.'), { target: { value: 'Esther is my finance officer in charge of billing.' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Start' }))
-    await waitFor(() => expect(entryApi.chat).toHaveBeenCalled())
-
+    await screen.findByLabelText('Your team, one per line')
+    expect(screen.queryByText("This isn't right, correct it")).toBeNull()
     fireEvent.change(screen.getByLabelText('Your team, one per line'), { target: { value: '' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save this' }))
-    /* Her four are named and the box is empty: one press saves without them and says so (changed in the team-skip hotfix; it used to need a second press). */
     await waitFor(() => expect(entryApi.commit).toHaveBeenCalledTimes(1))
-    const payload = vi.mocked(entryApi.commit).mock.calls[0][0] as any
-    expect(payload.history.map((t: any) => t.content).join(' ')).toContain('Esther is my finance officer in charge of billing.')
-    expect(payload.reportSummary).toBeUndefined()
   })
 })
 

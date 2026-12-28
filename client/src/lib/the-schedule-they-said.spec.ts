@@ -6,20 +6,15 @@ import { theScheduleTheySaid } from './the-schedule-they-said'
 const TODAY = new Date(2026, 9, 13)
 
 describe('the schedule the lead said, in her own words', () => {
-  it('reads weekdays only and the last day from the walked sentence', () => {
+  /* Changed 28 December 2026 (recording 24, F5): the days are read by the setup reading on the server, the reading the save uses, not by
+     a pattern here. This page's pattern and the server's reading disagreed, and the panel said "Every week" for a check-in saved as every
+     weekday. So the walked sentence gives only its end here. */
+  it('reads the last day from the walked sentence, and leaves the days to the setup reading', () => {
     expect(theScheduleTheySaid(['Esther and Kwesi. Daily, weekdays only, until 30 December. Call it Sales team, Q4.'], TODAY))
-      .toEqual({ workingDays: [1, 2, 3, 4, 5], endsOn: '2026-12-30' })
-  })
-
-  it('reads the other ways people say no weekends', () => {
-    for (const said of ['No weekends please', 'Monday to Friday', 'skip weekends', 'only on weekdays']) {
-      expect({ said, days: theScheduleTheySaid([said], TODAY).workingDays }).toEqual({ said, days: [1, 2, 3, 4, 5] })
+      .toEqual({ endsOn: '2026-12-30' })
+    for (const said of ['No weekends please', 'Monday to Friday', 'Every day, the team works Saturdays as well.']) {
+      expect((theScheduleTheySaid([said], TODAY) as any).workingDays).toBeUndefined()
     }
-  })
-
-  it('takes nothing about the days when nobody said, or when they said weekends too', () => {
-    expect(theScheduleTheySaid(['Every day, the team works Saturdays as well.'], TODAY).workingDays).toBeUndefined()
-    expect(theScheduleTheySaid(['Weekdays and weekends'], TODAY).workingDays).toBeUndefined()
   })
 
   it('reads an end said either way round, and a date already past is next year', () => {

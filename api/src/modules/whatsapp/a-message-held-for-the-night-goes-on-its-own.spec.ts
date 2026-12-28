@@ -2,11 +2,11 @@ import { WhatsAppService } from './whatsapp.service';
 import { HeldForTheNightCron } from './held-for-the-night.cron';
 
 /**
- * WHAT WAS HELD FOR THE NIGHT GOES WITH THE MORNING'S FIRST MESSAGE (recording 18, F4.E4 and F4.E1; for Hafsah to confirm).
+ * A MESSAGE HELD FOR THE NIGHT GOES ON ITS OWN WHEN THE NIGHT ENDS (recording 24, F4.E1; replaces recording 18's joining).
  *
- * Thursday's two "Everyone has checked in" messages to Hajiya Fatima were held overnight and went at six as messages of their own, one
- * second before her morning summary. The first message that goes to her once the morning has come now carries them, written first, and
- * the cron, a pass later, has nothing left to send.
+ * Recording 18 joined what was held onto the morning's first message. In recording 24, Thursday's "Everyone has checked in ... The next one
+ * opens on Friday" was carried that way next to Friday's question, as if the two were one moment. A held message now goes on its own, as
+ * soon as its morning has come, and the morning's own messages go as written.
  */
 const ORG = 'org-halden';
 const FATIMA = '+2347000000311';
@@ -49,23 +49,23 @@ function aWorld() {
 
 afterEach(() => jest.useRealTimers());
 
-describe("what was held for the night goes with the morning's first message", () => {
-  it("Hajiya Fatima's morning summary carries Thursday's two close messages, first, as one message", async () => {
+describe('a message held for the night goes on its own when the night ends', () => {
+  it("at seven, each of Thursday's two close messages goes to Hajiya Fatima as its own message", async () => {
     jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] }).setSystemTime(MORNING);
     const w = aWorld();
-    expect(await w.cron.sendWhatIsDue(new Date())).toBe(0);
-    await w.wa.sendFor(ORG, FATIMA, 'Good morning Fatima. Here is today\'s summary of your check-ins.', { kind: 'lead-summary' });
-    expect(w.posted).toHaveLength(1);
-    expect(w.posted[0].text.body).toBe(`${CLOSED_NA}\n\n${CLOSED_FED}\n\nGood morning Fatima. Here is today's summary of your check-ins.`);
-    jest.setSystemTime(new Date(MORNING.getTime() + 15 * 60 * 1000));
-    expect(await w.cron.sendWhatIsDue(new Date())).toBe(0);
-    expect(w.posted).toHaveLength(1);
+    expect(await w.cron.sendWhatIsDue(new Date())).toBe(2);
+    expect(w.posted.map((p) => p.text.body)).toEqual([CLOSED_NA, CLOSED_FED]);
+    /* Tried once: the next pass sends nothing more. */
+    expect(await w.cron.sendWhatIsDue(new Date(MORNING.getTime() + 15 * 60 * 1000))).toBe(0);
   });
 
-  it('with no message going to her that morning, they go a pass later, as one message', async () => {
-    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] }).setSystemTime(new Date(MORNING.getTime() + 15 * 60 * 1000));
+  it('a morning message that goes before the sweep goes as written, with nothing joined to it, and the held ones still go alone', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] }).setSystemTime(MORNING);
     const w = aWorld();
+    const summary = "Good morning Fatima. Here is today's summary of your check-ins.";
+    await w.wa.sendFor(ORG, FATIMA, summary, { kind: 'lead-summary' });
+    expect(w.posted.map((p) => p.text.body)).toEqual([summary]);
     await w.cron.sendWhatIsDue(new Date());
-    expect(w.posted.map((p) => p.text.body)).toEqual([`${CLOSED_NA}\n\n${CLOSED_FED}`]);
+    expect(w.posted.map((p) => p.text.body)).toEqual([summary, CLOSED_NA, CLOSED_FED]);
   });
 });

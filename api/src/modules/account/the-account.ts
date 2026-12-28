@@ -195,9 +195,10 @@ const by = (t: Date | string | null | undefined, day: Date) => !!t && new Date(t
  * The account of one check-in, built now from the owners. With `asOf`, as things stood that day (one-source plan, step 3): what was said,
  * kept, filed, waited for and promised by then, at the stage it stood at then, and with every correction made since applied, so a corrected
  * fact is never said again, even of the past. A line a correction rewrote is dated by the check-in it was said in, and a line or a file
- * taken back since is gone from every day.
+ * taken back since is gone from every day. With `dueSaidAsOf`, each due day is said against that day (whether it has passed), while what is
+ * included is still as of `asOf`: a report on October to December reads everything on record, and says a reply due on 5 January as still to come.
  */
-export async function theAccountOf(prisma: any, groundId: string, now: Date = new Date(), opts: { asOf?: Date | null } = {}): Promise<TheAccount> {
+export async function theAccountOf(prisma: any, groundId: string, now: Date = new Date(), opts: { asOf?: Date | null; dueSaidAsOf?: Date | null } = {}): Promise<TheAccount> {
   const day = opts.asOf ?? now;
   const ground: any = await Promise.resolve(prisma?.ground?.findUnique?.({
     where: { id: groundId },
@@ -317,7 +318,7 @@ export async function theAccountOf(prisma: any, groundId: string, now: Date = ne
       stage: i.stage ?? null, standsSaid: whereItStandsInWords(i.stage, lastSaidOn), lastSaidOn, isDone: i.stage === STAGE_DONE, stood: withHistory[n].stages,
       known: shown.length ? 'shown by a file' : lead.details.length || lead.due || lead.owner ? 'settled by the lead' : 'their word',
       claimedBy: theClaimOn(i.fields)?.participantId ?? null,
-      due, dueSaid: theDueSentence(withHistory[n].name, due, day),
+      due, dueSaid: theDueSentence(withHistory[n].name, due, opts.dueSaidAsOf ?? day),
       details: theDetailsWithTheirSources(i.fields, takenBack),
       waits: waits.filter((w) => w.workItemId === String(i.id)),
       /* A file its sender took back is on no item: it shows nothing, to any reader (fix round 26, K: D-12-R24-06, the bank letters Mercy took

@@ -150,9 +150,10 @@ export type DigestFacts = {
   /**
    * THEIR OWN PART OF IT, FOR SOMEBODY WHO IS ASKED IN IT (channels month, run 13, R13-7). Faith and Zawadi read only "3 of 4 people checked in"
    * and a link, and Zawadi, the one who had not checked in, was never told so. Whether they answered this one, from the one count, and their
-   * own next check-in, from its row: open now, or the day it opens. Absent for the person who runs it, whose message is what it found.
+   * own next check-in, from its row: open now, or when it opens. Absent for the person who runs it, whose message is what it found.
+   * `when` is said from the moment the message goes, not the moment it was written (recording 24, F4.E1): "today at 8:00 am" or "on Friday 8 January".
    */
-  yours?: { answered: boolean; next: { number: number; openNow: boolean; day: string | null } | null };
+  yours?: { answered: boolean; next: { number: number; openNow: boolean; when: string | null } | null };
   permalink: string;
 };
 
@@ -160,10 +161,10 @@ export type DigestFacts = {
 export function theirOwnPart(y: NonNullable<DigestFacts['yours']>): string[] {
   const next = y.next;
   if (y.answered) {
-    return ['Your answer is in.' + (!next ? '' : next.openNow ? ` Check-in ${next.number} is open now.` : next.day ? ` The next one opens on ${next.day}.` : '')];
+    return ['Your answer is in.' + (!next ? '' : next.openNow ? ` Check-in ${next.number} is open now.` : next.when ? ` The next one opens ${next.when}.` : '')];
   }
   if (next?.openNow) return [`You did not check in for this one. Check-in ${next.number} is open now, so you can still send your update, and it will count.`];
-  return [`You did not check in for this one. You can still send me your update, and it will count.${next?.day ? ` The next one opens on ${next.day}.` : ''}`];
+  return [`You did not check in for this one. You can still send me your update, and it will count.${next?.when ? ` The next one opens ${next.when}.` : ''}`];
 }
 
 export function digestSubject(f: DigestFacts): string {

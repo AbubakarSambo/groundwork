@@ -14,6 +14,10 @@ function aStore() {
       findUnique: jest.fn(async ({ where }: any) => (rows.has(where.key) ? { key: where.key, value: rows.get(where.key) } : null)),
       create: jest.fn(async ({ data }: any) => { if (rows.has(data.key)) throw new Error('exists'); rows.set(data.key, data.value); return data; }),
       update: jest.fn(async ({ where, data }: any) => { rows.set(where.key, data.value); return data; }),
+      findMany: jest.fn(async ({ where, orderBy, take }: any) => [...rows.entries()]
+        .filter(([k]) => k.startsWith(where.key.startsWith) && k < where.key.lt)
+        .sort(([a], [b]) => (orderBy?.key === 'desc' ? b.localeCompare(a) : a.localeCompare(b)))
+        .slice(0, take ?? Infinity).map(([key, value]) => ({ key, value }))),
     },
   };
 }

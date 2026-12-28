@@ -43,12 +43,12 @@ import { nothingIdentifyingIn, whoMustNotBeNamed } from '../reports/what-the-res
 import { notTheWordParty } from '../reports/not-the-word-party';
 import { theDocumentsTheyMayOpen } from '../assistant/a-question-is-answered-from-the-documents';
 import { whatWasPassedToYou, whatYouSentThatNoCheckInHeld, type AMessageThatCameIn } from '../assistant/what-somebody-in-no-check-in-sends';
-import { aMaterialLabel, inThePeriod, mayBeAboutThePeriod, theDayTheWorkIsReadAsOf, type APeriod, type ASource, type TheChannel } from './the-report-on-request';
+import { aMaterialLabel, inThePeriod, mayBeAboutThePeriod, theDayDueDaysAreSaidAgainst, type APeriod, type ASource, type TheChannel } from './the-report-on-request';
 import { theFactsOnRecord, aFactAsALine, type AFact } from '../conversation/the-facts-on-record';
 import { aDaySaidInFull } from '../board/a-day-said-in-full';
 import { theAccountOf } from '../account/the-account';
 import { theAccountForThisReader } from '../account/the-account-for-this-reader';
-import { theItemSaid, whatHasEndedSaid, theItemsLineForAFact, whatALineIsAboutSaid } from '../account/the-facts-said';
+import { theItemSaid, whatHasEndedSaid, theItemsLineForAFact, whatALineIsAboutSaid, theRoundsSaid, HOW_THE_ROUNDS_STAND } from '../account/the-facts-said';
 import { StockService } from '../suites/the-stock.service';
 import { theMoneyAhead, type ABoardToRead } from './the-money-ahead';
 import { theQuietHoursNow } from '../../common/the-clock';
@@ -73,9 +73,6 @@ export const THE_WORK_ON_RECORD = 'This is Groundwork\'s own list of the work, k
 
 export async function theSourcesThisReaderMayUse(prisma: any, grounds: any, reader: TheReader, a: { requestId: string | null; channel: TheChannel; period?: APeriod | null; waitForTheStock?: number; board?: ABoardToRead | null }): Promise<ASource[]> {
   const period = a.period ?? null;
-  /* The day the organisation's record began, the one the report's top line says (theRecordStartsSaid). */
-  const org: any = period ? await Promise.resolve(prisma.organization?.findUnique?.({ where: { id: reader.organizationId }, select: { createdAt: true } })).catch(() => null) : null;
-  const recordStarts = org?.createdAt ? new Date(org.createdAt) : null;
   const out: ASource[] = [];
   let mayRead = await checkInsTheyMayRead(prisma, reader);
   /*
@@ -102,7 +99,7 @@ export async function theSourcesThisReaderMayUse(prisma: any, grounds: any, read
     const ground: any = await prisma.ground.findUnique({
       where: { id: g.id },
       select: {
-        label: true, scenario: true, peersVisibleToEachOther: true,
+        label: true, scenario: true, peersVisibleToEachOther: true, subjectsToCover: true,
         /* Everybody ever on it, so the report's letters are the ones it was written with (everybodyTheLettersBelongTo). Its lines are read
            from everybody still in it (stillInIt, below), as the check-in's own report reads them. */
         participants: everybodyTheLettersBelongTo({ user: { select: { firstName: true, lastName: true, email: true } } }),
@@ -171,12 +168,16 @@ export async function theSourcesThisReaderMayUse(prisma: any, grounds: any, read
      * its stage, value, dates and proof; the report read only the lines, and said no watchlist was on file while Ngozi's three bills were on
      * the board. Whoever runs it reads every item, somebody in it their own (board/the-work-on-record.ts).
      */
-    /* Each item as the check-in's account says it, as it stood at the end of the period and never after today, cut for this reader, its files
-       inside it (one-source plan, step 4; the 21 December demo run, F3.7). */
+    /* Each item as the check-in's account says it, everything on record by today, each due day said against the end of the period, cut for
+       this reader, its files inside it (one-source plan, step 4; the 21 December demo run, F3.7; recording 24, F2.1A and F2.8). A reader who
+       does not run it and is not in it reads the cut an admin outside it reads: its rounds and who answered, and nobody's words. */
     const runsIt = g.initiatorId === reader.userId;
-    const asOf = theDayTheWorkIsReadAsOf(period, recordStarts);
-    const account = runsIt || (level === 'own' && me) || byDuty ? theAccountForThisReader(await theAccountOf(prisma, g.id, new Date(), asOf ? { asOf } : {}), byDuty ? { participantId: null, runsIt: false, outside: true, byDuty } : { participantId: me?.id ?? null, runsIt, onlyTheirOwn: !runsIt }) : null;
+    const whole = await theAccountOf(prisma, g.id, new Date(), { dueSaidAsOf: theDayDueDaysAreSaidAgainst(period) });
+    const inIt = runsIt || (level === 'own' && !!me);
+    const account = inIt || byDuty ? theAccountForThisReader(whole, byDuty ? { participantId: null, runsIt: false, outside: true, byDuty } : { participantId: me?.id ?? null, runsIt, onlyTheirOwn: !runsIt }) : null;
     const nameOf = (pid: string | null | undefined): string | null => { if (pid && pid === me?.id) return 'you'; if (byDuty && !namedToDuty) return null; const p = stillInIt.find((x: any) => x.id === pid); return p ? [p.user?.firstName, p.user?.lastName].filter(Boolean).join(' ') || p.nameGiven || null : null; };
+    const rounds = theRoundsSaid(account ?? theAccountForThisReader(whole, { participantId: null, runsIt: false, outside: true }), account ? nameOf : null,
+      inIt && Array.isArray(ground.subjectsToCover) ? ground.subjectsToCover.map((x: any) => String(x?.ask ?? '')) : []);
     /* A line the record ties to an item is the evidence behind that item, never a second reading of it (recording 15, F2.8: Tunde's "Done."
        was given with the assessment's own reading, "the reply has come in", and the report said he gave no outcome while the account said done
        on his word). Their words, then the item as the account says it now; the assessment's reading beside them is left out. */
@@ -189,15 +190,19 @@ export async function theSourcesThisReaderMayUse(prisma: any, grounds: any, read
     const work = (account?.items ?? []).map((i) => `- ${theItemSaid(i, account!, nameOf).join(' ')}`).map(asTheSourceNamesIt);
     /* And what has ended, from the account, beside the lines that said it was owed (fix round 26, K: D-17-R26-01). */
     const ended = account ? whatHasEndedSaid(account, nameOf) : '';
-    const text = [said.length ? `${HOW_A_LINE_STANDS}\n${said.join('\n')}` : picture, work.length ? `${THE_WORK_ON_RECORD}\n${work.join('\n')}` : '', ended].filter(Boolean).join('\n');
+    const text = [rounds.length ? `${HOW_THE_ROUNDS_STAND}\n${rounds.join('\n')}` : '', said.length ? `${HOW_A_LINE_STANDS}\n${said.join('\n')}` : picture, work.length ? `${THE_WORK_ON_RECORD}\n${work.join('\n')}` : '', ended].filter(Boolean).join('\n');
     if (text.trim()) out.push({ id: `checkin:${g.id}`, kind: 'check_in', name, label: `the check-in "${name}"`, text });
     if (level === 'lead' || level === 'own') {
       const lines: any[] = (await prisma.groundContextItem.findMany({
         where: { groundId: g.id, closedAt: null, audience: 'EVERYONE', kind: { in: level === 'lead' ? FOR_THE_LEAD : FOR_A_PERSON_IN_IT } },
-        select: { text: true, createdAt: true }, orderBy: { createdAt: 'asc' }, take: 40,
+        select: { text: true, createdAt: true, authorUserId: true }, orderBy: { createdAt: 'asc' }, take: 40,
       }).catch(() => [])) ?? [];
-      const said = lines.filter((l) => mayBeAboutThePeriod(period, l.createdAt)).map((l) => String(l.text ?? '').trim()).filter(Boolean);
-      if (said.length) out.push({ id: `refs:${g.id}`, kind: 'references', name, label: `Files for "${name}"`, text: said.map((s) => `- ${s}`).join('\n') });
+      /* Each with who wrote it and when (recording 24: the plan Patience gave when she set the check-in up was read as Ngozi's own). */
+      const authors: any[] = (await Promise.resolve(prisma.user?.findMany?.({ where: { id: { in: [...new Set(lines.map((l) => l.authorUserId).filter(Boolean))] } }, select: { id: true, firstName: true, lastName: true } })).catch(() => [])) ?? [];
+      const wroteIt = (l: any) => (l.authorUserId === reader.userId ? 'You' : [authors.find((u) => u.id === l.authorUserId)?.firstName, authors.find((u) => u.id === l.authorUserId)?.lastName].filter(Boolean).join(' ') || null);
+      const said = lines.filter((l) => mayBeAboutThePeriod(period, l.createdAt) && String(l.text ?? '').trim())
+        .map((l) => `- ${String(l.text).trim().replace(/([^.!?])$/, '$1.')} ${wroteIt(l) ? `${wroteIt(l)} wrote this down` : 'This was written down'} on ${aDaySaidInFull(new Date(l.createdAt))}.`);
+      if (said.length) out.push({ id: `refs:${g.id}`, kind: 'references', name, label: `What was written down about "${name}", with who wrote each line and when`, text: said.join('\n') });
       /* What the documents do not agree on, from the Difference rows, as this reader may read them (group 10, round 3b). */
       const differences = await theDifferencesThisReaderMayRead(prisma, g.id, { userId: reader.userId, level }).catch(() => '');
       if (differences) out.push({ id: `recon:${g.id}`, kind: 'references', name, label: `What the documents in "${name}" do not agree on`, text: differences });

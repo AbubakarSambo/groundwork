@@ -18,8 +18,20 @@ const asSaid = (t: string) => String(t ?? '').toLowerCase().replace(/\s+/g, ' ')
 /** The day's key for the direct morning, once a lead and a day. */
 export const theDirectMorningsKey = (userId: string, day: string) => `direct-morning.${userId}.${day}`;
 
-/** The day before a YYYY-MM-DD day. */
-export const theDayBefore = (day: string): string => new Date(new Date(`${day}T12:00:00Z`).getTime() - 86_400_000).toISOString().slice(0, 10);
+/**
+ * THE LAST MORNING THAT WENT, from its own record of that day: the newest one up to today (or before it), not the calendar day before (the
+ * recording: Monday's morning was read against Sunday, when nothing goes, so Friday's three things went again). Only a morning that
+ * went keeps what it said (rememberWhatTheMorningSaid); a weighed day keeps nothing.
+ */
+async function theLastMorningThatWent(prisma: any, userId: string, today: string, todayToo: boolean): Promise<{ day: string; value: any } | null> {
+  const prefix = KEY(theDirectMorningsKey(userId, ''));
+  const upTo = KEY(theDirectMorningsKey(userId, today));
+  const rows: any[] = (await Promise.resolve(prisma?.platformSetting?.findMany?.({
+    where: { key: { startsWith: prefix, ...(todayToo ? { lte: upTo } : { lt: upTo }) } }, orderBy: { key: 'desc' }, take: 30,
+  })).catch(() => [])) ?? [];
+  const row = rows.find((r) => Array.isArray(r?.value?.said));
+  return row ? { day: String(row.key).slice(prefix.length), value: row.value } : null;
+}
 
 /** One thing a morning may tell. */
 export interface AThingToTell {
@@ -126,21 +138,16 @@ export function stillOpenFromBefore(lines: readonly { text: string; short?: stri
 }
 
 /**
- * THE NUMBERED THINGS HER LATEST MORNING SENT HER, today's or else the day before's, from the morning's own record: the one list a reply
- * like "tell me more about number 2" points at, and when it was sent. A list kept before numbers kept their record is read as its words.
- * Null when no morning she was sent numbered anything.
+ * THE NUMBERED THINGS HER LATEST MORNING SENT HER, today's or the last one that went before it (Friday's, on a Monday), from the morning's
+ * own record: the one list a reply like "tell me more about number 2" points at, and when it was sent. A list kept before numbers kept their
+ * record is read as its words. Null when her latest morning numbered nothing.
  */
-export async function theNumberedThingsSheWasSent(prisma: any, keyOfTheDay: (day: string) => string, today: string): Promise<{ day: string; numbered: ANumberedThing[]; sentAt: string | null } | null> {
-  for (const day of [today, theDayBefore(today)]) {
-    const row = await Promise.resolve(prisma?.platformSetting?.findUnique?.({ where: { key: KEY(keyOfTheDay(day)) } })).catch(() => null);
-    const v = (row as any)?.value;
-    const kept = v?.numbered;
-    if (Array.isArray(kept) && kept.length) {
-      const numbered = kept.map((x: any, i: number): ANumberedThing => (typeof x === 'string' ? { n: i + 1, groundId: '', words: x } : x));
-      return { day, numbered, sentAt: typeof v?.sentAt === 'string' ? v.sentAt : null };
-    }
-  }
-  return null;
+export async function theNumberedThingsSheWasSent(prisma: any, userId: string, today: string): Promise<{ day: string; numbered: ANumberedThing[]; sentAt: string | null } | null> {
+  const last = await theLastMorningThatWent(prisma, userId, today, true);
+  const kept = last?.value?.numbered;
+  if (!last || !Array.isArray(kept) || !kept.length) return null;
+  const numbered = kept.map((x: any, i: number): ANumberedThing => (typeof x === 'string' ? { n: i + 1, groundId: '', words: x } : x));
+  return { day: last.day, numbered, sentAt: typeof last.value?.sentAt === 'string' ? last.value.sentAt : null };
 }
 
 /**

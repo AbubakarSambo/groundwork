@@ -788,7 +788,7 @@ export function AppSidebar() {
     enabled: isAuthenticated,
   })
   /* What you are here, under the organisation's name: "Runs 2 check-ins" for somebody who runs every check-in they are on (whatYouAreHere). */
-  const youAreHere = whatYouAreHere(user?.role, listLoaded ? grounds.map((g) => ({ runsIt: g.viewerIsInitiator })) : null)
+  const youAreHere = whatYouAreHere(user?.role, listLoaded ? grounds.map((g) => ({ runsIt: g.viewerIsInitiator })) : null, !!user?.isOwner)
 
   /* Today's count beside "Today": the one count Today shows, a setup left unfinished included (D-029), so the two cannot disagree. */
   const todayCount = useHowManyThingsNeedYou(isAuthenticated)

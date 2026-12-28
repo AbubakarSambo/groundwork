@@ -13,7 +13,7 @@ import { A_GROUND_NO_MESSAGE_IS_ABOUT } from '../grounds/a-ground-that-has-ended
 import { aNumberInWords } from './a-number-in-words';
 import { THEY_SAID_NOT_NOW } from '../whatsapp/a-message-outside-the-window';
 import { theyAnswerByEmail } from '../whatsapp/connect-whatsapp';
-import { theNextSummarySaid } from '../grounds/which-days-this-team-works';
+import { theNextSummarySaid, isAWorkingDay } from '../grounds/which-days-this-team-works';
 import { inQuietHours } from '../email/nothing-lands-at-3am';
 
 /**
@@ -108,9 +108,9 @@ export async function sendTheSameDay(doors: TheSameDayDoors, a: {
 const toldAgainKey = (itemId: string, day: string) => `risk.told-again.${itemId}.${day}`;
 
 /**
- * A RISK SHE WAS TOLD OF IS TOLD AGAIN WHEN THE FACTS UNDER IT MOVED (Msingi round 9, R9-17; recording 11, F4.E4). A risk is told by its
+ * A RISK SHE WAS TOLD OF IS TOLD AGAIN WHEN THE FACTS UNDER IT MOVED (Msingi round 9, R9-17; recording 11, F4.E4). A risk keeps its key for its
  * item, so Tobi's failed compressor, or the IDEC letters filed after her morning said "only on somebody's word", would not have
- * gone. What it was told in is how its item stood, kept with the telling; new words on the same facts are not news. At most once a day for
+ * gone. What it was told in is its item's fingerprint, kept with the telling; new words on the same facts are not news. At most once a day for
  * one item; a telling kept with no facts counts as told in the facts as they are.
  */
 async function theFactsMovedSince(prisma: any, key: string, facts: string | undefined, itemId: string, today: string): Promise<boolean> {
@@ -182,11 +182,14 @@ export async function tellTheLeadsTheSameDay(doors: TheSameDayDoors, now: Date =
     try {
       const zone = (await theOrganisationsZone(prisma, lead.organizationId).catch(() => null)) ?? THE_PRODUCTS_OWN_ZONE;
       const today = theDayIn(now, zone);
+      /* Only on a day the check-in works, as everything else that check-in sends (the recording: a Monday to Friday check-in's risks went
+         on Saturday). A risk on it waits for its next working morning, which tells it. */
+      const working = lead.grounds.filter((g) => isAWorkingDay(now, g.workingDays, zone));
       /* A write of her risks under way would make what is kept old: this run never waits for it, the next run sends from what it kept (recording 11). */
-      if (lead.grounds.some((g) => aRiskWriteIsUnderWay(g.id))) continue;
-      const untold = await theRisksTheLeadHasNotBeenTold(prisma, lead.userId, lead.grounds, zone, now);
+      if (!working.length || working.some((g) => aRiskWriteIsUnderWay(g.id))) continue;
+      const untold = await theRisksTheLeadHasNotBeenTold(prisma, lead.userId, working, zone, now);
       /* Only what cannot wait for her next morning goes the same day: a risk due by today. */
-      const due = (untold?.risks ?? []).filter((r) => r.risk.actBy <= today).map((r) => ({ ...r, kept: keptOffThePhone(lead.grounds.find((g) => g.id === r.groundId)) }));
+      const due = (untold?.risks ?? []).filter((r) => r.risk.actBy <= today).map((r) => ({ ...r, kept: keptOffThePhone(working.find((g) => g.id === r.groundId)) }));
       if (!untold || !due.length) continue;
       const user: any = await prisma.user.findUnique({ where: { id: lead.userId }, select: { firstName: true, email: true, phoneNumber: true, ...WHAT_SAYS_THEY_ARE_STILL_HERE } });
       if (!user || theyHaveLeft(user, lead.organizationId)) continue;

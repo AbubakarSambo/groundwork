@@ -26,7 +26,8 @@ describe('how often is not read on this page', () => {
   it('reads no rhythm from Lerato\'s words, so "delivery every two weeks" cannot overwrite "one time only"', () => {
     expect((theScheduleTheySaid(LERATO) as any).cadence).toBeUndefined()
   })
-  it('still reads the days and the end she said', () => {
-    expect(theScheduleTheySaid(['Daily, weekdays only, until 30 December.'], new Date(2026, 9, 13))).toEqual({ workingDays: [1, 2, 3, 4, 5], endsOn: '2026-12-30' })
+  /* Changed 28 December 2026 (recording 24, F5): the days are the setup reading's too now, so only the end is read here. */
+  it('still reads the end she said', () => {
+    expect(theScheduleTheySaid(['Daily, weekdays only, until 30 December.'], new Date(2026, 9, 13))).toEqual({ endsOn: '2026-12-30' })
   })
 })

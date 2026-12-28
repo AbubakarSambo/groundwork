@@ -302,12 +302,8 @@ describe('the people step’s Name field, for an anchor draft', () => {
       onboardingSelections: { mode: 'new', initial: 'New project' },
     }))
     renderPage('/start')
-    const emailInput = await screen.findByPlaceholderText('your@email.com')
-    /* The save step asks "Your name" now (local test of staging, 15 October). */
-    { const yourName = screen.queryByPlaceholderText('Your name'); if (yourName) fireEvent.change(yourName, { target: { value: 'Hafsah Jumare' } }) }
-    fireEvent.change(emailInput, { target: { value: 'lead@example.test' } })
-    fireEvent.submit(emailInput.closest('form')!)
-    await waitFor(() => expect(authApi.entrySave).toHaveBeenCalled())
-    expect(screen.getByText(/One per line: a name, an email and a phone number\./)).toBeTruthy()
+    /* UPDATED (Hafsah, 28 December 2026: the setup ends at its save): the team box is in "Check the details", before the save, for every situation. */
+    await screen.findByPlaceholderText('your@email.com')
+    expect(await screen.findByText(/One per line: a name, an email and a phone number\./)).toBeTruthy()
   })
 })

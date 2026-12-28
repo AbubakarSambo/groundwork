@@ -5,7 +5,7 @@ import { render, screen, waitFor, fireEvent, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { EntryChatPage } from './EntryChatPage'
-import { addThroughTheTeamBox } from './a-team-read-in-a-spec'
+import { addThroughTheTeamBox, saveWithMyEmail } from './a-team-read-in-a-spec'
 import { visiblePrimaryButtons } from './the-entry-chats-own-test-helpers'
 import {
   stripComments, oldClassesUsed, bannedInlineStyleProps, bannedStyleReferenceProps, tooSmallFontSizes,
@@ -148,8 +148,9 @@ describe('the save card, anonymous, before saving', () => {
     fireEvent.submit(emailInput.closest('form')!)
     await waitFor(() => expect(authApi.entrySave).toHaveBeenCalledTimes(1))
     expect(await screen.findByText('Check your email')).toBeTruthy()
-    expect(screen.getByText('Name this check-in')).toBeTruthy()
-    expect(screen.getByText('Invite people')).toBeTruthy()
+    /* UPDATED (Hafsah, 28 December 2026: the setup ends at its save): nothing follows the confirmation; the name and team were set above the save. */
+    expect(screen.queryByText('Name this check-in')).toBeNull()
+    expect(screen.queryByText('Invite people')).toBeNull()
     expectAtMostOnePrimaryButton(container)
   })
 })
@@ -387,22 +388,15 @@ describe('a mentioned person keeps her name when added after the email is given 
     })
     renderPage()
     fireEvent.click(await screen.findByText(/Invite and finish/))
-    const emailInput = screen.getByPlaceholderText('your@email.com')
-    { const yourName = screen.queryByPlaceholderText('Your name'); if (yourName) fireEvent.change(yourName, { target: { value: 'Hafsah Jumare' } }) }
-    fireEvent.change(emailInput, { target: { value: 'lead@example.test' } })
-    fireEvent.submit(emailInput.closest('form')!)
-    await waitFor(() => expect(authApi.entrySave).toHaveBeenCalled())
-
+    /* UPDATED (Hafsah, 28 December 2026: the setup ends at its save): she adds the address on the person's line in "Check the details", before the save. */
+    await screen.findByLabelText('Your team, one per line')
     expect(screen.queryByText('Add them')).toBeNull()
     addThroughTheTeamBox('Wanjiru Kamau, wanjiru@suites.test')
-
-    await waitFor(() => {
-      const calls = vi.mocked(entryApi.patchDraft).mock.calls
-      const contributors = calls[calls.length - 1]?.[1]?.contributors
-      expect(contributors).toContainEqual(
-        expect.objectContaining({ email: 'wanjiru@suites.test', displayName: 'Wanjiru Kamau' }),
-      )
-    }, { timeout: 2000 })
+    saveWithMyEmail('lead@example.test')
+    await waitFor(() => expect(authApi.entrySave).toHaveBeenCalled())
+    const contributors = (vi.mocked(authApi.entrySave).mock.calls[0][1] as any).payload.contributors
+    expect(contributors).toContainEqual(expect.objectContaining({ email: 'wanjiru@suites.test', displayName: 'Wanjiru Kamau' }))
+    void entryApi
   })
 })
 

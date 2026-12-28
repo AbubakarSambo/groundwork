@@ -79,12 +79,11 @@ describe('a buyer who named six people saves with her email', () => {
     const { authApi } = await import('@/api/auth')
     await waitFor(() => expect(authApi.entrySave).toHaveBeenCalledTimes(1))
     expect((vi.mocked(authApi.entrySave).mock.calls[0][1] as any).payload.contributors).toHaveLength(6)
-    /* After the save: the six are on the list once, and nobody is put back in the box. */
-    expect(await screen.findByText('It has a name, a rhythm, a start date and 6 people.')).toBeTruthy()
+    /* After the save the card says "Check your email" (Hafsah, 28 December 2026: the setup ends at its save); the six are on the list once, and nobody is put back in the box. */
+    expect(await screen.findByText('Check your email')).toBeTruthy()
     expect(screen.getByText('6 of 6 added')).toBeTruthy()
     const after = screen.queryByLabelText('Your team, one per line') as HTMLTextAreaElement | null
     expect((after?.value ?? '').trim()).toBe('')
-    expect(screen.getByText('It has a name, a rhythm, a start date and 6 people.')).toBeTruthy()
     expect(document.body.textContent).not.toMatch(/12 people/)
     expect(document.body.textContent).not.toMatch(/\bSet: /)
   })

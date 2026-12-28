@@ -349,30 +349,6 @@ export class WhatsAppService implements OnModuleInit {
     return row.organizationId ? this.sendFor(row.organizationId, row.phone, row.text, context) : this.sendMessage(row.phone, row.text, context);
   }
 
-  /**
-   * WHAT WAS HELD FOR THE NIGHT GOES WITH THE MORNING'S FIRST MESSAGE (recording 18, F4.E4 and F4.E1; for Hafsah to confirm). Thursday's
-   * "Everyone has checked in" messages were held overnight and went at six as two messages of their own, one second before Hajiya Fatima's
-   * morning summary, and Ngozi's check-in-closed message came beside her morning question. Nothing is sent at any other time than before:
-   * what is held is taken into the first message that goes to the person once its morning has come, written first, so each moment is one
-   * message. Only a message that goes as written can carry it; a template cannot, and it waits for its own turn. If the message does not go,
-   * what it carried is put back, so it is never lost.
-   */
-  private async withWhatWasHeldForTheNight(organizationId: string | null, to: string, text: string, context: SendContext): Promise<{ text: string; putBack: () => Promise<void> }> {
-    const held = (this.prisma as any).scheduledWhatsApp;
-    const none = { text, putBack: async () => undefined };
-    if (!organizationId || typeof held?.findMany !== 'function' || typeof held?.updateMany !== 'function') return none;
-    const due = (((await Promise.resolve(held.findMany({ where: { organizationId, phone: to, sentAt: null, notBefore: { lte: theQuietHoursNow() } }, orderBy: { notBefore: 'asc' } })).catch(() => [])) ?? []) as any[])
-      .filter((r) => !ABOUT_THE_NEXT_HOUR.has(String(r.context?.kind ?? '').replace(/:template$/, '')));
-    const taken: any[] = [];
-    for (const r of due) if (((await held.updateMany({ where: { id: r.id, sentAt: null }, data: { sentAt: new Date() } }).catch(() => null))?.count ?? 0) > 0) taken.push(r);
-    if (!taken.length) return none;
-    return {
-      /* In the order it was held: a held message going on its own comes first, as the oldest. */
-      text: (context.afterTheNight ? [text, ...taken.map((r) => String(r.text ?? '').trim())] : [...taken.map((r) => String(r.text ?? '').trim()), text]).filter(Boolean).join('\n\n'),
-      putBack: async () => { await held.updateMany({ where: { id: { in: taken.map((r) => r.id) } }, data: { sentAt: null } }).catch(() => undefined); },
-    };
-  }
-
   /** A message that went counts towards its organisation's month. */
   private async counted(organizationId: string | null, result: SendResult): Promise<SendResult> {
     if (organizationId && result.sent && this.addOn) await this.addOn.countSent(organizationId);
@@ -529,9 +505,7 @@ export class WhatsAppService implements OnModuleInit {
     }
 
     const ours = await this.ours();
-    const carried = await this.withWhatWasHeldForTheNight(org, to, text, context);
-    const result = await this.post(ours.phoneNumberId ?? '', ours.accessToken ?? '', to, await this.namedForSomebodyInTwoOrganisations(org, to, carried.text, context), context);
-    if (!result.sent) await carried.putBack();
+    const result = await this.post(ours.phoneNumberId ?? '', ours.accessToken ?? '', to, await this.namedForSomebodyInTwoOrganisations(org, to, text, context), context);
     if (result.sent) this.logger.log(`WhatsApp message sent to ${to}`);
     await this.writeItDown(org, to, result, context);
     if (!result.sent && result.status) return this.withTheEmail(result, await this.byEmailInstead(org, to, text, context, META_REFUSED_IT));
@@ -808,9 +782,7 @@ export class WhatsAppService implements OnModuleInit {
       await this.writeItDown(organizationId, to, result, context);
       return this.withTheEmail(result, await this.byEmailInstead(organizationId, to, text, context, gate.because));
     }
-    const carried = await this.withWhatWasHeldForTheNight(organizationId, to, text, context);
-    const result = await this.deliver(own.phoneNumberId, theirKey(own, 'accessToken'), to, await this.namedForSomebodyInTwoOrganisations(organizationId, to, carried.text, context), context);
-    if (!result.sent) await carried.putBack();
+    const result = await this.deliver(own.phoneNumberId, theirKey(own, 'accessToken'), to, await this.namedForSomebodyInTwoOrganisations(organizationId, to, text, context), context);
     if (result.sent) await this.prisma.whatsAppConnection.update({ where: { id: own.id }, data: { lastOutboundAt: new Date() } }).catch(() => undefined);
     await this.writeItDown(organizationId, to, result, context);
     if (!result.sent && result.status) return this.withTheEmail(result, await this.byEmailInstead(organizationId, to, text, context, META_REFUSED_IT));

@@ -67,7 +67,8 @@ function theOffice() {
     organization: { findUnique: jest.fn(async () => ({ billWord: null, timeZone: 'Africa/Lagos' })) },
     checkIn: { findMany: jest.fn(async () => [{ id: 'c-0' }, { id: 'c-1' }]) },
     recordEntry: {
-      findMany: jest.fn(async ({ where }: any) => (where?.checkInId ? LINES.filter((l) => l.checkInId === where.checkInId) : where?.participant ? LINES : [])),
+      /* By id too, as the account asks which lines still stand behind its items (theItemsThatStand). */
+      findMany: jest.fn(async ({ where }: any) => (where?.checkInId ? LINES.filter((l) => l.checkInId === where.checkInId) : where?.id?.in ? LINES.filter((l) => where.id.in.includes(l.id)) : where?.participant ? LINES : [])),
     },
     workItem: {
       findMany: jest.fn(async ({ where }: any) => items.filter((i) => typeof where?.kind === 'string' ? i.kind === where.kind : true)),
