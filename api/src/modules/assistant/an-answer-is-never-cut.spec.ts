@@ -1,4 +1,5 @@
-import { theAnswerInItsShape, THE_ROOM, ANSWER_FROM_THE_DOCUMENTS_PROMPT } from './a-question-is-answered-from-the-documents';
+import { theAnswerInItsShape, theAnswerSaidFromTheAccount, THE_ROOM, ANSWER_FROM_THE_DOCUMENTS_PROMPT } from './a-question-is-answered-from-the-documents';
+import type { TheAccount } from '../account/the-account';
 
 /** R73 (Halden round 3, group 5): ten Ask answers ended mid-sentence with "…". Nothing is cut, and no point the model wrote is left out. */
 describe('an answer is never cut', () => {
@@ -114,5 +115,37 @@ describe('what Hajiya Fatima reads on WhatsApp', () => {
   it('tells the model that how the organisation is doing starts with what was won and finished', () => {
     expect(ANSWER_FROM_THE_DOCUMENTS_PROMPT).toContain('the lead says what was won and what was finished, with its amount');
     expect(ANSWER_FROM_THE_DOCUMENTS_PROMPT).toContain('Check-ins with nothing on record come last, together in one sentence, and never in the lead.');
+  });
+
+  /* The same recording: asked the same question again, the answer led with the deal once and left it out once. The sentence spoke of the deal in the
+     sales check-in and the milestones in the project's, and was read against the first of the two alone, which does not hold the other. */
+  describe('a sentence about more than one check-in', () => {
+    const anAccount = (id: string, over: Partial<TheAccount> = {}) => ({
+      cut: { groundId: id, asOf: new Date('2027-12-31T09:53:00Z'), items: [{ id: `w-${id}`, name: id, files: [], waits: [], details: [], stood: [] }], waits: [], promises: [], targets: [], documents: [], people: [], lines: [], wall: { theLeadsParticipantId: null },
+        checkIn: { round: null, answered: [], counts: {} }, ...over } as unknown as TheAccount,
+      who: new Map<string, string>(),
+    });
+    const record = (account: ReturnType<typeof anAccount>) => ({ fileName: account.cut.groundId, content: 'The record.', account });
+    const quiet = { extract: async () => ({ found: [] }) } as any;
+    const about = (...refs: string[]) => refs.map((ref) => ({ fact: 'stands', ref }));
+    const LEAD = 'Jabali Okwiri sold Mavuno Demo Trust for $180,000, and its design report is accepted.';
+    const theLead = (refs: string[], accounts: ReturnType<typeof anAccount>[]) => theAnswerSaidFromTheAccount({ lead: [{ about: about(...refs), says: LEAD }], points: [] }, accounts.map(record), quiet).lead;
+
+    it('is served where the check-ins it draws on hold everything it is about', () => {
+      expect(theLead(['w-sales', 'w-project'], [anAccount('sales'), anAccount('project')])).toBe(LEAD);
+    });
+    it('is still left out where one thing it is about is in no check-in this reader may read', () => {
+      expect(theLead(['w-sales', 'w-hidden'], [anAccount('sales'), anAccount('project')])).toBe('');
+    });
+    it('is served where a person or a document it was given is pointed at by name, and left out where the document is one an admin reads from outside', () => {
+      const sales = anAccount('sales');
+      sales.who.set('p-jabali', 'Jabali Okwiri');
+      expect(theLead(['w-sales', 'Jabali Okwiri', 'project'], [sales, anAccount('project')])).toBe(LEAD);
+      expect(theLead(['w-sales', 'Somebody Else'], [sales])).toBe('');
+      expect(theLead(['w-sales', 'project'], [sales, anAccount('project', { readByAnAdminOutside: true })])).toBe('');
+    });
+    it('is still left out where one of them is a check-in an admin reads from outside', () => {
+      expect(theLead(['w-sales', 'w-project'], [anAccount('sales'), anAccount('project', { readByAnAdminOutside: true })])).toBe('');
+    });
   });
 });

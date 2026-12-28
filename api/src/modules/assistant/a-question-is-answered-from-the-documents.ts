@@ -7,7 +7,7 @@ import { thePeopleWaiting } from '../board/a-thing-is-not-somebody';
 import { whatIsInTheWay } from '../grounds/what-a-manager-needs-at-a-glance';
 import { theAccountOf, type TheAccount } from '../account/the-account';
 import { theAccountForThisReader } from '../account/the-account-for-this-reader';
-import { theFactsFilledIn, whatHasEndedSaid, anItemAsAWriterReadsIt, theSentencesGiven, theCheckLogged, holds, whatALineIsAboutSaid, SENTENCES_SCHEMA, SAY_EACH_FACT_AS_THE_RECORD_DOES, type AModel, type ASaid, type WhoIsWho } from '../account/the-facts-said';
+import { theFactsFilledIn, whatHasEndedSaid, anItemAsAWriterReadsIt, theSentencesGiven, theCheckLogged, holds, theAccountsReadTogether, whatALineIsAboutSaid, SENTENCES_SCHEMA, SAY_EACH_FACT_AS_THE_RECORD_DOES, type AModel, type ASaid, type WhoIsWho } from '../account/the-facts-said';
 import { theRequestsToSpendTheyHaveAPartIn, howSpendingWorksHere } from '../suites/the-spend-requests-read-elsewhere';
 import { WHO_DECIDES_HOW_A_REPORT_READS } from '../reports/the-report-style';
 import { theQuietHoursNow } from '../../common/the-clock';
@@ -1115,14 +1115,25 @@ export async function answerFromTheDocuments(
 
 /**
  * THE ANSWER SAYS EACH FACT OF THE WORK AS THE RECORD DOES (one-source plan, step 4, part 5; the 21 December demo run, F5.E4, F5.E5: "all
- * three wait on the Ministry of Finance" where the letter says the Ministry of Trade). Its parts are served only where the check-in's account
- * cut for this reader holds every thing a sentence is about. The one check reads them after the answer is given, and only logs.
+ * three wait on the Ministry of Finance" where the letter says the Ministry of Trade). Its parts are served only where the accounts
+ * of the check-ins it draws on, each cut for this reader, hold every thing a sentence is about. The one check reads them after the answer is given, and only logs.
  */
 export function theAnswerSaidFromTheAccount(read: any, records: readonly ADocumentToAnswerFrom[], model: AModel): any {
   const accounts = records.flatMap((d) => (d.account ? [d.account] : []));
   const who: WhoIsWho = new Map(accounts.flatMap((x) => [...x.who]));
-  const cutFor = (sentences: ASaid[], p = sentences.flatMap((s) => s.about)[0]) => (p ? accounts.find((y) => holds(y.cut, p)) ?? accounts[0] : accounts[0])?.cut ?? null;
-  const parts = [read?.lead, ...(Array.isArray(read?.points) ? read.points : [])].map((p, n) => ({ n, sentences: theSentencesGiven(p) ?? [] }))
+  /* Every check-in the part draws on, read together: an answer about the whole organisation names a deal in one and a milestone in another, and each such
+     sentence was left out against the first alone (27 December Busara recording, B8.3). One an admin reads from outside is never joined to another. */
+  const cutFor = (sentences: ASaid[]) => {
+    const about = sentences.flatMap((s) => s.about);
+    const first = (about.length ? accounts.find((y) => holds(y.cut, about[0])) : null) ?? accounts[0];
+    if (!first || first.cut.readByAnAdminOutside) return first?.cut ?? null;
+    return theAccountsReadTogether([first, ...accounts.filter((y) => y !== first && !y.cut.readByAnAdminOutside && about.some((p) => holds(y.cut, p)))].map((y) => y.cut));
+  };
+  /* Pointed at by the name it was given under, not an id: a person this reader may read, or a document they were given that has no ids of its own (the
+     company direction). It names nothing the reader was not given, so it is not a missing thing and takes no sentence out. */
+  const byItsName = new Set([...who.values(), ...records.filter((d) => !d.account?.cut.readByAnAdminOutside).map((d) => d.fileName)]);
+  const given = (p: unknown) => (theSentencesGiven(p) ?? []).map((s) => ({ ...s, about: s.about.filter((x) => !byItsName.has(x.ref)) }));
+  const parts = [read?.lead, ...(Array.isArray(read?.points) ? read.points : [])].map((p, n) => ({ n, sentences: given(p) }))
     .filter((x) => x.sentences.length && (!x.sentences.some((s) => s.about.length) || accounts.length));
   void theCheckLogged('Ask', parts.map((x) => ({ cut: cutFor(x.sentences), sentences: x.sentences })), model, who);
   const said = parts.map((x) => ({ n: x.n, text: (() => { const cut = cutFor(x.sentences); return cut ? theFactsFilledIn(x.sentences, cut, who) : x.sentences.map((s) => s.says.trim()).join(' '); })() })).filter((x) => x.text.trim());
