@@ -277,7 +277,14 @@ export function theRegisterAsAWorkbook(w: TheWrittenReport): Buffer {
  */
 const LONGEST_NAME = 70;
 export function aReportFileName(title: string): string {
-  return cutAtAWholeWord(String(title ?? '').replace(/\([^)]*(?:\)|$)/g, ' ').replace(/[\\/:*?"<>|]+/g, ' '), LONGEST_NAME) || 'Report';
+  const clean = String(title ?? '').replace(/\([^)]*(?:\)|$)/g, ' ').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  /* The period goes last, after the title's last comma (theTitleWithItsPeriod), and is never cut: "October to December 2026" was cut to
+     "October" (DIL recording 24, F4.E6A). The topic before it is what gets shortened. */
+  const at = clean.lastIndexOf(', ');
+  const period = at > 0 ? clean.slice(at + 2) : '';
+  if (!period || period.length > LONGEST_NAME / 2) return cutAtAWholeWord(clean, LONGEST_NAME) || 'Report';
+  const topic = cutAtAWholeWord(clean.slice(0, at), LONGEST_NAME - period.length - 2);
+  return topic ? `${topic}, ${period}` : period;
 }
 
 /** What a report is made as when they named no kind of file: the Word file to read, and the Excel file to work from. */
