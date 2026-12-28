@@ -1,4 +1,9 @@
 import '@testing-library/jest-dom/vitest'
+import { configure } from '@testing-library/react'
+
+/* How long findBy and waitFor keep looking. The default is 1 second, and on a busy machine a page can take longer to draw, so a
+   different test failed on each full run (28 December 2026). Like testTimeout in vite.config.ts, a limit changes nothing a test checks. */
+configure({ asyncUtilTimeout: 10_000 })
 
 // This jsdom/vitest/Node combination does not construct window.localStorage
 // (nor sessionStorage) at all - confirmed by direct probe, not assumed. Any

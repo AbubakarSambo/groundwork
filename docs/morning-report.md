@@ -1,5 +1,7 @@
 # Morning report
 
+**Three website specs that failed on staging, and why nobody saw them (28 December 2026).** GitHub runs only the website specs a pull request can reach, and none of these reads its files in a way it can see, so they failed quietly until a pull request that touched a `package.json` ran them all. The stock list is now in the spacing measure, three style classes from the 27 December release are written up in the parts table, one that nothing used is gone, and the set-up spec waits for the people it is about before it finishes. No page changed. **Tell Hafsah**: run the full website suite before opening a pull request.
+
 **25 December 2026, from Abubakar's session: the open pull requests are put together on staging, and #478 had stopped keeping promises.** #476, #477, #478 and #479 go into staging in that order. #474 is not merged, because #476 replaces it.
 - Cause, promises: #478 gave each promise a new field named `is`. With that name gemini-2.5-pro left every promise out of its answer: 0 of 8 reads kept them, against 8 of 8 without it. #478's own scenario run shows it too, with 0 commitments recorded. The field is now called `whatTheWordsAre` and nothing else about it changed. The recording bench finds 7 of 7 promises.
 - Cause, complaints: two complaints about the lead in one message were kept as one, because the three asks were joined by message number. Each message's complaints are now taken whole from the ask that found the most, so the second one is told too.
