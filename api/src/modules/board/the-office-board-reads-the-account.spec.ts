@@ -1,7 +1,5 @@
 import { theOfficeItemsOnRecord } from './the-collections-board.service';
-import { buildTheOfficeItemsBoard, theItemsCounted } from './an-offices-open-items';
-import { theAccountOf } from '../account/the-account';
-import { theAccountForThisReader } from '../account/the-account-for-this-reader';
+import { buildTheOfficeItemsBoard } from './an-offices-open-items';
 
 /**
  * THE FEDERAL REQUESTS BOARD READS THE ACCOUNT (recording 24, fix 1). The board ran its own query for items and its own rule for the last day
@@ -55,14 +53,10 @@ describe('the Federal requests board reads the account (recording 24, fix 1)', (
     });
   }
 
-  it('the account, each reader\'s cut of it and the board read one count', async () => {
-    const account = await theAccountOf(theCheckIn(), 'g-fed', NOW);
-    expect(account.items.map((i) => i.id)).toEqual(['w-fair', 'w-vehicle']);
-    expect(account.checkIn.counts).toMatchObject({ notDone: 1, doneWithProof: 0, doneOnTheirWord: 1 });
+  it('the board says its one count, which Ask reads from it', async () => {
     const rows = await theOfficeItemsOnRecord(theCheckIn(), 'g-fed', ZONE, NOW);
-    expect(theItemsCounted(rows)).toEqual({ notDone: 1, doneWithProof: 0, doneOnTheirWord: 1 });
-    /* Fatima reads it whole; a colleague who owns none of them reads a count of none. */
-    expect(theAccountForThisReader(account, { participantId: 'p-fatima', runsIt: true }).checkIn.counts.notDone).toBe(1);
-    expect(theAccountForThisReader(account, { participantId: 'p-other', runsIt: false, onlyTheirOwn: true }).checkIn.counts).toMatchObject({ notDone: 0, doneWithProof: 0, doneOnTheirWord: 0 });
+    for (const reader of Object.values(READERS)) {
+      expect(buildTheOfficeItemsBoard({ rows, people: PEOPLE, now: NOW, zone: ZONE, reader }).counted).toEqual({ notDone: 1, doneWithProof: 0, doneOnTheirWord: 1 });
+    }
   });
 });

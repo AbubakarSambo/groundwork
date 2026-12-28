@@ -16,7 +16,7 @@ export const THE_STEPS_A_DOCUMENT_SHOWS: readonly string[] = [STAGE_IN_PROGRESS,
  * HOW MANY ITEMS ARE NOT DONE, DONE WITH PROOF, AND DONE ON SOMEBODY'S WORD: THE ONE COUNT (recording 24, fix 1). The Federal requests board
  * and Ask each tallied the items their own way, so Ask said "only one request is still waiting" beside a board that said otherwise, counting
  * an approval nobody had shown as settled. An item is done at Done; it is done with proof where the one owner of proof (the-proof-on-each-item.ts)
- * has something on it, and on somebody's word otherwise. The account, the board's headline and Ask all read this.
+ * has something on it, and on somebody's word otherwise. The board counts its items with it once, and its headline and Ask read that count.
  */
 export type TheItemsCounted = { notDone: number; doneWithProof: number; doneOnTheirWord: number };
 export function theItemsCounted(items: readonly { stage?: string | null; proof: readonly unknown[] }[]): TheItemsCounted {

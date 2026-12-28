@@ -729,18 +729,16 @@ export async function theRecordTheyMayRead(
       for (const i of work) lines.push(JSON.stringify(anItemAsAWriterReadsIt(i, account, asRead(who))));
       standingWork.push(...lines.slice(lines.findIndex((l) => l.startsWith('THE WORK ON RECORD'))));
     }
-    /* HOW MANY ARE DONE, the one count (theItemsCounted) the board's headline reads, of the items this reader reads (recording 24, fix 1). */
-    if (items.length) {
-      const c = account.checkIn.counts;
-      const counted = `HOW MANY ITEMS ARE DONE, counted from the record: ${items.length} on record. ${c.notDone} not done yet. ${c.doneWithProof} done, with a document or a colleague showing it. ${c.doneOnTheirWord} said to be done, with nothing showing it yet.`;
-      lines.push(counted); standingWork.push(counted);
-    }
     /* WHAT ITS BOARD SAYS, from the board's own owner, for whoever may read the board (D-11-R25-01): an office's open-items board counts the
        lead's dated goals as its items (theCheckInsGoalsAsItems), which no item row holds, and Ask told Thandiwe "Its board shows no items"
        beside a board that said two. */
     const board = stillInIt ? await theCollectionsBoardFor(prisma, g.id, { runsIt: isLead, participantId: myRow }, now).catch(() => null) : null;
     const boardSays = board?.answer ? `WHAT ITS BOARD SAYS NOW, word for word: ${board.answer}` : null;
     if (boardSays) { lines.push(boardSays); standingWork.push(boardSays); }
+    /* HOW MANY OF ITS ITEMS ARE DONE, the board's one count (theItemsCounted), never tallied again here (recording 24, fix 1). */
+    const c = board?.counted;
+    const counted = c ? `HOW MANY ITEMS ON ITS BOARD ARE DONE, counted from the record: ${c.notDone + c.doneWithProof + c.doneOnTheirWord} on the board. ${c.notDone} not done yet. ${c.doneWithProof} done, with a document or a colleague showing it. ${c.doneOnTheirWord} said to be done, with nothing showing it yet.` : null;
+    if (counted) { lines.push(counted); standingWork.push(counted); }
     /*
      * THE BOARD'S PATTERNS, WITH THE ITEMS THAT SHOW THEM (Halden quarter test, round 2, change B). They are kept on the items under `_patterns`,
      * which the line above leaves out, so "What is costing the Group money?" never read them. Each is read once, by the board's own rule: whoever

@@ -3,7 +3,6 @@ import { mayReadTheLine, thePerson } from '../conversation/who-may-read-a-line';
 import { targetsFor, UNLESS_SOMEBODY_SAYS } from '../board/whose-number-is-whose-business';
 import type { TheAccount, AnItemsAccount, ADetail } from './the-account';
 import { DETAILS_FROM } from './a-detail-keeps-its-source';
-import { theItemsCounted } from '../board/an-offices-steps';
 
 /**
  * THE ACCOUNT, CUT FOR ONE READER: THE ONE FILTER (one-source plan, step 1, 23 December 2026).
@@ -101,8 +100,6 @@ export function theAccountForThisReader(a: TheAccount, reader: AnAccountsReader)
     checkIn: {
       ...a.checkIn,
       answered: wall.peersSeeEachOther ? a.checkIn.answered : a.checkIn.answered.filter(inIt),
-      /* The one count of items, of the items this reader reads (theItemsCounted). */
-      counts: { ...a.checkIn.counts, ...theItemsCounted(items) },
       stillOpen: {
         items: a.checkIn.stillOpen.items.filter((id) => itemIds.has(id)),
         waits: a.checkIn.stillOpen.waits,

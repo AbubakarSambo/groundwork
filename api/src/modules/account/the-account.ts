@@ -12,7 +12,6 @@ import { aFilesName } from '../documents/a-documents-name';
 import { documentWhereFor, EVERYBODY_ON_THE_CHECK_IN } from '../documents/who-can-see-a-document';
 import { whoseRecordItIs } from '../board/who-may-read-a-record';
 import { STAGE_DONE } from '../board/an-offices-open-items';
-import { theItemsCounted, type TheItemsCounted } from '../board/an-offices-steps';
 import { whereItStandsInWords } from '../conversation/where-the-check-ins-work-stands';
 import { theItemsALineNames } from '../reports/an-item-and-its-history';
 import { cleanText } from '../reports/what-the-record-actually-holds';
@@ -118,8 +117,7 @@ export interface ACheckInsAccount {
    */
   sessions: { number: number; people: { participantId: string; checkIns: { opensOn: Date | null; answeredOn: Date | null }[] }[] }[];
   stillOpen: { items: string[]; waits: string[]; promises: string[] };
-  /** With the one count of items not done, done with proof and done on somebody's word (theItemsCounted), which the board and Ask read. */
-  counts: { items: number; done: number; waitsOpen: number; waitsEnded: number; promisesOpen: number; linesSaid: number; linesShown: number } & TheItemsCounted;
+  counts: { items: number; done: number; waitsOpen: number; waitsEnded: number; promisesOpen: number; linesSaid: number; linesShown: number };
   withADocument: number;
   nextOpens: Date | null;
   /** Each correction kept on the check-in's assessments, with whose check-in it was made in. */
@@ -454,7 +452,6 @@ export async function theAccountOf(prisma: any, groundId: string, now: Date = ne
       waitsOpen: waits.filter((w) => w.open).length, waitsEnded: waits.filter((w) => !w.open).length,
       promisesOpen: promiseRows.filter((p) => p.status === 'UNKNOWN').length,
       linesSaid: proved?.said ?? lines.length, linesShown: proved?.proved ?? 0,
-      ...theItemsCounted(itemAccounts),
     },
     withADocument: itemAccounts.filter((i) => i.files.length).length,
     nextOpens: nextOpens ?? null,
