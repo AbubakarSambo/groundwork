@@ -19,6 +19,7 @@ import { readDuties } from './who-holds-each-duty';
 import type { ADecisionHow, PassedOn } from './the-leave-board.service';
 import { ARequestToldOnWhatsApp } from './a-request-told-on-whatsapp.service';
 import { LEAVE_QUESTION_KIND, QUESTION_REFUSED, aQuestionSaid, aReasonSaid, wordsGiven, type AQuestion } from './a-question-about-a-request';
+import { whatRequestsSayOfTheirProject } from './a-request-to-spend-on-a-project';
 import { aSpendRequest, askedToSpendSaid, spendInWords, type AWaitingRequest, whereItIsOnTheBoard, whereYourRequestIs, type WhereItStands } from './a-request-in-words';
 import { firstNamesOf, readWorkflow, whoInWords, type AWorkflow } from './the-approval-steps';
 import {
@@ -72,8 +73,10 @@ export interface Waiting {
   where: string;
   /** The category it is for, when the spending rules have categories (build step 9); otherwise null. */
   category: string | null;
-  /** The evidence the rules ask for, in full sentences for whoever reads the board: "Spending on Fuel needs a receipt." Empty when none. */
+  /** The evidence the rules ask for, in full sentences for whoever reads the board: "Spending on Fuel needs a receipt." Empty when none. To whoever decides it, also how it stands against its project. */
   needs: string[];
+  /** How it stands against its project, to whoever decides it only (a-request-to-spend-on-a-project.ts). */
+  beforeTheYes?: string;
   /**
    * Each question whoever decides it asked, and the answer, in full sentences for this reader (build
    * step 9, as leave has): "You asked Kamau on 5 October, “Is this for the Kisumu van?”"
@@ -213,6 +216,7 @@ export class SpendingService {
     const names = await this.names(rows.map((r) => r.userId));
     const questions = await this.questionsOn(org, rows.filter((r) => r.status === 'waiting').map((r) => r.id));
     const askers = await this.firstNames(questions.flatMap((q) => [q.askedById, q.toUserId]));
+    const ofTheirProject = await whatRequestsSayOfTheirProject(this.prisma, org, answers.currency, today);
     const waiting: Waiting[] = [];
     for (const r of rows.filter((x) => x.status === 'waiting' && x.userId !== reader.userId)) {
       const now = await this.now(org, r, answers, byUser, shared);
@@ -222,6 +226,7 @@ export class SpendingService {
       if (!inScope(r.userId) && !decides) continue;
       const nm = names.get(r.userId);
       if (!nm?.full) continue;
+      const itsProject = decides ? ofTheirProject({ userId: r.userId, amount: n(r.amount), what: r.what, category: r.category }) : [];
       waiting.push({
         id: r.id, name: nm.full, firstName: nm.first, amount: n(r.amount), what: r.what, says: askedToSpendSaid(nm.first, n(r.amount), answers.currency, r.what, shared.lookups?.knownNames), team: r.team,
         left: leftOf(r.team),
@@ -236,7 +241,8 @@ export class SpendingService {
         mayDecide: decides,
         where: whereItIsOnTheBoard(await this.whereItStands(r, now, decides, reader.userId, shared.lookups?.names)),
         category: r.category ?? null,
-        needs: this.needsSaid(r, answers),
+        needs: [...this.needsSaid(r, answers), ...itsProject],
+        ...(itsProject.length ? { beforeTheYes: itsProject.join(' ') } : {}),
         /* What they attached, as the approvals queue says it, so whoever decides here sees it too (26 October 2026). */
         attached: whatWasAttachedSaid(nm.first || 'They', r as any),
         questions: questions.filter((q) => q.ref === r.id).flatMap((q) => aQuestionSaid(q, askers, reader.userId, ask)),
@@ -650,7 +656,8 @@ export class SpendingService {
       const now = await this.now(r.organizationId, r, a, byUser, shared);
       const first = await this.told.firstNameOf(r.userId);
       const approverUserIds = await this.told.approversOf(r.organizationId, now.who, r.userId);
-      const request = aSpendRequest(r.id, r.userId, first, n(r.amount), a.currency, r.what);
+      const itsProject = (await whatRequestsSayOfTheirProject(this.prisma, r.organizationId, a.currency, shared.on))({ userId: r.userId, amount: n(r.amount), what: r.what, category: r.category });
+      const request = aSpendRequest(r.id, r.userId, first, n(r.amount), a.currency, r.what, itsProject.join(' ') || null);
       /* Passed on by the clock with others: collected, and told together at the end, so an approver is not told once for each. */
       if (batch) { batch.push({ approverUserIds, request }); return; }
       await this.told.waiting(r.organizationId, approverUserIds, request);

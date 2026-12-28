@@ -10,7 +10,7 @@ import { anOrganisationToSetUp, theOpening, theSaidBack } from './an-organisatio
 const GRACES_ANSWERS = ['Set up timesheets', 'Atlas, Kisumu depot and Internal', 'Their manager', 'No', '40', 'Friday at 5pm', 'Nothing, it waits'];
 
 const THE_RULES = (hours: number) => [
-  'People give their hours for Atlas, Kisumu depot and Internal, each week.',
+  'People give their hours each week for Atlas, Kisumu depot and Internal, and for any project they are on.',
   'A week of hours goes to the person’s manager.',
   'If the person has no manager in Groundwork, it goes to an admin instead.',
   `Each person is asked for ${hours} hours a week.`,

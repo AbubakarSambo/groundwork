@@ -235,8 +235,21 @@ export function TheSalesBoardAsPictured(p: TheSalesBoardAsPicturedProps) {
       <WhatNeedsYou b={b} needs={needs} lead={lead} renderActions={p.renderActions} />
       {deals && (
         <Section heading="Every deal, day by day">
-          {inOrder.length === 0 ? <Empty>No deals yet. They show up here as people name them in their check-ins.</Empty>
+          {inOrder.length === 0 ? <Empty>{lost.length ? 'No deal is open now.' : 'No deals yet. They show up here as people name them in their check-ins.'}</Empty>
             : <TheWorkList section={{ ...deals, rows: inOrder }} today={today} me={b.myParticipantId ?? null} mineFirst={b.canEditFrame === false} groundId={groundId} one="deal" many="deals" onTellTheCheckIn={() => p.navigate(`/grounds/${groundId}`)} />}
+        </Section>
+      )}
+      {lost.length > 0 && (
+        <Section heading="Lost deals, and why" note="A reason with no source stays unverified.">
+          <Table caption="Lost deals, and why" onPanel={false} phone="stack"
+            columns={[
+              { key: 'name', header: 'Deal', rowHeader: true }, { key: 'who', header: 'Who' }, { key: 'on', header: 'When' },
+              { key: 'reason', header: 'Why' }, { key: 'from', header: 'Where the reason comes from' }, { key: 'lesson', header: 'The lesson' },
+            ]}
+            rows={lost.map((l) => ({
+              name: l.name, who: nameIn(l.ownerParticipantId, l.owner), on: aShortDay(`${l.on}T12:00:00Z`),
+              reason: l.reason ?? 'Unknown', from: l.reasonFrom ?? 'No reason given', lesson: l.lesson ?? 'Every lost deal needs a reason',
+            }))} />
         </Section>
       )}
       <TheTeamToday b={b} groundId={groundId} lead={lead} records={dealRows} today={today} />
@@ -245,7 +258,7 @@ export function TheSalesBoardAsPictured(p: TheSalesBoardAsPicturedProps) {
       <ReportedAgainstTheCriteria b={b} />
       {/* Already under each name in Your team. */}
       {!(b.eachPersonToday ?? []).length && <WhoCheckedIn b={b} />}
-      {(moved.length > 0 || workPlan.length > 0 || coaching.length > 0 || commitments.length > 0 || risks.length > 0 || lost.length > 0) && (
+      {(moved.length > 0 || workPlan.length > 0 || coaching.length > 0 || commitments.length > 0 || risks.length > 0) && (
         <Placed as="Over time"><details className="ds-fold">
           <summary><span className="ds-text-section">Over time</span><span className="ds-btn ds-btn-link">Show</span></summary>
           <div className="ds-fold-body">
@@ -296,19 +309,6 @@ export function TheSalesBoardAsPictured(p: TheSalesBoardAsPicturedProps) {
                     </Panel>
                   ))}
                 </div>
-              </Section>
-            )}
-            {lost.length > 0 && (
-              <Section heading="Lost deals, and why" note="A reason with no source stays unverified.">
-                <Table caption="Lost deals, and why" onPanel={false} phone="stack"
-                  columns={[
-                    { key: 'name', header: 'Deal', rowHeader: true }, { key: 'who', header: 'Who' }, { key: 'on', header: 'When' },
-                    { key: 'reason', header: 'Why' }, { key: 'from', header: 'Where the reason comes from' }, { key: 'lesson', header: 'The lesson' },
-                  ]}
-                  rows={lost.map((l) => ({
-                    name: l.name, who: nameIn(l.ownerParticipantId, l.owner), on: aShortDay(`${l.on}T12:00:00Z`),
-                    reason: l.reason ?? 'Unknown', from: l.reasonFrom ?? 'No reason given', lesson: l.lesson ?? 'Every lost deal needs a reason',
-                  }))} />
               </Section>
             )}
           </div>

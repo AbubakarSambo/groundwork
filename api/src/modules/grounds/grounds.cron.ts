@@ -8,11 +8,12 @@ import { aTeamMembersOpeningFor } from '../conversation/the-one-thing-today';
 import { theSameWordsAgain, rememberTheWords, writeDownTheSkip } from '../engagement/never-the-same-words-twice';
 import { isHeldForTheNight } from '../whatsapp/quiet-hours-are-the-organisations';
 import { theyAreConnectedOnWhatsApp } from '../whatsapp/connect-whatsapp';
-import { theEmailOpeningShould, whatBecameOfIt, THE_WHATSAPP_OPENING_MAY_TAKE_MS } from './an-opening-goes-on-one-channel';
+import { theEmailOpeningShould, whatBecameOfIt, whenItWasAnnounced, THE_WHATSAPP_OPENING_MAY_TAKE_MS } from './an-opening-goes-on-one-channel';
+import { anotherOpeningWentToday, theSummaryCarried, theirSummaryIsStillToCome } from './one-conversation-a-week';
 import { theCheckInIsOpen } from '../whatsapp/what-goes-to-a-phone';
 import { theOrganisationsPausedNow } from '../billing/the-trial-grace';
 import { Injectable, Logger, OnApplicationBootstrap, Optional } from '@nestjs/common';
-import { owesThisSession } from './the-lead-checks-in-when-they-choose';
+import { NOT_LEFT_TO_THEIR_CHOICE, WHO_ELSE_ANSWERS, owesThisSession } from './the-lead-checks-in-when-they-choose';
 import { NOT_HELD_FOR_A_SEAT, whoTheSweepsMayWriteTo } from '../participants/held-for-a-seat';
 import { tellTheAdminsOfEveryoneNewlyWaiting, TOLD_WHO_IS_WAITING_FROM_KEY } from '../participants/somebody-is-waiting-at-the-door';
 import { LeaveBoardService } from '../suites/the-leave-board.service';
@@ -50,8 +51,7 @@ import { WhatsAppService } from '../whatsapp/whatsapp.service';
 import { TEMPLATES } from '../whatsapp/a-message-outside-the-window';
 import { FIRST_CONTACT } from '../whatsapp/the-first-message-to-a-number';
 import { keptOffThePhone } from '../whatsapp/a-check-in-kept-off-the-phone';
-import { whatToSendThisMorning, whichChase, whenItIsDue, itIsOverdue, itIsDueTomorrow, theTeamIsAlmostIn, yourViewMatters, itOpensSoon, MORNING_ORDER, itFollowsUpTheirPromise, theCheckInIsStillOpen } from '../whatsapp/what-goes-to-a-phone';
-import { theirTimeZone } from '../whatsapp/the-persons-own-time-zone';
+import { whatToSendThisMorning, whichChase, whenItIsDue, itIsOverdue, itIsDueTomorrow, theTeamIsAlmostIn, yourViewMatters, MORNING_ORDER, itFollowsUpTheirPromise, theCheckInIsStillOpen } from '../whatsapp/what-goes-to-a-phone';
 import { endTheMonthsThatHaveEnded } from '../board/the-anchor-month-end-event';
 import { STARTED_FROM_THE_ANCHOR } from '../conversation/the-anchor-weekly-check-in';
 import { sendWhoHasGoneQuiet as sendWhoHasGoneQuietToLeads } from '../engagement/who-has-gone-quiet';
@@ -154,11 +154,12 @@ export const THE_MORNING_JOBS: { name: string; at: string; days?: number[]; meth
   { name: 'test-check-in-moves-on', at: '08:10', days: [2], method: 'sendTheTestCheckInMessagesInner' },
   { name: 'report-follow-up', at: '08:15', days: WEEKDAYS, method: 'sendTheReportFollowUpsInner' },
   { name: 'what-groundwork-is-doing', at: '08:30', days: WEEKDAYS, method: 'sendWhatGroundworkIsDoingInner' },
-  { name: 'missed-check-ins', at: '08:40', method: 'sendTheMissedCheckInsInner' },
   { name: 'who-has-gone-quiet', at: '08:45', days: [3], method: 'sendWhoHasGoneQuietInner' },
   { name: 'lead-daily-summary', at: '09:00', method: 'sendTheLeadsDailyNudgesInner' },
   /* After the summary, so the summary keeps its place and these go only on a day nothing routine went (engagement/the-new-year.ts). */
   { name: 'the-new-year', at: '09:15', days: WEEKDAYS, method: 'sendTheNewYearMessagesInner' },
+  /* After the summary too: somebody who runs a check-in has that as their one message, and hears this on a day it did not go. */
+  { name: 'missed-check-ins', at: '09:20', method: 'sendTheMissedCheckInsInner' },
   { name: 'send-whatsapp-reminders', at: '09:30', method: 'sendWhatsAppRemindersInner' },
   { name: 'participants-week', at: '12:15', days: [4], method: 'sendTheParticipantsWeeksInner' },
   { name: 'lead-weekly-letter', at: '15:00', days: [5], method: 'sendTheLeadsWeeklyLettersInner' },
@@ -840,8 +841,9 @@ export class GroundsCron implements OnApplicationBootstrap {
    * AN INVITATION THAT IS ABOUT TO LAPSE (NL-009). Nothing warned before a link lapsed, so a person who
    * lost the mail quietly never arrived and the lead never knew. Two days out the invitee is told, with
    * the link that still works; once it has lapsed the lead reads it in her morning, once (group 11).
+   * Before the morning's nudges, so on that day this is the one reminder they are sent about it.
    */
-  @Cron('0 7 * * *', { timeZone: 'UTC' })
+  @Cron('0 5 * * *', { timeZone: 'UTC' })
   async tellThemBeforeAnInviteLapses() {
     await onceAcrossCopies(this.prisma, 'tell-them-before-an-invite-lapses', theDay(), () => this.prisma.withAdvisoryLock(CronLock.INVITE_EXPIRY, async () => {
       const now = new Date();
@@ -914,6 +916,7 @@ export class GroundsCron implements OnApplicationBootstrap {
         status: CheckInStatus.NOT_STARTED,
         sessionReadyNotifiedAt: null,
         availableFrom: { lte: now },
+        ...NOT_LEFT_TO_THEIR_CHOICE,
         participant: { userId: { not: null }, ...NOT_HELD_FOR_A_SEAT, ground: { status: { notIn: A_GROUND_NO_MESSAGE_IS_ABOUT }, organizationId: { notIn: paused } } },
       },
       select: {
@@ -921,12 +924,15 @@ export class GroundsCron implements OnApplicationBootstrap {
         groundId: true,
         sessionNumber: true,
         availableFrom: true,
+        openedAnnouncedAt: true,
         participant: {
           select: {
             id: true,
             email: true,
             userId: true,
-            ground: { select: { label: true, simplerWords: true, organizationId: true, overWhatsApp: true } },
+            partyType: true,
+            managingOnly: true,
+            ground: { select: { label: true, simplerWords: true, organizationId: true, overWhatsApp: true, participants: WHO_ELSE_ANSWERS } },
             /* No recordEntries here, structurally (NL-007): this sweep used to put the person's last
                private record line into the mail and the WhatsApp body as "Last time: ...". The product's
                central promise is that nothing they wrote reaches a mailbox; the reminder never needed it. */
@@ -944,6 +950,8 @@ export class GroundsCron implements OnApplicationBootstrap {
     for (const ci of newlyOpen) {
       const p = ci.participant;
       if (awayUntilOn(leave.get(p.id), now)) continue;
+      /* Somebody who runs a check-in too is asked inside their daily summary, so the opening waits for it (one-conversation-a-week.ts). */
+      if (await theirSummaryIsStillToCome(this.prisma, { ...p, organizationId: p.ground.organizationId }, now)) continue;
       const checkInUrl = this.email.buildCheckInUrl(ci.id);
       try {
         /**
@@ -953,6 +961,8 @@ export class GroundsCron implements OnApplicationBootstrap {
          * every session on whichever number the organisation uses. This sweep used to send its own
          * WhatsApp message as well, so a person got two for one session (survey items 7 and 8).
          */
+        /* One opening a day: this one is asked in the conversation of the check-in already opened to them today, or goes another day (one-conversation-a-week.ts). */
+        const others = await anotherOpeningWentToday(this.prisma, { email: p.email, phone: p.user?.phoneNumber ?? null, checkInId: ci.id }, now);
         /* Decision 136's notice, folded into the opening so it is one message that day (reviewer, 14 October). */
         const missed = await theMissedNoticeToFold(this.prisma, p.userId, p.id, now).catch(() => null);
         /*
@@ -970,9 +980,11 @@ export class GroundsCron implements OnApplicationBootstrap {
            */
           const tried: any[] = await Promise.resolve(this.prisma.whatsAppSend.findMany({ where: { checkInId: ci.id, kind: { startsWith: 'checkin-open' } }, select: { kind: true, sentAt: true } })).catch(() => []);
           const became = whatBecameOfIt(Array.isArray(tried) ? tried : []);
-          const since = (ci as any).availableFrom ? new Date((ci as any).availableFrom).getTime() : now.getTime();
+          const since = whenItWasAnnounced(ci, now);
+          if (became === 'not-yet' && others) continue;
           if (became === 'not-yet' && now.getTime() - since < THE_WHATSAPP_OPENING_MAY_TAKE_MS) continue;
-          if (became !== 'did-not-go') {
+          /* Nothing tried by now is the opening that waited for another day: it goes by email, never told as sent. */
+          if (became === 'went') {
             await this.prisma.checkIn.update({ where: { id: ci.id }, data: { sessionReadyNotifiedAt: now } });
             continue;
           }
@@ -980,7 +992,7 @@ export class GroundsCron implements OnApplicationBootstrap {
         /* ONE CHANNEL FOR EVERY OPENING (release plan Part 0; Drop Access run 1, item 10): when the WhatsApp opening went, or is held
            for the night, no email goes; while it is still on its way the email waits for the next sweep. See an-opening-goes-on-one-channel. */
         const should = await theEmailOpeningShould(this.prisma, ci as any, now);
-        if (should === 'wait') continue;
+        if (should === 'wait' || (should === 'send' && others)) continue;
         if (should === 'skip') {
           await this.prisma.checkIn.update({ where: { id: ci.id }, data: { sessionReadyNotifiedAt: now } });
           continue;
@@ -1155,7 +1167,7 @@ export class GroundsCron implements OnApplicationBootstrap {
    * this is. What it says and never says is in engagement/the-leads-daily-nudge.ts.
    */
   /**
-   * MISSED CHECK-INS, TOLD TO THE PERSON FIRST (decision 136), at twenty to nine where the organisation is: once per run of misses, by email. See engagement/missed-check-ins-told-first.ts.
+   * MISSED CHECK-INS, TOLD TO THE PERSON FIRST (decision 136), at twenty past nine where the organisation is: once per run of misses, by email. See engagement/missed-check-ins-told-first.ts.
    */
   async sendTheMissedCheckInsInner(now: Date = new Date()): Promise<{ tried: number }> {
     const result = await sendTheMissedCheckInsToThePeople(
@@ -1173,7 +1185,7 @@ export class GroundsCron implements OnApplicationBootstrap {
       if (this.moduleRef) { const { BoardService } = await import('../board/board.service'); boards = this.moduleRef.get(BoardService, { strict: false }); }
     } catch { boards = undefined; }
     const result = await sendTheLeadsDailyNudges(
-      { prisma: this.prisma, whatsapp: this.whatsapp as any, email: this.email as any, boards: { leave: this.leave, timeSheets: this.timeSheets, spending: this.spending }, frontendUrl: this.config.get<string>('resend.frontendUrl') || '', ...(boards ? { board: { get: (groundId: string, userId: string) => boards.get(groundId, userId) } } : {}) },
+      { prisma: this.prisma, prepareTheOpening: (id: string) => Promise.resolve(this.conversation?.prepareTheOpening?.(id)), whatsapp: this.whatsapp as any, email: this.email as any, boards: { leave: this.leave, timeSheets: this.timeSheets, spending: this.spending }, frontendUrl: this.config.get<string>('resend.frontendUrl') || '', ...(boards ? { board: { get: (groundId: string, userId: string) => boards.get(groundId, userId) } } : {}) },
       now,
     ).catch((err: any) => { this.logger.warn(`The leads' daily nudges could not be sent: ${err?.message}`); return { tried: 0 }; });
     if (result.tried) this.logger.log(`Lead daily nudge: ${result.tried} tried.`);
@@ -1196,7 +1208,7 @@ export class GroundsCron implements OnApplicationBootstrap {
       if (this.moduleRef) { const { BoardService } = await import('../board/board.service'); boards = this.moduleRef.get(BoardService, { strict: false }); }
     } catch { boards = undefined; }
     return sendTheLeadsDailyNudges(
-      { prisma: this.prisma, whatsapp: this.whatsapp as any, email: this.email as any, boards: { leave: this.leave, timeSheets: this.timeSheets, spending: this.spending }, frontendUrl: this.config.get<string>('resend.frontendUrl') || '', ...(boards ? { board: { get: (groundId: string, userId: string) => boards.get(groundId, userId) } } : {}) },
+      { prisma: this.prisma, prepareTheOpening: (id: string) => Promise.resolve(this.conversation?.prepareTheOpening?.(id)), whatsapp: this.whatsapp as any, email: this.email as any, boards: { leave: this.leave, timeSheets: this.timeSheets, spending: this.spending }, frontendUrl: this.config.get<string>('resend.frontendUrl') || '', ...(boards ? { board: { get: (groundId: string, userId: string) => boards.get(groundId, userId) } } : {}) },
       now, { onlyTheDirectMorningAt7: true },
     ).catch((err: any) => { this.logger.warn(`The direct mornings could not be sent: ${err?.message}`); return { tried: 0 }; });
   }
@@ -1425,7 +1437,7 @@ export class GroundsCron implements OnApplicationBootstrap {
   private async whoHasAnswered(groundId: string, sessionNumber: number): Promise<{ answered: number; ofHowMany: number }> {
     const rows: any[] = await this.prisma.checkIn.findMany({
       where: { groundId, sessionNumber },
-      select: { status: true, participant: { select: { id: true, userId: true, managingOnly: true, partyType: true, ground: { select: { organizationId: true } } } } },
+      select: { status: true, participant: { select: { id: true, userId: true, managingOnly: true, partyType: true, ground: { select: { organizationId: true, participants: WHO_ELSE_ANSWERS } } } } },
     });
     /* Who is not let in yet, by the one reader at the door (group C third review). */
     const marked = new Map((await withWhoIsNotLetInMarked(this.prisma, rows.map((r) => r.participant).filter(Boolean))).map((p) => [p.id, p]));
@@ -1433,65 +1445,6 @@ export class GroundsCron implements OnApplicationBootstrap {
     /* Decision 133: the lead counts only when they checked in this session. */
     const counted = rows.filter((r) => (owesThisSession(r.participant) || r.status === CheckInStatus.COMPLETED) && !isNotLetInYet(r.participant));
     return { answered: counted.filter((r) => r.status === CheckInStatus.COMPLETED).length, ofHowMany: counted.length };
-  }
-
-  /**
-   * checkin_opens_soon: an hour before a session opens at a set time, once. Every quarter of an hour,
-   * for sessions opening between 45 and 60 minutes from now, with the same rules as the morning.
-   */
-  @Cron('*/15 * * * *', { timeZone: 'UTC' })
-  async sendWhatsAppOpensSoon() {
-    await this.sendWhatsAppOpensSoonInner().catch((err) => this.logger.warn(`WhatsApp opens-soon sweep failed: ${err?.message}`));
-  }
-
-  async sendWhatsAppOpensSoonInner(now: Date = new Date()): Promise<{ sent: number }> {
-    const nameFor = theNamesOfReadersCheckIns(this.prisma);
-    const soon: any[] = await everyRowAPageAtATime((page) => this.prisma.checkIn.findMany({
-      where: {
-        status: CheckInStatus.NOT_STARTED,
-        availableFrom: { gt: new Date(now.getTime() + 45 * 60_000), lte: new Date(now.getTime() + 60 * 60_000) },
-        participant: { userId: { not: null }, ...NOT_HELD_FOR_A_SEAT, ground: { status: { notIn: [...TERMINAL, ...HELD] } } },
-      },
-      select: {
-        id: true, groundId: true, availableFrom: true, participantId: true,
-        ground: { select: { label: true, organizationId: true, overWhatsApp: true, simplerWords: true, cadence: true, cadenceDays: true } },
-        participant: { select: { id: true, email: true, userId: true, user: { select: { firstName: true, email: true, phoneNumber: true, isActive: true, deletedAt: true } } } },
-      },
-      ...page,
-    }), 200);
-    const turnedOn = await organisationsWhereWhatsAppIsOn(this.whatsapp, soon.map((c) => c.ground.organizationId));
-    const leave = await leaveOfThePeopleOn(this.prisma, [...new Set(soon.map((c) => c.groundId))]);
-    let sent = 0;
-    for (const ci of soon) {
-      try {
-        if (keptOffThePhone(ci.ground)) continue;
-        /*
-         * ONE ROUTINE MESSAGE A DAY (pilots, 13 October 2026, problem 14). A daily check-in is told it is open every
-         * morning; "opens in an hour" an hour before it was a second message about the same thing, every day. The
-         * opening notice is the one, so a daily check-in is not told it opens soon.
-         */
-        if (ci.ground.cadence === 'DAILY') continue;
-        if (!turnedOn.has(ci.ground.organizationId)) continue;
-        if (awayUntilOn(leave.get(ci.participantId), new Date(ci.availableFrom))) continue;
-        const user = ci.participant.user;
-        if (user && (user.isActive === false || user.deletedAt)) continue;
-        const before = await this.prisma.whatsAppSend.findFirst({ where: { checkInId: ci.id, kind: { in: ['opens-soon', 'opens-soon:template'] } }, select: { id: true } });
-        if (before) continue;
-        if (await isAGuestIn(this.prisma, ci.ground.organizationId, { userId: ci.participant.userId, email: ci.participant.email, userEmail: user?.email })) continue;
-        const person = ci.participant.email
-          ? await this.prisma.person.findFirst({ where: { organizationId: ci.ground.organizationId, email: ci.participant.email, active: true }, select: { phone: true, timezone: true } })
-          : null;
-        const phone = person?.phone ?? user?.phoneNumber ?? null;
-        if (!phone) continue;
-        /* The hour in the person's own zone, with the zone named (B-140). */
-        const said = itOpensSoon({ firstName: user?.firstName, label: await nameFor({ userId: ci.participant.userId, email: ci.participant.email }, ci.groundId, ci.ground.label) }, new Date(ci.availableFrom), ci.ground.simplerWords, theirTimeZone(person?.timezone, phone));
-        await this.whatsapp.sendFor(ci.ground.organizationId, phone, said.text, { checkInId: ci.id, kind: said.kind, params: said.params });
-        sent++;
-      } catch (err: any) {
-        this.logger.warn(`WhatsApp opens-soon failed for check-in ${ci.id}: ${err?.message}`);
-      }
-    }
-    return { sent };
   }
 
   /**
@@ -1542,6 +1495,8 @@ export class GroundsCron implements OnApplicationBootstrap {
         /* Told once per number (Drop Access, 21 October; findings 1.4 E): an opening to a number since changed never stops the one to the new number. */
         const before = await this.prisma.whatsAppSend.findFirst({ where: { checkInId: ci.id, kind: { startsWith: 'checkin-open' }, phone: { in: formsOfTheSameNumber(phone) } }, select: { id: true } });
         if (before) continue;
+        /* One opening a day, for somebody invited to two check-ins too (one-conversation-a-week.ts). */
+        if (await anotherOpeningWentToday(this.prisma, { email: ci.participant.email, phone, checkInId: ci.id }, now)) continue;
         const said = theCheckInIsOpen({ firstName: person?.givenName ?? signIn?.firstName ?? null, label: g.label }, g.simplerWords);
         await this.whatsapp.sendFor(g.organizationId, phone, said.text, { checkInId: ci.id, kind: said.kind, params: said.params });
         sent++;
@@ -1558,6 +1513,7 @@ export class GroundsCron implements OnApplicationBootstrap {
         status: CheckInStatus.NOT_STARTED,
         openedAnnouncedAt: null,
         OR: [{ availableFrom: null }, { availableFrom: { lte: now } }],
+        ...NOT_LEFT_TO_THEIR_CHOICE,
         participant: { userId: { not: null }, ...NOT_HELD_FOR_A_SEAT, ground: { status: { notIn: A_GROUND_NO_MESSAGE_IS_ABOUT }, organizationId: { notIn: paused } } },
       },
       select: {
@@ -1565,12 +1521,17 @@ export class GroundsCron implements OnApplicationBootstrap {
         groundId: true,
         participantId: true,
         sessionNumber: true,
-        participant: { select: { email: true, userId: true, ground: { select: { organizationId: true } } } },
+        sessionReadyNotifiedAt: true,
+        participant: { select: { email: true, userId: true, partyType: true, managingOnly: true, ground: { select: { organizationId: true, participants: WHO_ELSE_ANSWERS } } } },
       },
       take: 200,
     });
     for (const ci of opened) {
       try {
+        if (await theirSummaryIsStillToCome(this.prisma, { ...ci.participant, organizationId: ci.participant.ground.organizationId }, now)) continue;
+        /* Asked about earlier this week, in the conversation of another of their check-ins, and still not answered on its own day
+           (one-conversation-a-week.ts): its opening goes today as any opening does. */
+        if ((ci as any).sessionReadyNotifiedAt && !(await theSummaryCarried(this.prisma, ci.participant.email, ci.id, now))) await this.prisma.checkIn.update({ where: { id: ci.id }, data: { sessionReadyNotifiedAt: null } });
         /*
          * THE OPENING IS THE CHECK-IN'S OWN FIRST QUESTION (the 19 December demo recording, issue 3). A session whose opener nobody prepared (the one before
          * it was missed, or nothing changed the record) went out as "your check-in is open", so nobody was asked anything. Its opener and first

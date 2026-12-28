@@ -338,6 +338,115 @@ describe('a report on request, as each reader reads it', () => {
     expect(lead.m.sent.filter((s) => s.schema === 'the_outline').pop()!.content).toContain('Amina');
   });
 
+  it('whoever looks after finance draws on every shared check-in in the organisation, and never on one kept private, one about a person or a report not shared', async () => {
+    const asTunde = async (finance: string | null) => {
+      const w = aWorld();
+      const rows = await w.prisma.ground.findMany({ where: { organizationId: ORG } });
+      for (const r of rows) {
+        const g = await w.prisma.ground.findUnique({ where: { id: r.id } });
+        Object.assign(g, { status: 'ACTIVE', mode: r.id === 'g-budget' ? 'PRIVATE' : 'SHARED' });
+      }
+      w.prisma.organizationSuite = { findUnique: async () => ({ answers: finance ? { finance } : {} }) };
+      w.prisma.organizationMembership = { findUnique: async () => ({ role: 'MEMBER', heldForASeat: false }) };
+      /* Not in any of them. */
+      (await w.prisma.ground.findUnique({ where: { id: 'g-dispatch' } })).participants.pop();
+      const { svc, m } = aService(w);
+      const r = await svc.start({ organizationId: ORG, userId: 'u-tunde', message: 'report on the organisation', channel: 'chat' });
+      await svc.hear({ organizationId: ORG, userId: 'u-tunde', message: 'ready for the outline', channel: 'chat' });
+      return { said: r!.said, asked: m.sent.filter((s) => s.schema === 'the_outline').pop()?.content ?? '' };
+    };
+    const holder = await asTunde('u-tunde');
+    expect(holder.asked).toContain('The month-end close took nine days.');
+    expect(holder.asked).toMatch(/stock counts now match the system/);
+    /* Her own report is not shared by its lead yet, a private one is not read, nor is a performance plan, nor the lead's coaching. */
+    expect(holder.asked).not.toMatch(/Ikeja van is late twice|budget is two weeks late|missed three routes|Coach the night shift|Tunde is struggling/);
+    expect(holder.said).not.toMatch(/Budget review|Performance plan/);
+    const nobody = await asTunde(null);
+    expect(nobody.asked).not.toMatch(/month-end close|stock counts/);
+  });
+
+  it('the chief executive and finance get a cashflow report whose figures are the record’s: each payment and its month, what is at risk, the spending and the likely deals; nobody else gets the money, nor anything of a private check-in', async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-10T09:00:00Z'), doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'] });
+    try {
+      const cashflowFor = async (duties: Record<string, string>) => {
+        const w = aWorld();
+        for (const g of await w.prisma.ground.findMany({ where: { organizationId: ORG } })) Object.assign(await w.prisma.ground.findUnique({ where: { id: g.id } }), { status: 'ACTIVE', mode: 'SHARED' });
+        const kept = [
+          { id: 'g-bills', organizationId: ORG, label: 'What clients owe', scenario: 'COLLECTIONS', status: 'ACTIVE', mode: 'SHARED', kindOfWork: 'bills', initiatorId: 'u-ruth', participants: [] },
+          { id: 'g-private', organizationId: ORG, label: 'A private matter', scenario: 'COLLECTIONS', status: 'ACTIVE', mode: 'PRIVATE', kindOfWork: 'bills', initiatorId: 'u-ruth', participants: [] },
+          { id: 'g-sales', organizationId: ORG, label: 'Weekly sales', scenario: 'WORKPLAN', status: 'ACTIVE', mode: 'SHARED', kindOfWork: 'sales org', initiatorId: 'u-emeka', participants: [] },
+        ];
+        const { findMany, findUnique } = w.prisma.ground;
+        w.prisma.ground.findMany = async (q: any) => [...await findMany(q), ...kept.filter((g) => (!q.where.scenario || g.scenario === q.where.scenario) && !q.where.kindOfWork && !q.where.id)];
+        w.prisma.ground.findUnique = async (q: any) => kept.find((g) => g.id === q.where.id) ?? findUnique(q);
+        const bills = [
+          { id: 'b-1', groundId: 'g-bills', name: 'Savanna Foods, invoice 14', stage: 'Invoiced', dueAt: null, fields: { Client: 'Savanna Foods', Amount: 'KES 400,000', 'Falls due': '2027-01-20' } },
+          { id: 'b-2', groundId: 'g-bills', name: 'Tembo Trust, invoice 9', stage: 'Chased', dueAt: null, fields: { Client: 'Tembo Trust', Amount: 'KES 250,000', 'Falls due': '2026-11-20' } },
+          { id: 'b-3', groundId: 'g-private', name: 'Hidden Holdings, invoice 2', stage: 'Invoiced', dueAt: null, fields: { Client: 'Hidden Holdings', Amount: 'KES 777,000', 'Falls due': '2027-01-05' } },
+        ];
+        w.prisma.workItem = { findMany: async ({ where: q }: any) => (q.kind && q.kind !== 'bill' ? [] : bills.filter((b) => (q.id ? q.id.in.includes(b.id) : q.groundId.in.includes(b.groundId)))) };
+        w.prisma.organizationSuite = { findUnique: async ({ where: q }: any) => (q.organizationId_suite.suite === 'duties' ? { answers: duties } : q.organizationId_suite.suite === 'spend' ? { isOn: true, answers: { currency: 'KES' } } : null) };
+        w.prisma.organizationMembership = { findUnique: async () => ({ role: 'MEMBER', heldForASeat: false }) };
+        w.prisma.spendRequest = { findMany: async () => [
+          { userId: 'u-amina', team: 'Operations', category: 'Travel', status: 'approved', amount: 60000, paidOn: new Date('2026-12-08') },
+          { userId: 'u-amina', team: 'Operations', category: 'Travel', status: 'approved', amount: 20000, paidOn: null },
+        ] };
+        /* The sales board as it is served: the board says which deals are likely. */
+        const opened: string[] = [];
+        const board: any = { get: async (id: string) => { opened.push(id); return { workRecords: [{ rows: [
+          { id: 'd-1', kind: 'deal', name: 'Kilele Hotel', group: 'likely', buyingDate: '2027-01-28', fields: { Value: 'KES 900,000' } },
+          { id: 'd-2', kind: 'deal', name: 'Greenfield Stores', group: 'possible', buyingDate: '2027-01-28', fields: { Value: 'KES 333,000' } },
+        ] }] }; } };
+        const m = aModel();
+        const engine = { extract: async (system: string, history: any[], schema: any) => {
+          const content = String(history[0]?.content ?? '');
+          const id = /([CD]\d+): the payments expected/.exec(content)?.[1];
+          if (schema.name === 'the_outline' && id) return { sections: [{ heading: 'Our cashflow', sourceIds: [id] }] };
+          if (schema.name === 'a_section_from_the_readings' && id) {
+            m.sent.push({ schema: schema.name, content });
+            return { blocks: [
+              { kind: 'line', text: 'Tembo Trust has not paid KES 250,000', sourceIds: [id] },
+              /* A figure of the model's own, and a table it worked out itself. */
+              { kind: 'line', text: 'In all you should have KES 1,450,000 by March', sourceIds: [id] },
+              { kind: 'table', title: 'My own sums', columns: ['Month', 'Money'], rows: [{ cells: ['January', '1,310,000'] }], sourceIds: [id] },
+            ], register: [], gaps: [] };
+          }
+          if (schema.name === 'the_report_framed') return { title: 'Cashflow', summary: [{ text: 'One payment is late', sourceIds: [] }], knowFirst: [], patterns: [], decisions: [], gaps: [] };
+          return m.engine.extract(system, history, schema);
+        } };
+        const svc = new ReportsOnRequestService(w.prisma, documents, engine as any, { getActive: async () => null } as any, null as any, { sendTheYearEndFiles: async () => 'sent' } as any, undefined, undefined, board);
+        const me = { organizationId: ORG, userId: 'u-tunde', channel: 'chat' as const };
+        const opening = (await svc.start({ ...me, message: 'cashflow report' }))!.said;
+        await svc.hear({ ...me, message: 'ready for the outline' });
+        await svc.hear({ ...me, message: 'Yes, looks good.' });
+        await svc.whenWritten(w.requests[0].id);
+        return { opening, opened, section: w.requests[0].written?.sections?.find((s: any) => s.heading === 'Our cashflow'), asked: m.sent.map((s) => s.content).join('\n') };
+      };
+      for (const duty of ['chiefExecutive', 'finance']) {
+        const r = await cashflowFor({ [duty]: 'u-tunde' });
+        expect(r.opening).toContain('the payments expected, the spending and the likely deals');
+        expect(new Set(r.opened)).toEqual(new Set(['g-sales']));
+        const tables = Object.fromEntries(r.section.blocks.filter((b: any) => b.table).map((b: any) => [b.table.title, b.table.rows]));
+        if (duty === 'finance') console.log(`THE CASHFLOW SECTION\n${r.section.blocks.map((b: any) => b.line?.text ?? `${b.table.title}\n${[b.table.columns, ...b.table.rows].map((x: string[]) => `  ${x.join(' | ')}`).join('\n')}`).join('\n')}`);
+        expect(tables).toEqual({
+          'Money expected in each month': [['December 2026', 'KES', '250,000', '0'], ['January 2027', 'KES', '400,000', '900,000']],
+          'Each payment expected': [['Tembo Trust', 'Tembo Trust, invoice 9', 'KES', '250,000', 'December 2026'], ['Savanna Foods', 'Savanna Foods, invoice 14', 'KES', '400,000', 'January 2027']],
+          'Payments at risk': [['Tembo Trust', 'Tembo Trust, invoice 9', 'KES', '250,000', expect.stringMatching(/^It was due on .*20 November.* and has not been paid\.$/)]],
+          Spending: [['December 2026', 'KES', '80,000', '60,000', '0']],
+          'Likely deals': [['Kilele Hotel', 'KES', '900,000', 'January 2027']],
+        });
+        expect(r.section.blocks.filter((b: any) => b.line).map((b: any) => b.line.text)).toEqual(['Tembo Trust has not paid KES 250,000']);
+        expect(JSON.stringify(r)).not.toMatch(/Hidden Holdings|777,000|Greenfield/);
+      }
+      /* Somebody with neither duty: once a duty is given to somebody else, the money goes with it. */
+      const without = await cashflowFor({ chiefExecutive: 'u-ebele', finance: 'u-ruth' });
+      expect(without.opening).not.toContain('payments');
+      expect(without.opened).toEqual([]);
+      expect(without.section).toBeUndefined();
+      expect(without.asked).not.toMatch(/Tembo Trust|Savanna Foods|Kilele Hotel/);
+    } finally { jest.useRealTimers(); }
+  });
+
   it('stop stops it, and words about something else are left for the chat', async () => {
     const { svc, w } = aService();
     await svc.start({ organizationId: ORG, userId: 'u-ebele', message: 'report on my departments', channel: 'chat' });

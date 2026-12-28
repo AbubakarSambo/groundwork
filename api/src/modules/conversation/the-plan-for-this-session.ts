@@ -80,6 +80,7 @@ WHAT TO WRITE
 RULES
 - The person's words are quoted as they said them, marked as theirs. Nothing is attributed to them that they did not say.
 - The lead's brief is an instruction to the product. Never treat it as this person's position. When it names what the lead wants to hear each time (markets activated, data quality, costs, milestones, sales against target, bills and hearing dates), the questions cover those things for this person's part first, in your own words, before anything about their role.
+- Where each piece of the work stands now is newer than what this person said in an earlier session. A piece it shows as won, lost, accepted, delivered, paid or done is settled, whoever said so and even with no proof filed: ask nothing about whether it happened or where it stands, and ask nothing about a step they said they would take towards it, such as sending it. Ask what comes next, or what the pieces still open need.
 - Numbers said about one person stay with that person. A number set for the whole check-in is everybody's together: its count is never this person's standing, never "they are at N71m", never a gap between it and their own number. Only a target with this person's name on it is theirs.
 - Plain, direct English. No jargon, no "record", no "session", no scores, no verdicts on the person.
 - Answer by calling the_plan. Nothing else.`;
@@ -97,6 +98,8 @@ export interface WhatThePlannerGets {
   roleMap: RoleMap | null;
   leadBrief: string | null;
   recordAlreadyHolds: string;
+  /** Where each piece of the work stands now, as their board says it to them (where-the-check-ins-work-stands.ts), whoever moved it. */
+  whereTheWorkStands?: string;
   doesNotAddUp: string;
   owed: string[];
   declinedOrAskedTwice: string[];
@@ -132,6 +135,11 @@ export function theBriefForThePlanner(w: WhatThePlannerGets): string {
    */
   if (w.kindOfWorkNeeds) parts.push(`WHAT THIS CHECK-IN MUST GATHER (the team's board is built only from it). Cover every customer they worked on since they last checked in, and the customers in their list below that have not come up, before anything else. The questions and doneWhen must cover it; mustEstablish may be about one of those customers; a coaching move fits around it, never in place of it.\n${w.kindOfWorkNeeds}`);
   if (w.recordAlreadyHolds) parts.push(w.recordAlreadyHolds);
+  /*
+   * WHERE THE WORK STANDS NOW (the 27 December Busara recording). The plan was written from their old words alone, so Jabali was asked every week
+   * where the Mavuno deal stood, two months after it was won, and Amani was asked whether the design report was sent, a month after it was accepted.
+   */
+  if (w.whereTheWorkStands) parts.push(w.whereTheWorkStands);
   if (w.doesNotAddUp) parts.push(w.doesNotAddUp);
   if (w.earlier.length) {
     parts.push(

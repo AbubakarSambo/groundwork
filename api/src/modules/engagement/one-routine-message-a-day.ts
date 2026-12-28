@@ -1,6 +1,8 @@
 import { A_GROUND_NO_MESSAGE_IS_ABOUT } from '../grounds/a-ground-that-has-ended';
-import { FIRST_MESSAGES, OPENING_OR_CLOSING } from '../whatsapp/a-message-outside-the-window';
+import { FIRST_MESSAGES } from '../whatsapp/a-message-outside-the-window';
 import { formsOfTheSameNumber } from '../whatsapp/a-number-whatsapp-can-reach';
+import { NOT_LEFT_TO_THEIR_CHOICE } from '../grounds/the-lead-checks-in-when-they-choose';
+import { isAZone, theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
 
 /**
  * ONE ROUTINE MESSAGE A PERSON A DAY, ACROSS EMAIL AND WHATSAPP TOGETHER (decision 109, item 6; engagement spec section 26 and 33).
@@ -10,18 +12,22 @@ import { formsOfTheSameNumber } from '../whatsapp/a-number-whatsapp-can-reach';
  * nobody having asked for it. The exceptions are written down here, by name, and are never counted and never held:
  *
  *   - an approval waiting for somebody (decisions 13, 83 and 92 already say so);
- *   - a check-in opening or closing for them (the session is ready, the time is running out, it ran out, it was reopened);
+ *   - a check-in opening for them, which is never held by the count, but is the day's one message: nothing routine follows it that day;
+ *   - the time running out on a check-in, the only warning before it stops;
  *   - everything somebody asked for, which is not routine at all (a report they took part in, an invitation, a sign-in link);
  *   - what is about the running of the product for an admin (a dying webhook).
  *
  * The day is the UTC day, as WhatsApp's count always was. What was held back is not written down as sent. Whether it is tried again is the sender's:
  * the sweeps that stamp nothing until it went (this week's messages, the test and what-is-new emails) try again on another day. The ones that are
- * events, or that must not be late, are NOT in the list below and so are never held: an invitation about to lapse, a code about to expire, the lead's
- * weekly letter (on a Friday it outranks the WhatsApp summary of the morning), and a participant being blocked.
+ * events, or that must not be late, are NOT in the lists below and so are never held: a code about to expire, and a participant being blocked.
+ *
+ * ONE OWNER, FOR BOTH DOORS (the Busara brief, the burden test: "one message a day at most, none when nothing needs them"). Whether something
+ * goes out unasked is decided by whatBecomesOfIt, at the bottom of this file, and by nothing else: the email door and the WhatsApp door both
+ * ask it, and no sender keeps a rule of its own.
  */
 export const ROUTINE_EMAILS: ReadonlySet<string> = new Set([
   'sendNudge', 'sendAbsenceReminder', 'sendActivationReminder', 'sendFeedbackRequest',
-  'sendRoundDigest', 'sendTestCheckInMovesOn', 'sendHeresWhatIsNew', 'sendYourWeek', 'sendLeadFirstCheckIn', 'sendTheReportFollowUp', 'sendWhoHasGoneQuiet', 'sendWaitingOnThePeople', 'sendWhoHasNotStarted', 'sendTheLeadsDailyNudge', 'sendMissedCheckIns',
+  'sendRoundDigest', 'sendHeresWhatIsNew', 'sendYourWeek', 'sendTheReportFollowUp', 'sendWhoHasGoneQuiet', 'sendWaitingOnThePeople', 'sendWhoHasNotStarted', 'sendTheLeadsDailyNudge', 'sendMissedCheckIns',
   /* The free month's reminder to an admin (15 October): Groundwork decides to send it, so it is the day's one. Not the four weeks'
      countdown after it (sendGroundworkPausesSoon, 2 November): a day's email held to another day would say the wrong number of days. */
   'sendFreeMonthEndsSoon',
@@ -31,10 +37,30 @@ export const ROUTINE_EMAILS: ReadonlySet<string> = new Set([
   'sendTheYearEndProgress',
   /* The year-end offer and the welcome back (engagement/the-new-year.ts, 11 December 2026): Groundwork decides to send them, so each is the day's one. */
   'sendTheNewYearMessage',
+  /* An invitation about to lapse is that day's reminder about the check-in: its sweep goes before the nudges (grounds.cron.ts), so the two are one. */
+  'sendInviteAboutToLapse',
   /* Not 'sendTimeRunningOut' (Release 1, pull request 5): "runs out in 7 days" is the only warning before a check-in is stalled, and the
      summary's lines can be cut for room, so it stays an email of its own rather than waiting for the summary and folding into it
      (docs/release-questions.md). It never holds the summary back: the summary is never held by the day's count. */
 ]);
+
+/**
+ * THE DAY'S DIGESTS (Hafsah, the Busara brief, "The burden test": "One message a day at most. Reminders, summaries and digests for a person are
+ * combined into a single daily message at most"). News about a check-in that loses nothing by waiting for the morning. The first message of the
+ * day may be one of these; where the person has already had one, by either door, it is kept and goes inside their next day's message, as one
+ * mail (email.service.ts, keepUntil). Kept, and never dropped like a reminder, because nothing says it again.
+ */
+export const THE_DAYS_DIGESTS: ReadonlySet<string> = new Set([
+  'sendReportReady', 'sendTeamUpdateAllIn', 'sendParticipantCheckedIn', 'sendTheLeadsWeeklyLetter', 'sendStalledNotification', 'sendReopenedNotification', 'sendGroundClosed', 'sendGroundApproved',
+]);
+/**
+ * WHAT ASKS NOTHING OF THE PERSON IS NEVER SENT UNASKED: it stays on the page they open. "You set up "Monday check-in", and nobody else is in it
+ * yet", "Try it now on one real situation", and "Rafiki confirmed Savings groups".
+ */
+export const THEY_ASK_NOTHING: ReadonlySet<string> = new Set(['sendLeadFirstCheckIn', 'sendTestCheckInMovesOn', 'sendTheLeadConfirmedIt']);
+
+/** Every mail that is somebody's one message of the day: the routine ones, the digests, and a check-in opening. What the count reads, and what held digests go inside. */
+export const THE_DAYS_EMAILS: ReadonlySet<string> = new Set([...ROUTINE_EMAILS, ...THE_DAYS_DIGESTS, 'sendSessionReady']);
 
 /**
  * THE LEAD'S DAILY SUMMARY WINS (standing decision, 18 October 2026; Drop Access run 1, items 16 and 24). For somebody who runs a check-in,
@@ -44,13 +70,17 @@ export const ROUTINE_EMAILS: ReadonlySet<string> = new Set([
  * Approvals and security mail are not routine and are never held by this. The summary itself is never held back by the day's count.
  */
 export const THE_SUMMARY_SENDERS: ReadonlySet<string> = new Set(['sendTheLeadsDailyNudge']);
+/** The summary on WhatsApp, and Friday's weekly insight, which takes its place (decision 105 item 2). */
+const THE_SUMMARY_KINDS: ReadonlySet<string> = new Set(['lead-summary', 'anchor-weekly-insight']);
 /** Whether this address runs a check-in that is still going: the person whose morning summary routine mail waits for. */
 export async function theyRunACheckIn(prisma: any, email: string): Promise<boolean> {
-  const one = await Promise.resolve(prisma?.ground?.findFirst?.({
+  return !!(await aCheckInTheyRun(prisma, email));
+}
+async function aCheckInTheyRun(prisma: any, email: string): Promise<{ organizationId?: string | null } | null> {
+  return (await Promise.resolve(prisma?.ground?.findFirst?.({
     where: { initiator: { email: { equals: String(email ?? '').trim(), mode: 'insensitive' } }, status: { notIn: A_GROUND_NO_MESSAGE_IS_ABOUT } },
-    select: { id: true },
-  })).catch(() => null);
-  return !!one;
+    select: { id: true, organizationId: true },
+  })).catch(() => null)) ?? null;
 }
 
 /** The summary goes at 9am in Lagos (grounds.cron.ts, sendTheLeadsDailyNudges); routine mail to a lead waits until half an hour after. */
@@ -60,10 +90,10 @@ export function justAfterTheSummary(now: Date): Date {
   return at;
 }
 
-/** A WhatsApp message Groundwork writes first that is the day's routine one: every first message except a check-in opening or closing. */
+/** A WhatsApp message Groundwork writes first that is the day's routine one: every first message except a check-in opening. */
 export function aRoutineWhatsApp(kind: string | null | undefined): boolean {
   const base = (kind ?? '').split(':')[0];
-  return !!base && FIRST_MESSAGES.has(base) && !OPENING_OR_CLOSING.has(base);
+  return !!base && FIRST_MESSAGES.has(base) && base !== 'checkin-open';
 }
 
 export const THEY_HAD_ONE_TODAY = 'They have already been sent one routine message today, by email or on WhatsApp, and one a day is the most Groundwork sends.';
@@ -104,13 +134,13 @@ export async function whoTheyAre(prisma: any, from: { email?: string | null; pho
   return { emails: [...emails], phones: [...phones] };
 }
 
-/** How many routine messages this person has been sent today, by each door. Counts only what went. A lookup that fails counts nothing: the message is not lost for it. */
-export async function theirRoutineMessagesToday(prisma: any, from: { email?: string | null; phone?: string | null }, now: Date = new Date()): Promise<{ email: number; whatsapp: number }> {
+/** How many of the day's messages this person has been sent today, by each door, a check-in opening among them (the burden test). Counts only what went. A lookup that fails counts nothing: the message is not lost for it. */
+export async function theirRoutineMessagesToday(prisma: any, from: { email?: string | null; phone?: string | null }, now: Date = new Date()): Promise<{ email: number; whatsapp: number; theSummary: boolean; anOpening: boolean }> {
   const them = await whoTheyAre(prisma, from);
   const today = startOfTheDay(now);
   const emailRows: any[] = them.emails.length && prisma?.notification?.findMany
     ? await Promise.resolve(prisma.notification.findMany({
-        where: { channel: 'email', outcome: 'sent', createdAt: { gte: today }, toAddress: { in: them.emails }, sender: { in: [...ROUTINE_EMAILS] } },
+        where: { channel: 'email', outcome: 'sent', createdAt: { gte: today }, toAddress: { in: them.emails }, sender: { in: [...THE_DAYS_EMAILS] } },
         select: { sender: true },
       })).catch(() => [])
     : [];
@@ -120,8 +150,63 @@ export async function theirRoutineMessagesToday(prisma: any, from: { email?: str
         select: { kind: true },
       })).catch(() => [])
     : [];
+  const mails = Array.isArray(emailRows) ? emailRows : [];
+  const texts = (Array.isArray(whatsappRows) ? whatsappRows : []).map((r) => String(r.kind ?? '').split(':')[0]).filter((kind) => FIRST_MESSAGES.has(kind));
   return {
-    email: (Array.isArray(emailRows) ? emailRows : []).length,
-    whatsapp: (Array.isArray(whatsappRows) ? whatsappRows : []).filter((r) => aRoutineWhatsApp(r.kind)).length,
+    email: mails.length,
+    whatsapp: texts.length,
+    theSummary: mails.some((r) => THE_SUMMARY_SENDERS.has(r.sender)) || texts.some((kind) => THE_SUMMARY_KINDS.has(kind)),
+    anOpening: mails.some((r) => r.sender === 'sendSessionReady') || texts.includes('checkin-open'),
   };
+}
+
+/** The summary goes at seven or at nine where the organisation is (grounds.cron.ts); by this time it has gone, or there is none today. */
+const THE_SUMMARIES_ARE_DONE_BY = 9 * 60 + 15;
+
+/** Whether the morning summary of somebody who runs a check-in may still come today. */
+export async function theSummaryIsStillToCome(prisma: any, email: string, now: Date = new Date()): Promise<boolean> {
+  const theirs = await aCheckInTheyRun(prisma, email);
+  if (!theirs) return false;
+  const zone = theirs.organizationId ? await theOrganisationsZone(prisma, theirs.organizationId).catch(() => null) : null;
+  const [hour, minute] = new Intl.DateTimeFormat('en-GB', { timeZone: isAZone(zone) ? zone : THE_PRODUCTS_OWN_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now).split(':').map(Number);
+  return hour * 60 + minute < THE_SUMMARIES_ARE_DONE_BY && !(await theirRoutineMessagesToday(prisma, { email }, now)).theSummary;
+}
+
+/** Whether a check-in opens for this person later today, or its opening is held for the morning: that is their message of the day. */
+async function theirOpeningIsStillToCome(prisma: any, emails: string[], now: Date): Promise<boolean> {
+  if (!emails.length) return false;
+  const held = await Promise.resolve(prisma?.scheduledEmail?.findFirst?.({ where: { sender: 'sendSessionReady', toAddress: { in: emails }, sentAt: null }, select: { id: true } })).catch(() => null);
+  if (held) return true;
+  const opens = await Promise.resolve(prisma?.checkIn?.findFirst?.({
+    where: {
+      status: 'NOT_STARTED', isSetup: false, isSelfCorrection: false, sessionReadyNotifiedAt: null, openedAnnouncedAt: null,
+      availableFrom: { gt: now, lt: new Date(startOfTheDay(now).getTime() + 24 * 60 * 60 * 1000) },
+      ...NOT_LEFT_TO_THEIR_CHOICE,
+      participant: { leftAt: null, awaitingSeat: false, user: { email: { in: emails, mode: 'insensitive' } }, ground: { status: { notIn: A_GROUND_NO_MESSAGE_IS_ABOUT } } },
+    },
+    select: { id: true },
+  })).catch(() => null);
+  return !!opens;
+}
+
+/**
+ * WHAT BECOMES OF SOMETHING ABOUT TO GO OUT UNASKED, by either door, named by its email sender or its WhatsApp kind:
+ *   - 'goes': it is not one of the day's messages (a reply, an approval waiting on them, an invitation, a sign-in, billing), or it is their first today;
+ *   - 'asks nothing': it needs nothing from them, so it stays on the page and is never sent;
+ *   - 'had one': their one message of today has gone, or is the opening still to come today;
+ *   - 'after the summary': their morning summary may still come, and it is their one.
+ */
+export type WhatBecomesOfIt = 'goes' | 'asks nothing' | 'had one' | 'after the summary';
+export async function whatBecomesOfIt(prisma: any, what: string, to: { email?: string | null; phone?: string | null }, now: Date = new Date()): Promise<WhatBecomesOfIt> {
+  if (THEY_ASK_NOTHING.has(what)) return 'asks nothing';
+  const theSummary = THE_SUMMARY_SENDERS.has(what) || THE_SUMMARY_KINDS.has(what);
+  /* An opening on WhatsApp is held only by another opening today: one conversation covers both (grounds/one-conversation-a-week.ts). */
+  if (what === 'checkin-open') return (await theirRoutineMessagesToday(prisma, to, now)).anOpening ? 'had one' : 'goes';
+  if (!theSummary && !ROUTINE_EMAILS.has(what) && !THE_DAYS_DIGESTS.has(what) && !aRoutineWhatsApp(what)) return 'goes';
+  const had = await theirRoutineMessagesToday(prisma, to, now);
+  if (theSummary) return had.theSummary ? 'had one' : 'goes';
+  if (had.email + had.whatsapp >= 1) return 'had one';
+  const { emails } = await whoTheyAre(prisma, to);
+  for (const email of emails) if (await theSummaryIsStillToCome(prisma, email, now)) return 'after the summary';
+  return (await theirOpeningIsStillToCome(prisma, emails, now)) ? 'had one' : 'goes';
 }

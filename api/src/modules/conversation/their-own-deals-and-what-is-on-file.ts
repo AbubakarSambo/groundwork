@@ -1,5 +1,6 @@
 import { numbersWithUnits, onASalesCheckInRead } from './what-does-not-add-up';
 import { aLineNamesTheCustomer } from '../board/one-deal-per-customer';
+import { itsPaymentIsTheirsToShow } from '../board/a-sales-aim-is-counted-from-the-deals';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
 
 /**
@@ -23,6 +24,7 @@ export interface AnOwnDeal {
   stage: string | null;
   ownerParticipantId: string | null;
   paid?: boolean;
+  paidOnItsProject?: boolean;
   signed?: boolean;
   proven?: boolean;
   dropped?: unknown;
@@ -65,6 +67,7 @@ export function theUnitsTheyGave(deal: { name: string }, lines: readonly ALineOf
 
 const onFile = (d: AnOwnDeal): string => {
   if (d.paid) return 'a payment record for it is on file';
+  if (!itsPaymentIsTheirsToShow(d)) return 'its signed contract is on file and is a project now, and finance follows its payments by its invoices, so never ask them about its payment or for proof of it';
   if (d.signed) return 'a signed order for it is on file, and no payment record yet';
   if (d.proven) return 'a document backs it, but it shows no payment and no signed order';
   return 'nothing written is on file for it, only what they said';

@@ -230,7 +230,9 @@ export async function whoHasMissedCheckIns(prisma: any, groundIds: string[], now
   const notJoined = await whoHasNotJoinedYet(prisma, people);
   /* Who is not let in yet, by the one reader at the door, each against their own check-in's organisation (group C third review). */
   people = await withWhoIsNotLetInMarked(prisma, people);
-  const theirs = people.filter((p) => !checksInOnlyWhenTheyChoose(p) && !notJoined.has(p.id) && !isNotLetInYet(p));
+  /* The lead is never told about, a lead who answers alone included: "Faraja has missed 4 of the last 4 check-ins. Speak to Faraja this week." was
+     said to Faraja (the Busara run, B4.2). */
+  const theirs = people.filter((p) => p.partyType !== 'INITIATOR' && !checksInOnlyWhenTheyChoose(p, people) && !notJoined.has(p.id) && !isNotLetInYet(p));
   if (!theirs.length) return [];
   const leave = await leaveOfThePeopleOn(prisma, [...new Set(theirs.map((p) => p.groundId as string))]).catch(() => new Map<string, Stretch[]>());
   const clocks = await theClocksOf(prisma, people, now);
@@ -297,7 +299,7 @@ export async function whoMissedTheCheckInsJustBefore(prisma: any, groundId: stri
   const notJoined = await whoHasNotJoinedYet(prisma, people ?? []);
   /* Who is not let in yet, by the one reader at the door (group C third review). */
   people = await withWhoIsNotLetInMarked(prisma, people ?? []);
-  const theirs = (people ?? []).filter((p) => !checksInOnlyWhenTheyChoose(p) && !notJoined.has(p.id) && !isNotLetInYet(p));
+  const theirs = (people ?? []).filter((p) => !checksInOnlyWhenTheyChoose(p, people) && !notJoined.has(p.id) && !isNotLetInYet(p));
   if (!theirs.length) return out;
   const leave = await leaveOfThePeopleOn(prisma, [groundId]).catch(() => new Map<string, Stretch[]>());
   const clocks = await theClocksOf(prisma, people ?? [], now);

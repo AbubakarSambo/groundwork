@@ -59,4 +59,26 @@ describe('a message goes into the check-in it names', () => {
     expect(read).toContain('Other check-ins they are in, with nothing open this minute. A message about one of these, by its name or by its work, is an answer in it:\n2. Water points and data, weekly');
     expect(read).toContain('3. Field team');
   });
+
+  /* Rafiki's "I confirm the Mavuno project ..." opened the one check-in open to him: the project was shown by its name alone, which never says Mavuno. */
+  it('a check-in he runs is shown to the reading with its client and what it is about, beside the one open to him', async () => {
+    const h = anInboundHarness({ open: [{ id: 's-farm', label: 'FARM weekly check-in' }], organisationName: 'Demo' });
+    h.prisma.ground = { findMany: jest.fn(async () => [{ id: 'g-savings', label: 'Savings groups', brief: 'Savings groups for coffee farmers.' }]) };
+    h.prisma.workItem = { ...(h.prisma.workItem ?? {}), findMany: jest.fn(async ({ where }: any) => (where?.kind === 'milestone' ? [{ groundId: 'g-savings', fields: { Client: 'Mavuno Demo Trust' } }] : [])) };
+    let read = '';
+    h.assistant.whatTheMessageIs = jest.fn(async (_o: string, _p: string, input: any) => { read = whatTheModelReads(input, theCheckInsInOrder(input)); return { is: 'request', checkInId: null, stops: false }; });
+    const words = 'I confirm the Mavuno project. Please add Amani Chebarus and Kito Wendari to it.';
+    await h.service.handle('org-1', h.message(words), 'ours');
+    expect(read).toContain('2. Savings groups. For the client Mavuno Demo Trust. What it is about: "Savings groups for coffee farmers."');
+    expect(h.conversation.sendMessage).not.toHaveBeenCalled();
+    expect(h.assistant.respondOnWhatsApp).toHaveBeenCalledWith('org-1', expect.anything(), words, expect.anything());
+  });
+
+  it('an ordinary update still goes into the check-in open to him', async () => {
+    const h = anInboundHarness({ open: [{ id: 's-farm', label: 'FARM weekly check-in' }], organisationName: 'Demo' });
+    h.prisma.ground = { findMany: jest.fn(async () => [{ id: 'g-savings', label: 'Savings groups' }]) };
+    h.assistant.whatTheMessageIs = jest.fn(async () => ({ is: 'answer', checkInId: 's-farm', stops: false, means: { kind: 'update' } }));
+    await h.service.handle('org-1', h.message('I finished the draft report'), 'ours');
+    expect(h.conversation.sendMessage).toHaveBeenCalledWith('s-farm', expect.anything(), 'I finished the draft report', expect.anything());
+  });
 });

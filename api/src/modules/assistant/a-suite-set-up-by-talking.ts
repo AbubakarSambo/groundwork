@@ -1,5 +1,6 @@
 import type { Rule, Step } from '../suites/who-may-decide';
-import { CURRENCIES, checkAnswers, suiteOf } from '../suites/the-ten-suites';
+import { CURRENCIES, checkAnswers, suiteOf, type SuiteKey } from '../suites/the-ten-suites';
+import { howOftenIn, howOftenSaid, type HowOften } from '../suites/a-review-falls-due';
 import { changeDuties, type Duties } from '../suites/who-holds-each-duty';
 import { THE_LINE_STEP, changeWorkflows } from '../suites/the-approval-steps';
 import { changeLeaveRules, moreThanWorkingDays } from '../suites/the-leave-rules';
@@ -9,6 +10,7 @@ import { changeForWhom, type ASetting, type ForWhom } from '../suites/who-a-rule
 import type { APersonHere } from '../suites/the-people-and-their-lines';
 import { numbersForSomePeopleIn, theLinesSaid, theseNumbersSaid, type ALine, type ANumberSaid } from './the-role-map-said-in-chat';
 import { isAPolicyKey, policyQuestions, takeAPolicyAnswer, thePolicyAsRules, thePolicySaid, type LeavePolicyPlan } from './a-leave-policy-set-up-by-talking';
+import type { ThePoliciesToSet } from './the-policies-pasted';
 import { A_NUMBER } from '../../common/a-number-as-written';
 
 /**
@@ -121,6 +123,8 @@ export interface Plan {
   steps?: Rule[][];
   /** Spending: the steps above the limit. */
   stepsAbove?: Rule[][];
+  /** The stored steps above the limit where they name a person, kept as they are until who approves above it is answered again. */
+  aboveAsStored?: Step[];
   /** The "anybody after them?" question has been answered. */
   after?: boolean;
   /** Working days before a request is passed on, or null when it waits. */
@@ -137,12 +141,14 @@ export interface Plan {
   /** Spending. */
   currency?: string;
   limit?: number;
+  /** Spending: a quote or a receipt every request above an amount needs, as a written policy says. */
+  evidence?: { what: 'quote' | 'receipt'; above: number };
   /** Time sheets. */
   clients?: string[];
   hoursAWeek?: number | null;
   cutOff?: { day: Weekday; time: string } | null;
   /** Reviews: the suite's own choices. */
-  every?: 'Every 6 months' | 'Every 12 months';
+  every?: HowOften;
   writer?: 'Their manager' | 'An admin';
   /** The numbers set for some people: days of leave, hours a week, or how much a manager approves on their own. Null when they said nobody. */
   forSome?: ANumberSaid[] | null;
@@ -152,6 +158,8 @@ export interface Plan {
   skipped: string[];
   /** The question waiting for an answer. */
   asking?: string | null;
+  /** The other suites they named with this one, begun after it, and the words they gave for all of them, so a policy pasted once is read for each. */
+  then?: { suites: SuiteKey[]; words: string };
   /** Answers the model read in what the admin said or pasted, kept until their question comes, so nothing said is asked again (a-policy-read-into-the-set-up.ts). */
   heard?: Record<string, string>;
   /**
@@ -171,6 +179,10 @@ export interface Plan {
   done?: boolean;
   /** What Groundwork filled in because they did not say it, in words that follow "You did not say", named in the say-back. */
   filled?: Record<string, string>;
+  /** Read from a written policy: what it does not say of the types of leave, the calendar and the holidays keeps the usual choice, and is not asked. */
+  fromAPolicy?: boolean;
+  /** This and every other suite the policies cover, said back together and set on the same yes (the-policies-pasted.ts). */
+  policies?: ThePoliciesToSet;
 }
 
 /**
@@ -655,7 +667,7 @@ export function nextQuestion(plan: Plan, known: WhatIsKnown): AQuestion | null {
       if (plan.escalateAfter === undefined) return { key: 'escalate', ask: `What happens if ${firstSaid} ${agree(firstSaid, "don't", "doesn't")} respond within two working days?` };
       {
         /* The leave policy (Hafsah, 20 November 2026): the types of leave and each one's details, then the calendar, the holidays and offices, and how annual leave builds up. */
-        const pq = policyQuestions(plan.policy, known).find((q) => !plan.passed?.includes(q.key));
+        const pq = plan.fromAPolicy ? null : policyQuestions(plan.policy, known).find((q) => !plan.passed?.includes(q.key));
         if (pq) return pq;
       }
       break;
@@ -678,7 +690,7 @@ export function nextQuestion(plan: Plan, known: WhatIsKnown): AQuestion | null {
       if (plan.escalateAfter === undefined) return { key: 'escalate', ask: `What happens if ${firstSaid} ${agree(firstSaid, "don't", "doesn't")} respond within two working days?` };
       break;
     case 'reviews':
-      if (!plan.every) return { key: 'every', ask: 'How often is each person reviewed, every 6 months or every 12 months?' };
+      if (!plan.every) return { key: 'every', ask: 'How often is each person reviewed, every quarter, every 6 months or every 12 months?' };
       if (!plan.writer) return { key: 'writer', ask: 'Who writes each review with the person, their manager or an admin?' };
       break;
   }
@@ -711,7 +723,7 @@ function readOpening(plan: Plan, t: string, known: WhatIsKnown): Plan {
     if (c) p = { ...p, currency: c };
   }
   if (p.suite === 'reviews' && !p.every) {
-    const e = everyIn(t);
+    const e = howOftenIn(t);
     if (e) p = { ...p, every: e };
   }
   const approved = /\b(?:approved\s+by|goes\s+to|go\s+to)\s+(.+?)(?:[.;]|$)/i.exec(t);
@@ -720,12 +732,6 @@ function readOpening(plan: Plan, t: string, known: WhatIsKnown): Plan {
     if ('ok' in s) p = { ...p, steps: s.ok, after: s.ok.length > 1 ? true : p.after };
   }
   return p;
-}
-
-function everyIn(t: string): Plan['every'] | null {
-  if (/\b(?:6|six)\s+months?\b|\btwice\s+a\s+year\b|\bhalf[\s-]?yearly\b/i.test(t)) return 'Every 6 months';
-  if (/\b(?:12|twelve)\s+months?\b|\bonce\s+a\s+year\b|\bannual(?:ly)?\b|\byearly\b|\bevery\s+year\b/i.test(t)) return 'Every 12 months';
-  return null;
 }
 
 /**
@@ -818,7 +824,7 @@ export function takeAnswer(plan: Plan, key: string, message: string, known: What
     case 'longerWho':
       return viaSteps(stepsFrom(t, p, known), (add) => ({ ...p, longer: { ...(p.longer ?? { also: true }), add } }));
     case 'above':
-      return viaSteps(stepsFrom(t, p, known), (stepsAbove) => ({ ...p, stepsAbove }));
+      return viaSteps(stepsFrom(t, p, known), (stepsAbove) => ({ ...p, stepsAbove, aboveAsStored: undefined }));
     case 'tellHr': {
       if (/\bapproved\b|\bonce\s+(?:it\s+is\s+)?approved\b|\bafter\s+approval\b/i.test(t)) return { plan: { ...p, tellHr: 'approved' } };
       if (YES_LIKE.test(t) || /\ball\b|\bevery\b/i.test(t)) return { plan: { ...p, tellHr: 'every' } };
@@ -871,8 +877,8 @@ export function takeAnswer(plan: Plan, key: string, message: string, known: What
       return { plan: { ...p, forSome: said.filter((n) => n.setting === setting) } };
     }
     case 'every': {
-      const e = everyIn(t);
-      if (!e) return { again: 'Is each person reviewed every 6 months or every 12 months?' };
+      const e = howOftenIn(t);
+      if (!e) return { again: 'Is each person reviewed every quarter, every 6 months or every 12 months?' };
       return { plan: { ...p, every: e } };
     }
     case 'writer': {
@@ -948,7 +954,7 @@ export function takeAChange(plan: Plan, message: string, known: WhatIsKnown): Pl
     changed = tryKey('cutOff');
   } else if (plan.suite === 'time' && /\bclients?\b|\bprojects?\b/i.test(t)) {
     changed = tryKey('clients', t.replace(/^.*?\b(?:clients?|projects?)\b(?:\s+(?:are|is))?\s*:?\s*/i, ''));
-  } else if (plan.suite === 'reviews' && everyIn(t)) {
+  } else if (plan.suite === 'reviews' && howOftenIn(t)) {
     changed = tryKey('every');
   } else if (plan.suite === 'reviews' && /\bwrites?\b|\bwritten\b/i.test(t)) {
     changed = tryKey('writer');
@@ -1057,10 +1063,13 @@ export function theSetUpSaid(plan: Plan, known: WhatIsKnown): string[] {
   } else if (plan.suite === 'spend') {
     out.push(`People ask to spend in ${plan.currency}.`);
     out.push(...stepsSaid(`${WHAT.spend} of up to ${money(plan.currency, plan.limit ?? 0)}`, steps, d, known));
-    if (plan.stepsAbove) out.push(...stepsSaid(`${WHAT.spend} of more than ${money(plan.currency, plan.limit ?? 0)}`, plan.stepsAbove, d, known));
+    const named = (plan.aboveAsStored ?? []).flat().flatMap((r) => (typeof r === 'object' ? [isMe(known, r.named) ? 'you' : full(known, r.named)] : []));
+    if (named.length) out.push(`A request to spend of more than ${money(plan.currency, plan.limit ?? 0)} also goes to ${andList(named)} to approve.`);
+    else if (plan.stepsAbove) out.push(...stepsSaid(`${WHAT.spend} of more than ${money(plan.currency, plan.limit ?? 0)}`, plan.stepsAbove, d, known));
+    if (plan.evidence) out.push(`${plan.evidence.above ? `Any request over ${money(plan.currency, plan.evidence.above)}` : 'Every request'} needs a ${plan.evidence.what}.`);
     out.push(...forSomeSaid(plan, known));
   } else if (plan.suite === 'time') {
-    out.push(`People give their hours for ${andList(plan.clients ?? [])}, each week.`);
+    out.push(`People give their hours each week for ${andList(plan.clients ?? [])}, and for any project they are on.`);
     out.push(...stepsSaid(WHAT.time, steps, d, known));
     if (plan.hoursAWeek) out.push(`Each person is asked for ${plan.hoursAWeek} hours a week.`);
     else out.push('Nobody is asked for a set number of hours.');
@@ -1070,7 +1079,7 @@ export function theSetUpSaid(plan: Plan, known: WhatIsKnown): string[] {
       out.push(`The hours for each week are due by ${day} at ${plan.cutOff.time}, Lagos time.`);
     } else out.push('There is no cut-off for the hours.');
   } else {
-    out.push(`Each person is reviewed ${plan.every === 'Every 12 months' ? 'every 12 months' : 'every 6 months'}.`);
+    out.push(howOftenSaid(plan.every ?? 'Every 6 months'));
     out.push(plan.writer === 'An admin'
       ? 'An admin writes each review with the person.'
       : 'The person’s manager writes each review with them. If the person has no manager in Groundwork, an admin writes it instead.');
@@ -1133,11 +1142,11 @@ export const capital = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}
 /* Short paragraphs, one rule to a line, as the say-back is: one block of 300 to 500 words was hard to read on WhatsApp (20-day run day 01). */
 export const SET_UP_DONE = (suite: SetUpSuite, said: string[], changed = false) =>
   `I have ${changed ? 'changed that and set it up' : 'set it up'}, and ${SUITE_IN_WORDS[suite]} are switched on.\n\n${said.join('\n')}\n\nYou can change any of it by telling me, or on the Suites page.`;
-export const SET_UP_NOT_DONE = (suite: SetUpSuite) => `I have not set up ${SUITE_IN_WORDS[suite]}. Nothing has changed.`;
+export const SET_UP_NOT_DONE = (suite: SetUpSuite | 'your policies') => `I have not set up ${suite === 'your policies' ? suite : SUITE_IN_WORDS[suite]}. Nothing has changed.`;
 export const SET_UP_STOPPED = (suite: SetUpSuite) => `I have stopped setting up ${SUITE_IN_WORDS[suite]}. Nothing has changed.`;
 /** Said after a question answered while the say-back waits, so her next yes is to the set-up and nothing else (D-127). */
-export const SET_UP_STILL_WAITS = (suite: SetUpSuite) =>
-  `Setting up ${SUITE_IN_WORDS[suite]} is still waiting for your answer. Say yes to set it up as I said it, or tell me what to change.`;
+export const SET_UP_STILL_WAITS = (suite: SetUpSuite | 'your policies') =>
+  `Setting up ${suite === 'your policies' ? suite : SUITE_IN_WORDS[suite]} is still waiting for your answer. Say yes to set it up as I said it, or tell me what to change.`;
 /** Said only when a change was kept on the say-back waiting for her yes, with the lines that are new in it. */
 export const SET_UP_CHANGED = (now: string[]) => `I have changed that. ${now.join(' ')}`;
 
@@ -1178,11 +1187,12 @@ export interface WhatToWrite {
 }
 
 /** The steps by amount a spending set-up says: below the limit its own steps when they are not just the manager, and above it the steps above. */
-export function theSpendingRowsOf(plan: Pick<Plan, 'steps' | 'limit' | 'stepsAbove'>): { above: number; steps: Step[] }[] {
+export function theSpendingRowsOf(plan: Pick<Plan, 'steps' | 'limit' | 'stepsAbove' | 'aboveAsStored'>): { above: number; steps: Step[] }[] {
   const justTheManager = !plan.steps?.length || (plan.steps.length === 1 && plan.steps[0][0] === 'manager');
   const rows: { above: number; steps: Step[] }[] = [];
   if (!justTheManager) rows.push({ above: 0, steps: plan.steps as Step[] });
-  if (typeof plan.limit === 'number' && plan.stepsAbove?.length) rows.push({ above: plan.limit, steps: plan.stepsAbove as Step[] });
+  const above = plan.aboveAsStored ?? (plan.stepsAbove as Step[] | undefined);
+  if (typeof plan.limit === 'number' && above?.length) rows.push({ above: plan.limit, steps: above });
   return rows.filter((r, i) => !rows.slice(i + 1).some((x) => x.above === r.above));
 }
 
@@ -1262,7 +1272,7 @@ export function whatToWrite(plan: Plan, known: WhatIsKnown): WhatToWrite | null 
   let spendRules: Record<string, unknown> | null = null;
   if (plan.suite === 'spend') {
     const rows = theSpendingRowsOf(plan);
-    spendRules = { thresholds: rows.length ? rows : null };
+    spendRules = { thresholds: rows.length ? rows : null, ...(plan.evidence ? { evidence: plan.evidence } : {}) };
     if ('refused' in changeSpendRules({}, spendRules)) return null;
   }
   const forWhom = plan.forSome ?? [];
@@ -1283,6 +1293,8 @@ export function planFromStored(suite: SetUpSuite, stored: {
   tellHr?: 'every' | 'approved' | null;
   /** Leave by length as stored, or spending's steps by amount. The conversation sets one for leave; the first is read back. */
   thresholds?: { above: number; steps: Step[] }[] | null;
+  /** Spending: the quote or receipt every request needs, as stored. */
+  evidence?: Plan['evidence'] | null;
   hoursAWeek?: number | null;
   cutOff?: { day: unknown; time: string } | null;
   /** The numbers set for some people, as stored. */
@@ -1305,7 +1317,8 @@ export function planFromStored(suite: SetUpSuite, stored: {
     const rows = stored.thresholds ?? [];
     const base = rows.find((r) => r.above === 0);
     const above = rows.find((r) => r.above > 0);
-    Object.assign(plan, { currency: a.currency, limit: above?.above ?? a.limit, stepsAbove: rulesOnly(above?.steps) });
+    if (stored.evidence) plan.evidence = stored.evidence;
+    Object.assign(plan, { currency: a.currency, limit: above?.above ?? a.limit, stepsAbove: rulesOnly(above?.steps)?.filter((x) => x.length), ...(above?.steps.flat().some((r) => typeof r === 'object') ? { aboveAsStored: above.steps } : {}) });
     Object.assign(plan, { steps: rulesOnly(base?.steps) ?? [[...THE_LINE_STEP]], escalateAfter: stored.escalateAfter ?? null });
     return plan;
   }

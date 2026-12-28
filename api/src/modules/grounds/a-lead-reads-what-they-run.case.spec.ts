@@ -45,6 +45,36 @@ describe('a lead', () => {
   });
 });
 
+describe('the chief executive or finance, reading by their duty', () => {
+  const { readsByTheirDuty, maySee } = require('./who-may-read-this-check-in');
+  const outside = { organizationId: 'org', initiatorId: 'achieng', createdByUserId: 'achieng', status: 'ACTIVE', scenario: 'TEAM_UPDATES', mode: 'SHARED', participants: [] };
+  const holder = { role: 'MEMBER', organizationId: 'org', email: 'zainab@x.test', readsByDuty: true };
+
+  it('reads a check-in they are not in at the shared level, never as its lead', () => {
+    expect(whatTheyMayRead('zainab', holder, outside as any)).toBe('shared');
+    expect(maySee('zainab', holder, outside)).toBe(true);
+  });
+  it('reads nothing once the duty is somebody else\'s, or when nobody asked who holds it', () => {
+    expect(whatTheyMayRead('zainab', { ...holder, readsByDuty: false }, outside as any)).toBeNull();
+    expect(whatTheyMayRead('zainab', { role: 'MEMBER', organizationId: 'org' }, outside as any)).toBeNull();
+  });
+  it('never reads one its lead keeps private, one about a person, one nobody is invited to yet, or another organisation\'s', () => {
+    expect(readsByTheirDuty(holder, { ...outside, mode: 'PRIVATE' })).toBe(false);
+    for (const scenario of ['PIP', 'NEW_HIRE']) expect(readsByTheirDuty(holder, { ...outside, scenario })).toBe(false);
+    for (const status of ['AWAITING_APPROVAL', 'AWAITING_LEAD']) expect(readsByTheirDuty(holder, { ...outside, status })).toBe(false);
+    expect(readsByTheirDuty(holder, { ...outside, organizationId: 'another' })).toBe(false);
+  });
+  it('and where the row was read without its mode, scenario or status, the answer is no', () => {
+    for (const left of ['mode', 'scenario', 'status']) expect(readsByTheirDuty(holder, { ...outside, [left]: undefined })).toBe(false);
+  });
+  it('is offered the same check-ins in the list, and only in their own organisation', () => {
+    const theirs = { mode: 'SHARED', scenario: { notIn: expect.arrayContaining(['PIP', 'NEW_HIRE']) }, status: { notIn: ['AWAITING_APPROVAL', 'AWAITING_LEAD'] } };
+    expect((groundsAViewerMayList('zainab', holder as any, 'org') as any).OR).toContainEqual(theirs);
+    expect((groundsAViewerMayList('zainab', holder as any, 'another') as any).OR).not.toContainEqual(theirs);
+    expect((groundsAViewerMayList('zainab', { ...holder, readsByDuty: false } as any, 'org') as any).OR).not.toContainEqual(theirs);
+  });
+});
+
 describe('D-270W: a check-in the person who runs it has not confirmed', () => {
   it('is not opened by a lead of the same department, the same answer the list gives', () => {
     const { maySee } = require('./who-may-read-this-check-in');

@@ -63,18 +63,21 @@ describe('spending-set-up-by-talking-as-each-reader-reads-it', () => {
 describe('the-assistant-remembers-the-work', () => {
   require('./the-assistant-remembers-the-work.case.spec');
 });
-describe('the-plus-for-the-whole-organisation-goes-there', () => {
-  require('./the-plus-for-the-whole-organisation-goes-there.case.spec');
+describe('the-other-six-suites-by-talking-as-each-reader-reads-it', () => {
+  require('./the-other-six-suites-by-talking-as-each-reader-reads-it.case.spec');
 });
-describe('think-it-through', () => {
-  require('./think-it-through.case.spec');
+describe('there-is-only-one-coach', () => {
+  require('./there-is-only-one-coach.case.spec');
 });
-describe('what-a-target-was-for', () => {
-  require('./what-a-target-was-for.case.spec');
+describe('ways-people-really-ask-for-leave-spending-and-hours', () => {
+  require('./ways-people-really-ask-for-leave-spending-and-hours.case.spec');
 });
-describe('what-the-company-is-working-on', () => {
-  require('./what-the-company-is-working-on.case.spec');
+describe('what-round-15-found-in-ask', () => {
+  require('./what-round-15-found-in-ask.case.spec');
 });
-describe('who-has-not-checked-in-in-ask', () => {
-  require('./who-has-not-checked-in-in-ask.case.spec');
+describe('what-was-said-is-what-is-kept', () => {
+  require('./what-was-said-is-what-is-kept.case.spec');
+});
+describe('you-can-look-at-what-it-knows', () => {
+  require('./you-can-look-at-what-it-knows.case.spec');
 });

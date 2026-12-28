@@ -6,12 +6,21 @@ import { A_NUMBER } from '../../common/a-number-as-written';
  */
 export interface AMoney { minor: number; currency: string | null }
 
-const SYMBOLS: [RegExp, string][] = [[/₦|\bNGN\b|\bnaira\b/i, 'NGN'], [/\bUSD\b|\$|\bdollars?\b/i, 'USD'], [/€|\bEUR\b/i, 'EUR'], [/£|\bGBP\b/i, 'GBP'], [/\bKES\b|\bKSh\b/i, 'KES']];
+const SYMBOLS: [RegExp, string][] = [[/₦|\bNGN(?![a-z])|\bnaira\b/i, 'NGN'], [/\bUSD(?![a-z])|\$|\bdollars?\b/i, 'USD'], [/€|\bEUR(?![a-z])|\beuros?\b/i, 'EUR'], [/£|\bGBP(?![a-z])|\bpounds?\b/i, 'GBP'], [/\bKES(?![a-z])|\bKShs?(?![a-z])/i, 'KES'],
+  [/\bUGX(?![a-z])/i, 'UGX'], [/\bTZS(?![a-z])/i, 'TZS'], [/\bZAR(?![a-z])|\brand\b/i, 'ZAR'], [/\bGHS(?![a-z])|\bcedis?\b/i, 'GHS'], [/\bRWF(?![a-z])/i, 'RWF']];
 
+/** The currency said first in these words, by its code, its sign or its name; null where none is said, or only "shillings", which are several countries'. */
 export function currencyIn(text: string | null | undefined): string | null {
   const t = String(text ?? '');
-  for (const [re, code] of SYMBOLS) if (re.test(t)) return code;
-  return null;
+  return SYMBOLS.map(([re, code]) => ({ at: t.search(re), code })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at)[0]?.code ?? null;
+}
+
+/** The first amount said with its currency, before or after it ("KES 90,000", "36,000 dollars"); null where every number stands alone. */
+export function theAmountWithItsCurrency(text: string): string | null {
+  const before = String.raw`(?:[₦$€£]|\b(?:NGN|USD|EUR|GBP|KES|KShs?|UGX|TZS|ZAR|GHS|RWF)\.?)\s?`;
+  const after = String.raw`\s?(?:NGN|USD|EUR|GBP|KES|KShs?|UGX|TZS|ZAR|GHS|RWF|naira|dollars?|euros?|pounds?|rand|cedis?)\b`;
+  const amount = String.raw`\d[\d,]*(?:\.\d+)?`;
+  return new RegExp(`${before}${amount}|${amount}${after}`, 'i').exec(String(text ?? ''))?.[0] ?? null;
 }
 
 /** "₦1,250,000.50", "NGN 1.25m", "500k", "1250000". Null when no amount can be read, so nothing is guessed. */

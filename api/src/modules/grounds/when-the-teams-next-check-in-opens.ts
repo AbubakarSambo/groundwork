@@ -79,7 +79,7 @@ export async function whenTheTeamsNextCheckInOpens(db: any, groundId: string, no
  * so the card shown just before "That's right, finish" had nothing to say. This reads the same schedule,
  * with the same reasons for there being no next one, without writing anything:
  *
- *   - a lead checks in when they choose, so nothing is scheduled for them;
+ *   - the lead of a team checks in when they choose, so nothing is scheduled for them;
  *   - a check-in that has ended, nobody has accepted yet, is answered once, or waits for its lead (sequential), has no time;
  *   - the closing session, the last planned one, and one that would open on or after the end date have none.
  *
@@ -95,6 +95,8 @@ export interface TheGroundsSchedule {
   createdAt?: Date | null;
   endsAt?: Date | null;
   timelineDays?: number | null;
+  /** Who else answers in it (WHO_ELSE_ANSWERS). */
+  participants?: any;
   /** Its own time of day, "HH:MM" (Ground.opensAt). */
   opensAt?: string | null;
 }
@@ -106,7 +108,7 @@ export function whenTheirNextCheckInWouldOpen(
   zone: string | null,
   now: Date = new Date(),
 ): Date | null {
-  if (!ground || checksInOnlyWhenTheyChoose(them as any)) return null;
+  if (!ground || checksInOnlyWhenTheyChoose(them as any, ground.participants)) return null;
   if (isShut(ground.status as any) || whyItHasNotOpened(ground.status)) return null;
   const cadence = (ground.cadence ?? Cadence.FORTNIGHTLY) as Cadence;
   if (cadence === Cadence.ONE_TIME || cadence === Cadence.SEQUENTIAL) return null;

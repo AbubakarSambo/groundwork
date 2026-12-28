@@ -64,6 +64,13 @@ describe('Halima is thanked where she answered, and nowhere else', () => {
     expect(h.sent).toEqual([{ text: THANKS, kind: THANKS_ONLY }]);
   });
 
+  it('told in the conversation that finished it, because her words in another check-in were its answer, she is not thanked again', async () => {
+    const h = halima('whatsapp');
+    await h.svc.onCheckInCompleted({ checkInId: CHECK_IN, groundId: 'g-tumaini', participantId: 'gp-halima', sessionNumber: 1, told: true });
+    await h.settle();
+    expect(h.sent).toEqual([]);
+  });
+
   it('words kept from before the door was written down are thanked as before', async () => {
     const h = halima(null);
     await h.svc.onCheckInCompleted({ checkInId: CHECK_IN, groundId: 'g-tumaini', participantId: 'gp-halima', sessionNumber: 1 });

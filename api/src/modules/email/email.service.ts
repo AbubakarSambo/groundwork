@@ -24,7 +24,7 @@ import { DeliveryService, DeliveryContext } from './delivery.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { theCheckInForAnEmail } from './the-check-in-for-an-email';
 import { STOP_LINE } from '../conversation/ignoring-it-should-be-enough';
-import { ROUTINE_EMAILS, THEY_HAD_ONE_TODAY, theirRoutineMessagesToday, THE_SUMMARY_SENDERS, justAfterTheSummary, whoTheyAre, theyRunACheckIn } from '../engagement/one-routine-message-a-day';
+import { justAfterTheSummary, THE_DAYS_DIGESTS, THE_DAYS_EMAILS, THEY_HAD_ONE_TODAY, WhatBecomesOfIt, whatBecomesOfIt } from '../engagement/one-routine-message-a-day';
 import { aPersonWhoWasRemoved } from '../participants/held-for-a-seat';
 import { NOT_SENT_WHILE_AWAY, aPauseStops, whatThisMailIs, whetherToSend } from './nothing-goes-out-that-was-turned-off';
 import { GROUNDWORK_IS_PAUSED_THERE, thisOrganisationIsPaused } from '../billing/the-trial-grace';
@@ -68,7 +68,7 @@ export interface AnInvitationFrom { from?: string | null; replyTo?: string | nul
 /** One mail as the door takes it. */
 type AMail = { to: string; subject: string; html: string; text?: string; replyTo?: string; attachments?: AnAttachment[] };
 /** A mail held for its moment, as it is kept (ScheduledEmail). */
-type AHeldMail = { toAddress: string; subject: string; html: string; sender: string | null; context: unknown; attachments?: unknown };
+type AHeldMail = { toAddress: string; subject: string; html: string; sender: string | null; context: unknown; attachments?: unknown; id?: string; createdAt?: Date };
 
 @Injectable()
 export class EmailService implements OnModuleInit {
@@ -485,12 +485,10 @@ export class EmailService implements OnModuleInit {
       return undefined;
     }
     /* The one outbox is asked at the one door to the mail service (deliverNow), so a mail held now claims its key only when it goes. */
-    /* ONE ROUTINE MESSAGE A PERSON A DAY, ACROSS EMAIL AND WHATSAPP TOGETHER (decision 109, item 6). Asked after the person's own wishes, and only of the
-       routine senders: approvals, openings and closings, and everything somebody asked for are never counted or held back. */
-    const rather = (sender ? await this.wouldTheyRatherNot(options.to, sender, context) : null)
-      ?? (sender && ROUTINE_EMAILS.has(sender) && !THE_SUMMARY_SENDERS.has(sender) ? await this.theyHadTheirOneToday(options.to) : null)
-      /* The summary by email never follows the same summary on WhatsApp. */
-      ?? (sender && THE_SUMMARY_SENDERS.has(sender) ? await this.theSummaryWentOnWhatsAppToday(options.to) : null);
+    /* ONE UNASKED MESSAGE A PERSON A DAY, ACROSS EMAIL AND WHATSAPP TOGETHER, asked after the person's own wishes (one-routine-message-a-day.ts). */
+    const wish = sender ? await this.wouldTheyRatherNot(options.to, sender, context) : null;
+    const becomes: WhatBecomesOfIt = wish || !sender || context?.answeringNow ? 'goes' : await whatBecomesOfIt(this.prisma as any, sender, { email: options.to });
+    const rather = wish ?? this.whyItIsNotSent(becomes, sender);
     if (rather) {
       /* Logged rather than silent: an email that did not go out for a good reason is still a thing
          somebody may be waiting for, and "nothing happened" is the hardest kind of bug to chase. */
@@ -509,11 +507,11 @@ export class EmailService implements OnModuleInit {
      * held-mail.cron.ts. The way-back-in and asked-for mails go at once: somebody who just asked for
      * a sign-in link is awake.
      */
-    /* THE LEAD'S SUMMARY WINS (standing decision, 18 October; Drop Access run 1, item 16): routine mail to somebody who runs a check-in
+    /* THE LEAD'S SUMMARY WINS (standing decision, 18 October; Drop Access run 1, item 16): the day's mail to somebody who runs a check-in
        waits for the morning summary, and then goes only if the summary did not. See one-routine-message-a-day.ts. */
-    if (sender && ROUTINE_EMAILS.has(sender) && !THE_SUMMARY_SENDERS.has(sender)) {
-      const waited = await this.waitForTheLeadsSummary(options, context, sender);
-      if (waited) { if (context) context.outcome = 'held'; return undefined; }
+    if (becomes === 'after the summary') {
+      const after = justAfterTheSummary(new Date());
+      if (await this.keepUntil(options, context, sender!, after, `waits for the lead's morning summary; goes at ${after.toISOString()} only if the summary did not`)) return undefined;
     }
     /* Every mail but the way back in and the running of the product (release plan Part 0, Drop Access run 1 item 12): "Joseph Kariuki has
        checked in" was an asked-for mail and went at half past two in the morning in Nairobi. Quiet hours hold it until seven. */
@@ -521,40 +519,60 @@ export class EmailService implements OnModuleInit {
       const held = await this.holdForTheMorning(options, context, sender);
       if (held) { if (context) context.outcome = 'held'; return undefined; }
     }
+    /* ONE MESSAGE A DAY AT MOST (the burden test): a digest after the day's message is kept, and goes inside tomorrow's. */
+    if (becomes === 'had one') {
+      const tomorrow = justAfterTheSummary(new Date(Date.now() + 24 * 60 * 60 * 1000));
+      if (await this.keepUntil(options, context, sender!, tomorrow, `they have had their one message today; it goes with tomorrow's, by ${tomorrow.toISOString()}`)) return undefined;
+    }
     if (context) context.outcome = undefined;
-    const went = await this.deliverNow(options, context, sender);
+    const went = await this.withWhatWaitedForTheirDay(options.to, sender, (waited) => this.deliverNow(options, context, sender, ...(waited.length ? [waited] : [])));
     if (context && context.outcome !== 'suppressed') context.outcome = 'sent';
     return went;
   }
 
-  /** Null unless the lead's summary already went to this person on WhatsApp today. */
-  private async theSummaryWentOnWhatsAppToday(to: string): Promise<string | null> {
-    const them = await whoTheyAre(this.prisma as any, { email: to }).catch(() => ({ emails: [], phones: [] as string[] }));
-    if (!them.phones.length) return null;
-    const now = new Date();
-    const rows: any[] = await Promise.resolve((this.prisma as any).whatsAppSend?.findMany?.({ where: { phone: { in: them.phones }, createdAt: { gte: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())) }, sentAt: { not: null } }, select: { kind: true } }) ?? []).catch(() => []);
-    return (rows ?? []).some((r) => /^lead-summary(?::|$)/.test(r.kind ?? '')) ? THEY_HAD_ONE_TODAY : null;
+  /** Why this mail is not sent at all, or null: news about a check-in (THE_DAYS_DIGESTS) is kept for tomorrow's message instead. */
+  private whyItIsNotSent(becomes: WhatBecomesOfIt, sender?: string | null): string | null {
+    if (becomes === 'asks nothing') return 'It asks nothing of them, so it stays on the page they open.';
+    return becomes === 'had one' && !THE_DAYS_DIGESTS.has(sender ?? '') ? THEY_HAD_ONE_TODAY : null;
   }
 
-  /** Routine mail to a lead before the morning summary's hour is held until just after it. True when it was held. */
-  private async waitForTheLeadsSummary(options: { to: string; subject: string; html: string; attachments?: AnAttachment[] }, context: DeliveryContext | undefined, sender: string): Promise<boolean> {
+  /** The mail is written down to go later. True when it was; one that cannot be written down goes now, so nothing is lost. */
+  private async keepUntil(options: AMail, context: DeliveryContext | undefined, sender: string, notBefore: Date, because: string, heldFor?: 'quiet-hours'): Promise<boolean> {
     try {
-      const now = new Date();
-      const after = justAfterTheSummary(now);
-      if (now.getTime() >= after.getTime()) return false;
-      if (!(await theyRunACheckIn(this.prisma, options.to))) return false;
-      await this.prisma.scheduledEmail.create({ data: { toAddress: options.to, subject: options.subject, html: options.html, sender, context: (context ?? null) as any, notBefore: after, ...this.heldCopyOfTheFiles(options) } });
-      this.writeItDown(options, sender, 'held', `waits for the lead's morning summary; goes at ${after.toISOString()} only if the summary did not`);
+      /* With its Reply-To, which the held row has no column for: without it the copy that goes later cannot be answered. */
+      const kept = { ...(context ?? { kind: 'OTHER' }), ...(heldFor ? { heldFor } : {}), ...(options.replyTo ? { heldReplyTo: options.replyTo } : {}) };
+      await this.prisma.scheduledEmail.create({ data: { toAddress: options.to, subject: options.subject, html: options.html, sender, context: kept as any, notBefore, ...this.heldCopyOfTheFiles(options) } });
+      this.writeItDown(options, sender, 'held', because);
+      if (context) context.outcome = 'held';
       return true;
-    } catch {
+    } catch (err: any) {
+      this.logger.warn(`Could not hold "${options.subject}" for ${options.to}: ${err?.message}; sending now.`);
       return false;
     }
   }
 
-  /** Whether this person has already been sent the day's one routine message, by email or on WhatsApp (decision 109, item 6). Null when they have not. */
-  private async theyHadTheirOneToday(to: string): Promise<string | null> {
-    const had = await theirRoutineMessagesToday(this.prisma as any, { email: to });
-    return had.email + had.whatsapp >= 1 ? THEY_HAD_ONE_TODAY : null;
+  /**
+   * THE DAY'S MESSAGE CARRIES WHAT WAITED FOR IT, as one mail (deliverNow's `together`). Each digest is claimed before it is sent, as the held-mail
+   * sweep claims its rows, so it goes once; a mail that could not go lets go of them again.
+   */
+  private async withWhatWaitedForTheirDay<T>(to: string, sender: string | undefined, send: (waited: { options: AMail; context?: DeliveryContext; sender?: string }[]) => Promise<T>): Promise<T> {
+    if (!sender || !THE_DAYS_EMAILS.has(sender)) return send([]);
+    const rows: any[] = await Promise.resolve((this.prisma as any).scheduledEmail?.findMany?.({ where: { sentAt: null, sender: { in: [...THE_DAYS_DIGESTS] }, toAddress: { in: [...new Set([to, to.trim().toLowerCase()])] } }, orderBy: { createdAt: 'asc' }, take: 10 })).catch(() => []) ?? [];
+    const taken: string[] = [];
+    const waited: { options: AMail; context?: DeliveryContext; sender?: string }[] = [];
+    try {
+      for (const row of Array.isArray(rows) ? rows : []) {
+        const claimed = await Promise.resolve(this.prisma.scheduledEmail.updateMany({ where: { id: row.id, sentAt: null }, data: { sentAt: new Date() } })).catch(() => ({ count: 0 }));
+        if (!claimed?.count) continue;
+        taken.push(row.id);
+        const mail = await this.aHeldMailThatMayGo(row);
+        if (mail) waited.push(mail);
+      }
+      return await send(waited);
+    } catch (err) {
+      if (taken.length) await this.prisma.scheduledEmail.updateMany({ where: { id: { in: taken } }, data: { sentAt: null } }).catch(() => undefined);
+      throw err;
+    }
   }
 
   /**
@@ -597,23 +615,9 @@ export class EmailService implements OnModuleInit {
   private async holdForTheMorning(options: { to: string; subject: string; html: string; replyTo?: string; attachments?: AnAttachment[] }, context: DeliveryContext | undefined, sender: string): Promise<boolean> {
     /* A reply to somebody who has just written to the assistant goes at once: they are awake, and a held copy would lose its Reply-To. */
     if (sender === 'sendTheAssistantsReply') return false;
-    try {
-      const notBefore = await this.quietUntil(options.to, theQuietHoursNow());
-      if (!notBefore) return false;
-      /* Marked as held for quiet hours, so that the sweep asks the person's hours again and lets it go as soon as they are no longer quiet. */
-      /* And with its Reply-To, which the held row has no column for: without it the copy that goes in the morning cannot be answered. */
-      const heldContext = { ...(context ?? { kind: 'OTHER' }), heldFor: 'quiet-hours', ...(options.replyTo ? { heldReplyTo: options.replyTo } : {}) };
-      await this.prisma.scheduledEmail.create({
-        data: { toAddress: options.to, subject: options.subject, html: options.html, sender, context: heldContext as any, notBefore, ...this.heldCopyOfTheFiles(options) },
-      });
-      this.logger.log(`Holding "${options.subject}" for ${options.to} until ${notBefore.toISOString()} (quiet hours).`);
-      this.writeItDown(options, sender, 'held', `quiet hours; goes at ${notBefore.toISOString()}`);
-      return true;
-    } catch (err: any) {
-      /* A hold that cannot be written must not lose the mail: it goes now, and the log says why. */
-      this.logger.warn(`Could not hold "${options.subject}" for ${options.to}: ${err?.message}; sending now.`);
-      return false;
-    }
+    const notBefore = await this.quietUntil(options.to, theQuietHoursNow()).catch((err: any) => { this.logger.warn(`Could not read the quiet hours of ${options.to}: ${err?.message}; sending now.`); return null; });
+    /* Marked as held for quiet hours, so that the sweep asks the person's hours again and lets it go as soon as they are no longer quiet. */
+    return !!notBefore && this.keepUntil(options, context, sender, notBefore, `quiet hours; goes at ${notBefore.toISOString()}`, 'quiet-hours');
   }
 
   /** The files a held mail carries, in the form the column keeps. Nothing for a mail with none. */
@@ -629,25 +633,36 @@ export class EmailService implements OnModuleInit {
   async deliverHeld(held: AHeldMail | readonly AHeldMail[]): Promise<void> {
     const going: { options: AMail; context?: DeliveryContext; sender?: string }[] = [];
     for (const row of Array.isArray(held) ? held : [held as AHeldMail]) {
-      const options: AMail = { to: row.toAddress, subject: row.subject, html: row.html, ...((row.context as any)?.heldReplyTo ? { replyTo: (row.context as any).heldReplyTo } : {}), attachments: releaseTheAttachments(row.attachments) };
-      const context = (row.context ?? undefined) as DeliveryContext | undefined;
-      /* WHILE IT WAS HELD, SOMETHING MAY HAVE CHANGED: they may have stopped these emails, or been sent their one routine message another way. Asked again. */
-      if (row.sender) {
-        const rather = (await this.wouldTheyRatherNot(row.toAddress, row.sender, context))
-          ?? (ROUTINE_EMAILS.has(row.sender) && !THE_SUMMARY_SENDERS.has(row.sender) ? await this.theyHadTheirOneToday(row.toAddress) : null);
-        if (rather) {
-          this.logger.log(`Not sending the held "${row.subject}" to ${row.toAddress}: ${rather}`);
-          await this.writeItDown(options, row.sender, 'suppressed', rather);
-          /* The questions it carried were never put to anybody: they are let go of, so they are asked another day and never said to have been asked. */
-          await giveTheAskBack(this.prisma, context?.sendKey);
-          continue;
-        }
+      /* Their summary is still to come, so it waits for it; their day's message has gone, so news about a check-in waits for the next, however many days that is. */
+      const becomes = row.id && row.sender ? await whatBecomesOfIt(this.prisma as any, row.sender, { email: row.toAddress }) : 'goes';
+      if (becomes === 'after the summary' || (becomes === 'had one' && THE_DAYS_DIGESTS.has(row.sender!))) {
+        const notBefore = justAfterTheSummary(new Date(Date.now() + (becomes === 'after the summary' ? 0 : 24 * 60 * 60 * 1000)));
+        await this.prisma.scheduledEmail.updateMany({ where: { id: row.id }, data: { sentAt: null, notBefore, context: { ...((row.context as any) ?? {}), heldFor: 'their-day' } } });
+        continue;
       }
-      going.push({ options, context, sender: row.sender ?? undefined });
+      const mail = await this.aHeldMailThatMayGo(row);
+      if (mail) going.push(mail);
     }
     /* One goes as it always went; several to one person go together, through the one door (deliverNow). */
     const [first, ...rest] = going;
-    if (first) await this.deliverNow(first.options, first.context, first.sender, rest);
+    if (!first) return;
+    const theDays = going.find((g) => g.sender && THE_DAYS_EMAILS.has(g.sender))?.sender;
+    await this.withWhatWaitedForTheirDay(first.options.to, theDays, (waited) => this.deliverNow(first.options, first.context, first.sender, [...rest, ...waited]));
+  }
+
+  /** A held mail as it is sent, or null where it may no longer go: they have stopped these emails, or had their one routine message another way. */
+  private async aHeldMailThatMayGo(row: AHeldMail): Promise<{ options: AMail; context?: DeliveryContext; sender?: string } | null> {
+    const options: AMail = { to: row.toAddress, subject: row.subject, html: row.html, ...((row.context as any)?.heldReplyTo ? { replyTo: (row.context as any).heldReplyTo } : {}), attachments: releaseTheAttachments(row.attachments) };
+    const context = (row.context ?? undefined) as DeliveryContext | undefined;
+    /* WHILE IT WAS HELD, SOMETHING MAY HAVE CHANGED: they may have stopped these emails, or been sent their one routine message another way. Asked again. */
+    const rather = !row.sender ? null : (await this.wouldTheyRatherNot(row.toAddress, row.sender, context))
+      ?? this.whyItIsNotSent(await whatBecomesOfIt(this.prisma as any, row.sender, { email: row.toAddress }), row.sender);
+    if (!rather) return { options, context, sender: row.sender ?? undefined };
+    this.logger.log(`Not sending the held "${row.subject}" to ${row.toAddress}: ${rather}`);
+    await this.writeItDown(options, row.sender ?? undefined, 'suppressed', rather);
+    /* The questions it carried were never put to anybody: they are let go of, so they are asked another day and never said to have been asked. */
+    await giveTheAskBack(this.prisma, context?.sendKey);
+    return null;
   }
 
   /**
@@ -826,7 +841,7 @@ export class EmailService implements OnModuleInit {
     await theAskWent(this.prisma, context?.sendKey, theQuietHoursNow());
     /* A mail that is only logged is still written down as sent, the way a real one is: the once-only and one-a-day rules read this record.
        Waited for where it is counted: the day's one routine message is read from this record, and the next send in the same sweep must see it. */
-    if (sender && ROUTINE_EMAILS.has(sender)) await this.writeItDown(options, sender, 'sent', null); else void this.writeItDown(options, sender, 'sent', null);
+    if (sender && THE_DAYS_EMAILS.has(sender)) await this.writeItDown(options, sender, 'sent', null); else void this.writeItDown(options, sender, 'sent', null);
   }
 
   /**
@@ -1134,20 +1149,32 @@ export class EmailService implements OnModuleInit {
    * The person who set a check-in up, told it can start. `confirmedBy` is for one set up for somebody else to run: it starts on that lead's
    * own yes, so the sentence names the lead and who is invited now (D-253M: Halima was never told when Bashir confirmed).
    */
-  async sendGroundApproved(email: string, firstName: string, groundLabel: string, url: string, invitedNow = 0, confirmedBy?: { lead: string; invited: string[] }): Promise<void> {
-    const names = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
-    const said = confirmedBy
-      ? `${escapeHtml(confirmedBy.lead)} confirmed <strong>${escapeHtml(groundLabel)}</strong>${confirmedBy.invited.length ? `, and ${escapeHtml(names(confirmedBy.invited))} ${confirmedBy.invited.length === 1 ? 'is' : 'are'} invited now` : ''}.`
-      : `An admin in your organisation has approved <strong>${escapeHtml(groundLabel)}</strong>. ${invitedNow > 0 ? `${invitedNow === 1 ? 'The person' : 'The people'} you named ${invitedNow === 1 ? 'has' : 'have'} now been invited, so you do not need to invite them again.` : 'You can invite the people involved now, and their check-ins can begin.'}`;
+  async sendGroundApproved(email: string, firstName: string, groundLabel: string, url: string, invitedNow = 0, leadConfirmsNext?: string): Promise<void> {
+    const next = leadConfirmsNext ? `${escapeHtml(leadConfirmsNext)} confirms it next, and the people in it are invited then.` : invitedNow > 0 ? `${invitedNow === 1 ? 'The person' : 'The people'} you named ${invitedNow === 1 ? 'has' : 'have'} now been invited, so you do not need to invite them again.` : 'You can invite the people involved now, and their check-ins can begin.';
     await this.sendEmail({
       to: email,
-      subject: confirmedBy ? `${confirmedBy.lead} confirmed ${groundLabel}` : `Your check-in is approved: ${groundLabel}`,
+      subject: `Your check-in is approved: ${groundLabel}`,
+      html: this.layout(
+        `<p>${greeting(firstName)}</p>
+         <p>An admin in your organisation has approved <strong>${escapeHtml(groundLabel)}</strong>. ${next}</p>
+         <p><a href="${url}" style="${MAIL_BUTTON}">Open the check-in</a></p>`,
+      ),
+    }, undefined, 'sendGroundApproved');
+  }
+
+  /** The lead confirmed a check-in somebody else set up. It asks nothing of them, so the one-a-day rule keeps it on the page (THEY_ASK_NOTHING). */
+  async sendTheLeadConfirmedIt(email: string, firstName: string, groundLabel: string, url: string, confirmedBy: { lead: string; invited: string[] }): Promise<void> {
+    const names = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+    const said = `${escapeHtml(confirmedBy.lead)} confirmed <strong>${escapeHtml(groundLabel)}</strong>${confirmedBy.invited.length ? `, and ${escapeHtml(names(confirmedBy.invited))} ${confirmedBy.invited.length === 1 ? 'is' : 'are'} invited now` : ''}.`;
+    await this.sendEmail({
+      to: email,
+      subject: `${confirmedBy.lead} confirmed ${groundLabel}`,
       html: this.layout(
         `<p>${greeting(firstName)}</p>
          <p>${said}</p>
          <p><a href="${url}" style="${MAIL_BUTTON}">Open the check-in</a></p>`,
       ),
-    }, undefined, 'sendGroundApproved');
+    }, undefined, 'sendTheLeadConfirmedIt');
   }
 
   /**

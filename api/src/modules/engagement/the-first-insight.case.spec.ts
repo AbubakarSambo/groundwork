@@ -117,6 +117,12 @@ describe('nothing is claimed that the report does not hold', () => {
     expect(text(lead.html)).toContain('has checked in, and the report is ready.');
     expect(text(lead.html)).not.toContain('differ on');
   });
+  /* The burden test, 27 December 2026: "one message a day at most, none when nothing needs them". */
+  it('a report with things settled and nothing open asks nothing of anybody, so it is not mailed to the people who can open it', async () => {
+    const w = world(() => SERVED({ stand: { stillOpen: 0, open: [], openWithReasons: [] }, top: { theConversationWorthHaving: null } }));
+    await w.service.tellThemTheReportIsReady('g1', 1);
+    expect(w.sent.map((m: any) => [m.to].flat()[0])).toEqual(['omar@x.test']);
+  });
   it('a report that cannot be read for somebody sends them the notice it always did, and the others still read the finding', async () => {
     const w = world((userId) => { if (userId === 'u-abi') throw new Error('not yet let in'); return SERVED(); });
     await w.service.tellThemTheReportIsReady('g1', 1);

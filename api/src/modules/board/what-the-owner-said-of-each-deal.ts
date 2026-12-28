@@ -1,3 +1,4 @@
+import { THE_DEAL_STAGES } from './the-kind-of-work';
 import { aLineIsAbout } from './a-deals-value-and-buying-date';
 import { theDayTheyMeant } from '../grounds/when-a-handoff-is-due';
 import { aLineDropsADeal } from './a-deal-that-was-dropped';
@@ -48,8 +49,7 @@ export interface WhatTheOwnerSaid {
   dropped?: { on: string; line: string };
 }
 
-const STAGES = ['Contacted', 'Need established', 'Pitched', 'Qualified', 'Quoted', 'Won'];
-const stageAt = (s: string | null | undefined) => STAGES.findIndex((x) => x.toLowerCase() === String(s ?? '').trim().toLowerCase());
+const stageAt = (s: string | null | undefined) => THE_DEAL_STAGES.findIndex((x) => x.toLowerCase() === String(s ?? '').trim().toLowerCase());
 
 const NUMBER_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50 };
 const NOT_A_NAME = /^(?:I|We|They|He|She|It|That|This|The|And|So|But|Yes|No|Not|Still|Today|Tomorrow|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|January|February|March|April|May|June|July|August|September|October|November|December|KES|Ksh|Mr|Mrs|Ms|Dr)$/;

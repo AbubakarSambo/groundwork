@@ -112,4 +112,10 @@ describe('Release 7: with no direction change and no goals', () => {
       'There is no company direction on record to check the work against.',
     ]);
   });
+  it('counts every commitment from the totals, not the few listed one by one, and one still open is not a promise broken', () => {
+    const outcome = (made: number, done: number, open: number, few: any[] = []) => theReviewAsPictured({ ...BASE, lines: [{ key: 'commitments:g', kind: 'commitments', groundId: 'g', label: 'Field work', first: '2027-11-02', last: '2027-11-02', made, done, notDone: made - done - open, dropped: 0, open, delayed: 0 }, ...few], goalVersions: [], directionChanges: [], liveGoals: [], who: 'Daniel', isThePerson: false }).readings[0].says;
+    expect(outcome(44, 41, 0, LINES.filter((l) => l.kind === 'commitment'))).toBe('Daniel did 41 of the 44 things they said they would do.');
+    expect(outcome(1, 0, 1)).toBe('Nothing they said they would do is settled yet, so the outcome cannot be read from it.');
+    expect(outcome(5, 3, 1)).toBe('Daniel did 3 of the 5 things they said they would do. 1 is still open.');
+  });
 });

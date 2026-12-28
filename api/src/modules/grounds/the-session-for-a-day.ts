@@ -3,7 +3,7 @@ import { theRoundOn, whenTheFirstRoundOpens, type TheSchedule, THE_TIME_IT_OPENS
 import { theDayIn } from './when-a-handoff-is-due';
 import { theQuietHoursNow } from '../../common/the-clock';
 import { totalSessionsFor } from './session-count';
-import { checksInOnlyWhenTheyChoose } from './the-lead-checks-in-when-they-choose';
+import { checksInOnlyWhenTheyChoose, WHO_ELSE_ANSWERS } from './the-lead-checks-in-when-they-choose';
 import { isShut, A_GROUND_IS_OVER, A_GROUND_HAS_STOPPED, A_GROUND_IS_HELD } from './a-ground-that-has-ended';
 import { isAZone, theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
 import { WHAT_WOULD_YOU_LIKE_TO_ADD } from '../conversation/add-something';
@@ -172,7 +172,7 @@ export async function theSessionForADay(prisma: any, participantId: string, at: 
     where: { id: participantId },
     select: {
       id: true, groundId: true, partyType: true, managingOnly: true,
-      ground: { select: { status: true, organizationId: true, cadence: true, cadenceAnchorDay: true, ...THE_TIME_IT_OPENS, cadenceDays: true, workingDays: true, startsAt: true, createdAt: true, endsAt: true, runsUntilEnded: true, timelineDays: true } },
+      ground: { select: { status: true, organizationId: true, cadence: true, cadenceAnchorDay: true, ...THE_TIME_IT_OPENS, cadenceDays: true, workingDays: true, startsAt: true, createdAt: true, endsAt: true, runsUntilEnded: true, timelineDays: true, participants: WHO_ELSE_ANSWERS } },
     },
   });
   if (!p?.ground || checksInOnlyWhenTheyChoose(p) || isShut(p.ground.status)) return null;

@@ -33,6 +33,7 @@ export class TheApproversSummaryCron {
   /** The work itself, without the once-a-day claim, for the spec. */
   async tellNow(now: Date = new Date()): Promise<{ whatsapp: number; email: number; held: number }> {
     const done = await this.told.theMorningSweep(now).catch((err: any) => { this.logger.warn(`Could not tell approvers what waits for them: ${err?.message}`); return { whatsapp: 0, email: 0, held: 0 }; });
+    await this.told.theDirectionSweep(now).catch((err: any) => this.logger.warn(`Could not tell the heads of teams that the direction waits for them: ${err?.message}`));
     if (done.whatsapp || done.email) this.logger.log(`Approvers told what waits for them: ${done.whatsapp} on WhatsApp, ${done.email} by email.`);
     return done;
   }

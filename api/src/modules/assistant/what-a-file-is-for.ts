@@ -25,7 +25,7 @@ import { NOT_IN_A_RUNNING_CHECK_IN } from '../grounds/the-session-for-a-day';
 
 export const A_FILE_SENT_KIND = 'a_file_sent';
 
-export type AFileIsFor = 'check-in' | 'receipt' | 'report' | 'desk' | 'history' | 'spending' | 'set-up' | 'stock' | 'pass-on' | 'unclear';
+export type AFileIsFor = 'check-in' | 'receipt' | 'report' | 'desk' | 'history' | 'spending' | 'set-up' | 'stock' | 'pass-on' | 'ask' | 'unclear';
 
 /** Where this file could go, for this person, now. Each is null or false where it cannot. */
 export interface WhereAFileCouldGo {
@@ -147,9 +147,11 @@ function withNothingToRead(places: AFileIsFor[], could: WhereAFileCouldGo): Wher
 
 type Extract = (system: string, messages: { role: 'user'; content: string }[], tool: any, opts?: any) => Promise<{ for?: string } | null>;
 
-const THE_QUESTION = [
+const THE_QUESTION_PROMPT = [
   'A person has sent a file to their workplace assistant. Say what the file is for, from the places it can go and what they wrote with it.',
-  'Read what they mean, in any words: a receipt or a bill they want paid back or approved goes with a request to spend; a document for the whole organisation to use goes on the Desk; material about the office\'s past or background that is finished and needs nothing more, such as last year\'s reports, an old tracker, a handover note or a note written after something went wrong, goes with the history; material for the report they asked for goes in the report; a plan, a list of priorities or targets for the months ahead, such as their plan for next year, goes to set-up, so check-ins are set up from it; a list or count of the office\'s supplies or stock as it is now, such as a stock sheet or a photo of the store room list, goes to stock; something about the work one of their check-ins is about goes on that check-in, however official it is and however long ago it was written, such as an inspection report, a delivery note, job cards, a count sheet, a letter or application still waiting for a reply, an invitation to something coming up, or a list of the things they follow, with what they wrote about it. Something about their own work, from somebody with none of their check-ins running, such as a letter, an application or anything still open, goes to pass-on, so the person it is passed to reads it. Anything still open, with a date, an amount or something still due, is work, not history. Where several check-ins are offered, choose the one whose work the file is about.',
+  'Read what they mean, in any words: a receipt or a bill they want paid back or approved goes with a request to spend; a document for the whole organisation to use goes on the Desk; material about the office\'s past or background that is finished and needs nothing more, such as last year\'s reports, an old tracker, a handover note or a note written after something went wrong, goes with the history; material for the report they asked for goes in the report; a plan, a list of priorities or targets for the months ahead, such as their plan for next year, goes to set-up, so check-ins are set up from it; a contract, a grant or an agreement signed for new work goes to set-up too, even while a check-in is open, so its project is set up from it; a list or count of the office\'s supplies or stock as it is now, such as a stock sheet or a photo of the store room list, goes to stock; something about the work one of their check-ins is about goes on that check-in, however official it is and however long ago it was written, such as an inspection report, a delivery note, job cards, a count sheet, a letter or application still waiting for a reply, an invitation to something coming up, or a list of the things they follow, with what they wrote about it. Something about their own work, from somebody with none of their check-ins running, such as a letter, an application or anything still open, goes to pass-on, so the person it is passed to reads it. Anything still open, with a date, an amount or something still due, is work, not history. Where several check-ins are offered, choose the one whose work the file is about.',
+  'When their words ask the assistant itself to do something with the file that no other place offered does, such as setting the organisation\'s direction or its goals from a strategy, choose ask. Words that only say what the file is, or tell how work stands, never ask for anything.',
+  'When their words say where to keep it, such as in the history, that is the place, even when they add who it is for or who may use it.',
   'Their words may answer a question about the file. Read them with that question. A yes to a question that offered one place means that place. A yes to a question that offered several places names none of them.',
   'Answer with one of the keys given, exactly. If what they wrote does not say, or it could be more than one, answer unclear.',
 ].join(' ');
@@ -171,9 +173,15 @@ export async function whereAFileGoes(extract: Extract | undefined, could: WhereA
   if ((!caption && !words) || typeof extract !== 'function') return withNothingToRead(places, could);
   const theirs = could.checkIn ? [] : could.theirCheckIns ?? [];
   const offered = places.flatMap((p) => (p === 'check-in' && theirs.length ? theirs.map((c, i) => ({ key: `check-in ${i + 1}`, said: aCheckInSaid(c) })) : [{ key: p as string, said: aPlaceSaid(p, could) }]));
+  /*
+   * WORDS THAT ASK FOR SOMETHING GO TO ASK, WITH THE FILE (Busara demo, B8.1). A chief executive in no check-in sent the strategy with "Please set
+   * our direction for the year from it." and it was passed on to an admin, because a file could only be put somewhere. It is never one of the
+   * places a file is put, so it is offered only where they wrote something, and never named in "What is it for?".
+   */
+  if (caption) offered.push({ key: 'ask', said: 'nowhere, because their words ask you to do something with it that none of the other places does' });
   const keys = [...offered.map((o) => o.key), 'unclear'];
   const read = await extract(
-    THE_QUESTION,
+    THE_QUESTION_PROMPT,
     [{ role: 'user', content: [
       `The places it can go: ${offered.map((o) => `${o.key} (${o.said})`).join('; ')}.`,
       f.asked?.trim() ? `The question they were asked about it: "${f.asked.replace(/\s+/g, ' ').trim().slice(0, 600)}"\nWhat they answered: ${caption ? `"${caption}"` : 'nothing'}.` : `What they wrote with it: ${caption ? `"${caption}"` : 'nothing'}.`,

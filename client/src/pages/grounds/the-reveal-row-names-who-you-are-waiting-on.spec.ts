@@ -89,7 +89,7 @@ describe('who the report is counting', () => {
     /* Since the one count (whoHasAnswered) the rule is written once and whoIsInTheRound reads it, so both leave a lead out by
        the same two tests. */
     expect(theRule).toContain('if (p.managingOnly && theLeadOnlyAsks) continue;')
-    expect(theRule).toContain('if (checksInOnlyWhenTheyChoose(p) && !did) continue;')
+    expect(theRule).toContain('if (checksInOnlyWhenTheyChoose(p, people) && !did) continue;')
     expect(theRule).toMatch(/export function whoIsInTheRound[\s\S]*?whoHasAnswered\(people, sessionNumber, scenario\)\.onTheCheckIn/)
   })
 })

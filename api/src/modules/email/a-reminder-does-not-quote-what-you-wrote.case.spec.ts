@@ -44,7 +44,7 @@ describe('an invitation', () => {
      line in the lead's morning, said once (the-direct-morning.ts, theInvitationsThatLapsed), and what she reads is checked in
      the-risk-writer-reads-her-rules-and-the-date.spec.ts. */
   it('is warned about two days out, and its lapse is one line in the lead\'s morning, each once', () => {
-    expect(cron).toMatch(/@Cron\('0 7 \* \* \*', \{ timeZone: 'UTC' \}\)\s*async tellThemBeforeAnInviteLapses\(\)/);
+    expect(cron).toMatch(/@Cron\('0 5 \* \* \*', \{ timeZone: 'UTC' \}\)\s*async tellThemBeforeAnInviteLapses\(\)/);
     expect(cron).toContain('inviteExpiryWarnedAt: null');
     expect(cron).toMatch(/sendInviteAboutToLapse\(p\.email, p\.ground\.label, this\.email\.buildInviteUrl\(p\.inviteToken!\), p\.id\)/);
     expect(cron).not.toMatch(/sendInviteLapsed/);

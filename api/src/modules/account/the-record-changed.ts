@@ -25,7 +25,14 @@ const anItemsSlice = (i: AnItemsAccount) => [
   i.cameFrom?.text ?? null, i.saidSince.map((l) => l.text),
 ];
 
-export interface TheFingerprints { story: string; items: Record<string, string> }
+/** `stands`: each item as it stands on its own, with none of the check-in's promises: whether the thing itself has changed since somebody was told of it. */
+export interface TheFingerprints { story: string; items: Record<string, string>; stands: Record<string, string> }
+
+/** How one item stands: its slice, without the words of whoever would be told, who knows what they said themselves. */
+export const howAnItemStands = (i: AnItemsAccount, exceptTheWordsOf: string | null): string => hash([
+  i.stage, i.due?.day ?? null, i.ownerParticipantId, i.details.map((d) => [d.label, d.value]), i.files.map((f) => [f.documentId, f.isProof, f.shows]),
+  i.waits.map((w) => [w.id, w.open]), i.saidSince.filter((l) => !exceptTheWordsOf || l.participantId !== exceptTheWordsOf).map((l) => l.id),
+]);
 
 /**
  * THE PROMPTS THE STORY IS WRITTEN BY. Which of their stored versions runs is part of what the story is written from: Zuri's judgement was
@@ -42,6 +49,7 @@ export function theFingerprints(a: TheAccount, promptsRunning: string[] = []): T
   const items = Object.fromEntries(a.items.map((i) => [i.id, hash([anItemsSlice(i), promises])]));
   return {
     items,
+    stands: Object.fromEntries(a.items.map((i) => [i.id, howAnItemStands(i, a.wall.theLeadsParticipantId)])),
     story: hash([
       items, promises, a.lines.map((l) => [l.id, l.text, l.standing ?? null]), a.waits.map((w) => [w.id, w.what, w.open]),
       a.targets.map((t) => [t.id, t.name]), a.checkIn.round?.number ?? null, a.checkIn.round?.over ?? null, a.checkIn.answered,

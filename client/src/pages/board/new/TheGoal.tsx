@@ -10,7 +10,7 @@ type Any = any
 export function TheGoal({ b, aim, today, unproven, legend, quiet, says, word, children }: { /** Deals nobody has spoken to for a while. */ quiet?: number; /** The board’s own sentence about it, where nothing is folded. */ says?: string | null; /** "Behind", as the board puts it. */ word?: ReactNode; b: Any; aim: Any; today: string; /** "Chidi says 2 deals are won. There’s no proof yet." */ unproven?: string | null; legend?: { n: number; says: string; tone: string }[]; children?: ReactNode }) {
   const title = theGoalIs(b.headline?.question) ?? (aim?.name ? String(aim.name).replace(/^The team is aiming for /, '').replace(/[.!?\s]*$/, '').replace(/^./, (c: string) => c.toUpperCase()) : null)
   const done = aim?.count ?? null, target = aim?.target ?? null
-  const left = daysLeft(today, b.phaseSpine?.endsAt)
+  const left = daysLeft(today, aim?.dueDay ?? b.phaseSpine?.endsAt)
   const parts = (legend ?? []).filter((l) => l.n > 0)
   const measured = done != null && target != null
   /* Nobody has said yet: a nought there is a number nobody gave, so the answer is said and no nought is drawn. */
@@ -29,6 +29,7 @@ export function TheGoal({ b, aim, today, unproven, legend, quiet, says, word, ch
         </>
       ) : <>{b.headline?.answer && <p className="nl-goal-says">{saidPlainly(b.headline.answer)}</p>}{left && <p className="nl-small">{left}</p>}</>}
       <FirstLook b={b} today={today} quietDeals={quiet} />
+      {aim?.countCameFrom && <p className="nl-goal-note">{aim.countCameFrom}</p>}
       {unproven && <p className="nl-goal-note">{unproven}</p>}
       {children && <details className="nl-why"><summary>How this is counted</summary>{children}</details>}
     </section>

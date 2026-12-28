@@ -85,6 +85,6 @@ describe('the two sales kinds share one sales path', () => {
   it('the records read from a sales team\'s lines are asked for as deals, with the sales stages', () => {
     const p = theRecordsPrompt('sales team');
     expect(p).toContain('about a sales team');
-    expect(p).toContain('- deals (give kind as one of: "deal"). Stages, in order: Contacted, Need established, Pitched, Qualified, Quoted, Won');
+    expect(p).toContain('- deals (give kind as one of: "deal"). Stages, in order: Contacted, Need established, Pitched, Qualified, Quoted, Negotiating, Won');
   });
 });

@@ -68,8 +68,13 @@ export interface AWaitingRequest {
   /** For leave: the days asked for, so a question asked beside its decision ("is Daniel away any of those days?") reads them (D-13-R3-03). */
   startsOn?: string;
   endsOn?: string;
-  /** For leave: what the approver must read before a yes, the leave board's own sentences (over the allowance, who else is off), said with the notice and the decision (D-13-R3-01, D-13-R4-01). */
+  /**
+   * What the approver must read before a yes, said with the notice and the decision: for leave, the leave board's own sentences (over the
+   * allowance, who else is off; D-13-R3-01, D-13-R4-01); for spending, how it stands against its project (a-request-to-spend-on-a-project.ts).
+   */
   beforeTheYes?: string | null;
+  /** For a check-in: the lead it was set up for confirms it after the yes, and its people are invited then. */
+  leadConfirmsNext?: boolean;
 }
 
 /**
@@ -116,17 +121,24 @@ export function aSeatRequest(ref: string, personUserId: string | null, firstName
  * A check-in a lead set up, waiting for an admin to accept it, so the people in it are invited: "Zainab Yusuf's check-in \"D2 sprint check\"",
  * and after the yes "I have let Zainab know." The lead's name is the one the waiting list itself serves (D-201).
  */
-export function aCheckInToAccept(ref: string, leadName: string, label: string): AWaitingDecision {
+export function aCheckInToAccept(ref: string, leadName: string, label: string, leadConfirmsNext = false): AWaitingDecision {
   const firstName = leadName.trim().split(/\s+/)[0] ?? '';
-  return { kind: 'check-in', ref, personUserId: null, firstName, what: `the check-in "${label}"`, thing: `${whose(leadName)} check-in "${label}"` };
+  return { kind: 'check-in', ref, personUserId: null, firstName, what: `the check-in "${label}"`, thing: `${whose(leadName)} check-in "${label}"`, ...(leadConfirmsNext ? { leadConfirmsNext } : {}) };
+}
+
+/** When the people in check-ins being accepted are invited: on this yes, or once the lead each was set up for confirms it. */
+function whenTheyAreInvited(rs: AWaitingDecision[]): string {
+  const now = rs.filter((r) => !r.leadConfirmsNext);
+  const onThisYes = now.length ? ` The people in ${now.length < rs.length ? theCheckIns(now) : rs.length === 1 ? 'it' : 'them'} will be invited as soon as you say yes.` : '';
+  return `${onThisYes}${rs.filter((r) => r.leadConfirmsNext).map((r) => ` The people in ${r.what} will be invited once ${r.firstName} confirms it.`).join('')}`;
 }
 
 /** A check-in is accepted, never approved; everything else is approved. */
 const approvedSaid = (r: AWaitingDecision, outcome: 'approved' | 'declined') => (outcome === 'approved' && r.kind === 'check-in' ? 'accepted' : outcome);
 
-export function aSpendRequest(ref: string, personUserId: string | null, firstName: string, amount: number, currency: string | null, what: string): AWaitingRequest {
+export function aSpendRequest(ref: string, personUserId: string | null, firstName: string, amount: number, currency: string | null, what: string, beforeTheYes: string | null = null): AWaitingRequest {
   const said = spendInWords(amount, currency, what);
-  return { kind: 'spend', ref, personUserId, firstName, what: said, thing: `${whose(firstName)} request to spend ${said}` };
+  return { kind: 'spend', ref, personUserId, firstName, what: said, thing: `${whose(firstName)} request to spend ${said}`, ...(beforeTheYes ? { beforeTheYes } : {}) };
 }
 
 /**
@@ -135,9 +147,9 @@ export function aSpendRequest(ref: string, personUserId: string | null, firstNam
  */
 export function aDecisionSaidBack(r: AWaitingDecision, outcome: 'approved' | 'declined'): string {
   const doing = outcome === 'declined' ? 'declining' : r.kind === 'check-in' ? 'accepting' : 'approving';
-  const invited = r.kind === 'check-in' && outcome === 'approved' ? ' The people in it will be invited as soon as you say yes.' : '';
-  /* Over the allowance and who else is off are said where the decision is made, whatever the channel (D-13-R3-01, D-13-R4-01). */
-  const before = r.kind === 'leave' && (r as AWaitingRequest).beforeTheYes ? ` ${(r as AWaitingRequest).beforeTheYes}` : '';
+  const invited = r.kind === 'check-in' && outcome === 'approved' ? whenTheyAreInvited([r]) : '';
+  /* Over the allowance, who else is off, and how spending stands against its project are said where the decision is made, whatever the channel (D-13-R3-01, D-13-R4-01). */
+  const before = (r as AWaitingRequest).beforeTheYes ? ` ${(r as AWaitingRequest).beforeTheYes}` : '';
   return `You are ${doing} ${r.thing}.${before}${invited} Is that right?`;
 }
 
@@ -197,6 +209,18 @@ export function whereItIsOnTheBoard(s: WhereItStands, plural = false): string {
   if (!s.approvedBy.length) return `${capital(it)} ${is} ${waits}.`;
   const have = s.approvedBy.length > 1 || s.approvedBy[0] === 'you' ? 'have' : 'has';
   return `${capital(listed(s.approvedBy))} ${have} approved ${plural ? 'these hours' : 'it'}, and ${it} ${is} now ${waits}.`;
+}
+
+/** Several check-ins waiting to be accepted, decided on one yes: said back, done, and left as they were. */
+const theCheckIns = (rs: AWaitingDecision[]) => listed(rs.map((r) => r.thing));
+export function severalCheckInsSaidBack(rs: AWaitingDecision[], outcome: 'approved' | 'declined'): string {
+  return `You are ${outcome === 'approved' ? 'accepting' : 'declining'} ${theCheckIns(rs)}.${outcome === 'approved' ? whenTheyAreInvited(rs) : ''} Is that right?`;
+}
+export function severalCheckInsDone(rs: AWaitingDecision[], outcome: 'approved' | 'declined'): string {
+  return `${theCheckIns(rs)} are ${outcome === 'approved' ? 'accepted' : 'declined'} now. I have let ${listed([...new Set(rs.map((r) => r.firstName ?? ''))])} know.`;
+}
+export function severalCheckInsNotDecided(rs: AWaitingDecision[]): string {
+  return `I have not changed anything. ${theCheckIns(rs)} are still waiting for you.`;
 }
 
 /** After a no: nothing changed. */

@@ -159,6 +159,21 @@ export function whoHolds(duties: Duties, duty: OrganisationDuty | TeamDuty, team
 }
 
 /**
+ * WHO READS THE ORGANISATION BY THEIR DUTY (Hafsah's brief of December 2026, item 4): the chief executive and whoever looks after finance, while they hold
+ * the duty and are somebody in the organisation. Read again each time, so giving the duty to somebody else ends it at once. A stand-in
+ * approves in their place and reads nothing more. What they may read is who-may-read-this-check-in.ts (readsByTheirDuty).
+ */
+export async function readsTheOrganisationByDuty(prisma: any, userId: string | null | undefined, organizationId: string | null | undefined, through: readonly ('chiefExecutive' | 'finance')[] = ['chiefExecutive', 'finance']): Promise<boolean> {
+  if (!userId || !organizationId) return false;
+  const duties = await readDuties(prisma, organizationId).catch((): Duties => ({}));
+  if (!through.some((d) => duties[d] === userId)) return false;
+  const here = await Promise.resolve(prisma?.organizationMembership?.findUnique?.({
+    where: { userId_organizationId: { userId, organizationId } }, select: { role: true, heldForASeat: true },
+  })).catch(() => null);
+  return !!here && here.role !== 'GUEST' && !here.heldForASeat;
+}
+
+/**
  * An admin's change, laid over what is kept. A duty given as null or an empty string is cleared; a
  * duty left out is kept. Every person must be somebody in this organisation who is not a guest, and
  * every team must be one in the staff directory. Returns the duties to keep, or the refusal.

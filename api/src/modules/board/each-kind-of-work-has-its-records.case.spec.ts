@@ -1,9 +1,11 @@
+import { withTheOrganisationsStages } from './the-organisations-stage-names';
+import { theProjectBoard } from './release-5-projects';
 import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { BoardService } from './board.service';
 import { BoardListener } from './board.listener';
 import { ReportsService } from '../reports/reports.service';
 import { GroundMode, GroundScenario, PartyType } from '@prisma/client';
-import { onlyRecordsTheLinesSay, theRecordSections } from './the-kind-of-work';
+import { onlyRecordsTheLinesSay, theRecordSections, theRecordsPrompt } from './the-kind-of-work';
 
 /**
  * EACH KIND OF WORK HAS ITS OWN RECORDS ON THE BOARD, AND EACH READER IS SERVED ONLY WHAT THEY MAY READ.
@@ -145,7 +147,7 @@ describe('a sales check-in: deals and their stages', () => {
       section: 'Deal grid',
       holds: 'deals',
       state: 'filled',
-      stages: ['Contacted', 'Need established', 'Pitched', 'Qualified', 'Quoted', 'Won'],
+      stages: ['Contacted', 'Need established', 'Pitched', 'Qualified', 'Quoted', 'Negotiating', 'Won'],
       rows: [
         {
           id: 'w-1', kind: 'deal', name: 'Nyama Choma Palace', stage: 'Won', owner: 'Rukia Mwangi', ownerParticipantId: 'p-rukia', keptBy: 'Rukia Mwangi',
@@ -471,4 +473,31 @@ describe('a funded project: who keeps in touch with a stakeholder', () => {
       expect(board.project.stakeholders.map((s: any) => s.says)).toEqual(['Rukia Mwangi keeps in touch with them. What they need is still to be learned.']);
     });
   }
+});
+
+/* The organisation's own names for the stages of its projects (the Busara brief, item 3), as its boards and their reader use them. */
+describe("a project's stages, in the organisation's own words", () => {
+  const NAMES = ['Design', 'Pilot', 'Data collection', 'Analysis', 'Report'];
+  const prisma = { organizationSuite: { findUnique: async ({ where }: any) => (where.organizationId_suite.suite === 'stages' ? { answers: { projects: NAMES } } : null) } };
+  const project = { organizationId: 'org', kindOfWork: 'client delivery', workStages: null as unknown };
+
+  it('a project check-in takes them, and one whose lead named its own keeps those; no other kind of work does', async () => {
+    expect((await withTheOrganisationsStages(prisma, project)).workStages).toEqual(NAMES);
+    expect((await withTheOrganisationsStages(prisma, { ...project, workStages: ['Scoping'] })).workStages).toEqual(['Scoping']);
+    expect((await withTheOrganisationsStages(prisma, { ...project, kindOfWork: 'sales team' })).workStages).toBeNull();
+  });
+
+  it('they stand where "Started" did, and what is finished or invoiced from keeps its own name', () => {
+    const plan = theRecordSections('client delivery', NAMES, []).find((s) => s.section === 'Timeline') as any;
+    expect(plan.stages).toEqual(['Planned', ...NAMES, 'At risk', 'Delivered', 'Accepted', 'Paid for']);
+    expect(theRecordsPrompt('client delivery', NAMES)).toContain('Stages, in order: Planned, Design, Pilot, Data collection, Analysis, Report, At risk, Delivered, Accepted, Paid for');
+    expect(theRecordsPrompt('client delivery')).toContain('Stages, in order: Planned, Started, At risk, Delivered, Accepted, Paid for');
+  });
+
+  it('the lead reads the stage by its name on the board', () => {
+    const says = (stage: string) => theProjectBoard([{ id: 'm', kind: 'milestone', name: 'the savings study', stage, due: null, fields: {} } as any], '2027-02-01').plan[0].says;
+    expect(says('Data collection')).toContain('It is at the data collection stage.');
+    expect(says('Started')).toContain('It is started.');
+    expect(says('Accepted')).toContain('It is accepted.');
+  });
 });

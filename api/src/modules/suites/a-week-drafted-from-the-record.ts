@@ -1,7 +1,8 @@
 import { KINDS_THAT_ARE_NOT_WORK } from '../board/the-kind-of-work';
 import type { PrismaService } from '../prisma/prisma.service';
 import { hoursAsRead } from './hours-said-in-chat';
-import { lagosDay, lagosMonday, type TimeRules } from './the-time-sheet-rules';
+import type { HoursTheySaid } from './hours-said-in-their-check-ins';
+import { isTheWeekLocked, lagosDay, lagosMonday, type TimeRules } from './the-time-sheet-rules';
 
 /**
  * A WEEK OF HOURS DRAFTED FROM THE RECORD (decision 85, item 3; build step 11).
@@ -11,7 +12,8 @@ import { lagosDay, lagosMonday, type TimeRules } from './the-time-sheet-rules';
  *   - the commitments they kept;
  *   - the work-plan items and the Subject items (objectives and the like) they own that changed.
  * Each one is matched to a client or project on the time sheets list when its words name exactly one.
- * Nothing on the record says how long anything took, so the hours come from the organisation's own
+ * Hours the person said in this week's check-ins are used exactly as they said them
+ * (hours-said-in-their-check-ins.ts). For a day they said none, the hours come from the organisation's own
  * rule, the hours asked a week: each working day gets its share, divided equally between what the
  * record shows that day, and the person is told exactly that. With no such rule there is no draft of
  * hours, only what was found. Days the person already gave hours for are left as they are.
@@ -46,6 +48,11 @@ export interface AWeekDrafted {
   /** The hours a working day, from the rules, or null when no hours are asked a week. */
   hoursADay: number | null;
   hoursAWeek: number | null;
+  /** Only where they said hours in their check-ins this week: which of the draft is theirs, and what could not be put in it. */
+  said?: {
+    days: string[]; sharedOver: { client: string; hours: number; days: string[] }[]; workedOutDays: string[];
+    notPlaced: string[]; alreadyGiven: string[]; noHoursSaidFor: string[];
+  };
 }
 
 const words = (s: string) => ` ${(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `;
@@ -125,17 +132,38 @@ export async function readTheWeeksRecord(
  * hours asked a week (a fifth), divided equally between the clients or projects found that day, in
  * quarter hours. No hours asked a week: no entries, only what was found.
  */
-export function draftTheWeek(found: AFoundItem[], rules: TimeRules, alreadyGivenDays: Set<string>, weekOf: string): AWeekDrafted {
+export function draftTheWeek(found: AFoundItem[], rules: TimeRules, alreadyGivenDays: Set<string>, weekOf: string, theySaid: HoursTheySaid[] = [], alreadyGivenClients: Set<string> = new Set()): AWeekDrafted {
   const hoursAWeek = rules.hoursAWeek ?? null;
   const hoursADay = hoursAWeek ? hoursAWeek / 5 : null;
   const entries: ADraftEntry[] = [];
   const days = [...new Set(found.map((f) => f.day))].sort();
-  const alreadyGiven = days.filter((d) => alreadyGivenDays.has(d));
-  if (hoursADay) {
+  const put = (client: string, onDay: string, hours: number) => {
+    const same = entries.find((e) => e.client === client && e.onDay === onDay);
+    if (same) same.hours += hours; else entries.push({ client, onDay, hours });
+  };
+  /* What they said, first and as they said it: the day they named, or, with no day, the working days since their last time sheet, the total unchanged. */
+  const sharedOver: { client: string; hours: number; days: string[] }[] = [];
+  const again: string[] = [];
+  for (const h of theySaid) {
+    if (!h.client) continue;
+    if (h.onDay) { if (!alreadyGivenDays.has(h.onDay)) put(h.client, h.onDay, h.hours); continue; }
+    if (alreadyGivenClients.has(h.client)) { again.push(h.client); continue; }
+    const open = oneWorkingWeekOf(theWorkingDaysUpTo(h.saidOn), h.saidOn, (d) => !alreadyGivenDays.has(d) && !isTheWeekLocked(rules, lagosMonday(new Date(`${d}T12:00:00.000Z`)), h.saidOn));
+    const over = (open.length ? open : [h.saidOn]).slice(-Math.max(1, Math.floor(h.hours * 4)));
+    const share = Math.floor((h.hours / over.length) * 4) / 4;
+    over.forEach((d, i) => put(h.client!, d, i === over.length - 1 ? h.hours - share * (over.length - 1) : share));
+    sharedOver.push({ client: h.client, hours: h.hours, days: over });
+  }
+  const saidDays = [...new Set(theySaid.filter((h) => h.client && h.onDay && !alreadyGivenDays.has(h.onDay)).map((h) => h.onDay!))].sort();
+  const alreadyGiven = [...new Set([...days, ...theySaid.map((h) => h.onDay ?? '')])].filter((d) => alreadyGivenDays.has(d)).sort();
+  const workedOutDays: string[] = [];
+  /* The hours asked a week are shared out only where they said none: not on a day they gave hours for, and not at all beside a total for the week. */
+  if (hoursADay && !sharedOver.length) {
     for (const day of days) {
-      if (alreadyGivenDays.has(day)) continue;
+      if (alreadyGivenDays.has(day) || saidDays.includes(day)) continue;
       const clients = [...new Set(found.filter((f) => f.day === day && f.client).map((f) => f.client!))];
       if (!clients.length) continue;
+      workedOutDays.push(day);
       const share = Math.floor((hoursADay / clients.length) * 4) / 4;
       clients.forEach((client, i) => {
         const hours = i === clients.length - 1 ? hoursADay - share * (clients.length - 1) : share;
@@ -143,7 +171,35 @@ export function draftTheWeek(found: AFoundItem[], rules: TimeRules, alreadyGiven
       });
     }
   }
-  return { weekOf, found, entries, alreadyGiven, hoursADay, hoursAWeek };
+  entries.sort((a, b) => a.onDay.localeCompare(b.onDay));
+  const inIt = new Set([...entries.map((e) => e.client), ...again]);
+  const said = theySaid.length ? {
+    days: saidDays, sharedOver, workedOutDays, notPlaced: theySaid.filter((h) => !h.client).map((h) => h.words), alreadyGiven: [...new Set(again)],
+    noHoursSaidFor: [...new Set(found.filter((f) => f.client && !alreadyGivenDays.has(f.day) && !inIt.has(f.client)).map((f) => f.client!))],
+  } : null;
+  return { weekOf, found, entries, alreadyGiven, hoursADay, hoursAWeek, ...(said ? { said } : {}) };
+}
+
+/**
+ * The week's working days up to and including this day, Monday to Friday. A check-in on a Tuesday asks about the week since the last one, so 36
+ * hours said there are not put on Monday and Tuesday alone (the Busara run, B3.5).
+ */
+/**
+ * HOURS SAID WITH NO DAY ARE ONE TIME SHEET (Busara demo, B3.5). Amani's 36 hours, said on a Tuesday, went on the last five working days, which
+ * cross two calendar weeks, so one yes made two time sheets and "Approve." could not tell which. They go on the days, up to the day they were
+ * said, of the one week that holds most of those five.
+ */
+function oneWorkingWeekOf(days: string[], saidOn: string, isOpen: (d: string) => boolean): string[] {
+  const mondayOf = (d: string) => lagosMonday(new Date(`${d}T12:00:00.000Z`));
+  const open = days.filter(isOpen);
+  const inWeek = (w: string) => open.filter((d) => mondayOf(d) === w).length;
+  const week = [...new Set(open.map(mondayOf))].sort((a, b) => inWeek(b) - inWeek(a) || b.localeCompare(a))[0];
+  if (!week) return [];
+  return [0, 1, 2, 3, 4].map((n) => new Date(Date.parse(`${week}T12:00:00.000Z`) + n * 86_400_000).toISOString().slice(0, 10)).filter((d) => d <= saidOn && isOpen(d));
+}
+
+function theWorkingDaysUpTo(day: string): string[] {
+  return [6, 5, 4, 3, 2, 1, 0].map((i) => new Date(new Date(`${day}T00:00:00.000Z`).getTime() - i * 86_400_000)).filter((d) => d.getUTCDay() % 6 !== 0).map((d) => d.toISOString().slice(0, 10));
 }
 
 // ------------------------------------------------ in words ------------------------------------------------
@@ -176,12 +232,38 @@ export function theDraftLines(entries: ADraftEntry[]): string[] {
 
 export const DRAFT_NOTHING_FOUND = 'I could not find anything on your record for this week to draft your hours from. Tell me your hours instead, for example "I spent 3 hours on a client today", and I will say them back before anything is sent.';
 
+/** Which hours are theirs, as they said them, and which were worked out from the hours asked a week. Never one said as the other. */
+function whereTheHoursCameFrom(d: AWeekDrafted): string[] {
+  const perDay = d.hoursADay ? `${hoursAsRead(d.hoursADay)}, from the ${hoursAsRead(d.hoursAWeek!)} a week your organisation asks for, shared equally between the clients and projects the record shows that day` : '';
+  if (!d.said) return [`I gave each day ${perDay}. The record does not say how long anything took, so please check each line.`];
+  const out: string[] = [];
+  const { days, sharedOver, workedOutDays, notPlaced, alreadyGiven, noHoursSaidFor } = d.said;
+  if (days.length) out.push(`The hours for ${listed(days.map(aDayInWords))} are as you said them in your check-ins this week.`);
+  for (const s of sharedOver) out.push(`You said ${hoursAsRead(s.hours)} on ${s.client} this week and no one day, so I put them on ${listed(s.days.map(aDayInWords))}. The total is as you said it.`);
+  if (workedOutDays.length) out.push(`You did not say any hours for ${listed(workedOutDays.map(aDayInWords))}, so I gave ${workedOutDays.length === 1 ? 'that day' : 'each of those days'} ${perDay}. Please check ${workedOutDays.length === 1 ? 'that day' : 'those days'}.`);
+  if (alreadyGiven.length) out.push(`You have already given hours on ${listed(alreadyGiven)} this week, so I did not add the hours you said again.`);
+  if (noHoursSaidFor.length) out.push(`Your record also shows work on ${listed(noHoursSaidFor)}. You did not say hours for it, so it is not in the draft.`);
+  for (const w of notPlaced) out.push(`You also said "${w}", and I could not tell which client or project that was for, so it is not in the draft.`);
+  return out;
+}
+
+/** The week's hours at the end of the week's last check-in: the draft, where its hours came from, and the one question. Null with nothing to draft. */
+export function theHoursAtTheEndOfTheWeek(d: AWeekDrafted, approverFirstName: string | null): string | null {
+  if (!d.entries.length) return null;
+  const from = d.said ? whereTheHoursCameFrom(d) : [`You did not say any hours in your check-ins this week. ${whereTheHoursCameFrom(d)[0]}`];
+  return [
+    'I have also drafted your hours for this week.', ...theDraftLines(d.entries), ...from,
+    ...(d.alreadyGiven.length ? [`You have already given hours for ${listed(d.alreadyGiven.map(aDayInWords))}, so I left ${d.alreadyGiven.length === 1 ? 'that day' : 'those days'} as ${d.alreadyGiven.length === 1 ? 'it is' : 'they are'}.`] : []),
+    `Shall I log these hours and send them to ${approverFirstName ?? 'an admin'} to approve? Reply "yes", or tell me what to change, for example "6 hours on ${d.entries[0].client} on ${aDayInWords(d.entries[0].onDay).split(' ')[0]}".`,
+  ].join('\n');
+}
+
 /**
  * The draft said back to the person, before their yes. With nothing to put in hours, it says what was
  * found and asks for the hours instead, and nothing is parked.
  */
 export function theDraftSaidBack(d: AWeekDrafted, approverFirstName: string | null): { say: string; canSend: boolean } {
-  if (!d.found.length) return { say: DRAFT_NOTHING_FOUND, canSend: false };
+  if (!d.found.length && !d.entries.length) return { say: DRAFT_NOTHING_FOUND, canSend: false };
   const found = whatWasFound(d.found);
   const notPlaced = d.found.filter((f) => !f.client && !d.alreadyGiven.includes(f.day));
   const askInstead = 'Tell me the hours instead, for example "I spent 3 hours on a client on Monday", and I will say them back before anything is sent.';
@@ -194,7 +276,7 @@ export function theDraftSaidBack(d: AWeekDrafted, approverFirstName: string | nu
     return { say: [`I found this on your record for this week, but not enough to draft your hours.`, ...found, why, askInstead].join('\n'), canSend: false };
   }
   const lines: string[] = ['I have enough to draft this week\'s hours. Here is what I found.', ...found, 'This is the draft.', ...theDraftLines(d.entries)];
-  lines.push(`I gave each day ${hoursAsRead(d.hoursADay!)}, from the ${hoursAsRead(d.hoursAWeek!)} a week your organisation asks for, shared equally between the clients and projects the record shows that day. The record does not say how long anything took, so please check each line.`);
+  lines.push(...whereTheHoursCameFrom(d));
   if (d.alreadyGiven.length) lines.push(`You have already given hours for ${listed(d.alreadyGiven.map(aDayInWords))}, so I left ${d.alreadyGiven.length === 1 ? 'that day' : 'those days'} as ${d.alreadyGiven.length === 1 ? 'it is' : 'they are'}.`);
   if (notPlaced.length === 1) lines.push(`I could not tell which client or project ${notPlaced[0].what} on ${aDayInWords(notPlaced[0].day)} was for, so it is not in the draft.`);
   else if (notPlaced.length) lines.push(`I could not tell which client or project these were for, so they are not in the draft. They are ${listed(notPlaced.map((f) => `${f.what} on ${aDayInWords(f.day)}`))}.`);

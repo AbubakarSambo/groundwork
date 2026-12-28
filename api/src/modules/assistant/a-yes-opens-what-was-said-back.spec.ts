@@ -13,8 +13,8 @@ const HER_WORDS = 'Please ask my finance team for their spending reports every F
 const ZAWADI = { updatesOn: 'spending reports', people: [{ name: 'Zawadi Achieng', email: 'zawadi@kijani.test' }], cadence: 'WEEKLY', day: 'Friday' };
 const PROJECTS = { updatesOn: 'progress across the three projects', people: [], cadence: 'WEEKLY' };
 
-function wairimu() {
-  const h = askGroundwork({ engine: { extract: jest.fn(async () => ({ reply: 'For the check-in on progress across the three projects, who should be in it?', newCheckIns: [ZAWADI, PROJECTS] })), respond: jest.fn(async () => '') } });
+function wairimu(newCheckIns: any[] = [ZAWADI, PROJECTS]) {
+  const h = askGroundwork({ engine: { extract: jest.fn(async () => ({ reply: 'For the check-in on progress across the three projects, who should be in it?', newCheckIns })), respond: jest.fn(async () => '') } });
   const p: any = h.prisma;
   const rows: any[] = [];
   p.person.findFirst = jest.fn(async () => ({ id: 'p-wairimu', externalId: 'wairimu', displayName: 'Wairimu Ndegwa', active: true, linkedUserId: 'u-wairimu', email: 'wairimu@kijani.test' }));
@@ -40,6 +40,23 @@ describe('Wairimu asks for Zawadi\'s Friday spending reports, with a second chec
     expect(said).toMatch(/Shall I open it\?$/);
     expect(said).not.toContain('three projects');
     expect(w.rows[0].payload.asked).toBe('confirm');
+  });
+
+  it('a question she typed is said back in her words, and one she never typed is left out (the Busara brief, B1.6)', async () => {
+    const asks = 'Which projects are you working on, and what is your part in each?';
+    const said = textOf(await wairimu([{ ...ZAWADI, questions: [asks, 'Is anybody unhappy?'] }]).service.theNextSetUpTurn('org-k', 'wairimu', null, `${HER_WORDS} The first question is: ${asks}`, false));
+    expect(said).toContain(`Everybody in it is asked "${asks}" in those words.`);
+    expect(said).not.toContain('unhappy');
+  });
+
+  it('her yes keeps that question on the check-in, for everybody in it, by the one writer of its questions', async () => {
+    const w = wairimu();
+    delete w.service.openANewCheckIn;
+    const keep = jest.fn(async () => 1);
+    w.service.inviteToIt = jest.fn(async () => ({ invited: [], notInvited: [] }));
+    w.service.grounds = { ...w.service.grounds, mayOpenHere: async () => ({ may: true, waits: false }), create: jest.fn(async () => ({ id: 'g-1' })), keepTheQuestionsSetUpAsked: keep };
+    await w.service.openANewCheckIn('org-k', 'u-wairimu', [{ words: HER_WORDS, asked: null }], { ...ZAWADI, questions: ['Which projects are you working on?'] });
+    expect(keep).toHaveBeenCalledWith('g-1', 'u-wairimu', [{ who: 'everyone', question: 'Which projects are you working on?', sheSaidYes: true }]);
   });
 
   it('her yes opens Zawadi\'s check-in, and only then asks about the other one, once', async () => {

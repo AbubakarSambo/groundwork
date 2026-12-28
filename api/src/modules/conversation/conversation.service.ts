@@ -1,3 +1,4 @@
+import { withTheOrganisationsStages } from '../board/the-organisations-stage-names';
 import { whenAWaitBegan } from '../grounds/when-a-wait-began';
 import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from '../grounds/the-sessions-done';
 import { aDaySaidInFull } from '../board/a-day-said-in-full';
@@ -17,7 +18,7 @@ import { whoMissedTheCheckInsJustBefore, whatTheSessionIsToldAboutMissing } from
 import { situationInWords } from './setup-already-asked-this';
 import { aNameAPersonGave, aPersonNeverReadsAnInternalName } from '../../common/no-internal-name-reaches-a-person';
 import { HELD_FOR_A_SEAT, theRoleTheyHoldHere, aMemberHere } from '../participants/held-for-a-seat';
-import { checksInOnlyWhenTheyChoose } from '../grounds/the-lead-checks-in-when-they-choose';
+import { checksInOnlyWhenTheyChoose, WHO_ELSE_ANSWERS } from '../grounds/the-lead-checks-in-when-they-choose';
 import { openTheLeadsCheckIn } from '../grounds/check-in-yourself';
 import { whenThisSessionsRoundClosed } from '../grounds/a-session-nobody-opened';
 import { theirOwnDealsAndWhatIsOnFile } from './their-own-deals-and-what-is-on-file';
@@ -44,6 +45,7 @@ import { isAGuestIn } from '../participants/a-guest-is-never-somebody-on-the-hos
 import { aSentenceStartsWithACapital } from './a-sentence-starts-with-a-capital';
 import { theFirstNameFrom } from '../reports/a-title-is-not-a-first-name';
 import { theSpeakerLine } from './the-person-speaking';
+import { ModuleRef } from '@nestjs/core';
 import { Injectable, Logger, ForbiddenException, NotFoundException, BadRequestException, ServiceUnavailableException } from '@nestjs/common';
 import { whereThisCameFrom, WHAT_TO_DO_WITH_THESE, withoutAColleaguesProof } from './where-this-document-came-from';
 import { cleanText } from '../reports/what-the-record-actually-holds';
@@ -115,7 +117,7 @@ import { theRecordChanged } from '../account/the-record-changed';
 import { checkTheCorrection } from '../assistant/a-correction-is-checked-like-a-claim';
 import { theReplyToACorrection, whatTheCheckFoundAndDidNotWrite, type AChangeWritten } from '../assistant/the-reply-to-a-correction';
 import { understandTheMessage } from '../assistant/ask-understands-with-the-model';
-import { theReadingAlreadyMade, withTheReadingOf } from '../assistant/the-reading-of-this-message';
+import { asAMessageOfItsOwn, theReadingAlreadyMade, withTheReadingOf } from '../assistant/the-reading-of-this-message';
 import { theSmallStepForThePerson, theMomentToCoach, whatBecameOfTheLastStep, whatTheySaidOfTheirStep } from '../patterns/the-next-step-for-each-pattern';
 import { whatTheyAreWaitingOn, theWorkTheyMentioned, whatTheyPromisedThemselves, whatHappenedToTheirOpenPromises, theAssessmentIn, theReportTheyRead, anAimHeldByAnotherPerson, type TheAssessment } from './the-assessment';
 import { aThingToCarry, openingWithASentence, thePrivateSummaryAsRead } from './the-private-summary-opens-with-a-sentence';
@@ -204,7 +206,7 @@ import { mayCoach } from './participation-timeline';
 import { theirApprovedLeave } from '../suites/who-is-away';
 import { aNewIdeaIn, afterTheirTurn, anIdeaReadBackAsAPromise, withoutAskingWhatToCapture, anAnswerToTheIdeaOffer, ANSWERED_THE_IDEA_OFFER } from './ideas-from-the-team';
 import { askWhatItIs, askedWhatItIs, whatTheySaidItIs, SAID_WHAT_IT_IS } from './a-vague-promise-says-what-it-is';
-import { withTheOpeningLine, THE_CHECK_IN_LINE } from './the-opening-line';
+import { withTheOpeningLine, withoutTheOpeningLine, THE_CHECK_IN_LINE } from './the-opening-line';
 import { A_SHORT_DAY, HOW_A_CHECK_IN_ENDS } from './a-short-day';
 import { theSumsOnlyARequestSaid, whereARequestInAnOrdinaryCheckInGoes } from './a-request-in-an-ordinary-check-in-goes-to-ask';
 import { withoutARatingOfWhatHappened } from './the-anchor-does-not-rate-what-happened';
@@ -328,7 +330,11 @@ import { isAnEssay, howManyWords, SAY_IT_SHORTER, A_CLOSE_IS_THREE_SENTENCES, A_
 import { THE_ENGINE_COULD_NOT_BE_REACHED, THE_OPENER_IS_SLOW, whenTheConversationCannotBeReached } from './a-failed-open-says-the-right-thing-to-each-reader';
 import { AN_ANSWER_IS_LATE, THE_ANSWER_IS_LATE, theModelWasLate } from './a-late-answer-is-sent-when-ready';
 import { asksItAgainAfterTheAnswer, anAnsweredQuestionAskedAgain, theyPushedBackOnTheQuestions, asksTheSameThingAgain, THEY_ALREADY_SAID_NO, opensByRepeatingThem, doNotSayItBack, withoutTheSentenceThatSaysItBack, alreadyAskedTwice, withoutTheQuestionAskedAgain, asksAboutWhatTheyCorrected, THEY_CORRECTED_YOU, repeatsTheLastAskWordForWord } from './asked-twice-and-told-no-twice';
-import { opensInTheClosingPeriod, isAfterTheLastPeriod, theSessionForADay, aFinishedSessionTakesWords } from '../grounds/the-session-for-a-day';
+import { opensInTheClosingPeriod, isAfterTheLastPeriod, theSessionForADay, theSessionTakesIt, aFinishedSessionTakesWords } from '../grounds/the-session-for-a-day';
+import { theirSessionsThisWeek, whatIsSaidHereStaysHere, nothingIsLeftThisWeek, type ASessionOfTheWeek } from '../grounds/one-conversation-a-week';
+import { stillMissingFor, theRestWasNotKept, whatIsAboutTheirOtherCheckIns, whereTheRestWent } from './what-is-about-their-other-check-ins';
+import { answerItInTheApp } from '../whatsapp/a-check-in-kept-off-the-phone';
+import { STAGE_DONE } from '../board/an-offices-steps';
 import { deadlineOf, theLastDayOf } from '../grounds/when-the-clock-starts';
 import { whenThisIsOver, theyAskedWhenThisIsOver, THE_RUN_IS_WHAT_THEY_ASKED_ABOUT } from './when-this-is-over';
 import { whatTheySaidTheyWouldDo, thingsNobodyOwns, whatIsNotSettled, theQuestionsTheLeadWants, whatSitsBetweenPeople, whatTheyHedged, keepTheirHedge, howThisTeamWorks } from './what-the-context-already-holds';
@@ -662,6 +668,8 @@ export class ConversationService {
      * organisation that has written nothing down.
      */
     private knowledge?: KnowledgeService,
+    /* Ask, for the week's hours (theWeeksHours). Found when it is needed, because Ask imports this service. */
+    private moduleRef?: ModuleRef,
   ) {
     /* Whoever's reading ends a wait, the waiter's own word ending it confirms what the colleague delivered (endTheWait). */
     whatFollowsTheEndOfAWait((over) => this.confirmWhatTheWaitingSaidArrived(over).catch((err: any) =>
@@ -1361,6 +1369,11 @@ export class ConversationService {
     const who = { groundId: checkIn.groundId, participantId: checkIn.participantId, sessionNumber: checkIn.sessionNumber };
     const restsOn = from.kind === 'fresh' ? await whatItWouldRestOn(this.prisma, who) : await whatAFirstOpeningRestsOn(this.prisma, { ...who, checkInId: checkIn.id });
     if (!restsOn) return null;
+    /*
+     * A QUESTION WRITTEN AGAIN IS PLANNED AGAIN. Its plan was kept from the end of the session before, so a deal won since was still asked about on the
+     * morning it opened (the 27 December Busara recording). The one read of the plan writes a new one, from the record as it stands now.
+     */
+    if (thePreparedOpeningIn(checkIn.sessionPlan)) await this.prisma.checkIn.updateMany({ where: { id: checkIn.id, status: CheckInStatus.NOT_STARTED }, data: { sessionPlan: {} } }).catch(() => undefined);
     const instructions = await this.theOpenersInstructions(checkIn);
     /* A first opening is written whole, as the open writes it, and held to the same bar; one that asks nothing is not kept, and the open writes it then. */
     const question = from.kind === 'fresh'
@@ -2453,7 +2466,7 @@ export class ConversationService {
   async addSomething(groundId: string, userId: string, text: string): Promise<{ checkInId: string; reply: string }> {
     const said = String(text ?? '').trim();
     if (!said) throw new BadRequestException(ADD_SOMETHING_REFUSED.empty);
-    const participant = await this.prisma.groundParticipant.findFirst({ where: { groundId, userId }, select: { id: true, partyType: true, managingOnly: true } });
+    const participant = await this.prisma.groundParticipant.findFirst({ where: { groundId, userId }, select: { id: true, partyType: true, managingOnly: true, ground: { select: { participants: WHO_ELSE_ANSWERS } } } });
     if (!participant) throw new ForbiddenException(ADD_SOMETHING_REFUSED.notInIt);
     let target: { id: string; status: string } | null;
     if (checksInOnlyWhenTheyChoose(participant as any)) {
@@ -2503,6 +2516,220 @@ export class ConversationService {
     return new ServiceUnavailableException(THE_ANSWER_IS_LATE);
   }
 
+  /**
+   * ONE ANSWER, KEPT IN EACH CHECK-IN IT IS ABOUT (Hafsah, the Busara brief: one conversation a week that "splits their answers into the right
+   * check-ins"). Every door's answer comes through here. What is plainly about another of their check-ins this week goes into that one's own
+   * session and is never written in this one, because the people in this one may read what is said in it. Everything else is answered here.
+   * What moves is decided in what-is-about-their-other-check-ins.ts.
+   *
+   * WHAT IS PUT IN THE OTHER CHECK-IN IS ITS ANSWER (the Busara run, B3.3). Amani's one voice note answered both of the check-ins, and the
+   * second one asked its question again after "Your check-in is finished". Where the words answer what that check-in asks, it is finished with
+   * them; where something it asks is missing, that one question is asked in this same reply. When they end this one, their week ends.
+   */
+  private async answeredInEachCheckInItIsAbout(checkIn: any, who: WhoIsAsking, message: string, how: { door?: Door; theirTurnLeftWithoutAReply?: boolean } & Record<string, any>): Promise<any> {
+    const door = how.door ?? 'web';
+    const answerHere = (words: string) => this.sendMessage(checkIn.id, who, words, { ...how, alreadyJoined: true });
+    const withTheNextOnTheScreen = async (r: any) => {
+      if (!r?.sessionComplete || typeof who !== 'string' || checkIn.isSelfCorrection) return r;
+      await this.theirWeekEndsToo(checkIn.id, who);
+      if (door !== 'web') return r;
+      const next = await this.theNextThisWeek(checkIn.id, who, door).catch(() => null);
+      if (next) return { ...r, next };
+      const hours = await this.theWeeksHours(checkIn.id, who);
+      return hours ? { ...r, reply: `${r.reply}\n\n${hours}` } : r;
+    };
+    if (typeof who !== 'string' || !checkIn.groundId || how.theirTurnLeftWithoutAReply || checkIn.isSelfCorrection || checkIn.isSetup) return withTheNextOnTheScreen(await answerHere(message));
+    const ground: any = await Promise.resolve((this.prisma as any).ground?.findUnique?.({ where: { id: checkIn.groundId }, select: { organizationId: true, label: true, brief: true, scenario: true, overWhatsApp: true, peersVisibleToEachOther: true } })).catch(() => null);
+    const others: ASessionOfTheWeek[] = ground?.organizationId && !whatIsSaidHereStaysHere(ground)
+      ? (await theirSessionsThisWeek(this.prisma, { organizationId: ground.organizationId, userId: who, except: checkIn.id, finishedToo: true }).catch((): ASessionOfTheWeek[] => [])).filter((s) => s.groundId !== checkIn.groundId)
+      : [];
+    if (!others.length) return withTheNextOnTheScreen(await answerHere(message));
+    const itsItems = async (groundId: string): Promise<string[]> => ((await Promise.resolve((this.prisma as any).workItem?.findMany?.({ where: { groundId, NOT: { stage: STAGE_DONE } }, orderBy: { updatedAt: 'desc' }, take: 40, select: { name: true } })).catch(() => [])) ?? []).map((i: any) => String(i.name ?? '')).filter(Boolean);
+    const lastTurn: any = await Promise.resolve(this.prisma.conversationTurn.findFirst?.({ where: { checkInId: checkIn.id, role: TurnRole.AI }, orderBy: { createdAt: 'desc' }, select: { content: true } })).catch(() => null);
+    const split = await whatIsAboutTheirOtherCheckIns(this.anthropic as any, this.prompts as any, {
+      message, question: lastTurn?.content ?? null,
+      asked: { id: checkIn.id, label: String(ground.label ?? ''), about: ground.brief ?? null, items: await itsItems(checkIn.groundId) },
+      others: await Promise.all(others.map(async (o) => ({ id: o.id, label: o.label, about: o.about, items: await itsItems(o.groundId), asks: await this.whatItAsksThem(o) }))),
+    });
+    if (!split.elsewhere.length) return withTheNextOnTheScreen(await answerHere(message));
+    const went: ASessionOfTheWeek[] = [];
+    const said: string[] = [];
+    for (const part of split.elsewhere) {
+      const to = others.find((o) => o.id === part.checkInId)!;
+      /* A check-in the lead keeps in the app takes nothing from the phone, and what was said about it is not kept in this one either. */
+      if (door === 'whatsapp' && to.keptInTheApp) said.push(answerItInTheApp(to.label));
+      else if (await this.keptInItsOwnCheckIn(to, who, part.words, door)) went.push(to);
+      else said.push(theRestWasNotKept(to.label));
+    }
+    if (went.length) said.unshift(whereTheRestWent(went.map((to) => to.label)));
+    this.logger.log(`Check-in ${checkIn.id}: part of an answer was about ${split.elsewhere.length} other check-in(s) of theirs; ${went.length} kept there, none of it kept here.`);
+    /* Nothing of it was about this check-in: nothing is written here, and the question waiting is asked again. */
+    const [r, missing] = await Promise.all([
+      split.here
+        ? asAMessageOfItsOwn(split.here, () => answerHere(split.here))
+        : { reply: withoutTheOpeningLine(lastTurn?.content ?? ''), sessionComplete: false },
+      Promise.all(went.map(async (to) => ({ to, asks: await this.whatItStillAsks(to, checkIn.id, message) }))),
+    ]);
+    /* Where their words went is said first, and what is still missing last, after this check-in's own reply. */
+    const stillAsked: string[] = [];
+    for (const { to, asks } of missing) {
+      if (!asks) await this.finishedWithWhatTheySaid(to.id);
+      /* They said this is all for the week, so nothing more is asked: it is finished with this one, below. */
+      else if (!r?.sessionComplete) {
+        await this.prisma.conversationTurn.create({ data: { checkInId: to.id, role: TurnRole.AI, content: asks } });
+        stillAsked.push(stillMissingFor(to.label, asks));
+      }
+    }
+    return withTheNextOnTheScreen({ ...r, reply: [...said, r?.reply, ...stillAsked].filter(Boolean).join('\n\n') });
+  }
+
+  /** What a check-in asks this person this session: the questions its lead confirmed for them, and the one prepared from the record. None once it is finished. */
+  private async whatItAsksThem(to: ASessionOfTheWeek): Promise<string[]> {
+    if (to.status === CheckInStatus.COMPLETED) return [];
+    const [row, theLeads] = await Promise.all([
+      Promise.resolve(this.prisma.checkIn.findUnique({ where: { id: to.id }, select: { sessionPlan: true } as any })).catch(() => null),
+      this.theQuestionsTheLeadConfirmedFor(to.groundId, to.participantId),
+    ]);
+    const prepared = (thePreparedOpeningIn((row as any)?.sessionPlan)?.question ?? '').split(/(?<=[.!?])\s+/).filter((s) => s.trim().endsWith('?')).pop()?.trim();
+    return [...new Set([...theLeads, ...(prepared ? [prepared] : [])])];
+  }
+
+  /**
+   * THE ONE QUESTION A CHECK-IN STILL HAS once part of an answer was put in it, of what it asks them (whatItAsksThem). The model
+   * reads which of them this week's conversation answers (whichQuestionsTheyAnswered). A question it
+   * has already put to them is never put again. Null when there is none, and for a session they had already finished.
+   */
+  private async whatItStillAsks(to: ASessionOfTheWeek, askedIn: string, message: string): Promise<string | null> {
+    const turnsOf = async (checkInId: string) => ((await this.prisma.conversationTurn.findMany({ where: { checkInId }, orderBy: { createdAt: 'asc' }, select: { role: true, content: true } })) ?? []).map((t) => ({ role: t.role === TurnRole.AI ? 'AI' as const : 'PERSON' as const, content: t.content ?? '' }));
+    const [here, there, asks] = await Promise.all([turnsOf(askedIn), turnsOf(to.id), this.whatItAsksThem(to)]);
+    const putAlready = there.filter((t) => t.role === 'AI').map((t) => t.content).join('\n');
+    const questions = asks.filter((q) => !putAlready.includes(q)).map((q, n) => ({ id: String(n), what: q }));
+    const answered = await this.whichQuestionsTheyAnswered(questions, [...there, ...here, { role: 'PERSON', content: message }]);
+    return questions.find((q) => !answered.has(q.id))?.what ?? null;
+  }
+
+  /** A check-in finished with the words already in it: closed now, on every door, and its record written behind this reply, as any close is. */
+  private async finishedWithWhatTheySaid(checkInId: string): Promise<void> {
+    const checkIn: any = await this.prisma.checkIn.findUnique({ where: { id: checkInId }, include: { participant: { include: { user: { select: { firstName: true, lastName: true } } } } } });
+    if (!checkIn) return;
+    await this.itIsFinished(checkInId);
+    void this.finishTheSession(checkIn, 'the person', { waitForTheCard: false, told: true })
+      .catch((err: any) => this.logger.warn(`Check-in ${checkInId}: finishing with what was said about it in another check-in failed: ${err?.message ?? err}`));
+  }
+
+  /**
+   * WHEN THEY END ONE, THEIR WEEK ENDS (the Busara brief: the person answers once). Every other check-in of theirs this week that has something
+   * from them is finished with it. One with nothing from them stays, and may ask its one question (theNextThisWeek); so does one the lead
+   * keeps in the app, which is answered there.
+   */
+  private async theirWeekEndsToo(checkInId: string, userId: string): Promise<void> {
+    try {
+      const from: any = await this.prisma.checkIn.findUnique({ where: { id: checkInId }, select: { groundId: true, ground: { select: { organizationId: true } } } });
+      if (!from?.ground?.organizationId) return;
+      for (const s of await theirSessionsThisWeek(this.prisma, { organizationId: from.ground.organizationId, userId, except: checkInId })) {
+        if (s.groundId === from.groundId || s.status !== CheckInStatus.IN_PROGRESS || s.keptInTheApp) continue;
+        const theirs = await this.prisma.conversationTurn.findMany({ where: { checkInId: s.id, role: TurnRole.PERSON }, select: { content: true } });
+        if (!nothingRealWasSaid(theirs.map((t) => t.content ?? ''))) await this.finishedWithWhatTheySaid(s.id);
+      }
+    } catch (err: any) {
+      this.logger?.warn?.(`Check-in ${checkInId}: their other check-ins this week could not be finished with it: ${err?.message ?? err}`);
+    }
+  }
+
+  /** A part of an answer, kept in the check-in it is about as anything said there is: its session opened, and their turn on record. False when that check-in cannot take it. */
+  private async keptInItsOwnCheckIn(to: { id: string; status: string }, userId: string, words: string, door: Door): Promise<boolean> {
+    try {
+      const sessionId = await theSessionTakesIt(this.prisma, this as any, { id: to.id, status: to.status }, userId);
+      await this.aSessionUnderway(sessionId, userId);
+      const again = await this.theSameAnswerAgain(sessionId, words);
+      if (again.kind !== 'a new answer') return true;
+      await this.prisma.conversationTurn.create({ data: { checkInId: sessionId, role: TurnRole.PERSON, content: words, door } });
+      to.id = sessionId;
+      void this.noteWhatTheySaid(sessionId, words).catch((err: any) => this.logger.warn(`Notes not updated for ${sessionId}: ${err?.message ?? err}`));
+      return true;
+    } catch (err: any) {
+      this.logger.warn(`Check-in ${to.id}: what was said about it in another check-in could not be kept there: ${err?.message ?? err}`);
+      return false;
+    }
+  }
+
+  /**
+   * WHAT THE CONVERSATION GOES ON TO WHEN ONE OF THEIR CHECK-INS CLOSES (Hafsah, the Busara brief: one conversation a week, covering every
+   * check-in they are in). The next session of theirs this week with nothing from them yet (one with something is finished with it,
+   * theirWeekEndsToo), with the question it asks: the one waiting in it where it was opened, else its own opening from the record, which asks what changed. The session is not opened by asking: their answer opens
+   * it, so somebody who answers half still gets the other on its own day. `says` is null on the screen, which links to it instead, and where
+   * nothing is prepared to ask. Null when nothing is left this week.
+   */
+  async theNextThisWeek(checkInId: string, userId: string, door: Door): Promise<{ checkInId: string; groundId: string; label: string; says: string | null } | null> {
+    const from: any = await this.prisma.checkIn.findUnique({ where: { id: checkInId }, select: { groundId: true, ground: { select: { organizationId: true } } } });
+    if (!from?.ground?.organizationId) return null;
+    const theirs = (await theirSessionsThisWeek(this.prisma, { organizationId: from.ground.organizationId, userId, except: checkInId }))
+      .filter((s) => s.groundId !== from.groundId && !(door === 'whatsapp' && s.keptInTheApp));
+    for (const s of theirs) {
+      const now: any = await this.prisma.checkIn.findUnique({ where: { id: s.id }, select: { status: true } });
+      if (now?.status === CheckInStatus.COMPLETED || now?.status === CheckInStatus.DECLINED) continue;
+      const it = { checkInId: s.id, groundId: s.groundId, label: s.label };
+      if (door === 'web') return { ...it, says: null };
+      if (now?.status === CheckInStatus.IN_PROGRESS) {
+        const last: any = await this.prisma.conversationTurn.findFirst({ where: { checkInId: s.id }, orderBy: { createdAt: 'desc' }, select: { role: true, content: true } });
+        return { ...it, says: last?.role === TurnRole.AI ? last.content : null };
+      }
+      let tooLong: NodeJS.Timeout | undefined;
+      await Promise.race([this.prepareTheOpening(s.id).catch(() => null), new Promise((done) => { tooLong = setTimeout(done, 15_000); })]);
+      clearTimeout(tooLong);
+      const opening = await aTeamMembersOpeningFor(this.prisma, { groundId: s.groundId, participantId: s.participantId, sessionNumber: s.sessionNumber }).catch(() => null);
+      /* One that opens later this week, with nothing on record to ask, waits for its own day. */
+      if (!opening?.text && s.opensLater) continue;
+      if (opening?.text) await this.prisma.checkIn.update({ where: { id: s.id }, data: { sessionReadyNotifiedAt: new Date() } }).catch(() => undefined);
+      return { ...it, says: opening?.text ?? null };
+    }
+    return null;
+  }
+
+  private async ask(): Promise<any> {
+    if (!this.moduleRef) return null;
+    const { AssistantService } = await import('../assistant/assistant.service');
+    return this.moduleRef.get(AssistantService, { strict: false });
+  }
+
+  /**
+   * THE LAST CONVERSATION OF THE WEEK ENDS WITH THEIR HOURS (Hafsah, the Busara brief, B3.5; assistant.service, theWeeksHoursOffered). Every door
+   * says it at the end of its closing reply. It is theirs alone, so it is said to them and never written in the check-in, whose lead reads it.
+   * Null while anything of theirs is left this week, and where there is nothing to draft.
+   */
+  async theWeeksHours(checkInId: string, userId: string): Promise<string | null> {
+    try {
+      const from: any = await this.prisma.checkIn.findUnique({ where: { id: checkInId }, select: { ground: { select: { organizationId: true } } } });
+      const organizationId = from?.ground?.organizationId;
+      if (!organizationId || !(await nothingIsLeftThisWeek(this.prisma, { organizationId, userId, justFinished: checkInId }))) return null;
+      return (await (await this.ask())?.theWeeksHoursOffered(organizationId, userId)) ?? null;
+    } catch (err: any) {
+      this.logger.warn(`Check-in ${checkInId}: the week's hours could not be drafted: ${err?.message ?? err}`);
+      return null;
+    }
+  }
+
+  /**
+   * On the page of the check-in they just finished, their answer to those hours: said to Ask, and never put in the check-in, whose door
+   * (aSessionUnderway) would open the finished session again. The page's two routes ask this first. The page's check-in stays open until they press
+   * finish, so what settles it is that nothing was said in it since the hours were: once it goes on, their "yes" is to its own question. Null when it is
+   * not such an answer.
+   */
+  async theirAnswerToTheHours(checkInId: string, who: string, message: string): Promise<{ reply: string; sessionComplete: true } | null> {
+    if (!this.moduleRef) return null;
+    try {
+      const it: any = await this.prisma.checkIn.findUnique({ where: { id: checkInId }, select: { participant: { select: { userId: true } }, ground: { select: { organizationId: true } } } });
+      if (it?.participant?.userId !== who || !it.ground?.organizationId) return null;
+      const last: any = await this.prisma.conversationTurn.findFirst({ where: { checkInId }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } });
+      if (!last) return null;
+      const reply = await (await this.ask())?.theirAnswerToTheWeeksHours(it.ground.organizationId, who, message, last.createdAt);
+      return reply ? { reply, sessionComplete: true } : null;
+    } catch (err: any) {
+      this.logger.warn(`Check-in ${checkInId}: an answer to the week's hours could not be read: ${err?.message ?? err}`);
+      return null;
+    }
+  }
+
   async sendMessage(checkInId: string, requestingUserId: WhoIsAsking, message: string, how: { streamDraft?: (text: string) => void; alreadyJoined?: boolean; door?: Door; answering?: string | null; theirTurnLeftWithoutAReply?: boolean; heard?: boolean } = {}): Promise<any> {
     const checkIn = await this.aSessionUnderway(checkInId, requestingUserId);
     /*
@@ -2528,8 +2755,8 @@ export class ConversationService {
         .catch(() => undefined)
         /* Answered with the one reading of this message: the door's, or the one the check-in's carry makes of it in the app, read once and kept (D-08-R13-01). */
         .then(() => {
-          const answer = () => this.sendMessage(checkInId, requestingUserId, message, { ...how, alreadyJoined: true });
           const read = withoutBankDetails(message);
+          const answer = () => this.answeredInEachCheckInItIsAbout(checkIn as any, requestingUserId, read, how);
           return theReadingAlreadyMade(read) ? answer() : withTheReadingOf(read, null, answer);
         })
         .catch(async (err: any) => { throw await this.whenTheAnswerIsLate(checkInId, err); })
@@ -4118,7 +4345,7 @@ export class ConversationService {
    * written once, sanitized, after the stream completes.
    */
   async *sendMessageStream(checkInId: string, requestingUserId: string, message: string, answering?: string | null):
-    AsyncGenerator<{ type: 'delta'; text: string } | { type: 'done'; reply: string; sessionComplete: boolean; suggestedAnswers?: string[]; ideaOffer?: any; requestOffer?: any; openTheRequest?: any }, void, unknown> {
+    AsyncGenerator<{ type: 'delta'; text: string } | { type: 'done'; reply: string; sessionComplete: boolean; suggestedAnswers?: string[]; ideaOffer?: any; requestOffer?: any; openTheRequest?: any; next?: any }, void, unknown> {
     /*
      * THE SAME CODE AS THE PLAIN ROUTE, WITH THE DRAFT SHOWN AS IT IS WRITTEN. Hafsah, 28 September
      * 2026. What the person reads last is `done.reply`, which is exactly what sendMessage returns and
@@ -4150,6 +4377,8 @@ export class ConversationService {
       type: 'done',
       reply: r.reply,
       sessionComplete: !!r.sessionComplete,
+      /* Their next check-in this week, which the page links to, so one sitting covers them all. */
+      ...(r.next ? { next: r.next } : {}),
       ...(Array.isArray(r.suggestedAnswers) && r.suggestedAnswers.length ? { suggestedAnswers: r.suggestedAnswers } : {}),
       /* The idea offer rides on the last event too (anchor piece 19), and so do the request offer and its yes (26, 27). */
       ...(r.ideaOffer ? { ideaOffer: r.ideaOffer } : {}),
@@ -6425,6 +6654,7 @@ The ground will close toward one of these end states: ${endStates || 'the partie
       forTheOpener: !!how?.forTheOpener,
       pack: packForThisSituation ?? '',
       recordAlreadyHolds,
+      whereTheWorkStands,
       doesNotAddUp,
       owed: stillOwedForThePlan,
       declined: declinedForThePlan,
@@ -7520,6 +7750,7 @@ ${told}` : '';
       });
     }
 
+    if (typeof requestingUserId === 'string' && !checkIn.isSelfCorrection && !checkIn.isSetup) await this.theirWeekEndsToo(checkIn.id, requestingUserId);
     return this.finishTheSession(checkIn, 'the person', { waitForTheCard: how.waitForTheCard !== false });
   }
 
@@ -7827,7 +8058,7 @@ ${told}` : '';
   private async finishTheSession(
     checkIn: any,
     by: 'the person' | 'the clock',
-    how: { waitForTheCard?: boolean } = {},
+    how: { waitForTheCard?: boolean; told?: boolean } = {},
   ): Promise<{ status: 'completed'; groundId: string; endCard?: EndCard | null; whatYouGave?: WhatTheyGave }> {
     await this.itIsFinished(checkIn.id);
     // Score session specificity from person's turns before marking complete
@@ -8033,6 +8264,7 @@ ${told}` : '';
     // now ready for synthesis (both parties through session 1 - #36). No import
     // of the reports module here - that would create a cycle.
     this.events.emit(GroundworkEvents.CHECK_IN_COMPLETED, {
+      ...(how.told ? { told: true } : {}),
       checkInId: checkIn.id,
       groundId: checkIn.groundId,
       participantId: checkIn.participantId,
@@ -8064,7 +8296,7 @@ ${told}` : '';
    */
   private async whatChangedOnTheirDealsToday(checkIn: { id: string; participantId: string; groundId: string }, theCardsLines: Prisma.RecordEntryCreateManyInput[]) {
     try {
-      const ground = await this.prisma.ground.findUnique({ where: { id: checkIn.groundId }, select: { kindOfWork: true, workStages: true } as any });
+      const ground = await withTheOrganisationsStages(this.prisma, await this.prisma.ground.findUnique({ where: { id: checkIn.groundId }, select: { organizationId: true, kindOfWork: true, workStages: true } as any }) as any);
       const kind = oneOfTheKinds((ground as any)?.kindOfWork);
       if (!kind) return null;
       const [deals, lines] = await Promise.all([
@@ -8113,9 +8345,10 @@ ${told}` : '';
   async ensureNextSession(groundId: string, participantId: string, sessionNumber: number) {
     /* A managing-only lead checks in once, to set the context. After that only the people they
        invited check in, so no second session is made for them. */
-    /* Decision 133: every lead checks in when they choose after their first check-in, so nothing is
-       scheduled for them; "Check in yourself" opens one on demand (GroundsService.openTheLeadsCheckIn). */
-    const me = await this.prisma.groundParticipant.findUnique({ where: { id: participantId }, select: { managingOnly: true, partyType: true } }).catch(() => null);
+    /* Decision 133: the lead of a team checks in when they choose after their first check-in, so nothing is
+       scheduled for them; "Check in yourself" opens one on demand (GroundsService.openTheLeadsCheckIn).
+       A lead who answers alone is on the check-in's own days. */
+    const me = await this.prisma.groundParticipant.findUnique({ where: { id: participantId }, select: { managingOnly: true, partyType: true, ground: { select: { participants: WHO_ELSE_ANSWERS } } } }).catch(() => null);
     if (checksInOnlyWhenTheyChoose(me)) return;
     const ground = await this.prisma.ground.findUnique({
       where: { id: groundId },
@@ -8142,6 +8375,8 @@ ${told}` : '';
     // cadenceDays below: a 0-day step still CREATES a session (immediately
     // available), which is the opposite of "no follow-up round."
     if (cadence === Cadence.ONE_TIME) return;
+    /* One that follows the lead's own check-in has no day to hold a lead who answers alone to. */
+    if (cadence === Cadence.SEQUENTIAL && me?.partyType === PartyType.INITIATOR) return;
 
     const justClosed = await this.prisma.checkIn.findUnique({
       where: { participantId_sessionNumber: { participantId, sessionNumber } },
@@ -8345,7 +8580,7 @@ ${told}` : '';
   private async thePlanForThisSession(
     checkIn: { id: string; groundId: string; participantId: string; sessionNumber: number; participant: any },
     ground: any,
-    got: { forTheOpener: boolean; pack: string; recordAlreadyHolds: string; doesNotAddUp: string; owed: string[]; declined: string[]; earlier: { text: string; type: string; session: number }[]; turnsThisSession: { role: 'AI' | 'PERSON'; content: string }[] },
+    got: { forTheOpener: boolean; pack: string; recordAlreadyHolds: string; whereTheWorkStands: string; doesNotAddUp: string; owed: string[]; declined: string[]; earlier: { text: string; type: string; session: number }[]; turnsThisSession: { role: 'AI' | 'PERSON'; content: string }[] },
   ): Promise<string> {
     const row = await this.prisma.checkIn?.findUnique?.({ where: { id: checkIn.id }, select: { sessionPlan: true, isFinal: true } as any }).catch(() => null);
     let plan = tidyThePlan((row as any)?.sessionPlan);
@@ -8386,6 +8621,7 @@ ${told}` : '';
         roleMap: roleMapFor(checkIn.participant?.detectedFunction ?? null),
         leadBrief: ground.brief ?? null,
         recordAlreadyHolds: got.recordAlreadyHolds,
+        whereTheWorkStands: got.whereTheWorkStands,
         doesNotAddUp: got.doesNotAddUp,
         owed: got.owed,
         declinedOrAskedTwice: got.declined,

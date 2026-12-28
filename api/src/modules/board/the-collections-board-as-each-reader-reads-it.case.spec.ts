@@ -21,6 +21,18 @@ describe('Wanjiru, the partner, reads every fee note', () => {
     expect(b.bar).toEqual({ proven: 27, said: 13 });
   });
 
+  it('an amount keeps the currency it was said in, and one currency is never added to another', async () => {
+    const world = theCollectionsWorld();
+    const said = (number: string, amount: string) => { const i = world.items.find((x: any) => x.fields?.Number === number)!; i.fields = { ...i.fields, Amount: amount }; };
+    said('FN-006', '1,000 dollars');
+    said('FN-009', '€2,000');
+    const b: any = await board(MUCHEMI_FEE_NOTES.id, WANJIRU, world);
+    const row = (n: string) => b.every.rows.find((r: any) => r.number === n).amount;
+    expect([row('FN-004'), row('FN-006'), row('FN-009')]).toEqual(['KES 250,000', 'USD 1,000', 'EUR 2,000']);
+    expect(b.answer).toContain('A further USD 1,000 is paid because somebody said so');
+    expect(b.heading.outcomes[0].more).toBe('Two fee notes, KES 180,000 and EUR 2,000.');
+  });
+
   it('what needs her: the promise missed, the client not heard from, the dispute, the payment with no proof, the fee note not raised', async () => {
     const b: any = await board(MUCHEMI_FEE_NOTES.id, WANJIRU);
     expect(b.needsYou.rows).toEqual([

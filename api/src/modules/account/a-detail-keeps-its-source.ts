@@ -52,6 +52,22 @@ export const withoutTheSourcesOf = (fields: Record<string, unknown>, gone: { lin
   : { ...fields, [DETAILS_FROM]: Object.fromEntries(Object.entries(asObject(fields[DETAILS_FROM])).filter(([label]) => !gone.labels?.includes(label))
     .map(([label, list]) => [label, (Array.isArray(list) ? list : []).filter((x) => !gone.lines?.has(String(x?.from?.entryId)))] as const).filter(([, list]) => list.length)) });
 
+/**
+ * THE FIELDS A READING STARTS FROM, FOR AN ITEM IT READS WHOLE AGAIN: what the lines it reads now gave is theirs to give again, and what lines
+ * said elsewhere gave stays, as last said there, until somebody says something else. Jabali said what a deal was for and that it was about
+ * $180,000; a week later "We sent the proposal. Nothing else has changed." made the deal that week's item, and its reading took both off (the
+ * Busara run, B2.3). A detail kept with no source is the reading's own, as before.
+ */
+export function whatOtherLinesGave(fields: Record<string, unknown>, readAgain: ReadonlySet<string>): Record<string, unknown> {
+  const left = withoutTheSourcesOf(fields, { lines: readAgain });
+  const from = asObject(left[DETAILS_FROM]);
+  return Object.fromEntries(Object.entries(left).flatMap(([k, v]) => {
+    if (k.startsWith('_')) return [[k, v]];
+    const last = (Array.isArray(from[k]) ? [...from[k]] : []).sort((a, b) => new Date(a.from?.on ?? 0).getTime() - new Date(b.from?.on ?? 0).getTime()).pop();
+    return last ? [[k, last.value]] : [];
+  }));
+}
+
 /** The sources of two items folded into one, each detail's list from both, so a fold loses nobody's word. */
 export function theSourcesTogether(a: unknown, b: unknown): Record<string, unknown[]> {
   const out: Record<string, unknown[]> = {};

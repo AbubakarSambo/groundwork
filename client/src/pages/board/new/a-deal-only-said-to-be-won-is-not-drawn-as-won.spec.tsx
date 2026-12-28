@@ -12,3 +12,10 @@ it('Roysambu Gym, which Kevin says is won, reads as his word', () => {
   expect(steps.querySelectorAll('i')).toHaveLength(3)
   expect(steps.lastElementChild?.className).not.toMatch(/on|done|now/)
 })
+
+it('a deal still open reads what it is for, its country, its amount, its stage and its next step with the day', () => {
+  const row = { id: 'r2', name: 'Savanna Trust', owner: 'Amina Diallo', stage: 'Quoted', group: 'possible', value: 'around $180,000', nextStep: 'Amina sends the new price, by Friday 15 October', fields: { Need: 'a savings groups study', Country: 'Uganda', Value: 'around $180,000' } }
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><TheWorkList section={{ stages: ['Quoted', 'Agreed', 'Won'], rows: [row] }} today="2026-10-14" me={null} groundId="g1" one="deal" many="deals" /></MemoryRouter></QueryClientProvider>)
+  const reads = screen.getByRole('listitem').textContent
+  for (const said of ['A savings groups study, Uganda', 'around $180,000', 'Quoted', 'Amina sends the new price, by Friday 15 October']) expect(reads).toContain(said)
+})

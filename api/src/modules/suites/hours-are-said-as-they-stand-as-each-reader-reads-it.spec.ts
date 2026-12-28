@@ -11,6 +11,17 @@ describe('hours said as they stand, as each reader reads them', () => {
   beforeAll(() => { jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] }); jest.setSystemTime(TODAY); });
   afterAll(() => jest.useRealTimers());
 
+  /* The 27 December Busara recording: Rafiki was told of 36 hours in one week, and "Approve." found two requests, of 21 and 15 hours. */
+  it('hours kept in two weeks are told to Wairimu as the two requests they are, each with its own week and hours', async () => {
+    const o = aTimeSheetsOrganisation();
+    const waiting = jest.fn(async (..._a: any[]) => undefined);
+    (o.svc as any).told = { waiting, approversOf: async () => ['u-wairimu'], firstNameOf: async () => 'Aisha' };
+    await o.svc.record('org-baridi', 'u-aisha', [{ client: 'Lakeside', onDay: '2026-10-02', hours: 2 }, { client: 'Lakeside', onDay: '2026-10-05', hours: 3 }]);
+    expect(waiting.mock.calls.map((c) => [c[2].ref, c[2].what])).toEqual([
+      ['u-aisha|2026-09-28', expect.stringContaining('2 hours')], ['u-aisha|2026-10-05', expect.stringContaining('3 hours')],
+    ]);
+  });
+
   it('Wairimu reads that only the 2 hours added after her approval wait; Aisha reads the 8 approved hours as approved', async () => {
     const o = aTimeSheetsOrganisation();
     /* Last week's 8 hours were approved on 2 October; Aisha adds 2 more to that week now. */

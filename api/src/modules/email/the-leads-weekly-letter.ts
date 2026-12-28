@@ -451,7 +451,7 @@ export async function theWeekOf(prisma: any, g: { id: string; label: string; ini
     : null;
   const counted = theSession
     ? (people as any[]).filter((p) => theSession.onTheCheckIn.includes(p.id) && (!notJoined.has(p.id) || theSession.answered.includes(p.id)))
-    : (people as any[]).filter((p) => !notJoined.has(p.id) || checkedInThisWeek.has(p.id)).filter((p) => !p.managingOnly && (owesThisSession(p) || checkedInThisWeek.has(p.id)) && !isNotLetInYet(p));
+    : (people as any[]).filter((p) => !notJoined.has(p.id) || checkedInThisWeek.has(p.id)).filter((p) => !p.managingOnly && (owesThisSession(p, people as any[]) || checkedInThisWeek.has(p.id)) && !isNotLetInYet(p));
   const countedIds = new Set(counted.map((p) => p.id));
   const finishedIds = theSession
     ? new Set(theSession.answered.filter((id) => countedIds.has(id)))
@@ -542,7 +542,7 @@ export async function theWeekOf(prisma: any, g: { id: string; label: string; ini
      (reports/how-many-have-answered.ts) counts them, and the "what is new" mail already reads it; this count is the same people. They are never listed as "not yet": they have not started. */
   const notJoinedButOnIt = theSession
     ? (people as any[]).filter((p) => notJoined.has(p.id) && theSession.onTheCheckIn.includes(p.id) && !theSession.answered.includes(p.id))
-    : (people as any[]).filter((p) => notJoined.has(p.id) && !checkedInThisWeek.has(p.id) && !p.managingOnly && owesThisSession(p) && !isNotLetInYet(p));
+    : (people as any[]).filter((p) => notJoined.has(p.id) && !checkedInThisWeek.has(p.id) && !p.managingOnly && owesThisSession(p, people as any[]) && !isNotLetInYet(p));
   return { groundId: g.id, label: g.label, ofHowMany: counted.length + notJoinedButOnIt.length, checkedIn: finishedIds.size, answerableIds: [...counted, ...notJoinedButOnIt].map((p) => p.userId ?? p.id), checkedInIds: counted.filter((p) => finishedIds.has(p.id)).map((p) => p.userId ?? p.id), notYet, ...(started.length ? { started } : {}), saidWhatNext: saidNextBy.size, done: done as number, waiting: waiting as number, closedBy, waitingOn, checkInsDue, checkInsMade, ...(missedBy.length ? { missedBy } : {}), ...(releaseOne ? { releaseOne: true } : {}), ...(claims.length ? { claims } : {}), ...(reminded.length ? { reminded } : {}) };
 }
 

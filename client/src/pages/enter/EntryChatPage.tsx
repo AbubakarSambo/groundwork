@@ -2153,8 +2153,11 @@ export function EntryChatPage() {
       }
   }
 
-  // Load or start session
+  // Load or start session. Once per visit: read a second time, the draft this visit has just begun looks like one left from before.
+  const theVisitWasRead = useRef(false)
   useEffect(() => {
+    if (theVisitWasRead.current) return
+    theVisitWasRead.current = true
     const saved = loadSession()
     const branch = saved ? (wantsANewOne ? 'conflict' : entryRestoreBranch(saved, scenario)) : 'fresh'
     // Closed-but-unsaved sessions MUST restore too: they hold the report and
@@ -3034,6 +3037,12 @@ export function EntryChatPage() {
           { role: 'user', content: urlInitial },
         ]
       })
+      /* What they typed on the website is in the conversation now, so it leaves the address, and a reload carries on with this one. */
+      if (params.has('initial')) {
+        const rest = new URLSearchParams(params)
+        rest.delete('initial'); rest.delete('new')
+        navigate({ pathname: location.pathname, search: rest.toString() }, { replace: true, state: location.state })
+      }
     } else {
       setOnboardingHistory(prev => (prev.length > 0 ? prev : [{ role: 'assistant', content: INTRO }]))
     }

@@ -125,13 +125,29 @@ describe('the close message says what each person must act on, on every door the
     expect(toAmani[3]).toEqual({ kind: 'round-closed', params: ['Tumaini Water Services', toAmani[2]], paramsFor: { groundwork_first_contact: [toAmani[2]] } });
   });
 
+  /* The burden test, 27 December 2026: the same thing is never told on both channels. */
+  it('somebody with a number and an address reads it once: on WhatsApp where it went or waits for the morning, by email where it did not', async () => {
+    const amanis = async (went: any) => {
+      const { svc, email, whatsapp } = theCheckIn();
+      whatsapp.sendFor.mockImplementation(async () => went);
+      const byEmail = jest.spyOn(svc as any, 'byEmail');
+      await svc.onRoundCompleted(CLOSED);
+      expect(email.sendRoundDigest).toHaveBeenCalled();
+      return byEmail.mock.calls.some((c: any[]) => c[2].id === 'gp-amani');
+    };
+    expect(await amanis({ sent: true })).toBe(false);
+    expect(await amanis({ sent: false, error: 'Quiet hours where the organisation is; held until 2026-12-21T04:00:00.000Z' })).toBe(false);
+    expect(await amanis({ sent: false, error: 'This person has not written to Groundwork in the last 24 hours' })).toBe(true);
+  });
+
   /*
    * Recording 13, F4: at seven on Friday Fatima's close message and her morning summary said the same risks in the same minute. What the close
    * message says needs the person who runs it now comes from the one owner of what she has been told (the told keys the morning marks).
    */
   describe('what it says needs Amani is only what he has not been told yet', () => {
     const DUE = { ...PICKUP_RISK, actBy: '2026-12-20' };
-    const KEY = 'engagement.once.risk.told.i-pickup.k-pickup';
+    /* CHANGED in the Busara recording: a risk told is remembered by its item. Remembered by the risk's own key, it was told again whenever the model wrote another day for it with nothing changed. */
+    const KEY = 'engagement.once.risk.told.i-pickup';
     const theStore = (rows: Record<string, any>) => ({
       platformSetting: {
         findUnique: async ({ where }: any) => (rows[where.key] ? { value: rows[where.key] } : null),

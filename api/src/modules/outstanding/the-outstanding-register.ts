@@ -25,6 +25,7 @@ import { itemsFromRows, rowKeyId, whereTheRowIs } from '../principal-work/the-ro
 import { theFlags, theThresholds, type AFlag } from '../principal-work/the-row-rules';
 import { theQuestionsAndAnswers, theQuestionsAsked } from '../executive-onboarding/information-gaps';
 import { theOpenWaits } from '../account/a-wait-is-open';
+import { inOurWordsOn } from '../reports/who-reads-their-exact-words';
 
 const listOf = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
@@ -252,6 +253,8 @@ interface Raw {
   waitingSince?: Date | null;
   disputed?: boolean;
   flag?: TheFlagOnTheRecord;
+  /** The check-in it is in, where the principal reads it by their duty and does not run it. */
+  groundReadByDuty?: string;
 }
 
 export interface AWaitingForThePrincipal {
@@ -270,6 +273,8 @@ export interface BuildArgs {
   waitingForThePrincipal?: AWaitingForThePrincipal[];
   /** A model's reading of whether two lines are one commitment. Falls back to `howAlike`. */
   theyMatch?: (a: { text: string; owner: string }, b: { text: string; owner: string }) => HowAlike;
+  /** Check-ins somebody else runs that the principal reads by their duty (year-end/the-organisations-year.ts): their work, in Groundwork's own words, and nobody is asked about it. */
+  readByDuty?: readonly string[];
 }
 
 const FROM: Record<string, string> = { PASTE: 'a pasted document', CHECK_IN: 'a check-in', LEAD: 'the lead' };
@@ -277,7 +282,11 @@ const nameOf = (u: any): string => (u ? [u.firstName, u.lastName].filter(Boolean
 
 /** The principal's own register, from what she runs. Reads nothing she could not read. */
 export async function buildTheRegister(prisma: any, a: BuildArgs): Promise<TheRegister> {
-  const grounds: any[] = (await prisma.ground.findMany({ where: { organizationId: a.organizationId, initiatorId: a.principalUserId }, select: { id: true, label: true } })) ?? [];
+  const byDuty = new Set(a.readByDuty ?? []);
+  const grounds: any[] = [
+    ...((await prisma.ground.findMany({ where: { organizationId: a.organizationId, initiatorId: a.principalUserId }, select: { id: true, label: true } })) ?? []),
+    ...(byDuty.size ? (await prisma.ground.findMany({ where: { organizationId: a.organizationId, id: { in: [...byDuty] } }, select: { id: true, label: true } })) ?? [] : []),
+  ];
   const groundIds = grounds.map((g) => g.id);
   const labelOf = new Map<string, string>(grounds.map((g) => [g.id, g.label]));
   const raws: Raw[] = [];
@@ -298,8 +307,12 @@ export async function buildTheRegister(prisma: any, a: BuildArgs): Promise<TheRe
     /* A dropped promise is said as cancelled, so it is asked for by name (where-each-thing-stands-now.ts). */
     const commitments: any[] = await thePromisesNow(prisma, { groundId: { in: groundIds }, status: { in: EVERY_STATE_A_PROMISE_IS_IN } });
     for (const c of commitments) {
+      /* Read by duty, a promise is said as Groundwork wrote it, never in the words it was made in. */
+      const text = byDuty.has(c.groundId) ? (c.action ?? (c.saidWordForWord ? null : c.text)) : c.text;
+      if (!text) continue;
       raws.push({
-        sourceKind: 'commitment', sourceId: c.id, from: FROM[c.source] ?? 'a check-in', text: c.text,
+        ...(byDuty.has(c.groundId) ? { groundReadByDuty: c.groundId } : {}),
+        sourceKind: 'commitment', sourceId: c.id, from: FROM[c.source] ?? 'a check-in', text,
         action: c.action ?? c.text, owner: ownerOf(c.participantId), workstream: labelOf.get(c.groundId) ?? null,
         whenSaid: c.whenSaid ?? null, dueGiven: null, state: c.status, settledBy: c.settledBy ?? null, settledAt: c.settledAt ?? null,
         at: c.createdAt, updatedAt: c.updatedAt ?? c.createdAt, external: false, dependency: null, decision: null,
@@ -310,6 +323,7 @@ export async function buildTheRegister(prisma: any, a: BuildArgs): Promise<TheRe
     for (const d of dependencies) {
       const onWhom = d.onParticipantId ? ownerOf(d.onParticipantId) : (d.onLabel ?? null);
       raws.push({
+        ...(byDuty.has(d.groundId) ? { groundReadByDuty: d.groundId } : {}),
         sourceKind: 'dependency', sourceId: d.id, from: 'a check-in', text: `Get ${d.what}`,
         action: onWhom ? `Get ${d.what} from ${onWhom}.` : `Get ${d.what}.`, owner: ownerOf(d.fromParticipantId), workstream: labelOf.get(d.groundId) ?? null,
         whenSaid: null, dueGiven: null, state: d.status, settledBy: null, settledAt: null,
@@ -320,10 +334,20 @@ export async function buildTheRegister(prisma: any, a: BuildArgs): Promise<TheRe
     const obligations: any[] = (await prisma.obligation.findMany({ where: { groundId: { in: groundIds } } })) ?? [];
     for (const o of obligations) {
       raws.push({
+        ...(byDuty.has(o.groundId) ? { groundReadByDuty: o.groundId } : {}),
         sourceKind: 'obligation', sourceId: o.id, from: 'an agreement', text: o.says,
         action: o.says, owner: o.whose ?? 'unconfirmed', workstream: labelOf.get(o.groundId) ?? null,
         whenSaid: null, dueGiven: o.dueOn ?? null, state: o.state, settledBy: null, settledAt: null,
         at: o.createdAt, updatedAt: o.updatedAt ?? o.createdAt, external: false, dependency: null, decision: null,
+      });
+    }
+    /* What is read by duty goes through the one rule for a reader outside a check-in (who-reads-their-exact-words.ts): a line that is somebody's own words is left out. */
+    for (const id of byDuty) {
+      const theirs = raws.filter((x) => x.groundReadByDuty === id);
+      const { work } = theirs.length ? await inOurWordsOn(prisma, id, { work: theirs.map((r) => ({ text: r.text, action: r.action })) }) : { work: [] };
+      work.forEach(({ text, action }, i) => {
+        if (text.trim()) Object.assign(theirs[i], { text, action: action.trim() || text });
+        else raws.splice(raws.indexOf(theirs[i]), 1);
       });
     }
   }
@@ -457,6 +481,8 @@ export function assemble(raws: Raw[], noteOf: Map<string, any>, a: Pick<BuildArg
       const x = raws[i];
       const y = raws[j];
       if (x.sourceKind === 'request' || y.sourceKind === 'request') continue;
+      /* Work read by duty is one matter only with its own check-in's, and a pair that may be one is never put to anybody. */
+      if (x.groundReadByDuty !== y.groundReadByDuty) continue;
       /* A payment question is its own matter: it is never guessed to be a line somebody said. */
       if (/^payments?:/.test(x.sourceId) || /^payments?:/.test(y.sourceId)) continue;
       if (find(keyOf(x)) === find(keyOf(y))) continue;
@@ -465,7 +491,7 @@ export function assemble(raws: Raw[], noteOf: Map<string, any>, a: Pick<BuildArg
       if ((nx?.notTheSameAs ?? []).includes(keyOf(y)) || (ny?.notTheSameAs ?? []).includes(keyOf(x))) continue;
       const verdict = same({ text: x.text, owner: x.owner }, { text: y.text, owner: y.owner });
       if (verdict === 'same') join(keyOf(x), keyOf(y));
-      else if (verdict === 'maybe') {
+      else if (verdict === 'maybe' && !x.groundReadByDuty) {
         toAsk.push({
           a: { key: keyOf(x), item: x.text, from: x.from },
           b: { key: keyOf(y), item: y.text, from: y.from },
@@ -525,7 +551,7 @@ export function assemble(raws: Raw[], noteOf: Map<string, any>, a: Pick<BuildArg
       lastVerifiedAt: verifiedAt,
       carryForward: open && (flagged ?? beyondTheYear),
       settledBy: ordered.find((r) => r.settledBy)?.settledBy ?? null,
-      questionForTheOwner: status === 'unverified' && !ordered.some((r) => r.disputed) ? theOneQuestion(lead.text, owner) : null,
+      questionForTheOwner: status === 'unverified' && !ordered.some((r) => r.disputed || r.groundReadByDuty) ? theOneQuestion(lead.text, owner) : null,
       ...(ordered.some((r) => r.disputed) ? { disputed: true } : {}),
       ...(ordered.find((r) => r.flag) ? { flag: ordered.find((r) => r.flag)!.flag } : {}),
       ...(noted.find((n) => n.herBucket) ? { herBucket: noted.find((n) => n.herBucket)!.herBucket } : {}),

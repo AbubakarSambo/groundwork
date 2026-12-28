@@ -100,6 +100,20 @@ describe('the lead’s Check-in tab', () => {
     expect(openSpy).not.toHaveBeenCalled()
   })
 
+  /* The Busara run, B2.3: a lead who is the only person answering is on the check-in's own days, so she reads when the next one opens. */
+  it('a lead who answers alone reads the day her next check-in opens, and no "Check in again"', async () => {
+    const alone = sessionTwo()
+    ;(groundsApi.get as any).mockResolvedValue({
+      ...alone, leadAnswersAlone: true, participants: alone.participants.slice(0, 1),
+      checkIns: [alone.checkIns[0], { id: 'c2', sessionNumber: 2, status: 'NOT_STARTED', participantId: 'p-lead', availableFrom: tomorrowAt8(), opensLater: true }],
+    })
+    renderAt('/grounds/g1?tab=chat', '/grounds/:id', <GroundAdminPage />)
+    await screen.findByTestId('the-conversation')
+    expect(screen.getByText(/^Your next check-in opens tomorrow at 8/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Check in again' })).toBeNull()
+    expect(openSpy).not.toHaveBeenCalled()
+  })
+
   it('keeps every tab on screen around it', async () => {
     ;(groundsApi.get as any).mockResolvedValue(sessionTwo())
     renderAt('/grounds/g1?tab=chat', '/grounds/:id', <GroundAdminPage />)

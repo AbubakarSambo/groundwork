@@ -76,8 +76,8 @@ describe('a morning with no room for every risk', () => {
     expect(listed).toContain('\n5. Written comments on the tariff bill');
   });
   it('marks as told only what it said', () => {
-    const told = { risks: [aRiskToldKey('cold', 'k1'), aRiskToldKey('scanners', 'k2')], lapsed: ['p1'] };
-    expect(onlyWhatWasSaid(told, ['risk-forklift', 'risk-cold'])).toEqual({ risks: [aRiskToldKey('cold', 'k1')], lapsed: [] });
+    const told = { risks: [aRiskToldKey('cold'), aRiskToldKey('scanners')], lapsed: ['p1'] };
+    expect(onlyWhatWasSaid(told, ['risk-forklift', 'risk-cold'])).toEqual({ risks: [aRiskToldKey('cold')], lapsed: [] });
   });
 });
 
@@ -88,8 +88,8 @@ describe('the same-day message', () => {
      not told. The cold room's fingerprint now is `now`. */
   const world = (toldIn: string | null, now = 'f-failed') => {
     const settings = new Map<string, any>([[KEY('direct-morning.u-baraka.2026-11-16'), { at: '2026-11-16T05:00:00Z' }]]);
-    if (toldIn) settings.set(KEY(aRiskToldKey('cold', 'k1')), { at: '2026-11-14T10:00:00Z', ...(toldIn === 'no facts' ? {} : { facts: toldIn }) });
-    const prints = { story: 's', items: { cold: now } };
+    if (toldIn) settings.set(KEY(aRiskToldKey('cold')), { at: '2026-11-14T10:00:00Z', ...(toldIn === 'no facts' ? {} : { facts: toldIn }) });
+    const prints = { story: 's', items: {}, stands: { cold: now } as Record<string, string> };
     jest.spyOn(theRecord, 'theFingerprintsOf').mockImplementation(async () => prints);
     const sent: any[] = [];
     const risk = { itemId: 'cold', itemName: 'Cold room', text: FAILED, risk: { key: 'k1', actBy: '2026-11-11', cameFrom: null } };
@@ -116,7 +116,7 @@ describe('the same-day message', () => {
     expect(w.sent[0][1]).toBe('Cold room needs you today');
     expect(w.sent[0][2]).toContain(FAILED);
     /* The facts move again the same day: it does not go again. */
-    w.prints.items.cold = 'f-engineer-called';
+    w.prints.stands.cold = 'f-engineer-called';
     expect(await tellTheLeadsTheSameDay(w.doors, AT)).toEqual({ told: 0 });
   });
   it('does not go again when it was written again in new words on the same facts', async () => {

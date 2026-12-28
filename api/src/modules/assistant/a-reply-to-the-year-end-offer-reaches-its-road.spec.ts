@@ -140,7 +140,7 @@ describe('A reply to the year-end offer reaches the road that exists for it', ()
     expect(a.fileQuestions[0]).toContain('set-up (into check-ins I set up from it)');
     expect(decided.for).toBe('set-up');
     expect(a.turns[0]).toContain('I will set up check-ins that start on Monday 4 January.');
-    expect(a.turns[0]).toContain(`Their new message: The plan I sent, halden-2027-plan.docx:\n\n${PRIORITIES}`);
+    expect(a.turns[0]).toContain(`Their new message: The file I sent, halden-2027-plan.docx:\n\n${PRIORITIES}`);
     expect(JSON.stringify(decided.reply)).toContain('starting on Monday 4 January');
     expect(await a.say('yes')).toBe('I have opened "First quarter priorities". Otieno Kamau has been invited.');
     expect(a.opened).toEqual([expect.objectContaining({ startsAt: '2027-01-04' })]);

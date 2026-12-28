@@ -496,6 +496,7 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
   /* The end card's parts that only the engine can write, sent with the reply that closes the
      conversation (request 7). Null until it does; the card shows what is there. */
   const [endCard, setEndCard] = useState<TheEndCardData | null>(null)
+  const [nextThisWeek, setNextThisWeek] = useState<{ checkInId: string; groundId: string; label: string } | null>(null)
   /*
    * A REPLY STILL BEING WRITTEN WHEN THE PAGE WAS LOADED (D-255A, retest 11). Halima's last answer took over two minutes to be answered, and
    * a reload in that wait dropped the request this page was waiting on: nothing then fetched the reply when it was saved, so she saw it only
@@ -959,6 +960,7 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
           setDisplayedMsgs(v => v.map(m => m.id === aiId ? { ...m, content: replyText, closesTheCheckIn: !!r.sessionComplete && !r.endCard, ideaOffer: r.ideaOffer, requestOffer: r.requestOffer, openTheRequest: r.openTheRequest } : m))
           if (r.sessionComplete) setDone(true)
           if (r.endCard) setEndCard(r.endCard)
+          if (r.next) setNextThisWeek(r.next)
         },
         onSuggestions: (answers) => {
           setMsgs(v => v.map(m => m.id === aiId ? { ...m, suggestedAnswers: answers } : m))
@@ -981,6 +983,7 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
           setMsgs(v => v.concat({ id: `ai-${Date.now()}`, role: 'AI', content: res.endCard ? closingMessageText(res.reply, res.endCard) : res.reply, closesTheCheckIn: !!res.sessionComplete && !res.endCard, suggestedAnswers: res.suggestedAnswers, ideaOffer: res.ideaOffer, requestOffer: res.requestOffer, openTheRequest: res.openTheRequest }))
           if (res.sessionComplete) setDone(true)
           if (res.endCard) setEndCard(res.endCard)
+          if (res.next) setNextThisWeek(res.next)
         } catch (sendErr) {
           /**
            * A MESSAGE THAT NEVER LANDED USED TO STAY ON SCREEN.
@@ -1501,6 +1504,13 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
               onFinish={() => complete.mutate(pausedEarly)}
               onChange={(line) => { setDone(false); if (line) setInput(`${aCorrectionOf(line)} `); requestAnimationFrame(() => taRef.current?.focus()) }}
             />
+          )}
+          {/* ONE CONVERSATION A WEEK (the Busara brief): this one is over, and it goes on to their next check-in this week. */}
+          {(done || completed) && !declined && nextThisWeek && (
+            <p className="ds-text-body">
+              You also have “{nextThisWeek.label}” to answer this week.{' '}
+              <Link className="ds-link" to={whereAConversationLives(nextThisWeek.checkInId, nextThisWeek.groundId)}>Go on to it now</Link>.
+            </p>
           )}
           {/*
             THE TARGETS YOU GAVE, AT THE END OF YOUR OWN CHECK-IN (Hafsah, 18 October). Once the lead has finished, the targets read

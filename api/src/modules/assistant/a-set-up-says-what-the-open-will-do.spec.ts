@@ -33,6 +33,15 @@ describe('after the yes, each person waiting for an admin is named once (D-161, 
   });
 });
 
+describe('a check-in nobody else is in', () => {
+  const alone = { kind: 'opened' as const, groundId: 'g', label: 'Portfolio sales', invited: [], notInvited: [], numbersNotKept: [], waitingForAnAdmin: [] };
+  it('is opened, and waits for an admin where it does, and nobody is said to have been left out', () => {
+    expect(whatWasDone({ ...alone, waits: true })).toBe('I have opened "Portfolio sales". It waits for an admin to accept it.');
+    expect(whatWasDone(alone)).toBe('I have opened "Portfolio sales".');
+    expect(whatWasDone({ ...alone, notInvited: ['Aisha was not invited. The invitation did not send.'] })).toContain('none of those people could be invited. Aisha was not invited.');
+  });
+});
+
 describe('targets given at set-up (D-162, D-156, D-166)', () => {
   const roster = [
     { externalId: 'p-faith', displayName: 'Faith Chepkoech', email: 'faith@kodilabs.test', phone: '+254711300005' },

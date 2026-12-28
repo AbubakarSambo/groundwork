@@ -85,6 +85,20 @@ describe('a file filed on no one item is said on each item it names (recording 1
     /* Changed in fix round 29 (D-12-R29-06): the stand names what is filed and no longer judges it against the stage, which called a checklist showing Chemka 1 passed a miss; what the file shows is its own fact. */ expect(parts).toMatch(/^done, as Tunde Adeyemi said, and .+ is filed on it$/);
   });
 
+  /* What everybody reads of an item is never worked out from the words of a file one person kept to themselves. */
+  it('a file its sender kept private is not placed on an item by what is written in it', async () => {
+    const db = theOffice();
+    const every = await db.groundDocument.findMany();
+    const kept = every.map((d: any) => (d.id === 'd-bills' ? { ...d, visibility: 'OWN' } : { ...d, visibility: 'OPEN' }));
+    db.groundDocument.findMany = jest.fn(async ({ where, select }: any) => {
+      const read = kept.filter((d: any) => !where.OR || where.OR.some((o: any) => (o.visibility ? d.visibility === o.visibility : d.participantId === o.participantId)));
+      return read.map((d: any) => Object.fromEntries(Object.keys(select).map((k) => [k, d[k]])));
+    });
+    const a = await theAccountOf(db, 'g-assembly', NOW);
+    expect(a.items.find((i) => i.id === 'w-sugar')!.files).toEqual([]);
+    expect(a.items.find((i) => i.id === 'w-parts')!.files.map((f) => f.documentId)).toEqual(['d-letter']);
+  });
+
   it('an item no file names is still said with nothing filed', async () => {
     const a = await theAccountOf(theOffice(), 'g-assembly', NOW);
     expect(theFactSaid({ fact: 'stands', ref: 'w-grant' }, a, who)).toContain('with nothing filed that shows it yet');

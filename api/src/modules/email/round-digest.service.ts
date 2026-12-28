@@ -6,6 +6,7 @@ import { randomBytes } from 'crypto';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from './email.service';
+import type { DeliveryContext } from './delivery.service';
 import { GroundworkEvents, RoundCompletedEvent } from '../../common';
 import { mayNotSend, digestSubject, digestBody, DigestFacts } from './nothing-lands-at-3am';
 import { theRisksAsThisReaderReadsThem, whenTheRiskWriteUnderWayIsDone, aDayInWords, theDayIn } from '../board/the-risk-writer';
@@ -16,6 +17,7 @@ import { theFindingsAndTheRisksFor, whatTheReportFoundAndWhatIsAtRisk } from './
 import { keptOffThePhone } from '../whatsapp/a-check-in-kept-off-the-phone';
 import { theirRosterEntry } from '../suites/a-roster-entry-and-its-sign-in';
 import { ROUND_CLOSED_KIND, TEMPLATES } from '../whatsapp/a-message-outside-the-window';
+import { isHeldForTheNight } from '../whatsapp/quiet-hours-are-the-organisations';
 import { FIRST_CONTACT } from '../whatsapp/the-first-message-to-a-number';
 import { theQuietHoursNow } from '../../common/the-clock';
 import { theRisksTheLeadHasNotBeenTold, markTheRisksTold, type TheRisksNotToldYet } from '../engagement/a-risk-told-the-same-day';
@@ -183,9 +185,9 @@ export class RoundDigestService {
       };
 
       /*
-       * ONE MESSAGE, ON EVERY DOOR THE PERSON HAS (channels month, run 12, R12-7; Hafsah, 11 December 2026: both email and WhatsApp for
-       * everyone). Amani, who runs the check-in and has only a WhatsApp number, heard nothing when it closed: this went by email alone. The
-       * same words go by email where they have an address and on WhatsApp where they have a number, so it is one message on two doors.
+       * ONE MESSAGE, ON THE DOOR THE PERSON USES. Amani, who runs the check-in and has only a WhatsApp number, heard nothing when it closed: this
+       * went by email alone (channels month, run 12, R12-7), and then by both. The burden test: the same thing is never told on both channels. It
+       * goes on WhatsApp where it can, and by email where it did not go there.
        */
       /*
        * After the write the round's last words started (R8-9): sent on an event, not by the clock, so it may wait, capped. Once for the check-in,
@@ -197,9 +199,9 @@ export class RoundDigestService {
         /* The risks on the check-in, from the risk writer's one store (Halden round 3, group 11). Each reader is told only what they may read. */
         const facts = await this.theDigestFor(e.groundId, p.id, base);
         if (!facts) continue;
-        await this.byEmail(ground.organizationId, e.groundId, p, facts);
-        await this.onWhatsApp(ground, p, digestBody(facts));
-        await markTheRisksTold(this.prisma, facts.told).catch(() => undefined);
+        const told = (await this.onWhatsApp(ground, p, digestBody(facts))) || (await this.byEmail(ground.organizationId, e.groundId, p, facts));
+        /* One held back for the day's one message, or waiting for the lead's morning, told nobody: its risks are the morning's to tell. */
+        if (told) await markTheRisksTold(this.prisma, facts.told).catch(() => undefined);
       }
     } catch (err: any) {
       /* Best effort, like every other listener here: a mail failing must never roll back the round
@@ -208,9 +210,9 @@ export class RoundDigestService {
     }
   }
 
-  /** The close message by email, through the one email door, with the person's own wishes and quiet hours. */
-  private async byEmail(organizationId: string, groundId: string, p: { id: string; email: string | null }, facts: DigestFacts) {
-    if (!p.email) return;
+  /** True when it went. The close message by email, through the one email door, with the person's own wishes and quiet hours. */
+  private async byEmail(organizationId: string, groundId: string, p: { id: string; email: string | null }, facts: DigestFacts): Promise<boolean> {
+    if (!p.email) return false;
     /*
      * Matched to a Person so preferences and timezone can be found. Somebody unmatchable gets no
      * mail rather than a mail with defaults: sending to an address we cannot tie to a preference
@@ -220,37 +222,40 @@ export class RoundDigestService {
       where: { organizationId, email: p.email },
       select: { externalId: true, timezone: true },
     });
-    if (!person) return;
+    if (!person) return false;
     const prefs = await this.prefsFor(organizationId, person.externalId);
     const refuse = mayNotSend({ kind: 'round_digest', prefs, timezone: person.timezone, now: new Date() });
     /* Quiet hours are no longer a reason to drop it: sendEmail holds the mail for the morning
        and held-mail.cron.ts sends it. The other reasons still refuse here. */
     if (refuse && refuse !== 'quiet_hours') {
       this.logger.log(`No digest to ${person.externalId} for ${groundId}: ${refuse}.`);
-      return;
+      return false;
     }
-    await this.email.sendRoundDigest(p.email, digestSubject(facts), digestBody(facts), { kind: 'OTHER', groundId, participantId: p.id });
+    const context: DeliveryContext = { kind: 'OTHER', groundId, participantId: p.id };
+    await this.email.sendRoundDigest(p.email, digestSubject(facts), digestBody(facts), context);
+    return !context.outcome || context.outcome === 'sent';
   }
 
   /**
-   * THE SAME WORDS ON WHATSAPP, where the person has a number and the check-in is not kept off the phone, through the one WhatsApp door: STOP,
+   * True when it went, or is held for the night. THE SAME WORDS ON WHATSAPP, where the person has a number and the check-in is not kept off the phone, through the one WhatsApp door: STOP,
    * the night, their own "Not now" and WhatsApp being on for the organisation all hold, and outside the 24 hours it goes as the approved
    * groundwork_first_contact, with the organisation's name and these words.
    */
-  private async onWhatsApp(ground: { organizationId: string; overWhatsApp?: boolean | null }, p: { userId: string | null; email: string | null }, text: string) {
-    if (keptOffThePhone(ground)) return;
+  private async onWhatsApp(ground: { organizationId: string; overWhatsApp?: boolean | null }, p: { userId: string | null; email: string | null }, text: string): Promise<boolean> {
+    if (keptOffThePhone(ground)) return false;
     const whatsapp = await this.theWhatsApp();
-    if (!whatsapp) return;
+    if (!whatsapp) return false;
     const entry: any = p.userId
       ? await theirRosterEntry(this.prisma, ground.organizationId, p.userId, { phone: true }).catch(() => null)
       : await this.prisma.person.findFirst({ where: { organizationId: ground.organizationId, email: { equals: p.email ?? '', mode: 'insensitive' }, active: true }, select: { phone: true } }).catch(() => null);
     const user = p.userId ? await this.prisma.user.findUnique({ where: { id: p.userId }, select: { phoneNumber: true } }).catch(() => null) : null;
     const phone = String(entry?.phone ?? user?.phoneNumber ?? '').trim();
-    if (!phone) return;
+    if (!phone) return false;
     const org = await this.prisma.organization.findUnique({ where: { id: ground.organizationId }, select: { name: true } }).catch(() => null);
     const first = TEMPLATES[FIRST_CONTACT].name;
-    await whatsapp.sendFor(ground.organizationId, phone, text, { kind: ROUND_CLOSED_KIND, params: [theNameAfterAsk(org?.name), text], paramsFor: { [first]: [text] } })
-      .catch((err: any) => this.logger.warn(`The close message could not go on WhatsApp: ${err?.message}`));
+    const went: any = await whatsapp.sendFor(ground.organizationId, phone, text, { kind: ROUND_CLOSED_KIND, params: [theNameAfterAsk(org?.name), text], paramsFor: { [first]: [text] } })
+      .catch((err: any) => { this.logger.warn(`The close message could not go on WhatsApp: ${err?.message}`); return null; });
+    return !!went?.sent || isHeldForTheNight(went?.error);
   }
 
   /** The one WhatsApp door. Found by name, as the reports are. Absent in a test that builds this alone. */

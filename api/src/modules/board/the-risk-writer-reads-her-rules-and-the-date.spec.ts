@@ -275,7 +275,7 @@ describe('the morning, Today and the "check-in is complete" email read the same 
     expect(needs.lines.map((l) => l.text)).toContain('The invitations to Amal and Abubakar lapsed before they joined. If you still want them in, reply "send them again" and I will.');
     expect(m.subjectAfterTheName).toBe('IDEC-2026-035 irrigation pumps needs acting on by 14 November');
     /* Recording 14, F2.6: the morning marks every risk it tells, due or not, so her close message never tells it again beside it. */
-    expect(m.toldWhenItGoes?.risks).toEqual([expect.stringMatching(/^risk\.told\.i-035\./)]);
+    expect(m.toldWhenItGoes?.risks).toEqual([aRiskToldKey('i-035')]);
   });
 
   it('Today says the same sentence, first in what needs her', async () => {
@@ -372,9 +372,15 @@ describe('a morning with nothing new that needs her is not sent', () => {
     expect(mails).toHaveLength(1);
     expect(mails[0][1]).toBe('Ebele, IDEC-2026-035 irrigation pumps needs acting on by 14 November'); /* the 21 December demo run, F5.E5: no colon in the subject */
     expect(mails[0][3][0]).toEqual({ heading: 'What needs you today', lines: [expect.stringMatching(/^1\. For IDEC-2026-035 irrigation pumps, the vessel is MV Kribi Star/)] }); /* numbered, the 19 December demo recording, issue 8 */
-    /* The next morning the risk is the same, word for word: nothing new needs her, so nothing goes, not even "One thing from yesterday is still open". */
+    /* The next morning the risk is the same, word for word: nothing new needs her, so nothing goes, not even "One thing from before is still open". */
     expect(await sendTheDirectMorningTo(doors, lead, EBELE, new Date('2026-11-10T06:30:00Z'))).toBe('not-now');
     expect(mails).toHaveLength(1);
+    /* The Busara run, B2.3: nor the days after, however it is worded. It goes on the day it must be acted on, once when that day has passed, and not again. */
+    const went: string[] = [];
+    for (const day of ['11', '12', '13', '14', '16', '17', '18']) if (await sendTheDirectMorningTo(doors, lead, EBELE, new Date(`2026-11-${day}T06:30:00Z`)) === 'sent') went.push(day);
+    expect(went).toEqual(['14', '16']);
+    expect(mails[1][3][0].lines[0]).toContain('Today, Saturday 14 November, is the latest useful day to act.');
+    expect(mails[2][3][0].lines[0]).toContain('The latest useful day to act was Saturday 14 November, so it needs acting on now.');
   });
 });
 
@@ -396,7 +402,7 @@ describe('a risk due before the next morning goes the same day, once', () => {
       `${PUMPS} Today, Saturday 14 November, is the latest useful day to act. After the 2025 demurrage, the office agreed to raise a ship 21 days before its ETA when its certificate is not out. Musa is the one to act on it.`,
       'You can see it with everything else on your board here https://app.test/grounds/g-idec/board',
     ].join('\n\n'));
-    expect(r.settings.has(KEY(aRiskToldKey('i-035', theRiskKeptOn(r.prisma && (await r.prisma.workItem.findUnique({ where: { id: 'i-035' } })).fields)!.key)))).toBe(true);
+    expect(r.settings.has(KEY(aRiskToldKey('i-035')))).toBe(true);
     /* The next sweep, and the one after: told once. */
     expect(await tellTheLeadsTheSameDay(doors, new Date('2026-11-14T11:30:00Z'))).toEqual({ told: 0 });
     expect(await tellTheLeadsTheSameDay(doors, new Date('2026-11-14T15:00:00Z'))).toEqual({ told: 0 });
@@ -465,7 +471,7 @@ describe('a risk due before the next morning goes the same day, once', () => {
     expect(Date.now() - started).toBeLessThan(1_000);
     expect(mails[0][3].flatMap((p: any) => p.lines).join('\n')).toContain('the vessel is MV Kribi Star');
     /* The morning told her the risk, in the facts it had then. */
-    const told = [...r.settings.entries()].filter(([k]: any) => k.includes('risk.told.i-035.'));
+    const told = [...r.settings.entries()].filter(([k]: any) => k === KEY(aRiskToldKey('i-035')));
     expect(told).toHaveLength(1);
     expect(typeof told[0][1].facts).toBe('string');
     letItRun();

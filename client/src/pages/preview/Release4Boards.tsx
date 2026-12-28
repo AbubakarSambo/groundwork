@@ -9,7 +9,7 @@ import salesOrg from './__fixtures__/release-4-sales-org.json'
 import subscriptions from './__fixtures__/release-4-subscriptions.json'
 import leadership from './__fixtures__/release-4-leadership.json'
 import project from './__fixtures__/release-5-project.json'
-import { PROJECT_ORDER } from '@/pages/board/release-5-orders'
+import { PROJECT_ORDER, withTheTargets } from '@/pages/board/release-5-orders'
 import { useQueryClient } from '@tanstack/react-query'
 
 /**
@@ -39,7 +39,7 @@ export function Release4Boards() {
     <div className="main" data-release-4-preview={b.kindOfWork}>
       <PageTitle crumbs={[{ label: 'Check-ins', to: '/grounds' }, { label: t.label }]} title={t.label} subtitle={`${t.org}. ${t.about}`} />
       <ThePicturedBoard
-        order={b.releaseFiveProjects ? PROJECT_ORDER : theRelease4Order(b.kindOfWork, !t.member) ?? []}
+        order={b.releaseFiveProjects ? withTheTargets(PROJECT_ORDER, b) as typeof PROJECT_ORDER : theRelease4Order(b.kindOfWork, !t.member) ?? []}
         leadFirstName={b._leadFirstName ?? null}
         b={b}
         groundId={b.groundId}

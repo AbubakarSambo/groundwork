@@ -276,8 +276,7 @@ function theLinesHeard(read: unknown[], words: string, known: WhatIsKnown): ALin
   const who = (n: unknown) => {
     const t = String(n ?? '').trim();
     if (!t) return null;
-    if (/^(?:me|i|myself)$/i.test(t) && me) return me.userId;
-    return thePersonNamed(t, here);
+    return thePersonNamed(t, here, me?.userId ?? null);
   };
   const out: ALine[] = [];
   for (const r of read as any[]) {
@@ -285,7 +284,7 @@ function theLinesHeard(read: unknown[], words: string, known: WhatIsKnown): ALin
     const toUserId = who(r?.manager);
     if (userId && toUserId && userId !== toUserId) out.push({ userId, toUserId });
   }
-  for (const l of reportingLinesIn(words, here) ?? []) if (l.userId !== l.toUserId && !out.some((o) => o.userId === l.userId)) out.push(l);
+  for (const l of reportingLinesIn(words, here, me?.userId ?? null) ?? []) if (l.userId !== l.toUserId && !out.some((o) => o.userId === l.userId)) out.push(l);
   return out;
 }
 

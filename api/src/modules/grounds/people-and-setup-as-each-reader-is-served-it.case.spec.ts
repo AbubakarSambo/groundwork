@@ -103,6 +103,18 @@ describe('the lead, Grace, reads the whole page', () => {
     expect(r.sessions).toBe('4 check-ins so far.');
   });
 
+  it('says that the chief executive and finance can read it, while somebody holds the duty, and never of a private one', async () => {
+    const saidWith = async (duties: Record<string, string>, over: { mode?: string } = {}) => {
+      const { prisma } = theSalesCheckIn(over);
+      prisma.organizationSuite = { findUnique: jest.fn(async () => ({ answers: duties })) };
+      return ((await read(prisma, 'u-grace')) as any).othersWithAccess;
+    };
+    const both = { chiefExecutive: 'u-zainab', finance: 'u-omar' };
+    expect(await saidWith(both)).toBe("The people above and the admins of Drop Access can see it. So can a lead in the same department, once the team's report is shared. The chief executive and the person who looks after finance can read it too, without being in it.");
+    expect(await saidWith({ finance: 'u-omar' })).toContain('The person who looks after finance can read it too, without being in it.');
+    expect(await saidWith(both, { mode: 'PRIVATE' })).not.toMatch(/finance|chief executive/);
+  });
+
   /* D-10-R2-01: a private check-in makes no shared team report, and the page says so, as the check-in tells the people in it. */
   it('a private check-in says nobody else reads a team report, because none is made', async () => {
     const { prisma } = theSalesCheckIn({ mode: 'PRIVATE' });

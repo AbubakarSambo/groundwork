@@ -5,7 +5,7 @@ import { GroundworkEvents } from '../../common/events';
 import { BoardListener } from './board.listener';
 import { theCollectionsBoardFor } from './the-collections-board.service';
 import { theCollectionsTypeFor } from './the-collections-record';
-import { theRecordsPrompt, THE_KINDS_IN_WORDS } from './the-kind-of-work';
+import { theRecordsPrompt, THE_KINDS_IN_WORDS_PROMPT } from './the-kind-of-work';
 import { whatTheSwitchboardServes } from './the-switchboard';
 import { buildTheOfficeItemsBoard } from './an-offices-open-items';
 import { fileTheProofOnItsItem, WHAT_THE_PROOF_IS_PROMPT } from '../documents/proof-filed-on-its-item';
@@ -101,10 +101,10 @@ async function theOfficeWithItsItems() {
 
 describe("an office's open items is a kind, and it is the collections board", () => {
   it('the kind is described in its own words, and an office dealing with a ministry or a legislature is no longer sent to none', () => {
-    expect(THE_KINDS_IN_WORDS).toContain('"an office\'s open items": an office tracking items it must act on by a date');
-    expect(THE_KINDS_IN_WORDS).toContain('is not running one: it is an office\'s open items.');
+    expect(THE_KINDS_IN_WORDS_PROMPT).toContain('"an office\'s open items": an office tracking items it must act on by a date');
+    expect(THE_KINDS_IN_WORDS_PROMPT).toContain('is not running one: it is an office\'s open items.');
     /* (b), day 01 retest 16: Kevin's carpet clean offer was read as an office's open items and its terms filed as items. */
-    expect(THE_KINDS_IN_WORDS).toContain('An offer or an agreement with another company, whose terms the two sides set out (a price, a visit day, a term, notice), is not an office\'s open items: its terms are the two sides of the agreement.');
+    expect(THE_KINDS_IN_WORDS_PROMPT).toContain('An offer or an agreement with another company, whose terms the two sides set out (a price, a visit day, a term, notice), is not an office\'s open items: its terms are the two sides of the agreement.');
     /* Changed 18 December 2026: HOW_A_KIND_IS_CHOSEN was never read and is gone; how the board is chosen is HOW_THE_BOARD_IS_CHOSEN in entry/, tested in grounds/a-check-in-that-tracks-work-gets-the-closest-board.spec.ts. */
   });
 

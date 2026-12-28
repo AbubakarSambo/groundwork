@@ -24,7 +24,7 @@ function theBed() {
          check-in in the organisation (the 19 December demo run, issue 5), so the row names Kwabena as the one who runs it, as the database does. */
       findMany: async () => [{
         id: 'g-billing', label: 'D2U Client billing', brief: 'Who billed what this week.', cadence: 'WEEKLY', cadenceAnchorDay: 3, status, initiatorId: 'u-kwabena',
-        checkIns: [], participants: [{ id: 'p-k', userId: 'u-kwabena', email: 'kwabena.boateng@mba-advisory.test', nameGiven: null, user: { firstName: 'Kwabena', lastName: 'Boateng' } }],
+        checkIns: [], participants: [{ id: 'p-k', userId: 'u-kwabena', email: 'kwabena.boateng@mba-advisory.test', nameGiven: null, user: { firstName: 'Kwabena', lastName: 'Boateng' } }, { id: 'p-e', userId: 'u-esi', email: 'esi@mba-advisory.test', nameGiven: 'Esi Owusu', user: null }],
       }],
     },
     organization: { findUnique: async () => ({ timeZone: 'Africa/Accra', whatsappAddOnOn: false }) },

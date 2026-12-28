@@ -69,7 +69,7 @@ export class ReportsController {
     @CurrentUser('id') userId: string,
     @CurrentUser('organizationId') organizationId: string,
   ) {
-    return await this.reports.rounds(groundId, userId, organizationId);
+    return await this.inTheirWordsOrOurs(groundId, userId, await this.reports.rounds(groundId, userId, organizationId));
   }
 
   /**

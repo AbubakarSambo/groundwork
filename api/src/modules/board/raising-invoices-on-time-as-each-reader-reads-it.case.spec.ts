@@ -97,12 +97,14 @@ describe('Release 3: raising invoices on time, as each reader reads it', () => {
 
   it('the fee notes board puts the one late to raise first under What needs you, with the pattern, for the partner', () => {
     const asRow = (b: ABillToRead): ABillOnTheBoard => ({ ...b, dueAt: null, fields: b.fields as any, createdAt: '2026-10-01', proof: [], saidIn: [] } as any);
-    const board = buildTheCollectionsBoard({
-      type: 'invoices or fee notes', billWord: 'fee note', rows: [fn4, fn5, jamii, upendo].map(asRow),
+    const theBoard = (billWord: string) => buildTheCollectionsBoard({
+      type: 'invoices or fee notes', billWord, rows: [fn4, fn5, jamii, upendo].map(asRow),
       people: [{ id: 'wanjiru', firstName: 'Wanjiru', isTheLead: true }, { id: 'njeri', firstName: 'Njeri', isTheLead: false }],
       lastCheckIn: {}, now: new Date(`${today}T08:00:00Z`), zone: 'Africa/Nairobi', reader: { runsIt: true, participantId: 'wanjiru' }, stallRuleSet: false,
       raising: { raiser: 'Njeri', pattern: theRaisingPattern(history, 'Njeri', 'fee note'), lateLines: theInvoicesToRaise([fn4, fn5, jamii, upendo], today).map((i) => ({ billId: i.billId, says: whatIsLateToRaise(i, 'fee note', 'Njeri') })) },
     });
+    const board = theBoard('fee note');
+    expect(theBoard('invoice').needsYou.rows[0].title).toBe('An invoice for Jamii Clinics is 10 days late to raise');
     expect(board.needsYou.rows[0]).toEqual({
       title: 'A fee note for Jamii Clinics is 10 days late to raise',
       says: 'It was due to go out on Friday 9 October. It is for KES 90,000. Njeri raises it, and has not said it is raised.',

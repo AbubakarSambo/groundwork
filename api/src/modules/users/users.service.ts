@@ -4,7 +4,7 @@ import { whoIsNotLetInYet } from '../grounds/who-an-admin-did-not-let-in';
 import { whoHasNotJoinedYet } from '../grounds/invited-not-joined-yet';
 import { organisationsWhereWhatsAppIsOn } from '../whatsapp/only-where-whatsapp-is-turned-on';
 import { canTheyCheckInOnWhatsApp, theirPhoneLine, itAsksOnWhatsApp } from '../whatsapp/can-they-check-in-on-whatsapp';
-import { theWordForTheBill, aWordForTheBillMayBe } from '../grounds/collect-whats-owed';
+import { theWordForTheBill, aWordForTheBillMayBe, withItsArticle } from '../grounds/collect-whats-owed';
 import { theOpeningsGoToANumberJustSaved, theWelcomeHereGoesToTheirNumber } from '../grounds/the-lead-adds-a-whatsapp-number';
 import { whereTheyAreOnWhatsApp, WHERE_ON_WHATSAPP_SAYS, type WhereOnWhatsApp } from '../whatsapp/where-they-are-on-whatsapp';
 import { aNameTypedInLowerCase } from '../../common/a-name-typed-in-lower-case';
@@ -136,7 +136,7 @@ export class UsersService {
   async theWordForTheBill(organizationId: string) {
     const org = await this.prisma.organization.findUnique({ where: { id: organizationId }, select: { billWord: true } });
     const word = theWordForTheBill(org);
-    return { word, setHere: !!org?.billWord, says: org?.billWord ? `Your organisation calls a bill a ${word}.` : `Nobody has said what your organisation calls a bill, so Groundwork says ${word}.` };
+    return { word, setHere: !!org?.billWord, says: org?.billWord ? `Your organisation calls a bill ${withItsArticle(word)}.` : `Nobody has said what your organisation calls a bill, so Groundwork says ${word}.` };
   }
 
   async setTheWordForTheBill(organizationId: string, word: unknown) {
@@ -490,7 +490,7 @@ export class UsersService {
      */
     const existing = await this.prisma.organizationMembership.findMany({
       where: { organizationId, heldForASeat: false, user: { email: { in: addresses }, deletedAt: null } },
-      select: { user: { select: { email: true } } },
+      select: { user: { select: { id: true, email: true, phoneNumber: true } } },
     });
     const heldHere = held ? await held.who(addresses).catch(() => new Set<string>()) : new Set<string>();
     const here = new Set(existing.map((e) => e.user.email.toLowerCase()).filter((e) => !heldHere.has(e)));
@@ -515,6 +515,7 @@ export class UsersService {
     const theTeam = theSpellingToKeep(team, await this.theTeams(organizationId));
     const sent: Row[] = [];
     for (const row of rows) {
+      if (row.result === 'already here' && row.phone && byAnAdmin) await this.theNumberTheyDidNotHave(organizationId, row, existing.find((e) => e.user.email.toLowerCase() === row.email)?.user);
       if (row.result !== 'invited') { sent.push(row); continue; }
       /* Already a member, on a check-in with the invitation held: that check-in's own invitation goes, once, below. */
       if (heldHere.has(row.email)) { sent.push(row); continue; }
@@ -553,7 +554,21 @@ export class UsersService {
     /* The people with no seat are kept, so the admin can see who they were and let them in when there is room (B-129). */
     const noSeat = sent.filter((r) => r.result === 'no seat').map((r) => ({ email: r.email, name: names.get(r.email) ?? null, role }));
     if (noSeat.length) await keepThemWaiting(this.prisma, organizationId, noSeat).catch(() => undefined);
-    return { preview: false, seatsLeft: await this.billing.seatsLeft(organizationId), rows: sent, summary: summarise(sent, true) };
+    return { preview: false, seatsLeft: await this.billing.seatsLeft(organizationId), rows: sent, summary: [summarise(sent, true), ...sent.map((r) => r.numberSaid)].filter(Boolean).join(' ') };
+  }
+
+  /**
+   * A NUMBER TYPED FOR SOMEBODY ALREADY HERE WHO HAS NONE, such as the admin themselves on the list they pasted: kept by the one writer an admin's
+   * change on People uses, so it is checked, and written to, as any number is. One they already have is theirs and is left. What became of it is said.
+   */
+  private async theNumberTheyDidNotHave(organizationId: string, row: Row, them?: { id: string; email: string; phoneNumber: string | null }): Promise<void> {
+    if (!them?.id || them.phoneNumber) return;
+    const onTheRoster = await this.prisma.person.findFirst({ where: { organizationId, phone: { not: null }, OR: [{ linkedUserId: them.id }, { email: { equals: them.email, mode: 'insensitive' } }] }, select: { id: true } });
+    if (onTheRoster) return;
+    const whose = row.name ?? row.email;
+    row.numberSaid = await this.update(them.id, organizationId, { phoneNumber: row.phone } as any, '')
+      .then(() => `I have kept the WhatsApp number you gave for ${whose}, who had none.`)
+      .catch((e: any) => `The WhatsApp number you gave for ${whose} was not kept. ${String(e?.response?.message ?? e?.message ?? 'Please add it on the People page.')}`);
   }
 
   /** The invitations kept for want of a seat, as rows for the queue of people waiting for one. */

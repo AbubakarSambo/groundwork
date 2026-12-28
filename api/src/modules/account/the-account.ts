@@ -1,5 +1,5 @@
 import type { DependencyStatus } from '@prisma/client';
-import { KINDS_THAT_ARE_NOT_WORK } from '../board/the-kind-of-work';
+import { KINDS_THAT_ARE_NOT_WORK, isLost } from '../board/the-kind-of-work';
 import { theItemsThatStand } from '../board/what-each-item-is';
 import { theDayAThingIsDue, theTargetAThingIsPartOf, theTargetsNow, thePromisesNow, EVERY_STATE_A_PROMISE_IS_IN, type ADueDay } from '../board/where-each-thing-stands-now';
 import { theProofOnEachItem, theFilingsOnItems, theDocumentsTakenBack, theProvedLines, theDocumentsTheyRestOn, theDocumentBehind, aFilingIsProof } from '../board/the-proof-on-each-item';
@@ -84,7 +84,7 @@ export interface AnItemsAccount {
 }
 
 /** A person's latest line on the work a target counts, as said: beside the count, never the count (Hafsah, 12 October: proof counts). */
-export interface AFigureReported { participantId: string; lineId: string; text: string; on: Date; wordForWord?: boolean; /** The figure in it, where the numbers read gave one. */ figure?: number }
+export interface AFigureReported { participantId: string; lineId: string; text: string; on: Date; wordForWord?: boolean; /** The figure in it, where the numbers read gave one. */ figure?: number; /** It is the line the count was last read from, so it is in the count. */ counted?: true }
 
 export interface APersonsAccount {
   participantId: string;
@@ -423,7 +423,7 @@ export async function theAccountOf(prisma: any, groundId: string, now: Date = ne
       const before = latest.get(l.participantId);
       if (!before || before.createdAt.getTime() < l.createdAt.getTime()) latest.set(l.participantId, l);
     }
-    return [...latest.values()].map((l) => ({ participantId: String(l.participantId), lineId: l.id, text: l.text, on: l.createdAt, wordForWord: l.saidWordForWord === true, ...(figure.has(l.id) ? { figure: figure.get(l.id) } : {}) }));
+    return [...latest.values()].map((l) => ({ participantId: String(l.participantId), lineId: l.id, text: l.text, on: l.createdAt, wordForWord: l.saidWordForWord === true, ...(figure.has(l.id) ? { figure: figure.get(l.id) } : {}), ...(t?.suggestedSaid && cleanText(l.text) === t.suggestedSaid ? { counted: true as const } : {}) }));
   };
   const n = round?.clock?.currentSession ?? null;
   const session = n ? whatEachSessionSays(n, rows, n, day) : null;
@@ -442,7 +442,8 @@ export async function theAccountOf(prisma: any, groundId: string, now: Date = ne
       })),
     })),
     stillOpen: {
-      items: itemAccounts.filter((i) => !i.isDone).map((i) => i.id),
+      /* A deal lost is over, so nothing about it is still open. */
+      items: itemAccounts.filter((i) => !i.isDone && !isLost(i.stage)).map((i) => i.id),
       waits: waits.filter((w) => w.open).map((w) => w.id),
       promises: promiseRows.filter((p) => p.status === 'UNKNOWN').map((p) => String(p.id)),
     },

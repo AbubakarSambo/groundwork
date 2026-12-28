@@ -1,4 +1,4 @@
-import { checksInOnlyWhenTheyChoose, owesThisSession } from '../grounds/the-lead-checks-in-when-they-choose';
+import { owesThisSession } from '../grounds/the-lead-checks-in-when-they-choose';
 import { CheckInStatus } from '@prisma/client';
 import { isNotLetInYet } from '../grounds/who-an-admin-did-not-let-in';
 
@@ -30,7 +30,7 @@ const declined = (p: SomeoneInTheRound) => (p.checkIns ?? []).some((c) => c.stat
 
 /** Who is still expected to answer this session, other than the reader: by id. */
 export function whoIsStillExpected(readerParticipantId: string, everyone: SomeoneInTheRound[]): SomeoneInTheRound[] {
-  return everyone.filter((p) => p.id !== readerParticipantId && owesThisSession(p) && !isNotLetInYet(p)
+  return everyone.filter((p) => p.id !== readerParticipantId && owesThisSession(p, everyone) && !isNotLetInYet(p)
     && !(p.user && (p.user.isActive === false || p.user.deletedAt)) && !done(p) && !declined(p));
 }
 

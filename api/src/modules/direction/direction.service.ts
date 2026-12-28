@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { theDirectionAsRead, theTeamsBriefAsRead, keyOf, type ADirectionVersion, type ATeamsPart, type ABriefItem, type ALiveGoal } from './the-direction';
 import { theChoices, theListFrom, whatChanges, WHO_MUST_AGREE_QUESTION, type AChoice } from './who-must-agree';
 import { thePeopleHere, type APersonHere } from '../suites/the-people-and-their-lines';
+import { readsTheOrganisationByDuty } from '../suites/who-holds-each-duty';
 import type { Need } from '../grounds/what-needs-you';
 
 /** RELEASE 6: the switch, read once per call; off, every route answers that direction is not switched on and writes nothing. */
@@ -13,6 +14,15 @@ export async function theRelease6DirectionIsOn(prisma: any, organizationId: stri
     return o?.release6DirectionOn === true;
   } catch { return false; }
 }
+
+/**
+ * WHO SETS THE COMPANY'S DIRECTION, AND SAYS WHO MUST AGREE TO IT: an admin, or whoever holds the chief executive duty, though they are no admin
+ * and in no check-in. The one rule, for the Direction page and for Ask.
+ */
+export async function maySetTheDirection(prisma: any, r: Reader): Promise<boolean> {
+  return r.role === 'ADMIN' || readsTheOrganisationByDuty(prisma, r.userId, r.organizationId, ['chiefExecutive']);
+}
+export const WHO_SETS_THE_DIRECTION = 'Only an admin or the chief executive can set the company’s direction and say who must agree to it. Nothing has changed.';
 
 /** The organisation's current direction, as stored, or null. */
 export async function theCurrentDirection(prisma: any, organizationId: string): Promise<ADirectionVersion | null> {
@@ -88,7 +98,7 @@ export class DirectionService {
   async read(r: Reader) {
     if (!(await theRelease6DirectionIsOn(this.prisma, r.organizationId))) return { on: false };
     const d = await theCurrentDirection(this.prisma, r.organizationId);
-    if (!d) return { on: true, direction: null, mayChange: r.role === 'ADMIN' };
+    if (!d) return { on: true, direction: null, mayChange: await maySetTheDirection(this.prisma, r) };
     const earlier = await (this.prisma as any).directionVersion.findMany({ where: { organizationId: r.organizationId, version: { lt: d.version } }, orderBy: { version: 'desc' } });
     const { live: allGoals, lookedAt } = await this.theGoals(d, r.organizationId);
     const setBy = await this.nameOfUser(d.setBy);
@@ -106,21 +116,22 @@ export class DirectionService {
     const managerId = (await thePeopleHere(this.prisma, r.organizationId).catch(() => [] as APersonHere[])).find((p) => p.userId === r.userId)?.managerUserId ?? null;
     const onTheList = managerId ? d.teams.find((t) => t.leadUserId === managerId) : null;
     const yourManager = managerId ? { name: await this.nameOfUser(managerId), mustAgree: !!onTheList, agreed: !!onTheList?.approvedAt } : null;
+    const mayChange = await maySetTheDirection(this.prisma, r);
     return {
-      on: true, mayChange: r.role === 'ADMIN',
+      on: true, mayChange,
       direction: {
         ...read, setByYou, yourManager,
         /* The question for the person who set it, while she has not said who must agree (Hafsah, 19 December). */
-        whoMustAgreeAsks: !d.whoMustAgreeSetAt && setByYou && r.role === 'ADMIN' ? WHO_MUST_AGREE_QUESTION : null,
+        whoMustAgreeAsks: !d.whoMustAgreeSetAt && setByYou && mayChange ? WHO_MUST_AGREE_QUESTION : null,
         teams: read.teams.map((t, i) => ({ ...t, youLeadIt: d.teams[i].leadUserId === r.userId })),
       },
     };
   }
 
-  /** PUT /direction: an admin sets a new direction; the earlier one stays as a revision. Each team starts not approved. */
+  /** PUT /direction: an admin or the chief executive sets a new direction; the earlier one stays as a revision. Each team starts not approved. */
   async setNew(r: Reader, body: { now?: any; whatChanged?: any; whoMustAgree?: AChoice }) {
     await this.on(r);
-    if (r.role !== 'ADMIN') throw new ForbiddenException('Only an admin can set the company’s direction.');
+    if (!(await maySetTheDirection(this.prisma, r))) throw new ForbiddenException(WHO_SETS_THE_DIRECTION);
     const clean = (o: any, keys: string[]) => Object.fromEntries(keys.map((k) => [k, String(o?.[k] ?? '').trim().slice(0, 600)]).filter(([, v]) => v));
     const now = clean(body.now, ['achieve', 'why', 'believe', 'learned', 'mattersMost', 'whoOwns']);
     const whatChanged = clean(body.whatChanged, ['assumed', 'showedNotTrue', 'learned', 'decided', 'newDirection']);
@@ -133,10 +144,10 @@ export class DirectionService {
     return this.read(r);
   }
 
-  /** GET /direction/who-could-agree: what an admin may choose from, the teams with their heads, the check-ins with their leads, and the people. */
+  /** GET /direction/who-could-agree: what whoever sets it may choose from, the teams with their heads, the check-ins with their leads, and the people. */
   async whoCouldAgree(r: Reader) {
     await this.on(r);
-    if (r.role !== 'ADMIN') throw new ForbiddenException('Only an admin can say who must agree to the direction.');
+    if (!(await maySetTheDirection(this.prisma, r))) throw new ForbiddenException(WHO_SETS_THE_DIRECTION);
     return theChoices(this.prisma, r.organizationId, (await theCurrentDirection(this.prisma, r.organizationId))?.setBy ?? r.userId);
   }
 
@@ -146,7 +157,7 @@ export class DirectionService {
    */
   async setWhoMustAgree(r: Reader, chosen: AChoice) {
     await this.on(r);
-    if (r.role !== 'ADMIN') throw new ForbiddenException('Only an admin can say who must agree to the direction.');
+    if (!(await maySetTheDirection(this.prisma, r))) throw new ForbiddenException(WHO_SETS_THE_DIRECTION);
     const d = await theCurrentDirection(this.prisma, r.organizationId);
     if (!d) throw new NotFoundException('There is no direction yet.');
     const { list, dropped, added } = theListFrom(await theChoices(this.prisma, r.organizationId, d.setBy ?? null), chosen ?? {}, d.teams);

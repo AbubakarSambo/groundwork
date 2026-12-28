@@ -32,12 +32,12 @@ vi.mock('@/components/gw/WhatSuccessLooksLike', () => ({ WhatSuccessLooksLikeFor
 vi.mock('@/components/gw/TheOtherBoardsYouAreIn', () => ({ TheOtherBoardsYouAreIn: () => null }))
 vi.mock('@/components/gw/Suggestions', () => ({ SuggestionsForTheLead: () => null }))
 
-function renderIt(designPass: boolean) {
+function renderIt(designPass: boolean, served: any = board) {
   localStorage.clear()
   if (designPass) localStorage.setItem('gw-design-pass', 'on')
   who.me = { id: (ground as any).initiatorId, firstName: 'Wairimu', role: 'LEAD' }
   ;(groundsApi.get as any).mockResolvedValue(ground)
-  ;(boardApi.get as any).mockResolvedValue(board)
+  ;(boardApi.get as any).mockResolvedValue(served)
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={qc}>
@@ -118,6 +118,27 @@ describe('the sales board ported from the prototype, as Wairimu reads it', { tim
     expect(at(text, 'Reports')).toBeLessThan(at(text, 'Waiting on other teams'))
     expect(text).toContain('Operations: the delivery slots for Kilimani')
     ;(checkInLinksApi.get as any).mockResolvedValue({ waitingOnOtherTeams: [] })
+  })
+
+  /* Busara demo, B2.4: the only deal was lost, and the board said "No deals yet" with the reason in a closed fold. */
+  it('a lost deal is on the board with its reason, and with no other deal it never says there are no deals yet', async () => {
+    const lost = [{ name: 'Afya Demo Fund', ownerParticipantId: null, owner: 'Neema', on: '2026-11-14', reason: 'They chose a cheaper team', reasonFrom: null, lesson: null }]
+    const served = { ...(board as any), workRecords: (board as any).workRecords.map((s: any) => (s.section === 'Deal grid' ? { ...s, rows: [], lost } : s)) }
+    const { container } = renderIt(true, served)
+    const heading = await screen.findByRole('heading', { name: 'Lost deals, and why' }, { timeout: 30000 })
+    expect(heading.closest('details')).toBeNull()
+    expect(container.textContent).toContain('They chose a cheaper team')
+    expect(container.textContent).toContain('No deal is open now.')
+    expect(container.textContent).not.toContain('No deals yet')
+  })
+
+  /* Busara demo, B3.4: "90 days left" was counted to the end of the check-in, and the target was due in 37. */
+  it('the days left are to the target\'s own day where it has one', async () => {
+    const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10)
+    const served = { ...(board as any), objectives: (board as any).objectives.map((o: any) => ({ ...o, dueDay: day(37) })), phaseSpine: { ...(board as any).phaseSpine, endsAt: `${day(90)}T12:00:00Z` } }
+    const { container } = renderIt(true, served)
+    await screen.findByRole('heading', { name: 'Your team' }, { timeout: 30000 })
+    expect(container.querySelector('.nl-left')?.textContent).toMatch(/^3[678] days left$/)
   })
 
   it('the deals can be read by where they stand, a deal only said to be won apart, and each one says why it is in its group', async () => {

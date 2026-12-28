@@ -402,6 +402,16 @@ export function GroundParticipantPage() {
     }
     /* Only the lead's first name is sent (`whoRunsThis`), so the sentence is the closest true one; a last name too is a gap the API could close. */
     const lead = whoRunsThis(ground)
+    if (ground.readsByDuty) {
+      return (
+        <NotHereCard
+          title="You’re not in this check-in"
+          more={<Button kind="secondary" onClick={() => navigate(`/grounds/${id}/board`)}>Open the team board</Button>}
+        >
+          {`${lead ?? 'Someone else'} runs it. You can read its board and its reports, and it asks you nothing.`}
+        </NotHereCard>
+      )
+    }
     return (
       <NotHereCard title="You’re not in this check-in">
         {lead ? `${lead} runs it and can add you.` : 'Whoever runs it can add you.'}

@@ -282,6 +282,26 @@ describe('the account cut for each reader keeps today\'s privacy rules', () => {
   });
 });
 
+describe('the chief executive or finance, outside the check-in, reading by their duty', () => {
+  const BY_DUTY: AnAccountsReader = { participantId: null, runsIt: false, outside: true, byDuty: true };
+  it('reads the work and who waits on whom, and never a line\'s words, a pattern, a promise, a correction or the lead\'s decision about somebody', async () => {
+    const a = await theAccount();
+    const cut = theAccountForThisReader(a, BY_DUTY);
+    expect(cut.items.map((i) => i.id)).toEqual(a.items.map((i) => i.id));
+    expect(cut.waits.map((w) => w.id)).toEqual(a.waits.map((w) => w.id));
+    expect(cut.lines.every((l) => l.text === '')).toBe(true);
+    expect(cut.items.every((i) => !i.cameFrom && !i.saidSince.length && !i.patterns.length && !i.claimedBy)).toBe(true);
+    expect([cut.promises, cut.documents, cut.checkIn.corrections]).toEqual([[], [], []]);
+    expect(cut.targets.map((t) => t.id)).toEqual(['t-crates']);
+    expect(JSON.stringify(cut)).not.toContain('whether to keep Baraka on');
+  });
+  it('and where its people do not read each other, names nobody but its lead\'s work', async () => {
+    const cut = theAccountForThisReader(await theAccount({ peersSee: false }), BY_DUTY);
+    expect(cut.people).toEqual([]);
+    expect(cut.items.filter((i) => i.whose === 'p-amina' || i.whose === 'p-baraka')).toEqual([]);
+  });
+});
+
 describe('a detail keeps where it came from', () => {
   it('a reading anchored on a file adds its value beside the one a person gave, and replaces nothing that was said', () => {
     const mine = { id: 'e1', participantId: 'p-amina', createdAt: day('2026-11-09T08:00:00Z'), anchoredDocumentId: null };

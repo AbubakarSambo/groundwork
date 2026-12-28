@@ -63,7 +63,7 @@ describe('what changed on her deals, on the done page', () => {
     expect(changed.items[0].says).toBe(NOT_PROVEN_YET);
     expect(changed.items[0].says).toBe('You said this. A photo would prove it.');
     expect(changed.items[0].stages.map((s) => `${s.name}:${s.mark}`)).toEqual([
-      'Contacted:said', 'Need established:said', 'Pitched:said', 'Qualified:said', 'Quoted:said', 'Won:none',
+      'Contacted:said', 'Need established:said', 'Pitched:said', 'Qualified:said', 'Quoted:said', 'Negotiating:none', 'Won:none',
     ]);
   });
   it('a plan is not a change to a deal', () => {

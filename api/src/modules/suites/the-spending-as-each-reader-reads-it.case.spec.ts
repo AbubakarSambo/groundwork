@@ -3,6 +3,7 @@ import { join } from 'path';
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { SpendingService, SPEND_REFUSED } from './the-spending.service';
 import { spendingSaidBack } from './spend-said-in-chat';
+import { aSpendingOrganisation, ORG as BARIDI, TODAY as OCTOBER } from './a-spending-organisation-for-specs';
 
 /**
  * SPENDING AND BUDGETS, AS EACH PERSON IS SERVED IT (E7, U.17).
@@ -273,5 +274,55 @@ describe('the budget left, with what is already asked for and waiting', () => {
     expect(spendingSaidBack({ ...said, amount: 5000, what: 'airtime' }, small as any, 'September')).toContain(
       'Operations has KES 38,000 left for September, and KES 18,000 of that is already asked for and waiting, so KES 20,000 is free. That fits.');
     expect(JSON.stringify(facts)).not.toMatch(/Kamau|fuel for Kisumu/);
+  });
+});
+
+/** A project's contract of KES 600,000 in three milestones, the first done. Kamau works on it; Fatuma, his manager, decides what he asks for. */
+describe('a request to spend on a project, as whoever decides it reads it', () => {
+  /* In the approver's day: nobody is messaged about a request in their night. */
+  beforeAll(() => { jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] }); jest.setSystemTime(OCTOBER); });
+  afterAll(() => { jest.useRealTimers(); });
+  const org = (more: { requests?: [string, number, string][]; amounts?: string[] } = {}) => {
+    const o = aSpendingOrganisation();
+    const amounts = more.amounts ?? ['KES 200,000', 'KES 100,000', 'KES 300,000'];
+    o.prisma.ground = { findMany: jest.fn(async () => [{ id: 'g', label: 'Savings study', initiatorId: 'u-fatuma', createdByUserId: 'u-grace', participants: [{ userId: 'u-kamau' }] }]) };
+    o.prisma.workItem = { findMany: jest.fn(async () => amounts.map((Amount, i) => ({
+      id: `m${i}`, kind: 'milestone', groundId: 'g', name: `Milestone ${i}`, stage: i ? 'Started' : 'Delivered', dueAt: new Date(`2026-1${i}-15T00:00:00Z`), updatedAt: OCTOBER, fields: { Amount, Client: 'Tumaini Foundation' },
+    }))) };
+    for (const [who, amount, what] of more.requests ?? []) o.req(who, amount, what, 'Operations', 'approved');
+    return o;
+  };
+  const read = async (o: ReturnType<typeof org>, who: string) => (await o.svc.board(o.as(who), OCTOBER)).waiting.map((w) => w.needs);
+
+  it('reads how far the project is and what is left of its contract, on the board and in the message they already get', async () => {
+    const o = org({ requests: [['u-kamau', 50000, 'travel for the savings study'], ['u-kamau', 9000, 'office chairs']] });
+    await o.svc.ask(BARIDI, 'u-kamau', { amount: 15000, what: 'field transport for Tumaini' });
+    const says = "This is for Savings study. 1 of the project's 3 milestones is done. With this request, KES 65,000 of its contract of KES 600,000 is spent, and KES 535,000 is left.";
+    expect(await read(o, 'u-fatuma')).toEqual([[says.slice(0, says.indexOf(' With this')), says.slice(says.indexOf('With this'))]]);
+    expect(o.sent).toHaveLength(1);
+    expect(o.sent[0].text).toContain(`Kamau has asked for KES 15,000 for field transport for Tumaini, and it is waiting for you. ${says}`);
+    console.log(`WHAT FATUMA READS ON WHATSAPP\n${o.sent[0].text}`);
+    /* Grace reads the board and does not decide it, and Kamau, who asked, reads nothing of the contract. */
+    expect(await read(o, 'u-grace')).toEqual([[]]);
+    expect(JSON.stringify(await o.svc.mine(o.as('u-kamau')))).not.toMatch(/contract|milestone/);
+  });
+
+  it('is told when the spending is ahead of the work, and when it is more than the whole contract', async () => {
+    const ahead = org({ requests: [['u-kamau', 295000, 'the savings study survey team']] });
+    await ahead.svc.ask(BARIDI, 'u-kamau', { amount: 15000, what: 'printing for the savings study' });
+    expect((await read(ahead, 'u-fatuma'))[0].slice(-1)).toEqual(['The spending is ahead of the work, because the milestones done and the one being worked on bring in KES 300,000.']);
+    const over = org({ requests: [['u-kamau', 595000, 'the savings study survey team']] });
+    await over.svc.ask(BARIDI, 'u-kamau', { amount: 15000, what: 'printing for the savings study' });
+    expect((await read(over, 'u-fatuma'))[0].slice(-1)).toEqual(['With this request, KES 610,000 is spent on it, which is KES 10,000 more than its whole contract of KES 600,000.']);
+  });
+
+  it('says nothing of a project that is not named, or that the person is not on, and never compares two currencies', async () => {
+    const o = org();
+    await o.svc.ask(BARIDI, 'u-kamau', { amount: 15000, what: 'fuel' });
+    await o.svc.ask(BARIDI, 'u-joseph', { amount: 15000, what: 'printing for the savings study' });
+    expect(await read(o, 'u-fatuma')).toEqual([[], []]);
+    const dollars = org({ amounts: ['USD 2,000', 'USD 1,000', 'USD 3,000'] });
+    await dollars.svc.ask(BARIDI, 'u-kamau', { amount: 15000, what: 'printing for the savings study' });
+    expect((await read(dollars, 'u-fatuma'))[0][1]).toBe('Its contract is in USD, so the money is not compared with it.');
   });
 });

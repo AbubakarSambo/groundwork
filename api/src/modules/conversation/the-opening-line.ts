@@ -22,3 +22,8 @@ export function withTheOpeningLine(first: string): string {
 export function asItReadsOnWhatsApp(text: string): string {
   return String(text ?? '').split(THE_CHECK_IN_LINE).join(THE_CHECK_IN_LINE_ON_WHATSAPP);
 }
+
+/** The same message without the line, where the conversation is already under way and goes on to another check-in. */
+export function withoutTheOpeningLine(text: string): string {
+  return [THE_CHECK_IN_LINE, THE_CHECK_IN_LINE_ON_WHATSAPP].reduce((t, line) => (t.startsWith(line) ? t.slice(line.length).trim() : t), String(text ?? '').trim());
+}

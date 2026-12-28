@@ -49,6 +49,7 @@ import {
 import { beforeTheFinal, nameOf, theFileOnWhatsApp, theFilesSaid, theReportFiles, theReportInTheChat, theReportOnWhatsApp, THE_USUAL_FILES, theUsualFilesFor, type WhereTheFilesWent } from './the-report-files';
 import { FORMATS, type AFormat } from '../files/one-builder-per-format';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
+import { BoardService } from '../board/board.service';
 import { dayWords } from '../year-end/the-year-end-content';
 import { whyTheseCannotGo, type AnAttachment } from '../email/attachments';
 import { INBOUND_MAIL_CLIENT, ResendInboundMailClient, type InboundMailClient } from '../email/inbound-mail-client';
@@ -166,6 +167,8 @@ export class ReportsOnRequestService {
     @Optional() private readonly whatsapp?: WhatsAppService,
     /* Where an emailed file's bytes are fetched again, to send a person back a file they sent. Last and optional, so what builds this positionally still compiles. */
     @Optional() @Inject(INBOUND_MAIL_CLIENT) mail?: InboundMailClient,
+    /* The sales boards, for the likely deals in a cashflow report (the-money-ahead.ts). */
+    @Optional() private readonly board?: BoardService,
   ) {
     this.mail = mail ?? new ResendInboundMailClient();
   }
@@ -275,7 +278,7 @@ export class ReportsOnRequestService {
 
   /** What this reader may draw on, held to the period kept on the request row, when it names one. */
   private async sources(organizationId: string, userId: string, requestId: string | null, channel: TheChannel, period: APeriod | null, waitForTheStock?: number): Promise<ASource[]> {
-    return theSourcesThisReaderMayUse(this.db, this.grounds, await this.reader(organizationId, userId), { requestId, channel, period, waitForTheStock });
+    return theSourcesThisReaderMayUse(this.db, this.grounds, await this.reader(organizationId, userId), { requestId, channel, period, waitForTheStock, board: this.board });
   }
 
   private async address(organizationId: string): Promise<string | null> {
@@ -490,6 +493,7 @@ export class ReportsOnRequestService {
       added: sources.filter((s) => s.kind === 'material').map((s) => s.label),
       messagesFrom: sources.filter((s) => s.kind === 'message' && s.id !== 'message:yours').map((s) => s.name),
       stock: sources.some((s) => s.kind === 'stock'),
+      money: sources.some((s) => s.kind === 'money'),
     };
   }
 

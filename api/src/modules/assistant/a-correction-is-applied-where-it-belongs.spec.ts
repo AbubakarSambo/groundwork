@@ -21,6 +21,8 @@ describe('a correction is applied where it belongs', () => {
     expect(itIsForACheckIn(read('answer', 'update'))).toBe(true);
     expect(itIsForACheckIn(read('note', 'update'))).toBe(true);
     expect(itIsForACheckIn({ is: 'unread' } as TheReading)).toBe(true);
+    /* Nor is an agreement to the company's direction, whatever check-in is open: it is kept with the direction (Busara demo, B8.2). */
+    expect(itIsForACheckIn({ ...read('answer', 'wants'), means: { kind: 'wants', guide: 'agree_to_the_direction' } } as unknown as TheReading)).toBe(false);
   });
 
   const record: WhatTheRecordHolds = {

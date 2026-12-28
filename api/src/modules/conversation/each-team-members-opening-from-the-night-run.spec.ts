@@ -49,6 +49,16 @@ describe('each team member reads the one thing that matters to them today, from 
     expect((await openingFor('drop', 'Mercy'))?.text).toBe(MERCY);
   });
 
+  it('Mercy is asked about her other sale, never that one, once its signed contract is on record as a project, whose invoices follow it', async () => {
+    const sale = N.drop.items.find((i: any) => /Mama Rose/.test(i.name));
+    const before = sale.fields;
+    sale.fields = { ...before, _project: 'g-project' };
+    try {
+      const o = await openingFor('drop', 'Mercy');
+      expect(o?.text ?? '').not.toContain("Mama Rose");
+    } finally { sale.fields = before; }
+  });
+
   it('Joseph, a late rep (his Monday session closed with nothing said): the short version, two things at most', async () => {
     const o = await openingFor('drop', 'Joseph');
     expect(o?.late).toBe(true);
@@ -164,7 +174,7 @@ describe('each team member reads the one thing that matters to them today, from 
   it('an item with something asked of it says that what was asked was due, never the item itself', () => {
     const bill = {
       id: 'i4', name: 'National Sugar Development Council (Amendment) Bill 2026', stage: 'Logged', dueAt: new Date('2027-01-08T00:00:00Z'),
-      /* Changed for recording 13, F5.E1: What is asked is one whole sentence that says who asks it, as the reading writes it (AN_OFFICES_OPEN_ITEM);
+      /* Changed for recording 13, F5.E1: What is asked is one whole sentence that says who asks it, as the reading writes it (AN_OFFICES_OPEN_ITEM_PROMPT);
          the bed's own words. */
       fields: { 'What is asked': 'The House of Representatives Committee on Industry invites the office to the public hearing on Wednesday 13 January at 10am in Conference Room 3 and asks the office to confirm who will attend and send any written memo.' },
     };
@@ -360,6 +370,8 @@ describe('by email', () => {
       whatsAppInboundMessage: { findFirst: jest.fn(async () => null) },
       notification: { findFirst: jest.fn(async () => null) },
       platformSetting: { findUnique: jest.fn(async () => null) },
+      /* Neither of them runs a check-in, so no summary of theirs is still to come for the opening to go inside. */
+      ground: { ...db.ground, findFirst: jest.fn(async () => null) },
     });
     const theRecord = db.checkIn.findMany;
     /* The sweep's own read is the one session that just opened; every other read is the record's. */

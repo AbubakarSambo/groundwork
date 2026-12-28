@@ -106,7 +106,10 @@ export const COLLECTIONS_PROOF_KINDS: Record<ACollectionsType, readonly string[]
  * default; it applies only once she confirms it, and it is then kept in how we work as this line.
  */
 export const THE_COLLECTIONS_STALL_RULE_CARD = 'the-collections-stall-rule';
-export const theCollectionsStallRuleAsALine = (bill: string) => `A ${bill} is stalled when the date the client promised to pay by passes without payment.`;
+/** "an invoice", "a fee note": one of them, in the organisation's own word. */
+export const withItsArticle = (bill: string) => `${/^[aeio]/i.test(bill) ? 'an' : 'a'} ${bill}`;
+
+export const theCollectionsStallRuleAsALine = (bill: string) => `${withItsArticle(bill).replace(/^a/, 'A')} is stalled when the date the client promised to pay by passes without payment.`;
 export const theCollectionsStallRuleDeclined = 'Groundwork offered a stall rule for promised payments, and you said not now. Nothing is marked stalled for a missed promise.';
 export const THE_COLLECTIONS_STALL_RULE_NOTE = 'Until you set a stall rule, nothing is marked stalled when a promised date passes.';
 

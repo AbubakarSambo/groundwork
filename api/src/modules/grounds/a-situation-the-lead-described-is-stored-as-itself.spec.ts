@@ -1,4 +1,4 @@
-import { whatTheReadingSets } from '../entry/which-situation-this-is';
+import { theKindForThisSituation, whatTheReadingSets } from '../entry/which-situation-this-is';
 import { THE_SCENARIOS_IN_WORDS } from '../entry/which-situation-this-is';
 
 /*
@@ -12,6 +12,13 @@ describe('a situation the lead described is stored as its own scenario, with its
       expect(whatTheReadingSets({ scenario: scenario as any, confidence: 'high', kind: 'client delivery' })).toEqual({ scenario, confidence: 'high', kind: 'client delivery' });
     });
   }
+
+  /* Collecting what is owed has types of its own, so a kind that is none of them never stays with it, at any door. */
+  it('collecting what is owed keeps only the kind it has a board for', () => {
+    expect(whatTheReadingSets({ scenario: 'COLLECTIONS' as any, confidence: 'high', kind: "an office's open items" })).toEqual({ scenario: 'COLLECTIONS', confidence: 'high' });
+    expect(whatTheReadingSets({ scenario: 'COLLECTIONS' as any, confidence: 'high', kind: 'asset loans' })).toEqual({ scenario: 'COLLECTIONS', confidence: 'high', kind: 'asset loans' });
+    expect(theKindForThisSituation({ scenario: null, confidence: 'low', kind: "an office's open items" }, 'COLLECTIONS')).toBeNull();
+  });
 
   it('a new manager stays NEW_MANAGER, with the new starter board of its own and no kind', () => {
     expect(whatTheReadingSets({ scenario: 'NEW_MANAGER' as any, confidence: 'high', kind: 'client delivery' })).toEqual({ scenario: 'NEW_MANAGER', confidence: 'high' });

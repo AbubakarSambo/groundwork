@@ -225,3 +225,29 @@ describe('who comes on and who goes are both said, by name (day 7, retest 12)', 
     expect(said).not.toMatch(/\btheir\b|\bthem\b/);
   });
 });
+
+/* Busara demo, B8.1: the chief executive is an ordinary member, and the direction is theirs to set. One rule for the page and for Ask. */
+describe('who may set the direction: an admin, or whoever holds the chief executive duty', () => {
+  const create = jest.fn(async () => ({}));
+  const world = () => new DirectionService({
+    organization: { findUnique: jest.fn(async () => ({ release6DirectionOn: true })) },
+    organizationSuite: { findUnique: jest.fn(async () => ({ answers: { chiefExecutive: 'u-zawadi' } })) },
+    directionVersion: { findFirst: jest.fn(async () => null), findMany: jest.fn(async () => []), create },
+    organizationMembership: { findMany: jest.fn(async () => []), findFirst: jest.fn(async () => ({ role: 'MEMBER' })), findUnique: jest.fn(async () => ({ role: 'MEMBER' })) },
+    ground: { findMany: jest.fn(async () => []) },
+    person: { findMany: jest.fn(async () => []) },
+    user: { findUnique: jest.fn(async () => ({ firstName: 'Zawadi', lastName: 'Lomeri' })), findMany: jest.fn(async () => []) },
+  } as any);
+  const as = (userId: string, role = 'MEMBER') => ({ userId, organizationId: 'o-1', role });
+
+  it('the page offers it to the admin and the chief executive, and to nobody else', async () => {
+    for (const [r, may] of [[as('u-admin', 'ADMIN'), true], [as('u-zawadi'), true], [as('u-jabali'), false]] as const) {
+      expect((await world().read(r) as any).mayChange).toBe(may);
+    }
+  });
+
+  it('another member who asks for it directly is refused, and nothing is written', async () => {
+    await expect(world().setNew(as('u-jabali'), { now: { achieve: 'Win more.' }, whatChanged: {} } as any)).rejects.toThrow('Only an admin or the chief executive can set the company’s direction and say who must agree to it. Nothing has changed.');
+    expect(create).not.toHaveBeenCalled();
+  });
+});

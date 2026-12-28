@@ -66,18 +66,18 @@ describe('spending-steps-said-in-ask', () => {
 describe('the-lane-that-starts-something', () => {
   require('./the-lane-that-starts-something.case.spec');
 });
-describe('the-release-test-of-22-november-in-ask', () => {
-  require('./the-release-test-of-22-november-in-ask.case.spec');
+describe('the-plus-for-the-whole-organisation-goes-there', () => {
+  require('./the-plus-for-the-whole-organisation-goes-there.case.spec');
 });
-describe('time-off-in-any-words-is-asked-for-its-days', () => {
-  require('./time-off-in-any-words-is-asked-for-its-days.case.spec');
+describe('think-it-through', () => {
+  require('./think-it-through.case.spec');
 });
-describe('what-ask-does-is-written-from-the-guide', () => {
-  require('./what-ask-does-is-written-from-the-guide.case.spec');
+describe('what-a-target-was-for', () => {
+  require('./what-a-target-was-for.case.spec');
 });
-describe('what-they-said-about-a-subject', () => {
-  require('./what-they-said-about-a-subject.case.spec');
+describe('what-the-company-is-working-on', () => {
+  require('./what-the-company-is-working-on.case.spec');
 });
-describe('who-is-waiting-is-said-by-name-as-each-reader-reads-it', () => {
-  require('./who-is-waiting-is-said-by-name-as-each-reader-reads-it.case.spec');
+describe('who-has-not-checked-in-in-ask', () => {
+  require('./who-has-not-checked-in-in-ask.case.spec');
 });

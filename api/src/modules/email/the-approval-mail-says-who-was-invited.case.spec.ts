@@ -18,4 +18,14 @@ describe('the mail that says an admin approved a check-in', () => {
     expect(await theMail(0)).toContain('You can invite the people involved now, and their check-ins can begin.');
     expect(await theMail()).toContain('You can invite the people involved now, and their check-ins can begin.');
   });
+
+  it('says its lead confirms it next, where it was set up for somebody else to confirm', async () => {
+    const email = new EmailService({ get: () => undefined } as any, {} as any, {} as any);
+    const sent: any[] = [];
+    (email as any).sendEmail = jest.fn(async (m: any) => { sent.push(m); });
+    await email.sendGroundApproved('jabali@x.test', 'Jabali', 'Savings groups', 'http://x/grounds/1', 0, 'Rafiki');
+    const read = sent[0].html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
+    expect(read).toContain('has approved Savings groups. Rafiki confirms it next, and the people in it are invited then.');
+    expect(read).not.toContain('You can invite the people');
+  });
 });

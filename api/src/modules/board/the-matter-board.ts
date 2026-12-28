@@ -1,5 +1,5 @@
 import { F, aDay } from './the-collections-record';
-import { anAmount, money, aDayInWords, theDueDay, theOpenPromise, type ABillOnTheBoard } from './the-collections-board';
+import { anAmount, money, theSumSaid, aDayInWords, theDueDay, theOpenPromise, type ABillOnTheBoard } from './the-collections-board';
 import { DUE_ON_AN_EVENT, plainWords, asHappened } from './a-fee-note-due-on-an-event';
 
 /**
@@ -153,12 +153,11 @@ export function theFeesLine(m: AMatterOnRecord, input: Pick<TheMatterInput, 'bil
       /* Fees on a matter this reader follows up no bill for are not theirs to read: the cell says nothing, and nothing says why (no privacy notes on a screen). */
       : { says: '', mark: 'none' };
   }
-  const total = m.bills.reduce((a, r) => a + (anAmount(field(r, F.amount))?.value ?? 0), 0);
-  const currency = m.bills.map((r) => anAmount(field(r, F.amount))?.currency).find(Boolean) ?? 'KES';
+  const total = theSumSaid(m.bills.map((r) => anAmount(field(r, F.amount))));
   const each = m.bills.map((r) => oneFeeNote(r, bill, today, input.zone));
   const head = m.readsEveryBill
-    ? `${m.bills.length === 1 ? `There is one ${bill}` : `There are ${lower(m.bills.length)} ${bills}`} on this matter${total ? `, for ${money(total, currency)}${m.bills.length > 1 ? ' in all' : ''}` : ''}.`
-    : `You follow up ${m.bills.length === 1 ? `one ${bill}` : `${lower(m.bills.length)} ${bills}`} on this matter${total ? `, for ${money(total, currency)}${m.bills.length > 1 ? ' in all' : ''}` : ''}.`;
+    ? `${m.bills.length === 1 ? `There is one ${bill}` : `There are ${lower(m.bills.length)} ${bills}`} on this matter${total ? `, for ${total}${m.bills.length > 1 ? ' in all' : ''}` : ''}.`
+    : `You follow up ${m.bills.length === 1 ? `one ${bill}` : `${lower(m.bills.length)} ${bills}`} on this matter${total ? `, for ${total}${m.bills.length > 1 ? ' in all' : ''}` : ''}.`;
   const mark: 'proven' | 'said' | 'none' = each.every((e) => e.mark === 'proven') ? 'proven' : each.some((e) => e.mark === 'said') ? 'said' : 'none';
   /* Each fee note in a sentence of its own, so the line reads as plain sentences. */
   return { says: [head, ...each.map((e) => `${Cap(e.says)}.`)].join(' '), mark };

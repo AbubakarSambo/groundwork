@@ -72,6 +72,15 @@ describe('missed check-ins (decision 136)', () => {
     expect(found[0].stand.stage).toBe(A_FORMAL_PROCESS);
   });
 
+  it('a lead who answers alone is never told about herself as somebody who missed', async () => {
+    const rows = [answered(1), missed(2), missed(3), missed(4), missed(5)];
+    const prisma: any = {
+      groundParticipant: { findMany: jest.fn().mockResolvedValue([{ id: 'p-faraja', groundId: 'g1', userId: 'u-faraja', partyType: 'INITIATOR', managingOnly: false, nameGiven: null, user: { firstName: 'Faraja', lastName: 'X' }, checkIns: rows }]) },
+      leaveRequest: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    expect(await whoHasMissedCheckIns(prisma, ['g1'], NOW)).toEqual([]);
+  });
+
   it('the reason they gave in this run is kept for the lead', () => {
     expect(stand([answered(1), missed(2), missed(3, { missedReason: 'My mother was in hospital.' })]).reason).toBe('My mother was in hospital.');
   });

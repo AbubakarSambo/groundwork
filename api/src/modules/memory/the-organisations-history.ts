@@ -24,7 +24,14 @@ export const HISTORY_KEY_PREFIX = 'history:';
 
 export interface AnIncident { id: string; what: string; on: string | null; cost: string | null; kind: string; kinds: string; sameAs: string | null }
 export interface ARuleAgreed { id: string; rule: string; agreedOn: string | null; sameAs: string | null }
-export interface WhatTheHistoryHolds { incidents: AnIncident[]; rules: ARuleAgreed[]; lessons: string[] }
+/** A past project's own details, so it is found by any of them: from a past report somebody sent, or a project that closed here (a-closed-project-is-history.ts). */
+export interface AProjectInTheHistory { partner: string | null; country: string | null; topic: string | null; team: string[]; /** Each a full sentence. */ done: string[]; results: string | null }
+export interface WhatTheHistoryHolds {
+  incidents: AnIncident[]; rules: ARuleAgreed[]; lessons: string[];
+  project?: AProjectInTheHistory | null;
+  /** The lessons came from a project's own report, so only these people and an admin read them, whoever else reads the document. */
+  learnedFor?: string[];
+}
 
 export interface TheHistoryRead extends WhatTheHistoryHolds {
   name: string | null;
@@ -55,6 +62,7 @@ Say:
 - incidents: every event in it that cost something, went wrong, was late, was settled or was escalated. For each: what happened, in one plain sentence that says when, without the cost; the day it happened as YYYY-MM-DD; what it cost, with its currency, exactly as the document says, or nothing; and what kind of thing it was, as a short noun in the singular and in the plural ("petition" and "petitions"; "late payment by Halden Fertilizer" and "late payments by Halden Fertilizer").
 - rules: every rule or way of working that was agreed, in one plain sentence, with the day it was agreed.
 - lessons: every lesson the document draws, each in one plain sentence.
+- project: only when the document is about one project, study or piece of work done for or with somebody, such as its final report: partner (who it was for or with), country (where the work was; every country, joined with "and"), topic (what it was about, in two to five plain words, such as "savings groups"), team (the people who worked on it, by name), done (what was done, each in one plain, full sentence) and results (what it found or changed, in one or two plain sentences). Leave out what the document does not say, and never say how well a person worked.
 
 Only what the document says. Never add a cause, a cost, a date or a lesson that it does not give. Write in plain, full sentences, with people's names as the document gives them.
 
@@ -75,6 +83,10 @@ export const THE_PAST_SCHEMA = {
       },
       rules: { type: 'array', items: { type: 'object', properties: { rule: { type: 'string' }, agreed_on: { type: 'string' }, same_as: { type: 'string' } }, required: ['rule'] } },
       lessons: { type: 'array', items: { type: 'string' } },
+      project: {
+        type: 'object',
+        properties: { partner: { type: 'string' }, country: { type: 'string' }, topic: { type: 'string' }, team: { type: 'array', items: { type: 'string' } }, done: { type: 'array', items: { type: 'string' } }, results: { type: 'string' } },
+      },
     },
     required: ['name', 'summary'],
   },
@@ -88,6 +100,23 @@ export const MOST_CHARS_READ_AS_HISTORY = 60_000;
 const str = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
 const aDay = (v: unknown): string | null => { const s = str(v); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null; };
 const sentence = (s: string) => (s && !/[.!?]$/.test(s) ? `${s}.` : s);
+
+/** The lessons in a reading, each a full sentence. */
+export const theLessonsIn = (v: unknown): string[] => (Array.isArray(v) ? v : []).map((l) => sentence(str(l))).filter(Boolean);
+
+/** A project's details as the model read them, or null where the document is about none. */
+function theProjectIn(p: any): AProjectInTheHistory | null {
+  const some = (v: unknown) => (Array.isArray(v) ? v : []).map(str).filter(Boolean).slice(0, 20);
+  const out: AProjectInTheHistory = { partner: str(p?.partner) || null, country: str(p?.country) || null, topic: str(p?.topic).replace(/[.]+$/, '') || null, team: some(p?.team), done: some(p?.done).map(sentence), results: sentence(str(p?.results)) || null };
+  return out.partner || out.country || out.topic || out.results ? out : null;
+}
+
+/** The project a document is about, in full sentences: "It was a project for Savanna Trust in Uganda about savings groups. Amina Diallo worked on it." */
+export function theProjectSaid(p: AProjectInTheHistory | null | undefined): string {
+  if (!p) return '';
+  const what = [p.partner ? `for ${p.partner}` : '', p.country ? `in ${p.country}` : '', p.topic ? `about ${p.topic}` : ''].filter(Boolean).join(' ');
+  return [what ? `It was a project ${what}.` : '', p.team.length ? `${inAList(p.team)} worked on it.` : '', ...p.done, p.results ?? ''].filter(Boolean).join(' ');
+}
 
 /** What is already kept, for the model to say when a line is one of them. */
 export function whatIsAlreadyKept(docs: Pick<AHistoryDocument, 'history'>[]): string {
@@ -116,7 +145,8 @@ export function theReadingAsKept(read: any, docId: string, known: Pick<AHistoryD
       id: `${docId}#i${n + 1}`, what: sentence(str(i.what)), on: aDay(i.on), cost: str(i.cost) || null, kind: str(i.kind).toLowerCase(), kinds: (str(i.kinds) || `${str(i.kind)}s`).toLowerCase(), sameAs: sameAs(i.same_as),
     })),
     rules: list(read?.rules).filter((r) => str(r?.rule)).map((r, n) => ({ id: `${docId}#r${n + 1}`, rule: sentence(str(r.rule)), agreedOn: aDay(r.agreed_on), sameAs: sameAs(r.same_as) })),
-    lessons: list(read?.lessons).map((l) => sentence(str(l))).filter(Boolean),
+    lessons: theLessonsIn(read?.lessons),
+    ...(theProjectIn(read?.project) ? { project: theProjectIn(read.project) } : {}),
   };
 }
 
@@ -125,7 +155,7 @@ export function aHistoryKeyFor(fileName: string, words: string): string {
   return `${HISTORY_KEY_PREFIX}${createHash('sha256').update(`${fileName}\u0000${(words ?? '').trim()}`).digest('hex').slice(0, 24)}`;
 }
 
-export interface WhatWasKept { id: string; key: string; name: string; periodSaid: string | null }
+export interface WhatWasKept { id: string; key: string; name: string; periodSaid: string | null; project?: AProjectInTheHistory | null }
 
 /**
  * KEEP IT, AT ONCE. One reading by the model, then one row, read by who sent it, the leads and the admins. Keeping never waits for a yes or for
@@ -162,7 +192,7 @@ export async function keepAsHistory(
     periodFrom: read.period?.from ? new Date(`${read.period.from}T00:00:00Z`) : null,
     periodTo: read.period?.to ? new Date(`${read.period.to}T00:00:00Z`) : null,
     text: words || caption || null,
-    history: { incidents: read.incidents, rules: read.rules, lessons: read.lessons },
+    history: { incidents: read.incidents, rules: read.rules, lessons: read.lessons, ...(read.project ? { project: read.project } : {}) },
   };
   const kept = await db.upsert({
     where: { organizationId_key: { organizationId: input.organizationId, key } },
@@ -171,7 +201,7 @@ export async function keepAsHistory(
     update: { ...row, ...(input.userId && !(before as any)?.addedByUserId ? { addedByUserId: input.userId } : {}) },
     select: { id: true },
   });
-  return { id: kept?.id ?? docId, key, name: title, periodSaid: row.periodSaid };
+  return { id: kept?.id ?? docId, key, name: title, periodSaid: row.periodSaid, ...(read.project ? { project: read.project } : {}) };
 }
 
 /* --------------------------------------------------------------------------------------------------------------------------------------------
@@ -229,7 +259,7 @@ function sectionsOf(group: string, readers: ReaderKind[], sentBy: string[] | und
 
   /* Each document carries the period it describes, and each incident its kind and the one event it is, for the count made at the read. */
   const documents: AStatement[] = docs.map((d) => ({
-    text: [d.periodSaid ? `${d.title.charAt(0).toUpperCase()}${d.title.slice(1)} describes ${d.periodSaid}.` : `${d.title.charAt(0).toUpperCase()}${d.title.slice(1)} is kept.`, d.summary ?? ''].filter(Boolean).join(' '),
+    text: [d.periodSaid ? `${d.title.charAt(0).toUpperCase()}${d.title.slice(1)} describes ${d.periodSaid}.` : `${d.title.charAt(0).toUpperCase()}${d.title.slice(1)} is kept.`, d.summary ?? '', theProjectSaid(d.history?.project) === d.summary ? '' : theProjectSaid(d.history?.project)].filter(Boolean).join(' '),
     cites: [cite(d)], asOf: asOf(null, d),
     ...(dayOf(d.periodFrom) || dayOf(d.periodTo) ? { describes: { from: dayOf(d.periodFrom), to: dayOf(d.periodTo) } } : {}),
   }));
@@ -241,13 +271,16 @@ function sectionsOf(group: string, readers: ReaderKind[], sentBy: string[] | und
     const r = item as ARuleAgreed;
     return { text: `${r.rule} ${fromThe(from)}`, cites: from.map(cite), asOf: asOf(r.agreedOn, from[0]) };
   });
-  const lessons: AStatement[] = docs.flatMap((d) => (d.history?.lessons ?? []).map((l) => ({ text: `${l} ${fromThe([d])}`, cites: [cite(d)], asOf: asOf(null, d) })));
+  const lessonsOf = (from: AHistoryDocument[]): AStatement[] => from.flatMap((d) => (d.history?.lessons ?? []).map((l) => ({ text: `${l} ${fromThe([d])}`, cites: [cite(d)], asOf: asOf(null, d) })));
 
   const s = (key: string, title: string, statements: AStatement[]): ASection => ({ key: `${key}:${group}`, title, readers, ...(sentBy ? { sentBy } : {}), statements: statements.slice(0, MOST_HISTORY_LINES) });
+  const kept = (d: AHistoryDocument) => !!d.history?.learnedFor;
   return [
     s('happened', 'What happened before', happened),
     s('rules', 'Rules agreed', agreed),
-    s('lessons', 'Lessons', lessons),
+    s('lessons', 'Lessons', lessonsOf(docs.filter((d) => !kept(d)))),
+    /* What a project's own report taught, only to who could read that report. */
+    ...docs.filter(kept).map((d): ASection => ({ ...s(`lessons-${d.id}`, `What was learned in ${d.title}`, lessonsOf([d])), readers: ['admin', 'sent-it'], sentBy: d.history!.learnedFor })),
     s('documents', 'The documents the history was read from', documents),
   ].filter((x) => x.statements.length);
 }
@@ -327,17 +360,19 @@ export function howMuchHistoryThereIs(readable: ASection[], asOf: string): ASect
 const cap = (s: string) => (s ? `${s.charAt(0).toUpperCase()}${s.slice(1)}` : s);
 
 /** One kept document, as a sentence: "The note on the Bonny Spirit demurrage describes August and September 2025." */
-const itDescribes = (k: Pick<WhatWasKept, 'name' | 'periodSaid'>) => (k.periodSaid ? `${cap(k.name)} describes ${k.periodSaid}.` : '');
+const itDescribes = (k: Pick<WhatWasKept, 'name' | 'periodSaid' | 'project'>) => [k.periodSaid ? `${cap(k.name)} describes ${k.periodSaid}.` : '', itsProjectSaid(k)].filter(Boolean).join(' ');
+/** The details it is found by, said back so they can be corrected: who it was for, where and about what. */
+const itsProjectSaid = (k: Pick<WhatWasKept, 'project'>) => (k.project ? theProjectSaid({ ...k.project, team: [], done: [], results: null }) : '');
 
 /**
  * What the sender reads when what they sent is kept as history. Kept at once; the Desk is offered only to somebody who may add to it, and only
  * that waits for their yes.
  */
-export function KEPT_AS_HISTORY(kept: Pick<WhatWasKept, 'name' | 'periodSaid'>[], organisation: string, offerTheDesk: boolean): string {
+export function KEPT_AS_HISTORY(kept: Pick<WhatWasKept, 'name' | 'periodSaid' | 'project'>[], organisation: string, offerTheDesk: boolean): string {
   const one = kept.length === 1;
   const lines = [
     one
-      ? [`I have kept ${kept[0].name} with the history of ${organisation}.`, kept[0].periodSaid ? `It describes ${kept[0].periodSaid}.` : ''].filter(Boolean).join(' ')
+      ? [`I have kept ${kept[0].name} with the history of ${organisation}.`, kept[0].periodSaid ? `It describes ${kept[0].periodSaid}.` : '', itsProjectSaid(kept[0])].filter(Boolean).join(' ')
       : [`I have kept the ${aNumber(kept.length)} documents you sent with the history of ${organisation}.`, ...kept.map(itDescribes)].filter(Boolean).join(' '),
     `Only you, the leads and the admins can read ${one ? 'it' : 'them'}, and I will use ${one ? 'it' : 'them'} when you ask about the past.`,
   ];

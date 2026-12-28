@@ -1,4 +1,5 @@
 import { isASessionOfTheirs } from '../grounds/the-sessions-done';
+import { checksInOnlyWhenTheyChoose } from '../grounds/the-lead-checks-in-when-they-choose';
 /**
  * THE ROUND THAT IS OPEN IS THE ONE SOMEBODY HAS STARTED.
  *
@@ -135,7 +136,7 @@ export function theTeamsOpenRound(
   people: { id: string; partyType?: string | null; managingOnly?: boolean | null }[],
   now?: Date,
 ): number {
-  const choosesWhen = new Set((people ?? []).filter((p) => p.partyType === 'INITIATOR' || p.managingOnly === true).map((p) => p.id));
+  const choosesWhen = new Set((people ?? []).filter((p) => checksInOnlyWhenTheyChoose(p, people)).map((p) => p.id));
   const theTeams = (rows ?? []).filter((r) => !r.participantId || !choosesWhen.has(r.participantId));
   return whichRoundIsOpen(theTeams.length ? theTeams : rows ?? [], now);
 }

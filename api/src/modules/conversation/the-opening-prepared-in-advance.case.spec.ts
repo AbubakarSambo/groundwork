@@ -137,6 +137,20 @@ describe('Kevin\'s check-in', () => {
     expect(r.reply).toBe(withTheOpeningLine(`${KEVINS_LINE} ${THE_QUESTION}`));
   });
 
+  /* The 27 December Busara recording: Jabali's deal was won between two sessions, and the question came from a plan kept from before. */
+  it('a question written again is planned again from the record as it stands, and a draft that still holds keeps its plan', async () => {
+    const { service, row } = aCheckInOver('drop', 'Kevin');
+    row.sessionPlan = { mustEstablish: 'the plan written with the first draft' };
+    await service.prepareTheOpening(row.id);
+    expect(row.sessionPlan.mustEstablish).toBe('the plan written with the first draft');
+    expect(await service.prepareTheOpening(row.id)).toBeNull();
+    expect(row.sessionPlan.mustEstablish).toBe('the plan written with the first draft');
+    row.sessionPlan.preparedOpening.restsOn.facts = ['the deal as it stood before it was won'];
+    expect(await service.prepareTheOpening(row.id)).not.toBeNull();
+    expect(row.sessionPlan.mustEstablish).toBeUndefined();
+    expect(thePreparedOpeningIn(row.sessionPlan)?.question).toBe(THE_QUESTION);
+  });
+
   it('opened with no draft at all: the fact line and a question, never the line alone', async () => {
     const { service, anthropic, ci, userId } = aCheckInOver('drop', 'Kevin');
     const r: any = await service.open(ci.id, userId);
@@ -173,6 +187,17 @@ describe('the other readers', () => {
     const r: any = await service.open(ci.id, userId);
     expect(anthropic.respond).toHaveBeenCalledTimes(1);
     expect(r.reply).toBe(withTheOpeningLine('What moved on your deals since yesterday?'));
+  });
+
+  /* The Busara run, B2.3: a lead who answers alone is asked from what is open and what moved, as anybody else is. */
+  it('a lead who answers alone: her opener is prepared from her own record', async () => {
+    const { service, row, db } = aCheckInOver('drop', 'Grace');
+    const read = db.ground.findUnique;
+    db.ground.findUnique = jest.fn(async (q: any) => { const g = await read(q); return g?.participants ? { ...g, participants: g.participants.filter((p: any) => p.partyType === 'INITIATOR').map((p: any) => ({ ...p, managingOnly: false })) } : g; });
+    Object.assign(row, { status: 'NOT_STARTED', sessionNumber: row.sessionNumber + 1 });
+    const prepared = await service.prepareTheOpening(row.id);
+    expect(prepared!.line).toMatch(/^(?:Hi )?Grace\b/);
+    expect(prepared!.question).toBe(THE_QUESTION);
   });
 
   /*

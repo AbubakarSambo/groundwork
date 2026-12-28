@@ -28,7 +28,7 @@ export interface AnInvitation extends HowItGoes { name: string }
 
 /** What the setup's writers returned (GroundsService.create, updateTimeline, addParticipant, addTheirWhatsAppNumber, handTheCheckInTo). */
 export type ASetUpWrite =
-  | { kind: 'opened'; groundId: string; label: string; invited: AnInvitation[]; notInvited: string[]; numbersNotKept: string[]; waitingForAnAdmin?: string[]; forTheLead?: string; targetsKept?: number; targetsNotKept?: number; reminders?: AWrite }
+  | { kind: 'opened'; groundId: string; label: string; invited: AnInvitation[]; notInvited: string[]; numbersNotKept: string[]; waitingForAnAdmin?: string[]; /** It waits for an admin to accept it, as its own record says, whoever is in it. */ waits?: boolean; forTheLead?: string; targetsKept?: number; targetsNotKept?: number; reminders?: AWrite; /** What was written of the signed contract it is the project of (theContractIsOpened). */ contract?: string[] }
   | { kind: 'not opened'; label: string; why: string }
   | { kind: 'changed'; groundId: string; label: string; brief: boolean; cadence: TheRhythm | null; day?: AChange['day']; opensAt?: AChange['opensAt']; renamed?: string; workingDays?: AChange['workingDays']; startsOn?: string; nextOpens?: { at: Date; zone: string } | null }
   | { kind: 'added'; groundId: string; label: string; invited: AnInvitation[]; notInvited: string[]; numbersNotKept: string[]; waitingForAnAdmin?: string[] }
@@ -36,8 +36,9 @@ export type ASetUpWrite =
   /* People invited to the organisation, in no check-in, each with how their welcome went, as UsersService.inviteMany returned it. */
   | { kind: 'invited here'; invited: AnInvitation[]; notInvited: string[] }
   | { kind: 'started again'; groundId: string; label: string }
-  | { kind: 'confirmed'; groundId: string; label: string; whatsAppWaits?: boolean }
+  | { kind: 'confirmed'; groundId: string; label: string; whatsAppWaits?: boolean; nobodyInItYet?: boolean }
   | { kind: 'closed'; groundId: string; label: string }
+  | { kind: 'project closed'; groundId: string; label: string; ending: string; finished: string[] }
   | { kind: 'not changed'; label: string; why: string }
   | { kind: 'your number'; kept: boolean; why?: string };
 
@@ -81,7 +82,7 @@ export function theNextCheckInSaid(next: { at: Date; zone: string }): string {
 function itWasDone(w: AWrite): boolean {
   switch (w.kind) {
     case 'written': return !!String(w.wrote ?? '').trim();
-    case 'opened': case 'changed': case 'added': case 'handed over': case 'started again': case 'confirmed': case 'closed': return !!w.groundId;
+    case 'opened': case 'changed': case 'added': case 'handed over': case 'started again': case 'confirmed': case 'closed': case 'project closed': return !!w.groundId;
     case 'your number': return w.kept;
     case 'invited here': return w.invited.length > 0;
     default: return false;
@@ -102,9 +103,12 @@ function saidOf(w: AWrite): string[] {
       const lead = w.forTheLead?.split(/\s+/)[0];
       const out = [
         w.forTheLead ? `I have set up "${w.label}" for ${w.forTheLead} to run, and sent it to ${lead} to read and confirm. ${lead} can change it first. Nobody is invited until ${lead} confirms it${waiting.length ? `, and then ${saidAsAList(waiting)} will be invited` : ''}.`
-        : w.invited.length ? `I have opened "${w.label}". ${theInvitationsSaid(w.invited)}` : waiting.length ? `I have opened "${w.label}". It waits for an admin to accept it, and nobody is invited before then.` : `I have opened "${w.label}", but none of those people could be invited.`,
+        : w.invited.length ? `I have opened "${w.label}". ${theInvitationsSaid(w.invited)}` : waiting.length ? `I have opened "${w.label}". It waits for an admin to accept it, and nobody is invited before then.`
+        /* Nobody was to be invited, such as one she answers alone or a contract's project: it is open, and nothing went wrong. */
+        : !w.notInvited.length ? `I have opened "${w.label}".${w.waits ? ' It waits for an admin to accept it.' : ''}` : `I have opened "${w.label}", but none of those people could be invited.`,
         ...(waiting.length && !w.forTheLead ? [`${saidAsAList(waiting)} will be invited as soon as an admin accepts it.`] : []),
         ...w.notInvited,
+        ...(w.contract ?? []),
         ...(w.targetsKept ? [`The board now tracks ${w.targetsKept === 1 ? 'the target' : `the ${w.targetsKept} targets`} you gave.`] : []),
         ...(w.reminders ? saidOf(w.reminders) : []),
         ...(w.targetsNotKept ? [`${w.targetsNotKept === 1 ? 'One target' : `${w.targetsNotKept} targets`} you gave could not be put on the board, so add ${w.targetsNotKept === 1 ? 'it' : 'them'} on the check-in's board.`] : []),
@@ -158,9 +162,12 @@ function saidOf(w: AWrite): string[] {
       return theHandOversSaid([w], 'now');
     case 'started again':
       return [`I have started "${w.label}" again, as it was. The people in it will be asked at its next check-in.`];
+    case 'project closed':
+      return [`I have closed "${w.label}", and everybody in it is told by email. The outcome says "${w.ending}"${w.finished.length ? ` ${saidAsAList(w.finished).replace(/^./, (c) => c.toUpperCase())} ${w.finished.length === 1 ? 'is' : 'are'} marked as finished.` : ''} It goes into your history.`];
     case 'closed':
       return [`I have closed "${w.label}". Nobody in it had been invited, so nobody was told anything.`];
     case 'confirmed':
+      if (w.nobodyInItYet) return [`You have confirmed "${w.label}", so it has started.`];
       /* At night the WhatsApp invitations are held until seven, by the one reader of quiet hours, so the sentence says so (D-365M). */
       return [w.whatsAppWaits
         ? `You have confirmed "${w.label}", so it has started. The invitations by email go now, and any on WhatsApp go ${AT_SEVEN}.`

@@ -1,3 +1,4 @@
+import { itsPaymentIsTheirsToShow } from '../board/a-sales-aim-is-counted-from-the-deals';
 import { aDepositSaid } from '../board/a-deals-proof-is-about-that-deal';
 import type { ACriterion } from '../board/a-deals-four-criteria';
 import { STALLED_AFTER_WORKING_DAYS } from '../board/a-deal-that-has-stalled';
@@ -97,7 +98,7 @@ export function theOneThingTheRecordShowsNext(p: APersonsSalesWeek, w: TheSalesW
   const isYou = who.toLowerCase() === 'you';
   const whose = isYou ? 'your' : `${who}'s`;
   const quiet = (w.stalledDeals ?? []).filter((d) => d.ownerParticipantId === p.participantId);
-  const unpaid = (w.moves ?? []).filter((m) => m.ownerParticipantId === p.participantId && m.won && !m.paid);
+  const unpaid = (w.moves ?? []).filter((m) => m.ownerParticipantId === p.participantId && m.won && itsPaymentIsTheirsToShow(m));
   let second = '';
   if (quiet.length) {
     const since = quiet.map((d) => d.since).sort()[0];

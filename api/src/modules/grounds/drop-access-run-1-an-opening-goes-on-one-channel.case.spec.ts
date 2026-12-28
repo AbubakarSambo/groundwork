@@ -39,6 +39,12 @@ describe('Joseph\'s session 2 opening, 13 October', () => {
     expect(await theEmailOpeningShould(prisma, ci, new Date('2026-10-13T05:00:00.054Z'))).toBe('wait');
     expect(await theEmailOpeningShould(prisma, ci, new Date('2026-10-13T05:31:00Z'))).toBe('send');
   });
+  it('announced later than it opened, because it waited for a morning summary, the email still waits for its WhatsApp opening', async () => {
+    const { prisma, ci } = theRecord();
+    const announced = { ...ci, openedAnnouncedAt: new Date('2026-10-13T06:15:00Z') };
+    expect(await theEmailOpeningShould(prisma, announced, new Date('2026-10-13T06:15:00.054Z'))).toBe('wait');
+    expect(await theEmailOpeningShould(prisma, announced, new Date('2026-10-13T06:46:00Z'))).toBe('send');
+  });
   it('the WhatsApp opening was tried and did not go (no approved template): the email goes', async () => {
     const { prisma, ci } = theRecord({ sends: [{ kind: 'checkin-open', sentAt: null }] });
     expect(await theEmailOpeningShould(prisma, ci, new Date('2026-10-13T05:00:00.054Z'))).toBe('send');

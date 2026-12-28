@@ -283,7 +283,8 @@ import { liftsInReport, withholdLiftsIn } from './said-in-its-own-words';
 import { keepWhatTheFirstFound, whatADraftHolds, isAnEmptyReport } from './a-second-ask-keeps-what-the-first-found';
 import { rankOf, labelFromMean } from '../conversation/how-checkable-a-session-was';
 import { whatThisSessionHolds } from './what-this-session-holds';
-import { adminsThisOrg, adminsTheOrg, readsAsAnAdmin, runsOrSetItUp } from '../grounds/who-may-read-this-check-in';
+import { adminsThisOrg, adminsTheOrg, readsAsAnAdmin, readsByTheirDuty, runsOrSetItUp } from '../grounds/who-may-read-this-check-in';
+import { readsTheOrganisationByDuty } from '../suites/who-holds-each-duty';
 import { ONLY_THE_LEAD_RELEASES } from './only-the-lead-releases';
 import { whoSharedItBecauseTheLeadLeft, fullNameOf, sharedByAnAdminFrom, type SharedBecauseLeadLeft } from './who-shared-it-because-the-lead-left';
 import { theReaderIsYouOnTheirOwnLines } from './the-reader-is-you-on-their-own-lines';
@@ -1493,7 +1494,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
     const neverJoined = await whoHasNotJoinedYet(this.prisma, parties as any[]).catch(() => new Set<string>());
     const onTheGround = (parties as any[]).filter((p) => !neverJoined.has(p.id) || contributorIds.has(p.id));
     /* Only somebody a check-in waits on can be absent from it: the lead checks in when they choose, so nothing about them is handed to the model as absent (Msingi round 7, R7-12; group H). */
-    const absent = onTheGround.filter((p) => !contributorIds.has(p.id) && !p.leftAt && owesThisSession(p));
+    const absent = onTheGround.filter((p) => !contributorIds.has(p.id) && !p.leftAt && owesThisSession(p, parties as any[]));
     const header = absent.length
       ? `NOTE: ${absent.length} invited part${absent.length === 1 ? 'y' : 'ies'} did not contribute a record: ${absent
           .map((p) => labelById.get(p.id))
@@ -1520,7 +1521,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
     const turnCounts = participantsWithTurns.filter((p) => onTheGround.some((o: any) => o.id === p.id)).map((p) => {
       const personTurns = p.checkIns.flatMap((c) => c.turns).filter((t) => t.role === 'PERSON');
       const charCount = personTurns.reduce((sum, t) => sum + (t.content?.length ?? 0), 0);
-      return { label: labelById.get(p.id) ?? p.partyType, turns: personTurns.length, charCount, owes: owesThisSession(p as any) };
+      return { label: labelById.get(p.id) ?? p.partyType, turns: personTurns.length, charCount, owes: owesThisSession(p as any, parties as any[]) };
     });
     // DETERMINISTIC ROSTER: the corpus below only contains text from parties
     // who produced record entries. Without an explicit roster, the model has
@@ -1548,7 +1549,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
         leads: p.partyType === PartyType.INITIATOR,
         recordEntries: recordEntryCountByParty.get(p.id) ?? 0,
         charsSaid: saidByLabel.get(label) ?? 0,
-        checksInWhenTheyChoose: checksInOnlyWhenTheyChoose(p as any),
+        checksInWhenTheyChoose: checksInOnlyWhenTheyChoose(p as any, parties as any[]),
       });
     });
     /*
@@ -2649,7 +2650,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
     /* THE LEAD IS READ WHEN THEY HAVE SAID SOMETHING (group H, 6 December 2026). The lead checks in when they choose, so a lead with no
        words of their own is not handed to the writers as a person with nothing said: Fatuma read "You did not add a check-in during
        check-in 1 or check-in 2 to confirm the KES 286,950". The same rule the roster and the absent list read (owesThisSession). */
-    const isReadAsAPerson = (p: any): boolean => owesThisSession(p) || records.some((r) => r.participant.id === p.id);
+    const isReadAsAPerson = (p: any): boolean => owesThisSession(p, parties as any[]) || records.some((r) => r.participant.id === p.id);
     const theFacts = parties
       .filter((p: any) => !p.managingOnly && !p.leftAt && isReadAsAPerson(p))
       .map((p: any) => factsAbout({
@@ -3400,6 +3401,13 @@ Close the report by framing - neutrally, without recommending one - the choice n
     return readsAsAnAdmin({ ...user, userId: requestingUserId }, { ...ground, ...approval });
   }
 
+  /** The chief executive or finance, reading by their duty a check-in they are not in (readsByTheirDuty): what is shared, in Groundwork's own words. */
+  private async readsItByDuty(requestingUserId: string, requestingUserOrgId: string | undefined, groundId: string): Promise<boolean> {
+    if (!(await readsTheOrganisationByDuty(this.prisma, requestingUserId, requestingUserOrgId))) return false;
+    const row = await Promise.resolve((this.prisma.ground as any).findUnique?.({ where: { id: groundId }, select: { organizationId: true, mode: true, scenario: true, status: true, initiatorId: true } })).catch(() => null);
+    return !!row && readsByTheirDuty({ userId: requestingUserId, organizationId: requestingUserOrgId, readsByDuty: true }, row);
+  }
+
   /** Where things stand against what success was said to be, through the same last read. */
   async whereAgainstSuccess(groundId: string, requestingUserId: string, requestingUserOrgId?: string) {
     await this.refuseSomeoneNotYetLetIn(requestingUserId, groundId);
@@ -3564,7 +3572,8 @@ Close the report by framing - neutrally, without recommending one - the choice n
      * ones. `get()` has always thrown NotFound for both cases for exactly this reason, and the
      * privacy suite pins it. I wrote this one as Forbidden.
      */
-    if (!me && !isInitiator && !isOrgAdmin) throw new NotFoundException('That report could not be found, so go back to the check-in and open it from there.');
+    const byDuty = !isInitiator && !me && (await this.readsItByDuty(requestingUserId, requestingUserOrgId, groundId));
+    if (!me && !isInitiator && !isOrgAdmin && !byDuty) throw new NotFoundException('That report could not be found, so go back to the check-in and open it from there.');
     const viewerIsLead = isInitiator || isOrgAdmin;
     /* DECISION 60 POINT 4, 30 September 2026: narrower than viewerIsLead (which counts every admin
        of the organisation) - colleagues' exact words in an evaluation check-in (decision 4's
@@ -3576,6 +3585,8 @@ Close the report by framing - neutrally, without recommending one - the choice n
     const readsInOurWords = !readsTheirExactWords(ground as any, requestingUserId);
     /* THIS SESSION'S picture, released on its own (decision 76, item 4): not the report's first release. */
     const released = isThisSessionReleased(ground.report as any, sessionNumber);
+    /* Whoever reads by their duty has nothing of their own in it, so until it is shared there is only that to say. */
+    if (byDuty && !viewerIsLead && !released) return { sessionNumber, withheldUntilYouAnswer: true, saying: thisSessionIsNotSharedYet(sessionNumber) } as any;
 
     /*
      * NOT UNTIL YOU HAVE ANSWERED, AS ON THE MAIN REPORT. Screens request 51, 28 September 2026: this
@@ -3608,7 +3619,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
       : null;
     /* Each picture's facts filled for this reader, as the check-in stood the day it was taken: the mail that says the report is ready and
        Ask's one finding read it here, as the report page does. */
-    const theReadersCut = this.theReaderOfTheAccount(ground as any, requestingUserId, isOrgAdmin);
+    const theReadersCut = this.theReaderOfTheAccount(ground as any, requestingUserId, byDuty);
     snapshot = await thePictureFilledFor(this.prisma, groundId, snapshot, theReadersCut, snapshot?.takenAt, ground.participants as any[]);
     previousSnapshot = await thePictureFilledFor(this.prisma, groundId, previousSnapshot, theReadersCut, previousSnapshot?.takenAt, ground.participants as any[]);
     /* A session before the one the report holds now is read as the record stood when it closed: its picture, its waits, what is still open and its risks (D-20-R32-03). */
@@ -3635,7 +3646,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
         : ground.report;
       if (snapshot) snapshot = { ...snapshot, sharedPicture: '', agreements: [], divergences: [], centralQuestion: '' };
     }
-    if (!!me && !viewerIsLead && previousSnapshot && !isThisSessionReleased(ground.report as any, sessionNumber - 1)) previousSnapshot = null;
+    if (!viewerIsLead && previousSnapshot && !isThisSessionReleased(ground.report as any, sessionNumber - 1)) previousSnapshot = null;
 
     const labels = labelsForParties(ground.participants as any);
     /*
@@ -3852,7 +3863,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
       othersWordsAreNotYetOpen: !(released || viewerIsLead),
       agreements: (snapshot?.agreements ?? ground.report?.agreements ?? []) as unknown[],
       /* What is still open is the account's, cut for this reader and said by the one renderer, with the names they may read (the 21 December demo run, E). */
-      stillOpenSaid: pictureWithheld ? [] : (await theAccountAndItsFiller(this.prisma, groundId, new Date(), closedAsOf ? new Date(closedAsOf.at) : null).catch(() => null))?.stillOpen({ participantId: me?.id ?? null, runsIt: viewerIsLead, outside: !me && !viewerIsLead }) ?? [],
+      stillOpenSaid: pictureWithheld ? [] : (await theAccountAndItsFiller(this.prisma, groundId, new Date(), closedAsOf ? new Date(closedAsOf.at) : null).catch(() => null))?.stillOpen({ participantId: me?.id ?? null, runsIt: viewerIsLead, outside: !me && !viewerIsLead, byDuty }) ?? [],
       /* The marks the build stored, only for the live report: a closed round's lines were kept as they were. */
       marksOnItsLines: snapshot ? null : ((ground.report as any)?.engagement?.marksOnItsLines ?? null),
       /*
@@ -4462,7 +4473,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
               select: { sessionNumber: true, divergences: true },
             }) ?? Promise.resolve([] as any[])).catch(() => [] as any[])) as any[])
               .filter((r: any) => typeof r?.sessionNumber !== 'number' || r.sessionNumber <= sessionNumber)
-              .filter((r: any) => viewerIsLead || !me || typeof r?.sessionNumber !== 'number' || isThisSessionReleased(ground.report as any, r.sessionNumber));
+              .filter((r: any) => viewerIsLead || typeof r?.sessionNumber !== 'number' || isThisSessionReleased(ground.report as any, r.sessionNumber));
             /* A kept round holds what was said, not who had answered when it was taken, so the
                count is left out of the comparison rather than guessed at. */
             const rounds = (kept as any[]).map((r: any) => ({
@@ -4665,12 +4676,13 @@ Close the report by framing - neutrally, without recommending one - the choice n
 
     const isInitiator = ground.initiatorId === requestingUserId;
     const isParty = ground.participants.some((p) => p.userId === requestingUserId);
-    /* Somebody who reads only what is released reads only the rounds that have been (decision 76, item 4). */
-    const onlyReleased = isParty && !isInitiator;
     const isOrgAdmin = !isInitiator && !isParty && (await this.isAnAdminOf(requestingUserId, requestingUserOrgId, ground, groundId));
+    /* Somebody who reads only what is released reads only the rounds that have been (decision 76, item 4). */
+    const onlyReleased = !isInitiator && !isOrgAdmin;
+    const byDuty = !isInitiator && !isParty && (await this.readsItByDuty(requestingUserId, requestingUserOrgId, groundId));
     /* NotFound, not Forbidden, for the reason in `sessionReport` above: a 403 confirms the
        check-in exists. This endpoint has had the leak since it was written. GW-PRI-04. */
-    if (!isParty && !isInitiator && !isOrgAdmin) throw new NotFoundException('That report could not be found, so go back to the check-in and open it from there.');
+    if (!isParty && !isInitiator && !isOrgAdmin && !byDuty) throw new NotFoundException('That report could not be found, so go back to the check-in and open it from there.');
 
     /* Nothing has been revealed yet, so there is nothing anybody may read. */
     if (!ground.report?.releasedAt) return { rounds: [] };
@@ -4719,7 +4731,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
     const theTeamsRound = await theRoundOn(this.prisma, groundId).catch(() => null);
     const closedOnOf = (n: number): Date | null => (theTeamsRound ? whatEachSessionSays(n, (theTeamsRound.rows ?? []) as any[], theTeamsRound.clock.currentSession).closedOn ?? null : null);
     /* Each round's picture, its facts filled as the check-in's account stood the day the round was taken (one-source plan, step 4, part 6). */
-    const theReadersCut = this.theReaderOfTheAccount(ground as any, requestingUserId, isOrgAdmin);
+    const theReadersCut = this.theReaderOfTheAccount(ground as any, requestingUserId, byDuty);
     const filled = await Promise.all(roundsOfTheRecord.map((round: any) => thePictureFilledFor(this.prisma, groundId, round, theReadersCut, round.takenAt, (ground as any).participants ?? [])));
     const cleaned = filled.map((round: any) => ({
       ...round,
@@ -6147,6 +6159,8 @@ happened, and what is in the way.`;
         else {
           /* The finding itself, as this reader is served the report (spec section 7). Where it cannot be read, the notice goes as it always did. */
           const insight = await this.theInsightFor(ground, p, sessionNumber).catch(() => null);
+          /* One with nothing open asks nothing of them, and one they alone answered and read on WhatsApp is the same thing told twice: both stay on the page (the burden test). */
+          if ((insight && !insight.hasAFinding) || (asked.length === 1 && await this.theyReadItOnWhatsApp(groundId, sessionNumber, p.id))) continue;
           const subject = (insight?.subjectForTheLead) ?? await this.theReportReadySubject(ground, p).catch(() => undefined);
           /* WHERE THERE IS A FINDING, "I CAN HELP YOU DO THAT" (request 198): a way into Ask about this check-in, for the lead, and for a participant only where the report served to them names one. */
           /* Only for somebody who signs in with a password: a person who comes in on an invite link is taken only to the report (the invite page honours no other path). */
@@ -6164,6 +6178,12 @@ happened, and what is in the way.`;
     }
     if (owed.length) this.logger.log(`Told ${owed.length - failed} of ${owed.length} the round ${sessionNumber} report is ready on ${groundId}.`);
     return { attempted: owed.length, failed };
+  }
+
+  /** Whether this person's report of this session went to their phone. */
+  private async theyReadItOnWhatsApp(groundId: string, sessionNumber: number, participantId: string): Promise<boolean> {
+    const theirs = await Promise.resolve(this.prisma.checkIn?.findFirst?.({ where: { groundId, sessionNumber, participantId }, select: { id: true } })).catch(() => null);
+    return !!theirs && !!(await Promise.resolve(this.prisma.whatsAppSend?.findFirst?.({ where: { checkInId: theirs.id, kind: { in: ['report', 'report:template'] }, sentAt: { not: null } }, select: { id: true } })).catch(() => null));
   }
 
   private async refuseUnlessTheLeadSends(groundId: string, userId: string, organizationId: string): Promise<void> {
@@ -7881,10 +7901,10 @@ happened, and what is in the way.`;
     const isParty = ((ground.participants ?? []) as any[]).some((p) => p.userId === requestingUserId);
     /* What moved in a session not released yet is that session's picture, so somebody who reads only
        what is released is not told it (decision 76, item 4). */
-    if (isParty && ground.initiatorId !== requestingUserId
-      && !isThisSessionReleased(ground.report, await theSessionTheReportHolds(this.prisma, groundId))) return served;
     const isAdmin = ground.initiatorId !== requestingUserId && !isParty
       && (await this.isAnAdminOf(requestingUserId, requestingUserOrgId, ground, groundId).catch(() => false));
+    if (!isAdmin && ground.initiatorId !== requestingUserId
+      && !isThisSessionReleased(ground.report, await theSessionTheReportHolds(this.prisma, groundId))) return served;
     const today = await whatTodayReads(this.prisma as any, groundId, { userId: requestingUserId, isAdmin }).catch(() => ({}));
     return Object.keys(today).length ? { ...(served as any), ...today } : served;
   }
@@ -8134,11 +8154,11 @@ happened, and what is in the way.`;
     }).filter((u) => u.name);
   }
 
-  /** Who reads the check-in's account here: its lead or whoever runs it whole, an admin outside it the round and who answered, anybody else their cut. */
-  private theReaderOfTheAccount(ground: { initiatorId?: string | null; createdByUserId?: string | null; participants?: any[] }, userId: string, isOrgAdmin: boolean): AnAccountsReader {
+  /** Who reads the check-in's account here: its lead or whoever runs it whole, an admin outside it the round and who answered, anybody else, and whoever reads by their duty, their cut. */
+  private theReaderOfTheAccount(ground: { initiatorId?: string | null; createdByUserId?: string | null; participants?: any[] }, userId: string, byDuty: boolean): AnAccountsReader {
     const me = (ground.participants ?? []).find((p: any) => p.userId === userId) ?? null;
     const runsIt = ground.initiatorId === userId || theyRunThisCheckIn(userId, ground as any);
-    return { participantId: me?.id ?? null, runsIt, outside: !runsIt && !me && isOrgAdmin };
+    return { participantId: me?.id ?? null, runsIt, outside: !runsIt && !me, byDuty };
   }
 
   private async getAsBuilt(groundId: string, requestingUserId: string, requestingUserOrgId?: string) {
@@ -8162,7 +8182,8 @@ happened, and what is in the way.`;
          organisation with no part in it is no more "mine" than a stranger; an admin is, as on every other read, only where an admin may read it. */
       const mine = ground.participants.some(
         (p) => p.userId === requestingUserId,
-      ) || ground.initiatorId === requestingUserId || (await this.isAnAdminOf(requestingUserId, requestingUserOrgId, ground, groundId).catch(() => false));
+      ) || ground.initiatorId === requestingUserId || (await this.isAnAdminOf(requestingUserId, requestingUserOrgId, ground, groundId).catch(() => false))
+        || (await this.readsItByDuty(requestingUserId, requestingUserOrgId, groundId));
       if (!mine) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
       const checkIns = await this.prisma.checkIn.findMany({
         where: { groundId },
@@ -8190,13 +8211,14 @@ happened, and what is in the way.`;
     // Org admins can read reports for grounds in their own org (read-only, same view as initiator).
     const isOrgAdmin = !isInitiator && !participant && (await this.isAnAdminOf(requestingUserId, requestingUserOrgId, ground, groundId));
     /* NotFound, not Forbidden: a 403 tells a stranger, or an admin without access to a review, that the check-in is real (GW-PRI-04). */
-    if (!participant && !isInitiator && !isOrgAdmin) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
+    const byDuty = !isInitiator && !participant && (await this.readsItByDuty(requestingUserId, requestingUserOrgId, groundId));
+    if (!participant && !isInitiator && !isOrgAdmin && !byDuty) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     /* Decision 58: narrower than isInitiator || isOrgAdmin - a pattern (the lead's probe list
        included) goes only to the lead or the admin who set this check-in up for them, never to
        every admin of the organisation. See patterns/who-reads-a-pattern, runsItForAPattern. */
     const patternRunsIt = runsItForAPattern(ground as any, requestingUserId);
     /* The shared picture's facts, filled from the check-in's account as this reader's cut holds it (one-source plan, step 4, part 6). */
-    const theReadersCut = this.theReaderOfTheAccount(ground, requestingUserId, isOrgAdmin);
+    const theReadersCut = this.theReaderOfTheAccount(ground, requestingUserId, byDuty);
     (ground as any).report = await thePictureFilledFor(this.prisma, groundId, ground.report, theReadersCut, null, ground.participants as any[]);
 
     /*
@@ -8218,7 +8240,7 @@ happened, and what is in the way.`;
      * nothing is released yet, that the picture is not shared yet, with their own things. Whoever runs
      * the check-in and an admin read as before.
      */
-    const readsOnlyWhatIsReleased = !!participant && !isInitiator && !isOrgAdmin;
+    const readsOnlyWhatIsReleased = !isInitiator && !isOrgAdmin;
     const heldSession = readsOnlyWhatIsReleased ? await theSessionTheReportHolds(this.prisma, groundId) : 0;
     let readingAnEarlierSession: { sessionNumber: number; saying: string } | null = null;
     if (readsOnlyWhatIsReleased && !isThisSessionReleased(ground.report as any, heldSession)) {

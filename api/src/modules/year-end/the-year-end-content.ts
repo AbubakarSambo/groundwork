@@ -90,6 +90,8 @@ export interface YearEndContent {
   year: number;
   principalName: string;
   principalFirstName: string;
+  /** The organisation's name, where this is its whole year, made for whoever holds the chief executive duty (the-organisations-year.ts). */
+  wholeOrganisation?: string;
   builtAt: string;
   sections: Section[];
   register: RegisterLine[];
@@ -116,6 +118,7 @@ export interface YearEndContent {
 export interface TheRecordForTheYear {
   year: number;
   principalName: string;
+  wholeOrganisation?: string;
   now: Date;
   register: TheRegister;
   reports: { id: string; label: string; opening: string; at: Date }[];
@@ -356,6 +359,7 @@ export function buildTheContent(record: TheRecordForTheYear, edits: AnEdit[] = [
     year: record.year,
     principalName: record.principalName,
     principalFirstName: first,
+    ...(record.wholeOrganisation ? { wholeOrganisation: record.wholeOrganisation } : {}),
     builtAt: record.now.toISOString(),
     sections,
     register: record.register.rows.map((r) => registerLine(r, first)),

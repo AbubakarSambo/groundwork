@@ -418,7 +418,9 @@ function TheHeadlineAndEachTarget({ b, withoutTargets = false, withBar = false, 
                 <b>{whatATargetCounts(o.name)}</b>
                 {/* A limit not to go over reads as a sentence, in the set-up's own word for a limit ("at most", aTargetSaid), never as
                     progress and never as a symbol (D-247W). */}
-                <span className="pb-sub">{howATargetStands(o)}</span>
+                <span className="pb-sub">{[howATargetStands(o), o.dueSays].filter(Boolean).join(' ')}</span>
+                {/* What the count was last read from; the goal above says its own. */}
+                {o !== inTheGoal && o.countCameFrom && <span className="pb-sub">{o.countCameFrom}</span>}
                 {/* What people said of the things it counts, with its proof, and who holds which (U5, U6), in the server's own sentences. */}
                 {theLinesBesideATarget(o).map((line: string) => <span className="pb-sub" key={line}>{line}</span>)}
                 {/* A founder's money, runway and counts are their own words: each count against its target is one ringed bar, never filled by a word. */}

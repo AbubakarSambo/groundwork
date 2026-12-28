@@ -131,6 +131,8 @@ export interface InviteBouncedEvent {
 }
 
 export interface CheckInCompletedEvent {
+  /** They were already told in the conversation that finished it (what they said in another check-in was its answer), so the phone does not thank them for it again. */
+  told?: boolean;
   checkInId: string;
   groundId: string;
   participantId: string;

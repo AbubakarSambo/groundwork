@@ -9,6 +9,7 @@ import { CheckInStatus } from '@prisma/client';
 import { A_GROUND_NO_MESSAGE_IS_ABOUT } from '../grounds/a-ground-that-has-ended';
 import { isAWorkingDay } from '../grounds/which-days-this-team-works';
 import { theNamesOfReadersCheckIns } from '../grounds/the-names-of-a-readers-check-ins';
+import { NOT_LEFT_TO_THEIR_CHOICE } from '../grounds/the-lead-checks-in-when-they-choose';
 import { worthNudging, whatToSendThem } from './who-is-worth-nudging';
 import { nameToCall } from '../engagement/a-name-to-call-them';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
@@ -160,7 +161,7 @@ export class RemindService {
     }));
     /* Somebody on approved leave today is not chased (week 23). */
     const awayToday = await whoOnACheckInIsAway(this.prisma as any, ground.id);
-    const incomplete = worthNudging(considered).filter((p: any) => !awayToday.has(p.id));
+    const incomplete = worthNudging(considered, allParticipants as any[]).filter((p: any) => !awayToday.has(p.id));
 
     let count = 0;
     let reinvited = 0;
@@ -269,7 +270,7 @@ export class RemindService {
       /* Never about a check-in that stalled, ended, is held or is waiting to be let in. */
       /* Decision 133: never a lead's own check-in, which is optional (CheckIn.optional): the lead gets
          no participant reminders, only the daily nudge. */
-      where: { status: CheckInStatus.NOT_STARTED, optional: false, ground: { status: { notIn: A_GROUND_NO_MESSAGE_IS_ABOUT }, ...inThisRunsOrganisation() } },
+      where: { status: CheckInStatus.NOT_STARTED, optional: false, ...NOT_LEFT_TO_THEIR_CHOICE, ground: { status: { notIn: A_GROUND_NO_MESSAGE_IS_ABOUT }, ...inThisRunsOrganisation() } },
       select: {
         id: true,
         createdAt: true,

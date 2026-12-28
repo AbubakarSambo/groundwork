@@ -2,7 +2,7 @@ import { whatWasAttachedSaid } from './what-was-attached-to-a-spend-request';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { thisSuiteIsOff } from './a-suite-that-is-off-says-what-to-do';
 import { PrismaService } from '../prisma/prisma.service';
-import { readDuties } from './who-holds-each-duty';
+import { readDuties, readsTheOrganisationByDuty } from './who-holds-each-duty';
 import { recordIt, saidAsADate } from './a-request-is-recorded';
 import { spendInWords } from './a-request-in-words';
 import { theirRosterEntries } from './a-roster-entry-and-its-sign-in';
@@ -182,14 +182,14 @@ export class SpendingForFinanceService {
   }
 
   /**
-   * THE MONTH'S TOTALS, for whoever looks after finance and an admin, and nobody else (the same refusal as the rest of this
-   * file). Added up from the requests themselves: every request asked for in the month (the first of the month to the last, as
+   * THE MONTH'S TOTALS, for whoever looks after finance, the chief executive by their duty (Hafsah's brief, December 2026) and an
+   * admin, and nobody else. Added up from the requests themselves: every request asked for in the month (the first of the month to the last, as
    * the budgets count it), by its team and by its category, with what was approved, what was paid and what still waits. The
    * team is the one on the request, or else the person's department. Money is in the organisation's currency, and says so.
    * Nothing here is about a person: no name, and no request is listed.
    */
   async totals(reader: Reader, monthGiven?: unknown, today = theQuietHoursNow()): Promise<TheMonthsTotals> {
-    const { currency, role } = await this.mayAct(reader);
+    const { currency, role } = await this.mayAct(reader, true);
     const month = monthGiven == null || monthGiven === '' ? today.toISOString().slice(0, 7) : String(monthGiven);
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BadRequestException(FINANCE_REFUSED.badMonth);
     const [y, m] = month.split('-').map(Number);
@@ -312,7 +312,8 @@ export class SpendingForFinanceService {
 
   // ---------------------------------------------------------------------------------------------
 
-  private async mayAct(reader: Reader): Promise<{ currency: string | null; role: string | null }> {
+  /** `toRead`: the month's totals, which the chief executive reads by their duty too. They act on no request and open none here. */
+  private async mayAct(reader: Reader, toRead = false): Promise<{ currency: string | null; role: string | null }> {
     const suite = await this.prisma.organizationSuite.findUnique({
       where: { organizationId_suite: { organizationId: reader.organizationId, suite: 'spend' } },
       select: { isOn: true, answers: true },
@@ -324,7 +325,7 @@ export class SpendingForFinanceService {
     });
     const role = m?.role ?? null;
     if (!role || role === 'GUEST') throw new ForbiddenException(FINANCE_REFUSED.onlyFinance);
-    if (role !== 'ADMIN' && !(await SpendingForFinanceService.holdsFinance(this.prisma, reader.organizationId, reader.userId))) throw new ForbiddenException(FINANCE_REFUSED.onlyFinance);
+    if (role !== 'ADMIN' && !(await SpendingForFinanceService.holdsFinance(this.prisma, reader.organizationId, reader.userId)) && !(toRead && await readsTheOrganisationByDuty(this.prisma, reader.userId, reader.organizationId))) throw new ForbiddenException(FINANCE_REFUSED.onlyFinance);
     const a = (suite.answers ?? {}) as Record<string, unknown>;
     return { currency: typeof a.currency === 'string' ? a.currency : null, role };
   }

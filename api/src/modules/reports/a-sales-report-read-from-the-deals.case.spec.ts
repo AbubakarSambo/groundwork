@@ -90,6 +90,10 @@ describe('One thing to think about: a question about one of your own deals that 
     expect(oneThingToThinkAbout([GREENFIELD], STAGES, lines, new Date('2026-10-18T20:59:59Z'))).toBe('You said Greenfield Supermarket paid, but nothing written shows the payment yet. What would help you get the receipt or the payment message this week?');
   });
 
+  it('a sale whose signed contract is a project is not asked about: its invoices follow its payments', () => {
+    expect(oneThingToThinkAbout([{ ...GREENFIELD, paidOnItsProject: true }], STAGES, [], MERCY_15)).toBeNull();
+  });
+
   it('a payment record by then means it is not stuck', () => {
     const paid = { ...GREENFIELD, paid: true, paidOn: new Date('2026-10-15T10:00:00Z') };
     expect(oneThingToThinkAbout([paid], STAGES, [], MERCY_15)).toBeNull();

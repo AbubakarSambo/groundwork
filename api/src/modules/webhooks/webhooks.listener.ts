@@ -2,6 +2,7 @@ import { theirOwnSessionNumber } from '../grounds/the-session-a-person-is-on';
 import { formsOfTheSameNumber } from '../whatsapp/a-number-whatsapp-can-reach';
 import { theNumberOnRecord } from '../whatsapp/one-number-for-a-person';
 import { theyAnswerByEmail } from '../whatsapp/connect-whatsapp';
+import { anotherOpeningWentToday } from '../grounds/one-conversation-a-week';
 import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { ConfigService } from '@nestjs/config';
@@ -179,6 +180,8 @@ export class WebhooksListener {
      * approval email is that session's opening, on email: where it was sent after this check-in was made, the first session is not told again.
      */
     if ((await theirOwnSessionNumber(this.prisma, e)) === 1 && await this.theApprovalEmailOpenedIt(e.checkInId, participant)) return;
+    /* One opening a day: this one is asked in the conversation of the check-in already opened to them today, or goes another day (grounds/one-conversation-a-week.ts). */
+    if (await anotherOpeningWentToday(this.prisma, { email: participant.user?.email ?? participant.email, phone, checkInId: e.checkInId })) return;
     const today = theCheckInIsOpen({ firstName: participant.user?.firstName, label: ground.label }, ground.simplerWords);
     /*
      * THE ONE THING THAT MATTERS TO THEM TODAY IS THE MESSAGE (part 3; conversation/the-one-thing-today), for everybody since batch 1. It

@@ -43,7 +43,7 @@ import { everyQuoteFromTheRecord } from '../reports/a-quote-is-what-they-said';
 import { thePersonJudgementsAreOn, NOT_SHOWN_IN_THIS_ORGANISATION } from '../organisation/person-judgements';
 import type { ReadLevel } from '../grounds/who-may-read-this-check-in';
 import { isASalesKind } from '../board/the-kind-of-work';
-import { theDealsOnRecord, theAimsTheDealsCount, theSalesStages, theSalesAnswer, theUnitsOf, theMoneyOf, whatWasSold, type ADealOnRecord } from '../board/a-sales-aim-is-counted-from-the-deals';
+import { theDealsOnRecord, itsPaymentIsTheirsToShow, theAimsTheDealsCount, theSalesStages, theSalesAnswer, theUnitsOf, theMoneyOf, whatWasSold, type ADealOnRecord } from '../board/a-sales-aim-is-counted-from-the-deals';
 import { aDepositSaid } from '../board/a-deals-proof-is-about-that-deal';
 import { aNumberPeopleCanRead } from '../board/an-aim-is-a-sentence-about-somebody';
 import { herYearEndRecordForAsk } from '../year-end/her-year-end-record';
@@ -55,7 +55,8 @@ import { theSessionRowsOf, theRoundsDone } from '../grounds/the-sessions-done';
 import { thePlannedSessionsOf, theSessionAndItsCount } from '../grounds/this-sessions-count';
 import { whoIsNotLetInYet } from '../grounds/who-an-admin-did-not-let-in';
 import { leaveOfThePeopleOn } from '../suites/who-is-away';
-import { NOT_SHARED_YET, groundsAViewerMayList } from '../grounds/who-may-read-this-check-in';
+import { NOT_SHARED_YET, groundsAViewerMayList, readsByTheirDuty } from '../grounds/who-may-read-this-check-in';
+import { readsTheOrganisationByDuty } from '../suites/who-holds-each-duty';
 import { theLastDayOf, clockStartsAt, type HasAClock } from '../grounds/when-the-clock-starts';
 import { whatEachSessionSays, isTheRoundOver } from '../board/one-count-for-the-sessions';
 import { isThisSessionReleased } from '../reports/each-sessions-picture-is-released-on-its-own';
@@ -123,6 +124,7 @@ Rules:
   - Judge only what the record can carry. A person is judged only on sessions that have closed, and against a goal only for the time they have had since the day it was set. When the record is too thin to judge anybody yet, as with a goal set days ago, a team with few closed sessions, or a miss with nothing else behind it, say that plainly first. Then say what the record does show, person by person, with each instance and its day, and what would make it possible to judge, and by when, such as the sessions still to close or proof of the work. Do not recommend letting anybody go on a record that thin.
   - Where the record carries it, give a plain recommendation in plain words. If the record supports letting somebody go, say "let go", "fire" or "exit" as the person asked, never a softer word. Say that the decision is theirs to make.
   For anybody else, such as a colleague at the same level, say first, plainly and kindly, that you don't compare colleagues or say how they are doing. Then help with what the person asking needs from their own work and the record, and say who could tell them more, such as the colleague themselves ("Amani can ask Joseph how his area is going."). Where it helps, say what is still outstanding that a person owns, with the record it rests on and the day it was due. Never judge the person, and never say they failed.
+- When asked who has time, or who could join a project or take on work in some weeks or a month, answer from "who is on which project", the project's own record and the hours logged that you are given, for the time asked about. Name first whoever is on none of those projects or whose project ends before then, with the project and its last day, then anybody whose logged hours bear on it. Nobody is ever said to be free, to have too much or to have too little: say what you can see, say plainly that you only know about the projects the person asking can read, so they may be on other work, and say to ask them. Where it says no project is open, the lead says that nobody they asked about is on a project, so each of them could join, and names them; then give any leave or logged hours you are given for them in that time, and say to ask them about their other work. Where it names people on none of the projects they can read, the lead says that as far as they can read nobody it names is on a project, so each of them could join, and names them; then say that they may be on one the person asking cannot read. Only that document tells you there may be a project they cannot read: never say it otherwise. Given no such document, say only that you cannot say who is on a project. Never add up how much one person has on. This judges nobody.
 - When asked about the presentation or the report itself, say its version, whether it is approved, and how many slides it has.
 - "The patterns across your check-ins" holds what keeps happening, read from the items and what was said about them, each with the check-in it is on and the items that show it, and, for check-ins the person asking runs, what keeps happening with each person, with each time it happened. The same thing in two check-ins or two departments is one pattern: say so. Use it for what keeps happening, what is costing money or time, and what to change, and name the items.
 - For a check-in the person asking runs, "the patterns across your check-ins" also says, for a person, "What to coach" them "towards": what happened, what to coach them towards and one small step they could take, and a pattern's line may end with its next step. When they ask for a summary or how a time went, and one of these bears on it, give it as a point of its own, in its own words.
@@ -474,6 +476,32 @@ async function whatItAsksAndWhoAnswered(prisma: any, g: any, people: any[], name
   return { said: [...asks.said, ...(howMany ? [howMany] : []), ...(each.length ? ['WHO HAS ANSWERED WHICH SESSION, AND NOTHING OF WHAT THEY SAID:', ...each] : [])], words: asks.words };
 }
 
+/** How the model reads the days and the people of an item: each person as [id] and what they are called. */
+const asRead = (who: WhoIsWho) => ({ day: (d: Date | null | undefined) => (d ? DAY_SAID(d) : null), who: (pid: string | null | undefined) => (pid && who.get(pid) ? `[${pid}] ${who.get(pid)}` : null), inWords: (t: string) => t.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (x) => DAY_SAID(new Date(`${x}T12:00:00Z`))) });
+
+/**
+ * THE WORK OF A CHECK-IN, AS THE CHIEF EXECUTIVE AND FINANCE READ IT BY THEIR DUTY (readsByTheirDuty): what its board says, its sales, its goals, its
+ * work and its open waits, from the account cut for them (theAccountForThisReader). Never anybody's words, a pattern or a risk about a person.
+ */
+async function theWorkReadByDuty(prisma: any, g: any, everyone: any[], named: (p: any) => string, now: Date): Promise<{ said: string[]; account: { cut: TheAccount; who: WhoIsWho } }> {
+  const account = theAccountForThisReader(await theAccountOf(prisma, g.id, now), { participantId: null, runsIt: false, outside: true, byDuty: true });
+  /* Where the people in it do not read each other's names, nor does anybody outside it: only its lead is named. A report shared without names names nobody. */
+  const report: any = await Promise.resolve(prisma.report?.findUnique?.({ where: { groundId: g.id }, select: { sharedAs: true } })).catch(() => ({ sharedAs: 'ANONYMOUS' }));
+  const seen = report?.sharedAs === 'ANONYMOUS' ? [] : everyone.filter((p) => p.userId === g.initiatorId || account.people.some((x) => x.participantId === p.id));
+  const who: WhoIsWho = new Map(seen.map((p) => [String(p.id), named(p)]));
+  const hidden = seen.length < everyone.length;
+  const said: string[] = [];
+  const board = hidden ? null : await theCollectionsBoardFor(prisma, g.id, { runsIt: false, participantId: null, byDuty: true }, now).catch(() => null);
+  if (board?.answer) said.push(`WHAT ITS BOARD SAYS NOW, word for word: ${board.answer}`);
+  if (!hidden && isASalesKind(g.kindOfWork)) said.push(...await theSalesOnRecord(prisma, g, everyone, named, true, now, account).catch(() => [] as string[]));
+  said.push(...await theGoalsOnRecord(prisma, g, [], named, false, account).catch(() => [] as string[]));
+  const work = account.items.filter((i) => !String(i.kind).startsWith('request') && !String(i.kind).startsWith('idea'));
+  if (work.length) said.push('THE WORK ON RECORD, each with its kind and its id. Each thing\'s due day here is its one due day, and where a thing has none, nobody has given one.', ...work.map((i) => JSON.stringify(anItemAsAWriterReadsIt(i, account, asRead(who)))));
+  const waits = hidden ? [] : account.waits.filter((w) => w.open);
+  if (waits.length) said.push('WHO IS WAITING ON WHOM IN THIS CHECK-IN NOW, from the waits themselves:', ...waits.map((w) => `- [${w.id}] ${theFactsFilledIn([{ fact: 'wait', ref: w.id }], account, who)}.`));
+  return { said, account: { cut: account, who } };
+}
+
 export async function theRecordTheyMayRead(
   prisma: any,
   input: { organizationId: string; userId: string; groundId?: string | null; question?: string },
@@ -484,6 +512,8 @@ export async function theRecordTheyMayRead(
   const kept = await keptInTheApp(prisma, input.organizationId).catch(() => new Set(['*']));
   const role = (await Promise.resolve(prisma.organizationMembership?.findUnique?.({ where: { userId_organizationId: { userId: input.userId, organizationId: input.organizationId } }, select: { role: true } })).catch(() => null))?.role ?? null;
   const anAdmin = role === 'ADMIN';
+  /* The chief executive and finance read the work of every check-in shared with its people, by their duty (readsByTheirDuty). */
+  const viewer = { userId: input.userId, role, organizationId: input.organizationId, readsByDuty: await readsTheOrganisationByDuty(prisma, input.userId, input.organizationId) };
   const grounds = ((await Promise.resolve(prisma.ground?.findMany?.({
     where: {
       organizationId: input.organizationId,
@@ -495,9 +525,9 @@ export async function theRecordTheyMayRead(
       OR: [{ initiatorId: input.userId }, { createdByUserId: input.userId }, { participants: { some: { userId: input.userId } }, status: { notIn: NOT_SHARED_YET } },
         /* An admin reads every check-in People and setup lists for them (groundsAViewerMayList, the list's own rule, so a performance plan they
            were not given is never read): where it stands, its questions and who has answered, never anybody's words (Hafsah, 22 December). */
-        ...(anAdmin ? [groundsAViewerMayList(input.userId, { userId: input.userId, role, organizationId: input.organizationId }, input.organizationId)] : [])],
+        ...(anAdmin || viewer.readsByDuty ? [groundsAViewerMayList(input.userId, viewer, input.organizationId)] : [])],
     },
-    select: { id: true, organizationId: true, label: true, status: true, initiatorId: true, createdByUserId: true, createdAt: true, startsAt: true, endsAt: true, timelineDays: true, runsUntilEnded: true, chaseAfterDays: true, chasingStopped: true, tellTheLead: true, kindOfWork: true, workStages: true, cadence: true, cadenceDays: true, cadenceAnchorDay: true, workingDays: true, groundAuditLog: true, whoSeesTargets: true },
+    select: { id: true, organizationId: true, scenario: true, mode: true, label: true, status: true, initiatorId: true, createdByUserId: true, createdAt: true, startsAt: true, endsAt: true, timelineDays: true, runsUntilEnded: true, chaseAfterDays: true, chasingStopped: true, tellTheLead: true, kindOfWork: true, workStages: true, cadence: true, cadenceDays: true, cadenceAnchorDay: true, workingDays: true, groundAuditLog: true, whoSeesTargets: true },
   })).catch(() => [])) ?? []) as ({ id: string; label: string; status?: string; whoSeesTargets?: string | null; initiatorId: string | null; createdByUserId?: string | null; chaseAfterDays?: number[] | null; chasingStopped?: boolean | null; tellTheLead?: boolean | null; kindOfWork?: unknown; workStages?: unknown; cadence?: string | null; cadenceDays?: number[] | null; cadenceAnchorDay?: number | null; workingDays?: number[] | null; groundAuditLog?: unknown } & HasAClock)[];
   const out: ADocumentToAnswerFrom[] = [];
   const judgements = await thePersonJudgementsAreOn(prisma, input.organizationId);
@@ -519,13 +549,15 @@ export async function theRecordTheyMayRead(
        its questions and who answered which session, and nobody's words (Hafsah, 22 December); an admin reads nothing of one that has asked
        nothing yet. */
     const setItUp = g.createdByUserId === input.userId;
-    if (!people.length && (setItUp || anAdmin)) {
+    const byDuty = !people.length && readsByTheirDuty(viewer, g as any);
+    if (!people.length && (setItUp || anAdmin || byDuty)) {
       const everyone = ((await Promise.resolve(prisma.groundParticipant?.findMany?.({ where: { groundId: g.id, leftAt: null }, select: { id: true, userId: true, nameGiven: true, email: true, user: { select: { firstName: true, lastName: true } } } })).catch(() => [])) ?? []) as any[];
       const named = (p: any) => [p.user?.firstName, p.user?.lastName].filter(Boolean).join(' ').trim() || p.nameGiven || String(p.email ?? '').split('@')[0];
       const asks = await whatItAsksAndWhoAnswered(prisma, g, everyone, named, now);
-      if (!setItUp && !asks.said.length) continue;
-      const standing = [...(g.cadence ? [`HOW OFTEN PEOPLE CHECK IN: ${howOftenItRuns(g)}.`] : []), `TODAY IS ${DAY_SAID(now)}.`, ...whereItStands(g, everyone, named, true, now), ...asks.said].join('\n');
-      out.push({ fileName: `the record of ${g.label}`, content: standing, standing, mayBeQuoted: asks.words });
+      const work = byDuty ? await theWorkReadByDuty(prisma, g, everyone, named, now) : null;
+      if (!setItUp && !asks.said.length && !work?.said.length) continue;
+      const standing = [...(g.cadence ? [`HOW OFTEN PEOPLE CHECK IN: ${howOftenItRuns(g)}.`] : []), `TODAY IS ${DAY_SAID(now)}.`, ...whereItStands(g, everyone, named, true, now), ...asks.said, ...(work?.said ?? [])].join('\n');
+      out.push({ fileName: `the record of ${g.label}`, content: standing, standing, mayBeQuoted: asks.words, ...(work ? { account: work.account } : {}) });
       continue;
     }
     if (!people.length) continue;
@@ -694,8 +726,7 @@ export async function theRecordTheyMayRead(
     if (work.length) {
       /* Each with its kind, as the board keeps it, so a milestone is never read as a stakeholder (D-08-R23-01). */
       lines.push('THE WORK ON RECORD, each with its kind and its id. Each thing\'s due day here is its one due day, whatever a line, a weekday or its details say: never work out, move or add one, and where a thing has none, nobody has given one.');
-      const asRead = { day: (d: Date | null | undefined) => (d ? DAY_SAID(d) : null), who: (pid: string | null | undefined) => (pid && who.get(pid) ? `[${pid}] ${who.get(pid)}` : null), inWords: (t: string) => t.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (x) => DAY_SAID(new Date(`${x}T12:00:00Z`))) };
-      for (const i of work) lines.push(JSON.stringify(anItemAsAWriterReadsIt(i, account, asRead)));
+      for (const i of work) lines.push(JSON.stringify(anItemAsAWriterReadsIt(i, account, asRead(who))));
       standingWork.push(...lines.slice(lines.findIndex((l) => l.startsWith('THE WORK ON RECORD'))));
     }
     /* WHAT ITS BOARD SAYS, from the board's own owner, for whoever may read the board (D-11-R25-01): an office's open-items board counts the
@@ -903,6 +934,7 @@ async function theSalesOnRecord(
     const worth = [units !== null ? `${aNumberPeopleCanRead(units)} ${units === 1 ? 'unit' : 'units'}` : '', money ? `${money.currency ? `${money.currency} ` : ''}${aNumberPeopleCanRead(money.amount)}` : ''].filter(Boolean).join(' for ');
     const shows = d.deposit ? `It is on a deposit. ${aDepositSaid(d.deposit)}`
       : d.paid ? (d.mpesaCode ? `It is paid, and the M-Pesa code ${d.mpesaCode} shows it.` : 'It is paid, and a payment record shows it.')
+        : !itsPaymentIsTheirsToShow(d) ? 'Its signed contract shows it, and its payments are followed by the invoices of its project.'
         : d.signed ? 'A signed order shows it, and it is not paid yet.'
           : 'Nothing on file shows it yet. It rests on what was said.';
     out.push(`- ${d.name} is sold${owner(d.ownerParticipantId) ? ` by ${owner(d.ownerParticipantId)}` : ''}${worth ? `, ${worth}` : ''}. ${shows}`);

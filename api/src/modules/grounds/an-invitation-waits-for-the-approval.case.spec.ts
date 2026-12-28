@@ -12,9 +12,9 @@ import { GroundsService } from './grounds.service';
  *   - somebody waiting for a seat, or whose start date is ahead, is not invited by the approval.
  * "No invite is sent before the approval" is the point of the gate, because an email cannot be recalled by declining afterwards.
  */
-function world(opts: { status?: string; held?: any[]; existing?: any } = {}) {
+function world(opts: { status?: string; held?: any[]; existing?: any; ground?: any } = {}) {
   const status = { value: opts.status ?? 'AWAITING_APPROVAL' };
-  const ground: any = () => ({ id: 'g1', organizationId: 'org1', initiatorId: 'nandi', label: 'Kilimani estates, Q4', isFreeGround: false, freeParticipantCap: 4, cadence: 'FORTNIGHTLY', status: status.value, scenario: 'NEW_PROJECT' });
+  const ground: any = () => ({ id: 'g1', organizationId: 'org1', initiatorId: 'nandi', label: 'Kilimani estates, Q4', isFreeGround: false, freeParticipantCap: 4, cadence: 'FORTNIGHTLY', status: status.value, scenario: 'NEW_PROJECT', ...(opts.ground ?? {}) });
   const participants: any[] = [...(opts.held ?? [])];
   const tx: any = {
     groundParticipant: { create: jest.fn(async (args: any) => { const row = { id: `p-${participants.length + 1}`, createdAt: new Date(), userId: null, notifiedAt: null, leftAt: null, ...args.data }; participants.push(row); return row; }) },
@@ -96,6 +96,17 @@ describe('Grace accepts it', () => {
     expect(to).toBe('wanjiku@x.test');
     expect(from).toBe('Nandi');
     expect(status.value).toBe('AWAITING_PARTIES');
+  });
+
+  it('set up for Nandi to confirm first, it waits for her after the yes, and Wanjiku is invited only then', async () => {
+    const { service, email, status } = world({ ground: { createdByUserId: 'jabali', initiator: { firstName: 'Nandi' }, groundAuditLog: { timeline: [], contextNotes: [], leadConfirmsNext: true } } });
+    service.tellTheLeadTheyLeadIt = jest.fn(async () => undefined);
+    await service.addParticipant('g1', 'org1', 'nandi', { email: 'wanjiku@x.test', displayName: 'Wanjiku Kamau' } as any);
+    await service.approve('g1', 'org1', 'grace');
+    expect(status.value).toBe('AWAITING_LEAD');
+    expect(email.sendTheInviteThisGroundSends).not.toHaveBeenCalled();
+    expect(service.tellTheLeadTheyLeadIt).toHaveBeenCalledWith(expect.objectContaining({ status: 'AWAITING_LEAD' }));
+    expect(email.sendGroundApproved.mock.calls[0].slice(4)).toEqual([0, 'Nandi']);
   });
 
   it('a second admin accepting the same check-in, or the same one twice, sends nothing more', async () => {

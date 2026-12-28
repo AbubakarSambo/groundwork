@@ -64,6 +64,9 @@ export interface ARecordForSpecs {
   commitments?: { personExternalId: string; text: string; state: string; resolvedAt: Date | null; subjectExternalId?: string | null }[];
   subjects?: { externalId: string; title: string; ownerExternalId: string | null; updatedAt: Date; sourceDeletedAt?: Date | null }[];
   workItems?: { ownerUserId: string; name: string; updatedAt: Date; label: string; kind?: string }[];
+  /** What each person said in their check-ins, and what the model reads of hours in it (`hoursRead`; 'off' is a model that cannot be reached). */
+  turns?: { userId: string; label: string; content: string; createdAt: Date }[];
+  hoursRead?: Record<string, unknown>[] | 'off';
 }
 
 export function aTimeSheetsOrganisation(opts: { rules?: unknown; on?: boolean; workflows?: unknown; record?: ARecordForSpecs } = {}) {
@@ -83,6 +86,7 @@ export function aTimeSheetsOrganisation(opts: { rules?: unknown; on?: boolean; w
   const events: any[] = [];
   const changes: any[] = [];
   const proposals: any[] = [];
+  const asked: any[] = [];
   const prisma: any = {
     organizationSuite: {
       findUnique: jest.fn(async ({ where }: any) => (where.organizationId_suite.organizationId === ORG ? suites[where.organizationId_suite.suite] ?? null : null)),
@@ -155,17 +159,24 @@ export function aTimeSheetsOrganisation(opts: { rules?: unknown; on?: boolean; w
         .map((w) => ({ name: w.name, updatedAt: w.updatedAt, kind: w.kind ?? 'task', ground: { label: w.label } }))),
     },
     assistantProposal: {
-      findFirst: jest.fn(async ({ where }: any) => [...proposals].reverse().find((p) => p.state === 'PARKED' && p.personExternalId === where.personExternalId) ?? null),
+      findFirst: jest.fn(async ({ where }: any) => [...proposals].reverse().find((p) => p.state === 'PARKED' && p.personExternalId === where.personExternalId && matches(p, { createdAt: where.createdAt })) ?? null),
       create: jest.fn(async ({ data }: any) => { const p = { id: `pr-${++n}`, state: 'PARKED', createdAt: new Date(), ...data }; proposals.push(p); return p; }),
       update: jest.fn(async ({ where, data }: any) => Object.assign(proposals.find((p) => p.id === where.id) ?? {}, data)),
+      findMany: jest.fn(async ({ where }: any) => proposals.filter((p) => p.personExternalId === where.personExternalId && (!where.kind || p.kind === where.kind))),
       updateMany: jest.fn(async () => ({})),
     },
-    assistantTurn: { count: jest.fn(async () => 5), createMany: jest.fn(async () => ({ count: 2 })), findMany: jest.fn(async () => []) },
+    conversationTurn: { findMany: jest.fn(async ({ where }: any) => (opts.record?.turns ?? []).filter((t) => t.userId === where.checkIn.participant.userId && matches(t, { createdAt: where.createdAt }))
+      .map((t) => ({ content: t.content, createdAt: t.createdAt, checkIn: { ground: { label: t.label } } }))) },
+    assistantTurn: { count: jest.fn(async () => 5), create: jest.fn(async ({ data }: any) => { asked.push(data); return data; }), createMany: jest.fn(async () => ({ count: 2 })), findMany: jest.fn(async () => [...asked].reverse()) },
   };
+  const extract = jest.fn(async (_p: string, _h: any, tool: any) => {
+    if (tool?.name !== 'the_hours_they_said' || opts.record?.hoursRead === 'off') throw new Error('model off');
+    return { entries: opts.record?.hoursRead ?? [] };
+  });
   const svc = new TimeSheetsService(prisma);
   const suitesSvc = new SuitesService(prisma);
   const assistant = new AssistantService(
-    prisma, { respond: jest.fn(async () => { throw new Error('model off'); }) } as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any,
+    prisma, { respond: jest.fn(async () => { throw new Error('model off'); }), ...(opts.record?.hoursRead ? { extract } : {}) } as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any,
     undefined, undefined, undefined, svc, undefined,
   );
   const grounds: any = { list: jest.fn(async () => []), listAwaitingApproval: jest.fn(async () => []) };
@@ -182,5 +193,5 @@ export function aTimeSheetsOrganisation(opts: { rules?: unknown; on?: boolean; w
     const r = await today.forReader(userId, `${userId}@example.com`, ORG, roles[userId]);
     return r.needs.filter((x) => x.key === 'time-standing');
   };
-  return { prisma, svc, suites: suitesSvc, assistant, today, as, says, onToday, entries, weeks, events, changes, proposals, suiteRows: suites };
+  return { prisma, svc, extract, asked, suites: suitesSvc, assistant, today, as, says, onToday, entries, weeks, events, changes, proposals, suiteRows: suites };
 }

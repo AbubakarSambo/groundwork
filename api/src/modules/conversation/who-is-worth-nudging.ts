@@ -50,7 +50,7 @@ export interface APartyToNudge {
   remindersStoppedAt?: Date | string | null;
 }
 
-import { checksInOnlyWhenTheyChoose, owesThisSession } from '../grounds/the-lead-checks-in-when-they-choose';
+import { checksInOnlyWhenTheyChoose, type SomebodyOnTheCheckIn } from '../grounds/the-lead-checks-in-when-they-choose';
 import { whyNotRemindThem } from './ignoring-it-should-be-enough';
 
 export const NOT_TWICE_WITHIN_HOURS = 24;
@@ -66,14 +66,14 @@ export type WhyNot =
   | 'they asked us to stop reminding them, which the invitation told them they could do'
   | 'they lead this check-in and check in only when they choose';
 
-export function whyNotNudge(party: APartyToNudge): WhyNot | null {
+export function whyNotNudge(party: APartyToNudge, everybody?: readonly SomebodyOnTheCheckIn[]): WhyNot | null {
   /* FIRST, and before anything about check-in state. Somebody who has asked us to stop is done
      being reasoned about: whether they finished, whether they accepted and whether a day has
      passed are all questions about chasing them, and they have withdrawn the invitation to. */
   const asked = whyNotRemindThem(party);
   if (asked) return asked as WhyNot;
   if (party.managingOnly) return 'they oversee this check-in rather than answering it';
-  if (checksInOnlyWhenTheyChoose(party)) return 'they lead this check-in and check in only when they choose';
+  if (checksInOnlyWhenTheyChoose(party, everybody)) return 'they lead this check-in and check in only when they choose';
   /* Somebody who has not accepted has a check-in row and no way into it, so the id being present
      is not the question for them — `whatToSendThem` decides what they get instead. */
   if (party.hasAccepted !== false && (!party.session || !party.session.id)) {
@@ -92,8 +92,8 @@ export function whyNotNudge(party: APartyToNudge): WhyNot | null {
   return null;
 }
 
-export function worthNudging<T extends APartyToNudge>(parties: readonly T[]): T[] {
-  return parties.filter((p) => whyNotNudge(p) === null);
+export function worthNudging<T extends APartyToNudge>(parties: readonly T[], everybody: readonly SomebodyOnTheCheckIn[] = parties): T[] {
+  return parties.filter((p) => whyNotNudge(p, everybody) === null);
 }
 
 /**

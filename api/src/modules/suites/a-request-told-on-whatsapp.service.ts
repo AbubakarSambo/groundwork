@@ -6,7 +6,10 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
 import { EmailService } from '../email/email.service';
-import { aRequestIsWaiting, aRequestWasDecided } from '../whatsapp/what-goes-to-a-phone';
+import { aRequestIsWaiting, aRequestWasDecided, theDirectionIsWaiting } from '../whatsapp/what-goes-to-a-phone';
+import { theCurrentDirection, theRelease6DirectionIsOn } from '../direction/direction.service';
+import { theyRunACheckIn } from '../engagement/one-routine-message-a-day';
+import { hasBeenToldOnce, nowToldOnce } from '../engagement/a-message-sent-once';
 import { theirRosterEntry } from './a-roster-entry-and-its-sign-in';
 import type { AWaitingRequest } from './a-request-in-words';
 import { SUITE_OF_A_REQUEST, recordIt } from './a-request-is-recorded';
@@ -213,6 +216,41 @@ export class ARequestToldOnWhatsApp {
       }
     }
     return out;
+  }
+
+  /**
+   * THE HEADS OF THE TEAMS, TOLD ONCE THAT THE NEW DIRECTION WAITS FOR THEM (Busara demo, B8.2). Somebody who runs a check-in reads it in their
+   * morning summary, so this writes only to the rest. It is the day's one routine message: held by the count, "Not now" or the night, it is
+   * tried again the next morning, and once it went it is not said again.
+   */
+  async theDirectionSweep(now: Date = new Date()): Promise<void> {
+    const orgs: { organizationId: string }[] = await Promise.resolve((this.prisma as any).directionVersion?.findMany?.({ where: inThisRunsOrganisation(), distinct: ['organizationId'], select: { organizationId: true } })).catch(() => []) ?? [];
+    for (const { organizationId } of orgs) {
+      const d = (await theRelease6DirectionIsOn(this.prisma, organizationId).catch(() => false)) ? await theCurrentDirection(this.prisma, organizationId) : null;
+      const direction = (d?.whatChanged.newDirection || d?.now.achieve || '').trim();
+      for (const t of d && direction ? d.teams : []) {
+        const userId = t.leadUserId;
+        if (t.approvedAt || !userId || userId === d!.setBy) continue;
+        const once = `direction-waiting.${organizationId}.${d!.version}.${t.for ?? 'team'}.${t.team}.${userId}`;
+        try {
+          if (await hasBeenToldOnce(this.prisma, once)) continue;
+          const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { email: true, deletedAt: true } });
+          if (!user || user.deletedAt || await theyRunACheckIn(this.prisma, user.email)) continue;
+          if (fallsInLeave(now, await theirApprovedLeave(this.prisma, userId, organizationId))) continue;
+          const to = await this.reach(organizationId, userId);
+          if (itIsQuietNow(now, to.timezone ?? (await theOrganisationsZone(this.prisma as any, organizationId).catch(() => null)))) continue;
+          const said = theDirectionIsWaiting(to.firstName, (d!.setBy && await this.firstNameOf(d!.setBy)) || 'An admin', t.for === 'person' ? 'your work' : t.team, /[.!?]$/.test(direction) ? direction : `${direction}.`);
+          const sent = this.whatsapp && to.phone ? await this.whatsapp.sendFor(organizationId, to.phone, said.text, { kind: said.kind, params: said.params }) : null;
+          if (sent?.sent) { await nowToldOnce(this.prisma, once); continue; }
+          if (!this.mailer || (sent && !whatsAppCouldNotTakeIt(sent.error))) continue;
+          const base = (this.config?.get<string>('resend.frontendUrl') || '').replace(/\/$/, '');
+          const went = await this.mailer.sendTheRoutineMessageByEmail(user.email, 'The company has a new direction, and it waits for your agreement', said.text.replace('Reply here in your own words with', 'You can say in Ask, or on the Direction page, in your own words,'), 'Open the direction', `${base}/direction`);
+          await nowToldOnce(this.prisma, once, went, { sender: 'sendTheRoutineMessageByEmail', to: user.email });
+        } catch (err: any) {
+          this.logger.warn(`Could not tell somebody the new direction waits for them: ${err?.message}`);
+        }
+      }
+    }
   }
 
   /**

@@ -191,7 +191,7 @@ export function theCountWithWhoIsMissing(answered: number, ofPeople: number, mis
  * who owes the session (the lead checks in when they choose, decision 133), has been let in (decision 77), and has joined.
  */
 export function whoHoldsTheClock(participants: readonly any[]): Set<string> {
-  return new Set((participants ?? []).filter((p) => owesThisSession(p) && holdsTheClock(p, isNotLetInYet) && p.notJoinedYet !== true).map((p) => p.id));
+  return new Set((participants ?? []).filter((p) => owesThisSession(p, participants) && holdsTheClock(p, isNotLetInYet) && p.notJoinedYet !== true).map((p) => p.id));
 }
 
 /** How many sessions the check-in plans: none while it runs until somebody ends it. The one rule every count of the session reads. */
