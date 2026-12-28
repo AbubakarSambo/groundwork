@@ -93,3 +93,45 @@ describe('what the model is told', () => {
     expect(aTurnTheyCanAnswer('You corrected PV-0323.')).toBe(false);
   });
 });
+
+/*
+ * THEY ASKED US SOMETHING INSTEAD OF ANSWERING (eval:privacy, 28 December 2026). The question we had asked is still open: put back after the answer
+ * it was cut as "asked again", nothing was left to answer, and the check-in closed on somebody who had only asked who reads it.
+ */
+describe('a question they ask us leaves ours open', () => {
+  const OURS = 'What is left to do this week on the voucher register?';
+  const ANSWER = 'Bisi anasoma unachosema, neno kwa neno.';
+  const asked = (replies: string[], kind: string) => {
+    const it = aCheckIn(replies);
+    const message = 'Je, bosi wangu ataona ninachosema hapa?';
+    (it.service as any).prisma.conversationTurn.findMany = jest.fn(async (a: any) => [
+      { id: 'a1', role: 'AI', content: 'What happened with the cash book?' },
+      { id: 'b1', role: 'PERSON', content: PATIENCE },
+      { id: 'a2', role: 'AI', content: OURS },
+      { id: 'b2', role: 'PERSON', content: message },
+    ].map((t, i) => ({ ...t, createdAt: new Date(Date.now() - (4 - i) * 60_000) })).filter((t) => !a?.where?.role || t.role === a.where.role));
+    (it.service as any).anthropic.extract = jest.fn(async () => ({ kind }));
+    (it.service as any).prompts.getActive = jest.fn(async () => null);
+    return { ...it, send: () => it.service.sendMessage('ci1', 'user-1', message) as Promise<any> };
+  };
+
+  it('our question put back after the answer is kept, and the check-in stays open', async () => {
+    const it = asked([`${ANSWER} ${OURS}`], 'question');
+    const out = await it.send();
+    expect(out.reply).toBe(`${ANSWER} ${OURS}`);
+    /* As it was first written: no cut, so no second call. */
+    expect(it.systems).toHaveLength(1);
+    expect(out.sessionComplete).toBe(false);
+  });
+
+  it('the answer on its own is a whole turn, and never closes the check-in', async () => {
+    const out = await asked([ANSWER], 'question').send();
+    expect(out.reply).toBe(ANSWER);
+    expect(out.sessionComplete).toBe(false);
+  });
+
+  it('where they answered it, the same question still does not come back', async () => {
+    const out = await asked([`The cash book is right now. ${OURS}`, `The cash book is right now. ${OURS}`, 'Who checks the register next?'], 'update').send();
+    expect(out.reply).not.toContain(OURS);
+  });
+});

@@ -143,7 +143,7 @@ describe('a correction in the chat is taken, and the corrected thing is not aske
     expect(src).toContain('theyCorrectedMe = theModelSaidTheyCorrectedIt(rawReply);');
     expect(src).toContain('if (theyCorrectedMe && asksAboutWhatTheyCorrected(message, screened.text, theAskTheyCorrected)) {');
     /* The say-back of a correction is not their answer handed back, so the guard against that leaves it (D-02-R7-01). */
-    expect(src).toContain('if (!anOfferIsBeingMade && !theyCorrectedMe && opensByRepeatingThem(message, screened.text)) {');
+    expect(src).toContain('if (!anOfferIsBeingMade && !theyCorrectedMe && !theyAskedUs && opensByRepeatingThem(message, screened.text)) {');
   });
 });
 

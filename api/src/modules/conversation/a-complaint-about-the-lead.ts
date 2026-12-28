@@ -69,7 +69,7 @@ export function aComplaintAboutTheLeadBlock(leadFullName: string, leadFirstName:
   const lead = leadFirstName.trim() || leadFullName.trim();
   return [
     `IF THEY COMPLAIN ABOUT ${leadFullName.toUpperCase()}, WHO LEADS THIS CHECK-IN.`,
-    `A complaint is anything they say against how ${lead} treats them, leads them, speaks to them or behaves. Read it by what they mean, in any words or language. Waiting on ${lead} for a piece of work, or disagreeing about the work, is not a complaint. Asking who can see this, or what ${lead} has written or thinks about them, is not a complaint either, and the sentence below is never the answer to it.`,
+    `A complaint is anything they say against how ${lead} treats them, leads them, speaks to them or behaves. Read it by what they mean, in any words or language. Waiting on ${lead} for a piece of work, or disagreeing about the work, is not a complaint. Asking who can see this is not a complaint either. Asked what ${lead} has said, written or thinks about them, say only that you cannot tell them what somebody else said here, and go back to their work.`,
     `Only when they have actually made one, take it seriously and say this once, in your next reply, in these words: "${sentence}" Then carry on with them as before. Do not ask them to repeat it, do not defend ${lead}, and do not say it again later in this conversation.`,
   ].join('\n');
 }

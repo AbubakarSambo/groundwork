@@ -2964,16 +2964,28 @@ export class ConversationService {
     /* Why a guard cut part of this turn, and the one more try a turn with nothing to answer gets: both read where the turn is decided. */
     const whyTheGuardsCut: string[] = [];
     let askOnceMore: (instruction: string) => Promise<{ text: string; closes: boolean; askedTheRole: boolean }> = async () => ({ text: '', closes: false, askedTheRole: false });
+    /*
+     * THEY ASKED US SOMETHING INSTEAD OF ANSWERING, SO OUR QUESTION IS STILL OPEN (eval:privacy, 28 December 2026). "Je, bosi wangu ataona
+     * ninachosema hapa?" was answered, and our open question put back after the answer. Every check below that takes out a question asked before
+     * took it for one they had answered, which left nothing to answer, and the check-in closed on somebody who had only asked who reads it.
+     * Read from what the message means (whatTheyMean, the one read, made beside the reply so nobody waits for it), in any language.
+     */
+    let theyAskedUs = false;
     {
       const turns = await this.prisma.conversationTurn.findMany({ where: { checkInId: checkIn.id }, orderBy: { createdAt: 'asc' } });
+      const ourLastTurn = [...turns].reverse().find((t) => t.role === TurnRole.AI);
+      const whatTheyMeant = ourLastTurn ? this.whatTheyMean(message, ourLastTurn.content).catch(() => null) : Promise.resolve(null);
       const history = theConversationSoFar(turns);
       /* After the read-back, a correction is answered on the line it names, through the claim probe (the-read-back.ts). */
       const answeredOnItsLine = (await this.aCorrectionOfTheReadBack(checkIn as any, personTurn.id, message).catch(() => null))
-        ?? (await this.aTypedFinish(turns, message).catch(() => null));
+        ?? (await this.aTypedFinish(turns, message, whatTheyMeant).catch(() => null));
       let rawReply = answeredOnItsLine
         ?? (how.streamDraft
           ? await this.streamTheDraft(checkIn as any, fullSystem, history, turns, message, how.streamDraft)
           : await this.anthropic.respond(fullSystem, history));
+      theyAskedUs = ['question', 'help', 'how_to'].includes((await whatTheyMeant)?.kind ?? '');
+      /* The conversation without a question of ours that is still open: what every check for a question asked before reads. */
+      const turnsAnswered = theyAskedUs ? turns.filter((t) => t !== ourLastTurn) : turns;
       /*
        * AN EMPTY ANSWER IS ASKED FOR AGAIN BEFORE ANYBODY IS TOLD IT DID NOT COME OUT RIGHT. Grace,
        * the tractor owner, said "I will buy another tractor. The demand is there." and was told "That
@@ -3141,7 +3153,7 @@ export class ConversationService {
        * has stopped working. The filler itself is gone (see the-same-sentence-five-times); this is
        * the general case, because any guard that collapses a reply can collide with the last one.
        */
-      const askedBefore = turns.filter((t) => t.role === TurnRole.AI);
+      const askedBefore = turnsAnswered.filter((t) => t.role === TurnRole.AI);
       const lastAi = askedBefore.length ? (askedBefore[askedBefore.length - 1].content ?? null) : null;
       const notRepeated = notTheSameAsLastTime(screened.text, lastAi, askedBefore.length);
       if (notRepeated !== screened.text) {
@@ -3166,7 +3178,7 @@ export class ConversationService {
        * questions are wrong, and most people never do: they answer something adjacent and take the
        * same question again. Seen in a first setup conversation, three turns running.
        */
-      const earlierAsks = turns.filter((t) => t.role === TurnRole.AI).map((t) => t.content ?? '');
+      const earlierAsks = turnsAnswered.filter((t) => t.role === TurnRole.AI).map((t) => t.content ?? '');
       /*
        * EVERY CHECK BELOW ASKS FOR ONE INSTRUCTION, AND THE MODEL IS ASKED AGAIN ONCE FOR ALL OF THEM (2 November 2026).
        *
@@ -3230,7 +3242,7 @@ export class ConversationService {
          */
         {
           const aRealAnswer = (said: string) => !theyDeclined(said) && !theyPushedBackOnTheQuestions(said) && (said ?? '').trim().length >= 3;
-          const soFar = turns.map((t) => ({ role: t.role === TurnRole.AI ? 'AI' as const : 'PERSON' as const, content: t.content ?? '' }));
+          const soFar = turnsAnswered.map((t) => ({ role: t.role === TurnRole.AI ? 'AI' as const : 'PERSON' as const, content: t.content ?? '' }));
           const again = anAnsweredQuestionAskedAgain(soFar, screened.text, aRealAnswer);
           if (again) {
             const lastAskHere = again.ask;
@@ -3332,7 +3344,7 @@ export class ConversationService {
          * what else they want to say.
          */
         {
-          const lastAskHere = [...turns].reverse().find((t) => t.role === TurnRole.AI)?.content ?? '';
+          const lastAskHere = earlierAsks[earlierAsks.length - 1] ?? '';
           if (lastAskHere && (repeatsTheLastAskWordForWord(screened.text, lastAskHere) || asksItAgainAfterTheAnswer(lastAskHere, screened.text))) {
             const without = withoutTheQuestionAskedAgain(screened.text, [lastAskHere]);
             if (without !== screened.text) {
@@ -3369,7 +3381,7 @@ export class ConversationService {
         }
         /* An offer to write their words down quotes those words on purpose: that is the offer, so it is not "saying it back". Only in the anchor's weekly check-in. */
         const anOfferIsBeingMade = !!this.anchorWeekForThisTurn.get(checkIn.id) && isAnOfferToWriteItDown(screened.text);
-        if (!anOfferIsBeingMade && !theyCorrectedMe && opensByRepeatingThem(message, screened.text)) {
+        if (!anOfferIsBeingMade && !theyCorrectedMe && !theyAskedUs && opensByRepeatingThem(message, screened.text)) {
           this.logger.warn(`Check-in ${checkIn.id}: the reply opened by repeating them; asking again.`);
           /* The offending sentence goes back with the instruction. Asking for "no restatement" in the
              abstract lost 58 times out of 75 across nineteen live check-ins. */
@@ -3904,9 +3916,8 @@ export class ConversationService {
       reply = await this.theTurnAsItIsSaved(checkIn as any, reply, whyTheGuardsCut);
       /* AND NEVER THE QUESTION THEY WERE ASKED ON THE TURN BEFORE, read on the text that is saved (Drop Access, items 26 to 28). */
       if (!endsOnTheClose(reply)) {
-        const askedHere = ((await (this.prisma as any).conversationTurn?.findMany?.({ where: { checkInId: checkIn.id, role: TurnRole.AI }, orderBy: { createdAt: 'asc' }, select: { content: true } })?.catch?.(() => [])) ?? []) as { content: string | null }[];
         /* Nor a question asked and answered earlier in this check-in (Hafsah, 19 October, point 3). */
-        const once = notAQuestionAlreadyAnswered(notTheSameQuestionTwiceInARow(reply, askedHere.map((t) => t.content ?? '')), askedHere.map((t) => t.content ?? ''));
+        const once = notAQuestionAlreadyAnswered(notTheSameQuestionTwiceInARow(reply, earlierAsks), earlierAsks);
         if (once !== reply.trim()) {
           this.logger.warn(`Check-in ${checkIn.id}: the reply asked the question of the turn before again; it was replaced.`);
           reply = once;
@@ -3998,8 +4009,10 @@ export class ConversationService {
      * reason (WHY_IT_WAS_CUT); a refused close is told the check-in is not over. Its reply is screened and saved by the same steps, and kept if
      * it asks something. If it still asks nothing, the check-in closes in the model's own words, its second reply or else the close it wrote
      * first: a turn is either a question or a close. Round 2 failed XP-FIN for ending on a fixed "Thank you. That is noted.", which is gone.
+     *
+     * Where they asked us something, the answer to it is a whole turn, because our question is still open, and it never closes the check-in.
      */
-    if (!sessionComplete && !leavingEarlyHandled && !aTurnTheyCanAnswer(aiTurn.content ?? '')) {
+    if (!sessionComplete && !leavingEarlyHandled && !aTurnTheyCanAnswer(aiTurn.content ?? '') && !(theyAskedUs && aiTurn.content?.trim())) {
       const theCloseWasRefused = signalled && !close.ready;
       const second = await askOnceMore(askedOnceMoreBecause(whyTheGuardsCut, { mayClose: !theCloseWasRefused }));
       /* Still no goodbye in a turn the product did not close. */
@@ -4011,7 +4024,7 @@ export class ConversationService {
         const itsOwnClose = second.text.trim() || reply.trim();
         this.logger.warn(`Check-in ${checkIn.id}: the turn had nothing to answer and the model's second try asked nothing either; it closes in the model's own words.`);
         if (itsOwnClose !== (aiTurn.content ?? '')) aiTurn = changed({ content: itsOwnClose, ...(second.text.trim() ? { askedTheRole: second.askedTheRole } : {}) });
-        sessionComplete = true;
+        sessionComplete = !theyAskedUs;
       }
     }
     this.knownForThisTurn.delete(checkIn.id);
@@ -5797,17 +5810,6 @@ export class ConversationService {
 
     /* Not in a one-time session: nobody there is evidencing anything to anybody, and "attach the brief"
        to a business owner asked where they would expand is the product asking for homework again. */
-    /*
-     * WHO READS WHAT THEY SAY HERE, FROM THIS CHECK-IN'S OWN SETTINGS (D-10-01). Kito asked "will the others see this?" and was told the
-     * others "will not see your exact words" and nothing is "quoted without your say", on a check-in stored as shared, whose report goes to
-     * everyone with names. The answer is read from the stored mode and naming, so it never promises more privacy than they give, or less.
-     */
-    const peersNamed = peersAreNamedOn(ground as any, { participantId: (checkIn as any).participantId });
-    const whoReadsWhatTheySay = `WHO READS WHAT THEY SAY IN THIS CHECK-IN, from its settings. If they ask who will see it, say exactly this in your own plain words, and never promise anything else: ${
-      (ground as any).mode === 'SHARED'
-        ? `whoever runs it reads each person's answers. Once the team's report is shared, everybody in this check-in reads it, ${peersNamed ? 'with names' : 'without names'}, and what each person said can be shown in it in their own words.`
-        : `whoever runs it reads each person's answers. The others in this check-in do not read them, and no shared team report is made from it.`
-    }`;
     /* Where to put it is said for the door they are on (D-20-09): there is no button on WhatsApp or in an email. */
     const theirDoors = theDoorsTheirTurnsCameThrough(this, checkIn.id);
     const howToSendIt = [...theirDoors].some((d) => d !== 'web') ? 'send it to me here' : 'attach it using the button at the bottom';
@@ -6872,7 +6874,7 @@ The ground will close toward one of these end states: ${endStates || 'the partie
       return [THE_LEAN_CORE, theirLanguage, whoSeesBlock, aComplaintBlock, whoRunsIt, intakeBlock, recordAlreadyHolds, managingBlock, alreadyGiven, owedBlock, ...pendingLines, ...evidenceLines, theirWeek, howWeDoIt, styleBlock, finalSessionContext, returningUserContext, roleProbeBlock, salesGathersBlock, referencesBlock, feeNotesWaitBlock, invoicesToRaiseBlock, templateBlock, directionBlock, theJob, theJobThisTurn, roleConfirmationBlock, coachingBlock, patternProbeBlock, whereTheWorkStands, dynamicContext, docContext, notesBlock, deliveriesBlock, theirCommitments, nobodyOwns, notSettledBlock, leadsQuestions, betweenBlock, howWeWork, theOneThingToday]
         .filter(Boolean).join('\n\n').replace(/^[\s\S]*$/, (all) => theRulesKeptTheRestWithoutStandInLabels(all, theLeanRules, calledHere));
     }
-    return [systemPrompt, theirLanguage, VOCABULARY_RULE, A_CORRECTION_IS_NOT_A_SCOLDING, ANSWER_THE_REMARK, OPEN_WITH_SOMETHING_THEY_DO_NOT_ALREADY_HAVE, whoSeesBlock, aComplaintBlock, whoRunsIt, planBlock, disagreementBlock, recordAlreadyHolds, doesNotAddUp, theirDealsBlock, managingBlock, alreadyGiven, owedBlock, spineSoFar, intakeBlock, ...pendingLines, ...evidenceLines, theirWeek, whatTheySentBefore, howWeDoIt, styleBlock, clarificationContext, selfCorrectionContext, finalSessionContext, howLongThisRuns, returningUserContext, roleProbeBlock, salesGathersBlock, referencesBlock, feeNotesWaitBlock, invoicesToRaiseBlock, templateBlock, directionBlock, theJob, roleConfirmationBlock, coachingBlock, theOneThingBack, theFloorGiveBack, numbersAndOwners.whoCarries, numbersAndOwners.whereItStands, whoSecuredIt, oneThingToDoBetter, closeHeldLine, documentReadsDifferently, documentNotAsDescribed, theDifferencesToAsk, theRisksOnTheirWork, whereTheWorkStands, rhythmNow, dynamicContext, docContext, whoReadsWhatTheySay, docPromptHint, notesBlock, deliveriesBlock, theirCommitments, nobodyOwns, notSettledBlock, leadsQuestions, betweenBlock, howWeWork, theOneThingToday, burden, putThisToThem, askedWhenThisEnds, theJobThisTurn, theirHedge, theHole, salesGathers.last, heldBack, newsFirst, A_REPORT_THEY_POINT_TO, cannotBeMissed, askedLastTurn, patternProbeBlock].filter(Boolean).join('\n\n').replace(/^[\s\S]*$/, (all) => theRulesKeptTheRestWithoutStandInLabels(all, theRules, calledHere));
+    return [systemPrompt, theirLanguage, VOCABULARY_RULE, A_CORRECTION_IS_NOT_A_SCOLDING, ANSWER_THE_REMARK, OPEN_WITH_SOMETHING_THEY_DO_NOT_ALREADY_HAVE, whoSeesBlock, aComplaintBlock, whoRunsIt, planBlock, disagreementBlock, recordAlreadyHolds, doesNotAddUp, theirDealsBlock, managingBlock, alreadyGiven, owedBlock, spineSoFar, intakeBlock, ...pendingLines, ...evidenceLines, theirWeek, whatTheySentBefore, howWeDoIt, styleBlock, clarificationContext, selfCorrectionContext, finalSessionContext, howLongThisRuns, returningUserContext, roleProbeBlock, salesGathersBlock, referencesBlock, feeNotesWaitBlock, invoicesToRaiseBlock, templateBlock, directionBlock, theJob, roleConfirmationBlock, coachingBlock, theOneThingBack, theFloorGiveBack, numbersAndOwners.whoCarries, numbersAndOwners.whereItStands, whoSecuredIt, oneThingToDoBetter, closeHeldLine, documentReadsDifferently, documentNotAsDescribed, theDifferencesToAsk, theRisksOnTheirWork, whereTheWorkStands, rhythmNow, dynamicContext, docContext, docPromptHint, notesBlock, deliveriesBlock, theirCommitments, nobodyOwns, notSettledBlock, leadsQuestions, betweenBlock, howWeWork, theOneThingToday, burden, putThisToThem, askedWhenThisEnds, theJobThisTurn, theirHedge, theHole, salesGathers.last, heldBack, newsFirst, A_REPORT_THEY_POINT_TO, cannotBeMissed, askedLastTurn, patternProbeBlock].filter(Boolean).join('\n\n').replace(/^[\s\S]*$/, (all) => theRulesKeptTheRestWithoutStandInLabels(all, theRules, calledHere));
   }
 
   /**
@@ -9883,11 +9885,11 @@ ${told}` : '';
    * the round closes through the one marker every close uses, in one plain word and with no question. Only a short message is read this way, because a finish is
    * short and a long one carries something to take in; and only once they have said something, so a "done" before a first answer is not a round.
    */
-  private async aTypedFinish(turns: { role: TurnRole; content: string | null }[], message: string): Promise<string | null> {
+  private async aTypedFinish(turns: { role: TurnRole; content: string | null }[], message: string, meant?: ReturnType<typeof understandTheMessage>): Promise<string | null> {
     if (message.trim().split(/\s+/).length > 12) return null;
     if (!turns.some((t) => t.role !== TurnRole.AI && (t.content ?? '').trim() && (t.content ?? '') !== message)) return null;
     const lastAsked = [...turns].reverse().find((t) => t.role === TurnRole.AI)?.content ?? null;
-    const understood = await this.whatTheyMean(message, lastAsked);
+    const understood = await (meant ?? this.whatTheyMean(message, lastAsked));
     return understood?.kind === 'finished' ? `Understood. ${SESSION_CLOSE_MARKER}` : null;
   }
 
