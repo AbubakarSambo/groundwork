@@ -2928,7 +2928,7 @@ from finishing at all.`;
    * check-in (payload.setupKey with groundId, written by every save that has a key), so that setup is neither kept nor read back.
    */
   async theUnfinishedSetup(userId: string): Promise<unknown> {
-    const d = await this.prisma.entryDraft.findUnique({ where: { userId }, select: { unfinishedSetup: true, payload: true, groundId: true } });
+    const d = await this.prisma.entryDraft.findUnique({ where: { userId }, select: { unfinishedSetup: true, payload: true, consumedAt: true } });
     const setup = d?.unfinishedSetup ?? null;
     return setup && !itIsAlreadyACheckIn(d, setup) ? setup : null;
   }
@@ -2936,7 +2936,7 @@ from finishing at all.`;
   async keepTheUnfinishedSetup(userId: string, setup: Record<string, unknown> | null): Promise<void> {
     /* A setup belongs to the person who typed it (D-024): one marked as somebody else's is never kept as this person's. */
     if (setup && typeof setup.owner === 'string' && setup.owner !== userId) throw new ForbiddenException(A_SETUP_IS_ITS_WRITERS);
-    if (setup && itIsAlreadyACheckIn(await this.prisma.entryDraft.findUnique({ where: { userId }, select: { payload: true, groundId: true } }), setup)) return;
+    if (setup && itIsAlreadyACheckIn(await this.prisma.entryDraft.findUnique({ where: { userId }, select: { payload: true, consumedAt: true } }), setup)) return;
     const kept = setup ? ({ ...setup, owner: userId } as Prisma.InputJsonValue) : Prisma.DbNull;
     /* A lead with no draft row yet gets one with nothing in it to save from (consumedAt set): the save makes the check-in from what the
        page sends, as a new setup, and the nightly sweep of abandoned anonymous drafts leaves it alone. */
@@ -3253,8 +3253,12 @@ export function theQuestionEachAnswered(words: string[], conversation: { role: s
 }
 const stripTheCloseMarkerOf = (t: string): string => stripCloseMarker(t).text.trim();
 
-/** Whether this kept setup is the one the draft row already made a check-in from: its key is the key the save wrote, with the check-in. */
-function itIsAlreadyACheckIn(draft: { payload?: unknown; groundId?: string | null } | null | undefined, setup: unknown): boolean {
+/**
+ * Whether this kept setup is one the save has already taken: its key is the key the save claimed, the moment it began (commitBySetupKey).
+ * It read the check-in's id, written only when the whole save had finished, so for the twelve seconds a save took the setup was still
+ * "not saved yet" and came back on Check-ins and Today (recording 25, D25-2). A save that fails lets the key go, so its setup comes back.
+ */
+function itIsAlreadyACheckIn(draft: { payload?: unknown; consumedAt?: Date | null } | null | undefined, setup: unknown): boolean {
   const key = (setup as { setupKey?: unknown } | null)?.setupKey;
-  return typeof key === 'string' && !!key && !!draft?.groundId && (draft.payload as { setupKey?: unknown } | null)?.setupKey === key;
+  return typeof key === 'string' && !!key && !!draft?.consumedAt && (draft.payload as { setupKey?: unknown } | null)?.setupKey === key;
 }

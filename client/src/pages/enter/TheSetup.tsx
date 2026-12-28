@@ -4,6 +4,7 @@ import { Choices, FieldLabel, Panel, Select, SetupBlock, SetupBlocks, Stack, Tex
 import { ordinal } from '@/components/gw/AnchorDayPicker'
 import { whenTheCheckInsLand, type Cadence } from '@/components/gw/when-the-check-ins-land'
 import { cadenceLabel } from '@/lib/cadence'
+import { theRhythmInFull } from '@/lib/the-closing-after-your-first-check-in'
 import { theOrganisationsToday } from '@/lib/a-date-reads-the-same-everywhere'
 import type { ThePeopleStepRules } from '@/api/anchorShapes'
 
@@ -266,10 +267,11 @@ export function TheSetup(p: {
   const opens = whenTheyOpen({ cadence: p.cadence, anchorDay: p.anchorDay, startsOn: p.startsOn, endsOn: untilEnded ? '' : p.endsOn, workingDays: p.workingDays, today })
 
   const shortDay = (s: string) => { const d = fromIso(s); return `${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() !== today.getFullYear() ? ` ${d.getFullYear()}` : ''}` }
-  const weekly = isWeekly(p.cadence) && p.cadenceChosen ? `, on ${DAY_NAMES[p.anchorDay ?? theDayItLandsOn(p.cadence, p.startsOn, p.workingDays, today)]}` : ''
   const says = p.asLines && {
     starts: startMode === 'now' ? THE_SETUP.now : startMode === 'tomorrow' ? THE_SETUP.tomorrow : p.startsOn ? shortDay(p.startsOn) : THE_SETUP.onADate,
-    often: `${cadenceLabel(p.cadence as never, null)}${weekly}`,
+    /* How often, in the one wording every page uses (theRhythmInFull): "Every weekday, Monday to Friday", with the days the save keeps.
+       The picker's own label said "Every day" for a weekday check-in (recording 25, D25-1). */
+    often: theRhythmInFull({ cadence: p.cadence, workingDays: p.workingDays, cadenceDays: (p as any).cadenceDays ?? null, cadenceAnchorDay: isWeekly(p.cadence) ? (p.anchorDay ?? theDayItLandsOn(p.cadence, p.startsOn, p.workingDays, today)) : p.anchorDay, startsAt: p.startsOn || null }, { stop: false }) ?? cadenceLabel(p.cadence as never, null),
     ends: untilEnded ? THE_SETUP.whenIEndIt : p.endsOn ? shortDay(p.endsOn) : 'Pick a date',
   }
 

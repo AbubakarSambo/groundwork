@@ -132,9 +132,7 @@ export function notOnTheCheckInYet(names: string[]): string {
   return `${andList(who)} ${who.length === 1 ? 'is' : 'are'} not on the check-in yet, because there is no email for them. Add them under People when you have their emails.`
 }
 
-export function TheTeamBox({ prefilled, onAdd, adding, heading, text: textGiven, onText, said, disabled, colleagues, onPick }: {
-  /** One line per person already named, with what is known of them. */
-  prefilled: string[]
+export function TheTeamBox({ onAdd, adding, heading, text: textGiven, onText, said, disabled, colleagues, onPick }: {
   /** Adds everyone it can; gives back the people it could not add because they need an email. Without it the box has no button. */
   onAdd?: (people: APersonOnALine[]) => Promise<APersonOnALine[]> | APersonOnALine[]
   adding?: boolean
@@ -151,7 +149,7 @@ export function TheTeamBox({ prefilled, onAdd, adding, heading, text: textGiven,
   /** Adds the colleague picked from the suggestions. */
   onPick?: (person: APerson) => Promise<void> | void
 }) {
-  const [textHeld, setTextHeld] = useState(prefilled.join('\n'))
+  const [textHeld, setTextHeld] = useState('')
   const text = textGiven ?? textHeld
   const textRef = useRef(text)
   textRef.current = text
@@ -205,13 +203,8 @@ export function TheTeamBox({ prefilled, onAdd, adding, heading, text: textGiven,
     else if (e.key === 'Enter' && active >= 0) { e.preventDefault(); void pick(offered[active]) }
     else if (e.key === 'Escape') { e.preventDefault(); setCaret(null); setActive(-1) }
   }
-  /* Somebody named later (a new name in the setup, a colleague invited meanwhile) is added to the box, never over what was typed. */
-  const prefilledKey = prefilled.join('\n')
-  useEffect(() => {
-    const next = withTheNamedAdded(textRef.current, prefilled)
-    if (next !== textRef.current) setText(next)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prefilledKey])
+  /* Who the conversation named is put in the lines by the page that holds them (EntryChatPage), the one writer: a second copy here added
+     names and never took one away, so "the Federal liaison officer" stayed beside Tunde once the reading knew they were one (recording 25, D25-1). */
 
   async function addEveryone() {
     if (!onAdd || !text.trim()) return

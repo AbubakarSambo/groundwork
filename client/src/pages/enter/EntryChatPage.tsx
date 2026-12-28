@@ -30,7 +30,7 @@ import { SlowStep, SETTING_UP_STEPS } from '@/components/gw/SlowStep'
 import { toast } from 'sonner'
 import AskYourTeamOneThing from './AskYourTeamOneThing'
 import { TheDoor } from './TheDoor'
-import { rememberTheFirstCheckInClosing } from '@/lib/the-closing-after-your-first-check-in'
+import { rememberTheFirstCheckInClosing, theRhythmInFull } from '@/lib/the-closing-after-your-first-check-in'
 import { theDaysToSave } from '@/lib/a-daily-check-in-is-weekdays'
 import { theScheduleTheySaid } from '@/lib/the-schedule-they-said'
 import { WHO_READS_WHAT_THEY_SEND } from '@/lib/who-reads-what-they-send'
@@ -3651,15 +3651,14 @@ export function EntryChatPage() {
   /* Who the reading named last time, so somebody it has since dropped ("Not Adwoa, put Kojo instead") leaves the box too (D-153). */
   const namedBefore = useRef<string[]>([])
   useEffect(() => {
-    /* Signed in only: somebody signed out gives their email first, and their team box is filled when it is shown, as before. */
-    if (!user) return
+    /* For everybody, signed in or not: this is the one writer of the named team into the lines (recording 25, D25-1). */
     const namedNow = (onboardingSelections.peopleNamed ?? []).map((n) => n.trim()).filter(Boolean)
     const dropped = namedBefore.current.filter((n) => !namedNow.some((m) => m.toLowerCase() === n.toLowerCase()))
     namedBefore.current = namedNow
     const next = withTheNamedAdded(teamTextNow.current, theTeamNamedInTheSetup(), dropped)
     if (next !== teamTextNow.current) writeTheTeam(next)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [namedKey, !!user])
+  }, [namedKey])
   /**
    * THE ONE CARD THAT IS NOT A CONVERSATION.
    *
@@ -3958,7 +3957,7 @@ export function EntryChatPage() {
       {/* The one team box (TheTeamBox.tsx), open and filled with everybody named in the conversation (Hafsah, 31 October 2026). */}
       {/* Kept clear of the Save pinned at the foot of the card, when it is scrolled to. */}
       <div data-testid="the-team-on-the-save-card" ref={theTeamOnTheCard} style={{ scrollMarginBottom: 140 }}>
-        <TheTeamBox prefilled={theTeamNamedInTheSetup()} text={teamText} onText={writeTheTeam} said={teamSaid} disabled={savingAsUser || saving} />
+        <TheTeamBox text={teamText} onText={writeTheTeam} said={teamSaid} disabled={savingAsUser || saving} />
         {/* FAULT 8 (live walk, 6 October 2026): a lasting Note once the limit is reached, not only a passing toast. */}
         {peopleLimitReached && <Note tone="muted">{thePeopleStepRules.limitSentence}</Note>}
       </div>
@@ -4119,7 +4118,6 @@ export function EntryChatPage() {
    * box while she talked). Drawn beside the conversation where it fits (1000px, the width index.css gives .gw-fills-in), and at the top
    * of the conversation where it does not: the same panel, the same box, the same kept lines.
    */
-  const namedInTheSetup = theTeamNamedInTheSetup()
   /*
    * ONE WAY TO SEND, WHEREVER IT IS DRAWN (the 19 December demo recording, F1.2 to F1.4). The panel beside the conversation ended with "Send 1 invitation"
    * alone, and the bar under it, drawn on a narrower screen, offered "Check in on your own first, invite later" too, so the same setup saved
@@ -4193,7 +4191,7 @@ export function EntryChatPage() {
        */
       anchorItems={isAnchorDraft() ? (onboardingSelections.anchorItems ?? {}) : undefined}
       /* The one team box, while the conversation is on screen; once setup ends it is on the save card, with the same lines. */
-      team={changingTeam || (!user && !closed) ? <TheTeamBox prefilled={namedInTheSetup} text={teamText} onText={writeTheTeam} said={teamSaid} disabled={savingAsUser || saving} /> : undefined}
+      team={changingTeam || (!user && !closed) ? <TheTeamBox text={teamText} onText={writeTheTeam} said={teamSaid} disabled={savingAsUser || saving} /> : undefined}
     />
   )
 
@@ -4656,7 +4654,9 @@ export function EntryChatPage() {
             const about = facts.length ? facts : firstWords ? [firstWords] : kind ? [kind] : []
             const names = teamText.split('\n').map((l) => l.split(',')[0].trim()).filter((n) => n && !n.includes('@'))
             const asked = names.length === 0 || names.length > 3 ? 'the people you add' : names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
-            const rhythm = cadence === 'SEQUENTIAL' ? 'whenever you choose' : cadence === 'ONE_TIME' ? 'once' : cadenceLabel(cadence as never, null).toLowerCase()
+            /* How often, in the one wording every page uses, with the days the save keeps: "every weekday, Monday to Friday" (recording 25, D25-1). */
+            const inFull = theRhythmInFull({ cadence, workingDays, cadenceDays, cadenceAnchorDay, startsAt: checkInBy || null }, { stop: false })
+            const rhythm = cadence === 'SEQUENTIAL' ? 'whenever you choose' : cadence === 'ONE_TIME' ? 'once' : (inFull ?? cadenceLabel(cadence as never, null)).replace(/^./, (c) => c.toLowerCase())
             const howItWorks = `Groundwork asks ${asked} how it’s going, ${rhythm}.${isAnchorDraft() ? '' : ' You see the answers first.'}${skippedCheckin ? ' From now on, only the people you invite check in.' : ''}`
             return (
           <div className="gwui-ec-savecard-header">

@@ -41,7 +41,7 @@ describe('who a typed name could be', () => {
 describe('the team box with suggestions', () => {
   it('lists who "Ol" could be, with their role and team, and Enter on the one picked adds them', async () => {
     const onPick = vi.fn()
-    render(<TheTeamBox prefilled={[]} colleagues={COLLEAGUES} onPick={onPick} onAdd={async () => []} />)
+    render(<TheTeamBox colleagues={COLLEAGUES} onPick={onPick} onAdd={async () => []} />)
     const box = screen.getByLabelText('Your team, one per line') as HTMLTextAreaElement
     typeInto(box, 'Ol')
     const list = screen.getByRole('listbox', { name: 'People in your organisation' })
@@ -64,7 +64,7 @@ describe('the team box with suggestions', () => {
 
   it('a click picks too, Escape closes the list, and Enter with nothing chosen is a new line', () => {
     const onPick = vi.fn()
-    render(<TheTeamBox prefilled={[]} colleagues={COLLEAGUES} onPick={onPick} />)
+    render(<TheTeamBox colleagues={COLLEAGUES} onPick={onPick} />)
     const box = screen.getByLabelText('Your team, one per line') as HTMLTextAreaElement
     typeInto(box, 'Gr')
     expect(fireEvent.keyDown(box, { key: 'Enter' })).toBe(true)
@@ -77,7 +77,7 @@ describe('the team box with suggestions', () => {
   })
 
   it('offers nothing without a way to pick, as on the setup card', () => {
-    render(<TheTeamBox prefilled={[]} colleagues={COLLEAGUES} />)
+    render(<TheTeamBox colleagues={COLLEAGUES} />)
     typeInto(screen.getByLabelText('Your team, one per line') as HTMLTextAreaElement, 'Ol')
     expect(screen.queryByRole('listbox')).toBeNull()
   })
