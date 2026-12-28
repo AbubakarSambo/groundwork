@@ -53,7 +53,7 @@ const TODAY: Record<string, number> = {
   'modules/board/board.listener.ts': 3,
   'modules/board/board.service.ts': 7,
   'modules/board/the-anchor-month-record.ts': 2,
-  'modules/board/the-collections-board.service.ts': 2,
+  'modules/board/the-collections-board.service.ts': 1, // was 2: the office board counts its items from the account (28 December 2026)
   'modules/board/the-collections-record.ts': 1,
   'modules/board/the-matter-board.service.ts': 2,
   'modules/board/the-persons-record-store.ts': 3,
