@@ -1095,7 +1095,7 @@ export function inSessions(n: number | null | undefined): string | null {
 }
 
 /** A promise as the account holds it, for the sentence Over time says of it. */
-export type APromiseAsItStands = { id: string; text: string; status: string; settledBy: string | null; settledWords?: string | null; settledAt: Date | null; /** Who said the words that settled it, named for this reader (fix round 28, BA). */ settledByWho?: string | null; settledWordsOn?: Date | null };
+export type APromiseAsItStands = { id: string; text: string; status: string; whenSaid?: string | null; action?: string | null; settledBy: string | null; settledWords?: string | null; settledAt: Date | null; /** Who said the words that settled it, named for this reader (fix round 28, BA). */ settledByWho?: string | null; settledWordsOn?: Date | null };
 
 /**
  * EACH COMMITMENT OVER TIME, SAID FROM THE PROMISE AS IT STANDS WHEN IT IS SERVED (fix round 29, CA: D-02-R29-01). The stored row only says
@@ -1110,7 +1110,8 @@ export function theCommitmentsAsThePromisesStand(
   const held = new Map(promises.map((p) => [p.id, p]));
   return stored.map((row) => {
     const p = row?.id ? held.get(row.id) : undefined;
-    const c = p ? { ...row, what: p.text, status: p.status, settledBy: p.settledBy, settledWords: p.settledWords ?? null, settledAt: p.settledAt, settledByWho: p.settledByWho ?? null, settledWordsOn: p.settledWordsOn ?? null } : row;
+    /* And its day, and its words as an action: a promise moved to another day is said with the new day (retest 43, D-03-R41-02). */
+    const c = p ? { ...row, what: p.text, ...(p.whenSaid !== undefined ? { when: p.whenSaid } : {}), ...(p.action !== undefined ? { action: p.action } : {}), status: p.status, settledBy: p.settledBy, settledWords: p.settledWords ?? null, settledAt: p.settledAt, settledByWho: p.settledByWho ?? null, settledWordsOn: p.settledWordsOn ?? null } : row;
     return c && typeof c.what === 'string' && typeof c.who === 'string' && typeof c.theySaidIt === 'boolean'
       ? theirOwnAsYou({ ...c, say: aCommitmentSaid({ ...theirOwnAsYou(c, opts.readerParticipantId), restatedIn: c.restatedIn ?? [], saidHappened: (c.id && opts.saidHappened?.get(c.id)) || null }, sessionsSoFar) }, opts.readerParticipantId)
       : c;
