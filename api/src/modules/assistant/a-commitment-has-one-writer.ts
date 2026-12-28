@@ -121,7 +121,7 @@ export async function settleAPromiseFromTheirWords(
  */
 export async function settleAPromiseByACorrection(
   prisma: PrismaService,
-  p: { id: string; table: 'commitment' | 'todo'; nowIs: WhatAPromiseNowIs; words?: string | null; byUserId?: string | null; dueOn?: Date | null },
+  p: { id: string; table: 'commitment' | 'todo'; nowIs: WhatAPromiseNowIs; words?: string | null; byUserId?: string | null; dueOn?: Date | null; says?: string | null },
   now: Date = new Date(),
 ): Promise<number> {
   const db = prisma as any;
@@ -137,7 +137,8 @@ export async function settleAPromiseByACorrection(
       ...(open ? { settledBy: null } : row?.status === p.nowIs ? {} : { settledBy: 'SAID' }),
       /* A promise still to do, moved to another day, is due on that day, on the promise every list reads. Moses moved his brackets from
          Wednesday to Thursday and was told so, while his list kept Wednesday (retest 38, D-03-R38-01). */
-      ...(open && p.dueOn ? { whenSaid: `by ${theDay(p.dueOn, now)}`, whenSaidWordForWord: false } : {}),
+      /* And its words lose the old day, so no reader says it again (retest 41, D-03-R41-01: "ring the Birembo in-charge on Tuesday morning"). */
+      ...(open && p.dueOn ? { whenSaid: `by ${theDay(p.dueOn, now)}`, whenSaidWordForWord: false, ...(p.says ? { text: p.says, action: p.says, saidWordForWord: false } : {}) } : {}),
     } });
     return 1;
   }

@@ -2051,7 +2051,7 @@ export class AssistantService {
       const p = record.promises.find((x) => x.id === settled.id);
       const open = settled.nowIs === 'OPEN';
       const settledOn = open ? now : settled.on ?? now;
-      if (!p || !await settleAPromiseByACorrection(this.prisma, { id: p.id, table: p.table, nowIs: settled.nowIs, words, byUserId: userId, dueOn: open ? settled.due ?? null : null }, settledOn).catch(() => 0)) continue;
+      if (!p || !await settleAPromiseByACorrection(this.prisma, { id: p.id, table: p.table, nowIs: settled.nowIs, words, byUserId: userId, dueOn: open ? settled.due ?? null : null, says: open ? settled.says ?? null : null }, settledOn).catch(() => 0)) continue;
       const it = `${p.who ? `${p.who}'s promise` : 'Your promise'} "${p.text}" in ${p.checkIn}`;
       if (open && settled.due) { out.push({ id: p.id, what: it, before: null, now: null, said: `${it} is now due by ${theDay(settled.due, now)}.` }); continue; }
       const is = settled.nowIs === 'DONE' ? 'done' : settled.nowIs === 'DROPPED' ? 'called off' : open ? 'open again, still to do' : 'not done';
