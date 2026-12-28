@@ -198,7 +198,7 @@ export function theSamePromise(kept: { text: string | null; whenSaid?: string | 
 
 export async function keepAMoveOnItsPromise(
   prisma: any,
-  m: { groundId: string; participantId: string; was: { text: string; whenSaid: string | null }; says: string; when: string | null; by: string | null; on: Date },
+  m: { groundId: string; participantId: string; promiseId: string; was: { text: string; whenSaid: string | null }; says: string; when: string | null; by: string | null; on: Date },
 ): Promise<number> {
   const rows: any[] = (await Promise.resolve(prisma.checkIn?.findMany?.({ where: { groundId: m.groundId, participantId: m.participantId }, select: { id: true, sessionReport: true } })).catch(() => [])) ?? [];
   let moved = 0;
@@ -213,7 +213,8 @@ export async function keepAMoveOnItsPromise(
     for (const item of items) {
       const before = String(item.action ?? item.words ?? '');
       item.history = [...(item.history ?? []), { on: m.on.toISOString(), inCheckInId: row.id, said: before, nowSays: m.says, backed: true, by: m.by, where: 'ask' }];
-      Object.assign(item, { action: m.says, clear: m.says, when: m.when });
+      /* And which promise it now is, so no later reading decides that again (retest 51, D-03-R49-01: a fold came back). */
+      Object.assign(item, { action: m.says, clear: m.says, when: m.when, sameAs: `c:${m.promiseId}` });
     }
     await prisma.checkIn.update({ where: { id: row.id }, data: { sessionReport: { ...(row.sessionReport as object), ...theColumnWith(copy, row.sessionReport) } as any } });
     moved += 1;
@@ -237,7 +238,7 @@ export function withTheCorrectionsKept(a: TheAssessment, before: TheAssessment |
       if (!was) continue;
       const asks = (was.history ?? []).filter((h) => h.where === 'ask');
       i.history = [...(i.history ?? []), ...asks.filter((h) => !(i.history ?? []).some((x) => x.on === h.on && x.nowSays === h.nowSays))];
-      if (s === 'promises') for (const k of ['action', 'clear', 'when'] as const) if (was[k] !== undefined) (i as any)[k] = was[k];
+      if (s === 'promises') for (const k of ['action', 'clear', 'when', 'sameAs'] as const) if ((was as any)[k] !== undefined) (i as any)[k] = (was as any)[k];
     }
   }
   return a;

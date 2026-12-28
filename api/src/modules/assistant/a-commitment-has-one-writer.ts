@@ -143,7 +143,7 @@ export async function settleAPromiseByACorrection(
     } });
     /* And in the reading of the check-in it was said in, so reading that check-in again keeps the move (Hafsah, 28 December). */
     if (open && p.dueOn && row?.groundId && row.participantId && row.text) {
-      await keepAMoveOnItsPromise(prisma, { groundId: row.groundId, participantId: row.participantId, was: { text: row.text, whenSaid: row.whenSaid ?? null }, says: p.says ?? row.text, when: `by ${theDay(p.dueOn, now)}`, by: p.byUserId ?? null, on: now }).catch(() => 0);
+      await keepAMoveOnItsPromise(prisma, { groundId: row.groundId, participantId: row.participantId, promiseId: p.id, was: { text: row.text, whenSaid: row.whenSaid ?? null }, says: p.says ?? row.text, when: `by ${theDay(p.dueOn, now)}`, by: p.byUserId ?? null, on: now }).catch(() => 0);
     }
     return 1;
   }
@@ -185,7 +185,7 @@ export async function foldACopyIntoItsPromise(prisma: PrismaService, copyId: str
   const [copy, kept] = await Promise.all([copyId, keptId].map((id) => thePromisesNow<{ id: string; groundId: string; participantId: string | null; text: string | null; whenSaid: string | null }>(prisma, { id }, { select: { id: true, groundId: true, participantId: true, text: true, whenSaid: true } }).then((r) => r[0] ?? null, () => null)));
   if (!copy || !kept || copy.groundId !== kept.groundId || copy.participantId !== kept.participantId) return false;
   /* And in the readings: the copy said in a check-in is the promise kept, so reading that check-in again keeps it once (retest 45, D-03-R45-02). */
-  await keepAMoveOnItsPromise(prisma, { groundId: copy.groundId, participantId: String(copy.participantId), was: { text: String(copy.text ?? ''), whenSaid: copy.whenSaid ?? null }, says: String(kept.text ?? ''), when: kept.whenSaid ?? null, by: null, on: new Date() }).catch(() => 0);
+  await keepAMoveOnItsPromise(prisma, { groundId: copy.groundId, participantId: String(copy.participantId), promiseId: keptId, was: { text: String(copy.text ?? ''), whenSaid: copy.whenSaid ?? null }, says: String(kept.text ?? ''), when: kept.whenSaid ?? null, by: null, on: new Date() }).catch(() => 0);
   await db.groundCommitment.delete({ where: { id: copyId } });
   return true;
 }
