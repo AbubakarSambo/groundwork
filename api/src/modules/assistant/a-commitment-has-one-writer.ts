@@ -13,6 +13,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { thePromisesNow } from '../board/where-each-thing-stands-now';
 import type { WhatAPromiseNowIs } from './a-correction-is-checked-like-a-claim';
 import { theDay } from './a-change-said-back-first';
+import { keepAMoveOnItsPromise } from '../conversation/a-correction-is-kept-on-its-item';
 
 export async function addACommitment(
   prisma: PrismaService,
@@ -127,7 +128,7 @@ export async function settleAPromiseByACorrection(
   const db = prisma as any;
   /* How many rows it changed, so what Ask says it changed is what was written (retest 21, D-02-R21-01). */
   if (p.table === 'commitment') {
-    const [row] = await thePromisesNow<{ groundId: string; status: string }>(prisma, { id: p.id }, { select: { groundId: true, status: true } }).catch(() => []);
+    const [row] = await thePromisesNow<{ groundId: string; status: string; participantId: string | null; text: string | null }>(prisma, { id: p.id }, { select: { groundId: true, status: true, participantId: true, text: true } }).catch(() => []);
     const by = row?.groundId && p.byUserId ? await Promise.resolve(db.groundParticipant?.findFirst?.({ where: { groundId: row.groundId, userId: p.byUserId }, select: { id: true } })).catch(() => null) : null;
     /* Open again is said and not yet settled, as a promise is before anybody settles it: nothing of how it ended is kept (D-17-R32-02). */
     const open = p.nowIs === 'OPEN';
@@ -140,6 +141,10 @@ export async function settleAPromiseByACorrection(
       /* And its words lose the old day, so no reader says it again (retest 41, D-03-R41-01: "ring the Birembo in-charge on Tuesday morning"). */
       ...(open && p.dueOn ? { whenSaid: `by ${theDay(p.dueOn, now)}`, whenSaidWordForWord: false, ...(p.says ? { text: p.says, action: p.says, saidWordForWord: false } : {}) } : {}),
     } });
+    /* And in the reading of the check-in it was said in, so reading that check-in again keeps the move (Hafsah, 28 December). */
+    if (open && p.dueOn && row?.groundId && row.participantId && row.text) {
+      await keepAMoveOnItsPromise(prisma, { groundId: row.groundId, participantId: row.participantId, was: row.text, says: p.says ?? row.text, when: `by ${theDay(p.dueOn, now)}`, by: p.byUserId ?? null, on: now }).catch(() => 0);
+    }
     return 1;
   }
   if (p.nowIs === 'DONE') { await db.personObjective.update({ where: { id: p.id }, data: { status: 'MET', statusChangedAt: now } }); return 1; }
@@ -168,4 +173,17 @@ export async function aPromiseSettledOnWordsThatDoNotStand(prisma: PrismaService
 export async function whoseWordsSettledAPromise(prisma: PrismaService, id: string, participantId: string): Promise<number> {
   const done = await (prisma as any).groundCommitment.updateMany({ where: { id, settledByParticipantId: null, settledBy: 'SAID' }, data: { settledByParticipantId: participantId } });
   return done?.count ?? 0;
+}
+
+/**
+ * A PROMISE KEPT TWICE IS KEPT ONCE (retest 42, D-03-R42-01). Moses told Chat his nine sites list was on his list four times; the copies were
+ * called off, so the board said "4 were called off" of promises nobody called off. A copy the person names is folded into the promise it
+ * repeats: the copy goes, as a promise whose line is replaced goes (a-promise-goes-with-its-line), and the one kept is unchanged.
+ */
+export async function foldACopyIntoItsPromise(prisma: PrismaService, copyId: string, keptId: string): Promise<boolean> {
+  const db = prisma as any;
+  const [copy, kept] = await Promise.all([copyId, keptId].map((id) => thePromisesNow<{ id: string; groundId: string; participantId: string | null }>(prisma, { id }, { select: { id: true, groundId: true, participantId: true } }).then((r) => r[0] ?? null, () => null)));
+  if (!copy || !kept || copy.groundId !== kept.groundId || copy.participantId !== kept.participantId) return false;
+  await db.groundCommitment.delete({ where: { id: copyId } });
+  return true;
 }

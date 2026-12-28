@@ -29,6 +29,7 @@ import {
   theItemsToCompareAgainst, theAssessmentIn, theColumnWith, whenItWasSaid,
   type AMessage, type AnItem, type AnotherPersonsLine, type HowItEnded, type TheAssessment, type TheMaterial, type TheReadParts,
 } from './the-assessment';
+import { withTheCorrectionsKept } from './a-correction-is-kept-on-its-item';
 import { whatTheySayAgainstTheLead, THE_TIMES_IT_IS_ASKED } from './what-they-say-against-the-lead';
 import { oneOfEach } from './what-happened-to-what-they-said';
 import { withTheConfirmationsKept } from './confirmed-by-who-received-it';
@@ -388,6 +389,8 @@ export async function assessTheConversation(deps: AssessmentDeps, checkInId: str
     /* A line somebody confirmed, or a document of theirs backs, stays proved when the check-in is read again: the stamp on the line is the
        owner (D-04-R3-01, D-12-R6-01). */
     const confirmed = ((await deps.prisma.recordEntry?.findMany?.({ where: { checkInId, OR: [{ confirmedAt: { not: null } }, { anchoredDocumentId: { not: null } }] }, select: { text: true, confirmedAt: true, anchoredOrigin: true } })?.catch?.(() => [])) ?? []) as { text: string; confirmedAt?: Date | null; anchoredOrigin?: string | null }[];
+    /* A correction made in Ask on an item of this check-in, a move among them, stays when the check-in is read again (the first principle). */
+    withTheCorrectionsKept(assessment, theAssessmentIn(row.sessionReport));
     const kept = withTheConfirmationsKept(assessment, confirmed.filter((l) => l.confirmedAt || mayBeProof(l.anchoredOrigin)).map((l) => ({ text: l.text, byDocument: !l.confirmedAt }))) ?? assessment;
     await deps.prisma.checkIn.update({ where: { id: checkInId }, data: { sessionReport: theColumnWith(kept, row.sessionReport) as any } });
     /* What this person said is weighed against the others' claims now, in this same read, not only at their next check-in. */
