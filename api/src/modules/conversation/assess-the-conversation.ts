@@ -159,10 +159,11 @@ export async function assessTheConversation(deps: AssessmentDeps, checkInId: str
     const openPromises = (await theirOpenPromisesAcrossTheOrganisation<any>(deps.prisma, row.groundId, row.participantId, {
       select: { id: true, text: true, action: true, whenSaid: true, createdAt: true, alsoSaidAs: true }, orderBy: { createdAt: 'asc' }, take: 30,
     })).map((c) => ({ id: String(c.id), text: String(c.text ?? ''), action: String(c.action ?? '').trim() || null, whenSaid: c.whenSaid ?? null, saidOn: dayOf(c.createdAt), alsoSaidAs: (c.alsoSaidAs ?? []) as string[] })).filter((c) => c.text);
-    /* And those settled since this conversation began, so words about one later in it name it and never keep it again (retest 53, D-03-R53-01). */
-    const settledHere = row.startedAt ? (await thePromisesNow<any>(deps.prisma, { groundId: row.groundId, participantId: row.participantId, status: { in: ['DONE', 'NOT_DONE'] }, settledAt: { gte: row.startedAt } } as any, {
+    /* And those this conversation settled, so words about one later in it name it and never keep it again (retest 53, D-03-R53-01). Known by the
+       check-in that settled it: settledAt is the day it happened, so one forgotten yesterday was settled "before" this conversation began. */
+    const settledHere = (await thePromisesNow<any>(deps.prisma, { groundId: row.groundId, participantId: row.participantId, status: { in: ['DONE', 'NOT_DONE'] }, settledInCheckInId: checkInId }, {
       select: { id: true, text: true, action: true, whenSaid: true, createdAt: true, alsoSaidAs: true, status: true }, take: 30,
-    }).catch(() => [])).map((c) => ({ id: String(c.id), text: String(c.text ?? ''), action: String(c.action ?? '').trim() || null, whenSaid: c.whenSaid ?? null, saidOn: dayOf(c.createdAt), alsoSaidAs: (c.alsoSaidAs ?? []) as string[], settled: c.status === 'DONE' ? 'kept' : 'not kept' })).filter((c) => c.text) : [];
+    }).catch(() => [])).map((c) => ({ id: String(c.id), text: String(c.text ?? ''), action: String(c.action ?? '').trim() || null, whenSaid: c.whenSaid ?? null, saidOn: dayOf(c.createdAt), alsoSaidAs: (c.alsoSaidAs ?? []) as string[], settled: c.status === 'DONE' ? 'kept' : 'not kept' })).filter((c) => c.text);
     openPromises.push(...settledHere);
     /*
      * WHAT THE LEAD ATTACHED, WHICH EVERYBODY ON THE CHECK-IN MAY OPEN. A lead who puts the team's numbers in a sheet has given
