@@ -111,7 +111,7 @@ import { everyLineTheFinalCheckPasses, type WhatTheRecordHolds } from '../conver
 import { whatTheRecordHolds } from '../conversation/what-the-record-holds';
 import { whatALineOfTheirsIsCalled } from '../conversation/what-happened-to-what-they-said';
 import { OneAtATime } from './one-warm-up-at-a-time';
-import { stillRaised, notRaisedAgain, sayingWhatWentQuiet } from '../board/a-blocker-nobody-raised-again';
+import { theLastSessionEachAnswered, stillRaised, notRaisedAgain, sayingWhatWentQuiet } from '../board/a-blocker-nobody-raised-again';
 import { pickTheFinding, draftThePicture, draftTheQuestion, WHY_NO_QUESTION } from './the-picture-is-drafted-from-the-reads';
 import { sentenceWithANumber } from './where-you-are-against-what-you-named';
 import { whatThisDocumentIs } from '../documents/what-kind-of-thing-a-document-is';
@@ -4242,13 +4242,10 @@ Close the report by framing - neutrally, without recommending one - the choice n
      * introductions" on the closing report of a ground where the introductions happened in week six.
      */
     /* In the team's numbering, from the one owner (R4): the session picture below compares these with the report's own session. */
-    const allCheckIns = await this.prisma.checkIn.findMany({ where: { groundId }, select: { id: true, participantId: true, sessionNumber: true, status: true } });
+    const allCheckIns = await this.prisma.checkIn.findMany({ where: { groundId }, select: { id: true, participantId: true, sessionNumber: true, status: true, closedReason: true, turns: { where: { role: 'PERSON' as any }, take: 1, select: { id: true } } } });
     const theNumbering = await theRoundOn(this.prisma, groundId).catch(() => null);
     const sessionOfCheckIn = new Map(allCheckIns.map((c) => [c.id, inTheTeamsSession(theNumbering, c.participantId, c.sessionNumber)]));
-    const latestSessionByPerson = new Map<string, number>();
-    for (const c of allCheckIns.filter((c) => c.status === CheckInStatus.COMPLETED)) {
-      latestSessionByPerson.set(c.participantId, Math.max(latestSessionByPerson.get(c.participantId) ?? 0, sessionOfCheckIn.get(c.id)!));
-    }
+    const latestSessionByPerson = theLastSessionEachAnswered(allCheckIns, (id) => sessionOfCheckIn.get(id));
     const withSession = (depRows as any[]).map((d) => ({ ...d, statedInSession: d.sourceCheckInId ? sessionOfCheckIn.get(d.sourceCheckInId) ?? null : null }));
     let currentDeps = stillRaised(withSession, latestSessionByPerson);
     const wentQuiet = notRaisedAgain(withSession, latestSessionByPerson).length;

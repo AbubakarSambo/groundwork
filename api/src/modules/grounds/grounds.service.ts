@@ -49,7 +49,7 @@ import { withoutBankDetails, withoutBankDetailsInEachTurn } from '../documents/b
 import { whenTheirNextCheckInWouldOpen } from './when-the-teams-next-check-in-opens';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
 import { A_GROUND_THE_JOBS_LEAVE_ALONE, A_GROUND_IS_HELD, hasEnded, hasStalled, isHeld, isShut, mayChangeOnItsOwn, whyItRefuses, whyAJoinLinkRefuses, WHILE_IT_IS_HELD, IT_RAN_OUT_OF_TIME } from './a-ground-that-has-ended';
-import { AT_LEAST_ONE_ACCOUNT, anAnswerWhere, isAnAccountGiven } from './an-answer-includes-a-refusal';
+import { AT_LEAST_ONE_ACCOUNT, anAnswerWhere, isAnAccountGiven, wasAQuietClose } from './an-answer-includes-a-refusal';
 import { isNotLetInYet, whoIsNotLetInYet, theWaitingToBeLetInLine, markedNotLetIn } from './who-an-admin-did-not-let-in';
 import { whoHasNotJoinedYet, theNotJoinedYetLine } from './invited-not-joined-yet';
 import { theRoundOn, theLatestRoundWithAnAccount, theSessionAndItsCount, withWhoHasNotJoinedMarked } from './this-sessions-count';
@@ -9481,7 +9481,7 @@ export class GroundsService {
         /* For the one sentence that says who else reads it: the lead's first name. */
         ground: { select: { initiatorId: true, cadence: true, cadenceDays: true, participants: { select: { id: true, userId: true, nameGiven: true, user: { select: { firstName: true, lastName: true } } } } } },
         checkIns: {
-          select: { sessionNumber: true, completedAt: true, status: true },
+          select: { sessionNumber: true, completedAt: true, status: true, closedReason: true, turns: { where: { role: 'PERSON' as any }, take: 1, select: { id: true } } },
           orderBy: { sessionNumber: 'asc' },
         },
       },
@@ -9499,7 +9499,9 @@ export class GroundsService {
 
     // Insights unlock once the participant has at least one completed session.
     // First session per ground is always free, so no separate billing gate needed.
-    const hasCompleted = sessions.some(s => s.status === 'COMPLETED');
+    /* The weeks they answered. One the clock closed with nothing said adds nothing to a record of what they said. */
+    const answered = (participant.checkIns ?? []).filter((c) => c.status === 'COMPLETED' && !wasAQuietClose(c)).length;
+    const hasCompleted = answered > 0;
     if (!hasCompleted) {
       return { sessions, specificity: null, confidence: null, patterns: null, insightsLocked: true, promises };
     }
@@ -9511,8 +9513,7 @@ export class GroundsService {
     const specLabel = avg >= 0.65 ? 'high' : avg >= 0.35 ? 'moderate' : 'low';
 
     // Confidence score - how many completed sessions cross-referenced against specificity
-    const completedCount = sessions.filter(s => s.status === 'COMPLETED').length;
-    const confScore = Math.min(5, completedCount + (avg >= 0.5 ? 1 : 0));
+    const confScore = Math.min(5, answered + (avg >= 0.5 ? 1 : 0));
     const confLabel = confScore >= 4 ? 'High' : confScore >= 2 ? 'Building' : 'Early';
     const confDesc = confScore >= 4
       ? 'Multiple check-ins cross-referenced. Your record carries strong evidential weight.'

@@ -1,3 +1,4 @@
+import { wasAQuietClose } from './an-answer-includes-a-refusal';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { GroundsService } from './grounds.service';
@@ -191,7 +192,7 @@ export async function readTheCompanyPage(prisma: PrismaService, grounds: Grounds
   const teams = theTeamsIn(memberships as any[]);
   const checkInsThisWeek = readsEverything
     ? mayOpen.reduce((n, g) => n + (g.checkIns ?? []).filter((c: any) =>
-        c.status === 'COMPLETED' && !c.isSetup && c.completedAt && now.getTime() - new Date(c.completedAt).getTime() <= WEEK_MS).length, 0)
+        c.status === 'COMPLETED' && !c.isSetup && !wasAQuietClose(c) && c.completedAt && now.getTime() - new Date(c.completedAt).getTime() <= WEEK_MS).length, 0)
     : null;
 
   const page = companyPage({
