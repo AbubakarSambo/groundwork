@@ -124,6 +124,24 @@ describe('in the organisation’s currency, in full sentences', () => {
   });
 });
 
+describe('why spending was declined', () => {
+  it('is each amount and the reason given, the largest first, with nobody named and nothing said of what it was for', async () => {
+    const w = aHundredPeople();
+    const declined = w.spend.filter((r) => r.status === 'declined' && r.createdAt >= new Date('2026-09-01T00:00:00Z') && r.createdAt < new Date('2026-10-01T00:00:00Z'));
+    declined[0].amount = 1_000; declined[0].declineReason = null;
+    const why = await finance(w).whyDeclined(w.as('finance.m1'), '2026-09', TODAY);
+    expect(why).toHaveLength(declined.length);
+    expect(why[0]).toEqual({ amount: 'KES 64,000', why: 'The budget is committed.' });
+    expect(why[why.length - 1]).toEqual({ amount: 'KES 1,000', why: null });
+    expect(await finance(w).whyDeclined(w.as('finance.m1'), '2025-01', TODAY)).toEqual([]);
+  });
+  it('is read by the readers of the totals and nobody else', async () => {
+    const w = aHundredPeople();
+    await expect(finance(w).whyDeclined(w.as('ceo'), '2026-09', TODAY)).resolves.toBeDefined();
+    for (const who of ['sales.head', 'sales.manager', 'hr.m1', 'sales.m1', 'finance.m2']) await expect(finance(w).whyDeclined(w.as(who), '2026-09', TODAY)).rejects.toThrow(ForbiddenException);
+  });
+});
+
 describe('who reads it', () => {
   it('whoever looks after finance, and the admins, read it; each reads their own kind', async () => {
     const w = aHundredPeople();

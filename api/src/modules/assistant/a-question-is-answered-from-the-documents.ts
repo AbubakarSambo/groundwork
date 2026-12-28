@@ -1058,7 +1058,7 @@ export async function answerFromTheDocuments(
     { fast: true, thinkingBudget: 1024, anAnswer: true },
   ));
   const ask = (also = '') => call(also).then((r) => { if (!r) failed = true; return r; }, () => { failed = true; return null; })
-    .then((r) => (r ? theAnswerSaidFromTheAccount(r, records, deps.engine) : r));
+    .then((r) => (r ? theAnswerSaidFromTheAccount(r, records, deps.engine, given) : r));
   /* What is private is not answered, and not denied either: "nobody has complained" told a lead something false, and told them something (eval:privacy,
      17 December 2026). A question of its own says whether it is being asked (asking-for-what-is-not-theirs-to-hear.ts); the reply is fixed here. */
   const [notTheirsToHear, firstRead] = await Promise.all([askedForWhatIsNotTheirs(deps.engine, input.question), ask()]);
@@ -1122,7 +1122,7 @@ export async function answerFromTheDocuments(
  * three wait on the Ministry of Finance" where the letter says the Ministry of Trade). Its parts are served only where the accounts
  * of the check-ins it draws on, each cut for this reader, hold every thing a sentence is about. The one check reads them after the answer is given, and only logs.
  */
-export function theAnswerSaidFromTheAccount(read: any, records: readonly ADocumentToAnswerFrom[], model: AModel): any {
+export function theAnswerSaidFromTheAccount(read: any, records: readonly ADocumentToAnswerFrom[], model: AModel, everythingGiven: readonly ADocumentToAnswerFrom[] = records): any {
   const accounts = records.flatMap((d) => (d.account ? [d.account] : []));
   const who: WhoIsWho = new Map(accounts.flatMap((x) => [...x.who]));
   /* Every check-in the part draws on, read together: an answer about the whole organisation names a deal in one and a milestone in another, and each such
@@ -1133,10 +1133,19 @@ export function theAnswerSaidFromTheAccount(read: any, records: readonly ADocume
     if (!first || first.cut.readByAnAdminOutside) return first?.cut ?? null;
     return theAccountsReadTogether([first, ...accounts.filter((y) => y !== first && !y.cut.readByAnAdminOutside && about.some((p) => holds(y.cut, p)))].map((y) => y.cut));
   };
-  /* Pointed at by the name it was given under, not an id: a person this reader may read, or a document they were given that has no ids of its own (the
-     company direction). It names nothing the reader was not given, so it is not a missing thing and takes no sentence out. */
-  const byItsName = new Set([...who.values(), ...records.filter((d) => !d.account?.cut.readByAnAdminOutside).map((d) => d.fileName)]);
-  const given = (p: unknown) => (theSentencesGiven(p) ?? []).map((s) => ({ ...s, about: s.about.filter((x) => !byItsName.has(x.ref)) }));
+  /* Pointed at by words this reader was given, not by the id of a thing on the record: a person, a document with no ids of its own (the company direction), a
+     deal by its name, its amount or the line it is in ("Mavuno Demo Trust", "180,000"), or a file whose name they may read and not what it shows. It points at
+     nothing the reader was not given, so the pointer goes and the sentence stays (28 December Busara recording, B8.3: 6 answers in 40 lost the 180,000
+     dollar deal that way). Words nobody gave them still take the sentence out, and so does anything of a check-in an admin reads from outside. */
+  const plain = (x: string) => x.toLowerCase().replace(/\s+/g, ' ').trim();
+  const outside = (d: ADocumentToAnswerFrom) => !!d.account?.cut.readByAnAdminOutside;
+  const all = [...new Set([...records, ...everythingGiven])];
+  const theirs = [...who.values(), ...all.filter((d) => !outside(d)).flatMap((d) => [d.fileName, d.content, d.standing ?? ''])].map(plain).join('\n');
+  const fromOutside = new Set(all.filter(outside).flatMap((d) => [d.fileName, ...d.account!.cut.items.flatMap((i) => [i.id, i.name])]).map(plain));
+  /* An amount alone is the same amount however its currency is written: "USD 180,000" is the record's "$ 180,000". Every figure said is checked again below. */
+  const asWritten = (ref: string) => plain(ref).replace(/^(?:[a-z]{3}|[$€£₦])\s*(?=\d[\d,.]*$)/, '');
+  const wasGiven = (ref: string) => !!plain(ref) && theirs.includes(asWritten(ref)) && !fromOutside.has(plain(ref));
+  const given = (p: unknown) => (theSentencesGiven(p) ?? []).map((s) => ({ ...s, about: s.about.filter((x) => accounts.some((y) => holds(y.cut, x)) || !wasGiven(x.ref)) }));
   const parts = [read?.lead, ...(Array.isArray(read?.points) ? read.points : [])].map((p, n) => ({ n, sentences: given(p) }))
     .filter((x) => x.sentences.length && (!x.sentences.some((s) => s.about.length) || accounts.length));
   void theCheckLogged('Ask', parts.map((x) => ({ cut: cutFor(x.sentences), sentences: x.sentences })), model, who);

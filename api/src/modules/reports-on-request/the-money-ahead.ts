@@ -11,6 +11,7 @@ import type { ATable } from './writing-the-report';
 import { readsTheOrganisationByDuty } from '../suites/who-holds-each-duty';
 import { readsByTheirDuty } from '../grounds/who-may-read-this-check-in';
 import { SpendingForFinanceService } from '../suites/the-spending-for-finance.service';
+import { inQuotes } from '../suites/a-question-about-a-request';
 import { aMonthInWords, thePaymentsExpected } from '../board/when-a-milestone-is-paid';
 import { F, NOT_YET_RAISED, aDay } from '../board/the-collections-record';
 import { aDayInFull } from '../board/raising-invoices-on-time';
@@ -68,11 +69,13 @@ export async function theMoneyAhead(
     }
   }
 
-  const spending: Awaited<ReturnType<SpendingForFinanceService['totals']>>[] = [];
+  const finance = new SpendingForFinanceService(prisma);
+  const spending: (Awaited<ReturnType<SpendingForFinanceService['totals']>> & { declinedWhy: Awaited<ReturnType<SpendingForFinanceService['whyDeclined']>> })[] = [];
   const last = a.to && a.to < a.now ? a.to : a.now;
   for (let d = new Date(Date.UTC((a.from ?? last).getUTCFullYear(), (a.from ?? last).getUTCMonth(), 1)); d <= last && spending.length < 12; d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1))) {
-    const t = await new SpendingForFinanceService(prisma).totals(reader, d.toISOString().slice(0, 7), a.now).catch(() => null);
-    if (t) spending.push(t);
+    const month = d.toISOString().slice(0, 7);
+    const t = await finance.totals(reader, month, a.now).catch(() => null);
+    if (t) spending.push({ ...t, declinedWhy: t.all.declined.count ? await finance.whyDeclined(reader, month, a.now).catch(() => []) : [] });
   }
 
   if (!payments.length && !likely.length && !spending.some((t) => t.all.asked.count)) return null;
@@ -97,6 +100,8 @@ export async function theMoneyAhead(
   if (payments.length) tables.push({ title: 'Each payment expected', columns: ['Client', 'What it is for', 'Currency', 'Amount', 'Expected in'], rows: payments.map((p) => [p.client, p.what, ...amount(p.amount), monthSaid(p.expectedMonth)]) });
   if (atRisk.length) tables.push({ title: 'Payments at risk', columns: ['Client', 'What it is for', 'Currency', 'Amount', 'Why'], rows: atRisk.map((p) => [p.client, p.what, ...amount(p.amount), p.why]) });
   if (spending.length) tables.push({ title: 'Spending', columns: ['Month', 'Currency', 'Approved', 'Paid', 'Still waiting for an answer', 'Declined'], rows: spending.map((t) => [t.monthSays, t.currency ?? '', n(t.all.approved.amount), n(t.all.paid.amount), n(t.all.waiting.amount), n(t.all.declined.amount)]) });
+  const declined = spending.flatMap((t) => t.declinedWhy.map((x) => ({ ...x, month: t.monthSays })));
+  if (declined.length) tables.push({ title: 'Why requests to spend were declined', columns: ['Month', 'Amount', 'The reason given'], rows: declined.map((x) => [x.month, x.amount, x.why ? inQuotes(x.why) : 'No reason was given']) });
   if (likely.length) tables.push({ title: 'Likely deals', columns: ['Deal', 'Currency', 'Amount', 'Likely to buy in'], rows: likely.map((l) => [l.name, ...amount(l.money && { currency: l.money.currency, value: l.money.amount }), monthSaid(l.month)]) });
 
   const text = [
@@ -105,6 +110,9 @@ export async function theMoneyAhead(
     atRisk.length ? '' : 'No payment is at risk on the record.',
     likely.length ? '' : 'No deal is likely on the sales boards.',
     ...(spending.length ? spending.map((t) => t.says) : ['No spending is kept on the record.']),
+    ...declined.map((x) => (x.why ? `A request from staff to spend ${x.amount} in ${x.month} was declined, and the reason given was ${inQuotes(x.why)}` : `A request from staff to spend ${x.amount} in ${x.month} was declined, and no reason was given.`)),
+    /* One update in three tied a declined 90,000 dollar request to a lost 90,000 dollar deal, and said the deal "may still be active". */
+    declined.length ? 'A request to spend is the organisation\'s own money going out. It is never a sale, a deal or a payment from a client, so one for the same amount as a deal says nothing about that deal, and the two are never compared or joined.' : '',
     ...tables.map((t) => `${t.title}\n${t.columns.join(' | ')}\n${t.rows.map((r) => r.join(' | ')).join('\n')}`),
   ].filter(Boolean).join('\n');
   return { id: 'money', kind: 'money', name: 'the payments, spending and likely deals', label: 'the payments expected, the spending and the likely deals on record', text, tables };

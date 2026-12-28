@@ -104,13 +104,15 @@ const THE_SECTIONS: { section: string; pick: (a: TheAssessment) => AnItem[]; typ
   /* A claim the read marks as a term they set out (isATerm, from whatItIs) is a term, never progress or a memory (D-307A). */
   { section: 'claims', pick: (a) => a.claims ?? [], type: (i) => ((i as any).isATerm === true ? 'TERM' : 'PROGRESS') },
   { section: 'workUpdates', pick: (a) => a.workUpdates ?? [], type: PROGRESS },
+  /* A correction's line is the whole of what they said before as it now stands (`shouldSay`), so a correction of one part of a line keeps the
+     rest: Joy's "it was Thursday, not Friday" replaced her whole 730 dollars line and the figure went with it (fix plan 16, V1). It is read
+     before the figures and the days, so a bare figure or day inside it is this line and not one beside it: "16 applications went to credit.",
+     never "16". */
+  { section: 'corrections', pick: (a) => (a.corrections ?? []).map((c: any) => (typeof c.shouldSay === 'string' && c.shouldSay.trim() ? { ...c, words: c.shouldSay } : c)), type: PROGRESS },
   { section: 'numbers', pick: (a) => a.numbers ?? [], type: PROGRESS },
   { section: 'dates', pick: (a) => a.dates ?? [], type: () => 'TIMEFRAME' },
   ...([
     ['documents', (a) => a.documents ?? [], PROGRESS],
-    /* A correction's line is the whole of what they said before as it now stands (`shouldSay`), so a correction of one part of a line keeps the
-       rest: Joy's "it was Thursday, not Friday" replaced her whole 730 dollars line and the figure went with it (fix plan 16, V1). */
-    ['corrections', (a) => (a.corrections ?? []).map((c: any) => (typeof c.shouldSay === 'string' && c.shouldSay.trim() ? { ...c, words: c.shouldSay } : c)), PROGRESS],
     ['people', (a) => a.people ?? [], PROGRESS],
     ['compared.promisesDue', (a) => a.comparedWithLastTime?.promisesDue ?? [], PROGRESS],
     ['compared.figuresChanged', (a) => a.comparedWithLastTime?.figuresChanged ?? [], PROGRESS],

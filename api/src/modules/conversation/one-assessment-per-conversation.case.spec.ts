@@ -440,6 +440,22 @@ describe('a correction in the same conversation stamps the words it replaces, an
     expect(theRecordLinesIn(joys(false, 'proved'), () => true).find((l) => l.text === FIRST_WORDS)?.replaced).toBeUndefined();
     expect(theRecordLinesIn(joys(true, 'proved'), () => true).find((l) => l.text === FIRST_WORDS)?.replaced).toBe(true);
   });
+  /* The recording bench, 28 December: "18 applications went to credit.", then "no 16". Her record said only "16", because the bare figure was
+     kept first and the whole sentence of the correction gave way to it; with a day in the sentence the line took the day's kind. */
+  it('a corrected figure is on the record as the whole sentence, as progress, never as the bare figure or its day', () => {
+    const FIRST = '18 applications went to credit on Tuesday.';
+    const line = (section: string, from: number, x: object) => ({ id: `r1.${section}.0`, from: [from], whoMaySee: 'the people in this check-in', ...x });
+    const lines = theRecordLinesIn({
+      ...anAssessmentHolding(),
+      messages: [{ n: 1, turnId: 't1', where: 'check-in', at: null }, { n: 2, turnId: 't2', where: 'check-in', at: null }],
+      claims: [line('claims', 1, { words: FIRST, proof: 'said' })],
+      numbers: [line('numbers', 2, { words: '16', figure: '16' })],
+      dates: [line('dates', 1, { words: 'Tuesday', when: 'Tuesday' })],
+      corrections: [line('corrections', 2, { words: 'no 16', correctsWords: FIRST, shouldSay: '16 applications went to credit on Tuesday.' })],
+    } as any, () => true);
+    expect(lines.filter((l) => !l.replaced).map((l) => [l.type, l.text])).toEqual([['PROGRESS', '16 applications went to credit on Tuesday.']]);
+    expect(lines.filter((l) => l.replaced).map((l) => l.text)).toEqual([FIRST]);
+  });
 });
 
 describe('ASSESSMENT_READY is said once, after the readers, on every path', () => {
