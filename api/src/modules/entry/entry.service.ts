@@ -1,7 +1,6 @@
 import { theSessionANewcomerStartsIn } from '../grounds/the-session-a-person-is-on';
 import { aReadIsUnderWay } from '../conversation/the-read-is-owed';
 import { whenTheirFirstSessionOpens } from '../grounds/the-session-for-a-day';
-import { theSuitesOfferedAtTheStart } from '../assistant/the-suites-offered-at-the-start';
 import { REFERENCES_AND_RESOURCES, PEOPLE_AND_SETUP } from '../../common/the-tab-names';
 import { ABOUT_HOW_LONG } from '../../common/how-long-a-check-in-takes';
 import { notTheLeadHerself, herSetupWordsAsATurn, howSheDescribesHerself, aLineThatDescribesNothing } from './the-lead-is-you-in-her-report';
@@ -1951,20 +1950,12 @@ from finishing at all.`;
   }
 
   /** Saves the setup as a check-in; once it is one, it is no longer kept as a setup waiting to be finished, on any device. */
-  async commit(organizationId: string, initiatorId: string, dto: Parameters<EntryService['commitTheSetup']>[2]): Promise<Awaited<ReturnType<EntryService['commitTheSetup']>> & { suitesOffer?: string }> {
+  /* The suites are offered by Ask, the first time an admin talks to it, never by the save: writing the offer here held the save
+     about 11 seconds (D25-7), and on the signed-out path nobody ever saw it. */
+  async commit(organizationId: string, initiatorId: string, dto: Parameters<EntryService['commitTheSetup']>[2]): Promise<Awaited<ReturnType<EntryService['commitTheSetup']>>> {
     const made = await this.commitTheSetup(organizationId, initiatorId, dto);
     await this.keepTheUnfinishedSetup(initiatorId, null).catch(() => undefined);
-    /* The end of the setup chat is the start: an admin is offered the suites, once, and their answer is read in Ask (the-suites-offered-at-the-start.ts). */
-    const suitesOffer = (made as any)?.groundId ? await this.theSuitesOffered(organizationId, initiatorId, withoutBankDetails((dto.leadsOwnWords ?? []).join('\n\n'))).catch(() => null) : null;
-    return suitesOffer ? { ...made, suitesOffer } : made;
-  }
-
-  /** The suites offered to this admin at the end of the setup chat, parked under the key their Ask uses; null when they are not offered them now. */
-  private async theSuitesOffered(organizationId: string, userId: string, words: string): Promise<string | null> {
-    /* Their Ask entry, or the key Ask makes one under on their first question (ask.service.ts, whoIsAsking). */
-    const mine = await this.prisma.person.findFirst({ where: { organizationId, active: true, linkedUserId: userId }, select: { externalId: true } }).catch(() => null);
-    const extract = typeof (this.anthropic as any)?.extract === 'function' ? (...a: any[]) => (this.anthropic as any).extract(...a) : undefined;
-    return theSuitesOfferedAtTheStart(this.prisma as any, extract, { organizationId, userId, who: mine?.externalId ?? userId, words });
+    return made;
   }
 
   private async commitTheSetup(

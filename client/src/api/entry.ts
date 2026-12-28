@@ -397,8 +397,6 @@ export const entryApi = {
       whyInvitesFailed?: { email: string; because: string }[]
       /* A number given in the setup that did not keep, with why; the person is on the check-in either way. */
       numbersNotKept?: { email: string; because: string }[]
-      /* An admin of a new organisation, once: which suites are off and the offer to switch them on, answered in Ask (the-suites-offered-at-the-start.ts). */
-      suitesOffer?: string
     }>(opts?.ifThereIsOne ? '/entry/commit?ifThereIsOne=1' : '/entry/commit', payload).then(r => r.data),
 
   // Pre-auth update of the server-side draft, authorized by the draftToken
