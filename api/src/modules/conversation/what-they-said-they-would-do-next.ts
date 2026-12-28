@@ -115,8 +115,10 @@ export function theOnesToKeep(commitments: ACommitmentTheyMade[]): ACommitmentTh
     if (!worthWritingDown(c)) continue;
     const key = (c.action ?? '').toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
     if (kept.some((k) => (k.action ?? '').toLowerCase().replace(/[^a-z0-9 ]/g, '').trim() === key)) continue;
+    /* The places are for new promises: one on record said again is that promise, not a new one, so it takes none (retest 48, D-03-R47-02:
+       six old promises said again left the spare tap, the gutter check and the spare float unwritten). */
+    if (!c.sameAs && kept.filter((k) => !k.sameAs).length >= HOW_MANY_FROM_ONE_SESSION) continue;
     kept.push({ action: c.action.trim(), clear: aClearAction(c.clear), outcome: c.outcome?.trim() || null, when: c.when?.trim() || null, saidAt: c.saidAt ?? null, sameAs: c.sameAs ?? null });
-    if (kept.length >= HOW_MANY_FROM_ONE_SESSION) break;
   }
   return kept;
 }
