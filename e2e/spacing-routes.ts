@@ -55,6 +55,7 @@ export const SPACING_ROUTES: SpacingRoute[] = [
   { path: '/suite/todos', url: '/suite/todos', reader: 'lead', label: 'To-dos' },
   { path: '/suite/customers', url: '/suite/customers', reader: 'lead', label: 'Customers' },
   { path: '/suite/equipment', url: '/suite/equipment', reader: 'lead', label: 'Equipment' },
+  { path: '/suite/stock', url: '/suite/stock', reader: 'lead', label: 'Stock list' },
   { path: '/chat', url: '/chat', reader: 'lead', label: 'Ask' },
   { path: '/grounds/:id', url: `/grounds/${CHECK_IN}`, reader: 'lead', label: 'Check-in, lead' },
   { path: '/grounds/:id/p', url: `/grounds/${CHECK_IN}/p`, reader: 'participant', label: 'Check-in, participant' },

@@ -1002,3 +1002,8 @@ guard asks.
 - `gwui-ec-onboarding-talk`: the set-up chat as one card (Hafsah, 22 November 2026, fe12aea4c): the conversation is a card on the left with the reply row inside it at its foot, the side panel a card on the right level with its top, 48 pixels between them and at the sides as the page's own gutter, so the messages scroll inside the card and the reply row never leaves the screen.
 - `gwui-reading-column`: the 600 pixel reading column of the participant's conversation and own report, as a class rather than an inline style (design rule 12, 26 November 2026, 8d287f526).
 - `gwui-ready`, `gwui-ready-lines`: the "ready to send" part at the foot of the setup summary (FillsInAsYouTalk.tsx): the people ready to be invited and "Send 2 invitations". On a phone it stays at the foot of the summary while the list above it scrolls, so the button is never pushed out of the frame (Halden quarter test, R92, round 3 group 16).
+
+## Written up 28 December 2026: three parts that came in with the 27 December release
+- `gwui-held`: the box around what `Held` (`Skeleton.tsx`) keeps back until its reads are in. It is drawn as its contents, so it has no look of its own; it only passes the page's own gaps between sections through to what it holds.
+- `gwui-sec-title`: a section's title with its count beside it on the same line (`Section.tsx`, `count`), the design system's 8 pixel gap between them, wrapping on a narrow screen.
+- `gwui-ref-page`: References and resources (`ReferencesAndResources.tsx`), where a section's one line of explanation sits directly under its title, 4 pixels below, not at the right end of the title's line.

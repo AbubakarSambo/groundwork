@@ -63,13 +63,22 @@ function open() {
   )
 }
 
+/** Finishes once the panel lists the two of them. Before the colleagues have loaded nobody is known to have an address, so finishing then
+    opens the full save card instead: the same page, and not what these tests are about. */
+async function openAndFinish() {
+  open()
+  const panel = within(await screen.findByRole('complementary', { name: 'What is set so far' }))
+  await panel.findByText('Ben Juma', { ignore: 'option' })
+  await panel.findByText('Diana Omondi', { ignore: 'option' })
+  fireEvent.click(screen.getByRole('button', { name: 'Finish setting up' }))
+}
+
 describe('a lead who added her team on People first', () => {
   beforeEach(() => { localStorage.clear(); vi.clearAllMocks() })
 
   it('finds them in the box by name, and the save takes them as those colleagues with nothing typed again', async () => {
     seedHerSetup()
-    open()
-    fireEvent.click(await screen.findByRole('button', { name: 'Finish setting up' }))
+    await openAndFinish()
     /* Changed in F5 (stage 5): both are colleagues, so nobody needs an email and setup ends on one button. */
     expect(await screen.findByText('Ben Juma', { ignore: 'option' })).toBeTruthy()
     fireEvent.click(await screen.findByRole('button', { name: 'Send 2 invitations' }))
@@ -83,8 +92,7 @@ describe('a lead who added her team on People first', () => {
 
   it('a colleague picked from the list goes into the same box, kept with the setup, and is saved with the rest', async () => {
     seedHerSetup()
-    open()
-    fireEvent.click(await screen.findByRole('button', { name: 'Finish setting up' }))
+    await openAndFinish()
     /* Changed in F5 (stage 5): the full setup, with the picker, opens from the link under the name. Changed for recording 17, F1.2: the
        link says what it changes, not a lone "Change". */
     fireEvent.click(await screen.findByRole('button', { name: 'Change the name, how often it asks, or when it runs' }))
