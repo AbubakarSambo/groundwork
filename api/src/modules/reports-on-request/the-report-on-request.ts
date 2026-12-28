@@ -23,7 +23,6 @@ import { createHash } from 'crypto';
 import { theSentencesWithTheSpaceAfter } from '../../common/sentences';
 import { FORMATS, type AFormat } from '../files/one-builder-per-format';
 import { dayWords } from '../year-end/the-year-end-content';
-import { theDayZone } from '../../common/the-organisations-own-day';
 import { WHO_DECIDES_HOW_A_REPORT_READS } from '../reports/the-report-style';
 
 export type TheStage = 'gathering' | 'outline' | 'writing' | 'built' | 'stopped' | 'scheduled';
@@ -123,16 +122,15 @@ export function mayBeAboutThePeriod(p: APeriod | null, saidOn: Date | string | n
 }
 
 /**
- * THE DAY A REPORT READS THE WORK AS OF: the end of its period, never after today. A period that ended before the organisation's record began
- * has no work on record at its end, so it is read as the record first stood, at the end of the day it began. Halden Abuja's record began on
- * 7 January 2027, and its October to December report read the work as of 31 December, before any item was on record: the report had no list
- * of the work, and left out Ngozi's Customs bill (recording 14, F4.E6). Its lines were read all along, by the rule above.
+ * THE DAY A REPORT SAYS THE WORK'S DUE DAYS AGAINST: the end of its period, never after today. What it reads is everything on record by the
+ * day it is written, since what is said and filed after a period is often about it (mayBeAboutThePeriod). Both were once one day, the end of
+ * the period or the day the record began: the October to December report for DIL Abuja, written in January, left out the application filed
+ * in October and put on record in January ("with nothing filed yet"), and said a reply due on 5 January 2027 had been missed ("both
+ * applications missed their reply dates"), judged against the day the record began (recording 24, F2.1A and F2.8). Now what is included is
+ * the record as it stands, and whether a due day has passed is judged at the end of the period the report is about.
  */
-export function theDayTheWorkIsReadAsOf(p: APeriod | null, recordStarts: Date | null, now: Date = new Date()): Date | null {
-  if (!p) return null;
-  /* Days as the period keeps them, midnight UTC of the day: the record's first day is the organisation's own. */
-  const began = recordStarts ? new Date(`${new Intl.DateTimeFormat('en-CA', { timeZone: theDayZone(), year: 'numeric', month: '2-digit', day: '2-digit' }).format(recordStarts)}T00:00:00Z`).getTime() : -Infinity;
-  return new Date(Math.min(Math.max(p.to.getTime(), began) + 86_399_999, now.getTime()));
+export function theDayDueDaysAreSaidAgainst(p: APeriod | null, now: Date = new Date()): Date | null {
+  return p ? new Date(Math.min(p.to.getTime() + 86_399_999, now.getTime())) : null;
 }
 
 /**
