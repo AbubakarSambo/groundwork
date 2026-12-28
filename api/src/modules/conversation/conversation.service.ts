@@ -9145,7 +9145,7 @@ ${told}` : '';
 
     const theirs = await this.prisma.groundCommitment.findMany({
       where: { groundId: row.groundId, participantId: row.participantId },
-      select: { id: true, text: true, whenSaid: true, status: true, saidAgainIn: true, statedInSession: true },
+      select: { id: true, text: true, whenSaid: true, status: true, saidAgainIn: true, statedInSession: true, alsoSaidAs: true },
     }).catch(() => [] as any[]);
 
     /* This check-in's lines as they stand now, read through the owner, so each promise keeps the line it was written from, and goes with
@@ -9158,7 +9158,9 @@ ${told}` : '';
       const c = { ...kept, action: theirQuotationMarksBack(kept.action, said), when: kept.when ? theirQuotationMarksBack(kept.when, said) : kept.when };
       /* The same promise said short and then whole, in this one check-in, is one row in the fuller words. */
       /* The promise on record the reading says this is, said again in other words: that one, never a second (retest 46, D-03-R46-01). */
-      const named = c.sameAs ? (theirs as any[]).find((h) => h.id === c.sameAs) ?? null : null;
+      /* Or the one they folded these words into in Chat: kept on the promise, so no reading decides it again (retest 52, D-03-R49-01). */
+      const named = (c.sameAs ? (theirs as any[]).find((h) => h.id === c.sameAs) : null)
+        ?? (theirs as any[]).find((h) => (h.alsoSaidAs ?? []).some((w: string) => theSamePromise({ text: w, whenSaid: null }, { action: c.action, when: null }))) ?? null;
       const fuller = named ? null : (theirs as any[]).map((h) => ({ h, which: h.statedInSession === row.sessionNumber && h.status === 'UNKNOWN' ? theFullerPromise({ text: h.text ?? '', when: h.whenSaid }, { text: c.action, when: c.when }) : null })).find((x) => x.which);
       if (fuller) {
         if (fuller.which === 'existing') continue;

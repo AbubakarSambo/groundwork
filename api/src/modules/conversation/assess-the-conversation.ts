@@ -157,8 +157,8 @@ export async function assessTheConversation(deps: AssessmentDeps, checkInId: str
      */
     /* In every check-in of theirs in this organisation (theirOpenPromisesAcrossTheOrganisation, retest 14, D-02-R14-07): one person, one set of promises. */
     const openPromises = (await theirOpenPromisesAcrossTheOrganisation<any>(deps.prisma, row.groundId, row.participantId, {
-      select: { id: true, text: true, action: true, whenSaid: true, createdAt: true }, orderBy: { createdAt: 'asc' }, take: 30,
-    })).map((c) => ({ id: String(c.id), text: String(c.text ?? ''), action: String(c.action ?? '').trim() || null, whenSaid: c.whenSaid ?? null, saidOn: dayOf(c.createdAt) })).filter((c) => c.text);
+      select: { id: true, text: true, action: true, whenSaid: true, createdAt: true, alsoSaidAs: true }, orderBy: { createdAt: 'asc' }, take: 30,
+    })).map((c) => ({ id: String(c.id), text: String(c.text ?? ''), action: String(c.action ?? '').trim() || null, whenSaid: c.whenSaid ?? null, saidOn: dayOf(c.createdAt), alsoSaidAs: (c.alsoSaidAs ?? []) as string[] })).filter((c) => c.text);
     /*
      * WHAT THE LEAD ATTACHED, WHICH EVERYBODY ON THE CHECK-IN MAY OPEN. A lead who puts the team's numbers in a sheet has given
      * them as surely as if she had typed them (Hafsah, 22 September), and what her assessment reads reaches everybody: the team's

@@ -186,6 +186,8 @@ export async function foldACopyIntoItsPromise(prisma: PrismaService, copyId: str
   if (!copy || !kept || copy.groundId !== kept.groundId || copy.participantId !== kept.participantId) return false;
   /* And in the readings: the copy said in a check-in is the promise kept, so reading that check-in again keeps it once (retest 45, D-03-R45-02). */
   await keepAMoveOnItsPromise(prisma, { groundId: copy.groundId, participantId: String(copy.participantId), promiseId: keptId, was: { text: String(copy.text ?? ''), whenSaid: copy.whenSaid ?? null }, says: String(kept.text ?? ''), when: kept.whenSaid ?? null, by: null, on: new Date() }).catch(() => 0);
+  /* The copy's words stay on the promise kept, so a later reading knows they are this promise (retest 52, D-03-R49-01). */
+  await db.groundCommitment.update({ where: { id: keptId }, data: { alsoSaidAs: { push: String(copy.text ?? '') } } }).catch(() => undefined);
   await db.groundCommitment.delete({ where: { id: copyId } });
   return true;
 }

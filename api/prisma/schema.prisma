@@ -6255,6 +6255,9 @@ model GroundCommitment {
   /// The sessions they said it again in, unresolved. Saying it again is not a second commitment -
   /// it is the same one, still open, and this is what makes that countable.
   saidAgainIn Int[] @default([]) @map("said_again_in")
+  /// The words of copies the person folded into this promise ("the ride is part of the nine sites list"), so every later reading
+  /// knows those words are this promise and never keeps them again (retest 52, D-03-R49-01).
+  alsoSaidAs String[] @default([]) @map("also_said_as")
   /// WHEN IT WAS SETTLED, DONE OR NOT DONE, so "kept in the last four weeks" counts by when it was
   /// settled, not when it was promised (week 9). Null while it is open, and on rows settled before
   /// this column existed.

@@ -708,7 +708,7 @@ export interface TheMaterial {
    * words alone ("I'll tell her myself.") cannot be read against what they say in another check-in (retest 19, D-02-R14-07), so the read is
    * given both.
    */
-  openPromises: { id: string; text: string; action?: string | null; whenSaid: string | null; saidOn?: string | null }[];
+  openPromises: { id: string; text: string; action?: string | null; whenSaid: string | null; saidOn?: string | null; alsoSaidAs?: string[] }[];
   /**
    * WHAT THE OTHER PEOPLE IN THIS CHECK-IN HAVE SAID, as everybody in it may read it, so each claim of this person is weighed against the
    * record and not against their own words alone (Msingi rounds 5 to 7, R5-13). Only to judge `theRecord` on a claim: never an item of theirs.
@@ -828,7 +828,7 @@ export function theMaterialAsText(m: TheMaterial): string {
 function theOpenPromisesAsText(m: TheMaterial): string[] {
   if (!m.openPromises.length) return [];
   return ['', 'THEIR PROMISES STILL OPEN ON THE RECORD, made before this conversation or earlier in it (say in comparedWithLastTime.promisesDue what happened to each; a promise to send something, such as a file, a timesheet or a document, is kept when that thing comes; a figure said in the conversation keeps a promise to give that figure; in `words`, copy the words that settled it):',
-    ...m.openPromises.map((c) => `  [${aPromisesId(c.id)}] ${c.text}${c.action && c.action !== c.text ? ` (meaning: ${c.action})` : ''}${c.saidOn || c.whenSaid ? ` (${[c.saidOn && `said on ${c.saidOn}`, c.whenSaid].filter(Boolean).join(', ')})` : ''}`)];
+    ...m.openPromises.map((c) => `  [${aPromisesId(c.id)}] ${c.text}${c.action && c.action !== c.text ? ` (meaning: ${c.action})` : ''}${c.saidOn || c.whenSaid ? ` (${[c.saidOn && `said on ${c.saidOn}`, c.whenSaid].filter(Boolean).join(', ')})` : ''}${c.alsoSaidAs?.length ? ` (they said this is the same promise as: ${c.alsoSaidAs.map((w) => `"${w}"`).join('; ')})` : ''}`)];
 }
 
 /**
