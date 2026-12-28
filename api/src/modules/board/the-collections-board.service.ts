@@ -1,5 +1,6 @@
 import { thePatternsKeptOn } from './the-patterns-in-an-offices-items';
 import { theFillerFor } from '../account/the-facts-said';
+import { theAccountOf } from '../account/the-account';
 import { theTargetsNow } from './where-each-thing-stands-now';
 import { mayReadTheLine, EVERYBODY } from '../conversation/who-may-read-a-line';
 import { theRelease3InvoicesIsOn, thePeopleWhoMayRaise, whoRaisesInvoices, theOrganisationsBills, theRaisingPattern, theInvoicesToRaise, theLeadIsToldOf, whatIsLateToRaise } from './raising-invoices-on-time';
@@ -12,7 +13,6 @@ import { aClaimIn } from './the-persons-record';
 import { BILL, LOAN_OWED, FOLLOWS_UP_ID, F, OFFICE_ITEM, OFFICE_ITEMS, aBillIsNamed, theCollectionsBoardTypeFor } from './the-collections-record';
 import { buildTheOfficeItemsBoard, type AnOfficeItemOnTheBoard } from './an-offices-open-items';
 import { theRisksAsThisReaderReadsThem, type ARiskForAReader } from './the-risk-writer';
-import { theProofOnEachItem } from './the-proof-on-each-item';
 import { theDifferencesThisReaderMaySee } from '../alignment/the-reconciliation-runs';
 import { DUE_ON_AN_EVENT, MAY_BE_DUE, whatALineDoesToABill, type ALineKept } from './a-fee-note-due-on-an-event';
 import { aFilesName } from '../documents/a-documents-name';
@@ -171,34 +171,26 @@ export function theBillsThisReaderMayRead<T extends { ownerParticipantId: string
 }
 
 /**
- * AN OFFICE'S OPEN ITEMS ON RECORD (an-offices-open-items.ts): each item, the documents filed on it that show a step of it, the check-ins
- * whose lines named it, and the last day a line named it. A line names an item where its words hold the item's name.
+ * AN OFFICE'S OPEN ITEMS ON RECORD (an-offices-open-items.ts), READ FROM THE ACCOUNT (recording 24, fix 1). The board ran its own query for
+ * items and its own rule for the last day somebody spoke of one (the item's exact name inside a line), so after the officer said a request
+ * was approved and a new one was sent, it still showed the first overdue, left out the second, and said "Nobody has spoken of it for 3
+ * weeks", while Ask and the reports read the account. Each item, its stage, its one due day, what proves it and what was said of it are the
+ * account's (theAccountOf): the items that stand, at the stage they stand at, and the lines that name them as the account reads them.
  */
-export async function theOfficeItemsOnRecord(prisma: any, groundId: string, zone: string): Promise<AnOfficeItemOnTheBoard[]> {
-  const items = ((await Promise.resolve(prisma?.workItem?.findMany?.({
-    where: { groundId, kind: OFFICE_ITEM },
-    select: { id: true, kind: true, name: true, stage: true, ownerParticipantId: true, dueAt: true, fields: true, createdAt: true, sourceEntryId: true },
-    orderBy: { createdAt: 'asc' },
-  })).catch(() => [])) ?? []) as any[];
-  if (!items.length) return [];
-  /* What proves each item, from the one owner of proof (the-proof-on-each-item.ts): the proved lines, and what is filed by the fixed rules. */
-  const proofOn = await theProofOnEachItem(prisma, groundId, items);
-  const lines = ((await Promise.resolve(prisma?.recordEntry?.findMany?.({
-    where: { participant: { groundId }, disputedAt: null },
-    select: { id: true, text: true, checkInId: true, createdAt: true },
-  })).catch(() => [])) ?? []) as any[];
-  const squash = (x: unknown) => String(x ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+export async function theOfficeItemsOnRecord(prisma: any, groundId: string, zone: string, now: Date = new Date()): Promise<AnOfficeItemOnTheBoard[]> {
+  const account = await theAccountOf(prisma, groundId, now);
   const dayOf = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
-  return items.map((i) => {
-    /* A line names it where its words hold its name, or where the reading wrote the item from it ("Petition adjourned again" moved the petition on; R49). */
-    const naming = lines.filter((l) => l.id === i.sourceEntryId || squash(l.text).includes(squash(i.name)));
-    const last = naming.map((l) => new Date(l.createdAt ?? 0)).sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
+  return account.items.filter((i) => i.kind === OFFICE_ITEM).map((i) => {
+    /* Spoken of: the line it came from and every line said of it since, by the account's reading. */
+    const said = [i.cameFrom, ...i.saidSince].filter((l): l is NonNullable<typeof l> => !!l);
+    const last = said.map((l) => l.createdAt).sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
     return {
-      id: i.id, kind: i.kind, name: i.name, stage: i.stage ?? null, ownerParticipantId: i.ownerParticipantId ?? null, dueAt: i.dueAt ?? null,
-      fields: (i.fields && typeof i.fields === 'object' ? i.fields : {}) as Record<string, unknown>,
-      createdAt: i.createdAt,
-      proof: proofOn.get(String(i.id)) ?? [],
-      saidIn: [...new Set(naming.map((l) => l.checkInId).filter(Boolean).map(String))],
+      id: i.id, kind: i.kind, name: i.name, stage: i.stage, ownerParticipantId: i.ownerParticipantId,
+      dueAt: i.due ? `${i.due.day}T12:00:00.000Z` : null,
+      fields: (i.record.fields && typeof i.record.fields === 'object' ? i.record.fields : {}) as Record<string, unknown>,
+      createdAt: i.record.createdAt,
+      proof: i.proof,
+      saidIn: [...new Set(said.map((l) => l.checkInId).filter(Boolean).map(String))],
       lastSaidOn: last ? dayOf(last) : null,
     };
   });
@@ -260,7 +252,7 @@ export async function theCollectionsBoardFor(prisma: any, groundId: string, read
     const differences = await theDifferencesThisReaderMaySee(prisma, groundId, reader);
     /* The risks, from the risk writer's one store, under the same wall: whoever runs it reads all, a person only those on their own items. */
     const risks = new Map((await theRisksAsThisReaderReadsThem(prisma, groundId, reader, now).catch(() => [] as ARiskForAReader[])).map((r) => [r.itemId, { text: r.text, actBy: r.risk.actBy, says: r.says, because: r.because }]));
-    const items = await theOfficeItemsOnRecord(prisma, groundId, zone);
+    const items = await theOfficeItemsOnRecord(prisma, groundId, zone, now);
     const goals = reader.runsIt ? theGoalsNoItemNames(await theCheckInsGoalsAsItems(prisma, groundId), items) : [];
     const rows = [...theBillsThisReaderMayRead(items, reader), ...goals];
     /*

@@ -46,7 +46,7 @@ function theAccount(): TheAccount {
     checkIn: {
       groundId: 'g1', sessions: [], round: { number: 3, says: 'Check-in 3 of 12', over: false, openedOn: null, closedOn: null }, answered: ['p-kevin'],
       stillOpen: { items: ['w-memo', 'w-pack'], waits: [], promises: [] },
-      counts: { items: 3, done: 1, waitsOpen: 0, waitsEnded: 1, promisesOpen: 0, linesSaid: 4, linesShown: 1 }, withADocument: 1, nextOpens: new Date('2027-01-12T06:00:00Z'), corrections: [],
+      counts: { items: 3, done: 1, waitsOpen: 0, waitsEnded: 1, promisesOpen: 0, linesSaid: 4, linesShown: 1, notDone: 2, doneWithProof: 0, doneOnTheirWord: 1 }, withADocument: 1, nextOpens: new Date('2027-01-12T06:00:00Z'), corrections: [],
     },
     documents: [{ id: 'doc-letter', participantId: 'p-joseph', on: NOW, name: 'the letter from the Ministry of Trade', shows: 'A letter asking for the export permit papers.', backs: true }],
   };

@@ -729,6 +729,12 @@ export async function theRecordTheyMayRead(
       for (const i of work) lines.push(JSON.stringify(anItemAsAWriterReadsIt(i, account, asRead(who))));
       standingWork.push(...lines.slice(lines.findIndex((l) => l.startsWith('THE WORK ON RECORD'))));
     }
+    /* HOW MANY ARE DONE, the one count (theItemsCounted) the board's headline reads, of the items this reader reads (recording 24, fix 1). */
+    if (items.length) {
+      const c = account.checkIn.counts;
+      const counted = `HOW MANY ITEMS ARE DONE, counted from the record: ${items.length} on record. ${c.notDone} not done yet. ${c.doneWithProof} done, with a document or a colleague showing it. ${c.doneOnTheirWord} said to be done, with nothing showing it yet.`;
+      lines.push(counted); standingWork.push(counted);
+    }
     /* WHAT ITS BOARD SAYS, from the board's own owner, for whoever may read the board (D-11-R25-01): an office's open-items board counts the
        lead's dated goals as its items (theCheckInsGoalsAsItems), which no item row holds, and Ask told Thandiwe "Its board shows no items"
        beside a board that said two. */

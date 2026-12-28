@@ -20,8 +20,8 @@ import { aDayInWords, theDayOf, NOT_HEARD_DAYS, withNothingOfWhatItDoesNotHold, 
  * reading, with its details under the labels below, as said.
  */
 
-import { STAGE_DONE, STAGE_WAITING, theStepSaid } from './an-offices-steps';
-export { STAGE_DONE, STAGE_WAITING, STAGE_IN_PROGRESS, THE_STEPS_A_DOCUMENT_SHOWS } from './an-offices-steps';
+import { STAGE_DONE, STAGE_WAITING, theStepSaid, theItemsCounted } from './an-offices-steps';
+export { STAGE_DONE, STAGE_WAITING, STAGE_IN_PROGRESS, THE_STEPS_A_DOCUMENT_SHOWS, theItemsCounted, type TheItemsCounted } from './an-offices-steps';
 
 /** The details an item keeps, by the labels the reading is given (the-kind-of-work.ts, AN_OFFICES_OPEN_ITEM_PROMPT). */
 export const OFFICE_F = {
@@ -132,9 +132,12 @@ export function buildTheOfficeItemsBoard(input: TheOfficeItemsInput): TheCollect
     answer = input.stillReadingTheSetUp ? 'The items you gave when you set this up are being put on the board now.' : reader.runsIt ? 'There are no items yet.' : 'You have no items yet.';
   } else {
     const onRecord = `${items(rows.length + causes.length)} ${isAre(rows.length + causes.length)} on record.`;
-    const doneWords = !done.length
+    /* The one count (theItemsCounted), which the account and Ask read too. */
+    const counted = theItemsCounted(input.rows);
+    const [doneN, shownN] = [counted.doneWithProof + counted.doneOnTheirWord, counted.doneWithProof];
+    const doneWords = !doneN
       ? 'None is done yet.'
-      : `${count(done.length)} ${isAre(done.length)} done, and ${!shown.length ? 'nothing shows it yet' : shown.length === done.length ? (done.length === 1 ? 'a document shows it' : 'documents show all of them') : `documents show ${countLower(shown.length)} of them`}.`;
+      : `${count(doneN)} ${isAre(doneN)} done, and ${!shownN ? 'nothing shows it yet' : shownN === doneN ? (doneN === 1 ? 'a document shows it' : 'documents show all of them') : `documents show ${countLower(shownN)} of them`}.`;
     const late = overdue.length + silent.length;
     const weeks = `for ${NOT_HEARD_DAYS / 7} weeks`;
     const lateWords = !late ? 'None is overdue.'
