@@ -35,19 +35,8 @@ describe('the correction link inside the dark summary card is readable on it', (
     expect(closeSheetSrc).not.toMatch(/^\.gwui-plain-link\s*\{/m)
   })
 
-  it('and EntryChatPage.tsx reaches it with the plain shared class alone - no inline colour, no new one-off class', () => {
-    const start = entryChatSrc.indexOf('correctionSlot={')
-    expect(start).toBeGreaterThan(-1)
-    const end = entryChatSrc.indexOf('renderAdd=', start)
-    const block = entryChatSrc.slice(start, end)
-
-    const buttonStart = block.indexOf("This isn't right, correct it")
-    expect(buttonStart).toBeGreaterThan(-1)
-    const buttonBlock = block.slice(Math.max(0, buttonStart - 400), buttonStart)
-    expect(buttonBlock).toMatch(/className="gwui-plain-link"/)
-    expect(buttonBlock).not.toMatch(/style=/)
-
-    expect(block).not.toMatch(/<style/)
-    expect(block).not.toMatch(/gwui-ink-white/)
+  /* UPDATED (Hafsah, 28 December 2026: the setup ends at its save): the dark summary card is no longer drawn on the setup page; it is read on My work. */
+  it('and EntryChatPage.tsx no longer draws the dark summary card or its correction slot', () => {
+    expect(entryChatSrc.indexOf('correctionSlot={')).toBe(-1)
   })
 })

@@ -42,7 +42,6 @@ import { sentenceCase } from '@/pages/grounds/how-a-row-reads'
 import { EverySituation } from './EverySituation'
 import { theKindOfCheckIn, SAY_WHAT_IT_IS } from './ThisSoundsLike'
 import { scrollTo } from '@/lib/scroll-to'
-import { TheReportYouSawAtTheEnd } from '@/components/gw/TheReportYouSawAtTheEnd'
 import { nothingInternalReachesTheBubble } from '@/lib/nothing-internal-reaches-the-bubble'
 import { clearEntryHandover, theSetupKey, adoptTheKeptSetupKey, SETUP_KEY, keepTheSetup, theSetupIsKept, throwTheSetupAway, useAnUnfinishedSetup, howManyTimesTheSetupWasKept } from '@/pages/auth/entry-handover'
 import { rememberWhoWasNotInvited } from '@/pages/grounds/who-was-not-invited'
@@ -1785,15 +1784,6 @@ export function EntryChatPage() {
     return true
   }
 
-  // Anonymous correction: inline "what did we get wrong?" box on the report.
-  const [showCorrection, setShowCorrection] = useState(false)
-  const [correctionText, setCorrectionText] = useState('')
-  const [correctionLoading, setCorrectionLoading] = useState(false)
-  // Index into `history` where the current correction exchange began - lets the
-  // UI render just the correction sub-conversation (question/answer bubbles)
-  // without re-showing the whole original check-in transcript. Null = no
-  // correction in progress.
-  const [correctionStartIndex, setCorrectionStartIndex] = useState<number | null>(null)
   // Flow fork after onboarding: 'self' = this is my situation, I give my
   // account now (the check-in). 'lead' = I am setting this up for my team and
   // someone else runs the first check-in (the coordinator path - no check-in,
@@ -2501,54 +2491,6 @@ export function EntryChatPage() {
     generateSessionReport(history)
   }
 
-  // Anonymous correction: each message the user sends here goes through the
-  // real conversation engine (/entry/chat), same as the original check-in -
-  // not a one-shot patch. The engine can push back or ask a follow-up; the
-  // report only regenerates once the exchange reaches the same natural-close
-  // signal the original check-in already uses (res.sessionComplete or
-  // SESSION_END_PATTERNS). If regeneration fails, this degrades to the
-  // existing retry card, which retries with the corrected turns, so nothing
-  // in the exchange is lost.
-  async function submitReportCorrection() {
-    const text = correctionText.trim()
-    if (!text || correctionLoading || generatingReport) return
-    const startIdx = correctionStartIndex ?? history.length
-    if (correctionStartIndex === null) setCorrectionStartIndex(startIdx)
-    const turn: Turn = correctionStartIndex === null ? buildCorrectionTurn(text) : { role: 'user', content: text }
-    const withTurn = [...history, turn]
-    setHistory(withTurn)
-    setCorrectionText('')
-    setCorrectionLoading(true)
-    try {
-      const res = await entryApi.chat(withTurn, scenario || undefined, groundName || undefined)
-      const withReply: Turn[] = [...withTurn, { role: 'assistant', content: res.reply }]
-      setHistory(withReply)
-      if (sessionHasClosed(res)) {
-        setShowCorrection(false)
-        setCorrectionStartIndex(null)
-        await generateSessionReport(withReply)
-      }
-    } catch (err) {
-      /* Same defect, same shape: the textarea was cleared before the call and the message said
-         otherwise. The turn stays in the history — the server may have taken it — and the words go
-         back where they were typed. */
-      setCorrectionText(text)
-      toast.error(whatTheServerSaid(err, 'That did not send. What you wrote is back in the box, so try again.'))
-    } finally {
-      setCorrectionLoading(false)
-    }
-  }
-  // Manual escape hatch: mirrors handleEndSession - if the engine never emits
-  // a natural-close signal, the user can still close out the correction
-  // exchange and regenerate the report from whatever was said so far.
-  function finishCorrection() {
-    if (correctionLoading || generatingReport) return
-    setShowCorrection(false)
-    setCorrectionStartIndex(null)
-    generateSessionReport(history)
-  }
-  const reportWasCorrected = history.some(isCorrectionTurn)
-  const correctionExchange = correctionStartIndex !== null ? history.slice(correctionStartIndex) : []
 
   /**
    * DECISION 133: SETUP FLOWS STRAIGHT INTO THE LEAD'S FIRST CHECK-IN, in the same conversation.
@@ -4652,7 +4594,9 @@ export function EntryChatPage() {
             const firstWords = onboardingHistory.find((t) => t.role === 'user' && !SITUATION_CARDS.some((c) => c.message === t.content))?.content.trim()
             const kind = theKindOfCheckIn(onboardingSelections.classifiedScenario || pickedScenario || scenario, onboardingSelections.brief)?.meaning
             const about = facts.length ? facts : firstWords ? [firstWords] : kind ? [kind] : []
-            const names = teamText.split('\n').map((l) => l.split(',')[0].trim()).filter((n) => n && !n.includes('@'))
+            /* Everybody on it: those already on the list as well as the box's lines, so the save moving Tunde from the box to the list does
+               not turn him into "the people you add" (28 December 2026). */
+            const names = [...inviteAdded.map((e) => displayNames[e.split(' - ')[0].trim().toLowerCase()] ?? ''), ...teamText.split('\n').map((l) => l.split(',')[0].trim())].filter((n) => n && !n.includes('@'))
             const asked = names.length === 0 || names.length > 3 ? 'the people you add' : names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
             /* How often, in the one wording every page uses, with the days the save keeps: "every weekday, Monday to Friday" (recording 25, D25-1). */
             const inFull = theRhythmInFull({ cadence, workingDays, cadenceDays, cadenceAnchorDay, startsAt: checkInBy || null }, { stop: false })
@@ -4997,156 +4941,11 @@ export function EntryChatPage() {
             )}
 
             {/*
-              * FAULT A (reviewer, third round): THE FIRST SAVE INVITED NOBODY. This whole block -
-              * naming the check-in and, inside `renderPeopleStep()`, the colleague picker and the
-              * "Name + email" add row - was gated on `emailSent`, a flag only the ANONYMOUS path
-              * (`handleSaveInner`, above) ever sets. A signed-in lead's save
-              * (`saveAsSignedInUser`) never touches `emailSent`, so this never rendered for her at
-              * all: she had no colleague picker and no add-by-address row, only the report's own
-              * suggestions (renderAdd) - and anyone she meant to queue through the section built
-              * for exactly that was silently never on the list `buildCommitPayload` sent. Shown
-              * now whenever either path has reached this point: the email is sent, or she is
-              * already signed in.
-              */}
-            {emailSent && (
-            <div>
-            <div className="gwui-ec-savecard-divider" />
-
-            {/*
-              * SCREEN FAULT 2: NOTHING LEFT TO NAME, FOR AN ANCHOR DRAFT.
-              *
-              * Its name is already set - the served `groundLabel` ("Help my team understand"), sent
-              * on commit above - so "Name this situation" asks for something already answered, and
-              * "Still to set: a name and a rhythm" (whatIsSetAndWhatIsNot, below) says a name is
-              * still missing when it never was. Both describe the ordinary path, where the lead
-              * picks her own name and rhythm; the anchor picks neither.
-              */}
-            {!isAnchorDraft() && renderTheName()}
-
-            {!isAnchorDraft() && renderPeopleStep()}
-
-            </div>
-            )}
-
-            {/*
-              THE REPORT AFTER THE TEAM (Hafsah, 31 October 2026). The closer says "Next, add your team below", and the team step sat
-              under this long report, so "below" read as a dead end. The setup and its team come first; the report follows them.
+              THE SETUP ENDS AT ITS SAVE (Hafsah, 28 December 2026: "you save and still see more ... the page is too long"). After the link
+              is sent the card says "Check your email" and nothing more. The name and the team are set in "Check the details" above the save,
+              and changed afterwards on the check-in itself. The report of what she said is kept with the check-in and read on My work, with its
+              own way to correct it, where a signed-in lead reads hers; the prototype's setup screen (B1, setup) carries no report.
             */}
-            {/* Structured report */}
-            {sessionReport && (
-              <div className="gwui-ec-savecard-section">
-              <TheReportYouSawAtTheEnd
-                report={sessionReport}
-                correctedNote={reportWasCorrected && !generatingReport}
-                /* U.6 review: no "One thing this check-in still needs" here. It asked "When does this
-                   start?" and said no start date was set after the lead had chosen "Now". The setup
-                   right below (TheSetup) asks when it starts and how often, once. */
-                onRecordLine={
-                  uploadedDoc
-                    ? `Built from what you said today, and ${uploadedDoc.name}. Nobody else has attached anything yet.`
-                    : 'Built from what you said today. Nothing attached yet.'
-                }
-                /* Every open item can say it is wrong, from where it is wrong. It opens the same
-                   correction conversation as the summary does; nothing separate to maintain. */
-                renderCorrect={(about) => (!showCorrection ? (
-                  <button
-                    type="button" className="gwui-plain-link"
-                    onClick={() => { setCorrectionText(`"${about}" is not right: `); setShowCorrection(true) }}
-                    disabled={generatingReport || savingAsUser || saving}
-                  >
-                    This isn't right, correct it
-                  </button>
-                ) : null)}
-                correctionSlot={
-                  <>
-                          {/* Anonymous correction: routed through the live engine (/entry/chat),
-                              not a one-shot patch. See the comment block above buildCorrectionTurn. */}
-                          {/*
-                            FAULT 6 (LIVE RE-WALK): DARK BLUE ON NAVY. `gwui-plain-link`'s default
-                            ink is `var(--gw-navy)`, right for every other quiet link in this
-                            product - but this one sits inside TheReportYouSawAtTheEnd's own dark
-                            summary card (`.gw-head`, `background: var(--gw-dark)`), the one place
-                            that ink is unreadable against its own ground. Fixed in the shared
-                            stylesheet both reports already draw from (CLOSE_SHEET, `.gw-close
-                            .gw-head .gwui-plain-link`), not here - a rebuilt page like this one may
-                            carry no inline colour and no new one-off class, and the colour only
-                            ever needs to differ inside that one dark card.
-                          */}
-                          {!showCorrection ? (
-                            <button
-                              type="button" className="gwui-plain-link"
-                              onClick={() => setShowCorrection(true)}
-                              disabled={generatingReport}
-                            >
-                              This isn't right, correct it
-                            </button>
-                          ) : (
-                            <div>
-                              <div className="gwui-ec-correction-intro">
-                                {/*
-                                  W8. "We may ask a follow-up" reads like a warning that
-                                  something might go wrong, and next to a button marked
-                                  "Send correction" it reads as one-shot - which is what
-                                  it looked like to Hafsah, on a flow where the follow-up
-                                  loop is in fact wired. Saying plainly that this is a
-                                  conversation is the difference between "the deadline is
-                                  wrong" and a correction the record can act on.
-                                */}
-                                What did we get wrong? Say it plainly. This is a conversation, not a form, and we will usually ask one thing back before the report changes, because "the deadline is wrong" does not say what the deadline is.
-                              </div>
-                              {correctionExchange.length > 0 && (
-                                <div className="gwui-ec-correction-thread">
-                                  {correctionExchange.map((m, i) => (
-                                    <div
-                                      key={i}
-                                      className={`gwui-ec-correction-bubble ${m.role === 'user' ? 'gwui-ec-correction-bubble-user' : 'gwui-ec-correction-bubble-assistant'}`}
-                                    >
-                                      {m.role === 'user' && m.content.startsWith(CORRECTION_PREFIX)
-                                        ? m.content.slice(CORRECTION_PREFIX.length).trim()
-                                        : nothingInternalReachesTheBubble(m.content)}
-                                    </div>
-                                  ))}
-                                </div>
-                              )}
-                              <textarea
-                                autoFocus
-                                value={correctionText}
-                                onChange={e => setCorrectionText(e.target.value)}
-                                placeholder="e.g. The deadline is not May - it is March 1."
-                                className="gwui-ec-correction-field"
-                              />
-                              <div className="gwui-ec-correction-actions">
-                                <Button
-                                  kind="secondary" size="small"
-                                  onClick={submitReportCorrection}
-                                  disabled={!correctionText.trim() || correctionLoading || generatingReport || savingAsUser || saving}
-                                >
-                                  {generatingReport ? 'Redoing your report...' : correctionLoading ? 'Sending...' : correctionExchange.length > 0 ? 'Send' : 'Start'}
-                                </Button>
-                                {correctionExchange.length > 0 && (
-                                  <Button
-                                    kind="secondary" size="small"
-                                    onClick={finishCorrection}
-                                    disabled={correctionLoading || generatingReport}
-                                  >
-                                    I'm done, redo my report
-                                  </Button>
-                                )}
-                                <button
-                                  type="button" className="gwui-plain-link"
-                                  onClick={() => { setShowCorrection(false); setCorrectionText(''); setCorrectionStartIndex(null) }}
-                                  disabled={correctionLoading || generatingReport}
-                                >
-                                  Cancel
-                                </button>
-                              </div>
-                            </div>
-                          )}
-                  </>
-                }
-              />
-              </div>
-            )}
 
 
             {/*

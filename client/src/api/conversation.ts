@@ -118,7 +118,9 @@ export const conversationApi = {
    * did not go through" toast on top of that was a second, contradicting message for one failure.
    */
   open: (checkInId: string) =>
-    apiClient.post<OpenCheckInResponse>(`/check-ins/${checkInId}/open`, undefined, { skipForbiddenToast: true, skipNotFoundToast: true, skipServerErrorToast: true } as any).then(r => r.data),
+    /* Three minutes at most: an opening lost to a dropped connection left "Groundwork is writing…" up for hours (D-359W); it now fails into
+     the page's banner with "Try again". Opening is safe to ask for again. */
+    apiClient.post<OpenCheckInResponse>(`/check-ins/${checkInId}/open`, undefined, { timeout: 180_000, skipForbiddenToast: true, skipNotFoundToast: true, skipServerErrorToast: true } as any).then(r => r.data),
 
   /** The opening's first line, from the record, shown straight away while the check-in opens (null where the opener is not from the record). */
   openingLine: (checkInId: string) =>
