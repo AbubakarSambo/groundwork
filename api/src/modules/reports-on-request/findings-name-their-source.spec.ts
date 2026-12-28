@@ -83,6 +83,7 @@ describe('findings name their source', () => {
         { gap: 'The record does not show which bills moved between October and December', limits: '', recordsNeeded: 'a dated October to December 2026 log of each bill', who: 'Ngozi Eze', beforeFinal: true, sources: [] },
         { gap: 'No activity reports are on file for the quarter', limits: '', recordsNeeded: 'October to December 2026 activity logs', who: 'Tunde Adeyemi', beforeFinal: true, sources: [] },
         { gap: 'No approval is on file', limits: '', recordsNeeded: 'IDEC approval letters', who: 'Tunde Adeyemi', beforeFinal: true, sources: [] },
+        { gap: 'Spending for November is not on file', limits: '', recordsNeeded: 'a full log of expenses', who: 'the finance team', beforeFinal: true, sources: [] },
       ],
     };
     const said = theReportInTheChat(w, { on: new Date('2027-01-11'), documents: 0, channel: 'email', formats: ['docx'], went: { emailedTo: null, sentHere: [], attached: true } });
@@ -90,5 +91,6 @@ describe('findings name their source', () => {
     expect(said).toContain('Tunde Adeyemi can supply October to December 2026 activity logs.');
     expect(said).toContain('Tunde Adeyemi can supply IDEC approval letters.');
     expect(said).not.toMatch(/october/);
+    expect(said).toContain('not on file. The finance team can supply a full log of expenses.');
   });
 });

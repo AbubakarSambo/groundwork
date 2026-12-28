@@ -20,6 +20,8 @@ import { aList, aFew } from './the-report-on-request';
 
 export const UNVERIFIED = 'I could not find this in any of the documents, so treat it as unverified.';
 
+/* Who holds a record may be a team, not a name ("the finance team"), and always starts its sentence or its cell. */
+const starting = (who: string) => { const t = String(who ?? '').trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
 const sentence = (s: string) => { const t = String(s ?? '').trim(); return !t ? '' : /[.!?]["”)]?$/.test(t) ? t : `${t}.`; };
 /**
  * A document by its name; a check-in or the Desk as a sentence says it ("the check-in \"Warehouse daily\""). A name a machine made
@@ -125,7 +127,7 @@ export function theReportInTheChat(w: TheWrittenReport, a: { on: Date; documents
   if (w.knowFirst.length) parts.push(`What you should know first.\n${w.knowFirst.map((l, i) => `${i + 1}. ${withItsSources(l.text, l.sources)}`).join('\n')}`);
   if (w.decisions.length) parts.push(`What needs a decision.\n${w.decisions.map((d, i) => `${i + 1}. ${sentence(d.text)} ${whenItIsNeeded(d)}${d.sources.length ? '' : ` ${UNVERIFIED}`}`).join('\n')}`);
   const before = beforeTheFinal(w);
-  if (before.length) parts.push(`What your team should close before the final report.\n${before.map((g, i) => `${i + 1}. ${sentence(g.gap)} ${g.who ? sentence(`${g.who} can supply ${asWritten(g.recordsNeeded)}`) : sentence(`It needs ${asWritten(g.recordsNeeded)}`)}`).join('\n')}`);
+  if (before.length) parts.push(`What your team should close before the final report.\n${before.map((g, i) => `${i + 1}. ${sentence(g.gap)} ${g.who ? sentence(`${starting(g.who)} can supply ${asWritten(g.recordsNeeded)}`) : sentence(`It needs ${asWritten(g.recordsNeeded)}`)}`).join('\n')}`);
   parts.push(`${whatTheFilesHold(w, formats)} ${whereTheFilesWentSaid(formats, a.went, a.channel)}`);
   if (before.length) parts.push(theOfferOfCheckIns(w, true));
   parts.push('I have kept this report, so you can ask me for it again at any time.');
@@ -179,7 +181,7 @@ export function theReportAsBlocks(w: TheWrittenReport, on: Date): Block[] {
   }
   if (w.gaps.length) {
     out.push({ t: 'h2', text: 'What the documents could not support' });
-    out.push({ t: 'table', text: '', columns: ['Gap', 'What it limits', 'Records needed', 'Who should supply them', 'Before the final report'], rows: w.gaps.map((g) => [g.gap, g.limits, g.recordsNeeded, g.who, g.beforeFinal ? 'Yes' : 'No']) });
+    out.push({ t: 'table', text: '', columns: ['Gap', 'What it limits', 'Records needed', 'Who should supply them', 'Before the final report'], rows: w.gaps.map((g) => [g.gap, g.limits, g.recordsNeeded, starting(g.who), g.beforeFinal ? 'Yes' : 'No']) });
   }
   if (w.register.length) {
     out.push({ t: 'h2', text: 'Outstanding actions' });
@@ -222,7 +224,7 @@ export function theReportAsSlides(w: TheWrittenReport, on: Date): ASlide[] {
   /* A decision and its day, and a gap and who can close it, are each two things: a table of two columns, never one long line (R82). */
   const n = (k: number, one: string, many: string) => (k === 1 ? one : many.replace('#', String(k)));
   if (w.decisions.length) table('What needs a decision', { columns: ['Decision', 'When'], rows: w.decisions.map((d) => [sentence(d.text), whenItIsNeeded(d)]) }, [n(w.decisions.length, 'One thing needs a decision, with when it is needed.', '# things need a decision, with when each is needed.')]);
-  if (w.gaps.length) table('What the sources could not support', { columns: ['What is missing', 'Who can supply what is needed'], rows: w.gaps.map((g) => [sentence(g.gap), g.who ? sentence(`${g.who} can supply ${asWritten(g.recordsNeeded)}`) : sentence(`It needs ${asWritten(g.recordsNeeded)}`)]) }, [n(w.gaps.length, 'One thing could not be supported from the sources.', '# things could not be supported from the sources.')]);
+  if (w.gaps.length) table('What the sources could not support', { columns: ['What is missing', 'Who can supply what is needed'], rows: w.gaps.map((g) => [sentence(g.gap), g.who ? sentence(`${starting(g.who)} can supply ${asWritten(g.recordsNeeded)}`) : sentence(`It needs ${asWritten(g.recordsNeeded)}`)]) }, [n(w.gaps.length, 'One thing could not be supported from the sources.', '# things could not be supported from the sources.')]);
   if (w.register.length) table('Outstanding actions', { columns: ['Action', 'Owner', 'Due', 'Priority'], rows: w.register.map((r) => [r.action, r.owner, r.due, r.priority]) }, [n(w.register.length, 'One action is outstanding, with its owner and when it is due.', '# actions are outstanding, each with its owner and when it is due.')]);
   over('The sources this report rests on', w.sources.map(nameOf));
   return out;
@@ -262,7 +264,7 @@ export function theRegisterAsAWorkbook(w: TheWrittenReport): Buffer {
     after: [
       {
         name: 'Gaps', widths: [40, 40, 40, 28, 12, 40],
-        rows: [['Gap', 'What it limits', 'Records needed', 'Who should supply them', 'Before the final report', 'Documents'], ...w.gaps.map((g) => [g.gap, g.limits, g.recordsNeeded, g.who, g.beforeFinal ? 'Yes' : 'No', g.sources.map(nameOf).join('; ')])],
+        rows: [['Gap', 'What it limits', 'Records needed', 'Who should supply them', 'Before the final report', 'Documents'], ...w.gaps.map((g) => [g.gap, g.limits, g.recordsNeeded, starting(g.who), g.beforeFinal ? 'Yes' : 'No', g.sources.map(nameOf).join('; ')])],
       },
       { name: 'Evidence index', widths: [40, 18, 30, 60, 40], rows: [['Figure', 'Value', 'Where it is', 'How it was worked out', 'Document'], ...w.evidence.map((e) => [e.figure, e.value, e.where, e.working, e.source])] },
       { name: 'Documents read', widths: [70], rows: [['Document'], ...w.sources.map((s) => [nameOf(s)])] },
