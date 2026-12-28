@@ -1,6 +1,7 @@
 import { theSessionReportAtAGlance } from './a-report-at-a-glance';
 import { WHAT_SAYS_THEY_ARE_STILL_HERE, theyHaveLeft } from '../users/still-in-this-organisation';
 import { aDaySaidInFull } from '../board/a-day-said-in-full';
+import { aLineWithSpecifics } from '../board/reads';
 import { leaveOutTheDifferencesTheRecordMovedPast } from './a-difference-the-record-moved-past';
 import { isTheRoundOver, whatEachSessionSays } from '../board/one-count-for-the-sessions';
 import { aLineIsProved, howTheLineWasProved, theShareOfLinesProved, WHAT_PROOF_READS, theDocumentsTakenBack } from '../board/the-proof-on-each-item';
@@ -5177,7 +5178,7 @@ happened, and what is in the way.`;
          */
         expected: ((p as any).remitAsGiven ?? '').trim() || (p.roleAsDescribed ?? '').trim(),
         lines: theirs.length,
-        checkable: theirs.filter((e) => e.verifiability === 'HIGH' || aLineIsProved(e)).length,
+        checkable: theirs.filter(aLineWithSpecifics).length,
         documented: theirs.filter(aLineIsProved).length,
         openCommitments: commitments.filter((c) => c.participantId === p.id && String(c.status).toUpperCase() === 'UNKNOWN').length,
         owedToOthers: dependencies.filter((d) => d.onParticipantId === p.id).length,
