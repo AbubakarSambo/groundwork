@@ -1,3 +1,5 @@
+import { anAnswerWhere, finishedOnceWhere, isAnAnswer, isFinishedOnce } from '../grounds/an-answer-includes-a-refusal';
+/* Changed 28 December (retest 37, D-03-R37-02): the round's two counts read the shared rules for answered and finished once (where.AND). */
 import { howManyHaveAnswered } from './how-many-have-answered';
 import { theCheckInAsTheRoundReadsIt } from './__fixtures__/the-check-in-as-the-round-reads-it';
 import { recordRoundCompletion } from '../grounds/round-completion';
@@ -65,7 +67,7 @@ describe('the round', () => {
       groundParticipant: { findMany: jest.fn(async () => checkIns.map((c, i) => ({ id: `p${i}`, userId: `u${i}` }))) },
       checkIn: {
         findMany: jest.fn(async () => []),
-        count: jest.fn(async ({ where }: any) => (where.status === 'COMPLETED' ? completedCount(where) : checkIns.length)),
+        count: jest.fn(async ({ where }: any) => ((where.AND ?? []).includes(finishedOnceWhere) ? completedCount(where) : checkIns.length)),
       },
       roundCompletion: { create: jest.fn(async () => ({})) },
       groundObjective: { findMany: jest.fn(async () => []) },
@@ -77,7 +79,7 @@ describe('the round', () => {
   it('asks for an account that was not a quiet close, and still closes when the others have answered', async () => {
     const { prisma, done } = run([said, said, quiet], () => 2);
     expect(await done).toBe(true);
-    const asked = prisma.checkIn.count.mock.calls.map((c: any) => c[0].where).find((w: any) => w.status === 'COMPLETED');
+    const asked = prisma.checkIn.count.mock.calls.map((c: any) => c[0].where).find((w: any) => (w.AND ?? []).includes(finishedOnceWhere));
     expect(JSON.stringify(asked.AND)).toContain('auto_closed');
     expect(JSON.stringify(asked.AND)).toContain('PERSON');
   });

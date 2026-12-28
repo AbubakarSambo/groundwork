@@ -593,7 +593,7 @@ export const THE_ASSESSMENT_SCHEMA = {
         /* Named in words: called `is`, gemini-2.5-pro left every promise out of its answer (0 of 8 reads kept one, 8 of 8 with this name; 25 December 2026). */
         whatTheWordsAre: { type: 'string', enum: ['promise', 'status', 'delivery'], description: 'promise: something they will do, or a result in their own work they say will be true by a day. status: where the work stands now, with no day it will be finished, never a promise. delivery: something they promised, delivered or sent now.' },
         who: S('Who promised it.'), action: S('The action, their words.'), clear: S('The same promise as one clear action.'),
-        outcome: S('What it is for, only if they said.'), when: S('The timing, their words.'), whatItMeans: S('What "it" means, where they were asked.'),
+        outcome: S('What it is for, only if they said.'), when: S('The timing, their words.'), whatItMeans: S('What "it" means, where they were asked.'), sameAs: S('Where this is one of THEIR PROMISES STILL OPEN ON THE RECORD said again, the very same thing to be done, in the same or other words, or with a new day: its id, such as c:abc. A new thing they will do alongside one on the record, or when they do it ("I will take the spare tap when I drop the ladder"), is a promise of its own: an empty string. Each id on one promise at most. An empty string otherwise.'),
       }),
       numbers: anItem({ figure: S('The figure.'), measures: S('What it measures.'), unit: S('Its unit.'), source: S('Where it came from.') }),
       people: anItem({ name: S('The name.'), kind: { type: 'string', enum: ['person', 'organisation'] }, role: S('Their role.'), organisation: S('Their organisation.'), spokenOf: { type: 'string', enum: ['praise', 'criticism', 'neutral'] }, theirWork: { type: 'string', enum: ['credited', 'covered for', 'none'] } }),
@@ -1158,12 +1158,15 @@ export function aPromiseOfTheirOwn(p: AnItem): boolean {
   return p?.byThePerson === true && whatAPromiseItemIs(p) === 'promise';
 }
 
-export function whatTheyPromisedThemselves(a: TheAssessment | null): { action: string; words?: string | null; clear?: string | null; outcome?: string | null; when?: string | null; saidAt: string | null }[] {
+export function whatTheyPromisedThemselves(a: TheAssessment | null): { action: string; words?: string | null; clear?: string | null; outcome?: string | null; when?: string | null; saidAt: string | null; sameAs: string | null }[] {
   /* A promise that cannot be true as said (a day already past when it was said) is not kept as a promise: it stays what they said. */
   const cannot = theWordsThatCannotBeTrue(a);
   return (a?.promises ?? [])
     .filter((p) => aPromiseOfTheirOwn(p) && theStandingOf(p, cannot) !== 'cannot be true')
-    .map((p) => ({ action: text(p.action) ?? text(p.words) ?? '', words: text(p.words), clear: text(p.clear), outcome: text(p.outcome), when: text(p.when), saidAt: whenItWasSaid(a, p, null) }))
+    .map((p) => ({ action: text(p.action) ?? text(p.words) ?? '', words: text(p.words), clear: text(p.clear), outcome: text(p.outcome), when: text(p.when), saidAt: whenItWasSaid(a, p, null),
+      sameAs: String((p as any).sameAs ?? '').startsWith('c:') ? String((p as any).sameAs).slice(2) : null }))
+    /* A promise on record is one promise in this reading at most: where two name it, neither is taken to be it (retest 47, D-03-R47-02). */
+    .map((p, _i, all) => (p.sameAs && all.filter((q) => q.sameAs === p.sameAs).length > 1 ? { ...p, sameAs: null } : p))
     .filter((p) => p.action);
 }
 

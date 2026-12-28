@@ -30,6 +30,8 @@
 export interface ACommitmentTheyMade {
   /** Their action, in their own words, short. */
   action: string;
+  /** The promise on record this is, said again in the same or other words, as the reading names it (retest 46, D-03-R46-01). */
+  sameAs?: string | null;
   /** The same promise as a clear action: what, to whom, with "her", "that" and "then" said as what they meant (fix plan, pattern 5). */
   clear?: string | null;
   /** What it is for, only where they said so. */
@@ -113,7 +115,7 @@ export function theOnesToKeep(commitments: ACommitmentTheyMade[]): ACommitmentTh
     if (!worthWritingDown(c)) continue;
     const key = (c.action ?? '').toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
     if (kept.some((k) => (k.action ?? '').toLowerCase().replace(/[^a-z0-9 ]/g, '').trim() === key)) continue;
-    kept.push({ action: c.action.trim(), clear: aClearAction(c.clear), outcome: c.outcome?.trim() || null, when: c.when?.trim() || null, saidAt: c.saidAt ?? null });
+    kept.push({ action: c.action.trim(), clear: aClearAction(c.clear), outcome: c.outcome?.trim() || null, when: c.when?.trim() || null, saidAt: c.saidAt ?? null, sameAs: c.sameAs ?? null });
     if (kept.length >= HOW_MANY_FROM_ONE_SESSION) break;
   }
   return kept;
