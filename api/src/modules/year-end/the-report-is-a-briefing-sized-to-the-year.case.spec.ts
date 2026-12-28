@@ -64,10 +64,13 @@ describe('the report is a briefing', () => {
     console.log(`THE REPORT, ${words} WORDS\n${blocks.map((b) => (b.t === 'li' ? `  • ${b.text}` : b.t === 'p' ? b.text : `\n${b.text.toUpperCase()}`)).join('\n')}`);
     expect(words).toBeLessThan(4000);
     const headings = blocks.filter((b) => b.t === 'h2').map((b) => b.text);
-    expect(headings.indexOf('What was achieved, with proof')).toBeLessThan(headings.indexOf('The year, month by month'));
-    expect(headings.indexOf('Said to be done, but not yet shown')).toBeLessThan(headings.indexOf('The year, month by month'));
+    /* Changed 28 December for the report style (D-045): every heading says its point, from what the part holds, and the year's first sentence is its slide's title. */
+    const at = (said: RegExp) => headings.findIndex((h) => said.test(h));
+    expect(at(/achieved and shown with proof/)).toBeGreaterThanOrEqual(0);
+    expect(at(/achieved and shown with proof/)).toBeLessThan(at(/^Month by month/));
+    expect(at(/said to be done but not yet shown/)).toBeLessThan(at(/^Month by month/));
     /* The routine tasks are counted, never led with. */
-    const achieved = text.slice(text.indexOf('What was achieved, with proof'), text.indexOf('Said to be done'));
+    const achieved = text.slice(text.indexOf(headings[at(/achieved and shown with proof/)]), text.indexOf(headings[at(/said to be done but not yet shown/)]));
     expect(achieved).toContain('Obtain the Kogi permit letter');
     expect(achieved).toContain('4 routine tasks were also done and shown');
     expect(achieved.indexOf('Follow up local government permits update')).toBeGreaterThan(achieved.indexOf('routine tasks'));
@@ -84,11 +87,11 @@ describe('the presentation is sized to the material', () => {
     expect(slides.length).toBeGreaterThanOrEqual(15);
     expect(slides.length).toBeLessThanOrEqual(20);
     for (const s of slides) expect(s.lines.length).toBeLessThanOrEqual(6);
-    const achieved = slides.filter((s) => s.title.startsWith('What was achieved')).flatMap((s) => s.lines).join('\n');
+    const achieved = slides.filter((s) => /achieved and shown with proof/.test(s.title)).flatMap((s) => s.lines).join('\n');
     for (const r of ROUTINE) expect(achieved).not.toContain(r);
     for (const r of SAID) expect(achieved).not.toContain(r);
     expect(achieved).toContain('Obtain the Kogi permit letter');
-    expect(slides.slice(-1)[0].title).toBe('What needs a decision');
+    expect(slides.slice(-1)[0].title).toMatch(/wait for a decision from|waits for a decision from/);
   });
 
   it('a small record is a few slides', async () => {
@@ -116,7 +119,7 @@ describe('what the year says comes from the record, in sentences', () => {
     const deck = slides.map((s) => `${s.title}\n${s.lines.join('\n')}`).join('\n');
     const decide = slides.slice(-1)[0];
     console.log(`WHAT NEEDS A DECISION\n${decide.lines.join('\n')}`);
-    expect(decide.title).toBe('What needs a decision');
+    expect(decide.title).toMatch(/waits? for a decision from/);
     expect(decide.lines.join(' ')).toContain('What settlement range should we offer BuildRight?');
     expect(deck).not.toMatch(/the same thing as/);
     for (const text of [report, deck]) expect(text).not.toMatch(/\w+,\w+,\w+,\w+/);
