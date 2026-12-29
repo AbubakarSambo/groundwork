@@ -114,7 +114,7 @@ const quoted = (t: string) => `“${String(t ?? '').replace(/\s+/g, ' ').trim().
 /* Quote marks only around the sender's exact words; words I changed are said plainly, as mine (channels month, run 14, R14-4). */
 const asSent = (t: string, exact?: boolean) => (exact ? quoted(t) : aSentence(String(t ?? '').replace(/^["“”']+|["“”']+$/g, '')));
 const listed = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
-const aSentence = (t: string) => { const s = String(t ?? '').replace(/\s+/g, ' ').trim(); return s ? (/[.!?]$/.test(s) ? s : `${s}.`) : ''; };
+export const aSentence = (t: string) => { const s = String(t ?? '').replace(/\s+/g, ' ').trim(); return s ? (/[.!?]$/.test(s) ? s : `${s}.`) : ''; };
 
 /* ------------------------------------------------------------------------------------------------------------------ what the sender may reach */
 

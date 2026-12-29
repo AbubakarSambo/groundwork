@@ -4999,6 +4999,8 @@ model Commitment {
   provenBy         String?   @map("proven_by")
   /// Who asked for it, when somebody asked this person to do it through Groundwork (assistant/the-work-asked-for.ts). They alone change or stop it.
   askedByExternalId String?  @map("asked_by_external_id")
+  /// Asked again every "weekday" or every "week" by their own manager, until it is stopped or set aside. Null for work asked for once.
+  askedEvery        String?  @map("asked_every") @db.VarChar(16)
   /// Where it stands by the latest word on it: in_hand | stuck | on_hold | said_done | checked. Null: nothing has been said yet.
   stands           String?   @db.VarChar(16)
   /// Everything said about it since, oldest first: [{ on, by, says, stands }].

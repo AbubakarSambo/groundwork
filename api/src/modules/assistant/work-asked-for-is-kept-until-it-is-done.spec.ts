@@ -209,17 +209,55 @@ describe('work is followed up before its day is missed', () => {
     expect(await o.followUp()).toEqual({ asked: [], told: [] });
   });
 
+  it('a question a manager wants every working day is asked each working day, set aside and brought back with its history', async () => {
+    const o = anOffice();
+    const every = { what: 'How many cartons did you sell yesterday?', every: 'weekday' };
+    await o.says('ebele', 'Ask Tomas every morning how many cartons went', {});
+    await o.says('ebele', 'Ask Tomas every morning how many cartons went', { messages: [{ to: o.n('Tomas'), words: 'Please tell me every morning how many cartons went.', asks: [every] }] });
+    await o.yes('ebele');
+    o.sent.length = 0;
+    o.clock.now = new Date('2027-01-06T10:00:00Z');
+    expect((await o.followUp()).asked).toEqual(['x-tomas']);
+    expect(o.sent[0].text).toBe('Hi Tomas. This is what Ebele would like to hear from you now.\nHow many cartons did you sell yesterday?\nReply here in your own words or by voice note.');
+    await o.says('tomas', '12', { updates: [{ work: 1, says: 'Tomas sold 12 cartons on Tuesday 5 January.', stands: 'said_done' }] });
+    expect(o.prisma.commitment.rows[0].state).toBe('OPEN');
+    o.sent.length = 0;
+    o.clock.now = new Date('2027-01-06T16:00:00Z');
+    await o.followUp();
+    await o.followUp();
+    expect(o.sent.map((x) => x.text)).toEqual(['Hi Ebele. Here is what your team told me today.\n- Tomas sold 12 cartons on Tuesday 5 January.\nAsk me anything about it, or tell me if you want a different question asked.']);
+    await o.says('ebele', 'No stock, stop asking for now', { changes: [{ work: 1, does: 'hold' }] });
+    o.clock.now = new Date('2027-01-07T10:00:00Z');
+    expect((await o.followUp()).asked).toEqual([]);
+    await o.says('ebele', 'Stock is back', { changes: [{ work: 1, does: 'resume' }] });
+    o.clock.now = new Date('2027-01-08T10:00:00Z');
+    expect((await o.followUp()).asked).toEqual(['x-tomas']);
+    expect(o.prisma.commitment.rows[0].updates.map((u: any) => u.says)[0]).toContain('12 cartons');
+  });
+
+  it('nobody has somebody who does not report to them asked every day', async () => {
+    const o = anOffice();
+    await o.says('tomas', 'Ask Ebele every morning', {});
+    await o.says('tomas', 'Ask Ebele every morning', { messages: [{ to: o.n('Ebele'), words: 'Please tell me what the board said.', asks: [{ what: 'What did the board say?', every: 'weekday' }] }] });
+    await o.yes('tomas');
+    expect(o.prisma.commitment.rows.map((c: any) => c.askedEvery ?? null)).toEqual([null]);
+  });
+
   it('reads as one short message', () => {
     expect(theFollowUpSaid({ first: 'Tomas', today: on('2027-01-06'), items: [{ what: 'Find out why the exemption is late.', askedBy: 'Ebele', dueAt: on('2027-01-06'), why: 'due' }] }))
-      .toBe('Hi Tomas. How is this going for Ebele, which is due today? Find out why the exemption is late. If anything is in your way, tell me and I will help or let Ebele know.');
+      .toBe('Hi Tomas. How is this going for Ebele?\nFind out why the exemption is late. It is due today.\nIf anything is in your way, tell me and I will help or let Ebele know.');
   });
 });
 
 describe('which messages are read for the work', () => {
   const r = (is: string, means: any = {}) => ({ is, checkInId: null, stops: false, means: { kind: 'other', ...means } }) as any;
   it('never a question, a document or a greeting alone; always several things said together', () => {
-    expect([r('question'), r('document'), r('request', { kind: 'greeting' }), r('request', { kind: 'wants', guide: 'ask_for_leave' })].map(itMayChangeTheWork)).toEqual([false, false, false, false]);
-    expect([r('note'), r('carry'), r('instruction'), r('request', { kind: 'question', asks: ['a', 'b'] })].map(itMayChangeTheWork)).toEqual([true, true, true, true]);
+    expect([r('question'), r('document'), r('request', { kind: 'greeting' }), r('request', { kind: 'wants', guide: 'ask_for_leave' })].map((x) => itMayChangeTheWork(x))).toEqual([false, false, false, false]);
+    expect([r('note'), r('carry'), r('instruction'), r('request', { kind: 'question', asks: ['a', 'b'] })].map((x) => itMayChangeTheWork(x))).toEqual([true, true, true, true]);
+  });
+  it('a manager whose road to a check-in is closed is still heard, and nobody else is sent round it', () => {
+    expect(itMayChangeTheWork(r('request', { kind: 'wants', guide: 'set_up_a_check_in' }), true)).toBe(true);
+    expect(itMayChangeTheWork(r('request', { kind: 'wants', guide: 'set_up_a_check_in' }))).toBe(false);
   });
   it('the words the model reads are the version stored', () => {
     expect(SEED_PROMPTS.find((p) => p.key === WHAT_CHANGES_PROMPT_KEY)?.content).toBe(WHAT_CHANGES_PROMPT);

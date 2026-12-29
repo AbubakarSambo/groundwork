@@ -327,7 +327,7 @@ import { aCarryWaitingForTheReading, theCarriesWaiting, whatTheyWereAsked } from
 import { theAsksSheGaveSaid } from '../team-loop/standing-instructions';
 import { A_SIGN_IN_WAITS_FOR_AN_ADDRESS_KIND, aSignInMadeByChat, aSignInMadeSaid, aSignInToLetInSaid, theAddressIn, whatIsYourAddress } from './a-sign-in-made-by-chat';
 import { NOT_FOUND_TO_TAKE_BACK, takenBackSaid } from '../conversation/what-was-meant-for-them-only';
-import { whatTheyDoWithTheStep, theirReplyToTheStep, type TheirReplyToTheStep, whatTheyDoWithTheSayBack, whatTheMessageIs, whereItGoes, itIsForACheckIn, itMayChangeTheWork, type TheReading, type WhatTheReadingIsGiven, type SomethingWaiting, type TheGuideForTheReading } from './who-a-message-is-for';
+import { whatTheyDoWithTheStep, theirReplyToTheStep, type TheirReplyToTheStep, whatTheyDoWithTheSayBack, whatTheMessageIs, whereItGoes, itIsForACheckIn, itMayChangeTheWork, THE_CHECK_IN_ROADS, type TheReading, type WhatTheReadingIsGiven, type SomethingWaiting, type TheGuideForTheReading } from './who-a-message-is-for';
 import { withTheReadingOf, theReadingOfThisMessage, theReadingAlreadyMade, withTheFileTheySent, withTheWordsOfItsFile, theirWordsAndTheFile, theWordsTheyWrote, thePoliciesInThisMessage } from './the-reading-of-this-message';
 import { theirSessionsNow } from '../grounds/the-session-for-a-day';
 import { readIntoTheSetUp, whatWasHeard, thePolicyOnTheDesk, SEND_ME_THE_POLICY, READ_FROM_THE_DESK } from './a-policy-read-into-the-set-up';
@@ -1201,7 +1201,9 @@ export class AssistantService {
     const reading = !openedFromSetup ? await this.theReadingOf(organizationId, personId, message) : null;
     const understood = reading && reading.is !== 'unclear' ? reading.means ?? null : null;
     /* The whole message is read once for what it changes in the work, and only what it leaves goes on to be answered on its own road. */
-    const changed = userId && reading && !oneOfSeveral && this.executive && itMayChangeTheWork(reading) ? await this.executive.whatItChanges({ organizationId, userId, message, parts: understood?.asks }) : null;
+    const closedToThem = !!understood?.guide && THE_CHECK_IN_ROADS.includes(understood.guide) && !!personId
+      && (await this.theGuideForTheReading(organizationId, personId).catch(() => null))?.things.find((t) => t.key === understood.guide)?.theyMay === false;
+    const changed = userId && reading && !oneOfSeveral && this.executive && itMayChangeTheWork(reading, closedToThem) ? await this.executive.whatItChanges({ organizationId, userId, message, parts: understood?.asks }) : null;
     if (changed && !(changed.left.length && understood?.asks)) return rules('a_message_carried', text(changed.said));
     if (changed) {
       const rest = await this.eachAskAnswered(organizationId, personId, message, changed.left, groundId, openedFromSetup);

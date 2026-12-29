@@ -15,6 +15,7 @@ import type { TheNudgePorts } from './a-nudge-that-helps';
 const DAY = 86_400_000;
 export const QUIET_FOR_WORK = 3;
 const FROM_HOUR = 9;
+const ROUND_UP_FROM = 16;
 
 const listed = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const daysBetween = (a: Date, b: Date) => Math.round((b.getTime() - a.getTime()) / DAY);
@@ -28,25 +29,30 @@ export function workingDaysSince(then: Date, today: Date): number {
   return n;
 }
 
+/** `again`: a question their manager wants asked regularly, asked on its day whatever was said the day before. */
+type Why = 'due' | 'late' | 'quiet' | 'again';
+
 /** Whether one piece of work needs a word from the person doing it today, and why. */
-export function whyAskToday(w: Pick<WorkAskedFor, 'dueAt' | 'stands' | 'askedOn' | 'lastFollowedUpAt' | 'updates'>, today: Date, dayIn: (d: Date) => Date): 'due' | 'late' | 'quiet' | null {
+export function whyAskToday(w: Pick<WorkAskedFor, 'dueAt' | 'stands' | 'askedOn' | 'lastFollowedUpAt' | 'updates' | 'every'>, today: Date, dayIn: (d: Date) => Date): Why | null {
   if (w.stands === 'on_hold') return null;
   const heard = w.updates.length ? dayIn(new Date(w.updates[w.updates.length - 1].on)) : dayIn(w.askedOn);
   const asked = w.lastFollowedUpAt ? dayIn(new Date(w.lastFollowedUpAt)) : null;
   const last = asked && asked > heard ? asked : heard;
   if (last.getTime() >= today.getTime()) return null;
+  if (w.every) return w.every === 'weekday' || daysBetween(asked ?? dayIn(w.askedOn), today) >= 7 ? 'again' : null;
   if (w.dueAt && daysBetween(w.dueAt, today) > 0) return workingDaysSince(last, today) >= 1 ? 'late' : null;
   if (w.dueAt && w.dueAt.getTime() <= nextWorkingDay(today).getTime()) return 'due';
   return workingDaysSince(last, today) >= QUIET_FOR_WORK ? 'quiet' : null;
 }
 
-const bare = (t: string) => t.trim().replace(/[.!]+$/, '');
+const whole = (t: string) => { const s = t.trim(); return /[.?!]$/.test(s) ? s : `${s}.`; };
 
-export function theFollowUpSaid(a: { first: string; items: { what: string; askedBy: string; dueAt: Date | null; why: 'due' | 'late' | 'quiet' }[]; today: Date }): string {
-  const day = (x: { dueAt: Date | null; why: string }) => (!x.dueAt ? '' : x.why === 'late' ? `, which was due on ${daySaid(x.dueAt)}` : x.dueAt.getTime() === a.today.getTime() ? ', which is due today' : x.dueAt.getTime() < nextWorkingDay(a.today).getTime() + 1 && x.why === 'due' ? `, which is due on ${daySaid(x.dueAt)}` : '');
-  const from = [...new Set(a.items.map((x) => x.askedBy))];
-  if (a.items.length === 1) return `Hi ${a.first}. How is this going for ${from[0]}${day(a.items[0])}? ${bare(a.items[0].what)}. If anything is in your way, tell me and I will help or let ${from[0]} know.`;
-  return `Hi ${a.first}. How are these going for ${listed(from)}?\n${a.items.map((x, i) => `${i + 1}. ${bare(x.what)}${day(x)}.`).join('\n')}\nOne line on each is enough. If anything is in your way, tell me and I will help or let ${listed(from)} know.`;
+export function theFollowUpSaid(a: { first: string; items: { what: string; askedBy: string; dueAt: Date | null; why: Why }[]; today: Date }): string {
+  const day = (x: { dueAt: Date | null; why: Why }) => (!x.dueAt || x.why === 'quiet' ? '' : x.why === 'late' ? ` It was due on ${daySaid(x.dueAt)}.` : x.dueAt.getTime() === a.today.getTime() ? ' It is due today.' : ` It is due on ${daySaid(x.dueAt)}.`);
+  const from = listed([...new Set(a.items.map((x) => x.askedBy))]);
+  if (a.items.every((x) => x.why === 'again')) return `Hi ${a.first}. This is what ${from} would like to hear from you now.\n${a.items.map((x) => x.what.trim()).join('\n')}\nReply here in your own words or by voice note.`;
+  const one = a.items.length === 1;
+  return `Hi ${a.first}. How ${one ? 'is this' : 'are these'} going for ${from}?\n${a.items.map((x, i) => `${one ? '' : `${i + 1}. `}${whole(x.what)}${day(x)}`).join('\n')}\n${one ? '' : 'One line on each is enough. '}If anything is in your way, tell me and I will help or let ${from} know.`;
 }
 
 export async function theWorkIsFollowedUp(prisma: any, ports: TheNudgePorts, now: Date): Promise<{ asked: string[]; told: string[] }> {
@@ -63,11 +69,11 @@ export async function theWorkIsFollowedUp(prisma: any, ports: TheNudgePorts, now
     const personOf = (id: string) => people.find((p) => p.externalId === id);
     const first = (id: string) => String(personOf(id)?.givenName || personOf(id)?.displayName || 'somebody').split(/\s+/)[0];
     const isAway = (id: string) => !!personOf(id)?.linkedUserId && away.has(personOf(id).linkedUserId);
-    const send = async (id: string, text: string, subject: string): Promise<boolean> => {
+    const send = async (id: string, text: string, subject: string, askedFor = false): Promise<boolean> => {
       const p = personOf(id);
       if (!p) return false;
       const key = `work-asked:${id}:${today.toISOString().slice(0, 10)}`;
-      if (p.phone && (await ports.whatsapp.send({ organizationId, phone: p.phone, text, kind: 'team-nudge', sendKey: key }).catch(() => ({ sent: false }))).sent) return true;
+      if (p.phone && (await ports.whatsapp.send({ organizationId, phone: p.phone, text, kind: askedFor ? 'carried' : 'team-nudge', sendKey: key }).catch(() => ({ sent: false }))).sent) return true;
       return p.email ? ports.email.send({ organizationId, to: p.email, subject, text, replyTo: (await ports.replyTo?.(organizationId)) ?? '', askKey: key }).then((r: any) => r !== 'suppressed' && r !== false, () => false) : false;
     };
     for (const doer of new Set(work.map((w) => w.doer))) {
@@ -79,13 +85,25 @@ export async function theWorkIsFollowedUp(prisma: any, ports: TheNudgePorts, now
       await prisma.commitment.updateMany({ where: { id: { in: theirs.map((x) => x.w.id) } }, data: { lastFollowedUpAt: now } });
       run.asked.push(doer);
     }
+    /* What a manager has asked every day comes back to them once, together, at the end of that day, with who has not answered. They asked for it, so it is not the day's routine message. */
+    if (theHourThere(now, zone) >= ROUND_UP_FROM) for (const askedBy of new Set(work.filter((w) => w.every).map((w) => w.askedBy))) {
+      if (!personOf(askedBy) || isAway(askedBy)) continue;
+      const theirs = work.filter((w) => w.every && w.askedBy === askedBy && w.stands !== 'on_hold' && !isAway(w.doer));
+      const today_ = theirs.map((w) => ({ w, said: w.updates.filter((u) => u.by === w.doer && dayIn(new Date(u.on)).getTime() === today.getTime()).map((u) => u.says) }));
+      if (!today_.some((x) => x.said.length) || theirs.some((w) => w.updates.some((u) => u.by === 'groundwork' && dayIn(new Date(u.on)).getTime() === today.getTime()))) continue;
+      const quiet = [...new Set(today_.filter((x) => !x.said.length).map((x) => first(x.w.doer)))];
+      const text = [`Hi ${first(askedBy)}. Here is what your team told me today.`, ...today_.flatMap((x) => x.said.map((s) => `- ${whole(s)}`)), ...(quiet.length ? [`${listed(quiet)} ${quiet.length === 1 ? 'has' : 'have'} not answered today.`] : []), 'Ask me anything about it, or tell me if you want a different question asked.'].join('\n');
+      if (!(await send(askedBy, text, 'What your team said today', true))) continue;
+      await aWordOnTheWork(prisma, theirs[0], { on: now.toISOString(), by: 'groundwork', says: `${first(askedBy)} was told what the team said today.` });
+      run.told.push(askedBy);
+    }
     /* Its day has passed, the person was asked and has not said: whoever asked for it is told once, so they are not surprised later. */
     const silent = work.filter((w) => w.dueAt && w.dueAt < today && w.stands !== 'on_hold' && !isAway(w.doer) && w.lastFollowedUpAt && dayIn(new Date(w.lastFollowedUpAt)) < today
       && !w.updates.some((u) => new Date(u.on) > new Date(w.lastFollowedUpAt!)) && !w.updates.some((u) => u.by === 'groundwork'));
     for (const askedBy of new Set(silent.map((w) => w.askedBy))) {
       if (!personOf(askedBy) || isAway(askedBy)) continue;
       const theirs = silent.filter((w) => w.askedBy === askedBy);
-      const text = `${first(askedBy)}, I asked and have not heard back about ${theirs.length === 1 ? 'this' : 'these'}, and the day has passed.\n${theirs.map((w) => `- ${first(w.doer)}: ${bare(w.what)}, due on ${daySaid(w.dueAt!)}.`).join('\n')}\nTell me if you want to give more time, ask somebody else, or speak to them yourself.`;
+      const text = `${first(askedBy)}, I asked and have not heard back about ${theirs.length === 1 ? 'this' : 'these'}, and the day has passed.\n${theirs.map((w) => `- ${first(w.doer)} was asked this. ${whole(w.what)} It was due on ${daySaid(w.dueAt!)}.`).join('\n')}\nTell me if you want to give more time, ask somebody else, or speak to them yourself.`;
       if (!(await send(askedBy, text, 'I have not heard back about something you asked for'))) continue;
       for (const w of theirs) await aWordOnTheWork(prisma, w, { on: now.toISOString(), by: 'groundwork', says: `Groundwork asked ${first(w.doer)} about this after its day passed, heard nothing, and told ${first(askedBy)}.` });
       run.told.push(askedBy);

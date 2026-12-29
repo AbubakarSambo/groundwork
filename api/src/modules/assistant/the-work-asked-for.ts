@@ -18,11 +18,14 @@ export const HOW_IT_STANDS: HowItStands[] = ['in_hand', 'stuck', 'on_hold', 'sai
 
 export interface AWordOnIt { on: string; by: string; says: string; stands?: HowItStands | null }
 
-export interface AnAsk { what: string; due: Date | null; dueSaid: string | null }
+/** `every`: asked again each working day, or each week, by the person's own manager, until they stop it or set it aside. */
+export type HowOften = 'weekday' | 'week';
+
+export interface AnAsk { what: string; due: Date | null; dueSaid: string | null; every?: HowOften | null }
 
 export interface WorkAskedFor {
   id: string; doer: string; askedBy: string; what: string; dueAt: Date | null; dueSaid: string | null;
-  state: 'OPEN' | 'KEPT' | 'SLIPPED' | 'DROPPED'; stands: HowItStands | null; waitingOn: string | null; updates: AWordOnIt[]; askedOn: Date; lastFollowedUpAt: Date | null;
+  state: 'OPEN' | 'KEPT' | 'SLIPPED' | 'DROPPED'; stands: HowItStands | null; waitingOn: string | null; updates: AWordOnIt[]; askedOn: Date; lastFollowedUpAt: Date | null; every: HowOften | null;
 }
 
 export const ASKED = 'asked';
@@ -32,7 +35,7 @@ const clean = (t: unknown, most = 1500) => withoutBankDetails(String(t ?? '')).r
 function asWork(r: any): WorkAskedFor {
   return {
     id: r.id, doer: r.personExternalId, askedBy: r.askedByExternalId, what: r.text, dueAt: r.dueAt ?? null, dueSaid: r.dueSaid ?? null, state: r.state,
-    stands: r.stands ?? null, waitingOn: r.waitingOn ?? null, updates: Array.isArray(r.updates) ? r.updates : [], askedOn: new Date(r.statedAt), lastFollowedUpAt: r.lastFollowedUpAt ?? null,
+    stands: r.stands ?? null, waitingOn: r.waitingOn ?? null, updates: Array.isArray(r.updates) ? r.updates : [], askedOn: new Date(r.statedAt), lastFollowedUpAt: r.lastFollowedUpAt ?? null, every: r.askedEvery ?? null,
   };
 }
 
@@ -54,7 +57,7 @@ export async function workIsAskedFor(prisma: PrismaService, a: { organizationId:
   for (const x of a.asks) {
     const what = clean(x.what, 500);
     if (!what) continue;
-    await addACommitment(prisma, { organizationId: a.organizationId, personExternalId: a.doer, askedByExternalId: a.askedBy, text: what, dueSaid: x.dueSaid, dueAt: x.due, source: ASKED, statedAt: a.on });
+    await addACommitment(prisma, { organizationId: a.organizationId, personExternalId: a.doer, askedByExternalId: a.askedBy, text: what, dueSaid: x.dueSaid, dueAt: x.due, source: ASKED, statedAt: a.on, askedEvery: x.every ?? null });
   }
 }
 
@@ -102,7 +105,7 @@ export async function theWorkAskedForInWords(prisma: PrismaService, a: { organiz
   const line = (w: WorkAskedFor) => {
     const until = away.get(people.find((p) => p.externalId === w.doer)?.linkedUserId);
     return [
-      `- ${w.what} Asked by ${nameOf(w.askedBy)} of ${nameOf(w.doer)} at ${aTimeSaid(w.askedOn, zone)}. ${w.dueAt || w.dueSaid ? `Due ${w.dueAt ? w.dueAt.toISOString().slice(0, 10) : w.dueSaid}.` : 'No day was given for it.'} It is ${howTheWorkStands(w, a.now)}.${until && w.state === 'OPEN' && w.doer !== a.who ? ` ${nameOf(w.doer)} is away until ${until}.` : ''}`,
+      `- ${w.what} Asked by ${nameOf(w.askedBy)} of ${nameOf(w.doer)} at ${aTimeSaid(w.askedOn, zone)}. ${w.dueAt || w.dueSaid ? `Due ${w.dueAt ? w.dueAt.toISOString().slice(0, 10) : w.dueSaid}.` : w.every ? `It is asked every ${w.every === 'week' ? 'week' : 'working day'}.` : 'No day was given for it.'} It is ${howTheWorkStands(w, a.now)}.${until && w.state === 'OPEN' && w.doer !== a.who ? ` ${nameOf(w.doer)} is away until ${until}.` : ''}`,
       ...w.updates.map((u) => `    ${nameOf(u.by)}, ${aTimeSaid(new Date(u.on), zone)}: ${u.says}`),
     ].join('\n');
   };
