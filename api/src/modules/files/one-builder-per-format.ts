@@ -300,6 +300,8 @@ export async function pptxOf(slides: ASlide[]): Promise<Buffer> {
  */
 export interface ASheet {
   name: string;
+  /** The sheet's point as one sentence, written above its table (the report style, D-045): a tab holds only a short name. */
+  title?: string | null;
   rows: (string | number)[][];
   widths?: number[];
   head?: boolean;
@@ -323,16 +325,20 @@ export function asAFigure(x: unknown): number | null {
 const cellAt = (c: number, r: number) => XLSX.utils.encode_cell({ c, r });
 const aNumberCell = (v: number, f?: string) => ({ t: 'n' as const, v, ...(f ? { f } : {}), z: Number.isInteger(v) ? '#,##0' : '#,##0.00' });
 
+/** How many rows a sheet's title takes above its table: the title, then one empty row. */
+export const ROWS_ABOVE = (s: Pick<ASheet, 'title'>) => (String(s.title ?? '').trim() ? 2 : 0);
+
 function sheetOf(s: ASheet) {
-  const first = s.head === false ? 0 : 1;
-  const rows = s.rows.map((r) => [...r]);
+  const top = ROWS_ABOVE(s);
+  const first = top + (s.head === false ? 0 : 1);
+  const rows: (string | number)[][] = [...(top ? [[String(s.title).trim()], []] : []), ...s.rows.map((r) => [...r])];
   const last = rows.length - 1;
   const d = s.difference ?? null;
   const figures = new Set([...(s.totals ?? []), ...(s.figures ?? []), ...(d ? [d.of, d.less] : [])]);
   for (let r = first; r <= last; r += 1) for (const c of figures) { const f = asAFigure(rows[r][c]); if (f !== null) rows[r][c] = f; }
   const width = Math.max(0, ...rows.map((r) => r.length));
   const into = d ? (d.into ?? width) : null;
-  if (d && into !== null && first) rows[0][into] = rows[0][into] || d.heading || 'Difference';
+  if (d && into !== null && s.head !== false) rows[top][into] = rows[top][into] || d.heading || 'Difference';
   const ws = XLSX.utils.aoa_to_sheet(rows);
   /* Every figure in a row reads as its total does, with commas: rows read "185000000" under a total of "1,242,500,000" (recording 22, F2.8A). */
   for (let r = first; r <= last; r += 1) for (const c of figures) { const v = rows[r][c]; if (typeof v === 'number') ws[cellAt(c, r)] = aNumberCell(v); }
@@ -361,9 +367,16 @@ function sheetOf(s: ASheet) {
     }
   }
   for (const f of s.formulas ?? []) ws[f.at] = aNumberCell(Math.round(f.value * 100) / 100, f.formula);
-  const cols = Math.max(width, into !== null ? into + 1 : 0);
+  const cols = Math.max(width, into !== null ? into + 1 : 0, 1);
   if (cols && height >= 0) ws['!ref'] = XLSX.utils.encode_range({ s: { c: 0, r: 0 }, e: { c: cols - 1, r: height } });
-  (ws as any)['!cols'] = theColumnWidths(rows, cols, s.widths).map((wch) => ({ wch }));
+  const widths = theColumnWidths(rows.slice(top), cols, s.widths);
+  (ws as any)['!cols'] = widths.map((wch) => ({ wch }));
+  if (top) {
+    /* The title runs across the table, on as many lines as it needs at the table's width. */
+    (ws as any)['!merges'] = [...((ws as any)['!merges'] ?? []), { s: { c: 0, r: 0 }, e: { c: cols - 1, r: 0 } }];
+    const across = Math.max(20, widths.reduce((a, b) => a + b, 0));
+    (ws as any)['!rows'] = [{ hpt: 16 * Math.ceil(String(s.title).trim().length / across) + 4 }];
+  }
   return ws;
 }
 
@@ -447,6 +460,8 @@ export interface ARegisterBook {
   before?: ASheet[];
   register: {
     name: string;
+    /** The register's point as one sentence, above it. */
+    title?: string | null;
     head: string[];
     rows: (string | number)[][];
     widths?: number[];
@@ -465,21 +480,25 @@ export function aRegisterWorkbookOf(b: ARegisterBook): Buffer {
   const r = b.register;
   const sheets: ASheet[] = [...(b.before ?? [])];
   const amounts = r.amount !== null && r.amount !== undefined && r.amount >= 0 ? [r.amount] : [];
-  sheets.push({ name: r.name, rows: [r.head, ...r.rows], widths: r.widths, [r.noTotal ? 'figures' : 'totals']: amounts });
+  sheets.push({ name: r.name, title: r.title, rows: [r.head, ...r.rows], widths: r.widths, [r.noTotal ? 'figures' : 'totals']: amounts });
   const by = r.countBy;
   if (by !== null && by !== undefined && by >= 0 && r.rows.length) {
     const said = (x: (string | number)[]) => String(x[by] ?? '').trim();
     const values = [...new Set(r.rows.map(said).filter(Boolean))];
     const col = XLSX.utils.encode_col(by);
-    const range = `'${r.name.replace(/'/g, "''")}'!$${col}$2:$${col}$${r.rows.length + 1}`;
+    const above = ROWS_ABOVE(r);
+    const range = `'${r.name.replace(/'/g, "''")}'!$${col}$${above + 2}:$${col}$${above + r.rows.length + 1}`;
     const head = String(r.head[by] ?? 'Status');
+    const many = (n: number) => (n >= 0 && n <= 10 ? ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] : String(n));
+    const counts = { title: `Of the ${many(r.rows.length)} ${r.rows.length === 1 ? 'row' : 'rows'} in the ${r.name.toLowerCase()}, ${values.map((v) => { const k = r.rows.filter((x) => said(x) === v).length; return `${many(k)} ${k === 1 ? 'is' : 'are'} ${v}`; }).join(', ')}.` };
+    const at = ROWS_ABOVE(counts) + 2;
     sheets.push({
-      name: `How many, by ${head.toLowerCase()}`,
+      name: `How many, by ${head.toLowerCase()}`, ...counts,
       rows: [[head, 'How many'], ...values.map((v) => [v, 0]), ['All of them', 0]],
       widths: [40, 12],
       formulas: [
-        ...values.map((v, i) => ({ at: `B${i + 2}`, formula: `COUNTIF(${range},"${inAFormula(v)}")`, value: r.rows.filter((x) => said(x) === v).length })),
-        { at: `B${values.length + 2}`, formula: `SUM(B2:B${values.length + 1})`, value: r.rows.filter((x) => said(x)).length },
+        ...values.map((v, i) => ({ at: `B${i + at}`, formula: `COUNTIF(${range},"${inAFormula(v)}")`, value: r.rows.filter((x) => said(x) === v).length })),
+        { at: `B${values.length + at}`, formula: `SUM(B${at}:B${values.length + at - 1})`, value: r.rows.filter((x) => said(x)).length },
       ],
     });
   }

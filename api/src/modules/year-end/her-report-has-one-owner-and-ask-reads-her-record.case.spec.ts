@@ -50,7 +50,8 @@ describe('R1: for a senior person, the year-end draft is her report', () => {
     const said = await handleTheDraftWords(w.prisma, w.ports, { organizationId: w.ORG, userId: 'u-ebele', message: 'What have you found so far? Give me the structure of the report.', channel: 'whatsapp', now: NOW, readTheRequest: async () => ({ asks: 'structure', version: null }) });
     console.log(`WHAT EBELE READS\n${said}`);
     expect(said).toMatch(/^Version 1 of the year-end report is a draft waiting for your approval\./);
-    expect(said).toMatch(/The report has \d+ parts?, “What matters most”/);
+    /* Changed 28 December for the report style (D-045): every heading says its point, from what the part holds, and the year's first sentence is its slide's title. */
+    expect(said).toMatch(/The report has \d+ parts?, “[A-Z][^”]+”/);
     expect(said).toMatch(/The presentation has \d+ slides?, “/);
     expect(said).not.toMatch(/outline|0 sections/i);
     expect(w.mails).toHaveLength(0);

@@ -104,7 +104,8 @@ describe('a report written as paragraphs, each sentence tied to its note', () =>
     const files = await readAll(c);
     const slides = slidesOf(c, V);
     /* Changed in the group 15 review: the source follows the sentence before its full stop, and a month is never "March:" and a cut (R82). */
-    expect(slides.find((s) => s.title === 'The year in one slide')!.lines.join(' ')).toContain('Over the year the office made visits, delivered letters and began to follow the National Assembly (the note "Abuja office activity note, March 2026", 11 November 2026).');
+    /* Changed 28 December for the report style (D-045): every heading says its point, from what the part holds, and the year's first sentence is its slide's title. */
+    expect([slides[1].title, ...slides[1].lines].join(' ')).toContain('Over the year the office made visits, delivered letters and began to follow the National Assembly (the note "Abuja office activity note, March 2026", 11 November 2026).');
     expect(slides.find((s) => s.title === 'What the monthly notes report, not yet proven')!.lines[0]).toBe('Musa Ibrahim visited the Kano state office on 17 March.');
     expect(files['2026-leadership-presentation-v1-final.pptx']).toContain('Musa Ibrahim visited the Kano state office on 17 March.');
     expect(files['2026-evidence-index-v1-final.docx']).toContain('Musa Ibrahim visited the Kano state office on 17 March. The source is the note "Abuja office activity note, March 2026", forwarded on 11 November 2026.');

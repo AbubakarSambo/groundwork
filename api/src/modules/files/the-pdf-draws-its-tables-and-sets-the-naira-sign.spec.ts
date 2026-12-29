@@ -81,12 +81,14 @@ describe('the one register layout', () => {
     const reg = book.Sheets['Register'];
     expect(reg.C5.f).toBe('SUM(C2:C4)');
     expect(reg.C5.v).toBe(1925000);
+    /* Changed for the report style (D-045): the counts sheet says its point in a title row, so its table starts on row 3. */
     const counts = book.Sheets['How many, by status'];
-    expect(counts.A2.v).toBe('Paid');
-    expect(counts.B2.f).toBe(`COUNTIF('Register'!$B$2:$B$4,"Paid")`);
-    expect(counts.B2.v).toBe(1);
-    expect(counts.B3.v).toBe(2);
-    expect(counts.B4.f).toBe('SUM(B2:B3)');
-    expect(counts.B4.v).toBe(3);
+    expect(counts.A1.v).toBe('Of the three rows in the register, one is Paid, two are Open.');
+    expect(counts.A4.v).toBe('Paid');
+    expect(counts.B4.f).toBe(`COUNTIF('Register'!$B$2:$B$4,"Paid")`);
+    expect(counts.B4.v).toBe(1);
+    expect(counts.B5.v).toBe(2);
+    expect(counts.B6.f).toBe('SUM(B4:B5)');
+    expect(counts.B6.v).toBe(3);
   });
 });
