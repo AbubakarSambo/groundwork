@@ -209,9 +209,11 @@ describe('the limit is enforced at every place a contributor is actually added',
 })
 
 describe('the people step, for every other situation', () => {
-  it('keeps the ordinary heading', async () => {
+  /* UPDATED (Hafsah, 28 December 2026: the setup ends at its save): the team is set in "Check the details" before the save, and after it the card says only "Check your email". */
+  it('keeps the ordinary setup, never the anchor\'s heading, and after the save says only to check the email', async () => {
     await openInviteBlock(false)
-    expect(await screen.findByText('Invite people')).toBeTruthy()
     expect(screen.queryByText('Who needs to be part of this?')).toBeNull()
+    expect(await screen.findByText('Check your email')).toBeTruthy()
+    expect(screen.queryByText('Invite people')).toBeNull()
   })
 })

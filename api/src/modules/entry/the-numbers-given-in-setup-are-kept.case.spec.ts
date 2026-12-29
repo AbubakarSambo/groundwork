@@ -7,8 +7,13 @@ import { EntryService } from './entry.service';
  * A lead types each person's number beside their name in the setup's team box. The numbers used to go through a second request the
  * page made after a signed-in save, so a save finished from the email link, on another browser or through Google kept nobody's
  * number. Now each person's number travels with them in the save, and the save keeps it through the one writer for a lead's number
- * (grounds.addTheirWhatsAppNumber), as the lead who runs the check-in. A number the writer refuses is said, with the person's name,
+ * (theLeadAddsAWhatsAppNumber), as the lead who runs the check-in. A number the writer refuses is said, with the person's name,
  * and the person stays on the check-in.
+ *
+ * UPDATED 29 December 2026 (D25-7): the number goes with the invitation, as every other way of adding somebody has done since
+ * 20 December (10e6b3b14), and addParticipant keeps it through that writer before the invitation goes. The save no longer keeps it
+ * in a second step after the invitation, which waited on what the people are told and held the save about 10 seconds. The mock below
+ * stands in for addParticipant's own keeping (theirNumberKeptFirst): the writer is called, and a refusal comes back as phoneNotKept.
  */
 function makeService(numberWriter: jest.Mock) {
   const prisma: any = {
@@ -26,8 +31,13 @@ function makeService(numberWriter: jest.Mock) {
   const grounds: any = {
     create: jest.fn(async () => ({ id: 'g1', joinToken: 'jt' })),
     createForLead: jest.fn(),
-    addParticipant: jest.fn(async (_g: string, _o: string, _u: string, dto: any) => ({ id: `p-${dto.email.split('@')[0]}`, email: dto.email, invitedAt: new Date() })),
-    addTheirWhatsAppNumber: numberWriter,
+    addParticipant: jest.fn(async (g: string, o: string, u: string, dto: any) => {
+      const id = `p-${dto.email.split('@')[0]}`;
+      let phoneNotKept: string | undefined;
+      if (dto.phone) await numberWriter({ groundId: g, participantId: id, organizationId: o, userId: u, phone: dto.phone }).catch((e: any) => { phoneNotKept = e.message; });
+      return { id, email: dto.email, invitedAt: new Date(), ...(phoneNotKept ? { phoneNotKept } : {}) };
+    }),
+    addTheirWhatsAppNumber: jest.fn(),
   };
   const conversation: any = { extractRecordEntries: jest.fn(async () => undefined), extractExpectations: jest.fn(async () => undefined), ensureNextSession: jest.fn(async () => undefined), buildSoloArtifact: jest.fn(async () => undefined) };
   const service = new EntryService({} as any, prisma, grounds, {} as any, {} as any, conversation, { emit: jest.fn() } as any);
@@ -51,8 +61,9 @@ describe('a save with the team and their phone numbers', () => {
 
     expect(grounds.addParticipant).toHaveBeenCalledTimes(4);
     for (const p of THE_TEAM) {
-      expect(grounds.addParticipant).toHaveBeenCalledWith('g1', 'org1', 'u-wanjiku', expect.objectContaining({ email: p.email, displayName: p.displayName }));
+      expect(grounds.addParticipant).toHaveBeenCalledWith('g1', 'org1', 'u-wanjiku', expect.objectContaining({ email: p.email, displayName: p.displayName, ...(p.phone ? { phone: p.phone } : {}) }), { mailAfterTheAnswer: true });
     }
+    expect(grounds.addTheirWhatsAppNumber).not.toHaveBeenCalled();
     expect(writer).toHaveBeenCalledTimes(3);
     expect(writer).toHaveBeenCalledWith(expect.objectContaining({ groundId: 'g1', participantId: 'p-david', organizationId: 'org1', userId: 'u-wanjiku', phone: '+254 722 129 895' }));
     expect(writer).toHaveBeenCalledWith(expect.objectContaining({ participantId: 'p-kevin', phone: '+254 700 340 089' }));

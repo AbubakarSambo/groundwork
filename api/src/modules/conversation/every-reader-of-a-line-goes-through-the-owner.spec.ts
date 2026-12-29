@@ -63,7 +63,7 @@ const LINES: Record<string, number> = {
   'modules/board/board.listener.ts': 4,
   'modules/board/board.service.ts': 11,
   'modules/board/the-anchor-end-of-month.ts': 1,
-  'modules/board/the-collections-board.service.ts': 3,
+  'modules/board/the-collections-board.service.ts': 2,
   'modules/board/the-collections-record.ts': 1,
   'modules/board/the-deals-that-have-stalled.ts': 1,
   'modules/board/your-team-person-by-person.ts': 1,

@@ -467,7 +467,7 @@ export function ChatPage({ checkInId: checkInIdGiven, groundId: groundIdGiven, s
        * persistent ("this check-in is on hold", "not yet theirs") until "Try again" is pressed,
        * not a blip that fades on its own. One sentence, said once, is enough.
        */
-      setOpenFailedMessage(message || 'Could not open your check-in. This is usually a temporary issue.')
+      setOpenFailedMessage(message || (err?.code === 'ECONNABORTED' ? 'Your first question has not arrived. It is taking much longer than it should, so try again.' : 'Could not open your check-in. This is usually a temporary issue.'))
       setOpenFailed(true)
     },
   })

@@ -129,3 +129,6 @@ describe('what-they-asked-for-in-so-many-words', () => {
 describe('setup-keeps-what-the-lead-said', () => {
   require('./setup-keeps-what-the-lead-said.case.spec');
 });
+describe('the-panel-reads-what-the-save-reads', () => {
+  require('./the-panel-reads-what-the-save-reads.case.spec');
+});

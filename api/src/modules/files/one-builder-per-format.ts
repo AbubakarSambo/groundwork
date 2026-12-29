@@ -11,8 +11,14 @@
  *   pptxOf    slides, each a title, a few lines and at most one table (JSZip)
  *   xlsxOf    sheets, where a total or a difference is a formula over the rows it comes from, with its value worked out too, so the
  *             file reads right before Excel recalculates it (the `xlsx` library)
+ *
+ * A chart (a-chart.ts) is drawn in each: in Word, PowerPoint and Excel as the chart part each of them reads, in Excel from the sheet's own
+ * cells; in the PDF as bars drawn on the page.
  */
 import { plain } from '../year-end/the-year-end-content';
+import { type AChart, asAFigure, aChartSpace, theChartHeightInches, theCountsOf, SERIES_COLOURS, CHART_NS, CHART_TYPE, CHART_REL } from './a-chart';
+
+export { asAFigure } from './a-chart';
 
 const JSZip = require('jszip') as typeof import('jszip');
 const XLSX = require('xlsx') as typeof import('xlsx');
@@ -29,7 +35,9 @@ export const FORMATS: AFormat[] = ['pdf', 'pptx', 'docx', 'xlsx'];
 export const TYPE_OF: Record<AFormat, string> = { pdf: PDF_TYPE, pptx: PPTX_TYPE, docx: DOCX_TYPE, xlsx: XLSX_TYPE };
 
 /** A paragraph, a heading, a list item, a small source line, or a table. */
-export type Block = { t: 'h1' | 'h2' | 'h3' | 'p' | 'li' | 'small' | 'table'; text: string; columns?: string[]; rows?: string[][] };
+export type Block = { t: 'h1' | 'h2' | 'h3' | 'p' | 'li' | 'small' | 'table' | 'chart'; text: string; columns?: string[]; rows?: string[][]; chart?: AChart };
+
+const EMU = 914400;
 
 const esc = (s: string) => plain(String(s ?? '')).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -51,21 +59,33 @@ const tableXml = (columns: string[], rows: string[][]) => {
   return `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>${border}</w:tblBorders></w:tblPr>${row(columns, true)}${rows.map((r) => row(r, false)).join('')}</w:tbl><w:p/>`;
 };
 
+/** A chart in Word: its point in bold above it, where it has one, then the chart, as wide as the text. */
+const chartInWord = (chart: AChart, n: number) => {
+  const cx = Math.round(6.6 * EMU);
+  const cy = Math.round(theChartHeightInches(chart) * EMU);
+  const title = chart.title ? `<w:p><w:pPr><w:keepNext/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">${esc(chart.title)}</w:t></w:r></w:p>` : '';
+  return `${title}<w:p><w:pPr><w:keepNext/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${n}" name="Chart ${n}"/><a:graphic><a:graphicData uri="${CHART_NS}"><c:chart r:id="rIdChart${n}"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+};
+
 export async function docxOf(blocks: Block[], title: string): Promise<Buffer> {
+  const charts: AChart[] = [];
   const para = (b: Block) => {
+    if (b.t === 'chart') { if (!b.chart) return ''; charts.push(b.chart); return chartInWord(b.chart, charts.length); }
     if (b.t === 'table') return tableXml(b.columns ?? [], b.rows ?? []);
     if (b.t === 'small') return `<w:p><w:r><w:rPr><w:color w:val="5B6472"/><w:sz w:val="18"/></w:rPr><w:t xml:space="preserve">${esc(b.text)}</w:t></w:r></w:p>`;
     const style = b.t === 'h1' ? '<w:pPr><w:pStyle w:val="Heading1"/></w:pPr>' : b.t === 'h2' ? '<w:pPr><w:pStyle w:val="Heading2"/></w:pPr>' : b.t === 'h3' ? '<w:pPr><w:pStyle w:val="Heading3"/></w:pPr>' : b.t === 'li' ? '<w:pPr><w:pStyle w:val="ListParagraph"/><w:ind w:left="360" w:hanging="260"/></w:pPr>' : '';
     const text = b.t === 'li' ? `• ${b.text}` : b.text;
     return `<w:p>${style}<w:r><w:t xml:space="preserve">${esc(text)}</w:t></w:r></w:p>`;
   };
+  const body = blocks.map(para).join('');
   const zip = new JSZip();
-  zip.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>');
+  charts.forEach((ch, i) => zip.file(`word/charts/chart${i + 1}.xml`, aChartSpace(ch)));
+  zip.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>${charts.map((_, i) => `<Override PartName="/word/charts/chart${i + 1}.xml" ContentType="${CHART_TYPE}"/>`).join('')}</Types>`);
   zip.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>');
-  zip.file('word/_rels/document.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
+  zip.file('word/_rels/document.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${charts.map((_, i) => `<Relationship Id="rIdChart${i + 1}" Type="${CHART_REL}" Target="charts/chart${i + 1}.xml"/>`).join('')}</Relationships>`);
   zip.file('word/styles.xml', STYLES);
   zip.file('docProps/core.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${esc(title)}</dc:title><dc:creator>Groundwork</dc:creator></cp:coreProperties>`);
-  zip.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${blocks.map(para).join('')}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`);
+  zip.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:c="${CHART_NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`);
   return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
 }
 
@@ -225,6 +245,70 @@ function aGrid(doc: any, columns: string[], rows: string[][]) {
   doc.moveDown(0.8);
 }
 
+/**
+ * A chart on the page: its point in bold, then a bar for each thing, its name on the left and its figure at the end of the bar, the bars
+ * measured from nought so a figure below nought runs left. A chart is never split over a page.
+ */
+function bars(doc: any, chart: AChart) {
+  const left = doc.page.margins.left;
+  const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
+  const size = TABLE_SIZE;
+  const lineH = lineHeightOf(doc, size, false);
+  const k = chart.series.length;
+  const barH = k > 1 ? 9 : 12;
+  const figure = (v: number) => v.toLocaleString('en-GB', { maximumFractionDigits: 2 });
+  const labelW = Math.min(width * 0.38, Math.max(60, ...chart.categories.map((c) => widthOf(doc, c, size, false) + 8)));
+  const room = width - labelW - 8;
+  const valueW = Math.max(...chart.series.flatMap((s) => s.values.map((v) => widthOf(doc, figure(v), size, false)))) + 8;
+  const all = chart.series.flatMap((s) => s.values);
+  const lo = Math.min(0, ...all);
+  const hi = Math.max(0, ...all);
+  const span = hi - lo || 1;
+  const scale = (room - valueW * (lo < 0 ? 2 : 1)) / span;
+  const zero = left + labelW + 8 + (lo < 0 ? valueW : 0) - lo * scale;
+  const rowsOf = (c: string) => theLinesOf(doc, c, size, false, labelW - 8).slice(0, 2);
+  const rowH = (c: string) => Math.max(rowsOf(c).length * lineH, k * barH + (k - 1) * 2) + 8;
+  const titleH = chart.title ? theLinesOf(doc, chart.title, 12, true, width).length * lineHeightOf(doc, 12, true) + 6 : 0;
+  const legendH = k > 1 ? lineH + 8 : 0;
+  const total = titleH + chart.categories.reduce((h, c) => h + rowH(c), 0) + legendH + (k === 1 ? lineH + 2 : 0) + 10;
+  if (doc.y + total > doc.page.height - doc.page.margins.bottom) doc.addPage();
+  doc.x = left;
+  if (chart.title) writeIn(doc, chart.title, 12, { bold: true, paragraphGap: 6 });
+  /* One series has no legend, so what its figures are is said above its bars, as a chart's unit is. */
+  if (k === 1 && chart.series[0].name) { doc.fillColor('#5B6472'); writeIn(doc, chart.series[0].name, size, { at: { x: left + labelW + 8, y: doc.y }, width: room }); doc.fillColor('black'); doc.x = left; doc.y += 2; }
+  let y = doc.y;
+  const top = y;
+  chart.categories.forEach((c, i) => {
+    const h = rowH(c);
+    writeIn(doc, rowsOf(c).join(' '), size, { at: { x: left, y: y + 4 }, width: labelW - 8 });
+    chart.series.forEach((s, j) => {
+      const v = s.values[i] ?? 0;
+      const by = y + 4 + j * (barH + 2) + (h - 8 - (k * barH + (k - 1) * 2)) / 2;
+      const w = Math.abs(v) * scale;
+      const x = v < 0 ? zero - w : zero;
+      if (w > 0) doc.save().rect(x, by, w, barH).fill(`#${SERIES_COLOURS[j % SERIES_COLOURS.length]}`).restore();
+      const said = figure(v);
+      const tx = v < 0 ? x - widthOf(doc, said, size, false) - 4 : x + w + 4;
+      writeIn(doc, said, size, { at: { x: tx, y: by + (barH - lineH) / 2 }, width: valueW + 20 });
+    });
+    y += h;
+  });
+  doc.save().lineWidth(0.6).strokeColor(RULE).moveTo(zero, top).lineTo(zero, y).stroke().restore();
+  if (k > 1) {
+    let x = left + labelW + 8;
+    y += 4;
+    chart.series.forEach((s, j) => {
+      doc.save().rect(x, y + (lineH - 8) / 2, 8, 8).fill(`#${SERIES_COLOURS[j % SERIES_COLOURS.length]}`).restore();
+      writeIn(doc, s.name, size, { at: { x: x + 12, y }, width: widthOf(doc, s.name, size, false) + 4 });
+      x += 12 + widthOf(doc, s.name, size, false) + 16;
+    });
+    y += lineH + 4;
+  }
+  doc.x = left;
+  doc.y = y + 6;
+  doc.moveDown(0.6);
+}
+
 export function pdfOf(blocks: Block[], title: string): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'A4', margin: 56, info: { Title: title, Author: 'Groundwork' } });
@@ -236,6 +320,7 @@ export function pdfOf(blocks: Block[], title: string): Promise<Buffer> {
     const left = () => doc.page.margins.left;
     for (const b of blocks) {
       if (b.t === 'table') { if ((b.columns ?? []).length) aGrid(doc, b.columns ?? [], b.rows ?? []); continue; }
+      if (b.t === 'chart') { if (b.chart) bars(doc, b.chart); continue; }
       doc.x = left();
       if (b.t === 'small') { doc.fillColor('#5B6472'); writeIn(doc, b.text, 8.5, { paragraphGap: 6 }); doc.fillColor('black'); }
       else if (b.t === 'h1') writeIn(doc, b.text, 20, { bold: true, paragraphGap: 8 });
@@ -251,7 +336,13 @@ export function pdfOf(blocks: Block[], title: string): Promise<Buffer> {
 /* ------------------------------------------------------------------ PowerPoint */
 
 /** One slide: a title, a few lines, and at most one table under them. */
-export interface ASlide { title: string; lines: string[]; table?: { columns: string[]; rows: string[][] } | null }
+export interface ASlide { title: string; lines: string[]; table?: { columns: string[]; rows: string[][] } | null; chart?: AChart | null }
+
+/** A chart on a slide, under its lines. */
+const slideChart = (id: number, y: number, chart: AChart) => {
+  const cy = Math.min(6400000 - y, Math.round(theChartHeightInches(chart) * EMU * 1.15));
+  return `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${id}" name="Chart"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="609600" y="${y}"/><a:ext cx="${WIDE}" cy="${Math.max(1200000, cy)}"/></p:xfrm><a:graphic><a:graphicData uri="${CHART_NS}"><c:chart xmlns:c="${CHART_NS}" r:id="rIdChart"/></a:graphicData></a:graphic></p:graphicFrame>`;
+};
 
 const NS = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
 const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -271,7 +362,7 @@ const slideTable = (id: number, y: number, t: { columns: string[]; rows: string[
 export async function pptxOf(slides: ASlide[]): Promise<Buffer> {
   const zip = new JSZip();
   const n = slides.length;
-  zip.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>${slides.map((_, i) => `<Override PartName="/ppt/slides/slide${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`).join('')}</Types>`);
+  zip.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>${slides.map((_, i) => `<Override PartName="/ppt/slides/slide${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`).join('')}${slides.map((s, i) => (s.chart ? `<Override PartName="/ppt/charts/chart${i + 1}.xml" ContentType="${CHART_TYPE}"/>` : '')).join('')}</Types>`);
   zip.file('_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="ppt/presentation.xml"/></Relationships>`);
   zip.file('ppt/presentation.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:presentation ${NS}><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>${slides.map((_, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 2}"/>`).join('')}</p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>`);
   zip.file('ppt/_rels/presentation.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/slideMaster" Target="slideMasters/slideMaster1.xml"/>${slides.map((_, i) => `<Relationship Id="rId${i + 2}" Type="${REL}/slide" Target="slides/slide${i + 1}.xml"/>`).join('')}<Relationship Id="rId${n + 2}" Type="${REL}/theme" Target="theme/theme1.xml"/></Relationships>`);
@@ -282,11 +373,13 @@ export async function pptxOf(slides: ASlide[]): Promise<Buffer> {
   const fill = '<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>';
   zip.file('ppt/theme/theme1.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Groundwork"><a:themeElements><a:clrScheme name="Groundwork"><a:dk1><a:srgbClr val="1F1A14"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="4E4236"/></a:dk2><a:lt2><a:srgbClr val="F5EFE4"/></a:lt2><a:accent1><a:srgbClr val="2F6B4F"/></a:accent1><a:accent2><a:srgbClr val="B5651D"/></a:accent2><a:accent3><a:srgbClr val="4E4236"/></a:accent3><a:accent4><a:srgbClr val="7A6A58"/></a:accent4><a:accent5><a:srgbClr val="2B5C8A"/></a:accent5><a:accent6><a:srgbClr val="8A2B2B"/></a:accent6><a:hlink><a:srgbClr val="2B5C8A"/></a:hlink><a:folHlink><a:srgbClr val="7A6A58"/></a:folHlink></a:clrScheme><a:fontScheme name="Groundwork"><a:majorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="Groundwork"><a:fillStyleLst>${fill}${fill}${fill}</a:fillStyleLst><a:lnStyleLst><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="19050"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="28575"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst>${fill}${fill}${fill}</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>`);
   slides.forEach((s, i) => {
-    const lineRoom = s.table ? Math.min(4800000, 450000 * Math.max(1, s.lines.length)) : 4800000;
+    const lineRoom = s.table || s.chart ? Math.min(4800000, 450000 * Math.max(1, s.lines.length)) : 4800000;
     const body = s.lines.length ? textBox(3, 'Body', 609600, 1500000, WIDE, lineRoom, s.lines.map((l) => ({ text: l, size: i === 0 ? 20 : 18 }))) : '';
-    const table = s.table?.columns.length ? slideTable(4, 1500000 + (s.lines.length ? lineRoom + 150000 : 0), s.table) : '';
+    const below = 1500000 + (s.lines.length ? lineRoom + 150000 : 0);
+    const table = s.chart ? slideChart(4, below, s.chart) : s.table?.columns.length ? slideTable(4, below, s.table) : '';
+    if (s.chart) zip.file(`ppt/charts/chart${i + 1}.xml`, aChartSpace(s.chart));
     zip.file(`ppt/slides/slide${i + 1}.xml`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld ${NS}><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>${textBox(2, 'Title', 609600, 365760, WIDE, 1000000, [{ text: s.title, size: 32, bold: true }])}${body}${table}</p:spTree></p:cSld></p:sld>`);
-    zip.file(`ppt/slides/_rels/slide${i + 1}.xml.rels`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/slideLayout" Target="../slideLayouts/slideLayout1.xml"/></Relationships>`);
+    zip.file(`ppt/slides/_rels/slide${i + 1}.xml.rels`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>${s.chart ? `<Relationship Id="rIdChart" Type="${CHART_REL}" Target="../charts/chart${i + 1}.xml"/>` : ''}</Relationships>`);
   });
   return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
 }
@@ -300,6 +393,8 @@ export async function pptxOf(slides: ASlide[]): Promise<Buffer> {
  */
 export interface ASheet {
   name: string;
+  /** The sheet's point as one sentence, written above its table (the report style, D-045): a tab holds only a short name. */
+  title?: string | null;
   rows: (string | number)[][];
   widths?: number[];
   head?: boolean;
@@ -309,30 +404,28 @@ export interface ASheet {
   difference?: { of: number; less: number; into?: number | null; heading?: string } | null;
   /** Cells that are formulas, by their A1 address, each with the value code worked out for it, so a phone or a preview shows it too. */
   formulas?: { at: string; formula: string; value: number }[];
-}
-
-/** A figure written as a number: 1,250,000, -40, (500), ₦3,000.50. Anything else, such as "2.4 million" or a date, is not a figure. */
-export function asAFigure(x: unknown): number | null {
-  if (typeof x === 'number') return Number.isFinite(x) ? x : null;
-  const m = /^(\()?\s*(-)?\s*[₦$£€]?\s*(-)?\s*(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?\s*(\))?$/.exec(String(x ?? '').trim());
-  if (!m || !!m[1] !== !!m[6]) return null;
-  const n = Number(`${m[4].replace(/,/g, '')}${m[5] ?? ''}`);
-  return m[1] || m[2] || m[3] ? -n : n;
+  /** A chart beside the table, drawn from its cells: the column that names each bar, the columns of figures, and how many rows from the first. */
+  chart?: { label: number; values: number[]; rows: number } | null;
 }
 
 const cellAt = (c: number, r: number) => XLSX.utils.encode_cell({ c, r });
 const aNumberCell = (v: number, f?: string) => ({ t: 'n' as const, v, ...(f ? { f } : {}), z: Number.isInteger(v) ? '#,##0' : '#,##0.00' });
 
+/** How many rows a sheet's title takes above its table: the title, then one empty row. */
+export const ROWS_ABOVE = (s: Pick<ASheet, 'title'>) => (String(s.title ?? '').trim() ? 2 : 0);
+
 function sheetOf(s: ASheet) {
-  const first = s.head === false ? 0 : 1;
-  const rows = s.rows.map((r) => [...r]);
+  const top = ROWS_ABOVE(s);
+  const first = top + (s.head === false ? 0 : 1);
+  const rows: (string | number)[][] = [...(top ? [[String(s.title).trim()], []] : []), ...s.rows.map((r) => [...r])];
   const last = rows.length - 1;
   const d = s.difference ?? null;
-  const figures = new Set([...(s.totals ?? []), ...(s.figures ?? []), ...(d ? [d.of, d.less] : [])]);
+  /* A column a chart reads is figures too: Excel draws a figure kept as text as nought. */
+  const figures = new Set([...(s.totals ?? []), ...(s.figures ?? []), ...(s.chart?.values ?? []), ...(d ? [d.of, d.less] : [])]);
   for (let r = first; r <= last; r += 1) for (const c of figures) { const f = asAFigure(rows[r][c]); if (f !== null) rows[r][c] = f; }
   const width = Math.max(0, ...rows.map((r) => r.length));
   const into = d ? (d.into ?? width) : null;
-  if (d && into !== null && first) rows[0][into] = rows[0][into] || d.heading || 'Difference';
+  if (d && into !== null && s.head !== false) rows[top][into] = rows[top][into] || d.heading || 'Difference';
   const ws = XLSX.utils.aoa_to_sheet(rows);
   /* Every figure in a row reads as its total does, with commas: rows read "185000000" under a total of "1,242,500,000" (recording 22, F2.8A). */
   for (let r = first; r <= last; r += 1) for (const c of figures) { const v = rows[r][c]; if (typeof v === 'number') ws[cellAt(c, r)] = aNumberCell(v); }
@@ -361,9 +454,16 @@ function sheetOf(s: ASheet) {
     }
   }
   for (const f of s.formulas ?? []) ws[f.at] = aNumberCell(Math.round(f.value * 100) / 100, f.formula);
-  const cols = Math.max(width, into !== null ? into + 1 : 0);
+  const cols = Math.max(width, into !== null ? into + 1 : 0, 1);
   if (cols && height >= 0) ws['!ref'] = XLSX.utils.encode_range({ s: { c: 0, r: 0 }, e: { c: cols - 1, r: height } });
-  (ws as any)['!cols'] = theColumnWidths(rows, cols, s.widths).map((wch) => ({ wch }));
+  const widths = theColumnWidths(rows.slice(top), cols, s.widths);
+  (ws as any)['!cols'] = widths.map((wch) => ({ wch }));
+  if (top) {
+    /* The title runs across the table, on as many lines as it needs at the table's width. */
+    (ws as any)['!merges'] = [...((ws as any)['!merges'] ?? []), { s: { c: 0, r: 0 }, e: { c: cols - 1, r: 0 } }];
+    const across = Math.max(20, widths.reduce((a, b) => a + b, 0));
+    (ws as any)['!rows'] = [{ hpt: 16 * Math.ceil(String(s.title).trim().length / across) + 4 }];
+  }
   return ws;
 }
 
@@ -425,14 +525,83 @@ function aSheetName(name: string, taken: Set<string>): string {
   return out;
 }
 
+/**
+ * A sheet's chart, from its own cells: the categories' range and each series' range, with the values the cells hold (a formula's worked-out
+ * value), so the chart reads the sheet and shows before Excel recalculates. It sits to the right of the table, at the table's top.
+ */
+function theChartOfASheet(s: ASheet, name: string): { xml: string; from: { col: number; row: number }; to: { col: number; row: number } } | null {
+  const ch = s.chart;
+  if (!ch || ch.rows < 2) return null;
+  const top = ROWS_ABOVE(s);
+  const first = top + (s.head === false ? 0 : 1);
+  const last = first + ch.rows - 1;
+  const sheet = `'${name.replace(/'/g, "''")}'`;
+  const col = (c: number) => XLSX.utils.encode_col(c);
+  const range = (c: number) => `${sheet}!$${col(c)}$${first + 1}:$${col(c)}$${last + 1}`;
+  const formulaAt = new Map((s.formulas ?? []).map((f) => [f.at, f.value]));
+  const valueAt = (c: number, r: number) => formulaAt.get(cellAt(c, r)) ?? asAFigure(s.rows[r - top]?.[c]) ?? 0;
+  const rows = Array.from({ length: ch.rows }, (_, i) => first + i);
+  const head = s.head === false ? null : s.rows[0];
+  const chart: AChart = {
+    title: '',
+    categories: rows.map((r) => String(s.rows[r - top]?.[ch.label] ?? '')),
+    series: ch.values.map((c) => ({ name: String(head?.[c] ?? ''), values: rows.map((r) => valueAt(c, r)) })),
+  };
+  const xml = aChartSpace(chart, { categories: range(ch.label), series: ch.values.map((c) => ({ values: range(c), name: `${sheet}!$${col(c)}$${top + 1}` })) });
+  const width = Math.max(1, ...s.rows.map((r) => r.length));
+  const tall = Math.max(10, Math.ceil(theChartHeightInches(chart) * 4.6));
+  return { xml, from: { col: width + 1, row: top }, to: { col: width + 9, row: top + tall } };
+}
+
+const XDR = 'http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing';
+const DRAWING_TYPE = 'application/vnd.openxmlformats-officedocument.drawing+xml';
+const DRAWING_REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing';
+
+/** The charts put into the file the `xlsx` library wrote, which writes none: each a chart part, a drawing that places it, and the sheet's link to the drawing. */
+function withTheCharts(file: Buffer, charts: { sheet: number; xml: string; from: { col: number; row: number }; to: { col: number; row: number } }[]): Buffer {
+  if (!charts.length) return file;
+  const zip = XLSX.CFB.read(file, { type: 'buffer' });
+  const entry = (path: string) => { const at = zip.FullPaths.findIndex((p: string) => p.endsWith(path)); return at < 0 ? null : (zip.FileIndex[at] as any); };
+  const read = (path: string) => { const e = entry(path); return e ? Buffer.from(e.content).toString('utf8') : null; };
+  const write = (path: string, text: string) => {
+    const e = entry(path);
+    if (e) { e.content = Buffer.from(text, 'utf8'); e.size = e.content.length; } else XLSX.CFB.utils.cfb_add(zip, path, Buffer.from(text, 'utf8'));
+  };
+  const types: string[] = [];
+  charts.forEach((ch, i) => {
+    const n = i + 1;
+    write(`xl/charts/chart${n}.xml`, ch.xml);
+    write(`xl/drawings/drawing${n}.xml`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="${XDR}" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><xdr:twoCellAnchor editAs="oneCell"><xdr:from><xdr:col>${ch.from.col}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${ch.from.row}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>${ch.to.col}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${ch.to.row}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${n + 1}" name="Chart ${n}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="${CHART_NS}"><c:chart xmlns:c="${CHART_NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rId1"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>`);
+    write(`xl/drawings/_rels/drawing${n}.xml.rels`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${CHART_REL}" Target="../charts/chart${n}.xml"/></Relationships>`);
+    const rels = `xl/worksheets/_rels/sheet${ch.sheet}.xml.rels`;
+    const link = `<Relationship Id="rIdDrawing${n}" Type="${DRAWING_REL}" Target="../drawings/drawing${n}.xml"/>`;
+    const had = read(rels);
+    write(rels, had ? had.replace('</Relationships>', `${link}</Relationships>`) : `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${link}</Relationships>`);
+    const sheet = read(`xl/worksheets/sheet${ch.sheet}.xml`)!;
+    const withNs = /xmlns:r=/.test(sheet.slice(0, 600)) ? sheet : sheet.replace('<worksheet ', '<worksheet xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ');
+    const before = ['<legacyDrawing', '<legacyDrawingHF', '<picture', '<oleObjects', '<controls', '<webPublishItems', '<tableParts', '<extLst', '</worksheet>'].map((t) => withNs.indexOf(t)).filter((x) => x >= 0);
+    const at = Math.min(...before);
+    write(`xl/worksheets/sheet${ch.sheet}.xml`, `${withNs.slice(0, at)}<drawing r:id="rIdDrawing${n}"/>${withNs.slice(at)}`);
+    types.push(`<Override PartName="/xl/charts/chart${n}.xml" ContentType="${CHART_TYPE}"/><Override PartName="/xl/drawings/drawing${n}.xml" ContentType="${DRAWING_TYPE}"/>`);
+  });
+  write('[Content_Types].xml', read('[Content_Types].xml')!.replace('</Types>', `${types.join('')}</Types>`));
+  return Buffer.from(XLSX.CFB.write(zip, { fileType: 'zip', type: 'buffer', compression: true }) as any);
+}
+
 export function xlsxOf(sheets: ASheet[]): Buffer {
   const book = XLSX.utils.book_new();
   const taken = new Set<string>();
+  const charts: Parameters<typeof withTheCharts>[1] = [];
   /* A sheet with nothing under its header is left out (recording 21, F2.8A: sheets that were a header row alone looked empty); a book of
      nothing but those keeps its first, so the file still opens. */
   const withRows = sheets.filter((s) => s.rows.length > (s.head === false ? 0 : 1) || (s.formulas ?? []).length > 0);
-  for (const s of withRows.length ? withRows : sheets.slice(0, 1)) XLSX.utils.book_append_sheet(book, sheetOf(s), aSheetName(s.name, taken));
-  return withEveryCellWrapped(XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }) as Buffer);
+  (withRows.length ? withRows : sheets.slice(0, 1)).forEach((s, i) => {
+    const name = aSheetName(s.name, taken);
+    XLSX.utils.book_append_sheet(book, sheetOf(s), name);
+    const chart = theChartOfASheet(s, name);
+    if (chart) charts.push({ sheet: i + 1, ...chart });
+  });
+  return withTheCharts(withEveryCellWrapped(XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }) as Buffer), charts);
 }
 
 /**
@@ -447,6 +616,8 @@ export interface ARegisterBook {
   before?: ASheet[];
   register: {
     name: string;
+    /** The register's point as one sentence, above it. */
+    title?: string | null;
     head: string[];
     rows: (string | number)[][];
     widths?: number[];
@@ -465,21 +636,25 @@ export function aRegisterWorkbookOf(b: ARegisterBook): Buffer {
   const r = b.register;
   const sheets: ASheet[] = [...(b.before ?? [])];
   const amounts = r.amount !== null && r.amount !== undefined && r.amount >= 0 ? [r.amount] : [];
-  sheets.push({ name: r.name, rows: [r.head, ...r.rows], widths: r.widths, [r.noTotal ? 'figures' : 'totals']: amounts });
+  sheets.push({ name: r.name, title: r.title, rows: [r.head, ...r.rows], widths: r.widths, [r.noTotal ? 'figures' : 'totals']: amounts });
   const by = r.countBy;
   if (by !== null && by !== undefined && by >= 0 && r.rows.length) {
     const said = (x: (string | number)[]) => String(x[by] ?? '').trim();
     const values = [...new Set(r.rows.map(said).filter(Boolean))];
     const col = XLSX.utils.encode_col(by);
-    const range = `'${r.name.replace(/'/g, "''")}'!$${col}$2:$${col}$${r.rows.length + 1}`;
+    const above = ROWS_ABOVE(r);
+    const range = `'${r.name.replace(/'/g, "''")}'!$${col}$${above + 2}:$${col}$${above + r.rows.length + 1}`;
     const head = String(r.head[by] ?? 'Status');
+    const counts = { title: theCountsOf(r.rows, by, { one: 'row', many: 'rows', of: `in the ${r.name.toLowerCase()}` }).said };
+    const at = ROWS_ABOVE(counts) + 2;
     sheets.push({
-      name: `How many, by ${head.toLowerCase()}`,
+      name: `How many, by ${head.toLowerCase()}`, ...counts,
       rows: [[head, 'How many'], ...values.map((v) => [v, 0]), ['All of them', 0]],
       widths: [40, 12],
+      chart: values.length >= 2 ? { label: 0, values: [1], rows: values.length } : null,
       formulas: [
-        ...values.map((v, i) => ({ at: `B${i + 2}`, formula: `COUNTIF(${range},"${inAFormula(v)}")`, value: r.rows.filter((x) => said(x) === v).length })),
-        { at: `B${values.length + 2}`, formula: `SUM(B2:B${values.length + 1})`, value: r.rows.filter((x) => said(x)).length },
+        ...values.map((v, i) => ({ at: `B${i + at}`, formula: `COUNTIF(${range},"${inAFormula(v)}")`, value: r.rows.filter((x) => said(x) === v).length })),
+        { at: `B${values.length + at}`, formula: `SUM(B${at}:B${values.length + at - 1})`, value: r.rows.filter((x) => said(x)).length },
       ],
     });
   }

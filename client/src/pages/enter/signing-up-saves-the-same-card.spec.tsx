@@ -113,7 +113,9 @@ describe('a lead who is not signed in sets up her first check-in', () => {
     expect(mirrored.contributors).toHaveLength(2)
   })
 
-  it('sends a change made after the email to the draft as the whole card, kind of work included', async () => {
+  /* UPDATED (Hafsah, 28 December 2026: the setup ends at its save): after the link is sent the card says "Check your email" and nothing more; the name and the team are set before the
+     save (the test above) and changed on the check-in once it is made. The draft the link saves is still the whole card. */
+  it('once the link is sent, the card says only to check the email, and the draft holds the whole card', async () => {
     seedEbelesSetup()
     open()
     fireEvent.click(await screen.findByRole('button', { name: 'Finish setting up' }))
@@ -121,16 +123,12 @@ describe('a lead who is not signed in sets up her first check-in', () => {
     addThroughTheTeamBox(TEAM.join('\n'))
     saveWithMyEmail('ebele@halden-abuja.test')
 
-    const { entryApi } = await import('@/api/entry')
-    /* The link is sent: the card gives way to the confirmation, and the name stays open below it. */
-    await waitFor(() => expect(entryApi.patchDraft).toHaveBeenCalled())
-    fireEvent.change(screen.getByLabelText('Name this check-in'), { target: { value: 'Finance and admin reconciliation' } })
-
-    await waitFor(() => expect(vi.mocked(entryApi.patchDraft).mock.calls.some(([, p]: any) => p.groundLabel === 'Finance and admin reconciliation')).toBe(true), { timeout: 3000 })
-    const [token, patch] = vi.mocked(entryApi.patchDraft).mock.calls.find(([, p]: any) => p.groundLabel === 'Finance and admin reconciliation') as any
-    expect(token).toBe('dt-ebele')
-    expect(patch.kindOfWork).toBe("an office's open items")
-    expect(patch.scenario).toBe('TEAM_UPDATES')
-    expect(patch.contributors.map((c: any) => c.email)).toEqual(['patience@halden-abuja.test', 'abubakar@halden-abuja.test'])
+    expect(await screen.findByText('Check your email')).toBeTruthy()
+    expect(screen.queryByLabelText('Name this check-in')).toBeNull()
+    expect(screen.queryByText('Invite people')).toBeNull()
+    const { authApi } = await import('@/api/auth')
+    const draft = vi.mocked(authApi.entrySave).mock.calls[0][1] as any
+    expect(draft.payload.kindOfWork).toBe("an office's open items")
+    expect(draft.payload.contributors.map((c: any) => c.email)).toEqual(['patience@halden-abuja.test', 'abubakar@halden-abuja.test'])
   })
 })

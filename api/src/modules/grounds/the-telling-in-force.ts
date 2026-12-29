@@ -30,6 +30,17 @@ export async function composeWhatParticipantsAreTold(prisma: Prismaish, anthropi
 }
 
 /**
+ * WHAT PEOPLE ARE TOLD, WHILE IT IS BEING WRITTEN (D25-7). The save no longer waits about 10 seconds for it: the check-in is made, the
+ * telling is written beside the rest of the save, and whoever reads it meanwhile (an invitation) waits for that one write.
+ */
+const BEING_WRITTEN = new Map<string, Promise<unknown>>();
+export function whileItIsWritten<T>(groundId: string, writing: Promise<T>): Promise<T> {
+  const settled = writing.finally(() => { if (BEING_WRITTEN.get(groundId) === settled) BEING_WRITTEN.delete(groundId); });
+  BEING_WRITTEN.set(groundId, settled.catch(() => undefined));
+  return settled;
+}
+
+/**
  * WHAT THE PEOPLE IN A CHECK-IN ARE TOLD IT IS FOR, AS IT STANDS (D-08-R16-01). The short version is written once at setup, but a failed
  * write or a later clearing left it empty, and the invitation then said nothing about what the check-in is for: Saida's R9-08 invitation
  * had no purpose at all after a data step cleared it. So the read writes it again, once, through the same writer, from the brief in force,
@@ -38,6 +49,8 @@ export async function composeWhatParticipantsAreTold(prisma: Prismaish, anthropi
  */
 export async function theTellingInForce(prisma: Prismaish, anthropic: Engine | null | undefined, groundId: string | null | undefined): Promise<string | null> {
   if (!groundId) return null;
+  /* The one being written at the save is waited for, so an invitation says it and it is never written twice (D25-7). */
+  await BEING_WRITTEN.get(groundId);
   const g = await Promise.resolve(prisma.ground?.findUnique?.({ where: { id: groundId }, select: { toldToParticipants: true, brief: true, scenario: true, startedFrom: true } })).catch(() => null);
   const told = String(g?.toldToParticipants ?? '').trim();
   if (told || !g || !anthropic) return told || null;

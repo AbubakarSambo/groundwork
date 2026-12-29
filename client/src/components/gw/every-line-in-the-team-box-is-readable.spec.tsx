@@ -34,7 +34,7 @@ afterAll(() => {
 
 describe('the team box with her four lines', () => {
   it('is as tall as every row her four lines wrap onto, with no cap', () => {
-    render(<TheTeamBox prefilled={[]} text={HER_FOUR} onText={() => {}} />)
+    render(<TheTeamBox text={HER_FOUR} onText={() => {}} />)
     const box = screen.getByLabelText('Your team, one per line') as HTMLTextAreaElement
     expect(parseInt(box.style.height, 10)).toBeGreaterThanOrEqual(wrappedRows(HER_FOUR) * ROW)
     expect(box.rows).toBeGreaterThanOrEqual(5)
@@ -42,11 +42,11 @@ describe('the team box with her four lines', () => {
 
   it('grows again as she adds a line', () => {
     let text = HER_FOUR
-    const { rerender } = render(<TheTeamBox prefilled={[]} text={text} onText={(t) => { text = t }} />)
+    const { rerender } = render(<TheTeamBox text={text} onText={(t) => { text = t }} />)
     const box = screen.getByLabelText('Your team, one per line') as HTMLTextAreaElement
     const before = parseInt(box.style.height, 10)
     fireEvent.change(box, { target: { value: `${HER_FOUR}\nAkinyi Onyango, akinyi@law-r7kyf3.test, +254700000001` } })
-    rerender(<TheTeamBox prefilled={[]} text={text} onText={(t) => { text = t }} />)
+    rerender(<TheTeamBox text={text} onText={(t) => { text = t }} />)
     expect(parseInt(box.style.height, 10)).toBeGreaterThan(before)
   })
 })

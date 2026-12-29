@@ -171,6 +171,8 @@ export interface OnboardResult {
       name?: string;
       /** Twice or more a week: the weekdays she named ("Monday and Thursday"), 0 = Sunday. Absent when she named none. */
       cadenceDays?: number[];
+      /** The days it runs on, 0 = Sunday, as the save will keep them: the days she said, else Monday to Friday. Absent until how often is known. */
+      workingDays?: number[];
       /** An address the lead typed beside a name, kept with that name. */
       peopleEmails?: Record<string, string>;
       // What they actually said about rhythm and length. Absent when they did
@@ -395,8 +397,6 @@ export const entryApi = {
       whyInvitesFailed?: { email: string; because: string }[]
       /* A number given in the setup that did not keep, with why; the person is on the check-in either way. */
       numbersNotKept?: { email: string; because: string }[]
-      /* An admin of a new organisation, once: which suites are off and the offer to switch them on, answered in Ask (the-suites-offered-at-the-start.ts). */
-      suitesOffer?: string
     }>(opts?.ifThereIsOne ? '/entry/commit?ifThereIsOne=1' : '/entry/commit', payload).then(r => r.data),
 
   // Pre-auth update of the server-side draft, authorized by the draftToken

@@ -163,7 +163,7 @@ export type WhatSetupKnows = {
   endSaid?: boolean
   /** True when she said it runs until she ends it (piece 3a). */
   runsUntilEnded?: boolean
-  /** Everyone the conversation heard named. */
+  /** Everyone the conversation heard named who is not on the list yet, as the page's one reader of who is on it decides (alreadyOnTheList). */
   mentioned: string[]
   /** Everyone actually added, as they are shown. */
   added: string[]
@@ -207,15 +207,14 @@ export type WhatSetupKnows = {
   asOneLine?: boolean
 }
 
-/** People mentioned in the conversation who are not on the list yet. */
+/**
+ * People mentioned in the conversation who are not on the list yet. Who is on the list is the page's to say, by who they are; a first
+ * word matched here made "the Federal liaison officer" a different person from anybody added (recording 24, F5). A role and the person
+ * holding it are one entry already, by the setup reading.
+ */
 export function notYetAdded(k: Pick<WhatSetupKnows, 'mentioned' | 'added'>): string[] {
-  const added = k.added.map((a) => a.toLowerCase())
-  return k.mentioned.filter((m) => {
-    /* The lead is never somebody still to add: "Just David and me" read "You mentioned David Mutua and You." (reviewer, 14 October). */
-    if (/^(?:you|me|i|myself|yourself)$/i.test(m.trim())) return false
-    const first = m.toLowerCase().trim().split(/\s+/)[0]
-    return !!first && !added.some((a) => a.includes(first))
-  })
+  /* The lead is never somebody still to add: "Just David and me" read "You mentioned David Mutua and You." (reviewer, 14 October). */
+  return k.mentioned.filter((m) => m.trim() && !/^(?:you|me|i|myself|yourself)$/i.test(m.trim()))
 }
 
 export function theRows(k: WhatSetupKnows): { label: string; set: boolean; value: string | null; values?: string[] }[] {

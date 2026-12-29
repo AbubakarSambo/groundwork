@@ -18,8 +18,6 @@ const asSaid = (t: string) => String(t ?? '').toLowerCase().replace(/\s+/g, ' ')
 /** The day's key for the direct morning, once a lead and a day. */
 export const theDirectMorningsKey = (userId: string, day: string) => `direct-morning.${userId}.${day}`;
 
-/** The day before a YYYY-MM-DD day. */
-export const theDayBefore = (day: string): string => new Date(new Date(`${day}T12:00:00Z`).getTime() - 86_400_000).toISOString().slice(0, 10);
 
 /** One thing a morning may tell. */
 export interface AThingToTell {
@@ -126,21 +124,21 @@ export function stillOpenFromBefore(lines: readonly { text: string; short?: stri
 }
 
 /**
- * THE NUMBERED THINGS HER LATEST MORNING SENT HER, today's or else the day before's, from the morning's own record: the one list a reply
- * like "tell me more about number 2" points at, and when it was sent. A list kept before numbers kept their record is read as its words.
- * Null when no morning she was sent numbered anything.
+ * THE NUMBERED THINGS HER LATEST MORNING SENT HER, today's or the last one that went before it (Friday's, on a Monday), from the morning's
+ * own record: the one list a reply like "tell me more about number 2" points at, and when it was sent. The last one that went, not the
+ * calendar day before (the DIL recording: on Monday Ask looked at Sunday, when nothing goes, and found no list). A list kept before numbers
+ * kept their record is read as its words. Null when no morning she was sent numbered anything.
  */
-export async function theNumberedThingsSheWasSent(prisma: any, keyOfTheDay: (day: string) => string, today: string): Promise<{ day: string; numbered: ANumberedThing[]; sentAt: string | null } | null> {
-  for (const day of [today, theDayBefore(today)]) {
-    const row = await Promise.resolve(prisma?.platformSetting?.findUnique?.({ where: { key: KEY(keyOfTheDay(day)) } })).catch(() => null);
-    const v = (row as any)?.value;
-    const kept = v?.numbered;
-    if (Array.isArray(kept) && kept.length) {
-      const numbered = kept.map((x: any, i: number): ANumberedThing => (typeof x === 'string' ? { n: i + 1, groundId: '', words: x } : x));
-      return { day, numbered, sentAt: typeof v?.sentAt === 'string' ? v.sentAt : null };
-    }
-  }
-  return null;
+export async function theNumberedThingsSheWasSent(prisma: any, userId: string, today: string): Promise<{ day: string; numbered: ANumberedThing[]; sentAt: string | null } | null> {
+  const prefix = KEY(theDirectMorningsKey(userId, ''));
+  const rows: any[] = (await Promise.resolve(prisma?.platformSetting?.findMany?.({
+    where: { key: { startsWith: prefix, lte: KEY(theDirectMorningsKey(userId, today)) } }, orderBy: { key: 'desc' }, take: 30,
+  })).catch(() => [])) ?? [];
+  const row = rows.find((r) => Array.isArray(r?.value?.numbered) && r.value.numbered.length);
+  const kept = row?.value?.numbered;
+  if (!row) return null;
+  const numbered = kept.map((x: any, i: number): ANumberedThing => (typeof x === 'string' ? { n: i + 1, groundId: '', words: x } : x));
+  return { day: String(row.key).slice(prefix.length), numbered, sentAt: typeof row.value?.sentAt === 'string' ? row.value.sentAt : null };
 }
 
 /**

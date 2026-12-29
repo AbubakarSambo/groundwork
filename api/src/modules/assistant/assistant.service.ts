@@ -276,7 +276,7 @@ import { theQuietHoursNow } from '../../common/the-clock';
 import { whenTheTeamsNextCheckInOpens } from '../grounds/when-the-teams-next-check-in-opens';
 import { theInvitationsThatLapsed } from '../engagement/the-direct-morning';
 import { AN_UNCLAIMED_ADDRESS } from '../entry/an-unclaimed-address';
-import { theNumberedThingsSheWasSent, theDirectMorningsKey, theNumberedThingsAsTheyStandNow } from '../engagement/what-the-morning-said';
+import { theNumberedThingsSheWasSent, theNumberedThingsAsTheyStandNow } from '../engagement/what-the-morning-said';
 import { NOTHING_CHANGED, NOT_KEPT_HERE, notWritten, whatWasDone, type AnInvitation, type ASetUpWrite, type AWrite } from './what-was-done';
 import { A_GROUND_IS_OVER, A_GROUND_HAS_STOPPED, A_GROUND_IS_HELD, howACheckInStands } from '../grounds/a-ground-that-has-ended';
 import { A_RUNNING_CHECK_IN } from '../whatsapp/can-they-check-in-on-whatsapp';
@@ -1008,7 +1008,9 @@ export class AssistantService {
     if (waiting) return reply;
     const userId = await this.theirSignInFor(organizationId, personId);
     if (!userId) return reply;
-    const says = await theSuitesOfferedAtTheStart(this.prisma as any, this.extractOrNothing(), { organizationId, userId, who });
+    /* What they typed as they set up their first check-in here, kept with the offer, so a policy pasted there is read when a suite is set up. */
+    const setUp: any = await Promise.resolve().then(() => (this.prisma as any).leadSetupWords?.findFirst?.({ where: { authorUserId: userId, ground: { organizationId } }, orderBy: { createdAt: 'asc' }, select: { text: true } })).catch(() => null);
+    const says = await theSuitesOfferedAtTheStart(this.prisma as any, this.extractOrNothing(), { organizationId, userId, who, words: withoutBankDetails(String(setUp?.text ?? '')) });
     return says ? { ...reply, blocks: [...reply.blocks, text(says)] } : reply;
   }
 
@@ -9367,7 +9369,7 @@ export class AssistantService {
     block("THE NUMBERED LIST YOUR MORNING MESSAGE SENT YOU, EACH IN THE WORDS IT WAS SENT WITH, THEN AS THE RECORD HOLDS IT NOW. When you are asked about a number, or \"the second one\", it is the thing with that number here, not a place on your Today page: call it by the words it was sent with, so the person knows it is the one they read, then say what the record holds on it, with its days, its money and what would settle it", await safely(async () => {
       const zone = (await theOrganisationsZone(this.prisma as any, organizationId).catch(() => null)) ?? THE_PRODUCTS_OWN_ZONE;
       const day = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(theQuietHoursNow());
-      const sent = await theNumberedThingsSheWasSent(this.prisma, (d) => theDirectMorningsKey(userId, d), day);
+      const sent = await theNumberedThingsSheWasSent(this.prisma, userId, day);
       if (!sent) return null;
       return [`Sent on ${whenItWas(new Date(sent.sentAt ?? `${sent.day}T12:00:00Z`), 'dayAndMonthLong', zone)}${sent.sentAt ? ` at ${whenItWas(new Date(sent.sentAt), 'hourOfDay', zone)}` : ''}.`, ...(await theNumberedThingsAsTheyStandNow(this.prisma, sent, theQuietHoursNow()))].join('\n');
     }));

@@ -111,10 +111,15 @@ describe('the report, laid out from one record', () => {
     const book = XLSX.read(theRegisterAsAWorkbook(written), { type: 'buffer' });
     /* Group 15: the register is counted by priority on a sheet of its own, by formula (the one register layout, R82). */
     expect(book.SheetNames).toEqual(['Spending against budget', 'Actions register', 'How many, by priority', 'Gaps', 'Evidence index', 'Documents read']);
-    expect(XLSX.utils.sheet_to_json<any>(book.Sheets['Spending against budget'])[0]).toMatchObject({ Line: 'Flights', Budget: '1,000,000', Spent: '1,170,000' });
-    const register = XLSX.utils.sheet_to_json<any>(book.Sheets['Actions register']);
+    /* Changed for the report style (D-045): every sheet opens with its point in a title row and an empty row, so its table is read from row 3. */
+    expect(XLSX.utils.sheet_to_json<any>(book.Sheets['Spending against budget'], { header: 1 })[0]).toEqual(['Spending against budget']);
+    expect(XLSX.utils.sheet_to_json<any>(book.Sheets['Spending against budget'], { range: 2 })[0]).toMatchObject({ Line: 'Flights', Budget: '1,000,000', Spent: '1,170,000' });
+    const register = XLSX.utils.sheet_to_json<any>(book.Sheets['Actions register'], { range: 2 });
     expect(register[0]).toMatchObject({ ID: 'A1', Action: 'Rebuild the summary sheet', Owner: 'Admin and Finance', Documents: 'Report 2.docx' });
-    expect(XLSX.utils.sheet_to_json<any>(book.Sheets['Evidence index'])[0]).toMatchObject({ Figure: 'May total', 'How it was worked out': 'SUM of May B2 to B4' });
+    /* Recording 22, F2.8A: the register's Amount total added the same amounts at stake once per action. It has no total now. */
+    expect(register).toHaveLength(1);
+    expect(XLSX.utils.sheet_to_json<any>(book.Sheets['Actions register'], { header: 1, range: 2 })).toHaveLength(2);
+    expect(XLSX.utils.sheet_to_json<any>(book.Sheets['Evidence index'], { range: 2 })[0]).toMatchObject({ Figure: 'May total', 'How it was worked out': 'SUM of May B2 to B4' });
   });
 
   it('only the gaps to close before the final report become what the check-ins ask for', () => {

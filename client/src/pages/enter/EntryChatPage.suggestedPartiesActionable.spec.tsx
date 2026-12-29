@@ -28,6 +28,8 @@ describe('#1a, the suggested parties and the people named, beside the one team b
   })
 
   it('and the box on the save card is filled with everybody named, so nobody is typed twice', () => {
-    expect(src).toMatch(/<TheTeamBox prefilled=\{theTeamNamedInTheSetup\(\)\}/)
+    /* The page writes everybody named into the box's lines, the one writer, and the box shows those lines (recording 25, D25-1). */
+    expect(src).toMatch(/withTheNamedAdded\(teamTextNow\.current, theTeamNamedInTheSetup\(\), dropped\)/)
+    expect(src).toMatch(/<TheTeamBox text=\{teamText\}/)
   })
 })

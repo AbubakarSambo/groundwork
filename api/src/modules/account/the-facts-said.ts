@@ -287,18 +287,42 @@ export function theSentenceSaid(s: ASaid, a: TheAccount): string | null {
   return `${ended(s.says.trim())}${/\n+$/.exec(s.says)?.[0] ?? ''}`;
 }
 
-/** What an admin outside the check-in reads in place of a writer's words: its round and who answered, as code says them. */
-function theRoundAndWhoAnswered(a: TheAccount, who: WhoIsWho): string {
-  const round = theFactSaid({ fact: 'round', ref: 'round' }, a, who);
-  const answered = theFactSaid({ fact: 'answered', ref: 'answered' }, a, who);
-  return [round ? ended(round) : null, answered === 'nobody yet' ? 'Nobody has answered yet.' : `${answered} answered.`].filter(Boolean).join(' ');
+/** What the rounds of a check-in are, said once, so a writer never counts them from what was said. */
+export const HOW_THE_ROUNDS_STAND = 'How many questions this check-in asks, and each time it was held (check-in 1, check-in 2 and so on), when it opened and who answered it, from the record\'s own count.';
+
+/**
+ * EVERY ROUND OF THE CHECK-IN, AS THE ACCOUNT COUNTS IT (DIL Abuja recording 24, F2.1A and F4.E4A). A report on request was given each check-in
+ * as prose, and wrote "nobody has answered the five check-in questions" of a check-in with two questions that Ngozi had answered, and "nobody has
+ * answered check-in 2" when Tunde and Ngozi both had. These are the record's own facts, said once: how many questions it asks, and for each
+ * round when it opened and who answered it, from checkIn.sessions, among the people this reader's cut holds. `name` null says who answered as a
+ * count, for a reader who may know that people answered and not who (a manager outside the check-in).
+ */
+export function theRoundsSaid(a: TheAccount, name: Named | null, asks: readonly string[] = []): string[] {
+  const shown = new Set(a.people.map((p) => p.participantId));
+  const rounds = [...a.checkIn.sessions].sort((x, y) => x.number - y.number).map((s) => {
+    const people = s.people.filter((p) => shown.has(p.participantId) && p.checkIns.length);
+    if (!people.length) return null;
+    const opened = people.flatMap((p) => p.checkIns.map((c) => c.opensOn)).filter((d): d is Date => !!d).sort((x, y) => x.getTime() - y.getTime())[0] ?? null;
+    const answeredOn = (p: (typeof people)[number]) => p.checkIns.map((c) => c.answeredOn).filter((d): d is Date => !!d).sort((x, y) => x.getTime() - y.getTime())[0] ?? null;
+    const did = people.filter((p) => answeredOn(p));
+    const notYet = people.filter((p) => !answeredOn(p));
+    const head = `Check-in ${s.number}${opened ? ` opened on ${aDay(opened, a)}` : ''}.`;
+    if (!name) return `${head} ${did.length} of the ${people.length} ${people.length === 1 ? 'person' : 'people'} asked answered it.`;
+    const answered = did.map((p) => `${capital(name(p.participantId) ?? 'Somebody')} answered it on ${aDay(answeredOn(p), a)}.`);
+    const waiting = notYet.map((p) => name(p.participantId) ?? 'Somebody');
+    return [head, ...answered, waiting.length ? `${capital(andList(waiting))} ${waiting.length === 1 && waiting[0] !== 'you' ? 'has' : 'have'} not answered it.` : ''].filter(Boolean).join(' ');
+  }).filter((x): x is string => !!x);
+  const questions = asks.map((q) => String(q ?? '').trim()).filter(Boolean);
+  const count = questions.length ? [`It asks ${questions.length === 1 ? 'one question' : `${questions.length} questions`}. ${questions.map((q) => ended(q)).join(' ')}`] : [];
+  return [...count, ...rounds];
 }
 
 /** What is kept, as one string: sentences through the one renderer; parts or a string kept before as they were, a missing pointer taking its sentence. */
 export function theFactsFilledIn(parts: ASentenceKept | readonly APart[] | readonly ASaid[] | null | undefined, a: TheAccount, who: WhoIsWho = new Map()): string {
   if (parts == null) return '';
   if (typeof parts === 'string') return parts;
-  if (parts.some(isASaid) && a.readByAnAdminOutside) return theRoundAndWhoAnswered(a, who);
+  /* An admin outside the check-in reads, in place of a writer's words, its rounds and who answered, as code says them (theRoundsSaid). */
+  if (parts.some(isASaid) && a.readByAnAdminOutside) return theRoundsSaid(a, (pid) => called(who, pid)).join(' ');
   if (parts.some(isASaid)) return (parts as readonly ASaid[]).map((s) => theSentenceSaid(s, a) ?? '').reduce((x, y) => (!y ? x : !x || /\s$/.test(x) || /^\s/.test(y) ? x + y : `${x} ${y}`), '').trim();
   const kept: string[] = [];
   let sentence = '';

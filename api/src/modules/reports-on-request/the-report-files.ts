@@ -10,6 +10,7 @@
  *     evidence index (every worked-out figure with where it sits and how it was worked out), and the list of documents read.
  * A line no document backs is said to be unverified, in every layout. Every file is made by the one builder for its kind (files/one-builder-per-format.ts).
  */
+import { aChartOfATable, theChartColumns, theChartSaysAllOf } from '../files/a-chart';
 import { docxOf, pdfOf, pptxOf, aRegisterWorkbookOf, cutAtAWholeWord, TYPE_OF, type AFormat, type ASheet, type ASlide, type Block } from '../files/one-builder-per-format';
 import { aNameAMachineMade } from '../documents/a-documents-name';
 import { theReconciliationAsSheets } from '../alignment/a-statement-and-a-cash-book-are-reconciled';
@@ -17,6 +18,26 @@ import type { AnAttachment } from '../email/attachments';
 import type { ALine, ATable, TheWrittenReport, AGapWritten } from './writing-the-report';
 import type { ASource, TheChannel } from './the-report-on-request';
 import { aList, aFew } from './the-report-on-request';
+import { aNumberInWords } from '../engagement/a-number-in-words';
+
+/**
+ * EVERY HEADING THE LAYOUT ADDS SAYS ITS POINT, as every heading the writer writes does (the report style, D-045): "Five actions are still
+ * open, two of them high priority", never "Outstanding actions". Said from what the report holds, so it is true whatever was written. The
+ * one owner of these headings, read by the Word and PDF layout, the slides and the Excel file alike.
+ */
+const counted = (n: number, one: string, many: string) => `${aNumberInWords(n).replace(/^./, (c) => c.toUpperCase())} ${n === 1 ? one : many}`;
+export function theHeadingsOf(w: TheWrittenReport) {
+  const high = w.register.filter((r) => /^\s*(high|urgent|critical)/i.test(r.priority ?? '')).length;
+  const beforeFinal = w.gaps.filter((g) => g.beforeFinal).length;
+  return {
+    knowFirst: counted(w.knowFirst.length, 'thing matters most, before the rest of this report', 'things matter most, before the rest of this report'),
+    patterns: counted(w.patterns.length, 'pattern runs across the year', 'patterns run across the year'),
+    decisions: counted(w.decisions.length, 'decision is needed from leadership', 'decisions are needed from leadership'),
+    gaps: `The sources could not support ${aNumberInWords(w.gaps.length)} ${w.gaps.length === 1 ? 'point' : 'points'}${beforeFinal ? `, and ${beforeFinal === w.gaps.length ? (w.gaps.length === 1 ? 'it needs' : 'all of them need') : `${aNumberInWords(beforeFinal)} ${beforeFinal === 1 ? 'needs' : 'need'}`} closing before the final report` : ''}`,
+    actions: `${counted(w.register.length, 'action is still open', 'actions are still open')}${high ? `, ${w.register.length === 1 ? 'and it is' : `${aNumberInWords(high)} of them`} high priority` : ''}`,
+    sources: `This report rests on ${w.sources.length === 1 ? 'one source' : `${aNumberInWords(w.sources.length)} sources`}`,
+  };
+}
 
 export const UNVERIFIED = 'I could not find this in any of the documents, so treat it as unverified.';
 
@@ -158,15 +179,21 @@ export function theReportAsBlocks(w: TheWrittenReport, on: Date): Block[] {
     xs.forEach((l, i) => out.push({ t: bulleted ? 'li' : 'p', text: numbered ? `${i + 1}. ${aLineSaid(l)}` : aLineSaid(l) }));
     restsOn(xs.map((l) => l.sources));
   };
-  lines('Summary', w.summary, false, w.summaryAsBullets === true);
-  lines('What to know first', w.knowFirst, true);
-  lines('Patterns across the year', w.patterns, true);
+  const h = theHeadingsOf(w);
+  /* The summary is the answer, so it opens the report under its title, with no heading of its own. */
+  w.summary.forEach((l) => out.push({ t: w.summaryAsBullets === true ? 'li' : 'p', text: aLineSaid(l) }));
+  if (w.summary.length) restsOn(w.summary.map((l) => l.sources));
+  lines(h.knowFirst, w.knowFirst, true);
+  lines(h.patterns, w.patterns, true);
   for (const s of w.sections) {
     out.push({ t: 'h2', text: s.heading });
     for (const b of s.blocks) {
       if (b.line) out.push({ t: 'p', text: aLineSaid(b.line) });
       if (b.table) {
         if (b.table.title) out.push({ t: 'h3', text: b.table.title });
+        /* A table of figures is shown as its chart first, the way a consulting report shows a point, and the table stays under it. */
+        const chart = aChartOfATable('', b.table.columns, b.table.rows);
+        if (chart) out.push({ t: 'chart', text: '', chart });
         out.push({ t: 'table', text: '', columns: b.table.columns, rows: b.table.rows });
         if (!b.table.sources.length) out.push({ t: 'small', text: UNVERIFIED });
       }
@@ -174,19 +201,19 @@ export function theReportAsBlocks(w: TheWrittenReport, on: Date): Block[] {
     restsOn(s.blocks.map((b) => [...(b.line?.sources ?? []), ...(b.table?.sources ?? [])]));
   }
   if (w.decisions.length) {
-    out.push({ t: 'h2', text: 'Decisions for leadership' });
+    out.push({ t: 'h2', text: h.decisions });
     out.push({ t: 'table', text: '', columns: ['Decision', 'When'], rows: w.decisions.map((d) => [sentence(d.text), whenItIsNeeded(d)]) });
   }
   if (w.gaps.length) {
-    out.push({ t: 'h2', text: 'What the documents could not support' });
+    out.push({ t: 'h2', text: h.gaps });
     out.push({ t: 'table', text: '', columns: ['Gap', 'What it limits', 'Records needed', 'Who should supply them', 'Before the final report'], rows: w.gaps.map((g) => [g.gap, g.limits, g.recordsNeeded, g.who, g.beforeFinal ? 'Yes' : 'No']) });
   }
   if (w.register.length) {
-    out.push({ t: 'h2', text: 'Outstanding actions' });
-    out.push({ t: 'p', text: `There ${w.register.length === 1 ? 'is one action' : `are ${w.register.length} actions`}. Each is in the Excel file with its evidence.` });
+    out.push({ t: 'h2', text: h.actions });
+    out.push({ t: 'p', text: `${w.register.length === 1 ? 'It is' : 'Each is'} in the Excel file with its evidence.` });
     out.push({ t: 'table', text: '', columns: ['', 'Action', 'Owner', 'Due', 'Priority'], rows: w.register.map((r) => [r.id, r.action, r.owner, r.due, r.priority]) });
   }
-  out.push({ t: 'h2', text: 'The documents this report rests on' });
+  out.push({ t: 'h2', text: h.sources });
   for (const s of w.sources) out.push({ t: 'li', text: nameOf(s) });
   return out;
 }
@@ -208,23 +235,33 @@ export function theReportAsSlides(w: TheWrittenReport, on: Date): ASlide[] {
   const table = (title: string, t: { columns: string[]; rows: string[][] }, lines: string[] = []) => {
     for (let i = 0; i < Math.max(1, t.rows.length); i += ROWS_ON_A_SLIDE) out.push({ title: i ? `${title}, continued` : title, lines: i ? [] : lines, table: { columns: t.columns, rows: t.rows.slice(i, i + ROWS_ON_A_SLIDE) } });
   };
-  over('Summary', w.summary.map(said));
-  over('What to know first', w.knowFirst.map(said));
-  over('Patterns', w.patterns.map(said));
+  const h = theHeadingsOf(w);
+  /* The summary's first line is the answer, so it is the slide's title, and the rest of the summary sits under it. */
+  if (w.summary.length) {
+    const [answer, ...rest] = w.summary.map(said);
+    over(answer, rest.length ? rest : ['The rest of these slides give the reasons and the evidence.']);
+  }
+  over(h.knowFirst, w.knowFirst.map(said));
+  over(h.patterns, w.patterns.map(said));
   for (const s of w.sections) {
     over(s.heading, s.blocks.filter((b) => b.line).map((b) => said(b.line!)));
     /* A slide with a table says in a line what it rests on, so it is never a title with nothing written under it. */
     for (const b of s.blocks.filter((x) => x.table)) {
       const k = b.table!.sources.length;
-      table(b.table!.title || s.heading, b.table!, [k ? `This is from ${k === 1 ? 'one source' : `${k} sources`}, named on the last slide.` : 'Nothing in the sources backs this table, so treat it as unverified.']);
+      const from = [k ? `This is from ${k === 1 ? 'one source' : `${k} sources`}, named on the last slide.` : 'Nothing in the sources backs this table, so treat it as unverified.'];
+      const title = b.table!.title || s.heading;
+      /* A table of figures is its chart on the slide. Where the table holds more than the chart shows, its slides follow the chart's. */
+      const chart = aChartOfATable('', b.table!.columns, b.table!.rows);
+      if (chart) out.push({ title, lines: from, chart });
+      if (!chart || !theChartSaysAllOf(b.table!.columns, b.table!.rows)) table(chart ? `${title}, in full` : title, b.table!, chart ? [] : from);
     }
   }
   /* A decision and its day, and a gap and who can close it, are each two things: a table of two columns, never one long line (R82). */
   const n = (k: number, one: string, many: string) => (k === 1 ? one : many.replace('#', String(k)));
-  if (w.decisions.length) table('What needs a decision', { columns: ['Decision', 'When'], rows: w.decisions.map((d) => [sentence(d.text), whenItIsNeeded(d)]) }, [n(w.decisions.length, 'One thing needs a decision, with when it is needed.', '# things need a decision, with when each is needed.')]);
-  if (w.gaps.length) table('What the sources could not support', { columns: ['What is missing', 'Who can supply what is needed'], rows: w.gaps.map((g) => [sentence(g.gap), g.who ? sentence(`${g.who} can supply ${asWritten(g.recordsNeeded)}`) : sentence(`It needs ${asWritten(g.recordsNeeded)}`)]) }, [n(w.gaps.length, 'One thing could not be supported from the sources.', '# things could not be supported from the sources.')]);
-  if (w.register.length) table('Outstanding actions', { columns: ['Action', 'Owner', 'Due', 'Priority'], rows: w.register.map((r) => [r.action, r.owner, r.due, r.priority]) }, [n(w.register.length, 'One action is outstanding, with its owner and when it is due.', '# actions are outstanding, each with its owner and when it is due.')]);
-  over('The sources this report rests on', w.sources.map(nameOf));
+  if (w.decisions.length) table(h.decisions, { columns: ['Decision', 'When'], rows: w.decisions.map((d) => [sentence(d.text), whenItIsNeeded(d)]) }, [n(w.decisions.length, 'It is below, with when it is needed.', 'Each is below, with when it is needed.')]);
+  if (w.gaps.length) table(h.gaps, { columns: ['What is missing', 'Who can supply what is needed'], rows: w.gaps.map((g) => [sentence(g.gap), g.who ? sentence(`${g.who} can supply ${asWritten(g.recordsNeeded)}`) : sentence(`It needs ${asWritten(g.recordsNeeded)}`)]) }, [n(w.gaps.length, 'It is below, with who can supply what is needed.', 'Each is below, with who can supply what is needed.')]);
+  if (w.register.length) table(h.actions, { columns: ['Action', 'Owner', 'Due', 'Priority'], rows: w.register.map((r) => [r.action, r.owner, r.due, r.priority]) }, [n(w.register.length, 'It is below, with its owner and when it is due.', 'Each is below, with its owner and when it is due.')]);
+  over(h.sources, w.sources.map(nameOf));
   return out;
 }
 
@@ -238,14 +275,17 @@ const aTableAsASheet = (t: ATable, heading: string): ASheet => {
     /* A tab is a short name: the table's own title where it fits a tab whole, else its section's name, never the table's sentence cut at 31
        characters: "Two 2026 IDEC applications have" named a sheet of three (recording 22, F2.8A). Two of one name are told apart by number (aSheetName). */
     name: t.title && t.title.trim().length <= 31 ? t.title.trim() : heading || t.title,
+    title: t.title || heading,
     rows: [t.columns, ...t.rows],
     totals: (t.totals ?? []).map(at).filter((i) => i >= 0),
+    chart: ((cols) => (cols ? { ...cols, rows: t.rows.length } : null))(theChartColumns(t.columns, t.rows)),
     difference: t.difference ? { of: at(t.difference.of), less: at(t.difference.less), into: into >= 0 ? into : null, heading: t.difference.heading } : null,
   };
 };
 
 /** The report's workbook, in the one register layout (aRegisterWorkbookOf): its amounts as figures and its actions counted by priority, by formula. */
 export function theRegisterAsAWorkbook(w: TheWrittenReport): Buffer {
+  const h = theHeadingsOf(w);
   return aRegisterWorkbookOf({
     before: [
       /* The cash book against the bank statement, from the Difference rows: each difference a formula over its own lines, and a check of nought. */
@@ -255,17 +295,17 @@ export function theRegisterAsAWorkbook(w: TheWrittenReport): Buffer {
     register: {
       /* No total under Amount: an action's amount is what its item has at stake, so two actions on one item counted it twice, and the annual
          register's 1,242,500,000 added the same ₦185,000,000 and ₦92,500,000 over and over (recording 22, F2.8A). */
-      name: 'Actions register', widths: [6, 60, 16, 28, 14, 10, 14, 40, 40], amount: 6, noTotal: true, countBy: 5,
+      name: 'Actions register', title: h.actions, widths: [6, 60, 16, 28, 14, 10, 14, 40, 40], amount: 6, noTotal: true, countBy: 5,
       head: ['ID', 'Action', 'Area', 'Owner', 'Due', 'Priority', 'Amount', 'Evidence', 'Documents'],
       rows: w.register.map((r) => [r.id, r.action, r.area, r.owner, r.due, r.priority, r.amount, r.evidence, r.sources.map(nameOf).join('; ') || 'Unverified']),
     },
     after: [
       {
-        name: 'Gaps', widths: [40, 40, 40, 28, 12, 40],
+        name: 'Gaps', title: h.gaps, widths: [40, 40, 40, 28, 12, 40],
         rows: [['Gap', 'What it limits', 'Records needed', 'Who should supply them', 'Before the final report', 'Documents'], ...w.gaps.map((g) => [g.gap, g.limits, g.recordsNeeded, g.who, g.beforeFinal ? 'Yes' : 'No', g.sources.map(nameOf).join('; ')])],
       },
-      { name: 'Evidence index', widths: [40, 18, 30, 60, 40], rows: [['Figure', 'Value', 'Where it is', 'How it was worked out', 'Document'], ...w.evidence.map((e) => [e.figure, e.value, e.where, e.working, e.source])] },
-      { name: 'Documents read', widths: [70], rows: [['Document'], ...w.sources.map((s) => [nameOf(s)])] },
+      { name: 'Evidence index', title: `${w.evidence.length === 1 ? 'One figure in this report is' : `${aNumberInWords(w.evidence.length).replace(/^./, (c) => c.toUpperCase())} figures in this report are`} worked out from the sources, ${w.evidence.length === 1 ? 'shown' : 'each shown'} with where it is and how it was worked out`, widths: [40, 18, 30, 60, 40], rows: [['Figure', 'Value', 'Where it is', 'How it was worked out', 'Document'], ...w.evidence.map((e) => [e.figure, e.value, e.where, e.working, e.source])] },
+      { name: 'Documents read', title: h.sources, widths: [70], rows: [['Document'], ...w.sources.map((s) => [nameOf(s)])] },
     ],
   });
 }
@@ -277,7 +317,14 @@ export function theRegisterAsAWorkbook(w: TheWrittenReport): Buffer {
  */
 const LONGEST_NAME = 70;
 export function aReportFileName(title: string): string {
-  return cutAtAWholeWord(String(title ?? '').replace(/\([^)]*(?:\)|$)/g, ' ').replace(/[\\/:*?"<>|]+/g, ' '), LONGEST_NAME) || 'Report';
+  const clean = String(title ?? '').replace(/\([^)]*(?:\)|$)/g, ' ').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  /* The period goes last, after the title's last comma (theTitleWithItsPeriod), and is never cut: "October to December 2026" was cut to
+     "October" (DIL recording 24, F4.E6A). The topic before it is what gets shortened. */
+  const at = clean.lastIndexOf(', ');
+  const period = at > 0 ? clean.slice(at + 2) : '';
+  if (!period || period.length > LONGEST_NAME / 2) return cutAtAWholeWord(clean, LONGEST_NAME) || 'Report';
+  const topic = cutAtAWholeWord(clean.slice(0, at), LONGEST_NAME - period.length - 2);
+  return topic ? `${topic}, ${period}` : period;
 }
 
 /** What a report is made as when they named no kind of file: the Word file to read, and the Excel file to work from. */

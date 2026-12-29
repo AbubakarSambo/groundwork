@@ -46,7 +46,8 @@ describe('the panel, as the lead reads it', () => {
     render(<FillsInAsYouTalk
       name="Sales team, Q3" situation="Set goals and keep the team on track"
       cadence="DAILY" cadenceChosen workingDays={[1, 2, 3, 4, 5]} startsOn="2026-07-01" endsOn="2026-09-30"
-      mentioned={['Aisha', 'Brian', 'David', 'Miriam', 'Samuel', 'Omar']}
+      /* The page passes who is named and not on the list yet (EntryChatPage, by who they are); the panel matches no first words (recording 24, F5). */
+      mentioned={['Samuel', 'Omar']}
       added={['Aisha Otieno', 'Brian Mwangi', 'David Kariuki', 'Miriam Wanjiku']}
     />)
     expect(screen.getAllByText('Sales team, Q3')).toHaveLength(1)

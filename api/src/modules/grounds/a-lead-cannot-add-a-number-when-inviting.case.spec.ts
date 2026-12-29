@@ -45,15 +45,19 @@ describe('a lead inviting somebody', () => {
   /*
    * UPDATED (Hafsah's blocker, 31 October 2026: "nothing anyone says in setup is ever lost"). The setup's numbers went through a second
    * request the page made after a signed-in save, so a save finished from the email link, on another browser or through Google kept
-   * nobody's number. The setup's save now carries each person's number beside them, and keeps it through the same one writer, never
-   * through the invitation: still one way in for a number.
+   * nobody's number. The setup's save now carries each person's number beside them.
+   *
+   * UPDATED 29 December 2026 (D25-7). The save kept the number in a second step after the invitation, through grounds.addTheirWhatsAppNumber.
+   * It now hands the number to the invitation, as every other way of adding somebody has done since 20 December (above), so addParticipant
+   * keeps it through the one writer before the invitation goes. Still one writer for a number; the save no longer has a second door to it.
    */
-  it('the people step of a check-in set up in conversation keeps a number only through the one writer, never the invitation', () => {
+  it('the people step of a check-in set up in conversation hands each number to the invitation, which keeps it through the one writer', () => {
     const service = withoutComments(readFileSync(join(__dirname, '..', 'entry', 'entry.service.ts'), 'utf8'));
     const loop = service.slice(service.indexOf('const inviteResults:'), service.indexOf('Zero contributors'));
     const invite = loop.slice(loop.indexOf('this.grounds.addParticipant('), loop.indexOf('});', loop.indexOf('this.grounds.addParticipant(')));
     expect(invite).toContain('email: c.email');
-    expect(invite).not.toMatch(/phone|whatsapp|mobile/i);
-    expect(loop).toContain('await this.grounds.addTheirWhatsAppNumber({ groundId: ground.id, participantId, organizationId, userId: initiatorId, role: \'\', phone: c.phone })');
+    expect(invite).toContain('phone: c.phone.trim()');
+    expect(invite).not.toMatch(/whatsapp|mobile/i);
+    expect(loop).not.toContain('addTheirWhatsAppNumber');
   });
 });

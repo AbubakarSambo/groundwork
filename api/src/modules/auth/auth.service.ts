@@ -1564,6 +1564,8 @@ export class AuthService {
         /* The organisation's design setting, the one owner of whether its people read the new designs (the-design-pass.ts reads it). */
         designPassOn: (user.organization as { designPassOn?: boolean }).designPassOn !== false,
         isPlatformAdmin: user.isPlatformAdmin,
+        /* Whether they own the organisation (its ownerUserId), so the sidebar says "Owner" as People does (DIL recording 24, F4.F3.1A). */
+        isOwner: (user.organization as { ownerUserId?: string | null }).ownerUserId === user.id,
         /**
          * WHETHER THIS PERSON MAY OPEN A CHECK-IN, DECIDED BY THE ONE RULE THAT DECIDES IT.
          *

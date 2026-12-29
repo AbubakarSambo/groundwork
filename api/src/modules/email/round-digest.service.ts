@@ -20,6 +20,8 @@ import { ROUND_CLOSED_KIND, TEMPLATES } from '../whatsapp/a-message-outside-the-
 import { isHeldForTheNight } from '../whatsapp/quiet-hours-are-the-organisations';
 import { FIRST_CONTACT } from '../whatsapp/the-first-message-to-a-number';
 import { theQuietHoursNow } from '../../common/the-clock';
+import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
+import { heldUntilTheMorning } from '../whatsapp/quiet-hours-are-the-organisations';
 import { theRisksTheLeadHasNotBeenTold, markTheRisksTold, type TheRisksNotToldYet } from '../engagement/a-risk-told-the-same-day';
 
 /** Said to an unknown unsubscribe token, in place of an error. */
@@ -109,7 +111,12 @@ export class RoundDigestService {
     };
   }
 
-  /** Whether they answered this one, and their own next check-in from its row: open now, or the day it opens in the organisation's zone (R13-7). */
+  /**
+   * Whether they answered this one, and their own next check-in from its row: open now, or when it opens in the organisation's zone (R13-7).
+   * WHEN IT OPENS IS SAID FROM THE MOMENT THE MESSAGE GOES (recording 24, F4.E1). Thursday's close message, written in the night and held to
+   * the morning, said "The next one opens on Friday 8 January" on that Friday. It goes when the night ends where the organisation is, or now:
+   * a check-in open by then is "open now", one opening later that day is "today at 8:00 am", and any other is its day.
+   */
   private async theirOwnPart(participantId: string, sessionNumber: number, answered: boolean, organizationId: string | null): Promise<NonNullable<DigestFacts['yours']>> {
     const row: any = await Promise.resolve(this.prisma.checkIn.findFirst({
       where: { participantId, isSetup: false, sessionNumber: { gt: sessionNumber }, status: { in: ['NOT_STARTED', 'IN_PROGRESS'] as any } },
@@ -118,8 +125,10 @@ export class RoundDigestService {
     if (!row) return { answered, next: null };
     const opens = row.availableFrom ? new Date(row.availableFrom) : null;
     const zone = (organizationId ? await theOrganisationsZone(this.prisma, organizationId).catch(() => null) : null) ?? THE_PRODUCTS_OWN_ZONE;
-    const openNow = !opens || opens.getTime() <= theQuietHoursNow().getTime();
-    return { answered, next: { number: row.sessionNumber, openNow, day: openNow ? null : aDayInWords(theDayIn(opens!, zone)) } };
+    const goesAt = (await heldUntilTheMorning(this.prisma, organizationId).catch(() => null)) ?? theQuietHoursNow();
+    if (!opens || opens.getTime() <= goesAt.getTime()) return { answered, next: { number: row.sessionNumber, openNow: true, when: null } };
+    const when = theDayIn(opens, zone) === theDayIn(goesAt, zone) ? `today at ${whenItWas(opens, 'hourOfDay', zone)}` : `on ${aDayInWords(theDayIn(opens, zone))}`;
+    return { answered, next: { number: row.sessionNumber, openNow: false, when } };
   }
 
   /** The report as its reader opens it. Found by name: the reports module imports this one. Absent in a test that builds this alone. */
