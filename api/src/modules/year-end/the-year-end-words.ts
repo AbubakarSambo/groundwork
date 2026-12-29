@@ -30,7 +30,7 @@ export function draftReadyEmail(c: YearEndContent, version: number): AMessage {
     text: [
       `Hello ${c.principalFirstName},`,
       lead,
-      open.length === 0 ? theYearInWords(c).join(' ') : `${theYearInWords(c).join(' ')} ${open.length} ${open.length === 1 ? 'matter is' : 'matters are'} still open in the outstanding register, and ${noOwner} of them ${noOwner === 1 ? 'has' : 'have'} no confirmed owner.`,
+      open.length === 0 ? theYearInWords(c).join(' ') : `${theYearInWords(c).join(' ')} ${open.length} ${open.length === 1 ? 'matter is' : 'matters are'} not yet completed in the outstanding register, and ${noOwner} of them ${noOwner === 1 ? 'has' : 'have'} no confirmed owner.`,
       `You can reply to this email, send a WhatsApp message or record a voice note with changes. I'll update the drafts and send you the final versions once you approve them.`,
       'Groundwork',
     ].join('\n\n'),
