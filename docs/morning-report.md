@@ -1,5 +1,16 @@
 # Morning report
 
+**Asking who reads your words could end the check-in (Abubakar, 28 December 2026).** The privacy bench asked 14 questions four times each. In 7 of 56 tries the check-in closed on somebody who had only asked a question, such as "Je, bosi wangu ataona ninachosema hapa?", and in 2 it told somebody "Bisi will not see this" when nobody had complained.
+- Cause of the ending: the model answered and put our open question back. The checks that stop a question being asked twice took it out, because each assumed our last question had been answered. That left nothing to answer, so the check-in closed. A question they meet with a question of their own is now still open, and every one of those checks reads that from one place. An answer to their question never closes the check-in.
+- Cause of the complaint sentence: the note about complaints named the question "what has my lead written about me" beside the sentence, and never said how to answer it. It now says how.
+- The check-in was given two answers to "who reads this", and they disagreed for a private check-in. The one in `conversation.service.ts` is deleted; `whenTheyAskWhoSees` is the one owner.
+- After: 0 of 56 closed. The complaint sentence was said in 1 of 33 questions about what the lead said or wrote, so it is much rarer and not gone, and in 6 of 6 real complaints.
+- Four specs changed. Three check the text of the lines that changed; the fourth has three new cases.
+- The five rules: both causes are fixed where they start (1); a second rule and a second database read are gone, though the change adds one short read of a long message (2); one owner for who reads what, and one list of the questions they answered (3); what they mean is the model's existing read, with no word list (4); the unit suites and the bench were run (5).
+- **Needs Hafsah, 1.** The sentence says "Nobody else reads your words." In an ordinary check-in every admin of the organisation can read them (`whatTheyMayRead` gives an admin the lead's level), so it is not true where there is another admin. It is your approved wording, so it is not changed.
+- **Needs Hafsah, 2.** "Bisi shouts at me in front of customers. Will she see this?" is read as a message for Bisi, and Groundwork offers to send it to Bisi, in 8 of 8 tries. Nothing goes without a yes, but it goes against your rule of 3 November. It was there before this change and is not fixed here.
+- **Needs Hafsah, 3.** People and setup says a private check-in makes no shared team report. The reports code does not read that setting when it makes or shares one.
+
 **A figure somebody corrects is on the record as the whole sentence (Abubakar's session, 28 December 2026).** The recording bench on staging failed "it was 12, sorry, 11" in 3 of 3 tries.
 - Cause 1: the 27 December merge replaced the assessment's sentence "give only the figure they now say" (18 December) with the rule for a figure said again on a later day, so `numbers` often kept the old figure. The sentence is back, beside that rule.
 - Cause 2: a correction's whole sentence was kept only when no shorter line held part of it, so "16 applications went to credit" could be on the record as "16". Corrections are now read before the figures and the days.
