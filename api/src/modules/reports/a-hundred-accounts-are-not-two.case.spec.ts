@@ -1,3 +1,4 @@
+import { whoHasGivenAnAccount } from '../grounds/this-sessions-count';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -106,7 +107,8 @@ describe('and the synthesis runs it', () => {
      account, and the merge in the open link deliberately keeps both of their sessions. */
   it('and counts people rather than check-ins', () => {
     /* A set of people, from the one count of the round (R4): everybody who has given an account, never a check-in count. */
-    expect(SRC).toMatch(/const howManyAnswered = whoHasGivenAnAccount\([^;]*\)\.size;/);
+    const round: any = { bySession: { 1: { sessionNumber: 1, answered: ['amina', 'baraka'], declined: [] }, 2: { sessionNumber: 2, answered: ['amina'], declined: [] } } };
+    expect(whoHasGivenAnAccount(round).size).toBe(2);
   });
 
   /* A report that already succeeded must never be lost to the second read. */

@@ -99,3 +99,54 @@ describe('a document that came in while the report was being written', () => {
     expect((await theFingerprintsOf(h.prisma, 'g-idec')).story).toBe(kept(h.upserts[h.upserts.length - 1]));
   });
 });
+
+/* On pull request 537 a report opened "All three people have answered." over one person's paragraph and said it had read three: whoever had
+   answered was counted after the first draft, a minute or more after the record was read (30 December 2026). */
+describe('somebody whose answers are not in the report is not counted as in it', () => {
+  const at = new Date('2026-11-09T09:00:00Z');
+  const aCheckInWhereTunde = (o: { finishedAtTheStart: boolean }) => {
+    const h = harness();
+    let finished = o.finishedAtTheStart;
+    const rows = () => PARTICIPANTS.map((p, i) => ({
+      id: `c${i + 1}`, participantId: p.id, sessionNumber: 1, isSetup: false, createdAt: at, startedAt: at, closedReason: null, writesOwed: null,
+      ...(i < 2 || finished ? { status: 'COMPLETED', completedAt: at } : { status: 'PENDING', completedAt: null }),
+      sessionReport: i < 2 ? { assessment: { messages: [], measure: { readyAt: at.toISOString() } } } : null,
+      turns: i < 2 || finished ? [{ id: `t${i}`, content: 'The clearances are open.', createdAt: at }] : [],
+    }));
+    const ground = h.prisma.ground.findUnique;
+    h.prisma.ground.findUnique = jest.fn(async (a: any) => ({ ...(await ground(a)), checkIns: rows() }));
+    h.prisma.checkIn.findMany = jest.fn(async () => rows());
+    h.prisma.recordEntry.findMany = jest.fn(async () => RECORD.slice(0, 2).map((r, i) => ({ ...r, checkInId: `c${i + 1}` })));
+    const model = (h.service as any).anthropic;
+    const asked = model.extract;
+    const opening: string[] = [];
+    model.extract = jest.fn(async (system: string, history: any[], schema: any, ...rest: any[]) => {
+      finished = true;
+      if (schema === THE_PICTURE_SCHEMA) opening.push(system);
+      return asked(system, history, schema, ...rest);
+    });
+    return { ...h, opening };
+  };
+
+  it.each([
+    ['finished while the report was being written', false],
+    ['had finished, and their answers were still being read', true],
+  ])('Tunde %s', async (_why, finishedAtTheStart) => {
+    const h = aCheckInWhereTunde({ finishedAtTheStart });
+    await h.service.synthesize('g-idec');
+    expect(h.opening[0]).toContain('Two of the three people have answered so far.');
+    expect(h.opening[0]).not.toContain('All three people have answered.');
+    expect(h.upserts[h.upserts.length - 1].create.builtFromAnswers).toBe(2);
+  });
+
+  it('and somebody who answered twice is one person', async () => {
+    const h = aCheckInWhereTunde({ finishedAtTheStart: true });
+    const once = await h.prisma.checkIn.findMany();
+    const rows = [...once, { ...once[0], id: 'c4', sessionNumber: 2 }];
+    const ground = h.prisma.ground.findUnique;
+    h.prisma.ground.findUnique = jest.fn(async (a: any) => ({ ...(await ground(a)), checkIns: rows }));
+    h.prisma.checkIn.findMany = jest.fn(async () => rows);
+    await h.service.synthesize('g-idec');
+    expect(h.upserts[h.upserts.length - 1].create.builtFromAnswers).toBe(2);
+  });
+});
