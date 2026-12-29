@@ -1,4 +1,3 @@
-import { CheckInStatus } from '@prisma/client';
 import { dependenciesOverTime, withTheWaitsAsTheyStandNow, theCommitmentsAsThePromisesStand, theOnesStillOpen, type ADependencyOverTime, type WhatTheRecordShowsOverTime } from './what-the-record-shows-over-time';
 import { theAccountOf } from '../account/the-account';
 import { labelsForParties } from './party-labels';
@@ -15,18 +14,15 @@ export async function theWaitsOverTime(prisma: any, groundId: string, labelOf: (
     Promise.resolve(prisma?.groundDependency?.findMany?.({
       where: { groundId },
       orderBy: { createdAt: 'asc' },
-      select: { what: true, fromParticipantId: true, onParticipantId: true, onLabel: true, status: true, escalatedAt: true, triedSaid: true, triedSaidAt: true, takenFurther: true, createdAt: true },
+      select: { what: true, fromParticipantId: true, onParticipantId: true, onLabel: true, status: true, escalatedAt: true, triedSaid: true, triedSaidAt: true, takenFurther: true, createdAt: true, sourceCheckInId: true },
     })).then((r: any) => r ?? []).catch(() => [] as any[]),
-    Promise.resolve(prisma?.checkIn?.findMany?.({ where: { groundId, status: CheckInStatus.COMPLETED }, select: { participantId: true, sessionNumber: true } })).then((r: any) => r ?? []).catch(() => [] as any[]),
+    Promise.resolve(prisma?.checkIn?.findMany?.({ where: { groundId }, select: { id: true, participantId: true, sessionNumber: true } })).then((r: any) => r ?? []).catch(() => [] as any[]),
     theRoundOn(prisma, groundId).catch(() => null),
   ]);
-  /* A wait has no session of its own, so it takes the first session its person was in, in the team's numbering. */
-  const firstSessionOf = new Map<string, number>();
-  const inTheTeams = (c: any) => ({ ...c, sessionNumber: typeof c.sessionNumber === 'number' && theRound ? inTheTeamsSession(theRound, c.participantId, c.sessionNumber) : c.sessionNumber });
-  for (const c of (checkIns as any[]).map(inTheTeams).sort((a, b) => (a.sessionNumber ?? 0) - (b.sessionNumber ?? 0))) {
-    if (!firstSessionOf.has(c.participantId)) firstSessionOf.set(c.participantId, c.sessionNumber ?? 1);
-  }
-  return dependenciesOverTime((rows as any[]).map((d) => ({ ...d, statedInSession: firstSessionOf.get(d.fromParticipantId) ?? null })), labelOf, sessionsSoFar);
+  /* The check-in the wait was raised in (sourceCheckInId), in the team's numbering. It took its person's first check-in, so a wait raised today
+     read as having stood since they joined (29 December 2026). A wait raised outside a check-in has none, and no length is said of it. */
+  const sessionOf = new Map((checkIns as any[]).map((c) => [c.id, typeof c.sessionNumber === 'number' && theRound ? inTheTeamsSession(theRound, c.participantId, c.sessionNumber) : c.sessionNumber]));
+  return dependenciesOverTime((rows as any[]).map((d) => ({ ...d, statedInSession: sessionOf.get(d.sourceCheckInId) ?? null })), labelOf, sessionsSoFar);
 }
 
 /** What the record shows, with the waits as they stand now in place of any kept with the report. In labels, before names go in. */

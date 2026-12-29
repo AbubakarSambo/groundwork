@@ -175,16 +175,15 @@ describe('what the record shows over time', () => {
 
   describe('dependencies', () => {
     /* The direction, said out loud, because it kept being read backwards. */
-    it('says whose work it is, when it is on somebody here', () => {
+    it('says who is waiting on whom, and nothing nobody said', () => {
       const [d] = dependenciesOverTime([{
         what: 'a stakeholder map', fromParticipantId: 'amina', onParticipantId: 'marcus',
         onLabel: null, status: 'WAITING', escalatedAt: null, statedInSession: 2,
       }], labelOf, 6);
       expect(d.say).toContain('Amina Bello is waiting on Marcus Oyelaran');
-      expect(d.say).toContain('This is work Marcus Oyelaran owes Amina Bello, not the other way round');
       expect(d.say).toContain('4 check-ins');
-      /* One sentence with the thing it is about since 1 October 2026: see the next test. */
-      expect(d.say).toContain('and nothing on record says anybody has chased it since');
+      /* Changed 29 December 2026: an empty field is not somebody saying nobody chased it, and a wait is not a debt nobody spoke of. */
+      expect(d.say).not.toMatch(/chased|owes/);
     });
 
     /*
@@ -208,8 +207,7 @@ describe('what the record shows over time', () => {
        * nothing, at the top of the lead's list of what is still open.
        */
       expect(d.say).toBe(
-        'Amina Bello is waiting on Marcus Oyelaran for "the signed lease" for 4 check-ins now, and nothing on record says anybody has chased it since. '
-        + 'This is work Marcus Oyelaran owes Amina Bello, not the other way round.',
+        'Amina Bello is waiting on Marcus Oyelaran for "the signed lease" for 4 check-ins now.',
       );
       expect(d.say).not.toMatch(/\b(escalat\w*|bottleneck|alignment|leverage|stakeholder|deliverable|cadence|pipeline)\b/i);
       expect(d.say).not.toContain(';');
@@ -228,7 +226,7 @@ describe('what the record shows over time', () => {
         what: 'the signed lease', fromParticipantId: 'amina', onParticipantId: 'marcus',
         onLabel: null, status: 'WAITING', escalatedAt: new Date('2026-09-01'), statedInSession: 2,
       }], labelOf, 6);
-      expect(stampOnly.say).toContain('for 4 check-ins now, and nothing on record says anybody has chased it since.');
+      expect(stampOnly.say).toContain('for 4 check-ins now.');
       expect(stampOnly.say).not.toMatch(/went back about it|taken above/);
       expect(stampOnly.chased).toBe(false);
       const [d] = dependenciesOverTime([{
@@ -371,12 +369,12 @@ describe('what the record shows over time', () => {
   });
 
   describe('what it cannot tell you', () => {
-    it('says so when nothing is documented and nobody said who arranged anything', () => {
+    it('says so when nothing is documented, and claims nothing about who arranged a meeting', () => {
       const out = whatThisCannotTellYou({
-        documentsAttached: 0, peopleWhoAnswered: 2, peopleInvited: 2, anybodyAskedWhoArrangedThings: false,
+        documentsAttached: 0, peopleWhoAnswered: 2, peopleInvited: 2,
       });
       expect(out.join(' ')).toContain('Nothing here is backed by a document');
-      expect(out.join(' ')).toContain('who secured them');
+      expect(out.join(' ')).not.toMatch(/arranged|secured/);
       expect(out.join(' ')).toContain('Most of what anybody did is not in here');
     });
   });
@@ -397,8 +395,8 @@ describe('what the record shows over time', () => {
       });
       const all = questions.join(' | ');
       expect(all).toContain('said again in 3 check-ins');
-      expect(all).toContain('nothing on record says anybody has gone back about it');
-      expect(all).toContain('who arranged the meetings');
+      expect(all).toContain('One thing is being waited for. Ask what has been done about it.');
+      expect(all).toContain('Before crediting anybody with a meeting, ask who arranged it.');
       expect(all).toContain('one thing in writing');
       for (const q of questions) expect(q).not.toMatch(/\b(failing|unreliable|should be (let go|replaced))\b/i);
       /* And no management words in any of them, including the "unescalated" this used to say. */

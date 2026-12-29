@@ -38,16 +38,16 @@ export function aLabelEndsWithoutAFullStop(text: string): string {
   });
 }
 
-const THAT_NOBODY_CHASED = 'Nothing on record says anybody has chased it since';
-
 /** The old wording of a wait, as it was stored, put as the code now writes it. */
 const OLD_WORDING: Array<[RegExp, string | ((...m: string[]) => string)]> = [
   /* "...for "x"; 2 sessions; nothing on record about escalating it; this is work A owes B, not the other way round." */
-  [/;\s*(\d+) (session|sessions);\s*nothing on record about escalating it/gi, (_m, n, s) => `. It has been waiting for ${n} ${s}. ${THAT_NOBODY_CHASED}`],
-  [/;\s*nothing on record about escalating it/gi, `. ${THAT_NOBODY_CHASED}`],
-  [/\bnothing on record about escalating it/gi, THAT_NOBODY_CHASED.toLowerCase()],
-  [/;\s*this is work\b/g, '. This is work'],
-  [/, unescalated\b/gi, ', and nothing on record says anybody has chased it'],
+  [/;\s*(\d+) (session|sessions);\s*nothing on record about escalating it/gi, (_m, n, s) => `. It has been waiting for ${n} ${s}`],
+  [/(?:;|,? and)\s*nothing on record about escalating it/gi, ''],
+  [/[.;]\s*this is work [^;]*? owes [^;]*?, not the other way round/gi, ''],
+  /* An empty field was said as nobody having done or said anything (29 December 2026); kept sentences say what new ones say. */
+  [/, (?:unescalated\b|and nothing on record says anybody has (?:chased|gone back about) (?:it|them)(?: since)?)(?=\.)/gi, ''],
+  [/Nobody on record has said who arranged the meetings that happened\. Ask who secured each one before crediting anybody with them\./g, 'Before crediting anybody with a meeting, ask who arranged it.'],
+  [/Nobody has said in a check-in what they would do next\. Ask for one thing, with a date, from each person\./g, 'Ask each person for one thing they will do next, with a date.'],
   /* What a person tried about a wait, as what-to-probe wrote it. */
   [/Asked, and the record shows no escalation\./g, 'It was asked for, and nothing on record shows it was taken any further.'],
   [/Escalated (\d+) of (\d+)\. The (other was|others were) asked for and not escalated\./g, (_m, a, b, were) => `${a} of ${b} ${a === '1' ? 'was' : 'were'} taken above the person ${a === '1' ? 'it was' : 'they were'} with. The ${were} asked for, and nothing more is on record.`],
@@ -65,9 +65,6 @@ const OLD_WORDING: Array<[RegExp, string | ((...m: string[]) => string)]> = [
   [/Updated after somebody added to or corrected their own check-in\. What changed: ([^.]+)\./g, `${AN_UPDATE} The part that changed was $1.`],
   /* A round written again was said to be "corrected" whether or not anybody corrected anything (retest 20, D-12-R20-03): kept notes say what the writer says now. */
   [/Updated after somebody added to or corrected their own check-in\./g, AN_UPDATE],
-  /* Several things, but "it" (request 132 g). */
-  [/(\d+ things are waiting on somebody outside this check-in, and nothing on record says anybody has chased) it\. Ask what has been tried beyond writing to them\./g, '$1 them. Ask what has been tried beyond writing to those people.'],
-  [/(\d+ things are waiting on somebody in this check-in, and nothing on record says anybody has gone back about) it\. Ask whether it was raised/g, '$1 them. Ask whether they were raised'],
   [/Escalated it\./g, 'It was taken above the person it was with.'],
 ];
 

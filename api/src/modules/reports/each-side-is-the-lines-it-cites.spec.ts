@@ -3,7 +3,7 @@
  * are set against each other only where they are about one item. Read through the one sentence the lead's Today, board and weekly say
  * for a difference, as the lead reads it.
  */
-import { eachSideFromTheLinesItCites, EACH_SIDE_IS_ITS_LINES, type ALineCited } from './each-side-is-the-lines-it-cites';
+import { agreementsFromTheLinesTheyCite, eachSideFromTheLinesItCites, EACH_SIDE_IS_ITS_LINES, type ALineCited } from './each-side-is-the-lines-it-cites';
 import { REPORT_SCHEMA } from './reports.service';
 import { NEW_STARTING_REPORT_SCHEMA, RECOGNITION_REPORT_SCHEMA, DRIFT_REPORT_SCHEMA } from '../conversation/prompt-library';
 import { theDifferenceInOneSentence } from '../board/a-difference-said-once';
@@ -95,5 +95,24 @@ describe('each side of a difference is the lines it cites', () => {
     for (const s of [REPORT_SCHEMA, NEW_STARTING_REPORT_SCHEMA, RECOGNITION_REPORT_SCHEMA, DRIFT_REPORT_SCHEMA] as any[]) {
       expect(s.input_schema.properties.divergences.items.properties.positions).toBe(EACH_SIDE_IS_ITS_LINES);
     }
+  });
+});
+
+/* 29 December 2026: "Both have stated that a clear process for resolving deadlocks is needed" was served when only Ada had said it. */
+describe('an agreement is two people\'s own lines', () => {
+  const side = (id: string, says = 'the account is open') => ({ lines: [id], says });
+  const kept = (...positions: any[]) => agreementsFromTheLinesTheyCite([{ positions, agreement: 'The Kabarnet account is open.' }], theRecord);
+  it('is kept where two people each have a line behind it', () => {
+    const positions = [side('l-ruth'), side('l-mercy')];
+    expect(kept(...positions)).toEqual({ kept: [{ agreement: 'The Kabarnet account is open.', positions }], leftOut: [] });
+  });
+  it.each([
+    ['one person said it', [side('l-ruth')]],
+    ['one person is given twice', [side('l-ruth'), side('l-ruth')]],
+    ['the other person\'s line is not on the record', [side('l-ruth'), side('l-nobody')]],
+    ['two people\'s lines are given as one person\'s', [{ lines: ['l-ruth', 'l-mercy'], says: 'it is open' }]],
+    ['nobody\'s lines are given', []],
+  ])('is left out where %s', (_why, positions) => {
+    expect(kept(...(positions as any[]))).toEqual({ kept: [], leftOut: ['The Kabarnet account is open.'] });
   });
 });

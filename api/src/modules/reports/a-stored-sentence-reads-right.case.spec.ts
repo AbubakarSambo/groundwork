@@ -14,20 +14,20 @@ const STORED_OWES = 'Data analyst. is waiting on Data engineer. for "access to t
 
 describe('a stored sentence reads right when it is served', () => {
   it('does not start a sentence in lower case after a label that ends in a full stop', () => {
-    expect(withoutDashes(STORED_WAIT)).toBe('Support manager is waiting on the team responsible for the fix for "a fix for the broken export". Nothing on record says anybody has chased it since.');
+    expect(withoutDashes(STORED_WAIT)).toBe('Support manager is waiting on the team responsible for the fix for "a fix for the broken export".');
     expect(withoutDashes(STORED_GAP)).toMatch(/^Account manager for Meridian is down as "Account manager for Meridian" and nothing/);
   });
 
   it('says what happened in plain words, with no escalating, and with the second and third sentences in capitals', () => {
     const out = withoutDashes(STORED_OWES);
-    expect(out).toBe('Data analyst is waiting on Data engineer for "access to the production data". Nothing on record says anybody has chased it since. This is work Data engineer owes Data analyst, not the other way round.');
+    expect(out).toBe('Data analyst is waiting on Data engineer for "access to the production data".');
     expect(out).not.toMatch(/escalat/i);
     expect(out).not.toMatch(/[a-z]\. [a-z]/);
   });
 
   it('never changes words inside quotation marks', () => {
     const theirs = 'Sofia said "the plan is dead. is it?" and nothing on record about escalating it.';
-    expect(aStoredSentenceReadsRight(theirs)).toBe('Sofia said "the plan is dead. is it?" and nothing on record says anybody has chased it since.');
+    expect(aStoredSentenceReadsRight(theirs)).toBe('Sofia said "the plan is dead. is it?".');
   });
 
   it('leaves an unquoted quotation for the check that reads every line before it is kept', () => {
@@ -62,18 +62,18 @@ describe('the over-time block, as the lead and as the person it is about', () =>
     patterns: [], gaps: [], cannotTellYou: [],
   };
 
-  it('tells the lead that nothing on record says anybody has chased it, not that nothing is on record about escalating it', () => {
+  it('tells the lead who is waiting for what, and nothing about whether anybody chased it (changed 29 December 2026)', () => {
     const lead = overTimeAsServed(stored)!;
     const text = JSON.stringify(lead);
     expect(text).not.toMatch(/escalat/i);
-    expect(lead.dependencies[0].say).toMatch(/Nothing on record says anybody has chased it since\.$/);
-    expect(lead.toSettleFirst[0]).toBe('1 thing is waiting on somebody outside this check-in, and nothing on record says anybody has chased it. Ask what has been tried beyond writing to them.');
+    expect(lead.dependencies[0].say).not.toMatch(/chased/);
+    expect(lead.toSettleFirst[0]).toBe('1 thing is waiting on somebody outside this check-in. Ask what has been tried beyond writing to them.');
   });
 
   it('tells the person who is waiting the same, in the same words', () => {
     const mine = overTimeForThisReader(stored, { isLead: false, participantId: 'p-1' })!;
     expect(JSON.stringify(mine)).not.toMatch(/escalat/i);
-    expect(mine.dependencies[0].say).toMatch(/Nothing on record says anybody has chased it since\.$/);
+    expect(mine.dependencies[0].say).not.toMatch(/chased/);
   });
 });
 

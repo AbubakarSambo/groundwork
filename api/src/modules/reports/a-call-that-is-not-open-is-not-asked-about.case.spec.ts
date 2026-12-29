@@ -16,17 +16,17 @@ describe('the question about a call', () => {
 describe('several waits and one "it" (request 132 g)', () => {
   it('says them, stored or new', () => {
     expect(aStoredSentenceReadsRight('2 things are waiting on somebody outside this check-in, and nothing on record says anybody has chased it. Ask what has been tried beyond writing to them.'))
-      .toBe('2 things are waiting on somebody outside this check-in, and nothing on record says anybody has chased them. Ask what has been tried beyond writing to those people.');
+      .toBe('2 things are waiting on somebody outside this check-in. Ask what has been tried beyond writing to them.');
     expect(aStoredSentenceReadsRight('One thing is waiting on somebody outside this check-in, and nothing on record says anybody has chased it. Ask what has been tried beyond writing to them.'))
-      .toMatch(/has chased it\./);
+      .toBe('One thing is waiting on somebody outside this check-in. Ask what has been tried beyond writing to them.');
   });
   it('writes them for several and it for one', () => {
     const { toSettleFirst } = require('./what-the-record-shows-over-time');
     const dep = (i: number) => ({ chased: false, onParticipantId: null, say: `x${i}` });
-    const two = toSettleFirst({ commitments: [], dependencies: [dep(1), dep(2)], documentsAttached: 1, anybodySaidWhoArrangedThings: true }).join(' ');
-    expect(two).toMatch(/has chased them\. Ask what has been tried beyond writing to those people\./);
-    const one = toSettleFirst({ commitments: [], dependencies: [dep(1)], documentsAttached: 1, anybodySaidWhoArrangedThings: true }).join(' ');
-    expect(one).toMatch(/has chased it\. Ask what has been tried beyond writing to them\./);
+    const two = toSettleFirst({ commitments: [], dependencies: [dep(1), dep(2)], documentsAttached: 1, anybodySaidWhoArrangedThings: true })[0];
+    expect(two).toBe('2 things are being waited for. Ask what has been done about each one.');
+    const one = toSettleFirst({ commitments: [], dependencies: [dep(1)], documentsAttached: 1, anybodySaidWhoArrangedThings: true })[0];
+    expect(one).toBe('One thing is being waited for. Ask what has been done about it.');
   });
 });
 

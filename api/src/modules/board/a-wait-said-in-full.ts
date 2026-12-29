@@ -9,7 +9,7 @@ import { aWaitIsStillWaitedFor } from '../account/a-wait-is-open';
  *   "Baraka Mwangi is waiting on Chandarana Westlands."
  *   "You are waiting on the warehouse."
  *   "Amani Wekesa is waiting on you."
- *   "Baraka Mwangi is waiting on somebody outside this check-in."
+ *   "Baraka Mwangi is waiting on somebody who is not named."
  * The names are the ones this reader is already served on the same row (`from`, `on`), so nothing new is
  * said about anybody.
  */
@@ -39,7 +39,7 @@ export function aWaitSaidInFull(
   }
   const readerWaits = !!readerParticipantId && wait.fromParticipantId === readerParticipantId;
   const readerIsWaitedOn = !!readerParticipantId && wait.onParticipantId === readerParticipantId;
-  const on = readerIsWaitedOn ? 'you' : (wait.on ?? '').trim() ? midSentence((wait.on ?? '').trim()) : 'somebody outside this check-in';
+  const on = readerIsWaitedOn ? 'you' : (wait.on ?? '').trim() ? midSentence((wait.on ?? '').trim()) : 'somebody who is not named';
   const cleared = !aWaitIsStillWaitedFor(wait);
   if (readerWaits) return cleared ? `You were waiting on ${on}, and that has been cleared.` : `You are waiting on ${on}.`;
   const from = (wait.from ?? '').trim() ? atTheStart((wait.from ?? '').trim()) : 'Somebody on this check-in';
