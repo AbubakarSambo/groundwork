@@ -440,8 +440,8 @@ export class AnthropicService implements OnApplicationBootstrap {
    * ONE LINE FOR EVERY MODEL CALL, WITH WHAT IT WAS AND HOW LONG IT TOOK (standards, Speed: the number of AI calls per reply is measured).
    * Run 12's 47 slow replies could be counted only by their phases, because a call that succeeded left no trace (R12-21).
    */
-  private aCallTook(what: string, startedAt: number) {
-    this.logger.log(`A model call, ${what}, took ${Date.now() - startedAt} ms.`);
+  private aCallTook(what: string, startedAt: number, letInAt = startedAt) {
+    this.logger.log(`A model call, ${what}, took ${Date.now() - letInAt} ms${letInAt > startedAt ? ` after ${letInAt - startedAt} ms in the queue` : ''}.`);
   }
 
   private noteFailure(where: string, err: unknown) {
@@ -871,8 +871,9 @@ export class AnthropicService implements OnApplicationBootstrap {
     /* In its lane: a read somebody waits on starts at once, a background one waits its turn before its clock starts (a-person-never-waits-behind-a-report.ts).
        The read that puts what was said on the record is one somebody waits on: Ask's answer waits for it (the 21 December demo run, slowness). */
     const aPersonWaits = !!(options.fast || options.anAnswer || options.theRecord || options.aPersonWaits);
-    const lane = <R>(work: () => Promise<R>) => (aPersonWaits ? this.lanes.aPersonWaits(work) : this.lanes.inTheBackground(work, options.nothingWaitsForIt));
-    const ask = () => lane(() => tryAgainIfItIsJustBusy((stop = new AbortController()) => withADeadline(this.client.models.generateContent({
+    const lane = <R>(work: () => Promise<R>) => (options.theRecord ? this.lanes.theRecordIsRead(work) : aPersonWaits ? this.lanes.aPersonWaits(work) : this.lanes.inTheBackground(work, options.nothingWaitsForIt));
+    let letInAt: number | undefined;
+    const ask = () => lane(() => (letInAt = Date.now(), tryAgainIfItIsJustBusy((stop = new AbortController()) => withADeadline(this.client.models.generateContent({
         model: theModel,
         contents,
         config: {
@@ -917,12 +918,12 @@ export class AnthropicService implements OnApplicationBootstrap {
             },
           },
         },
-      }), wait, 'Gemini extract() timed out', stop), (n, err) => this.logger.warn(`extract() busy (${whatWentWrong(err)}); retry ${n}`), aPersonWaits, !aPersonWaits));
+      }), wait, 'Gemini extract() timed out', stop), (n, err) => this.logger.warn(`extract() busy (${whatWentWrong(err)}); retry ${n}`), aPersonWaits, !aPersonWaits)));
     let res: Awaited<ReturnType<typeof this.client.models.generateContent>>;
     const startedAt = Date.now();
     try {
       res = await ask();
-      this.aCallTook(`extract(${tool?.name})`, startedAt);
+      this.aCallTook(`extract(${tool?.name})`, startedAt, letInAt);
     } catch (err: any) {
       /* Named by its tool and its size: a refusal of the request itself ("Request contains an invalid argument") says nothing of which of the
          twenty-six reads it was, and for a month the only trace of the assessment's was the provider's own sentence. */
