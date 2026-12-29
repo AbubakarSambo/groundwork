@@ -15,6 +15,7 @@ import { THINK_IT_THROUGH_PROMPT, THINK_IT_THROUGH_PROMPT_KEY } from '../assista
 import { WHAT_A_MESSAGE_IS_PROMPT, WHAT_A_MESSAGE_IS_PROMPT_KEY } from '../assistant/who-a-message-is-for';
 import { CHECK_IN_SETUP_PROMPT, CHECK_IN_SETUP_PROMPT_KEY } from '../assistant/a-check-in-set-up-by-talking';
 import { A_MESSAGE_CARRIED_PROMPT, A_MESSAGE_CARRIED_PROMPT_KEY } from '../assistant/a-message-is-carried.prompt';
+import { WHAT_CHANGES_PROMPT, WHAT_CHANGES_PROMPT_KEY } from '../assistant/what-a-message-changes-in-the-work.prompt';
 import { alreadyEstablished } from './setup-already-asked-this';
 import { whatThisCheckInIsFor, whichStage, THE_SCENARIO_TABLE, type Stage } from './the-scenario-table';
 import { NOTHING_HERE_IS_PLEASED_WITH_YOU } from './nothing-here-is-pleased-with-you';
@@ -5095,6 +5096,7 @@ export const SEED_PROMPTS: { key: string; content: string }[] = [
   { key: CHECK_IN_SETUP_PROMPT_KEY, content: CHECK_IN_SETUP_PROMPT },
   /* Who a message to carry is for, their words for them, and which lines of the record it is about (Halden round 3, group 12): seeded, so the version stored is the one that runs. */
   { key: A_MESSAGE_CARRIED_PROMPT_KEY, content: A_MESSAGE_CARRIED_PROMPT },
+  { key: WHAT_CHANGES_PROMPT_KEY, content: WHAT_CHANGES_PROMPT },
   /* The lead who arrives from the anchor link (anchor pieces 5 to 7): the version stored here is the one that runs. */
   { key: ANCHOR_LEAD_PROMPT_KEY, content: ANCHOR_LEAD_PROMPT },
   /* The weekly check-in of somebody on the anchor lead's team (anchor piece 15): the version stored here is the one that runs. */

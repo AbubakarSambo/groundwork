@@ -356,7 +356,7 @@ import { withoutTheLeadsBrief, aSentenceThatQuotesTheBrief, theLeadsSetupWords }
 import { withoutSentencesAboutOneOfThem } from '../reports/one-persons-circumstances-stay-their-own';
 import { isEvaluationCheckIn } from '../reports/is-this-an-evaluation-check-in';
 import { aTurnTheyCanAnswer, askedOnceMoreBecause, WHY_IT_WAS_CUT } from './nobody-is-left-looking-at-a-paragraph';
-import { carriedFromTheCheckIn } from '../assistant/a-message-is-carried';
+import { carriedFromTheCheckIn, theWorkHearsWhatWasSaid } from '../assistant/a-message-is-carried';
 import { whatTheySentWhileNoCheckInRan } from './what-they-sent-while-no-check-in-ran';
 import { namesOnTheRoster, targetsHiddenFrom, withoutHiddenTargets } from '../board/a-hidden-target-stays-hidden';
 import { askWhoSecuredIt } from './who-secured-that-meeting';
@@ -2809,6 +2809,7 @@ export class ConversationService {
       });
       /* Where this turn arrived (the app, WhatsApp or the API), so the conversation's assessment can say which channel it came by. */
       theDoorsTheirTurnsCameThrough(this, checkIn.id).add(how.door ?? 'web');
+      if (!unanswered) theWorkHearsWhatWasSaid({ checkInId: checkIn.id, message });
       return personTurn;
     };
 

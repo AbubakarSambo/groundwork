@@ -1,0 +1,227 @@
+import { whatAMessageChanges, whatTheyToldMe } from './what-a-message-changes-in-the-work';
+import { answerTheCarryWaiting } from './a-message-is-carried';
+import { theWorkAskedForInWords } from './the-work-asked-for';
+import { itMayChangeTheWork } from './who-a-message-is-for';
+import { theWorkIsFollowedUp, whyAskToday, theFollowUpSaid } from '../team-loop/the-work-is-followed-up';
+import { SEED_PROMPTS } from '../conversation/prompt-library';
+import { WHAT_CHANGES_PROMPT, WHAT_CHANGES_PROMPT_KEY } from './what-a-message-changes-in-the-work.prompt';
+
+/*
+ * WORK ONE PERSON ASKED ANOTHER TO DO IS KEPT UNTIL IT IS DONE (29 December 2026). Ebele runs an office; Tomas and Grace report to them, and Halima
+ * runs another team. A request passed on used to be finished the moment it was sent, so Tomas's news about it was told that nobody was asking. The
+ * model's reading is a script here; what is proved is what the code does with it, and what it refuses to do whatever the reading says.
+ */
+const ORG = 'org';
+const PEOPLE = [
+  { externalId: 'x-ebele', linkedUserId: 'ebele', displayName: 'Ebele Dagogo', givenName: 'Ebele', email: 'ebele@example.com', phone: '+2340000001', managerExternalId: null },
+  { externalId: 'x-tomas', linkedUserId: 'tomas', displayName: 'Tomas Obi', givenName: 'Tomas', email: 'tomas@example.com', phone: '+2340000002', managerExternalId: 'x-ebele' },
+  { externalId: 'x-grace', linkedUserId: 'grace', displayName: 'Grace Eze', givenName: 'Grace', email: 'grace@example.com', phone: '+2340000003', managerExternalId: 'x-ebele' },
+  { externalId: 'x-halima', linkedUserId: 'halima', displayName: 'Halima Musa', givenName: 'Halima', email: 'halima@example.com', phone: '+2340000004', managerExternalId: null },
+];
+
+/** A table that answers the few filters these reads use, so what is stored is what is read back. */
+function table(rows: any[] = [], defaults: any = {}) {
+  let n = 0;
+  const is = (row: any, where: any): boolean => Object.entries(where ?? {}).every(([k, v]: [string, any]) => {
+    if (k === 'OR') return v.some((x: any) => is(row, x));
+    if (k === 'AND') return v.every((x: any) => is(row, x));
+    if (k === 'NOT') return !is(row, v);
+    const has = row[k];
+    if (v && typeof v === 'object' && !(v instanceof Date)) {
+      if ('in' in v) return v.in.includes(has);
+      if ('startsWith' in v) return String(has ?? '').startsWith(v.startsWith);
+      if ('not' in v) return has !== v.not && !(v.not === null && has === undefined);
+      if ('lte' in v || 'gte' in v || 'gt' in v) return has != null && (!v.lte || has <= v.lte) && (!v.gte || has >= v.gte) && (!v.gt || has > v.gt);
+      return true;
+    }
+    return has === v || (v === null && has === undefined);
+  });
+  return {
+    rows,
+    create: async ({ data }: any) => { const row = { id: `r${++n}`, createdAt: new Date(2027, 0, 5, 9, 0, n), ...defaults, ...data }; rows.push(row); return row; },
+    findMany: async ({ where, distinct }: any = {}) => { const hit = rows.filter((r) => is(r, where)); return distinct ? hit.filter((r, i) => hit.findIndex((x) => x[distinct[0]] === r[distinct[0]]) === i) : hit; },
+    findFirst: async ({ where }: any = {}) => rows.find((r) => is(r, where)) ?? null,
+    findUnique: async ({ where }: any) => rows.find((r) => r.id === where.id) ?? null,
+    update: async ({ where, data }: any) => Object.assign(rows.find((r) => r.id === where.id), data),
+    updateMany: async ({ where, data }: any) => { const hit = rows.filter((r) => is(r, where)); hit.forEach((r) => Object.assign(r, data)); return { count: hit.length }; },
+  };
+}
+
+function anOffice(now = new Date('2027-01-05T09:00:00Z')) {
+  let read: any = null;
+  const sent: { to: string; text: string }[] = [];
+  const seen: string[] = [];
+  const prisma: any = {
+    person: table(PEOPLE.map((p) => ({ id: p.externalId, organizationId: ORG, active: true, ...p }))),
+    user: table(PEOPLE.map((p) => ({ id: p.linkedUserId, firstName: p.givenName, lastName: '', phoneNumber: p.phone, email: p.email }))),
+    ground: table(), organizationMembership: { findUnique: async () => ({ role: 'MEMBER' }) }, assistantTurn: table(), organization: { findUnique: async () => ({ timeZone: 'Africa/Lagos' }) },
+    commitment: table([], { state: 'OPEN', updates: [], stands: null, dueAt: null, dueSaid: null, statedAt: now, lastFollowedUpAt: null }),
+    persistentJob: table(), organizationMemory: table([], { offeredAt: now }), leaveRequest: table(),
+  };
+  const doors: any = {
+    prisma, prompts: null,
+    engine: { extract: async (_p: string, h: any[], tool: any) => { seen.push(h[0].content); return tool.name === 'what_they_do' ? { does: 'yes' } : read; } },
+    send: { prisma, whatsapp: {}, email: { sendTheMessageByEmail: async (to: string, _s: string, text: string) => { sent.push({ to, text }); return 'sent'; } }, frontendUrl: '' },
+  };
+  const clock = { now };
+  return {
+    prisma, sent, seen, clock,
+    says: async (userId: string, message: string, reading: any, more: any = {}) => { read = { covers: [1], reply: 'All right.', ...reading }; return whatAMessageChanges(doors, { organizationId: ORG, userId, message, now: clock.now, ...more }); },
+    yes: (userId: string) => answerTheCarryWaiting(doors, { organizationId: ORG, userId, message: 'Yes', now: clock.now, about: undefined }),
+    /** The number the reading gives a person is their place in the list the speaker may write to. */
+    n: (name: string) => Number(new RegExp(`^(\\d+)\\. ${name}`, 'm').exec([...seen].reverse().find((x) => x.includes('The people they can write to')) ?? '')?.[1]),
+    followUp: () => theWorkIsFollowedUp(prisma, { whatsapp: { send: async (a: any) => { sent.push({ to: a.phone, text: a.text }); return { sent: true }; } }, email: { send: async () => 'sent' } } as any, clock.now),
+  };
+}
+const ASK = { what: 'Find out why the exemption has not come, with the letter.', due: '2027-01-06', due_said: 'tomorrow' };
+async function tomasIsAsked(o = anOffice()) {
+  await o.says('ebele', 'Tomas needs to find out why the exemption has not come. I want the letter tomorrow.', {});
+  await o.says('ebele', 'Tomas needs to find out why the exemption has not come. I want the letter tomorrow.', { messages: [{ to: o.n('Tomas'), words: 'Please find out why the exemption has not come, with the letter, by tomorrow.', asks: [ASK] }] });
+  return o;
+}
+
+describe('work asked for is kept until it is done', () => {
+  it('puts nothing on a list and sends nothing before the yes, and both after it', async () => {
+    const o = await tomasIsAsked();
+    expect(o.sent).toEqual([]);
+    expect(o.prisma.commitment.rows).toEqual([]);
+    await o.yes('ebele');
+    expect(o.sent).toHaveLength(1);
+    expect(o.sent[0].text).toContain('I will keep Ebele informed');
+    expect(o.prisma.commitment.rows).toEqual([expect.objectContaining({ personExternalId: 'x-tomas', askedByExternalId: 'x-ebele', text: ASK.what, dueSaid: 'tomorrow', state: 'OPEN' })]);
+  });
+
+  it('hears how it is going, keeps every word, and tells the person who asked only what they need now, in one message', async () => {
+    const o = await tomasIsAsked();
+    await o.yes('ebele');
+    o.sent.length = 0;
+    await o.says('tomas', 'They say it is approved, no letter yet', { updates: [{ work: 1, says: 'Tomas says the desk told him it is approved, and there is no letter.', stands: 'in_hand', tell_asker: false }] });
+    expect(o.sent).toEqual([]);
+    expect(o.prisma.commitment.rows[0]).toMatchObject({ state: 'OPEN', stands: 'in_hand' });
+    await o.says('tomas', 'The file is missing the drawings', { updates: [{ work: 1, says: 'Tomas says the file is missing the drawings.', stands: 'stuck', tell_asker: true }] });
+    expect(o.sent).toEqual([expect.objectContaining({ to: 'ebele@example.com' })]);
+    expect(o.prisma.commitment.rows[0].updates.map((u: any) => u.says)).toEqual(['Tomas says the desk told him it is approved, and there is no letter.', 'Tomas says the file is missing the drawings.']);
+    const record = await theWorkAskedForInWords(o.prisma, { organizationId: ORG, who: 'x-ebele', now: o.clock.now });
+    expect(record).toContain('WHAT YOU ASKED PEOPLE TO DO');
+    expect(record).toContain('It is stuck');
+  });
+
+  it('done by somebody\'s word is said as their word, never as checked', async () => {
+    const o = await tomasIsAsked();
+    await o.yes('ebele');
+    await o.says('tomas', 'I have done it', { updates: [{ work: 1, says: 'Tomas says it is done.', stands: 'said_done', tell_asker: true }] });
+    expect(o.prisma.commitment.rows[0].state).toBe('KEPT');
+    expect(o.sent[o.sent.length - 1].text).toContain('I have not seen anything yet that shows it');
+    expect(await theWorkAskedForInWords(o.prisma, { organizationId: ORG, who: 'x-ebele', now: o.clock.now })).toContain('done by their word only');
+  });
+
+  it('is stopped only by the person who asked for it, whatever the reading says', async () => {
+    const o = await tomasIsAsked();
+    await o.yes('ebele');
+    const halima = await o.says('halima', 'Tomas should drop the exemption', { changes: [{ work: 1, does: 'stop' }] });
+    expect(o.prisma.commitment.rows[0].state).toBe('OPEN');
+    if (halima) expect(halima.said).not.toMatch(/stopped/i);
+    await o.says('tomas', 'I want to drop this', { changes: [{ work: 1, does: 'stop' }] });
+    expect(o.prisma.commitment.rows[0].state).toBe('OPEN');
+    await o.says('ebele', 'We are no longer doing the exemption', { changes: [{ work: 1, does: 'stop', why: 'It is no longer needed.' }] });
+    expect(o.prisma.commitment.rows[0].state).toBe('DROPPED');
+    o.clock.now = new Date('2027-01-07T10:00:00Z');
+    expect(await o.followUp()).toEqual({ asked: [], told: [] });
+  });
+
+  it('time away stops every reminder, writes to nobody about it, and hands the work on', async () => {
+    const o = await tomasIsAsked();
+    await o.yes('ebele');
+    o.sent.length = 0;
+    const said = await o.says('ebele', 'Tomas has had a bereavement. Give them space.', { away: { person: o.n('Tomas') }, messages: [{ to: o.n('Tomas'), words: 'Sorry for your loss.' }] });
+    expect(o.prisma.leaveRequest.rows).toEqual([expect.objectContaining({ userId: 'tomas', status: 'approved', decidedById: 'ebele' })]);
+    expect(said?.said).toContain('Tomas is marked as away until');
+    expect(o.prisma.persistentJob.rows.filter((j: any) => j.state === 'proposed')).toEqual([]);
+    o.clock.now = new Date('2027-01-06T10:00:00Z');
+    expect((await o.followUp()).asked).toEqual([]);
+    await o.says('ebele', 'Grace can cover', { messages: [{ to: o.n('Grace'), words: 'Please take over the exemption.', works: [1] }] });
+    await o.yes('ebele');
+    expect(o.prisma.commitment.rows).toEqual([expect.objectContaining({ personExternalId: 'x-grace', askedByExternalId: 'x-ebele', state: 'OPEN' })]);
+    expect(o.sent.map((x) => x.to)).toEqual(['grace@example.com']);
+  });
+
+  it('gives nobody time away who does not report to the speaker', async () => {
+    const o = anOffice();
+    await o.says('halima', 'Tomas needs time off', {});
+    await o.says('halima', 'Tomas needs time off', { away: { person: 1 } });
+    expect(o.prisma.leaveRequest.rows).toEqual([]);
+  });
+
+  it('keeps an idea as an idea, for the person who had it alone, and a later word takes its place', async () => {
+    const o = anOffice();
+    await o.says('ebele', 'We might open in Kano one day, still thinking', { keep: [{ kind: 'idea', says: 'Ebele might open in Kano one day.' }] });
+    await o.says('ebele', 'Kano is off', { keep: [{ kind: 'decision', says: 'The office will not open in Kano.', replaces: [1] }] });
+    const told = await whatTheyToldMe(o.prisma, { organizationId: ORG, userId: 'ebele' });
+    expect(told).toContain('An idea you have not decided, told to nobody: Ebele might open in Kano one day.');
+    expect(told).toContain('You changed this later, so it no longer stands.');
+    expect(await whatTheyToldMe(o.prisma, { organizationId: ORG, userId: 'tomas' })).toBeNull();
+    expect(o.prisma.organizationMemory.rows.every((r: any) => r.status !== 'KEPT')).toBe(true);
+    expect(o.sent).toEqual([]);
+  });
+
+  it('what is said in a check-in only teaches the work how it stands', async () => {
+    const o = await tomasIsAsked();
+    await o.yes('ebele');
+    const heard = await o.says('tomas', 'The drawings are missing', { updates: [{ work: 1, says: 'Tomas says the drawings are missing.' }], keep: [{ kind: 'worry', says: 'x' }], messages: [{ to: 1, words: 'x' }] }, { heardInACheckIn: true });
+    expect(heard).toBeNull();
+    expect(o.prisma.commitment.rows[0].updates).toHaveLength(1);
+    expect(o.prisma.organizationMemory.rows).toEqual([]);
+    expect(o.prisma.persistentJob.rows.filter((j: any) => j.state === 'proposed')).toEqual([]);
+  });
+
+  it('gives back the parts it does not deal with, so they go on to be answered', async () => {
+    const o = anOffice();
+    const r = await o.says('ebele', 'I want short reports. Who is off today?', { covers: [1], keep: [{ kind: 'rule', says: 'Ebele wants short reports.' }] }, { parts: ['I want short reports.', 'Who is off today?'] });
+    expect(r?.left).toEqual(['Who is off today?']);
+  });
+});
+
+describe('work is followed up before its day is missed', () => {
+  const same = (d: Date) => new Date(`${d.toISOString().slice(0, 10)}T00:00:00Z`);
+  const w = (x: any) => ({ dueAt: null, stands: null, askedOn: new Date('2027-01-05T09:00:00Z'), lastFollowedUpAt: null, updates: [], ...x });
+  const on = (d: string) => new Date(`${d}T00:00:00Z`);
+  it.each([
+    ['the working day before', w({ dueAt: on('2027-01-07') }), '2027-01-06', 'due'],
+    ['on the Friday, for something due on Monday', w({ dueAt: on('2027-01-11') }), '2027-01-08', 'due'],
+    ['once its day has passed', w({ dueAt: on('2027-01-06') }), '2027-01-07', 'late'],
+    ['after three quiet working days, the weekend not counted', w({}), '2027-01-08', 'quiet'],
+    ['not the day it was asked', w({ dueAt: on('2027-01-05') }), '2027-01-05', null],
+    ['not on the day they said how it stands', w({ dueAt: on('2027-01-06'), updates: [{ on: '2027-01-06T08:00:00Z' }] }), '2027-01-06', null],
+    ['never while it is set aside', w({ dueAt: on('2027-01-06'), stands: 'on_hold' }), '2027-01-07', null],
+  ])('%s', (_n, work, today, why) => expect(whyAskToday(work as any, on(today), same)).toBe(why));
+
+  it('asks once a day about everything, never at a weekend, and tells the person who asked when nobody answers', async () => {
+    const o = await tomasIsAsked();
+    await o.yes('ebele');
+    o.sent.length = 0;
+    o.clock.now = new Date('2027-01-06T10:00:00Z');
+    expect((await o.followUp()).asked).toEqual(['x-tomas']);
+    expect((await o.followUp()).asked).toEqual([]);
+    o.clock.now = new Date('2027-01-07T10:00:00Z');
+    expect((await o.followUp()).told).toEqual(['x-ebele']);
+    expect((await o.followUp()).told).toEqual([]);
+    o.clock.now = new Date('2027-01-09T10:00:00Z');
+    expect(await o.followUp()).toEqual({ asked: [], told: [] });
+  });
+
+  it('reads as one short message', () => {
+    expect(theFollowUpSaid({ first: 'Tomas', today: on('2027-01-06'), items: [{ what: 'Find out why the exemption is late.', askedBy: 'Ebele', dueAt: on('2027-01-06'), why: 'due' }] }))
+      .toBe('Hi Tomas. How is this going for Ebele, which is due today? Find out why the exemption is late. If anything is in your way, tell me and I will help or let Ebele know.');
+  });
+});
+
+describe('which messages are read for the work', () => {
+  const r = (is: string, means: any = {}) => ({ is, checkInId: null, stops: false, means: { kind: 'other', ...means } }) as any;
+  it('never a question, a document or a greeting alone; always several things said together', () => {
+    expect([r('question'), r('document'), r('request', { kind: 'greeting' }), r('request', { kind: 'wants', guide: 'ask_for_leave' })].map(itMayChangeTheWork)).toEqual([false, false, false, false]);
+    expect([r('note'), r('carry'), r('instruction'), r('request', { kind: 'question', asks: ['a', 'b'] })].map(itMayChangeTheWork)).toEqual([true, true, true, true]);
+  });
+  it('the words the model reads are the version stored', () => {
+    expect(SEED_PROMPTS.find((p) => p.key === WHAT_CHANGES_PROMPT_KEY)?.content).toBe(WHAT_CHANGES_PROMPT);
+  });
+});

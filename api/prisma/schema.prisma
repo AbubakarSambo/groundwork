@@ -4997,11 +4997,18 @@ model Commitment {
   waitingOn        String?   @map("waiting_on")
   /// What shows it was done: "material:<id>" for a document the person sent. Null on a KEPT row means only their word (team-loop).
   provenBy         String?   @map("proven_by")
+  /// Who asked for it, when somebody asked this person to do it through Groundwork (assistant/the-work-asked-for.ts). They alone change or stop it.
+  askedByExternalId String?  @map("asked_by_external_id")
+  /// Where it stands by the latest word on it: in_hand | stuck | on_hold | said_done | checked. Null: nothing has been said yet.
+  stands           String?   @db.VarChar(16)
+  /// Everything said about it since, oldest first: [{ on, by, says, stands }].
+  updates          Json      @default("[]")
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([organizationId, personExternalId, state])
   @@index([organizationId, state, dueAt])
+  @@index([organizationId, askedByExternalId, state])
   @@map("commitments")
 }
 

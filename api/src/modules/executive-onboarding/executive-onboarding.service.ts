@@ -33,7 +33,8 @@ import { answeredByTheWork } from './the-material-for-work';
 import { closeWhatTheyAnswered } from './information-gaps';
 import { theTeamMemberWhoWroteFrom, type TheTeamPorts } from './team-introductions';
 import type { TeamLoopService } from '../team-loop/team-loop.service';
-import { aCheckInCarriesWith } from '../assistant/a-message-is-carried';
+import { aCheckInCarriesWith, whatIsSaidInACheckInIsHeardBy } from '../assistant/a-message-is-carried';
+import type { WhatItChanged } from '../assistant/what-a-message-changes-in-the-work';
 import { theNewWordsOnly } from '../email/the-new-words-only';
 
 export type AForwardForHer = {
@@ -77,6 +78,10 @@ export class ExecutiveOnboardingService {
     this.engine = anthropic ?? null;
     /* A check-in in the app carries a message for the lead by this same road (assistant/a-message-is-carried.ts). */
     aCheckInCarriesWith((x) => this.aCarryFromACheckIn(x));
+    whatIsSaidInACheckInIsHeardBy(async ({ checkInId, message }) => {
+      const ci: any = await this.db.checkIn.findUnique({ where: { id: checkInId }, select: { participant: { select: { userId: true } }, ground: { select: { organizationId: true } } } });
+      return ci?.participant?.userId && ci.ground?.organizationId ? this.whatItChanges({ organizationId: ci.ground.organizationId, userId: ci.participant.userId, message, heardInACheckIn: true }) : null;
+    });
   }
 
   private get db(): any { return this.prisma as any; }
@@ -170,6 +175,9 @@ export class ExecutiveOnboardingService {
    * asked, and sent only on their yes (team-loop/standing-instructions.ts). Null when it is not one after all, so the caller hands it to Ask.
    */
   async anInstruction(a: { organizationId: string; userId: string | null; message: string }): Promise<string | null> {
+    /* What it changes in the work comes first, as in aCarry, so one reading decides who is asked, who is left alone and what stops, on every door. */
+    const changed = a.userId ? await this.whatItChanges({ organizationId: a.organizationId, userId: a.userId, message: a.message }) : null;
+    if (changed) return changed.said;
     return this.teamLoop ? this.teamLoop.hearAnInstruction({ ...a, now: theQuietHoursNow(), readAsAnInstruction: true }).catch(() => null) : null;
   }
 
@@ -180,7 +188,7 @@ export class ExecutiveOnboardingService {
    */
   async aCarry(a: { organizationId: string; userId: string | null; message: string; checkInId?: string | null; onlyAtOnce?: boolean; oneOfSeveral?: boolean; about?: TheirReplyReadAlready }): Promise<string | null> {
     const { hearACarry } = await import('../assistant/a-message-is-carried');
-    return hearACarry(await this.theCarrysDoors(), { ...a, now: theQuietHoursNow() });
+    return hearACarry({ ...await this.theCarrysDoors(), theWork: (x) => this.whatItChanges(x) }, { ...a, now: theQuietHoursNow() });
   }
 
   /**
@@ -210,6 +218,12 @@ export class ExecutiveOnboardingService {
       return null;
     };
     return (a.door === 'email' ? byEmail(read, a.thread ?? null) : a.door === 'whatsapp' ? onWhatsApp(read) : read()).catch(() => null);
+  }
+
+  /** What a whole message changes in the work of the office, read once and done by its rules (assistant/what-a-message-changes-in-the-work.ts). */
+  async whatItChanges(a: { organizationId: string; userId: string; message: string; parts?: string[]; heardInACheckIn?: boolean }): Promise<WhatItChanged | null> {
+    const { whatAMessageChanges } = await import('../assistant/what-a-message-changes-in-the-work');
+    return whatAMessageChanges(await this.theCarrysDoors(), { ...a, now: theQuietHoursNow() }).catch((err) => { this.logger.warn(`What a message changes in the work could not be read: ${err?.message}`); return null; });
   }
 
   /** What a carry is read and sent with: the model, the prompt store, and the one same-day send path. */

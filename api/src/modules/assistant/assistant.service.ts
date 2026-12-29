@@ -54,6 +54,8 @@ import { saidWithNoCheckInRunning } from './said-with-no-check-in-running';
 import { clearTheWaitsTheRecordEnds } from '../conversation/a-wait-is-over-from-what-it-means';
 import { theFactsOnRecord } from '../conversation/the-facts-on-record';
 import { theMessagesSentThroughGroundwork, whatHappenedToIt } from '../conversation/what-was-sent-through-groundwork';
+import { theWorkAskedForInWords } from './the-work-asked-for';
+import { whatTheyToldMe } from './what-a-message-changes-in-the-work';
 import { keepTheCorrectionOnItsItem, keepItSettledByTheLead, aLineOfNewsWritten } from '../conversation/a-correction-is-kept-on-its-item';
 import { aWaitIsStillWaitedFor, theOpenWaits, whenAWaitEnded } from '../account/a-wait-is-open';
 import { theirRecordAcrossTimeReadAgain } from '../conversation/assess-the-conversation';
@@ -325,7 +327,7 @@ import { aCarryWaitingForTheReading, theCarriesWaiting, whatTheyWereAsked } from
 import { theAsksSheGaveSaid } from '../team-loop/standing-instructions';
 import { A_SIGN_IN_WAITS_FOR_AN_ADDRESS_KIND, aSignInMadeByChat, aSignInMadeSaid, aSignInToLetInSaid, theAddressIn, whatIsYourAddress } from './a-sign-in-made-by-chat';
 import { NOT_FOUND_TO_TAKE_BACK, takenBackSaid } from '../conversation/what-was-meant-for-them-only';
-import { whatTheyDoWithTheStep, theirReplyToTheStep, type TheirReplyToTheStep, whatTheyDoWithTheSayBack, whatTheMessageIs, whereItGoes, itIsForACheckIn, type TheReading, type WhatTheReadingIsGiven, type SomethingWaiting, type TheGuideForTheReading } from './who-a-message-is-for';
+import { whatTheyDoWithTheStep, theirReplyToTheStep, type TheirReplyToTheStep, whatTheyDoWithTheSayBack, whatTheMessageIs, whereItGoes, itIsForACheckIn, itMayChangeTheWork, type TheReading, type WhatTheReadingIsGiven, type SomethingWaiting, type TheGuideForTheReading } from './who-a-message-is-for';
 import { withTheReadingOf, theReadingOfThisMessage, theReadingAlreadyMade, withTheFileTheySent, withTheWordsOfItsFile, theirWordsAndTheFile, theWordsTheyWrote, thePoliciesInThisMessage } from './the-reading-of-this-message';
 import { theirSessionsNow } from '../grounds/the-session-for-a-day';
 import { readIntoTheSetUp, whatWasHeard, thePolicyOnTheDesk, SEND_ME_THE_POLICY, READ_FROM_THE_DESK } from './a-policy-read-into-the-set-up';
@@ -1198,6 +1200,13 @@ export class AssistantService {
     }
     const reading = !openedFromSetup ? await this.theReadingOf(organizationId, personId, message) : null;
     const understood = reading && reading.is !== 'unclear' ? reading.means ?? null : null;
+    /* The whole message is read once for what it changes in the work, and only what it leaves goes on to be answered on its own road. */
+    const changed = userId && reading && !oneOfSeveral && this.executive && itMayChangeTheWork(reading) ? await this.executive.whatItChanges({ organizationId, userId, message, parts: understood?.asks }) : null;
+    if (changed && !(changed.left.length && understood?.asks)) return rules('a_message_carried', text(changed.said));
+    if (changed) {
+      const rest = await this.eachAskAnswered(organizationId, personId, message, changed.left, groundId, openedFromSetup);
+      return { ...rest, lane: 'a_message_carried', blocks: [...rest.blocks, text(changed.said)] };
+    }
     if (understood?.asks && !oneOfSeveral) return this.eachAskAnswered(organizationId, personId, message, understood.asks, groundId, openedFromSetup);
     if (userId && reading?.is === 'question' && !understood?.guide && understood?.kind !== 'help') {
       /* The answer is now the last thing Groundwork said, so a yes after it is never taken by an offer made before it (D-046). Not for one ask of several, which answers alongside a request (R9-27). */
@@ -9607,6 +9616,10 @@ export class AssistantService {
       return whoIsOnWhichProject(this.prisma, { userId, organizationId, role }, await checkInsTheyMayRead(await this.theCheckInsItMayRead(organizationId), { userId, organizationId, role }));
     })().catch((err: any) => { this.logger.warn(`Ask could not read who is on which project: ${err?.message ?? err}`); return null; });
     if (projects) out.push({ fileName: 'WHO IS ON WHICH PROJECT, AS FAR AS YOU MAY READ', content: projects, mayBeQuoted: [] });
+    const asked = who ? await theWorkAskedForInWords(this.prisma, { organizationId, who, now: theQuietHoursNow() }).catch(() => null) : null;
+    if (asked) out.push({ fileName: 'THE WORK ASKED FOR THROUGH GROUNDWORK', content: asked, standing: asked, mayBeQuoted: [] });
+    const told = await whatTheyToldMe(this.prisma, { organizationId, userId }).catch(() => null);
+    if (told) out.push({ fileName: 'WHAT YOU TOLD GROUNDWORK ABOUT HOW YOU SEE THINGS', content: told, standing: told, mayBeQuoted: [] });
     const thread = theMailTheyRepliedTo();
     if (thread) out.push({ fileName: 'THE EMAIL THEY ARE REPLYING TO', content: thread });
     const turns = who ? (((await Promise.resolve().then(() => ownAskTurns(this.prisma, organizationId, who, { take: 8, select: { role: true, content: true, createdAt: true } })).catch(() => [])) ?? []) as any[]) : [];

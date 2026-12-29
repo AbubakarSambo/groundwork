@@ -1,0 +1,178 @@
+import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
+import { theDayIn } from '../grounds/when-a-handoff-is-due';
+import { aTimeSaid } from '../conversation/what-was-sent-through-groundwork';
+import { withoutBankDetails } from '../documents/bank-details-are-never-kept';
+import { sendTheSameDay } from '../engagement/a-risk-told-the-same-day';
+import { whoIsAwayOn } from '../suites/who-is-away';
+import { theChannel } from './a-check-in-kept-in-the-app-is-not-read-on-whatsapp';
+import { theMessageOffered, whoTheyCanCarryTo, type APersonToCarryTo, type TheCarryDoors } from './a-message-is-carried';
+import { aWordOnTheWork, howTheWorkStands, theWorkAskedFor, type AnAsk, type HowItStands, type WorkAskedFor } from './the-work-asked-for';
+import { WHAT_CHANGES_PROMPT, WHAT_CHANGES_PROMPT_KEY, WHAT_CHANGES_SCHEMA } from './what-a-message-changes-in-the-work.prompt';
+
+/**
+ * WHAT A MESSAGE CHANGES IN THE WORK (29 December 2026). One reading of a whole message beside the people, the work already asked for and what
+ * the person said before, so a leader who thinks out loud gets organised work, and somebody who says how their work is going is heard.
+ *
+ * Before, each kind of thing had a road of its own or none: a request was a message sent and forgotten, "forget the exemption" was a message to
+ * nobody, a rule or an idea was answered as if it were a question, and news from somebody with no check-in running was told that nobody was asking.
+ * The model reads what is meant. What it lists is done by the code here, under four fixed rules: nothing goes to anybody before a yes, only the
+ * person who asked for work changes or stops it, nobody who is away is written to, and time away is given only by somebody they report to.
+ */
+export const THEIRS = 'THEIRS';
+export const OVERTAKEN = 'OLD';
+
+const DAY = 86_400_000;
+const dayOf = (v: unknown): Date | null => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? new Date(`${v}T00:00:00.000Z`) : null);
+const line = (t: unknown) => withoutBankDetails(String(t ?? '')).replace(/\s+/g, ' ').trim();
+const at = <T>(xs: T[], n: unknown): T | null => (Number.isInteger(n) && (n as number) >= 1 && (n as number) <= xs.length ? xs[(n as number) - 1] : null);
+const listed = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+const daySaid = (d: Date) => d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+
+export interface WhatItChanged { said: string; left: string[] }
+
+export async function whatAMessageChanges(doors: TheCarryDoors, a: {
+  organizationId: string; userId: string; message: string; parts?: string[]; now: Date;
+  /** Said in a check-in, which answers it itself: only what it says about work they were asked to do is taken from it. */
+  heardInACheckIn?: boolean;
+}): Promise<WhatItChanged | null> {
+  const { prisma, engine } = doors;
+  const message = String(a.message ?? '').trim();
+  if (!message || typeof engine?.extract !== 'function') return null;
+  const me: any = await Promise.resolve(prisma.person?.findFirst?.({ where: { organizationId: a.organizationId, linkedUserId: a.userId, active: true }, select: { externalId: true, displayName: true, givenName: true, managerExternalId: true } })).catch(() => null);
+  if (!me?.externalId) return null;
+  const { people } = await whoTheyCanCarryTo(prisma, a.organizationId, a.userId);
+  const roster: any[] = (await Promise.resolve(prisma.person.findMany({ where: { organizationId: a.organizationId, active: true }, select: { externalId: true, linkedUserId: true, email: true, displayName: true, title: true, managerExternalId: true } })).catch(() => [])) ?? [];
+  const entryOf = (p: APersonToCarryTo) => roster.find((r) => (!!p.userId && r.linkedUserId === p.userId) || (!!p.email && r.email?.toLowerCase() === p.email.toLowerCase()));
+  const nameOf = (externalId: string) => roster.find((r) => r.externalId === externalId)?.displayName ?? 'somebody';
+  const firstOf = (externalId: string) => nameOf(externalId).split(/\s+/)[0];
+  const reportsToMe = (p: APersonToCarryTo) => entryOf(p)?.managerExternalId === me.externalId;
+  const named = (p: APersonToCarryTo) => message.toLowerCase().includes(p.name.split(/\s+/)[0].toLowerCase());
+  const work = await theWorkAskedFor(prisma, a.organizationId, { of: me.externalId, doers: a.heardInACheckIn ? [] : people.filter((p) => reportsToMe(p) || named(p)).map((p) => entryOf(p)?.externalId).filter(Boolean), openOnly: true });
+  if (a.heardInACheckIn && !work.some((w) => w.doer === me.externalId)) return null;
+  if (!work.length && !people.length) return null;
+  const away = await whoIsAwayOn(prisma, people.map((p) => p.userId).filter((x): x is string => !!x), a.organizationId, a.now).catch(() => new Map<string, string>());
+  const kept: any[] = (await Promise.resolve(prisma.organizationMemory?.findMany?.({ where: { organizationId: a.organizationId, offeredById: a.userId, status: THEIRS }, orderBy: { offeredAt: 'desc' }, take: 30 })).catch(() => [])) ?? [];
+  const turns: any[] = (await Promise.resolve(prisma.assistantTurn?.findMany?.({ where: { organizationId: a.organizationId, personExternalId: me.externalId }, orderBy: { createdAt: 'desc' }, take: 6, select: { role: true, content: true } })).catch(() => [])) ?? [];
+  const zone = (await theOrganisationsZone(prisma, a.organizationId).catch(() => null)) ?? THE_PRODUCTS_OWN_ZONE;
+  const today = theDayIn(zone, a.now);
+  const parts = a.parts?.length ? a.parts : [message];
+
+  const content = [
+    `Now: ${aTimeSaid(a.now, zone)} (${today.toISOString().slice(0, 10)}).`,
+    `The speaker: ${me.displayName}${me.managerExternalId ? `, who reports to ${nameOf(me.managerExternalId)}` : ''}.`,
+    '', 'The people they can write to through you:',
+    ...people.map((p, i) => `${i + 1}. ${p.name}${entryOf(p)?.title ? `, ${entryOf(p).title}` : ''}. ${reportsToMe(p) ? 'Reports to the speaker.' : entryOf(p)?.externalId === me.managerExternalId ? 'The speaker reports to them.' : `Reports to ${entryOf(p)?.managerExternalId ? nameOf(entryOf(p).managerExternalId) : 'nobody on the list'}.`}${p.userId && away.has(p.userId) ? ` Away until ${away.get(p.userId)}.` : ''}`),
+    '', 'Work asked for through you that is open:',
+    ...(work.length ? work.map((w, i) => `${i + 1}. ${w.what} Asked by ${w.askedBy === me.externalId ? 'the speaker' : nameOf(w.askedBy)} of ${w.doer === me.externalId ? 'the speaker' : nameOf(w.doer)} on ${aTimeSaid(w.askedOn, zone)}.${w.dueAt ? ` Due ${w.dueAt.toISOString().slice(0, 10)}.` : w.dueSaid ? ` Due ${w.dueSaid}.` : ''} It is ${howTheWorkStands(w, a.now)}.${w.askedBy === me.externalId ? ' The speaker may change or stop it.' : ` Only ${nameOf(w.askedBy)} may change or stop it.`}${w.updates.length ? ` Said about it so far: ${w.updates.slice(-4).map((u) => u.says).join(' ')}` : ''}`) : ['None.']),
+    '', 'What the speaker told you before that still stands:',
+    ...(kept.length ? kept.map((k, i) => `${i + 1}. (${k.kind}) ${k.text}`) : ['Nothing.']),
+    ...(turns.length ? ['', 'Said just before, oldest first:', ...turns.reverse().map((t) => `${t.role === 'person' ? 'The speaker' : 'You'}: ${String(t.content).replace(/\s+/g, ' ').slice(0, 500)}`)] : []),
+    '', a.heardInACheckIn ? 'They wrote this in their check-in, which answers them itself. List only updates.' : 'Their message, in parts:',
+    ...parts.map((p, i) => `${i + 1}. ${p}`),
+    ...(parts.length > 1 || parts[0] !== message ? ['', `The whole of it, as they gave it: ${message}`] : []),
+  ].join('\n');
+  const version = await doors.prompts?.getActive(WHAT_CHANGES_PROMPT_KEY).catch(() => null);
+  const read: any = await engine.extract(version?.content ?? WHAT_CHANGES_PROMPT, [{ role: 'user', content }], WHAT_CHANGES_SCHEMA, { fast: true, thinkingBudget: 2048 } as any).catch(() => null);
+  if (!read) return null;
+  const list = (x: unknown): any[] => (Array.isArray(x) ? x : []);
+  const word = (says: string, stands?: HowItStands | null) => ({ on: a.now.toISOString(), by: me.externalId as string, says, ...(stands !== undefined ? { stands } : {}) });
+  const said: string[] = [];
+
+  /* What they say about work they were asked to do, or asked for. The person who asked is told now only what they need now; the rest they read when they ask. */
+  const news = new Map<string, SomeNews[]>();
+  for (const u of list(read.updates)) {
+    const w = at(work, u?.work);
+    const says = line(u?.says);
+    if (!w || !says || (w.doer !== me.externalId && w.askedBy !== me.externalId)) continue;
+    const stands = (WHAT_CHANGES_SCHEMA.input_schema.properties.updates as any).items.properties.stands.enum.includes(u.stands) ? (u.stands as HowItStands) : undefined;
+    const done = stands === 'said_done';
+    const over = done || stands === 'checked';
+    await aWordOnTheWork(prisma, w, word(says, stands), { ...(over ? { state: 'KEPT' as const } : {}), ...(u.waiting_on !== undefined ? { waitingOn: line(u.waiting_on) || null } : {}) });
+    if (u.tell_asker === true && w.askedBy !== me.externalId) news.set(w.askedBy, [...(news.get(w.askedBy) ?? []), { w, says, done }]);
+  }
+  for (const [askedBy, about] of news) await theAskerIsTold(doors, a.organizationId, askedBy, about);
+  if (a.heardInACheckIn) return null;
+
+  /* What they stop, hold, take up again or move: only work they asked for. */
+  for (const c of list(read.changes)) {
+    const w = at(work, c?.work);
+    if (!w) continue;
+    if (w.askedBy !== me.externalId) { said.push(`${firstOf(w.askedBy)} asked ${w.doer === me.externalId ? 'you' : firstOf(w.doer)} for that work, so only ${firstOf(w.askedBy)} can change it, and I have left it as it is.`); continue; }
+    const why = line(c.why);
+    if (c.does === 'stop') await aWordOnTheWork(prisma, w, word(`${firstOf(me.externalId)} stopped this work.${why ? ` ${why}` : ''}`), { state: 'DROPPED' });
+    if (c.does === 'hold') await aWordOnTheWork(prisma, w, word(`${firstOf(me.externalId)} set this aside for now.${why ? ` ${why}` : ''}`, 'on_hold'));
+    if (c.does === 'resume') await aWordOnTheWork(prisma, w, word(`${firstOf(me.externalId)} asked for this to carry on.${why ? ` ${why}` : ''}`, 'in_hand'));
+    if (c.does === 'move' && (dayOf(c.due) || line(c.due_said))) await aWordOnTheWork(prisma, w, word(`${firstOf(me.externalId)} moved this to ${dayOf(c.due) ? daySaid(dayOf(c.due)!) : line(c.due_said)}.${why ? ` ${why}` : ''}`), { dueAt: dayOf(c.due), dueSaid: line(c.due_said) || null });
+  }
+
+  /* What is worth keeping, as what it is, and theirs alone. */
+  for (const k of list(read.keep)) {
+    const says = line(k?.says);
+    if (!says) continue;
+    const overtaken = list(k.replaces).map((n) => at(kept, n)?.id).filter(Boolean);
+    if (overtaken.length) await prisma.organizationMemory.updateMany({ where: { id: { in: overtaken } }, data: { status: OVERTAKEN } });
+    await prisma.organizationMemory.create({ data: { organizationId: a.organizationId, kind: String(k.kind).slice(0, 16), text: says, status: THEIRS, offeredById: a.userId, keptById: a.userId, keptAt: a.now, offeredAt: a.now, sourceLine: `Said on ${aTimeSaid(a.now, zone)}` } });
+  }
+
+  /* Time away, given by somebody they report to. It is approved leave, so every reminder and check-in that asks who is away leaves them alone. */
+  const gone = at(people, read.away?.person);
+  if (gone?.userId && reportsToMe(gone)) {
+    const from = dayOf(read.away.from) ?? today;
+    const until = dayOf(read.away.until) ?? new Date(from.getTime() + 6 * DAY);
+    const cover = at(people, read.away.cover);
+    const has: any = await Promise.resolve(prisma.leaveRequest.findFirst({ where: { organizationId: a.organizationId, userId: gone.userId, status: 'approved', startsOn: { lte: until }, endsOn: { gte: from } }, select: { id: true, standInUserId: true, endsOn: true } })).catch(() => null);
+    if (has) await prisma.leaveRequest.update({ where: { id: has.id }, data: { ...(cover?.userId ? { standInUserId: cover.userId } : {}), ...(dayOf(read.away.until) ? { endsOn: until } : {}) } });
+    else await prisma.leaveRequest.create({ data: { organizationId: a.organizationId, userId: gone.userId, startsOn: from, endsOn: until, kind: 'compassionate', status: 'approved', decidedById: a.userId, decidedAt: a.now, ...(cover?.userId ? { standInUserId: cover.userId } : {}) } });
+    away.set(gone.userId, until.toISOString().slice(0, 10));
+    if (!has) said.push(`${gone.first} is marked as away until ${daySaid(until)}${dayOf(read.away.until) ? '' : ', which you can change'}. I will not write to them, and their reminders and check-ins stop until then.`);
+  }
+
+  /* What others need to be told or asked, waiting for one yes. */
+  const offered: string[] = [];
+  const notWritten: string[] = [];
+  const messages = list(read.messages).map((m) => ({ m, to: at(people, m?.to), words: line(m?.words) })).filter((x) => x.to && x.words);
+  for (const { m, to, words } of messages) {
+    if (to!.userId && away.has(to!.userId)) { notWritten.push(to!.first); continue; }
+    const asks: AnAsk[] = list(m.asks).map((x) => ({ what: line(x?.what), due: dayOf(x?.due), dueSaid: line(x?.due_said) || null })).filter((x) => x.what);
+    const works = list(m.works).map((n) => at(work, n)).filter((w): w is WorkAskedFor => !!w && w.askedBy === me.externalId).map((w) => w.id);
+    offered.push(await theMessageOffered(doors, { organizationId: a.organizationId, userId: a.userId, from: String(me.givenName || me.displayName).split(/\s+/)[0], to: to!, words, title: message, now: a.now, channel: theChannel(), asks, works, atOnce: m.as_written === true && messages.length === 1 && !!to!.leads }));
+  }
+  if (notWritten.length) said.push(`${listed(notWritten)} ${notWritten.length === 1 ? 'is' : 'are'} away, so I have not written to them.`);
+  const wait = messages.length === 1 && messages[0].m.as_written === true && !!messages[0].to!.leads ? '' : offered.length > 1 ? 'Shall I send these?' : offered.length ? 'Shall I send it?' : '';
+
+  const covers = new Set(list(read.covers).filter((n) => at(parts, n)));
+  const left = parts.filter((_, i) => !covers.has(i + 1));
+  const did = offered.length || said.length || list(read.updates).length || list(read.changes).length || list(read.keep).length || read.away?.person;
+  if (!covers.size && !did) return null;
+  const question = line(read.question);
+  const whole = [String(read.reply ?? '').trim(), ...said, ...offered, [question, wait].filter(Boolean).join(' ')].filter(Boolean).join('\n\n');
+  return whole ? { said: withoutBankDetails(whole), left } : null;
+}
+
+interface SomeNews { w: WorkAskedFor; says: string; done: boolean }
+
+/** The person who asked for the work is told what they need to know now, in one message whatever it is about, on the channel they use. */
+async function theAskerIsTold(doors: TheCarryDoors, organizationId: string, askedBy: string, about: SomeNews[]): Promise<void> {
+  const p: any = await Promise.resolve(doors.prisma.person?.findFirst?.({ where: { organizationId, externalId: askedBy, active: true }, select: { displayName: true, givenName: true, email: true, phone: true, linkedUserId: true } })).catch(() => null);
+  if (!p) return;
+  const user: any = p.linkedUserId ? await Promise.resolve(doors.prisma.user?.findUnique?.({ where: { id: p.linkedUserId }, select: { phoneNumber: true, email: true } })).catch(() => null) : null;
+  const asked = about.map((x) => x.w.what.trim().replace(/[.]+$/, ''));
+  const says = [...new Set(about.map((x) => x.says))];
+  const text = [
+    `${String(p.givenName || p.displayName).split(/\s+/)[0]}, here is news on what you asked for.`,
+    ...(says.length === 1 ? [`${asked.join('.\n')}.`, says[0]] : about.map((x, i) => `${asked[i]}.\n${x.says}`)),
+    ...(about.some((x) => x.done) ? ['I have not seen anything yet that shows it, beyond what they told me.'] : []),
+  ].join('\n\n');
+  await sendTheSameDay(doors.send, { organizationId, phone: p.phone ?? user?.phoneNumber ?? null, email: p.email ?? user?.email ?? null, text, subject: 'News on something you asked for', link: null, linkLabel: null, kind: 'carried', mayGoToAPhone: true, emailWhenThePhoneHoldsIt: true, oneMessageKey: `work:${about.map((x) => `${x.w.id}:${x.w.updates.length}`).join(',')}` }).catch(() => undefined);
+}
+
+const KEPT_AS: Record<string, string> = {
+  decision: 'Decided', rule: 'How you want things done', idea: 'An idea you have not decided, told to nobody', worry: 'A worry you told me, told to nobody', promise: 'To be done later',
+};
+
+/** What this person told Groundwork that is theirs, each said as what it is, for the one road that answers a question from the record. */
+export async function whatTheyToldMe(prisma: any, a: { organizationId: string; userId: string }): Promise<string | null> {
+  const rows: any[] = (await Promise.resolve(prisma.organizationMemory?.findMany?.({ where: { organizationId: a.organizationId, offeredById: a.userId, status: { in: [THEIRS, OVERTAKEN] } }, orderBy: { offeredAt: 'asc' }, take: 80 })).catch(() => [])) ?? [];
+  if (!rows.length) return null;
+  return ['WHAT YOU TOLD ME, which only you read. An idea or a worry is never said as something decided:', ...rows.map((r) => `- ${KEPT_AS[r.kind] ?? 'Said'}: ${r.text} ${r.sourceLine}.${r.status === OVERTAKEN ? ' You changed this later, so it no longer stands.' : ''}`)].join('\n');
+}
