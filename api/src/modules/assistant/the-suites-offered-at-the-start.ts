@@ -2,8 +2,9 @@
  * THE SUITES, OFFERED ONCE AT THE START (Hafsah, 19 December 2026: "Don't start every suite switched on, some orgs don't want it. But
  * let's nudge to switch on at the start").
  *
- * A new organisation starts with every suite off. The first time an admin talks to Groundwork there (Ask on the web, WhatsApp or email,
- * or the end of the web setup chat), Groundwork says once which suites are off and what each would do for this office, offers to switch on
+ * A new organisation starts with every suite off. The first time an admin talks to Ask there (on the web, WhatsApp or email; the setup
+ * save no longer offers it, because writing it held the save about 11 seconds, D25-7),
+ * Groundwork says once which suites are off and what each would do for this office, offers to switch on
  * whichever they name, and points to the Suites page. It is an offer parked like any other (an AssistantProposal of its own kind): their
  * reply is read by the model for the suites they name, and each is switched on through the same road as "Switch on equipment"
  * (a-suite-switched-by-talking.ts, a-suite-set-up-by-talking.ts, both writing through SuitesService). It is never a gate.

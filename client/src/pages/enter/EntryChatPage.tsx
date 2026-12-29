@@ -3310,8 +3310,6 @@ export function EntryChatPage() {
       rememberTheFirstCheckInClosing(res.groundId)
       /* To the board (the approved journey, stage 9; plan round 32: "I have sent the invitations and I expect to see the board now"). */
       navigate(`/grounds/${res.groundId}/board`, { replace: true })
-      /* The end of setup is the start: an admin is offered the suites once, and answers in Ask, where the offer waits (Hafsah, 19 December 2026). */
-      if (res.suitesOffer) toast.info(res.suitesOffer, { duration: 60000, action: { label: 'Answer it', onClick: () => navigate('/chat') } })
       /*
        * WHERE THE PANEL THAT JUST VANISHED WENT.
        *

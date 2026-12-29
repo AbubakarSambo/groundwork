@@ -1008,7 +1008,9 @@ export class AssistantService {
     if (waiting) return reply;
     const userId = await this.theirSignInFor(organizationId, personId);
     if (!userId) return reply;
-    const says = await theSuitesOfferedAtTheStart(this.prisma as any, this.extractOrNothing(), { organizationId, userId, who });
+    /* What they typed as they set up their first check-in here, kept with the offer, so a policy pasted there is read when a suite is set up. */
+    const setUp: any = await Promise.resolve().then(() => (this.prisma as any).leadSetupWords?.findFirst?.({ where: { authorUserId: userId, ground: { organizationId } }, orderBy: { createdAt: 'asc' }, select: { text: true } })).catch(() => null);
+    const says = await theSuitesOfferedAtTheStart(this.prisma as any, this.extractOrNothing(), { organizationId, userId, who, words: withoutBankDetails(String(setUp?.text ?? '')) });
     return says ? { ...reply, blocks: [...reply.blocks, text(says)] } : reply;
   }
 
