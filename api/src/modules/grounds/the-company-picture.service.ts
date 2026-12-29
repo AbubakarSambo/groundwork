@@ -1,4 +1,5 @@
 import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from './the-sessions-done';
+import { wasAQuietClose } from './an-answer-includes-a-refusal';
 import { whatEachCheckInFeeds } from './what-a-check-in-feeds';
 import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
@@ -93,7 +94,7 @@ export class CompanyPictureService {
         where: { organizationId, scenario: { notIn: EVALUATION_SCENARIOS } },
         select: {
           id: true, initiatorId: true, subjectExternalId: true,
-          checkIns: { select: { status: true, completedAt: true, availableFrom: true, ...THE_FIELDS_A_SESSION_IS_TOLD_BY } },
+          checkIns: { select: { status: true, completedAt: true, availableFrom: true, closedReason: true, turns: { where: { role: 'PERSON' as any }, take: 1, select: { id: true } }, ...THE_FIELDS_A_SESSION_IS_TOLD_BY } },
         },
       }),
       this.prisma.organizationMembership.findMany({
@@ -130,7 +131,8 @@ export class CompanyPictureService {
     const feeds = whatEachCheckInFeeds(grounds as any[], live as any[], personOfUser);
     const gs = (await withTheirWaits(grounds as any[])).map((g) => ({ ...g, subjectExternalId: feeds.get(g.id) ?? null, team: teamOfUser.get(g.initiatorId) ?? null }));
     const since = now.getTime() - 30 * DAY;
-    const finished = (g: any) => (g.checkIns ?? []).filter((c: any) => c.status === 'COMPLETED' && !c.isSetup && c.completedAt && new Date(c.completedAt).getTime() >= since).length;
+    /* Checked in, so never a week the clock closed with nothing said. */
+    const finished = (g: any) => (g.checkIns ?? []).filter((c: any) => c.status === 'COMPLETED' && !c.isSetup && !wasAQuietClose(c) && c.completedAt && new Date(c.completedAt).getTime() >= since).length;
 
     /* The priority facts from a list of check-ins: the picture's own (no evaluation check-in), and the extended read below. */
     const factsOf = (checkIns: any[]): PriorityFacts[] => top.map((s, i) => {
@@ -162,7 +164,7 @@ export class CompanyPictureService {
       where: { organizationId, scenario: { in: EVALUATION_SCENARIOS } },
       select: {
         id: true, initiatorId: true, subjectExternalId: true,
-        checkIns: { select: { status: true, completedAt: true, availableFrom: true, ...THE_FIELDS_A_SESSION_IS_TOLD_BY } },
+        checkIns: { select: { status: true, completedAt: true, availableFrom: true, closedReason: true, turns: { where: { role: 'PERSON' as any }, take: 1, select: { id: true } }, ...THE_FIELDS_A_SESSION_IS_TOLD_BY } },
       },
     }).catch(() => []);
     const evaluationOnly = await withTheirWaits(((evaluationGrounds ?? []) as any[]).filter((g) => !gs.some((x) => x.id === g.id)));

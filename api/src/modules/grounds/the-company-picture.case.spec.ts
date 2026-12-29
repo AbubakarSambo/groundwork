@@ -242,7 +242,7 @@ describe('the builder', () => {
         { id: 's3', externalId: 'obj-org', type: 'OBJECTIVE', title: 'Build a stronger organisation', ownerExternalId: null, parentExternalId: null, status: null, dueDate: null, syncedAt: day(1), sourceDeletedAt: null, createdAt: day(58) },
       ]) },
       ground: { findMany: jest.fn(async () => [
-        { id: 'g-sales', initiatorId: 'u-wairimu', subjectExternalId: 'obj-revenue', checkIns: [{ status: 'COMPLETED', completedAt: day(2), isSetup: false }, { status: 'COMPLETED', completedAt: day(40), isSetup: false }, { status: 'COMPLETED', completedAt: day(1), isSetup: true }] },
+        { id: 'g-sales', initiatorId: 'u-wairimu', subjectExternalId: 'obj-revenue', checkIns: [{ status: 'COMPLETED', completedAt: day(2), isSetup: false }, { status: 'COMPLETED', completedAt: day(40), isSetup: false }, { status: 'COMPLETED', completedAt: day(1), isSetup: true }, /* Nobody answered: not a check-in finished. */ { status: 'COMPLETED', completedAt: day(1), isSetup: false, closedReason: 'auto_closed', turns: [] }] },
         { id: 'g-cust', initiatorId: 'u-chidi', subjectExternalId: null, checkIns: [] },
       ]) },
       /* Changed 24 December 2026 (one-source plan, step 4): each check-in's open waits come from its account, which reads its own waits. */
