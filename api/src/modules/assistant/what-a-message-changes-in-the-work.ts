@@ -1,3 +1,4 @@
+import { theyAreGivenTimeAway } from '../suites/time-away-given-by-their-manager';
 import { thePromisesNow } from '../board/where-each-thing-stands-now';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
 import { theDayIn } from '../grounds/when-a-handoff-is-due';
@@ -47,8 +48,7 @@ export async function whatAMessageChanges(doors: TheCarryDoors, a: {
   const nameOf = (externalId: string) => roster.find((r) => r.externalId === externalId)?.displayName ?? 'somebody';
   const firstOf = (externalId: string) => nameOf(externalId).split(/\s+/)[0];
   const reportsToMe = (p: APersonToCarryTo) => entryOf(p)?.managerExternalId === me.externalId;
-  const named = (p: APersonToCarryTo) => message.toLowerCase().includes(p.name.split(/\s+/)[0].toLowerCase());
-  const work = await theWorkAskedFor(prisma, a.organizationId, { of: me.externalId, doers: a.heardInACheckIn ? [] : people.filter((p) => reportsToMe(p) || named(p)).map((p) => entryOf(p)?.externalId).filter(Boolean), openOnly: true });
+  const work = await theWorkAskedFor(prisma, a.organizationId, { of: me.externalId, doers: a.heardInACheckIn ? [] : people.filter(reportsToMe).map((p) => entryOf(p)?.externalId).filter(Boolean), openOnly: true });
   if (a.heardInACheckIn && !work.some((w) => w.doer === me.externalId)) return null;
   if (!work.length && !people.length) return null;
   const away = await whoIsAwayOn(prisma, people.map((p) => p.userId).filter((x): x is string => !!x), a.organizationId, a.now).catch(() => new Map<string, string>());
@@ -126,14 +126,10 @@ export async function whatAMessageChanges(doors: TheCarryDoors, a: {
   /* Time away, given by somebody they report to. It is approved leave, so every reminder and check-in that asks who is away leaves them alone. */
   const gone = at(people, read.away?.person);
   if (gone?.userId && reportsToMe(gone)) {
-    const from = dayOf(read.away.from) ?? today;
-    const until = dayOf(read.away.until) ?? new Date(from.getTime() + 6 * DAY);
     const cover = at(people, read.away.cover);
-    const has: any = await Promise.resolve(prisma.leaveRequest.findFirst({ where: { organizationId: a.organizationId, userId: gone.userId, status: 'approved', startsOn: { lte: until }, endsOn: { gte: from } }, select: { id: true, standInUserId: true, endsOn: true } })).catch(() => null);
-    if (has) await prisma.leaveRequest.update({ where: { id: has.id }, data: { ...(cover?.userId ? { standInUserId: cover.userId } : {}), ...(dayOf(read.away.until) ? { endsOn: until } : {}) } });
-    else await prisma.leaveRequest.create({ data: { organizationId: a.organizationId, userId: gone.userId, startsOn: from, endsOn: until, kind: 'compassionate', status: 'approved', decidedById: a.userId, decidedAt: a.now, ...(cover?.userId ? { standInUserId: cover.userId } : {}) } });
+    const { until, isNew } = await theyAreGivenTimeAway(prisma, { organizationId: a.organizationId, userId: gone.userId, by: a.userId, from: dayOf(read.away.from) ?? today, until: dayOf(read.away.until), standInUserId: cover?.userId ?? null, now: a.now });
     away.set(gone.userId, until.toISOString().slice(0, 10));
-    if (!has) said.push(`${gone.first} is marked as away until ${daySaid(until)}${dayOf(read.away.until) ? '' : ', which you can change'}. I will not write to them, and their reminders and check-ins stop until then.`);
+    if (isNew) said.push(`${gone.first} is marked as away until ${daySaid(until)}${dayOf(read.away.until) ? '' : ', which you can change'}. I will not write to them, and their reminders and check-ins stop until then.`);
   }
 
   /* What others need to be told or asked, waiting for one yes. */
@@ -157,8 +153,9 @@ export async function whatAMessageChanges(doors: TheCarryDoors, a: {
   if (!covers.size && !did) return null;
   /* One question once: where the reply already asks it, it is not asked again under it. */
   const question = String(read.reply ?? '').includes('?') ? '' : line(read.question);
-  const whole = [String(read.reply ?? '').trim(), ...said, ...offered, [question, wait].filter(Boolean).join(' ')].filter(Boolean).join('\n\n');
-  return whole ? { said: withoutBankDetails(whole), left } : null;
+  /* Where nothing in it is this road's to answer, the road that answers it speaks, and only what was done here is added. */
+  const whole = [covers.size ? String(read.reply ?? '').trim() : '', ...said, ...offered, [question, wait].filter(Boolean).join(' ')].filter(Boolean).join('\n\n');
+  return whole || left.length ? { said: withoutBankDetails(whole), left } : null;
 }
 
 interface SomeNews { w: WorkAskedFor; says: string; done: boolean }

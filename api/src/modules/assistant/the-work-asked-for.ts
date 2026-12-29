@@ -41,14 +41,14 @@ function asWork(r: any): WorkAskedFor {
 
 /** The work asked for in an organisation, oldest first: what one person asked for or was asked to do, and what these people were asked by anybody. */
 export async function theWorkAskedFor(prisma: PrismaService, organizationId: string, where: { of?: string; doers?: string[]; openOnly?: boolean; endedSince?: Date }): Promise<WorkAskedFor[]> {
-  const whose = [...(where.of ? [{ personExternalId: where.of }, { askedByExternalId: where.of }] : []), ...(where.doers?.length ? [{ personExternalId: { in: where.doers } }] : [])];
-  const rows: any[] = (await Promise.resolve((prisma as any).commitment?.findMany?.({
-    where: {
-      organizationId, askedByExternalId: { not: null }, ...(whose.length ? { OR: whose } : {}),
-      ...(where.openOnly ? { state: 'OPEN' } : where.endedSince ? { AND: [{ OR: [{ state: 'OPEN' }, { resolvedAt: { gte: where.endedSince } }] }] } : {}),
-    },
-    orderBy: { statedAt: 'asc' }, take: 200,
-  })).catch(() => [])) ?? [];
+  const table = (prisma as any).commitment;
+  const and = where.openOnly ? { state: 'OPEN' } : where.endedSince ? { OR: [{ state: 'OPEN' }, { resolvedAt: { gte: where.endedSince } }] } : {};
+  const read = async (whose: Record<string, unknown>): Promise<any[]> => (await Promise.resolve(table?.findMany?.({ where: { organizationId, askedByExternalId: { not: null }, ...whose, ...and }, orderBy: { statedAt: 'asc' }, take: 200 })).catch(() => [])) ?? [];
+  if (!where.of) return (await read(where.doers ? { personExternalId: { in: where.doers } } : {})).filter((r) => r?.askedByExternalId).map(asWork);
+  /* Their own work, and somebody else's only where they are the one who asked for it: with nothing asked for, nobody else's rows are read at all. */
+  const theyAsk = await Promise.resolve(table?.findFirst?.({ where: { organizationId, askedByExternalId: where.of }, select: { id: true } })).catch(() => null);
+  const found = [...(await read({ personExternalId: where.of })), ...(theyAsk ? await read({ askedByExternalId: where.of }) : []), ...(where.doers?.length ? await read({ personExternalId: { in: where.doers } }) : [])];
+  const rows = [...new Map(found.map((r) => [r.id, r])).values()].sort((x, y) => new Date(x.statedAt).getTime() - new Date(y.statedAt).getTime());
   return rows.filter((r) => r?.askedByExternalId).map(asWork);
 }
 

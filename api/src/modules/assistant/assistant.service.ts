@@ -752,7 +752,7 @@ export class AssistantService {
    */
   private async theseWereOfferedTogether(ids: string[]): Promise<void> {
     if (!ids.length) return;
-    const rows: any[] = (await Promise.resolve(this.prisma.assistantProposal.findMany({ where: { id: { in: ids }, state: 'PARKED' } })).catch(() => [])) ?? [];
+    const rows: any[] = (await Promise.resolve(this.prisma.assistantProposal.findMany?.({ where: { id: { in: ids }, state: 'PARKED' } })).catch(() => [])) ?? [];
     for (const r of rows) await Promise.resolve(this.prisma.assistantProposal.update({ where: { id: r.id }, data: { payload: { ...(r.payload ?? {}), offeredWith: ids[0], offeredOn: theChannel() } as never } })).catch(() => undefined);
   }
 
@@ -1214,10 +1214,10 @@ export class AssistantService {
     const closedToThem = !!understood?.guide && THE_CHECK_IN_ROADS.includes(understood.guide) && !!personId
       && (await this.theGuideForTheReading(organizationId, personId).catch(() => null))?.things.find((t) => t.key === understood.guide)?.theyMay === false;
     const changed = userId && reading && !oneOfSeveral && this.executive && itMayChangeTheWork(reading, closedToThem) ? await this.executive.whatItChanges({ organizationId, userId, message, parts: understood?.asks }) : null;
-    if (changed && !(changed.left.length && understood?.asks)) return rules('a_message_carried', text(changed.said));
+    if (changed && !changed.left.length) return rules('a_message_carried', text(changed.said));
     if (changed) {
       const rest = await this.eachAskAnswered(organizationId, personId, message, changed.left, groundId, openedFromSetup);
-      return { ...rest, lane: 'a_message_carried', blocks: [...rest.blocks, text(changed.said)] };
+      return changed.said ? { ...rest, lane: 'a_message_carried', blocks: [...rest.blocks, text(changed.said)] } : rest;
     }
     if (understood?.asks && !oneOfSeveral) return this.eachAskAnswered(organizationId, personId, message, understood.asks, groundId, openedFromSetup);
     if (userId && reading?.is === 'question' && !understood?.guide && understood?.kind !== 'help') {

@@ -96,7 +96,7 @@ export function itMayChangeTheWork(r: TheReading, notTheirs = false): boolean {
   if (r.is === 'question' || r.is === 'document') return false;
   if (['greeting', 'thanks', 'finished', 'agreement', 'help', 'how_to', 'follow_up', 'arrangement', 'delegate', 'report', 'question'].includes(String(r.means?.kind ?? ''))) return false;
   if (r.means?.kind === 'correction') return r.is === 'carry' || r.is === 'instruction';
-  return !r.means?.guide || itIsAPrivateNote(r) || r.means.guide === 'add_a_commitment';
+  return !r.means?.guide || itIsAPrivateNote(r) || ['add_a_commitment', 'move_a_deadline'].includes(r.means.guide);
 }
 
 export function itIsForACheckIn(r: TheReading): boolean {

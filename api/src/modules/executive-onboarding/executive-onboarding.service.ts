@@ -177,7 +177,7 @@ export class ExecutiveOnboardingService {
   async anInstruction(a: { organizationId: string; userId: string | null; message: string }): Promise<string | null> {
     /* What it changes in the work comes first, as in aCarry, so one reading decides who is asked, who is left alone and what stops, on every door. */
     const changed = a.userId ? await this.whatItChanges({ organizationId: a.organizationId, userId: a.userId, message: a.message }) : null;
-    if (changed) return changed.said;
+    if (changed?.said) return changed.said;
     return this.teamLoop ? this.teamLoop.hearAnInstruction({ ...a, now: theQuietHoursNow(), readAsAnInstruction: true }).catch(() => null) : null;
   }
 

@@ -115,6 +115,17 @@ describe('work asked for is kept until it is done', () => {
     expect(await theWorkAskedForInWords(o.prisma, { organizationId: ORG, who: 'x-ebele', now: o.clock.now })).toContain('done by their word only');
   });
 
+  it('is read by the person who asked and the person doing it, and by nobody else', async () => {
+    const o = await tomasIsAsked();
+    await o.yes('ebele');
+    const as = (who: string) => theWorkAskedForInWords(o.prisma, { organizationId: ORG, who, now: o.clock.now });
+    expect(await as('x-tomas')).toContain('WHAT YOU WERE ASKED TO DO');
+    expect(await as('x-grace')).toBeNull();
+    expect(await as('x-halima')).toBeNull();
+    await o.says('halima', 'What is Tomas doing?', {});
+    expect(o.seen[o.seen.length - 1]).not.toContain(ASK.what);
+  });
+
   it('is stopped only by the person who asked for it, whatever the reading says', async () => {
     const o = await tomasIsAsked();
     await o.yes('ebele');
@@ -172,6 +183,22 @@ describe('work asked for is kept until it is done', () => {
     expect(o.prisma.commitment.rows[0].updates).toHaveLength(1);
     expect(o.prisma.organizationMemory.rows).toEqual([]);
     expect(o.prisma.persistentJob.rows.filter((j: any) => j.state === 'proposed')).toEqual([]);
+  });
+
+  it('a count that finishes asked work is kept on the work and still goes on to the stock list', async () => {
+    const o = await tomasIsAsked();
+    await o.yes('ebele');
+    const r = await o.says('tomas', 'I counted, 9 cartons remain', { covers: [], reply: 'Thank you.', updates: [{ work: 1, says: 'Tomas counted 9 cartons.', stands: 'said_done' }] });
+    expect(r).toEqual({ said: '', left: ['I counted, 9 cartons remain'] });
+    expect(o.prisma.commitment.rows[0].state).toBe('KEPT');
+  });
+
+  it('a new day moves the work itself, on the one row every reader reads', async () => {
+    const o = await tomasIsAsked();
+    await o.yes('ebele');
+    await o.says('ebele', 'Give Tomas till Monday', { changes: [{ work: 1, does: 'move', due: '2027-01-11', due_said: 'Monday' }] });
+    expect(o.prisma.commitment.rows[0]).toMatchObject({ dueSaid: 'Monday', dueAt: new Date('2027-01-11T00:00:00Z') });
+    expect(itMayChangeTheWork({ is: 'request', checkInId: null, stops: false, means: { kind: 'wants', guide: 'move_a_deadline' } } as any)).toBe(true);
   });
 
   it('gives back the parts it does not deal with, so they go on to be answered', async () => {

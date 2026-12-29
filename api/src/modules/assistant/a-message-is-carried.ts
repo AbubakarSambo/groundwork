@@ -527,7 +527,7 @@ export async function hearACarry(doors: TheCarryDoors, a: { organizationId: stri
      through this reader as a message to pass on (D-256A: "How many leave days have I got left" came back as "Who should I pass that on to"). */
   if (answered.said !== null) return answered.said;
   const theirWork = doors.theWork && !answered.waiting && !a.onlyAtOnce && !a.oneOfSeveral ? await doors.theWork({ organizationId: a.organizationId, userId: a.userId, message: a.message, now }) : null;
-  if (theirWork) return theirWork.said;
+  if (theirWork?.said) return theirWork.said;
   const said = await theMessageToCarry(doors, { ...a, userId: a.userId, now }, answered);
   return said && 'still' in answered && answered.still?.length ? andWhatStillWaits(said, answered.still) : said;
 }

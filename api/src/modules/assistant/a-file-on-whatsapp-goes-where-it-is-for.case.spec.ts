@@ -75,7 +75,7 @@ describe('a file on WhatsApp goes where it is for', () => {
     /* CHANGED 1 December 2026 (Halden round 3, group 5): a report she has open no longer hears every text ahead of the one reading. It hears only
        words the reading says are about a report, so a file still never reaches it before the decision. */
     expect(door).not.toContain('this.reportsOnRequest.onWhatsApp(');
-    expect(door).toContain("if (r.is === 'document' && this.reportsOnRequest && c.userId) {");
+    expect(door).toContain("if (oneThing && r.is === 'document' && this.reportsOnRequest && c.userId) {");
   });
 });
 
