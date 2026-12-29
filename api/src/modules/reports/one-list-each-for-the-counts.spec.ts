@@ -35,8 +35,8 @@ const wait = (chased: boolean, inside = true): ADependencyOverTime => ({ what: '
 it('the question above Who is waiting on whom counts the waits listed under it', () => {
   const eight = [...Array(6)].map(() => wait(false)).concat([wait(true), wait(true)]);
   expect(theQuestionsAboutWhatIsWaited(eight)).toEqual([
-    '8 things are waiting on somebody in this check-in, and for 6 of them nothing on record says anybody has gone back about them. Ask whether they were raised outside the check-ins, because the record cannot tell you.',
+    '8 things are being waited for. Ask what has been done about each one.',
   ]);
-  expect(theQuestionsAboutWhatIsWaited([wait(false), wait(false)])[0]).toBe('2 things are waiting on somebody in this check-in, and nothing on record says anybody has gone back about them. Ask whether they were raised outside the check-ins, because the record cannot tell you.');
+  expect(theQuestionsAboutWhatIsWaited([wait(false), wait(false)])[0]).toBe('2 things are being waited for. Ask what has been done about each one.');
   expect(theQuestionsAboutWhatIsWaited([wait(true)])).toEqual([]);
 });

@@ -227,6 +227,6 @@ describe('the order a schema says its parts are written in reaches the model', (
     for (const s of [lib.NEW_STARTING_REPORT_SCHEMA, lib.RECOGNITION_REPORT_SCHEMA, lib.DRIFT_REPORT_SCHEMA]) {
       expect(s.input_schema.properties.agreements).toBe(lib.WHAT_EVERYBODY_AGREES);
     }
-    expect(lib.WHAT_EVERYBODY_AGREES.description).toContain('what a person said, unless their line is marked proven');
+    expect(lib.WHAT_EVERYBODY_AGREES.items.properties.agreement.description).toContain('what a person said, unless their line is marked proven');
   });
 });

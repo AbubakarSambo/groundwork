@@ -568,25 +568,19 @@ export function dependenciesOverTime(
        * retest 11, D-02-R11-02). This turned the words into a tier and the tier into a count: Wairimu's "I phoned their Athi River
        * office on Friday morning" is a call, which the tier reads as "escalated", and the cold room board said the KPLC notice "has
        * been chased more than once since". She phoned once, and Ask said once. The stored attempt (`triedSaid`) is the one owner, said
-       * as every other page says it (whatTheyTriedInFull). Where nothing was tried, that stays in the same sentence as the thing, so
-       * it never stands alone about nothing (review of 1 October 2026). Never from `escalatedAt`, the product's own stamp (decision
+       * as every other page says it (whatTheyTriedInFull). Where the record holds nothing they tried,
+       * nothing is said of it: an empty field is not somebody saying nobody did anything (29 December 2026: Ngozi had chased four times, and
+       * the report said nobody had). Nor is a wait said to be owed, or to be on somebody outside, unless they said so. Never from `escalatedAt`, the product's own stamp (decision
        * 139, must-fix 3).
        */
       const tried = whatTheyTriedInFull(d, from);
       const waits = aThingItWaitsOn
         ? `${from} is waiting for "${d.what}"${howLong}`
-        : !on && d.onLabel?.trim()
-          ? `${from} is waiting for "${d.what}"${howLong}`
-          : `${from} is waiting on ${on ?? 'somebody outside this check-in'} for "${d.what}"${howLong}`;
+        : on ? `${from} is waiting on ${on} for "${d.what}"${howLong}` : `${from} is waiting for "${d.what}"${howLong}`;
       const sentences = [
-        tried ? `${waits}. ${tried}` : `${waits}, and nothing on record says anybody has chased it since.`,
+        tried ? `${waits}. ${tried}` : `${waits}.`,
         ...(aThingItWaitsOn ? [`That waits on ${aThingItWaitsOn}.`] : []),
       ];
-      /*
-       * THE DIRECTION IS THE FINDING, AND IT IS SAID PLAINLY BECAUSE IT KEEPS BEING READ BACKWARDS.
-       * A lead waiting on somebody inside the check-in is not a lead with a communication problem.
-       */
-      if (d.onParticipantId) sentences.push(`This is work ${on} owes ${from}, not the other way round.`);
       return {
         what: d.what,
         from,
@@ -896,7 +890,7 @@ export function aMeetingIsOnRecord(lines: { text: string }[]): boolean {
  * that rule still hold it, and a report is not rewritten when a board is opened. So it is left out when the record is
  * read now: the support desk, the loans, the outage and the founder's own check-in never spoke of a meeting.
  */
-export const THE_MEETINGS_LINE = /^Nobody on record has said who arranged the meetings that happened/;
+export const THE_MEETINGS_LINE = /^(?:Nobody on record has said who arranged the meetings that happened|Before crediting anybody with a meeting)/;
 
 export async function meetingsOnRecordFor(prisma: any, groundId: string): Promise<boolean | undefined> {
   try {
@@ -934,13 +928,6 @@ export function whatThisCannotTellYou(o: {
   documentsAttached: number;
   peopleWhoAnswered: number;
   peopleInvited: number;
-  anybodyAskedWhoArrangedThings: boolean;
-  /**
-   * Whether anybody spoke of a meeting at all (item 21, the outage check-in). "Nobody on record has said who arranged
-   * the meetings that happened" was said on a check-in about an outage, where nobody had spoken of a meeting. Left out,
-   * it is said as before.
-   */
-  meetingsOnRecord?: boolean;
 }): string[] {
   const out: string[] = [];
   if (!o.documentsAttached) {
@@ -948,9 +935,6 @@ export function whatThisCannotTellYou(o: {
   }
   if (o.peopleWhoAnswered < o.peopleInvited) {
     out.push(someOfThemHave(o.peopleInvited - o.peopleWhoAnswered, o.peopleInvited, 'not answered yet, so anything about them is missing rather than absent.'));
-  }
-  if (!o.anybodyAskedWhoArrangedThings && o.meetingsOnRecord !== false) {
-    out.push('Nobody on record has said who arranged the meetings that happened, so this cannot tell you who secured them.');
   }
   out.push('Most of what anybody did is not in here. This is what was said in the check-ins, and nothing else.');
   return out;
@@ -973,7 +957,7 @@ export function toSettleFirst(o: {
   dependencies: ADependencyOverTime[];
   documentsAttached: number;
   anybodySaidWhoArrangedThings: boolean;
-  /** Whether anybody spoke of a meeting at all; see whatThisCannotTellYou. */
+  /** Whether anybody spoke of a meeting at all (item 21, the outage check-in): left out, the question is asked. */
   meetingsOnRecord?: boolean;
 }): string[] {
   const out: string[] = [];
@@ -991,7 +975,7 @@ export function toSettleFirst(o: {
   out.push(...theQuestionsAboutWhatIsWaited(o.dependencies));
 
   if (!o.anybodySaidWhoArrangedThings && o.meetingsOnRecord !== false) {
-    out.push('Nobody on record has said who arranged the meetings that happened. Ask who secured each one before crediting anybody with them.');
+    out.push('Before crediting anybody with a meeting, ask who arranged it.');
   }
 
   if (!o.documentsAttached) {
@@ -1006,28 +990,17 @@ export function toSettleFirst(o: {
    */
 
   const noRole = o.commitments.length === 0;
-  if (noRole) out.push('Nobody has said in a check-in what they would do next. Ask for one thing, with a date, from each person.');
+  if (noRole) out.push('Ask each person for one thing they will do next, with a date.');
 
   return out;
 }
 
-/** The questions to settle first about what is waited on and nobody has gone back about, from the waits as they stand. */
+/** The question to settle first about what is waited on, from the waits as they stand and counted from the list said under it (fix plan 17, W3). */
 export function theQuestionsAboutWhatIsWaited(dependencies: readonly ADependencyOverTime[]): string[] {
   const out: string[] = [];
-  /* Counted from the list said under it, Who is waiting on whom (fix plan 17, W3: D-12-R17-05, D-08-R17-06): it counted its own selection,
-     "7 things are waiting" above 8. Where some of them were gone back about, it says how many of the list were not. */
-  const said = (list: readonly ADependencyOverTime[], where: string, verb: string, ask: (n: number) => string) => {
-    const notChased = list.filter((d) => !d.chased).length;
-    if (!notChased) return;
-    const things = `${list.length === 1 ? 'One thing is' : `${list.length} things are`} waiting on somebody ${where}`;
-    out.push(notChased === list.length
-      ? `${things}, and nothing on record says anybody has ${verb} ${list.length === 1 ? 'it' : 'them'}. ${ask(notChased)}`
-      : `${things}, and for ${notChased} of them nothing on record says anybody has ${verb} ${notChased === 1 ? 'it' : 'them'}. ${ask(notChased)}`);
-  };
-  said(dependencies.filter((d) => d.onParticipantId), 'in this check-in', 'gone back about',
-    (n) => `Ask whether ${n === 1 ? 'it was' : 'they were'} raised outside the check-ins, because the record cannot tell you.`);
-  said(dependencies.filter((d) => !d.onParticipantId), 'outside this check-in', 'chased',
-    (n) => `Ask what has been tried beyond writing to ${n === 1 ? 'them' : 'those people'}.`);
+  if (dependencies.some((d) => !d.chased)) {
+    out.push(dependencies.length === 1 ? 'One thing is being waited for. Ask what has been done about it.' : `${dependencies.length} things are being waited for. Ask what has been done about each one.`);
+  }
   return out;
 }
 
@@ -1038,30 +1011,32 @@ export function theQuestionsAboutWhatIsWaited(dependencies: readonly ADependency
  * and Your team read the wait table. Nothing about a wait is stored with the report now (`withoutTheWaits`); every reader of it puts the
  * waits in as they stand when it is served (`withTheWaitsAsTheyStandNow`), from the wait table, so every page says the same waits.
  */
+/* As it is written now, and as reports kept before 29 December 2026 hold it. */
+const A_QUESTION_ABOUT_WHAT_IS_WAITED = /^(?:One thing is|\d+ things? (?:is|are)) (?:being waited for|waiting on somebody)/;
 const theWaitLinesIn = (it: Partial<WhatTheRecordShowsOverTime>) => {
   const stored = Array.isArray(it.dependencies) ? it.dependencies.filter(Boolean) : [];
-  return { says: new Set(stored.map((d) => d?.say).filter((x): x is string => typeof x === 'string')), questions: new Set(theQuestionsAboutWhatIsWaited(stored)) };
+  return { says: new Set(stored.map((d) => d?.say).filter((x): x is string => typeof x === 'string')), aQuestion: (q: string) => A_QUESTION_ABOUT_WHAT_IS_WAITED.test(q) };
 };
 
 /** What the report keeps: everything but the waits. */
 export function withoutTheWaits<T extends Partial<WhatTheRecordShowsOverTime> | null | undefined>(it: T): T {
   if (!it || typeof it !== 'object') return it;
-  const { says, questions } = theWaitLinesIn(it);
+  const { says, aQuestion } = theWaitLinesIn(it);
   return {
     ...it,
     dependencies: [],
     stillOpen: (it.stillOpen ?? []).filter((l) => !says.has(l)),
-    toSettleFirst: (it.toSettleFirst ?? []).filter((q) => !questions.has(q)),
+    toSettleFirst: (it.toSettleFirst ?? []).filter((q) => !aQuestion(q)),
   } as T;
 }
 
 /** What is served: the waits as they stand now, in place of any kept with a report written before they were taken out of it. */
 export function withTheWaitsAsTheyStandNow<T extends Partial<WhatTheRecordShowsOverTime> | null | undefined>(it: T, waits: ADependencyOverTime[]): T {
   if (!it || typeof it !== 'object') return it;
-  const { says, questions } = theWaitLinesIn(it);
+  const { says, aQuestion } = theWaitLinesIn(it);
   const settle = it.toSettleFirst ?? [];
-  const at = settle.findIndex((q) => questions.has(q));
-  const rest = settle.filter((q) => !questions.has(q));
+  const at = settle.findIndex((q) => aQuestion(q));
+  const rest = settle.filter((q) => !aQuestion(q));
   const where = at >= 0 ? at : rest.length && / has been said again in \d+ check-ins /.test(String(rest[0])) ? 1 : 0;
   return {
     ...it,
@@ -1209,7 +1184,7 @@ export function overTimeAsServed(
     commitments,
     stillOpen: (rebuilt as unknown[]).filter(theThingIsNamed).map((x) => oldWordingPutPlain(String(x))),
     patterns: [],
-    cannotTellYou: withTheLiveCountOfWhoAnswered(withoutTheMeetingsLine(it.cannotTellYou, opts.meetingsOnRecord), opts.stillToAnswer, opts.ofPeople),
+    cannotTellYou: withTheLiveCountOfWhoAnswered(withoutTheMeetingsLine(it.cannotTellYou, false), opts.stillToAnswer, opts.ofPeople),
     /* And by its count too (item 21, the support desk board): where the person asked is the reader, the question's end has
        already become "Your own account of this is not in this check-in." by the time it is read here, so Maria read "The
        record names another person positively with specific evidence of their contribution. Seen in 1 sessions. Your own
@@ -1285,6 +1260,6 @@ export function overTimeForThisReader(
     stillOpen: [],
     toSettleFirst: [],
     /* What none of it can tell anybody is true for every reader, and identifies nobody. */
-    cannotTellYou: withoutTheMeetingsLine(it.cannotTellYou, opts.meetingsOnRecord),
+    cannotTellYou: withoutTheMeetingsLine(it.cannotTellYou, false),
   };
 }

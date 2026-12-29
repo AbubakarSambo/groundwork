@@ -1104,11 +1104,11 @@ export function theQuestionsForTheLead(
     const on = whoIsWaitedOn(r, d);
     /* The reader's own wait is asked of them as theirs (item 21, the MarketView Q4 board). */
     out.push(who === 'You'
-      ? { id: `went-back-${d.id}`, question: `Have you gone back to ${on} about ${inASentence(d.what)}?`, because: 'You have not said that you have. If you raised it outside the check-in, say so in your check-in.' }
+      ? { id: `went-back-${d.id}`, question: `Have you gone back to ${on} about ${inASentence(d.what)}?`, because: 'If you raised it outside the check-in, say so in your check-in.' }
       : {
         id: `went-back-${d.id}`,
         question: `Has anybody gone back to ${on} about ${inASentence(d.what)}, which ${midSentence(who)} ${isAre(who)} waiting for?`,
-        because: `Nothing on record says anybody has, so ${onlyTheLead} whether it was raised outside the check-in.`,
+        because: `It may have been raised outside the check-in, and ${onlyTheLead}.`,
       });
   }
 
@@ -1123,11 +1123,11 @@ export function theQuestionsForTheLead(
     const theThing = inASentence(String(d.what ?? '').trim().replace(/^["\u201c](.*)["\u201d]$/, '$1'));
     const fromWhom = aHolderThatIsOnlyTheThing(d.onLabel, d.what) ? '' : ` from ${(d.onLabel ?? '').trim()}`;
     out.push(who === 'You'
-      ? { id: `chased-${d.id}`, question: `What have you tried to get ${theThing}${fromWhom}?`, because: 'You have not said that you have chased it. If you did, outside the check-in, say so in your check-in.' }
+      ? { id: `chased-${d.id}`, question: `What have you tried to get ${theThing}${fromWhom}?`, because: 'If you did something about it outside the check-in, say so in your check-in.' }
       : {
         id: `chased-${d.id}`,
         question: `What has been tried to get ${theThing}${fromWhom}, which ${midSentence(who)} ${isAre(who)} waiting for?`,
-        because: `Nothing on record says anybody has chased it, so ${onlyTheLead} what was done outside the check-in.`,
+        because: `Something may have been done outside the check-in, and ${onlyTheLead}.`,
       });
   }
 

@@ -84,8 +84,8 @@ describe('what somebody said they did about what is in their way is on record', 
     expect(deps[0].say).toBe('Ngozi Eze is waiting on the credit committee for "review and approval for their eleven files" for 2 check-ins now. Ngozi Eze said, “I have chased the committee four times in writing for all eleven files, including the oldest one. I also escalated to the Head of Credit.”');
     expect(deps[0].chased).toBe(true);
     expect(deps[1].say).toBe('Femi Okonkwo is waiting on the customers for "the necessary documents" for 2 check-ins now. Femi Okonkwo said, “I called the customer again to remind them about the documents. I have been following up.”');
-    /* Nobody said anything about the date: that is still what it says. */
-    expect(deps[2].say).toBe('Bisi Adeyemi is waiting on somebody outside this check-in for "the exact date for the end of the quarter" for 2 check-ins now, and nothing on record says anybody has chased it since.');
+    /* Nobody said anything about the date, so nothing is said of it (29 December 2026). */
+    expect(deps[2].say).toBe('Bisi Adeyemi is waiting for "the exact date for the end of the quarter" for 2 check-ins now.');
   });
 
   it('Ngozi reads the same sentence about her own wait in her own report', () => {

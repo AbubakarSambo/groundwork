@@ -42,3 +42,22 @@ describe('Over time in the report says each promise as it stands now', () => {
     expect(say).not.toContain('I confirm it myself');
   });
 });
+
+/*
+ * 29 December 2026. A wait took its person's first check-in, so one raised today read "for 2 check-ins now". It is the check-in it was raised
+ * in; and one with no check-in is said with no length.
+ */
+describe('how long a wait has stood is counted from the check-in it was raised in', () => {
+  it.each([['c-3', 'Participant A is waiting for "the signed lease".'], ['c-1', 'Participant A is waiting for "the signed lease" for 2 check-ins now.'], [null, 'Participant A is waiting for "the signed lease".']])('raised in %s', async (sourceCheckInId, says) => {
+    const prisma: any = {
+      groundParticipant: { findMany: async () => [
+        { id: 'p-achieng', partyType: 'INITIATOR', createdAt: new Date('2027-01-01'), user: { firstName: 'Achieng', lastName: 'Odhiambo' } },
+        { id: 'p-wairimu', partyType: 'PARTICIPANT', createdAt: new Date('2027-01-02'), user: { firstName: 'Wairimu', lastName: 'Kamau' } },
+      ] },
+      groundDependency: { findMany: async () => [{ what: 'the signed lease', fromParticipantId: 'p-wairimu', onParticipantId: null, onLabel: null, status: 'WAITING', triedSaid: null, createdAt: new Date('2027-01-20'), sourceCheckInId }] },
+      checkIn: { findMany: async () => [1, 2, 3].map((n) => ({ id: `c-${n}`, participantId: 'p-wairimu', sessionNumber: n })) },
+    };
+    const served: any = await withTheWaitsNow(prisma, 'g-cold-room', { sessions: 3, dependencies: [], commitments: [], stillOpen: [], toSettleFirst: [] } as any);
+    expect(served.stillOpen[0]).toBe(says);
+  });
+});

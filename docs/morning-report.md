@@ -1,5 +1,13 @@
 # Morning report
 
+**Reports said things nobody had said, and our own fixed sentences wrote about half of them (29 December 2026).** In the last four scenario runs the judge named 73 made-up statements, and 35 came from sentences our code writes, not from the model. An empty field was read out as a fact: "nothing on record says anybody has chased it" was said of Ngozi, who had chased four times.
+1. **The cause.** A wait now says who waits, on whom and for what, and what they said they tried where they said it. It no longer says that nobody chased it, that one person owes it to another, or that somebody unnamed is outside the check-in. Its length is counted from the check-in it was raised in, where it was counted from the person's first. The questions to settle first ask, and no longer claim that nobody said who arranged a meeting or what they would do next. The board's questions about waits changed the same way.
+2. **Agreements.** An agreement now gives each person's own lines, as a difference already does, and one without two people's lines is left out. On 12 replays each way of the cofounder and workplan reports, 6 had a false agreement before and 2 after. Both of the 2 are one input where Ada's words about keeping product had not reached the record.
+3. **Simpler, and one source.** The two questions about waits are one, a guess at a wait's age is gone, and agreements and differences share one check.
+4. **Tests.** 24 checks of the old sentences now check the new ones. New cases cover agreements, the age of a wait, and the second draft being shown the lines behind each agreement.
+5. **Still open.** Statements the model writes itself, and "nobody has said whether it happened" about promises.
+**Tell Hafsah this**: the "questions to settle first" she asked for are still there, but they no longer say what nobody said.
+
 **A test failed on pull request 533 because of another test (29 December 2026).** Two tests in `a-person-never-waits-behind-a-report.spec.ts` left pretend model calls waiting. Each reached its limit of 180 seconds after its own test was over, and the error failed whichever test was running then. Both now answer every call they start, and they check what they checked before. Run past the limit, the old file failed an unrelated test and the new one left nothing waiting. **Tell Hafsah this**: the same failure on an older pull request goes away once staging is merged into it.
 
 **The cofounder and workplan reports said things nobody had said (28 December 2026).** The cofounder report said both founders agreed that Tunde runs the product. Ada had said "The most important area I'm keeping is product direction." The workplan report said the work starts in October 2027. The person had only said October.

@@ -31,12 +31,13 @@ describe('the meetings sentence, as each reader reads it', () => {
     expect(lead.cannotTellYou).toHaveLength(1);
   });
 
-  it('is still read when a meeting is on the record', async () => {
+  it('is still asked when a meeting is on the record', async () => {
     const meetings = await meetingsOnRecordFor(prismaWith(['We met the Permanent Secretary on Tuesday.']), 'g');
     expect(meetings).toBe(true);
     const lead = overTimeAsServed(STORED, { meetingsOnRecord: meetings })!;
-    expect(lead.toSettleFirst.join(' ')).toMatch(/arranged the meetings/);
-    expect(lead.cannotTellYou.join(' ')).toMatch(/arranged the meetings/);
+    expect(lead.toSettleFirst.join(' ')).toContain('Before crediting anybody with a meeting, ask who arranged it.');
+    /* Never that nobody has said, which the record cannot know (29 December 2026). */
+    expect(JSON.stringify(lead)).not.toMatch(/Nobody on record/);
   });
 
   it('is left as stored when the record cannot be read', async () => {
