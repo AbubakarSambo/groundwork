@@ -4,7 +4,7 @@ import { route } from './the-router-is-deterministic';
 import { CAPABILITY_BY_KEY } from './what-the-assistant-can-do';
 import { SEED_PROMPTS } from '../conversation/prompt-library';
 import {
-  THINK_IT_THROUGH_PROMPT, THINK_IT_THROUGH_PROMPT_KEY, THE_OFFER, NOT_ENOUGH_TO_GO_ON, WHAT_TO_THINK_ABOUT, A_CHECK_IN_WOULD_HELP,
+  THINK_IT_THROUGH_PROMPT, THINK_IT_THROUGH_PROMPT_KEY, NOT_ENOUGH_TO_GO_ON, WHAT_TO_THINK_ABOUT, A_CHECK_IN_WOULD_HELP,
   aSentenceIsGrounded, theAdviceThatStays, theAdviceSaid,
 } from './think-it-through';
 
@@ -183,7 +183,6 @@ describe('Amani, who runs the check-in set up for her question (D-09-R5-03)', ()
       'Start from "S09 Studio direction", which you set up for exactly this, so you hear which way the studio should go next.',
       'Jabari says hotels pay within a month and there are leads in Diani, and Wambui says NGO jobs keep the studio busy in the slow months. Both are true, so put them side by side against your target of 6 studio jobs signed.',
       'Agree with both of them what would settle it before anybody argues for a side, such as how fast the money comes in and how busy the slow months are.',
-      THE_OFFER,
     ].join('\n\n'));
     expect(said).not.toMatch(/options for|I found nothing written down|Here are (two|three|four) options/);
   });
@@ -231,7 +230,6 @@ describe('Amani, who runs the check-in set up for her question (D-09-R5-03)', ()
       NOTHING_SPEAKS,
       'In her first month, let Halima meet Kito and Wambui one at a time before 1 February is out, and ask each of them what they need from her.',
       A_CHECK_IN_WOULD_HELP,
-      THE_OFFER,
     ].join('\n\n'));
     expect(words(r)).not.toMatch(/cannot say from the record/);
   });
@@ -251,7 +249,6 @@ describe('Amani, who runs the check-in set up for her question (D-09-R5-03)', ()
     expect(w.calls[0].prompt).toContain('You run the check-in "R6 newer 12".');
     expect(words(r)).toBe([
       'Start from "S08 New manager Jabari", where your team said what they needed when Jabari started, and settle with Halima who signs off designs before 1 February.',
-      THE_OFFER,
     ].join('\n\n'));
     expect(words(r)).not.toContain('Nothing you can read');
   });
@@ -283,7 +280,6 @@ describe('Wambui, a member reading the check-in she is in', () => {
     const w = world('wambui', () => ({ aCheckInWouldHelp: true, advice: ['Meet each person on their own first and ask what they want and why.'] }));
     const said = words(await w.say('How do I settle a disagreement with a colleague? Help me think it through.'));
     expect(said).not.toContain(A_CHECK_IN_WOULD_HELP);
-    expect(said.endsWith(THE_OFFER)).toBe(true);
   });
 });
 
@@ -302,7 +298,6 @@ describe('Thandiwe, an admin in none of the studio\'s check-ins', () => {
     expect(w.served.filter((s) => !s.startsWith('g-vat'))).toEqual([]);
     expect(words(r)).toBe([
       'Your check-in "D2T VAT monthly" and the Finance handbook both say VAT is filed by the 20th, so work back from the 20th and agree who sends what by when.',
-      THE_OFFER,
     ].join('\n\n'));
   });
 
@@ -314,7 +309,6 @@ describe('Thandiwe, an admin in none of the studio\'s check-ins', () => {
       'Meet each person on their own first and ask what they want and why.',
       'Then agree what would settle it before anybody argues for a side.',
       A_CHECK_IN_WOULD_HELP,
-      THE_OFFER,
     ].join('\n\n'));
   });
 });
@@ -338,8 +332,8 @@ describe('what is checked before anybody reads it', () => {
     expect(words(await w.say(CAVE))).toBe(NOT_ENOUGH_TO_GO_ON);
   });
 
-  it('frames what it says the same way every time', () => {
-    expect(theAdviceSaid(['A.'], { aCheckInWouldHelp: false })).toBe(`A.\n\n${THE_OFFER}`);
+  it('says the advice, with no fixed closing line under it', () => {
+    expect(theAdviceSaid(['A.'], { aCheckInWouldHelp: false })).toBe('A.');
   });
 
   it('asks what to think through when nothing was named', async () => {

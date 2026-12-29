@@ -2334,6 +2334,8 @@ export class AssistantService {
       record.push(`You have committed to "${c.text}"${c.dueSaid ? `, which you said is due ${c.dueSaid}` : ''}.`);
     }
 
+    if (userId) for (const d of await this.whatTheyAskedForAndSaid(organizationId, who, userId)) record.push(`${d.fileName}\n${d.content}`);
+
     /* The running check-ins they run or are in, through the walls every other read uses: which they may read (checkInsTheyMayRead), what it is for as they are told it, and what the latest round serves to them. */
     const checkIns: string[] = [];
     let runsOne = false;
@@ -9613,6 +9615,16 @@ export class AssistantService {
     return state?.currentStep ? `The one step from your last check-in is this. ${state.currentStep}` : null;
   }
 
+  /** The work asked for by them and of them, and what they told Groundwork to keep: one read, for an answer and for advice. */
+  private async whatTheyAskedForAndSaid(organizationId: string, who: string | null, userId: string): Promise<ADocumentToAnswerFrom[]> {
+    const out: ADocumentToAnswerFrom[] = [];
+    const asked = who ? await theWorkAskedForInWords(this.prisma, { organizationId, who, now: theQuietHoursNow() }).catch(() => null) : null;
+    if (asked) out.push({ fileName: 'THE WORK ASKED FOR THROUGH GROUNDWORK', content: asked, standing: asked, mayBeQuoted: [] });
+    const told = await whatTheyToldMe(this.prisma, { organizationId, userId }).catch(() => null);
+    if (told) out.push({ fileName: 'WHAT YOU TOLD GROUNDWORK ABOUT HOW YOU SEE THINGS', content: told, standing: told, mayBeQuoted: [] });
+    return out;
+  }
+
   /**
    * WHAT ASK READS BESIDE THE RECORD (Halden quarter test, round 2, change B): the latest released report of each check-in this reader may read,
    * as it was served to them (names put in by the report's own door, ReportsService.sessionReport, and nothing the reader may not read); their
@@ -9629,12 +9641,9 @@ export class AssistantService {
       return whoIsOnWhichProject(this.prisma, { userId, organizationId, role }, await checkInsTheyMayRead(await this.theCheckInsItMayRead(organizationId), { userId, organizationId, role }));
     })().catch((err: any) => { this.logger.warn(`Ask could not read who is on which project: ${err?.message ?? err}`); return null; });
     if (projects) out.push({ fileName: 'WHO IS ON WHICH PROJECT, AS FAR AS YOU MAY READ', content: projects, mayBeQuoted: [] });
-    const asked = who ? await theWorkAskedForInWords(this.prisma, { organizationId, who, now: theQuietHoursNow() }).catch(() => null) : null;
-    if (asked) out.push({ fileName: 'THE WORK ASKED FOR THROUGH GROUNDWORK', content: asked, standing: asked, mayBeQuoted: [] });
-    const told = await whatTheyToldMe(this.prisma, { organizationId, userId }).catch(() => null);
-    if (told) out.push({ fileName: 'WHAT YOU TOLD GROUNDWORK ABOUT HOW YOU SEE THINGS', content: told, standing: told, mayBeQuoted: [] });
     const thread = theMailTheyRepliedTo();
     if (thread) out.push({ fileName: 'THE EMAIL THEY ARE REPLYING TO', content: thread });
+    out.push(...(await this.whatTheyAskedForAndSaid(organizationId, who, userId)));
     const turns = who ? (((await Promise.resolve().then(() => ownAskTurns(this.prisma, organizationId, who, { take: 8, select: { role: true, content: true, createdAt: true } })).catch(() => [])) ?? []) as any[]) : [];
     if (turns.length) {
       out.push({ fileName: 'WHAT YOU ASKED BEFORE, AND WHAT GROUNDWORK SAID', content: [...turns].reverse().map((t) => `${t.role === 'person' ? 'You asked' : 'Groundwork said'}, ${whenItWas(new Date(t.createdAt), 'dayAndMonthLong')}: ${String(t.content ?? '').replace(/\s+/g, ' ').trim().slice(0, 600)}`).join('\n'), mayBeQuoted: [] });
