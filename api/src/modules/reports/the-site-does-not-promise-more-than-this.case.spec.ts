@@ -109,7 +109,7 @@ describe('what the page promises about who sees what', () => {
     expect(visibleCopy()).not.toMatch(/The same picture goes to everyone in it/i);
   });
 
-  it('says the part that is true: the lead chooses when it is shared, and it quotes people on their own work', () => {
+  it('says the part that is true: the people in it get the same report', () => {
     /**
      * WHAT CHANGED, AND WHY. This pinned "at the same moment", which Hafsah read on the live page
      * and said plainly is not true - the report does not reach everybody in one instant, and the
@@ -120,9 +120,7 @@ describe('what the page promises about who sees what', () => {
      * reader to assume it is not. Which sentence carries it is a copy decision; that it is carried
      * is not.
      */
-    /* Since 25 December it says who chooses when it is shared, and what it quotes. */
-    expect(visibleCopy()).toMatch(/You choose when to share it\./i);
-    expect(visibleCopy()).toMatch(/It quotes what people said about their own work/i);
+    expect(visibleCopy()).toMatch(/everyone in it reads this same shared report\./i);
   });
 });
 

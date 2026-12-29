@@ -121,4 +121,16 @@ describe('a check-in that never opens', () => {
     expect(screen.queryByText(/Could not open your check-in/i)).toBeNull()
     expect(await screen.findByText(/How has the week gone\?/i)).toBeTruthy()
   })
+
+  /* D-359W, day 02 retest 9: an opening lost to a dropped connection left "Groundwork is writing…" up for hours. The request now gives up
+     after three minutes, and the page says so plainly, with "Try again". */
+  it('says plainly that the first question has not arrived when the opening request gives up', async () => {
+    ;(conversationApi.transcript as any).mockResolvedValue({ checkIn: { status: 'NOT_STARTED', sessionNumber: 2, groundId: 'g1' }, turns: [] })
+    ;(conversationApi.open as any).mockRejectedValue({ code: 'ECONNABORTED', message: 'timeout of 180000ms exceeded' })
+    renderChat()
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(await screen.findByText('Your first question has not arrived. It is taking much longer than it should, so try again.')).toBeTruthy()
+    expect(await screen.findByRole('button', { name: /Try again/i })).toBeTruthy()
+    expect(screen.queryByText(/Groundwork is writing/)).toBeNull()
+  })
 })
