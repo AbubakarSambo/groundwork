@@ -709,7 +709,7 @@ export class AssistantService {
     const [answeredOthers, answeredRequests] = await Promise.all([Promise.all(others), requests]);
     const replies: Reply[] = asks.map((_, i) => (answeredOthers[i] ?? answeredRequests[i])!);
     /* A message to pass on, said back for a yes, waits as a proposal does, so the reply ends on what waits and never says in the next line that it was not sent. */
-    const userId = await this.theirSignInFor(organizationId, personId);
+    const userId = await this.theirSignInFor(organizationId, personId).catch(() => null);
     const saidBack = userId ? (await theCarriesWaiting(this.prisma, organizationId, userId).catch(() => [])).map((j) => String(j.details?.question ?? '')) : [];
     const waitsForAYes = (r: Reply) => r.blocks.some((b) => b.type === 'proposal' || (b.type === 'text' && saidBack.includes(b.body)));
     /* What is news for who they report to is passed on once, as the whole message, and said first (R9-16): Juma's locked gate and his
