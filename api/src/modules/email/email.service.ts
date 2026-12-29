@@ -24,7 +24,7 @@ import { DeliveryService, DeliveryContext } from './delivery.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { theCheckInForAnEmail } from './the-check-in-for-an-email';
 import { STOP_LINE } from '../conversation/ignoring-it-should-be-enough';
-import { justAfterTheSummary, THE_DAYS_DIGESTS, THE_DAYS_EMAILS, THEY_HAD_ONE_TODAY, WhatBecomesOfIt, whatBecomesOfIt } from '../engagement/one-routine-message-a-day';
+import { inTheirTurn, justAfterTheSummary, THE_DAYS_DIGESTS, THE_DAYS_EMAILS, THEY_HAD_ONE_TODAY, WhatBecomesOfIt, whatBecomesOfIt } from '../engagement/one-routine-message-a-day';
 import { aPersonWhoWasRemoved } from '../participants/held-for-a-seat';
 import { NOT_SENT_WHILE_AWAY, aPauseStops, whatThisMailIs, whetherToSend } from './nothing-goes-out-that-was-turned-off';
 import { GROUNDWORK_IS_PAUSED_THERE, thisOrganisationIsPaused } from '../billing/the-trial-grace';
@@ -484,6 +484,11 @@ export class EmailService implements OnModuleInit {
       this.logger.log(`Not sending "${options.subject}": that check-in has no address on it yet.`);
       return undefined;
     }
+    /* The day's one message is asked about, sent and written down in one turn of this person's, so two at once are never both the first (one-routine-message-a-day.ts). */
+    return inTheirTurn(this.prisma, context?.answeringNow ? null : sender, { email: options.to }, () => this.sendInTheirTurn(options, context, sender));
+  }
+
+  private async sendInTheirTurn(options: AMail, context?: DeliveryContext, sender?: string): Promise<string | undefined> {
     /* The one outbox is asked at the one door to the mail service (deliverNow), so a mail held now claims its key only when it goes. */
     /* ONE UNASKED MESSAGE A PERSON A DAY, ACROSS EMAIL AND WHATSAPP TOGETHER, asked after the person's own wishes (one-routine-message-a-day.ts). */
     const wish = sender ? await this.wouldTheyRatherNot(options.to, sender, context) : null;
@@ -631,8 +636,14 @@ export class EmailService implements OnModuleInit {
    * already asked. Each row is decided on its own; the ones that go, go as one mail (held-mail.cron.ts, recording 18, F5.E5).
    */
   async deliverHeld(held: AHeldMail | readonly AHeldMail[]): Promise<void> {
+    const rows: readonly AHeldMail[] = Array.isArray(held) ? held : [held as AHeldMail];
+    const theDays = rows.find((r) => r.sender && THE_DAYS_EMAILS.has(r.sender));
+    return inTheirTurn(this.prisma, theDays?.sender, { email: theDays?.toAddress }, () => this.deliverHeldInTheirTurn(rows));
+  }
+
+  private async deliverHeldInTheirTurn(rows: readonly AHeldMail[]): Promise<void> {
     const going: { options: AMail; context?: DeliveryContext; sender?: string }[] = [];
-    for (const row of Array.isArray(held) ? held : [held as AHeldMail]) {
+    for (const row of rows) {
       /* Their summary is still to come, so it waits for it; their day's message has gone, so news about a check-in waits for the next, however many days that is. */
       const becomes = row.id && row.sender ? await whatBecomesOfIt(this.prisma as any, row.sender, { email: row.toAddress }) : 'goes';
       if (becomes === 'after the summary' || (becomes === 'had one' && THE_DAYS_DIGESTS.has(row.sender!))) {
@@ -1797,6 +1808,13 @@ export class EmailService implements OnModuleInit {
     const context: DeliveryContext = { kind: 'OTHER', sendKey, ...(answeringNow ? { answeringNow: true } : {}) };
     const html = this.layout(inParagraphs(text));
     await this.sendEmail({ to, subject, html, text, attachments: files, ...(replyTo ? { replyTo } : {}) }, context, 'sendTheYearEndFiles');
+    return context.outcome ?? 'sent';
+  }
+
+  /** The month's cashflow report, with its files, to whoever holds the duty. Nobody asked for it, so it is one of the day's messages (THE_DAYS_DIGESTS). */
+  async sendTheCashflowReport(to: string, subject: string, text: string, files: AnAttachment[], sendKey: string, replyTo?: string): Promise<'sent' | 'held' | 'suppressed'> {
+    const context: DeliveryContext = { kind: 'OTHER', sendKey };
+    await this.sendEmail({ to, subject, html: this.layout(inParagraphs(text)), text, attachments: files, ...(replyTo ? { replyTo } : {}) }, context, 'sendTheCashflowReport');
     return context.outcome ?? 'sent';
   }
 

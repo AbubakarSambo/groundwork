@@ -192,12 +192,28 @@ describe('what was put in the other check-in is its answer', () => {
     expect(ask.theWeeksHoursOffered).toHaveBeenCalledTimes(1);
   });
 
-  it('one with nothing from him stays, and may ask its one question', async () => {
+  it('one with nothing from him stays open, and is not asked about after he said that is all', async () => {
     const w = aWeek([TEAM, PROJECT], [{ id: 'c-team', groundId: 'g-team', status: 'IN_PROGRESS' }, { id: 'c-water', groundId: 'g-water', status: 'IN_PROGRESS' }]);
     w.said('c-water', 'AI', WATER_ASKS);
-    w.service.sendMessage = jest.fn(async (id: string) => { await w.service.itIsFinished(id); return { reply: 'Understood.', sessionComplete: true }; });
+    w.service.sendMessage = jest.fn(async (id: string, _who: string, words: string) => { w.said(id, 'PERSON', words); await w.service.itIsFinished(id); return { reply: 'Understood.', sessionComplete: true }; });
     await w.answers('c-team', 'That is all for this week.');
     expect(water(w).status).toBe('IN_PROGRESS');
+    /* Subira wrote "That is all for today." and was asked the next check-in's question (the Busara run, B3.4). It is named, and nothing is asked. */
+    for (const door of ['whatsapp', 'email']) expect(await w.service.theNextThisWeek('c-team', 'u-tobi', door)).toMatchObject({ checkInId: 'c-water', says: null });
+  });
+
+  it('one that opens later this week is not brought forward after he said that is all', async () => {
+    const w = aWeek([TEAM, PROJECT], [{ id: 'c-team', groundId: 'g-team', status: 'COMPLETED' }, { id: 'c-water', groundId: 'g-water', availableFrom: at('15') }]);
+    w.said('c-team', 'PERSON', 'That is all for today.');
+    w.service.prepareTheOpening = jest.fn(async () => null);
+    expect(await w.service.theNextThisWeek('c-team', 'u-tobi', 'whatsapp')).toBeNull();
+    expect(w.service.prepareTheOpening).not.toHaveBeenCalled();
+  });
+
+  it('finishing only this check-in still goes on to the next question', async () => {
+    const w = aWeek([TEAM, PROJECT], [{ id: 'c-team', groundId: 'g-team', status: 'COMPLETED' }, { id: 'c-water', groundId: 'g-water', status: 'IN_PROGRESS' }]);
+    w.said('c-water', 'AI', WATER_ASKS);
+    w.said('c-team', 'PERSON', 'Please finish my check-in.');
     expect((await w.service.theNextThisWeek('c-team', 'u-tobi', 'whatsapp')).says).toBe(WATER_ASKS);
   });
 });

@@ -20,7 +20,8 @@ import { Page, PageTitle, Section, Panel, Button, Note, ProofMark, FieldLabel, T
  * writes their own words and decides. An admin or a lead of the team reads it. Everybody else is
  * refused by the server. A breadcrumb and title sit above every review, the person's own included.
  *
- * ONCE A REVIEW IS DECIDED, nothing on it is still editable: the person's own view and the writer's
+ * ONCE A REVIEW IS DECIDED, nothing the decision was made with is still editable (a person whose view was not in may still add it,
+ * once, and it is said to be later: `mayAddTheirView`): the person's own view and the writer's
  * words both become read-only quotes, and the decision itself is shown with no form (`Decision`
  * already did this; `ManagersWords` and the person's own view now check `r.decision` too).
  *
@@ -95,7 +96,7 @@ export function ReviewPage() {
       {data?.asPictured && <TheReviewAsPictured p={data.asPictured} />}
       {data && (data.asPictured
         /* Open while the review is in progress (fix plan, pattern 3; quarter test, Kevin): the own-view box and Update from the record are in it, and were hidden behind a closed fold. */
-        ? <FoldedLine name="The record in full, what Groundwork noticed, and the decision" defaultOpen={!(data as any).decision}>{<TheReview r={data} myUserId={user?.id ?? null} />}</FoldedLine>
+        ? <FoldedLine name="The record in full, what Groundwork noticed, and the decision" defaultOpen={!(data as any).decision || !!(data as any).mayAddTheirView}>{<TheReview r={data} myUserId={user?.id ?? null} />}</FoldedLine>
         : <TheReview r={data} myUserId={user?.id ?? null} />)}
     </Page>
   )
@@ -104,6 +105,7 @@ export function ReviewPage() {
 function TheReview({ r, myUserId }: { r: AReview; myUserId: string | null }) {
   const person = r.reader === 'person'
   const writer = r.reader === 'writer'
+  const canWriteTheirView = person && (!r.decision || !!r.mayAddTheirView)
   const manager = r.writtenWithFirstName
   /* A decision somebody else made, for a reader who is not the person: after an appeal changed it, it is the admin's, not the reviewer's. */
   const someoneElseDecided = !person && !!r.decision && r.decidedByYou === false
@@ -150,15 +152,21 @@ function TheReview({ r, myUserId }: { r: AReview; myUserId: string | null }) {
 
         <ManagersWords r={r} myUserId={myUserId} />
 
-        <Words
-          heading={person ? 'Your own view' : `${r.firstName}’s own view`}
-          text={r.theirView}
-          empty={person ? 'You have not written your view yet.' : `${r.firstName}’s own view is not in yet.`}
-          editable={person && !r.decision}
-          save={(text) => reviewsApi.view(r.id, text)}
-          reviewId={r.id}
-          drafts={person && (r as any).asPictured ? () => reviewsApi.selfReviewDraft(r.id) : undefined}
-        />
+        {/* The review as pictured, above, already gives the person's view: it is here again only while there is a box to write it in. */}
+        {(!r.asPictured || canWriteTheirView) && (
+          <Words
+            heading={person ? 'Your own view' : `${r.firstName}’s own view`}
+            text={r.theirView}
+            empty={person ? 'You have not written your view yet.' : r.decision ? `${r.firstName}’s own view was not added before the decision.` : `${r.firstName}’s own view is not in yet.`}
+            editable={canWriteTheirView}
+            note={person && r.decision && r.mayAddTheirView
+              ? 'The decision was made before your view was in. You can still add it here, once.'
+              : r.theirViewCameLater ? `Added on ${whenItWas(new Date(`${r.theirViewCameLater}T00:00:00.000Z`), 'dayAndMonthLong', 'UTC')}, after the decision.` : undefined}
+            save={(text) => reviewsApi.view(r.id, text)}
+            reviewId={r.id}
+            drafts={person && (r as any).asPictured ? () => reviewsApi.selfReviewDraft(r.id) : undefined}
+          />
+        )}
       </div>
 
       {person && r.whereYouDiffer && <WhereYouDiffer d={r.whereYouDiffer} />}
@@ -254,13 +262,16 @@ function WhereYouDiffer({ d }: { d: NonNullable<ReviewForThePerson['whereYouDiff
   )
 }
 
-function Words({ heading, text, empty, editable, save, reviewId, drafts }: {
+function Words({ heading, text, empty, editable, save, reviewId, drafts, note }: {
   heading: string; text: string | null; empty: string; editable: boolean; save: (t: string) => Promise<AReview>; reviewId: string
   /** Release 7: the person's own view, drafted from their running record. */
   drafts?: () => Promise<string>
+  /** Said above it: a view that came, or may still come, after the decision. */
+  note?: string
 }) {
   return (
     <Section heading={heading}>
+      {note && <p className="gwui-panel-text-muted">{note}</p>}
       {editable
         ? <WriteWordsForm label={heading} text={text} save={save} reviewId={reviewId} drafts={drafts} />
         : text ? <p className="gwui-quoted-text">“{text}”</p> : <p className="gwui-panel-text-muted">{empty}</p>}

@@ -647,6 +647,8 @@ export class AForwardFromATeamMemberService {
     }
     const asked = await this.askAbout(org, who, userId, words, to, thread, r, await this.theCheckInTheReplyIsAbout(org.id, userId, subject, thread));
     if (asked?.notReached) return 'ask';
+    /* A correction of what their open check-in just said back, which nothing on the record holds yet: it goes into that check-in, as on WhatsApp. */
+    if (asked?.forTheCheckIn) return null;
     /* What the reading sent to Ask is Ask's, answered or not: an answer that failed is said plainly, and the words never fall into a check-in or
        out to the admins instead (20-day run, retest 1, D-19-R1-02: Zuri's "What can you do for me?" got no reply at all). */
     await reply(greeted(aFirstName(who.firstName), asAnEmail(asked ?? { blocks: [] }) || ASK_COULD_NOT_ANSWER));

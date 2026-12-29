@@ -49,6 +49,16 @@ export const A_QUESTION_LEFT_WITHOUT_A_REPLY = (door: string) => `left_without_a
  */
 const anUpdateSaidInAsk = (message: string, reading: TheReading | null): Reply =>
   askedOnWhatsApp() && reading && itIsForACheckIn(reading) ? { ...rules('an_update'), forTheCheckIn: message } : rules('an_update', text(AN_UPDATE_SAID_IN_ASK));
+/**
+ * A CORRECTION OF WHAT THEIR OPEN CHECK-IN JUST SAID BACK GOES INTO THAT CHECK-IN (the Busara run, B3.3). Amani's voice note was read back with
+ * "Bale", they were asked "Is that right?", and "It is Mbale, not Bale" was answered "I have not changed anything because I do not see Bale".
+ * What is said in a check-in is on the record only once it closes, so the check of a correction holds none of it. Where their words answer a
+ * check-in that is open, and the check finds nothing on the record they are about, they are handed back to the door, which puts them there.
+ * A correction of something the record holds is still the check's, and never goes into a check-in.
+ */
+const itIsAboutWhatTheirCheckInJustHeard = (checked: { verdict: string; lines: unknown[]; written: unknown[] }, reading: TheReading | null): boolean =>
+  theChannel() !== 'web' && reading?.is === 'answer' && !!reading.checkInId && !checked.written.length
+  && (checked.verdict === 'unclear' || (checked.verdict === 'needs_proof' && !checked.lines.length));
 import { keptWithTheSetUp, whatTheyAreToldOfNewsWithNoCheckInRunning } from './news-with-no-check-in-running';
 import { saidWithNoCheckInRunning } from './said-with-no-check-in-running';
 import { clearTheWaitsTheRecordEnds } from '../conversation/a-wait-is-over-from-what-it-means';
@@ -1285,6 +1295,7 @@ export class AssistantService {
       if (corrected) return corrected;
       if (takenBack) return rules('log_hours', text(takenBack));
       const checked = await this.aCorrectionChecked(organizationId, userId, message);
+      if (checked && itIsAboutWhatTheirCheckInJustHeard(checked, reading) && (await this.itIsTheirsAndUnderWay(userId, (reading as any).checkInId))) return { ...rules('a_correction'), forTheCheckIn: message };
       /* The reply is written from what was written, and says nothing changed where nothing was (the-reply-to-a-correction.ts). */
       if (checked) return rules('a_correction', text(checked.reply));
       /* Not checked is our failure, never "tell me what is true now" to somebody who has just said it (R14-12): it is kept and answered later. */
@@ -10355,6 +10366,11 @@ export class AssistantService {
   private async firstNameOf(organizationId: string, externalId: string): Promise<string> {
     const p: any = await this.prisma.person.findFirst({ where: { organizationId, externalId }, select: { displayName: true, givenName: true } });
     return ((p?.givenName ?? p?.displayName ?? 'them') as string).trim().split(/\s+/)[0];
+  }
+
+  /** Whether a check-in is this person's own and has been started and not finished, so the door can put their words in it. */
+  private async itIsTheirsAndUnderWay(userId: string, checkInId: string): Promise<boolean> {
+    return !!(await Promise.resolve(this.prisma.checkIn.findFirst({ where: { id: checkInId, status: 'IN_PROGRESS', participant: { userId } }, select: { id: true } })).catch(() => null));
   }
 
   /**

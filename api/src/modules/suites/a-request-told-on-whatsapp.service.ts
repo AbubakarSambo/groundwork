@@ -16,7 +16,8 @@ import { SUITE_OF_A_REQUEST, recordIt } from './a-request-is-recorded';
 import { aReasonSaid, inQuotes } from './a-question-about-a-request';
 import { ApprovalsQueueService } from './the-approvals-queue.service';
 import { itIsQuietNow, theSummaryByEmail, theSummaryOnWhatsApp, theSummaryParagraph } from './the-approvals-summary';
-import { NOT_TODAY, THEY_SAID_NOT_NOW } from '../whatsapp/a-message-outside-the-window';
+import { NOT_TODAY, TEMPLATES, THEY_SAID_NOT_NOW } from '../whatsapp/a-message-outside-the-window';
+import { FIRST_CONTACT } from '../whatsapp/the-first-message-to-a-number';
 import { theirApprovedLeave, fallsInLeave } from './who-is-away';
 import { inThisRunsOrganisation } from '../../common/at-each-organisations-own-hour';
 
@@ -77,9 +78,9 @@ export class ARequestToldOnWhatsApp {
          */
         if (itIsQuietNow(theQuietHoursNow(), to.timezone ?? (await theOrganisationsZone(this.prisma as any, organizationId).catch(() => null)))) continue;
         const said = aRequestIsWaiting(to.firstName, request.firstName, request.what);
-        /* What the approver must read before a yes goes in the message itself; outside the 24 hours the template's own words go (D-13-R4-01). */
+        /* What the approver must read before a yes goes in the message itself, inside the 24 hours and outside them (D-13-R4-01; THE_NEWER_TEMPLATE_FIRST). */
         const text = request.beforeTheYes ? said.text.replace(' Reply here', ` ${request.beforeTheYes} Reply here`) : said.text;
-        const sent = to.phone ? await this.whatsapp.sendFor(organizationId, to.phone, text, { kind: said.kind, params: said.params }) : null;
+        const sent = to.phone ? await this.whatsapp.sendFor(organizationId, to.phone, text, { kind: said.kind, params: said.params, ...(request.beforeTheYes ? { paramsFor: { [TEMPLATES[FIRST_CONTACT].name]: [text] } } : {}) }) : null;
         /* One record of who did what (decision 85, build step 5): told, only when it went. */
         if (sent?.sent) await recordIt(this.prisma, { organizationId, suite: SUITE_OF_A_REQUEST[request.kind], ref: request.ref, kind: 'told', toUserId: userId, basis: { message: said.kind } });
         /*

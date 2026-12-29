@@ -1,6 +1,6 @@
 import { WhatsAppService } from './whatsapp.service';
 import { aRequestIsWaiting, aRequestWasDecided } from './what-goes-to-a-phone';
-import { TEMPLATES, fill, OUTSIDE_THE_WINDOW, NOT_TODAY } from './a-message-outside-the-window';
+import { TEMPLATES, fill, theTemplateToUse, OUTSIDE_THE_WINDOW, NOT_TODAY } from './a-message-outside-the-window';
 import { anInboundHarness } from './a-whatsapp-inbound-harness';
 import { ARequestToldOnWhatsApp } from '../suites/a-request-told-on-whatsapp.service';
 import { LeaveBoardService } from '../suites/the-leave-board.service';
@@ -86,6 +86,16 @@ describe('who is told', () => {
     const { told, sent } = aTeller();
     await told.waiting('org-1', await told.approversOf('org-1', { kind: 'manager', userId: 'u-wairimu' }, 'u-amina'), AMINA_LEAVE);
     expect(sent).toEqual([{ org: 'org-1', to: '+254711000111', text: aRequestIsWaiting('Wairimu', 'Amina', AMINA_LEAVE.what).text, context: { kind: 'request-waiting', params: ['Wairimu', 'Amina', 'leave from Monday 5 October to Friday 9 October'] } }]);
+  });
+  /* The Busara run, B5.5: outside the 24 hours the template's own words went, and Rafiki was not told the spending was ahead of the work. */
+  it('what must be read before a yes reaches them outside the 24 hours too', async () => {
+    const { told, sent } = aTeller();
+    const AHEAD = 'The spending is ahead of the work, because the milestones done and the one being worked on bring in USD 81,000.';
+    await told.waiting('org-1', ['u-wairimu'], aSpendRequest('s-1', 'u-amina', 'Amina', 60000, 'USD', 'the Mavuno enumerators', AHEAD));
+    const chosen = theTemplateToUse('request-waiting', ['groundwork_request_waiting', 'groundwork_first_contact'], { ...sent[0].context, organisation: 'Busara' })!;
+    expect(fill(chosen.template.body, chosen.params ?? sent[0].context.params)).toBe(`This is Ask Busara. Hi Wairimu, Amina has asked for USD 60,000 for the Mavuno enumerators, and it is waiting for you. ${AHEAD} Reply here to approve or decline it, or open Groundwork to read it first. Not you? Reply STOP.`);
+    await told.waiting('org-1', ['u-wairimu'], AMINA_LEAVE);
+    expect(theTemplateToUse('request-waiting', ['groundwork_request_waiting', 'groundwork_first_contact'], { ...sent[1].context, organisation: 'Busara' })!.template.name).toBe('groundwork_request_waiting');
   });
   it('every admin when an admin approves, and never the person who asked', async () => {
     const { told, sent } = aTeller({ admins: ['u-admin', 'u-amina'] });

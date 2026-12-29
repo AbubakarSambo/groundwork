@@ -566,10 +566,10 @@ export async function theFillerFor(prisma: any, groundId: string, now: Date = ne
   return (await theAccountAndItsFiller(prisma, groundId, now)).fill;
 }
 
-/** The same, with the account it fills from, for a reader that also reads the account itself (a numbered thing's stage history). */
-export async function theAccountAndItsFiller(prisma: any, groundId: string, now: Date = new Date(), asOf: Date | null = null): Promise<{ account: TheAccount; fill: (reader: AnAccountsReader, stored: ASentenceKept | null | undefined) => string; stillOpen: (reader: AnAccountsReader) => string[] }> {
+/** The same, with the account it fills from, for a reader that also reads the account itself (a numbered thing's stage history); `read` is that account, where the reader has it already. */
+export async function theAccountAndItsFiller(prisma: any, groundId: string, now: Date = new Date(), asOf: Date | null = null, read: TheAccount | null = null): Promise<{ account: TheAccount; fill: (reader: AnAccountsReader, stored: ASentenceKept | null | undefined) => string; stillOpen: (reader: AnAccountsReader) => string[] }> {
   const [account, ground, parties] = await Promise.all([
-    theAccountOf(prisma, groundId, now, asOf ? { asOf } : {}),
+    read ?? theAccountOf(prisma, groundId, now, asOf ? { asOf } : {}),
     Promise.resolve(prisma?.ground?.findUnique?.({ where: { id: groundId }, select: { peersVisibleToEachOther: true } })).catch(() => null),
     Promise.resolve(prisma?.groundParticipant?.findMany?.({ where: { groundId }, ...everybodyTheLettersBelongTo() })).catch(() => []),
   ]);
