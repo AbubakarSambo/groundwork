@@ -18,12 +18,13 @@ import { whatWasPassedOnInTheCheckIn } from '../conversation/what-was-sent-throu
 import { clearTheWaitsTheRecordEnds, theDaysTheWaitsBeganPutRight } from '../conversation/a-wait-is-over-from-what-it-means';
 import { currencyIn, anAmountAsDocumentsWriteIt, type AMoney } from '../principal-work/the-money';
 import { theyMayReadThisRecord, theyMayReadThisName, theCheckInsWallFor, whoseRecordItIs } from './who-may-read-a-record';
-import { THE_LEAD } from '../conversation/who-may-read-a-line';
+import { THE_LEAD, SAID_AND_NOT_READ_YET } from '../conversation/who-may-read-a-line';
 import { cleanText } from '../reports/what-the-record-actually-holds';
 import { theStagesKept } from './a-deals-stages-are-kept';
+import { THE_FINISHED_STAGES } from './release-5-projects';
 import { whenTheTeamsNextCheckInOpens } from '../grounds/when-the-teams-next-check-in-opens';
 import { whereEachThingStandsNow, whereEachTargetStandsSaid, whatEachPromiseCameToSaid } from './where-each-thing-stands-now';
-import { theAccountOf, type TheAccount } from '../account/the-account';
+import { theAccountOf, type AnItemsAccount, type TheAccount } from '../account/the-account';
 import { theAccountForThisReader, type AnAccountsReader } from '../account/the-account-for-this-reader';
 import { SENTENCES_SCHEMA, SAY_EACH_FACT_AS_THE_RECORD_DOES, theSentencesGiven, isASaid, theCheckLogged, theAccountAndItsFiller, theAccountAsAWriterReadsIt, theFactsFilledIn, type ASentenceKept, type APart, type ASaid, type WhoIsWho } from '../account/the-facts-said';
 import { keepOnTheItem } from './one-thing-kept-on-an-item';
@@ -146,6 +147,8 @@ export interface ARiskKept {
    */
   alsoOn: string[];
   writtenOn: string;
+  /** When it was last read against the record and came out the same, where something newer had come in since it was written. Absent, that is `writtenOn`. */
+  readOn?: string | null;
   writtenWith: string;
 }
 
@@ -345,11 +348,35 @@ function aCostKept(c: any): (AMoney & { per: ACostPer }) | null {
  * served only where everything it is about ended before it was read. The follower writes it again, as the item's fingerprint moved.
  */
 const CLOSED = /^(?:done|won|lost|dropped|closed|paid|cancelled|canceled)$/i;
-function readSinceWhatItIsAboutEnded(i: { stage?: unknown; fields?: unknown }, r: ARiskKept, waitEnded: ReadonlyMap<string, Date | null>): boolean {
+type AsRead = Pick<ARiskKept, 'writtenOn' | 'readOn' | 'aboutWaits'>;
+const readAt = (r: AsRead): number => new Date(r.readOn || r.writtenOn || NaN).getTime();
+/*
+ * NOR ONE THAT AN ANSWER OR A PROOF HAS OVERTAKEN (the Busara recording, 27 December 2026, B4.1 and B4.5). Rafiki wrote "The design report is
+ * done. They accepted it on Friday", and a minute later the same-day message told Rafiki it "was due on Friday 5 November, with nothing filed
+ * that shows it yet", from the risk written that morning; the invoices board said MDT-001 was paid with proof, and beside it that it was "still
+ * invoiced with nothing filed". The account holds each of these the moment it comes in (words no read holds yet among them), and the risk
+ * is only as new as its last read. So a risk last read before one of them waits for its next read, which each of them brings: words about
+ * the item that no read holds yet, a line that says what happened on it, a file that proves it, or a finished stage. A problem raised or a
+ * promise made about it takes nothing away, so the risk stands beside it; and one said to be done with nothing filed is served again, as
+ * said without proof, once it is read.
+ */
+function anAnswerOvertookIt(item: AnItemsAccount | undefined, r: AsRead): boolean {
+  if (!item) return false;
+  const since = (on: Date | string | null | undefined) => !!on && new Date(on).getTime() > readAt(r);
+  const last = item.stood[item.stood.length - 1];
+  return [...item.saidSince, ...(item.cameFrom ? [item.cameFrom] : [])].some((l) => (l.type === SAID_AND_NOT_READ_YET || l.type === 'PROGRESS') && since(l.createdAt))
+    || item.files.some((f) => f.isProof && since(f.on))
+    || (!!last && THE_FINISHED_STAGES.has(last.stage) && last.stage === item.stage && since(last.on));
+}
+/** Whether what a risk says still stands on the record as it is now: the one question asked before any reader is served it. */
+const itStillStands = (i: { id?: unknown; stage?: unknown; fields?: unknown }, r: AsRead, account: TheAccount | null, asOf: Date | null = null): boolean =>
+  readSinceWhatItIsAboutEnded(i, r, account) && (!!asOf || !anAnswerOvertookIt(account?.items.find((x) => x.id === String(i.id)), r));
+function readSinceWhatItIsAboutEnded(i: { stage?: unknown; fields?: unknown }, r: AsRead, account: TheAccount | null): boolean {
   const stage = String(i.stage ?? '').trim();
   const closedOn = CLOSED.test(stage) ? theStagesKept(i.fields).filter((s) => s.stage.trim().toLowerCase() === stage.toLowerCase()).pop()?.on ?? null : undefined;
-  const ended = [...(closedOn === undefined ? [] : [closedOn]), ...r.aboutWaits.filter((w) => waitEnded.has(w)).map((w) => waitEnded.get(w) ?? null)];
-  return ended.every((on) => !!on && !!r.writtenOn && new Date(r.writtenOn).getTime() >= new Date(on).getTime());
+  const waits = (account?.waits ?? []).filter((w) => r.aboutWaits.includes(w.id) && w.ended?.on);
+  const ended = [...(closedOn === undefined ? [] : [closedOn]), ...waits.map((w) => w.ended!.on!)];
+  return ended.every((on) => !!on && readAt(r) >= new Date(on).getTime());
 }
 /* A risk's key is its item: one item has one risk (alsoOn), and a moved latest useful day alone is not new news (DIL recording, the same
    three things on Friday, Saturday and Monday). The key held the day, the day moved as the writer read again, and the lead was told again.
@@ -387,7 +414,7 @@ export function theRiskKeptOn(fields: unknown): ARiskKept | null {
     aboutDifferences: Array.isArray(r.aboutDifferences) ? r.aboutDifferences.filter((w: unknown): w is string => typeof w === 'string' && !!w) : [],
     aboutWaits: Array.isArray(r.aboutWaits) ? r.aboutWaits.filter((w: unknown): w is string => typeof w === 'string' && !!w) : [],
     alsoOn: Array.isArray(r.alsoOn) ? r.alsoOn.filter((w: unknown): w is string => typeof w === 'string' && !!w) : [],
-    writtenOn: String(r.writtenOn ?? ''), writtenWith: String(r.writtenWith ?? RISK_WRITER_VERSION),
+    writtenOn: String(r.writtenOn ?? ''), ...(typeof r.readOn === 'string' && r.readOn ? { readOn: r.readOn } : {}), writtenWith: String(r.writtenWith ?? RISK_WRITER_VERSION),
   };
 }
 
@@ -520,23 +547,24 @@ export interface ARiskOnRecord {
   risk: ARiskKept;
 }
 
-/** Every risk kept on a check-in's items, the earliest latest useful day first. Read only by a reader who may already read the check-in. */
-export async function theRisksOn(db: any, groundId: string): Promise<ARiskOnRecord[]> {
+/** Every risk kept on a check-in's items that still stands, the earliest latest useful day first. Read only by a reader who may already read the check-in. */
+export const theRisksOn = async (db: any, groundId: string, now: Date = new Date()): Promise<ARiskOnRecord[]> => (await theRisksThatStand(db, groundId, now, null)).risks;
+
+/** The same, with the account they were read against, built once and only where a risk is kept. `asOf`: as an earlier session closed, which a later answer does not change. */
+async function theRisksThatStand(db: any, groundId: string, now: Date, asOf: Date | null): Promise<{ risks: ARiskOnRecord[]; account: TheAccount | null }> {
   const items: any[] = ((await Promise.resolve(db?.workItem?.findMany?.({ where: { groundId }, select: { id: true, name: true, stage: true, ownerParticipantId: true, sourceEntryId: true, fields: true } })).catch(() => [])) ?? []) as any[];
   const sourceIds = items.map((i) => i.sourceEntryId).filter(Boolean);
   /* A line since disputed is not a record of anybody's: the board leaves its item out, and so does this read. */
   const lines: any[] = sourceIds.length ? (((await Promise.resolve(db?.recordEntry?.findMany?.({ where: { id: { in: sourceIds } }, select: { id: true, participantId: true, disputedAt: true } })).catch(() => [])) ?? []) as any[]) : [];
   const lineOf = new Map(lines.map((l) => [String(l.id), l]));
-  /* When each wait a risk is about ended, by the one wait rule; a wait still open is not in it. */
-  const aboutWaits = [...new Set(items.flatMap((i) => theRiskKeptOn(i.fields)?.aboutWaits ?? []))];
-  const waits = aboutWaits.length ? ((await theAccountOf(db, groundId).catch(() => null))?.waits ?? []) : [];
-  const waitEnded = new Map(waits.filter((w) => aboutWaits.includes(w.id) && w.ended?.on).map((w) => [String(w.id), new Date(w.ended!.on!)] as const));
-  return items
+  const account = items.some((i) => theRiskKeptOn(i.fields)) ? await theAccountOf(db, groundId, now).catch(() => null) : null;
+  const risks = items
     .filter((i) => !i.sourceEntryId || !lineOf.has(String(i.sourceEntryId)) || !lineOf.get(String(i.sourceEntryId)).disputedAt)
     .map((i) => ({ i, itemId: String(i.id), itemName: String(i.name ?? ''), ownerParticipantId: i.ownerParticipantId ?? null, saidByParticipantId: (i.sourceEntryId ? lineOf.get(String(i.sourceEntryId))?.participantId : null) ?? null, risk: theRiskKeptOn(i.fields) }))
-    .filter((x) => !!x.risk && readSinceWhatItIsAboutEnded(x.i, x.risk, waitEnded))
+    .filter((x) => !!x.risk && itStillStands(x.i, x.risk, account, asOf))
     .map(({ i: _i, ...x }) => x as ARiskOnRecord)
     .sort((a, b) => a.risk.actBy.localeCompare(b.risk.actBy) || a.itemName.localeCompare(b.itemName));
+  return { risks, account };
 }
 
 export interface ARiskForAReader extends ARiskOnRecord {
@@ -565,7 +593,8 @@ export async function theRisksAsThisReaderReadsThem(db: any, groundId: string, r
   })).catch(() => null);
   const wall = theCheckInsWallFor(ground, { participantId: reader.participantId, isLead: reader.runsIt });
   /* Only one risk is kept on an item, the latest written. A risk written after the cut is the record as it stood later, so it is not read for then. */
-  const rows = theRisksThisReaderMayRead((await theRisksOn(db, groundId)).filter((r) => !asOf || new Date(r.risk.writtenOn).getTime() <= asOf.getTime()), reader, wall);
+  const stand = await theRisksThatStand(db, groundId, now, asOf);
+  const rows = theRisksThisReaderMayRead(stand.risks.filter((r) => !asOf || new Date(r.risk.writtenOn).getTime() <= asOf.getTime()), reader, wall);
   if (!rows.length) return [];
   const people = ((ground?.participants ?? []) as any[]);
   const leadsRow = people.find((p) => p.userId && p.userId === ground?.initiatorId);
@@ -576,7 +605,7 @@ export async function theRisksAsThisReaderReadsThem(db: any, groundId: string, r
   /* A colleague is named only where this reader may read their name: never where people in the check-in do not see each other. */
   const nameOf = (pid: string) => (theyMayReadThisName({ participantId: reader.participantId, isLead: reader.runsIt }, pid, wall) ? firstName(people.find((p) => p.id === pid)) : null);
   /* Each fact a risk points at is filled in from the account as this reader's cut holds it, when it is read (the one wrapper). */
-  const { account, fill: filler } = await theAccountAndItsFiller(db, groundId, now, asOf);
+  const { account, fill: filler } = await theAccountAndItsFiller(db, groundId, now, asOf, asOf ? null : stand.account);
   const fill = (s: ASentenceKept) => filler(reader as AnAccountsReader, s) ?? '';
   /* A risk whose own words this reader's cut leaves out is not read at all: its day and who acts never stand alone over the next one (recording 13, F4.E1). */
   /*
@@ -968,6 +997,12 @@ export async function writeTheRisks(doors: TheRiskWritersDoors, groundId: string
     for (const i of all) {
       const before = theRiskKeptOn(i.fields);
       const risk = held.get(String(i.id)) ?? null;
+      /* Something had come in since it was last read, and this read has weighed it: kept as read now, and written on its first day where it says the same. */
+      if (before && !itStillStands(i, before, reading.account)) {
+        const same = !!risk && before.key === risk.key && JSON.stringify(before.says) === JSON.stringify(risk.says);
+        await keepOnTheItem(db, i.id, RISK_KEPT, risk && { ...risk, ...(same ? { writtenOn: before.writtenOn, readOn: now.toISOString() } : {}) }, i.fields);
+        continue;
+      }
       if (!before && !risk) continue;
       if (before && risk && before.key === risk.key && before.actBy === risk.actBy && JSON.stringify(before.says) === JSON.stringify(risk.says) && JSON.stringify(before.cost) === JSON.stringify(risk.cost) && JSON.stringify(before.restsOn) === JSON.stringify(risk.restsOn) && before.actsParticipantId === risk.actsParticipantId && before.cameFrom === risk.cameFrom && JSON.stringify(before.aboutDifferences) === JSON.stringify(risk.aboutDifferences) && JSON.stringify(before.aboutWaits) === JSON.stringify(risk.aboutWaits) && JSON.stringify(before.alsoOn) === JSON.stringify(risk.alsoOn)) continue;
       await keepOnTheItem(db, i.id, RISK_KEPT, risk, i.fields);

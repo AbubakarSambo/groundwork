@@ -37,6 +37,9 @@ export function theReviewAsPictured(input: {
    */
   decided?: { byFirst: string | null; on: string; appealed: boolean } | null
   theirView: string | null
+  /** The day a view given after the decision was added; and whether the person may still add one. */
+  theirViewCameLater?: string | null
+  mayAddTheirView?: boolean
   goalVersions: AGoalVersionRead[]
   directionChanges: ADirectionChange[]
   personParticipantIds: string[]
@@ -137,8 +140,8 @@ export function theReviewAsPictured(input: {
     blockedOrDropped,
     ownViewHeading: isThePerson ? 'Your own view' : `${personFirst}’s own view`,
     /* Said from the review's state: once it is decided, a view not added is not still to come (D-16-04). A person's gender is never known, so never "their view". */
-    ownView: input.theirView?.trim() ? `“${clean(input.theirView.trim())}.”`
-      : input.decided ? (isThePerson ? 'You did not add your own view before the decision.' : `${personFirst}’s own view was not added before the decision.`)
+    ownView: input.theirView?.trim() ? `“${clean(input.theirView.trim())}.”${input.theirViewCameLater ? ` This was added on ${dayAndMonth(input.theirViewCameLater)}, after the decision.` : ''}`
+      : input.decided ? (isThePerson ? `You did not add your own view before the decision.${input.mayAddTheirView ? ' You can still add it.' : ''}` : `${personFirst}’s own view was not added before the decision.`)
         : isThePerson ? 'You have not added your own view yet.' : `${personFirst}’s own view is not in yet.`,
     ...theStageSaid(input),
   };

@@ -1,6 +1,6 @@
 import { WHAT_SAYS_THEY_ARE_STILL_HERE, theyHaveLeft } from '../users/still-in-this-organisation';
 import { thePlannedSessionsOf } from '../grounds/this-sessions-count';
-import { theSummaryCarriedTheOpening, theirOpeningThisMorning } from '../grounds/one-conversation-a-week';
+import { theSessionThatOpensThisMorningIsMade, theSummaryCarriedTheOpening, theirOpeningThisMorning } from '../grounds/one-conversation-a-week';
 import { aTeamMembersOpeningFor } from '../conversation/the-one-thing-today';
 import { withoutTheOpeningLine } from '../conversation/the-opening-line';
 import { theInvoicesLateToRaiseFor } from '../board/raising-invoices-on-time';
@@ -807,6 +807,8 @@ export interface TheNudgeDoors {
   frontendUrl: string;
   /** Prepares the question of a check-in of the lead's own that opens this morning, so the summary can ask it (grounds/one-conversation-a-week.ts). */
   prepareTheOpening?: (checkInId: string) => Promise<unknown>;
+  /** Makes the session after this one on the check-in's own schedule, where it is not there yet (conversation.service, ensureNextSession). */
+  makeTheNextSession?: (groundId: string, participantId: string, sessionNumber: number) => Promise<unknown>;
   /* The lead's own board, as she opens it, for what her summary says (the-summary-reads-the-board.ts). Without it, the summary reads the record alone, as before. */
   board?: { get(groundId: string, requestingUserId: string): Promise<any> };
 }
@@ -817,7 +819,8 @@ export interface TheNudgeDoors {
  * opening is never a reason for a summary; with no summary it goes on its own as before. Null when none opens this morning.
  */
 async function herOwnOpening(deps: TheNudgeDoors, lead: { userId: string; organizationId: string }, now: Date): Promise<{ checkInId: string; keptInTheApp: boolean; onThePhone: string; byEmail: string } | null> {
-  const opens = await theirOpeningThisMorning(deps.prisma, lead, now).catch(() => null);
+  const aboutToClose = deps.makeTheNextSession ? await theSessionThatOpensThisMorningIsMade(deps.prisma, deps.makeTheNextSession, lead, now).catch(() => [] as string[]) : [];
+  const opens = await theirOpeningThisMorning(deps.prisma, lead, now, aboutToClose).catch(() => null);
   if (!opens) return null;
   await Promise.resolve(deps.prepareTheOpening?.(opens.checkInId)).catch(() => null);
   const opening = await aTeamMembersOpeningFor(deps.prisma, { ...opens, now }).catch(() => null);

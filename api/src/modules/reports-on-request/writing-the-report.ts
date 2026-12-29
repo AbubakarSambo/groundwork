@@ -229,7 +229,9 @@ export function aWrittenReportFromTheReadings(raw: any, index: AnIndexedSource[]
     id: str(r?.id) || `A${i + 1}`, action: str(r?.action), area: str(r?.area), owner: str(r?.owner) || 'Not named in the documents', due: str(r?.due),
     priority: str(r?.priority), amount: str(r?.amount), evidence: str(r?.evidence), sources: named(r),
   })).filter((r) => r.action);
-  const gaps: AGapWritten[] = list(raw.gaps).map((g) => ({ gap: str(g?.gap), limits: str(g?.limits), recordsNeeded: str(g?.recordsNeeded), who: str(g?.who), beforeFinal: g?.beforeFinal !== false, sources: named(g) })).filter((g) => g.gap);
+  /* Who holds a record may be a team and not a name ("the finance team"), and in every file it starts its sentence or its cell. */
+  const starting = (who: string) => who.charAt(0).toUpperCase() + who.slice(1);
+  const gaps: AGapWritten[] = list(raw.gaps).map((g) => ({ gap: str(g?.gap), limits: str(g?.limits), recordsNeeded: str(g?.recordsNeeded), who: starting(str(g?.who)), beforeFinal: g?.beforeFinal !== false, sources: named(g) })).filter((g) => g.gap);
   const decisions: ADecision[] = list(raw.decisions).map((d) => ({ text: str(d?.text), when: str(d?.when), sources: named(d) })).filter((d) => d.text);
   const out: TheWrittenReport = {
     title: str(raw.title) || 'Your report', summary: lines(raw.summary), knowFirst: lines(raw.knowFirst), patterns: lines(raw.patterns),

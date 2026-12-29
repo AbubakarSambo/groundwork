@@ -198,6 +198,8 @@ export const WHAT_EACH_MAIL_IS: Record<string, WhatKindOfMail> = {
   /* The moment everybody has answered, which is the whole promise of that card. */
   sendTeamUpdateAllIn: 'asked for',
   sendGroundApproved: 'asked for',
+  /* The month's cashflow report, set up for whoever holds the duty and asked for by nobody (reports-on-request/the-cashflow-each-month.ts). */
+  sendTheCashflowReport: 'we decided to send it',
   /* "Rafiki confirmed Savings groups", to whoever set it up. It asks nothing, so the one-a-day rule keeps it on the page. */
   sendTheLeadConfirmedIt: 'we decided to send it',
   /* The decision on a request the person made themselves (decision 106 item 7). */

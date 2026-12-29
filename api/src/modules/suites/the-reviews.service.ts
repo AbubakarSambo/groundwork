@@ -192,6 +192,8 @@ export interface ForTheWriter {
   /** Who wrote those words, by sign-in, so the screen can tell the reader's own from somebody else's even where two people share a first name (request 162, item 6). Null until they are written. */
   managersWordsById: string | null;
   theirView: string | null;
+  /** The day a view given after the decision was added, or null. */
+  theirViewCameLater: string | null;
   decision: { says: string; reasons: string } | null;
   /**
    * Who made the decision as it stands now, so the screen says "Your decision" only to that person. Once an appeal has
@@ -238,6 +240,10 @@ export interface ForThePerson {
   /** What Groundwork understands from the record about their work, every line, to correct. Null for a review started before it existed. */
   record: TheRecordServed | null;
   theirView: string | null;
+  /** After the decision, whether they may still add the view they had not given (theyMayStillAddTheirView). */
+  mayAddTheirView: boolean;
+  /** The day a view given after the decision was added, or null. */
+  theirViewCameLater: string | null;
   /**
    * What the person who writes the review has written, word for word, once they have written it (decision 93, row 15;
    * the prototype's "What Wairimu writes"). Null until then. The heading beside it is `managersWordsHeading`.
@@ -285,6 +291,19 @@ const DAY = 86_400_000;
  */
 export function theOneWhoWrote(r: { startedById?: string | null; decidedById?: string | null; decidedAt?: Date | null }): string | null {
   return (r.decidedAt && r.decidedById) || r.startedById || null;
+}
+
+/**
+ * A DECISION NEVER CLOSES THE REVIEW TO THE PERSON IT IS ABOUT (the Busara run, B6.3). Amani was decided about before giving a view, and could never
+ * add one. Somebody whose view is not in may add it after the decision, once. A view the decision was made with is never changed, and nothing is
+ * added once it is appealed, because the admin reads it as it was.
+ */
+export function theyMayStillAddTheirView(r: { decidedAt?: Date | string | null; theirView?: string | null; appeal?: string | null }): boolean {
+  return !!r.decidedAt && !r.theirView?.trim() && !wasAppealed(r as any);
+}
+/** The day a view given after the decision was added, or null: whoever reads it knows the decision was made without it. */
+export function theirViewCameLater(r: { decidedAt?: Date | string | null; theirView?: string | null; theirViewAt?: Date | string | null }): string | null {
+  return r.theirView?.trim() && r.decidedAt && r.theirViewAt && new Date(r.theirViewAt) > new Date(r.decidedAt) ? new Date(r.theirViewAt).toISOString().slice(0, 10) : null;
 }
 
 /**
@@ -542,7 +561,7 @@ export class ReviewsService {
         reader: 'person', id: row.id, firstName: this.firstOf(person), writtenWithFirstName: await this.whoHasDecidedItNow(row as any, writerFirst, directory),
         dueOn, noticed: this.noticedOf(row.noticed, true),
         record: await this.theRecordServed(row, person, reader.userId, writerId, writerFirst),
-        theirView: row.theirView ?? null,
+        theirView: row.theirView ?? null, mayAddTheirView: theyMayStillAddTheirView(row as any), theirViewCameLater: theirViewCameLater(row as any),
         managersWords: row.managersWords?.trim() ? row.managersWords : null,
         managersWordsById: wordsById,
         writerFirstName: writerFirst,
@@ -585,7 +604,7 @@ export class ReviewsService {
       writtenWith: await this.fullNameOf(writerId, directory), writtenWithFirstName: writerFirst,
       dueOn, noticed: this.noticedOf(row.noticed, writes),
       record,
-      managersWords: row.managersWords ?? null, managersWordsById: wordsById, theirView: row.theirView ?? null, decision,
+      managersWords: row.managersWords ?? null, managersWordsById: wordsById, theirView: row.theirView ?? null, theirViewCameLater: theirViewCameLater(row as any), decision,
       decidedByYou: decision ? decidedNowId === reader.userId : null,
       decidedByFirstName: decision ? await this.firstNameOf(decidedNowId, directory) : null,
       mayWrite: writes, suggestion,
@@ -637,7 +656,7 @@ export class ReviewsService {
     return this.one(reader, id);
   }
 
-  /** The person's own view of their work. */
+  /** The person's own view of their work. After the decision they may still add one they had not given, once, and it is said to be later (theyMayStillAddTheirView). */
   /**
    * RELEASE 7, SELF-REVIEW (P4): the person drafts their own view from their running record. Only the person reviewed, and only with
    * Release 7 on. Nothing is kept: the draft goes into the box they write their view in, and they change it before saving.
@@ -654,6 +673,8 @@ export class ReviewsService {
     await this.suiteAnswers(reader.organizationId);
     const { row, person } = await this.theReview(reader, id);
     if (person.userId !== reader.userId) throw new ForbiddenException(REVIEW_REFUSED.onlyThePerson);
+    if (wasAppealed(row as any)) throw new BadRequestException(APPEAL_REFUSED.wordsKept);
+    if ((row as any).decidedAt && !theyMayStillAddTheirView(row as any)) throw new BadRequestException(REVIEW_REFUSED.alreadyDecided);
     const text = (view ?? '').trim();
     if (!text) throw new BadRequestException(REVIEW_REFUSED.writeSomething);
     await this.prisma.performanceReview.update({ where: { id: row.id }, data: { theirView: text.slice(0, 4000), theirViewAt: new Date() } });
@@ -1021,7 +1042,7 @@ export class ReviewsService {
     const live = (liveAll as any[]).filter((g) => (isThePerson || goalGrounds.has(g.groundId)) && targetsFor([g], null, 'everybody', { isLead: runs.has(g.groundId) }).shown.length);
     const versionsRead = isThePerson ? versions : versions.filter((v: any) => goalGrounds.has(v.groundId));
     return theReviewAsPictured({
-      lines, who: isThePerson ? 'you' : first, personFirst: first, isThePerson, deciderFirst, ...stage, theirView: row.theirView ?? null,
+      lines, who: isThePerson ? 'you' : first, personFirst: first, isThePerson, deciderFirst, ...stage, theirView: row.theirView ?? null, theirViewCameLater: theirViewCameLater(row as any), mayAddTheirView: theyMayStillAddTheirView(row as any),
       goalVersions: versionsRead.map((v: any) => ({ name: v.name, target: v.target ?? null, outcome: v.outcome, newName: v.newName ?? null, newTarget: v.newTarget ?? null, decidedAt: new Date(v.decidedAt).toISOString(), decidedBy: v.decidedBy })),
       directionChanges: changes.map((c: any) => ({ setAt: new Date(c.setAt).toISOString(), stops: ((c.teams ?? []) as any[]).flatMap((t) => ((t.brief?.items ?? []) as any[]).filter((i) => i.verb === 'Stop').map((i) => ({ what: i.what, whoParticipantId: i.whoParticipantId ?? null }))) })),
       personParticipantIds: ids,

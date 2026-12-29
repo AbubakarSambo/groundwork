@@ -9,7 +9,7 @@ import { theSameWordsAgain, rememberTheWords, writeDownTheSkip } from '../engage
 import { isHeldForTheNight } from '../whatsapp/quiet-hours-are-the-organisations';
 import { theyAreConnectedOnWhatsApp } from '../whatsapp/connect-whatsapp';
 import { theEmailOpeningShould, whatBecameOfIt, whenItWasAnnounced, THE_WHATSAPP_OPENING_MAY_TAKE_MS } from './an-opening-goes-on-one-channel';
-import { anotherOpeningWentToday, theSummaryCarried, theirSummaryIsStillToCome } from './one-conversation-a-week';
+import { anotherOpeningWentToday, theSummaryCarried, theirSummaryIsStillToCome, theyAnsweredTheOneBeforeIt } from './one-conversation-a-week';
 import { theCheckInIsOpen } from '../whatsapp/what-goes-to-a-phone';
 import { theOrganisationsPausedNow } from '../billing/the-trial-grace';
 import { Injectable, Logger, OnApplicationBootstrap, Optional } from '@nestjs/common';
@@ -1185,7 +1185,7 @@ export class GroundsCron implements OnApplicationBootstrap {
       if (this.moduleRef) { const { BoardService } = await import('../board/board.service'); boards = this.moduleRef.get(BoardService, { strict: false }); }
     } catch { boards = undefined; }
     const result = await sendTheLeadsDailyNudges(
-      { prisma: this.prisma, prepareTheOpening: (id: string) => Promise.resolve(this.conversation?.prepareTheOpening?.(id)), whatsapp: this.whatsapp as any, email: this.email as any, boards: { leave: this.leave, timeSheets: this.timeSheets, spending: this.spending }, frontendUrl: this.config.get<string>('resend.frontendUrl') || '', ...(boards ? { board: { get: (groundId: string, userId: string) => boards.get(groundId, userId) } } : {}) },
+      { prisma: this.prisma, prepareTheOpening: (id: string) => Promise.resolve(this.conversation?.prepareTheOpening?.(id)), makeTheNextSession: (groundId: string, participantId: string, n: number) => Promise.resolve(this.conversation?.ensureNextSession?.(groundId, participantId, n)), whatsapp: this.whatsapp as any, email: this.email as any, boards: { leave: this.leave, timeSheets: this.timeSheets, spending: this.spending }, frontendUrl: this.config.get<string>('resend.frontendUrl') || '', ...(boards ? { board: { get: (groundId: string, userId: string) => boards.get(groundId, userId) } } : {}) },
       now,
     ).catch((err: any) => { this.logger.warn(`The leads' daily nudges could not be sent: ${err?.message}`); return { tried: 0 }; });
     if (result.tried) this.logger.log(`Lead daily nudge: ${result.tried} tried.`);
@@ -1208,7 +1208,7 @@ export class GroundsCron implements OnApplicationBootstrap {
       if (this.moduleRef) { const { BoardService } = await import('../board/board.service'); boards = this.moduleRef.get(BoardService, { strict: false }); }
     } catch { boards = undefined; }
     return sendTheLeadsDailyNudges(
-      { prisma: this.prisma, prepareTheOpening: (id: string) => Promise.resolve(this.conversation?.prepareTheOpening?.(id)), whatsapp: this.whatsapp as any, email: this.email as any, boards: { leave: this.leave, timeSheets: this.timeSheets, spending: this.spending }, frontendUrl: this.config.get<string>('resend.frontendUrl') || '', ...(boards ? { board: { get: (groundId: string, userId: string) => boards.get(groundId, userId) } } : {}) },
+      { prisma: this.prisma, prepareTheOpening: (id: string) => Promise.resolve(this.conversation?.prepareTheOpening?.(id)), makeTheNextSession: (groundId: string, participantId: string, n: number) => Promise.resolve(this.conversation?.ensureNextSession?.(groundId, participantId, n)), whatsapp: this.whatsapp as any, email: this.email as any, boards: { leave: this.leave, timeSheets: this.timeSheets, spending: this.spending }, frontendUrl: this.config.get<string>('resend.frontendUrl') || '', ...(boards ? { board: { get: (groundId: string, userId: string) => boards.get(groundId, userId) } } : {}) },
       now, { onlyTheDirectMorningAt7: true },
     ).catch((err: any) => { this.logger.warn(`The direct mornings could not be sent: ${err?.message}`); return { tried: 0 }; });
   }
@@ -1531,7 +1531,8 @@ export class GroundsCron implements OnApplicationBootstrap {
         if (await theirSummaryIsStillToCome(this.prisma, { ...ci.participant, organizationId: ci.participant.ground.organizationId }, now)) continue;
         /* Asked about earlier this week, in the conversation of another of their check-ins, and still not answered on its own day
            (one-conversation-a-week.ts): its opening goes today as any opening does. */
-        if ((ci as any).sessionReadyNotifiedAt && !(await theSummaryCarried(this.prisma, ci.participant.email, ci.id, now))) await this.prisma.checkIn.update({ where: { id: ci.id }, data: { sessionReadyNotifiedAt: null } });
+        /* So does one the summary asked about while last week's was still open, and they answered in last week's. */
+        if ((ci as any).sessionReadyNotifiedAt && (!(await theSummaryCarried(this.prisma, ci.participant.email, ci.id, now)) || (await theyAnsweredTheOneBeforeIt(this.prisma, ci, now)))) await this.prisma.checkIn.update({ where: { id: ci.id }, data: { sessionReadyNotifiedAt: null } });
         /*
          * THE OPENING IS THE CHECK-IN'S OWN FIRST QUESTION (the 19 December demo recording, issue 3). A session whose opener nobody prepared (the one before
          * it was missed, or nothing changed the record) went out as "your check-in is open", so nobody was asked anything. Its opener and first
