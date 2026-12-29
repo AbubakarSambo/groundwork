@@ -65,7 +65,7 @@ import { clearTheWaitsTheRecordEnds } from '../conversation/a-wait-is-over-from-
 import { theFactsOnRecord } from '../conversation/the-facts-on-record';
 import { theMessagesSentThroughGroundwork, whatHappenedToIt } from '../conversation/what-was-sent-through-groundwork';
 import { theWorkAskedForInWords } from './the-work-asked-for';
-import { whatTheyToldMe } from './what-a-message-changes-in-the-work';
+import { itAskedThemSomething, whatTheyToldMe } from './what-a-message-changes-in-the-work';
 import { keepTheCorrectionOnItsItem, keepItSettledByTheLead, aLineOfNewsWritten } from '../conversation/a-correction-is-kept-on-its-item';
 import { aWaitIsStillWaitedFor, theOpenWaits, whenAWaitEnded } from '../account/a-wait-is-open';
 import { theirRecordAcrossTimeReadAgain } from '../conversation/assess-the-conversation';
@@ -1213,7 +1213,8 @@ export class AssistantService {
     /* The whole message is read once for what it changes in the work, and only what it leaves goes on to be answered on its own road. */
     const closedToThem = !!understood?.guide && THE_CHECK_IN_ROADS.includes(understood.guide) && !!personId
       && (await this.theGuideForTheReading(organizationId, personId).catch(() => null))?.things.find((t) => t.key === understood.guide)?.theyMay === false;
-    const changed = userId && reading && !oneOfSeveral && this.executive && itMayChangeTheWork(reading, closedToThem) ? await this.executive.whatItChanges({ organizationId, userId, message, parts: understood?.asks }) : null;
+    const lastSaid: any = who && reading && reading.is !== 'question' && !oneOfSeveral ? (await Promise.resolve().then(() => ownAskTurns(this.prisma as any, organizationId, who, { select: { lane: true, content: true }, take: 1, role: 'assistant' })).catch(() => []))?.[0] ?? null : null;
+    const changed = userId && reading && !oneOfSeveral && this.executive && itMayChangeTheWork(reading, closedToThem || itAskedThemSomething(lastSaid)) ? await this.executive.whatItChanges({ organizationId, userId, message, parts: understood?.asks }) : null;
     if (changed && !changed.left.length) return rules('a_message_carried', text(changed.said));
     if (changed) {
       const rest = await this.eachAskAnswered(organizationId, personId, message, changed.left, groundId, openedFromSetup);

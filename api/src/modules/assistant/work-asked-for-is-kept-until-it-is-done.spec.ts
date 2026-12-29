@@ -1,4 +1,4 @@
-import { whatAMessageChanges, whatTheyToldMe } from './what-a-message-changes-in-the-work';
+import { itAskedThemSomething, whatAMessageChanges, whatTheyToldMe } from './what-a-message-changes-in-the-work';
 import { answerTheCarryWaiting } from './a-message-is-carried';
 import { theWorkAskedForInWords } from './the-work-asked-for';
 import { itMayChangeTheWork } from './who-a-message-is-for';
@@ -113,6 +113,13 @@ describe('work asked for is kept until it is done', () => {
     expect(o.prisma.commitment.rows[0].state).toBe('KEPT');
     expect(o.sent[o.sent.length - 1].text).toContain('I have not seen anything yet that shows it');
     expect(await theWorkAskedForInWords(o.prisma, { organizationId: ORG, who: 'x-ebele', now: o.clock.now })).toContain('done by their word only');
+  });
+
+  it('hears the answer to a question it asked, and leaves "Shall I send it?" to the road that sends', () => {
+    expect(itAskedThemSomething({ lane: 'a_message_carried', content: 'Who would you like to cover the urgent work?\n\nTomas is marked as away.' })).toBe(true);
+    expect(itAskedThemSomething({ lane: 'a_message_carried', content: 'I will send Tomas this. Please count the paper.\n\nShall I send it?' })).toBe(false);
+    expect(itAskedThemSomething({ lane: 'answer_from_documents', content: 'Would you like to see the rest?' })).toBe(false);
+    expect(itMayChangeTheWork({ is: 'request', checkInId: null, stops: false, means: { kind: 'delegate' } } as any, true)).toBe(true);
   });
 
   it('knows each person by the job on their profile, so what they are asked is about their own work', async () => {

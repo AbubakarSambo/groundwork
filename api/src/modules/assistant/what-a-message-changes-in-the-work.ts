@@ -31,6 +31,13 @@ const at = <T>(xs: T[], n: unknown): T | null => (Number.isInteger(n) && (n as n
 const listed = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const daySaid = (d: Date) => d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 
+/**
+ * What this road last said asked them something of its own ("Who would you like to cover the urgent work?"), beside whether to send what it wrote.
+ * What they say next is then read here first: "Yes, Grace can cover" had been taken for somebody to approve in the speaker's place.
+ */
+export const itAskedThemSomething = (last: { lane?: string | null; content?: string | null } | null | undefined): boolean =>
+  last?.lane === 'a_message_carried' && String(last.content ?? '').replace(/Shall I send (?:it|these)\?/g, '').includes('?');
+
 export interface WhatItChanged { said: string; left: string[] }
 
 export async function whatAMessageChanges(doors: TheCarryDoors, a: {
