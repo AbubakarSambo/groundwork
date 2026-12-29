@@ -527,7 +527,7 @@ export function notNothingWhereThePageSaysSomething<T extends { participantId: s
  * The rest of the finding stays as the report wrote it. Null where nothing is left.
  */
 const SMALL_WORDS = new Set(['the', 'a', 'an', 'for', 'to', 'of', 'on', 'and', 'from', 'with', 'about', 'their', 'your', 'this', 'that', 'send', 'sent', 'get', 'give']);
-const wordsIn = (t: string) => (t.toLowerCase().match(/[a-z][a-z'-]+/g) ?? []).filter((w) => w.length >= 3 && !SMALL_WORDS.has(w));
+const wordsIn = (t: string) => ((t.toLowerCase().match(/[a-z][a-z'-]+/g) ?? []) as string[]).filter((w) => w.length >= 3 && !SMALL_WORDS.has(w));
 export function aFindingThatDoesNotSayTheWaitAgain(finding: string, waitsTheRowSays: readonly string[]): string | null {
   const text = (finding ?? '').trim();
   if (!text || !waitsTheRowSays.length) return text || null;

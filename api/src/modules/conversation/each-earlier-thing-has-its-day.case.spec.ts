@@ -27,7 +27,7 @@ describe('what they said they would do, with the day it was said and the day it 
   });
   it('the one rule for days says a year nobody said is never added (28 December 2026)', () => {
     /* "starting in October", said on 28 December 2026, was kept as "October 2027". */
-    expect(A_DAY_IN_A_SENTENCE).toContain('A month or a day somebody said without a year is written without one, as they said it');
+    expect(A_DAY_IN_A_SENTENCE).toContain('Never add a year somebody did not say to a month or a day');
   });
   it('without the days, it reads as before', () => {
     expect(whatTheySaidTheyWouldDo([{ text: 'Call Paul', when: 'tomorrow' }])).toContain('- Call Paul (said: tomorrow)');

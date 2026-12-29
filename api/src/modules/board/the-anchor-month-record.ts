@@ -1,3 +1,4 @@
+import { wasAQuietClose } from '../grounds/an-answer-includes-a-refusal';
 import { thePromisesNow } from './where-each-thing-stands-now';
 import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from '../grounds/the-sessions-done';
 import { CheckInStatus } from '@prisma/client';
@@ -53,7 +54,7 @@ const THE_ANCHOR_OFFERS = { anchor_pair_check_in: 'pair', anchor_project_check_i
 export async function readTheMonthRecord(prisma: any, groundId: string, openRound: number): Promise<TheMonthRecord> {
   const [people, finished, commitments, handoffs, offers, ground] = await Promise.all([
     prisma.groundParticipant.findMany({ where: { groundId }, select: { id: true, userId: true, managingOnly: true, partyType: true, leftAt: true, nameGiven: true, createdAt: true, user: { select: { firstName: true, lastName: true } } } }).then((rows: any[]) => withWhoIsNotLetInMarked(prisma, rows ?? [])),
-    prisma.checkIn.findMany({ where: { groundId, status: CheckInStatus.COMPLETED }, select: { participantId: true, sessionNumber: true, ...THE_FIELDS_A_SESSION_IS_TOLD_BY, status: true } }),
+    prisma.checkIn.findMany({ where: { groundId, status: CheckInStatus.COMPLETED }, select: { participantId: true, sessionNumber: true, ...THE_FIELDS_A_SESSION_IS_TOLD_BY, status: true, closedReason: true, turns: { where: { role: 'PERSON' as any }, take: 1, select: { id: true } } } }),
     thePromisesNow(prisma, { groundId }, { select: { participantId: true, status: true, text: true, source: true, explicit: true, settledAt: true, settledBy: true, updatedAt: true, statedInSession: true } }),
     prisma.groundDependency.findMany({ where: { groundId }, select: { fromParticipantId: true, onParticipantId: true, onLabel: true, what: true, status: true } }),
     prisma.recommendation.findMany({ where: { subjectExternalId: `check-in:${groundId}`, kind: { in: Object.keys(THE_ANCHOR_OFFERS) }, state: { in: ['PROPOSED', 'ACCEPTED'] } }, select: { kind: true } }),
@@ -62,10 +63,10 @@ export async function readTheMonthRecord(prisma: any, groundId: string, openRoun
   /* Ideas, only after the yes: kind `idea`, never `idea-offered` (piece 19, ideas-from-the-team). */
   const ideaRows = ((await prisma.workItem?.findMany?.({ where: { groundId, kind: 'idea' }, orderBy: { createdAt: 'asc' }, select: { id: true, name: true, ownerParticipantId: true, kind: true } })?.catch?.(() => [])) ?? []) as any[];
   /* Decision 133: the lead counts only when they checked in. */
-  const answeredAtAll = new Set((finished as any[]).filter((c) => c.status === CheckInStatus.COMPLETED && !c.isSetup).map((c) => c.participantId));
+  const answeredAtAll = new Set((finished as any[]).filter((c) => c.status === CheckInStatus.COMPLETED && !c.isSetup && !wasAQuietClose(c)).map((c) => c.participantId));
   const counted = (people as any[]).filter((p) => !p.managingOnly && (owesThisSession(p, people as any[]) || answeredAtAll.has(p.id)) && !isNotLetInYet(p));
   const ids = new Set(counted.map((p) => p.id));
-  const real = (finished as any[]).filter((c) => c.status === CheckInStatus.COMPLETED && !c.isSetup && ids.has(c.participantId));
+  const real = (finished as any[]).filter((c) => c.status === CheckInStatus.COMPLETED && !c.isSetup && !wasAQuietClose(c) && ids.has(c.participantId));
   const checkedInIds = new Set(real.map((c) => c.participantId));
   const answeredNow = new Set(real.filter((c) => c.sessionNumber === openRound).map((c) => c.participantId));
   const theLeadsRow: string | null = (ground as any)?.initiatorId ? ((people as any[]).find((p) => p.userId && p.userId === (ground as any).initiatorId)?.id ?? null) : null;

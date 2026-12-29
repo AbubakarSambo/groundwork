@@ -111,7 +111,7 @@ describe('the model closed and the product did not', () => {
   const SRC = require('node:fs')
     .readFileSync(require('node:path').join(__dirname, 'conversation.service.ts'), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-  const AT = "if (!sessionComplete && !leavingEarlyHandled && !aTurnTheyCanAnswer(aiTurn.content ?? ''))";
+  const AT = "if (!sessionComplete && !leavingEarlyHandled && !aTurnTheyCanAnswer(aiTurn.content ?? '') && !(theyAskedUs && aiTurn.content?.trim()))";
 
   /* Changed in the Halden round 3, group 12 review: it pinned "it stands as written". A refused close that asks nothing is never sent. */
   it('is caught after the close machinery has ruled, and the model is asked for the next question, told the check-in is not over', () => {
@@ -122,8 +122,8 @@ describe('the model closed and the product did not', () => {
     const block = SRC.slice(at, at + 1400);
     expect(block).toContain('const theCloseWasRefused = signalled && !close.ready;');
     expect(block).toContain('askOnceMore(askedOnceMoreBecause(whyTheGuardsCut, { mayClose: !theCloseWasRefused }))');
-    /* And if it still asks nothing, it closes in the model's own words: a turn is a question or a close. */
-    expect(block).toContain('sessionComplete = true;');
+    /* And if it still asks nothing, it closes in the model's own words, unless they had asked us something. */
+    expect(block).toContain('sessionComplete = !theyAskedUs;');
     expect(block).not.toContain('withAQuestion(');
   });
 

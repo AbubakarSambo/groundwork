@@ -126,6 +126,7 @@ type Row = {
   decidedById?: string | null; decidedAt?: Date | null; approvedByIds?: string[] | null;
   category?: string | null; evidenceNeeded?: string[] | null; evidenceGiven?: string[] | null; attachedName?: string | null; attachedKind?: string | null; attachedText?: string | null;
   verifiedById?: string | null; verifiedAt?: Date | null; code?: string | null; paidOn?: Date | null; paidById?: string | null; paymentReference?: string | null;
+  declineReason?: string | null;
 };
 
 const n = (x: unknown) => Number(x ?? 0);
@@ -149,6 +150,13 @@ function aTotalSaid(t: Omit<ATotal, 'says'>, currency: string | null, monthSays:
   if (t.declined.amount > 0) parts.push(`${money(currency, t.declined.amount)} ${all ? 'was declined' : 'declined'}`);
   const joined = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`;
   return `${who} ${joined}.`;
+}
+/** The month asked for, from its first day to the first of the next; this month where none is given. */
+function aMonthFrom(given: unknown, today: Date): { month: string; y: number; m: number; from: Date; to: Date } {
+  const month = given == null || given === '' ? today.toISOString().slice(0, 7) : String(given);
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BadRequestException(FINANCE_REFUSED.badMonth);
+  const [y, m] = month.split('-').map(Number);
+  return { month, y, m, from: new Date(Date.UTC(y, m - 1, 1)), to: new Date(Date.UTC(y, m, 1)) };
 }
 const dayOf = (d: Date) => d.toISOString().slice(0, 10);
 const DAY = 86_400_000;
@@ -191,11 +199,7 @@ export class SpendingForFinanceService {
    */
   async totals(reader: Reader, monthGiven?: unknown, today = theQuietHoursNow()): Promise<TheMonthsTotals> {
     const { currency, role } = await this.mayAct(reader, true);
-    const month = monthGiven == null || monthGiven === '' ? today.toISOString().slice(0, 7) : String(monthGiven);
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BadRequestException(FINANCE_REFUSED.badMonth);
-    const [y, m] = month.split('-').map(Number);
-    const from = new Date(Date.UTC(y, m - 1, 1));
-    const to = new Date(Date.UTC(y, m, 1));
+    const { month, y, m, from, to } = aMonthFrom(monthGiven, today);
     const rows = (await this.prisma.spendRequest.findMany({
       where: { organizationId: reader.organizationId, createdAt: { gte: from, lt: to } },
       select: { userId: true, team: true, category: true, status: true, amount: true, paidOn: true },
@@ -223,6 +227,22 @@ export class SpendingForFinanceService {
       byCategory: group((r) => r.category?.trim() || 'Without a category'),
       says: rows.length ? `In ${monthSays}, ${all.asked.count} ${all.asked.count === 1 ? 'request was' : 'requests were'} asked for, adding up to ${money(currency, all.asked.amount)}. ${all.says}` : `Nobody asked to spend anything in ${monthSays}.`,
     };
+  }
+
+  /**
+   * WHY SPENDING WAS DECLINED IN A MONTH, for the same readers as its totals: each amount and the reason given, in the words it was given in,
+   * the largest first. The directors' update said a 90,000 dollar request was declined and asked why, when the reason had been given (28 December Busara
+   * recording, B8.4). As with the totals, nobody is named: not who asked, not who declined it, and not what it was for.
+   */
+  async whyDeclined(reader: Reader, month: string, today = theQuietHoursNow()): Promise<{ amount: string; why: string | null }[]> {
+    const { currency } = await this.mayAct(reader, true);
+    const { from, to } = aMonthFrom(month, today);
+    const rows = (await this.prisma.spendRequest.findMany({
+      where: { organizationId: reader.organizationId, status: 'declined', createdAt: { gte: from, lt: to } },
+      select: { amount: true, status: true, declineReason: true },
+    })) as Pick<Row, 'amount' | 'status' | 'declineReason'>[];
+    return rows.filter((r) => r.status === 'declined').sort((a, b) => n(b.amount) - n(a.amount))
+      .map((r) => ({ amount: money(currency, n(r.amount)), why: r.declineReason?.trim() || null }));
   }
 
   /** Finance checks an approved request. */

@@ -144,6 +144,24 @@ describe('what Hajiya Fatima reads on WhatsApp', () => {
       expect(theLead(['w-sales', 'Somebody Else'], [sales])).toBe('');
       expect(theLead(['w-sales', 'project'], [sales, anAccount('project', { readByAnAdminOutside: true })])).toBe('');
     });
+    /* 28 December Busara recording, B8.3: 6 answers in 40 lost the 180,000 dollar deal. The model pointed at it by its name, its amount or its line, or at a
+       file whose name she may read and not what it shows, where it was asked for an id. */
+    it('is served where it points at the deal by its name, its amount, its line or its file, all of which this reader was given', () => {
+      const line = 'Mavuno Demo Trust is sold by Jabali Okwiri, $ 180,000.';
+      const sales = anAccount('sales');
+      const read = (refs: string[], given?: any[]) => theAnswerSaidFromTheAccount({ lead: [{ about: about('w-sales', ...refs), says: LEAD }], points: [] },
+        [{ fileName: 'the record of sales', content: `THE SALES ON RECORD:\n- ${line}\n[f-photo] the sign-in sheet`, account: sales }], quiet, given).lead;
+      for (const ref of ['Mavuno Demo Trust', '180,000', 'USD 180,000', line, 'f-photo']) expect(read([ref])).toBe(LEAD);
+      expect(read(['THE COMPANY DIRECTION'])).toBe('');
+      expect(read(['THE COMPANY DIRECTION'], [{ fileName: 'THE COMPANY DIRECTION', content: 'Sign USD 1,500,000.' }])).toBe(LEAD);
+      expect(read(['Hidden Holdings'])).toBe('');
+      expect(read(['USD 777,000'])).toBe('');
+    });
+    it('is left out where it points by name at something in a check-in an admin reads from outside, even when the name is in what they were given', () => {
+      const sales = anAccount('sales'); const outside = anAccount('project', { readByAnAdminOutside: true });
+      const records = [{ fileName: 'sales', content: 'The project is named here.', account: sales }, record(outside)];
+      expect(theAnswerSaidFromTheAccount({ lead: [{ about: about('w-sales', 'project'), says: LEAD }], points: [] }, records, quiet).lead).toBe('');
+    });
     it('is still left out where one of them is a check-in an admin reads from outside', () => {
       expect(theLead(['w-sales', 'w-project'], [anAccount('sales'), anAccount('project', { readByAnAdminOutside: true })])).toBe('');
     });

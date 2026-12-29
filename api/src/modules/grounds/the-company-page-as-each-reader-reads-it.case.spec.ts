@@ -39,6 +39,8 @@ const sales = {
     { status: 'COMPLETED', completedAt: ago(3), isSetup: false },
     { status: 'COMPLETED', completedAt: ago(20), isSetup: false },
     { status: 'COMPLETED', completedAt: ago(1), isSetup: true },
+    /* A week the clock closed with nothing said: no check-in was made. */
+    { status: 'COMPLETED', completedAt: ago(1), isSetup: false, closedReason: 'auto_closed', turns: [] },
   ],
 };
 const operations = {

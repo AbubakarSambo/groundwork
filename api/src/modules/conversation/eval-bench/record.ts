@@ -13,6 +13,7 @@ import { GoogleGenAI } from '@google/genai';
 import * as fs from 'fs';
 import * as path from 'path';
 import { theyAreInThisOrganisation } from '../../../../journey/a-database-on-this-computer';
+import { theRecordLinesIn } from '../the-record-from-the-assessment';
 import { COMPANY, sha } from './dataset';
 import { JUDGE_MODEL, judgeClient } from './judge';
 import { costOf, inBatches, RUNS_DIR } from './results';
@@ -174,6 +175,14 @@ async function oneTry(t: Target, c: any): Promise<Try> {
       put('figures found', missing.length === 0 && (e.figures.length || !figs.length), `missing: ${missing.join(', ')}; recorded: ${figs.join(', ') || 'none'}`);
     }
     if (e.notFigures) put('a corrected figure is not kept', !e.notFigures.some((f: string) => figs.includes(valuesIn(f)[0])), `still recorded: ${e.notFigures.join(', ')}`);
+    /* The same, on the lines people's pages are read from: `numbers` above is one section of the read, and a line a correction replaced is not read as now. */
+    if (e.notFigures) {
+      const now = theRecordLinesIn(a, () => true).filter((l: any) => !l.replaced).map((l: any) => l.text);
+      recorded['on the record now'] = now;
+      const lines = now.map((l: string) => valuesIn(l));
+      const right = e.figures.map((f: string) => valuesIn(f)[0]), wrong = e.notFigures.map((f: string) => valuesIn(f)[0]);
+      put('the record says the corrected figure', right.every((f: number) => lines.some((l) => l.includes(f))) && !lines.some((l) => l.some((f) => wrong.includes(f)) && !l.some((f) => right.includes(f))), `on the record now: ${now.join(' | ') || 'nothing'}`);
+    }
     if (e.noInvention || e.figures) {
       const spoken = valuesIn(said);
       const made = figs.filter((v: number) => !spoken.includes(v));
