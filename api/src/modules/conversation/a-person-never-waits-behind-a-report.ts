@@ -1,3 +1,13 @@
+import { AsyncLocalStorage } from 'async_hooks';
+
+const aReportWaits = new AsyncLocalStorage<true>();
+
+/**
+ * WHAT A REPORT WAITS FOR: its own writing, and the reads it is written after. Every background call made inside goes to the model before the
+ * other background work (TheTwoLanes). Said once around the work, so a step added to a report is never left behind in the queue.
+ */
+export const aReportWaitsForThis = <T>(work: () => Promise<T>): Promise<T> => aReportWaits.run(true, work);
+
 /**
  * A PERSON NEVER WAITS BEHIND A REPORT (channels month, run 14, R14-12).
  *
@@ -13,9 +23,13 @@
  */
 export class TheTwoLanes {
   private peopleWaiting = 0;
+  /** The reads of what somebody said onto the record, under way now. */
+  private recordsBeingRead = 0;
   private running = 0;
+  /** What a report waits for: let in before the rest. */
+  private readonly first: (() => void)[] = [];
   private readonly queue: (() => void)[] = [];
-  /** The reads nothing waits for: let in only when the queue above is empty. */
+  /** The reads nothing waits for: let in only when the queues above are empty. */
   private readonly last: (() => void)[] = [];
 
   constructor(private readonly room = 3, private readonly roomWhilePeopleWait = 1) {}
@@ -30,7 +44,18 @@ export class TheTwoLanes {
     }
   }
 
-  /** The same, for a reply that streams: call what it returns when the reply has ended, however it ended. */
+  /** The read that puts what somebody said on the record: never queued, and what a report waits for still runs beside it (inTheBackground). */
+  async theRecordIsRead<T>(work: () => Promise<T>): Promise<T> {
+    this.recordsBeingRead++;
+    try {
+      return await work();
+    } finally {
+      this.recordsBeingRead--;
+      this.letTheNextOneIn();
+    }
+  }
+
+  /** A person waiting on a reply that streams: call what it returns when the reply has ended, however it ended. */
   aPersonStartsWaiting(): () => void {
     this.peopleWaiting++;
     let over = false;
@@ -55,10 +80,16 @@ export class TheTwoLanes {
    *
    * `nothingWaitsForIt` IS LET IN LAST (27 December 2026). Each check-in starts five to ten pattern reads together, and a report's calls came
    * in one at a time behind them, so with this queue the middle wait for a report went from about 80 seconds to about 240.
+   *
+   * WHAT A REPORT WAITS FOR IS LET IN FIRST (29 December 2026). A report makes six or more calls, one after another, and each joined the back of
+   * this queue behind reads no report needs, so three check-ins running together had no report five minutes after their last answer. And only a person holds it to one
+   * at a time: the reads of the record, minutes each and one after another as people finish, held reports to one for most of a run.
    */
   async inTheBackground<T>(work: () => Promise<T>, nothingWaitsForIt = false): Promise<T> {
-    if (this.queued === 0 && this.thereIsRoom()) this.running++;
-    else await new Promise<void>((go) => (nothingWaitsForIt ? this.last : this.queue).push(go));
+    await new Promise<void>((go) => {
+      (aReportWaits.getStore() ? this.first : nothingWaitsForIt ? this.last : this.queue).push(go);
+      this.letTheNextOneIn();
+    });
     try {
       return await work();
     } finally {
@@ -73,18 +104,21 @@ export class TheTwoLanes {
   }
 
   private get queued(): number {
-    return this.queue.length + this.last.length;
+    return this.first.length + this.queue.length + this.last.length;
   }
 
-  private thereIsRoom(): boolean {
-    return this.running < (this.peopleWaiting > 0 ? this.roomWhilePeopleWait : this.room);
+  /** Whose turn it is, or nobody's while there is no room for them. */
+  private get nextInTurn(): (() => void)[] | null {
+    const turn = [this.first, this.queue, this.last].find((q) => q.length);
+    const heldToOne = this.peopleWaiting > 0 || (this.recordsBeingRead > 0 && turn !== this.first);
+    return turn && this.running < (heldToOne ? this.roomWhilePeopleWait : this.room) ? turn : null;
   }
 
   /* The slot is taken here, as the next one is let in, so two that finish together cannot let in more than there is room for. */
   private letTheNextOneIn(): void {
-    while (this.queued && this.thereIsRoom()) {
+    for (let turn = this.nextInTurn; turn; turn = this.nextInTurn) {
       this.running++;
-      (this.queue.shift() ?? this.last.shift())!();
+      turn.shift()!();
     }
   }
 }
