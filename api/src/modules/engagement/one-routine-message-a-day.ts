@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'async_hooks';
 import { A_GROUND_NO_MESSAGE_IS_ABOUT } from '../grounds/a-ground-that-has-ended';
 import { FIRST_MESSAGES } from '../whatsapp/a-message-outside-the-window';
 import { formsOfTheSameNumber } from '../whatsapp/a-number-whatsapp-can-reach';
@@ -52,6 +53,8 @@ export const ROUTINE_EMAILS: ReadonlySet<string> = new Set([
  */
 export const THE_DAYS_DIGESTS: ReadonlySet<string> = new Set([
   'sendReportReady', 'sendTeamUpdateAllIn', 'sendParticipantCheckedIn', 'sendTheLeadsWeeklyLetter', 'sendStalledNotification', 'sendReopenedNotification', 'sendGroundClosed', 'sendGroundApproved',
+  /* The month's cashflow report, which nobody asked for (reports-on-request/the-cashflow-each-month.ts). */
+  'sendTheCashflowReport',
 ]);
 /**
  * WHAT ASKS NOTHING OF THE PERSON IS NEVER SENT UNASKED: it stays on the page they open. "You set up "Monday check-in", and nobody else is in it
@@ -172,7 +175,11 @@ export async function theSummaryIsStillToCome(prisma: any, email: string, now: D
   return hour * 60 + minute < THE_SUMMARIES_ARE_DONE_BY && !(await theirRoutineMessagesToday(prisma, { email }, now)).theSummary;
 }
 
-/** Whether a check-in opens for this person later today, or its opening is held for the morning: that is their message of the day. */
+/**
+ * Whether a check-in opens for this person today and they have not been told yet, or its opening is held for the morning: that is their message
+ * of the day. One that opened a moment ago and is still to be announced counts too: read as "later than now", the close of last week's session
+ * and the opening of this week's both went to Amani at 05:00 on 9 November, because the session was open and its opening had not gone yet.
+ */
 async function theirOpeningIsStillToCome(prisma: any, emails: string[], now: Date): Promise<boolean> {
   if (!emails.length) return false;
   const held = await Promise.resolve(prisma?.scheduledEmail?.findFirst?.({ where: { sender: 'sendSessionReady', toAddress: { in: emails }, sentAt: null }, select: { id: true } })).catch(() => null);
@@ -180,7 +187,7 @@ async function theirOpeningIsStillToCome(prisma: any, emails: string[], now: Dat
   const opens = await Promise.resolve(prisma?.checkIn?.findFirst?.({
     where: {
       status: 'NOT_STARTED', isSetup: false, isSelfCorrection: false, sessionReadyNotifiedAt: null, openedAnnouncedAt: null,
-      availableFrom: { gt: now, lt: new Date(startOfTheDay(now).getTime() + 24 * 60 * 60 * 1000) },
+      availableFrom: { gt: new Date(startOfTheDay(now).getTime() - 1), lt: new Date(startOfTheDay(now).getTime() + 24 * 60 * 60 * 1000) },
       ...NOT_LEFT_TO_THEIR_CHOICE,
       participant: { leftAt: null, awaitingSeat: false, user: { email: { in: emails, mode: 'insensitive' } }, ground: { status: { notIn: A_GROUND_NO_MESSAGE_IS_ABOUT } } },
     },
@@ -208,5 +215,67 @@ export async function whatBecomesOfIt(prisma: any, what: string, to: { email?: s
   if (had.email + had.whatsapp >= 1) return 'had one';
   const { emails } = await whoTheyAre(prisma, to);
   for (const email of emails) if (await theSummaryIsStillToCome(prisma, email, now)) return 'after the summary';
-  return (await theirOpeningIsStillToCome(prisma, emails, now)) ? 'had one' : 'goes';
+  if (await theirOpeningIsStillToCome(prisma, emails, now)) return 'had one';
+  /* Another message to them is still on its way and did not finish in time to be counted: it is taken as today's. */
+  return theirTurnNow.getStore()?.waitedInVain ? 'had one' : 'goes';
+}
+
+/** Whether something is one of the day's messages at all, by its email sender or its WhatsApp kind: what has to wait its turn below. */
+export function isOneOfTheDays(what: string | null | undefined): boolean {
+  return !!what && (THE_DAYS_EMAILS.has(what) || FIRST_MESSAGES.has(what));
+}
+
+/**
+ * ONE OF THE DAY'S MESSAGES AT A TIME TO ONE PERSON, BY EITHER DOOR. The count above reads what has already gone, so two messages asked about in
+ * the same second both read "none today" and both went: "who has gone quiet" and "who has not started" to Neema at 08:30 on 20 October, a
+ * stalled check-in and the weekly letter to Rafiki at 04:00 on 25 December. The question, the send and the record of the send are now one turn
+ * a person: the next message waits for it to finish, and then reads a count that is true. A message that failed, was held or was not sent
+ * leaves no record, so the next one goes: nothing is used up by a message nobody received.
+ *
+ * The turn is taken in the one outbox (common/the-one-outbox.ts), where the database lets one asker in, whichever copy of the server asks. It
+ * is taken for every address and number the person is known by, so an email and a WhatsApp message meet. A server that stopped in the middle
+ * of a send leaves its turn behind; it is nobody's after two minutes. Where the outbox cannot be read, the message goes as it did before.
+ */
+const A_TURN_IS_LOST_AFTER_MS = 2 * 60_000;
+const HOW_LONG_TO_WAIT_MS = 10_000;
+const HOW_OFTEN_TO_ASK_MS = 50;
+interface ATurn { keys: readonly string[]; over: boolean; waitedInVain: boolean }
+const theirTurnNow = new AsyncLocalStorage<ATurn>();
+
+export async function inTheirTurn<T>(prisma: any, what: string | null | undefined, to: { email?: string | null; phone?: string | null }, send: () => Promise<T>): Promise<T> {
+  if (!isOneOfTheDays(what) || !prisma?.outboxClaim?.createMany || !prisma.outboxClaim.deleteMany) return send();
+  const them = await whoTheyAre(prisma, to).catch(() => ({ emails: [] as string[], phones: [] as string[] }));
+  /* In one order, so two askers never each hold what the other waits for. */
+  const keys = [...new Set([...them.emails, ...them.phones.map((p) => p.replace(/^\+/, ''))])].sort().map((who) => `the-days-turn|${who}`);
+  const already = theirTurnNow.getStore();
+  /* The same message by the other door (WhatsApp could not take it, so it goes by email) is still in its own turn. */
+  if (!keys.length || (already && !already.over && keys.some((k) => already.keys.includes(k)))) return send();
+  const mine: string[] = [];
+  const stamp = new Date();
+  const until = Date.now() + HOW_LONG_TO_WAIT_MS;
+  let waitedInVain = false;
+  try {
+    for (const key of keys) {
+      while (!(await itIsTheirsToTake(prisma, key, stamp))) {
+        if (Date.now() >= until) { waitedInVain = true; break; }
+        await new Promise((r) => setTimeout(r, HOW_OFTEN_TO_ASK_MS));
+      }
+      if (waitedInVain) break;
+      mine.push(key);
+    }
+    const turn: ATurn = { keys, over: false, waitedInVain };
+    try { return await theirTurnNow.run(turn, send); } finally { turn.over = true; }
+  } finally {
+    for (const key of mine) await Promise.resolve().then(() => prisma.outboxClaim.deleteMany({ where: { key } })).catch(() => undefined);
+  }
+}
+
+async function itIsTheirsToTake(prisma: any, key: string, stamp: Date): Promise<boolean> {
+  try {
+    const now = Date.now();
+    /* Either side of now, since the clock of the test bed is moved both ways. */
+    await prisma.outboxClaim.deleteMany({ where: { key, OR: [{ createdAt: { lt: new Date(now - A_TURN_IS_LOST_AFTER_MS) } }, { createdAt: { gt: new Date(now + A_TURN_IS_LOST_AFTER_MS) } }] } });
+    const took = await prisma.outboxClaim.createMany({ data: [{ key, createdAt: stamp }], skipDuplicates: true });
+    return (took?.count ?? 1) > 0;
+  } catch { return true; /* a message lost is worse than one sent twice, as the outbox itself says */ }
 }

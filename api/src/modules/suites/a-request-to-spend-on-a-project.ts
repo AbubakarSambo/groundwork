@@ -81,3 +81,8 @@ export async function whatRequestsSayOfTheirProject(prisma: any, organizationId:
     return out;
   };
 }
+
+/** Whether there is a request to spend on record at all: yes or no, and nothing about it (reports-on-request/the-cashflow-each-month.ts). */
+export async function anybodyHasAskedToSpend(prisma: any, organizationId: string): Promise<boolean> {
+  return !!(await Promise.resolve(prisma?.spendRequest?.findFirst?.({ where: { organizationId }, select: { id: true } })).catch(() => null));
+}
