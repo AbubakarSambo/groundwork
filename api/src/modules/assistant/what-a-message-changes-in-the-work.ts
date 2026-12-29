@@ -45,6 +45,9 @@ export async function whatAMessageChanges(doors: TheCarryDoors, a: {
   const { people } = await whoTheyCanCarryTo(prisma, a.organizationId, a.userId);
   const roster: any[] = (await Promise.resolve(prisma.person.findMany({ where: { organizationId: a.organizationId, active: true }, select: { externalId: true, linkedUserId: true, email: true, displayName: true, title: true, managerExternalId: true } })).catch(() => [])) ?? [];
   const entryOf = (p: APersonToCarryTo) => roster.find((r) => (!!p.userId && r.linkedUserId === p.userId) || (!!p.email && r.email?.toLowerCase() === p.email.toLowerCase()));
+  /* What they do, as they gave it when they joined (User.jobTitle, which is what every page shows), or as the roster has it. */
+  const jobs: any[] = (await Promise.resolve(prisma.user?.findMany?.({ where: { id: { in: people.map((p) => p.userId).filter(Boolean) } }, select: { id: true, jobTitle: true } })).catch(() => [])) ?? [];
+  const jobOf = (p: APersonToCarryTo): string => String(jobs.find((u) => u.id === p.userId)?.jobTitle || entryOf(p)?.title || '').trim();
   const nameOf = (externalId: string) => roster.find((r) => r.externalId === externalId)?.displayName ?? 'somebody';
   const firstOf = (externalId: string) => nameOf(externalId).split(/\s+/)[0];
   const reportsToMe = (p: APersonToCarryTo) => entryOf(p)?.managerExternalId === me.externalId;
@@ -68,7 +71,7 @@ export async function whatAMessageChanges(doors: TheCarryDoors, a: {
     `Now: ${aTimeSaid(a.now, zone)} (${today.toISOString().slice(0, 10)}).`,
     `The speaker: ${me.displayName}${me.managerExternalId ? `, who reports to ${nameOf(me.managerExternalId)}` : ''}.`,
     '', 'The people they can write to through you:',
-    ...people.map((p, i) => `${i + 1}. ${p.name}${entryOf(p)?.title ? `, ${entryOf(p).title}` : ''}. ${reportsToMe(p) ? 'Reports to the speaker.' : entryOf(p)?.externalId === me.managerExternalId ? 'The speaker reports to them.' : `Reports to ${entryOf(p)?.managerExternalId ? nameOf(entryOf(p).managerExternalId) : 'nobody on the list'}.`}${p.userId && away.has(p.userId) ? ` Away until ${away.get(p.userId)}.` : ''}`),
+    ...people.map((p, i) => `${i + 1}. ${p.name}${jobOf(p) ? `, ${jobOf(p)}` : ''}. ${reportsToMe(p) ? 'Reports to the speaker.' : entryOf(p)?.externalId === me.managerExternalId ? 'The speaker reports to them.' : `Reports to ${entryOf(p)?.managerExternalId ? nameOf(entryOf(p).managerExternalId) : 'nobody on the list'}.`}${p.userId && away.has(p.userId) ? ` Away until ${away.get(p.userId)}.` : ''}`),
     '', 'Work asked for through you that is open:',
     ...(work.length ? work.map((w, i) => `${i + 1}. ${w.what} Asked by ${w.askedBy === me.externalId ? 'the speaker' : nameOf(w.askedBy)} of ${w.doer === me.externalId ? 'the speaker' : nameOf(w.doer)} on ${aTimeSaid(w.askedOn, zone)}.${w.dueAt ? ` Due ${w.dueAt.toISOString().slice(0, 10)}.` : w.dueSaid ? ` Due ${w.dueSaid}.` : ''} It is ${howTheWorkStands(w, a.now)}.${w.askedBy === me.externalId ? ' The speaker may change or stop it.' : ` Only ${nameOf(w.askedBy)} may change or stop it.`}${w.updates.length ? ` Said about it so far: ${w.updates.slice(-4).map((u) => u.says).join(' ')}` : ''}`) : ['None.']),
     ...(promised.length ? ['', 'What these people also have open from their check-ins, which has no number and is changed there:', ...promised] : []),

@@ -6097,6 +6097,12 @@ export class AssistantService {
     /* The direction waiting for their agreement is what their agreement is to (D-07-R11-02): Riaan was thanked and nothing was kept. */
     if (who && userId && (await this.theDirectionWaitingFor(organizationId, userId)).length) return this.agreeingToTheDirection(organizationId, who, userId, message);
     const met = await this.anAgreementMet(organizationId, who, message, userId);
+    /* A yes to an offer to ask, remind or follow up with somebody is that instruction, on the one road for work asked for, which shows the words before
+       anything goes: Groundwork offered to follow up with Patience on the ministry's answer, and "Yes" got "Got it." with nobody written to. */
+    if ('asks' in met && met.toBeDone && userId) {
+      const changed = await this.executive?.whatItChanges({ organizationId, userId, message: met.asks });
+      if (changed?.said) return rules('a_message_carried', text(changed.said));
+    }
     /* A yes to what the last answer offered to go through is that question, asked on Ask's one road (the 21 December demo run, F5.E5). */
     if ('asks' in met && userId) return this.aQuestionAnsweredFromTheDocuments(organizationId, who, userId, null, met.asks);
     return rules('an_agreement', text('said' in met ? met.said : NOTHING_NEEDS_CHANGING));
@@ -6109,7 +6115,7 @@ export class AssistantService {
    * beside what it last said, and where that took up an offer to tell, show or go through something, it says the question she now asks,
    * which is answered from the record like any other.
    */
-  private async anAgreementMet(organizationId: string, who: string | null, message: string, userId: string | null = null): Promise<{ said: string } | { asks: string }> {
+  private async anAgreementMet(organizationId: string, who: string | null, message: string, userId: string | null = null): Promise<{ said: string } | { asks: string; toBeDone: boolean }> {
     const last: any = who ? (await Promise.resolve().then(() => ownAskTurns(this.prisma as any, organizationId, who, { select: { content: true }, take: 1, role: 'assistant' })).catch(() => []))?.[0] ?? null : null;
     /*
      * NOTHING SAID TO THEM HERE YET (the 19 December demo run, F4.D2): Comfort, just invited, answered "YES" and read "Good. Then nothing needs
@@ -6124,13 +6130,13 @@ export class AssistantService {
       }) };
     }
     const out: any = await Promise.resolve((this.engine as any).extract?.(
-      `You are Groundwork, a work assistant, replying on ${askedOnWhatsApp() ? 'WhatsApp' : 'email or in the app'}. Somebody answered your last message with a short agreement or acknowledgement. Read it beside what you last said. When what you last said offered to tell, show or go through something for them, and their reply takes up that offer, write in asks what they now ask for, as one question in plain words with the names it needs ("Go through the sugar refinery spare parts application with me."), and leave reply empty. Otherwise reply as a capable colleague would, in a few plain words, in the language they wrote in, following on from what you last said. Ask nothing, offer nothing new, and promise nothing: nothing has been done on this reply, so never say that something happened or that you will do something.`,
+      `You are Groundwork, a work assistant, replying on ${askedOnWhatsApp() ? 'WhatsApp' : 'email or in the app'}. Somebody answered your last message with a short agreement or acknowledgement. Read it beside what you last said. When what you last said offered to tell, show or go through something for them, and their reply takes up that offer, write in asks what they now ask for, as one question in plain words with the names it needs ("Go through the sugar refinery spare parts application with me."), and leave reply empty. When it offered to ask, remind, tell or follow up with somebody, or to arrange something, and they take that up, write it in asks as their instruction, with every name and matter it covers ("Ask Musa whether the ministry has confirmed, and whether the car is booked."), and set to_be_done. Otherwise reply as a capable colleague would, in a few plain words, in the language they wrote in, following on from what you last said. Ask nothing, offer nothing new, and promise nothing: nothing has been done on this reply, so never say that something happened or that you will do something.`,
       [{ role: 'user', content: `What you last said to them:\n${String(last.content).slice(-1500)}\n\nWhat they replied:\n${message}` }],
-      { name: 'reply', description: 'Your reply, or what they now ask for when they took up what you offered.', input_schema: { type: 'object', properties: { reply: { type: 'string' }, asks: { type: 'string', description: 'Only when their reply takes up an offer you made to tell, show or go through something: what they now ask for, as one question. Otherwise empty.' } } } },
+      { name: 'reply', description: 'Your reply, or what they now ask for when they took up what you offered.', input_schema: { type: 'object', properties: { reply: { type: 'string' }, asks: { type: 'string', description: 'Only when their reply takes up an offer you made: what they now ask for, in one sentence. Otherwise empty.' }, to_be_done: { type: 'boolean', description: 'True only when what you offered was to ask, remind, tell or follow up with somebody, or to arrange something.' } } } },
       { anAnswer: true },
     )).catch(() => null);
     const asks = String(out?.asks ?? '').trim();
-    return asks ? { asks } : { said: String(out?.reply ?? '').trim() || NOTHING_NEEDS_CHANGING };
+    return asks ? { asks, toBeDone: out?.to_be_done === true } : { said: String(out?.reply ?? '').trim() || NOTHING_NEEDS_CHANGING };
   }
 
   /**

@@ -115,6 +115,13 @@ describe('work asked for is kept until it is done', () => {
     expect(await theWorkAskedForInWords(o.prisma, { organizationId: ORG, who: 'x-ebele', now: o.clock.now })).toContain('done by their word only');
   });
 
+  it('knows each person by the job on their profile, so what they are asked is about their own work', async () => {
+    const o = await tomasIsAsked();
+    await o.prisma.user.updateMany({ where: { id: 'tomas' }, data: { jobTitle: 'Store keeper' } });
+    await o.says('ebele', 'I want the team to think about buying less from abroad.', {});
+    expect(o.seen[o.seen.length - 1]).toMatch(/Tomas[^\n]*, Store keeper\. Reports to the speaker/);
+  });
+
   it('is read by the person who asked and the person doing it, and by nobody else', async () => {
     const o = await tomasIsAsked();
     await o.yes('ebele');
