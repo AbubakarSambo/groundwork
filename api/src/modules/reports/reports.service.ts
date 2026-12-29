@@ -146,7 +146,7 @@ import { sessionsAPauseOpened } from '../grounds/a-round-that-could-be-answered'
 import { whenTheseOrganisationsPaused } from '../billing/the-trial-grace';
 import { whatDoesNotAddUpPerPerson, withoutUncountedAlls } from './the-picture-gets-what-the-conversation-gets';
 import { A_DIFFERENCE_NEEDS_TWO_PEOPLE, ABOUT_ONE_RECORD, theDifferencesThatStand } from './a-difference-is-two-people-disagreeing';
-import { EACH_SIDE_IS_ITS_LINES, CITE_EACH_SIDE, eachSideFromTheLinesItCites } from './each-side-is-the-lines-it-cites';
+import { EACH_SIDE_IS_ITS_LINES, CITE_EACH_SIDE, eachSideFromTheLinesItCites, agreementsFromTheLinesTheyCite } from './each-side-is-the-lines-it-cites';
 import { factsAbout, type PersonFacts } from './the-facts-about-a-person';
 import {
   thePictureInstruction, THE_PICTURE_SCHEMA, aPersonAsTheWriterReadsIt, theirWholeRecord, whenThePictureCannotBeWritten, howManyAnsweredInWords, theCountSaidRight, withoutAStoredCount,
@@ -583,7 +583,7 @@ export const SYNTHESIS_RULES = `SYNTHESIS RULES (override all other instructions
 1. PRESERVE SPECIFICS VERBATIM. Every specific number ("three investor introductions in Q1"), named artifact ("one-page document"), named threshold ("30% cut by Friday"), and named organization or role from the records must appear in the report with the same precision. Never replace a specific with a category (do not convert "three introductions" to "specific milestones").
 2. CAPTURE CONDITIONS. If someone's agreement is conditional ("I will cooperate provided that X", "but only if Y is agreed"), the agreements section must state the condition. Never flatten a conditional agreement into an unconditional one.
 3. DO NOT PUT WORDS IN THE MOUTH OF SOMEONE WHO HAS NOT CHECKED IN. If someone has not given their side yet, do not describe what they agree with or think. Write "only [label] has checked in so far" rather than "both agree".
-4. SURFACE ACTIONABLE COMMITMENTS. If someone named a specific deliverable, threshold, or exit condition (e.g., "I will leave if X is not met by Y"), it must appear in the agreements or gaps, with who said it and the exact terms.
+4. SURFACE ACTIONABLE COMMITMENTS. If someone named a specific deliverable, threshold, or exit condition (e.g., "I will leave if X is not met by Y"), it must appear in the shared picture or the gaps, with who said it and the exact terms.
 5. NAME THE TENSION PRECISELY. If a conflict has a named structure (sequencing, values, role authority, information gap), name it explicitly in the divergences - do not soften it to "different perspectives."
 5c. NEVER COUNT WHO SAID WHAT. Do not write "two of the three", "most people said", "the majority", "everyone except", "both colleagues", or any other tally of who reported what. On a ground with more than two people this is how a shared picture quietly turns into a verdict: three people describing the same friction becomes "three people said X about him", which is a case built by arithmetic rather than a gap named in the work. A gap is real because the record supports it, not because a number of people mentioned it. Write the divergence itself and the evidence for it. If several people point the same way, that shows in the evidence you cite; it is never the claim.
 
@@ -1962,14 +1962,19 @@ Close the report by framing - neutrally, without recommending one - the choice n
       labelOf: (pid: string) => labelById.get(pid) ?? null,
       itemsAbout: (l: { id: string; text: string }) => [...theItemsTiedToALine(l.id, account), ...theItemsALineNames(l.text, account.items)].map((i) => i.id),
     };
+    /* What each agreement cites, by its sentence, so a second ask is shown the lines too and can give them back. */
+    const whatItCites = new Map<string, unknown>();
     const thePictureHeld = async (r: SynthesisResult | null): Promise<SynthesisResult | null> => {
       if (!r) return r;
       const parts = theSentencesGiven((r as any).sharedPicture) ?? [];
       await theCheckLogged(`The shared picture of the report on ground ${groundId}`, [{ cut: theSharedAccount, sentences: parts }], this.anthropic, labelById);
       const sides = eachSideFromTheLinesItCites((r as any).divergences, theLinesToCite);
       if (sides.leftOut.length) this.logger?.log?.(`Report for ground ${groundId}: ${sides.leftOut.length} difference(s) whose sides cite no lines about one item left out. First: ${sides.leftOut[0]}`);
+      const agreed = agreementsFromTheLinesTheyCite((r as any).agreements, theLinesToCite);
+      for (const a of agreed.kept) whatItCites.set(a.agreement, a);
+      if (agreed.leftOut.length) this.logger?.log?.(`Report for ground ${groundId}: ${agreed.leftOut.length} agreement(s) without two people's own lines left out. First: ${agreed.leftOut[0]}`);
       /* Each side held to the record as every reader is served it: a side resting on a line put right or taken back is not written. */
-      return { ...r, sharedPicture: theFactsFilledIn(parts, theSharedAccount, labelById), sharedPictureParts: parts, divergences: theDifferencesHeld(sides.divergences, theSharedAccount) } as SynthesisResult;
+      return { ...r, sharedPicture: theFactsFilledIn(parts, theSharedAccount, labelById), sharedPictureParts: parts, agreements: agreed.kept.map((a) => a.agreement), divergences: theDifferencesHeld(sides.divergences, theSharedAccount) } as SynthesisResult;
     };
     result = await thePictureHeld(result);
     if (!result) throw new Error('Report synthesis failed to return structured output');
@@ -2129,7 +2134,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
           [{
             role: 'user',
             content:
-              `${whatItReads}\n\nHere is the report you wrote:\n${JSON.stringify(result)}\n\n` +
+              `${whatItReads}\n\nHere is the report you wrote:\n${JSON.stringify({ ...result, agreements: (result.agreements ?? []).map((a) => whatItCites.get(a) ?? a) })}\n\n` +
               `These phrases are copied word for word from one person's record: ${stillLifted.map((l) => `"${l.run}"`).join('; ')}. ` +
               `Return the same report with each of those phrases said in your own words. Keep every fact and change nothing else.`,
           }],
@@ -4992,7 +4997,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
     /* Blockers nobody has an objective for still matter - somebody is still waiting. */
     for (const b of blockers) {
       const from = labelById.get(b.fromParticipantId) ?? 'a party';
-      const on = b.onParticipantId ? (labelById.get(b.onParticipantId) ?? 'somebody') : (b.onLabel ?? 'somebody outside this check-in');
+      const on = b.onParticipantId ? (labelById.get(b.onParticipantId) ?? 'somebody') : (b.onLabel ?? 'somebody the record does not name');
       /*
        * WHAT KIND OF THING IS IN THE WAY, WHERE THE PERSON WAITING SAID. Six situations read
        * identically as "one person waiting on another", and they need different people in the
@@ -5010,7 +5015,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
     }
     for (const d of ended) {
       const from = labelById.get(d.fromParticipantId) ?? 'a party';
-      const on = d.onParticipantId ? (labelById.get(d.onParticipantId) ?? 'somebody') : (d.onLabel ?? 'somebody outside this check-in');
+      const on = d.onParticipantId ? (labelById.get(d.onParticipantId) ?? 'somebody') : (d.onLabel ?? 'somebody the record does not name');
       const endedOn = d.ended?.on;
       lines.push(`- [${d.id}] ${from} was waiting on ${on} for ${String(d.what).trim().replace(/[.\s]+$/, '')}. That wait ended${endedOn ? ` on ${aDaySaidInFull(new Date(endedOn))}` : ''}, so nobody waits for it now. Never write that ${from} still waits for it, never keep it as still open, and never give anybody a next step to send or do it, whatever an earlier line asked.`);
     }
@@ -5202,15 +5207,6 @@ happened, and what is in the way.`;
       documentsAttached: Number(documents ?? 0),
       peopleWhoAnswered: answered,
       peopleInvited: parties.filter((p) => !p.managingOnly && (!heldBack.has(p.id) || answeredIds.has(p.id))).length,
-      /*
-       * WHETHER ANYBODY ACTUALLY SAID WHO ARRANGED ANYTHING, read from the words.
-       *
-       * The first version of this used HIGH verifiability as a proxy, which is not the same
-       * question at all - a specific sentence about an email is HIGH and says nothing about who
-       * secured a meeting. The conversation's own detector answers it exactly.
-       */
-      anybodyAskedWhoArrangedThings: saidWhoArranged,
-      meetingsOnRecord: aMeetingIsOnRecord(entries as any[]),
     });
 
     const settleFirst = toSettleFirst({

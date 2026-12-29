@@ -46,10 +46,16 @@ const RECORD_ROWS = [
 
 const THE_DIFFERENCE = 'Whether the project includes automating the daily reconciliation.';
 
+/** What both said, with each person's own line behind it (29 December 2026). */
+const THE_AGREEMENT = {
+  positions: [{ lines: ['r2'], says: 'the new invoicing screens have to be finished' }, { lines: ['r1'], says: 'the new invoicing screens have to be finished' }],
+  agreement: 'Both want the new invoicing screens finished.',
+};
+
 /** The first draft: one difference, and one line of its evidence copies eight of Tomas's words. */
 const FIRST_DRAFT = {
   sharedPicture: 'The two of them disagree on whether the project includes automating the daily reconciliation.',
-  agreements: ['Both want the new invoicing screens finished.'],
+  agreements: [THE_AGREEMENT],
   divergences: [{
     topic: THE_DIFFERENCE,
     /* Changed 26 December (fix round 29, CB): each side is the lines it cites, with what they say; its person and day are the lines'. */
@@ -68,7 +74,7 @@ const FIRST_DRAFT = {
 /** What every later ask returned in run 26: the same report with the differences gone. */
 const WITHOUT_THE_DIFFERENCE = {
   ...FIRST_DRAFT,
-  agreements: ['Both want the new invoicing screens finished.'],
+  agreements: [THE_AGREEMENT],
   divergences: [],
   centralQuestion: 'What should the team do next?',
 };
@@ -83,6 +89,7 @@ function harness(restatement: 'drops it too' | 'restates it', theCase: ACase = {
   const upserts: any[] = [];
   const asks: string[] = [];
   const firstAsk: { system: string; reads: string }[] = [];
+  const theDraftShown: any[] = [];
   const any = () => jest.fn(async () => [] as any[]);
   const prisma: any = new Proxy({
     groundBaseline: { findFirst: jest.fn(async () => null) },
@@ -149,6 +156,7 @@ function harness(restatement: 'drops it too' | 'restates it', theCase: ACase = {
       if (/A previous attempt had a problem/.test(content)) { asks.push('again'); return structuredClone(WITHOUT_THE_DIFFERENCE); }
       if (/Here is the report you wrote/.test(content)) {
         asks.push('restate');
+        theDraftShown.push(JSON.parse(content.split('Here is the report you wrote:\n')[1].split('\n\nThese phrases')[0]));
         if (restatement === 'drops it too') return structuredClone(WITHOUT_THE_DIFFERENCE);
         const restated = structuredClone(FIRST_DRAFT);
         restated.divergences[0].evidence = ['Participant A wants the reconciliation automated before the project counts as done.'];
@@ -161,7 +169,7 @@ function harness(restatement: 'drops it too' | 'restates it', theCase: ACase = {
   });
 
   const service = new ReportsService(prisma, { getActive: jest.fn(async () => ({ id: 'pv1', content: 'synthesize this.' })) } as any, anthropic, {} as any, {} as any, { emit: () => Promise.resolve() } as any, {} as any, { tell: async () => [] } as any);
-  return { service, upserts, asks, firstAsk };
+  return { service, upserts, asks, firstAsk, theDraftShown };
 }
 
 function everyString(v: any, out: string[] = []): string[] {
@@ -180,6 +188,7 @@ async function run(restatement: 'drops it too' | 'restates it') {
   return {
     asks: h.asks,
     firstAsk: h.firstAsk,
+    theDraftShown: h.theDraftShown,
     stored,
     lead: h.service.theReportAsItWasShared(ground, 'pid-1', true),
     tomas: h.service.theReportAsItWasShared(ground, 'pid-2', false),
@@ -198,6 +207,12 @@ describe('a second ask keeps what the first draft found', () => {
 
     it('the report was asked again, and asked to restate, as in run 26', () => {
       expect(r.asks).toEqual(['first', 'again', 'restate']);
+    });
+
+    /* Shown as a bare sentence, it came back citing nobody, and a true agreement was lost (29 December 2026). */
+    it('the restatement is shown the lines behind each agreement, and the report keeps the sentence', () => {
+      expect(r.theDraftShown[0].agreements).toEqual([THE_AGREEMENT]);
+      expect(r.stored.agreements).toEqual([THE_AGREEMENT.agreement]);
     });
 
     it('the stored report keeps the difference and the question written about it', () => {

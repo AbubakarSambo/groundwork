@@ -86,7 +86,8 @@ const FIRST = {
   observations: [{ words: 'ok thanks', from: [3], observed: 'other', what: 'Said thanks.' }],
   nothingToRecord: [3],
 };
-const SECOND = { summary: '', observations: [{ words: 'the van broke down twice, it cost us a day', from: [4], observed: 'overload', what: 'The van broke down twice.' }], nothingToRecord: [] };
+/* The breakdown is a work update as well as a sign of overload (28 December 2026): held only in observations, which are the lead's alone, it never reached the record, and it is no longer counted as read. */
+const SECOND = { summary: '', workUpdates: [{ words: 'the van broke down twice, it cost us a day', from: [4], work: 'The delivery van' }], observations: [{ words: 'the van broke down twice, it cost us a day', from: [4], observed: 'overload', what: 'The van broke down twice.' }], nothingToRecord: [] };
 
 describe('the assessment of a check-in', () => {
   it('is one call, then a second only for the message the first left unmatched, and every message is accounted for', async () => {
@@ -104,6 +105,29 @@ describe('the assessment of a check-in', () => {
     expect(a.measure.modelCalls).toBe(2 + THE_TIMES_IT_IS_ASKED);
     expect(a.measure.msFromCloseToReady).toBeGreaterThanOrEqual(0);
     expect(w.logged.find((l) => l.startsWith('assessment-measure'))).toMatch(new RegExp(`calls=${2 + THE_TIMES_IT_IS_ASKED} msFromClose=\\d+ messages=4 matchedFirst=3 addedSecond=1 keptWhole=0`));
+  });
+
+  it("reads again what a person said that only a list kept for the lead holds, so it reaches the record (28 December 2026)", async () => {
+    /* Ada's words were only in roleSignals, which is never a line of the record, and the report said both founders agreed Tunde ran the product. */
+    const KEEPS = "The most important area I'm keeping is product direction.";
+    const ada = [{ id: 'a0', role: 'AI', content: 'What are you keeping?' }, { id: 'a1', role: 'PERSON', content: KEEPS, createdAt: new Date('2026-12-28T08:00:00Z') }];
+    const first = { summary: 'Ada keeps product direction.', roleSignals: [{ words: KEEPS, from: [1], did: 'Keeps product direction.', part: 'what they are responsible for' }], nothingToRecord: [] };
+    const second = { summary: '', claims: [{ words: KEEPS, from: [1], claim: 'Ada keeps product direction', proof: 'said' }], nothingToRecord: [] };
+    const w = aWorld({ answers: [first, second], turns: ada });
+    const a = (await assessTheConversation(w.deps, 'ci-2', { howItEnded: 'finished by the person', closedAt: new Date() }))!;
+    expect(w.calls).toHaveLength(2);
+    expect(w.calls[1].content).toContain(`[1] THE PERSON: ${KEEPS}`);
+    expect(theRecordLinesIn(a, () => false).map((l) => l.text)).toEqual([KEEPS]);
+  });
+
+  it('never reads again a remark about a named person or about how somebody is, so neither becomes a line', () => {
+    const said = new Map([[1, 'Brian is careless with the stock.'], [2, 'I am not coping.']]);
+    const parts = thePartsFrom({
+      summary: '', nothingToRecord: [],
+      observations: [{ words: said.get(1), from: [1], observed: 'other', what: 'A remark.' }, { words: said.get(2), from: [2], observed: 'overload', what: 'Not coping.' }],
+      marks: [{ words: said.get(1), aboutWhom: 'Brian' }, { words: said.get(2), wellbeing: true }],
+    }, said, { hasSetup: false, previous: null, givenRole: null, compares: false, isTheLead: true, read: 1 } as any);
+    expect(theUnmatched(parts, [{ n: 1 }, { n: 2 }] as any, said)).toEqual(new Map());
   });
 
   it('keeps whatever no read placed, whole and in their words, and is still ready', async () => {

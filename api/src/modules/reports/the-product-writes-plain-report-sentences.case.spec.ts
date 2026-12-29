@@ -60,8 +60,8 @@ describe('every sentence the reports compose is plain', () => {
 
   it('what the record cannot tell you, and what to settle first', () => {
     const out: string[] = [];
-    for (const documentsAttached of [0, 2]) for (const peopleWhoAnswered of [2, 4]) for (const anybodyAskedWhoArrangedThings of [false, true]) {
-      out.push(...failures('cannot tell', whatThisCannotTellYou({ documentsAttached, peopleWhoAnswered, peopleInvited: 4, anybodyAskedWhoArrangedThings })));
+    for (const documentsAttached of [0, 2]) for (const peopleWhoAnswered of [2, 4]) {
+      out.push(...failures('cannot tell', whatThisCannotTellYou({ documentsAttached, peopleWhoAnswered, peopleInvited: 4 })));
     }
     const commitments: any = [{ what: 'Send the quote', who: 'Rukia Mwangi', status: 'OPEN', restatedIn: [1, 2, 3], saidWordForWord: false }];
     const dependencies: any = [{ chased: false, onParticipantId: 'p-1' }, { chased: false, onParticipantId: null }];

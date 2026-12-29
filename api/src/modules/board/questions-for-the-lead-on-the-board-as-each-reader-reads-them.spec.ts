@@ -32,8 +32,8 @@ describe('Questions for the lead, as each person reads them', () => {
     expect(b.questionsForTheLead.map((q: any) => q.because)).toEqual([
       'Femi Okonkwo said it in check-ins 1, 2 and 3, and nobody has said whether it happened.',
       'Kwame Mensah\'s commitment, "I\'ll be following up with each client directly over the next week to chase down the missing documents", was marked done in check-in 1, and in check-in 2 Kwame Mensah said it again as something still to do.',
-      'Nothing on record says anybody has, so only you can find out whether it was raised outside the check-in.',
-      'Nothing on record says anybody has chased it, so only you can find out what was done outside the check-in.',
+      'It may have been raised outside the check-in, and only you can find out.',
+      'Something may have been done outside the check-in, and only you can find out.',
     ]);
   });
 
@@ -47,7 +47,7 @@ describe('Questions for the lead, as each person reads them', () => {
     ];
     for (const [b, four] of [[await boardAs({ ...RECORD, createdByUserId: 'u-setup' }, ...SETUP_ADMIN), THE_FOUR], [await boardAs(RECORD, ...JUMA), outside]] as const) {
       expect(questions(b)).toEqual(four);
-      expect(b.questionsForTheLead[2].because).toBe('Nothing on record says anybody has, so only Bisi Adeyemi can find out whether it was raised outside the check-in.');
+      expect(b.questionsForTheLead[2].because).toBe('It may have been raised outside the check-in, and only Bisi Adeyemi can find out.');
     }
   });
 

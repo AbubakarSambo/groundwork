@@ -64,7 +64,7 @@ describe('the product\'s own stamp is never read as the person taking it higher'
       status: 'WAITING', ...STAMP_ONLY, statedInSession: 1,
     } as any], (id: string) => (id === 'felix' ? 'Felix Ndungu' : id), 4);
     expect(d.say).not.toMatch(/went back about it|taken above|escalat/i);
-    expect(d.say).toContain('nothing on record says anybody has chased it since');
+    expect(d.say).not.toMatch(/chased|escalat/);
   });
 
   it('what Felix\'s next check-in is told holds no escalation he did not make', () => {

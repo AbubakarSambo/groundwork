@@ -32,8 +32,26 @@ export const EACH_SIDE_IS_ITS_LINES = {
   },
 };
 
+/**
+ * AN AGREEMENT IS TWO PEOPLE'S LINES (29 December 2026). It was free text, so "Both have stated that a clear process for resolving deadlocks is
+ * needed" was served when only Ada had said it, and Tunde was never asked. The writer now gives each person's lines first, as a difference does,
+ * and then what those lines share; an agreement whose lines are one person's is not kept.
+ */
+export const WHAT_EVERYBODY_AGREES = {
+  type: 'array',
+  description: 'What two or more people each said themselves, and see the same way.',
+  items: {
+    type: 'object',
+    properties: {
+      positions: { ...EACH_SIDE_IS_ITS_LINES, description: `What each person who agrees said about it, one entry for each person. ${EACH_SIDE_IS_ITS_LINES.description.replace(/^.*?\. A side/, 'A side')}` },
+      agreement: { type: 'string', description: 'One plain, full sentence with only what is in every one of those entries: a part that only one of them said is left out, however likely it is that the others agree. Each is said as its lines stand: what a person said, unless their line is marked proven.' },
+    },
+    required: ['positions', 'agreement'],
+  },
+};
+
 /** The rule for the writer, said with the lines. */
-export const CITE_EACH_SIDE = `EACH SIDE OF A DIFFERENCE IS ITS LINES. Every line below starts with its id, "(line ...)". In divergences, give each person\'s side as the ids of their own lines, with what those lines say in your own words. Who said them and on which day are read from the lines. Set two people\'s lines against each other only where both are about the same thing and they disagree. ${WHEN_TWO_ACCOUNTS_DISAGREE}`;
+export const CITE_EACH_SIDE = `EACH SIDE OF A DIFFERENCE IS ITS LINES. Every line below starts with its id, "(line ...)". In divergences, give each person\'s side as the ids of their own lines, with what those lines say in your own words. Who said them and on which day are read from the lines. Set two people\'s lines against each other only where both are about the same thing and they disagree. ${WHEN_TWO_ACCOUNTS_DISAGREE}\n\nAN AGREEMENT IS EACH PERSON\'S LINES TOO. In agreements, give each person\'s lines the same way, and then only what all of them said. Somebody who was not asked, or said nothing about it, has not agreed. When only one person said it, it is not an agreement; say it in the shared picture as what that person said.`;
 
 export interface ALineCited { id: string; participantId: string | null; text: string; createdAt: Date | string }
 
@@ -55,18 +73,28 @@ function theDays(lines: ALineCited[]): string {
   return days.length > 1 ? `${days.slice(0, -1).join(', ')} and ${days[days.length - 1]}` : days[0];
 }
 
+/** Each side as the one person its lines are; a side whose lines are two people's, or none on the record, is not a side. */
+function theSidesOf(positions: unknown, r: Pick<TheLinesToCite, 'lines'>) {
+  return ((Array.isArray(positions) ? positions : []) as any[]).flatMap((p) => {
+    const ls = [...new Set((Array.isArray(p?.lines) ? p.lines : []).map(idOf))].map((id) => r.lines.get(id as string)).filter((l): l is ALineCited => !!l && !!l.participantId);
+    const who = new Set(ls.map((l) => l.participantId));
+    return ls.length && who.size === 1 && words(p?.says) ? [{ pid: ls[0].participantId!, lines: ls, says: words(p.says) }] : [];
+  });
+}
+
+/** The report's agreements, kept where two people's own lines are behind each. */
+export function agreementsFromTheLinesTheyCite(agreements: unknown, r: Pick<TheLinesToCite, 'lines'>): { kept: { agreement: string; positions: unknown }[]; leftOut: string[] } {
+  const said = (Array.isArray(agreements) ? agreements : []).map((a: any) => ({ agreement: String(a?.agreement ?? '').trim(), positions: a?.positions, people: new Set(theSidesOf(a?.positions, r).map((x) => x.pid)).size })).filter((a) => a.agreement);
+  return { kept: said.filter((a) => a.people > 1).map(({ agreement, positions }) => ({ agreement, positions })), leftOut: said.filter((a) => a.people < 2).map((a) => a.agreement) };
+}
+
 /** The report's differences with each side's person and day filled from the lines it cites; a difference whose sides are not about one item is left out. */
 export function eachSideFromTheLinesItCites(divergences: unknown, r: TheLinesToCite): { divergences: any[]; leftOut: string[] } {
   const kept: any[] = [];
   const leftOut: string[] = [];
   for (const d of Array.isArray(divergences) ? divergences : []) {
     if (!d || typeof d !== 'object') continue;
-    /* Each side as the one person its lines are; a side whose lines are two people's, or none on the record, is not a side. */
-    const sides = ((Array.isArray(d.positions) ? d.positions : []) as any[]).flatMap((p) => {
-      const ls = [...new Set((Array.isArray(p?.lines) ? p.lines : []).map(idOf))].map((id) => r.lines.get(id as string)).filter((l): l is ALineCited => !!l && !!l.participantId);
-      const who = new Set(ls.map((l) => l.participantId));
-      return ls.length && who.size === 1 && words(p?.says) ? [{ pid: ls[0].participantId!, lines: ls, says: words(p.says) }] : [];
-    });
+    const sides = theSidesOf(d.positions, r);
     const people = new Set(sides.map((x) => x.pid));
     /* Where any side is about an item, every side is about one they share, and the one named in `about` where it is any side's. Where no
        line is about any item (what doing well means, on a check-in with no work tracked), the record has nothing to pair them by. */

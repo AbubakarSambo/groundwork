@@ -2,7 +2,7 @@ import { SESSION_CLOSE_MARKER } from './the-close-marker';
 import { SENTENCES_SCHEMA } from '../account/a-fact-is-a-pointer';
 import { ABOUT_HOW_LONG } from '../../common/how-long-a-check-in-takes';
 import { A_DIFFERENCE_NEEDS_TWO_PEOPLE, ABOUT_ONE_RECORD } from '../reports/a-difference-is-two-people-disagreeing';
-import { EACH_SIDE_IS_ITS_LINES } from '../reports/each-side-is-the-lines-it-cites';
+import { EACH_SIDE_IS_ITS_LINES, WHAT_EVERYBODY_AGREES } from '../reports/each-side-is-the-lines-it-cites';
 import { BLOCKER_TRACE_PROMPT, BLOCKER_TRACE_PROMPT_KEY } from './where-the-blocker-started';
 import { ANCHOR_LEAD_PROMPT, ANCHOR_LEAD_PROMPT_KEY } from './the-anchor-lead-conversation';
 import { ANCHOR_PARTICIPANT_PROMPT, ANCHOR_PARTICIPANT_PROMPT_KEY } from './the-anchor-weekly-check-in';
@@ -4667,7 +4667,7 @@ export function buildRuntimeContext(ctx: PromptContext): string {
 /* The shared picture is sentences (one-source plan, step 4): each fact of the work a pointer to the check-in's account, said for each reader when it is served. */
 export const THE_SHARED_PICTURE = { ...SENTENCES_SCHEMA, description: 'Plain-language synthesis of the situation from both records, in sentences. Do not say here whether people agree or disagree, or that nobody disagrees: every disagreement goes in divergences, and the opening says it from there. What somebody reported is either quoted in quotation marks, as they said it, or joined after "that" as part of your sentence, starting in lower case unless its first word is a name.' } as const;
 export const EVERY_DISAGREEMENT_IS_IN_THE_LIST = 'Every disagreement you see is here, and only here: nothing else in this report says people disagree. ';
-export const WHAT_EVERYBODY_AGREES = { type: 'array', items: { type: 'string' }, description: 'What everyone sees the same way. Each is said as its lines stand: what a person said, unless their line is marked proven.' } as const;
+export { WHAT_EVERYBODY_AGREES };
 
 export const NEW_STARTING_REPORT_SCHEMA = {
   name: 'emit_report',
