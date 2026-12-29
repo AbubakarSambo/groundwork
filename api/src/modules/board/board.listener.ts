@@ -1,3 +1,4 @@
+import { aReportWaitsForThis } from '../conversation/a-person-never-waits-behind-a-report';
 import { theCoachingIsWordedWith } from './the-coaching-in-our-own-words';
 import { keepOnTheItem } from './one-thing-kept-on-an-item';
 import { withTheirSources, withoutTheSourcesOf, theSourceOfALine, theSourcesTogether, DETAILS_FROM, whatOtherLinesGave, type WhereADetailCameFrom } from '../account/a-detail-keeps-its-source';
@@ -147,7 +148,8 @@ export class BoardListener {
   @OnEvent(GroundworkEvents.ASSESSMENT_READY)
   async onCheckInCompleted(e: CheckInCompletedEvent | AssessmentReadyEvent) {
     try {
-      await this.readWhatACheckInChanges(e);
+      /* The report is written once these are in, so they go before the reads it does not need. */
+      await aReportWaitsForThis(() => this.readWhatACheckInChanges(e));
     } finally {
       /* Said even when a read failed: the report is still written, from the record as it stands. */
       this.events?.emit(GroundworkEvents.READ_ONTO_THE_BOARD, e);

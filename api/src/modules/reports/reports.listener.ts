@@ -1,3 +1,4 @@
+import { aReportWaitsForThis } from '../conversation/a-person-never-waits-behind-a-report';
 import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from '../grounds/the-sessions-done';
 import { leaveOutTheDifferencesTheRecordMovedPast } from './a-difference-the-record-moved-past';
 import { CLOSED_BY_THE_CLOCK } from '../../common/closed-by-the-clock';
@@ -133,7 +134,12 @@ export class ReportsListener {
   }
 
   /** The report built, and released once everybody is through: exactly what the completion did, moved here unchanged. */
-  private async writeAndRelease(event: CheckInCompletedEvent) {
+  private writeAndRelease(event: CheckInCompletedEvent) {
+    /* People wait for this report. One written again because the record moved takes its turn with the rest (writeTheStoryAgain). */
+    return aReportWaitsForThis(() => this.writeItAndReleaseIt(event));
+  }
+
+  private async writeItAndReleaseIt(event: CheckInCompletedEvent) {
     /* A set-up conversation alone is no account: with nothing on the record from anyone, a report would be written from nothing. */
     if (await this.thereIsNothingToWriteAReportFrom(event)) return;
 
