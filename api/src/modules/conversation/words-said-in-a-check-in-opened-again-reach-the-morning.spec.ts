@@ -2,7 +2,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { ConversationService } from './conversation.service';
 import { THE_ASSESSMENT_PROMPT } from './the-assessment';
-import { oneReadAtATime, THE_LONGEST_WAIT_MS } from './the-read-is-owed';
+import { oneReadAtATime } from './the-read-is-owed';
 import { BoardListener } from '../board/board.listener';
 import { theStagesKept } from '../board/a-deals-stages-are-kept';
 import { whatTheRiskWriterReads } from '../board/the-risk-writer';
@@ -53,6 +53,7 @@ const READ_WITH_THE_DONE = {
 };
 const THE_MODEL_FAILS = 'fails';
 const THE_MODEL_NEVER_ANSWERS = 'never answers';
+const THE_CEILING_MS = 10 * 60 * 1000;
 
 /** Lerato's check-in, the record, the board's items, and the one service every message, sweep and close goes through. */
 /* Each test's check-in is its own: a read the model never answers keeps its check-in's place in the one read at a time (oneReadAtATime,
@@ -152,7 +153,8 @@ function theStockCheckIn() {
       if (String(asked?.[0]?.content ?? '').includes('THESE WORDS WERE NOT YET RECORDED')) return null;
       const a = answers.shift() ?? null;
       modelCalls.push(a);
-      if (a === THE_MODEL_NEVER_ANSWERS) return new Promise(() => undefined);
+      /* A call the model does not answer ends at its ceiling (anthropic.service.ts, theLongestCall), as every model call does. */
+      if (a === THE_MODEL_NEVER_ANSWERS) return new Promise((_, no) => setTimeout(() => no(new Error('the model call passed its ceiling')), THE_CEILING_MS));
       return a === THE_MODEL_FAILS ? null : a;
     }),
   };
@@ -202,7 +204,7 @@ function theStockCheckIn() {
     return svc.finishTheSession(row(), 'the clock', { waitForTheCard: false });
   };
   /* What the close set going, finished: the next read of this check-in in line runs only once it is done. */
-  const theCloseIsWritten = () => oneReadAtATime(ID, async () => undefined, 24 * 3600_000);
+  const theCloseIsWritten = () => oneReadAtATime(ID, async () => undefined);
 
   /* The first close, on 4 November: the record and the board as they stood after it. */
   const theFirstClose = async () => {
@@ -305,7 +307,9 @@ describe("words said in a check-in opened again reach Baraka's next morning, rea
     expect(bed.state.owed.map((w: any) => w.step)).toEqual(['the assessment']);
   });
 
-  it('a read that never answers does not hold up the close: the close goes ahead after the longest wait and writes her words', async () => {
+  /* Changed 28 December (retest 55, D-03-R54-01): the close no longer goes ahead beside a read still running, which let two reads write at once.
+     The model call that does not answer ends at its ceiling, and the close's read then runs and writes her words. */
+  it('a read the model does not answer ends at the call\'s ceiling, and then the close reads and writes her words', async () => {
     jest.useFakeTimers({ doNotFake: ['Date', 'nextTick', 'setImmediate', 'queueMicrotask'] });
     const bed = theStockCheckIn();
     await bed.theFirstClose();
@@ -318,7 +322,7 @@ describe("words said in a check-in opened again reach Baraka's next morning, rea
 
     const closed = await bed.theClockClosesIt();
     expect(closed).toMatchObject({ status: 'completed' });
-    await jest.advanceTimersByTimeAsync(THE_LONGEST_WAIT_MS);
+    await jest.advanceTimersByTimeAsync(THE_CEILING_MS);
     for (let i = 0; i < 50 && !bed.lines.some((l) => l.text === DONE_WORDS); i++) await new Promise((r) => setImmediate(r));
     /* The close read it itself (its second read, for her two short answers, is the assessment's own completeness check). */
     expect(bed.modelCalls[2]).toBe(READ_WITH_THE_DONE);

@@ -8167,7 +8167,7 @@ ${told}` : '';
          * What was said in it was read onto the record once they had gone quiet (R7-14, readTheCheckInsOpenedAgainThatWentQuiet). The clock
          * closing it after that brings nothing new, so it is read again only where something they said is still not read. A close by the
          * person is read as before: its last answer closed it, so that answer was read at the close (the end card's read, taken by
-         * assessAndThenRead). Either waits for a read of this check-in still running (oneReadAtATime), at most THE_LONGEST_WAIT_MS, never for ever.
+         * assessAndThenRead). Either waits for a read of this check-in still running (oneReadAtATime).
          */
         const readAgain = oneReadAtATime(checkIn.id, async () => {
           if (by === 'the person') return this.assessAndThenReadNow(checkIn, { howItEnded: 'finished by the person', closedAt: new Date() });
