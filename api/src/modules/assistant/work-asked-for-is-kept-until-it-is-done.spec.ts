@@ -330,6 +330,17 @@ describe('what the final test found, put right (29 December 2026)', () => {
     expect(said!.said).toContain('I have let Grace know');
   });
 
+  it('and the reason stays with whoever gave it: neither the person who asked nor the person doing it reads it when they ask', async () => {
+    const o = anOffice();
+    o.prisma.commitment.rows.push({ id: 'w1', organizationId: ORG, personExternalId: 'x-tomas', askedByExternalId: 'x-halima', text: 'Send Halima the drawings.', state: 'OPEN', stands: null, updates: [], dueAt: null, dueSaid: null, statedAt: o.clock.now });
+    await o.says('ebele', 'Put that on hold, Tomas has had a loss', { changes: [{ work: 1, does: 'hold', why: 'Tomas has had a loss.' }] });
+    for (const who of ['x-halima', 'x-tomas']) {
+      const read = await theWorkAskedForInWords(o.prisma, { organizationId: ORG, who, now: o.clock.now });
+      expect(read).toContain('set this aside for now');
+      expect(read).not.toContain('loss');
+    }
+  });
+
   it('still leaves work alone where the speaker neither asked for it nor has the doer reporting to them', async () => {
     const o = anOffice();
     await o.prisma.commitment.create({ data: { organizationId: ORG, personExternalId: 'x-grace', askedByExternalId: 'x-tomas', text: 'Read the memo.', statedAt: o.clock.now } });

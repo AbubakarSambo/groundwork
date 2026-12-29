@@ -16,7 +16,8 @@ import { addACommitment } from './a-commitment-has-one-writer';
 export type HowItStands = 'in_hand' | 'stuck' | 'on_hold' | 'said_done' | 'checked';
 export const HOW_IT_STANDS: HowItStands[] = ['in_hand', 'stuck', 'on_hold', 'said_done', 'checked'];
 
-export interface AWordOnIt { on: string; by: string; says: string; stands?: HowItStands | null }
+/** `why` is the reason whoever changed it gave, which only they read: it is theirs to tell ("Tomas has had a loss"). */
+export interface AWordOnIt { on: string; by: string; says: string; stands?: HowItStands | null; why?: string }
 
 /** `every`: asked again each working day, or each week, by the person's own manager, until they stop it or set it aside. */
 export type HowOften = 'weekday' | 'week';
@@ -69,7 +70,7 @@ export async function aWordOnTheWork(prisma: PrismaService, w: Pick<WorkAskedFor
   await prisma.commitment.update({
     where: { id: w.id },
     data: {
-      updates: [...(Array.isArray(row.updates) ? row.updates : []), { ...word, says: clean(word.says) }] as any,
+      updates: [...(Array.isArray(row.updates) ? row.updates : []), { ...word, says: clean(word.says), ...(word.why ? { why: clean(word.why) } : {}) }] as any,
       ...(word.stands !== undefined ? { stands: word.stands } : {}),
       ...(change.state ? { state: change.state, resolvedAt: ends ? new Date(word.on) : null } : {}),
       ...(change.waitingOn !== undefined ? { waitingOn: change.waitingOn } : {}),
@@ -86,7 +87,7 @@ const STANDS_SAID: Record<HowItStands, string> = {
 
 /** How one piece of work stands, in words a reader of the record is given. */
 export function howTheWorkStands(w: WorkAskedFor, now: Date): string {
-  if (w.state === 'DROPPED') return 'stopped by the person who asked for it, which is not a failure';
+  if (w.state === 'DROPPED') return 'stopped, which is not a failure';
   if (w.state === 'KEPT') return STANDS_SAID[w.stands === 'checked' ? 'checked' : 'said_done'];
   const late = w.dueAt && w.stands !== 'on_hold' && w.dueAt.toISOString().slice(0, 10) < now.toISOString().slice(0, 10) ? ', and its day has passed' : '';
   return `${w.stands ? STANDS_SAID[w.stands] : 'open, and nothing has been said about it yet'}${w.waitingOn ? `, waiting on ${w.waitingOn}` : ''}${late}`;
@@ -106,7 +107,7 @@ export async function theWorkAskedForInWords(prisma: PrismaService, a: { organiz
     const until = away.get(people.find((p) => p.externalId === w.doer)?.linkedUserId);
     return [
       `- ${w.what} Asked by ${nameOf(w.askedBy)} of ${nameOf(w.doer)} at ${aTimeSaid(w.askedOn, zone)}. ${w.dueAt || w.dueSaid ? `Due ${w.dueAt ? w.dueAt.toISOString().slice(0, 10) : w.dueSaid}.` : w.every ? `It is asked every ${w.every === 'week' ? 'week' : 'working day'}.` : 'No day was given for it.'} It is ${howTheWorkStands(w, a.now)}.${until && w.state === 'OPEN' && w.doer !== a.who ? ` ${nameOf(w.doer)} is away until ${until}.` : ''}`,
-      ...w.updates.map((u) => `    ${nameOf(u.by)}, ${aTimeSaid(new Date(u.on), zone)}: ${u.says}`),
+      ...w.updates.map((u) => `    ${nameOf(u.by)}, ${aTimeSaid(new Date(u.on), zone)}: ${u.says}${u.why && u.by === a.who ? ` ${u.why}` : ''}`),
     ].join('\n');
   };
   const mine = all.filter((w) => w.askedBy === a.who);

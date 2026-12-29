@@ -132,7 +132,7 @@ export async function whatAMessageChanges(doors: TheCarryDoors, a: {
     const did = c.does === 'stop' ? 'stopped this work' : c.does === 'hold' ? 'set this aside for now' : c.does === 'resume' ? 'asked for this to carry on' : c.does === 'move' && moved ? `moved this to ${moved}` : null;
     if (!did) continue;
     const says = `${firstOf(me.externalId)} ${did}.`;
-    await aWordOnTheWork(prisma, w, word(`${says}${why ? ` ${why}` : ''}`, c.does === 'hold' ? 'on_hold' : c.does === 'resume' ? 'in_hand' : undefined),
+    await aWordOnTheWork(prisma, w, { ...word(says, c.does === 'hold' ? 'on_hold' : c.does === 'resume' ? 'in_hand' : undefined), ...(why ? { why } : {}) },
       c.does === 'stop' ? { state: 'DROPPED' } : c.does === 'resume' ? { state: 'OPEN' } : c.does === 'move' ? { dueAt: dayOf(c.due), dueSaid: line(c.due_said) || null } : {});
     /* The change and never the reason: why is the speaker's to tell. */
     if (w.askedBy !== me.externalId) changedFor.set(w.askedBy, [...(changedFor.get(w.askedBy) ?? []), { w, says, done: false }]);
