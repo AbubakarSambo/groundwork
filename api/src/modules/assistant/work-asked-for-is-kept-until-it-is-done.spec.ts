@@ -122,6 +122,16 @@ describe('work asked for is kept until it is done', () => {
     expect(itMayChangeTheWork({ is: 'request', checkInId: null, stops: false, means: { kind: 'delegate' } } as any, true)).toBe(true);
   });
 
+  it('still has the news on work that finished this week, and takes it up again as open work', async () => {
+    const o = anOffice();
+    await o.says('ebele', 'Tomas should arrange the meeting', { messages: [] });
+    const work = await o.prisma.commitment.create({ data: { organizationId: ORG, personExternalId: 'x-tomas', askedByExternalId: 'x-ebele', text: 'Arrange the ministry meeting.', state: 'KEPT', stands: 'said_done', resolvedAt: new Date('2027-01-04T10:00:00Z'), updates: [{ on: '2027-01-04T10:00:00Z', by: 'x-tomas', says: 'Tomas will send the drawings by Wednesday.' }] } });
+    await o.says('ebele', 'Make sure everyone follows through', { messages: [] });
+    expect(o.seen[o.seen.length - 1]).toContain('Tomas will send the drawings by Wednesday.');
+    await o.says('ebele', 'Arrange it again', { changes: [{ work: 1, does: 'resume', why: '' }] });
+    expect(work.state).toBe('OPEN');
+  });
+
   it('knows each person by the job on their profile, so what they are asked is about their own work', async () => {
     const o = await tomasIsAsked();
     await o.prisma.user.updateMany({ where: { id: 'tomas' }, data: { jobTitle: 'Store keeper' } });

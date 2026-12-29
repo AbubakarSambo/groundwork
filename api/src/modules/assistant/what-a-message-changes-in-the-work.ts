@@ -59,7 +59,7 @@ export async function whatAMessageChanges(doors: TheCarryDoors, a: {
   const nameOf = (externalId: string) => roster.find((r) => r.externalId === externalId)?.displayName ?? 'somebody';
   const firstOf = (externalId: string) => nameOf(externalId).split(/\s+/)[0];
   const reportsToMe = (p: APersonToCarryTo) => entryOf(p)?.managerExternalId === me.externalId;
-  const work = await theWorkAskedFor(prisma, a.organizationId, { of: me.externalId, doers: a.heardInACheckIn ? [] : people.filter(reportsToMe).map((p) => entryOf(p)?.externalId).filter(Boolean), openOnly: true });
+  const work = await theWorkAskedFor(prisma, a.organizationId, { of: me.externalId, doers: a.heardInACheckIn ? [] : people.filter(reportsToMe).map((p) => entryOf(p)?.externalId).filter(Boolean), endedSince: new Date(a.now.getTime() - 7 * 86_400_000) });
   if (a.heardInACheckIn && !work.some((w) => w.doer === me.externalId)) return null;
   if (!work.length && !people.length) return null;
   const away = await whoIsAwayOn(prisma, people.map((p) => p.userId).filter((x): x is string => !!x), a.organizationId, a.now).catch(() => new Map<string, string>());
@@ -85,7 +85,7 @@ export async function whatAMessageChanges(doors: TheCarryDoors, a: {
     `The speaker: ${me.displayName}${me.managerExternalId ? `, who reports to ${nameOf(me.managerExternalId)}` : ''}.`,
     '', 'The people they can write to through you:',
     ...people.map((p, i) => `${i + 1}. ${p.name}${jobOf(p) ? `, ${jobOf(p)}` : ''}. ${reportsToMe(p) ? 'Reports to the speaker.' : entryOf(p)?.externalId === me.managerExternalId ? 'The speaker reports to them.' : `Reports to ${entryOf(p)?.managerExternalId ? nameOf(entryOf(p).managerExternalId) : 'nobody on the list'}.`}${p.userId && away.has(p.userId) ? ` Away until ${away.get(p.userId)}.` : ''}`),
-    '', 'Work asked for through you that is open:',
+    '', 'Work asked for through you that is open, or that ended in the last week:',
     ...(work.length ? work.map((w, i) => `${i + 1}. ${w.what} Asked by ${w.askedBy === me.externalId ? 'the speaker' : nameOf(w.askedBy)} of ${w.doer === me.externalId ? 'the speaker' : nameOf(w.doer)} on ${aTimeSaid(w.askedOn, zone)}.${w.dueAt ? ` Due ${w.dueAt.toISOString().slice(0, 10)}.` : w.dueSaid ? ` Due ${w.dueSaid}.` : ''} It is ${howTheWorkStands(w, a.now)}.${w.askedBy === me.externalId ? ' The speaker may change or stop it.' : ` Only ${nameOf(w.askedBy)} may change or stop it.`}${w.updates.length ? ` Said about it so far: ${w.updates.slice(-4).map((u) => u.says).join(' ')}` : ''}`) : ['None.']),
     ...(promised.length ? ['', 'What these people also have open from their check-ins, which has no number and is changed there:', ...promised] : []),
     '', 'What the speaker told you before that still stands:',
@@ -126,7 +126,7 @@ export async function whatAMessageChanges(doors: TheCarryDoors, a: {
     const why = line(c.why);
     if (c.does === 'stop') await aWordOnTheWork(prisma, w, word(`${firstOf(me.externalId)} stopped this work.${why ? ` ${why}` : ''}`), { state: 'DROPPED' });
     if (c.does === 'hold') await aWordOnTheWork(prisma, w, word(`${firstOf(me.externalId)} set this aside for now.${why ? ` ${why}` : ''}`, 'on_hold'));
-    if (c.does === 'resume') await aWordOnTheWork(prisma, w, word(`${firstOf(me.externalId)} asked for this to carry on.${why ? ` ${why}` : ''}`, 'in_hand'));
+    if (c.does === 'resume') await aWordOnTheWork(prisma, w, word(`${firstOf(me.externalId)} asked for this to carry on.${why ? ` ${why}` : ''}`, 'in_hand'), { state: 'OPEN' });
     if (c.does === 'move' && (dayOf(c.due) || line(c.due_said))) await aWordOnTheWork(prisma, w, word(`${firstOf(me.externalId)} moved this to ${dayOf(c.due) ? daySaid(dayOf(c.due)!) : line(c.due_said)}.${why ? ` ${why}` : ''}`), { dueAt: dayOf(c.due), dueSaid: line(c.due_said) || null });
   }
 
