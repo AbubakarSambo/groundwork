@@ -64,7 +64,7 @@ import { saidWithNoCheckInRunning } from './said-with-no-check-in-running';
 import { clearTheWaitsTheRecordEnds } from '../conversation/a-wait-is-over-from-what-it-means';
 import { theFactsOnRecord } from '../conversation/the-facts-on-record';
 import { theMessagesSentThroughGroundwork, whatHappenedToIt } from '../conversation/what-was-sent-through-groundwork';
-import { theWorkAskedForInWords } from './the-work-asked-for';
+import { theWorkAskedForInWords, whatTheirLeaveTouches } from './the-work-asked-for';
 import { itAskedThemSomething, whatTheyToldMe } from './what-a-message-changes-in-the-work';
 import { keepTheCorrectionOnItsItem, keepItSettledByTheLead, aLineOfNewsWritten } from '../conversation/a-correction-is-kept-on-its-item';
 import { aWaitIsStillWaitedFor, theOpenWaits, whenAWaitEnded } from '../account/a-wait-is-open';
@@ -8692,6 +8692,7 @@ export class AssistantService {
     /* Who is off at the same time is said whenever two or more are off, however the question was put (D-13-R4-03). */
     const said = (rows: AwayRow[], scope: Parameters<typeof whoIsAwaySaid>[2]) => [whoIsAwaySaid(rows, window, scope), theClashesSaid(rows)].filter(Boolean).join(' ');
     const reader = { userId, organizationId };
+    const touched = async (off: AwayRow[]) => [await whatTheirLeaveTouches(this.prisma, { organizationId, userId, off, day: (d) => whenItWas(d, 'dayAndMonthLong') }).catch(() => '')].filter(Boolean).map((t) => text(t));
     const overlaps = (r: { startsOn: string; endsOn: string }) => r.startsOn <= window.to.toISOString().slice(0, 10) && r.endsOn >= window.from.toISOString().slice(0, 10);
     if (!this.leave) return rules(lane, text(LEAVE_IS_OFF_FOR_YOUR_QUESTION));
     const m = await this.prisma.organizationMembership.findUnique({ where: { userId_organizationId: { userId, organizationId } }, select: { role: true } }).catch(() => null);
@@ -8700,7 +8701,7 @@ export class AssistantService {
       const board = await this.leave.board(reader, new Date(), { from: window.from, to: window.to }).catch(() => null);
       if (!board) return rules(lane, text(LEAVE_IS_OFF_FOR_YOUR_QUESTION));
       const rows: AwayRow[] = board.off.filter(overlaps).map((o) => ({ name: o.name, startsOn: o.startsOn, endsOn: o.endsOn, standIn: o.standIn ?? null }));
-      return rules(lane, text(said(rows, m.role === 'ADMIN' ? 'everyone' : 'your team')));
+      return rules(lane, text(said(rows, m.role === 'ADMIN' ? 'everyone' : 'your team')), ...(await touched(rows)));
     }
     const mine = await this.leave.mine(reader).catch(() => null);
     /* Leave switched off for a member is said as it is for a lead, not as "no team" (privacy sweep finding 6). */
@@ -8713,7 +8714,7 @@ export class AssistantService {
     const team = m?.role === 'MEMBER' ? await Promise.resolve().then(() => this.leave!.teammatesOff(reader)).catch(() => null) : null;
     if (team) {
       const theirs: AwayRow[] = team.filter(overlaps);
-      return rules(lane, text(said([...rows, ...theirs].sort((a, b) => a.startsOn.localeCompare(b.startsOn)), 'your team')));
+      return rules(lane, text(said([...rows, ...theirs].sort((a, b) => a.startsOn.localeCompare(b.startsOn)), 'your team')), ...(await touched(theirs)));
     }
     /* A member with no department has no team, and says so plainly; a guest is only ever told their own leave (decision 75, item 28). */
     return rules(lane, text(whoIsAwaySaid(rows, window, m?.role === 'MEMBER' ? 'no team' : 'you')));

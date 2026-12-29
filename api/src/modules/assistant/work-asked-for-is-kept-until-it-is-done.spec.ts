@@ -1,12 +1,12 @@
 import { itAskedThemSomething, whatAMessageChanges, whatTheyToldMe } from './what-a-message-changes-in-the-work';
 import { answerTheCarryWaiting } from './a-message-is-carried';
-import { theWorkAskedForInWords } from './the-work-asked-for';
+import { theWorkAskedForInWords, whatTheirLeaveTouches } from './the-work-asked-for';
 import { itMayChangeTheWork } from './who-a-message-is-for';
 import { theWorkIsFollowedUp, whyAskToday, theFollowUpSaid } from '../team-loop/the-work-is-followed-up';
 import { SEED_PROMPTS } from '../conversation/prompt-library';
 import { whatTheyAlreadySaidToWhoRunsIt } from '../conversation/what-they-sent-while-no-check-in-ran';
 import { whatIsInStockBeforeBuying } from '../suites/what-is-in-stock-before-buying';
-import { whatThePersonReads } from '../grounds/missed-check-ins';
+import { theDayTheyLastSpokeOfTheirWork, whatThePersonReads } from '../grounds/missed-check-ins';
 import { WHAT_CHANGES_PROMPT, WHAT_CHANGES_PROMPT_KEY } from './what-a-message-changes-in-the-work.prompt';
 
 /*
@@ -375,5 +375,24 @@ describe('what the final test found, put right (29 December 2026)', () => {
     const said = whatThePersonReads({ inARow: 4, stage: 3 as any }, { leadName: 'Ebele', somebodyWaitsOnThem: false, heardOn: 'Monday' });
     expect(said).toContain('Thank you for telling me on Monday how your work stands. Your last four check-ins still have no answer.');
     expect(said).toContain('Ebele will see this.');
+  });
+
+  it('says what somebody being away touches, from what this reader asked for and nobody else, and only for the people already named', async () => {
+    const o = anOffice();
+    const add = (by: string, doer: string, text: string, due: string | null) => o.prisma.commitment.create({ data: { organizationId: ORG, personExternalId: doer, askedByExternalId: by, text, dueAt: due && new Date(due), statedAt: o.clock.now } });
+    await add('x-ebele', 'x-tomas', 'Send the drawings.', '2027-01-13');
+    await add('x-ebele', 'x-tomas', 'Plan the workshop.', '2027-03-01');
+    await add('x-halima', 'x-tomas', 'Help with a private matter.', null);
+    await add('x-ebele', 'x-grace', 'Read the memo.', null);
+    const said = await whatTheirLeaveTouches(o.prisma, { organizationId: ORG, userId: 'ebele', off: [{ name: 'Tomas', startsOn: '2027-01-11', endsOn: '2027-01-17' }], day: () => '13 January' });
+    expect(said).toBe('Some of what you asked for is still open with them. Tomas has this, due on 13 January. Send the drawings.');
+  });
+
+  it('thanks for news of work wherever the missed check-ins are told, with no organisation passed in', async () => {
+    const day = (n: number) => new Date(Date.UTC(2027, 0, n, 8));
+    const o = anOffice(day(8));
+    await o.prisma.commitment.create({ data: { organizationId: ORG, personExternalId: 'x-tomas', askedByExternalId: 'x-ebele', text: 'Send the drawings.', statedAt: day(4), updates: [{ on: day(6).toISOString(), by: 'x-tomas', says: 'Sent.' }] } });
+    expect(await theDayTheyLastSpokeOfTheirWork(o.prisma, 'tomas', ORG, day(8))).toBe('Wednesday');
+    expect(await theDayTheyLastSpokeOfTheirWork(o.prisma, 'grace', ORG, day(8))).toBeNull();
   });
 });

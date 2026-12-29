@@ -443,8 +443,7 @@ async function somebodyWaitsOn(prisma: any, participantId: string): Promise<bool
 }
 
 /** The day, in the last week, this person last said how work they were asked to do stands, from the work itself. */
-async function theDayTheyLastSpokeOfTheirWork(prisma: any, userId: string, organizationId: string | null, now: Date): Promise<string | null> {
-  if (!organizationId) return null;
+export async function theDayTheyLastSpokeOfTheirWork(prisma: any, userId: string, organizationId: string, now: Date): Promise<string | null> {
   const me: any = await Promise.resolve(prisma.person?.findFirst?.({ where: { organizationId, linkedUserId: userId, active: true }, select: { externalId: true } })).catch(() => null);
   if (!me?.externalId) return null;
   const work = await theWorkAskedFor(prisma, organizationId, { doers: [me.externalId], endedSince: new Date(now.getTime() - 7 * 86_400_000) });
@@ -472,7 +471,6 @@ export async function whatThePersonIsToldAboutMissing(prisma: any, userId: strin
   if (fallsInLeave(now, await theirApprovedLeave(prisma, userId, organizationId).catch(() => []))) return [];
   const found = (await whoHasMissedCheckIns(prisma, [...new Set(mine.map((m) => m.groundId as string))], now)).filter((f) => f.userId === userId);
   if (!found.length) return [];
-  const heardOn = await theDayTheyLastSpokeOfTheirWork(prisma, userId, organizationId, now);
   const out: WhatThePersonIsTold[] = [];
   for (const f of found) {
     const g = await prisma.ground.findUnique({ where: { id: f.groundId }, select: { label: true, organizationId: true } }).catch(() => null);
@@ -497,7 +495,7 @@ export async function whatThePersonIsToldAboutMissing(prisma: any, userId: strin
       text: '',
     });
     const t = out[out.length - 1];
-    t.text = whatThePersonReads(f.stand, { leadName: t.leadName, somebodyWaitsOnThem: await somebodyWaitsOn(prisma, f.participantId), heardOn });
+    t.text = whatThePersonReads(f.stand, { leadName: t.leadName, somebodyWaitsOnThem: await somebodyWaitsOn(prisma, f.participantId), heardOn: await theDayTheyLastSpokeOfTheirWork(prisma, userId, t.organizationId, now) });
   }
   return out;
 }

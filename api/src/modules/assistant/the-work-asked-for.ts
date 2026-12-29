@@ -116,3 +116,24 @@ export async function theWorkAskedForInWords(prisma: PrismaService, a: { organiz
     ...(theirs.length ? ['WHAT YOU WERE ASKED TO DO, by whom, and how it stands now:', ...theirs.map(line)] : []),
   ].join('\n');
 }
+
+/**
+ * WHAT SOMEBODY'S LEAVE TOUCHES (29 December 2026). "Who is going on leave, and will anything important be affected?" was answered with the days and
+ * nothing about the work. Said from what this reader asked for themselves, and only for the people the answer about leave already names to them.
+ */
+export async function whatTheirLeaveTouches(prisma: PrismaService, a: { organizationId: string; userId: string; off: { name: string; startsOn: string; endsOn: string }[]; day: (d: Date) => string }): Promise<string> {
+  const people: any[] = (await Promise.resolve(prisma.person?.findMany?.({ where: { organizationId: a.organizationId, active: true }, select: { externalId: true, linkedUserId: true, displayName: true, givenName: true } })).catch(() => [])) ?? [];
+  const me = people.find((p) => p.linkedUserId === a.userId);
+  if (!me || !a.off.length) return '';
+  const work = (await theWorkAskedFor(prisma, a.organizationId, { of: me.externalId, openOnly: true })).filter((w) => w.askedBy === me.externalId && w.doer !== me.externalId && w.stands !== 'on_hold' && !w.every);
+  const lines: string[] = [];
+  for (const p of people) {
+    /* A first name two people share is nobody's in particular. */
+    const theirs = a.off.filter((o) => people.filter((x) => o.name === x.displayName || o.name === x.givenName).length === 1 && (o.name === p.displayName || o.name === p.givenName));
+    if (!theirs.length || p === me) continue;
+    const back = theirs.map((o) => o.endsOn).sort().pop()!;
+    const open = work.filter((w) => w.doer === p.externalId && (!w.dueAt || w.dueAt.toISOString().slice(0, 10) <= back)).sort((x, y) => (x.dueAt?.getTime() ?? Infinity) - (y.dueAt?.getTime() ?? Infinity));
+    for (const w of open.slice(0, 3)) lines.push(`${lines.length ? '' : 'Some of what you asked for is still open with them. '}${p.givenName || p.displayName} has this${w.dueAt ? `, due on ${a.day(w.dueAt)}` : ', with no day set'}. ${/[.!?]$/.test(w.what.trim()) ? w.what.trim() : `${w.what.trim()}.`}`);
+  }
+  return lines.join('\n');
+}
