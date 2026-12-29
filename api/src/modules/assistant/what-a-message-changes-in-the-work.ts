@@ -1,4 +1,5 @@
 import { theyAreGivenTimeAway } from '../suites/time-away-given-by-their-manager';
+import { theAccountOf, type TheAccount } from '../account/the-account';
 import { thePromisesNow } from '../board/where-each-thing-stands-now';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
 import { theDayIn } from '../grounds/when-a-handoff-is-due';
@@ -57,11 +58,16 @@ export async function whatAMessageChanges(doors: TheCarryDoors, a: {
   const away = await whoIsAwayOn(prisma, people.map((p) => p.userId).filter((x): x is string => !!x), a.organizationId, a.now).catch(() => new Map<string, string>());
   const kept: any[] = (await Promise.resolve(prisma.organizationMemory?.findMany?.({ where: { organizationId: a.organizationId, offeredById: a.userId, status: THEIRS }, orderBy: { offeredAt: 'desc' }, take: 30 })).catch(() => [])) ?? [];
   const turns: any[] = (await Promise.resolve(prisma.assistantTurn?.findMany?.({ where: { organizationId: a.organizationId, personExternalId: me.externalId }, orderBy: { createdAt: 'desc' }, take: 6, select: { role: true, content: true } })).catch(() => [])) ?? [];
-  /* What the people the speaker manages have open in check-ins the speaker runs, so whose work something is, and what needs cover, is seen wherever it was said. */
+  /* What the people the speaker manages track and have promised in check-ins the speaker runs, from the one account the board and Ask read, so whose
+     work something is, which matter "the containers" are, and what needs cover, is seen wherever it was said. */
   const promised: string[] = [];
+  const accounts = new Map<string, Promise<TheAccount | null>>();
   for (const p of a.heardInACheckIn ? [] : people.filter((x) => x.userId && reportsToMe(x)).slice(0, 12)) {
     const it: any = await Promise.resolve(prisma.groundParticipant?.findFirst?.({ where: { userId: p.userId, leftAt: null, ground: { organizationId: a.organizationId, initiatorId: a.userId } }, select: { id: true, groundId: true } })).catch(() => null);
-    if (it) for (const c of await thePromisesNow<any>(prisma, { status: 'UNKNOWN', groundId: it.groundId, participantId: it.id } as any, { take: 6 }).catch(() => [])) promised.push(`- ${p.name}: ${c.text}${c.whenSaid ? ` (${c.whenSaid})` : ''}`);
+    if (!it) continue;
+    if (!accounts.has(it.groundId)) accounts.set(it.groundId, theAccountOf(prisma, it.groundId, a.now).catch(() => null));
+    for (const x of ((await accounts.get(it.groundId))?.items ?? []).filter((x) => x.ownerParticipantId === it.id && !x.isDone).slice(0, 8)) promised.push(`- ${p.name} tracks "${x.name}", which is ${x.standsSaid}.${x.dueSaid ? ` ${x.dueSaid}.` : ''}`);
+    for (const c of await thePromisesNow<any>(prisma, { status: 'UNKNOWN', groundId: it.groundId, participantId: it.id } as any, { take: 6 }).catch(() => [])) promised.push(`- ${p.name}: ${c.text}${c.whenSaid ? ` (${c.whenSaid})` : ''}`);
   }
   const zone = (await theOrganisationsZone(prisma, a.organizationId).catch(() => null)) ?? THE_PRODUCTS_OWN_ZONE;
   const today = theDayIn(zone, a.now);
