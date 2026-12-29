@@ -5,6 +5,9 @@
  *
  * The decisions are in the plain files next to this one, each testable with local fakes; this class only joins them to Nest and to the channels.
  */
+import type { AssistantService } from '../assistant/assistant.service';
+import type { TheirReplyReadAlready } from '../assistant/a-message-is-carried';
+import { asATextMessage } from '../public-api/a-reply-reads-as-a-text-message';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { Cron } from '@nestjs/schedule';
@@ -175,7 +178,7 @@ export class ExecutiveOnboardingService {
    * own words with what the record holds, and sent the same day by the one same-day send path only on their yes (assistant/a-message-is-carried.ts).
    * Null when there is nobody it can be carried to, so the caller hands it on as before.
    */
-  async aCarry(a: { organizationId: string; userId: string | null; message: string; checkInId?: string | null; onlyAtOnce?: boolean }): Promise<string | null> {
+  async aCarry(a: { organizationId: string; userId: string | null; message: string; checkInId?: string | null; onlyAtOnce?: boolean; oneOfSeveral?: boolean; about?: TheirReplyReadAlready }): Promise<string | null> {
     const { hearACarry } = await import('../assistant/a-message-is-carried');
     return hearACarry(await this.theCarrysDoors(), { ...a, now: theQuietHoursNow() });
   }
@@ -194,6 +197,9 @@ export class ExecutiveOnboardingService {
     const { answerTheCarryWaiting, theCarryWaiting } = await import('../assistant/a-message-is-carried');
     const { byEmail, onWhatsApp } = await import('../assistant/a-check-in-kept-in-the-app-is-not-read-on-whatsapp');
     const read = async (): Promise<string | null> => {
+      /* Where the message they reply to offered other things too, the one reply is read beside them all. */
+      const toThemAll = await (await this.theAssistant())?.theReplyToWhatWasOfferedTogether?.(a.organizationId, a.userId!, a.message).catch(() => null);
+      if (toThemAll) return asATextMessage(toThemAll);
       /* At the mail and phone doors, the offer said back on that door: a yes there to a check-in's own question never sends a message offered on
          another door. The app's check-in also hears an offer made on another door, for its yes only (D-309A). */
       if (a.door && a.door !== 'web' && !(await theCarryWaiting(this.db, a.organizationId, a.userId!).catch(() => null))) return null;
@@ -263,11 +269,14 @@ export class ExecutiveOnboardingService {
       if (said) return said;
     }
     if (reading.is !== 'carry') return null;
+    /* Several things asked in one message are Ask's to split and answer, as on every other door, so none is lost to the message passed on. */
+    const answered = reading.means?.asks ? await (targets ?? (await this.theAssistant()))?.severalThingsAskedInACheckIn(organizationId, userId, a.message, reading) : null;
+    if (answered) return answered;
     return this.aCarry({ organizationId, userId, message: a.message, checkInId: ci.id });
   }
 
   /** Ask, found when it is needed, so this service does not depend on the one that depends on it. */
-  private async theAssistant(): Promise<{ aTargetSetInACheckIn: (a: any) => Promise<string | null> } | null> {
+  private async theAssistant(): Promise<Pick<AssistantService, 'aTargetSetInACheckIn' | 'severalThingsAskedInACheckIn' | 'theReplyToWhatWasOfferedTogether'> | null> {
     return (async () => {
       const { AssistantService } = await import('../assistant/assistant.service');
       return this.moduleRef.get(AssistantService, { strict: false });

@@ -6,6 +6,7 @@ import { A_FINISH_WORD } from '../public-api/a-whatsapp-message-is-routed';
 import { aLineIsProved, WHAT_PROOF_READS } from '../board/the-proof-on-each-item';
 import { heldUntilTheMorning } from '../whatsapp/quiet-hours-are-the-organisations';
 import { theRestOfWhatWentAtOnce } from './a-message-is-carried';
+import { asATextMessage } from '../public-api/a-reply-reads-as-a-text-message';
 import { whatConfirmingSays } from '../grounds/a-question-asked-word-for-word';
 import { withTheirNamesFromTheOrganisation } from '../../common/colleagues';
 import { WhoIsWaitingAtTheDoorService } from '../participants/who-is-waiting-at-the-door.service';
@@ -320,7 +321,7 @@ import { quotedThenEnding } from './a-quote-takes-no-second-mark';
 import { readTheRequest, type TheDraft } from './a-request-read-by-the-model';
 import { aKindSaid, readLeaveRules } from '../suites/the-leave-rules';
 import { draftThePublicHolidays, policyFromStored, theYearToDraft, type LeavePolicyPlan } from './a-leave-policy-set-up-by-talking';
-import { aCarryWaitingForTheReading, theCarryWaiting } from './a-message-is-carried';
+import { aCarryWaitingForTheReading, theCarriesWaiting, whatTheyWereAsked } from './a-message-is-carried';
 import { theAsksSheGaveSaid } from '../team-loop/standing-instructions';
 import { A_SIGN_IN_WAITS_FOR_AN_ADDRESS_KIND, aSignInMadeByChat, aSignInMadeSaid, aSignInToLetInSaid, theAddressIn, whatIsYourAddress } from './a-sign-in-made-by-chat';
 import { NOT_FOUND_TO_TAKE_BACK, takenBackSaid } from '../conversation/what-was-meant-for-them-only';
@@ -347,6 +348,9 @@ import { writeADocumentsNumbers } from '../documents/write-a-documents-numbers';
  * never kept, so her Ask history lost them as soon as the panel was drawn again.
  */
 const LONGEST_QUESTION = 1000;
+/** For one part of a message, what waited before the message came: what another part of it has just offered waits for their yes, and is never answered or let go by this one. A set-up they are still talking through is carried on by it. */
+const waitingBefore = (takenUp: Date | null) => (takenUp ? { AND: [{ OR: [{ createdAt: { lt: takenUp } }, setUpsHere()] }] } : {});
+
 /** One of several asks that is news for who they report to: not answered on its own, but passed on with the whole message (eachAskAnswered). */
 const TO_BE_PASSED_ON: Reply = rules('passed_on');
 const isToBePassedOn = (r: Reply) => r === TO_BE_PASSED_ON;
@@ -653,11 +657,12 @@ export class AssistantService {
    */
   private async eachAskAnswered(organizationId: string, personId: string, message: string, asks: string[], groundId: string | undefined, openedFromSetup: boolean): Promise<Reply> {
     const channel = theChannel();
-    const readings = asks.map((ask) => this.readTheMessage(organizationId, personId, { message: ask, channel, open: [] }));
+    const takenUp = new Date();
+    const readings = asks.map((ask) => this.readTheMessage(organizationId, personId, { message: ask, channel, open: [], partOf: message }));
     /* QUESTIONS ALONE ARE ONE THING (fix round 27, AD: D-18-R27-01). Kito's "can you move us onto the bigger plan? and who here is allowed to
        do that anyway" was split in two, each part read as a question, and each answered in full: the refusal and the price list, twice. Where
        every part reads as a question, the message is answered once, whole, as the reading's own rule says. */
-    if ((await Promise.all(readings)).every((r) => r.is === 'question')) return this.respondInner(organizationId, personId, message, groundId, openedFromSetup, true);
+    if ((await Promise.all(readings)).every((r) => r.is === 'question')) return this.respondInner(organizationId, personId, message, groundId, openedFromSetup, takenUp);
     /*
      * SEVERAL SUITES ASKED FOR IN ONE MESSAGE ARE ONE ASK (the Busara brief, B1.2 and B1.5). "Please switch on leave, time sheets, spending and
      * reviews" was split in four, and each part began a set-up of its own, over suites already on, and left the others waiting unfinished.
@@ -673,7 +678,7 @@ export class AssistantService {
         return { ...together.reply, blocks: [...rest.blocks, ...together.reply.blocks] };
       }
     }
-    const answerIt = async (i: number) => withTheReadingOf(asks[i], await readings[i], () => this.respondInner(organizationId, personId, asks[i], groundId, openedFromSetup, true));
+    const answerIt = async (i: number) => withTheReadingOf(asks[i], await readings[i], () => this.respondInner(organizationId, personId, asks[i], groundId, openedFromSetup, takenUp));
     /* What asks for nothing to be done is answered as soon as it is read, and looks at nothing waiting (answer, answersNothingWaiting). */
     const others = asks.map(async (_, i) => ((await readings[i]).is === 'request' ? null : answerIt(i)));
     /* The requests, in turn, once every ask is read: the set-up set aside first where another ask would set it aside, then taken up by each. */
@@ -691,7 +696,10 @@ export class AssistantService {
     })();
     const [answeredOthers, answeredRequests] = await Promise.all([Promise.all(others), requests]);
     const replies: Reply[] = asks.map((_, i) => (answeredOthers[i] ?? answeredRequests[i])!);
-    const waitsForAYes = (r: Reply) => r.blocks.some((b) => b.type === 'proposal');
+    /* A message to pass on, said back for a yes, waits as a proposal does, so the reply ends on what waits and never says in the next line that it was not sent. */
+    const userId = await this.theirSignInFor(organizationId, personId);
+    const saidBack = userId ? (await theCarriesWaiting(this.prisma, organizationId, userId).catch(() => [])).map((j) => String(j.details?.question ?? '')) : [];
+    const waitsForAYes = (r: Reply) => r.blocks.some((b) => b.type === 'proposal' || (b.type === 'text' && saidBack.includes(b.body)));
     /* What is news for who they report to is passed on once, as the whole message, and said first (R9-16): Juma's locked gate and his
        request about it are one message to Amani, never two. */
     const toPassOn = replies.some(isToBePassedOn);
@@ -699,6 +707,7 @@ export class AssistantService {
     const answered = replies.filter((r) => !isToBePassedOn(r));
     const inOrder = [...(passed ? [rules('passed_on', text(passed))] : []), ...answered.filter((r) => !waitsForAYes(r)), ...answered.filter(waitsForAYes)];
     if (!inOrder.length) return rules('passed_on', text(AN_UPDATE_SAID_IN_ASK));
+    await this.theseWereOfferedTogether(inOrder.flatMap((r) => r.blocks.flatMap((b) => (b.type === 'proposal' ? [b.proposalId] : []))));
     const last = inOrder[inOrder.length - 1];
     const forTheCheckIn = replies.map((r) => r.forTheCheckIn).filter(Boolean).join(' ');
     return { ...last, composedBy: inOrder.some((r) => r.composedBy === 'model') ? 'model' : 'rules', blocks: inOrder.flatMap((r) => r.blocks), ...(forTheCheckIn ? { forTheCheckIn } : {}) };
@@ -718,6 +727,62 @@ export class AssistantService {
     return { reply: await this.theSuitesAskedFor(organizationId, who, userId, message, wants), covers: (ask, read) => wants.invoices && read.is !== 'question' && /\binvoic/i.test(ask) };
   }
 
+  /** Several things asked in one message typed in a check-in in the app, one of them for somebody to be told: split and answered as in Ask, as the text they read there. */
+  async severalThingsAskedInACheckIn(organizationId: string, userId: string, message: string, reading: TheReading): Promise<string | null> {
+    const me: any = await Promise.resolve(this.prisma.person.findFirst({ where: { organizationId, linkedUserId: userId, active: true }, select: { id: true } })).catch(() => null);
+    return me?.id ? asATextMessage(await this.respond(organizationId, me.id, message, undefined, false, reading)) || null : null;
+  }
+
+  /**
+   * WHAT ONE MESSAGE HAD OFFERED WAITS TOGETHER (VM-01, 29 December 2026). Kevin's long message was answered with a target for Faith, his plan for the
+   * board and a call to his sister, each to be kept on his yes; each let the one before it go, and his "Yes" kept none of them. They are marked as
+   * offered together, and his one reply is read beside all of them and the messages to pass on (whatTheyDoWithTheSayBack).
+   */
+  private async theseWereOfferedTogether(ids: string[]): Promise<void> {
+    if (!ids.length) return;
+    const rows: any[] = (await Promise.resolve(this.prisma.assistantProposal.findMany({ where: { id: { in: ids }, state: 'PARKED' } })).catch(() => [])) ?? [];
+    for (const r of rows) await Promise.resolve(this.prisma.assistantProposal.update({ where: { id: r.id }, data: { payload: { ...(r.payload ?? {}), offeredWith: ids[0], offeredOn: theChannel() } as never } })).catch(() => undefined);
+  }
+
+  /**
+   * THEIR ONE REPLY TO SEVERAL THINGS OFFERED TOGETHER, on every door. A yes or a no settles all of them, or the ones they name; a change goes to the
+   * one it is about. Money and leave are never settled by a yes to several things: each is asked again on its own, as is whatever they did not
+   * answer. Null where only one thing waits, or where they wrote about something else, so it is read as any message is.
+   */
+  async theReplyToWhatWasOfferedTogether(organizationId: string, userId: string, message: string): Promise<Reply | null> {
+    const me: any = await Promise.resolve(this.prisma.person.findFirst({ where: { organizationId, linkedUserId: userId, active: true }, select: { id: true, externalId: true } })).catch(() => null);
+    if (!me?.externalId || !this.executive) return null;
+    const parked: any[] = (await Promise.resolve(this.prisma.assistantProposal.findMany({ where: { organizationId, personExternalId: me.externalId, state: 'PARKED', ...waitingHere() }, orderBy: { createdAt: 'desc' }, take: 40 })).catch(() => [])) ?? [];
+    /* Offered on this door only, so a yes to a check-in's question on WhatsApp never settles what was offered in the app. */
+    const together = parked[0]?.payload?.offeredWith && parked[0].payload.offeredOn === theChannel() ? parked.filter((p) => p.payload?.offeredWith === parked[0].payload.offeredWith) : [];
+    if (!together.length) return null;
+    const carries = await theCarriesWaiting(this.prisma, organizationId, userId).catch(() => []);
+    const all = [...carries.map((c) => ({ id: String(c.id), asked: String(c.details?.question ?? ''), carry: c, parked: null as any })), ...together.reverse().map((p) => ({ id: String(p.id), asked: String(p.summary ?? ''), carry: null as any, parked: p }))];
+    if (all.length < 2) return null;
+    const read = await whatTheyDoWithTheSayBack(this.engine as any, this.prompts as any, { message, sayBack: whatWaitsBesideTheMailTheyRepliedTo(all.map((x, i) => `${i + 1}. ${x.asked}`).join('\n')) });
+    if (!read || read.does === 'asks' || read.does === 'something_else') return null;
+    const named = all.filter((_, i) => read.which?.includes(i + 1));
+    const blocks: Reply['blocks'] = [];
+    let settled: typeof all;
+    if (read.does === 'changes') {
+      const about = named[0] ?? all.find((x) => x.carry?.details?.asksWho) ?? all[all.length - 1];
+      settled = [about];
+      if (about.parked) blocks.push(...(await this.resolveParked(organizationId, me.id, me.externalId, about.parked, message, { userId, read: true })).blocks);
+      else blocks.push(text((await this.executive.aCarry({ organizationId, userId, message, about: { ids: [about.id], does: 'changes', andYes: read.andYes } }).catch(() => null)) ?? about.asked));
+    } else {
+      const { does } = read;
+      const onItsOwn = (x: (typeof all)[number]) => !!x.carry?.details?.asksWho || (!!x.parked && ['request_decision', 'leave_request', 'spend_request', LEAVING_KIND].includes(x.parked.kind));
+      settled = named.length === 1 ? named : (named.length ? named : all).filter((x) => does === 'no' || !onItsOwn(x));
+      const ids = settled.filter((x) => x.carry).map((x) => x.id);
+      const sent = ids.length ? await this.executive.aCarry({ organizationId, userId, message, about: { ids, does } }).catch(() => null) : null;
+      if (sent) blocks.push(text(sent));
+      for (const x of settled) if (x.parked) blocks.push(...(await this.resolveParked(organizationId, me.id, me.externalId, x.parked, itMovesMoney(x.parked) ? message : does, { userId, pressed: true })).blocks);
+    }
+    for (const x of all) if (!settled.includes(x)) blocks.push(text(x.asked), ...(x.parked ? [{ type: 'proposal' as const, proposalId: x.id, summary: x.asked }] : []));
+    const reply = rules('a_message_carried', ...blocks);
+    return read.besides ? this.withWhatElseTheySaid(organizationId, me.id, read.besides, reply, undefined, message) : reply;
+  }
+
   /**
    * THE OTHER THING SAID BESIDE AN ANSWER TO WHAT WAITED (D-145), read and answered by the same road as one of several asks (eachAskAnswered), after
    * what waited is settled: words for the record go back to the door as forTheCheckIn, news for who they report to is passed on, and anything
@@ -727,9 +792,8 @@ export class AssistantService {
     /* Read beside the whole message it was part of, so a part such as "What proof?" is read for what it asks, not as a message to pass on to
        somebody nobody named (D-243: Mercy read "Who should I pass this to - Kevin, Faith, Aisha, or Wanjiru?" after her yes). */
     const whole = String(saidIn ?? theWordsTheyWrote(besides)).trim();
-    const recent = whole && whole !== besides.trim() ? [{ from: 'them' as const, said: `Their whole message, which this part is from: ${whole}` }] : [];
-    const reading = await this.readTheMessage(organizationId, personId, { message: besides, channel: theChannel(), open: [], ...(recent.length ? { recent } : {}) });
-    let other = await withTheReadingOf(besides, reading, () => this.respondInner(organizationId, personId, besides, groundId, false, true));
+    const reading = await this.readTheMessage(organizationId, personId, { message: besides, channel: theChannel(), open: [], ...(whole && whole !== besides.trim() ? { partOf: whole } : {}) });
+    let other = await withTheReadingOf(besides, reading, () => this.respondInner(organizationId, personId, besides, groundId, false, new Date()));
     if (isToBePassedOn(other)) {
       const passed = await this.passedToWhoTheyReportTo(organizationId, personId, besides).catch(() => null);
       other = rules('passed_on', text(passed ?? AN_UPDATE_SAID_IN_ASK));
@@ -1052,7 +1116,7 @@ export class AssistantService {
     return typeof (this.engine as any)?.extract === 'function' ? (...a: any[]) => (this.engine as any).extract(...a) : undefined;
   }
 
-  private async respondInner(organizationId: string, personId: string, message: string, groundId?: string, openedFromSetup = false, oneOfSeveral = false): Promise<Reply> {
+  private async respondInner(organizationId: string, personId: string, message: string, groundId?: string, openedFromSetup = false, /** When the message this is one part of was taken up; null for a message of its own. */ oneOfSeveral: Date | null = null): Promise<Reply> {
     const me = await this.prisma.person.findFirst({
       where: { id: personId, organizationId },
       select: { externalId: true, linkedUserId: true, email: true },
@@ -1122,16 +1186,15 @@ export class AssistantService {
     }
     /*
      * A YES TO A MESSAGE WAITING TO BE PASSED ON, WITH SOMETHING ELSE BESIDE IT (D-211, D-212, D-178). Read by the one reader of every say-back:
-     * the yes sends it, and the rest is answered by its own road after, as anything said beside an answer is (withWhatElseTheySaid). What else
-     * she asked in the message that was said back (rest, D-228) is heard after the yes the same way, so no part of it is dropped.
+     * the yes sends it, and the rest is answered by its own road after, as anything said beside an answer is (withWhatElseTheySaid).
      */
-    const aCarryWaits = userId && this.executive && !oneOfSeveral ? await theCarryWaiting(this.prisma, organizationId, userId).catch(() => null) : null;
-    const toTheCarry = aCarryWaits ? await whatTheyDoWithTheSayBack(this.engine as any, this.prompts as any, { message, sayBack: String(aCarryWaits.details?.question ?? '') }) : null;
-    const theRest = toTheCarry?.does === 'yes' ? [toTheCarry.besides, aCarryWaits?.details?.rest].filter((x) => String(x ?? '').trim()).join(' ') : '';
-    if (userId && theRest && this.executive) {
-      if (aCarryWaits?.details?.rest) await Promise.resolve(this.prisma.persistentJob.update({ where: { id: aCarryWaits.id }, data: { details: { ...aCarryWaits.details, rest: null } } })).catch(() => undefined);
-      const sent = await this.executive.aCarry({ organizationId, userId, message: toTheCarry?.answer ?? 'Yes.' }).catch(() => null);
-      if (sent) return this.withWhatElseTheySaid(organizationId, personId, theRest, rules('a_message_carried', text(sent)), groundId, [aCarryWaits?.details?.rest ? aCarryWaits?.title : '', message].filter(Boolean).join('\n'));
+    const toThemAll = userId && !oneOfSeveral ? await this.theReplyToWhatWasOfferedTogether(organizationId, userId, message).catch(() => null) : null;
+    if (toThemAll) return toThemAll;
+    const waitingToGo = userId && this.executive && !oneOfSeveral ? await theCarriesWaiting(this.prisma, organizationId, userId).catch(() => []) : [];
+    const toTheCarry = waitingToGo.length ? await whatTheyDoWithTheSayBack(this.engine as any, this.prompts as any, { message, sayBack: whatWaitsBesideTheMailTheyRepliedTo(whatTheyWereAsked(waitingToGo)) }) : null;
+    if (userId && toTheCarry?.besides && this.executive) {
+      const sent = await this.executive.aCarry({ organizationId, userId, message: toTheCarry.answer ?? 'Yes.' }).catch(() => null);
+      if (sent) return this.withWhatElseTheySaid(organizationId, personId, toTheCarry.besides, rules('a_message_carried', text(sent)), groundId, message);
     }
     const reading = !openedFromSetup ? await this.theReadingOf(organizationId, personId, message) : null;
     const understood = reading && reading.is !== 'unclear' ? reading.means ?? null : null;
@@ -1164,7 +1227,7 @@ export class AssistantService {
        */
       const checked = understood?.kind === 'correction' || understood?.kind === 'update' ? await this.aCorrectionChecked(organizationId, userId, message).catch(() => null) : null;
       const answered = checked && (checked.written.length || ['needs_proof', 'contradicted', 'already_held'].includes(checked.verdict)) ? checked.reply : null;
-      const said = await this.executive.aCarry({ organizationId, userId, message }).catch(() => null);
+      const said = await this.executive.aCarry({ organizationId, userId, message, oneOfSeveral: !!oneOfSeveral }).catch(() => null);
       if (answered) return { ...rules('a_correction', text(answered)), blocks: [text(answered), ...(said ? [text(said)] : [])] };
       /* What else they asked beside a message that went at once is answered by its own road (D-243M). */
       const rest = said ? await theRestOfWhatWentAtOnce(this.prisma, organizationId, userId).catch(() => null) : null;
@@ -1278,14 +1341,14 @@ export class AssistantService {
      * in) is answered here, before any lane: a check-in being set up is set aside, kept as it was, and nothing else waiting is touched.
      */
     if (who && userId && understood?.kind === 'arrangement') {
-      const waiting: any = await Promise.resolve(this.prisma.assistantProposal.findFirst({ where: { organizationId, personExternalId: who, state: 'PARKED', ...waitingHere() }, orderBy: { createdAt: 'desc' } })).catch(() => null);
+      const waiting: any = await Promise.resolve(this.prisma.assistantProposal.findFirst({ where: { organizationId, personExternalId: who, state: 'PARKED', ...waitingHere(), ...waitingBefore(oneOfSeveral) }, orderBy: { createdAt: 'desc' } })).catch(() => null);
       if (!waiting || waiting.kind === CHECK_IN_SETUP_KIND) {
         if (waiting) await this.prisma.assistantProposal.update({ where: { id: waiting.id }, data: { state: 'DROPPED', resolvedAt: new Date() } }).catch(() => undefined);
         const arranged = await this.theRoleMapSaid(organizationId, who, userId, message);
         if (arranged) return arranged;
       }
     }
-    let reply = await this.answer(organizationId, personId, who, message, false, groundId, userId, openedFromSetup, understood, oneOfSeveral && reading?.is !== 'request');
+    let reply = await this.answer(organizationId, personId, who, message, false, groundId, userId, openedFromSetup, understood, !!oneOfSeveral && reading?.is !== 'request', oneOfSeveral);
     /* Not a question, about something they wrote: their update, kept beside it, never "I cannot answer that one yet" (a-correction-said-in-ask.ts). */
     const shrugged = (reply as any)?.blocks?.[0]?.type === 'text' && /^I cannot answer that one yet\./.test((reply as any).blocks[0].body ?? '');
     /* A yes or "nothing is wrong" with nothing waiting for it is agreement, not words to file (round 2, C19, C27): it is met as a colleague would meet it. */
@@ -1364,6 +1427,8 @@ export class AssistantService {
      * looked at, so it can be answered while a request in the same message works on a set-up (eachAskAnswered, R9-29).
      */
     answersNothingWaiting = false,
+    /** When the message this is one part of was taken up (waitingBefore). */
+    oneOfSeveral: Date | null = null,
   ): Promise<Reply> {
     /*
      * A MESSAGE ONE WAITING STEP LETS GO IS OFFERED TO THE NEXT (channels month, runs 3 and 4). Every let-go answered the message "as itself",
@@ -1377,7 +1442,7 @@ export class AssistantService {
     if (PASSES_OVER_A_MESSAGE.size > 500) PASSES_OVER_A_MESSAGE.clear();
     if (who && passes <= 3 && !answersNothingWaiting) {
       let parked = await this.prisma.assistantProposal.findFirst({
-        where: { organizationId, personExternalId: who, state: 'PARKED', NOT: { kind: ROLE_INTERVIEW_KIND }, ...waitingHere() },
+        where: { organizationId, personExternalId: who, state: 'PARKED', NOT: { kind: ROLE_INTERVIEW_KIND }, ...waitingHere(), ...waitingBefore(oneOfSeveral) },
         orderBy: { createdAt: 'desc' },
       });
       /*

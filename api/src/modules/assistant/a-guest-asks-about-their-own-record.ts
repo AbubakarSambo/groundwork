@@ -27,7 +27,7 @@ export const A_GUEST_ASKS_SCHEMA = {
 /** Their own record, as the model is handed it. */
 export function theGuestsQuestionAsked(message: string, r: WhatTheRecordHolds): string {
   const list = (xs: string[]) => (xs.length ? xs.map((x) => `- ${x}`).join('\n') : '- none');
-  return `${r.today ? `Today is ${r.today}.\n\n` : ''}${r.firstName} asked: "${String(message).slice(0, 1200)}"
+  return `${r.today ? `Today is ${r.today}.\n\n` : ''}${r.firstName} asked: "${message}"
 
 What they said in their check-ins:
 ${list(r.lines.map((l) => `"${l.text}", in ${l.checkIn} on ${l.on}${l.proof ? ', with a document' : ''}`))}

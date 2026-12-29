@@ -232,7 +232,7 @@ export function theCorrectionAsked(message: string, r: WhatTheRecordHolds): stri
   const people = (r.people ?? []).map((p) => `- ${p.id}: ${p.name}, in ${p.checkIn}`).join('\n');
   const asks = (r.asks ?? []).map((a) => `- ${a.id}: ${a.who}, in ${a.checkIn}: ${a.says}`).join('\n') || '- none';
   const received = (r.received ?? []).map((l) => `- ${l.id}: ${l.who} said "${l.says}" in ${l.checkIn} on ${l.on}`).join('\n') || '- none';
-  return `${r.today ? `Today is ${r.today}.\n\n` : ''}${r.firstName} wrote: "${String(message).slice(0, 1200)}"
+  return `${r.today ? `Today is ${r.today}.\n\n` : ''}${r.firstName} wrote: "${message}"
 
 What they told Groundwork before this, in Ask, newest first:
 ${toldBefore}

@@ -623,16 +623,18 @@ export class AForwardFromATeamMemberService {
     /* Every reply here answers what they wrote, so it reaches them whatever their message changed (R9-2). */
     const reply = (said: string) => this.reply(late, to, subject, said, theAssistantsAddress(org), undefined, true);
     if (r.is === 'unclear') { await reply(WHAT_DID_YOU_MEAN); return 'ask'; }
+    /* Several things asked in one mail are Ask's to split and answer, as on WhatsApp. */
+    const oneThing = !r.means?.asks;
     /* A message for a named person: said back, and carried on their yes, as on WhatsApp (Halden round 3, group 12). */
-    if (r.is === 'carry' && this.executive && userId) {
+    if (oneThing && r.is === 'carry' && this.executive && userId) {
       const back = await this.executive.aCarry({ organizationId: org.id, userId, message: words, checkInId: r.checkInId }).catch(() => null);
       if (back) return this.whatWasDoneWithTheirMessage(org, who, userId, words, back, reply, to, thread);
     }
-    if (r.is === 'instruction' && this.executive && userId) {
+    if (oneThing && r.is === 'instruction' && this.executive && userId) {
       const back = await this.executive.anInstruction({ organizationId: org.id, userId, message: words }).catch(() => null);
       if (back) { await reply(back); return 'her words'; }
     }
-    if (r.is === 'document' && this.reportsOnRequest && userId) {
+    if (oneThing && r.is === 'document' && this.reportsOnRequest && userId) {
       const asked = { organizationId: org.id, userId, message: [subject.replace(/^Re:\s*/i, ''), words].filter(Boolean).join('\n\n'), channel: 'email' as const, replyTo: { email: to, subject } };
       /* The report they have open hears it, as on WhatsApp, or a new one starts. */
       const started = await this.reportsOnRequest.start(asked).catch(() => null);

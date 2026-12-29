@@ -15,8 +15,10 @@ describe('what else Mercy asked beside her message is handed on with her yes', (
     expect(k.updates[0].data.details.rest).toBeNull();
   });
 
+  /* CHANGED (VM-01, 29 December 2026): what else she asked beside the message itself is answered in the same reply and never kept on it, so a
+     message still waiting holds nothing to hand back. Only what she said beside her yes is kept. */
   it('hands back nothing while the message still waits for her yes', async () => {
-    const k = jobs({ id: 'j1', kind: 'carry:1', state: 'proposed', createdAt: new Date(), details: { rest: 'When is my next check-in?' } });
+    const k = jobs({ id: 'j1', kind: 'carry:1', state: 'proposed', createdAt: new Date(), details: {} });
     expect(await theRestOfWhatWentAtOnce(k.prisma, 'org', 'u-mercy')).toBeNull();
   });
 });

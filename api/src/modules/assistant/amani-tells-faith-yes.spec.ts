@@ -139,7 +139,10 @@ describe('Amani tells Faith yes, and Faith hears it', () => {
   });
 
   /* D-235, D-228 (20-day run, day 02, retest 2): "Yes, but say it is about ..." asked again who it was for; the first say-back dropped what else was asked. */
-  it('a change with a yes goes changed to the person already settled, and anything else asked is said back, never dropped', async () => {
+  /* CHANGED (VM-01, 29 December 2026): what else was asked is split off once, before this reader is reached (means.asks), and answered on its
+     own, so this reader is given the one thing to pass on and no longer says "You also asked". That nothing is dropped is tested in
+     every-instruction-in-a-long-message-is-kept.spec.ts. */
+  it('a change with a yes goes changed to the person already settled', async () => {
     const t = tumaini();
     let firstRead = true;
     const engine = {
@@ -149,7 +152,7 @@ describe('Amani tells Faith yes, and Faith hears it', () => {
         if (firstRead) {
           firstRead = false;
           const faith = /^(\d+)\. Faith Mwende/m.exec(content);
-          return { to: faith ? Number(faith[1]) : null, words: 'Please waive the reconnection fee.', rest: 'Joseph needs a deadline: meter readings by 22 January.', lines: [], share: false };
+          return { to: faith ? Number(faith[1]) : null, words: 'Please waive the reconnection fee.', lines: [], share: false };
         }
         /* Unsure who it is for on the second reading: the person already settled is kept. */
         return { words: 'Please waive the reconnection fee, for the December estimate cases only.', lines: [], share: false };
@@ -165,9 +168,9 @@ describe('Amani tells Faith yes, and Faith hears it', () => {
         frontendUrl: 'https://app.myground.work',
       } as any,
     };
-    const back = await hearACarry(doors, { organizationId: ORG, userId: 'u-amani', message: 'Tell Faith to waive the reconnection fee. And Joseph needs a deadline: meter readings by 22 January.', now: NOW });
+    const back = await hearACarry(doors, { organizationId: ORG, userId: 'u-amani', message: 'Tell Faith to waive the reconnection fee.', now: NOW });
     console.log(`WHAT AMANI READS\n${back}`);
-    expect(back).toBe('Amani, I will send Faith this summary of your message. Please waive the reconnection fee. Shall I send it? You also asked “Joseph needs a deadline: meter readings by 22 January”, and I will come to that once you have answered this.');
+    expect(back).toBe('Amani, I will send Faith this summary of your message. Please waive the reconnection fee. Shall I send it?');
     const done = await hearACarry(doors, { organizationId: ORG, userId: 'u-amani', message: 'Yes, but say it is only for the December estimate cases.', now: NOW });
     console.log(`WHAT AMANI READS AFTER "YES, BUT ..."\n${done}`);
     expect(done).toBe('I have sent Faith this summary of your message on WhatsApp. Please waive the reconnection fee, for the December estimate cases only.');

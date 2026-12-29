@@ -1263,17 +1263,19 @@ export class WhatsAppForAnOrganisationService {
   private async whereItGoesIfNotACheckIn(r: TheReading, c: { organizationId: string; personId: string | null; userId: string | null; text: string; say: (t: string) => Promise<void>; from?: string | null; after?: (answered: string) => Promise<string>; keep?: (words: string) => void }): Promise<boolean> {
     if (itIsForACheckIn(r)) return false;
     if (r.is === 'unclear') { await c.say(WHAT_DID_YOU_MEAN); return true; }
+    /* Several things asked in one message are Ask's to split and answer, each by its own road (eachAskAnswered), so none is lost to the first. */
+    const oneThing = !r.means?.asks || !c.personId;
     /* A message for a named person, from anybody, in a check-in or not: said back with what the record holds, and carried the same day on their yes (Halden round 3, group 12). */
-    if (r.is === 'carry' && this.executive) {
+    if (oneThing && r.is === 'carry' && this.executive) {
       const back = await this.executive.aCarry({ organizationId: c.organizationId, userId: c.userId, message: c.text, checkInId: r.checkInId }).catch(() => null);
       if (back) { await this.whatWasDoneWithTheirMessage(c, back); return true; }
     }
-    if (r.is === 'instruction' && this.executive) {
+    if (oneThing && r.is === 'instruction' && this.executive) {
       const back = await this.executive.anInstruction({ organizationId: c.organizationId, userId: c.userId, message: c.text }).catch(() => null);
       if (back) { for (const part of inParts(back)) await c.say(part); return true; }
     }
     /* A report: the one they have open hears it (reports-on-request, S8), or a new one starts. The reading is told one is open, so a yes to its outline is read as this. */
-    if (r.is === 'document' && this.reportsOnRequest && c.userId) {
+    if (oneThing && r.is === 'document' && this.reportsOnRequest && c.userId) {
       /* Its lines on WhatsApp later come out in the language this was asked in (run 6, R6-27). */
       const replyTo = c.from ? { phone: c.from, ...(r.language ? { language: r.language } : {}) } : null;
       const started = await this.reportsOnRequest.start({ organizationId: c.organizationId, userId: c.userId, message: c.text, channel: 'whatsapp', replyTo }).catch(() => null);
@@ -1301,7 +1303,7 @@ export class WhatsAppForAnOrganisationService {
     const me = c.after ? await this.prisma.person.findUnique({ where: { id: c.personId }, select: { externalId: true } }).catch(() => null) : null;
     const waits = me ? await onWhatsApp(() => whatWaitsForTheirAnswer(this.prisma, c.organizationId, me.externalId)).catch(() => null) : null;
     const answered = asATextMessage(answer) || 'Noted.';
-    await c.say(`${answered}${c.after && (!waits || waits.aside) ? await c.after(answered) : ''}`);
+    for (const part of inParts(`${answered}${c.after && (!waits || waits.aside) ? await c.after(answered) : ''}`)) await c.say(part);
     return true;
   }
 

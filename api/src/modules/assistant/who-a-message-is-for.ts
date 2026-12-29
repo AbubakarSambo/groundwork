@@ -119,6 +119,8 @@ export type WhatTheReadingIsGiven = {
   theyRun?: ACheckInItCouldBeFor[];
   /** What was said just before, oldest first. */
   recent?: { from: 'them' | 'groundwork'; said: string }[];
+  /** The whole message this one is a part of, where they asked several things in it, so the part is read for what it asks there. */
+  partOf?: string | null;
   waiting?: SomethingWaiting[];
   /** The words came from a voice note, and these are the phrases the transcriber was unsure of. */
   fromAVoiceNote?: { unsure: string[] } | null;
@@ -232,6 +234,7 @@ export function whatTheModelReads(input: WhatTheReadingIsGiven, numbered: ACheck
     lines.push('', 'Said just before, oldest first:');
     for (const r of input.recent.slice(-6)) lines.push(`${r.from === 'them' ? 'They' : 'Groundwork'}: ${String(r.said).slice(0, 300)}`);
   }
+  if (input.partOf) lines.push('', `Their message is one part of a longer one they sent. Read only that part, for what it asks there. The whole of it: ${input.partOf}`);
   if (input.noFileCame) lines.push('', 'No file came with this message.');
   if (input.passedOnTo) lines.push('', howToSayItWasPassedOn(input.passedOnTo, input.sentBefore ?? null));
   if (input.fromAVoiceNote) lines.push('', `These words are from a voice note.${input.fromAVoiceNote.unsure.length ? ` The transcriber was unsure of: ${input.fromAVoiceNote.unsure.map((u) => `"${u}"`).join(', ')}.` : ''}`);
@@ -239,7 +242,7 @@ export function whatTheModelReads(input: WhatTheReadingIsGiven, numbered: ACheck
     lines.push('', `They are ${input.guide.role}. What Groundwork can do, as key, what it is, an example, and whether they may do it here:`);
     for (const g of input.guide.things) lines.push(`${g.key}: ${g.does}. For example, "${g.example}". ${g.theyMay ? 'They may.' : 'Somebody else does it.'}`);
   }
-  lines.push('', `Their message: ${String(input.message).slice(0, 3000)}`);
+  lines.push('', `Their message: ${input.message}`);
   return lines.join('\n');
 }
 
@@ -321,7 +324,7 @@ export async function theirReplyToTheStep(
   if (typeof engine?.extract !== 'function' || !String(input.message ?? '').trim()) return { does: unread };
   const version = await prompts?.getActive(A_STEP_WAITING_PROMPT_KEY).catch(() => null);
   /* The end of what was said, where the question is: a set-up's opening puts three paragraphs before it, and the first 400 characters cut the question off. */
-  const content = `${input.waiting ? `The question waiting: "${String(input.waiting).slice(-400)}"\n` : ''}Their message: ${String(input.message).slice(0, 1500)}`;
+  const content = `${input.waiting ? `The question waiting: "${String(input.waiting).slice(-400)}"\n` : ''}Their message: ${input.message}`;
   const read: any = await engine.extract(version?.content ?? A_STEP_WAITING_PROMPT, [{ role: 'user', content }], A_STEP_WAITING_SCHEMA, { fast: true }).catch(() => null);
   if (!read) return { does: unread };
   if (read.stops === true) return { does: 'stops' };
@@ -353,6 +356,8 @@ Read what they mean, not single words. A question is asks even when it names a n
 
 When they say yes and, in the same message, say or ask a different thing that is not a change to what was said back (a complaint, news, a deadline or a message for somebody else, a note for other people), it is yes: give the part that agrees as answer and the different thing as besides, both in their own words. "Yes send it. Also, Tomas still has not sorted my December commission." is yes, with answer "Yes send it." and besides "Tomas still has not sorted my December commission.". "Yes send it. But you skipped Sipho's deadline, bank recs by 27 January." is yes, with besides "Sipho's deadline, bank recs by 27 January.". Something they say was left out that is a different request, or is for a different person ("And Riaan's deadline, you left that out"), is besides, not a change. Otherwise leave answer and besides empty.
 
+When several numbered messages were said back and what they say is about only some of them, give the numbers of those in which: "Yes to Mercy's, but leave Thabo's" is yes, with which the number of Mercy's. Otherwise leave which empty.
+
 With changes, say andYes as true when they also say to go ahead once it is changed ("Yes, but say it is about my December commission", "Ask her now, not Thursday. Yes go ahead.").`;
 
 export const A_SAY_BACK_WAITING_SCHEMA = {
@@ -364,6 +369,7 @@ export const A_SAY_BACK_WAITING_SCHEMA = {
       does: { type: 'string', enum: ['yes', 'no', 'changes', 'asks', 'something_else'] },
       answer: { type: 'string', description: 'Only with yes and a different thing beside it: the part that agrees, in their words. Otherwise empty.' },
       besides: { type: 'string', description: 'Only with yes: the different thing said beside it, in their words. Otherwise empty.' },
+      which: { type: 'array', items: { type: 'integer' }, description: 'Only when several numbered messages were said back and this is about only some of them: their numbers. Otherwise empty.' },
       andYes: { type: 'boolean', description: 'Only with changes: true when they also say to go ahead once it is changed.' },
     },
     required: ['does'],
@@ -373,17 +379,18 @@ export const A_SAY_BACK_WAITING_SCHEMA = {
 export type WhatTheyDoWithASayBack = 'yes' | 'no' | 'changes' | 'asks' | 'something_else';
 
 /** What they do with a say-back, and a different thing said beside a yes, in their words (D-211, D-212): the yes is never stopped by it. */
-export type TheirReplyToASayBack = { does: WhatTheyDoWithASayBack; answer?: string; besides?: string; andYes?: boolean };
+export type TheirReplyToASayBack = { does: WhatTheyDoWithASayBack; answer?: string; besides?: string; andYes?: boolean; which?: number[] };
 
 /** What they do with a say-back, read by the model beside it. Null when it could not be read, so the caller falls back to the fixed words. */
 export async function whatTheyDoWithTheSayBack(engine: Engine, prompts: Prompts, input: { message: string; sayBack: string | null }): Promise<TheirReplyToASayBack | null> {
   if (typeof engine?.extract !== 'function' || !String(input.message ?? '').trim()) return null;
   const version = await prompts?.getActive(A_SAY_BACK_WAITING_PROMPT_KEY).catch(() => null);
-  const content = `${input.sayBack ? `What Groundwork said back: "${String(input.sayBack).slice(-6000)}"\n\n` : ''}Their message: ${String(input.message).slice(0, 2000)}`;
+  const content = `${input.sayBack ? `What Groundwork said back: "${input.sayBack}"\n\n` : ''}Their message: ${input.message}`;
   const read: any = await engine.extract(version?.content ?? A_SAY_BACK_WAITING_PROMPT, [{ role: 'user', content }], A_SAY_BACK_WAITING_SCHEMA, { fast: true }).catch(() => null);
   if (!['yes', 'no', 'changes', 'asks', 'something_else'].includes(read?.does)) return null;
   const besides = read.does === 'yes' && typeof read.besides === 'string' ? read.besides.trim() : '';
   const answer = typeof read.answer === 'string' && read.answer.trim() ? read.answer.trim() : 'Yes.';
-  if (besides) return { does: 'yes', answer, besides };
-  return read.does === 'changes' && read.andYes === true ? { does: 'changes', andYes: true } : { does: read.does };
+  const which = Array.isArray(read.which) && read.which.length ? { which: read.which.map(Number) } : {};
+  if (besides) return { does: 'yes', answer, besides, ...which };
+  return read.does === 'changes' && read.andYes === true ? { does: 'changes', andYes: true, ...which } : { does: read.does, ...which };
 }

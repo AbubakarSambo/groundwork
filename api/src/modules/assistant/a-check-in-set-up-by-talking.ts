@@ -670,7 +670,7 @@ export function theTurnForTheModel(
     `Still missing: ${missing.length ? missing.join('; ') : 'nothing'}`,
     '', 'The conversation so far:', before.length ? before.join('\n') : 'Nothing yet.',
     ...(wanted ? ['', `Groundwork read their new message as asking to ${wanted}.`] : []),
-    '', `Their new message: ${message.trim() ? message.slice(0, 20_000) : '(they asked Groundwork to set one up for them)'}`,
+    '', `Their new message: ${message.trim() ? message : '(they asked Groundwork to set one up for them)'}`,
   ].join('\n');
 }
 

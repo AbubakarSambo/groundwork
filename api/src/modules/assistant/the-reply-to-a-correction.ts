@@ -108,7 +108,7 @@ export function theReplyAsked(a: { firstName: string; message: string; verdict: 
     : '- None. Nothing was changed.';
   const why = WHY_NOTHING[a.verdict];
   const notWritten = [...(why ? [{ says: why }] : []), ...a.notWritten].map((n) => `- ${n.says}`).join('\n') || '- Nothing.';
-  return `${a.firstName} wrote: "${String(a.message).slice(0, 1200)}"
+  return `${a.firstName} wrote: "${a.message}"
 
 What the check found in the record, said to them:
 ${a.found.trim() || 'Nothing more than what is below.'}

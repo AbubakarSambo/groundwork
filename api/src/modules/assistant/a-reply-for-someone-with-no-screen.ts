@@ -57,7 +57,7 @@ export async function forSomeoneWithNoScreen(
   if (reply.lane !== 'unplaced' && !nothingToReadFrom) return reply;
   const version = await prompts?.getActive('ask.reply-with-no-screen').catch(() => null);
   const written = engine
-    ? aPhoneReplyMadeSafe(await engine.respond(`${version?.content ?? NO_SCREEN_PROMPT}\n\nYOUR NAME: ${ask}.`, [{ role: 'user', content: `<<<\n${String(message ?? '').slice(0, 1000)}\n>>>` }]).catch(() => null))
+    ? aPhoneReplyMadeSafe(await engine.respond(`${version?.content ?? NO_SCREEN_PROMPT}\n\nYOUR NAME: ${ask}.`, [{ role: 'user', content: `<<<\n${String(message ?? '')}\n>>>` }]).catch(() => null))
     : null;
   return rules(reply.lane, text(written ?? NOT_SURE_WHAT_YOU_MEAN));
 }
