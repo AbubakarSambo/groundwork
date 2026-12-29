@@ -6,6 +6,7 @@ import { F, FOLLOWS_UP_ID, NOT_YET_RAISED, LOAN_OWED, aDay, thePromisesKept, the
 import { asHappened, theEventAsSaid } from './a-fee-note-due-on-an-event';
 import { FROM_A_MILESTONE, itIsReadyToRaise, theInvoicesToRaise, whenItShouldBeRaised, whenItWasDue, type AMilestoneKept } from './raising-invoices-on-time';
 import { aMonthInWords } from './when-a-milestone-is-paid';
+import type { TheItemsCounted } from './an-offices-steps';
 
 /**
  * THE COLLECTIONS BOARD, BUILT FROM THE RECORD ONLY (release plan, Release 2, "The collections board (loans shape)"; the kit's
@@ -143,6 +144,8 @@ export interface ACollectionsRow {
 
 export interface TheCollectionsBoard {
   type: ACollectionsBoardType;
+  /** An office's open items only: the one count of its items, not done, done with proof and done on somebody's word (theItemsCounted), which its headline and Ask read. */
+  counted?: TheItemsCounted;
   billWord: string;
   question: string;
   answer: string;

@@ -74,6 +74,7 @@ import { theThingsThatCannotBeMissed } from '../conversation/the-last-thing-it-r
 import { whatYouAskedLastTurn } from '../conversation/you-asked-that-last-turn';
 import { knownDontAsk, whatSetupKnowsNow, theKeyFactsSaid, theQuestionsSetUp, aTimeOfDay, keepTheTimeACheckInAsks, theQuestionsSheWasShown, type AQuestionSetUp, type AKeyFactSaid, type WhatSetupHasSoFar, type WhatSetupKnows } from './what-setup-knows';
 import { whatTheyAskedFor } from './what-they-asked-for-in-so-many-words';
+import { theDaysItRunsOn } from '../grounds/which-days-this-team-works';
 import { theAddressesTheyGave, withoutThePersonSettingItUp } from './the-people-the-lead-named-are-other-people';
 import { whatTheyAlreadyHave, thePeopleAlreadyHere, ENOUGH_TO_RECOGNISE_THEM } from './setup-is-not-a-stranger-to-somebody-who-is-signed-in';
 import { THE_FIRST_UPDATE_TOO, theLastLineOfSetup } from './setup-is-the-first-check-in';
@@ -1256,8 +1257,11 @@ Fields:
   by their role where you do not ("Priya", "Tom", "the finance lead"). A team, a company, a client or a
   department is NOT an entry: "my team" is zero people, not one. THE PERSON WRITING IS NEVER AN ENTRY: when
   they say "I am Kofi", "my name is Kofi" or "this is Kofi", Kofi is the one typing, who is setting this up,
-  and is not somebody to invite. Leave it out entirely if no individual has been identified - an empty
-  list is an honest answer and is handled.
+  and is not somebody to invite. A ROLE AND THE PERSON WHO HOLDS IT ARE ONE PERSON: when they describe somebody
+  by their role and also give that person's name, in one sentence or across the conversation ("the Federal liaison
+  officer, Tunde", "our liaison officer ... Tunde is the liaison officer"), that is one entry, the name ("Tunde"), with
+  the role in peopleRoles. Only a role nobody has given a name for stays an entry by its role. Leave it out entirely if
+  no individual has been identified - an empty list is an honest answer and is handled.
 - peoplePhones: for each person in peopleNamed whose phone number they typed, that person's name exactly as
   in peopleNamed and the number exactly as they typed it. Use only numbers they typed, and leave it out if they typed none.
 - peopleOrganisations: for each person in peopleNamed who works for another company than the person writing (a client, a supplier,
@@ -1275,10 +1279,11 @@ Fields:
   the product inventing content and it teaches people the summary cannot be trusted.
 - goals: array of what they need from this
 - brief: anything specific to focus on or probe. Write who does what in plain words: the person setting this up is "the lead" and the assistant is "Groundwork". Their "you" or "yourself" means Groundwork: "follow up with him yourself, not through me" is "Groundwork follows up with Ibrahim about missing months, not the lead."
-- cadence: how often they check in, IF they said. One of "DAILY", "WEEKLY", "FORTNIGHTLY", "MONTHLY", "ONE_TIME". Map their own words: "daily", "every day", "every working day" or "each day" -> DAILY; "weekly" or "every week" -> WEEKLY; "every two weeks", "fortnightly", "every other week" -> FORTNIGHTLY; "monthly" or "once a month" -> MONTHLY; "just once", "one time only", "a single check-in" -> ONE_TIME. Only words about how often THIS CHECK-IN happens count: "I own the weekly review", "our monthly target" or "delivery every two weeks" in an agreement names another meeting, a number or a term of what they are checking on, not the check-in's rhythm, and never changes a rhythm they already gave. When they correct the rhythm, the last thing they said about the check-in itself stands. Omit it entirely if they did not say.
+- cadence: how often they check in, IF they said. One of "DAILY", "WEEKLY", "FORTNIGHTLY", "MONTHLY", "ONE_TIME". Map their own words: "daily", "every day", "every working day", "every weekday", "Monday to Friday" or "each day" -> DAILY; "weekly" or "every week" -> WEEKLY; "every two weeks", "fortnightly", "every other week" -> FORTNIGHTLY; "monthly" or "once a month" -> MONTHLY; "just once", "one time only", "a single check-in" -> ONE_TIME. Only words about how often THIS CHECK-IN happens count: "I own the weekly review", "our monthly target" or "delivery every two weeks" in an agreement names another meeting, a number or a term of what they are checking on, not the check-in's rhythm, and never changes a rhythm they already gave. When they correct the rhythm, the last thing they said about the check-in itself stands. Omit it entirely if they did not say.
 - opensAt: the time of day the check-in asks its question, as HH:MM on a 24-hour clock, IF they named a time ("at 7:30" -> "07:30", "at 2 in the afternoon" -> "14:00"). A part of the day alone, such as "every weekday morning", is not a time: omit it, and the question goes at 8 in the morning. When they correct the time, the last one they said stands.
 - anchorDay: the one weekday the check-in happens on, when they named one in any words ("a Monday pulse", "every Friday", "on
   Wednesdays"): 0 is Sunday and 6 is Saturday. Omit it when they named no day.
+- workingDays: the days of the week the check-in runs on, when they said which ("every weekday", "Monday to Friday", "no weekends" -> [1,2,3,4,5]; "every day, weekends too" -> [0,1,2,3,4,5,6]; "Sunday to Thursday" -> [0,1,2,3,4]), as numbers, 0 is Sunday and 6 is Saturday. Omit it when they named no days.
 - cadenceDays: ONLY when they said the check-in happens more than once a week on days they named ("twice a week, on Monday and Thursday", "Mondays and Thursdays"): those weekdays as numbers, 0 is Sunday and 6 is Saturday, with cadence "WEEKLY". Omit it for once a week, or when they named no days.
 - runsUntilEnded: true ONLY if they said it runs until they end it themselves ("when I end it", "until I stop it", "no end date"). Then leave timelineDays out.
 - timelineDays: how long the whole period runs, in days, IF they said. "90 days" or "three months" -> 90; "60 days" -> 60; "a quarter" -> 90; "two weeks" -> 14; "three weeks" -> 21; "a month" -> 30. Omit if they did not say. A goal or milestone inside the period is not its length: "by day 30 he should know the routes", "in his first month he shadows Ada" or "settled in within two weeks" say what should be true by then, not when the check-in ends, so they give no timelineDays.
@@ -1359,6 +1364,8 @@ from finishing at all.`;
           timelineDays: { type: 'number', description: 'How long the whole period runs, in days, only if they said its length. Never a milestone inside it.' },
           endsOn: { type: 'string', description: 'The day the whole period ends, YYYY-MM-DD, only if they named when it ends.' },
           cadenceDays: { type: 'array', items: { type: 'integer', minimum: 0, maximum: 6 } },
+          /* The days it runs on, as she said them (recording 24, F5): read here so the panel and the save show the same days. */
+          workingDays: { type: 'array', items: { type: 'integer', minimum: 0, maximum: 6 } },
           /* The weekday she named, read rather than matched (D-223): "a Monday pulse" passed the word matcher and was saved on today's weekday. */
           anchorDay: { type: 'integer', minimum: 0, maximum: 6 },
           /* The time of day it asks, when they named one (the 19 December demo recording, F1.2): kept on the check-in as Ground.opensAt; none is 8 in the morning. */
@@ -1387,7 +1394,7 @@ from finishing at all.`;
       },
     };
 
-    let extracted: { mode?: string; name?: string; initial?: string; whoInvolved?: string; peopleNamed?: string[]; decision?: string; goals?: string[]; brief?: string; cadence?: string; cadenceDays?: number[]; timelineDays?: number; endsOn?: string; runsUntilEnded?: boolean; yourRole?: string; leadName?: string; anchorDay?: number; opensAt?: string; keyFacts?: AKeyFactSaid[]; questions?: AQuestionSetUp[] } = {};
+    let extracted: { mode?: string; name?: string; initial?: string; whoInvolved?: string; peopleNamed?: string[]; decision?: string; goals?: string[]; brief?: string; cadence?: string; cadenceDays?: number[]; workingDays?: number[]; timelineDays?: number; endsOn?: string; runsUntilEnded?: boolean; yourRole?: string; leadName?: string; anchorDay?: number; opensAt?: string; keyFacts?: AKeyFactSaid[]; questions?: AQuestionSetUp[] } = {};
     /* Kept out of the try so a failed reply still fails the turn; a failed extraction is logged below. */
     const extractionInFlight: Promise<typeof extracted | null | Error> = (async () =>
       this.anthropic.extract<typeof extracted>(
@@ -1512,6 +1519,9 @@ from finishing at all.`;
      */
     const kindReadHere = (await readingInFlight)?.kind;
     const known = whatSetupKnowsNow(soFar, { ...(extracted as Partial<WhatSetupKnows>), ...(forThisSituation ? { classifiedScenario: forThisSituation } : {}), ...(kindReadHere ? { kindOfWork: kindReadHere } : {}) });
+    /* THE DAYS IT RUNS ON, AS THE SAVE WILL KEEP THEM (recording 24, F5): the days she said, else the one default every check-in takes
+       (theDaysItRunsOn), so the panel reads "every weekday, Monday to Friday" for the check-in the save makes, never a page's own guess. */
+    if (known.cadence) known.workingDays = theDaysItRunsOn(known.cadence, known.workingDays);
     return { reply: out, extracted: known, ready, needsPeople: !known.peopleNamed?.length };
   }
 
@@ -2910,16 +2920,23 @@ from finishing at all.`;
    * Round 5: a lead who left a setup unfinished and came back on another device, or on a device somebody else had used, found a new
    * setup that asked everything again, and Check-ins said "No check-ins yet". The page kept the setup only on the device. It keeps it
    * here too now, on the lead's own draft row (the row that already holds a setup on its way to becoming a check-in), as the same
-   * record /start restores. Only the lead it belongs to reads or writes it. A save, or "Start over", empties it.
+   * record /start restores. Only the lead it belongs to reads or writes it. "Start over" empties it, and so does a save.
+   *
+   * A SETUP THAT IS ALREADY A CHECK-IN IS NOT UNFINISHED, HOWEVER IT GOT HERE (recording 24, F5). The save emptied it, and a copy the
+   * page kept a moment later put it back: Check-ins said "Not saved yet" with "Carry on" for a check-in already made, and carrying on
+   * saved the next one under the first one's key, which answered with the first check-in. The draft row knows which setup made a
+   * check-in (payload.setupKey with groundId, written by every save that has a key), so that setup is neither kept nor read back.
    */
   async theUnfinishedSetup(userId: string): Promise<unknown> {
-    const d = await this.prisma.entryDraft.findUnique({ where: { userId }, select: { unfinishedSetup: true } });
-    return d?.unfinishedSetup ?? null;
+    const d = await this.prisma.entryDraft.findUnique({ where: { userId }, select: { unfinishedSetup: true, payload: true, consumedAt: true } });
+    const setup = d?.unfinishedSetup ?? null;
+    return setup && !itIsAlreadyACheckIn(d, setup) ? setup : null;
   }
 
   async keepTheUnfinishedSetup(userId: string, setup: Record<string, unknown> | null): Promise<void> {
     /* A setup belongs to the person who typed it (D-024): one marked as somebody else's is never kept as this person's. */
     if (setup && typeof setup.owner === 'string' && setup.owner !== userId) throw new ForbiddenException(A_SETUP_IS_ITS_WRITERS);
+    if (setup && itIsAlreadyACheckIn(await this.prisma.entryDraft.findUnique({ where: { userId }, select: { payload: true, consumedAt: true } }), setup)) return;
     const kept = setup ? ({ ...setup, owner: userId } as Prisma.InputJsonValue) : Prisma.DbNull;
     /* A lead with no draft row yet gets one with nothing in it to save from (consumedAt set): the save makes the check-in from what the
        page sends, as a new setup, and the nightly sweep of abandoned anonymous drafts leaves it alone. */
@@ -3236,3 +3253,12 @@ export function theQuestionEachAnswered(words: string[], conversation: { role: s
 }
 const stripTheCloseMarkerOf = (t: string): string => stripCloseMarker(t).text.trim();
 
+/**
+ * Whether this kept setup is one the save has already taken: its key is the key the save claimed, the moment it began (commitBySetupKey).
+ * It read the check-in's id, written only when the whole save had finished, so for the twelve seconds a save took the setup was still
+ * "not saved yet" and came back on Check-ins and Today (recording 25, D25-2). A save that fails lets the key go, so its setup comes back.
+ */
+function itIsAlreadyACheckIn(draft: { payload?: unknown; consumedAt?: Date | null } | null | undefined, setup: unknown): boolean {
+  const key = (setup as { setupKey?: unknown } | null)?.setupKey;
+  return typeof key === 'string' && !!key && !!draft?.consumedAt && (draft.payload as { setupKey?: unknown } | null)?.setupKey === key;
+}

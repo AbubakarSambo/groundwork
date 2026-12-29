@@ -32,6 +32,8 @@ export interface User {
   organization?: UserOrganization
   jobTitle?: string
   isPlatformAdmin?: boolean
+  /** Whether they own the organisation, from GET /auth/me. The sidebar and People say "Owner" from it (whatYouAreHere). */
+  isOwner?: boolean
   /**
    * Whether this person may open a check-in here, decided server side by the one rule that decides
    * it. A convenience for the screen, never a permission: the API asks again on every create.

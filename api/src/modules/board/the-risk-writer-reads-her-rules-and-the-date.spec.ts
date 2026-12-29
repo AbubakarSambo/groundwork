@@ -48,7 +48,7 @@ function aRecord(grounds: Ground[], extra: { lapsed?: any[] } = {}) {
         const g = ground(where.id);
         return g ? { id: g.id, label: g.label, organizationId: ORG, initiatorId: EBELE.id, brief: g.brief, whatACompleteAnswerHolds: null, kindOfWork: null, scenario: 'ACCOUNTABILITY_LOOP', workingDays: null, overWhatsApp: false, cadence: 'WEEKLY', cadenceDays: null, participants: g.participants } : null;
       },
-      findMany: async () => grounds.map((g) => ({ id: g.id, label: g.label, organizationId: ORG, initiatorId: EBELE.id, scenario: 'ACCOUNTABILITY_LOOP', overWhatsApp: false, timelineDays: null, cadence: 'WEEKLY', cadenceDays: null, workStages: null, participants: g.participants, status: 'ACTIVE' })),
+      findMany: async () => grounds.map((g) => ({ id: g.id, label: g.label, organizationId: ORG, initiatorId: EBELE.id, scenario: 'ACCOUNTABILITY_LOOP', overWhatsApp: false, workingDays: [1, 2, 3, 4, 5, 6], timelineDays: null, cadence: 'WEEKLY', cadenceDays: null, workStages: null, participants: g.participants, status: 'ACTIVE' })),
     },
     workItem: {
       findMany: async ({ where }: any) => items().filter((i) => !where?.groundId || i.groundId === where.groundId),
@@ -71,6 +71,9 @@ function aRecord(grounds: Ground[], extra: { lapsed?: any[] } = {}) {
       findUnique: async ({ where }: any) => (settings.has(where.key) ? { key: where.key, value: settings.get(where.key) } : null),
       create: async ({ data }: any) => { if (settings.has(data.key)) throw new Error('P2002'); settings.set(data.key, data.value); return data; },
       update: async ({ where, data }: any) => { settings.set(where.key, data.value); return data; },
+      /* The last morning that went is read by key, newest first (what-the-morning-said.ts). */
+      findMany: async ({ where, take }: any) => [...settings.entries()].filter(([k]) => k.startsWith(where.key.startsWith) && k < where.key.lt)
+        .sort(([a], [b]) => b.localeCompare(a)).slice(0, take ?? Infinity).map(([key, value]) => ({ key, value })),
     },
   };
   /* Anything else the readers ask for is empty, as it is on a check-in that holds only these items. */
@@ -397,7 +400,8 @@ describe('a risk due before the next morning goes the same day, once', () => {
     expect(sent[0][0]).toBe(EBELE.email);
     expect(sent[0][1]).toBe('IDEC-2026-035 irrigation pumps needs you today');
     expect(sent[0][2]).toBe([
-      /* 14 November is a Saturday and her check-in works Monday to Friday, so her next summary is Monday's (the 21 December demo run, F5.E5). */
+      /* 14 November is a Saturday and her check-in works Monday to Saturday, so her next summary is Monday's (the 21 December demo run, F5.E5).
+         Changed for the DIL recording: it worked Monday to Friday here, and a same-day message on its Saturday is what that recording found wrong. */
       'Ebele, this needs you today, before Monday\'s summary.',
       `${PUMPS} Today, Saturday 14 November, is the latest useful day to act. After the 2025 demurrage, the office agreed to raise a ship 21 days before its ETA when its certificate is not out. Musa is the one to act on it.`,
       'You can see it with everything else on your board here https://app.test/grounds/g-idec/board',
@@ -407,6 +411,23 @@ describe('a risk due before the next morning goes the same day, once', () => {
     expect(await tellTheLeadsTheSameDay(doors, new Date('2026-11-14T11:30:00Z'))).toEqual({ told: 0 });
     expect(await tellTheLeadsTheSameDay(doors, new Date('2026-11-14T15:00:00Z'))).toEqual({ told: 0 });
     expect(sent).toHaveLength(1);
+  });
+
+  it('a Monday to Friday check-in tells nothing on Saturday; Monday\'s morning carries it (the DIL recording)', async () => {
+    const r = aRecord([idec(thePumps({ Vessel: 'MV Kribi Star', ETA: '2026-12-05', 'Cost per day': '₦600,000' }))]);
+    const ground = (r.prisma as any).ground;
+    const every = ground.findMany;
+    ground.findMany = async (a: any) => (await every(a)).map((g: any) => ({ ...g, workingDays: [1, 2, 3, 4, 5] }));
+    r.settings.set(KEY('direct-morning.u-ebele.2026-11-14'), { at: '2026-11-14T06:00:00Z' });
+    await writeTheRisks({ prisma: r.prisma, anthropic: aModelWhoseCheckFindsNothing(aModelThatReadsWhatItIsGiven([])), history }, 'g-idec', new Date('2026-11-14T11:00:00Z'));
+    const sent: any[] = [];
+    const doors = { prisma: r.prisma, whatsapp: { sendFor: async () => ({ sent: false }), isEnabled: async () => false }, email: { sendTheMessageByEmail: async (...a: any[]) => { sent.push(a); return 'sent'; } }, frontendUrl: 'https://app.test' };
+    expect(await tellTheLeadsTheSameDay(doors, new Date('2026-11-14T11:15:00Z'))).toEqual({ told: 0 });
+    expect(await tellTheLeadsTheSameDay(doors, new Date('2026-11-15T11:15:00Z'))).toEqual({ told: 0 });
+    expect(sent).toHaveLength(0);
+    /* Monday is a working day: what nobody told her goes, once. */
+    expect(await tellTheLeadsTheSameDay(doors, new Date('2026-11-16T11:15:00Z'))).toEqual({ told: 1 });
+    expect(await tellTheLeadsTheSameDay(doors, new Date('2026-11-16T11:30:00Z'))).toEqual({ told: 0 });
   });
 
   /*

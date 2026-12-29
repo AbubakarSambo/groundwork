@@ -1,24 +1,18 @@
 /**
- * THE SCHEDULE THE LEAD SAID, READ FROM HER OWN WORDS (setup page, piece 3a).
+ * THE END THE LEAD SAID, READ FROM HER OWN WORDS (setup page, piece 3a).
  *
- * The setup summary at the end is filled in from the conversation. The engine already reads the
- * rhythm and the length ("daily", "six weeks", "until I end it"), but two things the lead often says
- * in so many words never reached the summary: which days ("weekdays only") and the last day ("until
- * 30 December"). Walked on 13 October: a lead typed "Daily, weekdays only, until 30 December" and the
- * summary showed "Any day" and an end in January.
+ * Walked on 13 October: a lead typed "Daily, weekdays only, until 30 December" and the summary showed an end in January. This takes
+ * an end said with "until", "till", "to", "ends" or "ending" followed by a day and a month, and "until I end it". A date that has
+ * already passed this year is taken as next year's. Two different end dates is not one answer, so nothing is taken.
  *
- * ONLY WHAT SHE SAID, NEVER A GUESS. The working days are never inferred (which-days-this-team-works.ts
- * on the server): an empty answer means nobody said. So this takes only plain statements about the
- * schedule - "weekdays only", "no weekends", "Monday to Friday" - and an end said with "until", "till",
- * "to", "ends" or "ending" followed by a day and a month. A date that has already passed this year is
- * taken as next year's. Two different end dates is not one answer, so nothing is taken.
+ * THE DAYS ARE NOT READ HERE (recording 24, F5), nor the rhythm (D-039). A pattern here read "weekdays only" and a default beside it
+ * made a daily check-in Monday to Friday, while the setup reading on the server, which the save uses, read the days its own way: the
+ * panel said "Every week" for a check-in saved as every weekday. The days are the setup reading's (res.extracted.workingDays) alone.
  */
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
 const MONTH = `(${MONTHS.join('|')}|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)`
 
 export interface TheScheduleTheySaid {
-  /** 1..5 when they said weekdays only; absent when they said nothing about the days. */
-  workingDays?: number[]
   /** The last day, as YYYY-MM-DD; absent when they named none. */
   endsOn?: string
   /** True when they said it runs until they end it themselves. */
@@ -37,10 +31,6 @@ export function theScheduleTheySaid(texts: (string | null | undefined)[], today:
   const ends = new Set<string>()
   for (const raw of texts) {
     const t = (raw ?? '').toLowerCase().replace(/[’']/g, "'")
-    if (/\bweekdays?\b(\s+only)?|\bno weekends?\b|\bnot (?:at|on) (?:the )?weekends?\b|\bskip(?:ping)? (?:the )?weekends?\b|\bmonday to friday\b|\bmon(?:day)?\s*-\s*fri(?:day)?\b|\b(?:every |each )?(?:working|work|business) days?\b/.test(t)
-      && !/\b(?:and|or|including|also) (?:the )?weekends?\b|\bweekends? too\b|\bany day\b/.test(t)) {
-      out.workingDays = [1, 2, 3, 4, 5]
-    }
     if (/\buntil i (?:end|stop|close) it\b|\bwhen i end it\b|\bno end\b|\bno fixed end\b|\bopen[- ]ended\b/.test(t)) {
       out.runsUntilEnded = true
     }

@@ -81,7 +81,7 @@ export interface ToTheLeadAndToTheTeam {
 export type { ASentenceKept };
 
 export interface ARiskKept {
-  /** Stable for one item and one latest useful date, so the same risk is told once however its words are written again. */
+  /** Stable for one item, so the same risk is told once however its words or its latest useful date are written again. */
   key: string;
   /**
    * What the risk is, one or two full sentences, naming nobody: to the lead as "you", and to the team about "the lead". The team's sentence is
@@ -351,7 +351,10 @@ function readSinceWhatItIsAboutEnded(i: { stage?: unknown; fields?: unknown }, r
   const ended = [...(closedOn === undefined ? [] : [closedOn]), ...r.aboutWaits.filter((w) => waitEnded.has(w)).map((w) => waitEnded.get(w) ?? null)];
   return ended.every((on) => !!on && !!r.writtenOn && new Date(r.writtenOn).getTime() >= new Date(on).getTime());
 }
-const aKey = (itemId: string, actBy: string) => createHash('sha1').update(`${itemId}|${actBy}`).digest('hex').slice(0, 16);
+/* A risk's key is its item: one item has one risk (alsoOn), and a moved latest useful day alone is not new news (DIL recording, the same
+   three things on Friday, Saturday and Monday). The key held the day, the day moved as the writer read again, and the lead was told again.
+   New facts under it are told again by their own fingerprint (a-risk-told-the-same-day.ts). */
+const aKey = (itemId: string) => createHash('sha1').update(itemId).digest('hex').slice(0, 16);
 
 /**
  * Both sentences as kept. The lead's is always there. The team's is there only where the second reading, which never holds what is the
@@ -896,7 +899,7 @@ export function onlyTheRisksThatHold(
     const cost = aCost(o?.cost);
     const ids = (xs: unknown) => [...new Set((Array.isArray(xs) ? xs : []).map((w: unknown) => String(w ?? '').trim().replace(/^\[|\]$/g, '')))];
     out.set(item, {
-      key: aKey(item, actBy), says, actBy,
+      key: aKey(item), says, actBy,
       inShort: sentence(o?.in_short) || null,
       inShortOncePassed: sentence(o?.in_short_once_passed) ? { day: isARealDay(String(o?.in_short_day ?? '')) ? String(o?.in_short_day) : actBy, says: sentence(o?.in_short_once_passed) } : null,
       cost,
@@ -966,7 +969,7 @@ export async function writeTheRisks(doors: TheRiskWritersDoors, groundId: string
       const before = theRiskKeptOn(i.fields);
       const risk = held.get(String(i.id)) ?? null;
       if (!before && !risk) continue;
-      if (before && risk && before.key === risk.key && JSON.stringify(before.says) === JSON.stringify(risk.says) && JSON.stringify(before.cost) === JSON.stringify(risk.cost) && JSON.stringify(before.restsOn) === JSON.stringify(risk.restsOn) && before.actsParticipantId === risk.actsParticipantId && before.cameFrom === risk.cameFrom && JSON.stringify(before.aboutDifferences) === JSON.stringify(risk.aboutDifferences) && JSON.stringify(before.aboutWaits) === JSON.stringify(risk.aboutWaits) && JSON.stringify(before.alsoOn) === JSON.stringify(risk.alsoOn)) continue;
+      if (before && risk && before.key === risk.key && before.actBy === risk.actBy && JSON.stringify(before.says) === JSON.stringify(risk.says) && JSON.stringify(before.cost) === JSON.stringify(risk.cost) && JSON.stringify(before.restsOn) === JSON.stringify(risk.restsOn) && before.actsParticipantId === risk.actsParticipantId && before.cameFrom === risk.cameFrom && JSON.stringify(before.aboutDifferences) === JSON.stringify(risk.aboutDifferences) && JSON.stringify(before.aboutWaits) === JSON.stringify(risk.aboutWaits) && JSON.stringify(before.alsoOn) === JSON.stringify(risk.alsoOn)) continue;
       await keepOnTheItem(db, i.id, RISK_KEPT, risk, i.fields);
     }
     logger.log(`Kept ${held.size} risk(s) on the items of ${groundId}, read against ${reading.today}.`);

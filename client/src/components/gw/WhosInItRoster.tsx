@@ -521,7 +521,7 @@ export function AddPeopleForm({ isOrgAdmin, colleagues, participants, seats, sea
         {/* The box opens empty, and the people in the organisation are suggested as the lead types (D-036): it opened filled with
             everybody not on the check-in, so one press added them all. */}
         <TheTeamBox
-          heading="Add people to this check-in" prefilled={[]} onAdd={onAdd} adding={adding}
+          heading="Add people to this check-in" onAdd={onAdd} adding={adding}
           colleagues={notOnItYet} onPick={onPick}
         />
         <p className="gwui-note">

@@ -735,6 +735,10 @@ export async function theRecordTheyMayRead(
     const board = stillInIt ? await theCollectionsBoardFor(prisma, g.id, { runsIt: isLead, participantId: myRow }, now).catch(() => null) : null;
     const boardSays = board?.answer ? `WHAT ITS BOARD SAYS NOW, word for word: ${board.answer}` : null;
     if (boardSays) { lines.push(boardSays); standingWork.push(boardSays); }
+    /* HOW MANY OF ITS ITEMS ARE DONE, the board's one count (theItemsCounted), never tallied again here (recording 24, fix 1). */
+    const c = board?.counted;
+    const counted = c ? `HOW MANY ITEMS ON ITS BOARD ARE DONE, counted from the record: ${c.notDone + c.doneWithProof + c.doneOnTheirWord} on the board. ${c.notDone} not done yet. ${c.doneWithProof} done, with a document or a colleague showing it. ${c.doneOnTheirWord} said to be done, with nothing showing it yet.` : null;
+    if (counted) { lines.push(counted); standingWork.push(counted); }
     /*
      * THE BOARD'S PATTERNS, WITH THE ITEMS THAT SHOW THEM (Halden quarter test, round 2, change B). They are kept on the items under `_patterns`,
      * which the line above leaves out, so "What is costing the Group money?" never read them. Each is read once, by the board's own rule: whoever
