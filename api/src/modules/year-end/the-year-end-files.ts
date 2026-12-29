@@ -19,6 +19,7 @@ import {
 } from './the-year-end-content';
 import { THE_FLAG, theMonthAsAParagraph, theOpeningAsAParagraph } from './the-year-end-narrative';
 import type { AnAttachment } from '../email/attachments';
+import { aChartOfTheCounts, theCountsOf, type AChart } from '../files/a-chart';
 import { docxOf, pdfOf, pptxOf, aRegisterWorkbookOf, DOCX_TYPE, PDF_TYPE, PPTX_TYPE, XLSX_TYPE, type ASlide, type Block } from '../files/one-builder-per-format';
 
 export interface TheVersion { version: number; status: string }
@@ -159,6 +160,17 @@ const A_MONTH_IN_THE_BRIEFING = 3;
  * and not shown, disputed, waiting for a decision, still open. Then the year month by month, a few lines each. Each part reads out its first lines and counts the
  * rest; the full evidence, every statement with its source, is the evidence index that goes with it.
  */
+/**
+ * THE REGISTER BY STATUS, AS A CHART: the same counts the spreadsheet's "How many, by status" sheet makes by formula, read from the one
+ * register, with its point as the sentence above it. None where every matter has one status, since one bar shows nothing.
+ */
+export function theRegisterByStatus(c: YearEndContent): AChart | null {
+  const rows = c.register.map((r) => [STATUS_PLAIN[r.status] ?? r.status]);
+  const counts = theCountsOf(rows, 0, { one: 'matter', many: 'matters', of: 'on the register' });
+  return aChartOfTheCounts(counts.point, counts.values, 'Matters');
+}
+const theStatusChart = (c: YearEndContent): Block[] => { const chart = theRegisterByStatus(c); return chart ? [{ t: 'chart', text: '', chart }] : []; };
+
 export function reportBlocks(c: YearEndContent, v: TheVersion): Block[] {
   const out: Block[] = [
     { t: 'h1', text: `${c.year} year-end report` },
@@ -169,6 +181,7 @@ export function reportBlocks(c: YearEndContent, v: TheVersion): Block[] {
     { t: 'p', text: 'Each statement says where it comes from, and whether it is proven, only said, or disputed. Nothing is counted as achieved without proof. Every statement and its source is in the evidence index that comes with this report.' },
     ...(theOpeningAsAParagraph(c) ? [{ t: 'p' as const, text: theOpeningAsAParagraph(c)! }] : []),
     ...theYearInWords(c).slice(1).map((text) => ({ t: 'p' as const, text })),
+    ...theStatusChart(c),
   ];
   const h = theYearEndHeadings(c);
   const part = (title: (k: number) => string, claims: Claim[], most: number, empty: string | null) => {
@@ -219,6 +232,7 @@ export function registerBlocks(c: YearEndContent, v: TheVersion): Block[] {
     { t: 'h1', text: `${c.year} outstanding matters and ${c.year + 1} carry-forward register` },
     { t: 'p', text: `${preparedFor(c)}. This is version ${v.version}, ${theStatus(v)}, built on ${dayWords(c.builtAt)}. There ${open.length === 1 ? 'is' : 'are'} ${open.length} ${open.length === 1 ? 'matter' : 'matters'} still open and ${c.register.length - open.length} completed or cancelled.` },
     { t: 'p', text: 'Each matter says which record it is taken from, or that it is unverified. The full table with every column is in the spreadsheet.' },
+    ...theStatusChart(c),
     { t: 'h2', text: theYearEndHeadings(c).open },
   ];
   if (!open.length) out.push({ t: 'p', text: 'Nothing is open on the record.' });
@@ -344,7 +358,7 @@ export function slidesOf(c: YearEndContent, v: TheVersion): ASlide[] {
   const head: ASlide[] = [
     { title: `${c.year} year-end review`, lines: [preparedFor(c), `Version ${v.version}, ${theStatus(v)}, built on ${dayWords(c.builtAt)}`] },
     /* The year's first sentence, its counts, is the slide's title, and the rest of the year sits under it. */
-    ((year) => ({ title: year[0] ?? `${c.year} in one slide`, lines: year.slice(1) }))(theYearOnASlide(c)),
+    ((year) => ({ title: year[0] ?? `${c.year} in one slide`, lines: year.slice(1), chart: theRegisterByStatus(c) }))(theYearOnASlide(c)),
   ];
   const h = theYearEndHeadings(c);
   const body: ASlide[] = [];

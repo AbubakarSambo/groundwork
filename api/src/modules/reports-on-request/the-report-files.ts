@@ -10,6 +10,7 @@
  *     evidence index (every worked-out figure with where it sits and how it was worked out), and the list of documents read.
  * A line no document backs is said to be unverified, in every layout. Every file is made by the one builder for its kind (files/one-builder-per-format.ts).
  */
+import { aChartOfATable, theChartColumns, theChartSaysAllOf } from '../files/a-chart';
 import { docxOf, pdfOf, pptxOf, aRegisterWorkbookOf, cutAtAWholeWord, TYPE_OF, type AFormat, type ASheet, type ASlide, type Block } from '../files/one-builder-per-format';
 import { aNameAMachineMade } from '../documents/a-documents-name';
 import { theReconciliationAsSheets } from '../alignment/a-statement-and-a-cash-book-are-reconciled';
@@ -190,6 +191,9 @@ export function theReportAsBlocks(w: TheWrittenReport, on: Date): Block[] {
       if (b.line) out.push({ t: 'p', text: aLineSaid(b.line) });
       if (b.table) {
         if (b.table.title) out.push({ t: 'h3', text: b.table.title });
+        /* A table of figures is shown as its chart first, the way a consulting report shows a point, and the table stays under it. */
+        const chart = aChartOfATable('', b.table.columns, b.table.rows);
+        if (chart) out.push({ t: 'chart', text: '', chart });
         out.push({ t: 'table', text: '', columns: b.table.columns, rows: b.table.rows });
         if (!b.table.sources.length) out.push({ t: 'small', text: UNVERIFIED });
       }
@@ -244,7 +248,12 @@ export function theReportAsSlides(w: TheWrittenReport, on: Date): ASlide[] {
     /* A slide with a table says in a line what it rests on, so it is never a title with nothing written under it. */
     for (const b of s.blocks.filter((x) => x.table)) {
       const k = b.table!.sources.length;
-      table(b.table!.title || s.heading, b.table!, [k ? `This is from ${k === 1 ? 'one source' : `${k} sources`}, named on the last slide.` : 'Nothing in the sources backs this table, so treat it as unverified.']);
+      const from = [k ? `This is from ${k === 1 ? 'one source' : `${k} sources`}, named on the last slide.` : 'Nothing in the sources backs this table, so treat it as unverified.'];
+      const title = b.table!.title || s.heading;
+      /* A table of figures is its chart on the slide. Where the table holds more than the chart shows, its slides follow the chart's. */
+      const chart = aChartOfATable('', b.table!.columns, b.table!.rows);
+      if (chart) out.push({ title, lines: from, chart });
+      if (!chart || !theChartSaysAllOf(b.table!.columns, b.table!.rows)) table(chart ? `${title}, in full` : title, b.table!, chart ? [] : from);
     }
   }
   /* A decision and its day, and a gap and who can close it, are each two things: a table of two columns, never one long line (R82). */
@@ -269,6 +278,7 @@ const aTableAsASheet = (t: ATable, heading: string): ASheet => {
     title: t.title || heading,
     rows: [t.columns, ...t.rows],
     totals: (t.totals ?? []).map(at).filter((i) => i >= 0),
+    chart: ((cols) => (cols ? { ...cols, rows: t.rows.length } : null))(theChartColumns(t.columns, t.rows)),
     difference: t.difference ? { of: at(t.difference.of), less: at(t.difference.less), into: into >= 0 ? into : null, heading: t.difference.heading } : null,
   };
 };
