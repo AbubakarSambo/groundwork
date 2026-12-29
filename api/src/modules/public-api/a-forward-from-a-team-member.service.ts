@@ -626,13 +626,11 @@ export class AForwardFromATeamMemberService {
     /* Several things asked in one mail are Ask's to split and answer, as on WhatsApp. */
     const oneThing = !r.means?.asks;
     /* A message for a named person: said back, and carried on their yes, as on WhatsApp (Halden round 3, group 12). */
-    if (oneThing && r.is === 'carry' && this.executive && userId) {
-      const back = await this.executive.aCarry({ organizationId: org.id, userId, message: words, checkInId: r.checkInId }).catch(() => null);
+    /* An instruction for Groundwork to ask their people something is the same road, offered here, so its yes is heard here. */
+    if (oneThing && (r.is === 'carry' || r.is === 'instruction') && this.executive && userId) {
+      const asked = { organizationId: org.id, userId, message: words };
+      const back = await byEmail(() => (r.is === 'carry' ? this.executive!.aCarry({ ...asked, checkInId: r.checkInId }) : this.executive!.anInstruction(asked))).catch(() => null);
       if (back) return this.whatWasDoneWithTheirMessage(org, who, userId, words, back, reply, to, thread);
-    }
-    if (oneThing && r.is === 'instruction' && this.executive && userId) {
-      const back = await this.executive.anInstruction({ organizationId: org.id, userId, message: words }).catch(() => null);
-      if (back) { await reply(back); return 'her words'; }
     }
     if (oneThing && r.is === 'document' && this.reportsOnRequest && userId) {
       const asked = { organizationId: org.id, userId, message: [subject.replace(/^Re:\s*/i, ''), words].filter(Boolean).join('\n\n'), channel: 'email' as const, replyTo: { email: to, subject } };

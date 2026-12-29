@@ -1,3 +1,4 @@
+import { theChannel } from '../assistant/a-check-in-kept-in-the-app-is-not-read-on-whatsapp';
 import { WhatsAppForAnOrganisationService } from './whatsapp-for-an-organisation.service';
 
 /**
@@ -66,5 +67,27 @@ describe('a message carried on WhatsApp is kept with what Ask said (D-300A)', ()
     });
     await service.whereItGoesIfNotACheckIn({ is: 'carry', checkInId: null } as any, { organizationId: 'org-kodi', personId: 'p-mercy', userId: 'u-mercy', text: 'Yes. Say it is my December commission.', say: async () => undefined, from: '+254711300007' });
     expect(kept).toEqual([['org-kodi', 'p-mercy', 'Yes. Say it is my December commission.', 'I have sent Wanjiru this on WhatsApp, in your words. Mercy says Tomas has not paid her December commission.', 'a_message_carried']]);
+  });
+});
+
+/*
+ * AN INSTRUCTION OFFERED ON WHATSAPP HEARS ITS YES THERE (29 December 2026). Halima's three messages to a team were offered by this door outside
+ * WhatsApp's own setting and never kept with the conversation, so the "Yes" that came next read "All set." and nobody was written to.
+ */
+describe('an instruction said back on WhatsApp waits there for its yes', () => {
+  it('is offered as WhatsApp, and kept with the conversation the yes is read with', async () => {
+    const kept: any[] = [];
+    let offeredOn = '';
+    const service: any = Object.create(WhatsAppForAnOrganisationService.prototype);
+    Object.assign(service, {
+      prisma: { whatsAppThread: { updateMany: async () => ({ count: 0 }) }, persistentJob: { findMany: async () => [], update: async () => ({}) } },
+      executive: { anInstruction: async () => { offeredOn = theChannel(); return 'I will send Tomas this. Please tell me what is outstanding. Shall I send it?'; } },
+      assistant: { keepWhatAnotherDoorSaid: async (...a: any[]) => { kept.push(a); } },
+    });
+    const said: string[] = [];
+    await service.whereItGoesIfNotACheckIn({ is: 'instruction', checkInId: null } as any, { organizationId: 'org', personId: 'p-halima', userId: 'u-halima', text: 'Find out what is outstanding from Tomas', say: async (t: string) => { said.push(t); } });
+    expect(offeredOn).toBe('whatsapp');
+    expect(kept).toHaveLength(1);
+    expect(said).toEqual(['I will send Tomas this. Please tell me what is outstanding. Shall I send it?']);
   });
 });

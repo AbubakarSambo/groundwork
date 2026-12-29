@@ -1266,13 +1266,11 @@ export class WhatsAppForAnOrganisationService {
     /* Several things asked in one message are Ask's to split and answer, each by its own road (eachAskAnswered), so none is lost to the first. */
     const oneThing = !r.means?.asks || !c.personId;
     /* A message for a named person, from anybody, in a check-in or not: said back with what the record holds, and carried the same day on their yes (Halden round 3, group 12). */
-    if (oneThing && r.is === 'carry' && this.executive) {
-      const back = await this.executive.aCarry({ organizationId: c.organizationId, userId: c.userId, message: c.text, checkInId: r.checkInId }).catch(() => null);
+    /* An instruction for Groundwork to ask their people something is the same road: offered here, so its yes is heard here, and kept with the conversation. */
+    if (oneThing && (r.is === 'carry' || r.is === 'instruction') && this.executive) {
+      const asked = { organizationId: c.organizationId, userId: c.userId, message: c.text };
+      const back = await onWhatsApp(() => (r.is === 'carry' ? this.executive!.aCarry({ ...asked, checkInId: r.checkInId }) : this.executive!.anInstruction(asked))).catch(() => null);
       if (back) { await this.whatWasDoneWithTheirMessage(c, back); return true; }
-    }
-    if (oneThing && r.is === 'instruction' && this.executive) {
-      const back = await this.executive.anInstruction({ organizationId: c.organizationId, userId: c.userId, message: c.text }).catch(() => null);
-      if (back) { for (const part of inParts(back)) await c.say(part); return true; }
     }
     /* A report: the one they have open hears it (reports-on-request, S8), or a new one starts. The reading is told one is open, so a yes to its outline is read as this. */
     if (oneThing && r.is === 'document' && this.reportsOnRequest && c.userId) {
