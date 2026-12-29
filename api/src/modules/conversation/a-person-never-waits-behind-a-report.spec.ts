@@ -111,6 +111,11 @@ describe('the read that writes the record never queues behind report work', () =
   }
   const tool = (name: string) => ({ name, description: name, input_schema: { type: 'object', properties: { ok: { type: 'string' } }, required: ['ok'] } });
   const aTick = () => new Promise((r) => setImmediate(r));
+  /* Every call a test starts is answered before it ends (29 December 2026). One left waiting reached its 180 second limit after its own test
+     was over, and its error failed whichever test was running then (the visitors' addresses, on pull request 533). */
+  const answerThemAll = async (asked: { answer: () => void }[]) => {
+    for (let i = 0; i < asked.length; i++) { asked[i].answer(); await aTick(); await aTick(); }
+  };
 
   it('the read of Tunde\'s emails starts at once while eight pattern reads hold every slot, and the reports wait for it', async () => {
     const svc = new AnthropicService({ get: () => undefined } as any);
@@ -144,13 +149,15 @@ describe('the read that writes the record never queues behind report work', () =
     const svc = new AnthropicService({ get: () => undefined } as any);
     const { client, asked } = aModelThatWaits();
     (svc as any).client = client;
-    Array.from({ length: 8 }, () => svc.extract('read the patterns', [{ role: 'user', content: 'items' }], tool('emit_pattern_signals'), { nothingWaitsForIt: true }));
+    const patterns = Array.from({ length: 8 }, () => svc.extract('read the patterns', [{ role: 'user', content: 'items' }], tool('emit_pattern_signals'), { nothingWaitsForIt: true }));
     await aTick();
-    void whatTheySayAgainstTheLead((i, m, schema, o) => svc.extract<any>(i, m, schema, o), {
+    const against = whatTheySayAgainstTheLead((i, m, schema, o) => svc.extract<any>(i, m, schema, o), {
       lead: 'Fatima Bello', turns: [{ role: 'person', content: 'Fatima never answers me.', n: 1 }], said: new Map([[1, 'Fatima never answers me.']]),
     });
     await aTick();
     expect(asked.filter((a) => a.tool === 'record_what_is_said_against_the_lead')).toHaveLength(THE_TIMES_IT_IS_ASKED);
+    await answerThemAll(asked);
+    await Promise.all([against, ...patterns]);
   });
 
   /* Fix round 25, cause F (D-01-R25-02): Grace's first answer by email waited 21 minutes for the read of what a complete answer holds,
@@ -159,13 +166,15 @@ describe('the read that writes the record never queues behind report work', () =
     const svc = new AnthropicService({ get: () => undefined } as any);
     const { client, asked } = aModelThatWaits();
     (svc as any).client = client;
-    Array.from({ length: 8 }, () => svc.extract('read the patterns', [{ role: 'user', content: 'items' }], tool('emit_pattern_signals')));
+    const patterns = Array.from({ length: 8 }, () => svc.extract('read the patterns', [{ role: 'user', content: 'items' }], tool('emit_pattern_signals')));
     await aTick();
     const frame = svc.extract('read the frame', [{ role: 'user', content: 'Toner quote' }], tool('what_a_complete_answer_holds'), { aPersonWaits: true });
     await aTick();
     expect(asked.map((a) => a.tool)).toContain('what_a_complete_answer_holds');
     asked.find((a) => a.tool === 'what_a_complete_answer_holds')!.answer();
     await expect(frame).resolves.toEqual({ ok: 'yes' });
+    await answerThemAll(asked);
+    await expect(Promise.all(patterns)).resolves.toHaveLength(8);
   });
 
   it('the conversation asks for the brief\'s frame and subjects as reads a person waits for', () => {
