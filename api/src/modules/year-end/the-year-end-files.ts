@@ -41,8 +41,20 @@ const Counted = (n: number, one: string, more: string) => { const w = aNumberInW
  * from what the part holds, so it is true whatever the record holds. The one owner of the year-end's headings, for the report, the register,
  * the evidence index, the slides and the spreadsheet.
  */
+/**
+ * THE MATTERS STILL OPEN, ONE COUNT (YE-OPEN-COUNT, 29 December). The opening said three matters were still open and the heading above them said four:
+ * the heading counted every line not completed or cancelled, which also takes in those waiting for a decision and those said to be done. Still open
+ * is the open part of the report, the lines the register puts there, and every count of it reads from here.
+ */
+export function theOpenMatters(c: YearEndContent): RegisterLine[] {
+  const keys = new Set(claimsIn(c, 'open').map((cl) => cl.rowKey));
+  return c.register.filter((r) => keys.has(r.key));
+}
+const isOutstanding = (r: RegisterLine) => r.status !== 'completed' && r.status !== 'cancelled';
+
 export function theYearEndHeadings(c: YearEndContent) {
-  const open = c.register.filter((r) => r.status !== 'completed' && r.status !== 'cancelled');
+  const open = theOpenMatters(c);
+  const outstanding = c.register.filter(isOutstanding).length;
   const carried = open.filter((r) => r.carryForward).length;
   const n = (id: string) => claimsIn(c, id).length;
   return {
@@ -55,6 +67,7 @@ export function theYearEndHeadings(c: YearEndContent) {
     months: `Month by month, the notes tell the year as below, with no separate proof shown for it`,
     record: `${Counted(n('record'), 'report or other document was', 'reports and other documents were')} kept`,
     gaps: `The record does not cover ${n('gaps') === 1 ? 'one thing' : `${aNumberInWords(n('gaps'))} things`}`,
+    outstanding: `${outstanding ? Counted(outstanding, 'matter is', 'matters are') : 'No matter is'} not yet completed`,
     completed: (k: number) => (k ? `${Counted(k, 'matter is', 'matters are')} completed with proof` : 'No matter is completed with proof yet'),
     statements: (k: number) => `${Counted(k, 'statement in the report rests', 'statements in the report rest')} on the sources below`,
     sources: `${Counted(c.evidence.length, 'source was', 'sources were')} read, in the order ${c.evidence.length === 1 ? 'it' : 'they'} arrived`,
@@ -103,8 +116,8 @@ const whoseRecord = (c: YearEndContent): string => c.wholeOrganisation ?? c.prin
 const preparedFor = (c: YearEndContent): string => `Prepared for ${c.principalName}${c.wholeOrganisation ? `, about the whole of ${c.wholeOrganisation}` : ''}`;
 
 /** The record's counts in one sentence short enough for a slide, naming only the kinds that hold something. The first number carries the noun. */
-const theCounts = (c: YearEndContent, done: number, said: number, open: number) => {
-  const parts = ([[done, 'proven'], [said, 'said to be done but not shown'], [open, 'still open']] as const).filter(([n]) => n > 0);
+const theCounts = (c: YearEndContent, done: number, said: number, open: number, decide: number) => {
+  const parts = ([[done, 'proven'], [said, 'said to be done but not shown'], [open, 'still open'], [decide, 'waiting for a decision']] as const).filter(([n]) => n > 0);
   return `In ${c.year}, ${whoseRecord(c)}'s record shows ${listOf(parts.map(([n, what], i) => (i === 0 ? `${many(n, 'matter', 'matters')} ${what}` : `${n} ${what}`)))}.`;
 };
 
@@ -112,11 +125,12 @@ const theCounts = (c: YearEndContent, done: number, said: number, open: number) 
 export function theYearInWords(c: YearEndContent): string[] {
   const done = claimsIn(c, 'achieved').length;
   const said = claimsIn(c, 'unverified').length;
-  const open = claimsIn(c, 'open').length + claimsIn(c, 'decision').length;
+  const open = claimsIn(c, 'open').length;
+  const decide = claimsIn(c, 'decision').length;
   const months = (c.noteMonths ?? monthSections(c).map((x) => x.id.slice(6))).map((m) => MONTHS[Number(m.slice(5)) - 1]);
-  const carried = c.register.filter((r) => r.carryForward && r.status !== 'completed' && r.status !== 'cancelled').length;
+  const carried = theOpenMatters(c).filter((r) => r.carryForward).length;
   const out = [
-    done + said + open === 0 ? `Nothing has been promised, paid or approved on ${whoseRecord(c)}'s record for ${c.year} yet${c.wholeOrganisation ? '' : ', so what follows is what the notes say'}.` : theCounts(c, done, said, open),
+    done + said + open + decide === 0 ? `Nothing has been promised, paid or approved on ${whoseRecord(c)}'s record for ${c.year} yet${c.wholeOrganisation ? '' : ', so what follows is what the notes say'}.` : theCounts(c, done, said, open, decide),
     months.length ? `Monthly notes were forwarded for ${listOf(months)}, and what they say is set out month by month.` : 'No monthly notes have been forwarded yet, so there is no month-by-month account.',
   ];
   /* When the narrative was written, the opening paragraph says what the notes say, so the line that only counts the months is not needed. */
@@ -227,13 +241,13 @@ const dueWords = (r: RegisterLine) => (r.dueOn ? `It is due ${dayWords(r.dueOn)}
 const ownerWords = (r: RegisterLine, first: string) => (r.owner === 'unconfirmed' ? 'Nobody has confirmed who owns it' : r.owner === 'you' ? `${first} has it` : `${r.owner} has it`);
 
 export function registerBlocks(c: YearEndContent, v: TheVersion): Block[] {
-  const open = c.register.filter((r) => r.status !== 'completed' && r.status !== 'cancelled');
+  const open = c.register.filter(isOutstanding);
   const out: Block[] = [
     { t: 'h1', text: `${c.year} outstanding matters and ${c.year + 1} carry-forward register` },
-    { t: 'p', text: `${preparedFor(c)}. This is version ${v.version}, ${theStatus(v)}, built on ${dayWords(c.builtAt)}. There ${open.length === 1 ? 'is' : 'are'} ${open.length} ${open.length === 1 ? 'matter' : 'matters'} still open and ${c.register.length - open.length} completed or cancelled.` },
+    { t: 'p', text: `${preparedFor(c)}. This is version ${v.version}, ${theStatus(v)}, built on ${dayWords(c.builtAt)}. There ${open.length === 1 ? 'is' : 'are'} ${open.length} ${open.length === 1 ? 'matter' : 'matters'} not yet completed and ${c.register.length - open.length} completed or cancelled.` },
     { t: 'p', text: 'Each matter says which record it is taken from, or that it is unverified. The full table with every column is in the spreadsheet.' },
     ...theStatusChart(c),
-    { t: 'h2', text: theYearEndHeadings(c).open },
+    { t: 'h2', text: theYearEndHeadings(c).outstanding },
   ];
   if (!open.length) out.push({ t: 'p', text: 'Nothing is open on the record.' });
   for (const r of open) {
@@ -309,7 +323,7 @@ export function registerXlsx(c: YearEndContent, v: TheVersion): Buffer {
         ['Every row names the record it is taken from, or says unverified. An owner nobody confirmed is shown as unconfirmed. A due date worked out from words is marked. The sheet "How many, by status" counts the register by formula.'],
       ],
     }],
-    register: { name: 'Register', title: `${Counted(rows.length, 'matter is', 'matters are')} on the register. ${theYearEndHeadings(c).open}.`, head: REGISTER_HEAD, rows, countBy: REGISTER_HEAD.indexOf('Status'), widths: REGISTER_HEAD.map((h, i) => [40, 24, 18, 40, 22, 12, 18, 14, 28, 36, 48, 16, 28, 12, 36, 40][i] ?? h.length + 4) },
+    register: { name: 'Register', title: `${Counted(rows.length, 'matter is', 'matters are')} on the register. ${theYearEndHeadings(c).outstanding}.`, head: REGISTER_HEAD, rows, countBy: REGISTER_HEAD.indexOf('Status'), widths: REGISTER_HEAD.map((h, i) => [40, 24, 18, 40, 22, 12, 18, 14, 28, 36, 48, 16, 28, 12, 36, 40][i] ?? h.length + 4) },
     after: [
       { name: 'Evidence index', title: theYearEndHeadings(c).sources, widths: [60, 16, 22, 40, 90], rows: [['Source', 'Date', 'Kind', 'Document', 'What it says'], ...c.evidence.map((e) => [theSourceName(e), dayWords(e.at), e.kind === 'principal' ? `${c.principalFirstName}'s own words` : KIND[e.kind] ?? 'Check-in or agreement', e.fileName ? aDocumentIn(e) : '', plain(e.said)])] },
     ],
@@ -342,7 +356,7 @@ const LINES_ON_A_SLIDE = 5;
 export function slidesOf(c: YearEndContent, v: TheVersion): ASlide[] {
   const shortened = c.shortened.includes('all');
   const countIn = (id: string) => claimsIn(c, id).length;
-  const open = c.register.filter((r) => r.status !== 'completed' && r.status !== 'cancelled');
+  const open = theOpenMatters(c);
   const carried = open.filter((r) => r.carryForward);
   const noOwner = open.filter((r) => r.owner === 'unconfirmed').length;
   const more = (shown: number, total: number) => (total > shown ? [`${total - shown} more ${total - shown === 1 ? 'is' : 'are'} in the report.`] : []);
@@ -386,7 +400,7 @@ export function slidesOf(c: YearEndContent, v: TheVersion): ASlide[] {
   for (const m of c.sections.filter((x) => x.id.startsWith('month:') && x.claims.some((cl) => cl.status !== 'noted' && !cl.id.startsWith('msg:')))) {
     body.push({ title: `${m.title}, added at ${c.principalFirstName}'s request`, lines: m.claims.filter((cl) => !cl.id.startsWith('msg:')).slice(0, 5).map((cl) => (cl.status === 'noted' ? slideLine(c, cl) : oneLine(`${firstSentence(cl.text)}${cl.status === 'recollection' ? ' (unverified)' : ''}`))) });
   }
-  const payments = open.filter((r) => r.workstream === 'Payments');
+  const payments = c.register.filter((r) => isOutstanding(r) && r.workstream === 'Payments');
   if (payments.length) body.push(...over(h.payments(payments.length), payments.map((r) => aLineOn(c, DECK_ID.row(r.key), r.item)), 1));
   const unverified = claimsIn(c, 'unverified');
   const disputed = unverified.filter((cl) => isDisputed(c, cl));
