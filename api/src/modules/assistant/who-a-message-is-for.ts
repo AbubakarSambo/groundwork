@@ -82,13 +82,10 @@ export function itIsAPrivateNote(r: TheReading): boolean {
   return r.means?.guide === 'a_private_note' || r.means?.guide === 'a_lead_note';
 }
 
-/** The things in the guide that are done by asking a team through a check-in one runs. */
-export const THE_CHECK_IN_ROADS: readonly string[] = ['set_up_a_check_in', 'change_a_check_in', 'questions_for_people'];
-
 /**
  * WHETHER A MESSAGE MAY CHANGE THE WORK PEOPLE WERE ASKED TO DO (what-a-message-changes-in-the-work.ts). One that only asks a question, asks for a
  * document, greets, or asks for one thing Groundwork has a road of its own for does not; several things in one message always may. `notTheirs` is
- * true where that road is closed to them: a manager who runs no check-in and may not open one still asks their own people things, by asking.
+ * true where that road is closed to them: a manager who may not open a check-in or set the company's direction still asks their own people things, by asking.
  */
 export function itMayChangeTheWork(r: TheReading, notTheirs = false): boolean {
   if (r.is === 'unclear' || r.is === 'unread') return false;

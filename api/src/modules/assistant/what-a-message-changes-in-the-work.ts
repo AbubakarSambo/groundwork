@@ -19,7 +19,7 @@ import { WHAT_CHANGES_PROMPT, WHAT_CHANGES_PROMPT_KEY, WHAT_CHANGES_SCHEMA } fro
  * Before, each kind of thing had a road of its own or none: a request was a message sent and forgotten, "forget the exemption" was a message to
  * nobody, a rule or an idea was answered as if it were a question, and news from somebody with no check-in running was told that nobody was asking.
  * The model reads what is meant. What it lists is done by the code here, under four fixed rules: nothing goes to anybody before a yes, only the
- * person who asked for work changes or stops it, nobody who is away is written to, and time away is given only by somebody they report to.
+ * person who asked for work, or who its doer reports to, changes or stops it, nobody who is away is written to, and time away is given only by somebody they report to.
  */
 export const THEIRS = 'THEIRS';
 export const OVERTAKEN = 'OLD';
@@ -38,7 +38,8 @@ const daySaid = (d: Date) => d.toLocaleDateString('en-GB', { weekday: 'long', da
 export const itAskedThemSomething = (last: { lane?: string | null; content?: string | null } | null | undefined): boolean =>
   last?.lane === 'a_message_carried' && String(last.content ?? '').replace(/Shall I send (?:it|these)\?/g, '').includes('?');
 
-export interface WhatItChanged { said: string; left: string[] }
+/** `asksTheRecord`: of the parts left, those the whole message shows to be questions of the record, so they are never read again on their own. */
+export interface WhatItChanged { said: string; left: string[]; asksTheRecord: string[] }
 
 export async function whatAMessageChanges(doors: TheCarryDoors, a: {
   organizationId: string; userId: string; message: string; parts?: string[]; now: Date;
@@ -60,6 +61,8 @@ export async function whatAMessageChanges(doors: TheCarryDoors, a: {
   const firstOf = (externalId: string) => nameOf(externalId).split(/\s+/)[0];
   const reportsToMe = (p: APersonToCarryTo) => entryOf(p)?.managerExternalId === me.externalId;
   const work = await theWorkAskedFor(prisma, a.organizationId, { of: me.externalId, doers: a.heardInACheckIn ? [] : people.filter(reportsToMe).map((p) => entryOf(p)?.externalId).filter(Boolean), endedSince: new Date(a.now.getTime() - 7 * 86_400_000) });
+  /* Whoever asked for it, or who the person doing it reports to. */
+  const mayChange = (w: WorkAskedFor) => w.askedBy === me.externalId || roster.some((r) => r.externalId === w.doer && r.managerExternalId === me.externalId);
   if (a.heardInACheckIn && !work.some((w) => w.doer === me.externalId)) return null;
   if (!work.length && !people.length) return null;
   const away = await whoIsAwayOn(prisma, people.map((p) => p.userId).filter((x): x is string => !!x), a.organizationId, a.now).catch(() => new Map<string, string>());
@@ -86,7 +89,7 @@ export async function whatAMessageChanges(doors: TheCarryDoors, a: {
     '', 'The people they can write to through you:',
     ...people.map((p, i) => `${i + 1}. ${p.name}${jobOf(p) ? `, ${jobOf(p)}` : ''}. ${reportsToMe(p) ? 'Reports to the speaker.' : entryOf(p)?.externalId === me.managerExternalId ? 'The speaker reports to them.' : `Reports to ${entryOf(p)?.managerExternalId ? nameOf(entryOf(p).managerExternalId) : 'nobody on the list'}.`}${p.userId && away.has(p.userId) ? ` Away until ${away.get(p.userId)}.` : ''}`),
     '', 'Work asked for through you that is open, or that ended in the last week:',
-    ...(work.length ? work.map((w, i) => `${i + 1}. ${w.what} Asked by ${w.askedBy === me.externalId ? 'the speaker' : nameOf(w.askedBy)} of ${w.doer === me.externalId ? 'the speaker' : nameOf(w.doer)} on ${aTimeSaid(w.askedOn, zone)}.${w.dueAt ? ` Due ${w.dueAt.toISOString().slice(0, 10)}.` : w.dueSaid ? ` Due ${w.dueSaid}.` : ''} It is ${howTheWorkStands(w, a.now)}.${w.askedBy === me.externalId ? ' The speaker may change or stop it.' : ` Only ${nameOf(w.askedBy)} may change or stop it.`}${w.updates.length ? ` Said about it so far: ${w.updates.slice(-4).map((u) => u.says).join(' ')}` : ''}`) : ['None.']),
+    ...(work.length ? work.map((w, i) => `${i + 1}. ${w.what} Asked by ${w.askedBy === me.externalId ? 'the speaker' : nameOf(w.askedBy)} of ${w.doer === me.externalId ? 'the speaker' : nameOf(w.doer)} on ${aTimeSaid(w.askedOn, zone)}.${w.dueAt ? ` Due ${w.dueAt.toISOString().slice(0, 10)}.` : w.dueSaid ? ` Due ${w.dueSaid}.` : ''} It is ${howTheWorkStands(w, a.now)}.${mayChange(w) ? ' The speaker may change or stop it.' : ` Only ${nameOf(w.askedBy)} may change or stop it.`}${w.updates.length ? ` Said about it so far: ${w.updates.slice(-4).map((u) => u.says).join(' ')}` : ''}`) : ['None.']),
     ...(promised.length ? ['', 'What these people also have open from their check-ins, which has no number and is changed there:', ...promised] : []),
     '', 'What the speaker told you before that still stands:',
     ...(kept.length ? kept.map((k, i) => `${i + 1}. (${k.kind}) ${k.text}`) : ['Nothing.']),
@@ -118,16 +121,24 @@ export async function whatAMessageChanges(doors: TheCarryDoors, a: {
   for (const [askedBy, about] of news) await theAskerIsTold(doors, a.organizationId, askedBy, about);
   if (a.heardInACheckIn) return null;
 
-  /* What they stop, hold, take up again or move: only work they asked for. */
+  /* What they stop, hold, take up again or move. Where somebody else had asked for it, they are told, because they are waiting for it. */
+  const changedFor = new Map<string, SomeNews[]>();
   for (const c of list(read.changes)) {
     const w = at(work, c?.work);
     if (!w) continue;
-    if (w.askedBy !== me.externalId) { said.push(`${firstOf(w.askedBy)} asked ${w.doer === me.externalId ? 'you' : firstOf(w.doer)} for that work, so only ${firstOf(w.askedBy)} can change it, and I have left it as it is.`); continue; }
+    if (!mayChange(w)) { said.push(`${firstOf(w.askedBy)} asked ${w.doer === me.externalId ? 'you' : firstOf(w.doer)} for that work, so only ${firstOf(w.askedBy)} can change it, and I have left it as it is.`); continue; }
     const why = line(c.why);
-    if (c.does === 'stop') await aWordOnTheWork(prisma, w, word(`${firstOf(me.externalId)} stopped this work.${why ? ` ${why}` : ''}`), { state: 'DROPPED' });
-    if (c.does === 'hold') await aWordOnTheWork(prisma, w, word(`${firstOf(me.externalId)} set this aside for now.${why ? ` ${why}` : ''}`, 'on_hold'));
-    if (c.does === 'resume') await aWordOnTheWork(prisma, w, word(`${firstOf(me.externalId)} asked for this to carry on.${why ? ` ${why}` : ''}`, 'in_hand'), { state: 'OPEN' });
-    if (c.does === 'move' && (dayOf(c.due) || line(c.due_said))) await aWordOnTheWork(prisma, w, word(`${firstOf(me.externalId)} moved this to ${dayOf(c.due) ? daySaid(dayOf(c.due)!) : line(c.due_said)}.${why ? ` ${why}` : ''}`), { dueAt: dayOf(c.due), dueSaid: line(c.due_said) || null });
+    const moved = dayOf(c.due) ? daySaid(dayOf(c.due)!) : line(c.due_said);
+    const did = c.does === 'stop' ? 'stopped this work' : c.does === 'hold' ? 'set this aside for now' : c.does === 'resume' ? 'asked for this to carry on' : c.does === 'move' && moved ? `moved this to ${moved}` : null;
+    if (!did) continue;
+    const says = `${firstOf(me.externalId)} ${did}.`;
+    await aWordOnTheWork(prisma, w, word(`${says}${why ? ` ${why}` : ''}`, c.does === 'hold' ? 'on_hold' : c.does === 'resume' ? 'in_hand' : undefined),
+      c.does === 'stop' ? { state: 'DROPPED' } : c.does === 'resume' ? { state: 'OPEN' } : c.does === 'move' ? { dueAt: dayOf(c.due), dueSaid: line(c.due_said) || null } : {});
+    /* The change and never the reason: why is the speaker's to tell. */
+    if (w.askedBy !== me.externalId) changedFor.set(w.askedBy, [...(changedFor.get(w.askedBy) ?? []), { w, says, done: false }]);
+  }
+  for (const [askedBy, about] of changedFor) {
+    if (await theAskerIsTold(doors, a.organizationId, askedBy, about)) said.push(`${firstOf(askedBy)} had asked for ${about.length === 1 ? 'that' : 'some of that'}, so I have let ${firstOf(askedBy)} know.`);
   }
 
   /* What is worth keeping, as what it is, and theirs alone. */
@@ -165,21 +176,22 @@ export async function whatAMessageChanges(doors: TheCarryDoors, a: {
 
   const covers = new Set(list(read.covers).filter((n) => at(parts, n)));
   const left = parts.filter((_, i) => !covers.has(i + 1));
+  const asksTheRecord = list(read.asks_the_record).map((n) => at(parts, n)).filter((p): p is string => !!p && left.includes(p));
   const did = offered.length || said.length || list(read.updates).length || list(read.changes).length || list(read.keep).length || read.away?.person;
   if (!covers.size && !did) return null;
   /* One question once: where the reply already asks it, it is not asked again under it. */
   const question = String(read.reply ?? '').includes('?') ? '' : line(read.question);
   /* Where nothing in it is this road's to answer, the road that answers it speaks, and only what was done here is added. */
   const whole = [covers.size ? String(read.reply ?? '').trim() : '', ...said, ...offered, [question, wait].filter(Boolean).join(' ')].filter(Boolean).join('\n\n');
-  return whole || left.length ? { said: withoutBankDetails(whole), left } : null;
+  return whole || left.length ? { said: withoutBankDetails(whole), left, asksTheRecord } : null;
 }
 
 interface SomeNews { w: WorkAskedFor; says: string; done: boolean }
 
 /** The person who asked for the work is told what they need to know now, in one message whatever it is about, on the channel they use. */
-async function theAskerIsTold(doors: TheCarryDoors, organizationId: string, askedBy: string, about: SomeNews[]): Promise<void> {
+async function theAskerIsTold(doors: TheCarryDoors, organizationId: string, askedBy: string, about: SomeNews[]): Promise<boolean> {
   const p: any = await Promise.resolve(doors.prisma.person?.findFirst?.({ where: { organizationId, externalId: askedBy, active: true }, select: { displayName: true, givenName: true, email: true, phone: true, linkedUserId: true } })).catch(() => null);
-  if (!p) return;
+  if (!p) return false;
   const user: any = p.linkedUserId ? await Promise.resolve(doors.prisma.user?.findUnique?.({ where: { id: p.linkedUserId }, select: { phoneNumber: true, email: true } })).catch(() => null) : null;
   const asked = about.map((x) => aSentence(x.w.what));
   const says = [...new Set(about.map((x) => x.says))];
@@ -188,7 +200,8 @@ async function theAskerIsTold(doors: TheCarryDoors, organizationId: string, aske
     ...(says.length === 1 ? [asked.join('\n'), says[0]] : about.map((x, i) => `${asked[i]}\n${x.says}`)),
     ...(about.some((x) => x.done) ? ['I have not seen anything yet that shows it, beyond what they told me.'] : []),
   ].join('\n\n');
-  await sendTheSameDay(doors.send, { organizationId, phone: p.phone ?? user?.phoneNumber ?? null, email: p.email ?? user?.email ?? null, text, subject: 'News on something you asked for', link: null, linkLabel: null, kind: 'carried', mayGoToAPhone: true, emailWhenThePhoneHoldsIt: true, oneMessageKey: `work:${about.map((x) => `${x.w.id}:${x.w.updates.length}`).join(',')}` }).catch(() => undefined);
+  const how = await sendTheSameDay(doors.send, { organizationId, phone: p.phone ?? user?.phoneNumber ?? null, email: p.email ?? user?.email ?? null, text, subject: 'News on something you asked for', link: null, linkLabel: null, kind: 'carried', mayGoToAPhone: true, emailWhenThePhoneHoldsIt: true, oneMessageKey: `work:${about.map((x) => `${x.w.id}:${x.w.updates.length}`).join(',')}` }).catch(() => undefined);
+  return !!how?.went;
 }
 
 const KEPT_AS: Record<string, string> = {
@@ -199,5 +212,5 @@ const KEPT_AS: Record<string, string> = {
 export async function whatTheyToldMe(prisma: any, a: { organizationId: string; userId: string }): Promise<string | null> {
   const rows: any[] = (await Promise.resolve(prisma.organizationMemory?.findMany?.({ where: { organizationId: a.organizationId, offeredById: a.userId, status: { in: [THEIRS, OVERTAKEN] } }, orderBy: { offeredAt: 'asc' }, take: 80 })).catch(() => [])) ?? [];
   if (!rows.length) return null;
-  return ['WHAT YOU TOLD ME, which only you read. An idea or a worry is never said as something decided:', ...rows.map((r) => `- ${KEPT_AS[r.kind] ?? 'Said'}: ${r.text} ${r.sourceLine}.${r.status === OVERTAKEN ? ' You changed this later, so it no longer stands.' : ''}`)].join('\n');
+  return ['WHAT YOU TOLD ME, which only you read. These are your own words, so when you ask who said one of them, the answer is that you told me, on the day given, and that nobody else has read it. An idea or a worry is never said as something decided:', ...rows.map((r) => `- ${KEPT_AS[r.kind] ?? 'Said'}: ${r.text} ${r.sourceLine}.${r.status === OVERTAKEN ? ' You changed this later, so it no longer stands.' : ''}`)].join('\n');
 }

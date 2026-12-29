@@ -410,6 +410,7 @@ export class LeaveBoardService {
    * the people in their own team, as People gives it (the team set there, or else the staff directory's department; a blank team is nobody's), by first name
    * and dates only: never the kind of leave and never a reason, and never leave still waiting or declined. A guest, and anybody
    * outside the organisation, read nothing of it. The leave board itself is not changed by this; it still refuses a member.
+   * Whoever people report to also reads the days those people are off, team or none: the dates and nothing else (29 December 2026).
    * Returns null where the reader has no team to read from, so the caller says what it said before.
    */
   async teammatesOff(reader: Reader): Promise<{ name: string; startsOn: Day; endsOn: Day }[] | null> {
@@ -417,7 +418,8 @@ export class LeaveBoardService {
     const role = await this.roleOf(reader);
     if (!role || role === 'GUEST') return null;
     const mine = (await this.directory(reader.organizationId, [reader])).get(reader.userId)?.team;
-    if (!mine) return null;
+    const theirs = await this.whoReportsTo(reader);
+    if (!mine && !theirs.size) return null;
     const rows = (await this.prisma.leaveRequest.findMany({
       where: { organizationId: reader.organizationId, status: { in: ['approved'] } },
       orderBy: { startsOn: 'asc' },
@@ -426,9 +428,17 @@ export class LeaveBoardService {
     const people = await this.directory(reader.organizationId, others);
     const names = await this.names(others);
     return others
-      .filter((r) => people.get(r.userId)?.team === mine)
+      .filter((r) => theirs.has(r.userId) || (!!mine && people.get(r.userId)?.team === mine))
       .map((r) => ({ name: names.get(r.userId)?.first ?? '', startsOn: dayOf(r.startsOn), endsOn: dayOf(r.endsOn) }))
       .filter((r) => r.name);
+  }
+
+  /** The sign-ins of the people who report to this reader, as People has it. */
+  private async whoReportsTo(reader: Reader): Promise<Set<string>> {
+    const me = await this.prisma.person.findFirst({ where: { organizationId: reader.organizationId, linkedUserId: reader.userId, active: true }, select: { externalId: true } });
+    if (!me) return new Set();
+    const rows = await this.prisma.person.findMany({ where: { organizationId: reader.organizationId, managerExternalId: me.externalId, active: true, linkedUserId: { not: null } }, select: { linkedUserId: true } });
+    return new Set(rows.map((r) => r.linkedUserId as string));
   }
 
   /**

@@ -2454,6 +2454,8 @@ model GroundDependency {
   /// once both are written (conversation/a-wait-is-about-its-item.ts). Where it is set, what needs the lead reads the item's stage.
   workItemId        String?        @map("work_item_id")
   clearedAt       DateTime?        @map("cleared_at")
+  /// The line of the record that ended it, so what came of the wait is said in the words that ended it (account/the-facts-said.ts).
+  endedByLineId   String?          @map("ended_by_line_id")
   createdAt       DateTime         @default(now()) @map("created_at")
   updatedAt       DateTime         @updatedAt @map("updated_at")
 

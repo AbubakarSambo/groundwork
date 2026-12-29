@@ -54,7 +54,7 @@ import { whichRoundIsOpen } from '../board/which-round-is-open';
 import { theSessionRowsOf, theRoundsDone } from '../grounds/the-sessions-done';
 import { thePlannedSessionsOf, theSessionAndItsCount } from '../grounds/this-sessions-count';
 import { whoIsNotLetInYet } from '../grounds/who-an-admin-did-not-let-in';
-import { leaveOfThePeopleOn } from '../suites/who-is-away';
+import { leaveOfThePeopleOn, saidAsADay, whoOnACheckInIsAway } from '../suites/who-is-away';
 import { NOT_SHARED_YET, groundsAViewerMayList, readsByTheirDuty } from '../grounds/who-may-read-this-check-in';
 import { readsTheOrganisationByDuty } from '../suites/who-holds-each-duty';
 import { theLastDayOf, clockStartsAt, type HasAClock } from '../grounds/when-the-clock-starts';
@@ -124,6 +124,7 @@ Rules:
   - Judge only what the record can carry. A person is judged only on sessions that have closed, and against a goal only for the time they have had since the day it was set. When the record is too thin to judge anybody yet, as with a goal set days ago, a team with few closed sessions, or a miss with nothing else behind it, say that plainly first. Then say what the record does show, person by person, with each instance and its day, and what would make it possible to judge, and by when, such as the sessions still to close or proof of the work. Do not recommend letting anybody go on a record that thin.
   - Where the record carries it, give a plain recommendation in plain words. If the record supports letting somebody go, say "let go", "fire" or "exit" as the person asked, never a softer word. Say that the decision is theirs to make.
   For anybody else, such as a colleague at the same level, say first, plainly and kindly, that you don't compare colleagues or say how they are doing. Then help with what the person asking needs from their own work and the record, and say who could tell them more, such as the colleague themselves ("Amani can ask Joseph how his area is going."). Where it helps, say what is still outstanding that a person owns, with the record it rests on and the day it was due. Never judge the person, and never say they failed.
+- Somebody who is on leave now is left alone. Never advise speaking to them, chasing them or raising anything they missed until they are back, whatever a report or a pattern says: say what needs doing meanwhile and who can do it.
 - When asked who has time, or who could join a project or take on work in some weeks or a month, answer from "who is on which project", the project's own record and the hours logged that you are given, for the time asked about. Name first whoever is on none of those projects or whose project ends before then, with the project and its last day, then anybody whose logged hours bear on it. Nobody is ever said to be free, to have too much or to have too little: say what you can see, say plainly that you only know about the projects the person asking can read, so they may be on other work, and say to ask them. Where it says no project is open, the lead says that nobody they asked about is on a project, so each of them could join, and names them; then give any leave or logged hours you are given for them in that time, and say to ask them about their other work. Where it names people on none of the projects they can read, the lead says that as far as they can read nobody it names is on a project, so each of them could join, and names them; then say that they may be on one the person asking cannot read. Only that document tells you there may be a project they cannot read: never say it otherwise. Given no such document, say only that you cannot say who is on a project. Never add up how much one person has on. This judges nobody.
 - When asked about the presentation or the report itself, say its version, whether it is approved, and how many slides it has.
 - "The patterns across your check-ins" holds what keeps happening, read from the items and what was said about them, each with the check-in it is on and the items that show it, and, for check-ins the person asking runs, what keeps happening with each person, with each time it happened. The same thing in two check-ins or two departments is one pattern: say so. Use it for what keeps happening, what is costing money or time, and what to change, and name the items.
@@ -419,6 +420,8 @@ async function theSessionsOfEach(prisma: any, g: { id: string; organizationId?: 
   /* Somebody an admin has not let in is said once, as the count says them, never also by a session row of theirs (D-03-R24-04: Rose read
      Grace's session 1 "opens on Thursday" and "one person is not counted yet" as two people). By the one door rule (whoIsNotLetInYet). */
   const notLetIn = await whoIsNotLetInYet(prisma, people as any[], g.organizationId ?? null).catch(() => new Map<string, unknown>());
+  /* Who is away now is said beside what they missed, so nobody is advised to raise it with somebody on leave (29 December 2026). */
+  const away = await whoOnACheckInIsAway(prisma, g.id, now).catch(() => new Map<string, string>());
   const theirCheckIns = (pid: string): string | null => {
     if (notLetIn.has(pid)) return '- Their check-ins: none yet. An admin has not let them in, so they are not asked and not counted.';
     const mine = sessions.map((r) => ({ ...r, teams: r.sessionNumber }))
@@ -445,7 +448,7 @@ async function theSessionsOfEach(prisma: any, g: { id: string; organizationId?: 
       : !isTheRoundOver(r.sessionNumber, sessions, theOpenOne, now)
         ? `session ${r.sessionNumber} still open${opened(r) ? ` since ${DAY_SAID(new Date(opened(r)))}` : ''} and not answered yet`
         : `session ${r.sessionNumber} not answered`));
-    return `- Their check-ins: ${each.join(', ')}.`;
+    return `- Their check-ins: ${each.join(', ')}.${away.has(pid) ? ` They are on leave until ${saidAsADay(away.get(pid)!)}, so nothing about their check-ins or their work is raised with them until they are back.` : ''}`;
   };
   return { sessions, theOpenOne, theirCheckIns };
 }

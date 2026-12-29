@@ -159,6 +159,7 @@ import { lagosMonday } from '../suites/the-time-sheet-rules';
 import { theirRosterEntry } from '../suites/a-roster-entry-and-its-sign-in';
 import { theHoursTheySaidThisWeek, type HoursTheySaid } from '../suites/hours-said-in-their-check-ins';
 import { StockService } from '../suites/the-stock.service';
+import { whatIsInStockBeforeBuying } from '../suites/what-is-in-stock-before-buying';
 import { NOT_READ_FOR_THE_STOCK, ONLY_THE_KEEPER, readWhatTheStockSays, whatWasDoneSaidInBlocks, WHAT_THE_STOCK_LIST_KEEPS } from '../suites/the-stock-said';
 import { SpendingService } from '../suites/the-spending.service';
 import { SuitesService } from '../suites/suites.service';
@@ -337,7 +338,7 @@ import { aCarryWaitingForTheReading, theCarriesWaiting, whatTheyWereAsked } from
 import { theAsksSheGaveSaid } from '../team-loop/standing-instructions';
 import { A_SIGN_IN_WAITS_FOR_AN_ADDRESS_KIND, aSignInMadeByChat, aSignInMadeSaid, aSignInToLetInSaid, theAddressIn, whatIsYourAddress } from './a-sign-in-made-by-chat';
 import { NOT_FOUND_TO_TAKE_BACK, takenBackSaid } from '../conversation/what-was-meant-for-them-only';
-import { whatTheyDoWithTheStep, theirReplyToTheStep, type TheirReplyToTheStep, whatTheyDoWithTheSayBack, whatTheMessageIs, whereItGoes, itIsForACheckIn, itMayChangeTheWork, THE_CHECK_IN_ROADS, type TheReading, type WhatTheReadingIsGiven, type SomethingWaiting, type TheGuideForTheReading } from './who-a-message-is-for';
+import { whatTheyDoWithTheStep, theirReplyToTheStep, type TheirReplyToTheStep, whatTheyDoWithTheSayBack, whatTheMessageIs, whereItGoes, itIsForACheckIn, itMayChangeTheWork, type TheReading, type WhatTheReadingIsGiven, type SomethingWaiting, type TheGuideForTheReading } from './who-a-message-is-for';
 import { withTheReadingOf, theReadingOfThisMessage, theReadingAlreadyMade, withTheFileTheySent, withTheWordsOfItsFile, theirWordsAndTheFile, theWordsTheyWrote, thePoliciesInThisMessage } from './the-reading-of-this-message';
 import { theirSessionsNow } from '../grounds/the-session-for-a-day';
 import { readIntoTheSetUp, whatWasHeard, thePolicyOnTheDesk, SEND_ME_THE_POLICY, READ_FROM_THE_DESK } from './a-policy-read-into-the-set-up';
@@ -667,14 +668,15 @@ export class AssistantService {
    * AT THE SAME TIME, NOT ONE AFTER ANOTHER (channels month, run 9, R9-29: the three took 129 seconds). The asks that ask for nothing to be done
    * are answered as soon as each is read, alongside the requests, and look at nothing waiting, so only the requests touch the set-up, in order.
    */
-  private async eachAskAnswered(organizationId: string, personId: string, message: string, asks: string[], groundId: string | undefined, openedFromSetup: boolean): Promise<Reply> {
+  private async eachAskAnswered(organizationId: string, personId: string, message: string, asks: string[], groundId: string | undefined, openedFromSetup: boolean, asksTheRecord: string[] = []): Promise<Reply> {
     const channel = theChannel();
     const takenUp = new Date();
-    const readings = asks.map((ask) => this.readTheMessage(organizationId, personId, { message: ask, channel, open: [], partOf: message }));
+    /* A part the whole message showed to be a question of the record keeps that reading. Read again alone, "remind me of everything I have asked people to do" became a to-do. */
+    const readings = asks.map((ask) => asksTheRecord.includes(ask) ? Promise.resolve<TheReading>({ is: 'question', checkInId: null, stops: false }) : this.readTheMessage(organizationId, personId, { message: ask, channel, open: [], partOf: message }));
     /* QUESTIONS ALONE ARE ONE THING (fix round 27, AD: D-18-R27-01). Kito's "can you move us onto the bigger plan? and who here is allowed to
        do that anyway" was split in two, each part read as a question, and each answered in full: the refusal and the price list, twice. Where
        every part reads as a question, the message is answered once, whole, as the reading's own rule says. */
-    if ((await Promise.all(readings)).every((r) => r.is === 'question')) return this.respondInner(organizationId, personId, message, groundId, openedFromSetup, takenUp);
+    if (!asksTheRecord.length && (await Promise.all(readings)).every((r) => r.is === 'question')) return this.respondInner(organizationId, personId, message, groundId, openedFromSetup, takenUp);
     /*
      * SEVERAL SUITES ASKED FOR IN ONE MESSAGE ARE ONE ASK (the Busara brief, B1.2 and B1.5). "Please switch on leave, time sheets, spending and
      * reviews" was split in four, and each part began a set-up of its own, over suites already on, and left the others waiting unfinished.
@@ -1211,13 +1213,13 @@ export class AssistantService {
     const reading = !openedFromSetup ? await this.theReadingOf(organizationId, personId, message) : null;
     const understood = reading && reading.is !== 'unclear' ? reading.means ?? null : null;
     /* The whole message is read once for what it changes in the work, and only what it leaves goes on to be answered on its own road. */
-    const closedToThem = !!understood?.guide && THE_CHECK_IN_ROADS.includes(understood.guide) && !!personId
+    const closedToThem = !!understood?.guide && !!personId
       && (await this.theGuideForTheReading(organizationId, personId).catch(() => null))?.things.find((t) => t.key === understood.guide)?.theyMay === false;
     const lastSaid: any = who && reading && reading.is !== 'question' && !oneOfSeveral ? (await Promise.resolve().then(() => ownAskTurns(this.prisma as any, organizationId, who, { select: { lane: true, content: true }, take: 1, role: 'assistant' })).catch(() => []))?.[0] ?? null : null;
     const changed = userId && reading && !oneOfSeveral && this.executive && itMayChangeTheWork(reading, closedToThem || itAskedThemSomething(lastSaid)) ? await this.executive.whatItChanges({ organizationId, userId, message, parts: understood?.asks }) : null;
     if (changed && !changed.left.length) return rules('a_message_carried', text(changed.said));
     if (changed) {
-      const rest = await this.eachAskAnswered(organizationId, personId, message, changed.left, groundId, openedFromSetup);
+      const rest = await this.eachAskAnswered(organizationId, personId, message, changed.left, groundId, openedFromSetup, changed.asksTheRecord);
       return changed.said ? { ...rest, lane: 'a_message_carried', blocks: [...rest.blocks, text(changed.said)] } : rest;
     }
     if (understood?.asks && !oneOfSeveral) return this.eachAskAnswered(organizationId, personId, message, understood.asks, groundId, openedFromSetup);
@@ -7688,7 +7690,7 @@ export class AssistantService {
       case 'change_a_check_in': return this.offerToOpenOne(organizationId, personId, who, message, wanted ?? GUIDE_BY_KEY.get(key)?.does ?? null);
       /* The days, the amount and the purpose are read by the model into one draft (a-request-read-by-the-model.ts); the rules check it and say it back. */
       case 'ask_for_leave': return this.leaveFromADraft(organizationId, who, userId, message);
-      case 'ask_to_spend': return (await this.spendingFromADraft(organizationId, who, userId, message)) ?? rules('ask_to_spend', text(howToAskForLeaveOrSpending({ leave: false, spend: true })));
+      case 'ask_to_spend': return this.withWhatIsInStock(organizationId, userId, message, (await this.spendingFromADraft(organizationId, who, userId, message)) ?? rules('ask_to_spend', text(howToAskForLeaveOrSpending({ leave: false, spend: true }))));
       /* Hours they give are said back as they gave them; only a message that gives none is drafted from the week's record (D-15-03). */
       case 'give_your_hours': return userId ? (await this.proposeHours(organizationId, who, userId, message)) ?? this.proposeAWeekDraft(organizationId, who, userId) : null;
       case 'approve_a_request': {
@@ -7963,6 +7965,12 @@ export class AssistantService {
       return this.setUpASuite(organizationId, who, userId, 'leave', '', `${LEAVE_IS_NOT_ON_YET_FOR_YOU} `);
     }
     return rules('ask_for_leave', text(said));
+  }
+
+  /** What the office already has of what they want to buy, said before the answer about buying it (what-is-in-stock-before-buying.ts). */
+  private async withWhatIsInStock(organizationId: string, userId: string | null, message: string, reply: Reply): Promise<Reply> {
+    const has = userId ? await whatIsInStockBeforeBuying(this.stock, this.engine, { organizationId, userId, message, day: (d) => whenItWas(d, 'dayAndMonthLong') }).catch(() => null) : null;
+    return has ? { ...reply, blocks: [text(has), ...reply.blocks] } : reply;
   }
 
   /** Spending wanted: the amount and the purpose the rules read, else the model's draft; then the spending rules, as when they read it all. */

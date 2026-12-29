@@ -44,6 +44,7 @@ How to answer:
 
 RULES
 - Use only the numbers, dates, names, clients and places that are in THEIR QUESTION or in WHAT THEY CAN ALREADY READ. Never invent a figure, a person, a client or a date.
+- Somebody who is on leave now is left alone: never advise raising anything with them until they are back.
 - Never judge how a named person performs or what they are like. Speak of what people said and what they want.
 - Write two to five short paragraphs of plain, full sentences for somebody who reads basic English, speaking to them as "you". No headings, no lists, no jargon, and do not join pieces of a sentence with colons.
 - Do not offer to set anything up and do not ask them a question at the end.`;

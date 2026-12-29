@@ -4,6 +4,9 @@ import { theWorkAskedForInWords } from './the-work-asked-for';
 import { itMayChangeTheWork } from './who-a-message-is-for';
 import { theWorkIsFollowedUp, whyAskToday, theFollowUpSaid } from '../team-loop/the-work-is-followed-up';
 import { SEED_PROMPTS } from '../conversation/prompt-library';
+import { whatTheyAlreadySaidToWhoRunsIt } from '../conversation/what-they-sent-while-no-check-in-ran';
+import { whatIsInStockBeforeBuying } from '../suites/what-is-in-stock-before-buying';
+import { whatThePersonReads } from '../grounds/missed-check-ins';
 import { WHAT_CHANGES_PROMPT, WHAT_CHANGES_PROMPT_KEY } from './what-a-message-changes-in-the-work.prompt';
 
 /*
@@ -213,7 +216,7 @@ describe('work asked for is kept until it is done', () => {
     const o = await tomasIsAsked();
     await o.yes('ebele');
     const r = await o.says('tomas', 'I counted, 9 cartons remain', { covers: [], reply: 'Thank you.', updates: [{ work: 1, says: 'Tomas counted 9 cartons.', stands: 'said_done' }] });
-    expect(r).toEqual({ said: '', left: ['I counted, 9 cartons remain'] });
+    expect(r).toEqual({ said: '', left: ['I counted, 9 cartons remain'], asksTheRecord: [] });
     expect(o.prisma.commitment.rows[0].state).toBe('KEPT');
   });
 
@@ -312,5 +315,65 @@ describe('which messages are read for the work', () => {
   });
   it('the words the model reads are the version stored', () => {
     expect(SEED_PROMPTS.find((p) => p.key === WHAT_CHANGES_PROMPT_KEY)?.content).toBe(WHAT_CHANGES_PROMPT);
+  });
+});
+
+describe('what the final test found, put right (29 December 2026)', () => {
+  it('lets whoever the doer reports to stop work somebody else asked for, and tells the person who asked, without the reason', async () => {
+    const o = anOffice();
+    await o.prisma.commitment.create({ data: { organizationId: ORG, personExternalId: 'x-tomas', askedByExternalId: 'x-grace', text: 'Send the drawings.', statedAt: o.clock.now } });
+    const said = await o.says('ebele', 'Tomas should stop that', { changes: [{ work: 1, does: 'stop', why: 'A worry about money.' }] });
+    expect(o.seen[0]).toContain('The speaker may change or stop it.');
+    expect(o.prisma.commitment.rows[0].state).toBe('DROPPED');
+    expect(o.sent).toEqual([expect.objectContaining({ to: 'grace@example.com', text: expect.stringContaining('Ebele stopped this work.') })]);
+    expect(o.sent[0].text).not.toContain('money');
+    expect(said!.said).toContain('I have let Grace know');
+  });
+
+  it('still leaves work alone where the speaker neither asked for it nor has the doer reporting to them', async () => {
+    const o = anOffice();
+    await o.prisma.commitment.create({ data: { organizationId: ORG, personExternalId: 'x-grace', askedByExternalId: 'x-tomas', text: 'Read the memo.', statedAt: o.clock.now } });
+    await o.says('grace', 'Forget the memo', { changes: [{ work: 1, does: 'stop' }] });
+    expect(o.prisma.commitment.rows[0].state).toBe('OPEN');
+  });
+
+  it('gives back which part left over is a question of the record, so it is not read again as a to-do', async () => {
+    const o = anOffice();
+    const parts = ['Give the containers back to Tomas when he returns.', 'Remind me of everything I have asked people to do.'];
+    const r = await o.says('ebele', parts.join(' '), { covers: [1], asks_the_record: [1, 2], keep: [{ kind: 'promise', says: 'Give the containers back to Tomas.' }] }, { parts });
+    expect(r).toMatchObject({ left: [parts[1]], asksTheRecord: [parts[1]] });
+  });
+
+  it('asks about work due today in the morning only, and the next working day if nothing was said', () => {
+    const day = (d: Date) => new Date(d.toISOString().slice(0, 10));
+    const w: any = { dueAt: new Date('2027-01-08'), stands: null, askedOn: new Date('2027-01-07T15:00:00Z'), lastFollowedUpAt: null, updates: [], every: null };
+    expect(whyAskToday(w, new Date('2027-01-08'), day, 9)).toBe('due');
+    expect(whyAskToday(w, new Date('2027-01-08'), day, 20)).toBeNull();
+    expect(whyAskToday(w, new Date('2027-01-11'), day, 9)).toBe('late');
+  });
+
+  it('gives a check-in only what whoever runs it asked for, and nothing somebody else asked', async () => {
+    const o = anOffice();
+    const add = (by: string, text: string) => o.prisma.commitment.create({ data: { organizationId: ORG, personExternalId: 'x-tomas', askedByExternalId: by, text, statedAt: o.clock.now, updates: [{ on: o.clock.now.toISOString(), by: 'x-tomas', says: 'Tomas has not sent them.' }] } });
+    await add('x-ebele', 'Send the drawings.');
+    await add('x-grace', 'Help with a private matter.');
+    const read = (runBy: string) => whatTheyAlreadySaidToWhoRunsIt(o.prisma, { organizationId: ORG, userId: 'tomas', runBy, now: o.clock.now });
+    expect(await read('ebele')).toContain('Tomas has not sent them.');
+    expect(await read('ebele')).not.toContain('private matter');
+    expect(await read('tomas')).toBe('');
+  });
+
+  it('says what is in stock before more is bought, with the count from the list', async () => {
+    const stock: any = { theStockListSaid: async () => 'x', theStock: async () => [{ id: 's1', name: 'Paper', count: 14, unit: 'cartons', place: null, lowAt: null }], theLastMoves: async () => new Map([['s1', { at: new Date('2027-01-07T09:00:00Z') }]]) };
+    const ask = (numbers: number[], s = stock) => whatIsInStockBeforeBuying(s, { extract: async () => ({ numbers }) }, { organizationId: ORG, userId: 'tomas', message: 'order 10 cartons of printer paper', day: () => '7 January' });
+    expect(await ask([1])).toBe('The office stock list has 14 cartons of paper, last changed on 7 January.');
+    expect(await ask([])).toBeNull();
+    expect(await ask([1], { ...stock, theStockListSaid: async () => null })).toBeNull();
+  });
+
+  it('thanks somebody who has just said how their work stands, and still says what was missed', () => {
+    const said = whatThePersonReads({ inARow: 4, stage: 3 as any }, { leadName: 'Ebele', somebodyWaitsOnThem: false, heardOn: 'Monday' });
+    expect(said).toContain('Thank you for telling me on Monday how your work stands. Your last four check-ins still have no answer.');
+    expect(said).toContain('Ebele will see this.');
   });
 });

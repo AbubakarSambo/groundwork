@@ -93,9 +93,9 @@ export function howTheWorkStands(w: WorkAskedFor, now: Date): string {
 }
 
 /** Everything about the work this person asked for or was asked to do, for the one road that answers a question from the record. */
-export async function theWorkAskedForInWords(prisma: PrismaService, a: { organizationId: string; who: string; now: Date }): Promise<string | null> {
+export async function theWorkAskedForInWords(prisma: PrismaService, a: { organizationId: string; who: string; now: Date; /** Only what this one person asked them for. */ askedBy?: string }): Promise<string | null> {
   const since = new Date(a.now.getTime() - 100 * 86_400_000);
-  const all = await theWorkAskedFor(prisma, a.organizationId, { of: a.who, endedSince: since });
+  const all = (await theWorkAskedFor(prisma, a.organizationId, { of: a.who, endedSince: since })).filter((w) => !a.askedBy || (w.askedBy === a.askedBy && w.doer === a.who));
   if (!all.length) return null;
   const zone = (await theOrganisationsZone(prisma as any, a.organizationId).catch(() => null)) ?? THE_PRODUCTS_OWN_ZONE;
   const ids = [...new Set(all.flatMap((w) => [w.doer, w.askedBy, ...w.updates.map((u) => u.by)]))];

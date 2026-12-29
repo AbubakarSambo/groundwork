@@ -16,6 +16,8 @@ const DAY = 86_400_000;
 export const QUIET_FOR_WORK = 3;
 const FROM_HOUR = 9;
 const ROUND_UP_FROM = 16;
+/* Work due today is asked about in the morning, while asking can still help. After that the day is left to run, and it is asked about the next working day if nothing was said. */
+const DUE_TODAY_UNTIL = 12;
 
 const listed = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const daysBetween = (a: Date, b: Date) => Math.round((b.getTime() - a.getTime()) / DAY);
@@ -33,7 +35,7 @@ export function workingDaysSince(then: Date, today: Date): number {
 type Why = 'due' | 'late' | 'quiet' | 'again';
 
 /** Whether one piece of work needs a word from the person doing it today, and why. */
-export function whyAskToday(w: Pick<WorkAskedFor, 'dueAt' | 'stands' | 'askedOn' | 'lastFollowedUpAt' | 'updates' | 'every'>, today: Date, dayIn: (d: Date) => Date): Why | null {
+export function whyAskToday(w: Pick<WorkAskedFor, 'dueAt' | 'stands' | 'askedOn' | 'lastFollowedUpAt' | 'updates' | 'every'>, today: Date, dayIn: (d: Date) => Date, hour = FROM_HOUR): Why | null {
   if (w.stands === 'on_hold') return null;
   const heard = w.updates.length ? dayIn(new Date(w.updates[w.updates.length - 1].on)) : dayIn(w.askedOn);
   const asked = w.lastFollowedUpAt ? dayIn(new Date(w.lastFollowedUpAt)) : null;
@@ -41,6 +43,7 @@ export function whyAskToday(w: Pick<WorkAskedFor, 'dueAt' | 'stands' | 'askedOn'
   if (last.getTime() >= today.getTime()) return null;
   if (w.every) return w.every === 'weekday' || daysBetween(asked ?? dayIn(w.askedOn), today) >= 7 ? 'again' : null;
   if (w.dueAt && daysBetween(w.dueAt, today) > 0) return workingDaysSince(last, today) >= 1 ? 'late' : null;
+  if (w.dueAt && daysBetween(w.dueAt, today) === 0 && hour >= DUE_TODAY_UNTIL) return null;
   if (w.dueAt && w.dueAt.getTime() <= nextWorkingDay(today).getTime()) return 'due';
   return workingDaysSince(last, today) >= QUIET_FOR_WORK ? 'quiet' : null;
 }
@@ -78,7 +81,7 @@ export async function theWorkIsFollowedUp(prisma: any, ports: TheNudgePorts, now
     };
     for (const doer of new Set(work.map((w) => w.doer))) {
       if (!personOf(doer) || isAway(doer)) continue;
-      const theirs = work.filter((w) => w.doer === doer).map((w) => ({ w, why: whyAskToday(w, today, dayIn) })).filter((x) => x.why);
+      const theirs = work.filter((w) => w.doer === doer).map((w) => ({ w, why: whyAskToday(w, today, dayIn, theHourThere(now, zone)) })).filter((x) => x.why);
       if (!theirs.length) continue;
       const text = theFollowUpSaid({ first: first(doer), today, items: theirs.map(({ w, why }) => ({ what: w.what, askedBy: first(w.askedBy), dueAt: w.dueAt, why: why! })) });
       if (!(await send(doer, text, 'How is this going?'))) continue;
