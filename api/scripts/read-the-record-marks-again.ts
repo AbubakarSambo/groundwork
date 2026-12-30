@@ -8,30 +8,29 @@
  * This reads each kept claim mark again by the same rule (theMarksReadAgain, one model call for an assessment with marks), keeps the mark it
  * gives, and then reads the record across time again for each person whose marks changed (theirRecordAcrossTimeReadAgain). Nothing else in
  * an assessment is touched. No live users: every row may be read again. A dry run by default, which asks the model and prints what would
- * change, and writes nothing. It refuses a hosted database.
+ * change, and writes nothing.
  *
  *   DATABASE_URL=postgresql://localhost/gw_... npx ts-node -P tsconfig.json --transpile-only scripts/read-the-record-marks-again.ts
  *   DATABASE_URL=postgresql://localhost/gw_... npx ts-node -P tsconfig.json --transpile-only scripts/read-the-record-marks-again.ts --write
  *
  * --ground <id> reads only that check-in.
+ * On a hosted database, --hosted-database alone is a dry run, and --hosted-database --write asks for its host name to be typed back.
  */
-import { whatThisRunMayDo } from './re-read-existing-check-ins';
+import { mayGoOn, theAppWithNothingStarted } from './a-run-on-a-database';
 
 async function main() {
   const args = process.argv.slice(2);
-  const may = whatThisRunMayDo(process.env.DATABASE_URL ?? '', args);
-  if (may.refused) { console.log(may.why); process.exit(1); }
-  if (may.hosted) { console.log('Reading the marks again on a hosted database is not done by this script. Nothing was read or written.'); process.exit(1); }
+  const may = await mayGoOn();
+  if (!may) process.exit(1);
   const at = args.indexOf('--ground');
   const only = at >= 0 ? (args[at + 1] ?? null) : null;
-  const { NestFactory } = await import('@nestjs/core');
   const { AppModule } = await import('../src/app.module');
   const { PrismaService } = await import('../src/modules/prisma/prisma.service');
   const { AnthropicService } = await import('../src/modules/conversation/anthropic.service');
   const { theAssessmentIn } = await import('../src/modules/conversation/the-assessment');
   const { theMarksReadAgain } = await import('../src/modules/conversation/the-record-marks-read-again');
   const { theirRecordAcrossTimeReadAgain } = await import('../src/modules/conversation/assess-the-conversation');
-  const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn'] });
+  const app = await theAppWithNothingStarted(AppModule);
   try {
     const prisma = app.get(PrismaService) as any;
     const model = app.get(AnthropicService) as any;

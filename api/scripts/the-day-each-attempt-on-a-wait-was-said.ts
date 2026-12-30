@@ -13,16 +13,15 @@
  *
  *   DATABASE_URL=postgresql://localhost/gw_... npx ts-node -P tsconfig.json --transpile-only scripts/the-day-each-attempt-on-a-wait-was-said.ts
  *   DATABASE_URL=postgresql://localhost/gw_... npx ts-node -P tsconfig.json --transpile-only scripts/the-day-each-attempt-on-a-wait-was-said.ts --write
+ * On a hosted database, --hosted-database alone is a dry run, and --hosted-database --write asks for its host name to be typed back.
  */
 import { PrismaClient } from '@prisma/client';
-import { whatThisRunMayDo } from './re-read-existing-check-ins';
+import { mayGoOn } from './a-run-on-a-database';
 import { theMessageThatSaidIt } from '../src/modules/grounds/a-wait-is-the-speakers-account';
 
 async function main() {
-  const args = process.argv.slice(2);
-  const may = whatThisRunMayDo(process.env.DATABASE_URL ?? '', args);
-  if (may.refused) { console.log(may.why); process.exit(1); }
-  if (may.mustTypeTheHostBack) { console.log('Writing to a hosted database is not done by this script. Nothing was written.'); process.exit(1); }
+  const may = await mayGoOn();
+  if (!may) process.exit(1);
   const prisma = new PrismaClient() as any;
   try {
     const waits: any[] = await prisma.groundDependency.findMany({

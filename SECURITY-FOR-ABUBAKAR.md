@@ -1,53 +1,24 @@
 # Security — for Abubakar. Before we go live.
 
-**Two live vulnerabilities, found 1 September 2026. Neither is closed. Both need you.**
-
-*Last checked 8 September 2026. Item 1 is still open and still live. Item 4 is fixed.*
-
-Nothing here is a code change waiting for review. These are credentials and configuration, and
-only you can act on them.
+**Last checked 30 December 2026.** Item 1 is closed: the published signing secret no longer signs anybody in. Item 2's setting is
+not set on staging or on production. Item 4 was fixed on 7 September. The sweep in item 3 is still worth doing.
 
 ---
 
-## 1. A live signing secret is public
+## 1. A signing secret was public (closed 30 December 2026)
 
-`api/.env.bak` was committed on **31 July 2026**, inside a commit about board handoffs. It carries
-the API's `JWT_SECRET` and a `DATABASE_URL`.
+`api/.env.bak` was committed on **31 July 2026** with the API's `JWT_SECRET` and a `DATABASE_URL`, and this repository is public.
+Whoever held that secret could sign in as any person in any organisation, including an admin, with no password and nothing in the logs to
+tell them apart.
 
-**This repository is public.** Not "the three of us with clones" — anyone, and GitHub is scraped
-continuously for exactly this filename.
+- **Production** used that secret until 30 December 2026. It now has a new random one, and the API was checked after it restarted.
+  Everybody who was signed in there has to sign in again, once.
+- **Staging** already had a different one.
+- No other secret that was published, including the database address and the Stripe keys, is in use on staging or production.
+- **Nobody can say whether anybody used it** in those five months, because such a sign-in looks like any other.
 
-**The signing secret is still the one in use.** The value in that file is byte-identical to the one
-the API runs on today. It is present in 82 branches.
-
-> **Re-checked 5 September 2026.** Still true, and worse: byte-identical again on that date, and
-> now reachable from **141 branches**, not 82. Four days, fifty-nine more branches. Nothing about
-> this ages out on its own — every branch cut from any of those carries it forward.
->
-> **Re-checked again 8 September 2026, and measured rather than remembered.** The secret in that
-> file is *still byte-identical* to the one the API is running on right now, and the commit that
-> added it is reachable from **104 branches**. The number went down because branches were deleted,
-> not because anything was fixed — deleting a branch does not remove a commit that other branches
-> still reach, and it does not un-publish anything already scraped.
->
-> Eight days since this note was written. Nothing has been rotated. Every day this stays open, the
-> only honest thing to say about the platform's authentication is that it has none: anybody holding
-> this value can be any user in any organisation, including an admin, and nothing in the logs will
-> tell them apart from a real session.
-
-Anyone holding it can mint a token the API accepts — **as any user, in any organisation, including
-an admin** — with no password, no failed login, and nothing in the logs to separate it from a real
-session.
-
-**Do now:** rotate `JWT_SECRET` wherever the API is deployed. One line. It signs everybody out
-once; that is the whole cost.
-
-**Also:** the committed `DATABASE_URL` differs from the one in my local file, so it may be stale.
-Confirm the deployed value is not the exposed one. I cannot see it.
-
-**Deleting the file does not fix it.** It is untracked now and `.gitignore` covers every `.env*`,
-which stops it spreading. The old copy stays in history, in every clone, and in every fork.
-Rotation is the fix. Purging history is a separate decision — it rewrites every commit hash.
+The old file is still in the repository's public history. The secret in it opens nothing now, so rewriting the history is a separate
+decision, and it would change every commit's id.
 
 ---
 
@@ -64,8 +35,7 @@ The API says so itself at boot:
 So if that variable is set in production and nobody has registered the address, **anyone who signs
 up with it becomes platform admin at the next restart.**
 
-**Check now:** is it set in the deployed environment, and does a platform admin already exist? If
-it is set and no admin exists, unset it and create the account directly instead.
+**Checked 30 December 2026:** it is not set on staging or on production. Leave it unset, and create an admin's account directly.
 
 ---
 
@@ -88,13 +58,12 @@ the next one will be found the same way: by accident.
 - account creation: what exists before an email is verified, and what a stranger can claim with an
   address they do not own
 
-I can do that sweep and write up what it finds. What I cannot do is rotate the two values above,
-and until they are rotated the first item on this list is still open.
+I can do that sweep and write up what it finds.
 
 ---
 
-*Written by Claude, working with Hafsah, 1 September 2026; re-verified 5 and 8 September. No
-values are repeated in this note — reading it is not a second disclosure.*
+*Written by Claude, working with Hafsah, 1 September 2026; re-verified 5 and 8 September; items 1 and 2
+updated 30 December. No values are repeated in this note — reading it is not a second disclosure.*
 
 ---
 

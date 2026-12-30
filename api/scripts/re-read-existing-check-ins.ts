@@ -30,45 +30,16 @@
  * is not on this machine. The model is Gemini, so the shell needs the same model settings as the API (GOOGLE_SERVICE_ACCOUNT_JSON and the
  * GEMINI_ settings).
  */
-import * as readline from 'readline';
-import { hostOf, isOnThisMachine, theTypedHostMatches } from '../journey/stamp-said-word-for-word';
-
-export type WhatMayHappen =
-  | { refused: true; why: string }
-  | { refused: false; host: string; hosted: boolean; writes: boolean; mustTypeTheHostBack: boolean };
-
-/** From the address and the flags alone, before anything is opened. A dry run unless --write is given. */
-export function whatThisRunMayDo(url: string, args: readonly string[]): WhatMayHappen {
-  const host = hostOf(url);
-  if (!host) return { refused: true, why: 'DATABASE_URL is not a Postgres address, so nothing was read or written.' };
-  const writes = args.includes('--write');
-  if (isOnThisMachine(url)) return { refused: false, host, hosted: false, writes, mustTypeTheHostBack: false };
-  if (!args.includes('--hosted-database')) {
-    return { refused: true, why: `DATABASE_URL points to ${host}, which is not on this machine. Add --hosted-database to run it there. Nothing was read or written.` };
-  }
-  return { refused: false, host, hosted: true, writes, mustTypeTheHostBack: writes };
-}
-
-function askOnTheKeyboard(question: string): Promise<string | null> {
-  if (!process.stdin.isTTY) return Promise.resolve(null);
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  return new Promise((resolve) => rl.question(question, (answer) => { rl.close(); resolve(answer); }));
-}
+import { mayGoOn, theAppWithNothingStarted } from './a-run-on-a-database';
 
 async function main() {
   const args = process.argv.slice(2);
-  const url = process.env.DATABASE_URL ?? '';
-  const may = whatThisRunMayDo(url, args);
-  if (may.refused) { console.log(may.why); process.exit(1); }
-  if (may.mustTypeTheHostBack) {
-    const typed = await askOnTheKeyboard(`To write to the database at ${may.host}, type its host name exactly: `);
-    if (!theTypedHostMatches(typed, may.host)) { console.log('The host name typed back did not match the database, so nothing was written.'); process.exit(1); }
-  }
+  const may = await mayGoOn();
+  if (!may) process.exit(1);
   const at = args.indexOf('--check-in');
   const only = at >= 0 ? (args[at + 1] ?? null) : null;
 
   /* Loaded only after the checks above, so a refused run never opens the database. */
-  const { NestFactory } = await import('@nestjs/core');
   const { AppModule } = await import('../src/app.module');
   const { PrismaService } = await import('../src/modules/prisma/prisma.service');
   const { GroundsService } = await import('../src/modules/grounds/grounds.service');
@@ -79,7 +50,7 @@ async function main() {
   const { whatTheLeadSaidAtSetUp, readTheTargetsSheGaveAtSetUp } = await import('../src/modules/grounds/what-the-lead-said-at-set-up');
   const { EventEmitter2 } = await import('@nestjs/event-emitter');
 
-  const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn'] });
+  const app = await theAppWithNothingStarted(AppModule);
   try {
     const prisma = app.get(PrismaService) as any;
     const grounds = app.get(GroundsService);

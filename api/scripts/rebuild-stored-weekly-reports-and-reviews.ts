@@ -50,8 +50,8 @@ async function main() {
   /* Nothing leaves this computer while it runs. */
   src('modules/email/email.service').EmailService.prototype.throughTheDoor = async () => 'held';
   src('modules/whatsapp/whatsapp.service').WhatsAppService.prototype.sendOn = async () => ({ sent: true, status: 'held' });
-  const { NestFactory } = require(require.resolve('@nestjs/core', { paths: [API] }));
-  const app = await NestFactory.createApplicationContext(src('app.module').AppModule, { logger: ['error', 'warn'] });
+  const { theAppWithNothingStarted } = require('./a-run-on-a-database');
+  const app = await theAppWithNothingStarted(src('app.module').AppModule);
   try {
     const db = app.get(src('modules/prisma/prisma.service').PrismaService);
     const weekly = app.get(src('modules/reports/the-weekly-report.service').TheWeeklyReportService);

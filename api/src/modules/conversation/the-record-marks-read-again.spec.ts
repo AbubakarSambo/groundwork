@@ -65,9 +65,8 @@ describe('a kept mark is read again by the rule', () => {
 
 describe('and the one-time script reads them again, dry by default', () => {
   const SCRIPT = readFileSync(join(__dirname, '../../../scripts/read-the-record-marks-again.ts'), 'utf8');
-  it('writes only with --write, refuses a hosted database, and reads each record across time again after', () => {
-    expect(SCRIPT).toMatch(/whatThisRunMayDo\(process\.env\.DATABASE_URL/);
-    expect(SCRIPT).toMatch(/if \(may\.hosted\)/);
+  it('writes only with --write, asks first where it may go on, and reads each record across time again after', () => {
+    expect(SCRIPT).toMatch(/const may = await mayGoOn\(\);\n  if \(!may\) process\.exit\(1\);/);
     expect(SCRIPT).toMatch(/if \(may\.writes\) await prisma\.checkIn\.update/);
     expect(SCRIPT).toMatch(/theirRecordAcrossTimeReadAgain\(prisma, groundId, participantId, \{ write: true \}\)/);
   });

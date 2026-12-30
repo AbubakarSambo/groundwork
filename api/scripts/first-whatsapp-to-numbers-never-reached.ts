@@ -20,9 +20,8 @@
  *
  *   DATABASE_URL='<address>' npx ts-node -P tsconfig.json --transpile-only scripts/first-whatsapp-to-numbers-never-reached.ts --hosted-database --organisation <id>
  */
-import * as readline from 'readline';
 import { theTypedHostMatches } from '../journey/stamp-said-word-for-word';
-import { whatThisRunMayDo } from './re-read-existing-check-ins';
+import { askOnTheKeyboard, whatThisRunMayDo } from './a-run-on-a-database';
 
 const FIRST_CONTACT_TEMPLATE = 'groundwork_first_contact';
 
@@ -30,12 +29,6 @@ const FIRST_CONTACT_TEMPLATE = 'groundwork_first_contact';
 export function theEndOf(phone: string): string {
   const digits = String(phone ?? '').replace(/\D/g, '');
   return digits.length > 3 ? `ending ${digits.slice(-3)}` : 'a short number';
-}
-
-function askOnTheKeyboard(question: string): Promise<string | null> {
-  if (!process.stdin.isTTY) return Promise.resolve(null);
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  return new Promise((resolve) => rl.question(question, (answer) => { rl.close(); resolve(answer); }));
 }
 
 async function main() {
@@ -79,7 +72,7 @@ async function main() {
   await prisma.$connect();
   try {
     const stripe = new StripeService(config);
-    const whatsapp = new WhatsAppService(config, prisma, new WhatsAppAddOnService(prisma, new PricingService(prisma, stripe), stripe));
+    const whatsapp = new WhatsAppService(config, prisma, new WhatsAppAddOnService(prisma, new PricingService(prisma, stripe)));
     if (!(await whatsapp.isEnabled())) { console.log('WhatsApp is not set up on this server (its number, its keys or its switch), so nothing can go. Nothing was sent.'); return; }
 
     const orgs: { id: string; name: string }[] = await prisma.organization.findMany({ where: only ? { id: only } : {}, select: { id: true, name: true }, orderBy: { createdAt: 'asc' } });
