@@ -1467,6 +1467,20 @@ Close the report by framing - neutrally, without recommending one - the choice n
     /* The round is the highest session somebody has FINISHED, from the one owner (theSessionTheReportHolds), so a lead's extra check-in
        is never "check-in 3 of 11" here (D-335W, retest 9). */
     const roundNow = await theSessionTheReportHolds(this.prisma, groundId);
+    /*
+     * WHO THIS REPORT WAS WRITTEN FROM, COUNTED AS THE RECORD IS READ (30 December 2026). It was counted after the first draft, a minute or
+     * more later, so whoever finished meanwhile was counted and was not in it: "All three people have answered" stood over one person's
+     * paragraph, and the report said it had read all three. Somebody whose answers are still being read has no line on the record yet, so
+     * they are not in it either.
+     */
+    const [theCount, everyAccount, beingRead] = await Promise.all([
+      howManyHaveAnswered(this.prisma, groundId, roundNow),
+      theRoundOn(this.prisma, groundId).then(whoHasGivenAnAccount).catch(() => new Set<string>()),
+      theAnswersStillBeingRead(this.prisma, groundId),
+    ]);
+    const notInItYet = new Set(beingRead.filter((x) => x.checkInId && !theLinesAsRead.some((e) => e.checkInId === x.checkInId)).map((x) => x.participantId));
+    const answeredIds = theCount.answeredIds.filter((id) => !notInItYet.has(id));
+    const howManyAnswered = [...everyAccount].filter((id) => !notInItYet.has(id) || theLinesAsRead.some((e) => e.participantId === id)).length;
     const theSituation = whatSituationThisIsAbout(
       (ground as any).scenario,
       roundNow,
@@ -2699,10 +2713,10 @@ Close the report by framing - neutrally, without recommending one - the choice n
      * WHO ANSWERED THIS ROUND, FROM THE ONE COUNT (howManyHaveAnswered), the count the board, the check-in page and the reports'
      * headers read. This kept a copy of that rule, and when its copy found nobody it fell back on everybody who had ever answered, so
      * the report on check-in 4 opened "All thirteen people have given an update." on the board that said "7 of 13 people have answered
-     * this check-in." (page audit, 24 November, row 1). Who answered, and who was invited and has not joined, are the count's own.
+     * this check-in." (page audit, 24 November, row 1). Who answered, and who was invited and has not joined, are the count's own, taken as
+     * the record was read (answeredIds, above).
      */
-    const theCount = await howManyHaveAnswered(this.prisma, groundId, roundNow);
-    const answered = theCount.answered;
+    const answered = answeredIds.length;
     const expected = theCount.expected;
     /* Invited, not joined, and not answered: not in the judgement's room below (Hafsah, 13 October). */
     const notJoinedThisRound = new Set(theCount.notJoinedIds);
@@ -2722,8 +2736,6 @@ Close the report by framing - neutrally, without recommending one - the choice n
      * the two calls no longer queue behind each other. It is asked exactly what it was asked before.
      */
     const networkRead = (async () => {
-    /* Everybody who has given an account, by the one count of the round (R4): the number the report says it was built from. */
-    const howManyAnswered = whoHasGivenAnAccount(await theRoundOn(this.prisma, groundId).catch(() => null)).size;
     let networkPicture: any = null;
     if (readAsANetwork(howManyAnswered)) {
       const asked = ((ground as any).brief ?? '').trim() || ground.label;
@@ -2744,7 +2756,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
         this.logger.warn(`The network read on ${groundId} failed, so the report is the alignment one alone: ${err?.message}`);
       }
     }
-    return { howManyAnswered, networkPicture };
+    return networkPicture;
     })();
 
     /* The targets as the board counts them, so the opening says where each stands now, never the starting point beside it (D-02-R4-01).
@@ -2756,7 +2768,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
       peopleAnswered: answered,
       peopleExpected: expected,
       /* Who they are, by the same count, so the opening's count and what follows it cannot disagree (recording 21, F2.6). */
-      whoAnswered: (theCount.answeredIds ?? []).map((id: string) => labelById.get(id)).filter((l: string | undefined): l is string => !!l),
+      whoAnswered: answeredIds.map((id: string) => labelById.get(id)).filter((l: string | undefined): l is string => !!l),
       differenceTopics,
       /* An evaluation check-in is about one person, who reads this: a performance plan, a promotion, a renewal
          and a probation (decision 75, item 25). */
@@ -2815,7 +2827,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
      * "You are the only person invited to this ground and you have not checked in yet" for a lead who had invited three people,
      * and said "ground". The count of people in the round is the product's, and so are these words.
      */
-    if (answered === 0 && expected > 0) {
+    if (theCount.answered === 0 && expected > 0) {
       (result as any).sharedPicture = `Nobody has checked in yet, out of ${aNumberInWords(expected)} ${expected === 1 ? 'person' : 'people'}. The shared picture is made once people have answered.`;
     }
     if (praiseHeldBack.length) {
@@ -2905,7 +2917,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
       return null;
     });
 
-    const { howManyAnswered, networkPicture: networkRead0 } = await networkRead;
+    const networkRead0 = await networkRead;
     /* Each sentence and entry kept with the lines it rests on, so it is served only while the record holds them (D-02-R32-01). */
     let networkPicture: any = theNetworkPictureAsKept(networkRead0, theSharedAccount);
 
