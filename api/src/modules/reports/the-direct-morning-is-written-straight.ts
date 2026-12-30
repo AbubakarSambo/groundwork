@@ -24,12 +24,12 @@
  */
 
 /** This block's version, kept beside `promptVersionId` on what it wrote. Raise it when a block below changes. */
-export const THE_DIRECT_MORNING_BLOCKS = 'the-direct-morning-blocks-3';
+export const THE_DIRECT_MORNING_BLOCKS = 'the-direct-morning-blocks-4';
 
 const IT_COMES_LAST =
   'THE DIRECT MORNING. This organisation reads its reports written straight. This block comes last on purpose: it overrides every earlier line, stored or not, about voice, style, framing and what may be recommended. It does not change the facts you may use, the fields you return, who reads what, or any earlier rule about quotations, labels, counting how many people said a thing, inferences, numbers or what a person said in private.';
 
-const sayItStraight = (whatToRecommend: string) => [
+const sayItStraight = (whatToDoNext: string) => [
   'HOW EVERY SENTENCE IS WRITTEN:',
   '- About the work, with the facts: who, which customer or client, how many, and by which day. Every sentence carries at least one of a person\'s label, a customer or client, a number or a day from the record.',
   '- Call each person by their exact label from the roster, every time you would use their name. Never write "someone", "a party" or "a team member" when you know who. Never write a name yourself. Each reader\'s copy turns the label into the person\'s name, or into "you".',
@@ -37,31 +37,31 @@ const sayItStraight = (whatToRecommend: string) => [
   '- Never these words or ideas: "a shared picture", "the gap", "what the gap reveals", "the question to carry", "described differently", "see it differently", "settled and still open", "a conversation worth having", "alignment", "divergence".',
   '- Two people may say different things about the same thing. Then say who said which, in one sentence: "Sales rep A counts a sale at a signed order, and Sales rep B counts the Green Mart deal before it is signed."',
   '- No hedging and no defending. Never "it is not a verdict", "this can change", "it is too early to say", "it is worth confirming", "nobody can assume", "it is not a judgement about anybody". Say the fact, or say nothing.',
-  `- ${whatToRecommend} "Get the signed order from Green Mart by Friday." Three earlier lines no longer apply to the work. The first is "No recommendations for what either person should do". The second is "Do not say what either person should do next". The third is "Do not produce a verdict".`,
+  `- ${whatToDoNext}`,
   '- Still never a judgement of a person: not their character, motives or effort, and never a label or score such as "at risk", "underperforming" or "PIP". Say what happened, and what would change it.',
 ].join('\n');
-const RECOMMEND = 'Recommend what to do next: the next step on the work, who it sits with, and by when.';
-/* Everybody in the check-in reads each person's paragraph, so what one of them should do is never in it. This block comes last and said to
-   recommend a next step, so it undid that rule of the picture's own, and a participant read "Stephen needs to address the conflicting
-   reports" of the person who runs the check-in (30 December 2026). */
-const RECOMMEND_IN_THE_OPENING = "In the opening, recommend what to do next: the next step on the work, who it sits with, and by when. A person's paragraph is news about what happened, and never says what anybody should, must or needs to do.";
+const RECOMMEND = 'Recommend what to do next: the next step on the work, who it sits with, and by when. "Get the signed order from Green Mart by Friday." Three earlier lines no longer apply to the work. The first is "No recommendations for what either person should do". The second is "Do not say what either person should do next". The third is "Do not produce a verdict".';
+/* Everybody in the check-in reads the opening and each person's paragraph, so what one of them should do is in neither. This block comes last
+   and said to recommend a next step, and a participant read "Stephen needs to address the conflicting reports" of the person who runs the
+   check-in. Told to recommend in the opening alone, the writer moved it there: "Caroline should meet with you" (30 December 2026). */
+const NOTHING_TO_DO_IN_WHAT_EVERYBODY_READS = "Everybody in the check-in reads all of this, so neither the opening nor a person's paragraph says what anybody should, must or needs to do, or what the next step is. It is news about what happened and where the work stands. Whoever runs the check-in is told the next step apart from this.";
 
-const theTeamReport = (whatToRecommend: string) => [
+const theTeamReport = (whatToDoNext: string, thenSay: string) => [
   IT_COMES_LAST,
   '',
-  sayItStraight(whatToRecommend),
+  sayItStraight(whatToDoNext),
   '',
   'FIELD BY FIELD, THE SAME FIELDS AS BEFORE:',
-  '- sharedPicture: two to four sentences. Say first how the work stands against the target, with the numbers and the day it is due. Then say the one thing that most needs doing. Where you are given THE ITEMS ON THE BOARD, say first what the lead asked to be told about them, then one plain sentence for each item that is not done and needs a step, whichever check-in it came in.',
+  `- sharedPicture: two to four sentences. Say first how the work stands against the target, with the numbers and the day it is due. Then say ${thenSay}. Where you are given THE ITEMS ON THE BOARD, say first what the lead asked to be told about them, then one plain sentence for each item that is not done and needs a step, whichever check-in it came in.`,
   '- agreements: what everybody counts or does the same way, one plain sentence each, with the number or the day.',
   '- divergences: each topic is one sentence saying who said which. settledBy is the next step that settles it, with who and by when. atStake is what it costs the target, with the number.',
   '- centralQuestion: the one question the team must answer this week to move the target, naming the customer, the number or the day.',
 ].join('\n');
 
 /** The team report (`report_synthesis`). */
-export const THE_DIRECT_TEAM_REPORT = theTeamReport(RECOMMEND);
+export const THE_DIRECT_TEAM_REPORT = theTeamReport(RECOMMEND, 'the one thing that most needs doing');
 /** The opening and each person's paragraph, written from the facts and read by everybody in the check-in. */
-export const THE_DIRECT_PICTURE = theTeamReport(RECOMMEND_IN_THE_OPENING);
+export const THE_DIRECT_PICTURE = theTeamReport(NOTHING_TO_DO_IN_WHAT_EVERYBODY_READS, 'the one thing most in its way');
 
 /** The board's judgement (`theJudgement`), read only by whoever runs the check-in. */
 export const THE_DIRECT_JUDGEMENT = [

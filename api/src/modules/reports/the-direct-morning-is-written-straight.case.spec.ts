@@ -119,19 +119,19 @@ describe('the board\'s judgement, as the model is told to write it', () => {
 
 });
 
-/* Everybody in the check-in reads each person's paragraph. The direct block comes last and overrides what is before it, and it told this
+/* Everybody in the check-in reads the opening and each person's paragraph. The direct block comes last and overrides what is before it, and it told this
    writer to recommend who does what, so a participant read "Stephen needs to address the conflicting reports" of the person who runs the
    check-in (30 December 2026). */
 describe('the paragraphs everybody reads, as the model is told to write them', () => {
-  it('never say what anybody must do: the last word on it is that a paragraph is news, and only the opening recommends', async () => {
+  it('never say what anybody must do, in the opening or a paragraph: the last word on it is that all of it is news', async () => {
     const { run, systems } = theSynthesis(true);
     await run();
     const picture = systems.find((s) => s.includes('ONE PARAGRAPH PER PERSON'))!;
     expect(picture).toBeDefined();
     expect(picture.endsWith(`\n\n${THE_DIRECT_PICTURE}`)).toBe(true);
     const last = picture.slice(picture.lastIndexOf('THE DIRECT MORNING.'));
-    expect(last).toContain("A person's paragraph is news about what happened, and never says what anybody should, must or needs to do.");
-    expect(picture).not.toContain('- Recommend what to do next');
+    expect(last).toContain("neither the opening nor a person's paragraph says what anybody should, must or needs to do, or what the next step is.");
+    expect(picture).not.toMatch(/recommend what to do next|most needs doing|no longer apply to the work/i);
     expect(picture).toContain('never "Ada needs to send the plan"');
   });
 });
