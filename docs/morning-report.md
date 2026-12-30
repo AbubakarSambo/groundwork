@@ -1,5 +1,12 @@
 # Morning report
 
+**A report counted people whose answers were not in it (30 December 2026).** A report could open "All three people have answered" over what one person said, and record that it was written from all three.
+1. **The cause.** A report reads the record when it starts, and it counted who had answered after its first draft, a minute or more later. Anybody who finished in between was counted.
+2. **The change.** People are counted once, as the record is read. Somebody whose answers are still being read, with nothing on the record yet, is not counted as in the report. The opening, the list of who answered and the number kept with the report all read that one count.
+3. **The five rules.** The count is fixed where it is made, so everything that says it is right (1, 3). The second count, taken later, is gone; one check for answers still being read is added, from the function every page already asks (2, 3). No instruction to the model changed (4). Three new cases are in the spec for what comes in while a report is written, and the two about this bug fail on the old code. One test read the source for the line that counted; it now checks the rule it was for, that somebody who answered twice is one person. The full tests were run (5).
+4. **Still open.** The API says when a report is behind the answers, and no page shows it.
+**Tell Hafsah this**: a report may now open "Two of the three people have answered so far" for a few minutes after the third person finishes, until it is written again with their answers.
+
 **A person's paragraph in the shared report no longer says what somebody must do (30 December 2026).** On pull request 537's scenarios a participant read "Stephen needs to address the conflicting reports on system usage from the branch leads." Stephen runs that check-in, and what the lead needs to do is not for the people in it.
 1. **The cause.** Two of our own instructions disagreed. Since December the writer has been told that a person's paragraph is news, and never what anybody should do. A block from October is added after every other instruction, says that it overrides them, and says to recommend the next step and who it sits with. The later one won.
 2. **The change.** For this writer the last block now says to recommend a next step in the opening only. What somebody said they will do is written as what they said: "Ada said she will send the plan on Friday", never "Ada needs to send the plan". The rest of the report and the lead's own judgement are asked as before.
