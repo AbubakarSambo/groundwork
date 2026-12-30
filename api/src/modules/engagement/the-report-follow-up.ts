@@ -35,16 +35,6 @@ export interface WhatChangedSinceTheReport {
   difference?: string | null;
 }
 
-/** A long name cut at a word, never in the middle of one. */
-export function cutAtAWord(label: string, max: number): string {
-  if (label.length <= max) return label;
-  const cut = label.slice(0, max);
-  /* The cut falls exactly at the end of a word: keep it whole. */
-  if (label[max] === ' ') return `${cut.trimEnd()}...`;
-  const at = cut.lastIndexOf(' ');
-  return `${(at > 8 ? cut.slice(0, at) : cut).trimEnd()}...`;
-}
-
 const things = (n: number, one: string, many: string) => `${aNumberInWords(n)} ${n === 1 ? one : many}`;
 const capital = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
 

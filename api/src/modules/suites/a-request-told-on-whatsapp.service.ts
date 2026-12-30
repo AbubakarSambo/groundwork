@@ -209,9 +209,12 @@ export class ARequestToldOnWhatsApp {
       this.prisma.leaveRequest.findMany({ where: { organizationId, id: { in: ids('leave') } } }) as Promise<any[]>,
       this.prisma.spendRequest.findMany({ where: { organizationId, id: { in: ids('spend') } } }) as Promise<any[]>,
     ]);
+    /* The organisation's one currency, where Spending keeps it: a request holds only its amount. */
+    const answers = spend.length ? ((await this.prisma.organizationSuite.findFirst({ where: { organizationId, suite: 'spend' }, select: { answers: true } }))?.answers as { currency?: unknown } | null) : null;
+    const currency = typeof answers?.currency === 'string' ? answers.currency : null;
     const byId = new Map<string, { userId: string; what: string }>([
       ...leave.map((r) => [r.id, { userId: r.userId, what: `leave, ${theDaysInShort(r.startsOn, r.endsOn)}` }] as const),
-      ...spend.map((r) => [r.id, { userId: r.userId, what: spendInWords(Number(r.amount), r.currency ?? null, r.what) }] as const),
+      ...spend.map((r) => [r.id, { userId: r.userId, what: spendInWords(Number(r.amount), currency, r.what) }] as const),
     ]);
     const users = await this.prisma.user.findMany({ where: { id: { in: [...byId.values()].map((x) => x.userId) } }, select: { id: true, firstName: true } });
     const nameOf = new Map(users.map((u) => [u.id, u.firstName?.trim() || 'Somebody']));

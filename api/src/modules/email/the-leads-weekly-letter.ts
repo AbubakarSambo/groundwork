@@ -45,8 +45,7 @@ import { inThisRunsOrganisation } from '../../common/at-each-organisations-own-h
  *
  * Friday afternoon, short, and only what is the lead's. For each check-in the lead started from the
  * anchor link, it says what her report found, what is at risk, and who did not check in, by the first
- * names her morning WhatsApp already uses (theWeekInSentences). Its subject still says the week's two
- * facts (theSubjectFor, decision 109 item 3). What it says is only what she already reads in her own
+ * names her morning WhatsApp already uses (theWeekInSentences). What it says is only what she already reads in her own
  * check-in: her report's findings and its risks (below). It never holds anything from Ask Groundwork, and no one person's load across check-ins:
  * each check-in is counted on its own and never added to another.
  *
@@ -73,7 +72,6 @@ const countsFor = (releaseOne: boolean | undefined, ...counts: number[]): ((n: n
 const capital = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
 const listed = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
-export const THE_SUBJECT = "Your team's week";
 
 /** One check-in's week, counted. */
 export interface AWeekInOneCheckIn {
@@ -187,25 +185,6 @@ export function theFactsOfTheWeek(w: AWeekInOneCheckIn): string | null {
   const said = countsFor(w.releaseOne, w.done, w.waiting);
   const facts = [theDoneSentence(w, said), theWaitingSentence(w, said)].filter((x): x is string => !!x);
   return facts.length ? facts.map((f, i) => (i ? lowerFirst(f) : f)).join('; ') : null;
-}
-
-export function theSubjectFor(weeks: AWeekInOneCheckIn[]): string {
-  const counted = weeks.filter((w) => w.ofHowMany > 0);
-  if (counted.length !== 1) {
-    /* A person who is in two of her check-ins is one person, counted once. */
-    const answerable = new Set(counted.flatMap((w) => w.answerableIds ?? []));
-    const checkedIn = new Set(counted.flatMap((w) => w.checkedInIds ?? []));
-    const of = answerable.size || counted.reduce((n, w) => n + w.ofHowMany, 0);
-    const done = checkedIn.size || counted.reduce((n, w) => n + w.checkedIn, 0);
-    const n = countsFor(counted.some((w) => w.releaseOne), done, of, counted.length);
-    return done > 0 ? `This week, ${n(done)} of ${n(of)} people checked in across your ${n(counted.length)} check-ins` : THE_SUBJECT;
-  }
-  const w = counted[0];
-  const said = countsFor(w.releaseOne, w.done, w.waiting);
-  const facts = [theDoneSentence(w, said), theWaitingSentence(w, said)].filter((x): x is string => !!x);
-  if (facts.length) return facts.map((f, i) => (i ? lowerFirst(f) : f)).join('; ');
-  const n = countsFor(w.releaseOne, w.checkedIn, w.ofHowMany);
-  return w.checkedIn > 0 ? `This week, ${n(w.checkedIn)} of ${n(w.ofHowMany)} people checked in` : THE_SUBJECT;
 }
 
 /**

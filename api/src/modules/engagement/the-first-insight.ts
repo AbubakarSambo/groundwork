@@ -50,12 +50,6 @@ export const isAStandIn = (t: string): boolean => {
 /** The things open, the ones that can be named first, so a stand-in is never the one said. */
 const nameableFirst = (open: string[]) => [...open.filter((t) => !isAStandIn(t)), ...open.filter(isAStandIn)];
 
-/** A thing the report names, as it is quoted. */
-export function aTopicQuoted(t: unknown): string | null {
-  const x = anOpenThing(t);
-  return x ? `"${x}"` : null;
-}
-
 /*
  * A SENTENCE THE REPORT WROTE IS NEVER PUT AFTER A COMMA (release test, 21 November 2026, bug 38). It was, with a word list deciding which
  * first words to lower: "In "Sales team, Q4", One participant's count of signed shops..." got through because "One" was not on the list,
@@ -119,10 +113,12 @@ export function theFirstInsight(report: any, label: string, reader: { isTheLead:
     : noneNameable ? `${differences(counted)}.`
       : isAWholeSentence(ordered[0]) ? `${capital(ordered[0])}.` : `People see “${ordered[0]}” differently.`;
   lines.push(main);
-  if (!noneNameable && counted > 1) lines.push(`${counted - 1} more ${counted === 2 ? 'difference is' : 'differences are'} still open.`);
   const question = String(report?.theConversationWorthHaving ?? '').replace(/\s+/g, ' ').trim();
   /* What the report writes about one finding can say it in all three places; a line that repeats one already in the mail is left out (a-sentence-said-twice.ts). */
-  if (question && !lines.some((l) => saysTheSame(l, question))) lines.push(/[.!?]$/.test(question) ? question : `${question}.`);
+  /* Sentence by sentence: one that opens by repeating the finding still asks its question. */
+  const asks = question.split(/(?<=[.!?])\s+/).filter((x) => x && !lines.some((l) => saysTheSame(l, x))).join(' ');
+  if (asks) lines.push(/[.!?]$/.test(asks) ? asks : `${asks}.`);
+  if (!noneNameable && counted > 1) lines.push(`${counted - 1} more ${counted === 2 ? 'difference is' : 'differences are'} still open.`);
 
   if (reader.isTheLead && counted) {
     /* What would settle the one named first, never a stand-in's. */

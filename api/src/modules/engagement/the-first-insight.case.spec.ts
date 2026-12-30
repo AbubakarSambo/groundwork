@@ -147,7 +147,8 @@ describe('the words themselves', () => {
   it('say several differences without a list, and settled-with-none-open without a difference', () => {
     const many = theFirstInsight(SERVED({ stand: { open: ['Pricing.', 'Who signs off', 'The start date:'], agreed: 1, settled: ['x'], openWithReasons: [] } }), 'Q4', { isTheLead: true });
     expect(many!.subjectForTheLead).toBe('Your report: People see “Pricing” differently');
-    expect(many!.lines.slice(0, 2)).toEqual(['People see “Pricing” differently.', '2 more differences are still open.']);
+    expect(many!.lines[0]).toBe('People see “Pricing” differently.');
+    expect(many!.lines).toContain('2 more differences are still open.');
     expect(many!.lines.join(' ')).not.toContain('settled');
     expect(many!.lines.join(' ')).toContain('What I would do is bring the people involved together on that one question.');
     const none = theFirstInsight(SERVED({ stand: { open: [], stillOpen: 0, agreed: 3, settled: ['a', 'b', 'c'], openWithReasons: [] } }), 'Q4', { isTheLead: true });
@@ -163,7 +164,8 @@ describe('the words themselves', () => {
     } });
     const i = theFirstInsight(real, 'Q4 priorities', { isTheLead: true })!;
     expect(i.subjectForTheLead).toBe('Your report: Who owns the next step with the distributor is not agreed upon by the team');
-    expect(i.lines.slice(0, 2)).toEqual(['Who owns the next step with the distributor is not agreed upon by the team.', '1 more difference is still open.']);
+    expect(i.lines[0]).toBe('Who owns the next step with the distributor is not agreed upon by the team.');
+    expect(i.lines).toContain('1 more difference is still open.');
     expect(i.lines.join(' ')).not.toContain('settled');
     expect(i.lines).toContain('Here is what I would do first. Agree on a single owner for the distributor relationship and communicate this to the entire team.');
     const them = theFirstInsight(real, 'Q4 priorities', { isTheLead: false })!;
@@ -175,7 +177,8 @@ describe('the words themselves', () => {
     const long = 'The team\'s progress toward the 120,000,000 objective cannot be calculated because team members are measuring their contributions in different units.';
     const i = theFirstInsight(SERVED({ stand: { open: [long, 'Who signs off the discount is not agreed.'], agreed: 1, settled: ['x'], openWithReasons: [] } }), 'Q4 priorities', { isTheLead: true })!;
     expect(i.subjectForTheLead).toBeNull();
-    expect(i.lines.slice(0, 2)).toEqual([long, '1 more difference is still open.']);
+    expect(i.lines[0]).toBe(long);
+    expect(i.lines).toContain('1 more difference is still open.');
     expect(i.lines.join(' ')).not.toContain('...');
   });
   it('never put a colon, an arrow or a dash between pieces', () => {

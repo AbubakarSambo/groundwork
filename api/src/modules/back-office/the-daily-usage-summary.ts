@@ -156,7 +156,9 @@ function theTotals(record: TheCountedRecord, now: Date): Omit<TheUsage, 'change'
   const finished = (s: { completed: boolean; closedReason?: string | null }) => s.completed && !ranOut(s);
   const done = record.sessions.filter(finished);
   const byPerson = new Map<string, number>();
-  for (const s of done) byPerson.set(s.personKey, (byPerson.get(s.personKey) ?? 0) + 1);
+  /* A person who answered part of one has checked in, so people are counted from every session somebody answered in. */
+  const answered = record.sessions.filter((s) => s.completed);
+  for (const s of answered) byPerson.set(s.personKey, (byPerson.get(s.personKey) ?? 0) + 1);
   const thisWeek = done.filter((s) => s.at >= weekStarts);
   const openNow = record.sessions.filter((s) => s.status === 'IN_PROGRESS').length;
   const declinedAfterStarting = record.sessions.filter((s) => s.status === 'DECLINED' && s.startedAt).length;
@@ -208,7 +210,7 @@ function theTotals(record: TheCountedRecord, now: Date): Omit<TheUsage, 'change'
     completed: twoSides(done),
     notFinished: { all: openNow + declinedAfterStarting + ranOutOfTimeAfterAnswering, openNow, declinedAfterStarting, ranOutOfTimeAfterAnswering },
     people: {
-      once: { ...twoSides(distinct(done, (s) => `${s.side}|${s.personKey}`)), all: byPerson.size },
+      once: { ...twoSides(distinct(answered, (s) => `${s.side}|${s.personKey}`)), all: byPerson.size },
       twice: [...byPerson.values()].filter((n) => n >= 2).length,
       fiveTimes: [...byPerson.values()].filter((n) => n >= 5).length,
     },
@@ -265,8 +267,8 @@ export function theUsageEmail(u: TheUsage, hour: number, fullReport: string): AW
     u.notFinished.all
       ? `${n(u.notFinished.all, 'session was', 'sessions were')} started and not finished. ${n(u.notFinished.openNow, 'is', 'are')} still open, ${n(u.notFinished.declinedAfterStarting, 'was', 'were')} declined after it began, and ${n(u.notFinished.ranOutOfTimeAfterAnswering, 'was', 'were')} not finished in time, after the person had answered part of it.`
       : 'No session was started and left unfinished.',
-    `${n(u.people.once.all, 'person has', 'people have')} completed a check-in${sinceYesterday(u.change.people)}, ${sides(u.people.once)}. Somebody at both is counted once in the total.`,
-    `Of them, ${n(u.people.twice, 'person has', 'people have')} completed two or more sessions${sinceYesterday(u.change.twice)}, and ${n(u.people.fiveTimes, 'person has', 'people have')} completed five or more${sinceYesterday(u.change.fiveTimes)}.`,
+    `${n(u.people.once.all, 'person has', 'people have')} checked in${sinceYesterday(u.change.people)}, ${sides(u.people.once)}. Somebody at both is counted once in the total.`,
+    `Of them, ${n(u.people.twice, 'person has', 'people have')} checked in to two or more sessions${sinceYesterday(u.change.twice)}, and ${n(u.people.fiveTimes, 'person has', 'people have')} checked in to five or more${sinceYesterday(u.change.fiveTimes)}.`,
     `This week, since ${theDay(u.weekStarts)}, ${n(u.thisWeek.people, 'person', 'people')} completed a session, in ${n(u.thisWeek.checkIns, 'check-in', 'check-ins')} at ${n(u.thisWeek.organisations, 'organisation', 'organisations')}.`,
     keptOn(4, u.stillHere.after4),
     keptOn(8, u.stillHere.after8),

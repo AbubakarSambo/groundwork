@@ -3,35 +3,7 @@
  * link. No paragraph about Groundwork, no note about who sees what, no "shared picture", no count of things settled, and nothing that
  * hedges. Only ever used where the switch is on: with it off, each sender writes what it always wrote.
  */
-import { ABOUT_HOW_LONG } from '../../common/how-long-a-check-in-takes';
-import { MAIL_BUTTON } from './the-kits-look-in-an-email';
 import { isAMadeUpWorkspaceName } from '../assistant/ask-name';
-
-const esc = (s: string) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-const p = (s: string) => `<p>${esc(s)}</p>`;
-const BUTTON = MAIL_BUTTON;
-const button = (url: string, label: string) => `<p><a href="${url}" style="${BUTTON}">${esc(label)}</a></p>`;
-
-/**
- * A check-in invitation: who asks, what it is, how long it takes, and the button. No note about who sees what they say (Hafsah's
- * standards of 2 November 2026: "no privacy notes in messages or screens"; channels month, run 12, R12-11). Who may read what is unchanged.
- */
-export function theInvitationDirectly(a: { hello: string; from: string; label: string; organisation?: string | null; schedule?: string | null; forWhat?: string | null; joining: string; noteHtml: string; url: string; whatsApp: string; stopLine: string }): string {
-  return p(a.hello) +
-    /* The invitation page's own sentence (client InvitePage theInvitation), so the mail and the page say the same thing to every side: "what you
-       are seeing ... from where you sit" was said to the side making an offer, which sets out terms, not a view (D-312A). */
-    p(`${theInvitationSaid(a.from, a.label, a.organisation)}.`) +
-    /* What it is for, in the words the lead was shown and promised the people in it would read (D-207, D-213). */
-    (a.forWhat?.trim() ? p(a.forWhat.trim()) : '') +
-    /* How often and for how long, where the check-in is known (D-104); its length is in that sentence, so it is said once. */
-    (a.schedule ? p(a.schedule) : p(`It is a short check-in, ${ABOUT_HOW_LONG}.`)) +
-    a.joining + a.noteHtml +
-    /* A reply reaches the check-in (its reply-to is the organisation's assistant), so it is said: the button was the only way in anybody read
-       (channels month, run 3: the brief counts a web sign-in for a core journey as a release blocker). */
-    p(THE_REPLY_LINE) +
-    `<p><a href="${a.url}" style="${BUTTON}">Start my check-in</a></p>` +
-    a.whatsApp + a.stopLine;
-}
 
 /**
  * "Akinyi invited you to the Deal progress check-in at Kodi Labs", as the invitation page says it (client/src/pages/invite/InvitePage.tsx,
@@ -45,13 +17,6 @@ export function theInvitationSaid(from: string, label: string, organisation?: st
   const at = organisation?.trim() && !isAMadeUpWorkspaceName(organisation) ? ` at ${organisation.trim()}` : '';
   return `${who} invited you to ${the}${name}${/\bcheck-?in$/i.test(name) ? '' : ' check-in'}${at}`;
 }
-
-/**
- * Said in every invitation: answering is a reply, with nothing to sign in to, and what a reply may carry (the 19 December demo run, issue 5: nobody was
- * told an attachment or a forwarded email works, and the officers' records were what the office needed first).
- */
-export const THE_EMAIL_REPLY_LINE = 'You can answer by replying to this email, and you can attach a photo or a document, or forward an email or a letter to me.';
-export const THE_REPLY_LINE = `${THE_EMAIL_REPLY_LINE} The button below works too.`;
 
 /**
  * THE WELCOME TO SOMEBODY INVITED TO THE ORGANISATION, WITH NO CHECK-IN YET (the 19 December demo run, F1.6, F4.D2, F5.D3): who invited them,

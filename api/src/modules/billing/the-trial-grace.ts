@@ -78,6 +78,17 @@ export const DEFAULT_GRACE_WORDS: TheGraceWords = {
   notePausedLead: 'Groundwork is paused at {organisation} until an admin chooses a plan. No check-ins open and no messages go out. Everything is kept, and you can still read it all.',
 };
 
+/** What Ask says of a pause: each sentence stands in a list of facts, so it names Groundwork and the page. Words written in the setting are said everywhere. */
+const SAID_IN_ASK: Pick<TheGraceWords, 'dayOpening' | 'whilePaused' | 'howToPayAdmin'> = {
+  dayOpening: 'Groundwork pauses at {organisation} in {days} days, on {pauseDay}.',
+  whilePaused: 'While Groundwork is paused, no check-ins open and no messages go out. Nothing is deleted, and everyone can still sign in and read what is there.',
+  howToPayAdmin: 'To keep everything running, choose a plan on Plan and billing. Everything starts again as soon as you do.',
+};
+export function theGraceWordsInAsk(w: TheGraceWords): typeof SAID_IN_ASK {
+  const said = (k: keyof typeof SAID_IN_ASK) => (w[k] === DEFAULT_GRACE_WORDS[k] ? SAID_IN_ASK[k] : w[k]);
+  return { dayOpening: said('dayOpening'), whilePaused: said('whilePaused'), howToPayAdmin: said('howToPayAdmin') };
+}
+
 export const DEFAULT_TRIAL_GRACE: TrialGraceSetting = { weeks: 4, dailyForTheLastDays: 7, fromHour: 9, words: DEFAULT_GRACE_WORDS };
 
 const isWhole = (n: unknown, lo: number, hi: number): n is number => Number.isInteger(n) && (n as number) >= lo && (n as number) <= hi;

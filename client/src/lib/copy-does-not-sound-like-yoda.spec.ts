@@ -184,8 +184,9 @@ function proseIn(src: string): string[] {
    counted as copy wherever it lives, so four files came off the list above.
    RAISED 52 -> 53 (27 Dec 2026, the merge of one-source and the full handoff): one-source's fix round 31 (D-13-R31-01) added one more line
    to the model's instructions beside the message in a-request-read-by-the-model.ts ("When they decline a request, give reason as why ..."),
-   next to the "When they correct time ..." line already counted. It is read by the model, never by a person. */
-const WHERE_THE_COPY_PASS_LEFT_IT = 53
+   next to the "When they correct time ..." line already counted. It is read by the model, never by a person.
+   RAISED 53 -> 54 (30 Dec 2026): email 30, to everybody in a check-in that has closed, in the words Hafsah gave it (grounds/a-check-in-closed-by-email.ts). */
+const WHERE_THE_COPY_PASS_LEFT_IT = 54
 
 describe('copy does not sound like Yoda', () => {
   it('no more lines in that shape than the copy pass left behind', () => {

@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { EmailService, escapeHtml } from './email.service';
-import { aNumber, b, button, facts, headline, inParagraphs, linked, list, quoted, rows, say, section, small, t } from './the-email-parts';
+import { EmailService } from './email.service';
+import { aNumber, b, button, esc, facts, headline, inParagraphs, linked, list, quoted, rows, say, section, small, t } from './the-email-parts';
 import { theWordsOf } from './a-mail-as-it-is-read-for-specs';
 
 /**
@@ -51,8 +51,8 @@ describe('the values somebody typed', () => {
   });
 
   it('and is escaped once, never twice', () => {
-    expect(escapeHtml('Q3 <finance & ops>')).toBe('Q3 &lt;finance &amp; ops&gt;');
-    expect(service).not.toMatch(/escapeHtml\(escapeHtml\(/);
+    expect(esc('Q3 <finance & ops>')).toBe('Q3 &lt;finance &amp; ops&gt;');
+    expect(service).not.toMatch(/\besc\(esc\(/);
   });
 });
 

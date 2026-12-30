@@ -167,7 +167,7 @@ describe('who the usage counts (the same rules as the production SQL)', () => {
     expect(usage.completed).toEqual({ all: 9, external: 7, internal: 2 });
     expect(usage.notFinished).toEqual({ all: 3, openNow: 1, declinedAfterStarting: 1, ranOutOfTimeAfterAnswering: 1 });
     /* Peter is at both: once on each side, and once in the total. */
-    expect(usage.people).toEqual({ once: { all: 3, external: 2, internal: 2 }, twice: 2, fiveTimes: 1 });
+    expect(usage.people).toEqual({ once: { all: 4, external: 3, internal: 2 }, twice: 2, fiveTimes: 1 });
     expect(usage.thisWeek).toEqual({ people: 2, checkIns: 2, organisations: 2 });
     expect(usage.since).toEqual({ signUps: 1, completed: 3 });
     /* Each total beside its change since this time yesterday: the same count on the record as it stood 24 hours ago. */
@@ -199,8 +199,8 @@ describe('the email, as Hafsah reads it', () => {
       "Nobody's first session was 8 weeks ago or more yet.",
       "9 sessions have been completed so far (3 more since yesterday), 7 at client organisations and 2 at Coamana's own.",
       '3 sessions were started and not finished. 1 is still open, 1 was declined after it began, and 1 was not finished in time, after the person had answered part of it.',
-      "3 people have completed a check-in (1 more since yesterday), 2 at client organisations and 2 at Coamana's own. Somebody at both is counted once in the total.",
-      'Of them, 2 people have completed two or more sessions (no change since yesterday), and 1 person has completed five or more (1 more since yesterday).',
+      "4 people have checked in (1 more since yesterday), 3 at client organisations and 2 at Coamana's own. Somebody at both is counted once in the total.",
+      'Of them, 2 people have checked in to two or more sessions (no change since yesterday), and 1 person has checked in to five or more (1 more since yesterday).',
       'This week, since Monday 2 November, 2 people completed a session, in 2 check-ins at 2 organisations.',
       'This is a client organisation. It signed up on 1 October 2026 and has a free trial on the Small Team plan until 30 November 2026.',
       'It has 1 check-in with 3 people on them, and 7 sessions have been completed.',

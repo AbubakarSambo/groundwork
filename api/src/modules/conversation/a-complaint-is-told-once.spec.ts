@@ -1,3 +1,4 @@
+import { theLinesOf } from '../email/a-mail-as-it-is-read-for-specs';
 import { assessTheConversation } from './assess-the-conversation';
 import { theAssessmentIn } from './the-assessment';
 import { AComplaintIsToldListener } from './a-complaint-is-told.listener';
@@ -94,11 +95,12 @@ function baridi(o: { hr?: string | null; admins?: string[] } = {}) {
   };
   const emails: { to: string; lines: string[] }[] = [];
   let sendsTo: (to: string) => ASend = () => 'goes';
-  const email: any = { sendTeamAlert: jest.fn((to: string, _s: string, lines: string[]) => {
+  const email: any = { /* Changed 30 December 2026 (every email looks right): the mail's lines are read as Amina reads them, without the line beside the subject. */
+    sendAnAppealOrAComplaint: jest.fn((to: string, mail: { subject: string; html: string }) => {
     const what = sendsTo(to);
     if (what === 'the server stops') return new Promise(() => undefined);
     if (what === 'refused') return Promise.resolve({ sent: false });
-    emails.push({ to, lines });
+    emails.push({ to, lines: theLinesOf(mail).filter((l) => l !== 'Open this when you are alone') });
     return Promise.resolve({ sent: true });
   }) };
   /* A new listener for each read: a read after the server stopped is a new server, with the same database. */
@@ -123,10 +125,11 @@ describe("Joyce's complaint about Daniel, read again each time her check-in is",
     expect(b.emails).toHaveLength(1);
     expect(b.emails[0].to).toBe('amina@baridi.test');
     expect(b.emails[0].lines).toEqual([
-      'Hello Amina,',
-      'Joyce Mwangi made a complaint about Daniel Otieno in their check-in for "Sales team" on 3 November. It comes to you because you are an admin of Baridi Appliances.',
+      'Joyce made a complaint about Daniel',
       'Daniel shouts at her in front of customers.',
-      'You may want to speak to Joyce about it.',
+      'From Joyce’s Sales team check-in, 3 November',
+      'This came to you because you are an admin. You may want to talk to Joyce about it. I haven’t told Daniel.',
+      expect.stringMatching(/^Read it \(/),
     ]);
 
     expect((await b.readAndTell(READS[3])).told).toBe(1);
@@ -134,10 +137,11 @@ describe("Joyce's complaint about Daniel, read again each time her check-in is",
     expect(b.emails[1].to).toBe('amina@baridi.test');
     /* Changed 8 December 2026 (R7-17): Amina was told the first, so this one reads as another, not the same email again. */
     expect(b.emails[1].lines).toEqual([
-      'Hello Amina,',
-      'Joyce Mwangi made another complaint about Daniel Otieno in their check-in for "Sales team" on 3 November. It comes to you because you are an admin of Baridi Appliances.',
+      'Joyce made another complaint about Daniel',
       'Daniel gave her commission to somebody else without telling her.',
-      'You may want to speak to Joyce about it.',
+      'From Joyce’s Sales team check-in, 3 November',
+      'This came to you because you are an admin. You may want to talk to Joyce about it. I haven’t told Daniel.',
+      expect.stringMatching(/^Read it \(/),
     ]);
     expect(b.emails.map((e) => e.to)).not.toContain('daniel@baridi.test');
   });
@@ -172,10 +176,11 @@ describe("Joyce's complaint about Daniel, read again each time her check-in is",
     expect((await b.readAndTell(READS[1])).told).toBe(1);
     expect(b.emails.map((e) => e.to)).toEqual(['amina@baridi.test', 'ben@baridi.test']);
     expect(b.emails[1].lines).toEqual([
-      'Hello Ben,',
-      'Joyce Mwangi made a complaint about Daniel Otieno in their check-in for "Sales team" on 3 November. It comes to you because you are an admin of Baridi Appliances.',
+      'Joyce made a complaint about Daniel',
       'Daniel shouts at her in front of customers.',
-      'You may want to speak to Joyce about it.',
+      'From Joyce’s Sales team check-in, 3 November',
+      'This came to you because you are an admin. You may want to talk to Joyce about it. I haven’t told Daniel.',
+      expect.stringMatching(/^Read it \(/),
     ]);
     expect((await b.readAndTell(READS[1])).told).toBe(0);
     expect(b.emails).toHaveLength(2);
@@ -202,6 +207,6 @@ describe("Joyce's complaint about Daniel, read again each time her check-in is",
     const onTheFirst = FIRST.map((t) => ({ ...t, createdAt: new Date(t.createdAt.getTime() - 2 * 86_400_000) }));
     const b = baridi();
     expect((await b.readAndTell({ turns: onTheFirst, aboutTheLead: [SHOUTS] })).told).toBe(1);
-    expect(b.emails[0].lines[1]).toBe('Joyce Mwangi made a complaint about Daniel Otieno in their check-in for "Sales team" on 1 November. It comes to you because you are an admin of Baridi Appliances.');
+    expect(b.emails[0].lines).toContain('From Joyce’s Sales team check-in, 1 November');
   });
 });

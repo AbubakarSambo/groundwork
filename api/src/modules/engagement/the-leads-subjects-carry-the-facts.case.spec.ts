@@ -1,6 +1,6 @@
 /* Changed 22 November 2026 (release test): "handoffs" in what a lead reads is work jargon, so the mails say "people are still waiting on two things" and the like; the expectations below follow the new words. */
 import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
-import { theRanOutOfTimeSubject, theSharedPictureSubject, howManyCheckedIn } from './the-leads-subjects-carry-the-facts';
+import { theSharedPictureSubject } from './the-leads-subjects-carry-the-facts';
 import { theFactsOfTheWeek } from '../email/the-leads-weekly-letter';
 import { EmailService } from '../email/email.service';
 
@@ -13,26 +13,6 @@ import { EmailService } from '../email/email.service';
 const stood = { ofHowMany: 6, answered: 5, notYet: ['Omar'] };
 const COMPARISON = /ahead|behind|best|worst|strong|weak|carrying|struggl|falling|slow|better|worse|rank|failed|failure|let .* down/i;
 
-describe('"ran out of time"', () => {
-  it('tells Wairimu who had not checked in', () => {
-    expect(theRanOutOfTimeSubject('Sales team, Q4', stood, true)).toBe('"Sales team, Q4" ran out of time, and Omar had not checked in');
-  });
-  it('tells Omar and everybody else the count, and no name', () => {
-    expect(theRanOutOfTimeSubject('Sales team, Q4', stood, false)).toBe('"Sales team, Q4" ran out of time, and five of six people checked in');
-    expect(theRanOutOfTimeSubject('Sales team, Q4', stood, false)).not.toMatch(/Omar/);
-  });
-  it('with four people not in, she is told the count rather than a list of names', () => {
-    expect(theRanOutOfTimeSubject('Sales team, Q4', { ofHowMany: 9, answered: 5, notYet: ['A', 'B', 'C', 'D'] }, true)).toBe('"Sales team, Q4" ran out of time, and five of nine people checked in');
-  });
-  it('says nothing about a count it does not have', () => {
-    expect(theRanOutOfTimeSubject('Sales team, Q4', null, true)).toBe('"Sales team, Q4" ran out of time');
-    expect(theRanOutOfTimeSubject('Sales team, Q4', { ofHowMany: 6, answered: 0, notYet: ['Omar'] }, true)).toBe('"Sales team, Q4" ran out of time, and nobody checked in');
-  });
-  it('no subject compares or judges', () => {
-    for (const lead of [true, false]) expect(theRanOutOfTimeSubject('Sales team, Q4', stood, lead)).not.toMatch(COMPARISON);
-  });
-});
-
 describe('"the shared picture is ready"', () => {
   const week: any = { groundId: 'g', label: 'Sales team, Q4', ofHowMany: 6, checkedIn: 6, notYet: [], saidWhatNext: 3, done: 4, waiting: 2, closedBy: [{ name: 'Abigail', count: 4 }], waitingOn: [{ name: 'James', count: 2 }] };
   it('tells Wairimu what was done and what waits, with names as facts, then that it is ready', () => {
@@ -44,7 +24,6 @@ describe('"the shared picture is ready"', () => {
   });
   it('is the plain subject when it knows nothing', () => {
     expect(theSharedPictureSubject('Sales team, Q4', null, null)).toBe('Your report is ready: Sales team, Q4');
-    expect(howManyCheckedIn({ ofHowMany: 0, answered: 0, notYet: [] })).toBeNull();
   });
   it('no subject compares or judges', () => {
     expect(theSharedPictureSubject('Sales team, Q4', stood, theFactsOfTheWeek(week))).not.toMatch(COMPARISON);

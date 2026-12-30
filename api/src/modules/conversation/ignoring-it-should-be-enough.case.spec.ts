@@ -72,7 +72,9 @@ describe('the mail actually carries it', () => {
   const email = stripped('../email/email.service.ts');
 
   it('on the invitation, which is where the promise is made', () => {
-    expect(email).toMatch(/sendParticipantInvite[\s\S]{0,600}theWayToStopBeingChased/);
+    /* Read inside the invitation's own method, however long its words are, and never in the next one's. */
+    const invitation = /async sendParticipantInvite\([\s\S]*?\n  \}\n/.exec(email)?.[0] ?? '';
+    expect(invitation).toContain('stopLink(await this.theWayToStopBeingChased(context?.participantId))');
   });
 
   it('and on the reminder, which is the thing being stopped', () => {

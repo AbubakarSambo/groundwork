@@ -1,7 +1,7 @@
 /* Changed 22 November 2026 (release test): "handoffs" in what a lead reads is work jargon, so the mails say "people are still waiting on two things" and the like; the expectations below follow the new words. */
 /* Changed 30 December 2026 (every email looks right): the letter is an email made of the shared parts, so its words are read off the email itself. */
 import { theLinesOf, theWordsOf } from './a-mail-as-it-is-read-for-specs';
-import { theWeekOf, theLeadsLetter, theSubjectFor, theCountsOf } from './the-leads-weekly-letter';
+import { theWeekOf, theLeadsLetter, theCountsOf } from './the-leads-weekly-letter';
 import { whatTheyTriedInFull } from '../grounds/a-wait-is-the-speakers-account';
 
 /**
@@ -111,11 +111,15 @@ describe('item 19: the letter says one decision once', () => {
 });
 
 describe('item 20: a subject or line never mixes words and digits for its counts', () => {
-  it('16 October: "Ten things ...; 14 handoffs" is "10 things ...; 14 handoffs"; 23 October\'s "Five ...; 25" is "5 ...; 25"', () => {
+  /* Changed 30 December 2026 (every email looks right): the subject is the week in figures, so every count in it is a digit, large or small, and
+     the settled things are counted only when nothing waits. theCountsOf still says the counts of a sentence in one form. */
+  it('16 October: 10 done and 14 waiting, 23 October: 5 and 25, are all in digits', () => {
     const base = { groundId: G.id, label: G.label, ofHowMany: 4, checkedIn: 4, notYet: [], saidWhatNext: 4, releaseOne: true };
-    expect(theSubjectFor([{ ...base, done: 10, waiting: 14 }])).toBe('10 things people said they would do were done; people are still waiting on 14 things');
-    expect(theSubjectFor([{ ...base, done: 5, waiting: 25 }])).toBe('5 things people said they would do were done; people are still waiting on 25 things');
-    expect(theSubjectFor([{ ...base, done: 4, waiting: 10 }])).toBe('Four things people said they would do were done; people are still waiting on ten things');
+    const subject = (done: number, waiting: number) => theLeadsLetter([{ ...base, done, waiting }])!.mail('https://x.test').subject;
+    expect(subject(10, 14)).toBe('Your team’s week: 4 of 4 checked in, 14 things still waiting');
+    expect(subject(5, 25)).toBe('Your team’s week: 4 of 4 checked in, 25 things still waiting');
+    expect(subject(4, 1)).toBe('Your team’s week: 4 of 4 checked in, 1 thing still waiting');
+    expect(subject(10, 0)).toBe('Your team’s week: 4 of 4 checked in, 10 things done');
     expect(theCountsOf(9, 12)(9)).toBe('9');
   });
 });
@@ -130,8 +134,8 @@ describe('with Release 1\'s switch off for the organisation, the letter reads as
     /* Changed 3 November (Hafsah, F2: silence is never a finding): "Not backed: no attempt to unblock mentioned" is gone everywhere, switch on or off. */
     expect(theWordsOf(letter.mail('https://x.test'))).not.toMatch(/Not backed|could have messaged/);
   });
-  it('a subject says each count as before: "Ten things ...; 14 handoffs"', () => {
+  it('a subject says each count the same way with the switch off', () => {
     const base = { groundId: G.id, label: G.label, ofHowMany: 4, checkedIn: 4, notYet: [], saidWhatNext: 4 };
-    expect(theSubjectFor([{ ...base, done: 10, waiting: 14 }])).toBe('Ten things people said they would do were done; people are still waiting on 14 things');
+    expect(theLeadsLetter([{ ...base, done: 10, waiting: 14 }])!.mail('https://x.test').subject).toBe('Your team’s week: 4 of 4 checked in, 14 things still waiting');
   });
 });

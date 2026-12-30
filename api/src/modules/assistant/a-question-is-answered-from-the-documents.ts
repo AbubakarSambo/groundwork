@@ -75,7 +75,7 @@ import { theReaderOf, mayReadAs } from '../memory/who-reads-memory';
 import { theAnswersBeingReadForTheModel, theReadsUnderWayOn } from '../conversation/the-read-is-owed';
 import { whatCoversThem, whereTheTrialStands, WHAT_COVER_READS } from '../../common/subscription';
 import { theCollectionsBoardFor } from '../board/the-collections-board.service';
-import { theGraceInForce, theGraceSetting, theNoteAboutPaying, filledIn } from '../billing/the-trial-grace';
+import { theGraceInForce, theGraceSetting, theGraceWordsInAsk, theNoteAboutPaying, filledIn } from '../billing/the-trial-grace';
 import { PLAN_LABELS, FREE_TRIAL_KEY } from '../billing/pricing.service';
 import { ReviewsService } from '../suites/the-reviews.service';
 import { RoleMapService } from '../suites/the-role-map.service';
@@ -1443,7 +1443,7 @@ export async function thePlanAndPricesTheyMayRead(prisma: any, input: { organiza
     /* What happens when the free time ends and nobody pays (D-18-R25-02: "the record does not say"), in the setting's own words and with the
        pause day from the one owner of where a trial stands (whereTheTrialStands). The day is an admin's, as the free month's end is. */
     if (covers.covers !== 'paid' && grace) {
-      const w = (await theGraceSetting(prisma)).words;
+      const w = theGraceWordsInAsk((await theGraceSetting(prisma)).words);
       const stands = whereTheTrialStands(org as any, grace, now);
       const pausesAt = stands.stands === 'in its trial' && covers.until ? whereTheTrialStands(org as any, grace, new Date(covers.until.getTime() + 1)).pausesAt : stands.pausesAt;
       const note = isAdmin ? (stands.stands === 'in its trial' && pausesAt

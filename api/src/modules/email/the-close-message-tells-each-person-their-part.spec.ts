@@ -47,7 +47,7 @@ function theCheckIn() {
 const CLOSED = { groundId: 'g-monday', sessionNumber: 1, participantCount: 3, waitedOn: 3, accountsGiven: 2 } as any;
 
 describe('the close message is written for each person from their own part', () => {
-  it('Zawadi is told she missed it, that check-in 2 is open and she can still send her update; Faith that her answer is in and when the next opens', async () => {
+  it('Zawadi is told she missed it, that check-in 2 is open and her update still counts; Faith that her answer is in and when the next opens', async () => {
     const { svc, email } = theCheckIn();
     await svc.onRoundCompleted(CLOSED);
     const to = (who: string) => (email.sendRoundDigest.mock.calls as any[]).find((c) => c[0] === who)?.[1];
@@ -57,7 +57,7 @@ describe('the close message is written for each person from their own part', () 
     expect(theLinesOf(to('zawadi@tumaini.test'))).toEqual([
       'Monday check-in has closed',
       '2 of 3 checked in',
-      'You missed this one. Check-in 2 is open now, so you can still send your update.',
+      'You missed this one. Check-in 2 is open now, so you can still send your update, and it will count.',
       'See the board (https://app.myground.work/grounds/g-monday)',
     ]);
     expect(theWordsOf(to('faith@tumaini.test'))).toContain(`Your answer is in. The next one opens on ${SAID}.`);

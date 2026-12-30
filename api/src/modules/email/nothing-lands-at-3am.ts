@@ -180,7 +180,7 @@ export function theDigestByEmail(f: DigestFacts): AWrittenEmail {
   const next = y?.next;
   const theirs = !y ? null
     : y.answered ? `Your answer is in.${next?.openNow ? ` Check-in ${next.number} is open now.` : next?.when ? ` The next one opens ${next.when}.` : ''}`
-      : next?.openNow ? `You missed this one. Check-in ${next.number} is open now, so you can still send your update.`
+      : next?.openNow ? `You missed this one. Check-in ${next.number} is open now, so you can still send your update, and it will count.`
         : `You missed this one. You can still send me your update, and it will count.${next?.when ? ` The next one opens ${next.when}.` : ''}`;
   const findings = f.foundParts?.findings ?? [];
   const risks = f.foundParts?.risks ?? [];
