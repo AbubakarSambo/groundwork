@@ -61,7 +61,7 @@ export function shouldSayWhatGroundworkIs(sender: string | undefined): boolean {
   /* A bill, a plan, a free month and its four weeks are not about anybody's answers (2 November 2026: every mail about paying, by its kind). */
   if (whatThisMailIs(sender) === 'about paying') return false;
   /* Mail to our own roster about the running of the product is never about a check-in's answers. */
-  if (whatThisMailIs(sender) === 'operational') return false;
+  if (whatThisMailIs(sender) === 'operational' || whatThisMailIs(sender) === 'for our own team, until they stop it') return false;
   /* A door does not need explaining, and a person opening one is not writing anything down. */
   return whatThisMailIs(sender) !== 'the way back in';
 }

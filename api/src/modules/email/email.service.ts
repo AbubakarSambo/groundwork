@@ -30,7 +30,7 @@ import { theCheckInForAnEmail } from './the-check-in-for-an-email';
 import { STOP_LINE } from '../conversation/ignoring-it-should-be-enough';
 import { inTheirTurn, justAfterTheSummary, THE_DAYS_DIGESTS, THE_DAYS_EMAILS, THEY_HAD_ONE_TODAY, WhatBecomesOfIt, whatBecomesOfIt } from '../engagement/one-routine-message-a-day';
 import { aPersonWhoWasRemoved } from '../participants/held-for-a-seat';
-import { NOT_SENT_WHILE_AWAY, aPauseStops, whatThisMailIs, whetherToSend } from './nothing-goes-out-that-was-turned-off';
+import { NOT_SENT_WHILE_AWAY, aPauseStops, theStopLinkStops, whatThisMailIs, whetherToSend } from './nothing-goes-out-that-was-turned-off';
 import { GROUNDWORK_IS_PAUSED_THERE, thisOrganisationIsPaused } from '../billing/the-trial-grace';
 import { whoIsAwayOn } from '../suites/who-is-away';
 import { inQuietHours, nextAllowedMoment } from './nothing-lands-at-3am';
@@ -81,6 +81,8 @@ const SIGNS_IN_THE_ORDINARY_WAY: ReadonlySet<string> = new Set([
 ]);
 /** What the stop link says on a reminder to check in. */
 const STOPS_THE_REMINDERS: ReadonlySet<string> = new Set(['sendSessionReady', 'sendTheLeadsNudge', 'sendAbsenceReminder', 'sendMissedCheckIns']);
+/** Groundwork's own inbox (a-message-sent-to-us.ts), where a reply to one of its own emails goes: the sending address, noreply@, is read by nobody. */
+const OUR_INBOX = 'hello@myground.work';
 /** Pages that let their reader in themselves, or need nobody signed in. */
 const HAS_ITS_OWN_WAY_IN = /^\/(?:invite|verify-email|set-password|reset-password|join|j|unsubscribe|stop-reminders|sign-?in|login)(?:[/?#]|$)/;
 
@@ -223,7 +225,7 @@ export class EmailService implements OnModuleInit {
 
     const address = to.trim().toLowerCase();
     /* NOBODY WHO WAS REMOVED IS WRITTEN TO (run 7): what a sender "decided to send" or what was "asked for" about work they have left. One owner, asked here for every mail. */
-    if (await aPersonWhoWasRemoved(this.prisma as any, address)) return 'they were removed from the check-in, and nothing more is sent to them';
+    if (kind !== 'for our own team, until they stop it' && await aPersonWhoWasRemoved(this.prisma as any, address)) return 'they were removed from the check-in, and nothing more is sent to them';
     /*
      * WE STOP WRITING TO A DEAD ADDRESS. A hard bounce was recorded and mirrored, and then the daily
      * sweeps kept mailing it, damaging the sending domain for every tenant. The latest delivery to
@@ -819,7 +821,7 @@ export class EmailService implements OnModuleInit {
      */
     /* THE STOP LINK IS ONLY ON MAIL THE STOP ACTUALLY STOPS (8 October). An unsubscribed person is still sent what they asked for (a report they took part in, a review
        appeal, an invitation) and what is about running the product, so "stop them here" under those promised something that was not true. It is on what we decide to send. */
-    const wayOut = sender && whatThisMailIs(sender) === 'we decided to send it' ? await this.theWayToStopHearingFromUs(options.to) : null;
+    const wayOut = sender && theStopLinkStops(whatThisMailIs(sender)) ? await this.theWayToStopHearingFromUs(options.to) : null;
     /* THE PAGE IS PUT ROUND IT ONCE AND LAST (the-email-parts.ts): whose email it is on top, who sent it and the way to stop it at the bottom. */
     const left = whatWasLeft(options.html);
     /* One way to stop is enough: a sender's own (this check-in's reminders) is the one its reader means. */
@@ -1022,6 +1024,7 @@ export class EmailService implements OnModuleInit {
       html: headline(`${free} for you`) + aCode(code, 'Your access code') + section('How to use it')
         + numbered(['Go to app.myground.work and sign up.', 'Set up a check-in.', 'Enter the code when we ask for it.'])
         + say('Any questions? Just reply.'),
+      replyTo: OUR_INBOX,
     }, undefined, 'sendContributorCode');
   }
 
@@ -1315,6 +1318,7 @@ export class EmailService implements OnModuleInit {
       html: headline('Your API access has stopped') + say('Calls made with your keys are refused from now on.') + (note?.trim() ? quoted(note.trim(), 'The reason') : '')
         + say('Nothing you built is deleted, and your records and reports are not affected. Think this is wrong? Reply to this email.')
         + button(link, 'Open Connect'),
+      replyTo: OUR_INBOX,
     }, undefined, 'sendApiAccessWithdrawn');
   }
 
@@ -1486,7 +1490,8 @@ export class EmailService implements OnModuleInit {
           /* The person who asked reads every answer, and the report built from them goes to everybody who gave one. */
           `${lead} reads the answers. They go into one report, and everybody who answers gets it.`,
         )
-        + button(url, 'Answer') + orReply(await this.theWhatsAppLine(email, context)),
+        + button(url, 'Answer') + orReply(await this.theWhatsAppLine(email, context))
+        + stopLink(await this.theWayToStopBeingChased(context?.participantId)),
     }, context ?? { kind: 'PARTICIPANT_INVITE' }, 'sendTeamUpdateAsk');
     return { devUrl };
   }

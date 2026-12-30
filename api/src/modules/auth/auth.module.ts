@@ -20,7 +20,7 @@ import { BillingModule } from '../billing/billing.module';
       useFactory: (config: ConfigService): JwtModuleOptions => ({
         secret: theJwtSecret(config),
         signOptions: {
-          expiresIn: (config.get<string>('jwt.expiresIn') || '7d') as any,
+          expiresIn: config.get<string>('jwt.expiresIn') as any,
         },
       }),
     }),

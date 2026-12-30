@@ -47,12 +47,19 @@ export type WhatKindOfMail =
    * digest did not ask to stop hearing that a customer is waiting on them (fix plan D13, NL-032).
    */
   | 'operational'
+  /** The daily usage summary to our own roster: operational in every way but one, that its reader may stop it (Hafsah, 30 December 2026). */
+  | 'for our own team, until they stop it'
   /**
    * Money, the plan, and what becomes of the record when a plan ends: what the organisation needs in order to pay and keep its
    * work. Treated as `asked for` by every rule here, and the one kind of mail about the work that a pause never stops (Hafsah,
    * 2 November 2026: while Groundwork is paused "people can still sign in, see their data and pay").
    */
   | 'about paying';
+
+/** The kinds that carry the stop link, which are the ones it stops. */
+export function theStopLinkStops(kind: WhatKindOfMail): boolean {
+  return kind === 'we decided to send it' || kind === 'for our own team, until they stop it';
+}
 
 /** The kinds a pause leaves alone: getting in, the running of the product, and paying. Everything else waits until they pay. */
 export function aPauseStops(kind: WhatKindOfMail): boolean {
@@ -115,6 +122,11 @@ export function whetherToSend(kind: WhatKindOfMail, they: WhatTheyWant | null, s
   if (!they) return { send: true };
 
   if (kind === 'the way back in' || kind === 'operational') return { send: true };
+
+  /* Only the link in it stops it: turning check-in reminders off says nothing about our own daily numbers. */
+  if (kind === 'for our own team, until they stop it') {
+    return they.unsubscribedAt ? { send: false, because: 'they used the stop link, which stops the daily usage summary too' } : { send: true };
+  }
 
   if (they.stillHere === false) {
     return { send: false, because: 'they have left, or their sign-in was deactivated' };
@@ -195,7 +207,7 @@ export const WHAT_EACH_MAIL_IS: Record<string, WhatKindOfMail> = {
   /* Groundwork's own morning list of what did not go out yesterday, to the one platform address set for it (engagement/the-daily-delivery-alert.ts). */
   sendTheDailyDeliveryAlert: 'operational',
   /* Groundwork's own daily usage summary, to the back-office team (back-office/the-daily-usage-summary.ts). */
-  sendTheDailyUsageSummary: 'operational',
+  sendTheDailyUsageSummary: 'for our own team, until they stop it',
 
   /* They took part; this is the outcome. */
   sendReportReady: 'asked for',

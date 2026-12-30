@@ -48,4 +48,27 @@ describe('the stop link', () => {
     expect(d.sent).toHaveLength(2);
     for (const s of d.sent) expect({ subject: s.subject, stop: STOP.test(s.html) }).toEqual({ subject: s.subject, stop: true });
   });
+
+  /* Hafsah, 30 December 2026: "add stop" to emails 16 and 108. */
+  it('is under a question from somebody\'s lead, and stops the reminders about that check-in', async () => {
+    const d = door();
+    d.email.prisma.groundParticipant.findUnique = jest.fn(async () => ({ stopRemindersToken: 'stop-1' }));
+    await d.email.sendTeamUpdateAsk('rita@x.test', 'Stella', 'Has Naivas Sarit paid yet?', 'https://app.test/invite/1', null, false, { kind: 'PARTICIPANT_INVITE', participantId: 'p1' });
+    expect(d.sent[0].html).toMatch(/href="https:\/\/app\.test\/stop-reminders\/stop-1"[^>]*>Stop the reminders</);
+  });
+
+  it('is under our own daily usage summary, and stops it: only that link does, not reminders turned off or being taken off a check-in', async () => {
+    const mail = { subject: '45 signed up', html: say('45 signed up.'), text: '45 signed up.' };
+    const d = door();
+    d.email.prisma.user.findUnique = jest.fn(async () => ({ emailNotifications: false, isActive: true, deletedAt: null }));
+    d.email.prisma.groundParticipant.findMany = jest.fn(async () => [{ status: 'REMOVED' }]);
+    await d.email.sendTheDailyUsageSummary('team@x.test', mail);
+    expect(d.sent).toHaveLength(1);
+    expect(d.sent[0].html).toMatch(/href="https:\/\/app\.test\/unsubscribe\/t"[^>]*>Stop these emails</);
+    expect(d.sent[0].text).toMatch(/Stop these emails/);
+
+    d.email.prisma.emailAddressPreference.findUnique = jest.fn(async () => ({ unsubscribedAt: new Date() }));
+    await d.email.sendTheDailyUsageSummary('team@x.test', mail);
+    expect(d.sent).toHaveLength(1);
+  });
 });

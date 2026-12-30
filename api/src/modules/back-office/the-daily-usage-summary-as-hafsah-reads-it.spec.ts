@@ -221,8 +221,8 @@ describe('the email, as Hafsah reads it', () => {
     }
   });
 
-  it('is Groundwork’s own operational mail, so no preference or quiet hour holds it back', () => {
-    expect(whatThisMailIs(DAILY_USAGE_SENDER)).toBe('operational');
+  it('is Groundwork’s own mail to its team, so no preference or quiet hour holds it back, and only its own stop link stops it (30 December 2026)', () => {
+    expect(whatThisMailIs(DAILY_USAGE_SENDER)).toBe('for our own team, until they stop it');
   });
 });
 

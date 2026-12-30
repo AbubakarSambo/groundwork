@@ -1179,7 +1179,7 @@ export class AuthService {
     const user = await this.prisma.$transaction(async (tx) => {
       /*
        * THE OTHER SESSIONS END HERE. Whoever prompted this reset is holding a token that stays valid
-       * for its full seven days unless something invalidates it; the epoch does (A10 / B16). The
+       * for its full thirty days unless something invalidates it; the epoch does (A10 / B16). The
        * session minted below is from the UPDATED row, so it carries the new epoch and is the one
        * that survives.
        */
