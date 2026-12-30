@@ -195,7 +195,6 @@ export const WHAT_EACH_MAIL_IS: Record<string, WhatKindOfMail> = {
      without it there is no link to answer on. See one-line-one-link-one-report. */
   sendTeamUpdateAsk: 'the way back in',
   sendLeadInvite: 'the way back in',
-  sendContributorCode: 'the way back in',
   /* A one-time code for an operation that cannot be undone. Nothing may stop it, and saying so
      here is the difference between a decision and a cast past the type. */
   sendAdminOtp: 'the way back in',
@@ -293,8 +292,6 @@ export const WHAT_EACH_MAIL_IS: Record<string, WhatKindOfMail> = {
   sendTimeRunningOut: 'we decided to send it',
   sendReopenedNotification: 'we decided to send it',
   sendParticipantBlockedNudge: 'we decided to send it',
-  /* About a code whose time is running out: billing, so the opt-out never stops it (decision 109 item 5). */
-  sendCodeExpiryReminder: 'about paying',
   /* The free month ending (15 October): billing, so the opt-out never stops it (decision 109 item 5), but it is still the admin's one
      routine message that day, and the sweep sends it only in the organisation's working day. */
   sendFreeMonthEndsSoon: 'about paying',

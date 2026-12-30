@@ -1016,18 +1016,6 @@ export class EmailService implements OnModuleInit {
     return { devUrl };
   }
 
-  async sendContributorCode(to: string, code: string, sessionsGranted: number): Promise<void> {
-    const free = `${sessionsGranted} free check-in${sessionsGranted !== 1 ? 's' : ''}`;
-    await this.sendEmail({
-      to,
-      subject: `Your access code: ${free}`,
-      html: headline(`${free} for you`) + aCode(code, 'Your access code') + section('How to use it')
-        + numbered(['Go to app.myground.work and sign up.', 'Set up a check-in.', 'Enter the code when we ask for it.'])
-        + say('Any questions? Just reply.'),
-      replyTo: OUR_INBOX,
-    }, undefined, 'sendContributorCode');
-  }
-
   // --- Team invites ---
 
 
@@ -2218,28 +2206,6 @@ export class EmailService implements OnModuleInit {
    */
   private endStateLabel(value: string, scenario?: string | null, who?: TheEndingIsAbout | null): string | null {
     return theEndingSaid(scenario ?? null, value, who);
-  }
-
-  async sendCodeExpiryReminder(
-    email: string,
-    _firstName: string,
-    code: string,
-    daysRemaining: number,
-    groundsCreated: number,
-  ): Promise<void> {
-    const anotherOne = groundsCreated === 1 && daysRemaining === 14;
-    const days = `${daysRemaining} day${daysRemaining !== 1 ? 's' : ''}`;
-    await this.sendEmail({
-      to: email,
-      subject: `Your access code ends in ${days}`,
-      html: anotherOne
-        ? headline('You can still use your code') + aCode(code, `Ends in ${days}. Used once`)
-          + say('There’s time to make another check-in with it. Each one is a record that belongs to the people in it.')
-          + button(this.buildNewCheckInUrl(), 'Make another check-in')
-        : headline(`Your access code ends in ${days}`) + aCode(code, groundsCreated ? `Used for ${groundsCreated} check-in${groundsCreated !== 1 ? 's' : ''} so far` : 'Not used yet')
-          + say(`After that nobody can use it.${daysRemaining <= 3 ? ' Use it before then.' : ''} Check-ins already made with it are not affected.`)
-          + button(`${this.frontendUrl}/billing`, 'See your codes'),
-    }, undefined, 'sendCodeExpiryReminder');
   }
 
   /** Care fee confirmation. Sent when an org activates a Groundwork subscription. */

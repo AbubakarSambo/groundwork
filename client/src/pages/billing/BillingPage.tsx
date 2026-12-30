@@ -125,9 +125,6 @@ export function BillingPage() {
   const [genNote, setGenNote] = useState('')
   const [newCode, setNewCode] = useState<string | null>(null)
   const [copied, setCopied] = useState<string | null>(null)
-  const [sendEmail, setSendEmail] = useState('')
-  const [sendSessions, setSendSessions] = useState(5)
-  const [sentTo, setSentTo] = useState<string | null>(null)
 
   const { data: grounds = [], isLoading: groundsLoading } = useQuery({ queryKey: ['grounds'], queryFn: groundsApi.list, enabled: isAdmin })
   const { data: codes = [], isLoading: codesLoading } = useQuery({ queryKey: ['contributor-codes'], queryFn: billingApi.getContributorCodes, enabled: isAdmin })
@@ -158,11 +155,6 @@ export function BillingPage() {
     mutationFn: () => billingApi.generateContributorCode(genSessions, genNote.trim() || undefined),
     onSuccess: r => { setNewCode(r.code); qc.invalidateQueries({ queryKey: ['contributor-codes'] }); setGenNote('') },
     onError: () => toast.error('Could not generate code. Try again.'),
-  })
-  const sendCode = useMutation({
-    mutationFn: () => billingApi.sendContributorCodeToEmail(sendEmail.trim(), sendSessions),
-    onSuccess: r => { setSentTo(r.email); setSendEmail(''); qc.invalidateQueries({ queryKey: ['contributor-codes'] }) },
-    onError: () => toast.error('The code did not send. Check the address and try again.'),
   })
   const createSubscriptionMut = useMutation({
     mutationFn: (plan: SubscriptionPlan) => billingApi.createSubscription(plan),
@@ -642,7 +634,7 @@ export function BillingPage() {
 
       {/*
        * SHOWN ONLY TO SOMEONE WHO CAN MAKE OR SEE A CODE (group 1 review): generating a code is a
-       * platform admin's own action ("Send access code by email" and "Generate a code" below are
+       * platform admin's own action ("Generate a code" below is
        * already `user?.isPlatformAdmin` only) - so this section was a dead end for an ordinary
        * admin, with nothing to see and no way to make one. Shown to a platform admin as before, or
        * to any admin whose organisation already has a code to see.
@@ -664,25 +656,6 @@ export function BillingPage() {
                   ))}
                 </FieldRows>
               )}
-            </Stack>
-          </Panel>
-        </Section>
-      )}
-
-      {user?.isPlatformAdmin && (
-        <Section heading="Send access code by email">
-          <Panel>
-            <Stack gap={12}>
-              <div>
-                <FieldLabel htmlFor="billing-send-email">Recipient email</FieldLabel>
-                <TextField id="billing-send-email" type="email" value={sendEmail} onChange={e => { setSendEmail(e.target.value); setSentTo(null) }} placeholder="name@example.com" />
-              </div>
-              <div>
-                <FieldLabel htmlFor="billing-send-sessions">Check-ins to grant</FieldLabel>
-                <TextField id="billing-send-sessions" type="number" min={1} max={20} value={sendSessions} onChange={e => setSendSessions(Math.min(20, Math.max(1, Number(e.target.value))))} />
-              </div>
-              <Button kind="secondary" onClick={() => sendCode.mutate()} disabled={sendCode.isPending || !sendEmail.trim()}>{sendCode.isPending ? 'Sending…' : 'Send code'}</Button>
-              {sentTo && <Note>Code sent to {sentTo}</Note>}
             </Stack>
           </Panel>
         </Section>

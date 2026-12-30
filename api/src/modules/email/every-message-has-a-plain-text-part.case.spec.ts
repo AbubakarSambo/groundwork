@@ -32,7 +32,7 @@ describe('the text part', () => {
 describe('the way out', () => {
   it('is added for every mail we decided to send, as a footer and as the headers a mail client reads', () => {
     /* Changed 8 October: the footer was on everything except the way back in, so mail an unsubscribed person still gets carried a "stop them here" that stopped nothing. It is on what we decide to send (the-stop-link-is-only-where-it-stops.spec.ts). */
-    expect(send).toMatch(/whatThisMailIs\(sender\) === 'we decided to send it' \? await this\.theWayToStopHearingFromUs\(options\.to\) : null/);
+    expect(send).toMatch(/theStopLinkStops\(whatThisMailIs\(sender\)\) \? await this\.theWayToStopHearingFromUs\(options\.to\) : null/);
     expect(send).toContain("'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click'");
     /* Changed 30 December 2026 (every email looks right): the foot is one part (theFoot), put on at the door, in the page and in the text part. */
     expect(send).toContain("wayOut ? [{ url: wayOut, words: STOPS_THE_REMINDERS.has(sender ?? '') ? 'Stop the reminders' : 'Stop these emails' }] : []");

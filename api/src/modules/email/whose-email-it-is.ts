@@ -19,7 +19,6 @@ export const FROM_GROUNDWORK: ReadonlySet<string> = new Set([
   'sendFreeMonthEndsSoon', 'sendGroundworkPausesSoon', 'sendPaymentRequestEmail', 'sendParticipantBlockedNudge', 'sendPaymentFailed',
   'sendSubscriptionPaymentFailed', 'sendBillingChangeNotification', 'sendRecordPortabilityNotice', 'sendSubscriptionConfirmed',
   'sendSubscriptionCancelled', 'sendSubscriptionRenewal', 'sendApproachingSessionLimit', 'sendMemberCapWarning', 'sendCareFeeConfirmation',
-  'sendContributorCode', 'sendCodeExpiryReminder',
   'sendApiAccessApproved', 'sendApiAccessDeclined', 'sendApiAccessWithdrawn', 'sendWebhookEndpointDying',
   'sendTeamAlert', 'sendTheDailyDeliveryAlert', 'sendTheDailyUsageSummary',
 ]);

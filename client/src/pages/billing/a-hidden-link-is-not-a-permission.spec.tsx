@@ -26,7 +26,7 @@ import { groundsApi } from '@/api/grounds'
 vi.mock('@/api/billing', () => ({
   billingApi: {
     status: vi.fn(), getContributorCodes: vi.fn(), generateContributorCode: vi.fn(),
-    sendContributorCodeToEmail: vi.fn(), createSubscription: vi.fn(),
+    createSubscription: vi.fn(),
     cancelSubscription: vi.fn(), pauseSubscription: vi.fn(), resumeSubscription: vi.fn(),
     getPricing: vi.fn(),
     /* WhatsApp billing (decision 78): the minimal, off-by-default shape, so this page's own

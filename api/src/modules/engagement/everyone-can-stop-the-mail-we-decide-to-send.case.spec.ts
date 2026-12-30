@@ -172,7 +172,7 @@ describe('what the stop covers, said exactly (review of the opt-out)', () => {
     const w = world();
     const t = w.tokenIn(await w.mail('lena@x.test', 'sendNudge'));
     await w.controller.stop(t);
-    for (const s of ['sendApprovalsSummary', 'sendMeThat', 'sendCodeExpiryReminder', 'sendWebhookEndpointDying', 'sendReportReady', 'sendSubscriptionRenewal']) {
+    for (const s of ['sendApprovalsSummary', 'sendMeThat', 'sendWebhookEndpointDying', 'sendReportReady', 'sendSubscriptionRenewal']) {
       expect({ s, went: (await w.mail('lena@x.test', s)) !== undefined }).toEqual({ s, went: true });
     }
   });

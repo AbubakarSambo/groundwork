@@ -163,7 +163,7 @@ describe('what counts as routine', () => {
     for (const s of ['sendSessionReady', 'sendTimeRunningOut', 'sendStalledNotification', 'sendReopenedNotification', 'sendApprovalsSummary', 'sendWebhookEndpointDying']) expect(ROUTINE_EMAILS.has(s)).toBe(false);
     for (const s of ['sendNudge', 'sendAbsenceReminder', 'sendRoundDigest', 'sendFeedbackRequest']) expect(ROUTINE_EMAILS.has(s)).toBe(true);
     /* Not routine, and never held for the day's one: what was asked for by a press or a request, what is billing, a participant being blocked, and the lead's Friday letter (it outranks the morning's WhatsApp summary). */
-    for (const s of ['sendNudgeFromAPress', 'sendMeThat', 'sendCodeExpiryReminder', 'sendParticipantBlockedNudge', 'sendTheLeadsWeeklyLetter']) expect(ROUTINE_EMAILS.has(s)).toBe(false);
+    for (const s of ['sendNudgeFromAPress', 'sendMeThat', 'sendParticipantBlockedNudge', 'sendTheLeadsWeeklyLetter']) expect(ROUTINE_EMAILS.has(s)).toBe(false);
     expect(['overdue', 'due-tomorrow', 'lead-summary', 'carry-on', 'anchor-follow-up', 'opens-soon', 'closes-soon', 'closes-in-half-an-hour'].every(aRoutineWhatsApp)).toBe(true);
     expect(['checkin-open', 'request-waiting', 'not-now'].some(aRoutineWhatsApp)).toBe(false);
   });
@@ -189,11 +189,11 @@ describe('what a person asked for is never routine (review of the one-a-day rule
   });
 
   /* Changed 27 December 2026 (the burden test): an invitation about to lapse is the day's reminder about that check-in, so it and a nudge are one message. */
-  it('a code about to expire and somebody blocked still go', async () => {
+  it('somebody blocked still goes', async () => {
     const w = world();
     await w.emailed('vera@x.test', 'sendNudge');
-    for (const s of ['sendCodeExpiryReminder', 'sendParticipantBlockedNudge']) await w.emailed('vera@x.test', s);
-    expect(w.notifications.slice(1).map((n) => n.outcome)).toEqual(['sent', 'sent']);
+    await w.emailed('vera@x.test', 'sendParticipantBlockedNudge');
+    expect(w.notifications.slice(1).map((n) => n.outcome)).toEqual(['sent']);
   });
 });
 

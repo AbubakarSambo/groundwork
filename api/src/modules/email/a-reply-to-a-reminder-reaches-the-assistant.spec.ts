@@ -57,10 +57,8 @@ describe('who a reply goes to', () => {
     await go(e, { kind: 'REMINDER', participantId: 'part-1' }, 'sendNudge');
     expect(String(replyToOf())).not.toMatch(/^hello@/);
   });
-  it('except for the two emails of Groundwork\'s own that say "reply": an access code, and API access that has stopped', async () => {
+  it('except for the one email of Groundwork\'s own that says "reply": API access that has stopped', async () => {
     const e = aMailService();
-    await e.sendContributorCode('amina@example.com', 'GW-1', 3);
-    expect(replyToOf()).toBe('hello@myground.work');
     await e.sendApiAccessWithdrawn('amina@example.com', 'Amina', '', 'https://app.test/connect');
     expect(replyToOf()).toBe('hello@myground.work');
   });
