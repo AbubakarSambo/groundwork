@@ -1,3 +1,4 @@
+import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
 import { sendTheMissedCheckInsToThePeople, theMissedNoticeToFold, rememberTheMissedNoticeTold, theMissedNoticeOnWhatsApp } from './missed-check-ins-told-first';
 import { readFileSync } from 'fs';
 import { join } from 'path';
@@ -98,11 +99,14 @@ describe('missed check-ins, told to the person first (decision 136)', () => {
     await sendTheMissedCheckInsToThePeople({ prisma, email, frontendUrl: 'https://app.test' }, NOW);
     await sendTheMissedCheckInsToThePeople({ prisma, email, frontendUrl: 'https://app.test' }, NOW);
     expect(email.sendMissedCheckIns).toHaveBeenCalledTimes(1);
-    const [to, subject, lines, label, link] = email.sendMissedCheckIns.mock.calls[0];
-    console.log(`BRIAN'S EMAIL:\nSubject: ${subject}\n${lines.join('\n')}\n[${label}] ${link}`);
+    const [to, mail, groundId] = email.sendMissedCheckIns.mock.calls[0];
+    const { subject, lines, words, links } = anEmailAsRead(mail);
+    console.log(`BRIAN'S EMAIL:\nSubject: ${subject}\n${words}`);
     expect(to).toBe('brian@x.test');
-    expect(subject).toBe("You've missed your last two check-ins on \"Sales weekly\"");
-    expect(lines[2]).toBe('If something is in the way, you can tell Amani why on your Today page.');
+    expect(subject).toBe('You missed your last 2 check-ins');
+    expect(groundId).toBe('g1');
+    expect(lines[1]).toBe('If you miss the next one, I’ll tell Amani. Is something in the way? Tell Amani why on your Today page.');
+    expect(links).toEqual([{ words: 'Check in now', url: 'https://app.test/checkin/p-brian-c4' }]);
   });
 
   /*

@@ -285,7 +285,7 @@ import { theNewYearMessageWaitingFor } from '../engagement/the-new-year';
 import { ModuleRef } from '@nestjs/core';
 import { PEOPLE_BY_ASKING_KIND, PEOPLE_BY_ASKING_PROMPT, PEOPLE_BY_ASKING_SCHEMA, INVITING_TO_CHECK_INS, WHO_SHOULD_I_INVITE, nobodyIsNamedIn, theyAreInvitedToCheckIns, theChangeChecked, thePeopleChangeDone, thePeopleChangeSaidBack, theTurnForThePeopleChange, linesToInvite, type APersonOnTheList, type APeopleChange, type PeopleByAskingKey } from './the-people-page-by-asking';
 import { whatAPersonMayReadOf } from '../../common/what-a-person-may-read-of-an-error';
-import { aTargetSaid, aDateSaid, theDayMoved, theTimeMoved, theChangesSoFar, theQuestionsLeftOut, CHECK_IN_SETUP_KIND, keepWhatTheSetUpSuggested, whatTheSetUpMayNotOffer, theChasingSaid, type TheChasing, setUpsHere, waitingHere, stampedHere, CHECK_IN_SETUP_PROMPT, CHECK_IN_SETUP_PROMPT_KEY, CHECK_IN_SETUP_SCHEMA, NOTHING_YET, SETUP_STOPPED, readyToSayBack, saidBack, theReadyPart, stillToAskAbout, itIsHersAlone, theSetUpSetAsideIn, theSetUpWaitingOn, aSayBackWaitingFor, whatWaitsForTheirAnswer, notASayBack, THE_APPS_OWN_SETUP_KINDS, theBriefOf, theModelsTurn, theNameFor, theSituationFor, theTurnForTheModel, whatToSayWithNoModel, type AChange, type ALiveCheckIn, type ANewCheckIn, type APerson, type OnTheRosterForSetUp, type TheSetupSoFar, type WhatSheRuns, waitsWhileParked } from './a-check-in-set-up-by-talking';
+import { aTargetSaid, aDateSaid, theDayMoved, theCheckInAsksAtAnotherTime, theTimeMoved, theChangesSoFar, theQuestionsLeftOut, CHECK_IN_SETUP_KIND, keepWhatTheSetUpSuggested, whatTheSetUpMayNotOffer, theChasingSaid, type TheChasing, setUpsHere, waitingHere, stampedHere, CHECK_IN_SETUP_PROMPT, CHECK_IN_SETUP_PROMPT_KEY, CHECK_IN_SETUP_SCHEMA, NOTHING_YET, SETUP_STOPPED, readyToSayBack, saidBack, theReadyPart, stillToAskAbout, itIsHersAlone, theSetUpSetAsideIn, theSetUpWaitingOn, aSayBackWaitingFor, whatWaitsForTheirAnswer, notASayBack, THE_APPS_OWN_SETUP_KINDS, theBriefOf, theModelsTurn, theNameFor, theSituationFor, theTurnForTheModel, whatToSayWithNoModel, type AChange, type ALiveCheckIn, type ANewCheckIn, type APerson, type OnTheRosterForSetUp, type TheSetupSoFar, type WhatSheRuns, waitsWhileParked } from './a-check-in-set-up-by-talking';
 import { theQuietHoursNow } from '../../common/the-clock';
 import { whenTheTeamsNextCheckInOpens } from '../grounds/when-the-teams-next-check-in-opens';
 import { theInvitationsThatLapsed } from '../engagement/the-direct-morning';
@@ -5859,12 +5859,12 @@ export class AssistantService {
     const line = `${g.initiator?.firstName ? `Hi ${g.initiator.firstName}. ` : ''}${by?.firstName?.trim() || 'An admin'} changed when "${c.label}" asks. ${what}`;
     const phone = g.initiator?.phoneNumber ? g.initiator.phoneNumber : null;
     /* One subject for its email, whichever way it goes: by WhatsApp's email instead, it was the first sentence, "Hi Fatima" (the 21 December demo run, F1.5). */
-    const subject = `"${c.label}" now asks at another time`;
+    const mail = theCheckInAsksAtAnotherTime(c, by?.firstName?.trim() || 'An admin', `${(process.env.FRONTEND_URL || '').replace(/\/$/, '')}/grounds/${c.checkInId}`);
     if (phone && this.whatsapp) {
-      const went: any = await this.whatsapp.sendFor(organizationId, phone, line, { kind: 'carried', subject } as any).catch(() => null);
+      const went: any = await this.whatsapp.sendFor(organizationId, phone, line, { kind: 'carried', subject: mail.subject, mail } as any).catch(() => null);
       if (went?.sent || (went?.byEmail && went.byEmail !== 'not sent')) return;
     }
-    if (g.initiator?.email) await this.email.sendTheAssistantsReply(g.initiator.email, subject, line, theAssistantsAddress(g.organization)).catch(() => undefined);
+    if (g.initiator?.email) await this.email.sendTheAssistantsReply(g.initiator.email, mail.subject, mail, theAssistantsAddress(g.organization)).catch(() => undefined);
   }
 
   /** A change to a check-in she runs: what it is for and how often through the setup's own writer, people through the invitation's, the lead through the one hand-over writer. */
@@ -6033,11 +6033,11 @@ export class AssistantService {
     }
 
     const latest = parked.payload as { body: string; about: string; lane: string };
-    const mail = theMail(latest, me, await askNameOf(this.prisma as any, organizationId));
+    const mail = theMail(latest);
 
     let became: 'sent' | 'held' | 'suppressed';
     try {
-      became = (await this.email.sendMeThat(me.email, mail.subject, mail.text)) ?? 'sent';
+      became = (await this.email.sendMeThat(me.email, mail, organizationId)) ?? 'sent';
     } catch (error) {
       /* Said plainly rather than swallowed. Somebody who asked for an email and got a cheerful
          "sent" that never arrived stops trusting everything else this says. */
@@ -7526,7 +7526,7 @@ export class AssistantService {
       const means = String(read?.says ?? '').replace(/\s+/g, ' ').trim() || null;
       for (const t of to) {
         const theFirstTheyHear = await theFirstTheyHearOfIt(this.prisma as any, organizationId, t.email).catch(() => false);
-        await this.email.sendTheAssistantsReply(t.email, `A message from ${name}`, whatTheLeadIsToldAboutMailFromOutside({ first: t.first, writtenBy: name, address: me.phone ?? me.email ?? '', means, files: files.map((f) => f.name), checkIn: null, words: body, onTheRoster: true, onWhatsApp, theFirstTheyHear }), theAssistantsAddress(org));
+        await this.email.sendTheAssistantsReply(t.email, `A message from ${name}`, whatTheLeadIsToldAboutMailFromOutside({ writtenBy: name, address: me.phone ?? me.email ?? '', means, files: files.map((f) => f.name), checkIn: null, words: body, onTheRoster: true, onWhatsApp, theFirstTheyHear }), theAssistantsAddress(org));
       }
     })().catch((err) => this.logger.warn(`Passing a message on by email failed: ${err?.message}`));
     /* Kept where the admins' Ask reads mail nothing holds, so a week's summary has it (channels week 1, run 6), and where their own Ask reads what they sent (R9-16). */
@@ -7631,7 +7631,7 @@ export class AssistantService {
     const admins: any[] = made.letIn ? ((await Promise.resolve(this.prisma.user.findMany({ where: { organizationId, role: 'ADMIN', deletedAt: null }, select: { firstName: true, lastName: true, email: true } })).catch(() => [])) ?? []).filter((a: any) => a.email) : [];
     const name = String(me.displayName ?? '').trim() || email;
     for (const a of admins) {
-      void this.email.sendTheAssistantsReply(a.email, `${name} is waiting for you to let them in`, aSignInToLetInSaid({ first: a.firstName ?? '', name, does: g.does, organisation }), theAssistantsAddress(org)).catch(() => undefined);
+      void this.email.sendTheAssistantsReply(a.email, `${name.split(' ')[0]} is waiting for you to let them in`, aSignInToLetInSaid({ name, does: g.does }), theAssistantsAddress(org), undefined, false, true).catch(() => undefined);
     }
     const admin = admins.length === 1 ? [admins[0].firstName, admins[0].lastName].filter(Boolean).join(' ') : null;
     const said = aSignInMadeSaid({ email, letIn: made.letIn, admin, organisation });

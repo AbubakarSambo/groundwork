@@ -1,3 +1,5 @@
+import { lettersOf } from '../email/the-email-parts';
+import type { AThingToDo, TheMorningsNumber } from './the-morning-by-email';
 import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from '../grounds/the-sessions-done';
 import { withWhatEachPersonSent } from '../board/did-they-say-anything';
 import { theWeekEnds } from '../participants/a-guest-is-a-guest-from-the-moment-they-are-added';
@@ -28,7 +30,7 @@ import { thePersonJudgementsAreOn } from '../organisation/person-judgements';
 import { readThePersonsRecord, type AStoredPersonsRecord } from '../board/the-persons-record-store';
 import { THE_LEAD } from '../conversation/who-may-read-a-line';
 import { whoGroundworkCouldNotMove, type AKindOfCheckIn } from '../board/what-the-lead-reads-about-each-person';
-import { theRisksAsThisReaderReadsThem, everythingARiskIsAbout } from '../board/the-risk-writer';
+import { theRisksAsThisReaderReadsThem, theShortSentenceOn, everythingARiskIsAbout } from '../board/the-risk-writer';
 import { theLinesSaidOnce, theRecordABoardRowIsAbout } from '../grounds/what-needs-you-said-once';
 import { theDifferencesThisReaderMaySee } from '../alignment/the-reconciliation-runs';
 import { theDifferenceSaid } from '../alignment/a-statement-and-a-cash-book-are-reconciled';
@@ -102,6 +104,10 @@ export interface AMorningLine {
   dueOn?: string;
   /** Said in the message without a number of its own: a count of what is still open from before, not a thing to open. */
   notAnItem?: boolean;
+  /** What its email says for it: what to do, starting with a verb, and one line on why (the-morning-by-email.ts). Never served to the board or a phone. */
+  byEmail?: AThingToDo;
+  /** Somebody to call because they have not checked in, and since when, so an email says two of them as one call. */
+  quiet?: { name: string; since: string | null; participantId: string };
   /** The same thing in one short sentence, said where the message has no room for every line in full (a risk's own `inShort`). Its first sentence otherwise. */
   short?: string;
 }
@@ -122,6 +128,13 @@ export interface TheDirectMorning {
   parts: TheMorningPart[];
   /** The email's subject line, after the lead's first name: "49 short of 120, and Joseph needs your yes on Juja Hardware". */
   subjectAfterTheName: string;
+  /* For its email alone (the-morning-by-email.ts): the number it is about, who did well, what closes this week and who to call about money. */
+  number?: TheMorningsNumber | null;
+  /** What is late the longest, as the first thing to do, unless a risk about the same thing says it. */
+  lateFirst?: (AThingToDo & { itemId: string }) | null;
+  wentWell?: (AThingToDo & { is: string; stands: string })[];
+  closing?: AThingToDo[];
+  toChase?: AThingToDo[];
   /** Kept in the app (the check-in is not answered on WhatsApp): nothing of it goes to a phone. */
   keptInTheApp?: boolean;
   /**
@@ -148,9 +161,10 @@ const keyIn = (d: Date, zone: string) => new Intl.DateTimeFormat('en-CA', { time
 const noon = (key: string) => new Date(`${key}T12:00:00Z`);
 const plus = (key: string, n: number) => new Date(noon(key).getTime() + n * DAY).toISOString().slice(0, 10);
 const weekdayOf = (key: string) => WEEKDAYS[noon(key).getUTCDay()];
-const dayAndMonth = (key: string) => { const [, m, d] = key.split('-').map(Number); return `${d} ${MONTHS[m - 1]}`; };
+export const dayAndMonth = (key: string) => { const [, m, d] = key.split('-').map(Number); return `${d} ${MONTHS[m - 1]}`; };
 const stop = (s: string) => String(s ?? '').trim().replace(/[.\s]+$/, '');
 const sentence = (s: string) => (/[.!?][”"’)]?$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
+const firstSentenceOf = (s: string) => s.trim().split(/(?<=[.!?])\s+/)[0] ?? '';
 const capital = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
 const field = (fields: Record<string, unknown> | null | undefined, k: string) => String((fields ?? {})[k] ?? '').trim();
 const commas = (n: number) => Math.round(n).toLocaleString('en-US');
@@ -279,7 +293,7 @@ export function whatPeopleReported(aim: any): string | null {
 }
 
 /** 1. ARE WE GOING TO HIT THE TARGET? */
-export function theTargetLines(board: any, now: Date, zone: string, readIsStillToCome = false): { lines: AMorningLine[]; gap: number | null; target: number | null; heading: string } {
+export function theTargetLines(board: any, now: Date, zone: string, readIsStillToCome = false): { lines: AMorningLine[]; gap: number | null; target: number | null; heading: string; number?: TheMorningsNumber | null } {
   const heading = String(board?.headline?.question ?? '').trim() || 'Will we reach the target?';
   /* Release 5: a project's lead hears the next milestone and the tightest month, from the project board as served (release-5-projects). */
   if (board?.releaseFiveProjects && board?.project) {
@@ -346,21 +360,34 @@ export function theTargetLines(board: any, now: Date, zone: string, readIsStillT
      it. "75 of 120 sold, 47 paid, 45 short, and the open deals cover 40." */
   const said = [`${commas(sold)} of ${commas(target)} sold`, ...(paid !== null ? [`${commas(paid)} paid`] : []), ...(onADeposit ? [`${commas(onADeposit)} on a deposit`] : []), ...(likelyUnits > 0 ? [`${commas(likelyUnits)} more likely${by ? ` by ${by}` : ''}`] : [])].join(', ');
   const gap = target - sold - likelyUnits;
-  const andWhatTheySaid = whatTheySaid ? ` ${whatTheySaid}` : '';
-  if (gap <= 0) {
-    return { lines: [{ text: `${sold >= target ? `${said}, and you have reached the target.` : `${said}, and with the likely deals you reach the target.`}${andWhatTheySaid}${changed}`, rank: 0 }], gap: Math.max(0, gap), target, heading };
-  }
   /* What the open deals hold: the deals the board lists to close the gap, else every open deal not already counted as likely. */
   const listed = new Set(((board?.toCloseTheGap?.deals ?? []) as any[]).map((d) => String(d?.name ?? '').trim().toLowerCase()).filter(Boolean));
   const open = rows.filter((r) => !isWon(r) && r.group !== 'likely' && (listed.size ? listed.has(String(r.name).trim().toLowerCase()) : OPEN_GROUPS.has(String(r.group))));
   const cover = open.reduce((n, r) => n + (theUnitsOf(r.fields) ?? 0), 0);
+  /*
+   * THE NUMBER FOR ITS EMAIL. Where the lead's rule says a sale counts only with a payment or a signed order, one said to be won with neither is
+   * not in `sold`, while the people's own words name it: Stella read "0 of 60 sold" and "2 units against the target of 60" in one email (29
+   * December 2026). What is said and not counted is a number of its own here, so the email says which is which.
+   */
+  const inUnits = counted?.counts === 'units';
+  const held = (group: string) => rows.filter((r) => r.group === group).reduce((n, r) => n + (theUnitsOf(r.fields) ?? 0), 0);
+  const number: TheMorningsNumber = {
+    is: 'target', sold, of: target, by, paid, deposit: onADeposit, unit: inUnits && /^[a-z][a-z ]{2,18}$/i.test(String(aim.unit ?? '').trim()) && !/^units?$/i.test(String(aim.unit).trim()) ? String(aim.unit).trim().toLowerCase() : null,
+    could: inUnits ? Math.min(Math.max(0, target - sold), likelyUnits + cover) : 0,
+    saidOnly: inUnits ? Math.min(held('said-won'), Math.max(0, held('said-won') + held('won') - sold)) : 0,
+    reported: [whatTheySaid, changed.trim()].filter(Boolean).join(' ') || null,
+  };
+  const andWhatTheySaid = whatTheySaid ? ` ${whatTheySaid}` : '';
+  if (gap <= 0) {
+    return { lines: [{ text: `${sold >= target ? `${said}, and you have reached the target.` : `${said}, and with the likely deals you reach the target.`}${andWhatTheySaid}${changed}`, rank: 0 }], gap: Math.max(0, gap), target, heading, number };
+  }
   /* How much the open deals hold against the gap, never only "they cover it" (final real-model check, item 11). */
   const text = cover >= gap
     ? `${said}, ${commas(gap)} short, and the open deals hold ${commas(cover)}, which covers it if they close.`
     : cover > 0
       ? `${said}, ${commas(gap)} short, and the open deals cover ${commas(cover)}.`
       : `${said}, ${commas(gap)} short, and no open deal covers any of it.`;
-  return { lines: [{ text: `${text}${andWhatTheySaid}${changed}`, rank: 0 }], gap, target, heading };
+  return { lines: [{ text: `${text}${andWhatTheySaid}${changed}`, rank: 0 }], gap, target, heading, number };
 }
 
 const A_DECISION = /\b(?:decision|decide|approv\w*|yes or no|go-ahead|sign[- ]off on the price|price)\b/i;
@@ -410,7 +437,9 @@ export function theNeedsYouLines(input: TheSalesMorningInput, name: (pid: string
     const say = onHer || !holder
       ? `${ask}, and ${rep} is waiting for your yes or no.`
       : `${ask}, and ${rep} is waiting for a yes or no from ${holder}, so get it for ${rep}.`;
-    lines.push({ text: say, rank: 2, ref: `wait-${w.id}`, row: {
+    lines.push({ text: say, rank: 2, ref: `wait-${w.id}`, byEmail: onHer || !holder
+      ? { title: `Tell ${rep} yes or no on ${p.deal.name}`, line: `They want ${p.units ? `${p.units} units at ` : ''}${p.each}${p.list ? `, not ${commas(p.list)}` : ''}.` }
+      : { title: `Get ${rep} an answer from ${holder}`, line: sentence(ask) }, row: {
       title: `${p.deal.name} wants ${p.units ? `${p.units} units at ` : ''}${p.each}${p.list ? `, not ${commas(p.list)}` : ''}`,
       detail: onHer || !holder
         ? `${rep} is waiting for your yes or no.`
@@ -437,7 +466,7 @@ export function theNeedsYouLines(input: TheSalesMorningInput, name: (pid: string
     const theWait = saidToHer(a, who, { fact: 'wait', ref: w.id });
     if (w.onParticipantId && input.hers.has(w.onParticipantId)) {
       said.add(key);
-      lines.push({ text: sentence(theWait), rank: 4, ref: `wait-${w.id}`, row: { title: `${rep} is waiting on you`, detail: sentence(theWait) } });
+      lines.push({ text: sentence(theWait), rank: 4, ref: `wait-${w.id}`, row: { title: `${rep} is waiting on you`, detail: sentence(theWait) }, byEmail: { title: `Answer ${rep}`, line: sentence(theWait) } });
       first = first ?? `${rep} is waiting on you`;
       continue;
     }
@@ -446,6 +475,7 @@ export function theNeedsYouLines(input: TheSalesMorningInput, name: (pid: string
       lines.push({ text: A_DECISION.test(what)
         ? `${theWait}, and nobody has been named to make it, so make it or say who will.`
         : `${theWait}, and nobody has been named to give it, so send it or say who will.`, rank: 5, ref: `wait-${w.id}`,
+        byEmail: { title: `Say who gives ${rep} ${what}`, line: 'Nobody has been named yet.' },
         row: { title: `${rep} is waiting for ${what}`, detail: A_DECISION.test(what) ? 'Nobody is named to make it. Make it or say who will.' : 'Nobody is named to give it. Send it or say who will.' } });
       first = first ?? `${rep} is waiting on ${what}`;
     }
@@ -458,6 +488,7 @@ export function theNeedsYouLines(input: TheSalesMorningInput, name: (pid: string
   return { lines, first };
 }
 
+const NOTHING_CLOSES = 'Nothing is booked to close in the next seven days.';
 /** 3. WHAT'S ABOUT TO CLOSE? Customer, amount, day: within the next seven days. */
 export function theClosingLines(input: TheSalesMorningInput): AMorningLine[] {
   const today = keyIn(input.now, input.zone);
@@ -512,7 +543,7 @@ export function theClosingLines(input: TheSalesMorningInput): AMorningLine[] {
   }
   out.sort((a, b) => a.key.localeCompare(b.key));
   /* What is about to close is the team's to close: on the board, never in the message (Hafsah, 21 October). */
-  if (!out.length) return [{ text: 'Nothing is booked to close in the next seven days.', rank: 7, boardOnly: true }];
+  if (!out.length) return [{ text: NOTHING_CLOSES, rank: 7, boardOnly: true }];
   return out.map((o, i) => ({ text: o.text, rank: i === 0 ? 3 : 8, boardOnly: true }));
 }
 
@@ -530,13 +561,13 @@ export function theTeamLines(input: TheSalesMorningInput, name: (pid: string | n
     /* Somebody Groundwork already coached in their check-ins, with nothing changed since (what-the-lead-reads-about-each-person.ts). */
     const notMoved = whoGroundworkCouldNotMove(input.records?.get(p.id) ?? null, who, 'sales');
     /* Rank 2: when the message has no room, kept with the decisions only she can make, before a wait, a difference to settle or a promise carried over (Wanjiru's two check-ins in one message). */
-    if (notMoved) said.push({ text: notMoved, rank: 2 });
+    if (notMoved) said.push({ text: notMoved, rank: 2, byEmail: { title: `Call ${who}`, line: firstSentenceOf(notMoved) } });
     /* A promise to a colleague not kept, three check-ins running. */
     const carried = input.carried.find((c) => c.participantId === p.id);
     if (carried) {
       const w = input.account.waits.find((x) => x.id === carried.waitId);
       const thing = w ? theThingWithItsDeal(stop(String(w.what ?? '')), w.fromParticipantId, input.deals as any, input.lines) : stop(carried.says.replace(/, promised three check-ins running, still not done\.?$/, ''));
-      said.push({ text: `${who} has promised ${thing.replace(/^(?![Tt]he\b)/, 'the ')} 3 times without delivering, so call ${who}.`.replace(/\bthe the\b/i, 'the'), rank: 9 });
+      said.push({ text: `${who} has promised ${thing.replace(/^(?![Tt]he\b)/, 'the ')} 3 times without delivering, so call ${who}.`.replace(/\bthe the\b/i, 'the'), rank: 9, byEmail: { title: `Call ${who}`, line: `They’ve promised ${thing.replace(/^(?![Tt]he\b)/, 'the ')} 3 times, and it hasn’t come.` } });
     }
     /* A check-in not made: two missed days (call them), not in today by their usual time, or not since the last working day. */
     const day = input.sessions ? theirDay(p.id, input.sessions, input.now, input.zone) : null;
@@ -554,7 +585,7 @@ export function theTeamLines(input: TheSalesMorningInput, name: (pid: string | n
     if (said[0]) out.push({ ...said[0], participantId: p.id });
     /* Credit for answering on time, beside whatever else is said about them (facts only, no label), as the account counts it. */
     const credit = day && !day.lateToday && !day.missedDays.length ? theirCheckInsOnTimeSaid(input.account, whoIsWhoInTheMorning(input.people, input.hers), p.id) : null;
-    if (credit) out.push({ text: credit, rank: 14, boardOnly: true, participantId: p.id });
+    if (credit) out.push({ text: credit, rank: ON_TIME, boardOnly: true, participantId: p.id });
   }
   return out.sort((a, b) => a.rank - b.rank);
 }
@@ -585,6 +616,26 @@ export function withNothingNeedsYou(parts: TheMorningPart[]): { parts: TheMornin
   return { parts: out, nothing: true };
 }
 
+/** Who did well, as the board already says it: a sale with its proof, else every check-in on time. For the email alone. */
+function whoDidWell(team: AMorningLine[], names: Map<string, string>, deals: any[] = []): NonNullable<TheDirectMorning['wentWell']> {
+  const out: NonNullable<TheDirectMorning['wentWell']> = [];
+  for (const [id, who] of names) {
+    const proven = deals.filter((r) => r.ownerParticipantId === id && r.group === 'won');
+    if (proven.length) out.push({ is: `well:${id}`, stands: proven.map((r) => r.id ?? r.name).join(','), title: who, line: proven.length === 1 ? `Sold to ${proven[0].name}. The proof is on file.` : `${proven.length} sales, with proof on file for each.` });
+    else {
+      const onTime = team.find((l) => l.participantId === id && l.rank === ON_TIME);
+      if (onTime) out.push({ is: `well:${id}`, stands: 'on time', title: who, line: onTime.text });
+    }
+  }
+  return out;
+}
+const ON_TIME = 14;
+
+const theLateThingToDo = (i: { name: string }, ofLate: number, owner: string | null): AThingToDo => {
+  const what = stop(i.name).replace(/^The /, 'the ');
+  return { title: owner ? `Ask ${owner} to finish ${what}, or agree a new date` : `Finish ${what}, or agree a new date`, line: ofLate > 1 ? 'It has been open the longest.' : null, icon: lettersOf(stop(i.name)) };
+};
+
 /** The lines about the team Groundwork could not move, from each person's stored record, for the people who are not the lead. */
 function theRecordLines(people: { id: string; managingOnly?: boolean; left?: boolean }[], hers: ReadonlySet<string>, names: Map<string, string>, records: ReadonlyMap<string, AStoredPersonsRecord> | undefined, kind: AKindOfCheckIn): Map<string, AMorningLine> {
   const out = new Map<string, AMorningLine>();
@@ -593,7 +644,7 @@ function theRecordLines(people: { id: string; managingOnly?: boolean; left?: boo
     if (hers.has(p.id) || p.managingOnly || p.left) continue;
     const who = names.get(p.id);
     const line = who ? whoGroundworkCouldNotMove(records.get(p.id) ?? null, who, kind) : null;
-    if (line) out.set(p.id, { text: line, rank: 2, participantId: p.id });
+    if (line) out.set(p.id, { text: line, rank: 2, participantId: p.id, byEmail: { title: `Call ${who}`, line: firstSentenceOf(line) } });
   }
   return out;
 }
@@ -611,7 +662,7 @@ export function theCheckInLines(
   if (day?.paused) return [];
   if (day) {
     const two = twoMissedDaysSaid(who, day, workingDays);
-    if (two) return [{ text: two, rank: 8 }];
+    if (two) return [{ text: two, rank: 8, quiet: { name: who, since: day.lastCheckedIn, participantId: pid }, byEmail: { title: `Call ${who}`, line: day.lastCheckedIn ? `No check-in since ${dayAndMonth(day.lastCheckedIn)}.` : 'They haven’t checked in yet.' } }];
     /* One day not in yet is Groundwork's to chase (its reminders, and the lead's own Nudge button on the board): never in the message. */
     const notIn = notInTodaySaid(who, day, today);
     if (notIn) return [{ text: notIn, rank: 10, boardOnly: true }];
@@ -660,6 +711,9 @@ export function theSalesDirectMorning(input: TheSalesMorningInput): TheDirectMor
     label: input.label,
     kind: 'sales',
     parts,
+    number: target.number ?? null,
+    closing: theClosingLines(input).filter((l) => l.text !== NOTHING_CLOSES).map((l) => ({ title: stop(l.text) })),
+    wentWell: whoDidWell(theTeamLines(input, name), names, theDealRows(input.board)),
     subjectAfterTheName: subject.length ? subject.join(', and ') : `today on ${input.label}`,
   };
 }
@@ -758,7 +812,7 @@ export function theCollectionsDirectMorning(input: TheCollectionsMorningInput): 
   let first: string | null = null;
   for (const b of unpaid.filter((x) => f(x, F.disputed))) {
     const by = Name(followerOf(b));
-    needs.push({ ref: `bill-${b.id}`, text: `${whoOwes(b)} disputes ${f(b, F.number) || b.name}, saying ${stop(f(b, F.disputed)).replace(/^./, (c) => c.toLowerCase())}${by && by !== 'You' ? `, and ${by} follows it up` : ''}, so decide whether to correct it.`, rank: 2 });
+    needs.push({ ref: `bill-${b.id}`, text: `${whoOwes(b)} disputes ${f(b, F.number) || b.name}, saying ${stop(f(b, F.disputed)).replace(/^./, (c) => c.toLowerCase())}${by && by !== 'You' ? `, and ${by} follows it up` : ''}, so decide whether to correct it.`, rank: 2, byEmail: { title: `Decide what to do about ${f(b, F.number) || b.name}`, line: `${whoOwes(b)} disputes it. They say ${stop(f(b, F.disputed)).replace(/^./, (c) => c.toLowerCase())}.` } });
     first = first ?? `${whoOwes(b)} disputes ${f(b, F.number) || b.name}`;
   }
   /* Release 3: an invoice late to raise, with the day it was due to go out and who raises it (board/raising-invoices-on-time). */
@@ -776,13 +830,14 @@ export function theCollectionsDirectMorning(input: TheCollectionsMorningInput): 
     said.add(key);
     const rep = Name(w.fromParticipantId);
     if (!rep) continue;
-    needs.push({ text: sentence(saidToHer(input.account, who, { fact: 'wait', ref: w.id })), rank: 3, ref: `wait-${w.id}` });
+    const theWait = sentence(saidToHer(input.account, who, { fact: 'wait', ref: w.id }));
+    needs.push({ text: theWait, rank: 3, ref: `wait-${w.id}`, byEmail: { title: `Answer ${rep}`, line: theWait } });
     first = first ?? `${rep} is waiting on you`;
   }
   for (const b of onAWord) {
     const row = servedRow(b);
     /* Only where she said it herself, in her own line: never of a bill somebody else said was paid (item 9). */
-    if (row && /as you said/i.test(row.payment?.says ?? '') && (!b.paidSaidBy || input.hers.has(b.paidSaidBy))) needs.push({ text: `You said ${numbered(b)} is paid, so file the bank slip or the M-Pesa message.`, rank: 5, ref: `bill-${b.id}` });
+    if (row && /as you said/i.test(row.payment?.says ?? '') && (!b.paidSaidBy || input.hers.has(b.paidSaidBy))) needs.push({ text: `You said ${numbered(b)} is paid, so file the bank slip or the M-Pesa message.`, rank: 5, ref: `bill-${b.id}`, byEmail: { title: `Send me the proof that ${numbered(b)} is paid`, line: 'A bank slip or an M-Pesa message is enough.' } });
   }
 
   /* 3. Who to chase: the client, the amount, who follows it up. What fell due first, then what is behind, then a payment said with no proof. */
@@ -820,6 +875,14 @@ export function theCollectionsDirectMorning(input: TheCollectionsMorningInput): 
   return {
     groundId: input.groundId, label: input.label, kind: 'collections',
     parts,
+    number: bills.length ? { is: 'bills', paid: proven.length, of: bills.length, word } : null,
+    toChase: unpaid.filter((x) => !f(x, F.disputed)).map((b) => ({ b, due: theDueDay(b) })).filter(({ b, due }) => (due ? due <= today : !!amountOf(b)))
+      .sort((x, y) => (x.due ?? '9999').localeCompare(y.due ?? '9999'))
+      .map(({ b, due }) => ({
+        title: whoOwes(b), icon: lettersOf(whoOwes(b)),
+        line: `${amountOf(b) ? `${billMoney(amountOf(b)!.value, amountOf(b)!.currency)}. ` : ''}${due ? `Due ${due === today ? 'today' : `on ${dayAndMonth(due)}`}.` : 'No date agreed yet.'}`,
+      })),
+    wentWell: whoDidWell(team, names),
     subjectAfterTheName: [
       owed ? `${owed} owed` : null,
       first ?? (fell.length === 1 ? `${numbered(fell[0])} fell due today` : fell.length ? `${fell.length} fell due today` : nothing ? 'nothing needs you today' : null),
@@ -845,7 +908,7 @@ export function theCheckInsNotMade(
     const day = sessions && now ? theirDay(p.id, sessions, now, zone) : null;
     out.push(...theCheckInLines(p.id, who, day, lastCheckIn, firstOpened, today, before, workingDays, zone).map((l) => ({ ...l, participantId: p.id })));
     const credit = day && !day.lateToday && !day.missedDays.length ? theirCheckInsOnTimeSaid(account, whoIsWho, p.id) : null;
-    if (credit) out.push({ text: credit, rank: 14, boardOnly: true, participantId: p.id });
+    if (credit) out.push({ text: credit, rank: ON_TIME, boardOnly: true, participantId: p.id });
   }
   return out.sort((a, b) => a.rank - b.rank);
 }
@@ -874,11 +937,11 @@ export function theMatterDirectMorning(input: { groundId: string; label: string;
     const theWait = saidToHer(a, who, { fact: 'wait', ref: w.id });
     if (w.onParticipantId && input.hers.has(w.onParticipantId)) {
       said.add(key);
-      needs.push({ text: sentence(theWait), rank: 2, ref: `wait-${w.id}` });
+      needs.push({ text: sentence(theWait), rank: 2, ref: `wait-${w.id}`, byEmail: { title: `Answer ${rep}`, line: sentence(theWait) } });
       first = first ?? `${rep} is waiting on you`;
     } else if (!w.onParticipantId && String(w.status).toUpperCase() === 'BLOCKING') {
       said.add(key);
-      needs.push({ text: aNamedHolder(w.onLabel, w.what) ? sentence(theWait) : `${theWait}, and nobody has been named to give it, so say who will.`, rank: 4, ref: `wait-${w.id}` });
+      needs.push({ text: aNamedHolder(w.onLabel, w.what) ? sentence(theWait) : `${theWait}, and nobody has been named to give it, so say who will.`, rank: 4, ref: `wait-${w.id}`, byEmail: { title: aNamedHolder(w.onLabel, w.what) ? `Help ${rep} get ${what}` : `Say who gives ${rep} ${what}`, line: aNamedHolder(w.onLabel, w.what) ? sentence(theWait) : 'Nobody has been named yet.' } });
     }
   }
   /* The report's open gap ("People said different things about ...") is not said here any more: see theNeedsYouLines (group 11, rule 2). */
@@ -892,6 +955,8 @@ export function theMatterDirectMorning(input: { groundId: string; label: string;
         ...(!i.ownerParticipantId ? [{ text: '.' }] : input.hers.has(i.ownerParticipantId) ? [{ text: ', and you have it.' }] : [{ text: ', and ' }, { fact: 'person' as const, ref: i.ownerParticipantId }, { text: ' has it.' }])]),
       rank: 7, boardOnly: true,
     }));
+  /* What is past its day and not done, the longest first: the number its email opens with, and the first thing it says to do. */
+  const late = a.items.filter((i) => !i.isDone && i.due && i.due.day < today).sort((x, y) => x.due!.day.localeCompare(y.due!.day));
   const team = theCheckInsNotMade(input.people, input.hers, input.lastCheckIn, input.firstOpened, today, input.workingDays, input.zone, names, a, input.sessions, input.now, theRecordLines(input.people, input.hers, names, input.records, 'matter'));
   const { parts, nothing } = withNothingNeedsYou([
     { key: 'needsYou', heading: 'What needs you today', lead: 'Needs you today:', lines: needs },
@@ -901,6 +966,9 @@ export function theMatterDirectMorning(input: { groundId: string; label: string;
   return {
     groundId: input.groundId, label: input.label, kind: 'matter',
     parts,
+    number: late[0] ? { is: 'late', name: late[0].name, days: Math.round((noon(today).getTime() - noon(late[0].due!.day).getTime()) / DAY), due: dayAndMonth(late[0].due!.day) } : null,
+    lateFirst: late[0] ? { itemId: late[0].id, ...theLateThingToDo(late[0], late.length, late[0].ownerParticipantId && !input.hers.has(late[0].ownerParticipantId) ? name(late[0].ownerParticipantId) : null) } : null,
+    wentWell: whoDidWell(team, names),
     subjectAfterTheName: first ?? (nothing ? 'nothing needs you today' : `today on ${input.label}`),
   };
 }
@@ -1041,43 +1109,6 @@ export function theParagraph(mornings: TheDirectMorning[], room: number): { text
   return { text, listed, leftOut, said: pieces.filter((x) => x.ref && isIn(x, text)).map((x) => x.ref!), items, numbered: about };
 }
 
-/** The email: the same parts as the message, each under its heading, and the link to the board. A line for the board alone is left out. */
-export function theEmailParts(mornings: TheDirectMorning[]): { heading: string; lines: string[] }[] {
-  return theEmailPartsAndItems(mornings).parts;
-}
-
-/**
- * The email's parts, each thing that needs her numbered as the message numbers it, and the numbered things in order (the 19 December demo
- * recording, issue 8), each with the record it is about (`about`, the line's ref), so a reply about a number reads that record as it stands
- * when she asks (the 21 December demo run, F5.E5).
- */
-export function theEmailPartsAndItems(mornings: TheDirectMorning[]): { parts: { heading: string; lines: string[] }[]; items: string[]; numbered: ANumberedThing[] } {
-  const several = mornings.length > 1;
-  const items: string[] = [];
-  const numbered: ANumberedThing[] = [];
-  const parts = mornings.flatMap((m) => m.parts
-    .map((p) => ({
-      heading: several ? `${p.heading}, in ${m.label}` : p.heading,
-      lines: p.lines.filter((l) => !l.boardOnly).map((l) => {
-        const said = sentence(l.text);
-        if (p.key === 'target' || l.notAnItem || l.text === NOTHING_NEEDS_YOU) return said;
-        items.push(said);
-        numbered.push(aNumberedThing(items.length, m.groundId, l.ref, said));
-        return `${items.length}. ${said}`;
-      }),
-    }))
-    .filter((p) => p.lines.length));
-  return { parts, items, numbered };
-}
-
-/* Her name, then what it is about, said to her as a sentence is: "Fatima, the sugar bill needs acting on today", never joined with a colon (the
-   21 December demo run, F5.E5). */
-export function theSubject(firstName: string | null | undefined, mornings: TheDirectMorning[]): string {
-  const name = String(firstName ?? '').trim() || 'Good morning';
-  const about = mornings[0]?.subjectAfterTheName ?? 'today';
-  return `${name}, ${about}`;
-}
-
 /* ------------------------------------------------------------------------------------------------------------------------- */
 /* Read from the record                                                                                                        */
 /* ------------------------------------------------------------------------------------------------------------------------- */
@@ -1111,11 +1142,11 @@ export async function theyWaitForAYesLines(prisma: any, ground: { id: string; or
     const day = ends.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Lagos' });
     if (ends.getTime() <= now.getTime()) {
       return anAdmin
-        ? { text: `${who}'s check-ins are paused, because nobody let them in within a week. Tell me to let them in, and their check-ins start again.`, rank: 3, told: { is: `let-in:${p.id}`, stands: 'paused' } }
+        ? { text: `${who}'s check-ins are paused, because nobody let them in within a week. Tell me to let them in, and their check-ins start again.`, rank: 3, told: { is: `let-in:${p.id}`, stands: 'paused' }, byEmail: { title: `Let ${who} in`, line: 'Their check-ins stopped because nobody let them in within a week. They start again when you do.' } }
         : { text: `${who}'s check-ins are paused, because no admin let them in within a week.`, rank: 9, boardOnly: true };
     }
     return anAdmin
-      ? { text: `${who} is waiting for you to let them in. They can check in until ${day}, and after that their check-ins pause.`, rank: 3, told: { is: `let-in:${p.id}`, stands: 'waiting' } }
+      ? { text: `${who} is waiting for you to let them in. They can check in until ${day}, and after that their check-ins pause.`, rank: 3, told: { is: `let-in:${p.id}`, stands: 'waiting' }, byEmail: { title: `Let ${who} in`, line: `They can check in until ${day}. After that their check-ins stop until you do.` } }
       : { text: `${who} is waiting for an admin to let them in, and can check in until ${day}.`, rank: 9, boardOnly: true };
   });
 }
@@ -1136,6 +1167,20 @@ export function withTheWaitingSaid(m: TheDirectMorning, lines: AMorningLine[]): 
   return { ...m, parts };
 }
 
+/** Who is to act on each of these risks, by first name, by their place in the check-in. The lead's own are left out: she is "you". */
+export async function whoIsToActOn(prisma: any, risks: readonly { risk: { actsParticipantId?: string | null } }[], leadUserId: string): Promise<Map<string, string>> {
+  const ids = [...new Set(risks.map((r) => r.risk.actsParticipantId).filter((x): x is string => !!x))];
+  const rows: any[] = ids.length ? ((await Promise.resolve(prisma?.groundParticipant?.findMany?.({ where: { id: { in: ids } }, select: { id: true, userId: true, nameGiven: true, user: { select: { firstName: true } } } })).catch(() => [])) ?? []) : [];
+  return new Map((Array.isArray(rows) ? rows : []).filter((p) => p.userId !== leadUserId)
+    .map((p) => [String(p.id), String(p.user?.firstName ?? p.nameGiven ?? '').trim().split(/\s+/)[0] ?? ''] as const).filter(([, n]) => !!n));
+}
+
+/** A risk as something to do: whose it is, and what will be lost and when, never the day it was worked out against. */
+export function aRiskAsAThingToDo(r: { itemName: string; says: string; risk: Parameters<typeof theShortSentenceOn>[0] }, who: string | null, today: string): AThingToDo {
+  const what = stop(r.itemName).replace(/^The /, 'the ');
+  return { title: who ? `Ask ${who} about ${what}` : `Deal with ${what}`, line: theShortSentenceOn(r.risk, today) ?? firstSentenceOf(r.says), icon: lettersOf(stop(r.itemName)) };
+}
+
 export async function theDirectMorningFor(
   prisma: any,
   opts: { groundId: string; leadUserId: string; board: any; now?: Date },
@@ -1146,7 +1191,7 @@ export async function theDirectMorningFor(
   if (!ground) return m;
   /* And what she has to confirm before it goes on record (Rhea call, 25 November 2026), said the way Today says it. */
   const toConfirm = await Promise.resolve(prisma?.planProposal?.count?.({ where: { groundId: ground.id, status: 'PENDING' } })).catch(() => 0) ?? 0;
-  const confirm: AMorningLine[] = toConfirm ? [{ text: toConfirm === 1 ? 'One thing is waiting for you to confirm on the check-in. Nothing goes on record until you do.' : `${toConfirm} things are waiting for you to confirm on the check-in. Nothing goes on record until you do.`, rank: 3, told: { is: `to-confirm:${ground.id}`, stands: String(toConfirm) } }] : [];
+  const confirm: AMorningLine[] = toConfirm ? [{ text: toConfirm === 1 ? 'One thing is waiting for you to confirm on the check-in. Nothing goes on record until you do.' : `${toConfirm} things are waiting for you to confirm on the check-in. Nothing goes on record until you do.`, rank: 3, told: { is: `to-confirm:${ground.id}`, stands: String(toConfirm) }, byEmail: { title: toConfirm === 1 ? 'Confirm one change on the check-in' : `Confirm ${toConfirm} changes on the check-in`, line: 'Nothing changes until you do.' } }] : [];
   /*
    * THE RISKS, FROM THE ONE STORE (board/the-risk-writer.ts; Halden round 3, group 11), first in what needs her: each with its latest
    * useful day, its cost, the rule or lesson it rests on and who should act. And the invitations that lapsed, said once, in one line.
@@ -1158,14 +1203,15 @@ export async function theDirectMorningFor(
   /* Then what the documents do not agree on, in the board's words: said once, not beside a risk written from it (R5-6, the Eldoret line), by
      the one list's rule below, as every other line is. */
   const differences = await theDifferencesThisReaderMaySee(prisma, ground.id, { runsIt: true, participantId: null }).catch(() => []);
+  const whoActs = await whoIsToActOn(prisma, risks, opts.leadUserId);
   const riskLines: AMorningLine[] = [
-    ...risks.map((r) => ({ text: r.text, rank: 1, ref: `risk-${r.itemId}`, about: everythingARiskIsAbout(r.itemId, r.risk), dueOn: r.risk.actBy, ...(r.risk.inShort ? { short: r.risk.inShort } : {}) })),
-    ...differences.map((d) => { const x = theDifferenceSaid(d); return { text: [x.title, x.says].filter(Boolean).join(' '), rank: 1, ref: `difference-${d.id}` }; }),
+    ...risks.map((r) => ({ text: r.text, rank: 1, byEmail: aRiskAsAThingToDo(r, whoActs.get(r.risk.actsParticipantId ?? '') ?? null, today), ref: `risk-${r.itemId}`, about: everythingARiskIsAbout(r.itemId, r.risk), dueOn: r.risk.actBy, ...(r.risk.inShort ? { short: r.risk.inShort } : {}) })),
+    ...differences.map((d) => { const x = theDifferenceSaid(d); return { text: [x.title, x.says].filter(Boolean).join(' '), rank: 1, ref: `difference-${d.id}`, byEmail: { title: `Settle one difference: ${stop(x.title ?? '').replace(/^./, (c) => c.toLowerCase())}`, line: x.says ? firstSentenceOf(x.says) : null } }; }),
   ];
   const lapsed = await theInvitationsThatLapsed(prisma, ground.id, now);
   /* A check-in whose work is all done, or that nobody has answered in three rounds: the step is offered, never taken (gap B). */
   const runItsCourse = await aCheckInThatHasRunItsCourse(prisma, ground.id, now).catch(() => null);
-  const withAll = withTheWaitingSaid(m, [...riskLines, ...confirm, ...(lapsed ? [{ text: lapsed.text, rank: 3, ref: 'lapsed-invitations', told: { is: `lapsed:${ground.id}`, stands: lapsed.ids.join(',') } }] : []), ...(await theyWaitForAYesLines(prisma, ground, opts.leadUserId, now)), ...(runItsCourse ? [{ text: runItsCourse, rank: 4, told: { is: `ran-its-course:${ground.id}` } }] : [])]);
+  const withAll = withTheWaitingSaid(m, [...riskLines, ...confirm, ...(lapsed ? [{ text: lapsed.text, rank: 3, byEmail: { title: `Invite ${lapsed.who} again?`, line: `${lapsed.ids.length === 1 ? 'The invitation' : 'The invitations'} ended before they joined. Reply “send ${lapsed.ids.length === 1 ? 'it' : 'them'} again” and I will.` }, ref: 'lapsed-invitations', told: { is: `lapsed:${ground.id}`, stands: lapsed.ids.join(',') } }] : []), ...(await theyWaitForAYesLines(prisma, ground, opts.leadUserId, now)), ...(runItsCourse ? [{ text: runItsCourse, rank: 4, told: { is: `ran-its-course:${ground.id}` } }] : [])]);
   /* WHAT NEEDS HER, SAID ONCE BY WHAT IT IS ABOUT (one-source audit, R5): the board's rows, the store's risks and the rest are one list by the
      rule Today's list is said by (grounds/what-needs-you-said-once.ts), never put together here a second way. */
   const said = { ...withAll, parts: withAll.parts.map((p) => (p.key !== 'needsYou' ? p : { ...p, lines: theLinesSaidOnce(p.lines, (l) => ({ text: l.text, records: l.about ?? theRecordABoardRowIsAbout(l.ref), aRisk: !!l.ref?.startsWith('risk-') })) })) };
@@ -1193,7 +1239,7 @@ export async function theFactsUnder(prisma: any, groundId: string, risks: { item
  * lead has not been told of, are one sentence in her morning, and are marked told when it goes. The lead is told to reply, not sent to the
  * People page: Ask sends an invitation again on her yes (42f0a49e9; channels month, run 7, R7-3).
  */
-export async function theInvitationsThatLapsed(prisma: any, groundId: string, now: Date, alsoThoseTold = false): Promise<{ text: string; ids: string[] } | null> {
+export async function theInvitationsThatLapsed(prisma: any, groundId: string, now: Date, alsoThoseTold = false): Promise<{ text: string; who: string; ids: string[] } | null> {
   /* Ask reads them all, told or not (channels week 1, run 5: Hassan's "my people got a message and then nothing happened" was answered without
      the one reason his morning had named); the morning says each one once. */
   const rows: any[] = ((await Promise.resolve(prisma?.groundParticipant?.findMany?.({
@@ -1217,7 +1263,7 @@ export async function theInvitationsThatLapsed(prisma: any, groundId: string, no
   const text = who.length === 1
     ? `The invitation to ${named} lapsed before they joined. If you still want them in, reply "send it again" and I will.`
     : `The invitations to ${named} lapsed before they joined. If you still want them in, reply "send them again" and I will.`;
-  return { text, ids: rows.map((r) => String(r.id)) };
+  return { text, who: named, ids: rows.map((r) => String(r.id)) };
 }
 
 /** Marks what a morning that went has told: every risk it said, and the lapsed invitations it named. */

@@ -1,4 +1,5 @@
-import { EmailService, withoutDeveloperComments } from '../email/email.service';
+import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
+import { EmailService } from '../email/email.service';
 import { UnsubscribeController } from '../email/unsubscribe.controller';
 import { TheWaysToStopMail, LEAD_LOSES, PARTICIPANT_LOSES, OTHER_LOSES, WHAT_STILL_ARRIVES, THE_TEAM_CONSEQUENCE } from './the-ways-to-stop-mail';
 
@@ -70,8 +71,11 @@ describe('the footer link, for everyone', () => {
   it.each(['lena@x.test', 'pia@x.test', 'gus@x.test'])('is on a mail we decided to send to %s, and says what it covers', async (to) => {
     const w = world();
     const m = await w.mail(to, 'sendNudge');
-    expect(withoutDeveloperComments(m.html)).toContain('If you would rather not get emails like this one, you can <a href="https://app.test/unsubscribe/');
-    expect(m.html).toContain('>stop them here</a>.');
+    /* A reminder to check in says so on its link; the page it opens says all it covers. */
+    const stop = anEmailAsRead({ subject: '', html: m.html }).links.filter((l) => l.url.startsWith('https://app.test/unsubscribe/'));
+    expect(stop.map((l) => l.words)).toEqual(['Stop these emails']);
+    const reminder = anEmailAsRead({ subject: '', html: (await w.mail(to, 'sendMissedCheckIns')).html }).links.filter((l) => l.url.startsWith('https://app.test/unsubscribe/'));
+    expect(reminder.map((l) => l.words)).toEqual(['Stop the reminders']);
     expect(m.headers['List-Unsubscribe']).toMatch(/^<https:\/\/api\.test\/api\/v1\/unsubscribe\/[\w-]+>$/);
     expect(m.headers['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
   });

@@ -1,4 +1,5 @@
 import { EmailService } from './email.service';
+import { theLinesOf } from './a-mail-as-it-is-read-for-specs';
 import { unlessItIsAboutTheReader, whatSomeoneWhoDoesNotRunItReads } from '../grounds/what-someone-who-does-not-run-it-reads';
 
 /**
@@ -17,7 +18,7 @@ function theMailbox(prisma?: any) {
   };
   svc.buildInviteUrl = (t: string) => `https://myground.work/invite?token=${t}`;
   svc.layout = (h: string) => h;
-  svc.theWhatsAppLine = async () => '';
+  svc.theWhatsAppLine = async () => null;
   svc.isAnAnchorCheckIn = async () => false;
   svc.sendEmail = async (m: any) => { sent.push(m); return undefined; };
   svc.sendParticipantInvite = async (to: string, _lead: string, label: string) => { sent.push({ to, subject: 'ordinary', html: label }); return {}; };
@@ -50,16 +51,16 @@ describe('the lead’s line about a person is not sent to that person', () => {
     await svc.sendTeamUpdateAllIn('fatuma@msingi.test', THE_LINE, 1, 'https://x/r', undefined, false);
     expect(sent[0].html).not.toContain('Fatuma');
     expect(sent[0].html).not.toContain('border-left');
-    expect(sent[0].html).toContain('Your answers are in the report, which is ready to read.');
-    expect(sent[0].html).toContain('You were the only person asked.');
+    /* Changed 30 December 2026 (every email looks right): the lead's line has a block of its own, so no block is what "no empty box" is now. */
+    expect(theLinesOf(sent[0])).toEqual(['The report is ready', 'Your answers are in it.', 'Read the report (https://x/r)']);
   });
 
   it('Baraka still reads it, and a report from one person does not say where people line up', async () => {
     const { svc, sent } = theMailbox();
     await svc.sendTeamUpdateAllIn('baraka@msingi.test', THE_LINE, ['Fatuma Bello'], 'https://x/r', undefined, true);
     expect(sent[0].html).toContain('Fatuma Bello sends the depots');
-    expect(sent[0].html).toContain('It shows what they said, and what nobody is holding.');
-    expect(sent[0].html).not.toContain('line up');
+    expect(sent[0].html).toContain('The report shows what they said, and what nobody is looking after.');
+    expect(sent[0].html).not.toMatch(/line up|where they agree/);
   });
 });
 

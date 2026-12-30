@@ -300,11 +300,14 @@ export class ResolutionService {
        accepts a proposal is rendered on the ground page itself. */
     const groundUrl = `${frontend}/grounds/${groundId}`;
 
+    const lead = everybody.find((p) => p.partyType === PartyType.INITIATOR);
+    const whoseCall = lead ? displayName(lead as any) : null;
     const others = active.filter((p) => p.id !== participant.id);
     for (const p of others) {
       await this.email
         .sendResolutionProposal(p.email, proposerLabel, proposedEndState, groundUrl, ground.scenario,
-          whoTheEndingIsAbout(everybody as any, namesVisibleTo(p.id, everybody as any), p.id))
+          whoTheEndingIsAbout(everybody as any, namesVisibleTo(p.id, everybody as any), p.id),
+          { label: ground.label, leadName: whoseCall })
         .catch((err: any) =>
           this.logger.error(`Counter-proposal email failed for participant ${p.id}: ${err.message}`),
         );

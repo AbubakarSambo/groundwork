@@ -51,16 +51,16 @@ describe('21 October: the routine mail to Grace waits for her summary', () => {
     jest.useFakeTimers().setSystemTime(RUNS_OUT);
     const m = aMailer();
     await m.svc.sendTimeRunningOut(GRACE, 'Sales team, Q4', 'http://localhost:5195/grounds/ffa3b4b1', new Date('2026-10-27T07:00:00Z'), 7);
-    expect(m.delivered.map((d: any) => d.subject)).toEqual(['"Sales team, Q4" runs out in 7 days']);
+    expect(m.delivered.map((d: any) => d.subject)).toEqual(['Sales team, Q4 ends in 7 days']);
     expect(m.scheduled).toHaveLength(0);
     expect(justAfterTheSummary(RUNS_OUT).toISOString()).toBe('2026-10-21T08:30:00.000Z');
   });
   it('"session 7 is complete" at 05:00 UTC waits the same way', async () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-10-21T05:00:00.085Z'));
     const m = aMailer();
-    await m.svc.sendRoundDigest(GRACE, 'Sales team, Q4 - session 7 is complete', 'Session 7 of Sales team, Q4 has closed.');
+    await m.svc.sendRoundDigest(GRACE, { subject: 'Sales team, Q4 has closed. 3 of 4 checked in', html: '<p>Sales team, Q4 has closed.</p>' });
     expect(m.delivered).toHaveLength(0);
-    expect(m.scheduled.map((r) => r.subject)).toEqual(['Sales team, Q4 - session 7 is complete']);
+    expect(m.scheduled.map((r) => r.subject)).toEqual(['Sales team, Q4 has closed. 3 of 4 checked in']);
   });
   it('at 08:30 the held mail is not sent, because the summary went at 08:00: one routine message, and it was the summary', async () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-10-21T08:30:00Z'));

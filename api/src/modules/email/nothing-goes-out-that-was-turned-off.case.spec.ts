@@ -22,7 +22,8 @@ const withoutComments = (file: string) =>
   fs
     .readFileSync(path.join(__dirname, file), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/\/\/.*$/gm, '');
+    /* Only a comment that stands on its own: a pattern in the code that ends in two slashes is not one (30 December 2026, every email looks right). */
+    .replace(/(^|\s)\/\/.*$/gm, '$1');
 
 describe('somebody who turned reminders off', () => {
   const off = { emailNotifications: false };
@@ -128,6 +129,7 @@ describe('the one door', () => {
       let i = service.indexOf('(', at + 'this.sendEmail'.length - 1);
       const from = i;
       for (;; i += 1) {
+        if (i >= service.length) throw new Error(`A call that never closes: ${service.slice(from, from + 120)}`);
         if (service[i] === '(') depth += 1;
         else if (service[i] === ')') {
           depth -= 1;

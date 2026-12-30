@@ -1,3 +1,5 @@
+/* Changed 30 December 2026 (every email looks right): the letter is an email made of the shared parts, so its words are read off the email itself. */
+import { theWordsOf } from './a-mail-as-it-is-read-for-specs';
 import { theLeadsLetter, theWeekOf, theWeekInSentences } from './the-leads-weekly-letter';
 
 /**
@@ -39,7 +41,8 @@ describe('the weekly letter never says somebody who wrote this week did not chec
     console.log(`WHAT BARAKA READS\n${said.join('\n')}`);
     expect(said).toEqual(['Tobi has started and not finished yet this week.']);
     const letter = theLeadsLetter([w])!;
-    expect(letter.lines.join(' ')).not.toContain('Tobi did not check in');
+    expect(theWordsOf(letter.mail('https://x.test'))).toContain('Tobi has started and not finished yet this week.');
+    expect(theWordsOf(letter.mail('https://x.test'))).not.toContain('Tobi did not check in');
   });
 
   it('weekly, read through the session\'s one count: the same', async () => {

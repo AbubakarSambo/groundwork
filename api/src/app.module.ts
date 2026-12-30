@@ -3,6 +3,7 @@ import { APP_GUARD, APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { THE_THROTTLER } from './common/the-throttler';
 import { ScheduleModule } from '@nestjs/schedule';
+import { OrganisationModule } from './modules/organisation/organisation.module';
 import { BackOfficeDoorGuard } from './modules/back-office/back-office-door.guard';
 import { BackOfficeModule } from './modules/back-office/back-office.module';
 import { EventEmitterModule } from '@nestjs/event-emitter';
@@ -52,7 +53,7 @@ import { FeedbackModule } from './modules/feedback/feedback.module';
 import { CoachModule } from './modules/coach/coach.module';
 import { TheOrganisationsOwnDay } from './common/the-organisations-own-day';
 import { NoInternalNameInAResponse } from './common/no-internal-name-in-a-response';
-import { JwtAuthGuard, RolesGuard, GlobalExceptionFilter, TransformInterceptor } from './common';
+import { AnEmailButtonOpensPagesOnly, JwtAuthGuard, RolesGuard, GlobalExceptionFilter, TransformInterceptor } from './common';
 import { KnowledgeModule } from './modules/knowledge/knowledge.module';
 import { ASyncLoopIsNotABrowser } from './common/guards/a-sync-loop-is-not-a-browser';
 
@@ -75,6 +76,7 @@ import { ASyncLoopIsNotABrowser } from './common/guards/a-sync-loop-is-not-a-bro
     PromptsModule,
     AuthModule,
     UsersModule,
+    OrganisationModule,
     GroundsModule,
     PublicApiModule,
     WebhooksModule,
@@ -115,6 +117,8 @@ import { ASyncLoopIsNotABrowser } from './common/guards/a-sync-loop-is-not-a-bro
     { provide: APP_GUARD, useClass: ASyncLoopIsNotABrowser },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    /* Deleting, billing and how somebody signs in ask for a proper sign-in, not a button in an email. */
+    { provide: APP_GUARD, useClass: AnEmailButtonOpensPagesOnly },
     /* /ops and /admin need a code emailed to the signed-in address once a week, unless the session
        came from Google. See ops/the-back-office-has-a-door.ts. */
     { provide: APP_GUARD, useClass: BackOfficeDoorGuard },

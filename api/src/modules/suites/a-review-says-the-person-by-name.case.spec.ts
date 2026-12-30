@@ -24,7 +24,7 @@ describe('the mail that says a check-in is closed', () => {
     (email as any).sendEmail = jest.fn(async (m: any) => { sent.push(m); });
     await email.sendGroundClosed('imani@x.test', 'Imani Hassan, first ninety days', 'KEEP', 'http://x', 'NEW_HIRE');
     const words = sent[0].html.replace(/<[^>]+>/g, '');
-    expect(words).toContain('Everything in the check-in is kept, and the people in it can still read it.');
+    expect(words).toContain('Everything in it is kept, and you can still read it.');
     expect(words).not.toMatch(/parties|permanent/);
   });
 });

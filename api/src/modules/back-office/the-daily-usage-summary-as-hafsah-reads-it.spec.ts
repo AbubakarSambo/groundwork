@@ -127,12 +127,12 @@ function aDatabase(w = aWorld(), settings: Record<string, any> = {}, roster: { u
 
 function aMailer() {
   const sent: { to: string; subject: string; html: string; text: string }[] = [];
-  return { sent, sendTheDailyUsageSummary: async (to: string, subject: string, html: string, text: string) => { sent.push({ to, subject, html, text }); return { sent: true }; } };
+  return { sent, sendTheDailyUsageSummary: async (to: string, mail: { subject: string; html: string; text: string }) => { sent.push({ to, ...mail }); return { sent: true }; } };
 }
 
 async function theEmail() {
   const usage = theUsage(theCountedRecord(await readTheRows(aDatabase())), NOW);
-  return { usage, mail: theUsageEmail(usage, 8) };
+  return { usage, mail: theUsageEmail(usage, 8, 'https://app.groundwork.test/admin/dashboard') };
 }
 
 describe('who the usage counts (the same rules as the production SQL)', () => {
@@ -163,10 +163,11 @@ describe('who the usage counts (the same rules as the production SQL)', () => {
 
   it("counts completed sessions, people once, repeats, the week and what was not finished, without staff, setup, quiet closes or the demos", async () => {
     const { usage } = await theEmail();
-    expect(usage.completed).toEqual({ all: 10, external: 8, internal: 2 });
-    expect(usage.notFinished).toEqual({ all: 3, openNow: 1, declinedAfterStarting: 1, closedByTheClockAfterAnswering: 1 });
+    /* Changed 30 December 2026 (Hafsah): the one session that ran out of time half answered is not finished, so it is no longer counted as finished too. */
+    expect(usage.completed).toEqual({ all: 9, external: 7, internal: 2 });
+    expect(usage.notFinished).toEqual({ all: 3, openNow: 1, declinedAfterStarting: 1, ranOutOfTimeAfterAnswering: 1 });
     /* Peter is at both: once on each side, and once in the total. */
-    expect(usage.people).toEqual({ once: { all: 4, external: 3, internal: 2 }, twice: 2, fiveTimes: 1 });
+    expect(usage.people).toEqual({ once: { all: 3, external: 2, internal: 2 }, twice: 2, fiveTimes: 1 });
     expect(usage.thisWeek).toEqual({ people: 2, checkIns: 2, organisations: 2 });
     expect(usage.since).toEqual({ signUps: 1, completed: 3 });
     /* Each total beside its change since this time yesterday: the same count on the record as it stood 24 hours ago. */
@@ -176,7 +177,7 @@ describe('who the usage counts (the same rules as the production SQL)', () => {
     expect({ started: usage.started, fifth: usage.fifth }).toEqual({ started: 2, fifth: 1 });
     expect(usage.billing).toEqual({ paying: 1, freeNow: 1, paidSaid: '$25.00' });
     const drop = usage.organisations.find((o) => o.name === 'Drop Access')!;
-    expect(drop).toMatchObject({ people: 3, checkIns: 1, completed: 8, reachedAFifthSession: true });
+    expect(drop).toMatchObject({ people: 3, checkIns: 1, completed: 7, reachedAFifthSession: true });
     expect(usage.organisations.find((o) => o.name === 'Coamana Field Team')).toMatchObject({ isNew: true, people: 2, checkIns: 1, completed: 2, reachedAFifthSession: false });
   });
 });
@@ -184,7 +185,7 @@ describe('who the usage counts (the same rules as the production SQL)', () => {
 describe('the email, as Hafsah reads it', () => {
   it('reads like this', async () => {
     const { mail } = await theEmail();
-    expect(mail.subject).toBe('Groundwork usage on Tuesday 3 November, with 1 new sign-up and 3 sessions completed since yesterday');
+    expect(mail.subject).toBe('3 signed up, 1 reached a fifth session');
     expect(mail.text).toMatchSnapshot();
   });
 
@@ -196,13 +197,13 @@ describe('the email, as Hafsah reads it', () => {
       "1 organisation pays, as far as Groundwork's own records say, and 1 is on a free trial or free time now. $25.00 has been recorded as paid so far. Stripe is the full record of money.",
       'Of the 1 person whose first session was at least 4 weeks ago, 1 completed another session 4 weeks or more after it.',
       "Nobody's first session was 8 weeks ago or more yet.",
-      "10 sessions have been completed so far (3 more since yesterday), 8 at client organisations and 2 at Coamana's own.",
-      '3 sessions were started and not finished. 1 is still open, 1 was declined after it began, and 1 was closed by the clock after the person had answered part of it. The ones closed by the clock are also counted as completed, as the product counts them.',
-      "4 people have completed a check-in (1 more since yesterday), 3 at client organisations and 2 at Coamana's own. Somebody at both is counted once in the total.",
+      "9 sessions have been completed so far (3 more since yesterday), 7 at client organisations and 2 at Coamana's own.",
+      '3 sessions were started and not finished. 1 is still open, 1 was declined after it began, and 1 was not finished in time, after the person had answered part of it.',
+      "3 people have completed a check-in (1 more since yesterday), 2 at client organisations and 2 at Coamana's own. Somebody at both is counted once in the total.",
       'Of them, 2 people have completed two or more sessions (no change since yesterday), and 1 person has completed five or more (1 more since yesterday).',
       'This week, since Monday 2 November, 2 people completed a session, in 2 check-ins at 2 organisations.',
       'This is a client organisation. It signed up on 1 October 2026 and has a free trial on the Small Team plan until 30 November 2026.',
-      'It has 1 check-in with 3 people on them, and 8 sessions have been completed.',
+      'It has 1 check-in with 3 people on them, and 7 sessions have been completed.',
       'It has reached a fifth session.',
       "This organisation is new since yesterday. This is one of Coamana's own organisations. It signed up on 2 November 2026 and has not chosen a plan or paid.",
       'This is a client organisation. It signed up on 1 September 2026 and pays for the Starter plan.',
@@ -233,7 +234,8 @@ describe('the job', () => {
     /* Every hour of two Lagos days, each one run twice, as a second copy of the API would. */
     for (let h = 0; h < 48; h++) for (const copy of [1, 2]) await cron.everyHour(new Date(Date.UTC(2026, 10, 2, 23 + h, 0, copy)));
     expect(mailer.sent.map((m) => m.to)).toEqual(['hjumare@gmail.com', 'hjumare@gmail.com']);
-    expect(mailer.sent.map((m) => m.subject.slice(0, 33))).toEqual(['Groundwork usage on Tuesday 3 Nov', 'Groundwork usage on Wednesday 4 N']);
+    /* The subject is the figures now, so the day is read in the words. */
+    expect(mailer.sent.map((m) => /on (\w+ \d+ \w+), Lagos time/.exec(m.text)?.[1])).toEqual(['Tuesday 3 November', 'Wednesday 4 November']);
   });
 
   it('goes at the hour chosen, and not at all when turned off', async () => {

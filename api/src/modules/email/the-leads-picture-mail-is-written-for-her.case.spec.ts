@@ -85,6 +85,7 @@ describe('the shared-picture email Grace reads is written for her', () => {
     expect(SYNTHESIS_RULES).not.toMatch(/write it as[^.]*\baccount/i);
     const said = 'You said that no sales have been confirmed with proof of payment, while Kevin Omondi said that a 40-unit sale has been closed and paid for';
     const lines = theFirstInsight({ ...TUESDAY, whereThingsStand: { ...TUESDAY.whereThingsStand, differences: [said, 'Another'] } }, 'Sales team, Q4', { isTheLead: true })!.lines;
-    expect(lines[0]).toBe(`${said}, and one more difference is still open.`);
+    /* Changed 30 December 2026 (every email looks right): the main thing is on its own, and how many more is the line after it. */
+    expect(lines.slice(0, 2)).toEqual([`${said}.`, '1 more difference is still open.']);
   });
 });

@@ -57,7 +57,7 @@ describe('a report event sends one mail to each person who has a report to read'
       await service.tellThemTheReportIsReady('g', week);
     }
     for (const who of ['lucy', 'joel', 'mary']) expect(mails.filter((m) => m.to === `${who}@sales.test`)).toHaveLength(5);
-    expect(new Set(mails.filter((m) => m.to === 'joel@sales.test').map((m) => m.subject))).toEqual(new Set(['Your report for "Sales updates" is ready']));
+    expect(new Set(mails.filter((m) => m.to === 'joel@sales.test').map((m) => m.subject))).toEqual(new Set(['Your report is ready: Sales updates']));
   });
 
   it('Ruth and Sam, who were invited and never started, are sent no report mail at all', async () => {

@@ -71,27 +71,27 @@ describe('the shared picture mail says who checked in, from the session\'s own r
   it('never tells Mercy, who had not answered, that everybody has checked in', async () => {
     const read = await theMails(tuesday);
     expect(read('mercy@dropaccess.test')).not.toContain('Everybody on Sales team, Q4 has now checked in');
-    expect(read('mercy@dropaccess.test')).toContain('Kevin Omondi and Amos Kiprono have checked in for check-in 2 of Sales team, Q4, and the shared picture is made from what they said.');
+    expect(read('mercy@dropaccess.test')).toContain('Kevin Omondi and Amos Kiprono have checked in for check-in 2 of Sales team, Q4, and the report is made from what they said.');
     expect(read('mercy@dropaccess.test')).toContain('You and Joseph Kariuki have not checked in for it yet.');
   });
 
   it('tells Kevin, who did answer, that he is one of the two and who is still to come', async () => {
     const read = await theMails(tuesday);
-    expect(read('kevin@dropaccess.test')).toContain('You and Amos Kiprono have checked in for check-in 2 of Sales team, Q4, and the shared picture is made from what you each said.');
+    expect(read('kevin@dropaccess.test')).toContain('You and Amos Kiprono have checked in for check-in 2 of Sales team, Q4, and the report is made from what you each said.');
     expect(read('kevin@dropaccess.test')).toContain('Mercy Wairimu and Joseph Kariuki have not checked in for it yet.');
   });
 
   it('says it by count, never by name, where people in the check-in are not named to each other', async () => {
     const read = await theMails(tuesday, { peersVisibleToEachOther: false });
     const mercy = read('mercy@dropaccess.test');
-    expect(mercy).toContain('Two other people have checked in for check-in 2 of Sales team, Q4, and the shared picture is made from what they said.');
+    expect(mercy).toContain('Two other people have checked in for check-in 2 of Sales team, Q4, and the report is made from what they said.');
     expect(mercy).toContain('You and one other person have not checked in for it yet.');
     expect(mercy).not.toMatch(/Kevin|Amos|Joseph/);
   });
 
   it('still says everybody has checked in when everybody has', async () => {
     const read = await theMails(tuesday.map((r) => ({ ...r, status: 'COMPLETED' })));
-    expect(read('mercy@dropaccess.test')).toContain('Everybody on Sales team, Q4 has checked in, and the report is ready.');
+    expect(read('mercy@dropaccess.test')).toContain('Everybody has checked in, and the report is ready.');
   });
 
   it('on a standing update, never says "All 5 of them have answered" when only two did, and does when every one asked did (Halden quarter test)', async () => {

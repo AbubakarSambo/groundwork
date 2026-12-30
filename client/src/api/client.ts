@@ -96,6 +96,13 @@ apiClient.interceptors.response.use(
       return Promise.reject(error)
     }
 
+    /* Somebody who came in from a button in an email signs in properly before deleting, billing or a password (an-email-button-opens-pages-only.guard). */
+    if (error.response?.status === 403 && (error.response?.data as { code?: string } | undefined)?.code === 'SIGN_IN_PROPERLY') {
+      useAuthStore.getState().logout()
+      window.location.href = `/auth?why=sign-in-properly&next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`
+      return Promise.reject(error)
+    }
+
     /* The back office door: the page draws it, a toast would only be noise on top. */
     const shutDoor = error.response?.status === 403 && (error.response?.data as { code?: string } | undefined)?.code === 'BACK_OFFICE_CODE_REQUIRED'
     /*

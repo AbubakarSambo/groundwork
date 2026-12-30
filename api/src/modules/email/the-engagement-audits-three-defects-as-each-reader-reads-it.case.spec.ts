@@ -75,13 +75,13 @@ describe('1. "Yours is the last one we are waiting for"', () => {
     await svc.sendReminder('ci1', 'u-wairimu');
     const toVera = sent.find((m) => m.to === 'v@x.test');
     expect(toVera).toBeDefined();
-    expect(text(toVera.html)).toContain('Your check-in for session 1 on "Kenya launch" is still open.');
+    expect(text(toVera.html)).toContain('session 1 on "Kenya launch" takes about ten minutes.');
     expect(text(toVera.html)).not.toMatch(/last one (?:we are|I am) waiting for|shared their side/);
     /* Wairimu finishes: now Vera really is the last one. */
     participants.wairimu.checkIns = [{ id: 'ci-wairimu', status: 'COMPLETED' }];
     sent.length = 0;
     await svc.sendReminder('ci1', 'u-wairimu');
-    expect(text(sent.find((m) => m.to === 'v@x.test').html)).toContain('Everyone else has checked in. Yours is the last one.');
+    expect(text(sent.find((m) => m.to === 'v@x.test').html)).toContain('Everybody else has checked in. Yours is the last one.');
   });
 });
 
@@ -112,10 +112,11 @@ describe('2. who has not checked in yet', () => {
     const { email, sent } = theMails();
     await email.sendParticipantCheckedIn('wairimu@x.test', 'Lucy Test', 'Kenya launch', 'https://app.test/grounds/g1', { names: ['Amina', 'Kwame'], count: 2 });
     const read = text(sent[0].html);
-    expect(read).toContain('Lucy Test has checked in on Kenya launch. Amina and Kwame have not checked in yet.');
+    expect(read).toContain('Amina and Kwame have not checked in yet.');
+    expect(sent[0].subject).toBe('Lucy has checked in: Kenya launch');
     expect(read).not.toMatch(/part(y|ies)/i);
     await email.sendParticipantCheckedIn('wairimu@x.test', 'Kwame Test', 'Kenya launch', 'https://app.test/grounds/g1', { names: [], count: 0 });
-    expect(text(sent[1].html)).toContain('Everyone has now checked in.');
+    expect(text(sent[1].html)).toContain('Everybody has checked in');
   });
 });
 

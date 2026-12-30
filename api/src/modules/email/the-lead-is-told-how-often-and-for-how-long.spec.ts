@@ -34,10 +34,10 @@ describe('how often a check-in runs and for how long', () => {
       .toBe('It asks about R4 Kodi release check every week, from 8am, until Kevin ends it, and takes about ten minutes.');
   });
 
-  it('the lead is greeted by name and told it', async () => {
+  it('the lead is told who asked, which check-in, and it', async () => {
     await aMailService().sendLeadInvite('kevin@kodi.test', 'Kevin', 'Wanjiru', 'R4 Kodi release check', 'https://x.test', { kind: 'LEAD_INVITE', groundId: 'g1' });
     const said = lastMail();
-    expect(said).toContain('Hi Kevin, Wanjiru set up R4 Kodi release check on Groundwork and named you to lead it.');
+    expect(said).toMatch(/Wanjiru asked you to lead a check-in .*It’s called R4 Kodi release check/);
     expect(said).toContain('It asks about R4 Kodi release check every week, from 8am, until 2 February 2027, and takes about ten minutes.');
   });
 
@@ -45,7 +45,8 @@ describe('how often a check-in runs and for how long', () => {
     await aMailService().sendParticipantInvite('aisha@kodi.test', 'Kevin', 'R4 Kodi release check', 'tok', undefined, { kind: 'PARTICIPANT_INVITE', participantId: 'p1', groundId: 'g1' });
     const said = lastMail();
     /* Changed for D-312A: the invitation mail says the invitation page's own sentence ("X invited you to the Y check-in"), never "what you are seeing ... from where you sit". */
-    expect(said).toContain('Kevin invited you to the R4 Kodi release check check-in. It asks about R4 Kodi release check every week, from 8am, until 2 February 2027, and takes about ten minutes.');
+    expect(said).toMatch(/Kevin wants to hear from you .*R4 Kodi release check/);
+    expect(said).toContain('It asks about R4 Kodi release check every week, from 8am, until 2 February 2027, and takes about ten minutes.');
     expect(said.match(/ten minutes/g)).toHaveLength(1);
   });
 
@@ -53,7 +54,7 @@ describe('how often a check-in runs and for how long', () => {
     await aMailService().sendTeamUpdateAsk('aisha@kodi.test', 'Kevin', 'Each week, say what shipped, what is blocked and what you need from Kevin.', 'https://x.test', null, false, { kind: 'PARTICIPANT_INVITE', participantId: 'p1', groundId: 'g1' });
     expect(lastMail()).toContain('It asks about R4 Kodi release check every week, from 8am, until 2 February 2027, and takes about ten minutes.');
     /* The report is said once, in plain words (D-134). */
-    expect(lastMail()).toContain('Kevin reads the answers, and they go into one report that everybody who took part receives.');
+    expect(lastMail()).toContain('Kevin reads the answers. They go into one report, and everybody who answers gets it.');
     expect(lastMail().match(/report/g)).toHaveLength(1);
     expect(lastMail()).not.toContain('consolidated');
   });

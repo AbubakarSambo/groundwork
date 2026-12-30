@@ -1,3 +1,4 @@
+import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
 import { sendHeresWhatIsNew, MOST_LISTED } from './heres-what-is-new';
 import { EmailService } from '../email/email.service';
 import { ENGAGEMENT_MOMENT_KEY } from './the-engagement-release-moment';
@@ -22,7 +23,7 @@ function lead(grounds: any[]) {
     user: { findUnique: async () => ({ email: 'wairimu@x.test', firstName: 'Wairimu', deletedAt: null, isActive: true }) },
     notification: { findFirst: async () => null }, scheduledEmail: { findFirst: async () => null },
   };
-  const email = { sendHeresWhatIsNew: jest.fn(async (to: string, subject: string, lines: string[]) => { sent.push({ to, subject, lines }); return 'sent'; }) };
+  const email = { sendHeresWhatIsNew: jest.fn(async (to: string, mail: { subject: string; html: string }) => { sent.push({ to, ...anEmailAsRead(mail) }); return 'sent'; }) };
   return { run: () => sendHeresWhatIsNew({ prisma, email, frontendUrl: 'https://app.test' }, NOW), sent };
 }
 const g = (id: string, label: string, day: number) => ({ id, label, initiatorId: 'u-w', runsUntilEnded: true, createdAt: new Date(Date.UTC(2026, 8, day)) });
@@ -33,18 +34,19 @@ describe('a lead with many check-ins', () => {
     const w = lead(grounds);
     expect(await w.run()).toEqual({ tried: 1 });
     const lines: string[] = w.sent[0].lines;
-    const named = lines.filter((l) => l.startsWith('In "'));
+    /* Each check-in is a row, its name and then its count. */
+    const named = lines.filter((_l, i) => lines[i + 1] === '1 of 2 answered');
     expect(named).toHaveLength(MOST_LISTED);
     /* Each check-in by its own id: two that share a name are two, and both count (7 and 8 here are both named "Sales team, Q4"). */
     expect(named.filter((l) => /Sales team, q4/i.test(l))).toHaveLength(2);
-    expect(lines).toContain('Three more are still going.');
-    expect(w.sent[0].subject).toBe('Here is where your eight check-ins stand, and what is new');
+    expect(lines).toContain('3 more are still going.');
+    expect(w.sent[0].subject).toBe('Your 8 check-ins, and what’s new');
   });
   it('and a lead with a few reads them all, with no count of the rest', async () => {
     const w = lead([g('g1', 'Sales team, Q4', 1), g('g2', 'Kenya launch', 2)]);
     await w.run();
-    expect(w.sent[0].lines.filter((l: string) => l.startsWith('In "'))).toHaveLength(2);
-    expect(w.sent[0].lines.join(' ')).not.toMatch(/more (is|are) still going/);
+    expect(w.sent[0].lines.filter((l: string) => l === '1 of 2 answered')).toHaveLength(2);
+    expect(w.sent[0].words).not.toMatch(/more (is|are) still going/);
   });
 });
 
@@ -53,10 +55,7 @@ describe('two check-ins with the same name are told apart in words the lead alre
     const w = lead([g('g1', 'Sales team, Q4', 3), g('g2', 'Kenya launch', 4), g('g3', 'Sales team, Q4', 12)]);
     await w.run();
     const lines: string[] = w.sent[0].lines;
-    /* Changed 3 November (F5 part 3): each line says the one count's own sentence (grounds/this-sessions-count.ts). */
-    expect(lines).toContain('In "Sales team, Q4", which you started on 12 September, 1 of 2 has answered the first check-in; Omar hasn’t started yet.');
-    expect(lines).toContain('In "Sales team, Q4", which you started on 3 September, 1 of 2 has answered the first check-in; Omar hasn’t started yet.');
-    expect(lines.find((l) => l.startsWith('In "Kenya launch"'))).toMatch(/^In "Kenya launch", 1 of 2 has answered the first check-in/);
+    expect(lines.slice(1, 7)).toEqual(['Sales team, Q4, from 12 September', '1 of 2 answered', 'Kenya launch', '1 of 2 answered', 'Sales team, Q4, from 3 September', '1 of 2 answered']);
   });
 });
 
@@ -72,7 +71,7 @@ describe('the announcement goes first, and the chase is tried the next morning',
     email.deliverNow = jest.fn(async (o: any, _c: any, sender: string) => { await email.writeItDown(o, sender, 'sent', null); return 'sent'; });
     email.holdForTheMorning = jest.fn(async () => false);
     email.theWayToStopBeingChased = jest.fn(async () => '');
-    await email.sendHeresWhatIsNew('wairimu@x.test', 'What is new', ['Hello.'], 'See', 'https://app.test');
+    await email.sendHeresWhatIsNew('wairimu@x.test', { subject: 'What is new', html: '<p>Hello.</p>' });
     const chase = await email.sendNudge('wairimu@x.test', 'Kenya launch', 'https://app.test/c', undefined, undefined, null, 'p1');
     expect(chase).toBe('suppressed');
     expect(notifications.map((n) => [n.sender, n.outcome])).toEqual([['sendHeresWhatIsNew', 'sent'], ['sendNudge', 'suppressed']]);

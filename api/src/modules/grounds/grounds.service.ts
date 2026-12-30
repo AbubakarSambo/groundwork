@@ -1,3 +1,4 @@
+import { mayTakeSomebodyOff, ONLY_WHO_RUNS_IT_TAKES_SOMEBODY_OFF } from './who-may-take-somebody-off';
 import { theSessionANewcomerStartsIn } from './the-session-a-person-is-on';
 import { whatEachPersonSent } from '../board/did-they-say-anything';
 import { WHO_ELSE_ANSWERS, checksInOnlyWhenTheyChoose, owesThisSession } from './the-lead-checks-in-when-they-choose';
@@ -7077,8 +7078,7 @@ export class GroundsService {
   async takeSomebodyOff(input: { groundId: string; organizationId: string; userId: string; role: string; participantId: string }): Promise<{ participantId: string; name: string }> {
     const ground = await this.prisma.ground.findFirst({ where: { id: input.groundId, organizationId: input.organizationId }, select: { initiatorId: true, createdByUserId: true } });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
-    const runsIt = ground.initiatorId === input.userId || (!!ground.createdByUserId && ground.createdByUserId === input.userId);
-    if (!runsIt && input.role !== 'ADMIN') throw new ForbiddenException('Only the person who runs this check-in, or an administrator of the organisation, can take somebody off it.');
+    if (!mayTakeSomebodyOff(ground, input)) throw new ForbiddenException(ONLY_WHO_RUNS_IT_TAKES_SOMEBODY_OFF);
     const p: any = await this.prisma.groundParticipant.findFirst({ where: { id: input.participantId, groundId: input.groundId, leftAt: null }, select: { id: true, userId: true, partyType: true, nameGiven: true, email: true, user: { select: { firstName: true, lastName: true } } } });
     if (!p) throw new NotFoundException('That person is not in this check-in, so check the name and try again.');
     if (p.partyType === PartyType.INITIATOR || p.userId === ground.initiatorId) throw new BadRequestException('The person who runs a check-in cannot be taken off it. Hand it to somebody else first.');

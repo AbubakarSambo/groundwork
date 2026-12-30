@@ -1,9 +1,10 @@
+import { headline, inParagraphs, orReply, say, type AWrittenEmail } from '../email/the-email-parts';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { EmailService } from '../email/email.service';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
 import { theNumberOnRecord } from '../whatsapp/one-number-for-a-person';
 import { theWelcomeHereGoesToTheirNumber, whatTheyHoldHere } from '../grounds/the-lead-adds-a-whatsapp-number';
-import { theDutySaid, whatTheyWillBeAskedAbout, THE_EMAIL_REPLY_LINE } from '../email/the-direct-words';
+import { theDutySaid, whatTheyWillBeAskedAbout } from '../email/the-direct-words';
 import { theAssistantsAddress } from '../email/the-assistants-address';
 import { aStandInListed, whatTheStandInIsTold, whatTheAwayPersonIsTold } from './somebody-approves-in-their-place';
 import { answersUnderTheQuestionsOwnIds, theOldNamesOf } from './the-answers-under-the-questions-own-ids';
@@ -411,8 +412,11 @@ export class SuitesService {
     const said = theDutySaid(by?.firstName, duty, org.name?.trim() || 'your organisation');
     const asked = suite.key === 'stock' && this.stock ? await this.stock.whatTheKeeperIsAsked(reader.organizationId) : whatTheyWillBeAskedAbout(await whatTheyHoldHere(this.prisma, reader.organizationId, keeperUserId));
     if (this.mailer) {
-      const text = [`Hello ${String(who.firstName ?? '').trim() || 'there'},`, `${said}. ${asked}`, THE_EMAIL_REPLY_LINE].join('\n\n');
-      await this.mailer.sendTheAssistantsReply(who.email, said, text, theAssistantsAddress(org)).catch(() => undefined);
+      const mail = {
+        subject: `You now keep ${duty}`,
+        html: headline(`You now keep ${duty}`) + say(`${by?.firstName?.trim() || 'An admin'} asked you to look after it.${suite.key === 'stock' ? ' Let’s start with one question.' : ''}`) + inParagraphs(asked) + orReply(null, 'Just reply to this email.'),
+      };
+      await this.mailer.sendTheAssistantsReply(who.email, mail.subject, mail, theAssistantsAddress(org)).catch(() => undefined);
     }
     const phone = this.whatsapp ? await theNumberOnRecord(this.prisma as any, reader.organizationId, { userId: keeperUserId, email: who.email }).catch(() => null) : null;
     if (phone) await theWelcomeHereGoesToTheirNumber(this.prisma, this.whatsapp as any, { organizationId: reader.organizationId, email: who.email, phone, by: reader.userId, list: { duty, asked } }).catch(() => false);
@@ -427,14 +431,15 @@ export class SuitesService {
     const emails = await this.prisma.user.findMany({ where: { id: { in: [s.forUserId, s.standInUserId] }, deletedAt: null }, select: { id: true, email: true } }).catch(() => [] as { id: string; email: string | null }[]);
     const emailOf = (id: string) => emails.find((u) => u.id === id)?.email ?? null;
     const told: string[] = [];
-    const send = async (id: string, m: { subject: string; text: string }) => {
+    const link = `${(process.env.FRONTEND_URL || '').replace(/\/$/, '')}/today`;
+    const send = async (id: string, m: AWrittenEmail) => {
       const to = emailOf(id);
       if (!to) return;
-      const went = await this.mailer!.sendTheMessageByEmail(to, m.subject, m.text, 'Open Groundwork', null).catch(() => null);
+      const went = await this.mailer!.sendTheMessageByEmail(to, m.subject, m, null, null, undefined, organizationId).catch(() => null);
       if (went) told.push(id);
     };
-    await send(s.standInUserId, whatTheStandInIsTold({ standIn, away, from: s.from, until: s.until, setBy, suites: s.suites }));
-    if (setBy) await send(s.forUserId, whatTheAwayPersonIsTold({ standIn, away, from: s.from, until: s.until, setBy, suites: s.suites }));
+    await send(s.standInUserId, whatTheStandInIsTold({ away, from: s.from, until: s.until, setBy, suites: s.suites }, link));
+    if (setBy) await send(s.forUserId, whatTheAwayPersonIsTold({ standIn, from: s.from, until: s.until, setBy, suites: s.suites }, link));
     return told;
   }
 

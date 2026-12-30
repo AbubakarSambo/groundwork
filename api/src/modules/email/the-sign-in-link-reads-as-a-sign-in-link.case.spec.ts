@@ -20,8 +20,8 @@ describe('the mail with the sign-in link', () => {
     const { svc, sent } = theMail();
     await svc.sendMagicLinkEmail('amina@baridi.test', 'Amina', 'tok');
     const read = text(sent[0].html);
-    expect(sent[0].subject).toBe('Your Groundwork sign-in link');
-    expect(read).toContain('Hi Amina, Click the link below to sign in to Groundwork. No password is needed.');
+    expect(sent[0].subject).toBe('Your sign-in link');
+    expect(read).toMatch(/^Here is your sign-in link (?:&nbsp; )?You don’t need a password\./);
     expect(read).toContain('Sign in');
     expect(read).not.toMatch(/signed up|just signed|Activate/i);
   });
@@ -29,6 +29,6 @@ describe('the mail with the sign-in link', () => {
   it('somebody new reads the same mail and is told the link also finishes setting up', async () => {
     const { svc, sent } = theMail();
     await svc.sendMagicLinkEmail('new@baridi.test', 'Ngozi', 'tok');
-    expect(text(sent[0].html)).toContain('If this is your first time, the same link also finishes setting up your sign-in.');
+    expect(text(sent[0].html)).toContain('If this is your first time, it finishes signing you up too.');
   });
 });

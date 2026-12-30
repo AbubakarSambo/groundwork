@@ -33,7 +33,7 @@ import { anAskKey, giveTheAskBack, queueTheAsk, whatAGapKeyMeans } from '../exec
 import { hasSheAskedForQuiet } from '../executive-onboarding/her-preferences';
 
 export interface OwnerPorts extends ThePorts {
-  progressEmail(to: string, subject: string, text: string): Promise<'sent' | 'held' | 'suppressed'>;
+  progressEmail(to: string, subject: string, text: string, html?: string, organizationId?: string): Promise<'sent' | 'held' | 'suppressed'>;
   /** A question by email. `askKey` is the questions it carries: the door marks them asked only when the mail really goes. */
   askByEmail(a: { organizationId: string; to: string; name: string; subject: string; text: string; askKey?: string }): Promise<'sent' | 'held' | 'suppressed'>;
 }
@@ -239,7 +239,7 @@ async function actForOne(prisma: any, ports: OwnerPorts, a: { organizationId: st
   /* Short on WhatsApp where there is a number; the fuller email where there is not, or where WhatsApp could not take it. */
   let went = false;
   if (me.phone) went = !!(await ports.whatsapp.send({ organizationId, phone: me.phone, text: progressShort(me.firstName, signal), kind: 'year-end-progress' }).catch(() => ({ sent: false }))).sent;
-  if (!went && me.email) { const full = progressFull(me.firstName, signal); went = (await ports.progressEmail(me.email, full.subject, full.text).catch(() => 'suppressed' as const)) !== 'suppressed'; }
+  if (!went && me.email) { const full = progressFull(me.firstName, signal); went = (await ports.progressEmail(me.email, full.subject, full.text, full.html, organizationId).catch(() => 'suppressed' as const)) !== 'suppressed'; }
   if (!went) { out.push({ principalUserId, action: 'not_sent', detail: signal.kind }); return out; }
   for (const m of markers) await told(m, m.startsWith('coverage:') ? data : undefined);
   await told(`progress:${now.toISOString().slice(0, 10)}`);

@@ -3,6 +3,7 @@
  * approves only that person's steps, only between those days, and it ends by itself. Who may approve is checked in code: the one resolver
  * (who-may-decide.ts) hands the step over, and decidesIt lets only the stand-in decide it on those days.
  */
+import { theLinesOf } from '../email/a-mail-as-it-is-read-for-specs';
 import { whoDecidesFrom, decidesIt } from './who-may-decide';
 import { aStandInChanged, theStandInsOn, dutiesFrom, STAND_IN_REFUSED } from './who-holds-each-duty';
 import { aStandInListed, whatTheStandInIsTold, whatTheAwayPersonIsTold, theDaysSaid } from './somebody-approves-in-their-place';
@@ -67,8 +68,9 @@ describe('a stand-in named for some kinds of request decides only those (D-095)'
   });
   it('is said with the kind she named, to the stand-in, to the person away and on Suites', () => {
     const s = { standIn: 'Brian Otieno', away: 'Tomas Okello', ...STAND_IN, suites: ['spend'] as any };
-    expect(whatTheStandInIsTold({ ...s, setBy: null }).text).toBe('Hi Brian, Tomas Okello has named you to approve in Tomas’s place from 18 to 22 January 2027. The requests for spending that would go to Tomas come to you on those days, and only those. After 22 January they go back to Tomas by themselves.');
-    expect(whatTheAwayPersonIsTold({ ...s, setBy: 'Wanjiru Mbugua' }).text).toBe('Hi Tomas, Wanjiru Mbugua has named Brian Otieno to approve in your place from 18 to 22 January 2027. The requests for spending that would come to you go to Brian on those days. After 22 January they come back to you by themselves.');
+    /* Changed 30 December 2026 (every email looks right). */
+    expect(theLinesOf(whatTheStandInIsTold({ ...s, setBy: null }, 'https://x.test/today'))).toEqual(['You approve for Tomas, 18 to 22 January', 'Tomas has asked you to approve spending while Tomas is away. Tomas’s requests come to you on those days only. After 22 January they go back to Tomas.', 'Open approvals (https://x.test/today)']);
+    expect(theLinesOf(whatTheAwayPersonIsTold({ ...s, setBy: 'Wanjiru Mbugua' }, 'https://x.test/today'))).toEqual(['Brian approves for you, 18 to 22 January', 'Wanjiru set this up. Requests for spending go to Brian on those days only. After 22 January they come back to you.', 'Open approvals (https://x.test/today)']);
     expect(aStandInListed({ ...s, suites: ['leave', 'time'] })).toBe('Brian Otieno approves the requests for leave and hours in Tomas Okello’s place from 18 to 22 January 2027.');
   });
 });
@@ -99,7 +101,7 @@ describe('what is kept, and who may keep it', () => {
       organizationSuite: { findUnique: jest.fn(async () => null), upsert: jest.fn(async (a: any) => { writes.push(a); return {}; }) },
       user: { findMany: jest.fn(async () => [{ id: 'u-tomas', email: 'tomas@kodilabs.test' }, { id: 'u-brian', email: 'brian@kodilabs.test' }]) },
     };
-    const mailer: any = { sendTheMessageByEmail: jest.fn(async (to: string, subject: string, text: string) => { sent.push({ to, subject, text }); return 'sent'; }) };
+    const mailer: any = { sendTheMessageByEmail: jest.fn(async (to: string, subject: string, mail: { html: string }) => { sent.push({ to, subject, text: theLinesOf(mail).slice(0, -1).join(' ') }); return 'sent'; }) };
     const svc = new SuitesService(prisma, mailer);
     (svc as any).keepTheChange = jest.fn(async () => undefined);
     return { svc, writes, sent };
@@ -113,8 +115,8 @@ describe('what is kept, and who may keep it', () => {
     expect(writes[0].update.answers.standIns).toEqual([{ ...STAND_IN, setById: 'u-wanjiru' }]);
     expect(r.told.sort()).toEqual(['u-brian', 'u-tomas']);
     console.log(`BRIAN READS\n${sent[0].subject}\n${sent[0].text}\nTOMAS READS\n${sent[1].subject}\n${sent[1].text}`);
-    expect(sent[0]).toEqual({ to: 'brian@kodilabs.test', subject: 'You approve in Tomas’s place from 18 to 22 January 2027', text: 'Hi Brian, Wanjiru Mbugua has named you to approve in Tomas’s place from 18 to 22 January 2027. The requests for leave, spending and hours that would go to Tomas come to you on those days, and only those. After 22 January they go back to Tomas by themselves.' });
-    expect(sent[1]).toEqual({ to: 'tomas@kodilabs.test', subject: 'Brian Otieno approves in your place from 18 to 22 January 2027', text: 'Hi Tomas, Wanjiru Mbugua has named Brian Otieno to approve in your place from 18 to 22 January 2027. The requests for leave, spending and hours that would come to you go to Brian on those days. After 22 January they come back to you by themselves.' });
+    expect(sent[0]).toEqual({ to: 'brian@kodilabs.test', subject: 'You approve for Tomas, 18 to 22 January', text: 'You approve for Tomas, 18 to 22 January Wanjiru has asked you to approve leave, spending and hours while Tomas is away. Tomas’s requests come to you on those days only. After 22 January they go back to Tomas.' });
+    expect(sent[1]).toEqual({ to: 'tomas@kodilabs.test', subject: 'Brian approves for you, 18 to 22 January', text: 'Brian approves for you, 18 to 22 January Wanjiru set this up. Requests for leave, spending and hours go to Brian on those days only. After 22 January they come back to you.' });
   });
 
   it('a member may name one only for themselves', async () => {
@@ -125,7 +127,7 @@ describe('what is kept, and who may keep it', () => {
     jest.useRealTimers();
     /* Tomas named Brian himself, so only Brian is told. */
     expect(sent.map((m) => m.to)).toEqual(['brian@kodilabs.test']);
-    expect(sent[0].text).toBe('Hi Brian, Tomas Okello has named you to approve in Tomas’s place from 18 to 22 January 2027. The requests for leave, spending and hours that would go to Tomas come to you on those days, and only those. After 22 January they go back to Tomas by themselves.');
+    expect(sent[0].text).toBe('You approve for Tomas, 18 to 22 January Tomas has asked you to approve leave, spending and hours while Tomas is away. Tomas’s requests come to you on those days only. After 22 January they go back to Tomas.');
   });
 });
 
@@ -135,7 +137,7 @@ describe('said the same way everywhere', () => {
     expect(theDaysSaid('2027-01-30', '2027-02-03')).toBe('from 30 January to 3 February 2027');
     expect(theDaysSaid('2026-12-28', '2027-01-03')).toBe('from 28 December 2026 to 3 January 2027');
     expect(theDaysSaid('2027-01-18', '2027-01-18')).toBe('on 18 January 2027');
-    expect(whatTheStandInIsTold({ standIn: 'Brian Otieno', away: 'Tomas Okello', ...STAND_IN, setBy: null }).text).not.toMatch(/:/);
-    expect(whatTheAwayPersonIsTold({ standIn: 'Brian Otieno', away: 'Tomas Okello', ...STAND_IN, setBy: 'Wanjiru Mbugua' }).text).not.toMatch(/:/);
+    expect(theLinesOf(whatTheStandInIsTold({ away: 'Tomas Okello', ...STAND_IN, setBy: null }, '')).join(' ')).toMatch(/^You approve for Tomas[^:]*$/);
+    expect(theLinesOf(whatTheAwayPersonIsTold({ standIn: 'Brian Otieno', ...STAND_IN, setBy: 'Wanjiru Mbugua' }, '')).join(' ')).toMatch(/^Brian approves for you[^:]*$/);
   });
 });

@@ -12,21 +12,6 @@ const p = (s: string) => `<p>${esc(s)}</p>`;
 const BUTTON = MAIL_BUTTON;
 const button = (url: string, label: string) => `<p><a href="${url}" style="${BUTTON}">${esc(label)}</a></p>`;
 
-/** The report is ready: the finding first, as the reader is served it, then the link. */
-export function theReportReadyDirectly(
-  label: string,
-  reportUrl: string,
-  insight: string[] | null | undefined,
-  whoCheckedIn: string[] | null | undefined,
-  sharedByAnAdminSentence: string | null | undefined,
-  chat: { url: string; label: string } | null | undefined,
-): string {
-  const lines = insight?.length ? insight : whoCheckedIn?.length ? whoCheckedIn : [`Everybody on ${label} has checked in, and the report is ready.`];
-  return lines.map(p).join('') +
-    (sharedByAnAdminSentence ? p(sharedByAnAdminSentence) : '') +
-    (chat ? button(chat.url, chat.label) + `<p><a href="${reportUrl}">Read the report</a></p>` : button(reportUrl, 'Read the report'));
-}
-
 /**
  * A check-in invitation: who asks, what it is, how long it takes, and the button. No note about who sees what they say (Hafsah's
  * standards of 2 November 2026: "no privacy notes in messages or screens"; channels month, run 12, R12-11). Who may read what is unchanged.
@@ -119,11 +104,3 @@ export function theInvitationHereSaid(from: string | null | undefined, organisat
 
 /** The same, for WhatsApp: the invitation there is a welcome that says how to answer (theWelcome). */
 export const THE_WHATSAPP_REPLY_LINE = 'You can answer here with a message, a photo, a voice note or a document, and you can forward me a letter or a message too.';
-
-/** Somebody checked in: who, on which check-in, what they reported where the lead may read it, who is still to come, and the link. */
-export function somebodyCheckedInDirectly(a: { name: string; label: string; reported: string[]; stillToCome: string | null; url: string }): string {
-  return `<p><strong>${esc(a.name)}</strong> has checked in on <strong>${esc(a.label)}</strong>.</p>` +
-    a.reported.map(p).join('') +
-    p(a.stillToCome ?? 'Everyone has now checked in.') +
-    button(a.url, 'Read the check-in');
-}

@@ -1,4 +1,5 @@
 import { EmailService } from './email.service';
+import { theLinesOf } from './a-mail-as-it-is-read-for-specs';
 
 /**
  * THE INVITATION EMAIL'S SUBJECT IS THE CHECK-IN'S NAME, AND THE NAME IS THE TOPIC (U.6 review).
@@ -25,22 +26,25 @@ describe('the invitation email subject', () => {
       'daniel@x.test', 'Hafsah', 'tok', undefined, { kind: 'PARTICIPANT_INVITE', participantId: 'p1', groundId: 'g1' },
     );
     expect(out).toHaveLength(1);
-    expect(out[0].subject).toBe('Hafsah invited you to the Help someone get back on track check-in');
-    expect(out[0].html).toContain('Hafsah invited you to the Help someone get back on track check-in.');
-    const theName = /^Hafsah invited you to the (.*) check-in$/.exec(out[0].subject)![1];
+    /* Changed 30 December 2026 (every email looks right): the design's subject says who is asking and then the name. */
+    expect(out[0].subject).toBe('Hafsah wants to hear from you: Help someone get back on track');
+    expect(theLinesOf(out[0]).slice(0, 2)).toEqual(['Hafsah wants to hear from you', 'Help someone get back on track']);
+    const theName = /^Hafsah wants to hear from you: (.*)$/.exec(out[0].subject)![1];
     expect(theName).toBe('Help someone get back on track');
     expect(theName).not.toMatch(/^Daniel\b/);
     expect(out[0].subject).not.toContain('Daniel');
   });
 
   /* Recording 21, F1.6A: the office was named only in the sender. The subject and the first line name it, as WhatsApp does. */
-  it('names the organisation in the subject and the first line, and never a made-up workspace name', async () => {
+  /* Changed 30 December 2026 (every email looks right): the design's subject is who and which check-in; the office is named beside the check-in at the top of the message. */
+  it('names the organisation beside the check-in, and never a made-up workspace name', async () => {
     const office = sent('Kodi Labs');
     await office.email.sendTheInviteThisGroundSends({ scenario: 'PIP', brief: null, label: 'Federal requests' }, 'tunde@x.test', 'Abubakar', 'tok', undefined, { kind: 'PARTICIPANT_INVITE', participantId: 'p1', groundId: 'g1' });
-    expect(office.out[0].subject).toBe('Abubakar invited you to the Federal requests check-in at Kodi Labs');
-    expect(office.out[0].html).toContain('Abubakar invited you to the Federal requests check-in at Kodi Labs.');
+    expect(office.out[0].subject).toBe('Abubakar wants to hear from you: Federal requests');
+    expect(theLinesOf(office.out[0])[1]).toBe('Federal requests, at Kodi Labs');
     const workspace = sent('Wanjiru’s workspace');
     await workspace.email.sendTheInviteThisGroundSends({ scenario: 'PIP', brief: null, label: 'Federal requests' }, 'tunde@x.test', 'Abubakar', 'tok', undefined, { kind: 'PARTICIPANT_INVITE', participantId: 'p1', groundId: 'g1' });
-    expect(workspace.out[0].subject).toBe('Abubakar invited you to the Federal requests check-in');
+    expect(theLinesOf(workspace.out[0])[1]).toBe('Federal requests');
+    expect(workspace.out[0].html).not.toContain('workspace');
   });
 });

@@ -1,3 +1,4 @@
+import { headline, list, rows, say, small, type AWrittenEmail } from '../email/the-email-parts';
 import { WHAT_SAYS_THEY_ARE_STILL_HERE, theyHaveLeft } from '../users/still-in-this-organisation';
 import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from '../grounds/the-sessions-done';
 import { theOrganisationsZone } from '../../common/the-organisations-own-day';
@@ -11,7 +12,6 @@ import { THEIR_KEYS_CANNOT_BE_OPENED } from '../whatsapp/an-organisations-own-ke
 import { BY_EMAIL_NOTICE, BY_EMAIL_ROUTINE, THE_OPENING_EMAILS } from '../whatsapp/by-email-instead';
 import { ROUTINE_EMAILS, aRoutineWhatsApp } from './one-routine-message-a-day';
 import { SKIPPED } from './never-the-same-words-twice';
-import { MAIL_TD, MAIL_TH } from '../email/the-kits-look-in-an-email';
 /* The lead's own nudge on WhatsApp (the-leads-own-nudge.ts, NUDGE_KIND), named here so this read-only alert does not load the sender. */
 const NUDGE_KIND = 'lead-nudge';
 
@@ -378,8 +378,6 @@ const HEADINGS: Record<ProblemKind, string> = {
   'not-sent-on-purpose': 'Messages not sent on purpose',
 };
 
-const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
 /** One person's week, as a sentence. */
 export function theirWeek(r: AResponseRate): string {
   const sent = `${r.name} was sent ${r.opened} ${r.opened === 1 ? 'check-in' : 'check-ins'}`;
@@ -389,49 +387,42 @@ export function theirWeek(r: AResponseRate): string {
 }
 
 /** The email, as subject, plain text and HTML. Null when nothing went wrong. */
-export function theAlertEmail(found: WhatWentWrong): { subject: string; text: string; html: string } | null {
+const A_CLIENTS_MOST = 3;
+export function theAlertEmail(found: WhatWentWrong): (AWrittenEmail & { text: string }) | null {
   if (!found.organisations.length) return null;
   const delivery = found.organisations.filter((o) => o.problems.some((p) => p.kind !== 'nobody-answered' && p.kind !== 'not-sent-on-purpose')).length;
   const unanswered = found.organisations.filter((o) => o.problems.some((p) => p.kind === 'nobody-answered')).length;
   const n = delivery || unanswered || found.organisations.length;
   const clients = `${n} ${n === 1 ? 'client' : 'clients'}`;
-  const subject = delivery
-    ? `Groundwork: ${clients} had messages that did not go out yesterday`
-    : unanswered
-      ? `Groundwork: ${clients} had a check-in nobody answered yesterday`
-      : `Groundwork: ${clients} had messages not sent on purpose yesterday`;
+  const subject = delivery ? `${clients} had messages that didn’t go out` : unanswered ? `${clients} had a check-in nobody answered` : `${clients} had messages not sent on purpose`;
   const opening = `This is what went wrong yesterday, ${found.day}, for Groundwork's clients. Only the organisations with a problem are listed.`;
   const closing = 'This email goes to the delivery alert address set in the back office, under Admin and then System. It is sent only on a day when something went wrong.';
   const text: string[] = [opening, ''];
-  const html: string[] = [`<p>${esc(opening)}</p>`];
   for (const o of found.organisations) {
     text.push(o.name, '');
-    html.push(`<h2 style="font-size:17px;margin:24px 0 8px">${esc(o.name)}</h2>`);
     for (const kind of Object.keys(HEADINGS) as ProblemKind[]) {
       const lines = o.problems.filter((p) => p.kind === kind);
       if (!lines.length) continue;
       text.push(HEADINGS[kind], ...lines.map((l) => `- ${l.sentence}`), '');
-      html.push(`<h3 style="font-size:14px;margin:16px 0 6px">${esc(HEADINGS[kind])}</h3><ul style="margin:0;padding-left:20px">${lines.map((l) => `<li style="margin:0 0 6px">${esc(l.sentence)}</li>`).join('')}</ul>`);
     }
     if (o.rates.length) {
       const heading = `How each person at ${o.name} answered in the last 7 days`;
       text.push(heading, ...o.rates.map((r) => `- ${theirWeek(r)}`), '');
-      html.push(
-        `<h3 style="font-size:14px;margin:16px 0 6px">${esc(heading)}</h3>`
-        + `<table style="border-collapse:collapse"><thead><tr><th style="${MAIL_TH}">Person</th><th style="${MAIL_TH}">Opened</th><th style="${MAIL_TH}">Answered</th><th style="${MAIL_TH}">Not answered</th><th style="${MAIL_TH}">Answered (percent)</th></tr></thead><tbody>`
-        + o.rates.map((r) => `<tr><td style="${MAIL_TD}">${esc(r.name)}</td><td style="${MAIL_TD}">${r.opened}</td><td style="${MAIL_TD}">${r.answered}</td><td style="${MAIL_TD}">${r.notAnswered}</td><td style="${MAIL_TD}">${r.percent}</td></tr>`).join('')
-        + '</tbody></table>',
-      );
     }
   }
   text.push(closing);
-  html.push(`<p style="margin-top:24px;color:#4E4236">${esc(closing)}</p>`);
-  return { subject, text: text.join('\n'), html: html.join('') };
+  /* The email says the first three of each client's; every one, and how each person answered that week, is in the plain-text part. */
+  const html = headline(subject)
+    + found.organisations.map((o) => rows([{ title: o.name, line: o.problems.length === 1 ? 'One thing went wrong.' : `${o.problems.length} things went wrong.`, colour: 'red' }])
+      + list(o.problems.slice(0, A_CLIENTS_MOST).map((x) => x.sentence))
+      + (o.problems.length > A_CLIENTS_MOST ? say(`And ${o.problems.length - A_CLIENTS_MOST} more.`) : '')).join('')
+    + small(`Yesterday, ${theDayItWas(new Date(`${found.day}T12:00:00Z`))}. You get this only when something goes wrong. Change the address in Admin, System.`);
+  return { subject, text: text.join('\n'), html };
 }
 
 export interface TheAlertDoors {
   prisma: any;
-  email: { sendTheDailyDeliveryAlert(to: string, subject: string, html: string, text: string): Promise<{ sent: boolean }> };
+  email: { sendTheDailyDeliveryAlert(to: string, mail: AWrittenEmail & { text: string }): Promise<{ sent: boolean }> };
   env?: Record<string, string | undefined>;
 }
 
@@ -442,6 +433,6 @@ export async function sendTheDailyDeliveryAlert(doors: TheAlertDoors, now: Date 
   const found = await whatWentWrongYesterday(doors.prisma, now);
   const mail = theAlertEmail(found);
   if (!mail) return { sent: false, to, organisations: 0, why: 'Nothing went wrong yesterday.' };
-  const result = await doors.email.sendTheDailyDeliveryAlert(to, mail.subject, mail.html, mail.text);
+  const result = await doors.email.sendTheDailyDeliveryAlert(to, mail);
   return { sent: !!result?.sent, to, organisations: found.organisations.length };
 }

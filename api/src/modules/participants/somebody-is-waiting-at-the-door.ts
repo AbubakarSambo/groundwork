@@ -79,7 +79,7 @@ export async function tellTheAdminsSomebodyIsWaiting(
   for (const admin of admins) {
     await deps.email
       .sendSomebodyIsWaiting(admin.email, admin.firstName ?? 'there', who, addedBy, ground?.label ?? null, {
-        name, organisationName: org?.name ?? null,
+        name, organisationName: org?.name ?? null, organizationId,
         cameThroughTheLink: how.cameThroughTheLink === true,
         cameThroughTheOrganisationsLink: how.cameThroughTheOrganisationsLink === true,
         /* The reader is "you", never their own name (messages test, 19 October, finding 7). */

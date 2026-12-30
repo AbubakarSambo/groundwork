@@ -25,8 +25,8 @@ describe('a name Groundwork made up is not said as the organisation', () => {
     const read = sent[0].subject + ' ' + sent[0].html.replace(/<[^>]+>/g, ' ');
     expect(read).not.toMatch(/workspace/i);
     /* Changed 19 December 2026 (the 19 December demo run, F1.6): the invitation is the welcome, signed by whoever invited them; with nobody named, it is said plainly. */
-    expect(sent[0].subject).toBe('You have been invited to your team');
-    expect(read).toContain('You have been invited to your team.');
+    expect(sent[0].subject).toBe('You’ve been invited to the team');
+    expect(read).toContain('Welcome to the team');
     /* Changed 13 December 2026 (channels month, run 12, R12-11; Hafsah's standards of 2 November 2026: "no privacy notes in messages or screens"): the admins' line about who reads what is gone too. */
     expect(read).not.toContain('Admins can read');
   });

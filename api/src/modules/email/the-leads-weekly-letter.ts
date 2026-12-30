@@ -1,3 +1,5 @@
+import { aNumber as theNumberBlock, b, button, circles, headline, rows, say, sayAll, section, type AWrittenEmail } from './the-email-parts';
+import type { DeliveryContext } from './delivery.service';
 import { theOrganisationsZone, inTheOrganisationsDay } from '../../common/the-organisations-own-day';
 import { whatEachPersonSent } from '../board/did-they-say-anything';
 import { theSessionAndItsCount } from '../grounds/this-sessions-count';
@@ -72,7 +74,6 @@ const capital = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
 const listed = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
 export const THE_SUBJECT = "Your team's week";
-export const THE_LINK_SAYS = "See this week's picture";
 
 /** One check-in's week, counted. */
 export interface AWeekInOneCheckIn {
@@ -239,25 +240,27 @@ export function theWeekInSentences(w: AWeekInOneCheckIn): string[] {
 }
 
 export interface TheLetter {
-  subject: string;
-  /** One paragraph each, as plain sentences. A check-in's own name is a paragraph of its own only when there is more than one. */
-  lines: string[];
-  linkLabel: string;
   linkPath: 'board' | 'grounds';
   /** The one check-in the link opens, when there is one. */
   groundId: string | null;
+  mail(link: string): AWrittenEmail;
 }
 
 /** Something happened this week that a lead would want to read: somebody checked in, or something was settled. */
 /* A lead alone in her own check-in has no team to write to about. */
 export const somethingUsefulHappened = (w: AWeekInOneCheckIn): boolean => w.ofHowMany >= 2 && (w.checkedIn > 0 || w.done > 0 || (w.moved?.length ?? 0) > 0 || (w.risks?.length ?? 0) > 0);
 
+/** At most two findings and three risks, each a sentence. */
+export function theFindingsAndTheRisksOf(w: Pick<AWeekInOneCheckIn, 'findings' | 'risks'>): { findings: string[]; risks: string[] } {
+  const clean = (xs: string[] | undefined, most: number) => (xs ?? []).map((x) => String(x ?? '').trim()).filter(Boolean).slice(0, most);
+  return { findings: clean(w.findings, 2), risks: clean(w.risks, 3) };
+}
+
 /** What the report found and what is at risk, first in each check-in's part (R12). Nothing where the report and the risks hold nothing. */
 export function whatTheReportFoundAndWhatIsAtRisk(w: Pick<AWeekInOneCheckIn, 'findings' | 'risks'>): string[] {
   const out: string[] = [];
-  const findings = (w.findings ?? []).map((f) => String(f ?? '').trim()).filter(Boolean).slice(0, 2);
+  const { findings, risks } = theFindingsAndTheRisksOf(w);
   if (findings.length) out.push(`Here is what the report found. ${findings.join(' ')}`);
-  const risks = (w.risks ?? []).map((r) => String(r ?? '').trim()).filter(Boolean).slice(0, 3);
   for (const [i, r] of risks.entries()) out.push(`${i === 0 ? (risks.length === 1 ? 'Here is what is at risk. ' : 'Here is what is at risk, the most urgent first. ') : ''}${r}`);
   return out;
 }
@@ -295,29 +298,45 @@ export function theRestOfTheWeekIn(w: AWeekInOneCheckIn, roomForToDo: number): s
 export function theLeadsLetter(weeks: AWeekInOneCheckIn[], opts: { onlyWhenSomethingHappened?: boolean } = {}): TheLetter | null {
   const counted = weeks.filter((w) => w.ofHowMany > 0).filter((w) => !opts.onlyWhenSomethingHappened || somethingUsefulHappened(w));
   if (!counted.length) return null;
-  const moving = counted.some((w) => w.saidWhatNext > 0 || w.done > 0);
-  const lines = [moving ? 'Your team is starting to move.' : "Here is your team's week."];
-  /* Three recommendations at most, over the whole letter (spec section 24). */
+  /* Three things to do at most, over the whole letter (spec section 24). */
   let room = 3;
-  /* One next check-in in the whole letter, the first one: the same suggestion under each of two check-ins is the same advice twice (found on the test bed). */
+  /* One next check-in in the whole letter: the same suggestion under two check-ins is the same advice twice. */
   let nextAlreadyShown = false;
-  for (let w of counted) {
-    if (counted.length > 1) lines.push(`"${w.label}"`);
-    lines.push(...whatTheReportFoundAndWhatIsAtRisk(w));
-    const who = theWeekInSentences(w).join(' ');
-    if (who) lines.push(who);
-    /* ONE DECISION ONCE (Drop Access run 1, item 19): a claim the letter's own to-do already says ("Sort out a decision on the KES 4,500
-       price for Juja Hardware") is not said again above it, and to-dos that are the same thing in other words are said once. */
-    /* Where Release 1's switch is on for the check-in's organisation; off, as before. */
-    const toDo = w.releaseOne ? (w.toDo ?? []).filter((t, i, all) => !all.slice(0, i).some((u) => theSameThingInOtherWords(u.do, t.do))) : (w.toDo ?? []);
-    if (w.releaseOne) w = { ...w, toDo };
-    lines.push(...(w.claims ?? []).filter((c) => !w.releaseOne || !toDo.some((t) => theSameThingInOtherWords(c.replace(/^.*? the work is waiting on \S+ for /, '').replace(/\..*$/, ''), t.do))));
-    const rest = theRestOfTheWeekIn(nextAlreadyShown ? { ...w, next: null } : w, room);
-    if (w.next) nextAlreadyShown = true;
-    room -= Math.min(room, (w.toDo ?? []).length);
-    lines.push(...rest);
-  }
-  return { subject: theSubjectFor(counted), lines, linkLabel: THE_LINK_SAYS, linkPath: counted.length === 1 ? 'board' : 'grounds', groundId: counted.length === 1 ? counted[0].groundId : null };
+  const parts = counted.map((w) => {
+    const { findings, risks } = theFindingsAndTheRisksOf(w);
+    /* What moved: with proof where the record holds it, otherwise in the report's words. The newest four. */
+    const moved = [...(w.movedWithProof ?? []).slice(-4), ...withoutRepeats(w.moved ?? []).slice(0, 3)];
+    /* ONE DECISION ONCE (Drop Access run 1, item 19): two that are the same thing in other words are said once, and one that only says
+       again what moved is not said. */
+    const toDo = (w.toDo ?? []).filter((x, i, all) => (!w.releaseOne || !all.slice(0, i).some((u) => theSameThingInOtherWords(u.do, x.do))) && !moved.some((m) => saysTheSame(m, `${x.do} ${x.why ?? ''}`)));
+    const claims = (w.claims ?? []).filter((c) => !w.releaseOne || !toDo.some((x) => theSameThingInOtherWords(c.replace(/^.*? the work is waiting on \S+ for /, '').replace(/\..*$/, ''), x.do)));
+    const needs = [
+      ...(w.needsYou ?? []).map((n) => ({ title: n.says.trim().replace(/\.+$/, ''), line: n.evidence.join(' ') || null })),
+      ...toDo.map((x) => ({ title: x.do.trim().replace(/\.+$/, ''), line: x.why?.trim() || null })),
+    ].slice(0, room);
+    room -= needs.length;
+    const next = nextAlreadyShown ? null : w.next ?? null;
+    if (next) nextAlreadyShown = true;
+    const reminded = (w.reminded ?? []).filter(aNameToList).filter((n) => w.notYet.includes(n));
+    const theLast = [...(w.theTarget ? [w.theTarget] : []), ...theWeekInSentences(w), ...(reminded.length ? [`I’ve already reminded ${listed(reminded)} this week.`] : [])];
+    return (counted.length > 1 ? say(b(w.label), 22) : '')
+      + (w.checkedIn || counted.length > 1 ? theNumberBlock({ colour: w.checkedIn >= w.ofHowMany ? 'green' : 'amber', n: w.checkedIn, after: `of ${w.ofHowMany} checked in`, picture: circles(w.checkedIn, w.ofHowMany) }) : '')
+      + sayAll(...theLast)
+      + (findings.length ? section('The report found') + sayAll(...findings) : '')
+      + (moved.length ? section('What moved') + sayAll(...moved) : '')
+      + (risks.length ? section('What could go wrong') + sayAll(...risks) : '')
+      + (claims.length || needs.length ? section('Needs you') + rows(needs) + sayAll(...claims) : '')
+      + (next ? section('A good next step') + say(next) : '');
+  });
+  const answerable = new Set(counted.flatMap((w) => w.answerableIds ?? [])).size || counted.reduce((n, w) => n + w.ofHowMany, 0);
+  const checkedIn = new Set(counted.flatMap((w) => w.checkedInIds ?? [])).size || counted.reduce((n, w) => n + w.checkedIn, 0);
+  const settled = counted.reduce((n, w) => n + w.done, 0), waiting = counted.reduce((n, w) => n + w.waiting, 0);
+  const also = waiting ? `, ${waiting} ${waiting === 1 ? 'thing' : 'things'} still waiting` : settled ? `, ${settled} ${settled === 1 ? 'thing' : 'things'} done` : '';
+  return {
+    linkPath: counted.length === 1 ? 'board' : 'grounds',
+    groundId: counted.length === 1 ? counted[0].groundId : null,
+    mail: (link) => ({ subject: `Your team’s week: ${checkedIn} of ${answerable} checked in${also}`, html: headline('Your team’s week') + parts.join('') + button(link, 'See the week') }),
+  };
 }
 
 /**
@@ -552,7 +571,7 @@ export async function theWeekOf(prisma: any, g: { id: string; label: string; ini
  */
 export async function sendTheLeadsWeeklyLetters(
   deps: {
-    prisma: any; email: { sendTheLeadsWeeklyLetter: (to: string, subject: string, lines: string[], linkLabel: string, linkUrl: string) => Promise<unknown> }; frontendUrl: string;
+    prisma: any; email: { sendTheLeadsWeeklyLetter: (to: string, mail: AWrittenEmail, context?: DeliveryContext) => Promise<unknown> }; frontendUrl: string;
     /**
      * EVERY LEAD'S CHECK-INS, NOT ONLY THE ANCHOR'S (engagement spec section 24; decision 117, the anchor follows through the normal flow). Given, the letter is
      * made for each check-in that is still going and whose lead has something useful to read, whatever it was started from, with the anchor's own kept only while
@@ -634,7 +653,7 @@ export async function sendTheLeadsWeeklyLetters(
       const letter = theLeadsLetter(weeks, every ? { onlyWhenSomethingHappened: true } : {});
       if (!letter) return false;
       const linkUrl = letter.linkPath === 'board' ? `${base}/grounds/${letter.groundId}/board` : `${base}/grounds`;
-      await deps.email.sendTheLeadsWeeklyLetter(user.email, letter.subject, letter.lines, letter.linkLabel, linkUrl);
+      await deps.email.sendTheLeadsWeeklyLetter(user.email, letter.mail(linkUrl), { kind: 'OTHER', organizationId: theirs[0]?.organizationId, ...(letter.groundId ? { groundId: letter.groundId } : {}) });
       return true;
     }
   }

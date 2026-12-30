@@ -10,6 +10,7 @@
  *     evidence index (every worked-out figure with where it sits and how it was worked out), and the list of documents read.
  * A line no document backs is said to be unverified, in every layout. Every file is made by the one builder for its kind (files/one-builder-per-format.ts).
  */
+import { facts, headline, inParagraphs, list, quoted, sayAll, section } from '../email/the-email-parts';
 import { aChartOfATable, theChartColumns, theChartSaysAllOf } from '../files/a-chart';
 import { docxOf, pdfOf, pptxOf, aRegisterWorkbookOf, cutAtAWholeWord, TYPE_OF, type AFormat, type ASheet, type ASlide, type Block } from '../files/one-builder-per-format';
 import { aNameAMachineMade } from '../documents/a-documents-name';
@@ -151,6 +152,36 @@ export function theReportInTheChat(w: TheWrittenReport, a: { on: Date; documents
   if (before.length) parts.push(theOfferOfCheckIns(w, true));
   parts.push('I have kept this report, so you can ask me for it again at any time.');
   return parts.join('\n\n');
+}
+
+/** THE EMAIL THE FILES GO WITH: the title, the report in short, what it is made from, and what to do next. The rest is in the files. */
+export function theReportByEmail(w: TheWrittenReport, a: { documents: number; lead: string | null; /** Where it comes every month because of a duty they hold. */ byDuty?: 'finance' | 'chief executive' | null; month?: string | null }): { subject: string; html: string } {
+  const from = a.documents ? `${a.documents} ${a.documents === 1 ? 'document' : 'documents'} you gave me` : aFew(w.sources.map(nameOf), 'other sources') || 'the record';
+  if (a.byDuty) {
+    const top = `Your cash flow${a.month ? ` for ${a.month}` : ''}`;
+    const table = (title: string) => w.sections.flatMap((x) => x.blocks).find((x) => x.table?.title === title)?.table;
+    /* The amount where every line is in one currency, otherwise how many. */
+    const said = (title: string): string => {
+      const x = table(title);
+      if (!x) return '0';
+      const [cur, amt] = [x.columns.indexOf('Currency'), x.columns.indexOf('Amount')];
+      const sums = x.rows.map((r) => ({ currency: String(r[cur] ?? ''), amount: Number(String(r[amt] ?? '').replace(/,/g, '')) }));
+      const one = new Set(sums.map((y) => y.currency)).size === 1 && !!sums[0]?.currency && sums.every((y) => Number.isFinite(y.amount));
+      return one ? `${sums[0].currency} ${sums.reduce((n, y) => n + y.amount, 0).toLocaleString('en-US')}` : String(x.rows.length);
+    };
+    return {
+      subject: top,
+      html: headline(top) + facts([['Payments expected', said('Each payment expected')], ['Payments at risk', said('Payments at risk')], ['Likely new deals', said('Likely deals')]])
+        + sayAll('What was spent, and the dates, are in the attached report.', `You get this every month because you ${a.byDuty === 'finance' ? 'look after finance' : 'are the chief executive'}. To change it or stop it, tell me in Ask or on WhatsApp.`),
+    };
+  }
+  const before = beforeTheFinal(w);
+  return {
+    subject: `Your report: ${w.title}`,
+    html: headline(w.title) + (a.lead ? inParagraphs(a.lead) : '')
+      + (w.summary.length ? (w.summaryAsBullets ? section('The report in short') + list(w.summary.map(aLineSaid)) : quoted(w.summary.map(aLineSaid).join(' '), 'The report in short')) : '')
+      + sayAll(`It’s made from ${from}. The files are attached.`, w.recordStarts, before.length > 0 && theOfferOfCheckIns(w, true)),
+  };
 }
 
 /* The records continue "Ngozi Eze can supply ...", and the model writes them to follow it (RECORDS_NEEDED in writing-the-report.ts): a first

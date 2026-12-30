@@ -1,5 +1,8 @@
 /* Written by tools/merge-specs/merge.mjs: run it again rather than editing this file. Each case file keeps its
    own describe, so its hooks and variables stay its own; the code under test is loaded once for all of them. */
+describe('a-button-that-signs-in', () => {
+  require('./a-button-that-signs-in.case.spec');
+});
 describe('a-failed-sign-in-says-so', () => {
   require('./a-failed-sign-in-says-so.case.spec');
 });

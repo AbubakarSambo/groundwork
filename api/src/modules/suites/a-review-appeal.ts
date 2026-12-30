@@ -128,53 +128,45 @@ export function theAdminReadsSaid(stands: AppealStands, personFirstName: string,
 
 // -- The messages, to the people who need them. Full sentences; never a word of the review or the reasons.
 
-export interface TheMessage { subject: string; lines: string[]; linkLabel: string }
+export interface TheMessage { subject: string; headline: string; lines: string[]; /** What to do, in order. */ steps?: string[]; linkLabel: string }
 
 /** To an admin who may decide it. The person is called by name; "their" is never used for a person who has been named. */
-export function anAppealWaitsForYou(adminFirstName: string | null, personFirstName: string, reviewerFirstName: string | null): TheMessage {
-  const reviewer = reviewerFirstName?.trim() || 'the person who decided it';
+export function anAppealWaitsForYou(_adminFirstName: string | null, personFirstName: string, reviewerFirstName: string | null): TheMessage {
+  const reviewer = reviewerFirstName?.trim() || 'Somebody else';
   return {
-    subject: `${personFirstName} has appealed a decision on a review`,
-    lines: [
-      `Hi ${adminFirstName?.trim() || 'there'},`,
-      `${personFirstName} has appealed ${reviewer}'s decision on ${personFirstName}'s review. You are an admin who did not decide it, so you decide the appeal.`,
-      `Open Groundwork to read the review, ${personFirstName}'s side and the reasons ${personFirstName} gave, and then say whether the decision stands or is changed.`,
-    ],
+    subject: `${personFirstName} appealed a review. Please decide`,
+    headline: `${personFirstName} appealed a review`,
+    lines: [`${reviewer} made the decision. You didn’t, so you decide the appeal.`],
+    steps: ['Read the review.', `Read what ${personFirstName} says, and the reasons.`, 'Say if the decision stays or changes.'],
     linkLabel: 'Read the appeal',
   };
 }
 
 /** To the reviewer, when there is no other admin. */
-export function pleaseAddASecondAdmin(reviewerFirstName: string | null, personFirstName: string, reviewerIsAnAdmin: boolean): TheMessage {
+export function pleaseAddASecondAdmin(_reviewerFirstName: string | null, personFirstName: string, reviewerIsAnAdmin: boolean): TheMessage {
   return {
-    subject: `${personFirstName} has appealed your decision, and it needs a second admin`,
+    subject: `${personFirstName} appealed. Another admin has to decide`,
+    headline: `${personFirstName} appealed your decision`,
     lines: [
-      `Hi ${reviewerFirstName?.trim() || 'there'},`,
-      `${personFirstName} has appealed your decision on ${personFirstName}'s review. An appeal has to be decided by an admin who is not you, and your organisation does not have another one yet.`,
-      reviewerIsAnAdmin
-        ? 'Please add a second admin to Groundwork. The appeal is saved and stays open, and that admin decides it as soon as they are added.'
-        : 'Please add a second admin to Groundwork, or ask an admin of your organisation to. The appeal is saved and stays open, and that admin decides it as soon as they are added.',
+      'An admin who is not you has to decide it, and your organisation doesn’t have another one yet.',
+      reviewerIsAnAdmin ? 'Go to People, choose somebody you trust, and make them an admin.' : 'Ask an admin of your organisation to go to People and make somebody else an admin.',
+      'The appeal is saved and stays open until then.',
     ],
-    linkLabel: 'Open Groundwork',
+    linkLabel: reviewerIsAnAdmin ? 'Add an admin' : 'Open Groundwork',
   };
 }
 
 /** To the person and the reviewer, when it is decided: who decided it and what the outcome is, and never the reasons themselves. */
-export function theAppealWasDecided(firstName: string | null, whoDecidedFirstName: string | null, forThePerson: boolean, personFirstName: string, outcome: string | null): TheMessage {
+export function theAppealWasDecided(_firstName: string | null, whoDecidedFirstName: string | null, forThePerson: boolean, personFirstName: string, outcome: string | null): TheMessage {
   const who = whoDecidedFirstName?.trim() || 'An admin';
   const changed = outcome === 'changed';
+  const whose = forThePerson ? 'The' : 'Your';
+  const read = who === 'An admin' ? who : `${who}, an admin,`;
   return {
-    subject: forThePerson
-      ? `Your appeal was decided, and the decision ${changed ? 'was changed' : 'stands'}`
-      : `${personFirstName}'s appeal was decided, and your decision ${changed ? 'was changed' : 'stands'}`,
-    lines: [
-      `Hi ${firstName?.trim() || 'there'},`,
-      forThePerson
-        ? `${who}, an admin, has read your appeal of the decision on your review. ${changed ? 'The decision has been changed.' : 'The decision stands.'}`
-        : `${who}, an admin, has read ${personFirstName}'s appeal of your decision on ${personFirstName}'s review. ${changed ? 'The decision has been changed.' : 'The decision stands.'}`,
-      'Open Groundwork to read the decision and the reasons.',
-    ],
-    linkLabel: 'Read the decision',
+    subject: forThePerson ? 'Your appeal has been decided' : `${personFirstName}’s appeal has been decided`,
+    headline: changed ? `${whose} decision has changed` : `${whose} decision stays the same`,
+    lines: [forThePerson ? `${read} read your appeal and decided.` : `${read} read ${personFirstName}’s appeal of a review and decided.`],
+    linkLabel: 'Read why',
   };
 }
 

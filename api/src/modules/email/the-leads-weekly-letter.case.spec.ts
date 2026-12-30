@@ -1,7 +1,9 @@
 /* Changed 22 November 2026 (release test): "handoffs" in what a lead reads is work jargon, so the mails say "people are still waiting on two things" and the like; the expectations below follow the new words. */
+/* Changed 30 December 2026 (every email looks right): the letter is an email made of the shared parts, so its words are read off the email itself. */
+import { theLinesOf } from './a-mail-as-it-is-read-for-specs';
 import { GroundsCron, THE_MORNING_JOBS } from '../grounds/grounds.cron';
 import { EmailService } from './email.service';
-import { sendTheLeadsWeeklyLetters, theLeadsLetter, theWeekInSentences, type AWeekInOneCheckIn } from './the-leads-weekly-letter';
+import { sendTheLeadsWeeklyLetters, theLeadsLetter, theWeekInSentences, theWeekOf, type AWeekInOneCheckIn } from './the-leads-weekly-letter';
 import { whatThisMailIs, whetherToSend } from './nothing-goes-out-that-was-turned-off';
 
 /**
@@ -46,7 +48,7 @@ function aFriday(opts: { second?: boolean } = {}) {
     membershipRequest: { findMany: async () => [{ userId: 'u11', status: 'PENDING', decidedByUserId: null, decidedAt: null }] },
   };
   const sent: any[] = [];
-  const email = { sendTheLeadsWeeklyLetter: jest.fn(async (to: string, subject: string, lines: string[], linkLabel: string, linkUrl: string) => { sent.push({ to, subject, lines, linkLabel, linkUrl }); }) };
+  const email = { sendTheLeadsWeeklyLetter: jest.fn(async (to: string, mail: { subject: string; html: string }, context?: any) => { sent.push({ to, subject: mail.subject, lines: theLinesOf(mail), organisation: context?.organizationId }); }) };
   return { prisma, email, sent, touched };
 }
 
@@ -57,14 +59,15 @@ describe('the lead\'s weekly letter, as the lead reads it', () => {
     expect(out).toEqual({ tried: 1 });
     expect(w.sent).toEqual([{
       to: 'wairimu@baridi.test',
-      subject: 'Two things people said they would do were done; people are still waiting on three things',
+      organisation: 'org-1',
+      subject: 'Your team’s week: 8 of 10 checked in, 3 things still waiting',
       lines: [
-        'Your team is starting to move.',
+        'Your team’s week',
+        '8 of 10 checked in',
         /* Changed in the group 15 review (R12): the body keeps who did not check in, by name, and drops the counts the report's findings say in full. */
         'Omar and Juma did not check in this week.',
+        'See the week (https://app.test/grounds/g-anchor/board)',
       ],
-      linkLabel: "See this week's picture",
-      linkUrl: 'https://app.test/grounds/g-anchor/board',
     }]);
   });
 
@@ -81,8 +84,8 @@ describe('the lead\'s weekly letter, as the lead reads it', () => {
     const w = aFriday({ second: true });
     await sendTheLeadsWeeklyLetters({ prisma: w.prisma, email: w.email, frontendUrl: 'https://app.test' }, NOW);
     const letter = w.sent[0];
-    expect(letter.lines.filter((l: string) => l.startsWith('"'))).toEqual(['"Help the team understand"', '"Product and Sales"']);
-    expect(letter.linkUrl).toBe('https://app.test/grounds');
+    expect(letter.lines.filter((l: string) => /^(Help the team understand|Product and Sales|\d+ of \d+ checked in)$/.test(l))).toEqual(['Help the team understand', '8 of 10 checked in', 'Product and Sales', '8 of 10 checked in']);
+    expect(letter.lines[letter.lines.length - 1]).toBe('See the week (https://app.test/grounds)');
     expect(w.sent).toHaveLength(1);
   });
 
@@ -101,12 +104,12 @@ describe('the lead\'s weekly letter, as the lead reads it', () => {
 describe('the words, in other weeks', () => {
   const week = (o: Partial<AWeekInOneCheckIn> = {}): AWeekInOneCheckIn => ({ groundId: 'g', label: 'Team', ofHowMany: 5, checkedIn: 0, notYet: [], saidWhatNext: 0, done: 0, waiting: 0, ...o });
   it('a quiet week says so and does not say the team is moving', () => {
-    expect(theLeadsLetter([week({ notYet: ['you', 'Omar'] })])!.lines).toEqual(["Here is your team's week.", 'Nobody has checked in this week.']);
+    expect(theLinesOf(theLeadsLetter([week({ notYet: ['you', 'Omar'] })])!.mail('https://x.test'))).toEqual(['Your team’s week', 'Nobody has checked in this week.', 'See the week (https://x.test)']);
   });
   /*
    * Changed in the group 15 review (R12): this pinned only the counts ("all three people checked in", "One person said what they will do
    * next", "One thing people said they would do was done"), which are gone from the body. With everyone in, nothing is said about who
-   * checked in; the subject still says the week's facts (theSubjectFor).
+   * checked in; the count of who checked in is the number at the top of the email.
    */
   it('everyone in says no count at all', () => {
     expect(theWeekInSentences(week({ ofHowMany: 3, checkedIn: 3, saidWhatNext: 1, done: 1, waiting: 1 }))).toEqual([]);
@@ -124,13 +127,16 @@ describe('the mail itself, with the sender stubbed', () => {
   it('is escaped, carries the link and goes through the one door every mail goes through', async () => {
     const posted: any[] = [];
     const svc: any = Object.create(EmailService.prototype);
-    svc.layout = (b: string) => `<div>${b}</div>`;
-    svc.sendEmail = jest.fn(async (o: any, _c: any, sender: string) => { posted.push({ ...o, sender }); });
-    await svc.sendTheLeadsWeeklyLetter('wairimu@baridi.test', "Your team's week", ['"Sales & Product"', 'Nobody has checked in this week.'], "See this week's picture", 'https://app.test/grounds');
-    expect(posted).toEqual([{
-      to: 'wairimu@baridi.test', subject: "Your team's week", sender: 'sendTheLeadsWeeklyLetter',
-      html: `<div><p>&quot;Sales &amp; Product&quot;</p><p>Nobody has checked in this week.</p><p><a href="https://app.test/grounds">See this week's picture</a></p></div>`,
-    }]);
+    svc.sendEmail = jest.fn(async (o: any, c: any, sender: string) => { posted.push({ ...o, context: c, sender }); });
+    const mail = theLeadsLetter([
+      { groundId: 'g1', label: 'Sales & <Product>', ofHowMany: 2, checkedIn: 0, notYet: [], saidWhatNext: 0, done: 0, waiting: 0 },
+      { groundId: 'g2', label: 'Other', ofHowMany: 2, checkedIn: 0, notYet: [], saidWhatNext: 0, done: 0, waiting: 0 },
+    ])!.mail('https://app.test/grounds');
+    await svc.sendTheLeadsWeeklyLetter('wairimu@baridi.test', mail, { kind: 'OTHER', organizationId: 'org-1' });
+    expect(posted).toEqual([{ to: 'wairimu@baridi.test', ...mail, context: { kind: 'OTHER', organizationId: 'org-1' }, sender: 'sendTheLeadsWeeklyLetter' }]);
+    expect(posted[0].html).toContain('Sales &amp; &lt;Product&gt;');
+    expect(posted[0].html).not.toContain('<Product>');
+    expect(posted[0].html).toContain('href="https://app.test/grounds"');
   });
 });
 
@@ -179,17 +185,18 @@ describe('a wait on a colleague only the speaker claims, in the letter', () => {
   }
   const kevinOnFatuma = { id: 'd1', groundId: 'g-anchor', fromParticipantId: 'p1', onParticipantId: 'p2', status: 'WAITING', what: 'the final prices', triedSaid: null, createdAt: new Date('2026-10-06T09:00:00Z') };
 
-  it('is Kennedy\'s account with the note, and the subject does not name Femi', async () => {
+  it('is Kennedy\'s account, and the subject does not name Femi', async () => {
     const w = withWaits([kevinOnFatuma]);
     await sendTheLeadsWeeklyLetters({ prisma: w.prisma, email: w.email, frontendUrl: 'https://app.test/' }, NOW);
-    expect(w.sent[0].subject).toBe('Two things people said they would do were done; people are still waiting on one thing');
+    expect(w.sent[0].subject).toBe('Your team’s week: 8 of 10 checked in, 1 thing still waiting');
     expect(w.sent[0].lines).toContain('Kennedy says the work is waiting on Femi for the final prices.');
   });
 
   it('once Femi has promised it, the handoff is counted on Femi, as before', async () => {
     const w = withWaits([kevinOnFatuma], [{ groundId: 'g-anchor', participantId: 'p2', text: 'I will send the final prices on Monday.' }]);
     await sendTheLeadsWeeklyLetters({ prisma: w.prisma, email: w.email, frontendUrl: 'https://app.test/' }, NOW);
-    expect(w.sent[0].subject).toBe('Two things people said they would do were done; people are still waiting on Femi for one thing');
-    expect(w.sent[0].lines.join(' ')).not.toMatch(/Not backed/);
+    expect(w.sent[0].subject).toBe('Your team’s week: 8 of 10 checked in, 1 thing still waiting');
+    expect(w.sent[0].lines.join(' ')).not.toMatch(/Not backed|Kennedy says/);
+    expect((await theWeekOf(w.prisma, { id: 'g-anchor', label: 'Help the team understand', initiatorId: 'u-wairimu' }, NOW)).waitingOn).toEqual([{ name: 'Femi', count: 1 }]);
   });
 });

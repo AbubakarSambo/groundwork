@@ -1,3 +1,4 @@
+import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
 import { RemindService } from '../conversation/remind.service';
 import { theLeadsFirstWords } from './the-leads-own-first-check-in';
 import { ENGAGEMENT_MOMENT_KEY } from './the-engagement-release-moment';
@@ -37,7 +38,7 @@ function sweep(othersAdded: boolean, opts: { madeAt?: Date; told?: boolean; outc
     leaveRequest: { findMany: jest.fn(async () => []) },
   };
   const email: any = {
-    sendLeadFirstCheckIn: jest.fn(async (to: string, subject: string, lines: string[], linkLabel: string, linkUrl: string) => { sent.push({ to, subject, lines, linkLabel, linkUrl }); return opts.outcome ?? 'sent'; }),
+    sendLeadFirstCheckIn: jest.fn(async (to: string, mail: { subject: string; html: string }) => { sent.push({ to, ...anEmailAsRead(mail) }); return opts.outcome ?? 'sent'; }),
     sendNudge: jest.fn(async (to: string) => { nudges.push(to); }),
     sendWhoHasNotStarted: jest.fn(async () => undefined),
     sendAbsenceReminder: jest.fn(async () => ({})),
@@ -57,22 +58,23 @@ describe('Wairimu, with nobody else in it', () => {
     expect(w.nudges).toEqual([]);
     expect(w.sent).toEqual([{
       to: 'wairimu@x.test',
-      subject: 'You set up "Sales team, Q4", and nobody else is in it yet',
+      subject: 'Sales team, Q4 is waiting for people',
+      words: w.sent[0]?.lines.join('\n'),
       lines: [
-        'Hello Wairimu. Nobody else has been added to "Sales team, Q4" yet.',
-        'When you set up "Sales team, Q4", you wrote, "Why we keep missing the Q4 sales target".',
-        'You do not need to set anything else up. Add the people involved, starting with three, and Groundwork will take it from there.',
+        'Nobody else is in Sales team, Q4 yet',
+        'Why we keep missing the Q4 sales target.', 'What you wrote when you set it up',
+        'Add 3 people to start. I’ll do the rest.', 'Add people',
       ],
-      linkLabel: 'Add the people involved',
-      linkUrl: 'https://app.test/grounds/g1',
+      links: [{ words: 'Add people', url: 'https://app.test/grounds/g1' }],
     }]);
     expect(JSON.stringify(w.sent)).not.toMatch(/invit|complete your setup|Your check-in is waiting/i);
   });
 
   it('cuts a long brief to its first sentence, and says no colon anywhere', () => {
-    const w = theLeadsFirstWords('Wairimu', 'Sales team, Q4', 'Why we keep missing the Q4 target. Last quarter it was worse, and the board is asking. Nobody agrees on the cause.');
-    expect(w.lines[1]).toBe('When you set up "Sales team, Q4", you wrote, "Why we keep missing the Q4 target".');
-    expect([w.subject, ...w.lines, w.linkLabel].join(' ')).not.toMatch(/:/);
+    const w = anEmailAsRead(theLeadsFirstWords('Sales team, Q4', 'Why we keep missing the Q4 target. Last quarter it was worse, and the board is asking. Nobody agrees on the cause.', 'https://app.test/g'));
+    expect(w.lines[1]).toBe('Why we keep missing the Q4 target.');
+    expect(w.words).not.toContain('Last quarter');
+    expect([w.subject, ...w.lines].join(' ')).not.toMatch(/:/);
   });
 
   it('with others added, she is chased about her own answer as anybody is, and not sent this', async () => {
@@ -112,10 +114,9 @@ describe('existing check-ins, and the things that stop it', () => {
 
 describe('the words with no brief', () => {
   it('leave out what she did not say and never invent it', () => {
-    const w = theLeadsFirstWords('Wairimu', 'Kenya launch', '');
+    const w = anEmailAsRead(theLeadsFirstWords('Kenya launch', '', 'https://app.test/g'));
     expect(w.lines).toEqual([
-      'Hello Wairimu. Nobody else has been added to "Kenya launch" yet.',
-      'You do not need to set anything else up. Add the people involved, starting with three, and Groundwork will take it from there.',
+      'Nobody else is in Kenya launch yet', 'Add 3 people to start. I’ll do the rest.', 'Add people',
     ]);
   });
 });

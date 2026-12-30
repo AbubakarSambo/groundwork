@@ -1,3 +1,4 @@
+import { anEmailAsRead } from '../engagement/an-email-as-it-is-read-for-specs';
 import { theRound15AsADatabase, R15, R15_FRIDAY_EVENING, thePersonOfRound15 } from './the-round-15-bed';
 import { ReportsService } from '../reports/reports.service';
 import { BoardService } from './board.service';
@@ -146,9 +147,10 @@ describe('Grace’s morning and her weekly letter read the board’s own count (
       everyCheckIn: { anchorIsOn: true, weeklyReport: async () => null },
       board: { get: async () => board },
     } as any, R15_FRIDAY_EVENING);
-    const lines: string[] = sent[0][2];
-    expect(lines).toContain('Here is where the target stands. 53 of 120 sold, 53 paid, 67 short, and the open deals cover 48.');
-    const moved = lines.find((l) => l.startsWith('Here is what moved this week, with what shows it.'))!;
+    const { lines } = anEmailAsRead(sent[0][1]);
+    expect(lines).toContain('53 of 120 sold, 53 paid, 67 short, and the open deals cover 48.');
+    expect(lines).toContain('What moved');
+    const moved = lines.slice(lines.indexOf('What moved') + 1).join(' ');
     expect(moved).toContain('On Thursday 15 October Joseph said “Juja Hardware bought 2 units today. KES 10,000 by M-Pesa.” The M-Pesa code TGH5K2M9QX shows it.');
     expect(moved).toContain('On Friday 16 October Kevin said “Savannah Cafe paid the remaining KES 15,000 today after I delivered the 6 units this morning.” The M-Pesa code SGL9W4MN7T shows it.');
     expect(lines.join(' ')).not.toMatch(/Nothing on file shows it|on a deposit/);

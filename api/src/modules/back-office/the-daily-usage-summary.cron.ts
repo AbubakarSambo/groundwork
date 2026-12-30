@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
 import { PrismaService, CronLock } from '../prisma/prisma.service';
 import { onceAcrossCopies } from '../prisma/once-across-copies';
@@ -15,7 +16,7 @@ import { DAILY_USAGE_JOB, sendTheDailyUsageSummary, theDailyUsageSetting, theDay
 export class TheDailyUsageSummaryCron {
   private readonly logger = new Logger(TheDailyUsageSummaryCron.name);
 
-  constructor(private readonly prisma: PrismaService, private readonly email: EmailService) {}
+  constructor(private readonly prisma: PrismaService, private readonly email: EmailService, @Optional() private readonly config?: ConfigService) {}
 
   @Cron('0 * * * *', { timeZone: 'Africa/Lagos' })
   async everyHour(now: Date = new Date()) {
@@ -30,7 +31,7 @@ export class TheDailyUsageSummaryCron {
 
   /** The work itself, without the hour, the lock or the once-a-day claim. */
   async sendNow(now: Date = new Date()) {
-    const done = await sendTheDailyUsageSummary({ prisma: this.prisma, email: this.email }, now)
+    const done = await sendTheDailyUsageSummary({ prisma: this.prisma, email: this.email, frontendUrl: this.config?.get<string>('resend.frontendUrl') ?? '' }, now)
       .catch((err: any) => { this.logger.warn(`The daily usage summary could not be put together: ${err?.message}`); return { sent: 0, to: [] as string[] }; });
     if (done.sent) this.logger.log(`Daily usage summary sent to ${done.sent} on the back-office team.`);
     return done;

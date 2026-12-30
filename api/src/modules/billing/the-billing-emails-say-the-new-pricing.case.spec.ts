@@ -1,3 +1,4 @@
+import { theLinesOf } from '../email/a-mail-as-it-is-read-for-specs';
 import { EmailService, aReceiptLine } from '../email/email.service';
 
 /**
@@ -19,8 +20,8 @@ describe('the cancellation email', () => {
     const { email, sent } = anEmailService();
     await email.sendSubscriptionCancelled('grace@baridi.test', 'SMALL_TEAM');
     const t = words(sent[0].html);
-    expect(t).toContain('Check-ins pause until you subscribe again. Nothing is deleted, and every record stays readable.');
-    expect(t).toContain('If you want to carry on as a team, you can subscribe again at any time.');
+    expect(t).toContain('Your Small Team plan has ended, so no new check-ins will open. Nothing is deleted, and you can still read everything.');
+    expect(t).toContain('You can start again any time.');
     expect(t).not.toMatch(/ten free check-ins|buy sessions/);
   });
 
@@ -39,11 +40,11 @@ describe('the receipt', () => {
       aReceiptLine({ amount: 1500, quantity: 3, price: { metadata: { kind: 'extra-seat' } } }, 'Small Team'),
       aReceiptLine({ amount: 3600, quantity: 9, price: { metadata: { kind: 'whatsapp-per-person' } } }, 'Small Team'),
     ];
-    expect(lines).toEqual(['The Small Team plan, 90.00 USD.', '3 extra seats, 15.00 USD.', 'WhatsApp for 9 people, 36.00 USD.']);
+    /* Changed 30 December 2026 (every email looks right): each line is what it was for and what it cost, side by side. */
+    expect(lines).toEqual([['Small Team plan', '$90'], ['3 extra people', '$15'], ['WhatsApp, 9 people', '$36']]);
     const { email, sent } = anEmailService();
     await email.sendSubscriptionRenewal('grace@baridi.test', 'SMALL_TEAM', 14100, new Date('2026-11-01T00:00:00Z'), lines);
-    const t = words(sent[0].html);
-    expect(t).toContain('141.00 USD has been charged to the card on file.');
-    expect(t).toContain('This payment was for: The Small Team plan, 90.00 USD. 3 extra seats, 15.00 USD. WhatsApp for 9 people, 36.00 USD.');
+    expect(sent[0].subject).toBe('Receipt: $141 for Groundwork');
+    expect(theLinesOf(sent[0]).join(' ')).toContain('Small Team plan $90 3 extra people $15 WhatsApp, 9 people $36 Total paid $141 Next payment 1 November');
   });
 });

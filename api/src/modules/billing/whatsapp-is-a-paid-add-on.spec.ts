@@ -111,7 +111,7 @@ function world(opts: { trial?: any; org?: any; sent?: number; stripeConfigured?:
     },
   };
   const emails: any[] = [];
-  const email: any = { sendBillingChangeNotification: jest.fn(async (to: string, name: string, what: string) => { emails.push({ to, name, what }); }) };
+  const email: any = { sendBillingChangeNotification: jest.fn(async (to: string, mail: { headline: string; lines: string[] }) => { emails.push({ to, ...mail }); }) };
   const pricing = new PricingService(prisma, stripe);
   const addOn = new WhatsAppAddOnService(prisma, pricing, email);
   return { org, plans, uses, prisma, stripe, stripeCalls, emails, pricing, addOn };
@@ -347,8 +347,8 @@ describe('Baridi at its monthly limit', () => {
     await addOn.countHeld('org-baridi', NOW);
     expect(emails).toEqual([{
       to: 'grace@baridi.test',
-      name: 'Grace',
-      what: 'Your organisation has used all 2,000 of its WhatsApp messages for October. Nothing more is sent by WhatsApp until 1 November 2026. Check-ins carry on in the app, so nobody misses one.',
+      headline: 'You’ve used all 2,000 WhatsApp messages for October',
+      lines: ['Nothing more goes by WhatsApp until 1 November 2026. Check-ins carry on in the app, so nobody misses one.'],
     }]);
     const grace: any = await addOn.whatTheyRead('org-baridi', true, NOW);
     expect(grace.says.use).toBe('Your organisation has sent 2,000 of its 2,000 WhatsApp messages this month.');

@@ -1,3 +1,5 @@
+import { button, facts, headline, list, say, section, small, type AWrittenEmail } from '../email/the-email-parts';
+import type { DeliveryContext } from '../email/delivery.service';
 import { WHAT_SAYS_THEY_ARE_STILL_HERE, theyHaveLeft } from '../users/still-in-this-organisation';
 import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from '../grounds/the-sessions-done';
 import { whatEachPersonSent } from '../board/did-they-say-anything';
@@ -41,9 +43,6 @@ export function thereIsASessionToCome(g: { runsUntilEnded?: boolean | null; ends
   return !!end && end.getTime() > now.getTime();
 }
 
-const capLine = (t: string) => `${t.charAt(0).toUpperCase()}${t.slice(1)}`;
-const listed = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
-
 /** The check-in by its name, and, when another has the same name, by when its lead started it. */
 const calledBy = (c: AnExistingCheckIn) => (c.startedOn ? `"${c.label}", which you started on ${c.startedOn}` : `"${c.label}"`);
 
@@ -56,35 +55,25 @@ export function whereOneStands(c: AnExistingCheckIn): string {
   return `In ${calledBy(c)}, ${says.charAt(0).toLowerCase()}${says.slice(1)}`;
 }
 
-/** True only for the check-ins that have a session to come; said for all, for some by name, or not at all. */
-function theFollowUpSentence(checkIns: AnExistingCheckIn[]): string | null {
-  const some = checkIns.filter((c) => c.moreToCome !== false);
-  if (!some.length) return null;
-  const where = some.length === checkIns.length ? '' : ` in ${listed(some.map(calledBy))}`;
-  return `What is new is that Groundwork now follows up${where} with each person about the thing they said they would do, in their own words and only to them.`;
-}
-
 /** The most check-ins listed by name: a lead with many gets the most recent still going, and a count of the rest. */
 export const MOST_LISTED = 5;
 
-export function theWhatIsNewWords(firstName: string | null | undefined, checkIns: AnExistingCheckIn[], andMore = 0) {
-  const follow = theFollowUpSentence(checkIns);
+export function theWhatIsNewWords(checkIns: AnExistingCheckIn[], andMore: number, link: string): AWrittenEmail | null {
   /* NOTHING NEW TO SAY, NOTHING SENT (decision 109 review): the one new thing is the follow-up, so a lead with no check-in it applies to is not written to. */
-  if (!follow) return null;
-  /* The count, in the one count's own words (theCountSaid), the same count the body says. */
-  const subject = checkIns.length === 1
-    ? `${theCountSaid(checkIns[0].answered, checkIns[0].ofHowMany, checkIns[0].started ?? 0, checkIns[0].round ?? 1) || 'Nobody has checked in yet'} on "${checkIns[0].label}", and here is what is new`
-    : `Here is where your ${aNumberInWords(checkIns.length + andMore)} check-ins stand, and what is new`;
-  const lines = [
-    `Hello ${firstName?.trim() || 'there'}. Here is where your check-ins stand today.`,
-    ...checkIns.map(whereOneStands),
-    ...(andMore > 0 ? [`${capLine(aNumberInWords(andMore))} more ${andMore === 1 ? 'is' : 'are'} still going.`] : []),
-    follow,
-    /* The two other things that are new for a lead (engagement spec sections 7 and 24), said so she is not surprised by them. */
-    'On Fridays, when your team has done something that week, Groundwork also sends you a short letter about it. The email that tells you a shared picture is ready now says what the picture found.',
-    'The link at the bottom of any of these emails stops the ones I decide to send. So does Settings, where you can also turn them back on.',
-  ];
-  return { subject, lines, linkLabel: 'See your check-ins' };
+  if (!checkIns.some((c) => c.moreToCome !== false)) return null;
+  const n = checkIns.length + andMore;
+  const yours = n === 1 ? 'Your check-in' : `Your ${n} check-ins`;
+  const stands = (c: AnExistingCheckIn) => (c.answered >= c.ofHowMany ? 'Everybody answered' : c.answered || c.started ? `${c.answered} of ${c.ofHowMany} answered` : 'Not started');
+  return {
+    subject: `${yours}, and what’s new`,
+    html: headline(`${yours} today`)
+      + facts(checkIns.map((c) => [c.startedOn ? `${c.label}, from ${c.startedOn}` : c.label, stands(c)] as const))
+      + (andMore > 0 ? say(`${andMore} more ${andMore === 1 ? 'is' : 'are'} still going.`) : '')
+      + section('What’s new')
+      + list(['I now ask each person about the thing they said they would do. Only they see it.', 'On Fridays, if your team did something that week, I send you a short summary.', 'When a report is ready, the email tells you what it found.'])
+      + button(link, 'See your check-ins')
+      + small('Too many emails? Stop them at the bottom of any email, or in Settings. You can turn them back on there.'),
+  };
 }
 
 /*
@@ -136,7 +125,7 @@ export async function theOpenSession(prisma: any, groundId: string, leadUserId: 
 
 /** The sweep. Returns how many were tried; the sender decides whether each may go. */
 export async function sendHeresWhatIsNew(
-  deps: { prisma: any; email: { sendHeresWhatIsNew: (to: string, subject: string, lines: string[], linkLabel: string, linkUrl: string) => Promise<unknown> }; frontendUrl: string },
+  deps: { prisma: any; email: { sendHeresWhatIsNew: (to: string, mail: AWrittenEmail, context?: DeliveryContext) => Promise<unknown> }; frontendUrl: string },
   now: Date = new Date(),
 ): Promise<{ tried: number }> {
   const { prisma } = deps;
@@ -183,9 +172,9 @@ export async function sendHeresWhatIsNew(
         const made = byId.get(x.groundId ?? '')?.createdAt;
         if (made) x.startedOn = whenItWas(made, 'dayAndMonthLong', 'UTC');
       }
-      const w = theWhatIsNewWords(user.firstName, stands, beyond);
+      const w = theWhatIsNewWords(stands, beyond, link);
       if (!w) continue;
-      await deps.email.sendHeresWhatIsNew(user.email, w.subject, w.lines, w.linkLabel, link);
+      await deps.email.sendHeresWhatIsNew(user.email, w, { kind: 'OTHER', organizationId: theirs[0].organizationId });
       tried++;
     } catch {
       /* One lead's email that could not be put together never stops the others. */

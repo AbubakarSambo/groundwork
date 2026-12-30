@@ -9,11 +9,11 @@ import { whatTheyHoldHere } from '../grounds/the-lead-adds-a-whatsapp-number';
  * will be asked about: it never read it, so the stock keeper was told only "when there is something for you to answer" (the 20 December demo
  * run, F5.D3).
  */
-export async function whoAnInvitationIsFrom(prisma: any, organizationId: string | null | undefined, byUserId: string | null | undefined, toUserId?: string | null): Promise<{ from: string | null; replyTo: string | null; holds: WhatTheyHold | null }> {
+export async function whoAnInvitationIsFrom(prisma: any, organizationId: string | null | undefined, byUserId: string | null | undefined, toUserId?: string | null): Promise<{ from: string | null; replyTo: string | null; organizationId: string | null; holds: WhatTheyHold | null }> {
   const [inviter, org, holds]: any[] = await Promise.all([
     byUserId ? Promise.resolve(prisma.user?.findUnique?.({ where: { id: byUserId }, select: { firstName: true } })).catch(() => null) : null,
     organizationId ? Promise.resolve(prisma.organization?.findUnique?.({ where: { id: organizationId }, select: { slug: true } })).catch(() => null) : null,
     organizationId && toUserId ? whatTheyHoldHere(prisma, organizationId, toUserId).catch(() => null) : null,
   ]);
-  return { from: inviter?.firstName?.trim() || null, replyTo: org?.slug ? theAssistantsAddress({ slug: org.slug }) : null, holds: holds ?? null };
+  return { from: inviter?.firstName?.trim() || null, replyTo: org?.slug ? theAssistantsAddress({ slug: org.slug }) : null, holds: holds ?? null, organizationId: organizationId ?? null };
 }

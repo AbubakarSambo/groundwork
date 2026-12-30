@@ -6,6 +6,7 @@ import { AuthService } from './auth.service';
 import { theJwtSecret } from './the-jwt-secret';
 import { AuthController } from './auth.controller';
 import { AuthCron } from './auth.cron';
+import { AButtonThatSignsInController } from './a-button-that-signs-in.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { GoogleStrategy } from './strategies/google.strategy';
 import { BillingModule } from '../billing/billing.module';
@@ -24,7 +25,7 @@ import { BillingModule } from '../billing/billing.module';
       }),
     }),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, AButtonThatSignsInController],
   providers: [AuthService, AuthCron, JwtStrategy, GoogleStrategy],
   exports: [AuthService, JwtModule],
 })

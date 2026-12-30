@@ -42,6 +42,6 @@ export function theNextCheckInFor(r: WhatTheRecordShows): TheNextCheckIn {
 export function theSuggestionSaid(n: TheNextCheckIn): string {
   const now = n.now ? ` It is worth doing now because ${n.now}.` : '';
   return n.kind === 'the same again'
-    ? `Groundwork suggests running the same check-in again, because ${n.why}.${now}`
-    : `Groundwork suggests a check-in for ${n.says}, because ${n.why}.${now}`;
+    ? `I suggest running the same check-in again, because ${n.why}.${now}`
+    : `I suggest a check-in for ${n.says}, because ${n.why}.${now}`;
 }

@@ -419,6 +419,11 @@ export interface WhatThePersonIsTold {
   streakFrom: number | null;
   /** The lead's name where it can be said, otherwise null ("your manager"). */
   leadName: string | null;
+  /** What the text is made of, for the email's own layout. */
+  inARow: number;
+  somebodyWaits: boolean;
+  leadIsTold: boolean;
+  heardOn: string | null;
   text: string;
 }
 
@@ -492,10 +497,14 @@ export async function whatThePersonIsToldAboutMissing(prisma: any, userId: strin
       stage: f.stand.stage,
       streakFrom: f.stand.streakFrom,
       leadName: await theLeadsName(prisma, f.groundId),
+      inARow: f.stand.inARow,
+      somebodyWaits: await somebodyWaitsOn(prisma, f.participantId),
+      leadIsTold: theLeadIsTold({ stage: f.stand.stage }),
+      heardOn: await theDayTheyLastSpokeOfTheirWork(prisma, userId, g.organizationId, now),
       text: '',
     });
     const t = out[out.length - 1];
-    t.text = whatThePersonReads(f.stand, { leadName: t.leadName, somebodyWaitsOnThem: await somebodyWaitsOn(prisma, f.participantId), heardOn: await theDayTheyLastSpokeOfTheirWork(prisma, userId, t.organizationId, now) });
+    t.text = whatThePersonReads(f.stand, { leadName: t.leadName, somebodyWaitsOnThem: t.somebodyWaits, heardOn: t.heardOn });
   }
   return out;
 }

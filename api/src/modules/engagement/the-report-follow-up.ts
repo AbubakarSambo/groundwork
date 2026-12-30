@@ -1,3 +1,5 @@
+import { b, button, headline, list, say, sayAll, section, t, type AWrittenEmail } from '../email/the-email-parts';
+import type { DeliveryContext } from '../email/delivery.service';
 import { WHAT_SAYS_THEY_ARE_STILL_HERE, theyHaveLeft } from '../users/still-in-this-organisation';
 import { howManyPromisesNow } from '../board/where-each-thing-stands-now';
 import { GroundStatus } from '@prisma/client';
@@ -46,45 +48,30 @@ export function cutAtAWord(label: string, max: number): string {
 const things = (n: number, one: string, many: string) => `${aNumberInWords(n)} ${n === 1 ? one : many}`;
 const capital = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
 
-/** The finding is said as "The report found", never "the shared picture". */
-export function theFollowUpWords(firstName: string | null | undefined, label: string, wentOut: Date, c: WhatChangedSinceTheReport) {
-  const changed: string[] = [];
-  if (c.done > 0) changed.push(`${things(c.done, 'thing people said they would do was', 'things people said they would do were')} done`);
-  /* In plain words, never "handoffs" (release test, 22 November 2026). */
-  if (c.cleared > 0) changed.push(`people stopped waiting on ${things(c.cleared, 'thing', 'things')}`);
-  const stillThere: string[] = [];
-  if (c.waiting > 0) stillThere.push(`people are still waiting on ${things(c.waiting, 'thing', 'things')}`);
-  if (c.open > 0) stillThere.push(`${things(c.open, 'thing people said they would do is', 'things people said they would do are')} still open`);
-  /* A subject that carries the finding and stays short (under about a hundred characters): counts in words, the check-in's name cut if it is long. */
-  const name = cutAtAWord(label, 30);
-  const moved = c.done + c.cleared;
-  const subject = moved > 0 && c.waiting > 0
-    ? `${capital(things(moved, 'thing', 'things'))} on "${name}" moved after the report, and people wait on ${things(c.waiting, 'thing', 'things')}`
-    : moved > 0
-      ? `${capital(things(moved, 'thing', 'things'))} on "${name}" moved after the report went out`
-      : c.waiting > 0
-        /* "Nothing has moved", as the subjects beside it say "moved": "nothing has been marked done" made a long name's subject too long (22 November 2026). */
-        ? `People on "${name}" still wait on ${things(c.waiting, 'thing', 'things')}, and nothing has moved since the report`
-        : `Nothing has been marked done or cleared on "${name}" since the report went out`;
-  /* THE FINDING, WHERE THERE IS ONE (engagement spec section 11). The message goes only when no next session has been opened, so no picture has been made since
-     and the difference the report found has not been looked at again: that is said as what it is, and not as "still unresolved". */
-  const looked = c.difference
-    ? [`The report found this. ${capital(c.difference.trim().replace(/[.!?]+$/, ''))}. No check-in has been held since, so that has not been looked at again.`]
-    : [];
-  const lines = [
-    `Hello ${firstName?.trim() || 'there'}. The report for "${label}" went out on ${whenItWas(wentOut, 'day')}.`,
-    ...looked,
-    changed.length ? `Since then, ${changed.join(' and ')}.` : 'Since then, nothing has been marked done or cleared.',
-    ...(stillThere.length ? [`${capital(stillThere.join(' and '))}.`] : []),
-    theSuggestionSaid(theNextCheckInFor(c)),
+/** The email a week after a report, where nobody has checked in since. */
+export function theFollowUpWords(label: string, c: WhatChangedSinceTheReport, link: string): AWrittenEmail {
+  const since = [
+    ...(c.done > 0 ? [`Done: ${things(c.done, 'thing people said they would do', 'things people said they would do')}`] : []),
+    ...(c.cleared > 0 ? [`Cleared: people stopped waiting for ${things(c.cleared, 'thing', 'things')}`] : []),
+    ...(c.waiting > 0 ? [`Still waiting: ${things(c.waiting, 'thing', 'things')} people need from somebody`] : []),
+    ...(c.open > 0 ? [`Still open: ${things(c.open, 'thing people said they would do', 'things people said they would do')}`] : []),
   ];
-  return { subject: c.difference ? aSubjectThatFits(`${capital(c.difference.trim().replace(/[.!?]+$/, ''))}, in "${name}", and it has not been looked at again`, `In "${name}", a difference the report found has not been looked at again`) : subject, lines, linkLabel: 'See where it stands' };
+  const moved = c.done + c.cleared > 0;
+  const found = c.difference?.trim().replace(/[.!?]+$/, '');
+  return {
+    subject: 'What has changed since your report',
+    html: headline('A week after your report')
+      + (found ? section('The report found') + sayAll(`${capital(found)}.`, 'Nobody has checked in since, so I can’t say if that has changed.') : say(t`This is about ${b(label)}.`))
+      + section('Since then') + (moved ? '' : say('Nothing has been marked done.')) + (since.length ? list(since) : '')
+      + section('What to do next') + say(theSuggestionSaid(theNextCheckInFor(c)))
+      + button(link, 'See where it stands'),
+  };
 }
 
 const TERMINAL: GroundStatus[] = A_GROUND_NO_MESSAGE_IS_ABOUT;
 
 export async function sendTheReportFollowUps(
-  deps: { prisma: any; email: { sendTheReportFollowUp: (to: string, subject: string, lines: string[], linkLabel: string, linkUrl: string) => Promise<'sent' | 'held' | 'suppressed' | unknown> }; frontendUrl: string;
+  deps: { prisma: any; email: { sendTheReportFollowUp: (to: string, mail: AWrittenEmail, context?: DeliveryContext) => Promise<'sent' | 'held' | 'suppressed' | unknown> }; frontendUrl: string;
     /** What the shared picture found still open for the lead's people, as she is served it (ReportsService.sessionReport), as a clause; null where it cannot be read. */
     theDifference?: (r: { groundId: string; organizationId: string; leadUserId: string; lastReleasedSession: number }) => Promise<string | null>;
   },
@@ -126,8 +113,8 @@ export async function sendTheReportFollowUps(
       const difference = deps.theDifference
         ? await deps.theDifference({ groundId: r.groundId, organizationId: r.ground.organizationId, leadUserId: r.ground.initiatorId, lastReleasedSession: Math.max(1, ...((r.releasedSessions as number[] | undefined) ?? [1])) }).catch(() => null)
         : null;
-      const w = theFollowUpWords(lead.firstName, r.ground.label, r.releasedAt, { done, cleared, waiting, open, difference, scenario: r.ground.scenario, daysSinceTheReport: Math.floor((now.getTime() - new Date(r.releasedAt).getTime()) / DAY) });
-      const went = await deps.email.sendTheReportFollowUp(lead.email, w.subject, w.lines, w.linkLabel, `${base}/grounds/${r.groundId}/board`);
+      const w = theFollowUpWords(r.ground.label, { done, cleared, waiting, open, difference, scenario: r.ground.scenario, daysSinceTheReport: Math.floor((now.getTime() - new Date(r.releasedAt).getTime()) / DAY) }, `${base}/grounds/${r.groundId}/board`);
+      const went = await deps.email.sendTheReportFollowUp(lead.email, w, { kind: 'OTHER', groundId: r.groundId });
       await nowToldOnce(prisma, once, went, { sender: REPORT_FOLLOW_UP_SENDER, to: lead.email });
       if (went !== 'suppressed') tried++;
     } catch {

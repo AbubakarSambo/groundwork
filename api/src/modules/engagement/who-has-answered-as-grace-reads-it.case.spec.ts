@@ -1,4 +1,6 @@
-import { theDirectMorningFor, asServedOnTheBoard, theEmailParts } from './the-direct-morning';
+import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
+import { theDirectMorningFor, asServedOnTheBoard } from './the-direct-morning';
+import { theMorningByEmail } from './the-morning-by-email';
 import { theNightRunsDatabase, theLeadsBoard, theLeadOf, N } from './the-night-run-bed';
 import { theirDay, theirUsualTime, twoMissedDaysSaid, notInTodaySaid, mayBeNudged } from './who-answers-and-when';
 import { theAccountOf } from '../account/the-account';
@@ -89,9 +91,12 @@ describe('Grace’s morning and the top of her board, with the switch on', () =>
     /* In this record nobody else answered on those days either: Peter's daily session opened on Tuesday 20 October stayed open through
        Wednesday 21, and each of those days is now counted as missed too (final real-model check, item 5). */
     expect(team(m)).toContain("Peter hasn't checked in for 2 days, on Tuesday 20 October and Wednesday 21 October, so call Peter.");
-    /* The same lines in her email, under their heading. */
-    /* The same lines in her email, under their heading, each with its number (the 19 December demo recording, issue 8). */
-    expect(theEmailParts([m!]).find((p) => p.heading === 'Your team today')!.lines.map((l) => l.replace(/^\d+\. /, ''))).toEqual(expect.arrayContaining(team(m).filter((l) => /so call/.test(l))));
+    /* Changed 30 December 2026 (every email looks right): her email asks for both calls as one thing to do, with the day they last checked in. */
+    const { lines } = anEmailAsRead(theMorningByEmail('Grace', [m!], 'https://app.test/b'));
+    const call = lines.find((l) => /^Call (?=.*\bJoseph\b)(?=.*\bPeter\b)/.test(l));
+    expect(call).toBeDefined();
+    expect(lines.indexOf(call!)).toBeGreaterThan(lines.indexOf('Do today'));
+    expect(lines[lines.indexOf(call!) + 1]).toMatch(/^No check-in from either since \d{1,2} October\.$/);
     expect(m!.mayBeNudged!.map((p) => p.participantId)).toContain(JOSEPH);
   });
 

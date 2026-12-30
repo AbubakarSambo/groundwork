@@ -1,3 +1,4 @@
+import { theWordsOf } from '../email/a-mail-as-it-is-read-for-specs';
 import { THE_REMINDERS_IN_OUR_OWN_WORDS } from '../grounds/what-is-sent-in-simpler-words';
 import { EmailService } from '../email/email.service';
 import { TEMPLATES, fill } from './a-message-outside-the-window';
@@ -77,19 +78,20 @@ describe('the emails', () => {
     e.layout = (h: string) => h;
     e.theWayToStopBeingChased = async () => null;
     await call(e);
-    return sent[0].html.replace(/<\/p>/g, ' ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+    return theWordsOf(sent[0]);
   }
   /* Changed 4 November 2026 (release batch 1): the reminder has one wording, the direct morning's, which is already plain, with or without simpler words. */
   it('the reminder: one plain wording, with simpler words or without', async () => {
     const nudge = (s?: boolean) => (e: any) => e.sendNudge('a@k.test', 'Sales team, Q4', 'https://x/y', undefined, true, null, 'p1', s);
-    expect(await render(nudge())).toBe('Your check-in for Sales team, Q4 is still open. It takes about ten minutes. Everyone else has checked in. Yours is the last one. Check in');
+    expect(await render(nudge())).toBe('Your check-in is still open Sales team, Q4 takes about ten minutes. Everybody else has checked in. Yours is the last one. Check in (https://x/y) Or just reply to this email. Photos and documents are fine.');
     expect(await render(nudge(true))).toBe(await render(nudge()));
   });
-  it('the next check-in: off is the old sentence, on is the plainer one', async () => {
+  /* Changed 30 December 2026 (every email looks right): the opening has one wording too, the plain one. */
+  it('the next check-in: one plain wording, with simpler words or without', async () => {
     const ready = (s?: boolean) => (e: any) => e.sendSessionReady('a@k.test', 'Sales team, Q4', 'https://x/y', s);
     /* Changed 18 October (Drop Access run 1, item 11): the opening says how long a check-in takes, about ten minutes. */
-    expect(await render(ready())).toBe('A new check-in is ready for Sales team, Q4. It takes about ten minutes, and your answers keep the report you and your team read up to date. Check in');
-    expect(await render(ready(true))).toBe('Your next check-in for Sales team, Q4 is open. It takes about ten minutes. Your answers go into the report. Check in');
+    expect(await render(ready())).toBe('Time to check in Sales team, Q4 is open. It takes about ten minutes, and your answers keep the team’s report up to date. Check in (https://x/y) Or just reply to this email. Photos and documents are fine.');
+    expect(await render(ready(true))).toBe(await render(ready()));
   });
 });
 

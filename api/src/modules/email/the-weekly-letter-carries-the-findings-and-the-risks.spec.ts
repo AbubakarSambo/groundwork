@@ -1,3 +1,6 @@
+/* Changed 30 December 2026 (every email looks right): the letter is an email made of the shared parts, so its words are read off the email itself. */
+/* Who did not check in now comes first, then the findings, then the risks, each under its own short heading (the design's order). */
+import { theLinesOf, theWordsOf } from './a-mail-as-it-is-read-for-specs';
 import { theFindingsAndTheRisksFor, theLeadsLetter, type AWeekInOneCheckIn } from './the-leads-weekly-letter';
 
 /**
@@ -39,21 +42,27 @@ function aRecord() {
 const IDEC: AWeekInOneCheckIn = { groundId: 'g-idec', label: 'IDEC clearances', ofHowMany: 3, checkedIn: 2, notYet: ['Chinedu'], saidWhatNext: 2, done: 1, waiting: 0 };
 
 describe("Ebele's weekly email", () => {
-  it('opens with the report\'s first two findings and the risk on the pumps, said for her, and then who did not check in', async () => {
+  it('says who did not check in, the report\'s first two findings, and the risk on the pumps, said for her', async () => {
     const { prisma, report } = aRecord();
     const more = await theFindingsAndTheRisksFor(prisma, { id: 'g-idec', initiatorId: 'u-ebele' }, NOW, report);
     expect(report.get).toHaveBeenCalledWith('g-idec', 'u-ebele');
     const letter = theLeadsLetter([{ ...IDEC, ...more }])!;
-    expect(letter.lines).toEqual([
-      'Your team is starting to move.',
-      'Here is what the report found. On 28 November the bank paid IDEC-2026-029, so its certificate is out. Musa said on 9 November that it was waiting on the bank. Chinedu filed the Form M for IDEC-2026-035 on 10 November, and the bank has not revalidated it yet.',
-      'Here is what is at risk. The irrigation pumps for IDEC-2026-035 arrive on the MV Kribi Star on 5 December, and their certificate is not out, because the revalidated Form M is still with the bank. Each day of delay would cost ₦600,000. The latest useful day to act is Saturday 14 November. After the 2025 demurrage, you agreed to raise a ship 21 days before its ETA when its certificate is not out. Musa is the one to act on it.',
-      /* Changed in the group 15 review (R12): after the findings and the risks, only who did not check in, by name; the other counts are gone. */
+    const read = theLinesOf(letter.mail('https://x.test'));
+    expect(read).toEqual([
+      'Your team’s week',
+      '2 of 3 checked in',
+      /* Changed in the group 15 review (R12): only who did not check in, by name; the other counts are gone. */
       'Chinedu did not check in this week.',
+      'The report found',
+      'On 28 November the bank paid IDEC-2026-029, so its certificate is out. Musa said on 9 November that it was waiting on the bank.',
+      'Chinedu filed the Form M for IDEC-2026-035 on 10 November, and the bank has not revalidated it yet.',
+      'What could go wrong',
+      'The irrigation pumps for IDEC-2026-035 arrive on the MV Kribi Star on 5 December, and their certificate is not out, because the revalidated Form M is still with the bank. Each day of delay would cost ₦600,000. The latest useful day to act is Saturday 14 November. After the 2025 demurrage, you agreed to raise a ship 21 days before its ETA when its certificate is not out. Musa is the one to act on it.',
+      'See the week (https://x.test)',
     ]);
-    expect(letter.lines.join(' ')).not.toMatch(/of three people checked in|said what they will do next|they would do was done/);
-    expect(letter.lines.join(' ')).not.toContain('A third finding');
-    expect(letter.lines.join(' ')).not.toContain('The 029 certificate is unpaid');
+    expect(read.join(' ')).not.toMatch(/of three people checked in|said what they will do next|they would do was done/);
+    expect(read.join(' ')).not.toContain('A third finding');
+    expect(read.join(' ')).not.toContain('The 029 certificate is unpaid');
   });
 
   it('is written in a week nobody checked in, when a risk is open', async () => {
@@ -61,13 +70,13 @@ describe("Ebele's weekly email", () => {
     const more = await theFindingsAndTheRisksFor(prisma, { id: 'g-idec', initiatorId: 'u-ebele' }, NOW, report);
     const quiet = theLeadsLetter([{ ...IDEC, checkedIn: 0, done: 0, saidWhatNext: 0, ...more }], { onlyWhenSomethingHappened: true });
     expect(quiet).not.toBeNull();
-    expect(quiet!.lines.join(' ')).toContain('Here is what is at risk.');
+    expect(theWordsOf(quiet!.mail('https://x.test'))).toContain('What could go wrong The irrigation pumps for IDEC-2026-035');
     expect(theLeadsLetter([{ ...IDEC, checkedIn: 0, done: 0, saidWhatNext: 0 }], { onlyWhenSomethingHappened: true })).toBeNull();
   });
 
   /* Changed in the group 15 review (R12): this pinned the counts, which are gone from the body; who did not check in stays. */
   it('says only who did not check in where the report has no findings and nothing is at risk', () => {
     const letter = theLeadsLetter([IDEC])!;
-    expect(letter.lines).toEqual(['Your team is starting to move.', 'Chinedu did not check in this week.']);
+    expect(theLinesOf(letter.mail('https://x.test'))).toEqual(['Your team’s week', '2 of 3 checked in', 'Chinedu did not check in this week.', 'See the week (https://x.test)']);
   });
 });

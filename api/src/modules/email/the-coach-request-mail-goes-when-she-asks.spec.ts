@@ -15,7 +15,7 @@ describe('the mail Lilian is promised when she asks for a coach', () => {
     const [options, context, sender] = sent[0];
     expect(sender).toBe('sendCoachRequestReceived');
     expect(context).toEqual(expect.objectContaining({ answeringNow: true }));
-    expect(options.subject).toBe('I have your request to speak to a coach');
-    expect(options.html).toContain('Thanks for asking. Somebody reads these and will come back to you.');
+    expect(options.subject).toBe('We got your request for a coach');
+    expect(options.html).toContain('A real person reads these and will write back to you.');
   });
 });

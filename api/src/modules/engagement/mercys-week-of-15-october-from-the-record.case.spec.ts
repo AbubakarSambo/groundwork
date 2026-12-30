@@ -1,3 +1,4 @@
+import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
 import { theirWeekInWords } from './the-participants-week';
 
 /**
@@ -7,19 +8,20 @@ import { theirWeekInWords } from './the-participants-week';
 
 describe("Mercy's week", () => {
   it('says her wait for the samples once, with the customer it is for', () => {
-    const w = theirWeekInWords('Mercy', {
+    const w = anEmailAsRead(theirWeekInWords('Mercy', {
       kept: { kept: 1, of: 1 }, keptWhat: ['Call Mrs. Njeri tomorrow to get the order signed'], keptSince: 'Monday 12 October', open: [],
       waitingOn: [{ what: 'the sample units he promised', from: 'Joseph' }, { what: 'the Tuskys Westgate samples', from: 'Joseph' }],
       waitingOnYou: [],
-    })!;
+    }, 'https://app.test/you')!);
+    expect(w.subject).toBe('You did the one thing you said you would');
     expect(w.lines).toEqual([
-      'Hello Mercy. Here is your week.',
-      'You kept the one thing you said you would do since Monday 12 October, "Call Mrs. Njeri tomorrow to get the order signed".',
-      'You are waiting for "the Tuskys Westgate samples" from Joseph.',
+      'Your week, Mercy', '1 of 1 thing done', 'Since Monday 12 October.',
+      'Waiting', 'You’re waiting for the Tuskys Westgate samples from Joseph.',
+      'Open your page', 'Only you get this email.',
     ]);
   });
   it('two different things from the same person are still two', () => {
-    const w = theirWeekInWords('Mercy', { kept: null, open: [], waitingOn: [{ what: 'the Tuskys Westgate samples', from: 'Joseph' }, { what: 'the price list', from: 'Joseph' }], waitingOnYou: [] })!;
-    expect(w.lines.filter((l) => l.startsWith('You are waiting for'))).toHaveLength(2);
+    const w = anEmailAsRead(theirWeekInWords('Mercy', { kept: null, open: [], waitingOn: [{ what: 'the Tuskys Westgate samples', from: 'Joseph' }, { what: 'the price list', from: 'Joseph' }], waitingOnYou: [] }, 'https://app.test/you')!);
+    expect(w.lines.filter((l) => l.startsWith('You’re waiting for'))).toHaveLength(2);
   });
 });

@@ -1,3 +1,6 @@
+import { button, headline, say, type AWrittenEmail } from '../email/the-email-parts';
+import { theDaysInShort } from './a-request-by-email';
+
 /**
  * SOMEBODY APPROVES IN ANOTHER PERSON'S PLACE, FOR A FEW DAYS, IN WORDS (Hafsah, 14 December 2026; replaces D-041's "Groundwork cannot do
  * that yet"). The rule is who-holds-each-duty.ts (AStandIn, aStandInChanged) and who-may-decide.ts; this file only says it, the same way in
@@ -54,20 +57,27 @@ export function aStandInDone(s: AStandInToSay): string {
   return `${s.standIn} now approves the requests for ${theRequestsSaid(s.suites)} that would come to ${to}, ${theDaysSaid(s.from, s.until)}. After ${dayAndMonth(s.until)} they ${back} by themselves. I have told ${firstOf(s.standIn)}${s.away ? ` and ${firstOf(s.away)}` : ''}.`;
 }
 
-/** The message to the stand-in. `setBy` is who named them, or null when the person who is away did. */
-export function whatTheStandInIsTold(s: { standIn: string; away: string; from: string; until: string; setBy: string | null; suites?: AStandInsSuite[] | null }): { subject: string; text: string } {
+/** The email to the stand-in. `setBy` is who named them, or null when the person who is away did. */
+export function whatTheStandInIsTold(s: { away: string; from: string; until: string; setBy: string | null; suites?: AStandInsSuite[] | null }, link: string): AWrittenEmail {
   const away = firstOf(s.away);
+  const said = `You approve for ${away}, ${theDaysInShort(s.from, s.until)}`;
   return {
-    subject: `You approve in ${away}’s place ${theDaysSaid(s.from, s.until)}`,
-    text: `Hi ${firstOf(s.standIn)}, ${s.setBy ? `${s.setBy} has named you` : `${s.away} has named you`} to approve in ${away}’s place ${theDaysSaid(s.from, s.until)}. The requests for ${theRequestsSaid(s.suites)} that would go to ${away} come to you on those days, and only those. After ${dayAndMonth(s.until)} they go back to ${away} by themselves.`,
+    subject: said,
+    html: headline(said)
+      + say(`${firstOf(s.setBy ?? s.away)} has asked you to approve ${theRequestsSaid(s.suites)} while ${away} is away. ${away}’s requests come to you on those days only. After ${dayAndMonth(s.until)} they go back to ${away}.`)
+      + button(link, 'Open approvals'),
   };
 }
 
-/** The message to the person who is away, when somebody else named their stand-in. */
-export function whatTheAwayPersonIsTold(s: { standIn: string; away: string; from: string; until: string; setBy: string; suites?: AStandInsSuite[] | null }): { subject: string; text: string } {
+/** The email to the person who is away, when somebody else named their stand-in. */
+export function whatTheAwayPersonIsTold(s: { standIn: string; from: string; until: string; setBy: string; suites?: AStandInsSuite[] | null }, link: string): AWrittenEmail {
+  const standIn = firstOf(s.standIn);
+  const said = `${standIn} approves for you, ${theDaysInShort(s.from, s.until)}`;
   return {
-    subject: `${s.standIn} approves in your place ${theDaysSaid(s.from, s.until)}`,
-    text: `Hi ${firstOf(s.away)}, ${s.setBy} has named ${s.standIn} to approve in your place ${theDaysSaid(s.from, s.until)}. The requests for ${theRequestsSaid(s.suites)} that would come to you go to ${firstOf(s.standIn)} on those days. After ${dayAndMonth(s.until)} they come back to you by themselves.`,
+    subject: said,
+    html: headline(said)
+      + say(`${firstOf(s.setBy)} set this up. Requests for ${theRequestsSaid(s.suites)} go to ${standIn} on those days only. After ${dayAndMonth(s.until)} they come back to you.`)
+      + button(link, 'Open approvals'),
   };
 }
 

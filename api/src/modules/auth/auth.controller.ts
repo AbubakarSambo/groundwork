@@ -7,7 +7,7 @@ import { AuthService } from './auth.service';
 import { GoogleCallbackGuard, GoogleStartGuard } from './google-callback.guard';
 import { aPathInThisApp } from '../../common/a-path-in-this-app';
 import { RegisterDto, LoginDto, AuthResponseDto, VerifyEmailDto, SetPasswordDto, ResendVerificationDto, ForgotPasswordDto, ResetPasswordDto, MagicLinkRegisterDto, MemberSigninDto, UpdateProfileDto, EntrySaveDto, CreateOrganisationDto } from './dto';
-import { Public, CurrentUser, CurrentUserData } from '../../common';
+import { AsksForAProperSignIn, Public, CurrentUser, CurrentUserData } from '../../common';
 import { aNameFromAnEmailAddress } from '../../common/an-email-domain';
 
 /**
@@ -324,7 +324,7 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Create your own organisation and switch into it, keeping the one you were listed in' })
   async startMyOwnWorkspace(@CurrentUser() user: CurrentUserData) {
-    return this.authService.startMyOwnWorkspace(user.id);
+    return this.authService.startMyOwnWorkspace(user.id, {}, (user.signedInVia as any) ?? 'password');
   }
 
   /**
@@ -339,7 +339,7 @@ export class AuthController {
   async createOrganisation(@CurrentUser() user: CurrentUserData, @Body() dto: CreateOrganisationDto) {
     const name = (dto.name ?? '').trim();
     if (name.length < 2) throw new BadRequestException('Give the organisation a name of at least two letters.');
-    return this.authService.startMyOwnWorkspace(user.id, { name, billingEmail: dto.billingEmail, teamSize: dto.teamSize });
+    return this.authService.startMyOwnWorkspace(user.id, { name, billingEmail: dto.billingEmail, teamSize: dto.teamSize }, (user.signedInVia as any) ?? 'password');
   }
 
   @Get('me')
@@ -377,6 +377,7 @@ export class AuthController {
   }
 
   @Post('request-password-setup')
+  @AsksForAProperSignIn()
   @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Generate a password-setup token for the current user' })

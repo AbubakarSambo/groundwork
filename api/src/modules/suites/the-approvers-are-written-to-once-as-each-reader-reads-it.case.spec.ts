@@ -1,3 +1,4 @@
+import { theLinesOf } from '../email/a-mail-as-it-is-read-for-specs';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
 import { ARequestToldOnWhatsApp } from './a-request-told-on-whatsapp.service';
 import { ARequestWaitsTooLongCron } from './a-request-waits-too-long.cron';
@@ -50,9 +51,9 @@ function aWorldThatMessages(opts: { stopped?: string[]; sentToday?: Record<strin
   });
   const config: any = { get: (k: string) => ({ 'whatsapp.enabled': true, 'whatsapp.accessToken': 'test-token', 'whatsapp.phoneNumberId': '111111', 'whatsapp.approvedTemplates': opts.outsideTheWindow ? [] : [] , 'resend.frontendUrl': 'https://app.groundwork.test' } as any)[k] };
   const wa = new WhatsAppService(config, w.prisma);
-  const emails: { to: string; subject: string; greeting: string; paragraph: string; url: string }[] = [];
+  const emails: { to: string; subject: string; lines: string[] }[] = [];
   const mailer: any = {
-    sendApprovalsSummary: jest.fn(async (to: string, subject: string, greeting: string, paragraph: string, url: string) => { emails.push({ to, subject, greeting, paragraph, url }); }),
+    sendApprovalsSummary: jest.fn(async (to: string, mail: { subject: string; html: string }) => { emails.push({ to, subject: mail.subject, lines: theLinesOf(mail) }); }),
     sendRequestDecided: jest.fn(async () => undefined),
   };
   const told = new ARequestToldOnWhatsApp(w.prisma, wa, mailer, w.queue, config);
@@ -92,9 +93,11 @@ describe('an approver Groundwork has never been in touch with', () => {
     expect(x.wentOnWhatsApp()).toHaveLength(0);
     const finance = x.user('finance.m1');
     expect(x.emails).toHaveLength(1);
-    expect(x.emails[0]).toMatchObject({ to: finance.email, greeting: `Hi ${finance.firstName},` });
+    expect(x.emails[0]).toMatchObject({ to: finance.email });
     expect(x.emails[0].subject).toMatch(/ is waiting for you$/);
-    expect(x.emails[0].paragraph).toMatch(/has asked for KES [\d,]+ for .+, and it is waiting for you\./);
+    /* Changed 30 December 2026 (every email looks right): who asked, for how much and for what, on a line of their own. */
+    expect(x.emails[0].lines[1]).toMatch(/^\S+: KES [\d,]+ for .+/);
+    expect(x.emails[0].lines[2]).toBe('Asked today.');
   });
 });
 
@@ -168,7 +171,7 @@ describe('what the summary says, and where it goes when WhatsApp cannot', () => 
     expect(eng.text).toBe(`Hi ${x.user('eng.manager').firstName}. Six requests are waiting for you to approve or decline. Three are for leave and three are to spend money. The oldest has waited 7 working days. Two of them have waited longer than your organisation allows before a request is passed on. You can read and answer them in Groundwork here https://app.groundwork.test/today and nothing is decided until you do.`);
   });
 
-  it('somebody who said STOP, or has no number, is emailed the same paragraph once, and gets no WhatsApp', async () => {
+  it('somebody who said STOP, or has no number, is emailed everything that waits once, and gets no WhatsApp', async () => {
     const x = aWorldThatMessages({ stopped: [idOf('finance.m1')], noPhone: [idOf('eng.manager')] });
     const cron = new TheApproversSummaryCron(x.w.prisma, x.told);
     jest.setSystemTime(lagos('07:30'));
@@ -178,12 +181,18 @@ describe('what the summary says, and where it goes when WhatsApp cannot', () => 
     expect(to).not.toContain(x.phoneOf(idOf('eng.manager')).replace('+', ''));
     expect(x.emails.map((e) => e.to).sort()).toEqual([`eng.manager@baobab.test`, `finance.m1@baobab.test`].sort());
     const f = x.emails.find((e) => e.to === 'finance.m1@baobab.test')!;
-    expect(f.greeting).toBe(`Hi ${x.user('finance.m1').firstName},`);
-    expect(f.paragraph).toMatch(/^27 requests are waiting for you to approve or decline[.:]/);
-    expect(f.subject).toBe('27 requests are waiting for you to approve or decline');
-    expect(x.emails.find((e) => e.to === 'eng.manager@baobab.test')!.subject).toBe('Six requests are waiting for you to approve or decline');
-    expect(x.emails.find((e) => e.to === 'eng.manager@baobab.test')!.paragraph).toMatch(/^Six requests are waiting for you to approve or decline\. Three are for leave and three are to spend money\./);
-    expect(f.url).toBe('https://app.groundwork.test/today');
+    /* Changed 30 December 2026 (every email looks right): the count, then every request on its own line with how long it has waited, so the kinds and the oldest are read there. */
+    const waited = (lines: string[]) => lines.filter((l) => /^(?:Asked today|Waiting \d+ working days?)\.$/.test(l));
+    expect(f.subject).toBe('27 requests are waiting for you');
+    expect(waited(f.lines)).toHaveLength(27);
+    const eng = x.emails.find((e) => e.to === 'eng.manager@baobab.test')!;
+    expect(eng.subject).toBe('6 requests are waiting for you');
+    expect(waited(eng.lines)).toHaveLength(6);
+    expect(waited(eng.lines)).toContain('Waiting 7 working days.');
+    expect(eng.lines.filter((l) => /^\S+: leave, /.test(l))).toHaveLength(3);
+    /* The amount is said with the organisation's currency (Spending's own answers), as the single request's email says it. */
+    expect(eng.lines.filter((l) => /^\S+: KES [\d,]+ for /.test(l))).toHaveLength(3);
+    expect(f.lines[f.lines.length - 1]).toBe('Approve or decline (https://app.groundwork.test/today)');
     /* Once: a second morning of the same day adds nothing. */
     await cron.tellNow(lagos('07:50'));
     expect(x.emails).toHaveLength(2);
@@ -355,8 +364,10 @@ describe('the head of a team is told once that the new direction waits for them'
     jest.setSystemTime(at);
     await x.told.theDirectionSweep(at);
     expect(x.wentOnWhatsApp()).toEqual([]);
-    expect(x.byEmail[0][1]).toBe('The company has a new direction, and it waits for your agreement');
-    expect(x.byEmail[0][2]).toContain('You can say in Ask, or on the Direction page, in your own words, what it means for Health and what will be done under it, and it is read back to you before anything is kept.');
+    expect(x.byEmail[0][1]).toBe('Do you agree with the new direction?');
+    const read = theLinesOf(x.byEmail[0][2]);
+    expect(read.slice(1, 3)).toEqual(['Win fewer, larger projects.', 'The direction']);
+    expect(read[3]).toBe('Tell me in your own words what it means for Health, and what your team will do about it. I’ll read it back to you before I save anything.');
   });
 
   it('is held on a day they have already been written to, and nothing goes once they agreed, or where their morning summary says it', async () => {

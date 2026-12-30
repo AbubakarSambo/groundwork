@@ -7,5 +7,5 @@ it('names the check-in in the subject', async () => {
   (email as any).sendEmail = jest.fn(async (m: any) => { sent.push(m); });
   (email as any).theWayToStopBeingChased = async () => null;
   for (const label of ['Sales team, Q4', 'Hiring plan']) await email.sendNudge('a@x.test', label, 'http://x/checkin/1', undefined, false, null, 'p1');
-  expect(sent.map((m) => m.subject)).toEqual(['Your check-in for Sales team, Q4 is waiting', 'Your check-in for Hiring plan is waiting']);
+  expect(sent.map((m) => m.subject)).toEqual(['Your check-in is waiting: Sales team, Q4', 'Your check-in is waiting: Hiring plan']);
 });

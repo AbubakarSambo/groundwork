@@ -30,7 +30,8 @@ describe('whoever set a check-in up hears when its lead confirms it', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0].to).toBe('halima.danjuma@sahel-commodities.test');
     expect(sent[0].subject).toBe('Bashir confirmed D2T Kano trucks and payments');
-    expect(body).toContain('Hi Halima, Bashir confirmed D2T Kano trucks and payments, and Funke and Tolulope are invited now.');
+    expect(body).toContain('Bashir confirmed D2T Kano trucks and payments');
+    expect(body).toContain('Funke and Tolulope have been invited.');
     expect(body).not.toMatch(/approved/i);
   });
 

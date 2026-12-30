@@ -9,6 +9,7 @@ import { theAddressForHer } from '../executive-onboarding/onboard-an-executive';
 import { hasBeenToldOnce, nowToldOnce, isAlreadyHeld, whenItWasTold } from './a-message-sent-once';
 import { theirRoutineMessagesToday, THEY_HAD_ONE_TODAY } from './one-routine-message-a-day';
 import { aNumberInWords } from './a-number-in-words';
+import { A_NEW_LINE, aNumber, b, button, headline, say, sayAll, t, theYearsReport, type AWrittenEmail } from '../email/the-email-parts';
 
 /**
  * THE YEAR-END OFFER AND THE WELCOME BACK (Hafsah's year-end plan, 11 December 2026, Y.3, Y.4 and Y.5).
@@ -76,12 +77,31 @@ export const aDaySaid = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDa
 
 const hello = (firstName: string | null | undefined) => (firstName?.trim() ? `Hello ${firstName.trim()}.` : 'Hello.');
 
-export interface ANewYearMessage { subject: string; paragraphs: string[] }
+/** `paragraphs` is the message on WhatsApp; `byEmail` the same offer as its email, given the address a reply goes to and where the app is. */
+export interface ANewYearMessage { paragraphs: string[]; byEmail: (replyTo: string | null, base: string) => AWrittenEmail }
+
+/** The year the report is of. */
+const THE_YEAR = THE_OFFER_GOES.from.slice(0, 4);
+/** A reply already written, which reads as the words the offer asks for. */
+const aReplyWritten = (to: string, as: string) => `mailto:${to}?subject=${encodeURIComponent('Year-end report')}&body=${encodeURIComponent(`Year-end report, as a ${as} file please.`)}`;
 
 /** The offer (Y.3 and Y.4), word for word as a lead reads it. */
 export function theYearEndOffer(firstName: string | null | undefined, startsOn: string = THE_FIRST_WORKING_DAY): ANewYearMessage {
   return {
-    subject: 'Your year-end report, and check-ins for the new year',
+    byEmail: (replyTo) => {
+      const title = 'Your team’s year, in one report';
+      const from = 'Made from what they told me in their check-ins.';
+      return {
+        subject: `Your team’s ${THE_YEAR}, in one report`,
+        html: headline(firstName?.trim() ? `Hello ${firstName.trim()}` : 'Hello')
+          + theYearsReport({
+            year: THE_YEAR, title,
+            line: replyTo ? `${from} Which one shall I send?` : `${from} Reply “year-end report” and say if you want it in Word, PDF or PowerPoint.`,
+            choices: replyTo ? ['Word', 'PDF', 'PowerPoint'].map((words) => ({ words, url: aReplyWritten(replyTo, words) })) : [],
+          })
+          + say(t`${b('What matters most in January?', '#1A1916')}${A_NEW_LINE}Reply with your three priorities. Check-ins on them will start on ${aDaySaid(startsOn)}.`, 18),
+      };
+    },
     paragraphs: [
       `${hello(firstName)} As you close the year, I can write your year-end report from what your team said in their check-ins this year. Reply "year-end report" and I will send it to you as a Word, PDF or PowerPoint file.`,
       `I can also set up the new year for you. Reply with your three priorities for the first quarter, or send me your 2027 plan, and I will set up check-ins that start on ${aDaySaid(startsOn)}.`,
@@ -90,7 +110,7 @@ export function theYearEndOffer(firstName: string | null | undefined, startsOn: 
 }
 
 /** What came in over the break, for one check-in. */
-export interface WhatCameIn { label: string; answers: number }
+export interface WhatCameIn { label: string; answers: number; groundId?: string }
 
 const aList = (xs: string[]) => (xs.length <= 1 ? xs[0] ?? '' : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const times = (n: number, one: string, many: string) => `${aNumberInWords(n)} ${n === 1 ? one : many}`;
@@ -109,7 +129,15 @@ export function theWelcomeBack(firstName: string | null | undefined, cameIn: Wha
     ? `Since ${since}, ${times(total, 'check-in was', 'check-ins were')} answered, by ${times(people, 'person', 'people')}.${where} Your board has what they said.`
     : `Nothing came in from your team over the break, since ${since}.`;
   return {
-    subject: total > 0 ? 'Welcome back, here is what came in over the break' : 'Welcome back to the new year',
+    byEmail: (_, base) => ({
+      subject: total > 0 ? `Welcome back. ${total} ${total === 1 ? 'check-in' : 'check-ins'} came in over the break` : 'Welcome back to the new year',
+      html: headline(firstName?.trim() ? `Welcome back, ${firstName.trim()}` : 'Welcome back')
+        + (total > 0
+          ? aNumber({ colour: 'blue', n: total, after: `${total === 1 ? 'check-in' : 'check-ins'} came in`, below: `From ${people} ${people === 1 ? 'person' : 'people'}, since ${since}.` }) + say('What they said is on your board.')
+          : say('Nothing came in over the break.'))
+        + sayAll(needsTheStep && t`${b('What matters most from January to March?')} Reply with your three priorities, or send me your 2027 plan, and I’ll set up the check-ins.`)
+        + (cameIn.length === 1 && cameIn[0].groundId ? button(`${base}/grounds/${cameIn[0].groundId}/board`, 'Open your board') : button(`${base}/grounds`, 'Open your boards')),
+    }),
     paragraphs: [`${firstName?.trim() ? `Welcome back, ${firstName.trim()}.` : 'Welcome back.'} ${what}`, ...(needsTheStep ? [THE_FIRST_QUARTER_STEP] : [])],
   };
 }
@@ -118,12 +146,13 @@ export const asOneText = (m: ANewYearMessage) => m.paragraphs.join('\n\n');
 
 export interface TheNewYearDoors {
   prisma: any;
-  email: { sendTheNewYearMessage: (to: string, subject: string, text: string, replyTo?: string, sameAsOnWhatsApp?: boolean) => Promise<'sent' | 'held' | 'suppressed' | unknown> };
+  email: { sendTheNewYearMessage: (to: string, mail: AWrittenEmail, replyTo?: string, sameAsOnWhatsApp?: boolean) => Promise<'sent' | 'held' | 'suppressed' | unknown> };
   whatsapp: {
     sendFor: (organizationId: string, phone: string, text: string, context: any) => Promise<{ sent?: boolean; error?: string | null } | any>;
     hasSaidStop?: (phone: string) => Promise<boolean>;
     isEnabled?: () => Promise<boolean>;
   };
+  frontendUrl?: string;
 }
 
 /** Somebody these go to: an admin, or somebody who runs a check-in that is still going, in an organisation that is not paused. */
@@ -189,7 +218,7 @@ async function sendItAsTheirOneToday(deps: TheNewYearDoors, r: AReader, key: str
     onWhatsApp = result?.sent !== false || String(result?.error ?? '').startsWith(HELD_FOR_THE_NIGHT);
   }
   const replyTo = await theAddressForHer(prisma, r.organizationId).catch(() => undefined);
-  const went = await deps.email.sendTheNewYearMessage(r.email, m.subject, words, replyTo, onWhatsApp);
+  const went = await deps.email.sendTheNewYearMessage(r.email, m.byEmail(replyTo ?? null, (deps.frontendUrl ?? '').replace(/\/$/, '')), replyTo, onWhatsApp);
   const either = onWhatsApp || went === 'sent' || went === 'held';
   await nowToldOnce(prisma, key, (onWhatsApp ? 'sent' : went) as any, { sender: NEW_YEAR_SENDER, to: r.email });
   return either ? 'sent' : 'waits';
@@ -236,7 +265,7 @@ export async function whatCameInOverTheBreak(prisma: any, r: Pick<AReader, 'id' 
   const byCheckIn = new Map<string, WhatCameIn>();
   for (const x of rows) {
     const id = x.ground?.id ?? 'unknown';
-    const c = byCheckIn.get(id) ?? { label: String(x.ground?.label ?? 'a check-in'), answers: 0 };
+    const c = byCheckIn.get(id) ?? { label: String(x.ground?.label ?? 'a check-in'), answers: 0, ...(x.ground?.id ? { groundId: x.ground.id } : {}) };
     c.answers += 1;
     byCheckIn.set(id, c);
   }

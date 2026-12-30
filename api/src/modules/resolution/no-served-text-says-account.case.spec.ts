@@ -22,7 +22,7 @@ describe('text the engine serves does not say "account"', () => {
   });
   it('the reminder mail invites you to say what you see', () => {
     const s = read('email/email.service.ts');
-    expect(s).toContain('You were invited to say what you see in <strong>');
+    expect(s).toContain('You were invited to say what you think about ${b(groundLabel)}.');
     expect(s).not.toContain('give your account of');
   });
   it('a sign-in that is not linked is called a sign-in', () => {

@@ -1,3 +1,4 @@
+import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
 import { sendTheDirectMorningTo } from './the-leads-daily-nudge';
 import * as theMorning from './the-direct-morning';
 import { withTheOpeningLine } from '../conversation/the-opening-line';
@@ -255,8 +256,9 @@ describe('the missed notice rides inside the opening email (reviewer, 14 October
     let html = '';
     w.email.deliverNow = jest.fn(async (o: any, _c: any, sender: string) => { html = o.html; await w.email.writeItDown(o, sender, 'sent', null); return 'sent'; });
     await w.email.sendSessionReady('vera@x.test', 'Sales daily', 'https://app.test/checkin/c1', false, ["You've missed your last two check-ins.", 'If something is in the way, you can tell Grace why on your Today page.']);
-    expect(html).toContain("<p>You've missed your last two check-ins.</p>");
-    expect(html).toContain('If something is in the way, you can tell Grace why on your Today page.');
+    const { lines } = anEmailAsRead({ subject: '', html });
+    expect(lines).toContain("You've missed your last two check-ins.");
+    expect(lines).toContain('If something is in the way, you can tell Grace why on your Today page.');
     await w.emailed('vera@x.test', 'sendNudge');
     expect(w.notifications.map((n) => [n.sender, n.outcome])).toEqual([['sendSessionReady', 'sent'], ['sendNudge', 'suppressed']]);
   });
@@ -288,7 +290,7 @@ describe('the opening of a check-in goes inside its person\'s own daily summary'
     const doors: any = {
       prisma, frontendUrl: 'https://app.test', board: { get: async () => ({}) }, prepareTheOpening: jest.fn(async () => null),
       whatsapp: { isEnabled: async () => true, hasSaidStop: async () => false, sendFor: async (_org: string, _to: string, text: string, ctx: any) => { sent.push({ text, params: ctx.params }); return { sent: true }; } },
-      email: { sendTheDirectMorning: async (...a: any[]) => { mails.push(a); return 'sent'; } },
+      email: { sendTheLeadsDailyNudge: async (...a: any[]) => { mails.push(a); return 'sent'; } },
     };
     const go = () => sendTheDirectMorningTo(doors, { userId: 'u-amani', organizationId: 'org-1', grounds: [{ id: 'g-1', scenario: 'ACCOUNTABILITY_LOOP' }] }, { firstName: 'Amani', email: 'amani@example.test', phoneNumber: o.phone ?? null }, SEVEN, { onlyAt7: true });
     return { prisma, session, sent, mails, doors, go };
@@ -319,7 +321,11 @@ describe('the opening of a check-in goes inside its person\'s own daily summary'
   it('by email it says where to answer', async () => {
     const a = amani();
     expect(await a.go()).toBe('sent');
-    expect(a.mails[0][3][0].lines[0]).toBe(`Your own check-in “Kisumu water study” is open today. ${QUESTION} You can answer it at https://app.test/checkin/ci-water.`);
+    const { words, links } = anEmailAsRead(a.mails[0][1]);
+    expect(words).toContain('Your own check-in');
+    expect(words).toContain('Kisumu water study');
+    expect(words).toContain(QUESTION);
+    expect(links).toContainEqual({ words: 'Answer it', url: 'https://app.test/checkin/ci-water' });
     expect(a.session.sessionReadyNotifiedAt).toEqual(SEVEN);
   });
 

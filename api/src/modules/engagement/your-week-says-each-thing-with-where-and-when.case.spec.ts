@@ -1,3 +1,4 @@
+import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
 import { sendTheParticipantsWeeks, theirWeekInWords } from './the-participants-week';
 import { ENGAGEMENT_MOMENT_KEY } from './the-engagement-release-moment';
 
@@ -23,25 +24,27 @@ describe('your week says each thing with where and when it was said', () => {
       ['I am working on a few leads', 'Wednesday 14 October'],
     ].map(([text, day]) => ({ text, checkIn: 'Sales team, Q4', day, ...(/^I\b/.test(text) ? { theirWords: text } : {}) }));
     /* Changed 26 December (D-02-R26-04): a promise's text is the promise as an action, not their words. It is quoted as "you said" only where their own words were typed word for word (theirWords); otherwise it is said plainly. */
-    const m = theirWeekInWords('Joseph', { kept: null, open: open.map((o) => o.text), openSaid: open, waitingOn: [], waitingOnYou: [] })!;
-    expect(m.lines.slice(1)).toEqual([
-      'Eight things you said you would do are still open.',
-      'On Wednesday 14 October, in "Sales team, Q4", you said "I am working on a few leads".',
-      'On Wednesday 14 October, in "Sales team, Q4", you said you would do this. Call her next week, as she asked.',
-      'On Wednesday 14 October, in "Sales team, Q4", you said "I need to ask Grace if that price is okay".',
-      'The other five are on your page.',
+    const m = anEmailAsRead(theirWeekInWords('Joseph', { kept: null, open: open.map((o) => o.text), openSaid: open, waitingOn: [], waitingOnYou: [] }, 'https://app.test/you')!);
+    expect(m.subject).toBe('8 things you said you would do are still open');
+    const where = 'You said this on Wednesday 14 October, in Sales team, Q4';
+    expect(m.lines.slice(1, -2)).toEqual([
+      'Still open',
+      '“I am working on a few leads.”', where,
+      'Call her next week, as she asked.', where,
+      '“I need to ask Grace if that price is okay.”', where,
+      '5 more are on your page.',
     ]);
   });
 
   it('David reads the thing he waits for once, with who from', () => {
-    const m = theirWeekInWords('David', {
+    const m = anEmailAsRead(theirWeekInWords('David', {
       kept: null, open: [], waitingOnYou: [],
       waitingOn: [
         { what: 'the next steps for the Jamii Clinics employment claim', from: 'the lawyers' },
         { what: 'the next steps for the Jamii Clinics employment claim', from: null },
       ],
-    })!;
-    expect(m.lines.filter((l) => l.startsWith('You are waiting for'))).toEqual(['You are waiting for "the next steps for the Jamii Clinics employment claim" from the lawyers.']);
+    }, 'https://app.test/you')!);
+    expect(m.lines.filter((l) => l.startsWith('You’re waiting for'))).toEqual(['You’re waiting for the next steps for the Jamii Clinics employment claim from the lawyers.']);
   });
 
   it('Mercy reads which thing she kept', async () => {
@@ -60,10 +63,12 @@ describe('your week says each thing with where and when it was said', () => {
       saidYoudDo: [{ text: 'Call Rose tomorrow to follow up on the two units', checkIn: 'Sales team, Q4', state: 'open', saidAt: '2026-10-14T11:04:00.000Z' }],
       askedOfYou: { items: [] },
     }) };
-    await sendTheParticipantsWeeks({ prisma, board, email: { sendYourWeek: async (to: string, subject: string, lines: string[]) => { sent.push({ to, subject, lines }); } }, frontendUrl: 'http://localhost:5196' }, now);
+    await sendTheParticipantsWeeks({ prisma, board, email: { sendYourWeek: async (to: string, mail: { subject: string; html: string }) => { sent.push({ to, ...anEmailAsRead(mail) }); } }, frontendUrl: 'http://localhost:5196' }, now);
     /* Said on Monday 12 October, read that week: "since Monday 12 October", not "in the last four weeks" (engine test, Mercy's week). */
-    expect(sent[0].lines).toContain('You kept the one thing you said you would do since Monday 12 October, "Call Mrs. Njeri tomorrow, Tuesday, October 13th".');
+    expect(sent[0].lines).toContain('Since Monday 12 October.');
+    expect(sent[0].words).toContain('Call Mrs. Njeri tomorrow, Tuesday, October 13th');
     /* Changed 26 December (D-02-R26-04): a promise's text is the promise as an action, not their words. It is quoted as "you said" only where their own words were typed word for word (theirWords); otherwise it is said plainly. */
-    expect(sent[0].lines).toContain('On Wednesday 14 October, in "Sales team, Q4", you said you would do this. Call Rose tomorrow to follow up on the two units.');
+    const said = sent[0].lines.indexOf('Call Rose tomorrow to follow up on the two units.');
+    expect(sent[0].lines[said + 1]).toBe('You said this on Wednesday 14 October, in Sales team, Q4');
   });
 });

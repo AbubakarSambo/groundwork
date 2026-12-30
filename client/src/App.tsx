@@ -18,7 +18,7 @@ import { readTheSwitchFromTheAddress, applyTheDesignPass } from '@/lib/the-desig
 import { useWhoTheServerSaysYouAre } from '@/lib/who-the-server-says-you-are'
 import { AuthPage } from '@/pages/auth/AuthPage'
 import { SignOutPage } from '@/pages/auth/SignOutPage'
-import { MagicVerifyPage } from '@/pages/auth/MagicVerifyPage'
+import { TheLinkFromAnEmail } from '@/pages/auth/AnEmailButtonPage'
 import { GoogleCallbackPage } from '@/pages/auth/GoogleCallbackPage'
 import { ChoosePasswordPage } from '@/pages/auth/ChoosePasswordPage'
 import { GoogleFailedPage } from '@/pages/auth/GoogleFailedPage'
@@ -87,6 +87,7 @@ import { GroundPage } from '@/pages/grounds/GroundPage'
 import { ReportPage } from '@/pages/report/ReportPage'
 import WeeklyReportPage from '@/pages/report/WeeklyReportPage'
 import { ThePersonPage } from '@/pages/board/ThePersonPage'
+import { StillHerePage } from '@/pages/grounds/StillHerePage'
 import { WhereTheBlockerStarted } from '@/pages/board/WhereTheBlockerStarted'
 import { BoardPage } from '@/pages/board/BoardPage'
 import EndingPage from '@/pages/grounds/EndingPage'
@@ -540,7 +541,7 @@ export default function App() {
             <Route path="/auth/sent" element={<AuthPage />} />
             {/* An address that means "end my session", so a plain link can offer it. W15-2. */}
             <Route path="/signout" element={<SignOutPage />} />
-            <Route path="/verify-email" element={<MagicVerifyPage />} />
+            <Route path="/verify-email" element={<TheLinkFromAnEmail />} />
             {/* Where the server's Google OAuth redirect lands. Inert until
                 GOOGLE_CLIENT_ID/SECRET are set - the button that starts the flow
                 only renders when /auth/methods says google is available. */}
@@ -698,6 +699,8 @@ export default function App() {
             <Route path="/grounds/:id/board" element={<RequireOrgSetup><BoardPage /></RequireOrgSetup>} />
             {/* One person in a check-in, for whoever runs it (person-page.jpg), opened from "The team today". */}
             <Route path="/grounds/:id/person/:participantId" element={<RequireOrgSetup><ThePersonPage /></RequireOrgSetup>} />
+            {/* "Should I keep asking them?", opened from an email to whoever runs the check-in. Asks once more before anything changes. */}
+            <Route path="/grounds/:id/still-here/:participantId" element={<RequireOrgSetup><StillHerePage /></RequireOrgSetup>} />
             {/* Where a blocker started, step by step (where-a-blocker-started.jpg), from "See where it started". */}
             <Route path="/grounds/:id/trace" element={<RequireOrgSetup><WhereTheBlockerStarted /></RequireOrgSetup>} />
             {/* U.11: "How does this end?", where the lead decides, with a reason. */}

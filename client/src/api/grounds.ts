@@ -378,6 +378,12 @@ export const groundsApi = {
   resendParticipantInvite: (groundId: string, participantId: string) =>
     apiClient.post(`/grounds/${groundId}/participants/${participantId}/resend-invite`).then(r => r.data),
 
+  /** Who the "should I keep asking them?" email was about (whoever runs the check-in, or an admin). The page says a refusal itself. */
+  whoIsStillHere: (groundId: string, participantId: string) =>
+    apiClient.get<{ firstName: string; checkIn: string; off: boolean }>(`/grounds/${groundId}/participants/${participantId}/still-here`, { skipNotFoundToast: true, skipForbiddenToast: true } as any).then(r => r.data),
+  takeSomebodyOff: (groundId: string, participantId: string) =>
+    apiClient.post<{ participantId: string; name: string }>(`/grounds/${groundId}/participants/${participantId}/take-off`, undefined, { skipNotFoundToast: true, skipForbiddenToast: true } as any).then(r => r.data),
+
   /** "Send N invitations" on Today: the invitations the lead held ready while she checked in on her own first (Hafsah, 3 November 2026). */
   sendTheInvitationsReadyToSend: (groundId: string) =>
     apiClient.post<{ sent: number }>(`/grounds/${groundId}/invitations/send`).then(r => r.data),

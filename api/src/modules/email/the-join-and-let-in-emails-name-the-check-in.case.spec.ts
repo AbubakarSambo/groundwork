@@ -30,9 +30,10 @@ describe('the join and let-in emails name the check-in', () => {
     svc.prisma = prisma; svc.email = email; svc.logger = { log: jest.fn(), error: jest.fn(), warn: jest.fn() };
     await svc.askToJoin({ joinToken: 'cb2452', email: 'amos@dropaccess.test', firstName: 'Amos', lastName: 'Kiprono' });
     await new Promise((r) => setImmediate(r));
-    expect(mails[0].subject).toBe('Your check-in for "Sales team, Q4"');
-    expect(mails[0].text).toContain('Hi Amos,');
-    expect(mails[0].text).toContain('This address was entered on the join page of "Sales team, Q4", a check-in Grace Achieng runs at Drop Access (test).');
+    expect(mails[0].subject).toBe('Start your check-in: Sales team, Q4');
+    /* Changed 30 December 2026 (every email looks right): it opens with the question, not a greeting. */
+    expect(mails[0].text).toMatch(/^Ready to start your check-in\?/);
+    expect(mails[0].text).toContain('Grace Achieng runs Sales team, Q4 at Drop Access (test). Somebody entered this email address to join it.');
     expect(mails[0].text).not.toContain('Somebody shared');
   });
 
@@ -53,9 +54,9 @@ describe('the join and let-in emails name the check-in', () => {
     };
     await svc.approve('drop', 'r', 'u-grace');
     await new Promise((r) => setImmediate(r));
-    const mail = mails.find((m) => m.subject === 'You can start your check-in now')!;
-    expect(mail.text).toContain('Hi Amos,');
-    expect(mail.text).toContain('Grace Achieng, an admin at Drop Access (test), has let you in, so your check-in for "Sales team, Q4" is open.');
+    const mail = mails.find((m) => m.subject === 'You’re in. Start your check-in')!;
+    expect(mail.text).toContain('You’re in, Amos');
+    expect(mail.text).toContain('Grace let you in. Your check-in for Sales team, Q4 is open.');
     expect(mail.text).not.toContain('invited');
   });
 });

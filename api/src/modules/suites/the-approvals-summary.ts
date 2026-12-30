@@ -40,8 +40,3 @@ export function theSummaryOnWhatsApp(firstName: string | null | undefined, parag
   const params = [firstName?.trim() || 'there', oneLine(paragraph), link];
   return { kind: 'requests-waiting', text: fill(TEMPLATES['requests-waiting'].body, params), params };
 }
-
-/** The email: the same paragraph, in the same words. */
-export function theSummaryByEmail(firstName: string | null | undefined, paragraph: string) {
-  return { subject: paragraph.split(/(?<=\.)\s/)[0].replace(/\.$/, ''), greeting: `Hi ${firstName?.trim() || 'there'},`, paragraph };
-}

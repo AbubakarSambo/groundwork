@@ -1,9 +1,10 @@
+import { anEmailAsRead } from '../engagement/an-email-as-it-is-read-for-specs';
 import { writeTheRisks, afterTheRecordChanged, whatTheRiskWriterReads, theRisksAsThisReaderReadsThem, theRiskKeptOn, THE_RISK_WRITER_PROMPT, THE_TEAM_SENTENCE_PROMPT } from './the-risk-writer';
 import { theRisks } from './the-switchboards-own-sections';
 import { everythingOutstandingFor } from '../engagement/the-leads-daily-nudge';
 import { theDirectMorningFor } from '../engagement/the-direct-morning';
 import { RoundDigestService } from '../email/round-digest.service';
-import { EmailService, theDigestsHtml } from '../email/email.service';
+import { EmailService } from '../email/email.service';
 import { whoIsWaitedOn, theWaitingWords } from '../engagement/waiting-on-the-people-you-invited';
 import { theDifferencesInADocument } from '../alignment/the-reconciliation-runs';
 import { sendTheLeadsWeeklyLetters } from '../email/the-leads-weekly-letter';
@@ -366,10 +367,13 @@ describe('Kito\'s "check-in 2 is complete", held for his quiet hours, is one tex
     (items[0].fields as any)._risk.actBy = '2026-11-13';
     await door.deliverHeld(kitos);
     const atSeven = posted.find((p) => p.to === 'kito@msingi.test')!;
-    console.log(`WHAT KITO READS BY EMAIL AT 7:00\n${atSeven.html}\nWHAT KITO READ ON WHATSAPP\n${kitosWhatsApp}`);
-    expect(atSeven.html).toBe(theDigestsHtml(kitosWhatsApp));
-    expect(atSeven.html).toContain('The latest useful day to act is Monday 23 November. Baraka is the one to act on it.');
-    expect(atSeven.html).not.toContain('13 November');
+    const bySeven = anEmailAsRead({ subject: '', html: atSeven.html }).words;
+    console.log(`WHAT KITO READS BY EMAIL AT 7:00\n${bySeven}\nWHAT KITO READ ON WHATSAPP\n${kitosWhatsApp}`);
+    /* Changed 30 December 2026 (every email looks right): the email has its own look, and says the risk in the very words WhatsApp was given. */
+    const theRisk = kitosWhatsApp.split('\n').find((l) => l.startsWith('Here is what is at risk. '))!.replace('Here is what is at risk. ', '');
+    expect(bySeven).toContain(theRisk);
+    expect(bySeven).toContain('The latest useful day to act is Monday 23 November. Baraka is the one to act on it.');
+    expect(bySeven).not.toContain('13 November');
   });
 });
 
@@ -409,7 +413,7 @@ describe('the "check-in is complete" mail reads the write the round started, and
     slow.theLongestCall = 60_000;
     const writing = afterTheRecordChanged({ prisma, anthropic: slow, history: async () => null } as any, 'g-stock');
     const sent: { to: string; body: string }[] = [];
-    const email: any = { sendRoundDigest: async (to: string, _s: string, body: string) => { sent.push({ to, body }); } };
+    const email: any = { sendRoundDigest: async (to: string, mail: { subject: string; html: string }) => { sent.push({ to, body: `${mail.subject}\n${anEmailAsRead(mail).words}` }); } };
     const mailing = new RoundDigestService(prisma, email, { get: () => 'https://app.test' } as any).onRoundCompleted({ groundId: 'g-stock', sessionNumber: 2, participantCount: 2, accountsGiven: 2 } as any);
     await new Promise((r) => setImmediate(r));
     expect(sent).toEqual([]);
@@ -451,7 +455,7 @@ describe('the completion mail reads the one count (R7-7)', () => {
     /* The event said 2 of 2, as the round 7 mail did; the one count says 2 of the 4 asked. */
     const count = jest.spyOn(theOneCount, 'howManyHaveAnswered').mockResolvedValue({ expected: 4, expectedIds: ['p-kito', 'p-tobi', 'p-lerato', 'p-imani'], answeredIds: ['p-kito', 'p-tobi'], declinedIds: [] } as any);
     const sent: { to: string; body: string }[] = [];
-    const email: any = { sendRoundDigest: async (to: string, _s: string, body: string) => { sent.push({ to, body }); } };
+    const email: any = { sendRoundDigest: async (to: string, mail: { subject: string; html: string }) => { sent.push({ to, body: `${mail.subject}\n${anEmailAsRead(mail).words}` }); } };
     await new RoundDigestService(prisma, email, { get: () => 'https://app.test' } as any).onRoundCompleted({ groundId: 'g-stock', sessionNumber: 2, participantCount: 2, accountsGiven: 2 } as any);
     count.mockRestore();
     const kitos = sent.find((x) => x.to === 'kito@msingi.test')!.body.split('\n');
@@ -459,12 +463,12 @@ describe('the completion mail reads the one count (R7-7)', () => {
     console.log(`WHAT KITO READS\n${kitos.join('\n')}\nWHAT BARAKA READS\n${barakas.join('\n')}`);
     /* CHANGED (channels month, run 12, R12-7): this pinned the count with the risk behind the board's link, which was the fault. Somebody who does not run the check-in now reads the risk on their own part itself, as the board says it to them; the day is the same. */
     /* CHANGED (channels month, run 13, R13-7, commit 1fb375c7c): Kito, asked in it, is told his own part first, "Your answer is in.", then the risk. */
-    expect(kitos.slice(0, 4)).toEqual(['Check-in 2 of Depot move to Ledgerline has closed.', '2 of 4 people checked in.', 'Your answer is in.', `Here is what is at risk. ${COLD_TO_KITO} Today, Friday 13 November, is the latest useful day to act. Baraka is the one to act on it.`]);
+    expect(kitos.slice(0, 6)).toEqual(['Depot move to Ledgerline has closed. 2 of 4 checked in', 'Depot move to Ledgerline has closed', '2 of 4 checked in', 'Your answer is in.', 'What could go wrong', `${COLD_TO_KITO} Today, Friday 13 November, is the latest useful day to act. Baraka is the one to act on it.`]);
     /* CHANGED (channels month, run 11, R11-7): Baraka runs it, so he reads the two risks themselves, the most urgent first, and the count is not
        said again beside them. Still 2 of 4. */
-    expect(barakas.slice(0, 3)).toEqual(['Check-in 2 of Depot move to Ledgerline has closed.', '2 of 4 people checked in.', `Here is what is at risk, the most urgent first. ${COLD_TO_BARAKA} Today, Friday 13 November, is the latest useful day to act. It is yours to act on.`]);
-    expect(barakas[barakas.length - 1]).toBe('You can read all of it on the check-in\'s board at https://app.test/grounds/g-stock');
-    expect([...kitos, ...barakas].join(' ')).not.toMatch(/Everyone/);
+    expect(barakas.slice(0, 5)).toEqual(['Depot move to Ledgerline has closed. 2 of 4 checked in', 'Depot move to Ledgerline has closed', '2 of 4 checked in', 'What could go wrong', `${COLD_TO_BARAKA} Today, Friday 13 November, is the latest useful day to act. It is yours to act on.`]);
+    expect(barakas[barakas.length - 1]).toBe('See the board');
+    expect([...kitos, ...barakas].join(' ')).not.toMatch(/Everyone|Everybody/);
   });
 });
 

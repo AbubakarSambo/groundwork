@@ -1,3 +1,4 @@
+import { theWordsOf } from '../email/a-mail-as-it-is-read-for-specs';
 import { EmailService } from '../email/email.service';
 import { WhatNeedsYouService } from '../grounds/what-needs-you.service';
 import { TEMPLATES } from './a-message-outside-the-window';
@@ -14,7 +15,8 @@ import { theReminderBody } from '../grounds/what-is-sent-in-simpler-words';
  * about ten minutes; outside them the template goes exactly as approved.
  */
 const DISPLAY = '+44 7700 900123';
-const LINE = 'You can also check in on WhatsApp. Send Hi to +44 7700 900123.';
+/* Changed 30 December 2026 (every email looks right): the same line in the mail's own words, and its link is still Connect WhatsApp. */
+const LINE = 'On WhatsApp? Send Hi to +44 7700 900123. Connect WhatsApp (https://wa.me/447700900123?text=Hi)';
 
 function aWorld(o: { on?: boolean; keptInTheApp?: boolean; wrote?: boolean } = {}) {
   const prisma: any = {
@@ -50,24 +52,25 @@ describe('the reminders by email', () => {
   it('the reminder says it, with Connect WhatsApp', async () => {
     const { svc, sent } = mailer();
     await svc.sendNudge('amani@kito.test', 'Sales team, Q4', 'https://app/checkin/c1', undefined, false, null, 'p-amani');
-    expect(sent[0].html).toContain(`<p>${LINE}</p>`);
+    expect(theWordsOf(sent[0])).toContain(LINE);
     expect(sent[0].html).toContain('>Connect WhatsApp</a>');
   });
   it('the email that a new session is open says it', async () => {
     const { svc, sent } = mailer();
     await svc.sendSessionReady('amani@kito.test', 'Sales team, Q4', 'https://app/checkin/c1', false, null, 'g-1');
-    expect(sent[0].html).toContain(`<p>${LINE}</p>`);
+    expect(theWordsOf(sent[0])).toContain(LINE);
   });
   it('the missed-check-ins email says it', async () => {
     const { svc, sent } = mailer();
-    await svc.sendMissedCheckIns('amani@kito.test', 'You have missed', ['You have missed your last two check-ins.'], 'Check in now', 'https://app/checkin/c1', 'g-1');
-    expect(sent[0].html).toContain(`<p>${LINE}</p>`);
+    await svc.sendMissedCheckIns('amani@kito.test', { subject: 'You have missed', html: '<p>You have missed your last two check-ins.</p>' }, 'g-1');
+    expect(theWordsOf(sent[0])).toContain(LINE);
   });
   /* Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per person and the 20-person cap are gone. */
   it('they say it where her organisation never turned WhatsApp on, like everywhere else', async () => {
     const { svc, sent } = mailer({ on: false });
     await svc.sendNudge('amani@kito.test', 'Sales team, Q4', 'https://app/checkin/c1', undefined, false, null, 'p-amani');
-    expect(sent.map((m) => m.html).join('')).toContain(`<p>${LINE}</p>`);
+    expect(sent).toHaveLength(1);
+    expect(theWordsOf(sent[0])).toContain(LINE);
   });
   it.each([
     ['the check-in is kept in the app', { keptInTheApp: true }],
@@ -76,7 +79,8 @@ describe('the reminders by email', () => {
     const { svc, sent } = mailer(o);
     await svc.sendNudge('amani@kito.test', 'Sales team, Q4', 'https://app/checkin/c1', undefined, false, null, 'p-amani');
     await svc.sendSessionReady('amani@kito.test', 'Sales team, Q4', 'https://app/checkin/c1', false, null, 'g-1');
-    expect(sent.map((m) => m.html).join('')).not.toContain('check in on WhatsApp');
+    expect(sent).toHaveLength(2);
+    expect(sent.map((m) => m.html).join('')).not.toMatch(/WhatsApp|wa\.me/i);
   });
 });
 

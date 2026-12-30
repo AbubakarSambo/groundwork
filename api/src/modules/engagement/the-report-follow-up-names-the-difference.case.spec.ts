@@ -1,4 +1,5 @@
 /* Changed 22 November 2026 (release test): "handoffs" in what a lead reads is work jargon, so the mails say "people are still waiting on two things" and the like; the expectations below follow the new words. */
+import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
 import { sendTheReportFollowUps, theFollowUpWords } from './the-report-follow-up';
 import { theFirstOpenDifference } from './the-first-insight';
 import { ENGAGEMENT_MOMENT_KEY as RELEASE_MOMENT_KEY } from './the-engagement-release-moment';
@@ -29,34 +30,37 @@ function world(theDifference?: (r: any) => Promise<string | null>) {
        owner (theWaitsEndedBetween), which reads the rows and their days rather than counting rows marked cleared. */
     groundDependency: { count: jest.fn(async () => 3), findMany: jest.fn(async () => Array.from({ length: 1 }, () => ({ status: 'CLEARED', clearedAt: new Date(WENT_OUT.getTime() + 60_000) }))) },
   };
-  const email = { sendTheReportFollowUp: jest.fn(async (to: string, subject: string, lines: string[]) => { sent.push({ to, subject, lines }); return 'sent'; }) };
+  const email = { sendTheReportFollowUp: jest.fn(async (to: string, mail: { subject: string; html: string }) => { sent.push({ to, ...anEmailAsRead(mail) }); return 'sent'; }) };
   const wrapped = theDifference ? async (r: any) => { asked.push(r); return theDifference(r); } : undefined;
   return { run: () => sendTheReportFollowUps({ prisma, email, frontendUrl: 'https://app.test/', theDifference: wrapped }, NOW), sent, asked };
 }
 
 describe('the follow-up names what the people differ on', () => {
-  it('in the subject and the body, as the lead is served the latest picture', async () => {
+  it('in the body, as the lead is served the latest picture', async () => {
     const w = world(async () => 'the people differ on "Who owns the next step with the distributor"');
     expect(await w.run()).toEqual({ tried: 1 });
     expect(w.asked).toEqual([{ groundId: 'g1', organizationId: 'org1', leadUserId: 'u-w', lastReleasedSession: 2 }]);
-/* Changed 22 November 2026 (release test, bug 38): the report's sentence is never put after a comma any more ("In \"X\", One participant's..."); it leads, as written, and the check-in follows it. */
-    expect(w.sent[0].subject).toBe('The people differ on "Who owns the next step with the distributor", in "Sales team, Q4", and it has not been looked at again');
-    expect(w.sent[0].lines).toEqual([
-      expect.stringMatching(/^Hello Wairimu\. The report for "Sales team, Q4" went out on /),
-      'The report found this. The people differ on "Who owns the next step with the distributor". No check-in has been held since, so that has not been looked at again.',
-      'Since then, two things people said they would do were done and people stopped waiting on one thing.',
-      'People are still waiting on three things and four things people said they would do are still open.',
-      expect.stringMatching(/^Groundwork suggests /),
-    ]);
+    /* Changed 30 December 2026 (every email looks right): the finding is the first thing in the body, under its heading, and not in the subject. */
     const read = [w.sent[0].subject, ...w.sent[0].lines].join(' ');
+    const at = w.sent[0].lines.indexOf('The report found');
+    expect(w.sent[0].lines.slice(at)).toEqual([
+      'The report found', 'The people differ on "Who owns the next step with the distributor".', 'Nobody has checked in since, so I can’t say if that has changed.',
+      'Since then',
+      'Done: two things people said they would do', 'Cleared: people stopped waiting for one thing',
+      'Still waiting: three things people need from somebody', 'Still open: four things people said they would do',
+      'What to do next', expect.stringMatching(/^I suggest /),
+      'See where it stands',
+    ]);
     expect(read).not.toMatch(/unresolved|;| - |→/);
+    /* Which check-in it is about: a lead may run several. */
+    expect(read).toContain('Sales team, Q4');
   });
 
   it('is what it was where the report cannot be read for her, or names nothing open', async () => {
     for (const w of [world(async () => null), world(async () => { throw new Error('not let in'); }), world()]) {
       await w.run();
-      expect(w.sent[0].subject).toBe('Three things on "Sales team, Q4" moved after the report, and people wait on three things');
-      expect(w.sent[0].lines.join(' ')).not.toContain('differ on');
+      expect(w.sent[0].lines.slice(0, 4)).toEqual(['A week after your report', 'This is about Sales team, Q4.', 'Since then', 'Done: two things people said they would do']);
+      expect(w.sent[0].words).not.toMatch(/differ on|The report found/);
     }
   });
 });
@@ -70,9 +74,9 @@ describe('the difference is read from the served report', () => {
   });
   it('a long one is said whole in the body and not in the subject', () => {
     const long = 'the team\'s progress toward the 120,000,000 objective cannot be calculated because team members are measuring their contributions in different units';
-    const w = theFollowUpWords('W', 'Q4 priorities', WENT_OUT, { done: 0, cleared: 0, waiting: 0, open: 0, difference: long });
-    expect(w.subject).toBe('In "Q4 priorities", a difference the report found has not been looked at again');
-    expect(w.lines[1]).toBe(`The report found this. T${long.slice(1)}. No check-in has been held since, so that has not been looked at again.`);
+    const w = anEmailAsRead(theFollowUpWords('Q4 priorities', { done: 0, cleared: 0, waiting: 0, open: 0, difference: long }, 'https://app.test/b'));
+    expect(w.subject).toBe('What has changed since your report');
+    expect(w.lines.slice(1, 3)).toEqual(['The report found', `T${long.slice(1)}.`]);
   });
   it('nothing for a report with nothing open, or one withheld until the person answers', () => {
     expect(theFirstOpenDifference({ whereThingsStand: { open: [] } })).toBeNull();
@@ -80,9 +84,8 @@ describe('the difference is read from the served report', () => {
     expect(theFirstOpenDifference(null)).toBeNull();
   });
   it('and the words alone carry it only when it is given', () => {
-    const w = theFollowUpWords('W', 'X', WENT_OUT, { done: 0, cleared: 0, waiting: 0, open: 0, difference: 'who signs off is not agreed' });
-    expect(w.lines[1]).toBe('The report found this. Who signs off is not agreed. No check-in has been held since, so that has not been looked at again.');
-    expect(w.subject).toBe('Who signs off is not agreed, in "X", and it has not been looked at again');
-    expect(theFollowUpWords('W', 'X', WENT_OUT, { done: 0, cleared: 0, waiting: 0, open: 0 }).lines.join(' ')).not.toContain('found this');
+    const w = anEmailAsRead(theFollowUpWords('X', { done: 0, cleared: 0, waiting: 0, open: 0, difference: 'who signs off is not agreed' }, 'https://app.test/b'));
+    expect(w.lines.slice(1, 4)).toEqual(['The report found', 'Who signs off is not agreed.', 'Nobody has checked in since, so I can’t say if that has changed.']);
+    expect(anEmailAsRead(theFollowUpWords('X', { done: 0, cleared: 0, waiting: 0, open: 0 }, 'https://app.test/b')).words).not.toContain('The report found');
   });
 });

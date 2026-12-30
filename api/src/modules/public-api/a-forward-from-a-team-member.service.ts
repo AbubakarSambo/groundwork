@@ -1045,7 +1045,7 @@ export class AForwardFromATeamMemberService {
     for (const person of told.filter((p) => p?.email)) {
       /* Somebody on the list in no check-in: the lead or admin is told once where such updates go (Hafsah, 11 December 2026). */
       const theFirstTheyHear = a.onTheRosterAs && !there ? await theFirstTheyHearOfIt(this.prisma as any, org.id, person.email).catch(() => false) : false;
-      const outcome = await this.email.sendTheAssistantsReply(person.email, a.about, whatTheLeadIsToldAboutMailFromOutside({ theFirstTheyHear, first: aFirstName(person.firstName), writtenBy: a.signedAs, address: f.fromAddress, means: meant?.forTheLead ?? null, onTheBoard, files: there ? a.kept : a.notKept, keptForTheLeads: a.keptForTheLeads, checkIn: there?.label ?? null, words: there ? null : f.body, onTheRoster: !!a.onTheRosterAs, aColleague: meant?.aColleague ?? true }), theAssistantsAddress(org)).catch(() => 'suppressed' as const);
+      const outcome = await this.email.sendTheAssistantsReply(person.email, a.about, whatTheLeadIsToldAboutMailFromOutside({ theFirstTheyHear, writtenBy: a.signedAs, address: f.fromAddress, means: meant?.forTheLead ?? null, onTheBoard, files: there ? a.kept : a.notKept, keptForTheLeads: a.keptForTheLeads, checkIn: there?.label ?? null, words: there ? null : f.body, onTheRoster: !!a.onTheRosterAs, aColleague: meant?.aColleague ?? true }, a.about), theAssistantsAddress(org)).catch(() => 'suppressed' as const);
       if (outcome !== 'suppressed') went.push(String(person.email).toLowerCase());
     }
     /* To the check-in's lead alone, who runs it and reads every difference on it; never to the sender. */

@@ -8,6 +8,7 @@ import { ParticipantRequestsController } from './participant-requests.controller
 import { TodayController } from './today.controller';
 import { WhatNeedsYouService } from './what-needs-you.service';
 import { YouController } from './you.controller';
+import { StillHereController } from './still-here.controller';
 import { YourBoardService } from './your-board.service';
 import { CheckInLinksController } from './check-in-links.controller';
 import { CheckInLinksService } from './check-in-links.service';
@@ -42,7 +43,7 @@ import { DocumentsModule } from '../documents/documents.module';
    */
   /* KnowledgeModule and DocumentsModule for the Desk (S7): a document added there is read and kept the one way every document is. */
   imports: [BillingModule, PatternsModule, UsageModule, ConversationModule, SuggestionsModule, SuitesModule, KnowledgeModule, forwardRef(() => DocumentsModule)],
-  controllers: [GroundsController, ParticipantRequestsController, AskingForMoreTimeController, TodayController, YouController, CompanyController, DirectionController, CheckInLinksController, RecommendedCheckInsController],
+  controllers: [GroundsController, StillHereController, ParticipantRequestsController, AskingForMoreTimeController, TodayController, YouController, CompanyController, DirectionController, CheckInLinksController, RecommendedCheckInsController],
   providers: [GroundsService, GroundsCron, AskingForMoreTimeService, WhatNeedsYouService, YourBoardService, CompanyService, TheGoalsOnTheDeskService, SubjectsService, DirectionService, CompanyPictureService, CheckInLinksService, APlanIsManyProposalsService, RecommendedCheckInsService],
   exports: [GroundsService, WhatNeedsYouService],
 })

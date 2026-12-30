@@ -24,13 +24,13 @@ describe('the S3-12 release mail', () => {
     const lilian = theFirstInsight(report, 'S3-12 Chemka kiosk handover', { isTheLead: true })!;
     const participant = theFirstInsight(report, 'S3-12 Chemka kiosk handover', { isTheLead: false })!;
     console.log(`LILIAN'S MAIL\n${lilian.subjectForTheLead}\n${lilian.lines.join('\n')}\nA PARTICIPANT'S MAIL\n${participant.lines.join('\n')}`);
-    expect(lilian.lines[0]).toContain('and three more differences are still open');
-    expect(participant.lines[0]).toContain('and three more differences are still open');
+    expect(lilian.lines).toContain('3 more differences are still open.');
+    expect(participant.lines).toContain('3 more differences are still open.');
     expect(theFindingOnItsOwn(report, 'S3-12 Chemka kiosk handover')!.moreStillOpen).toBe(3);
   });
   it('a report whose only difference has no topic says how many, never that nothing is seen differently', () => {
     const only = { divergences: [{ topic: '' }], whereThingsStand: { settled: [], differences: [], openWithReasons: [] } };
     const read = theFirstInsight(only, 'S3-12', { isTheLead: false })!;
-    expect(read.lines[0]).toBe('The report for "S3-12" found one difference still open.');
+    expect(read.lines[0]).toBe('1 difference is still open.');
   });
 });

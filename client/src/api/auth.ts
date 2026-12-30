@@ -75,6 +75,14 @@ export type MyWaiting =
       says?: string
     }
 
+/** What opening an email's button did in this browser. The server decides every one of these. */
+export type WhatAnEmailButtonOpened =
+  | { kind: 'signed-in'; next: string; user: User; accessToken: string }
+  | { kind: 'already-here'; next: string; user?: User; accessToken?: string }
+  | { kind: 'somebody-else'; firstName: string | null; signedInAs: string }
+  | { kind: 'not-here'; firstName: string | null }
+  | { kind: 'unknown' }
+
 export const authApi = {
   /* No `requestMagicLink`. It called /auth/register-magic-link, which creates accounts, and its only
      caller was the resend on "Check your email", where it failed for every existing account and wiped
@@ -87,6 +95,23 @@ export const authApi = {
   /* `passwordKey`: the key this browser was given with a password chosen at sign-up (the-password-key.ts). */
   verifyEmail: (token: string, choice?: { joinOrganizationId: string } | { createMyOwn: true }, passwordKey?: string) =>
     apiClient.post<VerifyEmailResponse | WhereDoYouWorkFirst>('/auth/verify-email', { token, ...(choice ?? {}), ...(passwordKey ? { passwordKey } : {}) }).then(r => r.data),
+
+  /** The button in one of our emails, opened in this browser (pages/auth/AnEmailButtonPage). */
+  openAnEmailButton: (token: string, browserKey: string, switchPerson?: boolean) =>
+    apiClient.post<WhatAnEmailButtonOpened>('/auth/email-button/open', { token, browserKey, ...(switchPerson ? { switchPerson } : {}) }).then(r => r.data),
+  sendANewEmailButton: (token: string) =>
+    apiClient.post<{ message: string }>('/auth/email-button/send-a-new-one', { token }).then(r => r.data),
+
+  /** The organisation's logo, for the top of its emails (admins only, by the server). */
+  organisationLogo: () =>
+    apiClient.get<{ logoKey: string | null }>('/users/organization/logo').then(r => r.data),
+  setOrganisationLogo: (file: File) => {
+    const body = new FormData()
+    body.append('file', file)
+    return apiClient.post<{ logoKey: string | null }>('/users/organization/logo', body).then(r => r.data)
+  },
+  removeOrganisationLogo: () =>
+    apiClient.delete<{ logoKey: string | null }>('/users/organization/logo').then(r => r.data),
 
   setPassword: (token: string, password: string) =>
     apiClient.post<VerifyEmailResponse>('/auth/set-password', { token, password }).then(r => r.data),

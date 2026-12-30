@@ -110,14 +110,16 @@ export function theFirstInsight(report: any, label: string, reader: { isTheLead:
   if (settled === 0 && counted === 0) return null;
 
   const lines: string[] = [];
-  const name = cutLabel(label, 60);
   const ordered = nameableFirst(open);
   const noneNameable = counted > 0 && (!ordered.length || isAStandIn(ordered[0]));
-  const theCount = (l: string) => `The report for "${l}" found ${aNumberInWords(counted)} ${counted === 1 ? 'difference' : 'differences'} still open`;
-  if (counted) lines.push(noneNameable ? `${theCount(name)}.` : firstOpenSaid(name, ordered, true, counted));
-  /* What the report holds open is where people see things differently, never the waits: "Nothing ... is still open" sat under "Four
-     handoffs are still waiting" (release test, 22 November 2026, bug 20). So it says which it is. */
-  else lines.push(`The report for "${name}" found nothing that people see differently.`);
+  const differences = (n: number) => `${n} ${n === 1 ? 'difference is' : 'differences are'} still open`;
+  /* The main thing, on its own: the mail says beside it which check-in it is from. A sentence the report wrote is said as written, and a phrase
+     says that people see it differently. */
+  const main = !counted ? 'The report found nothing that people see differently.'
+    : noneNameable ? `${differences(counted)}.`
+      : isAWholeSentence(ordered[0]) ? `${capital(ordered[0])}.` : `People see “${ordered[0]}” differently.`;
+  lines.push(main);
+  if (!noneNameable && counted > 1) lines.push(`${counted - 1} more ${counted === 2 ? 'difference is' : 'differences are'} still open.`);
   const question = String(report?.theConversationWorthHaving ?? '').replace(/\s+/g, ' ').trim();
   /* What the report writes about one finding can say it in all three places; a line that repeats one already in the mail is left out (a-sentence-said-twice.ts). */
   if (question && !lines.some((l) => saysTheSame(l, question))) lines.push(/[.!?]$/.test(question) ? question : `${question}.`);
@@ -140,7 +142,7 @@ export function theFirstInsight(report: any, label: string, reader: { isTheLead:
 
   return {
     hasAFinding: counted > 0,
-    subjectForTheLead: reader.isTheLead && counted ? (noneNameable ? theCount(cutLabel(label, 40)) : aSubjectThatFits(firstOpenSaid(cutLabel(label, 40), ordered, false, counted), theCount(cutLabel(label, 40)))) : null,
+    subjectForTheLead: reader.isTheLead && counted && `Your report: ${main}`.length <= A_SUBJECT_FITS ? `Your report: ${main.replace(/\.$/, '')}` : null,
     lines,
   };
 }

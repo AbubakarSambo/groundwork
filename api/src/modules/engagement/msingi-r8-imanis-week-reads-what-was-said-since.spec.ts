@@ -1,3 +1,4 @@
+import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
 import { sendTheParticipantsWeeks } from './the-participants-week';
 import { ENGAGEMENT_MOMENT_KEY } from './the-engagement-release-moment';
 import { matches } from '../board/the-persons-record-bed';
@@ -45,7 +46,7 @@ function world(saidSince: Record<string, string | null>) {
     },
     recordEntry: { findMany: async ({ where }: any) => (where?.OR ? LINES.filter((l) => matches(l, where)) : []) },
   };
-  const email = { sendYourWeek: jest.fn(async (to: string, subject: string, lines: string[]) => { sent.push({ to, subject, lines }); }) };
+  const email = { sendYourWeek: jest.fn(async (to: string, mail: { subject: string; html: string }) => { sent.push({ to, ...anEmailAsRead(mail) }); }) };
   return { run: () => sendTheParticipantsWeeks({ prisma, board: { forReader: async () => board }, email, frontendUrl: 'https://app.test/' }, NOW), sent };
 }
 
@@ -55,14 +56,14 @@ describe("Imani's week reads what was said since of each promise (U-D)", () => {
     await w.run();
     const [mail] = w.sent;
     console.log(`WHAT IMANI READS\n${mail.subject}\n${mail.lines.join('\n')}`);
-    expect(mail.subject).toBe('Here is what was said since about two things you said you would do');
-    expect(mail.lines).toEqual([
-      'Hello Imani. Here is your week.',
-      'Here is what was said since about two things you said you would do.',
-      `On Wednesday 11 November, in "${STOCK}", you said "Kisumu report next week, I am waiting for the count file from Lerato". On Wednesday 18 November, you said "Kisumu variance sheet attached; only 212 of 486 dry goods lines have a count".`,
-      `On Wednesday 4 November, in "${STOCK}", you said "Run it after each depot count, Nakuru first". On Wednesday 11 November, you said "Nakuru first-week variance came in at 0.8 percent, I ran it after the count".`,
+    const kisumu = mail.lines.indexOf('“Kisumu report next week, I am waiting for the count file from Lerato.”');
+    expect(mail.lines.slice(kisumu, kisumu + 4)).toEqual([
+      '“Kisumu report next week, I am waiting for the count file from Lerato.”',
+      `You said this on Wednesday 11 November, in ${STOCK}. On Wednesday 18 November, you said “Kisumu variance sheet attached; only 212 of 486 dry goods lines have a count”.`,
+      '“Run it after each depot count, Nakuru first.”',
+      `You said this on Wednesday 4 November, in ${STOCK}. On Wednesday 11 November, you said “Nakuru first-week variance came in at 0.8 percent, I ran it after the count”.`,
     ]);
-    expect(mail.lines.join(' ')).not.toContain('still open');
+    expect(`${mail.subject} ${mail.words}`).not.toMatch(/still open/i);
   });
 
   it('a line about a colleague kept on her promise is never in her email: the promise is still open (one-source audit, R1)', async () => {
@@ -71,16 +72,17 @@ describe("Imani's week reads what was said since of each promise (U-D)", () => {
     const [mail] = w.sent;
     console.log(`WHAT IMANI READS, WITH THE LEAD'S LINE ABOUT LERATO ON HER PROMISE\n${mail.subject}\n${mail.lines.join('\n')}`);
     expect(mail.lines.join(' ')).not.toMatch(/Lerato still has not|written warning|Neema/);
-    expect(mail.lines.slice(1, 3)).toEqual(['One thing you said you would do is still open.', `On Wednesday 11 November, in "${STOCK}", you said "Kisumu report next week, I am waiting for the count file from Lerato".`]);
+    expect(mail.lines.slice(1, 4)).toEqual(['Still open', '“Kisumu report next week, I am waiting for the count file from Lerato.”', `You said this on Wednesday 11 November, in ${STOCK}`]);
   });
 
   it('a promise nobody spoke of since is still said to be open, beside the one that was', async () => {
     const w = world({ 'c-run': 'e-nakuru', 'c-kisumu': null });
     await w.run();
     const [mail] = w.sent;
-    expect(mail.subject).toBe('One thing you said you would do is still open');
-    expect(mail.lines.slice(1, 3)).toEqual(['One thing you said you would do is still open.', `On Wednesday 11 November, in "${STOCK}", you said "Kisumu report next week, I am waiting for the count file from Lerato".`]);
-    expect(mail.lines[3]).toBe('Here is what was said since about one thing you said you would do.');
+    expect(mail.lines.slice(1, 4)).toEqual(['Still open', '“Kisumu report next week, I am waiting for the count file from Lerato.”', `You said this on Wednesday 11 November, in ${STOCK}`]);
+    expect(mail.lines).toContain(`You said this on Wednesday 4 November, in ${STOCK}. On Wednesday 11 November, you said “Nakuru first-week variance came in at 0.8 percent, I ran it after the count”.`);
+    /* Only the one nobody has spoken of since is counted as still open. */
+    expect(mail.subject).toBe('1 thing you said you would do is still open');
   });
 
   it('a line in the record\'s voice, not her words, is said plainly after who spoke, never inside quotation marks as hers (D-02-R26-04)', async () => {
@@ -88,8 +90,8 @@ describe("Imani's week reads what was said since of each promise (U-D)", () => {
     await w.run();
     const [mail] = w.sent;
     console.log(`WHAT IMANI READS, WITH A LINE FROM ASK ON HER PROMISE\n${mail.lines.join('\n')}`);
-    expect(mail.lines).toContain(`On Wednesday 11 November, in "${STOCK}", you said "Kisumu report next week, I am waiting for the count file from Lerato". On Wednesday 18 November, you said where it stands. Imani says she sent the Kisumu report to Baraka on Wednesday 18 November.`);
-    expect(mail.lines.join(' ')).not.toContain('said "Imani says');
+    expect(mail.lines).toContain(`You said this on Wednesday 11 November, in ${STOCK}. On Wednesday 18 November, you said where it stands. Imani says she sent the Kisumu report to Baraka on Wednesday 18 November.`);
+    expect(mail.words).not.toMatch(/[“"]Imani says/);
   });
 });
 

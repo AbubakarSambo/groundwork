@@ -1,3 +1,4 @@
+import { headline, quoted, sayAll, type AWrittenEmail } from './the-email-parts';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
 import { NOT_IN_A_RUNNING_CHECK_IN } from '../grounds/the-session-for-a-day';
 import { PLAIN_WORDS } from '../conversation/plain-words';
@@ -156,13 +157,11 @@ export interface WhatWasHeard { couldNotHear: string[]; unsure: string[] }
 export const NOTHING_TO_SAY_ABOUT_VOICE: WhatWasHeard = { couldNotHear: [], unsure: [] };
 
 export function whatWeSayWhenItWasKept(first: string, checkIn: string, files: string[], couldNotOpen: string[], readBack: string | null, voice: WhatWasHeard = NOTHING_TO_SAY_ABOUT_VOICE): string {
-  const lines = [hello(first), ''];
-  lines.push(`Thank you. I have read what you sent and added it to your check-in "${checkIn}".${files.length ? ` That includes ${aList(files)}.` : ''}`);
-  if (couldNotOpen.length) lines.push(`I could not open ${aList(couldNotOpen)}. Please send ${couldNotOpen.length === 1 ? 'it' : 'them'} again as a PDF, a Word file or plain text.`);
+  const lines = [`Thanks${first ? `, ${first}` : ''}. I saved ${files.length ? aList(files) : 'what you sent'} with your check-in "${checkIn}".`];
+  if (couldNotOpen.length) lines.push(`I couldn’t open ${aList(couldNotOpen)}. Can you send ${couldNotOpen.length === 1 ? 'it' : 'them'} again as a PDF, a Word file or a photo?`);
   for (const f of voice.couldNotHear) lines.push(theVoiceNoteInTheMail(f));
   for (const u of voice.unsure) lines.push(u);
   if (readBack) lines.push('', readBack);
-  lines.push('', JUST_REPLY);
   return lines.join('\n');
 }
 
@@ -335,37 +334,30 @@ export function whatWeSayToSomeoneNobodyAdded(organisationName: string | null, f
  * what the email and its files mean for the reader, read whole (conversation/a-files-own-reply.ts). `onTheBoard` is the latest useful day of the
  * risk the risk writer kept from it, said as the board says it (board/the-risk-writer.ts), and only when that risk was written.
  */
-export function whatTheLeadIsToldAboutMailFromOutside(a: { first: string; writtenBy: string | null; address: string; means: string | null; onTheBoard?: string | null; files: string[]; keptForTheLeads?: string[]; checkIn: string | null; words?: string | null; onTheRoster?: boolean; onWhatsApp?: boolean; aColleague?: boolean; theFirstTheyHear?: boolean }): string {
-  const from = a.writtenBy ? `${a.writtenBy}, from ${a.address}` : a.address;
-  const lines = [
-    hello(a.first), '',
-    /* Somebody on the list who is in no check-in that is running takes this road too (channels week 1, run 3), and is named as who they are. */
-    a.onTheRoster
-      ? `${a.onWhatsApp ? 'A WhatsApp message' : 'An email'} came in from ${from}. They are on your list of people but in no check-in that is running, so I am passing it to you.`
-      : a.writtenBy && !/^someone /i.test(a.writtenBy)
-        ? `An email came in from ${from}. Nobody has added that address to Groundwork, so the name is the one they signed with.`
-        : `An email came in from ${from}. Nobody has added that address to Groundwork, so I do not know who wrote it.`,
-  ];
-  /* Said once, the first time this lead or admin is passed an update from somebody in no check-in (Hafsah, 11 December 2026). */
-  if (a.onTheRoster && !a.checkIn && a.theFirstTheyHear) lines.push(WHERE_UPDATES_FROM_NO_CHECK_IN_GO);
+export function whatTheLeadIsToldAboutMailFromOutside(a: { writtenBy: string | null; address: string; means: string | null; onTheBoard?: string | null; files: string[]; keptForTheLeads?: string[]; checkIn: string | null; words?: string | null; onTheRoster?: boolean; onWhatsApp?: boolean; aColleague?: boolean; theFirstTheyHear?: boolean }, subject?: string): AWrittenEmail {
+  const named = a.writtenBy && !/^someone /i.test(a.writtenBy) ? a.writtenBy : null;
+  const who = named ?? a.address;
   const means = String(a.means ?? '').replace(/\s+/g, ' ').trim();
-  if (means) lines.push(means);
-  else if (a.checkIn) lines.push('I could not read it for you, so open it in your check-in to see what it says.');
-  if (a.checkIn) {
-    lines.push(`I have kept it${a.files.length ? `, with ${aList(a.files)},` : ''} with your check-in “${a.checkIn}”${a.writtenBy ? `, and I read it as from ${a.writtenBy}` : ''}.`);
-    if (a.onTheBoard) lines.push(`I have put it on your board as something that needs you. ${a.onTheBoard}`);
-  } else {
-    /* Each thing said once (channels week 1, run 4: the file was said twice, and "which of your check-ins" after "in no check-in"). */
-    const keptHere = a.keptForTheLeads ?? [];
-    if (keptHere.length) lines.push(`I have kept ${aList(keptHere)}, which came with it, so you can ask me about ${keptHere.length === 1 ? 'it' : 'them'}.`);
-    if (a.files.length) lines.push(`It came with ${aList(a.files)}, which I could not keep without a check-in, so ask for ${a.files.length === 1 ? 'it' : 'them'} again if you need ${a.files.length === 1 ? 'it' : 'them'}.`);
-    if (a.words?.trim()) lines.push('', 'Here is what it says.', '', a.words.trim().slice(0, 6_000), '');
-  }
-  /* Offered only for somebody who reads as a colleague, never an auditor or a supplier (channels week 1, run 4). */
-  if (a.aColleague !== false) lines.push(a.onTheRoster
-    ? 'If they should be asked for their updates, tell me and I will set up a check-in for them.'
-    : 'Tell me if this person works with you. I will add them, so their next email is theirs, and I will ask them for their updates in a check-in.');
-  return lines.join('\n');
+  const kept = a.keptForTheLeads ?? [];
+  const words = a.checkIn ? '' : (a.words ?? '').trim().slice(0, 6_000);
+  const said = `A message from ${who}`;
+  return {
+    subject: subject?.trim() || said,
+    html: headline(said)
+      + (words ? quoted(words, `${who}, today`) : '')
+      + sayAll(
+        means || (a.checkIn && 'I could not read it for you, so open it in your check-in to see what it says.'),
+        a.checkIn && `I’ve kept it${a.files.length ? `, with ${aList(a.files)},` : ''} in your check-in “${a.checkIn}”.`,
+        a.onTheBoard && `It’s on your board as something that needs you. ${a.onTheBoard}`,
+        !a.checkIn && kept.length > 0 && `They attached ${aList(kept)}. I’ve kept ${kept.length === 1 ? 'it' : 'them'}, so you can ask me about ${kept.length === 1 ? 'it' : 'them'}.`,
+        !a.checkIn && a.files.length > 0 && `They ${kept.length ? 'also ' : ''}attached ${aList(a.files)}. I couldn’t keep ${a.files.length === 1 ? 'it' : 'them'} without a check-in, so ask for ${a.files.length === 1 ? 'it' : 'them'} again if you need to.`,
+        /* Who wrote it, as far as is known: an address nobody added is never said to be the person it was signed as. */
+        a.onTheRoster ? `They wrote ${a.onWhatsApp ? 'on WhatsApp' : 'by email'}, from ${a.address}. They aren’t in a check-in that is running, so I’m passing it to you.`
+          : `It came by email from ${a.address}. Nobody has added that address${named ? ', so the name is the one they signed with' : ', so I don’t know who wrote it'}.`,
+        a.onTheRoster && !a.checkIn && a.theFirstTheyHear && WHERE_UPDATES_FROM_NO_CHECK_IN_GO,
+        a.aColleague !== false && (a.onTheRoster ? 'Want me to ask them for updates? Tell me and I’ll set up a check-in for them.' : 'Do they work with you? Tell me, and I’ll add them and ask them for their updates.'),
+      ),
+  };
 }
 
 export const WHERE_UPDATES_FROM_NO_CHECK_IN_GO = 'Updates from people who are not in a check-in that is running come to you. If you add somebody to a check-in, their updates go there instead.';

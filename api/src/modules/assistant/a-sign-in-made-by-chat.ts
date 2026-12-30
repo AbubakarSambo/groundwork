@@ -8,6 +8,7 @@
  * they can answer in chat as on People. Her address is not proved by the chat, so a link goes to it (aLinkToConfirmTheirAddress, the 11 December
  * decision). Her roster entry becomes hers, with her number on her sign-in.
  */
+import { button, headline, rows, say, type AWrittenEmail } from '../email/the-email-parts';
 import { theirPlaceHereOnceAdded } from '../participants/a-guest-is-a-guest-from-the-moment-they-are-added';
 import { aLinkToConfirmTheirAddress } from '../auth/a-workspace-for-somebody-new';
 
@@ -32,8 +33,14 @@ export function aSignInMadeSaid(input: { email: string; letIn: boolean; admin: s
 }
 
 /** What each admin reads: who is waiting, why, and how to answer by chat (Ask decides a seat as People's "Let them in" does). */
-export function aSignInToLetInSaid(input: { first: string; name: string; does: string; organisation: string }): string {
-  return [`Hello ${input.first || 'there'},`, '', `${input.name} asked me to ${input.does} for them, so I have made their own sign-in to Groundwork. They are waiting for you to let them into ${input.organisation}. Tell me to let ${input.name.split(' ')[0]} in, and I will.`].join('\n');
+export function aSignInToLetInSaid(input: { name: string; does: string }): AWrittenEmail {
+  const first = input.name.split(' ')[0];
+  return {
+    subject: `${first} is waiting for you to let them in`,
+    html: headline(`Let ${first} in?`) + rows([{ icon: input.name, title: input.name, line: `They asked me to ${input.does}.` }])
+      + say(`${first} can’t start until an admin lets them in. You can also reply “let ${first} in”.`)
+      + button(`${(process.env.FRONTEND_URL || '').replace(/\/$/, '')}/org/members`, 'See who is waiting'),
+  };
 }
 
 export async function aSignInMadeByChat(

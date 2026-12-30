@@ -3080,6 +3080,7 @@ from finishing at all.`;
         checkInLabel: (ground as any).label ?? null,
         leadName: [(ground as any).initiator?.firstName, (ground as any).initiator?.lastName].filter(Boolean).join(' ').trim() || null,
         organisationName: (ground as any).organization?.name ?? null,
+        organizationId: (ground as any).organizationId ?? null,
       })
       .catch((err) => this.logger.error(`join confirmation to ${email} failed: ${err?.message}`));
 

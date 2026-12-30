@@ -1,3 +1,4 @@
+import { anEmailAsRead } from '../engagement/an-email-as-it-is-read-for-specs';
 import { whatNeedsYouSaidOnce, theShareOf, type TheOutstanding } from './what-needs-you-said-once';
 import { whatTheBoardAsksOfTheLead } from './what-the-board-asks-of-the-lead';
 import { WhatNeedsYouService } from './what-needs-you.service';
@@ -157,15 +158,16 @@ describe('the weekly letter reads the same share (R7-8)', () => {
 
   it('says what is at risk and what to do from the share, and the small thing only as news', () => {
     const letter = theLeadsLetter([week(STOCK, 'Depot move to Ledgerline'), week(SPEND, "Depots' spend")])!;
-    const text = letter.lines.join('\n\n');
-    expect(text).toContain(`Here is what is at risk, the most urgent first. ${COLD_ROOM}`);
+    const { lines, words: text } = anEmailAsRead(letter.mail('https://app.test/grounds'));
+    /* The most urgent first, straight under its heading. */
+    const risks = lines.flatMap((l, i) => (l === 'What could go wrong' ? [lines[i + 1]] : []));
+    expect(risks).toEqual([COLD_ROOM, FORKLIFT]);
     expect(text).toContain(KISUMU);
-    expect(text).toContain(`Here is what is at risk. ${FORKLIFT}`);
-    expect(text).toContain('Here is what needs you this week.');
-    expect(text).toContain('Tobi Adeyemi is waiting on the port for release of the Mombasa depot scanners from a standards check. They cannot move until it comes.');
+    expect(lines).toContain('Needs you');
+    expect(text.replace(/\n/g, ' ')).toMatch(/Tobi Adeyemi is waiting on the port for release of the Mombasa depot scanners from a standards check\.? They cannot move until it comes\./);
     expect(text).toContain('Kito said the receiving screen is slow in the morning rush.');
     expect(text).not.toMatch(/receiving screen (?:checked|looked at)|should have the slow/);
-    for (const line of letter.lines.filter((l) => /^Here is what needs you/.test(l) === false && /should|need to|needs to/.test(l))) {
+    for (const line of lines.filter((l) => /should|need to|needs to/.test(l))) {
       expect(line).not.toMatch(/receiving screen/);
     }
   });
@@ -174,9 +176,9 @@ describe('the weekly letter reads the same share (R7-8)', () => {
     expect(whatNeedsYouInTheLetter([])).toEqual({ toDo: [] });
     const w: AWeekInOneCheckIn = { groundId: STOCK, label: 'Depot move to Ledgerline', ofHowMany: 4, checkedIn: 4, notYet: [], saidWhatNext: 2, done: 1, waiting: 2, risks: [COLD_ROOM], toDo: [{ do: 'Ask Kito about the receiving screen.', why: '' }] };
     Object.assign(w, whatNeedsYouInTheLetter([]));
-    const text = theLeadsLetter([w])!.lines.join('\n\n');
-    expect(text).toContain(`Here is what is at risk. ${COLD_ROOM}`);
-    expect(text).not.toMatch(/Here is what needs you this week|receiving screen/);
+    const text = anEmailAsRead(theLeadsLetter([w])!.mail('https://app.test/grounds')).words;
+    expect(text).toContain(`What could go wrong\n${COLD_ROOM}`);
+    expect(text).not.toMatch(/Needs you|receiving screen/);
   });
 });
 

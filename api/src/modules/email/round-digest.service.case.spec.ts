@@ -1,4 +1,5 @@
 import { RoundDigestService } from './round-digest.service';
+import { theWordsOf } from './a-mail-as-it-is-read-for-specs';
 
 function svc(o: { prefs?: any; person?: any; participants?: any[]; hour?: number } = {}) {
   const sent: any[] = [];
@@ -28,8 +29,8 @@ function svc(o: { prefs?: any; person?: any; participants?: any[]; hour?: number
       update: async ({ data }: any) => { updated.push(data); return { id: 'p1', unsubscribeToken: 'tok', ...data }; },
     },
   };
-  const email: any = { sendRoundDigest: async (to: string, subject: string, body: string) =>
-    sent.push({ to, subject, body }) };
+  const email: any = { sendRoundDigest: async (to: string, mail: { subject: string; html: string }) =>
+    sent.push({ to, subject: mail.subject, body: theWordsOf(mail) }) };
   const config: any = { get: () => 'https://app' };
   return { service: new RoundDigestService(prisma, email, config), sent, updated };
 }
@@ -41,8 +42,8 @@ describe('one mail per round', () => {
     const { service, sent } = svc();
     await service.onRoundCompleted(round as any);
     expect(sent).toHaveLength(1);
-    expect(sent[0].subject).toBe('Renewal push - check-in 3 is complete');
-    expect(sent[0].body).toMatch(/4 people took part/);
+    expect(sent[0].subject).toBe('Everybody has checked in: Renewal push');
+    expect(sent[0].body).toMatch(/4 of 4 took part/);
     expect(sent[0].body).toMatch(/https:\/\/app\/grounds\/g1/);
     /* Changed 4 November 2026 (batch 1: the direct words for everybody): the way to stop these is in the footer every such mail carries, not said twice in the body. */
     expect(sent[0].body).not.toMatch(/To stop these emails/);

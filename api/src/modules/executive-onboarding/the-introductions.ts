@@ -1,7 +1,8 @@
 /**
  * THE FOUR INTRODUCTIONS, WORD FOR WORD FROM THE PLAN (Ebele, increment 5; plan sections 4.1, 4.2, 6.1 and 6.2).
  *
- * These are the customer's own scripts and they are kept exactly, including the colon in "whatever you have: emails" and the dash in the
+ * The three emails are in Hafsah's words of 30 December 2026; their first line is the headline (withAHeadline). The WhatsApp messages are the
+ * customer's own scripts and they are kept exactly, including the colon in "whatever you have: emails" and the dash in the
  * team subject; the plain-words rule bends to them, as the brief says. Only three things change, and only where the script has a blank:
  * her first name, the address she can write to (one function owns it, email/the-assistants-address.ts), and the name of the office in
  * the two team notes ("the Abuja office"), which the admin gives when adding her. Paragraph breaks follow the plan's own paragraphs.
@@ -32,15 +33,13 @@ export function whatsAppToThePrincipal(first: string, address: string): AnIntrod
 /** 4.2. Email to the principal. */
 export function emailToThePrincipal(first: string): AnIntroduction {
   return {
-    subject: 'I’m your Groundwork assistant',
+    subject: 'I’m your assistant for the year-end report',
     text: join(
-      `Hello ${first},`,
-      'I’m your Groundwork assistant. I understand you need to bring together your office’s work, government engagements, reports and outstanding commitments, including your year-end report and presentation.',
-      'Just forward me what you already have. Emails, reports, spreadsheets, correspondence and other documents are fine. There’s no need to sort them first. You can also message me on WhatsApp or send a voice note.',
-      'I’ll begin organising the information, connecting the work and building your report. If something is missing, I’ll ask the right person where I have permission. I’ll email you the draft when it’s ready for review, and the final versions when you approve them.',
-      'Are other team members handling these matters? You can send their contacts and authorise me to collect their updates directly.',
-      'You can simply reply to this email. What would you like me to start with?',
-      'Groundwork',
+      `Hello ${first}, I’m your assistant`,
+      'I’ll help you bring together your office’s work, meetings with government, reports and unfinished business, and write your year-end report and presentation.',
+      'How it works\n1. Forward me what you have. Emails, reports, spreadsheets and letters are fine. You don’t need to sort them.\n2. I put it together. If something is missing, I ask the right person, if you allow it.\n3. You check the draft. I send the final version when you say yes.',
+      'Do other people handle some of this? Send me their contacts and tell me I can ask them.',
+      'What would you like to start with? Just reply to this email, or send me a WhatsApp message or voice note.',
     ),
   };
 }
@@ -79,15 +78,16 @@ const theirWords = (a: WhatTheAdminSaid): string[] => {
 };
 
 export function emailToSomebodyAdded(a: WhatTheAdminSaid): AnIntroduction {
+  const by = a.by?.trim().split(/\s+/)[0] || 'Your administrator';
+  const role = a.role?.trim().replace(/[.\s]+$/, '');
+  const words = a.brief?.trim().replace(/\s+/g, ' ').replace(/[“”"]/g, '');
   return {
-    subject: `${a.by?.trim() || 'Your administrator'} has added you to Groundwork${a.organisation?.trim() ? ` for ${a.organisation.trim()}` : ''}`,
+    subject: `${by} has set me up to help you`,
     text: join(
-      `Hello ${a.first},`,
-      whoAddedYou(a),
-      ...theirWords(a),
-      'You do not need to sign up or sign in to anything.',
-      `You can reply to this email${a.onWhatsApp ? ' or write to me on WhatsApp' : ''} whenever you want to ask me something or send me something.`,
-      'Groundwork',
+      `Hello ${a.first}`,
+      `${by}${a.organisation?.trim() ? ` at ${a.organisation.trim()}` : ''} has set me up to help you.${role ? ` You were added as ${anOrA(role)} ${role}.` : ''}`,
+      ...(words ? [`“${words}”\n${by}`] : []),
+      `You don’t need to sign up or sign in. To ask me something or send me something, reply to this email${a.onWhatsApp ? ' or write to me on WhatsApp' : ''}.`,
     ),
   };
 }
@@ -119,14 +119,12 @@ export function whatsAppToATeamMember(principalFirst: string, office: string, fi
 /** 6.2. Email to a team member. */
 export function emailToATeamMember(principalFirst: string, office: string, first?: string | null): AnIntroduction {
   return {
-    subject: 'Updates and support for your work from Groundwork',
+    subject: `${principalFirst} asked me to get your updates`,
     text: join(
-      `Hello${first ? ` ${first}` : ''},`,
-      `I’m Groundwork, helping ${principalFirst} bring together ${office}’s work, reports and outstanding commitments. ${principalFirst} has authorised me to reach out for relevant updates and supporting documents.`,
-      'You can reply directly to this email, forward files or send a WhatsApp voice note. You don’t need to register or use another application.',
-      'I can help organise your updates, clarify next steps and follow up on matters where useful.',
-      'What are you currently working on, and what recent documents or updates would help me understand it?',
-      'Groundwork',
+      `Hello${first ? ` ${first}` : ''}`,
+      `I’m helping ${principalFirst} bring together ${office}’s work and reports. ${principalFirst} said I can ask you for updates and documents.`,
+      'What are you working on now? If any recent documents would help me understand it, send them too.',
+      'Reply here, forward files, or send a WhatsApp voice note. You don’t need to register or install anything. I can also help you keep track of your own next steps.',
     ),
   };
 }

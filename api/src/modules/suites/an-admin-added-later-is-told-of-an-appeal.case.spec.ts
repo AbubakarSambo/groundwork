@@ -1,3 +1,4 @@
+import { theLinesOf } from '../email/a-mail-as-it-is-read-for-specs';
 import { BadRequestException } from '@nestjs/common';
 import { ReviewsService } from './the-reviews.service';
 import { APPEAL_REFUSED } from './a-review-appeal';
@@ -77,7 +78,7 @@ function setup(roles: Record<string, string>, o: { suiteOn?: boolean } = {}) {
     },
   };
   const whatsapp: any = { sendFor: jest.fn(async (_o: string, to: string, text: string, ctx: any) => { phones.push({ to, text, kind: ctx?.kind }); return { sent: true }; }) };
-  const mailer: any = { sendTeamAlert: jest.fn(async (to: string, subject: string, lines: string[]) => { sent.push({ to, subject, lines }); return { sent: true }; }) };
+  const mailer: any = { sendAnAppealOrAComplaint: jest.fn(async (to: string, mail: { subject: string; html: string }) => { sent.push({ to, subject: mail.subject, lines: theLinesOf(mail) }); return { sent: true }; }) };
   const config: any = { get: (k: string) => (k === 'resend.frontendUrl' ? 'https://app.kilima.test' : undefined) };
   const reach = new ARequestToldOnWhatsApp(prisma, whatsapp, mailer, undefined, config);
   const told = new AReviewAppealToldService(prisma, reach, whatsapp, mailer, config);
@@ -101,11 +102,16 @@ describe('Baraka, the only admin and the reviewer, makes Grace an admin while Im
     await sweep.anAdminWasMade({ organizationId: ORG, userId: 'u-grace' });
 
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ to: 'grace@kilima.test', subject: 'Imani has appealed a decision on a review' });
+    expect(sent[0]).toMatchObject({ to: 'grace@kilima.test', subject: 'Imani appealed a review. Please decide' });
     expect(sent[0].lines).toEqual([
-      'Hi Grace,',
-      "Imani has appealed Baraka's decision on Imani's review. You are an admin who did not decide it, so you decide the appeal.",
-      "Open Groundwork to read the review, Imani's side and the reasons Imani gave, and then say whether the decision stands or is changed.",
+      /* Changed 30 December 2026 (every email looks right): the same facts, with what to do in three steps. */
+      'Imani appealed a review',
+      'Baraka made the decision. You didn’t, so you decide the appeal.',
+      'What to do',
+      'Read the review.',
+      'Read what Imani says, and the reasons.',
+      'Say if the decision stays or changes.',
+      'Read the appeal (https://app.kilima.test/suite/reviews)',
     ]);
     /* Nothing on WhatsApp for an appeal, though Grace has a number and the organisation a connection: no template and no text. */
     expect(phones).toHaveLength(0);

@@ -118,9 +118,13 @@ describe('every link the API puts in an email', () => {
      * to put it in front of somebody.
      */
     const src = withoutComments(path.join(__dirname, 'email.service.ts'));
-    const words = withoutComments(path.join(__dirname, 'the-direct-words.ts'));
-    const DIRECT_WORDS = new Map([...words.matchAll(/export function (\w+Directly)\(([\s\S]*?)\n\}/g)].map((m) => [m[1], m[2]] as [string, string]));
-    expect(DIRECT_WORDS.size).toBeGreaterThan(2);
+    /* Who writes the email where the sender does not, and what the link is called there. */
+    const WRITTEN_ELSEWHERE: Record<string, string> = { theNudge: 'url', whatWhatsAppCouldNotTake: 'linkUrl', theCheckInClosed: 'url' };
+    const theSourceOf = (writer: string): string => {
+      const from = (s: string, at: RegExp) => (at.exec(s) ? s.slice(at.exec(s)!.index).split(/\n {0,2}\}\n/)[0] : '');
+      return from(src, new RegExp(`\\n  private (?:async )?${writer}\\(`)) || from(closed, new RegExp(`export function ${writer}\\(`));
+    };
+    const closed = withoutComments(path.join(__dirname, '..', 'grounds', 'a-check-in-closed-by-email.ts'));
     const methods = [...src.matchAll(/async (send[A-Za-z]+)\(([\s\S]*?)\): Promise<[^>]*> \{([\s\S]*?)\n  \}/g)];
     expect(methods.length).toBeGreaterThan(20);
 
@@ -129,11 +133,12 @@ describe('every link the API puts in an email', () => {
       const takesAUrl = /\b(\w*[Uu]rl)\s*[:?]/.test(args);
       if (!takesAUrl) continue;
       const urlNames = [...args.matchAll(/\b(\w*[Uu]rl)\s*[:?]/g)].map((m) => m[1]);
-      /* Rendered here, or handed to one of the direct words (the-direct-words.ts) that renders a link with it. Changed 4 November 2026:
-         since the direct morning's switch went, these mails are written only there. */
-      const handedOn = (u: string) => [...body.matchAll(new RegExp(`\\b(\\w+Directly)\\(([^;]*?\\b${u}\\b[^;]*?)\\)`, 'g'))]
-        .some(([, helper]) => DIRECT_WORDS.has(helper) && /button\(|href="/.test(DIRECT_WORDS.get(helper)!));
-      const usesOne = urlNames.some((u) => new RegExp(`href="\\$\\{${u}`).test(body) || handedOn(u));
+      /* Changed 30 December 2026 (every email looks right): a link is drawn only by the parts `button` and `linked`. Drawn here, or handed to the one writer of
+         that email, whose own source has to draw a link with it. A leading underscore says the sender does not use it on purpose. */
+      const drawsOne = (words: string, u: string) => new RegExp(`\\b(?:button|linked)\\([^;\\n]*\\b${u}\\b`).test(words);
+      const handedOn = (u: string) => Object.entries(WRITTEN_ELSEWHERE).some(([writer, itsUrl]) =>
+        new RegExp(`\\b${writer}\\([^;\\n]*\\b${u}\\b`).test(body) && drawsOne(theSourceOf(writer), itsUrl));
+      const usesOne = urlNames.some((u) => drawsOne(body, u) || handedOn(u) || (u === '_groundUrl' && /\bbutton\(/.test(body)));
       if (!usesOne) silent.push(`${name} takes ${urlNames.join(', ')} and renders no link with it`);
     }
 
