@@ -64,7 +64,7 @@ export function whatTheStandInIsTold(s: { away: string; from: string; until: str
   return {
     subject: said,
     html: headline(said)
-      + say(`${firstOf(s.setBy ?? s.away)} has asked you to approve ${theRequestsSaid(s.suites)} while ${away} is away. ${away}’s requests come to you on those days only. After ${dayAndMonth(s.until)} they go back to ${away}.`)
+      + say(`${firstOf(s.setBy ?? s.away)} has asked you to approve ${theRequestsSaid(s.suites)} while ${s.setBy ? `${away} is` : 'they’re'} away. ${s.setBy ? `${away}’s` : 'Their'} requests come to you on those days only. After ${dayAndMonth(s.until)} they go back to ${s.setBy ? away : 'them'}.`)
       + button(link, 'Open approvals'),
   };
 }
