@@ -8,8 +8,8 @@
  *
  * This reads each of those promises once, by the same rule (theDayTheWordsGive), and writes only the day, through the one writer
  * (theDayASettledPromiseEnded), only while it still ended as it was read. A promise whose day was already read from words (kept at noon
- * UTC, as theDayTheReadingGave keeps it), one settled with no words, and one settled by a button or by proof are left as they are. No
- * live users: every row may be read again.
+ * UTC, as theDayTheReadingGave keeps it), one settled with no words, and one settled by a button or by proof are left as they are.
+ * Customers read these promises: one opened again shows as open to them, so read the dry run first.
  *
  * AND WHETHER EACH ONE COUNTS, AND WHOSE WORDS SETTLED IT (fix round 30, DF). Before round 29's rule, a check-in settled a promise on words its
  * own reading held as a claim the record says otherwise about: George's payment (D-17-R29-02) is done on "they paid the supplier yesterday",

@@ -7,8 +7,8 @@
  *
  * This reads each kept claim mark again by the same rule (theMarksReadAgain, one model call for an assessment with marks), keeps the mark it
  * gives, and then reads the record across time again for each person whose marks changed (theirRecordAcrossTimeReadAgain). Nothing else in
- * an assessment is touched. No live users: every row may be read again. A dry run by default, which asks the model and prints what would
- * change, and writes nothing.
+ * an assessment is touched. Customers go on using Groundwork while this runs, so an assessment that changed since it was read is left as it
+ * is, and said. A dry run by default, which asks the model and prints what would change, and writes nothing.
  *
  *   DATABASE_URL=postgresql://localhost/gw_... npx ts-node -P tsconfig.json --transpile-only scripts/read-the-record-marks-again.ts
  *   DATABASE_URL=postgresql://localhost/gw_... npx ts-node -P tsconfig.json --transpile-only scripts/read-the-record-marks-again.ts --write
@@ -17,6 +17,12 @@
  * On a hosted database, --hosted-database alone is a dry run, and --hosted-database --write asks for its host name to be typed back.
  */
 import { mayGoOn, theAppWithNothingStarted } from './a-run-on-a-database';
+
+/** The marks read again, kept only while the assessment is still the one they were read from. Says whether they were kept. */
+export async function keepTheMarksReadAgain(prisma: any, row: { id: string; sessionReport: any }, claims: unknown[]): Promise<boolean> {
+  const done = await prisma.checkIn.updateMany({ where: { id: row.id, sessionReport: { equals: row.sessionReport } }, data: { sessionReport: { ...row.sessionReport, claims } } });
+  return done.count === 1;
+}
 
 async function main() {
   const args = process.argv.slice(2);
@@ -49,9 +55,9 @@ async function main() {
       const saidOn = row.completedAt ? new Date(row.completedAt).toISOString().slice(0, 10) : null;
       const again = await theMarksReadAgain(stored, saidOn, model).catch((err: any) => { console.log(`- ${row.id}: could not be read (${err?.message ?? err}).`); return null; });
       if (!again?.changed.length) continue;
-      marks += again.changed.length;
       for (const m of again.changed) console.log(`- check-in ${row.id} (${row.groundId}), ${m.id}: "${m.claim}" against "${m.other}" was "${m.was}", now "${m.now}".`);
-      if (may.writes) await prisma.checkIn.update({ where: { id: row.id }, data: { sessionReport: { ...row.sessionReport, claims: again.assessment.claims } } });
+      if (may.writes && !(await keepTheMarksReadAgain(prisma, row, again.assessment.claims))) { console.log(`- check-in ${row.id} changed while it was read, so it was left as it is. Run this again for it.`); continue; }
+      marks += again.changed.length;
       people.set(row.participantId, row.groundId);
     }
     let records = 0;

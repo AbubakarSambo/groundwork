@@ -8,7 +8,8 @@
  * rule, that pairing is not made.
  *
  * This reads every person's record across time again by the rule in this build (theirRecordAcrossTimeReadAgain), and writes only those
- * that read differently. No model is asked. No live users: every row may be read again. A dry run by default:
+ * that read differently. No model is asked. Customers' boards and weekly reports read these
+ * records, so read the dry run first. A dry run by default:
  *
  *   DATABASE_URL=postgresql://localhost/gw_... npx ts-node -P tsconfig.json --transpile-only scripts/read-every-record-across-time-again.ts
  *   DATABASE_URL=postgresql://localhost/gw_... npx ts-node -P tsconfig.json --transpile-only scripts/read-every-record-across-time-again.ts --write
