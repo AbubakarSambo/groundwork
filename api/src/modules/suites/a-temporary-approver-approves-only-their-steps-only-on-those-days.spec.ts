@@ -115,7 +115,7 @@ describe('what is kept, and who may keep it', () => {
     expect(writes[0].update.answers.standIns).toEqual([{ ...STAND_IN, setById: 'u-wanjiru' }]);
     expect(r.told.sort()).toEqual(['u-brian', 'u-tomas']);
     console.log(`BRIAN READS\n${sent[0].subject}\n${sent[0].text}\nTOMAS READS\n${sent[1].subject}\n${sent[1].text}`);
-    expect(sent[0]).toEqual({ to: 'brian@kodilabs.test', subject: 'You approve for Tomas, 18 to 22 January', text: 'You approve for Tomas, 18 to 22 January Wanjiru has asked you to approve leave, spending and hours while they’re away. Their requests come to you on those days only. After 22 January they go back to them.' });
+    expect(sent[0]).toEqual({ to: 'brian@kodilabs.test', subject: 'You approve for Tomas, 18 to 22 January', text: 'You approve for Tomas, 18 to 22 January Wanjiru has asked you to approve leave, spending and hours while Tomas is away. Tomas’s requests come to you on those days only. After 22 January they go back to Tomas.' });
     expect(sent[1]).toEqual({ to: 'tomas@kodilabs.test', subject: 'Brian approves for you, 18 to 22 January', text: 'Brian approves for you, 18 to 22 January Wanjiru set this up. Requests for leave, spending and hours go to Brian on those days only. After 22 January they come back to you.' });
   });
 
