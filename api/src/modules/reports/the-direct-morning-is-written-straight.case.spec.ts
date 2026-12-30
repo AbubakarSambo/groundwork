@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import { ReportsService, POST_REPORT_GUIDE_PROMPT } from './reports.service';
 import { theRoomJudgementTemplate, theJudgementOverARoom, THE_JUDGEMENT_ROOM_KEY } from './the-judgement-over-the-answers';
 import {
-  withTheDirectMorning, whichDirectBlockRan, THE_DIRECT_TEAM_REPORT, THE_DIRECT_JUDGEMENT, THE_DIRECT_OWN_REPORT, THE_DIRECT_MORNING_BLOCKS,
+  withTheDirectMorning, whichDirectBlockRan, THE_DIRECT_TEAM_REPORT, THE_DIRECT_PICTURE, THE_DIRECT_JUDGEMENT, THE_DIRECT_OWN_REPORT, THE_DIRECT_MORNING_BLOCKS,
 } from './the-direct-morning-is-written-straight';
 import { aModelWhoseCheckFindsNothing } from '../account/the-writers-check.stand-in';
 
@@ -117,6 +117,23 @@ describe('the board\'s judgement, as the model is told to write it', () => {
     expect(out.judgement.theDirectMorning).toBe(THE_DIRECT_MORNING_BLOCKS);
   });
 
+});
+
+/* Everybody in the check-in reads each person's paragraph. The direct block comes last and overrides what is before it, and it told this
+   writer to recommend who does what, so a participant read "Stephen needs to address the conflicting reports" of the person who runs the
+   check-in (30 December 2026). */
+describe('the paragraphs everybody reads, as the model is told to write them', () => {
+  it('never say what anybody must do: the last word on it is that a paragraph is news, and only the opening recommends', async () => {
+    const { run, systems } = theSynthesis(true);
+    await run();
+    const picture = systems.find((s) => s.includes('ONE PARAGRAPH PER PERSON'))!;
+    expect(picture).toBeDefined();
+    expect(picture.endsWith(`\n\n${THE_DIRECT_PICTURE}`)).toBe(true);
+    const last = picture.slice(picture.lastIndexOf('THE DIRECT MORNING.'));
+    expect(last).toContain("A person's paragraph is news about what happened, and never says what anybody should, must or needs to do.");
+    expect(picture).not.toContain('- Recommend what to do next');
+    expect(picture).toContain('never "Ada needs to send the plan"');
+  });
 });
 
 describe('the blocks themselves', () => {

@@ -24,12 +24,12 @@
  */
 
 /** This block's version, kept beside `promptVersionId` on what it wrote. Raise it when a block below changes. */
-export const THE_DIRECT_MORNING_BLOCKS = 'the-direct-morning-blocks-2';
+export const THE_DIRECT_MORNING_BLOCKS = 'the-direct-morning-blocks-3';
 
 const IT_COMES_LAST =
   'THE DIRECT MORNING. This organisation reads its reports written straight. This block comes last on purpose: it overrides every earlier line, stored or not, about voice, style, framing and what may be recommended. It does not change the facts you may use, the fields you return, who reads what, or any earlier rule about quotations, labels, counting how many people said a thing, inferences, numbers or what a person said in private.';
 
-const SAY_IT_STRAIGHT = [
+const sayItStraight = (whatToRecommend: string) => [
   'HOW EVERY SENTENCE IS WRITTEN:',
   '- About the work, with the facts: who, which customer or client, how many, and by which day. Every sentence carries at least one of a person\'s label, a customer or client, a number or a day from the record.',
   '- Call each person by their exact label from the roster, every time you would use their name. Never write "someone", "a party" or "a team member" when you know who. Never write a name yourself. Each reader\'s copy turns the label into the person\'s name, or into "you".',
@@ -37,15 +37,19 @@ const SAY_IT_STRAIGHT = [
   '- Never these words or ideas: "a shared picture", "the gap", "what the gap reveals", "the question to carry", "described differently", "see it differently", "settled and still open", "a conversation worth having", "alignment", "divergence".',
   '- Two people may say different things about the same thing. Then say who said which, in one sentence: "Sales rep A counts a sale at a signed order, and Sales rep B counts the Green Mart deal before it is signed."',
   '- No hedging and no defending. Never "it is not a verdict", "this can change", "it is too early to say", "it is worth confirming", "nobody can assume", "it is not a judgement about anybody". Say the fact, or say nothing.',
-  '- Recommend what to do next: the next step on the work, who it sits with, and by when. "Get the signed order from Green Mart by Friday." Three earlier lines no longer apply to the work. The first is "No recommendations for what either person should do". The second is "Do not say what either person should do next". The third is "Do not produce a verdict".',
+  `- ${whatToRecommend} "Get the signed order from Green Mart by Friday." Three earlier lines no longer apply to the work. The first is "No recommendations for what either person should do". The second is "Do not say what either person should do next". The third is "Do not produce a verdict".`,
   '- Still never a judgement of a person: not their character, motives or effort, and never a label or score such as "at risk", "underperforming" or "PIP". Say what happened, and what would change it.',
 ].join('\n');
+const RECOMMEND = 'Recommend what to do next: the next step on the work, who it sits with, and by when.';
+/* Everybody in the check-in reads each person's paragraph, so what one of them should do is never in it. This block comes last and said to
+   recommend a next step, so it undid that rule of the picture's own, and a participant read "Stephen needs to address the conflicting
+   reports" of the person who runs the check-in (30 December 2026). */
+const RECOMMEND_IN_THE_OPENING = "In the opening, recommend what to do next: the next step on the work, who it sits with, and by when. A person's paragraph is news about what happened, and never says what anybody should, must or needs to do.";
 
-/** The team report (`report_synthesis`, and the opening written from the facts). */
-export const THE_DIRECT_TEAM_REPORT = [
+const theTeamReport = (whatToRecommend: string) => [
   IT_COMES_LAST,
   '',
-  SAY_IT_STRAIGHT,
+  sayItStraight(whatToRecommend),
   '',
   'FIELD BY FIELD, THE SAME FIELDS AS BEFORE:',
   '- sharedPicture: two to four sentences. Say first how the work stands against the target, with the numbers and the day it is due. Then say the one thing that most needs doing. Where you are given THE ITEMS ON THE BOARD, say first what the lead asked to be told about them, then one plain sentence for each item that is not done and needs a step, whichever check-in it came in.',
@@ -54,11 +58,16 @@ export const THE_DIRECT_TEAM_REPORT = [
   '- centralQuestion: the one question the team must answer this week to move the target, naming the customer, the number or the day.',
 ].join('\n');
 
+/** The team report (`report_synthesis`). */
+export const THE_DIRECT_TEAM_REPORT = theTeamReport(RECOMMEND);
+/** The opening and each person's paragraph, written from the facts and read by everybody in the check-in. */
+export const THE_DIRECT_PICTURE = theTeamReport(RECOMMEND_IN_THE_OPENING);
+
 /** The board's judgement (`theJudgement`), read only by whoever runs the check-in. */
 export const THE_DIRECT_JUDGEMENT = [
   IT_COMES_LAST,
   '',
-  SAY_IT_STRAIGHT,
+  sayItStraight(RECOMMEND),
   '',
   'FIELD BY FIELD, THE SAME FIELDS AS BEFORE:',
   '- theGap: one or two sentences. What the reader most needs to know about the target today, with the person, the customer, the number and the day.',

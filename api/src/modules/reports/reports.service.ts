@@ -22,7 +22,7 @@ import { notABlockerTheyRaised } from '../board/not-a-blocker-they-raised';
 import { targetsFor, type Target } from '../board/whose-number-is-whose-business';
 import { thePersonJudgementsAreOnFor } from '../organisation/person-judgements';
 import { theFactsOnRecord, theLinesTakenBack, type AFact } from '../conversation/the-facts-on-record';
-import { withTheDirectMorning, whichDirectBlockRan, THE_DIRECT_TEAM_REPORT, THE_DIRECT_JUDGEMENT, THE_DIRECT_OWN_REPORT } from './the-direct-morning-is-written-straight';
+import { withTheDirectMorning, whichDirectBlockRan, THE_DIRECT_TEAM_REPORT, THE_DIRECT_PICTURE, THE_DIRECT_JUDGEMENT, THE_DIRECT_OWN_REPORT } from './the-direct-morning-is-written-straight';
 import { whatTheSwitchboardServes, type TheSwitchboardServed } from '../board/the-switchboard';
 import { theWaitsOverTime, withTheWaitsNow } from './the-waits-in-what-the-record-shows';
 import { theCorrectionsOnTheCheckIn, withWhatACorrectionSettled, whoIsBehindALabel } from './a-correction-is-their-latest-word';
@@ -69,6 +69,7 @@ import { whoIsInTheRound } from './how-many-have-answered';
 import { whoHasNotJoinedYet } from '../grounds/invited-not-joined-yet';
 import { whoIsNotLetInYet, theWaitingToBeLetInLine } from '../grounds/who-an-admin-did-not-let-in';
 import { isFromOutside, whoOnACheckInIsAway } from '../suites/who-is-away';
+import { aReportWaitsForThis } from '../conversation/a-person-never-waits-behind-a-report';
 import { AsyncLocalStorage } from 'async_hooks';
 import { canSeeDocument } from '../documents/who-can-see-a-document';
 import { targetsHiddenFrom, withoutHiddenTargetsIn } from '../board/a-hidden-target-stays-hidden';
@@ -5867,7 +5868,11 @@ happened, and what is in the way.`;
    * FINISH THE SHARES ASKED FOR: the one just pressed, and every quarter hour any that a stopped server left, or that waited for an answer
    * still being read. Each is claimed first, so two copies of the API never work on the same one, and nobody is told twice (report_notices).
    */
-  async finishTheSharesAskedFor(which: { groundId?: string; sessionNumber?: number } = {}): Promise<void> {
+  finishTheSharesAskedFor(which: { groundId?: string; sessionNumber?: number } = {}): Promise<void> {
+    return aReportWaitsForThis(() => this.finishThem(which));
+  }
+
+  private async finishThem(which: { groundId?: string; sessionNumber?: number }): Promise<void> {
     const waiting = await this.prisma.reportShare.findMany({ where: { ...which, ...aShareNobodyIsWorkingOn(new Date()) }, include: { ground: { select: { organizationId: true, initiatorId: true } } } });
     for (const share of waiting) {
       const claimed = await this.prisma.reportShare.updateMany({ where: { id: share.id, ...aShareNobodyIsWorkingOn(new Date()) }, data: { workingAt: new Date() } });
@@ -6751,7 +6756,7 @@ happened, and what is in the way.`;
     try {
       const content = [about.theWholeCheckIn ?? '', ...facts.map((f) => aPersonAsTheWriterReadsIt(f, nameFor)), `THE CHECK-IN'S ITEMS, each with its id:\n${theItemsAsAWriterReadsThem(theAccount.account, theAccount.who)}`].filter(Boolean).join('\n\n');
       const ask = () => this.anthropic.extract<any>(
-        withTheDirectMorning(thePictureInstruction(about), THE_DIRECT_TEAM_REPORT),
+        withTheDirectMorning(thePictureInstruction(about), THE_DIRECT_PICTURE),
         [{ role: 'user', content }],
         THE_PICTURE_SCHEMA as any,
         { patient: true },
