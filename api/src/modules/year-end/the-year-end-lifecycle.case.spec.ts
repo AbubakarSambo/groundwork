@@ -147,7 +147,7 @@ describe('the approval is hers, and only for a version she was sent', () => {
     const said = await handleTheDraftWords(w.prisma, w.ports, { organizationId: w.ORG, userId: 'u-ebele', message: 'This is ready', channel: 'chat', now: NOW, readTheRequest: aReadingOfHerWords({ 'This is ready': 'approve' }) });
     expect(said).toBe('Thank you. I have marked version 1 as approved. The final files for version 1 have been sent to you.');
     expect((await latestDraft(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', year: 2026 }))!.status).toBe('final');
-    const finalMail = w.mails.find((m) => m.subject === 'Your final 2026 year-end report and presentation')!;
+    const finalMail = w.mails.find((m) => m.subject === 'Your final 2026 report and presentation')!;
     expect(finalMail.to).toBe('ebele@example.com');
     expect(finalMail.files.map((f) => f.filename)).toContain('2026-leadership-presentation-v1-final.pptx');
     void a;
@@ -279,7 +279,7 @@ describe('the same files never go twice, and only to the people who may have the
     const ok = await approveTheDraft(w.prisma, { ...a, by: ebele, firstName: 'Ebele' });
     await deliverTheFinal(w.prisma, w.ports, { ...a, row: ok.approved! });
     expect(w.mails.filter((m) => m.subject.startsWith('Your final')).map((m) => m.to).sort()).toEqual(['board@example.com', 'ebele@example.com']);
-    expect(w.mails.filter((m) => m.subject.includes('ready for review')).map((m) => m.to)).toEqual(['ebele@example.com']);
+    expect(w.mails.filter((m) => m.subject.includes('ready to check')).map((m) => m.to)).toEqual(['ebele@example.com']);
   });
 
   it('"Send the outstanding list" emails the register once a day for one version, and says so when nothing has changed', async () => {
@@ -287,7 +287,7 @@ describe('the same files never go twice, and only to the people who may have the
     expect((await sendTheRegister(w.prisma, w.ports, { ...a, row })).said).toBe('I have emailed the outstanding list from version 1 to you.');
     /* Changed 21 November 2026 (Batch E, N14): "and nothing has changed since" was never checked, so it is not said. */
     expect((await sendTheRegister(w.prisma, w.ports, { ...a, row })).said).toBe('I already emailed the outstanding list for version 1 to you today.');
-    expect(w.mails.find((m) => m.subject === 'Your outstanding list')!.files.map((f) => f.filename)).toEqual(['2026-outstanding-register-v1-draft.xlsx', '2026-outstanding-summary-v1-draft.pdf']);
+    expect(w.mails.find((m) => m.subject === 'Your list of unfinished work')!.files.map((f) => f.filename)).toEqual(['2026-outstanding-register-v1-draft.xlsx', '2026-outstanding-summary-v1-draft.pdf']);
   });
 });
 
@@ -298,19 +298,19 @@ describe('what Ebele reads, word for word', () => {
     expect(DRAFT_READY_WHATSAPP('Ebele', 1)).toBe("Ebele, I've put together the first draft of your year-end report and presentation from the information you and the team shared. I've emailed both to you for review. I'm still following up on a few gaps, which I've flagged clearly. You can reply here, send a voice note or email me any changes. When you're happy with it, I'll send the final versions.");
     expect(DRAFT_READY_WHATSAPP('Ebele', 2)).toBe("Ebele, I've updated your year-end report and presentation with your changes. This is version 2, and I've emailed both to you for review. You can reply here, send a voice note or email me any more changes. When you're happy with it, I'll send the final versions.");
     const mail = draftReadyEmail(c, 1);
-    expect(mail.subject).toBe('Your year-end report and presentation are ready for review');
+    expect(mail.subject).toBe('Your year-end report is ready to check');
     expect(mail.text).toBe([
-      'Hello Ebele,',
-      "I've prepared the draft of your year-end report and leadership presentation and attached both files. I've also included the supporting information and flagged the items that still need confirmation.",
-      "In 2026, Ebele's record shows 1 matter proven, 1 said to be done but not shown and 3 still open. No monthly notes have been forwarded yet, so there is no month-by-month account. Nothing has been forwarded for January, February, March, April, May, June, July, August and September. 4 matters are not yet completed in the outstanding register, and 1 of them has no confirmed owner.",
-      "You can reply to this email, send a WhatsApp message or record a voice note with changes. I'll update the drafts and send you the final versions once you approve them.",
-      'Groundwork',
+      'Your draft is ready',
+      "In 2026, Ebele's record shows 1 matter proven, 1 said to be done but not shown and 3 still open. No monthly notes have been forwarded yet, so there is no month-by-month account. Nothing has been forwarded for January, February, March, April, May, June, July, August and September.",
+      '4 things are not finished yet. 1 of them has nobody named to do it.',
+      'The report and presentation are attached, with the records behind them. I’ve marked what still needs checking.',
+      'Want changes? Reply, or send a WhatsApp message or voice note. When you say yes, I’ll send the final version.',
     ].join('\n\n'));
     expect(finalEmail(c, 1).text).toBe([
-      'Hello Ebele,',
-      "As you approved version 1, I've attached the final report as a Word file and a PDF, the editable presentation, the outstanding register as a spreadsheet with a short readable summary, and the evidence index. Nothing has been changed since you approved it.",
-      "If you want a later change, tell me and I'll make a new version for you to approve. This one stays as it is.",
-      'Groundwork',
+      'Your final report is here',
+      'You approved version 1. Nothing has changed since.',
+      'Attached\n- The report, in Word and PDF\n- The presentation, which you can still edit\n- The list of unfinished work, as a spreadsheet with a short summary\n- The list of records behind the report',
+      'Need a change later? Tell me and I’ll make a new version. This one stays as it is.',
     ].join('\n\n'));
     void w;
   });

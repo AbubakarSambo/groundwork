@@ -101,14 +101,14 @@ describe('Sokoware confirms the StockPro renewal, on 23 November', () => {
     const [toBaraka] = theNoteTo(w, 'baraka@msingi.test');
     console.log(`WHAT BARAKA READS\nSubject: ${toBaraka.subject}\n${toBaraka.text}`);
     expect(toBaraka.subject).toBe('An email from someone at Sokoware');
+    /* Wording changed 30 December 2026: this email says what it means first, then where it is kept, then who wrote it. */
     expect(toBaraka.text).toBe([
-      'Hello Baraka,',
-      '',
-      'An email came in from someone at Sokoware, from wanjiru@sokoware.test. Nobody has added that address to Groundwork, so I do not know who wrote it.',
+      'A message from wanjiru@sokoware.test',
       WHAT_IT_MEANS_NOW,
-      'I have kept it with your check-in “Stock system”, and I read it as from someone at Sokoware.',
-      'I have put it on your board as something that needs you. The latest useful day to act is Monday 30 November.',
-      'Tell me if this person works with you. I will add them, so their next email is theirs, and I will ask them for their updates in a check-in.',
+      'I’ve kept it in your check-in “Stock system”.',
+      'It’s on your board as something that needs you. The latest useful day to act is Monday 30 November.',
+      'It came by email from wanjiru@sokoware.test. Nobody has added that address, so I don’t know who wrote it.',
+      'Do they work with you? Tell me, and I’ll add them and ask them for their updates.',
     ].join('\n'));
     expect(toBaraka.text).toContain('KES 1,180,000');
     expect(toBaraka.text).toContain('20 November');
@@ -175,8 +175,8 @@ describe('Sokoware\'s first notice, on 2 November, with the terms in the attache
     const [toBaraka] = theNoteTo(w, 'baraka@msingi.test');
     console.log(`WHAT BARAKA READS ON 2 NOVEMBER\n${toBaraka.text}`);
     expect(toBaraka.text).toContain(WHAT_IT_MEANS_FIRST);
-    expect(toBaraka.text).toContain('I have kept it, with sokoware-renewal-notice.pdf, with your check-in “Stock system”');
-    expect(toBaraka.text).toContain('I have put it on your board as something that needs you. The latest useful day to act is Friday 20 November.');
+    expect(toBaraka.text).toContain('I’ve kept it, with sokoware-renewal-notice.pdf, in your check-in “Stock system”');
+    expect(toBaraka.text).toContain('It’s on your board as something that needs you. The latest useful day to act is Friday 20 November.');
     expect(theRiskKeptOn(w.items[0].fields)).toMatchObject({ actBy: '2026-11-20' });
   });
 });
@@ -186,7 +186,7 @@ describe('what the note says only when it is true', () => {
     const w = msingi({ kisumuOnTheBoard: true });
     await w.mail(FROM, CONFIRMED);
     const [toBaraka] = theNoteTo(w, 'baraka@msingi.test');
-    expect(toBaraka.text).toContain('I have put it on your board as something that needs you. The latest useful day to act is Monday 30 November.');
+    expect(toBaraka.text).toContain('It’s on your board as something that needs you. The latest useful day to act is Monday 30 November.');
     expect(toBaraka.text).not.toContain('7 November');
   });
 

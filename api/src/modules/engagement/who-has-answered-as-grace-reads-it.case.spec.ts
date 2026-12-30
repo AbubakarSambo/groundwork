@@ -92,11 +92,15 @@ describe('Grace’s morning and the top of her board, with the switch on', () =>
        Wednesday 21, and each of those days is now counted as missed too (final real-model check, item 5). */
     expect(team(m)).toContain("Peter hasn't checked in for 2 days, on Tuesday 20 October and Wednesday 21 October, so call Peter.");
     /* Changed 30 December 2026 (every email looks right): her email asks for both calls as one thing to do, with the day they last checked in. */
-    const { lines } = anEmailAsRead(theMorningByEmail('Grace', [m!], 'https://app.test/b'));
+    const { lines } = anEmailAsRead(theMorningByEmail('Grace', [{ ...m!, lateFirst: null, parts: m!.parts.map((p) => ({ ...p, lines: p.lines.filter((l) => l.quiet) })) }], 'https://app.test/b'));
     const call = lines.find((l) => /^Call (?=.*\bJoseph\b)(?=.*\bPeter\b)/.test(l));
     expect(call).toBeDefined();
     expect(lines.indexOf(call!)).toBeGreaterThan(lines.indexOf('Do today'));
-    expect(lines[lines.indexOf(call!) + 1]).toMatch(/^No check-in from either since \d{1,2} October\.$/);
+    expect(lines[lines.indexOf(call!) + 1]).toMatch(/^No check-in from (?:either|any of them) since \d{1,2} October\.$/);
+    /* On this morning three more serious things come first, so the calls are only counted, and are not marked as told: the next morning may say them. */
+    const whole = theMorningByEmail('Grace', [m!], 'https://app.test/b');
+    const left = whole.notSaid.lines.map((x) => x.line.quiet?.name).filter(Boolean);
+    expect(left).toEqual(expect.arrayContaining(['Joseph', 'Peter']));
     expect(m!.mayBeNudged!.map((p) => p.participantId)).toContain(JOSEPH);
   });
 

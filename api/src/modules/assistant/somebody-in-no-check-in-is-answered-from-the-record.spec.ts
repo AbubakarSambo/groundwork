@@ -1,3 +1,4 @@
+import { theLinesOf } from '../email/a-mail-as-it-is-read-for-specs';
 import { isTheCheck, NOTHING_FOUND } from '../account/the-writers-check.stand-in';
 import { askGroundwork, textOf } from './request-92-harness';
 import { byEmail, onWhatsApp } from './a-check-in-kept-in-the-app-is-not-read-on-whatsapp';
@@ -95,7 +96,7 @@ function tumaini() {
   };
   p.assistantProposal.findMany = jest.fn(async () => []);
   p.assistantProposal.updateMany = jest.fn(async () => ({ count: 0 }));
-  (h.service as any).email = { sendTheAssistantsReply: jest.fn(async (to: string, subject: string, text: string) => { mails.push({ to, subject, text }); return 'sent'; }) };
+  (h.service as any).email = { sendTheAssistantsReply: jest.fn(async (to: string, subject: string, mail: { html: string }) => { mails.push({ to, subject, text: theLinesOf(mail).join('\n') }); return 'sent'; }) };
   /* The reading itself, which the door's reading and each of several asks both go through (R9-27). */
   (h.service as any).readTheMessage = jest.fn(async (_o: string, _p: string, input: any) => READINGS[input.message] ?? { is: 'unclear' });
   return { service: h.service as any, forwards, commitments, mails, toTheModel };
@@ -234,8 +235,8 @@ describe('somebody on the list with no sign-in asks for something done (channels
     expect(s.made.requests).toEqual([expect.objectContaining({ organizationId: 'org-t', email: 'faith@tumaini.test' })]);
     expect(s.verify).toEqual(['faith@tumaini.test']);
     expect(PEOPLE_NOW.find((x) => x.id === 'p-faith')!.linkedUserId).toBe('u-faith');
-    expect(t.mails.map((m) => [m.to, m.subject])).toEqual([['amani@tumaini.test', 'Faith Mwende is waiting for you to let them in']]);
-    expect(t.mails[0].text).toBe('Hello Amani,\n\nFaith Mwende asked me to set up a check-in for them, so I have made their own sign-in to Groundwork. They are waiting for you to let them into Tumaini Water Services. Tell me to let Faith in, and I will.');
+    expect(t.mails.map((m) => [m.to, m.subject])).toEqual([['amani@tumaini.test', 'Faith is waiting for you to let them in']]);
+    expect(t.mails[0].text).toMatch(/^Let Faith in\?\nFaith Mwende\nThey asked me to set up a check-in\.\nFaith can’t start until an admin lets them in\. You can also reply “let Faith in”\.\nSee who is waiting \(.*\/org\/members\)$/);
   });
 
   it('Faith, on the list by her number only, is asked her address in the chat, and her reply makes the sign-in', async () => {

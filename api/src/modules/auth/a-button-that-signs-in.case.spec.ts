@@ -122,9 +122,9 @@ describe('asking for a new one', () => {
     const db = aDatabase();
     const raw = await button(db);
     const send = jest.fn().mockResolvedValueOnce({});
-    const c = new AButtonThatSignsInController(db.prisma, {} as any, { sendSignInLinkEmail: send } as any);
+    const c = new AButtonThatSignsInController(db.prisma, {} as any, { sendAFreshButton: send } as any);
     expect(await c.sendANewOne({ token: raw })).toEqual({ message: A_FRESH_ONE_WAS_ASKED_FOR });
-    expect(send).toHaveBeenCalledWith('Rita@kijani.test', 'Rita', expect.stringMatching(/^eb-/));
+    expect(send).toHaveBeenCalledWith('Rita@kijani.test', expect.stringMatching(/^eb-/));
     expect(await c.sendANewOne({ token: 'eb-unknown' })).toEqual({ message: A_FRESH_ONE_WAS_ASKED_FOR });
     db.rows[0].freshAskedAt = null;
     send.mockRejectedValueOnce(new Error('mail is down'));

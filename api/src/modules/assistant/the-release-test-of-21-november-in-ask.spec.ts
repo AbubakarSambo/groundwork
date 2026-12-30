@@ -1,3 +1,4 @@
+import { theWordsOf } from '../email/a-mail-as-it-is-read-for-specs';
 import { askGroundwork, textOf } from './request-92-harness';
 import { parseContextLine } from './a-line-or-a-note-typed-in-chat';
 import { readACommitment, readTheDay } from './a-change-said-back-first';
@@ -161,9 +162,10 @@ describe('the mail says what became of it, and what it is about (Ask #18)', () =
   it('a reply to a yes is mailed without "You asked: yes"', () => {
     const latest = { body: 'I have added "book the room" to your to-dos for Friday.', about: null, lane: 'add_a_to_do' };
     expect(askBeforeSending(latest, { displayName: 'Amani', email: 'amani@msingi.test' })).toBe('I will email you what I just said, to amani@msingi.test. Nobody else is copied. Send it?');
-    const mail = theMail(latest, { displayName: 'Amani Wekesa', email: 'amani@msingi.test' });
-    expect(mail.subject).toBe('Groundwork - I have added "book the room" to your to-dos for Friday');
-    expect(mail.text).not.toMatch(/You asked: /);
+    const mail = theMail(latest);
+    expect(mail.subject).toBe('Your answer: I have added "book the room" to your to-dos for Friday');
+    expect(theWordsOf(mail)).toContain('I have added "book the room" to your to-dos for Friday.');
+    expect(theWordsOf(mail)).not.toMatch(/You asked/);
   });
 
   it('says sent only when it went', () => {

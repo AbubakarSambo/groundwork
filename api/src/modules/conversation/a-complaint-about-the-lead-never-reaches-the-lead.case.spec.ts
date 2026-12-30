@@ -11,6 +11,7 @@
  *   - it goes to another admin when the HR person is the lead, to HR when HR is somebody else, and when there is nobody, Joyce is told so;
  *   - Joyce is told, by name, exactly who will see it, and the email Amina reads says what Joyce said.
  */
+import { theLinesOf, theWordsOf } from '../email/a-mail-as-it-is-read-for-specs';
 import { assessTheConversation } from './assess-the-conversation';
 import { theAssessmentIn, whatTheyAreWaitingOn, whatTheyPromisedThemselves, theWorkTheyMentioned, type TheAssessment } from './the-assessment';
 import { theFactsIn, aFactAsALine } from './the-facts-on-record';
@@ -161,13 +162,17 @@ describe('what Joyce is told, and what Amina reads', () => {
       { userId: 'u-amina', name: 'Amina Yusuf', firstName: 'Amina', email: 'amina@baridi.test', holds: 'an admin' },
       { personName: 'Joyce Mwangi', leadName: 'Daniel Otieno', checkIn: 'Sales team', on: '3 November', organisation: 'Baridi Appliances' },
       ['Daniel shouts at her in front of customers.'],
+      'https://app.test/today',
     );
-    expect(m.subject).toBe('Joyce Mwangi has made a complaint about Daniel Otieno');
-    expect(m.lines).toEqual([
-      'Hello Amina,',
-      'Joyce Mwangi made a complaint about Daniel Otieno in their check-in for "Sales team" on 3 November. It comes to you because you are an admin of Baridi Appliances.',
+    /* Changed 30 December 2026 (every email looks right): the subject and the line beside it name nobody, because they are read over a shoulder. */
+    expect(m.subject).toBe('Something private needs you');
+    expect(m.html).toContain('Open this when you are alone');
+    expect(theLinesOf(m).filter((l) => l !== 'Open this when you are alone')).toEqual([
+      'Joyce made a complaint about Daniel',
       'Daniel shouts at her in front of customers.',
-      'You may want to speak to Joyce about it.',
+      'From Joyce’s Sales team check-in, 3 November',
+      'This came to you because you are an admin. You may want to talk to Joyce about it. I haven’t told Daniel.',
+      'Read it (https://app.test/today)',
     ]);
   });
 
@@ -184,12 +189,13 @@ describe('what Joyce is told, and what Amina reads', () => {
       organizationMembership: { findMany: jest.fn(async () => [{ userId: 'u-daniel' }, { userId: 'u-amina' }]) },
       user: { findMany: jest.fn(async ({ where }: any) => [{ id: 'u-amina', firstName: 'Amina', lastName: 'Yusuf', email: 'amina@baridi.test' }].filter((u) => where.id.in.includes(u.id))) },
     };
-    const email: any = { sendTeamAlert: jest.fn(async (to: string) => { sent.push(to); return { sent: true }; }) };
+    const email: any = { sendAnAppealOrAComplaint: jest.fn(async (to: string) => { sent.push(to); return { sent: true }; }) };
     const r = await new AComplaintIsToldListener(prisma, email, undefined).onAssessmentReady({ checkInId: 'ci-j', groundId: 'g', participantId: 'p-joyce', sessionNumber: 1, howItEnded: 'finished by the person' });
     expect(r.told).toBe(1);
     expect(sent).toEqual(['amina@baridi.test']);
-    expect(email.sendTeamAlert.mock.calls[0][2]).toContain('Daniel shouts at her in front of customers.');
-    expect(email.sendTeamAlert.mock.calls[0][2].join(' ')).not.toMatch(/“|shouts at me/);
+    const read = email.sendAnAppealOrAComplaint.mock.calls[0][1];
+    expect(theLinesOf(read)).toContain('Daniel shouts at her in front of customers.');
+    expect(`${read.subject} ${theWordsOf(read)}`).not.toMatch(/“|shouts at me/);
   });
 });
 

@@ -92,7 +92,7 @@ describe('missed check-ins in the lead\'s daily nudge (decision 136)', () => {
     await sendTheLeadsDailyNudges(doors, NOW);
     await sendTheLeadsDailyNudges(doors, NOW);
     const said = (email.sendTheLeadsDailyNudge.mock.calls as any[]).map((c) => anEmailAsRead(c[1]).words);
-    expect(said[0]).toMatch(/Brian[\s\S]*missed 3 of the last 4 check-ins/);
+    expect(said[0]).toMatch(/Brian[\s\S]*missed 3 of their last 4 check-ins/);
     expect((said[1] ?? '')).not.toMatch(/Brian/);
   });
 });

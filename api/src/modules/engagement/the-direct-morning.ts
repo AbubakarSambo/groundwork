@@ -30,7 +30,7 @@ import { thePersonJudgementsAreOn } from '../organisation/person-judgements';
 import { readThePersonsRecord, type AStoredPersonsRecord } from '../board/the-persons-record-store';
 import { THE_LEAD } from '../conversation/who-may-read-a-line';
 import { whoGroundworkCouldNotMove, type AKindOfCheckIn } from '../board/what-the-lead-reads-about-each-person';
-import { theRisksAsThisReaderReadsThem, theShortSentenceOn, everythingARiskIsAbout } from '../board/the-risk-writer';
+import { theRisksAsThisReaderReadsThem, theShortSentenceOn, theDayToActOn, everythingARiskIsAbout } from '../board/the-risk-writer';
 import { theLinesSaidOnce, theRecordABoardRowIsAbout } from '../grounds/what-needs-you-said-once';
 import { theDifferencesThisReaderMaySee } from '../alignment/the-reconciliation-runs';
 import { theDifferenceSaid } from '../alignment/a-statement-and-a-cash-book-are-reconciled';
@@ -162,6 +162,8 @@ const noon = (key: string) => new Date(`${key}T12:00:00Z`);
 const plus = (key: string, n: number) => new Date(noon(key).getTime() + n * DAY).toISOString().slice(0, 10);
 const weekdayOf = (key: string) => WEEKDAYS[noon(key).getUTCDay()];
 export const dayAndMonth = (key: string) => { const [, m, d] = key.split('-').map(Number); return `${d} ${MONTHS[m - 1]}`; };
+/** The year is said only where it is not this one: "16 October 2024", and "16 October". */
+const theDayWithItsYear = (key: string, today: string) => `${dayAndMonth(key)}${key.slice(0, 4) === today.slice(0, 4) ? '' : ` ${key.slice(0, 4)}`}`;
 const stop = (s: string) => String(s ?? '').trim().replace(/[.\s]+$/, '');
 const sentence = (s: string) => (/[.!?][”"’)]?$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
 const firstSentenceOf = (s: string) => s.trim().split(/(?<=[.!?])\s+/)[0] ?? '';
@@ -966,7 +968,7 @@ export function theMatterDirectMorning(input: { groundId: string; label: string;
   return {
     groundId: input.groundId, label: input.label, kind: 'matter',
     parts,
-    number: late[0] ? { is: 'late', name: late[0].name, days: Math.round((noon(today).getTime() - noon(late[0].due!.day).getTime()) / DAY), due: dayAndMonth(late[0].due!.day) } : null,
+    number: late[0] ? { is: 'late', name: late[0].name, days: Math.round((noon(today).getTime() - noon(late[0].due!.day).getTime()) / DAY), due: theDayWithItsYear(late[0].due!.day, today) } : null,
     lateFirst: late[0] ? { itemId: late[0].id, ...theLateThingToDo(late[0], late.length, late[0].ownerParticipantId && !input.hers.has(late[0].ownerParticipantId) ? name(late[0].ownerParticipantId) : null) } : null,
     wentWell: whoDidWell(team, names),
     subjectAfterTheName: first ?? (nothing ? 'nothing needs you today' : `today on ${input.label}`),
@@ -1175,10 +1177,16 @@ export async function whoIsToActOn(prisma: any, risks: readonly { risk: { actsPa
     .map((p) => [String(p.id), String(p.user?.firstName ?? p.nameGiven ?? '').trim().split(/\s+/)[0] ?? ''] as const).filter(([, n]) => !!n));
 }
 
+/** What an email says of a risk: its writer's short sentence, or, where the writer gave none, all it says is wrong with the day it must be acted on. */
+export function aRiskInAnEmail(r: ARiskInItsWords, today: string): string {
+  return theShortSentenceOn(r.risk, today) ?? `${sentence(r.says)} ${theDayToActOn(r.risk.actBy, today)}`;
+}
+type ARiskInItsWords = { itemName: string; says: string; risk: Parameters<typeof theShortSentenceOn>[0] & { actBy: string } };
+
 /** A risk as something to do: whose it is, and what will be lost and when, never the day it was worked out against. */
-export function aRiskAsAThingToDo(r: { itemName: string; says: string; risk: Parameters<typeof theShortSentenceOn>[0] }, who: string | null, today: string): AThingToDo {
+export function aRiskAsAThingToDo(r: ARiskInItsWords, who: string | null, today: string): AThingToDo {
   const what = stop(r.itemName).replace(/^The /, 'the ');
-  return { title: who ? `Ask ${who} about ${what}` : `Deal with ${what}`, line: theShortSentenceOn(r.risk, today) ?? firstSentenceOf(r.says), icon: lettersOf(stop(r.itemName)) };
+  return { title: who ? `Ask ${who} about ${what}` : `Deal with ${what}`, line: aRiskInAnEmail(r, today), icon: lettersOf(stop(r.itemName)) };
 }
 
 export async function theDirectMorningFor(

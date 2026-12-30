@@ -76,7 +76,7 @@ describe('the difference is read from the served report', () => {
     const long = 'the team\'s progress toward the 120,000,000 objective cannot be calculated because team members are measuring their contributions in different units';
     const w = anEmailAsRead(theFollowUpWords('Q4 priorities', { done: 0, cleared: 0, waiting: 0, open: 0, difference: long }, 'https://app.test/b'));
     expect(w.subject).toBe('What has changed since your report');
-    expect(w.lines.slice(1, 3)).toEqual(['The report found', `T${long.slice(1)}.`]);
+    expect(w.lines.slice(1, 4)).toEqual(['This is about Q4 priorities.', 'The report found', `T${long.slice(1)}.`]);
   });
   it('nothing for a report with nothing open, or one withheld until the person answers', () => {
     expect(theFirstOpenDifference({ whereThingsStand: { open: [] } })).toBeNull();
@@ -85,7 +85,7 @@ describe('the difference is read from the served report', () => {
   });
   it('and the words alone carry it only when it is given', () => {
     const w = anEmailAsRead(theFollowUpWords('X', { done: 0, cleared: 0, waiting: 0, open: 0, difference: 'who signs off is not agreed' }, 'https://app.test/b'));
-    expect(w.lines.slice(1, 4)).toEqual(['The report found', 'Who signs off is not agreed.', 'Nobody has checked in since, so I can’t say if that has changed.']);
+    expect(w.lines.slice(1, 5)).toEqual(['This is about X.', 'The report found', 'Who signs off is not agreed.', 'Nobody has checked in since, so I can’t say if that has changed.']);
     expect(anEmailAsRead(theFollowUpWords('X', { done: 0, cleared: 0, waiting: 0, open: 0 }, 'https://app.test/b')).words).not.toContain('The report found');
   });
 });

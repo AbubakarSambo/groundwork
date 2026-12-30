@@ -1,3 +1,4 @@
+import { theWordsOf } from '../email/a-mail-as-it-is-read-for-specs';
 /**
  * A REPORT ON REQUEST, AS EACH READER READS IT (Batch S, S8).
  *
@@ -216,7 +217,7 @@ const documents: any = { textOutOf: async (f: any) => (String(f.originalname).en
 
 function aService(w = aWorld(), m = aModel()) {
   const mailed: { to: string; subject: string; text: string; files: { filename: string }[] }[] = [];
-  const email: any = { sendTheYearEndFiles: async (to: string, subject: string, text: string, files: any[]) => { mailed.push({ to, subject, text, files }); return 'sent'; } };
+  const email: any = { sendTheYearEndFiles: async (to: string, subject: string, text: string, files: any[], _key?: string, _replyTo?: string, _now?: boolean, laidOut?: string) => { mailed.push({ to, subject, text: laidOut ? theWordsOf({ html: laidOut }) : text, files }); return 'sent'; } };
   return { w, m, mailed, svc: new ReportsOnRequestService(w.prisma, documents, m.engine as any, { getActive: async () => null } as any, null as any, email) };
 }
 
@@ -545,7 +546,9 @@ describe('a report on request, as each reader reads it', () => {
       expect(sent[3].subject).toBe('Re: Report');
       expect(sent[3].text).toContain('I will email it to you, with the Word and Excel files, when it is ready.');
       await svc.whenWritten(w.requests[0].id);
-      expect(mailed[0].text).toContain('2. March deliveries were 412, up from 380 in February. This is from March figures.');
+      /* Changed 30 December 2026: the email is short and the findings are in the attached files; what the report says is read from the record. */
+      expect(mailed[0].text).toContain('It’s made from 1 document you gave me. The files are attached.');
+      expect(w.requests[0].report).toContain('2. March deliveries were 412, up from 380 in February. This is from March figures.');
       expect(w.requests[0]).toMatchObject({ status: 'built', channel: 'email' });
     } finally {
       process.env.NODE_ENV = before.env;
@@ -690,7 +693,7 @@ describe('a report request is its own, and the file is built and delivered (Hald
     const w = aWorld();
     const m = aModel();
     const mailed: { to: string; subject: string; text: string; files: { filename: string; content: Buffer }[] }[] = [];
-    const email: any = { sendTheYearEndFiles: async (to: string, subject: string, text: string, files: any[]) => { mailed.push({ to, subject, text, files }); return 'sent'; } };
+    const email: any = { sendTheYearEndFiles: async (to: string, subject: string, text: string, files: any[], _key?: string, _replyTo?: string, _now?: boolean, laidOut?: string) => { mailed.push({ to, subject, text: laidOut ? theWordsOf({ html: laidOut }) : text, files }); return 'sent'; } };
     const phone: { files: { to: string; filename: string; caption: string; content: Buffer }[]; said: string[] } = { files: [], said: [] };
     const whatsapp: any = {
       lastWroteTo: async () => 'ours',
@@ -800,8 +803,8 @@ describe('a report request is its own, and the file is built and delivered (Hald
     /* The offer of check-ins for the gaps is said on WhatsApp too, where her yes is read against it (D-092). */
     expect(phone.said).toEqual(['Your report "How my departments are doing for Acme" is ready, as the PDF, PowerPoint and Excel files. I have sent them all to you here. I have emailed them to ebele@acme.test. I have kept this report, so you can ask me for it again at any time.\n\nThe report lists one gap your team should close before the final version. If you want, I can set up check-ins to ask the people who can close it for the updates. Tell me who should be asked, or say yes and I will start with the people named in the report.']);
     expect(mailed).toHaveLength(1);
-    expect(mailed[0]).toMatchObject({ to: 'ebele@acme.test', subject: 'How my departments are doing for Acme' });
-    expect(mailed[0].text).toContain('They are all attached to this email.');
+    expect(mailed[0]).toMatchObject({ to: 'ebele@acme.test', subject: 'Your report: How my departments are doing for Acme' });
+    expect(mailed[0].text).toContain('The files are attached');
 
     const [pdf, pptx, xlsx] = phone.files.map((f) => f.content);
     expect(pdfText(pdf)).toContain('How my departments are doing for Acme');
@@ -863,7 +866,7 @@ describe('a report request is its own, and the file is built and delivered (Hald
     expect(mailed[0]).toMatchObject({ to: 'ebele.dagogo@acme.test', subject: 'Re: Report' });
     expect(mailed[0].files.map((f) => f.filename)).toEqual(['How my departments are doing for Acme.xlsx']);
     console.log(`EBELE READS IN HER MAIL\n${mailed[0].text}`);
-    expect(mailed[0].text).toContain('The Excel file has every table, with its totals worked out by formula, and the one outstanding action, the gaps and the evidence behind every figure. It is attached to this email.');
+    expect(mailed[0].text).toContain('The files are attached.');
     /* What she reads afterwards in the record says it was emailed, because it was. */
     expect(w.requests[0].report).toContain('I have emailed it to ebele.dagogo@acme.test.');
   });
@@ -1179,7 +1182,7 @@ describe('a report already sent is changed and sent again, and a report can come
     expect(w.requests[0].outline.sections.map((x: any) => x.heading)).toContain('What we should fix in February');
     expect(mailed).toHaveLength(2);
     expect(mailed[1].to).toBe('ebele@acme.test');
-    expect(mailed[1].text.split('\n\n')[0]).toBe('This is your report "How my departments are doing for Acme" again, with a new page, "What we should fix in February".');
+    expect(mailed[1].text).toContain('This is your report "How my departments are doing for Acme" again, with a new page, "What we should fix in February".');
     expect(mailed[1].files.map((f) => f.filename)).toEqual(['How my departments are doing for Acme.docx', 'How my departments are doing for Acme - actions register and evidence.xlsx']);
     /* Said once: the line is cleared, so sending it again later does not say it changed. */
     expect(w.requests[0].outline.revised).toBeNull();

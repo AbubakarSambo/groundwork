@@ -37,10 +37,11 @@ describe('1,713 candidate questions to Maryam in one night', () => {
     /* What Maryam will read. */
     const mail = w.heldAsks[0];
     console.log(`WHAT MARYAM IS SENT, ONE MESSAGE\n[subject: ${mail.subject}]\n${mail.text}`);
-    expect(mail.subject).toBe('Some questions about the year-end report');
-    expect(mail.text.startsWith("Hello Maryam Sule, I'm putting together Ebele's year-end report, and I have 5 questions for you.")).toBe(true);
+    /* Email wording changed 30 December 2026; the facts in it are the same. */
+    expect(mail.subject).toBe('5 questions for Ebele’s year-end report');
+    expect(mail.text.startsWith('5 questions for Ebele’s report')).toBe(true);
     expect(mail.text).toContain('1. Is "Line 0" from what they told Groundwork the same thing as "Other line 0" from what they told Groundwork?');
-    expect(mail.text).toContain('I have 1,708 more questions like these, and I will send them once you have answered these.');
+    expect(mail.text).toContain('I have 1,708 more, and I’ll send them after these.');
     /* The report says nobody is being asked: no message has gone. */
     const record = await loadTheRecord(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', now: NOW });
     expect(Object.keys(record.askedOf!.matches)).toEqual([]);
@@ -97,7 +98,7 @@ describe('1,713 candidate questions to Maryam in one night', () => {
     const w = aYearEndWorld(NOW);
     await askTheOwners(w.prisma, w.ports, { organizationId: w.ORG, principalUserId: 'u-ebele', principalFirst: 'Ebele', gaps: [], owners: [], rows: [{ owner: 'Ibrahim Sule', questionForTheOwner: 'You said "File the quarterly assembly summary" is done. What was it, who got it, and on which day?' }], matches: [], peopleCounts: {}, now: NOW });
     const asks = w.mails.filter((m) => m.kind === 'ask');
-    expect(asks.map((m) => m.text)).toEqual(['Hello Ibrahim Sule, one question for the year-end report. You said "File the quarterly assembly summary" is done. What was it, who got it, and on which day?']);
+    expect(asks.map((m) => m.text)).toEqual(['One question for Ebele’s report\n\nYou said "File the quarterly assembly summary" is done. What was it, who got it, and on which day?\n\nReply with what you know. Thank you.']);
     expect(w.t.informationGap.rows.map((g: any) => g.state)).toEqual(['asked']);
   });
 });

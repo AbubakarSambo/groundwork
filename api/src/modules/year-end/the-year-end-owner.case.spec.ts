@@ -42,7 +42,7 @@ describe('a draft that is ready is made once, and sent with both drafts attached
     expect(done.map((d) => d.action)).toEqual(expect.arrayContaining(['draft_ready', 'whatsapp_draft_ready']));
     const mail = w.mails.find((m) => m.kind === 'files')!;
     expect(mail.to).toBe('ebele@example.com');
-    expect(mail.subject).toBe('Your year-end report and presentation are ready for review');
+    expect(mail.subject).toBe('Your year-end report is ready to check');
     expect(mail.files.map((f) => f.filename)).toEqual(expect.arrayContaining(['2026-year-end-report-v1-draft.docx', '2026-leadership-presentation-v1-draft.pptx', '2026-outstanding-register-v1-draft.xlsx']));
     expect(w.whatsapps).toHaveLength(1);
     expect(w.whatsapps[0].text.startsWith("Ebele, I've put together the first draft of your year-end report and presentation")).toBe(true);
@@ -136,7 +136,7 @@ describe('where a gap is asked, and where it is not', () => {
     expect(asks.filter((m) => m.to === 'ebele@example.com')).toEqual([]);
     const toAmina = asks.filter((m) => m.to === 'amina@example.com');
     expect(toAmina).toHaveLength(1);
-    expect(toAmina[0].text).toBe("Hello Amina Yusuf, I'm putting together Ebele's year-end report, and I don't have anything yet from January, February, March, April, May, June, July, August and September. If you have emails, documents or notes from then, you can forward them to this address or reply here, and I'll add them. Thank you.");
+    expect(toAmina[0].text).toBe('Anything from January, February, March, April, May, June, July, August and September?\n\nI’m writing Ebele’s year-end report and have nothing from those months yet. If you have emails, documents or notes, forward them here. Thank you.');
   });
 
   it('the person who said a thing was done is asked the one question, once, and not after the proof arrives', async () => {
@@ -144,7 +144,7 @@ describe('where a gap is asked, and where it is not', () => {
     await run();
     const q = w.mails.filter((m) => m.kind === 'ask' && m.to === 'ibrahim@example.com');
     expect(q).toHaveLength(1);
-    expect(q[0].text).toBe('Hello Ibrahim Sule, one question for the year-end report. You said "File the quarterly assembly summary" is done. What was it, who got it, and on which day?');
+    expect(q[0].text).toBe('One question for Ebele’s report\n\nYou said "File the quarterly assembly summary" is done. What was it, who got it, and on which day?\n\nReply with what you know. Thank you.');
     await run(at('2026-11-11T09:00:00Z'));
     expect(w.mails.filter((m) => m.kind === 'ask' && m.to === 'ibrahim@example.com')).toHaveLength(1);
   });
@@ -154,7 +154,7 @@ describe('where a gap is asked, and where it is not', () => {
     await run();
     const asks = w.mails.filter((m) => m.kind === 'ask');
     expect(asks.some((m) => m.to === 'ebele@example.com')).toBe(false);
-    expect(asks.some((m) => /don't have anything yet from January/.test(m.text))).toBe(true);
+    expect(asks.some((m) => /^Anything from January/.test(m.text))).toBe(true);
   });
 
   it('a mail the person\'s own one-a-day rule refused is asked again another day, not lost', async () => {
@@ -183,14 +183,14 @@ describe('where the short note goes', () => {
     await b.run(at('2026-11-12T09:00:00Z'));
     const note = b.w.mails.find((m) => m.kind === 'progress')!;
     expect(note.to).toBe('ebele@example.com');
-    expect(note.text.startsWith('Hello Ebele,')).toBe(true);
+    expect(note.text.startsWith('New records came in after your draft')).toBe(true);
   });
 
   it('says what is true, in plain sentences', () => {
     expect(progressShort('Ebele', { kind: 'coverage', newRecords: 12, first: false, months: ['2026-10', '2026-11'], gaps: ['2026-01', '2026-02'] })).toBe("Ebele, I now have 12 more records for your year-end work, covering October and November. I still have nothing from January and February. I'll send you the draft when it's ready.");
     expect(progressShort('Ebele', { kind: 'gap', gaps: ['2026-01', '2026-02', '2026-03'], askedOf: 'Amina Yusuf' })).toBe("Ebele, I don't have anything yet from January, February and March for your year-end work. I've asked Amina Yusuf for it, so you don't need to chase it.");
     expect(progressShort('Ebele', { kind: 'newer', version: 2 })).toBe('Ebele, new records have arrived since version 2 of your draft. Say "update the draft" and I\'ll make a new version. Nothing changes until you do.');
-    expect(progressFull('Ebele', { kind: 'gap', gaps: ['2026-03'], askedOf: null }).text).toBe("Hello Ebele,\n\nI don't have anything yet from March for your year-end work. I'll ask the team for it.\n\nNothing has been guessed for those months. They are marked unverified in the draft until a record arrives.\n\nGroundwork");
+    expect(progressFull('Ebele', { kind: 'gap', gaps: ['2026-03'], askedOf: null }).text).toBe('I have nothing from March yet\n\nI’ll ask the team for it.\n\nI haven’t guessed anything. Until a record comes in, the draft marks March as “not confirmed”.');
   });
 
   it('after the draft, new records are offered as an update she asks for, and are never put in without her', async () => {

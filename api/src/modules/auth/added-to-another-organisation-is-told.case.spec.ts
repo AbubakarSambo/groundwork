@@ -46,7 +46,9 @@ describe('somebody from another organisation, added to a new one', () => {
     const text = String(sent.html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     console.log(`AMINA READS: ${sent.subject} / ${text}`);
     /* Changed 19 December 2026 (the 19 December demo run, F1.6): the welcome, signed by whoever invited her. */
-    expect(sent.subject).toBe('You have been invited to Kito Foods');
-    expect(text).toContain('You have been invited to Kito Foods. I will ask you about your work here when there is something for you to answer, and you can write to me about it at any time. Everything you already have stays as it is.');
+    /* Wording changed 30 December 2026: every email reads as it was designed. */
+    expect(sent.subject).toBe('You’ve been invited to Kito Foods');
+    expect(text).toContain('You’ve been added to Kito Foods');
+    expect(text).toContain('Everything you already have stays the same.');
   });
 });

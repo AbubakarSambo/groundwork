@@ -31,7 +31,7 @@ describe('a year-end draft with nothing in it is never made on its own, so never
     console.log(`WHAT SHE IS SENT\n${[...w.mails.map((m: any) => `${m.subject}\n${m.text ?? ''}`), ...w.whatsapps.map((x: any) => x.text)].join('\n\n') || '(nothing)'}`);
     expect(done.map((d) => d.action)).not.toContain('draft_ready');
     expect(w.t.yearEndDraft.rows).toHaveLength(0);
-    expect(w.mails.filter((m: any) => /ready for review/.test(m.subject ?? ''))).toEqual([]);
+    expect(w.mails.filter((m: any) => /ready to check/.test(m.subject ?? ''))).toEqual([]);
     expect(JSON.stringify([w.mails, w.whatsapps])).not.toMatch(/Nothing has been promised, paid or approved/);
   });
 });

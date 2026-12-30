@@ -61,7 +61,7 @@ describe('the report follow-up (to Grace)', () => {
   const c: any = { done: 1, cleared: 0, waiting: 2, open: 0, difference: "the standard for what counts as a 'sold' unit is not being applied consistently", scenario: 'OKR_ALIGNMENT', daysSinceTheReport: 8 };
   /* Changed 22 November 2026 (release test 21 November, bug 38, commit 1415e2429): the report's sentence is said whole after "The report found this.", never put after "that". */
   it('on: "The report found"', () => {
-    expect(anEmailAsRead(theFollowUpWords('Sales team, Q4', c, 'https://app.test/b')).lines.slice(1, 4)).toEqual(['The report found', "The standard for what counts as a 'sold' unit is not being applied consistently.", 'Nobody has checked in since, so I can’t say if that has changed.']);
+    expect(anEmailAsRead(theFollowUpWords('Sales team, Q4', c, 'https://app.test/b')).lines.slice(1, 5)).toEqual(['This is about Sales team, Q4.', 'The report found', "The standard for what counts as a 'sold' unit is not being applied consistently.", 'Nobody has checked in since, so I can’t say if that has changed.']);
   });
 });
 

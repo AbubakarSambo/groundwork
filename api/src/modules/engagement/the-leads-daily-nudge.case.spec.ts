@@ -317,7 +317,7 @@ describe('the risks', () => {
     });
     await m.run();
     const risks = under(m.mails[0], 'Could go wrong');
-    expect(risks[0]).toEqual(['25 shops signed', expect.stringMatching(/ short of the aim of 25\.$/)]);
+    expect(risks[0]).toEqual(['Behind on “25 shops signed”', expect.stringMatching(/ short of the aim of 25\.$/)]);
     expect(m.mails[0].words).not.toMatch(/price list/);
     expect(risks).toContainEqual(['Sales team, Q3', '3 of 3 people have gone quiet.']);
     /* CHANGED 20 NOVEMBER (run 6): the subject names the main item, then how many others there are, instead of only counting. */

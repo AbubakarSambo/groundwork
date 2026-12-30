@@ -1726,14 +1726,14 @@ export class EmailService implements OnModuleInit {
   async sendTheYearEndFiles(to: string, subject: string, text: string, files: AnAttachment[], sendKey: string, replyTo?: string, answeringNow = false, /** Its own layout, where it has one. */ laidOut?: string): Promise<'sent' | 'held' | 'suppressed'> {
     const context: DeliveryContext = { kind: 'OTHER', sendKey, ...(answeringNow ? { answeringNow: true } : {}) };
     const html = laidOut ?? withAHeadline(text);
-    await this.sendEmail({ to, subject, html, text, attachments: files, ...(replyTo ? { replyTo } : {}) }, context, 'sendTheYearEndFiles');
+    await this.sendEmail({ to, subject, html, ...(laidOut ? {} : { text }), attachments: files, ...(replyTo ? { replyTo } : {}) }, context, 'sendTheYearEndFiles');
     return context.outcome ?? 'sent';
   }
 
   /** The month's cashflow report, with its files, to whoever holds the duty. Nobody asked for it, so it is one of the day's messages (THE_DAYS_DIGESTS). */
   async sendTheCashflowReport(to: string, subject: string, text: string, files: AnAttachment[], sendKey: string, replyTo?: string, laidOut?: string): Promise<'sent' | 'held' | 'suppressed'> {
     const context: DeliveryContext = { kind: 'OTHER', sendKey };
-    await this.sendEmail({ to, subject, html: laidOut ?? withAHeadline(text), text, attachments: files, ...(replyTo ? { replyTo } : {}) }, context, 'sendTheCashflowReport');
+    await this.sendEmail({ to, subject, html: laidOut ?? withAHeadline(text), ...(laidOut ? {} : { text }), attachments: files, ...(replyTo ? { replyTo } : {}) }, context, 'sendTheCashflowReport');
     return context.outcome ?? 'sent';
   }
 

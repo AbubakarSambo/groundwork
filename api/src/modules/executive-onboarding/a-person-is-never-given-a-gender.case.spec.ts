@@ -25,7 +25,7 @@ describe('no message guesses a gender', () => {
     ];
     for (const t of texts) expect(t).not.toMatch(GENDERED);
     expect(whatsAppToATeamMember('Rakiya', 'the Abuja office').text).toContain('Rakiya asked me to reach out to you.');
-    expect(emailToATeamMember('Rakiya', 'the Abuja office').text).toContain('Rakiya has authorised me to reach out for relevant updates and supporting documents.');
+    expect(emailToATeamMember('Rakiya', 'the Abuja office').text).toContain('Rakiya said I can ask you for updates and documents.');
   });
 
   it('the year-end messages', () => {

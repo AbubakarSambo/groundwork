@@ -43,7 +43,7 @@ export const NOT_ABOUT_ONE_CHECK_INS_ANSWERS: ReadonlySet<string> = new Set([
  */
 export const NOT_WRITTEN_TO_THE_PERSON_WHO_SAID_IT: ReadonlySet<string> = new Set([
   /* To the back-office team, and to an admin about a review appeal or an admin added after one (suites/a-review-appeal-told.service.ts). */
-  'sendTeamAlert',
+  'sendTeamAlert', 'sendAnAppealOrAComplaint',
   /* To the lead or an admin, about somebody else. */
   'sendParticipantCheckedIn', 'sendWhoHasNotStarted', 'sendMoreTimeAsked', 'sendSomebodyIsWaiting', 'sendParticipantBlockedNudge',
   /* About a request, an approval, a seat or the organisation. */

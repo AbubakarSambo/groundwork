@@ -1,8 +1,7 @@
 import { WHAT_SAYS_THEY_ARE_STILL_HERE, theyHaveLeft } from '../users/still-in-this-organisation';
 import { GroundStatus } from '@prisma/client';
 import { theRisksAsThisReaderReadsThem, aRiskWriteIsUnderWay, type ARiskForAReader } from '../board/the-risk-writer';
-import { aRiskAsAThingToDo, aRiskToldKey, dayAndMonth, theFactsUnder, whoIsToActOn } from './the-direct-morning';
-import { theShortSentenceOn } from '../board/the-risk-writer';
+import { aRiskAsAThingToDo, aRiskInAnEmail, aRiskToldKey, dayAndMonth, theFactsUnder, whoIsToActOn } from './the-direct-morning';
 import { button, headline, rows, say, theOneThing, theSteps, type AWrittenEmail } from '../email/the-email-parts';
 import { whatIsNewToTell } from './what-the-morning-said';
 import { hasBeenToldOnce, nowToldOnce, whenItWasTold, theFactsItWasToldIn } from './a-message-sent-once';
@@ -66,7 +65,7 @@ export function theSameDayMessage(firstName: string | null | undefined, risks: (
 export function theSameDayByEmail(firstName: string | null | undefined, risks: (ARiskForAReader & { label?: string; dueOn?: string | null })[], link: string, several: boolean, today: string, whoActs: ReadonlyMap<string, string> = new Map()): AWrittenEmail {
   const name = String(firstName ?? '').trim();
   const to = name ? `${name}: ` : '';
-  const each = risks.map((r) => ({ r, name: r.itemName.trim().replace(/[.\s]+$/, ''), says: theShortSentenceOn(r.risk, today) ?? r.says.trim().split(/(?<=[.!?])\s+/)[0], who: whoActs.get(r.risk.actsParticipantId ?? '') ?? null }));
+  const each = risks.map((r) => ({ r, name: r.itemName.trim().replace(/[.\s]+$/, ''), says: aRiskInAnEmail(r, today), who: whoActs.get(r.risk.actsParticipantId ?? '') ?? null }));
   if (each.length === 1) {
     const [x] = each;
     const short = x.says.replace(/[.!\s]+$/, '');

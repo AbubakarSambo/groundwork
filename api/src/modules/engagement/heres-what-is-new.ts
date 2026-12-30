@@ -63,7 +63,7 @@ export function theWhatIsNewWords(checkIns: AnExistingCheckIn[], andMore: number
   if (!checkIns.some((c) => c.moreToCome !== false)) return null;
   const n = checkIns.length + andMore;
   const yours = n === 1 ? 'Your check-in' : `Your ${n} check-ins`;
-  const stands = (c: AnExistingCheckIn) => (c.answered >= c.ofHowMany ? 'Everybody answered' : c.answered || c.started ? `${c.answered} of ${c.ofHowMany} answered` : 'Not started');
+  const stands = (c: AnExistingCheckIn) => (c.answered >= c.ofHowMany ? 'Everybody answered' : c.answered || c.started || (c.round ?? 1) > 1 ? `${c.answered} of ${c.ofHowMany} answered` : 'Not started');
   return {
     subject: `${yours}, and what’s new`,
     html: headline(`${yours} today`)

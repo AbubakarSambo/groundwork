@@ -212,9 +212,9 @@ describe('Wanjiru’s direct morning, Muchemi & Co (test): fee notes and the lit
     expect(mail.subject).toBe('Wanjiru: 0 of 6 fee notes paid, and 3 things to do today');
     expect(mail.lines.slice(mail.lines.indexOf('Do today'))).toEqual([
       'Do today',
-      'Finish filing the reply, or agree a new date', 'It has been open the longest.',
-      'Decide what to do about FN-008', 'Nyota Logistics disputes it. They say the contract review was billed twice.',
-      'Call Aisha', 'Aisha said 4 times that a client had paid with nothing on file, and took 1 back later.',
+      'Finish filing the reply, or agree a new date', 'It has been open the longest. In Litigation team daily.',
+      'Decide what to do about FN-008', 'Nyota Logistics disputes it. They say the contract review was billed twice. In Fee notes.',
+      'Call Aisha', 'Aisha said 4 times that a client had paid with nothing on file, and took 1 back later. In Fee notes.',
       '5 more things are open on your board.', 'Open your boards',
     ]);
     expect(mail.words).not.toMatch(/call David/i);

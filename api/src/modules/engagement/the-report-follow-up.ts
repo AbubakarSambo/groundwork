@@ -61,7 +61,8 @@ export function theFollowUpWords(label: string, c: WhatChangedSinceTheReport, li
   return {
     subject: 'What has changed since your report',
     html: headline('A week after your report')
-      + (found ? section('The report found') + sayAll(`${capital(found)}.`, 'Nobody has checked in since, so I can’t say if that has changed.') : say(t`This is about ${b(label)}.`))
+      + say(t`This is about ${b(label)}.`)
+      + (found ? section('The report found') + sayAll(`${capital(found)}.`, 'Nobody has checked in since, so I can’t say if that has changed.') : '')
       + section('Since then') + (moved ? '' : say('Nothing has been marked done.')) + (since.length ? list(since) : '')
       + section('What to do next') + say(theSuggestionSaid(theNextCheckInFor(c)))
       + button(link, 'See where it stands'),

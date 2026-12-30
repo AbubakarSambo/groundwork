@@ -53,7 +53,7 @@ describe('Fatuma, invited by her address, who answers by email', () => {
       { groundId: 'g-stock', userId: 'u-fatuma', name: 'eldoret-stock.csv', shared: true },
     ]);
     expect(w.uploads[0].note).toContain('Here is the sheet.');
-    expect(w.sent.find((x) => x.to === 'fatuma@msingi.test')!.text).toContain('Thank you. I have read what you sent and added it to your check-in "Stock and suppliers". That includes eldoret-stock.csv.');
+    expect(w.sent.find((x) => x.to === 'fatuma@msingi.test')!.text).toContain('Thanks, Fatuma. I saved eldoret-stock.csv with your check-in "Stock and suppliers".');
   });
 });
 

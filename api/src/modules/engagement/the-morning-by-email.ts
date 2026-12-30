@@ -37,15 +37,15 @@ function toDo(l: AMorningLine): AThingToDo {
 }
 
 /** "Call Rita and Remy", once, for everybody the morning says to call because they have not checked in. */
-function theCallsAsOne(lines: { line: AMorningLine; groundId: string }[]): { line: AMorningLine; groundId: string; counts: number }[] {
+function theCallsAsOne(lines: { line: AMorningLine; groundId: string }[]): { line: AMorningLine; groundId: string; of: AMorningLine[] }[] {
   const quiet = lines.filter((x) => x.line.quiet);
-  if (quiet.length < 2) return lines.map((x) => ({ ...x, counts: 1 }));
+  if (quiet.length < 2) return lines.map((x) => ({ ...x, of: [x.line] }));
   const names = quiet.map((x) => x.line.quiet!.name);
   const since = quiet.map((x) => x.line.quiet!.since).filter((d): d is string => !!d).sort();
   const named = `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
   const said = since.length === quiet.length ? `No check-in from ${quiet.length === 2 ? 'either' : 'any of them'} since ${dayAndMonth(since[since.length - 1])}.` : 'They have missed their last check-ins.';
-  const one = { ...quiet[0], line: { ...quiet[0].line, byEmail: { title: `Call ${named}`, line: said } }, counts: quiet.length };
-  return lines.flatMap((x): { line: AMorningLine; groundId: string; counts: number }[] => (x === quiet[0] ? [one] : x.line.quiet ? [] : [{ ...x, counts: 1 }]));
+  const one = { ...quiet[0], line: { ...quiet[0].line, byEmail: { title: `Call ${named}`, line: said } }, of: quiet.map((x) => x.line) };
+  return lines.flatMap((x): { line: AMorningLine; groundId: string; of: AMorningLine[] }[] => (x === quiet[0] ? [one] : x.line.quiet ? [] : [{ ...x, of: [x.line] }]));
 }
 
 function theNumberSaid(n: TheMorningsNumber): string {
@@ -78,6 +78,8 @@ export interface TheMorningEmail extends AWrittenEmail {
   numbered: ANumberedThing[];
   /** The board items it said: only those are told (onlyWhatWasSaid). */
   said: string[];
+  /** What it only counted, so the next morning may still say it. */
+  notSaid: { lines: { line: AMorningLine; groundId: string }[]; wentWell: { is: NonNullable<TheDirectMorning['wentWell']>[number]; groundId: string }[] };
 }
 
 export function theMorningByEmail(firstName: string | null | undefined, mornings: TheDirectMorning[], link: string, o: { opening?: { words: string; url: string } | null; stillOpen?: number } = {}): TheMorningEmail {
@@ -98,7 +100,8 @@ export function theMorningByEmail(firstName: string | null | undefined, mornings
   /* Who to chase for money goes where there is room for it: it is what a check-in about money owed is for. */
   const chase = mornings.flatMap((m) => m.toChase ?? []);
   const called = chase.slice(0, AT_MOST - shown.length);
-  const left = all.slice(AT_MOST).reduce((n, x) => n + x.counts, 0) + (chase.length - called.length) + (o.stillOpen ?? 0);
+  const notShown = all.slice(AT_MOST).flatMap((x) => x.of.map((line) => ({ line, groundId: x.groundId })));
+  const left = notShown.length + (chase.length - called.length) + (o.stillOpen ?? 0);
 
   const picture = mornings.find((m) => m.number);
   const targets = mornings.map((m) => {
@@ -108,15 +111,19 @@ export function theMorningByEmail(firstName: string | null | undefined, mornings
       : sayAll(...lines.map((l) => asSaidInAnEmail(l.text)));
     return words ? (several ? section(m.label) : '') + words : '';
   }).join('');
-  const well = mornings.flatMap((m) => m.wentWell ?? []);
+  /* Nobody is praised above and called about below. */
+  const toCall = new Set(inOrder.filter((x) => x.line.quiet || x.line.byEmail?.title.startsWith('Call ')).map((x) => `well:${x.line.quiet?.participantId ?? x.line.participantId}`));
+  const well = mornings.flatMap((m) => (m.wentWell ?? []).map((is) => ({ is, groundId: m.groundId }))).filter((w) => !toCall.has(w.is.is));
   const closing = mornings.flatMap((m) => m.closing ?? []);
   const calls = shown.length > 1 && shown.every((x) => /^(?:call|ask \S+ to call)\b/i.test(toDo(x.line).title));
+  /* With more than one check-in, each thing says which one it belongs to. */
+  const inIts = (x: { line: AMorningLine; groundId: string }): AThingToDo => { const d = toDo(x.line); const m = several ? mornings.find((y) => y.groundId === x.groundId) : null; return m ? { ...d, line: `${d.line ? `${d.line} ` : ''}In ${m.label}.` } : d; };
   const asRow = (t: AThingToDo): ARow => ({ title: t.title, line: t.line ?? null, icon: t.icon });
 
   const html = headline(name ? `Good morning ${name}` : 'Good morning')
     + targets
-    + (well.length ? section('Went well') + rows(well.slice(0, AT_MOST).map((w) => ({ title: w.title, line: w.line ?? null, colour: 'green' as const }))) : '')
-    + (shown.length ? section(calls ? `${COUNTS[shown.length]} calls to make today` : 'Do today') + rows(shown.map((x) => asRow(toDo(x.line)))) : '')
+    + (well.length ? section('Went well') + rows(well.slice(0, AT_MOST).map(({ is: w }) => ({ title: w.title, line: w.line ?? null, colour: 'green' as const }))) : '')
+    + (shown.length ? section(calls ? `${COUNTS[shown.length]} calls to make today` : 'Do today') + rows(shown.map((x) => asRow(inIts(x)))) : '')
     + (called.length ? section('Call these first') + rows(called.map(asRow)) : '')
     + (!shown.length && !called.length ? say(NOTHING_NEEDS_YOU) : '')
     + (closing.length ? section('Closing this week') + rows(closing.slice(0, AT_MOST).map(asRow)) : '')
@@ -129,6 +136,7 @@ export function theMorningByEmail(firstName: string | null | undefined, mornings
     html,
     numbered: shown.map((x, i) => aNumberedThing(i + 1, x.groundId, x.line.ref, x.line.text)),
     said: shown.map((x) => x.line.ref).filter((r): r is string => !!r),
+    notSaid: { lines: notShown, wentWell: well.slice(AT_MOST) },
   };
 }
 
@@ -141,7 +149,7 @@ function theSubject(number: TheMorningsNumber | null, todo: AThingToDo[], calls:
 }
 
 /** THE SUMMARY FOR A LEAD WHOSE CHECK-INS HAVE NO MORNING OF THEIR OWN: what needs them, what is late on their team, and what could go wrong. */
-export function theSummaryByEmail(firstName: string | null | undefined, found: WhatIsOutstanding, link: string, o: { opening?: { words: string; url: string } | null; stillOpen?: number } = {}): AWrittenEmail {
+export function theSummaryByEmail(firstName: string | null | undefined, found: WhatIsOutstanding, link: string, o: { opening?: { words: string; url: string } | null; stillOpen?: number } = {}): AWrittenEmail & { /** What it said and what it only counted. */ said: WhatIsOutstanding; notSaid: AThingOutstanding[] } {
   const name = String(firstName ?? '').trim();
   const several = new Set([...found.needsYou, ...(found.dueToday ?? []), ...found.overdueOnYourTeam, ...found.risks].map((x) => x.place).filter(Boolean)).size > 1;
   const asToDo = (x: AThingOutstanding): AThingToDo => {
@@ -164,5 +172,7 @@ export function theSummaryByEmail(firstName: string | null | undefined, found: W
       + theirOwn(o.opening)
       + (left ? say(`${things(left, 'more thing is', 'more things are')} open.`) : '')
       + button(link, 'See everything'),
+    said: { ...found, needsYou: found.needsYou.slice(0, AT_MOST), dueToday: (found.dueToday ?? []).slice(0, AT_MOST), overdueOnYourTeam: found.overdueOnYourTeam.slice(0, AT_MOST), risks: found.risks.slice(0, AT_MOST) },
+    notSaid: [found.needsYou, found.dueToday ?? [], found.overdueOnYourTeam, found.risks].flatMap((x) => x.slice(AT_MOST)),
   };
 }

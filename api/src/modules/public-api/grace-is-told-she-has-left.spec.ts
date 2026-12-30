@@ -70,6 +70,8 @@ describe('Grace leaves by email', () => {
       'Hello Grace,',
       '',
       'You left Dormant Traders on 12 January, and your sign-in was turned off then. You cannot sign in to Dormant Traders any more, and nothing more is sent to you from it. What you said in your check-ins stays on the record. You were the only admin of Dormant Traders. If you want to come back, write to hello@myground.work, and the Groundwork team will turn your sign-in back on.',
+      '',
+      'Sent by Groundwork.',
     ].join('\n')]);
     expect(ask).not.toHaveBeenCalled();
   });

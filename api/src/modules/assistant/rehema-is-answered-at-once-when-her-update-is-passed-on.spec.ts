@@ -1,3 +1,4 @@
+import { theLinesOf } from '../email/a-mail-as-it-is-read-for-specs';
 import { askGroundwork } from './request-92-harness';
 import { byEmail, onWhatsApp } from './a-check-in-kept-in-the-app-is-not-read-on-whatsapp';
 import { withTheReadingOf } from './the-reading-of-this-message';
@@ -24,7 +25,7 @@ function rehema() {
   h.prisma.organization.findUnique = jest.fn(async () => ({ slug: 'tumaini', name: 'Tumaini Water' }));
   (h.prisma as any).inboundForward = { create: jest.fn(async ({ data }: any) => data) };
   const mails: Array<{ to: string; subject: string; text: string }> = [];
-  (h.service as any).email = { sendTheAssistantsReply: jest.fn(async (to: string, subject: string, text: string) => { mails.push({ to, subject, text }); return 'sent'; }) };
+  (h.service as any).email = { sendTheAssistantsReply: jest.fn(async (to: string, subject: string, mail: { html: string }) => { mails.push({ to, subject, text: theLinesOf(mail).join('\n') }); return 'sent'; }) };
   const passOn = () => (h.service as any).passedToWhoTheyReportTo('org-a', 'p-rehema', REHEMA) as Promise<string>;
   return { extract, respond, mails, passOn };
 }

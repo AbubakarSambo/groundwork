@@ -11,9 +11,10 @@ const cap = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
 /** The day a risk must be acted on (theDayToActOn in board/the-risk-writer.ts), said as an email says it. */
 export function inPlainEmailWords(words: string): string {
   return words
-    .replace(/The latest useful day to act was [^.<]+?, so it needs acting on now\./g, 'It needs somebody now.')
+    .replace(/The latest useful day to act was ([^.<]+?), so it needs acting on now\./g, 'It needed somebody by $1, so act now.')
     .replace(/Today, [^.<]+?, is the latest useful day to act\./g, 'It needs somebody today.')
     .replace(/The latest useful day to act is ([^.<]+)\./g, 'Act on it by $1.')
+    .replace(/\s*\bIt is yours to act on\./g, '')
     .replace(/\b([Tt])he record shows\b/g, (_m, t: string) => (t === 'T' ? 'What’s on file shows' : 'what’s on file shows'));
 }
 

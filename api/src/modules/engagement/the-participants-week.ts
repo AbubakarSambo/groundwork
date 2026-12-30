@@ -1,4 +1,4 @@
-import { aNumber, button, circles, headline, quoted as inABlock, say, sayAll, section, small, type AWrittenEmail } from '../email/the-email-parts';
+import { aNumber, button, circles, headline, list, quoted as inABlock, say, sayAll, section, small, type AWrittenEmail } from '../email/the-email-parts';
 import type { DeliveryContext } from '../email/delivery.service';
 import { mayBeQuoted, whatTheyNowSaySaid } from '../conversation/their-words-as-said';
 import { thePromisesNow } from '../board/where-each-thing-stands-now';
@@ -200,6 +200,10 @@ export function theDayTheCountBegins(rows: readonly { createdAt?: Date | string 
   return whenItWas(new Date(first), 'weekdayAndDay', zone);
 }
 
+const AT_MOST_OF_EACH = 3;
+/** "The pricing sheet" inside a sentence: its opening little word is small, and a name keeps its capital. */
+const inTheSentence = (t: string) => trimmed(t).replace(/^(?:The|A|An|My|Your|Their|His|Her|Our)\b/, (w) => w.toLowerCase());
+
 /** The email, or null where nothing useful is left to say. Only they get it. */
 export function theirWeekInWords(firstName: string | null | undefined, w: TheirWeek, link: string): AWrittenEmail | null {
   /* A kept count of nothing is not said: "You kept none of two" is a verdict, and the open things below it say what is true. */
@@ -217,9 +221,13 @@ export function theirWeekInWords(firstName: string | null | undefined, w: TheirW
   const claimed = w.saidToWaitOnYou ?? [];
   if (!kept && !open.length && !waits.length && !w.waitingOnYou.length) return null;
   const n = w.waitingOnYou.length;
+  /* A promise somebody has said something about since is said with that line, never as still open with nothing said (U-D). */
+  const quiet = open.filter((o) => !o.since);
+  const spoken = open.filter((o) => !!o.since);
   const subject = kept ? (kept.kept === kept.of ? `You did ${kept.of === 1 ? 'the one thing' : `all ${kept.of} things`} you said you would` : `You did ${kept.kept} of the ${kept.of} things you said you would`)
     : n ? `${n} ${n === 1 ? 'person is' : 'people are'} waiting for something from you`.replace(/^\d+ people are/, 'People are').replace(/^1 person is/, 'Somebody is')
-      : open.length ? `${open.length} ${thing(open.length)} you said you would do ${open.length === 1 ? 'is' : 'are'} still open`
+      : quiet.length ? `${quiet.length} ${thing(quiet.length)} you said you would do ${quiet.length === 1 ? 'is' : 'are'} still open`
+      : spoken.length ? `What was said about ${spoken.length === 1 ? 'the thing' : `the ${spoken.length} things`} you said you would do`
         : `You are waiting for ${waits.length} ${thing(waits.length)}`;
   /* Their words quoted only where they typed them word for word; the record's sentence about it is said plainly (D-02-R26-04). */
   const anOpenOne = (o: NonNullable<TheirWeek['openSaid']>[number]) => {
@@ -229,16 +237,18 @@ export function theirWeekInWords(firstName: string | null | undefined, w: TheirW
     const since = !o.since ? '' : mayBeQuoted(o.since.saidWordForWord) ? ` ${whoSaid} “${trimmed(o.since.words)}”.` : ` ${whatTheyNowSaySaid(whoSaid, o.since.words)}`;
     return inABlock(words, where ? `${where}.${since}`.replace(/\.$/, since ? '.' : '') : null);
   };
+  const theOnes = (heading: string, them: typeof open) => (them.length ? section(heading) + them.slice(0, AT_MOST_OF_EACH).map(anOpenOne).join('') + (them.length > AT_MOST_OF_EACH ? say(`${them.length - AT_MOST_OF_EACH} more ${them.length === AT_MOST_OF_EACH + 1 ? 'is' : 'are'} on your page.`) : '') : '');
   return {
     subject,
     html: headline(`Your week${firstName?.trim() ? `, ${firstName.trim()}` : ''}`)
       + (kept ? aNumber({ colour: kept.kept === kept.of ? 'green' : 'blue', n: kept.kept, after: `of ${kept.of} ${thing(kept.of)} done`, below: w.keptSince ? `Since ${w.keptSince}.` : 'In the last four weeks.', picture: circles(kept.kept, kept.of) }) : '')
-      + (open.length ? section('Still open') + open.slice(0, 3).map(anOpenOne).join('') + (open.length > 3 ? say(`${open.length - 3} more ${open.length === 4 ? 'is' : 'are'} on your page.`) : '') : '')
+      + (kept && kept.kept <= AT_MOST_OF_EACH && (w.keptWhat ?? []).length === kept.kept ? list(w.keptWhat!.map((x) => `${cap(trimmed(x))}.`)) : '')
+      + theOnes('Still open', quiet) + theOnes('What was said since', spoken)
       + (waits.length || n || claimed.length ? section('Waiting') + sayAll(
-        ...waits.slice(0, 3).map((d) => `You’re waiting for ${trimmed(d.what)}${d.from && !saysTheSameThing(d.what, d.from) ? ` from ${d.from}` : ''}${d.andFor ? `, and for ${trimmed(d.andFor)}` : ''}.`),
-        ...w.waitingOnYou.slice(0, 3).map((r) => `${cap(r.who ?? 'somebody')} ${r.who === 'you' ? 'are' : 'is'} waiting for ${trimmed(r.what)} from you.`),
+        ...waits.slice(0, 3).map((d) => `You’re waiting for ${inTheSentence(d.what)}${d.from && !saysTheSameThing(d.what, d.from) ? ` from ${d.from}` : ''}${d.andFor ? `, and for ${trimmed(d.andFor)}` : ''}.`),
+        ...w.waitingOnYou.slice(0, 3).map((r) => `${cap(r.who ?? 'somebody')} ${r.who === 'you' ? 'are' : 'is'} waiting for ${inTheSentence(r.what)} from you.`),
         /* A wait only the speaker claims is told as what they said, never as a fact (decision 137). */
-        ...claimed.slice(0, 3).map((r) => `${cap(r.who && r.who !== 'you' ? r.who : 'somebody')} says the work is waiting for ${trimmed(r.what)} from you. If it isn’t yours to give, say so in your check-in.${r.note ? ` ${r.note}` : ''}`),
+        ...claimed.slice(0, 3).map((r) => `${cap(r.who && r.who !== 'you' ? r.who : 'somebody')} says the work is waiting for ${inTheSentence(r.what)} from you. If it isn’t yours to give, say so in your check-in.${r.note ? ` ${r.note}` : ''}`),
       ) : '')
       + button(link, 'Open your page') + small('Only you get this email.'),
   };

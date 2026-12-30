@@ -188,6 +188,8 @@ export const WHAT_EACH_MAIL_IS: Record<string, WhatKindOfMail> = {
   /* To our own roster, about the running of the product. Exempt from the customer-facing preference:
      an API-access request has to reach somebody. */
   sendTeamAlert: 'operational',
+  /* An appeal or a complaint, to the admins who decide it. It went as sendTeamAlert until 30 December 2026, so the same rule holds: nothing stops it. */
+  sendAnAppealOrAComplaint: 'operational',
   /* Groundwork's own morning list of what did not go out yesterday, to the one platform address set for it (engagement/the-daily-delivery-alert.ts). */
   sendTheDailyDeliveryAlert: 'operational',
   /* Groundwork's own daily usage summary, to the back-office team (back-office/the-daily-usage-summary.ts). */

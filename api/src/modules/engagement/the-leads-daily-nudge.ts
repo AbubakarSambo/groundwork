@@ -594,7 +594,7 @@ async function whatIsOutstandingInHerDay(prisma: any, lead: TheLeadsCheckIns, de
       );
       if (stands?.word !== 'Behind' && stands?.word !== 'Over limit') continue;
       const is = stands.word === 'Behind' ? 'is behind' : 'is over its limit';
-      out.risks.push({ text: `The target ${quoted(o.name.trim())} in ${quoted(g.label)} ${is}. ${sentence(stands.says)}`, byEmail: { title: o.name.trim().replace(/[.\s]+$/, ''), line: sentence(stands.says), icon: '!' }, late: 1_000_000, keptInTheApp: keptOffThePhone(g), place: g.label, groundId: g.id, daysOverdue: o.dueOn ? Math.max(0, daysLate(o.dueOn, today)) : 0, about: { kind: 'target', ids: [o.id] }, stands: stands.word });
+      out.risks.push({ text: `The target ${quoted(o.name.trim())} in ${quoted(g.label)} ${is}. ${sentence(stands.says)}`, byEmail: { title: `${stands.word === 'Behind' ? 'Behind on' : 'Over the limit on'} “${o.name.trim().replace(/[.\s]+$/, '')}”`, line: sentence(stands.says), icon: '!' }, late: 1_000_000, keptInTheApp: keptOffThePhone(g), place: g.label, groundId: g.id, daysOverdue: o.dueOn ? Math.max(0, daysLate(o.dueOn, today)) : 0, about: { kind: 'target', ids: [o.id] }, stands: stands.word });
     }
   }
   /*
@@ -963,10 +963,11 @@ export async function sendTheLeadsDailyNudges(deps: TheNudgeDoors, now: Date = n
       const asked = await theyWereAskedAbout(prisma, outstanding.risks.flatMap((t) => t.quietOnes ?? []));
       const byEmail: WhatIsOutstanding = { ...outstanding, risks: outstanding.risks.filter((t) => !t.stillOpen && !(t.quietOnes?.length && t.quietOnes.every((id) => asked.has(id)))) };
       if (!theseAreOutstanding(byEmail)) continue;
-      const went = await deps.email.sendTheLeadsDailyNudge(user.email, theSummaryByEmail(user.firstName, byEmail, link, { opening: opening ? { words: opening.byEmail, url: opening.url } : null, stillOpen: repeated.length }), lead.organizationId);
+      const { said, notSaid, ...mail } = theSummaryByEmail(user.firstName, byEmail, link, { opening: opening ? { words: opening.byEmail, url: opening.url } : null, stillOpen: repeated.length });
+      const went = await deps.email.sendTheLeadsDailyNudge(user.email, mail, lead.organizationId);
       if (opening && went !== 'suppressed') await theSummaryCarriedTheOpening(prisma, user.email, opening.checkInId, now);
-      await markTold(byEmail, went, user.email);
-      if (went !== 'suppressed') { tried++; await rememberWhatTheMorningSaid(prisma, todaysKey, saidToday); await news.keep(); }
+      await markTold(said, went, user.email);
+      if (went !== 'suppressed') { tried++; await rememberWhatTheMorningSaid(prisma, todaysKey, saidToday); await news.keep(notSaid.map(asAThingToTell)); }
     } catch {
       /* One lead's nudge that could not be put together never stops the others. */
     }
@@ -1125,6 +1126,8 @@ export async function sendTheDirectMorningTo(
   const went = await deps.email.sendTheLeadsDailyNudge(user.email, byEmail, lead.organizationId);
   if (opening && went !== 'suppressed') await theSummaryCarriedTheOpening(prisma, user.email, opening.checkInId, now);
   await nowToldOnce(prisma, key, went as any, { sender: NUDGE_SENDER, to: user.email });
-  if (went !== 'suppressed') { await news.keep(); await rememberWhatTheMorningSaid(prisma, key, saidToday, byEmail.numbered); for (const m of mornings) await markWhatTheMorningTold(prisma, onlyWhatWasSaid(m.toldWhenItGoes, byEmail.said), now); }
+  if (went !== 'suppressed') {
+    await news.keep([...byEmail.notSaid.lines.map((x) => aLineToTell(x.groundId, x.line)), ...byEmail.notSaid.wentWell.map((x) => aThingGoneWell(x.groundId, x.is))]);
+    await rememberWhatTheMorningSaid(prisma, key, saidToday, byEmail.numbered); for (const m of mornings) await markWhatTheMorningTold(prisma, onlyWhatWasSaid(m.toldWhenItGoes, byEmail.said), now); }
   return 'sent';
 }

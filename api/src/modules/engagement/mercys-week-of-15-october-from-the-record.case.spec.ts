@@ -15,7 +15,7 @@ describe("Mercy's week", () => {
     }, 'https://app.test/you')!);
     expect(w.subject).toBe('You did the one thing you said you would');
     expect(w.lines).toEqual([
-      'Your week, Mercy', '1 of 1 thing done', 'Since Monday 12 October.',
+      'Your week, Mercy', '1 of 1 thing done', 'Since Monday 12 October.', 'Call Mrs. Njeri tomorrow to get the order signed.',
       'Waiting', 'You’re waiting for the Tuskys Westgate samples from Joseph.',
       'Open your page', 'Only you get this email.',
     ]);

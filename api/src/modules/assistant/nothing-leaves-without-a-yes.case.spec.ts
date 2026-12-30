@@ -6,6 +6,7 @@
  * makes it the first capability whose failure mode is not a wrong answer but an
  * irreversible act, so the rules around it matter more than the feature.
  */
+import { theWordsOf } from '../email/a-mail-as-it-is-read-for-specs';
 import * as fs from 'fs';
 import * as path from 'path';
 import {
@@ -58,15 +59,15 @@ describe('the mail itself', () => {
   it('carries what was actually said, not a summary of it', () => {
     /* A summary means the mail and the conversation disagree, and only one of
        them is in front of them. */
-    expect(theMail(latest, me).text).toContain(latest.body);
+    expect(theWordsOf(theMail(latest))).toContain(latest.body);
   });
 
   it('and says what it is about, so an inbox is not full of one subject line', () => {
-    expect(theMail(latest, me).subject).toContain('what am I on');
+    expect(theMail(latest).subject).toContain('what am I on');
   });
 
   it('and says nobody else was sent it', () => {
-    expect(theMail(latest, me).text).toContain('Nobody else was sent it');
+    expect(theWordsOf(theMail(latest))).toContain('Only you were sent this.');
   });
 });
 
