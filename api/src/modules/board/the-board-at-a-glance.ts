@@ -1,3 +1,4 @@
+import { aWaitIsStillWaitedFor } from '../account/a-wait-is-open';
 /**
  * THE BOARD AT A GLANCE: ONE FACT FOR EACH FOLDED LINE, TWO FOR EACH BOX (the light prototype, 13
  * October 2026; docs/light-rebuild/sales-first.md, section 1 and rule 3).
@@ -35,7 +36,6 @@ export interface TheBoardAtAGlance {
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
 const first = <T,>(xs: T[] | null | undefined): T | undefined => (Array.isArray(xs) && xs.length ? xs[0] : undefined);
 
 function dealRows(b: any): any[] {
@@ -54,6 +54,7 @@ const THE_REASON_SAID: Record<string, [string, string]> = {
   'something in the way two weeks': ['has had something in the way for two weeks', 'have had something in the way for two weeks'],
   'behind the pace': ['is behind the pace', 'are behind the pace'],
   'nothing checkable': ['has said nothing that can be checked', 'have said nothing that can be checked'],
+  'being read': ['has answered, and Groundwork is reading it now', 'have answered, and Groundwork is reading their answers now'],
   'waiting on someone': ['is waiting on someone', 'are waiting on someone'],
   'nothing to do': ['needs nothing from you', 'need nothing from you'],
 };
@@ -94,7 +95,7 @@ export function theBoardAtAGlance(b: any, opts: { readerCheckedInThisRound: bool
   const numbers = (Array.isArray(b.workRecords) ? b.workRecords : []).find((x: any) => /forecast/i.test(String(x.section ?? '')));
   if (numbers?.state === 'not-known') lines.likelyEnd = 'Groundwork does not keep this yet';
   else if (Array.isArray(numbers?.rows) && numbers.rows.length) lines.likelyEnd = plural(numbers.rows.length, 'line');
-  if (b.byArea?.state === 'not-known') lines.byArea = 'Nothing on record says where each piece of work belongs yet';
+  if (b.byArea?.state === 'not-known') lines.byArea = 'Nobody has said where each piece of work belongs yet';
   else if (Array.isArray(b.byArea?.areas) && b.byArea.areas.length) lines.byArea = plural(b.byArea.areas.length, 'area');
   /* Where the work is landing: whose work is moving to other people, counted, never a label on anybody. */
   const reads = Array.isArray(b.coverage?.reads) ? b.coverage.reads : [];
@@ -147,13 +148,14 @@ export function theBoardAtAGlance(b: any, opts: { readerCheckedInThisRound: bool
   const blockers = Array.isArray(b.blockers) ? b.blockers : [];
   const blocking = blockers.filter((x: any) => x.state === 'blocking');
   if (blockers.length) {
-    const biggest = [...(blocking.length ? blocking : blockers)].sort((x: any, y: any) => (y.raised?.times ?? 0) - (x.raised?.times ?? 0))[0];
+    /* The oldest, as the list is ordered: how often each was raised has no source (fix plan 15, U2b), so "the biggest, raised 3 times" is not said. */
+    const oldest = (blocking.length ? blocking : blockers)[0];
     const head = blocking.length ? `${blocking.length} blocking` : `${plural(blockers.length, 'thing')} waiting`;
-    lines.blockers = biggest?.name ? `${head}. The biggest: ${biggest.name}, raised ${times(biggest.raised?.times ?? 1)}` : head;
+    lines.blockers = oldest?.name ? `${head}. The one waiting longest is ${oldest.name}` : head;
   }
   const risks = Array.isArray(b.risks) ? b.risks : [];
   if (risks.length) lines.risks = `${plural(risks.length, 'thing')} that could stop the goal`;
-  const outside = (Array.isArray(b.dependencies) ? b.dependencies : []).filter((d: any) => !d.onParticipantId && d.on && d.status !== 'CLEARED');
+  const outside = (Array.isArray(b.dependencies) ? b.dependencies : []).filter((d: any) => !d.onParticipantId && d.on && aWaitIsStillWaitedFor(d));
   if (outside.length) {
     const names = [...new Set(outside.map((d: any) => String(d.on)))];
     lines.waitingOnOtherTeams = `${names.length}: ${names.join(', ')}`;
@@ -164,7 +166,7 @@ export function theBoardAtAGlance(b: any, opts: { readerCheckedInThisRound: bool
   if (differ || decisions) {
     lines.openIssues = [differ ? `${plural(differ, 'thing')} people see differently` : '', decisions ? `${plural(decisions, 'decision')} needed` : ''].filter(Boolean).join(', ');
   } else if (b.openIssues) {
-    lines.openIssues = 'Nothing on record follows an issue yet';
+    lines.openIssues = 'Nobody is following an issue yet';
   }
 
   /* Reports and other boards */

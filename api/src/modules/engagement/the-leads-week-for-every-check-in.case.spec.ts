@@ -1,5 +1,6 @@
 /* Changed 22 November 2026 (release test): "handoffs" in what a lead reads is work jargon, so the mails say "people are still waiting on two things" and the like; the expectations below follow the new words. */
-import { sendTheLeadsWeeklyLetters } from '../email/the-leads-weekly-letter';
+import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
+import { sendTheLeadsWeeklyLetters, theLeadsLetter } from '../email/the-leads-weekly-letter';
 import { whatTheLeadsWeeklyReportSays } from './the-leads-own-weekly-report';
 import { EmailService } from '../email/email.service';
 
@@ -14,7 +15,7 @@ import { EmailService } from '../email/email.service';
  * were sent reminders on Tuesday. Abigail finished four things. Two handoffs are waiting, both on James.
  */
 const NOW = new Date('2026-10-09T14:00:00Z');
-const person = (id: string, userId: string | null, first: string, extra: any = {}) => ({ id, userId, email: `${first.toLowerCase()}@x.test`, managingOnly: false, nameGiven: null, lastNudgedAt: null, user: { firstName: first, lastName: null, awaitingOrgApproval: false }, ...extra });
+const person = (id: string, userId: string | null, first: string, extra: any = {}) => ({ id, userId, email: `${first.toLowerCase()}@x.test`, managingOnly: false, nameGiven: null, lastNudgedAt: null, user: { firstName: first, lastName: null }, ...extra });
 const TUESDAY = new Date('2026-10-06T07:00:00Z');
 
 function aFriday(over: { people?: any[]; finished?: string[]; done?: number; waiting?: number; opens?: number } = {}) {
@@ -40,18 +41,21 @@ function aFriday(over: { people?: any[]; finished?: string[]; done?: number; wai
     user: { findUnique: async ({ where: w }: any) => (w.id === 'u-wairimu' ? { email: 'wairimu@x.test', deletedAt: null } : null) },
     groundParticipant: { findMany: async () => people },
     checkIn: { findMany: async () => finished.map((participantId) => ({ participantId })) },
+    /* Changed in the one-source plan, step 4, part 6: the letter reads the promises and the waits from the check-in's account, in one read
+       of each, so the stand-in gives the rows (the done ones settled this week, and any still open) where it gave their counts. */
     groundCommitment: {
       /* James has promised the signed forms himself, so the waits on him are confirmed and the letter may name him (change 4). */
-      findMany: async (a: any) => (a.where.status === 'DONE' ? Array(over.done ?? 4).fill({ participantId: 'p-a', status: 'DONE' }) : a.where.participantId?.in ? [{ participantId: 'p-j', groundId: 'g1', text: 'I will send the signed forms on Monday.' }] : []),
-      count: async (a: any) => (a.where.status === 'DONE' ? over.done ?? 4 : over.opens ?? 0),
+      findMany: async (a: any) => (a.where.participantId?.in ? [{ participantId: 'p-j', groundId: 'g1', text: 'I will send the signed forms on Monday.' }] : [
+        ...Array.from({ length: over.done ?? 4 }, (_x, i) => ({ id: `c${i}`, participantId: 'p-a', text: 'Done.', status: 'DONE', createdAt: new Date('2026-09-20T09:00:00Z'), settledAt: new Date('2026-10-08T09:00:00Z') })),
+        ...Array.from({ length: over.opens ?? 0 }, (_x, i) => ({ id: `o${i}`, participantId: 'p-a', text: 'Open.', status: 'UNKNOWN', createdAt: new Date('2026-09-20T09:00:00Z'), settledAt: null })),
+      ]),
     },
     groundDependency: {
-      count: async () => over.waiting ?? 2,
       findMany: async () => Array.from({ length: over.waiting ?? 2 }, (_x, i) => ({ id: `d${i}`, groundId: 'g1', onParticipantId: 'p-j', status: 'WAITING', what: 'the signed forms' })),
     },
   };
   const sent: any[] = [];
-  const email = { sendTheLeadsWeeklyLetter: jest.fn(async (to: string, subject: string, lines: string[], linkLabel: string, linkUrl: string) => { sent.push({ to, subject, lines, linkLabel, linkUrl }); }) };
+  const email = { sendTheLeadsWeeklyLetter: jest.fn(async (to: string, mail: { subject: string; html: string }) => { sent.push({ to, ...anEmailAsRead(mail) }); }) };
   return { prisma, email, sent, where };
 }
 const REPORT = {
@@ -74,42 +78,45 @@ describe('a 12-person Ground that is not the anchor\'s, as the lead reads her Fr
     expect(w.sent).toHaveLength(1);
     const m = w.sent[0];
     expect(m.to).toBe('wairimu@x.test');
-    expect(m.subject).toBe('Four things people said they would do were done, all by Abigail; people are still waiting on James for two things');
+    /* Changed 30 December 2026 (every email looks right): the subject says the week's count and what still waits; the parts have headings. */
+    expect(m.subject).toBe('Your team’s week: 9 of 12 checked in, 2 things still waiting');
     expect(m.lines).toEqual([
-      'Your team is starting to move.',
-      'This week, nine of 12 people checked in. Four things people said they would do were done, all by Abigail. People are still waiting on James for two things. Eric, Mercy and Omar did not check in.',
-      'Here is what moved this week. Abigail finished sending the price list to the distributor. Abigail finished booking the Nairobi depot.',
-      'I have already sent reminders to Eric and Mercy this week.',
-      'Here is what I would do this week.',
-      'Ask James what he needs to clear the two handoffs waiting on him. Both were raised as blockers this week.',
-      'Decide who signs off the Mombasa order. Two people named it.',
-      'Agree the launch date with Vera. It was raised in two check-ins.',
+      'Your team’s week', '9 of 12 checked in',
+      /* Changed in the group 15 review (R12): the weekly letter's body keeps who did not check in, by name, in one sentence, and drops the other counts. */
+      'Eric, Mercy and Omar did not check in this week.',
+      'I’ve already reminded Eric and Mercy this week.',
+      'What moved', 'Abigail finished sending the price list to the distributor.', 'Abigail finished booking the Nairobi depot.',
+      'Needs you',
+      'Ask James what he needs to clear the two handoffs waiting on him', 'Both were raised as blockers this week.',
+      'Decide who signs off the Mombasa order', 'Two people named it.',
+      'Agree the launch date with Vera', 'It was raised in two check-ins.',
+      'See the week',
     ]);
-    expect(m.linkUrl).toBe('https://app.test/grounds/g1/board');
+    expect(m.links).toEqual([{ words: 'See the week', url: 'https://app.test/grounds/g1/board' }]);
   });
 
   it('names a next check-in only when it is a different one, the record gives the reason, and a report has gone out for the reasons to say "since the report"', async () => {
     const w = aFriday({ done: 0, waiting: 3 });
     w.prisma.report = { findFirst: async () => ({ id: 'r1' }) };
     await send(w, { anchorIsOn: false, weeklyReport: async () => null });
-    const next = w.sent[0].lines.find((l: string) => l.startsWith('Here is something worth doing next.'));
-    expect(next).toBe('Here is something worth doing next. Groundwork suggests a check-in for work that has gone off track, because people are still waiting on three things and nothing has been marked done or cleared since the report.');
+    const next = w.sent[0].lines[w.sent[0].lines.indexOf('A good next step') + 1];
+    expect(next).toBe('I suggest a check-in for work that has gone off track, because people are still waiting on three things and nothing has been marked done or cleared since the report.');
     const quiet = aFriday();
     quiet.prisma.report = { findFirst: async () => ({ id: 'r1' }) };
     await send(quiet);
-    expect(quiet.sent[0].lines.join(' ')).not.toContain('worth doing next');
+    expect(quiet.sent[0].words).not.toMatch(/A good next step|Groundwork suggests/);
     /* Found on the test bed: with no report yet, the reasons would have said "since the report" about a report that does not exist. */
     const noReport = aFriday({ done: 0, waiting: 3 });
     await send(noReport, { anchorIsOn: false, weeklyReport: async () => null });
-    expect(noReport.sent[0].lines.join(' ')).not.toContain('worth doing next');
+    expect(noReport.sent[0].words).not.toMatch(/A good next step|Groundwork suggests/);
   });
 
   it('says nothing of what it has no sentence for: no weekly report, no reminders, no things to do', async () => {
     const w = aFriday({ people: undefined });
     for (const p of await w.prisma.groundParticipant.findMany()) p.lastNudgedAt = null;
     await send(w, { anchorIsOn: false, weeklyReport: async () => null });
-    const read = w.sent[0].lines.join(' ');
-    expect(read).not.toMatch(/reminders|what I would do|moved this week/);
+    const read = w.sent[0].words;
+    expect(read).not.toMatch(/reminded|Needs you|What moved/);
   });
 });
 
@@ -122,9 +129,10 @@ describe('a lead with two check-ins', () => {
       { id: 'g2', label: 'Depot safety', initiatorId: 'u-wairimu', scenario: 'ALIGNMENT' },
     ];
     await send(w, { anchorIsOn: false, weeklyReport: async () => null });
-    const asked = w.sent[0].lines.filter((l: string) => l.startsWith('Here is something worth doing next.'));
+    const asked = w.sent[0].lines.filter((l: string) => l === 'A good next step');
     expect(asked).toHaveLength(1);
-    expect(w.sent[0].lines.indexOf(asked[0])).toBeLessThan(w.sent[0].lines.indexOf('"Depot safety"'));
+    expect(w.sent[0].lines.indexOf(asked[0])).toBeGreaterThan(w.sent[0].lines.indexOf('Supplier terms'));
+    expect(w.sent[0].lines.indexOf(asked[0])).toBeLessThan(w.sent[0].lines.indexOf('Depot safety'));
   });
 });
 
@@ -186,10 +194,10 @@ describe('the mail itself goes through the one door and is escaped', () => {
   it('is a mail we decided to send, so the stop link stops it and the footer about what people say is left off', async () => {
     const posted: any[] = [];
     const svc: any = Object.create(EmailService.prototype);
-    svc.layout = (b: string) => `<div>${b}</div>`;
     svc.sendEmail = jest.fn(async (o: any, _c: any, sender: string) => { posted.push({ ...o, sender }); });
-    await svc.sendTheLeadsWeeklyLetter('wairimu@x.test', 'S', ['Here is what I would do this week.', 'Ask James & Vera.'], 'Open', 'https://app.test/grounds');
+    const letter = theLeadsLetter([{ groundId: 'g1', label: 'Kenya launch', ofHowMany: 3, checkedIn: 1, saidWhatNext: 0, done: 0, waiting: 0, notYet: [], closedBy: [], waitingOn: [], toDo: [{ do: 'Ask James & Vera.' }] } as any])!;
+    await svc.sendTheLeadsWeeklyLetter('wairimu@x.test', letter.mail('https://app.test/grounds'));
     expect(posted[0].sender).toBe('sendTheLeadsWeeklyLetter');
-    expect(posted[0].html).toContain('Ask James &amp; Vera.');
+    expect(posted[0].html).toContain('Ask James &amp; Vera');
   });
 });

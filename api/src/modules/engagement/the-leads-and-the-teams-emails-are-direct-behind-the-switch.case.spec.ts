@@ -1,6 +1,7 @@
+import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
 import { sendHeresWhatIsNew } from './heres-what-is-new';
 import { theWaitingWords } from './waiting-on-the-people-you-invited';
-import { theTeamWords, theAcrossWords } from './who-has-gone-quiet';
+import { theQuietByEmail } from './who-has-gone-quiet';
 import { theFollowUpWords } from './the-report-follow-up';
 import { theirWeekInWords } from './the-participants-week';
 import { theSharedPictureSubject } from './the-leads-subjects-carry-the-facts';
@@ -22,21 +23,27 @@ describe('nobody has started yet (to Grace)', () => {
   const w = { label: 'Sales team, Q4', invited: ['Kevin', 'Joseph', 'Peter', 'Mercy'], invitedOn: MON, reminded: ['Kevin'], remindingAgainOn: [TUE] };
   it('on: who, who has had a reminder, and when the next goes', () => {
     const said = theWaitingWords('Grace', w);
-    expect(said.subject).toBe('Nobody has started "Sales team, Q4" yet');
+    expect(said.subject).toBe('None of the people you invited has started "Sales team, Q4" yet');
     expect(said.lines).toEqual([
-      'Hello Grace. Kevin, Joseph, Peter and Mercy were invited to "Sales team, Q4" on 12 Oct 2026, and nobody has started yet.',
-      'Kevin has had a reminder.',
-      'The next reminder goes on 13 Oct 2026.',
+      /* Changed 6 December 2026 (Msingi round 8, group E): full days with their weekday and plain sentences, never "12 Oct 2026". */
+      'Hello Grace. Kevin, Joseph, Peter and Mercy were invited to "Sales team, Q4" on Monday 12 October, and none of them has started yet.',
+      'Groundwork has already sent Kevin a reminder.',
+      'The next reminder goes on Tuesday 13 October.',
       'You could write to them yourself, "I would value your view on Sales team, Q4. It takes about ten minutes."',
     ]);
   });
 });
 
 describe('who has gone quiet (to Wanjiru)', () => {
-  const c: any = { label: 'Litigation team daily', ofHowMany: 4, neverAnswered: 1, stoppedAfterAnswering: ['Brian', 'David'], closedAllBy: null };
+  const quiet = (name: string, lastAnswered: Date | null) => ({ participantId: `p-${name}`, userId: `u-${name}`, name, lastAnswered, missedSince: 1 });
+  const c: any = { groundId: 'g1', label: 'Litigation team daily', ofHowMany: 4, neverAnswered: 1, stoppedAfterAnswering: ['Brian', 'David'], closedAllBy: null, people: [quiet('Brian', MON), quiet('David', MON), quiet('Achieng', null)] };
   it('on: it is not', () => {
-    for (const l of [...theTeamWords('Wanjiru', c).lines, ...theAcrossWords('Wanjiru', [c]).lines]) expect(l).not.toMatch(/pattern across the team|Groundwork has not changed/);
-    expect(theTeamWords('Wanjiru', c).lines).toContain('If you want to know what is in the way, asking one of them directly is the quickest way to find out.');
+    const across = [c, { ...c, groundId: 'g2', label: 'Fee notes' }];
+    for (const cs of [[c], across]) {
+      const said = anEmailAsRead(theQuietByEmail(cs, 'https://app.test'));
+      expect(said.words).not.toMatch(/pattern across the team|Groundwork has not changed/);
+      expect(said.words).toContain('The quickest way to find out why is to ask one of them.');
+    }
   });
 });
 
@@ -54,21 +61,21 @@ describe('the report follow-up (to Grace)', () => {
   const c: any = { done: 1, cleared: 0, waiting: 2, open: 0, difference: "the standard for what counts as a 'sold' unit is not being applied consistently", scenario: 'OKR_ALIGNMENT', daysSinceTheReport: 8 };
   /* Changed 22 November 2026 (release test 21 November, bug 38, commit 1415e2429): the report's sentence is said whole after "The report found this.", never put after "that". */
   it('on: "The report found"', () => {
-    expect(theFollowUpWords('Grace', 'Sales team, Q4', MON, c).lines[1]).toBe("The report found this. The standard for what counts as a 'sold' unit is not being applied consistently. No check-in has been held since, so that has not been looked at again.");
+    expect(anEmailAsRead(theFollowUpWords('Sales team, Q4', c, 'https://app.test/b')).lines.slice(1, 5)).toEqual(['This is about Sales team, Q4.', 'The report found', "The standard for what counts as a 'sold' unit is not being applied consistently.", 'Nobody has checked in since, so I can’t say if that has changed.']);
   });
 });
 
 describe("Joseph's week", () => {
   const w: any = { kept: null, open: ['Get it to him', 'Get that price to Juja Hardware'], openSaid: [], waitingOn: [], waitingOnYou: [], saidToWaitOnYou: [] };
   it('on: the greeting, and the week', () => {
-    expect(theirWeekInWords('Joseph', w)!.lines[0]).toBe('Hello Joseph. Here is your week.');
+    expect(anEmailAsRead(theirWeekInWords('Joseph', w, 'https://app.test/you')!).lines.slice(0, 4)).toEqual(['Your week, Joseph', 'Still open', 'Get that price to Juja Hardware.', 'Get it to him.']);
   });
 });
 
 describe('the report-ready subject a team member reads, and the finding the lead reads first', () => {
   it('the subject says "the report"', () => {
-    expect(theSharedPictureSubject('Sales team, Q4', { ofHowMany: 5, answered: 5, notYet: [] }, null)).toBe('All five people on "Sales team, Q4" have checked in, and the report is ready');
-    expect(theSharedPictureSubject('Sales team, Q4', null, null)).toBe('Your report for "Sales team, Q4" is ready');
+    expect(theSharedPictureSubject('Sales team, Q4', { ofHowMany: 5, answered: 5, notYet: [] }, null)).toBe('Your report is ready: Sales team, Q4');
+    expect(theSharedPictureSubject('Sales team, Q4', null, null)).toBe('Your report is ready: Sales team, Q4');
   });
   it('the lead: the finding with the names the report gives, and what to do, and no count of things settled', () => {
     const report = { whereThingsStand: { settled: ['a', 'b', 'c', 'd'], differences: ['Kevin Omondi said that the Kilele Hotel order is paid, while Joseph Kariuki said that no sale has a payment yet'], openWithReasons: [] }, theConversationWorthHaving: 'Agree on what shows a sale is paid.' };
@@ -96,7 +103,7 @@ describe('"here is what is new" (to Wanjiru)', () => {
       platformSetting: { findUnique: async () => ({ value: { at: '2026-10-01T00:00:00Z' } }) },
       organization: { findUnique: async () => ({ directMorningOn: on }) },
       ground: { findMany: async () => [{ id: 'g1', label: 'Litigation team daily', initiatorId: 'u-w', runsUntilEnded: true }] },
-      checkIn: { findMany: async () => [{ status: 'COMPLETED', sessionNumber: 3, participant: { userId: 'u-d', managingOnly: false, nameGiven: null, user: { firstName: 'David', awaitingOrgApproval: false } } }, { status: 'NOT_STARTED', sessionNumber: 3, participant: { userId: 'u-b', managingOnly: false, nameGiven: null, user: { firstName: 'Brian', awaitingOrgApproval: false } } }] },
+      checkIn: { findMany: async () => [{ status: 'COMPLETED', sessionNumber: 3, participant: { userId: 'u-d', managingOnly: false, nameGiven: null, user: { firstName: 'David' } } }, { status: 'NOT_STARTED', sessionNumber: 3, participant: { userId: 'u-b', managingOnly: false, nameGiven: null, user: { firstName: 'Brian' } } }] },
       user: { findUnique: async () => ({ email: 'wanjiru@muchemi.test', firstName: 'Wanjiru', deletedAt: null, isActive: true, organizationId: 'org-m' }) },
       notification: { findFirst: async () => null },
     };

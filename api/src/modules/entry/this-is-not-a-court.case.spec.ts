@@ -53,8 +53,10 @@ describe('the words a person meets in their first two minutes', () => {
   });
 
   it('and the sentence that started this says how it is going, not whose side it is', () => {
-    const entry = readFileSync(join(HERE, 'entry.service.ts'), 'utf8');
-    expect(entry).toContain('where you set the context and say how it is going');
+    /* CHANGED 30 NOVEMBER: the sentence lived only in a comment in entry.service.ts, about setup leading into the lead's own check-in,
+       which setup no longer does (decision 1 of fix-plan-round-2.md). What setup asks her now is where things stand. */
+    const setup = readFileSync(join(HERE, 'setup-is-the-first-check-in.ts'), 'utf8');
+    expect(setup).toContain('Where do things stand today, as far as you know?');
   });
 
   it('the rule is written down where the next person to edit the prompt will read it', () => {

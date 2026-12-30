@@ -66,6 +66,6 @@ describe('what the door does and does not do', () => {
   });
 
   it('and it ends in the switch, so they are where they asked to be', () => {
-    expect(fn).toMatch(/return this\.switchOrganization\(userId, org\.id\)/);
+    expect(fn).toMatch(/return this\.switchOrganization\(userId, org\.id, via\)/);
   });
 });

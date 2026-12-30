@@ -1,3 +1,4 @@
+import { isASessionOfTheirs } from './the-sessions-done';
 import { theSessionAndItsCount } from './this-sessions-count';
 import { howACheckInIsGoing } from './how-a-check-in-is-going';
 import { theSessionRowsOf, theRoundsDone } from './the-sessions-done';
@@ -65,7 +66,7 @@ describe('one count of who has checked in, read the same on every surface', () =
   it('Today, the check-ins list, the board and Ask read: two of six have checked in, and who has not, by name', () => {
     expect(count.answered).toBe(2);
     expect(count.ofPeople).toBe(6);
-    expect(count.says).toBe('2 of 6 have checked in; Olu has started and not finished yet, and Zawadi, Juma and Neema haven’t started yet.');
+    expect(count.says).toBe('2 of 6 have answered the second check-in; Olu has started and not finished yet, and Zawadi, Juma and Neema haven’t started yet.');
     /* What the list and the board are served is the same count (theCountAsServed). */
     const served = theCountAsServed({ session: clock.currentSession, said: count, planned: 12 }, bySession, { onlyThese: null });
     expect(theClocksSessionIn(served)?.answered.length).toBe(2);
@@ -105,7 +106,7 @@ describe('one count of who has checked in, read the same on every surface', () =
     expect(numbered.find((r) => r.participantId === 'olu')?.sessionNumber).toBe(2);
     expect(ROWS.find((r) => r.participantId === 'olu')?.sessionNumber).toBe(1);
     /* Everybody there from the start keeps their numbers, and numbering twice changes nothing. */
-    expect(numbered.filter((r) => r.participantId !== 'olu').map((r) => r.sessionNumber)).toEqual(ROWS.filter((r) => r.participantId !== 'olu').map((r) => r.sessionNumber));
+    expect(numbered.filter((r) => r.participantId !== 'olu').map((r) => r.sessionNumber)).toEqual(ROWS.filter((r) => r.participantId !== 'olu' && isASessionOfTheirs(r as any)).map((r) => r.sessionNumber));
     expect(inTheTeamsNumbering(numbered).map((r) => r.sessionNumber)).toEqual(numbered.map((r) => r.sessionNumber));
   });
 
@@ -151,7 +152,7 @@ describe('the 22 November world: two people who never answered session 2, and Ol
   it('every surface reads session 3, the latest begun, with Olu in it, and session 2 is over', () => {
     expect(clock.currentSession).toBe(3);
     expect(clock.says).toBe('Check-in 3 of 12.');
-    expect(count.says).toBe('4 of 7 have checked in; Zawadi, Juma and Neema haven’t started yet.');
+    expect(count.says).toBe('4 of 7 have answered the third check-in; Zawadi, Juma and Neema haven’t started yet.');
     const going = howACheckInIsGoing({ ...world, dependencies: [], sharedPicture: null, round: clock.currentSession } as any, LATER);
     expect([going.glance.progress.answeredThisRound, going.glance.progress.ofPeople]).toEqual([count.answered, count.ofPeople]);
     expect(going.glance.progress.roundsDone).toBe(2);

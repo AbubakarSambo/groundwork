@@ -21,8 +21,8 @@ describe('the reader\'s own wait, among the questions for the lead', () => {
   it('Bisi reads it as hers', async () => {
     const q = await qs(BISI);
     expect(q.map((x: any) => [x.question, x.because])).toEqual(expect.arrayContaining([
-      ['What have you tried to get the detailed breakdowns of proposed spending from Marketing and Product Development?', 'Nothing on record says you have chased it. If you did, outside the check-in, say so in your check-in.'],
-      ['Have you gone back to Kwame Mensah about the signed forms?', 'Nothing on record says you have. If you raised it outside the check-in, say so in your check-in.'],
+      ['What have you tried to get the detailed breakdowns of proposed spending from Marketing and Product Development?', 'If you did something about it outside the check-in, say so in your check-in.'],
+      ['Have you gone back to Kwame Mensah about the signed forms?', 'If you raised it outside the check-in, say so in your check-in.'],
     ]));
     expect(JSON.stringify(q)).not.toMatch(/which you are waiting for/);
   });

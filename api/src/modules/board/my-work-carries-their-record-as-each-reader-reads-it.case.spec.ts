@@ -32,7 +32,8 @@ describe('with the direct morning on', () => {
     expect(page.view).toBe('self');
     expect(page.record.heading).toBe('Your record in Fee notes');
     expect(page.record.parts[0]).toMatchObject({ heading: 'What you said and what shows it', says: 'You said four times that something was sold, paid or signed. None of them has proof on file, and you took one back later.' });
-    expect(page.record.coaching[0].said).toMatch(/^After your check-in on Monday 12 October, Groundwork told you “Add the photo, slip or link when you say something is done\./);
+    /* Coached once her claims were a pattern, on 19 October (round 3, group 14). */
+    expect(page.record.coaching[0].said).toMatch(/^After your check-in on Monday 19 October, Groundwork told you “Add the photo, slip or link when you say something is done\./);
     expect(page.record.acrossYourCheckIns.heading).toBe('In your other check-ins');
     expect(page.record.acrossYourCheckIns.lines).toHaveLength(1);
     expect(page.record.acrossYourCheckIns.lines[0]).toMatch(/^In Litigation team daily, /);

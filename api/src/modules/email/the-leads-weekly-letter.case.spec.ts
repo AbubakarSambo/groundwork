@@ -1,7 +1,9 @@
 /* Changed 22 November 2026 (release test): "handoffs" in what a lead reads is work jargon, so the mails say "people are still waiting on two things" and the like; the expectations below follow the new words. */
-import { GroundsCron } from '../grounds/grounds.cron';
+/* Changed 30 December 2026 (every email looks right): the letter is an email made of the shared parts, so its words are read off the email itself. */
+import { theLinesOf } from './a-mail-as-it-is-read-for-specs';
+import { GroundsCron, THE_MORNING_JOBS } from '../grounds/grounds.cron';
 import { EmailService } from './email.service';
-import { sendTheLeadsWeeklyLetters, theLeadsLetter, theWeekInSentences, type AWeekInOneCheckIn } from './the-leads-weekly-letter';
+import { sendTheLeadsWeeklyLetters, theLeadsLetter, theWeekInSentences, theWeekOf, type AWeekInOneCheckIn } from './the-leads-weekly-letter';
 import { whatThisMailIs, whetherToSend } from './nothing-goes-out-that-was-turned-off';
 
 /**
@@ -13,7 +15,7 @@ import { whatThisMailIs, whetherToSend } from './nothing-goes-out-that-was-turne
  * were done, three handoffs are waiting, and Omar and Juma did not check in.
  */
 const NOW = new Date('2026-10-09T14:00:00Z');
-const person = (id: string, userId: string | null, first: string, extra: any = {}) => ({ id, userId, managingOnly: false, nameGiven: null, user: { firstName: first, lastName: null, awaitingOrgApproval: false }, ...extra });
+const person = (id: string, userId: string | null, first: string, extra: any = {}) => ({ id, userId, managingOnly: false, nameGiven: null, user: { firstName: first, lastName: null }, ...extra });
 
 function aFriday(opts: { second?: boolean } = {}) {
   const touched = new Set<string>();
@@ -21,23 +23,32 @@ function aFriday(opts: { second?: boolean } = {}) {
     person('p-w', 'u-wairimu', 'Wairimu'), person('p1', 'u1', 'Kennedy'), person('p2', 'u2', 'Femi'), person('p3', 'u3', 'Bisi'),
     person('p4', 'u4', 'Lucy'), person('p5', 'u5', 'Amina'), person('p6', 'u6', 'Tunde'), person('p7', 'u7', 'Ngozi'),
     person('p8', 'u8', 'Omar'), person('p9', 'u9', 'Juma'),
-    person('p10', 'u10', 'Grace', { managingOnly: true }), person('p11', 'u11', 'Late', { user: { firstName: 'Late', lastName: null, awaitingOrgApproval: true } }),
+    person('p10', 'u10', 'Grace', { managingOnly: true }), person('p11', 'u11', 'Late'),
   ];
   const watch = (name: string, o: any) => Object.fromEntries(Object.entries(o).map(([k, f]: any) => [k, (...a: any[]) => { touched.add(name); return f(...a); }]));
   const grounds = [
-    { id: 'g-anchor', label: 'Help the team understand', initiatorId: 'u-wairimu' },
-    ...(opts.second ? [{ id: 'g-pair', label: 'Product and Sales', initiatorId: 'u-wairimu' }] : []),
+    { id: 'g-anchor', label: 'Help the team understand', initiatorId: 'u-wairimu', organizationId: 'org-1' },
+    ...(opts.second ? [{ id: 'g-pair', label: 'Product and Sales', initiatorId: 'u-wairimu', organizationId: 'org-1' }] : []),
   ];
   const prisma: any = {
     ground: watch('ground', { findMany: async ({ where }: any) => { prisma.lastWhere = where; return grounds; } }),
     user: watch('user', { findUnique: async ({ where }: any) => (where.id === 'u-wairimu' ? { email: 'wairimu@baridi.test', deletedAt: null } : null) }),
     groundParticipant: watch('groundParticipant', { findMany: async () => people }),
     checkIn: watch('checkIn', { findMany: async () => ['p-w', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p10', 'p11'].map((participantId) => ({ participantId })) }),
-    groundCommitment: watch('groundCommitment', { findMany: async () => ['p1', 'p2', 'p3', 'p3', 'p4', 'p10'].map((participantId) => ({ participantId })), count: async () => 2 }),
-    groundDependency: watch('groundDependency', { count: async () => 3 }),
+    /* Changed in the one-source plan, step 4, part 6: the letter reads the promises and the waits from the check-in's account, so the
+       stand-in holds the rows (six said this week, two settled as done this week, three waits open) where it held only their counts. */
+    groundCommitment: watch('groundCommitment', { findMany: async () => [
+      ...['p1', 'p2', 'p3', 'p3', 'p4', 'p10'].map((participantId, i) => ({ id: `c${i}`, participantId, text: 'Next.', status: 'UNKNOWN', createdAt: new Date('2026-10-07T09:00:00Z'), settledAt: null })),
+      ...['p5', 'p6'].map((participantId, i) => ({ id: `d${i}`, participantId, text: 'Done.', status: 'DONE', createdAt: new Date('2026-09-20T09:00:00Z'), settledAt: new Date('2026-10-08T09:00:00Z') })),
+    ] }),
+    groundDependency: watch('groundDependency', { findMany: async () => [1, 2, 3].map((n) => ({ id: `w${n}`, groundId: 'g-anchor', fromParticipantId: 'p1', onParticipantId: null, onLabel: 'the supplier', status: 'WAITING', what: `part ${n}`, createdAt: new Date('2026-10-06T09:00:00Z') })) }),
+    /* Updated 15 December 2026 (group C fourth review): Late waits by his place here, held, with a request for an admin's yes, as the one
+       reader of waiting reads it; the old flag on his sign-in is no longer read by anybody. */
+    organizationMembership: { findMany: async ({ where }: any) => (where?.heldForASeat === true && (where?.userId?.in ?? []).includes('u11') ? [{ userId: 'u11' }] : []) },
+    membershipRequest: { findMany: async () => [{ userId: 'u11', status: 'PENDING', decidedByUserId: null, decidedAt: null }] },
   };
   const sent: any[] = [];
-  const email = { sendTheLeadsWeeklyLetter: jest.fn(async (to: string, subject: string, lines: string[], linkLabel: string, linkUrl: string) => { sent.push({ to, subject, lines, linkLabel, linkUrl }); }) };
+  const email = { sendTheLeadsWeeklyLetter: jest.fn(async (to: string, mail: { subject: string; html: string }, context?: any) => { sent.push({ to, subject: mail.subject, lines: theLinesOf(mail), organisation: context?.organizationId }); }) };
   return { prisma, email, sent, touched };
 }
 
@@ -48,13 +59,15 @@ describe('the lead\'s weekly letter, as the lead reads it', () => {
     expect(out).toEqual({ tried: 1 });
     expect(w.sent).toEqual([{
       to: 'wairimu@baridi.test',
-      subject: 'Two things people said they would do were done; people are still waiting on three things',
+      organisation: 'org-1',
+      subject: 'Your team’s week: 8 of 10 checked in, 3 things still waiting',
       lines: [
-        'Your team is starting to move.',
-        'This week, eight of ten people checked in. Four people said what they will do next. Two things people said they would do were done. People are still waiting on three things. Omar and Juma did not check in.',
+        'Your team’s week',
+        '8 of 10 checked in',
+        /* Changed in the group 15 review (R12): the body keeps who did not check in, by name, and drops the counts the report's findings say in full. */
+        'Omar and Juma did not check in this week.',
+        'See the week (https://app.test/grounds/g-anchor/board)',
       ],
-      linkLabel: "See this week's picture",
-      linkUrl: 'https://app.test/grounds/g-anchor/board',
     }]);
   });
 
@@ -71,8 +84,8 @@ describe('the lead\'s weekly letter, as the lead reads it', () => {
     const w = aFriday({ second: true });
     await sendTheLeadsWeeklyLetters({ prisma: w.prisma, email: w.email, frontendUrl: 'https://app.test' }, NOW);
     const letter = w.sent[0];
-    expect(letter.lines.filter((l: string) => l.startsWith('"'))).toEqual(['"Help the team understand"', '"Product and Sales"']);
-    expect(letter.linkUrl).toBe('https://app.test/grounds');
+    expect(letter.lines.filter((l: string) => /^(Help the team understand|Product and Sales|\d+ of \d+ checked in)$/.test(l))).toEqual(['Help the team understand', '8 of 10 checked in', 'Product and Sales', '8 of 10 checked in']);
+    expect(letter.lines[letter.lines.length - 1]).toBe('See the week (https://app.test/grounds)');
     expect(w.sent).toHaveLength(1);
   });
 
@@ -91,15 +104,19 @@ describe('the lead\'s weekly letter, as the lead reads it', () => {
 describe('the words, in other weeks', () => {
   const week = (o: Partial<AWeekInOneCheckIn> = {}): AWeekInOneCheckIn => ({ groundId: 'g', label: 'Team', ofHowMany: 5, checkedIn: 0, notYet: [], saidWhatNext: 0, done: 0, waiting: 0, ...o });
   it('a quiet week says so and does not say the team is moving', () => {
-    expect(theLeadsLetter([week({ notYet: ['you', 'Omar'] })])!.lines).toEqual(["Here is your team's week.", 'Nobody has checked in this week.']);
+    expect(theLinesOf(theLeadsLetter([week({ notYet: ['you', 'Omar'] })])!.mail('https://x.test'))).toEqual(['Your team’s week', 'Nobody has checked in this week.', 'See the week (https://x.test)']);
   });
-  it('everyone in, and single counts, read as a person would say them', () => {
-    expect(theWeekInSentences(week({ ofHowMany: 3, checkedIn: 3, saidWhatNext: 1, done: 1, waiting: 1 })).join(' ')).toBe(
-      'This week, all three people checked in. One person said what they will do next. One thing people said they would do was done. People are still waiting on one thing.');
+  /*
+   * Changed in the group 15 review (R12): this pinned only the counts ("all three people checked in", "One person said what they will do
+   * next", "One thing people said they would do was done"), which are gone from the body. With everyone in, nothing is said about who
+   * checked in; the count of who checked in is the number at the top of the email.
+   */
+  it('everyone in says no count at all', () => {
+    expect(theWeekInSentences(week({ ofHowMany: 3, checkedIn: 3, saidWhatNext: 1, done: 1, waiting: 1 }))).toEqual([]);
   });
-  it('names up to three who did not check in, then counts the rest, and the lead is "you"', () => {
-    expect(theWeekInSentences(week({ checkedIn: 1, notYet: ['you', 'Omar', 'Juma'] })).slice(-1)[0]).toBe('You, Omar and Juma did not check in.');
-    expect(theWeekInSentences(week({ checkedIn: 1, notYet: ['Omar', 'Juma', 'Femi', 'Bisi'] })).slice(-1)[0]).toBe('Omar, Juma and two others did not check in.');
+  it('names up to three who did not check in, then counts the rest, and the lead is "you", in one sentence', () => {
+    expect(theWeekInSentences(week({ checkedIn: 1, notYet: ['you', 'Omar', 'Juma'] }))).toEqual(['You, Omar and Juma did not check in this week.']);
+    expect(theWeekInSentences(week({ checkedIn: 1, notYet: ['Omar', 'Juma', 'Femi', 'Bisi'] }))).toEqual(['Omar, Juma and two others did not check in this week.']);
   });
   it('a check-in nobody can answer yet has no letter', () => {
     expect(theLeadsLetter([week({ ofHowMany: 0 })])).toBeNull();
@@ -110,13 +127,16 @@ describe('the mail itself, with the sender stubbed', () => {
   it('is escaped, carries the link and goes through the one door every mail goes through', async () => {
     const posted: any[] = [];
     const svc: any = Object.create(EmailService.prototype);
-    svc.layout = (b: string) => `<div>${b}</div>`;
-    svc.sendEmail = jest.fn(async (o: any, _c: any, sender: string) => { posted.push({ ...o, sender }); });
-    await svc.sendTheLeadsWeeklyLetter('wairimu@baridi.test', "Your team's week", ['"Sales & Product"', 'Nobody has checked in this week.'], "See this week's picture", 'https://app.test/grounds');
-    expect(posted).toEqual([{
-      to: 'wairimu@baridi.test', subject: "Your team's week", sender: 'sendTheLeadsWeeklyLetter',
-      html: `<div><p>&quot;Sales &amp; Product&quot;</p><p>Nobody has checked in this week.</p><p><a href="https://app.test/grounds">See this week's picture</a></p></div>`,
-    }]);
+    svc.sendEmail = jest.fn(async (o: any, c: any, sender: string) => { posted.push({ ...o, context: c, sender }); });
+    const mail = theLeadsLetter([
+      { groundId: 'g1', label: 'Sales & <Product>', ofHowMany: 2, checkedIn: 0, notYet: [], saidWhatNext: 0, done: 0, waiting: 0 },
+      { groundId: 'g2', label: 'Other', ofHowMany: 2, checkedIn: 0, notYet: [], saidWhatNext: 0, done: 0, waiting: 0 },
+    ])!.mail('https://app.test/grounds');
+    await svc.sendTheLeadsWeeklyLetter('wairimu@baridi.test', mail, { kind: 'OTHER', organizationId: 'org-1' });
+    expect(posted).toEqual([{ to: 'wairimu@baridi.test', ...mail, context: { kind: 'OTHER', organizationId: 'org-1' }, sender: 'sendTheLeadsWeeklyLetter' }]);
+    expect(posted[0].html).toContain('Sales &amp; &lt;Product&gt;');
+    expect(posted[0].html).not.toContain('<Product>');
+    expect(posted[0].html).toContain('href="https://app.test/grounds"');
   });
 });
 
@@ -145,10 +165,9 @@ describe('the job, behind the switch', () => {
     expect(c.prisma.ground.findMany).toHaveBeenCalled();
     expect(JSON.stringify(c.prisma.ground.findMany.mock.calls[0][0].where)).not.toContain('HELP_TEAM_UNDERSTAND');
   });
-  it('is scheduled for Friday at three in the afternoon in Lagos', () => {
-    const opts = Reflect.getMetadata('SCHEDULE_CRON_OPTIONS', GroundsCron.prototype.sendTheLeadsWeeklyLetters);
-    expect(opts.cronTime).toBe('0 15 * * 5');
-    expect(opts.timeZone).toBe('Africa/Lagos');
+  /* Changed (Msingi round 7, R7-a): three in the afternoon where the organisation is, not in Lagos. */
+  it('is scheduled for Friday at three in the afternoon where the organisation is', () => {
+    expect(THE_MORNING_JOBS.find((j) => j.method === 'sendTheLeadsWeeklyLettersInner')).toMatchObject({ at: '15:00', days: [5] });
   });
 });
 
@@ -159,24 +178,25 @@ describe('the job, behind the switch', () => {
 describe('a wait on a colleague only the speaker claims, in the letter', () => {
   function withWaits(waits: any[], promises: any[] = []) {
     const w = aFriday();
-    w.prisma.groundDependency = { count: async () => waits.length, findMany: async () => waits };
+    w.prisma.groundDependency = { findMany: async () => waits };
     const before = w.prisma.groundCommitment;
     w.prisma.groundCommitment = { ...before, findMany: async (q: any) => (q?.where?.participantId?.in ? promises : before.findMany(q)) };
     return w;
   }
-  const kevinOnFatuma = { id: 'd1', groundId: 'g-anchor', fromParticipantId: 'p1', onParticipantId: 'p2', status: 'WAITING', what: 'the final prices', triedSaid: null };
+  const kevinOnFatuma = { id: 'd1', groundId: 'g-anchor', fromParticipantId: 'p1', onParticipantId: 'p2', status: 'WAITING', what: 'the final prices', triedSaid: null, createdAt: new Date('2026-10-06T09:00:00Z') };
 
-  it('is Kennedy\'s account with the note, and the subject does not name Femi', async () => {
+  it('is Kennedy\'s account, and the subject does not name Femi', async () => {
     const w = withWaits([kevinOnFatuma]);
     await sendTheLeadsWeeklyLetters({ prisma: w.prisma, email: w.email, frontendUrl: 'https://app.test/' }, NOW);
-    expect(w.sent[0].subject).toBe('Two things people said they would do were done; people are still waiting on one thing');
+    expect(w.sent[0].subject).toBe('Your team’s week: 8 of 10 checked in, 1 thing still waiting');
     expect(w.sent[0].lines).toContain('Kennedy says the work is waiting on Femi for the final prices.');
   });
 
   it('once Femi has promised it, the handoff is counted on Femi, as before', async () => {
     const w = withWaits([kevinOnFatuma], [{ groundId: 'g-anchor', participantId: 'p2', text: 'I will send the final prices on Monday.' }]);
     await sendTheLeadsWeeklyLetters({ prisma: w.prisma, email: w.email, frontendUrl: 'https://app.test/' }, NOW);
-    expect(w.sent[0].subject).toBe('Two things people said they would do were done; people are still waiting on Femi for one thing');
-    expect(w.sent[0].lines.join(' ')).not.toMatch(/Not backed/);
+    expect(w.sent[0].subject).toBe('Your team’s week: 8 of 10 checked in, 1 thing still waiting');
+    expect(w.sent[0].lines.join(' ')).not.toMatch(/Not backed|Kennedy says/);
+    expect((await theWeekOf(w.prisma, { id: 'g-anchor', label: 'Help the team understand', initiatorId: 'u-wairimu' }, NOW)).waitingOn).toEqual([{ name: 'Femi', count: 1 }]);
   });
 });

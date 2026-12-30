@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BoardPage } from './BoardPage'
 import { boardApi } from '@/api/board'
 import { groundsApi } from '@/api/grounds'
+/* The board draws Today's share for its check-in (R7-4): what the server puts on Today for the board this spec serves. */
+vi.mock('@/lib/the-leads-share-of-today', async () => (await import('@/test/todays-share-of-a-board')).theLeadsShareForASpec)
 
 /**
  * THE SALES CHECK-IN IN EVERY SITUATION (B5-boards-every-situation/*-board.jpg, screen match 16 October). The same
@@ -43,9 +45,9 @@ function renderFor(scenario: string) {
 
 it('Get a project back on track: needs you, the deals, blockers and what keeps coming up', async () => {
   renderFor('DRIFT')
-  expect(await screen.findByText('What needs you in this check-in')).toBeTruthy()
-  expect(screen.getByText('Every deal, day by day')).toBeTruthy()
-  expect(screen.getByText('Blockers')).toBeTruthy()
+  expect(await screen.findByText('Do these first')).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Deals' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'What’s stuck' })).toBeTruthy()
   expect(screen.getByText('What keeps coming up')).toBeTruthy()
 })
 
@@ -53,9 +55,9 @@ it('Get a project back on track: needs you, the deals, blockers and what keeps c
    morning block said it above every board until 24 October); the switchboard still leaves the deals, blockers and patterns off here. */
 it('Start an advisor or board relationship: the first screen, none of the other three, and the rest of the board', async () => {
   renderFor('NEW_ADVISOR')
-  expect(await screen.findByRole('link', { name: 'See every other part of this board' })).toBeTruthy()
-  expect(screen.getByText('What needs you in this check-in')).toBeTruthy()
-  expect(screen.queryByText('Every deal, day by day')).toBeNull()
-  expect(screen.queryByText('Blockers')).toBeNull()
+  expect(await screen.findByRole('link', { name: 'Show the whole board' })).toBeTruthy()
+  expect(screen.getByText('Do these first')).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: 'Deals' })).toBeNull()
+  expect(screen.queryByRole('heading', { name: 'What’s stuck' })).toBeNull()
   expect(screen.queryByText('What keeps coming up')).toBeNull()
 })

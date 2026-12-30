@@ -1,14 +1,15 @@
 import { everyoneElseHasAnswered } from './the-last-one-we-are-waiting-for';
 import { Injectable, ForbiddenException, NotFoundException, Logger } from '@nestjs/common';
-import { onceAcrossCopies, theDay } from '../prisma/once-across-copies';
+import { inThisRunsOrganisation, runEachJobAtEachOrganisationsHour } from '../../common/at-each-organisations-own-hour';
 import { awayUntilOn, fallsInLeave, leaveOfThePeopleOn, theirApprovedLeave, whoOnACheckInIsAway } from '../suites/who-is-away';
-import { Cron, CronExpression } from '@nestjs/schedule';
+import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
 import { CheckInStatus } from '@prisma/client';
 import { A_GROUND_NO_MESSAGE_IS_ABOUT } from '../grounds/a-ground-that-has-ended';
 import { isAWorkingDay } from '../grounds/which-days-this-team-works';
 import { theNamesOfReadersCheckIns } from '../grounds/the-names-of-a-readers-check-ins';
+import { NOT_LEFT_TO_THEIR_CHOICE } from '../grounds/the-lead-checks-in-when-they-choose';
 import { worthNudging, whatToSendThem } from './who-is-worth-nudging';
 import { nameToCall } from '../engagement/a-name-to-call-them';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
@@ -18,6 +19,7 @@ import { nobodyElseIsIn, theLeadsFirstWords } from '../engagement/the-leads-own-
 import { theNudgeLineFor } from '../engagement/a-follow-up-from-their-own-record';
 import { theSameWordsAgain, rememberTheWords, writeDownTheSkip } from '../engagement/never-the-same-words-twice';
 import { WorkspaceNotifierService } from '../workspace/workspace-notifier.service';
+import { isNotLetInYet, withWhoIsNotLetInMarked } from '../grounds/who-an-admin-did-not-let-in';
 import {
   whatToDoToday,
   theOneEmailForTheLead,
@@ -63,7 +65,7 @@ export class RemindService {
 
     const ground = await this.prisma.ground.findUnique({
       where: { id: checkIn.groundId },
-      select: { id: true, label: true, startedFrom: true, scenario: true },
+      select: { id: true, label: true, startedFrom: true, scenario: true, organizationId: true },
     });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
 
@@ -115,9 +117,9 @@ export class RemindService {
         /* For the invitation path: the token is the same one their first mail carried. */
         inviteToken: true,
         invitedAt: true,
-        user: { select: { firstName: true, emailNotifications: true, isActive: true, deletedAt: true, awaitingOrgApproval: true } },
+        user: { select: { firstName: true, emailNotifications: true, isActive: true, deletedAt: true } },
         checkIns: {
-          where: { sessionNumber: checkIn.sessionNumber },
+          where: { sessionNumber: checkIn.sessionNumber, isSetup: false },
           select: { id: true, status: true, createdAt: true },
         },
       },
@@ -130,9 +132,12 @@ export class RemindService {
      */
     const requesterRow = await this.prisma.groundParticipant.findFirst({
       where: { groundId: ground.id, userId: requestingUserId },
-      select: { id: true, managingOnly: true, partyType: true, user: { select: { isActive: true, deletedAt: true, awaitingOrgApproval: true } }, checkIns: { where: { sessionNumber: checkIn.sessionNumber }, select: { status: true, createdAt: true } } },
+      select: { id: true, managingOnly: true, partyType: true, user: { select: { isActive: true, deletedAt: true } }, checkIns: { where: { sessionNumber: checkIn.sessionNumber, isSetup: false }, select: { status: true, createdAt: true } } },
     });
-    const theWholeRound = [...allParticipants, ...(requesterRow ? [requesterRow as any] : [])];
+    /* Who is not let in yet, marked by the one reader at the door (group C third review): never chased by a lead's press (decision 77),
+       and never counted as somebody the round still waits on. */
+    const theWholeRound = await withWhoIsNotLetInMarked(this.prisma, [...allParticipants, ...(requesterRow ? [requesterRow as any] : [])] as any[], ground.organizationId);
+    const notLetInHere = new Set(theWholeRound.filter(isNotLetInYet).map((p: any) => p.id));
 
     /*
      * NOT SIMPLY "NOT COMPLETED". See who-is-worth-nudging.ts — that test also said yes to
@@ -140,7 +145,7 @@ export class RemindService {
      * anybody with no check-in for this session, whose reminder link was then built out of an
      * empty string and pointed at nothing.
      */
-    const considered = allParticipants.map((p) => ({
+    const considered = allParticipants.filter((p) => !notLetInHere.has(p.id)).map((p) => ({
       ...p,
       session: p.checkIns[0] ? { id: p.checkIns[0].id, status: p.checkIns[0].status as any, createdAt: (p.checkIns[0] as any).createdAt ?? null } : null,
       managingOnly: p.managingOnly,
@@ -156,7 +161,7 @@ export class RemindService {
     }));
     /* Somebody on approved leave today is not chased (week 23). */
     const awayToday = await whoOnACheckInIsAway(this.prisma as any, ground.id);
-    const incomplete = worthNudging(considered).filter((p: any) => !awayToday.has(p.id));
+    const incomplete = worthNudging(considered, allParticipants as any[]).filter((p: any) => !awayToday.has(p.id));
 
     let count = 0;
     let reinvited = 0;
@@ -241,11 +246,17 @@ export class RemindService {
    * their check-in, includes "The other party has already submitted their
    * version. Your record is the only thing missing." in the nudge body.
    */
-  // timeZone pinned to UTC - previously implicit, same fix as grounds.cron.ts.
-  @Cron(CronExpression.EVERY_DAY_AT_8AM, { timeZone: 'UTC' })
+  /* At nine where each organisation is, not at eight UTC (Msingi round 7, R7-a): the one way a morning job runs, once a day for each
+     organisation across every copy of the API (common/at-each-organisations-own-hour.ts). */
+  @Cron('*/5 * * * *', { timeZone: 'UTC' })
+  async sendScheduledNudgesAtEachOrganisationsHour(now: Date = new Date()): Promise<void> {
+    await runEachJobAtEachOrganisationsHour(this.prisma, [{ name: 'send-scheduled-nudges', at: '09:00', run: () => this.sendScheduledNudgesHere() }], now)
+      .catch((err: any) => this.logger.warn(`The scheduled nudges could not be run: ${err?.message ?? err}`));
+  }
+
+  /** The sweep for every organisation at once, as the journeys call it. */
   async sendScheduledNudges(): Promise<void> {
-    /* Once for its time across every copy of the API (decision 74, item 7). */
-    await onceAcrossCopies(this.prisma, 'send-scheduled-nudges', theDay(), () => this.sendScheduledNudgesHere());
+    await this.sendScheduledNudgesHere();
   }
 
   private async sendScheduledNudgesHere(): Promise<void> {
@@ -259,7 +270,7 @@ export class RemindService {
       /* Never about a check-in that stalled, ended, is held or is waiting to be let in. */
       /* Decision 133: never a lead's own check-in, which is optional (CheckIn.optional): the lead gets
          no participant reminders, only the daily nudge. */
-      where: { status: CheckInStatus.NOT_STARTED, optional: false, ground: { status: { notIn: A_GROUND_NO_MESSAGE_IS_ABOUT } } },
+      where: { status: CheckInStatus.NOT_STARTED, optional: false, ...NOT_LEFT_TO_THEIR_CHOICE, ground: { status: { notIn: A_GROUND_NO_MESSAGE_IS_ABOUT }, ...inThisRunsOrganisation() } },
       select: {
         id: true,
         createdAt: true,
@@ -392,10 +403,11 @@ export class RemindService {
       }
 
       /* "Yours is the last one we are waiting for" only when it is true of this person (the-last-one-we-are-waiting-for.ts). */
-      const theRound = await this.prisma.groundParticipant.findMany({
+      /* Marked by the one reader at the door, so nobody not let in yet is waited on or counted (group C third review). */
+      const theRound = await withWhoIsNotLetInMarked(this.prisma, await this.prisma.groundParticipant.findMany({
         where: { groundId: checkIn.groundId },
-        select: { id: true, userId: true, managingOnly: true, partyType: true, user: { select: { isActive: true, deletedAt: true, awaitingOrgApproval: true } }, checkIns: { where: { sessionNumber: checkIn.sessionNumber }, select: { status: true, createdAt: true } } },
-      });
+        select: { id: true, userId: true, managingOnly: true, partyType: true, user: { select: { isActive: true, deletedAt: true } }, checkIns: { where: { sessionNumber: checkIn.sessionNumber, isSetup: false }, select: { status: true, createdAt: true } } },
+      }) as any[]);
       const otherPartyCompleted = everyoneElseHasAnswered(participant.id, theRound as any);
 
       /* SOMEBODY WHO HAS NOT OPENED THEIR INVITATION GETS ITS LINK AGAIN (Rhea, 25 November 2026: two people "Not joined yet" a week on). The check-in's own
@@ -411,8 +423,8 @@ export class RemindService {
         const once = `lead-first:${checkIn.groundId}`;
         if (await hasBeenToldOnce(this.prisma, once) || await isAlreadyHeld(this.prisma, 'sendLeadFirstCheckIn', participant.email)) continue;
         try {
-          const w = theLeadsFirstWords(participant.user?.firstName, checkIn.ground.label, (checkIn.ground as any).brief);
-          const went = await this.email.sendLeadFirstCheckIn(participant.email, w.subject, w.lines, w.linkLabel, `${frontendUrl}/grounds/${checkIn.groundId}`, participant.id);
+          const w = theLeadsFirstWords(checkIn.ground.label, (checkIn.ground as any).brief, `${frontendUrl}/grounds/${checkIn.groundId}`);
+          const went = await this.email.sendLeadFirstCheckIn(participant.email, w, participant.id);
           await nowToldOnce(this.prisma, once, went, { sender: 'sendLeadFirstCheckIn', to: participant.email });
           if (went !== 'suppressed') await this.prisma.groundParticipant.update({ where: { id: participant.id }, data: { lastNudgedAt: now } });
         } catch (err: any) {
@@ -514,7 +526,7 @@ export class RemindService {
       if (!composed) continue;
 
       try {
-        const went = await this.email.sendWhoHasNotStarted(one.to, composed.subject, composed.text);
+        const went = await this.email.sendWhoHasNotStarted(one.to, composed, parts[0]?.organizationId);
         /* The lead's one routine message of the day may already have gone (the what-is-new letter, say). Then she is told tomorrow, and nothing is marked told. */
         if ((went as unknown) === 'suppressed') continue;
         await this.prisma.checkIn.updateMany({

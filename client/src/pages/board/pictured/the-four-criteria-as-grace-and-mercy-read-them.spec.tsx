@@ -3,6 +3,9 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { TheOpenDeal, ReportedAgainstCriteria, WhatNeedsYou } from './ThePicturedSalesBoard'
+import { aSpecsToday, todaysShareOfABoard } from '@/test/todays-share-of-a-board'
+/* The board draws Today's share for its check-in (R7-4): what the server puts on Today for the board this spec serves. */
+vi.mock('@/lib/the-leads-share-of-today', async () => (await import('@/test/todays-share-of-a-board')).theLeadsShareForASpec)
 
 /**
  * THE FOUR CRITERIA, "REPORTED VS CRITERIA MET" AND THE PRICE-RANGE QUESTION, AS GRACE AND MERCY READ THEM ON THE PAGE
@@ -40,13 +43,13 @@ it('Mercy opens her own Tuskys Westgate and reads the range unticked, with Grace
   expect(screen.getByText('○ Budget the customer stated. The customer gave a price range, KES 120,000 to 150,000. Grace has not decided yet whether a price range counts as a budget.')).toBeTruthy()
 })
 
-it('Grace reads "Reported vs criteria met" as said and met, with the kit\'s two keys and no line saying the rules are not on record', () => {
+it('Grace reads "Reported vs criteria met" as how many are at each stage and how many of them are confirmed, with a line for each key and no line saying the rules are not on record', () => {
   const b = { reportedAgainstCriteria: { state: 'not-known', why: 'Each stage counts the deals people reported at it or later, and how many of them meet what that stage needs, from the record. Won is met with a signed order or a payment record.', stages: [
     { stage: 'Contacted', reported: 5, met: 5, withProof: 2, says: '' }, { stage: 'Qualified', reported: 3, met: 1, withProof: 2, says: '' }, { stage: 'Won', reported: 2, met: 1, withProof: 2, says: '' },
   ] } }
   wrap(<ReportedAgainstCriteria b={b} />)
   const text = document.body.textContent ?? ''
-  for (const s of ['Reported vs criteria met, stage by stage', '5 said, 5 met', '3 said, 1 met', '2 said, 1 met', 'Outlined: what people reported. Filled: what meets the criteria.']) expect(text).toContain(s)
+  for (const s of ['Reported vs criteria met, stage by stage', '5, all confirmed', '3, 1 confirmed', '2, 1 confirmed', 'The outline is what people told us. The solid part is what we could confirm.']) expect(text).toContain(s)
   /* Changed 16 November (group 10, boards pass 4 defects 5 and 6): the second key spoke of reps on every kind of board and said the same as the first. */
   expect(text).not.toContain('Dashed: what reps reported')
   expect(text).not.toContain('with proof')
@@ -61,12 +64,14 @@ it('Grace reads "Decide whether a price range counts as a budget" with who raise
     action: { label: 'Decide it', says: '', goesTo: null, choices: [{ label: 'Yes, it counts', route: route(true) }, { label: 'No', route: route(false) }] },
   }] }
   const renderActions = (a: any) => (a?.choices ?? []).map((c: any) => <button key={c.label}>{c.label}</button>)
+  aSpecsToday.share = todaysShareOfABoard(grace, 'g')
   const { unmount } = wrap(<WhatNeedsYou b={grace} renderActions={renderActions} groundId="g1" deals={null} sessionRows={[]} />)
   expect(screen.getByText('Decide whether a price range counts as a budget')).toBeTruthy()
   expect(screen.getByText('Mercy raised it. It decides whether 1 deal counts as qualified.')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Yes, it counts' })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'No' })).toBeTruthy()
   unmount()
+  aSpecsToday.share = todaysShareOfABoard({ decisions: [] }, 'g')
   wrap(<WhatNeedsYou b={{ decisions: [] }} renderActions={renderActions} groundId="g1" deals={null} sessionRows={[]} />)
   expect(document.body.textContent).not.toContain('price range')
 })

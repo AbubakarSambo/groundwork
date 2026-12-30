@@ -1,3 +1,5 @@
+import { theDayItCame } from '../documents/a-documents-name';
+import { NOT_IN_A_RUNNING_CHECK_IN } from '../grounds/the-session-for-a-day';
 import { withoutRepeats } from '../engagement/a-sentence-said-twice';
 /**
  * HOW A WHATSAPP MESSAGE FINDS ITS CHECK-IN, AND HOW A REPORT READS AS A TEXT.
@@ -9,9 +11,12 @@ import { withoutRepeats } from '../engagement/a-sentence-said-twice';
 
 import { askName } from '../assistant/ask-name';
 import { theFindingOnItsOwn } from '../engagement/the-first-insight';
+import { A_NUMBER } from '../../common/a-number-as-written';
 
 export interface AnOpenCheckIn {
   id: string;
+  /** The check-in this session is of, so a reading that names the check-in finds its open session. */
+  groundId?: string | null;
   status: string;
   sessionNumber: number;
   label: string;
@@ -21,11 +26,35 @@ export interface AnOpenCheckIn {
   simplerWords?: boolean;
   /** When it is due, for "the one closing soonest first" (decision 106 item 1). */
   dueAt?: Date | null;
+  /** This is the person's first session of this check-in, whatever round the check-in is on (run 6, R6-27). */
+  theirFirst?: boolean;
 }
 
-/** "September sprint, session 3." One line, so somebody on three grounds knows which this is. */
-export function sessionHeader(c: { label: string; sessionNumber: number }): string {
-  return `${c.label}, session ${c.sessionNumber}.`;
+/**
+ * WHICH SESSION THIS IS, AS THE PERSON READS IT (run 6, R6-27). Rehema was added to Amani's check-in on its second round, and her very first
+ * message on WhatsApp said "session 2". The round is the check-in's; to a person in it for the first time it is "your first session".
+ */
+export function whichSession(c: { sessionNumber: number; theirFirst?: boolean }): string {
+  return c.theirFirst ? 'your first session' : `session ${c.sessionNumber}`;
+}
+
+/** Their first session in this check-in: session 1, or the first one they are in, on a later round. What whichSession says, as a yes or no. */
+export function theirFirstSession(c: { sessionNumber: number; theirFirst?: boolean }): boolean {
+  return !!c.theirFirst || c.sessionNumber === 1;
+}
+
+/**
+ * WHICH CHECK-IN AND WHICH SESSION, IN ONE PLAIN SENTENCE, so somebody on three check-ins knows which this is. It read "Federal requests,
+ * session 1." at the top of Tunde's first message, a label rather than a sentence (the 21 December demo run, F1.8). Now "This is the first
+ * session of your check-in for "Federal requests"." and "This is session 3 of your check-in for "September sprint"."
+ */
+export function sessionHeader(c: { label: string; sessionNumber: number; theirFirst?: boolean }): string {
+  return `This is ${theSessionOf(c)}.`;
+}
+
+/** "the first session of your check-in for "Federal requests"", or "session 3 of your check-in for "September sprint"". */
+function theSessionOf(c: { label: string; sessionNumber: number; theirFirst?: boolean }): string {
+  return `${theirFirstSession(c) ? 'the first session' : `session ${c.sessionNumber}`} of your check-in for "${c.label}"`;
 }
 
 /**
@@ -36,14 +65,14 @@ export function whichOneRows(open: AnOpenCheckIn[]): { id: string; title: string
   return open.slice(0, 10).map((c) => ({
     id: c.id,
     title: c.label.slice(0, 24),
-    description: `Session ${c.sessionNumber}${c.status === 'IN_PROGRESS' ? ', started' : ''}`.slice(0, 72),
+    description: `${whichSession(c).replace(/^./, (x) => x.toUpperCase())}${c.status === 'IN_PROGRESS' ? ', started' : ''}`.slice(0, 72),
   }));
 }
 
 export function whichOneAsText(open: AnOpenCheckIn[]): string {
   return [
     'You have more than one check-in open. Which is this for? Reply with the number.',
-    ...open.slice(0, 10).map((c, i) => `${i + 1}. ${c.label}, session ${c.sessionNumber}${c.status === 'IN_PROGRESS' ? ' (started)' : ''}`),
+    ...open.slice(0, 10).map((c, i) => `${i + 1}. ${c.label}, ${whichSession(c)}${c.status === 'IN_PROGRESS' ? ' (started)' : ''}`),
   ].join('\n');
 }
 
@@ -58,12 +87,12 @@ export function pickedOne(said: string, open: AnOpenCheckIn[]): AnOpenCheckIn | 
 }
 
 /**
- * WHAT A FILE IS CALLED IN THE SENTENCE THAT SAYS IT ARRIVED. A document keeps the name its sender
- * gave it. A photo has none, so it was stored under a name made from WhatsApp's message number
- * ("image-wamid.HBgM...png") and the person was told that name. They are told "Your photo" instead.
+ * WHAT A FILE IS CALLED IN THE SENTENCE THAT SAYS IT ARRIVED: what kind of thing it is, "Your photo" or "Your document". A photo has no
+ * name, so it was stored under one made from WhatsApp's message number ("image-wamid.HBgM...png") and the person was told that name. A
+ * stored file name is never said (Halden round 3, group 8; R20, R93): the file's own reply that follows names it by what it is, who sent
+ * it and the day (a-documents-name).
  */
-export function whatTheFileIsCalled(arrived: { fileName: string; named?: boolean; what?: string }): string {
-  if (arrived.named) return `"${arrived.fileName}"`;
+export function whatTheFileIsCalled(arrived: { what?: string }): string {
   return `Your ${arrived.what ?? 'file'}`;
 }
 
@@ -93,7 +122,15 @@ export function whatArrived(message: any): { kind: 'text'; text: string } | { ki
       const m = message[t];
       const mime: string = m.mime_type ?? 'application/octet-stream';
       const ext = mime.split('/')[1]?.split(';')[0] ?? 'bin';
-      return { kind: 'media', mediaId: m.id, mimeType: mime, fileName: m.filename ?? `${t}-${message.id ?? Date.now()}.${ext}`, caption: (m.caption ?? '').trim(), named: !!m.filename, what: t === 'image' ? 'photo' : t === 'audio' ? 'recording' : t === 'video' ? 'video' : 'document' };
+      const what = t === 'image' ? 'photo' : t === 'audio' ? 'recording' : t === 'video' ? 'video' : 'document';
+      /*
+       * A FILE WITH NO NAME IS STORED UNDER ONE A PERSON CAN READ (Halden round 3, group 8; R20, R72, M20). It was stored as
+       * "image-wamid.in.f377295b3b194180.jpeg", made from WhatsApp's message number, and that name reached people. It is now "photo sent on
+       * 3 November.jpeg": what it is and the day. Its readable name, once read, is what it shows (documents/a-documents-name).
+       */
+      const sent = Number(message.timestamp);
+      const day = theDayItCame(Number.isFinite(sent) && sent > 0 ? new Date(sent * 1000) : new Date());
+      return { kind: 'media', mediaId: m.id, mimeType: mime, fileName: m.filename ?? `${what} sent on ${day}.${ext}`, caption: (m.caption ?? '').trim(), named: !!m.filename, what };
     }
   }
   return { kind: 'other' };
@@ -244,16 +281,75 @@ export const NOT_NOW_SAYING = 'All right. I will not write to you first again to
 
 /** The words that close a session. Matched before the status is looked at, so "finish" on a session not yet opened gets an honest answer. */
 /* "end" and "end session" too, as the opening line says on the phone (26 October). Never "stop", which is WhatsApp's own opt-out. */
-export const A_FINISH_WORD = /^\s*(finish|complete|done|close|end|end session|end check-?in|end it)\s*[.!]?\s*$/i;
+/* The one list, read on WhatsApp and in Ask alike (gap list, 12 December: "close" or "end session" after a check-in closed got "I cannot answer that one yet").
+   Only the command words: "I am done" or "finished" in a sentence is read by the model, which closes a check-in in its own words.
+   NOT "DONE" (Halden Abuja recording, issue 3, from 6c4941b59). "Done." is what somebody answers about a thing they were asked about ("The reply
+   on the packaging machinery was due today. Is there any news?"). As a command word it told Tunde there was nothing to finish, instead of
+   closing the item, so it is read by the model with the question it answers, like any answer. */
+export const A_FINISH_WORD = /^\s*(finish|complete|close|end|end session|end check-?in|end it|end the (?:check-?in|session)|stop the (?:check-?in|session))\s*[.!]*\s*$/i;
 
-/** Which organisation, when a number is on more than one roster. Same shape as the check-in list. */
-export function whichOrganisationAsText(orgs: { id: string; name: string }[]): string {
-  return ['This number is on more than one organisation\'s roster. Which is this for? Reply with the number.', ...orgs.map((o, i) => `${i + 1}. ${o.name}`)].join('\n');
+/** What tells one organisation from another for the person writing: when they joined it, how many people are in it, and what is open for them there. */
+export interface AnOrganisationTheyAreIn {
+  id: string;
+  name: string;
+  /** The day they joined it, already written for reading ("3 November 2026"). */
+  joinedOn?: string | null;
+  people?: number | null;
+  /** The check-ins open for them there right now, by name. */
+  open?: string[];
 }
 
-export function pickedOrganisation(text: string, orgs: { id: string; name: string }[]): { id: string; name: string } | null {
+const andJoined = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+const howMany = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+
+/**
+ * WHICH ORGANISATION, WHEN A NUMBER IS ON MORE THAN ONE (Hafsah, 10 December 2026). Ebele was asked "1. Halden 2. Halden" and could not
+ * answer it. Each is told apart by what she knows about it: when she joined, how many people are in it, and what is open for her there.
+ */
+/** One organisation, told apart from the others by when they joined it, how many people are in it, and what is open for them there. */
+export function anOrganisationSaid(o: AnOrganisationTheyAreIn): string {
+  const first = [o.name, o.joinedOn ? `which you joined on ${o.joinedOn}` : ''].filter(Boolean).join(', ');
+  const people = typeof o.people === 'number' ? `It has ${o.people} ${o.people === 1 ? 'person' : 'people'}` : '';
+  const open = o.open === undefined ? '' : o.open.length ? `your check-in for ${andJoined(o.open)} is open there` : 'nothing is open for you there right now';
+  const second = people && open ? `${people}, and ${open}.` : people ? `${people}.` : open ? `${open.charAt(0).toUpperCase()}${open.slice(1)}.` : '';
+  return `${first}.${second ? ` ${second}` : ''}`;
+}
+
+/** The question itself, so a reply to it by email is known by it (theOrganisationTheyChose). */
+export const WHICH_ORGANISATION = 'Which one is this message for?';
+
+export function whichOrganisationAsText(orgs: AnOrganisationTheyAreIn[]): string {
+  const n = orgs.length;
+  return [`You are in ${howMany[n] ?? n} organisations on Groundwork. ${WHICH_ORGANISATION} Reply with its name or its number.`, ...orgs.map((o, i) => `${i + 1}. ${anOrganisationSaid(o)}`)].join('\n');
+}
+
+export function pickedOrganisation<T extends { id: string; name: string }>(text: string, orgs: T[]): T | null {
   const n = /^\s*\d{1,2}\s*$/.test(text ?? '') ? Number(text.trim()) : NaN;
-  return Number.isInteger(n) && n >= 1 && n <= orgs.length ? orgs[n - 1] : null;
+  if (Number.isInteger(n) && n >= 1 && n <= orgs.length) return orgs[n - 1];
+  /* Or one of the names on the list, as they wrote it ("Tumaini.", channels week 1, run 3): the answer was read only as a number, so a name was asked again, the repeat was held back as a duplicate, and she heard nothing. */
+  const said = String(text ?? '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (said.length < 3 || said.split(' ').length > 6) return null;
+  const fits = orgs.filter((o) => {
+    const name = o.name.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return name.includes(said) || said.includes(name.split(' ')[0]);
+  });
+  return fits.length === 1 ? fits[0] : null;
+}
+
+/**
+ * THE MESSAGE NAMES ANOTHER OF THEIR ORGANISATIONS (channels week 1, run 4). Zawadi, on Kijani's and Tumaini's lists, chose Tumaini on Tuesday;
+ * on Thursday "Kijani spend this week is KES 212,400" went to Tumaini. An organisation is a name on a list they were shown, so this is a fixed
+ * rule (where a message goes): the message names exactly one of their other organisations by its first word, and not the one chosen.
+ * With nothing chosen (`chosenId` null), it is the one organisation the message names. Email reads it the same way (channels month, run 6,
+ * R6-26: Zawadi's mail about Tumaini went to Kijani).
+ */
+export function anotherOrganisationNamed<T extends { id: string; name: string }>(text: string, orgs: T[], chosenId: string | null): T | null {
+  const words = new Set(String(text ?? '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(Boolean));
+  const first = (o: { name: string }) => o.name.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').trim().split(/\s+/)[0] ?? '';
+  const chosen = orgs.find((o) => o.id === chosenId);
+  if (chosen && words.has(first(chosen))) return null;
+  const named = orgs.filter((o) => o.id !== chosenId && first(o).length >= 3 && words.has(first(o)));
+  return named.length === 1 ? named[0] : null;
 }
 
 /* ---------------- switching between a check-in and Ask Groundwork (survey items 2 and 12) ---------------- */
@@ -268,14 +364,18 @@ export const A_BACK_WORD = /^\s*(back|go\s+back|back\s+to\s+(my\s+)?check-?in)\s
 /**
  * SOMEBODY WHO IS IN ASK AND WRITES AS IF TO THEIR CHECK-IN (B-143). After she approved a request on WhatsApp, Wairimu's thread stayed in
  * Ask, her reminders said "you can answer here now", and "Hi", "I want to do my check-in" and "START" were each answered "I cannot answer
- * that one yet". Those words are a return to the check-in, as "back" is. A question ("when is my next check-in?") stays with Ask.
+ * that one yet". Those words are a return to the check-in, as "back" is. A question ("when is my next check-in?") stays with Ask. Read only
+ * through isAGreetingOrARequestToStart, below, so a long message is the model's to read (D-088).
  */
-export const A_WISH_TO_CARRY_ON_THE_CHECK_IN = /^\s*(?:(?:hi|hello|hey)[\s,!.]*|(?:start|begin|continue|resume)\s*[.!]?\s*|(?!(?:when|what|how|who|why|is|are|can|could|do|does|where)\b)[^?]*\b(?:(?:do|start|begin|continue|resume|finish|answer)\b[^?]*\bcheck-?in|check-?in\b[^?]*\b(?:now|please))[^?]*)$/i;
+const A_WISH_TO_CARRY_ON_THE_CHECK_IN = /^\s*(?:(?:hi|hello|hey)[\s,!.]*|(?:start|begin|continue|resume)\s*[.!]?\s*|(?!(?:when|what|how|who|why|is|are|can|could|do|does|where)\b)[^?]*\b(?:do|start|begin|continue|resume|finish|answer)\b[^?]*\bcheck-?in[^?]*)$/i;
 /**
  * WORDS THAT ONLY ASK TO BEGIN ARE NOT THE FIRST ANSWER (B-108). "Hi, I want to do my check-in" was handed to the check-in as what the person said,
  * and the reply quoted it back ("You mentioned last time that you wanted to do your check-in"), after the opener had already asked its question, so the
  * message carried two openers (B-101). A greeting alone, or a short message that only asks to start, opens the check-in and is not put in it. A long
- * message that happens to mention a check-in is an answer.
+ * message that happens to mention a check-in is an answer, or whatever the one reading says it is: Tomas's "That was meant for me only, not for the
+ * check-in. Please keep it as my own private note" was taken as a wish to go back to the check-in, by its "check-in. Please" (20-day run, D-088),
+ * and Wanjiru's "Nudge Tomas about the Friday finance check-in please" was told there was nothing to go back to (D-178). Only a wish to do,
+ * start, carry on or finish a check-in is one; "check-in" followed by "please" or "now" is no longer read as one.
  */
 export const isAGreetingOrARequestToStart = (text: string): boolean =>
   A_GREETING_ALONE.test(text) || ((text ?? '').trim().length <= 60 && A_WISH_TO_CARRY_ON_THE_CHECK_IN.test(text));
@@ -291,11 +391,10 @@ export const NOW_ASKING = (ask: string = askName(null), fromOutside = false) => 
   ? `You are now talking to ${ask}. Ask me about your own check-ins and what you have sent. Write "back" to return to your check-in.`
   : `You are now talking to ${ask}. Ask me anything about the company, your work or your check-ins. Write "back" to return to your check-in.`;
 export const ASKING_NEEDS_A_ROSTER_ENTRY = (ask: string = askName(null)) => `${ask.charAt(0).toUpperCase()}${ask.slice(1)} needs your number on your organisation's roster. Ask your admin to add it, then write "ask" again.`;
-export const ASK_READS_WORDS = (ask: string = askName(null)) => `${ask.charAt(0).toUpperCase()}${ask.slice(1)} reads words here. Write "back" first, and then send the file to put it on your check-in.`;
 export const ONLY_ONE_OPEN = (label: string, ask: string = askName(null)) => `You have one check-in open, "${label}". Carry on here, or write "ask" to talk to ${ask}.`;
-export const NONE_OPEN = (ask: string = askName(null)) => `You have no check-in open right now. Write "ask" to talk to ${ask}.`;
-export const BACK_IN = (c: { label: string; sessionNumber: number }) => `You are back in your check-in. ${sessionHeader(c)} Carry on where you left off.`;
-export const BACK_TO_NOTHING = (ask: string = askName(null)) => `You have no check-in open right now, so there is nothing to go back to. ${ask.charAt(0).toUpperCase()}${ask.slice(1)} is still here.`;
+export const NONE_OPEN = (ask: string = askName(null)) => `${NOT_IN_A_RUNNING_CHECK_IN}. Write "ask" to talk to ${ask}.`;
+export const BACK_IN = (c: { label: string; sessionNumber: number; theirFirst?: boolean }) => `You are back in ${theSessionOf(c)}. Carry on where you left off.`;
+export const BACK_TO_NOTHING = (ask: string = askName(null)) => `${NOT_IN_A_RUNNING_CHECK_IN}, so there is nothing to go back to. ${ask.charAt(0).toUpperCase()}${ask.slice(1)} is still here.`;
 
 /** The thread remembers Ask Groundwork as "ask:" and the check-in to go back to, when there was one. */
 export const ASKING = 'ask:';
@@ -330,7 +429,7 @@ const A_SUM = /\d/;
  * approved for fuel for the van this week." got no offer. A sum of money (a currency, or "k", "thousand",
  * "million") asked for in the person's own words. Telling ("I spent 12,000 on fuel") still is not one.
  */
-const MONEY = String.raw`(?:(?:KES|KSh|Ksh|NGN|N|₦|\$|USD|GHS|£|GBP|€|EUR|ZAR|R)\s?\d[\d,.]*\s*(?:k|m|thousand|million)?|\d[\d,.]*\s*(?:k|m|thousand|million)?\s*(?:shillings?|bob|naira|dollars?|pounds?|euros?|cedis?|rand|KES|KSh|NGN|USD|GHS)|\d[\d,.]*\s*(?:k|thousand|million)\b)`;
+const MONEY = String.raw`(?:(?:KES|KSh|Ksh|NGN|N|₦|\$|USD|GHS|£|GBP|€|EUR|ZAR|R)\s?${A_NUMBER}(?:\.\d+)?\s*(?:k|m|thousand|million)?|${A_NUMBER}(?:\.\d+)?\s*(?:k|m|thousand|million)?\s*(?:shillings?|bob|naira|dollars?|pounds?|euros?|cedis?|rand|KES|KSh|NGN|USD|GHS)|${A_NUMBER}(?:\.\d+)?\s*(?:k|thousand|million)\b)`;
 const SPENDING_ASKED = [
   new RegExp(String.raw`\bi\s+need\s+(?:about\s+|around\s+)?${MONEY}[^.?!]*\b(?:approved|for)\b`, 'i'),
   new RegExp(String.raw`\b(?:can|could|may)\s+(?:i|we)\s+(?:get|have)\s+(?:about\s+|around\s+)?${MONEY}\s+(?:for|to)\b`, 'i'),
@@ -359,12 +458,3 @@ export function looksLikeARequest(text: string): ARequest | null {
 export function shallITreatThisAs(kind: ARequest): string {
   return kind === 'leave' ? 'Shall I treat this as a leave request?' : kind === 'spending' ? 'Shall I treat this as a spending request?' : 'Shall I treat this as hours?';
 }
-export const YES_OR_NO = (kind: ARequest) => `Please reply yes or no. ${shallITreatThisAs(kind)}`;
-
-/*
- * WORDS HELD FOR A YES OR A NO, AFTER TEN MINUTES WITH NO ANSWER. They go into the check-in they were
- * held from, as a "no" puts them, and the person is told so, in their own words.
- */
-export const HELD_WORDS_PUT_IN = (words: string) => `You did not answer my question within ten minutes, so I have added what you wrote earlier to your check-in: "${words}"`;
-/** The check-in the words were held from has closed since, so they are given back to the person. */
-export const heldWordsNotPut = (words: string, ask: string = askName(null)) => `What you wrote earlier was not added to a check-in, because that check-in is no longer open. You wrote: "${words}". You can send it again in your next check-in, or write "ask" to send it to ${ask}.`;

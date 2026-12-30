@@ -80,20 +80,10 @@ describe('a glyph carries a name', () => {
     /* Moved from the dead ReportBody (ReportPage.tsx) to SessionReportPage.tsx, which is already
        the one session the download is for - see the comment at the top of ReportPage.tsx. */
     /* Batch 2, group 5: SessionReportPage.tsx is gone; your own report is drawn in My work (MyWorkPage.tsx). */
-    expect(read('pages/grounds/MyWorkPage.tsx')).toContain('aria-label={`Download your session ${row.sessionNumber} record`}')
-    expect(read('pages/grounds/GroundAdminPage.tsx')).toMatch(/aria-label=\{`Session \$\{ci\.sessionNumber\}:/)
-  })
-  it('the session chip has a space in the string, not in the CSS', () => {
-    /* U.6 review: the number is plannedNow (it follows how often it runs); the space rule is
-       unchanged. Was `{plannedNow}</span><span>{' '}{...}</span>` across two spans (group 3, piece
-       4d-1 moved this onto the shared `Button`, which renders plain text); a literal space between
-       two expressions on the same JSX line is still real text, not a CSS gap. */
-    /* Setup page review, 13 October: the chip's words are built by thePlanInTheHeader (it says the
-       rhythm instead of a count when there is no end); the space is still in the string. */
-    /* The header chip is gone from setup (Hafsah, 3 November evening); the words it was built from are still TheSetup's, and still
-       carry their space in the string. */
-    expect(read('pages/enter/EntryChatPage.tsx')).not.toContain('thePlanInTheHeader(')
-    expect(read('pages/enter/TheSetup.tsx')).toContain("return `${a.planned} ${a.planned === 1 ? 'check-in planned' : 'check-ins planned'}`")
+    /* Batch S (20 November 2026): one session is "check-in N" on these labels, and the session chips moved to People and setup
+       (PeopleAndSetupAsPictured.tsx). Still each named for its target. */
+    expect(read('pages/grounds/MyWorkPage.tsx')).toContain('aria-label={`Download your check-in ${row.sessionNumber} record`}')
+    expect(read('pages/grounds/PeopleAndSetupAsPictured.tsx')).toMatch(/aria-label=\{`Check-in \$\{ci\.sessionNumber\}:/)
   })
   it('TextAction lives in the kit and AuthPage does not keep its own', () => {
     expect(read('components/gw/kit.tsx')).toMatch(/export function TextAction\(/)

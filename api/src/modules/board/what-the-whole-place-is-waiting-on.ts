@@ -7,13 +7,15 @@
  * and the person they are all waiting on never appears as the reason.
  *
  * WHAT THIS DOES NOT DO is invent a second set of rules. `blockerHasSubstance` and
- * `dedupeDependencies` decide what counts, exactly as they do on the board - including the bar that
+ * the writer's one row per thing decide what counts, exactly as they do on the board - including the bar that
  * excludes a throwaway mention, and the rule that nobody can be blocked on themselves. This file
  * only widens the scope and adds the one thing a single ground cannot know: how long.
  */
-import { ReadDependency, blockerHasSubstance, dedupeDependencies } from './reads';
+import { ReadDependency, blockerHasSubstance } from './reads';
 import type { WhoIsWaiting } from './the-person-waiting-by-name';
 import { itWasTakenFurther } from '../reports/what-they-said-they-did-about-it';
+import { whenAWaitBegan } from '../grounds/when-a-wait-began';
+import { aWaitIsStillWaitedFor } from '../account/a-wait-is-open';
 
 /** A handoff with the two things a ground-scoped read cannot carry: whose it is, and where. */
 /** Who is waiting travels with the wait, so each reader can be told a name or not (the-person-waiting-by-name.ts). */
@@ -27,8 +29,12 @@ export type OrgDependency = ReadDependency & Partial<Omit<WhoIsWaiting, 'groundL
   onName?: string | null;
   /** What they said they did about it, in their own words (what-they-said-they-did-about-it.ts). */
   triedSaid?: string | null;
+  /** When those words were said, the day they are said with. */
+  triedSaidAt?: Date | string | null;
   /** Taken above the person it was with, or round them, as the assessment read their words. */
   takenFurther?: boolean | null;
+  /** The day the wait began, where somebody said one earlier than the day it was written down: what "since" and how long read (whenAWaitBegan). */
+  waitingSince?: Date | string | null;
 };
 
 export type WaitingOn = OrgDependency & { waitingDays: number };
@@ -48,15 +54,13 @@ export function daysWaiting(first: Date | number | undefined, now: Date): number
 }
 
 /**
- * ONE HANDOFF PER PERSON PER THING, ACROSS EVERY GROUND THEY ARE IN.
- *
- * Deduping by participant would miss the case worth catching: the same person waiting on the same
- * thing in two grounds is one wait, described twice, and counting it twice makes a single stuck
- * handoff look like a spreading problem. So the person key stands in for the participant id through
- * the existing dedupe, which then does the same normalising of the wording it always did.
+ * EVERY HANDOFF, READ BY PERSON ACROSS EVERY GROUND THEY ARE IN. Within a check-in each row is one thing, as its writer keeps it (U2), and
+ * the words of two rows are never matched to make them one. Across check-ins one thing can only be the same person waiting on the same
+ * person for the thing written the same way in each: one wait, written in two check-ins, dated from the oldest, and taken further where
+ * either says so. Counting it twice makes one stuck handoff look like a spreading problem.
  */
 export function whatThePlaceIsWaitingOn(deps: OrgDependency[], now: Date): WaitingOn[] {
-  const byPerson = dedupeDependencies(
+  const byPerson = (
     /*
      * BOTH SIDES MOVE TO PERSON KEYS, NOT JUST THE WAITING ONE.
      *
@@ -71,25 +75,22 @@ export function whatThePlaceIsWaitingOn(deps: OrgDependency[], now: Date): Waiti
       ...d,
       fromParticipantId: d.fromPersonKey,
       onParticipantId: d.onPersonKey,
-    })),
-    /*
-     * WHETHER IT WAS TAKEN FURTHER SURVIVES THE MERGE (3 October 2026). The oldest mention is the one
-     * kept, and the product's overnight stamp (`escalatedAt`) or the person's own "I took it to the head
-     * of finance" (`triedSaid`) can sit on a later one. Either is kept: the earliest stamp, and the words
-     * that say it was taken further over words that do not.
-     */
-    (kept, said) => {
-      const k = kept as OrgDependency;
-      const s = said as OrgDependency;
-      if (s.escalatedAt && (!k.escalatedAt || new Date(s.escalatedAt).getTime() < new Date(k.escalatedAt).getTime())) k.escalatedAt = s.escalatedAt;
-      if (itWasTakenFurther(s) && !itWasTakenFurther(k)) { k.takenFurther = true; if (s.triedSaid?.trim()) k.triedSaid = s.triedSaid; }
-      else if (s.triedSaid?.trim() && !k.triedSaid?.trim()) k.triedSaid = s.triedSaid;
-    },
+    }))
   ) as OrgDependency[];
 
-  return byPerson
+  const once = new Map<string, OrgDependency>();
+  for (const d of [...byPerson].sort((a, b) => (whenAWaitBegan(a)?.getTime() ?? 0) - (whenAWaitBegan(b)?.getTime() ?? 0))) {
+    const key = [d.fromPersonKey, d.onPersonKey ?? `:${(d.onLabel ?? '').trim().toLowerCase()}`, aWaitIsStillWaitedFor(d) ? 'open' : 'over', d.what.trim().toLowerCase().replace(/\s+/g, ' ')].join('|');
+    const kept = once.get(key);
+    if (!kept) { once.set(key, { ...d }); continue; }
+    if (d.escalatedAt && (!kept.escalatedAt || new Date(d.escalatedAt).getTime() < new Date(kept.escalatedAt).getTime())) kept.escalatedAt = d.escalatedAt;
+    if (itWasTakenFurther(d) && !itWasTakenFurther(kept)) { kept.takenFurther = true; if (d.triedSaid?.trim()) kept.triedSaid = d.triedSaid; }
+    else if (d.triedSaid?.trim() && !kept.triedSaid?.trim()) kept.triedSaid = d.triedSaid;
+  }
+
+  return [...once.values()]
     .filter(blockerHasSubstance)
-    .map((d) => ({ ...d, waitingDays: daysWaiting(d.createdAt, now) }))
+    .map((d) => ({ ...d, waitingDays: daysWaiting(whenAWaitBegan(d) ?? undefined, now) }))
     .sort((a, b) => b.waitingDays - a.waitingDays);
 }
 

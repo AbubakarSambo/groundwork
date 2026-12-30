@@ -1,3 +1,4 @@
+import { theDayTheyMeant } from '../grounds/when-a-handoff-is-due';
 import { aLineNamesTheCustomer, theCustomerIn } from './one-deal-per-customer';
 
 /**
@@ -12,24 +13,16 @@ export const STALLED_AFTER_WORKING_DAYS = 3;
 
 const NOT_ANSWERING = /\b(?:not|hasn'?t|has not|haven'?t|have not|isn'?t|is not|no longer|never)\s+(?:been\s+)?(?:answer(?:ed|ing)?|respond(?:ed|ing)?|repl(?:ied|ying)|pick(?:ed|ing)\s+up|got(?:ten)?\s+back|returned)\b|\bno\s+(?:reply|response|answer|word)\b|\bgone\s+(?:quiet|silent)\b|\bignor(?:ed|ing)\b|\bunanswered\b/i;
 const THEY_MOVED = /\b(?:answered|replied|responded|called\s+back|got\s+back|paid|signed|ordered|agreed|confirmed|placed\s+(?:an?\s+)?order|said\s+yes)\b/i;
-const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 const DAY = 86_400_000;
 const dayStart = (d: Date) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
 
-/** The day the silence began, as the line says it: "since Wednesday" is the Wednesday before it was said; else the day it was said. */
+/** The day the silence began, as the line says it: "since Wednesday" is the Wednesday before it was said, read by the one day reader; else the day it was said. */
 export function theDaySilenceBegan(text: string, saidOn: Date): Date {
   const t = (text ?? '').toLowerCase();
   const said = dayStart(saidOn);
-  if (/\bsince\s+yesterday\b/.test(t)) return new Date(said - DAY);
   if (/\bsince\s+last\s+week\b/.test(t)) return new Date(said - 7 * DAY);
-  const m = /\bsince\s+(?:last\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/.exec(t);
-  if (m) {
-    const want = WEEKDAYS.indexOf(m[1]);
-    let back = (new Date(said).getUTCDay() - want + 7) % 7;
-    if (back === 0) back = 7;
-    return new Date(said - back * DAY);
-  }
-  return new Date(said);
+  const since = /\bsince\b[^.,;!?]*/.exec(t);
+  return (since && theDayTheyMeant(since[0], new Date(said), 'back')) || new Date(said);
 }
 
 /** Monday-to-Friday days after `from`, up to and including `now`'s day. */

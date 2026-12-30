@@ -1,3 +1,4 @@
+import type { DocumentAssessment } from './documents'
 import { apiClient } from './client'
 import type { TheIdeaOfferInTheCheckIn, TheRequestOfferInTheCheckIn, TheRequestToOpen } from './anchorShapes'
 import type { ConnectWhatsApp } from '@/types'
@@ -45,10 +46,10 @@ export interface TheEndCard {
  * the reply that offers it, to the person alone, in their own check-in. Shape only - not served
  * yet, so this is `undefined` on every reply until the engine's own idea record (piece 19) exists.
  */
-export interface SendMessageResponse { reply: string; sessionComplete?: boolean; suggestedAnswers?: string[]; endCard?: TheEndCard | null; ideaOffer?: TheIdeaOfferInTheCheckIn | null; requestOffer?: TheRequestOfferInTheCheckIn | null; openTheRequest?: TheRequestToOpen | null }
+export interface SendMessageResponse { reply: string; sessionComplete?: boolean; /** Their next check-in this week, when this one has closed, so one sitting covers them all. */ next?: { checkInId: string; groundId: string; label: string } | null; suggestedAnswers?: string[]; endCard?: TheEndCard | null; ideaOffer?: TheIdeaOfferInTheCheckIn | null; requestOffer?: TheRequestOfferInTheCheckIn | null; openTheRequest?: TheRequestToOpen | null }
 export interface TranscriptTurn { id: string; role: 'AI' | 'PERSON'; content: string; suggestedAnswers?: string[]; ideaOffer?: TheIdeaOfferInTheCheckIn | null; requestOffer?: TheRequestOfferInTheCheckIn | null; openTheRequest?: TheRequestToOpen | null }
 export interface PriorRecordEntrySession { sessionNumber: number; entries: { type: string; text: string }[] }
-export interface TranscriptResponse { checkIn: { status: string; sessionNumber: number; groundId?: string }; turns: TranscriptTurn[]; priorTurns?: TranscriptTurn[]; priorSessionNumber?: number | null; priorRecordEntries?: PriorRecordEntrySession[]; /** What the check-in is about. On every load, not only the one that opens it. */ brief?: CheckInBrief | null; /** The end card's parts, once the conversation has closed. See TheEndCard. */ endCard?: TheEndCard | null; /** "Connect WhatsApp" for the person reading their own check-in, or null (decision 106). Owner-only read. */ connectWhatsApp?: ConnectWhatsApp | null }
+export interface TranscriptResponse { checkIn: { status: string; sessionNumber: number; groundId?: string }; turns: TranscriptTurn[]; priorTurns?: TranscriptTurn[]; priorSessionNumber?: number | null; priorRecordEntries?: PriorRecordEntrySession[]; /** What the check-in is about. On every load, not only the one that opens it. */ brief?: CheckInBrief | null; /** The end card's parts, once the conversation has closed. See TheEndCard. */ endCard?: TheEndCard | null; /** "Connect WhatsApp" for the person reading their own check-in, or null (decision 106). Owner-only read. */ connectWhatsApp?: ConnectWhatsApp | null; /** The card on each of their own files sent in this session, from its reading on record, after the turn it follows. */ documentCards?: { docId: string; docName: string; assessment: DocumentAssessment; afterTurnId: string | null }[]; /** A card on one of their files is still being written: the page reads the conversation again until it is there. */ cardsStillComing?: boolean }
 
 const API_BASE = import.meta.env.VITE_API_URL ? `${import.meta.env.VITE_API_URL}/api/v1` : '/api/v1'
 
@@ -117,7 +118,9 @@ export const conversationApi = {
    * did not go through" toast on top of that was a second, contradicting message for one failure.
    */
   open: (checkInId: string) =>
-    apiClient.post<OpenCheckInResponse>(`/check-ins/${checkInId}/open`, undefined, { skipForbiddenToast: true, skipNotFoundToast: true, skipServerErrorToast: true } as any).then(r => r.data),
+    /* Three minutes at most: an opening lost to a dropped connection left "Groundwork is writing…" up for hours (D-359W); it now fails into
+     the page's banner with "Try again". Opening is safe to ask for again. */
+    apiClient.post<OpenCheckInResponse>(`/check-ins/${checkInId}/open`, undefined, { timeout: 180_000, skipForbiddenToast: true, skipNotFoundToast: true, skipServerErrorToast: true } as any).then(r => r.data),
 
   /** The opening's first line, from the record, shown straight away while the check-in opens (null where the opener is not from the record). */
   openingLine: (checkInId: string) =>
@@ -138,10 +141,17 @@ export const conversationApi = {
       toasts the global handler would otherwise raise on top of the shared GroundGone screen. */
   transcript: (checkInId: string) =>
     apiClient.get<TranscriptResponse>(`/check-ins/${checkInId}/transcript`, { skipForbiddenToast: true, skipNotFoundToast: true } as any).then(r => r.data),
-  /** The end card, waited for on the server for as long as it is being built (up to about a minute). Null when no card stands. */
-  endCard: (checkInId: string) =>
+  /** The end card, waited for for as long as the server says it is still being written. Null when no card stands. */
+  endCard: async (checkInId: string, stillWanted: () => boolean = () => true): Promise<TheEndCard | null> => {
     /* Longer than the server can take to answer (two waits of 50 seconds, FINISHING_WAITS_FOR_THE_CARD_MS): at 70 seconds the screen said "I could not load what I wrote down" while the card was still coming (journey 2, 23 November 2026). */
-    apiClient.get<{ endCard: TheEndCard | null }>(`/check-ins/${checkInId}/end-card`, { timeout: 110_000 }).then(r => r.data?.endCard ?? null),
+    /* The page that asked can go away, so it stops asking then (D-333W). A card the server left out comes back as null, not beingWritten. */
+    while (stillWanted()) {
+      const r = await apiClient.get<{ endCard: TheEndCard | null; beingWritten?: boolean }>(`/check-ins/${checkInId}/end-card`, { timeout: 110_000 })
+      /* Still being written when the server's wait ran out (D-306A, Halima): ask again rather than say it could not be loaded. */
+      if (!r.data?.beingWritten) return r.data?.endCard ?? null
+    }
+    return null
+  },
 
   artifact: (checkInId: string) =>
     apiClient.get(`/check-ins/${checkInId}/artifact`, { skipNotFoundToast: true }).then(r => r.data),
@@ -158,9 +168,6 @@ export const conversationApi = {
   sessionReport: (checkInId: string) =>
     apiClient.get(`/check-ins/${checkInId}/session-report`, { skipNotFoundToast: true, skipForbiddenToast: true } as any)
       .then(r => r.data as { report: import('./entry').EntryReport | null; finishedAt: string | null; sessionNumber: number | null; groundId: string | null; isInitiator: boolean; state?: 'ready' | 'open' | 'being-read' | 'not-kept'; says?: string; onTime?: string }),
-
-  documentReceived: (checkInId: string) =>
-    apiClient.post<{ reply: string }>(`/check-ins/${checkInId}/document-received`).then(r => r.data),
 
   remind: (checkInId: string) =>
     apiClient.post(`/check-ins/${checkInId}/remind`).then(r => r.data),

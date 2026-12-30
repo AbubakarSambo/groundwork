@@ -10,6 +10,8 @@
  * Pure: the sentences and the order. The service reads and writes.
  */
 
+import { withoutTheOpeningLine } from '../conversation/the-opening-line';
+
 const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 
 /** A check-in's name as it is said in a sentence. */
@@ -30,5 +32,10 @@ export function closingSoonestFirst<T extends { dueAt?: Date | string | null }>(
 
 /** Said after one finishes, when another is still open. */
 export function theNextOne(next: { label: string }): string {
-  return `You also have ${named(next.label)} open. Reply START when you are ready to begin it.`;
+  return `You also have ${named(next.label)} open. Reply here whenever you are ready, and what you write is your first answer.`;
+}
+
+/** Said after one finishes, when the same conversation goes on to the next: which check-in it is, and the question it asks. */
+export function theNextQuestion(label: string, question: string): string {
+  return `Next is your check-in ${named(label)}.\n\n${withoutTheOpeningLine(question)}`;
 }

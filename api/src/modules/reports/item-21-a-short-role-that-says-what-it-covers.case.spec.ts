@@ -33,7 +33,7 @@ describe('a short role that says what it covers', () => {
     expect(says[1]).toBe(`Samuel Otieno is a senior engineer, doing the build. ${SINCE}`);
   });
   it('a title alone still says so', () => {
-    expect(gaps[2].say).toBe(`Participant C is down as "Government Liaison Consultant", and nothing on record says what that role covers. ${SINCE}`);
+    expect(gaps[2].say).toBe(`Participant C is down as "Government Liaison Consultant", and the check-in was set up without saying what that role covers. ${SINCE}`);
   });
   it('Rita, who checks in, is given none of it, as before', () => {
     const theirs = overTimeForThisReader(overTime as any, { isLead: false, participantId: 'p-rita' });

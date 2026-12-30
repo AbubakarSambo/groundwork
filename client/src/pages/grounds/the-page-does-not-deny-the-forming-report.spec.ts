@@ -68,14 +68,14 @@ describe('the things that were said too often, or too loudly', () => {
      * "What would make it stronger (5)". It was rewritten twice, and then removed: "this has to
      * go". A panel that has to keep being justified is a panel nobody asked for.
      *
-     * What it listed is still asked for, by the conversation that can now take it. The one thing
-     * it exported that had to survive is the promise to a participant that the lead may hold
-     * context they cannot read - that is `the-lead-holds-more.ts`, guarded on its own.
+     * What it listed is still asked for, by the conversation that can now take it. The line it
+     * exported, that the lead may hold context a participant cannot read, is gone too (6 December:
+     * the 2 November standards, no privacy notes on a screen, supersede G26).
      */
     const PAGE = read('..', '..', 'components', 'gw', 'ContextPage.tsx')
     expect(PAGE).not.toContain('<ContextStrength')
     expect(PAGE).not.toContain('It will be able to')
-    expect(PAGE).toContain('LEAD_HOLDS_MORE')
+    expect(PAGE).not.toContain('LEAD_HOLDS_MORE')
   })
 
   it('and a roster does not call three different people "a teammate"', () => {

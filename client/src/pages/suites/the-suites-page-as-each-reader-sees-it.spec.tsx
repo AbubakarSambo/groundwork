@@ -16,13 +16,8 @@ import type { SuitesForAnAdmin, SuitesForALead, SuitesForADutyHolder, AdminSuite
    switched on): the fault 2 tests below set it explicitly, and every other test here never reads
    "Your own leave and spending requests" at all, so its absence by default changes nothing they
    check. */
-/* B-140: SuitesPage now asks GET /suites/reviews/board for the reviews suite's own card
-   (reviewsLineFor), the same call ReviewsBoardPage already reads `every` from - mocked here so
-   every existing test keeps its default (no override) unless a test sets it. */
-const reviewsBoard: any = vi.fn(() => Promise.resolve({ every: null as string | null, next: [] as any[] }))
 vi.mock('@/api/suites', () => ({
   suitesApi: { get: vi.fn(), switch: vi.fn(), mine: vi.fn(async () => ({ leave: true, spend: true, time: true, reviews: true, any: true, says: '', maySeeSuites: true, mayOpenTheLeaveBoard: true })) }, /* Changed 22 November 2026: whether the page opens is served on /suites/mine. */
-  reviewsApi: { board: () => reviewsBoard() },
   /* The spending card says the whole route in the server's words (Hafsah's plan of 2 November, step 0). */
   spendRulesApi: { get: vi.fn(async () => ({ rules: {}, people: [], said: [
     'Up to KES 10,000, the person’s manager approves, or else an admin.',
@@ -60,20 +55,24 @@ const GRACES: SuitesForAnAdmin = {
   groups: [
     { name: 'People', suites: [
       suite('onboard', 'Onboarding', 'A new person’s to-dos, and what each helper must do to set them up.'),
-      suite('leave', 'Leave requests', 'People ask for time off in a check-in or chat. Groundwork checks their days left and who else is off.', { questions: LEAVE_QS }),
+      suite('leave', 'Leave requests', 'People ask for time off in a check-in or chat, and Ask Baridi Appliances checks their days left and who else is off.', { questions: LEAVE_QS }),
       suite('time', 'Time sheets', 'People say how many hours they spent, and on which client or project. Used for billing only.'),
-      suite('reviews', 'Performance reviews', 'A review every 6 months, built from what each person did and proved, with their own view beside it.'),
+      suite('reviews', 'Performance reviews', 'A review is built from what each person did and proved, with their own view beside it.'),
       suite('leaving', 'When someone leaves', 'Handover, returning equipment, removing access and final pay, each with an owner.'),
       suite('roles', 'Role map', 'Every role, what it owns, and who holds it. Shows jobs nobody owns.'),
     ] },
     { name: 'Money', suites: [
-      suite('spend', 'Spending and budgets', 'People ask to spend in chat. Groundwork checks the budget and sends it to the right person. Shows each team’s budget against what was spent.'),
+      suite('spend', 'Spending and budgets', 'People ask to spend in chat, and Ask Baridi Appliances checks the budget and sends it to the right person. Shows each team’s budget against what was spent.'),
     ] },
     { name: 'Work', suites: [
       suite('todos', 'To-dos', 'Everything people said they will do, from every check-in and chat, in one list for each person.'),
-      suite('customers', 'Customers and deals', 'One list of customers and deals for the whole company, kept up to date by the sales check-ins.'),
+      suite('customers', 'Customers and deals', 'One list of customers and deals for the whole organisation, from the customer records your organisation brings in.'),
       suite('equipment', 'Equipment', 'See who has each laptop, phone and other piece of equipment, and what needs fixing.', {
         questions: [{ id: 'keeper', kind: 'person', ask: 'Who looks after equipment and repairs?' }],
+      }),
+      /* The 19 December demo run, issue 12: the office's supplies are a suite of their own, beside Equipment. */
+      suite('stock', 'Stock list', 'Count the office’s supplies, such as paper, toner, soap and mops, and where each is kept. People tell Ask Baridi Appliances what comes in and goes out.', {
+        questions: [{ id: 'keeper', kind: 'person', ask: 'Who keeps the stock list?' }],
       }),
     ] },
   ],
@@ -115,7 +114,7 @@ beforeEach(() => { vi.clearAllMocks() })
 describe('Grace, an admin, reads the Suites page', () => {
   it('reads the heading and the prototype’s sentence', async () => {
     open(GRACE, GRACES)
-    expect(await screen.findByText('Ready-made tools for other kinds of team work. Switch on only what you need. Each one adds a single board, and people use it by talking to Groundwork, not by filling in forms. Only admins see this page.')).toBeInTheDocument()
+    expect(await screen.findByText('Ready-made tools for other kinds of team work. Switch on only what you need. Each one adds a single board, and people use it by talking to Ask Baridi Appliances, not by filling in forms. Only admins see this page.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Suites' })).toBeInTheDocument()
     expect(screen.getByText('Baridi Appliances')).toBeInTheDocument()
   })
@@ -126,14 +125,15 @@ describe('Grace, an admin, reads the Suites page', () => {
     for (const [group, names] of [
       ['People', ['Onboarding', 'Leave requests', 'Time sheets', 'Performance reviews', 'When someone leaves', 'Role map']],
       ['Money', ['Spending and budgets']],
-      ['Work', ['To-dos', 'Customers and deals', 'Equipment']],
+      ['Work', ['To-dos', 'Customers and deals', 'Equipment', 'Stock list']],
     ] as const) {
       const region = screen.getByRole('region', { name: group })
       expect(within(region).getAllByRole('heading', { level: 3 }).map(h => h.textContent)).toEqual(names)
     }
-    expect(card('Leave requests').textContent).toBe('Leave requestsPeople ask for time off in a check-in or chat. Groundwork checks their days left and who else is off.Off')
+    /* Changed in recording 18 (F5.F1.1): an off suite whose questions nobody has answered says why it is off and what turns it on. */
+    expect(card('Leave requests').textContent).toBe('Leave requestsPeople ask for time off in a check-in or chat, and Ask Baridi Appliances checks their days left and who else is off.It is off because its questions have not been answered yet. Switch it on, answer them, and it starts.Off')
     expect(within(card('Leave requests')).getByRole('switch', { name: 'Leave requests' })).toHaveAttribute('aria-checked', 'false')
-    expect(screen.getAllByRole('switch')).toHaveLength(10)
+    expect(screen.getAllByRole('switch')).toHaveLength(11)
   })
 
   it('offers each suite that is on a door to its own board, now that all ten are built', async () => {
@@ -141,29 +141,38 @@ describe('Grace, an admin, reads the Suites page', () => {
     const allOn: SuitesForAnAdmin = { ...GRACES, groups: GRACES.groups.map(g => ({ ...g, suites: g.suites.map(s => ({ ...s, on: true })) })) }
     open(GRACE, allOn)
     await screen.findByRole('heading', { level: 2, name: 'People' })
-    expect(screen.getAllByRole('link', { name: 'Open its board' }).map(a => a.getAttribute('href'))).toEqual([
+    expect(screen.getAllByRole('link', { name: 'Open' }).map(a => a.getAttribute('href'))).toEqual([
       '/suite/onboard', '/suite/leave', '/suite/time', '/suite/reviews', '/suite/leaving', '/suite/roles',
-      '/suite/spend', '/suite/todos', '/suite/customers', '/suite/equipment',
+      '/suite/spend', '/suite/todos', '/suite/customers', '/suite/equipment', '/suite/stock',
     ])
   })
 
   it('"Open its board" is on the onboarding suite once it is on, and goes to its board', async () => {
     open(GRACE, withOn('onboard'))
     await screen.findByRole('heading', { level: 2, name: 'People' })
-    expect(within(card('Onboarding')).getByRole('link', { name: 'Open its board' })).toHaveAttribute('href', '/suite/onboard')
-    expect(screen.getAllByRole('link', { name: 'Open its board' })).toHaveLength(1)
+    expect(within(card('Onboarding')).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/suite/onboard')
+    expect(screen.getAllByRole('link', { name: 'Open' })).toHaveLength(1)
   })
 
   it('"Open its board" is on leave requests too, once it is on', async () => {
     open(GRACE, withOn('leave', { days: 21, approver: 'Their manager' }))
     await screen.findByRole('heading', { level: 2, name: 'People' })
-    expect(within(card('Leave requests')).getByRole('link', { name: 'Open its board' })).toHaveAttribute('href', '/suite/leave')
+    expect(within(card('Leave requests')).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/suite/leave')
+  })
+
+  it('an off suite says why it is off only while its questions are unanswered, never once it was set up and switched off', async () => {
+    const offWithAnswers: SuitesForAnAdmin = { ...GRACES, groups: GRACES.groups.map(g => ({ ...g, suites: g.suites.map(s => (s.key === 'leave' ? { ...s, answers: { days: 21, approver: 'Their manager' } } : s)) })) }
+    open(GRACE, offWithAnswers)
+    await screen.findByRole('heading', { level: 2, name: 'People' })
+    expect(card('Leave requests').textContent).not.toContain('It is off because')
+    expect(card('Equipment').textContent).toContain('It is off because its question has not been answered yet. Switch it on, answer it, and it starts.')
+    expect(card('To-dos').textContent).not.toContain('It is off because')
   })
 
   it('and not while it is off', async () => {
     open(GRACE, GRACES)
     await screen.findByRole('heading', { level: 2, name: 'People' })
-    expect(screen.queryByRole('link', { name: 'Open its board' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Open' })).toBeNull()
   })
 
   /*
@@ -176,26 +185,26 @@ describe('Grace, an admin, reads the Suites page', () => {
     open(GRACE, withOn('leave', { days: 21, approver: 'Their manager' }))
     await screen.findByRole('heading', { level: 2, name: 'People' })
     const c = card('Leave requests')
-    expect(within(c).getByRole('button', { name: 'See or change its settings' })).toBeInTheDocument()
+    expect(within(c).getByRole('button', { name: 'Settings' })).toBeInTheDocument()
   })
 
   it('a suite that is on, with no questions, offers no such door - there is nothing to see', async () => {
     open(GRACE, withOn('todos'))
     await screen.findByRole('heading', { level: 2, name: 'People' })
-    expect(within(card('To-dos')).queryByRole('button', { name: 'See or change its settings' })).toBeNull()
+    expect(within(card('To-dos')).queryByRole('button', { name: 'Settings' })).toBeNull()
   })
 
   it('a suite that is off offers no such door either', async () => {
     open(GRACE, GRACES)
     await screen.findByRole('heading', { level: 2, name: 'People' })
-    expect(within(card('Leave requests')).queryByRole('button', { name: 'See or change its settings' })).toBeNull()
+    expect(within(card('Leave requests')).queryByRole('button', { name: 'Settings' })).toBeNull()
   })
 
   it('opens the same form, filled in with what is on record, and saves it with the switch left on', async () => {
     open(GRACE, withOn('leave', { days: 21, approver: 'Their manager' }))
     await screen.findByRole('heading', { level: 2, name: 'People' })
     const c = card('Leave requests')
-    fireEvent.click(within(c).getByRole('button', { name: 'See or change its settings' }))
+    fireEvent.click(within(c).getByRole('button', { name: 'Settings' }))
     expect(within(c).getByText('Change your answers below, then save them.')).toBeInTheDocument()
     expect(within(c).getByLabelText('How many days of leave does each person have in a year?')).toHaveValue(21)
     expect(within(c).getByLabelText('Who approves a request for time off?')).toHaveValue('Their manager')
@@ -225,7 +234,7 @@ describe('Grace, an admin, reads the Suites page', () => {
     open(GRACE, withOn('leave', { daysAYear: 21, approver: 'u-g', workflow: 'manager' } as any))
     await screen.findByRole('heading', { level: 2, name: 'People' })
     const c = card('Leave requests')
-    fireEvent.click(within(c).getByRole('button', { name: 'See or change its settings' }))
+    fireEvent.click(within(c).getByRole('button', { name: 'Settings' }))
     expect(within(c).getByText('Some of these were set up before this page existed, so they show blank below. Choose them now, and saving sets them from what you choose.')).toBeInTheDocument()
     expect(within(c).getByLabelText('How many days of leave does each person have in a year?')).toHaveValue(21)
     expect(within(c).getByLabelText('Who approves a request for time off?')).toHaveValue('')
@@ -237,7 +246,7 @@ describe('Grace, an admin, reads the Suites page', () => {
     open(GRACE, withOn('leave', { daysAYear: 21, approver: 'u-g', workflow: 'manager' } as any))
     await screen.findByRole('heading', { level: 2, name: 'People' })
     const c = card('Leave requests')
-    fireEvent.click(within(c).getByRole('button', { name: 'See or change its settings' }))
+    fireEvent.click(within(c).getByRole('button', { name: 'Settings' }))
     fireEvent.change(within(c).getByLabelText('Who approves a request for time off?'), { target: { value: 'An admin' } })
     ;(suitesApi.switch as any).mockResolvedValue(withOn('leave', { days: 21, approver: 'An admin' }))
     fireEvent.click(within(c).getByRole('button', { name: 'Save' }))
@@ -248,7 +257,7 @@ describe('Grace, an admin, reads the Suites page', () => {
     open(GRACE, withOn('leave', { days: 21, approver: 'Their manager' }))
     await screen.findByRole('heading', { level: 2, name: 'People' })
     const c = card('Leave requests')
-    fireEvent.click(within(c).getByRole('button', { name: 'See or change its settings' }))
+    fireEvent.click(within(c).getByRole('button', { name: 'Settings' }))
     fireEvent.change(within(c).getByLabelText('How many days of leave does each person have in a year?'), { target: { value: '25' } })
     fireEvent.click(within(c).getByRole('button', { name: 'Cancel' }))
     expect(within(c).queryByText('Change your answers below, then save them.')).toBeNull()
@@ -354,26 +363,13 @@ describe('Grace, an admin, reads the Suites page', () => {
   })
 })
 
-/**
- * B-140: Kijani Foods has switched performance reviews on but never set how often, and the
- * switchboard still said "A review every 6 months..." as if it had - the same made-up cadence
- * B-119 already fixed on the reviews board itself. This asks the one extra call the reviews board
- * already makes (`GET /suites/reviews/board`) and swaps the sentence the same way.
- */
+/** B-140: the reviews card never states how often, since the server's one line says no number nobody set. How often is on the reviews board. */
 describe('B-140: the reviews card never states a cadence nobody has set', () => {
-  it('drops the made-up "every 6 months" once the reviews suite is on and nothing was set', async () => {
-    reviewsBoard.mockResolvedValue({ every: null, next: [] })
-    open(GRACE, withOn('reviews'))
+  it.each([['off', GRACES], ['on', withOn('reviews')]])('reads the same true sentence while the suite is %s', async (_how, served) => {
+    open(GRACE, served)
     const reviews = await screen.findByRole('region', { name: 'Performance reviews' })
-    await waitFor(() => expect(within(reviews).queryByText(/A review every 6 months/)).toBeNull())
     expect(within(reviews).getByText('A review is built from what each person did and proved, with their own view beside it.')).toBeTruthy()
-  })
-
-  it('keeps the organisation’s own cadence once one has been set', async () => {
-    reviewsBoard.mockResolvedValue({ every: 'Every 6 months', next: [] })
-    open(GRACE, withOn('reviews'))
-    const reviews = await screen.findByRole('region', { name: 'Performance reviews' })
-    expect(await within(reviews).findByText('A review every 6 months, built from what each person did and proved, with their own view beside it.')).toBeTruthy()
+    expect(reviews.textContent).not.toMatch(/every \d+ months/i)
   })
 })
 
@@ -382,19 +378,19 @@ describe('Wairimu, a lead, reads the Suites page', () => {
     open(WAIRIMU, WAIRIMUS)
     expect(await screen.findByText('The team tools your organisation has switched on. An admin switches them on or off.')).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent)).toEqual(['Time sheets', 'To-dos'])
-    expect(card('Time sheets').textContent).toBe('Time sheetsPeople say how many hours they spent, and on which client or project. Used for billing only.Open its board')
+    expect(card('Time sheets').textContent).toBe('Time sheetsPeople say how many hours they spent, and on which client or project. Used for billing only.Open')
     expect(screen.queryAllByRole('switch')).toHaveLength(0)
     expect(text()).not.toMatch(/Only admins see this page|Already part of Groundwork|\bOff\b/)
     /* U.17, time sheets and to-dos: both boards now exist, so both cards have the door. */
-    expect(within(card('Time sheets')).getByRole('link', { name: 'Open its board' })).toHaveAttribute('href', '/suite/time')
-    expect(within(card('To-dos')).getByRole('link', { name: 'Open its board' })).toHaveAttribute('href', '/suite/todos')
+    expect(within(card('Time sheets')).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/suite/time')
+    expect(within(card('To-dos')).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/suite/todos')
   })
 
   it('reads "Open its board" on onboarding, whose board is built', async () => {
     open(WAIRIMU, { reader: 'lead', suites: [...WAIRIMUS.suites, { key: 'onboard', name: 'Onboarding', line: 'A new person’s to-dos, and what each helper must do to set them up.' }] })
-    expect(await within(await screen.findByRole('region', { name: 'Onboarding' })).findByRole('link', { name: 'Open its board' })).toHaveAttribute('href', '/suite/onboard')
+    expect(await within(await screen.findByRole('region', { name: 'Onboarding' })).findByRole('link', { name: 'Open' })).toHaveAttribute('href', '/suite/onboard')
     /* Onboarding, time sheets and, since U.17's to-dos, to-dos all have boards. */
-    expect(screen.getAllByRole('link', { name: 'Open its board' })).toHaveLength(3)
+    expect(screen.getAllByRole('link', { name: 'Open' })).toHaveLength(3)
   })
 
   it('says so plainly when none is on', async () => {
@@ -422,14 +418,14 @@ const JOYS: SuitesForADutyHolder = {
   reader: 'duty',
   people: [{ id: 'u-g', name: 'Grace Achieng' }, { id: 'u-k', name: 'Kamau Njenga' }],
   youSetUp: [
-    suite('leave', 'Leave requests', 'People ask for time off in a check-in or chat. Groundwork checks their days left and who else is off.', { questions: LEAVE_QS }),
-    suite('reviews', 'Performance reviews', 'A review every 6 months, built from what each person did and proved, with their own view beside it.', { on: true }),
+    suite('leave', 'Leave requests', 'People ask for time off in a check-in or chat, and Ask Baridi Appliances checks their days left and who else is off.', { questions: LEAVE_QS }),
+    suite('reviews', 'Performance reviews', 'A review is built from what each person did and proved, with their own view beside it.', { on: true }),
   ],
 }
 const OMARS: SuitesForADutyHolder = {
   reader: 'duty', people: JOYS.people,
   youSetUp: [
-    suite('spend', 'Spending and budgets', 'People ask to spend in chat. Groundwork checks the budget and sends it to the right person.', { on: true }),
+    suite('spend', 'Spending and budgets', 'People ask to spend in chat, and Ask Baridi Appliances checks the budget and sends it to the right person.', { on: true }),
     suite('time', 'Time sheets', 'People say how many hours they spent, and on which client or project. Used for billing only.'),
   ],
 }
@@ -441,7 +437,8 @@ describe('Joy, a member who looks after HR, reads the Suites page', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Suites you set up' })).toBeInTheDocument()
     expect(screen.getByText('Your organisation has asked you to set up these suites. Answer the first questions to switch one on, and switch it off again whenever you need to.')).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent)).toEqual(['Leave requests', 'Performance reviews'])
-    expect(card('Leave requests').textContent).toBe('Leave requestsPeople ask for time off in a check-in or chat. Groundwork checks their days left and who else is off.Off')
+    /* Changed in recording 18 (F5.F1.1): an off suite whose questions nobody has answered says why it is off and what turns it on. */
+    expect(card('Leave requests').textContent).toBe('Leave requestsPeople ask for time off in a check-in or chat, and Ask Baridi Appliances checks their days left and who else is off.It is off because its questions have not been answered yet. Switch it on, answer them, and it starts.Off')
     expect(card('Performance reviews').textContent).toContain('On')
     expect(screen.getAllByRole('switch')).toHaveLength(2)
   })

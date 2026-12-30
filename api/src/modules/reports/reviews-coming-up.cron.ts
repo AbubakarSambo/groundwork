@@ -115,7 +115,7 @@ export class ReviewsComingUpCron {
         if (!built) continue;
 
         try {
-          await this.email.sendRoundDigest(manager.email, built.subject, built.text);
+          await this.email.sendRoundDigest(manager.email, built, { kind: 'OTHER', organizationId });
         } catch (error) {
           /* Not marked told, so it is tried again tomorrow. A review nobody was
              told about is worse than one they hear about a day late. */

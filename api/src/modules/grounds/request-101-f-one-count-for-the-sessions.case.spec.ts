@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { GroundsService } from './grounds.service';
 import { boardAs, person, PEOPLE, AMINA } from '../board/the-switchboards-sections-harness';
 
@@ -37,7 +38,7 @@ function getAs(userId: string, role: string, over: any = {}) {
     groundBaseline: { findFirst: jest.fn(async () => null) },
     personObjective: { findMany: jest.fn(async () => []) },
     ground: { findFirst: async () => ground, findUnique: async () => ground },
-    user: { findUnique: jest.fn(async () => ({ role, organizationId: 'org-1', isActive: true, firstName: 'X', lastName: 'Y' })) },
+    ...usersWhoBelongAtHome({ findUnique: jest.fn(async () => ({ role, organizationId: 'org-1', isActive: true, firstName: 'X', lastName: 'Y' })) }),
     groundParticipant: { findFirst: async () => null, findMany: async () => [] },
     organization: { findUnique: async () => ({ subscriptionPlan: 'FREE', subscriptionStatus: 'ACTIVE', freeExtensionUsed: false }) },
     leadContextNote: { findMany: async () => [] },

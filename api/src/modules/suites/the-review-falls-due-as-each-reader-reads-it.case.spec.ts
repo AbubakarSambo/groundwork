@@ -40,7 +40,7 @@ const TODAY = new Date('2026-09-30T10:00:00Z');
 function setup(opts: {
   scenario?: string; endState?: string; suiteOn?: boolean; every?: string; extraParticipant?: boolean;
   closedBefore?: { scenario: string; endState: string; reason: string }[];
-  dues?: any[]; kwameActive?: boolean;
+  dues?: any[]; kwameActive?: boolean; reviewsSetOn?: string; kwameJoined?: string; kwameIsAGuest?: boolean;
 } = {}) {
   const ground: any = {
     id: 'g1', label: 'Kwame, first 90 days', organizationId: ORG, initiatorId: 'u-wairimu', scenario: opts.scenario ?? 'NEW_HIRE',
@@ -51,14 +51,16 @@ function setup(opts: {
   const reviews: any[] = [];
   const suggestions: any[] = [];
   let n = 0;
-  const dir = directory.map((p) => (p.externalId === 'p-kwame' ? { ...p, active: opts.kwameActive ?? true } : p));
+  const joined = new Date('2026-01-05T09:00:00Z');
+  const dir = directory.map((p) => (p.externalId === 'p-kwame'
+    ? { ...p, active: opts.kwameActive ?? true, createdAt: opts.kwameJoined ? new Date(opts.kwameJoined) : joined } : { ...p, createdAt: joined }));
   const prisma: any = {
     ground: { findUnique: jest.fn(async () => ground) },
     organizationSuite: {
       findUnique: jest.fn(async () => ({ isOn: opts.suiteOn ?? true, answers: { every: opts.every ?? 'Every 6 months', writer: 'Their manager' } })),
-      findMany: jest.fn(async () => ((opts.suiteOn ?? true) ? [{ organizationId: ORG, answers: { every: opts.every ?? 'Every 6 months', writer: 'Their manager' } }] : [])),
+      findMany: jest.fn(async () => ((opts.suiteOn ?? true) ? [{ organizationId: ORG, answers: { every: opts.every ?? 'Every 6 months', writer: 'Their manager' }, changedAt: new Date(opts.reviewsSetOn ?? '2027-02-01T09:00:00Z') }] : [])),
     },
-    organizationMembership: { findUnique: jest.fn(async ({ where }: any) => ({ role: roles[where.userId_organizationId.userId] ?? 'MEMBER' })) },
+    organizationMembership: { findMany: jest.fn(async () => (opts.kwameIsAGuest ? [{ userId: 'u-kwame' }] : [])), findUnique: jest.fn(async ({ where }: any) => ({ role: roles[where.userId_organizationId.userId] ?? 'MEMBER' })) },
     person: {
       findMany: jest.fn(async () => dir.filter((p) => p.active)),
       findFirst: jest.fn(async ({ where }: any) =>
@@ -189,7 +191,23 @@ describe('when the date the organisation set for reviews comes round', () => {
     expect(dues).toHaveLength(2);
   });
 
-  it('proposes nothing from a date nobody can read, and nothing for somebody with no earlier review', async () => {
+  /* Changed 26 December 2026: nobody's first review was ever proposed, so an organisation with no earlier dates never had one. */
+  it('proposes everybody’s first review a quarter after reviews were set, and Kwame’s from the day he joined when that is later', async () => {
+    const { proposer, dues } = setup({ every: 'Every quarter', reviewsSetOn: '2026-10-01T09:00:00Z', kwameJoined: '2026-11-15T09:00:00Z' });
+    expect(await proposer.whenTheOrganisationsDateComesRound(new Date('2026-11-30T06:30:00Z'))).toEqual({ proposed: 0 });
+    expect(await proposer.whenTheOrganisationsDateComesRound(new Date('2026-12-10T06:30:00Z'))).toEqual({ proposed: 2 });
+    expect(dues.map((d) => [d.personExternalId, d.dueOn.toISOString().slice(0, 10)])).toEqual([['p-grace', '2027-01-01'], ['p-wairimu', '2027-01-01']]);
+    await proposer.whenTheOrganisationsDateComesRound(new Date('2027-01-20T06:30:00Z'));
+    expect(dues.filter((d) => d.personExternalId === 'p-kwame').map((d) => d.dueOn.toISOString().slice(0, 10))).toEqual(['2027-02-15']);
+  });
+
+  it('proposes no review for a guest from another company', async () => {
+    const { proposer, dues } = setup({ every: 'Every quarter', reviewsSetOn: '2026-10-01T09:00:00Z', kwameIsAGuest: true });
+    await proposer.whenTheOrganisationsDateComesRound(new Date('2026-12-20T06:30:00Z'));
+    expect(dues.map((d) => d.personExternalId)).toEqual(['p-grace', 'p-wairimu']);
+  });
+
+  it('proposes nothing from a date nobody can read, and nobody’s first before its time', async () => {
     expect(await setup({ dues: earlier, every: 'Whenever it suits' }).proposer.whenTheOrganisationsDateComesRound(new Date('2027-02-10'))).toEqual({ proposed: 0 });
     expect(await setup().proposer.whenTheOrganisationsDateComesRound(new Date('2027-02-10'))).toEqual({ proposed: 0 });
   });

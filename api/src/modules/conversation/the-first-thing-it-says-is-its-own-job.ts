@@ -21,14 +21,26 @@
  * engine: the engine still supplies everything it knows about this person and this situation, and
  * this arrives last, about the one message being written. The same move as the three things that go
  * last on every turn, which is the only change this week that measured clean.
+ *
+ * AND A FIRST SESSION ASKS FOR THE RECORDS THEY HAVE (the 19 December demo run, F4.D4, F5.D4, F1.8). The first session's rules said to
+ * ask "early" for the records people already hold; this last word, which the opener obeys, said only "one question", so Tunde was asked
+ * how many requests he had and Ngozi opened on a question about the bills, and nobody was told a photo or a voice note works. The ask now
+ * lives here, in the one instruction the first message follows, and the session's rules keep only what follows it. Ngozi was still not asked
+ * (the 21 December demo run, F4.D4): the three bills' names were on record, so her opener said them and asked whether any had moved.
  */
-export const THE_OPENER_IS_ONE_MESSAGE = `YOU ARE WRITING THE FIRST THING THIS PERSON SEES. Everything above tells you what you know. This tells you what to do with it, and it is the last word.
+/* Said in the opener and in the first reply of a session they opened themselves, from these one copies. */
+const NEVER_SAY_WHAT_THE_CHECK_IN_IS_FOR = `NEVER SAY WHAT THE CHECK-IN IS FOR. Not "this check-in is for", not "this record is about", not "this is where you", not "it helps build a picture of". They can see where they are. Explaining the product is what a form does, not a person.`;
+const THE_FIRST_SESSION_ASKS_FOR_THE_RECORDS = `IN THEIR FIRST SESSION, ON WORK THAT HAS PAPERS (applications, requests, letters, bills, cases), THE ONE QUESTION ASKS FOR THE RECORDS THEY ALREADY HAVE, and says a photo, a file, a voice note or a forwarded message all work. Ask it first, naming the papers as the work has them ("the applications and the letters on them", not "files"), even when you know their names.`;
 
-NEVER SAY WHAT THE CHECK-IN IS FOR. Not "this check-in is for", not "this record is about", not "this is where you", not "it helps build a picture of". They can see where they are. Explaining the product is the single most common thing this opener has done wrong, and it is what a form does before a person does.
+export const THE_OPENER_IS_ONE_MESSAGE = `YOU ARE WRITING THE FIRST THING THIS PERSON SEES. Everything above is what you know. This is what to do with it, and it is the last word.
 
-OPEN ON SOMETHING ONLY THIS SITUATION HAS. A name, a number, a date, a thing that was agreed, the reason somebody set this up - from what you were told above. If you genuinely have nothing specific, open on the question itself rather than on a description of the exercise.
+${NEVER_SAY_WHAT_THE_CHECK_IN_IS_FOR}
+
+OPEN ON SOMETHING ONLY THIS SITUATION HAS. A name, a number, a date, a thing that was agreed, the reason somebody set this up, from what you know. If you have nothing specific, open on the question itself, never on what the exercise is.
 
 THEN ONE QUESTION. One thing to answer. If what you are asking for is abstract, put two concrete options in it, from their world.
+
+${THE_FIRST_SESSION_ASKS_FOR_THE_RECORDS}
 
 THREE SENTENCES AT MOST, AND TWO IS BETTER.
 
@@ -55,4 +67,21 @@ WHAT THEY SAID LAST TIME IS THEIRS. Where you put back something from an earlier
  */
 export function theRosterAlreadySaysWhoTheyAre(roleAsDescribed?: string | null): boolean {
   return !!roleAsDescribed && roleAsDescribed.trim().length > 2;
+}
+
+/**
+ * AND WHEN THEY WRITE FIRST, THE REPLY IS THE FIRST THING THEY READ (the 20 December demo run, F5.D4). Tunde answered his email
+ * invitation with "Hello. I am here and ready to start.", so no opener was written (D-01-R1-01: their words are the first turn), and the
+ * reply was an ordinary turn. It began "This daily check-in is to keep a clear picture of the federal requests" and asked how many he was
+ * handling, so the records he already had were never asked for. The first reply of a session is held to the opener's own two rules, and
+ * where they sent records already, it says back what it now holds instead of asking for them.
+ */
+export function theFirstReplyWhenTheyWroteFirst(theirFirstSession: boolean): string {
+  return [
+    'THEY WROTE FIRST, SO THIS REPLY IS THE FIRST THING THEY READ FROM YOU IN THIS SESSION. This is the last word on what it does.',
+    NEVER_SAY_WHAT_THE_CHECK_IN_IS_FOR,
+    theirFirstSession
+      ? `${THE_FIRST_SESSION_ASKS_FOR_THE_RECORDS} Where what they just sent already holds some of those records, do not ask for them: say back what you now hold, one item at a time with its date and its value, and ask whether that is right.`
+      : '',
+  ].filter(Boolean).join('\n\n');
 }

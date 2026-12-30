@@ -1,5 +1,6 @@
 import { saidAsADay } from './who-is-away';
 import { aReasonInASentence } from './spend-said-in-chat';
+import { hoursAsRead } from './hours-said-in-chat';
 
 /**
  * A LEAVE, HOURS OR SPENDING REQUEST, IN THE WORDS EVERY READER READS (decision 82, item 1).
@@ -15,10 +16,9 @@ export function leaveInWords(startsOn: string, endsOn: string): string {
   return startsOn === endsOn ? `leave on ${saidAsADay(startsOn)}` : `leave from ${saidAsADay(startsOn)} to ${saidAsADay(endsOn)}`;
 }
 
-/** "6 hours", "1 hour", "1.5 hours". */
+/** "6 hours", "1 hour", "1 hour 15 minutes": said exactly, so the parts add up to the total (fix round 27, AE: D-15-R27-01, 8.4 hours of 1.3 and 7.2). */
 export function hoursInWords(minutes: number): string {
-  const h = Math.round((minutes / 60) * 10) / 10;
-  return `${Number.isInteger(h) ? h : h.toFixed(1)} ${h === 1 ? 'hour' : 'hours'}`;
+  return hoursAsRead(minutes / 60);
 }
 
 const listed = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
@@ -41,6 +41,11 @@ export function spendInWords(amount: number, currency: string | null, what: stri
   return `${currency ? `${currency} ` : ''}${amount.toLocaleString('en-US')} for ${whatTheMoneyIsFor(what, knownNames)}`;
 }
 
+/** "Gloria asked to spend UGX 450,000 on the supplier deposit.": one request to spend, as every board and queue says it, in one full sentence (D-14-08). */
+export function askedToSpendSaid(firstName: string, amount: number, currency: string | null, what: string, knownNames: string[] = []): string {
+  return `${firstName || 'Somebody'} asked to spend ${currency ? `${currency} ` : ''}${amount.toLocaleString('en-US')} on ${whatTheMoneyIsFor(what, knownNames)}.`;
+}
+
 /** "Amina's", "James'". */
 export function whose(firstName: string): string {
   const n = firstName.trim();
@@ -60,24 +65,50 @@ export interface AWaitingRequest {
   what: string;
   /** The thing itself, owned: "Amina's leave from ...", "the 6 hours Amina sent on Atlas for ...", "Amina's request to spend KES 12,000 for fuel". */
   thing: string;
+  /** For leave: the days asked for, so a question asked beside its decision ("is Daniel away any of those days?") reads them (D-13-R3-03). */
+  startsOn?: string;
+  endsOn?: string;
+  /**
+   * What the approver must read before a yes, said with the notice and the decision: for leave, the leave board's own sentences (over the
+   * allowance, who else is off; D-13-R3-01, D-13-R4-01); for spending, how it stands against its project (a-request-to-spend-on-a-project.ts).
+   */
+  beforeTheYes?: string | null;
+  /** For a check-in: the lead it was set up for confirms it after the yes, and its people are invited then. */
+  leadConfirmsNext?: boolean;
 }
 
-/** What waits for a decision in Ask: a suite's request, or somebody waiting for an admin to let them in ('seat', Ask and People only, never a suite's message). */
-export type AWaitingDecision = AWaitingRequest | (Omit<AWaitingRequest, 'kind'> & { kind: 'seat' });
+/**
+ * What waits for a decision in Ask: a suite's request, somebody waiting for an admin to let them in ('seat'), or a check-in a lead set up
+ * waiting for an admin to accept it ('check-in', the list the admin's Today reads, D-169). Seats and check-ins are Ask and People only,
+ * never a suite's message.
+ */
+export type AWaitingDecision = AWaitingRequest | (Omit<AWaitingRequest, 'kind'> & { kind: 'seat' | 'check-in' });
 
-export function aLeaveRequest(ref: string, personUserId: string | null, firstName: string, startsOn: string, endsOn: string): AWaitingRequest {
+/** Whether a waiting decision is a suite's own request (leave, hours or spending), the only kind a question or a suite's message is about. */
+export const aSuitesRequest = (r: AWaitingDecision): r is AWaitingRequest => r.kind === 'leave' || r.kind === 'hours' || r.kind === 'spend';
+
+export function aLeaveRequest(ref: string, personUserId: string | null, firstName: string, startsOn: string, endsOn: string, beforeTheYes: string | null = null): AWaitingRequest {
   const what = leaveInWords(startsOn, endsOn);
-  return { kind: 'leave', ref, personUserId, firstName, what, thing: `${whose(firstName)} ${what}` };
+  return { kind: 'leave', ref, personUserId, firstName, what, thing: `${whose(firstName)} ${what}`, startsOn, endsOn, ...(beforeTheYes ? { beforeTheYes } : {}) };
 }
 
-export function anHoursRequest(personUserId: string, weekOf: string, firstName: string, minutes: Record<string, number>, total: number, days: string[]): AWaitingRequest {
+/**
+ * Hours waiting for approval. `approvedMinutes` are the week's hours already approved (theApprovedEntries): only the hours added since
+ * wait, and the approved ones are said as approved (D-15-R1-02: "Kofi's 9.1 hours are still awaiting your decision" while 7.1 were approved).
+ */
+export function anHoursRequest(personUserId: string, weekOf: string, firstName: string, minutes: Record<string, number>, total: number, days: string[], approvedMinutes = 0): AWaitingRequest {
   const clients = Object.entries(minutes).filter(([, m]) => m > 0).map(([c]) => c);
   const when = days.length === 1 ? saidAsADay(days[0]) : `the week of ${saidAsADay(weekOf)}`;
-  const on = clients.length ? ` on ${listed(clients)}` : '';
+  const approved = approvedMinutes > 0 && approvedMinutes < total ? approvedMinutes : 0;
+  /* With some of the week approved, the clients are not said: they are the whole week's, not only the hours that wait. With more than one, each
+     client's hours are said, so the approver reads the split (retest 26, D-15-R25-02: "the record does not show the split" beside the entries). */
+  const on = !clients.length || approved ? '' : clients.length === 1 ? ` on ${clients[0]}` : `, ${listed(clients.map((c) => `${hoursInWords(minutes[c])} on ${c}`))},`;
+  const waiting = hoursInWords(total - approved);
+  const since = approved ? `, added after ${hoursInWords(approved)} of that week ${approved === 60 ? 'was' : 'were'} approved` : '';
   return {
     kind: 'hours', ref: `${personUserId}|${weekOf}`, personUserId, firstName,
-    what: `approval of ${hoursInWords(total)}${on} for ${when}`,
-    thing: `the ${hoursInWords(total)} ${firstName} sent${on} for ${when}`,
+    what: `approval of ${waiting}${on} for ${when}${since}`,
+    thing: `the ${waiting} ${firstName} sent${on} for ${when}${since}`,
   };
 }
 
@@ -86,9 +117,28 @@ export function aSeatRequest(ref: string, personUserId: string | null, firstName
   return { kind: 'seat', ref, personUserId, firstName, what: `a seat at ${organisationName}`, thing: `${whose(firstName)} seat at ${organisationName}` };
 }
 
-export function aSpendRequest(ref: string, personUserId: string | null, firstName: string, amount: number, currency: string | null, what: string): AWaitingRequest {
+/**
+ * A check-in a lead set up, waiting for an admin to accept it, so the people in it are invited: "Zainab Yusuf's check-in \"D2 sprint check\"",
+ * and after the yes "I have let Zainab know." The lead's name is the one the waiting list itself serves (D-201).
+ */
+export function aCheckInToAccept(ref: string, leadName: string, label: string, leadConfirmsNext = false): AWaitingDecision {
+  const firstName = leadName.trim().split(/\s+/)[0] ?? '';
+  return { kind: 'check-in', ref, personUserId: null, firstName, what: `the check-in "${label}"`, thing: `${whose(leadName)} check-in "${label}"`, ...(leadConfirmsNext ? { leadConfirmsNext } : {}) };
+}
+
+/** When the people in check-ins being accepted are invited: on this yes, or once the lead each was set up for confirms it. */
+function whenTheyAreInvited(rs: AWaitingDecision[]): string {
+  const now = rs.filter((r) => !r.leadConfirmsNext);
+  const onThisYes = now.length ? ` The people in ${now.length < rs.length ? theCheckIns(now) : rs.length === 1 ? 'it' : 'them'} will be invited as soon as you say yes.` : '';
+  return `${onThisYes}${rs.filter((r) => r.leadConfirmsNext).map((r) => ` The people in ${r.what} will be invited once ${r.firstName} confirms it.`).join('')}`;
+}
+
+/** A check-in is accepted, never approved; everything else is approved. */
+const approvedSaid = (r: AWaitingDecision, outcome: 'approved' | 'declined') => (outcome === 'approved' && r.kind === 'check-in' ? 'accepted' : outcome);
+
+export function aSpendRequest(ref: string, personUserId: string | null, firstName: string, amount: number, currency: string | null, what: string, beforeTheYes: string | null = null): AWaitingRequest {
   const said = spendInWords(amount, currency, what);
-  return { kind: 'spend', ref, personUserId, firstName, what: said, thing: `${whose(firstName)} request to spend ${said}` };
+  return { kind: 'spend', ref, personUserId, firstName, what: said, thing: `${whose(firstName)} request to spend ${said}`, ...(beforeTheYes ? { beforeTheYes } : {}) };
 }
 
 /**
@@ -96,7 +146,11 @@ export function aSpendRequest(ref: string, personUserId: string | null, firstNam
  * from Tuesday 6 October to Saturday 10 October. Is that right?"
  */
 export function aDecisionSaidBack(r: AWaitingDecision, outcome: 'approved' | 'declined'): string {
-  return `You are ${outcome === 'approved' ? 'approving' : 'declining'} ${r.thing}. Is that right?`;
+  const doing = outcome === 'declined' ? 'declining' : r.kind === 'check-in' ? 'accepting' : 'approving';
+  const invited = r.kind === 'check-in' && outcome === 'approved' ? whenTheyAreInvited([r]) : '';
+  /* Over the allowance, who else is off, and how spending stands against its project are said where the decision is made, whatever the channel (D-13-R3-01, D-13-R4-01). */
+  const before = (r as AWaitingRequest).beforeTheYes ? ` ${(r as AWaitingRequest).beforeTheYes}` : '';
+  return `You are ${doing} ${r.thing}.${before}${invited} Is that right?`;
 }
 
 /**
@@ -104,17 +158,18 @@ export function aDecisionSaidBack(r: AWaitingDecision, outcome: 'approved' | 'de
  * was only one step and the request goes on to somebody else (build step 4): "You approved Amina's
  * leave from .... It now waits for Omar in finance."
  */
-export function aDecisionDone(r: AWaitingDecision, outcome: 'approved' | 'declined', nowWaitsFor?: string | null): string {
+export function aDecisionDone(r: AWaitingDecision, outcome: 'approved' | 'declined', nowWaitsFor?: string | null, toldAt?: string | null): string {
   if (outcome === 'approved' && nowWaitsFor) return `You approved ${r.thing}. ${r.kind === 'hours' ? 'They now wait' : 'It now waits'} for ${nowWaitsFor}.`;
   const thing = `${r.thing.charAt(0).toUpperCase()}${r.thing.slice(1)}`;
-  return `${thing} ${r.kind === 'hours' ? 'are' : 'is'} ${outcome} now. I have let ${r.firstName} know.`;
+  /* `toldAt`: the message to them is held for quiet hours, so they are told then, not now (D-13-R30-01). */
+  return `${thing} ${r.kind === 'hours' ? 'are' : 'is'} ${approvedSaid(r, outcome)} now. ${toldAt ? `I will let ${r.firstName} know ${toldAt}.` : `I have let ${r.firstName} know.`}`;
 }
 
 // ---------------------------------- where a request is (build step 4) ----------------------------------
 
 /** Where a request is, as names: who approved it so far, who it waits for now, or who declined it. */
 export interface WhereItStands {
-  status: 'waiting' | 'approved' | 'declined';
+  status: 'waiting' | 'approved' | 'declined' | 'withdrawn';
   /** First names, in order; "you" for the reader. */
   approvedBy: string[];
   /** Who it waits for now, in words ("Omar in finance", "an admin", "you"), while it waits. */
@@ -136,6 +191,7 @@ export function whereYourRequestIs(thing: string, s: WhereItStands, plural = fal
   const by = s.approvedBy.length ? ` approved by ${listed(s.approvedBy)}` : '';
   if (s.status === 'declined') return s.declinedBy ? `${capital(s.declinedBy)} declined ${lower(thing)}.` : `${thing} ${is} declined.`;
   if (s.status === 'approved') return `${thing} ${is}${by || ' approved'}.`;
+  if (s.status === 'withdrawn') return `You withdrew ${lower(thing)} before it was decided.`;
   const waits = `waiting for ${s.waitingFor || 'the person who approves it'}`;
   return by ? `${thing} ${is}${by} and ${is} now ${waits}.` : `${thing} ${is} ${waits}.`;
 }
@@ -153,6 +209,18 @@ export function whereItIsOnTheBoard(s: WhereItStands, plural = false): string {
   if (!s.approvedBy.length) return `${capital(it)} ${is} ${waits}.`;
   const have = s.approvedBy.length > 1 || s.approvedBy[0] === 'you' ? 'have' : 'has';
   return `${capital(listed(s.approvedBy))} ${have} approved ${plural ? 'these hours' : 'it'}, and ${it} ${is} now ${waits}.`;
+}
+
+/** Several check-ins waiting to be accepted, decided on one yes: said back, done, and left as they were. */
+const theCheckIns = (rs: AWaitingDecision[]) => listed(rs.map((r) => r.thing));
+export function severalCheckInsSaidBack(rs: AWaitingDecision[], outcome: 'approved' | 'declined'): string {
+  return `You are ${outcome === 'approved' ? 'accepting' : 'declining'} ${theCheckIns(rs)}.${outcome === 'approved' ? whenTheyAreInvited(rs) : ''} Is that right?`;
+}
+export function severalCheckInsDone(rs: AWaitingDecision[], outcome: 'approved' | 'declined'): string {
+  return `${theCheckIns(rs)} are ${outcome === 'approved' ? 'accepted' : 'declined'} now. I have let ${listed([...new Set(rs.map((r) => r.firstName ?? ''))])} know.`;
+}
+export function severalCheckInsNotDecided(rs: AWaitingDecision[]): string {
+  return `I have not changed anything. ${theCheckIns(rs)} are still waiting for you.`;
 }
 
 /** After a no: nothing changed. */
@@ -201,5 +269,55 @@ export function whichDecision(rs: AWaitingDecision[]): string {
 }
 
 export const NOTHING_TO_DECIDE = 'Nothing is waiting for you to approve or decline right now.';
+
+/*
+ * A REQUEST TO SPEND MARKED PAID BY TALKING (20-day run, day 01, D-032). Tomas, who looks after finance, wrote "Aisha's test phone was bought
+ * today, receipt number 4471. Please mark it paid." and read "I have passed this on to Wanjiru Mbugua": nothing in Ask could do finance's step.
+ * It is said back first, and done on his yes by finance's own service, which checks again that he may.
+ */
+export const NOTHING_TO_PAY = 'No approved request to spend is waiting for you to mark paid. Whoever looks after finance, or an admin, marks a request paid once it is approved.';
+
+export function whichToPay(things: string[]): string {
+  const them = things.length === 2 ? `One is ${things[0]}, and the other is ${things[1]}.` : `They are ${things.slice(0, -1).join(', ')} and ${things[things.length - 1]}.`;
+  return `${things.length <= 10 ? NUMBERS[things.length] : things.length} approved requests to spend are waiting to be paid. ${them} Which one was paid?`;
+}
+
+/**
+ * "You are recording that Aisha's request to spend KES 15,000 for a test phone was paid on Monday 11 January. Marking it paid also records it as
+ * checked by you. You are also recording that you have had its receipt. Is that right?" What they said is said back as theirs; the check that
+ * marking it paid records is said as what Groundwork does, never as something they said (D-14-09: finance who said only "paid" read "you have checked").
+ */
+export function aPaymentSaidBack(thing: string, day: string, o: { checked: boolean; evidence: 'receipt' | 'quote' | null; reference?: string | null; code?: string | null }): string {
+  const paid = `You are recording that ${thing} was paid on ${day}.${o.checked ? '' : ' Marking it paid also records it as checked by you.'}`;
+  return `${paid}${o.evidence ? ` You are also recording that you have had its ${o.evidence}.` : ''}${o.code ? ` It is paid from the budget line ${o.code}.` : ''}${o.reference ? ` Its receipt or payment number is ${o.reference}.` : ''} Is that right?`;
+}
+
+/** What was recorded, from the writes that went through, and what did not go through. */
+export function aPaymentRecorded(thing: string, day: string, done: { checked: boolean; evidence: 'receipt' | 'quote' | null; paid: boolean; reference?: string | null; code?: string | null }, why: string | null): string {
+  const steps = [done.checked ? 'you checked it' : null, done.evidence ? `you had its ${done.evidence}` : null, done.code ? `it is paid from the budget line ${done.code}` : null].filter(Boolean).join(' and ');
+  const Thing = `${thing.charAt(0).toUpperCase()}${thing.slice(1)}`;
+  if (done.paid) return `${Thing} is marked paid on ${day}${steps ? `, and I have recorded that ${steps}` : ''}.${done.reference ? ` I have kept its receipt or payment number, ${done.reference}, with it.` : ''}`;
+  return `${steps ? `I have recorded that ${steps}, but I` : 'I'} could not mark ${thing} paid.${why ? ` ${why}` : ''} It is not marked paid.`;
+}
+
+/**
+ * AN APPROVAL ASKED FOR WITH NOTHING FILED (channels month, run 6, R6-18). Amani wrote "Approve the 84,000 for the pickup. Zawadi can pay it
+ * today." and read only "Nothing is waiting for you to approve or decline right now." Money is approved only on a request, so nothing is
+ * approved here; what was asked for is named, and the step that exists is said, in at most three sentences for a phone. Spending requests
+ * are built for everyone; they wait only for the organisation to choose who approves them (the suite's questions), so that is what is said.
+ */
+export type SpendingHere = 'ready' | 'no approver yet' | 'no approver yet, and you may choose one';
+export function nothingFiledToDecide(said: { amount?: number | null; currency?: string | null; firstName?: string | null; organisation?: string | null }, outcome: 'approved' | 'declined', spending: SpendingHere): string {
+  const sum = said.amount ? `${said.currency ? `${said.currency} ` : ''}${said.amount.toLocaleString('en-US')}` : null;
+  const who = said.firstName?.trim() || null;
+  if (!sum && !who) return NOTHING_TO_DECIDE;
+  const head = `Nothing${sum ? ` for ${sum}` : ''}${who ? ` from ${who}` : ''} is waiting for you to ${outcome === 'approved' ? 'approve' : 'decline'}.`;
+  /* The money rule is said only about money: an approval with no amount may be leave or hours. */
+  if (outcome === 'declined' || !sum) return head;
+  if (spending === 'ready') return `${head} Money is approved through a spending request, so ${who ?? 'whoever needs it'} can ask for it by writing to me, and it will come to you.`;
+  const notYet = `Money is approved through a spending request, and ${said.organisation?.trim() || 'your organisation'} has not yet chosen who approves them.`;
+  if (spending === 'no approver yet') return `${head} ${notYet} An admin, or whoever looks after finance, can choose by telling me.`;
+  return `${head} ${notYet} Shall I set that up with you now?`;
+}
 export const HOURS_ARE_NOT_DECLINED = (firstName: string) =>
   `Groundwork cannot decline hours. If something in ${whose(firstName)} hours is wrong, please tell ${firstName}, and they can send them again.`;

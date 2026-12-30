@@ -1,4 +1,5 @@
 import { aLineNamesTheCustomer } from './one-deal-per-customer';
+import { aWaitIsStillWaitedFor } from '../account/a-wait-is-open';
 
 /**
  * A CUSTOMER'S REPLY IS ON ITS DEAL, NOT UNDER BLOCKERS (Drop Access, 16 October 2026; Hafsah's answer of 17 October:
@@ -167,7 +168,7 @@ export function theWaitsOnCustomersApart<W extends AWaitToPlace & { status?: str
   const team: W[] = [];
   const onDeals: (W & { dealId: string })[] = [];
   for (const w of waits) {
-    const open = String(w.status ?? '').toUpperCase() !== 'CLEARED' && !w.clearedAt;
+    const open = aWaitIsStillWaitedFor(w);
     const deal = open ? aWaitOnACustomerOfADeal(w, deals, theirOwnAnswers.get(String(w.sourceCheckInId ?? '')) ?? [], colleagues) : null;
     if (deal) onDeals.push({ ...w, dealId: deal.id });
     else team.push(w);
@@ -204,7 +205,7 @@ export async function withoutTheWaitsOnCustomers<W extends AWaitToPlace & { grou
   const answers = await theirOwnAnswersWhereTheWaitsWereSaid(prisma, waits).catch(() => new Map<string, string[]>());
   const colleagues = await theColleaguesOf(prisma, ids).catch(() => [] as string[]);
   return waits.filter((w) => {
-    const open = String(w.status ?? '').toUpperCase() !== 'CLEARED' && !w.clearedAt;
+    const open = aWaitIsStillWaitedFor(w);
     return !(open && w.groundId && aWaitOnACustomerOfADeal(w, byGround.get(w.groundId) ?? [], answers.get(String(w.sourceCheckInId ?? '')) ?? [], colleagues));
   });
 }

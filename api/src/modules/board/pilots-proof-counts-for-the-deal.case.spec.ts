@@ -105,7 +105,7 @@ describe('the deal is written once per customer, and stays with its owner', () =
   it("the lead saying Kevin's deal again does not move it under her name", async () => {
     const { listener, updated } = run(
       [{ id: 'e-g', participantId: 'p-grace', text: 'Kevin also sold 10 units to Bahari Cafe.' }],
-      [{ lineId: 'e-g', kind: 'deal', name: 'Bahari Cafe', stage: 'Won' }],
+      [{ lineId: 'e-g', kind: 'deal', name: 'Bahari Cafe', stage: 'Won', sameAs: 'w-bahari' }],
       [{ id: 'w-bahari', kind: 'deal', name: 'Bahari Cafe', fields: {}, ownerParticipantId: 'p-kevin' }],
     );
     await listener.onCheckInCompleted({ checkInId: 'c2', groundId: 'g-1', participantId: 'p-grace', sessionNumber: 3 });

@@ -8,8 +8,10 @@ import { EntryService } from './entry.service';
 import { TheOpenLinkService } from './the-open-link.service';
 import { A_ROOM_MAY_START_PER_MINUTE, A_PERSON_MAY_SAY_PER_MINUTE } from '../../common/guards/a-room-of-people-is-not-one-person';
 import { HOW_MANY_PEOPLE_ONE_CHECK_IN_HOLDS } from './how-many-people-one-check-in-holds';
+import { KEY_FACTS_SHOWN } from '../grounds/references-and-resources';
+import { QUESTIONS_SET_UP_AT_MOST } from './what-setup-knows';
 import { A_CHECK_IN_TAKES } from '../../common/how-long-a-check-in-takes';
-import { IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, MaxLength, ValidateNested, ArrayMaxSize, IsObject, Min, Max, ValidateIf } from 'class-validator';
+import { IsArray, IsBoolean, IsEmail, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, ValidateNested, ArrayMaxSize, IsObject, Min, Max, ValidateIf } from 'class-validator';
 import { Type } from 'class-transformer';
 import { peopleOnLines, MOST_IN_ONE_PASTE } from '../users/putting-a-whole-company-on';
 
@@ -248,6 +250,10 @@ class ContributorDto {
   @IsOptional() @IsString() @MaxLength(40) phone?: string;
   @IsOptional() @IsString() inviteToken?: string;
   @IsOptional() @IsString() note?: string;
+  /* This person runs the check-in, as the set-up's reading heard it, resolved to them by the page's one resolver (D-190). */
+  @IsOptional() @IsBoolean() runsIt?: boolean;
+  /* The company this person answers for, when the set-up heard one that is not the lead's own (D-258A). */
+  @IsOptional() @IsString() @MaxLength(120) organisation?: string;
 }
 
 // Coordinator path: the committer is setting the ground up for someone ELSE to
@@ -264,6 +270,17 @@ export class EntryDocumentDto {
   /** Plain text only. The entry chat extracts text client-side before upload. */
   @IsString() @MaxLength(500_000) content: string;
   @IsOptional() @IsString() @MaxLength(120) mimeType?: string;
+}
+
+/** One key fact the setup reading said back and the lead saved (20-day run, D-073): what it is about, and the fact in one sentence. */
+class KeyFactDto {
+  @IsString() @IsNotEmpty() @MaxLength(60) label: string;
+  @IsString() @IsNotEmpty() @MaxLength(600) fact: string;
+}
+
+class QuestionSetUpDto {
+  @IsString() @IsNotEmpty() @MaxLength(80) who: string;
+  @IsString() @IsNotEmpty() @MaxLength(400) question: string;
 }
 
 export class EntryCommitDto {
@@ -346,6 +363,25 @@ export class EntryCommitDto {
   @IsOptional()
   report?: any;
 
+  /** What the lead said the check-in is about, as the save panel said it back: kept as its key facts on References and resources. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(KEY_FACTS_SHOWN)
+  @ValidateNested({ each: true })
+  @Type(() => KeyFactDto)
+  keyFacts?: KeyFactDto[];
+
+  /** The questions the check-in will ask, as setup said them back word for word and the lead kept them (row 02.05). */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(QUESTIONS_SET_UP_AT_MOST)
+  @ValidateNested({ each: true })
+  @Type(() => QuestionSetUpDto)
+  questions?: QuestionSetUpDto[];
+
+  /** The time of day the check-in asks, HH:MM, as the setup reading heard it; none is 8 in the morning. */
+  @IsOptional() @Matches(/^\d{2}:\d{2}$/) opensAt?: string;
+
   /** The setter's own part in this, one line. Setup asks it; this is where the answer lands. */
   @IsOptional() @IsString() @MaxLength(300) roleAsDescribed?: string;
 
@@ -380,6 +416,9 @@ export class PeopleOnLinesDto {
   @MaxLength(50000)
   pasted!: string;
 }
+
+/** How often a reply that is still being written says so: well inside the setup screen's own wait. */
+export const STILL_WORKING_EVERY = 10_000;
 
 @Controller('entry')
 export class EntryController {
@@ -447,15 +486,17 @@ export class EntryController {
   @Post('onboard/stream')
   @Throttle({ global: { limit: 30, ttl: 60000 } })
   async onboardStream(@Body() dto: EntryOnboardDto, @Res() res: Response, @Req() req: any) {
-    this.openStream(res);
+    const stillWorking = this.openStream(res);
     const write = (data: unknown) => res.write(`data: ${JSON.stringify(data)}\n\n`);
     try {
-      const out = await this.service.onboard(dto.messages, dto.scenario, dto.moment, (text) => write({ type: 'delta', text }), dto.soFar as any, whoIsAsking(req));
+      /* The reply as soon as it is written, so the box opens with it; `done` follows with the reading of the conversation (D-076). */
+      const out = await this.service.onboard(dto.messages, dto.scenario, dto.moment, (text) => write({ type: 'delta', text }), dto.soFar as any, whoIsAsking(req), (r) => write({ type: 'reply', ...r }));
       write({ type: 'done', ...out });
     } catch (err: any) {
       this.logger.warn(`Entry stream failed: ${err?.message}`);
       write({ type: 'error', code: 'stream_failed', message: A_STREAM_FAILED });
     } finally {
+      clearInterval(stillWorking);
       res.write('data: [DONE]\n\n');
       res.end();
     }
@@ -465,7 +506,7 @@ export class EntryController {
   @Post('chat/stream')
   @Throttle({ global: { limit: 30, ttl: 60000 } })
   async chatStream(@Body() dto: EntryChatDto, @Res() res: Response) {
-    this.openStream(res);
+    const stillWorking = this.openStream(res);
     const write = (data: unknown) => res.write(`data: ${JSON.stringify(data)}\n\n`);
     try {
       const { reply, closed, promptVersionId } = await this.service.chat(dto.messages, dto.scenario, dto.groundLabel, (text) => write({ type: 'delta', text }), dto.peopleNamed, dto.alreadySaid);
@@ -475,6 +516,7 @@ export class EntryController {
       this.logger.warn(`Entry stream failed: ${err?.message}`);
       write({ type: 'error', code: 'stream_failed', message: A_STREAM_FAILED });
     } finally {
+      clearInterval(stillWorking);
       res.write('data: [DONE]\n\n');
       res.end();
     }
@@ -502,11 +544,18 @@ export class EntryController {
     return { reply, sessionComplete };
   }
 
-  private openStream(res: Response) {
+  /*
+   * THE SERVER SAYS IT IS STILL WORKING (Msingi round 6, R6-1). The setup screen gave up on a reply after 45 seconds without a word, while
+   * the server was still allowed to ask the model again (respondStream asks again until the first word comes); Baraka was told "The
+   * conversation could not be reached just now" for a reply that was on its way. A line every ten seconds says the server is still on it,
+   * so the screen gives up only when the server has gone quiet. The server's own clocks end every reply with an answer or a failure.
+   */
+  private openStream(res: Response): ReturnType<typeof setInterval> {
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('Connection', 'keep-alive');
     res.flushHeaders?.();
+    return setInterval(() => { if (!res.writableEnded) res.write(`data: ${JSON.stringify({ type: 'working' })}\n\n`); }, STILL_WORKING_EVERY);
   }
 
   @Public()

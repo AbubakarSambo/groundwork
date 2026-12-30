@@ -72,9 +72,6 @@ describe('the-manager-set-on-the-people-page-approves-leave', () => {
 describe('the-onboarding-board-as-each-reader-reads-it', () => {
   require('./the-onboarding-board-as-each-reader-reads-it.case.spec');
 });
-describe('the-only-admins-own-request', () => {
-  require('./the-only-admins-own-request.case.spec');
-});
 describe('the-person-named-above-the-limit-still-decides', () => {
   require('./the-person-named-above-the-limit-still-decides.case.spec');
 });
@@ -122,4 +119,7 @@ describe('who-reads-a-review-with-release-7-on', () => {
 });
 describe('your-requests-link-needs-one-answer', () => {
   require('./your-requests-link-needs-one-answer.case.spec');
+});
+describe('the-stock-list-as-each-reader-reads-it', () => {
+  require('./the-stock-list-as-each-reader-reads-it.case.spec');
 });

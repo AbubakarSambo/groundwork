@@ -11,11 +11,14 @@ import { UsersService } from './users.service';
 function aService({ members = [] as any[], held = [] as any[] } = {}) {
   const prisma: any = {
     organizationMembership: {
-      findMany: jest.fn(async ({ where }: any) => (where.user ? members : [])),
+      /* Updated 15 December 2026 (D-069, group C second review): who already has a membership here is read from every membership, not
+         only the page's rows, by the one reader People and Plan and billing share (who-people-lists.ts). */
+      findMany: jest.fn(async () => members),
       count: jest.fn(async () => members.length),
     },
     groundParticipant: {
-      findMany: jest.fn(async ({ where }: any) => (where.awaitingSeat ? held : [])),
+      /* Since Batch S (e35c4cbdb) the held rows are read with one OR: waiting for a seat, or invited by address with no account. */
+      findMany: jest.fn(async ({ where }: any) => (where.awaitingSeat || where.OR?.some((o: any) => o.awaitingSeat) ? held : [])),
     },
     membershipRequest: { findMany: jest.fn(async () => []) },
     user: { findMany: jest.fn(async () => []) },
@@ -31,12 +34,12 @@ const AMANI = {
   heldForASeat: false,
   user: {
     id: 'amani', email: 'amani.u8@example.test', firstName: 'Amani', lastName: 'Wekesa',
-    isActive: true, isEmailVerified: true, createdAt: new Date('2026-09-01'), phoneNumber: null, awaitingOrgApproval: false,
+    isActive: true, isEmailVerified: true, createdAt: new Date('2026-09-01'), phoneNumber: null,
   },
 };
 
 const ZAWADI_HELD = {
-  id: 'gp-zawadi', email: 'zawadi.u8@example.test', createdAt: new Date('2026-09-27'),
+  id: 'gp-zawadi', email: 'zawadi.u8@example.test', createdAt: new Date('2026-09-27'), awaitingSeat: true,
   ground: { id: 'ground-sales', label: 'Sales team, Q3' },
 };
 

@@ -9,9 +9,9 @@
  * for it. Hafsah, 29 September 2026: an admin may then share it, and everybody is told who did, and
  * why, in a plain sentence.
  *
- * "LEFT" IS THE SAME FLAG THE REST OF THE PRODUCT ALREADY USES: `User.isActive === false`. Both
- * `leaveOrg` and the admin's `remove` (users.service.ts) set it - quitting and being removed read
- * the same way here, which is right: either way, the lead is not coming back to press the button.
+ * "LEFT" HAS ONE ANSWER, the one setup reads too: the lead is no longer in this organisation
+ * (still-in-this-organisation.ts). Quitting and being removed read the same way here, which is
+ * right: either way, the lead is not coming back to press the button.
  */
 
 /** The one sentence, built once so the release path and every reader of it agree on the words. */

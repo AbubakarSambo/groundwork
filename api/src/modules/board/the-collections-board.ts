@@ -1,8 +1,12 @@
+import { mayReadWhatAFileShows } from '../account/the-account-for-this-reader';
+import { currencyIn } from '../principal-work/the-money';
 import type { ACollectionsType } from '../grounds/collect-whats-owed';
-import { theBillsPlural } from '../grounds/collect-whats-owed';
-import { F, FOLLOWS_UP_ID, NOT_YET_RAISED, LOAN_OWED, aDay, thePromisesKept, theStagesKept } from './the-collections-record';
+import { theBillsPlural, withItsArticle } from '../grounds/collect-whats-owed';
+import { F, FOLLOWS_UP_ID, NOT_YET_RAISED, LOAN_OWED, aDay, thePromisesKept, theStagesKept, type ACollectionsBoardType } from './the-collections-record';
 import { asHappened, theEventAsSaid } from './a-fee-note-due-on-an-event';
-import { whenItShouldBeRaised, whenItWasDue } from './raising-invoices-on-time';
+import { FROM_A_MILESTONE, itIsReadyToRaise, theInvoicesToRaise, whenItShouldBeRaised, whenItWasDue, type AMilestoneKept } from './raising-invoices-on-time';
+import { aMonthInWords } from './when-a-milestone-is-paid';
+import type { TheItemsCounted } from './an-offices-steps';
 
 /**
  * THE COLLECTIONS BOARD, BUILT FROM THE RECORD ONLY (release plan, Release 2, "The collections board (loans shape)"; the kit's
@@ -43,7 +47,7 @@ const LOAN_GROUPS: readonly AGroup[] = ['paid', 'on-track', 'behind-in-touch', '
 /** Days without a word from the client, or without a check-in from a borrower, before they are "not heard from". */
 export const NOT_HEARD_DAYS = 21;
 
-export interface APayment { readAs: string; shows: string | null; on: Date | string; addedBy?: string | null }
+export interface APayment { readAs: string; /** Its one name in a sentence (aFilesName). */ name?: string; shows: string | null; on: Date | string; addedBy?: string | null; /** On an office's item, the step the document shows (an-offices-open-items.ts). */ countsAs?: string | null }
 
 export interface ABillOnTheBoard {
   id: string;
@@ -132,10 +136,16 @@ export interface ACollectionsRow {
   next: string;
   /** The payment documents filed on it, each in a sentence. */
   proof: string[];
+  /** An office's open items only (an-offices-open-items.ts): who sent or asked for it, who raised it, and its other details as said. */
+  from?: string;
+  raisedBy?: string;
+  details?: { label: string; value: string }[];
 }
 
 export interface TheCollectionsBoard {
-  type: ACollectionsType;
+  type: ACollectionsBoardType;
+  /** An office's open items only: the one count of its items, not done, done with proof and done on somebody's word (theItemsCounted), which its headline and Ask read. */
+  counted?: TheItemsCounted;
   billWord: string;
   question: string;
   answer: string;
@@ -181,17 +191,23 @@ const stop = (s: string) => String(s ?? '').trim().replace(/[.\s]+$/, '');
 const field = (r: { fields?: Record<string, unknown> | null }, k: string) => String((r.fields ?? {})[k] ?? '').trim();
 const DAY = 86_400_000;
 
-/** "KES 250,000" from "KES 250,000", "250000", "Ksh 250k"; with the currency said, or KES where none was. */
+/** "KES 250,000" from "KES 250,000", "250000", "Ksh 250k", and "USD 36,000" from "36,000 dollars"; with the currency said (currencyIn), or KES where none was. */
 export function anAmount(v: unknown): { value: number; currency: string } | null {
   const s = String(v ?? '').trim();
   if (!s) return null;
-  const cur = (s.match(/\b(KES|KSH|KSHS|USD|NGN|UGX|TZS|GBP|EUR|ZAR|GHS|RWF)\b/i)?.[1] ?? 'KES').toUpperCase().replace(/^KSHS?$/, 'KES');
   const m = s.replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*(k|m|thousand|million)?\b/i);
   if (!m) return null;
   const mult = /^(k|thousand)$/i.test(m[2] ?? '') ? 1e3 : /^(m|million)$/i.test(m[2] ?? '') ? 1e6 : 1;
-  return { value: Math.round(Number(m[1]) * mult), currency: cur };
+  return { value: Math.round(Number(m[1]) * mult), currency: currencyIn(s) ?? 'KES' };
 }
 export const money = (n: number, currency = 'KES') => `${currency} ${Math.round(n).toLocaleString('en-US')}`;
+/** What these amounts come to, each currency on its own and never one added to another: "USD 36,000 and KES 5,000". Empty where there is no amount. */
+export function theSumSaid(amounts: readonly ({ value: number; currency: string } | null | undefined)[]): string {
+  const sums = new Map<string, number>();
+  for (const a of amounts) if (a?.value) sums.set(a.currency, (sums.get(a.currency) ?? 0) + a.value);
+  const said = [...sums].map(([currency, n]) => money(n, currency));
+  return said.length > 1 ? `${said.slice(0, -1).join(', ')} and ${said[said.length - 1]}` : said[0] ?? '';
+}
 
 export function aDayInWords(day: string | Date, zone: string, withWeekday = false): string {
   const d = typeof day === 'string' ? new Date(`${day.slice(0, 10)}T12:00:00Z`) : day;
@@ -229,11 +245,15 @@ function lastHeard(r: ABillOnTheBoard, input: TheCollectionsInput): string | nul
 
 const daysBetween = (a: string, b: string) => Math.round((new Date(`${b}T12:00:00Z`).getTime() - new Date(`${a}T12:00:00Z`).getTime()) / DAY);
 
+/** The project's milestone a bill is for, as it stands now (withTheMilestoneEachIsFor), and the one it still waits for: not done yet. */
+const theMilestoneOf = (r: ABillOnTheBoard) => (r.fields ?? {})[FROM_A_MILESTONE] as AMilestoneKept | undefined;
+const theMilestoneItWaitsFor = (r: ABillOnTheBoard) => { const m = theMilestoneOf(r); return m && !m.day && r.stage === NOT_YET_RAISED ? m : null; };
+
 /** Which group a row stands in, by the first that fits: paid, not yet raised, blocked, due on an event, not heard, behind, on track. */
 export function theGroupOf(r: ABillOnTheBoard, input: TheCollectionsInput): AGroup {
   const today = theDayOf(input.now, input.zone);
   if (r.stage === 'Paid') return 'paid';
-  if (r.kind !== LOAN_OWED && r.stage === NOT_YET_RAISED) return 'not-raised';
+  if (r.kind !== LOAN_OWED && r.stage === NOT_YET_RAISED) return theMilestoneItWaitsFor(r) ? 'on-event' : 'not-raised';
   if (field(r, F.disputed)) return 'blocked';
   const due = theDueDay(r);
   if (r.kind !== LOAN_OWED && !due && field(r, F.dueWhen)) return 'on-event';
@@ -252,11 +272,16 @@ export function theGroupOf(r: ABillOnTheBoard, input: TheCollectionsInput): AGro
   return late ? 'behind-in-touch' : 'on-track';
 }
 
+/** "Expected in March 2027, when the inception report is done", and the month the contract planned where it moved. */
+const theMonthExpected = (m: AMilestoneKept): string =>
+  `Expected in ${aMonthInWords(m.expectedMonth!)}${m.plannedMonth && m.plannedMonth !== m.expectedMonth ? ` instead of ${aMonthInWords(m.plannedMonth)}` : ''}, when ${m.milestone} is done`;
+
 export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollectionsBoard {
   const { type, now, zone, reader } = input;
   const loans = type === 'loans';
   const bill = input.billWord;
   const bills = theBillsPlural(bill);
+  const one = withItsArticle(bill);
   const today = theDayOf(now, zone);
   const nameOf = (pid: string | null | undefined) => {
     if (!pid) return 'Nobody';
@@ -277,8 +302,10 @@ export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollect
 
   /* ------------------------------------------------------------ the headline: what is due, and how much of it is paid */
   const dueRows = rows.filter(({ r, group }) => group === 'paid' || (group !== 'not-raised' && group !== 'on-event' && (() => { const d = theDueDay(r); return !!d && d <= today; })()));
-  const currency = rows.map(({ r }) => amountOf(r)?.currency).find(Boolean) ?? 'KES';
-  const sum = (xs: { r: ABillOnTheBoard }[]) => xs.reduce((a, { r }) => a + (amountOf(r)?.value ?? 0), 0);
+  const currencies = [...new Set(rows.map(({ r }) => amountOf(r)?.currency).filter(Boolean))];
+  /* Only for a share of the money: with two currencies there is none, and the share is of how many. */
+  const sum = (xs: { r: ABillOnTheBoard }[]) => (currencies.length > 1 ? 0 : xs.reduce((a, { r }) => a + (amountOf(r)?.value ?? 0), 0));
+  const sumSaid = (xs: { r: ABillOnTheBoard }[]) => theSumSaid(xs.map(({ r }) => amountOf(r)));
   const paidRows = rows.filter((x) => x.group === 'paid');
   const proven = paidRows.filter(({ r }) => r.proof.length > 0);
   const saidOnly = paidRows.filter(({ r }) => r.proof.length === 0);
@@ -294,8 +321,8 @@ export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollect
   let bar: TheCollectionsBoard['bar'] = null;
   if (!rows.length) {
     answer = reader.runsIt
-      ? (loans ? 'No loan is on record yet.' : `No ${bill} is on record yet.`)
-      : (loans ? 'Your loan is not on record yet.' : `No ${bill} that you follow up is on record yet.`);
+      ? (loans ? 'There are no loans here yet.' : `There are no ${bills} here yet.`)
+      : (loans ? 'Your loan has not been added yet.' : `You do not follow up any ${bills} yet.`);
   } else if (!dueRows.length) {
     answer = loans ? 'No repayment has fallen due yet.' : `No ${bill} has fallen due yet.`;
   } else {
@@ -304,7 +331,7 @@ export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollect
     const share = dueAmount > 0 ? Math.round((provenAmount / dueAmount) * 100) : Math.round((proven.length / dueRows.length) * 100);
     const saidShare = dueAmount > 0 ? Math.round((saidAmount / dueAmount) * 100) : Math.round((saidOnly.length / dueRows.length) * 100);
     bar = { proven: share, said: saidShare };
-    const first = `${share}% of what’s due ${loans ? 'is repaid' : 'is paid'}, on proof.`;
+    const first = `${share}% of what’s due ${loans ? 'is repaid' : 'is paid'}, with proof.`;
     if (!reader.runsIt) {
       /* A person reads their own, as "you". */
       const mineOpen = rows.filter(({ group }) => group !== 'paid' && group !== 'on-event' && group !== 'not-raised');
@@ -317,11 +344,11 @@ export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollect
           ? `Your repayment${amt ? ` of ${money(amt.value, amt.currency)}` : ''} is paid${proven.length ? ', and a repayment record shows it' : ', as you said. No repayment record shows it yet'}.`
           : `Your repayment${amt ? ` of ${money(amt.value, amt.currency)}` : ''} fell due${due ? ` on ${aDayInWords(due, zone)}` : ''}, and it is not paid yet.${promise ? ` You promised to pay by ${aDayInWords(promise.by, zone, true)}.` : ''}`;
       } else {
-        answer = `Of ${money(dueAmount, currency)} due on your ${bills}, ${sum(proven) ? `${money(sum(proven), currency)} is paid with proof` : 'none is paid with proof yet'}${saidOnly.length ? `, and ${money(sum(saidOnly), currency)} on your word only` : ''}.${behind.length ? ` ${nOf(behind.length)} ${behind.length === 1 ? 'is' : 'are'} behind, but the ${behind.length === 1 ? 'client is' : 'clients are'} in touch.` : ''}`;
+        answer = `Of ${sumSaid(dueRows) || nOf(dueRows.length).toLowerCase()} due on your ${bills}, ${sumSaid(proven) ? `${sumSaid(proven)} is paid with proof` : 'none is paid with proof yet'}${saidOnly.length ? `, and ${sumSaid(saidOnly) || nOf(saidOnly.length).toLowerCase()} on your word only` : ''}.${behind.length ? ` ${nOf(behind.length)} ${behind.length === 1 ? 'is' : 'are'} behind, but the ${behind.length === 1 ? 'client is' : 'clients are'} in touch.` : ''}`;
       }
     }
     const second = saidOnly.length
-      ? ` A further ${dueAmount > 0 ? money(saidAmount, currency) : nOf(saidOnly.length)} is paid on somebody’s word, with no proof yet.`
+      ? ` A further ${sumSaid(saidOnly) || nOf(saidOnly.length)} is paid because somebody said so, with no proof yet.`
       : '';
     const third = behind.length
       ? ` ${nOf(behind.length)} ${behind.length === 1 ? 'is' : 'are'} behind, but ${loans ? 'still in touch' : `the ${behind.length === 1 ? 'client is' : 'clients are'} in touch`}.`
@@ -342,10 +369,16 @@ export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollect
     if (toRaise) {
       const late = Math.max(0, daysBetween(toRaise.day, today));
       const raiser = input.raising?.raiser ?? null;
+      const ready = theInvoicesToRaise([r as any], today).map((i) => itIsReadyToRaise(i, bill))[0];
+      if (ready) {
+        const [first, ...rest] = ready.split(/(?<=\.)\s+/);
+        need.push({ ref: `bill-${r.id}`, rank: 2, title: first.replace(/\.$/, ''), says: `${rest.join(' ')}${raiser ? ` ${raiser} ${raiser === 'You' ? 'raise' : 'raises'} it.` : ''}` });
+        continue;
+      }
       need.push({ ref: `bill-${r.id}`,
         /* Late to raise before anything else, the most overdue first. */
         rank: late > 0 ? -late : 2,
-        title: late > 0 ? `A ${bill} for ${whoOf(r)} is ${late === 1 ? 'one day' : `${late} days`} late to raise` : `A ${bill} for ${whoOf(r)} is due to be raised today`,
+        title: late > 0 ? `${Cap(one)} for ${whoOf(r)} is ${late === 1 ? 'one day' : `${late} days`} late to raise` : `${Cap(one)} for ${whoOf(r)} is due to be raised today`,
         says: `${whenItWasDue(toRaise)}${amt ? ` It is for ${money(amt.value, amt.currency)}.` : ''}${raiser ? ` ${raiser === 'You' ? 'You raise it, and have' : `${raiser} raises it, and has`} not said it is raised.` : ''}`,
       });
       continue;
@@ -371,7 +404,7 @@ export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollect
       const raised = !!field(r, F.number) && r.stage !== NOT_YET_RAISED;
       need.push({ ref: `bill-${r.id}`,
         rank: 2,
-        title: raised ? `${Cap(aBill(r))} fell due on ${aDayInWords(ev.day, zone)}` : `A ${bill} for ${who} fell due on ${aDayInWords(ev.day, zone)}, and it is not raised yet`,
+        title: raised ? `${Cap(aBill(r))} fell due on ${aDayInWords(ev.day, zone)}` : `${Cap(one)} for ${who} fell due on ${aDayInWords(ev.day, zone)}, and it is not raised yet`,
         says: `${whenItFallsDue} ${said}${amt ? ` It is for ${money(amt.value, amt.currency)}${raised ? ', and nothing is paid yet' : ''}.` : raised ? ' Nothing is paid yet.' : ''}${followsUp}`,
       });
     } else if (group === 'not-heard') {
@@ -389,7 +422,7 @@ export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollect
       const words = field(r, F.disputed) || field(r, F.inTheWay);
       need.push({ ref: `bill-${r.id}`,
         rank: 3,
-        title: loans ? `${who === 'You' ? 'Your loan is' : `${who}’s loan is`} blocked` : `${who} disputes ${field(r, F.number) ? `${bill} ${field(r, F.number)}` : `a ${bill}`}`,
+        title: loans ? `${who === 'You' ? 'Your loan is' : `${who}’s loan is`} blocked` : `${who} disputes ${field(r, F.number) ? `${bill} ${field(r, F.number)}` : one}`,
         says: `${Cap(aBill(r))}${amountWords}. ${Cap(midName(r.ownerParticipantId))} said, “${stop(words)}.”${followsUp}`,
       });
     } else if (group === 'paid' && !r.proof.length) {
@@ -402,7 +435,7 @@ export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollect
       const when = field(r, F.dueWhen);
       need.push({ ref: `bill-${r.id}`,
         rank: 5,
-        title: `A ${bill} for ${who} is not raised yet`,
+        title: `${Cap(one)} for ${who} is not raised yet`,
         says: `${when ? `It falls due when ${stop(when.replace(/^when\s+/i, '')).replace(/^./, (c) => c.toLowerCase())}.` : 'Nobody has said when it falls due.'}${amountWords ? ` It is for ${amt ? money(amt.value, amt.currency) : ''}.` : ''}${followsUp}`,
       });
     }
@@ -440,8 +473,8 @@ export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollect
     switch (g) {
       case 'paid': {
         const p = rows.filter((x) => x.group === 'paid' && x.r.proof.length).length;
-        if (!p) return n === 1 ? 'On somebody’s word only, with no proof yet.' : 'All on somebody’s word only, with no proof yet.';
-        return p === n ? (n === 1 ? 'With proof.' : 'All with proof.') : `${count(p)} with proof, and ${countLower(n - p)} on somebody’s word only.`;
+        if (!p) return n === 1 ? 'Somebody said so, with no proof yet.' : 'Somebody said so for all of them, with no proof yet.';
+        return p === n ? (n === 1 ? 'With proof.' : 'All with proof.') : `${count(p)} with proof, and ${countLower(n - p)} said to be paid, with no proof yet.`;
       }
       case 'on-track': {
         if (loans) return 'Repaying on time.';
@@ -454,7 +487,7 @@ export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollect
       case 'behind-in-touch': return loans ? 'Behind on a repayment, and still checking in.' : 'Past the day it fell due or the day the client promised, and the client is in touch.';
       case 'blocked': return loans ? 'Something stops the repayment, in the borrower’s own words.' : 'The client disputes it, or something stops it being paid.';
       case 'not-heard': return loans ? `No check-in and no repayment for ${NOT_HEARD_DAYS / 7} weeks.` : `Past due, and nobody has heard from the client for ${NOT_HEARD_DAYS / 7} weeks.`;
-      case 'on-event': return 'It falls due when something happens in the matter, which has not happened yet.';
+      case 'on-event': return 'It falls due when something happens, which has not happened yet.';
       case 'not-raised': return `It should go out, and nobody has raised it yet.`;
     }
   };
@@ -478,9 +511,10 @@ export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollect
       ? (due < today && group !== 'paid'
         ? `${aDayInWords(due, zone)}, ${daysBetween(due, today) === 1 ? 'yesterday' : `${daysBetween(due, today)} days ago`}${r.event ? `, when ${asHappened(r.event.event)}` : ''}`
         : `${aDayInWords(due, zone)}${r.event ? `, when ${asHappened(r.event.event)}` : ''}`)
+      : theMilestoneItWaitsFor(r)?.expectedMonth ? theMonthExpected(theMilestoneItWaitsFor(r)!)
       : when ? `When ${stop(when.replace(/^when\s+/i, '')).replace(/^./, (c) => c.toLowerCase())}` : 'Not said yet';
     /* What a document says is read by whoever runs the check-in and by the person who added it (Release 1B's rule for evidence); anybody else reads only that proof is there. */
-    const proofWords = r.proof.filter((p) => reader.runsIt || (!!reader.participantId && p.addedBy === reader.participantId)).map((p) => `${p.readAs === 'A payment' ? 'A payment record' : p.readAs} was added on ${aDayInWords(new Date(p.on), zone)}.${p.shows ? ` It reads, “${stop(p.shows)}.”` : ''}`);
+    const proofWords = r.proof.filter((p) => mayReadWhatAFileShows(reader, p.addedBy)).map((p) => `${p.name ? `${p.name.charAt(0).toUpperCase()}${p.name.slice(1)}` : 'A payment record'} was added on ${aDayInWords(new Date(p.on), zone)}.${p.shows ? ` ${stop(p.shows)}.` : ''}`);
     const payment: ACollectionsRow['payment'] = group === 'paid'
       ? (r.proof.length
         ? { says: `Paid${paidDay ? ` on ${aDayInWords(paidDay, zone)}` : ''}, with proof`, mark: 'proven' }
@@ -502,7 +536,7 @@ export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollect
     }
     const nextStep = field(r, F.nextStep);
     const nextBy = aDay(field(r, F.nextStepBy));
-    const next = nextStep ? `${Cap(stop(nextStep))}${nextBy ? `, by ${aDayInWords(nextBy, zone, true)}` : ''}.` : group === 'paid' ? 'Nothing more.' : 'Nothing booked yet.';
+    const next = nextStep ? `${Cap(stop(nextStep))}${nextBy ? `, by ${aDayInWords(nextBy, zone, true)}` : ''}.` : group === 'paid' ? 'Nothing more.' : theMilestoneOf(r)?.progress ?? 'Nothing booked yet.';
     const inTheWay = field(r, F.disputed) || field(r, F.inTheWay);
     const out: ACollectionsRow = {
       id: r.id, group,
@@ -538,7 +572,7 @@ export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollect
     /* Browser test, 20 October: a borrower with one loan read "It is shown. Each one’s proof is filed on it". One row is said as one. */
     foot: !eachRow.length ? null
       : eachRow.length === 1 ? ((eachRow[0].proof ?? []).length || eachRow[0].payment?.mark === 'proven' ? 'Its proof is filed on it, from the slips and messages people added.' : 'Nothing is filed on it yet. A slip or a message added to it shows here.')
-      : `All ${countLower(eachRow.length)} are shown. Each one’s proof is filed on it, from the slips and messages people added.`,
+      : `${eachRow.length === 2 ? 'Both' : `All ${countLower(eachRow.length)}`} are shown. Each one’s proof is filed on it, from the slips and messages people added.`,
   };
 
   /* ------------------------------------------------------------ one client, one kind of work, or how we bill? */
@@ -575,7 +609,7 @@ export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollect
   /* RELEASE 3: the raising pattern, named after it has happened more than once, with its instances. */
   if (input.raising?.pattern && reader.runsIt) patternRows.unshift({ title: input.raising.pattern.says, says: input.raising.pattern.instances.join(' '), tag: 'Raised late' } as any);
   const patterns = {
-    heading: loans ? 'One person, a place, or the model?' : 'One client, one kind of work, or how we bill?',
+    heading: loans ? 'One person, a place, or the model?' : 'What keeps causing late payment?',
     note: 'Patterns named after three check-ins in a row',
     rows: patternRows,
     empty: patternRows.length ? null : 'Nothing has come up in three check-ins in a row yet.',
@@ -609,7 +643,7 @@ export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollect
   const followUp = {
     heading: loans ? 'Support given, and whether it helped' : 'Follow-up given, and whether it helped',
     rows: followRows,
-    empty: followRows.length ? null : 'No follow-up is on record yet.',
+    empty: followRows.length ? null : 'Nobody has followed up yet.',
   };
 
   /* ------------------------------------------------------------ what the systems show */
@@ -627,10 +661,10 @@ export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollect
     const disputed = rows.filter(({ group }) => group === 'blocked');
     const raise = rows.filter(({ group }) => group === 'not-raised');
     const outcomes: { says: string; more: string }[] = [];
-    if (late.length) outcomes.push({ says: loans ? 'Follow up the borrowers behind' : `Follow up the ${bills} behind`, more: `${nOf(late.length)}${sum(late) ? `, ${money(sum(late), currency)}` : ''}.` });
-    if (disputed.length) outcomes.push({ says: loans ? 'Sort out what stops the repayments' : `Settle the disputed ${disputed.length === 1 ? bill : bills}`, more: `${nOf(disputed.length)}${sum(disputed) ? `, ${money(sum(disputed), currency)}` : ''}.` });
+    if (late.length) outcomes.push({ says: loans ? 'Follow up the borrowers behind' : `Follow up the ${bills} behind`, more: `${nOf(late.length)}${sumSaid(late) ? `, ${sumSaid(late)}` : ''}.` });
+    if (disputed.length) outcomes.push({ says: loans ? 'Sort out what stops the repayments' : `Settle the disputed ${disputed.length === 1 ? bill : bills}`, more: `${nOf(disputed.length)}${sumSaid(disputed) ? `, ${sumSaid(disputed)}` : ''}.` });
     if (raise.length) outcomes.push({ says: `Raise the ${raise.length === 1 ? bill : bills} not yet raised`, more: `${nOf(raise.length)}, in your own system. Groundwork never raises one.` });
-    if (saidOnly.length) outcomes.push({ says: 'Ask for proof of what is said to be paid', more: `${nOf(saidOnly.length)}${sum(saidOnly) ? `, ${money(sum(saidOnly), currency)}` : ''}.` });
+    if (saidOnly.length) outcomes.push({ says: 'Ask for proof of what is said to be paid', more: `${nOf(saidOnly.length)}${sumSaid(saidOnly) ? `, ${sumSaid(saidOnly)}` : ''}.` });
     const signals: NonNullable<TheCollectionsBoard['heading']>['signals'] = [];
     if (dueRows.length) signals.push({ says: `${bar?.proven ?? 0}% of what’s due is paid with proof`, from: 'From the slips and messages filed on each one', tone: 'watch' });
     const missed = rows.filter(({ r }) => theOpenPromise(r, today)?.missed).length;
@@ -642,7 +676,7 @@ export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollect
       outcomes,
       outcomesSays: outcomes.length ? null : 'Nothing is behind, disputed or waiting to be raised, so there is nothing to decide yet.',
       signals,
-      signalsSays: signals.length ? null : 'No signal is on record yet.',
+      signalsSays: signals.length ? null : 'There are no signals yet.',
       whatWouldSettleIt: loans
         ? 'A check-in from each borrower behind or not heard from, and a repayment record for each repayment said.'
         : `A date from each client behind, and a slip, a message or the accounting system’s record for each payment said.`,
@@ -657,5 +691,16 @@ export function buildTheCollectionsBoard(input: TheCollectionsInput): TheCollect
    * lead's loans board only. They are left off what is served to a borrower, not hidden on the screen; whoever runs it still reads both.
    */
   const aBorrower = loans && !reader.runsIt;
-  return { type, billWord: bill, question, answer, answerFrom, bar, needsYou, stand, every, patterns, followUp: aBorrower ? null : followUp, systems: aBorrower ? null : systems, heading, ...(input.raising ? { raisingInvoices: true as const } : {}) };
+  return withNothingOfWhatItDoesNotHold({ type, billWord: bill, question, answer, answerFrom, bar, needsYou, stand, every, patterns, followUp: aBorrower ? null : followUp, systems: aBorrower ? null : systems, heading, ...(input.raising ? { raisingInvoices: true as const } : {}) }, rows.length > 0);
+}
+
+/**
+ * A BOARD WITH NO ITEMS SHOWS NONE OF THE PARTS ABOUT ITEMS (recording 22, the empty Federal requests board). Its headline already says
+ * there are none, or that they are being put on it; under it, the list of items had a heading over nothing, the patterns said "Nothing has
+ * come up again and again", the follow-up said "Nobody has followed up yet", and the systems spoke of systems in general. The one owner for
+ * every collections-kind board, the office's included: with no items, the list, the patterns, the follow-up and the systems are not served.
+ */
+export function withNothingOfWhatItDoesNotHold(b: TheCollectionsBoard, hasItems: boolean): TheCollectionsBoard {
+  if (hasItems) return b;
+  return { ...b, every: { ...b.every, empty: null, foot: null }, patterns: { ...b.patterns, rows: [], empty: null, foot: null }, followUp: null, systems: null };
 }

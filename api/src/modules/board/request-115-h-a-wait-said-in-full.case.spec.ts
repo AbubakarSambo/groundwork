@@ -68,9 +68,9 @@ describe('request 115 (h): who is waiting on whom, in one sentence for each read
 });
 
 describe('the sentence on its own', () => {
-  it('says somebody outside the check-in where nobody is named, and a colleague in lower case mid-sentence', () => {
+  it('says somebody who is not named where nobody is named, and a colleague in lower case mid-sentence', () => {
     expect(aWaitSaidInFull({ from: 'Baraka Otieno', fromParticipantId: 'p-b', on: null, onParticipantId: null }, null))
-      .toBe('Baraka Otieno is waiting on somebody outside this check-in.');
+      .toBe('Baraka Otieno is waiting on somebody who is not named.');
     expect(aWaitSaidInFull({ from: 'A colleague', fromParticipantId: 'p-x', on: 'A colleague', onParticipantId: 'p-y' }, 'p-b'))
       .toBe('A colleague is waiting on a colleague.');
   });

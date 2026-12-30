@@ -1,6 +1,7 @@
+import { mayBeQuoted } from '../conversation/their-words-as-said';
 import { GROUNDWORKS_OWN_OFFER } from '../conversation/a-promise-is-theirs-not-ours';
 import { howManyCheckIns } from './which-check-in-it-is';
-import { wasAQuietClose } from './an-answer-includes-a-refusal';
+import { isAnAccountGiven } from './an-answer-includes-a-refusal';
 import { theSessionsDoneBy } from './the-sessions-done';
 import { isShut } from './a-ground-that-has-ended';
 import { whatNeedsYou, type ListedCheckIn, type Need } from './what-needs-you';
@@ -66,6 +67,8 @@ export interface OwnedTargetRow {
   name: string;
   target: number | null;
   count: number | null;
+  /** What you last reported of it, while it is not the count (whatTheyReportedBesideTheTarget; fix round 28, BJ). */
+  saidBeside?: string | null;
 }
 
 export interface GroundCommitmentRow {
@@ -82,6 +85,10 @@ export interface GroundCommitmentRow {
   createdAt?: Date | string | null;
   /** The promise as a clear action, kept beside their words (fix plan, pattern 5). What is shown, where there is one. */
   action?: string | null;
+  /** Whether `text` is the words they typed (mayBeQuoted). */
+  saidWordForWord?: boolean | null;
+  /** Who said the words that settled it, by their place in the check-in (fix round 29, D-02-R29-04). */
+  settledByParticipantId?: string | null;
 }
 
 export interface CoachingRow {
@@ -119,6 +126,8 @@ export interface SomethingYouSaid {
   /** Their own words for when, as said. Never turned into a date. */
   when: string | null;
   checkIn: string;
+  /** The check-in it was said in, so Today can link to it without matching its name. */
+  groundId: string;
   state: SaidState;
   /** The word the screen shows beside it. */
   stateSays: string;
@@ -128,6 +137,8 @@ export interface SomethingYouSaid {
   saidAt?: string | null;
   /** When it was kept or not done, as a moment. Left off while it is open. */
   settledOn?: string;
+  /** Their own words, only where they typed them word for word (mayBeQuoted): `text` is the promise as an action, never a quote (D-02-R26-04). */
+  theirWords?: string;
 }
 
 /**
@@ -157,7 +168,8 @@ export interface YourPattern extends AServedPattern {
 
 export interface YourBoard {
   checkIns: YourCheckIn[];
-  turns: Pick<Need, 'key' | 'title' | 'detail' | 'action'>[];
+  /** Your turns, as Today words them, with the check-in's own name and whether it is your first there, so the You board can list them by name. */
+  turns: (Pick<Need, 'key' | 'title' | 'detail' | 'action'> & { checkIn: string; first: boolean })[];
   goals: YourGoal[];
   saidYoudDo: SomethingYouSaid[];
   todos: { id: string; text: string; when: string | null }[];
@@ -197,7 +209,9 @@ function sessionsLine(done: number): string {
 export function aboutTheReaderAsYou(text: string, firstNames: readonly string[]): string {
   const names = firstNames.map((n) => n.trim()).filter(Boolean).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   if (!names.length) return text;
-  return text.replace(new RegExp(`^(?:${names.join('|')})\\s+is\\s+(aiming for|working on|working to|trying to)\\b`, 'iu'), (_m, what) => `You are ${what}`);
+  /* And an aim that starts with the lead's own words ends with whose it is: "… for Kito Dube." to Kito is "… for you." (D-324W). */
+  return text.replace(new RegExp(`^(?:${names.join('|')})\\s+is\\s+(aiming for|working on|working to|trying to)\\b`, 'iu'), (_m, what) => `You are ${what}`)
+    .replace(new RegExp(`\\bfor (?:${names.join('|')})(?:\\s+\\p{Lu}[\\p{L}'’-]*)*\\.$`, 'u'), 'for you.');
 }
 
 /** A bare field name ("shops"), not a phrase anybody wrote as a sentence: one lowercase word. */
@@ -373,6 +387,8 @@ export interface APromiseAndItsState extends SomethingYouSaid {
   explicit?: boolean | null;
   /** The state in the commitment's own words: DONE, NOT_DONE or UNKNOWN. */
   status: 'DONE' | 'NOT_DONE' | 'UNKNOWN';
+  /** Who said the words that settled it, the promise's own (settledByParticipantId). */
+  settledByParticipantId?: string | null;
 }
 
 /**
@@ -427,7 +443,8 @@ export function onePromiseOneState(
       id: c.id, text: c.action?.trim() || asAnAction(rawText), when: state === 'open' ? whenItWasFor(c.whenSaid, c.createdAt, now) : whenInOneForm(c.whenSaid),
       checkIn: labelOf(c.groundId), state, stateSays: STATE_SAYS[state], ...(by ? { settledBy: by } : {}),
       saidAt: c.createdAt ? new Date(c.createdAt).toISOString() : null, t: time(c.createdAt), open: state === 'open', groundId: c.groundId,
-      raw: rawText, whenSaid: c.whenSaid ?? null, createdAt: c.createdAt ?? null, settledAt: c.settledAt ?? null,
+      raw: rawText, whenSaid: c.whenSaid ?? null, createdAt: c.createdAt ?? null, settledAt: c.settledAt ?? null, settledByParticipantId: c.settledByParticipantId ?? null,
+      ...(mayBeQuoted(c.saidWordForWord) ? { theirWords: rawText } : {}),
       ...(c.explicit !== undefined ? { explicit: c.explicit } : {}),
       status: state === 'kept' ? 'DONE' : state === 'not_done' ? 'NOT_DONE' : 'UNKNOWN',
     });
@@ -458,6 +475,8 @@ export function yourBoard(
     todos: TodoRow[];
     /** The reader's own approved leave, whole days (week 23). Nothing from those days counts against them. */
     leave?: { from: Date; to: Date }[];
+    /** The check-ins whose report is ready by its one state (D-255A). Where given, only those are listed as your own reports. */
+    reportReady?: Set<string>;
   },
   now: Date = new Date(),
 ): YourBoard {
@@ -488,14 +507,14 @@ export function yourBoard(
     const done = me
       /* Finished only when they answered it (night quality run 2): Jared read "You have finished four check-ins." with two answered,
          because two closed by the clock with nothing said. */
-      ? (g.checkIns ?? []).filter((c) => !c.isSetup && c.participantId === me.id && c.status === 'COMPLETED' && !wasAQuietClose(c as any))
+      ? (g.checkIns ?? []).filter((c) => !c.isSetup && c.participantId === me.id && isAnAccountGiven(c as any))
       : [];
     /* The number said is the one owner's (the-sessions-done): a check-in answered and then corrected is two rows and one check-in (Joel read "two" for one finished and one stopped). */
     const doneCount = me ? theSessionsDoneBy(g.checkIns ?? [], me.id) : 0;
     const parts = [youRunIt ? 'You run this check-in.' : null, me ? sessionsLine(doneCount) : null].filter(Boolean);
     checkIns.push({ id: g.id, label: g.label, youRunIt, line: parts.join(' '), to: `/grounds/${g.id}` });
 
-    const last = [...done].sort((a, b) => time(b.completedAt) - time(a.completedAt))[0];
+    const last = [...done].filter((c) => !rows.reportReady || rows.reportReady.has((c as any).id)).sort((a, b) => time(b.completedAt) - time(a.completedAt))[0];
     if (last) {
       ownReports.push({
         checkIn: g.label,
@@ -512,7 +531,9 @@ export function yourBoard(
   /* Your turns: the same "your turn" Today shows, so the two pages never disagree. */
   const turns = whatNeedsYou(mine, { userId: reader.userId, organizationId: reader.organizationId }, [], now)
     .needs.filter((n) => n.key.startsWith('turn-'))
-    .map(({ key, title, detail, action }) => ({ key, title, detail, action }));
+    .map(({ key, title, detail, action, groundId, first }) => ({
+      key, title, detail, action, checkIn: mine.find((g) => g.id === groundId)?.label ?? title, first: !!first,
+    }));
 
   /* What is expected of you: open, about you alone, and not a thing you said you would do. */
   const goals: YourGoal[] = [];
@@ -556,7 +577,7 @@ export function yourBoard(
     const figures = theFiguresIn(t.name);
     if (figures) for (let i = goals.length - 1; i >= 0; i -= 1) if (goals[i].checkIn === labelOf.get(t.groundId) && theFiguresIn(goals[i].says.split(/ You have /)[0]) === figures) goals.splice(i, 1);
     if (figures && goals.some((g) => g.checkIn === labelOf.get(t.groundId) && theFiguresIn(g.says.split(/ You have /)[0]) === figures)) continue;
-    goals.push({ id: t.id, says: goalFromTarget(t, myFirstNames), checkIn: labelOf.get(t.groundId)! });
+    goals.push({ id: t.id, says: [goalFromTarget(t, myFirstNames), t.saidBeside].filter(Boolean).join(' '), checkIn: labelOf.get(t.groundId)! });
   }
 
   /* What you said you would do, in your own check-ins: the one reading of a promise and its state (onePromiseOneState, below), which
@@ -582,7 +603,7 @@ export function yourBoard(
     turns,
     goals,
     /* When it was settled is served too (Hafsah, 21 November: "commitments, open and kept, with dates"): the person's own promise, on their own page. */
-    saidYoudDo: said.map(({ t: _t, open: _o, groundId: _g, raw: _r, whenSaid: _w, createdAt: _c, settledAt, explicit: _e, status: _st, ...s }) => ({
+    saidYoudDo: said.map(({ t: _t, open: _o, raw: _r, whenSaid: _w, createdAt: _c, settledAt, explicit: _e, status: _st, ...s }) => ({
       ...s, ...(s.state !== 'open' && settledAt ? { settledOn: new Date(settledAt as any).toISOString() } : {}),
     })),
     todos: rows.todos
@@ -603,12 +624,12 @@ export function yourBoard(
  */
 export function theOwnWeekOf(board: (Partial<YourBoard> & { askedOfYou?: { items?: { who: string | null; what: string; checkIn: string }[] } | null }) | null | undefined): {
   kept: { kept: number; of: number } | null;
-  open: { text: string; checkIn: string; saidAt?: string | null }[];
+  open: { text: string; checkIn: string; saidAt?: string | null; theirWords?: string }[];
   askedOfYou: { who: string | null; what: string; checkIn: string }[];
 } {
   return {
     kept: board?.keptLately ? { kept: board.keptLately.kept, of: board.keptLately.of } : null,
-    open: (board?.saidYoudDo ?? []).filter((s) => s.state === 'open').map((s) => ({ text: s.text, checkIn: s.checkIn, ...(s.saidAt ? { saidAt: s.saidAt } : {}) })),
+    open: (board?.saidYoudDo ?? []).filter((s) => s.state === 'open').map((s) => ({ text: s.text, checkIn: s.checkIn, ...(s.saidAt ? { saidAt: s.saidAt } : {}), ...(s.theirWords ? { theirWords: s.theirWords } : {}) })),
     askedOfYou: (board?.askedOfYou?.items ?? []).map((i) => ({ who: i.who ?? null, what: i.what, checkIn: i.checkIn })),
   };
 }

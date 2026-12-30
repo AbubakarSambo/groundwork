@@ -91,6 +91,10 @@ async function readEntryStream<T>(
   path: string,
   body: unknown,
   onDelta: (text: string) => void,
+  /* Called on every line the server sends, its "still working" line included (R6-1), so a screen waits while the server is on it. */
+  onAlive?: () => void,
+  /* Setup's reply as soon as it is written, before the reading of the conversation that `done` carries (20-day run, D-076). */
+  onReply?: (r: { reply: string; ready: boolean }) => void,
 ): Promise<T> {
   /*
    * THE TOKEN, WHEN THERE IS ONE, AND THESE ROUTES STAY OPEN WITHOUT IT.
@@ -126,7 +130,9 @@ async function readEntryStream<T>(
       if (data === '[DONE]') continue
       try {
         const evt = JSON.parse(data)
+        onAlive?.()
         if (evt.type === 'delta') onDelta(evt.text)
+        else if (evt.type === 'reply') onReply?.({ reply: evt.reply, ready: !!evt.ready })
         else if (evt.type === 'done') done = evt as T
         else if (evt.type === 'error') failure = evt.message
       } catch { /* ignore malformed keepalive lines */ }
@@ -165,6 +171,8 @@ export interface OnboardResult {
       name?: string;
       /** Twice or more a week: the weekdays she named ("Monday and Thursday"), 0 = Sunday. Absent when she named none. */
       cadenceDays?: number[];
+      /** The days it runs on, 0 = Sunday, as the save will keep them: the days she said, else Monday to Friday. Absent until how often is known. */
+      workingDays?: number[];
       /** An address the lead typed beside a name, kept with that name. */
       peopleEmails?: Record<string, string>;
       // What they actually said about rhythm and length. Absent when they did
@@ -188,6 +196,16 @@ export interface OnboardResult {
       whyItBothersYou?: string;
       whatTheyDontUnderstand?: string;
       whatTheyWouldDoDifferently?: string;
+      /** What the lead said the check-in is about, as its key facts: said back on the panel and kept at the save (D-073). */
+      keyFacts?: { label: string; fact: string }[];
+      /** The questions the check-in will ask, word for word (row 02.05). */
+      questions?: { who: string; question: string }[];
+      /** The time of day it asks, HH:MM, when they named one; none is 8 in the morning. */
+      opensAt?: string;
+      /** Who runs it, when the lead said somebody else does (D-190). */
+      leadName?: string;
+      /** The one weekday it happens on (D-223). */
+      anchorDay?: number;
     };
     ready: boolean;
     /**
@@ -255,8 +273,12 @@ export const entryApi = {
        situation off the transcript every time somebody speaks. See
        what-setup-already-knows-travels-with-it on the API side. */
     soFar?: Record<string, unknown>,
+    /* Every line the server sends, so the screen's wait starts again while the server says it is still working (R6-1). */
+    onAlive?: () => void,
+    /* The reply as soon as it is written: the box opens with it, and the reading follows (D-076). */
+    onReply?: (r: { reply: string; ready: boolean }) => void,
   ): Promise<OnboardResult> =>
-    readEntryStream('/entry/onboard/stream', { messages, scenario, moment, soFar }, onDelta),
+    readEntryStream('/entry/onboard/stream', { messages, scenario, moment, soFar }, onDelta, onAlive, onReply),
 
   /** chat (old form), streamed. */
   chatStream: (
@@ -352,6 +374,12 @@ export const entryApi = {
      *  somebody who has just said they are not a party is still given a session to answer. */
     managingOnly?: boolean
     brief?: string
+    /** What the lead said the check-in is about, as the panel said it back: kept as its key facts (D-073). */
+    keyFacts?: { label: string; fact: string }[]
+    /** The questions the check-in will ask, as setup said them back and the lead kept them (row 02.05). */
+    questions?: { who: string; question: string }[]
+    /** The time of day it asks, HH:MM, as the setup reading heard it. */
+    opensAt?: string
   }, opts?: { ifThereIsOne?: boolean }) =>
     apiClient.post<{
       groundId: string
@@ -363,7 +391,7 @@ export const entryApi = {
       /* `waiting` is true where the invitation has NOT gone: the check-in starts in the future and
          the row is written uninvited, for the cron to send on the day. The screen has to say so, or
          "all participants i added didnt get an email" is what it produces. */
-      contributors?: { email: string; waiting?: boolean; waitingBecause?: 'starts_later' | 'no_seat' | 'mail_failed'; saying?: string }[]
+      contributors?: { email: string; waiting?: boolean; waitingBecause?: 'starts_later' | 'no_seat' | 'mail_failed' | 'waiting_for_approval' | 'ready_to_send' | 'address_not_confirmed'; saying?: string }[]
       failedInvites?: string[]
       /* Why each one failed, in the API's own words. See entry.service.ts. */
       whyInvitesFailed?: { email: string; because: string }[]

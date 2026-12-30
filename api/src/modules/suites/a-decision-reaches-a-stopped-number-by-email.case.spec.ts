@@ -1,3 +1,4 @@
+import { theWordsOf } from '../email/a-mail-as-it-is-read-for-specs';
 import { ARequestToldOnWhatsApp } from './a-request-told-on-whatsapp.service';
 import { aLeaveRequest } from './a-request-in-words';
 import { STOPPED_SAYING } from '../whatsapp/a-message-outside-the-window';
@@ -30,16 +31,22 @@ describe('a decision on a request reaches the person', () => {
     expect(STOPPED_SAYING).toBe('Stopped. Nothing more comes to this number from Groundwork unless you reply START. Your check-ins are still in Groundwork. Leave and spending decisions still reach you by email.');
   });
 
-  it('by email, in the same sentence, when the WhatsApp message could not go (she said STOP)', async () => {
+  /* Changed 30 December 2026 (every email looks right): the email says the same facts in a layout of its own. */
+  it('by email, with the same facts, when the WhatsApp message could not go (she said STOP)', async () => {
     const { told, email } = world(false);
     expect(await told.decided('org-1', LEAVE, 'approved', 'u-wairimu')).toBe(false);
-    expect(email.sendRequestDecided).toHaveBeenCalledWith('amani@kito.test', 'Hi Amani, your request for leave from Tuesday 20 October to Thursday 22 October was approved by Wairimu. Open Groundwork to read it.', 'leave from Tuesday 20 October to Thursday 22 October', 'approved');
+    expect(email.sendRequestDecided).toHaveBeenCalledTimes(1);
+    const [to, mail, organisation] = email.sendRequestDecided.mock.calls[0];
+    expect([to, mail.subject, organisation]).toEqual(['amani@kito.test', 'Approved: your leave, 20 to 22 October', 'org-1']);
+    expect(theWordsOf(mail)).toBe('Your leave is approved What Leave When 20 to 22 October Approved by Wairimu');
   });
 
   it('a decline carries the reason by email too', async () => {
     const { told, email } = world(false);
     await told.decided('org-1', LEAVE, 'declined', 'u-wairimu', 'Two people are already off that week');
-    expect(email.sendRequestDecided.mock.calls[0][1]).toMatch(/^Hi Amani, your request for leave from Tuesday 20 October to Thursday 22 October was declined by Wairimu\. .*Two people are already off that week.* Open Groundwork to read it\.$/);
+    const mail = email.sendRequestDecided.mock.calls[0][1];
+    expect(mail.subject).toBe('Not approved: your leave, 20 to 22 October');
+    expect(theWordsOf(mail)).toBe('Your leave was not approved What Leave When 20 to 22 October Decided by Wairimu Two people are already off that week Wairimu’s reason');
   });
 
   it('not by email as well when it went on WhatsApp', async () => {

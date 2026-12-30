@@ -1,3 +1,4 @@
+import { whatTheOwnerOfAPlaceNeeds } from '../participants/a-place-in-an-organisation-for-specs';
 import { GroundsService } from './grounds.service';
 
 /**
@@ -50,9 +51,12 @@ function makeService(membershipsById: Record<string, { email: string; firstName:
   };
   const email: any = { sendParticipantInvite: jest.fn(async () => ({})) };
   const usage: any = { emit: () => Promise.resolve() };
+  /* The organisation's lock and the reads of the one owner of a place (group C third review). */
+  whatTheOwnerOfAPlaceNeeds(prisma);
+  whatTheOwnerOfAPlaceNeeds(tx);
   const service = new GroundsService(
     prisma, email,
-    { seatsIncludedFor: async () => null } as any,
+    { seatsIncludedFor: async () => null, theSeatsThePlanIncludes: async () => null } as any,
     { emit: () => Promise.resolve() } as any,
     usage, {} as any,
     { respond: async () => '' } as any,

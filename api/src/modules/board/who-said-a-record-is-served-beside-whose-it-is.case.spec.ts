@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { BoardService } from './board.service';
 import { BoardListener } from './board.listener';
 import { ReportsService } from '../reports/reports.service';
@@ -61,11 +62,13 @@ function boardAs(setup: Setup, userId: string, role: string) {
   const model = (own: Record<string, any> = {}) => ({ ...reads, ...own });
   const prisma = new Proxy({
     ground: model({ findUnique: jest.fn(async () => JSON.parse(JSON.stringify(ground))) }),
-    user: model({ findUnique: jest.fn(async () => ({ role, organizationId: 'org-1' })) }),
+    ...usersWhoBelongAtHome(model({ findUnique: jest.fn(async () => ({ role, organizationId: 'org-1' })) })),
     checkIn: model({ findMany: jest.fn(async () => JSON.parse(JSON.stringify(CHECK_INS))) }),
     recordEntry: model({
       findMany: jest.fn(async (args: any) => {
         const ids: string[] | undefined = args?.where?.id?.in;
+        /* The account reads every line said in the check-in, not only the ones asked for by id. None was replaced. */
+        if (!ids) return args?.where?.replacedAt?.not === null ? [] : setup.lines.filter((l: any) => !l.disputedAt).map((l) => ({ disputedAt: null, type: 'PROGRESS', createdAt: new Date('2026-09-02T16:00:00Z'), ...l }));
         return ids ? setup.lines.filter((l) => ids.includes(l.id) && (args?.where?.disputedAt !== null || !l.disputedAt)).map((l) => ({ disputedAt: null, ...l })) : [];
       }),
     }),
@@ -155,5 +158,28 @@ describe('who said a record, where people see only themselves', () => {
       expect(row.saidBy).toBe('Baraka');
       expect(row.saidByParticipantId).toBe('p-baraka');
     }
+  });
+});
+
+/*
+ * A DEAL WRITTEN DOWN FROM A LINE THAT REPEATS AN EARLIER ONE IS STILL ITS SPEAKER'S (27 December 2026). The line was looked up among the lines
+ * counted, which leave a restatement out, so the board served Baraka's deal as Rukia's, showed it to her, and said nobody had said it.
+ */
+describe('a deal written down from something Baraka said twice', () => {
+  const SAID = 'Rukia has Nyama Choma Palace at the quote stage.';
+  const twice: Setup = {
+    ...NAMED_BY_ANOTHER,
+    lines: [{ id: 'e-first', participantId: 'p-baraka', text: SAID }, { id: 'e-again', participantId: 'p-baraka', text: `${SAID} Same as last week.` }],
+    items: [item('w-1', 'deal', 'Nyama Choma Palace', { stage: 'Quoted', ownerParticipantId: 'p-rukia', sourceEntryId: 'e-again' })],
+  };
+
+  it('Amina, who runs it, reads that Baraka said it and that it is his', async () => {
+    const [row] = rowsOf(await boardAs(twice, ...AMINA));
+    expect(row).toMatchObject({ owner: 'Baraka Otieno', saidBy: 'Baraka', knownSays: 'Someone said it.' });
+  });
+
+  it('Baraka reads it among his own, and Rukia does not read it', async () => {
+    expect(rowsOf(await boardAs(twice, ...BARAKA)).map((r: any) => r.name)).toEqual(['Nyama Choma Palace']);
+    expect(rowsOf(await boardAs(twice, ...RUKIA)).map((r: any) => r.name)).toEqual([]);
   });
 });

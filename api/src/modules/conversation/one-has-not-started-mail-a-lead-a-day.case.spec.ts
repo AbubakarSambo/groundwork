@@ -1,3 +1,4 @@
+import { theLinesOf, theWordsOf } from '../email/a-mail-as-it-is-read-for-specs';
 import { RemindService } from './remind.service';
 import { theOneEmailForTheLead, theEmailForTheLead } from './chasing-belongs-to-the-lead';
 import { ROUTINE_EMAILS } from '../engagement/one-routine-message-a-day';
@@ -30,7 +31,7 @@ async function sweep(outcome: 'sent' | 'suppressed') {
     groundParticipant: { findMany: jest.fn(async () => []), update: jest.fn(async () => ({})), findUnique: jest.fn(async () => null) },
     leaveRequest: { findMany: jest.fn(async () => []) },
   };
-  const email: any = { sendNudge: jest.fn(), sendWhoHasNotStarted: jest.fn(async (to: string, subject: string, text: string) => { told.push({ to, subject, text }); return outcome; }), buildCheckInUrl: (i: string) => i, frontendUrl: 'https://app.test' };
+  const email: any = { sendNudge: jest.fn(), sendWhoHasNotStarted: jest.fn(async (to: string, mail: { subject: string; html: string }) => { told.push({ to, subject: mail.subject, text: theLinesOf(mail).join('\n') }); return outcome; }), buildCheckInUrl: (i: string) => i, frontendUrl: 'https://app.test' };
   await new RemindService(prisma, email, { tell: async () => [] } as any).sendScheduledNudges();
   return { told, stamped };
 }
@@ -43,7 +44,7 @@ describe('one has-not-started mail a lead a day', () => {
     const { told, stamped } = await sweep('sent');
     expect(told).toHaveLength(1);
     expect(told[0].to).toBe('mira@x.test');
-    for (const w of ['"Sales plan"', '"Hiring"', '"Launch"', 'Grace and Alan', 'Ines', 'Omar']) expect(told[0].text).toContain(w);
+    for (const w of ['Sales plan', 'Hiring', 'Launch', 'Grace and Alan', 'Ines', 'Omar']) expect(told[0].text).toContain(w);
     expect(stamped).toHaveLength(1);
     expect(stamped[0].sort()).toEqual(['c1', 'c2', 'c3', 'c4']);
   });
@@ -63,36 +64,42 @@ describe('one has-not-started mail a lead a day', () => {
 describe('what the lead reads', () => {
   const g = (over: any = {}) => ({ groundLabel: 'Sales plan', whoHasNotStarted: ['Ines'], chasedOn: [3, 7, 14], remindedNames: ['Ines'], lastRemindedOn: '19 October', ...over });
 
-  it('never puts a capital letter after the comma that follows her name', () => {
+  /* Changed 30 December 2026 (every email looks right): there is no greeting, so who has not started opens the subject and the headline, as a sentence does. */
+  it('says who has not started as a sentence, with one capital letter at its start', () => {
     for (const who of [['Someone'], ['Someone', 'Someone'], ['Ines'], ['Grace', 'Alan']]) {
-      const text = theOneEmailForTheLead({ leadName: 'Mira', grounds: [g({ whoHasNotStarted: who, remindedNames: who })], link: 'https://app.test' })!.text;
-      expect(text.split('\n')[0]).not.toMatch(/, [A-Z](?!ra|lan|nes)/);
+      const m = theOneEmailForTheLead({ leadName: 'Mira', grounds: [g({ whoHasNotStarted: who, remindedNames: who })], link: 'https://app.test' })!;
+      expect(theLinesOf(m)[0]).toMatch(/^[A-Z]/);
+      expect(theLinesOf(m)[0]).not.toMatch(/(, | and )[A-Z](?!lan)/);
     }
-    expect(theOneEmailForTheLead({ leadName: 'Mira', grounds: [g({ whoHasNotStarted: ['Someone', 'Someone'], remindedNames: ['Someone', 'Someone'] })], link: 'x' })!.text.split('\n')[0])
-      .toBe('Hi Mira, two people have not started the check-in on "Sales plan".');
+    expect(theLinesOf(theOneEmailForTheLead({ leadName: 'Mira', grounds: [g({ whoHasNotStarted: ['Someone', 'Someone'], remindedNames: ['Someone', 'Someone'] })], link: 'x' })!)[0])
+      .toBe('Two people haven’t started');
   });
 
   it('says the reminders have stopped once, not twice', () => {
-    const text = theOneEmailForTheLead({ leadName: 'Mira', grounds: [g()], link: 'x' })!.text;
-    expect(text).toContain('Groundwork reminded Ines, the last time on 19 October, and has now stopped reminding Ines.');
-    expect(text).not.toContain('will not remind');
-    const none = theOneEmailForTheLead({ leadName: 'Mira', grounds: [g({ remindedNames: [] })], link: 'x' })!.text;
-    expect(none).toContain('Groundwork has stopped sending Ines reminders.');
-    expect((none.match(/Groundwork/g) ?? []).length).toBe(1);
+    const text = theWordsOf(theOneEmailForTheLead({ leadName: 'Mira', grounds: [g()], link: 'x' })!);
+    expect(text).toContain('I’ve sent reminders, the last one on 19 October, and I won’t send more.');
+    expect((text.match(/reminders|won’t send/g) ?? []).length).toBe(2);
+    const none = theWordsOf(theOneEmailForTheLead({ leadName: 'Mira', grounds: [g({ remindedNames: [] })], link: 'x' })!);
+    expect(none).toContain('I won’t send any reminders.');
+    expect(none).not.toContain('I’ve sent');
+    expect((none.match(/remind/g) ?? []).length).toBe(1);
   });
 
   it('after one named person it does not say "their"', () => {
-    const text = theEmailForTheLead({ leadName: 'Mira', ...g(), link: 'x' })!.text;
-    expect(text).toContain('Hi Mira, Ines has not started the check-in on "Sales plan".');
-    expect(text.split('\n').slice(0, 3).join(' ')).not.toMatch(/\btheir check-in\b/);
+    const m = theEmailForTheLead({ leadName: 'Mira', ...g(), link: 'x' })!;
+    expect(m.subject).toBe('Ines hasn’t started: Sales plan');
+    expect(theLinesOf(m)[0]).toBe('Ines hasn’t started');
+    expect(theWordsOf(m)).toContain('The check-in is Sales plan.');
+    expect(theWordsOf(m)).not.toMatch(/\btheir check-in\b|\bthem\b/);
   });
 
   it('with three check-ins, reads as one mail, check-in by check-in, and never a count of people', () => {
     const m = theOneEmailForTheLead({ leadName: 'Mira', grounds: [g(), g({ groundLabel: 'Hiring', whoHasNotStarted: ['Grace', 'Alan'], remindedNames: ['Grace', 'Alan'] }), g({ groundLabel: 'Launch', leadIsOpenToo: true })], link: 'https://app.test/grounds' })!;
-    expect(m.subject).toBe('Some of the people you invited have not started their check-ins');
-    expect(m.text).toContain('On "Sales plan", Ines has not started.');
-    expect(m.text).toContain('On "Hiring", Grace and Alan have not started.');
-    expect(m.text).toContain('Your own check-in on "Launch" is still open too.');
-    expect(m.text).not.toMatch(/\d+\s+(people|of them|outstanding)/i);
+    expect(m.subject).toBe('Some people haven’t started their check-ins');
+    const text = theLinesOf(m).join('\n');
+    expect(text).toContain('Sales plan\nInes hasn’t started.');
+    expect(text).toContain('Hiring\nGrace and Alan haven’t started.');
+    expect(text).toMatch(/^Launch\nInes hasn’t started\..* Your own is still open too\.?$/m);
+    expect(`${m.subject} ${text}`).not.toMatch(/\d+\s+(people|of them|outstanding)/i);
   });
 });

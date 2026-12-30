@@ -23,7 +23,7 @@ describe('the headline bar', () => {
     const bar = screen.getByRole('img', { name: '87 of 100, 71 shown by a document.' })
     expect((bar.querySelector('.pb-bar-done') as HTMLElement).style.width).toBe('71%')
     expect((bar.querySelector('.pb-bar-said') as HTMLElement).style.width).toBe('16%')
-    expect(screen.getByText('Ringed is someone’s word. Filled is shown by a document.')).toBeTruthy()
+    expect(screen.getByText('The outline is what people told us. The solid part has proof.')).toBeTruthy()
   })
   it('draws no bar where no count is on record', () => {
     wrap(<ThePicturedBoard {...common} order={['headlineTargets']} b={board({ id: 'o', name: 'The team is aiming for 100 sales.', count: null, target: 100 })} />)

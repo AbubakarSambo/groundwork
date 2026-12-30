@@ -1,6 +1,8 @@
 import { theirOwnSessionNumber } from '../grounds/the-session-a-person-is-on';
 import { formsOfTheSameNumber } from '../whatsapp/a-number-whatsapp-can-reach';
 import { theNumberOnRecord } from '../whatsapp/one-number-for-a-person';
+import { theyAnswerByEmail } from '../whatsapp/connect-whatsapp';
+import { anotherOpeningWentToday } from '../grounds/one-conversation-a-week';
 import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { ConfigService } from '@nestjs/config';
@@ -10,6 +12,8 @@ import { GroundworkEvents, RoundCompletedEvent, CheckInCompletedEvent, CheckInOp
 import { roundCompletedPayload, checkInCompletedPayload, checkInOpenedPayload, blockerPayload, handoverReadyPayload, scenarioProposedPayload } from './what-a-webhook-may-carry';
 import { WorkspaceNotifierService } from '../workspace/workspace-notifier.service';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
+import { TEMPLATES } from '../whatsapp/a-message-outside-the-window';
+import { FIRST_CONTACT } from '../whatsapp/the-first-message-to-a-number';
 import { theCheckInIsOpen } from '../whatsapp/what-goes-to-a-phone';
 import { aTeamMembersOpeningFor } from '../conversation/the-one-thing-today';
 import { theSameWordsAgain, rememberTheWords, writeDownTheSkip } from '../engagement/never-the-same-words-twice';
@@ -162,6 +166,8 @@ export class WebhooksListener {
      * WhatsApp only; somebody who has never written is told on WhatsApp and by email, both at once (the session-ready
      * sweep in grounds.cron.ts skips the email only for the connected). No number: email only.
      */
+    /* Somebody who answers by email is asked there, and the email is the opening (an-opening-goes-on-one-channel.ts). */
+    if (await theyAnswerByEmail(this.prisma, { organizationId: ground.organizationId, userId: participant.userId, email: participant.user?.email ?? participant.email })) return;
     const leave = await leaveOfThePeopleOn(this.prisma, [e.groundId]);
     if (awayUntilOn(leave.get(participant.id))) return;
     /* Told once: somebody invited by their number was already sent this opening before they joined (D2). */
@@ -174,6 +180,8 @@ export class WebhooksListener {
      * approval email is that session's opening, on email: where it was sent after this check-in was made, the first session is not told again.
      */
     if ((await theirOwnSessionNumber(this.prisma, e)) === 1 && await this.theApprovalEmailOpenedIt(e.checkInId, participant)) return;
+    /* One opening a day: this one is asked in the conversation of the check-in already opened to them today, or goes another day (grounds/one-conversation-a-week.ts). */
+    if (await anotherOpeningWentToday(this.prisma, { email: participant.user?.email ?? participant.email, phone, checkInId: e.checkInId })) return;
     const today = theCheckInIsOpen({ firstName: participant.user?.firstName, label: ground.label }, ground.simplerWords);
     /*
      * THE ONE THING THAT MATTERS TO THEM TODAY IS THE MESSAGE (part 3; conversation/the-one-thing-today), for everybody since batch 1. It
@@ -189,8 +197,9 @@ export class WebhooksListener {
       return;
     }
     /* Business-initiated: goes as free text inside the window, as a template outside it, or not at all. */
-    const went = await this.whatsapp.sendFor(ground.organizationId, phone, said.text, { checkInId: e.checkInId, kind: said.kind, params: said.params });
-    if (went?.sent || isHeldForTheNight(went?.error)) await rememberTheWords(this.prisma, e.groundId, participant.id, said.text);
+    /* Outside the 24 hours the opening's own question goes as its words in the first-contact template, never "Reply START to begin" (a-message-outside-the-window, THE_NEWER_TEMPLATE_FIRST). */
+    const went = await this.whatsapp.sendFor(ground.organizationId, phone, said.text, { checkInId: e.checkInId, kind: said.kind, params: said.params, ...(personal ? { paramsFor: { [TEMPLATES[FIRST_CONTACT].name]: [personal.text] } } : {}) });
+    if (went?.sent || isHeldForTheNight(went?.error)) await rememberTheWords(this.prisma, e.groundId, participant.id, said.text, new Date(), 'opening');
   }
 
   /** Whether "You can start your check-in now" went to this person after this check-in was made: that email opened it. */

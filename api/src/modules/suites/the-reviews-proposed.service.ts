@@ -73,16 +73,15 @@ export class ReviewsProposedService {
   }
 
   /**
-   * The date the organisation set for reviews ("Every 6 months") comes round. For each person who has
-   * had a review fall due before, the next one is that date plus the months asked for, proposed once it
-   * is within a month. Nobody with no earlier review is guessed at: nothing in the record says when
-   * their first one would be.
+   * The date the organisation set for reviews ("Every quarter") comes round. For each person here, the
+   * next one is the months asked for after their last, or, for their first, after the day the reviews
+   * were set or they joined, whichever is later. It is proposed once it is within a month.
    */
   async whenTheOrganisationsDateComesRound(today: Date = new Date()): Promise<{ proposed: number }> {
     let proposed = 0;
     const suites = await this.prisma.organizationSuite.findMany({
       where: { suite: 'reviews', isOn: true },
-      select: { organizationId: true, answers: true },
+      select: { organizationId: true, answers: true, changedAt: true },
     });
     for (const suite of suites) {
       try {
@@ -95,11 +94,15 @@ export class ReviewsProposedService {
         });
         const latest = new Map<string, Date>();
         for (const d of dues) if (!latest.has(d.personExternalId) || d.dueOn > latest.get(d.personExternalId)!) latest.set(d.personExternalId, d.dueOn);
-        const active = new Set((await this.prisma.person.findMany({
-          where: { organizationId: suite.organizationId, active: true }, select: { externalId: true },
-        })).map((p) => p.externalId));
-        for (const [externalId, last] of latest) {
-          if (!active.has(externalId)) continue;
+        const guests = new Set((await this.prisma.organizationMembership.findMany({
+          where: { organizationId: suite.organizationId, role: 'GUEST' }, select: { userId: true },
+        })).map((m) => m.userId));
+        const people = await this.prisma.person.findMany({
+          where: { organizationId: suite.organizationId, active: true }, select: { externalId: true, createdAt: true, linkedUserId: true },
+        });
+        for (const { externalId, createdAt, linkedUserId } of people) {
+          if (linkedUserId && guests.has(linkedUserId)) continue;
+          const last = latest.get(externalId) ?? (createdAt > suite.changedAt ? createdAt : suite.changedAt);
           const next = addMonths(last, months);
           if (next.getTime() > today.getTime() + DAYS_AHEAD_A_REVIEW_IS_PROPOSED * DAY) continue;
           if (next.getTime() <= last.getTime()) continue;

@@ -11,6 +11,8 @@ export interface UserOrganization {
 export interface User {
   /** The organisation's own time zone, the day its dates are said in (B-094). From GET /auth/me. */
   organizationTimeZone?: string | null
+  /** The server's own now when GET /auth/me answered (R6-9). Read once, at the answer, to count today as the server does; never from the store. */
+  serverNow?: string | null
   id: string
   email: string
   firstName: string
@@ -21,6 +23,8 @@ export interface User {
   role: 'ADMIN' | 'LEAD' | 'MEMBER' | 'GUEST'
   organizationId: string
   organizationName?: string
+  /** Whether Groundwork made the organisation's name up, from the record (D-008). Today asks an admin for the real name only then. */
+  organizationNameMadeUp?: boolean
   /** The organisation's design setting, served with the session: whether its people read the new designs. */
   designPassOn?: boolean
   /** Server-decided: does this person still have to set their organisation up. See App.tsx. */
@@ -28,11 +32,15 @@ export interface User {
   organization?: UserOrganization
   jobTitle?: string
   isPlatformAdmin?: boolean
+  /** Whether they own the organisation, from GET /auth/me. The sidebar and People say "Owner" from it (whatYouAreHere). */
+  isOwner?: boolean
   /**
    * Whether this person may open a check-in here, decided server side by the one rule that decides
    * it. A convenience for the screen, never a permission: the API asks again on every create.
    */
   mayOpenCheckIns?: boolean
+  /** Whether a check-in this person opens waits for an admin before anybody is invited, from the same rule the save asks (D-022). */
+  checkInsWaitForAnAdmin?: boolean
   /** When they may not, why, in the server's own sentence (who-may-open-a-check-in.ts). */
   whyYouCannotOpenCheckIns?: string
   /**
@@ -191,6 +199,8 @@ export interface LeadContextNote {
 export interface Ground {
   id: string
   initiatorId: string
+  /** This reader is outside the check-in and reads its board and reports because they hold the chief executive or finance duty. */
+  readsByDuty?: boolean
   /**
    * WHO THE VIEWER IS TO THIS CHECK-IN, from the side that enforces it. The client rebuilt these
    * from initiatorId and role in three places and disagreed with the server at the edges (A12).
@@ -258,6 +268,8 @@ export interface Ground {
   leadFirstName?: string | null
   /** Whether the lead is a party who answers a check-in herself, not only someone who manages it. */
   leadAnswersToo?: boolean
+  /** The lead is the only person who answers it, so it opens for them on its own days. */
+  leadAnswersAlone?: boolean
   /**
    * Whether more than one party answers this check-in - a plain yes/no, never a count, so a check-in
    * that hides peers from each other does not learn its own size from this field (U.8 fifth review).

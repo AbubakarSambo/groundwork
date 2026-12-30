@@ -5,9 +5,9 @@ import { PrismaService } from '../prisma/prisma.service';
 /** The words the server says when it refuses, in plain full sentences. */
 export const EQUIPMENT_REFUSED = {
   notOn: thisSuiteIsOff('The equipment suite'),
-  onlyAnAdmin: 'Only an admin can open this board.',
+  onlyAnAdmin: 'Only an admin, or the person who looks after equipment, can open this board.',
   /** Said to somebody who may not add to or change the list. Reading and changing are different sentences (request 181 item 5). */
-  onlyAnAdminChanges: 'Only an admin can change this list.',
+  onlyAnAdminChanges: 'Only an admin, or the person who looks after equipment, can change this list.',
   notInIt: 'Only people in this organisation can update equipment here.',
   notFound: 'That item was not found.',
   badName: 'Give the item a name.',
@@ -27,15 +27,13 @@ type Person = { externalId: string; displayName: string | null; givenName: strin
 type Change = { holderId?: string | null; condition?: string | null };
 
 /**
- * EQUIPMENT (E10, #/suite/equipment, U.17). ADMINS ONLY, decided here: a lead, a member and a guest are
- * refused the board and every change, whatever the screen shows, and nobody reads it while the suite is
- * off. An admin adds an item, and says who has it and how it is. Who has an item is somebody in the
- * staff directory, never a guest, or nobody.
+ * EQUIPMENT (E10, #/suite/equipment, U.17). Kept by the admins and by whoever they named as the one who looks after equipment (the suite's
+ * "keeper"), who need not be an admin (the 19 December demo recording, issue 14: the office manager was named and then refused her own list).
+ * Anybody else is refused the board and every change, whatever the screen shows, and nobody reads it while the suite is off.
  *
- * People will also update it by telling Groundwork, such as "Laptop 07 is now with Faith.", which is the
- * engine's part (request 29): `record` is for the engine to call once the person has confirmed it. There
- * is no form for that. Nothing here says anything about how anybody works, and nothing reaches a check-in
- * or its report.
+ * Each item has a name, who has it and how it is. The office's supplies, counted by how many there are and where they are kept, are the stock
+ * list's, a suite of its own (the-stock.service.ts; the 19 December demo run, issue 12). Nothing here says anything about how anybody works,
+ * and nothing reaches a check-in or its report.
  */
 @Injectable()
 export class EquipmentService {
@@ -43,13 +41,13 @@ export class EquipmentService {
 
   async board(reader: Reader): Promise<EquipmentBoard> {
     await this.suiteOn(reader.organizationId);
-    await this.admitAdmin(reader);
+    await this.admitKeeper(reader);
     return this.read(reader.organizationId);
   }
 
   async add(reader: Reader, input: { name?: unknown } & Change): Promise<EquipmentBoard> {
     await this.suiteOn(reader.organizationId);
-    await this.admitAdmin(reader, true);
+    await this.admitKeeper(reader, true);
     const name = typeof input.name === 'string' ? input.name.trim().replace(/\s+/g, ' ').slice(0, 120) : '';
     if (!name) throw new BadRequestException(EQUIPMENT_REFUSED.badName);
     const org = reader.organizationId;
@@ -63,7 +61,7 @@ export class EquipmentService {
 
   async change(reader: Reader, id: string, input: Change): Promise<EquipmentBoard> {
     await this.suiteOn(reader.organizationId);
-    await this.admitAdmin(reader, true);
+    await this.admitKeeper(reader, true);
     const item = await this.prisma.equipmentItem.findUnique({ where: { id }, select: { id: true, organizationId: true } });
     if (!item || item.organizationId !== reader.organizationId) throw new NotFoundException(EQUIPMENT_REFUSED.notFound);
     const data = await this.checked(reader.organizationId, input);
@@ -126,6 +124,21 @@ export class EquipmentService {
     };
   }
 
+  /** Whoever the admin named as the one who looks after equipment: their sign-in, or null. */
+  private async keeperOf(organizationId: string): Promise<string | null> {
+    const suite = await this.prisma.organizationSuite.findUnique({ where: { organizationId_suite: { organizationId, suite: 'equipment' } }, select: { answers: true } }).catch(() => null);
+    const id = (suite?.answers as Record<string, unknown> | undefined)?.keeper;
+    return typeof id === 'string' ? id : null;
+  }
+
+  /** Whether this person keeps the list: an admin here, or the named keeper. Never a guest. */
+  async mayKeep(organizationId: string, userId: string | null): Promise<boolean> {
+    if (!userId) return false;
+    const m = await this.prisma.organizationMembership.findUnique({ where: { userId_organizationId: { userId, organizationId } }, select: { role: true } }).catch(() => null);
+    if (!m?.role || m.role === 'GUEST') return false;
+    return m.role === 'ADMIN' || (await this.keeperOf(organizationId)) === userId;
+  }
+
   private async suiteOn(organizationId: string): Promise<void> {
     const suite = await this.prisma.organizationSuite.findUnique({
       where: { organizationId_suite: { organizationId, suite: 'equipment' } },
@@ -134,12 +147,8 @@ export class EquipmentService {
     if (!suite?.isOn) throw new NotFoundException(EQUIPMENT_REFUSED.notOn);
   }
 
-  private async admitAdmin(reader: Reader, toChange = false): Promise<void> {
-    const m = await this.prisma.organizationMembership.findUnique({
-      where: { userId_organizationId: { userId: reader.userId, organizationId: reader.organizationId } },
-      select: { role: true },
-    });
-    if (m?.role !== 'ADMIN') throw new ForbiddenException(toChange ? EQUIPMENT_REFUSED.onlyAnAdminChanges : EQUIPMENT_REFUSED.onlyAnAdmin);
+  private async admitKeeper(reader: Reader, toChange = false): Promise<void> {
+    if (!(await this.mayKeep(reader.organizationId, reader.userId))) throw new ForbiddenException(toChange ? EQUIPMENT_REFUSED.onlyAnAdminChanges : EQUIPMENT_REFUSED.onlyAnAdmin);
   }
 
   private nameOf(p: Person): string {

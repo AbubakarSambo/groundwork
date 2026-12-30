@@ -2,6 +2,8 @@ import {
   commitmentsOverTime, dependenciesOverTime, patternsOverTime, gapsOverTime, theOnesStillOpen,
   whatThisCannotTellYou, toSettleFirst, inOurVoice,
 } from './what-the-record-shows-over-time';
+import { ReportsService } from './reports.service';
+import { buildContribution } from '../board/reads';
 
 /*
  * 30 September 2026, run 20 of the 24-scenario check: 6 of 604 served quotes were not, character for
@@ -21,27 +23,28 @@ describe('what the record shows over time', () => {
     it('says which session it was said in and which sessions it was said again in', () => {
       const [c] = commitmentsOverTime([{
         participantId: 'marcus', text: 'I will arrange meetings with the technical team',
-        whenSaid: 'next week', explicit: true, status: 'UNKNOWN', source: 'CHECK_IN',
+        whenSaid: 'next week', theySaidIt: true, status: 'UNKNOWN', source: 'CHECK_IN',
         statedInSession: 1, saidAgainIn: [2, 3, 5], saidWordForWord: true, whenSaidWordForWord: true,
       }], labelOf, 6);
       /* Changed 29 Sep 2026: full sentences, no colon, dash or semicolon joins (review, item 5). */
-      expect(c.say).toBe('In check-in 1, Marcus Oyelaran said, "I will arrange meetings with the technical team". The time Marcus Oyelaran gave for it was "next week". Marcus Oyelaran said it again in check-ins 2, 3 and 5. It has been open for 5 check-ins, and nobody has said whether it happened.');
+      expect(c.say).toBe('In check-in 1, Marcus Oyelaran said, "I will arrange meetings with the technical team". Marcus Oyelaran said it would be done "next week". Marcus Oyelaran said it again in check-ins 2, 3 and 5. It has been open for 5 check-ins, and nobody has said whether it happened.');
     });
 
     it('says "you" in lower case in the middle of a sentence when the person is the reader (request 87)', () => {
       const row = (over: Record<string, any> = {}) => commitmentsOverTime([{
-        participantId: 'you', text: 'call the client', whenSaid: 'on Wednesday 30 September', explicit: true,
+        participantId: 'you', text: 'call the client', whenSaid: 'on Wednesday 30 September', theySaidIt: true,
         status: 'UNKNOWN', source: 'CHECK_IN', statedInSession: 1, saidAgainIn: [], ...over,
       }], () => 'You', 1, 'Hafsah')[0].say;
-      expect(row()).toBe('In check-in 1, you committed to call the client. The time you gave for it was on Wednesday 30 September. Nobody has said yet whether it happened.');
-      expect(row({ source: 'PASTE', statedInSession: null })).toBe('In what Hafsah pasted in, you committed to call the client. The time you gave for it was on Wednesday 30 September. Nobody has said yet whether it happened.');
-      expect(row({ status: 'DONE', settledBy: 'PROVEN' })).toContain('A document you added shows it was done.');
-      expect(row({ explicit: false, saidWordForWord: false })).toContain('Hafsah committed you to call the client');
+      expect(row()).toBe('In check-in 1, you committed to call the client. You said it would be done on Wednesday 30 September. Nobody has said yet whether it happened.');
+      expect(row({ source: 'PASTE', statedInSession: null })).toBe('In what Hafsah pasted in, you committed to call the client. You said it would be done on Wednesday 30 September. Nobody has said yet whether it happened.');
+      /* Not "you added": proof anybody sent closes a promise now (Halden round 3, group 8). */
+      expect(row({ status: 'DONE', settledBy: 'PROVEN' })).toContain('A document on record shows it was done.');
+      expect(row({ theySaidIt: false, saidWordForWord: false })).toContain('Hafsah committed you to call the client');
     });
 
     it('never says anything happened, because only a person says that', () => {
       const [c] = commitmentsOverTime([{
-        participantId: 'marcus', text: 'I will call her', whenSaid: null, explicit: true,
+        participantId: 'marcus', text: 'I will call her', whenSaid: null, theySaidIt: true,
         status: 'UNKNOWN', source: 'CHECK_IN', statedInSession: 4, saidAgainIn: [],
       }], labelOf, 4);
       expect(c.say).toContain('Nobody has said yet whether it happened.');
@@ -50,7 +53,7 @@ describe('what the record shows over time', () => {
 
     it('says when the lead said it rather than them', () => {
       const [c] = commitmentsOverTime([{
-        participantId: 'marcus', text: 'get the MOU signed', whenSaid: null, explicit: false,
+        participantId: 'marcus', text: 'get the MOU signed', whenSaid: null, theySaidIt: false,
         status: 'UNKNOWN', source: 'PASTE', statedInSession: null, saidAgainIn: [], saidWordForWord: true,
       }], labelOf, 3, 'Wairimu');
       expect(c.say).toBe('Wairimu said that Marcus Oyelaran would do this, "get the MOU signed". Marcus Oyelaran did not say it. Nobody has said yet whether it happened.');
@@ -58,7 +61,7 @@ describe('what the record shows over time', () => {
 
     it('says so plainly, without quote marks, when the lead\'s words for it are not word for word', () => {
       const [c] = commitmentsOverTime([{
-        participantId: 'marcus', text: 'get the MOU signed', whenSaid: null, explicit: false,
+        participantId: 'marcus', text: 'get the MOU signed', whenSaid: null, theySaidIt: false,
         status: 'UNKNOWN', source: 'PASTE', statedInSession: null, saidAgainIn: [], saidWordForWord: false,
       }], labelOf, 3, 'Wairimu');
       expect(c.say).toBe('Wairimu committed Marcus Oyelaran to get the MOU signed. Marcus Oyelaran did not say it. Nobody has said yet whether it happened.');
@@ -67,14 +70,15 @@ describe('what the record shows over time', () => {
 
     it('says truly how it was settled, never "somebody marked it done", in full sentences', () => {
       const row = (settledBy: string | null, status = 'DONE') => commitmentsOverTime([{
-        participantId: 'marcus', text: 'I will continue to monitor client health closely.', whenSaid: 'next', explicit: true,
+        participantId: 'marcus', text: 'I will continue to monitor client health closely.', whenSaid: 'next', theySaidIt: true,
         status, source: 'CHECK_IN', statedInSession: 1, saidAgainIn: [], settledBy,
         saidWordForWord: true, whenSaidWordForWord: true,
       }], labelOf, 3)[0].say;
-      expect(row('SAID')).toBe('In check-in 1, Marcus Oyelaran said, "I will continue to monitor client health closely." The time Marcus Oyelaran gave for it was "next". Marcus Oyelaran said later that it was done.');
-      expect(row('PROVEN')).toMatch(/A document Marcus Oyelaran added shows it was done\.$/);
+      expect(row('SAID')).toBe('In check-in 1, Marcus Oyelaran said, "I will continue to monitor client health closely." Marcus Oyelaran said it would be done "next". It is marked done, and the record does not say who marked it.');
+      expect(row('PROVEN')).toMatch(/A document on record shows it was done\.$/);
       expect(row('CONFIRMED')).toMatch(/The colleague who received it confirmed that it was done\.$/);
-      expect(row('SAID', 'NOT_DONE')).toMatch(/Marcus Oyelaran said later that it was not done\.$/);
+      /* With no words of his on record, he is not named as having said it (retest 26, D-02-R26-01). */
+      expect(row('SAID', 'NOT_DONE')).toMatch(/It is marked not done, and the record does not say who marked it\.$/);
       expect(row(null)).toMatch(/It is marked done, and the record does not say who marked it\.$/);
       for (const by of ['SAID', 'PROVEN', 'CONFIRMED', null]) {
         expect(row(by)).not.toMatch(/somebody marked|; | - |Oyelaran:/);
@@ -85,7 +89,7 @@ describe('what the record shows over time', () => {
     /* The exact two strings run 20 served in quote marks that were nobody's own words. */
     it('never puts quote marks round a commitment the record does not confirm word for word', () => {
       const [c] = commitmentsOverTime([{
-        participantId: 'marcus', text: 'lead that review with the team', whenSaid: null, explicit: true,
+        participantId: 'marcus', text: 'lead that review with the team', whenSaid: null, theySaidIt: true,
         status: 'UNKNOWN', source: 'CHECK_IN', statedInSession: 2, saidAgainIn: [], saidWordForWord: false,
       }], labelOf, 2);
       expect(c.say).toBe('In check-in 2, Marcus Oyelaran committed to lead that review with the team. Nobody has said yet whether it happened.');
@@ -95,12 +99,12 @@ describe('what the record shows over time', () => {
     it('never quotes the time either, unless the record confirms those are their own words', () => {
       const [c] = commitmentsOverTime([{
         participantId: 'marcus', text: "I'll reach out to the InfoSec team to push the security review forward.",
-        whenSaid: 'as soon as the 29th arrives', explicit: true, status: 'UNKNOWN', source: 'CHECK_IN',
+        whenSaid: 'as soon as the 29th arrives', theySaidIt: true, status: 'UNKNOWN', source: 'CHECK_IN',
         statedInSession: 1, saidAgainIn: [], saidWordForWord: false, whenSaidWordForWord: false,
       }], labelOf, 1);
       expect(c.say).toBe(
         'In check-in 1, Marcus Oyelaran committed to reach out to the InfoSec team to push the security review forward. '
-        + 'The time Marcus Oyelaran gave for it was as soon as the 29th arrives. Nobody has said yet whether it happened.',
+        + 'Marcus Oyelaran said it would be done as soon as the 29th arrives. Nobody has said yet whether it happened.',
       );
       expect(c.say).not.toContain('"');
     });
@@ -117,28 +121,28 @@ describe('what the record shows over time', () => {
     it("puts a commitment's own words into the product's sentence, in our voice, not theirs", () => {
       const priti = (id: string | null) => (id === 'priti' ? 'Priti Sharma' : 'a party');
       const [c1] = commitmentsOverTime([{
-        participantId: 'marcus', text: 'lead that review with the team', whenSaid: null, explicit: true,
+        participantId: 'marcus', text: 'lead that review with the team', whenSaid: null, theySaidIt: true,
         status: 'UNKNOWN', source: 'CHECK_IN', statedInSession: 2, saidAgainIn: [], saidWordForWord: false,
       }], labelOf, 2);
       expect(c1.say).toContain('In check-in 2, Marcus Oyelaran committed to lead that review with the team.');
 
       const [c2] = commitmentsOverTime([{
         participantId: 'priti', text: "I'll reach out to the InfoSec team to push the security review forward.",
-        whenSaid: null, explicit: true, status: 'UNKNOWN', source: 'CHECK_IN', statedInSession: 1, saidAgainIn: [],
+        whenSaid: null, theySaidIt: true, status: 'UNKNOWN', source: 'CHECK_IN', statedInSession: 1, saidAgainIn: [],
         saidWordForWord: false,
       }], priti, 1);
       expect(c2.say).toContain('In check-in 1, Priti Sharma committed to reach out to the InfoSec team to push the security review forward.');
 
       /* "my" is said about the person ("their") rather than hiding what they committed to (request 123, item 9). */
       const [c3] = commitmentsOverTime([{
-        participantId: 'priti', text: 'I will get my documents sorted out.', whenSaid: null, explicit: true,
+        participantId: 'priti', text: 'I will get my documents sorted out.', whenSaid: null, theySaidIt: true,
         status: 'UNKNOWN', source: 'CHECK_IN', statedInSession: 1, saidAgainIn: [], saidWordForWord: false,
       }], priti, 1);
       expect(c3.say).toContain('In check-in 1, Priti Sharma committed to get their documents sorted out.');
 
       /* An "I" left deeper in the sentence still cannot be said safely in our voice. */
       const [c4] = commitmentsOverTime([{
-        participantId: 'priti', text: 'I will ask the team after I have the figures.', whenSaid: null, explicit: true,
+        participantId: 'priti', text: 'I will ask the team after I have the figures.', whenSaid: null, theySaidIt: true,
         status: 'UNKNOWN', source: 'CHECK_IN', statedInSession: 1, saidAgainIn: [], saidWordForWord: false,
       }], priti, 1);
       expect(c4.say).toContain('In check-in 1, Priti Sharma made a commitment, which is in the record.');
@@ -151,7 +155,7 @@ describe('what the record shows over time', () => {
     it('leaves the time out altogether when it does not read as a time or a date at all', () => {
       const [c] = commitmentsOverTime([{
         participantId: 'marcus', text: 'sign the lease', whenSaid: 'lead that review with the team',
-        explicit: true, status: 'UNKNOWN', source: 'CHECK_IN', statedInSession: 1, saidAgainIn: [],
+        theySaidIt: true, status: 'UNKNOWN', source: 'CHECK_IN', statedInSession: 1, saidAgainIn: [],
         saidWordForWord: true, whenSaidWordForWord: false,
       }], labelOf, 1);
       expect(c.say).not.toMatch(/The time .* gave for it/);
@@ -160,9 +164,9 @@ describe('what the record shows over time', () => {
 
     it('puts the most-restated open one first', () => {
       const all = commitmentsOverTime([
-        { participantId: 'marcus', text: 'one', whenSaid: null, explicit: true, status: 'UNKNOWN', source: 'CHECK_IN', statedInSession: 3, saidAgainIn: [] },
-        { participantId: 'marcus', text: 'two', whenSaid: null, explicit: true, status: 'UNKNOWN', source: 'CHECK_IN', statedInSession: 1, saidAgainIn: [2, 3] },
-        { participantId: 'marcus', text: 'three', whenSaid: null, explicit: true, status: 'DONE', source: 'CHECK_IN', statedInSession: 1, saidAgainIn: [2, 3, 4] },
+        { participantId: 'marcus', text: 'one', whenSaid: null, theySaidIt: true, status: 'UNKNOWN', source: 'CHECK_IN', statedInSession: 3, saidAgainIn: [] },
+        { participantId: 'marcus', text: 'two', whenSaid: null, theySaidIt: true, status: 'UNKNOWN', source: 'CHECK_IN', statedInSession: 1, saidAgainIn: [2, 3] },
+        { participantId: 'marcus', text: 'three', whenSaid: null, theySaidIt: true, status: 'DONE', source: 'CHECK_IN', statedInSession: 1, saidAgainIn: [2, 3, 4] },
       ], labelOf, 5);
       const open = theOnesStillOpen(all);
       expect(open.map((c) => c.what)).toEqual(['two', 'one']);
@@ -171,16 +175,15 @@ describe('what the record shows over time', () => {
 
   describe('dependencies', () => {
     /* The direction, said out loud, because it kept being read backwards. */
-    it('says whose work it is, when it is on somebody here', () => {
+    it('says who is waiting on whom, and nothing nobody said', () => {
       const [d] = dependenciesOverTime([{
         what: 'a stakeholder map', fromParticipantId: 'amina', onParticipantId: 'marcus',
         onLabel: null, status: 'WAITING', escalatedAt: null, statedInSession: 2,
       }], labelOf, 6);
       expect(d.say).toContain('Amina Bello is waiting on Marcus Oyelaran');
-      expect(d.say).toContain('This is work Marcus Oyelaran owes Amina Bello, not the other way round');
       expect(d.say).toContain('4 check-ins');
-      /* One sentence with the thing it is about since 1 October 2026: see the next test. */
-      expect(d.say).toContain('and nothing on record says anybody has chased it since');
+      /* Changed 29 December 2026: an empty field is not somebody saying nobody chased it, and a wait is not a debt nobody spoke of. */
+      expect(d.say).not.toMatch(/chased|owes/);
     });
 
     /*
@@ -204,8 +207,7 @@ describe('what the record shows over time', () => {
        * nothing, at the top of the lead's list of what is still open.
        */
       expect(d.say).toBe(
-        'Amina Bello is waiting on Marcus Oyelaran for "the signed lease" for 4 check-ins now, and nothing on record says anybody has chased it since. '
-        + 'This is work Marcus Oyelaran owes Amina Bello, not the other way round.',
+        'Amina Bello is waiting on Marcus Oyelaran for "the signed lease" for 4 check-ins now.',
       );
       expect(d.say).not.toMatch(/\b(escalat\w*|bottleneck|alignment|leverage|stakeholder|deliverable|cadence|pipeline)\b/i);
       expect(d.say).not.toContain(';');
@@ -224,17 +226,29 @@ describe('what the record shows over time', () => {
         what: 'the signed lease', fromParticipantId: 'amina', onParticipantId: 'marcus',
         onLabel: null, status: 'WAITING', escalatedAt: new Date('2026-09-01'), statedInSession: 2,
       }], labelOf, 6);
-      expect(stampOnly.say).toContain('for 4 check-ins now, and nothing on record says anybody has chased it since.');
+      expect(stampOnly.say).toContain('for 4 check-ins now.');
       expect(stampOnly.say).not.toMatch(/went back about it|taken above/);
       expect(stampOnly.chased).toBe(false);
       const [d] = dependenciesOverTime([{
         what: 'the signed lease', fromParticipantId: 'amina', onParticipantId: 'marcus',
         onLabel: null, status: 'WAITING', escalatedAt: null, triedSaid: 'I chased Marcus twice by email.', statedInSession: 2,
       } as any], labelOf, 6);
-      /* In the same sentence as the thing, since 1 October 2026 (see above). */
-      expect(d.say).toContain('for 4 check-ins now, and it has been chased more than once since.');
+      /* Changed 20 December 2026 (D-02-R11-02): what was tried is their own words, never a tier made into a count. */
+      expect(d.say).toContain('for 4 check-ins now. Amina Bello said, “I chased Marcus twice by email.”');
+      expect(d.say).not.toMatch(/more than once/);
       expect(d.chased).toBe(true);
       expect(Object.keys(d)).not.toContain('escalated');
+    });
+
+    /* D-02-R11-02 (retest 11, the Kitengela cold room): one call was said as "chased more than once since". */
+    it('one phone call is said as the call she made, on its day, and never as chased more than once', () => {
+      const [d] = dependenciesOverTime([{
+        what: 'the KPLC outage notice', fromParticipantId: 'amina', onParticipantId: null, onLabel: "KPLC's Athi River office",
+        status: 'BLOCKING', escalatedAt: null, triedSaid: 'I phoned their Athi River office on Friday morning', takenFurther: false,
+        createdAt: new Date('2027-01-15T09:00:00Z'), statedInSession: 2,
+      }], labelOf, 6);
+      expect(d.say).toBe('Amina Bello is waiting on KPLC\'s Athi River office for "the KPLC outage notice" for 4 check-ins now. Amina Bello said on Friday 15 January, “I phoned their Athi River office on Friday morning.”');
+      expect(d.say).not.toMatch(/chased|more than once|taken above/);
     });
 
     it('drops the ones that cleared', () => {
@@ -310,6 +324,8 @@ describe('what the record shows over time', () => {
         lines: 1, checkable: 0, documented: 0, openCommitments: 0, owedToOthers: 0, sessions: 1,
       }]);
       expect(g.say).toContain('is to cover the mainland branches; Ikeja and Yaba are his.');
+      /* Nothing found is not said as "none", which could be untrue. */
+      expect(g.say).toContain('1 line of what was said and none backed by a document.');
     });
 
     /*
@@ -322,8 +338,26 @@ describe('what the record shows over time', () => {
         participantId: 'marcus', label: 'Marcus Oyelaran', expected: 'Government Liaison Consultant',
         lines: 44, checkable: 18, documented: 0, openCommitments: 5, owedToOthers: 9, sessions: 6,
       }]);
-      expect(g.say).toContain('is down as "Government Liaison Consultant", and nothing on record says what that role covers.');
+      expect(g.say).toContain('is down as "Government Liaison Consultant", and the check-in was set up without saying what that role covers.');
       expect(g.say).not.toContain('taken on for: Government Liaison Consultant');
+    });
+
+    /* 28 December 2026: the note counted only lines proved by a document, so it said "none" of 47 people in 47 while the board, reading the same lines, counted them. */
+    it('counts the lines with a name, a number or a date in them as the board does, whether or not a document backs them', async () => {
+      const lines: [string, 'HIGH' | 'MEDIUM' | 'LOW', string | null][] = [
+        ['I sent the summary to Caroline on Monday.', 'MEDIUM', null],
+        ['The deadline is eight weeks from today.', 'LOW', null],
+        ['The Meridian contract is signed for 14 March.', 'HIGH', 'doc-1'],
+        ['The system is installed.', 'MEDIUM', null],
+      ];
+      const entries = lines.map(([text, verifiability, anchoredDocumentId], i) => ({ id: `e${i}`, participantId: 'nathan', text, verifiability, anchoredDocumentId, standing: anchoredDocumentId ? 'proved' : 'said', sessionNumber: 1, createdAt: new Date('2026-12-28T09:00:00Z') }));
+      const checkIn = { participantId: 'nathan', sessionNumber: 1, status: 'COMPLETED', completedAt: new Date('2026-12-28T10:00:00Z'), createdAt: new Date('2026-12-28T09:00:00Z') };
+      const service: any = Object.create(ReportsService.prototype);
+      service.prisma = { checkIn: { findMany: async () => [checkIn] }, recordEntry: { findMany: async () => entries } };
+      const read = await service.readTheRecordOverTime('g1', [{ id: 'nathan', roleAsDescribed: 'Account manager', managingOnly: false }], new Map([['nathan', 'Nathan Owusu']]), 1, { promises: [] });
+      expect(read.gaps[0].say).toContain('4 lines of what was said, 3 with a name, a number or a date in them and 1 backed by a document');
+      const [onTheBoard] = buildContribution({ participants: [{ id: 'nathan', name: 'Nathan Owusu', roleAsDescribed: 'Account manager', managingOnly: false }], checkIns: [checkIn], entries, mentions: [], blockers: [], dependencies: [], commitments: [] } as any, () => 'Nathan Owusu');
+      expect(onTheBoard.reason).toContain('4 lines taken from what they said, 3 with a name, a number or a date in them');
     });
 
     it('says nothing about somebody whose role nobody defined', () => {
@@ -335,12 +369,12 @@ describe('what the record shows over time', () => {
   });
 
   describe('what it cannot tell you', () => {
-    it('says so when nothing is documented and nobody said who arranged anything', () => {
+    it('says so when nothing is documented, and claims nothing about who arranged a meeting', () => {
       const out = whatThisCannotTellYou({
-        documentsAttached: 0, peopleWhoAnswered: 2, peopleInvited: 2, anybodyAskedWhoArrangedThings: false,
+        documentsAttached: 0, peopleWhoAnswered: 2, peopleInvited: 2,
       });
       expect(out.join(' ')).toContain('Nothing here is backed by a document');
-      expect(out.join(' ')).toContain('who secured them');
+      expect(out.join(' ')).not.toMatch(/arranged|secured/);
       expect(out.join(' ')).toContain('Most of what anybody did is not in here');
     });
   });
@@ -350,19 +384,19 @@ describe('what the record shows over time', () => {
     it('asks about the restated promise, the wait nobody chased, and the undocumented record', () => {
       const commitments = commitmentsOverTime([{
         participantId: 'marcus', text: 'I will arrange the technical team meetings', whenSaid: null,
-        explicit: true, status: 'UNKNOWN', source: 'CHECK_IN', statedInSession: 1, saidAgainIn: [2, 3, 4],
+        theySaidIt: true, status: 'UNKNOWN', source: 'CHECK_IN', statedInSession: 1, saidAgainIn: [2, 3, 4],
       }], labelOf, 6);
       const dependencies = dependenciesOverTime([{
         what: 'a stakeholder map', fromParticipantId: 'amina', onParticipantId: 'marcus',
         onLabel: null, status: 'WAITING', escalatedAt: null, statedInSession: 2,
       }], labelOf, 6);
       const questions = toSettleFirst({
-        commitments, dependencies, patterns: [], documentsAttached: 0, anybodySaidWhoArrangedThings: false,
+        commitments, dependencies, documentsAttached: 0, anybodySaidWhoArrangedThings: false,
       });
       const all = questions.join(' | ');
       expect(all).toContain('said again in 3 check-ins');
-      expect(all).toContain('nothing on record says anybody has gone back about it');
-      expect(all).toContain('who arranged the meetings');
+      expect(all).toContain('One thing is being waited for. Ask what has been done about it.');
+      expect(all).toContain('Before crediting anybody with a meeting, ask who arranged it.');
       expect(all).toContain('one thing in writing');
       for (const q of questions) expect(q).not.toMatch(/\b(failing|unreliable|should be (let go|replaced))\b/i);
       /* And no management words in any of them, including the "unescalated" this used to say. */
@@ -372,11 +406,11 @@ describe('what the record shows over time', () => {
     it('asks about a restated commitment plainly, without quote marks, when it is not word for word', () => {
       const commitments = commitmentsOverTime([{
         participantId: 'marcus', text: 'lead that review with the team', whenSaid: null,
-        explicit: true, status: 'UNKNOWN', source: 'CHECK_IN', statedInSession: 1, saidAgainIn: [2, 3, 4],
+        theySaidIt: true, status: 'UNKNOWN', source: 'CHECK_IN', statedInSession: 1, saidAgainIn: [2, 3, 4],
         saidWordForWord: false,
       }], labelOf, 6);
       const questions = toSettleFirst({
-        commitments, dependencies: [], patterns: [], documentsAttached: 1, anybodySaidWhoArrangedThings: true,
+        commitments, dependencies: [], documentsAttached: 1, anybodySaidWhoArrangedThings: true,
       });
       expect(questions[0]).toBe(
         'Lead that review with the team has been said again in 3 check-ins and nobody has said whether it happened. '

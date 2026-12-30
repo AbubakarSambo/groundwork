@@ -37,9 +37,9 @@ import { Button as UIButton, Stack } from '@/components/gw/ui'
 const cardClass = 'gwui-fs-13-5 gwui-ink-text gwui-pt-16 gwui-pr-18 gwui-pb-16 gwui-pl-18 gwui-mb-18'
 const cardStyle: React.CSSProperties = { background: 'white', borderRadius: 12, lineHeight: 1.6, borderStyle: 'solid', borderWidth: 2, borderColor: 'var(--gw-text)' }
 const h3Class = 'gwui-fs-16 gwui-mb-8'
-const h3Style: React.CSSProperties = { fontWeight: 700 }
+const h3Style: React.CSSProperties = { fontWeight: 600 }
 const subClass = 'gwui-fs-13 gwui-mt-12 gwui-mb-2'
-const subStyle: React.CSSProperties = { fontWeight: 700 }
+const subStyle: React.CSSProperties = { fontWeight: 600 }
 const quietClass = 'gwui-fs-13 gwui-ink-sub gwui-mt-4 gwui-mb-4'
 const quoteClass = 'gwui-pt-10 gwui-pr-14 gwui-pb-10 gwui-pl-14 gwui-mt-10 gwui-mb-10'
 const quoteStyle: React.CSSProperties = { background: 'var(--gw-bg)', borderRadius: 10 }
@@ -241,9 +241,9 @@ function WhereYouStand({ s }: { s: SuggestionForThePerson }) {
 
       {s.decision ? (
         <div className={quoteClass} style={quoteStyle}>
-          <div style={{ fontWeight: 700 }}>{lead}’s decision</div>
+          <div style={{ fontWeight: 600 }}>{lead}’s decision</div>
           <div className="gwui-mt-2 gwui-mb-8">{s.decision.says}</div>
-          <div style={{ fontWeight: 700 }}>{lead}’s reasons</div>
+          <div style={{ fontWeight: 600 }}>{lead}’s reasons</div>
           <div className="gwui-mt-2">{s.decision.reasons}</div>
         </div>
       ) : (

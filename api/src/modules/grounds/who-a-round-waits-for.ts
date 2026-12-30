@@ -1,4 +1,4 @@
-import { AN_ANSWER } from './an-answer-includes-a-refusal';
+import { anAnswerWhere, finishedOnceWhere } from './an-answer-includes-a-refusal';
 import { whoASessionCounts } from './the-lead-checks-in-when-they-choose';
 
 /**
@@ -13,10 +13,10 @@ import { whoASessionCounts } from './the-lead-checks-in-when-they-choose';
 export function whoARoundWaitsFor(sessionNumber: number, now: Date = new Date()) {
   return {
     leftAt: null,
-    AND: [whoASessionCounts(sessionNumber, AN_ANSWER)],
+    AND: [whoASessionCounts(sessionNumber, anAnswerWhere)],
     OR: [
       { userId: { not: null } },
-      { checkIns: { some: { sessionNumber, status: 'COMPLETED' as any } } },
+      { checkIns: { some: { sessionNumber, AND: [finishedOnceWhere as any] } } },
       /* Invited, not yet accepted, and the invitation has not run out. */
       { userId: null, invitedAt: { not: null }, inviteTokenExpiresAt: { gt: now } },
     ],

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { companyApi, type AGoalYouMayChange, type AGoalAsGiven, type TheGoalsYouMayChange } from '@/api/company'
 import { useAuthStore } from '@/stores/auth'
 import { whatSuccessLooksLike } from './CompanyPage'
-import { Section, Panel, Button, Note, RowList, Row, SubHeading, FieldLabel, TextField, Select } from '@/components/gw/ui'
+import { Section, Panel, Button, Note, RowList, Row, SubHeading, FieldLabel, TextField, Select, Placed } from '@/components/gw/ui'
 
 /**
  * ADDING A GOAL TO THE DESK, AND TYING CHECK-INS TO IT (Hafsah, 21 November 2026: "For desk: adding strategy or goals and tying them
@@ -30,10 +30,12 @@ export function TheGoalsYouCanChange() {
   if (!data?.mayChange) return null
   const goals = data.goals ?? []
   if (!shown) {
-    return <p className="t-small"><button type="button" className="gwui-plain-link gwui-tap-44" onClick={() => setShown(true)}>Add or change a goal</button></p>
+    return <Placed as="Change a goal"><p className="t-small"><button type="button" className="gwui-plain-link gwui-tap-44" onClick={() => setShown(true)}>Add or change a goal</button></p></Placed>
   }
+  /* Placed here, where it is drawn: placed by the Desk around this part, it made a Goals tab for a reader it draws nothing for, and Fatima's
+     Desk had an empty Goals tab (recording 21, F3.7A). */
   return (
-    <div id="goals">
+    <Placed as="Change a goal"><div id="goals">
       <Section heading="Add or change a goal" action={open ? undefined : <Button kind="secondary" size="small" onClick={() => setOpen('new')}>Add a goal</Button>}>
         {open === 'new' && <AGoalForm data={data} onDone={() => setOpen(null)} />}
         {goals.length > 0 && (
@@ -50,7 +52,7 @@ export function TheGoalsYouCanChange() {
           </RowList>
         )}
       </Section>
-    </div>
+    </div></Placed>
   )
 }
 
@@ -97,9 +99,9 @@ function AGoalForm({ data, goal, onDone }: { data: TheGoalsYouMayChange; goal?: 
           {data.mayChooseOwner && (
             <>
               <FieldLabel htmlFor={`goal-measure-${key}`}>How it is measured</FieldLabel>
-              <TextField id={`goal-measure-${key}`} value={measure} onChange={e => setMeasure(e.target.value)} placeholder="For example, revenue from supermarkets" />
+              <TextField id={`goal-measure-${key}`} value={measure} onChange={e => setMeasure(e.target.value)} placeholder="For example, supermarkets that stock our products" />
               <FieldLabel htmlFor={`goal-target-${key}`}>The target</FieldLabel>
-              <TextField id={`goal-target-${key}`} value={target} onChange={e => setTarget(e.target.value)} placeholder="For example, 3 million shillings by March" />
+              <TextField id={`goal-target-${key}`} value={target} onChange={e => setTarget(e.target.value)} placeholder="For example, 40 supermarkets by March" />
               <FieldLabel htmlFor={`goal-owner-${key}`}>Who is responsible for it</FieldLabel>
               <Select id={`goal-owner-${key}`} value={ownerId} onChange={e => setOwnerId(e.target.value)}>
                 <option value="">Nobody yet</option>

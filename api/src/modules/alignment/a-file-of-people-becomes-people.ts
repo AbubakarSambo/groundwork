@@ -16,30 +16,13 @@ import type { Person } from './a-total-splits-by-what-people-did';
  * everybody is established - either of which quietly moves every number on the page.
  */
 
-/** The words a header might use for each thing, lowercased. First match wins, in this order. */
-export const HEADER_WORDS: Record<'key' | 'lastPeriod' | 'months', string[]> = {
-  key: ['name', 'rep', 'salesperson', 'person', 'owner', 'seller', 'full name', 'employee'],
-  lastPeriod: ['closed', 'units', 'sold', 'deals', 'last year', 'total', 'volume', 'count', 'won'],
-  months: ['months', 'tenure', 'months with us', 'length of service', 'service'],
-};
-
-const norm = (s: string) => s.toLowerCase().replace(/[_\-]+/g, ' ').replace(/\s+/g, ' ').trim();
-
-/** Which column is which, by header. Null where the file does not have one. */
+/**
+ * WHICH COLUMN IS WHICH, BY WHERE IT STANDS: the name first, the figure for the last period second, how long they have been doing the job
+ * third, as the panel asks. A list of header words ("closed", "units", "deals") read a sales team's export and nothing else: a tax
+ * team's "Billable hours" column was not found (20-day run, D-159). A third column is read only where the file has one.
+ */
 export function whichColumns(header: string[]): Record<'key' | 'lastPeriod' | 'months', number | null> {
-  const cells = header.map(norm);
-  const find = (words: string[]) => {
-    for (const w of words) {
-      const exact = cells.findIndex((c) => c === w);
-      if (exact >= 0) return exact;
-    }
-    for (const w of words) {
-      const partial = cells.findIndex((c) => c.includes(w));
-      if (partial >= 0) return partial;
-    }
-    return null;
-  };
-  return { key: find(HEADER_WORDS.key), lastPeriod: find(HEADER_WORDS.lastPeriod), months: find(HEADER_WORDS.months) };
+  return { key: header.length > 0 ? 0 : null, lastPeriod: header.length > 1 ? 1 : null, months: header.length > 2 ? 2 : null };
 }
 
 /**
@@ -52,7 +35,7 @@ export function whichColumns(header: string[]): Record<'key' | 'lastPeriod' | 'm
 export function monthsFrom(raw: string | number | null | undefined): number | null {
   if (raw == null || raw === '') return null;
   if (typeof raw === 'number') return Number.isFinite(raw) ? Math.max(0, Math.round(raw)) : null;
-  const t = norm(String(raw));
+  const t = String(raw).toLowerCase().replace(/[_\-]+/g, ' ').replace(/\s+/g, ' ').trim();
   const years = t.match(/([\d.]+)\s*(?:years?|yrs?|y)\b/);
   const months = t.match(/([\d.]+)\s*(?:months?|mos?|m)\b/);
   if (years || months) {
@@ -74,19 +57,19 @@ const numberFrom = (raw: string | number | null | undefined): number | null => {
 export interface WhatWeRead {
   people: (Person & { monthsKnown: boolean })[];
   /** Columns the file did not have, named so the reader can see what is missing before proposing. */
-  missing: ('name' | 'what they closed' | 'how long they have been here')[];
+  missing: ('name' | 'the figure for the last period' | 'how long they have been here')[];
   /** Rows that had no name or no figure, counted rather than silently dropped. */
   skipped: number;
 }
 
 export function peopleFrom(rows: (string | number | null)[][]): WhatWeRead {
-  if (!rows.length) return { people: [], missing: ['name', 'what they closed', 'how long they have been here'], skipped: 0 };
+  if (!rows.length) return { people: [], missing: ['name', 'the figure for the last period', 'how long they have been here'], skipped: 0 };
   const [header, ...body] = rows;
   const at = whichColumns(header.map((h) => String(h ?? '')));
 
   const missing: WhatWeRead['missing'] = [];
   if (at.key == null) missing.push('name');
-  if (at.lastPeriod == null) missing.push('what they closed');
+  if (at.lastPeriod == null) missing.push('the figure for the last period');
   if (at.months == null) missing.push('how long they have been here');
 
   let skipped = 0;

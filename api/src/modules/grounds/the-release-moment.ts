@@ -30,22 +30,26 @@ export function theMomentIn(row: { value: unknown } | null | undefined): Date | 
 }
 
 /**
- * Reads the moment, writing it first when there is none. Two copies starting together write the
- * same row once: the second finds it there. Throws when the database cannot be read, so that the
- * caller sends nothing rather than guessing.
+ * A MOMENT WRITTEN ONCE, BY THE FIRST START OF THE CODE THAT NEEDS IT, and never changed. Reads it, writing it first when there is none.
+ * Two copies starting together write the same row once: the second finds it there. Throws when the database cannot be read, so that the
+ * caller sends nothing rather than guessing. The release moment, the engagement moment and the moment the admins began to be told who is
+ * waiting are each one of these.
  */
-export async function theReleaseMoment(prisma: any, now: Date = new Date()): Promise<Date> {
-  const row = await prisma.platformSetting.findUnique({ where: { key: RELEASE_MOMENT_KEY } });
-  const stored = theMomentIn(row);
+export async function aMomentWrittenOnce(prisma: any, key: string, by: string, now: Date = new Date()): Promise<Date> {
+  const stored = theMomentIn(await prisma.platformSetting.findUnique({ where: { key } }));
   if (stored) return stored;
   try {
-    await prisma.platformSetting.create({ data: { key: RELEASE_MOMENT_KEY, value: { at: now.toISOString() }, updatedBy: 'the first start of this version' } });
+    await prisma.platformSetting.create({ data: { key, value: { at: now.toISOString() }, updatedBy: by } });
     return now;
   } catch {
-    const again = theMomentIn(await prisma.platformSetting.findUnique({ where: { key: RELEASE_MOMENT_KEY } }));
+    const again = theMomentIn(await prisma.platformSetting.findUnique({ where: { key } }));
     if (again) return again;
-    throw new Error('The moment of the release could not be read or written.');
+    throw new Error(`The moment "${key}" could not be read or written.`);
   }
+}
+
+export function theReleaseMoment(prisma: any, now: Date = new Date()): Promise<Date> {
+  return aMomentWrittenOnce(prisma, RELEASE_MOMENT_KEY, 'the first start of this version', now);
 }
 
 /**

@@ -1,5 +1,5 @@
 import { remindThemToCarryOn, warnTheirPhone, tellThemTheClockClosedIt, carryOnSaying, closesInHalfAnHourSaying, closedByTheClockSaying } from './a-check-in-left-halfway';
-import { FIRST_MESSAGES, OPENING_OR_CLOSING, isBusinessInitiated } from './a-message-outside-the-window';
+import { FIRST_MESSAGES, isBusinessInitiated } from './a-message-outside-the-window';
 
 /**
  * AMANI STOPPED HALFWAY THROUGH HER CHECK-IN ON WHATSAPP. Her words are kept; her phone is reminded once,
@@ -70,10 +70,12 @@ describe('Amani, who stopped halfway on WhatsApp', () => {
     expect(w.sent).toEqual([]);
   });
 
-  it('the close says once, with the true reason', async () => {
+  it('the close says once, with the one true reason: twelve hours of quiet, never the session\'s age', async () => {
     let w = aWorld();
-    expect(await tellThemTheClockClosedIt(w.prisma, w.whatsapp, 'ci-1', 'age')).toBe(true);
-    expect(w.sent[0].text).toBe('Your check-in for "Sales team, Q4" has closed, because it has been open for two days. Everything you said is kept on the record.');
+    expect(await tellThemTheClockClosedIt(w.prisma, w.whatsapp, 'ci-1')).toBe(true);
+    expect(w.sent[0].text).toBe('Your check-in for "Sales team, Q4" has closed, because nothing was said for twelve hours. Everything you said is kept on the record.');
+    expect(closedByTheClockSaying('Sales team, Q4', true)).toBe('Your check-in for "Sales team, Q4" has closed, because nothing was said for twelve hours. Everything you said is saved.');
+    expect(require('fs').readFileSync(require('path').join(__dirname, 'a-check-in-left-halfway.ts'), 'utf8')).not.toMatch(/open for two days/);
     w = aWorld({ closeTold: true });
     expect(await tellThemTheClockClosedIt(w.prisma, w.whatsapp, 'ci-1')).toBe(false);
   });
@@ -96,10 +98,9 @@ describe('Amani, who stopped halfway on WhatsApp', () => {
     ]);
   });
 
-  it('keeps the sender\'s gates: the reminder is the day\'s first message, the warning a closing', () => {
+  it('keeps the sender\'s gates: each is one of the day\'s messages, so a second is not sent (the burden test, 27 December 2026)', () => {
     expect([carryOnSaying('Amani', 'x'), closesInHalfAnHourSaying('x'), closedByTheClockSaying('x')].every((t) => !/\n/.test(t))).toBe(true);
-    expect(FIRST_MESSAGES.has('carry-on')).toBe(true);
-    expect(OPENING_OR_CLOSING.has('closes-in-half-an-hour')).toBe(true);
+    expect(['carry-on', 'closes-in-half-an-hour', 'closed-by-the-clock'].every((k) => FIRST_MESSAGES.has(k))).toBe(true);
     expect(['carry-on', 'closes-in-half-an-hour', 'closed-by-the-clock'].every(isBusinessInitiated)).toBe(true);
   });
 });
@@ -140,6 +141,6 @@ describe('the 12 hours run from the last real word, not from the warning', () =>
     expect(src).toContain('if (c.warningFiredAt) continue;');
     expect(src).toContain('content: THE_WARNING_TURN,');
     expect(src).toContain('withAdvisoryLock(CronLock.HALFWAY_REMINDERS');
-    expect(src).toContain("absoluteStale ? 'age' : 'quiet'");
+    expect(src).not.toMatch(/MAX_SESSION_AGE_MS|absoluteStale/);
   });
 });

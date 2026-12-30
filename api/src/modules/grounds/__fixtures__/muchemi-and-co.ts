@@ -123,7 +123,7 @@ export function muchemiFeeNoteItems(): any[] {
 /** The bank slip Njeri added for FN-004, filed on it as a payment (proof-filed-on-its-item). FN-006 has none: paid on Aisha's word only. */
 export const MUCHEMI_EVIDENCE = [
   { id: 'ev-fn004', groundId: 'g-muchemi-fee-notes', documentId: 'd-slip-fn004', participantId: 'p-njeri', workItemId: 'w-fn004', itemName: 'FN-004',
-    readAs: 'A payment', countsAsProof: true, shows: 'Equity Bank remittance advice: KES 250,000 received from Kasarani Foods for FN-004.', createdAt: new Date('2026-10-20T10:00:00.000Z') },
+    readAs: 'The remittance advice', countsAs: 'A payment', countsAsProof: true, shows: 'It shows that Equity Bank received KES 250,000 from Kasarani Foods for FN-004.', createdAt: new Date('2026-10-20T10:00:00.000Z') },
 ];
 
 /** The three Mondays the collections check-in has run, and who checked in on each. Wanjiru, the partner, runs it and does not. */

@@ -70,10 +70,10 @@ describe('a lead who named four people in the setup conversation presses Save', 
     seedTheLawFirmsSetup()
     const box = await openTheSaveCard()
     expect(box.value.split('\n')).toEqual(NAMED.map((n) => lineFor(n, false)))
-    expect(screen.queryByText('Add everyone')).toBeNull()
+    expect(screen.queryByText('Add these people')).toBeNull()
     /* What the people block says now counts the box: four are on it, not "You have not added anybody else yet". */
     expect(screen.queryByText(/You have not added anybody else yet/)).toBeNull()
-    expect(screen.getByText(/^Everyone in the box above is on the check-in when you save it\. Nobody is invited before you save this check-in\. How many people you can add depends on your plan, not on the check-in\.$/)).toBeTruthy()
+    expect(screen.getByText(/^Nobody is invited before you save this check-in\. How many people you can add depends on your plan, not on the check-in\.$/)).toBeTruthy()
   })
 
   /* Changed in the team-skip hotfix (live pilot): this pinned "the save stops naming the two and nothing is saved". Skipping is always

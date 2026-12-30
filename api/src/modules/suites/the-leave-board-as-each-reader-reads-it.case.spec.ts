@@ -88,7 +88,7 @@ function setup(opts: { on?: boolean; approver?: string } = {}) {
     person: {
       findFirst: jest.fn(async ({ where }: any) => directory.find((p) =>
         (where.linkedUserId ? p.linkedUserId === where.linkedUserId : true) && (where.externalId ? p.externalId === where.externalId : true)) ?? null),
-      findMany: jest.fn(async ({ where }: any) => directory.filter((p) => where.linkedUserId.in.includes(p.linkedUserId))),
+      findMany: jest.fn(async ({ where }: any) => directory.filter((p) => (where.managerExternalId ? p.managerExternalId === where.managerExternalId : where.linkedUserId.in.includes(p.linkedUserId)))),
     },
     user: { findMany: jest.fn(async ({ where }: any) => where.id.in.filter((id: string) => first[id]).map((id: string) => ({ id, firstName: first[id][0], lastName: first[id][1] }))) },
     leaveRequest: {
@@ -121,7 +121,7 @@ describe('Grace, an admin, reads the whole board', () => {
     expect(waiting.map((w) => w.name)).toEqual(['Aisha Otieno', 'Samuel Njoroge', 'Otieno Ouma']);
     expect(waiting[0]).toEqual({
       id: 'r-aisha', name: 'Aisha Otieno', startsOn: '2026-10-01', endsOn: '2026-10-02', days: 2, daysLeft: 16,
-      team: 'Sales', alsoOff: [], clash: null /* Added by item 5 of the suites at scale: nobody is off, so nothing to say. */, standIn: 'Miriam Wanjiku', mayDecide: false,
+      team: 'Sales', alsoOff: [], clash: null /* Added by item 5 of the suites at scale: nobody is off, so nothing to say. */, beforeTheYes: null, standIn: 'Miriam Wanjiku', mayDecide: false,
       /* Where it is, in a full sentence (decision 85, build step 4): one step, waiting for her manager. */
       where: 'It is waiting for Wairimu.',
       /* The manager's view in full sentences (decision 85, build step 7). */
@@ -314,6 +314,14 @@ describe('decision 93, row 25: the days teammates are off', () => {
     expect(await svc.teammatesOff(as('u-lone'))).toBeNull();
     /* Nor does anybody from another organisation find a suite switched on here. */
     await expect(svc.teammatesOff({ userId: 'u-miriam', organizationId: 'org-other' })).rejects.toThrow(NotFoundException);
+  });
+
+  /* 29 December 2026: a manager with no team set was told "You are not in a team yet" about the people who report to them. */
+  it('somebody with no team still reads the days the people who report to them are off, dates only, and nobody else', async () => {
+    const { svc, as } = setup();
+    const brian = directory.find((p) => p.linkedUserId === 'u-brian')!;
+    brian.managerExternalId = 'p-lone';
+    try { expect(await svc.teammatesOff(as('u-lone'))).toEqual([{ name: 'Brian', startsOn: '2026-10-05', endsOn: '2026-10-05' }]); } finally { brian.managerExternalId = 'p-wairimu'; }
   });
 
   it('while the suite is off, nobody reads anything', async () => {

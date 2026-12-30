@@ -84,8 +84,10 @@ describe('the lifecycle sends it, to her only, once for each day', () => {
 });
 
 describe('the chat reaches the lifecycle before the router can misplace the words', () => {
-  it('the router would have placed "Please send me the draft" as send_me_that, and the service asks the lifecycle first', () => {
-    expect(route('Please send me the draft.').lane).toBe('send_me_that');
+  /* CHANGED 1 December 2026 (Halden round 3, group 5): no rule on the words places a message on send_me_that any more (the one reading does), so
+     the router cannot misplace this; the lifecycle is still asked first. */
+  it('the router no longer places "Please send me the draft" on send_me_that, and the service asks the lifecycle first', () => {
+    expect(route('Please send me the draft.').lane).not.toBe('send_me_that');
     const { YearEndService } = require('./year-end.service');
     expect(YearEndService.isAboutTheDraft('Please send me the draft.')).toBe(true);
   });
@@ -108,7 +110,7 @@ describe('asking for a draft that does not exist yet (Ebele round 3)', () => {
     (w.prisma as any).persistentJob = { findFirst: async ({ where }: any) => (where.principalUserId === 'u-ebele' && where.kind === 'annual_report' ? { id: 'job-1' } : null) };
     const said = await handleTheDraftWords(w.prisma, w.ports, { organizationId: w.ORG, userId: 'u-ebele', message: 'add March to the report', channel: 'whatsapp', now: NOW });
     console.log(`SHE SAYS "add March to the report" AND READS\n${said}`);
-    expect(said).toBe('There is no draft yet, so there is nothing to change. I make the first one when there is something on the record to put in it, and I will email it as soon as it is ready. Tell me then what to change.');
+    expect(said).toBe('There is no draft yet, so there is nothing to change. I will make the first one when there is something on the record to put in it. I will email it to you as soon as it is ready. Tell me then what to change.');
   });
 });
 

@@ -46,13 +46,20 @@ export function readItPlainly(message: string): WhatSheAsksFor {
 
 export type AnExtractor = (system: string, history: { role: 'user' | 'assistant'; content: string }[], schema: any, options?: any) => Promise<any>;
 
-export async function whatSheMeans(message: string, a: { extract?: AnExtractor | null; prompt?: string | null; waiting?: number | null }): Promise<WhatSheMeans> {
+/** Whether the words name the year at all: the cheap look before the organisation's year is made for somebody who has none yet. Nothing is decided by it. */
+export const mightAskForTheYear = (message: string): boolean => /\b(?:annual(?:ly)?|year(?:'s|ly)?|year[- ]end)\b/i.test(String(message ?? '')) && mightAskForTheDraft(message);
+
+/** The chief executive asks for many reports, so only the one about the whole year is this one (the-organisations-year.ts). */
+const ONLY_THE_YEAR = 'She is the chief executive and asks for many reports. Here send_draft is only for the annual or year-end report, presentation or report pack. A report about a month, a quarter, a board update, a cashflow report, or any other report is none.\n';
+
+export async function whatSheMeans(message: string, a: { extract?: AnExtractor | null; prompt?: string | null; waiting?: number | null; onlyTheYear?: boolean }): Promise<WhatSheMeans> {
   if (!mightAskForTheDraft(message)) return { asks: 'none', version: null };
-  if (!a.extract) return { asks: readItPlainly(message), version: null };
-  const waiting = a.waiting ? `Version ${a.waiting} is the one waiting for her approval.\n` : 'No version is waiting for her approval.\n';
+  const plainly = (): WhatSheMeans => ({ asks: a.onlyTheYear && !mightAskForTheYear(message) ? 'none' : readItPlainly(message), version: null });
+  if (!a.extract) return plainly();
+  const waiting = `${a.waiting ? `Version ${a.waiting} is the one waiting for her approval.\n` : 'No version is waiting for her approval.\n'}${a.onlyTheYear ? ONLY_THE_YEAR : ''}`;
   const raw = await a.extract(a.prompt ?? THE_DRAFT_REQUEST_PROMPT, [{ role: 'user', content: `${waiting}<<<\n${String(message).slice(0, 400)}\n>>>` }], THE_DRAFT_REQUEST_SCHEMA, { fast: true }).catch(() => null);
   const kinds: WhatSheAsksFor[] = ['send_draft', 'send_list', 'structure', 'approve', 'decline', 'none'];
-  if (!raw || !kinds.includes(raw.asks)) return { asks: readItPlainly(message), version: null };
+  if (!raw || !kinds.includes(raw.asks)) return plainly();
   const n = Number(raw.version);
   return { asks: raw.asks, version: Number.isInteger(n) && n > 0 ? n : null };
 }

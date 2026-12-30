@@ -31,7 +31,7 @@ export const ONLY_AN_ADMIN_MAY_ADD = 'Only an administrator of the organisation 
 export const THE_EMAIL_IS_NOT_AN_ADDRESS = 'That does not look like an email address. Please write the whole address.';
 export const THAT_ADDRESS_IS_ELSEWHERE = 'That email address already belongs to somebody in another organisation, so I have not added anybody. Please use the address the office uses.';
 export const THAT_NUMBER_IS_A_COLLEAGUES = (name: string) => `That number is already on ${name}'s entry, and one number belongs to one person. I have not added anybody. Please check the number.`;
-export const AN_ADMIN_WAS_TOLD = (a: { first: string; jobs: string[]; email: string; whatsapp: string | null; introductions: { channel: string; state: string; reason: string | null }[]; permissionsMissing: string[] }): string => {
+export const AN_ADMIN_WAS_TOLD = (a: { first: string; alreadyThere?: boolean; jobs: string[]; email: string; whatsapp: string | null; introductions: { channel: string; state: string; reason: string | null }[]; permissionsMissing: string[] }): string => {
   const said = a.introductions.map((i) => {
     const where = i.channel === 'email' ? 'The email introduction' : 'The WhatsApp introduction';
     if (i.state === 'sent') return `${where} has been sent.`;
@@ -40,7 +40,8 @@ export const AN_ADMIN_WAS_TOLD = (a: { first: string; jobs: string[]; email: str
     if (i.state === 'failed') return `${where} could not be sent, and I will try again.`;
     return `${where} has already been handled.`;
   });
-  const lines = [`I have added ${a.first}. ${a.first} does not need to register or sign in to anything.`, `I have started the two standing jobs, ${list(a.jobs.map((j) => `“${j}”`))}.`];
+  /* Only what was done: the two standing jobs are named only when the admin asked for them and they were started (D-025). */
+  const lines = [a.alreadyThere ? `${a.first} was already here.` : `I have added ${a.first}. ${a.first} does not need to register or sign in to anything.`, ...(a.jobs.length ? [`I have started the two standing jobs, ${list(a.jobs.map((j) => `“${j}”`))}.`] : [])];
   const noMessaging = a.permissionsMissing.includes(PERMISSIONS_NAMES.messaging);
   if (noMessaging) lines.push(`Nothing has been sent to ${a.first} yet, because the approval to message ${a.first} has not been confirmed.`);
   else lines.push(...said);

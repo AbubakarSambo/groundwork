@@ -42,6 +42,8 @@ apiClient.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
     }
+    /* The zone this browser is in, for an organisation nobody has given one (api/src/common/the-organisations-own-day.ts). */
+    config.headers['X-Time-Zone'] = Intl.DateTimeFormat().resolvedOptions().timeZone
     return config
   },
   (error) => Promise.reject(error)
@@ -91,6 +93,13 @@ apiClient.interceptors.response.use(
           ? (hadASession ? '/auth?why=session-expired' : '/auth')
           : `/auth?${why}next=${encodeURIComponent(wasAt)}`
       }
+      return Promise.reject(error)
+    }
+
+    /* Somebody who came in from a button in an email signs in properly before deleting, billing or a password (an-email-button-opens-pages-only.guard). */
+    if (error.response?.status === 403 && (error.response?.data as { code?: string } | undefined)?.code === 'SIGN_IN_PROPERLY') {
+      useAuthStore.getState().logout()
+      window.location.href = `/auth?why=sign-in-properly&next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`
       return Promise.reject(error)
     }
 

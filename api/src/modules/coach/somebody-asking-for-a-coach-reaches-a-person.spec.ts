@@ -1,4 +1,5 @@
 import { CoachService } from './coach.service';
+import { theLinesOf } from '../email/a-mail-as-it-is-read-for-specs';
 import { TheTeamIsToldService } from '../back-office/the-team-is-told.service';
 import { GroundworkEvents, CallAskedEvent } from '../../common/events';
 
@@ -63,11 +64,16 @@ describe('a coaching request from the public page', () => {
     expect(prisma.organization.findUnique).not.toHaveBeenCalled();
     expect(prisma.user.findUnique).not.toHaveBeenCalled();
     expect(sent).toHaveLength(1);
-    const [to, subject, lines, , url] = sent[0];
+    /* Changed 30 December 2026: the subject and words Hafsah gave this email. */
+    const [to, mail] = sent[0];
     expect(to).toBe('ops@ours.example');
-    expect(subject).toBe('Asked for coaching: Northfield Foods');
-    expect(lines[0]).toBe('Ada Nwosu (ada@northfield.example) at Northfield Foods asked for coaching.');
-    expect(url).toBe('https://app.example/ops/requests');
+    expect(mail.subject).toBe('Northfield Foods wants a coach');
+    expect(theLinesOf(mail)).toEqual([
+      'Ada wants a coach',
+      'Two of my leads have stopped agreeing on what the quarter is for and I do not know which of your situations that is.',
+      'Ada, Northfield Foods. ada@northfield.example',
+      'See requests (https://app.example/ops/requests)',
+    ]);
   });
 
   it('while a signed-in request still reads the organisation and the user', async () => {
@@ -80,7 +86,7 @@ describe('a coaching request from the public page', () => {
     const email: any = { sendTeamAlert: jest.fn(async (...args: any[]) => { sent.push(args); }) };
     const svc = new TheTeamIsToldService(prisma, email, { get: () => '' } as any);
     await svc.onCallAsked({ organizationId: 'org-c', askedByUserId: 'u-lead', subject: 'CALL', note: null });
-    expect(sent[0][1]).toBe('Asked for a call: Customer Co');
-    expect(sent[0][2][0]).toBe('lead@customer.example at Customer Co asked for a call.');
+    expect(sent[0][1].subject).toBe('Customer Co wants a call');
+    expect(theLinesOf(sent[0][1])).toEqual(['Somebody wants a call', 'Customer Co. lead@customer.example.', 'See requests (/ops/requests)']);
   });
 });

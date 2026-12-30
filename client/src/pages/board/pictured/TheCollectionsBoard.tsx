@@ -1,10 +1,12 @@
+import { aSentenceAsARow } from '@/lib/a-sentence-as-a-row'
 import { theMatterWithoutTheClient } from '@/lib/the-matter-without-the-client'
 import type React from 'react'
-import { Section, Panel, Tag, ProofMark, Table } from '@/components/gw/ui'
+import { Section, Panel, Tag, ProofMark, Table, Placed } from '@/components/gw/ui'
 import type { TheCollectionsBoard as TheBoard, TheCollectionsTeamReport, TheCollectionsOwnReport } from '@/lib/collect-whats-owed'
 import './pictured-board.css'
-import { TheBar } from './TheBar'
-import { theMorningNeedsNotOnTheBoard, WhatIsClosing, YourTeamToday } from './TheMorningOnTheBoard'
+import { TheBar, THE_LEGEND } from './TheBar'
+import { WhatIsClosing, YourTeamToday } from './TheMorningOnTheBoard'
+import type { Need } from '@/api/today'
 
 /**
  * THE COLLECTIONS BOARD, AS PICTURED (Release 2, pull request 2 of 3). The loans type is the kit's loans board
@@ -22,33 +24,63 @@ const GROUP_TONE: Record<string, 'proven' | 'attention' | 'concern' | 'plain'> =
 /* The width of each column of the table (the loans' six, the bills' eight), so a date such as '15 September' keeps its word whole instead of breaking in the middle of it. */
 const LOAN_WIDTHS = ['17%', '13%', '13%', '19%', '19%', '19%']
 const FEE_NOTE_WIDTHS = ['13%', '8%', '9%', '8%', '13%', '17%', '16%', '16%']
+/* By heading, since a column nobody gave anything for is left out; what is left shares the room, and "Where it stands" gets the most after the item. */
+const OFFICE_ITEM_WIDTHS: Record<string, string> = { Item: '26%', Owner: '10%', From: '16%', Due: '12%', 'Where it stands': '26%', 'Raised by': '10%' }
+
+/**
+ * THE SHARE, LESS WHAT THIS BOARD ALREADY DRAWS IN A ROW OF ITS OWN (its bills to chase and lines to confirm, which are not on Today).
+ * A row of the share is that row where every record it is about is one of the board's rows: a bill, which the board's row names
+ * "bill-<id>", an office's item, named "item-<id>", or a line to confirm, by its id. By the record, never by the words.
+ *
+ * A RISK IS ABOUT ITS ITEM (the 19 December demo run, issue 3). The risk on the spare parts IDEC was drawn twice on the Federal requests
+ * board, once as the item's own row and once from Today, because the item's row is "item-<id>" and the risk also names the waits it is
+ * about. A risk row is the item's row: its first record is the item, and the rest are the waits that hold it up.
+ */
+export function theShareLessTheBoardsOwnRows(share: readonly Need[], refs: readonly string[]): Need[] {
+  const drawn = new Set(refs)
+  const isDrawn = (r: string) => drawn.has(r) || drawn.has(`bill-${r}`) || drawn.has(`item-${r}`)
+  return share.filter((n) => !(n.about?.length && (n.aRisk ? isDrawn(n.about[0]) : n.about.every(isDrawn))))
+}
 
 type ARoute = { method: 'POST'; path: string; body: Record<string, unknown> }
 
-export function TheCollectionsBoard({ board: c, b = null, onRecordTheDecision, onAnswer, answering }: { board: TheBoard; /** The whole board as served, for the lead's morning (`theMorning`), served to her alone. */ b?: unknown; onRecordTheDecision?: () => void; onAnswer?: (route: ARoute) => void; answering?: boolean }) {
+export function TheCollectionsBoard({ board: c, b = null, share = [], onRecordTheDecision, onAnswer, answering }: { board: TheBoard; /** The whole board as served, for the lead's morning (`theMorning`), served to her alone. */ b?: unknown; /** Today's share for this check-in, for whoever runs it (R7-4, reviewer finding 7); empty for anybody else. */ share?: readonly Need[]; onRecordTheDecision?: () => void; onAnswer?: (route: ARoute) => void; answering?: boolean }) {
   const loans = c.type === 'loans'
-  /* Her morning's needs lines that are not already a row here: a wait on her, never a bill the rows already say (boards audit C1). */
-  const morningNeeds = theMorningNeedsNotOnTheBoard(b, new Set([...(c.needsYou.refs ?? []), ...(c.needsYou.toConfirm ?? []).map((q) => q.id)]))
+  const office = c.type === 'office items'
+  /* What else needs her here, from Today's share: everything on it but the bills and lines this panel already draws as its own rows (boards audit C1). */
+  /* Each drawn as Today draws it, a long one split into a title and a line under it (recording 21, F2.3: a risk of four sentences stood whole in bold). */
+  const fromToday = theShareLessTheBoardsOwnRows(share, [...(c.needsYou.refs ?? []), ...(c.needsYou.toConfirm ?? []).map((q) => q.id)]).map((n) => ({ ...n, ...aSentenceAsARow(n.title, n.detail) }))
+  /* The check-in's targets this reader is served, where one has a figure (no other part draws it) or its owner has not joined to see it, in the
+     board's own words (D-11-R29-01: Johan's 50 suppliers and that Lerato and Johan had not joined were only on the whole board). */
+  const targets = (((b as any)?.objectives ?? []) as any[]).filter((o) => typeof o.target === 'number' || o.notSeenYet)
   return (
     <div className="pb" data-collections-board={c.type}>
       <section className="pb-head" aria-label={c.question}>
         <div>
           <p className="pb-q">{c.question}</p>
           <p className="pb-answer">{c.answer}</p>
-          {c.bar && <TheBar of={100} shown={c.bar.proven} said={c.bar.said} label={`${c.bar.proven}% paid with proof, and ${c.bar.said}% on somebody’s word only.`} />}
+          {c.bar && <TheBar of={100} shown={c.bar.proven} said={c.bar.said} label={`${c.bar.proven}% ${office ? 'done' : 'paid'} with proof, and ${c.bar.said}% on somebody’s word only.`} />}
+          {!!c.bar?.said && <p className="pb-note">{THE_LEGEND}</p>}
           <p className="pb-note">{c.answerFrom}</p>
         </div>
-        <Panel heading={c.needsYou.heading}>
+        {/* An office's "What needs you" is served to whoever runs it only: served empty with no sentence, it is not drawn. */}
+        {(c.needsYou.rows.length > 0 || !!c.needsYou.empty || fromToday.length > 0 || (c.needsYou.toConfirm ?? []).length > 0 || targets.length > 0) && <Placed as="What needs you"><Panel heading={c.needsYou.heading}>
           {c.needsYou.rows.length ? c.needsYou.rows.map((r) => (
             <div className="pb-kv-list" key={r.title}>
               <p className="pb-card-h">{r.title}</p>
               <p className="gwui-panel-text">{r.says}</p>
             </div>
-          )) : (c.needsYou.empty && !morningNeeds.length ? <p className="gwui-panel-text">{c.needsYou.empty}</p> : null)}
-          {morningNeeds.map((l) => (
-            <div className="pb-kv-list" key={l.text}>
-              <p className="pb-card-h">{l.row?.title ?? l.text}</p>
-              {l.row?.detail && <p className="gwui-panel-text">{l.row.detail}</p>}
+          )) : (c.needsYou.empty && !fromToday.length && !targets.length ? <p className="gwui-panel-text">{c.needsYou.empty}</p> : null)}
+          {targets.map((o) => (
+            <div className="pb-kv-list" key={o.id}>
+              <p className="pb-card-h">{o.name}</p>
+              <p className="gwui-panel-text">{[o.dueSays, o.notSeenYet].filter(Boolean).join(' ')}</p>
+            </div>
+          ))}
+          {fromToday.map((n) => (
+            <div className="pb-kv-list" key={n.key}>
+              <p className="pb-card-h">{n.title}</p>
+              {n.detail && <p className="gwui-panel-text">{n.detail}</p>}
             </div>
           ))}
           {(c.needsYou.toConfirm ?? []).map((q) => (
@@ -72,7 +104,7 @@ export function TheCollectionsBoard({ board: c, b = null, onRecordTheDecision, o
               )}
             </div>
           ))}
-        </Panel>
+        </Panel></Placed>}
       </section>
 
       {/* Who to chase, and the team's check-ins with a nudge for each, from her morning, served to her alone (boards audit C1). */}
@@ -93,15 +125,38 @@ export function TheCollectionsBoard({ board: c, b = null, onRecordTheDecision, o
         </div>
       </Section>
 
-      <Section heading={c.every.heading} note={c.every.note} foot={c.every.foot ?? undefined}>
+      {/* A part with nothing in it and nothing to say is not drawn: a board with no items is served none (withNothingOfWhatItDoesNotHold). */}
+      {(c.every.rows.length > 0 || !!c.every.empty) && <Section heading={c.every.heading} note={c.every.note} foot={c.every.foot ?? undefined}>
         {c.every.rows.length ? (
           <Table
             caption={c.every.heading}
             phone="stack"
-            minWidth={loans ? 720 : 960}
-            columns={c.every.columns.map((h, i) => ({ key: `c${i}`, header: h, rowHeader: i === 0, width: (loans ? LOAN_WIDTHS : FEE_NOTE_WIDTHS)[i] }))}
+            minWidth={loans || office ? 720 : 960}
+            columns={c.every.columns.map((h, i) => ({ key: `c${i}`, header: h, rowHeader: i === 0, width: office ? OFFICE_ITEM_WIDTHS[h] : (loans ? LOAN_WIDTHS : FEE_NOTE_WIDTHS)[i] }))}
             rows={c.every.rows.map((r) => {
-              const cells: React.ReactNode[] = loans
+              const officeCells: Record<string, React.ReactNode> = {
+                Item: (
+                  <>
+                    <b>{r.who}</b>
+                    {r.amount && <div className="pb-sub">{r.amount}</div>}
+                    {/* Each detail as a label over its value, so "How" and "written comments" never read as one clipped phrase. */}
+                    {(r.details ?? []).map((d) => <div className="pb-item-detail" key={d.label}><span className="pb-item-detail-label">{d.label}</span><span>{d.value}</span></div>)}
+                  </>
+                ),
+                Owner: r.followsUp,
+                From: r.from,
+                Due: r.fallsDue,
+                'Where it stands': (
+                  <>
+                    {r.payment.mark !== 'none' && <ProofMark mark={r.payment.mark} />} {r.payment.says}
+                    {r.proof.map((p) => <div className="pb-sub pb-proof-line" key={p}>{p}</div>)}
+                  </>
+                ),
+                'Raised by': r.raisedBy,
+              }
+              const cells: React.ReactNode[] = office
+                ? c.every.columns.map((h) => officeCells[h])
+                : loans
                 ? [
                   <><b>{r.who}</b>{r.amount && <div className="pb-sub">{r.amount}</div>}</>,
                   r.business,
@@ -127,9 +182,9 @@ export function TheCollectionsBoard({ board: c, b = null, onRecordTheDecision, o
             })}
           />
         ) : <Panel><p className="gwui-panel-text">{c.every.empty}</p></Panel>}
-      </Section>
+      </Section>}
 
-      <Section heading={c.patterns.heading} note={c.patterns.note} foot={c.patterns.foot ?? undefined}>
+      {(c.patterns.rows.length > 0 || !!c.patterns.empty) && <Section heading={c.patterns.heading} note={c.patterns.note} foot={c.patterns.foot ?? undefined}>
         <Panel>
           {c.patterns.rows.length ? c.patterns.rows.map((p) => (
             <div className="pb-card-top" key={p.title}>
@@ -138,7 +193,7 @@ export function TheCollectionsBoard({ board: c, b = null, onRecordTheDecision, o
             </div>
           )) : <p className="gwui-panel-text">{c.patterns.empty}</p>}
         </Panel>
-      </Section>
+      </Section>}
 
       {c.followUp && (
         <Section heading={c.followUp.heading}>
@@ -160,20 +215,20 @@ export function TheCollectionsBoard({ board: c, b = null, onRecordTheDecision, o
         <Section heading={c.heading.heading}>
           <div className="pb-heading">
             <div>
-              <h3 className="pb-small-h">The possible outcomes</h3>
+              <h3 className="pb-small-h">Your choices</h3>
               {c.heading.outcomes.length ? c.heading.outcomes.map((o) => (
                 <div className="pb-outcome" key={o.says}>{o.says}<span className="pb-outcome-sub">{o.more}</span></div>
               )) : <p className="gwui-panel-text">{c.heading.outcomesSays}</p>}
             </div>
             <div>
-              <h3 className="pb-small-h">The signals behind them</h3>
+              <h3 className="pb-small-h">Why</h3>
               {c.heading.signals.length ? c.heading.signals.map((s) => (
                 <div className="pb-signal" key={s.says} style={{ gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 12, alignItems: 'start' }}>
                   <span><b>{s.says}</b><span className="pb-sub">{` ${s.from}.`}</span></span>
                   <Tag tone={s.tone === 'concern' ? 'concern' : 'attention'}>{s.tone === 'concern' ? 'Concern' : 'Watch'}</Tag>
                 </div>
               )) : <p className="gwui-panel-text">{c.heading.signalsSays}</p>}
-              <Panel heading="What would settle it"><p className="gwui-panel-text">{c.heading.whatWouldSettleIt}</p></Panel>
+              <Panel heading="What you still need to find out"><p className="gwui-panel-text">{c.heading.whatWouldSettleIt}</p></Panel>
               <div className="pb-decides">
                 <b>{c.heading.whoDecides}</b>
                 {onRecordTheDecision && <button type="button" className="btn sec" onClick={onRecordTheDecision}>Record the decision</button>}
@@ -205,7 +260,7 @@ export function TheCollectionsTeamReportSections({ r }: { r: TheCollectionsTeamR
       <Section heading="Where people see it differently"><Panel>{r.seeItDifferently.map((x) => <p className="gwui-panel-text" key={x}>{x}</p>)}</Panel></Section>
       <Section heading="What this report can’t tell you"><Panel>{r.cantTell.map((x) => <p className="gwui-panel-text" key={x}>{x}</p>)}</Panel></Section>
       <Section heading="What I don’t know yet">
-        <Panel>{r.dontKnowYet.length ? r.dontKnowYet.map((x) => <p className="gwui-panel-text" key={x}>{x}</p>) : <p className="gwui-panel-text">Nothing is missing on the record.</p>}</Panel>
+        <Panel>{r.dontKnowYet.length ? r.dontKnowYet.map((x) => <p className="gwui-panel-text" key={x}>{x}</p>) : <p className="gwui-panel-text">Nothing is missing.</p>}</Panel>
       </Section>
     </div>
   )

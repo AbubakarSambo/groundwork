@@ -16,8 +16,10 @@ describe('which request do you mean', () => {
   it('lists a few as before', () => {
     expect(whichDecision(many(2))).toBe("Two requests are waiting for you. One is Person0's leave from Thursday 15 October to Monday 19 October, and the other is Person1's leave from Thursday 15 October to Monday 19 October. Which one do you mean? You can write, for example, \"approve Person0's leave\".");
   });
+  /* CHANGED 12 December 2026 (R9-25): a bare "What is waiting?" asks about everything that waits for them, so it is answered from all of it (what_is_due), not from the requests to approve alone. */
   it('"What is waiting?" is answered', () => {
-    expect(route('What is waiting?').lane).toBe('your_requests');
-    expect(route('what is waiting for me').lane).toBe('your_requests');
+    expect(route('What is waiting?').lane).toBe('what_is_due');
+    expect(route('what is waiting for me').lane).toBe('what_is_due');
+    expect(route('what is waiting for me to approve').lane).toBe('your_requests');
   });
 });

@@ -39,10 +39,17 @@ export type TheReader =
 
 const lower = (s: string | null | undefined): string => (s ?? '').trim().toLowerCase();
 
-/** Whether somebody has a standing of their own to read a register for: they run a check-in, or lead or administer. */
+/**
+ * Whether somebody has a standing of their own to read a register for, and to name somebody to act for them: they run a check-in, lead or
+ * administer, or they are a senior person an admin added to be reached by email and WhatsApp. That last was read from the LEAD role she was
+ * given; she now takes part, never a lead (20-day run day 01, D-025), so what she is, her setup row, is what gives her this standing.
+ */
 export async function hasAStandingOfTheirOwn(prisma: any, organizationId: string, userId: string): Promise<boolean> {
   const membership = await prisma.organizationMembership?.findUnique?.({ where: { userId_organizationId: { userId, organizationId } }, select: { role: true } }).catch(() => null);
   if (membership?.role === 'ADMIN' || membership?.role === 'LEAD') return true;
+  if (membership?.role === 'GUEST') return false;
+  const senior = await Promise.resolve(prisma.principalSetup?.findFirst?.({ where: { organizationId, principalUserId: userId }, select: { id: true } })).catch(() => null);
+  if (senior) return true;
   const ran = await prisma.ground?.findFirst?.({ where: { organizationId, initiatorId: userId }, select: { id: true } }).catch(() => null);
   return !!ran;
 }
@@ -208,12 +215,23 @@ export async function whoOnThePeopleListIs(prisma: any, organizationId: string, 
 
 /* ------------------------------------------------------------------ the words people read */
 
+/**
+ * WHAT SOMEBODY WHO ACTS FOR HER MAY DO, SAID WHEREVER THE GRANT IS SAID (20-day run day 01, D-038). The rule was held in the code (only her own
+ * word approves, approveTheDraft; the final goes to her and the people she named, recipientsFor), but nothing she read said it. Grace said
+ * "She can draft and revise, but only I approve", was told only "Wanjiku Mutua can now act for you", and asking "Can Wanjiku approve the final
+ * report for me?" read "Groundwork only says Wanjiku Mutua can act for you and does not say it blocks Wanjiku Mutua from approving." The
+ * rule is said once, here, in the words said back, the words on her yes and her welcome, so she and the conversation Ask reads both hold it.
+ */
+export function whatSomebodyActingForYouMayDo(delegateName: string): string {
+  return `${delegateName} can prepare and change things for you, but cannot approve anything for you, because only your own word approves. ${delegateName} receives the final version of your year-end report only if you name ${delegateName} to receive it.`;
+}
+
 export function aDelegateSaidBack(delegateName: string, principalFirstName: string): string {
-  return `I will let ${delegateName} act for you. ${delegateName} will be able to read what is outstanding and what needs your decision, and nothing that you could not read yourself. Everything ${delegateName} does will be written down as "${delegateName} for ${principalFirstName}". You never have to sign in, and you can end this by telling me. Shall I do that?`;
+  return `I will let ${delegateName} act for you. ${delegateName} will be able to read what is outstanding and what needs your decision, and nothing that you could not read yourself. ${whatSomebodyActingForYouMayDo(delegateName)} Everything ${delegateName} does will be written down as "${delegateName} for ${principalFirstName}". You never have to sign in, and you can end this by telling me. Shall I do that?`;
 }
 
 export function aDelegateGranted(delegateName: string): string {
-  return `Done. ${delegateName} can now act for you. To end it, tell me that ${delegateName} can no longer act for you.`;
+  return `Done. ${delegateName} can now act for you. ${whatSomebodyActingForYouMayDo(delegateName)} To end it, tell me that ${delegateName} can no longer act for you.`;
 }
 
 export function aDelegateLeftAlone(): string {

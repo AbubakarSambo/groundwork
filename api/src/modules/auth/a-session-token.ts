@@ -7,7 +7,7 @@
  * reads - had to be added three times or two of the three doors would 401 on deploy (planaudit_b
  * C16). So the claims are built here and the three sites sign what this returns.
  */
-export type SignedInVia = 'password' | 'link' | 'google';
+export type SignedInVia = 'password' | 'link' | 'google' | 'email-button';
 
 export interface ASessionHolder {
   id: string;

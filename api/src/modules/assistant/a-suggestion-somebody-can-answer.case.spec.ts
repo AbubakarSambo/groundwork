@@ -192,9 +192,11 @@ describe('a suggestion somebody can answer', () => {
     expect(route('what needs my deciding').lane).toBe('what_should_we_talk_about');
 
     /* The neighbours it sits above. If it takes these, it has been written too wide. */
-    expect(route("what's blocked").lane).toBe('what_is_stuck');
-    expect(route('who is waiting on me').lane).toBe('what_is_stuck');
-    expect(route('how am I doing').lane).toBe('how_am_i_doing');
+    /* CHANGED 1 December 2026 (Halden round 3, group 5): the what_is_stuck and how_am_i_doing lanes are gone; those questions are answered from the
+       record on Ask's one road. This lane must still not take them. */
+    expect(route("what's blocked").lane).not.toBe('what_should_we_talk_about');
+    expect(route('who is waiting on me').lane).not.toBe('what_should_we_talk_about');
+    expect(route('how am I doing').lane).not.toBe('what_should_we_talk_about');
     expect(route('how do I run a check-in').lane).toBe('how_we_work');
     expect(route('my objectives').lane).toBe('what_am_i_on');
 
@@ -205,8 +207,8 @@ describe('a suggestion somebody can answer', () => {
     expect(route('what do I do if I am locked out').lane).toBe('how_we_work');
     expect(route('who do I ask about leave').lane).toBe('how_we_work');
     /* Still owned by the lanes above it. */
-    expect(route("i'm stuck").lane).toBe('how_am_i_doing');
-    expect(route('what am I waiting on').lane).toBe('what_is_stuck');
+    expect(route("i'm stuck").lane).not.toBe('what_should_we_talk_about');
+    expect(route('what am I waiting on').lane).not.toBe('what_should_we_talk_about');
   });
 
   it('counts the last day as a day, because rounding it away is what makes somebody miss it', () => {

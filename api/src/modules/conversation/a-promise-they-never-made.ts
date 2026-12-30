@@ -30,6 +30,7 @@
  */
 
 import { A_CLOSE_THAT_CLAIMS_NOTHING, isAFragment } from './a-cut-never-leaves-a-fragment';
+import { A_NUMBER } from '../../common/a-number-as-written';
 
 /** Words that carry no subject of their own, so overlap on one of them means nothing. */
 const CARRIES_NOTHING = new Set([
@@ -40,7 +41,7 @@ const CARRIES_NOTHING = new Set([
 ]);
 
 const wordsIn = (s: string): string[] =>
-  (s.toLowerCase().match(/[a-z][a-z'-]{2,}|\d[\d,.]*/g) ?? []).map((w) => w.replace(/[',.]+$/, ''));
+  (s.toLowerCase().match(new RegExp(String.raw`[a-z][a-z'-]{2,}|${A_NUMBER}(?:\.\d+)?`, 'g')) ?? []).map((w) => w.replace(/[',.]+$/, ''));
 
 const carries = (w: string) => w.length >= 3 && !CARRIES_NOTHING.has(w);
 

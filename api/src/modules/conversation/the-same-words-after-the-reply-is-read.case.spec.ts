@@ -1,4 +1,6 @@
 import { isThisTheSameAnswerAgain } from './a-second-press-is-not-a-second-answer';
+/* Changed in Halden round 3, group 12 (second change): no fixed closer is added any more; where nothing asks, the model's own words stand. */
+/* Halden round 3, group 12: the expected fallback changed from the fixed closer "What else should I know?", which is gone, to the plain question about what they said. */
 import { notTheSameQuestionTwiceInARow } from './the-same-question-never-twice-in-a-row';
 
 /**
@@ -39,8 +41,7 @@ describe('the same question never goes out twice in a row (items 26 to 28)', () 
     ];
     const out = notTheSameQuestionTwiceInARow(asked[1], asked);
     expect(out).not.toMatch(/Which one is it now/);
-    expect(out).toMatch(/\?$/);
-    expect(out).toBe('Got it. What else should I know?');
+    expect(out).toBe('Got it.');
   });
   it('Mercy, day 8: "Which is the goal now?" after she answered it is not asked a second time', () => {
     const q = 'Understood. Regarding Tuskys Westgate, you said signed orders and proof of payment for the 40 units would tell me they were sold and the 30 units from the quote I sent stands. Which is the goal now?';
@@ -52,12 +53,12 @@ describe('the same question never goes out twice in a row (items 26 to 28)', () 
     const out = notTheSameQuestionTwiceInARow(q, asked);
     expect(out).not.toMatch(/Which is the goal now/);
     expect(out).not.toMatch(/What else should I know/);
-    expect(out).toMatch(/\?$/);
+    expect(out).toBe('Got it.');
   });
   it('the same question after a different lead-in is replaced, and what was said before it stays', () => {
     const asked = ['Okay, 30 units for Tuskys Westgate. What is the next action with Kawangware Fresh, and by when?'];
     const out = notTheSameQuestionTwiceInARow('Esther has no budget yet. What is the next action with Kawangware Fresh, and by when?', asked);
-    expect(out).toBe('Esther has no budget yet. What else should I know?');
+    expect(out).toBe('Esther has no budget yet.');
   });
   it('a different question goes out as written', () => {
     const asked = ['What happened with Mama Pima?'];

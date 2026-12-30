@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { BoardService } from './board.service';
 import { ReportsService } from '../reports/reports.service';
 import { GroundMode, GroundScenario, PartyType } from '@prisma/client';
@@ -58,8 +59,8 @@ const GROUND: any = {
 };
 
 const COMMITMENTS = [
-  { participantId: 'p-samuel', text: 'follow up the same 5 leads', status: 'UNKNOWN', statedInSession: 1, saidAgainIn: [2, 3], explicit: true, source: 'CHECK_IN', saidWordForWord: true },
-  { participantId: 'p-zawadi', text: 'I will send the new prices to every shop.', status: 'UNKNOWN', statedInSession: 1, saidAgainIn: [2, 3], explicit: true, source: 'CHECK_IN', saidWordForWord: true },
+  { participantId: 'p-samuel', text: 'follow up the same 5 leads', status: 'UNKNOWN', statedInSession: 1, saidAgainIn: [2, 3], explicit: true, source: 'CHECK_IN', saidWordForWord: true, createdAt: new Date('2026-09-02T10:00:00Z') },
+  { participantId: 'p-zawadi', text: 'I will send the new prices to every shop.', status: 'UNKNOWN', statedInSession: 1, saidAgainIn: [2, 3], explicit: true, source: 'CHECK_IN', saidWordForWord: true, createdAt: new Date('2026-09-02T10:00:00Z') },
 ];
 
 const WRITES = ['create', 'createMany', 'update', 'updateMany', 'upsert', 'delete', 'deleteMany'];
@@ -81,9 +82,13 @@ function prismaFor(viewerRole = 'MEMBER', data: { ground: any; checkIns: any[]; 
   });
   const prisma: any = new Proxy({
     ground: model('ground', { findUnique: jest.fn(async () => structuredClone(data.ground)) }),
-    user: model('user', { findUnique: jest.fn(async () => ({ role: viewerRole, organizationId: 'org-1' })) }),
+    /* The waits are their own table, read by the check-in's account (one-source plan, step 1). */
+    groundDependency: model('groundDependency', { findMany: jest.fn(async () => structuredClone(data.ground.dependencies ?? [])) }),
+    ...usersWhoBelongAtHome(model('user', { findUnique: jest.fn(async () => ({ role: viewerRole, organizationId: 'org-1' })) })),
     checkIn: model('checkIn', { findMany: jest.fn(async () => structuredClone(data.checkIns)) }),
     groundCommitment: model('groundCommitment', { findMany: jest.fn(async () => JSON.parse(JSON.stringify(data.commitments))) }),
+    /* Samuel's own words, as he said them, that the wait's "what he tried" is read from (N4: D-02-R11-02). */
+    recordEntry: model('recordEntry', { findMany: jest.fn(async (args: any) => (args?.select?.saidWordForWord ? [{ text: 'I emailed them once about the signed order.', saidWordForWord: true, participantId: 'p-samuel' }] : [])) }),
   }, {
     get(target: any, prop: string) {
       if (!(prop in target) && typeof prop === 'string' && !prop.startsWith('$')) target[prop] = model(prop);
@@ -107,7 +112,8 @@ describe('the same thing for three check-ins, as each reader reads the board', (
     const b = await board;
     const lines = (b.toLookAt ?? []).map((t: any) => `${t.says} ${t.detail}`);
     expect(lines).toEqual([
-      'Samuel Kariuki has had the same thing in the way for 3 check-ins. Samuel first said in check-in 1 that the signed order from Lakeside was in the way, and said so again in check-in 3. So far it has only been asked about. Chasing it, or asking someone else, would move it.',
+      /* Changed 20 Dec 2026 (N4: D-02-R11-02): what he tried is his own words with the day, never "it has only been asked about". */
+      'Samuel Kariuki has had the same thing in the way for 3 check-ins. Samuel first said in check-in 1 that the signed order from Lakeside was in the way, and said so again in check-in 3. Samuel said on Tuesday 8 September, “I emailed them once.” Asking Samuel what has happened since would show whether it is moving.',
       'Samuel Kariuki has made the same promise for 3 check-ins. Samuel promised to follow up the same 5 leads in check-ins 1, 2 and 3. Nobody has said yet whether it happened. Asking Samuel what is stopping it, or agreeing to drop it, would settle it.',
       'A colleague has made the same promise for 3 check-ins. In check-ins 1, 2 and 3, this colleague said, "I will send the new prices to every shop." Nobody has said yet whether it happened. Asking this colleague what is stopping it, or agreeing to drop it, would settle it.',
     ]);
@@ -129,12 +135,16 @@ describe('the same thing for three check-ins, as each reader reads the board', (
     expect(JSON.stringify(b)).not.toMatch(/same promise|same thing in the way/);
   });
 
-  /* Changed by decision 93, row 9. This pinned "an admin who only reads reads none of it", the restriction Hafsah removed. */
-  it('an admin who only reads reads the same sentences the lead does', async () => {
+  /* Changed by decision 93, row 9. This pinned "an admin who only reads reads none of it", the restriction Hafsah removed.
+     Changed again (round 8): Hafsah's decision of 22 November 2026 (d93923d06). Grace is an admin outside the check-in, so she reads
+     the same things to look at, and no sentence that carries Samuel's own line word for word. */
+  it('an admin who only reads reads the same things to look at as the lead, in Groundwork\'s words', async () => {
     const b = await boardFor('u-grace', 'ADMIN').board;
     const lead = await boardFor('u-wairimu').board;
     expect(b.toLookAt.length).toBeGreaterThan(0);
-    expect(b.toLookAt).toEqual(lead.toLookAt);
+    expect(b.toLookAt.map((x: any) => x.says)).toEqual(lead.toLookAt.map((x: any) => x.says));
+    expect(JSON.stringify(lead.toLookAt)).toContain('follow up the same 5 leads');
+    expect(JSON.stringify(b.toLookAt)).not.toContain('follow up the same 5 leads');
   });
 });
 
@@ -143,22 +153,28 @@ describe('what counts as the same thing for three check-ins', () => {
 
   it('not before three check-ins (decision 8)', () => {
     expect(whatHasStayedTheSame([samuel], [{ participantId: 'p1', text: 'call Lakeside', status: 'UNKNOWN', statedInSession: 2, saidAgainIn: [3], theirWords: true }], [])).toEqual([]);
-    expect(whatHasStayedTheSame([samuel], [], [{ fromParticipantId: 'p1', what: 'the lease', status: 'WAITING', firstSaidIn: 2, lastSaidIn: 3, tried: 'nothing' }])).toEqual([]);
+    expect(whatHasStayedTheSame([samuel], [], [{ fromParticipantId: 'p1', what: 'the lease', status: 'WAITING', firstSaidIn: 2, lastSaidIn: 3 }])).toEqual([]);
   });
 
-  it('not a promise that was settled, nor a blocker that cleared or that they found a way round', () => {
+  /* Changed 20 Dec 2026 (N4: D-02-R11-02): a wait they found a way round is one the record's read cleared. It is no longer guessed from
+     a word list over what they said they tried ("went-around"), the list that also read one phone call as taken above the person. */
+  it('not a promise that was settled, nor a blocker that cleared', () => {
     expect(whatHasStayedTheSame([samuel], [{ participantId: 'p1', text: 'call Lakeside', status: 'DONE', statedInSession: 1, saidAgainIn: [2, 3], theirWords: true }], [])).toEqual([]);
-    for (const d of [{ status: 'CLEARED', tried: 'nothing' }, { status: 'WAITING', tried: 'went-around' }] as const) {
-      expect(whatHasStayedTheSame([samuel], [], [{ fromParticipantId: 'p1', what: 'the lease', firstSaidIn: 1, lastSaidIn: 3, ...d }])).toEqual([]);
-    }
+    expect(whatHasStayedTheSame([samuel], [], [{ fromParticipantId: 'p1', what: 'the lease', firstSaidIn: 1, lastSaidIn: 3, status: 'CLEARED', triedSaid: 'I found another landlord' }])).toEqual([]);
+  });
+
+  it('one phone call is said as that call on its day, never as taken above the person it was with (N4: D-02-R11-02)', () => {
+    const [t] = whatHasStayedTheSame([{ participantId: 'p1', who: 'Wairimu Kamau', finished: [1, 2, 3] }], [], [{ fromParticipantId: 'p1', what: 'the KPLC outage notice', status: 'WAITING', firstSaidIn: 1, lastSaidIn: 3, triedSaid: 'I phoned their Athi River office on Friday morning', createdAt: new Date('2027-01-15T09:00:00Z') }]);
+    expect(t.detail).toBe('Wairimu first said in check-in 1 that the KPLC outage notice was in the way, and said so again in check-in 3. Wairimu said on Friday 15 January, “I phoned their Athi River office on Friday morning.” Asking Wairimu what has happened since would show whether it is moving.');
+    expect(t.detail).not.toMatch(/taken above|more than once|only been asked/);
   });
 
   it('not a blocker nobody has said again in their latest check-in', () => {
-    expect(whatHasStayedTheSame([{ ...samuel, finished: [1, 2, 3, 4] }], [], [{ fromParticipantId: 'p1', what: 'the lease', status: 'WAITING', firstSaidIn: 1, lastSaidIn: 3, tried: 'nothing' }])).toEqual([]);
+    expect(whatHasStayedTheSame([{ ...samuel, finished: [1, 2, 3, 4] }], [], [{ fromParticipantId: 'p1', what: 'the lease', status: 'WAITING', firstSaidIn: 1, lastSaidIn: 3 }])).toEqual([]);
   });
 
   it('what they wait on with the reader asks the reader', () => {
-    const [t] = whatHasStayedTheSame([samuel], [], [{ fromParticipantId: 'p1', what: 'your sign-off on the discount', status: 'WAITING', firstSaidIn: 1, lastSaidIn: 3, tried: 'asked-once', onTheReader: true }]);
+    const [t] = whatHasStayedTheSame([samuel], [], [{ fromParticipantId: 'p1', what: 'your sign-off on the discount', status: 'WAITING', firstSaidIn: 1, lastSaidIn: 3, onTheReader: true }]);
     expect(`${t.says} ${t.detail}`).toBe('Samuel has had the same thing in the way for 3 check-ins. Samuel first said in check-in 1 that your sign-off on the discount was in the way, and said so again in check-in 3. It is waiting on you. Giving Samuel an answer, or saying when you will, would move it.');
   });
 
@@ -213,7 +229,8 @@ describe('the same thing for three check-ins, as each reader reads the latest re
     const board = await boardFor('u-wairimu').board;
     expect(r.toLookAt).toEqual(board.toLookAt);
     expect((r.toLookAt ?? []).map((t: any) => `${t.says} ${t.detail}`)).toEqual([
-      'Samuel Kariuki has had the same thing in the way for 3 check-ins. Samuel first said in check-in 1 that the signed order from Lakeside was in the way, and said so again in check-in 3. So far it has only been asked about. Chasing it, or asking someone else, would move it.',
+      /* Changed 20 Dec 2026 (N4: D-02-R11-02): what he tried is his own words with the day, never "it has only been asked about". */
+      'Samuel Kariuki has had the same thing in the way for 3 check-ins. Samuel first said in check-in 1 that the signed order from Lakeside was in the way, and said so again in check-in 3. Samuel said on Tuesday 8 September, “I emailed them once.” Asking Samuel what has happened since would show whether it is moving.',
       'Samuel Kariuki has made the same promise for 3 check-ins. Samuel promised to follow up the same 5 leads in check-ins 1, 2 and 3. Nobody has said yet whether it happened. Asking Samuel what is stopping it, or agreeing to drop it, would settle it.',
       'A colleague has made the same promise for 3 check-ins. In check-ins 1, 2 and 3, this colleague said, "I will send the new prices to every shop." Nobody has said yet whether it happened. Asking this colleague what is stopping it, or agreeing to drop it, would settle it.',
     ]);
@@ -266,8 +283,14 @@ describe('what keeps coming up, under each person on the lead’s board', () => 
   it('an admin who only reads reads the same lines under each person as the lead, with no conversation point', async () => {
     const b = await boardFor('u-grace', 'ADMIN').board;
     const lead = await boardFor('u-wairimu').board;
-    const noPoints = (rows: any[]) => rows.map(({ conversationPoints: _c, ...r }) => r);
+    const noPoints = (rows: any[]) => rows.map(({ conversationPoints: _c, line: _l, ...r }) => r);
     expect(noPoints(b.eachPersonToday)).toEqual(noPoints(lead.eachPersonToday));
+    /* Changed 20 Dec 2026 (N4: D-02-R11-02): the lead's line now carries what Samuel said he tried, in his words; an admin who only
+       reads it reads it in Groundwork's words (Hafsah, 22 November 2026), so the line is the same without them. */
+    const samuelsLine = (rows: any[]) => rows.find((r: any) => r.participantId === 'p-samuel').line;
+    expect(samuelsLine(lead.eachPersonToday)).toContain('Samuel Kariuki said on Tuesday 8 September, “I emailed them once.”');
+    expect(samuelsLine(b.eachPersonToday)).toBe('Samuel Kariuki has had something in the way since 8 September. Chasing it, or asking someone else, would move it.');
+    expect(JSON.stringify(b)).not.toContain('I emailed them once');
     expect(b.eachPersonToday.find((r: any) => r.participantId === 'p-samuel').keepsComingUp)
       .toBe('Samuel Kariuki has had the same thing in the way for 3 check-ins.');
     expect(JSON.stringify(b.eachPersonToday)).not.toContain('conversationPoints');
@@ -289,7 +312,7 @@ describe('a line that said nothing needs you, when something keeps coming up', (
   const data = {
     ground: { ...GROUND, participants: [LEAD, AISHA], checkIns: aishasCheckIns, dependencies: [] },
     checkIns: aishasCheckIns,
-    commitments: [{ participantId: 'p-aisha', text: 'visit Green Mart with the new price list', status: 'UNKNOWN', statedInSession: 1, saidAgainIn: [2, 3], explicit: true, source: 'CHECK_IN', saidWordForWord: true }],
+    commitments: [{ participantId: 'p-aisha', text: 'visit Green Mart with the new price list', status: 'UNKNOWN', statedInSession: 1, saidAgainIn: [2, 3], explicit: true, source: 'CHECK_IN', saidWordForWord: true, createdAt: new Date('2026-09-02T10:00:00Z') }],
   };
 
   /*

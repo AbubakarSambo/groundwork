@@ -1,4 +1,5 @@
-import { STYLE, STYLE_VERSION, safeToUse, timesItSaysTheReaderSaidIt } from '../assistant/the-model-words-it-and-nothing-more';
+import { theSentenceSpansOf } from '../../common/sentences';
+import { STYLE, STYLE_VERSION, safeToUse } from '../assistant/the-model-words-it-and-nothing-more';
 import { PLAIN_WORDS, SPOKEN_TO_THE_READER } from '../conversation/plain-words';
 
 /**
@@ -54,7 +55,8 @@ export type Drafted = {
    * session; the context is what the map knows about this kind of work; the model writes the line
    * in its own words, informed by the context, and must not lift the context's sentences. The guard
    * still holds every number and every capitalised word - but words that appear in the context are
-   * allowed, because the context is engine text too.
+   * allowed, because the context is engine text too. What must be kept, and what may be put in the
+   * reader's mouth, is the draft's alone (safeToUse's `context`).
    */
   context?: string;
 };
@@ -77,7 +79,24 @@ export type Drafted = {
  * checked on its own; the model is simply told what shape the answer has to be, which is the one
  * thing the prompt never said.
  */
-export function oneLineBackForEachLineIn(lines: string[]): string {
+/*
+ * AND THE MODEL IS TOLD WHAT HAS TO STAY WORD FOR WORD, WHICH THE GUARD ALREADY HOLDS IT TO (round 9, R9-1).
+ *
+ * A line's `mustKeep` was checked on the way back and never said on the way out, so the model was asked to say a library sentence
+ * better and refused for saying it better: "the conversation worth having" was refused twice in round 9 that way. Said only where a
+ * line has such words, so every other request reads exactly as before.
+ */
+export function wordsToKeepIn(lines: string[], keep: string[][] = []): string[] {
+  const held = lines.map((_, n) => (keep[n] ?? []).filter((w) => w && w.trim())).map((ws, n) => ({ n, ws })).filter((l) => l.ws.length);
+  if (!held.length) return [];
+  return [
+    '',
+    'Some lines hold words that must come back exactly as they are written, letter for letter. Write the rest of the line around them.',
+    ...held.map((l) => `${lines.length > 1 ? `Line ${l.n + 1}: ` : ''}${l.ws.map((w) => `"${w}"`).join(' and ')}`),
+  ];
+}
+
+export function oneLineBackForEachLineIn(lines: string[], keep: string[][] = []): string {
   return [
     `Below are ${lines.length} separate lines. Each one is its own claim about its own thing, and each`,
     'one is read on its own by a person, in its own place on the page.',
@@ -86,6 +105,7 @@ export function oneLineBackForEachLineIn(lines: string[]): string {
     'one better, as one plain, full sentence. Never merge two lines into one, never split one line',
     'into two, never add a line, and never drop a line - not even a line that holds no number and no',
     'name. Do not number them and do not add anything around them.',
+    ...wordsToKeepIn(lines, keep),
     '',
     `<draft>\n${lines.join('\n')}\n</draft>`,
   ].join('\n');
@@ -106,8 +126,8 @@ ${PLAIN_WORDS}
 
 ${SPOKEN_TO_THE_READER}`;
 
-export function composeWithContext(draft: string, context: string): string {
-  return `<draft>\n${draft}\n</draft>\n<context>\n${context}\n</context>`;
+export function composeWithContext(draft: string, context: string, keep: string[] = []): string {
+  return [`<draft>\n${draft}\n</draft>\n<context>\n${context}\n</context>`, ...wordsToKeepIn([draft], [keep])].join('\n');
 }
 
 /** What a caller has to give us to reach a model. Kept as a function so nothing imports Nest here. */
@@ -143,16 +163,16 @@ export async function wordedByTheModel(
   const contextual = new Map<string, string>();
   await Promise.all(withContext.map(async (d) => {
     try {
-      const out = await compose(STYLE_WITH_CONTEXT, composeWithContext(d.text.trim(), d.context!.trim()));
+      const out = await compose(STYLE_WITH_CONTEXT, composeWithContext(d.text.trim(), d.context!.trim(), d.mustKeep ?? []));
       const text = (out ?? '').trim();
       /* No sentence of the context may come through whole: that is the quotation this mode exists to stop. */
       /* Sentences AND the clauses after a colon: the map writes "What on track looks like: X", and X
          lifted whole is the quotation, whether or not the label came with it. */
-      const quoted = d.context!.split(/(?<=[.!?])\s+|:\s+/).some((piece) => piece.trim().length > 24 && text.includes(piece.trim()));
-      /* The context is what is known about the work, never what the reader said: a "you said" or "you confirmed" counts against the draft alone.
-         Night quality run 1: the role context "This is about what you said work" let "You said that a short account is not a weak one" through to Esther. */
-      const putInTheirMouth = timesItSaysTheReaderSaidIt(text) > timesItSaysTheReaderSaidIt(d.text);
-      if (text && !quoted && !putInTheirMouth && safeToUse(`${d.text}\n${d.context}`, text, d.mustKeep ?? [])) contextual.set(d.key, text);
+      const quoted = theSentenceSpansOf(d.context!).flatMap((s) => s.text.split(/:\s+/)).some((piece) => piece.trim().length > 24 && text.includes(piece.trim()));
+      /* Held to the draft and the context as one source, and to the draft alone for what it must keep and what it puts in the reader's
+         mouth (see safeToUse). Night quality run 1: the role context "This is about what you said work" let "You said that a short account
+         is not a weak one" through to Esther. */
+      if (text && !quoted && safeToUse(d.text, text, d.mustKeep ?? [], d.context)) contextual.set(d.key, text);
       else onRefusal?.(`${d.key}: the contextual line ${quoted ? 'quoted the context' : 'did not survive the guard'}`);
     } catch (err: any) {
       onRefusal?.(`${d.key}: the model call failed: ${err?.message}`);
@@ -167,7 +187,7 @@ export async function wordedByTheModel(
   const block = lines.join('\n');
   let composed: string | null = null;
   try {
-    composed = await compose(STYLE, oneLineBackForEachLineIn(lines));
+    composed = await compose(STYLE, oneLineBackForEachLineIn(lines, keep));
   } catch (err: any) {
     onRefusal?.(`the model call failed: ${err?.message}`);
     return drafts.map((d) => (d.context?.trim() && contextual.has(d.key) ? { ...d, text: contextual.get(d.key)! } : d));

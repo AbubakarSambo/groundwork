@@ -57,7 +57,7 @@ export class ARequestFiledFromItsForm {
     let says = THE_REQUEST_WAS_SENT;
     try {
       const said: SpendSaid = { amount: input.amount, what: aReasonInASentence(input.what.trim()), currency: facts.currency };
-      says = spendingSent(said, facts.currency, facts.approverFirstName);
+      says = (created as { already?: string }).already ?? spendingSent(said, facts.currency, facts.approverFirstName);
     } catch { /* the request is sent; the plain sentence stands */ }
     return { id: (created as { id: string }).id, says };
   }

@@ -1,4 +1,4 @@
-import { worthWaitingOut, tryAgainIfItIsJustBusy, BACKOFF_MS } from './anthropic.service';
+import { worthWaitingOut, tryAgainIfItIsJustBusy, BACKOFF_MS, A_SPENT_QUOTA_WAITS_MS, theWaitBeforeTry } from './anthropic.service';
 
 /**
  * A BURST STOPPED TWO PEOPLE'S CHECK-INS AND NOTHING TRIED AGAIN.
@@ -66,5 +66,21 @@ describe('trying again', () => {
       (n) => seen.push(n),
     );
     expect(seen).toEqual([1]);
+  });
+});
+
+/* A SPENT PER-MINUTE QUOTA IS WAITED OUT WHEN NOBODY WAITS (fix round 2, C1). Three tries in three and a half seconds all met the same spent
+   minute, and the record of what people said was owed for five minutes and more. */
+describe('a background read that meets a spent quota waits out the rest of the minute', () => {
+  const spent = { status: 429, message: 'TPM quota exhausted' };
+
+  it('waits 20 and then 45 seconds in the background, and the short waits when a person waits', () => {
+    expect([0, 1].map((i) => theWaitBeforeTry(i, spent, true))).toEqual(A_SPENT_QUOTA_WAITS_MS);
+    expect([0, 1].map((i) => theWaitBeforeTry(i, spent, false))).toEqual(BACKOFF_MS);
+    expect(theWaitBeforeTry(0, { message: 'Resource exhausted. Please try again later.' }, true)).toBe(A_SPENT_QUOTA_WAITS_MS[0]);
+  });
+
+  it('a dropped line is still asked again within seconds in the background', () => {
+    expect([0, 1].map((i) => theWaitBeforeTry(i, new TypeError('fetch failed'), true))).toEqual(BACKOFF_MS);
   });
 });

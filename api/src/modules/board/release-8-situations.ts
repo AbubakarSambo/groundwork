@@ -125,15 +125,16 @@ export interface ASituationBoard {
   sections: { key: ASituationSection; heading: string; why: string }[];
   /** One sentence naming what this situation switches on and the record has not filled yet; null when nothing is waiting. */
   stillToCome: string | null;
-  /** Only while nothing at all is on the board: what the board is, and when it fills. */
-  empty: string | null;
 }
 
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const inAList = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
-/** An empty board says what will fill it (the approved journey, stage 10): "Nothing is on this board yet." */
-const theEmptyBoard = (_what: string[]): string => 'Nothing is on this board yet.';
+/*
+ * AN EMPTY BOARD IS SAID ONCE, BY THE BOARD (20-day run, day 01, D-077). This sent its own "Nothing is on this board yet." and the board
+ * drew its own section of the same name under it, so Kevin's new board said it twice. The board's own section says it, with what comes
+ * next (waiting for an admin, nobody invited yet, nobody checked in yet); a situation adds nothing to it.
+ */
 
 /**
  * This situation's board for this reader, from the board already served to them. `runsIt` decides whether
@@ -145,16 +146,14 @@ export function theSituationBoard(scenario: string, b: Record<string, any>, opts
   const wanted = new Set<ASituationSection>([...s.on, ...s.optional]);
   if (!opts.runsIt) wanted.delete('lead');
   const sections = THE_ORDER.filter((k) => wanted.has(k) && theBoardHolds(k, b)).map((k) => ({ key: k, ...THE_SECTIONS[k] }));
+  /* A situation's board with no section to draw is not a board (screenshot audit, 17 December 2026): Halima, a guest in Kevin's agreement,
+     read only "Last updated" and a link, because none of its sections held anything for her. The reader gets the whole board instead. */
+  if (!sections.length) return null;
   const waiting = s.on.filter((k) => (opts.runsIt || k !== 'lead') && !theBoardHolds(k, b)).map((k) => lowerFirst(THE_SECTIONS[k].heading));
   const open = scenario === 'OPEN_READ';
-  const empty = sections.length
-    ? null
-    : open
-      ? 'Nothing is clear yet, so this board is empty. Each part appears here as soon as people’s check-ins give it something to show.'
-      : theEmptyBoard(s.on.filter((k) => opts.runsIt || k !== 'lead').map((k) => lowerFirst(THE_SECTIONS[k].heading)));
   /* An open read names nothing in advance: nobody knows yet what it will need. */
-  const stillToCome = open || !sections.length || !waiting.length ? null : `${inAList(waiting).replace(/^./, (c) => c.toUpperCase())} ${waiting.length === 1 ? 'appears' : 'appear'} here once a check-in gives ${waiting.length === 1 ? 'it' : 'them'} something to show.`;
-  return { scenario: s.scenario, situation: s.situation, group: s.group, sections, stillToCome, empty };
+  const stillToCome = open || !waiting.length ? null : `${inAList(waiting).replace(/^./, (c) => c.toUpperCase())} ${waiting.length === 1 ? 'appears' : 'appear'} here once a check-in gives ${waiting.length === 1 ? 'it' : 'them'} something to show.`;
+  return { scenario: s.scenario, situation: s.situation, group: s.group, sections, stillToCome };
 }
 
 /** Whether Release 8 is switched on for this organisation. Off for every organisation by default. */

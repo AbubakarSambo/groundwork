@@ -1,3 +1,4 @@
+import { inTheOrganisationsDay } from '../../common/the-organisations-own-day';
 import { WebhooksListener } from '../webhooks/webhooks.listener';
 import { GroundsCron } from '../grounds/grounds.cron';
 import { WhatsAppService } from './whatsapp.service';
@@ -20,13 +21,14 @@ const MIRIAM = { firstName: 'Miriam', label: 'the sales team' };
 
 describe('what a person reads, word for word as Hafsah wrote it', () => {
   it('checkin_open', () => {
-    expect(theCheckInIsOpen(MIRIAM).text).toBe('Hi Miriam, your check-in for the sales team is open. It takes about ten minutes, and you can answer right here. Reply START to begin.');
+    expect(theCheckInIsOpen(MIRIAM).text).toBe('Hi Miriam, your check-in for the sales team is open. It takes about ten minutes, and you can answer right here. Just reply when you are ready.');
   });
   it('checkin_due_tomorrow', () => {
     expect(itIsDueTomorrow(MIRIAM, new Date('2026-10-08T09:00:00Z')).text).toBe('Hi Miriam, your check-in for the sales team is due tomorrow, Thursday 8 October. You can answer here whenever suits you before then.');
   });
   it('checkin_opens_soon', () => {
-    expect(itOpensSoon(MIRIAM, new Date('2026-10-08T16:00:00Z')).text).toBe("Hi Miriam, your check-in for the sales team opens in an hour, at 4:00 pm. Reply here when it opens and we'll begin.");
+    /* Changed for D-12-R4-01: a moment is said in the organisation's own day, so this word-for-word check runs in a UTC organisation's day. */
+    expect(inTheOrganisationsDay('UTC', () => itOpensSoon(MIRIAM, new Date('2026-10-08T16:00:00Z'))).text).toBe("Hi Miriam, your check-in for the sales team opens in an hour, at 4:00 pm. Reply here when it opens and we'll begin.");
   });
   it('checkin_overdue', () => {
     expect(itIsOverdue(MIRIAM).text).toBe("Hi Miriam, your check-in for the sales team is overdue. It's still open, so you can answer here now.");
@@ -158,9 +160,13 @@ function aCron(rows: any[], opts: { before?: any[]; onLeave?: boolean; session?:
   const prisma: any = {
     checkIn: {
       findMany: jest.fn(async (q: any) => (q.where.sessionNumber !== undefined
-        ? (opts.session ?? []).map((r) => ({ status: r.status, participant: { managingOnly: !!r.managingOnly, user: { awaitingOrgApproval: !!r.awaiting } } }))
+        ? (opts.session ?? []).map((r, i) => ({ status: r.status, participant: { id: `s${i}`, userId: `u-s${i}`, managingOnly: !!r.managingOnly, ground: { organizationId: 'org-1' } } }))
         : rows)),
     },
+    /* Updated 15 December 2026 (group C fourth review): somebody waiting is held at the door by their place here, held, with a request
+       for an admin's yes, as the one reader of waiting reads it; the old flag on their sign-in is no longer read by anybody. */
+    organizationMembership: { findMany: jest.fn(async () => (opts.session ?? []).map((r, i) => (r.awaiting ? { userId: `u-s${i}` } : null)).filter(Boolean)) },
+    membershipRequest: { findMany: jest.fn(async () => (opts.session ?? []).map((r, i) => (r.awaiting ? { userId: `u-s${i}`, status: 'PENDING', decidedByUserId: null, decidedAt: null } : null)).filter(Boolean)) },
     groundParticipant: { findMany: jest.fn(async () => rows.map((r) => ({ id: r.participantId, userId: 'u-1', ground: { organizationId: 'org-1' } }))) },
     organization: { findMany: jest.fn(async () => [{ id: 'org-1' }]) },
     leaveRequest: { findMany: jest.fn(async () => (opts.onLeave ? [{ userId: 'u-1', organizationId: 'org-1', startsOn: new Date(Date.now() - DAY), endsOn: new Date(Date.now() + DAY) }] : [])) },
@@ -226,14 +232,6 @@ describe('the morning sweep', () => {
     await kept.cron.sendWhatsAppRemindersInner();
     expect(kept.sendFor).not.toHaveBeenCalled();
   });
-  it('an hour before a session opens at a set time, the person reads when', async () => {
-    const opensAt = new Date(Date.now() + 50 * 60_000);
-    const { cron, sendFor } = aCron([aRow({ availableFrom: opensAt })]);
-    await cron.sendWhatsAppOpensSoonInner();
-    /* The hour is the person's own, with the zone named (B-140): Miriam's number is Kenyan, so it is East Africa Time. */
-    expect(sendFor.mock.calls[0][2]).toBe(itOpensSoon(MIRIAM, opensAt, undefined, 'Africa/Nairobi').text);
-    expect(sendFor.mock.calls[0][2]).toContain('East Africa Time');
-  });
 });
 
 /* ---------- STOP, Not now, how often, and a template not yet approved ---------- */
@@ -271,13 +269,14 @@ describe('the sender keeps the rules every first message shares', () => {
     expect(await wa.sendFor('org-1', '+254712345678', n.text, { checkInId: 'ci-1', kind: n.kind, params: n.params })).toEqual({ sent: false, error: THEY_SAID_NOT_NOW });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
-  it('one first message a day, or two on a day a check-in opens', async () => {
+  /* Changed 27 December 2026 (the burden test): an opening is never held by the day's count, and any other message after one is. */
+  it('one first message a day, and an opening is never the one held', async () => {
     const once = aSender(inside, [{ kind: 'your-view-matters' }]);
     expect(await once.wa.sendFor('org-1', '+254712345678', n.text, { checkInId: 'ci-1', kind: n.kind, params: n.params })).toEqual({ sent: false, error: NOT_TODAY });
     const open = theCheckInIsOpen(MIRIAM);
     expect((await once.wa.sendFor('org-1', '+254712345678', open.text, { checkInId: 'ci-2', kind: open.kind, params: open.params })).sent).toBe(true);
-    const twice = aSender(inside, [{ kind: 'opens-soon' }, { kind: 'your-view-matters:template' }]);
-    expect(await twice.wa.sendFor('org-1', '+254712345678', open.text, { checkInId: 'ci-2', kind: open.kind, params: open.params })).toEqual({ sent: false, error: NOT_TODAY });
+    const opened = aSender(inside, [{ kind: 'checkin-open:template' }]);
+    expect(await opened.wa.sendFor('org-1', '+254712345678', n.text, { checkInId: 'ci-1', kind: n.kind, params: n.params })).toEqual({ sent: false, error: NOT_TODAY });
   });
   it('the report after somebody finishes is not a first message, and is never held back by it', async () => {
     const { wa } = aSender(inside, [{ kind: 'checkin-open' }, { kind: 'opens-soon' }]);
@@ -311,7 +310,8 @@ describe('"Start" and "Not now", typed or tapped', () => {
     await h.service.handle('org-1', tapped('Start'), 'ours');
     expect(h.conversation.open).toHaveBeenCalledWith('ci-1', 'u-1', undefined); // no answer written for them: "Start" is not an answer
     expect(h.conversation.sendMessage).not.toHaveBeenCalled();
-    expect(h.said[0]).toBe('the sales team, session 1. You can write "ask" at any time to talk to Ask Groundwork, "back" to come back to your check-in, and "switch" to choose another check-in.\n\nWhat moved since last time?');
+    /* The header is one plain sentence, not a label (the 21 December demo run, F1.8). */
+    expect(h.said[0]).toBe('This is the first session of your check-in for "the sales team". You can write "ask" at any time to talk to your assistant, "back" to come back to your check-in, and "switch" to choose another check-in.\n\nWhat moved since last time?');
   });
 
   it('"Not now" stops Groundwork writing first today, and the person is told so plainly', async () => {

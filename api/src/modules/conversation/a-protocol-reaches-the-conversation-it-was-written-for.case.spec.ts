@@ -106,7 +106,30 @@ describe('a protocol reaches the conversation it was written for, and no others'
     expect(FAILING_RELATIONSHIP_PROTOCOL.length + RECALL_SESSION_PROTOCOL.length).toBeGreaterThan(7000);
     expect(ENGINE_RULES).not.toContain(FAILING_RELATIONSHIP_PROTOCOL);
     expect(ENGINE_RULES).not.toContain(RECALL_SESSION_PROTOCOL);
-    expect(ENGINE_RULES.length).toBeLessThan(119500);
+    /* 119,600 since staging's release of 6 December 2026 (b60842062): a blocker they name is followed up with who, what was tried and by
+       when, one sentence longer, merged into this batch so its pull requests do not conflict with it. */
+    /* 120,150 since 10 December 2026 (Msingi round 9, R9-17): news written to somebody by name is taken as news, and never answered with an
+       offer to pass it on. It moves by what that rule is long, and no further. */
+    /* 120,420 since 13 December 2026 (channels month, run 12, R12-13): where more than one thing is in front of it, the engine asks first about
+       what matters most to the work, a problem raised before above a small difference in a figure. It moves by that rule's length. */
+    /* 121,000 since 13 December 2026 (R12-19 and R12-20): what the model is given is for it alone (no headings, no date, no triple quotes), part of
+       PLAIN_WORDS, and "I" said once through PLAIN_WORDS instead of twice. It moves by that rule's length. */
+    /* 121,250 since 13 December 2026 (channels month, run 13, R13-4): a figure of a thousand or more is written with commas, in PLAIN_WORDS. It
+       moves by that rule's length. */
+    /* 122,500 since 14 December 2026 (channels month, run 14, R14-8 and R14-10): a question is asked the way a person asks it, and a figure
+       that does not fit the person is asked about once. It moves by those two rules' length. */
+    /* 122,600 since 20 December 2026 (20-day run, N2: D-08-R11-03): a goodbye ("speak Thursday") is never said back as one of their plans at
+       the close. It moves by that rule's length. */
+    /* 122,709 since 20 December 2026 (20-day run, retest 11, N6: D-08-R11-02, e84e2078f): asked to pass something on, the check-in never
+       offers to send it itself and writes the pass-it-on mark, so the one carry says it back and waits for their yes. That rule replaced
+       "Groundwork offers to send it today, in their words." and is 109 characters longer; it moves by exactly that. */
+    /* 122,870 since 22 December 2026 (the 21 December demo run, F4.E1 and F4.E3, brought to wip/r11 from the recording branch): what follows
+       from an unshown claim is never stated as settled, one shorter clause in VERIFY CLAIMS. The ceiling is the length measured with both
+       branches' sentences in. */
+    /* 123,372 since 23 December 2026 (the recording branch merged into wip/one-source): the recording's rule that a short "Done." is said back
+       as the one thing it settles, or asked about, never read as finishing (the 19 December demo recording, issue 2), joins the rules above.
+       The ceiling is the length measured with both branches' sentences in. */
+    expect(ENGINE_RULES.length).toBeLessThanOrEqual(123372);
   });
 
   /* And the rulebook is in it, imported rather than retyped, which is the reason it grew. */

@@ -110,9 +110,15 @@ describe('the wiring itself', () => {
     expect(src).not.toMatch(/private async ensureNextSession\(/);
   });
 
-  it('and the entry commit actually calls it', () => {
+  /* CHANGED 30 NOVEMBER 2026 (Hafsah, decision 1 of tests/halden-quarter/fix-plan-round-2.md). The ground the entry chat makes has the
+     lead on it, and the lead is not one of the people in it: her one row is her setup, and nothing is scheduled for her (decision 133
+     already made ensureNextSession return for her at once). So the commit no longer asks for a session 2 of hers, which it never got.
+     Each team member's next session still comes from their own completion. */
+  it('and the entry commit no longer asks for a next session of the lead\'s, because she is not one of the people in it', () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, 'entry.service.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-    expect(src).toMatch(/this\.conversation[\s\S]{0,40}\.ensureNextSession\(/);
+    expect(src).not.toMatch(/this\.conversation[\s\S]{0,40}\.ensureNextSession\(ground\.id, participant\.id, 1\)/);
+    const conv = require('fs').readFileSync(require('path').join(__dirname, '../conversation/conversation.service.ts'), 'utf8');
+    expect(conv).toMatch(/async ensureNextSession\([\s\S]{0,900}if \(checksInOnlyWhenTheyChoose\(me\)\) return;/);
   });
 
   it('IN commitInner, not merely somewhere in the file', () => {
@@ -138,7 +144,8 @@ describe('the wiring itself', () => {
     const nextDecl = rest.search(/\n  (?:private )?async [a-zA-Z]/);
     const body = nextDecl === -1 ? rest : rest.slice(0, nextDecl);
 
-    expect(body).toMatch(/ensureNextSession\(ground\.id, participant\.id, 1\)/);
+    /* CHANGED 30 NOVEMBER 2026: see above. Nothing is scheduled for the lead from her setup. */
+    expect(body).not.toMatch(/ensureNextSession\(ground\.id, participant\.id, 1\)/);
     // And the documents from the entry chat are kept in the same method.
     expect(body).toMatch(/groundDocument[\s\S]{0,80}create\(/);
   });

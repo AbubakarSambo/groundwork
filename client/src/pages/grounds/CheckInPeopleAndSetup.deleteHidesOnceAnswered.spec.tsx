@@ -90,7 +90,7 @@ function served(stillATest: boolean) {
   return {
     on: true, view: 'lead', howItRuns: '2 people answer every week, here.', problems: [], sessions: '1 of 12 sessions done.', yourSessionsDone: 0,
     sessionsPlanned: 12, joinedWithTheLink: 'Nobody has answered with it yet.', kindOfWork: null, kindsOffered: [], othersWithAccess: '',
-    runsIt: 'Amina Wanjiru', organisationName: 'Msingi', roleDescribed: {}, stillATest,
+    runsIt: 'Amina Wanjiru', organisationName: 'Msingi', roleOnRecord: {}, stillATest,
   }
 }
 

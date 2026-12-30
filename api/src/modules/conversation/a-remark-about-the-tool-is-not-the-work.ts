@@ -30,8 +30,8 @@ import { theyAreSteeringUs } from './they-can-tell-us-what-to-ask';
  *
  * WHY DETERMINISTIC RATHER THAN A MODEL CALL. Hafsah's rule: structural, not instructional. A model
  * asked to ignore remarks about itself will mostly comply and occasionally file one anyway, and the
- * occasional one is the one that ends up on a board. This is also the read, not the write - see
- * `theWorkTheySaid` - so a turn cannot leak into the record by a path that forgot to ask.
+ * occasional one is the one that ends up on a board. Each line the record writes is checked
+ * (`notARemarkAboutUs`), so a remark cannot leak into the record by a path that forgot to ask.
  *
  * THE FALSE POSITIVE THAT MATTERS is a real complaint about a real person: "you didn't send the
  * invoice", "he keeps repeating himself in stand-ups". Both are the work. So two things must hold
@@ -117,21 +117,10 @@ export function aboutTheToolNotTheWork(text: string | null | undefined): boolean
 }
 
 /**
- * What they said about their work, which is what the record is built from.
- *
- * Applied at the READ. Every caller that turns turns into entries goes through this, so a turn
- * cannot reach the record by a path that forgot to filter.
- */
-export function theWorkTheySaid<T extends { content?: string | null }>(personTurns: T[]): T[] {
-  return (personTurns ?? []).filter((t) => !aboutTheToolNotTheWork(t.content));
-}
-
-/**
  * And an entry that came back quoting one anyway.
  *
- * Belt and braces: the extractor is given only the work, but it is also told to stay traceable to
- * the person's words, and a model handed a transcript can still reach into an AI turn that repeated
- * the remark back. Cheap to check, and the thing it prevents ends up on a board.
+ * The record's lines are read from the assessment, which is told a remark about Groundwork is nothing to
+ * record, and a model handed a transcript can still reach into an AI turn that repeated the remark back. Cheap to check, and the thing it prevents ends up on a board.
  */
 export function notARemarkAboutUs<T extends { text?: string | null }>(entries: T[]): T[] {
   return (entries ?? []).filter((e) => !aboutTheToolNotTheWork(e.text));

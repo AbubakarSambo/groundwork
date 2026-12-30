@@ -89,7 +89,11 @@ const emailProse = (): { line: number; text: string }[] => {
     const probe = raw
       .replace(/\$\{[^}]*\}/g, '')
       .replace(/myground\.work/g, '')
-      .replace(/\/grounds?\b[A-Za-z0-9/_-]*/g, '');
+      .replace(/\/grounds?\b[A-Za-z0-9/_-]*/g, '')
+      /* A model on the database client (`this.prisma.ground`) is code, the fourth of the same kind (round 8, R7-e). */
+      .replace(/\.ground\b/g, '')
+      /* And the same model named in a query (`select: { ground: { ... } }`), 30 December 2026. */
+      .replace(/\bground: \{/g, '');
     if (/\bgrounds?\b/i.test(probe)) out.push({ line: i + 1, text: probe.trim().slice(0, 90) });
   });
   return out;
@@ -107,7 +111,8 @@ describe('what the emails call it', () => {
      * sweep that renamed either would break the link while satisfying the test above.
      */
     const raw = readFileSync(join(SRC, 'modules/email/email.service.ts'), 'utf8');
-    expect(raw).toMatch(/\$\{groundUrl\}/);
+    /* Since 30 December 2026 the link is handed to the one button every email has. */
+    expect(raw).toMatch(/button\(groundUrl, /);
     expect(raw).toMatch(/myground\.work/);
     /* And the path, for the same reason: stripping it above must not let somebody delete it. */
     expect(raw).toMatch(/\/grounds\/new/);

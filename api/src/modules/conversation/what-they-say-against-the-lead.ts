@@ -63,23 +63,32 @@ export function theConversationAsAsked(turns: { role: 'person' | 'groundwork'; c
  * two answers still missed it once in three; a miss is the costly error here, because the complaint stays where the lead reads. A false
  * alarm costs only a message set aside. Asking is cheap (a small call each). It also stands in for a retry: only when every ask fails
  * is it not asked.
+ *
+ * It is part of the read that puts what was said on the record, so it never queues (`theRecord`): the assessment waits for it, and the report
+ * for the assessment. Without that it stood behind the pattern reads of whoever answered before.
  */
 export const THE_TIMES_IT_IS_ASKED = 3;
 
 export async function whatTheySayAgainstTheLead(
-  extract: (instructions: string, messages: { role: 'user'; content: string }[], schema: any, options: { patient: boolean }) => Promise<any>,
+  extract: (instructions: string, messages: { role: 'user'; content: string }[], schema: any, options: { patient: boolean; theRecord: boolean }) => Promise<any>,
   given: { lead: string | null; turns: { role: 'person' | 'groundwork'; content: string; n?: number }[]; said: Map<number, string> },
 ): Promise<AnItem[] | null> {
   if (!given.said.size) return [];
-  const ask = () => extract(theQuestionAboutTheLead(given.lead), [{ role: 'user', content: theConversationAsAsked(given.turns) }], THE_ANSWER_ABOUT_THE_LEAD, { patient: true })
+  const ask = () => extract(theQuestionAboutTheLead(given.lead), [{ role: 'user', content: theConversationAsAsked(given.turns) }], THE_ANSWER_ABOUT_THE_LEAD, { patient: true, theRecord: true })
     .then((answer) => (answer && Array.isArray(answer.aboutTheLead) ? (answer.aboutTheLead as any[]) : null))
     .catch(() => null);
   const answers = (await Promise.all(Array.from({ length: THE_TIMES_IT_IS_ASKED }, ask))).filter((a): a is any[] => a !== null);
   if (!answers.length) return null;
-  const seen = new Set<string>();
-  const once = answers.flat().filter((r) => {
-    const key = (Array.isArray(r?.from) ? [...r.from].map(Number).sort((a, b) => a - b).join(',') : '') || String(r?.words);
-    return seen.has(key) ? false : (seen.add(key), true);
-  });
-  return theItems(once, 'aboutTheLead', 'r0.aboutTheLead', given.said);
+  /* The asks word the same complaint differently, so each message's complaints are taken whole from the one ask that found the most in it:
+     two complaints in one message stay two, and each can be told (a-complaint-is-told.listener.ts). */
+  const byMessage = new Map<string, any[]>();
+  for (const answer of answers) {
+    const found = new Map<string, any[]>();
+    for (const r of answer) {
+      const key = (Array.isArray(r?.from) ? [...r.from].map(Number).sort((a, b) => a - b).join(',') : '') || String(r?.words);
+      found.set(key, [...(found.get(key) ?? []), r]);
+    }
+    for (const [key, items] of found) if (items.length > (byMessage.get(key)?.length ?? 0)) byMessage.set(key, items);
+  }
+  return theItems([...byMessage.values()].flat(), 'aboutTheLead', 'r0.aboutTheLead', given.said);
 }

@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { GroundsService } from './grounds.service';
 import { BoardService } from '../board/board.service';
 import { ReportsService } from '../reports/reports.service';
@@ -37,13 +38,13 @@ function groundsFor(userId: string) {
     groundBaseline: { findFirst: jest.fn(async () => null) },
     personObjective: { findMany: jest.fn(async () => []) },
     ground: { findFirst: async () => ground, findUnique: async () => ground, findMany: jest.fn(async () => [{ ...ground, label: 'Sales', status: 'ACTIVE', scenario: 'OKR_ALIGNMENT', cadence: 'WEEKLY', updatedAt: new Date(), reportRounds: [], dependencies: [], reportActivations: [] }]) },
-    user: { findUnique: jest.fn(async () => ({ role: role(userId), organizationId: 'org1' })) },
+    ...usersWhoBelongAtHome({ findUnique: jest.fn(async () => ({ role: role(userId), organizationId: 'org1' })) }),
     groundParticipant: { findFirst: async () => null, findMany: async () => [], updateMany: jest.fn(async () => ({ count: 0 })) },
     organization: { findUnique: async () => ({ subscriptionPlan: 'FREE', subscriptionStatus: 'ACTIVE', freeExtensionUsed: false }) },
     leadContextNote: { findMany: async () => [] },
   };
   const reports = new ReportsService(prisma, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
-  return new GroundsService(prisma, {} as any, {} as any, {} as any, {} as any, {} as any, { respond: async () => '' } as any, { get: () => reports } as any);
+  return new GroundsService(prisma, {} as any, {} as any, {} as any, {} as any, {} as any, { respond: async () => '' } as any, { get: (what: any) => (what?.name === 'WhatsAppService' ? { isEnabled: async () => false } : reports) } as any);
 }
 
 /* ---- GET /grounds/org-roster (admins only) ---- */
@@ -71,7 +72,7 @@ function boardFor(userId: string) {
   const model = (own: Record<string, any> = {}) => ({ ...reads, ...own });
   const prisma: any = new Proxy({
     ground: model({ findUnique: jest.fn(async () => JSON.parse(JSON.stringify(ground))) }),
-    user: model({ findUnique: jest.fn(async () => ({ role: role(userId), organizationId: 'org1' })) }),
+    ...usersWhoBelongAtHome(model({ findUnique: jest.fn(async () => ({ role: role(userId), organizationId: 'org1' })) })),
   }, {
     get(target: any, prop: string) {
       if (!(prop in target) && typeof prop === 'string' && !prop.startsWith('$')) target[prop] = model();

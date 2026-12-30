@@ -50,6 +50,8 @@ export interface AWeeksTarget {
   count: number;
   /** The count before the week's first check-in, where there is one to compare with. */
   from: number | null;
+  /** What each person last reported of it, said beside the count and not part of it. Absent on a week kept before. */
+  reported?: { participantId: string; lineId: string; text: string; on: Date | string }[];
   /** The person who holds it set it themselves (decision 75, item 37). Absent on a week kept before. */
   setByTheHolder?: boolean;
   /** On a sales check-in: set by whoever runs it, set on the board, and what the deals on record hold for it (the-sales-week-in-numbers). */
@@ -66,8 +68,8 @@ export interface AWeeksCommitment {
   clause: string | null;
   status: 'DONE' | 'NOT_DONE' | 'DROPPED' | 'UNKNOWN';
   whenSaid: string | null;
-  /** How a DONE was settled: SAID on their word, PROVEN by their own document, CONFIRMED by the colleague. Absent on weeks kept before: their word. */
-  settledBy?: string | null;
+  /** Whether anything backs a DONE, as the account reads it (its promise's `shown`). Absent on weeks kept before: their word. */
+  shown?: boolean;
 }
 
 export interface AWeeksHandoff {
@@ -98,13 +100,15 @@ export interface AWeeksCount {
   fromMemory: number;
 }
 
-export type WhereItComesFrom = 'a blocker' | 'a blocker that keeps coming back' | 'a disagreement' | 'something that kept happening' | 'the plan' | 'your own notes';
+export type WhereItComesFrom = 'a blocker' | 'a blocker that keeps coming back' | 'a disagreement' | 'something still open' | 'something that kept happening' | 'the plan' | 'your own notes';
 
 export interface AThingForTheLead {
   do: string;
   why: string;
   changes?: string;
   from: WhereItComesFrom;
+  /** The records it is about, as Today read them (ForTheLead.aboutIds), so Today says it once beside the same record's risk or wait. */
+  aboutIds?: string[];
   /** A difference on a sales check-in that is only a target said again (point 9): left out at the read where Release 1's switch is on. */
   onlyATargetSaidAgain?: true;
   /** A goal the lead set and has not told its person about (a-goal-not-told-stays-with-the-lead). */
@@ -128,7 +132,7 @@ export interface TheWeeksFacts {
   /** What people said this week they would do, still open. */
   open: AWeeksCommitment[];
   cleared: AWeeksHandoff[];
-  /** For the person who runs the check-in only, written by report label. */
+  /** For the person who runs the check-in only, written by report label. What is still open is read from the report when served (D-080). */
   forTheLead: AThingForTheLead[];
   /** On a sales check-in only: what the deals on record did this week, counts only (the-sales-week-in-numbers). */
   sales?: TheSalesWeek;
@@ -152,9 +156,10 @@ export function theSentencesIn(stored: unknown): { participantId: string; says: 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** A day in Lagos, as the heading says it: its day of the month and its month. */
-function aDayInLagos(d: Date): { day: number; month: string; key: string } {
-  const lagos = new Date(d.getTime() + 60 * 60 * 1000);
-  return { day: lagos.getUTCDate(), month: MONTHS[lagos.getUTCMonth()], key: lagos.toISOString().slice(0, 10) };
+/** A day as the organisation counts it: the week starts and ends in their zone (D-079), never in Lagos for everybody. */
+function aDayIn(d: Date, zone: string): { day: number; month: string; key: string } {
+  const key = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  return { day: Number(key.slice(8, 10)), month: MONTHS[Number(key.slice(5, 7)) - 1], key };
 }
 
 /**
@@ -168,21 +173,22 @@ export function theWeeksHeading(
    * 12 to 18 Oct, so far" on a report written on Thursday 15 October from check-ins up to Wednesday 14 October. Each day of a daily
    * check-in has its own check-in, so the days after the last one are days nothing came in yet.
    */
-  opts: { cadence?: string | null; writtenAt?: Date | string | null } = {},
+  opts: { cadence?: string | null; writtenAt?: Date | string | null; zone?: string } = {},
 ): string {
-  const start = aDayInLagos(new Date(`${weekStart}T00:00:00+01:00`));
+  const zone = opts.zone ?? 'Africa/Lagos';
+  const start = { day: Number(weekStart.slice(8, 10)), month: MONTHS[Number(weekStart.slice(5, 7)) - 1], key: weekStart };
   /* While the week is going, "so far" runs to today (screen match, 16 October: a weekly check-in that met on Monday read
      "This week, 21 Sep, so far" on Wednesday; the picture says "21 to 23 Sep"). A week that has ended runs to its last check-in. */
-  const going = theWeekOf(now).key === weekStart;
+  const going = theWeekOf(now, zone).key === weekStart;
   const daily = opts.cadence === 'DAILY' && !!lastAt;
-  const end = going && !daily ? aDayInLagos(now) : lastAt ? aDayInLagos(new Date(lastAt)) : start;
+  const end = going && !daily ? aDayIn(now, zone) : lastAt ? aDayIn(new Date(lastAt), zone) : start;
   const range = end.key <= start.key
     ? `${start.day} ${start.month}`
     : start.month === end.month ? `${start.day} to ${end.day} ${end.month}` : `${start.day} ${start.month} to ${end.day} ${end.month}`;
   if (!going) return `The week of ${range}`;
   const written = daily && opts.writtenAt ? new Date(opts.writtenAt) : null;
-  const writtenDay = written ? new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Lagos' }).format(written) : null;
-  return writtenDay && aDayInLagos(written as Date).key > end.key ? `This week, ${range}, so far. Written ${writtenDay}.` : `This week, ${range}, so far`;
+  const writtenDay = written ? new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: zone }).format(written) : null;
+  return writtenDay && aDayIn(written as Date, zone).key > end.key ? `This week, ${range}, so far. Written ${writtenDay}.` : `This week, ${range}, so far`;
 }
 
 /** The sentence under the heading, from the prototype. A check-in that is not daily has no daily reports. */
@@ -220,16 +226,28 @@ export function theCheckInsMade(due: number, made: number): AFigure | null {
   return { figure: `${Math.round((m / due) * 100)}%`, of: 'of check-ins made this week', says };
 }
 
-export function theThingsWithProof(said: number, documented: number, yours: boolean): AFigure | null {
+/**
+ * WHAT IS PROVED, SAID ONE WAY (fix plan 16, V2: D-12-R16-04). The things proved (theThingsProved) out of the lines said (the-lines-said.ts),
+ * in one sentence, for the week here and for a whole check-in on the board's quick read and the counts behind the judgement. S3-12's quick
+ * read said "38 of every 100 things people said have a document behind them" beside "16 of the 48 lines on the record are backed by a
+ * document": two counts of two sets in two sentences. `when` is " this week" for the week and empty for the check-in.
+ */
+export function theThingsWithProof(said: number, documented: number, yours: boolean, when = ' this week'): AFigure | null {
   if (said <= 0) return null;
   const things = yours ? 'things you said' : 'things people said';
   const has = documented === 1 ? 'has' : 'have';
   const says = documented === 0
-    ? `None of the ${said} ${things} this week ${said === 1 ? 'has' : 'have'} a photo or document behind ${said === 1 ? 'it' : 'them'} yet.`
+    ? `None of the ${said} ${things}${when} ${said === 1 ? 'has' : 'have'} a photo or document behind ${said === 1 ? 'it' : 'them'} yet.`
     : documented === said
-      ? said === 1 ? `The one thing ${yours ? 'you' : 'people'} said this week has a photo or document behind it.` : `All ${said} ${things} this week have a photo or document behind them.`
-      : `${documented} of the ${said} ${things} this week ${has} a photo or document behind ${documented === 1 ? 'it' : 'them'}.`;
-  return { figure: String(documented), of: `${things} this week with a photo or document behind them`, says };
+      ? said === 1 ? `The one thing ${yours ? 'you' : 'people'} said${when} has a photo or document behind it.` : `All ${said} ${things}${when} have a photo or document behind them.`
+      : `${documented} of the ${said} ${things}${when} ${has} a photo or document behind ${documented === 1 ? 'it' : 'them'}.`;
+  /*
+   * The tile reads as a person says it (D-218): "None" over "of the 8 things people said this week have a photo or document
+   * behind them", "1" over "of the 8 things people said this week has a photo or document behind it", never "0 things" or "1 things".
+   */
+  const one = documented === 1 || (documented === 0 && said === 1);
+  const of = `of the ${said} ${said === 1 ? things.replace('things', 'thing') : things}${when} ${one ? 'has' : 'have'} a photo or document behind ${one ? 'it' : 'them'}`;
+  return { figure: documented === 0 ? 'None' : String(documented), of, says };
 }
 
 /** Whose a target is, for this reader: the team's, the reader's own, or somebody's by report label. */
@@ -278,7 +296,7 @@ export function aTargetThisWeek(t: AWeeksTarget, whose: Whose, againstTheAim: bo
 
   /* An aim with no number that nothing has counted is not a "0": the run's five team aims read "0 ... It stayed at 0 this week." */
   if (t.target == null && !t.count && !t.from && direction !== 'ZERO' && direction !== 'DEADLINE') {
-    return { figure: 'Not counted yet', of, says: 'Nothing on record counts this yet.' };
+    return { figure: 'Not counted yet', of, says: 'Nobody has counted this yet.' };
   }
   let says: string;
   if (t.from != null && t.from !== t.count) {
@@ -395,7 +413,7 @@ export function aCommitmentThatSettled(c: AWeeksCommitment, who: string): string
      * "Collins Odhiambo committed to do ten kits, and it is now done." on his "I did eleven", with no code, before he said
      * "maybe four or five". Only proof or the colleague who received it makes it done in our voice.
      */
-    if (c.settledBy !== 'PROVEN' && c.settledBy !== 'CONFIRMED') {
+    if (!c.shown) {
       const theySay = isYou ? 'you say' : 'says';
       return c.clause
         ? `${who} committed to ${c.clause}, and ${theySay} it is done. Nothing has been shown to back it yet.`
@@ -404,7 +422,8 @@ export function aCommitmentThatSettled(c: AWeeksCommitment, who: string): string
     return c.clause ? `${who} committed to ${c.clause}, and it is now done.` : `${isYou ? 'One of your commitments' : `One of ${who}'s commitments`} is now done.`;
   }
   if (c.status === 'DROPPED') {
-    return c.clause ? `${who} committed to ${c.clause}, and it has been dropped.` : `${isYou ? 'One of your commitments' : `One of ${who}'s commitments`} has been dropped.`;
+    /* Said as every reader of a promise called off says it, the board and Ask (retest 24, D-12-R23-04): nobody failed it. */
+    return c.clause ? `${who} committed to ${c.clause}, and it was called off.` : `${isYou ? 'One of your commitments' : `One of ${who}'s commitments`} was called off.`;
   }
   if (c.status === 'NOT_DONE') {
     return c.clause ? `${who} committed to ${c.clause}, and it was not done.` : `${isYou ? 'One of your commitments' : `One of ${who}'s commitments`} was not done.`;
@@ -464,6 +483,8 @@ export interface AThingToDo {
   why: string;
   /** "This comes from a blocker.", as the prototype says it. */
   comesFrom: string;
+  /** The records it is about, where it is about one on record (AThingForTheLead.aboutIds). */
+  aboutIds?: string[];
 }
 
 /*
@@ -476,6 +497,8 @@ export const COMES_FROM: Record<WhereItComesFrom | 'what you said you would do',
   'a blocker': 'This comes from a blocker.',
   'a blocker that keeps coming back': 'This comes from a blocker that keeps coming back.',
   'a disagreement': 'This comes from a disagreement in the team.',
+  /* Open without a disagreement (L8): a target nobody has taken on is not a disagreement in the team. */
+  'something still open': 'This is still open, and nobody has disagreed about it.',
   'something that kept happening': 'From a pattern',
   'the plan': 'This comes from the plan.',
   'your own notes': 'Decision needed',
@@ -492,6 +515,7 @@ export function aBlockerFromBeforeTheWeek(from: WhereItComesFrom, raisedAt: Date
 export function whereItComesFrom(id: string): WhereItComesFrom {
   if (id.startsWith('handoff-')) return 'a blocker';
   if (id.startsWith('difference-')) return 'a disagreement';
+  if (id.startsWith('still-open-')) return 'something still open';
   if (id.startsWith('pattern-talk-')) return 'something that kept happening';
   if (id.startsWith('note-')) return 'your own notes';
   return 'the plan';
@@ -501,7 +525,7 @@ export function forTheLeadToDo(t: AThingForTheLead): AThingToDo {
   /* A note written as a question ("Whether to hire a second driver") is something to decide. */
   const d = (t.do ?? '').trim();
   const doIt = /^(whether|how|what|which|who|when|where|if)\b/i.test(d) ? `Decide ${d.charAt(0).toLowerCase()}${d.slice(1)}` : d;
-  return { do: doIt, why: [t.why, t.changes].filter(Boolean).join(' '), comesFrom: COMES_FROM[t.from] };
+  return { do: doIt, why: [t.why, t.changes].filter(Boolean).join(' '), comesFrom: COMES_FROM[t.from], ...(t.aboutIds?.length ? { aboutIds: t.aboutIds } : {}) };
 }
 
 /** A person's own open commitment from this week, as something for them to do next week. */

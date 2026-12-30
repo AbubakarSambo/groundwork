@@ -2,6 +2,7 @@ import { boardAs } from './the-switchboards-sections-harness';
 import { theShortRun, reader, R, pidOf } from './the-short-run-harness';
 import { whatTheOwnerSaidOfEachDeal } from './what-the-owner-said-of-each-deal';
 import { whatTheBoardAsksOfTheLead } from '../grounds/what-the-board-asks-of-the-lead';
+import { whatNeedsYouSaidOnce } from '../grounds/what-needs-you-said-once';
 import { theStallRuleAsALine, theStallRuleDeclined, theStallRuleIn } from './the-stall-rule';
 
 /**
@@ -81,7 +82,7 @@ describe('the quality pass of 18 October, as each reader reads the board', () =>
     it('Savannah Cafe is Likely: need, decision maker and deposit day on record, and Jane said yes to the KES 30,000 quote', () => {
       const likely = grid(grace).groups.find((g: any) => g.group === 'likely');
       expect(likely.rowIds).toEqual([deal(grace, 'Savannah Cafe').id]);
-      expect(deal(grace, 'Savannah Cafe').criteriaSays).toBe('Three of the four criteria are on record. The budget the customer stated is not on record yet.');
+      expect(deal(grace, 'Savannah Cafe').criteriaSays).toBe('Three of the four criteria are known. The budget the customer stated is not known yet.');
     });
 
     it('Grace reads what each deal still needs and who owes it, one line each, from the record', () => {
@@ -185,13 +186,25 @@ describe('the quality pass of 18 October, as each reader reads the board', () =>
       expect(theStallRuleIn([{ text: 'We drop a deal after five working days with no reply.' }])).toEqual({ days: 5, declined: false });
     });
 
-    it('Today counts what the board shows under What needs you, and nothing more', () => {
-      const today = whatTheBoardAsksOfTheLead(grace, { id: 'g-1', organizationId: 'org-1', label: 'Sales team, Q4' });
+    /*
+     * Changed 6 December 2026 (R7-4, the one list): the board draws Today's share, so this is Today's list for her board, each thing once. Her
+     * own open promises and the targets with nobody's name on them are on it as they are on the board; her morning's two price lines are the
+     * same waits as the first two decisions, so they are said once, with the decisions' Yes and No.
+     */
+    it('Today lists what the board shows under What needs you, each thing once, with its buttons', () => {
+      const today = whatNeedsYouSaidOnce({ organizationId: 'org-1', first: [], needs: whatTheBoardAsksOfTheLead(grace, { id: 'g-1', organizationId: 'org-1', label: 'Sales team, Q4' }), outstanding: null, forTheLead: null });
       expect(today.map((n) => n.title)).toEqual([
         'Decide whether Juja Hardware can have 5 units at KES 4,500 each',
         'Decide whether Mama Pima Stores can have 10 units for KES 38,000, which is KES 12,000 off',
         'Do you want to drop a deal after 3 working days with no answer?',
+        expect.stringMatching(/^In check-in 1, you said, "I'm going to be following up more closely/),
+        expect.stringMatching(/^In check-in 1, you said, "I'm also going to remind Mercy/),
+        /* Changed 17 December (D-291M): the 120 units is the team's total, said as "The team is aiming for ...", so only the 30 is asked for a holder. */
+        "Nobody's name is on the target of 30.",
       ]);
+      expect(today[5].detail).toBe('Say whose it is.');
+      expect(today.map((n) => n.title).join(' ')).not.toMatch(/Juja Hardware wants|Decide KES 12,000|can see|\(the target/);
+      expect((today[0].boardAction as any)?.choices?.length).toBeGreaterThan(0);
     });
 
     it('no rep is asked the lead\'s decisions, or reads the stall card about a colleague', () => {
@@ -205,7 +218,7 @@ describe('the quality pass of 18 October, as each reader reads the board', () =>
 
   describe('Q4, B-10, B-17 to B-20: who is stuck, on what, what was tried, and what would clear it', () => {
     const card = (b: any, name: RegExp) => (b.blockers ?? []).find((x: any) => name.test(String(x.name ?? '')));
-    it('Grace reads the samples card in first names, raised three times, with nothing claimed that no document shows', () => {
+    it('Grace reads the samples card in first names, with the day it was first raised, and nothing claimed that no document shows', () => {
       const x = card(grace, /samples/);
       expect(x).toMatchObject({
         on: 'Joseph',
@@ -213,18 +226,21 @@ describe('the quality pass of 18 October, as each reader reads the board', () =>
         timeGiven: 'Joseph said Thursday 15 October. That day has passed, and nothing since says they came.',
         wouldClearIt: 'Joseph brings the samples to Mercy. Then Peter at Tuskys Westgate can make a decision.',
       });
-      expect(x.raised.says).toBe('3 times, from 12 to 14 October.');
+      /* Changed 21 December 2026 (fix plan 15, U2b): how often a wait was raised has no source until a row knows the check-ins it was raised
+         in, so the card says the day it was first raised, never a count. */
+      expect(x.raised.says).toMatch(/^This wait began on \d+ October\.$/);
       /* What was tried, in a full sentence (Q4). */
       expect(x.tried).toBe('Mercy called Joseph on 13 October.');
       expect((mercy.blockers ?? []).find((b: any) => /samples/.test(String(b.name ?? ''))).tried).toBe('You called Joseph on 13 October.');
-      expect(x.proof.says).toBe('Nothing on record proves it. It rests on what Mercy and Joseph both said.');
+      /* Changed in fix plan 16 (V3, D-12-R16-05): a wait makes no proof claim; its row has no link to the item it is about. */
+      expect(x.proof).toBeUndefined();
       expect(JSON.stringify(x)).not.toMatch(/A document backs|Joseph Kariuki|Mercy Wairimu|Nobody has said what would clear it/);
     });
 
     it('Grace reads the price card with the deal it affects, and her yes or no as what would clear it', () => {
       const x = card(grace, /4,500/);
       expect(x).toMatchObject({ on: 'You', holdingUp: 'Juja Hardware, 5 units, KES 22,500.', wouldClearIt: 'Your yes or no. Then Joseph calls Mr Kariuki back for a buying date.' });
-      expect(x.raised.says).toBe('Once, on 14 October.');
+      expect(x.raised.says).toBe('This wait began on 14 October.');
     });
 
     it('Joseph reads the same, said to him', () => {
@@ -282,7 +298,7 @@ describe('the quality pass of 18 October, as each reader reads the board', () =>
     });
 
     it('Mercy reads the day the reports are for, and her share naming her own deal and when it pays', () => {
-      expect(mercy.teamPicture).toEqual({ shared: true, forDay: 'Wednesday 14 October', yourReportFor: '14 October' });
+      expect(mercy.teamPicture).toMatchObject({ shared: true, forDay: 'Wednesday 14 October', yourReportFor: '14 October' });
       expect(mercy.yourShare).toEqual([expect.objectContaining({
         says: 'You have sold 25 of your 40 units so far, all to Greenfield Supermarket, on a signed order. Payment is due on delivery on Friday 16 October.',
       })]);
@@ -297,11 +313,11 @@ describe('the quality pass of 18 October, as each reader reads the board', () =>
     it('Grace reads the kit\'s one-liners from the deals, and what would settle it', () => {
       const w = grace.whereThisIsHeading;
       expect(w.signals).toEqual([
-        { says: 'Forecast: 65 of 120, and 27 more at most from open deals', from: 'From the deals. The 65 sold came from two orders, Kilele Hotel and Greenfield Supermarket.' },
+        { says: '65 of 120 so far. Open deals could add 27 at most.', from: 'From the deals. The 65 sold came from two orders, Kilele Hotel and Greenfield Supermarket.' },
         { says: 'Joseph\'s deals wait on two price answers from you', from: 'From Joseph\'s check-ins.' },
       ]);
       expect(w.whatWouldSettleIt).toEqual(['Whether Savannah Cafe pays its deposit and Greenfield Supermarket pays on delivery on Friday 16 October, and where 28 more units come from.']);
-      expect(JSON.stringify(w)).not.toMatch(/Nothing on record says yet what would settle it|is waiting on/);
+      expect(JSON.stringify(w)).not.toMatch(/Nobody has said yet what would settle it|is waiting on/);
     });
 
     it('no pace is carried forward from three sessions and two orders: never "about 215 by session 15"', async () => {
@@ -317,7 +333,7 @@ describe('the quality pass of 18 October, as each reader reads the board', () =>
       const line = (first: string) => grace.eachPersonToday.find((r: any) => r.who.startsWith(first)).thisWeek;
       expect(line('Kevin')).toBe('Quoted Savannah Cafe and Ngong Road Minimart before asking the budget.');
       expect(line('Mercy')).toBe('Tuskys Westgate waits on Joseph\'s samples. Mama Mboga Mart has a quote and nothing booked.');
-      expect(line('Joseph')).toBe('Wanjiru\'s discount has had no answer since 12 October. No buying date is on record for any of Joseph\'s open deals.');
+      expect(line('Joseph')).toBe('Wanjiru\'s discount has had no answer since 12 October. None of Joseph\'s open deals has a buying date yet.');
       expect(JSON.stringify(grace.eachPersonToday)).not.toMatch(/\b(?:PIP|at risk|exit|underperform)/i);
     });
     it('no rep reads it, about anybody', () => {

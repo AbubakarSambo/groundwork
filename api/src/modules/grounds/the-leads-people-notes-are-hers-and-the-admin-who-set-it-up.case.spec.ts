@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { GroundsService } from './grounds.service';
 import { readsTheLeadsPeopleNotes } from './who-may-read-this-check-in';
 import { theAdminsWhoAlsoReadYourPeopleNotes, whoReadsAPlan, theLeadActsOnAPerson } from '../board/your-team-person-by-person';
@@ -54,7 +55,7 @@ function servedTo(userId: string, ground = theCheckIn()) {
     groundBaseline: { findFirst: jest.fn(async () => null) },
     personObjective: { findMany: jest.fn(async () => []) },
     ground: { findFirst: async () => ground, findUnique: async () => ground },
-    user: { findUnique: jest.fn(async () => ({ role: ROLE[userId], organizationId: 'org-drop', email: `${FIRST[userId].toLowerCase()}@dropaccess.test` })) },
+    ...usersWhoBelongAtHome({ findUnique: jest.fn(async () => ({ role: ROLE[userId], organizationId: 'org-drop', email: `${FIRST[userId].toLowerCase()}@dropaccess.test` })) }),
     groundParticipant: { findFirst: async () => null, findMany: async () => [] },
     organization: { findUnique: async () => ({ subscriptionPlan: 'FREE', subscriptionStatus: 'ACTIVE', freeExtensionUsed: false }) },
     leadContextNote: { findMany: async () => [] },
@@ -162,7 +163,7 @@ describe('the sentence Grace reads says who else reads a plan, exactly', () => {
       personLeadAction: { create: async () => ({}) },
     };
     const r = await theLeadActsOnAPerson(prisma, { updateWorkItem: async () => null }, 'g-sales', 'p-joseph', GRACE, { kind: 'plan', text: PLAN_FOR_JOSEPH } as any);
-    expect(r.says).toBe('Your plan for Joseph is kept here and under People on References and resources. Only you read it, and Otieno, the admin who set up this check-in.');
+    expect(r.says).toBe('Your plan for Joseph is kept here and under People on the Files page. Only you read it, and Otieno, the admin who set up this check-in.');
     expect(r.says).not.toMatch(/organisation’s admins/);
   });
 });

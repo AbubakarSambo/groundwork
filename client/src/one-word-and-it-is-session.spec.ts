@@ -34,9 +34,9 @@ const read = (...p: string[]) =>
 const SURFACES = {
   'the check-in header': read('pages', 'grounds', 'GroundAdminPage.tsx'),
   'the chat': read('pages', 'chat', 'ChatPage.tsx'),
-  /* 'the report' pointed at ReportPage.tsx, whose only content (ReportBody) is deleted - see the
-     comment at the top of that file. The live report surface is the per-session page. */
-  'the report': read('pages', 'report', 'SessionReportPage.tsx'),
+  /* 'the report' pointed at SessionReportPage.tsx, removed with the Batch S screens. A session's report is now drawn by
+     RoundReportPage.tsx (/grounds/:id/session/:sessionNumber). */
+  'the report': read('pages', 'report', 'RoundReportPage.tsx'),
   'the participant page': read('pages', 'grounds', 'GroundParticipantPage.tsx'),
   'the scenario cards': read('pages', 'grounds', 'CreateGroundPage.tsx'),
   'the history panel': read('components', 'gw', 'HowThisHasMoved.tsx'),
@@ -70,14 +70,18 @@ const WAS_ROUND = [
   /closing round/i,
   /Begin closing round/i,
   /* B-147's own finds. */
-  /Check-in \$\{sessionNumber\}/,
-  /check-ins so far/i,
+  /* NOT LISTED ANY MORE: "Check-in ${sessionNumber}" and "check-ins so far". Since the Batch S screens (20 November 2026) one
+     occurrence is "Check-in N of M" on the session report, the sidebar and My work, and their own tests pin it
+     (one-session-as-each-reader-reads-it, what-a-sidebar-row-says, YourWork.spec). This file's guard was not running then
+     (it read the deleted SessionReportPage.tsx), so the two rules disagree; the later screens are kept, and the choice of
+     word is a question for Hafsah, since the prototype says "Session 37" (B4-reports-and-sharing/one-session.txt). */
   /Needs a second round/i,
   /said no to this round/i,
   /the next round opens/i,
   /The second round is/i,
   /Do the second round/i,
-  /their last 10 check-ins/i,
+  /* NOT LISTED: "their last 10 check-ins" is the prototype's own board sentence, word for word (B5-the-board/board-as-lead.txt),
+     and the prototype's words win over the repeat-word rule. */
   /build from the next round/i,
   /* NOT LISTED, ON PURPOSE: "Your first check-in opens on..." (InvitePage.tsx), "The first
      check-in opens at the start time." (TheSetup.tsx) and "...your first check-in will be
@@ -90,7 +94,7 @@ const WAS_ROUND = [
      organisation's first check-in being CREATED - a fact about the check-in as an entity, not a
      session within one, so "check-in" is right here. Reverted after a full run caught it. */
   /A second round finished/i,
-  /leads with a second check-in/i,
+  /* NOT LISTED: "leads with a second check-in", the staff dashboard's Batch S wording, for the same reason as "Check-in N" above. */
 ]
 
 describe('one word and it is session', () => {
@@ -125,7 +129,9 @@ describe('one word and it is session', () => {
        current. Still "session", never "round". */
     /* UPDATED (Hafsah, 30 October 2026): the header says the server's one count, thisSession.says, whose sentence is "checked in for
        session N" (api this-sessions-count.ts theCountSaid). Still "session", never "round". */
-    expect(SURFACES['the check-in header']).toContain('parts.push(thisSession.says)')
+    /* UPDATED (Batch S, 20 November 2026): the header no longer says the count at all; the session report says it
+       (TheSessionsReport.tsx, sessionAndWhoCheckedIn). What this test is for still holds: no "Round" on the header. */
+    expect(SURFACES['the check-in header']).not.toMatch(/\bRound (\{|\$\{)/)
     expect(SURFACES['the check-in header']).not.toContain('howManyCheckedInSentence(')
   })
 })

@@ -9,13 +9,35 @@ export const GroundworkEvents = {
      ends, once its one assessment is ready (or could not be written), on every path that ends one. The readers that moved onto
      the assessment wait for this rather than for the completion, so they never read a conversation before it is assessed. */
   ASSESSMENT_READY: 'assessment.ready',
+  /* THE RECORD A CONVERSATION'S ASSESSMENT WROTE IS READ ONTO THE BOARD'S ITEMS (the 21 December demo run, F2.3). Emitted with emitAsync and
+     awaited by theAssessmentIsReady, just before it says the assessment is ready, so the items are part of the read: a read is not over, and
+     nobody's page or answer reads it as over, until the item a person spoke of has moved. Payload: the same AssessmentReadyEvent. */
+  RECORD_WRITTEN: 'assessment.recordWritten',
+  /* WHAT A CHECK-IN CHANGES ON THE BOARD IS READ (board/board.listener.ts, 27 December 2026): its items, promises, proof and figures, after
+     ASSESSMENT_READY, whether they moved anything, moved nothing, or failed. Payload: the same AssessmentReadyEvent. The report waits for
+     this, so it is written once, from the record those reads leave, and not again as each of them lands. */
+  READ_ONTO_THE_BOARD: 'assessment.readOntoTheBoard',
+  /* THE PATTERN LIBRARY HAS READ A CHECK-IN (patterns/patterns.listener.ts), after ASSESSMENT_READY, whether it found anything, found
+     nothing, or failed. Payload: the same AssessmentReadyEvent. The coach waits for this, so the patterns it reads have this check-in's
+     period counted on them (Msingi Foods test month: the coach read the library one period late, so a weekly person was never coached
+     inside a month). */
+  PATTERNS_READ: 'patterns.read',
+  /* A DOCUMENT WAS KEPT AS THE ORGANISATION'S HISTORY, or put on the Desk from it (memory/the-organisations-history.ts). The memory writer
+     listens and builds history.md again, so Ask and the risk writer read it from the next question on. Payload: { organizationId }. */
+  HISTORY_KEPT: 'history.kept',
   /** SOMETHING SETUP GAVE WAS READ, after the save had answered (3 November 2026): the aims and targets it named, then the lead's full
       report. The board listens and is warmed with each as it lands. */
   SETUP_READ: 'ground.setupRead',
+  /** AN INVITATION WENT OUT, by the one sender (grounds.service, sendTheInvitation). Their first session's opening is prepared then, so
+      nobody waits for its first line (recording 18, F1.8). Payload: InvitationSentEvent. */
+  INVITATION_SENT: 'ground.invitationSent',
   /* THE TEAM IS TOLD. Three things the back office wants to hear about the moment they happen: a
      new organisation, a request for the API, a request for a call or coaching. Listened to in
      back-office/the-team-is-told.service.ts. */
   ORG_SIGNED_UP: 'org.signedUp',
+  /* SOMEBODY OPENED THE LINK THAT CONFIRMS THEIR ADDRESS (AuthService.verifyEmail). What waited for it goes:
+     grounds/invitations-wait-for-their-address.ts. Payload { userId }. */
+  ADDRESS_CONFIRMED: 'user.addressConfirmed',
   /* WHAT SOMEBODY SAID ABOUT THEIR TEAM'S SIZE on "Create an organisation" (U.3), asked only while the
      free trial is on. Billing listens, and grants the trial to a team under its size (U.19). */
   ORG_SIZE_SAID: 'org.sizeSaid',
@@ -40,6 +62,12 @@ export const GroundworkEvents = {
    * (Kevin's Kilimani deal) were never read. The board listens, and reads the finished sessions' records once.
    */
   KIND_OF_WORK_READ: 'ground.kindOfWorkRead',
+  /**
+   * THE RECORD CHANGED (one-source plan, step 3): a line, a correction, a take-back, a wait begun or ended, proof filed, a promise ended, a
+   * figure landed, a message read late. Fired by theRecordChanged (account/the-record-changed.ts), never on opening a page. Its one follower
+   * (afterTheRecordChanged, run by the reports listener) writes again only the judgements whose fingerprint moved. Payload: RecordChangedEvent.
+   */
+  RECORD_CHANGED: 'record.changed',
   /**
    * A HANDOFF WAS NAMED FOR THE FIRST TIME. Only when it clears the board's substance bar, so a
    * passing remark does not become an alert in somebody else's channel.
@@ -73,6 +101,19 @@ export const GroundworkEvents = {
   ADMIN_MADE: 'admin.made',
 } as const;
 
+export interface RecordChangedEvent {
+  groundId: string;
+  /** Words heard with the change (a correction, a probe's finding), read by the risk writer with the record. */
+  heard?: { participantId: string | null; words: string; on: Date } | null;
+  /** Every risk is read again, whatever moved: what they rest on outside the record changed (the organisation's history). */
+  everything?: boolean;
+  /**
+   * Groundwork's own reading moved the record (items, waits, counts, risks, the hour), not anything a person said, did or sent. A report
+   * being written is never stopped by this: only a change people made stops it (recording 19, the reports starved by their own followers).
+   */
+  derived?: boolean;
+}
+
 export interface AdminMadeEvent {
   organizationId: string;
   userId: string;
@@ -90,6 +131,8 @@ export interface InviteBouncedEvent {
 }
 
 export interface CheckInCompletedEvent {
+  /** They were already told in the conversation that finished it (what they said in another check-in was its answer), so the phone does not thank them for it again. */
+  told?: boolean;
   checkInId: string;
   groundId: string;
   participantId: string;
@@ -103,7 +146,7 @@ export interface AssessmentReadyEvent {
   groundId: string;
   participantId: string;
   sessionNumber: number;
-  howItEnded: 'finished by the person' | 'closed by the clock' | 'declined' | 'setup saved' | 'missed';
+  howItEnded: 'finished by the person' | 'closed by the clock' | 'declined' | 'setup saved' | 'missed' | 'still open';
 }
 
 export interface CheckInOpenedEvent {
@@ -174,9 +217,10 @@ export interface AnchorCheckInStartedEvent {
 
 export interface OrgSizeSaidEvent {
   organizationId: string;
-  said: 'fewer' | 'more';
-  /** The team size they were shown, which is the trial's size at the moment they answered. */
-  line: number;
+  /** What they said about their team's size, where a screen still asks. The free month does not depend on it. */
+  said?: 'fewer' | 'more';
+  /** The team size they were shown. */
+  line?: number;
 }
 
 export interface OrgSignedUpEvent {
@@ -212,4 +256,9 @@ export interface CallAskedEvent {
 
 export interface SetupReadEvent {
   groundId: string;
+}
+
+export interface InvitationSentEvent {
+  groundId: string;
+  participantId: string;
 }

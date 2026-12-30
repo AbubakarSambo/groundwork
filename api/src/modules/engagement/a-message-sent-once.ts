@@ -22,10 +22,23 @@ export async function hasBeenToldOnce(prisma: any, what: string): Promise<boolea
   } catch { return true; /* unreadable: say nothing rather than twice */ }
 }
 
+/** When it was last told, or null where it was not or cannot be read. */
+export async function whenItWasTold(prisma: any, what: string): Promise<Date | null> {
+  const row = await Promise.resolve(prisma.platformSetting?.findUnique?.({ where: { key: KEY(what) } })).catch(() => null);
+  const at = new Date(row?.value?.at ?? NaN);
+  return isNaN(at.getTime()) ? null : at;
+}
+
+/** The facts it was told in, where they were kept with it (a risk's item fingerprint); undefined where none were. */
+export async function theFactsItWasToldIn(prisma: any, what: string): Promise<string | undefined> {
+  const row = await Promise.resolve(prisma.platformSetting?.findUnique?.({ where: { key: KEY(what) } })).catch(() => null);
+  return typeof row?.value?.facts === 'string' ? row.value.facts : undefined;
+}
+
 /** Written after a delivery. `held` is remembered as held, with who it was held for, so the check above can tell what became of it. */
-export async function nowToldOnce(prisma: any, what: string, went: WhatBecameOfIt = 'sent', held?: { sender: string; to: string }): Promise<void> {
+export async function nowToldOnce(prisma: any, what: string, went: WhatBecameOfIt = 'sent', held?: { sender: string; to: string } | null, facts?: string): Promise<void> {
   if (went === 'suppressed') return;
-  const value = went === 'held' && held ? { at: new Date().toISOString(), held: true, sender: held.sender, to: held.to.trim().toLowerCase() } : { at: new Date().toISOString() };
+  const value = { ...(went === 'held' && held ? { at: new Date().toISOString(), held: true, sender: held.sender, to: held.to.trim().toLowerCase() } : { at: new Date().toISOString() }), ...(facts ? { facts } : {}) };
   try { await prisma.platformSetting.create({ data: { key: KEY(what), value, updatedBy: 'engagement' } }); }
   catch { try { await prisma.platformSetting.update({ where: { key: KEY(what) }, data: { value, updatedBy: 'engagement' } }); } catch { /* another copy wrote it */ } }
 }

@@ -1,4 +1,6 @@
+import { finishedOnceWhere } from '../grounds/an-answer-includes-a-refusal';
 import { howManyHaveAnswered } from './how-many-have-answered';
+import { theCheckInAsTheRoundReadsIt } from './__fixtures__/the-check-in-as-the-round-reads-it';
 import { recordRoundCompletion } from '../grounds/round-completion';
 import { ReportsService } from './reports.service';
 import { theCountSaidRight, howManyAnsweredInWords } from './the-picture-in-plain-sentences';
@@ -17,9 +19,9 @@ const said = { status: 'COMPLETED', closedReason: null, turns: [{ id: 't1' }] };
 const closedAfterTalking = { status: 'COMPLETED', closedReason: 'auto_closed', turns: [{ id: 't1' }] };
 
 describe('the count of who has answered', () => {
+  /* The check-in with its people and their rows, as the database gives them to the one count (theRoundOn). */
   const prismaWith = (rows: any[]) => ({
-    ground: { findUnique: jest.fn(async () => ({ scenario: 'GOAL_ALIGNMENT' })) },
-    groundParticipant: { findMany: jest.fn(async () => rows) },
+    ground: { findUnique: jest.fn(async () => theCheckInAsTheRoundReadsIt({ scenario: 'GOAL_ALIGNMENT', organizationId: 'o' }, rows, 1)) },
   }) as any;
 
   it('reads two of three, not all three, and does not wait on the one the clock closed', async () => {
@@ -64,7 +66,7 @@ describe('the round', () => {
       groundParticipant: { findMany: jest.fn(async () => checkIns.map((c, i) => ({ id: `p${i}`, userId: `u${i}` }))) },
       checkIn: {
         findMany: jest.fn(async () => []),
-        count: jest.fn(async ({ where }: any) => (where.status === 'COMPLETED' ? completedCount(where) : checkIns.length)),
+        count: jest.fn(async ({ where }: any) => ((where.AND ?? []).includes(finishedOnceWhere) ? completedCount(where) : checkIns.length)),
       },
       roundCompletion: { create: jest.fn(async () => ({})) },
       groundObjective: { findMany: jest.fn(async () => []) },
@@ -76,7 +78,7 @@ describe('the round', () => {
   it('asks for an account that was not a quiet close, and still closes when the others have answered', async () => {
     const { prisma, done } = run([said, said, quiet], () => 2);
     expect(await done).toBe(true);
-    const asked = prisma.checkIn.count.mock.calls.map((c: any) => c[0].where).find((w: any) => w.status === 'COMPLETED');
+    const asked = prisma.checkIn.count.mock.calls.map((c: any) => c[0].where).find((w: any) => (w.AND ?? []).includes(finishedOnceWhere));
     expect(JSON.stringify(asked.AND)).toContain('auto_closed');
     expect(JSON.stringify(asked.AND)).toContain('PERSON');
   });

@@ -10,7 +10,7 @@
 import { asATask } from '../outstanding/a-promise-as-a-task';
 import { buildTheRegister, type AWaitingForThePrincipal, type TheRegisterRow } from '../outstanding/the-outstanding-register';
 import { dayWords } from '../year-end/the-year-end-content';
-import { pdfOf, type Block } from '../year-end/the-year-end-files';
+import { pdfOf, type Block } from '../files/one-builder-per-format';
 import type { AnAttachment } from '../email/attachments';
 import { aChangeSaid, type AChange } from './the-deck-changes';
 import { theQuestionsAndAnswers } from '../executive-onboarding/information-gaps';

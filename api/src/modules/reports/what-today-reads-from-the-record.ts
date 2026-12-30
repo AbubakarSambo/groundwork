@@ -1,14 +1,17 @@
+import { isAnAccountGiven } from '../grounds/an-answer-includes-a-refusal';
+import { whatEachDifferenceIsAbout } from './what-people-said-differently-about';
+import { theTargetsNow } from '../board/where-each-thing-stands-now';
+import { theRoundOn, whoHasGivenAnAccount } from '../grounds/this-sessions-count';
+import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from '../grounds/the-sessions-done';
 import { notABlockerTheyRaised } from '../board/not-a-blocker-they-raised';
 import { thePersonJudgementsAreOn, thePersonJudgementsAreOnFor } from '../organisation/person-judgements';
-import { dedupeDependencies } from '../board/reads';
 import { theFirstNameOfAParticipant } from '../reports/a-title-is-not-a-first-name';
-import { peopleSaidDifferentThingsAbout } from './what-people-said-differently-about';
+import { theDifferenceInOneSentence } from '../board/a-difference-said-once';
 import { theDifferencesThatAreOnlyATargetSaidAgain } from '../board/a-target-said-again-is-that-target';
 import { theCorrectionsOnTheCheckIn, isOnlyACorrection, whoIsBehindALabel } from './a-correction-is-their-latest-word';
 import { isASalesKind } from '../board/the-kind-of-work';
 import { theReleaseOneSalesBoardIsOn } from '../board/release-one-sales-board';
-import { theSameThing } from '../board/a-thing-is-not-somebody';
-import { plainWordsByPerson, atTheStart, labelsForParties, namesVisibleTo, withNames, eachSideGetsSomebody } from './party-labels';
+import { everybodyTheLettersBelongTo, plainWordsByPerson, atTheStart, labelsForParties, namesVisibleTo, withNames, eachSideGetsSomebody } from './party-labels';
 import { targetsFor } from '../board/whose-number-is-whose-business';
 import { withoutWhatTheLeadHasNotToldThemAbout, theyRunThisCheckIn } from '../board/an-untold-goal-is-not-a-board-objective';
 import { notToldYet, theLeadIsNudgedToTell, aWeekHasPassedSinceNotTold, aGoalTheLeadSetAndHasNotTold } from '../grounds/a-goal-not-told-stays-with-the-lead';
@@ -23,6 +26,8 @@ import { aHolderSaidWithWhose } from '../board/a-holder-in-their-own-words';
 import { everyLineTheFinalCheckPasses, type WhatTheRecordHolds } from '../conversation/the-final-check';
 import { whatTheRecordHolds } from '../conversation/what-the-record-holds';
 import { inASentence } from '../board/a-phrase-inside-a-sentence';
+import { theAccountOf, type TheAccount } from '../account/the-account';
+import { theFactSaid } from '../account/the-facts-said';
 
 /** A phrase put inside a sentence, as the board does it (board.service's inASentence, kept here so
  *  the report does not import the board's service). */
@@ -66,6 +71,12 @@ export interface ForTheLead {
   why: string;
   changes?: string;
   /**
+   * The ids of the records it is about, where it is about one on record: a wait's id, or the board item a point still open is about,
+   * checked against the items on the check-in. Today says each thing once by these (what-needs-you-said-once.ts), so a thing to do
+   * next week about the cold room is not said again beside the cold room's risk.
+   */
+  aboutIds?: string[];
+  /**
    * A difference on a sales check-in that is only a target said again (point 9). Set only where the caller asked to keep them
    * marked (the weekly report, which decides at its read by Release 1's switch); otherwise such a difference is left out where
    * the switch is on, and never served with this mark.
@@ -99,7 +110,8 @@ const QUESTION_WORD = /^(whether|how|what|which|who|when|where|if)\b/i;
 /**
  * The rows both parts read, loaded once. Nothing is written.
  */
-async function load(prisma: any, groundId: string) {
+/* With `asOf`, the targets as they stood then, and only the waits raised by then (a week gone, built again: fix round 26, K). */
+async function load(prisma: any, groundId: string, asOf: Date | null = null) {
   const ground = await prisma.ground?.findUnique?.({
     where: { id: groundId },
     select: {
@@ -110,15 +122,7 @@ async function load(prisma: any, groundId: string) {
       whoSeesTargets: true,
       peersVisibleToEachOther: true,
       cadence: true, cadenceDays: true,
-      participants: {
-        select: {
-          id: true, email: true, userId: true, partyType: true, createdAt: true, roleAsDescribed: true,
-          nameGiven: true, organisationGiven: true, managingOnly: true,
-          user: { select: { firstName: true, lastName: true } },
-        },
-      },
-      dependencies: { orderBy: { createdAt: 'asc' } },
-      objectives: { select: { id: true, name: true, target: true, count: true, prevCount: true, ownerParticipantId: true, setByParticipantId: true, direction: true, sortOrder: true, isADecisionAboutAPerson: true } },
+      participants: everybodyTheLettersBelongTo({ roleAsDescribed: true, managingOnly: true }),
       /* Decision 56, item 1 - a goal the lead has not told its person about, so Today can nudge them. */
       personObjectives: { select: { id: true, participantId: true, text: true, authoredBy: true, awareness: true, kind: true } },
     },
@@ -126,7 +130,7 @@ async function load(prisma: any, groundId: string) {
   if (!ground) return null;
   const checkIns = ((await prisma.checkIn?.findMany?.({
     where: { groundId },
-    select: { id: true, participantId: true, sessionNumber: true, status: true, completedAt: true, isSetup: true },
+    select: { id: true, participantId: true, sessionNumber: true, status: true, completedAt: true, ...THE_FIELDS_A_SESSION_IS_TOLD_BY },
     orderBy: { sessionNumber: 'asc' },
   })?.catch?.(() => [])) ?? []) as any[];
   const participants = (ground.participants ?? []) as any[];
@@ -142,7 +146,15 @@ async function load(prisma: any, groundId: string) {
     if (first && firstNames.filter((f) => f === first).length === 1) return first;
     return fullName(p) || aColleague(pid);
   };
-  return { ground, participants, checkIns, nameOf };
+  /* Each target as every page counts it now (where-each-thing-stands-now.ts, one-source audit R3). */
+  const theTargets: any[] = await theTargetsNow(prisma, { groundId }, { select: { id: true, name: true, target: true, count: true, prevCount: true, ownerParticipantId: true, setByParticipantId: true, direction: true, sortOrder: true, isADecisionAboutAPerson: true }, orderBy: { sortOrder: 'asc' } }, asOf ?? new Date());
+  /* The check-in's waits from its account (one-source plan, step 1), each with whether it is open and when it ended, by the one owner. The
+     account's cut gives both of Today's readers every wait (whoever runs it reads the whole; a person in it reads every wait by name,
+     Hafsah, 22 December), and Today narrows a person to their own below. Open is always as the account is now: a wait that has ended is
+     nobody's to settle, in any week (fix round 27, D-02-R27-01). */
+  const account = await theAccountOf(prisma, groundId);
+  const waits = account.waits.filter((w) => !asOf || new Date(w.createdAt) <= asOf);
+  return { ground, participants, checkIns, nameOf, theTargets, waits, account, asOf };
 }
 
 type Loaded = NonNullable<Awaited<ReturnType<typeof load>>>;
@@ -167,7 +179,7 @@ export async function sinceLastFrom(prisma: any, groundId: string, l: Loaded, re
   const me = participants.find((p) => p.userId === reader.userId) ?? null;
   const readsTheWhole = runsIt || (reader.isAdmin && !me);
   if (!readsTheWhole && !me) return null;
-  const done = checkIns.filter((c) => c.status === 'COMPLETED' && c.isSetup !== true && c.completedAt);
+  const done = checkIns.filter((c) => isAnAccountGiven(c) && c.isSetup !== true && c.completedAt);
   if (!done.length) return null;
   const latest = Math.max(...done.map((c) => c.sessionNumber));
   const before = done.filter((c) => c.sessionNumber < latest);
@@ -181,7 +193,7 @@ export async function sinceLastFrom(prisma: any, groundId: string, l: Loaded, re
      anybody else, an admin who only reads included, the team's counts and their own. */
   /* And none that is a goal the lead has not told its person about (decisions 48 and 56), as on the board. */
   const objectives = withoutWhatTheLeadHasNotToldThemAbout(targetsFor(
-    (ground.objectives ?? []) as any[],
+    l.theTargets,
     me?.id ?? null,
     ground.whoSeesTargets === 'EVERYBODY' ? 'everybody' : 'their own',
     { isLead: runsIt },
@@ -226,7 +238,7 @@ export async function sinceLastFrom(prisma: any, groundId: string, l: Loaded, re
   }
 
   /* What stopped being in the way, and what started to. A participant, only their own. */
-  const rows = ((ground.dependencies ?? []) as any[])
+  const rows = l.waits
     .filter((d) => readsTheWhole || d.fromParticipantId === me?.id)
     .filter((d) => d.fromParticipantId !== ground.initiatorId && (d.what ?? '').trim());
   const forWhat = (what: string) => (QUESTION_WORD.test(inASentence(what)) ? `for a decision on ${inASentence(what)}` : `for ${inASentence(what)}`);
@@ -248,9 +260,9 @@ export async function sinceLastFrom(prisma: any, groundId: string, l: Loaded, re
       lines.push(`${who} ${now} waiting${onWhom(g[0])} ${forWhat(g[0].what)}.`);
     }
   };
-  said(rows.filter((x) => x.status === 'CLEARED' && after(x.clearedAt)), 'no longer');
+  said(rows.filter((x) => after(x.ended?.on ?? null)), 'no longer');
   const earlier = rows.filter((x) => !after(x.createdAt));
-  said(rows.filter((x) => x.status !== 'CLEARED' && after(x.createdAt))
+  said(rows.filter((x) => x.open && after(x.createdAt))
     .filter((d) => !earlier.some((x) => x.fromParticipantId === d.fromParticipantId && norm(x.what) === norm(d.what))), 'now');
   if (!lines.length) return null;
   const says = lines.slice(0, 2).join(' ');
@@ -270,8 +282,15 @@ export async function forTheLeadFrom(prisma: any, groundId: string, l: Loaded, r
   const releaseOne = await theReleaseOneSalesBoardIsOn(prisma, (ground as any).organizationId).catch(() => false);
   /* A customer's own budget or approval is where a deal stands, not something for her to decide (final real-model check, item 2). */
   const salesHere = isASalesKind((ground as any).kindOfWork);
-  const open = ((ground.dependencies ?? []) as any[])
-    .filter((d) => d.status !== 'CLEARED' && (d.what ?? '').trim() && d.fromParticipantId !== lead?.id)
+  /*
+   * A WAIT ENDS BY ITS OWN END; ITS ITEM CAN ONLY END IT EARLY (the 21 December demo run, F2.3; retest 20, D-02-R20-01). The wait's own
+   * status, written only where a wait ends (a-wait-is-over-from-what-it-means), says whether it is still waited for, as the board's Waiting
+   * on and the report read it. Where it is linked to the item its message was put on, an item Done, even on somebody's word alone, also
+   * leaves nothing to decide. An item still open never reopens a wait that has ended: Hamid's wait for the second check on the reefer plugs
+   * ended when Achieng agreed the 21st, while the check itself was still to happen.
+   */
+  const open = l.waits
+    .filter((d) => d.open && (d.what ?? '').trim() && d.fromParticipantId !== lead?.id)
     .filter((d) => !notABlockerTheyRaised(d, { sales: salesHere, keepTheAsks: true, keepWhatCleared: true }));
   /* Newest row of each thing wins: a handoff somebody stopped calling blocking is not blocking. */
   const current = oneRowPerThing(open);
@@ -281,7 +300,7 @@ export async function forTheLeadFrom(prisma: any, groundId: string, l: Loaded, r
   /* The same wait said again in other words ("a decision on the KES 4,500 price for Juja Hardware", "approval on the KES 4,500 price for 5 units",
      "an answer about the KES 4,500 price") is one thing to settle, said once (Drop Access run 1, item 19). */
   const theLeadsToSettle = current.filter((d) => onTheLead(d) || d.status === 'BLOCKING' || (isADecision(d) && !d.onParticipantId));
-  const mine = releaseOne ? dedupeDependencies(theLeadsToSettle as any[]) as any[] : theLeadsToSettle;
+  const mine = releaseOne ? (theLeadsToSettle as any[]) as any[] : theLeadsToSettle;
 
   /* One item per thing, with everybody who is waiting for it. */
   const groups = new Map<string, any[]>();
@@ -296,20 +315,11 @@ export async function forTheLeadFrom(prisma: any, groundId: string, l: Loaded, r
     /* "my reminder" is the waiting person's, said to the lead as theirs: "a response to Aisha Kamau's reminder" (messages test, fourth run:
        Wanjiru's letter said "Decide what to do about a response to my reminder."). */
     const what = waiting.length === 1 && waiting[0] ? inASentence(String(d.what ?? '').replace(/\b(?:my|mine)\b/gi, `${waiting[0]}’s`)) : inASentence(d.what);
-    const are = waiting.length === 1 ? 'is' : 'are both';
-    const are3 = waiting.length > 2 ? 'are all' : are;
-    let decide: string;
-    let why: string;
-    if (onTheLead(d)) {
-      decide = isADecision(d) || QUESTION_WORD.test(what) ? `Decide ${QUESTION_WORD.test(what) ? what : `on ${what}`}.` : sentence(`Sort out ${what}`);
-      why = `${andList(waiting)} ${are3} waiting on you for it.`;
-    } else {
-      decide = QUESTION_WORD.test(what) ? `Decide ${what}.` : `Decide what to do about ${what}.`;
-      /* A thing the same as what is waited for is not said twice (request 107 b). */
-      /* "my supervisor" is the waiting person's, named: "David Mwangi’s supervisor" (Hafsah, 19 October, point 6). */
-      const onWho = d.onParticipantId ? nameOf(d.onParticipantId) : (theSameThing(d.onLabel, d.what) ? '' : aHolderSaidWithWhose((d.onLabel ?? '').trim(), waiting.length === 1 ? waiting[0] : null));
-      why = `${andList(waiting)} cannot move until it is settled${onWho ? `, and it is waiting on ${onWho}` : ''}.`;
-    }
+    /* The wait is said by the account's one sentence for it, where its words read after "for" as they were written to; never dropped into
+       "Sort out ..." or "Decide what to do about ..." (fix round 27, D-08-R26-01: "Sort out Baraka Mwangi to go back to Shela ..."). */
+    const theWaits = rows.map((r) => `${theFactSaid({ fact: 'wait', ref: String(r.id) } as any, l.account, (pid) => (pid && pid === lead?.id ? 'you' : pid ? nameOf(pid) : null))}.`).join(' ');
+    const decide = QUESTION_WORD.test(what) ? `Decide ${what}.` : theWaits;
+    const why = QUESTION_WORD.test(what) ? theWaits : onTheLead(d) ? 'Only you can settle it.' : `${andList(waiting)} cannot move until it is settled.`;
     const thenAsSaid = rows.map((r) => (r.then ?? '').trim()).find(Boolean);
     const asTheirs = releaseOne ? whatChangesSaidAsTheirs(thenAsSaid ?? '', waiting.length === 1 ? waiting[0] : null) : thenAsSaid;
     /* Only a whole clause, with who and what happens: "it to close this week for sure" is not one (final real-model check, item 14). */
@@ -317,6 +327,7 @@ export async function forTheLeadFrom(prisma: any, groundId: string, l: Loaded, r
     out.push({
       id: `handoff-${d.id}`,
       decide,
+      aboutIds: [d.id],
       why,
       ...(then ? { changes: `Once it is settled, ${inASentence(then).replace(/[.!?]+$/, '')}.` } : {}),
       order: onTheLead(d) ? 0 : 1,
@@ -330,8 +341,8 @@ export async function forTheLeadFrom(prisma: any, groundId: string, l: Loaded, r
    * report after the board had dropped it. Left out where Release 1's switch is on; the weekly report keeps it marked and decides
    * at its read, so a week kept while the switch was on reads as before once it is off.
    */
-  const sales = isASalesKind((ground as any).kindOfWork) ? { objectives: ((ground as any).objectives ?? []) as any[], leadRowId: lead?.id ?? null } : null;
-  const differences = await whereWhatPeopleSaidDiffers(prisma, groundId, participants, lead, sales, { releaseOne });
+  const sales = isASalesKind((ground as any).kindOfWork) ? { objectives: l.theTargets, leadRowId: lead?.id ?? null } : null;
+  const differences = await whereWhatPeopleSaidDiffers(prisma, groundId, participants, lead, sales, { releaseOne, asOf: l.asOf, account: l.account });
   const leaveOut = !opts.markTargetsSaidAgain && differences.some((d) => d.onlyATargetSaidAgain) && releaseOne;
   out.push(...differences
     .filter((d) => !(leaveOut && d.onlyATargetSaidAgain))
@@ -391,7 +402,7 @@ export async function forTheLeadFrom(prisma: any, groundId: string, l: Loaded, r
   for (const n of notes) {
     const text = (n.text ?? '').trim();
     if (!text) continue;
-    out.push({ id: `note-${n.id}`, decide: sentence(text), why: 'You wrote this down as still to decide.', order: 2 });
+    out.push({ id: `note-${n.id}`, decide: sentence(text), why: 'You raised this as still to decide.', order: 2 });
   }
   return out.sort((a, b) => a.order - b.order).slice(0, upTo).map(({ order: _o, ...rest }) => rest);
 }
@@ -406,20 +417,26 @@ export async function whereWhatPeopleSaidDiffers(
   /** On a sales check-in: the targets on record, so a difference that is only one of them said again is marked (point 9). */
   sales: { objectives: { target?: number | null; ownerParticipantId?: string | null }[]; leadRowId: string | null } | null = null,
   /** Release 1's switch is on for the check-in's organisation: a side that said nothing is left out. */
-  opts: { releaseOne?: boolean } = {},
+  /** A week gone: the differences as its report stood by the week's end, the round kept by then, never the report as it is now (D-12-R25-06). */
+  opts: { releaseOne?: boolean; asOf?: Date | null; account?: TheAccount | null } = {},
 ): Promise<ForTheLead[]> {
-  const report = await prisma.report?.findUnique?.({ where: { groundId }, select: { divergences: true } })?.catch?.(() => null);
+  const report = opts.asOf
+    ? await Promise.resolve(prisma.reportRound?.findFirst?.({ where: { groundId, takenAt: { lte: opts.asOf } }, orderBy: { takenAt: 'desc' }, select: { divergences: true } })).catch(() => null)
+    : await prisma.report?.findUnique?.({ where: { groundId }, select: { divergences: true } })?.catch?.(() => null);
   const divs = (Array.isArray(report?.divergences) ? report.divergences : []) as any[];
   if (!divs.length) return [];
+  /* The one thing each difference is about, named as the account names it. */
+  const thingOf = whatEachDifferenceIsAbout(opts.account ?? (divs.some((d) => d?.about) ? await theAccountOf(prisma, groundId).catch(() => null) : null), divs);
   /*
    * NO DIFFERENCE UNTIL TWO PEOPLE WHO CHECK IN HAVE ANSWERED (B-098), as the board says: "Groundwork needs to hear from at least two people before it
    * can show where they differ." Today said "Settle the difference between what you and Halima Yusuf said" when only Halima had answered, and the
    * board beside it had nothing to show. A lead who only manages, and her set-up conversation, are not two people answering.
    */
-  const answered = await prisma.checkIn?.findMany?.({ where: { groundId, isSetup: false, status: 'COMPLETED' }, select: { participantId: true } })?.catch?.(() => null);
-  if (Array.isArray(answered)) {
+  /* Who has given an account, by the one count of the round (one-source audit, R4): a quiet close or a decline is not one. */
+  const round = await theRoundOn(prisma, groundId).catch(() => null);
+  if (round) {
     const checkIn = new Set((participants as any[]).filter((p) => !p.managingOnly).map((p) => p.id));
-    if (new Set(answered.map((a: any) => a.participantId).filter((id: string) => checkIn.has(id))).size < 2) return [];
+    if ([...whoHasGivenAnAccount(round)].filter((id) => checkIn.has(id)).length < 2) return [];
   }
   const labels = labelsForParties(participants as any);
   const visible = namesVisibleTo(lead?.id ?? null, participants as any);
@@ -451,14 +468,21 @@ export async function whereWhatPeopleSaidDiffers(
     const topic = named(d?.topic);
     const settledBy = named(d?.settledBy);
     const atStake = named(d?.atStake);
+    /* The difference said the way the board says it, from the one writer (board/a-difference-said-once): each name with what that person
+       said, where the lead may read every name; otherwise who saw it differently and about what. What would settle it is the thing to do. */
+    const nameFor = (l: string) => (leadLabel && l.trim().toLowerCase() === leadLabel.toLowerCase() ? 'you' : visible.get(l.trim()));
+    const theDifference = theDifferenceInOneSentence(
+      { topic, positions: sides.map((side: any) => ({ participantLabel: side?.participantLabel, view: named(side?.view ?? side?.position) })) },
+      whoSaid,
+      nameFor,
+      thingOf.get(String(d?.about ?? '')) ?? null,
+    );
     out.push({
       id: `difference-${i + 1}`,
       /* The one sentence the board says for a difference (Hafsah, 30 October 2026: "Settle the difference between what you and
          Kwame said" sat beside the board's own sentence for the same thing). */
-      decide: settledBy ? sentence(settledBy) : peopleSaidDifferentThingsAbout(topic, whoSaid),
-      why: settledBy
-        ? `${topic ? `${sentence(topic)} ` : ''}${whoSaid} said different things about this.`
-        : 'What people said about this does not match.',
+      decide: settledBy ? sentence(settledBy) : theDifference,
+      why: settledBy ? theDifference : 'Nobody has said yet what would settle it.',
       ...(atStake ? { changes: sentence(atStake) } : {}),
       ...(sameTarget.has(d) ? { onlyATargetSaidAgain: true as const } : {}),
     });
@@ -470,8 +494,8 @@ export async function whereWhatPeopleSaidDiffers(
  * BOTH, FOR ONE READER OF THE LATEST REPORT. The fields are left out, not sent empty, where there is
  * nothing to say or the reader may not read them.
  */
-export async function whatTodayReads(prisma: any, groundId: string, reader: Reader, opts: { everyThingForTheLead?: boolean; markTargetsSaidAgain?: boolean } = {}): Promise<{ sinceLast?: SinceLast; forTheLead?: ForTheLead[] }> {
-  const l = await load(prisma, groundId);
+export async function whatTodayReads(prisma: any, groundId: string, reader: Reader, opts: { everyThingForTheLead?: boolean; markTargetsSaidAgain?: boolean; asOf?: Date | null } = {}): Promise<{ sinceLast?: SinceLast; forTheLead?: ForTheLead[] }> {
+  const l = await load(prisma, groundId, opts.asOf ?? null);
   if (!l) return {};
   const sinceLast = await sinceLastFrom(prisma, groundId, l, reader);
   const forTheLead = await forTheLeadFrom(prisma, groundId, l, reader, opts.everyThingForTheLead ? 16 : 8, { markTargetsSaidAgain: opts.markTargetsSaidAgain });
@@ -485,10 +509,10 @@ export async function whatTodayReads(prisma: any, groundId: string, reader: Read
 }
 
 /**
- * TODAY GOES THROUGH THE CREDIT, BLAME AND LABEL CHECK (Hafsah, 12 October, step 3: "Never invent credit or blame nobody gave"). Today's
- * lines are the code's own, built from the record, so its counts and dates are not read again here. What is read: a credit stands only
- * where a colleague's own words hold it, blame only as the speaker's account, and no label goes on a person. A lookup that fails serves
- * Today as it was.
+ * TODAY GOES THROUGH THE CREDIT AND LABEL CHECK (Hafsah, 12 October, step 3: "Never invent credit or blame nobody gave"). Today's lines
+ * are the code's own, built from the record, so its counts, dates and waits are not read again here: a wait between two people is a fact
+ * on the record, not blame (one-source plan, step 5). What is read: a credit stands only where a colleague's own words hold it, and no
+ * label goes on a person. A lookup that fails serves Today as it was.
  */
 export async function todayHeldToTheRecord<T extends { sinceLast?: SinceLast; forTheLead?: ForTheLead[] }>(prisma: any, groundId: string, today: T): Promise<T> {
   if (!today || !Object.keys(today).length) return today;
@@ -498,7 +522,6 @@ export async function todayHeldToTheRecord<T extends { sinceLast?: SinceLast; fo
     /* No `people` and no `texts`: a place or a supplier Today names from the record is not read as a stranger, and its counts and
        dates are the code's own. Who the people are comes from their own words, for the label check. */
     const held: WhatTheRecordHolds = {
-      blame: full.blame,
       theirOwnWords: (full.theirOwnWords ?? []).filter((w) => w.name !== 'the record'),
       reader: full.reader,
     };

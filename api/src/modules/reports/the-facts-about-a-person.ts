@@ -1,4 +1,5 @@
 import { numbersWithUnits } from '../conversation/what-does-not-add-up';
+import type { HowALineWasProved } from '../board/the-proof-on-each-item';
 import { theCustomerALineIsAbout } from '../board/a-deals-units-are-not-a-target';
 /**
  * WHAT THE RECORD HOLDS ABOUT ONE PERSON, AS FACTS RATHER THAN AS A PARAGRAPH.
@@ -25,14 +26,22 @@ import { theCustomerALineIsAbout } from '../board/a-deals-units-are-not-a-target
 import { whatDoesNotAddUp, type AThingOnRecord, type ATargetTheyHold } from '../conversation/what-does-not-add-up';
 import { aDefinitionOfSuccessHolds } from '../grounds/a-dump-is-many-things';
 import { carriesANumber, theNumbersIn } from './a-number-written-as-a-word-is-a-number';
+import { theDaySaid } from './an-item-and-its-history';
+import { A_NUMBER } from '../../common/a-number-as-written';
 
 export interface APersonToWriteUp {
   participantId: string;
   /** How this person is named in the report: the label, resolved to a name or "you" at the read. */
   label: string;
   isLead: boolean;
-  said: AThingOnRecord[];
+  /** What they said, each with `on`, the day it was written (whenALineWasSaid), where the caller knows it. */
+  /* Each line's standing and the assessment's reading of it, from the line itself (round 4 review), so a conclusion about it has its proof in front of it. */
+  /* And how the promise the line made ended, from the promise's own row (a-promise-line-carries-how-it-ended.ts): the words' cleaner takes a bracket off. */
+  /* And what the line is about, with where each of those items stands now (whatALineIsAboutSaid), said beside it. */
+  said: (AThingOnRecord & { on?: Date | string | null; standing?: string | null; proved?: HowALineWasProved | null; reading?: string | null; ended?: string | null; about?: string })[];
   targets: ATargetTheyHold[];
+  /** The documents they sent that everybody in the check-in can open, each with what was read from it (a-document-in-the-corpus). */
+  sent?: ADocumentTheySent[];
   /**
    * On a sales check-in, the customers on record and the first names of the people in it (what-does-not-add-up's `customers` and
    * `people`): a figure about one customer is only set against a figure about the same customer. Absent everywhere else.
@@ -41,6 +50,15 @@ export interface APersonToWriteUp {
   people?: string[];
   /** What one round covers, where the check-in repeats (theUnitOfARound), so a figure from each round is that round's count. */
   roundUnit?: string | null;
+}
+
+/** A document somebody sent, as the record keeps it: what it is, the day it came, and what was read from it. */
+export interface ADocumentTheySent {
+  called: string;
+  on?: Date | string | null;
+  reads: string[];
+  /** They took back what they said with it (theDocumentsTakenBack, the one owner of proof): it shows nothing (retest 23, D-12-R20-01). */
+  takenBack?: boolean;
 }
 
 /** One number this person holds, and where it came from. */
@@ -80,6 +98,26 @@ export interface PersonFacts {
   /** The week each of those two was said in, so the picture names the weeks and never merges them (Hafsah, 12 October). */
   weekOfWhereTheyAre?: string | null;
   weekOfTheEarlierFigure?: string | null;
+  /**
+   * THE DAY EACH WAS SAID (Halden round 3, group 15; R76). "9 November", from the day the line was written, so what somebody said is only
+   * ever what they said on that day.
+   */
+  dayOfWhereTheyAre?: string | null;
+  dayOfTheEarlierFigure?: string | null;
+  dayOfWhatIsInTheWay?: string | null;
+  /**
+   * EVERYTHING THEY SAID, OLDEST FIRST, EACH WITH ITS DAY, AND EVERY DOCUMENT THEY SENT (Msingi round 5, R5-7).
+   *
+   * The fields above are picks: the latest line with a number, the latest worry, an earlier figure. They are kept, because each one names
+   * what kind of thing it is. But a pick is a choice of which of somebody's words reach the writer, and the rest never did. Kito said "the
+   * compressor is old" and his photo of the cold room log says "compressor noisy at night, door seal ordered"; neither was picked, so the
+   * finding and then the judgement said "the record does not say what failed". Imani said "I built the variance report template", and the
+   * finding said she should finish it. The writer is now given the whole of what each person said and sent, and works out what is true
+   * from it.
+   */
+  /** `proved`: how the line stands proved, from the one owner of proof (the-proof-on-each-item.ts). */
+  everythingTheySaid: { day: string | null; text: string; standing?: string | null; proved?: HowALineWasProved | null; reading?: string | null; ended?: string | null; about?: string }[];
+  whatTheySent: { day: string | null; called: string; reads: string[]; takenBack?: boolean }[];
   /** The latest worry or tension they named, preferring one in that session with a detail in it. */
   whatTheySayIsInTheWay: string | null;
   /**
@@ -147,7 +185,9 @@ export const onlyAFragment = (t: string): boolean => {
   return !carriesANumber(own) && own.split(/\s+/).filter(Boolean).length < 4;
 };
 
-const latest = <T extends { session: number }>(xs: T[]): T | undefined => [...xs].sort((a, b) => b.session - a.session)[0];
+/* The latest: by round, then by the day it was said, where the day is known (a round is a period, and holds several days). */
+const dayOf = (x: { on?: Date | string | null }) => (x.on ? new Date(x.on).getTime() || 0 : 0);
+const latest = <T extends { session: number; on?: Date | string | null }>(xs: T[]): T | undefined => [...xs].sort((a, b) => b.session - a.session || dayOf(b) - dayOf(a))[0];
 
 /** A figure, a date, or somebody's name in the middle of the sentence. */
 const carriesASpecific = (t: string): boolean => /\d/.test(t) || /[a-z,;:]\s+(?!I\b)[A-Z][A-Za-z]+/.test(t);
@@ -201,7 +241,7 @@ export function factsAbout(p: APersonToWriteUp, thisSession: number): PersonFact
    */
   /* Counts, not money: "40 units, KES 200,000" said again as "40 units" is the same count said again. */
   const counts = (t: string): number[] => {
-    const withoutMoney = String(t ?? '').replace(/\b(?:KES|KSh|Ksh|NGN|USD|GHS|ZAR|TZS|UGX|RWF)\s?\d[\d,]*(?:\.\d+)?\s*(?:k|m|million|thousand)?/gi, ' ');
+    const withoutMoney = String(t ?? '').replace(new RegExp(String.raw`\b(?:KES|KSh|Ksh|NGN|USD|GHS|ZAR|TZS|UGX|RWF)\s?${A_NUMBER}(?:\.\d+)?\s*(?:k|m|million|thousand)?`, 'gi'), ' ');
     const c = numbersWithUnits(withoutMoney).filter((n) => n.unit !== 'money' && n.unit !== 'percent').map((n) => n.value);
     return c.length ? c : theNumbersIn(t);
   };
@@ -301,6 +341,11 @@ export function factsAbout(p: APersonToWriteUp, thisSession: number): PersonFact
   /* A difference between how the work runs and how it is supposed to run is something the lead
      should look at, whoever turns out to be right about it. */
   const hasGap = !!twoNumbers || !!neverSaid || doesNotAddUp.length > 0 || howItReallyRuns.length > 0;
+  /* Oldest first, by round and then by day; the same words said twice are said once. */
+  const inOrder = [...said].sort((a, b) => a.session - b.session || dayOf(a) - dayOf(b));
+  const everything = inOrder
+    .map((s) => ({ day: theDaySaid((s as any).on ?? null), text: clean(s.text), standing: s.standing ?? null, proved: s.proved ?? null, reading: s.reading ?? null, ended: (s as any).ended ?? null, ...((s as any).about ? { about: (s as any).about as string } : {}) }))
+    .filter((s, i, all) => s.text && all.findIndex((x) => x.text.toLowerCase() === s.text.toLowerCase()) === i);
 
   return {
     participantId: p.participantId,
@@ -311,6 +356,13 @@ export function factsAbout(p: APersonToWriteUp, thisSession: number): PersonFact
     anEarlierFigureTheyGave: earlier ? clean(earlier.text) : null,
     weekOfWhereTheyAre: stand?.week ?? null,
     weekOfTheEarlierFigure: earlier?.week ?? null,
+    dayOfWhereTheyAre: theDaySaid((stand as any)?.on ?? null),
+    dayOfTheEarlierFigure: theDaySaid((earlier as any)?.on ?? null),
+    dayOfWhatIsInTheWay: theDaySaid((worry as any)?.on ?? null),
+    everythingTheySaid: everything,
+    whatTheySent: (p.sent ?? [])
+      .map((d) => ({ day: theDaySaid(d.on ?? null), called: String(d.called ?? '').trim(), reads: (d.reads ?? []).map((r) => String(r ?? '').trim()).filter(Boolean), ...(d.takenBack ? { takenBack: true } : {}) }))
+      .filter((d) => d.called),
     whatTheySayIsInTheWay: worry ? clean(worry.text) : null,
     whyTheySayTheyAreOnIt: why ? clean(why.text) : null,
     howTheySayTheWorkReallyRuns: howItReallyRuns,

@@ -1,4 +1,3 @@
-import { insteadOfAFiller } from './the-same-sentence-five-times';
 import { theOwedThingAskedPlainly } from './each-owed-thing-asked-plainly';
 /**
  * THE CLOSE BAR.
@@ -245,6 +244,13 @@ export const THE_LEADS_DECISION = 'From everything you have said, what have you 
  * "That goes on this record as you put it." was substituted here, and read five times in one live
  * check-in - twice as the answer to a direct question and once as the answer to "please end the
  * session". See the-same-sentence-five-times for what is wrong with it and what replaces it.
+ *
+ * AND NOW NOTHING FIXED GOES IN ITS PLACE (round 3, whole suite). The plain acknowledgement that
+ * replaced it ("That is down.") lost its question in group 12, so it was a fragment, and the net
+ * after every cut (afterTheCut) put the whole homework question back: a bare third ask was sent as
+ * it was. Where the cut leaves nothing, nothing is returned. The turn is then decided where every
+ * turn with nothing to answer is decided (conversation.service, "A TURN THAT NEITHER ASKS NOR
+ * CLOSES IS NEVER SENT"): the model is asked once more, told why, and they read its own question.
  */
 export function withinTheHomeworkBudget(reply: string, earlierAiTurns: string[], isLead: boolean): { text: string; changed: 'kept' | 'cut' | 'decision' } {
   const text = reply ?? '';
@@ -255,12 +261,12 @@ export function withinTheHomeworkBudget(reply: string, earlierAiTurns: string[],
     HOMEWORK.lastIndex = 0;
     const swapped = decisionAsked ? withoutTheHomework(text).text : text.replace(HOMEWORK, THE_LEADS_DECISION).replace(/[ \t]{2,}/g, ' ').trim();
     HOMEWORK.lastIndex = 0;
-    if (decisionAsked && swapped === text) return { text: insteadOfAFiller((earlierAiTurns ?? []).length, earlierAiTurns ?? []), changed: 'cut' };
+    if (decisionAsked && swapped === text) return { text: '', changed: 'cut' };
     return { text: swapped, changed: decisionAsked ? 'cut' : 'decision' };
   }
   if (earlier < 2) return { text, changed: 'kept' };
   const without = withoutTheHomework(text);
-  if (!without.cut) return { text: insteadOfAFiller((earlierAiTurns ?? []).length, earlierAiTurns ?? []), changed: 'cut' };
+  if (!without.cut) return { text: '', changed: 'cut' };
   return { text: without.text, changed: 'cut' };
 }
 

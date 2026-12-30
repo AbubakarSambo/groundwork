@@ -8,7 +8,8 @@ import { boardApi, KIND_OF_WORK_OPTIONS, type AServedWorkSection, type AServedWo
 import { isASalesKind } from '@/lib/a-sales-kind'
 import { groundsApi } from '@/api/grounds'
 import { Link } from 'react-router-dom'
-import { Section, Panel, RowList, Row, Tag, Button, Modal, FieldLabel, TextField, TextArea, Select, StageTrack, ProofMark, Stack, Note, SubHeading, useTheDesignSystem } from '@/components/gw/ui'
+import { Section, Panel, RowList, Row, Tag, Button, Modal, FieldLabel, TextField, TextArea, Select, StageTrack, ProofMark, Stack, FlexRow, Note, SubHeading, useTheDesignSystem } from '@/components/gw/ui'
+import { CORRECT_IT_HERE } from './pictured/TheBar'
 import { Confirm } from '@/components/gw/a-second-press-before-it-is-gone'
 import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
 
@@ -43,6 +44,7 @@ const KIND_OF_WORK_SENTENCE: Record<KindOfWork, string> = {
   leadership: 'This check-in is about a leadership team and its priorities.',
   'a funded project': 'This check-in is about a funded or client project, its milestones, money and stakeholders.',
   'client delivery': 'This check-in is about work delivered to a client, with its milestones, money and the client.',
+  "an office's open items": "This check-in is about an office's open items, each with an owner and a day it must be dealt with.",
 }
 
 /**
@@ -72,6 +74,7 @@ export const KIND_OF_WORK_OPTION_LABEL: Record<KindOfWork, string> = {
   leadership: 'A leadership team',
   'a funded project': 'A funded or client project',
   'client delivery': 'Client delivery',
+  "an office's open items": "An office's open items",
 }
 
 /**
@@ -98,6 +101,7 @@ const ITEM_KINDS_FOR_HOLDS: Record<string, { value: string; label: string }[]> =
   'deadlines': [{ value: 'deadline', label: 'Deadline' }],
   'the parties': [{ value: 'party', label: 'Party' }],
   'counties and their projects': [{ value: 'county', label: 'County' }, { value: 'project', label: 'Project' }],
+  'open items': [{ value: 'office item', label: 'Item' }],
 }
 
 /**
@@ -224,6 +228,7 @@ const ITEM_NOUN_FOR_KIND: Record<KindOfWork, string> = {
   leadership: 'Priority',
   'a funded project': 'Milestone',
   'client delivery': 'Milestone',
+  "an office's open items": 'Item',
 }
 
 /** The word for whose it is, at the head of the owner column ("Rep" for sales, "Agent" for support desk...). */
@@ -243,6 +248,7 @@ const OWNER_LABEL_FOR_KIND: Record<KindOfWork, string> = {
   leadership: 'Owner',
   'a funded project': 'Owner',
   'client delivery': 'Owner',
+  "an office's open items": 'Owner',
 }
 
 /**
@@ -269,28 +275,10 @@ export function sectionHeading(kindOfWork: KindOfWork | null, section: AServedWo
   return section.section
 }
 
-const dueSentence = (due: string | null) => (due ? `Due on ${whenItWas(due, 'dayAndMonthLong')}.` : null)
+/* A row's due day, said as what is due on it: where the day is for something other than the item ("a photo of the voucher"), that thing is
+   named, never the item (retest 35, D-17-R34-01: the S12 Open items said "the payment. Due on 25 January." of the voucher photo's day). */
+const dueSentence = (row: Pick<AServedWorkRow, 'due' | 'dueWhat'>) => (row.due ? `${row.dueWhat ? `${atTheStartOf(row.dueWhat)} is due` : 'Due'} on ${whenItWas(row.due, 'dayAndMonthLong')}.` : null)
 
-/**
- * PROJECT BOARD REVIEW 1, FIX 9: "NO RELEASES OR TASKS HAVE COME UP YET.", NOT "AND". The
- * engineering kind's `holds` ("releases and tasks") is a plain label joining the two item kinds it
- * covers - right as a heading, but read inside "No {holds} have come up yet.", "and" says neither
- * has come up only together, where the true meaning is that neither has come up at all: "or" is
- * the correct word. A small, named exception rather than a general rule, so every other kind's own
- * "No ... have come up yet." sentence (e.g. "commitments and decisions") is unchanged.
- */
-const NONE_YET_HOLDS_SAYS: Record<string, string> = {
-  'releases and tasks': 'releases or tasks',
-}
-/*
- * LAW FIRM MATTER BOARD, FIX 4: "NONE OF THE THE PARTIES SO FAR IS YOURS." The engine's own
- * `holds` for the parties section is sent as "the parties" (api/src/modules/board/
- * the-kind-of-work.ts), which reads right as a heading ("The parties") but doubles the article
- * once it sits inside "None of the {holds} so far is yours." or "No {holds} have come up yet." A
- * leading "the " is stripped here, at render time, rather than in the engine's own field - no
- * other kind's `holds` starts with "the ", so every other sentence is unchanged.
- */
-const noneYetHoldsSentence = (holds: string) => (NONE_YET_HOLDS_SAYS[holds] ?? holds).replace(/^the\s+/i, '')
 
 /**
  * THE KIND OF WORK, NEAR THE TOP OF THE BOARD (item 4). One plain sentence, said once. The lead, or
@@ -325,7 +313,7 @@ export function KindOfWorkBanner({ groundId, kindOfWork, workStages, canEdit, ki
 
   const save = useMutation({
     mutationFn: () => groundsApi.setKindOfWork(groundId, {
-      kind: kind || null,
+      kind,
       stages: stagesText.trim() ? stagesText.split('\n').map((s) => s.trim()).filter(Boolean) : null,
     }),
     onSuccess: () => {
@@ -335,6 +323,9 @@ export function KindOfWorkBanner({ groundId, kindOfWork, workStages, canEdit, ki
     onError: (e: any) => toast.error(e?.response?.data?.message ?? 'That didn’t save. Try again.'),
   })
 
+  /* No kind, no line and no "Choose the kind of work" (Hafsah, 17 December 2026: never the generic board). A board drawn by its kind gets
+     one read by fit, and a new hire's, an evaluation's and an agreement's boards are drawn for what they are for. */
+  if (!kindOfWork) return null
   const sentence = kindOfWork
     ? (readerIsTheFounder && kindOfWork === "founder's own check-in"
       ? "This is your own check-in as a founder, about your own commitments and decisions."
@@ -358,7 +349,7 @@ export function KindOfWorkBanner({ groundId, kindOfWork, workStages, canEdit, ki
             <div>
               <FieldLabel htmlFor="kind-of-work-select">Kind of work</FieldLabel>
               <Select id="kind-of-work-select" value={kind} onChange={(e) => setKind(e.target.value)}>
-                <option value="">Not known yet</option>
+                {!kind && <option value="" disabled>Choose the kind of work</option>}
                 {(kindsOffered ? KIND_OF_WORK_OPTIONS.filter((k) => kindsOffered.includes(k) || k === kindOfWork) : KIND_OF_WORK_OPTIONS)
                   .map((k) => <option key={k} value={k}>{KIND_OF_WORK_OPTION_LABEL[k]}</option>)}
               </Select>
@@ -373,7 +364,7 @@ export function KindOfWorkBanner({ groundId, kindOfWork, workStages, canEdit, ki
               />
             </div>
             <div className="gwui-gap-8" style={{display: 'flex'}}>
-              <Button onClick={() => save.mutate()} disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save'}</Button>
+              <Button onClick={() => save.mutate()} disabled={save.isPending || !kind}>{save.isPending ? 'Saving…' : 'Save'}</Button>
               <Button kind="quiet" onClick={() => setOpen(false)}>Cancel</Button>
             </div>
           </div>
@@ -465,19 +456,42 @@ function WorkItemForm({ section, participants, editing, onClose, onSaved, onRemo
   const [stage, setStage] = useState(editing?.stage ?? '')
   const [owner, setOwner] = useState(editing?.ownerParticipantId ?? '')
   const [due, setDue] = useState(editing?.due ?? '')
-  const firstField = Object.entries(editing?.fields ?? {})[0]
-  const [fieldLabel, setFieldLabel] = useState(firstField?.[0] ?? '')
-  const [fieldValue, setFieldValue] = useState(firstField?.[1] ?? '')
+  /*
+   * EVERY DETAIL THE RECORD HOLDS, AND ONE EMPTY ROW FOR A NEW ONE (D-02-R13-04, retest 13). The form loaded only the first detail, so
+   * the reefer plugs incident showed its Site alone, and saving it sent that one detail as the whole set: the units, the downtime and
+   * Achieng's plan were lost.
+   */
+  const [details, setDetails] = useState<{ label: string; value: string; was?: string }[]>(() => [
+    ...Object.entries(editing?.fields ?? {}).map(([label, value]) => ({ label, value, was: label })),
+    { label: '', value: '' },
+  ])
+  const setDetail = (i: number, part: 'label' | 'value', v: string) => setDetails((ds) => {
+    const next = ds.map((d, j) => (j === i ? { ...d, [part]: v } : d))
+    return next[next.length - 1].label || next[next.length - 1].value ? [...next, { label: '', value: '' }] : next
+  })
   const [confirmingRemove, setConfirmingRemove] = useState(false)
 
   const submit = () => {
+    if (!editing) {
+      const fields = Object.fromEntries(details.filter((d) => d.label.trim() && d.value.trim()).map((d) => [d.label.trim(), d.value.trim()]))
+      onSaved({ ...(kinds.length ? { kind } : {}), name: name.trim(), stage: stage || null, ownerParticipantId: owner || null, due: due || null, fields })
+      return
+    }
+    /* A change sends only what changed. A detail emptied or renamed is sent empty under its old name, which takes it off. */
+    const fields: Record<string, string> = {}
+    for (const d of details) {
+      const label = d.label.trim()
+      const value = d.value.trim()
+      if (d.was !== undefined && (label !== d.was || !value)) fields[d.was] = ''
+      if (label && value && (label !== d.was || value !== (editing.fields ?? {})[d.was])) fields[label] = value
+    }
     const dto: WorkItemInput = {
-      ...(kinds.length ? { kind } : {}),
-      name: name.trim(),
-      stage: stage || null,
-      ownerParticipantId: owner || null,
-      due: due || null,
-      fields: fieldLabel.trim() && fieldValue.trim() ? { [fieldLabel.trim()]: fieldValue.trim() } : {},
+      ...(kinds.length && kind !== editing.kind ? { kind } : {}),
+      ...(name.trim() !== editing.name ? { name: name.trim() } : {}),
+      ...((stage || null) !== (editing.stage ?? null) ? { stage: stage || null } : {}),
+      ...((owner || null) !== (editing.ownerParticipantId ?? null) ? { ownerParticipantId: owner || null } : {}),
+      ...((due || null) !== (editing.due ?? null) ? { due: due || null } : {}),
+      ...(Object.keys(fields).length ? { fields } : {}),
     }
     onSaved(dto)
   }
@@ -522,13 +536,17 @@ function WorkItemForm({ section, participants, editing, onClose, onSaved, onRemo
               plain question - "A detail's label (optional)" and "Its value" as pieces, not
               sentences. One label now covers the pair (a name for the detail, and what it is). */}
           <FieldLabel htmlFor="work-item-field-label">Anything else to note, such as its value</FieldLabel>
-          <div className="gwui-gap-10" style={{display: 'flex'}}>
-            <div style={{flex: 1}}>
-              <TextField id="work-item-field-label" value={fieldLabel} onChange={(e) => setFieldLabel(e.target.value)} placeholder="e.g. Amount" aria-label="What to call this detail" />
+          <div className="gwui-gap-8" style={{display: 'flex', flexDirection: 'column'}}>
+          {details.map((d, i) => (
+            <div key={i} className="gwui-gap-10" style={{display: 'flex'}}>
+              <div style={{flex: 1}}>
+                <TextField id={i ? `work-item-field-label-${i}` : 'work-item-field-label'} value={d.label} onChange={(e) => setDetail(i, 'label', e.target.value)} placeholder="e.g. Amount" aria-label="What to call this detail" />
+              </div>
+              <div style={{flex: 1}}>
+                <TextField id={i ? `work-item-field-value-${i}` : 'work-item-field-value'} value={d.value} onChange={(e) => setDetail(i, 'value', e.target.value)} placeholder="e.g. KSh 90,000" aria-label="What it is" />
+              </div>
             </div>
-            <div style={{flex: 1}}>
-              <TextField id="work-item-field-value" value={fieldValue} onChange={(e) => setFieldValue(e.target.value)} placeholder="e.g. KSh 90,000" aria-label="What it is" />
-            </div>
+          ))}
           </div>
         </div>
         <div className="gwui-gap-8" style={{display: 'flex', alignItems: 'center', flexWrap: 'wrap'}}>
@@ -569,13 +587,16 @@ const WORK_HEAD_CLASS = 'gwui-work-head gwui-gap-14 gwui-pt-10 gwui-pr-16 gwui-p
     board with nothing behind it ("none") - then its name. Shared by every table row (item 3 a):
     written once, so the generic row and the sales deal grid's own row can never draw it two
     different ways. */
+/* The mark sits beside the name by the row's own spacing, never a space typed before it: " reefer plugs" read with a leading space
+   (D-02-R12-01). */
 function DealMarkAndName({ row }: { row: AServedWorkRow }) {
+  const mark = (row as any).mark
   return (
-    <div className="gwui-ink-text gwui-fs-16" style={{fontWeight: 700}}>
-      {(row as any).mark && (row as any).mark !== 'none' && (
-        <><ProofMark mark={(row as any).mark} />{' '}</>
-      )}
-      {row.name}
+    <div className="gwui-ink-text gwui-fs-16" style={{fontWeight: 600}}>
+      <FlexRow gap={6} align="center">
+        {mark && mark !== 'none' && <ProofMark mark={mark} />}
+        <span>{row.name}</span>
+      </FlexRow>
     </div>
   )
 }
@@ -587,8 +608,8 @@ function SmallSubLine({ text }: { text: string | null }) {
 }
 
 /** A due date, as a sentence, where the row has one - shared by every table row. */
-function DueLine({ due }: { due: string | null }) {
-  return <SmallSubLine text={dueSentence(due)} />
+function DueLine({ row }: { row: AServedWorkRow }) {
+  return <SmallSubLine text={dueSentence(row)} />
 }
 
 /** "Stage now", the row's own single tag, or the plain sentence for a row with none yet - shared
@@ -628,7 +649,7 @@ function WorkRow({ row, leadFirstName, readerIsLead, kindOfWork, hasStageColumn,
              "The units is 6." and "The next step by is Friday." read as sentences (a-detail-as-a-sentence). */
           <div key={sentence} className="gwui-note gwui-mt-2">{sentence}</div>
         ))}
-        <DueLine due={row.due} />
+        <DueLine row={row} />
         <ThatsNotRight line={[`${row.name.replace(/[.\s]+$/, '')}.`, ...theDetails].join(' ')} />
       </div>
       <div className="gwui-fs-15 gwui-ink-text">
@@ -801,7 +822,7 @@ function SalesDealGridRow({ row, groundId, leadFirstName, readerIsLead, canEdit,
             </div>
           </Stack>
         )}
-        <DueLine due={row.due} />
+        <DueLine row={row} />
         {lastContact && <SmallSubLine text={lastContact} />}
         <WhatShowsItBlock row={row} leadFirstName={leadFirstName} readerIsLead={readerIsLead} />
         <DealDetail row={row} groundId={groundId} />
@@ -859,11 +880,14 @@ function TimelineList({ rows, canEdit, leadFirstName, readerIsLead, onEdit }: {
             <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start'}} role="row" aria-label={row.name}>
               <div>
                 <p className="gwui-ink-text gwui-fs-15">
-                  {row.due ? `${row.name} is due on ${whenItWas(row.due, 'weekdayAndDay')}.` : `${row.name}. No date said yet.`}
+                  {/* Each line a whole sentence, its first word capitalised: "the 24 pages. No date said yet." read as a fragment (D-08-R8-02). */}
+                  {/* Finished work says its stage, never that nobody gave it a date (D-08-R9-02); the server says which stages are finished. */}
+                  {row.due ? `${atTheStartOf(row.name)} ${row.dueWhat ? `has ${row.dueWhat} due` : 'is due'} on ${whenItWas(row.due, 'weekdayAndDay')}.` : row.finished && row.stage ? `${atTheStartOf(row.name)} is ${row.stage.toLowerCase()}.` : `Nobody has given a date for ${row.name} yet.`}
                 </p>
                 <WhatShowsItBlock row={row} leadFirstName={leadFirstName} readerIsLead={readerIsLead} />
               </div>
-              {canEdit && <Button kind="quiet" size="small" onClick={() => onEdit(row)}>Change</Button>}
+              {/* A goal is changed where goals are changed, never as a work record (D-08-R3-01). */}
+              {canEdit && row.from !== 'goal' && <Button kind="quiet" size="small" onClick={() => onEdit(row)}>Change</Button>}
             </div>
           </Row>
         ))}
@@ -875,6 +899,10 @@ function TimelineList({ rows, canEdit, leadFirstName, readerIsLead, onEdit }: {
 /** The parties, as a plain list (the prototype's own shape - a name, and what shows it). */
 /** The first letter up, so a value typed as "the other side" reads as a sentence. */
 function atTheStartOf(t: string): string { return t ? t[0].toUpperCase() + t.slice(1) : t }
+/** A party's values as sentences, each ended once. */
+function theValuesSaid(fields: Record<string, unknown> | null | undefined): string {
+  return Object.values(fields ?? {}).map((v) => String(v ?? '').trim().replace(/[.\s]+$/, '')).filter(Boolean).map((v) => `${atTheStartOf(v)}.`).join(' ')
+}
 
 function PartiesList({ rows, canEdit, leadFirstName, readerIsLead, onEdit }: {
   rows: AServedWorkRow[]
@@ -890,10 +918,12 @@ function PartiesList({ rows, canEdit, leadFirstName, readerIsLead, onEdit }: {
           <Row key={row.id} columns="1fr" inset="record">
             <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start'}} role="row" aria-label={row.name}>
               <div>
-                <p className="gwui-ink-text gwui-fs-16" style={{fontWeight: 700}}>{row.name}</p>
-                {/* What the record says about this party, as the prototype does ("Pwani Mills, the other side"): each field's value, in words. */}
-                {Object.values(row.fields ?? {}).filter(Boolean).length > 0 && (
-                  <p className="gwui-mt-2 gwui-fs-15 gwui-ink-sub">{atTheStartOf(Object.values(row.fields ?? {}).filter(Boolean).join('. '))}.</p>
+                <p className="gwui-ink-text gwui-fs-16" style={{fontWeight: 600}}>{row.name}</p>
+                {/* What the record says about this party, as the prototype does ("Pwani Mills, the other side"): each field's value, in words.
+                    A value the reading wrote as a whole sentence already ends in its own full stop, so each value ends once: R9-03's row read
+                    "... where the pit goes.. Florence Akello says ..." (fix plan 15, U7). */}
+                {theValuesSaid(row.fields) && (
+                  <p className="gwui-mt-2 gwui-fs-15 gwui-ink-sub">{theValuesSaid(row.fields)}</p>
                 )}
                 <WhatShowsItBlock row={row} leadFirstName={leadFirstName} readerIsLead={readerIsLead} />
               </div>
@@ -929,7 +959,7 @@ function ThemesList({ rows, canEdit, leadFirstName, readerIsLead, onEdit }: {
             <Row key={row.id} columns="1fr" inset="record">
               <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start'}} role="row" aria-label={row.name}>
                 <div>
-                  <p className="gwui-ink-text gwui-fs-16" style={{fontWeight: 700}}>{`${i + 1}. ${row.name}`}</p>
+                  <p className="gwui-ink-text gwui-fs-16" style={{fontWeight: 600}}>{`${i + 1}. ${row.name}`}</p>
                   {details.length > 0 && (
                     <div className="gwui-mt-4">
                       <div className="gwui-fs-13 gwui-ink-muted">From how many said it, and who</div>
@@ -1007,17 +1037,9 @@ function WorkRecordSectionBlock({ groundId, kindOfWork, section, participants, l
    * once the engine has actually put the rows into groups.
    */
   const dealGroups = section.state === 'filled' || section.state === 'none-yet' ? section.groups : undefined
-  /*
-   * PROJECT BOARD REVIEW 1, FIX 9: THE ENGINE'S OWN "ONLY YOURS" NOTE. A participant's own board
-   * already has each section filtered server-side to just their rows (`a-participants-board-is-
-   * their-own.ts`), which sends `onlyYours: 'Only yours.'` on that section - drawn nowhere here
-   * before, so a participant read the whole kind-of-work record with no sign it had already been
-   * narrowed to theirs.
-   */
-  const onlyYours = section.state !== 'not-known' ? section.onlyYours ?? undefined : undefined
   const note = (isDealGrid && kindOfWork && dealGroups?.length ? DEAL_GRID_NOTE[kindOfWork] : undefined)
     ?? (section.section === 'Themes' && kindOfWork ? THEMES_NOTE[kindOfWork] : undefined)
-  /* "Only yours." is not drawn as a note (the standards forbid privacy notes on screens; Halden rerun, N13). It still says the section is narrowed, for the sentence below. */
+  /* "Only yours." is not drawn as a note (the standards forbid privacy notes on screens; Halden rerun, N13). */
 
   /* ON A REBUILT PAGE, A PART GROUNDWORK DOES NOT KEEP IS NOT DRAWN (journey 3, 23 November 2026): a heading over a sentence saying
      there is nothing is an empty section (design guide, rule 10). Elsewhere it reads as it did. */
@@ -1034,26 +1056,17 @@ function WorkRecordSectionBlock({ groundId, kindOfWork, section, participants, l
 
   if (section.state === 'none-yet') {
     /*
-     * BOARD REVIEW, OPS BOARD, ITEM 5: A PARTICIPANT WHOSE OWN ROWS ARE EMPTY STILL READS "NO
-     * {RECORD}S HAVE COME UP YET.", EVEN WHEN THE LEAD HAS ALREADY ADDED ONE FOR SOMEBODY ELSE. The
-     * sentence is true of the whole check-in, not of what this reader was actually sent - this
-     * section is already narrowed to "only yours" (`onlyYours` above), so an empty `section.rows`
-     * here means none of those rows is this reader's own, not that nothing has been said at all.
+     * A PART OF THE KIND'S BOARD WITH NOTHING IN IT FOR THIS CHECK-IN IS NOT DRAWN (20-day run, retest 7: "No money in and out, by month
+     * have come up yet." on a pitch deck, a photo shoot and a resort job; "No incidents have come up yet." on a fridge round). A heading
+     * over a sentence saying there is nothing is an empty section (design guide, rule 10). Whoever may add one still has the heading and
+     * "Add one", and nothing else, so the first one can be put in by hand.
      */
-    const holdsWord = noneYetHoldsSentence(section.holds)
-    const sentence = onlyYours
-      ? `None of the ${holdsWord} so far is yours.${canAdd ? ' You can add one below.' : ''}`
-      : `No ${holdsWord} have come up yet.${canAdd ? ' You can add one below.' : ''}`
+    if (!canAdd) return null
     return (
       <Section heading={heading} note={note}>
-        <p className="gwui-ink-sub gwui-fs-15" style={{lineHeight: '23px'}}>
-          {sentence}
-        </p>
-        {canAdd && (
-          <div className="gwui-mt-10">
-            <Button kind="secondary" size="small" onClick={() => setAdding(true)}>Add one</Button>
-          </div>
-        )}
+        <div>
+          <Button kind="secondary" size="small" onClick={() => setAdding(true)}>Add one</Button>
+        </div>
         {adding && (
           <WorkItemForm
             section={section}
@@ -1242,7 +1255,7 @@ function WorkRecordSectionBlock({ groundId, kindOfWork, section, participants, l
       */}
       {isFounder && canEdit && (
         <div>
-          <Note tone="muted">Something here wrong? Anyone can correct what's about their own work in their check-in; the change and the original both show here.</Note>
+          <Note tone="muted">{CORRECT_IT_HERE}</Note>
         </div>
       )}
 
@@ -1317,7 +1330,7 @@ export function YourOwnRecordsSections({ groundId, kindOfWork, sections, myParti
         so an empty `mine` here is read plainly rather than by vanishing the whole heading.
       */}
       {mine.length === 0 ? (
-        <Note tone="muted">{`You have no ${itemNoun}s on record yet.`}</Note>
+        <Note tone="muted">{`You have no ${itemNoun}s yet.`}</Note>
       ) : (
         <Stack gap={12}>
           {isSalesDeals && <DealGridKey rows={mine} />}
@@ -1326,12 +1339,9 @@ export function YourOwnRecordsSections({ groundId, kindOfWork, sections, myParti
               {mine.map((row) => (
                 <Row key={row.id} columns="1fr" inset="record">
                   <div>
-                    <div className="gwui-fs-16 gwui-ink-dark" style={{ fontWeight: 700 }}>
-                      {row.mark && row.mark !== 'none' && <><ProofMark mark={row.mark} />{' '}</>}
-                      {row.name}
-                    </div>
+                    <DealMarkAndName row={row} />
                     {(row.stageSays ?? row.stage) && <div className="gwui-mt-2"><Tag tone="plain">{row.stageSays ?? row.stage}</Tag></div>}
-                    {dueSentence(row.due) && <div className="gwui-note gwui-mt-2">{dueSentence(row.due)}</div>}
+                    <DueLine row={row} />
                     <div className="gwui-mt-4">
                       <Stack gap={4}>
                         <WhatShowsIt row={row} leadFirstName={leadFirstName} readerIsLead={false} />
@@ -1418,7 +1428,7 @@ export function WorkRecordsSections({ groundId, kindOfWork, sections, participan
 function TheShapeOfTheWork({ stages, counts, itemNoun }: { stages: string[]; counts: Record<string, number>; itemNoun: string }) {
   return (
     <div className="pb-add-record">
-      <p className="gwui-mb-8 gwui-fs-16 gwui-ink-text" style={{fontWeight: 700}}>The shape of the work</p>
+      <p className="gwui-mb-8 gwui-fs-16 gwui-ink-text" style={{fontWeight: 600}}>The shape of the work</p>
       <StageTrack stages={stages} counts={counts} itemNoun={itemNoun} />
     </div>
   )

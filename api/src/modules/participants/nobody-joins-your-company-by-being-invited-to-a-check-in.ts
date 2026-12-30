@@ -27,8 +27,8 @@
  * account somewhere else keeps every bit of access they had there. Being made to wait at your door
  * must not lock them out of their own house.
  *
- * AND THAT SENTENCE WAS NOT TRUE OF THE CODE UNDER IT. `awaitingOrgApproval` is one flag on the
- * account, not one per organisation, and the check-in door reads it without asking which
+ * AND THAT SENTENCE WAS NOT TRUE OF THE CODE UNDER IT. The old waiting flag was one flag on the
+ * account, not one per organisation (it is gone now: waiting is a held place plus a request, per organisation), and the check-in door reads it without asking which
  * organisation the check-in belongs to. So somebody in good standing at their own company who
  * opened another company's link was marked waiting - and refused on their own company's check-ins
  * until a stranger's admin got round to them. Locked out of their own house, exactly.
@@ -124,27 +124,10 @@ export function needsApproval(who: WhoIsArriving): boolean {
   return whyTheyDoNotNeedApproval(who) === null;
 }
 
-/** What the person themselves is told, on the screen where they expected a check-in. */
-export const WAITING_TO_BE_LET_IN =
-  'Your sign-in is ready, and one thing has to happen before you can start: an admin at the ' +
-  'organisation that invited you has to approve you joining it. They have been asked. Nothing ' +
-  'you do here is lost in the meantime, and you will be able to check in as soon as they answer.';
-
-/** And the sentence the gate throws, which is the same fact in one line. */
-export const CANNOT_CHECK_IN_YET =
-  'This check-in cannot start until an admin at the organisation that invited you approves you joining it.';
-
 /**
- * AND THE REPORT WAITS AT THE SAME DOOR (request 49, 29 September 2026).
- *
- * The check-in refused somebody still waiting to be let in, and the report did not: Faraji, held
- * for a seat, opened `GET /grounds/:id/report` and was served the released team report with every
- * name in it. The decision: somebody held for a seat reads no report of a check-in - not the team
- * report, not any session's, not the rounds, not the board, not a name - until an admin lets them
- * into the organisation. Not "until they have answered": they cannot answer while held.
+ * A CHECK-IN STILL WAITING FOR AN ADMIN'S APPROVAL INVITES NOBODY (third review, item 2). Its invitations are held until the approval sends
+ * them, so a link copied or forwarded before then lets nobody in. Said to the lead who tries to copy one, and to whoever opens one.
  */
-export const CANNOT_READ_THE_REPORT_YET =
-  "You can read this check-in's report once an admin at the organisation that invited you approves you joining it.";
+export const THIS_CHECK_IN_IS_NOT_APPROVED_YET =
+  'This check-in is still waiting for an admin to approve it, so nobody can join it yet. The invitations go out as soon as an admin approves it.';
 
-export const CANNOT_OPEN_THE_BOARD_YET =
-  "You can open this check-in's board once an admin at the organisation that invited you approves you joining it.";

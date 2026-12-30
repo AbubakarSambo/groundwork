@@ -166,6 +166,7 @@ describe('the check-in is not a trap', () => {
    * answer it had been invisible since the pill was moved.
    */
   const CHAT = strip(readFileSync(join(__dirname, '../../pages/chat/ChatPage.tsx'), 'utf8'))
+  const PARTY = strip(readFileSync(join(__dirname, '../../pages/grounds/GroundParticipantPage.tsx'), 'utf8'))
 
   it('the exit is on the left, where nothing floats over it', () => {
     /**
@@ -179,19 +180,23 @@ describe('the check-in is not a trap', () => {
      * really does pass a real title and a real leave handler, and ConversationCard really does
      * draw the back button before the header.
      */
-    /* Changed 3 November 2026: the way back moved into the header, on the left of the same line as End session (TheCheckInHeader.tsx). */
-    expect(CHAT).toMatch(/backTitle="Leave this check-in\. Everything you have said is already saved\."/)
-    expect(CHAT).toMatch(/onBack=\{!bareFrame \? leave : undefined\}/)
-    const HEADER = strip(readFileSync(join(__dirname, 'checkin/TheCheckInHeader.tsx'), 'utf8'))
-    expect(HEADER.indexOf('ci-h-arrow')).toBeLessThan(HEADER.indexOf('End check-in'))
+    /* Changed again with the Batch S screens (20 November 2026; check-in-start.jpg): the conversation is drawn inside the check-in's
+       own tab, under its header and tabs, which are the way out. Where the card is drawn alone (a participant's session that is due),
+       the link above it is the way back, on the left, before the card's header, named for the check-in. */
+    expect(CHAT).toMatch(/back=\{onBack \? <button type="button" onClick=\{onBack\} className="ds-btn ds-btn-link">← \{backTitle \|\| checkInName\}<\/button> : undefined\}/)
+    expect(CHAT.indexOf('back={onBack')).toBeLessThan(CHAT.indexOf('header={('))
+    expect(PARTY).toMatch(/onBack=\{cardAlone \? \(\) => navigate\(boardPath\) : undefined\}\s*backTitle=\{ground\.label\}/)
   })
 
   it('and it returns you to the check-in, not to the list of every ground', () => {
     // Leaving a session should not cost you your place.
-    expect(CHAT).toMatch(/navigate\(groundId \? `\/grounds\/\$\{groundId\}\$\{isInitiator \? '' : '\/p'\}` : '\/grounds'\)/)
+    expect(PARTY).toContain('const boardPath = `/grounds/${id}/board`')
   })
 
+  /* UPDATED (Batch S): the sentence "Everything you have said is already saved" is gone with the old back button. What it promised
+     is what Pause does: once anything is answered, stopping brings up the end card with what was written down, like any finish. */
   it('and says leaving does not lose anything', () => {
-    expect(CHAT).toMatch(/Everything you have said is already saved/)
+    expect(CHAT).toMatch(/endLabel=\{anAnswerHasLanded \? 'Pause' : 'Skip this one'\}/)
+    expect(CHAT).toMatch(/if \(anAnswerHasLanded\) \{ setPausedEarly\(true\); setDone\(true\) \}/)
   })
 })

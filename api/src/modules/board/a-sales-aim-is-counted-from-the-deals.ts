@@ -1,9 +1,11 @@
 import { aNumberPeopleCanRead, theThingItsNumberCounts } from './an-aim-is-a-sentence-about-somebody';
+import { theFilingsOnItems, itIsAPayment, itIsASignedOrder, A_PAYMENT, A_SIGNED_ORDER, type AFilingOnAnItem } from './the-proof-on-each-item';
 import { isADispatchNotADeal } from './each-deal-in-its-group';
 import { proofNamesTheDeal } from './one-deal-per-customer';
-import { RECORDS_FOR_EACH_KIND, stagesFor, plainFields } from './the-kind-of-work';
+import { RECORDS_FOR_EACH_KIND, stagesFor, plainFields, isLost } from './the-kind-of-work';
 import { theMarkOf, whoAddedEachBackingDocument, WHAT_A_MARK_READS } from '../reports/how-a-line-is-known';
 import { cleanText } from '../reports/what-the-record-actually-holds';
+import { THE_PROJECT_OF_A_DEAL } from './raising-invoices-on-time';
 import { theStagesKept, type AStageOnRecord } from './a-deals-stages-are-kept';
 import { theDealWasDropped, type ADroppedDeal } from './a-deal-that-was-dropped';
 import { thePeopleAtEachCustomer } from './a-deal-that-has-stalled';
@@ -12,6 +14,7 @@ import { aLineIsAbout } from './a-deals-value-and-buying-date';
 import { theDayTheyMeant } from '../grounds/when-a-handoff-is-due';
 import { aDaySaidInFull } from './a-day-said-in-full';
 import { theLeadSetTheRuleForASale } from './a-sale-counts-only-with-proof';
+import { A_NUMBER } from '../../common/a-number-as-written';
 
 /**
  * A SALES AIM IS COUNTED FROM THE DEALS ON RECORD (Drop Access, 16 October 2026; Hafsah's answers of 17 October).
@@ -50,14 +53,14 @@ export interface WhatTheAimCounts {
   thing: string;
 }
 
-const A_LEAD = /\bnew leads?\b|\b(?:open|opened|add|added|find|found|get|got|bring in)\s+(?:\d[\d,]*\s+)?(?:new\s+)?leads?\b|\bleads?\s+(?:opened|added|found)\b/i;
+const A_LEAD = new RegExp(String.raw`\bnew leads?\b|\b(?:open|opened|add|added|find|found|get|got|bring in)\s+(?:${A_NUMBER}\s+)?(?:new\s+)?leads?\b|\bleads?\s+(?:opened|added|found)\b`, 'i');
 const A_WEEK = /\b(?:this|each|every|a|per)\s+week\b|\bweekly\b/i;
 const MONEY = /\b(?:kes|ksh|ngn|usd|naira|shillings?|dollars?|revenue|turnover|sales value|value|worth)\b|[₦$£€]/i;
-const SALES_OR_DEALS = /\b(\d[\d,]*\s+)?(?:sales|deals|orders)\b/i;
+const SALES_OR_DEALS = new RegExp(String.raw`\b(${A_NUMBER}\s+)?(?:sales|deals|orders)\b`, 'i');
 const UNITS = /\bunits?\b/i;
 const A_SALE = /\b(?:sales?|sold|sell|selling|revenue|turnover|won|closed|deals?|orders?)\b/i;
 /* "sell 120 water dispensers", "sold 40 freezers": what comes after the number. */
-const SELL_A_THING = /\b(?:sell|sold|selling)\s+(?:\d[\d,]*)\s+([a-z][a-z ]{1,40}?)(?=\s+(?:by|in|this|before|for|each|every|per|a)\b|[.,;!?]|$)/i;
+const SELL_A_THING = new RegExp(String.raw`\b(?:sell|sold|selling)\s+(?:${A_NUMBER})\s+([a-z][a-z ]{1,40}?)(?=\s+(?:by|in|this|before|for|each|every|per|a)\b|[.,;!?]|$)`, 'i');
 
 /** What a sales aim counts, read from its own words, or null where they say none of the things the deals hold. */
 export function whatASalesAimCounts(name: string | null | undefined): WhatTheAimCounts | null {
@@ -113,6 +116,8 @@ export interface ADealOnRecord {
   peopleThere?: string[];
   /** A SIGNED ORDER backs it (theSignedOrders), and no payment record yet. Only where the payment record is read. */
   signed?: boolean;
+  /** Its signed contract is on record as a project, whose milestones are invoiced and paid in finance's check-in (a-contract-in-the-set-up). */
+  paidOnItsProject?: boolean;
   /** A payment or a signed order on file for this deal itself: it is sold, whatever stage was written. Only where the payment record is read. */
   paymentOnFile?: boolean;
   /**
@@ -133,6 +138,13 @@ export interface ADealOnRecord {
    */
   soldFields?: Record<string, string> | null;
 }
+
+/**
+ * WHETHER THE PAYMENT FOR A SALE IS STILL ITS OWNER'S TO SHOW: the one rule, for every reader that asks for it or says it is missing. Not where
+ * a payment record is on file, and not where the signed contract became a project: the contract proves the sale, and its payments are
+ * followed by its invoices. Jabali was asked for "the receipt or the M-Pesa message" the minute his contract was filed (the Busara run, B2.6).
+ */
+export const itsPaymentIsTheirsToShow = (d: { paid?: boolean; paidOnItsProject?: boolean }): boolean => !d.paid && !d.paidOnItsProject;
 
 /** The details that say what a deal sold: as its payment shows them, where one does, otherwise as they were said. */
 export const whatWasSold = (d: { fields?: Record<string, string> | null; soldFields?: Record<string, string> | null }): Record<string, string> => d.soldFields ?? d.fields ?? {};
@@ -529,13 +541,9 @@ export async function theDealsOnRecord(prisma: any, groundId: string, opts: { pa
    * bought. Nothing written shows it yet, only what Kevin Omondi said." The evidence row filed on the deal is read here: a payment filed on
    * it is its payment record, a signed order its signed order, and either backs it. Only where the payment record is read.
    */
-  const filed: { workItemId: string; readAs: string; createdAt: Date }[] = opts.paymentRecord
-    ? (((await Promise.resolve(prisma.itemEvidence?.findMany?.({
-      where: { groundId, workItemId: { in: items.map((i) => i.id) }, countsAsProof: true },
-      select: { workItemId: true, readAs: true, createdAt: true },
-    })).catch(() => [])) ?? []) as any[]).map((e) => ({ workItemId: String(e.workItemId), readAs: String(e.readAs ?? ''), createdAt: new Date(e.createdAt) }))
-    : [];
-  const filedOn = (id: string, readAs: string) => filed.filter((e) => e.workItemId === id && e.readAs === readAs).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  /* What is filed on each deal as its payment or its signed order, from the one owner of proof (the-proof-on-each-item.ts). */
+  const filed: AFilingOnAnItem[] = opts.paymentRecord ? await theFilingsOnItems(prisma, groundId, { as: [A_PAYMENT, A_SIGNED_ORDER], itemIds: items.map((i) => i.id) }) : [];
+  const filedOn = (id: string, as: (f: AFilingOnAnItem) => boolean) => filed.filter((e) => e.workItemId === id && as(e)).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
   const out: ADealOnRecord[] = [];
   /* With Release 1's rules (the payment record read), the people at each customer and whether each deal was dropped, as the board reads them. */
   const peopleAt = opts.paymentRecord
@@ -549,9 +557,10 @@ export async function theDealsOnRecord(prisma: any, groundId: string, opts: { pa
     const owner: string | null = line?.participantId ?? i.ownerParticipantId ?? null;
     /* The line's proof counts for this deal only where its document is about this deal (theMarkForTheDeal). */
     const sourceMark = line ? theMarkForTheDeal(theMarkOf({ ...line, text: cleanText(line.text ?? '') }, whoAdded), theDocumentBehind(line.anchoredDocumentId, docOf).documentWords, { name: i.name, fields: plainFields(i.fields) }) : null;
-    const paymentFiled = filedOn(i.id, 'A payment');
-    const orderFiled = filedOn(i.id, 'A signed order');
-    const proven = sourceMark === 'proven' || proofNamesTheDeal(i.name, marked, owner) || paymentFiled.length > 0 || orderFiled.length > 0;
+    const paymentFiled = filedOn(i.id, itIsAPayment);
+    const orderFiled = filedOn(i.id, itIsASignedOrder);
+    const onItsProject = !!(i.fields as any)?.[THE_PROJECT_OF_A_DEAL];
+    const proven = onItsProject || sourceMark === 'proven' || proofNamesTheDeal(i.name, marked, owner) || paymentFiled.length > 0 || orderFiled.length > 0;
     const said = plainFields(i.fields);
     const payments = paymentsBy(owner);
     const paidOnALine = opts.paymentRecord ? payments.filter((t) => aPaymentRecordFor({ name: i.name, fields: said }, [t])).map((t) => t.at) : [];
@@ -571,7 +580,8 @@ export async function theDealsOnRecord(prisma: any, groundId: string, opts: { pa
       firstOnRecordAt: new Date(i.createdAt),
       proven,
       paid: opts.paymentRecord ? paidOnALine.length > 0 || paymentFiled.length > 0 : proven,
-      paymentOnFile: !!opts.paymentRecord && (paidOnALine.length > 0 || paymentFiled.length > 0 || orderFiled.length > 0),
+      paymentOnFile: !!opts.paymentRecord && (onItsProject || paidOnALine.length > 0 || paymentFiled.length > 0 || orderFiled.length > 0),
+      ...(onItsProject ? { paidOnItsProject: true } : {}),
       /* Only the payment records on the lines can say a deposit; a payment filed on the deal is read as paid, as before. */
       deposit: opts.paymentRecord && paidOnALine.length && !paymentFiled.length ? theDepositFor({ name: i.name, fields: soldFields ?? fields }, payments) : null,
       ...(soldFields ? { soldFields } : {}),
@@ -579,9 +589,10 @@ export async function theDealsOnRecord(prisma: any, groundId: string, opts: { pa
         ? [...paidOnALine, ...paymentFiled.map((e) => e.createdAt)].sort((a, b) => a.getTime() - b.getTime())[0] ?? null
         : null,
       stagesKept: theStagesKept(i.fields),
+      dropped: opts.paymentRecord || isLost(i.stage) ? theDealWasDropped({ name: i.name, stage: i.stage ?? null, ownerParticipantId: owner, fields }, lines, { stagesKept: theStagesKept(i.fields), lastStage: stagesHere[stagesHere.length - 1] ?? null, peopleThere: peopleAt.get(i.id) ?? [], saidInTheCheckIn: (i.fields as any)?._dropped ?? null, otherDeals: items.map((x) => String(x.name ?? '')) }) : null,
       stageSaidOn: line?.createdAt ? new Date(line.createdAt) : null,
       ...(opts.paymentRecord ? {
-        signed: aPaymentRecordFor({ name: i.name, fields }, signedOrders) || orderFiled.length > 0,
+        signed: onItsProject || aPaymentRecordFor({ name: i.name, fields }, signedOrders) || orderFiled.length > 0,
         ...(wonNeedsProof ? { wonNeedsProof: true } : {}),
         /* Only where no document shows the payment: an M-Pesa message sent is said as before. */
         mpesaCode: aPaymentRecordFor({ name: i.name, fields }, documentPayments) || paymentFiled.length > 0 ? null : theMPesaCodeFor({ name: i.name, fields }, asProof
@@ -590,7 +601,6 @@ export async function theDealsOnRecord(prisma: any, groundId: string, opts: { pa
         alreadyOpen: wasAlreadyOpen({ name: i.name, fields, createdAt: new Date(i.createdAt) }, lines.map((l) => ({ ...l, text: cleanText(l.text ?? '') })), leadRows),
         paysWhen: whenTheyPay(fields, lines.filter((l) => !owner || l.participantId === owner).map((l) => ({ text: cleanText(l.text ?? ''), createdAt: new Date(l.createdAt) }))),
         peopleThere: peopleAt.get(i.id) ?? [],
-        dropped: theDealWasDropped({ name: i.name, stage: i.stage ?? null, ownerParticipantId: owner, fields }, lines, { lastStage: stagesHere[stagesHere.length - 1] ?? null, peopleThere: peopleAt.get(i.id) ?? [], saidInTheCheckIn: (i.fields as any)?._dropped ?? null, otherDeals: items.map((x) => String(x.name ?? '')) }),
       } : {}),
     });
   }

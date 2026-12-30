@@ -12,7 +12,7 @@ import { IsString, IsNotEmpty, MaxLength, MinLength, IsOptional, IsEmail, Valida
 import { CompanyStage } from '@prisma/client';
 import { Type } from 'class-transformer';
 import { TeamSizeSaidDto } from '../auth/dto/create-organisation.dto';
-import { CurrentUser, CurrentUserData, Roles, Role, PaginationDto } from '../../common';
+import { AsksForAProperSignIn, CurrentUser, CurrentUserData, Roles, Role, PaginationDto } from '../../common';
 
 class RenameOrganizationDto {
   @IsString()
@@ -104,8 +104,8 @@ export class UsersController {
    */
   @Get('me/waiting')
   @ApiOperation({ summary: 'My own request to be let into an organisation, if I am waiting' })
-  async myWaiting(@CurrentUser('id') userId: string) {
-    return this.door.myOwnRequest(userId);
+  async myWaiting(@CurrentUser('id') userId: string, @CurrentUser('organizationId') organizationId: string) {
+    return this.door.myOwnRequest(userId, organizationId);
   }
 
   @Post('me/waiting/remind')
@@ -139,6 +139,8 @@ export class UsersController {
   }
 
   @Patch('organization')
+  /* It can change where the bills go. */
+  @AsksForAProperSignIn()
   @Roles(Role.ADMIN)
   @ApiOperation({ summary: 'Rename the organization (admin only)' })
   async renameOrganization(
@@ -279,11 +281,17 @@ export class UsersController {
     return this.usersService.colleaguesOf(user.organizationId, user.id);
   }
 
+  @Get('me/leave')
+  @ApiOperation({ summary: 'What leaving the organisation you are in would do, and whether you may leave it yet' })
+  async whatLeavingMeans(@CurrentUser() user: CurrentUserData) {
+    return this.usersService.whatLeavingMeans(user.id, user.organizationId);
+  }
+
   @Post('me/leave')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Deactivate own membership (self-serve leave org)' })
-  async leaveOrg(@CurrentUser('id') userId: string) {
-    return this.usersService.leaveOrg(userId);
+  @ApiOperation({ summary: 'Leave the organisation you are in; your sign-in and other organisations stay' })
+  async leaveOrg(@CurrentUser() user: CurrentUserData) {
+    return this.usersService.leaveOrg(user.id, user.organizationId);
   }
 
   /**
@@ -440,11 +448,19 @@ export class UsersController {
   @ApiOperation({ summary: 'Invite many people at once, or preview what would happen' })
   async inviteMany(
     @CurrentUser() user: CurrentUserData,
-    @Body() body: { pasted?: string; preview?: boolean; role?: string; team?: string },
+    @Body() body: { pasted?: string; preview?: boolean; role?: string; team?: string; checkIns?: string[] },
   ) {
     const role = await this.usersService.theRoleTheyMayGive(user.organizationId, user.id, body?.role);
     const org = await this.usersService.organisationName(user.organizationId);
-    return this.usersService.inviteMany(user.organizationId, org, body?.pasted ?? '', body?.preview === true, role, body?.team ?? null, user.role === 'ADMIN');
+    return this.usersService.inviteMany(user.organizationId, org, body?.pasted ?? '', body?.preview === true, role, body?.team ?? null, user.role === 'ADMIN', {
+      who: (emails) => this.grounds.theyHaveAHeldInvitation(user.organizationId, emails),
+      send: (emails) => this.grounds.sendTheHeldInvitationsOf(user.organizationId, emails, user.id),
+    }, {
+      userId: user.id,
+      /* The check-ins they join, chosen on the page: added by the one writer for somebody on a check-in, which checks who may add them. */
+      checkIns: Array.isArray(body?.checkIns) ? body.checkIns.filter((x) => typeof x === 'string').slice(0, 20) : [],
+      addTo: (groundId, p) => this.grounds.addParticipant(groundId, user.organizationId, user.id, { email: p.email, ...(p.name ? { displayName: p.name } : {}), ...(p.phone ? { phone: p.phone } : {}) } as any),
+    });
   }
 
   @Get(':id')
@@ -461,7 +477,7 @@ export class UsersController {
   async create(@CurrentUser() user: CurrentUserData, @Body() dto: CreateUserDto) {
     /* The same rule as every invite route: a guest only while guests may join (Hafsah, 21 November 2026). */
     const role = await this.usersService.theRoleTheyMayGive(user.organizationId, user.id, dto.role);
-    return this.usersService.create(user.organizationId, { ...dto, role: role as any });
+    return this.usersService.create(user.organizationId, { ...dto, role: role as any }, user.id);
   }
 
   @Patch(':id')
@@ -486,8 +502,8 @@ export class UsersController {
   @Post(':id/resend-invite')
   @Roles(Role.ADMIN)
   @ApiOperation({ summary: 'Resend a pending invite' })
-  async resendInvite(@Param('id') id: string, @CurrentUser('organizationId') organizationId: string) {
-    return this.usersService.resendInvite(id, organizationId);
+  async resendInvite(@Param('id') id: string, @CurrentUser() user: CurrentUserData) {
+    return this.usersService.resendInvite(id, user.organizationId, user.id);
   }
 
   @Delete(':id')

@@ -1,3 +1,4 @@
+import type React from 'react'
 import { FieldLabel, TextField } from '@/components/gw/ui'
 
 /**
@@ -11,6 +12,15 @@ import { FieldLabel, TextField } from '@/components/gw/ui'
  * what useWhatsAppIsOn answers, or false where nobody is signed in yet, which is what that hook answers then.
  */
 export const PHONE_NUMBER_PLACEHOLDER = '+254 712 345 678'
+
+/**
+ * THE ONE BOX A PHONE NUMBER IS TYPED INTO (Halden quarter test, R97). Settings, People, the check-in's people and the WhatsApp
+ * pages each drew a plain text box of their own, so a phone opened the letter keyboard for a number. Every phone number box is
+ * this one now: a phone field, with the number keyboard, at most 40 characters. The caller gives its label and value.
+ */
+export function PhoneBox(p: React.InputHTMLAttributes<HTMLInputElement>) {
+  return <TextField type="tel" inputMode="tel" autoComplete="off" placeholder={PHONE_NUMBER_PLACEHOLDER} maxLength={40} {...p} />
+}
 
 export function PhoneNumberField({ id, value, onChange, whose, whatsappOn }: {
   id: string
@@ -29,7 +39,7 @@ export function PhoneNumberField({ id, value, onChange, whose, whatsappOn }: {
     <div>
       <FieldLabel htmlFor={id}>
         Phone number
-        <TextField id={id} type="tel" autoComplete={whose === 'yours' ? 'tel' : 'off'} value={value} onChange={(e) => onChange(e.target.value)} placeholder={PHONE_NUMBER_PLACEHOLDER} maxLength={40} />
+        <PhoneBox id={id} autoComplete={whose === 'yours' ? 'tel' : 'off'} value={value} onChange={(e) => onChange(e.target.value)} />
       </FieldLabel>
       <p className="gwui-field-help">{help}</p>
     </div>

@@ -21,6 +21,7 @@
  * alone is merely stiff, and one it mangles is wrong.
  */
 
+import { theSentencesAndTheSpacesOf } from '../../common/sentences';
 import { theShortNameOf } from './a-title-is-not-a-first-name';
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -64,7 +65,7 @@ export function youComeFirst(text: string): string {
  */
 export function theReaderIsNotThey(text: string): string {
   const READER_IS_IN_IT = /\byou\b/i;
-  const sentences = text.split(/(?<=[.!?])(\s+)/);
+  const sentences = theSentencesAndTheSpacesOf(text);
   const out: string[] = [];
   let previousIncludedTheReader = false;
 
@@ -175,7 +176,7 @@ const TO_ASK = '(?:Ask|Check with|Confirm with|Speak with|Speak to|Talk with|Tal
 export function noInstructionToAskYourself(text: string, agree: (s: string) => string = (s) => s): string {
   if (!text || !/\byou\b/i.test(text)) return text;
   let out = text.replace(new RegExp(`\\b(${TO_ASK}) you and `, 'g'), (_m, verb: string) => `${verb} `);
-  const pieces = out.split(/(?<=[.!?])(\s+)/);
+  const pieces = theSentencesAndTheSpacesOf(out);
   out = pieces.map((piece) => {
     if (!new RegExp(`^\\s*${TO_ASK} you\\b`).test(piece)) return piece;
     const lead = piece.match(/^\s*/)?.[0] ?? '';

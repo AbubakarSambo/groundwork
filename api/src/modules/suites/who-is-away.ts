@@ -156,18 +156,18 @@ export type WhoReadsIt = 'the lead' | 'a colleague' | 'the person';
 /**
  * THE SENTENCE EACH READER GETS ABOUT SOMEBODY WHO IS AWAY. Dates only, never the reason or the
  * kind of leave, and always the name rather than a pronoun.
- *   the lead         "Yemi is on leave until Friday 2 October, so this round does not wait for Yemi."
+ *   the lead         "Yemi is on leave until Friday 2 October, so this check-in does not wait for Yemi."
  *   a colleague      "Yemi is away until Friday 2 October."
- *   the person       "You are on leave until Friday 2 October, so this round does not wait for you."
+ *   the person       "You are on leave until Friday 2 October, so this check-in does not wait for you."
  * A colleague reads it only where the board already names the person to them; the caller decides
  * that and passes no name otherwise, and then nothing is said.
  */
 export function theAwayLine(who: WhoReadsIt, name: string | null, until: LeaveDay): string | null {
   const date = saidAsADay(until);
-  if (who === 'the person') return `You are on leave until ${date}, so this round does not wait for you.`;
+  if (who === 'the person') return `You are on leave until ${date}, so this check-in does not wait for you.`;
   const n = (name ?? '').trim();
   if (!n) return null;
-  if (who === 'the lead') return `${n} is on leave until ${date}, so this round does not wait for ${n}.`;
+  if (who === 'the lead') return `${n} is on leave until ${date}, so this check-in does not wait for ${n}.`;
   return `${n} is away until ${date}.`;
 }
 
@@ -201,15 +201,19 @@ export function awayUntilAsServed(awayUntil: Record<string, string>, reader: { f
  * report served every date to every reader, a guest included). Who is away is kept to what this reader may be told; the count
  * itself already leaves them out without saying why.
  */
-export async function theRoundAsServed<P extends { awayUntil?: Record<string, string>; missingParticipantIds: string[] }>(
+export async function theRoundAsServed<P extends { awayUntil?: Record<string, string>; missingParticipantIds: string[]; declinedParticipantIds?: string[] }>(
   prisma: PrismaService,
   progress: P | null,
-  reader: { userId: string | null | undefined; organizationId: string | null | undefined; myParticipantId: string | null },
+  /** `shown`: the people this reader is served, where a check-in keeps its people from each other; nobody else is named in the round. */
+  reader: { userId: string | null | undefined; organizationId: string | null | undefined; myParticipantId: string | null; shown?: ReadonlySet<string> | null },
 ): Promise<(P & { awayUntil: Record<string, string>; requestingUserIsMissing: boolean }) | null> {
   if (!progress) return null;
   const fromOutside = Object.keys(progress.awayUntil ?? {}).length ? await isFromOutside(prisma, reader.userId, reader.organizationId) : false;
+  const named = (ids: string[] | undefined) => (reader.shown ? (ids ?? []).filter((id) => reader.shown!.has(id)) : ids);
   return {
     ...progress,
+    missingParticipantIds: named(progress.missingParticipantIds)!,
+    ...(progress.declinedParticipantIds ? { declinedParticipantIds: named(progress.declinedParticipantIds) } : {}),
     awayUntil: awayUntilAsServed(progress.awayUntil ?? {}, { fromOutside, myParticipantId: reader.myParticipantId }),
     requestingUserIsMissing: !!reader.myParticipantId && progress.missingParticipantIds.includes(reader.myParticipantId),
   };

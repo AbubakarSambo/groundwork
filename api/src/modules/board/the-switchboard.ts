@@ -27,7 +27,7 @@ import { COLLECTIONS_TYPES, COLLECTIONS_TYPE_LABEL, theCollectionsTypeRead } fro
  */
 
 /** The switchboard's types. Each is the department or kind of work, in the release plan's words. */
-export const CHECK_IN_TYPES = ['sales team', 'invoices or fee notes', 'loans', 'legal matter', 'support tickets', 'incidents', 'engineering tasks', 'trader programme', 'government programme', 'where next', 'founder check-in', 'quarter metrics', 'sales organisation', 'leadership team', 'funded project', 'client delivery'] as const;
+export const CHECK_IN_TYPES = ['sales team', 'invoices or fee notes', 'loans', 'legal matter', 'support tickets', 'incidents', 'engineering tasks', 'trader programme', 'government programme', 'where next', 'founder check-in', 'quarter metrics', 'sales organisation', 'leadership team', 'funded project', 'client delivery', 'office items'] as const;
 export type ACheckInType = (typeof CHECK_IN_TYPES)[number];
 
 /** What a lead reads for each type. The collections two are the B8 picture's ("Fee notes and invoices", "Loan repayments"). */
@@ -48,6 +48,7 @@ export const CHECK_IN_TYPE_LABEL: Record<ACheckInType, string> = {
   'leadership team': 'A leadership team',
   'funded project': 'A funded project',
   'client delivery': 'Work delivered to a client',
+  'office items': 'An office’s open items',
 };
 
 /** The organisation switch each row sits behind (Organization columns). */
@@ -166,12 +167,28 @@ export const THE_SWITCHBOARD: readonly ASwitchboardRow[] = [
     scenario: GroundScenario.WORKPLAN_BUDGET, type, board: 'the project board',
     reports: { team: 'short', own: true, weekly: true }, switch: 'release5ProjectsOn', release: 'Release 5', built: true,
   })),
+  /*
+   * AN OFFICE'S OPEN ITEMS (Hafsah, 27 November 2026): letters, requests, applications, bills and payments an office must act on by a
+   * date. Real tracked work is never the generic update board, and of the boards built the collections board fits it: what needs the
+   * lead, where things stand, every item with its owner and due date, done with proof, patterns and follow-up. Drawn in any situation,
+   * so no boardOnlyIn. It implies the situation these check-ins are set up as, getting updates from the team, so setup keeps the kind it reads (a kind implying another situation was dropped).
+   */
+  {
+    scenario: GroundScenario.TEAM_UPDATES, type: 'office items', board: 'the collections board',
+    reports: { team: 'short', own: true, weekly: true }, switch: 'release2CollectionsOn', release: 'Release 2', built: true,
+  },
 ];
 
 /** The types a scenario offers the lead to choose from in "What it is", where it has types of its own. Others keep the kind of work. */
 export const TYPES_A_SCENARIO_OFFERS: Partial<Record<GroundScenario, readonly ACheckInType[]>> = {
   [GroundScenario.COLLECTIONS]: COLLECTIONS_TYPES,
 };
+
+/** Whether a scenario takes a type: one with types of its own (collecting what is owed) takes only those, and any other takes every type. */
+export function theScenarioTakes(scenario: string | null | undefined, type: ACheckInType | null): boolean {
+  const offered = scenario ? TYPES_A_SCENARIO_OFFERS[scenario as GroundScenario] : undefined;
+  return !!type && (!offered || offered.includes(type));
+}
 
 /** A type the switchboard knows, or nothing. Exact, ignoring capitals and spaces at the ends; never the nearest match. */
 export function oneOfTheTypes(v: unknown): ACheckInType | null {
@@ -197,6 +214,7 @@ const THE_TYPE_OF_A_KIND: Record<string, ACheckInType> = {
   leadership: 'leadership team',
   'a funded project': 'funded project',
   'client delivery': 'client delivery',
+  "an office's open items": 'office items',
 };
 
 /**
@@ -254,8 +272,7 @@ export function theTypeOnRecord(g: {
   checkInType?: string | null;
   checkInTypeConfirmedAt?: Date | string | null;
 }): ACheckInsType {
-  const offered = g.scenario ? TYPES_A_SCENARIO_OFFERS[g.scenario as GroundScenario] : undefined;
-  const fits = (t: ACheckInType | null) => !!t && (!offered || offered.includes(t));
+  const fits = (t: ACheckInType | null) => theScenarioTakes(g.scenario, t);
   const confirmed = oneOfTheTypes(g.checkInType);
   if (confirmed && g.checkInTypeConfirmedAt && fits(confirmed)) return { type: confirmed, confirmed: true, from: 'the lead' };
   const fromKind = theTypeOfAKind(g.kindOfWork);

@@ -1,13 +1,19 @@
-import { mayReadTheLine, thePerson } from '../conversation/who-may-read-a-line';
+import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from '../grounds/the-sessions-done';
+import { aNameInTheirWordsIsTheLabel } from './a-name-in-their-words-is-the-label';
+import { theDocumentBehind, WHAT_PROOF_READS } from '../board/the-proof-on-each-item';
+import { mayReadTheLine, thePerson, EVERYBODY } from '../conversation/who-may-read-a-line';
+import { theLinesSaid, whatIsProvedOfTheLinesSaid } from '../conversation/the-lines-said';
 import { theDaysAnOpenDailySessionWasMissed } from '../board/the-persons-record';
 import { thePersonJudgementsAreOn, thePersonJudgementsAreOnFor } from '../organisation/person-judgements';
-import { NOT_A_QUIET_CLOSE } from '../grounds/an-answer-includes-a-refusal';
+import { NOT_A_QUIET_CLOSE, isAnAnswer, isAnAccountGiven } from '../grounds/an-answer-includes-a-refusal';
+import { isASessionOfTheirs } from '../grounds/the-sessions-done';
+import { inTheTeamsNumbering } from '../board/which-round-is-open';
 import { theConfirmedWaits, whatTheyTriedInFull } from '../grounds/a-wait-is-the-speakers-account';
 import { aGroundIsTheAnchors } from '../conversation/the-anchor-weekly-check-in';
 import { anAimTheHolderSet } from '../board/an-aim-is-a-sentence-about-somebody';
-import { refuseSomeoneHeldForASeat, refuseSomeoneAwaitingTheOrganisation } from '../participants/held-for-a-seat';
-import { CANNOT_READ_THE_REPORT_YET } from '../participants/nobody-joins-your-company-by-being-invited-to-a-check-in';
-import { theCountOfASession } from '../grounds/this-sessions-count';
+import { refuseSomeoneHeldForASeat } from '../participants/held-for-a-seat';
+import { theRoundOn } from '../grounds/this-sessions-count';
+import { hasOpened } from '../board/one-count-for-the-sessions';
 import { whoIsNotLetInYet } from '../grounds/who-an-admin-did-not-let-in';
 import { whoHasNotJoinedYet, WHAT_SAYS_SOMEBODY_JOINED } from '../grounds/invited-not-joined-yet';
 import { asADirection } from '../board/an-aim-or-a-limit';
@@ -17,17 +23,19 @@ import { CheckInStatus, PartyType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { recordThatTheLeadReadTheWeek } from './a-lead-read-this-report';
 import { GroundworkEvents, CheckInCompletedEvent } from '../../common';
-import { whatTheyMayRead, type Viewer } from '../grounds/who-may-read-this-check-in';
-import { labelsForParties, namesVisibleTo, viewerLabelOf, withNames } from './party-labels';
+import { readsByTheirDuty, whatTheyMayRead, type Viewer } from '../grounds/who-may-read-this-check-in';
+import { readsTheOrganisationByDuty } from '../suites/who-holds-each-duty';
+import { everybodyTheLettersBelongTo, labelsForParties, namesVisibleTo, viewerLabelOf, withNames } from './party-labels';
 import { peersAreNamedOn } from './peers-are-named';
 import { whatEachLabelIsCalled, withoutInternalLabelsIn } from './no-internal-label-reaches-anyone';
 import { theSentenceAbout, theSentenceIsSafe, theWeekOf, type AWeeksLine } from './the-weekly-sentence-about-each-person';
+import { theAnswersStillBeingRead } from '../conversation/the-read-is-owed';
 import { leaveOfThePeopleOn, type Stretch } from '../suites/who-is-away';
-import { whoHasAnswered } from './how-many-have-answered';
 import { howSolid } from './a-figure-nobody-can-check-says-so';
 import { theFactsOnRecord } from '../conversation/the-facts-on-record';
 import { whatMoreThanOnePersonNamed } from './what-more-than-one-person-named';
 import { isASalesKind } from '../board/the-kind-of-work';
+import { theTargetsNow, theCountsEachRoundRead } from '../board/where-each-thing-stands-now';
 import { theReleaseOneSalesBoardIsOn } from '../board/release-one-sales-board';
 import { theStallRuleOnRecord } from '../board/the-stall-rule';
 import { theDealsOnRecord, theAimsTheDealsCount, theSalesStages, type ADealOnRecord } from '../board/a-sales-aim-is-counted-from-the-deals';
@@ -40,6 +48,8 @@ import { theCollectionsWeekFor, theCollectionsBoardIsPicked } from './the-collec
 import { theCollectionsWeekServed, type TheCollectionsWeek } from './the-collections-reports';
 import { theBuyingDateOf, theBuyingDateTheySaid } from '../board/a-deals-value-and-buying-date';
 import { whatTodayReads } from './what-today-reads-from-the-record';
+import { theAccountOf, type AFigureReported } from '../account/the-account';
+import { whatTheyReportedBesideTheTarget } from '../board/what-people-said-against-a-target';
 import { inOurVoice } from './what-the-record-shows-over-time';
 import { targetsFor } from '../board/whose-number-is-whose-business';
 import { withoutWhatTheLeadHasNotToldThemAbout, theWordsOfWhatTheLeadHasNotToldThemAbout, theyRunThisCheckIn } from '../board/an-untold-goal-is-not-a-board-objective';
@@ -52,8 +62,9 @@ import {
   theFactsIn, asTheWeekReadBeforeReleaseOne, theSentencesIn, theWeeksHeading, whatThisReportIs, theCheckInsMade, theThingsWithProof, aTargetThisWeek,
   movedThisWeek, whatCameUpAcrossTheTeam, whatWasSaidAndWhatTheProofShows, aCommitmentThatSettled, aHandoffThatCleared, theirSideOfIt,
   forTheLeadToDo, yourOwnToDo, whereItComesFrom, aBlockerFromBeforeTheWeek, NOTHING_MOVED, NOTHING_DROPPED, NO_RESULT,
-  type TheWeeksFacts, type AWeeksCount, type AWeeksCommitment, type AFigure, type AThingToDo, type WhatChanged,
+  type TheWeeksFacts, type AWeeksCount, type AWeeksCommitment, type AFigure, type AThingToDo, type WhatChanged, type AThingForTheLead,
 } from './the-weekly-report';
+import { A_NUMBER } from '../../common/a-number-as-written';
 
 export const NOTHING_YET_THIS_WEEK = 'No check-in has come in this week yet, so there is nothing to say yet about what people named.';
 
@@ -100,38 +111,26 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * puts the names this reader may read back in when it is served.
  */
 export function namesOffFor(parties: any[], labels: Map<string, string>): (text: string) => string {
-  const firsts = parties.map((p) => (p.user?.firstName ?? '').trim()).filter(Boolean);
-  const pairs: [string, string][] = [];
-  for (const p of parties) {
-    const label = labels.get(p.id);
-    if (!label) continue;
-    const first = (p.user?.firstName ?? '').trim();
-    for (const n of [fullNameOf(p), (p.nameGiven ?? '').trim(), firsts.filter((f) => f === first).length === 1 ? first : '', (p.user?.lastName ?? '').trim()]) {
-      if (n && n.length > 1) pairs.push([n, label]);
-    }
-  }
-  pairs.sort((a, b) => b[0].length - a[0].length);
+  /* Full and first names by the one swap every writer's words go through, so a first name with somebody else's surname after it stays as
+     written: the weekly read "minutes naming ... Esther Kiprop Kiptoo" from its own copy of the swap (retest 28, D-12-R27-02). */
+  const people = parties.map((p) => ({ label: labels.get(p.id) ?? '', name: fullNameOf(p) || String(p.nameGiven ?? '').trim() })).filter((p) => p.label);
+  const surnames: [string, string][] = parties.map((p) => [String(p.user?.lastName ?? '').trim(), labels.get(p.id) ?? ''] as [string, string]).filter(([n, l]) => n.length > 1 && !n.includes(' ') && l);
   /*
    * A SURNAME IN A CASE NAME IS THE CASE, NOT THE PERSON (pilots, 13 October 2026, problem 13). Njeri Kamau read "The
    * submission date of you v." on Today: "Kamau v. Apex" lost "Kamau" to her label here, and her label became "you"
    * when it was served. A surname on its own is not taken where it names a case or a matter: beside "v." or "vs", or
    * followed by a word like "defence", "matter" or "estate".
    */
-  const surnames = new Set(parties.map((p) => (p.user?.lastName ?? '').trim()).filter(Boolean));
   const A_CASE_AFTER = /^\s*(?:v\.?|vs\.?|versus)\s/i;
   const A_CASE_BEFORE = /(?:\bv\.?|\bvs\.?|\bversus|\bestate of|\bin re)\s*$/i;
   const A_MATTER_AFTER = /^\s*(?:defence|defense|matter|case|estate|probate|file|claim|suit|appeal|petition|brief|hearing)\b/i;
   return (text: string) => {
-    let t = String(text ?? '');
-    for (const [n, label] of pairs) {
-      const surnameAlone = surnames.has(n) && !n.includes(' ');
+    let t = aNameInTheirWordsIsTheLabel(String(text ?? ''), people);
+    for (const [n, label] of surnames) {
       t = t.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escape(n)}(?![\\p{L}\\p{N}])`, 'gu'), (m: string, offset: number, whole: string) => {
-        if (surnameAlone) {
-          const after = whole.slice(offset + m.length);
-          const before = whole.slice(Math.max(0, offset - 12), offset);
-          if (A_CASE_AFTER.test(after) || A_CASE_BEFORE.test(before) || A_MATTER_AFTER.test(after)) return m;
-        }
-        return label;
+        const after = whole.slice(offset + m.length);
+        const before = whole.slice(Math.max(0, offset - 12), offset);
+        return A_CASE_AFTER.test(after) || A_CASE_BEFORE.test(before) || A_MATTER_AFTER.test(after) ? m : label;
       });
     }
     return t;
@@ -162,7 +161,7 @@ export class TheWeeklyReportService {
     const zone = (await theOrganisationsZone(this.prisma as any, ground.organizationId).catch(() => null)) ?? THE_PRODUCTS_OWN_ZONE;
     const first = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(start);
     const workingDays = Array.isArray(ground?.workingDays) ? ground.workingDays : null;
-    return due.filter((c) => c.status !== CheckInStatus.COMPLETED && !c.optional)
+    return due.filter((c) => !isAnAnswer(c))
       /* Today's check-in is due today: the week is counted through today, as the sessions answered today are. */
       .reduce((n, c) => n + theDaysAnOpenDailySessionWasMissed(c, at, zone, { workingDays }, true).filter((k) => k >= first).length, 0);
   }
@@ -175,36 +174,76 @@ export class TheWeeklyReportService {
   async onCheckInCompleted(event: CheckInCompletedEvent) {
     /* Built at once, so a week is never empty while the session's report is still being written; the
        reports listener builds it again once that report is in, so what is kept reads the newest one. */
-    await this.build(event.groundId).catch((err: any) =>
+    await this.buildTheWeekOf(event.groundId, event.checkInId).catch((err: any) =>
       this.logger.warn(`The weekly report for ${event.groundId} could not be built: ${err?.message}`),
     );
   }
 
-  /** Works out this week's facts from the record and stores them. Safe to run again: it replaces this week's row. */
-  async build(groundId: string, at: Date = new Date()) {
-    const { start, key } = theWeekOf(at);
+  /** The week of the check-in that finished, never the week the code happens to run in (20-day run, day 01, D-070). */
+  async buildTheWeekOf(groundId: string, checkInId: string) {
+    const c: any = await Promise.resolve(this.prisma.checkIn.findUnique({ where: { id: checkInId }, select: { completedAt: true } })).catch(() => null);
+    /* The check-in's own completedAt is the one owner of when it came in; one with none has not come in, so no week is built for it. */
+    return c?.completedAt ? this.build(groundId, new Date(c.completedAt)) : null;
+  }
+
+  /**
+   * THE WEEK NOW AND EVERY WEEK ALREADY KEPT, BUILT AGAIN FROM THE ACCOUNT (fix round 26, K: D-12-R25-06). Only the week now was built when the
+   * record changed, so the week of 11 January kept the call to Mzee Kibor that Ruth called off on the 21st. A past week is built as it stood,
+   * with every correction since applied (theAccountOf, asOf). Code only, so it runs on every change.
+   */
+  async buildEveryWeek(groundId: string) {
+    const kept: any[] = (await Promise.resolve((this.prisma as any).weeklyReport?.findMany?.({ where: { groundId }, select: { weekStart: true } })).catch(() => [])) ?? [];
+    const now = await this.build(groundId);
+    for (const w of kept) if (w.weekStart && w.weekStart !== (now as any)?.weekStart) await this.build(groundId, new Date(`${w.weekStart}T12:00:00Z`));
+    return now;
+  }
+
+  /**
+   * Works out the facts of the week `aMoment` falls in, from the record, and stores them. Safe to run again: it replaces that week's row.
+   * ONE WINDOW (D-070): the week, Monday to Sunday in the organisation's own time, up to now. The check-ins made and what was said in them were
+   * read over two windows, one open-ended and one stopping when the build ran, so a week built before Wairimu's answer was read said she had
+   * checked in and nothing she said was on the record.
+   */
+  async build(groundId: string, aMoment: Date = new Date()) {
     const ground: any = await this.prisma.ground.findUnique({
       where: { id: groundId },
       select: {
-        initiatorId: true, cadence: true, cadenceDays: true, workingDays: true, kindOfWork: true, workStages: true, organizationId: true, scenario: true,
-        participants: { select: { id: true, userId: true, createdAt: true, email: true, nameGiven: true, organisationGiven: true, roleAsDescribed: true, ...WHAT_SAYS_SOMEBODY_JOINED, user: { select: { firstName: true, lastName: true, email: true } } } },
-        objectives: { select: { id: true, name: true, target: true, count: true, direction: true, ownerParticipantId: true, setByParticipantId: true, isADecisionAboutAPerson: true } },
+        initiatorId: true, cadence: true, cadenceDays: true, workingDays: true, kindOfWork: true, workStages: true, organizationId: true, scenario: true, whoSeesTargets: true,
+        participants: everybodyTheLettersBelongTo({ roleAsDescribed: true, ...WHAT_SAYS_SOMEBODY_JOINED, user: { select: { firstName: true, lastName: true, email: true } } }),
       } as any,
     });
     if (!ground) return null;
+    const theirZone = (await theOrganisationsZone(this.prisma as any, ground.organizationId).catch(() => null)) ?? THE_PRODUCTS_OWN_ZONE;
+    const week = theWeekOf(aMoment, theirZone);
+    const { start, key } = week;
+    const at = new Date(Math.min(week.end.getTime(), Date.now()));
     const parties: any[] = ground.participants ?? [];
+    /* The promises and the waits from the check-in's account as they stood at the end of the week (one-source plan, step 4): a week built
+       again later says what that week held, and the current week is built again whenever the record changes (reports.listener.ts). */
+    const account = await theAccountOf(this.prisma, groundId, at, { asOf: at });
+    /* Each target as every page counts it at the end of the week (where-each-thing-stands-now.ts, one-source audit R3). */
+    const objectives: any[] = await theTargetsNow(this.prisma, { groundId }, { select: { id: true, name: true, target: true, count: true, direction: true, ownerParticipantId: true, setByParticipantId: true, isADecisionAboutAPerson: true, assumes: true } }, at);
     const labels = labelsForParties(parties as any);
     const namesOff = namesOffFor(parties, labels);
-    const done: any[] = await this.prisma.checkIn.findMany({
-      /* A session the clock closed with nothing said is not a check-in made (night quality run 1, problem 4). */
-      where: { groundId, status: CheckInStatus.COMPLETED, completedAt: { gte: start }, AND: [NOT_A_QUIET_CLOSE] },
-      select: { participantId: true, sessionNumber: true, completedAt: true, isSetup: true },
-    } as any);
+    /* A session the clock closed with nothing said is not a check-in made (night quality run 1, problem 4); one finished and opened again
+       for more is (isAnAccountGiven, the one rule: D-12-R14-03). */
+    const done: any[] = ((await this.prisma.checkIn.findMany({
+      where: { groundId, completedAt: { gte: start, lte: at }, AND: [NOT_A_QUIET_CLOSE] },
+      select: { participantId: true, sessionNumber: true, status: true, completedAt: true, ...THE_FIELDS_A_SESSION_IS_TOLD_BY },
+    } as any)) as any[]).filter((c) => isAnAccountGiven(c) && !!c.completedAt && new Date(c.completedAt) >= start && new Date(c.completedAt) <= at);
     const checkedIn = new Set(done.map((c) => c.participantId));
+    /* Who has answered and is still being read, from the one owner of it (fix round 2, C1). */
+    const beingRead = new Set((await theAnswersStillBeingRead(this.prisma, groundId).catch(() => [])).map((r) => r.participantId));
     /* WHAT EACH PERSON SAID THIS WEEK, from their conversations' assessments through the one reader, as everybody in the check-in may
        read it (never a lead-only item): the record they build, not a summary of counts and names (1 November 2026). */
     const saidThisWeek = await theFactsOnRecord(this.prisma, { groundId, reader: { kind: 'everybody in the check-in' }, since: start, until: at });
-    if (!checkedIn.size && !saidThisWeek.length) return null;
+    /* HOW MUCH EACH PERSON SAID THIS WEEK, AND HOW MUCH OF IT IS PROVED, from the one count of the lines said (the-lines-said.ts; fix plan
+       16, V2): the headline, the week in numbers and the sentence about each person all count these, never the readings of the check-ins. */
+    const theWeeksLines = { groundId, reader: EVERYBODY, whoSeesTargets: ground.whoSeesTargets ?? null, since: start, until: at };
+    const linesSaid = await theLinesSaid(this.prisma, theWeeksLines);
+    if (!checkedIn.size && !saidThisWeek.length && !linesSaid.length && !beingRead.size) return null;
+    const proof = await whatIsProvedOfTheLinesSaid(this.prisma, theWeeksLines, linesSaid);
+    const theirs = (pid: string) => proof.byPerson.get(pid) ?? { said: 0, proved: 0 };
 
     /*
      * WHO WAS ON LEAVE THIS WEEK (week 23): approved leave, by its dates only. Somebody away is not
@@ -217,82 +256,102 @@ export class TheWeeklyReportService {
     const awayThisWeek = (pid: string) => (leave.get(pid) ?? []).some((l) => l.from.getTime() <= at.getTime() && l.to.getTime() >= start.getTime());
 
     /* Somebody an admin has not let in yet cannot check in, so is neither due nor written up as absent (decision 77). */
-    const notLetIn = await whoIsNotLetInYet(this.prisma, parties);
+    const notLetIn = await whoIsNotLetInYet(this.prisma, parties, ground.organizationId);
     /* Nor somebody invited who has not joined yet: not due, not absent, never missed (decision 8 redone, night run 3). */
     const notJoinedIds = await whoHasNotJoinedYet(this.prisma, parties).catch(() => new Set<string>());
-    for (const id of notJoinedIds) if (!notLetIn.has(id)) notLetIn.set(id, { declined: false, decidedByUserId: null, decidedAt: null });
+    for (const id of notJoinedIds) if (!notLetIn.has(id)) notLetIn.set(id, { declined: false, decidedByUserId: null, decidedAt: null, askedAt: null });
 
     /* THE SENTENCE ABOUT EACH PERSON. */
     const eachPerson: { participantId: string; says: string }[] = [];
+    /* A session of theirs answered this week: the lead's own extra check-ins and set-up are not check-ins anybody owed. */
+    const answeredASession = new Set(done.filter((c) => isASessionOfTheirs(c)).map((c) => c.participantId));
+    /*
+     * WHO OWED A CHECK-IN THIS WEEK, FROM THE ROUND'S OWN ROWS (fix plan 23, CC4: D-08-R23-03). The Shela Dunes week of 18 January read
+     * "31% of check-ins made this week" and "Zawadi Ochieng has not checked in this week" of eight people, though check-in 1 was over
+     * before the week began and check-in 2 opens on 28 January: everybody let in was counted as due every calendar week. Somebody owes
+     * one this week where a session of theirs, in the team's numbering (theRoundOn), had opened by the end of the week (hasOpened, the
+     * round's own rule) and was not already answered or closed before the week began (isAnAnswer). Whether they gave an account in it is
+     * isAnAccountGiven, read above as `done`, so a session the clock closed this week with nothing said is due and not made.
+     */
+    const round = await theRoundOn(this.prisma, groundId, { now: at }).catch(() => null);
+    const owedThisWeek = (pid: string) => !round || round.rows.some((r: any) => r.participantId === pid && hasOpened(r, at)
+      && !(isAnAnswer(r) && r.completedAt && new Date(r.completedAt).getTime() < start.getTime()));
     for (const p of parties) {
       const label = labels.get(p.id);
       if (!label) continue;
+      /* Somebody added to the check-in after the week ended was not in it that week: neither due nor written up (Y5, D-02-R19-07: D2U2's week
+         of 11 January read "67% of check-ins made" and "Zawadi Njeri has not checked in this week" of three people who joined on 18 January). */
+      if (p.createdAt && new Date(p.createdAt).getTime() > at.getTime()) continue;
+      const made = answeredASession.has(p.id) || beingRead.has(p.id);
       const lines: AWeeksLine[] = saidThisWeek
         .filter((f) => f.participantId === p.id)
-        .map((f) => ({ text: f.words, type: f.section, documented: f.proved, saidWordForWord: f.saidWordForWord }));
+        .map((f) => ({ text: f.words, type: f.section, saidWordForWord: f.saidWordForWord }));
       const here = checkedIn.has(p.id);
+      const read = beingRead.has(p.id);
+      /*
+       * HOW MUCH THEY SAID IS EVERYTHING THEY SAID, FROM THE ONE COUNT OF THE LINES SAID AS THEY MAY READ THEIR OWN (retest 21, D-03-R21-02).
+       * Patrick's two lines in R4-03 were about Ruth, so a count as everybody may read it held none of them, and the week said "You checked
+       * in this week, and nothing you said is on the record yet". Only the number comes from here: the words quoted are still only those
+       * everybody in the check-in may read.
+       */
+      const said = (await theLinesSaid(this.prisma, { ...theWeeksLines, reader: thePerson(p.id) })).filter((l) => l.participantId === p.id).length;
       /* The lead who ran it and did not check in this week is not someone the week is about. */
-      if (p.partyType === PartyType.INITIATOR && !here && !lines.length) continue;
-      if (notLetIn.has(p.id) && !here && !lines.length) continue;
+      if (p.partyType === PartyType.INITIATOR && !here && !said && !read) continue;
+      if (notLetIn.has(p.id) && !here && !said) continue;
+      /* Nobody owed them a check-in this week and they said nothing in it: the week is not about them, and never says they did not check in. */
+      if (!owedThisWeek(p.id) && !made && !here && !said && !read) continue;
       /* Kept without names: a name inside their words is put back as that person's label, and swapped in again when served. */
-      const says = theSentenceAbout({ label, checkedIn: here, lines, onLeave: awayThisWeek(p.id) });
+      const says = theSentenceAbout({ label, checkedIn: here, lines, linesSaid: said, onLeave: awayThisWeek(p.id), beingRead: read, thingsProved: theirs(p.id).proved });
       if (says && theSentenceIsSafe(says, { label, lines })) eachPerson.push({ participantId: p.id, says: namesOff(says) });
     }
 
     /* THE CHECK-INS DUE AND MADE: every check-in opened this week, and every one made this week. */
     const all: any[] = ((await (this.prisma.checkIn.findMany({
       where: { groundId },
-      select: { participantId: true, sessionNumber: true, status: true, completedAt: true, availableFrom: true, createdAt: true, isSetup: true, isClarification: true, isSelfCorrection: true, optional: true, closedReason: true, turns: { where: { role: 'PERSON' }, take: 1, select: { id: true } } },
+      select: { participantId: true, sessionNumber: true, status: true, completedAt: true, availableFrom: true, createdAt: true, ...THE_FIELDS_A_SESSION_IS_TOLD_BY, closedReason: true, turns: { where: { role: 'PERSON' }, take: 1, select: { id: true } } },
     } as any) as Promise<any[]>).catch(() => [])) ?? []) as any[];
     const inTheWeek = (d: any) => !!d && new Date(d).getTime() >= start.getTime() && new Date(d).getTime() <= at.getTime();
     /* A session opened on the night before the week began is this week's (night quality run 2): a day of slack covers any time zone. */
     const openedForThisWeek = (d: any) => !!d && new Date(d).getTime() >= start.getTime() - 86_400_000 && new Date(d).getTime() <= at.getTime();
-    const sessions = all.filter((c) => c && !c.isSetup && !c.isClarification && !c.isSelfCorrection);
-    const thisWeeksSessions = [...new Set(sessions
-      .filter((c) => (c.status === CheckInStatus.COMPLETED && inTheWeek(c.completedAt)) || (c.status !== CheckInStatus.COMPLETED && openedForThisWeek(c.availableFrom ?? c.createdAt)))
-      .map((c) => c.sessionNumber as number))];
     /*
-     * EACH OF THE WEEK'S SESSIONS, BY THE ONE COUNT (how-many-have-answered.ts, 1 November 2026): due is everybody each session counts,
-     * made is who answered it. The week read "100% of check-ins made" from its own count of rows, beside the board's "2 of 4 people have
-     * answered this session" on the same day. Somebody away this week, or not let in, is not due, as the one count says.
+     * THE WEEK'S CHECK-INS DUE AND MADE, FROM THE ACCOUNT'S ROUNDS, AS THE BOARD COUNTS THEM (retest 28, BD: D-02-R28-09, D-03-R28-01). The
+     * week counted people on its own: D2U2's week read "5 of the 10 check-ins due this week were made", counting those who answered last
+     * week's check-in late, beside the board's "3 of 10 have checked in"; R8-03's read "The one check-in due this week has not been made
+     * yet" beside the board's two answered. Each person a round counts (checkIn.sessions: nobody on leave or not let in) owes it in the week
+     * their check-in in it opened, or, answered before it opened, in the week they answered it (D-08-R23-03); made is the round's answered.
      */
-    let dueCount = 0;
-    let made = 0;
-    for (const n of thisWeeksSessions) {
-      const people = parties.map((p) => ({
-        ...p,
-        notLetIn: notLetIn.has(p.id) && !notJoinedIds.has(p.id),
-        notJoinedYet: notJoinedIds.has(p.id),
-        awayUntil: awayThisWeek(p.id) ? 'this week' : null,
-        checkIns: sessions.filter((c) => c.participantId === p.id && c.sessionNumber === n),
-      }));
-      const c = whoHasAnswered(people, n, ground.scenario);
-      dueCount += c.onTheCheckIn.length;
-      made += c.answered.length;
-    }
-    const due = sessions.filter((c) => thisWeeksSessions.includes(c.sessionNumber));
+    const inThisWeek = (c: { opensOn: Date | null; answeredOn: Date | null }) => (c.opensOn && c.opensOn.getTime() <= at.getTime() ? openedForThisWeek(c.opensOn) : inTheWeek(c.answeredOn));
+    const thisWeeks = account.checkIn.sessions.map((c) => ({ number: c.number, people: c.people.map((p) => p.checkIns.filter(inThisWeek)).filter((mine) => mine.length) })).filter((c) => c.people.length);
+    const due = inTheTeamsNumbering(all.filter((c) => c && isASessionOfTheirs(c))).filter((c) => thisWeeks.some((w) => w.number === c.sessionNumber));
 
-    /* WHAT WAS SAID, AND HOW MUCH OF IT HAS SOMETHING BEHIND IT. Never the rating of an answer. */
+    /* WHAT WAS SAID, AND HOW MUCH OF IT HAS SOMETHING BEHIND IT, counted from the lines said (above). Never the rating of an answer. The
+       readings' words are kept only for the things two or more people named. */
     const said = saidThisWeek.map((f) => ({ participantId: f.participantId, text: f.words, proved: f.proved }));
     const counts: AWeeksCount[] = parties.filter((p) => labels.get(p.id)).map((p) => {
-      const mine = said.filter((r) => r.participantId === p.id);
-      const how = mine.map((r) => howSolid({ text: r.text, recallBased: !r.proved }));
+      const how = linesSaid.filter((l) => l.participantId === p.id).map((l) => howSolid({ text: l.text, recallBased: l.recallBased !== false }));
       return {
         participantId: p.id,
-        said: mine.length,
-        documented: mine.filter((r) => r.proved).length,
+        said: theirs(p.id).said,
+        documented: theirs(p.id).proved,
         estimated: how.filter((h) => h === 'estimated').length,
         fromMemory: how.filter((h) => h === 'from-memory').length,
       };
     }).filter((c) => c.said > 0);
 
     /* THE TARGETS, AND WHERE EACH STOOD BEFORE THE WEEK. */
-    const snaps: any[] = ((await ((this.prisma as any).groundObjectiveSnapshot?.findMany?.({
-      where: { groundId }, select: { objectiveId: true, sessionNumber: true, count: true, takenAt: true },
-    }) ?? Promise.resolve([])).catch(() => [])) ?? []) as any[];
-    const targets = ((ground.objectives ?? []) as any[]).filter((o) => typeof o.count === 'number').map((o) => {
-      const before = snaps.filter((s) => s.objectiveId === o.id && new Date(s.takenAt).getTime() < start.getTime())
+    const snaps: any[] = await theCountsEachRoundRead(this.prisma, { groundId });
+    /*
+     * A WEEK STARTS FROM THE LAST FIGURE KNOWN BEFORE IT (fix plan 17, W4: D-02-R17-04). The week of 18 January read "went from 0 to 730 this
+     * week" with no figure given that week: last week's 730 was compared with a round's snapshot of 0. The last figure known before the week
+     * is the one the week before it ended at, as it was kept; where no earlier week was kept, the last round closed before the week. With
+     * neither, the week says nothing moved.
+     */
+    const weekBefore: any = await Promise.resolve((this.prisma as any).weeklyReport?.findFirst?.({ where: { groundId, weekStart: { lt: key } }, orderBy: { weekStart: 'desc' }, select: { eachPerson: true } })).catch(() => null);
+    const endedAt = new Map<string, number>(((weekBefore?.eachPerson?.targets ?? []) as any[]).filter((t) => t?.id && typeof t.count === 'number').map((t) => [String(t.id), Number(t.count)]));
+    const targets = objectives.filter((o) => typeof o.count === 'number').map((o) => {
+      const snapped = snaps.filter((s) => s.objectiveId === o.id && new Date(s.takenAt).getTime() < start.getTime())
         .sort((a, b) => b.sessionNumber - a.sessionNumber)[0];
+      const before = endedAt.has(o.id) ? { count: endedAt.get(o.id)! } : snapped;
       return {
         id: o.id, name: String(o.name ?? ''), target: typeof o.target === 'number' ? o.target : null,
         direction: asADirection(o.direction),
@@ -300,6 +359,8 @@ export class TheWeeklyReportService {
         /* A person's own aim, kept as theirs (decision 75, item 37). An earlier week without it reads as before. */
         setByTheHolder: anAimTheHolderSet(o, parties.find((p) => p.partyType === PartyType.INITIATOR)?.id ?? null),
         count: o.count, from: before ? before.count : null,
+        /* What each person last reported of it, the account's line, kept to be said beside the count (fix round 27, AA: D-03-R27-01). */
+        reported: account.targets.find((t) => t.id === o.id)?.reported ?? [],
       };
     });
 
@@ -316,7 +377,7 @@ export class TheWeeklyReportService {
       const deals: ADealOnRecord[] = await theDealsOnRecord(this.prisma, groundId, { paymentRecord, ourSide }).catch(() => [] as ADealOnRecord[]);
       const stages = theSalesStages(ground.workStages);
       const everyLine: any[] = ((await ((this.prisma as any).recordEntry?.findMany?.({
-        where: { participant: { groundId }, disputedAt: null, createdAt: { lte: at } }, select: { text: true, createdAt: true, participantId: true, type: true, checkInId: true, anchoredDocumentId: true },
+        where: { participant: { groundId }, disputedAt: null, createdAt: { lte: at } }, select: { text: true, createdAt: true, participantId: true, type: true, checkInId: true, ...WHAT_PROOF_READS },
       }) ?? Promise.resolve([])).catch(() => [])) ?? []) as any[];
       const cleanLines = everyLine.map((l) => ({ text: cleanText(String(l.text ?? '')), createdAt: l.createdAt, participantId: l.participantId ?? null }));
       /* The people the week is about: each person in it, and whoever runs it only where deals of theirs are on record. */
@@ -337,52 +398,52 @@ export class TheWeeklyReportService {
        * only the lead can settle, and the deals that wait on one person each. A person is their label here; a customer's name is the deal's.
        */
       if (paymentRecord) {
-        const waitRows: any[] = ((await ((this.prisma as any).groundDependency?.findMany?.({ where: { groundId } }) ?? Promise.resolve([])).catch(() => [])) ?? []) as any[];
         const turnRows: any[] = ((await ((this.prisma as any).conversationTurn?.findMany?.({
           where: { checkIn: { groundId } }, select: { checkInId: true, role: true, content: true }, orderBy: { createdAt: 'asc' },
         }) ?? Promise.resolve([])).catch(() => [])) ?? []) as any[];
         const everyCheckIn: any[] = ((await ((this.prisma as any).checkIn?.findMany?.({
-          where: { groundId, status: CheckInStatus.COMPLETED, isSetup: false }, select: { id: true, participantId: true, status: true, isSetup: true, completedAt: true },
+          where: { groundId, status: CheckInStatus.COMPLETED, isSetup: false }, select: { id: true, participantId: true, status: true, ...THE_FIELDS_A_SESSION_IS_TOLD_BY, completedAt: true },
         }) ?? Promise.resolve([])).catch(() => [])) ?? []) as any[];
         const docRows: any[] = ((await ((this.prisma as any).groundDocument?.findMany?.({ where: { groundId }, select: { id: true, createdAt: true } }) ?? Promise.resolve([])).catch(() => [])) ?? []) as any[];
         const leadsRow = parties.find((p) => p.partyType === PartyType.INITIATOR || (!!ground.initiatorId && p.userId === ground.initiatorId));
         const proofRule = /\bpayment or (?:a )?signed order\b|\bsigned order or (?:a )?payment\b/i;
-        const objectivesWithAssumes: any[] = ((await ((this.prisma as any).groundObjective?.findMany?.({ where: { groundId }, select: { id: true, assumes: true } }) ?? Promise.resolve([])).catch(() => [])) ?? []) as any[];
         sales.words = theSalesWeekInWords({
           people: parties.filter((p) => labels.get(p.id)).map((p) => ({ id: p.id, label: labels.get(p.id)!, isTheLead: p.id === leadsRow?.id })),
           deals,
           lastStage: stages.length ? stages[stages.length - 1] : 'Won',
-          waits: waitRows.map((w) => ({ ...w, createdAt: new Date(w.createdAt), clearedAt: w.clearedAt ? new Date(w.clearedAt) : null, dueOn: w.dueOn ? new Date(w.dueOn) : null })),
-          lines: everyLine.map((l) => ({ text: cleanText(String(l.text ?? '')), type: l.type ?? null, participantId: l.participantId ?? null, checkInId: l.checkInId ?? null, createdAt: new Date(l.createdAt), anchoredDocumentId: l.anchoredDocumentId ?? null })),
+          waits: account.waits.map((w) => ({ ...w, createdAt: new Date(w.createdAt), clearedAt: w.clearedAt ? new Date(w.clearedAt) : null, dueOn: w.dueOn ? new Date(w.dueOn) : null })),
+          lines: everyLine.map((l) => ({ text: cleanText(String(l.text ?? '')), type: l.type ?? null, participantId: l.participantId ?? null, checkInId: l.checkInId ?? null, createdAt: new Date(l.createdAt), documentBehind: theDocumentBehind(l) })),
           turns: turnRows.map((t) => ({ checkInId: t.checkInId, role: String(t.role), content: String(t.content ?? '') })),
           checkIns: everyCheckIn.map((c) => ({ ...c, completedAt: c.completedAt ? new Date(c.completedAt) : null })),
           documents: docRows.map((x) => ({ id: x.id, createdAt: new Date(x.createdAt) })),
-          targets: ((ground.objectives ?? []) as any[]).filter((o) => o.ownerParticipantId && !o.setByParticipantId && Number(o.target) > 0 && /\bunits?\b/i.test(String(o.name ?? ''))).map((o) => ({ participantId: o.ownerParticipantId, target: Number(o.target) })),
-          aSaleNeedsProof: objectivesWithAssumes.some((o) => (Array.isArray(o.assumes) ? o.assumes : []).some((a: unknown) => proofRule.test(String(a))))
+          targets: objectives.filter((o) => o.ownerParticipantId && !o.setByParticipantId && Number(o.target) > 0 && /\bunits?\b/i.test(String(o.name ?? ''))).map((o) => ({ participantId: o.ownerParticipantId, target: Number(o.target) })),
+          aSaleNeedsProof: objectives.some((o) => (Array.isArray(o.assumes) ? o.assumes : []).some((a: unknown) => proofRule.test(String(a))))
             || everyLine.some((l) => l.participantId === leadsRow?.id && proofRule.test(String(l.text ?? ''))),
           stallDays: stallDays === undefined ? null : stallDays,
           buyingDateOf: (d) => theBuyingDateOf(d.fields) ?? theBuyingDateTheySaid(d, cleanLines),
-          start, at, zone: (await theOrganisationsZone(this.prisma as any, ground.organizationId).catch(() => null)) ?? THE_PRODUCTS_OWN_ZONE,
+          start, at, zone: theirZone,
         });
         /* A deal or a customer is the customer's own name; a person in the check-in never stays in what is kept. */
         for (const x of sales.words.pricesOnlySaid) x.deal = namesOff(x.deal);
       }
-      const zone = (await theOrganisationsZone(this.prisma as any, ground.organizationId).catch(() => null)) ?? THE_PRODUCTS_OWN_ZONE;
-      const counted = theAimsTheDealsCount(((ground.objectives ?? []) as any[]).map((o) => ({ id: o.id, name: o.name, ownerParticipantId: o.ownerParticipantId ?? null })), deals, stages, at, zone);
+      const counted = theAimsTheDealsCount(objectives.map((o) => ({ id: o.id, name: o.name, ownerParticipantId: o.ownerParticipantId ?? null })), deals, stages, at, theirZone);
       /* Whoever runs it, by her sign-in: a target she set on the board has nobody's name on it, and one she said is hers. */
       const theLeadsRows = new Set(parties.filter((p) => !!ground.initiatorId && p.userId === ground.initiatorId).map((p) => p.id));
       for (const t of targets as any[]) {
         const c = counted.get(t.id);
-        const o = ((ground.objectives ?? []) as any[]).find((x) => x.id === t.id);
+        const o = objectives.find((x) => x.id === t.id);
         if (!c || !o) continue;
         /* The count as it was read from what was said, kept beside it, so the week reads as before where Release 1's board is off. */
-        t.countSaid = t.count;
+        t.countSaid = o.countSaid ?? t.count;
         t.count = c.count;
         t.fromTheDeals = aTargetFromTheDeals(c, t.ownerParticipantId ? deals.filter((d) => d.ownerParticipantId === t.ownerParticipantId).length : deals.length);
         t.setOnTheBoard = !o.setByParticipantId;
         t.setByTheLead = !o.setByParticipantId || theLeadsRows.has(o.setByParticipantId);
       }
     }
+
+    /* ANYWHERE ELSE, A TARGET THAT COUNTS THINGS ON RECORD IS THE ONE COUNT EVERY PAGE READS (Msingi U5 and U6): the owner counts it
+       (theTargetsNow), never the number stored on the target. */
 
     /*
      * ON A "COLLECT WHAT'S OWED" CHECK-IN WHERE THE SWITCHBOARD PICKS THE COLLECTIONS BOARD (Release 2, pull request 2): the week's
@@ -396,28 +457,27 @@ export class TheWeeklyReportService {
     const theirNames = parties.flatMap((p) => [fullNameOf(p), p.user?.firstName, p.user?.lastName, p.nameGiven].filter(Boolean) as string[]);
     const namedByMoreThanOne = whatMoreThanOnePersonNamed(people, theirNames).map((s) => ({ name: namesOff(s.name), who: s.who }));
 
-    /* COMMITMENTS SETTLED THIS WEEK, AND THE ONES SAID THIS WEEK THAT ARE STILL OPEN. */
-    const commitments: any[] = ((await ((this.prisma as any).groundCommitment?.findMany?.({
-      where: { groundId }, select: { participantId: true, text: true, status: true, whenSaid: true, settledAt: true, settledBy: true, createdAt: true },
-    }) ?? Promise.resolve([])).catch(() => [])) ?? []) as any[];
+    /* COMMITMENTS SETTLED THIS WEEK, AND THE ONES SAID THIS WEEK THAT ARE STILL OPEN. A dropped one is said as dropped, so it is asked for. */
+    const commitments = account.promises;
     const asKept = (c: any): AWeeksCommitment => {
       const clause = inOurVoice(c.text);
-      return { participantId: c.participantId ?? null, clause: clause ? namesOff(clause) : null, status: String(c.status ?? 'UNKNOWN').toUpperCase() as any, whenSaid: c.whenSaid ? namesOff(c.whenSaid) : null, settledBy: c.settledBy ?? null };
+      return { participantId: c.participantId ?? null, clause: clause ? namesOff(clause) : null, status: String(c.status ?? 'UNKNOWN').toUpperCase() as any, whenSaid: c.whenSaid ? namesOff(c.whenSaid) : null, shown: !!c.shown };
     };
-    const settled = commitments.filter((c) => ['DONE', 'NOT_DONE', 'DROPPED'].includes(String(c.status).toUpperCase()) && inTheWeek(c.settledAt)).map(asKept);
+    const settled = commitments.filter((c) => String(c.status).toUpperCase() !== 'UNKNOWN' && inTheWeek(c.settledAt)).map(asKept);
     const open = commitments.filter((c) => String(c.status ?? 'UNKNOWN').toUpperCase() === 'UNKNOWN' && c.participantId && inTheWeek(c.createdAt)).map(asKept);
 
     /* WHAT STOPPED BEING IN SOMEBODY'S WAY THIS WEEK. */
-    const deps: any[] = ((await ((this.prisma as any).groundDependency?.findMany?.({
-      where: { groundId, status: 'CLEARED' }, select: { id: true, fromParticipantId: true, onParticipantId: true, onLabel: true, what: true, triedSaid: true, clearedAt: true, createdAt: true },
-    }) ?? Promise.resolve([])).catch(() => [])) ?? []) as any[];
-    const clearedThisWeek = deps.filter((d) => inTheWeek(d.clearedAt) && (d.what ?? '').trim()).map((d, i) => ({ ...d, id: d.id ?? `w-${i}`, groundId }));
+    const deps = account.waits.filter((w) => w.ended?.on && w.ended.on >= start && w.ended.on <= at).sort((a, b) => b.ended!.on!.getTime() - a.ended!.on!.getTime());
+    /* One wait is one line: the waits read as the board reads them (board/reads.ts, the one owner of what is one wait),
+       so the week never prints the same cleared wait twice (20-day run, D-219: "Pieter Lindqvist is no longer waiting on the third drilling
+       supplier for the third drilling quote." twice, word for word). */
+    const clearedThisWeek = deps.filter((d) => (d.what ?? '').trim()).map((d) => ({ ...d, groundId }));
     /* Change 4 (decision 137): a wait on a colleague is the speaker's account until the colleague's own promise confirms it. */
     const confirmedWaits = await theConfirmedWaits(this.prisma, clearedThisWeek).catch(() => new Set<string>());
     const onSomebody = [...new Set(clearedThisWeek.filter((d) => d.onParticipantId && !confirmedWaits.has(d.id)).map((d) => d.onParticipantId as string))];
     const theirLines: any[] = onSomebody.length ? ((await ((this.prisma as any).recordEntry?.findMany?.({
       where: { participantId: { in: onSomebody }, type: 'PROGRESS', disputedAt: null, createdAt: { lte: at } },
-      select: { participantId: true, type: true, text: true, createdAt: true, aboutParticipantId: true, standing: true },
+      select: { participantId: true, type: true, text: true, createdAt: true, aboutParticipantId: true, standing: true, replacedAt: true },
     }) ?? Promise.resolve([])).catch(() => [])) ?? []) as any[] : [];
     const namesOfParty = (pid: string) => {
       const p = parties.find((x) => x.id === pid);
@@ -438,20 +498,14 @@ export class TheWeeklyReportService {
       };
     });
 
-    /* WHAT ONLY THE LEAD CAN SETTLE, as Today reads it for the lead, kept by label. */
+    /* WHAT ONLY THE LEAD CAN SETTLE, as Today reads it for the lead, read once, when the week is built (D-080, round 4 review). What is
+       still open is the account's as it is now (the 21 December demo run, E; fix round 27, D-02-R27-01). A week gone reads only what was
+       raised by its end (asOf): the week of 11 to 17 January, built again on the 21st, told the lead what Mercy said on the 18th (fix round
+       25, D-12-R25-06), and then, built again with nothing, lost what the lead had to settle (fix round 26, K). */
     const leadsItems = ground.initiatorId
-      ? (((await whatTodayReads(this.prisma, groundId, { userId: ground.initiatorId, isAdmin: false }, { everyThingForTheLead: true, markTargetsSaidAgain: true }).catch(() => ({} as any)))?.forTheLead ?? []) as any[])
+      ? (((await whatTodayReads(this.prisma, groundId, { userId: ground.initiatorId, isAdmin: false }, { everyThingForTheLead: true, markTargetsSaidAgain: true, asOf: week.end.getTime() > Date.now() ? null : at }).catch(() => ({} as any)))?.forTheLead ?? []) as any[])
       : [];
-    /* When each wait behind one was first raised, so one still open from before this week reads as a blocker that keeps coming back. */
-    const handoffIds = leadsItems.map((x) => String(x.id ?? '')).filter((id) => id.startsWith('handoff-')).map((id) => id.slice('handoff-'.length));
-    const raisedAt = new Map<string, Date>(handoffIds.length
-      ? ((await (this.prisma as any).groundDependency?.findMany?.({ where: { id: { in: handoffIds } }, select: { id: true, createdAt: true } })?.catch?.(() => []) ?? []) as any[]).map((d) => [d.id, d.createdAt])
-      : []);
-    const forTheLead = leadsItems.map((x) => {
-      const id = String(x.id ?? '');
-      const from = aBlockerFromBeforeTheWeek(whereItComesFrom(id), id.startsWith('handoff-') ? raisedAt.get(id.slice('handoff-'.length)) : null, start);
-      return { do: namesOff(x.decide), why: namesOff(x.why), ...(x.changes ? { changes: namesOff(x.changes) } : {}), from, ...(x.onlyATargetSaidAgain ? { onlyATargetSaidAgain: true as const } : {}), ...(id.startsWith('not-told-') ? { untoldGoal: true as const } : {}) };
-    });
+    const forTheLead = this.asThingsForTheLead(leadsItems, start, namesOff, account.waits);
 
     const lastAt = done.map((c) => c.completedAt).filter(Boolean).map((d) => new Date(d)).sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
     const periods = [...new Set(done.filter((c) => !c.isSetup && typeof c.sessionNumber === 'number').map((c) => periodOf({ sessionNumber: c.sessionNumber, when: c.completedAt }, ground)))];
@@ -463,7 +517,16 @@ export class TheWeeklyReportService {
       periods,
       eachPerson,
       /* A daily session left open is due once for each working day of the week it stayed open (final real-model check, item 14). */
-      checkIns: { due: dueCount + (await this.theDaysLeftOpenThisWeek(ground, due, start, at)), made },
+      /*
+       * THE WEEK'S HEADLINE COUNTS THE SAME PEOPLE, IN THE SAME CALENDAR WEEK, AS THE LINE ABOUT EACH OF THEM (fix plan 17, W3: D-02-R17-03,
+       * D-12-R17-07, D-08-R17-07). It counted the round's sessions answered at any time, so D2U2's week read "100% of check-ins made this
+       * week" beside six lines saying "has not checked in this week". A daily check-in is due each working day, so it still counts the
+       * week's sessions, and only the answers made in the week.
+       */
+      checkIns: {
+        due: thisWeeks.reduce((n, c) => n + c.people.length, 0) + (String(ground.cadence ?? '').toUpperCase() === 'DAILY' ? await this.theDaysLeftOpenThisWeek(ground, due, start, at) : 0),
+        made: thisWeeks.reduce((n, c) => n + c.people.filter((mine) => mine.some((m) => !!m.answeredOn && m.answeredOn.getTime() <= at.getTime())).length, 0),
+      },
       counts,
       targets,
       namedByMoreThanOne,
@@ -494,21 +557,19 @@ export class TheWeeklyReportService {
 
   async read(groundId: string, who: { userId: string; role?: string | null; organizationId?: string | null }, now: Date = new Date(), week?: string | null): Promise<TheWeeklySentences> {
     if (week != null && !/^\d{4}-\d{2}-\d{2}$/.test(week)) throw new BadRequestException('Pick a week by the date of its Monday, for example 2026-09-21.');
-    /* Nobody held for a seat reads the weekly report either (privacy sweep finding 3). */
+    /* Nobody held for a seat, or waiting for an admin's yes in this check-in's organisation, reads the weekly report either (privacy sweep finding 3, row 5). */
     await refuseSomeoneHeldForASeat(this.prisma as any, groundId, who.userId);
-    /* Nor anyone waiting for the organisation's approval (row 5). */
-    await refuseSomeoneAwaitingTheOrganisation(this.prisma as any, who.userId, CANNOT_READ_THE_REPORT_YET);
     const ground: any = await this.prisma.ground.findUnique({
       where: { id: groundId },
       select: {
         organizationId: true, initiatorId: true, createdByUserId: true, scenario: true, startedFrom: true, peersVisibleToEachOther: true, whoSeesTargets: true, cadence: true, cadenceDays: true,
         /* Decision 75, item 2: the admin asked to approve an evaluation check-in reads it. */
-        status: true, approvedById: true,
-        participants: { select: { id: true, userId: true, partyType: true, createdAt: true, email: true, nameGiven: true, organisationGiven: true, roleAsDescribed: true, cameThroughTheLink: true, user: { select: { firstName: true, lastName: true, email: true } } } },
+        status: true, approvedById: true, mode: true,
+        participants: everybodyTheLettersBelongTo({ roleAsDescribed: true, cameThroughTheLink: true, user: { select: { firstName: true, lastName: true, email: true } } }),
       } as any,
     });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
-    const viewer: Viewer = { userId: who.userId, role: who.role, organizationId: who.organizationId };
+    const viewer: Viewer = { userId: who.userId, role: who.role, organizationId: who.organizationId, readsByDuty: await readsTheOrganisationByDuty(this.prisma, who.userId, who.organizationId) };
     const level = whatTheyMayRead(who.userId, viewer, ground);
     /* Somebody with no reach, and an admin who was not given access to an evaluation check-in, read nothing. */
     if (!level) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
@@ -568,10 +629,12 @@ export class TheWeeklyReportService {
     if (!eachPerson.length) out.saying = viewerIsLead ? NOTHING_YET_THIS_WEEK : 'Nothing has been written about you this week yet.';
     if (!facts) return finish(out);
     /* Somebody who leads the same department, and is not in this check-in, reads the sentence rule above and nothing more. */
-    if (!viewerIsLead && !me) return finish(out);
+    const byDuty = !viewerIsLead && !me && readsByTheirDuty(viewer, ground);
+    if (!viewerIsLead && !me && !byDuty) return finish(out);
 
     /* A daily check-in's week to its last check-in, and when it was written (W-1), where Release 1's switch is on; off, as before. */
-    out.heading = releaseOne ? theWeeksHeading(latest.weekStart, facts.lastAt, now, { cadence: facts.cadence ?? ground.cadence ?? null, writtenAt: latest.builtAt }) : theWeeksHeading(latest.weekStart, facts.lastAt, now);
+    const zone = (await theOrganisationsZone(this.prisma as any, ground.organizationId).catch(() => null)) ?? THE_PRODUCTS_OWN_ZONE;
+    out.heading = theWeeksHeading(latest.weekStart, facts.lastAt, now, releaseOne ? { cadence: facts.cadence ?? ground.cadence ?? null, writtenAt: latest.builtAt, zone } : { zone });
     /* The week in words, by label, where the week kept it and Release 1's switch is on (the-sales-week-in-words). */
     const words = releaseOne && facts.sales?.words ? facts.sales.words : null;
     /* The stall rule as the board reads it now (5df571256): with none set, no deal hit a stall rule, whatever the week kept. */
@@ -582,7 +645,7 @@ export class TheWeeklyReportService {
 
     /* THE WEEK IN NUMBERS. The team's check-ins, the things said with proof, and every target this reader may read. */
     const sum = (xs: AWeeksCount[]) => xs.reduce((a, c) => ({ said: a.said + c.said, documented: a.documented + c.documented, estimated: a.estimated + c.estimated, fromMemory: a.fromMemory + c.fromMemory }), { said: 0, documented: 0, estimated: 0, fromMemory: 0 });
-    const theirCounts = viewerIsLead ? sum(facts.counts) : sum(facts.counts.filter((c) => c.participantId === me?.id));
+    const theirCounts = viewerIsLead || byDuty ? sum(facts.counts) : sum(facts.counts.filter((c) => c.participantId === me?.id));
     const shownTargets = targetsFor(
       facts.targets.map((t) => ({ ...t })) as any[],
       me?.id ?? null,
@@ -602,7 +665,7 @@ export class TheWeeklyReportService {
        in it reads them only where the check-in's "who sees targets" is EVERYBODY, as on the board.
        With THEIR_OWN they read the counts alone. An admin who only reads, the chief executive included,
        reads them too (decision 86, which reverses that part of decision 73). */
-    const readsTheAims = viewerIsLead || (!!me && ground.whoSeesTargets === 'EVERYBODY');
+    const readsTheAims = viewerIsLead || byDuty || (!!me && ground.whoSeesTargets === 'EVERYBODY');
     /*
      * ON A SALES CHECK-IN (Hafsah's answer of 17 October): check-ins made, then the week's deals, then only the targets the
      * lead set that the deals count, each read like the board's counts. Every other check-in reads as it always has.
@@ -610,6 +673,13 @@ export class TheWeeklyReportService {
     const targetFigures = (facts.sales
       ? theSalesTargetsToList(shownUntold).map((t) => ({ t, f: aSalesTargetThisWeek(t, whoseIs(t), readsTheAims) }))
       : shownUntold.map((t) => ({ t, f: aTargetThisWeek(t, whoseIs(t), readsTheAims) }))).filter((x) => !!x.f) as { t: any; f: AFigure }[];
+    /* What each person last reported, beside the count it is not yet part of, as the board says it: to whoever runs it, and to the person. */
+    for (const x of targetFigures) {
+      const beside = ((x.t.reported ?? []) as AFigureReported[]).filter((r) => runsTheCheckIn || r.participantId === me?.id)
+        .map((r) => whatTheyReportedBesideTheTarget({ ...r, on: new Date(r.on) }, { name: whoIs(r.participantId), isYou: r.participantId === me?.id }, x.t.count, now))
+        .filter(Boolean);
+      if (beside.length) x.f = { ...x.f, says: [x.f.says, ...beside].join(' ') };
+    }
     /*
      * On a sales check-in, the kit's five (Hafsah's point 23, 18 October): check-ins made, deals moved stage, moves backed by a
      * photo or document, sales closed, and deals at the stall rule, counted from the deals. No list of targets and aims: the
@@ -619,15 +689,16 @@ export class TheWeeklyReportService {
       ? [theCheckInsMade(facts.checkIns.due, facts.checkIns.made), ...theSalesWeekFigures(facts.sales)]
       : [
         theCheckInsMade(facts.checkIns.due, facts.checkIns.made),
-        theThingsWithProof(theirCounts.said, theirCounts.documented, !viewerIsLead),
+        theThingsWithProof(theirCounts.said, theirCounts.documented, !viewerIsLead && !byDuty),
         ...targetFigures.map((x) => x.f),
       ]).filter((f): f is AFigure => !!f).map((f) => ({ figure: f.figure, of: served(f.of), says: served(f.says) }));
+    /* The chief executive or finance, by their duty, read the team's week in numbers. What is about one person stays with that person and the lead. */
+    if (byDuty) { delete out.saying; return finish(out); }
 
     /*
      * WHAT THIS WEEK SHOWS, ON A SALES CHECK-IN, FROM THE DEALS (Hafsah's point 24): the team in a sentence, then what each person's
      * own deals did, never a count of the words somebody named. A person reads only what is about their own deals.
      */
-    const zone = facts.sales ? ((await theOrganisationsZone(this.prisma as any, ground.organizationId).catch(() => null)) ?? THE_PRODUCTS_OWN_ZONE) : THE_PRODUCTS_OWN_ZONE;
     const sayAs = (pid: string | null): string => (pid && me && pid === me.id ? 'you' : pid ? whoIs(pid) : 'somebody');
     const reader = { whole: viewerIsLead, me: me?.id ?? null };
     const shows = facts.sales ? whatTheSalesWeekShows(facts.sales, reader, sayAs, zone) : null;
@@ -712,16 +783,19 @@ export class TheWeeklyReportService {
        * nothing more about it; a goal she has not told its person about stays on Today, where its own words are.
        */
       const ranked = (words?.forTheLead ?? []).map((t) => forTheLeadToDo(t));
-      const tokens = (t: string) => (t.match(/\b(?:[A-Z][a-z]{2,}|\d[\d,]{2,})\b/g) ?? []).filter((w) => !/^(?:Participant|Decide|Answer|Tell|You|The|Sort|What)$/.test(w));
+      const tokens = (t: string) => (t.match(new RegExp(String.raw`\b(?:[A-Z][a-z]{2,}|${A_NUMBER})\b`, 'g')) ?? ([] as string[])).filter((w: string) => w.length >= 3 && !/^(?:Participant|Decide|Answer|Tell|You|The|Sort|What)$/.test(w));
       const saidAlready = new Set(ranked.flatMap((t) => tokens(`${t.do} ${t.why}`)));
-      const kept = facts.forTheLead
+      /* A wait that has ended is not hers to do. The week is built again whenever the record changes, from the account, so what is kept
+         already leaves it out, and opening the page reads no wait (one-source plan, step 4; retest 22, D-02-R22-03; the 21 December demo run,
+         F2.3). */
+      const kept = (facts.forTheLead ?? [])
         .filter((t) => !(releaseOne && t.onlyATargetSaidAgain))
-        .filter((t) => !(words && (t.untoldGoal || /^Tell .+ about the goal you set for /.test(t.do))))
-        .filter((t) => !(words && /^a blocker/.test(t.from) && tokens(`${t.do} ${t.why}`).some((w) => saidAlready.has(w))))
+        .filter((t) => !(words && t.untoldGoal))
+        .filter((t) => !(words && (t.from === 'a blocker' || t.from === 'a blocker that keeps coming back') && tokens(`${t.do} ${t.why}`).some((w) => saidAlready.has(w))))
         .map(({ onlyATargetSaidAgain: _o, untoldGoal: _u, ...t }) => forTheLeadToDo(t));
       /* On a sales check-in, each deal at the stall rule is hers to ask about, from the plan's own rule (Hafsah's point 25). */
       const stalled = facts.sales ? theStalledDealsToAskAbout(facts.sales, sayAs, zone) : [];
-      out.forNextWeek = [...ranked, ...kept, ...stalled].map((t) => ({ do: served(t.do), why: served(t.why), comesFrom: t.comesFrom }));
+      out.forNextWeek = [...ranked, ...kept, ...stalled].map((t) => ({ do: served(t.do), why: served(t.why), comesFrom: t.comesFrom, ...(t.aboutIds?.length ? { aboutIds: t.aboutIds } : {}) }));
       if (words) out.forNextWeekIsRanked = true;
     }
     else if (me) out.forNextWeek = facts.open.filter((c) => c.participantId === me.id).map(yourOwnToDo).filter((t): t is AThingToDo => !!t).slice(0, 5).map((t) => ({ do: served(t.do), why: t.why, comesFrom: t.comesFrom }));
@@ -747,27 +821,42 @@ export class TheWeeklyReportService {
     return finish(out);
   }
 
+  /** Today's items for the lead as the week says them, with a blocker raised before the week read as one that keeps coming back. */
+  private asThingsForTheLead(items: any[], start: Date, namesOff: (t: string) => string, waits: readonly { id: string; createdAt: Date }[]): AThingForTheLead[] {
+    const raisedAt = new Map(waits.map((d) => [d.id, d.createdAt]));
+    return items.map((x) => {
+      const id = String(x.id ?? '');
+      const from = aBlockerFromBeforeTheWeek(whereItComesFrom(id), id.startsWith('handoff-') ? raisedAt.get(id.slice('handoff-'.length)) : null, start);
+      return { do: namesOff(x.decide), why: namesOff(x.why), ...(x.changes ? { changes: namesOff(x.changes) } : {}), from, ...(x.onlyATargetSaidAgain ? { onlyATargetSaidAgain: true as const } : {}), ...(id.startsWith('not-told-') ? { untoldGoal: true as const } : {}), ...(Array.isArray(x.aboutIds) && x.aboutIds.length ? { aboutIds: x.aboutIds as string[] } : {}) };
+    });
+  }
+
   /** The patterns this reader may read, as they read them everywhere else, that came up in a period of this week. */
   private async threeInARow(groundId: string, ground: any, facts: TheWeeksFacts, me: any, readerUserId: string, labels: Map<string, string>, whoIs: (pid: string) => string, now: Date) {
     if (!facts.periods.length) return [];
     if (!(await thePersonJudgementsAreOnFor(this.prisma, groundId))) return [];
-    const rows: any[] = ((await ((this.prisma as any).patternDetection?.findMany?.({ where: { groundId }, select: PATTERN_ROW_SELECT }) ?? Promise.resolve([])).catch(() => [])) ?? []) as any[];
+    /* A failed read fails the page; it never reads as "Nothing happened three check-ins in a row this week." (D-241). */
+    const rows: any[] = ((await (this.prisma as any).patternDetection?.findMany?.({ where: { groundId }, select: PATTERN_ROW_SELECT })) ?? []) as any[];
     const lead = (ground.participants ?? []).find((p: any) => p.partyType === PartyType.INITIATOR) ?? null;
     const served = servedPatterns(rows, { participantId: me?.id ?? null, runsIt: runsItForAPattern(ground, readerUserId) }, {
       leadParticipantId: lead?.id ?? null,
       isDaily: ground.cadence === 'DAILY',
       now,
     });
-    const thisWeek = new Set(facts.periods);
-    /* What the record shows about each person (layer 2), for whoever runs it only (F2, 2 November 2026): each pattern that holds and
-       rests on something from a check-in of this week. */
+    /*
+     * OVER THE WHOLE RECORD UP TO THIS WEEK (20-day run, day 01, D-080). Only patterns with an instance in this week's own check-ins were kept,
+     * so Musa's late paper checks, seen in check-ins 1 to 3 and said again in 4, read "Nothing happened three check-ins in a row this week."
+     * A pattern that holds by the end of this week is this week's, whichever check-ins it was seen in.
+     */
+    const upTo = Math.max(...facts.periods);
+    /* What the record shows about each person (layer 2), for whoever runs it only (F2, 2 November 2026). */
     const people = runsItForAPattern(ground, readerUserId) ? await theNewestRecordOfEachPerson(this.prisma, groundId) : [];
     const acrossTime = theRecordAsServedPatterns(people.map((one) => ({
       ...one,
-      record: { ...one.record, patterns: one.record.patterns.filter((p) => p.instances.some((i) => thisWeek.has(periodOf({ sessionNumber: i.sessionNumber, when: i.on }, ground)))) },
+      record: { ...one.record, patterns: one.record.patterns.filter((p) => p.instances.some((i) => periodOf({ sessionNumber: i.sessionNumber, when: i.on }, ground) <= upTo)) },
     })));
     return [
-      ...served.filter((p) => (rows.find((r) => r.id === p.id)?.seenInSessions ?? []).some((n: number) => thisWeek.has(n))),
+      ...served.filter((p) => (rows.find((r) => r.id === p.id)?.seenInSessions ?? []).some((n: number) => n <= upTo)),
       ...acrossTime,
     ]
       .filter((p) => p.yours || labels.has(p.participantId))

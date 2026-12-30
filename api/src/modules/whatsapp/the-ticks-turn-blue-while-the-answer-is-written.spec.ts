@@ -96,7 +96,7 @@ describe('where it is called from', () => {
        the routing as `reading`, which calls it once the sender is known to be somebody's, and before the model is asked, which is
        the wait it exists to cover. */
     const route = inbound.slice(inbound.indexOf('private async route('));
-    const known = route.indexOf('if (!who.personId && !who.userId)');
+    const known = route.indexOf('if (!who.personId && !who.userId && !who.onThePhone)');
     const reading = route.indexOf('await out.reading?.();');
     expect(known).toBeGreaterThan(-1);
     expect(reading).toBeGreaterThan(known);

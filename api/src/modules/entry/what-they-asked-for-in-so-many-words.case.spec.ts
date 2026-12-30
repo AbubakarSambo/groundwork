@@ -27,15 +27,12 @@ describe('how often, and for how long', () => {
   });
 });
 
+/* Changed 27 November 2026 (Halden quarter test, R68): the name is no longer read by a word pattern here. "The check-in is called
+   Weekly cash book" passed it and the card stayed empty; the setup reading takes the name however it is said (see
+   the-name-she-said-reaches-the-card.spec.ts). */
 describe('the name', () => {
-  it('"Call it X" is the name, without the instruction after it', () => {
-    expect(whatTheyAskedFor(['Call it New starter onboarding. Start it now.']).name).toBe('New starter onboarding');
-    expect(whatTheyAskedFor(['Call it Sales team, last quarter']).name).toBe('Sales team, last quarter');
-    expect(whatTheyAskedFor(['Call it Website relaunch and start it now']).name).toBe('Website relaunch');
-    expect(whatTheyAskedFor(['Please name it "Weekly pulse".']).name).toBe('Weekly pulse');
-  });
-  it('no name is made up from a sentence that only says called', () => {
-    expect(whatTheyAskedFor(['The team is called Harbor Foods and I lead it.']).name).toBeUndefined();
+  it('is not read from the words here, so nothing is matched or made up', () => {
+    expect((whatTheyAskedFor(['Call it New starter onboarding. Start it now.']) as any).name).toBeUndefined();
   });
 });
 

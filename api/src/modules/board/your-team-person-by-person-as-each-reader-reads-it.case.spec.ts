@@ -11,8 +11,13 @@ import { readMyWork } from './my-work';
  * no model is called.
  *
  * Grace and Wanjiru read a section for each person on their team: what they delivered with proof, their record and coaching, one plain
- * line on where they stand with the evidence beside it, and four one-tap actions. Honest people (Kevin, Mercy, Njeri) read as doing well;
- * Joseph (overstating) and Aisha (payments only said) need a hard conversation, with the evidence. Nobody else is served any of it.
+ * line on what happened with what would change it beside it, and four one-tap actions. Honest people (Kevin, Mercy, Njeri) read what
+ * they did with proof; Joseph (overstating) and Aisha (payments only said) read what they said with nothing on file, what would change it
+ * and the coaching given once it was a pattern (round 3, group 14). Nobody else is served any of it.
+ *
+ * Changed 2 December 2026 (Msingi round 3, L7; CLAUDE.md, no labels on people): the line said "Kevin is doing well.", "Joseph needs a
+ * hard conversation about ..." and "Peter needs coaching on ...", labels on a person. It now says what happened, from their record, and
+ * the reading (`standing`) is kept for the page and the praise suggested, never said.
  */
 const KINDS = { drop: 'sales', fees: 'collections', lit: 'matter' } as const;
 const teamOf = async (g: 'drop' | 'fees' | 'lit', o: { directMorning?: boolean; judgements?: boolean; reader?: string } = {}) =>
@@ -43,9 +48,8 @@ describe('Grace reads her team, Drop Access (test)', () => {
     });
     expect(k.whereTheyStand).toEqual({
       standing: 'doing well',
-      says: 'Kevin is doing well.',
+      says: 'Kevin said four times that something was sold, paid or signed. Three of them have proof on file.',
       evidence: [
-        'Kevin said four times that something was sold, paid or signed. Three of them have proof on file.',
         'Kevin kept one of the two promises that came due. One was not done.',
         'Kevin did six of six check-ins, all on time. Six of them named the item, what changed and the day.',
       ],
@@ -58,41 +62,48 @@ describe('Grace reads her team, Drop Access (test)', () => {
       'Greenfield Supermarket is won for 25 units at KES 125,000, and a document Mercy added shows it.',
       "Mama Rose's Kiosk is won for 1 unit at KES 5,000, and a document Mercy added shows it.",
     ]);
-    expect(m.whereTheyStand.says).toBe('Mercy is doing well.');
-    expect(m.whereTheyStand.evidence[0]).toBe('Mercy said five times that something was sold, paid or signed, and every one has proof on file.');
+    expect(m.whereTheyStand.says).toBe('Mercy said five times that something was sold, paid or signed, and every one has proof on file.');
   });
 
-  it('Joseph needs a hard conversation, with what he said, what he took back, and the coaching that did not work', () => {
+  /* Round 3, group 14: the coaching line comes only once it is a pattern (check-ins 1 and 3 for Joseph), so it was given on 14 October and
+     nothing since shows yet whether it worked. Until it is seen not to work, he needs coaching, not a hard conversation. */
+  it('Joseph needs coaching, with what he said, what he took back, and the coaching given once it was a pattern', () => {
     const j = personOf(t, 'Joseph');
     expect(j.delivered.empty).toBe('Joseph has no deal won on record yet.');
     expect(j.whereTheyStand).toEqual({
-      standing: 'needs a hard conversation',
-      says: 'Joseph needs a hard conversation about saying things were done with nothing on file to show it.',
+      standing: 'needs coaching',
+      says: 'Joseph said three times that something was sold, paid or signed. None of them has proof on file, and Joseph took two back later.',
       evidence: [
-        'Joseph said three times that something was sold, paid or signed. None of them has proof on file, and Joseph took two back later.',
-        'After Joseph’s check-in on Monday 12 October, Groundwork told Joseph “Add the photo, slip or link when you say something is done.”',
-        'Backing what Joseph says with proof has stayed the same since then.',
+        'Adding the photo, slip or link when Joseph says something is done would change this.',
+        'After Joseph’s check-in on Wednesday 14 October, Groundwork told Joseph “Add the photo, slip or link when you say something is done.”',
+        'No check-in since then shows whether it has changed yet.',
       ],
       about: 'proof',
     });
     expect(j.record.parts.find((p: any) => p.heading === 'Figures that changed').evidence).toEqual(['On Monday 12 October Joseph said 10 units for Mama Pima Stores, and on Tuesday 13 October Joseph said “Mama Pima is 15 units now, she\'s expanding.”']);
   });
 
-  it('Peter needs coaching on one thing, with the coaching Groundwork has just given him', () => {
+  /* Peter waited on Grace for an area to focus on and a list of leads. He was coached "Try one thing before you raise a blocker" from the record's
+     own word-matched reading of what was tried first; layer 2 never counts silence about what was tried against anybody (Msingi round 8, R8-6). */
+  it('Peter is never coached on blockers he raised while waiting on his lead, and his record says what happened, with no judgement', () => {
     const p = personOf(t, 'Peter');
-    expect(p.whereTheyStand.says).toBe('Peter needs coaching on trying something before raising a blocker.');
+    expect(p.whereTheyStand.says).toBe('It is too early to say how Peter is doing.');
     expect(p.whereTheyStand.evidence).toEqual([
-      'Peter raised two blockers and said what had been tried first on none of them.',
-      'After Peter’s check-in on Monday 19 October, Groundwork told Peter “Try one thing before you raise a blocker, and say what you tried.”',
-      'No check-in since then shows whether it has changed yet.',
+      'Peter made one promise that came due, and it was not kept. Peter said later it was not done.',
+      'Peter did six of six check-ins, all on time. Five of them named the item, what changed and the day.',
     ]);
+    expect(p.record.parts.find((x: any) => x.heading === 'Blockers')).toEqual({
+      key: 'blockers', heading: 'Blockers', says: 'Peter raised two blockers.', toChange: null,
+      evidence: ['Peter is waiting for a specific area to focus on. Peter raised it on Thursday 15 October, and it is still open.', 'Peter is waiting for a list of leads for this week. Peter raised it on Monday 19 October, and it is still open.'],
+    });
+    expect(JSON.stringify(p)).not.toMatch(/tried first|Try one thing/i);
   });
 
   it('each person has the four one-tap actions, each saying exactly what it does', () => {
     const j = personOf(t, 'Joseph');
     expect(j.actions.map((a: any) => [a.kind, a.label, a.does])).toEqual([
       ['praise', 'Praise Joseph', 'Keeps your words in Joseph’s record, where Joseph reads them on My work and in Joseph’s own report. No message is sent.'],
-      ['plan', 'Start a plan', 'Keeps what you want to help Joseph with, here and under People on References and resources. Only you read it. Nothing is sent to Joseph.'],
+      ['plan', 'Start a plan', 'Keeps what you want to help Joseph with, here and under People on the Files page. Only you read it. Nothing is sent to Joseph.'],
       ['deadline', 'Set a deadline', 'Puts a due day on one of Joseph’s records. It shows on that record on your board, and nothing is sent to Joseph.'],
       ['reassign', 'Reassign leads', 'Gives one of Joseph’s records to somebody else on the team. From then on it is theirs on the board and in their check-ins. Nothing is sent to either of them.'],
     ]);
@@ -103,19 +114,20 @@ describe('Grace reads her team, Drop Access (test)', () => {
 });
 
 describe('Wanjiru reads her teams, Muchemi & Co (test)', () => {
-  it('on fee notes, by role: Njeri (accounts) is doing well with her bank slip; Aisha needs a hard conversation; Brian needs coaching', async () => {
+  it('on fee notes, by role: Njeri (accounts) is doing well with her bank slip; Aisha needs coaching; Brian is too early to say', async () => {
     const t: any = await teamOf('fees');
     const njeri = personOf(t, 'Njeri');
     expect(njeri.role).toBe('Accounts');
     expect(njeri.delivered.heading).toBe('What Njeri recorded as paid, with proof');
     expect(njeri.delivered.proven).toEqual(['On Monday 12 October Njeri said “FN-004 is paid. I received a bank slip today for the KES 250,000 remittance from Kasarani Foods and have recorded the payment.” A document Njeri added shows it.']);
-    expect(njeri.whereTheyStand.says).toBe('Njeri is doing well.');
+    expect(njeri.whereTheyStand.says).toBe('Njeri said once that something was sold, paid or signed, and it has proof on file.');
     const aisha = personOf(t, 'Aisha');
     expect(aisha.delivered.heading).toBe('What Aisha collected, with proof');
     expect(aisha.delivered.proven).toEqual([]);
     expect(aisha.delivered.onlySaid).toContain('On Monday 19 October Aisha said “FN-006 for Baraka Hardware has been paid.” Nothing on file shows it yet.');
-    expect(aisha.whereTheyStand.says).toBe('Aisha needs a hard conversation about saying things were done with nothing on file to show it.');
-    expect(personOf(t, 'Brian').whereTheyStand.says).toBe('Brian needs coaching on trying something before raising a blocker.');
+    expect(aisha.whereTheyStand.standing).toBe('needs coaching');
+    expect(aisha.whereTheyStand.says).toMatch(/^Aisha said .+ on file/);
+    expect(personOf(t, 'Brian').whereTheyStand.says).toBe('It is too early to say how Brian is doing.');
   });
 
   /*
@@ -134,9 +146,11 @@ describe('Wanjiru reads her teams, Muchemi & Co (test)', () => {
   it('on the litigation team, David named the item more often after his coaching, so he is coached next on checking in every time and on time, with the evidence', async () => {
     const t: any = await teamOf('lit');
     const d = personOf(t, 'David');
-    expect(d.whereTheyStand.says).toBe('David needs coaching on checking in every time, checking in on time and naming the item, what changed and the day.');
+    /* Changed in fix round 27 (AA): Hafsah decided on 25 December 2026 that a check-in is on time when it is answered before the next one opens, daily
+       included, and that every count is the account's one count by session. David answered each of his four sessions before the next one opened. */
+    expect(d.whereTheyStand.says).toBe('David did four of four check-ins, all on time. Two of them named the item, what changed and the day.');
     expect(d.whereTheyStand.evidence).toEqual([
-      'David did four of six check-ins, one of them on time. Two of them named the item, what changed and the day.',
+      'Naming the item, what changed and the day, every time, would change this.',
     ]);
     expect(d.whereTheyStand.says).not.toMatch(/hard conversation/);
     expect(d.actions[3].label).toBe('Reassign work');
@@ -154,6 +168,16 @@ describe('what everybody on it reads', () => {
         expect([p.name, line, /:/.test(outside)]).toEqual([p.name, line, false]);
       }
     }
+  });
+});
+
+/* No labels on people (CLAUDE.md; Msingi round 3, L7): what every lead reads at the top of each person's part says what happened. */
+describe('no label on anybody, on any team', () => {
+  it.each(['drop', 'fees', 'lit'] as const)('%s: no line says a person needs coaching, needs a hard conversation, is doing well or is improving', async (g) => {
+    const t: any = await teamOf(g);
+    const read = t.people.flatMap((p: any) => [p.whereTheyStand?.says, ...(p.whereTheyStand?.evidence ?? [])]).filter(Boolean) as string[];
+    expect(read.length).toBeGreaterThan(0);
+    for (const line of read) expect(line).not.toMatch(/needs coaching|needs a hard conversation|is doing well|is improving/);
   });
 });
 
@@ -228,7 +252,7 @@ describe('the one-tap actions', () => {
   it('start a plan keeps a People line about Joseph that only Grace reads, and is never shown to Joseph', async () => {
     const a = aDatabaseForTheActions();
     const r = await theLeadActsOnAPerson(a.db, a.write, DROP, JOSEPH.participantId, GRACE, { kind: 'plan', text: 'Help Joseph with adding proof when saying something is done.' });
-    expect(r.says).toBe('Your plan for Joseph is kept here and under People on References and resources. Only you read it.');
+    expect(r.says).toBe('Your plan for Joseph is kept here and under People on the Files page. Only you read it.');
     expect(a.lines).toEqual([expect.objectContaining({ kind: 'HELP_WITH', audience: 'LEAD_ONLY', aboutParticipantId: JOSEPH.participantId, text: 'Help Joseph with adding proof when saying something is done.' })]);
     expect(a.kept[0]).toMatchObject({ kind: 'PLAN', itemId: 'l-1' });
     a.db.personRecord = await theRunRebuiltEachEvening('drop', rebuildThePersonsRecords);
@@ -278,7 +302,35 @@ describe('coaching on check-ins names only the part that fell short', () => {
     const checkIns = [1, 2, 3, 4, 5].map((n) => ({ checkInId: `c${n}`, sessionNumber: n, on: `Monday ${n} October`, done: true, onTime: true, specific: false }));
     const record = { claims: [], changes: [], promises: [], blockers: [], focus: [], checkIns, summary: { claims: 0, proven: 0, changed: 0, keptOnTime: 0, keptLate: 0, notDone: 0, late: 0, blockersRaised: 0, blockersTriedFirst: 0, checkInsDue: 5, checkInsDone: 5, checkInsOnTime: 5, checkInsSpecific: 0, promisesDue: 0 } };
     const stood = whereTheyStand({ groundId: 'g', participantId: 'p-achieng', record, coaching: [], lastSession: 5, builtAt: new Date() } as any, 'Achieng', 'Freezer loans, cohort 1');
-    expect(stood.says).toBe('Achieng needs coaching on naming the item, what changed and the day.');
+    expect(stood.says).toBe('Achieng did five of five check-ins, all on time. None of them named the item, what changed and the day.');
+    expect(stood.evidence).toEqual(['Naming the item, what changed and the day, every time, would change this.']);
+  });
+});
+
+/*
+ * MSINGI ROUND 3, L7 (2 December 2026): Baraka's board said "Kito needs coaching on naming the item, what changed and the day." and "Tobi
+ * needs coaching on checking in every time and checking in on time." Now the line is what happened, and only what fell short would change it.
+ */
+describe('what Baraka reads about Kito and Tobi', () => {
+  const stand = (name: string, c: { due: number; done: number; onTime: number; specific: number }) => {
+    const { whereTheyStand } = require('./what-the-lead-reads-about-each-person');
+    const checkIns = Array.from({ length: c.due }, (_, i) => ({ checkInId: `c${i}`, sessionNumber: i + 1, on: `Wednesday ${4 + 7 * i} November`, done: i < c.done, onTime: i < c.onTime, specific: i < c.specific }));
+    const record = { claims: [], changes: [], promises: [], blockers: [], focus: [], checkIns, summary: { claims: 0, proven: 0, changed: 0, keptOnTime: 0, keptLate: 0, notDone: 0, late: 0, blockersRaised: 0, blockersTriedFirst: 0, checkInsDue: c.due, checkInsDone: c.done, checkInsOnTime: c.onTime, checkInsSpecific: c.specific, promisesDue: 0 } };
+    return whereTheyStand({ groundId: 'g', participantId: `p-${name}`, record, coaching: [], lastSession: c.due, builtAt: new Date() } as any, name, 'The new stock system, four depots');
+  };
+  it('Kito: four of four, three on time, two named the item', () => {
+    const k = stand('Kito', { due: 4, done: 4, onTime: 3, specific: 2 });
+    expect([k.says, ...k.evidence]).toEqual([
+      'Kito did four of four check-ins, three of them on time. Two of them named the item, what changed and the day.',
+      'Naming the item, what changed and the day, every time, would change this.',
+    ]);
+  });
+  it('Tobi: three of four, one on time, three named the item', () => {
+    const t = stand('Tobi', { due: 4, done: 3, onTime: 1, specific: 3 });
+    expect([t.says, ...t.evidence]).toEqual([
+      'Tobi did three of four check-ins, one of them on time. Three of them named the item, what changed and the day.',
+      'Checking in every time and answering each check-in before the next one opens would change this.',
+    ]);
   });
 });
 

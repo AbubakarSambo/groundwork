@@ -7,7 +7,7 @@ import { AuthService } from './auth.service';
 import { GoogleCallbackGuard, GoogleStartGuard } from './google-callback.guard';
 import { aPathInThisApp } from '../../common/a-path-in-this-app';
 import { RegisterDto, LoginDto, AuthResponseDto, VerifyEmailDto, SetPasswordDto, ResendVerificationDto, ForgotPasswordDto, ResetPasswordDto, MagicLinkRegisterDto, MemberSigninDto, UpdateProfileDto, EntrySaveDto, CreateOrganisationDto } from './dto';
-import { Public, CurrentUser, CurrentUserData } from '../../common';
+import { AsksForAProperSignIn, Public, CurrentUser, CurrentUserData } from '../../common';
 import { aNameFromAnEmailAddress } from '../../common/an-email-domain';
 
 /**
@@ -324,7 +324,7 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Create your own organisation and switch into it, keeping the one you were listed in' })
   async startMyOwnWorkspace(@CurrentUser() user: CurrentUserData) {
-    return this.authService.startMyOwnWorkspace(user.id);
+    return this.authService.startMyOwnWorkspace(user.id, {}, (user.signedInVia as any) ?? 'password');
   }
 
   /**
@@ -339,7 +339,7 @@ export class AuthController {
   async createOrganisation(@CurrentUser() user: CurrentUserData, @Body() dto: CreateOrganisationDto) {
     const name = (dto.name ?? '').trim();
     if (name.length < 2) throw new BadRequestException('Give the organisation a name of at least two letters.');
-    return this.authService.startMyOwnWorkspace(user.id, { name, billingEmail: dto.billingEmail, teamSize: dto.teamSize });
+    return this.authService.startMyOwnWorkspace(user.id, { name, billingEmail: dto.billingEmail, teamSize: dto.teamSize }, (user.signedInVia as any) ?? 'password');
   }
 
   @Get('me')
@@ -377,6 +377,7 @@ export class AuthController {
   }
 
   @Post('request-password-setup')
+  @AsksForAProperSignIn()
   @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Generate a password-setup token for the current user' })
@@ -386,6 +387,7 @@ export class AuthController {
 
   /* Not admin-only by decorator (Hafsah, 21 November 2026): the organisation's "Who can add people" decides, through the one rule. */
   @Post('team-invite')
+  @AsksForAProperSignIn()
   @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
   @Throttle({ global: { limit: 10, ttl: 60000 } })
@@ -395,6 +397,6 @@ export class AuthController {
     /* The role and the name chosen on the People page (U.4), if this person may give that role here. */
     const role = await this.authService.theRoleTheyMayGive(user.organizationId, user.id, body.role);
     if (user.role !== 'ADMIN') await this.authService.onlyAnAdminAddsAPaidSeat(user.organizationId);
-    return this.authService.teamInvite(orgName, body.email, user.organizationId, { role, name: body.name ?? null });
+    return this.authService.teamInvite(orgName, body.email, user.organizationId, { role, name: body.name ?? null, by: user.id });
   }
 }

@@ -12,6 +12,9 @@ import { useAuthStore } from '@/stores/auth'
  * secondary button with red words, and a confirmation sentence that named "contributions" rather
  * than what a person actually reads elsewhere on this page ("what you said").
  */
+const ONE_ORGANISATION = { organisation: 'Baridi Appliances', mayLeave: true, keptIn: [], says: 'If you leave, you will lose access to Baridi Appliances straight away, and your sign-in will be turned off, because it is the only organisation you belong to. What you said in your check-ins stays on the record.' }
+const TWO_ORGANISATIONS = { organisation: 'Baridi Appliances', mayLeave: true, keptIn: ['Kilele'], says: 'If you leave, you will no longer be part of Baridi Appliances, and nothing more will be sent to you from it. You keep your sign-in and your place in Kilele. What you said in your check-ins stays on the record.' }
+const THE_ONLY_ADMIN = { organisation: 'Baridi Appliances', mayLeave: false, keptIn: ['Kilele'], says: "You are the only admin of Baridi Appliances, so you cannot leave it yet. Once you leave, nobody there would be able to add people, change the organisation's settings or make somebody else an admin. Make somebody else an admin first, and then you can leave." }
 vi.mock('@/lib/whatsapp-is-on', () => ({ useWhatsAppIsOn: () => false }))
 vi.mock('@/api/auth', () => ({
   authApi: {
@@ -19,7 +22,10 @@ vi.mock('@/api/auth', () => ({
     renameOrganization: vi.fn(async (name: string) => ({ name })),
     setPhoneNumber: vi.fn(async (v: string | null) => ({ phoneNumber: v })),
     setEmailNotifications: vi.fn(async (v: boolean) => ({ emailNotifications: v })),
-    leaveOrg: vi.fn(async () => ({})),
+    leaveOrg: vi.fn(async () => ({ left: true, next: null })),
+    switchOrganization: vi.fn(async () => ({ user: { id: 'u1', organizationId: 'kilele' }, accessToken: 'k' })),
+    /* What leaving means, in the server's own words (users/leaving-groundwork.ts); each test says which reader it is. */
+    whatLeavingMeans: vi.fn(async () => ONE_ORGANISATION),
     requestPasswordSetup: vi.fn(async () => ({ token: 't' })),
     setPassword: vi.fn(async () => ({ user: {}, accessToken: 'a' })),
     methods: vi.fn(async () => ({ magicLink: true, google: false })),
@@ -38,6 +44,7 @@ vi.mock('@/api/my-data', () => ({
   },
 }))
 import { SettingsPage } from './SettingsPage'
+import { authApi } from '@/api/auth'
 
 function open(user: any) {
   useAuthStore.setState({ user, token: 't', isAuthenticated: true } as any)
@@ -115,5 +122,37 @@ describe('Leaving the organisation', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Leave' }))
     expect(await screen.findByText(/What you said in your check-ins stays on the record\./)).toBeTruthy()
     expect(screen.queryByText(/Your contributions to existing check-ins/)).toBeNull()
+  })
+
+  /* DIL recording, 27 December 2026: leaving one organisation of two turned the whole sign-in off. The words are the server's, as each reader reads them. */
+  it('somebody in one organisation reads that her sign-in will be turned off, and leaving signs her out', async () => {
+    open({ id: 'u1', role: 'MEMBER', organizationName: 'Baridi Appliances', firstName: 'Grace', lastName: 'Achieng', email: 'grace@baridi.co.ke' })
+    await userEvent.click(screen.getByRole('button', { name: 'Leave' }))
+    expect(await screen.findByText(ONE_ORGANISATION.says)).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, leave' }))
+    expect(authApi.leaveOrg).toHaveBeenCalledTimes(1)
+    expect(authApi.switchOrganization).not.toHaveBeenCalled()
+  })
+
+  it('somebody in two organisations reads that she keeps her sign-in and the other one, and leaving takes her there', async () => {
+    vi.mocked(authApi.whatLeavingMeans).mockResolvedValueOnce(TWO_ORGANISATIONS as any)
+    vi.mocked(authApi.leaveOrg).mockResolvedValueOnce({ left: true, organisation: 'Baridi Appliances', keptIn: ['Kilele'], next: 'kilele' })
+    const assign = vi.fn()
+    Object.defineProperty(window, 'location', { value: { ...window.location, assign }, writable: true })
+    open({ id: 'u1', role: 'MEMBER', organizationName: 'Baridi Appliances', firstName: 'Grace', lastName: 'Achieng', email: 'grace@baridi.co.ke' })
+    await userEvent.click(screen.getByRole('button', { name: 'Leave' }))
+    expect(await screen.findByText(TWO_ORGANISATIONS.says)).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, leave' }))
+    await vi.waitFor(() => expect(authApi.switchOrganization).toHaveBeenCalledWith('kilele'))
+    await vi.waitFor(() => expect(assign).toHaveBeenCalledWith('/today'))
+  })
+
+  it('the only admin reads why she cannot leave yet, and is not offered "Yes, leave"', async () => {
+    vi.mocked(authApi.whatLeavingMeans).mockResolvedValueOnce(THE_ONLY_ADMIN as any)
+    open({ id: 'u1', role: 'ADMIN', organizationName: 'Baridi Appliances', firstName: 'Grace', lastName: 'Achieng', email: 'grace@baridi.co.ke' })
+    await userEvent.click(screen.getByRole('button', { name: 'Leave' }))
+    expect(await screen.findByText(THE_ONLY_ADMIN.says)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Yes, leave' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy()
   })
 })

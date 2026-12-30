@@ -1,3 +1,6 @@
+import { b, button, headline, quoted, say, t, type AWrittenEmail } from '../email/the-email-parts';
+import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from '../grounds/the-sessions-done';
+import { withWhatEachPersonSent } from '../board/did-they-say-anything';
 import { ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { PartyType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -59,18 +62,24 @@ const capital = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
 const firstOf = (p: any) => String(p?.user?.firstName ?? p?.nameGiven ?? '').trim().split(/\s+/)[0] || null;
 
 /** The words of the nudge, from the lead by name, about the person's one thing today. */
-export function theNudgeSays(firstName: string | null, leadFirst: string, opening: ATeamMembersOpening | null, label: string): { text: string; subject: string } {
+export function theNudgeSays(firstName: string | null, leadFirst: string, opening: ATeamMembersOpening | null, label: string): { text: string; byEmail: (link: string) => AWrittenEmail } {
   const name = firstName ? `${firstName}, ` : '';
   const one = opening?.things?.[0] ?? null;
   if (one) {
     return {
       text: `${name}this is from ${leadFirst}. ${capital(one.says)} ${one.asks}`.replace(/^this/, 'This'),
-      subject: `${leadFirst} has a question for you today`,
+      byEmail: (link) => ({
+        subject: `${leadFirst} has a question for you today`,
+        html: headline(`${leadFirst} has a question for you`) + quoted(one.asks, `From ${leadFirst}`) + say(`${capital(one.says)} Can you answer today?`) + button(link, 'Answer'),
+      }),
     };
   }
   return {
     text: `${name}this is from ${leadFirst}. Your check-in for ${label} is still open today. Can you answer it now?`.replace(/^this/, 'This'),
-    subject: `${leadFirst} is asking you to answer your check-in for ${label} today`,
+    byEmail: (link) => ({
+      subject: `${leadFirst} is asking you to check in today`,
+      html: headline(`${leadFirst} is asking you to check in today`) + say(t`Your check-in for ${b(label)} is still open. Can you answer it today?`) + button(link, 'Check in'),
+    }),
   };
 }
 
@@ -131,10 +140,10 @@ export class TheLeadsOwnNudgeService {
     if (already) return { nudged: true, at: already, says: `Nudged at ${already}` };
 
     /* Only somebody with a session open today that they have not answered. */
-    const sessions: ASessionOnRecord[] = await prisma.checkIn.findMany({
+    const sessions: ASessionOnRecord[] = await withWhatEachPersonSent(prisma, [groundId], await prisma.checkIn.findMany({
       where: { groundId, participantId },
-      select: { id: true, participantId: true, sessionNumber: true, status: true, isSetup: true, completedAt: true, availableFrom: true, createdAt: true, closedReason: true, turns: { where: { role: 'PERSON' as any }, orderBy: { createdAt: 'asc' }, take: 1, select: { id: true, createdAt: true } } },
-    });
+      select: { id: true, participantId: true, sessionNumber: true, status: true, ...THE_FIELDS_A_SESSION_IS_TOLD_BY, completedAt: true, availableFrom: true, createdAt: true, closedReason: true, turns: { where: { role: 'PERSON' as any }, orderBy: { createdAt: 'asc' }, take: 1, select: { id: true, createdAt: true } } },
+    }), now);
     const day = theirDay(participantId, sessions, now, zone);
     if (day.answeredToday) return { nudged: false, at: null, says: `${first} has already checked in today, so no nudge was sent.` };
     if (!day.dueToday) return { nudged: false, at: null, says: `${first} has no check-in open today, so no nudge was sent.` };
@@ -164,7 +173,7 @@ export class TheLeadsOwnNudgeService {
     }
     if (!channel && address && !/@unclaimed\.invalid$/i.test(address)) {
       const link = open?.id ? this.email.buildCheckInUrl(open.id) : `${String((this.email as any).frontendUrl ?? '').replace(/\/$/, '')}/grounds/${groundId}`;
-      const went = await this.email.sendTheLeadsNudge(address, words.subject, [words.text], 'Open your check-in', link, participantId).catch((err: any) => { this.logger.warn(`The lead's nudge to ${participantId} could not be emailed: ${err?.message}`); return 'failed' as const; });
+      const went = await this.email.sendTheLeadsNudge(address, words.byEmail(link), participantId).catch((err: any) => { this.logger.warn(`The lead's nudge to ${participantId} could not be emailed: ${err?.message}`); return 'failed' as const; });
       if (went === 'sent' || went === 'held') { channel = 'email'; outcome = went; }
       else if (went === 'suppressed') outcome = 'stopped';
     }

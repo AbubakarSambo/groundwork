@@ -27,6 +27,12 @@ describe('documents in the corpus', () => {
     expect(said).toContain('attached by The manager');
   });
 
+  /* D-12-R7-02: "the letter ..., 16 January" was read as the letter's own date, and the report said "dated 16 January" of a letter dated 13 January. */
+  it('says the day it came in as the day it came, never inside its name', () => {
+    const said = documentsSection([doc({ fileName: 'the letter from Cooperative Bank confirming account opening', attachedBy: 'Participant B', cameOn: 'Saturday 16 January' })]);
+    expect(said).toContain('- "the letter from Cooperative Bank confirming account opening", attached by Participant B, which came in on Saturday 16 January.');
+  });
+
   it('carries what was read from it', () => {
     expect(documentsSection([doc()])).toContain('Base salary is 90,000');
   });
@@ -44,7 +50,8 @@ describe('documents in the corpus', () => {
 
   it('tells the model a document is not a party speaking', () => {
     const said = documentsSection([doc()]);
-    expect(said).toMatch(/NOT their own words/);
+    /* Changed for Msingi round 5 (R5-3): "NOT their own words" made Fatuma's own sheet read as something she had not stated. */
+    expect(said).toMatch(/Never quote it as a party speaking/);
     expect(said).toMatch(/never treat what a document asserts as established fact/);
   });
 

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { StrictMode } from 'react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { EntryChatPage } from './EntryChatPage'
 
@@ -57,6 +58,19 @@ describe('the entry chat, opened from "Yes, set it up"', () => {
     expect(await screen.findByText('The Nairobi project keeps moving between four people.')).toBeTruthy()
     // The draft's name (shown in the session header's "Give this a name" row once set).
     expect((await screen.findAllByText('The Nairobi launch')).length).toBeGreaterThan(0)
+  })
+
+  it('what was typed on the website begins one conversation, never asks about a check-in in progress, and leaves the address', async () => {
+    const Address = () => <output>{useLocation().search || 'nothing after the page'}</output>
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+    render(
+      <StrictMode><QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/start?new=1&initial=We%20are%20a%20research%20team.']}><EntryChatPage /><Address /></MemoryRouter>
+      </QueryClientProvider></StrictMode>,
+    )
+    expect(await screen.findByText('We are a research team.')).toBeTruthy()
+    expect(await screen.findByText('nothing after the page')).toBeTruthy()
+    expect(screen.queryByText('You have a check-in in progress')).toBeNull()
   })
 
   it('is exactly as today when there is no anchorSetUp', async () => {

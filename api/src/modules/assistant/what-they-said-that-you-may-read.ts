@@ -1,3 +1,4 @@
+import { theRoundOn, theAccountsGiven } from '../grounds/this-sessions-count';
 /**
  * "WHAT DID FEMI SAY LAST WEEK?" IS ANSWERED WITH WHAT THIS READER MAY ALREADY READ OF FEMI'S WORDS,
  * AND NOTHING WIDER (week 17).
@@ -23,7 +24,8 @@
  * against those tables in this file, and a test reads this file's source to keep it that way.
  */
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
-import { whatTheyMayRead } from '../grounds/who-may-read-this-check-in';
+import { readsByTheirDuty, whatTheyMayRead } from '../grounds/who-may-read-this-check-in';
+import { readsTheOrganisationByDuty } from '../suites/who-holds-each-duty';
 import { quotedThenEnding } from './a-quote-takes-no-second-mark';
 import { aCheckInSource } from './a-source-says-where-it-came-from';
 import { Reply, SourceBlock, rules, text } from './a-reply-is-a-payload-not-a-string';
@@ -31,7 +33,7 @@ import { WHAT_THEY_SAID_OPENS_WHEN_SHARED } from '../reports/the-session-report'
 
 export const I_CANNOT_SHOW_YOU_THAT = 'I cannot show you that.';
 
-/** How many check-ins, and how many rounds of each, are looked at. A question about last week does not read a year. */
+/** How many check-ins they do not run and are not in, and how many rounds of each, are looked at. A question about last week does not read a year. */
 const CHECK_INS_LOOKED_AT = 12;
 const ROUNDS_LOOKED_AT = 2;
 /** How many check-ins one answer reads out. */
@@ -99,6 +101,8 @@ export interface AReaderAsking {
 export interface WhatItReads {
   ground: {
     findMany(args: any): Promise<any[]>;
+    /** One check-in with its people and check-ins, for the one count of its round. */
+    findUnique?(args: any): Promise<any>;
   };
   checkIn: { findMany(args: any): Promise<any[]> };
   person: { findMany(args: any): Promise<any[]> };
@@ -121,7 +125,7 @@ export async function checkInsTheyMayRead(db: WhatItReads, reader: AReaderAsking
   const grounds = await db.ground.findMany({
     where: { organizationId: reader.organizationId },
     select: {
-      id: true, label: true, organizationId: true, scenario: true, initiatorId: true, createdByUserId: true,
+      id: true, label: true, organizationId: true, scenario: true, initiatorId: true, createdByUserId: true, mode: true, status: true,
       participants: { select: { userId: true } },
     },
     orderBy: { createdAt: 'desc' },
@@ -140,24 +144,33 @@ export async function checkInsTheyMayRead(db: WhatItReads, reader: AReaderAsking
     for (const p of people) departments.set(p.linkedUserId, p.department?.trim() || null);
   }
 
-  const viewer = { userId: reader.userId, role: reader.role, organizationId: reader.organizationId, department: departments.get(reader.userId) ?? null };
+  const viewer = { userId: reader.userId, role: reader.role, organizationId: reader.organizationId, department: departments.get(reader.userId) ?? null, readsByDuty: await readsTheOrganisationByDuty(db, reader.userId, reader.organizationId) };
   /* Each with the level the one rule gives this reader, so a caller reads it at that level and no wider (a report on request, S8). */
-  return grounds
-    .map((g) => ({ ...g, level: whatTheyMayRead(reader.userId, viewer, { ...g, leadDepartment: g.initiatorId ? departments.get(g.initiatorId) ?? null : null }) }))
-    .filter((g) => g.level !== null)
-    .slice(0, CHECK_INS_LOOKED_AT);
+  const readable = grounds
+    .map(({ mode, status, ...g }) => {
+      const byDuty = readsByTheirDuty(viewer, { ...g, mode, status });
+      return { ...g, byDuty, level: whatTheyMayRead(reader.userId, viewer, { ...g, leadDepartment: g.initiatorId ? departments.get(g.initiatorId) ?? null : null }) ?? (byDuty ? 'shared' as const : null) };
+    })
+    .filter((g) => g.level !== null);
+  /*
+   * EVERY ONE THEY RUN OR ARE IN, AND THE NEWEST OF THE REST (20-day run, D-09-R5-03, D-08-R6-01). The twelve newest the reader may read were
+   * taken across the whole organisation, so for an admin with many check-ins the one she set up for her question, "S09 Studio direction",
+   * and the one that heard her team when Jabari started never reached Ask at all. What they run or are in is always read; only the check-ins
+   * they may read without being in them are cut to the newest twelve.
+   */
+  const isTheirs = (g: any) => g.initiatorId === reader.userId || g.createdByUserId === reader.userId || (g.participants ?? []).some((p: any) => p.userId === reader.userId);
+  const others = readable.filter((g) => !isTheirs(g)).slice(0, CHECK_INS_LOOKED_AT);
+  return readable.filter((g) => isTheirs(g) || others.includes(g));
 }
 
-/** The latest rounds of a check-in that somebody finished, newest first, each with the day it was finished. */
+/**
+ * The latest rounds of a check-in somebody gave an account in, newest first, each with the day the last account in it came in: from the
+ * one count of the round (grounds/this-sessions-count.ts, R4), in the team's numbering, so a set-up, a decline or a round the clock closed
+ * with nothing said is never "the latest round", and a late joiner's first check-in is the team's round.
+ */
 export async function latestRounds(db: WhatItReads, groundId: string): Promise<{ sessionNumber: number; on: Date | null }[]> {
-  const rows = await db.checkIn.findMany({
-    where: { groundId, status: 'COMPLETED' },
-    select: { sessionNumber: true, completedAt: true },
-    orderBy: { sessionNumber: 'desc' },
-    take: 60,
-  });
   const byRound = new Map<number, Date | null>();
-  for (const r of rows) {
+  for (const r of theAccountsGiven(await theRoundOn(db, groundId))) {
     const at = r.completedAt ? new Date(r.completedAt) : null;
     const seen = byRound.get(r.sessionNumber);
     if (seen === undefined || (at && (!seen || at > seen))) byRound.set(r.sessionNumber, at);
@@ -256,15 +269,9 @@ export async function whatSomeoneSaid(
       }
       if (f.row.finding) entry.push(`What the report says: ${f.row.finding}`);
     }
-    /*
-     * "THIS IS ABOUT", NOT "THIS IS FROM", WHERE THE WORDS ARE NOT SHOWN (B-168). Esther was told "Kwesi's words open to you when the team's report is
-     * shared." and, on the next line, "This is from Kwesi Boateng's check-in of 26 September ...", which reads as if those words had just been shown.
-     */
-    const shown = source.kind === 'check_in' && !!f.row.lines?.length;
-    const theSource = shown ? source : { ...source, says: `This is about ${source.label}.` };
-    entry.push(theSource.says);
+    /* The first line already names the check-in; no "This is from ..." line under it (R14-6, and B-168 before it). */
     parts.push(entry.join('\n'));
-    sources.push(theSource);
+    sources.push(source);
   }
   return rules(lane, text(parts.join('\n\n')), ...sources);
 }

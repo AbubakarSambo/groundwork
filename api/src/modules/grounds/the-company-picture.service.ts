@@ -1,3 +1,5 @@
+import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from './the-sessions-done';
+import { wasAQuietClose } from './an-answer-includes-a-refusal';
 import { whatEachCheckInFeeds } from './what-a-check-in-feeds';
 import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
@@ -22,6 +24,7 @@ import {
   type SubjectFact,
   type TheModelsPicture,
 } from './the-company-picture';
+import { theAccountOf } from '../account/the-account';
 
 const DAY = 86_400_000;
 const DONE = /\b(done|complete|completed|closed|achieved|met|delivered|cancelled|canceled)\b/i;
@@ -85,14 +88,13 @@ export class CompanyPictureService {
     const [subjectRows, grounds, memberships, persons, participants] = await Promise.all([
       this.prisma.subject.findMany({
         where: { organizationId },
-        select: { id: true, externalId: true, type: true, title: true, measure: true, ownerExternalId: true, parentExternalId: true, status: true, dueDate: true, syncedAt: true, sourceDeletedAt: true, createdAt: true },
+        select: { id: true, externalId: true, type: true, title: true, measure: true, sourceSystem: true, ownerExternalId: true, parentExternalId: true, status: true, dueDate: true, syncedAt: true, sourceDeletedAt: true, createdAt: true },
       }),
       this.prisma.ground.findMany({
         where: { organizationId, scenario: { notIn: EVALUATION_SCENARIOS } },
         select: {
           id: true, initiatorId: true, subjectExternalId: true,
-          checkIns: { select: { status: true, completedAt: true, isSetup: true } },
-          dependencies: { where: { status: { in: ['WAITING', 'BLOCKING'] }, clearedAt: null }, select: { id: true, what: true, status: true, onParticipantId: true, onLabel: true, waitingOnGroundId: true } },
+          checkIns: { select: { status: true, completedAt: true, availableFrom: true, closedReason: true, turns: { where: { role: 'PERSON' as any }, take: 1, select: { id: true } }, ...THE_FIELDS_A_SESSION_IS_TOLD_BY } },
         },
       }),
       this.prisma.organizationMembership.findMany({
@@ -103,6 +105,8 @@ export class CompanyPictureService {
       this.prisma.groundParticipant.findMany({ where: { ground: { organizationId } }, select: { nameGiven: true, email: true } }),
     ]);
 
+    /* Each check-in's open waits, from its account (one-source plan, step 4): the one reading of whether a wait is still waited for. */
+    const withTheirWaits = (rows: any[]) => Promise.all(rows.map(async (g) => ({ ...g, dependencies: (await theAccountOf(this.prisma, g.id, now)).waits.filter((w) => w.open) })));
     const live = (subjectRows as any[]).filter((s) => freshnessOf(s, now) !== 'disconnected')
       .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
     const top = live.filter((s) => s.type === 'OBJECTIVE' && !s.parentExternalId).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
@@ -125,9 +129,10 @@ export class CompanyPictureService {
     /* What each check-in feeds, by the one rule the Desk reads too (what-a-check-in-feeds.ts): tied to a priority, or the one its lead owns. */
     const personOfUser = new Map((persons as any[]).filter((p) => p.linkedUserId).map((p) => [p.linkedUserId as string, p.externalId as string]));
     const feeds = whatEachCheckInFeeds(grounds as any[], live as any[], personOfUser);
-    const gs = (grounds as any[]).map((g) => ({ ...g, subjectExternalId: feeds.get(g.id) ?? null, team: teamOfUser.get(g.initiatorId) ?? null }));
+    const gs = (await withTheirWaits(grounds as any[])).map((g) => ({ ...g, subjectExternalId: feeds.get(g.id) ?? null, team: teamOfUser.get(g.initiatorId) ?? null }));
     const since = now.getTime() - 30 * DAY;
-    const finished = (g: any) => (g.checkIns ?? []).filter((c: any) => c.status === 'COMPLETED' && !c.isSetup && c.completedAt && new Date(c.completedAt).getTime() >= since).length;
+    /* Checked in, so never a week the clock closed with nothing said. */
+    const finished = (g: any) => (g.checkIns ?? []).filter((c: any) => c.status === 'COMPLETED' && !c.isSetup && !wasAQuietClose(c) && c.completedAt && new Date(c.completedAt).getTime() >= since).length;
 
     /* The priority facts from a list of check-ins: the picture's own (no evaluation check-in), and the extended read below. */
     const factsOf = (checkIns: any[]): PriorityFacts[] => top.map((s, i) => {
@@ -140,6 +145,8 @@ export class CompanyPictureService {
         hasChildren: branch.size > 1,
         feedingGroundIds: feeding.map((g) => g.id),
         finishedLast30: feeding.reduce((n, g) => n + finished(g), 0),
+        /* A check-in opens on the day its session is set for, whoever answered early (D-11-R25-02: two not open until 1 February read "stalled"). */
+        opened: feeding.filter((g) => (g.checkIns ?? []).some((c: any) => !c.isSetup && (!c.availableFrom || new Date(c.availableFrom).getTime() <= now.getTime()))).length,
         blocked: open.filter((d: any) => d.status === 'BLOCKING').length,
         waiting: open.filter((d: any) => d.status === 'WAITING').length,
         teams: [...new Set(feeding.map((g) => g.team).filter(Boolean))].sort() as string[],
@@ -157,11 +164,10 @@ export class CompanyPictureService {
       where: { organizationId, scenario: { in: EVALUATION_SCENARIOS } },
       select: {
         id: true, initiatorId: true, subjectExternalId: true,
-        checkIns: { select: { status: true, completedAt: true, isSetup: true } },
-        dependencies: { where: { status: { in: ['WAITING', 'BLOCKING'] }, clearedAt: null }, select: { id: true, what: true, status: true, onParticipantId: true, onLabel: true, waitingOnGroundId: true } },
+        checkIns: { select: { status: true, completedAt: true, availableFrom: true, closedReason: true, turns: { where: { role: 'PERSON' as any }, take: 1, select: { id: true } }, ...THE_FIELDS_A_SESSION_IS_TOLD_BY } },
       },
     }).catch(() => []);
-    const evaluationOnly = ((evaluationGrounds ?? []) as any[]).filter((g) => !gs.some((x) => x.id === g.id));
+    const evaluationOnly = await withTheirWaits(((evaluationGrounds ?? []) as any[]).filter((g) => !gs.some((x) => x.id === g.id)));
     const withEvaluation: PriorityFacts[] = evaluationOnly.some((g: any) => g.subjectExternalId)
       ? factsOf([...gs, ...evaluationOnly.map((g) => ({ ...g, team: teamOfUser.get(g.initiatorId) ?? null }))])
         .filter((ext, i) => ext.feedingGroundIds.length !== priorities[i].feedingGroundIds.length)

@@ -1,5 +1,6 @@
 import { GroundScenario } from '@prisma/client';
 import { AMINA, BARAKA, RUKIA, PEOPLE, boardAs, commitment, answered, A_RELEASED_REPORT, type Setup } from './the-switchboards-sections-harness';
+/* Changed 6 December (second review of round 8): in place of a side's words the person reads what is there as a plain fact, with no note on why their words are not (no privacy notes on a screen). */
 
 /**
  * REQUEST 124, PART 1 (Hafsah's answer of 3 October, decision 88): ON AN ONBOARDING CHECK-IN, THE NEW HIRE READS THEIR LEAD'S OWN
@@ -51,8 +52,8 @@ describe('request 124 (1): the new hire reads the lead\'s own words', () => {
     expect(views).toContain(LEADS_WORDS);
     expect(views).toContain('The handover time moved in March and the trucks still arrive at the old time.');
     expect(views).not.toContain(COLLEAGUES_WORDS);
-    expect(views.join(' ')).not.toMatch(/The words your lead used are not shown to you here/);
-    expect(views).toContain("A colleague's own words are not shown to you here. What was found is below.");
+    expect(views.filter((v) => v === 'What was found is below.')).toHaveLength(1);
+    expect(views).toContain("What was found is below.");
   });
 
   it('Rukia reads Amina\'s row beside her own in "Who checked in", and no colleague\'s', async () => {
@@ -107,7 +108,7 @@ describe.each([['a renewal', GroundScenario.CONTRACT_RENEWAL], ['a plan', Ground
     const views = sides(await boardAs(RECORD({ scenario }), ...RUKIA));
     expect(views).toContain(LEADS_WORDS);
     expect(views).not.toContain(COLLEAGUES_WORDS);
-    expect(views).toContain("A colleague's own words are not shown to you here. What was found is below.");
-    expect(views.join(' ')).not.toMatch(/The words your lead used are not shown to you here/);
+    expect(views).toContain("What was found is below.");
+    expect(views.filter((v) => v === 'What was found is below.')).toHaveLength(1);
   });
 });

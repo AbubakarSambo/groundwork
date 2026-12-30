@@ -1,4 +1,5 @@
 import { leaveDaysInWords, overTheAllowanceSaid } from './a-leave-request-as-the-approver-reads-it';
+import { type AWrite } from '../assistant/what-was-done';
 import { readLeaveCalendars, leaveDaysUsed, theLastDayAfter } from './the-leave-calendar';
 import type { PrismaService } from '../prisma/prisma.service';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
@@ -7,7 +8,7 @@ import { whoApprovesFor } from './who-approves';
 import { readWorkflow, whoInWords } from './the-approval-steps';
 import { theStepsFor, whoDecidesNow, nobodyElseCanDecide, NOBODY_ELSE_CAN_DECIDE } from './who-may-decide';
 import { theThresholdCrossed } from './the-spending-rules';
-import { theirRosterEntries, theirRosterEntry } from './a-roster-entry-and-its-sign-in';
+import { whereTheySit } from './the-people-and-their-lines';
 import { everyDayCounts, hereSince, inASentence, moreThanWorkingDays, readLeaveRules, theCalendarRulesOf, theKindOf, theKindSaid, theRulesThatApply, type ALeaveKind, type LeaveRules } from './the-leave-rules';
 
 /**
@@ -59,7 +60,11 @@ export function plainlyAsksForLeave(message: string): boolean {
 
 export interface LeaveDates { startsOn: Day; endsOn: Day }
 /** The days, and the kind of leave when the admin has set kinds (build step 8). */
-export interface LeaveAsked extends LeaveDates { kind?: string | null }
+export interface LeaveAsked extends LeaveDates {
+  kind?: string | null;
+  /** Who covers their work while they are away, when they named somebody here (D-13-12). Kept on the request as its stand-in. */
+  standIn?: { userId: string; name: string } | null;
+}
 
 const DAY_MS = 86_400_000;
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
@@ -171,21 +176,52 @@ export function readLeaveDates(message: string, today: Date = new Date()): Leave
   if (isos.length === 2) return out(isos[0], isos[1]);
   if (isos.length > 2) return null;
 
-  /* 12 to 16 October, 12 October to 16 October, 12th - 16th october 2026. */
-  const dayFirst = new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?(?:\\s+${MONTH_RE})?\\s*(?:-|to|until|till|through)\\s*${ONE_OF_THE_DAYS}(\\d{1,2})(?:st|nd|rd|th)?\\s+${MONTH_RE}(?:\\s+(\\d{4}))?`).exec(t);
-  if (dayFirst) {
-    const m2 = monthNo(dayFirst[4]);
-    const m1 = dayFirst[2] ? monthNo(dayFirst[2]) : m2;
-    const year = dayFirst[5] ? +dayFirst[5] : undefined;
-    return out(dateOn(+dayFirst[1], m1, today, year), dateOn(+dayFirst[3], m2, today, year));
+  /*
+   * A RANGE OR A LIST IS READ WHOLE (D-13-02, 20-day run): "9 and 10 February" was read as 10 February
+   * alone, because "and" was not a joiner here and the one-day reader below took the last date. A list
+   * ("9 and 10 February", "9, 10 and 11 February", "February 9 and 10", "31 January and 1 February")
+   * is the days from its first to its last when they run on; days with a gap are not read, so they are
+   * asked again rather than half read, as with "Monday and Wednesday".
+   */
+  const runsOn = (days: (Date | null)[]): boolean =>
+    days.every((d, i) => d && (i === 0 || d.getTime() - (days[i - 1] as Date).getTime() === DAY_MS));
+  const NUM = `${ONE_OF_THE_DAYS}\\d{1,2}(?:st|nd|rd|th)?`;
+  const JOIN = `(?:\\s*[-&]\\s*|\\s+(?:(?:to|until|till|through|and)\\s+)?)`;
+  const listDayFirst = new RegExp(`\\b(${NUM}(?:${JOIN}${NUM})+)\\s+${MONTH_RE}(?:\\s+(\\d{4}))?`).exec(t);
+  const listMonthFirst = listDayFirst ? null : new RegExp(`\\b${MONTH_RE}\\s+(\\d{1,2}(?:st|nd|rd|th)?(?:${JOIN}\\d{1,2}(?:st|nd|rd|th)?)+)\\b(?:\\s+(\\d{4}))?`).exec(t);
+  const list = listDayFirst
+    ? { said: listDayFirst[1], month: listDayFirst[2], year: listDayFirst[3], text: listDayFirst[0] }
+    : listMonthFirst ? { said: listMonthFirst[2], month: listMonthFirst[1], year: listMonthFirst[3], text: listMonthFirst[0] } : null;
+  if (list) {
+    const month = monthNo(list.month);
+    const year = list.year ? +list.year : undefined;
+    const nums = [...list.said.matchAll(/\d{1,2}/g)].map((m) => +m[0]);
+    const days = nums.map((n) => dateOn(n, month, today, year));
+    const isRange = nums.length === 2 && /(?:-|\bto\b|\buntil\b|\btill\b|\bthrough\b)/.test(list.said);
+    if (isRange) return out(days[0], days[1]);
+    return runsOn(days) ? out(days[0], days[days.length - 1]) : null;
   }
-  /* October 12 to 16, October 12 to October 16. */
-  const monthFirst = new RegExp(`\\b${MONTH_RE}\\s+(\\d{1,2})(?:st|nd|rd|th)?\\s*(?:-|to|until|till|through)\\s*${ONE_OF_THE_DAYS}(?:${MONTH_RE}\\s+)?(\\d{1,2})(?:st|nd|rd|th)?(?:\\s+(\\d{4}))?`).exec(t);
+  /* 12 to 16 October, 12 October to 16 October, 31 January and 1 February, 12th - 16th october 2026. */
+  const dayFirst = new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?(?:\\s+${MONTH_RE})?\\s*(-|to|until|till|through|and|&)\\s*${ONE_OF_THE_DAYS}(\\d{1,2})(?:st|nd|rd|th)?\\s+${MONTH_RE}(?:\\s+(\\d{4}))?`).exec(t);
+  if (dayFirst) {
+    const m2 = monthNo(dayFirst[5]);
+    const m1 = dayFirst[2] ? monthNo(dayFirst[2]) : m2;
+    const year = dayFirst[6] ? +dayFirst[6] : undefined;
+    const a = dateOn(+dayFirst[1], m1, today, year);
+    const b = dateOn(+dayFirst[4], m2, today, year);
+    if ((dayFirst[3] === 'and' || dayFirst[3] === '&') && !runsOn([a, b])) return null;
+    return out(a, b);
+  }
+  /* October 12 to 16, October 12 to October 16, January 31 and February 1. */
+  const monthFirst = new RegExp(`\\b${MONTH_RE}\\s+(\\d{1,2})(?:st|nd|rd|th)?\\s*(-|to|until|till|through|and|&)\\s*${ONE_OF_THE_DAYS}(?:${MONTH_RE}\\s+)?(\\d{1,2})(?:st|nd|rd|th)?(?:\\s+(\\d{4}))?`).exec(t);
   if (monthFirst) {
     const m1 = monthNo(monthFirst[1]);
-    const m2 = monthFirst[3] ? monthNo(monthFirst[3]) : m1;
-    const year = monthFirst[5] ? +monthFirst[5] : undefined;
-    return out(dateOn(+monthFirst[2], m1, today, year), dateOn(+monthFirst[4], m2, today, year));
+    const m2 = monthFirst[4] ? monthNo(monthFirst[4]) : m1;
+    const year = monthFirst[6] ? +monthFirst[6] : undefined;
+    const a = dateOn(+monthFirst[2], m1, today, year);
+    const b = dateOn(+monthFirst[5], m2, today, year);
+    if ((monthFirst[3] === 'and' || monthFirst[3] === '&') && !runsOn([a, b])) return null;
+    return out(a, b);
   }
   /* One day: 12 October, October 12. */
   const one = new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+${MONTH_RE}(?:\\s+(\\d{4}))?|\\b${MONTH_RE}\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:\\s+(\\d{4}))?`).exec(t);
@@ -232,20 +268,18 @@ export function theDaysAsRead(d: LeaveDates): string {
 
 interface LeaveLike {
   mine(reader: { userId: string; organizationId: string }, today?: Date): Promise<{ daysLeft: number | null; kinds?: { key: string; daysLeft: number | null }[] }>;
-  ask(organizationId: string, userId: string, input: { startsOn: Day; endsOn: Day; proposalId?: string; kind?: string }): Promise<unknown>;
+  ask(organizationId: string, userId: string, input: { startsOn: Day; endsOn: Day; proposalId?: string; kind?: string; standInUserId?: string }): Promise<unknown>;
 }
-
-const firstName = (p: { givenName?: string | null; displayName?: string | null } | null | undefined) =>
-  (p?.givenName?.trim() || p?.displayName?.trim().split(/\s+/)[0] || '') || null;
 
 /**
  * Whom the person asks (the one answer in who-approves.ts: their line manager, or an admin) and their
  * team, for the say-back. `days` is the request's working days, so leave by length is read.
  */
 async function whoApproves(prisma: PrismaService, organizationId: string, userId: string, days?: number, kind?: string | null) {
-  const me = await theirRosterEntry(prisma, organizationId, userId, { department: true, managerExternalId: true });
+  /* Their team as People gives it (the-people-and-their-lines.ts), the one answer every leave reader uses (D-13-R2-02). */
+  const me = (await whereTheySit(prisma, organizationId, [userId])).get(userId);
   const who = await whoApprovesFor(prisma, { organizationId, personUserId: userId, managerExternalId: me?.managerExternalId ?? null, ...(days != null ? { days } : {}), ...(kind ? { kind } : {}) });
-  return { name: who.kind === 'admin' ? null : who.firstName, team: me?.department?.trim() || null, managerExternalId: me?.managerExternalId ?? null };
+  return { name: who.kind === 'admin' ? null : who.firstName, team: me?.team ?? null, managerExternalId: me?.managerExternalId ?? null };
 }
 
 /**
@@ -261,25 +295,35 @@ async function longerLeaveSaid(prisma: PrismaService, organizationId: string, us
   const steps = theStepsFor('leave', { workflow, rules }, days, kind);
   const then: string[] = [];
   for (let step = 1; step < steps.length; step++) {
-    const later = await whoDecidesNow(prisma, steps, { organizationId, requesterUserId: userId, managerExternalId }, { step });
+    const later = await whoDecidesNow(prisma, steps, { organizationId, requesterUserId: userId, suite: 'leave', managerExternalId }, { step });
     then.push(await whoInWords(prisma, later.who, later.team, userId));
   }
   return `This is ${moreThanWorkingDays(crossed.above)}, so ${first ?? 'an admin'} approves it first, and then ${then.join(', and then ')}.`;
 }
 
 /** Who else in the person's team is off on any of those days, by first name. */
-async function alsoOff(prisma: PrismaService, organizationId: string, userId: string, team: string | null, d: LeaveDates): Promise<string[]> {
-  if (!team) return [];
+/**
+ * WHO ELSE IN THE TEAM IS OFF THEN, AND WHO HAS ASKED (D-13-03, 20-day run): Daniel asked for 10 February while Brian, in his team, had
+ * asked for 8 to 12 February, and nothing was said, because only approved leave was read. Approved leave is "off"; a request still
+ * waiting is "asked for", said apart, so the requester knows before the approver does.
+ */
+async function alsoOff(prisma: PrismaService, organizationId: string, userId: string, team: string | null, d: LeaveDates): Promise<{ off: string[]; asked: string[] }> {
+  if (!team) return { off: [], asked: [] };
   const rows = await prisma.leaveRequest.findMany({
     where: {
-      organizationId, status: 'approved', userId: { not: userId },
+      organizationId, status: { in: ['approved', 'waiting'] }, userId: { not: userId },
       startsOn: { lte: new Date(`${d.endsOn}T00:00:00.000Z`) }, endsOn: { gte: new Date(`${d.startsOn}T00:00:00.000Z`) },
     },
-    select: { userId: true },
-  });
-  if (!rows.length) return [];
-  const people = [...(await theirRosterEntries(prisma, organizationId, rows.map((r) => r.userId), { givenName: true, displayName: true }, { department: team })).values()];
-  return [...new Set(people.map((p) => firstName(p)).filter((n): n is string => !!n))];
+    select: { userId: true, status: true },
+  }) as { userId: string; status?: string }[];
+  if (!rows.length) return { off: [], asked: [] };
+  /* The same team as People gives it, for everybody (the-people-and-their-lines.ts): somebody added under People is in it too. */
+  const sits = await whereTheySit(prisma, organizationId, rows.map((r) => r.userId));
+  const inIt = rows.filter((r) => sits.get(r.userId)?.team === team);
+  const firsts = new Map<string, string>(((await (prisma as any).user?.findMany?.({ where: { id: { in: [...new Set(inIt.map((r) => r.userId))] } }, select: { id: true, firstName: true } })?.catch?.(() => [])) ?? []).map((u: any) => [u.id, String(u.firstName ?? '').trim()]));
+  const names = (status: string) => [...new Set(inIt.filter((r) => (r.status ?? 'approved') === status).map((r) => firsts.get(r.userId) || null).filter((n): n is string => !!n))];
+  const off = names('approved');
+  return { off, asked: names('waiting').filter((n) => !off.includes(n)) };
 }
 
 /**
@@ -300,7 +344,7 @@ export async function sayBackLeave(
   today: Date = new Date(),
   said?: string,
   /** What the model read of the request (a-request-read-by-the-model.ts): the type of leave, and whether only its first day was said. */
-  read: { kind?: string | null; onlyTheStart?: boolean } = {},
+  read: { kind?: string | null; onlyTheStart?: boolean; standIn?: { name: string } | null; standInSaid?: { as: string; which: string[] } | null } = {},
 ): Promise<{ ok: true; say: string; kind?: string; dates?: LeaveDates } | { ok: false; say: string }> {
   const suite = await prisma.organizationSuite.findUnique({
     where: { organizationId_suite: { organizationId: reader.organizationId, suite: 'leave' } },
@@ -325,7 +369,7 @@ export async function sayBackLeave(
   if (name == null) {
     const role = (await (prisma as any).organizationMembership?.findUnique?.({ where: { userId_organizationId: { userId: reader.userId, organizationId: reader.organizationId } }, select: { role: true } }).catch(() => null))?.role ?? null;
     const workflow = await readWorkflow(prisma, reader.organizationId, 'leave').catch(() => null);
-    if (await nobodyElseCanDecide(prisma, theStepsFor('leave', { workflow, rules }, n, kind?.key), { organizationId: reader.organizationId, requesterUserId: reader.userId, managerExternalId }, role)) {
+    if (await nobodyElseCanDecide(prisma, theStepsFor('leave', { workflow, rules }, n, kind?.key), { organizationId: reader.organizationId, requesterUserId: reader.userId, suite: 'leave', managerExternalId }, role)) {
       return { ok: false, say: NOBODY_ELSE_CAN_DECIDE };
     }
   }
@@ -334,11 +378,13 @@ export async function sayBackLeave(
   const daysLeft = kind ? (mine.kinds?.find((k) => k.key === kind.key)?.daysLeft ?? null) : mine.daysLeft;
 
   const left = daysLeft == null ? null : `You have ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} of ${kind ? inASentence(kind) : 'leave'} left this year`;
+  const andOf = (xs: string[]) => (xs.length === 1 ? xs[0] : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
   const others = !team ? null
-    : off.length === 0 ? `nobody else in ${team} is off then`
-    : off.length === 1 ? `${off[0]} is also off then`
-    : `${off.slice(0, -1).join(', ')} and ${off[off.length - 1]} are also off then`;
-  const middle0 = left && others ? `${left}, and ${others}.` : left ? `${left}.` : others ? `${others[0].toUpperCase()}${others.slice(1)}.` : '';
+    : off.off.length === 0 ? (off.asked.length ? null : `nobody else in ${team} is off then`)
+    : `${andOf(off.off)} ${off.off.length === 1 ? 'is' : 'are'} also off then`;
+  const asked = off.asked.length ? `${andOf(off.asked)} ${off.asked.length === 1 ? 'has' : 'have'} also asked for leave then, and it is not decided yet.` : '';
+  const middle1 = left && others ? `${left}, and ${others}.` : left ? `${left}.` : others ? `${others[0].toUpperCase()}${others.slice(1)}.` : '';
+  const middle0 = [middle1, asked].filter(Boolean).join(' ');
   /* Over the allowance, said plainly (Batch S, round 2, T9). */
   const over = overTheAllowanceSaid('you', n, daysLeft, every);
   const middle = over ? `${middle0} ${over}`.trim() : middle0;
@@ -349,9 +395,15 @@ export async function sayBackLeave(
     hereSince: (rules as any).eligibleAfterDays ? await hereSince(prisma, reader.organizationId, reader.userId).catch(() => null) : null,
   }, { you: true });
   const ask = applies.length ? `Shall I still send it to ${name ?? 'an admin'}?` : `Shall I send it to ${name ?? 'an admin'} to approve?`;
+  /* Who covers their work, said back with the request and kept on it (D-13-12); a name that is nobody here is said, never guessed. */
+  /* Two people with that name are both said, and they are asked which one; "could not find" only when nobody here has it (D-13-R4-02). */
+  const st = read.standInSaid;
+  const cover = read.standIn ? `${read.standIn.name} will cover your work while you are away.`
+    : st && st.which.length > 1 ? `There are ${st.which.length === 2 ? 'two' : st.which.length} people here called ${st.as}, ${andOf(st.which)}, so nobody is named to cover your work yet. Tell me the days again with the full name of the one who covers, and I will ask again.`
+    : st ? `Nobody here is called ${st.as}, so nobody is named to cover your work.` : null;
   return {
     ok: true,
-    say: `You asked for ${kind ? inASentence(kind) : 'leave'} ${theDaysAsRead(dates)}, which is ${leaveDaysInWords(n, every)}. ${middle ? `${middle} ` : ''}${unpaid ? `${unpaid} ` : ''}${applies.length ? `${applies.join(' ')} ` : ''}${longer ? `${longer} ` : ''}${ask}`,
+    say: `You asked for ${kind ? inASentence(kind) : 'leave'} ${theDaysAsRead(dates)}, which is ${leaveDaysInWords(n, every)}. ${middle ? `${middle} ` : ''}${unpaid ? `${unpaid} ` : ''}${applies.length ? `${applies.join(' ')} ` : ''}${longer ? `${longer} ` : ''}${cover ? `${cover} ` : ''}${ask}`,
     ...(kind ? { kind: kind.key } : {}),
     /* Only when the days are not the ones said: a type taken for a set length, run from its first day. */
     ...(dates !== datesSaid ? { dates } : {}),
@@ -360,7 +412,8 @@ export async function sayBackLeave(
 
 /**
  * After the yes: sent through the leave suite, and nowhere else. `saidBack` is the parked say-back the
- * person said yes to, kept as a reference in the record of who did what (decision 85, build step 5).
+ * person said yes to, kept as a reference in the record of who did what (decision 85, build step 5). It hands back what the suite wrote,
+ * and the caller says it through whatWasDone, so a request the suite did not write is never said sent.
  */
 export async function sendLeave(
   leave: LeaveLike | undefined,
@@ -368,17 +421,20 @@ export async function sendLeave(
   reader: { userId: string; organizationId: string },
   dates: LeaveAsked,
   saidBack?: { proposalId: string },
-): Promise<string> {
-  if (!leave) return LEAVE_SUITE_OFF;
-  const asked: { startsOn: Day; endsOn: Day; proposalId?: string; kind?: string } = { startsOn: dates.startsOn, endsOn: dates.endsOn };
+): Promise<AWrite> {
+  if (!leave) return { kind: 'not written', why: LEAVE_SUITE_OFF };
+  const asked: { startsOn: Day; endsOn: Day; proposalId?: string; kind?: string; standInUserId?: string } = { startsOn: dates.startsOn, endsOn: dates.endsOn };
   if (saidBack?.proposalId) asked.proposalId = saidBack.proposalId;
   if (dates.kind) asked.kind = dates.kind;
+  if (dates.standIn?.userId) asked.standInUserId = dates.standIn.userId;
+  let request: any;
   try {
-    await leave.ask(reader.organizationId, reader.userId, asked);
+    request = await leave.ask(reader.organizationId, reader.userId, asked);
   } catch (err: any) {
-    return typeof err?.message === 'string' && err.message ? `I could not send it. ${err.message}` : 'I could not send it.';
+    return { kind: 'not written', why: typeof err?.message === 'string' && err.message ? `I could not send it. ${err.message}` : 'I could not send it.' };
   }
-  return theLeaveRequestSent(prisma, reader, dates);
+  /* Said sent only from the request the leave suite hands back (assistant/what-was-done.ts). */
+  return { kind: 'written', wrote: request?.id ?? null, says: await theLeaveRequestSent(prisma, reader, dates) };
 }
 
 /**
@@ -392,5 +448,6 @@ export async function theLeaveRequestSent(prisma: PrismaService, reader: { userI
   const n = cal ? leaveDaysUsed(cal, dates.startsOn, dates.endsOn, kind) : 0;
   const { name } = await whoApproves(prisma, reader.organizationId, reader.userId, n, kind?.key);
   const what = kind ? `request for ${inASentence(kind)}` : 'leave request';
-  return `I have sent your ${what} ${theDaysAsRead(dates)} to ${name ?? 'an admin'}. It is not approved until they decide, and you will see it under your leave.`;
+  const cover = dates.standIn?.name ? ` ${dates.standIn.name} is named to cover your work while you are away.` : '';
+  return `I have sent your ${what} ${theDaysAsRead(dates)} to ${name ?? 'an admin'}. It is not approved until they decide, and you will see it under your leave.${cover}`;
 }

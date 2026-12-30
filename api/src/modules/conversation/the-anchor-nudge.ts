@@ -1,3 +1,4 @@
+import { thePromisesNow } from '../board/where-each-thing-stands-now';
 import { theAnchorScenarioIsOn } from '../admin/what-is-hidden-at-release';
 import { aGroundIsTheAnchors } from './the-anchor-weekly-check-in';
 import { inOurVoice } from '../reports/what-the-record-shows-over-time';
@@ -74,11 +75,10 @@ export function withoutALeadingWill(said: string | null): string | null {
  * promise a lead wrote or pasted, never one they did not make in their own name, never anybody else's.
  */
 export async function theirOwnLastOpenPromise(prisma: any, groundId: string, participantId: string): Promise<string | null> {
-  const rows = ((await prisma.groundCommitment?.findMany?.({
-    where: { groundId, participantId, status: 'UNKNOWN', source: 'CHECK_IN' },
+  const rows = await thePromisesNow<any>(prisma, { groundId, participantId, status: 'UNKNOWN', source: 'CHECK_IN' }, {
     orderBy: { createdAt: 'desc' },
     select: { text: true, explicit: true, participantId: true, source: true, status: true },
-  })?.catch?.(() => [])) ?? []) as any[];
+  });
   const theirs = rows.find((c) => c.participantId === participantId && c.source === 'CHECK_IN' && c.status === 'UNKNOWN' && c.explicit !== false);
   return theirs && isSaidOfThemselves(String(theirs.text ?? '')) && standsOnItsOwn(String(theirs.text ?? '')) ? withoutALeadingWill(inOurVoice(String(theirs.text ?? ''), 'you')) : null;
 }

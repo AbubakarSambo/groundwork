@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { BoardService } from '../board/board.service';
 import { ReportsService } from './reports.service';
 import { GroundMode, GroundScenario, PartyType } from '@prisma/client';
@@ -93,7 +94,7 @@ function prismaFor(viewerRole: string, ground: any = { ...GROUND, cadence: 'WEEK
       if (g.report) for (const k of ['releasedAt', 'createdAt', 'updatedAt']) if (g.report[k]) g.report[k] = new Date(g.report[k]);
       return g;
     }) }),
-    user: model({ findUnique: jest.fn(async () => ({ role: viewerRole, organizationId: 'org-1', awaitingOrgApproval: false })), findFirst: jest.fn(async () => ({ id: 'u-grace' })) }),
+    ...usersWhoBelongAtHome(model({ findUnique: jest.fn(async () => ({ role: viewerRole, organizationId: 'org-1' })), findFirst: jest.fn(async () => ({ id: 'u-grace' })) })),
     checkIn: model({ findMany: jest.fn(async () => copy(CHECK_INS)) }),
     groundDocument: model({ findMany: jest.fn(async (q: any) => copy(q?.where?.id?.in ? DOCS.filter((d) => q.where.id.in.includes(d.id)) : DOCS)) }),
     recordEntry: model({
@@ -212,6 +213,15 @@ describe('the written sentence per person on a session report (fillWhatEachPerso
     expect(aishasRow(first).saying).toBe('Has a quote from Green Mart and plans to visit Westgate Deli on Friday.');
     expect(aishasRow(again).saying).toBe(aishasRow(first).saying);
   });
+
+  /* Round 4, group G part 2: Thabo's "copies attached", with nothing sent, was written "attaches copies of the January quotes", because
+     the pass read the lines with nothing about how each is known. Each line now goes with its mark, in the same order. */
+  it('is given each line with how it is known, so their word is written as theirs', async () => {
+    await reportsFor('MEMBER').wordTheReadsFor('g-sales', 1);
+    const sent = extract.mock.calls.filter((c: any[]) => c[2]?.name === 'emit_saying').map((c: any[]) => String(c[1][0].content));
+    expect(sent.length).toBeGreaterThan(0);
+    for (const draft of sent) for (const line of draft.split('\n').filter((l) => l.startsWith('- '))) expect(line).toMatch(/\((Proven|Confirmed by the person who received it|Only someone’s word|From memory only)\)$/);
+  });
 });
 
 /*
@@ -314,5 +324,39 @@ describe('the warm-up runs once for each new thing, however often it is triggere
     await reportsFor('MEMBER').sessionReport('g-sales', 1, 'u-aisha', 'org-1').catch(() => undefined);
     await warming;
     expect(asked().sort()).toEqual([...once].sort());
+  });
+});
+
+/*
+ * A DOCUMENT NEWER THAN THE REPORT (Halden round 3, group 15; R75). Something new came in: the hourly catch-up writes the report again, and
+ * opening it, as each reader, writes nothing and asks no model. Added in group 15 beside the answer-count trigger it replaced.
+ *
+ * Changed 24 December (one-source plan, step 3): the hourly catch-up's timestamp test is gone. The report keeps the fingerprint of the record
+ * it was written from; each hour the record-changed event is fired for it, and its follower writes the report again because the record,
+ * with the cash book in it, no longer has that fingerprint. Opening it fires no event at all.
+ */
+describe('a document that came in after the report was written', () => {
+  afterEach(() => jest.restoreAllMocks());
+  it.each(READERS)('opening it as %s writes nothing; the hourly catch-up writes it again', async (_who, userId, role) => {
+    /* eslint-disable @typescript-eslint/no-var-requires */
+    const theRecord = require('../account/the-record-changed');
+    const { afterTheRecordChanged } = require('../board/the-risk-writer');
+    const svc = reportsFor(role);
+    const synthesised = jest.spyOn(svc, 'synthesize').mockResolvedValue(undefined as any);
+    const prisma: any = (svc as any).prisma;
+    const before = { story: 'before the cash book', items: {} };
+    prisma.report.findMany = jest.fn(async () => [{ groundId: 'g-sales', engagement: { readFrom: before } }]);
+    jest.spyOn(theRecord, 'theFingerprintsKept').mockResolvedValue(before);
+    const fired = jest.fn(async (_e: string, p: any) => [await afterTheRecordChanged({ prisma, anthropic: null, story: (g: string) => svc.writeTheStoryAgain(g) }, p.groundId, p.heard, !!p.everything)]);
+    theRecord.theRecordChangedIsToldBy({ emitAsync: fired });
+    await svc.get('g-sales', userId, 'org-1');
+    expect(fired).not.toHaveBeenCalled();
+    expect(synthesised).not.toHaveBeenCalled();
+    expect(modelCalls()).toBe(0);
+    await svc.catchUpReportsLeftBehind();
+    /* Changed 26 December (fix round 30, DA): a write the record changing asks for stops if the record changes again before it is stored. */
+    expect(synthesised).toHaveBeenCalledWith('g-sales', undefined, { stopsWhenTheRecordMovesOn: true, onlyIf: expect.any(Function) });
+    /* Changed 27 December: and it asks, when its turn comes, whether the report is still behind. Here it is, so it is written. */
+    await expect((synthesised.mock.calls[0] as any)[2].onlyIf()).resolves.toBe(true);
   });
 });

@@ -46,11 +46,18 @@ export const useAuthStore = create<AuthState>()(
          * cache knew about the person being replaced, and the one-time "choose an organisation"
          * flag with it, before the new person's session is set. Nothing is read from the old cache
          * again; the next render fetches fresh, as the new person.
+         *
+         * D-024 (20-day run, day 01): the cache was not all. Lerato's unsaved set-up, kept on this
+         * browser, opened on /start for Chausiku when Chausiku's link was opened here, and was then
+         * kept on the server as Chausiku's. A different person signing in is the person before them
+         * signing out, so it takes exactly what signing out takes (what-signing-out-takes-with-it.ts):
+         * every draft, payload and flag the app wrote for the person before, the token included,
+         * before the new token is written below.
          */
         const isDifferentPerson = get().isAuthenticated && get().user?.id !== user.id
         if (isDifferentPerson) {
           queryClient.clear()
-          forgetChosenOrganisation()
+          takeItAllWithYou()
         }
         localStorage.setItem('token', token)
         /**

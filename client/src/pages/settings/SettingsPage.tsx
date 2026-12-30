@@ -1,13 +1,15 @@
+import { billingApi, isWhatsAppBillingAdmin } from '@/api/billing'
 import { useTheDesignPass } from '@/lib/the-design-pass'
 import { useWhatsAppIsOn } from '@/lib/whatsapp-is-on'
 import { TheWordForABill } from '@/components/gw/TheWordForABill'
+import { TheOrganisationsLogo } from '@/components/gw/TheOrganisationsLogo'
+import { TheOrganisationsTimeZone } from '@/components/gw/TheOrganisationsTimeZone'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useAuthStore } from '@/stores/auth'
 import { authApi } from '@/api/auth'
-import { billingApi, isWhatsAppBillingAdmin } from '@/api/billing'
 import { myDataApi, type MyData } from '@/api/my-data'
 import { todaysPasswordRules } from '@/pages/auth/password-rules'
 import { scrollToId } from '@/lib/scroll-to'
@@ -15,6 +17,10 @@ import {
   Page, PageTitle, Section, Panel, Stack, FieldRows, FieldRow, SwitchRow, Steps, Step,
   Button, TextField, FieldLabel, SubHeading,
 } from '@/components/gw/ui'
+import { PhoneBox } from '@/components/gw/PhoneNumberField'
+import { aNumberAsItReads } from '@/lib/a-number-as-it-reads'
+import { groundsApi } from '@/api/grounds'
+import { whatWhatsAppAsksYou } from '@/pages/grounds/ground-tabs'
 
 /**
  * SETTINGS (A4, #/settings, group 1 of the screens rebuilt from the shared parts). Wording copied
@@ -134,6 +140,12 @@ export function SettingsPage() {
   const whatsappOn = useWhatsAppIsOn()
   const navigate = useNavigate()
   const user = useAuthStore(s => s.user)
+  /* What WhatsApp asks you, from the check-ins you are in, by the one answer the check-in's own pages read (whatWhatsAppAsksYou). */
+  const yourCheckIns = useQuery({ queryKey: ['grounds'], queryFn: groundsApi.list, enabled: whatsappOn })
+  const whatsAppAsks = whatWhatsAppAsksYou(yourCheckIns.data, user?.id)
+  /* When the month's WhatsApp messages are used up, a lead or a member reads it here in the server's own sentence. An admin reads it on Plan and billing. */
+  const { data: whatsappBilling } = useQuery({ queryKey: ['billing-whatsapp', 'settings'], queryFn: billingApi.getWhatsApp, enabled: whatsappOn && !!user && user.role !== 'ADMIN', retry: false })
+  const whatsAppOffSays = whatsappBilling && !isWhatsAppBillingAdmin(whatsappBilling) ? whatsappBilling.says : null
   const updateUser = useAuthStore(s => s.updateUser)
   /*
    * THE NUMBER AS IT IS NOW, NOT AS IT WAS AT SIGN-IN (reviewer, 14 October). An admin added Kevin's number on People after he
@@ -145,23 +157,6 @@ export function SettingsPage() {
   }, [freshMe]) // eslint-disable-line react-hooks/exhaustive-deps
   const logout = useAuthStore(s => s.logout)
   const orgName = user?.organizationName ?? ''
-  const isAdmin = user?.role === 'ADMIN'
-
-  /*
-   * THE WHATSAPP ADD-ON, FOR A LEAD OR A MEMBER (decision 78, screens gap closed 5 October). Plan
-   * and billing says why their check-ins stay in the app, but that page is admin-only - a lead or
-   * member who opens it reads only "You need admin access". So the server's own sentence lands
-   * here instead, on the one row that already talks about WhatsApp. An admin manages this on
-   * /settings/billing already, so this does not ask for it again.
-   */
-  const { data: whatsappBilling } = useQuery({
-    queryKey: ['billing-whatsapp', 'settings'],
-    queryFn: billingApi.getWhatsApp,
-    enabled: whatsappOn && !isAdmin,
-  })
-  const whatsAppOffSays = whatsappBilling && !isWhatsAppBillingAdmin(whatsappBilling) && !whatsappBilling.on
-    ? whatsappBilling.says
-    : null
 
   const [firstName, setFirstName] = useState(user?.firstName ?? '')
   const [lastName, setLastName] = useState(user?.lastName ?? '')
@@ -190,7 +185,7 @@ export function SettingsPage() {
   const savePhone = useMutation({
     mutationFn: (val: string | null) => authApi.setPhoneNumber(val),
     onSuccess: (updated) => { updateUser(updated); setEditingPhone(false); toast.success('Saved.') },
-    /* The server's own sentence, which says why (Drop Access, 21 October): a number on somebody else's sign-in, or one that needs its country code. */
+    /* The server's own sentence, which says why (Baridi Appliances, 21 October): a number on somebody else's sign-in, or one that needs its country code. */
     onError: (e: any) => toast.error(e?.response?.data?.message ?? 'That didn’t save. Try again.'),
   })
 
@@ -253,9 +248,20 @@ export function SettingsPage() {
     onError: () => toast.error('That did not happen. Nothing has changed - try again.'),
   })
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false)
+  const setAuth = useAuthStore(s => s.setAuth)
+  /* What leaving does, said by the server before they confirm: the same words Ask says (users/leaving-groundwork.ts). */
+  const leaving = useQuery({ queryKey: ['what-leaving-means', user?.organizationId], queryFn: authApi.whatLeavingMeans, enabled: showLeaveConfirm, staleTime: 0, retry: false })
+  /* Leaving one organisation of several keeps the sign-in: they go on in the next one. Leaving the last one signs them out. */
   const leaveOrg = useMutation({
-    mutationFn: authApi.leaveOrg,
-    onSuccess: () => { logout(); navigate('/auth') },
+    mutationFn: async () => {
+      const left = await authApi.leaveOrg()
+      return left.next ? authApi.switchOrganization(left.next) : null
+    },
+    onSuccess: (next) => {
+      if (!next) { logout(); navigate('/auth'); return }
+      setAuth(next.user, next.accessToken)
+      window.location.assign('/today')
+    },
     onError: (err: any) => toast.error(err?.response?.data?.message ?? 'Could not leave the organisation. Try again.'),
   })
 
@@ -336,7 +342,9 @@ export function SettingsPage() {
               )}
               action={!editingOrgName && <Button kind="quiet" size="small" onClick={() => setEditingOrgName(true)}>Change</Button>}
             />
+            <TheOrganisationsLogo />
             <TheWordForABill />
+            <TheOrganisationsTimeZone />
           </FieldRows>
           <p className="gwui-fine">
             Who can open a check-in, and whether new check-ins wait for an admin, are set on the{' '}
@@ -381,11 +389,8 @@ export function SettingsPage() {
               label="Phone number"
               value={!editingPhone ? (
                 <span>
-                  {user?.phoneNumber || 'Not set'}
-                  {whatsappOn && <span className="gwui-field-help">You can check in by replying on WhatsApp.</span>}
-                  {whatsappOn && whatsAppOffSays && (
-                    <span className="gwui-field-help">{whatsAppOffSays}</span>
-                  )}
+                  {aNumberAsItReads(user?.phoneNumber) || 'Not set'}
+                  {whatsappOn && (whatsAppOffSays ?? whatsAppAsks) && <span className="gwui-field-help">{whatsAppOffSays ?? whatsAppAsks}</span>}
                   {/*
                    * "CONNECT WHATSAPP" (decision 106, 5 October, night): an optional convenience,
                    * never something a person must do to get their check-ins. Groundwork already
@@ -408,7 +413,7 @@ export function SettingsPage() {
                 </span>
               ) : (
                 <Stack gap={10}>
-                  <TextField value={phoneNumber} onChange={e => setPhoneNumber(e.target.value)} placeholder="+254 712 345 678" aria-label="Your phone number" />
+                  <PhoneBox value={phoneNumber} onChange={e => setPhoneNumber(e.target.value)} autoComplete="tel" aria-label="Your phone number" />
                   <div className="gwui-invite-actions">
                     <Button kind="secondary" size="small" onClick={() => savePhone.mutate(phoneNumber || null)} disabled={savePhone.isPending}>
                       {savePhone.isPending ? 'Saving…' : 'Save'}
@@ -425,10 +430,10 @@ export function SettingsPage() {
       <Section heading="What we send you">
         <FieldRows>
           <SwitchRow
-            title="Emails from Groundwork that we decide to send"
+            title="Reminders and summaries by email"
             detail={user?.emailsStoppedFromAMail
               ? 'You turned these off from a link in one of our emails. Turn them back on here whenever you like.'
-              : 'Reminders, summaries and insights Groundwork sends without being asked.'}
+              : 'We email you reminders and summaries about your check-ins without you asking for them.'}
             on={emailNotif}
             onChange={(v) => { setEmailNotif(v); toggleNotif.mutate(v) }}
             disabled={toggleNotif.isPending}
@@ -523,13 +528,15 @@ export function SettingsPage() {
           ) : (
             <Stack gap={12}>
               <p className="gwui-panel-text-muted">
-                You will lose access to {orgName} immediately. What you said in your check-ins stays on the record.
+                {leaving.data?.says ?? (leaving.isError ? 'We could not check what leaving would do. Try again.' : 'Checking what leaving would do…')}
               </p>
               <div className="gwui-invite-actions">
-                <Button kind="danger" onClick={() => leaveOrg.mutate()} disabled={leaveOrg.isPending}>
-                  {leaveOrg.isPending ? 'Leaving…' : 'Yes, leave'}
-                </Button>
-                <Button kind="quiet" onClick={() => setShowLeaveConfirm(false)}>Cancel</Button>
+                {leaving.data?.mayLeave && (
+                  <Button kind="danger" onClick={() => leaveOrg.mutate()} disabled={leaveOrg.isPending}>
+                    {leaveOrg.isPending ? 'Leaving…' : 'Yes, leave'}
+                  </Button>
+                )}
+                <Button kind="quiet" onClick={() => setShowLeaveConfirm(false)}>{leaving.data && !leaving.data.mayLeave ? 'Close' : 'Cancel'}</Button>
               </div>
             </Stack>
           )}

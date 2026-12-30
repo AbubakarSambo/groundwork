@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { ReportsService } from './reports.service';
 
 /**
@@ -23,6 +24,15 @@ const ground = () => ({
     person('zawadi', null),
   ],
   report: { releasedAt: new Date('2026-09-23'), agreements: [], divergences: [], centralQuestion: null, findings: [], direction: null },
+  /* Who answered check-in 2, as the check-in holds its rows: the report counts them by the one count of the round (theRoundOn), in the
+     team's numbering, never by a query of its own on each person's stored number (retest 20, D-08-R20-01). */
+  checkIns: ['amani', 'juma', 'neema', 'baraka', 'halima'].flatMap((who) => [1, 2].map((n) => ({
+    id: `c-${who}-${n}`, participantId: who, sessionNumber: n, isSetup: false,
+    status: n === 1 || who !== 'halima' ? 'COMPLETED' : 'NOT_STARTED',
+    availableFrom: new Date(`2026-09-${n === 1 ? 21 : 28}T06:00:00Z`), createdAt: new Date('2026-09-20T06:00:00Z'),
+    completedAt: n === 1 || who !== 'halima' ? new Date(`2026-09-${n === 1 ? 22 : 29}T09:00:00Z`) : null,
+    turns: n === 1 || who !== 'halima' ? [{ id: `t-${who}-${n}`, createdAt: new Date(`2026-09-${n === 1 ? 22 : 29}T08:00:00Z`) }] : [],
+  }))),
 });
 
 async function serve(reader: string) {
@@ -30,6 +40,7 @@ async function serve(reader: string) {
   const reads = { findMany: async () => [], findFirst: async () => null, findUnique: async () => null, count: async () => 1, aggregate: async () => ({ _max: {} }) };
   const answered = ['amani', 'juma', 'neema', 'baraka'].map((participantId) => ({ participantId, status: 'COMPLETED' }));
   svc.prisma = new Proxy({
+    ...usersWhoBelongAtHome({ ...reads, findUnique: async () => ({ organizationId: 'org-1' }) as any }),
     ground: {
       ...reads,
       findUnique: async (q: any) => {

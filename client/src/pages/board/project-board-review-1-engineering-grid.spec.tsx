@@ -61,8 +61,8 @@ describe('fix 10: the engineering grid', () => {
   it('shows "Not right? Tell the check-in" under the grid, and eng.txt\'s own heading for "Reported against criteria"', async () => {
     renderBoard()
     await screen.findByRole('heading', { name: 'Engineering release, test' })
-    expect(screen.getByRole('link', { name: 'Not right? Tell the check-in' })).toBeTruthy()
-    expect(screen.getByText('Reported vs evidence, stage by stage')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Something wrong? Tell the check-in' })).toBeTruthy()
+    expect(screen.getByText('How far the work has got')).toBeTruthy()
     expect(screen.queryByText('Reported, stage by stage')).toBeNull()
   })
 })

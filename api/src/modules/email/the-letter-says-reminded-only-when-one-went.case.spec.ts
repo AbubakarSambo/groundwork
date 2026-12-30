@@ -1,3 +1,5 @@
+/* Changed 30 December 2026 (every email looks right): the letter is an email made of the shared parts, so its words are read off the email itself. */
+import { theLinesOf } from './a-mail-as-it-is-read-for-specs';
 import { sendTheLeadsWeeklyLetters } from './the-leads-weekly-letter';
 
 /**
@@ -13,7 +15,7 @@ const WEDNESDAY = new Date('2026-10-14T08:00:00Z');
 
 const person = (id: string, userId: string, first: string, lastNudgedAt: Date | null = null) => ({
   id, userId, email: `${first.toLowerCase()}@msingi.test`, managingOnly: false, nameGiven: null, lastNudgedAt,
-  user: { firstName: first, lastName: null, awaitingOrgApproval: false },
+  user: { firstName: first, lastName: null },
 });
 
 function aFriday(ledger: { channel: string; outcome: string; sender: string; toAddress: string; createdAt: Date }[]) {
@@ -37,7 +39,7 @@ function aFriday(ledger: { channel: string; outcome: string; sender: string; toA
     },
   };
   const sent: { lines: string[] }[] = [];
-  const email = { sendTheLeadsWeeklyLetter: jest.fn(async (_to: string, _subject: string, lines: string[]) => { sent.push({ lines }); }) };
+  const email = { sendTheLeadsWeeklyLetter: jest.fn(async (_to: string, mail: { subject: string; html: string }) => { sent.push({ lines: theLinesOf(mail) }); }) };
   return { prisma, email, sent };
 }
 
@@ -53,8 +55,8 @@ describe('the lead\'s letter says somebody was reminded only when a reminder to 
     ]);
     await send(w);
     const read = w.sent[0].lines;
-    expect(read).toContain('I have already sent reminders to Amani this week.');
-    expect(read.join(' ')).not.toMatch(/reminders? to [^.]*Brian/);
+    expect(read).toContain('I’ve already reminded Amani this week.');
+    expect(read.join(' ')).not.toMatch(/remind[^.]*Brian|Brian[^.]*remind/);
   });
 
   it('a reminder that was held back and never went is not a reminder sent', async () => {
@@ -63,14 +65,15 @@ describe('the lead\'s letter says somebody was reminded only when a reminder to 
       { channel: 'email', outcome: 'held', sender: 'sendNudge', toAddress: 'amani@msingi.test', createdAt: TUESDAY },
     ]);
     await send(w);
-    expect(w.sent[0].lines.join(' ')).not.toMatch(/reminder/i);
+    expect(w.sent[0].lines.join(' ')).not.toMatch(/remind/i);
   });
 
   it('when the record of messages cannot be read, nobody is said to have been reminded', async () => {
     const w = aFriday([]);
     delete w.prisma.notification;
     await send(w);
-    expect(w.sent[0].lines.join(' ')).not.toMatch(/reminder/i);
-    expect(w.sent[0].lines.join(' ')).toContain('Brian and Amani did not check in.');
+    expect(w.sent[0].lines.join(' ')).not.toMatch(/remind/i);
+    /* Changed in the group 15 review (R12): the weekly letter's body keeps who did not check in, by name, in one sentence, and drops the other counts. */
+    expect(w.sent[0].lines.join(' ')).toContain('Brian and Amani did not check in this week.');
   });
 });

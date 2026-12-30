@@ -23,7 +23,7 @@ describe('a number saved on People reaches Ask on WhatsApp', () => {
     await h.service.handle('org-1', h.message('ask'), 'ours');
     expect(made[0]).toMatchObject({ organizationId: 'org-1', linkedUserId: 'u-brian', email: 'brian@muchemi.test', givenName: 'Brian', active: true });
     expect(h.said.join(' ')).not.toMatch(/needs your number on your organisation's roster/);
-    expect(h.said[0]).toMatch(/^You are now talking to Ask Muchemi/);
+    expect(h.said[0]).toMatch(/^You are now talking to Ask Muchemi & Co\./);
   });
 
   it('somebody the organisation switched off is not given a new entry', async () => {
@@ -39,10 +39,11 @@ describe('a number saved on People reaches Ask on WhatsApp', () => {
 describe('joining from the invitation sent to your address confirms it', () => {
   it('an existing, unconfirmed sign-in with the same address is confirmed when the link is opened', () => {
     const src = withoutComments(readFileSync(join(__dirname, '..', 'participants', 'participants.service.ts'), 'utf8'));
-    const at = src.indexOf('existingAccount = true;');
+    /* Updated 15 December 2026 (group C second review): the one owner of a place makes or finds the sign-in, and accepting then confirms
+       the address the invitation was sent to, for a sign-in that existed and for one just made. */
+    const at = src.indexOf('await theirPlaceHereOnceAdded(tx as any, ground.organizationId, email,');
     expect(at).toBeGreaterThan(-1);
-    expect(src.slice(at, at + 900)).toContain("if (!user.isEmailVerified && user.email.toLowerCase() === email.toLowerCase()) {");
-    expect(src.slice(at, at + 900)).toContain('data: { isEmailVerified: true }');
+    expect(src.slice(at, at + 900)).toContain('const user = await tx.user.update({ where: { email }, data: { isEmailVerified: true } });');
     expect(ParticipantsService).toBeDefined();
   });
 });

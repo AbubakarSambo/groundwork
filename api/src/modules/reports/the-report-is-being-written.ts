@@ -74,3 +74,22 @@ export function withoutTheCountWhileItIsWritten<T extends Record<string, any>>(s
   }
   return out;
 }
+
+/**
+ * AND A STORY THAT HAS NOT READ THE LATEST ANSWER IS NOT SERVED AS IF IT HAD (D-320A, 17 December 2026). Every place the board reads
+ * the report's story (its picture, its opening, and the newest round's picture) reads it through this, once, where the rows are read:
+ * while somebody's answer is not in it yet (whoTheStoryHasNotRead), the story is the sentence that says the report is being written,
+ * with the labels of everybody who has answered, so the names come in through the same wrapper as every other label. Nothing is
+ * stored, and the rest of the report is left as it is.
+ */
+export function theStoryWhileItIsWritten<T extends { report?: any; reportRounds?: any[] }>(ground: T, sentence: string): T {
+  const story = (stored: any) => {
+    if (!stored || typeof stored !== 'object') return stored;
+    const out: any = { ...stored };
+    if ('sharedPicture' in out) out.sharedPicture = sentence;
+    if ('theOpening' in out) out.theOpening = sentence;
+    if ('sharedPictureLines' in out) delete out.sharedPictureLines;
+    return out;
+  };
+  return { ...ground, report: story(ground.report), ...(Array.isArray(ground.reportRounds) ? { reportRounds: ground.reportRounds.map(story) } : {}) };
+}

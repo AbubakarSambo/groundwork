@@ -26,11 +26,13 @@ const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDat
  * of this week ("Friday"), then the date ("1 October"). The hour is said only for today and
  * tomorrow, where it is the part that helps.
  */
-export function whenItComes(at: string | Date, now: Date = new Date()): string {
-  const d = at instanceof Date ? at : new Date(at)
+export function whenItComes(at: string | Date, now: Date = new Date(), dayOnly = false): string {
+  const given = at instanceof Date ? at : new Date(at)
+  /* A day with no time is stored as midnight UTC: read as that calendar day at noon, so no zone moves it to another day or says "3am". */
+  const d = dayOnly ? new Date(Date.UTC(given.getUTCFullYear(), given.getUTCMonth(), given.getUTCDate(), 12)) : given
   const days = Math.round((startOfDay(d) - startOfDay(now)) / 86_400_000)
-  if (days <= 0) return `Today, ${hourOf(d)}`
-  if (days === 1) return `Tomorrow, ${hourOf(d)}`
+  if (days <= 0) return dayOnly ? 'Today' : `Today, ${hourOf(d)}`
+  if (days === 1) return dayOnly ? 'Tomorrow' : `Tomorrow, ${hourOf(d)}`
   if (days < 7) return whenItWas(d, 'weekday')
   return whenItWas(d, 'dayAndMonthLong')
 }

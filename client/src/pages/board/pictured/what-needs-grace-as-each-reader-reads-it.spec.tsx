@@ -3,15 +3,19 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { WhatNeedsYou } from './ThePicturedSalesBoard'
+import { TheBoardFrame } from '../TheBoardFrame'
 import { ThePicturedTeamReport } from '../../report/pictured/ThePicturedTeamReport'
 import { reportsApi } from '@/api/reports'
 import { boardApi } from '@/api/board'
 import { apiClient } from '@/api/client'
+import { aSpecsToday, todaysShareOfABoard } from '@/test/todays-share-of-a-board'
+/* The board draws Today's share for its check-in (R7-4): what the server puts on Today for the board this spec serves. */
+vi.mock('@/lib/the-leads-share-of-today', async () => (await import('@/test/todays-share-of-a-board')).theLeadsShareForASpec)
 
 /**
  * WHAT NEEDS GRACE, ON HER BOARD AND IN THE TEAM'S REPORT (Hafsah, 17 October; board-as-lead.txt, team-report.txt).
  *
- * The payloads below are what the API served Grace Achieng and Mercy Wairimu in Drop Access (test) on 17 October, cut
+ * The payloads below are what the API served Grace Achieng and Mercy Wairimu in Baridi Appliances (test) on 17 October, cut
  * to the parts these two sections read. Grace reads Joseph's question about the KES 4,500 price as a decision, with
  * "Yes, agree to it" and "No", and the stalled Mama Pima Stores with "Ask Joseph". The same question is "One question to
  * answer" on the team's report, answered the same way. Mercy, who checks in, is sent none of it, so reads none of it,
@@ -50,13 +54,16 @@ const MERCY = {
 }
 const renderActions = (a: any) => (a?.choices ?? []).map((c: any) => <button key={c.label}>{c.label}</button>)
 const wrap = (node: React.ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter>{node}</MemoryRouter></QueryClientProvider>)
+/* In the board's own frame, which is what says each heading in everyday words ("Do these first"). */
+const onTheBoard = (node: React.ReactNode) => wrap(<TheBoardFrame title="The board" tabs={[{ key: 'board', label: 'Board' }]}>{node}</TheBoardFrame>)
 const SHARED_TODAY = [{ sessionNumber: 4, shared: true, answered: 3 }]
 
 describe('"What needs you in this check-in"', () => {
   it('Grace reads the decision first, then the stalled deal, each in full sentences with its buttons', () => {
-    wrap(<WhatNeedsYou b={GRACE} renderActions={renderActions} groundId={G} deals={null} sessionRows={SHARED_TODAY} />)
+    aSpecsToday.share = todaysShareOfABoard(GRACE, 'g')
+    onTheBoard(<WhatNeedsYou b={GRACE} renderActions={renderActions} groundId={G} deals={null} sessionRows={SHARED_TODAY} />)
     const text = document.body.textContent ?? ''
-    expect(screen.getByRole('heading', { name: 'What needs you in this check-in' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Do these first' })).toBeTruthy()
     expect(screen.getByText('Decide whether to agree to the KES 4,500 price for Juja Hardware')).toBeTruthy()
     expect(screen.getByText('Joseph Kariuki asked you on 15 October and is still waiting for your answer. It decides the price on Joseph’s Juja Hardware deal.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Yes, agree to it' })).toBeTruthy()
@@ -69,8 +76,9 @@ describe('"What needs you in this check-in"', () => {
   })
 
   it('Mercy, who checks in, reads nothing here, even with a quiet customer of her own', () => {
-    wrap(<WhatNeedsYou b={MERCY} renderActions={renderActions} groundId={G} deals={MERCY.workRecords[0]} sessionRows={SHARED_TODAY} />)
-    expect(screen.queryByText('What needs you in this check-in')).toBeNull()
+    aSpecsToday.share = todaysShareOfABoard(MERCY, 'g')
+    onTheBoard(<WhatNeedsYou b={MERCY} renderActions={renderActions} groundId={G} deals={MERCY.workRecords[0]} sessionRows={SHARED_TODAY} />)
+    expect(screen.queryByText('Do these first')).toBeNull()
     expect(document.body.textContent).not.toMatch(/stall rule|Ask Mercy|agree to/i)
   })
 })
@@ -84,15 +92,17 @@ describe('"What needs you" with Release 1’s sales board switched off', () => {
     { id: 'p', kind: 'deal', name: 'Mama Pima Stores', group: 'cold', owner: 'Joseph Kariuki', ownerParticipantId: 'p-joseph', notAnsweringSince: '2026-10-12', contactHistory: [{ on: '2026-10-13' }, { on: '2026-10-14' }] },
   ] }
   it('Grace reads the item the board had before: Joseph still following up a quiet lead, and "Ask Joseph"', () => {
-    wrap(<WhatNeedsYou b={{ decisions: [], leadActions: [], releaseOneSalesBoard: false }} renderActions={renderActions} groundId={G} deals={JOSEPHS} sessionRows={SHARED_TODAY} />)
+    aSpecsToday.share = todaysShareOfABoard({ decisions: [], leadActions: [], releaseOneSalesBoard: false }, 'g')
+    onTheBoard(<WhatNeedsYou b={{ decisions: [], leadActions: [], releaseOneSalesBoard: false }} renderActions={renderActions} groundId={G} deals={JOSEPHS} sessionRows={SHARED_TODAY} />)
     expect(screen.getByText('Joseph has followed up a lead with no reply for 2 check-ins')).toBeTruthy()
-    expect(screen.getByText('The stall rule says drop it. Nothing on record says why Joseph is still following it up.')).toBeTruthy()
+    expect(screen.getByText('The stall rule says drop it. Nobody has said why Joseph is still following it up.')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Ask Joseph' })).toBeTruthy()
     expect(document.body.textContent).not.toMatch(/Decide whether to agree|has not answered Joseph since/)
   })
 
   it('with it on, Grace never reads the old item beside the new one', () => {
-    wrap(<WhatNeedsYou b={{ ...GRACE, releaseOneSalesBoard: true }} renderActions={renderActions} groundId={G} deals={JOSEPHS} sessionRows={SHARED_TODAY} />)
+    aSpecsToday.share = todaysShareOfABoard({ ...GRACE, releaseOneSalesBoard: true }, 'g')
+    onTheBoard(<WhatNeedsYou b={{ ...GRACE, releaseOneSalesBoard: true }} renderActions={renderActions} groundId={G} deals={JOSEPHS} sessionRows={SHARED_TODAY} />)
     expect(screen.getByText('Mama Pima Stores has not answered Joseph since 12 October')).toBeTruthy()
     expect(screen.queryByText('Joseph has followed up a lead with no reply for 2 check-ins')).toBeNull()
   })

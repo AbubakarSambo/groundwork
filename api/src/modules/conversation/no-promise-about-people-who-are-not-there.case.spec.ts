@@ -1,5 +1,5 @@
-import * as fs from 'fs';
-import * as path from 'path';
+import { GroundScenario, PartyType } from '@prisma/client';
+import { buildIntakeBlock } from './prompt-library';
 
 /**
  * DO NOT PROMISE WHAT YOU WILL DO WITH PEOPLE WHO ARE NOT THERE.
@@ -14,21 +14,29 @@ import * as path from 'path';
  * product's entire claim is that it holds what was actually said, so a session that speaks confidently
  * about things it has no basis for teaches its reader to discount everything else in it.
  *
- * THE FIX IS KEYED ON STATE, NOT ON GOOD BEHAVIOUR. The block is rendered only where OTHER_PARTIES is
- * absent, so it cannot suppress legitimate talk about people who really are on the record.
+ * THE FIX IS KEYED ON STATE, NOT ON GOOD BEHAVIOUR. The block is rendered only where nobody knows yet who is in it (setting up,
+ * before there is a check-in), so it cannot suppress legitimate talk about people who really are on the record. Once there is a
+ * check-in, its own people are the answer: a lead who answers his alone was asked "who else is in this check-in with you, by name or role?".
  */
-const SRC = fs
-  .readFileSync(path.join(__dirname, 'prompt-library.ts'), 'utf8')
-  .replace(/\/\*[\s\S]*?\*\//g, '')
-  .replace(/^\s*\/\/.*$/gm, '');
-
 describe('no promise about people who are not there', () => {
-  /** The branch: present when there is a roster, the warning when there is not. */
-  const branch = (() => {
-    const i = SRC.indexOf('OTHER_PARTIES: ${ctx.otherParties');
-    expect(i).toBeGreaterThan(-1);
-    return SRC.slice(i, i + 1800);
-  })();
+  const told = (partyType: PartyType, otherParties?: { label: string }[]) => buildIntakeBlock({
+    scenario: GroundScenario.OKR_ALIGNMENT, partyType, sessionNumber: 1, otherPartyCheckedIn: false, groundLabel: 'Weekly sales check-in', otherParties,
+  } as any);
+  /** While setting up, with nobody named yet. */
+  const branch = told(PartyType.INITIATOR);
+
+  it.each([PartyType.INITIATOR, PartyType.PARTICIPANT])('a check-in with one person answering is told so, and never told to ask who else is in it (%s)', (reader) => {
+    const alone = told(reader, []);
+    expect(alone).toContain('NOBODY ELSE ANSWERS IN THIS CHECK-IN. The record already says so, so never ask who else is in it');
+    expect(alone).not.toContain('ASK WHO ELSE IS IN THIS');
+    expect(alone).not.toContain('OTHER_PARTIES');
+  });
+
+  it('a check-in with a team is given its people, and neither asked for them nor told there is nobody', () => {
+    const team = told(PartyType.INITIATOR, [{ label: 'Amina' }, { label: 'Otieno' }]);
+    expect(team).toContain('OTHER_PARTIES: Amina, Otieno');
+    expect(team).not.toMatch(/ASK WHO ELSE IS IN THIS|NOBODY ELSE/);
+  });
 
   it('warns only where nobody is on the record', () => {
     expect(branch).toContain('NOBODY ELSE IS ON THE RECORD FOR THIS CHECK-IN YET');

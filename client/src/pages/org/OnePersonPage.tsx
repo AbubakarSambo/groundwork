@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { apiClient } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import { useWhatsAppIsOn } from '@/lib/whatsapp-is-on'
-import { type OrgMember, fetchMembers, nameOf, firstNameOf, initialsOf, statusWord, A_FAILURE, whatRemovingSays } from './people-here'
+import { type OrgMember, fetchMembers, nameOf, firstNameOf, initialsOf, statusWord, A_FAILURE, whatRemovingSays, fromGroundworkSays } from './people-here'
 import { useSaveTheirNumber } from './their-number'
 import { AskFirst, RemoveFromTheOrganisation } from './ask-first-in-the-page'
 import { Page, PageTitle, Section, Panel, Stack, FieldRows, FieldRow, ChoiceCards, Tag, Button, TextField, Select, Note, Skeleton } from '@/components/gw/ui'
@@ -15,6 +15,7 @@ import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
 import { WHAT_AN_ADMIN_CANNOT_READ_WITHOUT_ACCESS } from '@/lib/what-an-admin-cannot-read-without-access'
 import { APersonsDetails } from './APersonsDetails'
 import { ATeamPicker } from './ATeamPicker'
+import { aNumberAsItReads } from '@/lib/a-number-as-it-reads'
 
 /**
  * ONE PERSON, AS AN ADMIN READS THEM (U.4, A4 one-person.txt, #/settings/people/miriam).
@@ -60,7 +61,7 @@ const ROLE_CHOICES: { value: RoleWrite; title: string; says: string }[] = [
 ]
 
 /** A label/value row that becomes a small form when "Change" is pressed (Level, Reports to, WhatsApp). */
-function EditableField({ label, value, empty, onSave, choices, saving, inputLabel }: {
+function EditableField({ label, value, empty, onSave, choices, saving, inputLabel, shownAs }: {
   label: string
   value: string
   empty: string
@@ -69,10 +70,12 @@ function EditableField({ label, value, empty, onSave, choices, saving, inputLabe
   saving?: boolean
   /** The field's own accessible name, when it differs from the row label - e.g. "WhatsApp number for Miriam". */
   inputLabel?: string
+  /** How the value reads when it is not being changed, e.g. a phone number through aNumberAsItReads. */
+  shownAs?: (v: string) => string
 }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
-  const shown = choices ? choices.find((c) => c.value === value)?.label ?? '' : value
+  const shown = choices ? choices.find((c) => c.value === value)?.label ?? '' : shownAs ? shownAs(value) : value
 
   if (editing) {
     return (
@@ -208,6 +211,7 @@ export function OnePersonPage() {
 
       <Section heading={`Role at ${orgName}`} note={designPass ? undefined : 'Changes apply straight away.'}>
         {isOwner && <Note>{isMe ? 'You own this organisation, so your role cannot be changed here.' : `${first} owns this organisation, so their role cannot be changed here.`}</Note>}
+        {fromGroundworkSays(m, name) && <Note>{fromGroundworkSays(m, name)}</Note>}
         {designPass ? (
           /* The design pass: the four roles as plain radio rows; the chosen one is marked by its radio, never a frame. */
           <fieldset className="dp-fieldset" aria-label={`Role at ${orgName}`}>
@@ -268,13 +272,14 @@ export function OnePersonPage() {
         <FieldRows flush>
           <FieldRow label="Now" value={status === 'Checking in' ? <Tag tone="proven">Checking in</Tag> : status} />
           {/* A guest with an account takes a seat too (U.4 re-review); one held for a seat does not yet. */}
-          {!m.awaitingOrgApproval && <FieldRow label="Seat" value={m.heldForASeat ? 'No seat on your plan' : 'Holds a seat'} />}
+          {!m.waitingToBeLetIn && <FieldRow label="Seat" value={m.heldForASeat ? 'No seat on your plan' : 'Holds a seat'} />}
           {/* Their phone number is always here to add or change, whether WhatsApp is on or off (Hafsah, 30 October 2026). Only what
               is said about WhatsApp, the line below, waits until it is on (her rule of 26 September). */}
           <EditableField
             label="Phone number"
             inputLabel={`Phone number for ${first}`}
             value={m.phoneNumber ?? ''}
+            shownAs={aNumberAsItReads}
             empty="Not set"
             saving={phone.isPending}
             onSave={(v) => phone.mutate(v)}

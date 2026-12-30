@@ -58,6 +58,9 @@ const NOT_COPY = [
   'the-read-back.ts',
   'setup-is-the-first-check-in.ts',
   'a-short-day.ts',
+  /* The 21 December demo run, round 8 (23 December): the risk writer's prompts, read by the model and never by a person; the risks it writes are
+     plain sentences checked where they are shown. */
+  'the-risk-writer.ts',
   /* Model instructions read by the model and never by a person (CI after batch 1, 7 November 2026): each of these files is a prompt
      or a pattern's definition for the model. The two lists are one list again. */
   'a-verdict-is-not-a-question.ts',
@@ -70,7 +73,6 @@ const NOT_COPY = [
   'the-detector-reads-their-own-earlier-record.ts',
   'what-counts-for-each-pattern.ts',
   'a-prompt-proposal.ts',
-  'the-policy.ts',
   /* Fix plan, 28 October 2026: two more model instructions, read by the model and never by a person. Ask's reading of what a message means and its
      correction check (ask-understands-with-the-model.ts), and the reading of what someone said they would do (what-they-said-they-would-do-next.ts). */
   'ask-understands-with-the-model.ts',
@@ -106,21 +108,20 @@ const NOT_COPY = [
    */
   'what-a-complete-answer-holds.ts',
   'the-judgement-over-the-answers.ts',
-  'fitting-an-answer-into-the-frame.ts',
-  /*
-   * AND THE TELLING'S OWN PROMPT. `what-a-participant-is-told-about-this.ts` exists to hold
-   * THE_TELLING_PROMPT - the instructions for rewriting a lead's brief into the box a participant
-   * reads. Its strings are addressed to a model, like the three files above it. The sentence the
-   * participant actually sees is written BY the model and checked by `theTellingHolds`, which is a
-   * separate guard with its own tests.
-   */
-  'what-a-participant-is-told-about-this.ts',
+  /* The report on request's prompts (20 December 2026): every string in writing-the-report.ts is the model's instruction for reading across,
+     writing a section or framing the report, never read by a person. Its three scoring lines were all prompt lines; the person-facing line the
+     same merge added (what-was-done.ts, a handover) and the work-on-record heading were reworded instead, so the ceiling stays at 72. */
+  'writing-the-report.ts',
 ]
 
 const blankComments = (src: string) =>
   src
     .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
     .replace(/^(\s*)\/\/.*$/gm, (_m, pre) => pre)
+
+/** What the code itself names as the model's: a constant called ..._PROMPT, ..._SCHEMA, ..._SYSTEM or ..._TOOL, to the end of its statement. */
+const withoutTheModelsOwn = (src: string) =>
+  src.replace(/^(?:export )?const [A-Z0-9_]*(?:PROMPT|SCHEMA|SYSTEM|TOOL)\b[^=\n]*= ?[\s\S]*?(?:;\n(?=\S|\n|$)|(?![\s\S]))/gm, '')
 
 function everyFile(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -177,8 +178,15 @@ function proseIn(src: string): string[] {
  */
 /* RAISED 60 -> 74 (CI fix, 7 Nov 2026): the 14 extra lines arrived with batch 1 (the-assessment, a-short-day, the-read-back,
    end-states, CreateGroundPage and others) and were never counted - this suite was not gating anything. Raised so CI can go
-   green; the 14 are a copy job, and this number should come back DOWN to 60 when they are reworded. */
-const WHERE_THE_COPY_PASS_LEFT_IT = 74
+   green; the 14 are a copy job, and this number should come back DOWN to 60 when they are reworded.
+   LOWERED 74 -> 72 (17 Dec 2026): eight lines reworded into plain order, so the six that had crept in are gone and two more with them.
+   LOWERED 72 -> 52 (26 Dec 2026): what the code names as the model's (a ..._PROMPT, ..._SCHEMA, ..._SYSTEM or ..._TOOL constant) is no longer
+   counted as copy wherever it lives, so four files came off the list above.
+   RAISED 52 -> 53 (27 Dec 2026, the merge of one-source and the full handoff): one-source's fix round 31 (D-13-R31-01) added one more line
+   to the model's instructions beside the message in a-request-read-by-the-model.ts ("When they decline a request, give reason as why ..."),
+   next to the "When they correct time ..." line already counted. It is read by the model, never by a person.
+   RAISED 53 -> 54 (30 Dec 2026): email 30, to everybody in a check-in that has closed, in the words Hafsah gave it (grounds/a-check-in-closed-by-email.ts). */
+const WHERE_THE_COPY_PASS_LEFT_IT = 54
 
 describe('copy does not sound like Yoda', () => {
   it('no more lines in that shape than the copy pass left behind', () => {
@@ -188,7 +196,7 @@ describe('copy does not sound like Yoda', () => {
       try { files = everyFile(root) } catch { continue }
       for (const f of files) {
         if (NOT_COPY.some((name) => f.endsWith(name))) continue
-        for (const line of proseIn(blankComments(readFileSync(f, 'utf8')))) {
+        for (const line of proseIn(withoutTheModelsOwn(blankComments(readFileSync(f, 'utf8'))))) {
           if (score(line) >= 3) offenders.push(`${f.replace(/^.*\/(api|client|src)\//, '$1/')}  ${line.slice(0, 100)}`)
         }
       }

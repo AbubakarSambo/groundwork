@@ -1,7 +1,9 @@
+import { aNumber, button, circles, headline, sayAll, type AWrittenEmail } from '../email/the-email-parts';
+import { WHAT_SAYS_THEY_ARE_STILL_HERE, theyHaveLeft } from '../users/still-in-this-organisation';
 import { ABOUT_HOW_LONG } from '../../common/how-long-a-check-in-takes';
 import { GroundStatus } from '@prisma/client';
 import { A_GROUND_NO_MESSAGE_IS_ABOUT } from '../grounds/a-ground-that-has-ended';
-import { isNotLetInYet } from '../grounds/who-an-admin-did-not-let-in';
+import { isNotLetInYet, withWhoIsNotLetInMarked } from '../grounds/who-an-admin-did-not-let-in';
 import { theEngagementMoment } from './the-engagement-release-moment';
 import { nameToCall, namesWithTheRestCounted } from './a-name-to-call-them';
 import { everyRowAPageAtATime } from '../whatsapp/every-row-a-page-at-a-time';
@@ -9,6 +11,7 @@ import { aNumberInWords } from './a-number-in-words';
 import { hasBeenToldOnce, nowToldOnce, isAlreadyHeld } from './a-message-sent-once';
 import { theyHaveStoppedTheseEmails } from './the-ways-to-stop-mail';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
+import { inThisRunsOrganisation } from '../../common/at-each-organisations-own-hour';
 
 /**
  * INVITED, AND NOBODY HAS STARTED: THE LEAD IS TOLD WHAT GROUNDWORK IS DOING WHILE IT DOES IT (engagement spec section 5; section 36, journey 3).
@@ -38,31 +41,62 @@ export interface WhoWasInvited {
   remindingAgainOn: Date[];
 }
 
-/** Who has not started, who has had a reminder, and when the next goes, and nothing about what Groundwork is doing for her or whether she needs to chase. */
+/**
+ * Who has not started, who has had a reminder, and when the next goes, in plain full sentences (Msingi round 8, group E). The old
+ * lines said "Fatuma was invited ... on 1 Nov 2026, and nobody has started yet." and "They have had the invitation." about one person:
+ * a clipped date, "nobody" for one woman, and a line that told Baraka nothing. One person is named, never "nobody" or "they"; days
+ * are said with their weekday ("Sunday 1 November"); the invitation is said once, in the first sentence.
+ */
+/** The card on Today. The email says the same in its own layout (theWaitingByEmail). */
 export function theWaitingWords(firstName: string | null | undefined, w: WhoWasInvited) {
-  const n = w.invited.length;
+  const one = w.invited.length === 1;
   const who = listed(namesWithTheRestCounted(w.invited, aNumberInWords));
-  const reminded = namesWithTheRestCounted(w.reminded, aNumberInWords);
+  const reminded = listed(namesWithTheRestCounted(w.reminded, aNumberInWords));
+  const day = (d: Date) => whenItWas(d, 'weekdayAndDay');
+  const next = w.remindingAgainOn.map(day);
   return {
-    subject: n === 1 ? `${capital(who)} has not started "${w.label}" yet` : `Nobody has started "${w.label}" yet`,
+    /* "Nobody" read as untrue beside the lead's own finished session (D-02-R30-04): it is the people she invited, so it says so. */
+    subject: one ? `${capital(who)} has not started "${w.label}" yet` : `None of the people you invited has started "${w.label}" yet`,
     lines: [
-      `Hello ${firstName?.trim() || 'there'}. ${capital(who)} ${n === 1 ? 'was' : 'were'} invited to "${w.label}" on ${whenItWas(w.invitedOn, 'day')}, and nobody has started yet.`,
-      reminded.length ? `${capital(listed(reminded))} ${w.reminded.length === 1 ? 'has' : 'have'} had a reminder.` : `${n === 1 ? 'They have' : 'Each of them has'} had the invitation.`,
-      ...(w.remindingAgainOn.length ? [`The next reminder goes on ${listed(w.remindingAgainOn.map((d) => whenItWas(d, 'day')))}.`] : []),
-      `You could write to them yourself, "I would value your view on ${w.label}. It takes ${ABOUT_HOW_LONG}."`,
+      `Hello ${firstName?.trim() || 'there'}. ${capital(who)} ${one ? 'was' : 'were'} invited to "${w.label}" on ${day(w.invitedOn)}${one ? ' and has not started yet.' : ', and none of them has started yet.'}`,
+      ...(w.reminded.length ? [`Groundwork has already sent ${reminded} a reminder.`] : []),
+      ...(next.length ? [next.length === 1 ? `The next reminder goes on ${next[0]}.` : `The next reminders go on ${listed(next)}.`] : []),
+      `You could write to ${one ? capital(who) : 'them'} yourself, "I would value your view on ${w.label}. It takes ${ABOUT_HOW_LONG}."`,
     ],
     linkLabel: 'See who has started',
   };
 }
 
+/** The email. */
+export function theWaitingByEmail(w: WhoWasInvited, link: string): AWrittenEmail {
+  const one = w.invited.length === 1;
+  const who = listed(namesWithTheRestCounted(w.invited, aNumberInWords));
+  const day = (d: Date) => whenItWas(d, 'weekdayAndDay');
+  const next = w.remindingAgainOn.map(day);
+  /* "Nobody" read as untrue beside the lead's own finished session (D-02-R30-04), so one person is named and several are counted. */
+  const said = one ? `${capital(who)} hasn’t started yet` : 'Nobody you invited has started yet';
+  const reminders = [
+    `You invited ${one ? capital(who) : 'them'} on ${day(w.invitedOn)}.`,
+    w.reminded.length ? `I’ve reminded ${w.reminded.length === w.invited.length ? (one ? capital(who) : 'them') : listed(namesWithTheRestCounted(w.reminded, aNumberInWords))}.` : null,
+    next.length ? `The next ${next.length === 1 ? 'reminder goes' : 'reminders go'} on ${listed(next)}.` : null,
+  ].filter(Boolean).join(' ');
+  return {
+    subject: `${said}: ${w.label}`,
+    html: headline(said)
+      + (one ? '' : aNumber({ colour: 'amber', n: 0, after: `of ${w.invited.length} started`, picture: circles(0, w.invited.length) }))
+      + sayAll(reminders, `A note from you helps: “I’d like to know what you think about ${w.label}. It takes ${ABOUT_HOW_LONG}.”`)
+      + button(link, 'See who has started'),
+  };
+}
+
 /** The columns of a check-in that `whoIsWaitedOn` reads. */
 export const WHAT_WAITING_READS = {
-  id: true, label: true, initiatorId: true, chaseAfterDays: true,
+  id: true, label: true, initiatorId: true, chaseAfterDays: true, organizationId: true,
   participants: {
     select: {
       id: true, userId: true, email: true, managingOnly: true, nameGiven: true, invitedAt: true, createdAt: true, lastNudgedAt: true,
-      user: { select: { firstName: true, lastName: true, awaitingOrgApproval: true } },
-      checkIns: { select: { status: true } },
+      user: { select: { firstName: true, lastName: true } },
+      checkIns: { select: { status: true, createdAt: true, availableFrom: true } },
     },
   },
 } as const;
@@ -73,12 +107,23 @@ export const WHAT_WAITING_READS = {
  * somebody has started, the reminders have not begun or are over, or nobody can be reminded by email. Whether it has been sent already is not decided here.
  */
 export async function whoIsWaitedOn(prisma: any, g: any, now: Date): Promise<WhoWasInvited | null> {
-  const others = (g.participants as any[]).filter((p) => p.userId !== g.initiatorId && !p.managingOnly && !isNotLetInYet(p) && !/@unclaimed\.invalid$/i.test(p.email ?? ''));
+  /* Nobody not let in yet is waited on: marked by the one reader at the door (group C third review; decision 77). */
+  const marked = await withWhoIsNotLetInMarked(prisma, (g.participants ?? []) as any[], g.organizationId);
+  const others = marked.filter((p: any) => p.userId !== g.initiatorId && !p.managingOnly && !isNotLetInYet(p) && !/@unclaimed\.invalid$/i.test(p.email ?? ''));
   if (!others.length) return null;
   /* Somebody has started: it is a partial picture, said by another message. */
   if (others.some((p) => (p.checkIns as any[]).some((c) => c.status !== 'NOT_STARTED'))) return null;
   const invitedOn = new Date(Math.min(...others.map((p) => new Date(p.invitedAt ?? p.createdAt).getTime())));
-  const days = Math.floor((now.getTime() - invitedOn.getTime()) / DAY);
+  /*
+   * COUNTED FROM WHEN THEIR FIRST CHECK-IN OPENS, NOT FROM THE INVITATION (Msingi round 6, R6-4). Fatuma was invited on Sunday 1 November and
+   * her first check-in opened on Friday 6 November, its own day; on 4 November Baraka was told "Fatuma Bello has not started" a check-in
+   * she could not yet answer. The reminders to the people count from when a check-in opens (conversation/remind.service), and so does this.
+   */
+  const opensOn = new Date(Math.min(...others.map((p) => {
+    const first = ((p.checkIns ?? []) as any[]).map((c) => new Date(c.availableFrom ?? c.createdAt ?? p.invitedAt ?? p.createdAt).getTime()).filter(Number.isFinite);
+    return first.length ? Math.min(...first) : new Date(p.invitedAt ?? p.createdAt).getTime();
+  })));
+  const days = Math.floor((now.getTime() - opensOn.getTime()) / DAY);
   const chaseDays: number[] = [...(g.chaseAfterDays ?? [])].sort((a: number, b: number) => a - b);
   const first = chaseDays[0];
   const last = chaseDays[chaseDays.length - 1];
@@ -94,7 +139,7 @@ export async function whoIsWaitedOn(prisma: any, g: any, now: Date): Promise<Who
     invited: others.map((p) => nameToCall(p)),
     invitedOn,
     reminded: others.filter((p) => p.lastNudgedAt).map((p) => nameToCall(p)),
-    remindingAgainOn: chaseDays.filter((d) => d > days).map((d) => new Date(invitedOn.getTime() + d * DAY)),
+    remindingAgainOn: chaseDays.filter((d) => d > days).map((d) => new Date(opensOn.getTime() + d * DAY)),
   };
 }
 
@@ -102,15 +147,15 @@ const TERMINAL: GroundStatus[] = A_GROUND_NO_MESSAGE_IS_ABOUT;
 
 /** The sweep. Returns how many were tried. The sender decides whether each may go (the opt-out, the one routine message a day, quiet hours). */
 export async function sendWhatGroundworkIsDoing(
-  deps: { prisma: any; email: { sendWaitingOnThePeople: (to: string, subject: string, lines: string[], linkLabel: string, linkUrl: string) => Promise<'sent' | 'held' | 'suppressed' | unknown> }; frontendUrl: string },
+  deps: { prisma: any; email: { sendWaitingOnThePeople: (to: string, mail: AWrittenEmail, organizationId?: string) => Promise<'sent' | 'held' | 'suppressed' | unknown> }; frontendUrl: string },
   now: Date = new Date(),
 ): Promise<{ tried: number }> {
   const { prisma } = deps;
   let release: Date;
   try { release = await theEngagementMoment(prisma, now); } catch { return { tried: 0 }; }
   const grounds: any[] = await everyRowAPageAtATime((page: any) => prisma.ground.findMany({
-    where: { status: { notIn: TERMINAL }, createdAt: { gte: release }, chasingStopped: false, tellTheLead: true },
-    select: { ...WHAT_WAITING_READS, initiator: { select: { email: true, firstName: true, deletedAt: true, isActive: true } } },
+    where: { status: { notIn: TERMINAL }, createdAt: { gte: release }, chasingStopped: false, tellTheLead: true, ...inThisRunsOrganisation() },
+    select: { ...WHAT_WAITING_READS, initiator: { select: { email: true, firstName: true, ...WHAT_SAYS_THEY_ARE_STILL_HERE } } },
     orderBy: { id: 'asc' },
     ...page,
   }), 500);
@@ -119,13 +164,13 @@ export async function sendWhatGroundworkIsDoing(
   for (const g of grounds) {
     try {
       const lead = g.initiator;
-      if (!lead?.email || lead.deletedAt || lead.isActive === false) continue;
+      if (!lead?.email || theyHaveLeft(lead, g.organizationId)) continue;
       const facts = await whoIsWaitedOn(prisma, g, now);
       if (!facts) continue;
       const once = `waiting-on-the-people:${g.id}`;
       if (await hasBeenToldOnce(prisma, once) || await isAlreadyHeld(prisma, WAITING_SENDER, lead.email)) continue;
-      const w = theWaitingWords(lead.firstName, facts);
-      const went = await deps.email.sendWaitingOnThePeople(lead.email, w.subject, w.lines, w.linkLabel, `${base}/grounds/${g.id}`);
+      const w = theWaitingByEmail(facts, `${base}/grounds/${g.id}`);
+      const went = await deps.email.sendWaitingOnThePeople(lead.email, w, g.organizationId);
       await nowToldOnce(prisma, once, went, { sender: WAITING_SENDER, to: lead.email });
       if (went !== 'suppressed') tried++;
     } catch {

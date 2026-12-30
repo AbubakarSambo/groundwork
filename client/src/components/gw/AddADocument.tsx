@@ -30,7 +30,7 @@ export function AddADocument({
   docId,
   fileName,
   contextEnabled,
-  placeName = 'References and resources',
+  placeName = 'Files',
   startingNote,
   onChooseAnother,
   onClose,
@@ -98,7 +98,7 @@ export function AddADocument({
         <button
           onClick={() => another.mutate()}
           disabled={another.isPending || keep.isPending}
-          style={{ background: 'none', border: 'none', padding: 0, fontSize: 13, fontWeight: 700, color: 'var(--gw-navy)', cursor: 'pointer', fontFamily: 'inherit' }}
+          style={{ background: 'none', border: 'none', padding: 0, fontSize: 13, fontWeight: 600, color: 'var(--gw-navy)', cursor: 'pointer', fontFamily: 'inherit' }}
         >
           Choose a different file
         </button>
@@ -122,12 +122,12 @@ export function AddADocument({
 
       {isRead && took.length > 0 && (
         <>
-          <h3 style={{ fontSize: 14, fontWeight: 700, color: 'var(--gw-dark)', margin: '18px 0 6px' }}>What it took from the document</h3>
+          <h3 style={{ fontSize: 14, fontWeight: 600, color: 'var(--gw-dark)', margin: '18px 0 6px' }}>What it took from the document</h3>
           <div>
             {took.map((t, i) => (
               <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'baseline', padding: '8px 0', borderTop: '1px solid var(--gw-line)', flexWrap: 'wrap' }}>
                 <span aria-hidden style={{ color: 'var(--gw-green-t)' }}>{'✓'}</span>
-                <span style={{ flex: '1 1 200px', fontSize: 13, fontWeight: 700, color: 'var(--gw-dark)' }}>{t.what}</span>
+                <span style={{ flex: '1 1 200px', fontSize: 13, fontWeight: 600, color: 'var(--gw-dark)' }}>{t.what}</span>
                 {t.detail && <span style={{ flex: '1 1 160px', fontSize: 13, color: 'var(--gw-text)' }}>{t.detail}</span>}
                 {t.page != null && <span style={{ fontSize: 12, color: 'var(--gw-sub)' }}>Page {t.page}</span>}
               </div>
@@ -138,12 +138,12 @@ export function AddADocument({
 
       {isRead && leftOut.length > 0 && (
         <>
-          <h3 style={{ fontSize: 14, fontWeight: 700, color: 'var(--gw-dark)', margin: '18px 0 6px' }}>What it left out</h3>
+          <h3 style={{ fontSize: 14, fontWeight: 600, color: 'var(--gw-dark)', margin: '18px 0 6px' }}>What it left out</h3>
           <div>
             {leftOut.map((t, i) => (
               <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'baseline', padding: '8px 0', borderTop: '1px solid var(--gw-line)', flexWrap: 'wrap' }}>
                 <span aria-hidden style={{ color: 'var(--gw-muted)' }}>{'○'}</span>
-                <span style={{ flex: '1 1 200px', fontSize: 13, fontWeight: 700, color: 'var(--gw-dark)' }}>{t.what}</span>
+                <span style={{ flex: '1 1 200px', fontSize: 13, fontWeight: 600, color: 'var(--gw-dark)' }}>{t.what}</span>
                 {t.page != null && <span style={{ fontSize: 12, color: 'var(--gw-sub)' }}>Page {t.page}</span>}
                 <span style={{ flex: '1 1 160px', fontSize: 13, color: 'var(--gw-sub)' }}>{t.why}</span>
               </div>
@@ -152,7 +152,7 @@ export function AddADocument({
         </>
       )}
 
-      <h3 style={{ fontSize: 14, fontWeight: 700, color: 'var(--gw-dark)', margin: '18px 0 6px' }}>Who can read it</h3>
+      <h3 style={{ fontSize: 14, fontWeight: 600, color: 'var(--gw-dark)', margin: '18px 0 6px' }}>Who can read it</h3>
       {contextEnabled ? (
         <div role="radiogroup" aria-label="Who can read it" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {([
@@ -162,7 +162,7 @@ export function AddADocument({
             <label key={o.v} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '10px 12px', borderRadius: 8, cursor: 'pointer', border: who === o.v ? '2px solid var(--gw-dark)' : '1px solid var(--gw-border)' }}>
               <input type="radio" name="gw-add-doc-who" checked={who === o.v} onChange={() => setWho(o.v)} style={{ marginTop: 3 }} />
               <span>
-                <span style={{ display: 'block', fontSize: 13, fontWeight: 700, color: 'var(--gw-dark)' }}>{o.title}</span>
+                <span style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--gw-dark)' }}>{o.title}</span>
                 <span style={{ display: 'block', fontSize: 12, color: 'var(--gw-sub)', marginTop: 2 }}>{o.says}</span>
               </span>
             </label>
@@ -182,7 +182,7 @@ export function AddADocument({
         <button
           onClick={() => drop.mutate()}
           disabled={keep.isPending || drop.isPending}
-          style={{ background: 'none', border: 'none', padding: 0, fontSize: 14, fontWeight: 700, color: 'var(--gw-navy)', cursor: 'pointer', fontFamily: 'inherit' }}
+          style={{ background: 'none', border: 'none', padding: 0, fontSize: 14, fontWeight: 600, color: 'var(--gw-navy)', cursor: 'pointer', fontFamily: 'inherit' }}
         >
           Cancel
         </button>

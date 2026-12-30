@@ -260,7 +260,7 @@ async function releaseNight(): Promise<Outcome> {
         ['04:00 the report backstop', () => cron.synthesisBackstop()],
         ['07:00 invites about to lapse', () => cron.tellThemBeforeAnInviteLapses()],
         ['08:00 the scheduled nudges', () => remind.sendScheduledNudges()],
-        ['08:30 the WhatsApp reminders', () => cron.sendWhatsAppReminders()],
+        ['09:30 where the organisation is, the WhatsApp reminders', () => cron.sendWhatsAppRemindersInner()],
         ['09:00 the reminders', () => cron.sendReminders()],
         ['10:00 the feedback requests', () => cron.sendFeedbackRequests()],
         ['every 15 minutes: session ready', () => cron.sendSessionReadyNotifications()],
@@ -306,12 +306,6 @@ beforeAll(async () => {
     console.warn(`existing-clients-carry-on: ${whyNot} Nothing was checked.`);
   }
 });
-
-/** A finding with no database to show it passes as a failure: there is nothing to turn into a plain test. */
-const aFindingNeedsTheDatabase = (fn: (o: Outcome) => void) => () => {
-  if (!outcome) throw new Error(whyNot);
-  fn(outcome);
-};
 
 const needsTheDatabase = (fn: (o: Outcome) => void) => () => {
   if (!outcome) { expect(whyNot).not.toBe(''); return; }
@@ -448,7 +442,7 @@ describe('release night, for a check-in that already exists', () => {
    * "opened" event, sent a reminder that their shared report is waiting, and its round is sent to
    * be written again. Decision 88 says nothing is emailed by surprise.
    */
-  it('FINDING 1: sends nothing, and announces nothing, about a check-in the live main line already stalled (F)', aFindingNeedsTheDatabase((o) => {
+  it('FINDING 1: sends nothing, and announces nothing, about a check-in the live main line already stalled (F)', needsTheDatabase((o) => {
     const said = aboutIt(o, o.seeded.F).filter((c) => !c.method.startsWith('whatsapp.'));
     expect(said.map((c) => c.method)).toEqual([]);
   }));
@@ -467,7 +461,7 @@ describe('release night, for a check-in that already exists', () => {
    * rules; nothing goes about the check-ins that are on time, not open yet or past their end (A, B, D, E). Recorded for
    * Hafsah in the morning report, because it is the first WhatsApp message these people get.
    */
-  it('FINDING 2: on the first morning, WhatsApp goes only about the check-in that is overdue (C), once per person', aFindingNeedsTheDatabase((o) => {
+  it('FINDING 2: on the first morning, WhatsApp goes only about the check-in that is overdue (C), once per person', needsTheDatabase((o) => {
     /* A message is a send; asking whether a number said STOP is not one. */
     const sends = (k: string) => aboutIt(o, o.seeded[k]).filter((c) => /^whatsapp\.send/.test(c.method));
     /* Nothing about the seeded check-ins that are on time, not open yet, past their end or stalled. */

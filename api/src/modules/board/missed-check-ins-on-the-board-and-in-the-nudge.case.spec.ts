@@ -1,3 +1,5 @@
+import { anEmailAsRead } from '../engagement/an-email-as-it-is-read-for-specs';
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { BoardService } from './board.service';
 import { ReportsService } from '../reports/reports.service';
 import { GroundMode, GroundScenario, PartyType } from '@prisma/client';
@@ -39,7 +41,7 @@ function aPrisma(role = 'MEMBER', settings = new Map<string, any>(), more: { dir
   const model = (own: Record<string, any> = {}) => ({ ...reads, ...own });
   return new Proxy({
     ground: model({ findUnique: jest.fn(async () => JSON.parse(JSON.stringify(ground))), findMany: jest.fn(async (a: any) => (a?.skip ? [] : [ground])) }),
-    user: model({ findUnique: jest.fn(async (a: any) => ({ role, organizationId: 'org-1', firstName: 'Rukia', email: 'rukia@baridi.test', phoneNumber: null, deletedAt: null, isActive: true, id: a?.where?.id })) }),
+    ...usersWhoBelongAtHome(model({ findUnique: jest.fn(async (a: any) => ({ role, organizationId: 'org-1', firstName: 'Rukia', email: 'rukia@baridi.test', phoneNumber: null, deletedAt: null, isActive: true, id: a?.where?.id })) })),
     organization: model({ findUnique: jest.fn(async () => ({ id: 'org-1', directMorningOn: more.directMorningOn === true })) }),
     groundDependency: model({ findMany: jest.fn(async () => JSON.parse(JSON.stringify(more.waits ?? []))) }),
     groundParticipant: model({ findMany: jest.fn(async (a: any) => (a?.select?.checkIns ? PEOPLE.map((p) => ({ ...p, checkIns: ROWS.filter((r) => r.participantId === p.id) })) : [])) }),
@@ -89,9 +91,9 @@ describe('missed check-ins in the lead\'s daily nudge (decision 136)', () => {
     const doors: any = { prisma: aPrisma('MEMBER', settings), whatsapp: { sendFor: jest.fn(), isEnabled: async () => false }, email, boards: {}, frontendUrl: 'https://app.test' };
     await sendTheLeadsDailyNudges(doors, NOW);
     await sendTheLeadsDailyNudges(doors, NOW);
-    const said = (email.sendTheLeadsDailyNudge.mock.calls as any[]).map((c) => JSON.stringify(c[2]));
-    expect(said[0]).toContain('Brian has missed 3 of the last 4 check-ins');
-    expect((said[1] ?? '')).not.toContain('Brian has missed');
+    const said = (email.sendTheLeadsDailyNudge.mock.calls as any[]).map((c) => anEmailAsRead(c[1]).words);
+    expect(said[0]).toMatch(/Brian[\s\S]*missed 3 of their last 4 check-ins/);
+    expect((said[1] ?? '')).not.toMatch(/Brian/);
   });
 });
 
@@ -125,7 +127,10 @@ describe('with the direct morning on', () => {
     const onWait = on.risks.find((r) => r.includes('stock count'));
     const offWait = off.risks.find((r) => r.includes('stock count'));
     /* Changed 3 November (Hafsah, F2: silence is never a finding): "Not backed: no attempt to unblock mentioned" is gone everywhere, switch on or off. */
-    expect(offWait).toBe('Amani says the work is waiting on Brian for the stock count for Kisumu.');
-    expect(onWait).toBe('Amani says the work is waiting on Brian for the stock count for Kisumu.');
+    /* Changed 1 December 2026 (Halden round 3, group 11, rule 2): Amani's account of the wait was said as a risk; a wait is not a risk now, so
+       it is not in her summary at all, switch on or off, and nothing says "Not backed". */
+    expect(offWait).toBeUndefined();
+    expect(onWait).toBeUndefined();
+    expect([...on.risks, ...off.risks].join(' ')).not.toMatch(/Not backed/);
   });
 });

@@ -31,6 +31,12 @@ export class CreateGroundDto {
   @IsEnum(GroundMode)
   mode?: GroundMode;
 
+  /** What the person setting it up typed. Read only for whether they asked for the answers to be kept apart, which makes it private (D-10-01). */
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  leadsOwnWords?: string[];
+
   @ApiPropertyOptional({ example: 90, description: 'Defaults per scenario if omitted' })
   @IsOptional()
   @IsInt()

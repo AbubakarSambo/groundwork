@@ -1,3 +1,4 @@
+import { whenAWaitEnded } from '../account/a-wait-is-open';
 /**
  * WHEN THE BOARD LAST CHANGED, FROM THE RECORD (U.10, board-as-lead.txt).
  *
@@ -21,6 +22,12 @@
  */
 export interface WhatTheBoardIsBuiltFrom {
   checkIns?: { completedAt?: Date | string | null }[];
+  /**
+   * AND THE NEWEST LINE OF THE RECORD (R7-9, round 7): a line said in a session opened again comes in before that session finishes
+   * again, and the board drew it under a "Last updated" days older. A line is dated by the message its words are in, so its time is when
+   * it came in. Disputed lines are left out, as the board leaves them out.
+   */
+  lines?: { createdAt?: Date | string | null }[];
   report?: { updatedAt?: Date | string | null; createdAt?: Date | string | null; releasedAt?: Date | string | null } | null;
   objectives?: { updatedAt?: Date | string | null; createdAt?: Date | string | null }[];
   dependencies?: { updatedAt?: Date | string | null; createdAt?: Date | string | null; clearedAt?: Date | string | null }[];
@@ -41,8 +48,9 @@ export function whenTheBoardLastChanged(from: WhatTheBoardIsBuiltFrom): string |
   const ms = (t: Date | string | null | undefined) => (t ? new Date(t).getTime() : NaN);
   const cameIn: (Date | string | null | undefined)[] = [
     ...(from.checkIns ?? []).map((c) => c.completedAt),
+    ...(from.lines ?? []).map((l) => l.createdAt),
     ...(from.objectives ?? []).map((o) => o.createdAt ?? o.updatedAt),
-    ...(from.dependencies ?? []).map((d) => d.clearedAt ?? d.createdAt ?? d.updatedAt),
+    ...(from.dependencies ?? []).map((d) => whenAWaitEnded(d)?.on ?? d.createdAt ?? d.updatedAt),
     ...(from.documentsEveryoneMayRead ?? []).map((d) => d.createdAt),
   ];
   const lastIn = Math.max(...cameIn.map(ms).filter(Number.isFinite), -Infinity);
@@ -52,6 +60,9 @@ export function whenTheBoardLastChanged(from: WhatTheBoardIsBuiltFrom): string |
   const times: (Date | string | null | undefined)[] = [
     ...cameIn,
     rewriteCounts ? rewrite : from.report?.createdAt,
+    /* The report shared is something that happened, as a decision is: the board says Shared from then. Its rewrite at the share moved
+       updatedAt past the hour, so the time fell back to the report's first writing, earlier than the time it had shown (Y5, D-12-R19-04). */
+    from.report?.releasedAt,
     ...(from.agreedWithThePerson ?? []).filter((a) => a.seenBySubject === true).map((a) => a.updatedAt ?? a.createdAt),
     from.decidedAt,
     from.monthEndedAt,

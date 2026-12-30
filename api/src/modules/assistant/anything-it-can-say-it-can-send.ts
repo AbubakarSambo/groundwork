@@ -1,3 +1,5 @@
+import { headline, inParagraphs, quoted, small, type AWrittenEmail } from '../email/the-email-parts';
+import { askName } from './ask-name';
 /**
  * ANYTHING IT CAN SAY, IT CAN SEND.
  *
@@ -75,19 +77,12 @@ export function whatBecameOfIt(became: 'sent' | 'held' | 'suppressed', email: st
  * mail from one sender all called the same thing is an inbox somebody stops
  * opening.
  */
-export function theMail(latest: SomethingToSend, to: WhoItGoesTo): { subject: string; text: string } {
+export function theMail(latest: SomethingToSend): AWrittenEmail {
   /* The subject is what it is about, in their words, or the first words of what was said when it answered a yes or a no. */
+  const asked = latest.about?.trim();
   return {
-    subject: `Groundwork - ${shorten(latest.about ?? latest.body)}`,
-    text: [
-      to.displayName ? `${to.displayName},` : 'Hello,',
-      '',
-      ...(latest.about ? [`You asked: ${latest.about}`, ''] : []),
-      latest.body,
-      '',
-      '---',
-      'You asked for this in the Groundwork assistant. Nobody else was sent it.',
-    ].join('\n'),
+    subject: `Your answer: ${shorten(asked || latest.body)}${asked && /\?\s*$/.test(asked) ? '?' : ''}`,
+    html: headline('Here is your answer') + (asked ? quoted(asked, 'You asked') : '') + inParagraphs(latest.body) + small('Only you were sent this.'),
   };
 }
 

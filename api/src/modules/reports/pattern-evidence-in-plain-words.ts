@@ -1,3 +1,4 @@
+import { theSentenceSpansOf } from '../../common/sentences';
 import { theRewordingHoldsNothingNew } from '../conversation/the-final-check';
 import { PLAIN_WORDS } from '../conversation/plain-words';
 import type { Compose } from './the-engine-drafts-it-the-model-words-it';
@@ -76,7 +77,7 @@ function evidenceIsSafeToUse(draft: string, composed: string | null | undefined,
     ...(draft.toLowerCase().match(/[a-z][a-z'-]*/g) ?? []),
     ...extraKnownWords.map((w) => w.toLowerCase()),
   ]);
-  const sentences = text.split(/(?<=[.!?\n])\s+/);
+  const sentences = theSentenceSpansOf(text).map((s) => s.text);
   for (const sentence of sentences) {
     const words = sentence.match(/[A-Za-z][A-Za-z'-]*/g) ?? [];
     for (const w of words.slice(1)) {

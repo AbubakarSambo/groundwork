@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { BoardService } from './board.service';
 import { ReportsService } from '../reports/reports.service';
 import { GroundMode, GroundScenario, PartyType } from '@prisma/client';
@@ -29,11 +30,6 @@ export const JUMA = ['u-juma', 'ADMIN'] as const;
 export const SETUP_ADMIN = ['u-setup', 'ADMIN'] as const;
 
 export interface Setup {
-  /**
-   * Whether the waits are also answered where they are read on their own (what this session holds), by the
-   * check-in that raised them. Off by default, so the specs written before it read the boards they always read.
-   */
-  waitsAreReadOnTheirOwn?: boolean;
   /** What the room is about, as the board listener stores it, with people's names, and the round it was read at. */
   room?: any;
   scenario?: GroundScenario;
@@ -78,6 +74,8 @@ export interface Setup {
   resolvedAt?: Date | null;
   /** The lines a record came from, read by id (RecordEntry rows with their mark's fields), where a spec reads each record's mark. */
   recordLines?: any[];
+  /** The line the numbers read tied to each target, one per person (GroundObjectiveSaid rows: objectiveId, participantId, count, said). */
+  figuresSaid?: any[];
   /** What the lead wrote down on the Context page (GroundContextItem rows: kind, audience, text). */
   contextItems?: { id?: string; kind: string; audience?: string; text: string; closedAt?: Date | null }[];
   /** A colleague naming somebody's work (WorkMention rows: sourceParticipantId, aboutParticipantId, kind, text). */
@@ -85,6 +83,8 @@ export interface Setup {
   /** Stored patterns (PatternDetection rows), as the detector keeps them. */
   patterns?: any[];
   /** Whole models a spec supplies itself (for example `platformSetting` or `groundParticipant`), replacing the empty ones. */
+  /** What the one rule for opening a check-in answers for a reader who is not in it and does not run it (grounds.mayOpen). */
+  mayOpen?: boolean;
   prismaExtras?: Record<string, any>;
   /** Anything else the ground row holds (for example `startedFrom: 'anchor'`). */
   groundRow?: Record<string, any>;
@@ -119,6 +119,8 @@ export const handoff = (id: string, from: string, what: string, more: Record<str
 export const answered = (participantId: string, n: number, on = '2026-09-02T16:00:00Z') => ({
   id: `c${n}-${participantId}`, participantId, sessionNumber: n, status: 'COMPLETED', isSetup: false,
   completedAt: new Date(on), specificityLevel: 'specific', specificityDimensions: { checkable: 'specific' },
+  /* Their report, written when the check-in ended: "your report is ready" reads it (D-255A). */
+  sessionReport: { summary: 'What they said, read back.' },
 });
 
 export function boardAs(setup: Setup, userId: string, role: string): Promise<any> {
@@ -145,7 +147,7 @@ export function boardAs(setup: Setup, userId: string, role: string): Promise<any
   const clone = (v: any) => structuredClone(v);
   const prisma = new Proxy({
     ground: model({ findUnique: jest.fn(async () => clone(ground)) }),
-    user: model({ findUnique: jest.fn(async () => ({ role, organizationId: 'org-1' })) }),
+    ...usersWhoBelongAtHome(model({ findUnique: jest.fn(async () => ({ role, organizationId: 'org-1' })) })),
     /* The organisation row, for its switches (release-one-sales-board). No row unless a spec sets one, as before. */
     organization: model({ findUnique: jest.fn(async () => (setup.releaseOneSalesBoard === undefined && setup.directMorning === undefined ? null : { id: 'org-1', release1SalesBoardOn: setup.releaseOneSalesBoard === true, directMorningOn: setup.directMorning === true, timeZone: null })) }),
     /* The session the stored report holds now is the highest anybody has finished (decision 76, item 4). */
@@ -153,9 +155,10 @@ export function boardAs(setup: Setup, userId: string, role: string): Promise<any
       findMany: jest.fn(async () => clone(checkIns)),
       aggregate: jest.fn(async () => ({ _max: { sessionNumber: Math.max(1, ...checkIns.filter((c: any) => c.status === 'COMPLETED' && !c.isSetup).map((c: any) => c.sessionNumber ?? 1)) } })),
     }),
-    groundObjectiveSnapshot: model({ findMany: jest.fn(async () => clone(setup.snapshots ?? [])) }),
+    groundObjectiveSnapshot: model({ findMany: jest.fn(async (q: any) => clone((setup.snapshots ?? []).filter((x: any) => q?.where?.sessionNumber == null || x.sessionNumber === q.where.sessionNumber))) }),
     /* The targets, read on their own too (what this session holds), as the database would give them. */
     groundObjective: model({ findMany: jest.fn(async () => clone(setup.objectives ?? [])) }),
+    groundObjectiveSaid: model({ findMany: jest.fn(async () => clone(setup.figuresSaid ?? [])) }),
     conversationTurn: model({ findMany: jest.fn(async (args: any) => {
       /* A turn with no role is one the person typed; a query for some roles gets only those. */
       const roles: string[] | null = typeof args?.where?.role === 'string' ? [args.where.role] : (args?.where?.role?.in ?? null);
@@ -166,12 +169,11 @@ export function boardAs(setup: Setup, userId: string, role: string): Promise<any
     }) }),
     personObjective: model({ findMany: jest.fn(async (args: any) => clone((setup.personObjectives ?? []).filter((o: any) => !args?.where?.awareness || o.awareness === args.where.awareness))) }),
     groundCommitment: model({ findMany: jest.fn(async () => clone(setup.commitments ?? [])) }),
-    ...(setup.waitsAreReadOnTheirOwn ? {
-      groundDependency: model({ findMany: jest.fn(async (args: any) => clone((setup.dependencies ?? [])
+    /* The waits, as their own table, where the check-in's account reads them (one-source plan, step 1). */
+    groundDependency: model({ findMany: jest.fn(async (args: any) => clone((setup.dependencies ?? [])
         .filter((d: any) => !args?.where?.sourceCheckInId?.in || args.where.sourceCheckInId.in.includes(d.sourceCheckInId))
         .filter((d: any) => !args?.where?.status?.in || args.where.status.in.includes(d.status))
         .filter((d: any) => !(args?.where && 'clearedAt' in args.where) || !d.clearedAt))) }),
-    } : {}),
     checkInGap: model({ findMany: jest.fn(async () => clone(setup.gaps ?? [])) }),
     workMention: model({ findMany: jest.fn(async () => clone(setup.mentions ?? [])) }),
     patternDetection: model({ findMany: jest.fn(async () => clone(setup.patterns ?? [])) }),
@@ -185,7 +187,9 @@ export function boardAs(setup: Setup, userId: string, role: string): Promise<any
       .map((c) => ({ ...(c.id ? { id: c.id } : {}), text: c.text })))) }),
     recordEntry: model({ findMany: jest.fn(async (args: any) => {
       if (args?.where?.id?.in) return clone((setup.recordLines ?? []).filter((l: any) => args.where.id.in.includes(l.id)).map((l: any) => ({ disputedAt: null, type: 'PROGRESS', ...l })));
-      return clone(setup.lines ?? []);
+      /* The account reads every line said in the check-in, so the lines a record came from are among them. None was replaced. */
+      if (args?.where?.replacedAt?.not === null) return [];
+      return clone([...(setup.lines ?? []), ...(setup.recordLines ?? []).filter((l: any) => !(setup.lines ?? []).some((x: any) => x.id === l.id || x.text === l.text)).map((l: any) => ({ disputedAt: null, type: 'PROGRESS', createdAt: new Date('2026-09-02T16:00:00Z'), ...l }))]);
     }) }),
     ...(setup.prismaExtras ?? {}),
   } as any, {
@@ -195,7 +199,7 @@ export function boardAs(setup: Setup, userId: string, role: string): Promise<any
     },
   });
   const reports = Object.create(ReportsService.prototype) as ReportsService;
-  return new BoardService(prisma, { respond: jest.fn(async () => null) } as any, { getSessionProgress: async () => null } as any, reports)
+  return new BoardService(prisma, { respond: jest.fn(async () => null) } as any, { getSessionProgress: async () => null, mayOpen: async () => setup.mayOpen === true } as any, reports)
     .get('g-1', userId, undefined, { now: setup.clock?.now ?? THE_BOARDS_CLOCK }) as Promise<any>;
 }
 

@@ -14,9 +14,19 @@ import { GroundworkEvents, InviteBouncedEvent } from '../../common/events';
 export interface DeliveryContext {
   /** The person has just asked for exactly this and is waiting: it goes now, in quiet hours too (Ebele round 5, Hafsah's judgement). */
   answeringNow?: boolean;
+  /**
+   * The answer to a message they wrote. It reaches them even when they have left: when what they asked for was to leave, so the reply saying
+   * it is done is not held back by their leaving (channels month, run 9, R9-2), and when they left before they wrote, so they are told what was
+   * done and how to come back (R9-8). Nothing else goes to somebody who has left.
+   */
+  answersWhatTheyWrote?: boolean;
+  /** Its buttons open the ordinary sign-in page: only an admin may do what they are for. */
+  ordinarySignIn?: boolean;
   kind: 'PARTICIPANT_INVITE' | 'LEAD_INVITE' | 'MAGIC_LINK' | 'REMINDER' | 'OTHER';
   participantId?: string;
   groundId?: string;
+  /** The organisation the mail is about, where it opens no check-in of its own (whose-email-it-is.ts): so somebody in two organisations is never sent one's mail in the other's name. */
+  organizationId?: string;
   /** Set by the one door when it has decided what became of the mail, for a caller that must know (decision 109). */
   outcome?: 'sent' | 'held' | 'suppressed';
   /** The year-end files' own key (one per job, version and person), an introduction's, or the key of the questions a mail carries ("ask:"). Kept with a held mail, so the moment it really goes is recorded against it. */
@@ -140,7 +150,10 @@ export class DeliveryService {
      * Everything else, hello@ included, falls through to the company's inbox below, which is unchanged and never evidence.
      */
     if (isSomethingSentToUs(event?.type) && whatAForwardIs(event)) {
-      await this.events.emitAsync(GroundworkEvents.MAIL_FOR_AN_ASSISTANT, { event })
+      /* The webhook is answered at once, and the mail is handled behind it (D-354M: a one-word reply, "4", started a check-in turn and held the
+         route for over 300 seconds while the model was slow; a slow answer makes the provider send the mail again). Each sender's mails are
+         still handled one at a time, in the order they came (onMail). */
+      void this.events.emitAsync(GroundworkEvents.MAIL_FOR_AN_ASSISTANT, { event })
         .catch((err: any) => this.logger?.warn?.(`Handling a forward to an assistant failed: ${err?.message}`));
       return { ok: true };
     }

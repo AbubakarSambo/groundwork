@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { GroundsService } from './grounds.service';
 import { BoardService } from '../board/board.service';
 import { ReportsService } from '../reports/reports.service';
@@ -38,7 +39,9 @@ function contextFor(userId: string) {
     groundBaseline: { findFirst: jest.fn(async () => null) },
     personObjective: { findMany: jest.fn(async () => []) },
     ground: { findFirst: async () => ground, findUnique: async () => ground },
-    user: { findUnique: jest.fn(async () => ({ role: role(userId), organizationId: 'org1' })) },
+    /* The targets are read from where each thing stands, beside the check-in (R3). */
+    groundObjective: { findMany: async () => ground.objectives ?? [] },
+    ...usersWhoBelongAtHome({ findUnique: jest.fn(async () => ({ role: role(userId), organizationId: 'org1' })) }),
     groundParticipant: { findFirst: async () => null, findMany: async () => [] },
     organization: { findUnique: async () => ({ subscriptionPlan: 'FREE', subscriptionStatus: 'ACTIVE', freeExtensionUsed: false }) },
     leadContextNote: { findMany: async () => [] },
@@ -57,7 +60,8 @@ function boardFor(userId: string) {
   const model = (own: Record<string, any> = {}) => ({ ...reads, ...own });
   const prisma: any = new Proxy({
     ground: model({ findUnique: jest.fn(async () => JSON.parse(JSON.stringify(ground))) }),
-    user: model({ findUnique: jest.fn(async () => ({ role: role(userId), organizationId: 'org1' })) }),
+    groundObjective: model({ findMany: jest.fn(async () => JSON.parse(JSON.stringify(ground.objectives ?? []))) }),
+    ...usersWhoBelongAtHome(model({ findUnique: jest.fn(async () => ({ role: role(userId), organizationId: 'org1' })) })),
   }, {
     get(target: any, prop: string) {
       if (!(prop in target) && typeof prop === 'string' && !prop.startsWith('$')) target[prop] = model();
@@ -98,8 +102,8 @@ describe('whose share of a target each reader is given', () => {
   }
 
   it('and on the board each share is a full sentence for its reader', async () => {
-    expect(((await boardFor(WANJIRU)).objectives as any[]).map((o) => o.name)).toEqual(['The team is aiming for 25 water pumps sold this quarter.', 'Aisha Otieno\'s share is 12.', 'Baraka Kip\'s share is 13.']);
-    expect(((await boardFor(AISHA)).objectives as any[]).map((o) => o.name)).toEqual(['The team is aiming for 25 water pumps sold this quarter.', 'Your share is 12.']);
+    expect(((await boardFor(WANJIRU)).objectives as any[]).map((o) => o.name)).toEqual(['Water pumps sold this quarter should reach 25 for the team.', 'Aisha Otieno\'s share is 12.', 'Baraka Kip\'s share is 13.']);
+    expect(((await boardFor(AISHA)).objectives as any[]).map((o) => o.name)).toEqual(['Water pumps sold this quarter should reach 25 for the team.', 'Your share is 12.']);
   });
 
   /* Decision 86: this used to pin that Otieno read where each person is without their number. */

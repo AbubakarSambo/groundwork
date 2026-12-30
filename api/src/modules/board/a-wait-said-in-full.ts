@@ -1,3 +1,4 @@
+import { aWaitIsStillWaitedFor } from '../account/a-wait-is-open';
 /**
  * A WAIT, SAID IN FULL, FOR THE PERSON READING IT (request 115 h).
  *
@@ -8,7 +9,7 @@
  *   "Baraka Mwangi is waiting on Chandarana Westlands."
  *   "You are waiting on the warehouse."
  *   "Amani Wekesa is waiting on you."
- *   "Baraka Mwangi is waiting on somebody outside this check-in."
+ *   "Baraka Mwangi is waiting on somebody who is not named."
  * The names are the ones this reader is already served on the same row (`from`, `on`), so nothing new is
  * said about anybody.
  */
@@ -31,15 +32,15 @@ export function aWaitSaidInFull(
   if (!wait.onParticipantId && aHolderThatIsOnlyTheThing(wait.on, wait.what)) {
     const thing = (wait.what ?? '').trim().replace(/^["\u201c](.*)["\u201d]$/, '$1');
     const mine = !!readerParticipantId && wait.fromParticipantId === readerParticipantId;
-    const cleared = String(wait.status ?? '').toUpperCase() === 'CLEARED';
+    const cleared = !aWaitIsStillWaitedFor(wait);
     const who = mine ? 'You' : (wait.from ?? '').trim() ? atTheStart((wait.from ?? '').trim()) : 'Somebody on this check-in';
     const verb = mine ? (cleared ? 'were' : 'are') : (cleared ? 'was' : 'is');
     return `${who} ${verb} waiting for ${thing}${cleared ? ', and that has been cleared' : ', and nobody has been named to provide it'}.`;
   }
   const readerWaits = !!readerParticipantId && wait.fromParticipantId === readerParticipantId;
   const readerIsWaitedOn = !!readerParticipantId && wait.onParticipantId === readerParticipantId;
-  const on = readerIsWaitedOn ? 'you' : (wait.on ?? '').trim() ? midSentence((wait.on ?? '').trim()) : 'somebody outside this check-in';
-  const cleared = String(wait.status ?? '').toUpperCase() === 'CLEARED';
+  const on = readerIsWaitedOn ? 'you' : (wait.on ?? '').trim() ? midSentence((wait.on ?? '').trim()) : 'somebody who is not named';
+  const cleared = !aWaitIsStillWaitedFor(wait);
   if (readerWaits) return cleared ? `You were waiting on ${on}, and that has been cleared.` : `You are waiting on ${on}.`;
   const from = (wait.from ?? '').trim() ? atTheStart((wait.from ?? '').trim()) : 'Somebody on this check-in';
   return cleared ? `${from} was waiting on ${on}, and that has been cleared.` : `${from} is waiting on ${on}.`;

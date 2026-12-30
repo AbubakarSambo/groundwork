@@ -1,10 +1,13 @@
+import { aSentenceAsARow } from '@/lib/a-sentence-as-a-row'
 import { theMatterWithoutTheClient } from '@/lib/the-matter-without-the-client'
 import type { ReactNode } from 'react'
-import { Section, Panel, ProofMark, Table } from '@/components/gw/ui'
+import { Section, Panel, ProofMark, Table, Placed } from '@/components/gw/ui'
 import type { TheMatterBoard as TheBoard } from '@/lib/collect-whats-owed'
 import './pictured-board.css'
-import { theMorningNeedsNotOnTheBoard, WhatIsClosing, YourTeamToday } from './TheMorningOnTheBoard'
-import { WhereThisIsHeading } from './ThePicturedSalesBoard'
+import { WhatIsClosing, YourTeamToday } from './TheMorningOnTheBoard'
+import type { Need } from '@/api/today'
+import { Button } from '@/components/gw/ui'
+import { WhereThisIsHeading, StillOpen } from './ThePicturedSalesBoard'
 import { ContradictionsSection } from '../TheSwitchboardsSections'
 
 /**
@@ -17,23 +20,27 @@ import { ContradictionsSection } from '../TheSwitchboardsSections'
  * need to decide (whoever runs it only); what changed this week and what it changed, each line marked by how it is known, with the
  * legend under it.
  */
-export function TheMatterBoard({ board: m, b = null, renderActions, onRecordTheDecision }: {
+export function TheMatterBoard({ board: m, b = null, share = [], renderActions, onRecordTheDecision }: {
   board: TheBoard
+  /**
+   * What needs whoever runs it in this check-in: Today's share for it (lib/the-leads-share-of-today; R7-4, reviewer finding 7), drawn
+   * whole under "What you need to decide", each row with the board's buttons where it came from the board's rows. The board builds no
+   * list of its own, so it and Today list the same things. Empty for anybody else.
+   */
+  share?: readonly Need[]
   /** The whole board as served: the lead's morning (`theMorning`) and where this is heading, both served to her alone. */
   b?: any
   /** The board's own action buttons for a decision (BoardPage's ActionButtons). */
   renderActions?: (action: any) => ReactNode
   onRecordTheDecision?: () => void
 }) {
-  /* Her morning's needs lines that are not already a decision here (boards audit M1). */
-  const morningNeeds = theMorningNeedsNotOnTheBoard(b, new Set((m.decide?.rows ?? []).map((d) => d.ref ?? d.question)))
   return (
     <div className="pb" data-matter-board>
       <section aria-label={m.question}>
         <p className="pb-q">{m.question}</p>
         <p className="pb-answer">{m.intro}</p>
         {m.matters.length ? (
-          <Table
+          <Placed as="Every matter"><Table
             caption="Where each matter stands, with one line for its fees"
             phone="stack"
             minWidth={640}
@@ -47,7 +54,7 @@ export function TheMatterBoard({ board: m, b = null, renderActions, onRecordTheD
               stands: x.stands,
               fees: <>{x.feeMark !== 'none' && <ProofMark mark={x.feeMark} />} {x.fees}</>,
             }))}
-          />
+          /></Placed>
         ) : <p className="pb-answer">{m.mattersEmpty}</p>}
         <p className="pb-note">{m.feesNote}</p>
       </section>
@@ -55,23 +62,20 @@ export function TheMatterBoard({ board: m, b = null, renderActions, onRecordTheD
       {m.decide && (
         <Section heading={m.decide.heading}>
           <Panel>
-            {m.decide.rows.length ? m.decide.rows.map((d) => (
-              <div className="pb-kv-list" key={d.question}>
-                <p className="pb-card-h">{d.question}</p>
-                {d.why && <p className="gwui-panel-text">{d.why}</p>}
-                {/* What she can do about it, as every board draws a decision (boards audit M4). */}
-                {!!d.action && renderActions && <div className="pb-issue-acts">{renderActions(d.action)}</div>}
+            {share.length ? share.map((n) => ({ ...n, ...aSentenceAsARow(n.title, n.detail) })).map((n) => (
+              <div className="pb-kv-list" key={n.key}>
+                <p className="pb-card-h">{n.title}</p>
+                {n.detail && <p className="gwui-panel-text">{n.detail}</p>}
+                {/* What she can do about it, as every board draws it (boards audit M4): the board's own buttons, or the way to where it is settled. */}
+                {renderActions && <div className="pb-issue-acts">{n.boardAction ? renderActions(n.boardAction) : <Button kind="quiet" to={n.action.to}>{n.action.label}</Button>}</div>}
               </div>
-            )) : (morningNeeds.length ? null : <p className="gwui-panel-text">{m.decide.empty}</p>)}
-            {morningNeeds.map((l) => (
-              <div className="pb-kv-list" key={l.text}>
-                <p className="pb-card-h">{l.row?.title ?? l.text}</p>
-                {l.row?.detail && <p className="gwui-panel-text">{l.row.detail}</p>}
-              </div>
-            ))}
+            )) : (m.decide.empty ? <p className="gwui-panel-text">{m.decide.empty}</p> : null)}
           </Panel>
         </Section>
       )}
+
+      {/* What is still open and the person handling it can settle, straight after what you need to decide, as every board draws it. */}
+      {b && <StillOpen b={b} />}
 
       {/* What is due in the next seven days and who has it, and the team's check-ins with a nudge for each, from her morning (boards audit M1). */}
       <WhatIsClosing b={b} />

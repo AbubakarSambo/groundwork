@@ -1,3 +1,4 @@
+import { AN_UPDATE } from './what-the-report-said-at-the-time';
 /**
  * A SENTENCE THAT WAS STORED BEFORE THE WORDING RULES READS RIGHT WHEN IT IS SERVED (decision 91, item 2).
  *
@@ -15,8 +16,10 @@
  *
  * Words inside quotation marks are a person's own and are never touched (see a-quote-is-what-they-said).
  */
+import { theSentencesAndTheSpacesOf } from '../../common/sentences';
 import { theQuotesKept } from './a-quote-is-what-they-said';
 import { aNameSaidAgainInOneSentence } from './a-name-said-twice-in-a-row';
+import { A_NUMBER } from '../../common/a-number-as-written';
 
 /* A word that, after a full stop, means the full stop was a label's and not a sentence's. */
 const CONTINUES = 'is|are|was|were|be|been|has|have|had|will|would|can|could|should|may|might|must|does|did|owes|owe|believes|committed|said|says|wants|needs|works|waits|for|on|to|about|from|with|in|at|by|of|and|or|but|because|which|that';
@@ -35,16 +38,16 @@ export function aLabelEndsWithoutAFullStop(text: string): string {
   });
 }
 
-const THAT_NOBODY_CHASED = 'Nothing on record says anybody has chased it since';
-
 /** The old wording of a wait, as it was stored, put as the code now writes it. */
 const OLD_WORDING: Array<[RegExp, string | ((...m: string[]) => string)]> = [
   /* "...for "x"; 2 sessions; nothing on record about escalating it; this is work A owes B, not the other way round." */
-  [/;\s*(\d+) (session|sessions);\s*nothing on record about escalating it/gi, (_m, n, s) => `. It has been waiting for ${n} ${s}. ${THAT_NOBODY_CHASED}`],
-  [/;\s*nothing on record about escalating it/gi, `. ${THAT_NOBODY_CHASED}`],
-  [/\bnothing on record about escalating it/gi, THAT_NOBODY_CHASED.toLowerCase()],
-  [/;\s*this is work\b/g, '. This is work'],
-  [/, unescalated\b/gi, ', and nothing on record says anybody has chased it'],
+  [/;\s*(\d+) (session|sessions);\s*nothing on record about escalating it/gi, (_m, n, s) => `. It has been waiting for ${n} ${s}`],
+  [/(?:;|,? and)\s*nothing on record about escalating it/gi, ''],
+  [/[.;]\s*this is work [^;]*? owes [^;]*?, not the other way round/gi, ''],
+  /* An empty field was said as nobody having done or said anything (29 December 2026); kept sentences say what new ones say. */
+  [/, (?:unescalated\b|and nothing on record says anybody has (?:chased|gone back about) (?:it|them)(?: since)?)(?=\.)/gi, ''],
+  [/Nobody on record has said who arranged the meetings that happened\. Ask who secured each one before crediting anybody with them\./g, 'Before crediting anybody with a meeting, ask who arranged it.'],
+  [/Nobody has said in a check-in what they would do next\. Ask for one thing, with a date, from each person\./g, 'Ask each person for one thing they will do next, with a date.'],
   /* What a person tried about a wait, as what-to-probe wrote it. */
   [/Asked, and the record shows no escalation\./g, 'It was asked for, and nothing on record shows it was taken any further.'],
   [/Escalated (\d+) of (\d+)\. The (other was|others were) asked for and not escalated\./g, (_m, a, b, were) => `${a} of ${b} ${a === '1' ? 'was' : 'were'} taken above the person ${a === '1' ? 'it was' : 'they were'} with. The ${were} asked for, and nothing more is on record.`],
@@ -58,11 +61,10 @@ const OLD_WORDING: Array<[RegExp, string | ((...m: string[]) => string)]> = [
   [/This early, that is worth showing you rather than asking about\./g, 'It is early. What is being held up, and would help raising it be useful?'],
   [/This early, that is worth showing ([^.]+?) rather than asking about\./g, 'It is early, so ask $1 what is being held up and whether help raising it would be useful.'],
   /* A colon joining two pieces (request 131 item 3). */
-  [/(Updated after somebody added to or corrected their own check-in\.) What changed: ([^.]*?(?:,| and )[^.]*)\./g, '$1 The parts that changed were $2.'],
-  [/(Updated after somebody added to or corrected their own check-in\.) What changed: ([^.]+)\./g, '$1 The part that changed was $2.'],
-  /* Several things, but "it" (request 132 g). */
-  [/(\d+ things are waiting on somebody outside this check-in, and nothing on record says anybody has chased) it\. Ask what has been tried beyond writing to them\./g, '$1 them. Ask what has been tried beyond writing to those people.'],
-  [/(\d+ things are waiting on somebody in this check-in, and nothing on record says anybody has gone back about) it\. Ask whether it was raised/g, '$1 them. Ask whether they were raised'],
+  [/Updated after somebody added to or corrected their own check-in\. What changed: ([^.]*?(?:,| and )[^.]*)\./g, `${AN_UPDATE} The parts that changed were $1.`],
+  [/Updated after somebody added to or corrected their own check-in\. What changed: ([^.]+)\./g, `${AN_UPDATE} The part that changed was $1.`],
+  /* A round written again was said to be "corrected" whether or not anybody corrected anything (retest 20, D-12-R20-03): kept notes say what the writer says now. */
+  [/Updated after somebody added to or corrected their own check-in\./g, AN_UPDATE],
   [/Escalated it\./g, 'It was taken above the person it was with.'],
 ];
 
@@ -75,7 +77,7 @@ const OLD_WORDING: Array<[RegExp, string | ((...m: string[]) => string)]> = [
  */
 function aSentenceAboutTheReaderSaysYou(text: string): string {
   /* The spaces and new lines between sentences are kept as they are: the pieces are the even places, the gaps the odd. */
-  return text.split(/(?<=[.!?])(\s+)/).map((sentence, at) => {
+  return theSentencesAndTheSpacesOf(text).map((sentence, at) => {
     if (at % 2 === 1) return sentence;
     if (!/^You\b/.test(sentence) && !/^Your\b/.test(sentence)) return sentence;
     const beforeThem = sentence.split(/\bthey\b|\btheir\b/i)[0];
@@ -153,7 +155,7 @@ const aNumberIsNotTwoSentences = (t: string) => t.replace(/(\d)\.\s+(\d+%)/g, '$
  * first number is the larger: "49 units, 19 more than your 30". A count within the target is left exactly as it was written.
  */
 export function moreThanTheTargetSaidSo(text: string): string {
-  return text.replace(/\b(\d[\d,]*) of your (\d[\d,]*)(?: ([a-z]+))?\b/g, (m, a: string, b: string, word?: string) => {
+  return text.replace(new RegExp(String.raw`\b(${A_NUMBER}) of your (${A_NUMBER})(?: ([a-z]+))?\b`, 'g'), (m, a: string, b: string, word?: string) => {
     const n = Number(a.replace(/,/g, ''));
     const t = Number(b.replace(/,/g, ''));
     if (!(t > 0 && n > t)) return m;

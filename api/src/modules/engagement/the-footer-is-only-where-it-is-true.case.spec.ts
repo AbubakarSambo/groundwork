@@ -1,9 +1,10 @@
 import { EmailService } from '../email/email.service';
+import { theirWeekInWords } from './the-participants-week';
 
 /**
  * THE "WHO CAN SEE WHAT YOU SAY" FOOTER IS ONLY WHERE IT IS TRUE (existing-users check, section 15), AS EACH PERSON READS THE MAIL.
  *
- * Vera's week says "Only you can read this." and used to end with "The people in this check-in, including your manager, can see what you say in it."
+ * Vera's week says "Only you get this email." and used to end with "The people in this check-in, including your manager, can see what you say in it."
  * Both cannot be the last word. That paragraph belongs on mail about a check-in's answers, and not on the participant's week, nor on a lead's message about
  * how many have answered, what is new, or what to do next.
  */
@@ -29,21 +30,27 @@ const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '
 describe('the participant\'s week', () => {
   it('says only she can read it, and does not then say her manager can read what she says', async () => {
     const d = door();
-    await d.email.sendYourWeek('vera@x.test', 'You kept three of the four things you said you would do', ['Hello Vera. Here is your week in Groundwork. Only you can read this.'], 'Open your page', 'https://app.test/you');
-    expect(text(d.sent[0].html)).toContain('Only you can read this.');
+    await d.email.sendYourWeek('vera@x.test', theirWeekInWords('Vera', { kept: { kept: 3, of: 4 }, open: [], waitingOn: [], waitingOnYou: [] }, 'https://app.test/you')!);
+    expect(text(d.sent[0].html)).toContain('Only you get this email.');
     expect(d.sent[0].html).not.toMatch(THE_PARAGRAPH);
   });
 });
 
 describe('a lead\'s messages about the work', () => {
   it.each([
-    ['sendHeresWhatIsNew'], ['sendTestCheckInMovesOn'], ['sendLeadFirstCheckIn'], ['sendTheReportFollowUp'], ['sendWhoHasGoneQuiet'],
+    ['sendHeresWhatIsNew'], ['sendTheReportFollowUp'], ['sendWhoHasGoneQuiet'],
   ])('%s does not carry it', async (sender) => {
     const d = door();
     const send: any = (d.email as any)[sender].bind(d.email);
-    if (sender === 'sendLeadFirstCheckIn') await send('w@x.test', 's', ['Hello.'], 'Go', 'https://app.test', 'p1');
-    else await send('w@x.test', 's', ['Hello.'], 'Go', 'https://app.test');
+    await send('w@x.test', { subject: 's', html: '<p>Hello.</p>' });
+    expect(d.sent[0].html).toContain('Hello.');
     expect(d.sent[0].html).not.toMatch(THE_PARAGRAPH);
+  });
+  /* Changed 27 December 2026 (the burden test: "none when nothing needs them"): these two ask nothing of the lead, so they are not sent. */
+  it.each([['sendTestCheckInMovesOn'], ['sendLeadFirstCheckIn']])('%s asks nothing, so it is not sent', async (sender) => {
+    const d = door();
+    await (d.email as any)[sender]('w@x.test', { subject: 's', html: '<p>Hello.</p>' }, sender === 'sendLeadFirstCheckIn' ? 'p1' : { kind: 'OTHER' });
+    expect(d.sent).toEqual([]);
   });
 });
 

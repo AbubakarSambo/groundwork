@@ -5,6 +5,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { greeting } from './a-greeting-with-no-name';
+import { EmailService } from './email.service';
+import { theLinesOf } from './a-mail-as-it-is-read-for-specs';
 
 describe('a greeting with no name', () => {
   it('greets somebody by name when there is one', () => {
@@ -40,8 +42,18 @@ describe('and no template writes its own greeting any more', () => {
     expect(src).not.toMatch(/Hi \$\{[A-Za-z.?]*(name|Name)[A-Za-z.?]*\}/);
   });
 
-  it('and does reach the one function that decides', () => {
-    expect(src).toContain("from './a-greeting-with-no-name'");
-    expect((src.match(/greeting\(/g) ?? []).length).toBeGreaterThan(10);
+  /* Changed 30 December 2026 (every email looks right): no email opens with a greeting now, so the hole a missing name left is in the headline instead. A name there
+     comes from the one function that says what somebody is called, and the headline reads whole without it. */
+  it('and a name in a headline comes from the one function that decides, and leaves no hole when there is none', async () => {
+    expect((src.match(/aFirstNameOf\(/g) ?? []).length).toBeGreaterThan(8);
+    const headlineFor = async (firstName: string | null) => {
+      const email: any = new EmailService({ get: () => undefined } as any, {} as any, {} as any);
+      const sent: any[] = [];
+      email.sendEmail = async (m: any) => { sent.push(m); };
+      await email.sendSessionReady('ada@x.test', 'Sales', 'https://x.test/c', null, null, undefined, null, firstName);
+      return theLinesOf(sent[0])[0];
+    };
+    expect(await headlineFor('Ada')).toBe('Time to check in, Ada');
+    for (const none of [null, '', '   ', 'someone@example.com', 'Someone']) expect(await headlineFor(none)).toBe('Time to check in');
   });
 });

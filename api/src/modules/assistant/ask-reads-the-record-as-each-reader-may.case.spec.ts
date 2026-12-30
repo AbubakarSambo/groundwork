@@ -50,7 +50,7 @@ function aPrisma(judgementsOn = true): any {
       { id: 'w1', kind: 'deal', name: 'Kilele Hotel', stage: null, fields: { Units: '40' }, ownerParticipantId: 'p-kevin' },
       { id: 'w2', kind: 'deal', name: 'Mama Pima', stage: null, fields: { Units: '15' }, ownerParticipantId: 'p-joseph' },
     ].filter((i) => !where.ownerParticipantId || where.ownerParticipantId.in.includes(i.ownerParticipantId))) },
-    itemEvidence: { findMany: jest.fn(async () => [{ workItemId: 'w1', readAs: 'A payment' }]) },
+    itemEvidence: { findMany: jest.fn(async () => [{ workItemId: 'w1', readAs: 'A payment', countsAs: 'A payment' }]) },
   };
 }
 
@@ -61,8 +61,12 @@ describe('Ask reads the record as each reader may', () => {
     expect(doc.content).toContain('PERSON: Kevin Omondi');
     expect(doc.content).toContain('Monday 12 October, Kevin Omondi said, claims, proven: Kilele Hotel paid for 40 units. (proof the M-Pesa message)');
     expect(doc.content).toContain('Tuesday 13 October, Joseph Kariuki said, claims, their word: Mama Pima is a done deal, 15 units.');
-    expect(doc.content).toContain("- Kilele Hotel, Kevin Omondi's. Units 40. Proof on file: a payment.");
-    expect(doc.content).toContain("- Mama Pima, Joseph Kariuki's. Units 15. No proof on file.");
+    /* Changed 25 December: each thing is read as its account since 24 December (one-source plan, step 4), with the plain sentences about it. */
+    /* Changed 26 December (06e589c61, recording 14): being written down is nobody's claim, so it is said plainly and carries no word. */
+    expect(doc.content).toContain('Kilele Hotel is on record, and nobody has said since that it has moved, and the payment shows it.');
+    expect(doc.content).toContain("Kilele Hotel's units is 40.");
+    expect(doc.content).toContain('Mama Pima is on record, and nobody has said since that it has moved, with nothing filed that shows it yet.');
+    expect(doc.content).toContain("Mama Pima's units is 15.");
   });
   it('Kevin reads only his own, never Joseph\'s, and his own lines say "you said"', async () => {
     const [doc] = await theRecordTheyMayRead(aPrisma(), { organizationId: 'o', userId: 'u-kevin' }, NOW);
@@ -107,6 +111,24 @@ describe('Ask reads the record as each reader may', () => {
     /* What happened is still read: the switch holds back judgements, never the facts. */
     expect(off.content).toContain('Kilele Hotel paid for 40 units.');
   });
+  it('Zainab, who looks after finance and is not in it, reads its work and never anybody\'s words, the lead\'s notes or a judgement; without the duty she reads none of it', async () => {
+    const asZainab = async (finance: string, over: Record<string, unknown> = {}) => {
+      const prisma = aPrisma();
+      prisma.organizationSuite = { findUnique: jest.fn(async () => ({ answers: { finance } })) };
+      prisma.organizationMembership = { findUnique: jest.fn(async () => ({ role: 'MEMBER', heldForASeat: false })) };
+      const row = { id: 'g', organizationId: 'o', label: 'Sales team, Q4', initiatorId: 'u-grace', scenario: 'OKR_ALIGNMENT', mode: 'SHARED', status: 'ACTIVE', peersVisibleToEachOther: true, cadence: 'WEEKLY', cadenceDays: [1, 4], cadenceAnchorDay: 1, workingDays: [1, 2, 3, 4, 5], participants: people, ...over };
+      /* The database's own answer to the where Ask asks: her duty's part of the list, and nothing else lets her in. */
+      prisma.ground.findMany = jest.fn(async ({ where }: any) => (JSON.stringify(where).includes('"mode":"SHARED"') ? [row] : []));
+      prisma.ground.findUnique = jest.fn(async () => row);
+      return theRecordTheyMayRead(prisma, { organizationId: 'o', userId: 'u-zainab' }, NOW);
+    };
+    const [doc] = await asZainab('u-zainab');
+    console.log(`WHAT ASK IS GIVEN FOR ZAINAB\n${doc.content}`);
+    expect(doc.content).toContain('Kilele Hotel');
+    expect(doc.content).toContain("Mama Pima's units is 15.");
+    expect(doc.content).not.toMatch(/paid for 40 units|done deal|oversells|it went fine|did not say which units|I met the Bidco/);
+    expect(await asZainab('u-somebody-else')).toEqual([]);
+  });
   it('a question that judges a named person is not answered while the switch is off', async () => {
     const engine = { extract: jest.fn(async () => ({ found: true, answer: 'Kevin is your best performer this month.', judgesAPerson: true })) };
     const prisma = aPrisma(false);
@@ -136,5 +158,72 @@ describe('Ask reads the whole record, and quotes only words said word for word',
     const said = (answer: string) => answerFromTheDocuments({ prisma, engine: { extract: jest.fn(async () => ({ found: true, answer, judgesAPerson: false })) } }, { organizationId: 'o', userId: 'u-kevin', question: 'What did I say about Kilele?' });
     expect(await said('You said “Kilele Hotel paid for 40 units.”')).toBe('You said “Kilele Hotel paid for 40 units.”');
     expect(await said('You said “Kilele paid in full and asked for more”, which is what you told me.')).not.toMatch(/[“”"]/);
+  });
+});
+
+/*
+ * A PERSON'S LATER WORD REPLACES THEIR EARLIER ONE (fix plan 14, T5; retest 14, D-02-R14-06). Ask quoted Joy's "The signed timesheets I handed
+ * finance on Friday" after she had said "I gave the sheets to finance on Thursday the 14th". The line her correction replaced is stamped
+ * replaced by the record's writer, and the one reader of the facts reads the stamp: nobody reads the replaced words as now, and the
+ * correction is read with what it now says whole.
+ */
+describe('Ask reads each person\'s current word', () => {
+  const FIRST = 'Mama Pima is a done deal, 15 units.';
+  const LATER = 'Sorry, small mistake from me, Mama Pima is 12 units, not 15.';
+  const withTheCorrection = () => {
+    const prisma = aPrisma();
+    const joseph = anAssessment('p-joseph', 'Joseph Kariuki', '2026-10-13T11:00:00Z', {
+      claims: [item(FIRST, { proof: 'said' })],
+      corrections: [item(LATER, { shouldSay: 'Mama Pima is a done deal for 12 units.', correctsWords: FIRST })],
+    });
+    const rows = checkIns.map((c) => ({ ...c, id: `c-${c.participantId}`, sessionReport: c.participantId === 'p-joseph' ? joseph : c.sessionReport }));
+    prisma.checkIn.findMany = jest.fn(async ({ where }: any) => rows.filter((c) => !where.participantId?.in || where.participantId.in.includes(c.participantId)));
+    /* Changed 27 December (the merge with the full handoff): the facts read every stamp of a check-in's lines by its id (the-facts-on-record.ts,
+       fix round 31 B), not by a question about replaced lines alone, so the stand-in answers both ways it is asked. */
+    const replaced = [{ checkInId: 'c-p-joseph', text: FIRST, confirmedAt: null, anchoredDocumentId: null, replacedAt: new Date('2026-10-13T11:00:00Z') }];
+    prisma.recordEntry = { findMany: jest.fn(async ({ where }: any) => (where?.OR?.some((o: any) => o.replacedAt) || where?.checkInId?.in?.includes('c-p-joseph') ? replaced : [])) };
+    return prisma;
+  };
+  it('Grace reads Joseph\'s correction with what it now says, and never his replaced words as now', async () => {
+    const [doc] = await theRecordTheyMayRead(withTheCorrection(), { organizationId: 'o', userId: 'u-grace' }, NOW);
+    console.log(`WHAT ASK IS GIVEN FOR GRACE\n${doc.content.split('\n').filter((l) => /Joseph/.test(l)).join('\n')}`);
+    expect(doc.content).toContain(`Tuesday 13 October, Joseph Kariuki said, corrections, their word: ${LATER} (Mama Pima is a done deal for 12 units.)`);
+    expect(doc.content).not.toContain(FIRST);
+  });
+  it('Joseph reads his own current word the same way', async () => {
+    const [doc] = await theRecordTheyMayRead(withTheCorrection(), { organizationId: 'o', userId: 'u-joseph' }, NOW);
+    expect(doc.content).toContain(`you said, corrections, their word: ${LATER}`);
+    expect(doc.content).not.toContain(FIRST);
+  });
+});
+
+/*
+ * WHAT SOMEBODY TOOK BACK IS READ AS TAKEN BACK (retest 21, D-12-R20-01). Mercy withdrew her bank letters and minutes through Ask, her
+ * lines were marked disputed by her own correction, and Lilian's Ask said "Nobody has taken back their statements". Here Joseph takes back
+ * "Mama Pima is a done deal, 15 units.": the lead reads that he took it back, with the day, and never reads it as his word now; Kevin,
+ * who may not read Joseph's lines, reads neither.
+ */
+describe('a line its own person took back', () => {
+  const withJosephsTakenBack = () => {
+    const prisma = aPrisma();
+    const rows = checkIns.map((c) => ({ ...c, id: `c-${c.participantId}` }));
+    prisma.checkIn.findMany = jest.fn(async ({ where }: any) => rows.filter((c) => !where.participantId?.in || where.participantId.in.includes(c.participantId)));
+    prisma.recordEntry = { findMany: jest.fn(async ({ where }: any) => {
+      const lines = [{ checkInId: 'c-p-joseph', participantId: 'p-joseph', text: 'Mama Pima is a done deal, 15 units.', confirmedAt: null, anchoredDocumentId: null, replacedAt: null, disputedAt: new Date('2026-10-16T10:00:00Z'), aboutParticipantId: null, standing: null, type: null }];
+      /* As the database reads them: a read of the lines that stand (disputedAt null) is not given a line taken back. */
+      return (where?.participant?.groundId || where?.checkInId ? lines : []).filter((l) => where?.disputedAt !== null || !l.disputedAt);
+    }) };
+    return prisma;
+  };
+  it('Grace, who leads it, reads that Joseph took it back on Friday 16 October, and not as his word now', async () => {
+    const [doc] = await theRecordTheyMayRead(withJosephsTakenBack(), { organizationId: 'o', userId: 'u-grace' }, NOW);
+    expect(doc.content).toContain('WHAT PEOPLE HAVE TAKEN BACK OF THEIR OWN WORDS.');
+    expect(doc.content).toContain('- Friday 16 October, Joseph Kariuki took back "Mama Pima is a done deal, 15 units."');
+    expect(doc.content).not.toContain('Joseph Kariuki said, claims, their word: Mama Pima is a done deal, 15 units.');
+    expect(doc.standing).toContain('Joseph Kariuki took back');
+  });
+  it('Kevin reads none of it', async () => {
+    const [doc] = await theRecordTheyMayRead(withJosephsTakenBack(), { organizationId: 'o', userId: 'u-kevin' }, NOW);
+    expect(doc.content).not.toMatch(/Joseph|Mama Pima|TAKEN BACK/);
   });
 });

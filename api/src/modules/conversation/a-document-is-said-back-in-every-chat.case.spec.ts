@@ -8,14 +8,16 @@ import { join } from 'path';
  */
 const read = (...p: string[]) => readFileSync(join(__dirname, ...p), 'utf8');
 describe('what is in a document is said back, in every chat', () => {
+  /* CHANGED IN HALDEN ROUND 3, GROUP 8 (R5, R31): two to four sentences became one or two, what it is and what it means, in the file's own reply (a-files-own-reply.ts). */
   it('the check-in says what is in it, as written, then asks what it confirms', () => {
     const src = read('conversation.service.ts').replace(/\/\*[\s\S]*?\*\//g, '');
     expect(src).not.toContain('Do not summarise the document.');
-    expect(src).toContain('say in two to four short sentences what is in it that matters to this check-in, from the whole of it and not only its start');
+    expect(src).toContain('A_FILES_OWN_REPLY_PROMPT');
+    expect(read('a-files-own-reply.ts')).toContain('what it means for the work or the claim it goes with, from the whole of it and not only its start');
   });
   it('WhatsApp says the same back after the file arrives', () => {
     const wa = read('..', 'public-api', 'whatsapp-for-an-organisation.service.ts');
-    expect(wa).toContain('documentReceived?.(current.id, userId!)');
+    expect(wa).toContain('documentReceived?.(current.id, userId!, doc?.id ?? null)');
     expect(wa).toContain('${readBack ? `\\n\\n${readBack}` : \'\'}');
   });
   it('setup asks Groundwork to say what is in it and use it, in both parts', () => {

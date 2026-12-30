@@ -66,14 +66,16 @@ describe('on every route', () => {
   it('the plain route and the stream send what passed the boundary, and an empty one is asked for again', () => {
     const plain = CONVERSATION.slice(CONVERSATION.indexOf('async sendMessage(checkInId'), CONVERSATION.indexOf('async *sendMessageStream('));
     expect(plain).toMatch(/if \(!forHumans\(rawReply\)\.trim\(\)\)/);
-    expect(plain).toMatch(/withoutQuotesTheyDidNotSay\(forHumans\(rawReply\), theirWords\)/);
+    expect(plain).toMatch(/withoutQuotesTheyDidNotSay\(forHumans\(rawReply\), quotable\)/); // quotable since R9-19: her words and what is already said
     const stream = CONVERSATION.slice(CONVERSATION.indexOf('async *sendMessageStream('), CONVERSATION.indexOf('private async aSentenceThatQuotesTheBriefFor('));
     expect(stream).toMatch(/reply: r\.reply/);
   });
 
   it('WhatsApp sends the reply the plain route returned, and a message WhatsApp cannot carry goes by email with the same words', () => {
-    const fromTheConversation = [...WHATSAPP.matchAll(/await this\.conversation\.sendMessage\([^)]*\{ door: 'whatsapp' \}\)/g)];
-    expect(fromTheConversation.length).toBeGreaterThanOrEqual(3);
+    /* The door may carry more about the message, such as that it was heard from a voice note (f465aec13); it is still the one road. */
+    const fromTheConversation = [...WHATSAPP.matchAll(/await this\.conversation\.sendMessage\([^)]*\{ door: 'whatsapp'[,\s}]/g)];
+    /* One reading of each message (64e659225, fix plan round 2, change A): every WhatsApp message in a check-in reaches it by one road now. */
+    expect(fromTheConversation.length).toBe(1);
     expect(WHATSAPP).not.toMatch(/this\.anthropic\.respondStream/);
     const SEND = strip(readFileSync(join(__dirname, '..', 'whatsapp', 'whatsapp.service.ts'), 'utf8'));
     expect(SEND).toMatch(/await this\.byEmailInstead\(org, to, text, context, gate\.because\)/);

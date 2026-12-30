@@ -12,7 +12,7 @@ export async function theRelease4TeamsIsOn(_prisma?: any, _organizationId?: stri
 /** A target's unit: the one stored on it, else "%" for a rate (a share to keep at or above), else none. */
 export function theUnitOfATarget(o: { unit?: string | null; direction?: string | null } | null | undefined): string | null {
   const u = String(o?.unit ?? '').trim();
-  if (u) return u.slice(0, 12);
+  if (u) return u;
   return o?.direction === 'RATE' ? '%' : null;
 }
 
@@ -23,7 +23,8 @@ export function aFigureWithItsUnit(v: number, unit: string | null | undefined): 
   if (unit === '%') return `${s}%`;
   if (unit === 'h') return `${s}h`;
   if (/^[A-Z]{3}$/.test(unit)) return `${unit} ${s}`;
-  return `${s} ${unit}`;
+  /* One of something is said as one: "1 VAT refund claim", "1 audit query", "1 box", never "1 VAT refund claims" or "1 audit querie" (D-361M, D-364M). */
+  return `${s} ${v === 1 ? unit.replace(/([^aeiou])ies$/, '$1y').replace(/(ch|sh|x|ss)es$/, '$1').replace(/([^s])s$/, '$1') : unit}`;
 }
 
 /**

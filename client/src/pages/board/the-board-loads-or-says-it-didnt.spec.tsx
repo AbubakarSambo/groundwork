@@ -56,8 +56,8 @@ describe('when the board fails to load', () => {
   it('a 403 reads exactly like a 404 - B-110, GW-PRI-04: a stranger with a stale link must not be able to tell "never existed" from "exists, not yours"', async () => {
     ;(boardApi.get as any).mockRejectedValue(Object.assign(new Error('forbidden'), { response: { status: 403 } }))
     renderBoard()
-    expect(await screen.findByRole('heading', { name: 'This check-in isn’t available any more' })).toBeTruthy()
-    expect(screen.getByText(/Whoever ran it ended it or removed it\. What you wrote is kept in your own history\./)).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'You cannot open this check-in' })).toBeTruthy()
+    expect(screen.getByText(/It may have ended or been removed, or it may not be one you are part of\. Anything you wrote is kept in your own history\./)).toBeTruthy()
     expect(screen.queryByText('This record belongs to a check-in you are not part of.')).toBeNull()
     expect(screen.queryByText(/usually the connection/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
@@ -66,8 +66,8 @@ describe('when the board fails to load', () => {
   it('a board that answers 404 is the prototype’s gone check-in, the same words for every cause', async () => {
     ;(boardApi.get as any).mockRejectedValue(Object.assign(new Error('not found'), { response: { status: 404, data: { message: 'Check-in not found' } } }))
     renderBoard()
-    expect(await screen.findByRole('heading', { name: 'This check-in isn’t available any more' })).toBeTruthy()
-    expect(screen.getByText(/Whoever ran it ended it or removed it\. What you wrote is kept in your own history\./)).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'You cannot open this check-in' })).toBeTruthy()
+    expect(screen.getByText(/It may have ended or been removed, or it may not be one you are part of\. Anything you wrote is kept in your own history\./)).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Open my work' })).toHaveAttribute('href', '/you')
     expect(screen.getByRole('link', { name: 'Go to Check-ins' })).toHaveAttribute('href', '/grounds')
     expect(screen.queryByText(/Check-in not found/)).toBeNull()

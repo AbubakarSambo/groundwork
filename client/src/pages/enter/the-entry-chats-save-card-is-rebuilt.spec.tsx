@@ -5,7 +5,7 @@ import { render, screen, waitFor, fireEvent, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { EntryChatPage } from './EntryChatPage'
-import { addThroughTheTeamBox } from './a-team-read-in-a-spec'
+import { addThroughTheTeamBox, saveWithMyEmail } from './a-team-read-in-a-spec'
 import { visiblePrimaryButtons } from './the-entry-chats-own-test-helpers'
 import {
   stripComments, oldClassesUsed, bannedInlineStyleProps, bannedStyleReferenceProps, tooSmallFontSizes,
@@ -148,8 +148,9 @@ describe('the save card, anonymous, before saving', () => {
     fireEvent.submit(emailInput.closest('form')!)
     await waitFor(() => expect(authApi.entrySave).toHaveBeenCalledTimes(1))
     expect(await screen.findByText('Check your email')).toBeTruthy()
-    expect(screen.getByText('Name this situation')).toBeTruthy()
-    expect(screen.getByText('Invite people')).toBeTruthy()
+    /* UPDATED (Hafsah, 28 December 2026: the setup ends at its save): nothing follows the confirmation; the name and team were set above the save. */
+    expect(screen.queryByText('Name this check-in')).toBeNull()
+    expect(screen.queryByText('Invite people')).toBeNull()
     expectAtMostOnePrimaryButton(container)
   })
 })
@@ -232,7 +233,7 @@ describe('the save card, already signed in', () => {
     const picker = screen.getByRole('listbox').closest('div')!.parentElement as HTMLElement
     fireEvent.click(within(picker).getByRole('button', { name: /^Add/ }))
 
-    await waitFor(() => expect(screen.getByText(/Daniel Park/)).toBeTruthy())
+    await waitFor(() => expect(screen.getAllByText(/Daniel Park/)[0]).toBeTruthy())
     fireEvent.click(screen.getByRole('button', { name: 'Save this' }))
 
     await waitFor(() => expect(entryApi.commit).toHaveBeenCalled())
@@ -355,11 +356,11 @@ describe('changing how many sessions a check-in runs (fault 2, live walk, 6 Octo
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'End check-in' }))
 
     /* Changed 22 November 2026: the eyebrow carried a privacy note ("It will be your private report."), which no screen says. */
-    expect(await screen.findByText('This will be check-in 1.')).toBeTruthy()
-    expect(screen.getByText('Nothing is on record yet.')).toBeTruthy()
+    expect(await screen.findByText('Almost done.')).toBeTruthy()
+    expect(screen.getByText('How it works')).toBeTruthy()
     expect(screen.queryByText('This is check-in 1.')).toBeNull()
     expect(screen.queryByText(/your private report|private to you/)).toBeNull()
-    expect(screen.queryByText('What you said is on record.')).toBeNull()
+    expect(screen.queryByText('Your answers are saved.')).toBeNull()
   })
 })
 
@@ -387,22 +388,15 @@ describe('a mentioned person keeps her name when added after the email is given 
     })
     renderPage()
     fireEvent.click(await screen.findByText(/Invite and finish/))
-    const emailInput = screen.getByPlaceholderText('your@email.com')
-    { const yourName = screen.queryByPlaceholderText('Your name'); if (yourName) fireEvent.change(yourName, { target: { value: 'Hafsah Jumare' } }) }
-    fireEvent.change(emailInput, { target: { value: 'lead@example.test' } })
-    fireEvent.submit(emailInput.closest('form')!)
-    await waitFor(() => expect(authApi.entrySave).toHaveBeenCalled())
-
+    /* UPDATED (Hafsah, 28 December 2026: the setup ends at its save): she adds the address on the person's line in "Check the details", before the save. */
+    await screen.findByLabelText('Your team, one per line')
     expect(screen.queryByText('Add them')).toBeNull()
     addThroughTheTeamBox('Wanjiru Kamau, wanjiru@suites.test')
-
-    await waitFor(() => {
-      const calls = vi.mocked(entryApi.patchDraft).mock.calls
-      const contributors = calls[calls.length - 1]?.[1]?.contributors
-      expect(contributors).toContainEqual(
-        expect.objectContaining({ email: 'wanjiru@suites.test', displayName: 'Wanjiru Kamau' }),
-      )
-    }, { timeout: 2000 })
+    saveWithMyEmail('lead@example.test')
+    await waitFor(() => expect(authApi.entrySave).toHaveBeenCalled())
+    const contributors = (vi.mocked(authApi.entrySave).mock.calls[0][1] as any).payload.contributors
+    expect(contributors).toContainEqual(expect.objectContaining({ email: 'wanjiru@suites.test', displayName: 'Wanjiru Kamau' }))
+    void entryApi
   })
 })
 

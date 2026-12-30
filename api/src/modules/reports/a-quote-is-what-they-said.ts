@@ -54,6 +54,7 @@
  *
  * Pure, and handed the record by the caller. Nothing here reads the database.
  */
+import { theSentenceSpansOf, theSentencesWithTheSpaceAfter } from '../../common/sentences';
 
 export interface ALabelAndAName {
   label: string;
@@ -204,8 +205,14 @@ export function theRecordsWordsFor(inner: string, record: string[], people: ALab
   const core = inner.normalize('NFC').replace(EDGE, '');
   if (!core || !LETTER.test(core)) return null;
   const pattern = patternFor(core, people);
-  for (const line of record) {
-    const said = (line ?? '').normalize('NFC');
+  /*
+   * THE LINE THAT SAYS IT AS QUOTED, FIRST (channels month, run 14, R14-9). Capitals are forgiven, so Joseph's "Fine." on 8 February was
+   * found inside his "Progress is fine." of 18 January, the first line that held it, and Amani read that he wrote only "fine.". A line
+   * with the same words in the same capitals is taken before one that only matches with capitals forgiven.
+   */
+  const lines = (record ?? []).map((line) => (line ?? '').normalize('NFC'));
+  const asQuoted = lines.filter((said) => said.includes(core));
+  for (const said of [...asQuoted, ...lines.filter((x) => !asQuoted.includes(x))]) {
     const m = pattern.exec(said);
     if (!m) continue;
     let from = m.index;
@@ -246,9 +253,8 @@ const ANNOUNCES_THEIR_WORDS = /(?:\bin\s+(?:[\p{L}'’.-]+\s+){0,3}words\b|\bput
 
 /** Where the sentence holding position `at` begins. */
 function sentenceStart(text: string, at: number): number {
-  const before = text.slice(0, at);
   let from = 0;
-  for (const m of before.matchAll(/[.!?]["”’)\]]*\s+|\n+/g)) from = m.index! + m[0].length;
+  for (const s of theSentenceSpansOf(text)) if (s.start <= at) from = s.start;
   return from;
 }
 
@@ -268,9 +274,15 @@ const DROP = '\uE010';
 /*
  * WORDS SUGGESTED TO THE READER ARE NOBODY'S QUOTE. "Change the regular check-in to ask "What are
  * you waiting for?"" is the report offering a question, not saying anybody asked it. It keeps its
- * words, as the writer's own, and loses only the marks. Recognised by the verb just before it -
- * asking, saying, telling, writing, trying, calling or putting it - in the present or as an
- * instruction, never "said" or "asked", which attribute the words to somebody.
+ * words, as the writer's own, in their marks, so the reader can see where the words to use begin
+ * and end. Recognised by the verb just before it - asking, saying, telling, writing, trying, calling
+ * or putting it - in the present or as an instruction, never "said" or "asked", which attribute the
+ * words to somebody.
+ *
+ * THE MARKS STAY (channels month, run 14, R14-9). They were taken off and a colon put in their place,
+ * so Amani read "agree on one clear habit together by saying,: Joseph, every Tuesday send me the
+ * updated sheet", the words to say run into the sentence around them, joined with a colon nobody
+ * writes. Words to say are said in quotation marks, as anybody would write them.
  */
 const A_VERB_OF_SUGGESTING =
   /\b(?:ask|asking|say|saying|tell (?:them|him|her|the team|everyone)|write|writing|try|trying|try saying|call it|put it as|phrase it as|use the words|start with|open with|lead with)\s*[:,]?\s*$/i;
@@ -282,13 +294,7 @@ export function isSuggestedWording(text: string, q: AQuotation): boolean {
 
 /** Every sentence holding the marker, taken out; what is left joined up as it was. */
 function withoutTheSentencesMarked(text: string, dropped: string[]): string {
-  const pieces: string[] = [];
-  let at = 0;
-  for (const m of text.matchAll(/[.!?]["”’)\]]*(?:\s+|$)|\n+/g)) {
-    pieces.push(text.slice(at, m.index! + m[0].length));
-    at = m.index! + m[0].length;
-  }
-  if (at < text.length) pieces.push(text.slice(at));
+  const pieces = theSentencesWithTheSpaceAfter(text);
   const kept = pieces.filter((p) => {
     if (!p.includes(DROP)) return true;
     dropped.push(p.trim());
@@ -331,14 +337,16 @@ export function eachQuoteDecided(
     } else if (d === 'unquote') {
       out += q.inner;
       unquoted.push(q.inner);
+      /* Its own end mark ends the sentence once its marks are gone: "asked "Did any request move today?"." is never "today?." (recording 18, F2.9). */
+      if (/[.!?]$/.test(q.inner.trimEnd()) && /^[.!?]/.test(text.slice(q.end))) { at = q.end + 1; continue; }
     } else if (d === 'suggested') {
-      /* Suggested wording, told to the reader, as the writer's own words: "to ask: What are you
-         waiting for?". A colon only where the words open with a capital and none is there yet. */
-      const needsAColon = /^\p{Lu}/u.test(q.inner.trimStart()) && !/:\s*$/.test(out);
-      out = needsAColon ? `${out.replace(/\s+$/, '')}: ${q.inner.trimStart()}` : `${out}${q.inner}`;
-      unquoted.push(q.inner);
+      /* Suggested wording, told to the reader, as the writer's own words, in its marks. */
+      out += `${q.open}${q.inner}${q.close}`;
     } else {
-      out += `${q.open}${d.keep}${q.close}`;
+      /* With the quote's own end mark where the record's words stop short of one, as a dropped quote keeps it: "said, “I phoned their
+         office on Friday morning.” Asking ..." lost its full stop, because her line goes on past those words (N4: D-02-R11-02). */
+      const own = (q.inner.trimEnd().match(/[.!?]+$/) ?? [''])[0];
+      out += `${q.open}${d.keep}${own && !/[.!?]$/.test(d.keep.trimEnd()) ? own : ''}${q.close}`;
       kept += 1;
     }
     at = q.end;

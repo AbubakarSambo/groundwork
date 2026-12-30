@@ -1,13 +1,13 @@
+import { saidAsADay } from './who-is-away';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { readForWhom, theRuleFor, type APerson, type ForWhom } from './who-a-rule-is-for';
-import { thePeopleHere, thePersonForRules } from './the-people-and-their-lines';
+import { inTheTeamOf, thePeopleHere, thePersonForRules, whereTheySit, type WhereTheySit } from './the-people-and-their-lines';
 import { answersUnderTheQuestionsOwnIds } from './the-answers-under-the-questions-own-ids';
 import { suiteOf } from './the-ten-suites';
 import { thisSuiteIsOff } from './a-suite-that-is-off-says-what-to-do';
 import { PrismaService } from '../prisma/prisma.service';
 import { askNameOf } from '../assistant/ask-name';
-import { theirRosterEntries, theirRosterEntry } from './a-roster-entry-and-its-sign-in';
-import { inTheLeadsTeam } from './a-leads-team';
+import { theirRosterEntry } from './a-roster-entry-and-its-sign-in';
 import { loadLookups, type Lookups } from './the-lookups';
 import { oneAtATime } from './the-same-request-at-once';
 import { NOBODY_ELSE_CAN_DECIDE, nobodyElseCanDecide, couldBeNamed, decidesIt, everyRuleIn, passWhatTheyAlreadyApproved, theStepsFor, whoComesNext, whoDecidesNow, type APassedStep, type DecidesNow, type WhoDecides } from './who-may-decide';
@@ -18,7 +18,7 @@ import { ARequestToldOnWhatsApp } from './a-request-told-on-whatsapp.service';
 import { aLeaveRequest, leaveInWords, type AWaitingRequest, whereItIsOnTheBoard, whereYourRequestIs, type WhereItStands } from './a-request-in-words';
 import { firstNamesOf, readWorkflow, whoInWords, type AWorkflow } from './the-approval-steps';
 import { ownedInWords, whatTheyOwnWhileAway } from './what-they-own-while-away';
-import { aLeaveRequestAsTheApproverReadsIt, leaveDaysInWords, theClashSaid, whoIsOffNamed } from './a-leave-request-as-the-approver-reads-it';
+import { aLeaveRequestAsTheApproverReadsIt, leaveDaysInWords, overTheAllowanceSaid, theClashSaid, whoIsOffNamed } from './a-leave-request-as-the-approver-reads-it';
 import { LEAVE_QUESTION_KIND, QUESTION_REFUSED, aQuestionSaid, aReasonSaid, wordsGiven, type AQuestion } from './a-question-about-a-request';
 import { everyDayCounts, hereSince, inASentence, readLeaveRules, theBalanceRuleOf, theCalendarRulesOf, theKindOf, theRulesThatApply, type ALeaveKind, type LeaveRules } from './the-leave-rules';
 import { THE_USUAL_CALENDAR, THE_USUAL_CALENDARS, daysLeftOf, leaveDaysUsed, readLeaveCalendars, type LeaveCalendars } from './the-leave-calendar';
@@ -70,12 +70,14 @@ export interface Waiting {
   leaveKind: string | null;
   /** Each leave rule that applies to this request, in full sentences with the person's name (build step 8). Empty when none does. */
   rules: string[];
-  /** The department the overlap is counted in, or null when the directory gives none. */
+  /** The team the overlap is counted in (as People gives it), or null when the person has none. */
   team: string | null;
   /** The first names of others in the same team already off on any of those days (full names where two share a first name). */
   alsoOff: string[];
   /** The most off on any one day, who, and the sentence, the same as the approver's queue says it; null when the person has no team or nobody is off. */
   clash: { count: number; names: string[]; says: string } | null;
+  /** What whoever decides it must read before a yes, wherever they decide (D-13-R4-01): over the allowance, then the clash. Null when neither. */
+  beforeTheYes: string | null;
   standIn: string | null;
   /** Whether this reader is the one who approves it. */
   mayDecide: boolean;
@@ -109,7 +111,7 @@ export interface Waiting {
 export type BoardReader = 'admin' | 'lead' | 'approver' | 'hr';
 
 /** `kind` is "annual" unless the admin set kinds of leave; `kindName` says it ("Annual leave"), or null with no kinds set. */
-export interface Off { id: string; name: string; startsOn: Day; endsOn: Day; kind: string; kindName?: string | null }
+export interface Off { id: string; name: string; startsOn: Day; endsOn: Day; kind: string; kindName?: string | null; /** Who stands in, as the person asked for it (D-13-R27-01); left out when nobody was named. */ standIn?: string }
 
 /**
  * A request whoever holds the HR duty is told of (decision 85, build step 8), when the admin chose to
@@ -267,7 +269,11 @@ export class LeaveBoardService {
     return (await this.howTheyOpenTheBoard(reader)) !== null;
   }
 
-  async board(reader: Reader, today = new Date()): Promise<{ reader: BoardReader; waiting: Waiting[]; off: Off[]; toldToHr: ToldToHr[] }> {
+  /**
+   * `offBetween`: the days "who is off" covers, when a reader asks about other days ("who is off in February", Ask); else the next
+   * two weeks, as the board shows them.
+   */
+  async board(reader: Reader, today = new Date(), offBetween?: { from: Date; to: Date }): Promise<{ reader: BoardReader; waiting: Waiting[]; off: Off[]; toldToHr: ToldToHr[] }> {
     const ask = await askNameOf(this.prisma, reader.organizationId);
     const answers = await this.suiteAnswers(reader.organizationId);
     const role = await this.roleOf(reader);
@@ -307,11 +313,11 @@ export class LeaveBoardService {
       const now = await this.now(r, people, answers, shared);
       const decides = decidesIt(now.who, { userId: reader.userId, role }, r.userId);
       if (!inScope(r.userId) && !decides) continue;
-      const team = people.get(r.userId)?.department?.trim() || null;
+      const team = people.get(r.userId)?.team ?? null;
       /* Each person once, by first name, and by full name where two share a first name; the approver reads how many and who. */
       const off = team
         ? whoIsOffNamed(
-          approved.filter((a) => a.userId !== r.userId && people.get(a.userId)?.department?.trim() === team && overlaps(a, r))
+          approved.filter((a) => a.userId !== r.userId && people.get(a.userId)?.team === team && overlaps(a, r))
             .map((a) => ({ id: a.userId, first: names.get(a.userId)?.first ?? '', full: names.get(a.userId)?.full ?? '', startsOn: a.startsOn, endsOn: a.endsOn })),
           r)
         : { count: 0, names: [] as string[], busiest: 0 };
@@ -327,6 +333,7 @@ export class LeaveBoardService {
       /* What the person owns in those days, read for this reader (decision 85, build step 7). */
       const owns = ownedInWords(first, await whatTheyOwnWhileAway(this.prisma, { ...reader, role }, r.userId, r.startsOn, r.endsOn).catch(() => ({ owned: [], hidden: 1 })));
       const asked = questions.filter((q) => q.ref === r.id).flatMap((q) => aQuestionSaid(q, askers, reader.userId, ask));
+      const clash = team && off.count ? { count: off.busiest, names: alsoOff, says: theClashSaid(team, alsoOff, r.startsOn.getTime() === r.endsOn.getTime(), off.busiest) } : null;
       waiting.push({
         id: r.id,
         name: names.get(r.userId)?.full ?? '',
@@ -339,7 +346,8 @@ export class LeaveBoardService {
         team,
         alsoOff,
         /* The same sentence and the same count the approver's queue reads (the-approvals-queue.service.ts). Null with no team, or nobody off. */
-        clash: team && off.count ? { count: off.busiest, names: alsoOff, says: theClashSaid(team, alsoOff, r.startsOn.getTime() === r.endsOn.getTime(), off.busiest) } : null,
+        clash,
+        beforeTheYes: [overTheAllowanceSaid(first || 'This person', days, daysLeft, everyDayCounts(answers.rules, kind)), clash?.says].filter(Boolean).join(' ') || null,
         standIn,
         mayDecide: decides,
         where: whereItIsOnTheBoard(await this.whereItStands(r, now, decides ? reader.userId : undefined, reader.userId, shared.lookups?.names)),
@@ -354,15 +362,15 @@ export class LeaveBoardService {
       });
     }
 
-    const from = atMidnight(dayOf(today));
-    const to = new Date(from.getTime() + 13 * DAY);
+    const from = offBetween ? atMidnight(dayOf(offBetween.from)) : atMidnight(dayOf(today));
+    const to = offBetween ? atMidnight(dayOf(offBetween.to)) : new Date(from.getTime() + 13 * DAY);
     const off: Off[] = approved
       /* Whoever holds the HR duty reads who is off across the organisation, as an admin does (Batch S, round 2, T9: "Who's off" left out Amani). */
       .filter((r) => inScope(r.userId) || holdsHr || r.userId === reader.userId)
       .filter((r) => overlaps(r, { startsOn: from, endsOn: to }))
       .map((r) => {
         const kind = theKindOf(r.kind, answers.rules);
-        return { id: r.id, name: names.get(r.userId)?.full ?? '', startsOn: dayOf(r.startsOn), endsOn: dayOf(r.endsOn), kind: kind?.key ?? (r.kind || 'annual'), ...(kind ? { kindName: kind.name } : {}) };
+        return { id: r.id, name: names.get(r.userId)?.full ?? '', startsOn: dayOf(r.startsOn), endsOn: dayOf(r.endsOn), kind: kind?.key ?? (r.kind || 'annual'), ...(kind ? { kindName: kind.name } : {}), ...(r.standInUserId && names.get(r.standInUserId)?.full ? { standIn: names.get(r.standInUserId)!.full } : {}) };
       });
 
     /*
@@ -399,18 +407,19 @@ export class LeaveBoardService {
 
   /**
    * THE DAYS TEAMMATES ARE OFF, FOR ASK GROUNDWORK'S "WHO IS OFF" (decision 93, row 25). A member reads the approved leave of
-   * the people in their own team, which is the staff directory's department (a blank department is nobody's team), by first name
+   * the people in their own team, as People gives it (the team set there, or else the staff directory's department; a blank team is nobody's), by first name
    * and dates only: never the kind of leave and never a reason, and never leave still waiting or declined. A guest, and anybody
    * outside the organisation, read nothing of it. The leave board itself is not changed by this; it still refuses a member.
+   * Whoever people report to also reads the days those people are off, team or none: the dates and nothing else (29 December 2026).
    * Returns null where the reader has no team to read from, so the caller says what it said before.
    */
   async teammatesOff(reader: Reader): Promise<{ name: string; startsOn: Day; endsOn: Day }[] | null> {
     await this.suiteAnswers(reader.organizationId);
     const role = await this.roleOf(reader);
     if (!role || role === 'GUEST') return null;
-    const me = await theirRosterEntry(this.prisma, reader.organizationId, reader.userId, { externalId: true, department: true });
-    const mine = (me?.department as string | null | undefined)?.trim();
-    if (!mine) return null;
+    const mine = (await this.directory(reader.organizationId, [reader])).get(reader.userId)?.team;
+    const theirs = await this.whoReportsTo(reader);
+    if (!mine && !theirs.size) return null;
     const rows = (await this.prisma.leaveRequest.findMany({
       where: { organizationId: reader.organizationId, status: { in: ['approved'] } },
       orderBy: { startsOn: 'asc' },
@@ -419,9 +428,39 @@ export class LeaveBoardService {
     const people = await this.directory(reader.organizationId, others);
     const names = await this.names(others);
     return others
-      .filter((r) => people.get(r.userId)?.department?.trim() === mine)
+      .filter((r) => theirs.has(r.userId) || (!!mine && people.get(r.userId)?.team === mine))
       .map((r) => ({ name: names.get(r.userId)?.first ?? '', startsOn: dayOf(r.startsOn), endsOn: dayOf(r.endsOn) }))
       .filter((r) => r.name);
+  }
+
+  /** The sign-ins of the people who report to this reader, as People has it. */
+  private async whoReportsTo(reader: Reader): Promise<Set<string>> {
+    const me = await this.prisma.person.findFirst({ where: { organizationId: reader.organizationId, linkedUserId: reader.userId, active: true }, select: { externalId: true } });
+    if (!me) return new Set();
+    const rows = await this.prisma.person.findMany({ where: { organizationId: reader.organizationId, managerExternalId: me.externalId, active: true, linkedUserId: { not: null } }, select: { linkedUserId: true } });
+    return new Set(rows.map((r) => r.linkedUserId as string));
+  }
+
+  /**
+   * WHAT ASK READS ABOUT LEAVE, for this reader only (fix round 27, AB: D-13-R27-01, D-13-R27-02), with every question, as it reads their hours:
+   * the days they have left, each of their own requests with where it is, who stands in and, when it was turned down, what the person who
+   * turned it down said; and, for whoever may open the leave board, who is off from a year back to a year ahead, with who stands in. Daniel's
+   * "why did Clare turn down my 16 April day off, and how many days will I have left after July" fell to a lane that read none of it.
+   * The same reads as the leave page and the board (mine, board), so it says nothing they do not. Null when leave is not theirs.
+   */
+  async whatAskReads(reader: Reader, today = new Date()): Promise<string | null> {
+    const mine = await this.mine(reader, today).catch(() => null);
+    if (!mine) return null;
+    const theirs = mine.requests.flatMap((r) => [
+      r.where,
+      ...(r.standIn ? [`${r.standIn} will stand in for you.`] : []),
+      ...(r.declinedBecause ? [r.declinedBecause] : []),
+    ]);
+    const board = (await this.mayOpenTheBoard(reader).catch(() => false))
+      ? await this.board(reader, today, { from: new Date(today.getTime() - 365 * DAY), to: new Date(today.getTime() + 365 * DAY) }).catch(() => null)
+      : null;
+    const off = (board?.off ?? []).filter((o) => o.name).map((o) => `${o.name} is off ${o.startsOn === o.endsOn ? `on ${saidAsADay(o.startsOn)}` : `from ${saidAsADay(o.startsOn)} to ${saidAsADay(o.endsOn)}`}, from approved leave.${o.standIn ? ` ${o.standIn} is standing in.` : ''}`);
+    return [mine.daysLeftSaid, ...theirs, ...off].filter((l) => l?.trim()).join('\n');
   }
 
   /** Each person's own requests and days left. Nobody else's. */
@@ -557,8 +596,8 @@ export class LeaveBoardService {
    */
   private async passOnFrom(row: Row, people: Map<string, any>, answers: { workflow?: AWorkflow; rules?: LeaveRules; calendars?: LeaveCalendars }, from: { step: number; escalatedTo: number }, approvedByIds: string[], record = true, shared: { lookups?: Lookups; on?: Date } = {}) {
     const moved = await passWhatTheyAlreadyApproved(this.prisma, theStepsFor('leave', answers, theDaysOf(row, answers), row.kind), {
-      organizationId: row.organizationId, requesterUserId: row.userId,
-      managerExternalId: people.get(row.userId)?.managerExternalId ?? null, team: people.get(row.userId)?.department ?? null,
+      organizationId: row.organizationId, requesterUserId: row.userId, suite: 'leave',
+      managerExternalId: people.get(row.userId)?.managerExternalId ?? null, team: people.get(row.userId)?.team ?? null,
     }, from, approvedByIds, shared);
     if (record) await this.recordPassed(row, moved.passed);
     return moved;
@@ -677,8 +716,8 @@ export class LeaveBoardService {
     const toTell: { approverUserIds: string[]; request: AWaitingRequest }[] = [];
     for (const r of rows) {
       const n = await whoComesNext(this.prisma, theStepsFor('leave', answers, theDaysOf(r, answers), r.kind), {
-        organizationId, requesterUserId: r.userId,
-        managerExternalId: people.get(r.userId)?.managerExternalId ?? null, team: people.get(r.userId)?.department ?? null,
+        organizationId, requesterUserId: r.userId, suite: 'leave',
+        managerExternalId: people.get(r.userId)?.managerExternalId ?? null, team: people.get(r.userId)?.team ?? null,
       }, r, shared);
       if (!n) continue;
       const why = await whyPassOn(this.prisma, organizationId, n.now, r.stepSince ?? r.askedAt ?? today, today, answers.workflow.escalateAfter, shared.lookups);
@@ -749,7 +788,9 @@ export class LeaveBoardService {
       const now = await this.now(row, people ?? (await this.directory(row.organizationId, [row])), a, shared);
       const first = await this.told.firstNameOf(row.userId);
       const approverUserIds = await this.told.approversOf(row.organizationId, now.who, row.userId);
-      const request = aLeaveRequest(row.id, row.userId, first, dayOf(row.startsOn), dayOf(row.endsOn));
+      /* The notice says what the approver's board says before a yes: over the allowance, and who else is off (D-13-R4-01). */
+      const onTheirBoard = approverUserIds[0] ? (await this.board({ userId: approverUserIds[0], organizationId: row.organizationId }).catch(() => null))?.waiting.find((w) => w.id === row.id) : null;
+      const request = aLeaveRequest(row.id, row.userId, first, dayOf(row.startsOn), dayOf(row.endsOn), onTheirBoard?.beforeTheYes ?? null);
       /* Passed on by the clock with others: collected, and told together at the end, so an approver is not told once for each. */
       if (batch) { batch.push({ approverUserIds, request }); return; }
       await this.told.waiting(row.organizationId, approverUserIds, request);
@@ -793,8 +834,8 @@ export class LeaveBoardService {
       if (standIn === userId || !theirs || theirs === 'GUEST') throw new BadRequestException(LEAVE_REFUSED.badStandIn);
     }
     /* The only admin cannot decide their own leave, and nobody else could: said now, not after it has waited for ever. */
-    const me = await theirRosterEntry(this.prisma, organizationId, userId, { managerExternalId: true, department: true }).catch(() => null);
-    if (await nobodyElseCanDecide(this.prisma, theStepsFor('leave', answers, theDaysOf({ userId, startsOn, endsOn, kind }, answers), kind), { organizationId, requesterUserId: userId, managerExternalId: (me as any)?.managerExternalId ?? null, team: (me as any)?.department ?? null }, role)) {
+    const me = (await this.directory(organizationId, [{ userId }])).get(userId);
+    if (await nobodyElseCanDecide(this.prisma, theStepsFor('leave', answers, theDaysOf({ userId, startsOn, endsOn, kind }, answers), kind), { organizationId, requesterUserId: userId, suite: 'leave', managerExternalId: me?.managerExternalId ?? null, team: me?.team ?? null }, role)) {
       throw new BadRequestException(NOBODY_ELSE_CAN_DECIDE);
     }
     /* The same request while the first still waits is that request (B-147): nothing new is made and the approver hears once. */
@@ -870,8 +911,8 @@ export class LeaveBoardService {
   private now(r: Row, people: Map<string, any>, answers: { workflow?: AWorkflow; rules?: LeaveRules; calendars?: LeaveCalendars }, shared: { lookups?: Lookups; on?: Date } = {}): Promise<DecidesNow> {
     /* Leave by length (the-leave-rules.ts): the request's working days choose the steps. No thresholds: as before. */
     return whoDecidesNow(this.prisma, theStepsFor('leave', answers, theDaysOf(r, answers), r.kind), {
-      organizationId: r.organizationId, requesterUserId: r.userId,
-      managerExternalId: people.get(r.userId)?.managerExternalId ?? null, team: people.get(r.userId)?.department ?? null,
+      organizationId: r.organizationId, requesterUserId: r.userId, suite: 'leave',
+      managerExternalId: people.get(r.userId)?.managerExternalId ?? null, team: people.get(r.userId)?.team ?? null,
     }, r, shared);
   }
 
@@ -886,12 +927,10 @@ export class LeaveBoardService {
     };
   }
 
-  private async theLeadsTeam(reader: Reader, people: Map<string, { externalId: string; department: string | null; managerExternalId: string | null }>) {
-    const me = await theirRosterEntry(this.prisma, reader.organizationId, reader.userId, { externalId: true, department: true });
-    return (userId: string) => {
-      const p = people.get(userId);
-      return !!me && !!p && inTheLeadsTeam(me, p);
-    };
+  /** Whether somebody is in this lead's team, from People (the-people-and-their-lines.ts, inTheTeamOf): the same answer every leave reader gives. */
+  private async theLeadsTeam(reader: Reader, people: Map<string, WhereTheySit>) {
+    const lead = people.get(reader.userId) ?? (await this.directory(reader.organizationId, [reader])).get(reader.userId);
+    return (userId: string) => inTheTeamOf(lead, people.get(userId));
   }
 
   private async suiteAnswers(organizationId: string): Promise<TheLeaveAnswers> {
@@ -921,11 +960,13 @@ export class LeaveBoardService {
     return m?.role ?? null;
   }
 
-  /** The directory entry of each person a request is about, by user id. */
-  private async directory(organizationId: string, rows: Row[]) {
-    /* Linked entries, and entries matched to their sign-in by address (a-roster-entry-and-its-sign-in.ts). */
-    const ps = await theirRosterEntries(this.prisma, organizationId, rows.map((r) => r.userId), { externalId: true, department: true, managerExternalId: true });
-    return new Map([...ps].map(([userId, p]) => [userId, { externalId: p.externalId as string, department: p.department as string | null, managerExternalId: p.managerExternalId as string | null }]));
+  /**
+   * Where each person a request is about sits, by user id: their team and line as People gives them, and their staff directory
+   * entry for the approval resolver (one owner, the-people-and-their-lines.ts). Somebody added under People with no directory
+   * entry is still in a team (D-13-R2-02).
+   */
+  private directory(organizationId: string, rows: { userId: string }[]): Promise<Map<string, WhereTheySit>> {
+    return whereTheySit(this.prisma, organizationId, rows.map((r) => r.userId));
   }
 
   /** First and full names, for the people and the stand-ins on these requests. Never an address. */

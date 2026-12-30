@@ -47,5 +47,10 @@ export function thePrivateSummaryAsRead<T = { summary?: string; whatToCarry?: st
   if (parsed && typeof parsed === 'object' && 'whatToCarry' in parsed) {
     parsed = { ...parsed, whatToCarry: aThingToCarry(parsed.whatToCarry) };
   }
+  /* What its sentences rest on is for the filler (thePrivateSummaryServed), never for a page. */
+  if (parsed && typeof parsed === 'object' && 'summaryParts' in parsed) {
+    const { summaryParts: _parts, ...rest } = parsed;
+    parsed = rest;
+  }
   return parsed as T;
 }

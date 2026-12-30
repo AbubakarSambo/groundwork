@@ -105,10 +105,12 @@ describe('the address itself', () => {
 describe('posting', () => {
   const service = withoutComments('workspace-notifier.service.ts');
 
-  it('arrives switched off, so nothing posts into a channel nobody has told', () => {
+  /* Changed by e385b0d9a (Hafsah, 22 November 2026: "turn the switch on, nothing switch off from now on"). A notifier is on from the start
+     and posts once an admin pastes its URL; it can still be switched off, and nothing posts where it is. */
+  it('arrives switched on, and posts once an admin has pasted where it goes', () => {
     const schema = fs.readFileSync(path.join(__dirname, '../../../prisma/schema.prisma'), 'utf8');
     const model = schema.slice(schema.indexOf('model WorkspaceNotifier'));
-    expect(model.slice(0, model.indexOf('\n}'))).toContain('enabled Boolean @default(false)');
+    expect(model.slice(0, model.indexOf('\n}'))).toContain('enabled Boolean @default(true)');
   });
 
   it('only posts where somebody turned it on', () => {

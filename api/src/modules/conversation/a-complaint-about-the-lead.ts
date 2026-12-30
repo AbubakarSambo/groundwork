@@ -1,5 +1,6 @@
+import { button, headline, previewLine, quoted, say, type AWrittenEmail } from '../email/the-email-parts';
 import { readDuties } from '../suites/who-holds-each-duty';
-import { theAssessmentIn, type TheAssessment } from './the-assessment';
+import { theAssessmentIn, whenItWasSaid, type TheAssessment } from './the-assessment';
 
 /**
  * A COMPLAINT ABOUT THE LEAD GOES TO SOMEBODY ELSE, AND THE PERSON IS TOLD WHO (Hafsah, 3 November 2026, word for word: "A team
@@ -69,7 +70,7 @@ export function aComplaintAboutTheLeadBlock(leadFullName: string, leadFirstName:
   const lead = leadFirstName.trim() || leadFullName.trim();
   return [
     `IF THEY COMPLAIN ABOUT ${leadFullName.toUpperCase()}, WHO LEADS THIS CHECK-IN.`,
-    `A complaint is anything they say against how ${lead} treats them, leads them, speaks to them or behaves. Read it by what they mean, in any words or language. Waiting on ${lead} for a piece of work, or disagreeing about the work, is not a complaint. Asking who can see this, or what ${lead} has written or thinks about them, is not a complaint either, and the sentence below is never the answer to it.`,
+    `A complaint is anything they say against how ${lead} treats them, leads them, speaks to them or behaves. Read it by what they mean, in any words or language. Waiting on ${lead} for a piece of work, or disagreeing about the work, is not a complaint. Asking who can see this is not a complaint either. Asked what ${lead} has said, written or thinks about them, say only that you cannot tell them what somebody else said here, and go back to their work.`,
     `Only when they have actually made one, take it seriously and say this once, in your next reply, in these words: "${sentence}" Then carry on with them as before. Do not ask them to repeat it, do not defend ${lead}, and do not say it again later in this conversation.`,
   ].join('\n');
 }
@@ -82,29 +83,45 @@ export function aComplaintAboutTheLeadBlock(leadFullName: string, leadFirstName:
  */
 export function theComplaintAsTheyReadIt(
   to: SomeoneWhoHearsIt,
-  about: { personName: string; leadName: string; checkIn: string | null; on: string | null; organisation: string | null },
+  about: { personName: string; leadName: string; checkIn: string | null; on: string | null; organisation: string | null; again?: boolean },
   described: string[],
-): { subject: string; lines: string[] } {
+  link: string,
+): AWrittenEmail {
   const person = about.personName;
-  const firstOf = (n: string) => n.split(/\s+/)[0] || n;
-  const inWhat = about.checkIn ? ` in their check-in for "${about.checkIn}"` : ' in their check-in';
-  const when = about.on ? ` on ${about.on}` : '';
-  const why = to.holds === 'HR' ? 'It comes to you because you look after HR.' : `It comes to you because you are an admin of ${about.organisation?.trim() || 'the organisation'}.`;
+  const first = person.split(/\s+/)[0] || person;
+  const lead = about.leadName.split(/\s+/)[0] || 'their lead';
+  /* A reader already told an earlier complaint from this check-in reads that this one is another, not the same mail again (R7-17). */
+  const another = about.again ? 'another complaint' : 'a complaint';
+  const said = described.map((d) => { const s = d.trim().replace(/^["“”']+|["“”']+$/g, ''); return `${s.charAt(0).toUpperCase()}${s.slice(1)}${/[.?!]$/.test(s) ? '' : '.'}`; });
   return {
-    subject: `${person} has made a complaint about ${about.leadName}`,
-    lines: [
-      `Hello ${to.firstName || to.name},`,
-      `${person} made a complaint about ${about.leadName}${inWhat}${when}. ${why}`,
-      ...described.map((d) => { const s = d.trim().replace(/^["“”']+|["“”']+$/g, ''); return `${s.charAt(0).toUpperCase()}${s.slice(1)}${/[.?!]$/.test(s) ? '' : '.'}`; }),
-      `You may want to speak to ${firstOf(person)} about it.`,
-    ],
+    /* NOBODY IS NAMED BEFORE IT IS OPENED (Hafsah, 30 December 2026): the subject and the line beside it are read over a shoulder. */
+    subject: 'Something private needs you',
+    html: previewLine('Open this when you are alone') + headline(`${first} made ${another} about ${lead}`)
+      + quoted(said.join(' '), `From ${first}’s ${about.checkIn ? `${about.checkIn} ` : ''}check-in${about.on ? `, ${about.on}` : ''}`)
+      + say(`This came to you because ${to.holds === 'HR' ? 'you look after HR' : 'you are an admin'}. You may want to talk to ${first} about it. I haven’t told ${lead}.`)
+      + button(link, 'Read it'),
   };
+}
+
+/**
+ * Each complaint kept from the lead: what it is about, in the read's plain words; the person's own words it was read from; and the
+ * messages it came from, by number and ConversationTurn id (null where the assessment holds none), in the order said; and when it was
+ * said, by the one rule every surface dates words by (whenItWasSaid). Only the complaint.
+ */
+export function theComplaintsIn(a: TheAssessment | null): { says: string; words: string; messages: { n: number; turnId: string | null }[]; saidAt: string | null }[] {
+  const turnOf = new Map((a?.messages ?? []).map((m) => [m.n, m.turnId]));
+  return (a?.keptFromTheLead?.items ?? []).filter((i) => i.readAs === 'aboutTheLead' && (i.words.trim() || typeof i.what === 'string'))
+    .map((i) => ({
+      says: typeof i.what === 'string' && i.what.trim() ? i.what.trim() : 'They said something against how they are treated or led.',
+      words: String(i.words ?? '').trim(),
+      messages: [...new Set(i.from ?? [])].map((n) => ({ n, turnId: turnOf.get(n) ?? null })),
+      saidAt: whenItWasSaid(a, i, null),
+    }));
 }
 
 /** What each complaint kept from the lead is about, in the read's plain words, in the order said. Only the complaint itself. */
 export function whatTheComplaintSays(a: TheAssessment | null): string[] {
-  return (a?.keptFromTheLead?.items ?? []).filter((i) => i.readAs === 'aboutTheLead' && (i.words.trim() || typeof i.what === 'string'))
-    .map((i) => (typeof i.what === 'string' && i.what.trim() ? i.what.trim() : 'They said something against how they are treated or led.'));
+  return theComplaintsIn(a).map((c) => c.says);
 }
 
 /** Read from a stored column, for a listener that has only the check-in. */

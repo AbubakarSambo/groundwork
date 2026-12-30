@@ -23,6 +23,7 @@ import { buildTheRegister } from '../outstanding/the-outstanding-register';
 import { writeItOnce } from './the-year-end-log';
 import { buildTheContentWithTheNarrative, theNarratorThatIsRunning, type TheNarrator } from './the-year-end-narrative';
 import { aDraftHasSomethingToSay } from './the-year-end-files';
+import { theOrganisationsYear, theirYearIsTheOrganisations } from './the-organisations-year';
 import { readTheRecordWhole, THE_WEEKS_READ } from '../outstanding/the-record-read-whole';
 import { theFilesSheKept, theMessagesSheKept, theRecentWordsOnHerRecord, whatHerMaterialCovers } from '../executive-onboarding/the-months-a-document-covers';
 
@@ -31,26 +32,31 @@ export interface TheDraftRow { id: string; organizationId: string; principalUser
 
 /* ------------------------------------------------------------------ the record */
 
-/** The record for one principal and one year. A delegate's reading, always: her own private to-do list never goes into a file that can be sent on. */
-export async function loadTheRecord(prisma: any, a: { organizationId: string; principalUserId: string; now: Date; narrator?: TheNarrator | null }): Promise<TheRecordForTheYear> {
+/**
+ * The record for one principal and one year. A delegate's reading, always: her own private to-do list never goes into a file that can be sent on.
+ * `forTheirDuty`: asked by whoever holds the chief executive duty, or made for them, it is the whole organisation's year (the-organisations-year.ts).
+ * The nightly pass that puts questions to people reads only what she runs, so nobody across the organisation is asked anything for it.
+ */
+export async function loadTheRecord(prisma: any, a: { organizationId: string; principalUserId: string; now: Date; narrator?: TheNarrator | null; forTheirDuty?: boolean }): Promise<TheRecordForTheYear> {
   const year = a.now.getUTCFullYear();
   const user: any = await prisma.user.findUnique({ where: { id: a.principalUserId }, select: { firstName: true, lastName: true } }).catch(() => null);
   const principalName = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'the principal';
-  const theRegisterNow = () => buildTheRegister(prisma, { organizationId: a.organizationId, principalUserId: a.principalUserId, now: a.now, forADelegate: true });
+  const theRegisterNow = (readByDuty?: string[]) => buildTheRegister(prisma, { organizationId: a.organizationId, principalUserId: a.principalUserId, now: a.now, forADelegate: true, readByDuty });
   let register = await theRegisterNow();
   /* What only she can decide, and which said claims a proven line settles, read from the record whole before anything is built from it (Batch F, F1). */
   const narrator = a.narrator === undefined ? theNarratorThatIsRunning() : a.narrator;
   const recent = narrator?.readTheRecordWhole ? await theRecentWordsOnHerRecord(prisma, { principalUserId: a.principalUserId, since: new Date(a.now.getTime() - THE_WEEKS_READ * 86_400_000), until: a.now }).catch(() => null) : null;
   const read = recent ? await readTheRecordWhole(prisma, (x) => narrator!.readTheRecordWhole!(x), { organizationId: a.organizationId, principalUserId: a.principalUserId, now: a.now, register, principalName, recent }).catch(() => null) : null;
-  if (read) register = await theRegisterNow();
+  const since = new Date(Date.UTC(year, 0, 1));
+  const whole = a.forTheirDuty ? await theOrganisationsYear(prisma, { organizationId: a.organizationId, principalUserId: a.principalUserId, since }) : null;
+  if (read || whole?.workOf.length) register = await theRegisterNow(whole?.workOf);
   const grounds: any[] = (await prisma.ground.findMany({ where: { organizationId: a.organizationId, initiatorId: a.principalUserId }, select: { id: true, label: true } })) ?? [];
   const ids = grounds.map((g) => g.id);
   const labelOf = new Map<string, string>(grounds.map((g) => [g.id, g.label]));
-  const since = new Date(Date.UTC(year, 0, 1));
   const reports: any[] = ids.length ? (await prisma.report.findMany({ where: { groundId: { in: ids }, createdAt: { gte: since } }, select: { id: true, groundId: true, theOpening: true, createdAt: true } })) ?? [] : [];
   /* Only what the lead may read: a document a person added for themselves is theirs, and is never listed here. */
   const documents: any[] = ids.length ? (await prisma.groundDocument.findMany({ where: { groundId: { in: ids }, visibility: { in: ['OPEN', 'CLOSED'] }, createdAt: { gte: since } }, select: { id: true, groundId: true, fileName: true, origin: true, createdAt: true } })) ?? [] : [];
-  const repItems = reports.filter((r) => r.theOpening).map((r) => ({ id: r.id, label: labelOf.get(r.groundId) ?? 'a check-in', opening: r.theOpening as string, at: r.createdAt as Date }));
+  const repItems = [...reports.filter((r) => r.theOpening).map((r) => ({ id: r.id, label: labelOf.get(r.groundId) ?? 'a check-in', opening: r.theOpening as string, at: r.createdAt as Date })), ...(whole?.reports ?? [])];
   /* What she forwarded counts, each file for the month it says it is about (executive-onboarding/the-months-a-document-covers.ts): the same reading the two jobs use, so the draft and the job agree on what the record covers. */
   const forwarded = await whatHerMaterialCovers(prisma, { principalUserId: a.principalUserId, year });
   const files = await theFilesSheKept(prisma, { principalUserId: a.principalUserId });
@@ -69,7 +75,7 @@ export async function loadTheRecord(prisma: any, a: { organizationId: string; pr
   ];
   /* The months that have a monthly note, and the months in the run with none, are read in one place (the-year-end-content.ts). */
   const noteGaps = theMonthsWithANote(docItems, a.now).missing;
-  return { year, principalName, now: a.now, register, reports: repItems, documents: docItems, gaps: coverageOf(sources, a.now).gaps, noteGaps, askedOf: await whoIsBeingAsked(prisma, a) };
+  return { year, principalName, ...(whole ? { wholeOrganisation: whole.name } : {}), now: a.now, register, reports: repItems, documents: docItems, gaps: coverageOf(sources, a.now).gaps, noteGaps, askedOf: await whoIsBeingAsked(prisma, a) };
 }
 
 /**
@@ -117,17 +123,23 @@ export const ASKS_FOR_THE_REFRESH = /^\s*(?:update|refresh)\s+(?:the\s+)?(?:draf
 
 const asRow = (r: any): TheDraftRow => r;
 
-export async function latestDraft(prisma: any, a: { organizationId: string; principalUserId: string; year: number }): Promise<TheDraftRow | null> {
-  const r = await prisma.yearEndDraft.findFirst({ where: a, orderBy: { version: 'desc' } });
+const theNewestRow = async (prisma: any, a: { organizationId: string; principalUserId: string; year: number }): Promise<TheDraftRow | null> => {
+  const r = await prisma.yearEndDraft.findFirst({ where: { organizationId: a.organizationId, principalUserId: a.principalUserId, year: a.year }, orderBy: { version: 'desc' } });
   return r ? asRow(r) : null;
+};
+
+/** The newest version. One that holds the whole organisation's year is read only while the person it was made for holds the chief executive duty: with the duty gone, there is no draft. */
+export async function latestDraft(prisma: any, a: { organizationId: string; principalUserId: string; year: number }): Promise<TheDraftRow | null> {
+  const row = await theNewestRow(prisma, a);
+  return row?.content?.wholeOrganisation && !(await theirYearIsTheOrganisations(prisma, a)) ? null : row;
 }
 
 export async function theVersions(prisma: any, a: { organizationId: string; principalUserId: string; year: number }): Promise<TheDraftRow[]> {
   return ((await prisma.yearEndDraft.findMany({ where: a, orderBy: { version: 'asc' } })) ?? []).map(asRow);
 }
 
-async function writeAVersion(prisma: any, a: { organizationId: string; principalUserId: string; content: YearEndContent; status: TheStatus; note: string; by: string | null; channel: string; parent: TheDraftRow | null; now: Date }): Promise<TheDraftRow> {
-  const version = (a.parent?.version ?? 0) + 1;
+async function writeAVersion(prisma: any, a: { organizationId: string; principalUserId: string; content: YearEndContent; status: TheStatus; note: string; by: string | null; channel: string; parent: TheDraftRow | null; /** The newest version on the record when this one was begun, where it is not the parent. */ after?: number; now: Date }): Promise<TheDraftRow> {
+  const version = (a.parent?.version ?? a.after ?? 0) + 1;
   const row = await prisma.yearEndDraft.create({
     data: { organizationId: a.organizationId, principalUserId: a.principalUserId, year: a.content.year, version, status: a.status, content: a.content as any, changeNote: a.note, changedByUserId: a.by, channel: a.channel, parentId: a.parent?.id ?? null, createdAt: a.now },
   });
@@ -140,11 +152,12 @@ export async function makeTheFirstDraft(prisma: any, a: { organizationId: string
   const year = a.now.getUTCFullYear();
   const there = await latestDraft(prisma, { organizationId: a.organizationId, principalUserId: a.principalUserId, year });
   if (there) return { row: there, made: false };
-  const content = await buildTheContentWithTheNarrative(await loadTheRecord(prisma, a), [], { narrator: a.narrator });
+  const after = (await theNewestRow(prisma, { ...a, year }))?.version;
+  const content = await buildTheContentWithTheNarrative(await loadTheRecord(prisma, { ...a, forTheirDuty: true }), [], { narrator: a.narrator });
   /* Made on its own, a draft with nothing in it is not made, and so never sent (bug 92). Asked for by her, it is made as it is, and says what is missing. */
   if (a.onlyWithSomethingToSay && !aDraftHasSomethingToSay(content)) return { row: null as unknown as TheDraftRow, made: false };
   try {
-    return { row: await writeAVersion(prisma, { ...a, content, status: 'draft', note: 'The first draft, built from the record.', by: null, channel: 'system', parent: null }), made: true };
+    return { row: await writeAVersion(prisma, { ...a, content, status: 'draft', note: 'The first draft, built from the record.', by: null, channel: 'system', parent: null, after }), made: true };
   } catch (err: any) {
     if (err?.code !== 'P2002') throw err;
     /* Another copy wrote it first, which is the answer wanted. */
@@ -187,7 +200,7 @@ export async function reviseTheDraft(
   if (!latest) return { said: NO_DRAFT_YET, version: 0 };
   const edit = { id: randomUUID(), by: a.by.userId, at: a.now.toISOString(), channel: a.channel, ...change } as AnEdit;
   const edits = [...(latest.content.edits ?? []), edit];
-  const content = await whileItIsBuilt(a.principalUserId, latest.version + 1, async () => buildTheContentWithTheNarrative(await loadTheRecord(prisma, a), edits, { narrator: a.narrator, previous: latest.content.narrative, reusePrevious: change.kind === 'shorten', previousOutcomes: latest.content.outcomes }));
+  const content = await whileItIsBuilt(a.principalUserId, latest.version + 1, async () => buildTheContentWithTheNarrative(await loadTheRecord(prisma, { ...a, forTheirDuty: a.by.isPrincipal }), edits, { narrator: a.narrator, previous: latest.content.narrative, reusePrevious: change.kind === 'shorten', previousOutcomes: latest.content.outcomes, previousSlides: latest.content.slides }));
   const first = content.principalFirstName;
   const row = await writeAVersion(prisma, { organizationId: a.organizationId, principalUserId: a.principalUserId, content, status: 'revised', note: noteFor(change, first), by: a.by.userId, channel: a.channel, parent: latest, now: a.now });
   return { said: saidBack(change, row.version, latest, content), version: row.version };
@@ -198,7 +211,7 @@ export async function refreshTheDraft(prisma: any, a: { organizationId: string; 
   const year = a.now.getUTCFullYear();
   const latest = await latestDraft(prisma, { organizationId: a.organizationId, principalUserId: a.principalUserId, year });
   if (!latest) return { said: NO_DRAFT_YET, version: 0 };
-  const content = await whileItIsBuilt(a.principalUserId, latest.version + 1, async () => buildTheContentWithTheNarrative(await loadTheRecord(prisma, a), latest.content.edits ?? [], { narrator: a.narrator, previous: latest.content.narrative, previousOutcomes: latest.content.outcomes }));
+  const content = await whileItIsBuilt(a.principalUserId, latest.version + 1, async () => buildTheContentWithTheNarrative(await loadTheRecord(prisma, { ...a, forTheirDuty: a.by.isPrincipal }), latest.content.edits ?? [], { narrator: a.narrator, previous: latest.content.narrative, previousOutcomes: latest.content.outcomes, previousSlides: latest.content.slides }));
   if (JSON.stringify({ ...content, builtAt: 0 }) === JSON.stringify({ ...latest.content, builtAt: 0 })) return { said: `Version ${latest.version} already has everything in the record, so I have not made a new one.`, version: latest.version };
   const row = await writeAVersion(prisma, { organizationId: a.organizationId, principalUserId: a.principalUserId, content, status: 'revised', note: 'Built again from the record, with later evidence.', by: a.by.userId, channel: a.channel, parent: latest, now: a.now });
   return { said: `I have made version ${row.version} from the record as it is now. ${keptLine(latest)}`, version: row.version };

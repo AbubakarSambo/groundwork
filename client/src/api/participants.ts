@@ -1,3 +1,4 @@
+import { theServerSaysNowIs } from '@/lib/a-date-reads-the-same-everywhere'
 import { apiClient } from './client'
 import type { User, GroundScenario } from '@/types'
 import type { TheAnchorInvitation, TheInvitationWords } from './anchorShapes'
@@ -19,9 +20,9 @@ export interface InvitePreview {
   /** U.3: the organisation, the lead's first name, the end date and how often it asks. */
   organisationName?: string | null
   leadFirstName?: string | null
-  /** The one sentence about who reads what they say, from its one owner on the server (grounds/who-may-read-this-check-in.ts). */
-  whoCanReadWhatYouSay?: string
   endsAt?: string | null
+  /** The server's now, so a date on the page is counted from the server's day and year, never the browser's. */
+  serverNow?: string | null
   /** When their first check-in opens, only when that is later than now (U.6 review). */
   opensOn?: string | null
   schedule?: string
@@ -67,6 +68,8 @@ export interface AcceptInviteResponse {
   user: User
   groundId: string
   checkInId: string | null
+  /** Whether they have been here before (the server's: their address was confirmed by an earlier visit), so "Welcome back" is true. */
+  beenHereBefore?: boolean
   /** Signed in, and not yet let in: an admin has to approve them. `saying` is the server's sentence. */
   queuedForApproval?: boolean
   saying?: string
@@ -78,7 +81,11 @@ export const participantsApi = {
      server's own sentence for its description - a second, differently-worded message on top of
      the page's one, Hafsah's first review, U.20 sixth review. */
   preview: (token: string) =>
-    apiClient.get<InvitePreview | ExpiredInvitePreview | HeldInvitePreview | RemovedInvitePreview>('/participants/invite', { params: { token }, skipNotFoundToast: true } as any).then((r) => r.data),
+    apiClient.get<InvitePreview | ExpiredInvitePreview | HeldInvitePreview | RemovedInvitePreview>('/participants/invite', { params: { token }, skipNotFoundToast: true } as any).then((r) => {
+      /* Somebody opening an invitation is not signed in, so this is where the page hears the server's clock (as /auth/me tells it later). */
+      theServerSaysNowIs((r.data as InvitePreview)?.serverNow)
+      return r.data
+    }),
   /** "Send me a fresh link" (U.3). Always the same reply, whoever asks. */
   freshLink: (token: string, email: string) =>
     apiClient.post<{ says: string }>('/participants/fresh-link', { token, email }).then((r) => r.data),

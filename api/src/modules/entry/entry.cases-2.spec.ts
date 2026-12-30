@@ -126,3 +126,9 @@ describe('this-already-happened', () => {
 describe('what-they-asked-for-in-so-many-words', () => {
   require('./what-they-asked-for-in-so-many-words.case.spec');
 });
+describe('setup-keeps-what-the-lead-said', () => {
+  require('./setup-keeps-what-the-lead-said.case.spec');
+});
+describe('the-panel-reads-what-the-save-reads', () => {
+  require('./the-panel-reads-what-the-save-reads.case.spec');
+});

@@ -1,3 +1,5 @@
+import { A_NUMBER } from '../../common/a-number-as-written';
+import { theSentencesWithTheSpaceAfter } from '../../common/sentences';
 /**
  * DECISION 56 (29 September 2026), which replaces part of the file above (decision 48) and the two
  * items of decision 53 that touched an untold goal. It has four parts:
@@ -30,7 +32,7 @@
  * left "%" in the text. Lookaround boundaries instead of `\b` do not have that failure mode.
  */
 const NUMBERISH =
-  /(?<![a-z0-9])[$£€]?\d[\d,]*(?:\.\d+)?\s?(?:k|m|bn|%|percent)?(?![a-z0-9])|(?<![a-z0-9])Q[1-4](?![a-z0-9])/gi;
+  new RegExp(String.raw`(?<![a-z0-9])[$£€]?${A_NUMBER}(?:\.\d+)?\s?(?:k|m|bn|%|percent)?(?![a-z0-9])|(?<![a-z0-9])Q[1-4](?![a-z0-9])`, 'gi');
 const DATE_PHRASE =
   /\b(?:by|on|before|until|due)\s+(?:the\s+)?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|today|tomorrow|tonight|end of (?:the )?(?:week|month|quarter|year)|EOD|EOW|EOM|next week|next month|this week|this month)\b/gi;
 const MONTH_DAY =
@@ -184,7 +186,7 @@ const NUMBER_WORDS: Record<string, string> = {
 const NOT_THE_WORK = new Set(['about', 'their', 'there', 'would', 'should', 'which', 'every', 'per', 'quarter', 'month', 'week', 'year', 'target', 'targets', 'goal', 'goals', 'needs', 'need', 'must', 'meet', 'hits', 'reach', 'before', 'during', 'after', 'being']);
 const numbersIn = (t: string): Set<string> => {
   const out = new Set<string>();
-  for (const m of plain(t).matchAll(/\b\d[\d,]*(?:\.\d+)?\b|\b[a-z]+\b/g)) {
+  for (const m of plain(t).matchAll(new RegExp(String.raw`\b${A_NUMBER}(?:\.\d+)?\b|\b[a-z]+\b`, 'g'))) {
     const w = m[0].replace(/,/g, '');
     if (/^\d/.test(w)) out.add(w); else if (NUMBER_WORDS[w]) out.add(NUMBER_WORDS[w]);
   }
@@ -215,7 +217,10 @@ export function withoutGoalsNotToldIn<T>(value: T, goals: readonly string[]): T 
      a sentence that carries the goal's number beside a word about the same work is not given either. */
   const numbered = goals.map(theNumberAndWorkOfAGoal).filter((g) => g.numbers.size && g.work.size);
   if (!keys.length && !numbered.length) return value;
-  const sentencesOf = (t: string) => t.match(/[^.!?\n]+(?:[.!?]+|\n|$)\s*/g) ?? [t];
+  /* Whole sentences, by the one splitter: its own cut at every stop split "Ask Wairimu ... "Which reefers lost power this week, for how long,
+     and who was told?" and record the answer directly." at the quote's question mark, dropped the first half and kept
+     '" and record the answer directly.' as a step of D2U2's report (N2: D-02-R11-01). A whole sentence goes, never part of one. */
+  const sentencesOf = (t: string) => theSentencesWithTheSpaceAfter(t, { linesOnTheirOwn: true });
   const strip = (t: string): string => {
     const all = sentencesOf(t);
     const kept = all.filter((s) => !keys.some((k) => plain(s).includes(k)) && !numbered.some((g) => saysItsNumber(s, g)));

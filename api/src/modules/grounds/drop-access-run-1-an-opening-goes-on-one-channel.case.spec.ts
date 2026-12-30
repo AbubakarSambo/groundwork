@@ -39,16 +39,31 @@ describe('Joseph\'s session 2 opening, 13 October', () => {
     expect(await theEmailOpeningShould(prisma, ci, new Date('2026-10-13T05:00:00.054Z'))).toBe('wait');
     expect(await theEmailOpeningShould(prisma, ci, new Date('2026-10-13T05:31:00Z'))).toBe('send');
   });
+  it('announced later than it opened, because it waited for a morning summary, the email still waits for its WhatsApp opening', async () => {
+    const { prisma, ci } = theRecord();
+    const announced = { ...ci, openedAnnouncedAt: new Date('2026-10-13T06:15:00Z') };
+    expect(await theEmailOpeningShould(prisma, announced, new Date('2026-10-13T06:15:00.054Z'))).toBe('wait');
+    expect(await theEmailOpeningShould(prisma, announced, new Date('2026-10-13T06:46:00Z'))).toBe('send');
+  });
   it('the WhatsApp opening was tried and did not go (no approved template): the email goes', async () => {
     const { prisma, ci } = theRecord({ sends: [{ kind: 'checkin-open', sentAt: null }] });
     expect(await theEmailOpeningShould(prisma, ci, new Date('2026-10-13T05:00:00.054Z'))).toBe('send');
   });
-  it('somebody who cannot be reached on WhatsApp gets the email at once: no number, WhatsApp off, STOP, or a check-in kept in the app', async () => {
-    for (const o of [{ phone: null }, { whatsappOn: false }, { stopped: true }, { keptInTheApp: true }]) {
+  /* Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per person and the 20-person cap are gone. */
+  it('somebody who cannot be reached on WhatsApp gets the email at once: no number, STOP, or a check-in kept in the app', async () => {
+    for (const o of [{ phone: null }, { stopped: true }, { keptInTheApp: true }]) {
       const { prisma, ci } = theRecord({ ...o, ...(o.phone === null ? { phone: null } : {}) });
       if (o.phone === null) ci.participant.user = { phoneNumber: null } as any;
       expect(await theEmailOpeningShould(prisma, ci, new Date('2026-10-13T05:00:00.054Z'))).toBe('send');
     }
+  });
+});
+
+describe('an organisation that never turned WhatsApp on', () => {
+  /* Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per person and the 20-person cap are gone. */
+  it('is reached on WhatsApp like everyone: the email waits for the WhatsApp opening first', async () => {
+    const { prisma, ci } = theRecord({ whatsappOn: false });
+    expect(await theEmailOpeningShould(prisma, ci, new Date('2026-10-13T05:00:00.054Z'))).toBe('wait');
   });
 });
 

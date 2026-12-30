@@ -38,8 +38,10 @@ describe('the sales board, as the kit has it (answer 5)', () => {
     /* Changed 18 October (Hafsah's quality pass, B-10): first names on the lead's sales board, and the lead's approval said to her as hers. */
     expect(blocker.says).toBe('Joseph is waiting on you for your approval for the KES 4,500 price for Juja Hardware.');
     /* Changed 18 October (Hafsah's quality pass, B-10 and B-17): first names on the lead's sales board, in the kit's words. */
-    expect(blocker.proof.says).toBe('Nothing on record proves it. It rests on what Joseph said.');
-    expect(blocker.wouldClearItSays).toBe('Nobody has said what would clear it yet.');
+    /* Changed in fix plan 16 (V3, D-12-R16-05): a wait makes no proof claim; its row has no link to the item it is about. */
+    expect(blocker.proof).toBeUndefined();
+    /* Changed in fix plan 10 (M2, D-03-R9-03): what would clear a wait is said only where somebody said it; the card already says what it waits for. */
+    expect(blocker.wouldClearItSays).toBeNull();
   });
   it('with Release 1\'s sales board off, and on any other kind of board, no "Not backed:" either', async () => {
     /* Changed 3 November (Hafsah, F2: silence is never a finding): "Not backed: no attempt to unblock mentioned" is gone everywhere, switch on or off. */

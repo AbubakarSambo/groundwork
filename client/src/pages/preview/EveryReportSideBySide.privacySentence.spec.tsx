@@ -48,7 +48,8 @@ describe('the shared-picture email on the "every report surface" preview page', 
     ;(reportsApi.sessionReport as any).mockResolvedValue(null)
   })
 
-  it('names who can see what you say, and names the organisation\'s own Ask, instead of claiming nobody is quoted', async () => {
+  /* Changed 19 December 2026 (demo run, issue 14): the assistant is named for the organisation in a sentence, as the server's askName. */
+  it('names who can see what you say, and keeps your questions to Ask Kijani Farms private, instead of claiming nobody is quoted', async () => {
     renderPreview('g-1')
     await screen.findByText(/Read the shared picture/)
     expect(screen.getByText(/The people in this check-in, including your manager, can see what you say in it\./)).toBeInTheDocument()
@@ -57,10 +58,11 @@ describe('the shared-picture email on the "every report surface" preview page', 
     expect(screen.queryByText(/not shown to anybody/i)).not.toBeInTheDocument()
   })
 
-  it('falls back to "Ask Groundwork" when no organisation name is in hand', async () => {
+  /* With no organisation name in hand, the assistant is "your assistant" in a sentence. */
+  it('says the same promise when no organisation name is in hand', async () => {
     mockUser.current = {}
     renderPreview('g-1')
     await screen.findByText(/Read the shared picture/)
-    expect(screen.getByText(/Your questions to Ask Groundwork stay private\./)).toBeInTheDocument()
+    expect(screen.getByText(/Your questions to your assistant stay private\./)).toBeInTheDocument()
   })
 })

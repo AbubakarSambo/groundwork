@@ -1,4 +1,5 @@
 import { theDealsOnRecord } from '../board/a-sales-aim-is-counted-from-the-deals';
+import { theSentencesWithTheSpaceAfter } from '../../common/sentences';
 
 /**
  * A QUESTION HER OWN RULE ALREADY ANSWERS IS ANSWERED, NOT ASKED (Hafsah, 19 October, point 5: "Use the lead's confirmed definitions (for
@@ -23,7 +24,8 @@ const squash = (t: string) => String(t ?? '').toLowerCase().replace(/[‘’“�
 /** The sentences of a line, with any sentence her rule answers said as what it makes of the deal. */
 export function withWhatHerRuleSays(line: string, rule: TheLeadsRuleForASale | null | undefined): string {
   if (!rule || !line) return line;
-  const sentences = String(line).match(/[^.!?]+[.!?]+(?:\s+|$)|[^.!?]+$/g) ?? [line];
+  /* The shared splitter, so a figure such as 0.8 or 2.3 is never cut in two (round 8 review). */
+  const sentences = theSentencesWithTheSpaceAfter(String(line));
   let changed = false;
   const out = sentences.map((s) => {
     if (!ASKS_IF_IT_MEETS.test(s)) return s;

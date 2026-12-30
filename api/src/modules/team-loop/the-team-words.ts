@@ -37,17 +37,41 @@ export const NUDGE_FOR_SOMETHING_SENT = (first: string, thing: string) => `${fir
 export const NUDGE_FOR_AN_APPROVER = (approverFirst: string, owner: string, thing: string, since: string | null) => `${approverFirst}, ${owner} told me that “${thing}” is waiting for your approval${since ? `, since ${since}` : ''}. Could you tell me when you expect to decide, or send your answer to ${owner}? I will not ask ${owner} about it while it waits on you.`;
 
 /* ---- Standing instructions. ---- */
-export const THE_INSTRUCTION_BACK = (a: { first: string; who: string[]; askWhen: string; emailWhen: string | null; matter: string | null }) =>
+/* Her words are carried with the ask (Halden round 3, group 12): what she wrote reaches each person as she wrote it, so the say-back says so. */
+/**
+ * WHAT THE TEAM WILL READ FROM HER, SAID BACK WORD FOR WORD BEFORE HER YES (Halden round 3, group 12 review). The model writes it to them, as
+ * "you", with bank details removed (the-team-mind.ts, `forThem`); the ask carries exactly these words. Her own words were quoted raw before:
+ * Ibrahim read "Ebele wrote “Get everyone's updates and email me Friday.”", where "me" is Ebele, cut at 400 characters while she was told "as
+ * you wrote them". Nothing is said where there are no words for them.
+ */
+export const THEY_WILL_READ = (forThem: string | null | undefined, who: string = 'Each of them') => {
+  const words = String(forThem ?? '').replace(/\s+/g, ' ').trim();
+  return words ? ` ${who} will read this from you. “${words.replace(/^["“”']+|["“”']+$/g, '')}”` : '';
+};
+export const THE_INSTRUCTION_BACK = (a: { first: string; who: string[]; askWhen: string; emailWhen: string | null; matter: string | null; forThem?: string | null }) =>
   a.emailWhen
-    ? `${a.first}, I understand. I will ask ${nameList(a.who)} for their updates${a.matter ? ` on ${a.matter}` : ''} ${a.askWhen}, and email you what they send ${a.emailWhen}. Shall I go ahead?`
-    : `${a.first}, I understand. I will ask ${nameList(a.who)}${a.matter ? ` about ${a.matter}` : ''} now, and come back to you when I have what I need, or after three days with whatever I have and who has not answered. Shall I go ahead?`;
+    /* What they will read is said as it is, so the ask is not said twice around it ("ask Faith for their updates on a one-off update on ...", D-229). */
+    ? `${a.first}, I understand. I will ask ${nameList(a.who)}${a.forThem ? '' : ` for their updates${a.matter ? ` on ${a.matter}` : ''}`} ${a.askWhen}, and email you what ${a.who.length === 1 ? `${a.who[0]} sends` : 'they send'} ${a.emailWhen}.${THEY_WILL_READ(a.forThem, a.who.length === 1 ? a.who[0] : undefined)} Shall I go ahead?`
+    : `${a.first}, I understand. I will ask ${nameList(a.who)}${a.forThem || !a.matter ? '' : ` about ${a.matter}`} now, and come back to you when I have what I need, or after three days with whatever I have and who has not answered.${THEY_WILL_READ(a.forThem, a.who.length === 1 ? a.who[0] : undefined)} Shall I go ahead?`;
 export const THE_INSTRUCTION_IS_UNCLEAR = (first: string, matter: string | null, missing: ('owner' | 'date')[]) => {
   const about = matter ? `on “${matter.replace(/[.!?]+$/, '')}”` : 'on that';
   if (missing.includes('owner') && missing.includes('date')) return `${first}, I can follow up with the team ${about}. Who should take it, and by which day should it be done?`;
   if (missing.includes('owner')) return `${first}, I can follow up with the team ${about}. Who should take it?`;
   return `${first}, I can follow up with the team ${about}. By which day should it be done?`;
 };
-export const THE_INSTRUCTION_IS_ON = 'Done. I will do it as I said, and I will tell you if anything stops me.';
+/** Said on a yes to asking the team on a day she named: nothing has gone yet, so nothing is said to be done (D-214). */
+export const THE_INSTRUCTION_IS_ON = 'All right. Nobody has been asked yet. I will ask them on the day I said, and I will tell you if anything stops me.';
+/**
+ * Said on a yes to asking the team now, made only from what really went (D-214: Brian read "Done" and nothing went to Faith). Who was written to is who
+ * has an ask on the record that the send took; who could not be written to today is tried again the next day.
+ */
+export const THE_TEAM_ASKED_NOW = (a: { asked: string[]; notToday: string[] }) => {
+  const later = a.notToday.length ? `I cannot write to ${nameList(a.notToday)} today, so I will write to them tomorrow morning.` : '';
+  if (!a.asked.length) return `Nobody has been asked yet. ${later || 'I could not write to anybody just now, so I will try again tomorrow.'}`;
+  /* One person is named, never "they" (D-343M follow-up: "I will tell you when they have answered" about Faith alone). */
+  const whoAnswers = a.asked.length === 1 ? `${a.asked[0].split(/\s+/)[0]} has` : 'they have';
+  return [`I have written to ${nameList(a.asked)} now, and I will tell you when ${whoAnswers} answered.`, later].filter(Boolean).join(' ');
+};
 export const THE_INSTRUCTION_IS_OFF = 'All right. I have not asked anybody anything.';
 /**
  * NOBODY TO WRITE TO, SAID FROM WHO IS ON HER RECORD (release test 21 November, 81). It read "nobody in your team has told me they are happy to hear from me",
@@ -55,11 +79,14 @@ export const THE_INSTRUCTION_IS_OFF = 'All right. I have not asked anybody anyth
  */
 export const NO_ONE_TO_ASK = (first: string, a: { notIntroducedYet: number; namedButNotOnIt: string[] }) =>
   a.namedButNotOnIt.length
-    ? `${first}, I would do that, but ${nameList(a.namedButNotOnIt)} ${a.namedButNotOnIt.length === 1 ? 'is' : 'are'} not among the people in your team I can write to. Send me ${a.namedButNotOnIt.length === 1 ? 'their' : 'each one\'s'} phone number or email address, and I will introduce myself first.`
+    ? `${first}, I would do that, but I cannot tell who you mean by ${nameList(a.namedButNotOnIt.map((n) => `“${n}”`))} among the people I can write to for you. Tell me the name of the person you mean. If they are not on your list yet, send me their phone number or email address too, and I will introduce myself first.`
     : a.notIntroducedYet
       ? `${first}, I would do that, but I have not been able to introduce myself to anybody in your team yet, so there is nobody I can write to. I will tell you as soon as I can.`
       : `${first}, I would do that, but you have not given me anybody in your team to write to yet. Send me their names with a phone number or an email address, and I will introduce myself to them first.`;
-/** Her own name, never a fixed one (it read "Only Ebele" in every organisation). */
+/**
+ * Her own name, never a fixed one (it read "Only Ebele" in every organisation). Only for asking her team on her behalf: a message for a named person
+ * is never gated by it, whoever sends it (assistant/a-message-is-carried.ts; Halden round 3, group 12).
+ */
 export const ONLY_SHE_CAN_GIVE_ONE = (principalFirst: string) => `Only ${principalFirst} can give me an instruction like that.`;
 
 const aThing = (t: string) => `“${String(t ?? '').replace(/\s+/g, ' ').trim().replace(/[.!?]+$/, '').slice(0, 120)}”`;
@@ -68,11 +95,16 @@ const aThing = (t: string) => `“${String(t ?? '').replace(/\s+/g, ' ').trim().
  * THE ASK TO ONE PERSON, FROM THEIR OWN PART OF THE RECORD (Batch D, R5). It names what is still open with them, and what the record already holds from them,
  * so they are never asked for a document already on record (D13). With nothing open and nothing held it is the plain ask it always was.
  */
-export const THE_ASK_FOR_AN_UPDATE = (first: string, forName: string, matter: string | null, theirs?: { open: { text: string; dueSaid: string | null }[]; held: string[]; today?: boolean }) => {
+export const THE_ASK_FOR_AN_UPDATE = (first: string, forName: string, matter: string | null, theirs?: { open: { text: string; dueSaid: string | null }[]; held: string[]; today?: boolean; forThem?: string | null }) => {
   const open = theirs?.open ?? [];
   const held = theirs?.held ?? [];
-  const lead = `Hello ${first}, ${forName} asked me to collect the team's updates${matter ? ` on ${matter}` : ''}${theirs?.today ? ' today' : ''}.`;
-  if (!open.length && !held.length) return `${lead} Please send me where things stand on your work, and any document that shows it. You can write it here, forward it, or send a voice note.`;
+  /* What she asks of them, in the words the model wrote to them and she read before her yes (THEY_WILL_READ), never her own words quoted raw. */
+  const words = String(theirs?.forThem ?? '').replace(/\s+/g, ' ').trim().replace(/^["“”']+|["“”']+$/g, '');
+  /* Her ask, written to them, is the message itself: never "collect the team's updates on a one-off update on ..." around it (D-229). */
+  const lead = words
+    ? `Hello ${first}, ${forName} asked me to give you this message${theirs?.today ? ' today' : ''}. “${words}”`
+    : `Hello ${first}, ${forName} asked me to collect the team's updates${matter ? ` on ${matter}` : ''}${theirs?.today ? ' today' : ''}.`;
+  if (!open.length && !held.length) return `${lead} ${words ? 'You can answer here, forward a document, or send a voice note.' : 'Please send me where things stand on your work, and any document that shows it. You can write it here, forward it, or send a voice note.'}`;
   const openSaid = open.length
     ? ` The record shows ${aThing(open[0].text)}${open[0].dueSaid ? `, which you said for ${open[0].dueSaid},` : ''} is still open with you${open.length > 1 ? `, and ${open.length - 1} more ${open.length === 2 ? 'matter' : 'matters'} too` : ''}. Please tell me where ${open.length > 1 ? 'each one' : 'it'} stands.`
     : ' Please send me where things stand on your work.';
@@ -88,24 +120,25 @@ export const THE_ASK_FOR_AN_UPDATE = (first: string, forName: string, matter: st
  * howTheyCanBeWrittenToToday), and anybody who cannot is named, with when they will be. It was one sentence per person (9,024 characters for 64 people), which
  * no phone could take in one message.
  */
-export const THE_TEAM_WRITTEN_TO = (a: { first: string; matter: string | null; today: boolean; people: { name: string; how: 'WhatsApp' | 'email'; about: string | null; more: number; tomorrow?: boolean }[] }) => {
+export const THE_TEAM_WRITTEN_TO = (a: { first: string; matter: string | null; today: boolean; forThem?: string | null; people: { name: string; how: 'WhatsApp' | 'email'; about: string | null; more: number; tomorrow?: boolean }[] }) => {
   const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
   const when = a.today ? 'today' : 'now';
   const now = a.people.filter((p) => !p.tomorrow);
   const later = a.people.filter((p) => p.tomorrow).map((p) => p.name);
   const askFor = a.matter ? `about ${a.matter.replace(/[.!?]+$/, '')}` : 'where their work stands';
-  const laterSaid = later.length ? ` ${list(later)} ${later.length === 1 ? 'has' : 'have'} already had a message from me today, so I will write to them tomorrow morning.` : '';
+  const laterSaid = later.length ? ` ${list(later)} ${later.length === 1 ? 'has' : 'have'} already had a message from me today, so I will write to ${later.length === 1 ? later[0].split(/\s+/)[0] : 'them'} tomorrow morning.` : '';
   const closing = `I will tell you as soon as they have answered${a.today ? ', and this evening with whatever I have and who has not answered' : ', or after three days with whatever I have and who has not answered'}. Shall I go ahead?`;
   if (now.length === 1) {
     const p = now[0];
-    return `${a.first}, I will write to ${p.name} ${p.how === 'email' ? 'by email' : 'on WhatsApp'} ${when}, and ask them ${askFor}${p.about ? `, and about ${aThing(p.about)}, which is still open${p.more ? `, and ${p.more} more ${p.more === 1 ? 'matter' : 'matters'}` : ''}` : ''}.${laterSaid} Nobody is asked for a document I already have. I will tell you as soon as they have answered. Shall I go ahead?`;
+    const one = p.name.split(/\s+/)[0];
+    return `${a.first}, I will write to ${p.name} ${p.how === 'email' ? 'by email' : 'on WhatsApp'} ${when}, and ask ${one} ${a.matter ? askFor : `where ${one}’s work stands`}${p.about ? `, and about ${aThing(p.about)}, which is still open${p.more ? `, and ${p.more} more ${p.more === 1 ? 'matter' : 'matters'}` : ''}` : ''}.${laterSaid}${THEY_WILL_READ(a.forThem, one)} Nobody is asked for a document I already have. I will tell you as soon as ${one} has answered. Shall I go ahead?`;
   }
-  if (!now.length) return `${a.first}, everybody I would write to has already had a message from me today, so I will write to ${list(later)} tomorrow morning, and ask each of them ${askFor}. Nobody is asked for a document I already have. ${closing}`;
+  if (!now.length) return `${a.first}, everybody I would write to has already had a message from me today, so I will write to ${list(later)} tomorrow morning, and ask each of them ${askFor}.${THEY_WILL_READ(a.forThem)} Nobody is asked for a document I already have. ${closing}`;
   const byWhatsApp = now.filter((x) => x.how === 'WhatsApp').map((x) => x.name);
   const byEmail = now.filter((x) => x.how === 'email').map((x) => x.name);
   const parts = [byWhatsApp.length ? `${list(byWhatsApp)} on WhatsApp` : '', byEmail.length ? `${list(byEmail)} by email` : ''].filter(Boolean);
   const open = now.some((p) => p.about) ? ' I will also ask each of them about anything still open with them.' : '';
-  return `${a.first}, I will write to ${now.length} people on your record ${when}, and ask each of them ${askFor}. I will write to ${parts.join(', and to ')}.${open}${laterSaid} Nobody is asked for a document I already have. ${closing}`;
+  return `${a.first}, I will write to ${now.length} people on your record ${when}, and ask each of them ${askFor}. I will write to ${parts.join(', and to ')}.${open}${laterSaid}${THEY_WILL_READ(a.forThem)} Nobody is asked for a document I already have. ${closing}`;
 };
 
 /* ---- Corrections. ---- */

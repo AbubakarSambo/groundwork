@@ -40,7 +40,7 @@ export async function theDirectory(prisma: any, organizationId: string, reader: 
       organizationId,
       role: { not: 'GUEST' },
       heldForASeat: false,
-      user: { deletedAt: null, isActive: true, awaitingOrgApproval: false },
+      user: { deletedAt: null, isActive: true },
     },
     select: {
       userId: true,

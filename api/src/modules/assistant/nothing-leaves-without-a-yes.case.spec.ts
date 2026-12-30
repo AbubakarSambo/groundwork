@@ -6,6 +6,7 @@
  * makes it the first capability whose failure mode is not a wrong answer but an
  * irreversible act, so the rules around it matter more than the feature.
  */
+import { theWordsOf } from '../email/a-mail-as-it-is-read-for-specs';
 import * as fs from 'fs';
 import * as path from 'path';
 import {
@@ -58,15 +59,15 @@ describe('the mail itself', () => {
   it('carries what was actually said, not a summary of it', () => {
     /* A summary means the mail and the conversation disagree, and only one of
        them is in front of them. */
-    expect(theMail(latest, me).text).toContain(latest.body);
+    expect(theWordsOf(theMail(latest))).toContain(latest.body);
   });
 
   it('and says what it is about, so an inbox is not full of one subject line', () => {
-    expect(theMail(latest, me).subject).toContain('what am I on');
+    expect(theMail(latest).subject).toContain('what am I on');
   });
 
   it('and says nobody else was sent it', () => {
-    expect(theMail(latest, me).text).toContain('Nobody else was sent it');
+    expect(theWordsOf(theMail(latest))).toContain('Only you were sent this.');
   });
 });
 
@@ -113,9 +114,14 @@ describe('it goes to them and nobody else', () => {
   });
 });
 
+/*
+ * CHANGED 1 December 2026 (Halden round 3, group 5). A rule on the words "email", "send" and "mail" placed five messages here that were not asking
+ * for this (x-w11-off-02, x-w11-off-03, w12-fed-03, x-w13-off-13, x-w13-off-17). The one reading of the message now names it, and no rule does.
+ * What it sends, and to whom, is unchanged and still checked above.
+ */
 describe('asking for it', () => {
-  it.each(['email me that', 'can you send me this', 'send it to me'])('routes "%s"', (m) => {
-    expect(route(m).lane).toBe('send_me_that');
+  it.each(['email me that', 'can you send me this', 'send it to me', 'Can you send the levy update to Musa?'])('is never placed here by a rule on the words: "%s"', (m) => {
+    expect(route(m).lane).not.toBe('send_me_that');
   });
 
   it('but a question about work is still a question about work', () => {

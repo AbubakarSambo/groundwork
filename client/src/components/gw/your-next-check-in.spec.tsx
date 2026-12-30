@@ -10,7 +10,7 @@ import { YourNextCheckIn } from './YourNextCheckIn'
 describe('when the next one opens, said where a person has just finished', () => {
   it('names the day, and that an email comes that day, with no session number', () => {
     const inTenDays = new Date(Date.now() + 10 * 86_400_000).toISOString()
-    status = { checkIns: [{ id: 'a', sessionNumber: 1, status: 'COMPLETED', completedAt: 'x' }, { id: 'b', sessionNumber: 2, status: 'NOT_STARTED', completedAt: null, availableFrom: inTenDays }] }
+    status = { checkIns: [{ id: 'a', sessionNumber: 1, status: 'COMPLETED', completedAt: 'x' }, { id: 'b', sessionNumber: 2, status: 'NOT_STARTED', completedAt: null, availableFrom: inTenDays, opensLater: true }] }
     render(<YourNextCheckIn groundId="g1" />)
     expect(screen.getByText(/Your next check-in opens on/)).toBeTruthy()
     expect(document.body.textContent).not.toMatch(/session/i)

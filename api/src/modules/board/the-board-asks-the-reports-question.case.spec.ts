@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { GroundMode, GroundScenario, PartyType } from '@prisma/client';
 import { BoardService } from './board.service';
 import { ReportsService } from '../reports/reports.service';
@@ -71,7 +72,7 @@ function openTheBoard(ground: any, userId: string, viewer: { role: string; organ
   const checkIns = checkInsFor(ground.participants);
   const prisma: any = new Proxy({
     ground: model({ findUnique: jest.fn(async () => structuredClone({ ...ground, checkIns })) }),
-    user: model({ findUnique: jest.fn(async () => viewer) }),
+    ...usersWhoBelongAtHome(model({ findUnique: jest.fn(async () => viewer) })),
     checkIn: model({ findMany: jest.fn(async () => structuredClone(checkIns)) }),
     recordEntry: model({ findMany: jest.fn(async () => ground.participants.filter((p: any) => !p.managingOnly).map((p: any) => ({
       participantId: p.id, type: 'PROGRESS', text: `${p.id} sold four units to Green Mart.`, recallBased: false, anchoredOrigin: null, dimensionThreadKey: null, checkIn: { sessionNumber: 2 },

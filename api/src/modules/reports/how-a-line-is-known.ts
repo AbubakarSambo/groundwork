@@ -1,4 +1,4 @@
-import { COUNTS_AS_A_SOURCE } from '../documents/what-kind-of-thing-a-document-is';
+import { mayBeProof } from '../documents/what-kind-of-thing-a-document-is';
 
 /**
  * HOW A LINE IS KNOWN: THE PROTOTYPE'S FOUR MARKS, DECIDED IN ONE PLACE (weeks 6 and 6b, decision 43).
@@ -39,7 +39,7 @@ export interface ALineToMark {
 
 export function howALineIsKnown(line: ALineToMark): HowALineIsKnown {
   const recalled = line.recallBased !== false;
-  const aSource = line.anchoredOrigin == null || COUNTS_AS_A_SOURCE.has(line.anchoredOrigin);
+  const aSource = mayBeProof(line.anchoredOrigin);
   if (!recalled && aSource && line.documentIsTheirOwn !== false) return 'proven';
   if (line.confirmedAt) return 'confirmed';
   if (aboutWhatHappenedWithAFigure(line.type, line.text)) return 'memory';
@@ -61,7 +61,8 @@ export function howALineIsKnown(line: ALineToMark): HowALineIsKnown {
  * - and it carries a figure: digits, with or without a currency in front, or a number written out.
  *   "A quarter" or "half" is not a figure, and neither is a date ("the 14th", "2026") or a time ("4pm").
  */
-const ABOUT_WHAT_IS_MEANT_TO_HAPPEN = new Set(['COMMITMENT', 'INTENT', 'SUCCESS_DEFINITION', 'TIMEFRAME', 'TOLERANCE', 'ASK']);
+/* An offer or a term a person sets out (TERM) is their word on their own terms, never a memory of an event (D-307A). */
+const ABOUT_WHAT_IS_MEANT_TO_HAPPEN = new Set(['COMMITMENT', 'INTENT', 'SUCCESS_DEFINITION', 'TIMEFRAME', 'TOLERANCE', 'ASK', 'TERM']);
 const WORDED_AS_A_PLAN = /\b(will|won't|going to|plan(?:s|ned)? to|intend|target|aim(?:s|ing)? (?:to|for)|goal|expect(?:s|ed)? to|hope to|want(?:s)? to|should|need(?:s)? to|must|might|may|could)\b/i;
 const WRITTEN_NUMBER = /\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|dozen)\b/i;
 /* Digits, alone or after a currency (N19, ₦19, $19, KSh19), and not part of an identifier like OPS-902. */
@@ -119,4 +120,23 @@ export function theMarkOf(row: ARecordRowToMark, whoAdded: Map<string, string | 
     confirmedAt: row.confirmedAt ?? null,
     ...(doc && whoAdded.has(doc) ? { documentIsTheirOwn: whoAdded.get(doc) === row.participantId } : {}),
   });
+}
+
+/**
+ * THE SUMMARY A CHECK-IN'S READ WROTE OF A LINE KEPT BEFORE THE RECORD HELD ONE (D-238, retest 8). Each item of the read has the person's
+ * words and Groundwork's short summary of them; a line is the item whose words hold it, or that it holds. Nothing is made up: a line no
+ * item holds has no summary.
+ */
+export async function theSummaryTheReadWrote(prisma: any, lines: { id: string; checkInId?: string | null; text: string }[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const ids = [...new Set(lines.map((l) => l.checkInId).filter((x): x is string => !!x))];
+  if (!ids.length) return out;
+  const { theAssessmentIn } = await import('../conversation/the-assessment');
+  const { theSummaryOfTheAreaThatHolds } = await import('../conversation/the-record-from-the-assessment');
+  const rows: any[] = (await Promise.resolve(prisma.checkIn?.findMany?.({ where: { id: { in: ids } }, select: { id: true, sessionReport: true } })).catch(() => [])) ?? [];
+  for (const l of lines) {
+    const summary = theSummaryOfTheAreaThatHolds((theAssessmentIn(rows.find((r) => r.id === l.checkInId)?.sessionReport) as any)?.areas ?? [], l.text);
+    if (summary) out.set(l.id, summary);
+  }
+  return out;
 }

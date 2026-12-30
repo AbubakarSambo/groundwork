@@ -1,3 +1,5 @@
+import { sessionAndWhoCheckedIn } from '@/lib/session-and-who-checked-in'
+import { SharingNow, useHowTheSharingIsGoing } from '@/components/gw/HowTheSharingIsGoing'
 import { useTheDirectMorning } from '@/lib/the-direct-morning'
 import { createContext, useContext, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -8,7 +10,7 @@ import { useQuery } from '@tanstack/react-query'
 import { reportsApi, type SessionShapedReport } from '@/api/reports'
 import { WhatSuccessLooksLike } from './WhatSuccessLooksLike'
 import { HowMuchThereIsToGoOn } from './HowMuchThereIsToGoOn'
-import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
+import { whenItWas, theLastDay } from '@/lib/a-date-reads-the-same-everywhere'
 import { WhereToFocus } from './where-to-focus'
 import { atTheStart } from '@/lib/a-colleague'
 import { Panel, SubHeading, Note, Callout, EdgeList, EdgeRow, FoldedLine, SmallMenu, UpdatedLine } from '@/components/gw/ui'
@@ -268,11 +270,7 @@ function Row({ label, children, style }: {
  */
 export const SHARED_WITH_THE_TEAM = 'Shared with the team when this check-in closed.'
 
-export function sessionAndWhoCheckedIn(n: number, planned: number | null, answered: number, of: number): string {
-  const session = planned ? `Check-in ${n} of ${planned}.` : `Check-in ${n}.`
-  if (!of) return session
-  return `${session} ${answered} of ${of} ${of === 1 ? 'person' : 'people'} checked in.`
-}
+export { sessionAndWhoCheckedIn } from '@/lib/session-and-who-checked-in'
 
 /*
  * WHO HAS NOT CHECKED IN, NAMED ONCE (page audit, 24 November, row 6, approved by Hafsah). Under "7 of 13 people checked in." the
@@ -507,7 +505,8 @@ function movementSentence(value: string, sub: string): string {
     const n = Number(set[1])
     return `Nothing has moved yet. ${capitalize(smallWord(n))} target${n === 1 ? '' : 's'} ${n === 1 ? 'is' : 'are'} set, and no check-in has closed to measure ${n === 1 ? 'it' : 'them'} against.`
   }
-  return `Nothing has moved yet. ${withPeriod(capitalize(sub))}`
+  /* Anything else is read as the server says it (D-068): "Nothing has moved yet." stood before "8 figures were given this check-in". */
+  return withPeriod(capitalize(sub))
 }
 
 function blockersSentence(value: string, sub: string): string {
@@ -547,13 +546,13 @@ function blockersSentence(value: string, sub: string): string {
 }
 
 function howMuchWasSaidSentence(value: string): string {
-  const pct = value.match(/^(\d+)% documented$/)
-  if (pct) return `${pct[1]} of every 100 things people said have a document behind them.`
   if (value === 'All from memory') return 'Nothing said this check-in was anchored to a document. It is all from memory.'
-  return 'There is nothing on record yet, so there is nothing to check against a document.'
+  return 'There’s nothing here yet, so there’s nothing to check.'
 }
 
-export function tileSentence(r: { label: string; value: string; sub: string }): string {
+export function tileSentence(r: { label: string; value: string; sub: string; says?: string | null }): string {
+  /* A tile the server says whole is said as it is (fix plan 15, U2b: the board's Blockers tile is the top line's sentence). */
+  if (r.says && r.says.trim()) return r.says.trim()
   const value = (r.value ?? '').trim()
   const sub = (r.sub ?? '').trim()
   /* A read that is still to come is said as the one sentence the server sends, never as "nothing here". */
@@ -1045,7 +1044,7 @@ export function TheSessionsReport({ groundId, sessionNumber, totalInThisRound, l
         <div className="gwui-sr-head-title">
           {sessionAndWhoCheckedIn(d.sessionNumber ?? sessionNumber, d.plannedSessions ?? null, answered, ofPeople)}
         </div>
-        {final && (
+        {d.shared === true && (
           <div className="gwui-sr-head-shared">{SHARED_WITH_THE_TEAM}</div>
         )}
       </div>
@@ -1081,7 +1080,7 @@ export function TheSessionsReport({ groundId, sessionNumber, totalInThisRound, l
           {!final && lastChangedLine && lastChanged && (
             <div className="gwui-sr-row"><UpdatedLine short={whenTheBoardLastChangedInShort(lastChanged)} full={lastChangedLine} /></div>
           )}
-          {d.releaseThisSession && <ShareThisReport groundId={groundId} saying={d.releaseThisSession.saying ?? null} />}
+          {d.releaseThisSession && <ShareThisReport groundId={groundId} sessionNumber={d.releaseThisSession.sessionNumber} saying={d.releaseThisSession.saying ?? null} />}
           {directionJSX}
           {/* In short (s60): the finding, the four sentences at a glance, and where things stand (the mapping table: "Where things stand" goes to "In short"). */}
           <section className="gwui-sr-row gwui-light-report-part" aria-labelledby="gwui-sr-in-short">
@@ -1143,8 +1142,8 @@ export function TheSessionsReport({ groundId, sessionNumber, totalInThisRound, l
         )}
         {/* What state it is in, and nothing explaining the report (page audit, 24 November, row 6). */}
         {final && (amended
-          ? `Closed ${d.takenAt ? whenItWas(d.takenAt, 'day') : ''} and updated since, when somebody corrected their own check-in.`
-          : `Closed ${d.takenAt ? whenItWas(d.takenAt, 'day') : ''}.`)}
+          ? `Closed ${d.takenAt ? theLastDay(d.takenAt) : ''} and updated since, when somebody corrected their own check-in.`
+          : `Closed ${d.takenAt ? theLastDay(d.takenAt) : ''}.`)}
       </div>}
     </Panel>
   )
@@ -1158,10 +1157,10 @@ export function TheSessionsReport({ groundId, sessionNumber, totalInThisRound, l
  * sends each person who answered a link, named or with the names taken out, so anonymous sharing still
  * goes through the one wrapper that does it. The server refuses anybody but the lead.
  */
-export function ShareThisReport({ groundId, saying }: { groundId: string; saying: string | null }) {
+export function ShareThisReport({ groundId, sessionNumber, saying }: { groundId: string; sessionNumber: number; saying: string | null }) {
   const qc = useQueryClient()
   const send = useMutation({
-    mutationFn: (as: 'NAMED' | 'ANONYMOUS') => reportsApi.sendToEveryone(groundId, as),
+    mutationFn: (as: 'NAMED' | 'ANONYMOUS') => reportsApi.sendToEveryone(groundId, as, sessionNumber),
     onSuccess: (r) => {
       toast.success(r.sent === 0 && r.alreadyTold > 0
         ? 'Everybody who asked for it already has it.'
@@ -1172,9 +1171,12 @@ export function ShareThisReport({ groundId, saying }: { groundId: string; saying
     },
     onError: (e: any) => toast.error(e?.response?.data?.message ?? 'That did not share. Nothing has been sent, so try again.'),
   })
+  const sharing = useHowTheSharingIsGoing({ groundId, sessionNumber, pressed: send.isPending })
+  if (sharing.going) return <div className="gwui-sr-row gwui-light-report-share"><SharingNow {...sharing} /></div>
   return (
     <div className="gwui-sr-row gwui-light-report-share">
       {saying && <p className="gwui-sr-muted-prose">{saying}</p>}
+      <SharingNow {...sharing} />
       <SmallMenu label="Share" main align="left">
         <button type="button" className="gwui-menu-item" disabled={send.isPending} onClick={() => send.mutate('NAMED')}>Share with the team</button>
         <button type="button" className="gwui-menu-item" disabled={send.isPending} onClick={() => send.mutate('ANONYMOUS')}>Share without names</button>

@@ -48,7 +48,8 @@ export function whatToAskForNext(
   if (!said(draft.proposedMeasure)) {
     return {
       piece: 'measure',
-      asks: 'What is being measured? Not the goal - the thing that will have a number against it.',
+      /* A full sentence, not "Not the goal - the thing" (D-209). */
+      asks: 'What will you count to see how this is going? For example, the hours billed or the customers who paid.',
     };
   }
 

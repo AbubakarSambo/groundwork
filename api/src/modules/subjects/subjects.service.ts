@@ -76,7 +76,10 @@ export class SubjectsService {
   async push(organizationId: string, dto: SubjectPush) {
     const type = TYPES[(dto.type ?? '').toLowerCase()];
     if (!type) {
-      throw new BadRequestException(`Unknown subject type "${dto.type}". Expected ${Object.keys(TYPES).join(", ")}.`);
+      /* A missing type is named as missing, never quoted back as "undefined" (D-103). */
+      throw new BadRequestException(dto.type
+        ? `"${dto.type}" is not a subject type we have. Send type as one of ${Object.keys(TYPES).join(', ')}.`
+        : `type is required. Send it as one of ${Object.keys(TYPES).join(', ')}.`);
     }
     if (!dto.externalId?.trim() || !dto.sourceSystem?.trim()) {
       throw new BadRequestException('externalId and sourceSystem are required.');

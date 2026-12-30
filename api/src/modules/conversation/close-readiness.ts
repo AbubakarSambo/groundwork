@@ -46,6 +46,15 @@ export function askedToFinish(personTurns: string[]): boolean {
 }
 
 /**
+ * WHETHER THEY ARE DONE TALKING, and not only with the check-in they were in (the Busara run, B3.4). Subira wrote "That is all for today." and was
+ * asked the next check-in's question in the same message. "Finish" and "please finish my check-in" are about this one, so the week goes on.
+ */
+export function theyAreDoneTalking(message: string | null | undefined): boolean {
+  const said = message ?? '';
+  return askedToFinish([said]) && !isTheWordFinish(said) && !/\b(?:finish|end|stop|close|wrap)\b[^.!?]*\b(?:session|check-?in)\b/i.test(said);
+}
+
+/**
  * A BARE "FINISH" TYPED IN THE APP BEFORE THERE IS ENOUGH TO FINISH WITH (user journeys, F-10). On WhatsApp the word is a command, and too early it
  * is answered with one plain sentence. In the app it was read as an answer, and the person was asked a question about "finished". It is the same
  * command in the app now, with the same sentence, and it is not kept as an answer.

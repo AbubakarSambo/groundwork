@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { GroundsService } from './grounds.service';
 import { PartyType } from '@prisma/client';
 
@@ -49,7 +50,7 @@ function pageFor(userId: string, role: string, whoSeesTargets = 'THEIR_OWN') {
     personObjective: { findMany: jest.fn(async () => JSON.parse(JSON.stringify(GOALS))) },
     wordedLine: { findUnique: async () => ({ text: 'the pipeline' }), findFirst: async () => ({ text: 'the pipeline' }) },
     ground: { findFirst: async () => ground, findUnique: async () => ground },
-    user: { findUnique: jest.fn(async () => ({ role, organizationId: 'org1' })) },
+    ...usersWhoBelongAtHome({ findUnique: jest.fn(async () => ({ role, organizationId: 'org1' })) }),
     groundParticipant: { findFirst: async () => null, findMany: async () => [] },
     organization: { findUnique: async () => ({ subscriptionPlan: 'FREE', subscriptionStatus: 'ACTIVE', freeExtensionUsed: false }) },
     leadContextNote: { findMany: async () => [] },

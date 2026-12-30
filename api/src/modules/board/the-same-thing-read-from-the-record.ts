@@ -1,6 +1,5 @@
-import { whatTheyTried } from '../conversation/a-blocker-is-not-a-blocker-until-you-have-tried';
+import { thePromisesNow } from './where-each-thing-stands-now';
 import { plainWordsByPerson, atTheStart } from '../reports/party-labels';
-import { dedupeDependencies } from './reads';
 import { oneBlockerPerThingWaitedOn } from './a-blocker-with-nothing-in-it-is-the-same-blocker';
 import { wasAQuietClose } from '../grounds/an-answer-includes-a-refusal';
 import { whatHasStayedTheSame, theCheckInItWasFirstSaidIn, type ToLookAt } from './the-same-thing-for-three-check-ins';
@@ -44,10 +43,9 @@ export async function theSameThingFromTheRows(prisma: any, r: TheRowsItReads): P
     }))
     .filter((p) => p.finished.length >= 3);
   if (!people.length) return [];
-  const promises = ((await prisma.groundCommitment?.findMany?.({
-    where: { groundId, status: 'UNKNOWN', participantId: { in: people.map((p) => p.participantId) } },
+  const promises = await thePromisesNow<any>(prisma, { groundId, status: 'UNKNOWN', participantId: { in: people.map((p) => p.participantId) } }, {
     select: { participantId: true, text: true, status: true, statedInSession: true, saidAgainIn: true, explicit: true, source: true, saidWordForWord: true },
-  })?.catch(() => [])) ?? []) as any[];
+  });
   const sessionOf = new Map(checkIns.map((c) => [c.id, c.sessionNumber]));
   const norm = (t: string) => (t ?? '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ')
     .replace(/\b(the|a|an|my|our|his|her|their|this|that|some|more|any|for|to)\b/g, ' ').replace(/\s+/g, ' ').trim();
@@ -66,7 +64,9 @@ export async function theSameThingFromTheRows(prisma: any, r: TheRowsItReads): P
         status: d.status,
         firstSaidIn: firsts.length ? Math.min(...firsts) : null,
         lastSaidIn: lasts.length ? Math.max(...lasts) : null,
-        tried: whatTheyTried(d.triedSaid ?? '') as any,
+        triedSaid: d.triedSaid ?? null,
+        triedSaidAt: d.triedSaidAt ?? null,
+        createdAt: d.createdAt ?? null,
         onTheReader: !!myParticipantId && d.onParticipantId === myParticipantId,
       };
     });
@@ -127,7 +127,7 @@ export async function theSameThingForTheLead(prisma: any, groundId: string, lead
     participants,
     checkIns,
     rawDependencies,
-    dependencies: oneBlockerPerThingWaitedOn(dedupeDependencies(rawDependencies as any)),
+    dependencies: oneBlockerPerThingWaitedOn((rawDependencies as any)),
     myParticipantId: me?.id ?? null,
     nameOf,
     aColleague,

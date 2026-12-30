@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { leavingApi, type LeavingBoard, type LeavingList, type LeavingStepKey } from '@/api/suites'
 import { useAuthStore } from '@/stores/auth'
 import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
-import { Page, PageTitle, Section, Panel, Button, Tag, Note, Empty, RowList, Row, FieldLabel, Select, TextField, Skeleton } from '@/components/gw/ui'
+import { Page, PageTitle, Section, Panel, Button, Note, Empty, RowList, Row, FieldLabel, Select, TextField, Skeleton, OpenRow, OpenRows } from '@/components/gw/ui'
 import { SuiteOffMessage, theToneForARefusal } from '@/lib/suite-is-off'
 
 /**
@@ -124,34 +124,21 @@ function AList({ l, owners, onDone, onFailed }: {
   const past = l.lastDay < todayIs()
   return (
     <Section heading={`${l.name} ${past ? 'left' : 'leaves'} on ${longDay(l.lastDay)}`} note={`${l.done} of ${l.of} done`}>
-      <RowList label={`${l.name} ${past ? 'left' : 'leaves'} on ${longDay(l.lastDay)}`}>
+      <OpenRows label={`${l.name} ${past ? 'left' : 'leaves'} on ${longDay(l.lastDay)}`}>
         {l.steps.map(s => (
-          <Row key={s.step} columns="minmax(0, 1fr) auto auto">
-            <b>{stepSays(s.step, l)}</b>
-            <span>
-              <label className="gwui-sr-only" htmlFor={`leaving-${l.id}-${s.step}`}>Who does this</label>
-              <Select id={`leaving-${l.id}-${s.step}`} value={s.ownerId ?? ''} disabled={change.isPending}
-                onChange={e => change.mutate({ step: s.step, ownerUserId: e.target.value || null })}>
-                <option value="">Nobody yet</option>
-                {owners.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
-              </Select>
-            </span>
-            {/* FAULT 7C OF THE LIVE WALK (6 October): "Mark done: Hand over Sara's work" and
-                "Undo: Remove Sara's access..." read as two fragments stapled together with a colon,
-                not a sentence. Said as a phrase instead, naming the step in quotes. */}
-            {s.done ? (
-              <span className="gwui-edge-acts">
-                <Tag>Done</Tag>
-                <Button kind="quiet" size="small" onClick={() => change.mutate({ step: s.step, done: false })} disabled={change.isPending}
-                  aria-label={`Undo marking “${stepSays(s.step, l)}” as done`}>Undo</Button>
-              </span>
-            ) : (
-              <Button kind="secondary" size="small" onClick={() => change.mutate({ step: s.step, done: true })} disabled={change.isPending}
-                aria-label={`Mark “${stepSays(s.step, l)}” as done`}>Mark done</Button>
-            )}
-          </Row>
+          <OpenRow key={s.step} name={stepSays(s.step, l)} mark={s.done ? 'done' : 'todo'} sub={s.ownerName ?? 'Nobody has this yet'} late={!s.done && !s.ownerName}
+            side={s.done ? 'Done' : undefined}
+            act={!s.done && <Button kind="secondary" size="small" onClick={() => change.mutate({ step: s.step, done: true })} disabled={change.isPending} aria-label={`Mark “${stepSays(s.step, l)}” as done`}>Mark done</Button>}>
+            <label className="gwui-field-label" htmlFor={`leaving-${l.id}-${s.step}`}>Who does this</label>
+            <Select id={`leaving-${l.id}-${s.step}`} value={s.ownerId ?? ''} disabled={change.isPending}
+              onChange={e => change.mutate({ step: s.step, ownerUserId: e.target.value || null })}>
+              <option value="">Nobody yet</option>
+              {owners.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+            </Select>
+            {s.done && <Button kind="quiet" size="small" onClick={() => change.mutate({ step: s.step, done: false })} disabled={change.isPending} aria-label={`Undo marking “${stepSays(s.step, l)}” as done`}>Undo</Button>}
+          </OpenRow>
         ))}
-      </RowList>
+      </OpenRows>
       {l.handover && <p className="gwui-panel-text-muted">{`${l.handover.to} has the handover of ${l.firstName}’s role, since ${longDay(l.handover.on)}.`}</p>}
     </Section>
   )

@@ -1,4 +1,5 @@
 import { LeaveBoardService } from './the-leave-board.service';
+import { whatWasDone } from '../assistant/what-was-done';
 import { SuitesService } from './suites.service';
 import { sayBackLeave, sendLeave } from './leave-said-in-chat';
 import { LEAVE_RULES_ROW } from './the-leave-rules';
@@ -103,7 +104,7 @@ export function aLeaveOrganisation(opts: { rules?: unknown; workflows?: unknown;
   /** The say-back, then the yes: the request as kept, and what the person is told. */
   const send = async (userId: string, startsOn: string, endsOn: string) => {
     await ask(userId, startsOn, endsOn);
-    const told = await sendLeave(leave, prisma, as(userId), { startsOn, endsOn });
+    const told = whatWasDone(await sendLeave(leave, prisma, as(userId), { startsOn, endsOn }));
     return { row: rows[rows.length - 1], told };
   };
   /** Where a waiting request stands on a reader's board, in their words, or null when it is not served to them. */

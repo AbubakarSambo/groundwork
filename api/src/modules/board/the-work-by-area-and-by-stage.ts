@@ -30,7 +30,7 @@ export type TheWorkByArea =
   | { state: 'filled'; heading: string; areas: { area: string; records: number; says: string; recordIds: string[] }[] }
   | { state: 'not-known'; why: string };
 
-export const NO_AREA_ON_RECORD = 'Nothing on record says which site, county, team or queue each piece of work belongs to, so the work cannot be shown by area yet.';
+export const NO_AREA_ON_RECORD = 'Nobody has said which site, county, team or queue each piece of work belongs to, so the work cannot be shown by area yet.';
 
 export function theWorkByArea(sections: AServedSection[] | null | undefined): TheWorkByArea {
   const rows: AServedRecord[] = (sections ?? []).flatMap((s: any) => (Array.isArray(s.rows) ? s.rows : []));
@@ -58,7 +58,7 @@ export function theWorkByArea(sections: AServedSection[] | null | undefined): Th
     areas: [...areas.entries()].map(([area, rs]) => {
       /* The area's own row is not work in it: "Kiambu County has 1 county on record" (request 132 d). */
       const inIt = rs.filter((r) => !(r.kind === 'county' && r.name.trim() === area));
-      if (!inIt.length) return { area, records: 0, says: `${area} is on record, and no piece of work in it is on record yet.`, recordIds: [] };
+      if (!inIt.length) return { area, records: 0, says: `There is no piece of work in ${area} yet.`, recordIds: [] };
       const kinds = [...new Set(inIt.map((r) => r.kind))];
       const counted = kinds.length === 1 ? plural(inIt.length, kinds[0]) : plural(inIt.length, 'record');
       /* The ids of the records in it, so a board that draws each area's own figures reads them from these rows and never groups them again. */
@@ -79,7 +79,7 @@ export interface ReportedAtEachStage {
 /** Said once where no stage has a deal in it (request 115 f). */
 export const NO_DEAL_REPORTED_YET = 'Nobody has reported a deal at any stage yet.';
 
-export const NO_STAGE_RULES = 'Nothing on record says what a deal must show at each stage. The board counts what people reported, and how much of it has a document behind it. It cannot count how many meet the rules.';
+export const NO_STAGE_RULES = 'Nobody has said what a deal must show at each stage. The board counts what people reported, and how much of it has a document behind it. It cannot count how many meet the rules.';
 
 /** Said under "Reported vs criteria met" when the stage rules are on record (Release 1's sales board; a-deals-four-criteria). */
 export const THE_STAGE_RULES_ARE_COUNTED = 'Each stage counts the deals people reported at it or later, and how many of them meet what that stage needs, from the record. Won is met with a signed order or a payment record.';

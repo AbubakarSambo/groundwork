@@ -1,6 +1,8 @@
+import { howATargetStands } from '@/lib/how-a-target-stands'
 import { WhereThisIsHeadingBody } from './WhereThisIsHeadingBody'
 import { Section, Panel, Tag, Note, Stack, Callout, SubHeading, ShowAll, FlexRow, Table, useTheDesignSystem } from '@/components/gw/ui'
 import type { BoardPresent } from '@/api/board'
+import { theLinesBesideATarget } from '@/components/gw/the-lines-beside-a-target'
 import { TheMetricsTable } from './pictured/TheMetricsBoard'
 import { HowItIsGoing, type Glance } from '@/components/gw/how-it-is-going'
 
@@ -88,7 +90,7 @@ export function PersonHistorySection({ rows, heading }: { rows: BoardPresent['pe
         {rows.map((p) => (
           <div key={p.participantId} className="gwui-panel-row">
             <Stack gap={2}>
-              <div className="gwui-fs-16 gwui-ink-dark" style={{ fontWeight: 700 }}>{p.who}</div>
+              <div className="gwui-fs-16 gwui-ink-dark" style={{ fontWeight: 600 }}>{p.who}</div>
               <Stack gap={4}>
                 <div className="gwui-fs-15 gwui-ink-text" style={{ lineHeight: '23px' }}>{p.says}</div>
                 {p.sessions.map((s) => <Note key={s.n} tone="muted">{s.says}</Note>)}
@@ -134,14 +136,13 @@ export function BlockersSection({ blockers }: { blockers: BoardPresent['blockers
         {blockers.map((r) => (
           <Panel key={r.id}>
             <div className="gwui-gap-10" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-              <div className="gwui-fs-16 gwui-ink-dark" style={{ fontWeight: 700 }}>{r.says}</div>
+              <div className="gwui-fs-16 gwui-ink-dark" style={{ fontWeight: 600 }}>{r.says}</div>
               <Tag tone={r.state === 'blocking' ? 'concern' : 'plain'}>{r.state === 'blocking' ? 'Blocking' : 'Waiting'}</Tag>
             </div>
             <Stack gap={4}>
               <Note>{r.raised.says}</Note>
-              <Note>{r.proof.says}</Note>
               <Note>{r.timeGiven}</Note>
-              <Note>{r.wouldClearItSays}</Note>
+              {r.wouldClearItSays && <Note>{r.wouldClearItSays}</Note>}
               {r.holdingUp && <Note>{r.holdingUp}</Note>}
             </Stack>
           </Panel>
@@ -241,7 +242,7 @@ export function ObligationsSection({ rows }: { rows: BoardPresent['obligations']
         {rows.map((r, i) => (
           <div key={r.participantId ?? `outside-${i}`} className="gwui-panel-row">
             <Stack gap={2}>
-              <div className="gwui-fs-16 gwui-ink-dark" style={{ fontWeight: 700 }}>{r.who}</div>
+              <div className="gwui-fs-16 gwui-ink-dark" style={{ fontWeight: 600 }}>{r.who}</div>
               {r.promised.map((s, j) => <div key={`p${j}`} className="gwui-fs-15 gwui-ink-text" style={{ lineHeight: '23px' }}>{s}</div>)}
               {r.othersWaitFor.map((s, j) => <Note key={`w${j}`} tone="muted">{s}</Note>)}
             </Stack>
@@ -395,21 +396,25 @@ export function HeadlineSection({ headline, objectives, glance, waitingToBeLetIn
       {(headline.bars.length > 0 || showObjectivesAsTargets) && (
         <Panel>
           <Stack gap={10}>
-            <div className="gwui-fs-15 gwui-ink-dark" style={{ fontWeight: 700 }}>Where each target stands</div>
+            <div className="gwui-fs-15 gwui-ink-dark" style={{ fontWeight: 600 }}>Where each target stands</div>
             <Stack gap={10}>
               {headline.bars.length > 0 ? headline.bars.map((bar) => (
-                <div key={bar.objectiveId} className="gwui-gap-12" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap' }}>
+                <Stack key={bar.objectiveId} gap={2}>
+                <div className="gwui-gap-12" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap' }}>
                   <p className="gwui-panel-text-muted" style={{ flex: 1, minWidth: 140 }}>{names.get(bar.objectiveId) ?? ''}</p>
                   <div style={{ width: 140, height: 7, borderRadius: 6, background: 'var(--gw-bar-track)', overflow: 'hidden' }}>
                     <div style={{ height: '100%', width: `${bar.filled}%`, background: 'var(--gw-navy)', borderRadius: 6 }} />
                   </div>
-                  <p className="gwui-panel-text-muted" style={{ minWidth: 90, textAlign: 'right' }}>{bar.now} of {bar.target}</p>
+                  <p className="gwui-panel-text-muted" style={{ minWidth: 90, textAlign: 'right' }}>{theTargetsLine(objectives?.find((o) => o.id === bar.objectiveId), bar)}</p>
                   {bar.word && <Tag tone={standsTone(bar.word)}>{bar.word}</Tag>}
                 </div>
+                {theLinesBesideATarget(objectives?.find((o) => o.id === bar.objectiveId) ?? {}).map((line) => <Note key={line} tone="muted">{line}</Note>)}
+                </Stack>
               )) : (objectives ?? []).map((o) => (
                 <Stack key={o.id} gap={2}>
                   <Note tone="muted">{o.name}</Note>
                   <Note tone="muted">{o.journey?.say ?? ''}</Note>
+                  {theLinesBesideATarget(o).map((line) => <Note key={line} tone="muted">{line}</Note>)}
                 </Stack>
               ))}
               {everyTarget && headline.bars.length > 0 && (() => {
@@ -423,8 +428,9 @@ export function HeadlineSection({ headline, objectives, glance, waitingToBeLetIn
                         <Stack gap={2}>
                           <p className="gwui-panel-text-muted">{o.name}</p>
                           {(o as any).stands?.says && <Note tone="muted">{(o as any).stands.says}</Note>}
+                          {theLinesBesideATarget(o).map((line) => <Note key={line} tone="muted">{line}</Note>)}
                         </Stack>
-                        <p className="gwui-panel-text-muted gwui-target-figure">{(o as any).journey?.now ?? (o as any).count ?? 0} of {o.target}</p>
+                        <p className="gwui-panel-text-muted gwui-target-figure">{theTargetsLine(o, { now: (o as any).journey?.now ?? (o as any).count ?? 0, target: o.target as number })}</p>
                         {(o as any).stands?.word && <Tag tone={standsTone((o as any).stands.word)}>{(o as any).stands.word}</Tag>}
                       </FlexRow>
                     )}
@@ -478,7 +484,7 @@ export function ByAreaSection({ data, kindOfWork }: { data: BoardPresent['byArea
         {(data.areas ?? []).map((a) => (
           <div key={a.area} className="gwui-panel-row">
             <Stack gap={2}>
-              <p className="gwui-panel-text" style={{ fontWeight: 700 }}>{a.area}</p>
+              <p className="gwui-panel-text" style={{ fontWeight: 600 }}>{a.area}</p>
               <Note tone="muted">{a.says}</Note>
             </Stack>
           </div>
@@ -611,7 +617,7 @@ export function TheCountiesSection({ data, rows = [] }: { data: BoardPresent['th
           { key: 'reached', header: 'Reached', width: '20%' },
           { key: 'activity', header: 'Activity', width: '20%' },
           { key: 'way', header: 'In the way', width: '22%' },
-          { key: 'says', header: 'Projects on record' },
+          { key: 'says', header: 'Projects' },
         ]}
         rows={counties.map((c) => ({
           name: c.name,
@@ -716,8 +722,8 @@ export function WhatYouNeedToDecideSection({ data }: { data: BoardPresent['whatY
         {(data.items ?? []).map((item, i) => (
           <div key={i} className="gwui-panel-row">
             <Stack gap={4}>
-              <p className="gwui-panel-text" style={{ fontWeight: 700 }}>{item.question}</p>
-              <Note tone="muted">{item.why}</Note>
+              <p className="gwui-panel-text" style={{ fontWeight: 600 }}>{item.question}</p>
+              {item.why ? <Note tone="muted">{item.why}</Note> : null}
               <Note tone="muted">{item.owner}</Note>
             </Stack>
           </div>
@@ -850,13 +856,13 @@ export function WhereTheyDisagreeSection({ data }: { data: BoardPresent['whereTh
           {items.map((d: any, i: number) => (
             <div key={i} className="gwui-panel-row">
               <Stack gap={4}>
-                <p className="gwui-panel-text" style={{ fontWeight: 700 }}>{d.topic ?? d.tag ?? 'Where they disagree'}</p>
+                <p className="gwui-panel-text" style={{ fontWeight: 600 }}>{d.topic ?? d.tag ?? 'Where they disagree'}</p>
                 {d.text && <p className="gwui-panel-text">{d.text}</p>}
                 {Array.isArray(d.positions) && d.positions.some((p: any) => p.view) && (
                   <Stack gap={4}>
                     {d.positions.filter((p: any) => p.view).map((p: any, j: number) => (
                       <Stack gap={2} key={j}>
-                        <p className="gwui-panel-text" style={{ fontWeight: 700 }}>{p.who ?? 'A colleague'}</p>
+                        <p className="gwui-panel-text" style={{ fontWeight: 600 }}>{p.who ?? 'A colleague'}</p>
                         <Note tone="muted">{p.view}</Note>
                       </Stack>
                     ))}
@@ -942,4 +948,10 @@ export function WhereThisIsHeadingSection({ data, onRecordTheDecision }: {
   if (!data) return null
   /* One drawing for every board (WhereThisIsHeadingBody.tsx, journey 3). "Record the decision" only where the server offers it. */
   return <WhereThisIsHeadingBody d={data} onRecordTheDecision={data.recordTheDecision ? onRecordTheDecision : undefined} />
+}
+
+/* Each target's line by the one rule every view reads (howATargetStands, D-322W retest 9): "0 of 1200" read beside the short board's
+   "Nothing has been reported yet." for the same target. The bar's own count is the number, the objective says whether anybody reported. */
+function theTargetsLine(o: any, bar: { now: number; target: number }): string {
+  return o ? howATargetStands({ ...o, count: bar.now, target: o.target ?? bar.target }) : `${bar.now} of ${bar.target}.`
 }

@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { BoardService } from './board.service';
 import { ReportsService } from '../reports/reports.service';
 import { GroundMode, GroundScenario, PartyType } from '@prisma/client';
@@ -90,16 +91,19 @@ function boardFor(requestingUserId: string, viewerRole = 'MEMBER', opts: { mayWo
   });
   const prisma: any = new Proxy({
     ground: model('ground', { findUnique: jest.fn(async () => JSON.parse(JSON.stringify(theGround), (k, v) => (/(At|completedAt)$/.test(k) && typeof v === 'string' ? new Date(v) : v))) }),
-    user: model('user', {
+    ...usersWhoBelongAtHome(model('user', {
       findUnique: jest.fn(async () => ({ role: viewerRole, organizationId: 'org-1' })),
       findMany: jest.fn(async () => [{ id: 'u-juma', firstName: 'Juma', lastName: 'Mwangi' }]),
-    }),
+    })),
     membershipRequest: model('membershipRequest', {
       findMany: jest.fn(async () => [{ userId: 'u-faraji', status: 'DECLINED', decidedByUserId: 'u-juma', decidedAt: new Date('2026-09-29T10:00:00Z') }]),
     }),
     checkIn: model('checkIn', { findMany: jest.fn(async () => JSON.parse(JSON.stringify(CHECK_INS))) }),
     groundDependency: model('groundDependency', {
-      findMany: jest.fn(async () => [{ status: 'BLOCKING', fromParticipantId: 'p-aisha', onParticipantId: null, what: "the fuel allowance for October", onLabel: null }]),
+      /* Changed 23 December 2026 (one-source plan, step 1): the waits are one table, read by the check-in's account for every section. This
+         read used to give a second, different wait (the fuel allowance) beside the ground's own, to show the tile never took the other one;
+         there is no other one now, so it gives the ground's waits. */
+      findMany: jest.fn(async () => JSON.parse(JSON.stringify(theGround.dependencies ?? []), (k, v) => (/At$/.test(k) && typeof v === 'string' ? new Date(v) : v))),
     }),
     groundDocument: model('groundDocument', {
       findMany: jest.fn(async () => [{ createdAt: new Date('2026-09-21T09:00:00Z') }]),
@@ -139,8 +143,10 @@ describe('the lead reads the board in sentences', () => {
     const b = await boardFor('u-wairimu', 'MEMBER', {}, gNamed).board;
     expect(b.howItIsGoing.glance.inTheWay.oldest).toBe("the approval for Machakos's second tranche");
     const tile = b.quickRead.find((t: any) => t.label === 'Blockers');
-    expect(tile.sub).toContain("Work is held up by the approval for Machakos's second tranche.");
-    expect(tile.sub).not.toContain('fuel allowance');
+    /* Changed 23 December 2026 (one-source plan, step 1): the tile reads the same waits as the top line, so it is the top line's sentence
+       (theBlockersTileIsTheTopLine), where it used to say its own from a second read of the waits. */
+    expect(tile.says).toMatch(/^One thing is in the way\. Aisha Otieno has been waiting for the approval for Machakos's second tranche since \d+ \w+\.$/);
+    expect(tile.says).toBe(b.howItIsGoing.glance.inTheWay.says);
   });
 });
 

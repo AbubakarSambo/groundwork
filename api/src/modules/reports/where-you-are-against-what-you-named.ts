@@ -1,3 +1,4 @@
+import { theSentencesOf } from '../../common/sentences';
 import { RecordEntryType } from '@prisma/client';
 import { THE_READ_IS_STILL_TO_COME } from '../conversation/the-read-is-owed';
 import { aDefinitionOfSuccessHolds } from '../grounds/a-dump-is-many-things';
@@ -168,7 +169,7 @@ export function speaksTo(condition: string, line: string): boolean {
 /** The first sentence of a brief that carries a number: "Jamie is to get 10 clients on the platform." */
 export function sentenceWithANumber(brief: string | null | undefined): string | null {
   if (!brief?.trim()) return null;
-  const sentences = brief.replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/);
+  const sentences = theSentencesOf(brief);
   const hit = sentences.find((x) => /\b\d+\b/.test(x) && x.trim().length >= 12 && x.trim().length <= 240);
   return hit ? hit.trim() : null;
 }
@@ -210,10 +211,10 @@ export interface WhereAgainstSuccessInputs {
  */
 function theLeadSaidItButNeverSetIt(input: { readerIsTheLead?: boolean; leadName?: string | null }): string {
   if (input.readerIsTheLead) {
-    return 'You said what success looks like in your own check-in, and it is in the list below. You have not set it as the standard yet, so nothing is measured against it. You can set it on People and setup.';
+    return 'You said what success looks like in your own check-in, and it is in the list below. You have not set it as the standard yet, so nothing is measured against it. You can set it on the People page.';
   }
   const name = input.leadName?.trim() || 'The person running this';
-  return `${name} said what success looks like in their own check-in, and it is in the list below. ${name} has not set it as the standard yet, so nothing is measured against it. They can set it on People and setup.`;
+  return `${name} said what success looks like in their own check-in, and it is in the list below. ${name} has not set it as the standard yet, so nothing is measured against it. They can set it on the People page.`;
 }
 
 /**
@@ -278,7 +279,12 @@ export function whereYouAreAgainstWhatYouNamed(
      */
     const key = `${e.who ?? ''}::${text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()}`;
     if (alreadySaid.has(key)) continue;
+    /* The same standard said at two lengths is one line, the fuller one (D-321A: Kevin's line twice, once with "Just her, once, by Friday."). */
+    const holder = [...alreadySaid].find((k) => k.includes(key.split('::')[1]) && k.startsWith(`${e.who ?? ''}::`));
+    if (holder) continue;
+    const held = definitions.findIndex((d) => key.includes(`${d.who ?? ''}::`) && key.includes(d.text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()) && (d.who ?? '') === (e.who ?? ''));
     alreadySaid.add(key);
+    if (held >= 0) { definitions[held] = { who: e.who, text }; continue; }
     definitions.push({ who: e.who, text });
   }
 

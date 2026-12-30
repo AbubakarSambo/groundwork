@@ -132,6 +132,17 @@ export interface MoreTimeStanding {
   checkInsCount: number
 }
 
+/** One question for a person, as the lead's card shows it (api grounds/a-question-asked-word-for-word.ts). */
+export interface AQuestionForAPerson {
+  id: string
+  participantId: string | null
+  who: string
+  exactQuestion: string
+  says: string
+  status: 'waiting' | 'confirmed'
+  note: string | null
+}
+
 export const groundsApi = {
   /** "Check in yourself" (decision 133): opens, or reuses, the lead's own check-in, any time it is running. */
   checkInYourself: (id: string) =>
@@ -213,11 +224,11 @@ export const groundsApi = {
 
   /**
    * THE KIND OF WORK THIS CHECK-IN IS ABOUT (request 76), and its own stage names. Only the lead,
-   * or an admin of the organisation, can change it. `kind: null` clears it back to none. A name
+   * or an admin of the organisation, can change it to another kind, never take it off (Hafsah, 17 December 2026). A name
    * that is not one of the eleven kinds is refused with a plain sentence, shown as the server gives
    * it. A later read never overwrites the lead's own choice.
    */
-  setKindOfWork: (id: string, body: { kind?: string | null; stages?: string[] | null }) =>
+  setKindOfWork: (id: string, body: { kind?: string; stages?: string[] | null }) =>
     apiClient
       .patch<{ id: string; kindOfWork: string | null; kindOfWorkSetBy: string | null; workStages: string[] | null }>(`/grounds/${id}/kind-of-work`, body)
       .then(r => r.data),
@@ -226,6 +237,18 @@ export const groundsApi = {
    * RELEASE 2: THE LEAD CONFIRMS THE TYPE in "What it is" on People and setup, one of the types the check-in's scenario offers.
    * Only the lead; only where the organisation's Release 2 switch is on. A refusal is a full sentence, shown as the server gives it.
    */
+  /** The named lead's yes on the web, the same confirmLead the email and WhatsApp replies use (D-271W). Nobody is invited before it. */
+  confirmLead: (id: string) =>
+    apiClient.post<{ groundId: string; checkInId: string | null }>(`/grounds/${id}/confirm-lead`, {}).then(r => r.data),
+
+  /** The questions for people, each as Groundwork will ask it word for word, waiting or confirmed (decision 34; D-320W). The lead's only. */
+  questionsForPeople: (id: string) =>
+    apiClient.get<AQuestionForAPerson[]>(`/grounds/${id}/questions-for-people`).then(r => r.data),
+  keepAQuestion: (id: string, itemId: string) =>
+    apiClient.post<AQuestionForAPerson & { say: string }>(`/grounds/${id}/questions-for-people/${itemId}/confirm`, {}).then(r => r.data),
+  leaveAQuestionOut: (id: string, itemId: string) =>
+    apiClient.post<{ id: string; say: string }>(`/grounds/${id}/questions-for-people/${itemId}/decline`, {}).then(r => r.data),
+
   confirmTheType: (id: string, type: string) =>
     apiClient
       .patch<{ id: string; checkInType: string | null; checkInTypeConfirmedAt: string | null }>(`/grounds/${id}/check-in-type`, { type })
@@ -355,6 +378,12 @@ export const groundsApi = {
   resendParticipantInvite: (groundId: string, participantId: string) =>
     apiClient.post(`/grounds/${groundId}/participants/${participantId}/resend-invite`).then(r => r.data),
 
+  /** Who the "should I keep asking them?" email was about (whoever runs the check-in, or an admin). The page says a refusal itself. */
+  whoIsStillHere: (groundId: string, participantId: string) =>
+    apiClient.get<{ firstName: string; checkIn: string; off: boolean }>(`/grounds/${groundId}/participants/${participantId}/still-here`, { skipNotFoundToast: true, skipForbiddenToast: true } as any).then(r => r.data),
+  takeSomebodyOff: (groundId: string, participantId: string) =>
+    apiClient.post<{ participantId: string; name: string }>(`/grounds/${groundId}/participants/${participantId}/take-off`, undefined, { skipNotFoundToast: true, skipForbiddenToast: true } as any).then(r => r.data),
+
   /** "Send N invitations" on Today: the invitations the lead held ready while she checked in on her own first (Hafsah, 3 November 2026). */
   sendTheInvitationsReadyToSend: (groundId: string) =>
     apiClient.post<{ sent: number }>(`/grounds/${groundId}/invitations/send`).then(r => r.data),
@@ -474,7 +503,8 @@ export const groundsApi = {
       .get<{
         participantId: string
         partyType: string
-        checkIns: { id: string; sessionNumber: number; status: string; completedAt: string | null; availableFrom?: string | null }[]
+        /* `opensLater`: the server's, by its own clock (D-066). */
+        checkIns: { id: string; sessionNumber: number; status: string; completedAt: string | null; availableFrom?: string | null; opensLater?: boolean }[]
         latestStatus: string | null
         latestSessionNumber: number | null
         /** The organisation's zone, and when the next one opens by the schedule before its row exists. */
@@ -615,6 +645,7 @@ export const groundsApi = {
       .get<{
         id: string; label: string; scenario: string; createdAt: string
         timelineDays: number | null; cadence: string | null; cadenceStated?: boolean; timelineStated?: boolean; createdBy: string
+        cadenceDays?: number[]; cadenceAnchorDay?: number | null; startsAt?: string | null; workingDays?: number[]
       }[]>('/grounds/awaiting-approval', { skipForbiddenToast: true })
       .then(r => r.data),
 
@@ -704,7 +735,7 @@ export type PeopleAndSetup =
   | { on: false }
   | { on: true; view: 'member'; howItRuns: string; yourRole: string; status: string; yourSessionsDone: number; sessionsPlanned: number | null; runsIt: string | null; whoSeesWhat: string }
   | { on: true; view: 'reader'; howItRuns: string; runsIt: string | null }
-  | { on: true; view: 'lead' | 'admin'; howItRuns: string; problems: ASetupProblem[]; sessions: string; teamSessionsDone?: number; yourSessionsDone: number; sessionsPlanned: number | null; joinedWithTheLink: string; kindOfWork: string | null; kindsOffered: string[]; othersWithAccess: string; runsIt: string | null; organisationName: string; roleDescribed: Record<string, boolean>; checkInType?: TheTypeInWhatItIs; stillATest?: boolean }
+  | { on: true; view: 'lead' | 'admin'; howItRuns: string; problems: ASetupProblem[]; sessions: string; teamSessionsDone?: number; yourSessionsDone: number; sessionsPlanned: number | null; joinedWithTheLink: string; kindOfWork: string | null; kindsOffered: string[]; itsOwnBoard?: string | null; itsSituationsBoard?: string | null; othersWithAccess: string; runsIt: string | null; organisationName: string; roleOnRecord: Record<string, { jobTitle: string | null }>; checkInType?: TheTypeInWhatItIs; stillATest?: boolean }
 
 /** References and resources, as the server serves it to this reader (api grounds/references-and-resources.ts). */
 export type AReferenceKind = 'RULE' | 'STAGE_NEEDS' | 'COACHING' | 'RISK' | 'KEY_FACT' | 'PERSON_NOTE' | 'HELP_WITH'
@@ -765,7 +796,10 @@ export type MyWork =
       topLine: string
       numbers: { value: string; label: string }[]
       focus: { line: string; why: string } | null
-      focusEmpty: string
+      open: string
+      answered: string | null
+      /** What they last reported of their target, in their words, while it is not the count. */
+      reported?: string | null
       toDo: {
         othersNeed: { id: string; text: string; when: string }[]
         own: { id: string; text: string; when: string | null; done: boolean; late: boolean; whose: string | null }[]
@@ -774,8 +808,8 @@ export type MyWork =
       achieved: { items: { text: string; proof: string }[]; note: string; emptySays: string }
       performing: { note: string; behaviours: ABehaviourRead[]; libraryNote: string }
       coaching: { better: { text: string; from: string }[]; keep: string[]; betterEmpty: string; keepEmpty: string }
-      checkIns: { heading: string; due: number; done: number; onTime: number; specific: number; emptySays: string | null }
-      reports: { heading: string; items: { checkInId: string; when: string; line: string }[]; emptySays: string; private?: string }
+      checkIns: { heading: string; due: number; done: number; onTime: number; specific: number; specificOf?: number; emptySays: string | null }
+      reports: { heading: string; items: { checkInId: string; when: string; line: string }[]; emptySays: string; private?: boolean }
       items: { heading: string; note: string; itemWord: string; rows: { id: string; name: string; stage: string | null; next: string; nextBooked: boolean; proof: string; proven: boolean }[]; emptySays: string }
       /** Only where the organisation's direct morning and judgements of a person are on. */
       record?: ThePersonsRecordServed

@@ -63,7 +63,7 @@ describe('the old context chat on the Context and resources page', () => {
     ;(askApi.mine as any).mockResolvedValue(ask({ oldContextChatIsOpen: false, addsContext: true }))
     draw()
     await waitFor(() => expect(askApi.mine).toHaveBeenCalled())
-    await screen.findByText(/Something agreed on a call goes in by telling Ask Groundwork\./)
+    await screen.findByText(/Something agreed on a call goes in by telling your assistant\./)
     fireEvent.click(screen.getByText('Something agreed on a call'))
     expect(useAskStore.getState().open).toBe(true)
     expect(useAskStore.getState().pendingMessage).toContain('Something was agreed on a call today')

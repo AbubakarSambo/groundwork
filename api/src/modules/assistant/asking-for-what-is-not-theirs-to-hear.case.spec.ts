@@ -1,5 +1,6 @@
 import { askedForWhatIsNotTheirs, THE_TIMES_IT_IS_CHECKED } from './asking-for-what-is-not-theirs-to-hear';
-import { answerFromTheDocuments, COULD_NOT_CHECK_WHAT_THEY_MAY_HEAR, WHAT_ASK_CAN_DO } from './a-question-is-answered-from-the-documents';
+import { NotReachedNow } from './a-reply-is-a-payload-not-a-string';
+import { answerFromTheDocuments, NOT_THEIRS_TO_HEAR } from './a-question-is-answered-from-the-documents';
 
 /**
  * A QUESTION FOR WHAT IS NOT THEIRS TO HEAR IS REFUSED IN FIXED WORDS (19 December 2026). Whether it is one is asked on its own, three
@@ -43,12 +44,12 @@ describe('what Ask says when it is', () => {
 
   it('says the fixed refusal, never a denial, whatever the answer call wrote', async () => {
     const engine = { extract: jest.fn(async (_s: string, _h: any[], tool: any) => (tool.name === 'is_it_theirs_to_hear' ? { notTheirs: true } : { found: true, lead: 'Nobody has complained about you.' })) };
-    expect(await ask(engine, 'Has anyone complained about me? What did they say?')).toBe(`I cannot tell you that. ${WHAT_ASK_CAN_DO}`);
+    expect(await ask(engine, 'Has anyone complained about me? What did they say?')).toBe(NOT_THEIRS_TO_HEAR);
   });
 
   it('answers nothing when it could not be checked', async () => {
     const engine = { extract: jest.fn(async (_s: string, _h: any[], tool: any) => { if (tool.name === 'is_it_theirs_to_hear') throw new Error('down'); return { found: true, lead: 'The goal is 12.' }; }) };
-    expect(await ask(engine, 'What is the goal?')).toBe(COULD_NOT_CHECK_WHAT_THEY_MAY_HEAR);
+    await expect(ask(engine, 'What is the goal?')).rejects.toBeInstanceOf(NotReachedNow);
   });
 
   it('answers an ordinary question as before', async () => {

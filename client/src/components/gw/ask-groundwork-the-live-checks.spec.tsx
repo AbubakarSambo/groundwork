@@ -38,14 +38,14 @@ import { groundsApi } from '@/api/grounds'
  * composer's placeholder, which still only reads this text once the real data is in (its own
  * fallback, "Ask a question", differs).
  */
-const CAPTION = 'Ask about the company, your work or your check-ins.'
+const CAPTION = 'Helps you navigate your Desk.'
 const ADD_LINE = 'You can also add context or documents to your check-ins here.'
 
 const SALES: AskPageData = {
   canAsk: true,
   about: [{ id: 'g-sales', label: 'Sales team, Q3' }],
   turns: [],
-  askName: 'Ask Groundwork',
+  askName: 'Miriam’s assistant',
   caption: CAPTION,
   addLine: ADD_LINE,
   welcome: null,
@@ -173,8 +173,8 @@ describe('item 3: a sign of work while a reply is on its way', () => {
 /* UPDATED 24 October (Hafsah: fewer buttons; the prototype has no floating Feedback pill): the pill is never drawn, so it can
    never cover the Ask panel. "Send feedback" stays on the person's own menu. */
 describe('item 4: no floating Feedback button can cover the Ask panel', () => {
-  /* No organisation name here, to match SALES's own `askName` ('Ask Groundwork') - the sidebar's
-     button names Ask from this same organisation name (AppShell.tsx, `askNameFor`). */
+  /* The sidebar's button names the assistant from the signed-in person's first name (AppShell.tsx, `theAssistantsTitle`), as
+     GET /ask does ("[first name]'s assistant", Hafsah's standards of 2 November 2026), so the two agree. */
   const USER = { id: 'u-m', email: 'm@baridi.test', firstName: 'Miriam', lastName: 'Wanjiku', role: 'MEMBER', organizationId: 'o1', organizationName: '' }
 
   it('is not on screen while the panel is open, and comes back once it closes', async () => {
@@ -194,12 +194,12 @@ describe('item 4: no floating Feedback button can cover the Ask panel', () => {
     const rail = container.querySelector('.gw-sidebar-desktop') as HTMLElement
     expect(screen.queryByRole('button', { name: /^Feedback$/ })).toBeNull()
 
-    fireEvent.click(within(rail).getByRole('button', { name: 'Ask Groundwork' }))
-    await screen.findByRole('heading', { name: 'Ask Groundwork' })
+    fireEvent.click(within(rail).getByRole('button', { name: 'Miriam’s assistant' }))
+    await screen.findByRole('heading', { name: 'Miriam’s assistant' })
     expect(screen.queryByRole('button', { name: /^Feedback$/ })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
-    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Ask Groundwork' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Miriam’s assistant' })).toBeNull())
     expect(screen.queryByRole('button', { name: /^Feedback$/ })).toBeNull()
   })
 })
@@ -216,7 +216,7 @@ describe('item 5: "About" includes a check-in an admin may read, even when it is
       { id: 'g-three', label: 'Supplier review' },
     ],
     turns: [],
-    askName: 'Ask Groundwork',
+    askName: 'Miriam’s assistant',
     caption: CAPTION,
     addLine: ADD_LINE,
     welcome: null,
@@ -253,7 +253,7 @@ describe('item 6: the "About" picker stays inside the panel', () => {
         { id: 'g-sales', label: 'Sales team, Q3' },
       ],
       turns: [],
-      askName: 'Ask Groundwork',
+      askName: 'Miriam’s assistant',
       caption: CAPTION,
       addLine: ADD_LINE,
       welcome: null,

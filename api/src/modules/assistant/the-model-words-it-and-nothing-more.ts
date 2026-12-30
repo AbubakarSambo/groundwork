@@ -54,8 +54,15 @@ ${PLAIN_WORDS}
 
 ${SPOKEN_TO_THE_READER}`;
 
-/** What a wording may not put in the reader's mouth more often than its draft does (see safeToUse). "confirmed" added after night quality run 1: "You confirmed that everything you gave was from memory." */
-export const ATTRIBUTES_TO_THE_READER_SOURCE = String.raw`\byou(?:'ve| have)? (said|say|says|described|describe|mentioned|mention|told|tell|reported|report|admitted|admit|explained|explain|noted|note|stated|state|wrote|write|expect|expected|believe|believed|think|thought|feel|felt|hope|hoped|assume|assumed|acknowledge|acknowledged|agree|agreed|confirmed|confirm)\b`;
+/**
+ * What a wording may not put in the reader's mouth more often than its draft does (see safeToUse). "confirmed" added after night quality run 1: "You confirmed that everything you gave was from memory."
+ *
+ * AND ONLY WHERE IT PUTS SOMETHING IN THEIR MOUTH (round 9, R9-1). "what you say", "how much you say", "nothing you said here": the
+ * saying is the subject being talked about, its object comes before it, and no content follows that could be invented testimony. It was
+ * counted as testimony all the same, and the coaching note is about what a person says, so its two worded lines were refused 16 times
+ * out of 16 and everybody read the engine's draft. "You said that X", "you described how X", "and you expect X" still count.
+ */
+export const ATTRIBUTES_TO_THE_READER_SOURCE = String.raw`(?<!\b(?:what|whatever|how much|how little|nothing|anything|everything|something|all)\s+)\byou(?:'ve| have)? (said|say|says|described|describe|mentioned|mention|told|tell|reported|report|admitted|admit|explained|explain|noted|note|stated|state|wrote|write|expect|expected|believe|believed|think|thought|feel|felt|hope|hoped|assume|assumed|acknowledge|acknowledged|agree|agreed|confirmed|confirm)\b`;
 /** How many times a line puts something in the reader's mouth. */
 export const timesItSaysTheReaderSaidIt = (s: string) => (s.match(new RegExp(ATTRIBUTES_TO_THE_READER_SOURCE, 'gi')) ?? []).length;
 
@@ -79,23 +86,32 @@ export const timesItSaysTheReaderSaidIt = (s: string) => (s.match(new RegExp(ATT
  * A dropped fact is the harder one to catch by reading, because nothing looks wrong. There is no
  * cost to being strict here either: the fallback is the draft, which has the number in it.
  */
-export function safeToUse(draft: string, composed: string | null | undefined, mustKeep: string[] = []): boolean {
+/*
+ * WHAT THE MODEL WAS GIVEN IS WHAT IT IS HELD TO (round 9, R9-1). A line written from a draft and a CONTEXT is checked against both
+ * as one source for what it may contain - a number, a name, a quotation, a status - because both are engine text and the model was
+ * told to use the context. It is checked against the draft alone for what it must keep and for what it may put in the reader's mouth:
+ * the model is told to fold the context in, never to copy it, so a number in the context that the line does not repeat is not a fact
+ * dropped, and the context is what is known about the work, never what the reader said. Before, the draft and the context were glued
+ * into one "draft" here and a second, draft-only attribution check was bolted on by the one caller that has a context.
+ */
+export function safeToUse(draft: string, composed: string | null | undefined, mustKeep: string[] = [], context = ''): boolean {
   const text = (composed ?? '').trim();
   if (!text) return false;
+  const given = context.trim() ? `${draft}\n${context}` : draft;
 
   /* Something has gone wrong at the provider, or the model has started explaining itself. */
-  if (text.length > draft.length * 1.6 + 120) return false;
+  if (text.length > given.length * 1.6 + 120) return false;
   if (/^(sure|certainly|of course|here'?s|i'?d be happy)/i.test(text)) return false;
 
-  const inDraft = new Set((draft.match(/\d+/g) ?? []));
+  const inGiven = new Set((given.match(/\d+/g) ?? []));
   const inText = new Set((text.match(/\d+/g) ?? []));
 
   /* Invented: a number the record never produced. */
   for (const n of inText) {
-    if (!inDraft.has(n)) return false;
+    if (!inGiven.has(n)) return false;
   }
   /* Dropped: a number the record produced and the sentence quietly lost. */
-  for (const n of inDraft) {
+  for (const n of new Set(draft.match(/\d+/g) ?? [])) {
     if (!inText.has(n)) return false;
   }
 
@@ -117,7 +133,7 @@ export function safeToUse(draft: string, composed: string | null | undefined, mu
    * Sentence-initial words are exempt because English capitalises them regardless - which does leave
    * a gap, and the gap is bounded by the draft being the fallback rather than by anybody's care.
    */
-  const draftWords = new Set(draft.toLowerCase().match(/[a-z][a-z'-]*/g) ?? []);
+  const draftWords = new Set(given.toLowerCase().match(/[a-z][a-z'-]*/g) ?? []);
 
   /*
    * AND ANYTHING THE CALLER SAID MUST SURVIVE, WHICH THE CALLER NAMES.
@@ -147,7 +163,7 @@ export function safeToUse(draft: string, composed: string | null | undefined, mu
    */
   for (const m of text.matchAll(/"([^"\n]{2,})"|\u201c([^\u201d\n]{2,})\u201d/g)) {
     const quoted = (m[1] ?? m[2]).trim();
-    if (!draft.includes(quoted)) return false;
+    if (!given.includes(quoted)) return false;
   }
 
   /*
@@ -166,7 +182,7 @@ export function safeToUse(draft: string, composed: string | null | undefined, mu
    * not add a status ("kept", "won", "done", "confirmed"), a count in words, a date, a name or a credit the draft does not say. The
    * draft is the record's value, and it ships instead. See conversation/the-final-check.
    */
-  if (!theRewordingHoldsNothingNew(draft, text)) return false;
+  if (!theRewordingHoldsNothingNew(draft, text, context.trim() ? [context] : [])) return false;
   /* "you expect that no pattern will emerge from work like this" (run 6, 20 Sep 2026): a belief, not a word, put in the reader's mouth. */
   const attributions = timesItSaysTheReaderSaidIt;
   if (attributions(text) > attributions(draft)) return false;

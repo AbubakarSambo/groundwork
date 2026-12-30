@@ -85,6 +85,16 @@ export function withoutAddressesAsNames(text: string, called: Map<string, string
   const hold = (said: string) => { held.push(said); return `\u0001${held.length - 1}\u0002`; };
   let out = text;
   if (text.includes('@')) {
+    /* A name with its own address beside it is that person once: in brackets ("Halima Juma (halima@saficleaners.test)"), never "Halima Juma
+       (Halima Juma (Safi Cleaners))" (D-321A, retest 15); or after a comma, with the phone number given with it ("Moses Okwir,
+       moses.okwir@mwangaza.test, +256772310455, is repairing"), never "Moses Okwir, Moses Okwir, +256772310455, is repairing" (D-03-R8-02).
+       How to reach somebody is never part of what they said. */
+    out = out.replace(/((?:[A-Z][\w'’-]*\s+){0,3}[A-Z][\w'’-]*)(?:\s*\(\s*([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})\s*\)|,\s*([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})(?:,\s*\+?\d[\d ()-]{6,}\d)?(?:,(?=\s))?)/g, (whole, name: string, inBrackets: string | undefined, afterAComma: string | undefined) => {
+      const addr = inBrackets ?? afterAComma ?? '';
+      const said = called.get(`@${addr.toLowerCase()}`);
+      const theirName = said ? said.replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase() : '';
+      return said && theirName && (theirName === name.trim().toLowerCase() || theirName.endsWith(` ${name.trim().toLowerCase()}`) || name.trim().toLowerCase().endsWith(theirName)) ? hold(said) : whole;
+    });
     out = out.replace(AN_ADDRESS, (addr) => {
       const said = called.get(`@${addr.toLowerCase()}`);
       return said ? hold(said) : addr;

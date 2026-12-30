@@ -96,6 +96,12 @@ describe('What the conversation is told about his own deals on Wednesday 14 Octo
     expect(told).toContain('  Their own target is 30 units. The record shows 0 of them sold with a payment record.');
   });
 
+  it('says a sale that is a project now has its contract on file, and that its payment is never asked for', () => {
+    const now = theirOwnDealsAndWhatIsOnFile([{ ...deals[0], signed: true, proven: true, paidOnItsProject: true }], lines, JOSEPH, 'Africa/Nairobi', { target: 30, paidUnits: 0 });
+    expect(now).toContain('Mama Pima Stores, at Won: its signed contract is on file and is a project now');
+    expect(now).toContain('never ask them about its payment or for proof of it');
+  });
+
   it('never gives Juja Hardware the 35 units he said of two deals together', () => {
     expect(told).toContain('  Juja Hardware, at Quoted: nothing written is on file for it, only what they said.');
     expect(told).not.toContain('35');

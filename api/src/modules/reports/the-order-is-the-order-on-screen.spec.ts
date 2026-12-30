@@ -37,7 +37,9 @@ const strip = (s: string) => s
  * reason it is a source-assertion rather than a rendering test.
  */
 const SURFACES: { cell: keyof typeof THE_ORDER; file: string; skip?: string[] }[] = [
-  { cell: 'A_SESSION', file: join(CLIENT, 'components', 'gw', 'TheCheckInYouJustFinished.tsx') },
+  /* 'howMuchYouGaveIt' ("How checkable today’s check-in was") was taken off this card by the Batch S screens (ef9a3d9de, 20 November 2026),
+     with its fold of the five things that make an answer checkable; the card no longer draws it. */
+  { cell: 'A_SESSION', file: join(CLIENT, 'components', 'gw', 'TheCheckInYouJustFinished.tsx'), skip: ['howMuchYouGaveIt'] },
   /* 'whatThisSitsUnder' draws only on a cascade, so it is not always on the page. */
   { cell: 'B_SESSION', file: join(CLIENT, 'components', 'gw', 'TheSessionsReport.tsx'), skip: ['whatThisSitsUnder'] },
 ];

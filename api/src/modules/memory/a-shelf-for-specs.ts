@@ -36,7 +36,7 @@ export function anAssessment(over: Partial<TheAssessment> & { participantId: str
 
 export const MARYS = anAssessment({
   checkInId: 'ci-mary', participantId: MARY.participantId, who: 'Mary',
-  workUpdates: [item({ work: 'the Naivas renewal', stage: 'quote sent', nextStep: 'a call on Friday' })],
+  workUpdates: [item({ work: 'the Naivas renewal', stage: 'quote sent', details: [{ label: 'Next step', value: 'a call on Friday' }] })],
   blockers: [item({ what: 'the signed order from Naivas', onName: 'the buyer' })],
   promises: [item({ byThePerson: true, clear: 'send the Kilele proof', when: 'on Monday' })],
   claims: [item({ claim: 'The Kilele order was delivered', proof: 'said' })],

@@ -55,7 +55,10 @@ describe('the check-in page, as each person reads who is away', () => {
     const r = await read('uPeter');
     expect(r.whoIsAway).toEqual([]);
     expect(r.sessionProgress.awayUntil).toEqual({});
-    expect(r.sessionProgress.total).toBe(3);
+    /* CHANGED 20 DECEMBER 2026 (D-02-R12-03): the round's count is the page's own one count (this-sessions-count.ts), which reads "Chidi and
+       you haven't started yet": Wairimu, who runs it and checks in when she chooses, is not waited on. It counted her as a third before. */
+    expect(r.sessionProgress.total).toBe(2);
+    expect(r.theCount.said.whoSays).toBe('Chidi and you haven’t started yet.');
     expect(r.sessionProgress.missingParticipantIds).not.toContain('pA');
     expect(JSON.stringify(r)).not.toMatch(/2026-10-02|on leave|is away|2 October/i);
   });
@@ -67,13 +70,13 @@ describe('the check-in page, as each person reads who is away', () => {
 
   it('Wairimu, the lead, reads the decided sentence', async () => {
     const r = await read('uWairimu');
-    expect(r.whoIsAway.map((w: any) => w.says)).toEqual(['Amani is on leave until Friday 2 October, so this round does not wait for Amani.']);
+    expect(r.whoIsAway.map((w: any) => w.says)).toEqual(['Amani is on leave until Friday 2 October, so this check-in does not wait for Amani.']);
     expect(r.sessionProgress.awayUntil).toEqual({ pA: '2026-10-02' });
   });
 
   it('Amani reads her own', async () => {
     const r = await read('uAmani');
-    expect(r.whoIsAway.map((w: any) => w.says)).toEqual(['You are on leave until Friday 2 October, so this round does not wait for you.']);
+    expect(r.whoIsAway.map((w: any) => w.says)).toEqual(['You are on leave until Friday 2 October, so this check-in does not wait for you.']);
   });
 });
 
@@ -88,8 +91,8 @@ describe('the board, as each person reads who is away', () => {
     }, true).map((l) => l.says);
     expect(await line('uPeter', 'pP', false)).toEqual([]);
     expect(await line('uChidi', 'pC', false)).toEqual(['Amani is away until Friday 2 October.']);
-    expect(await line('uWairimu', 'pW', true)).toEqual(['Amani is on leave until Friday 2 October, so this round does not wait for Amani.']);
-    expect(await line('uAmani', 'pA', false)).toEqual(['You are on leave until Friday 2 October, so this round does not wait for you.']);
+    expect(await line('uWairimu', 'pW', true)).toEqual(['Amani is on leave until Friday 2 October, so this check-in does not wait for Amani.']);
+    expect(await line('uAmani', 'pA', false)).toEqual(['You are on leave until Friday 2 October, so this check-in does not wait for you.']);
   });
 
   it('somebody with no membership in the organisation counts as from outside; a guest keeps only their own', async () => {
@@ -112,7 +115,7 @@ describe('Today, as each person reads it', () => {
     for (const u of ['uPeter', 'uChidi']) expect(today(u)).not.toMatch(/Amani|leave|away|2 October/);
   });
   it('Amani reads her own, and Wairimu reads nothing of the dates', () => {
-    expect(today('uAmani', '2026-10-02')).toContain('You are on leave until Friday 2 October, so this round does not wait for you.');
+    expect(today('uAmani', '2026-10-02')).toContain('You are on leave until Friday 2 October, so this check-in does not wait for you.');
     expect(today('uWairimu')).not.toMatch(/leave|2 October/);
   });
 });

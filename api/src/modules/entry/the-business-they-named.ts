@@ -3,7 +3,7 @@
  *
  * Naomi Wekesa's first words in setup were "I run Ridge Bakery in Eldoret with seven staff", she left the
  * optional organisation box empty, and every page after sign-in said "Naomi's workspace". The made-up name
- * is only ever a placeholder (isAMadeUpWorkspaceName), so when she names her business in so many words the
+ * is only ever a placeholder (`Organization.nameMadeUp`), so when she names her business in so many words the
  * organisation takes that name instead. A name somebody typed is never replaced: the caller only renames a
  * made-up one.
  *

@@ -1,6 +1,7 @@
 import { whatTheWordsSuggest, theQuestionAboutWhichWay, type TargetDirection } from '../board/an-aim-or-a-limit';
-import { plainQuestionFrom, whatGroundworkWillAsk, THIS_ONE_IS_NOT_ASKED_UNTIL_YOU_CONFIRM_IT } from './a-question-asked-word-for-word';
+import { plainQuestionFrom, whatTheAssistantWillAsk, THIS_ONE_IS_NOT_ASKED_UNTIL_YOU_CONFIRM_IT } from './a-question-asked-word-for-word';
 import { aDateSaid } from './a-dump-is-many-things';
+import { A_NUMBER, theNumbersIn } from '../../common/a-number-as-written';
 /**
  * A PLAN IS MANY PROPOSALS, EACH CONFIRMED ON ITS OWN (week 13, screens request 6a).
  *
@@ -134,7 +135,7 @@ const WORD_NUMBERS: Record<string, number> = {
 export function numbersIn(text: string): Set<number> {
   const out = new Set<number>();
   const t = flatten(text);
-  for (const m of t.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(k|m|bn|b|million|billion|thousand)?\b/g)) {
+  for (const m of t.matchAll(new RegExp(String.raw`(${A_NUMBER}(?:\.\d+)?)\s*(k|m|bn|b|million|billion|thousand)?\b`, 'g'))) {
     const n = Number(m[1].replace(/,/g, ''));
     if (!Number.isFinite(n)) continue;
     out.add(n);
@@ -154,7 +155,7 @@ export function numbersIn(text: string): Set<number> {
 
 /** The numbers written as figures in a sentence, which is what the lead would read as a claim. */
 function figuresIn(text: string): number[] {
-  return [...flatten(text).matchAll(/\d[\d,]*(?:\.\d+)?/g)].map((m) => Number(m[0].replace(/,/g, ''))).filter(Number.isFinite);
+  return theNumbersIn(flatten(text)).map(Number).filter(Number.isFinite);
 }
 
 export const NOT_ON_THIS_CHECK_IN = (name: string, kind: PlanProposalKind) =>
@@ -176,7 +177,7 @@ export function sentenceFor(kind: PlanProposalKind, f: PlanProposalFields): stri
     case 'commitment':
       return `${f.personName ?? 'Somebody'} will ${what}${by}.`;
     case 'question':
-      return whatGroundworkWillAsk(f.personName ?? 'them', f.what);
+      return whatTheAssistantWillAsk(f.personName ?? 'them', f.what);
     case 'decision': {
       return /^whether\b/i.test(what) ? `It is not decided yet ${what}.` : `${what.charAt(0).toUpperCase()}${what.slice(1)} is not decided yet.`;
     }

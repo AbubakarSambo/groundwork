@@ -78,7 +78,7 @@ export function BillingCallbackPage() {
             confirmed ? (
               <>
                 {/* The prototype's paid page (settings-paid.txt). No receipt is promised: sending one is Stripe's setting, not ours. */}
-                <h1 style={{ fontSize: 18, fontWeight: 700, color: 'var(--gw-navy)', letterSpacing: '-.01em', textAlign: 'center', margin: 0 }}>
+                <h1 style={{ fontSize: 18, fontWeight: 600, color: 'var(--gw-navy)', letterSpacing: '-.01em', textAlign: 'center', margin: 0 }}>
                   {orgName ? `Done. ${orgName} is on ${PLAN_LABELS[confirmed]}.` : `Done. You are on ${PLAN_LABELS[confirmed]}.`}
                 </h1>
                 {peopleHere !== null && (
@@ -90,7 +90,7 @@ export function BillingCallbackPage() {
               </>
             ) : gaveUp ? (
               <>
-                <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--gw-navy)', letterSpacing: '-.01em', textAlign: 'center' }}>
+                <div style={{ fontSize: 18, fontWeight: 600, color: 'var(--gw-navy)', letterSpacing: '-.01em', textAlign: 'center' }}>
                   Payment received.
                 </div>
                 <div style={{ fontSize: 13, color: 'var(--gw-sub)', textAlign: 'center', maxWidth: 380, lineHeight: '21px' }}>
@@ -99,7 +99,7 @@ export function BillingCallbackPage() {
               </>
             ) : (
               <>
-                <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--gw-navy)', letterSpacing: '-.01em', textAlign: 'center' }}>
+                <div style={{ fontSize: 18, fontWeight: 600, color: 'var(--gw-navy)', letterSpacing: '-.01em', textAlign: 'center' }}>
                   Payment received. Activating...
                 </div>
                 <div style={{ fontSize: 13, color: 'var(--gw-sub)', textAlign: 'center', maxWidth: 340, lineHeight: '21px' }}>
@@ -109,7 +109,7 @@ export function BillingCallbackPage() {
             )
           ) : (
             <>
-              <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--gw-navy)', letterSpacing: '-.01em' }}>
+              <div style={{ fontSize: 18, fontWeight: 600, color: 'var(--gw-navy)', letterSpacing: '-.01em' }}>
                 Payment received.
               </div>
               <div style={{ fontSize: 13, color: 'var(--gw-sub)', textAlign: 'center', maxWidth: 340, lineHeight: '21px' }}>
@@ -125,7 +125,7 @@ export function BillingCallbackPage() {
             they leave its checkout without paying; a declined card is refused on Stripe's own page. So
             this says what is true either way, without "Your bank declined it", which we cannot know.
           */}
-          <h1 style={{ fontSize: 18, fontWeight: 700, color: 'var(--gw-navy)', margin: 0, textAlign: 'center' }}>The payment didn’t go through</h1>
+          <h1 style={{ fontSize: 18, fontWeight: 600, color: 'var(--gw-navy)', margin: 0, textAlign: 'center' }}>The payment didn’t go through</h1>
           <p style={{ fontSize: 13, color: 'var(--gw-sub)', textAlign: 'center', maxWidth: 340, lineHeight: '21px', margin: 0 }}>
             You haven’t been charged, and your plan hasn’t changed.
           </p>

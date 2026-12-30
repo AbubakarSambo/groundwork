@@ -1,3 +1,5 @@
+import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from '../grounds/the-sessions-done';
+import { withWhatEachPersonSent } from '../board/did-they-say-anything';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
 import { theirDay, aDayByName, type ASessionOnRecord } from './who-answers-and-when';
 
@@ -35,10 +37,10 @@ export async function theSameWordsAgain(prisma: any, opts: { groundId: string; p
     const now = opts.now ?? new Date();
     const g = await prisma?.ground?.findUnique?.({ where: { id: opts.groundId }, select: { organizationId: true } });
     const zone = (g?.organizationId ? await theOrganisationsZone(prisma, g.organizationId).catch(() => null) : null) ?? THE_PRODUCTS_OWN_ZONE;
-    const sessions: ASessionOnRecord[] = (await prisma?.checkIn?.findMany?.({
+    const sessions: ASessionOnRecord[] = await withWhatEachPersonSent(prisma, [opts.groundId], (await prisma?.checkIn?.findMany?.({
       where: { groundId: opts.groundId, participantId: opts.participantId },
-      select: { id: true, participantId: true, sessionNumber: true, status: true, isSetup: true, completedAt: true, availableFrom: true, createdAt: true, closedReason: true, turns: { where: { role: 'PERSON' as any }, orderBy: { createdAt: 'asc' }, take: 1, select: { id: true, createdAt: true } } },
-    })) ?? [];
+      select: { id: true, participantId: true, sessionNumber: true, status: true, ...THE_FIELDS_A_SESSION_IS_TOLD_BY, completedAt: true, availableFrom: true, createdAt: true, closedReason: true, turns: { where: { role: 'PERSON' as any }, orderBy: { createdAt: 'asc' }, take: 1, select: { id: true, createdAt: true } } },
+    })) ?? [], now);
     const day = theirDay(opts.participantId, sessions, now, zone);
     if (day.missedDays.length < 2) return null;
     const last = await prisma?.platformSetting?.findUnique?.({ where: { key: KEY(opts.participantId) } });
@@ -51,14 +53,26 @@ export async function theSameWordsAgain(prisma: any, opts: { groundId: string; p
   }
 }
 
-/** The words an opening or a reminder said to this person, kept after it went. */
-export async function rememberTheWords(prisma: any, groundId: string, participantId: string, words: string, now: Date = new Date()): Promise<void> {
+/**
+ * The words an opening or a reminder said to this person, kept after it went. The opening's words are kept beside the last words, so a reminder
+ * sent after it the same day never makes the opening read as one they were not sent (theOpeningLastSent).
+ */
+export async function rememberTheWords(prisma: any, groundId: string, participantId: string, words: string, now: Date = new Date(), what: 'opening' | 'reminder' = 'reminder'): Promise<void> {
   try {
     if (!words) return;
-    const value = { words, at: now.toISOString() };
+    const opening = what === 'opening' ? words : await theOpeningLastSent(prisma, participantId);
+    const value = { words, at: now.toISOString(), ...(opening ? { opening } : {}) };
     try { await prisma.platformSetting.create({ data: { key: KEY(participantId), value, updatedBy: 'engagement' } }); }
     catch { await prisma.platformSetting.update({ where: { key: KEY(participantId) }, data: { value, updatedBy: 'engagement' } }); }
   } catch { /* a record that cannot be written never stops a message */ }
+}
+
+/** The words last sent to them as an opening, as rememberTheWords kept them: what "the opening was told them" is read from (add-something.ts). A row kept before the opening had its own place holds only the last words. */
+export async function theOpeningLastSent(prisma: any, participantId: string): Promise<string | null> {
+  const last = await Promise.resolve(prisma?.platformSetting?.findUnique?.({ where: { key: KEY(participantId) } })).catch(() => null);
+  const kept = last?.value as any;
+  const words = kept?.opening ?? kept?.words;
+  return typeof words === 'string' && words.trim() ? words : null;
 }
 
 /** The ledger row for a message not sent for this reason. */

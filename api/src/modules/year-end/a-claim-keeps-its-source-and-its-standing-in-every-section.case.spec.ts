@@ -61,7 +61,9 @@ describe('a claim somebody marked as not backed up is said so wherever the repor
       months: { '2026-09': { sentences: [fact('The office held at least 14 meetings with 6 institutions in the year.', q3.ref, 'held at least 14 meetings with 6 institutions')], status: 'uncertain', notKnown: null } },
     }, new Map());
     const text = reportBlocks(c, { version: 5, status: 'revised' }).map((b) => b.text).join('\n');
-    const slide = slidesOf(c, { version: 5, status: 'revised' }).find((s) => s.title === 'The year in one slide')!.lines.join('\n');
+    /* Changed 28 December for the report style (D-045): every heading says its point, from what the part holds, and the year's first sentence is its slide's title. */
+    const year = slidesOf(c, { version: 5, status: 'revised' })[1];
+    const slide = [year.title, ...year.lines].join('\n');
     console.log(`SHE READS\n${text}\n\nTHE SLIDE\n${slide}`);
     expect(text).toContain(`During the year, the office held at least 14 meetings with 6 institutions (from the note "Abuja office Q3 report, draft v2"). ${THE_FLAG}`);
     expect(text).toContain(`The office held at least 14 meetings with 6 institutions in the year. ${THE_FLAG}`);

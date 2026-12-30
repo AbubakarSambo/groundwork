@@ -23,10 +23,10 @@ const THE_OTHERS = [
 ];
 const record = (othersChase: string[]): any => ({
   reader: 'self', person: { participantId: 'p-njeri', name: 'Njeri Wambui', firstName: 'Njeri' }, leadFirst: 'Wanjiru', kindOfWork: null,
-  items: [], commitments: [], waitsOnThem: [], raised: NJERIS_WAITS, othersChase, credits: [], checkIns: [{ id: 'c1', sessionNumber: 1, status: 'COMPLETED', availableFrom: at('2026-10-12T05:00:00Z'), createdAt: at('2026-10-12T05:00:00Z'), completedAt: at('2026-10-12T07:04:00Z'), specificityLevel: null }],
+  items: [], commitments: [], waitsOnThem: [], raised: NJERIS_WAITS, othersChase, credits: [], beingRead: new Set<string>(), checkIns: [{ id: 'c1', sessionNumber: 1, status: 'COMPLETED', availableFrom: at('2026-10-12T05:00:00Z'), createdAt: at('2026-10-12T05:00:00Z'), completedAt: at('2026-10-12T07:04:00Z'), specificityLevel: null }],
   ownLines: [], patterns: [], teamCoaching: [], helpWith: null, target: null, now: at('2026-10-12T18:30:00Z'), timeZone: 'Africa/Nairobi',
 });
-const blockers = (page: any) => page.performing.behaviours.find((b: any) => b.name === 'Handling blockers');
+const blockers = (page: any) => page.performing.behaviours.find((b: any) => b.name === 'Getting unstuck');
 
 describe("Njeri's own My work, on Monday 12 October", () => {
   it('does not count the waits Aisha and Brian chase, so it does not tell her to try one thing first', () => {
@@ -34,9 +34,12 @@ describe("Njeri's own My work, on Monday 12 October", () => {
     expect(blockers(page).verdict).toBe('Not enough yet');
     expect(JSON.stringify(page)).not.toContain('Try one thing before you raise a blocker');
   });
-  it('with nobody else chasing them, the same waits are read as before', () => {
+  /* Before Msingi round 8 (R8-6) these four read "said what you had tried first on 0 of them" and "Needs work"; saying nothing about what was
+     tried is never held against anybody now, so they are not yet enough to say anything. */
+  it('with nobody else chasing them, the same waits are still never held against her', () => {
     const page: any = myWorkFrom(record([]), 'Fee notes');
-    expect(blockers(page).happened).toBe('You raised 4 blockers and said what you had tried first on 0 of them.');
+    expect(blockers(page).verdict).toBe('Not enough yet');
+    expect(JSON.stringify(page)).not.toMatch(/tried first|Try one thing before you raise a blocker/);
   });
   it('a reference read as itself: FN-007 is not FN-004', () => {
     expect(aWaitSomebodyElseChases('payment for FN-007', ['Kasarani Foods to pay FN-004'])).toBe(false);

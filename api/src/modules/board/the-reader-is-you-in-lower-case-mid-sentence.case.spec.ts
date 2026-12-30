@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { BoardService } from './board.service';
 import { ReportsService } from '../reports/reports.service';
 import { GroundMode, GroundScenario, PartyType } from '@prisma/client';
@@ -90,10 +91,10 @@ function boardFor(requestingUserId: string, viewerRole = 'MEMBER', opts: { mayWo
   });
   const prisma: any = new Proxy({
     ground: model('ground', { findUnique: jest.fn(async () => JSON.parse(JSON.stringify(theGround))) }),
-    user: model('user', {
+    ...usersWhoBelongAtHome(model('user', {
       findUnique: jest.fn(async () => ({ role: viewerRole, organizationId: 'org-1' })),
       findMany: jest.fn(async () => [{ id: 'u-juma', firstName: 'Juma', lastName: 'Mwangi' }]),
-    }),
+    })),
     membershipRequest: model('membershipRequest', {
       findMany: jest.fn(async () => [{ userId: 'u-faraji', status: 'DECLINED', decidedByUserId: 'u-juma', decidedAt: new Date('2026-09-29T10:00:00Z') }]),
     }),
@@ -126,7 +127,7 @@ describe('the record over time, as the lead reads it on the board', () => {
   it('says "you" in lower case in the middle of a sentence, and "You" at the start of one', async () => {
     const b = await boardFor('u-wairimu', 'MEMBER', {}, withOverTime('the initiator')).board;
     expect(b.overTime.commitments[0].say).toBe(
-      'In check-in 1, you committed to call the client. The time you gave for it was on Wednesday 30 September. Nobody has said yet whether it happened.',
+      'In check-in 1, you committed to call the client. You said it would be done on Wednesday 30 September. Nobody has said yet whether it happened.',
     );
     expect(b.overTime.commitments[0].say).not.toMatch(/, You |time You/);
   });
@@ -159,7 +160,7 @@ describe('the lead is named in what the lead committed somebody to', () => {
   it('the lead reads "you", and the person is named', async () => {
     const b = await boardFor('u-wairimu', 'MEMBER', {}, FOR_MIRIAM).board;
     const say = b.overTime.commitments[0].say;
-    expect(say).toBe('In check-in 3, you committed Aisha Otieno to call the client. Aisha Otieno did not say it. The time you gave for it was on Wednesday 30 September. Nobody has said yet whether it happened.');
+    expect(say).toBe('In check-in 3, you committed Aisha Otieno to call the client. Aisha Otieno did not say it. You said it would be done on Wednesday 30 September. Nobody has said yet whether it happened.');
     expect(say).not.toMatch(/the lead|the initiator/i);
   });
 
@@ -173,5 +174,28 @@ describe('the lead is named in what the lead committed somebody to', () => {
   it('an admin who only reads gets none of it either', async () => {
     const b = await boardFor('u-setup', 'ADMIN', {}, FOR_MIRIAM).board;
     expect(JSON.stringify(b.overTime ?? null)).not.toMatch(/committed Aisha|the lead|the initiator/i);
+  });
+});
+
+/**
+ * A PROMISE TO SPEAK TO THE LEAD READS AS ONE WHOLE SENTENCE (20-day run, retest 14, D-12-R14-04). Mercy said "I will speak to you when I am
+ * back on Tuesday morning." and the action on the row was "Speak to Lilian on Tuesday morning after returning from Kabarnet". Read by
+ * Lilian, the action was named as if it were a sentence she was told, so "Speak to you ..." became "Your own account of this is not in
+ * this check-in." and the board read "Mercy Jeptoo said they would your own account of this is not in this check-in Tuesday morning."
+ */
+const TO_THE_LEAD = {
+  ...GROUND,
+  report: { ...GROUND.report, overTime: { sessions: 1, commitments: [
+    { participantId: 'p-aisha', who: 'Participant A', what: 'I will speak to you when I am back on Tuesday morning.', action: 'Speak to Wairimu on Tuesday morning after returning from Kabarnet',
+      when: 'Tuesday morning', statedInSession: 1, restatedIn: [], theySaidIt: true, status: 'UNKNOWN', saidWordForWord: true, whenSaidWordForWord: true, say: 'stored' },
+  ], dependencies: [], patterns: [], gaps: [], stillOpen: [], cannotTellYou: [], toSettleFirst: [] } },
+};
+
+describe('a promise to speak to the lead, as the lead reads it', () => {
+  it('reads as one whole sentence with "you" in it, never "your own account"', async () => {
+    const b = await boardFor('u-wairimu', 'MEMBER', {}, TO_THE_LEAD).board;
+    const say = b.overTime.commitments[0].say;
+    expect(say).toBe('In check-in 1, Aisha Otieno said they would speak to you on Tuesday morning after returning from Kabarnet. Their words were, "I will speak to you when I am back on Tuesday morning." Nobody has said yet whether it happened.');
+    expect(say).not.toMatch(/own account/);
   });
 });

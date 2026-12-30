@@ -10,11 +10,12 @@
  * Nothing else about the sentence is touched, and nobody's own words are changed.
  */
 import { aStoredSentenceReadsRight } from '../reports/a-stored-sentence-reads-right';
+import { A_NUMBER } from '../../common/a-number-as-written';
 
 export function aFindingThatReadsRight(finding: string | null | undefined): string | null | undefined {
   if (typeof finding !== 'string' || !finding.trim()) return finding;
   let out = aStoredSentenceReadsRight(finding.trim());
-  out = out.replace(/\bThe objective is (\d[\d,]*) (.+?)\.?(,? and nobody in this check-in|$)/, (whole, n: string, name: string, rest: string) => {
+  out = out.replace(new RegExp(String.raw`\bThe objective is (${A_NUMBER}) (.+?)\.?(,? and nobody in this check-in|$)`), (whole, n: string, name: string, rest: string) => {
     const plain = n.replace(/,/g, '');
     const holdsIt = new RegExp(`(?<![\\d.,])(?:${n.replace(/[,.]/g, '\\$&')}|${plain})(?![\\d])`).test(name);
     return holdsIt ? `The objective, in the lead's own words, is "${name.replace(/[.!?]+$/, '')}"${rest}` : whole;

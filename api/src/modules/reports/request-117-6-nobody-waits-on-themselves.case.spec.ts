@@ -43,7 +43,9 @@ describe('request 117 (6): nobody waits on themselves, on the coaching and the p
     const c: any = await svc.coachingForTheBoard('g1', 'u-grace');
     expect(everyString(c).filter((s) => SELF.test(s))).toEqual([]);
     const rukia = c.eachPerson.find((p: any) => p.who === 'Rukia Otieno');
-    expect(rukia.probe[0]).toMatch(/^Baraka Mwangi and Amani Wekesa say the work is waiting on Rukia Otieno for the discount and the price list\./);
+    /* Changed 24 December (one-source plan, step 5): a wait between two people is a fact on the record, so the final check no longer
+       rewrites it as "Baraka Mwangi and Amani Wekesa say the work is waiting on ...". */
+    expect(rukia.probe[0]).toMatch(/^Baraka Mwangi and Amani Wekesa are waiting on Rukia Otieno for the discount and the price list\./);
     /* Changed 3 November (Hafsah, F2: silence is never a finding): "Not backed: no attempt to unblock mentioned" is gone; the note is what they said they tried, in full, or nothing. */
     expect(rukia.probe[0]).not.toMatch(/Not backed|could have messaged/);
   });

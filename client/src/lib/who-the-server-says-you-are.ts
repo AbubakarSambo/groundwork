@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { authApi } from '@/api/auth'
 import { useAuthStore } from '@/stores/auth'
-import { setDisplayTimezone } from '@/lib/a-date-reads-the-same-everywhere'
+import { setDisplayTimezone, theServerSaysNowIs } from '@/lib/a-date-reads-the-same-everywhere'
 
 /**
  * THE STORED USER IS A COPY FROM THE DAY THEY SIGNED IN.
@@ -56,6 +56,8 @@ export function useWhoTheServerSaysYouAre() {
       .me()
       .then(user => {
         if (useAuthStore.getState().user?.id !== userId) return
+        /* Today is the server's today (R6-9): its clock is read at the answer, never later from the store. */
+        theServerSaysNowIs(user.serverNow)
         useAuthStore.getState().updateUser(user)
       })
       .catch((error: { response?: { status?: number } }) => {

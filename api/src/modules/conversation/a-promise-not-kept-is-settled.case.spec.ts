@@ -1,6 +1,7 @@
 import { ConversationService } from './conversation.service';
 import { aCommitmentKey, oneOfEach } from './what-happened-to-what-they-said';
 import { assessTheConversation } from './assess-the-conversation';
+import { whatHappenedToTheirOpenPromises } from './the-assessment';
 import { anAssessmentHolding } from './an-assessment-for-a-spec';
 import { yourBoard } from '../grounds/your-board';
 
@@ -82,5 +83,79 @@ describe('reading what happened to it', () => {
     expect(prisma.groundCommitment.updateMany.mock.calls.map((c: any) => [c[0].where.id, c[0].data.status, c[0].data.settledBy])).toEqual([
       ['c1', 'NOT_DONE', 'SAID'], ['c2', 'NOT_DONE', 'SAID'],
     ]);
+  });
+});
+
+/*
+ * RETEST 14, D-02-R14-07. Wairimu promised in the cold room check-in to tell Achieng the Powerline service date, and in D2U2 she said "I've sent
+ * Achieng that date." The cold room still said the promise was open. Her promises in every check-in of hers in the organisation are read with
+ * what she says anywhere, from one owner, and a promise in another check-in is settled without her words moving there.
+ */
+describe('a promise kept in another check-in of the same organisation', () => {
+  const COLD_ROOM_PROMISE = { id: 'c-cold', text: 'I will tell Achieng the Powerline service date directly', whenSaid: null, status: 'UNKNOWN', groundId: 'g-cold-room' };
+  function aBed() {
+    const asked: any[] = [];
+    const assessment: any = anAssessmentHolding();
+    assessment.comparedWithLastTime.promisesDue = [{ id: 'd0', words: "I've sent Achieng that date.", from: [1], whoMaySee: 'the people in this check-in', saidWordForWord: true, previousItem: 'c:c-cold', happened: 'DONE' }];
+    const prisma: any = {
+      checkIn: { findUnique: jest.fn(async () => ({
+        groundId: 'g-d2u2', participantId: 'p-wairimu-d2u2', startedAt: new Date('2027-01-16T06:00:00Z'), sessionReport: assessment,
+        turns: [{ role: 'AI', content: 'Did the Powerline date reach Achieng?' }, { role: 'PERSON', content: "I've sent Achieng that date." }],
+      })) },
+      groundParticipant: { findUnique: jest.fn(async () => ({ userId: 'u-wairimu' })) },
+      ground: { findUnique: jest.fn(async () => ({ organizationId: 'org-d2' })) },
+      groundCommitment: {
+        findMany: jest.fn(async (q: any) => { asked.push(q.where); return [COLD_ROOM_PROMISE]; }),
+        updateMany: jest.fn(async () => ({ count: 1 })),
+      },
+    };
+    const anthropic: any = { extract: jest.fn(async () => { throw new Error('read from the assessment'); }) };
+    const nothing: any = { get: () => undefined, emit: jest.fn(() => Promise.resolve()) };
+    return { svc: new ConversationService(prisma, {} as any, anthropic, {} as any, nothing, nothing, nothing, nothing, nothing, nothing) as any, prisma, asked };
+  }
+
+  it('her open promises are read across her check-ins in the organisation, and the cold room one is settled, with no words from D2U2 kept on it', async () => {
+    const { svc, prisma, asked } = aBed();
+    expect(await svc.settleWhatTheySaidTheyWouldDo('ci-d2u2')).toBe(1);
+    expect(asked[0]).toEqual({ status: 'UNKNOWN', participant: { userId: 'u-wairimu' }, ground: { organizationId: 'org-d2' } });
+    const data = prisma.groundCommitment.updateMany.mock.calls[0][0];
+    expect(data.where.id).toBe('c-cold');
+    expect(data.data).toMatchObject({ status: 'DONE', settledBy: 'SAID', settledWords: null });
+  });
+});
+
+/* RETEST 53, D-03-R53-01. "Birembo photo I forgot yesterday, I send it today", said a day before it was due, ended the photo, and the next read kept it as a new promise. */
+describe('a promise spoken of again after its conversation settled it', () => {
+  it('is never not done before its day, and is not done once its day has passed or it was given none', () => {
+    const became = (dayPassed?: boolean) => {
+      const a: any = anAssessmentHolding();
+      a.comparedWithLastTime.promisesDue = [{ previousItem: 'c:photo', happened: 'NOT_DONE', words: 'I forgot the photo', dayPassed }];
+      return whatHappenedToTheirOpenPromises(a)[0].happened;
+    };
+    expect([became(false), became(true), became(undefined)]).toEqual(['OPEN', 'NOT_DONE', 'NOT_DONE']);
+  });
+
+  it('is shown to the next reading as settled here, though the day it happened was before the conversation began', async () => {
+    const started = new Date('2026-12-28T07:00:00Z');
+    const rows = [
+      { id: 'photo', text: 'I will send the Birembo photo', status: 'NOT_DONE', settledAt: new Date('2026-12-27T12:00:00Z'), settledInCheckInId: 'ci' },
+      { id: 'older', text: 'I will count the pipes', status: 'DONE', settledAt: new Date('2026-12-20T12:00:00Z'), settledInCheckInId: 'before' },
+      { id: 'later', text: 'I will ring the depot', status: 'DONE', settledAt: new Date('2026-12-30T12:00:00Z'), settledInCheckInId: 'after' },
+    ].map((r) => ({ ...r, groundId: 'g1', participantId: 'p1', whenSaid: null, createdAt: new Date('2026-12-19T09:00:00Z') }));
+    const holds = (w: any, v: any) => (w?.in ? w.in.includes(v) : w?.gte ? v >= w.gte : w === v);
+    const read: string[] = [];
+    const prisma: any = {
+      checkIn: {
+        findUnique: async () => ({ id: 'ci', groundId: 'g1', participantId: 'p1', sessionNumber: 2, startedAt: started, sessionReport: null, whatWeHave: null,
+          turns: [{ id: 't1', role: 'PERSON', content: 'The Birembo photo goes today.' }], participant: { partyType: 'PARTICIPANT', user: { firstName: 'Moses' } }, ground: { label: null } }),
+        findMany: async () => [], update: async () => ({}),
+      },
+      groundCommitment: { findMany: async ({ where }: any) => rows.filter((r: any) => ['status', 'settledAt', 'settledInCheckInId'].every((k) => where[k] === undefined || holds(where[k], r[k]))) },
+    };
+    await assessTheConversation({ prisma, anthropic: { extract: async (_s: string, h: any[]) => { read.push(h[0].content); return { summary: '', nothingToRecord: [1] }; } } as any }, 'ci', { howItEnded: 'the person', closedAt: started } as any);
+    const text = read.find((t) => t.includes('Birembo photo goes today'))!;
+    expect(text).toMatch(/\[c:photo\] I will send the Birembo photo.*already marked not kept in this conversation/);
+    expect(text).not.toContain('[c:older]');
+    expect(text).not.toContain('[c:later]');
   });
 });

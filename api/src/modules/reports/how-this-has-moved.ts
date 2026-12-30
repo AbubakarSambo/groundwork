@@ -16,6 +16,10 @@
  */
 
 import { withoutAStoredCount } from './the-picture-in-plain-sentences';
+import { AN_UPDATE } from './what-the-report-said-at-the-time';
+import { aStoredSentenceReadsRight } from './a-stored-sentence-reads-right';
+import { aDayKey } from './a-sales-report-read-from-the-deals';
+import { theDayZone } from '../../common/the-organisations-own-day';
 
 export interface KeptRound {
   round: number;
@@ -73,10 +77,11 @@ export function howThisHasMoved(rounds: KeptRound[]): Movement[] {
     .map((r) => ({
       round: r.round,
       sessionNumber: r.round,
-      takenAt: new Date(r.takenAt).toISOString().slice(0, 10),
+      /* The day in the zone every day is said in, as the board's "finished on" says it (retest 24, D-08-R18-02), never the UTC day. */
+      takenAt: aDayKey(new Date(r.takenAt), theDayZone()),
       says: opening(r.sharedPicture),
       differences: count(r.divergences),
-      amended: r.amendedAt ? (r.amendedNote?.trim() || 'Updated after this round closed.') : null,
+      amended: r.amendedAt ? (r.amendedNote?.trim() ? aStoredSentenceReadsRight(r.amendedNote.trim()) : AN_UPDATE) : null,
     }))
     .filter((m) => !!m.says);
 }

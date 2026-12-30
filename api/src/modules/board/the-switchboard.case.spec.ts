@@ -1,3 +1,4 @@
+import { theKindForThisSituation } from '../entry/which-situation-this-is';
 import {
   THE_SWITCHBOARD, CHECK_IN_TYPES, whatTheSwitchboardPicks, theTypeOnRecord, theTypeToOffer, theTypeOfAKind, oneOfTheTypes,
   whatTheSwitchboardServes, theSwitchesOf,
@@ -40,8 +41,10 @@ describe('the table', () => {
       ['BOARD_STRATEGY', 'leadership team', 'the leadership board', 'release4TeamsOn', 'Release 4', true],
       ['WORKPLAN_BUDGET', 'funded project', 'the project board', 'release5ProjectsOn', 'Release 5', true],
       ['WORKPLAN_BUDGET', 'client delivery', 'the project board', 'release5ProjectsOn', 'Release 5', true],
+      /* An office's open items (Hafsah, 27 November 2026): the collections board, in any situation. */
+      ['TEAM_UPDATES', 'office items', 'the collections board', 'release2CollectionsOn', 'Release 2', true],
     ]);
-    expect(CHECK_IN_TYPES).toEqual(['sales team', 'invoices or fee notes', 'loans', 'legal matter', 'support tickets', 'incidents', 'engineering tasks', 'trader programme', 'government programme', 'where next', 'founder check-in', 'quarter metrics', 'sales organisation', 'leadership team', 'funded project', 'client delivery']);
+    expect(CHECK_IN_TYPES).toEqual(['sales team', 'invoices or fee notes', 'loans', 'legal matter', 'support tickets', 'incidents', 'engineering tasks', 'trader programme', 'government programme', 'where next', 'founder check-in', 'quarter metrics', 'sales organisation', 'leadership team', 'funded project', 'client delivery', 'office items']);
   });
 
   it('collections reports are full, with the weekly numbers the release plan names', () => {
@@ -85,6 +88,15 @@ describe('what it picks', () => {
     expect((whatTheSwitchboardPicks('COLLECTIONS', 'loans', R2).reports as any).team).toBe('full');
     expect(whatTheSwitchboardPicks('PULSE_CHECK', 'legal matter', R2)).toEqual(expect.objectContaining({ board: 'the matter board', because: 'its row' }));
     expect(whatTheSwitchboardPicks('PULSE_CHECK', 'legal matter', OFF)).toEqual(expect.objectContaining({ board: 'today', because: 'its switch is off' }));
+  });
+
+  it('an office\'s open items picks the collections board in whatever situation it runs as', () => {
+    expect(theTypeOfAKind("an office's open items")).toBe('office items');
+    /* Halden quarter test: setup dropped the kind because it implied another situation than "get updates from your team". */
+    expect(theKindForThisSituation({ scenario: null, confidence: 'high', kind: "an office's open items" } as any, 'TEAM_UPDATES')).toBe("an office's open items");
+    for (const scenario of ['PULSE_CHECK', 'OKR_ALIGNMENT', 'NEW_PROJECT']) {
+      expect(whatTheSwitchboardPicks(scenario, 'office items', R2)).toEqual(expect.objectContaining({ board: 'the collections board', because: 'its row' }));
+    }
   });
 });
 
@@ -155,5 +167,18 @@ describe('what the board and the reports are told', () => {
       if (!expected) expect(Object.keys(served)).not.toContain('switchboard');
       expect(served.inShort).toBe('Three fee notes moved this week.');
     }
+  });
+});
+
+/* D-17-R2-01: George Omondi's promise kept "Within a week of receiving it." as its words, and the board said "George Omondi committed to
+   within a week of receiving it.". The clause reads the clear action the record keeps. */
+describe('a promise is said from the action the record keeps (D-17-R2-01)', () => {
+  const { whatTheyCommittedTo } = require('./the-switchboards-own-sections');
+  it('says the whole action, not the deadline phrase', () => {
+    expect(whatTheyCommittedTo('Within a week of receiving it.', 'p-george', null, [], 'Pay the Mto Mawe pump supplier within a week of finance receiving the invoice'))
+      .toBe('pay the Mto Mawe pump supplier within a week of finance receiving the invoice');
+  });
+  it('reads their words where no action is kept', () => {
+    expect(whatTheyCommittedTo('I will phone the supplier tomorrow.', 'p-george', null, [])).toBe('phone the supplier tomorrow');
   });
 });

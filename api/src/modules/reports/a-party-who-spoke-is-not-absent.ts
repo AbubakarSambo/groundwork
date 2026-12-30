@@ -38,10 +38,10 @@ export type PartyOnTheRoster = {
   /** Characters they actually typed across their check-ins. The discriminator. */
   charsSaid: number;
   /**
-   * They set the question and do not answer it. True only where the situation is built that way -
-   * "Get updates from your team" - and never a person who simply has not got to it yet.
+   * They run the check-in and check in only when they choose (checksInOnlyWhenTheyChoose, decision 133, the rule the one count reads):
+   * the lead, and a lead who only manages. Never a person who simply has not got to it yet.
    */
-  onlyAsks?: boolean;
+  checksInWhenTheyChoose?: boolean;
 };
 
 export function whatTheRosterSaysAbout(party: PartyOnTheRoster): string {
@@ -59,7 +59,7 @@ export function whatTheRosterSaysAbout(party: PartyOnTheRoster): string {
    */
   if (party.charsSaid > 0) {
     return (
-      `${label}: took part in this round and answered, but nothing they said was specific` +
+      `${label}: took part in this check-in and answered, but nothing they said was specific` +
       ` enough to extract as a distinct claim - their account is too brief to compare.` +
       ` NEVER write that their record is missing, absent, not present or not provided,` +
       ` and never write that they did not take part or have not checked in. Say their` +
@@ -68,20 +68,11 @@ export function whatTheRosterSaysAbout(party: PartyOnTheRoster): string {
   }
 
   /*
-   * AND THE ONE WHO WAS NEVER ASKED ANYTHING.
-   *
-   * The lead of a team update writes the question and the team answers it. The roster called that
-   * "has not checked in yet", and the report opened: "Only the participants have checked in; you
-   * have not." Said to the person the report is for, about a thing the product never asked them to
-   * do. Their absence from the corpus is the design, not a gap in it.
+   * AND THE ONE WHO WAS NEVER ASKED ANYTHING: the lead, who checks in only when they choose. Their silence is not handed to the model at
+   * all, so there is nothing absent for it to write (Msingi round 7, R7-12: Baraka's report told him "You have not checked in yet on the
+   * move of the 4 depots"; group H). The report's absent list leaves them out by the same rule (owesThisSession).
    */
-  if (party.onlyAsks) {
-    return (
-      `${label}: set the question this round answers and does not answer it themselves.` +
-      ` NEVER write that they have not checked in, are missing, did not take part or have not` +
-      ` answered. Do not mention their absence at all - there is nothing absent.`
-    );
-  }
+  if (party.checksInWhenTheyChoose) return `${label}: runs this check-in.`;
 
   /* And this one genuinely has not been heard from. There is already a sentence for it. */
   return (

@@ -102,12 +102,16 @@ describe('the line, by email and in a WhatsApp template\'s shape', () => {
 
 /* Hafsah, 5 October: the WhatsApp nudge actually sends, through the same sender, gates and count as every first message. */
 describe('the nudge on WhatsApp, as the morning job sends it', () => {
+  /* The reminders go on working days, so the clock is set to a Monday morning, as the other engagement specs set theirs, and this passes
+     whatever day it is run. */
+  beforeEach(() => jest.useFakeTimers({ now: new Date('2026-12-07T09:00:00Z'), doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'queueMicrotask'] }));
+  afterEach(() => jest.useRealTimers());
   const DAY = 86_400_000;
   const aCron = (rows: any[], opts: { on?: boolean; onLeave?: boolean; promise?: string | null; before?: any[] } = {}) => {
     const sendFor = jest.fn(async (..._a: any[]) => ({ sent: true }));
     const prisma: any = {
       platformSetting: { findUnique: jest.fn(async () => (opts.on === false ? { value: { on: false } } : { value: { on: true } })) },
-      checkIn: { findMany: jest.fn(async (q: any) => (q.where.sessionNumber !== undefined ? [{ status: 'NOT_STARTED', participant: { managingOnly: false, user: { awaitingOrgApproval: false } } }, { status: 'NOT_STARTED', participant: { managingOnly: false, user: { awaitingOrgApproval: false } } }] : rows)) },
+      checkIn: { findMany: jest.fn(async (q: any) => (q.where.sessionNumber !== undefined ? [{ status: 'NOT_STARTED', participant: { managingOnly: false, user: {} } }, { status: 'NOT_STARTED', participant: { managingOnly: false, user: {} } }] : rows)) },
       groundParticipant: { findMany: jest.fn(async () => rows.map((r) => ({ id: r.participantId, userId: r.participant.userId, ground: { organizationId: 'org-1' } }))) },
       organization: { findMany: jest.fn(async () => [{ id: 'org-1' }]) },
       leaveRequest: { findMany: jest.fn(async () => (opts.onLeave ? [{ userId: 'u-rukia', organizationId: 'org-1', startsOn: new Date(Date.now() - DAY), endsOn: new Date(Date.now() + DAY) }] : [])) },

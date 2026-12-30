@@ -12,7 +12,6 @@
  * a sale it was asked for already is not sent. Never a question that doubts the code.
  */
 import { intoSentences } from './nothing-invented-reaches-them';
-import { aQuestionNotYetAsked, WHAT_ELSE } from './nobody-is-left-looking-at-a-paragraph';
 
 /* M-Pesa codes: ten capitals and digits, with at least two letters and one digit ("QJK4TL2MX9"). */
 const AN_MPESA_CODE = /\b(?=[A-Z0-9]{10}\b)(?=[A-Z0-9]*\d)(?=(?:[0-9]*[A-Z]){2})[A-Z0-9]{10}\b/g;
@@ -77,6 +76,5 @@ export function withTheScreenshotAskedOnce(reply: string, codes: readonly AnMPes
   });
   if (!cut.length) return { text: reply, cut };
   let text = kept.join('').replace(/[ \t]{2,}/g, ' ').trim();
-  if (cut.some((c) => /\?\s*$/.test(c)) && !/\?/.test(text)) text = `${text ? `${text} ` : ''}${aQuestionNotYetAsked(WHAT_ELSE, alreadyAsked) ?? WHAT_ELSE}`;
-  return { text: text || (aQuestionNotYetAsked(WHAT_ELSE, alreadyAsked) ?? WHAT_ELSE), cut };
+  return { text, cut };
 }

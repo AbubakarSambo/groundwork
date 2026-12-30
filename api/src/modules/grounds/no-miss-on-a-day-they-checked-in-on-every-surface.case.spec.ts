@@ -1,6 +1,7 @@
 import { theirClosedSessions } from './missed-check-ins';
 import { thePersonHistory } from '../board/the-switchboards-own-sections';
 import { theirDay } from '../engagement/who-answers-and-when';
+import { theAccountOf } from '../account/the-account';
 import { whatNeedsYou, type ListedCheckIn } from './what-needs-you';
 import { CLOSED_BY_THE_CLOCK } from '../../common/closed-by-the-clock';
 
@@ -40,14 +41,17 @@ describe('Kevin, who answered every working day', () => {
     const r: any = { mayReadEveryone: false, meId: 'p-kevin', personMayBeRead: () => true, nameOf: () => 'You', aColleague: () => 'A colleague' };
     const [mine] = thePersonHistory([{ id: 'p-kevin', managingOnly: false }], [], [], KEVIN as any, r, true);
     const text = [mine.says, ...mine.sessions.map((s) => s.says)].join('\n');
-    expect(mine.says).toBe('You have answered 5 check-ins, and have made no commitment on record yet.');
+    expect(mine.says).toBe('You have checked in 5 times, and have not promised to do anything yet.');
     expect(text).not.toMatch(/missed|did not check in before it closed/);
   });
 
-  it('the morning counts five days running on time, not four', () => {
+  /* The on-time count is the account's since 24 December (one-source plan, step 4, part 3), and the morning says it from there. */
+  it('the morning counts five on time in a row, not four', async () => {
     const day = theirDay('p-kevin', KEVIN.map((c) => ({ ...c, opensDaily: true })) as any, FRIDAY_EVENING, 'Africa/Nairobi');
-    expect(day.onTimeRunning).toBe(5);
     expect(day.missedDays).toEqual([]);
+    const ground = { id: 'g-drop', initiatorId: 'u-grace', participants: [{ id: 'p-kevin', userId: 'u-kevin' }], checkIns: KEVIN };
+    const a = await theAccountOf({ ground: { findUnique: async () => ground }, checkIn: { findMany: async () => KEVIN } }, 'g-drop', FRIDAY_EVENING);
+    expect(a.people[0].checkIns).toMatchObject({ made: 5, onTimeInARow: 5 });
   });
 });
 
@@ -94,6 +98,6 @@ describe('Aisha, on Wanjiru’s Today, the evening of Wednesday 14 October', () 
     const waiting = { ...lit, checkIns: [...(lit.checkIns as any[]).filter((c) => c.id !== 'a3' && c.id !== 'a4'), row('a3', 'p-aisha', 3, 'NOT_STARTED', '2026-10-14T05:00:00Z', null, null)], glance: { progress: { ...lit.glance!.progress, openRound: 3 } } } as any;
     waiting.checkIns.push(row('b3', 'p-brian', 3, 'COMPLETED', '2026-10-14T05:00:00Z', '2026-10-14T11:13:00Z', '2026-10-14T11:10:20Z'), row('n3', 'p-njeri', 3, 'COMPLETED', '2026-10-14T05:00:00Z', '2026-10-14T11:19:16Z', '2026-10-14T11:16:40Z'));
     const today = whatNeedsYou([waiting], { userId: 'u-wanjiru', role: 'MEMBER', organizationId: 'org-mu' }, [], NOW);
-    expect(today.line).toBe('In Litigation team daily, 2 of 3 have checked in for the third check-in. Aisha has not checked in yet.');
+    expect(today.line).toBe('In Litigation team daily, 2 of 3 have answered the third check-in. Aisha has not checked in yet.');
   });
 });

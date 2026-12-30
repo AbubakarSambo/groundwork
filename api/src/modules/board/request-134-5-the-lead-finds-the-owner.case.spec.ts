@@ -38,7 +38,7 @@ describe('request 134 (5): the lead is asked to find the owner', () => {
     ['Grace, the admin who set it up', GRACE_SET_IT_UP],
   ])('%s reads that Neema has not checked in yet, and still reads what she is waiting for', async (_who, reader) => {
     const neema = rowOf(await boardAs(review5(), reader[0], reader[1]), 'p-neema');
-    expect(neema.says).toMatch(/^Neema Achieng has not checked in yet, and (?:has been|is) waiting .*Naivas Karen.*\.$/);
+    expect(neema.says).toMatch(/^Neema Achieng has not checked in to check-in 2 yet, and (?:has been|is) waiting .*Naivas Karen.*\.$/);
     expect(neema.ask).toBe('Ask Neema Achieng to check in.');
   });
 

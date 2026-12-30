@@ -1,9 +1,9 @@
+import { theWordsOf } from '../email/a-mail-as-it-is-read-for-specs';
 import { askGroundwork, textOf } from './request-92-harness';
 import { parseContextLine } from './a-line-or-a-note-typed-in-chat';
 import { readACommitment, readTheDay } from './a-change-said-back-first';
 import { theMail, askBeforeSending, whatBecameOfIt } from './anything-it-can-say-it-can-send';
 import { forSomeoneWithNoScreen } from './a-reply-for-someone-with-no-screen';
-import { WHAT_ASK_CAN_DO } from './a-question-is-answered-from-the-documents';
 import { whatMyCheckInIsFor, isTheStrategyMoving } from './about-your-check-ins-and-the-company';
 import { GUIDE_BY_KEY } from './what-the-assistant-can-do';
 
@@ -48,7 +48,9 @@ describe('the guide’s own examples reach the thing that does them (Ask #17, #1
     ['my list', 'my_to_dos', 'myToDos'],
     ['help me think thru the Q4 target', 'think_it_through', 'thinkItThrough'],
     ['questions for Juma', 'questions_for_people', 'questionsForPeopleByChat'],
-    ['make the Q4 one fortnightly', 'change_a_check_ins_setup', 'addContext'],
+    /* Changed 11 December 2026 (R6-29): how often and which day are the set-up conversation's, so "fortnightly" reaches it; how long stays the context chat's. */
+    ['make the Q4 one fortnightly', 'change_a_check_in', 'offerToOpenOne'],
+    ['run the Q4 one until March', 'change_a_check_ins_setup', 'addContext'],
   ])('"%s" is answered by its own lane, never "Tell me in your own words"', async (said, guide, lane) => {
     const w = asWairimu(aModel({ [said]: { kind: 'wants', guide } }));
     const ran = jest.spyOn(w.s, lane).mockResolvedValue({ lane: 'x', composedBy: 'rules', blocks: [{ type: 'text', body: 'done by its own lane' }] });
@@ -58,10 +60,25 @@ describe('the guide’s own examples reach the thing that does them (Ask #17, #1
     expect(ran).toHaveBeenCalled();
   });
 
-  it('the share steps name the tabs that are on screen, not a Report tab', () => {
-    const steps = GUIDE_BY_KEY.get('share_a_report')!.onScreen!;
-    expect(steps).toBe('Open the check-in, go to My work and press Every check-in. Under What they receive, choose Named or Anonymised, and press the Send button. On one session’s report you can also press Share with the team, or Share without names.');
-    expect(steps).not.toMatch(/Report tab/);
+  /* Changed 11 December 2026 (channels month, run 6, chat is king): the report is sent by asking, so there are no web steps left to name. */
+  it('sharing a report is done by asking, with no web steps to name a tab in', () => {
+    const g = GUIDE_BY_KEY.get('share_a_report')!;
+    expect(g.onScreen).toBeUndefined();
+    expect(g.doneByTellingMe).toBe(true);
+  });
+});
+
+/* Channels month, run 7, R7-1: the set-up turn's read was waited for as a background report, five minutes, and one hung for three and a half. */
+describe('a set-up turn is waited for as an answer, because a person is waiting for it', () => {
+  it('the set-up read is asked as an answer, not as a background read', async () => {
+    const said = 'Set up a check-in for my drivers.';
+    const engine: any = aModel({ [said]: { kind: 'wants', guide: 'set_up_a_check_in' } });
+    const w = asWairimu(engine);
+    w.prisma.person.findMany = jest.fn(async () => []);
+    await w.say(said);
+    const setUpRead = engine.extract.mock.calls.find((c: any[]) => c[2]?.name === 'the_check_in_set_up');
+    expect(setUpRead).toBeDefined();
+    expect(setUpRead[3]).toEqual(expect.objectContaining({ anAnswer: true }));
   });
 });
 
@@ -72,6 +89,10 @@ describe('a waiting step takes only its answer (Ask #20, #68)', () => {
       update: jest.fn(async () => ({})),
     };
     w.s.drafts = { answer: jest.fn(async () => { throw new Error('That is a word, not a reason. Say why this number is the one that matters.'); }) };
+    /* The draft's question was the last thing Ask said to her: a draft waits only in the conversation that asked it (D-173). */
+    const turns = w.prisma.assistantTurn ?? {};
+    const before = turns.findMany ?? (async () => []);
+    w.prisma.assistantTurn = { ...turns, findMany: jest.fn(async (a: any) => (a?.where?.role === 'assistant' && a?.take === 1 ? [{ lane: 'set_an_objective' }] : before(a))) };
   };
 
   it('"cancel" stops the draft and says so, and nothing was set', async () => {
@@ -88,7 +109,9 @@ describe('a waiting step takes only its answer (Ask #20, #68)', () => {
     expect(w.s.drafts.answer).not.toHaveBeenCalled();
   });
 
-  it('a set-up waiting lets a request for something else go, and answers it as itself', async () => {
+  /* Changed for D-06-R2-01 (20-day retest 2): something else is still never read into the set-up and is answered as itself, but the set-up is
+     no longer dropped by it. It waits, and its question is said as still waiting; only "stop" stops it. */
+  it('a set-up waiting answers a request for something else as itself, and still waits', async () => {
     const said = 'i want to generate performance evaluation for 2 people on my team';
     const w = asWairimu(aModel({ [said]: { kind: 'wants', guide: 'start_a_review' } }, { [said]: { for: 'ask' } }));
     w.kept.push({ id: 'pr0', state: 'PARKED', kind: 'suite_setup', summary: 'How many days of annual leave does each person get a year?', payload: { suite: 'leave', asking: 'days' }, createdAt: new Date() });
@@ -96,18 +119,20 @@ describe('a waiting step takes only its answer (Ask #20, #68)', () => {
     w.s.suites = {};
     w.s.maySetUpHere = jest.fn(async () => true);
     const read = await w.say(said);
-    expect(read).toMatch(/^I have stopped setting up/);
+    expect(read).not.toMatch(/I have stopped setting up/);
     expect(read).toMatch(/review/i);
-    expect(read).not.toMatch(/How many days of annual leave/);
-    expect(w.kept[0].state).toBe('DROPPED');
+    expect(read).toMatch(/This question is from setting up leave requests, and you have not answered it yet\. How many days of annual leave/);
+    expect(w.kept[0].state).toBe('PARKED');
   });
 });
 
 describe('an update is told where it goes (Ask #27)', () => {
-  it('"sold 12 today", with her check-in open, is sent to that check-in by name', async () => {
+  /* Changed 1 December 2026 (Halden round 3, group 4): Ask no longer looks for a check-in open this minute to decide what to say ("nothing open"
+     was one of three rules). Her check-in for this period always takes it now, by Add something or in the check-in itself, so one sentence
+     is true whether one is open or not, and Ask still never puts it on the record itself. */
+  it('"sold 12 today" is told how to put it on her record, and Ask does not put it there', async () => {
     const w = asWairimu(aModel({ 'sold 12 today': { kind: 'question', guide: 'an_update' } }));
-    w.prisma.checkIn.findFirst = jest.fn(async () => ({ ground: { label: 'Sales team, Q4' } }));
-    expect(await w.say('sold 12 today')).toBe('Thank you. Your check-in for “Sales team, Q4” is open now, so say it there and it goes on your record.');
+    expect(await w.say('sold 12 today')).toBe('Thank you. That is not on your record yet. To put it there, say it in your check-in, or press Add something on your check-in.');
   });
 });
 
@@ -137,9 +162,10 @@ describe('the mail says what became of it, and what it is about (Ask #18)', () =
   it('a reply to a yes is mailed without "You asked: yes"', () => {
     const latest = { body: 'I have added "book the room" to your to-dos for Friday.', about: null, lane: 'add_a_to_do' };
     expect(askBeforeSending(latest, { displayName: 'Amani', email: 'amani@msingi.test' })).toBe('I will email you what I just said, to amani@msingi.test. Nobody else is copied. Send it?');
-    const mail = theMail(latest, { displayName: 'Amani Wekesa', email: 'amani@msingi.test' });
-    expect(mail.subject).toBe('Groundwork - I have added "book the room" to your to-dos for Friday');
-    expect(mail.text).not.toMatch(/You asked: /);
+    const mail = theMail(latest);
+    expect(mail.subject).toBe('Your answer: I have added "book the room" to your to-dos for Friday');
+    expect(theWordsOf(mail)).toContain('I have added "book the room" to your to-dos for Friday.');
+    expect(theWordsOf(mail)).not.toMatch(/You asked/);
   });
 
   it('says sent only when it went', () => {
@@ -150,9 +176,13 @@ describe('the mail says what became of it, and what it is about (Ask #18)', () =
 });
 
 describe('a phone is never told to choose a file (Ask #41)', () => {
-  it('the model’s own reason for not finding it is rewritten for WhatsApp', async () => {
-    const web = { lane: 'answer_from_documents', composedBy: 'rules', blocks: [{ type: 'text', body: `I looked through the available records, and there is no information about anyone being off next week. ${WHAT_ASK_CAN_DO}` }] } as any;
+  /* Change B: the answer from the record is written for the channel by its own call, so the model's reason reaches the phone as it gave it, and is
+     never replaced by "I could not find that in what you have sent me", which was untrue when the answer call had only run out of time. */
+  it('the model’s own reason for not finding it reaches WhatsApp as it gave it, with no screen named', async () => {
+    const said = 'I looked through the available records, and there is no information about anyone being off next week.';
+    const web = { lane: 'answer_from_documents', composedBy: 'rules', blocks: [{ type: 'text', body: said }] } as any;
     const phone = await forSomeoneWithNoScreen(null, null, web, 'whos off next week');
+    expect(textOf(phone)).toBe(said);
     expect(textOf(phone)).not.toMatch(/Choose a file/);
   });
 });
@@ -167,7 +197,8 @@ describe('what a check-in is for, and the Desk (Ask #28, #48)', () => {
   it('Amani reads the purpose her check-in page shows, and no note about privacy', async () => {
     const g = { id: 'g1', label: 'Sales team, Q4', initiatorId: 'lead-1', brief: 'Close 40 shops.', toldToParticipants: 'We track new shops, payments and visits each week.', scenario: 'TEAM_UPDATES', peersVisibleToEachOther: true, organization: { name: 'Msingi Foods' }, initiator: { firstName: 'Wairimu' } };
     const said = await whatMyCheckInIsFor(prisma(g), 'org-a', 'u-amani');
-    expect(said).toMatch(/^This is what "Sales team, Q4" is for\. We track new shops, payments and visits each week\./);
+    /* Changed 13 December 2026 (R12-11): the fixed "This is what ... is for." opening is gone; the purpose is said once. */
+    expect(said).toBe('You are in "Sales team, Q4". We track new shops, payments and visits each week.');
     expect(said).not.toMatch(/stay private/);
   });
 
@@ -201,7 +232,7 @@ describe('a lead changes a goal by telling Ask', () => {
     }]);
     w.prisma.ground.findUnique = jest.fn(async () => ({ groundAuditLog: {} }));
     w.prisma.ground.update = jest.fn(async () => ({}));
-    w.prisma.groundObjective = { update: jest.fn(async () => ({})), deleteMany: jest.fn(async () => ({ count: 1 })) };
+    w.prisma.groundObjective = { update: jest.fn(async () => ({})), deleteMany: jest.fn(async () => ({ count: 1 })), findUnique: jest.fn(async () => ({ assumes: [] })) };
     w.prisma.checkIn.findFirst = jest.fn(async () => ({ sessionNumber: 2 }));
     return w;
   }
@@ -218,7 +249,9 @@ describe('a lead changes a goal by telling Ask', () => {
     const w = asWairimuWithGoals();
     await w.say(SAID);
     const done = await w.say('yes');
-    expect(done).toBe('Done. The goal on “Drop Access sales” is now “The team is building a waitlist of 50 shops”. Each person in the check-in is told the new goal, and asked how they are doing on it, in their next check-in.');
+    /* Changed 18 December 2026 (fix round 3, D-02-R2-01): the reason she gave is kept with the goal on every change, and the Done line says it. */
+    expect(done).toBe('Done. The goal on “Drop Access sales” is now “The team is building a waitlist of 50 shops”. I have kept the reason you gave with it, “Freezers are out of stock until January”. Each person in the check-in is told the new goal, and asked how they are doing on it, in their next check-in.');
+    expect(w.prisma.groundObjective.update).toHaveBeenCalledWith({ where: { id: 'o-amani' }, data: { assumes: ['Freezers are out of stock until January.'] } });
     expect(w.prisma.groundObjective.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'o-amani' }, data: expect.objectContaining({ name: 'The team is building a waitlist of 50 shops', target: 50, ownerParticipantId: null, addedAtSession: 2, setByParticipantId: 'p-wairimu' }) }));
     expect(w.prisma.groundObjective.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ['o-chidi'] }, groundId: 'g1' } });
     const log = (w.prisma.ground.update as jest.Mock).mock.calls[0][0].data.groundAuditLog;

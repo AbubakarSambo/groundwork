@@ -28,7 +28,7 @@ const THE_FIVE = [
      everything"), so the Resources panel it now carries has a name that says so. */
   { key: 'context', label: 'Context and resources' },
   { key: 'mywork', label: 'My work' },
-  { key: 'people', label: 'People and setup' },
+  { key: 'people', label: 'People' },
 ]
 
 describe('a tab click lands on the tab that was clicked', () => {
@@ -78,20 +78,23 @@ describe('both pages hand the header the same five tabs, in the prototype order'
       expect(code).not.toMatch(/<TheCheckInHeader/)
     })
 
-    it(`${f}: the five keys appear in the prototype's order`, () => {
+    /* Changed for recording 18, F1.2 and F1.4: the five come from the one owner of which tabs a person has (ground-tabs.ts), so each
+       page hands the header that list and keeps none of its own; the order is checked on the list itself, below. */
+    it(`${f}: hands the header the one list of tabs`, () => {
       const start = code.indexOf('<CheckInHeader')
       const header = code.slice(start, code.indexOf('/>', start))
-      const keys = ["'board'", "'checkin'", "'context'", "'mywork'", "'people'"]
-      let cursor = -1
-      for (const k of keys) {
-        const at = header.indexOf(k, cursor + 1)
-        expect(at, `${k} missing or out of order in ${f}`).toBeGreaterThan(cursor)
-        cursor = at
-      }
+      expect(header).toContain('theCheckInPagesTabs(id!, ground, user?.id)')
     })
 
     it(`${f}: translates the clicked key through onSelectTab, once`, () => {
       expect(code).toMatch(/onSelectTab=\{[\s\S]*goTab\(/)
     })
   }
+})
+
+describe('the one list of tabs is in the prototype order', () => {
+  it('Board, Check-in, Files, My work, People, for somebody who answers it', async () => {
+    const { theCheckInPagesTabs } = await import('./ground-tabs')
+    expect(theCheckInPagesTabs('g1', { initiatorId: 'u-a', participants: [{ userId: 'u-a' }] }, 'u-a').map((t) => t.key)).toEqual(['board', 'checkin', 'context', 'mywork', 'people'])
+  })
 })

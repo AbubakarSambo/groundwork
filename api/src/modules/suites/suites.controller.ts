@@ -1,9 +1,9 @@
-import { Body, Controller, Get, HttpStatus, Param, Post, Put, Query, Res, UseInterceptors, UploadedFile } from '@nestjs/common';
+import { Body, Controller, Get, HttpStatus, Optional, Param, Post, Put, Query, Res, UseInterceptors, UploadedFile } from '@nestjs/common';
 import { ONE_FILE } from '../../common/the-most-a-file-may-weigh';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { IsArray, IsBoolean, IsNumber, IsObject, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { IsArray, IsBoolean, IsInt, IsNumber, IsObject, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
 import { CurrentUser, CurrentUserData } from '../../common';
 import { SuitesService } from './suites.service';
 import { OnboardingBoardService } from './the-onboarding-board.service';
@@ -20,6 +20,7 @@ import { ARequestFiledFromItsForm } from './a-request-filed-from-its-form';
 import { TodosService } from './the-todos.service';
 import { CustomersService } from './the-customers.service';
 import { EquipmentService } from './the-equipment.service';
+import { StockService } from './the-stock.service';
 
 class SwitchDto {
   @IsBoolean() on!: boolean;
@@ -92,12 +93,36 @@ class EquipmentItemDto extends EquipmentChangeDto {
   @IsString() @MaxLength(120) name!: string;
 }
 
+class StockChangeDto {
+  @IsOptional() @IsInt() @Min(0) @Max(1_000_000) count?: number | null;
+  @IsOptional() @IsString() @MaxLength(40) unit?: string | null;
+  @IsOptional() @IsString() @MaxLength(120) place?: string | null;
+  @IsOptional() @IsInt() @Min(0) @Max(1_000_000) lowAt?: number | null;
+  /** The details of the keeper's own, by the name she gave each. */
+  @IsOptional() @IsObject() details?: Record<string, string> | null;
+}
+
+class StockItemDto extends StockChangeDto {
+  @IsString() @MaxLength(120) name!: string;
+}
+
+class StockRecordsDto {
+  @IsArray() @IsString({ each: true }) @MaxLength(60, { each: true }) records!: string[];
+}
+
 class DutiesDto {
   @IsOptional() @IsString() @MaxLength(200) finance?: string | null;
   @IsOptional() @IsString() @MaxLength(200) hr?: string | null;
   @IsOptional() @IsString() @MaxLength(200) chiefExecutive?: string | null;
   @IsOptional() @IsObject() budgetOwners?: Record<string, string | null>;
   @IsOptional() @IsObject() departmentHeads?: Record<string, string | null>;
+}
+
+class StandInDto {
+  @IsOptional() @IsString() @MaxLength(200) forUserId?: string | null;
+  @IsOptional() @IsString() @MaxLength(200) standInUserId!: string | null;
+  @IsOptional() @IsString() @MaxLength(10) from?: string | null;
+  @IsOptional() @IsString() @MaxLength(10) until?: string | null;
 }
 
 class WorkflowsDto {
@@ -180,6 +205,8 @@ class FinanceEvidenceDto {
 
 class FinancePaidDto {
   @IsString() @MaxLength(10) on!: string;
+  /** The receipt, invoice or transfer number, when finance gives one (D-055). */
+  @IsOptional() @IsString() @MaxLength(120) reference?: string;
 }
 
 class AgreementsDto {
@@ -210,6 +237,8 @@ export class SuitesController {
     private readonly filed: ARequestFiledFromItsForm,
     private readonly queue: ApprovalsQueueService,
     private readonly batch: DecisionsInABatchService,
+    /* The stock list, a suite of its own (the 19 December demo run, issue 12). Last and optional, so what builds this positionally still compiles. */
+    @Optional() private readonly stock?: StockService,
   ) {}
 
   @Get()
@@ -557,21 +586,45 @@ export class SuitesController {
   }
 
   @Get('equipment/board')
-  @ApiOperation({ summary: 'Equipment: who has what, and how it is. Admins only.' })
+  @ApiOperation({ summary: 'Equipment: who has what and how it is. Admins and the person who looks after equipment.' })
   equipmentBoard(@CurrentUser() user: CurrentUserData) {
     return this.equipment.board({ userId: user.id, organizationId: user.organizationId });
   }
 
   @Post('equipment/items')
-  @ApiOperation({ summary: 'An admin adds an item, with who has it and how it is' })
+  @ApiOperation({ summary: 'An admin or the keeper adds an item, with who has it and how it is' })
   addEquipment(@CurrentUser() user: CurrentUserData, @Body() dto: EquipmentItemDto) {
     return this.equipment.add({ userId: user.id, organizationId: user.organizationId }, dto);
   }
 
   @Put('equipment/items/:id')
-  @ApiOperation({ summary: 'An admin changes who has an item, or how it is' })
+  @ApiOperation({ summary: 'An admin or the keeper changes who has an item or how it is' })
   changeEquipment(@Param('id') id: string, @CurrentUser() user: CurrentUserData, @Body() dto: EquipmentChangeDto) {
     return this.equipment.change({ userId: user.id, organizationId: user.organizationId }, id, dto);
+  }
+
+  @Get('stock/board')
+  @ApiOperation({ summary: 'The office stock list: each supply, what the keeper chose it records, and the newest moves in and out. Admins and the keeper.' })
+  stockBoard(@CurrentUser() user: CurrentUserData) {
+    return this.stock!.board({ userId: user.id, organizationId: user.organizationId });
+  }
+
+  @Post('stock/items')
+  @ApiOperation({ summary: 'An admin or the keeper adds a supply, with what it records' })
+  addStock(@CurrentUser() user: CurrentUserData, @Body() dto: StockItemDto) {
+    return this.stock!.add({ userId: user.id, organizationId: user.organizationId }, dto);
+  }
+
+  @Put('stock/items/:id')
+  @ApiOperation({ summary: 'An admin or the keeper changes a supply: its count, where it is kept, or a detail it records' })
+  changeStock(@Param('id') id: string, @CurrentUser() user: CurrentUserData, @Body() dto: StockChangeDto) {
+    return this.stock!.change({ userId: user.id, organizationId: user.organizationId }, id, dto);
+  }
+
+  @Put('stock/records')
+  @ApiOperation({ summary: 'The keeper chooses what each item on the stock list records' })
+  chooseStockRecords(@CurrentUser() user: CurrentUserData, @Body() dto: StockRecordsDto) {
+    return this.stock!.chooseWhatEachItemRecords({ userId: user.id, organizationId: user.organizationId }, dto.records);
   }
 
   @Get('for-whom')
@@ -602,6 +655,12 @@ export class SuitesController {
   @ApiOperation({ summary: 'An admin says who holds each duty. A duty given as null is cleared; one left out is kept.' })
   setDuties(@CurrentUser() user: CurrentUserData, @Body() dto: DutiesDto) {
     return this.suites.setDuties({ userId: user.id, organizationId: user.organizationId }, dto);
+  }
+
+  @Put('duties/stand-in')
+  @ApiOperation({ summary: 'Somebody approves in another person’s place, from a first to a last day (Hafsah, 14 December 2026). An admin names one for anybody; anybody else only for themselves. A stand-in given as null ends it now.' })
+  setStandIn(@CurrentUser() user: CurrentUserData, @Body() dto: StandInDto) {
+    return this.suites.setStandIn({ userId: user.id, organizationId: user.organizationId }, { forUserId: dto.forUserId ?? null, standInUserId: dto.standInUserId ?? null, from: dto.from ?? null, until: dto.until ?? null });
   }
 
   @Get('rules/history')
@@ -661,7 +720,7 @@ export class SuitesController {
   }
 
   @Get('spend/finance/totals')
-  @ApiOperation({ summary: 'The month\'s spending added up from the requests, by team and by category, in the organisation\'s currency (month=2026-10; the current month when left out). For whoever looks after finance or an admin only.' })
+  @ApiOperation({ summary: 'The month\'s spending added up from the requests, by team and by category, in the organisation\'s currency (month=2026-10; the current month when left out). For whoever looks after finance, the chief executive or an admin only.' })
   financeTotals(@CurrentUser() user: CurrentUserData, @Query('month') month?: string) {
     return this.finance.totals({ userId: user.id, organizationId: user.organizationId }, month);
   }
@@ -697,7 +756,7 @@ export class SuitesController {
   @Post('spend/requests/:id/paid')
   @ApiOperation({ summary: 'Finance marks a checked request to spend paid, with the day it was paid (on: YYYY-MM-DD)' })
   financePaid(@Param('id') id: string, @CurrentUser() user: CurrentUserData, @Body() dto: FinancePaidDto) {
-    return this.finance.paid({ userId: user.id, organizationId: user.organizationId }, id, dto.on);
+    return this.finance.paid({ userId: user.id, organizationId: user.organizationId }, id, dto.on, undefined, dto.reference);
   }
 
   @Get('spend/mine')

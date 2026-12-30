@@ -102,7 +102,7 @@ function setup(opts: { on?: boolean } = {}) {
   };
   const svc = new LeavingBoardService(prisma);
   const as = (userId: string) => ({ userId, organizationId: ORG });
-  return { svc, as, lists, briefRead };
+  return { svc, as, lists, briefRead, prisma };
 }
 
 const LABELS = /\b(PIP|exit|at[- ]risk|low[- ]performer|flight risk|resigned|fired|score|rating)\b/i;
@@ -155,6 +155,22 @@ describe('Grace, an admin', () => {
     await expect(svc.step(as('u-grace'), l.id, 'handover', { ownerUserId: 'u-tomas' }, TODAY)).rejects.toThrow(BadRequestException);
     await expect(svc.step(as('u-grace'), l.id, 'party', { done: true }, TODAY)).rejects.toThrow(new BadRequestException(LEAVING_REFUSED.noSuchStep));
     await expect(svc.step(as('u-wairimu'), l.id, 'pay', { done: true }, TODAY)).rejects.toThrow(ForbiddenException);
+  });
+
+  /* D-06-11 (20-day run): Craig's leaving list ran and his password still signed him in, and he was offered for new work. */
+  it('marking access done ends Tom\'s way in here, and his roster line stays, marked as gone', async () => {
+    const { svc, as, prisma } = setup();
+    const { lists: [l] } = await svc.start(as('u-grace'), { personId: 'p-tom', lastDay: '2026-10-09' }, TODAY);
+    prisma.user = { findFirst: jest.fn(async ({ where }: any) => (where.id === 'u-tom' ? { id: 'u-tom', organizationId: ORG } : null)), update: jest.fn(async () => ({})) };
+    prisma.person.updateMany = jest.fn(async () => ({ count: 1 }));
+    prisma.groundParticipant = { updateMany: jest.fn(async () => ({ count: 2 })) };
+    /* The membership goes too since D-06-11's second half (1cbadcfa8); the stub had no deleteMany, so the step threw. */
+    prisma.organizationMembership.deleteMany = jest.fn(async () => ({ count: 1 }));
+    prisma.organizationMembership.findMany = jest.fn(async ({ where }: any) => (where.userId === 'u-tom' ? [] : Object.keys(roles).map((u) => ({ userId: u, user: { firstName: users[u][0], lastName: users[u][1] } }))));
+    await svc.step(as('u-grace'), l.id, 'access', { done: true }, TODAY);
+    expect(prisma.user.update).toHaveBeenCalledWith({ where: { id: 'u-tom' }, data: expect.objectContaining({ isActive: false }) });
+    expect(prisma.person.updateMany).toHaveBeenCalledWith({ where: { organizationId: ORG, linkedUserId: 'u-tom', active: true }, data: expect.objectContaining({ active: false }) });
+    expect(prisma.groundParticipant.updateMany).toHaveBeenCalledWith({ where: { userId: 'u-tom', leftAt: null, ground: { organizationId: ORG } }, data: expect.objectContaining({ leftAt: expect.any(Date) }) });
   });
 
   it('is offered a list for Samuel, who already left, and his list says who took over and when, and nothing of what was handed over', async () => {

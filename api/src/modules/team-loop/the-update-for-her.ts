@@ -42,7 +42,9 @@ export async function theAsksStillWaiting(prisma: any, a: { principalUserId: str
     if (g.state !== 'asked' || !g.askedAt) continue;
     const c = a.contacts.find((x) => String(x.contactKey ?? '').toLowerCase() === String(g.askedOfEmail ?? '').toLowerCase());
     const sent: any[] = c ? (await prisma.principalMaterial.findMany({ where: { principalUserId: a.principalUserId, fromUserId: `contact:${c.id}` } }).catch(() => [])) ?? [] : [];
-    if (!sent.some((m) => new Date(m.receivedAt).getTime() >= new Date(g.askedAt as any).getTime()) && g.askedOfName) quiet.push(g.askedOfName);
+    /* Somebody in a check-in she runs answers there: what they said in it since the ask is a message too (change A, round 2). */
+    const said = c?.userId ? await Promise.resolve(prisma.conversationTurn?.findFirst?.({ where: { role: 'PERSON', createdAt: { gte: new Date(g.askedAt as any) }, checkIn: { participant: { userId: c.userId } } }, select: { id: true } })).catch(() => null) : null;
+    if (!said && !sent.some((m) => new Date(m.receivedAt).getTime() >= new Date(g.askedAt as any).getTime()) && g.askedOfName) quiet.push(g.askedOfName);
   }
   return { quiet, notGone };
 }

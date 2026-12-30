@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { GroundScenario } from '@prisma/client';
 import { ReportsService } from './reports.service';
 import { boardAs, AMINA, BARAKA, JUMA } from '../board/the-switchboards-sections-harness';
@@ -69,12 +70,11 @@ function makeService(ground: any, userRole: 'ADMIN' | 'MEMBER' = 'MEMBER', untol
   ];
   const prisma: any = new Proxy({
     ground: { findUnique: jest.fn(async () => clone()) },
-    user: {
+    ...usersWhoBelongAtHome({
       findUnique: jest.fn(async ({ select }: any) => {
-        if (select && 'awaitingOrgApproval' in select) return { awaitingOrgApproval: false };
         return { role: userRole, organizationId: 'org-1' };
       }),
-    },
+    }),
     groundDocument: { findMany: jest.fn(async () => []) },
     personObjective: { findMany: jest.fn(async () => untold) },
     checkIn: { findMany: jest.fn(async () => []), aggregate: jest.fn(async () => ({ _max: { sessionNumber: 1 } })), count: jest.fn(async () => 0) },

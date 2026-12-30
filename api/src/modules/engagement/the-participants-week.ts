@@ -1,3 +1,8 @@
+import { aNumber, button, circles, headline, list, quoted as inABlock, say, sayAll, section, small, type AWrittenEmail } from '../email/the-email-parts';
+import type { DeliveryContext } from '../email/delivery.service';
+import { mayBeQuoted, whatTheyNowSaySaid } from '../conversation/their-words-as-said';
+import { thePromisesNow } from '../board/where-each-thing-stands-now';
+import { waitingForAnAdminsYesIn } from '../participants/held-for-a-seat';
 import { GroundStatus } from '@prisma/client';
 import { theConfirmedWaits, whatTheyTriedInFull } from '../grounds/a-wait-is-the-speakers-account';
 import { A_GROUND_NO_MESSAGE_IS_ABOUT } from '../grounds/a-ground-that-has-ended';
@@ -9,6 +14,10 @@ import { theOwnWeekOf, theOwnKept, theOwnKeptWords } from '../grounds/your-board
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
 import { theOrganisationsZone } from '../../common/the-organisations-own-day';
 import { everyRowAPageAtATime } from '../whatsapp/every-row-a-page-at-a-time';
+import { inThisRunsOrganisation } from '../../common/at-each-organisations-own-hour';
+import { cleanText } from '../reports/what-the-record-actually-holds';
+import { theLinesThisReaderMayRead, thePerson, theirOwnLinesWhereverTheyAre } from '../conversation/who-may-read-a-line';
+import { theOpenWaits } from '../account/a-wait-is-open';
 
 /**
  * THE PARTICIPANT'S WEEK, BY EMAIL (decision 109; engagement spec section 25), FROM THEIR OWN YOU BOARD.
@@ -116,7 +125,7 @@ export interface TheirWeek {
   /** What they said they would do, still open, in their own words. */
   open: string[];
   /** The same, with the check-in and the day each was said, where known: each is then said on its own (messages test, 19 October, finding 14). */
-  openSaid?: { text: string; checkIn: string; day: string | null }[];
+  openSaid?: { text: string; checkIn: string; day: string | null; since?: WhatWasSaidSince; /** Their words, only where typed word for word. */ theirWords?: string }[];
   /** What they kept, in their own words, where the count can say which (finding 14: "You kept the one thing" said not which). */
   keptWhat?: string[];
   /**
@@ -139,6 +148,49 @@ export interface TheirWeek {
   saidToWaitOnYou?: { who: string | null; what: string; checkIn: string; note?: string }[];
 }
 
+/** The line said since about a promise still open: who said it ("you", a first name, or "somebody in the check-in"), on which day, in their words. */
+export interface WhatWasSaidSince { who: string; day: string | null; words: string; /** Quoted only where they typed it word for word (mayBeQuoted). */ saidWordForWord?: boolean }
+
+/**
+ * WHAT WAS SAID SINCE OF EACH OPEN PROMISE, FROM THE ONE LINE THE RECORD KEEPS ON IT (Msingi round 8, U-D). Imani read "Two things you said
+ * you would do are still open" about her Kisumu report, sent on 18 November, and her Nakuru run, reported at 0.8 percent on 11 November. The
+ * line that says where each promise stands is read by the model when the check-in's records are kept and kept on the promise
+ * (`saidSinceEntryId`, board.listener readWhatWasSaidOfThePromises); the lead's board says it (3953070a4), and so does her own week now. It
+ * settles nothing. Her own line is "you"; a colleague is named only where the check-in lets its people see each other. A line taken off the
+ * record since is not said.
+ */
+export async function whatWasSaidSinceOf(
+  prisma: any,
+  board: { saidYoudDo?: { id?: string; text: string; checkIn: string; state?: string }[] } | null | undefined,
+  open: { text: string; checkIn: string }[],
+  ownParticipantIds: string[],
+  zone?: string,
+): Promise<Map<string, WhatWasSaidSince>> {
+  const out = new Map<string, WhatWasSaidSince>();
+  const key = (o: { text: string; checkIn: string }) => `${o.checkIn}|${o.text}`;
+  const wanted = new Set(open.map(key));
+  const idOf = new Map((board?.saidYoudDo ?? []).filter((s) => s?.id && wanted.has(key(s))).map((s) => [String(s.id), key(s)] as [string, string]));
+  if (!idOf.size) return out;
+  const promises: any[] = await thePromisesNow(prisma, { id: { in: [...idOf.keys()] }, status: 'UNKNOWN', saidSinceEntryId: { not: null } }, {
+    select: { id: true, participantId: true, saidSinceEntryId: true, ground: { select: { peersVisibleToEachOther: true, whoSeesTargets: true } } },
+  });
+  if (!Array.isArray(promises) || !promises.length) return out;
+  const lines: any[] = (await Promise.resolve(prisma.recordEntry?.findMany?.({
+    /* Each line only where the person whose promise it is may read it (who-may-read-a-line.ts): never a line about a colleague. */
+    where: { disputedAt: null, OR: promises.map((p) => ({ id: p.saidSinceEntryId, ...theLinesThisReaderMayRead(thePerson(p.participantId), p.ground?.whoSeesTargets) })) },
+    select: { id: true, participantId: true, text: true, createdAt: true, saidWordForWord: true, participant: { select: { nameGiven: true, user: { select: { firstName: true, lastName: true } } } } },
+  })).catch(() => [])) ?? [];
+  for (const p of promises) {
+    const line = (Array.isArray(lines) ? lines : []).find((l) => l.id === p.saidSinceEntryId);
+    const words = line ? cleanText(String(line.text ?? '')).trim() : '';
+    if (!words) continue;
+    const named = p.ground?.peersVisibleToEachOther !== false ? nameToCall(line.participant) : null;
+    const who = ownParticipantIds.includes(line.participantId) ? 'you' : named && aNameToList(named) ? named : 'somebody in the check-in';
+    out.set(idOf.get(String(p.id))!, { who, day: line.createdAt ? whenItWas(new Date(line.createdAt), 'weekdayAndDay', zone) : null, words, saidWordForWord: line.saidWordForWord === true });
+  }
+  return out;
+}
+
 /** The day the first thing counted was said, where that is less than four weeks ago; otherwise null and the count says "in the last four weeks". */
 export function theDayTheCountBegins(rows: readonly { createdAt?: Date | string | null }[], now: Date, zone?: string): string | null {
   const times = rows.map((r) => (r.createdAt ? new Date(r.createdAt).getTime() : NaN)).filter((t) => Number.isFinite(t));
@@ -148,37 +200,15 @@ export function theDayTheCountBegins(rows: readonly { createdAt?: Date | string 
   return whenItWas(new Date(first), 'weekdayAndDay', zone);
 }
 
-/** The email, or null where nothing useful is left to say. Full sentences, numbers in words, no colon anywhere. */
-/** The greeting carries no note about who can read it. */
-export function theirWeekInWords(firstName: string | null | undefined, w: TheirWeek) {
+const AT_MOST_OF_EACH = 3;
+/** "The pricing sheet" inside a sentence: its opening little word is small, and a name keeps its capital. */
+const inTheSentence = (t: string) => trimmed(t).replace(/^(?:The|A|An|My|Your|Their|His|Her|Our)\b/, (w) => w.toLowerCase());
+
+/** The email, or null where nothing useful is left to say. Only they get it. */
+export function theirWeekInWords(firstName: string | null | undefined, w: TheirWeek, link: string): AWrittenEmail | null {
   /* A kept count of nothing is not said: "You kept none of two" is a verdict, and the open things below it say what is true. */
   const kept = w.kept && w.kept.of > 0 && w.kept.kept > 0 ? w.kept : null;
-  const facts: string[] = [];
-  if (kept) facts.push(kept.of === kept.kept && kept.of === 1 ? 'You kept the one thing you said you would do' : kept.of === kept.kept ? `You kept all ${aNumberInWords(kept.of)} things you said you would do` : `You kept ${aNumberInWords(kept.kept)} of the ${aNumberInWords(kept.of)} ${thing(kept.of)} you said you would do`);
-  if (w.waitingOnYou.length) facts.push(`${aNumberInWords(w.waitingOnYou.length)} ${w.waitingOnYou.length === 1 ? 'request is' : 'requests are'} waiting on you`);
-  if (!facts.length && w.open.length) facts.push(`${cap(aNumberInWords(w.open.length))} ${thing(w.open.length)} you said you would do ${w.open.length === 1 ? 'is' : 'are'} still open`);
-  if (!facts.length && w.waitingOn.length) facts.push(`You are waiting on ${aNumberInWords(w.waitingOn.length)} ${thing(w.waitingOn.length)}`);
-  if (!facts.length) return null;
-  const subject = facts.map((f, i) => (i ? `${f.charAt(0).toLowerCase()}${f.slice(1)}` : cap(f))).join('; ');
-
-  const lines = [`Hello ${firstName?.trim() || 'there'}. Here is your week.`];
-  if (kept) {
-    /* Which, where the count can say: its own words, at most three (messages test, 19 October, finding 14). */
-    const which = (w.keptWhat ?? []).length === kept.kept && kept.kept <= 3 ? `, ${listed(quoted(w.keptWhat!))}` : '';
-    const when = w.keptSince ? `since ${w.keptSince}` : 'in the last four weeks';
-    lines.push(kept.of === 1 ? `You kept the one thing you said you would do ${when}${which}.` : kept.kept === kept.of ? `You kept all ${aNumberInWords(kept.of)} things you said you would do ${when}${which}.` : `You kept ${aNumberInWords(kept.kept)} of the ${aNumberInWords(kept.of)} things you said you would do ${when}${which}.`);
-  }
-  if (w.openSaid?.length) {
-    /* EACH ON ITS OWN, WITH WHERE AND WHEN IT WAS SAID (messages test, 19 October, finding 14): "Follow up with her" in a list of three said
-       nothing about which customer or when. The latest first; the rest are counted, and are on their page. */
-    const n = w.openSaid.length;
-    lines.push(`${cap(aNumberInWords(n))} ${thing(n)} you said you would do ${n === 1 ? 'is' : 'are'} still open.`);
-    for (const o of [...w.openSaid].reverse().slice(0, 3)) lines.push(`${o.day ? `On ${o.day}, in` : 'In'} "${o.checkIn}", you said "${trimmed(o.text)}".`);
-    if (n > 3) lines.push(`The other ${aNumberInWords(n - 3)} ${n - 3 === 1 ? 'is' : 'are'} on your page.`);
-  } else if (w.open.length) {
-    const shown = w.open.slice(0, 3);
-    lines.push(`${cap(aNumberInWords(w.open.length))} ${thing(w.open.length)} you said you would do ${w.open.length === 1 ? 'is' : 'are'} still open, ${listed(quoted(shown))}${w.open.length > 3 ? `, and ${aNumberInWords(w.open.length - 3)} more` : ''}.`);
-  }
+  const open = (w.openSaid?.length ? w.openSaid : w.open.map((text) => ({ text, checkIn: '', day: null } as NonNullable<TheirWeek['openSaid']>[number]))).slice().reverse();
   /* One line for one thing waited for (finding 14: David read the same wait twice, once with "from the lawyers" and once without). */
   const waitedFor = new Map<string, { what: string; from: string | null }>();
   for (const d0 of w.waitingOn) {
@@ -187,13 +217,41 @@ export function theirWeekInWords(firstName: string | null | undefined, w: TheirW
     const had = waitedFor.get(key);
     if (!had || (!had.from && d.from)) waitedFor.set(key, d);
   }
-  for (const d of theSameWaitOnce([...waitedFor.values()]).slice(0, 3)) lines.push(`You are waiting for "${trimmed(d.what)}"${d.from && !saysTheSameThing(d.what, d.from) ? ` from ${d.from}` : ''}${d.andFor ? `, and for ${trimmed(d.andFor)}` : ''}.`);
-  for (const r of w.waitingOnYou.slice(0, 3)) lines.push(`${cap(r.who ?? 'somebody')} ${r.who === 'you' ? 'are' : 'is'} waiting for "${trimmed(r.what)}" from you in "${r.checkIn}".`);
-  for (const r of (w.saidToWaitOnYou ?? []).slice(0, 3)) {
-    const who = cap(r.who && r.who !== 'you' ? r.who : 'somebody');
-    lines.push(`${who} says the work is waiting for "${trimmed(r.what)}" from you in "${r.checkIn}". That is what ${who === 'Somebody' ? 'they' : who} said, and you have not said it yourself. Say in your check-in whether it is yours to give.${r.note ? ` ${r.note}` : ''}`);
-  }
-  return { subject, lines, linkLabel: 'Open your page' };
+  const waits = theSameWaitOnce([...waitedFor.values()]);
+  const claimed = w.saidToWaitOnYou ?? [];
+  if (!kept && !open.length && !waits.length && !w.waitingOnYou.length) return null;
+  const n = w.waitingOnYou.length;
+  /* A promise somebody has said something about since is said with that line, never as still open with nothing said (U-D). */
+  const quiet = open.filter((o) => !o.since);
+  const spoken = open.filter((o) => !!o.since);
+  const subject = kept ? (kept.kept === kept.of ? `You did ${kept.of === 1 ? 'the one thing' : `all ${kept.of} things`} you said you would` : `You did ${kept.kept} of the ${kept.of} things you said you would`)
+    : n ? `${n} ${n === 1 ? 'person is' : 'people are'} waiting for something from you`.replace(/^\d+ people are/, 'People are').replace(/^1 person is/, 'Somebody is')
+      : quiet.length ? `${quiet.length} ${thing(quiet.length)} you said you would do ${quiet.length === 1 ? 'is' : 'are'} still open`
+      : spoken.length ? `What was said about ${spoken.length === 1 ? 'the thing' : `the ${spoken.length} things`} you said you would do`
+        : `You are waiting for ${waits.length} ${thing(waits.length)}`;
+  /* Their words quoted only where they typed them word for word; the record's sentence about it is said plainly (D-02-R26-04). */
+  const anOpenOne = (o: NonNullable<TheirWeek['openSaid']>[number]) => {
+    const where = o.checkIn ? `You said this${o.day ? ` on ${o.day}` : ''}, in ${o.checkIn}` : null;
+    const words = o.theirWords ? `“${trimmed(o.theirWords)}.”` : `${cap(trimmed(o.text))}.`;
+    const whoSaid = o.since ? `${o.since.day ? `On ${o.since.day}, ${o.since.who}` : `Since then, ${o.since.who}`} said` : '';
+    const since = !o.since ? '' : mayBeQuoted(o.since.saidWordForWord) ? ` ${whoSaid} “${trimmed(o.since.words)}”.` : ` ${whatTheyNowSaySaid(whoSaid, o.since.words)}`;
+    return inABlock(words, where ? `${where}.${since}`.replace(/\.$/, since ? '.' : '') : null);
+  };
+  const theOnes = (heading: string, them: typeof open) => (them.length ? section(heading) + them.slice(0, AT_MOST_OF_EACH).map(anOpenOne).join('') + (them.length > AT_MOST_OF_EACH ? say(`${them.length - AT_MOST_OF_EACH} more ${them.length === AT_MOST_OF_EACH + 1 ? 'is' : 'are'} on your page.`) : '') : '');
+  return {
+    subject,
+    html: headline(`Your week${firstName?.trim() ? `, ${firstName.trim()}` : ''}`)
+      + (kept ? aNumber({ colour: kept.kept === kept.of ? 'green' : 'blue', n: kept.kept, after: `of ${kept.of} ${thing(kept.of)} done`, below: w.keptSince ? `Since ${w.keptSince}.` : 'In the last four weeks.', picture: circles(kept.kept, kept.of) }) : '')
+      + (kept && kept.kept <= AT_MOST_OF_EACH && (w.keptWhat ?? []).length === kept.kept ? list(w.keptWhat!.map((x) => `${cap(trimmed(x))}.`)) : '')
+      + theOnes('Still open', quiet) + theOnes('What was said since', spoken)
+      + (waits.length || n || claimed.length ? section('Waiting') + sayAll(
+        ...waits.slice(0, 3).map((d) => `You’re waiting for ${inTheSentence(d.what)}${d.from && !saysTheSameThing(d.what, d.from) ? ` from ${d.from}` : ''}${d.andFor ? `, and for ${trimmed(d.andFor)}` : ''}.`),
+        ...w.waitingOnYou.slice(0, 3).map((r) => `${cap(r.who ?? 'somebody')} ${r.who === 'you' ? 'are' : 'is'} waiting for ${inTheSentence(r.what)} from you.`),
+        /* A wait only the speaker claims is told as what they said, never as a fact (decision 137). */
+        ...claimed.slice(0, 3).map((r) => `${cap(r.who && r.who !== 'you' ? r.who : 'somebody')} says the work is waiting for ${inTheSentence(r.what)} from you. If it isn’t yours to give, say so in your check-in.${r.note ? ` ${r.note}` : ''}`),
+      ) : '')
+      + button(link, 'Open your page') + small('Only you get this email.'),
+  };
 }
 
 /**
@@ -204,7 +262,7 @@ export async function sendTheParticipantsWeeks(
   deps: {
     prisma: any;
     board: { forReader: (reader: { userId: string; email: string; organizationId: string; role: string }) => Promise<any> };
-    email: { sendYourWeek: (to: string, subject: string, lines: string[], linkLabel: string, linkUrl: string) => Promise<unknown> };
+    email: { sendYourWeek: (to: string, mail: AWrittenEmail, context?: DeliveryContext) => Promise<unknown> };
     frontendUrl: string;
   },
   now: Date = new Date(),
@@ -215,54 +273,57 @@ export async function sendTheParticipantsWeeks(
   let began: Date;
   try { began = await theEngagementMoment(prisma, now); } catch { return { tried: 0 }; }
   const rows: any[] = await everyRowAPageAtATime((page: any) => prisma.groundParticipant.findMany({
-    where: { userId: { not: null }, managingOnly: false, ground: { status: { notIn: TERMINAL } } },
+    where: { userId: { not: null }, managingOnly: false, ground: { status: { notIn: TERMINAL }, ...inThisRunsOrganisation() } },
     select: {
       id: true, userId: true, groundId: true, partyType: true,
-      ground: { select: { label: true, report: { select: { releasedAt: true } }, runsUntilEnded: true, endsAt: true, timelineDays: true, createdAt: true } },
+      ground: { select: { label: true, initiatorId: true, report: { select: { releasedAt: true } }, runsUntilEnded: true, endsAt: true, timelineDays: true, createdAt: true } },
       checkIns: { where: { status: 'COMPLETED', completedAt: { gte: began } }, select: { id: true }, take: 1 },
     },
     orderBy: { id: 'asc' },
     ...page,
   }), 1000);
-  const open = new Map<string, { labels: Set<string>; participantIds: string[]; groundIds: string[]}>();
+  const open = new Map<string, { labels: Set<string>; participantIds: string[]; groundIds: string[]; places: { participantId: string; runsIt: boolean }[] }>();
   for (const r of rows) {
     const stillGoing = (r.checkIns?.length ?? 0) > 0 || thereIsASessionToCome(r.ground, now);
     if (!stillGoing) continue;
-    const o = open.get(r.userId) ?? { labels: new Set<string>(), participantIds: [], groundIds: [] };
+    const o = open.get(r.userId) ?? { labels: new Set<string>(), participantIds: [], groundIds: [], places: [] };
     o.labels.add(r.ground.label);
     o.groundIds.push(r.groundId);
     o.participantIds.push(r.id);
+    o.places.push({ participantId: r.id, runsIt: r.ground.initiatorId === r.userId });
     open.set(r.userId, o);
   }
   const link = `${(deps.frontendUrl || '').replace(/\/$/, '')}/you`;
   let tried = 0;
   for (const [userId, mine] of open) {
     try {
-      const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, firstName: true, role: true, organizationId: true, isActive: true, deletedAt: true, awaitingOrgApproval: true } });
-      if (!user?.email || user.deletedAt || user.isActive === false || user.awaitingOrgApproval) continue;
+      const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, firstName: true, role: true, organizationId: true, isActive: true, deletedAt: true } });
+      if (!user?.email || user.deletedAt || user.isActive === false) continue;
+      /* Nor anybody waiting for an admin's yes where their week is read, by the one reader of waiting (group C third review). */
+      if (await waitingForAnAdminsYesIn(prisma, user.organizationId, userId)) continue;
       const board = await deps.board.forReader({ userId, email: user.email, organizationId: user.organizationId, role: user.role });
       const inOpen = (label: string) => mine.labels.has(label);
       /* What they are waiting on: their own handoffs, in their own words, in check-ins still going. Who they wait on is said only where they named a
          person who is somebody the check-in lets them see (peers visible), or in their own words for it. */
       const waits: any[] = await prisma.groundDependency.findMany({
-        where: { fromParticipantId: { in: mine.participantIds }, status: { in: ['WAITING', 'BLOCKING'] }, clearedAt: null },
+        where: theOpenWaits({ fromParticipantId: { in: mine.participantIds } }),
         select: { what: true, onLabel: true, ground: { select: { label: true, peersVisibleToEachOther: true } }, onParticipant: { select: { nameGiven: true, user: { select: { firstName: true, lastName: true } } } } },
         orderBy: { createdAt: 'asc' },
       });
       /* What they kept, only from check-ins still going: their own settled commitments there, in the last four weeks. */
       /* Their own words, for "my supervisor" said back to them as "your supervisor". */
-      const ownLines: any[] = await Promise.resolve(prisma.recordEntry?.findMany?.({ where: { participantId: { in: mine.participantIds }, disputedAt: null }, select: { text: true } }) ?? []).catch(() => []);
-      const commitments: any[] = await Promise.resolve(prisma.groundCommitment.findMany({
-        where: { groundId: { in: mine.groundIds }, participantId: { in: mine.participantIds }, status: { in: ['DONE', 'NOT_DONE'] } },
+      const ownLines: any[] = await Promise.resolve(prisma.recordEntry?.findMany?.({ where: { disputedAt: null, ...theirOwnLinesWhereverTheyAre(mine.places) }, select: { text: true } }) ?? []).catch(() => []);
+      const commitments: any[] = await thePromisesNow(prisma, { groundId: { in: mine.groundIds }, participantId: { in: mine.participantIds }, status: { in: ['DONE', 'NOT_DONE'] } }, {
         select: { status: true, createdAt: true, settledAt: true, text: true },
-      })).catch(() => []);
+      });
       /* The day each open thing was said, in the organisation's own zone. */
       const zone = await theOrganisationsZone(prisma, user.organizationId).catch(() => null);
       const own = theOwnWeekOf(board);
+      const since = await whatWasSaidSinceOf(prisma, board, own.open, mine.participantIds, zone ?? undefined);
       /* Which of the waits on them only the speaker claims: no promise of theirs in that check-in names it (decision 137). */
       const onThem: any[] = await Promise.resolve(prisma.groundDependency.findMany({
-        where: { onParticipantId: { in: mine.participantIds }, status: { in: ['WAITING', 'BLOCKING'] }, clearedAt: null },
-        select: { id: true, groundId: true, onParticipantId: true, what: true, triedSaid: true, ground: { select: { label: true } } },
+        where: theOpenWaits({ onParticipantId: { in: mine.participantIds } }),
+        select: { id: true, groundId: true, onParticipantId: true, what: true, triedSaid: true, triedSaidAt: true, ground: { select: { label: true } } },
       })).catch(() => []);
       const confirmed = await theConfirmedWaits(prisma, Array.isArray(onThem) ? onThem : []);
       const onlyClaimed = new Map((Array.isArray(onThem) ? onThem : []).filter((d) => !confirmed.has(d.id)).map((d) => [`${d.ground?.label ?? ''}|${(d.what ?? '').trim().toLowerCase()}`, d] as [string, any]));
@@ -271,7 +332,7 @@ export async function sendTheParticipantsWeeks(
       const week: TheirWeek = {
         kept: theOwnKept(Array.isArray(commitments) ? commitments : [], now),
         open: own.open.filter((s) => inOpen(s.checkIn)).map((s) => s.text),
-        openSaid: own.open.filter((s) => inOpen(s.checkIn)).map((s) => ({ text: s.text, checkIn: s.checkIn, day: s.saidAt ? whenItWas(s.saidAt, 'weekdayAndDay', zone ?? undefined) : null })),
+        openSaid: own.open.filter((s) => inOpen(s.checkIn)).map((s) => ({ text: s.text, checkIn: s.checkIn, ...(s.theirWords ? { theirWords: s.theirWords } : {}), day: s.saidAt ? whenItWas(s.saidAt, 'weekdayAndDay', zone ?? undefined) : null, ...(since.has(`${s.checkIn}|${s.text}`) ? { since: since.get(`${s.checkIn}|${s.text}`) } : {}) })),
         keptWhat: theOwnKeptWords(Array.isArray(commitments) ? commitments : [], now),
         keptSince: theDayTheCountBegins(Array.isArray(commitments) ? commitments : [], now, zone ?? undefined),
         waitingOn: waits.filter((d) => inOpen(d.ground?.label)).filter((d) => !!d.what?.trim()).map((d) => ({
@@ -286,9 +347,9 @@ export async function sendTheParticipantsWeeks(
         }),
         theirOwnWords: (Array.isArray(ownLines) ? ownLines : []).map((l) => String(l?.text ?? '')).filter(Boolean),
       };
-      const words = theirWeekInWords(user.firstName, week);
+      const words = theirWeekInWords(user.firstName, week, link);
       if (!words) continue;
-      await deps.email.sendYourWeek(user.email, words.subject, words.lines, words.linkLabel, link);
+      await deps.email.sendYourWeek(user.email, words, { kind: 'OTHER', organizationId: user.organizationId });
       tried++;
     } catch {
       /* One person's email that could not be put together never stops the others. */

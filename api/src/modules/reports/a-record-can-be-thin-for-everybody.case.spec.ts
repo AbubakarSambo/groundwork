@@ -10,7 +10,7 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { everybodySaidLittle, A_PARTY_SAID_LITTLE_UNDER_CHARS } from './a-record-can-be-thin-for-everybody';
+import { everybodySaidLittle, theThinRecordNote, A_PARTY_SAID_LITTLE_UNDER_CHARS } from './a-record-can-be-thin-for-everybody';
 
 const said = (label: string, charCount: number) => ({ label, charCount });
 
@@ -60,11 +60,16 @@ describe('and the corpus carries whichever applies', () => {
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/^\s*\/\/.*$/gm, '');
 
-  it('prefers the relative notice and falls back to the absolute one', () => {
-    expect(src).toContain('relativeThinNotice || everybodySaidLittle(turnCounts, relativeThinNotice)');
+  it('prefers the relative notice and falls back to the absolute one, as the writer is handed it', () => {
+    const relative = theThinRecordNote([{ label: 'The initiator', charCount: 3000, owes: true }, { label: 'Participant B', charCount: 120, owes: true }]);
+    expect(relative).toBe("NOTE: Participant B's record contains significantly fewer exchanges. A further session from that party would strengthen the cross-reference.\n\n");
+    const everybody = [{ label: 'The initiator', charCount: 170, owes: true }, { label: 'Participant B', charCount: 160, owes: true }];
+    expect(theThinRecordNote(everybody)).toBe(everybodySaidLittle(everybody, ''));
+    expect(theThinRecordNote(everybody)).not.toBe('');
   });
 
   it('and it is still the same variable the corpus is built from', () => {
+    expect(src).toContain('const thinNotice = theThinRecordNote(turnCounts);');
     expect(src).toContain('thinNotice +');
   });
 });

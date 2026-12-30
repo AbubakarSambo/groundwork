@@ -89,7 +89,8 @@ describe('what only she can decide is read from the record whole', () => {
     expect(report).toContain('Should leadership raise the inspection delay with the NMDPRA chief executive? NMDPRA licence variation still has no inspection date. That one is stuck. Funmi Adebayo has it.');
     expect(report).toContain('It is waiting on NMDPRA.');
     expect(report).toContain('What settlement range may Legal offer BuildRight at the mediation? On BuildRight, mediation is on 3 December. Ifeoma Chukwu has it. It is needed by 3 December 2026.');
-    expect(decide.title).toBe('What needs a decision');
+    /* Changed 28 December for the report style (D-045): every heading says its point, from what the part holds, and the year's first sentence is its slide's title. */
+    expect(decide.title).toMatch(/waits? for a decision from/);
     expect(decide.lines.join(' ')).toContain('What settlement range may Legal offer BuildRight at the mediation?');
 
     const ask = thePagesOfHerRecord(theDraftOf(c), 'own').map((p) => p.content).join('\n');

@@ -1,3 +1,4 @@
+import { NOT_SHARED_YET } from './who-may-read-this-check-in';
 import { theirOwnSessionNumberIn } from './the-session-a-person-is-on';
 import { aRoundCouldHaveBeenAnswered } from './a-round-that-could-be-answered';
 import { CHECK_INS_ARE_PAUSED } from '../billing/the-trial-grace';
@@ -11,10 +12,12 @@ import { theAwayLine } from '../suites/who-is-away';
 import { isNotLetInYet } from './who-an-admin-did-not-let-in';
 import { theNotJoinedYetLine } from './invited-not-joined-yet';
 import { theCheckIn, yourCheckIn } from './which-check-in-it-is';
-import { wasAQuietClose, AN_ANSWER } from './an-answer-includes-a-refusal';
+import { theCountSaid } from './this-sessions-count';
+import { wasAQuietClose, isAnAnswer } from './an-answer-includes-a-refusal';
 import { checksInOnlyWhenTheyChoose } from './the-lead-checks-in-when-they-choose';
 import { isShut } from './a-ground-that-has-ended';
 import { sentencesIn } from '../presentation/where-a-sentence-actually-ends';
+import { inTheTeamsNumbering } from '../board/which-round-is-open';
 
 /**
  * WHAT NEEDS YOU, GATHERED ACROSS EVERY CHECK-IN YOU CAN SEE (C1, U.5). The one read behind Today,
@@ -50,13 +53,23 @@ export interface Need {
   detail: string | null;
   action: { label: string; to: string };
   groundId: string;
+  /** On your own turn only: whether it is your first check-in in this check-in. Today says it in the title; the You board says it under the check-in's name. */
+  first?: boolean;
   /** Whose organisation it belongs to, so "Choose an organisation" can count each one's. */
   organizationId: string;
   /**
-   * Set when this item is also on the check-in's own board, under "What needs you in this check-in" (request 122).
-   * The board page draws Today's items for its check-in, so it leaves these out rather than say each one twice.
+   * What the lead presses on the check-in's board for this item, as the board serves it to her: a decision's "Yes" and "No",
+   * or the one named button to where it is settled (request 112 b). The board draws Today's items for its own check-in
+   * (R7-4), so this is how a decision keeps its buttons there. Only on an item from a check-in the reader runs.
    */
-  onTheBoardToo?: true;
+  boardAction?: unknown;
+  /**
+   * Where a decision from the board's own rows comes from, in the prototype's words, said after its why on the board: "You", "This comes
+   * from Amani Wekesa.", "This comes from a blocker that keeps coming back." or "Decision needed" (second board review, wording).
+   */
+  from?: string;
+  /** Set on an item that is one of the risk store's risks, so the lead's weekly letter, which reads this list, says it under what is at risk (R7-8). */
+  aRisk?: true;
   /**
    * MISSED CHECK-INS, told to the person first (decision 136). Only on the person's own item about their own missed check-ins: the check-in where
    * the reason they give is kept, and the reason they already gave. Never on anybody else's Today.
@@ -64,6 +77,8 @@ export interface Need {
   missedReason?: { checkInId: string; given: string | null };
   /** The check-in this item belongs to, in its own words (request 152, 2), so a reader in several can see which one. Empty where the item is not about one check-in. */
   checkInLabel?: string;
+  /** The ids of the records it is about (a wait, a promise, a risk's item, a request, a fee note), so Today says each thing once (what-needs-you-said-once.ts). */
+  about?: string[];
 }
 
 export interface ComingUp {
@@ -74,6 +89,8 @@ export interface ComingUp {
   /** The check-in it is about, and the day that check-in started, so two close names can be told apart by the thing and not by a clause in the sentence (request 193). */
   groundId?: string;
   checkInStartedOn?: string;
+  /** A day with no time, such as the day a check-in ends (stored as midnight). The screen says the day alone, never "3am" (screenshot audit, 17 December). */
+  dayOnly?: true;
 }
 
 /** The check-in a "coming up" row is about, by id, with the day it started when that is known. */
@@ -162,9 +179,9 @@ export interface Reader {
    * Faraji joined a check-in through an open link while there was no free seat for him; his
    * account and his participant row both exist (so `whatTheyMayRead` correctly calls him "own" -
    * he is not a stranger, and the ground-level rule has not changed for anybody it already covers),
-   * but he is still `awaitingOrgApproval`: queued for an admin to let him into the organisation, the
-   * same hold `WhoIsWaitingAtTheDoorService` reads for "Almost in". The conversation layer already
-   * refuses him at the gate (conversation.service.ts, `CANNOT_CHECK_IN_YET`) - but Today still read
+   * but he is still waiting: queued for an admin to let him into the organisation, the
+   * same hold `WhoIsWaitingAtTheDoorService` reads for "Almost in". He may do his own check-in from his
+   * invitation meanwhile (26 November 2026) - but Today still read
    * "The report for Sales team, Q3 is ready… Read it" and "Your first check-in… Start it" for him,
    * because nothing here asked the question at all. This flag makes Today stop offering either
    * while it is true; it is the caller's job to know whether the reader is currently held (a report
@@ -213,7 +230,7 @@ export function yourTurnIn(g: ListedCheckIn, reader: Pick<Reader, 'userId' | 'no
   if (!me) return null;
   const at = now.getTime();
   const next = sessionsOf(g)
-    .filter((c) => c.participantId === me.id && !(AN_ANSWER as string[]).includes(c.status) && hasOpened(c, at))
+    .filter((c) => c.participantId === me.id && !isAnAnswer(c as any) && hasOpened(c, at))
     .sort((a, b) => a.sessionNumber - b.sessionNumber)[0];
   if (!next) return null;
   const opened = time(next.availableFrom);
@@ -262,8 +279,6 @@ function whoDidNotCheckIn(missed: { name: string | null; isMe: boolean }[]): str
   return missed.length === 1 ? '1 person did not check in before it closed.' : `${missed.length} people did not check in before it closed.`;
 }
 
-const theSession = theCheckIn;
-
 export function whatNeedsYou(
   listAsGiven: ListedCheckIn[],
   reader: Reader,
@@ -271,6 +286,8 @@ export function whatNeedsYou(
   now: Date = new Date(),
   /** What is waiting for this reader to approve, already said (waiting-for-you-to-approve.ts). Only ever the approver's. */
   toApprove: Need[] = [],
+  /** What the reader said they would do and is still open, and who is waiting on them, from each check-in's account (what-needs-you.service.ts). */
+  promises: Need[] = [],
 ): WhatNeedsYou {
   /* Two check-ins of the same name read as two: "Sales team, Q4, started 2 September". A unique name reads as it is. */
   const toldApart = namesTheyCanTellApart(listAsGiven
@@ -294,7 +311,8 @@ export function whatNeedsYou(
   let lineReadyToSend: WhatNeedsYou['lineReadyToSend'] = null;
 
   for (const g of list) {
-    if ((g.status ?? '') === 'AWAITING_APPROVAL' || (g.status ?? '') === 'DECLINED') continue;
+    /* Not running yet: waiting for an admin, or for the person named to run it (said once below), or declined. */
+    if (NOT_SHARED_YET.includes(g.status ?? '') || (g.status ?? '') === 'DECLINED') continue;
     const over = isOver(g);
     const me = (g.participants ?? []).find((p) => p.userId && p.userId === reader.userId) ?? null;
     const iRunIt = !!g.initiatorId && g.initiatorId === reader.userId;
@@ -350,6 +368,7 @@ export function whatNeedsYou(
            * differ only on where in the run it is.
            */
           title: theirFirst ? `Your first check-in for ${g.label}` : `Your next check-in for ${g.label}`,
+          first: theirFirst,
           /*
            * The prototype's second line (today-lead.txt). "Everyone else's answers are read against
            * yours" is true only of the lead's own first check-in, so only they are told it. Nothing
@@ -381,6 +400,7 @@ export function whatNeedsYou(
     }
 
     /* A released report you have not opened. */
+    let reportLink: string | null = null;
     if (g.reportWaitingForMe && !heldFromMyOwn) {
       /*
        * A PARTICIPANT'S REPORT IS THEIR OWN (request 151, S1). Somebody who does not run the check-in reads their own
@@ -392,6 +412,7 @@ export function whatNeedsYou(
           .filter((c) => c.participantId === me.id && c.status === 'COMPLETED')
           .sort((a, b) => (time(b.completedAt) ?? 0) - (time(a.completedAt) ?? 0) || b.sessionNumber - a.sessionNumber)[0]
         : null;
+      reportLink = myLatest ? `/checkin/${myLatest.id}/report` : `/grounds/${g.id}/report`;
       reports.push({
         key: `report-${g.id}`,
         kind: 'ready',
@@ -399,7 +420,7 @@ export function whatNeedsYou(
         title: `${aReportOfToday(g, at) ? 'Today’s report' : 'The report'} for ${g.label} is ready`,
         /* Who differs, from the report (stage 8), or else the report's first sentence. */
         detail: g.whoDiffers ?? firstSentence(g.latestSummary),
-        action: { label: 'Read it', to: myLatest ? `/checkin/${myLatest.id}/report` : `/grounds/${g.id}/report` },
+        action: { label: 'Read it', to: reportLink },
         ...base,
       });
     }
@@ -419,12 +440,16 @@ export function whatNeedsYou(
       });
     }
 
-    /* Your own report from a check-in you finished in the last day. Only you are given it. */
+    /*
+     * Your own report from a check-in you finished in the last day. Only you are given it. ONE ITEM PER REPORT (screenshot audit,
+     * 17 December): for somebody who does not run the check-in, the report above already is this same report, so Halima read
+     * "The report for D1X is ready" and "Your own report for D1X is ready", both opening one page. Whoever runs it has two reports.
+     */
     if (me && !heldFromMyOwn) {
       const last = sessions
         .filter((c) => c.participantId === me.id && c.status === 'COMPLETED' && !wasAQuietClose(c as any) && (time(c.completedAt) ?? 0) > at - DAY)
         .sort((a, b) => (time(b.completedAt) ?? 0) - (time(a.completedAt) ?? 0))[0];
-      if (last) {
+      if (last && reportLink !== `/checkin/${last.id}/report`) {
         ownReports.push({
           key: `own-${g.id}`,
           kind: 'ready',
@@ -486,7 +511,7 @@ export function whatNeedsYou(
       const byId = new Map((g.participants ?? []).map((p) => [p.id, p]));
       const missedIds = [...new Set(rows
         .filter((c: any) => !c.optional && wasAQuietClose(c) && !waitingIds.includes(c.participantId))
-        .filter((c) => !checksInOnlyWhenTheyChoose(byId.get(c.participantId) as any))
+        .filter((c) => !checksInOnlyWhenTheyChoose(byId.get(c.participantId) as any, g.participants as any))
         .filter((c) => !rows.some((o: any) => o.participantId === c.participantId && o.status === 'COMPLETED' && !wasAQuietClose(o)))
         /* A session left quiet on a day they answered another is no miss: that day they checked in. */
         .filter((c: any) => !opensDaily || !aQuietSessionOnADayTheyCheckedIn({ ...c, answers: Array.isArray(c.turns) ? c.turns.length : null }, theirSessions(c.participantId), THE_PRODUCTS_OWN_ZONE))
@@ -518,9 +543,8 @@ export function whatNeedsYou(
           text: served
             /* Where the count names who is missing (whoSays), it is the whole line; where it names nobody, who it waits on is said after it. */
             ? `In ${g.label}, ${g.theCount!.said!.says.charAt(0).toLowerCase()}${g.theCount!.said!.says.slice(1)}${g.theCount!.said!.whoSays ? '' : [whoHasNotYet(missing), whoDidNotCheckIn(missed)].filter(Boolean).map((x) => ` ${x}`).join('')}`
-            : answered === 0
-            ? `In ${g.label}, nobody has checked in for ${theSession(n)}${missing.length ? ' yet' : ''}.${missed.length ? ` ${whoDidNotCheckIn(missed)}` : ''}${notJoined ? ` ${notJoined}` : ''}`
-            : `In ${g.label}, ${answered} of ${total} have checked in for ${theSession(n)}. ${said}`,
+            /* Otherwise the one count's own words for the session, then who it waits on. */
+            : `In ${g.label}, ${theCountSaid(answered, total, 0, n).charAt(0).toLowerCase()}${theCountSaid(answered, total, 0, n).slice(1)}. ${answered === 0 ? [whoDidNotCheckIn(missed), notJoined].filter(Boolean).join(' ') : said}`.trim(),
         };
       }
     }
@@ -542,7 +566,9 @@ export function whatNeedsYou(
          * the team's next. Somebody not let in yet is not part of the team's clock (decision 77).
          */
         const held = new Set((g.participants ?? []).filter(isNotLetInYet).map((p) => p.id));
-        const team = sessions.filter((c) => !held.has(c.participantId));
+        /* In the team's numbering (retest 19, D-08-R17-02): R9-08's Today said "The fourth check-in ... opens" on 28 January, from Bakari's
+           own row number, where the board says check-in 2. */
+        const team = inTheTeamsNumbering(sessions.filter((c) => !held.has(c.participantId)) as any[]) as typeof sessions;
         for (const n of [...new Set(team.filter((c) => c.sessionNumber > teamRound).map((c) => c.sessionNumber))].sort((a, b) => a - b)) {
           const rowsOfIt = team.filter((c) => c.sessionNumber === n);
           if (rowsOfIt.some((c) => hasOpened(c, at))) continue;
@@ -579,7 +605,8 @@ export function whatNeedsYou(
       }
       const ends = time(g.endsAt);
       if ((iRunIt || me) && ends !== null && ends > at && ends <= at + AHEAD) {
-        comingUp.push({ at: new Date(ends).toISOString(), what: `${g.label} ends.`, to: `/grounds/${g.id}`, ...aboutTheCheckIn(g) });
+        /* The end date is a day, not a moment, and it is the check-in that ends ("D1X Pest control offer ends." read as the offer ending). */
+        comingUp.push({ at: new Date(ends).toISOString(), dayOnly: true, what: `The “${g.label}” check-in ends.`, to: `/grounds/${g.id}`, ...aboutTheCheckIn(g) });
       }
     }
   }
@@ -592,7 +619,9 @@ export function whatNeedsYou(
         kind: 'decide',
         title: `${w.label} is waiting for you to approve it`,
         detail: `${w.createdBy} set it up. Nothing goes out until you approve it.`,
-        action: { label: 'Look at it', to: `/grounds/${w.id}` },
+        /* To People and setup, where Approve and "Not this one" are: the check-in's own address landed an admin who is not in it on the
+           board, which has no Approve (20-day run, D-053). */
+        action: { label: 'Look at it', to: `/grounds/${w.id}?tab=people` },
         groundId: w.id,
         organizationId: w.organizationId ?? reader.organizationId,
         ...(w.label?.trim() ? { checkInLabel: w.label.trim() } : {}),
@@ -600,11 +629,36 @@ export function whatNeedsYou(
     }
   }
 
+  /* A CHECK-IN SOMEBODY ELSE SET UP FOR THE READER TO RUN, waiting for their yes (D-271W): Thabo's Today said nothing about the one Baraka
+     set up for him. Read from its stored status, and gone once he confirms it. */
+  for (const g of listAsGiven) {
+    if ((g.status ?? '') !== 'AWAITING_LEAD' || !g.initiatorId || g.initiatorId !== reader.userId) continue;
+    decisions.push({
+      key: `confirm-${g.id}`,
+      kind: 'decide',
+      title: `“${g.label}” is waiting for you to confirm it`,
+      detail: 'It was set up for you to run. Nobody in it is invited until you confirm it.',
+      action: { label: 'Look at it and confirm', to: `/grounds/${g.id}?tab=people` },
+      groundId: g.id,
+      organizationId: g.organizationId ?? reader.organizationId,
+      ...(g.label?.trim() ? { checkInLabel: g.label.trim() } : {}),
+    });
+  }
+
   decisions.push(...toApprove);
-  const needs = [...firstTurns, ...lateTurns, ...reports, ...decisions, ...otherTurns, ...ownReports];
+  /* What you do first, then what you read (screenshot audit, 17 December): reports are to read, so they come after every turn, decision and promise. */
+  const needs = [...firstTurns, ...lateTurns, ...decisions, ...otherTurns, ...promises, ...reports, ...ownReports];
+  /* A CHECK-IN THE READER SET UP THAT AN ADMIN HAS NOT ACCEPTED YET, read from its stored status: Kwabena's Today said only "Nothing needs you
+     right now." the minute after he set one up (20-day run, day 2). Once an admin accepts it, its status moves on and this line goes with it. */
+  const mineWaiting = listAsGiven.filter((g) => (g.status ?? '') === 'AWAITING_APPROVAL' && !!g.initiatorId && g.initiatorId === reader.userId);
+  const waitingLine = mineWaiting.length === 0
+    ? null
+    : mineWaiting.length === 1
+      ? `“${mineWaiting[0].label}” is waiting for an admin in your organisation to accept it. Nobody is invited until they do.`
+      : `${mineWaiting.length} check-ins you set up are waiting for an admin in your organisation to accept them. Nobody is invited until they do.`;
   const said = lineReadyToSend
     ? theInvitationsReadyToSend(lineReadyToSend.count)
-    : (line as { text: string } | null)?.text ?? (myOpenTurn ? `Your check-in for ${myOpenTurn} is open.` : null);
+    : (line as { text: string } | null)?.text ?? (myOpenTurn ? `Your check-in for ${myOpenTurn} is open.` : null) ?? waitingLine;
   return {
     needs,
     count: needs.length,

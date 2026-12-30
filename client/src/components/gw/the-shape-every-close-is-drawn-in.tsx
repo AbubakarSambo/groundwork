@@ -48,14 +48,14 @@ export const CLOSE_SHEET = `
 .gw-close .gw-head .gwui-plain-link { color: rgba(255,255,255,.85); }
 .gw-close .gw-foot { padding: 13px var(--pad); border-top: 1px solid var(--gw-border); display: grid; gap: 9px; }
 
-.gw-close .gw-title { font-size: 15px; font-weight: 700; color: var(--gw-text); line-height: 1.3; }
+.gw-close .gw-title { font-size: 15px; font-weight: 600; color: var(--gw-text); line-height: 1.3; }
 .gw-close .gw-stamp { font-size: 11px; }
 /* One plain sentence, one line - no number, no capitals, no second line under it. */
 .gw-close .gw-lbl {
-  margin-bottom: 9px; font-size: 13px; font-weight: 700; color: var(--gw-sub-d);
+  margin-bottom: 9px; font-size: 13px; font-weight: 600; color: var(--gw-sub-d);
 }
 
-.gw-close .gw-big   { font-size: 14px;   line-height: 1.5; font-weight: 700; }
+.gw-close .gw-big   { font-size: 14px;   line-height: 1.5; font-weight: 600; }
 .gw-close .gw-p     { font-size: 13px;   line-height: var(--lead); }
 /* The ways through. Its own ground so it reads as offered rather than as part of the list above it,
    and never grey ink on a grey field - the border carries the separation, the text stays full. */

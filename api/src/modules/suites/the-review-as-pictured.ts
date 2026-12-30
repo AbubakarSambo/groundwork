@@ -29,7 +29,17 @@ export function theReviewAsPictured(input: {
   personFirst: string
   isThePerson: boolean
   deciderFirst: string | null
+  /** Whether this reader is the one who decides it, so they read "you". */
+  readerDecides?: boolean
+  /**
+   * WHERE THE REVIEW STANDS, from the review's own row (D-16-04, 20-day run: Lilian read "You decided it on 14 January" above "The
+   * review is a draft. Lilian decides."). Null while nobody has decided it. `byFirst` is whoever has decided it now ("you" for the reader).
+   */
+  decided?: { byFirst: string | null; on: string; appealed: boolean } | null
   theirView: string | null
+  /** The day a view given after the decision was added; and whether the person may still add one. */
+  theirViewCameLater?: string | null
+  mayAddTheirView?: boolean
   goalVersions: AGoalVersionRead[]
   directionChanges: ADirectionChange[]
   personParticipantIds: string[]
@@ -50,9 +60,16 @@ export function theReviewAsPictured(input: {
       : 'with no number set for it';
     return `${n(g.count)} on “${clean(g.name)}”, ${against}.`;
   });
-  const done = commitments.filter((c) => c.status === 'DONE').length;
+  /*
+   * EVERY COMMITMENT IS COUNTED, FROM THE TOTALS. The single lines are a few of them, the late ones first, so counting those told somebody who kept
+   * most of what they said that they did a few of a dozen, and said there was none when one was open (the 27 December Busara recording).
+   */
+  const totals = lines.filter((l): l is Extract<ARecordLine, { kind: 'commitments' }> => l.kind === 'commitments');
+  const of = (k: 'made' | 'done' | 'open', s?: 'DONE' | 'OPEN') => (totals.length ? totals.reduce((t, l) => t + l[k], 0) : commitments.filter((c) => !s || c.status === s).length);
+  const made = of('made'), done = of('done', 'DONE'), open = of('open', 'OPEN');
   const outcome = outcomeLines.length ? outcomeLines.join(' ')
-    : commitments.length ? `${Who} did ${n(done)} of the ${n(commitments.length)} things ${isThePerson ? 'you' : 'they'} said ${isThePerson ? 'you' : 'they'} would do.`
+    : made && made === open ? `Nothing ${isThePerson ? 'you' : 'they'} said ${isThePerson ? 'you' : 'they'} would do is settled yet, so the outcome cannot be read from it.`
+    : made ? `${Who} did ${n(done)} of the ${n(made)} things ${isThePerson ? 'you' : 'they'} said ${isThePerson ? 'you' : 'they'} would do.${open ? ` ${n(open)} ${open === 1 ? 'is' : 'are'} still open.` : ''}`
       : 'The record holds no goal and no commitment for this period, so the outcome cannot be read from it.';
 
   /* ADAPTATION: when the direction changed, did they notice and adjust? Read from what became of their goals, and how soon. */
@@ -122,8 +139,42 @@ export function theReviewAsPictured(input: {
     committed,
     blockedOrDropped,
     ownViewHeading: isThePerson ? 'Your own view' : `${personFirst}’s own view`,
-    ownView: input.theirView?.trim() ? `“${clean(input.theirView.trim())}.”` : isThePerson ? 'You have not added your view yet.' : `${personFirst} has not added their view yet.`,
-    decidesHeading: `${input.deciderFirst ?? 'The person who writes it'} decides`,
-    decides: `The review is a draft. ${input.deciderFirst ?? 'Whoever writes it'} decides and gives the reasons. ${isThePerson ? 'You see them, can add your side, and can appeal.' : `${personFirst} sees them, can add their side, and can appeal.`}`,
+    /* Said from the review's state: once it is decided, a view not added is not still to come (D-16-04). A person's gender is never known, so never "their view". */
+    ownView: input.theirView?.trim() ? `“${clean(input.theirView.trim())}.”${input.theirViewCameLater ? ` This was added on ${dayAndMonth(input.theirViewCameLater)}, after the decision.` : ''}`
+      : input.decided ? (isThePerson ? `You did not add your own view before the decision.${input.mayAddTheirView ? ' You can still add it.' : ''}` : `${personFirst}’s own view was not added before the decision.`)
+        : isThePerson ? 'You have not added your own view yet.' : `${personFirst}’s own view is not in yet.`,
+    ...theStageSaid(input),
+  };
+}
+
+/**
+ * WHO DECIDES, AND WHERE IT STANDS, said from the review's state and nothing else (D-16-04). Before the decision: who decides, and
+ * whether the person's own view is in yet, so it is asked for before anyone decides. After it: who decided and on which day.
+ */
+function theStageSaid(input: Parameters<typeof theReviewAsPictured>[0]): { decidesHeading: string; decides: string } {
+  const { personFirst, isThePerson } = input;
+  const d = input.decided ?? null;
+  if (d) {
+    const by = d.byFirst?.trim() || null;
+    const By = by === 'you' ? 'You' : by;
+    const after = isThePerson
+      ? (d.appealed ? 'You have appealed it.' : 'You can read the decision and the reasons, and you can appeal.')
+      : `${personFirst} reads the decision and the reasons${d.appealed ? ', and has appealed it.' : ', and can appeal.'}`;
+    return {
+      decidesHeading: By ? `${By} decided` : 'Decided',
+      decides: `${By ? `${By} decided this review` : 'This review was decided'} on ${dayAndMonth(d.on)}. ${after}`,
+    };
+  }
+  const decider = input.readerDecides ? 'you' : input.deciderFirst?.trim() || null;
+  const Decider = decider === 'you' ? 'You' : decider ?? 'Whoever writes it';
+  const hasView = !!input.theirView?.trim();
+  const view = isThePerson
+    ? (hasView ? 'You have added your own view.' : `Add your own view before ${decider ?? 'the decision'}${decider ? ' decides' : ''}.`)
+    : hasView ? `${personFirst}’s own view is in.`
+      : `${personFirst}’s own view is not in yet, so ${decider === 'you' ? 'ask for it before you decide' : 'it should be asked for before the decision'}.`;
+  const then = isThePerson ? 'You then read the decision and the reasons, and you can appeal.' : `${personFirst} then reads the decision and the reasons, and can appeal.`;
+  return {
+    decidesHeading: `${Decider} ${decider === 'you' ? 'decide' : 'decides'}`,
+    decides: `Nobody has decided this review yet. ${Decider} ${decider === 'you' ? 'decide' : 'decides'} and ${decider === 'you' ? 'give' : 'gives'} the reasons. ${view} ${then}`,
   };
 }

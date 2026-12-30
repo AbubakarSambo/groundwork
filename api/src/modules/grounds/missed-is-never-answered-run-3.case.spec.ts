@@ -17,9 +17,9 @@ const said = (n: number) => ({ ...quiet(n), id: `a${n}`, closedReason: null, tur
 const open = (n: number) => ({ id: `o${n}`, sessionNumber: n, status: 'NOT_STARTED', isSetup: false, optional: false, closedReason: null, turns: [], availableFrom: day(n), createdAt: day(n), completedAt: null, missedReason: null });
 
 const people = [
-  { id: 'p-amina', groundId: 'g1', userId: 'u-amina', acceptedAt: null, partyType: 'PARTICIPANT', managingOnly: false, cameThroughTheLink: false, nameGiven: 'Amina Otieno', user: { firstName: 'Amina', lastName: 'Otieno', awaitingOrgApproval: false }, checkIns: [open(1)] },
-  { id: 'p-jared', groundId: 'g1', userId: 'u-jared', acceptedAt: day(1), partyType: 'PARTICIPANT', managingOnly: false, cameThroughTheLink: false, nameGiven: 'Jared Okoth', user: { firstName: 'Jared', lastName: 'Okoth', awaitingOrgApproval: false }, checkIns: [quiet(1), quiet(2), quiet(3), open(4)] },
-  { id: 'p-hassan', groundId: 'g1', userId: 'u-hassan', partyType: 'PARTICIPANT', managingOnly: false, cameThroughTheLink: false, nameGiven: 'Hassan Mwenda', user: { firstName: 'Hassan', lastName: 'Mwenda', awaitingOrgApproval: false }, checkIns: [said(1), said(2), said(3), open(4)] },
+  { id: 'p-amina', groundId: 'g1', userId: 'u-amina', acceptedAt: null, partyType: 'PARTICIPANT', managingOnly: false, cameThroughTheLink: false, nameGiven: 'Amina Otieno', user: { firstName: 'Amina', lastName: 'Otieno' }, checkIns: [open(1)] },
+  { id: 'p-jared', groundId: 'g1', userId: 'u-jared', acceptedAt: day(1), partyType: 'PARTICIPANT', managingOnly: false, cameThroughTheLink: false, nameGiven: 'Jared Okoth', user: { firstName: 'Jared', lastName: 'Okoth' }, checkIns: [quiet(1), quiet(2), quiet(3), open(4)] },
+  { id: 'p-hassan', groundId: 'g1', userId: 'u-hassan', partyType: 'PARTICIPANT', managingOnly: false, cameThroughTheLink: false, nameGiven: 'Hassan Mwenda', user: { firstName: 'Hassan', lastName: 'Mwenda' }, checkIns: [said(1), said(2), said(3), open(4)] },
 ];
 
 /* Jared accepted his invitation; Hassan opened his check-ins; Amina never accepted (a sign-in made for her is not accepting). */
@@ -50,9 +50,9 @@ describe('a session closed with nothing said is missed, never answered; somebody
     const text = history.map((h) => [h.says, ...h.sessions.map((s) => s.says)].join('\n')).join('\n\n');
     console.log(`THE LEAD READS, OVER TIME:\n${text}`);
     expect(text).not.toMatch(/Amina/);
-    expect(text).not.toMatch(/Jared Okoth has answered/);
+    expect(text).not.toMatch(/Jared Okoth has (?:answered|checked in)/);
     expect(text).toMatch(/In check-in 2, Jared Okoth did not check in before it closed\./);
-    expect(text).toMatch(/Hassan Mwenda has answered 3 check-ins/);
+    expect(text).toMatch(/Hassan Mwenda has checked in 3 times/);
   });
 
   /* CHANGED 1 NOVEMBER 2026: everyone on the check-in is counted (the one count, approved by Hafsah after the prototype's "5 of 6 have
@@ -65,10 +65,10 @@ describe('a session closed with nothing said is missed, never answered; somebody
     } as any, NOW);
     console.log(`THE LEAD READS: ${glance.progress.answeredThisRound} of ${glance.progress.ofPeople}. ${glance.progress.notCountedSays}`);
     expect(glance.progress.ofPeople).toBe(3);
-    expect(glance.progress.notJoinedSays).toBe('One of them was invited and has not joined yet.');
+    expect(glance.progress.notJoinedSays).toBe('One of them has not joined yet.');
   });
 
   it('the line beside it names them plainly', () => {
-    expect(theNotJoinedYetLine(['Amina Otieno'])).toBe('Amina Otieno was invited and has not joined yet.');
+    expect(theNotJoinedYetLine(['Amina Otieno'])).toBe('Amina Otieno has not joined yet.');
   });
 });

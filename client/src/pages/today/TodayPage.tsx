@@ -1,11 +1,10 @@
 import { CheckInOnWhatsApp } from '@/components/gw/CheckInOnWhatsApp'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { aSentenceAsARow } from '@/lib/a-sentence-as-a-row'
 import { boardApi } from '@/api/board'
 import { toast } from 'sonner'
 import { Link, useSearchParams } from 'react-router-dom'
-import { todayApi, type Need } from '@/api/today'
-import { outstandingNotAlreadyShown } from './outstanding-not-already-shown'
+import { todayApi } from '@/api/today'
+import { WhatNeedsYouList } from './WhatNeedsYouList'
 import { withComingUpTellingTwoApart } from './tell-apart-coming-up'
 import { useAuthStore } from '@/stores/auth'
 import { Page, Section, EdgeList, EdgeRow, Button, Note, Empty, ComingUp, Panel, Held } from '@/components/gw/ui'
@@ -16,15 +15,15 @@ import { AppealsToDecide } from '@/components/gw/Suggestions'
 import { groundsApi } from '@/api/grounds'
 import { YouAreIn } from './YouAreIn'
 import { NameYourOrganisation } from './NameYourOrganisation'
-import { TheReasonYouMissed } from './TheReasonYouMissed'
 import { firstWordOfAName } from '@/lib/the-first-word-of-a-name'
 import { RequestLinks } from '@/pages/suites/QueuePage'
 import { yourRequestsApi, reviewsApi } from '@/api/suites'
 import { useSuitesOnForYou } from '@/hooks/useSuitesOnForYou'
 import { useSuitesKnownOffStore } from '@/stores/suites-known-off'
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { todayGreetingLine } from '@/lib/the-greeting-line-does-not-claim-what-needs-you-does-not'
 import { useAnUnfinishedSetup } from '@/pages/auth/entry-handover'
+import { howManyThingsNeedYou } from '@/lib/how-many-things-need-you'
 import { TheSetupNotSavedYet } from '@/components/gw/TheSetupNotSavedYet'
 
 /**
@@ -46,12 +45,10 @@ import { TheSetupNotSavedYet } from '@/components/gw/TheSetupNotSavedYet'
  * yesterday" with the deal ladder, "Your deals", and the chief executive's company priorities. Each
  * waits for the part of the product that holds it (see docs/morning-report-ui.md, U.5).
  *
- * THE LEAD'S DAILY NUDGE'S OWN LINK (decision 120, GET /today/outstanding): three more lists, "Needs
- * you", "Overdue on your team" and "Risks", every sentence already worded by the server. `null` for
- * anybody who is not a lead, or who has nothing outstanding, so a member sees nothing new here. A
- * heading whose list is empty is left out. A sentence "Needs you" shares with "What needs you" above
- * it (same wording, in whole or in part) is left out of "Needs you", so nothing is said twice
- * (outstanding-not-already-shown.ts).
+ * ONE LIST, ONE COUNT, OWNED BY THE SERVER (Msingi round 5, R5-2). "What needs you" is `needs` from
+ * GET /today as served: what needs you on each check-in, and for a lead what the daily summary and the
+ * mail add, each said once, most important first (what-needs-you-said-once.ts on the server). The page
+ * merges nothing; the side menu counts the same list, so the two always agree.
  *
  * REBUILT ON THE DESIGN SYSTEM (journey 3, 23 November 2026): `Page` with the greeting as its title. Before that, REBUILT FROM THE SHARED PARTS (group 2): `Greeting` for the big heading, in place of the old
  * `gw-t-greet`/`gw-today-line` classes; `Section` with its own `note` for "What needs you"; the
@@ -111,10 +108,6 @@ export function TodayPage() {
   const requestsLinkLabel = yourHours.isSuccess ? 'Your own requests' : 'Your own leave and spending requests'
   const grounds = useQuery({ queryKey: ['grounds'], queryFn: groundsApi.list, enabled: !!user && params.get('welcome') === '1', staleTime: 30_000 })
 
-  /* The lead's daily nudge's own link (decision 120): `null` for anybody who is not a lead, or who
-     has nothing outstanding - a member's query simply resolves to nothing drawn. */
-  const outstandingQuery = useQuery({ queryKey: ['today-outstanding'], queryFn: todayApi.outstanding, enabled: !!user, staleTime: 30_000 })
-
   /*
    * A PERSON'S OWN REVIEW APPEAL, ON TODAY (decision 113, engine workspace, 9 October: "the review
    * appeal is drawn" - "Not drawn yet: ... the person's card on Today (mayAppeal, appealSays)").
@@ -126,13 +119,15 @@ export function TodayPage() {
   const myReviews = useQuery({ queryKey: ['suite-reviews-mine-today'], queryFn: reviewsApi.mineQuietly, enabled: !!user && suitesOn.reviews, retry: false })
   const myReviewAppeals = (Array.isArray(myReviews.data) ? myReviews.data : []).filter(r => r.mayAppeal || r.appealSays)
 
-  /* The server's day, so a run on the test clock reads the same day on the screen (in production the two are the same). */
-  const now = data?.now ? new Date(data.now) : new Date()
+  /* The server's day, so a run on the test clock reads the same day on the screen (in production the two are the same). Nothing is
+     said about the time of day or the date until it is in: the first paint read the browser's "Evening, Wednesday 16 December." on a
+     bed in January (D-198). */
+  const now = data ? (data.now ? new Date(data.now) : new Date()) : null
   /* Signup asks for "Your name" in one field, stored whole as `firstName` (AuthPage.tsx), so a real
      signup ("Rukia Otieno") used to greet "Morning, Rukia Otieno". The prototype's greeting is a
      first name alone ("Morning, Wairimu") - firstWordOfAName takes only the first word of it. */
   const name = firstWordOfAName(user?.firstName)
-  const greeting = name ? `${partOfTheDay(now)}, ${name}` : partOfTheDay(now)
+  const greeting = now ? (name ? `${partOfTheDay(now)}, ${name}` : partOfTheDay(now)) : (name ?? '')
   const needs = data?.needs ?? []
   /* Screen fault 4 (final walk): never claim "You have not checked in yet." beside "Nothing needs
      you right now." - see the-greeting-line-does-not-claim-what-needs-you-does-not.ts. */
@@ -140,47 +135,16 @@ export function TodayPage() {
   /* Where each item goes is the server's `to` alone (waiting-for-you-to-approve.ts, what-needs-you.service.ts): an approval opens the
      queue filtered to this reader, and finance's item opens the requests for finance. */
   const comingUp = data?.comingUp ?? []
+  const [allComingUp, setAllComingUp] = useState(false)
 
-  /* The lead's daily nudge's own link (decision 120). Every sentence is already worded by the
-     server; "Needs you" leaves out anything "What needs you" already says, in whole or in part, so
-     nothing is said twice (outstanding-not-already-shown.ts). */
-  const outstanding = outstandingQuery.data ?? null
-  const outstandingNeedsYou = outstanding ? outstandingNotAlreadyShown(needs, outstanding.needsYou, outstanding.about?.needsYou) : []
-  const overdueOnYourTeam = outstanding?.overdueOnYourTeam ?? []
-  const risks = outstanding?.risks ?? []
-  /* What the lead's mail also tells her (request 198, b): the server's own sentences and links, drawn once. Absent for everybody else. */
-  const nobodyHasStarted = data?.forTheLead?.nobodyHasStarted ?? []
-  const whatIWouldDo = data?.forTheLead?.whatIWouldDoThisWeek ?? []
-  /*
-   * ONE LIST, AS THE PROTOTYPE (C1): what needs you, what the lead's nudge adds, and what Groundwork would do, as rows of "What needs
-   * you", most important first, each said once. A row the list already has (the same title) is not added again.
-   */
-  type ARow = { key: string; kind: Need['kind']; title: string; detail?: string; action?: { label: string; to: string } }
-  /* A row is said once: the same title is not added again. Rows are never dropped for sharing words with another (restored, 30 October
-     2026: the word-overlap check dropped a different overdue item or risk, against "understand, don't match"). */
-  const seen = new Set<string>()
-  const once = (r: ARow) => {
-    const t = r.title.trim().toLowerCase()
-    if (seen.has(t)) return false
-    seen.add(t)
-    return true
-  }
-  needs.forEach((n: Need) => once({ key: n.key, kind: n.kind, title: n.title }))
-  const moreRows: ARow[] = [
-    ...nobodyHasStarted.map((n) => ({ key: `started-${n.groundId}`, kind: 'look' as const, title: n.subject, detail: n.lines[0], action: { label: n.linkLabel, to: n.to } })),
-    ...whatIWouldDo.map((w) => {
-      const things = w.lines.slice(1)
-      return { key: `week-${w.groundId}`, kind: 'look' as const, title: things[0] ?? w.lines[0], detail: things.length > 1 ? `In ${w.label}, and ${things.length - 1} more on its board.` : `In ${w.label}.`, action: { label: 'Open', to: `/grounds/${w.groundId}` } }
-    }),
-    ...[...outstandingNeedsYou, ...overdueOnYourTeam, ...risks].map((sentence) => ({ key: sentence, kind: 'look' as const, ...aSentenceAsARow(sentence) })),
-  ].filter(once)
   /*
    * A SETUP LEFT UNFINISHED IS THE FIRST THING THAT NEEDS YOU (Hafsah's blocker, 31 October 2026). Three leads in round 3 told the
    * setup about their team, left before saving, and came back here to "Nothing needs you right now". The lead's setup, kept on the
    * server and read by the one reader Check-ins also uses, is first, with the way back, on any device.
    */
   const unfinished = useAnUnfinishedSetup()
-  const allNeeds = needs.length + moreRows.length + (unfinished ? 1 : 0)
+  /* The one count the side menu also reads (D-029). */
+  const allNeeds = howManyThingsNeedYou(data, unfinished)
   const lineNudge = data?.lineNudge ?? null
   /* "Send it to them again" (the approved journey, stage 8): the invitation's own resend, for each person the line says has not
      joined yet. The lead's own press, so nothing about when anything is sent changes. */
@@ -206,36 +170,10 @@ export function TodayPage() {
     onError: () => toast.error('That didn’t send. Try again.'),
   })
 
-  /* The rows of "What needs you", in order, every one drawn (Hafsah, 21 November: nothing folded away). */
-  const firstStart = needs.findIndex((m: Need) => m.action.label === 'Start it')
-  const needRows: ReactNode[] = [
-    ...(unfinished ? [<TheSetupNotSavedYet key="unfinished" unfinished={unfinished} primary />] : []),
-    ...needs.map((n: Need, i: number) => (
-      <EdgeRow
-        key={n.key}
-        kind={n.kind}
-        /* One line of title: a second sentence goes to the detail line when there is none (Hafsah, 25 October). */
-        title={aSentenceAsARow(n.title, n.detail).title}
-        detail={aSentenceAsARow(n.title, n.detail).detail}
-        to={n.action.to}
-        actions={<>
-          {/* ONE NAVY BUTTON (Hafsah, 30 September): only the first "Start it", the most important, is navy. With the design pass on,
-              every other action is a quiet link. */}
-          <Button kind={!unfinished && n.action.label === 'Start it' && i === firstStart ? 'primary' : 'quiet'} to={n.action.to}>{n.action.label}</Button>
-          {n.missedReason && <TheReasonYouMissed checkInId={n.missedReason.checkInId} given={n.missedReason.given} />}
-        </>}
-      />
-    )),
-    ...moreRows.map((r) => (
-      <EdgeRow key={r.key} kind={r.kind} title={r.title} detail={r.detail} to={r.action?.to}
-        actions={r.action ? <Button kind="quiet" to={r.action.to}>{r.action.label}</Button> : undefined} />
-    )),
-  ]
-
   /* The line under the greeting, with its one quiet link where the server gives one ("Send it to him on WhatsApp", C1). */
   const lede = (
     <>
-      {`${whenItWas(now, 'weekdayAndDay')}.${greetingLine ? ` ${greetingLine}` : ''}`}
+      {now ? `${whenItWas(now, 'weekdayAndDay')}.${greetingLine ? ` ${greetingLine}` : ''}` : ''}
       {lineNudge && <>{' '}<Button kind="quiet" onClick={() => nudge.mutate()} disabled={nudge.isPending || nudge.isSuccess}>{nudge.isSuccess ? 'Sent.' : `Remind ${lineNudge.firstName}`}</Button></>}
       {lineResend && <>{' '}<Button kind="quiet" onClick={() => resend.mutate()} disabled={resend.isPending || resend.isSuccess}>{resend.isSuccess ? 'Sent again.' : resendLabel}</Button></>}
       {lineReadyToSend && <>{' '}<Button kind="quiet" onClick={() => sendReady.mutate()} disabled={sendReady.isPending || sendReady.isSuccess}>{sendReady.isPending ? 'Sending…' : sendReady.isSuccess ? 'Sent.' : lineReadyToSend.label}</Button></>}
@@ -248,19 +186,24 @@ export function TodayPage() {
    * spacing, the sizes and the buttons are the twelve rules' own. In the prototype's order (C1): what needs you, then since yesterday.
    */
   return (
+    <div className="nl">
     <Page
       title={greeting}
       lede={lede}
+      measured
       side={comingUp.length > 0 ? (
+        <div className={allComingUp ? undefined : 'nl-first-two'}>
         <ComingUp items={withComingUpTellingTwoApart(comingUp).map(c => ({
-          when: whenItComes(c.at, now),
+          when: whenItComes(c.at, now ?? undefined, !!c.dayOnly),
           what: c.apart ? `${c.what} (${c.apart})` : c.what,
           to: c.to,
         }))} />
+        {comingUp.length > 2 && <Button kind="quiet" onClick={() => setAllComingUp(v => !v)}>{allComingUp ? 'Show fewer' : `Show ${comingUp.length - 2} more`}</Button>}
+        </div>
       ) : undefined}
     >
       {params.get('welcome') === '1' && (
-        <YouAreIn checkIns={grounds.isSuccess ? (grounds.data?.length ?? 0) : null} mayStart={user?.mayOpenCheckIns !== false} />
+        <YouAreIn checkIns={grounds.isSuccess ? (grounds.data ?? []) : null} me={user?.id} mayStart={user?.mayOpenCheckIns !== false} />
       )}
 
       {/* Everything under the greeting is drawn whole once /today and the reads its parts make are in (page loads, 22 November 2026,
@@ -275,12 +218,11 @@ export function TodayPage() {
         {/* Appeals to decide (C3, U.13): an admin's only. The server refuses anybody else. */}
         {user?.role === 'ADMIN' && <AppealsToDecide />}
 
-        {/* ONE LIST, AS THE PROTOTYPE: what the lead's nudge adds (needs you, overdue on the team, risks) are rows in
-            "What needs you", most important first, never sections of their own. */}
+        {/* ONE LIST, AS THE PROTOTYPE: the server's one list, most important first, with its one count (the side menu's too). */}
         <Section heading="What needs you" note={allNeeds > 1 ? `${allNeeds} things, most important first` : undefined}
           action={<RequestLinks userId={user?.id} requests={{ show: aSuiteIsOnForYou, label: requestsLinkLabel }} />}>
           {data && allNeeds === 0 && <Empty>Nothing needs you right now.</Empty>}
-          {allNeeds > 0 && <EdgeList label="What needs you">{needRows}</EdgeList>}
+          {allNeeds > 0 && <WhatNeedsYouList needs={needs} unfinished={unfinished ? <TheSetupNotSavedYet unfinished={unfinished} primary /> : null} />}
           {isError && (
             <>
               <Note tone="error">What needs you didn’t load. Try again.</Note>
@@ -313,7 +255,7 @@ export function TodayPage() {
                   key={r.id}
                   kind="look"
                   title={r.appealSays ?? 'You can appeal this decision.'}
-                  actions={<Button kind="quiet" to="/suite/reviews">{r.appealSays ? 'Open your appeal' : 'Appeal this decision'}</Button>}
+                  actions={<Button kind="quiet" to={`/suite/reviews/${r.id}`}>{r.appealSays ? 'Open your appeal' : 'Appeal this decision'}</Button>}
                 />
               ))}
             </EdgeList>
@@ -324,5 +266,6 @@ export function TodayPage() {
         <AdminFirstRun />
       </Held>
     </Page>
+    </div>
   )
 }

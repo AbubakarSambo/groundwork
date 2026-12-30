@@ -71,7 +71,8 @@ describe('the wiring itself', () => {
     .replace(/^\s*\/\/.*$/gm, '');
 
   it('reads the shape on every turn and hands it to the block', () => {
-    expect(SRC).toMatch(/const modes = detectUniversalModes\(texts\)/);
+    /* Round 3, group 13: the turn reads the stored role and the shape of what was said, in one return. */
+    expect(SRC).toMatch(/modes: texts\.length \? detectUniversalModes\(texts\) : \[\]/);
     expect(SRC).toMatch(/buildRoleProbeBlock\(roleRead\.fn, roleRead\.confidence, roleRead\.modes\)/);
   });
 
@@ -79,6 +80,9 @@ describe('the wiring itself', () => {
     /* The early return used to sit above the text fetch, which is how the floor was skipped for
        exactly the people the product knows most about. */
     const body = SRC.slice(SRC.indexOf('private async roleReadForThisTurn'), SRC.indexOf('private async roleReadForThisTurn') + 1800);
-    expect(body.indexOf('detectUniversalModes')).toBeLessThan(body.indexOf('>= MIN_COACHING_CONFIDENCE) return'));
+    /* Since round 3, group 13 there is no early return at all: every turn, known function or not, reads the shape. */
+    const read = body.slice(0, body.indexOf('\n  }\n'));
+    expect(read).toMatch(/detectUniversalModes\(texts\)/);
+    expect(read).not.toMatch(/MIN_COACHING_CONFIDENCE\) return|return \{ \.\.\.stored, modes: \[\] \}/);
   });
 });

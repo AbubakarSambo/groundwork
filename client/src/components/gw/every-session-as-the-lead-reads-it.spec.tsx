@@ -73,6 +73,18 @@ describe('every session, as the lead reads it', () => {
     expect(onOpenSession).toHaveBeenCalledWith(37)
   })
 
+  /* Retest 22, D-08-R22-02: Amani has her own check-in in round 1; "Check-in 1" opened her own report in My work, not the team's. */
+  it('opens the team’s report of a check-in the lead also answered herself, never her own report in My work', () => {
+    const onOpenSession = vi.fn()
+    render(
+      <MemoryRouter>
+        <TheReportIsAListOfSessions rows={[{ ...ROWS[1], sessionNumber: 1, myCheckInId: 'df7e89b1' }]} boardRenders onOpenBoard={vi.fn()} onOpenSession={onOpenSession} />
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getAllByRole('button').find((b) => b.textContent?.includes('Check-in 1'))!)
+    expect(onOpenSession).toHaveBeenCalledWith(1)
+  })
+
   it('has no board row when the server says there is no board', () => {
     renderIt(false)
     expect(screen.queryByRole('button', { name: /The board/ })).toBeNull()

@@ -11,15 +11,15 @@
  *   ... --every-read --yes        (every kind a reading gave, too)
  *   ... --label "Sales team, Q4" --yes                                                                                (one check-in)
  */
-import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../src/app.module';
+import { theAppWithNothingStarted } from './a-run-on-a-database';
 import { PrismaService } from '../src/modules/prisma/prisma.service';
 import { GroundsService } from '../src/modules/grounds/grounds.service';
 import { oneOfTheKinds } from '../src/modules/board/the-kind-of-work';
 
 async function main() {
   const yes = process.argv.includes('--yes');
-  const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn'] });
+  const app = await theAppWithNothingStarted(AppModule);
   try {
     const prisma = app.get(PrismaService);
     const grounds = app.get(GroundsService);

@@ -48,13 +48,17 @@ describe('with no time sheet rules set, every reader reads exactly what they rea
     });
 
     /* Changed 22 November 2026 (release test, #51): with no rule, "how many hours" fell through to the files ("the files do not contain any information
-       about hours"). It is answered with the hours she gave this week, and nothing about what the rules ask, because none are set. */
-    it(`${label}: Ask Groundwork answers "how many hours" with the hours she gave, and no rule`, async () => {
+       about hours"). It is answered with the hours she gave this week, and nothing about what the rules ask, because none are set.
+       Changed 19 December 2026 (D-15-R6-01): a rule on the words "my hours" and "my time sheet" answered before the model read the question, so
+       Kofi's "Not my hours, I mean the rule. When does a week get locked?" read his hours total. The rule is gone; Ask's one road reads her hours
+       from the time sheets' own reading (whatAskReads) with every question, and the model answers what she asked. This checks what it reads. */
+    it(`${label}: Ask Groundwork reads "how many hours" from the hours she gave, and no rule`, async () => {
       const o = aTimeSheetsOrganisation({ rules });
       const r: any = await o.assistant.respond(ORG, 'pid-aisha', 'How many hours have I logged this week?').catch(() => null);
-      expect(r?.lane).toBe('log_hours');
-      expect(r.blocks[0].body).toMatch(/^You have (?:not recorded any hours|recorded [^.]+) this week\. You can tell me your hours here at any time/);
-      expect(r.blocks[0].body).not.toMatch(/still need|cut-off/);
+      expect(r?.lane).not.toBe('log_hours');
+      const read = await o.svc.whatAskReads(o.as('u-aisha'), TODAY);
+      expect(read).toMatch(/You have (?:not recorded any hours|recorded [^.]+) this week\./);
+      expect(read).not.toMatch(/still need|The cut-off is/);
     });
 
     it(`${label}: Aisha's Today has no line about her hours`, async () => {
@@ -182,16 +186,32 @@ describe('Aisha, in Sales, reads where she stands, and only she reads it', () =>
     const o = aTimeSheetsOrganisation({ rules: RULES });
     expect(await o.onToday('u-aisha')).toEqual([{
       key: 'time-standing', kind: 'look', title: STANDING,
-      detail: 'Tell Groundwork your hours in your check-in or in Ask Groundwork. There is no grid to fill in.',
+      detail: 'Say your hours in your check-in or in chat. There is no grid to fill in.',
       action: { label: 'See your hours', to: '/suite/time' }, groundId: '', organizationId: ORG,
     }]);
   });
 
+  /* Changed for D-15-09 (20-day run): how many of her hours are billable is said with where she stands.
+     Changed 19 December 2026 (D-15-R6-01): read on Ask's one road with every question, not by a rule on the words; see above. */
   it('in Ask Groundwork', async () => {
     const o = aTimeSheetsOrganisation({ rules: RULES });
-    expect(await o.says('u-aisha', 'How many hours have I logged this week?')).toBe(
-      `${STANDING} You can tell me your hours here at any time, for example "I spent 3 hours on a client today".`,
-    );
+    const r: any = await o.assistant.respond(ORG, 'pid-aisha', 'How many hours have I logged this week?').catch(() => null);
+    expect(r?.lane).not.toBe('log_hours');
+    expect(await o.svc.whatAskReads(o.as('u-aisha'), TODAY)).toContain(`${STANDING} 23 hours of them are billable.`);
+  });
+
+  /* Kofi asked for the rule and read his hours total twice (D-15-R6-01). Asking about the rule is never answered with the hours by a rule on the words. */
+  it('in Ask Groundwork, a question about when the week locks reaches the rule, never the hours total', async () => {
+    const o = aTimeSheetsOrganisation({ rules: { ...RULES, weekLocksOn: 'monday' } });
+    for (const asked of ['what day does my time sheet close each week, and if I miss something after that who do I go to?', 'Not my hours, I mean the rule. When does a week get locked, and who is allowed to unlock it?']) {
+      const r: any = await o.assistant.respond(ORG, 'pid-aisha', asked).catch(() => null);
+      expect(r?.lane).not.toBe('log_hours');
+      expect((r?.blocks ?? []).map((b: any) => b.body ?? '').join(' ')).not.toContain(STANDING);
+    }
+    const read = await o.svc.whatAskReads(o.as('u-aisha'), TODAY);
+    console.log(`WHAT ASK READS FOR AISHA ABOUT HER HOURS\n${read}`);
+    expect(read).toMatch(/Monday/);
+    expect(read).toMatch(/reopen/);
   });
 
   it('after the cut-off has passed, on Saturday', async () => {
@@ -249,6 +269,42 @@ describe('Wairimu, who approves Aisha’s hours, reads her board as before and n
   });
 });
 
+/* D-15-09 (20-day run): Ask said nothing about billable hours had come to her, while the rule says which are billable. */
+describe('how many of her hours this week are billable, for Ask', () => {
+  it('is read by the one billable rule: Internal is not billable', async () => {
+    const o = aTimeSheetsOrganisation({ rules: RULES });
+    const s = await o.svc.standing(o.as('u-aisha'), TODAY);
+    expect(s.recorded).toBe('You have recorded 31 hours this week.');
+    expect(s.billable).toBe('23 hours of them are billable.');
+  });
+});
+
+/* D-15-07 and D-15-06 (20-day run): 14 hours in a day went through with no word, and the same 3 hours twice were kept silently. */
+describe('the day\'s limit and the same hours twice, when hours are said', () => {
+  it('counts the hours already kept that day, and says the same hours again', async () => {
+    const o = aTimeSheetsOrganisation({ rules: { ...RULES, mostHoursADay: 12 } });
+    const six = await o.svc.record(ORG, 'u-aisha', [{ client: 'Lakeside', onDay: '2026-10-07', hours: 6 }]);
+    expect(six.needsApproval).toEqual(['13 hours on Lakeside on 7 October is more than 12 hours, so it needs approval.']);
+    const again = await o.svc.record(ORG, 'u-aisha', [{ client: 'Naivas', onDay: '2026-10-05', hours: 8 }]);
+    expect(again.needsApproval).toEqual([
+      '16 hours on Naivas on 5 October is more than 12 hours, so it needs approval.',
+      'You already had 8 hours on Naivas on 5 October, so these may be the same hours twice.',
+    ]);
+  });
+});
+
+/* D-15-06 (20-day run): Kofi was asked for outside proof to remove his own duplicate. The record shows it, so his word is enough. */
+describe('the same hours twice, one taken back on her word', () => {
+  it('takes back the second of two identical entries, and only when there are two', async () => {
+    const o = aTimeSheetsOrganisation({ rules: RULES });
+    await o.svc.record(ORG, 'u-aisha', [{ client: 'Lakeside', onDay: '2026-10-07', hours: 7 }]);
+    const said = await o.svc.takeBackTheSameHoursAgain(o.as('u-aisha'), { client: 'lakeside', onDay: '2026-10-07', hours: 7 });
+    expect(said).toBe('I have taken off the second 7 hours on Lakeside on 7 October, so it is counted once.');
+    expect(o.entries.filter((e) => e.userId === 'u-aisha' && e.client === 'Lakeside')).toHaveLength(1);
+    expect(await o.svc.takeBackTheSameHoursAgain(o.as('u-aisha'), { client: 'Lakeside', onDay: '2026-10-07', hours: 7 })).toBeNull();
+  });
+});
+
 /* ------------------------------------------- the billing file ------------------------------------------- */
 
 describe('the billing file of approved billable hours', () => {
@@ -266,6 +322,18 @@ describe('the billing file of approved billable hours', () => {
     expect((await o.svc.history(o.as('u-aisha'), 'u-aisha', '2026-09-28')).said).toContain('Grace put these hours in a file for billing on 7 October.');
   });
 
+  /* D-15-08 (20-day run): Kofi's approved hours left the file once he logged 2 more that week. Approved hours stay; the new ones wait. */
+  it('approved hours stay in the file when more hours are added to that week, and the new hours wait', async () => {
+    const o = aTimeSheetsOrganisation({ rules: RULES });
+    o.entries.push({ organizationId: ORG, userId: 'u-aisha', client: 'Naivas', onDay: new Date('2026-10-02T00:00:00.000Z'), minutes: 120, createdAt: new Date('2026-10-05T09:00:00Z') });
+    const f = await o.svc.billingExport(o.as('u-grace'), 'csv', {}, TODAY);
+    expect(f.body.toString('utf8')).toBe([
+      'Client or project,Person,Day,Hours,Week of,Approved by,Approved on',
+      'Naivas,Aisha Otieno,2026-09-30,6,2026-09-28,Wairimu Kamau,2026-10-02',
+      '',
+    ].join('\n'));
+  });
+
   it('Omar, who looks after finance, takes it as Excel, between two days', async () => {
     const o = aTimeSheetsOrganisation({ rules: RULES });
     const f = await o.svc.billingExport(o.as('u-omar'), 'xlsx', { from: '2026-09-28', to: '2026-10-04' }, TODAY);
@@ -274,7 +342,10 @@ describe('the billing file of approved billable hours', () => {
     expect(XLSX.utils.sheet_to_json(sheet, { header: 1 })).toEqual([
       ['Client or project', 'Person', 'Day', 'Hours', 'Week of', 'Approved by', 'Approved on'],
       ['Naivas', 'Aisha Otieno', '2026-09-30', 6, '2026-09-28', 'Wairimu Kamau', '2026-10-02'],
+      /* Added 30 November 2026 (Halden round 2, change C): the hours are totalled by a formula over the rows above. */
+      ['Total', undefined, undefined, 6],
     ]);
+    expect(XLSX.read(f.body, { type: 'buffer', cellFormula: true }).Sheets['Billable hours'].D3.f).toBe('SUM(D2:D2)');
   });
 
   it('an entry Aisha said was billable follows what she said, against the rule for Internal', async () => {

@@ -17,6 +17,8 @@
  * AM alerts" is in the lead's own account (she saw alerts at 7 AM), while the alert nobody answered fired at 02:14.
  * That is a number on the wrong thing, and only the writer can keep it right; the prompt says so.
  */
+import { theSentencesOf } from '../../common/sentences';
+import { A_NUMBER } from '../../common/a-number-as-written';
 
 const UNITS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9 };
 const TEENS: Record<string, number> = { ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
@@ -49,13 +51,13 @@ export function oneWayOfWritingNumbers(text: string): string {
   /* A leading zero on an hour is not a different time. */
   t = t.replace(/\b0(\d):(\d{2})\b/g, '$1:$2');
   /* A worded scale is always a scale: 1.2 million, 2 billion, 450 thousand, 3mn, 2bn. */
-  t = t.replace(/\b(\d[\d,]*(?:\.\d+)?)\s?(thousand|million|billion|mn|bn)\b/gi, (_m, n: string, sc: string) =>
+  t = t.replace(new RegExp(String.raw`\b(${A_NUMBER}(?:\.\d+)?)\s?(thousand|million|billion|mn|bn)\b`, 'gi'), (_m, n: string, sc: string) =>
     String(Math.round(Number(n.replace(/,/g, '')) * SCALE[sc.toLowerCase()])));
   /* A bare k, m or b is a scale only after a currency marker: "KES 1.2m", "$450k". "5m wide" is five metres. */
-  t = t.replace(/((?:KES|Ksh|USD|NGN|N|\$|\u20a6|\u00a3|\u20ac)\s?)(\d[\d,]*(?:\.\d+)?)\s?(k|m|b)\b/gi, (_m, cur: string, n: string, sc: string) =>
+  t = t.replace(new RegExp(String.raw`((?:KES|Ksh|USD|NGN|N|\$|\u20a6|\u00a3|\u20ac)\s?)(${A_NUMBER}(?:\.\d+)?)\s?(k|m|b)\b`, 'gi'), (_m, cur: string, n: string, sc: string) =>
     `${cur}${Math.round(Number(n.replace(/,/g, '')) * SCALE[sc.toLowerCase()])}`);
   /* Without one, both readings are kept, joined, so the line is kept if either is held ("5m" is 5 or 5000000). */
-  t = t.replace(/\b(\d[\d,]*(?:\.\d+)?)(k|m|b)\b/gi, (_m, n: string, sc: string) => {
+  t = t.replace(new RegExp(String.raw`\b(${A_NUMBER}(?:\.\d+)?)(k|m|b)\b`, 'gi'), (_m, n: string, sc: string) => {
     const plain = n.replace(/,/g, '');
     return `${plain}|${Math.round(Number(plain) * SCALE[sc.toLowerCase()])}`;
   });
@@ -70,7 +72,7 @@ export function theNumbersIn(text: string, opts: { words?: boolean } = { words: 
   const t = oneWayOfWritingNumbers(String(text ?? '').replace(IN_QUOTES, ' ').replace(A_DATE, ' '));
   const out: string[] = [];
   for (const m of t.matchAll(/\b\d{1,2}:\d{2}\b/g)) out.push(m[0].replace(/^0(\d)/, '$1'));
-  for (const m of t.replace(/\b\d{1,2}:\d{2}\b/g, ' ').matchAll(/\d[\d,]*(?:\.\d+)?(?:\|\d+)?/g)) out.push(m[0].replace(/,/g, '').replace(/\.0+(?=\||$)/, ''));
+  for (const m of t.replace(/\b\d{1,2}:\d{2}\b/g, ' ').matchAll(new RegExp(String.raw`${A_NUMBER}(?:\.\d+)?(?:\|\d+)?`, 'g'))) out.push(m[0].replace(/,/g, '').replace(/\.0+(?=\||$)/, ''));
   if (opts.words !== false) {
     for (const m of t.toLowerCase().matchAll(/\b[a-z]+\b/g)) if (WORDS[m[0]] != null) out.push(String(WORDS[m[0]]));
   }
@@ -95,7 +97,7 @@ const LINES_IN: Record<string, string[]> = {
   whatTheNumbersSay: ['says', 'soWhat'],
   whatToDo: ['move', 'because', 'startWith'],
   whatThisCannotTellYou: ['why', 'about', 'toKnow'],
-  whatWeFailedToAsk: ['what', 'why'],
+  whatWeFailedToAsk: ['about'],
 };
 
 /**
@@ -118,7 +120,7 @@ export function onlyNumbersTheBlocksHold<T extends Record<string, any>>(judgemen
     });
   }
   if (typeof out.theGap === 'string') {
-    const sentences = out.theGap.split(/(?<=[.!?])\s+/);
+    const sentences = theSentencesOf(out.theGap);
     const kept = sentences.filter((s: string) => !numbersNotHeld(s, held).length);
     if (kept.length && kept.length < sentences.length) {
       leftOut.push(...sentences.filter((s: string) => numbersNotHeld(s, held).length));

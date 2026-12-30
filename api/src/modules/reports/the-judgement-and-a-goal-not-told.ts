@@ -1,4 +1,5 @@
 import { theConversationPointForTheLead } from '../grounds/a-goal-not-told-stays-with-the-lead';
+import { A_NUMBER } from '../../common/a-number-as-written';
 
 /**
  * DECISION 56, POINT 3, FOR THE LEAD'S JUDGEMENT.
@@ -34,7 +35,7 @@ function everyStringIn(v: unknown, out: string[] = []): string[] {
 
 function distinctiveWordsOf(goal: string): string[] {
   const words = (goal.toLowerCase().match(/[a-z]{5,}/g) ?? []).filter((w) => !SMALL_WORDS.has(w));
-  const numbers = goal.match(/\d[\d,.]*/g) ?? [];
+  const numbers = goal.match(new RegExp(String.raw`${A_NUMBER}(?:\.\d+)?`, 'g')) ?? [];
   return [...new Set([...words, ...numbers])];
 }
 

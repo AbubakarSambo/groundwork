@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { ReportsService } from './reports.service';
 
 /**
@@ -41,6 +42,7 @@ async function serve(reader: string) {
   const reads = { findMany: async () => [], findFirst: async () => null, findUnique: async () => null, count: async () => 1, aggregate: async () => ({ _max: {} }) };
   const answered = ['amani', 'juma', 'neema', 'baraka'].map((participantId) => ({ participantId, status: 'COMPLETED' }));
   svc.prisma = new Proxy({
+    ...usersWhoBelongAtHome({ ...reads, findUnique: async () => ({ organizationId: 'org-1' }) as any }),
     ground: {
       ...reads,
       findUnique: async (q: any) => {

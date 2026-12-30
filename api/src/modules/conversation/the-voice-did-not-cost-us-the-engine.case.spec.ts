@@ -159,7 +159,7 @@ describe('the misquote guard is actually in the path', () => {
     .replace(/^\s*\/\/.*$/gm, ' ');
 
   it('is called on the reply before it is stored or shown', () => {
-    expect(src).toMatch(/withoutQuotesTheyDidNotSay\(forHumans\(rawReply\), theirWords\)/);
+    expect(src).toMatch(/withoutQuotesTheyDidNotSay\(forHumans\(rawReply\), quotable\)/); // quotable since R9-19: her words and what is already said
     expect(src).toMatch(/const stripped = \{ text: honest,/);
   });
 
@@ -188,7 +188,12 @@ describe('the rhythm nudge reads what actually happened', () => {
   });
 
   it('and the line it produces goes into the prompt', () => {
-    expect(src).toMatch(/documentNotAsDescribed, rhythmNow, dynamicContext/);
+    /* Changed (round 3, whole suite): groups 10 and 11 (5481c9836, ca6178be4) put the differences to ask and the risks on their work
+       between the document line and the rhythm line, on purpose. What this protects is that the rhythm line is in the prompt that is
+       returned, so it is found there, next to the context it always sat beside. Changed again (round 8, R7-g): where their work stands
+       (whereTheWorkStands) sits just before the rhythm line, on purpose. */
+    const returned = src.slice(src.indexOf('return [systemPrompt, theirLanguage,'));
+    expect(returned.slice(0, returned.indexOf('.join('))).toMatch(/documentNotAsDescribed, theDifferencesToAsk, theRisksOnTheirWork, whereTheWorkStands, rhythmNow, dynamicContext/);
   });
 
   it('never removes a question from a written turn, because that is the probe', () => {

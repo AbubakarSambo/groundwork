@@ -1,5 +1,7 @@
 import { whichRoundIsOpen, inTheTeamsNumbering } from './which-round-is-open';
 import { theDayZone } from '../../common/the-organisations-own-day';
+import { aDayInItsZone } from './a-day-said-in-full';
+import { isAnAnswer } from '../grounds/an-answer-includes-a-refusal';
 /**
  * ONE COUNT FOR THE SESSIONS, FROM THE BOARD'S OWN CLOCK (request 107 e, with request 97 a).
  *
@@ -35,11 +37,8 @@ export const asDate = (d: Date | string | null | undefined): Date | null => {
 };
 
 /** "30 September", counted in the organisation's own day like every board date (B-094), with the year only when it is not this one. */
-export function aDayPeopleRead(d: Date, now = new Date()): string {
-  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: theDayZone(), day: 'numeric', month: 'long', year: 'numeric' }).formatToParts(d);
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
-  const thisYear = new Intl.DateTimeFormat('en-GB', { timeZone: theDayZone(), year: 'numeric' }).format(now);
-  return `${get('day')} ${get('month')}${get('year') === thisYear ? '' : ` ${get('year')}`}`;
+export function aDayPeopleRead(d: Date, now?: Date): string {
+  return aDayInItsZone(d, theDayZone(), false, now);
 }
 
 export function theHeaderSays(openRound: number, planned: number | null, allFinished: boolean): string {
@@ -52,25 +51,56 @@ export function theHeaderSays(openRound: number, planned: number | null, allFini
  * finished on the day its last answer came, or, where somebody did not answer it, ended when the next one began, with how many missed
  * it (Hafsah, 22 November 2026: a session nobody finished is said as missed, never as still waiting). Later ones open on their day.
  */
-export function whatEachSessionSays(n: number, rows: ASessionRow[], openRound: number, now = new Date()): { says: string; openedOn: Date | null } {
-  const forSession = rows.filter((r) => r.sessionNumber === n);
-  const answered = (r: ASessionRow) => r.status === 'COMPLETED' || r.status === 'DECLINED';
-  const allDone = forSession.length > 0 && forSession.every(answered);
+/**
+ * WHY A CHECK-IN HAS OPENED FOR NOBODY YET, FROM ITS STATUS, THE ONE OWNER (D-149, D-245W). An admin has not accepted it, or the lead an
+ * admin named has not taken it on: "Check-in 1 is open now." and "1 person has still to answer." were said of one waiting for Thabo.
+ */
+export function whyItHasNotOpened(status: string | null | undefined, leadFirstName?: string | null): string | null {
+  if (status === 'AWAITING_APPROVAL') return 'an admin has not accepted this check-in';
+  const who = String(leadFirstName ?? '').trim() || 'the person who will run it';
+  if (status === 'AWAITING_LEAD') return `${who} ${who === 'you' ? 'have' : 'has'} not accepted it yet`;
+  return null;
+}
+
+/*
+ * A PERSON'S CHECK-IN THAT HAS NOT OPENED YET BELONGS TO NO ROUND UNTIL IT OPENS (retest 21, D-08-R21-01). On R9-08 twelve people answered
+ * check-in 1 early, and Saida's own first check-in opens on Thursday 21 January; it held the round open, so the board said "Check-in 1
+ * opened on 16 January, and it is still open" while Over time and Ask said it had closed, and the kept round was never taken again
+ * (D-08-R20-01). A row that nobody has touched and whose day has not come waits on nobody yet. Answered is the one rule (isAnAnswer): a
+ * session finished and opened again to take more words stays answered.
+ */
+export const hasOpened = (r: ASessionRow, now: Date): boolean => r.status !== 'NOT_STARTED' || !asDate(r.availableFrom) || asDate(r.availableFrom)!.getTime() <= now.getTime();
+
+/** Whether round n is over, the one rule the board's line, the kept round and Ask read: before the team's round, or everybody whose check-in in it has opened has answered. */
+export function isTheRoundOver(n: number, rows: ASessionRow[], openRound: number, now = new Date()): boolean {
+  const opened = rows.filter((r) => r.sessionNumber === n && hasOpened(r, now));
+  return n < openRound || (opened.length > 0 && opened.every((r) => isAnAnswer(r)));
+}
+
+export function whatEachSessionSays(n: number, rows: ASessionRow[], openRound: number, now = new Date(), accepted = true, because = whyItHasNotOpened('AWAITING_APPROVAL')): { says: string; openedOn: Date | null; closedOn?: Date | null; over: boolean } {
+  /* A check-in nobody has accepted yet has opened for nobody, whatever day its sessions were set for (D-149). */
+  if (!accepted) return { says: `Check-in ${n} has not opened yet, because ${because}.`, openedOn: null, over: false };
+  const forSession = rows.filter((r) => r.sessionNumber === n && hasOpened(r, now));
+  const answered = (r: ASessionRow) => isAnAnswer(r);
   const came = forSession.map((r) => asDate(r.availableFrom)).filter((d): d is Date => !!d && d.getTime() <= now.getTime()).sort((a, b) => a.getTime() - b.getTime())[0] ?? null;
   const firstStart = forSession.map((r) => asDate(r.startedAt)).filter((d): d is Date => !!d).sort((a, b) => a.getTime() - b.getTime())[0] ?? null;
-  const opensLater = forSession.map((r) => asDate(r.availableFrom)).filter((d): d is Date => !!d && d.getTime() > now.getTime()).sort((a, b) => a.getTime() - b.getTime())[0] ?? null;
+  const opensLater = rows.filter((r) => r.sessionNumber === n).map((r) => asDate(r.availableFrom)).filter((d): d is Date => !!d && d.getTime() > now.getTime()).sort((a, b) => a.getTime() - b.getTime())[0] ?? null;
   const openedOn = came ?? firstStart;
-  if (n < openRound || allDone) {
+  if (isTheRoundOver(n, rows, openRound, now)) {
     const lastDone = forSession.map((r) => asDate(r.completedAt)).filter((d): d is Date => !!d).sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
     const missed = forSession.filter((r) => !answered(r)).length;
-    if (missed) return { says: `Check-in ${n} is over, and ${missed === 1 ? 'one person' : `${missed} people`} missed it.`, openedOn };
-    return { says: lastDone ? `Check-in ${n} finished on ${aDayPeopleRead(lastDone, now)}.` : `Check-in ${n} is finished.`, openedOn };
+    /* The round's close (closedOn) is the day its last answer came: what "finished on" says and what the team's report is headed by
+       (D-03-R18-02), never the weekday it was scheduled for. */
+    if (missed) return { says: `Check-in ${n} is over, and ${missed === 1 ? 'one person' : `${missed} people`} missed it.`, openedOn, closedOn: lastDone, over: true };
+    return { says: lastDone ? `Check-in ${n} finished on ${aDayPeopleRead(lastDone, now)}.` : `Check-in ${n} is finished.`, openedOn, closedOn: lastDone, over: true };
   }
-  if (n === openRound) {
-    return { says: openedOn ? `Check-in ${n} opened on ${aDayPeopleRead(openedOn, now)}, and it is still open.` : `Check-in ${n} is open now.`, openedOn };
+  /* The team's session has begun once somebody started it or its day came. Before that it opens on its day, never "is open now": the rule
+     Ask reads too (32aa4a85e, D-285M). */
+  if (n === openRound && (openedOn || !opensLater)) {
+    return { says: openedOn ? `Check-in ${n} opened on ${aDayPeopleRead(openedOn, now)}, and it is still open.` : `Check-in ${n} is open now.`, openedOn, over: false };
   }
-  if (opensLater) return { says: `Check-in ${n} opens on ${aDayPeopleRead(opensLater, now)}.`, openedOn: null };
-  return { says: `Check-in ${n} has not opened yet.`, openedOn: null };
+  if (opensLater) return { says: `Check-in ${n} opens on ${aDayPeopleRead(opensLater, now)}.`, openedOn: null, over: false };
+  return { says: `Check-in ${n} has not opened yet.`, openedOn: null, over: false };
 }
 
 

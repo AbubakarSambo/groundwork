@@ -51,6 +51,9 @@ describe('a-week-on-approved-leave-is-no-miss-in-the-leads-letter', () => {
 describe('an-invitation-says-who-sees-what-you-say', () => {
   require('./an-invitation-says-who-sees-what-you-say.case.spec');
 });
+describe('an-invitation-with-no-telling-writes-it-once', () => {
+  require('./an-invitation-with-no-telling-writes-it-once.case.spec');
+});
 describe('drop-access-run-1-the-weekly-letter', () => {
   require('./drop-access-run-1-the-weekly-letter.case.spec');
 });
@@ -93,9 +96,6 @@ describe('one-mail-per-report-event', () => {
 describe('one-report-one-message', () => {
   require('./one-report-one-message.case.spec');
 });
-describe('quiet-hours-end-at-7-where-the-team-is', () => {
-  require('./quiet-hours-end-at-7-where-the-team-is.case.spec');
-});
 describe('resend-webhook', () => {
   require('./resend-webhook.case.spec');
 });
@@ -122,6 +122,9 @@ describe('the-invite-a-team-update-sends', () => {
 });
 describe('the-join-and-let-in-emails-name-the-check-in', () => {
   require('./the-join-and-let-in-emails-name-the-check-in.case.spec');
+});
+describe('the-leads-line-about-you-is-not-sent-to-you', () => {
+  require('./the-leads-line-about-you-is-not-sent-to-you.case.spec');
 });
 describe('the-leads-picture-mail-is-written-for-her', () => {
   require('./the-leads-picture-mail-is-written-for-her.case.spec');

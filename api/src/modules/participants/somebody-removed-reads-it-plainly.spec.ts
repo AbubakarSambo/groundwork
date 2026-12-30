@@ -10,6 +10,15 @@ describe('somebody who was removed from a check-in', () => {
     await expect(refuseSomeoneHeldForASeat(prisma, 'g', 'u')).rejects.toThrow(REMOVED_FROM_THE_CHECK_IN);
     expect(REMOVED_FROM_THE_CHECK_IN).toBe('You were removed from this check-in, so you can no longer open it. If that is a mistake, ask the person who runs it.');
   });
+  it('reads nothing of an organisation they do not belong to, even where they set the check-in up, and a guest added to it still reads it', async () => {
+    const inIt = (membership: any): any => ({
+      groundParticipant: { findFirst: jest.fn(async () => ({ awaitingSeat: false, leftAt: null, ground: { initiatorId: 'u-lead', createdByUserId: 'u' } })) },
+      ground: { findUnique: jest.fn(async () => ({ organizationId: 'org' })) },
+      organizationMembership: { findUnique: jest.fn(async () => membership) },
+    });
+    await expect(refuseSomeoneHeldForASeat(inIt(null), 'g', 'u')).rejects.toThrow('That check-in could not be found, so go back to your check-ins and open it from the list.');
+    await expect(refuseSomeoneHeldForASeat(inIt({ id: 'm', role: 'GUEST', heldForASeat: false }), 'g', 'u')).resolves.toBeUndefined();
+  });
   it('is read as having left by the one filter every sweep spreads', () => {
     expect(NOT_HELD_FOR_A_SEAT.leftAt).toBeNull();
   });
@@ -24,10 +33,13 @@ describe('somebody who was removed from a check-in', () => {
 describe('every reader of who is on the team leaves out who has left, where it loads them', () => {
   const read = (f: string) => readFileSync(join(__dirname, '..', f), 'utf8');
   it('the board, the lists Today reads and the report all ask for people who have not left', () => {
-    expect(read('board/board.service.ts')).toContain('where: { leftAt: null },\n          select: {\n            id: true, email: true, userId: true, partyType');
+    /* Since Batch S (e35c4cbdb) the board reads everyone, so a report's letters keep meaning the same person, and takes whoever has left out at once. */
+    expect(read('board/board.service.ts')).toContain('(ground as any).participants = (ground.participants ?? []).filter((p: any) => !p.leftAt);');
     expect(read('grounds/grounds.service.ts').match(/participants: \{ where: \{ leftAt: null \}, select/g)!.length).toBeGreaterThanOrEqual(4);
     const reports = read('reports/reports.service.ts');
-    expect(reports).toContain('where: { participant: { groundId, leftAt: null } }');
+    /* Changed (round 8, R7-13, 8396d4f90): the report and its catch-up read the record through one filter, theLinesAReportReads. */
+    expect(reports).toContain('where: theLinesAReportReads(groundId)');
+    expect(read('reports/a-report-is-rebuilt-when-something-new-comes-in.ts')).toContain('({ participant: { groundId, leftAt: null } })');
     expect(reports).toContain('!p.managingOnly && !p.leftAt');
     expect(reports).toContain('&& !(p as any).leftAt');
   });

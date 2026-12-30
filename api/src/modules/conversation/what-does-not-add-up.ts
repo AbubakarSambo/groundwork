@@ -1,4 +1,5 @@
 import { aDealsFigure, theCustomerALineIsAbout } from '../board/a-deals-units-are-not-a-target';
+import { A_NUMBER } from '../../common/a-number-as-written';
 /**
  * WHAT DOES NOT ADD UP, WORKED OUT BY THE PRODUCT AND QUOTED TO THE MODEL.
  *
@@ -81,7 +82,7 @@ const SCALE: Record<string, number> = { k: 1e3, thousand: 1e3, m: 1e6, million: 
 export function numbersWithUnits(text: string): { value: number; unit: string; raw: string }[] {
   const out: { value: number; unit: string; raw: string }[] = [];
   const clean = (text ?? '').replace(/\[VERIFIABILITY:\w+\]\s*/g, '').replace(/\[INFERRED:[^\]]*\]/g, '');
-  const re = /(?:[₦$£€]|\b(?:ngn|naira|usd|n))?\s?(\d[\d,]*(?:\.\d+)?)\s*(k|m|bn|million|thousand|billion)?\b(?:\s*(?:%|percent))?(?:\s+(?:a|per|each|every|of|in|on)\s+)?\s*([a-z]+)?/gi;
+  const re = new RegExp(String.raw`(?:[₦$£€]|\b(?:ngn|naira|usd|n))?\s?(${A_NUMBER}(?:\.\d+)?)\s*(k|m|bn|million|thousand|billion)?\b(?:\s*(?:%|percent))?(?:\s+(?:a|per|each|every|of|in|on)\s+)?\s*([a-z]+)?`, 'gi');
   let m: RegExpExecArray | null;
   while ((m = re.exec(clean))) {
     const value = parseFloat(m[1].replace(/,/g, '')) * (m[2] ? SCALE[m[2].toLowerCase()] ?? 1 : 1);
@@ -126,8 +127,8 @@ const AN_AIM_ON_A_SALES_CHECK_IN = /\b(aim(?:ing)?(?: for)?|target|goal|hope|hop
  * "Fifteen units for Mama Pima is a real expansion". The target's own words are taken out ("my 30-unit target", "a target of 30
  * units"); what is left is read as before. And "10-unit" is 10 units.
  */
-const A_TARGET_WITH_ITS_NUMBER = /\b(?:my|our|the|his|her|their|your|a)\s+\d[\d,]*[-\s]?units?\s+(?:target|goal)\b|\b(?:target|goal)\s+of\s+\d[\d,]*\s*units?\b/gi;
-export const onASalesCheckInRead = (t: string): string => t.replace(A_TARGET_WITH_ITS_NUMBER, ' ').replace(/\b(\d[\d,]*)-(units?)\b/gi, '$1 $2');
+const A_TARGET_WITH_ITS_NUMBER = new RegExp(String.raw`\b(?:my|our|the|his|her|their|your|a)\s+${A_NUMBER}[-\s]?units?\s+(?:target|goal)\b|\b(?:target|goal)\s+of\s+${A_NUMBER}\s*units?\b`, 'gi');
+export const onASalesCheckInRead = (t: string): string => t.replace(A_TARGET_WITH_ITS_NUMBER, ' ').replace(new RegExp(String.raw`\b(${A_NUMBER})-(units?)\b`, 'gi'), '$1 $2');
 /** The text with its aim clauses taken out: "500 birds, aiming for 400 eggs a day" leaves "500 birds". A comma inside a number
     ("KES 15,000 deposit") is not a clause: split there, "Jane will pay a KES 15,000 deposit" became "000 deposit", and the check-in
     was handed "That is 0 deposits then 0: up 100%" (engine test, second run, Kevin). */

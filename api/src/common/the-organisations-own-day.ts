@@ -29,13 +29,35 @@ export function theDayZone(): string {
   return zoneOfTheRequest.getStore() ?? THE_PRODUCTS_OWN_ZONE;
 }
 
+/**
+ * THE DAY A MOMENT FALLS ON, as YYYY-MM-DD, in the organisation's zone (the zone in force by default): never the UTC day. Patrick's wait,
+ * raised at 01:14 on 19 January in Kampala (22:14 UTC on the 18th), was given to the reading as said on the 18th, so Ask and the board said
+ * "since Monday 18 January" while My work said 19 January (retest 37, D-03-R37-07).
+ */
+export function theDayOn(d: Date | string | number | null | undefined, zone: string | null | undefined = theDayZone()): string | null {
+  if (d == null) return null;
+  const at = new Date(d as any);
+  if (!Number.isFinite(at.getTime())) return null;
+  return new Intl.DateTimeFormat('en-CA', { timeZone: isAZone(zone) ? zone : THE_PRODUCTS_OWN_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
+}
+
 /** Runs `work` with the organisation's day in force. */
 export function inTheOrganisationsDay<T>(zone: string | null | undefined, work: () => T): T {
   return isAZone(zone) ? zoneOfTheRequest.run(zone, work) : work();
 }
 
+/**
+ * Runs `work` in this organisation's own day, found the one way (`theOrganisationsZone`). A signed-in request is run so by the
+ * interceptor below; a writer with no request (the clock closing a check-in, the hourly catch-up) is run so by its own entry, so a
+ * Nairobi line said at 00:30 is never put on the day before in Lagos (Msingi round 6, R5-8).
+ */
+export async function inTheOrganisationsOwnDay<T>(prisma: Reader, organizationId: string | null | undefined, work: () => T): Promise<Awaited<T>> {
+  const zone = organizationId ? await theOrganisationsZone(prisma, organizationId) : null;
+  return await inTheOrganisationsDay(zone, work);
+}
+
 type Reader = {
-  organization: { findUnique: (a: any) => Promise<any> };
+  organization: { findUnique: (a: any) => Promise<any>; updateMany?: (a: any) => Promise<any> };
   user?: { findMany: (a: any) => Promise<any[]> };
   person?: { findMany: (a: any) => Promise<any[]> };
 };
@@ -43,8 +65,15 @@ type Reader = {
 const remembered = new Map<string, { zone: string; until: number }>();
 const FOR_TEN_MINUTES = 10 * 60 * 1000;
 
-/** Its named zone; else the zone most of its people's numbers belong to; else null (the product's own). */
-export async function theOrganisationsZone(prisma: Reader, organizationId: string, now = Date.now()): Promise<string | null> {
+/** The zone a browser says it is in, sent with each request (client/src/api/client.ts). */
+export const THE_ZONE_HEADER = 'x-time-zone';
+
+/**
+ * Its named zone; else the zone most of its people's numbers belong to; else the zone its admin's browser is in, which is kept as its named
+ * one; else the product's own. Nobody named a zone when an organisation was made, so a team in Nairobi with no numbers yet was scheduled by
+ * Lagos time (Hafsah, 3 December 2026). UTC is not taken from a browser: it says that when it does not know.
+ */
+export async function theOrganisationsZone(prisma: Reader, organizationId: string, now = Date.now(), whereItsAdminIs?: unknown): Promise<string | null> {
   const kept = remembered.get(organizationId);
   if (kept && kept.until > now) return kept.zone;
   let zone: string | null = null;
@@ -65,6 +94,10 @@ export async function theOrganisationsZone(prisma: Reader, organizationId: strin
         if (z) tally.set(z, (tally.get(z) ?? 0) + 1);
       }
       zone = [...tally.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+      if (!zone && isAZone(whereItsAdminIs) && !/^(?:Etc\/)?(?:UTC|GMT)$/i.test(whereItsAdminIs)) {
+        await prisma.organization.updateMany?.({ where: { id: organizationId, timeZone: null }, data: { timeZone: whereItsAdminIs } });
+        zone = whereItsAdminIs;
+      }
     }
   } catch {
     zone = null;
@@ -92,8 +125,9 @@ export class TheOrganisationsOwnDay implements NestInterceptor {
     const req = context.switchToHttp().getRequest?.();
     const organizationId: string | undefined = req?.user?.organizationId;
     if (!organizationId) return next.handle();
+    const whereItsAdminIs = req.user.role === 'ADMIN' ? req.headers?.[THE_ZONE_HEADER] : undefined;
     return new Observable((subscriber) => {
-      theOrganisationsZone(this.prisma as any, organizationId)
+      theOrganisationsZone(this.prisma as any, organizationId, Date.now(), whereItsAdminIs)
         .then((zone) => inTheOrganisationsDay(zone, () => next.handle().subscribe(subscriber)))
         .catch(() => next.handle().subscribe(subscriber));
     });

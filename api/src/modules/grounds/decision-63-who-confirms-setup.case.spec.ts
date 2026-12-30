@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { GroundsService } from './grounds.service';
 import { ContextItemKind } from '@prisma/client';
 import { onlyTheLeadConfirmsSetup } from './who-may-confirm-setup';
@@ -15,7 +16,8 @@ const ONLY_THE_LEAD_CONFIRMS_SETUP = onlyTheLeadConfirmsSetup('Tunde Ade');
  * `declineQuestionForPerson` (a question for somebody on the check-in). The same four cases, on
  * both doors:
  *   1. the lead can;
- *   2. an admin cannot while the lead is still in the organisation, with the plain refusal sentence;
+ *   2. an admin of the organisation can while the lead is still in it, named as an admin (the 19 December demo run, issue 8, an exception
+ *      to decision 63 for Hafsah to confirm; it was refused with the plain sentence);
  *   3. an admin can once the lead has left, and the row a participant may read carries a sentence
  *      naming them;
  *   4. a participant (neither the lead nor an admin) never can.
@@ -27,10 +29,10 @@ const ADMIN_ID = 'admin-1';
 const PARTICIPANT_ID = 'participant-user-1';
 const ORG_ID = 'org-1';
 
-function makeService(opts: { leadIsActive: boolean }) {
-  const groundRow = { id: GROUND_ID, initiatorId: LEAD_ID, organizationId: ORG_ID, status: 'ACTIVE', endState: null };
+function makeService(opts: { leadIsActive: boolean; scenario?: string; leadBelongsTo?: string[] }) {
+  const groundRow = { id: GROUND_ID, initiatorId: LEAD_ID, organizationId: ORG_ID, status: 'ACTIVE', endState: null, scenario: opts.scenario ?? 'PULSE_CHECK' };
   const users: Record<string, any> = {
-    [LEAD_ID]: { isActive: opts.leadIsActive, firstName: 'Tunde', lastName: 'Ade', role: 'LEAD', organizationId: ORG_ID },
+    [LEAD_ID]: { isActive: opts.leadIsActive, ...(opts.leadBelongsTo ? { memberships: opts.leadBelongsTo.map((organizationId) => ({ organizationId })) } : {}), firstName: 'Tunde', lastName: 'Ade', role: 'LEAD', organizationId: ORG_ID },
     [ADMIN_ID]: { isActive: true, firstName: 'Ngozi', lastName: 'Bello', role: 'ADMIN', organizationId: ORG_ID },
     [PARTICIPANT_ID]: { isActive: true, firstName: 'Femi', lastName: 'Okoro', role: 'MEMBER', organizationId: ORG_ID },
   };
@@ -44,8 +46,10 @@ function makeService(opts: { leadIsActive: boolean }) {
     confirmedByAdminNote: null as string | null,
   };
   const prisma: any = {
-    ground: { findUnique: jest.fn(async () => groundRow) },
-    user: { findUnique: jest.fn(async ({ where }: any) => users[where.id] ?? null) },
+    /* As the database answers: only what was asked for, so a writer that does not ask what kind of check-in it is finds none. */
+    ground: { findUnique: jest.fn(async ({ select }: any) => (select ? Object.fromEntries(Object.entries(groundRow).filter(([k]) => select[k])) : groundRow)),
+      findFirst: jest.fn(async ({ select }: any) => Object.fromEntries(Object.entries(groundRow).filter(([k]) => select[k]))) },
+    ...usersWhoBelongAtHome({ findUnique: jest.fn(async ({ where }: any) => users[where.id] ?? null) }),
     groundContextItem: {
       create: jest.fn(async ({ data }: any) => {
         const row = { id: `line-${createdLines.length + 1}`, ...data };
@@ -54,7 +58,7 @@ function makeService(opts: { leadIsActive: boolean }) {
       }),
       findFirst: jest.fn(async ({ where }: any) => {
         if (where.kind === ContextItemKind.QUESTION_FOR_PERSON && where.id === questionLine.id) return { ...questionLine };
-        return null;
+        return where.kind ? null : { id: where.id, kind: ContextItemKind.NOTE };
       }),
       update: jest.fn(async ({ where, data }: any) => {
         Object.assign(questionLine, data);
@@ -72,7 +76,7 @@ function makeService(opts: { leadIsActive: boolean }) {
 
 describe('the refusal an admin or a participant reads', () => {
   it('names the lead and says plainly that nothing was changed', () => {
-    expect(ONLY_THE_LEAD_CONFIRMS_SETUP).toBe('Only Tunde Ade, who runs this check-in, can change how it is set up. An admin can only do that once Tunde has left the organisation. Nothing was changed.');
+    expect(ONLY_THE_LEAD_CONFIRMS_SETUP).toBe('Only Tunde Ade, who runs this check-in, or an admin of the organisation, can change how it is set up. Nothing was changed.');
   });
 });
 
@@ -85,10 +89,10 @@ describe('decision 63: who may confirm setup on a check-in', () => {
       expect((made as any).confirmedByAdminNote).toBeNull();
     });
 
-    it('an admin cannot add a context line while the lead is still in the organisation, and reads the plain refusal', async () => {
+    it('an admin of the organisation can add a context line while the lead is still in it, and the line names them as an admin', async () => {
       const { service } = makeService({ leadIsActive: true });
-      await expect(service.addContextLine(GROUND_ID, ADMIN_ID, { kind: 'NOTE', text: 'We are pausing the pilot.' }))
-        .rejects.toMatchObject({ message: ONLY_THE_LEAD_CONFIRMS_SETUP });
+      const made = await service.addContextLine(GROUND_ID, ADMIN_ID, { kind: 'NOTE', text: 'We are pausing the pilot.' });
+      expect((made as any).confirmedByAdminNote).toBe('Ngozi Bello, an admin of the organisation, confirmed this.');
     });
 
     it('an admin can add a context line once the lead has left the organisation, and the line carries a sentence naming them', async () => {
@@ -121,12 +125,11 @@ describe('decision 63: who may confirm setup on a check-in', () => {
       expect(result.say).toContain('I have left it out.');
     });
 
-    it('an admin cannot confirm or decline a question while the lead is still in the organisation, and reads the plain refusal', async () => {
+    it('an admin of the organisation can confirm or decline a question while the lead is still in it', async () => {
       const { service } = makeService({ leadIsActive: true });
-      await expect(service.confirmQuestionForPerson(GROUND_ID, ADMIN_ID, 'q1', {}))
-        .rejects.toMatchObject({ message: ONLY_THE_LEAD_CONFIRMS_SETUP });
-      await expect(service.declineQuestionForPerson(GROUND_ID, ADMIN_ID, 'q1'))
-        .rejects.toMatchObject({ message: ONLY_THE_LEAD_CONFIRMS_SETUP });
+      const result = await service.confirmQuestionForPerson(GROUND_ID, ADMIN_ID, 'q1', {});
+      expect(result.confirmedByAdminNote).toBe('Ngozi Bello, an admin of the organisation, confirmed this.');
+      expect((await service.declineQuestionForPerson(GROUND_ID, ADMIN_ID, 'q1')).say).toContain('I have left it out.');
     });
 
     it('an admin can confirm a question once the lead has left, and the card carries a sentence naming them', async () => {
@@ -152,6 +155,34 @@ describe('decision 63: who may confirm setup on a check-in', () => {
         .rejects.toMatchObject({ message: ONLY_THE_LEAD_CONFIRMS_SETUP });
       await expect(leadGone.service.declineQuestionForPerson(GROUND_ID, PARTICIPANT_ID, 'q1'))
         .rejects.toMatchObject({ message: ONLY_THE_LEAD_CONFIRMS_SETUP });
+    });
+  });
+
+  /* Leaving one organisation of two leaves its check-ins (27 December 2026), and Ask offers the setup to whoever this rule lets (28 December 2026:
+     the page's rule was not told which organisation the check-in is in, so no admin was ever let in). */
+  it('Ask opens the setup for an admin once the lead has left, also where the lead still belongs to another organisation, and never before', async () => {
+    const opens = (opts: Parameters<typeof makeService>[0], who = ADMIN_ID) => makeService(opts).service.mayOpenSetupChatFor(GROUND_ID, who, ORG_ID);
+    expect(await opens({ leadIsActive: false })).toBe(true);
+    expect(await opens({ leadIsActive: true, leadBelongsTo: ['org-2'] })).toBe(true);
+    expect(await opens({ leadIsActive: true, leadBelongsTo: [ORG_ID, 'org-2'] })).toBe(false);
+    expect(await opens({ leadIsActive: false }, PARTICIPANT_ID)).toBe(false);
+  });
+
+  /* Hafsah, 26 December 2026. Changing a line and leaving a question out let an admin through on a performance plan, because neither read what
+     kind of check-in it is. */
+  describe('a performance check-in is the lead\'s alone to set up while they are here', () => {
+    const doors: [string, (s: GroundsService, who: string) => Promise<unknown>][] = [
+      ['add a line', (s, who) => s.addContextLine(GROUND_ID, who, { kind: 'NOTE', text: 'We are pausing the pilot.' })],
+      ['change a line', (s, who) => s.changeContextLine(GROUND_ID, who, 'line-1', { text: 'We are not pausing the pilot.' })],
+      ['confirm a question', (s, who) => s.confirmQuestionForPerson(GROUND_ID, who, 'q1', {})],
+      ['leave a question out', (s, who) => s.declineQuestionForPerson(GROUND_ID, who, 'q1')],
+    ];
+    it.each(doors)('to %s: the lead may, an admin may not, and an admin may once the lead has left', async (_door, open) => {
+      const here = { leadIsActive: true, scenario: 'PIP' };
+      await expect(open(makeService(here).service, LEAD_ID)).resolves.toBeTruthy();
+      await expect(open(makeService(here).service, ADMIN_ID)).rejects.toMatchObject({ message: onlyTheLeadConfirmsSetup('Tunde Ade', true) });
+      await expect(open(makeService({ leadIsActive: false, scenario: 'PIP' }).service, ADMIN_ID)).resolves.toBeTruthy();
+      await expect(open(makeService({ leadIsActive: true }).service, ADMIN_ID)).resolves.toBeTruthy();
     });
   });
 });

@@ -19,7 +19,7 @@ export const NOT_A_FULL_NUMBER = 'That does not look like a whole phone number. 
  * Country calling codes are one, two or three digits, and no shorter code is the start of a longer
  * one (ITU E.164). 1 and 7 are the one-digit codes; these are the two-digit ones; everything else is three.
  */
-const TWO_DIGIT_CODES = new Set([
+export const TWO_DIGIT_CODES: ReadonlySet<string> = new Set([
   '20', '27', '30', '31', '32', '33', '34', '36', '39', '40', '41', '43', '44', '45', '46', '47', '48', '49',
   '51', '52', '53', '54', '55', '56', '57', '58', '60', '61', '62', '63', '64', '65', '66', '81', '82', '84', '86',
   '90', '91', '92', '93', '94', '95', '98',
@@ -34,8 +34,13 @@ export function callingCodeOf(international: string | null | undefined): string 
   return d.slice(0, 3);
 }
 
-/** The one country whose own numbers start with 0 after the country code (landlines), so a 0 there is part of the number. */
-const ITALY = '39';
+/**
+ * THE COUNTRIES WHERE THE 0 IS PART OF THE NUMBER, dialled after the country code too: Italy and San Marino, and since their
+ * renumbering Côte d'Ivoire (+225 07…), Benin (+229 01…) and Gabon (+241 06…). Everywhere else a 0 after the country code is only
+ * dialled at home. The one list: the migration that tidied the numbers already stored (20261210090000) holds the same codes, and a
+ * spec reads both.
+ */
+export const THE_0_IS_PART_OF_THE_NUMBER: ReadonlySet<string> = new Set(['39', '378', '225', '229', '241']);
 
 export type ATidiedNumber = { number: string } | { refused: string };
 
@@ -75,10 +80,10 @@ export function tidyANumber(raw: string, countryCode?: string | null): ATidiedNu
   /*
    * THE LOCAL 0 LEFT IN AFTER THE COUNTRY CODE ("+254 0181 349 891", found 10 December 2026): somebody who writes the country code and then the number the way
    * they dial it at home keeps a 0 that is never dialled from abroad. It was stored as "+2540181349891", a number no phone has, and WhatsApp could not reach the
-   * person. That 0 is dropped, for every country, except Italy (39), whose numbers really do start with 0.
+   * person. That 0 is dropped, except where the 0 is part of the number (THE_0_IS_PART_OF_THE_NUMBER).
    */
   const code = callingCodeOf(digits);
-  if (code && code !== ITALY && digits.slice(code.length).startsWith('0')) digits = code + digits.slice(code.length).replace(/^0+/, '');
+  if (code && !THE_0_IS_PART_OF_THE_NUMBER.has(code) && digits.slice(code.length).startsWith('0')) digits = code + digits.slice(code.length).replace(/^0+/, '');
   if (digits.length < 8 || digits.length > 15 || digits.startsWith('0')) return { refused: NOT_A_FULL_NUMBER };
   return { number: `+${digits}` };
 }

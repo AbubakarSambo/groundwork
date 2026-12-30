@@ -20,6 +20,8 @@ export const WHAT_STAYS: ReadonlySet<string> = new Set([
   'gw-ob-v2',
   /* Whether this browser shows the design pass (lib/the-design-pass.ts). A setting of the browser, not of a person. */
   'gw-design-pass',
+  /* The random key that says this is the browser an email's button was first opened in (this-browsers-key.ts). Names nobody. */
+  'gw_this_browser',
 ])
 
 /** The one key that is not prefixed: the bearer token itself. */

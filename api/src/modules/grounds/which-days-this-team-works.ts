@@ -54,6 +54,24 @@ export function isAWorkingDay(date: Date, raw: number[] | null | undefined, zone
 }
 
 /**
+ * THE DAYS A LEAD'S MORNING SUMMARY GOES, ONE OWNER (the 21 December demo run, F5.E5). It goes on a day any of her check-ins works, where
+ * her organisation is (the-leads-daily-nudge.ts sends by this). Whatever says when her next summary comes reads it here: on a Friday a
+ * message said "before tomorrow's summary", and the next one was Monday's.
+ */
+export function aMorningSummaryGoesOn(date: Date, grounds: readonly { workingDays?: number[] | null }[], zone?: string | null): boolean {
+  return (grounds.length ? grounds : [{ workingDays: null }]).some((g) => isAWorkingDay(date, g.workingDays, zone));
+}
+
+/** "tomorrow's summary", or the day it goes in words where that is later: "Monday's summary". */
+export function theNextSummarySaid(now: Date, grounds: readonly { workingDays?: number[] | null }[], zone?: string | null): string {
+  for (let i = 1; i <= 7; i += 1) {
+    const day = new Date(now.getTime() + i * 86_400_000);
+    if (aMorningSummaryGoesOn(day, grounds, zone)) return i === 1 ? "tomorrow's summary" : `${DAY_NAMES[theWeekdayIn(day, zone)]}'s summary`;
+  }
+  return "the next summary";
+}
+
+/**
  * Move a date forward to the next day this team works. Returns the same date when it is already a working day.
  *
  * FORWARD, NEVER BACK. Rolling a Saturday check-in back to Friday would move it into a week the

@@ -6,7 +6,11 @@ import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-or
 import { theMonthItCounts, theMonthsDays } from './a-sales-aim-is-counted-from-the-deals';
 import { theCollectionsTypeFor, F } from './the-collections-record';
 import { theBillsOnRecord } from './the-collections-board.service';
+import { currencyIn } from '../principal-work/the-money';
 import { anAmount, thePaidDay, type ABillOnTheBoard } from './the-collections-board';
+import { theCountFromTheItems, theAimOnAnItem } from './an-aim-counted-from-its-items';
+import { theProofOnEachItem } from './the-proof-on-each-item';
+import { theStagesKept } from './a-deals-stages-are-kept';
 
 /**
  * AN AIM'S NUMBER IS COUNTED WHEN IT IS READ, THE SAME WAY ON EVERY PAGE (fix plan, pattern 1; quarter test, 28 October 2026).
@@ -18,17 +22,23 @@ import { anAmount, thePaidDay, type ABillOnTheBoard } from './the-collections-bo
  * asks here: an aim the deals count is counted from the deals, now, under the lead's rule for proof and in the aim's own month; any
  * other aim keeps its stored number.
  */
-export interface AnAimToCount { id: string; name: string | null | undefined; ownerParticipantId?: string | null; count?: number | null; target?: number | null }
+export interface AnAimToCount { id: string; name: string | null | undefined; ownerParticipantId?: string | null; count?: number | null; target?: number | null; direction?: string | null; unit?: string | null }
 
 export async function theAimsCountedNow(
   prisma: any,
   ground: { id: string; organizationId?: string | null; kindOfWork?: string | null; workStages?: unknown },
   aims: readonly AnAimToCount[],
   now: Date = new Date(),
-  opts: { deals?: ADealOnRecord[]; zone?: string } = {},
+  opts: { deals?: ADealOnRecord[]; zone?: string; asOf?: boolean } = {},
 ): Promise<Map<string, ACountFromTheDeals>> {
   if (!aims.length) return new Map();
-  if (!isASalesKind(ground.kindOfWork as any)) return theAimsTheBillsCount(prisma, ground, aims, now, opts.zone);
+  if (!isASalesKind(ground.kindOfWork as any)) {
+    const bills = await theAimsTheBillsCount(prisma, ground, aims, now, opts.zone);
+    /* Anywhere else, an aim that counts things on record is counted from them (an-aim-counted-from-its-items.ts, U6); with asOf, as the
+       items stood at `now`, so a round's own count is read from the same record as today's. */
+    const items = await theAimsTheItemsCount(prisma, ground.id, aims.filter((a) => !bills.has(a.id)), opts.asOf ? now : null);
+    return new Map<string, ACountFromTheDeals>([...items, ...bills]);
+  }
   if (!(await theReleaseOneSalesBoardIsOn(prisma, ground.organizationId ?? null).catch(() => false))) return new Map();
   const deals = opts.deals ?? (await theDealsOnRecord(prisma, ground.id, { paymentRecord: true }).catch(() => [] as ADealOnRecord[]));
   const zone = opts.zone ?? ((ground.organizationId ? await theOrganisationsZone(prisma, ground.organizationId).catch(() => null) : null) ?? THE_PRODUCTS_OWN_ZONE);
@@ -93,14 +103,15 @@ async function theAimsTheBillsCount(
     const days = m.window === 'month' ? theMonthsDays(m.month, now, zone) : null;
     let count = 0;
     let proven = 0;
-    let currency: string | null = null;
+    /* Counted in the aim's own currency, and a payment in another is never added to it. */
+    let currency: string | null = currencyIn(String(a.name ?? ''));
     for (const b of bills) {
       if (a.ownerParticipantId && b.ownerParticipantId !== a.ownerParticipantId) continue;
       const paid = thePaidDay(b, zone);
       if (!paid || (days && (paid < days.from || paid > days.to))) continue;
       const amt = anAmount((b.fields ?? {})[F.amount]);
-      if (!amt) continue;
-      currency = currency ?? amt.currency;
+      if (!amt || (currency && amt.currency !== currency)) continue;
+      currency = amt.currency;
       count += amt.value;
       if (b.proof.length) proven += amt.value;
     }
@@ -108,3 +119,27 @@ async function theAimsTheBillsCount(
   }
   return out;
 }
+
+/**
+ * AN AIM COUNTED FROM THE ITEMS ON RECORD THE READING LINKED TO IT (an-aim-counted-from-its-items.ts; Msingi, U6): the items said done,
+ * and of them the ones the record proves (the-proof-on-each-item.ts). An aim no item is linked to keeps its stored number, as before.
+ */
+async function theAimsTheItemsCount(prisma: any, groundId: string, aims: readonly AnAimToCount[], asOf: Date | null = null): Promise<Map<string, ACountFromTheDeals>> {
+  const out = new Map<string, ACountFromTheDeals>();
+  if (!aims.length || !prisma.workItem?.findMany) return out;
+  const onRecord = ((await Promise.resolve(prisma.workItem.findMany({ where: { groundId }, select: { id: true, name: true, stage: true, fields: true, ownerParticipantId: true, createdAt: true, sourceEntryId: true } })).catch(() => [])) ?? []) as any[];
+  /* As they stood at a moment: each item at the latest stage kept by then, and none that came on record after it. */
+  const items = asOf ? onRecord.filter((i) => !i.createdAt || new Date(i.createdAt) <= asOf).map((i) => {
+    const kept = theStagesKept(i.fields);
+    return kept.length ? { ...i, stage: kept.filter((x) => new Date(x.on) <= asOf).pop()?.stage ?? null } : i;
+  }) : onRecord;
+  const linked = items.filter((i) => theAimOnAnItem(i.fields)?.objectiveId);
+  if (!linked.length) return out;
+  const proven = new Set((await theProofOnEachItem(prisma, groundId, linked, asOf)).keys());
+  for (const a of aims) {
+    const c = theCountFromTheItems({ id: a.id, name: String(a.name ?? ''), target: a.target ?? null, direction: a.direction ?? null, unit: a.unit ?? null }, linked.map((i) => ({ ...i, proven: proven.has(String(i.id)) })));
+    if (c) out.set(a.id, c as unknown as ACountFromTheDeals);
+  }
+  return out;
+}
+

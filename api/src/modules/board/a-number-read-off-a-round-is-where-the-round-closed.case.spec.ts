@@ -18,8 +18,8 @@ describe('a number read off a round updates that round’s snapshot', () => {
         update,
       },
       recordEntry: {
-        findMany: jest.fn(async (args: any) => (args?.where?.checkIn
-          ? [{ text: 'The total amount disbursed for the team this quarter is N31 million.', participantId: 'p-bisi', participant: { partyType: 'INITIATOR' } }]
+        findMany: jest.fn(async (args: any) => (args?.where?.type?.in?.includes('PROGRESS')
+          ? [{ text: 'The total amount disbursed for the team this quarter is N31 million.', type: 'PROGRESS', createdAt: new Date('2026-09-23T15:00:00Z'), checkIn: { sessionNumber: 2 }, participantId: 'p-bisi', participant: { partyType: 'INITIATOR' } }]
           : [])),
       },
       ground: { findUnique: jest.fn(async () => null), update: jest.fn(async () => ({})) },

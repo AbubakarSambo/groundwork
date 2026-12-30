@@ -119,6 +119,15 @@ export interface OpsTodo {
   dueDate: string | null
 }
 
+/** A company that has signed up, read from the product's own record (D-018): how far it has got, and what it has asked us for, in sentences. */
+export interface OpsCompanyThatSignedUp {
+  id: string
+  name: string
+  signedUpAt: string
+  howFar: string
+  asked: string | null
+}
+
 export interface OpsDeployment {
   id: string
   stage: string
@@ -676,6 +685,7 @@ export const opsApi = {
   advancePositioning: (id: string, stage: string) =>
     apiClient.patch(`/ops/commercial/positioning/${id}/stage`, { stage }, QUIET).then((r) => r.data),
   deployments: () => apiClient.get<OpsDeployment[]>('/ops/deployments', QUIET).then((r) => (Array.isArray(r.data) ? r.data : [])),
+  signedUp: () => apiClient.get<OpsCompanyThatSignedUp[]>('/ops/signed-up', QUIET).then((r) => (Array.isArray(r.data) ? r.data : [])),
   campaigns: () => apiClient.get<OpsCampaign[]>('/ops/campaigns', QUIET).then((r) => (Array.isArray(r.data) ? r.data : [])),
   moat: () => apiClient.get<OpsMoat>('/ops/moat', QUIET).then((r) => r.data),
   recordMoat: (body: { componentKey: string; title: string; description?: string; evidenceUrl?: string }) =>

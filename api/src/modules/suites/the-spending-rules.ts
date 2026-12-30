@@ -205,21 +205,6 @@ export function changeSpendRules(kept: SpendRules, input: unknown): { rules: Spe
 
 // ------------------------------------------------ a request ------------------------------------------------
 
-/**
- * The category named in the person's words, matched by its whole name ("fuel", "Kisumu depot").
- * Null when none is named, or when more than one is, so Groundwork asks rather than guesses.
- */
-export function theCategoryIn(words: string | null | undefined, rules: SpendRules): ASpendCategory | null {
-  const cs = rules.categories ?? [];
-  if (!cs.length) return null;
-  const t = ` ${(words ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `;
-  const named = cs.filter((c) => {
-    const w = c.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-    return !!w && (t.includes(` ${w} `) || t.includes(` ${w}s `));
-  });
-  return named.length === 1 ? named[0] : null;
-}
-
 /** A category given by name ("Fuel"), or null when it is not one of the organisation's. */
 export function theCategoryCalled(name: unknown, rules: SpendRules): ASpendCategory | null {
   if (typeof name !== 'string' || !name.trim()) return null;
@@ -262,12 +247,14 @@ export function whichCategoryAgain(rules: SpendRules): string {
  * The evidence needed, in full sentences. For the person asking: "Spending on Fuel needs a receipt, so
  * please keep it for finance." For whoever decides: "Spending on Fuel needs a receipt."
  */
-export function theEvidenceSaid(needs: ReturnType<typeof theEvidenceNeeded>, category: ASpendCategory | null, currency: string | null, you: boolean): string[] {
+export function theEvidenceSaid(needs: ReturnType<typeof theEvidenceNeeded>, category: ASpendCategory | null, currency: string | null, you: boolean, withAFile = false): string[] {
   return needs.map((e) => {
     const what = e.because === 'category' && category
       ? `Spending on ${category.name}${e.above ? ` over ${money(currency, e.above)}` : ''}`
       : e.above ? `Any request over ${money(currency, e.above)}` : 'Every request';
     if (!you) return `${what} needs ${aOf(e.what)}.`;
+    /* Amani sent the photo of the quote with the request, and was asked to have a quote ready (the 27 December Busara recording). */
+    if (withAFile) return `${what} needs ${aOf(e.what)}, and the file you sent will go with your request.`;
     return e.what === 'receipt' ? `${what} needs a receipt, so please keep it for finance.` : `${what} needs a quote, so please have one ready for finance.`;
   });
 }

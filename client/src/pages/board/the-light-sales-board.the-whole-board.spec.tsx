@@ -6,6 +6,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BoardPage } from './BoardPage'
 import { boardApi } from '@/api/board'
 import { groundsApi } from '@/api/grounds'
+/* The board draws Today's share for its check-in (R7-4): what the server puts on Today for the board this spec serves. */
+vi.mock('@/lib/the-leads-share-of-today', async () => (await import('@/test/todays-share-of-a-board')).theLeadsShareForASpec)
 
 /**
  * THE LIGHT SALES BOARD, AS EACH READER READS IT (docs/light-rebuild/sales-first.md, section 1).
@@ -126,7 +128,7 @@ describe('the light sales board, as Wairimu, who runs it', () => {
     expect(screen.getByRole('button', { name: 'Views' })).toBeTruthy()
 
     // "What needs you in this check-in" is drawn before "Everything else".
-    const needs = await screen.findByRole('region', { name: 'What needs you in this check-in' })
+    const needs = await screen.findByRole('region', { name: 'Do these first' })
     const rest = screen.getByRole('region', { name: 'Everything else' })
     expect(needs.compareDocumentPosition(rest) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(within(needs).getByText('You need to get back to Brian Ochieng, who is waiting on you for a stopping rule.')).toBeTruthy()
@@ -183,7 +185,7 @@ describe('the light sales board, as Grace, an admin who reads it', () => {
     await vi.waitFor(() => expect(full.contains(lineNamed('Every deal, day by day'))).toBe(true))
     expect(within(full).getByText('Westgate Deli')).toBeTruthy()
     // An admin is never told "What needs you": it is not hers to do.
-    expect(screen.queryByRole('region', { name: 'What needs you in this check-in' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Do these first' })).toBeNull()
   })
 })
 

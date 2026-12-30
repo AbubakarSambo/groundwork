@@ -14,7 +14,8 @@
 export const A_CHECK_IN_TAKES_MINUTES: number = 10;
 
 const IN_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
-const inWords = (n: number) => IN_WORDS[n] ?? String(n);
+/** A small whole number as a word ("three"), "no" for nought, and digits above ten. The one helper for a number inside a sentence. */
+export const inWords = (n: number) => IN_WORDS[n] ?? String(n);
 
 /** "About ten minutes", on its own or at the start of a sentence. */
 export const A_CHECK_IN_TAKES = `About ${inWords(A_CHECK_IN_TAKES_MINUTES)} ${A_CHECK_IN_TAKES_MINUTES === 1 ? 'minute' : 'minutes'}`;

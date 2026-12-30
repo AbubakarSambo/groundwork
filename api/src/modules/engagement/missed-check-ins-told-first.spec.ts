@@ -1,3 +1,4 @@
+import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
 import { sendTheMissedCheckInsToThePeople, theMissedNoticeToFold, rememberTheMissedNoticeTold, theMissedNoticeOnWhatsApp } from './missed-check-ins-told-first';
 import { readFileSync } from 'fs';
 import { join } from 'path';
@@ -98,11 +99,14 @@ describe('missed check-ins, told to the person first (decision 136)', () => {
     await sendTheMissedCheckInsToThePeople({ prisma, email, frontendUrl: 'https://app.test' }, NOW);
     await sendTheMissedCheckInsToThePeople({ prisma, email, frontendUrl: 'https://app.test' }, NOW);
     expect(email.sendMissedCheckIns).toHaveBeenCalledTimes(1);
-    const [to, subject, lines, label, link] = email.sendMissedCheckIns.mock.calls[0];
-    console.log(`BRIAN'S EMAIL:\nSubject: ${subject}\n${lines.join('\n')}\n[${label}] ${link}`);
+    const [to, mail, groundId] = email.sendMissedCheckIns.mock.calls[0];
+    const { subject, lines, words, links } = anEmailAsRead(mail);
+    console.log(`BRIAN'S EMAIL:\nSubject: ${subject}\n${words}`);
     expect(to).toBe('brian@x.test');
-    expect(subject).toBe("You've missed your last two check-ins on \"Sales weekly\"");
-    expect(lines[2]).toBe('If something is in the way, you can tell Amani why on your Today page.');
+    expect(subject).toBe('You missed your last 2 check-ins');
+    expect(groundId).toBe('g1');
+    expect(lines[1]).toBe('If you miss the next one, I’ll tell Amani. Is something in the way? Tell Amani why on your Today page.');
+    expect(links).toEqual([{ words: 'Check in now', url: 'https://app.test/checkin/p-brian-c4' }]);
   });
 
   /*
@@ -110,13 +114,13 @@ describe('missed check-ins, told to the person first (decision 136)', () => {
    * "You've missed your last two check-ins" email on one day. The notice now rides inside the opening email, and on a day an
    * opening already went any other way it is not sent separately.
    */
-  it('on a day the WhatsApp opening went to Brian, no separate missed email goes', async () => {
+  /* Changed 27 December 2026: whether it goes on that day is the one-a-day rule's, at the door (one-routine-message-a-day.case.spec.ts, "Mercy's day"). */
+  it('on a day the door holds it back, because the opening was his one message, it is not kept as told and is tried again', async () => {
     const { prisma } = world();
-    prisma.person = { findMany: jest.fn().mockResolvedValue([{ email: 'brian@x.test', phone: '+254700000002' }]) };
-    prisma.whatsAppSend = { findFirst: jest.fn().mockImplementation(({ where }: any) => Promise.resolve(where.phone.in.includes('+254700000002') && where.kind.startsWith === 'checkin-open' ? { id: 's1' } : null)) };
-    const email = { sendMissedCheckIns: jest.fn().mockResolvedValue('sent') };
-    await sendTheMissedCheckInsToThePeople({ prisma, email, frontendUrl: 'https://app.test' }, NOW);
-    expect(email.sendMissedCheckIns).not.toHaveBeenCalled();
+    const email = { sendMissedCheckIns: jest.fn().mockResolvedValue('suppressed') };
+    expect(await sendTheMissedCheckInsToThePeople({ prisma, email, frontendUrl: 'https://app.test' }, NOW)).toEqual({ tried: 0 });
+    email.sendMissedCheckIns.mockResolvedValue('sent');
+    expect((await sendTheMissedCheckInsToThePeople({ prisma, email, frontendUrl: 'https://app.test' }, NOW)).tried).toBeGreaterThan(0);
   });
 
   it('the opening email carries the notice, once, and the separate email is then never sent', async () => {
@@ -202,7 +206,10 @@ describe('the missed notice for somebody on WhatsApp', () => {
     const strip = (x: string) => x.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     const wa = strip(readFileSync(join(__dirname, '..', 'public-api', 'whatsapp-for-an-organisation.service.ts'), 'utf8'));
     /* Changed 20 Oct 2026: the words that switch are said through theWordsOnce, which with the direct morning on says them the first time only. */
-    expect(wa).toMatch(/reply = `\$\{sessionHeader\(current\)\}\$\{(?:await this\.theWordsOnce\(ask, organizationId, from\)|theWords)\}\\n\\n\$\{missed \? `\$\{missed\.text\}\\n\\n` : ''\}\$\{first\.reply\}`;/);
+    /* Changed 20 November 2026 (WhatsApp test, C34): where their first message is itself an answer, no first question is sent, and the
+       notice follows the words that switch; otherwise it still comes before the first question. */
+    expect(wa).toMatch(/: `\$\{sessionHeader\(current\)\}\$\{theWords\}\\n\\n\$\{missed \? `\$\{missed\.text\}\\n\\n` : ''\}\$\{first\.reply\}`;/);
+    expect(wa).toMatch(/\? `\$\{sessionHeader\(current\)\}\$\{theWords\}\$\{missed \? `\\n\\n\$\{missed\.text\}` : ''\}`/);
     const cron = strip(readFileSync(join(__dirname, '..', 'grounds', 'grounds.cron.ts'), 'utf8'));
     expect(cron).toMatch(/if \(await theyAreConnectedOnWhatsApp\(this\.prisma, \{ organizationId: \(p\.ground as any\)\.organizationId, userId: p\.userId, email: p\.email \}\)\) \{/);
   });

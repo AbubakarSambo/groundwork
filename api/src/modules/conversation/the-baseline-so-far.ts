@@ -1,3 +1,4 @@
+import { theSentencesWithTheSpaceAfter } from '../../common/sentences';
 /**
  * WHAT THE TEAM BASELINE HAS LEARNED SO FAR, AND WHAT IT HAS NOT (anchor piece 14; section 15).
  *
@@ -153,7 +154,7 @@ const AN_EXAMPLE_SENTENCE = /^\s*(?:for (?:instance|example)|such as|e\.g\.|some
 export function withoutAnExampleAnswer(reply: string): { text: string; cut: string[] } {
   const cut: string[] = [];
   const paragraphs = String(reply ?? '').split(/\n{2,}/).map((p) => {
-    const sentences = p.match(/[^.!?]+(?:[.!?]+["'”’)]*|$)/g) ?? [p];
+    const sentences = theSentencesWithTheSpaceAfter(p);
     return sentences.filter((s) => {
       const hit = AN_EXAMPLE_SENTENCE.test(s);
       if (hit) cut.push(s.trim());

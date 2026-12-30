@@ -24,7 +24,9 @@ function makeService(ground: any, session1Completed: boolean) {
      */
     user: { findUnique: jest.fn(async () => ({ role: 'MEMBER', organizationId: 'org1' })) },
     groundParticipant: { findFirst: jest.fn(async () => ({ id: 'p1' })) },
-    checkIn: { findFirst: jest.fn(async () => (session1Completed ? { id: 'ci1' } : null)) },
+    /* updateMany: since R5-1 (6d5ef92b8) a changed schedule moves session 1's opening day to the check-in's first set day, so the
+       sessions not yet started are written. These suites test the ONE_TIME lock, not that move. */
+    checkIn: { findFirst: jest.fn(async () => (session1Completed ? { id: 'ci1' } : null)), updateMany: jest.fn(async () => ({ count: 0 })) },
   };
   return new GroundsService(prisma, {} as any, {} as any, { emit: () => Promise.resolve() } as any, {} as any, {} as any,
       // 7th dep: the model, for the context chat (G37/G23). Unused here.

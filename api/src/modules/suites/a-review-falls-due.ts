@@ -34,19 +34,34 @@ export function isProposedByGroundwork(source: string | null | undefined): boole
   return !!source && (Object.values(PROPOSED_BY_GROUNDWORK) as string[]).includes(source);
 }
 
+/** How often an organisation may choose to review each person: the reviews suite's own choices, read everywhere else from here. */
+export const HOW_OFTEN = ['Every quarter', 'Every 6 months', 'Every 12 months'] as const;
+export type HowOften = (typeof HOW_OFTEN)[number];
+
+const MONTHS_IN_WORDS: Record<string, number> = { three: 3, six: 6, twelve: 12 };
+
 /**
- * How many months "Every 6 months", "Every 3 months", "Every year" or "Every 12 months" mean. Null for
+ * How many months the words mean: "Every quarter", "every 6 months", "twice a year", "annually". Null for
  * anything else: a date nobody can read is a date nobody proposes from.
  */
 export function monthsIn(every: string | null | undefined): number | null {
-  const text = (every ?? '').trim().toLowerCase();
-  if (!text) return null;
-  const n = /every\s+(\d{1,2})\s+months?/.exec(text);
-  if (n) { const m = Number(n[1]); return m >= 1 && m <= 36 ? m : null; }
-  if (/every\s+(year|12\s+months)/.test(text)) return 12;
-  if (/every\s+(six|6)\s+months|twice a year/.test(text)) return 6;
-  if (/every\s+(three|3)\s+months|quarter/.test(text)) return 3;
+  const text = (every ?? '').toLowerCase();
+  const n = /\b(\d{1,2}|three|six|twelve)[\s-]*month/.exec(text);
+  if (n) { const m = MONTHS_IN_WORDS[n[1]] ?? Number(n[1]); return m >= 1 && m <= 36 ? m : null; }
+  if (/\btwice\s+a\s+year\b|\bhalf[\s-]?yearly\b/.test(text)) return 6;
+  if (/\b(?:every|each|once\s+a)\s+year\b|\byearly\b|\bannual/.test(text)) return 12;
+  if (/\bquarter|\bfour\s+times\s+a\s+year\b/.test(text)) return 3;
   return null;
+}
+
+/** The suite's choice the words mean, or null when they mean none of them. */
+export function howOftenIn(words: string | null | undefined): HowOften | null {
+  return HOW_OFTEN.find((o) => monthsIn(o) === monthsIn(words)) ?? null;
+}
+
+/** "Each person is reviewed every quarter.", as the set-up says it back and as Ask answers it. */
+export function howOftenSaid(every: string): string {
+  return `Each person is reviewed ${every.toLowerCase()}.`;
 }
 
 export function addMonths(d: Date, months: number): Date {

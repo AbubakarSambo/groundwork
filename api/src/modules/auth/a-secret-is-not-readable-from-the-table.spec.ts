@@ -1,5 +1,5 @@
-import { readFileSync } from 'fs';
-import { join } from 'path';
+import { readFileSync, readdirSync, statSync } from 'fs';
+import { join, relative } from 'path';
 import { hashed } from './a-token-is-stored-as-its-hash';
 
 /**
@@ -13,7 +13,20 @@ import { hashed } from './a-token-is-stored-as-its-hash';
 const MODULES = join(__dirname, '..');
 const strip = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 const read = (rel: string) => strip(readFileSync(join(MODULES, rel), 'utf8'));
-const WRITERS = ['auth/auth.service.ts', 'users/users.service.ts', 'participants/participants.service.ts', 'grounds/grounds.service.ts', 'entry/entry.service.ts'];
+/*
+ * EVERY WRITER, WHEREVER IT IS. This listed five files and asked for at least fifteen writers in them. Batch S (e35c4cbdb) removed
+ * three writers, so the floor failed while every writer left was hashed, and a writer added in a sixth file would never have been
+ * read. Now every source file under modules is read, so no writer can sit outside the check, and there must still be some.
+ */
+const everySourceFile = (dir: string, out: string[] = []): string[] => {
+  for (const f of readdirSync(dir)) {
+    const p = join(dir, f);
+    if (statSync(p).isDirectory()) everySourceFile(p, out);
+    else if (f.endsWith('.ts') && !/\.spec\.ts$/.test(f)) out.push(relative(MODULES, p));
+  }
+  return out;
+};
+const WRITERS = everySourceFile(MODULES);
 
 describe('an emailed token', () => {
   it('hashes the same way every time and never to itself', () => {
@@ -37,7 +50,8 @@ describe('an emailed token', () => {
         i = j + 1;
       }
     }
-    expect(seen).toBeGreaterThanOrEqual(15);
+    /* The writers there are today: auth's eight, users' two, participants' one and grounds' one. */
+    expect(seen).toBeGreaterThanOrEqual(12);
     expect(plain).toEqual([]);
   });
 

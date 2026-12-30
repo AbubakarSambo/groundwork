@@ -1,9 +1,10 @@
-import { sendWhatGroundworkIsDoing, theWaitingWords, WAITING_SENDER } from './waiting-on-the-people-you-invited';
+import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
+import { sendWhatGroundworkIsDoing, theWaitingByEmail, theWaitingWords, WAITING_SENDER } from './waiting-on-the-people-you-invited';
 import { ENGAGEMENT_MOMENT_KEY as RELEASE_MOMENT_KEY } from './the-engagement-release-moment';
 import { ROUTINE_EMAILS } from './one-routine-message-a-day';
 import { WHAT_EACH_MAIL_IS } from '../email/nothing-goes-out-that-was-turned-off';
 import { shouldSayWhatGroundworkIs } from '../email/what-groundwork-is';
-import { GroundsCron } from '../grounds/grounds.cron';
+import { THE_MORNING_JOBS } from '../grounds/grounds.cron';
 
 /**
  * JOURNEY 3 AGAIN, WHILE IT HAPPENS (engagement spec section 5), AS BARAKA READS IT.
@@ -16,7 +17,7 @@ const RELEASE = new Date('2026-10-01T00:00:00Z');
 const INVITED = new Date('2026-10-08T08:00:00Z');
 const NOW = new Date('2026-10-11T09:30:00Z');
 
-const person = (id: string, first: string, extra: any = {}) => ({ id, userId: `u-${id}`, email: `${first.toLowerCase()}@x.test`, managingOnly: false, nameGiven: null, invitedAt: INVITED, createdAt: INVITED, lastNudgedAt: null, user: { firstName: first, lastName: null, awaitingOrgApproval: false }, checkIns: [{ status: 'NOT_STARTED' }], ...extra });
+const person = (id: string, first: string, extra: any = {}) => ({ id, userId: `u-${id}`, email: `${first.toLowerCase()}@x.test`, managingOnly: false, nameGiven: null, invitedAt: INVITED, createdAt: INVITED, lastNudgedAt: null, user: { firstName: first, lastName: null }, checkIns: [{ status: 'NOT_STARTED' }], ...extra });
 
 function world(over: { participants?: any[]; told?: boolean; outcome?: 'sent' | 'held' | 'suppressed'; ground?: any; stopped?: string[]; stoppedInSettings?: string[] } = {}) {
   const told = new Set<string>(over.told ? ['engagement.once.waiting-on-the-people:g1'] : []);
@@ -34,9 +35,12 @@ function world(over: { participants?: any[]; told?: boolean; outcome?: 'sent' | 
     },
     emailAddressPreference: { findUnique: jest.fn(async ({ where }: any) => ((over.stopped ?? []).includes(where.email) ? { unsubscribedAt: new Date() } : null)) },
     user: { findUnique: jest.fn(async ({ where }: any) => ((over.stoppedInSettings ?? []).includes(where.email) ? { emailNotifications: false } : { emailNotifications: true })) },
-    ground: { findMany: jest.fn(async (a: any) => { asked.push(a.where); return [{ id: 'g1', label: 'Distributor review', initiatorId: 'u-lead', chaseAfterDays: [3, 7, 14], initiator: { email: 'baraka@x.test', firstName: 'Baraka', deletedAt: null, isActive: true }, participants, ...over.ground }]; }) },
+    /* Somebody waiting for an admin's yes: Xola's place here is held, with a request (group C fourth review; the one reader of waiting). */
+    organizationMembership: { findMany: jest.fn(async ({ where }: any) => (where?.heldForASeat === true && (where?.userId?.in ?? []).includes('u-xola') ? [{ userId: 'u-xola' }] : [])) },
+    membershipRequest: { findMany: jest.fn(async () => [{ userId: 'u-xola', status: 'PENDING', decidedByUserId: null, decidedAt: null }]) },
+    ground: { findMany: jest.fn(async (a: any) => { asked.push(a.where); return [{ id: 'g1', label: 'Distributor review', initiatorId: 'u-lead', organizationId: 'org-1', chaseAfterDays: [3, 7, 14], initiator: { email: 'baraka@x.test', firstName: 'Baraka', deletedAt: null, isActive: true }, participants, ...over.ground }]; }) },
   };
-  const email = { sendWaitingOnThePeople: jest.fn(async (to: string, subject: string, lines: string[], linkLabel: string, linkUrl: string) => { sent.push({ to, subject, lines, linkLabel, linkUrl }); return over.outcome ?? 'sent'; }) };
+  const email = { sendWaitingOnThePeople: jest.fn(async (to: string, mail: { subject: string; html: string }) => { sent.push({ to, ...anEmailAsRead(mail) }); return over.outcome ?? 'sent'; }) };
   return { run: (now = NOW) => sendWhatGroundworkIsDoing({ prisma, email, frontendUrl: 'https://app.test/' }, now), sent, asked, told };
 }
 
@@ -46,17 +50,19 @@ describe('what Baraka reads on the first reminder day', () => {
     expect(await w.run()).toEqual({ tried: 1 });
     expect(w.sent).toHaveLength(1);
     expect(w.sent[0].to).toBe('baraka@x.test');
-    expect(w.sent[0].subject).toBe('Nobody has started "Distributor review" yet');
+    expect(w.sent[0].subject).toBe('Nobody you invited has started yet: Distributor review');
     expect(w.sent[0].lines).toEqual([
-      expect.stringMatching(/^Hello Baraka\. Kito, Lerato, Tobi and Peter were invited to "Distributor review" on .*8.*Oct.*, and nobody has started yet\.$/),
+      'Nobody you invited has started yet', '0 of 4 started',
       /* Changed 4 November 2026 (release batch 1): the direct words are the only words: who has had a reminder and when the next goes, and nothing about what Groundwork is doing for him. */
-      'Kito, Lerato, Tobi and Peter have had a reminder.',
-      expect.stringMatching(/^The next reminder goes on .*15.*Oct.* and .*22.*Oct.*\.$/),
-      'You could write to them yourself, "I would value your view on Distributor review. It takes about ten minutes."',
+      /* Changed 6 December 2026 (Msingi round 8, group E): plain full sentences, each day with its weekday. */
+      /* Changed 30 December 2026 (every email looks right): the people are counted, and named on the check-in the button opens. */
+      'You invited them on Thursday 8 October. I’ve reminded them. The next reminders go on Thursday 15 October and Thursday 22 October.',
+      'A note from you helps: “I’d like to know what you think about Distributor review. It takes about ten minutes.”',
+      'See who has started',
     ]);
-    expect(w.sent[0].linkUrl).toBe('https://app.test/grounds/g1');
+    expect(w.sent[0].links).toEqual([{ words: 'See who has started', url: 'https://app.test/grounds/g1' }]);
     const read = [w.sent[0].subject, ...w.sent[0].lines].join(' ');
-    expect(read).not.toMatch(/yours now|your job|you should chase|:|→|ahead|behind/i);
+    expect(read).not.toMatch(/yours now|your job|you should chase|→|ahead|behind/i);
   });
 
   it('says it once, and tries again another day if it was refused', async () => {
@@ -73,9 +79,16 @@ describe('what Baraka reads on the first reminder day', () => {
   it('one person invited, and nobody reminded yet', () => {
     const w = theWaitingWords('Baraka', { label: 'Distributor review', invited: ['Kito'], invitedOn: INVITED, reminded: [], remindingAgainOn: [] });
     expect(w.subject).toBe('Kito has not started "Distributor review" yet');
-    expect(w.lines[0]).toMatch(/^Hello Baraka\. Kito was invited to "Distributor review" on /);
-    expect(w.lines[1]).toBe('They have had the invitation.');
-    expect(w.lines[2]).toBe('You could write to them yourself, "I would value your view on Distributor review. It takes about ten minutes."');
+    /* Changed 6 December 2026 (Msingi round 8, group E): one person is named, never "nobody" or "they", and "They have had the
+       invitation." is gone, since the first sentence already says she was invited. */
+    expect(w.lines[0]).toMatch(/^Hello Baraka\. Kito was invited to "Distributor review" on [A-Z][a-z]+day \d+ [A-Z][a-z]+ and has not started yet\.$/);
+    expect(w.lines[1]).toBe('You could write to Kito yourself, "I would value your view on Distributor review. It takes about ten minutes."');
+    expect(w.lines).toHaveLength(2);
+    /* And the email names her too, never "nobody" or "them". */
+    const mail = anEmailAsRead(theWaitingByEmail({ label: 'Distributor review', invited: ['Kito'], invitedOn: INVITED, reminded: [], remindingAgainOn: [] }, 'https://app.test/grounds/g1'));
+    expect(mail.subject).toBe('Kito hasn’t started yet: Distributor review');
+    expect(mail.lines.slice(0, 2)).toEqual(['Kito hasn’t started yet', 'You invited Kito on Thursday 8 October.']);
+    expect(mail.words).not.toMatch(/reminde|Nobody|them/);
   });
 });
 
@@ -87,7 +100,7 @@ describe('a person who has stopped the emails Groundwork decides to send', () =>
     const w = world({ stopped: ['kito@x.test'] });
     expect(await w.run()).toEqual({ tried: 1 });
     const read = [w.sent[0].subject, ...w.sent[0].lines].join(' ');
-    expect(read).toContain('Kito, Lerato, Tobi and Peter were invited');
+    expect(read).toContain('0 of 4 started');
     expect(read).not.toMatch(/stopped|opted|unsubscribe|turned off|cannot be reached/i);
   });
   it('the Settings switch counts as stopping them too', async () => {
@@ -107,7 +120,7 @@ describe('when it is not sent', () => {
   });
   it('a lead alone in her own check-in, or with people not yet let in or with no address', async () => {
     expect(await world({ participants: [person('lead', 'Baraka', { userId: 'u-lead' })] }).run()).toEqual({ tried: 0 });
-    expect(await world({ participants: [person('lead', 'Baraka', { userId: 'u-lead' }), person('x', 'Xola', { user: { firstName: 'Xola', awaitingOrgApproval: true } }), person('y', 'Yan', { email: 'open-1@unclaimed.invalid' })] }).run()).toEqual({ tried: 0 });
+    expect(await world({ participants: [person('lead', 'Baraka', { userId: 'u-lead' }), person('x', 'Xola', { userId: 'u-xola' }), person('y', 'Yan', { email: 'open-1@unclaimed.invalid' })] }).run()).toEqual({ tried: 0 });
   });
   it('only check-ins made at or after the release, still going, with the reminders and her notice on', async () => {
     const w = world();
@@ -127,20 +140,21 @@ describe('where it sits in the rules every message follows', () => {
   it('does not carry the paragraph about who can see what people say, which is not about it', () => {
     expect(shouldSayWhatGroundworkIs(WAITING_SENDER)).toBe(false);
   });
-  it('is scheduled on weekdays at half past eight in Lagos, before the morning\'s reminders, so that a lead\'s own reminder does not take her one message of the day', () => {
-    const opts = Reflect.getMetadata('SCHEDULE_CRON_OPTIONS', GroundsCron.prototype.sendWhatGroundworkIsDoing);
-    expect(opts.cronTime).toBe('30 8 * * 1-5');
-    expect(opts.timeZone).toBe('Africa/Lagos');
+  /* Changed (Msingi round 7, R7-a): the hours are now where each organisation is, read from the one table of the morning's jobs, not
+     fixed Lagos crons. The order is what these tests always protected. */
+  const job = (method: string) => THE_MORNING_JOBS.find((j) => j.method === method)!;
+  const minute = (at: string) => { const [h, m] = at.split(':').map(Number); return h * 60 + m; };
+  it('is scheduled on weekdays at half past eight where the organisation is, before the morning\'s reminders, so that a lead\'s own reminder does not take her one message of the day', () => {
+    expect(job('sendWhatGroundworkIsDoingInner')).toMatchObject({ at: '08:30', days: [1, 2, 3, 4, 5] });
+    expect(minute(job('sendWhatGroundworkIsDoingInner').at)).toBeLessThan(minute(job('sendWhatsAppRemindersInner').at));
   });
-  it('and so are the lead\'s other insights, each before the reminders that run at 08:00 and 09:00 UTC', () => {
-    const at = (name: keyof GroundsCron) => Reflect.getMetadata('SCHEDULE_CRON_OPTIONS', (GroundsCron.prototype as any)[name]).cronTime;
-    expect(at('sendTheTestCheckInMessages')).toBe('10 8 * * 2');
-    expect(at('sendTheReportFollowUps')).toBe('15 8 * * 1-5');
-    expect(at('sendWhoHasGoneQuiet')).toBe('45 8 * * 3');
-    /* 08:45 in Lagos is 07:45 UTC; the first reminders are 08:00 UTC. */
-    for (const t of ['10 8 * * 2', '15 8 * * 1-5', '45 8 * * 3', '30 8 * * 1-5']) {
-      const [minute, hour] = t.split(' ').map(Number);
-      expect(hour * 60 + minute).toBeLessThan(9 * 60);
+  it('and so are the lead\'s other insights, each before the reminders', () => {
+    expect(job('sendTheTestCheckInMessagesInner')).toMatchObject({ at: '08:10', days: [2] });
+    expect(job('sendTheReportFollowUpsInner')).toMatchObject({ at: '08:15', days: [1, 2, 3, 4, 5] });
+    expect(job('sendWhoHasGoneQuietInner')).toMatchObject({ at: '08:45', days: [3] });
+    for (const m of ['sendTheTestCheckInMessagesInner', 'sendTheReportFollowUpsInner', 'sendWhoHasGoneQuietInner', 'sendWhatGroundworkIsDoingInner']) {
+      expect(minute(job(m).at)).toBeLessThan(minute(job('sendWhatsAppRemindersInner').at));
+      expect(THE_MORNING_JOBS.indexOf(job(m))).toBeLessThan(THE_MORNING_JOBS.indexOf(job('sendWhatsAppRemindersInner')));
     }
   });
 });

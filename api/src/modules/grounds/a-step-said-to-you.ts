@@ -49,6 +49,8 @@ function toYou(rest: string): string {
 export function aStepSaidToYou(step: string | null | undefined): string | null {
   const s = (step ?? '').trim();
   if (!s) return null;
+  /* A step that is a question is asked as one, never pasted after "is to" (D-02-R30-03). */
+  if (s.endsWith('?')) return `One thing to try this week is to ask yourself this. ${toYou(`${s.charAt(0).toUpperCase()}${s.slice(1)}`)}`;
   const [first, ...rest] = s.split(/\s+/);
   if (!first) return null;
   const verb = baseVerb(first);

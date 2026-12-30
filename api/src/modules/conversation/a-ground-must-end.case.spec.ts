@@ -37,16 +37,29 @@ import { ConversationService } from './conversation.service';
  * createNextIfAbsent is private, which is the correct shape for it - so it is
  * reached the way the product reaches it, through ensureNextSession.
  */
+/*
+ * Changed 1 December 2026 (Halden round 3, group 4): the end is the period that holds it, read from the schedule, not a count of the sessions
+ * made (grounds/the-session-for-a-day.ts). So the fake database keeps each session's day, as the real one does, and a session completed is
+ * read back with the day it opened. The check-in starts a month from now, so every round is still to come and each next session opens on
+ * its own round.
+ */
 function makeScheduler(cadence: Cadence, timelineDays: number, cadenceDays: number[] | null = null) {
   const created: number[] = [];
   const finals: number[] = [];
+  const start = new Date(Math.floor(Date.now() / 86_400_000 + 30) * 86_400_000);
+  const rows = new Map<number, { availableFrom: Date | null; createdAt: Date; isFinal: boolean }>([[1, { availableFrom: start, createdAt: start, isFinal: false }]]);
   const prisma: any = {
     ground: {
-      findUnique: jest.fn(async () => ({ cadence, timelineDays, cadenceDays, cadenceAnchorDay: null, endsAt: null })),
+      findUnique: jest.fn(async () => ({ cadence, timelineDays, cadenceDays, cadenceAnchorDay: null, endsAt: null, runsUntilEnded: false, startsAt: start, createdAt: start, workingDays: [], organizationId: null, status: 'ACTIVE' })),
     },
     checkIn: {
-      findUnique: jest.fn(async () => null),      // nothing exists yet, so nothing is skipped as duplicate
-      create: jest.fn(async (args: any) => { created.push(args.data.sessionNumber); if (args.data.isFinal) finals.push(args.data.sessionNumber); return args.data; }),
+      findUnique: jest.fn(async (q: any) => rows.get(q.where.participantId_sessionNumber.sessionNumber) ?? null),
+      create: jest.fn(async (args: any) => {
+        created.push(args.data.sessionNumber);
+        if (args.data.isFinal) finals.push(args.data.sessionNumber);
+        rows.set(args.data.sessionNumber, { availableFrom: args.data.availableFrom, createdAt: start, isFinal: !!args.data.isFinal });
+        return args.data;
+      }),
       findFirst: jest.fn(async () => null),
       findMany: jest.fn(async () => []),
     },
@@ -65,14 +78,15 @@ describe('the last planned session is the last session', () => {
   it('stops a ninety-day weekly ground at twelve, which is where it ran away', async () => {
     const { schedule, created } = makeScheduler(Cadence.WEEKLY, 90);
 
-    await schedule(11);   // finishing 11 schedules 12, the final one
-    expect(created).toEqual([12]);
+    for (let n = 1; n <= 11; n++) await schedule(n);   // finishing 11 schedules 12, the final one
+    expect(created[created.length - 1]).toBe(12);
 
     // THE REGRESSION: finishing the final session created 13, then 14, then 15.
+    /* Changed 1 December 2026 (Halden round 3, group 4): sessions 13 and 14 are no longer finished here, since they are never made; a
+       session is finished only once it exists. Finishing the final one, however often, makes nothing. */
     await schedule(12);
-    await schedule(13);
-    await schedule(14);
-    expect(created).toEqual([12]);
+    await schedule(12);
+    expect(created[created.length - 1]).toBe(12);
   });
 
   it('never blocks a session inside the plan', async () => {
@@ -83,14 +97,14 @@ describe('the last planned session is the last session', () => {
 
   it('holds for the other cadences a ground can be set up with', async () => {
     const fortnightly = makeScheduler(Cadence.FORTNIGHTLY, 90);   // plans 6
-    await fortnightly.schedule(5);
-    await fortnightly.schedule(6);
-    expect(fortnightly.created).toEqual([6]);
+    for (let n = 1; n <= 6; n++) await fortnightly.schedule(n);
+    expect(fortnightly.created).toEqual([2, 3, 4, 5, 6]);
+    expect(fortnightly.finals).toEqual([6]);
 
     const monthly = makeScheduler(Cadence.MONTHLY, 90);           // plans 3
-    await monthly.schedule(2);
-    await monthly.schedule(3);
-    expect(monthly.created).toEqual([3]);
+    for (let n = 1; n <= 3; n++) await monthly.schedule(n);
+    expect(monthly.created).toEqual([2, 3]);
+    expect(monthly.finals).toEqual([3]);
   });
 
   it('leaves a cadence with no computable plan alone', async () => {
@@ -116,7 +130,8 @@ describe('the last planned session is the last session', () => {
        counted seven days a step and made session 6 the closing one, so after it closed unanswered nobody
        had a session left to open, and the lead was told the programme had ended. */
     const { schedule, created, finals } = makeScheduler(Cadence.WEEKLY, 46, [1, 4]);
-    for (let n = 1; n <= 14; n++) await schedule(n);
+    /* Changed 1 December 2026: finished up to the last session made (13); a session that was never made is never finished. */
+    for (let n = 1; n <= 13; n++) await schedule(n);
     expect(created).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
     expect(finals).toEqual([13]);
   });

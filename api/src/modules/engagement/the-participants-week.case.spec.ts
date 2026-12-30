@@ -1,3 +1,4 @@
+import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
 import { sendTheParticipantsWeeks, theirWeekInWords, theDayTheCountBegins } from './the-participants-week';
 import { ROUTINE_EMAILS } from './one-routine-message-a-day';
 import { ENGAGEMENT_MOMENT_KEY } from './the-engagement-release-moment';
@@ -46,12 +47,12 @@ function world(b: any = board(), own: any[] = ownWaits, commitments: any[] = com
       { id: 'p2', userId: 'u-v', groundId: 'g2', ground: { label: 'Kenya launch', runsUntilEnded: false, endsAt: new Date('2099-01-01'), createdAt: new Date('2026-10-02') }, checkIns: [] },
       { id: 'p3', userId: 'u-v', groundId: 'g3', ground: { label: 'Dead pilot', runsUntilEnded: false, endsAt: new Date('2026-09-01'), createdAt: new Date('2026-06-01') }, checkIns: [] },
     ] },
-    user: { findUnique: async () => ({ email: 'vera@x.test', firstName: 'Vera', role: 'MEMBER', organizationId: 'o1', isActive: true, deletedAt: null, awaitingOrgApproval: false }) },
+    user: { findUnique: async () => ({ email: 'vera@x.test', firstName: 'Vera', role: 'MEMBER', organizationId: 'o1', isActive: true, deletedAt: null }) },
     groundDependency: { findMany: async () => own },
     groundCommitment: { findMany: jest.fn(async () => commitments) },
   };
   const board_ = { forReader: jest.fn(async () => b) };
-  const email = { sendYourWeek: jest.fn(async (to: string, subject: string, lines: string[], linkLabel: string, linkUrl: string) => { sent.push({ to, subject, lines, linkLabel, linkUrl }); }) };
+  const email = { sendYourWeek: jest.fn(async (to: string, mail: { subject: string; html: string }) => { sent.push({ to, ...anEmailAsRead(mail) }); }) };
   return { run: () => sendTheParticipantsWeeks({ prisma, board: board_, email, frontendUrl: 'https://app.test/' }, NOW), sent, board_, prisma };
 }
 
@@ -59,26 +60,30 @@ describe('what Vera reads', () => {
   it('her own progress, what is open from her, what she waits on, and what waits on her, in full sentences', async () => {
     const w = world();
     expect(await w.run()).toEqual({ tried: 1 });
+    /* Changed 30 December 2026 (every email looks right): the new layout and its words; who waits on her is said without the check-in's name. */
     expect(w.sent).toEqual([{
       to: 'vera@x.test',
-      subject: 'You kept three of the four things you said you would do; two requests are waiting on you',
+      subject: 'You did 3 of the 4 things you said you would',
+      words: expect.any(String),
       lines: [
-        'Hello Vera. Here is your week.',
+        'Your week, Vera', '3 of 4 things done',
         /* Her four promises were all said five days ago, so the count says since that day, not "in the last four weeks" (engine test, Mercy's week). */
-        `You kept three of the four things you said you would do since ${theDayTheCountBegins([{ createdAt: recent }], NOW)}.`,
+        `Since ${theDayTheCountBegins([{ createdAt: recent }], NOW)}.`,
         /* Changed 19 October (messages test, finding 14): each open thing is said on its own with the check-in it was said in, the latest
            first, where it was a list of loose quotes. Her board here carries no day for them, so none is said. */
-        'Two things you said you would do are still open.',
-        'In "Kenya launch", you said "Call the bank".',
-        'In "Sales team, Q4", you said "Send the deck to Kofi".',
-        'You are waiting for "the budget to be approved" from Lucy.',
-        'James is waiting for "The pricing sheet" from you in "Kenya launch".',
-        'Somebody is waiting for "The venue contract" from you in "Sales team, Q4".',
+        'Still open',
+        /* Changed 26 December (D-02-R26-04): a promise's text is the promise as an action, not her words, so it is said plainly, never as "you said "..."". */
+        'Call the bank.', 'You said this, in Kenya launch',
+        'Send the deck to Kofi.', 'You said this, in Sales team, Q4',
+        'Waiting',
+        'You’re waiting for the budget to be approved from Lucy.',
+        expect.stringMatching(/^James is waiting for the pricing sheet from you\.$/i),
+        expect.stringMatching(/^Somebody is waiting for the venue contract from you\.$/i),
+        'Open your page', 'Only you get this email.',
       ],
-      linkLabel: 'Open your page',
-      linkUrl: 'https://app.test/you',
+      links: [{ words: 'Open your page', url: 'https://app.test/you' }],
     }]);
-    expect(w.sent[0].lines.join(' ')).not.toMatch(/:/);
+    expect(w.sent[0].words).not.toMatch(/:/);
     expect(w.sent[0].subject).not.toMatch(/:/);
   });
 
@@ -93,8 +98,8 @@ describe('what Vera reads', () => {
   it('never a subject like "You kept none of two": a kept count of nothing is left out', async () => {
     const w = world(board(), ownWaits, [{ status: 'NOT_DONE', createdAt: recent, settledAt: recent }, { status: 'NOT_DONE', createdAt: recent, settledAt: recent }]);
     await w.run();
-    expect(w.sent[0].subject).toBe('Two requests are waiting on you');
-    expect(w.sent[0].lines.join(' ')).not.toMatch(/You kept/);
+    expect(w.sent[0].subject).toBe('People are waiting for something from you');
+    expect(w.sent[0].words).not.toMatch(/You (?:kept|did)|things? done/);
   });
 
   it('a check-in left open that nobody has answered since and has nothing to come is never written about', async () => {
@@ -106,7 +111,7 @@ describe('what Vera reads', () => {
     const w = world();
     await w.run();
     const text = w.sent[0].lines.join(' ');
-    expect(text).toContain('Somebody is waiting for "The venue contract" from you in "Sales team, Q4".');
+    expect(text).toMatch(/Somebody is waiting for the venue contract from you\./i);
     expect(text).not.toMatch(/Old pilot|old pilot|Bisi|retired report|old numbers/);
   });
 
@@ -118,19 +123,19 @@ describe('what Vera reads', () => {
   });
 
   it('the subject names nobody', () => {
-    const m = theirWeekInWords('Vera', { kept: null, open: [], waitingOn: [], waitingOnYou: [{ who: 'Omar', what: 'x', checkIn: 'A' }] })!;
-    expect(m.subject).toBe('One request is waiting on you');
+    const m = theirWeekInWords('Vera', { kept: null, open: [], waitingOn: [], waitingOnYou: [{ who: 'Omar', what: 'x', checkIn: 'A' }] }, 'https://app.test/you')!;
+    expect(m.subject).toBe('Somebody is waiting for something from you');
   });
 
   it('sends nothing when nothing useful is left', async () => {
     const empty = world(board({ keptLately: null, saidYoudDo: [], askedOfYou: { items: [] } }), [], []);
     expect(await empty.run()).toEqual({ tried: 0 });
-    expect(theirWeekInWords('Vera', { kept: null, open: [], waitingOn: [], waitingOnYou: [] })).toBeNull();
+    expect(theirWeekInWords('Vera', { kept: null, open: [], waitingOn: [], waitingOnYou: [] }, 'https://app.test/you')).toBeNull();
   });
 
   it('falls back to what is open, then what she waits on, in the subject', () => {
-    expect(theirWeekInWords('V', { kept: null, open: ['a', 'b'], waitingOn: [], waitingOnYou: [] })!.subject).toBe('Two things you said you would do are still open');
-    expect(theirWeekInWords('V', { kept: null, open: [], waitingOn: [{ what: 'a', from: null }], waitingOnYou: [] })!.subject).toBe('You are waiting on one thing');
+    expect(theirWeekInWords('V', { kept: null, open: ['a', 'b'], waitingOn: [], waitingOnYou: [] }, 'https://app.test/you')!.subject).toBe('2 things you said you would do are still open');
+    expect(theirWeekInWords('V', { kept: null, open: [], waitingOn: [{ what: 'a', from: null }], waitingOnYou: [] }, 'https://app.test/you')!.subject).toBe('You are waiting for 1 thing');
   });
 
   it('is a routine mail we decided to send, so the opt-out and the one a day hold', () => {
@@ -144,16 +149,16 @@ describe('what Vera reads', () => {
  */
 describe('what the week says when it would only say a thing twice', () => {
   it('leaves off "from" when who they wait on only says the thing again', () => {
-    const w = theirWeekInWords('Sade', { kept: null, open: [], waitingOn: [{ what: 'who owns the distributor next step', from: 'the person who owns the distributor next step' }, { what: 'a signature from the buyer', from: 'the buyer' }, { what: 'the price list', from: 'Vera' }], waitingOnYou: [] })!;
-    expect(w.lines).toContain('You are waiting for "who owns the distributor next step".');
-    expect(w.lines).toContain('You are waiting for "the price list" from Vera.');
+    const w = anEmailAsRead(theirWeekInWords('Sade', { kept: null, open: [], waitingOn: [{ what: 'who owns the distributor next step', from: 'the person who owns the distributor next step' }, { what: 'a signature from the buyer', from: 'the buyer' }, { what: 'the price list', from: 'Vera' }], waitingOnYou: [] }, 'https://app.test/you')!);
+    expect(w.lines).toContain('You’re waiting for who owns the distributor next step.');
+    expect(w.lines).toContain('You’re waiting for the price list from Vera.');
     expect(w.lines.join(' ')).not.toMatch(/from the person who owns/);
   });
   it('says all four, not "four of the four"', () => {
-    const w = theirWeekInWords('Amani', { kept: { kept: 4, of: 4 }, open: [], waitingOn: [], waitingOnYou: [] })!;
-    expect(w.subject).toBe('You kept all four things you said you would do');
-    expect(w.lines).toContain('You kept all four things you said you would do in the last four weeks.');
-    expect(theirWeekInWords('A', { kept: { kept: 3, of: 4 }, open: [], waitingOn: [], waitingOnYou: [] })!.subject).toBe('You kept three of the four things you said you would do');
+    const w = anEmailAsRead(theirWeekInWords('Amani', { kept: { kept: 4, of: 4 }, open: [], waitingOn: [], waitingOnYou: [] }, 'https://app.test/you')!);
+    expect(w.subject).toBe('You did all 4 things you said you would');
+    expect(w.lines).toEqual(expect.arrayContaining(['4 of 4 things done', 'In the last four weeks.']));
+    expect(theirWeekInWords('A', { kept: { kept: 3, of: 4 }, open: [], waitingOn: [], waitingOnYou: [] }, 'https://app.test/you')!.subject).toBe('You did 3 of the 4 things you said you would');
   });
 });
 
@@ -173,26 +178,29 @@ describe('what Fatuma reads when Kevin says he is waiting on her', () => {
     const prisma: any = {
       platformSetting: { findUnique: async ({ where }: any) => (where.key === ENGAGEMENT_MOMENT_KEY ? { value: { at: '2026-10-01T00:00:00Z' } } : null) },
       groundParticipant: { findMany: async () => [{ id: 'pf', userId: 'u-f', groundId: 'g1', ground: { label: 'Duka pilot', runsUntilEnded: true }, checkIns: [] }] },
-      user: { findUnique: async () => ({ email: 'fatuma@x.test', firstName: 'Fatuma', role: 'MEMBER', organizationId: 'o1', isActive: true, deletedAt: null, awaitingOrgApproval: false }) },
+      user: { findUnique: async () => ({ email: 'fatuma@x.test', firstName: 'Fatuma', role: 'MEMBER', organizationId: 'o1', isActive: true, deletedAt: null }) },
       groundDependency: { findMany: async ({ where }: any) => (where.onParticipantId ? onHer : []) },
-      groundCommitment: { findMany: async ({ where }: any) => (where.status ? [] : herPromises) },
+      /* Her promises, for whether a wait on her is confirmed; her settled ones this week, none. Both reads now name the states a promise
+         stands in (where-each-thing-stands-now.ts, one-source audit R3), so they are told apart by the check-ins asked for. */
+      groundCommitment: { findMany: async ({ where }: any) => (where.groundId ? [] : herPromises) },
     };
     const b = { saidYoudDo: [], keptLately: null, askedOfYou: { items: [
       { who: 'Kevin Odhiambo', what: 'the final prices', checkIn: 'Duka pilot' },
       { who: 'Imani Hassan', what: 'the purchase request for the phone', checkIn: 'Duka pilot' },
     ] } };
-    const email = { sendYourWeek: jest.fn(async (to: string, subject: string, lines: string[]) => { sent.push({ subject, lines }); }) };
+    const email = { sendYourWeek: jest.fn(async (to: string, mail: { subject: string; html: string }) => { sent.push(anEmailAsRead(mail)); }) };
     return { run: () => sendTheParticipantsWeeks({ prisma, board: { forReader: async () => b }, email, frontendUrl: 'https://app.test/' }, NOW), sent };
   }
 
   it('Kevin\'s claim reads as what he said, and only the wait she promised is counted against her', async () => {
     const w = fatumasWorld([{ groundId: 'g1', participantId: 'pf', text: 'I will approve the purchase request once the quote comes in.' }]);
     await w.run();
-    expect(w.sent[0].subject).toBe('One request is waiting on you');
+    expect(w.sent[0].subject).toBe('Somebody is waiting for something from you');
     expect(w.sent[0].lines).toEqual([
-      'Hello Fatuma. Here is your week.',
-      'Imani Hassan is waiting for "the purchase request for the phone" from you in "Duka pilot".',
-      'Kevin Odhiambo says the work is waiting for "the final prices" from you in "Duka pilot". That is what Kevin Odhiambo said, and you have not said it yourself. Say in your check-in whether it is yours to give.',
+      'Your week, Fatuma', 'Waiting',
+      'Imani Hassan is waiting for the purchase request for the phone from you.',
+      'Kevin Odhiambo says the work is waiting for the final prices from you. If it isn’t yours to give, say so in your check-in.',
+      'Open your page', 'Only you get this email.',
     ]);
     expect(w.sent[0].lines.join(' ')).not.toMatch(/Kevin Odhiambo is waiting/);
     /* No colon anywhere: the note beside a claim is a full sentence or nothing (changed 3 November, F2). */
@@ -202,7 +210,7 @@ describe('what Fatuma reads when Kevin says he is waiting on her', () => {
   it('once she says the prices are hers to send, it is a request waiting on her', async () => {
     const w = fatumasWorld([{ groundId: 'g1', participantId: 'pf', text: 'I will send the updated prices on Friday.' }]);
     await w.run();
-    expect(w.sent[0].lines).toContain('Kevin Odhiambo is waiting for "the final prices" from you in "Duka pilot".');
+    expect(w.sent[0].lines).toContain('Kevin Odhiambo is waiting for the final prices from you.');
   });
 });
 
@@ -222,15 +230,15 @@ describe('what David reads about what he is waiting for', () => {
     theirOwnWords: ["I don't have a clear role defined for this claim yet.", "I don't know who my supervisor is yet.", "I don't know my supervisor."],
   };
   it('now: one line, in his own person', () => {
-    const lines = theirWeekInWords('David', DAVIDS as any)!.lines.filter((l) => l.startsWith('You are waiting for'));
-    expect(lines).toEqual(['You are waiting for "a clear role defined for the Jamii Clinics employment claim" from your supervisor, and for the name of your supervisor.']);
+    const lines = anEmailAsRead(theirWeekInWords('David', DAVIDS as any, 'https://app.test/you')!).lines.filter((l) => l.startsWith('You’re waiting for'));
+    expect(lines).toEqual(['You’re waiting for a clear role defined for the Jamii Clinics employment claim from your supervisor, and for the name of your supervisor.']);
   });
   it('two waits with different customers are never one', () => {
-    const lines = theirWeekInWords('Mercy', { kept: null, open: [], waitingOnYou: [], waitingOn: [{ what: 'the signed order for Greenfield', from: null }, { what: 'the signed order for Tuskys', from: null }] } as any)!.lines.filter((l) => l.startsWith('You are waiting for'));
-    expect(lines).toEqual(['You are waiting for "the signed order for Greenfield".', 'You are waiting for "the signed order for Tuskys".']);
+    const lines = anEmailAsRead(theirWeekInWords('Mercy', { kept: null, open: [], waitingOnYou: [], waitingOn: [{ what: 'the signed order for Greenfield', from: null }, { what: 'the signed order for Tuskys', from: null }] } as any, 'https://app.test/you')!).lines.filter((l) => l.startsWith('You’re waiting for'));
+    expect(lines).toEqual(['You’re waiting for the signed order for Greenfield.', 'You’re waiting for the signed order for Tuskys.']);
   });
   it('"their" stays where their own words do not say "my" of it', () => {
-    const lines = theirWeekInWords('Njeri', { kept: null, open: [], waitingOnYou: [], waitingOn: [{ what: 'their payment for FN-006', from: 'Baraka Hardware' }], theirOwnWords: ['I raise the fee notes.'] } as any)!.lines.filter((l) => l.startsWith('You are waiting for'));
-    expect(lines).toEqual(['You are waiting for "their payment for FN-006" from Baraka Hardware.']);
+    const lines = anEmailAsRead(theirWeekInWords('Njeri', { kept: null, open: [], waitingOnYou: [], waitingOn: [{ what: 'their payment for FN-006', from: 'Baraka Hardware' }], theirOwnWords: ['I raise the fee notes.'] } as any, 'https://app.test/you')!).lines.filter((l) => l.startsWith('You’re waiting for'));
+    expect(lines).toEqual(['You’re waiting for their payment for FN-006 from Baraka Hardware.']);
   });
 });

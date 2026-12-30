@@ -1,9 +1,12 @@
+import { headline, list, rows, say, small, type AWrittenEmail } from '../email/the-email-parts';
+import { WHAT_SAYS_THEY_ARE_STILL_HERE, theyHaveLeft } from '../users/still-in-this-organisation';
+import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from '../grounds/the-sessions-done';
 import { theOrganisationsZone } from '../../common/the-organisations-own-day';
 import { A_GROUND_NO_MESSAGE_IS_ABOUT } from '../grounds/a-ground-that-has-ended';
 import { isAWorkingDay } from '../grounds/which-days-this-team-works';
 import { leaveOfThePeopleOn, awayUntilOn, theirApprovedLeave } from '../suites/who-is-away';
 import { formsOfTheSameNumber } from '../whatsapp/a-number-whatsapp-can-reach';
-import { NOT_TURNED_ON_QUIETLY, NOT_TODAY, OUTSIDE_THE_WINDOW, THEY_SAID_NOT_NOW, THEY_SAID_STOP } from '../whatsapp/a-message-outside-the-window';
+import { NOT_TODAY, OUTSIDE_THE_WINDOW, THEY_SAID_NOT_NOW, THEY_SAID_STOP } from '../whatsapp/a-message-outside-the-window';
 import { FIRST_CONTACT_NOT_APPROVED } from '../whatsapp/the-first-message-to-a-number';
 import { THEIR_KEYS_CANNOT_BE_OPENED } from '../whatsapp/an-organisations-own-keys';
 import { BY_EMAIL_NOTICE, BY_EMAIL_ROUTINE, THE_OPENING_EMAILS } from '../whatsapp/by-email-instead';
@@ -75,7 +78,6 @@ export function whatWhatsAppSaid(error: string | null | undefined, kind?: string
   if (e === OUTSIDE_THE_WINDOW) return 'because it was outside the 24-hour window and there is no approved template for this message';
   if (e === FIRST_CONTACT_NOT_APPROVED) return 'because it was the first message to this number and the first-contact template is not approved yet';
   if (e === THEY_SAID_STOP) return 'because the person had said STOP on WhatsApp';
-  if (e === NOT_TURNED_ON_QUIETLY) return 'because the organisation has not turned WhatsApp on';
   if (e === NOT_TODAY) return 'because Groundwork had already written to them as often as it may that day';
   if (e === THEY_SAID_NOT_NOW) return 'because the person had replied "Not now" that day';
   if (e === THEIR_KEYS_CANNOT_BE_OPENED) return "because the organisation's own WhatsApp key cannot be opened on this server";
@@ -153,7 +155,7 @@ export async function whatWentWrongYesterday(prisma: any, now: Date = new Date()
   const orgIds = orgs.map((o) => o.id);
 
   const ciSelect = {
-    id: true, groundId: true, sessionNumber: true, status: true, availableFrom: true, createdAt: true, isSetup: true,
+    id: true, groundId: true, sessionNumber: true, status: true, availableFrom: true, createdAt: true, ...THE_FIELDS_A_SESSION_IS_TOLD_BY,
     participant: { select: { id: true, email: true, nameGiven: true, userId: true, managingOnly: true, awaitingSeat: true, erasedFrom: true, leftAt: true, user: { select: { firstName: true, lastName: true, phoneNumber: true } } } },
     ground: { select: { id: true, label: true, organizationId: true, status: true } },
   };
@@ -287,7 +289,7 @@ export async function whatWentWrongYesterday(prisma: any, now: Date = new Date()
   const grounds: any[] = await Promise.resolve(prisma.ground.findMany({
     where: { organizationId: { in: orgIds }, status: { notIn: A_GROUND_NO_MESSAGE_IS_ABOUT }, createdAt: { lt: summaryAt } },
     select: { id: true, label: true, organizationId: true, initiatorId: true, workingDays: true, status: true, createdAt: true,
-      initiator: { select: { id: true, firstName: true, lastName: true, email: true, phoneNumber: true, deletedAt: true, isActive: true } },
+      initiator: { select: { id: true, firstName: true, lastName: true, email: true, phoneNumber: true, ...WHAT_SAYS_THEY_ARE_STILL_HERE } },
       participants: { select: { partyType: true, leftAt: true, erasedFrom: true, managingOnly: true } } },
   })).catch(() => []);
   const leads = new Map<string, { organizationId: string; user: any; grounds: any[] }>();
@@ -302,7 +304,7 @@ export async function whatWentWrongYesterday(prisma: any, now: Date = new Date()
   }
   for (const lead of leads.values()) {
     const u = lead.user;
-    if (u.deletedAt || u.isActive === false) continue;
+    if (theyHaveLeft(u, lead.organizationId)) continue;
     /* Only on a day one of their check-ins works, where their organisation is (one calendar for each check-in, 29 October). */
     const zoneHere = await theOrganisationsZone(prisma, lead.organizationId).catch(() => null);
     if (!lead.grounds.some((g) => isAWorkingDay(summaryAt, g.workingDays, zoneHere))) continue;
@@ -376,8 +378,6 @@ const HEADINGS: Record<ProblemKind, string> = {
   'not-sent-on-purpose': 'Messages not sent on purpose',
 };
 
-const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
 /** One person's week, as a sentence. */
 export function theirWeek(r: AResponseRate): string {
   const sent = `${r.name} was sent ${r.opened} ${r.opened === 1 ? 'check-in' : 'check-ins'}`;
@@ -387,51 +387,42 @@ export function theirWeek(r: AResponseRate): string {
 }
 
 /** The email, as subject, plain text and HTML. Null when nothing went wrong. */
-export function theAlertEmail(found: WhatWentWrong): { subject: string; text: string; html: string } | null {
+const A_CLIENTS_MOST = 3;
+export function theAlertEmail(found: WhatWentWrong): (AWrittenEmail & { text: string }) | null {
   if (!found.organisations.length) return null;
   const delivery = found.organisations.filter((o) => o.problems.some((p) => p.kind !== 'nobody-answered' && p.kind !== 'not-sent-on-purpose')).length;
   const unanswered = found.organisations.filter((o) => o.problems.some((p) => p.kind === 'nobody-answered')).length;
   const n = delivery || unanswered || found.organisations.length;
   const clients = `${n} ${n === 1 ? 'client' : 'clients'}`;
-  const subject = delivery
-    ? `Groundwork: ${clients} had messages that did not go out yesterday`
-    : unanswered
-      ? `Groundwork: ${clients} had a check-in nobody answered yesterday`
-      : `Groundwork: ${clients} had messages not sent on purpose yesterday`;
+  const subject = delivery ? `${clients} had messages that didn’t go out` : unanswered ? `${clients} had a check-in nobody answered` : `${clients} had messages not sent on purpose`;
   const opening = `This is what went wrong yesterday, ${found.day}, for Groundwork's clients. Only the organisations with a problem are listed.`;
   const closing = 'This email goes to the delivery alert address set in the back office, under Admin and then System. It is sent only on a day when something went wrong.';
   const text: string[] = [opening, ''];
-  const html: string[] = [`<p>${esc(opening)}</p>`];
   for (const o of found.organisations) {
     text.push(o.name, '');
-    html.push(`<h2 style="font-size:17px;margin:24px 0 8px">${esc(o.name)}</h2>`);
     for (const kind of Object.keys(HEADINGS) as ProblemKind[]) {
       const lines = o.problems.filter((p) => p.kind === kind);
       if (!lines.length) continue;
       text.push(HEADINGS[kind], ...lines.map((l) => `- ${l.sentence}`), '');
-      html.push(`<h3 style="font-size:14px;margin:16px 0 6px">${esc(HEADINGS[kind])}</h3><ul style="margin:0;padding-left:20px">${lines.map((l) => `<li style="margin:0 0 6px">${esc(l.sentence)}</li>`).join('')}</ul>`);
     }
     if (o.rates.length) {
       const heading = `How each person at ${o.name} answered in the last 7 days`;
       text.push(heading, ...o.rates.map((r) => `- ${theirWeek(r)}`), '');
-      const th = 'text-align:left;padding:4px 10px 4px 0;border-bottom:1px solid #EDE5D6;font-size:13px';
-      const td = 'padding:4px 10px 4px 0;border-bottom:1px solid #F7F1E5;font-size:13px';
-      html.push(
-        `<h3 style="font-size:14px;margin:16px 0 6px">${esc(heading)}</h3>`
-        + `<table style="border-collapse:collapse"><thead><tr><th style="${th}">Person</th><th style="${th}">Opened</th><th style="${th}">Answered</th><th style="${th}">Not answered</th><th style="${th}">Answered (percent)</th></tr></thead><tbody>`
-        + o.rates.map((r) => `<tr><td style="${td}">${esc(r.name)}</td><td style="${td}">${r.opened}</td><td style="${td}">${r.answered}</td><td style="${td}">${r.notAnswered}</td><td style="${td}">${r.percent}</td></tr>`).join('')
-        + '</tbody></table>',
-      );
     }
   }
   text.push(closing);
-  html.push(`<p style="margin-top:24px;color:#4E4236">${esc(closing)}</p>`);
-  return { subject, text: text.join('\n'), html: html.join('') };
+  /* The email says the first three of each client's; every one, and how each person answered that week, is in the plain-text part. */
+  const html = headline(subject)
+    + found.organisations.map((o) => rows([{ title: o.name, line: o.problems.length === 1 ? 'One thing went wrong.' : `${o.problems.length} things went wrong.`, colour: 'red' }])
+      + list(o.problems.slice(0, A_CLIENTS_MOST).map((x) => x.sentence))
+      + (o.problems.length > A_CLIENTS_MOST ? say(`And ${o.problems.length - A_CLIENTS_MOST} more.`) : '')).join('')
+    + small(`Yesterday, ${theDayItWas(new Date(`${found.day}T12:00:00Z`))}. You get this only when something goes wrong. Change the address in Admin, System.`);
+  return { subject, text: text.join('\n'), html };
 }
 
 export interface TheAlertDoors {
   prisma: any;
-  email: { sendTheDailyDeliveryAlert(to: string, subject: string, html: string, text: string): Promise<{ sent: boolean }> };
+  email: { sendTheDailyDeliveryAlert(to: string, mail: AWrittenEmail & { text: string }): Promise<{ sent: boolean }> };
   env?: Record<string, string | undefined>;
 }
 
@@ -442,6 +433,6 @@ export async function sendTheDailyDeliveryAlert(doors: TheAlertDoors, now: Date 
   const found = await whatWentWrongYesterday(doors.prisma, now);
   const mail = theAlertEmail(found);
   if (!mail) return { sent: false, to, organisations: 0, why: 'Nothing went wrong yesterday.' };
-  const result = await doors.email.sendTheDailyDeliveryAlert(to, mail.subject, mail.html, mail.text);
+  const result = await doors.email.sendTheDailyDeliveryAlert(to, mail);
   return { sent: !!result?.sent, to, organisations: found.organisations.length };
 }

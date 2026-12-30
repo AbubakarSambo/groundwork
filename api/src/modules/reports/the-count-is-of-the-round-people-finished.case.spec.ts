@@ -34,9 +34,9 @@ function harness(leadFinishesWhileItIsWritten = false, nobodyAnswered = false) {
   const prisma: any = new Proxy({
     groundBaseline: { findFirst: jest.fn(async () => null) },
     personObjective: { findMany: jest.fn(async () => []) },
-    ground: { findUnique: jest.fn(async () => ({ id: 'g1', initiatorId: 'uid-1', organizationId: 'o1', scenario: 'DRIFT', label: 'Renewals', brief: 'The renewals.', peopleWorkTogether: true, participants: PARTICIPANTS })), update: jest.fn(async () => ({})) },
+    /* With its check-ins where they are asked for, as the database gives them to the round's one count (theRoundOn). */
+    ground: { findUnique: jest.fn(async (a: any) => ({ id: 'g1', initiatorId: 'uid-1', organizationId: 'o1', scenario: 'DRIFT', label: 'Renewals', brief: 'The renewals.', peopleWorkTogether: true, participants: PARTICIPANTS, ...(a?.select?.checkIns ? { checkIns: ROWS.map((r) => ({ id: `${r.participantId}-${r.sessionNumber}`, ...r })) } : {}) })), update: jest.fn(async () => ({})) },
     user: { findUnique: jest.fn(async () => ({ role: 'MEMBER', organizationId: 'o1' })) },
-    /* Each person's own check-ins, as the relation reads them: the report counts the round through the one count (howManyHaveAnswered). */
     groundParticipant: { findMany: jest.fn(async (a: any) => (a?.select?.checkIns ? PARTICIPANTS.map((p) => ({ ...p, checkIns: ROWS.filter((r) => r.participantId === p.id && matches(r, a.select.checkIns.where)) })) : PARTICIPANTS)), findFirst: jest.fn(async () => null) },
     recordEntry: { findMany: jest.fn(async () => RECORD), count: jest.fn(async () => RECORD.length) },
     checkIn: {
@@ -83,10 +83,17 @@ describe('a report written after all three finished counts all three', () => {
     expect(String(pictureCall[0])).toContain('Open with this sentence, exactly as it is: "All three people have answered."');
   });
 
-  it('and when the last person finishes while it is being written, it is written again and the stored one counts them', async () => {
+  /* Msingi round 9 (R9-12): the run no longer writes itself again inline up to three times; the late finisher's own finish asks for the
+     report (the listener, on ASSESSMENT_READY), which waits behind the run and reads them. This test called synthesize once and relied on
+     the inline loop; it now asks as the listener does. */
+  it('and when the last person finishes while it is being written, their own finish writes it again and the stored one counts them', async () => {
     const { service, upserts } = harness(true);
-    await service.synthesize('g1');
-    expect(upserts.length).toBeGreaterThanOrEqual(2);
+    const first = service.synthesize('g1');
+    await new Promise((r) => setImmediate(r));
+    const theirs = service.synthesize('g1');
+    await first;
+    await theirs;
+    expect(upserts.length).toBe(2);
     const stored = JSON.stringify(upserts[upserts.length - 1].create);
     expect(stored).toContain('All three people have answered.');
     expect(stored).not.toMatch(/Two of the three|answered so far/);

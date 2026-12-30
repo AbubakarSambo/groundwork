@@ -23,7 +23,8 @@
  * This reads what the PERSON just said and tells the next reply what to do with it, which is why
  * it composes with everything else rather than competing with it.
  */
-import { whenTheyMeant, thePeriodTheyNamed, sayTheDateAndCheckIt, askWhenTheyMean } from './when-words-mean-a-date';
+import { thePeriodTheyNamed, sayTheDateAndCheckIt, askWhenTheyMean } from './when-words-mean-a-date';
+import { theDayTheyMeant } from '../grounds/when-a-handoff-is-due';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
 
 /** Phrases that promise a time without being one. Kept narrow: these are the ones people type. */
@@ -119,7 +120,7 @@ function thePeriodToCheck(theySaid: string, on: Date, earlierReplies: string[]):
   const period = thePeriodTheyNamed(said);
   if (!period) return null;
   if (!isADeadline(said, period)) return null;
-  const day = whenTheyMeant(period, on);
+  const day = theDayTheyMeant(period, on);
   if (alreadyAsked(period, day ? whenItWas(day, 'full', 'UTC') : null, earlierReplies)) return null;
   return { period, day };
 }

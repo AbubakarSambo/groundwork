@@ -19,7 +19,7 @@ vi.mock('@/stores/auth', () => ({
 vi.mock('@/api/conversation', () => ({
   conversationApi: {
     transcript: vi.fn(), open: vi.fn(), send: vi.fn(), complete: vi.fn(), decline: vi.fn(),
-    artifact: vi.fn().mockResolvedValue({ artifact: null }), documentReceived: vi.fn().mockResolvedValue({ reply: '' }),
+    artifact: vi.fn().mockResolvedValue({ artifact: null }),
   },
   streamMessage: vi.fn().mockRejectedValue(new Error('no stream in tests')),
 }))

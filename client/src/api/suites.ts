@@ -73,7 +73,7 @@ export interface TheForWhom {
   teams: string[]
   people: { id: string; name: string }[]
 }
-export interface SuitesOnForYou { leave: boolean; spend: boolean; time: boolean; reviews: boolean; any: boolean; says: string; maySeeSuites?: boolean; mayOpenTheLeaveBoard?: boolean }
+export interface SuitesOnForYou { leave: boolean; spend: boolean; time: boolean; reviews: boolean; any: boolean; says: string; maySeeSuites?: boolean; mayOpenTheLeaveBoard?: boolean; /** Whether the stock list opens for them (its keeper, an admin, or somebody who leads a check-in here). */ stockList?: boolean }
 
 /** One new person on the onboarding board (GET /suites/onboard/board). */
 export interface NewPerson {
@@ -261,6 +261,8 @@ export interface ReviewForTheWriter {
   /** Who wrote them, by sign-in, so the screen can tell the reader's own words from somebody else's even where two people share a first name (request 162, item 6). Null until they are written. */
   managersWordsById?: string | null
   theirView: string | null
+  /** The day a view given after the decision was added (YYYY-MM-DD). Null where the decision was made with it, or there is none. */
+  theirViewCameLater?: string | null
   decision: { says: string; reasons: string } | null
   mayWrite: boolean
   /** Null for a review started before the record was read. */
@@ -281,6 +283,9 @@ export interface ReviewForThePerson {
   dueOn: string
   noticed: Noticed[]
   theirView: string | null
+  theirViewCameLater?: string | null
+  /** Decided without their view, and not appealed: they may still add it, once. */
+  mayAddTheirView?: boolean
   /** What the person who writes the review has written, word for word, once they have written it. Null until then. */
   managersWords: string | null
   /** Who wrote them, by sign-in (request 162, item 6). Null until they are written. */
@@ -567,19 +572,47 @@ export const customersApi = {
   get: async (): Promise<CustomerList> => (await apiClient.get('/suites/customers/board', { skipForbiddenToast: true, skipNotFoundToast: true } as any)).data,
 }
 
-/** Equipment (GET /suites/equipment/board). Admins only. */
+/** Equipment (GET /suites/equipment/board). Admins and the person who looks after equipment. */
 export interface EquipmentBoard {
   items: { id: string; name: string; holderId: string | null; holder: string | null; condition: string | null }[]
   people: { id: string; name: string }[]
 }
 
+type AnItemsDetails = { holderId: string | null; condition: string | null }
+
 export const equipmentApi = {
   /* B-214: see onboardingBoardApi.get's own note. */
   get: async (): Promise<EquipmentBoard> => (await apiClient.get('/suites/equipment/board', { skipForbiddenToast: true, skipNotFoundToast: true } as any)).data,
-  add: async (item: { name: string; holderId: string | null; condition: string | null }): Promise<EquipmentBoard> =>
+  add: async (item: { name: string } & AnItemsDetails): Promise<EquipmentBoard> =>
     (await apiClient.post('/suites/equipment/items', item)).data,
-  change: async (id: string, change: { holderId: string | null; condition: string | null }): Promise<EquipmentBoard> =>
+  change: async (id: string, change: AnItemsDetails): Promise<EquipmentBoard> =>
     (await apiClient.put(`/suites/equipment/items/${id}`, change)).data,
+}
+
+/** The office stock list (GET /suites/stock/board). Admins and its keeper change it; whoever leads a check-in here reads it. */
+export interface StockBoard {
+  items: { id: string; name: string; count: number | null; unit: string | null; place: string | null; lowAt: number | null; low: boolean; details: Record<string, string> }[]
+  /** What each item records, in the keeper's order: one of the four by its id, or a detail of her own by its name. */
+  records: { id: string; label: string; own: boolean }[]
+  /** The four she can choose from. */
+  choices: { id: string; label: string }[]
+  /** The newest moves in and out, each one plain sentence with who and when. */
+  moves: { id: string; said: string; at: string }[]
+  /** Whether this reader may change it: its keeper and the admins. A lead reads it and changes nothing. */
+  mayChange?: boolean
+}
+
+export type AStockItemsDetails = { count?: number | null; unit?: string | null; place?: string | null; lowAt?: number | null; details?: Record<string, string> }
+
+export const stockApi = {
+  /* B-214: see onboardingBoardApi.get's own note. */
+  get: async (): Promise<StockBoard> => (await apiClient.get('/suites/stock/board', { skipForbiddenToast: true, skipNotFoundToast: true } as any)).data,
+  add: async (item: { name: string } & AStockItemsDetails): Promise<StockBoard> =>
+    (await apiClient.post('/suites/stock/items', item)).data,
+  change: async (id: string, change: AStockItemsDetails): Promise<StockBoard> =>
+    (await apiClient.put(`/suites/stock/items/${id}`, change)).data,
+  chooseRecords: async (records: string[]): Promise<StockBoard> =>
+    (await apiClient.put('/suites/stock/records', { records })).data,
 }
 
 /** One approved request to spend, as finance reads it: only what is on the request itself (GET /suites/spend/finance). */
@@ -610,6 +643,8 @@ export interface FinanceView {
   paid: FinanceRequest[]
   /** Budget lines finance may choose from. Finance may also write its own. */
   lines: string[]
+  /** Today on the server's clock, YYYY-MM-DD: the latest day a payment can be dated. */
+  today?: string
 }
 
 /** One line of the month's totals: a team, or a category, or all of them (GET /suites/spend/finance/totals). */

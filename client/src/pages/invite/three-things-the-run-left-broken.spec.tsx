@@ -51,7 +51,8 @@ describe('a check-in is not named after a database value', () => {
     /* Since 21 November the people named may also be the ones added under "Who's in it" (`named`, before the call); the order of the
        situation is unchanged: the lead's pick first, then the classified situation. */
     expect(chat).toMatch(/function theDefaultGroundName\(\): string \{[\s\S]{0,700}?return effectiveFallbackGroundName\(\s*\n\s*theSituationTheLeadPicked\(\) \?\? onboardingSelections\.classifiedScenario,/)
-    expect(chat).toMatch(/return fallbackGroundName\(situation, where, saidSoFar\)/)
+    /* Changed 2 December 2026 (Msingi round 3, M10): the fallback no longer reads what she said; the setup reading names it from that. */
+    expect(chat).toMatch(/return fallbackGroundName\(situation, where\)/)
     expect(chat).not.toMatch(/fallbackGroundName\([^)]*onboardingSelections\.initial/)
     /* And the raw key is turned into words rather than printed: "NEW_HIRE" is not a name. */
     expect(chat).toMatch(/\.replace\(\/_\/g, ' '\)/)
@@ -115,7 +116,8 @@ describe('an invited person reads the disclosure before they commit, once', () =
     expect(INVITE).not.toMatch(/What happens to what you write/)
     expect(INVITE).not.toMatch(/Nothing here trains a model/)
     expect(INVITE).not.toMatch(/Nobody you work with reads it/)
-    expect(INVITE).toMatch(/preview\.whoCanReadWhatYouSay/)
+    /* Changed 13 December 2026 (channels month, run 12, R12-11; Hafsah's standards of 2 November 2026: "no privacy notes in messages or screens"): the sentence about who can read it is gone too. */
+    expect(INVITE).not.toMatch(/preview\.whoCanReadWhatYouSay/)
     expect(INVITE).not.toMatch(/whoCanReadThis/)
   })
 

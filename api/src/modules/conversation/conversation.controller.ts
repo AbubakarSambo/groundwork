@@ -98,6 +98,8 @@ export class ConversationController {
   @Post(':id/messages')
   @ApiOperation({ summary: 'Send a message and get the AI reply' })
   async send(@Param('id') id: string, @CurrentUser('id') userId: string, @Body() dto: SendMessageDto) {
+    const toTheHours = await this.conversation.theirAnswerToTheHours(id, userId, dto.message);
+    if (toTheHours) return toTheHours;
     return this.conversation.sendMessage(id, userId, dto.message, { answering: dto.answering ?? null });
   }
 
@@ -110,6 +112,8 @@ export class ConversationController {
     res.flushHeaders?.();
     const write = (data: unknown) => res.write(`data: ${JSON.stringify(data)}\n\n`);
     try {
+      const toTheHours = await this.conversation.theirAnswerToTheHours(id, userId, dto.message);
+      if (toTheHours) { write({ type: 'done', ...toTheHours }); return; }
       for await (const evt of this.conversation.sendMessageStream(id, userId, dto.message, dto.answering ?? null)) {
         write(evt);
       }
@@ -157,12 +161,6 @@ export class ConversationController {
   @ApiOperation({ summary: 'Get this party\'s single-party record artifact (owner only)' })
   async artifact(@Param('id') id: string, @CurrentUser('id') userId: string) {
     return this.conversation.getSoloArtifact(id, userId);
-  }
-
-  @Post(':id/document-received')
-  @ApiOperation({ summary: 'Handle a newly attached document - generates AI response asking what it confirms' })
-  async documentReceived(@Param('id') id: string, @CurrentUser('id') userId: string) {
-    return this.conversation.documentReceived(id, userId);
   }
 
   @Post(':id/remind')

@@ -11,6 +11,15 @@
 /** This app's own root. When the mark goes here, this build has no marketing site to send anyone to. */
 export const OUR_OWN_ROOT = '/'
 
+/** The public site, the one place its address is written. */
+export const THE_PUBLIC_SITE = 'https://myground.work'
+
+/**
+ * The public page on where answers are kept and who processes them. A document, the same for every build, not a way back into a
+ * product, so it is the public site's page on a test build too (the invitation links it under "Who sees your answers").
+ */
+export const THE_PRIVACY_PAGE = `${THE_PUBLIC_SITE}/privacy-and-ai`
+
 export const MARKETING_URL = whereTheMarkGoes(import.meta.env.VITE_MARKETING_URL)
 
 /**
@@ -32,6 +41,6 @@ export const MARKETING_URL = whereTheMarkGoes(import.meta.env.VITE_MARKETING_URL
  * it, the empty string, which once made every logo `href=""`.
  */
 export function whereTheMarkGoes(told: string | undefined, host: string = typeof location === 'undefined' ? '' : location.hostname): string {
-  return told || (host === 'app.myground.work' ? 'https://myground.work' : OUR_OWN_ROOT)
+  return told || (host === 'app.myground.work' ? THE_PUBLIC_SITE : OUR_OWN_ROOT)
 }
 

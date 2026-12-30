@@ -1,3 +1,4 @@
+import { A_NUMBER } from '../../common/a-number-as-written';
 /**
  * A CLAIM THE NUMBERS DO NOT SUPPORT COMES OUT BEFORE IT SHIPS.
  *
@@ -26,7 +27,7 @@ const SCALE: Record<string, number> = { k: 1e3, thousand: 1e3, m: 1e6, million: 
 export function numbersIn(text: string): number[] {
   const out: number[] = [];
   /* "50kg bags" is fifty of something, not fifty thousand: a scale letter only counts when no letter follows it. */
-  const re = /(\d[\d,]*(?:\.\d+)?)(?:\s*(k|m|bn|million|thousand|billion)(?![a-z]))?/gi;
+  const re = new RegExp(String.raw`(${A_NUMBER}(?:\.\d+)?)(?:\s*(k|m|bn|million|thousand|billion)(?![a-z]))?`, 'gi');
   let m: RegExpExecArray | null;
   while ((m = re.exec(text ?? ''))) {
     const v = parseFloat(m[1].replace(/,/g, '')) * (m[2] ? SCALE[m[2].toLowerCase()] ?? 1 : 1);

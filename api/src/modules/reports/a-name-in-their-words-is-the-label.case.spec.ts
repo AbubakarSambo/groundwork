@@ -89,6 +89,22 @@ describe('a name in their words is the label', () => {
     expect(aNameInTheirWordsIsTheLabel(said, people)).toBe(said);
   });
 
+  /* Fix round 27, D-12-R27-02: the Chemka minutes name Esther Kiptoo as treasurer, and Esther Kiprop, the kiosk attendant, is in the
+     check-in. The minutes' "Esther" became her label, and Lilian read "minutes naming ... Esther Kiprop as treasurer". */
+  it("a first name with somebody else's surname after it is that other person, and keeps the words as written", () => {
+    const esther = { id: 'p-esther', partyType: PartyType.PARTICIPANT, createdAt: new Date('2026-03-04'), user: { firstName: 'Esther', lastName: 'Kiprop' } };
+    const all = [...parties, esther] as any[];
+    const theLabels = labelsForParties(all);
+    const them = all.map((p) => ({ label: theLabels.get(p.id)!, name: displayName({ ...p, organisationGiven: null }, false) }));
+    const said = 'The minutes name Kiprotich Ruto as chairman and Esther Kiptoo as treasurer. Esther said the kiosk float is short, and Esther Kiprop counted it.';
+    const labelled = aNameInTheirWordsIsTheLabel(said, them);
+    const hers = theLabels.get('p-esther')!;
+    expect(labelled).toBe(`The minutes name Kiprotich Ruto as chairman and Esther Kiptoo as treasurer. ${hers} said the kiosk float is short, and ${hers} counted it.`);
+    const asTheLeadReadsIt = withNames(labelled, namesVisibleTo(readsWithNamesOf({ viewerIsLead: true, viewerParticipantId: 'p-nadia', parties: all }), all, true), [...theLabels.values()], { viewerLabel: viewerLabelOf('p-nadia', all) });
+    console.log(`AS THE LEAD READS IT\n${asTheLeadReadsIt}`);
+    expect(asTheLeadReadsIt).toMatch(/^The minutes name Kiprotich Ruto as chairman and Esther Kiptoo as treasurer\. Esther Kiprop said the kiosk float is short/);
+  });
+
   it('a whole word only, with its capital', () => {
     expect(aNameInTheirWordsIsTheLabel('Nadiana and nadia and Omari are not them.', people)).toBe('Nadiana and nadia and Omari are not them.');
   });
@@ -109,7 +125,7 @@ describe('a name in their words is the label', () => {
 
   it('the report pipeline runs every record, and the judgement\'s own reads, through it', () => {
     const src = fs.readFileSync(path.join(__dirname, 'reports.service.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-    expect(src).toMatch(/const records = theRecordAsItIs\.map\(withTheDisputeAttached\)\s*\.map\(\(r\) => \(\{ \.\.\.r, text: aNameInTheirWordsIsTheLabel\(r\.text, namesInThisCheckIn\) \}\)\)/);
+    expect(src).toMatch(/const records = theRecordAsItIs\.map\(withTheDisputeAttached\)\.map\(withHowItsPromiseEnded\(theirPromises as any\[\]\)\)\s*\.map\(\(r\) => \(\{ \.\.\.r, text: aNameInTheirWordsIsTheLabel\(r\.text, namesInThisCheckIn\) \}\)\)/);
     /* And the quotes are put back from the record as it is, never from the labelled copy. */
     expect(src).toMatch(/theLinesAQuoteMayComeFrom\(\s*\[\s*\.\.\.\(theRecordAsItIs as any\[\]\)/);
     expect(src).toContain('.map((r) => theirWords(String(r.text ??');

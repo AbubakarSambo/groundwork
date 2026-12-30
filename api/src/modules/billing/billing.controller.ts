@@ -6,7 +6,7 @@ import { BillingService } from './billing.service';
 import { StripeService } from './stripe.service';
 import { PricingService } from './pricing.service';
 import { WhatsAppAddOnService } from './whatsapp-add-on.service';
-import { CurrentUser, Roles, Role, Public } from '../../common';
+import { AsksForAProperSignIn, CurrentUser, Roles, Role, Public } from '../../common';
 import { PlatformAdminGuard } from '../../common/guards/platform-admin.guard';
 
 /**
@@ -23,13 +23,14 @@ export function theStatusAsTheyMayReadIt(status: Awaited<ReturnType<BillingServi
   if (role === 'GUEST') return {};
   return {
     subscription: { plan: status.subscription.plan, status: status.subscription.status },
-    people: status.people,
+    people: { count: status.people.count, cap: status.people.cap, guestsSay: status.people.guestsSay },
     onTheHouse: status.onTheHouse ? { plan: status.onTheHouse.plan, until: status.onTheHouse.until } : null,
   };
 }
 
 @ApiTags('Billing')
 @Controller('billing')
+@AsksForAProperSignIn()
 export class BillingController {
   private readonly logger = new Logger(BillingController.name);
 
@@ -92,14 +93,13 @@ export class BillingController {
   }
 
   /**
-   * WHATSAPP ON PLAN AND BILLING (decision 78). Read by anybody signed in, because a person whose
-   * check-in stays in the app needs to read why. An admin of the organisation is served the price on
-   * their plan, on or off, the trial, this month's use against the limit and what happens at the
-   * limit; anybody else is served only whether their check-ins go by WhatsApp and the sentence why not.
+   * WHATSAPP ON PLAN AND BILLING. WhatsApp is part of every plan (Hafsah, 10 December 2026). Read by anybody signed in,
+   * because a person whose check-in stays in the app at the month's limit needs to read why. An admin is served that it is
+   * included, this month's use against the limit and what happens at the limit; anybody else only the sentence why not.
    */
   @Get('whatsapp')
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'WhatsApp, the paid add-on: on or off, its price on this plan, and this month\'s use against the limit' })
+  @ApiOperation({ summary: 'WhatsApp, included in every plan: this month\'s use against the plan\'s limit' })
   async whatsapp(
     @CurrentUser('organizationId') organizationId: string,
     @CurrentUser('role') role: string,
@@ -119,7 +119,7 @@ export class BillingController {
   async nextSeat(@CurrentUser('organizationId') organizationId: string, @Query('name') name?: string) {
     const n = await this.billing.theNextSeat(organizationId, (name ?? '').trim().slice(0, 60) || null);
     /* What adding somebody costs (Hafsah, 21 November 2026): one plain line for the confirm step, and whether it needs a yes. */
-    return { addsASeat: n.addsASeat, says: n.says, line: n.line, needsAYes: n.needsAYes, whatsappLine: n.whatsappLine };
+    return { addsASeat: n.addsASeat, says: n.says, line: n.line, needsAYes: n.needsAYes };
   }
 
   /**
@@ -127,6 +127,7 @@ export class BillingController {
    * paused until the team subscribes; at most once a day for each person. A guest is from outside and is refused.
    */
   @Post('remind-the-admins')
+  @AsksForAProperSignIn(false)
   @ApiBearerAuth()
   @Roles(Role.ADMIN, Role.LEAD, Role.MEMBER)
   @HttpCode(HttpStatus.OK)
@@ -138,18 +139,6 @@ export class BillingController {
   ) {
     if (!body?.groundId) throw new BadRequestException('Say which check-in is paused.');
     return this.billing.remindTheAdmins(organizationId, userId, body.groundId);
-  }
-
-  @Patch('whatsapp')
-  @ApiBearerAuth()
-  @Roles(Role.ADMIN)
-  @ApiOperation({ summary: 'Turn the WhatsApp add-on on or off for this organisation (an admin of the organisation only)' })
-  async turnWhatsApp(
-    @CurrentUser('organizationId') organizationId: string,
-    @Body() body: { on: boolean },
-  ) {
-    await this.whatsappAddOn.turn(organizationId, body?.on);
-    return this.whatsappAddOn.whatTheyRead(organizationId, true);
   }
 
   @Delete('account')
@@ -279,24 +268,6 @@ export class BillingController {
       body.note,
       body.allowCodeCreation ?? true,
       body.parentCodeId,
-    );
-  }
-
-  @Post('contributor-codes/send-to-email')
-  @ApiBearerAuth()
-  @UseGuards(PlatformAdminGuard)
-  @ApiOperation({ summary: 'Generate a contributor code and email it directly to a recipient' })
-  async sendContributorCodeToEmail(
-    @CurrentUser('organizationId') organizationId: string,
-    @CurrentUser('id') userId: string,
-    @Body() body: { email: string; sessionsGranted: number; note?: string },
-  ) {
-    return this.billing.sendContributorCodeToEmail(
-      organizationId,
-      userId,
-      body.email,
-      body.sessionsGranted,
-      body.note,
     );
   }
 

@@ -63,7 +63,13 @@ function andList(names: string[]): string {
  * Plan round 32: the law firm lead named three people, then gave their emails in the chat, and the panel went on saying "Add their
  * emails here when you have them", because a name already on a line was never written again.
  */
-export function withTheNamedAdded(now: string, prefilled: string[]): string {
+/*
+ * AND WITHOUT WHOEVER THE SETUP NO LONGER HOLDS (20-day run, D-153). Kwabena said "Not Adwoa, put Kojo instead": the setup's reading took
+ * Adwoa off and the say-back read four people, while the box, which only ever added, kept her line and the panel listed five. The reading
+ * is the one owner of who is in it, so a person it named before and has now dropped leaves the box too. `noLongerNamed` is only ever
+ * people the reading itself named; somebody the lead typed in the box and never named in the chat is the lead's, and stays.
+ */
+export function withTheNamedAdded(now: string, prefilled: string[], noLongerNamed: string[] = []): string {
   /*
    * WHO A LINE IS ABOUT IS THE NAME ON IT, WHETHER IT WAS TYPED "Ruth, ruth@x.com" OR "Ruth Njeri ruth@x.com +254 700 000 000", AND "Ruth" IS "Ruth Njeri"
    * (fix plan 16 November, group 3). It was the text before the first comma, so a line typed with spaces was never found, and the conversation's bare
@@ -74,7 +80,8 @@ export function withTheNamedAdded(now: string, prefilled: string[]): string {
   /* Word by word, not part by part: the conversation's "Catherine" is in "Catherine Mwangi, catherine@x.com, +254 711 000 001" (an evaluation lead,
      23 November 2026: she gave the three emails in the chat and nobody was invited, because "catherine" was compared with "catherine mwangi"). */
   const tokensOf = (l: string) => l.split(/[\s,]+/).map((x) => x.trim().toLowerCase()).filter(Boolean)
-  const lines = now.split('\n').map((l) => l.trim()).filter(Boolean)
+  const gone = noLongerNamed.map((n) => words(n))
+  const lines = now.split('\n').map((l) => l.trim()).filter(Boolean).filter((l) => !gone.some((g) => sameName(g, words(l))))
   const kept = lines.map((l) => {
     const fuller = prefilled.find((p) => sameName(words(p), words(l)))
     return fuller && tokensOf(l).every((x) => tokensOf(fuller).includes(x)) ? fuller : l
@@ -125,9 +132,7 @@ export function notOnTheCheckInYet(names: string[]): string {
   return `${andList(who)} ${who.length === 1 ? 'is' : 'are'} not on the check-in yet, because there is no email for them. Add them under People when you have their emails.`
 }
 
-export function TheTeamBox({ prefilled, onAdd, adding, heading, text: textGiven, onText, said, disabled, colleagues, onPick }: {
-  /** One line per person already named, with what is known of them. */
-  prefilled: string[]
+export function TheTeamBox({ onAdd, adding, heading, text: textGiven, onText, said, disabled, colleagues, onPick }: {
   /** Adds everyone it can; gives back the people it could not add because they need an email. Without it the box has no button. */
   onAdd?: (people: APersonOnALine[]) => Promise<APersonOnALine[]> | APersonOnALine[]
   adding?: boolean
@@ -144,7 +149,7 @@ export function TheTeamBox({ prefilled, onAdd, adding, heading, text: textGiven,
   /** Adds the colleague picked from the suggestions. */
   onPick?: (person: APerson) => Promise<void> | void
 }) {
-  const [textHeld, setTextHeld] = useState(prefilled.join('\n'))
+  const [textHeld, setTextHeld] = useState('')
   const text = textGiven ?? textHeld
   const textRef = useRef(text)
   textRef.current = text
@@ -198,13 +203,8 @@ export function TheTeamBox({ prefilled, onAdd, adding, heading, text: textGiven,
     else if (e.key === 'Enter' && active >= 0) { e.preventDefault(); void pick(offered[active]) }
     else if (e.key === 'Escape') { e.preventDefault(); setCaret(null); setActive(-1) }
   }
-  /* Somebody named later (a new name in the setup, a colleague invited meanwhile) is added to the box, never over what was typed. */
-  const prefilledKey = prefilled.join('\n')
-  useEffect(() => {
-    const next = withTheNamedAdded(textRef.current, prefilled)
-    if (next !== textRef.current) setText(next)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prefilledKey])
+  /* Who the conversation named is put in the lines by the page that holds them (EntryChatPage), the one writer: a second copy here added
+     names and never took one away, so "the Federal liaison officer" stayed beside Tunde once the reading knew they were one (recording 25, D25-1). */
 
   async function addEveryone() {
     if (!onAdd || !text.trim()) return
@@ -262,19 +262,19 @@ export function TheTeamBox({ prefilled, onAdd, adding, heading, text: textGiven,
               onMouseDown={(e) => { e.preventDefault(); void pick(p) }}
               style={{ padding: '8px 12px', cursor: 'pointer', borderTop: i ? '1px solid var(--gw-border)' : 'none', background: i === active ? 'var(--gw-bg)' : 'white' }}
             >
-              <span style={{ display: 'block', fontSize: 13, fontWeight: 700, color: 'var(--gw-text)' }}>{p.name}</span>
+              <span style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--gw-text)' }}>{p.name}</span>
               {roleAndTeam(p) && <span style={{ display: 'block', fontSize: 12, color: 'var(--gw-muted)' }}>{roleAndTeam(p)}</span>}
             </li>
           ))}
         </ul>
       )}
       {needEmail.length > 0 && (
-        <Note tone="muted">{`Add an email for ${andList(needEmail)}, then press Add everyone again.`}</Note>
+        <Note tone="muted">{`Add an email for ${andList(needEmail)}, then press Add these people again.`}</Note>
       )}
       {said && <Note tone="muted">{said}</Note>}
       {onAdd && (
         <div>
-          <Button kind="secondary" onClick={addEveryone} disabled={busy || !text.trim()}>{busy ? 'Adding…' : 'Add everyone'}</Button>
+          <Button kind="secondary" onClick={addEveryone} disabled={busy || !text.trim()}>{busy ? 'Adding…' : 'Add these people'}</Button>
         </div>
       )}
     </div>

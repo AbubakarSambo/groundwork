@@ -44,7 +44,8 @@ describe('a person reads their own review appeal on Today', () => {
     open(AISHA)
     const region = await screen.findByRole('region', { name: 'Your review appeal' })
     expect(region.textContent).toContain('You have appealed this decision. An admin other than Wairimu reads your reasons and decides.')
-    expect(screen.getByRole('link', { name: 'Open your appeal' })).toHaveAttribute('href', '/suite/reviews')
+    /* Changed in fix round 29 (D-16-04): the link opens the review the appeal is on, not the list (retest 29: "leads to the list, not the appeal"). */
+    expect(screen.getByRole('link', { name: 'Open your appeal' })).toHaveAttribute('href', '/suite/reviews/r1')
   })
 
   it('draws nothing when there is no review to appeal', async () => {
@@ -63,6 +64,6 @@ describe('a person reads their own review appeal on Today', () => {
     open(AISHA)
     const region = await screen.findByRole('region', { name: 'Your review appeal' })
     expect(region.textContent).toContain('You can appeal this decision.')
-    expect(screen.getByRole('link', { name: 'Appeal this decision' })).toHaveAttribute('href', '/suite/reviews')
+    expect(screen.getByRole('link', { name: 'Appeal this decision' })).toHaveAttribute('href', '/suite/reviews/r1')
   })
 })

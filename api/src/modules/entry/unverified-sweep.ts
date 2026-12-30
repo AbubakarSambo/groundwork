@@ -29,6 +29,11 @@ export interface SweepResult {
  * record must survive that. So every relation that could hold work is checked
  * first, and anything with a trace of a person in it is left alone and counted.
  *
+ * SOMEBODY AN ORGANISATION ADDED IS NOT EMPTY. Their place, role, team and
+ * manager were given by an admin, and they may first write weeks later. Swept,
+ * they came back as an ordinary member and had lost what the admin gave them.
+ * So only an account alone in its own organisation, and in no other, goes.
+ *
  * Pure function of the prisma client so it can be tested without a scheduler.
  */
 export async function sweepUnverifiedAccounts(
@@ -65,9 +70,7 @@ export async function sweepUnverifiedAccounts(
       continue;
     }
 
-    // The org goes too, but only if this person was its only member and it
-    // never held a ground. A shared org that happens to contain one stale
-    // invite is somebody else's live workspace.
+    // The org goes too, but only if it never held a ground or any money.
     /**
      * WRAPPED, BECAUSE THIS IS THE ONLY IRREVERSIBLE PATH IN THE CODEBASE.
      *
@@ -76,12 +79,12 @@ export async function sweepUnverifiedAccounts(
      * would abort the whole nightly run, which is survivable; silently deleting an org because the
      * billing count failed is not.
      */
-    let siblingUsers = 1, orgGrounds = 1, orgBillingEvents = 1;
+    let siblingUsers: number, placesElsewhere: number, orgGrounds: number, orgBillingEvents: number;
     let org: { stripeCustomerId: string | null; subscriptionStatus: string | null; subscriptionStripeId: string | null; careFeeSubscriptionId: string | null } | null = null;
-    let orgChecksSucceeded = false;
     try {
-      [siblingUsers, orgGrounds, orgBillingEvents, org] = await Promise.all([
+      [siblingUsers, placesElsewhere, orgGrounds, orgBillingEvents, org] = await Promise.all([
         prisma.user.count({ where: { organizationId: user.organizationId, id: { not: user.id } } }),
+        prisma.organizationMembership.count({ where: { userId: user.id, organizationId: { not: user.organizationId } } }),
         prisma.ground.count({ where: { organizationId: user.organizationId } }),
       /**
        * AND HAS THIS ORGANISATION EVER BEEN CHARGED, which this never asked.
@@ -107,10 +110,14 @@ export async function sweepUnverifiedAccounts(
         },
       }),
       ]);
-      orgChecksSucceeded = true;
-    } catch (err) {
-      /** Left as-is: the initialised values above are all non-zero, so nothing is deleted. */
-      orgChecksSucceeded = false;
+    } catch {
+      result.skippedNotEmpty += 1;
+      continue;
+    }
+
+    if (siblingUsers > 0 || placesElsewhere > 0) {
+      result.skippedNotEmpty += 1;
+      continue;
     }
 
     /**
@@ -127,7 +134,7 @@ export async function sweepUnverifiedAccounts(
     await prisma.user.delete({ where: { id: user.id } });
     result.usersDeleted += 1;
 
-    if (orgChecksSucceeded && siblingUsers === 0 && orgGrounds === 0 && !hasMoneyTrace) {
+    if (orgGrounds === 0 && !hasMoneyTrace) {
       await prisma.organization.delete({ where: { id: user.organizationId } });
       result.orgsDeleted += 1;
     }

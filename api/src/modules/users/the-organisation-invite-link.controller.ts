@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post } from 
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { IsBoolean, IsIn, IsOptional } from 'class-validator';
-import { CurrentUser, CurrentUserData, Public, Roles, Role } from '../../common';
+import { AsksForAProperSignIn, CurrentUser, CurrentUserData, Public, Roles, Role } from '../../common';
 import { TheOrganisationInviteLinkService } from './the-organisation-invite-link.service';
 
 class InviteLinkDto {
@@ -26,6 +26,7 @@ export class TheOrganisationInviteLinkController {
   }
 
   @Patch('users/organization/invite-link')
+  @AsksForAProperSignIn()
   @ApiBearerAuth()
   @Roles(Role.ADMIN)
   @ApiOperation({ summary: 'Turn the invite link on (a new link) or off (the old one stops working)' })

@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { BoardService } from './board.service';
 import { ReportsService } from '../reports/reports.service';
 import { GroundMode, GroundScenario, PartyType } from '@prisma/client';
@@ -66,7 +67,7 @@ function prismaFor(viewerRole: string) {
   const model = (own: Record<string, any> = {}) => ({ ...reads, ...own, create: jest.fn(async () => ({})), update: jest.fn(async () => ({})), updateMany: jest.fn(async () => ({})), createMany: jest.fn(async () => ({})), upsert: jest.fn(async () => ({})) });
   return new Proxy({
     ground: model({ findUnique: jest.fn(async () => JSON.parse(JSON.stringify(GROUND))) }),
-    user: model({ findUnique: jest.fn(async () => ({ role: viewerRole, organizationId: 'org-1' })) }),
+    ...usersWhoBelongAtHome(model({ findUnique: jest.fn(async () => ({ role: viewerRole, organizationId: 'org-1' })) })),
     checkIn: model({ findMany: jest.fn(async () => JSON.parse(JSON.stringify(CHECK_INS))) }),
     groundDocument: model({ findMany: jest.fn(async () => JSON.parse(JSON.stringify(DOCS))) }),
   } as any, {
@@ -136,7 +137,10 @@ describe('and in who owns what, where the line was found live', () => {
     /* The row itself is served, so the test is reading a real line. Except to Miriam: since request 105 a person
        who checks in is served only their own row (the prototype's B5, "Only yours"), so Aisha's line is not on
        Miriam's board at all, and neither is the file's name. */
+    /* Changed 7 December 2026: an admin outside the check-in reads the board in Groundwork's words, not anybody's exact words (the one
+       rule, who-reads-their-exact-words.ts, d93923d06), so Grace is served Aisha's row with its item and not the sentence she typed. */
     if (userId === 'u-miriam') expect(served).not.toContain('Kisumu shops');
+    else if (role === 'ADMIN') { expect(served).toContain('Aisha Otieno'); expect(served).toContain('"e1"'); expect(served).not.toContain('Kisumu shops'); }
     else expect(served).toContain('Kisumu shops');
     expect(served.includes(FILE)).toBe(may.file);
   });

@@ -65,8 +65,10 @@ describe('her word, on the row that goes in the database', () => {
   it('restores the name the engine tidied up', async () => {
     // THE LIVE CASE, from her own walkthrough. She typed "microchipshit". The
     // engine wrote "Microchip Solutions" and it went on her record.
+    /* Changed in the Halden round 3, group 12 review: the stand-in reply now asks something, because a turn that asks nothing is no longer sent as
+       it is (it is asked for again, then closes); what this test reads is the restored name, which is unchanged. */
     const { service, stored } = makeService(
-      'I have the client name: Microchip Solutions. That is a specific rescue.',
+      'I have the client name: Microchip Solutions. That is a specific rescue. What did you do first?',
       ['microchipshit and they were not happy so i had to step in'],
     );
     const out = await service.sendMessage('ci1', 'user-1', 'yes that is right');

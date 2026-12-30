@@ -1,3 +1,4 @@
+import { whatTheOwnerOfAPlaceNeeds, anOrganisationInMemory } from '../participants/a-place-in-an-organisation-for-specs';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
@@ -82,8 +83,9 @@ describe('who can add people: "Anyone here"', () => {
   it('reads the inviter\'s membership here, not the account\'s role column, and nobody still waiting to be let in', async () => {
     const prisma = (membershipRole: string | null, awaiting = false) => ({
       organization: { findUnique: jest.fn(async () => ({ guestsMayJoin: false, whoMayAddPeople: 'ANYONE' })) },
-      organizationMembership: { findUnique: jest.fn(async () => (membershipRole ? { role: membershipRole } : null)) },
-      user: { findUnique: jest.fn(async () => ({ awaitingOrgApproval: awaiting, role: 'ADMIN' })) },
+      /* Updated 15 December 2026 (group C third review): somebody waiting to be let in holds a place marked held, the one fact of waiting. */
+      organizationMembership: { findUnique: jest.fn(async () => (membershipRole ? { role: membershipRole, heldForASeat: awaiting } : null)) },
+      user: { findUnique: jest.fn(async () => ({ role: 'ADMIN' })) },
     });
     await expect(theRoleThisPersonMayGive(prisma('MEMBER'), 'org-1', 'u-1', 'ADMIN')).rejects.toThrow(ONLY_AS_TAKES_PART);
     await expect(theRoleThisPersonMayGive(prisma('MEMBER'), 'org-1', 'u-1', undefined)).resolves.toBe('MEMBER');
@@ -113,12 +115,15 @@ describe('guests can join the organisation', () => {
       organization: { findUnique: jest.fn(async () => ({ id: 'org-1', name: 'Baridi Appliances', email: 'amina@baridi.co.ke', joinDomain: null, guestsMayJoin: true, inviteLinkRole: 'GUEST' })) },
       organizationMembership: { findUnique: jest.fn(async () => null), create: jest.fn(async () => ({})) },
       membershipRequest: { findUnique: jest.fn(async () => null) },
-      user: { findUnique: jest.fn(async () => ({ email: 'kofi@baridi.co.ke' })) },
+      user: { findUnique: jest.fn(async () => ({ id: 'u-kofi', email: 'kofi@baridi.co.ke', organizationId: 'his-own', isActive: true, deletedAt: null })) },
+      /* Updated 15 December 2026 (group C third review): placed by the one owner of a place, under the organisation's lock. */
+      $transaction: jest.fn(async (fn: any) => fn(prisma)),
     };
-    const billing: any = { canInviteMember: jest.fn(async () => ({ allowed: true })) };
+    whatTheOwnerOfAPlaceNeeds(prisma);
+    const billing: any = { theSeatsThePlanIncludes: jest.fn(async () => null) };
     const auth: any = { switchOrganization: jest.fn(async () => ({ ok: true })) };
     await new TheOrganisationInviteLinkService(prisma, billing, auth).join('baridi-7k2p', 'u-kofi');
-    expect(prisma.organizationMembership.create).toHaveBeenCalledWith({ data: { userId: 'u-kofi', organizationId: 'org-1', role: 'GUEST', joinedHow: 'link' } });
+    expect(prisma.organizationMembership.create).toHaveBeenCalledWith({ data: { userId: 'u-kofi', organizationId: 'org-1', role: 'GUEST', joinedHow: 'link', heldForASeat: false } });
   });
 
   it('the admin cannot set the link to "Guest" while guests cannot join', async () => {
@@ -137,25 +142,24 @@ describe('guests can join the organisation', () => {
     expect(list.OR).toEqual([
       { initiatorId: 'u-kofi' },
       { createdByUserId: 'u-kofi' },
-      { participants: { some: { userId: 'u-kofi' } }, status: { not: 'AWAITING_APPROVAL' } },
+      /* Nor one waiting for the person who will run it (D-203, D-270W, 17 December): narrower than before, for a guest as for everybody. */
+      { participants: { some: { userId: 'u-kofi' } }, status: { notIn: ['AWAITING_APPROVAL', 'AWAITING_LEAD'] } },
     ]);
   });
 });
 
 describe('the plan\'s seats still apply to whoever invites', () => {
+  /* Updated 15 December 2026 (group C third review): the invitation places Faith through the one owner of a place, which counts Baridi's
+     seats under its lock: Miriam holds the one seat a full plan includes, or the plan has no limit. */
   function anAuthService(room: { allowed: boolean; reason?: string }) {
-    const prisma: any = {
-      user: { findUnique: jest.fn(async () => null) },
-      organization: { findUnique: jest.fn(async () => ({ name: 'Baridi Appliances', guestsMayJoin: false, whoMayAddPeople: 'ANYONE' })) },
-      organizationMembership: { findUnique: jest.fn(async () => ({ role: 'MEMBER' })), create: jest.fn() },
-      $transaction: jest.fn(async (fn: any) => fn({
-        user: { create: jest.fn(async () => ({ id: 'new-user' })) },
-        emailVerificationToken: { create: jest.fn(async () => ({})) },
-      })),
-    };
-    prisma.user.findUnique.mockImplementation(async (args: any) => (args?.select?.awaitingOrgApproval ? { awaitingOrgApproval: false } : null));
+    const prisma: any = anOrganisationInMemory({
+      users: [{ id: 'u-miriam', email: 'miriam@baridi.co.ke', organizationId: 'org-1', role: 'MEMBER' }],
+      memberships: [{ userId: 'u-miriam', organizationId: 'org-1', role: 'MEMBER', heldForASeat: false }],
+      organizations: [{ id: 'org-1', name: 'Baridi Appliances', guestsMayJoin: false, whoMayAddPeople: 'ANYONE' }],
+    });
+    prisma.emailVerificationToken = { create: jest.fn(async () => ({})), updateMany: jest.fn(async () => ({})) };
     const email: any = { sendUserInvite: jest.fn(async () => undefined) };
-    const billing: any = { canInviteMember: jest.fn(async () => room) };
+    const billing: any = { theSeatsThePlanIncludes: jest.fn(async () => (room.allowed ? null : 1)) };
     return { service: new AuthService(prisma, {} as any, {} as any, email, {} as any, billing, { emit: () => undefined } as any), billing, email };
   }
 
@@ -164,7 +168,7 @@ describe('the plan\'s seats still apply to whoever invites', () => {
     const role = await service.theRoleTheyMayGive('org-1', 'u-miriam', undefined);
     expect(role).toBe('MEMBER');
     await expect(service.teamInvite('Baridi Appliances', 'faith@baridi.co.ke', 'org-1', { role })).rejects.toBeInstanceOf(BadRequestException);
-    expect(billing.canInviteMember).toHaveBeenCalledWith('org-1');
+    expect(billing.theSeatsThePlanIncludes).toHaveBeenCalledWith('org-1');
     expect(email.sendUserInvite).not.toHaveBeenCalled();
   });
 
@@ -198,16 +202,18 @@ describe('every route that adds people to the organisation asks the one rule', (
 });
 
 describe('the signed-in person carries whether they may add people, from the same rule', () => {
-  const shape = (role: string, org: any, awaitingOrgApproval = false) => (new AuthService({} as any, {} as any, {} as any, {} as any, {} as any, {} as any, { emit: () => undefined } as any) as any)
-    .theUserShape({ id: 'u', email: 'u@x.com', firstName: 'U', lastName: '', role, organizationId: 'o', isPlatformAdmin: false, awaitingOrgApproval, organization: { id: 'o', name: 'Baridi', slug: 'b', email: null, ...org } }, false);
+  /* Updated 15 December 2026 (group C third review): the role is the one they hold here, and somebody waiting holds a place marked held. */
+  const shape = (role: string, org: any, waiting = false) => (new AuthService({ organizationMembership: { findUnique: async () => ({ role, heldForASeat: waiting }) } } as any, {} as any, {} as any, {} as any, {} as any, {} as any, { emit: () => undefined } as any) as any)
+    .theUserShape({ id: 'u', email: 'u@x.com', firstName: 'U', lastName: '', role, organizationId: 'o', isPlatformAdmin: false, organization: { id: 'o', name: 'Baridi', slug: 'b', email: null, ...org } }, false);
 
-  it('an admin always; a member only where anyone may add people; a guest never', () => {
-    expect(shape('ADMIN', {}).mayAddPeople).toBe(true);
-    expect(shape('MEMBER', { whoMayAddPeople: 'ADMINS' }).mayAddPeople).toBe(false);
+  /* Updated 15 December 2026 (D-082, group C second review): the shape reads the membership's role, so it is awaited. */
+  it('an admin always; a member only where anyone may add people; a guest never', async () => {
+    expect((await shape('ADMIN', {})).mayAddPeople).toBe(true);
+    expect((await shape('MEMBER', { whoMayAddPeople: 'ADMINS' })).mayAddPeople).toBe(false);
     /* On by default (22 November 2026): a member may add people unless an admin chose "Only admins". */
-    expect(shape('MEMBER', {}).mayAddPeople).toBe(true);
-    expect(shape('MEMBER', { whoMayAddPeople: 'ANYONE' }).mayAddPeople).toBe(true);
-    expect(shape('GUEST', { whoMayAddPeople: 'ANYONE' }).mayAddPeople).toBe(false);
-    expect(shape('MEMBER', { whoMayAddPeople: 'ANYONE' }, true).mayAddPeople).toBe(false);
+    expect((await shape('MEMBER', {})).mayAddPeople).toBe(true);
+    expect((await shape('MEMBER', { whoMayAddPeople: 'ANYONE' })).mayAddPeople).toBe(true);
+    expect((await shape('GUEST', { whoMayAddPeople: 'ANYONE' })).mayAddPeople).toBe(false);
+    expect((await shape('MEMBER', { whoMayAddPeople: 'ANYONE' }, true)).mayAddPeople).toBe(false);
   });
 });

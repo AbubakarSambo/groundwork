@@ -3,6 +3,7 @@
  * participant would actually read, so the board, the conversations and both reports can be rated
  * against what is known to be true.
  */
+import { whatTheStoredReportHasNotReadOf } from '../../src/modules/reports/a-report-is-rebuilt-when-something-new-comes-in';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../../src/app.module';
 import { PrismaService } from '../../src/modules/prisma/prisma.service';
@@ -128,6 +129,9 @@ async function runScenario(prisma: any, model: AnthropicService, s: AScenario) {
     body: {
       label: s.label, scenario: s.scenario, moment: s.moment,
       timelineDays: s.timelineDays, cadence: s.cadence, workingDays: [1, 2, 3, 4, 5], brief: s.brief,
+      /* The lead answers too, as every lead did in docs/baseline.json (25 September). Since 30 November a lead takes part only when they ask
+         to, so without this their check-in never opens: 24 of 29 sessions ran without the lead, and the score compared the two. */
+      managingOnly: false,
     },
   });
   const gid = ground.id;
@@ -166,77 +170,29 @@ async function runScenario(prisma: any, model: AnthropicService, s: AScenario) {
       people.push(await runCheckIn(prisma, model, gid, s, p, rows[p.key], email(p), n));
     }
     /*
-     * WAIT FOR THE FINAL REPORT, NOT FOR ANY REPORT. (26 September 2026.)
-     *
-     * This used to stop at the first probe that came back with a `sharedPicture`. A report is
-     * written after each person checks in, so the first one to exist is the one written after the
-     * LEAD checked in - it says "Only you have checked in so far" and carries one finding. Run the
-     * twenty-four one after another and the regeneration had usually caught up before this loop
-     * ran, so it happened to read the finished report. Run six scenarios at once against one
-     * server and it does not: the earlier report is already sitting there, the first probe returns
-     * it, and the loop breaks on the first pass.
-     *
-     * What that produced, measured: a sharded run wrote 35 findings across the twenty-four where
-     * the database held 73 - crisis 1 where the database had 3, cofounder 1 where it had 2 - and
-     * every wording count came out flattering, because a lead-only report is a third of the text.
-     * It cost most of an afternoon and a wrong conclusion about a prompt.
-     *
-     * So it waits for one finding per person who actually checked in this session, and settles for
-     * what it has once three probes running have shown the same number, which is how a scenario
-     * that genuinely produces fewer still finishes.
+     * WAIT FOR THE REPORT THAT HOLDS EVERY ANSWER, NOT FOR ANY REPORT (29 December 2026). A report is written after each person checks in, so
+     * the first one to exist holds only the first answers. This used to guess that a report was finished from its findings not moving for a
+     * minute, and on pull request 537 it took six unfinished reports for finished ones. The product already knows which answers the stored
+     * report was not written from (whatTheStoredReportHasNotReadOf, which the share asks), so that is what is asked here. The report's own
+     * count (behindTheAnswers) is not: it counts whoever had finished when the report was saved, not when it was read. How long it took is
+     * kept, so a report that comes late is measured and not only missed.
      */
+    const theLastAnswer = Date.now();
+    const seconds = () => Math.round((Date.now() - theLastAnswer) / 1000);
     let released = false;
-    const wanted = people.length;
-    let written = 0;
-    let unchanged = 0;
-    let probes = 0;
-    for (let i = 0; i < 75; i++) {
+    let readyAfterSeconds: number | null = null;
+    while (readyAfterSeconds === null && seconds() < 15 * 60) {
       await new Promise((r) => setTimeout(r, 4000));
-      probes = i + 1;
-      try {
-        const probe = await http(`/grounds/${gid}/report`, { token: tokens[email(lead)] });
-        if (!probe?.releasedAt && !probe?.sharedPicture) continue;
-        released = true;
-        const now = Array.isArray(probe?.findings) ? probe.findings.length : 0;
-        if (now >= wanted) { written = now; break; }
-        unchanged = now === written ? unchanged + 1 : 0;
-        written = now;
-        /* Settled: a minute with the count not moving. See the note below. */
-        if (unchanged >= 15) break;
-      } catch { /* not yet */ }
+      const report = await http(`/grounds/${gid}/report`, { token: tokens[email(lead)] }).catch(() => null);
+      if (!report?.releasedAt && !report?.sharedPicture) continue;
+      released = true;
+      const { beingRead, cameInAfter, owed } = await whatTheStoredReportHasNotReadOf(prisma, gid);
+      if (beingRead + cameInAfter + owed === 0) readyAfterSeconds = seconds();
     }
-    /*
-     * A SHORTFALL IS SAID OUT LOUD RATHER THAN QUIETLY WRITTEN TO THE FILE.
-     *
-     * The first version of this wait settled once three probes running showed the same number,
-     * which is twelve seconds, and under six parallel shards regeneration is nowhere near done by
-     * then - it settled at "1 finding for 3 people" and wrote that to the file as though it were
-     * the report. There is no cheap signal for "this report is final".
-     *
-     * AND WAITING FOR ONE FINDING PER PERSON, FULL STOP, WAS TOO STRICT - my own change, and it
-     * cost a run. Some scenarios genuinely produce fewer findings than people, because somebody
-     * said nothing the report could use, so that rule spent the whole five minutes waiting for a
-     * finding that was never coming, session after session. A run that used to take half an hour
-     * was on course for several.
-     *
-     * So it stops on either: one finding per person, or a minute in which the count has not moved.
-     * A minute is far longer than regeneration takes when it is going to arrive, and short enough
-     * that a scenario which legitimately has fewer does not hold the run up. The line below still
-     * says when it settled short, because that is the case where the numbers may be thin and it
-     * should be visible rather than inferred from the database afterwards.
-     */
-    if (written < wanted) {
-      log(`    *** REPORT SETTLED SHORT: ${written} finding(s) for ${wanted} person/people after ${probes * 4}s. Either somebody said nothing the report could use, or it had not finished. Check this one against the database before trusting its numbers. ***`);
-    }
-    /* And once more before the capture: wait (up to ten minutes) for a build still in progress to finish. */
-    for (let i = 0; i < 150; i++) {
-      try {
-        const probe = await http(`/grounds/${gid}/report`, { token: tokens[email(lead)] });
-        if (!probe?.beingWritten) break;
-      } catch { break; }
-      await new Promise((r) => setTimeout(r, 4000));
-    }
-    const sess: any = { session: n, people, released };
+    log(readyAfterSeconds === null
+      ? `    *** NO REPORT HOLDS EVERY ANSWER after ${seconds()}s. What is captured below ${released ? 'was written before every answer was in' : 'has no report'}. ***`
+      : `    the report holds every answer, ${readyAfterSeconds}s after the last one`);
+    const sess: any = { session: n, people, released, readyAfterSeconds };
     /* What the LEAD reads. */
     try { sess.leadReport = await http(`/grounds/${gid}/report`, { token: tokens[email(lead)] }); } catch (e: any) { sess.leadReportError = e.message.slice(0, 200); }
     try { sess.board = await http(`/grounds/${gid}/board`, { token: tokens[email(lead)] }); } catch (e: any) { sess.boardError = e.message.slice(0, 200); }

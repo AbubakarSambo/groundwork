@@ -8,10 +8,11 @@ import { yourSessionsSentence } from './CheckInPeopleAndSetup'
  */
 describe("the lead's own sessions, as said", () => {
   it('on day one, with only the set-up done, are none', () => {
-    expect(yourSessionsSentence(0, 4)).toBe('You have not checked in for any of the 4 sessions yet.')
+    /* Changed for D-335W/D-365W (retest 10): the reader's own check-ins are said on their own, never against the team's sessions. */
+    expect(yourSessionsSentence(0, 4)).toBe('You have not checked in yet.')
   })
   it('say one real session once, and never more than were planned', () => {
-    expect(yourSessionsSentence(1, 4)).toBe('You have checked in for 1 of the 4 sessions.')
-    expect(yourSessionsSentence(9, 6)).toBe('You have checked in for 6 of the 6 sessions.')
+    expect(yourSessionsSentence(1, 4)).toBe('You have checked in once so far.')
+    expect(yourSessionsSentence(2, 11)).toBe('You have checked in 2 times so far.')
   })
 })

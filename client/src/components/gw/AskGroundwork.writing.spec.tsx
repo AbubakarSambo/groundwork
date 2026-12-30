@@ -50,6 +50,9 @@ describe('Ask Groundwork: the writing indicator', () => {
     await userEvent.type(field, 'What is our runway?')
     await userEvent.click(screen.getByRole('button', { name: /send/i }))
     expect(await screen.findByText('Ask Kijani Foods is writing…')).toBeTruthy()
+    /* Their own message is on screen while the reply is written, and the box is empty (fix round 30, D-03-R29-02). */
+    expect(screen.getByText('What is our runway?')).toBeTruthy()
+    expect((field as HTMLTextAreaElement).value).toBe('')
     resolveAsk({ blocks: [{ type: 'text', body: 'About five months.' }], composedBy: 'model', lane: 'test' })
     expect(await screen.findByText('About five months.')).toBeTruthy()
     expect(screen.queryByText('Ask Kijani Foods is writing…')).toBeNull()
@@ -68,5 +71,8 @@ describe('Ask Groundwork: the writing indicator', () => {
     rejectAsk({ response: { data: {} } })
     await waitFor(() => expect(screen.queryByText('Ask Kijani Foods is writing…')).toBeNull())
     expect(await screen.findByText('That did not send. What you wrote is still here, so you can try again.')).toBeTruthy()
+    /* Not sent: the message is off the screen and back in the box, so the sentence is true. */
+    expect(screen.queryByText('What is our runway?', { selector: 'p' })).toBeNull()
+    expect((field as HTMLTextAreaElement).value).toBe('What is our runway?')
   })
 })

@@ -69,7 +69,11 @@ export function whatThisReviewIs(r: AReviewToSay): string[] {
   }
   const by = r.decided.byReader ? 'You' : r.decided.byFirst ?? 'The writer';
   out.push(`${by} decided it on ${aDay(r.decided.on)}.`);
-  out.push(r.decided.nextSteps?.trim() ? `The next steps are these. ${sentence(r.decided.nextSteps)}` : 'No next steps were written down.');
+  /* The next steps are the writer's own words, so anybody else reads them as the writer's: Collins read "I will check in with him every two
+     weeks." as if it were said to him (D-16-04). */
+  out.push(!r.decided.nextSteps?.trim() ? 'No next steps were written down.'
+    : r.decided.byReader ? `The next steps are these. ${sentence(r.decided.nextSteps)}`
+      : `${r.decided.byFirst ? `${r.decided.byFirst} wrote` : 'The writer wrote'} the next steps in these words. “${sentence(r.decided.nextSteps)}”`);
   out.push(r.decided.lookAgainOn
     ? `${by === 'You' ? 'You' : by} will look at it again with ${P === 'you' ? 'you' : P} on ${aDay(r.decided.lookAgainOn)}.`
     : 'No date is set to look at it again.');

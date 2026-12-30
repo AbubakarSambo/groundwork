@@ -2,7 +2,9 @@ import { anOrganisationForAnExecutive } from '../outstanding/an-organisation-for
 import { readAnAnswerAsAPersonWould } from '../team-loop/a-mind-that-reads-meaning';
 import { askGroundwork, textOf } from './request-92-harness';
 import { asATextMessage } from '../public-api/a-reply-reads-as-a-text-message';
-import { forSomeoneWithNoScreen, NOT_FOUND_IN_WHAT_YOU_SENT, NOT_SURE_WHAT_YOU_MEAN, NO_SCREEN_PROMPT } from './a-reply-for-someone-with-no-screen';
+import { forSomeoneWithNoScreen, NOT_SURE_WHAT_YOU_MEAN, NO_SCREEN_PROMPT } from './a-reply-for-someone-with-no-screen';
+import { theOneReadingAsTheOldFakeMeantIt } from './the-one-reading-in-specs';
+import { aHelloOnWhatsApp } from './the-router-is-deterministic';
 
 /**
  * EBELE ROUND 1, GROUPS A AND B (issues I-01, I-02 and I-07). Everything a person reads is printed.
@@ -15,9 +17,13 @@ const NOW = new Date('2026-11-10T09:00:00Z');
 const ORG = 'org-a';
 const GROUNDS = [{ id: 'g1', label: 'Sales team, Q3', initiatorId: 'lead-1', organizationId: 'org-a', participants: [] } as any];
 
-/** The model as a person would read: who is named as the one who acts for her, and whether a reply is a yes. */
+/**
+ * The model as a person would read: who is named as the one who acts for her, and whether a reply is a yes.
+ * CHANGED 1 December 2026 (Halden round 3, group 5): what they mean is now part of the one reading of the message (what_the_message_is, `means`),
+ * so this stand-in for the old second reading is handed that reading's question through theOneReadingAsTheOldFakeMeantIt.
+ */
 function theModelAsAPersonWould() {
-  return {
+  return theOneReadingAsTheOldFakeMeantIt({
     respond: async () => { throw new Error('the model is off for the plain answers in this test'); },
     extract: async (_system: string, history: { content: string }[], schema: { name: string }) => {
       const said = history[history.length - 1].content;
@@ -31,7 +37,7 @@ function theModelAsAPersonWould() {
       }
       return null;
     },
-  };
+  });
 }
 
 const ASSISTANT_SAID: string[] = [
@@ -65,7 +71,7 @@ describe('naming her executive assistant in her own words is understood, said ba
     await o.says('u-ebele', 'Amina Yusuf amina@example.com is my executive assistant. She can see what I see.');
     const back = await o.says('u-ebele', yes);
     console.log(`SHE SAYS "${yes}" AND READS\n${back}`);
-    expect(back).toBe('Done. Amina Yusuf can now act for you. To end it, tell me that Amina Yusuf can no longer act for you.');
+    expect(back).toBe('Done. Amina Yusuf can now act for you. Amina Yusuf can prepare and change things for you, but cannot approve anything for you, because only your own word approves. Amina Yusuf receives the final version of your year-end report only if you name Amina Yusuf to receive it. To end it, tell me that Amina Yusuf can no longer act for you.');
     expect(o.tables.delegate.rows).toHaveLength(1);
   });
 
@@ -91,7 +97,7 @@ describe('naming her executive assistant in her own words is understood, said ba
   it('with the model off, the words the rules know still work, exactly as before', async () => {
     const o = anOrganisationForAnExecutive(NOW);
     expect(await o.says('u-ebele', 'My EA is Amina Yusuf, Amina can do things for me.')).toContain('I will let Amina Yusuf act for you.');
-    expect(await o.says('u-ebele', 'yes')).toBe('Done. Amina Yusuf can now act for you. To end it, tell me that Amina Yusuf can no longer act for you.');
+    expect(await o.says('u-ebele', 'yes')).toBe('Done. Amina Yusuf can now act for you. Amina Yusuf can prepare and change things for you, but cannot approve anything for you, because only your own word approves. Amina Yusuf receives the final version of your year-end report only if you name Amina Yusuf to receive it. To end it, tell me that Amina Yusuf can no longer act for you.');
   });
 });
 
@@ -111,16 +117,30 @@ describe('on a phone chat, Ask never sends anyone to a screen', () => {
     console.log(`SHE SAYS "${said}" ON WHATSAPP AND READS\n${text}`);
     expect(text).not.toMatch(BANNED);
     expect(text).not.toContain('\n- ');
-    expect([NOT_SURE_WHAT_YOU_MEAN, NOT_FOUND_IN_WHAT_YOU_SENT]).toContain(text);
+    /* A question with the model off was told "I could not find that in what you have sent me", which was untrue: it was not looked for. Now it is
+       told plainly the answer could not be worked out just now (change B). */
+    /* CHANGED in channels month, run 8: "Please ask me again in a minute" was one of the two. A question the model could not be reached for
+       now says nothing, and is kept to be answered later. */
+    if (reply.notReached) expect(text).toBe('');
+    /* CHANGED for the 21 December demo run, F4.D1: a hello with nothing running is answered from where they stand, not shrugged, so the door
+       with no screen keeps it; with the model off that is the plain hello line, which still names no control and offers no menu. */
+    else if (said === 'Hello') expect(text).toBe(aHelloOnWhatsApp([]));
+    else expect(text).toBe(NOT_SURE_WHAT_YOU_MEAN);
   });
 
-  it('where the model can be asked, it writes the reply from what was said, and the same web question is still the web answer', async () => {
-    const said = 'Hello, I got your email. Is this you?';
+  /*
+   * CHANGED 1 December 2026 (Halden round 3, group 5): a question now always reaches Ask's one road, which reads where the person stands (their next
+   * check-in) as well as the record, so "Is this you?" is answered from there and no longer reaches the shrug this test is about. The words that
+   * reach the shrug are now ones that ask nothing.
+   */
+  it('where the model can be asked, it writes the reply from what was said, and the same web words are still the web answer', async () => {
+    const said = 'Hello, I got your email. This is Ebele from the Abuja office.';
     const respond = jest.fn(async (..._a: any[]) => 'Yes, this is me. I am your Groundwork assistant, and I put your work together from what you forward to me. What would you like to send me first?');
     const { service } = askGroundwork({ grounds: GROUNDS, engine: { respond, extract: async () => null } });
     const onThePhone: any = await service.respondOnWhatsApp(ORG, 'p1', said);
     expect(asATextMessage(onThePhone)).toBe('Yes, this is me. I am your Groundwork assistant, and I put your work together from what you forward to me. What would you like to send me first?');
-    expect(respond.mock.calls[0][0]).toBe(NO_SCREEN_PROMPT);
+    /* The assistant is told its own name, the one askName decides (the 19 December demo run, issue 12). */
+    expect(respond.mock.calls[0][0]).toBe(`${NO_SCREEN_PROMPT}\n\nYOUR NAME: Ask Baridi.`);
     expect(JSON.stringify(respond.mock.calls[0][1])).toContain(said);
     const { service: web } = askGroundwork({ grounds: GROUNDS, engine: { respond: jest.fn(async () => { throw new Error('off'); }), extract: async () => null } });
     const onTheWeb = textOf(await web.respond(ORG, 'p1', said));

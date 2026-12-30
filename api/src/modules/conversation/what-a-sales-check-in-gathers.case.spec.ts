@@ -105,13 +105,16 @@ describe('what reps say becomes deals and leads with the details the board shows
     expect(theRecordsPrompt('engineering release')).not.toContain('a new lead is Contacted');
   });
 
-  it('a deal with no commitment naming it reads the next step its owner gave', () => {
-    expect(theNextStepTheyGave({ 'Next step': 'Send the Minimart quote', 'Next step by': 'tomorrow by noon' }, 'Kevin')?.next)
-      .toBe('Kevin said the next step is “send the Minimart quote”, by tomorrow by noon.');
-    expect(theNextStepTheyGave({ 'Next step': 'Visit on Thursday at 10', 'Next step by': 'Thursday' }, 'You')?.next)
-      .toBe('You said the next step is “visit on Thursday at 10”.');
-    expect(theNextStepTheyGave({}, 'Kevin')).toBeNull();
-    expect(theNextStepTheyGave({ 'Next step': 'Call' }, null)).toBeNull();
+  /* Changed in fix plan 12 (P3: D-02-R12-01): the next step is the reading's own sentence, so it is said as written, never quoted as somebody's words. */
+  it('a deal with no commitment naming it reads the next step its reading kept, as written', () => {
+    expect(theNextStepTheyGave({ 'Next step': 'Kevin sends the Minimart quote', 'Next step by': 'tomorrow by noon' })?.next)
+      .toBe('Kevin sends the Minimart quote, by tomorrow by noon.');
+    expect(theNextStepTheyGave({ 'Next step': 'You visit on Thursday at 10', 'Next step by': 'Thursday' })?.next)
+      .toBe('You visit on Thursday at 10.');
+    expect(theNextStepTheyGave({ 'Next step': 'wairimu Kamau waits for the KPLC outage notice.' })?.next)
+      .toBe('Wairimu Kamau waits for the KPLC outage notice.');
+    expect(theNextStepTheyGave({})).toBeNull();
+    for (const s of [theNextStepTheyGave({ 'Next step': 'Ruth Namubiru asks the technician for a photo' })!.next!]) expect(s).not.toMatch(/[“”"]|said the next step is/);
   });
 });
 
@@ -148,7 +151,9 @@ describe('the sales reminder is read last, in a sales check-in only', () => {
   });
   it('the conversation puts it after the turn\'s own question and before the last three lines', () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, 'conversation.service.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-    expect(src).toMatch(/theHole, salesGathers\.last, heldBack, proofKindly, A_REPORT_THEY_POINT_TO, cannotBeMissed, askedLastTurn/);
+    /* CHANGED 24 DECEMBER (one-source plan, step 4, part 4): proofKindly is gone from the join; the order is otherwise the same. */
+    expect(src).toMatch(/theHole, salesGathers\.last, heldBack, newsFirst, A_REPORT_THEY_POINT_TO, cannotBeMissed, askedLastTurn/);
+    /* Changed 10 December 2026: newsFirst, what they just said before the questions handed above it (R9-6). The sales reminder's place is the same. */
     /* Changed 3 November 2026: whereItIs (the count-based "where the check-in is" block) went with the forced close. */
   });
 });
@@ -169,7 +174,7 @@ describe('the session plan of a sales check-in covers the customers first', () =
 
 describe('the next step on its own, for the grid', () => {
   it('is the step, capitalised, with its day', () => {
-    expect(theNextStepTheyGave({ 'Next step': 'send the Minimart quote', 'Next step by': 'tomorrow by noon' }, 'Kevin')?.nextStep).toBe('Send the Minimart quote, by tomorrow by noon');
+    expect(theNextStepTheyGave({ 'Next step': 'send the Minimart quote', 'Next step by': 'tomorrow by noon' })?.nextStep).toBe('Send the Minimart quote, by tomorrow by noon');
     const { whatHappensNext } = require('../board/what-happens-next-to-a-record');
     expect(whatHappensNext({ name: 'Kasarani Gym' }, [{ participantId: 'k', text: 'I will follow up with Faith at Kasarani Gym on Monday' }], () => 'Kevin').nextStep).toMatch(/^Follow up with Faith at Kasarani Gym/);
   });

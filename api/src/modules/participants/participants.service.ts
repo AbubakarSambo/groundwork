@@ -1,22 +1,24 @@
 import { theSessionANewcomerStartsIn } from '../grounds/the-session-a-person-is-on';
+import { whenTheirFirstSessionOpens } from '../grounds/the-session-for-a-day';
 import { hashed } from '../auth/a-token-is-stored-as-its-hash';
 import { sessionClaims } from '../auth/a-session-token';
-import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
-import { isASecondOrganisation, GUEST_ROLE } from './joining-a-second-organisation';
+import { Injectable, Logger, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
+import { theirPlaceHereOnceAdded } from './a-guest-is-a-guest-from-the-moment-they-are-added';
 import { JwtService } from '@nestjs/jwt';
 import * as crypto from 'crypto';
-import { needsApproval, isAnAdminOf, whoToAsk, howTheyStandIn, WAITING_TO_BE_LET_IN } from './nobody-joins-your-company-by-being-invited-to-a-check-in';
+import { isAnAdminOf, whoToAsk, howTheyStandIn, THIS_CHECK_IN_IS_NOT_APPROVED_YET } from './nobody-joins-your-company-by-being-invited-to-a-check-in';
+import { WAITING_FOR_AN_ADMINS_YES, waitingForAnAdminsYesIn } from './held-for-a-seat';
 
 import { HELD_FOR_A_SEAT, REMOVED_FROM_THE_CHECK_IN_BY_LINK } from './held-for-a-seat';
-import { namedWhenAnAdminApproved, theyWaitForAnAdmin, whatHappensWhenYouJoin } from './named-when-an-admin-approved';
+import { namedWhenAnAdminApproved, whatHappensWhenThisPersonJoins } from './named-when-an-admin-approved';
 import { canSignIn } from '../grounds/can-sign-in';
 export { HELD_FOR_A_SEAT };
-import { tellTheAdminsSomebodyIsWaiting } from './somebody-is-waiting-at-the-door';
 import { assertInviteLinkStillOpens, hasExpired } from './an-invite-link-still-opens';
 import { whenItAsks } from './when-it-asks';
 import { theNumberOnRecord } from '../whatsapp/one-number-for-a-person';
 import { A_CHECK_IN_TAKES } from '../../common/how-long-a-check-in-takes';
 import { inviteExpiryFrom } from './how-long-an-invite-lasts';
+import { BillingService } from '../billing/billing.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
 import { AuthService } from '../auth/auth.service';
@@ -37,9 +39,9 @@ export const FRESH_LINK_REPLY =
 
 import { theAnchorInvitation } from '../entry/the-anchor-people-step';
 import { theAnchorScenarioIsOn } from '../admin/what-is-hidden-at-release';
-import { whoCanReadWhatYouSay } from '../grounds/who-may-read-this-check-in';
 import { THE_ANCHOR_SCENARIO_KEY, theInvitationWordsFor } from '../entry/the-anchor-scenario-content';
 import { STARTED_FROM_THE_ANCHOR } from '../conversation/the-anchor-weekly-check-in';
+import { theQuietHoursNow } from '../../common/the-clock';
 
 @Injectable()
 export class ParticipantsService {
@@ -50,6 +52,8 @@ export class ParticipantsService {
     private jwt: JwtService,
     private email: EmailService,
     private auth: AuthService,
+    /* What the plan includes, for the seat an admin's yes gives (third review, item 4). */
+    @Optional() private billing?: BillingService,
   ) {}
 
   /** Preview an invite from its token - shown before the participant accepts. */
@@ -120,15 +124,17 @@ export class ParticipantsService {
       /* For "Wairimu invited you to the sales team's check-in" and "Baridi Appliances, until 30 September." */
       organisationName: (ground as any).organization?.name ?? null,
       leadFirstName: leadFirst,
-      /* The one sentence about who reads what they say, from its one owner (grounds/who-may-read-this-check-in.ts). */
-      whoCanReadWhatYouSay: whoCanReadWhatYouSay(ground as any, leadFirst),
       endsAt: ground.endsAt ? ground.endsAt.toISOString() : null,
+      /* The server's now, so the page counts "until 26 March" from the server's year, not the browser's. */
+      serverNow: theQuietHoursNow().toISOString(),
       /* U.6 review: when their first check-in opens, if that is later than now, so the page does not
          offer "Answer today's check-in now" for a check-in that opens on 5 October. */
-      opensOn: (() => {
-        const at = (participant as any).startsAt ?? (ground as any).startsAt ?? null;
-        return at && new Date(at).getTime() > Date.now() ? new Date(at).toISOString() : null;
-      })(),
+      /* The latest of their own start, the check-in's start and its first set day (Msingi round 5, R5-1), the same day their first
+         session is written with, so "every Friday" set up on a Sunday says Friday. */
+      opensOn: [(participant as any).startsAt, (ground as any).startsAt, await whenTheirFirstSessionOpens(this.prisma, participant.groundId)]
+        .filter((at): at is Date => !!at && new Date(at).getTime() > Date.now())
+        .map((at) => new Date(at))
+        .sort((a, b) => b.getTime() - a.getTime())[0]?.toISOString() ?? null,
       /* "What it asks": the rhythm, in one sentence (when-it-asks.ts). */
       schedule: whenItAsks({
         cadence: ground.cadence,
@@ -156,10 +162,7 @@ export class ParticipantsService {
       hasAnswered: await this.prisma.checkIn.count({ where: { participantId: participant.id, status: CheckInStatus.COMPLETED } }).then((n) => n > 0).catch(() => false),
       nameGiven: (participant as any).nameGiven ?? null,
       /* Whether they go straight in or wait for an admin, in one plain sentence (Hafsah, 12 October). Not for somebody already in. */
-      whatHappensWhenYouJoin: alreadyAccepted ? null : whatHappensWhenYouJoin(
-        await theyWaitForAnAdmin(this.prisma, ground as any, participant as any).catch(() => false),
-        (ground as any).organization?.name ?? null,
-      ),
+      whatHappensWhenYouJoin: alreadyAccepted ? null : await whatHappensWhenThisPersonJoins(this.prisma, participant.id).catch(() => null),
       yourNumberIsSeenBy,
       /* The anchor scenario's own invitation, only for a check-in started from the anchor link and only while the switch is on (request 149). Nothing else about this answer changes. */
       ...(((ground as any).startedFrom === STARTED_FROM_THE_ANCHOR || (ground as any).scenario === THE_ANCHOR_SCENARIO_KEY) && (await theAnchorScenarioIsOn(this.prisma))
@@ -196,6 +199,8 @@ export class ParticipantsService {
     if (participant.leftAt) throw new BadRequestException(REMOVED_FROM_THE_CHECK_IN_BY_LINK);
     const ground = await this.prisma.ground.findUnique({ where: { id: participant.groundId } });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
+    /* A check-in still waiting for its approval lets nobody in, even by a copied link (third review, item 2). Nothing is created. */
+    if (ground.status === 'AWAITING_APPROVAL') throw new BadRequestException(THIS_CHECK_IN_IS_NOT_APPROVED_YET);
     /*
      * HELD FOR A SEAT (U.4 re-review): not offered the check-in until a seat is freed and the
      * invitation is sent, even with the link in hand (the lead can copy it). Nothing is created.
@@ -263,13 +268,10 @@ export class ParticipantsService {
           where: { participantId: participant.id, status: { not: CheckInStatus.COMPLETED } },
           orderBy: { sessionNumber: 'asc' },
         });
-        /* STILL WAITING TO BE LET IN (U.3): coming back on the same browser must land on "Almost in",
-           never on a check-in that will refuse them. */
-        const waitingStill = await this.prisma.user.findUnique({ where: { id: participant.userId }, select: { awaitingOrgApproval: true } });
-        if (waitingStill?.awaitingOrgApproval) {
-          return { resumed: true as const, groundId: participant.groundId, checkInId: null, queuedForApproval: true, saying: WAITING_TO_BE_LET_IN };
-        }
-        return { resumed: true as const, groundId: participant.groundId, checkInId: checkIn?.id ?? null };
+        /* STILL WAITING FOR AN ADMIN'S YES: they do their own check-in meanwhile, so they go straight to it, told what opens once they are
+           let in (the one reader of waiting; third review, item 6). */
+        const waitingStill = await waitingForAnAdminsYesIn(this.prisma, ground.organizationId, participant.userId);
+        return { resumed: true as const, groundId: participant.groundId, checkInId: checkIn?.id ?? null, ...(waitingStill ? { saying: WAITING_FOR_AN_ADMINS_YES } : {}) };
       }
 
       // A different browser. Send them a way in rather than a refusal.
@@ -296,7 +298,7 @@ export class ParticipantsService {
           user: { id: user.id, email: user.email, firstName: user.firstName, lastName: user.lastName, role: user.role },
           groundId: participant.groundId,
           checkInId: theirOpenCheckIn.id,
-          existingAccount: true as const,
+          beenHereBefore: !!user.isEmailVerified,
         };
       }
       if (user) {
@@ -331,121 +333,35 @@ export class ParticipantsService {
     const given = ((participant as any).nameGiven ?? '').trim();
     const [firstName, lastName] = this.resolveName(email, names?.firstName ? names : given ? { firstName: given.split(/\s+/)[0], lastName: given.split(/\s+/).slice(1).join(' ') } : names);
 
-    let existingAccount = false;
+    /*
+     * WHETHER THEY HAVE BEEN HERE BEFORE: an account opened from a link of theirs earlier (its address confirmed), not merely made for
+     * them. Tunde's account was made when Patience invited him, and his first visit read "Welcome back - continuing as
+     * federal@halden-demo.test" (recording 15, F1.8). Read before this visit confirms the address.
+     */
+    let beenHereBefore = false;
     /* Set inside the transaction, read after it, so the caller can tell somebody they are waiting
        rather than dropping them on a check-in that will refuse them. */
-    let queuedForApproval = false;
+    let waiting = false;
     const user = await this.prisma.$transaction(async (tx) => {
-      // Reuse an existing account for this email, else create one in the
-      // ground's organization. Email is globally unique.
-      let user = await tx.user.findUnique({ where: { email } });
-      const brandNew = !user;
-      /*
-       * WHETHER THIS PERSON IS JOINING AN ORGANISATION, AND WHETHER ANYBODY SAID THEY COULD.
-       *
-       * Worked out BEFORE the account is created, because once it exists its own organisationId
-       * answers "is this their org?" with yes and the question can no longer be asked. That is
-       * exactly how this went unnoticed: by the time anything looked, the person was a member.
-       */
-      const alreadyAMemberHere = user
-        ? user.organizationId === ground.organizationId ||
-          (await tx.organizationMembership.findUnique({
-            where: { userId_organizationId: { userId: user.id, organizationId: ground.organizationId } },
-            select: { id: true },
-          })) !== null
-        : false;
-      /* Whoever added THIS person - the lead, or the admin who set the check-in up for them (U.4). */
-      /* As they stand in the check-in's organisation, not in whichever one they have open now (15 October). */
+      beenHereBefore = !!(await tx.user.findUnique({ where: { email }, select: { isEmailVerified: true } }))?.isEmailVerified;
+      /* Whoever added THIS person, as they stand in the check-in's organisation (U.4, 15 October); named on a check-in an admin
+         approved is let in by that approval (Hafsah, 12 October). */
       const inviter = await howTheyStandIn(tx, whoToAsk(participant.addedByUserId, ground.initiatorId), ground.organizationId);
-      const wait = needsApproval({
-        groundOrganizationId: ground.organizationId,
-        theirHomeOrganizationId: user?.organizationId ?? null,
-        alreadyAMemberHere,
-        /* An admin of this organisation adding somebody IS the approval - asking them to approve
-           their own action is a queue with one item in it that they put there. */
-        addedByAnAdminOfThisOrg: isAnAdminOf(ground.organizationId, inviter)
-          /* Named on the check-in when an admin approved it: let in by that approval (Hafsah, 12 October). */
-          || namedWhenAnAdminApproved(ground as any, participant as any, (ground as any).approvedById
-            ? await howTheyStandIn(tx, (ground as any).approvedById, ground.organizationId)
-            : null),
-      });
-
-      if (!user) {
-        user = await tx.user.create({
-          data: {
-            organizationId: ground.organizationId,
-            email,
-            firstName,
-            lastName,
-            role: 'MEMBER',
-            isEmailVerified: true, // they arrived via an emailed link
-            passwordHash: null,
-            /* Holds no seat and cannot check in until somebody says yes. */
-            awaitingOrgApproval: wait,
-          },
-        });
-      } else {
-        // Pre-existing account - let the client know so it can surface a message.
-        existingAccount = true;
-        /*
-         * THE LINK WAS SENT TO THIS ADDRESS, SO OPENING IT CONFIRMS IT (pilots, 13 October 2026, problem 8). Brian was added on
-         * People, which makes his sign-in unconfirmed, and then joined from the check-in invitation sent to that same
-         * address. Ask still told him "Confirm your email address first", about a sign-up he never did.
-         */
-        if (!user.isEmailVerified && user.email.toLowerCase() === email.toLowerCase()) {
-          await tx.user.update({ where: { id: user.id }, data: { isEmailVerified: true } });
-        }
-      }
+      const byAnAdmin = isAnAdminOf(ground.organizationId, inviter)
+        || namedWhenAnAdminApproved(ground as any, participant as any, (ground as any).approvedById
+          ? await howTheyStandIn(tx, (ground as any).approvedById, ground.organizationId)
+          : null);
       /*
-       * Cross-org participation: user keeps their home org. The JWT carries their real orgId so
-       * their own grounds remain accessible.
-       *
-       * AND A MEMBERSHIP FOR THE ORGANISATION THEY HAVE JUST JOINED, which nothing wrote before.
-       * The middleware that mints memberships fires on `User.create` and so only ever records the
-       * first one - leaving somebody in two companies with one membership, invisible to the
-       * switcher, and reading as their home-org role everywhere. See
-       * joining-a-second-organisation.ts.
-       *
-       * ALWAYS MEMBER. Being an admin of your own company says nothing about what you should be
-       * able to do in somebody else's.
+       * THEIR PLACE HERE, DECIDED BY THE ONE OWNER (theirPlaceHereOnceAdded), as on every other way in: a guest inside the free allowance
+       * comes in, somebody an admin added holds a seat, and anybody else who would take a seat waits for an admin's yes (20-day run, D-074;
+       * group C review: accepting let anybody from another organisation in, past the free limit). Their account is made there if they
+       * have none.
        */
-      if (isASecondOrganisation(user.organizationId, ground.organizationId)) {
-        await tx.organizationMembership.upsert({
-          where: { userId_organizationId: { userId: user.id, organizationId: ground.organizationId } },
-          create: { userId: user.id, organizationId: ground.organizationId, role: GUEST_ROLE },
-          /* Nothing on a second acceptance: a role somebody was given there is theirs to keep. */
-          update: {},
-        });
-      }
-
-      /*
-       * THE QUEUE. One row per (organisation, person), so a second invitation to the same company
-       * joins the request that is already waiting rather than making another one.
-       */
-      if (wait) {
-        queuedForApproval = true;
-        /* Nobody with an existing account waits any more (see needsApproval), so the flag is only ever
-           set on the row created above - never on an account that has check-ins elsewhere to be locked
-           out of. `brandNew` is kept as the assertion of that. */
-        if (!brandNew) {
-          this.logger.error(`needsApproval said existing account ${user.id} should wait; refusing to flag it, because the flag is account-wide and would lock them out of their own organisation.`);
-        }
-        await tx.membershipRequest.upsert({
-          where: { organizationId_userId: { organizationId: ground.organizationId, userId: user.id } },
-          create: {
-            organizationId: ground.organizationId,
-            userId: user.id,
-            email,
-            requestedByUserId: ground.initiatorId,
-            groundId: ground.id,
-            /* A real invitation, so their "Almost in" page may name the admin asked (U.3). */
-            viaInvitation: true,
-          },
-          /* A request already decided is not reopened by another invitation, and a pending one is
-             left exactly as it is - the admin is looking at a list, not a moving target. */
-          update: {},
-        });
-      }
+      const seatsIncluded = byAnAdmin ? await this.billing?.theSeatsThePlanIncludes(ground.organizationId) : undefined;
+      const placed = await theirPlaceHereOnceAdded(tx as any, ground.organizationId, email, { name: [firstName, lastName].filter(Boolean).join(' ') || null, byAnAdmin, addedBy: whoToAsk(participant.addedByUserId, ground.initiatorId), groundId: ground.id, seatsIncluded });
+      waiting = placed === 'waiting for a yes';
+      /* THE LINK WAS SENT TO THIS ADDRESS, SO OPENING IT CONFIRMS IT (pilots, 13 October 2026, problem 8). */
+      const user = await tx.user.update({ where: { email }, data: { isEmailVerified: true } });
 
       await tx.groundParticipant.update({
         where: { id: participant.id },
@@ -462,18 +378,7 @@ export class ParticipantsService {
       return user;
     });
 
-    /*
-     * AND TELL THE PEOPLE WHO CAN ANSWER IT.
-     *
-     * After the transaction and never inside it: a mail provider being slow must not roll back
-     * somebody's acceptance, and a mail failing must not either. Swallowed for the same reason -
-     * the queue is visible on the People page whether or not this arrives.
-     */
-    if (queuedForApproval) {
-      this.tellTheAdminsSomebodyIsWaiting(ground.organizationId, ground.id, ground.initiatorId, email)
-        .catch((err: any) => this.logger.warn(`Could not tell the admins about ${email}: ${err.message}`));
-    }
-
+    /* The admins are told by the one owner (somebody-is-waiting-at-the-door.ts), once the place is written. */
     /* No "Set a password" email after joining (batch 2, group 6; staging check S14): a person signs back in with an emailed link,
        which goes straight in, and sets a password from Settings if they want one. */
 
@@ -531,7 +436,7 @@ export class ParticipantsService {
       if (!everCompleted) {
         this.logger.warn(`accept: participant ${participant.id} had no session-1 check-in on ground ${ground.id}; creating one`);
         checkIn = await this.prisma.checkIn.create({
-          data: { groundId: ground.id, participantId: participant.id, sessionNumber: await theSessionANewcomerStartsIn(this.prisma, ground.id), status: CheckInStatus.NOT_STARTED },
+          data: { groundId: ground.id, participantId: participant.id, sessionNumber: await theSessionANewcomerStartsIn(this.prisma, ground.id), status: CheckInStatus.NOT_STARTED, availableFrom: await whenTheirFirstSessionOpens(this.prisma, ground.id) },
         });
       }
     }
@@ -550,11 +455,10 @@ export class ParticipantsService {
       user: await this.auth.userShapeFor(user.id),
       groundId: ground.id,
       checkInId: checkIn?.id ?? null,
-      existingAccount,
-      /* Signed in, and not yet let in. The page that receives this renders the sentence rather than
-         sending them to a check-in that will refuse them with a message about something else. */
-      queuedForApproval,
-      ...(queuedForApproval ? { saying: WAITING_TO_BE_LET_IN } : {}),
+      beenHereBefore,
+      /* Signed in, and not yet let in: they do their own check-in meanwhile, so they go to it, told what opens once an admin lets them
+         in (third review, item 6). Never "Almost in", which is for somebody with no check-in to do. */
+      ...(waiting ? { saying: WAITING_FOR_AN_ADMINS_YES } : {}),
     };
   }
 
@@ -776,11 +680,6 @@ export class ParticipantsService {
   // (request 36, 27 September 2026).
   // A capitalized email local-part ("Hjumare") is not a name; it just looks
   // like one, which is worse than showing nothing.
-  /** Every admin of the organisation, because one of them has to decide and any of them may. */
-  /** The sentence lives in somebody-is-waiting-at-the-door.ts now, because the join link queues people too. */
-  private tellTheAdminsSomebodyIsWaiting(organizationId: string, groundId: string, inviterId: string, who: string): Promise<void> {
-    return tellTheAdminsSomebodyIsWaiting({ prisma: this.prisma, email: this.email, logger: this.logger }, organizationId, groundId, inviterId, who);
-  }
 
   private resolveName(email: string, names?: { firstName?: string; lastName?: string }): [string, string] {
     if (names?.firstName) return [names.firstName, names.lastName ?? ''];

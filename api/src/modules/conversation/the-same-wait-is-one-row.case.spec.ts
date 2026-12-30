@@ -46,4 +46,49 @@ describe('the same wait is one row', () => {
     await (service as any).extractDependencies('ci-3', 'nafiu', 'g');
     expect(created).toHaveLength(1);
   });
+
+  /* Retest 14, D-12-R14-02 (S3-12): Mercy's one re-inspection of Chemka 2 was written twice, in two wordings, and the board said it was
+     cleared and blocking at once. The model reads her waits against her own on record and against each other. */
+  /* Changed 23 December (one-source plan, step 2): which wait on record each one is, is read by the assessment (`sameAs`), given the waits
+     on record by the-board-the-read-is-given.ts, so the wait writer makes no call of its own. */
+  it("Mercy's re-inspection said again in other words is her row on record, and the same thing twice in one list is written once", async () => {
+    const rows = [{ id: 'dep-chemka2', what: 'a re-inspection of Chemka 2 after the new tap stand valve was installed', onParticipantId: 'peter', onLabel: null, status: 'BLOCKING', sourceCheckInId: 'ci-2', fromParticipantId: 'nafiu' }];
+    const { service, created, updated } = world(rows, { 'ci-3': anAssessment([
+      { id: 'r1.blockers.0', what: 'reinspection of the new tap stand valve at Chemka 2', onName: 'Peter', status: 'CLEARED', sameAs: 'dep-chemka2' },
+      { id: 'r1.blockers.1', what: 'Peter to look at the Chemka 2 valve again', onName: 'Peter', status: 'CLEARED', sameAs: 'dep-chemka2' },
+      { id: 'r1.blockers.2', what: 'the inspection of Chemka 4', onName: 'Peter', status: 'BLOCKING' },
+    ]) });
+    (service as any).prisma.ground.findUnique = jest.fn(async () => ({ mode: 'SHARED', scenario: 'PULSE_CHECK', organizationId: 'o', participants: [{ id: 'nafiu', email: 'm@x.test', user: { firstName: 'Mercy', lastName: 'Jeptoo' } }, { id: 'peter', email: 'p@x.test', user: { firstName: 'Peter', lastName: 'Langat' } }] }));
+    (service as any).anthropic = { extract: jest.fn() };
+    (service as any).logger = { log: () => {}, warn: () => {} };
+    await (service as any).extractDependencies('ci-3', 'nafiu', 'g');
+    expect((service as any).anthropic.extract).not.toHaveBeenCalled();
+    expect(updated.filter((u) => u.where.id === 'dep-chemka2')).toHaveLength(1);
+    /* Changed 21 December (fix plan 15, U2): the reading carries the row on and leaves whether it is over to the one wait reading, which
+       ends it only on a line that shows it done. The reading saying "cleared" is what wrote 881cc1b7 already over at the minute it was raised. */
+    expect(updated[0].data.status).toBeUndefined();
+    expect(updated[0].data.clearedAt).toBeUndefined();
+    expect(created.map((c) => c.data.what)).toEqual(['the inspection of Chemka 4']);
+  });
+
+  /* Retest 14, D-08-R14-03 (R9-08): Neema asked Amani for the dhow sail's length and price; Kamau already waited on Amani for the dhow
+     details. Her wait was folded into his and her history said she waited on nobody. She now has her own row, under the thing's one name. */
+  /* Changed 21 December (fix plan 16, V3: D-08-R16-03): her row is written in her own words, never Kamau's; it held his words, so Ask told her
+     she waited for a menu she never asked for. She is still her own wait, on the person who holds it. */
+  it("Neema's request to Amani, the same thing Kamau waits on, is her own wait in her own words", async () => {
+    const rows = [{ id: 'dep-kamau', what: 'the dhow trip prices and the sunset tour times from the guesthouse owner', onParticipantId: 'amani', onLabel: null, status: 'BLOCKING', sourceCheckInId: 'ci-k', fromParticipantId: 'kamau' }];
+    const { service, created, updated } = world(rows, { 'ci-3': anAssessment([
+      { id: 'r1.blockers.0', what: 'the sunset sail duration and 2027 price per person from the dhow captain, Bwana Athman', onName: 'Amani', status: 'BLOCKING', sameAs: 'dep-kamau' },
+    ]) });
+    (service as any).prisma.ground.findUnique = jest.fn(async () => ({ mode: 'SHARED', scenario: 'PULSE_CHECK', organizationId: 'o', peersVisibleToEachOther: true, participants: [
+      { id: 'nafiu', email: 'n@x.test', user: { firstName: 'Neema', lastName: 'Mwakio' } }, { id: 'kamau', email: 'k@x.test', user: { firstName: 'Kamau', lastName: 'Njoroge' } }, { id: 'amani', email: 'a@x.test', partyType: 'INITIATOR', user: { firstName: 'Amani', lastName: 'Kibet' } },
+    ] }));
+    (service as any).prisma.groundDependency.findMany = jest.fn(async ({ where }: any) => (typeof where.fromParticipantId === 'string' ? [] : rows));
+    (service as any).anthropic = { extract: jest.fn() };
+    (service as any).logger = { log: () => {}, warn: () => {} };
+    await (service as any).extractDependencies('ci-3', 'nafiu', 'g');
+    expect(updated).toEqual([]);
+    expect(created.map((c) => ({ from: c.data.fromParticipantId, on: c.data.onParticipantId, what: c.data.what })))
+      .toEqual([{ from: 'nafiu', on: 'amani', what: 'the sunset sail duration and 2027 price per person from the dhow captain, Bwana Athman' }]);
+  });
 });

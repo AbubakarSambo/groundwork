@@ -1,3 +1,4 @@
+import { A_NUMBER } from '../../common/a-number-as-written';
 /**
  * A NUMBER KEEPS THE UNIT AND SYMBOL THE DOCUMENT GAVE IT (B-014). People's own words are never changed,
  * so "Discount ceiling 5%" is said back as "5%", never "5", and "KES 4.5 million" as "KES 4.5 million".
@@ -6,7 +7,7 @@
  * and the bare number is said as before.
  */
 const SCALE: Record<string, number> = { k: 1e3, thousand: 1e3, m: 1e6, million: 1e6, bn: 1e9, billion: 1e9 };
-const A_FIGURE = /(?:\b(KES|KSh|Ksh|USD|NGN|GHS|UGX|TZS|ZAR|EUR|GBP|Rs)\.?\s?|([$£€₦]))?(\d[\d,]*(?:\.\d+)?)(?:\s?(%|percent\b|per cent\b|million\b|thousand\b|billion\b|bn\b|m\b|k\b))?/gi;
+const A_FIGURE = new RegExp(String.raw`(?:\b(KES|KSh|Ksh|USD|NGN|GHS|UGX|TZS|ZAR|EUR|GBP|Rs)\.?\s?|([$£€₦]))?(${A_NUMBER}(?:\.\d+)?)(?:\s?(%|percent\b|per cent\b|million\b|thousand\b|billion\b|bn\b|m\b|k\b))?`, 'gi');
 
 const wordsOf = (s: string) => (s ?? '').toLowerCase().match(/[a-z]{3,}/g) ?? [];
 
@@ -45,9 +46,9 @@ function theFigureUnderAColumnsCurrency(n: number, content: string, what?: strin
   let first: string | null = null;
   for (const line of lines) {
     const heading = A_COLUMNS_CURRENCY.exec(line);
-    if (heading && !/\d[\d,]*(?:\.\d+)?\s*$/.test(line.replace(A_COLUMNS_CURRENCY, ''))) { currency = heading[1]; continue; }
+    if (heading && !new RegExp(String.raw`${A_NUMBER}(?:\.\d+)?\s*$`).test(line.replace(A_COLUMNS_CURRENCY, ''))) { currency = heading[1]; continue; }
     if (!currency) continue;
-    for (const m of line.matchAll(/(?<![\d.,])(\d[\d,]*(?:\.\d+)?)(?![\d%])/g)) {
+    for (const m of line.matchAll(new RegExp(String.raw`(?<![\d.,])(${A_NUMBER}(?:\.\d+)?)(?![\d%])`, 'g'))) {
       const value = parseFloat(m[1].replace(/,/g, ''));
       if (Math.abs(value - n) > 1e-6 && Math.round(value) !== n) continue;
       const said = `${currency} ${m[1]}`;

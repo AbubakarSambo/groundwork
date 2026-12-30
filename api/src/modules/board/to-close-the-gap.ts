@@ -62,7 +62,7 @@ export function toCloseTheGap(
   /* A limit not to go over, a share, a date or a zero is not an aim with a gap to close: "35 more are needed" of a credit limit of 35 per cent counted deals toward it (user journeys, F-4). */
   /* New leads are not closed by a deal closing, so an aim that counts them has no deals to close it. */
   const aim = teamAims.find((a) => !a.ownerParticipantId && typeof a.target === 'number' && a.target > a.count
-    && (!a.direction || a.direction === 'AIM') && !theWordsSayItIsALimit(a.name) && a.fromTheDeals?.counts !== 'new leads');
+    && (!a.direction || a.direction === 'AIM') && !theWordsSayItIsALimit(a.name, a.target) && a.fromTheDeals?.counts !== 'new leads');
   if (!aim || typeof aim.target !== 'number') return null;
   const gap = aim.target - aim.count;
   /* The day the aim itself is due, when it has one, is the day the headline and "Where each target stands" say; the check-in's end is only the fallback. */

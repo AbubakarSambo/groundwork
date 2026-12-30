@@ -38,7 +38,7 @@ export default function DesignSystemPage() {
           </Section>
           <Section heading="Your own check-in" action={<Button kind="secondary">Start it</Button>}>
             <Panel heading="Leadership, Q3">
-              <Text size="body" as="p">About two minutes. It closes at 6pm.</Text>
+              <Text size="body" as="p">It closes at 6pm.</Text>
             </Panel>
           </Section>
         </>

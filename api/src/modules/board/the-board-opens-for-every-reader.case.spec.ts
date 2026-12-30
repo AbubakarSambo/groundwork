@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { NotFoundException } from '@nestjs/common';
 import { EVALUATION_SCENARIOS } from '../reports/is-this-an-evaluation-check-in';
 import { GroundMode, GroundScenario, PartyType } from '@prisma/client';
@@ -95,7 +96,7 @@ const READERS: [string, string, { role: string; organizationId: string }][] = [
   ['a participant from another organisation', 'u-guest', { role: 'ADMIN', organizationId: 'org-2' }],
 ];
 
-function openTheBoard(ground: any, userId: string, viewer: { role: string; organizationId: string }) {
+function openTheBoard(ground: any, userId: string, viewer: { role: string; organizationId: string }, waits: any[] = []) {
   const reads = {
     findMany: jest.fn(async () => []),
     findFirst: jest.fn(async () => null),
@@ -107,8 +108,9 @@ function openTheBoard(ground: any, userId: string, viewer: { role: string; organ
   const checkIns = checkInsFor(ground.participants);
   const prisma: any = new Proxy({
     ground: model({ findUnique: jest.fn(async () => structuredClone({ ...ground, checkIns })) }),
-    user: model({ findUnique: jest.fn(async () => viewer) }),
+    ...usersWhoBelongAtHome(model({ findUnique: jest.fn(async () => viewer) }), ['u-guest']),
     checkIn: model({ findMany: jest.fn(async () => structuredClone(checkIns)) }),
+    groundDependency: model({ findMany: jest.fn(async () => structuredClone(waits)) }),
     recordEntry: model({ findMany: jest.fn(async () => ground.participants.filter((p: any) => !p.managingOnly).map((p: any) => ({
       participantId: p.id, type: 'PROGRESS', text: `${p.id} sold four units to Green Mart.`, recallBased: false, anchoredOrigin: null, dimensionThreadKey: null, checkIn: { sessionNumber: 2 },
     }))) }),
@@ -248,3 +250,28 @@ describe('where people see only themselves, a participant reads no colleague’s
   });
 });
 
+
+/*
+ * WHAT IS STILL OPEN ON THE BOARD IS THE ACCOUNT'S, SAID BY THE ONE RENDERER (the 21 December demo run, H): the same sentences the report
+ * lists under What is still open, cut for each reader. Miriam waits on Aisha for the pricing sheet, and Aisha waits on the credit committee.
+ */
+describe('Still open on the board is the account\'s, cut for each reader', () => {
+  const WAITS = [
+    { id: 'd1', groundId: 'g1', what: 'the pricing sheet', fromParticipantId: 'p-miriam', onParticipantId: 'p-aisha', onLabel: null, status: 'WAITING', createdAt: new Date('2026-09-03T09:00:00Z'), updatedAt: new Date('2026-09-03T09:00:00Z'), escalatedAt: null, blockerKind: null, then: null },
+    { id: 'd2', groundId: 'g1', what: 'the approvals', fromParticipantId: 'p-aisha', onParticipantId: null, onLabel: 'the credit committee', status: 'WAITING', createdAt: new Date('2026-09-03T09:00:00Z'), updatedAt: new Date('2026-09-03T09:00:00Z'), escalatedAt: null, blockerKind: null, then: null },
+  ];
+  const read = async (userId: string, viewer = { role: 'MEMBER', organizationId: 'org-1' }) =>
+    ((await openTheBoard(aGround({ scenario: GroundScenario.OKR_ALIGNMENT, peers: false, sharedAs: null }), userId, viewer, WAITS)).stillOpen ?? []).map((r: any) => r.question);
+
+  it('the lead reads both waits, by name', async () => {
+    const lines = await read('u-lead');
+    console.log(`WAIRIMU READS UNDER STILL OPEN: ${lines.join(' | ')}`);
+    expect(lines).toHaveLength(2);
+    expect(lines.join(' ')).toMatch(/Miriam[^.]*waiting on Aisha[^.]*the pricing sheet/);
+    expect(lines.join(' ')).toMatch(/Aisha[^.]*waiting on the credit committee[^.]*the approvals/);
+  });
+
+  it('Miriam, who sees only herself, is served no Still open, as before: her board has no What needs you to put it beside', async () => {
+    expect(await read('u-miriam')).toEqual([]);
+  });
+});

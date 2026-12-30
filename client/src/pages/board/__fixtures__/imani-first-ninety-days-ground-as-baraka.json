@@ -103,8 +103,7 @@
    "createdAt": "2026-10-23T07:40:49.619Z",
    "user": {
     "firstName": "Baraka",
-    "lastName": "Mutua",
-    "awaitingOrgApproval": false
+    "lastName": "Mutua"
    },
    "notLetIn": false,
    "notLetInYet": false,
@@ -192,8 +191,7 @@
    "createdAt": "2026-10-23T07:40:49.619Z",
    "user": {
     "firstName": "Imani",
-    "lastName": "Hassan",
-    "awaitingOrgApproval": false
+    "lastName": "Hassan"
    },
    "notLetIn": false,
    "notLetInYet": false,
@@ -412,7 +410,7 @@
  "alignment": null,
  "daysLeft": 60,
  "endsOn": "2027-01-21T07:40:49.618Z",
- "runsUntilItIsEnded": false,
+ "untilItIsEnded": null,
  "sessionClock": {
   "currentSession": 2,
   "plannedSessions": 6,

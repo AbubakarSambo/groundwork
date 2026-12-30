@@ -15,21 +15,41 @@ function gracesPhone() {
     findMany: jest.fn(async () => [{ id: 'g-sales' }]),
     findUnique: jest.fn(async () => ({ id: 'g-sales', status: 'ACTIVE', initiatorId: 'u-1', organizationId: 'org-1' })),
   };
-  h.prisma.groundParticipant.findFirst = jest.fn(async (q: any) => (q?.where?.userId ? { id: 'p-grace' } : null));
+  /* Every lead is made not taking part at create (Hafsah, 30 November 2026), so Grace's row starts managing only. */
+  h.prisma.groundParticipant.findFirst = jest.fn(async (q: any) => (q?.where?.userId ? { id: 'p-grace', managingOnly: true } : null));
+  h.prisma.groundParticipant.update = jest.fn(async () => ({}));
   const theRow = () => ({ id: 'ci-grace-4', status: 'NOT_STARTED', sessionNumber: 4, availableFrom: null, createdAt: new Date(), ground: { label: 'DropPure sales', scenario: 'PULSE_CHECK', overWhatsApp: null, cadence: 'DAILY' } });
   h.prisma.checkIn.findFirst = jest.fn(async () => null);
   h.prisma.checkIn.aggregate = jest.fn(async () => ({ _max: { sessionNumber: 3 } }));
   h.prisma.checkIn.create = jest.fn(async () => { made = true; return { id: 'ci-grace-4', sessionNumber: 4 }; });
   h.prisma.checkIn.findMany = jest.fn(async () => (made ? [theRow()] : []));
+  /* The one reading, as the model reads these (change A, round 2): asking to check in herself is an answer in the check-in she runs, by its
+     number in the list it is given; a greeting or a question is Ask's. */
+  h.assistant.whatTheMessageIs = jest.fn(async (_o: string, _p: string, input: any) => (/check in myself/i.test(input.message)
+    ? { is: 'answer', checkInId: input.theyRun?.[0]?.id ?? null, stops: false }
+    : { is: 'request', checkInId: null, stops: false }));
   return h;
 }
 
 describe("the lead's own check-in, on WhatsApp", () => {
-  it.each(['Hi', 'START', 'I want to check in myself'])('"%s" opens her own check-in, and Ask is not asked', async (word) => {
+  /* CHANGED 30 NOVEMBER 2026 (Hafsah, decision 1 of tests/halden-quarter/fix-plan-round-2.md): the lead is not one of the people in her
+     own check-in unless she asks to be. "Hi" and START are not asking, so they go to Ask and open nothing; before, they opened her own
+     check-in and her later messages were filed into it. Asking in her own words still opens it, as Check in yourself does in the app.
+     Changed again the same day (change A): whether she asked is the one reading by the model, which is given the check-ins she runs, not a
+     regular expression and a guess at which one she meant. */
+  it.each(['Hi', 'START'])('"%s" opens nothing of hers, and goes to Ask', async (word) => {
     const h = gracesPhone();
     await h.service.handle('org-1', h.message(word), 'ours');
+    expect(h.prisma.checkIn.create).not.toHaveBeenCalled();
+    expect(h.prisma.groundParticipant.update).not.toHaveBeenCalled();
+  });
+
+  it('"I want to check in myself" opens her own check-in, makes her one of the people in it, and Ask is not asked', async () => {
+    const h = gracesPhone();
+    await h.service.handle('org-1', h.message('I want to check in myself'), 'ours');
     expect(h.prisma.checkIn.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ participantId: 'p-grace', optional: true }) }));
-    expect(h.conversation.open).toHaveBeenCalledWith('ci-grace-4', 'u-1');
+    expect(h.prisma.groundParticipant.update).toHaveBeenCalledWith({ where: { id: 'p-grace' }, data: { managingOnly: false } });
+    expect(h.conversation.open.mock.calls[0].slice(0, 2)).toEqual(['ci-grace-4', 'u-1']);
     expect(h.assistant.respond).not.toHaveBeenCalled();
     expect(h.said.join(' ')).not.toMatch(/I have not added the line|What does doing well look like/);
   });

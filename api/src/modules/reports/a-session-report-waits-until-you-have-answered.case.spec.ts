@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { ReportsService, A_PICTURE_IS_FORMING } from './reports.service';
 
 /**
@@ -17,8 +18,13 @@ describe('a session report waits until you have answered, as the main report doe
     const svc = Object.create(ReportsService.prototype) as any;
     const reads = { findMany: async () => [], findFirst: async () => null, findUnique: async () => null, count: async () => 0, aggregate: async () => ({ _max: {} }) };
     svc.prisma = new Proxy({
-      ground: { ...reads, findUnique: async () => ground(released) },
-      checkIn: { ...reads, count: async () => (miriamAnswered ? 1 : 0) },
+      ...usersWhoBelongAtHome({ ...reads, findUnique: async () => ({ organizationId: 'org-1' }) as any }),
+      /* Miriam's check-ins come with the check-in, as the round's one count reads them: session 2 finished, or still open. */
+      ground: { ...reads, findUnique: async (args: any) => ({ ...ground(released), ...(args?.select?.checkIns ? { checkIns: [1, 2].map((n) => ({
+        id: `c-${n}`, participantId: 'p-miriam', sessionNumber: n, status: n === 1 || miriamAnswered ? 'COMPLETED' : 'NOT_STARTED',
+        createdAt: new Date(`2026-09-${n === 1 ? '08' : '15'}`), availableFrom: new Date(`2026-09-${n === 1 ? '08' : '15'}`),
+        completedAt: n === 1 || miriamAnswered ? new Date(`2026-09-${n === 1 ? '09' : '16'}`) : null, turns: n === 1 || miriamAnswered ? [{ id: `t-${n}` }] : [],
+      })) } : {}) }) },
     } as any, { get: (t: any, k: string) => t[k] ?? reads });
     svc.isAnAdminOf = async (userId: string) => userId === 'u-admin';
     return svc;

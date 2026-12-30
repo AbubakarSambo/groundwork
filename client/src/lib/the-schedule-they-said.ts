@@ -1,32 +1,22 @@
 /**
- * THE SCHEDULE THE LEAD SAID, READ FROM HER OWN WORDS (setup page, piece 3a).
+ * THE END THE LEAD SAID, READ FROM HER OWN WORDS (setup page, piece 3a).
  *
- * The setup summary at the end is filled in from the conversation. The engine already reads the
- * rhythm and the length ("daily", "six weeks", "until I end it"), but two things the lead often says
- * in so many words never reached the summary: which days ("weekdays only") and the last day ("until
- * 30 December"). Walked on 13 October: a lead typed "Daily, weekdays only, until 30 December" and the
- * summary showed "Any day" and an end in January.
+ * Walked on 13 October: a lead typed "Daily, weekdays only, until 30 December" and the summary showed an end in January. This takes
+ * an end said with "until", "till", "to", "ends" or "ending" followed by a day and a month, and "until I end it". A date that has
+ * already passed this year is taken as next year's. Two different end dates is not one answer, so nothing is taken.
  *
- * ONLY WHAT SHE SAID, NEVER A GUESS. The working days are never inferred (which-days-this-team-works.ts
- * on the server): an empty answer means nobody said. So this takes only plain statements about the
- * schedule - "weekdays only", "no weekends", "Monday to Friday" - and an end said with "until", "till",
- * "to", "ends" or "ending" followed by a day and a month. A date that has already passed this year is
- * taken as next year's. Two different end dates is not one answer, so nothing is taken.
+ * THE DAYS ARE NOT READ HERE (recording 24, F5), nor the rhythm (D-039). A pattern here read "weekdays only" and a default beside it
+ * made a daily check-in Monday to Friday, while the setup reading on the server, which the save uses, read the days its own way: the
+ * panel said "Every week" for a check-in saved as every weekday. The days are the setup reading's (res.extracted.workingDays) alone.
  */
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
 const MONTH = `(${MONTHS.join('|')}|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)`
 
 export interface TheScheduleTheySaid {
-  /** 1..5 when they said weekdays only; absent when they said nothing about the days. */
-  workingDays?: number[]
   /** The last day, as YYYY-MM-DD; absent when they named none. */
   endsOn?: string
   /** True when they said it runs until they end it themselves. */
   runsUntilEnded?: boolean
-  /** The rhythm she said in so many words ("daily", "weekly"), the last one said. */
-  cadence?: 'DAILY' | 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY'
-  /** The name she gave in so many words ("Call it New accounts."), the last one given. */
-  name?: string
 }
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -41,26 +31,12 @@ export function theScheduleTheySaid(texts: (string | null | undefined)[], today:
   const ends = new Set<string>()
   for (const raw of texts) {
     const t = (raw ?? '').toLowerCase().replace(/[’']/g, "'")
-    if (/\bweekdays?\b(\s+only)?|\bno weekends?\b|\bnot (?:at|on) (?:the )?weekends?\b|\bskip(?:ping)? (?:the )?weekends?\b|\bmonday to friday\b|\bmon(?:day)?\s*-\s*fri(?:day)?\b|\b(?:every |each )?(?:working|work|business) days?\b/.test(t)
-      && !/\b(?:and|or|including|also) (?:the )?weekends?\b|\bweekends? too\b|\bany day\b/.test(t)) {
-      out.workingDays = [1, 2, 3, 4, 5]
-    }
     if (/\buntil i (?:end|stop|close) it\b|\bwhen i end it\b|\bno end\b|\bno fixed end\b|\bopen[- ]ended\b/.test(t)) {
       out.runsUntilEnded = true
     }
-    /* The rhythm, said plainly (setup page review: the card stayed "0 of 4 set" after "Weekly, on
-       Thursdays, with no end"). Two weeks is read before one week, so "every two weeks" is not weekly. */
-    /* A RHYTHM WORD THAT NAMES SOMETHING ELSE IS NOT THE CHECK-IN'S (local test, 15 October): "I own my own 10 deals and
-       the weekly review." turned Drop Access's "daily check-in" into a weekly one on Thursdays. "Weekly", "daily" and the
-       rest count only on their own or before "check-in", "update" or "basis", never before another thing ("the weekly
-       review", "our daily standup", "the monthly target"). */
-    const r = t.replace(/\b(daily|weekly|fortnightly|monthly)\s+(?!check|update|basis|catch[- ]?up\b|session|report\b)([a-z]+)/g, ' $2')
-    if (/\bfortnightly\b|\bevery (?:two|2) weeks\b|\bevery other week\b/.test(r)) out.cadence = 'FORTNIGHTLY'
-    else if (/\bmonthly\b|\bevery month\b|\bonce a month\b/.test(r)) out.cadence = 'MONTHLY'
-    else if (/\bweekly\b|\bevery week\b|\bonce a week\b|\bevery (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/.test(r)) out.cadence = 'WEEKLY'
-    else if (/\bdaily\b|\bevery day\b|\beach day\b/.test(r)) out.cadence = 'DAILY'
-    const named = (raw ?? '').match(/\b(?:call it|call this|name it|name this)\s+["“']?([^"”\n.!?]+(?:\.\d+[^"”\n.!?]*)?)/i)
-    if (named && named[1].trim()) out.name = named[1].trim().replace(/[,;:]$/, '')
+    /* THE RHYTHM IS NOT READ HERE (20-day run, D-039). A pattern here read "the delivery every two weeks is part of the agreement,
+       not how often we check in" as every two weeks and overwrote "one time only", which the setup reading on the server had
+       understood. How often is the server's reading alone (res.extracted.cadence); this page shows what it heard. */
     const re = new RegExp(`\\b(?:until|till|til|to|ends?|ending|end on|finish(?:es|ing)? on|through)\\s+(?:the\\s+)?(?:(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH}|${MONTH}\\s+(\\d{1,2})(?:st|nd|rd|th)?)(?:,?\\s+(\\d{4}))?\\b`, 'g')
     for (const m of t.matchAll(re)) {
       const day = Number(m[1] ?? m[4])

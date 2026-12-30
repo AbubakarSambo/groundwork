@@ -46,6 +46,8 @@ describe('item 18: a topic that is a whole sentence is said as one', () => {
   it('Amina reads the decision to settle in full sentences', async () => {
     const b = await boardAs({ report }, ...AMINA);
     const q = (b.decisions ?? []).map((d: any) => d.question).find((x: string) => /final authority/.test(x));
-    expect(q).toMatch(/said different things\. Who has the final authority on the completion of the Atlas analysis is not agreed\.$/);
+    /* Changed 7 December 2026: the board reads each side's stored label and puts the name in once, so Amina, who may read every name,
+       reads who sees it differently instead of "People in this check-in said different things." (named sides, H's round 7 run). */
+    expect(q).toBe('Baraka Otieno and Rukia Mwangi see this differently. Who has the final authority on the completion of the Atlas analysis is not agreed.');
   });
 });

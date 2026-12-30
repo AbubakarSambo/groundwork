@@ -1,5 +1,6 @@
 import type { Rule, Step } from '../suites/who-may-decide';
-import { CURRENCIES, checkAnswers, suiteOf } from '../suites/the-ten-suites';
+import { CURRENCIES, checkAnswers, suiteOf, type SuiteKey } from '../suites/the-ten-suites';
+import { howOftenIn, howOftenSaid, type HowOften } from '../suites/a-review-falls-due';
 import { changeDuties, type Duties } from '../suites/who-holds-each-duty';
 import { THE_LINE_STEP, changeWorkflows } from '../suites/the-approval-steps';
 import { changeLeaveRules, moreThanWorkingDays } from '../suites/the-leave-rules';
@@ -7,8 +8,10 @@ import { changeSpendRules } from '../suites/the-spending-rules';
 import { WEEKDAYS, changeTimeRules, type Weekday } from '../suites/the-time-sheet-rules';
 import { changeForWhom, type ASetting, type ForWhom } from '../suites/who-a-rule-is-for';
 import type { APersonHere } from '../suites/the-people-and-their-lines';
-import { numbersForSomePeopleIn, theseNumbersSaid, type ANumberSaid } from './the-role-map-said-in-chat';
+import { numbersForSomePeopleIn, theLinesSaid, theseNumbersSaid, type ALine, type ANumberSaid } from './the-role-map-said-in-chat';
 import { isAPolicyKey, policyQuestions, takeAPolicyAnswer, thePolicyAsRules, thePolicySaid, type LeavePolicyPlan } from './a-leave-policy-set-up-by-talking';
+import type { ThePoliciesToSet } from './the-policies-pasted';
+import { A_NUMBER } from '../../common/a-number-as-written';
 
 /**
  * SETTING A SUITE UP BY TALKING (decision 85; build step 14 of docs/suites-against-the-workflow-model.md).
@@ -96,14 +99,16 @@ export interface WhatIsKnown {
    * are. Left out, an admin.
    */
   mayNameJobs?: boolean;
-  /** Everybody here with their job title, team and app role, for numbers set for some people (who-a-rule-is-for.ts). */
-  here?: Pick<APersonHere, 'userId' | 'name' | 'firstName' | 'title' | 'team' | 'appRole'>[];
+  /** Everybody here with their job title, team, app role and who they report to, for numbers set for some people (who-a-rule-is-for.ts) and who heads each team. */
+  here?: (Pick<APersonHere, 'userId' | 'name' | 'firstName' | 'title' | 'team' | 'appRole'> & { managerUserId?: string | null })[];
   /** The numbers already set for some people. */
   forWhom?: ForWhom;
+  /** The organisation's time zone (Africa/Nairobi), from which the model may read its country. */
+  zone?: string | null;
   /** The job titles here each group named in the answer means, as the model read it (ask-understands-with-the-model.ts). */
   titlesMeant?: Record<string, string[]>;
-  /** Leave: the policy as stored today (a-leave-policy-set-up-by-talking.ts), so nothing already set is asked again. */
-  leavePolicy?: LeavePolicyPlan;
+  /** What is stored for the suite now, read back as a plan by the one reader of it (planFromStored). */
+  stored?: Plan;
 }
 
 /** The number each suite asks that can differ for some people (Batch S, S1). Reviews have none. */
@@ -118,6 +123,8 @@ export interface Plan {
   steps?: Rule[][];
   /** Spending: the steps above the limit. */
   stepsAbove?: Rule[][];
+  /** The stored steps above the limit where they name a person, kept as they are until who approves above it is answered again. */
+  aboveAsStored?: Step[];
   /** The "anybody after them?" question has been answered. */
   after?: boolean;
   /** Working days before a request is passed on, or null when it waits. */
@@ -134,12 +141,14 @@ export interface Plan {
   /** Spending. */
   currency?: string;
   limit?: number;
+  /** Spending: a quote or a receipt every request above an amount needs, as a written policy says. */
+  evidence?: { what: 'quote' | 'receipt'; above: number };
   /** Time sheets. */
   clients?: string[];
   hoursAWeek?: number | null;
   cutOff?: { day: Weekday; time: string } | null;
   /** Reviews: the suite's own choices. */
-  every?: 'Every 6 months' | 'Every 12 months';
+  every?: HowOften;
   writer?: 'Their manager' | 'An admin';
   /** The numbers set for some people: days of leave, hours a week, or how much a manager approves on their own. Null when they said nobody. */
   forSome?: ANumberSaid[] | null;
@@ -149,8 +158,15 @@ export interface Plan {
   skipped: string[];
   /** The question waiting for an answer. */
   asking?: string | null;
+  /** The other suites they named with this one, begun after it, and the words they gave for all of them, so a policy pasted once is read for each. */
+  then?: { suites: SuiteKey[]; words: string };
   /** Answers the model read in what the admin said or pasted, kept until their question comes, so nothing said is asked again (a-policy-read-into-the-set-up.ts). */
   heard?: Record<string, string>;
+  /**
+   * Who reports to whom, said anywhere in the set-up, in answer to any question or in the first message (D-13-R2-03): "Kito, Wambui and Baraka
+   * report to Jabari". Said back with the rest and set on the same yes, by the one writer of reporting lines (who-they-report-to.ts).
+   */
+  lines?: ALine[];
   /** A person named for a rule who holds no job yet: their id, and the answer to read again once their job is known. */
   pending?: { personId: string; key: string; message: string } | null;
   /** The job the admin said a person approves as, when they hold more than one. */
@@ -159,23 +175,51 @@ export interface Plan {
   policy?: LeavePolicyPlan;
   /** Questions a written policy did not answer, passed over only while the model's reading is applied; never kept. */
   passed?: string[];
+  /** The admin said they have told it all they want to, so what is left is filled with the usual choice where it safely can be (D-116). */
+  done?: boolean;
+  /** What Groundwork filled in because they did not say it, in words that follow "You did not say", named in the say-back. */
+  filled?: Record<string, string>;
+  /** Read from a written policy: what it does not say of the types of leave, the calendar and the holidays keeps the usual choice, and is not asked. */
+  fromAPolicy?: boolean;
+  /** This and every other suite the policies cover, said back together and set on the same yes (the-policies-pasted.ts). */
+  policies?: ThePoliciesToSet;
 }
 
+/**
+ * WHAT IS STORED IS WHERE A SET-UP STARTS, AND WHAT SHE SAYS NOW IS LAID OVER IT (20-day run day 01, D-091). What is stored for the suite's
+ * own questions is read back by the one reader of it (planFromStored) and not asked again; who heads each team is read from People. Her words
+ * in this conversation are then read over all of it (readIntoTheSetUp, as a change), so "18 days" wins over the 21 days stored.
+ */
 export function startPlan(suite: SetUpSuite, message: string, known: WhatIsKnown): Plan {
-  const plan: Plan = { suite, duties: {}, skipped: [] };
-  const a = known.answers ?? {};
-  /* What is already stored for the suite's own questions is kept, and not asked again. */
-  if (suite === 'leave' && typeof a.days === 'number') plan.days = a.days;
-  if (suite === 'leave' && known.leavePolicy) plan.policy = JSON.parse(JSON.stringify(known.leavePolicy));
-  if (suite === 'spend' && typeof a.currency === 'string') plan.currency = a.currency;
-  if (suite === 'spend' && typeof a.limit === 'number') plan.limit = a.limit;
-  if (suite === 'time' && Array.isArray(a.clients) && a.clients.length) plan.clients = a.clients.filter((c): c is string => typeof c === 'string');
-  /* Numbers already set for some people are kept, said back, and not asked again. */
-  const setting = THE_SETTING_OF[suite];
-  const kept = setting ? known.forWhom?.[setting] ?? [] : [];
-  if (setting && kept.length) plan.forSome = kept.map((e) => ({ setting, who: e.who, value: e.value }));
+  const s = known.stored;
+  const heads = known.mayNameJobs === false ? {} : theHeadsOnPeople(known);
+  const plan: Plan = { suite, duties: Object.keys(heads).length ? { departmentHeads: heads } : {}, skipped: [] };
+  if (typeof s?.days === 'number') plan.days = s.days;
+  if (s?.policy) plan.policy = JSON.parse(JSON.stringify(s.policy));
+  if (s?.currency) plan.currency = s.currency;
+  if (typeof s?.limit === 'number') plan.limit = s.limit;
+  if (s?.clients?.length) plan.clients = [...s.clients];
+  if (s?.forSome?.length) plan.forSome = s.forSome.map((n) => ({ ...n }));
+  /* Who sees leave requests is stored only by a set-up or the Suites page, so it is an answer once the suite is on. */
+  if (known.on && s?.tellHr !== undefined) plan.tellHr = s.tellHr;
   /* And what the opening sentence already says. */
   return readOpening(plan, message, known);
+}
+
+/**
+ * WHO HEADS EACH TEAM, READ FROM PEOPLE (D-091: "you head Product and engineering" was guessed, and "Who heads Growth?" asked, when People
+ * says Brian and Mercy). The head is the one person in the team who reports to nobody in it. A team already given a head keeps that one; a
+ * team where People names no single person is asked about, as before.
+ */
+export function theHeadsOnPeople(known: Pick<WhatIsKnown, 'here' | 'teams' | 'duties'>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const team of known.teams) {
+    if (known.duties?.departmentHeads?.[team]) continue;
+    const inIt = (known.here ?? []).filter((p) => p.team === team);
+    const tops = inIt.filter((p) => !inIt.some((q) => q.userId === p.managerUserId));
+    if (tops.length === 1) out[team] = tops[0].userId;
+  }
+  return out;
 }
 
 // ---------------------------------------------- reading words ----------------------------------------------
@@ -193,7 +237,7 @@ const upToWorkingDays = (n: number) => `${inWords(n)} working ${n === 1 ? 'day' 
 
 /** The first whole number in the words, written in figures or as a word, or null. */
 export function aNumberIn(t: string): number | null {
-  const figures = /(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|m|million)?\b/i.exec(t);
+  const figures = new RegExp(String.raw`(${A_NUMBER}(?:\.\d+)?)\s*(k|thousand|m|million)?\b`, 'i').exec(t);
   if (figures) {
     let n = Number(figures[1].replace(/,/g, ''));
     const unit = (figures[2] ?? '').toLowerCase();
@@ -291,6 +335,14 @@ function onePersonIn(t: string, known: WhatIsKnown): { id: string } | { unclear:
 const first = (known: WhatIsKnown, id: string) => known.people.find((p) => p.id === id)?.name.split(/\s+/)[0] ?? 'somebody';
 /** Whether a job is held by the person reading, who is "you" in every sentence, never their own name. */
 const isMe = (known: WhatIsKnown, id: string | undefined) => !!id && id === known.me;
+/**
+ * THE ONLY ADMIN (20-day run day 01, D-151). "An admin" reaches every admin, so with one admin it reaches that one person. Who is an admin is
+ * read from the people here as People serves them (thePeopleHere, their app role), the one owner of it.
+ */
+const theOnlyAdmin = (known: WhatIsKnown): string | null => {
+  const admins = (known.here ?? []).filter((p) => p.appRole === 'ADMIN');
+  return admins.length === 1 ? admins[0].userId : null;
+};
 /** The verb that agrees with who is said: "you have", "Omar has". */
 const agree = (who: string, forYou: string, forOthers: string) => (who === 'you' ? forYou : forOthers);
 const full = (known: WhatIsKnown, id: string) => known.people.find((p) => p.id === id)?.name ?? 'somebody';
@@ -337,7 +389,7 @@ const YOUR_JOB_NAMES: Record<Rule, string> = {
  */
 type Read<T> = { ok: T } | { again: string } | { whichJob: string };
 
-function stepsFrom(t: string, plan: Plan, known: WhatIsKnown): Read<Rule[][]> {
+function stepsFrom(t: string, plan: Plan, known: WhatIsKnown, notThese?: Set<Rule>): Read<Rule[][]> {
   const tokens = tokensIn(t, known.people);
   if ('unclear' in tokens) return { again: `Do you mean ${orList(tokens.unclear.map((id) => full(known, id)))}?` };
   if (!tokens.length) return { again: WHO_I_CAN_SET };
@@ -347,9 +399,19 @@ function stepsFrom(t: string, plan: Plan, known: WhatIsKnown): Read<Rule[][]> {
   for (const tok of tokens) {
     let rule: Rule;
     if ('person' in tok) {
-      const jobs = jobsOf(tok.person, d);
+      /* A person named as the next step is read as a job they hold that is not already on the step ("send it up to me" from a chief executive who also heads a team, D-144). */
+      const all = jobsOf(tok.person, d);
+      const fresh = all.filter((j) => !notThese?.has(j.rule));
+      /*
+       * A team job names this person only for their own team's requests, while "an admin" names the only admin for every request. So the
+       * only admin, with no job outside a team that fits, is read as the admin: Efua, the only admin, who heads Partners, said "it comes to
+       * me" and meant every request, not the head of each person's team (20-day run day 02, D-210).
+       */
+      const onlyAdmin = theOnlyAdmin(known) === tok.person && fresh.every((j) => !!j.team);
+      const jobs: { rule: Rule }[] = onlyAdmin ? [{ rule: 'admin' }] : fresh.length ? fresh : all;
       const chosen = plan.chosen?.[tok.person];
-      if (chosen && jobs.some((j) => j.rule === chosen)) rule = chosen;
+      if (onlyAdmin) rule = 'admin';
+      else if (chosen && jobs.some((j) => j.rule === chosen)) rule = chosen;
       else if (!jobs.length && known.mayNameJobs === false) return { again: ONLY_AN_ADMIN_NAMES_JOBS(first(known, tok.person)) };
       else if (jobs.length !== 1) return { whichJob: tok.person };
       else rule = jobs[0].rule;
@@ -377,13 +439,13 @@ function whichJobQuestion(id: string, plan: Plan, known: WhatIsKnown): string {
   if (isMe(known, id)) {
     /* The person reading named themselves: they are "you". */
     if (jobs.length > 1) {
-      return `You ${andList(jobs.map((j) => (j.team ? (j.rule === 'departmentHead' ? `head ${j.team}` : `hold the ${j.team} budget`) : YOUR_JOB_NAMES[j.rule])))}. Which of these are you approving it as? I set who approves by their job, so it keeps working when people change jobs.`;
+      return `You ${andList(jobs.map((j) => (j.team ? (j.rule === 'departmentHead' ? `are the head of ${j.team}` : `hold the ${j.team} budget`) : YOUR_JOB_NAMES[j.rule])))}. Which of these are you approving it as? I set who approves by their job, so it keeps working when people change jobs.`;
     }
     if (known.mayNameJobs === false) return ONLY_AN_ADMIN_NAMES_JOBS(n);
     return 'I set who approves by their job, not by name, so it keeps working when people change jobs. Which job do you do here? For example, do you head a team, hold a team’s budget, look after HR, look after finance, or are you the chief executive?';
   }
   if (jobs.length > 1) {
-    return `${n} ${andList(jobs.map((j) => (j.team ? (j.rule === 'departmentHead' ? `heads ${j.team}` : `holds the ${j.team} budget`) : JOB_NAMES[j.rule])))}. Which of these is ${n} approving it as? I set who approves by their job, so it keeps working when people change jobs.`;
+    return `${n} ${andList(jobs.map((j) => (j.team ? (j.rule === 'departmentHead' ? `is the head of ${j.team}` : `holds the ${j.team} budget`) : JOB_NAMES[j.rule])))}. Which of these is ${n} approving it as? I set who approves by their job, so it keeps working when people change jobs.`;
   }
   if (known.mayNameJobs === false) return ONLY_AN_ADMIN_NAMES_JOBS(n);
   return `I set who approves by their job, not by name, so it keeps working when people change jobs. Which job does ${n} do here? For example, does ${n} head a team, hold a team’s budget, look after HR, look after finance, or is ${n} the chief executive?`;
@@ -504,6 +566,7 @@ export function longerSteps(plan: Plan): Rule[][] | null {
 /** The rule as the admin reads it, with the holder's name where there is one, or "you" when the holder is the person reading. */
 export function ruleSaid(r: Rule, d: Duties, known: WhatIsKnown): string {
   if ((r === 'finance' || r === 'hr' || r === 'chiefExecutive') && isMe(known, d[r])) return 'you';
+  if (r === 'admin' && theOnlyAdmin(known)) return isMe(known, theOnlyAdmin(known)!) ? 'you, as the only admin' : `${first(known, theOnlyAdmin(known)!)}, the only admin`;
   switch (r) {
     case 'manager': return 'the person’s manager';
     case 'managersManager': return 'their manager’s manager';
@@ -525,6 +588,7 @@ function theirTitleSaid(known: WhatIsKnown, id: string): string | null {
 /** The rule said again, shortly: "the manager", "Omar", "an admin", or "you" when the holder is the person reading. */
 function ruleShort(r: Rule, d: Duties, known: WhatIsKnown): string {
   if ((r === 'finance' || r === 'hr' || r === 'chiefExecutive') && isMe(known, d[r])) return 'you';
+  if (r === 'admin' && theOnlyAdmin(known)) return isMe(known, theOnlyAdmin(known)!) ? 'you' : first(known, theOnlyAdmin(known)!);
   switch (r) {
     case 'manager': return 'the manager';
     case 'managersManager': return 'the manager’s manager';
@@ -603,7 +667,7 @@ export function nextQuestion(plan: Plan, known: WhatIsKnown): AQuestion | null {
       if (plan.escalateAfter === undefined) return { key: 'escalate', ask: `What happens if ${firstSaid} ${agree(firstSaid, "don't", "doesn't")} respond within two working days?` };
       {
         /* The leave policy (Hafsah, 20 November 2026): the types of leave and each one's details, then the calendar, the holidays and offices, and how annual leave builds up. */
-        const pq = policyQuestions(plan.policy, known).find((q) => !plan.passed?.includes(q.key));
+        const pq = plan.fromAPolicy ? null : policyQuestions(plan.policy, known).find((q) => !plan.passed?.includes(q.key));
         if (pq) return pq;
       }
       break;
@@ -626,7 +690,7 @@ export function nextQuestion(plan: Plan, known: WhatIsKnown): AQuestion | null {
       if (plan.escalateAfter === undefined) return { key: 'escalate', ask: `What happens if ${firstSaid} ${agree(firstSaid, "don't", "doesn't")} respond within two working days?` };
       break;
     case 'reviews':
-      if (!plan.every) return { key: 'every', ask: 'How often is each person reviewed, every 6 months or every 12 months?' };
+      if (!plan.every) return { key: 'every', ask: 'How often is each person reviewed, every quarter, every 6 months or every 12 months?' };
       if (!plan.writer) return { key: 'writer', ask: 'Who writes each review with the person, their manager or an admin?' };
       break;
   }
@@ -649,7 +713,8 @@ export function nextQuestion(plan: Plan, known: WhatIsKnown): AQuestion | null {
 /** The opening sentence, read for anything it already answers. */
 function readOpening(plan: Plan, t: string, known: WhatIsKnown): Plan {
   let p = jobsSaidIn(t, plan, known) ?? plan;
-  if (p.suite === 'leave' && p.days === undefined) {
+  /* Her words now win over the days stored. */
+  if (p.suite === 'leave') {
     const m = /\b(\d{1,3})\s+days?\b(?:\s+of\s+(?:annual\s+)?leave)?\s+(?:a|per|each|every)\s+year\b/i.exec(t);
     if (m && Number(m[1]) <= 365) p = { ...p, days: Number(m[1]) };
   }
@@ -658,7 +723,7 @@ function readOpening(plan: Plan, t: string, known: WhatIsKnown): Plan {
     if (c) p = { ...p, currency: c };
   }
   if (p.suite === 'reviews' && !p.every) {
-    const e = everyIn(t);
+    const e = howOftenIn(t);
     if (e) p = { ...p, every: e };
   }
   const approved = /\b(?:approved\s+by|goes\s+to|go\s+to)\s+(.+?)(?:[.;]|$)/i.exec(t);
@@ -667,12 +732,6 @@ function readOpening(plan: Plan, t: string, known: WhatIsKnown): Plan {
     if ('ok' in s) p = { ...p, steps: s.ok, after: s.ok.length > 1 ? true : p.after };
   }
   return p;
-}
-
-function everyIn(t: string): Plan['every'] | null {
-  if (/\b(?:6|six)\s+months?\b|\btwice\s+a\s+year\b|\bhalf[\s-]?yearly\b/i.test(t)) return 'Every 6 months';
-  if (/\b(?:12|twelve)\s+months?\b|\bonce\s+a\s+year\b|\bannual(?:ly)?\b|\byearly\b|\bevery\s+year\b/i.test(t)) return 'Every 12 months';
-  return null;
 }
 
 /**
@@ -739,6 +798,11 @@ export function takeAnswer(plan: Plan, key: string, message: string, known: What
       return viaSteps(stepsFrom(who, withLimit, known), (steps) => ({ ...withLimit, steps, after: steps.length > 1 ? true : saidAfter }));
     }
     case 'after': {
+      /*
+       * The answer says who comes after the first step, so it replaces whatever followed it and never adds to it: read again at the say-back,
+       * "the head of their team" added a second head-of-team step and was said as a change she never asked for (20-day run day 01, D-137).
+       */
+      const first = (p.steps ?? []).slice(0, 1);
       /* "If it's more than 10 working days, the department head also approves" (decision 85): leave by length, after the first person. */
       const longer = p.suite === 'leave' && !/\balways\b|\bevery\b/i.test(t) ? longerLeaveIn(t, p, known, true) : null;
       if (longer && !('ok' in longer)) return viaSteps(longer as Read<never>, () => p);
@@ -746,11 +810,11 @@ export function takeAnswer(plan: Plan, key: string, message: string, known: What
         const withLonger: Plan = { ...p, longer: { above: longer.ok.above, add: longer.ok.add, also: true }, after: true };
         const rest = longer.ok.rest.replace(/^(?:y|yes|yep|yeah|no|nope|only|just)\b[\s,.]*/i, '');
         if (!tokensHaveARule(rest, known)) return { plan: withLonger };
-        return viaSteps(stepsFrom(rest, withLonger, known), (more) => ({ ...withLonger, steps: [...(p.steps ?? []), ...more] }));
+        return viaSteps(stepsFrom(rest, withLonger, known), (more) => ({ ...withLonger, steps: [...first, ...more] }));
       }
-      if (NO_LIKE.test(t) || /^(?:just|only)\s+(?:them|the\s+manager|that)\b/i.test(t)) return { plan: { ...p, after: true } };
+      if (NO_LIKE.test(t) || /^(?:just|only)\s+(?:them|the\s+manager|that)\b/i.test(t)) return { plan: { ...p, ...(p.steps ? { steps: first } : {}), after: true } };
       if (YES_LIKE.test(t) && !tokensHaveARule(t, known)) return { again: 'Who approves it after them? For example, “the head of the person’s team”, “HR”, “finance” or a person’s name.' };
-      return viaSteps(stepsFrom(t, p, known), (more) => ({ ...p, steps: [...(p.steps ?? []), ...more], after: true }));
+      return viaSteps(stepsFrom(t, p, known), (more) => ({ ...p, steps: [...first, ...more], after: true }));
     }
     case 'longerDays': {
       const n = aNumberIn(t);
@@ -760,7 +824,7 @@ export function takeAnswer(plan: Plan, key: string, message: string, known: What
     case 'longerWho':
       return viaSteps(stepsFrom(t, p, known), (add) => ({ ...p, longer: { ...(p.longer ?? { also: true }), add } }));
     case 'above':
-      return viaSteps(stepsFrom(t, p, known), (stepsAbove) => ({ ...p, stepsAbove }));
+      return viaSteps(stepsFrom(t, p, known), (stepsAbove) => ({ ...p, stepsAbove, aboveAsStored: undefined }));
     case 'tellHr': {
       if (/\bapproved\b|\bonce\s+(?:it\s+is\s+)?approved\b|\bafter\s+approval\b/i.test(t)) return { plan: { ...p, tellHr: 'approved' } };
       if (YES_LIKE.test(t) || /\ball\b|\bevery\b/i.test(t)) return { plan: { ...p, tellHr: 'every' } };
@@ -771,13 +835,17 @@ export function takeAnswer(plan: Plan, key: string, message: string, known: What
       if (NO_LIKE.test(t) || /\bit\s+waits\b|\bwait(?:s)?\s+for\s+them\b|\bnothing\b|\bstays\b/i.test(t)) return { plan: { ...p, escalateAfter: null } };
       const days = aNumberIn(t.replace(/\b\d{1,2}(?::\d{2})\b/g, ''));
       const n = days != null && Number.isInteger(days) && days >= 1 && days <= 30 ? days : 2;
-      const s = stepsFrom(t, p, known);
-      if ('again' in s) return { again: 'Who should it go to then? For example, “the head of the person’s team”, “HR” or “an admin”. Or say it waits.' };
-      if ('whichJob' in s) return { plan: { ...p, pending: { personId: s.whichJob, key, message: t } } };
-      const next = s.ok.flat().filter((r) => r !== 'admin' || s.ok.flat().length === 1);
+      /*
+       * The answer says who stands in for the first person, so it replaces whoever followed them on that step and never adds to it: "No head
+       * of team in between, it comes straight to me" kept the head of the team between the manager and Efua, and her yes saved the chain
+       * she had taken that step out of (20-day run day 02, D-210; as the answer to "after" does, D-137).
+       */
       const steps = (p.steps ?? [[...THE_LINE_STEP]]).map((x) => [...x]);
       const head = steps[0][0];
-      steps[0] = withAnAdminLast([head, ...next.filter((r) => r !== head), ...steps[0].slice(1)]);
+      const s = stepsFrom(t, p, known, new Set([head]));
+      if ('again' in s) return { again: 'Who should it go to then? For example, “the head of the person’s team”, “HR” or “an admin”. Or say it waits.' };
+      if ('whichJob' in s) return { plan: { ...p, pending: { personId: s.whichJob, key, message: t } } };
+      steps[0] = withAnAdminLast([head, ...s.ok.flat().filter((r) => r !== head)]);
       return { plan: { ...p, steps, escalateAfter: n } };
     }
     case 'clients': {
@@ -809,8 +877,8 @@ export function takeAnswer(plan: Plan, key: string, message: string, known: What
       return { plan: { ...p, forSome: said.filter((n) => n.setting === setting) } };
     }
     case 'every': {
-      const e = everyIn(t);
-      if (!e) return { again: 'Is each person reviewed every 6 months or every 12 months?' };
+      const e = howOftenIn(t);
+      if (!e) return { again: 'Is each person reviewed every quarter, every 6 months or every 12 months?' };
       return { plan: { ...p, every: e } };
     }
     case 'writer': {
@@ -886,7 +954,7 @@ export function takeAChange(plan: Plan, message: string, known: WhatIsKnown): Pl
     changed = tryKey('cutOff');
   } else if (plan.suite === 'time' && /\bclients?\b|\bprojects?\b/i.test(t)) {
     changed = tryKey('clients', t.replace(/^.*?\b(?:clients?|projects?)\b(?:\s+(?:are|is))?\s*:?\s*/i, ''));
-  } else if (plan.suite === 'reviews' && everyIn(t)) {
+  } else if (plan.suite === 'reviews' && howOftenIn(t)) {
     changed = tryKey('every');
   } else if (plan.suite === 'reviews' && /\bwrites?\b|\bwritten\b/i.test(t)) {
     changed = tryKey('writer');
@@ -979,6 +1047,8 @@ export function theSetUpSaid(plan: Plan, known: WhatIsKnown): string[] {
   const steps = plan.steps ?? [[...THE_LINE_STEP]];
   const longer = plan.suite === 'leave' ? longerSteps(plan) : null;
   const uses = (r: Rule) => [...steps.flat(), ...(plan.stepsAbove ?? []).flat(), ...(longer ?? []).flat()].includes(r);
+  /* The reporting lines said during the set-up come first, since who "their manager" is follows from them (D-13-R2-03). */
+  if (plan.lines?.length) out.push(theLinesSaid(plan.lines, known.here ?? []));
   if (plan.suite === 'leave') {
     /* With types of leave, the policy says each, annual leave first with its days a year; without, the one number, as before. */
     if (!plan.policy?.kinds?.length) out.push(`Each person has ${plan.days} ${plan.days === 1 ? 'day' : 'days'} of leave a year.`);
@@ -993,10 +1063,13 @@ export function theSetUpSaid(plan: Plan, known: WhatIsKnown): string[] {
   } else if (plan.suite === 'spend') {
     out.push(`People ask to spend in ${plan.currency}.`);
     out.push(...stepsSaid(`${WHAT.spend} of up to ${money(plan.currency, plan.limit ?? 0)}`, steps, d, known));
-    if (plan.stepsAbove) out.push(...stepsSaid(`${WHAT.spend} of more than ${money(plan.currency, plan.limit ?? 0)}`, plan.stepsAbove, d, known));
+    const named = (plan.aboveAsStored ?? []).flat().flatMap((r) => (typeof r === 'object' ? [isMe(known, r.named) ? 'you' : full(known, r.named)] : []));
+    if (named.length) out.push(`A request to spend of more than ${money(plan.currency, plan.limit ?? 0)} also goes to ${andList(named)} to approve.`);
+    else if (plan.stepsAbove) out.push(...stepsSaid(`${WHAT.spend} of more than ${money(plan.currency, plan.limit ?? 0)}`, plan.stepsAbove, d, known));
+    if (plan.evidence) out.push(`${plan.evidence.above ? `Any request over ${money(plan.currency, plan.evidence.above)}` : 'Every request'} needs a ${plan.evidence.what}.`);
     out.push(...forSomeSaid(plan, known));
   } else if (plan.suite === 'time') {
-    out.push(`People give their hours for ${andList(plan.clients ?? [])}, each week.`);
+    out.push(`People give their hours each week for ${andList(plan.clients ?? [])}, and for any project they are on.`);
     out.push(...stepsSaid(WHAT.time, steps, d, known));
     if (plan.hoursAWeek) out.push(`Each person is asked for ${plan.hoursAWeek} hours a week.`);
     else out.push('Nobody is asked for a set number of hours.');
@@ -1006,7 +1079,7 @@ export function theSetUpSaid(plan: Plan, known: WhatIsKnown): string[] {
       out.push(`The hours for each week are due by ${day} at ${plan.cutOff.time}, Lagos time.`);
     } else out.push('There is no cut-off for the hours.');
   } else {
-    out.push(`Each person is reviewed ${plan.every === 'Every 12 months' ? 'every 12 months' : 'every 6 months'}.`);
+    out.push(howOftenSaid(plan.every ?? 'Every 6 months'));
     out.push(plan.writer === 'An admin'
       ? 'An admin writes each review with the person.'
       : 'The person’s manager writes each review with them. If the person has no manager in Groundwork, an admin writes it instead.');
@@ -1045,21 +1118,37 @@ function forSomeSaid(plan: Plan, known: WhatIsKnown): string[] {
   return plan.forSome?.length ? theseNumbersSaid(plan.forSome, known.forWhom ?? {}, known.here ?? [], plan.currency ?? null) : [];
 }
 
-export function theSayBack(plan: Plan, known: WhatIsKnown): string {
+export function theSayBack(plan: Plan, known: WhatIsKnown, cannot?: string | null): string {
   const on = known.on ? `${capital(SUITE_IN_WORDS[plan.suite])} are already switched on, and this replaces how they work. ` : `${capital(SUITE_IN_WORDS[plan.suite])} will be switched on. `;
   /* A paragraph to open, one line for each rule, and the question on its own (Hafsah's screenshots, 20 November 2026: one block of text). */
-  return `Here is how ${SUITE_IN_WORDS[plan.suite]} will work. ${on.trim()}\n\n${theSetUpSaid(plan, known).map((l) => `- ${l}`).join('\n')}\n\nShall I set it up like this? Nothing changes until you say yes.`;
+  /* What Groundwork chose because they said they were done, named so they can change it before the yes (D-116). */
+  const notSaid = Object.values(plan.filled ?? {});
+  const filled = notSaid.length
+    ? `\n\nYou did not say ${andList(notSaid)}, so I have used what most organisations do. It is all in the list above, and you can change any of it before you say yes.`
+    : '';
+  /* What the save would refuse is never offered for a yes (D-142): she is told why, and asked what to change. */
+  const ask = cannot ? `I cannot set it up like this yet, because ${lowerFirst(cannot)} Tell me what to change, and I will say it back to you again. Nothing changes until you say yes.` : 'Shall I set it up like this? Nothing changes until you say yes.';
+  return `Here is how ${SUITE_IN_WORDS[plan.suite]} will work. ${on.trim()}\n\n${theSetUpSaid(plan, known).map((l) => `- ${l}`).join('\n')}${filled}\n\n${ask}`;
 }
+
+const lowerFirst = (s: string) => `${s.charAt(0).toLowerCase()}${s.slice(1)}`;
+
+/** Said when her yes could not be saved: nothing was written, and the say-back still waits for a change (D-142). */
+export const SET_UP_REFUSED = (suite: SetUpSuite, why: string) =>
+  `I have not set up ${SUITE_IN_WORDS[suite]}, and nothing was saved, because ${lowerFirst(why)} Tell me what to change, and I will say it back to you before anything is set.`;
 
 export const capital = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
 
-export const SET_UP_DONE = (suite: SetUpSuite, said: string[]) =>
-  `I have set it up, and ${SUITE_IN_WORDS[suite]} are switched on. ${said.join(' ')} You can change any of it by telling me, or on the Suites page.`;
-export const SET_UP_NOT_DONE = (suite: SetUpSuite) => `I have not set up ${SUITE_IN_WORDS[suite]}. Nothing has changed.`;
+/* Short paragraphs, one rule to a line, as the say-back is: one block of 300 to 500 words was hard to read on WhatsApp (20-day run day 01). */
+export const SET_UP_DONE = (suite: SetUpSuite, said: string[], changed = false) =>
+  `I have ${changed ? 'changed that and set it up' : 'set it up'}, and ${SUITE_IN_WORDS[suite]} are switched on.\n\n${said.join('\n')}\n\nYou can change any of it by telling me, or on the Suites page.`;
+export const SET_UP_NOT_DONE = (suite: SetUpSuite | 'your policies') => `I have not set up ${suite === 'your policies' ? suite : SUITE_IN_WORDS[suite]}. Nothing has changed.`;
 export const SET_UP_STOPPED = (suite: SetUpSuite) => `I have stopped setting up ${SUITE_IN_WORDS[suite]}. Nothing has changed.`;
-export const SET_UP_CHANGE_NOT_READ =
-  'I did not catch what to change. Say yes to set it up as I said it, or no to leave everything as it is. You can also tell me what to change, for example “make it three working days”.';
-export const SET_UP_CHANGED = (sayBack: string) => `I have changed that. ${sayBack}`;
+/** Said after a question answered while the say-back waits, so her next yes is to the set-up and nothing else (D-127). */
+export const SET_UP_STILL_WAITS = (suite: SetUpSuite | 'your policies') =>
+  `Setting up ${suite === 'your policies' ? suite : SUITE_IN_WORDS[suite]} is still waiting for your answer. Say yes to set it up as I said it, or tell me what to change.`;
+/** Said only when a change was kept on the say-back waiting for her yes, with the lines that are new in it. */
+export const SET_UP_CHANGED = (now: string[]) => `I have changed that. ${now.join(' ')}`;
 
 /** The duty whose holder sets up each suite (decision 85): HR for leave and reviews, finance for spending and time sheets. */
 export const THE_DUTY_FOR: Record<SetUpSuite, 'hr' | 'finance'> = { leave: 'hr', reviews: 'hr', spend: 'finance', time: 'finance' };
@@ -1098,11 +1187,12 @@ export interface WhatToWrite {
 }
 
 /** The steps by amount a spending set-up says: below the limit its own steps when they are not just the manager, and above it the steps above. */
-export function theSpendingRowsOf(plan: Pick<Plan, 'steps' | 'limit' | 'stepsAbove'>): { above: number; steps: Step[] }[] {
+export function theSpendingRowsOf(plan: Pick<Plan, 'steps' | 'limit' | 'stepsAbove' | 'aboveAsStored'>): { above: number; steps: Step[] }[] {
   const justTheManager = !plan.steps?.length || (plan.steps.length === 1 && plan.steps[0][0] === 'manager');
   const rows: { above: number; steps: Step[] }[] = [];
   if (!justTheManager) rows.push({ above: 0, steps: plan.steps as Step[] });
-  if (typeof plan.limit === 'number' && plan.stepsAbove?.length) rows.push({ above: plan.limit, steps: plan.stepsAbove as Step[] });
+  const above = plan.aboveAsStored ?? (plan.stepsAbove as Step[] | undefined);
+  if (typeof plan.limit === 'number' && above?.length) rows.push({ above: plan.limit, steps: above });
   return rows.filter((r, i) => !rows.slice(i + 1).some((x) => x.above === r.above));
 }
 
@@ -1182,7 +1272,7 @@ export function whatToWrite(plan: Plan, known: WhatIsKnown): WhatToWrite | null 
   let spendRules: Record<string, unknown> | null = null;
   if (plan.suite === 'spend') {
     const rows = theSpendingRowsOf(plan);
-    spendRules = { thresholds: rows.length ? rows : null };
+    spendRules = { thresholds: rows.length ? rows : null, ...(plan.evidence ? { evidence: plan.evidence } : {}) };
     if ('refused' in changeSpendRules({}, spendRules)) return null;
   }
   const forWhom = plan.forSome ?? [];
@@ -1203,6 +1293,8 @@ export function planFromStored(suite: SetUpSuite, stored: {
   tellHr?: 'every' | 'approved' | null;
   /** Leave by length as stored, or spending's steps by amount. The conversation sets one for leave; the first is read back. */
   thresholds?: { above: number; steps: Step[] }[] | null;
+  /** Spending: the quote or receipt every request needs, as stored. */
+  evidence?: Plan['evidence'] | null;
   hoursAWeek?: number | null;
   cutOff?: { day: unknown; time: string } | null;
   /** The numbers set for some people, as stored. */
@@ -1225,7 +1317,8 @@ export function planFromStored(suite: SetUpSuite, stored: {
     const rows = stored.thresholds ?? [];
     const base = rows.find((r) => r.above === 0);
     const above = rows.find((r) => r.above > 0);
-    Object.assign(plan, { currency: a.currency, limit: above?.above ?? a.limit, stepsAbove: rulesOnly(above?.steps) });
+    if (stored.evidence) plan.evidence = stored.evidence;
+    Object.assign(plan, { currency: a.currency, limit: above?.above ?? a.limit, stepsAbove: rulesOnly(above?.steps)?.filter((x) => x.length), ...(above?.steps.flat().some((r) => typeof r === 'object') ? { aboveAsStored: above.steps } : {}) });
     Object.assign(plan, { steps: rulesOnly(base?.steps) ?? [[...THE_LINE_STEP]], escalateAfter: stored.escalateAfter ?? null });
     return plan;
   }

@@ -44,7 +44,7 @@ function serviceFor(released: boolean) {
   const prisma: any = {
     groundDocument: { findMany: jest.fn(async () => []) },
     ground: { findUnique: jest.fn(async () => ground) },
-    user: { findUnique: jest.fn(async ({ where }: any) => ({ role: where.id === 'org-admin' ? 'ADMIN' : 'MEMBER', organizationId: 'org1', awaitingOrgApproval: false })) },
+    user: { findUnique: jest.fn(async ({ where }: any) => ({ role: where.id === 'org-admin' ? 'ADMIN' : 'MEMBER', organizationId: 'org1' })) },
     reportActivation: { findUnique: jest.fn(async () => ({ status: 'ACTIVATED' })), findMany: jest.fn(async () => []) },
     checkIn: { findMany: jest.fn(async () => []) },
   };

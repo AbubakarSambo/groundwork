@@ -1,4 +1,4 @@
-import { theDealsOnRecord, theSalesStages } from './a-sales-aim-is-counted-from-the-deals';
+import { itsPaymentIsTheirsToShow, theDealsOnRecord, theSalesStages } from './a-sales-aim-is-counted-from-the-deals';
 import { theSalesWeek } from '../reports/the-sales-week-in-numbers';
 import { whatChangedInTheSalesWeek } from '../reports/what-a-sales-week-shows';
 
@@ -33,13 +33,13 @@ const lines = [
   { id: 'l2', participantId: KEVIN, type: 'PROGRESS', text: 'Savannah Cafe is a go! Jane said yes to 6 units.', createdAt: new Date('2026-10-14T11:03:56.408Z'), checkInId: 'c3', anchoredDocumentId: null },
 ];
 const evidence = [
-  { id: 'd111faf2', groundId: GROUND, documentId: 'e497a2f1', participantId: KEVIN, workItemId: SAVANNAH, itemName: 'Savannah Cafe', readAs: 'A payment', countsAsProof: true, shows: 'RBT7Y3KQ2P Confirmed.', createdAt: new Date('2026-10-16T11:01:16.452Z') },
+  { id: 'd111faf2', groundId: GROUND, documentId: 'e497a2f1', participantId: KEVIN, workItemId: SAVANNAH, itemName: 'Savannah Cafe', readAs: 'A payment', countsAs: 'A payment', countsAsProof: true, shows: 'RBT7Y3KQ2P Confirmed.', createdAt: new Date('2026-10-16T11:01:16.452Z') },
 ];
 
-const prismaWith = (filed: any[]) => ({
-  workItem: { findMany: async () => [savannah] },
+const prismaWith = (filed: any[], more: Record<string, any> = {}) => ({
+  workItem: { findMany: async () => [{ ...savannah, fields: { ...savannah.fields, ...more } }] },
   recordEntry: { findMany: async () => lines },
-  itemEvidence: { findMany: async ({ where }: any) => filed.filter((e) => e.groundId === where.groundId && where.workItemId.in.includes(e.workItemId) && e.countsAsProof === where.countsAsProof) },
+  itemEvidence: { findMany: async ({ where }: any) => filed.filter((e) => e.groundId === where.groundId && where.workItemId.in.includes(e.workItemId) && where.countsAs.in.includes(e.countsAs)) },
 });
 
 async function whatGraceReads(filed: any[]): Promise<string[]> {
@@ -65,8 +65,18 @@ describe("Kevin's Savannah Cafe deposit, filed on the deal, in Grace's weekly re
     expect(await whatGraceReads([])).toContain('Savannah Cafe bought. Nothing written shows it yet, only what Kevin Omondi said.');
   });
 
+  it('with its signed contract on record as a project, the contract proves it and its payment is not his to show', async () => {
+    const [deal] = await theDealsOnRecord(prismaWith([], { _project: 'g-project' }), GROUND, { paymentRecord: true, ourSide: [] });
+    expect(deal).toMatchObject({ paid: false, signed: true, proven: true });
+    expect(itsPaymentIsTheirsToShow(deal)).toBe(false);
+    const week = theSalesWeek([deal], theSalesStages(null), lines, new Date('2026-10-11T21:00:00Z'), new Date('2026-10-16T11:15:00Z'), [], [{ participantId: KEVIN, checkedIn: true }]);
+    const moved = whatChangedInTheSalesWeek(week, { whole: true, me: null }, () => 'Kevin Omondi')!.moved.join(' ');
+    console.log(`GRACE READS\n${moved}`);
+    expect(moved).not.toContain('Nothing written shows it yet');
+  });
+
   it('a photo filed on the deal that is no proof does not make it paid', async () => {
-    const moved = await whatGraceReads([{ ...evidence[0], readAs: 'A photo', countsAsProof: false }]);
+    const moved = await whatGraceReads([{ ...evidence[0], readAs: 'A photo', countsAs: null }]);
     expect(moved).toContain('Savannah Cafe bought. Nothing written shows it yet, only what Kevin Omondi said.');
   });
 });

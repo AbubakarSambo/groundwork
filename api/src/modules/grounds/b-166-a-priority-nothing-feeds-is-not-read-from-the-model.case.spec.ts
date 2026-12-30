@@ -16,7 +16,7 @@ describe('a priority no check-in feeds', () => {
   const says = (n: number) => picture.readings.find((r) => r.number === n)!.says;
   it('is read from the counts, not from the model', () => {
     /* Shortened to one line, as the prototype's priority card reads (Hafsah, 21 November 2026): still from the counts, never the model. */
-    expect(says(1)).toBe('No check-in reports against it yet.');
+    expect(says(1)).toBe('No team or check-in reports to it yet.');
   });
   it('a priority a check-in feeds keeps the model sentence the record supports', () => {
     expect(says(2)).toMatch(/feeds this priority/);

@@ -30,51 +30,54 @@ describe('ask-an-admin-says-what-a-document-holds', () => {
 describe('ask-lists-only-what-it-answers', () => {
   require('./ask-lists-only-what-it-answers.case.spec');
 });
-describe('ask-reads-the-record-as-each-reader-may', () => {
-  require('./ask-reads-the-record-as-each-reader-may.case.spec');
+describe('ask-reads-the-messages-passed-to-you', () => {
+  require('./ask-reads-the-messages-passed-to-you.case.spec');
 });
-describe('ask-understands-corrections-in-any-words', () => {
-  require('./ask-understands-corrections-in-any-words.case.spec');
+describe('ask-sorts-what-the-lead-says-while-setting-up', () => {
+  require('./ask-sorts-what-the-lead-says-while-setting-up.case.spec');
 });
-describe('chat-is-king-as-each-reader-reads-it', () => {
-  require('./chat-is-king-as-each-reader-reads-it.case.spec');
+describe('changing-things-by-talking-is-said-back-first', () => {
+  require('./changing-things-by-talking-is-said-back-first.case.spec');
 });
-describe('decision-93-an-admin-reads-the-name-of-who-is-waiting', () => {
-  require('./decision-93-an-admin-reads-the-name-of-who-is-waiting.case.spec');
+describe('decision-50-task-b-through-ask-groundwork', () => {
+  require('./decision-50-task-b-through-ask-groundwork.case.spec');
 });
-describe('hours-and-spending-through-ask-groundwork', () => {
-  require('./hours-and-spending-through-ask-groundwork.case.spec');
+describe('follow-up-with-whoever-has-not-answered', () => {
+  require('./follow-up-with-whoever-has-not-answered.case.spec');
 });
-describe('leave-set-up-by-talking-as-each-reader-reads-it', () => {
-  require('./leave-set-up-by-talking-as-each-reader-reads-it.case.spec');
+describe('items-8-9-17-through-ask-groundwork', () => {
+  require('./items-8-9-17-through-ask-groundwork.case.spec');
 });
-describe('nobody-is-emailed-by-a-count', () => {
-  require('./nobody-is-emailed-by-a-count.case.spec');
+describe('never-fail-into-a-shrug', () => {
+  require('./never-fail-into-a-shrug.case.spec');
 });
-describe('pilots-a-question-is-answered-not-offered-as-a-line', () => {
-  require('./pilots-a-question-is-answered-not-offered-as-a-line.case.spec');
+describe('organisation-memory-and-leave-through-ask-groundwork', () => {
+  require('./organisation-memory-and-leave-through-ask-groundwork.case.spec');
 });
-describe('request-92-the-live-checks', () => {
-  require('./request-92-the-live-checks.case.spec');
+describe('request-125-what-you-owe-leaves-out-a-goal-not-told', () => {
+  require('./request-125-what-you-owe-leaves-out-a-goal-not-told.case.spec');
 });
-describe('spending-steps-said-in-ask', () => {
-  require('./spending-steps-said-in-ask.case.spec');
+describe('spending-set-up-by-talking-as-each-reader-reads-it', () => {
+  require('./spending-set-up-by-talking-as-each-reader-reads-it.case.spec');
 });
-describe('the-lane-that-starts-something', () => {
-  require('./the-lane-that-starts-something.case.spec');
+describe('the-assistant-remembers-the-work', () => {
+  require('./the-assistant-remembers-the-work.case.spec');
 });
-describe('the-release-test-of-22-november-in-ask', () => {
-  require('./the-release-test-of-22-november-in-ask.case.spec');
+describe('the-other-six-suites-by-talking-as-each-reader-reads-it', () => {
+  require('./the-other-six-suites-by-talking-as-each-reader-reads-it.case.spec');
 });
-describe('time-off-in-any-words-is-asked-for-its-days', () => {
-  require('./time-off-in-any-words-is-asked-for-its-days.case.spec');
+describe('there-is-only-one-coach', () => {
+  require('./there-is-only-one-coach.case.spec');
 });
-describe('what-ask-does-is-written-from-the-guide', () => {
-  require('./what-ask-does-is-written-from-the-guide.case.spec');
+describe('ways-people-really-ask-for-leave-spending-and-hours', () => {
+  require('./ways-people-really-ask-for-leave-spending-and-hours.case.spec');
 });
-describe('what-they-said-about-a-subject', () => {
-  require('./what-they-said-about-a-subject.case.spec');
+describe('what-round-15-found-in-ask', () => {
+  require('./what-round-15-found-in-ask.case.spec');
 });
-describe('who-is-waiting-is-said-by-name-as-each-reader-reads-it', () => {
-  require('./who-is-waiting-is-said-by-name-as-each-reader-reads-it.case.spec');
+describe('what-was-said-is-what-is-kept', () => {
+  require('./what-was-said-is-what-is-kept.case.spec');
+});
+describe('you-can-look-at-what-it-knows', () => {
+  require('./you-can-look-at-what-it-knows.case.spec');
 });

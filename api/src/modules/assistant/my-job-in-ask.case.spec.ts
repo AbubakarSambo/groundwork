@@ -1,6 +1,7 @@
 import { AssistantService } from './assistant.service';
 import { asksWhatWeKnowOfTheirJob, parseAJobCorrection, theCorrectionSaidBack, whatTheyToldUs } from './my-job-in-ask';
 import { theRoleMapQuestion, SHARE_WITH_THE_ROLE_MAP_KIND } from '../conversation/their-role-in-the-first-check-in';
+/* Changed 6 December (second review of round 8): no privacy notes in messages, so "stays private to you" is gone from these replies. */
 
 /**
  * Decision 129: a person asks Ask Groundwork what it knows of their job, corrects it, and says yes or no to the role map showing what they own.
@@ -70,11 +71,11 @@ describe('reading what a person says about their job', () => {
 describe('what a person is told', () => {
   it('what is kept, in their own words, and that it is private', () => {
     expect(whatTheyToldUs({ roleName: 'Sales representative', owns: 'the Nairobi accounts', doingWell: 'hitting the number', dependsOn: 'finance to approve discounts', dependedOnBy: null, inTheWay: 'waiting for stock', roleMapShowsWhatYouOwn: false })).toBe(
-      'I have your job as "Sales representative". You told me you are responsible for "the Nairobi accounts". You told me doing well looks like "hitting the number". You told me about who you depend on and who depends on you: "finance to approve discounts". You told me what usually gets in your way is "waiting for stock". All of this is private to you, and the role map does not show it. To correct any of it, say for example "Change my job to account manager" or "I now own the Mombasa accounts", and I will say it back to you before I change anything.',
+      'I have your job as "Sales representative". You told me you are responsible for "the Nairobi accounts". You told me doing well looks like "hitting the number". You told me about who you depend on and who depends on you: "finance to approve discounts". You told me what usually gets in your way is "waiting for stock". The role map does not show it. To correct any of it, say for example "Change my job to account manager" or "I now own the wholesale accounts", and I will say it back to you before I change anything.',
     );
   });
-  it('when the role map shows what they own, it says so and that the rest stays private', () => {
-    expect(whatTheyToldUs({ roleName: 'Sales representative', owns: 'x y', doingWell: null, dependsOn: null, dependedOnBy: null, inTheWay: null, roleMapShowsWhatYouOwn: true })).toMatch(/The role map shows what you own\. Everything else here is private to you\./);
+  it('when the role map shows what they own, it says so', () => {
+    expect(whatTheyToldUs({ roleName: 'Sales representative', owns: 'x y', doingWell: null, dependsOn: null, dependedOnBy: null, inTheWay: null, roleMapShowsWhatYouOwn: true })).toMatch(/The role map shows what you own\./);
   });
   it('a change is said back with their words quoted', () => {
     expect(theCorrectionSaidBack('roleName', 'account manager', 'Sales representative')).toBe('Shall I change your job from "Sales representative" to "account manager"?');
@@ -123,16 +124,16 @@ describe('in Ask Groundwork', () => {
 
 describe('after the first check-in, may the role map show what they own', () => {
   const parked = { id: 'ps', kind: SHARE_WITH_THE_ROLE_MAP_KIND, state: 'PARKED', summary: theRoleMapQuestion('Sales representative', 'the Nairobi accounts'), payload: { rowId: 'row-1', roleName: 'Sales representative' } };
-  it('a yes lets the role map show what they own, and says that the rest stays private', async () => {
+  it('a yes lets the role map show what they own, and says so', async () => {
     const w = svc({ row: ROW, parked });
     const r = await w.service.respond('org-a', 'p1', 'yes');
-    expect(said(r)).toBe('I have let the role map show what the Sales representative job owns. It is about the job and not about you. Everything else you told me stays private to you.');
+    expect(said(r)).toBe('I have let the role map show what the Sales representative job owns. It is about the job and not about you.');
     expect(w.written[0].updated.data.sharedAt).toBeInstanceOf(Date);
     expect(w.persons[0]).toMatchObject({ data: { title: 'Sales representative' } });
   });
   it('a no shows nothing', async () => {
     const w = svc({ row: ROW, parked });
-    expect(said(await w.service.respond('org-a', 'p1', 'no'))).toBe('That is fine. The role map will not show anything, and what you told me about your job stays private to you.');
+    expect(said(await w.service.respond('org-a', 'p1', 'no'))).toBe('That is fine. The role map will not show anything.');
     expect(w.written).toHaveLength(0);
   });
   it('another message is answered as usual, the request stays, and the question is put once more', async () => {

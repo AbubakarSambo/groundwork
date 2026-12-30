@@ -1,3 +1,4 @@
+import { thePromisesNow } from '../board/where-each-thing-stands-now';
 import type { PrismaService } from '../prisma/prisma.service';
 import { commitmentsKeptInTheLastFourWeeks, theCountSaidToThePerson } from '../grounds/your-board';
 import { aShareInWords, keptOfSaidAbout } from '../suggestions/a-suggestion-reached-from-the-record';
@@ -72,10 +73,9 @@ export async function theRecordForRecognising(
     select: { id: true },
   }).catch(() => []);
   if (!theirs.length) return null;
-  const rows: { status: string; createdAt: Date; settledAt: Date | null }[] = await (prisma as any).groundCommitment.findMany({
-    where: { participantId: { in: theirs.map((t) => t.id) }, status: { in: ['DONE', 'NOT_DONE'] } },
+  const rows = await thePromisesNow<{ status: string; createdAt: Date; settledAt: Date | null }>(prisma, { participantId: { in: theirs.map((t) => t.id) }, status: { in: ['DONE', 'NOT_DONE'] } }, {
     select: { status: true, createdAt: true, settledAt: true },
-  }).catch(() => []);
+  });
   /* Only what was settled before the review started, so the review reads the same whenever it is opened. */
   const before = rows.filter((r) => new Date(r.settledAt ?? r.createdAt).getTime() <= until.getTime() && new Date(r.settledAt ?? r.createdAt).getTime() > until.getTime() - FOUR_WEEKS);
   const leave = await theirApprovedLeave(prisma, input.personUserId, input.organizationId).catch(() => []);

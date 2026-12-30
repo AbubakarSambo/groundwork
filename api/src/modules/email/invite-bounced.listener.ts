@@ -21,11 +21,11 @@ export class InviteBouncedListener {
     try {
       const participant = await this.prisma.groundParticipant.findUnique({
         where: { id: e.participantId },
-        select: { ground: { select: { id: true, label: true, initiator: { select: { email: true, firstName: true } } } } },
+        select: { nameGiven: true, user: { select: { firstName: true } }, ground: { select: { id: true, label: true, initiator: { select: { email: true, firstName: true } } } } },
       });
       const lead = participant?.ground?.initiator;
       if (!participant || !lead?.email) return;
-      await this.email.sendInviteBounced(lead.email, lead.firstName, e.email, participant.ground.label, `${this.email.frontendUrlForLinks().replace(/\/$/, '')}/grounds/${participant.ground.id}`);
+      await this.email.sendInviteBounced(lead.email, lead.firstName, e.email, participant.ground.label, `${this.email.frontendUrlForLinks().replace(/\/$/, '')}/grounds/${participant.ground.id}`, participant.user?.firstName ?? participant.nameGiven);
     } catch (err: any) {
       this.logger.warn(`Could not tell the lead about a bounced invite for participant ${e.participantId}: ${err?.message}`);
     }

@@ -93,6 +93,19 @@ describe('the same bill, moved on', () => {
     expect(theSameBill(onFile, kept({ name: 'Nyota Logistics', fields: { Client: 'Nyota Logistics' } }))).toBeNull();
   });
 
+  it('one of several waiting is the one the model read, else the one of that milestone, else the one whose milestone is done, never the first in the list', () => {
+    const waits = (id: string, milestone: string, day: string | null = null) => ({ id, kind: BILL, name: 'Mavuno Demo Trust', stage: NOT_YET_RAISED, ownerParticipantId: null, fields: { Client: 'Mavuno Demo Trust', _fromAMilestone: { milestoneId: `m-${id}`, milestone, day } } });
+    const three = [waits('z', 'the final report'), waits('y', 'the field data'), waits('x', 'the design report')];
+    const mdt = (more: any = {}, over: any = {}) => kept({ name: 'MDT-001', stage: 'Invoiced', fields: { Number: 'MDT-001', Client: 'Mavuno Demo Trust', ...more }, ...over });
+    expect(theSameBill(three, mdt({}, { sameAs: 'x' }))?.id).toBe('x');
+    expect(theSameBill(three, mdt({ Matter: 'design report' }))?.id).toBe('x');
+    expect(theSameBill([...three.slice(0, 2), waits('x', 'the design report', '2027-11-08')], mdt())?.id).toBe('x');
+    expect(theSameBill(three, mdt())).toBeNull();
+    /* The model's reading never moves a bill that holds another number, and an id that is not on record is no bill. */
+    expect(theSameBill([{ ...three[2], stage: 'Invoiced', fields: { ...three[2].fields, Number: 'MDT-000' } }], mdt({}, { sameAs: 'x' }))).toBeNull();
+    expect(theSameBill(three, mdt({}, { sameAs: 'nobody' }))).toBeNull();
+  });
+
   it('a client\'s promise is filed on the bill as theirs, with the day it was said, and is last contact with the client', () => {
     const after = theBillAfter(onFile[3] as any, kept({ stage: 'Promised', fields: { 'Promised by': '2026-10-30' } }), 'invoices or fee notes', new Date('2026-10-19T09:00:00Z'));
     expect(after.stage).toBe('Promised');
@@ -146,9 +159,14 @@ describe('when a check-in completes', () => {
     world.lines.push(lineToday);
     const prisma = thePrismaFor(world);
     const anthropic = { extract: jest.fn(async () => answer) };
+    /* Changed 24 December (one-source plan, step 3): the check-in's record says the record changed through the one event, whose follower
+       the app's reports listener runs; here it is run directly, with this world's database and model. */
+    require('../account/the-record-changed').theRecordChangedIsToldBy({ emitAsync: async (_e: string, p: any) => [await require('./the-risk-writer').afterTheRecordChanged({ prisma, anthropic }, p.groundId, p.heard, !!p.everything)] });
     await new BoardListener(prisma, anthropic as any).onCheckInCompleted({ checkInId: 'c-njeri-4', groundId: 'g-muchemi-fee-notes', participantId: 'p-njeri', sessionNumber: 4 });
-    expect(anthropic.extract).toHaveBeenCalledTimes(1);
+    /* Changed in fix round 6 (D-02-R4-01): What needs you is read again after every check-in's record, so the risk writer is the second call. */
+    expect(anthropic.extract).toHaveBeenCalledTimes(2);
     expect((anthropic.extract.mock.calls[0] as any[])[0]).toContain('People here call a bill a fee note.');
+    expect((anthropic.extract.mock.calls[1] as any[])[0]).toMatch(/^You read the work a check-in keeps on record against today's date/);
     const fn012 = world.items.find((i) => i.name === 'FN-012');
     expect(fn012).toMatchObject({ kind: BILL, stage: 'Invoiced', ownerParticipantId: 'p-njeri', fields: expect.objectContaining({ Amount: 'KES 75,000', [FOLLOWS_UP_ID]: 'p-aisha', 'Falls due': '2026-11-05' }) });
     const fn009 = world.items.find((i) => i.id === 'w-fn009');

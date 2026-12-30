@@ -59,7 +59,9 @@ export function helpNobodyMentioned(
     const name = nameOf(p.id);
     if (!name) continue;
     const theirs = lines.filter((l) => l.participantId === p.id).map((l) => l.text);
-    const credits = mentions.filter((m) => m.kind === 'CREDIT' && m.aboutParticipantId === p.id && m.sourceParticipantId !== p.id
+    /* What the reader said herself is not "a colleague" telling her (D-02-R4-01): Achieng read "A colleague said Musa Kiprono helped
+       them." about her own words, with nobody else checked in. */
+    const credits = mentions.filter((m) => m.kind === 'CREDIT' && m.aboutParticipantId === p.id && m.sourceParticipantId !== p.id && m.sourceParticipantId !== readerParticipantId
       && !saidItThemselves(m.text, theirs, [name])
       && (!theirOwnWordsBy || aTranscriptHoldsTheCredit(name, theirOwnWordsBy.get(m.sourceParticipantId) ?? [])));
     const colleagues = new Set(credits.map((m) => m.sourceParticipantId)).size;

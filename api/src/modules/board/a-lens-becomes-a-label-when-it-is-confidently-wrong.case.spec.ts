@@ -27,7 +27,7 @@ describe('a lens becomes a label when it is confidently wrong', () => {
     const r = theJobTheyDescribed({ fn: 'management', certainty: 'clear', basis: 'They decide who stays and chair the triage meeting.' });
     expect(r?.fn).toBe('MANAGEMENT');
     expect(r?.confidence).toBe(0.6);
-    expect(r?.basis).toContain('Read from the account');
+    expect(r?.basis).toContain('Read from the role as described');
   });
 
   it('offers every function the role maps can render, and no others', () => {

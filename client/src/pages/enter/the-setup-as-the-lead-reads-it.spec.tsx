@@ -26,7 +26,7 @@ function Harness({ start = '', end = '', cadence = 'FORTNIGHTLY' as Cadence, cho
         workingDays={wd} daysPicker={<WhichDaysTheyWork value={wd} onChange={setWd} />} startsOn={s} onStartsOn={setS} endsOn={e} onEndsOn={setE}
         runsUntilEnded={u} onRunsUntilEnded={setU} today={TODAY} takes="About ten minutes" /* as the server serves it */
         nameField={withNameAndPeople ? <input aria-label="Name this situation" defaultValue="Sales team, Q3" /> : undefined}
-        people={withNameAndPeople ? <p>Not ready? You can add people any time from the check-in itself. Nothing goes out until you do.</p> : undefined} />
+        people={withNameAndPeople ? <p>Not ready? You can add people later.</p> : undefined} />
       <output data-testid="saved">{JSON.stringify({ c, s, e, wd, ad, u })}</output>
     </>
   )
@@ -44,17 +44,17 @@ describe('the setup, as the lead reads it', () => {
     render(<Harness />)
     const choices = (region: HTMLElement) => within(region).getAllByRole('radio').map((b) => b.textContent)
     const starts = screen.getByRole('region', { name: 'When it starts' })
-    expect(within(starts).getByText('The first check-in opens at the start time.')).toBeTruthy()
+    expect(within(starts).getByText('When should the first check-in open?')).toBeTruthy()
     expect(choices(starts)).toEqual(['Now', 'Tomorrow', 'On a date'])
     /* With no people block handed in, the invitations sentence stays where it always was. */
     expect(within(starts).getByText('Adding someone sends their invitation when it starts.')).toBeTruthy()
     const often = screen.getByRole('region', { name: 'How often' })
     expect(within(often).getByText('Each check-in takes about ten minutes.') /* Hafsah's fixed length, 3 November */).toBeTruthy()
     expect(choices(often)).toEqual(['Once', 'Every day', 'Every week', 'Every 2 weeks', 'Every month', 'When I choose'])
-    expect(within(often).getByText('Not set yet. This will run every 2 weeks unless you pick one.')).toBeTruthy()
+    expect(within(often).getByText('We’ll use every 2 weeks unless you pick another.')).toBeTruthy()
     /* "On which days" belongs to a daily rhythm only now (setup page review): see "every day asks on which days" below. */
     const ends = screen.getByRole('region', { name: 'When it ends' })
-    expect(within(ends).getByText('You can give it more time later.')).toBeTruthy()
+    expect(within(ends).getByText('You can make it longer later.')).toBeTruthy()
     expect(choices(ends)).toEqual(['On a date', 'When I end it'])
     expect(ends.querySelector('input[type="date"]')).toBeTruthy()
     for (const notBuilt of ['Opens at', 'Closes at', 'Do you check in too?', 'WhatsApp', 'Guest']) {
@@ -65,11 +65,11 @@ describe('the setup, as the lead reads it', () => {
   it('reads in the prototype’s order, with the name first and the people last', () => {
     render(<Harness withNameAndPeople />)
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-    expect(headings).toEqual(['A name', 'When it starts', 'How often', 'When it ends', 'Who’s in it'])
+    expect(headings).toEqual(['Name', 'When it starts', 'How often', 'When it ends', 'Who’s in it'])
     const who = screen.getByRole('region', { name: 'Who’s in it' })
     expect(within(who).getByText('Adding someone sends their invitation when it starts.')).toBeTruthy()
     /* The choice to add nobody now stays, in its own words. */
-    expect(within(who).getByText('Not ready? You can add people any time from the check-in itself. Nothing goes out until you do.')).toBeTruthy()
+    expect(within(who).getByText('Not ready? You can add people later.')).toBeTruthy()
     expect(within(screen.getByRole('region', { name: 'When it starts' })).queryByText('Adding someone sends their invitation when it starts.')).toBeNull()
   })
 
@@ -81,7 +81,7 @@ describe('the setup, as the lead reads it', () => {
     expect(within(ends).getByText('It keeps going until you end it. There is no last date.')).toBeTruthy()
     expect(ends.querySelector('input[type="date"]')).toBeNull()
     /* The sentence about when they open no longer counts to an end. */
-    expect(screen.getByText('Check-ins open on Wed 1 July, Wed 8, Wed 15, Wed 22, Wed 29 and on from there.')).toBeTruthy()
+    expect(screen.getByText('Check-ins open on Wed 1 July, Wed 8, Wed 15, Wed 22, Wed 29 and so on.')).toBeTruthy()
     fireEvent.click(within(ends).getByRole('radio', { name: 'On a date' }))
     expect(saved().u).toBe(false)
     expect(ends.querySelector('input[type="date"]')).toBeTruthy()
@@ -102,7 +102,7 @@ describe('the setup, as the lead reads it', () => {
        (23 in July, 21 in August, 22 in September). The sentence is the prototype's; the number is true.
        SCREEN FAULT 10 (FINAL WALK): "until 30 September: 66 in all." joined two pieces with a colon
        and never said what was counted - now "until 30 September, 66 check-ins in all.". */
-    expect(screen.getByText('Check-ins open on Wed 1 July, Thu 2, Fri 3, Mon 6, Tue 7 and on from there, until 30 September, 66 check-ins in all.')).toBeTruthy()
+    expect(screen.getByText('Check-ins open on Wed 1 July, Thu 2, Fri 3, Mon 6, Tue 7 and so on, until 30 September, 66 check-ins in all.')).toBeTruthy()
     expect(screen.queryByText(/Not set yet/)).toBeNull()
   })
 
@@ -122,7 +122,7 @@ describe('the setup, as the lead reads it', () => {
 
   it('an unpicked rhythm names the one it will really run at', () => {
     render(<Harness cadence="WEEKLY" />)
-    expect(screen.getByText('Not set yet. This will run every week unless you pick one.')).toBeTruthy()
+    expect(screen.getByText('We’ll use every week unless you pick another.')).toBeTruthy()
   })
 
   it('once, and when I choose, have no days to pick and no end', () => {
@@ -183,7 +183,8 @@ describe('which day it lands on (nothing-removed-screens.md item 2)', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Thu' }))
     expect(saved().ad).toBe(4)
     expect(screen.getByRole('radio', { name: 'Thu' })).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByText('Check-ins open on Wed 1 July, Thu 2, Thu 9, Thu 16, Thu 23 and on from there, until 31 July, 6 check-ins in all.')).toBeTruthy()
+    /* Updated (Msingi round 5, R5-1): the first check-in is the first Thursday, 2 July, not the Wednesday it starts, so five in all. */
+    expect(screen.getByText('Check-ins open on Thu 2 July, Thu 9, Thu 16, Thu 23 and Thu 30, 5 check-ins in all.')).toBeTruthy()
   })
 
   /* Second round of the review: monthly and back to weekly dropped the Thursday she had chosen. */
@@ -243,7 +244,8 @@ describe('what is still to set, after saving (U.6 review)', () => {
   it('does not list a start the lead chose with "Now"', async () => {
     const { whatIsSetAndWhatIsNot } = await import('@/components/gw/when-the-check-ins-land')
     const said = whatIsSetAndWhatIsNot({ name: 'Daniel, the next six weeks', cadenceChosen: true, startsAt: new Date(), workingDays: [], peopleAdded: 1 })
-    expect(said).toBe('Set: a name, a rhythm, a start date and 1 person.')
+    /* Updated 14 December 2026 (D-011): a full sentence, not "Set:" joined with a colon. */
+    expect(said).toBe('It has a name, a rhythm, a start date and 1 person.')
   })
 })
 
@@ -252,56 +254,57 @@ describe('the chosen end, as the server will keep it (U.6 review)', () => {
      so the check-in's header, its Setup and its invitation say the same. */
   it('weekly from Sunday 27 September until 6 November is 6 check-ins', () => {
     expect(whenTheyOpen({ cadence: 'WEEKLY', anchorDay: null, startsOn: '2026-09-27', endsOn: '2026-11-06', workingDays: [], today: new Date(2026, 8, 27) }))
-      .toBe('Check-ins open on Sun 27 September, Sun 4 October, Sun 11, Sun 18, Sun 25 and on from there, until 6 November, 6 check-ins in all.')
+      .toBe('Check-ins open on Sun 27 September, Sun 4 October, Sun 11, Sun 18, Sun 25 and so on, until 6 November, 6 check-ins in all.')
   })
 })
 
 /*
- * ITEM 5 (the walk, Sunday 11 October 2026, "every Monday"). With "Now", Hafsah decided (11 October):
- * the first check-in opens at once and stays open until the next set day at least half a cycle away,
- * so the list reads Sun 11 October, Mon 19, Mon 26, never Sun 11 and Mon 12 a day apart. With
- * Tomorrow or a date, the next check-in is the first set day after the start.
+ * ITEM 5 (the walk, Sunday 11 October 2026, "every Monday"). With Tomorrow or a date, the next check-in is the first set day after the
+ * start. UPDATED (Msingi round 5, R5-1, 3 December 2026): with "Now" the list used to start on the day it was set up and keep that first
+ * one open until the set day at least half a cycle away (Hafsah, 11 October), so a Friday check-in set up on a Sunday had its first
+ * Friday as check-in 2 and the Sunday one counted as missed. The first check-in is now the first set day on or after the start, whatever
+ * the start, so the list never starts on a day the team does not meet. Where the dates moved, the test says so.
  */
 describe('the dates after the start the lead chose follow the set day', () => {
   const SUNDAY_11 = new Date(2026, 9, 11, 16, 0)
-  it('Now, on a Sunday, every Monday: the first stays open until Monday 19', () => {
+  it('Now, on a Sunday, every Monday: the first is Monday 12 (it was Sunday 11, then Monday 19)', () => {
     expect(whenTheyOpen({ cadence: 'WEEKLY', anchorDay: 1, startsOn: '', endsOn: '', workingDays: [], today: SUNDAY_11 }))
-      .toBe('Check-ins open on Sun 11 October, Mon 19, Mon 26, Mon 2 November, Mon 9 and on from there.')
+      .toBe('Check-ins open on Mon 12 October, Mon 19, Mon 26, Mon 2 November, Mon 9 and so on.')
   })
   it('Now, on the Monday itself', () => {
     expect(whenTheyOpen({ cadence: 'WEEKLY', anchorDay: 1, startsOn: '', endsOn: '', workingDays: [], today: new Date(2026, 9, 12, 9, 0) }))
-      .toBe('Check-ins open on Mon 12 October, Mon 19, Mon 26, Mon 2 November, Mon 9 and on from there.')
+      .toBe('Check-ins open on Mon 12 October, Mon 19, Mon 26, Mon 2 November, Mon 9 and so on.')
   })
-  it('Now, on Thursday 15: Monday 19 is 4 days away, at least half a week, so it is the next', () => {
+  it('Now, on Thursday 15: the first is Monday 19 (it was Thursday 15, then Monday 19)', () => {
     expect(whenTheyOpen({ cadence: 'WEEKLY', anchorDay: 1, startsOn: '', endsOn: '', workingDays: [], today: new Date(2026, 9, 15, 9, 0) }))
-      .toBe('Check-ins open on Thu 15 October, Mon 19, Mon 26, Mon 2 November, Mon 9 and on from there.')
+      .toBe('Check-ins open on Mon 19 October, Mon 26, Mon 2 November, Mon 9, Mon 16 and so on.')
   })
-  it('Now, on Saturday 17: Monday 19 is less than half a week away, so the next is Monday 26', () => {
+  it('Now, on Saturday 17: the first is Monday 19 (it was Saturday 17, then Monday 26)', () => {
     expect(whenTheyOpen({ cadence: 'WEEKLY', anchorDay: 1, startsOn: '', endsOn: '', workingDays: [], today: new Date(2026, 9, 17, 9, 0) }))
-      .toBe('Check-ins open on Sat 17 October, Mon 26, Mon 2 November, Mon 9, Mon 16 and on from there.')
+      .toBe('Check-ins open on Mon 19 October, Mon 26, Mon 2 November, Mon 9, Mon 16 and so on.')
   })
-  it('Now, every other Monday, on a Sunday', () => {
+  it('Now, every other Monday, on a Sunday: the first is Monday 12, then a fortnight at a time (it was Sunday 11, then Monday 19)', () => {
     expect(whenTheyOpen({ cadence: 'FORTNIGHTLY', anchorDay: 1, startsOn: '', endsOn: '', workingDays: [], today: SUNDAY_11 }))
-      .toBe('Check-ins open on Sun 11 October, Mon 19, Mon 2 November, Mon 16, Mon 30 and on from there.')
+      .toBe('Check-ins open on Mon 12 October, Mon 26, Mon 9 November, Mon 23, Mon 7 December and so on.')
   })
   it('Tomorrow, a Monday', () => {
     expect(whenTheyOpen({ cadence: 'WEEKLY', anchorDay: 1, startsOn: '2026-10-12', endsOn: '', workingDays: [], today: SUNDAY_11 }))
-      .toBe('Check-ins open on Mon 12 October, Mon 19, Mon 26, Mon 2 November, Mon 9 and on from there.')
+      .toBe('Check-ins open on Mon 12 October, Mon 19, Mon 26, Mon 2 November, Mon 9 and so on.')
   })
-  it('On a date, Wednesday 21', () => {
+  it('On a date, Wednesday 21: the first is Monday 26 (it was Wednesday 21)', () => {
     expect(whenTheyOpen({ cadence: 'WEEKLY', anchorDay: 1, startsOn: '2026-10-21', endsOn: '', workingDays: [], today: SUNDAY_11 }))
-      .toBe('Check-ins open on Wed 21 October, Mon 26, Mon 2 November, Mon 9, Mon 16 and on from there.')
+      .toBe('Check-ins open on Mon 26 October, Mon 2 November, Mon 9, Mon 16, Mon 23 and so on.')
   })
-  it('Now, monthly on the 20th, on the 11th: the 20th of this month is 9 days away, less than half a month', () => {
+  it('Now, monthly on the 20th, on the 11th: the first is the 20th of this month (it was Sunday 11, then 20 November)', () => {
     expect(whenTheyOpen({ cadence: 'MONTHLY', anchorDay: 20, startsOn: '', endsOn: '', workingDays: [], today: SUNDAY_11 }))
-      .toBe('Check-ins open on Sun 11 October, Fri 20 November, Sun 20 December, Wed 20 January, Sat 20 February and on from there.')
+      .toBe('Check-ins open on Tue 20 October, Fri 20 November, Sun 20 December, Wed 20 January, Sat 20 February and so on.')
   })
-  it('Now, monthly on the 20th, on the 25th: 20 November is 26 days away, at least half a month', () => {
+  it('Now, monthly on the 20th, on the 25th: the first is 20 November (it was Sunday 25 October)', () => {
     expect(whenTheyOpen({ cadence: 'MONTHLY', anchorDay: 20, startsOn: '', endsOn: '', workingDays: [], today: new Date(2026, 9, 25, 9, 0) }))
-      .toBe('Check-ins open on Sun 25 October, Fri 20 November, Sun 20 December, Wed 20 January, Sat 20 February and on from there.')
+      .toBe('Check-ins open on Fri 20 November, Sun 20 December, Wed 20 January, Sat 20 February, Sat 20 March and so on.')
   })
-  it('On a date, monthly on the 20th, starting Monday 12: the 20th of the same month', () => {
+  it('On a date, monthly on the 20th, starting Monday 12: the first is the 20th of the same month (it was Monday 12)', () => {
     expect(whenTheyOpen({ cadence: 'MONTHLY', anchorDay: 20, startsOn: '2026-10-12', endsOn: '', workingDays: [], today: SUNDAY_11 }))
-      .toBe('Check-ins open on Mon 12 October, Tue 20, Fri 20 November, Sun 20 December, Wed 20 January and on from there.')
+      .toBe('Check-ins open on Tue 20 October, Fri 20 November, Sun 20 December, Wed 20 January, Sat 20 February and so on.')
   })
 })

@@ -1,5 +1,5 @@
 import { factsAbout } from './the-facts-about-a-person';
-import { factsAsLines, thePictureInstruction } from './the-picture-in-plain-sentences';
+import { aPersonAsTheWriterReadsIt, thePictureInstruction } from './the-picture-in-plain-sentences';
 
 /**
  * "OUR WRITTEN TERMS STATE 30 DAYS" WAS ON THE RECORD AND REACHED NOBODY.
@@ -73,7 +73,7 @@ describe('the record says how the work really runs, and so does the person’s p
       entry('OPERATING_DIFFERENCE', 'I have a verbal 60-day payment arrangement with our main printing supplier, which I agreed with their MD in 2022; our written terms state 30 days.'),
       entry('OPERATING_DIFFERENCE', 'Our year-end reconciliation runs off a spreadsheet on my personal drive with eleven years of adjustments in it.'),
     ]) as any, 1)!;
-    const lines = factsAsLines(f, () => 'Patience Okafor');
+    const lines = aPersonAsTheWriterReadsIt(f, () => 'Patience Okafor');
     expect(lines).toContain('how they say the work really runs, in their words: "I have a verbal 60-day payment arrangement with our main printing supplier, which I agreed with their MD in 2022; our written terms state 30 days"');
     expect(lines).toContain('how they say the work really runs, in their words: "Our year-end reconciliation runs off a spreadsheet on my personal drive with eleven years of adjustments in it"');
   });

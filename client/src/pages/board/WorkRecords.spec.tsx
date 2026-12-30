@@ -90,6 +90,12 @@ describe('a work record carries its own mark', () => {
     expect(screen.getAllByRole('img', { name: 'Proven' }).length).toBeGreaterThanOrEqual(1)
   })
 
+  /* " reefer plugs" and " the fridge at Kigulya clinic" read with a space before the name, typed after the mark (D-02-R12-01). */
+  it('reads the name beside its mark with no space before it', () => {
+    renderSections([dealGrid({ mark: 'said', name: 'reefer plugs' })])
+    for (const el of screen.getAllByText('reefer plugs')) expect(el.parentElement!.textContent).toBe('reefer plugs')
+  })
+
   it('draws nothing for a record added on the board, with mark "none"', () => {
     renderSections([dealGrid({ from: 'lead', said: undefined, saidBy: null, mark: 'none' })])
     expect(screen.queryByRole('img', { name: 'Not reached' })).toBeNull()

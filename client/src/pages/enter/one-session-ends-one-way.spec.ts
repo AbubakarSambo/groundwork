@@ -64,9 +64,9 @@ describe('there is exactly one copy of the rule', () => {
     expect(CODE).not.toMatch(/const isNaturalClose =/)
   })
 
-  it('both flows call the shared one', () => {
-    /** Two call sites plus the definition. Fewer means a flow stopped closing at all. */
-    expect((CODE.match(/sessionHasClosed\(/g) ?? []).length).toBeGreaterThanOrEqual(3)
+  /* UPDATED (Hafsah, 28 December 2026: the setup ends at its save): the report correction on the setup card was the second flow, and it is gone with the card's report. */
+  it('the conversation calls the shared one', () => {
+    expect((CODE.match(/sessionHasClosed\(/g) ?? []).length).toBeGreaterThanOrEqual(2)
   })
 
   it('the patterns list is still consulted, not quietly dropped', () => {

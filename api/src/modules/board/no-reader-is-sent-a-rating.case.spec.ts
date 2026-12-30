@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { GroundScenario } from '@prisma/client';
 import { ReportsService } from '../reports/reports.service';
 import { boardAs, answered, AMINA, RUKIA, BARAKA, JUMA, SETUP_ADMIN } from './the-switchboards-sections-harness';
@@ -146,7 +147,7 @@ function sessionReportAs(userId: string, role: 'ADMIN' | 'MEMBER', scenario = 'O
   ];
   const prisma: any = new Proxy({
     ground: { findUnique: jest.fn(async () => structuredClone(ground)) },
-    user: { findUnique: jest.fn(async ({ select }: any) => (select && 'awaitingOrgApproval' in select ? { awaitingOrgApproval: false } : { role, organizationId: 'org-1' })) },
+    ...usersWhoBelongAtHome({ findUnique: jest.fn(async ({ select }: any) => ({ role, organizationId: 'org-1' })) }),
     recordEntry: { findMany: jest.fn(async () => structuredClone(entries)), count: jest.fn(async () => entries.length) },
     checkIn: {
       findMany: jest.fn(async () => checkIns.map((c) => ({ ...c, specificityLevel: c.participantId === 'p-rukia' ? 'specific' : 'vague' }))),

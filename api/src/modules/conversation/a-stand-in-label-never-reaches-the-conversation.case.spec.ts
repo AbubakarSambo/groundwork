@@ -52,7 +52,9 @@ function aLeadsCheckIn(engineSays: (system: string) => string) {
       count: jest.fn(async () => 1),
       create: jest.fn(async (args: any) => ({ id: 't1', content: args.data.content })),
       findMany: jest.fn(async () => [{ id: 't0', role: 'PERSON', content: 'Samuel is settling in.', createdAt: new Date() }]),
-      delete: jest.fn(async () => ({})), update: jest.fn(async () => ({})),
+      /* Changed in the Halden round 3, group 12 review: update hands back the row as written, as Prisma does. A turn that asks nothing is now
+         asked for again and closes, and the close is saved with update; the old stand-in returned an empty row, so the reply read as nothing. */
+      delete: jest.fn(async () => ({})), update: jest.fn(async (a: any) => ({ id: a.where.id, content: a.data?.content })),
     },
   };
   const nothingBack = (method: string) => async () => (String(method).endsWith('Many') || String(method) === 'groupBy' ? [] : null);

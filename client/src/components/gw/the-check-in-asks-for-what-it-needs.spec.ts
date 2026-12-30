@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
 import { fileURLToPath } from 'url'
 import path from 'path'
+import { theClosingAsOneSentence } from '@/lib/the-closing-after-your-first-check-in'
 
 /**
  * "IT DIDN'T POINT ME TO THE SETUP. IT ALSO DIDN'T TELL ME HOW I SHOULD SET MY SESSIONS CADENCE."
@@ -31,7 +32,9 @@ const read = (...p: string[]) => strip(readFileSync(path.join(__dirname, ...p), 
 const BLOCK = read('WhatThisCheckInStillNeeds.tsx')
 const END = read('TheReportYouSawAtTheEnd.tsx')
 const ENTRY = read('../../pages/enter/EntryChatPage.tsx')
-const SESSION = read('../../pages/report/SessionReportPage.tsx')
+/* SessionReportPage.tsx, which showed this block on a check-in that already exists, went with the Batch S screens (20 November
+   2026), and nothing mounts WhatThisCheckInStillNeeds since. The lead's own check-in page is where it would be asked now. */
+const SESSION = read('../../pages/grounds/GroundAdminPage.tsx')
 const SERVICE = read('../../../../api/src/modules/grounds/grounds.service.ts')
 
 describe('what the check-in still needs', () => {
@@ -53,15 +56,15 @@ describe('what the check-in still needs', () => {
     expect(BLOCK).toContain('When does this start?')
     expect(BLOCK).toContain('How long does it run?')
     /* Both send you to the one control that already exists rather than growing a second one here. */
-    expect(BLOCK).toContain('Set a start date on People and setup')
+    expect(BLOCK).toContain('Set a start date on People &rarr;')
   })
 
   it('says the rhythm is a default rather than a decision', () => {
     expect(BLOCK).toContain('Nobody has set this, so it is every two weeks by default')
   })
 
-  it('and gets the name of the People and setup tab onto a screen that never said it', () => {
-    expect(BLOCK).toContain('Set it on People and setup')
+  it('and gets the name of the People tab onto a screen that never said it', () => {
+    expect(BLOCK).toContain('Set it on People →')
   })
 
   it('and is a slot on the end screen, not markup inside it', () => {
@@ -78,7 +81,7 @@ describe('and the flag it runs on', () => {
   })
 
   /* U.6 review: on the entry path the unchosen rhythm is now said once, in the setup (TheSetup's
-     "Not set yet. This will run every 2 weeks unless you pick one."), rather than again in this
+     "We’ll use every 2 weeks unless you pick another."), rather than again in this
      block on the report. Same flag, one place. */
   it('is used on the entry path, where the page already tracked it and acted on nothing', () => {
     expect(ENTRY).toContain('cadenceChosen={cadenceChosen}')
@@ -86,14 +89,27 @@ describe('and the flag it runs on', () => {
     expect(SETUP).toContain('{!p.cadenceChosen && ')
   })
 
+  /*
+   * CHANGED 2 DECEMBER 2026 (round 3 whole suite). These two read the block on SessionReportPage.tsx, gated on
+   * `(ground as any).cadenceChosen === false` and `amTheInitiator`. That page went with the Batch S screens (ef9a3d9de), and on a check-in
+   * that already exists the end of the lead's first check-in is now decision 133's one closing, on her own Check-in tab
+   * (lib/the-closing-after-your-first-check-in.ts): it says how often the team checks in, read off the check-in, and "Change how often"
+   * opens People and setup, where the rhythm is changed. The server serves `cadence: null` while nobody has chosen one, so the closing
+   * names no rhythm it would have to invent, and still offers the change. These check that screen, and the words the lead reads.
+   */
   it('and on a check-in that already exists', () => {
-    expect(SESSION).toContain("(ground as any).cadenceChosen === false")
+    expect(SESSION).toMatch(/const firstClosing = isInitiator && theFirstClosing/)
+    expect(SESSION).toContain("onClick={() => goTab('settings')}>{c.link}</button>")
+    expect(theClosingAsOneSentence({ cadence: 'WEEKLY', cadenceAnchorDay: 1 }, new Date(2026, 11, 2)))
+      .toBe("That's your first one done. Your team will check in every Monday. Change how often")
+    /* Nobody chose a rhythm, so the server sends none, and the lead is not told a default as if somebody had chosen it. */
+    expect(theClosingAsOneSentence({ cadence: null }, new Date(2026, 11, 2))).toBe("That's your first one done. Change how often")
   })
 
   it('offered only to whoever runs the check-in', () => {
     /* A party can change neither. Naming a setting somebody has no access to is worse than
-       silence. */
-    expect(SESSION).toContain('amTheInitiator')
-    expect(SESSION).toMatch(/partyType === 'INITIATOR'/)
+       silence. The closing is the lead's alone, and a team member's own Check-in tab is told it cannot change the rhythm. */
+    expect(SESSION).toMatch(/const firstClosing = isInitiator && theFirstClosing/)
+    expect(SESSION).toMatch(/<BetweenCheckIns[\s\S]{0,200}canChangeTheRhythm=\{false\}/)
   })
 })

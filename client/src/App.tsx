@@ -7,7 +7,7 @@ import { ScenarioBoards } from '@/pages/preview/ScenarioBoards'
 import PartsSamplePage from '@/pages/dev/PartsSamplePage'
 import ConversationPreviewPage from '@/pages/dev/ConversationPreviewPage'
 import DesignSystemPage from '@/pages/dev/DesignSystemPage'
-import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation, Link } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation, useNavigationType, Link } from 'react-router-dom'
 import { QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { queryClient } from '@/lib/queryClient'
 import { Toaster } from 'sonner'
@@ -18,7 +18,7 @@ import { readTheSwitchFromTheAddress, applyTheDesignPass } from '@/lib/the-desig
 import { useWhoTheServerSaysYouAre } from '@/lib/who-the-server-says-you-are'
 import { AuthPage } from '@/pages/auth/AuthPage'
 import { SignOutPage } from '@/pages/auth/SignOutPage'
-import { MagicVerifyPage } from '@/pages/auth/MagicVerifyPage'
+import { TheLinkFromAnEmail } from '@/pages/auth/AnEmailButtonPage'
 import { GoogleCallbackPage } from '@/pages/auth/GoogleCallbackPage'
 import { ChoosePasswordPage } from '@/pages/auth/ChoosePasswordPage'
 import { GoogleFailedPage } from '@/pages/auth/GoogleFailedPage'
@@ -76,6 +76,7 @@ import { FinancePage } from '@/pages/suites/FinancePage'
 import { TodosPage } from '@/pages/suites/TodosPage'
 import { CustomersPage } from '@/pages/suites/CustomersPage'
 import { EquipmentPage } from '@/pages/suites/EquipmentPage'
+import { StockPage } from '@/pages/suites/StockPage'
 import { DirectionPage } from '@/pages/direction/DirectionPage'
 import { PolicyBoardPage } from '@/pages/policy/PolicyBoardPage'
 import { SetUpFromYourDocumentsPage } from '@/pages/policy/SetUpFromYourDocumentsPage'
@@ -86,6 +87,7 @@ import { GroundPage } from '@/pages/grounds/GroundPage'
 import { ReportPage } from '@/pages/report/ReportPage'
 import WeeklyReportPage from '@/pages/report/WeeklyReportPage'
 import { ThePersonPage } from '@/pages/board/ThePersonPage'
+import { StillHerePage } from '@/pages/grounds/StillHerePage'
 import { WhereTheBlockerStarted } from '@/pages/board/WhereTheBlockerStarted'
 import { BoardPage } from '@/pages/board/BoardPage'
 import EndingPage from '@/pages/grounds/EndingPage'
@@ -211,7 +213,7 @@ function RequirePlatformAdmin({ children }: { children: JSX.Element }) {
     return (
       <div style={{ minHeight: '100vh', background: 'var(--gw-paper-2)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
         <div style={{ textAlign: 'center', maxWidth: 380 }}>
-          <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 8, letterSpacing: '-.01em', color: 'var(--gw-text)' }}>
+          <div style={{ fontSize: 18, fontWeight: 600, marginBottom: 8, letterSpacing: '-.01em', color: 'var(--gw-text)' }}>
             This part is for Groundwork staff
           </div>
           <div style={{ fontSize: 13, color: 'var(--gw-sub)', lineHeight: '21px', marginBottom: 18 }}>
@@ -338,10 +340,10 @@ function AFrontDoorOfItsOwn() {
   return (
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
       <div style={{ maxWidth: 420 }}>
-        <div style={{ fontSize: 13, fontWeight: 700, letterSpacing: 1.4, color: 'var(--gw-navy)', marginBottom: 12 }}>
+        <div style={{ fontSize: 13, fontWeight: 600, letterSpacing: 1.4, color: 'var(--gw-navy)', marginBottom: 12 }}>
           GROUNDWORK
         </div>
-        <h1 style={{ fontSize: 22, fontWeight: 700, color: 'var(--gw-text)', margin: '0 0 8px', letterSpacing: '-.02em' }}>
+        <h1 style={{ fontSize: 22, fontWeight: 600, color: 'var(--gw-text)', margin: '0 0 8px', letterSpacing: '-.02em' }}>
           This is not the live site.
         </h1>
         <p style={{ fontSize: 14, color: 'var(--gw-sub)', lineHeight: '24px', margin: '0 0 18px' }}>
@@ -414,7 +416,7 @@ function RootRoute() {
     return (
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
         <div style={{ maxWidth: 380, textAlign: 'left' }}>
-          <div style={{ fontSize: 13, fontWeight: 700, letterSpacing: 1.4, color: 'var(--gw-navy)', marginBottom: 10 }}>
+          <div style={{ fontSize: 13, fontWeight: 600, letterSpacing: 1.4, color: 'var(--gw-navy)', marginBottom: 10 }}>
             GROUNDWORK
           </div>
           <p style={{ fontSize: 14, color: 'var(--gw-sub)', lineHeight: '24px', margin: '0 0 12px' }}>
@@ -454,7 +456,10 @@ function RootRoute() {
 export function HomeOrChooseAnOrganisation({ home = 'list' }: { home?: 'today' | 'list' }) {
   const { search } = useLocation()
   const { myOrgs, loaded } = useYourOrganisations()
-  const [justIn] = useState(() => stillToChoose())
+  /* A press on a link (the Check-ins tab) is never the first stop after signing in, even when the sign-in went straight to another page and
+     left the question unasked (20-day run, retest 16, D-12-R16-07: Grace's first press on Check-ins went back to Today). */
+  const pressed = useNavigationType() === 'PUSH'
+  const [justIn] = useState(() => !pressed && stillToChoose())
   const offers = useQuery({ queryKey: ['where-can-i-join'], queryFn: authApi.whereCanIJoin, enabled: justIn, retry: false })
   const [go, setGo] = useState<'welcome' | 'orgs' | 'stay' | null>(null)
   useEffect(() => {
@@ -536,7 +541,7 @@ export default function App() {
             <Route path="/auth/sent" element={<AuthPage />} />
             {/* An address that means "end my session", so a plain link can offer it. W15-2. */}
             <Route path="/signout" element={<SignOutPage />} />
-            <Route path="/verify-email" element={<MagicVerifyPage />} />
+            <Route path="/verify-email" element={<TheLinkFromAnEmail />} />
             {/* Where the server's Google OAuth redirect lands. Inert until
                 GOOGLE_CLIENT_ID/SECRET are set - the button that starts the flow
                 only renders when /auth/methods says google is available. */}
@@ -629,6 +634,7 @@ export default function App() {
             <Route path="/suite/todos" element={<RequireOrgSetup><TodosPage /></RequireOrgSetup>} />
             <Route path="/suite/customers" element={<RequireOrgSetup><CustomersPage /></RequireOrgSetup>} />
             <Route path="/suite/equipment" element={<RequireOrgSetup><EquipmentPage /></RequireOrgSetup>} />
+            <Route path="/suite/stock" element={<RequireOrgSetup><StockPage /></RequireOrgSetup>} />
             {/* Ask Groundwork as its own page (D1, #/chat), which is how a phone opens it. */}
             <Route path="/chat" element={<RequireOrgSetup><AskPage /></RequireOrgSetup>} />
             {/*
@@ -693,6 +699,8 @@ export default function App() {
             <Route path="/grounds/:id/board" element={<RequireOrgSetup><BoardPage /></RequireOrgSetup>} />
             {/* One person in a check-in, for whoever runs it (person-page.jpg), opened from "The team today". */}
             <Route path="/grounds/:id/person/:participantId" element={<RequireOrgSetup><ThePersonPage /></RequireOrgSetup>} />
+            {/* "Should I keep asking them?", opened from an email to whoever runs the check-in. Asks once more before anything changes. */}
+            <Route path="/grounds/:id/still-here/:participantId" element={<RequireOrgSetup><StillHerePage /></RequireOrgSetup>} />
             {/* Where a blocker started, step by step (where-a-blocker-started.jpg), from "See where it started". */}
             <Route path="/grounds/:id/trace" element={<RequireOrgSetup><WhereTheBlockerStarted /></RequireOrgSetup>} />
             {/* U.11: "How does this end?", where the lead decides, with a reason. */}

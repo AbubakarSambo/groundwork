@@ -26,7 +26,7 @@ export const OTHER_LOSES =
 export const WHAT_STILL_ARRIVES =
   'Emails you ask for will still reach you, such as sign-in links, invitations, reports from check-ins you took part in, anything you asked the assistant to send you, approvals waiting for you, and notices about billing.';
 export const THE_TEAM_CONSEQUENCE =
-  'Groundwork can still use the information available inside the product, but you may miss timely insights or follow-ups that would normally reach you by email.';
+  'You can still read everything here, but you may miss a reminder or a follow-up that would have reached you by email.';
 
 export const THE_SETTINGS_LABEL = {
   title: 'Emails Groundwork decides to send',
@@ -38,6 +38,30 @@ export const THE_SETTINGS_LABEL = {
 
 export const NOT_A_LINK_WE_KNOW_TITLE = 'That link is not one I recognise';
 export const NOT_A_LINK_WE_KNOW_SAYS = 'Nothing has been changed. If emails you do not want are still arriving, reply to one and I will stop them by hand.';
+
+/* What somebody reads when they asked in words, on email, WhatsApp or Ask (stopFor, turnBackOnFor). Short, because they asked in a sentence
+   (channels month, run 6, R6-16: Grace read eight kinds of email that still reach her, in one long sentence). The link's page keeps the full
+   list (WHAT_STILL_ARRIVES), where somebody is deciding. */
+/* Said by the assistant, so it never names Groundwork as somebody else who sends them (the 21 December demo run, F5.D5, round 6 group C item 2). */
+export const STOPPED_BY_ASKING = 'I have stopped the reminders and summaries sent to you by email.';
+export const ALREADY_STOPPED = 'The reminders and summaries sent to you by email were already stopped.';
+export const WHAT_YOU_STILL_GET = 'You will still get anything you ask for.';
+export const HOW_TO_GET_THEM_BACK = 'If you want them back, ask me to turn them back on.';
+export const BACK_ON_BY_ASKING = 'I have turned the reminders, summaries and insights sent to you by email back on, so they will reach you again.';
+/* Plain, as a person says it (recording 21, F1.8: "were not stopped, so they will keep reaching you. Nothing has changed." read like a notice). */
+export const WERE_NOT_STOPPED = 'You will still get your reminders, summaries and insights by email.';
+/*
+ * AND WHERE THE REPORTS GO, FROM THE REAL SETTING (the 21 December demo run, F1.8). Hajiya Fatima asked "Please send me the reports by email as
+ * well." Since 11 December everyone gets both email and WhatsApp, and a report from a check-in somebody takes part in is mail they asked for
+ * (whetherToSend), which no switch stops. So she is told the true thing, with the address it goes to: they already come by email.
+ */
+export const theReportsComeTo = (address: string): string => `Your reports already come to you by email, at ${address}.`;
+export const NO_ADDRESS_TO_STOP = 'I cannot find an email address for you here, so there are no emails for me to stop.';
+/* Asked together with leaving, the question whether they are sure follows it as its own answer (AssistantService, eachAskAnswered). */
+export const whatTheySeeWhenTheyAskToStop = (alreadyStopped: boolean): string =>
+  [alreadyStopped ? ALREADY_STOPPED : STOPPED_BY_ASKING, WHAT_YOU_STILL_GET, HOW_TO_GET_THEM_BACK].join(' ');
+export const whatTheySeeWhenTheyAskForThemBack = (wereStopped: boolean, address: string): string =>
+  [theReportsComeTo(address), wereStopped ? BACK_ON_BY_ASKING : WERE_NOT_STOPPED].join(' ');
 
 export type TheirRole = 'lead' | 'participant' | 'other';
 
@@ -125,9 +149,27 @@ export class TheWaysToStopMail {
     return { ok: true, stopped: false, says: 'These emails are back on.' };
   }
 
-  /** Settings: the signed-in person turns them back on, whichever row was stopped. */
-  async turnBackOnFor(email: string) {
-    await this.setStopped(email.trim().toLowerCase(), '', null);
+  /**
+   * ASKED FOR IN WORDS (chat is king, channels month run 3): a reply to one of our emails, a WhatsApp message or Ask saying "stop the emails".
+   * The same stop as the link, for the address they wrote from. Says whether it was already stopped, so the reply can say so.
+   */
+  async stopFor(email: string): Promise<{ alreadyStopped: boolean }> {
+    const address = email.trim().toLowerCase();
+    const alreadyStopped = await theyHaveStoppedTheseEmails(this.prisma, address);
+    if (!alreadyStopped) await this.setStopped(address, '', new Date());
+    return { alreadyStopped };
+  }
+
+  /**
+   * Settings, or asking in words: they are turned back on, whichever way they were stopped, the link's rows and the Settings switch
+   * alike, so one ask is enough.
+   */
+  async turnBackOnFor(email: string): Promise<{ wereStopped: boolean }> {
+    const address = email.trim().toLowerCase();
+    const wereStopped = await theyHaveStoppedTheseEmails(this.prisma, address);
+    await this.setStopped(address, '', null);
+    await this.prisma.user.updateMany({ where: { email: address, emailNotifications: false }, data: { emailNotifications: true } });
+    return { wereStopped };
   }
 
   async stoppedFromAMail(email: string): Promise<boolean> {

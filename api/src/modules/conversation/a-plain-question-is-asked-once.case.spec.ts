@@ -1,12 +1,16 @@
 import { withoutAThingTheLeadListedAsTheirs, WHAT_IS_ASKED_INSTEAD } from './a-thing-the-lead-listed-is-not-theirs';
+/* Changed in Halden round 3, group 12 (second change): no fixed closer is added any more; where nothing asks, the model's own words stand. */
 import { withoutARecordClaimNobodyHolds, WHAT_IS_ASKED_WHEN_NOTHING_IS_LEFT } from './a-record-claim-nobody-holds';
-import { withAQuestion, WHAT_ELSE, aQuestionNotYetAsked, PLAIN_QUESTIONS } from './nobody-is-left-looking-at-a-paragraph';
+import { withAQuestion, aQuestionNotYetAsked, PLAIN_QUESTIONS } from './nobody-is-left-looking-at-a-paragraph';
 import { insteadOfAFiller } from './the-same-sentence-five-times';
 
 /**
  * A PLAIN QUESTION IS ASKED ONCE IN A CHECK-IN. Hauwa (re-d, loans, 1 October 2026) read "What has
  * happened for you since this began?" as her opener and twice more; Amina (re-c, seniorhire, session 3)
  * read "What else should I know?" twice. Each came from a fallback that put its one sentence on any turn.
+ *
+ * Halden round 3, group 12: "What else should I know?" is gone as a fixed closer. These checks now read the plain question that asks about what
+ * they said, and the same rule: never the same plain question twice.
  */
 
 const BRIEF =
@@ -39,14 +43,17 @@ describe('the fallback after a listed thing is cut is never a question this chec
   it('before: Hauwa was asked the opener again; now she is asked a plain question she has not been asked', () => {
     const r = withoutAThingTheLeadListedAsTheirs(NAMES_ANOTHER_ASSET, BRIEF, HAUWA_SAID, HAUWA_AI_SO_FAR);
     expect(r.cut).toEqual(['When did your grinding machine start working?']);
-    expect(r.text).toBe('Understood. What else should I know?');
+    /* Changed in Halden round 3, group 12: the fixed closer "What else should I know?" went; the plain question first used asks about what they said. */
+    expect(r.text).toBe('Understood. What would you like to add about that?');
     expect(r.text).not.toContain(WHAT_IS_ASKED_INSTEAD);
+    expect(r.text).not.toContain('What else should I know?');
   });
 
   it('the next time it is cut in the same check-in, the question moves on again', () => {
-    const later = [...HAUWA_AI_SO_FAR, 'Understood. What else should I know?', 'What did you understand your loan repayment schedule to be?'];
+    const later = [...HAUWA_AI_SO_FAR, 'Understood. What would you like to add about that?', 'What did you understand your loan repayment schedule to be?'];
     const r = withoutAThingTheLeadListedAsTheirs(NAMES_ANOTHER_ASSET, BRIEF, HAUWA_SAID, later);
-    expect(r.text).toBe('Understood. What would you like to add about that?');
+    /* Her opener "What has happened for you since this began?" was asked already, so the next plain question not yet asked. */
+    expect(r.text).toBe('Understood. What matters most to you about this right now?');
   });
 
   it('in a check-in that has not asked it, the open question is still the one used', () => {
@@ -70,20 +77,22 @@ describe('the record-claim fallback and the dead-end question are never repeated
   it('a reply that was only a record claim asks a question not yet asked', () => {
     const claim = 'The record from our side shows that weekly repayments have not been made.';
     expect(withoutARecordClaimNobodyHolds(claim, []).text).toBe(WHAT_IS_ASKED_WHEN_NOTHING_IS_LEFT);
-    expect(withoutARecordClaimNobodyHolds(claim, ['What would you like to add about that?']).text).toBe(WHAT_ELSE);
+    expect(withoutARecordClaimNobodyHolds(claim, ['What would you like to add about that?']).text).toBe('What has happened for you since this began?');
   });
 
-  it('Amina, re-c: "What else should I know?" once, then a different plain question', () => {
-    const earlier = ['Understood.\n\nWhat else should I know?'];
-    expect(withAQuestion('Understood.', { asked: [] })).toBe(`Understood.\n\n${WHAT_ELSE}`);
-    expect(withAQuestion('Understood.', { asked: earlier })).toBe('Understood.\n\nWhat would you like to add about that?');
+  it('Amina, re-c: the plain question once, then a different plain question, and never "What else should I know?"', () => {
+    const earlier = ['Understood.\n\nWhat would you like to add about that?'];
+    /* Halden round 3, group 12, second change: no fixed closer is added at all now; the model's words stand. */
+    expect(withAQuestion('Understood.', { asked: [] })).toBe('Understood.');
+    expect(withAQuestion('Understood.', { asked: earlier })).toBe('Understood.');
+    expect(PLAIN_QUESTIONS).not.toContain('What else should I know?');
   });
 
   it('a cut reply that leaves nothing reads a plain acknowledgement and a question not yet asked', () => {
-    expect(insteadOfAFiller(3, ['Noted. What else should I know?'])).toBe('Understood. What would you like to add about that?');
+    expect(insteadOfAFiller(3, ['Noted. What would you like to add about that?'])).toBe('Understood.');
   });
 
   it('the same question in other letter case or punctuation counts as asked', () => {
-    expect(aQuestionNotYetAsked(WHAT_ELSE, ['what else should I know'])).toBe('What would you like to add about that?');
+    expect(aQuestionNotYetAsked('What would you like to add about that?', ['what would you like to add about that'])).toBe('What has happened for you since this began?');
   });
 });

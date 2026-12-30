@@ -25,10 +25,10 @@ export const COLLECT_WHATS_OWED_CARD: ScenarioCard = {
   cardKey: 'COLLECTIONS',
   scenario: 'COLLECTIONS',
   label: COLLECT_WHATS_OWED,
-  desc: 'Agree which bills each person follows up, and what counts as paid. Each check-in asks about every open bill by name: what makes it due, what has been paid with proof, and what is in the way.',
+  desc: 'Agree which bills each person follows up, and what counts as paid. Each check-in asks about every open bill by name. It asks what makes the bill due, what has been paid with proof, and what is in the way.',
   moment: COLLECT_WHATS_OWED_ONE_LINE,
   agreed: 'Agree which bills each person follows up, and what counts as paid.',
-  tests: 'Each check-in asks about every open bill by name: what makes it due, what has been paid with proof, and what is in the way.',
+  tests: 'Each check-in asks about every open bill by name. It asks what makes the bill due, what has been paid with proof, and what is in the way.',
   examples: [
     'Fee notes go out late, and nobody knows which clients have paid.',
     'Borrowers repay each week, and you only hear about the ones who stop.',
@@ -61,7 +61,8 @@ export const COLLECT_WHATS_OWED_FACTS = { cadence: 'Weekly', timelineDays: 90 } 
  */
 export type ACollectionsGroup = 'paid' | 'on-track' | 'behind-in-touch' | 'blocked' | 'not-heard' | 'on-event' | 'not-raised'
 export interface TheCollectionsBoard {
-  type: 'invoices or fee notes' | 'loans'
+  /** "office items": an office's open items, drawn in this shape in the words of an item (api/src/modules/board/an-offices-open-items.ts). */
+  type: 'invoices or fee notes' | 'loans' | 'office items'
   billWord: string
   question: string
   answer: string
@@ -81,9 +82,11 @@ export interface TheCollectionsBoard {
       id: string; group: ACollectionsGroup; who: string; matter: string | null; number: string | null; amount: string | null; followsUp: string | null
       fallsDue: string; payment: { says: string; mark: 'proven' | 'said' | 'none' }; repayment?: { says: string; tone: 'proven' | 'attention' | 'concern' }
       business?: string; sales?: string; inTheWay: string; next: string; proof: string[]
+      /** An office's open items only: who sent or asked for it, who raised it, and its other details as said. */
+      from?: string; raisedBy?: string; details?: { label: string; value: string }[]
     }[]
   }
-  patterns: { heading: string; note: string; rows: { title: string; says: string; tag: string }[]; empty: string | null; foot: string }
+  patterns: { heading: string; note: string; rows: { title: string; says: string; tag: string }[]; empty: string | null; foot: string | null }
   /** The lead's two sections: not served to a borrower (21 October), so not drawn for one. */
   followUp: { heading: string; rows: { what: string; howMany: string; whatFollowed: string }[]; empty: string | null } | null
   systems: { heading: string; says: string } | null

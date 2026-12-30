@@ -4,7 +4,7 @@ import { AuthService } from '../auth/auth.service';
 import { REMOVED_FROM_THE_CHECK_IN, REMOVED_FROM_THE_CHECK_IN_AT_SIGN_IN } from './held-for-a-seat';
 import { theNewestRecordOfEachPerson } from '../patterns/what-the-record-shows-the-lead';
 
-/** Run 5 (19 November): Mary was removed, and the sign-in page still said "I sent a sign-in link to mary@...", WhatsApp said her number was not connected yet, and the board still read "Mary has said 5 pieces of work were done without showing the proof". */
+/** Run 5 (19 November): Mary was removed, and the sign-in page still said "I sent a sign-in link to mary@...", WhatsApp said her number was not connected yet, and the board still read "Mary has said five pieces of work were done without showing the proof". */
 describe('somebody who was removed', () => {
   it('is told on the sign-in page that no link was sent, in the server\'s words, and is sent nothing', async () => {
     const prisma: any = {
@@ -26,9 +26,9 @@ describe('somebody who was removed', () => {
   it('is told on WhatsApp that she was removed, not that her number waits to be linked', () => {
     const src = readFileSync(join(__dirname, '..', 'public-api', 'whatsapp-for-an-organisation.service.ts'), 'utf8');
     const removed = src.indexOf('await say(REMOVED_FROM_THE_CHECK_IN)');
-    const waiting = src.indexOf('is not connected to a Groundwork sign-in yet');
+    /* A roster number with no sign-in is no longer refused at all (channels week 1, run 3); somebody removed is still told so. */
     expect(removed).toBeGreaterThan(0);
-    expect(removed).toBeLessThan(waiting);
+    expect(src).not.toContain('is not connected to a Groundwork sign-in yet');
     expect(REMOVED_FROM_THE_CHECK_IN).toBe('You were removed from this check-in, so you can no longer open it. If that is a mistake, ask the person who runs it.');
   });
 

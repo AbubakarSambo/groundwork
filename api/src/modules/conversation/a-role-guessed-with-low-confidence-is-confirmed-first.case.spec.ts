@@ -4,16 +4,14 @@ import { ConversationService } from './conversation.service';
  * A ROLE GUESSED WITH LOW CONFIDENCE IS CONFIRMED BEFORE IT IS USED (decision 57, item 5).
  *
  * `roleConfirmationBlockFor` is the piece that reaches the model's own prompt: below the
- * confirmation threshold (the same MIN_COACHING_CONFIDENCE already used to withhold a role-tuned
- * probe) and not yet confirmed, it tells the model to ask the plain-words question once, this turn -
- * unless it was already asked recently and got no clear answer (the cooldown, tightened 30 September
- * 2026 so it is not asked again in every remaining check-in).
+ * not yet confirmed, it tells the model to ask the plain-words question once in this check-in, behind anything they just said -
+ * unless it was already asked, in any check-in of theirs (once, ever: Msingi R5-12, 6 December 2026).
  */
-const svc = (over: { confirmedAt?: Date | null; recentlyAskedAtSession?: number | null } = {}) => {
+const svc = (over: { confirmedAt?: Date | null; recentlyAskedAtSession?: number | null; kindOfWork?: string | null } = {}) => {
   const s = Object.create(ConversationService.prototype) as any;
   s.prisma = {
     groundParticipant: {
-      findUnique: async () => ({ detectedFunctionConfirmedAt: over.confirmedAt ?? null }),
+      findUnique: async () => ({ detectedFunctionConfirmedAt: over.confirmedAt ?? null, ground: { kindOfWork: over.kindOfWork ?? null } }),
     },
     conversationTurn: {
       findFirst: async () =>
@@ -27,7 +25,7 @@ describe('roleConfirmationBlockFor', () => {
   it('asks, in decision 57\'s own plain words, when the read is below the threshold and unconfirmed', async () => {
     const s = svc();
     const block = await (s as any).roleConfirmationBlockFor('p1', 'SALES', 0.4, 3);
-    expect(block).toContain('It sounds like most of your work is sales. Is that right, or would you describe it differently?');
+    expect(block).toContain('From what you have told me, most of your work is selling. Is that right? If not, tell me in your own words what you do.');
   });
 
   it('adds nothing when there is no guessed function at all', async () => {
@@ -40,20 +38,35 @@ describe('roleConfirmationBlockFor', () => {
     expect(await (s as any).roleConfirmationBlockFor('p1', 'SALES', 0.4, 3)).toBe('');
   });
 
-  it('adds nothing when the read already clears the coaching threshold', async () => {
+  /* Round 3, group 13 (R100): the 0.5 threshold is gone. Any read nobody has confirmed is asked about once, however sure the read is;
+     only a read the check-in's own kind of work agrees with counts as confirmed (Hafsah, 16 October 2026). */
+  it('asks about a confident read nobody has confirmed too, since the threshold is gone', async () => {
     const s = svc();
+    expect(await (s as any).roleConfirmationBlockFor('p1', 'SALES', 0.6, 3)).toContain('From what you have told me, most of your work is selling.');
+  });
+
+  it('adds nothing when the check-in\'s kind of work already agrees with the read', async () => {
+    const s = svc({ kindOfWork: 'sales team' });
     expect(await (s as any).roleConfirmationBlockFor('p1', 'SALES', 0.6, 3)).toBe('');
   });
 
-  it('asked once, not every check-in: says nothing again within the cooldown after an unclear answer', async () => {
+  it('asked once, not every check-in: says nothing again after an unclear answer', async () => {
     const s = svc({ recentlyAskedAtSession: 2 });
-    // Session 3, cooldown is 2 periods, so session 3 (one period after session 2) is still cooling down.
     expect(await (s as any).roleConfirmationBlockFor('p1', 'SALES', 0.4, 3)).toBe('');
   });
 
-  it('asks again once the cooldown has passed', async () => {
+  /* Was "asks again once the cooldown has passed". The cooldown is gone (Msingi R5-12: Lerato was asked about her role four times):
+     once asked, the question is never put to the same person again, however many check-ins later. */
+  it('never asks again, however many check-ins later', async () => {
     const s = svc({ recentlyAskedAtSession: 1 });
-    const block = await (s as any).roleConfirmationBlockFor('p1', 'SALES', 0.4, 3);
-    expect(block).toContain('Is that right, or would you describe it differently?');
+    expect(await (s as any).roleConfirmationBlockFor('p1', 'SALES', 0.4, 9)).toBe('');
+  });
+
+  it('is not asked of somebody already asked about their job in an earlier check-in', async () => {
+    const s = svc() as any;
+    /* Round 8: the job question is looked for in their first check-in only, one check-in's turns, like every turn this service loads. */
+    s.prisma.checkIn = { ...(s.prisma.checkIn ?? {}), findFirst: async () => ({ id: 'c-first' }) };
+    s.prisma.conversationTurn.findMany = async (q: any) => (q?.where?.checkInId === 'c-first' ? [{ content: 'What is your job day to day, and what are you responsible for?' }] : []);
+    expect(await s.roleConfirmationBlockFor('p1', 'SALES', 0.4, 2)).toBe('');
   });
 });

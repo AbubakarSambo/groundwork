@@ -92,7 +92,8 @@ function makeConversationPrisma(patternRows: { code: string }[]) {
 async function captureLivePrompt(patternRows: { code: string }[]): Promise<string> {
   const prisma: any = makeConversationPrisma(patternRows);
   const captured: string[] = [];
-  const anthropic: any = { respond: jest.fn(async (sys: string) => { captured.push(sys); return 'ok'; }) };
+  /* Changed in the Halden round 3, group 12 review: the stand-in reply asks something. One that asks nothing is no longer sent as it is (the model is asked again, and then the check-in closes), which this spec, about the prompt, is not about. */
+  const anthropic: any = { respond: jest.fn(async (sys: string) => { captured.push(sys); return 'What happened next?'; }) };
   const context = new ConversationContextService(prisma);
   const prompts: any = { getActiveContent: jest.fn(async (k: string) => (k === 'system' ? 'SYS' : Promise.reject())) };
   const service = new ConversationService(prisma, prompts, anthropic, context, { get: () => undefined } as any, { get: () => undefined } as any, { get: () => undefined } as any, { get: () => undefined } as any, { get: () => undefined } as any, { get: () => undefined } as any);

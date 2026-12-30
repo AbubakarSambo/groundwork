@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { ReportsService } from './reports.service';
 import { GroundMode, GroundScenario, PartyType } from '@prisma/client';
 import { BAD_FAITH_CODES, CARRYING_CODES, POSITIVE_CODES } from '../patterns/pattern-library';
@@ -61,7 +62,7 @@ function prismaFor(role: string) {
       if (g.report) for (const k of ['releasedAt', 'createdAt', 'updatedAt']) if (g.report[k]) g.report[k] = new Date(g.report[k]);
       return g;
     }) }),
-    user: model({ findUnique: jest.fn(async () => ({ role, organizationId: 'org-1', awaitingOrgApproval: false })), findFirst: jest.fn(async () => ({ id: 'u-grace' })) }),
+    ...usersWhoBelongAtHome(model({ findUnique: jest.fn(async () => ({ role, organizationId: 'org-1' })), findFirst: jest.fn(async () => ({ id: 'u-grace' })) })),
     checkIn: model({ findMany: jest.fn(async () => copy(CHECK_INS)) }),
     patternDetection: model({ findMany: jest.fn(async () => copy(PATTERN_ROWS)) }),
     recordEntry: model({ findMany: jest.fn(async () => []) }),

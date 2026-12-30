@@ -1,6 +1,8 @@
-import { letThemIn, theWeekSays } from './a-guest-is-a-guest-from-the-moment-they-are-added';
+import { theirPlaceHereOnceAdded, letThemIn, theWeekSays } from './a-guest-is-a-guest-from-the-moment-they-are-added';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { theRoleTheLinkGives } from '../users/the-role-an-invitation-gives';
+import { waitingForAnAdminsYesIn } from './held-for-a-seat';
+import { theAdminAskedAt } from './the-admin-asked';
 import { MembershipRequestStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
@@ -42,18 +44,22 @@ export class WhoIsWaitingAtTheDoorService {
    * the one who holds the organisation (its owner) when they are an active admin, otherwise the
    * admin who has been one longest. "Remind" reaches that same person.
    */
-  async myOwnRequest(userId: string) {
-    /* Only a request that keeps them out: an account still waiting at the door, or a join by the organisation's link. Somebody a lead
-       added checks in during the admin's week, so their request is the admin's to answer and never a wall in front of them (26 November 2026). */
-    const request = await this.prisma.membershipRequest.findFirst({
-      where: { userId, status: MembershipRequestStatus.PENDING, OR: [{ groundId: null }, { user: { awaitingOrgApproval: true } }] },
+  async myOwnRequest(userId: string, organizationId?: string | null) {
+    /* Only a request that keeps them out: a join by the organisation's own link or domain, which has no check-in to do meanwhile.
+       Somebody on a check-in does it during the admin's week, so their request is the admin's to answer and never a wall in front of them
+       (26 November 2026). And only while they are still waiting there, by the one reader of waiting (third review, item 6). */
+    const found = await this.prisma.membershipRequest.findFirst({
+      /* Only the organisation they are in now (D-19-04, 20-day run): Zuri, an admin of her own firm with a request waiting at
+         another, was sent to "Almost in" on every page of her own. A request elsewhere waits there, never in front of this one. */
+      where: { userId, status: MembershipRequestStatus.PENDING, groundId: null, ...(organizationId ? { organizationId } : {}) },
       orderBy: { createdAt: 'desc' },
       select: {
         id: true, email: true, createdAt: true, lastRemindedAt: true, viaInvitation: true, organizationId: true, requestedByUserId: true,
         organization: { select: { name: true, email: true, joinDomain: true } },
       },
     });
-    if (!request) return { waiting: false as const };
+    const request = found && (await waitingForAnAdminsYesIn(this.prisma, found.organizationId, userId)) ? found : null;
+    if (!request) return { waiting: false as const, ...(await this.whyTheirCheckInsAreNotListed(userId, organizationId)) };
     const admin = request.viaInvitation ? await this.theAdminAsked(request.organizationId) : null;
     const inviter = request.requestedByUserId
       ? await this.prisma.user.findUnique({ where: { id: request.requestedByUserId }, select: { firstName: true } })
@@ -97,6 +103,19 @@ export class WhoIsWaitingAtTheDoorService {
     };
   }
 
+  /**
+   * WHY THEIR CHECK-INS ARE NOT LISTED YET (20-day run, retest 16, D-12-R16-07). Grace was added to a check-in, answered it by email, and
+   * her Check-ins tab showed nothing and said nothing: the lists hold back every check-in of an organisation she waits to be let into
+   * (theCheckInsHeldForASeat, by waitingForAnAdminsYesIn, privacy row 5), and nothing told her so. The same reader says why, in one sentence,
+   * for the page that holds them back. A request from a check-in is no wall (above), so this is never "Almost in".
+   */
+  private async whyTheirCheckInsAreNotListed(userId: string, organizationId?: string | null): Promise<{ listedOnceLetIn?: string }> {
+    if (!organizationId || !(await waitingForAnAdminsYesIn(this.prisma, organizationId, userId))) return {};
+    const org = await Promise.resolve().then(() => this.prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true } })).catch(() => null);
+    const name = org?.name ?? 'the organisation';
+    return { listedOnceLetIn: `Your check-ins show here once an admin at ${name} lets you in. Until then, you answer each one from the email or WhatsApp message it comes in.` };
+  }
+
   /** "Remind": once a day, counted from the ask or the last reminder, and only to the admin named. */
   async remind(userId: string, now: Date = new Date()) {
     const request = await this.prisma.membershipRequest.findFirst({
@@ -122,7 +141,7 @@ export class WhoIsWaitingAtTheDoorService {
     const name = person ? [person.firstName, person.lastName].filter(Boolean).join(' ').trim() : '';
     const addedBy = inviter ? (fullNameToCall({ user: inviter })) : 'somebody on your team';
     await this.email
-      .sendSomebodyIsWaiting(admin.email, admin.firstName ?? 'there', request.email, addedBy, ground?.label ?? null, { name, organisationName: org?.name ?? null })
+      .sendSomebodyIsWaiting(admin.email, admin.firstName ?? 'there', request.email, addedBy, ground?.label ?? null, { name, organisationName: org?.name ?? null, organizationId: request.organizationId })
       .catch((err: any) => this.logger.warn(`Reminder to ${admin.email} failed: ${err?.message}`));
     return { reminded: true, canRemindFrom: this.nextRemindAt({ createdAt: request.createdAt, lastRemindedAt: now }).toISOString() };
   }
@@ -132,15 +151,8 @@ export class WhoIsWaitingAtTheDoorService {
     return new Date(last.getTime() + 24 * 60 * 60 * 1000);
   }
 
-  /** The owner when they are an active admin; otherwise the admin who has been one longest. */
-  private async theAdminAsked(organizationId: string) {
-    const org = await this.prisma.organization.findUnique({ where: { id: organizationId }, select: { ownerUserId: true } });
-    const admins = await this.prisma.user.findMany({
-      where: { organizationId, role: 'ADMIN', isActive: true, deletedAt: null },
-      orderBy: { createdAt: 'asc' },
-      select: { id: true, email: true, firstName: true, lastName: true },
-    });
-    return admins.find((a) => a.id === org?.ownerUserId) ?? admins[0] ?? null;
+  private theAdminAsked(organizationId: string) {
+    return theAdminAskedAt(this.prisma, organizationId);
   }
 
   /** Everybody waiting on this organisation, oldest first - a queue is answered in order. */
@@ -237,47 +249,34 @@ export class WhoIsWaitingAtTheDoorService {
   }
 
   /**
-   * Let them in. Clears the flag the seat count and the check-in gate both read, so this one write
-   * is what makes them a person on the account and a person who can answer.
+   * Let them in: their place here stops being held, so this one write is what makes them a person on
+   * the plan and a person who reads the board and the reports.
    *
-   * TWO SHAPES OF REQUEST WAIT AT THIS ONE QUEUE (item 11). A check-in invitation always carries a
-   * `groundId` (participants.service.ts, entry.service.ts): the account IS this organisation's, so
-   * approving clears `awaitingOrgApproval` on it. The organisation's own invite link
-   * (the-organisation-invite-link.service.ts) has no ground - it is a person with an account
-   * elsewhere asking to join a SECOND organisation, whose domain did not match - so approving here
-   * makes them a member of it instead, the same seat-checked write `join()` would have made on the
-   * spot had the domain matched.
+   * TWO SHAPES OF REQUEST WAIT AT THIS ONE QUEUE (item 11). A check-in invitation carries a `groundId`.
+   * The organisation's own invite link or domain has none, and gives the role the link gives.
    */
   async approve(organizationId: string, requestId: string, adminUserId: string) {
     const request = await this.mine(organizationId, requestId);
     const isASecondOrganisationRequest = request.groundId === null;
 
-    /* Letting somebody in gives them a seat (Hafsah, 26 November 2026), so it is asked for every request, not only the invite link's. */
-    const room = await this.billing.canInviteMember(organizationId);
-    if (!room.allowed) {
-      throw new BadRequestException(`${request.organization.name} has no room for another person on its plan right now. Make room, then let them in.`);
-    }
-
+    /*
+     * LET IN BY THE ONE OWNER OF A PERSON'S PLACE (third review, item 3), as every other way in is: their seat, their request answered and
+     * any paused check-in started again, counted under the organisation's lock. With no seat for them nothing is written, and the admin is
+     * told to make room first. Somebody who asked by the organisation's own link is let in as the role it gives (Hafsah, 21 November 2026).
+     */
     const linkGives = isASecondOrganisationRequest
       ? theRoleTheLinkGives(await Promise.resolve((this.prisma as any).organization?.findUnique?.({ where: { id: organizationId }, select: { guestsMayJoin: true, inviteLinkRole: true } })).catch(() => null))
-      : 'MEMBER';
+      : undefined;
+    const seatsIncluded = await this.billing.theSeatsThePlanIncludes(organizationId);
+    const noRoom = `${request.organization.name} has no room for another person on its plan right now. Make room, then let them in.`;
     await this.prisma.$transaction(async (tx) => {
-      await tx.membershipRequest.update({
-        where: { id: request.id },
-        data: { status: MembershipRequestStatus.APPROVED, decidedByUserId: adminUserId, decidedAt: new Date() },
+      const placed = await theirPlaceHereOnceAdded(tx as any, organizationId, request.email, {
+        byAnAdmin: true, addedBy: adminUserId, groundId: request.groundId ?? null, seatsIncluded,
+        ...(linkGives ? { role: linkGives as string, joinedHow: 'link' } : {}),
       });
-      if (isASecondOrganisationRequest) {
-        await tx.organizationMembership.upsert({
-          where: { userId_organizationId: { userId: request.userId, organizationId } },
-          /* Somebody who came by the invite link is let in as the role it gives (Hafsah, 21 November 2026). */
-          create: { userId: request.userId, organizationId, role: linkGives as any, joinedHow: 'link' },
-          update: {},
-        });
-      } else {
-        await tx.user.update({ where: { id: request.userId }, data: { awaitingOrgApproval: false } });
-        /* Their seat, and any check-in the week paused started again: the one write of an admin's yes. */
-        await letThemIn(tx, organizationId, request.userId, adminUserId);
-      }
+      if (placed === 'held for a seat') throw new BadRequestException(noRoom);
+      /* In already (an older request whose place was never held): the request is answered all the same. */
+      if (placed === 'already here') await letThemIn(tx, organizationId, request.userId, adminUserId);
     });
     this.billing.seatsMayHaveChanged?.(organizationId);
 
@@ -289,6 +288,7 @@ export class WhoIsWaitingAtTheDoorService {
     ]);
     this.email
       .sendYouAreInNow(request.email, request.organization.name, {
+        organizationId,
         firstName: (them as any)?.firstName ?? null,
         checkInLabel: (theCheckIn as any)?.label ?? null,
         letInBy: [(admin as any)?.firstName, (admin as any)?.lastName].filter(Boolean).join(' ').trim() || null,
@@ -305,7 +305,7 @@ export class WhoIsWaitingAtTheDoorService {
       const who = fullNameToCall({ user: person });
       if (asker?.email) {
         this.email
-          .sendTheyAreInNow(asker.email, asker.firstName ?? 'there', who, ground?.label ?? null, request.email)
+          .sendTheyAreInNow(asker.email, asker.firstName ?? 'there', who, ground?.label ?? null, request.email, organizationId)
           .catch((err: any) => this.logger.warn(`Could not tell ${asker.email} that ${request.email} was let in: ${err.message}`));
       }
     }
@@ -349,7 +349,7 @@ export class WhoIsWaitingAtTheDoorService {
       if (asker?.email) {
         /* Their name, never the address in its place (Hafsah, 6 October); the address goes in a sentence of its own. */
         this.email
-          .sendTheyWereNotLetIn(asker.email, asker.firstName ?? 'there', fullNameToCall({ user: person }), reason?.trim() || null, request.email)
+          .sendTheyWereNotLetIn(asker.email, asker.firstName ?? 'there', fullNameToCall({ user: person }), reason?.trim() || null, request.email, { id: organizationId, name: request.organization?.name ?? null })
           .catch((err: any) => this.logger.warn(`Could not tell ${asker.email} about the decline: ${err.message}`));
       }
     }

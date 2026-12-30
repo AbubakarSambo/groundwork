@@ -1,5 +1,4 @@
 import { isWhatSomebodyDoesNotAnAim } from './what-somebody-does-is-not-an-aim';
-import { whatTheyAskedFor } from '../entry/what-they-asked-for-in-so-many-words';
 import { theContextWeHave } from '../documents/what-a-document-holds';
 import { forEveryoneSentence, forOnePersonSentence } from '../documents/a-document-read-item-by-item';
 import { whenItWasFor } from '../grounds/a-day-said-is-read-on-the-day-it-was-said';
@@ -27,16 +26,8 @@ describe('what somebody is doing is not kept as an aim', () => {
   });
 });
 
-describe('a name said with "Call it" never swallows the schedule', () => {
-  it.each([
-    ['Call it Litigation daily, start now, every day, no end.', 'Litigation daily'],
-    ['Call it Sales team, Q4', 'Sales team, Q4'],
-    ['Call it New starter onboarding and start it now', 'New starter onboarding'],
-    ['Call it Field visits - every Monday until December', 'Field visits'],
-  ])('"%s" is named "%s"', (said, name) => {
-    expect(whatTheyAskedFor([said]).name).toBe(name);
-  });
-});
+/* Changed 27 November 2026 (Halden quarter test, R68): the "Call it" pattern this tested is gone. The setup reading takes the name and is
+   told to leave the schedule said after it out (the-name-she-said-reaches-the-card.spec.ts). */
 
 describe('a target whose name says "target" is said once, with its unit', () => {
   const held: any = {

@@ -1,8 +1,7 @@
 import { intoSentences } from './nothing-invented-reaches-them';
-import { aQuestionNotYetAsked, WHAT_ELSE } from './nobody-is-left-looking-at-a-paragraph';
 import { aClaimIn, aSentenceNames } from '../board/the-persons-record';
 import type { ThePersonsRecord, ACoaching } from '../board/the-persons-record';
-import { readThePersonsRecord } from '../board/the-persons-record-store';
+import { readThePersonsRecord, themInTheirOwnCheckIn } from '../board/the-persons-record-store';
 
 /**
  * INSIDE THE CHECK-IN, GROUNDWORK MANAGES (Groundwork does the managing, part 1; Hafsah, 21 October 2026). Behind the direct morning
@@ -61,7 +60,7 @@ export function whatGroundworkManagesHere(
     'GROUNDWORK MANAGES THIS PERSON\'S WORK HERE. These are facts from their own record, kept from what they said and what is on file. Use one where it fits what they are telling you. Never read them out as a list, never more than one in a turn, and never as an accusation. Their own words may be quoted to them.',
     ...parts,
     'WHEN THEY SAY IN THIS CHECK-IN that something was sold, paid or signed, and nothing they sent or typed shows it, ask once, plainly, what would show it. An M-Pesa code they type counts as proof of payment: never question it. WHEN THEY CORRECT A NUMBER THEY GAVE EARLIER ("it was 23, not 24"), the new number is what they say from now on: say it back in a few words, never ask what would show the number they replaced, and ask once for what would show the new one if it is a sale, payment or signing.',
-    ...(open ? [`ONE LINE OF COACHING, from their own pattern. Say it at most once in this check-in, in one short sentence, only after they say something it fits, and never as a lecture. The line is ${quote(open.said)}${open.outcome ? ` It was first given after their check-in on ${open.givenOn}, and since then it has ${open.outcome === 'better' ? 'got better' : open.outcome === 'worse' ? 'got worse' : 'stayed the same'}.` : ''}`] : []),
+    ...(open ? [`ONE LINE OF COACHING, from their own pattern. Say it at most once in this check-in, in one short sentence, after they say something it fits, or, where nothing fitted, in your closing message as the check-in ends, never as a lecture, and never as what anybody else thinks of them. The line is ${quote(open.worded?.forThem ?? open.said)}${open.outcome ? ` It was first given after their check-in on ${open.givenOn}, and since then it has ${open.outcome === 'better' ? 'got better' : open.outcome === 'worse' ? 'got worse' : 'stayed the same'}.` : ''}`] : []),
   ].join('\n\n');
 }
 
@@ -118,8 +117,7 @@ export function withProofAskedOnce(
   });
   if (!cut.length) return { text: reply, cut };
   let text = kept.join('').replace(/[ \t]{2,}/g, ' ').trim();
-  if (cut.some((c) => /\?\s*$/.test(c)) && !/\?/.test(text)) text = `${text ? `${text} ` : ''}${aQuestionNotYetAsked(WHAT_ELSE, alreadyAsked) ?? WHAT_ELSE}`;
-  return { text: text || (aQuestionNotYetAsked(WHAT_ELSE, alreadyAsked) ?? WHAT_ELSE), cut };
+  return { text, cut };
 }
 
 /* Never a label on a person in what is sent: "you are at risk", "a poor performer", a performance improvement plan. */
@@ -136,8 +134,7 @@ export function withNoLabelOnThem(reply: string, alreadyAsked: string[] = []): {
   });
   if (!cut.length) return { text: reply, cut };
   let text = kept.join('').replace(/[ \t]{2,}/g, ' ').trim();
-  if (cut.some((c) => /\?\s*$/.test(c)) && !/\?/.test(text)) text = `${text ? `${text} ` : ''}${aQuestionNotYetAsked(WHAT_ELSE, alreadyAsked) ?? WHAT_ELSE}`;
-  return { text: text || (aQuestionNotYetAsked(WHAT_ELSE, alreadyAsked) ?? WHAT_ELSE), cut };
+  return { text, cut };
 }
 
 /**
@@ -146,7 +143,7 @@ export function withNoLabelOnThem(reply: string, alreadyAsked: string[] = []): {
  * Off, nothing: the prompt is byte for byte what it was.
  */
 export async function theManagingBlockFor(prisma: any, checkIn: { groundId: string; participantId: string }, coach: boolean): Promise<string> {
-  const stored = await readThePersonsRecord(prisma, checkIn.participantId).catch(() => null);
+  const stored = await readThePersonsRecord(prisma, checkIn.participantId, await themInTheirOwnCheckIn(prisma, checkIn.participantId)).catch(() => null);
   return whatGroundworkManagesHere(stored?.record ?? null, stored?.coaching ?? [], { coach });
 }
 
@@ -158,7 +155,7 @@ export async function theTurnManaged(prisma: any, checkIn: { id?: string; ground
   if (!raw || !checkIn?.participantId || !checkIn?.groundId) return { text: raw, cut: [] };
   const cut: string[] = [];
   let text = raw;
-  const stored = await readThePersonsRecord(prisma, checkIn.participantId).catch(() => null);
+  const stored = await readThePersonsRecord(prisma, checkIn.participantId, await themInTheirOwnCheckIn(prisma, checkIn.participantId)).catch(() => null);
   const seen = new Set<string>();
   const names = (stored?.record?.claims ?? []).filter((c) => !!c.about && !seen.has(c.about) && !!seen.add(c.about)).map((c) => [c.about as string, ...(c.aboutAlso ?? [])]);
   if (names.length && ASKS.test(text) && ASKS_FOR_PROOF.test(text)) {

@@ -18,7 +18,7 @@ import { itIsDueTomorrow, theCheckInIsOpen } from './what-goes-to-a-phone';
  */
 const DAYS_AGO = (n: number) => new Date(Date.now() - n * 86_400_000);
 
-function aSender(o: { approved?: string[]; lastWrote?: Date | null; saidNotNow?: boolean; openingEmailed?: boolean } = {}) {
+function aSender(o: { approved?: string[]; lastWrote?: Date | null; saidNotNow?: boolean; openingEmailed?: boolean; theEmailDoor?: 'sent' | 'held' | 'suppressed'; nobodyOnTheRoster?: boolean } = {}) {
   const told = new Map<string, any>();
   const rows: any[] = [];
   const prisma: any = {
@@ -30,7 +30,7 @@ function aSender(o: { approved?: string[]; lastWrote?: Date | null; saidNotNow?:
     whatsAppConnection: { findUnique: jest.fn(async () => null) },
     organization: { findUnique: jest.fn(async () => ({ name: 'Muchemi & Co (test)', whatsappAddOnOn: true })), findMany: jest.fn(async () => []) },
     person: {
-      findFirst: jest.fn(async () => ({ whatsappStoppedAt: null, whatsappLastInboundAt: o.lastWrote === undefined ? DAYS_AGO(3) : o.lastWrote, email: 'brian@muchemi.test' })),
+      findFirst: jest.fn(async (q: any) => (o.nobodyOnTheRoster && q?.where?.active ? null : { whatsappStoppedAt: null, whatsappLastInboundAt: o.lastWrote === undefined ? DAYS_AGO(3) : o.lastWrote, email: 'brian@muchemi.test' })),
       findMany: jest.fn(async () => []),
     },
     user: { findMany: jest.fn(async () => []) },
@@ -49,7 +49,7 @@ function aSender(o: { approved?: string[]; lastWrote?: Date | null; saidNotNow?:
   const approved = o.approved ?? THE_NAMES_TO_SUBMIT;
   const config: any = { get: (k: string) => ({ 'whatsapp.enabled': true, 'whatsapp.accessToken': 'test-token', 'whatsapp.phoneNumberId': '111111', 'whatsapp.approvedTemplates': approved, 'resend.frontendUrl': 'https://myground.work' } as any)[k] };
   const mails: { to: string; subject: string; text: string; sender: string; link: any }[] = [];
-  const as = (sender: string) => jest.fn(async (to: string, subject: string, text: string, label: string | null, url: string | null) => { mails.push({ to, subject, text, sender, link: url ? { label, url } : null }); return 'sent'; });
+  const as = (sender: string) => jest.fn(async (to: string, subject: string, text: string, label: string | null, url: string | null) => { if (o.theEmailDoor && o.theEmailDoor !== 'sent') return o.theEmailDoor; mails.push({ to, subject, text, sender, link: url ? { label, url } : null }); return 'sent'; });
   const email: any = { sendTheRoutineMessageByEmail: as('sendTheRoutineMessageByEmail'), sendTheMessageByEmail: as('sendTheMessageByEmail'), sendTheAnswerByEmail: as('sendTheAnswerByEmail') };
   return { wa: new WhatsAppService(config, prisma, undefined, email), rows, mails };
 }
@@ -75,6 +75,13 @@ describe('a message WhatsApp cannot take goes by email instead (point 2)', () =>
     }]);
   });
 
+  it('a message that opens with a greeting goes by email under the subject its writer gave it, never "Hi Fatima" (the 21 December demo run, F1.5)', async () => {
+    const { wa, mails } = aSender({ approved: [] });
+    const line = 'Hi Fatima. Patience changed when "Federal requests" asks. It will now ask at 10am instead of 8am, from its next check-in.';
+    await wa.sendFor('org-muchemi', '+254700400002', line, { kind: 'carried', subject: '"Federal requests" now asks at another time', oneMessageKey: 'move-1' });
+    expect(mails.map((m) => [m.subject, m.text])).toEqual([['"Federal requests" now asks at another time', line]]);
+  });
+
   it('one email for one message: the report and its retry are one, and the thank-you is said once', async () => {
     const { wa, mails } = aSender({ approved: [] });
     await wa.sendFor('org-muchemi', '+254700400002', 'Your report for Fee notes is ready. Two things are agreed. Open Groundwork to read it.', { checkInId: 'ci-brian', kind: 'report' });
@@ -89,7 +96,7 @@ describe('a message WhatsApp cannot take goes by email instead (point 2)', () =>
     const said = itIsDueTomorrow({ firstName: 'Amos', label: 'Sales team, Q4' }, new Date('2026-10-13T09:00:00Z'));
     await wa.sendFor('org-drop', '+254700300007', said.text, { checkInId: 'ci-amos', kind: said.kind, params: said.params });
     expect(mails[0].text).toBe('Hi Amos, your check-in for Sales team, Q4 is due tomorrow, Tuesday 13 October. You can answer it in Groundwork whenever suits you before then.');
-    expect(mails[0].link).toEqual({ label: 'Open your check-in', url: 'https://myground.work/checkin/ci-amos' });
+    expect(mails[0].link).toEqual({ label: 'Check in', url: 'https://myground.work/checkin/ci-amos' });
     expect(mails[0].sender).toBe(BY_EMAIL_ROUTINE);
     expect(ROUTINE_EMAILS.has(BY_EMAIL_ROUTINE)).toBe(true);
   });
@@ -151,6 +158,21 @@ describe('the four templates of 19 October, each only once it is listed (point 1
     await after.wa.sendFor('org-drop', '+254700300003', said.text, { checkInId: 'ci-mercy', kind: said.kind, params: said.params });
     expect(sent().template.name).toBe('groundwork_checkin_open_v2');
     expect(read(sent(), THE_FOUR_OF_19_OCTOBER.checkInOpen)).toBe('Hi Mercy, your check-in for Sales team, Q4 is open. It takes about ten minutes, and you can answer right here. Reply START to begin.');
+  });
+
+  /* The 19 December demo run, F2.1 and F2.5: the officer whose reply was due read "Reply START to begin" instead of the question. */
+  it('an opening that carries its own first question asks it outside the 24 hours too, in the approved first contact, never "Reply START"', async () => {
+    const said = theCheckInIsOpen({ firstName: 'Mercy', label: 'Sales team, Q4' });
+    const question = 'Mercy, the reply on the quote for Tuskys Westgate was due today. Is there any news?';
+    const { wa } = aSender({ approved: THE_NAMES_TO_SUBMIT });
+    await wa.sendFor('org-drop', '+254700300003', question, { checkInId: 'ci-mercy', kind: said.kind, params: said.params, paramsFor: { groundwork_first_contact: [question] } });
+    expect(sent().template.name).toBe('groundwork_first_contact');
+    expect(read(sent(), TEMPLATES['first-contact'])).toMatch(/^This is Ask .+\. Mercy, the reply on the quote for Tuskys Westgate was due today\. Is there any news\? Not you\? Reply STOP\.$/);
+    expect(read(sent(), TEMPLATES['first-contact'])).not.toMatch(/START/);
+    /* Where the first contact is not approved, the opening goes as checkin_open, as before. */
+    expect(theTemplateToUse('checkin-open', ['checkin_open'], { params: said.params, paramsFor: { groundwork_first_contact: [question] }, organisation: 'Drop Access' })?.template.name).toBe('checkin_open');
+    /* And with no question of its own, it is checkin_open. */
+    expect(theTemplateToUse('checkin-open', THE_NAMES_TO_SUBMIT, { params: said.params, organisation: 'Drop Access' })?.template.name).toBe('checkin_open');
   });
 
   it("Brian's thank-you goes as groundwork_checkin_thanks once it is listed, and then nothing goes by email", async () => {
@@ -220,7 +242,7 @@ describe('the closing reminder of 21 October, only once it is listed', () => {
     const { wa } = aSender({ approved: [...THE_NAMES_TO_SUBMIT, 'groundwork_checkin_closes_soon_v2'], lastWrote: new Date(Date.now() - 60 * 60 * 1000) });
     await wa.sendFor('org-drop', '+254700300003', text, { checkInId: 'ci-mercy', kind: 'closes-soon', params });
     expect(sent().type).toBe('text');
-    expect(sent().text.body).toBe('Hi Mercy, your check-in for Sales team, Q4 closes in an hour, at 6pm. About ten minutes now means your view is part of this round.');
+    expect(sent().text.body).toBe('Hi Mercy, your check-in for Sales team, Q4 closes in an hour, at 6pm. About ten minutes now means your view is part of this check-in.');
   });
 
   it('it is never sent with a blank missing, and it counts towards the messages Groundwork writes first that day', () => {
@@ -280,5 +302,35 @@ describe('the chase of 4 November, only once it is listed', () => {
     await wa.sendFor('org-drop', '+254700300003', text, { checkInId: 'ci-mercy', kind: 'your-view-matters', params });
     expect(sent().type).toBe('text');
     expect(sent().text.body).toBe(text);
+  });
+});
+
+/*
+ * WHAT THE SENDER IS TOLD IS WHAT THE EMAIL DID (Halden round 3, group 12 review). The same-day sender said "by email" whenever WhatsApp could not take
+ * a message, and Musa read "I have sent Ebele your message by email" while nothing went: nobody on the roster had the number, a second carry the
+ * same day found the day's once-key used, or the email door held it back. The door now returns what it did, and a carry's once-key is its own.
+ */
+describe('a message WhatsApp cannot take says what its email did', () => {
+  const MUSAS_WORDS = 'Ebele, Musa asked me to pass this to you today, as Musa wrote it. “The Kribi Star is coming 5th Dec.”';
+  const ZAINABS_WORDS = 'Ebele, Zainab asked me to pass this to you today, as Zainab wrote it. “Can you call Tunde today?”';
+
+  it('a second carry to the same person on the same day is its own message, and both go by email', async () => {
+    const { wa, mails } = aSender({ approved: [] });
+    const first = await wa.sendFor('org-halden', '+2348030000001', MUSAS_WORDS, { kind: 'carried', oneMessageKey: 'carry:musa' });
+    const second = await wa.sendFor('org-halden', '+2348030000001', ZAINABS_WORDS, { kind: 'carried', oneMessageKey: 'carry:zainab' });
+    expect([first.sent, first.byEmail, second.sent, second.byEmail]).toEqual([false, 'sent', false, 'sent']);
+    expect(mails.map((m) => m.text)).toEqual([MUSAS_WORDS, ZAINABS_WORDS]);
+    /* And the same carry is still one message. */
+    const again = await wa.sendFor('org-halden', '+2348030000001', MUSAS_WORDS, { kind: 'carried', oneMessageKey: 'carry:musa' });
+    expect(again.byEmail).toBe('not sent');
+    expect(mails).toHaveLength(2);
+  });
+
+  it('held by the email door, held back by it, or for a number nobody on the roster has: it says so, and never "sent"', async () => {
+    expect((await aSender({ approved: [], theEmailDoor: 'held' }).wa.sendFor('org-halden', '+2348030000001', MUSAS_WORDS, { kind: 'carried', oneMessageKey: 'carry:1' })).byEmail).toBe('held');
+    expect((await aSender({ approved: [], theEmailDoor: 'suppressed' }).wa.sendFor('org-halden', '+2348030000001', MUSAS_WORDS, { kind: 'carried', oneMessageKey: 'carry:2' })).byEmail).toBe('not sent');
+    const nobody = aSender({ approved: [], nobodyOnTheRoster: true });
+    expect((await nobody.wa.sendFor('org-halden', '+2348030000009', MUSAS_WORDS, { kind: 'carried', oneMessageKey: 'carry:3' })).byEmail).toBe('not sent');
+    expect(nobody.mails).toHaveLength(0);
   });
 });

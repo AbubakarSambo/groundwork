@@ -1,5 +1,6 @@
+import { theSentencesOf } from '../../common/sentences';
 import { aLineNamesTheCustomer } from '../board/one-deal-per-customer';
-import type { ADealOnRecord } from '../board/a-sales-aim-is-counted-from-the-deals';
+import { itsPaymentIsTheirsToShow, type ADealOnRecord } from '../board/a-sales-aim-is-counted-from-the-deals';
 
 /**
  * PROOF ON FILE IS NEVER ASKED FOR AGAIN, AND NEVER SAID TO BE MISSING (engine test, second run, Drop Access, Monday 12 October).
@@ -22,6 +23,7 @@ export interface ASaleAndItsProof {
   ownerParticipantId: string | null;
   paid: boolean;
   signed: boolean;
+  paidOnItsProject?: boolean;
   proven: boolean;
   /** Its only payment records are a deposit (final real-model check, item 10). */
   deposit?: { paid: number | null; of: number | null; currency: string } | null;
@@ -31,7 +33,7 @@ export interface ASaleAndItsProof {
 export function theSalesAndTheirProof(deals: readonly ADealOnRecord[], lastStage = 'Won'): ASaleAndItsProof[] {
   return deals
     .filter((d) => String(d.stage ?? '').trim().toLowerCase() === lastStage.trim().toLowerCase() && !d.dropped)
-    .map((d) => ({ name: d.name, ownerParticipantId: d.ownerParticipantId, paid: !!d.paid, signed: !!d.signed, proven: !!d.proven, ...(d.deposit ? { deposit: d.deposit } : {}) }));
+    .map((d) => ({ name: d.name, ownerParticipantId: d.ownerParticipantId, paid: !!d.paid, signed: !!d.signed, proven: !!d.proven, ...(d.paidOnItsProject ? { paidOnItsProject: true } : {}), ...(d.deposit ? { deposit: d.deposit } : {}) }));
 }
 
 /** The block the judgement reads: one plain sentence for each sale, naming whose it is. Empty where there is no sale. */
@@ -43,6 +45,7 @@ export function whatIsOnFileForEachSale(sales: readonly ASaleAndItsProof[], whoI
     const k = (n: number | null) => (n ? `${s.deposit?.currency ?? 'KES'} ${Math.round(n).toLocaleString('en-US')}` : null);
     if (s.paid && s.deposit) return `  ${whose}: a payment record for a deposit is on file${k(s.deposit.paid) ? `, ${k(s.deposit.paid)}${k(s.deposit.of) ? ` of ${k(s.deposit.of)}` : ''}` : ''}. It is sold on a deposit and not paid in full. Do not ask for proof of the deposit.`;
     if (s.paid) return `  ${whose}: a payment record for it is on file. Do not ask for its proof, and do not say its payment cannot be known.`;
+    if (!itsPaymentIsTheirsToShow(s)) return `  ${whose}: its signed contract is on file and is a project now, and finance follows its payments by its invoices. Do not ask for its proof or its payment.`;
     if (s.signed) return `  ${whose}: a signed order for it is on file, and no payment record yet.`;
     if (s.proven) return `  ${whose}: a document backs it, but it does not show a payment or a signed order.`;
     return `  ${whose}: nothing written is on file for it, only what was said.`;
@@ -63,7 +66,7 @@ function asksForProofOnFile(text: string, sales: readonly ASaleAndItsProof[]): b
   const named = theSalesNamedIn(text, sales);
   if (!named.length) return false;
   const payment = /\b(?:payment|paid|m-?pesa|receipt)\b/i.test(text);
-  return named.every((s) => s.paid || (s.signed && ONLY_A_SIGNED_ORDER.test(text) && !payment));
+  return named.every((s) => !itsPaymentIsTheirsToShow(s) || (s.signed && ONLY_A_SIGNED_ORDER.test(text) && !payment));
 }
 
 /*
@@ -130,7 +133,7 @@ export function withoutAsksForProofOnFile<J extends Record<string, any>>(judgeme
   }
   /* And the gap, sentence by sentence. */
   if (typeof out.theGap === 'string') {
-    const sentences = out.theGap.split(/(?<=[.!?])\s+/);
+    const sentences = theSentencesOf(out.theGap);
     const kept = sentences.filter((x: string) => !saysProofOnFileIsMissing(x, sales, whoIs));
     if (kept.length < sentences.length) { leftOut.push(...sentences.filter((x: string) => !kept.includes(x))); out.theGap = kept.join(' '); }
   }

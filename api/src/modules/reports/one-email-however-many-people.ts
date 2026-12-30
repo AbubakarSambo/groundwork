@@ -1,3 +1,4 @@
+import { button, headline, linked, list, rows, say, small, type AWrittenEmail } from '../email/the-email-parts';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
 /**
  * WHEN A REVIEW FALLS DUE, THE MANAGER GETS THE REPORT.
@@ -35,9 +36,7 @@ export interface AReadableReport {
   about: string[];
 }
 
-export interface TheEmail {
-  subject: string;
-  text: string;
+export interface TheEmail extends AWrittenEmail {
   /** The reviews this covers, so they can be marked told and never told twice. */
   covers: string[];
 }
@@ -71,45 +70,18 @@ export function theEmailForOneManager(input: {
      opening them, and then the one that matters is the one they skip. */
   if (withSomething.length === 0) return null;
 
-  const lines: string[] = [
-    `${input.managerName},`,
-    '',
-    input.due.length === 1
-      ? `A review is coming up for ${input.due[0].displayName} on ${asADate(input.due[0].dueOn)}.`
-      : `Reviews are coming up for ${saidAsAList(input.due.map((d) => d.displayName))}.`,
-    '',
-  ];
-
-  for (const person of withSomething) {
-    lines.push(`${person.displayName} - ${person.kind}, ${asADate(person.dueOn)}`);
-    for (const report of byPerson.get(person.displayName) ?? []) {
-      lines.push(`  ${report.label}: ${input.linkTo(report.groundId)}`);
-    }
-    lines.push('');
-  }
-
-  if (withNothing.length > 0) {
-    /* Named, because a manager who receives four of five and is told nothing
-       about the fifth assumes there was nothing to say about them. */
-    lines.push(
-      `Nothing has been released yet for ${saidAsAList(withNothing.map((d) => d.displayName))}.`,
-      '',
-    );
-  }
-
-  lines.push(
-    '---',
-    'These are the reports from their check-ins, unchanged. They are an account of how the work went, from everybody who was in it.',
-  );
-
+  const one = input.due.length === 1 ? input.due[0] : null;
+  const said = one ? `${one.displayName}’s review is on ${asADate(one.dueOn)}` : `${input.due.length} reviews are coming up`;
+  const reportsOn = (d: AReviewDue) => (byPerson.get(d.displayName) ?? []).map((r) => linked(input.linkTo(r.groundId), r.label));
   return {
-    subject:
-      input.due.length === 1
-        ? `Review coming up: ${input.due[0].displayName}`
-        : `Reviews coming up: ${input.due.length} people`,
-    text: lines.join('\n'),
-    /* Everybody the email mentions, including the ones with nothing to read —
-       they were told, and telling them again next week helps nobody. */
+    subject: said,
+    html: headline(said)
+      + say('Here are the reports from their check-ins, to read before you meet. They come from everybody who took part, and nothing in them has been changed.')
+      + (one ? list(reportsOn(one)) : withSomething.map((d) => rows([{ title: d.displayName, line: `${d.kind.charAt(0).toUpperCase()}${d.kind.slice(1)}, ${asADate(d.dueOn)}` }]) + list(reportsOn(d))).join(''))
+      /* Named, because a manager told about four of five and nothing of the fifth reads the silence as a mistake. */
+      + (withNothing.length ? say(`There is nothing to read yet for ${saidAsAList(withNothing.map((d) => d.displayName))}.`) : '')
+      + button(input.linkTo((byPerson.get(withSomething[0].displayName) ?? [])[0].groundId), 'Read the reports')
+      + small(`Nothing has been shared with ${one ? one.displayName : 'them'} yet.`),
     covers: input.due.map((d) => d.personExternalId),
   };
 }

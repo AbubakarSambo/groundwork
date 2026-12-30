@@ -42,13 +42,15 @@ function world(serve: (userId: string) => any) {
   const ground = {
     id: 'g1', label: 'Kenya launch', organizationId: 'org1', initiatorId: 'u-lead', scenario: 'ALIGNMENT', brief: '', simplerWords: false,
     participants: [
-      { id: 'p-lead', userId: 'u-lead', email: 'wairimu@x.test', inviteToken: null, wantsTheReport: null, user: { passwordHash: 'h' } },
-      { id: 'p-abi', userId: 'u-abi', email: 'abigail@x.test', inviteToken: null, wantsTheReport: null, user: { passwordHash: 'h' } },
-      { id: 'p-link', userId: null, email: 'omar@x.test', inviteToken: 'tok', wantsTheReport: null, user: null },
+      { id: 'p-lead', userId: 'u-lead', partyType: 'INITIATOR', email: 'wairimu@x.test', inviteToken: null, wantsTheReport: null, user: { passwordHash: 'h' } },
+      { id: 'p-abi', userId: 'u-abi', partyType: 'PARTICIPANT', email: 'abigail@x.test', inviteToken: null, wantsTheReport: null, user: { passwordHash: 'h' } },
+      { id: 'p-link', userId: null, partyType: 'PARTICIPANT', email: 'omar@x.test', inviteToken: 'tok', wantsTheReport: null, user: null },
     ],
   };
   const prisma: any = {
-    ground: { findUnique: jest.fn(async () => ground) },
+    /* With its check-ins where they are asked for, as the database gives them to the round's one count (theRoundOn): Abigail and Omar
+       have answered check-in 1. */
+    ground: { findUnique: jest.fn(async (a: any) => (a?.select?.checkIns ? { ...ground, checkIns: ['p-abi', 'p-link'].map((id) => ({ id: `${id}-1`, participantId: id, sessionNumber: 1, status: 'COMPLETED', turns: [{ id: `t-${id}` }] })) } : ground)) },
     reportNotice: { findMany: jest.fn(async () => []), create: jest.fn(async () => ({})), deleteMany: jest.fn(async () => ({})) },
     /* Added 16 November (fix plan, group 6): the report goes to people who have started a check-in, and the lead. Abigail and Omar have. */
     checkIn: { findMany: jest.fn(async ({ where }: any) => (where.status?.in ? [{ participantId: 'p-abi' }, { participantId: 'p-link' }] : [])) },
@@ -81,14 +83,16 @@ describe('the lead reads the finding, in the subject and in the body', () => {
     const w = world(() => SERVED());
     await w.service.tellThemTheReportIsReady('g1', 1);
     const lead = to(w.sent, 'wairimu@x.test');
-    expect(lead.subject).toBe('The people in "Kenya launch" differ on "Who owns the next step with the distributor"');
+    expect(lead.subject).toBe('Your report: People see “Who owns the next step with the distributor” differently');
     const read = text(lead.html);
-    expect(read).toContain('The people in "Kenya launch" differ on "Who owns the next step with the distributor".');
+    expect(read).toContain('People see “Who owns the next step with the distributor” differently. The main thing in Kenya launch');
     expect(read).not.toContain('settled');
     expect(read).toContain('Who is going to own the next step with the distributor, and by when?');
     expect(read).not.toContain('conversation worth having');
     expect(read).toContain('Here is what I would do first. Name one owner for the distributor by Friday.');
-    expect(read).not.toMatch(/Your report is ready|is ready\.$/);
+    /* The finding is read before the way to the report, never only that there is one. */
+    expect(read.indexOf('People see')).toBeLessThan(read.indexOf('Read the report'));
+    expect(read).not.toContain('has checked in, and the report is ready');
   });
 });
 
@@ -100,7 +104,7 @@ describe('a participant reads the same finding, with no "what I would do" and no
     expect(abi.subject).not.toContain('Who owns');
     expect(abi.subject).toContain('Kenya launch');
     const read = text(abi.html);
-    expect(read).toContain('The people in "Kenya launch" differ on "Who owns the next step with the distributor".');
+    expect(read).toContain('People see “Who owns the next step with the distributor” differently. The main thing in Kenya launch');
     expect(read).not.toContain('settled');
     expect(read).not.toContain('what I would do');
     expect(read).not.toContain('Name one owner for the distributor');
@@ -113,36 +117,44 @@ describe('nothing is claimed that the report does not hold', () => {
     await w.service.tellThemTheReportIsReady('g1', 1);
     const lead = to(w.sent, 'wairimu@x.test');
     expect(text(lead.html)).toContain('has checked in, and the report is ready.');
-    expect(text(lead.html)).not.toContain('differ on');
+    expect(text(lead.html)).not.toMatch(/differently|Who owns/);
+  });
+  /* The burden test, 27 December 2026: "one message a day at most, none when nothing needs them". */
+  it('a report with things settled and nothing open asks nothing of anybody, so it is not mailed to the people who can open it', async () => {
+    const w = world(() => SERVED({ stand: { stillOpen: 0, open: [], openWithReasons: [] }, top: { theConversationWorthHaving: null } }));
+    await w.service.tellThemTheReportIsReady('g1', 1);
+    expect(w.sent.map((m: any) => [m.to].flat()[0])).toEqual(['omar@x.test']);
   });
   it('a report that cannot be read for somebody sends them the notice it always did, and the others still read the finding', async () => {
     const w = world((userId) => { if (userId === 'u-abi') throw new Error('not yet let in'); return SERVED(); });
     await w.service.tellThemTheReportIsReady('g1', 1);
     expect(text(to(w.sent, 'abigail@x.test').html)).toContain('has checked in, and the report is ready.');
-    expect(text(to(w.sent, 'wairimu@x.test').html)).toContain('differ on');
+    expect(text(to(w.sent, 'wairimu@x.test').html)).toContain('differently');
   });
   it('a person with no account is not given a finding read for nobody', async () => {
     const w = world(() => SERVED());
     await w.service.tellThemTheReportIsReady('g1', 1);
-    expect(text(to(w.sent, 'omar@x.test').html)).not.toContain('differ on');
+    expect(text(to(w.sent, 'omar@x.test').html)).not.toMatch(/differently|Who owns/);
   });
   it('a participant who has not answered yet is told nothing of the finding', async () => {
     const w = world((userId) => (userId === 'u-abi' ? { sessionNumber: 1, withheldUntilYouAnswer: true, saying: 'forming' } : SERVED()));
     await w.service.tellThemTheReportIsReady('g1', 1);
-    expect(text(to(w.sent, 'abigail@x.test').html)).not.toContain('differ on');
+    expect(text(to(w.sent, 'abigail@x.test').html)).not.toMatch(/differently|Who owns/);
   });
 });
 
 describe('the words themselves', () => {
   it('say several differences without a list, and settled-with-none-open without a difference', () => {
     const many = theFirstInsight(SERVED({ stand: { open: ['Pricing.', 'Who signs off', 'The start date:'], agreed: 1, settled: ['x'], openWithReasons: [] } }), 'Q4', { isTheLead: true });
-    expect(many!.subjectForTheLead).toBe('The people in "Q4" differ on "Pricing", and two more differences are still open');
+    expect(many!.subjectForTheLead).toBe('Your report: People see “Pricing” differently');
+    expect(many!.lines[0]).toBe('People see “Pricing” differently.');
+    expect(many!.lines).toContain('2 more differences are still open.');
     expect(many!.lines.join(' ')).not.toContain('settled');
     expect(many!.lines.join(' ')).toContain('What I would do is bring the people involved together on that one question.');
     const none = theFirstInsight(SERVED({ stand: { open: [], stillOpen: 0, agreed: 3, settled: ['a', 'b', 'c'], openWithReasons: [] } }), 'Q4', { isTheLead: true });
     expect(none!.subjectForTheLead).toBeNull();
     /* Changed 22 November 2026 (release test, bug 20): "Nothing ... is still open" read as no waits open, under a subject counting four. */
-    expect(none!.lines[0]).toBe('The report for "Q4" found nothing that people see differently.');
+    expect(none!.lines[0]).toBe('The report found nothing that people see differently.');
   });
   it('says a difference the report wrote as a whole sentence as that sentence, and not after "differ on" (found on the test bed, journey 5)', () => {
     const real = SERVED({ stand: {
@@ -151,21 +163,22 @@ describe('the words themselves', () => {
       openWithReasons: [{ settledBy: 'Agree on a single owner for the distributor relationship and communicate this to the entire team.' }],
     } });
     const i = theFirstInsight(real, 'Q4 priorities', { isTheLead: true })!;
-    /* Changed 22 November 2026 (release test, bug 38): the sentence leads, as the report wrote it, and the check-in follows it. */
-    expect(i.subjectForTheLead).toBe('Who owns the next step with the distributor is not agreed upon by the team, in "Q4 priorities", and one more difference is still open');
-    expect(i.lines[0]).toBe('Who owns the next step with the distributor is not agreed upon by the team, and one more difference is still open.');
+    expect(i.subjectForTheLead).toBe('Your report: Who owns the next step with the distributor is not agreed upon by the team');
+    expect(i.lines[0]).toBe('Who owns the next step with the distributor is not agreed upon by the team.');
+    expect(i.lines).toContain('1 more difference is still open.');
     expect(i.lines.join(' ')).not.toContain('settled');
     expect(i.lines).toContain('Here is what I would do first. Agree on a single owner for the distributor relationship and communicate this to the entire team.');
     const them = theFirstInsight(real, 'Q4 priorities', { isTheLead: false })!;
     expect(them.subjectForTheLead).toBeNull();
     expect(them.lines.join(' ')).not.toContain('what I would do');
-    for (const l of [i.subjectForTheLead!, ...i.lines]) expect(l).not.toMatch(/differ on "Who|;|→/);
+    for (const l of [i.subjectForTheLead!, ...i.lines]) expect(l).not.toMatch(/differ on|differently|;|→/);
   });
   it('a long sentence is never cut in the middle and never makes a subject too long to read (found on the test bed)', () => {
     const long = 'The team\'s progress toward the 120,000,000 objective cannot be calculated because team members are measuring their contributions in different units.';
     const i = theFirstInsight(SERVED({ stand: { open: [long, 'Who signs off the discount is not agreed.'], agreed: 1, settled: ['x'], openWithReasons: [] } }), 'Q4 priorities', { isTheLead: true })!;
-    expect(i.subjectForTheLead).toBe('The report for "Q4 priorities" found two differences still open');
-    expect(i.lines[0]).toBe('The team\'s progress toward the 120,000,000 objective cannot be calculated because team members are measuring their contributions in different units, and one more difference is still open.');
+    expect(i.subjectForTheLead).toBeNull();
+    expect(i.lines[0]).toBe(long);
+    expect(i.lines).toContain('1 more difference is still open.');
     expect(i.lines.join(' ')).not.toContain('...');
   });
   it('never put a colon, an arrow or a dash between pieces', () => {
@@ -177,19 +190,20 @@ describe('the words themselves', () => {
 describe('"I can help you do that": the way into Ask about the finding (screens request 198)', () => {
   const links = (html: string) => [...html.matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => ({ href: m[1], says: m[2].trim() }));
 
-  it('the lead\'s main link is Ask about this check-in, and the report is still one plain link away', async () => {
+  /* Changed 30 December 2026 (every email looks right): the button is the report, and Ask about this check-in is the link beside it. */
+  it('the lead\'s main link is the report, and Ask about this check-in is one plain link away', async () => {
     const w = world(() => SERVED());
     await w.service.tellThemTheReportIsReady('g1', 1);
     const l = links(to(w.sent, 'wairimu@x.test').html);
-    expect(l[0]).toEqual({ href: 'https://app.test/chat?about=g1', says: 'I can help you do that' });
-    expect(l[1]).toEqual({ href: 'https://app.test/grounds/g1/session/1', says: 'Read the report' });
+    expect(l[0]).toEqual({ href: 'https://app.test/grounds/g1/session/1', says: 'Read the report' });
+    expect(l[1]).toEqual({ href: 'https://app.test/chat?about=g1', says: 'Ask me' });
   });
 
-  it('a participant is given it where the report served to them names a finding, in words that are theirs', async () => {
+  it('a participant is given it where the report served to them names a finding', async () => {
     const w = world(() => SERVED());
     await w.service.tellThemTheReportIsReady('g1', 1);
     const l = links(to(w.sent, 'abigail@x.test').html);
-    expect(l[0]).toEqual({ href: 'https://app.test/chat?about=g1', says: 'I can help you talk it through' });
+    expect(l[1]).toEqual({ href: 'https://app.test/chat?about=g1', says: 'Ask me' });
     expect(text(to(w.sent, 'abigail@x.test').html)).not.toContain('I can help you do that');
   });
 
@@ -197,16 +211,16 @@ describe('"I can help you do that": the way into Ask about the finding (screens 
     const w = world(() => SERVED());
     await w.service.tellThemTheReportIsReady('g1', 1);
     expect(to(w.sent, 'omar@x.test').html).not.toContain('chat?about');
-    expect(links(to(w.sent, 'omar@x.test').html)[0].says).toBe('Read the report →');
+    expect(links(to(w.sent, 'omar@x.test').html)[0].says).toBe('Read the report');
   });
 
   it('with nothing open, or a picture still withheld, the link is the one it always was', async () => {
     const none = world(() => SERVED({ stand: { agreed: 0, stillOpen: 0, settled: [], open: [], openWithReasons: [] }, top: { theConversationWorthHaving: null } }));
     await none.service.tellThemTheReportIsReady('g1', 1);
-    expect(links(to(none.sent, 'wairimu@x.test').html)[0].says).toBe('Read the report →');
+    expect(links(to(none.sent, 'wairimu@x.test').html)[0].says).toBe('Read the report');
     const held = world((u) => (u === 'u-abi' ? { sessionNumber: 1, withheldUntilYouAnswer: true } : SERVED()));
     await held.service.tellThemTheReportIsReady('g1', 1);
-    expect(links(to(held.sent, 'abigail@x.test').html)[0].says).toBe('Read the report →');
+    expect(links(to(held.sent, 'abigail@x.test').html)[0].says).toBe('Read the report');
     expect(to(held.sent, 'abigail@x.test').html).not.toContain('chat?about');
   });
 });

@@ -1,4 +1,4 @@
-import { aboutTheToolNotTheWork, theWorkTheySaid, notARemarkAboutUs } from './a-remark-about-the-tool-is-not-the-work';
+import { aboutTheToolNotTheWork, notARemarkAboutUs } from './a-remark-about-the-tool-is-not-the-work';
 
 /**
  * THE FIVE SENTENCES THAT REACHED A BOARD.
@@ -85,21 +85,8 @@ describe('and the work is still the work', () => {
 });
 
 describe('what the record is built from', () => {
-  it('is their work, with the remarks taken out', () => {
-    const turns = [
-      { content: 'I plan to run interventions to impact 30k women farmers' },
-      { content: 'you are repeating yourself, please end the session' },
-      { content: 'no volumes, just increase their incomes by 30%' },
-      { content: 'can you have the session end please' },
-    ];
-    expect(theWorkTheySaid(turns).map((t) => t.content)).toEqual([
-      'I plan to run interventions to impact 30k women farmers',
-      'no volumes, just increase their incomes by 30%',
-    ]);
-  });
-
-  /* Belt and braces: the extractor is handed only the work, and an entry that quotes a remark
-     anyway - by reaching into an AI turn that repeated it back - is dropped on the way out. */
+  /* The record's lines come from the assessment, which reads what each message means; a whole message is no longer taken out by these words
+     (20-day run, retest 10, D-08-R10-01), so what is pinned is the line check. */
   it('and an entry that quotes one is dropped on the way out', () => {
     const entries = [
       { text: 'Aggregators defaulted after prepayment in 2025' },

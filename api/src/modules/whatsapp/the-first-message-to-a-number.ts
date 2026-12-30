@@ -12,7 +12,7 @@ import { TEMPLATES, fill } from './a-message-outside-the-window';
  * template. Rather than change Hafsah's eight and resubmit them all, it goes as one template of its own,
  * `groundwork_first_contact`, carrying whatever the message was going to say:
  *
- *   This is Groundwork, writing for Kito Foods. Hi Amani, your check-in for Sales team, Q4 is open. It
+ *   This is Ask Kito Foods. Hi Amani, your check-in for Sales team, Q4 is open. It
  *   takes about five minutes, and you can answer right here. Reply START to begin. Not you? Reply STOP.
  *
  * The second message to the same number is the ordinary one.

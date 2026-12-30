@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../../participants/users-who-belong-at-home-for-specs';
 import { GroundMode, GroundScenario, PartyType } from '@prisma/client';
 
 /** The sales team of week 16's Today tests: two rounds, two people waiting on the lead for one decision. Shared by the report's and the board's specs. */
@@ -73,7 +74,9 @@ export function prismaFor(viewerRole = 'MEMBER') {
   });
   const prisma: any = new Proxy({
     ground: model('ground', { findUnique: jest.fn(async () => structuredClone(GROUND)) }),
-    user: model('user', { findUnique: jest.fn(async () => ({ role: viewerRole, organizationId: 'org-1' })) }),
+    /* The waits are their own table, read by the check-in's account (one-source plan, step 1). */
+    groundDependency: model('groundDependency', { findMany: jest.fn(async () => structuredClone((GROUND as any).dependencies ?? [])) }),
+    ...usersWhoBelongAtHome(model('user', { findUnique: jest.fn(async () => ({ role: viewerRole, organizationId: 'org-1' })) })),
     checkIn: model('checkIn', { findMany: jest.fn(async () => structuredClone(CHECK_INS)) }),
     groundContextItem: model('groundContextItem', { findMany: jest.fn(async () => structuredClone(NOTES)) }),
     /* Where each count stood as each round closed: what moved is read from these, on every surface. */

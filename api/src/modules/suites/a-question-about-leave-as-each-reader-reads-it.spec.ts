@@ -57,7 +57,7 @@ function setup() {
     },
     user: {
       findMany: jest.fn(async ({ where }: any) => (where.id?.in ?? []).filter((id: string) => names[id]).map((id: string) => ({ id, firstName: names[id][0], lastName: names[id][1], email: null }))),
-      findUnique: jest.fn(async ({ where }: any) => (names[where.id] ? { firstName: names[where.id][0], phoneNumber: null, deletedAt: null, awaitingOrgApproval: false } : null)),
+      findUnique: jest.fn(async ({ where }: any) => (names[where.id] ? { firstName: names[where.id][0], phoneNumber: null, deletedAt: null } : null)),
     },
     leaveRequest: {
       findMany: jest.fn(async ({ where }: any) => rows.filter((r) => (!where.userId || r.userId === where.userId) && (!where.status || (where.status.in ?? [where.status]).includes(r.status)))),
@@ -132,7 +132,7 @@ describe('Aisha, who asked for the leave', () => {
     const mine = await svc.mine(as('u-aisha'), TODAY);
     expect(mine.requests[0]).toMatchObject({
       where: 'Your leave from Monday 12 October to Friday 16 October is waiting for Wairimu.',
-      questions: ['Wairimu asked you on 5 October, “Who will cover the Project X milestone?”', 'You have not answered yet. You can answer it here or in Ask Groundwork.'],
+      questions: ['Wairimu asked you on 5 October, “Who will cover the Project X milestone?”', 'You have not answered yet. You can answer it here or in your assistant.'],
       questionWaiting: { question: QUESTION, askedBy: 'Wairimu' },
       declinedBecause: null,
     });
@@ -272,6 +272,45 @@ describe('a decline with a reason', () => {
   });
 });
 
+/*
+ * WHAT ASK READS OF LEAVE, ONE READER FOR EVERY LANE (fix round 27, AB: D-13-R27-01, D-13-R27-02). Daniel asked why his day off was turned
+ * down and how many days he would have left, and the lane that took it read none of his leave; Clare asked who was off and who was covering,
+ * and read neither the second month nor the stand-in. Ask now reads one block from the leave suite with every question, per reader.
+ */
+describe('what Ask reads of leave, as each reader', () => {
+  const decided = async () => {
+    const t = setup();
+    t.rows[0].standInUserId = 'u-miriam';
+    await t.svc.decide(t.as('u-wairimu'), 'r-aisha', 'approved');
+    await t.svc.decide(t.as('u-wairimu'), 'r-samuel', 'declined', 'Sales is two short that week');
+    return t;
+  };
+  it('Samuel reads his days left, his request turned down, and what Wairimu said', async () => {
+    const { svc, as } = await decided();
+    const read = await svc.whatAskReads(as('u-samuel'), TODAY);
+    expect(read).toContain('Wairimu declined your leave on Monday 19 October.');
+    expect(read).toContain('Wairimu said, “Sales is two short that week.”');
+    expect(read!.split('\n')[0]).toMatch(/days of leave left/);
+    expect(read).not.toContain('Aisha');
+  });
+  it('Aisha reads who stands in for her', async () => {
+    const { svc, as } = await decided();
+    expect(await svc.whatAskReads(as('u-aisha'), TODAY)).toContain('Miriam Wanjiku will stand in for you.');
+  });
+  it('Wairimu, who reads the leave board, reads who is off and who is standing in, and never Samuel\'s reason', async () => {
+    const { svc, as } = await decided();
+    const read = await svc.whatAskReads(as('u-wairimu'), TODAY);
+    expect(read).toContain('Aisha Otieno is off from Monday 12 October to Friday 16 October, from approved leave. Miriam Wanjiku is standing in.');
+    expect(read).not.toContain('two short');
+  });
+  it('Miriam, a member, reads none of her colleagues\' requests', async () => {
+    const { svc, as } = await decided();
+    const read = await svc.whatAskReads(as('u-miriam'), TODAY);
+    expect(read).not.toContain('Aisha');
+    expect(read).not.toContain('Samuel');
+  });
+});
+
 /* ------------------------------------------- Ask Groundwork ------------------------------------------- */
 
 function anAssistant(opts: { parked: any; waiting?: boolean; me?: string }) {
@@ -305,7 +344,11 @@ function anAssistant(opts: { parked: any; waiting?: boolean; me?: string }) {
     detectionQuietPeriod: { findMany: jest.fn(async () => []) },
   };
   const service = new AssistantService(
-    prisma, { respond: jest.fn(async () => { throw new Error('model off'); }) } as any, { retrieve: jest.fn(async () => ({ cards: [], truncated: false })) } as any,
+    prisma, {
+      respond: jest.fn(async () => { throw new Error('model off'); }),
+      /* The stand-in for the model's reading of the request: the reason it reads with a decline (changed in fix round 31, D-13-R31-01). */
+      extract: jest.fn(async (_s: string, m: any[], schema: any) => (schema?.name === 'the_request' && /Their message: decline .* because Sales is two short that week/.test(String(m?.[0]?.content)) ? { decision: 'decline', reason: 'Sales is two short that week' } : null)),
+    } as any, { retrieve: jest.fn(async () => ({ cards: [], truncated: false })) } as any,
     { waitingAcrossTheOrg: async () => ({ waiting: [], waitedOn: [] }) } as any,
     { statusFor: async () => ({ roleName: null, gates: [], left: [] }) } as any,
     { pendingFor: async () => [], decide: async () => { throw new Error('none'); } } as any,
@@ -345,6 +388,11 @@ describe('Aisha answers in Ask Groundwork', () => {
 });
 
 describe('Wairimu declines in Ask Groundwork, or by a WhatsApp reply, with a reason', () => {
+  /* Read at 11 in the morning in Nairobi. Unpinned, the run's own clock decided it: after dark Samuel's message is held for the morning
+     ("I will let Samuel know at 7:00am"), which is right, and the test failed by the hour it ran (27 December 2026). */
+  beforeEach(() => jest.useFakeTimers({ now: new Date('2026-10-16T08:00:00Z'), doNotFake: ['setTimeout', 'setInterval', 'setImmediate', 'clearTimeout', 'clearInterval', 'nextTick', 'queueMicrotask'] }));
+  afterEach(() => jest.useRealTimers());
+
   it('the reason is said back before anything happens, and passed to the leave suite on her yes', async () => {
     const a = anAssistant({ parked: null, me: 'u-wairimu' });
     expect(await a.said('decline Samuel\'s leave because Sales is two short that week')).toBe(

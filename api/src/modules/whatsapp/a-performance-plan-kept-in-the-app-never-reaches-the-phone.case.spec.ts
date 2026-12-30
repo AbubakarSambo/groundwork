@@ -73,7 +73,8 @@ describe('the notices that start a conversation', () => {
     /* Changed with survey item 7: the sweep's own WhatsApp message went, so it has nothing left to ask. */
     const cron = strip(readFileSync(join(__dirname, '..', 'grounds', 'grounds.cron.ts'), 'utf8'));
     const at = cron.indexOf('const newlyOpen');
-    expect(cron.slice(at, cron.indexOf('async sendWhatsAppReminders(', at))).not.toMatch(/this\.whatsapp\.send/);
+    /* Changed (Msingi R7-a): the Lagos-hour wrapper sendWhatsAppReminders is gone, so the sweep ends where it always did, at the Inner one. */
+    expect(cron.slice(at, cron.indexOf('async sendWhatsAppRemindersInner(', at))).not.toMatch(/this\.whatsapp\.send/);
     const listener = strip(readFileSync(join(__dirname, '..', 'webhooks', 'webhooks.listener.ts'), 'utf8'));
     expect(listener).toMatch(/if \(ground\.overWhatsApp === false\) return;/);
   });

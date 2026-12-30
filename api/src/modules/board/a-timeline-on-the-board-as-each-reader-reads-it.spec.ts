@@ -23,13 +23,13 @@ const lines = (b: any) => (b.timeline ?? []).map((e: any) => e.says);
 describe('The timeline, as each person reads it', () => {
   it('Amina reads every event in order, each one full sentence', async () => {
     expect(lines(await boardAs(RECORD, ...AMINA))).toEqual([
-      'On 2 September, the first answers for session 1 came in.',
+      'On 2 September, the first answers for check-in 1 came in.',
       'On 2 September, Rukia Mwangi committed to send the Westgate quote.',
       'On 3 September, Baraka Otieno committed to call the Kisumu depot.',
       'On 4 September, Rukia Mwangi said the work was waiting on Finance for the credit terms.',
       'On 10 September, Baraka Otieno\'s commitment to call the Kisumu depot was marked done.',
       'On 12 September, the wait for the credit terms was cleared.',
-      'On 16 September, the first answers for session 2 came in.',
+      'On 16 September, the first answers for check-in 2 came in.',
       'On 20 September, the check-in was closed.',
     ]);
   });
@@ -37,13 +37,21 @@ describe('The timeline, as each person reads it', () => {
   it('Baraka, where people do not see each other, reads the sessions and his own events, and nobody else\'s', async () => {
     const b = await boardAs({ ...RECORD, peersVisibleToEachOther: false }, ...BARAKA);
     expect(lines(b)).toEqual([
-      'On 2 September, the first answers for session 1 came in.',
+      'On 2 September, the first answers for check-in 1 came in.',
       'On 3 September, you committed to call the Kisumu depot.',
       'On 10 September, your commitment to call the Kisumu depot was marked done.',
-      'On 16 September, the first answers for session 2 came in.',
+      'On 16 September, the first answers for check-in 2 came in.',
       'On 20 September, the check-in was closed.',
     ]);
     expect(JSON.stringify(b.timeline)).not.toMatch(/Rukia|Westgate|Finance/);
+  });
+
+  it('a check-in finished and opened again for more is answered on the day of its first answer (D-12-R16-08, Peter on S3-12)', async () => {
+    /* Rukia answered on 2 September, finished, then sent more on the 5th: IN_PROGRESS with completedAt, as aFinishedSessionTakesWords keeps it. */
+    const reopened = { ...answered('p-rukia', 1, '2026-09-05T16:00:00Z'), status: 'IN_PROGRESS', turns: [{ id: 't1', createdAt: new Date('2026-09-02T09:00:00Z') }] };
+    const b = await boardAs({ ...RECORD, checkIns: [reopened, answered('p-baraka', 1, '2026-09-03T08:00:00Z')] }, ...AMINA);
+    expect(lines(b)[0]).toBe('On 2 September, the first answers for check-in 1 came in.');
+    expect((b.personHistory ?? []).map((h: any) => h.who)).toEqual(expect.arrayContaining(['Rukia Mwangi', 'Baraka Otieno']));
   });
 
   it('an admin who only reads an ordinary check-in reads the whole timeline', async () => {

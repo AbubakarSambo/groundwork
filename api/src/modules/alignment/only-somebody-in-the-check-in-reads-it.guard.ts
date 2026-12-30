@@ -2,6 +2,7 @@ import { CanActivate, ExecutionContext, Injectable, NotFoundException } from '@n
 import { PrismaService } from '../prisma/prisma.service';
 import { WHAT_AN_ADMIN_NEEDS_TO_BE_GIVEN_ACCESS, readsAsAnAdmin, runsOrSetItUp } from '../grounds/who-may-read-this-check-in';
 import { refuseSomeoneHeldForASeat } from '../participants/held-for-a-seat';
+import { waitingForAnAdminsYesIn } from '../participants/held-for-a-seat';
 
 /**
  * A READ ON A CHECK-IN ASKS WHO IS READING BEFORE IT READS ANYTHING (B-149).
@@ -32,9 +33,10 @@ export class OnlySomebodyInTheCheckInReadsIt implements CanActivate {
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     const viewer = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { role: true, organizationId: true, email: true, awaitingOrgApproval: true },
+      select: { role: true, organizationId: true, email: true },
     });
-    if (!viewer || viewer.awaitingOrgApproval) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
+    /* Nor anybody waiting for an admin's yes in this organisation, by the one reader of waiting (group C third review, item 6). */
+    if (!viewer || (await waitingForAnAdminsYesIn(this.prisma, ground.organizationId, userId))) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
 
     const asViewer = { ...viewer, userId };
     const here =

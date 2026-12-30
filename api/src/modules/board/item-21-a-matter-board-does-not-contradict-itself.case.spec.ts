@@ -21,13 +21,14 @@ describe('the matter board, as each reader reads it', () => {
     expect(b.whatYouNeedToDecide).toEqual({
       heading: 'What you need to decide',
       state: 'filled',
-      items: [{ question: `People said different things. ${TOPIC}`, why: 'What people said about this does not match.', owner: 'You' }],
+      /* Changed 6 December (second review, group D item 2): the fixed reason is gone; the difference is said once. */
+      items: [{ question: `People said different things. ${TOPIC}`, owner: 'You' }],
     });
     expect(b.whereTheMatterStands.says).toContain('1 thing is waiting for a decision.');
   });
   it('and is not told nothing was said', async () => {
     const b = await boardAs(setup as any, ...AMINA);
-    expect(b.whatChangedThisWeek).toEqual({ heading: 'What changed this week, and what it changed', state: 'not-known', why: 'This board does not list what each person said, so what changed this week is not shown here. It is in the report.' });
+    expect(b.whatChangedThisWeek).toEqual({ heading: 'What changed this week', state: 'not-known', why: 'This board does not list what each person said, so what changed this week is not shown here. It is in the report.' });
   });
   it('Juma, an admin, reads the same difference with Amina as its owner', async () => {
     const b = await boardAs(setup as any, ...JUMA);

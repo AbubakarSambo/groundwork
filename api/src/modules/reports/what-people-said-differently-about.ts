@@ -1,3 +1,4 @@
+import type { TheAccount } from '../account/the-account';
 import { inASentence } from '../board/a-phrase-inside-a-sentence';
 /**
  * WHAT PEOPLE SAID DIFFERENT THINGS ABOUT, AS A SENTENCE (review of 1 October 2026, re-d, sales).
@@ -68,12 +69,54 @@ export function withoutTheOldEnding(question: string): string {
  * differently." Where the people are named for this reader, the sentence says they see it differently; unnamed, it stays
  * "People said different things about ...", which every board and the lead's morning read.
  */
-export function peopleSaidDifferentThingsAbout(topic: string, who = 'People'): string {
+/*
+ * AND A TOPIC THAT SAYS NOTHING IS SAID AS WHAT EACH SIDE SAID (fix plan 16, V3: D-02-R16-04). D2U2's cards read "Achieng Oduya and
+ * Wairimu Kamau see this differently." and nothing more: the topic named nothing, so the sentence named the people and not what
+ * either said. Each caller passes the sides, who said what, as the report keeps them, and where the topic says nothing the sides are
+ * the sentence: "Achieng Oduya reported 58 containers. Wairimu Kamau reported 60 containers."
+ */
+export interface ASide { who?: string | null; view?: string | null }
+
+const asASentence = (t: string) => `${t.charAt(0).toUpperCase()}${t.slice(1)}${/[.!?]$/.test(t) ? '' : '.'}`;
+
+/** Each side's words as a sentence; a side whose words do not open with its speaker is said as "<who> said ...". */
+function whatEachSideSaid(sides: ASide[]): string {
+  return sides
+    .map((s) => ({ who: String(s?.who ?? '').trim(), view: String(s?.view ?? '').trim().replace(/\s+/g, ' ').replace(/[.!?]+$/, '') }))
+    .filter((s) => s.view)
+    .map((s) => (!s.who || s.view.toLowerCase().startsWith(s.who.split(/\s+/)[0].toLowerCase()) ? asASentence(s.view) : asASentence(`${s.who} said ${s.view.charAt(0).toLowerCase()}${s.view.slice(1)}`)))
+    .join(' ');
+}
+
+/*
+ * AND WHAT IT IS ABOUT, BY ITS NAME (retest 28, D-02-R27-02). The topic is the model's, often a whole sentence ("You said the certificate
+ * arrived Friday 15 January while Musa Kiprono said Pioneer still held it."), and Today read it after "about". Where the difference names the
+ * one thing it is about (its `about`), that thing's name is what goes after "about" or "see", and the topic, or each side, is said after it:
+ * "You and Musa Kiprono see the PDF of the insurance certificate differently. You said ...".
+ */
+export function peopleSaidDifferentThingsAbout(topic: string, who = 'People', sides: ASide[] = [], thing?: string | null): string {
   const t = (topic ?? '').trim().replace(/[.!?]+$/, '');
   const named = !/^People\b/.test(who);
-  if (!t || ONLY_SAYS_PEOPLE_DIFFER.test(t)) return named ? `${who} see this differently.` : `${who} said different things.`;
-  if (isAWholeSentence(t)) return `${named ? `${who} see this differently.` : `${who} said different things.`} ${t.charAt(0).toUpperCase()}${t.slice(1)}.`;
+  const it = String(thing ?? '').trim();
+  if (it) {
+    const rest = t && !ONLY_SAYS_PEOPLE_DIFFER.test(t) ? asASentence(t) : whatEachSideSaid(sides);
+    return [named ? `${who} see ${inASentence(it)} differently.` : `${who} said different things about ${inASentence(it)}.`, rest].filter(Boolean).join(' ');
+  }
+  const opening = named ? `${who} see this differently.` : `${who} said different things.`;
+  if (!t || ONLY_SAYS_PEOPLE_DIFFER.test(t)) {
+    const theSides = whatEachSideSaid(sides);
+    return theSides ? `${opening} ${theSides}` : opening;
+  }
+  if (isAWholeSentence(t)) return `${opening} ${t.charAt(0).toUpperCase()}${t.slice(1)}.`;
   /* "see whether X differently" is not English: a noun clause goes after "differently". */
   if (named) return STARTS_A_NOUN_CLAUSE.test(t) ? `${who} see differently ${inASentence(t)}.` : `${who} see ${inASentence(t)} differently.`;
   return `${who} said different things about ${inASentence(t)}.`;
+}
+
+/** The name of the one thing each difference is about (its `about`: an item, or a wait), as the record keeps it. Never throws. */
+export function whatEachDifferenceIsAbout(account: Pick<TheAccount, 'items' | 'waits'> | null, divergences: readonly any[]): Map<string, string> {
+  const about = new Set((divergences ?? []).map((d) => String(d?.about ?? '').trim()).filter(Boolean));
+  return new Map([...(account?.waits ?? []).map((w) => [w.id, w.what] as const), ...(account?.items ?? []).map((i) => [i.id, i.name] as const)]
+    .map(([id, n]) => [String(id), String(n ?? '').trim()] as [string, string])
+    .filter(([id, n]) => about.has(id) && n));
 }

@@ -1,3 +1,5 @@
+import { aFilingIsProof, theDocumentsProvedLinesRestOn } from '../board/the-proof-on-each-item';
+import { aFilesNameToStart } from '../documents/a-documents-name';
 
 /**
  * THE CHECK-INS READ REFERENCES AND RESOURCES (Release 1B, pull request 2 of 3; Hafsah, 18 October 2026: "The check-ins read
@@ -44,7 +46,7 @@ export interface WhatReferencesHold {
   risks: string[];
   /** For this person only, never quoted. */
   theirNote: string[];
-  proofAddedToday: { fileName: string; readAs: string; itemName: string | null; countsAsProof: boolean; shows: string | null }[];
+  proofAddedToday: { name: string; itemName: string | null; countsAsProof: boolean; shows: string | null }[];
   firstName: string | null;
 }
 
@@ -65,9 +67,10 @@ export function theReferencesBlock(h: WhatReferencesHold): string {
   }
   if (h.proofAddedToday.length) {
     const said = h.proofAddedToday.map((p) => {
-      const where = p.itemName ? `filed as evidence on ${p.itemName}` : 'kept as evidence, not yet filed on any one item because it names none';
-      const proof = p.countsAsProof ? 'It counts as proof.' : 'It does not count as proof.';
-      return `- ${p.fileName} was read as ${p.readAs.toLowerCase()}, ${where}. ${proof}${p.shows ? ` What it shows: ${p.shows}` : ''}`;
+      /* A document sent in this check-in is filed on its item once the check-in's records are kept (proof-filed-on-its-item.ts, R7-2), so until then it is on none, and nothing is said of what it proves. */
+      const where = p.itemName ? `filed as evidence on ${p.itemName}` : 'kept as evidence, and filed on the item it is about once this check-in is over';
+      const proof = p.countsAsProof ? 'It counts as proof.' : p.itemName ? 'It does not count as proof.' : '';
+      return `- ${p.name} was ${where}.${proof ? ` ${proof}` : ''}${p.shows ? ` What it shows: ${p.shows}` : ''}`;
     });
     parts.push(`PROOF ADDED IN THIS CHECK-IN\nEach was read when it came in. Say once, in plain words, what it is and where it was filed. Where a date or an amount in it differs from what they said, use the document's and say what they said. Where it is not proof, say so kindly, and what would be. Where it could not be read, ask for a clearer photo.\n${said.join('\n')}`);
   }
@@ -102,16 +105,18 @@ export async function whatReferencesAndResourcesHold(
   const since = checkIn.createdAt ? new Date(checkIn.createdAt) : new Date(Date.now() - 86400000);
   const filed: any[] = (await prisma.itemEvidence?.findMany?.({
     where: { groundId: checkIn.groundId, participantId: checkIn.participantId, createdAt: { gte: since } },
-    select: { readAs: true, itemName: true, countsAsProof: true, shows: true, document: { select: { fileName: true } } },
+    select: { documentId: true, readAs: true, itemName: true, countsAs: true, shows: true, document: { select: { fileName: true, holds: true } } },
     orderBy: { createdAt: 'asc' },
     take: 10,
   }).catch(() => [])) ?? [];
+  /* Whether each counts as proof, from the one owner of proof (the-proof-on-each-item.ts). */
+  const provedDocuments = filed.length ? await theDocumentsProvedLinesRestOn(prisma, { groundId: checkIn.groundId }) : new Set<string>();
   const block = theReferencesBlock({
     stageNeeds: of('STAGE_NEEDS'),
     coaching: of('COACHING'),
     risks: of('RISK'),
     theirNote,
-    proofAddedToday: filed.map((f) => ({ fileName: f.document?.fileName ?? 'A file', readAs: f.readAs, itemName: f.itemName ?? null, countsAsProof: f.countsAsProof === true, shows: f.shows ?? null })),
+    proofAddedToday: filed.map((f) => ({ name: aFilesNameToStart(f), itemName: f.itemName ?? null, countsAsProof: aFilingIsProof(f, provedDocuments), shows: f.shows ?? null })),
     firstName: (checkIn.participant?.user?.firstName ?? '').trim() || null,
   });
   return { block, on: true };

@@ -18,11 +18,10 @@
  *  - a sentence about what the person "cannot explain" is cut;
  *  - a question that asks what is preventing them from finding out, knowing or explaining, after they said they do not know, is cut;
  *  - "For the record," at the front of a sentence is left off.
- * What is left stands as the model wrote it. A cut question is never left with nothing to answer: the plain question this check-in
- * has not asked yet goes in its place.
+ * What is left stands as the model wrote it. Where a cut leaves nothing to answer, the turn is asked for once more where it is saved
+ * (conversation.service.ts, "never sent"), never filled with fixed words.
  */
 import { intoSentences } from './nothing-invented-reaches-them';
-import { aQuestionNotYetAsked, WHAT_ELSE } from './nobody-is-left-looking-at-a-paragraph';
 import type { InstructionCut } from './our-instructions-never-reach-them';
 
 /** "Wanjiru's's feedback" is "Wanjiru's feedback". */
@@ -55,6 +54,5 @@ export function withoutPressingOrAccusing(reply: string, alreadyAsked: string[] 
   }
   if (!cut.length && !changed) return { text: once, cut };
   let text = kept.join('').replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-  if (cut.some((c) => /\?\s*$/.test(c)) && !/\?/.test(text)) text = `${text ? `${text} ` : ''}${aQuestionNotYetAsked(WHAT_ELSE, alreadyAsked) ?? WHAT_ELSE}`;
-  return { text: text || (aQuestionNotYetAsked(WHAT_ELSE, alreadyAsked) ?? WHAT_ELSE), cut };
+  return { text, cut };
 }

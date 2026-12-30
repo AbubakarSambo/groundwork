@@ -1,4 +1,5 @@
 import { withoutAPastedLine } from './a-pasted-line-is-never-read-back';
+/* Changed in Halden round 3, group 12 (second change): no fixed closer is added any more; where nothing asks, the model's own words stand. */
 import { notAQuestionAlreadyAnswered } from './the-same-question-never-twice-in-a-row';
 
 /** Drop Access (test), Kevin's WhatsApp check-in, Tuesday 13 October, the turns as they were sent (messages test, fourth run). */
@@ -18,7 +19,7 @@ describe("Kevin's Tuesday check-in", () => {
   it('the opening question he answered is not asked again, word for word', () => {
     const again = notAQuestionAlreadyAnswered('What is one thing you wish had gone differently with those two shops?', [OPENING, 'Kamau Electricals is a deal you were hoping to win. What specifically did you offer them that was close to Aqua Pure\'s price?']);
     expect(again).not.toContain('those two shops');
-    expect(again).toMatch(/\?$/);
+    expect(again).toBe('Understood.');
   });
   it('a short general question can be asked again', () => {
     expect(notAQuestionAlreadyAnswered('What else should I know?', ['Understood. What else should I know?'])).toBe('What else should I know?');

@@ -1,10 +1,17 @@
 import { RoundDigestService } from './round-digest.service';
+import { theWordsOf } from './a-mail-as-it-is-read-for-specs';
 
 function svc(o: { prefs?: any; person?: any; participants?: any[]; hour?: number } = {}) {
   const sent: any[] = [];
   const updated: any[] = [];
   const prisma: any = {
-    ground: { findUnique: async () => ({
+    /* Where the round's one count asks for the check-in with its people and rows (theRoundOn), the four who took part in check-ins 1 to 3,
+       as the database gives them. */
+    ground: { findUnique: async (a: any) => (a?.select?.checkIns ? {
+      organizationId: 'org-a', label: 'Renewal push',
+      participants: ['p1', 'p2', 'p3', 'p4'].map((id) => ({ id, userId: `u-${id}`, partyType: 'PARTICIPANT' })),
+      checkIns: ['p1', 'p2', 'p3', 'p4'].flatMap((id) => [1, 2, 3].map((n) => ({ id: `${id}-${n}`, participantId: id, sessionNumber: n, status: 'COMPLETED', turns: [{ id: `t-${id}-${n}` }] }))),
+    } : {
       organizationId: 'org-a', label: 'Renewal push',
       participants: o.participants ?? [{ email: 'ada@x.com' }],
     }) },
@@ -22,8 +29,8 @@ function svc(o: { prefs?: any; person?: any; participants?: any[]; hour?: number
       update: async ({ data }: any) => { updated.push(data); return { id: 'p1', unsubscribeToken: 'tok', ...data }; },
     },
   };
-  const email: any = { sendRoundDigest: async (to: string, subject: string, body: string) =>
-    sent.push({ to, subject, body }) };
+  const email: any = { sendRoundDigest: async (to: string, mail: { subject: string; html: string }) =>
+    sent.push({ to, subject: mail.subject, body: theWordsOf(mail) }) };
   const config: any = { get: () => 'https://app' };
   return { service: new RoundDigestService(prisma, email, config), sent, updated };
 }
@@ -35,8 +42,8 @@ describe('one mail per round', () => {
     const { service, sent } = svc();
     await service.onRoundCompleted(round as any);
     expect(sent).toHaveLength(1);
-    expect(sent[0].subject).toBe('Renewal push - check-in 3 is complete');
-    expect(sent[0].body).toMatch(/4 people took part/);
+    expect(sent[0].subject).toBe('Everybody has checked in: Renewal push');
+    expect(sent[0].body).toMatch(/4 of 4 took part/);
     expect(sent[0].body).toMatch(/https:\/\/app\/grounds\/g1/);
     /* Changed 4 November 2026 (batch 1: the direct words for everybody): the way to stop these is in the footer every such mail carries, not said twice in the body. */
     expect(sent[0].body).not.toMatch(/To stop these emails/);

@@ -58,11 +58,12 @@ describe('on the board, as each reader reads it', () => {
     expect((await names({ objectives: ALL }, BARAKA)).join(' ')).not.toMatch(/Rukia|Kilimani/);
   });
 
-  /* Decision 86 reverses decision 73 for admins: this used to pin that Juma read only the team's aim. */
-  it('Juma, an admin who only reads, reads every aim, as Amina does', async () => {
+  /* Decision 86 reverses decision 73 for admins: this used to pin that Juma read only the team's aim. Changed (round 8): Hafsah's
+     decision of 22 November 2026 (d93923d06), an admin outside the check-in reads every aim in Groundwork's words, without Rukia's line. */
+  it('Juma, an admin who only reads, reads every aim, in Groundwork\'s words', async () => {
     expect(await names({ objectives: ALL }, JUMA)).toEqual([
       'The team is aiming for 20 shops onboarded.',
-      'Rukia Mwangi\'s own aim is 3 shops in Kilimani. Rukia Mwangi said, "I am aiming for 3 shops in Kilimani".',
+      'Rukia Mwangi\'s own aim is 3 shops in Kilimani.',
       'Baraka Otieno is aiming for 5 visits a week.',
     ]);
   });

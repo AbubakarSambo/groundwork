@@ -34,7 +34,9 @@ describe('the lead who only manages, and her set-up conversation, are not counte
   /* Changed 3 November (F5 part 3): the sentence is the server's one count (api grounds/this-sessions-count.ts); the page says it whole. */
   it('says everybody still out in the server\'s one sentence', () => {
     const page = readFileSync(resolve(__dirname, '../pages/grounds/GroundAdminPage.tsx'), 'utf8')
-    expect(page).toContain('if (thisSession?.says) parts.push(thisSession.says)')
+    /* UPDATED (Batch S, 20 November 2026): the header no longer says the count; the page reads the server's one count (theCountOf)
+       and counts nothing itself, which is what keeps the lead who only manages out of it. */
+    expect(page).toContain('theCountOf(ground, clockRound)')
     expect(page).not.toContain('howManyHaveNotAnsweredYet')
   })
 })

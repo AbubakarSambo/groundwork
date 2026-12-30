@@ -29,6 +29,9 @@ export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
 /** The one that means "this organisation is paying right now". */
 export const ACTIVE: SubscriptionStatus = 'active';
 
+/** The one that means "its subscription was paused": written when it is paused, and read wherever a paused organisation is held. */
+export const PAUSED: SubscriptionStatus = 'paused';
+
 /**
  * The single definition of a paying organisation.
  *
@@ -49,6 +52,21 @@ export function isSubscribed<T extends { subscriptionPlan: unknown; subscription
    * dropped. Returning a predicate keeps both jobs in one place.
    */
   return !!org.subscriptionPlan && org.subscriptionStatus === ACTIVE;
+}
+
+/**
+ * WHAT A STORED STATUS SAYS, IN WORDS, for the people who read the daily usage summary. Stripe's own statuses, read here beside the one
+ * definition of paying so no other file compares the raw status to a literal. Follows "It signed up on 1 October 2026 and".
+ */
+export function theStatusInWords(status: string, plan: string): string {
+  switch (status) {
+    case ACTIVE: return `pays for ${plan}`;
+    case 'trialing': return `is on a paid trial of ${plan}`;
+    case 'past_due':
+    case 'unpaid': return `has a payment for ${plan} that did not go through`;
+    case 'canceled': return `cancelled ${plan}`;
+    default: return `has ${plan}, which Stripe marks as ${status.replace(/_/g, ' ')}`;
+  }
 }
 
 /** True when the stored value is one this product recognises. Anything else is not paying. */
@@ -102,6 +120,20 @@ export interface TheGrace {
    * refused for having no plan, because there is no plan anybody could choose. Missing reads as true, as built.
    */
   payingIsPossible?: boolean;
+  /**
+   * FREE FOR EVERYONE UNTIL A DAY (Hafsah, 11 December 2026: "now until 1st of Feb is free for everyone", because people are closing
+   * the year). Every free month runs to at least this day, a month that ended already included, so its four weeks start from here.
+   */
+  everyoneFreeUntil?: Date | null;
+}
+
+/** The day an organisation's free time ends: its own free run, or the day everyone is free until, whichever is later. The one reading. */
+export function theFreeEnd(org: { freeUntil?: Date | string | null }, grace?: TheGrace | null): Date | null {
+  const own = org.freeUntil ? new Date(org.freeUntil) : null;
+  const all = grace?.everyoneFreeUntil ?? null;
+  if (own && Number.isNaN(own.getTime())) return all;
+  if (!own) return null;
+  return all && all.getTime() > own.getTime() ? all : own;
 }
 
 export type WhereTheTrialStands = 'a customer' | 'not on a trial' | 'in its trial' | 'after its trial' | 'paused';
@@ -110,6 +142,8 @@ export type WhereTheTrialStands = 'a customer' | 'not on a trial' | 'in its tria
 export const WHAT_COVER_READS = {
   subscriptionPlan: true, subscriptionStatus: true, careFeeStatus: true,
   freeUntil: true, freePlan: true, freeTrialStartedAt: true, freeMonthOfReleaseAt: true,
+  /* The number of people the back office gave it, which is its seats where set (billing.service.ts, theSeatCap). */
+  seatsGiven: true,
 } as const;
 
 type CoverFields = {
@@ -131,7 +165,7 @@ export function whereTheTrialStands(
 ): { stands: WhereTheTrialStands; trialEnded: Date | null; pausesAt: Date | null } {
   const none = { trialEnded: null, pausesAt: null };
   if (isSubscribed(org) || !!org.subscriptionStatus || org.careFeeStatus === 'ACTIVE') return { stands: 'a customer', ...none };
-  const until = org.freeUntil ? new Date(org.freeUntil) : null;
+  const until = theFreeEnd(org, grace);
   const aFreeMonth = !!until && !Number.isNaN(until.getTime()) && (!!org.freeTrialStartedAt || !!org.freeMonthOfReleaseAt);
   if (!aFreeMonth) return { stands: 'not on a trial', ...none };
   if (until!.getTime() > now.getTime()) return { stands: 'in its trial', ...none };
@@ -157,7 +191,9 @@ export function whatCoversThem<T extends CoverFields>(
   grace?: TheGrace | null,
 ): { covers: WhatCovers; plan: NonNullable<T['subscriptionPlan']> | null; until: Date | null; afterItsTrial?: true } {
   if (isSubscribed(org)) return { covers: 'paid', plan: org.subscriptionPlan as any, until: null };
-  const until = org.freeUntil ? new Date(org.freeUntil) : null;
+  /* The day everyone is free until counts for a free month (the trial or the release month), never for a run staff gave by hand alone. */
+  const aFreeMonth = !!org.freeTrialStartedAt || !!org.freeMonthOfReleaseAt;
+  const until = aFreeMonth ? theFreeEnd(org, grace) : org.freeUntil ? new Date(org.freeUntil) : null;
   if (until && until.getTime() > now.getTime() && org.freePlan) {
     return { covers: 'on the house', plan: org.freePlan as any, until };
   }

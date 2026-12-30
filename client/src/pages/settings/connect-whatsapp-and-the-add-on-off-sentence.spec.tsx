@@ -19,7 +19,14 @@ import { useAuthStore } from '@/stores/auth'
  */
 vi.mock('@/lib/whatsapp-is-on', () => ({ useWhatsAppIsOn: () => true }))
 
-const m = vi.hoisted(() => ({ whatsapp: { on: true, sending: true, says: null } as any }))
+const m = vi.hoisted(() => ({ whatsapp: { sending: true, says: null } as any, grounds: [] as any[] }))
+/* Changed 27 December 2026 (recording 22): what WhatsApp asks somebody is read from the check-ins they are in, never said to everybody. */
+vi.mock('@/api/grounds', async () => {
+  const actual = await vi.importActual<typeof import('@/api/grounds')>('@/api/grounds')
+  return { ...actual, groundsApi: { ...actual.groundsApi, list: vi.fn().mockImplementation(async () => m.grounds) } }
+})
+const ANSWERS = { id: 'g1', label: 'Sales team', status: 'ACTIVE', initiatorId: 'u9', participants: [{ id: 'p1', userId: 'u1' }] }
+const RUNS = (label: string) => ({ id: label, label, status: 'ACTIVE', initiatorId: 'u1', participants: [{ id: 'p2', userId: 'u1', managingOnly: true }, { id: 'p3', userId: 'u2' }] })
 vi.mock('@/api/billing', async () => {
   const actual = await vi.importActual<typeof import('@/api/billing')>('@/api/billing')
   return { ...actual, billingApi: { ...actual.billingApi, getWhatsApp: vi.fn().mockImplementation(async () => m.whatsapp) } }
@@ -36,7 +43,31 @@ function renderIt() {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  m.whatsapp = { on: true, sending: true, says: null }
+  m.whatsapp = { sending: true, says: null }
+  m.grounds = [ANSWERS]
+})
+
+describe('what WhatsApp asks you, under your own number', () => {
+  const asWhoeverRunsOrAnswers = (grounds: any[]) => {
+    m.grounds = grounds
+    useAuthStore.setState({
+      isAuthenticated: true,
+      user: { id: 'u1', email: 'fatima@halden.test', firstName: 'Fatima', lastName: '', role: 'LEAD', organizationId: 'o1', organizationName: 'Halden', phoneNumber: '+2347000000311' } as any,
+    } as any)
+    renderIt()
+  }
+
+  it('somebody who runs two check-ins and answers neither reads which, and that WhatsApp asks them nothing', async () => {
+    asWhoeverRunsOrAnswers([RUNS('Federal requests'), RUNS('National Assembly')])
+    await screen.findByText('You run "Federal requests" and "National Assembly" and answer nothing in them, so WhatsApp asks you nothing.')
+    expect(screen.queryByText('You can check in by replying on WhatsApp.')).toBeNull()
+  })
+
+  it('somebody in no check-in reads nothing about it', async () => {
+    asWhoeverRunsOrAnswers([])
+    await screen.findByText('+234 700 000 0311')
+    expect(screen.queryByText(/WhatsApp asks you nothing|replying on WhatsApp/)).toBeNull()
+  })
 })
 
 describe('"Connect WhatsApp"', () => {
@@ -75,26 +106,31 @@ describe('"Connect WhatsApp"', () => {
   })
 })
 
-describe('the WhatsApp add-on, off, for a lead or a member', () => {
+/*
+ * Updated 25 December 2026: WhatsApp is part of every plan (Hafsah, 10 December 2026), so it can no longer be off for an organisation.
+ * The one time a lead or member reads why WhatsApp is held is when the organisation has used its month's messages.
+ */
+const AT_THE_LIMIT = 'Your organisation has used all its WhatsApp messages for this month, so this check-in stays in the app. WhatsApp starts again on 1 November 2026.'
+describe('WhatsApp held at the month’s limit, for a lead or a member', () => {
   it('reads the server’s own sentence', async () => {
-    m.whatsapp = { on: false, sending: true, says: 'Your organisation has not turned on WhatsApp, so Groundwork does not send you reminders or summaries on WhatsApp.' }
+    m.whatsapp = { sending: false, says: AT_THE_LIMIT }
     useAuthStore.setState({
       isAuthenticated: true,
       user: { id: 'u1', email: 'miriam@baridi.co.ke', firstName: 'Miriam', lastName: '', role: 'MEMBER', organizationId: 'o1', organizationName: 'Baridi Appliances', phoneNumber: null } as any,
     } as any)
     renderIt()
-    await waitFor(() => expect(screen.getByText('Your organisation has not turned on WhatsApp, so Groundwork does not send you reminders or summaries on WhatsApp.')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(AT_THE_LIMIT)).toBeTruthy())
   })
 
-  it('says nothing while the add-on is on', async () => {
-    m.whatsapp = { on: true, sending: true, says: null }
+  it('says nothing while WhatsApp is sending', async () => {
+    m.whatsapp = { sending: true, says: null }
     useAuthStore.setState({
       isAuthenticated: true,
       user: { id: 'u1', email: 'miriam@baridi.co.ke', firstName: 'Miriam', lastName: '', role: 'MEMBER', organizationId: 'o1', organizationName: 'Baridi Appliances', phoneNumber: null } as any,
     } as any)
     renderIt()
     await screen.findByText('You can check in by replying on WhatsApp.')
-    expect(screen.queryByText(/has not turned on WhatsApp/)).toBeNull()
+    expect(screen.queryByText(/has not turned on WhatsApp|used all its WhatsApp messages/)).toBeNull()
   })
 
   it('is never asked for by an admin here - she manages it on Plan and billing', async () => {

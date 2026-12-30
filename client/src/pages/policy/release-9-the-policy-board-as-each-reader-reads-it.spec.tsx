@@ -13,7 +13,7 @@ import { SetUpFromYourDocumentsPage } from './SetUpFromYourDocumentsPage'
 
 const BOARD = {
   title: 'The policy board',
-  intro: 'Every rule Baridi runs on, in one place. Anyone can ask about them in Ask Baridi. Leave and spending requests follow the leave days, the notice and the proforma limit set here.',
+  intro: 'Every rule Baridi runs on, in one place. Anyone can ask about them in your assistant. Leave and spending requests follow the leave days, the notice and the proforma limit set here.',
   areas: [
     { area: 'leave', heading: 'Leave', rules: [{ id: 'r1', says: '21 days of paid leave a year.', facts: 'From the leave policy, section 2. Grace can make an exception. It applies to leave requests. Changed 2 October.' }] },
     { area: 'spending', heading: 'Spending', rules: [{ id: 'r2', says: 'Anything over KES 20,000 needs a proforma before it’s approved.', facts: 'From the expense policy, page 1. Grace can make an exception. It applies to spending requests. Unchanged.' }] },
@@ -30,7 +30,7 @@ const SETUP = {
     { area: 'leave', heading: 'Leave', says: 'Staff get 20 days of paid leave a year. 21 days of paid leave a year.', from: 'From the staff handbook, page 6 and the leave policy, section 2.', approved: false, waitsOn: 'It can be approved once you decide how many leave days.' },
     { area: 'norms', heading: 'Working norms', says: 'Customers hear back within one working day.', from: 'From the staff handbook, page 4.', approved: false, waitsOn: null },
   ],
-  noDocuments: 'No documents? The same setup can be done by talking it through in Ask Baridi.',
+  noDocuments: 'No documents? The same setup can be done by talking it through in your assistant.',
 }
 const draw = (el: React.ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter>{el}</MemoryRouter></QueryClientProvider>)
 
@@ -83,8 +83,10 @@ describe('Release 9: setting up from documents, as Grace reads it', () => {
   it('sends someone with no documents to the real Ask page', async () => {
     m.setup.mockResolvedValue({ on: true, setup: SETUP })
     draw(<SetUpFromYourDocumentsPage />)
-    const link = await screen.findByRole('link', { name: /^Ask/ }) as HTMLAnchorElement
+    /* The served sentence is the link, said once: the assistant is never named twice (round 3). */
+    const link = await screen.findByRole('link', { name: 'No documents? The same setup can be done by talking it through in your assistant.' }) as HTMLAnchorElement
     expect(link.getAttribute('href')).toBe('/chat')
+    expect(document.body.textContent).not.toMatch(/your assistant\.\s*your assistant/)
   })
 
   it('reads a document only once it has a name and words', async () => {

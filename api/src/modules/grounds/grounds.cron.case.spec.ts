@@ -1,3 +1,4 @@
+import { finishedOnceWhere, isAnAnswer, isFinishedOnce } from './an-answer-includes-a-refusal';
 import { GroundsCron } from './grounds.cron';
 import { GroundStatus, CheckInStatus } from '@prisma/client';
 import { GroundworkEvents } from '../../common';
@@ -7,6 +8,11 @@ import { GroundworkEvents } from '../../common';
  * recorded or released - the event was lost. It used to look only at session 1 of an ACTIVE ground
  * with no report; now every live ground, every answered round, and a decline is an answer.
  */
+const matches = (where: any, c: any): boolean =>
+  where.status?.in ? where.status.in.includes(c.status)
+    : where.status ? c.status === where.status
+      : (where.AND ?? []).includes(finishedOnceWhere) ? isFinishedOnce(c) : isAnAnswer(c);
+
 describe('GroundsCron.synthesisBackstop - GW-06', () => {
   function makeService(o: { parties: string[]; checkIns: any[]; recorded?: number[]; taken?: number[] }) {
     const emitted: any[] = [];
@@ -15,8 +21,9 @@ describe('GroundsCron.synthesisBackstop - GW-06', () => {
       ground: { findMany: jest.fn(async () => [{ id: 'g1' }]) },
       groundParticipant: { findMany: jest.fn(async () => o.parties.map((id) => ({ id }))) },
       checkIn: {
-        findMany: jest.fn(async ({ where }: any) => o.checkIns.filter((c) => where.status.in.includes(c.status))),
-        count: jest.fn(async ({ where }: any) => o.checkIns.filter((c) => c.sessionNumber === where.sessionNumber && (where.status.in ? where.status.in.includes(c.status) : c.status === where.status)).length),
+        /* Changed 28 December (retest 37, D-03-R37-02): the round reads "answered" and "finished once" from their one owner (an-answer-includes-a-refusal.ts), so a session opened again to take more words still counts; the stand-in reads the same rule. */
+        findMany: jest.fn(async ({ where }: any) => o.checkIns.filter((c) => matches(where, c))),
+        count: jest.fn(async ({ where }: any) => o.checkIns.filter((c) => c.sessionNumber === where.sessionNumber && matches(where, c)).length),
       },
       roundCompletion: {
         findUnique: jest.fn(async ({ where }: any) => ((o.recorded ?? []).includes(where.groundId_sessionNumber.sessionNumber) ? { id: 'rc' } : null)),

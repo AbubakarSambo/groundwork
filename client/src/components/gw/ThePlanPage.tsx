@@ -110,8 +110,8 @@ export function theTargetsCardHeading(cards: PlanCard[]): string {
   const days = [...new Set(cards.map((c) => c.saidOn).filter(Boolean) as string[])].sort()
   const when = days.length ? ` on ${whenItWas(`${days[days.length - 1]}T12:00:00Z`, 'dayAndMonthLong')}` : ''
   return cards.length === 1
-    ? `The target you gave in your check-in${when}. It goes on record only once you confirm it.`
-    : `The ${cards.length} targets you gave in your check-in${when}. They go on record only once you confirm them.`
+    ? `The target you gave in your check-in${when}. It counts only once you confirm it.`
+    : `The ${cards.length} targets you gave in your check-in${when}. They count only once you confirm them.`
 }
 
 export function TheTargetsYouGave({ groundId, cards }: { groundId: string; cards: PlanCard[] }) {

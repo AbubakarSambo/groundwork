@@ -9,6 +9,8 @@ describe('a piece of evidence says what is in it and what it is for', () => {
   });
   it('gives a summary, and what it is used for: proof for its item, else what Groundwork will do with it', () => {
     expect(src).toContain("summary: (reading.suggests ?? []).slice(0, 2)");
-    expect(src).toContain('usedFor: r.countsAsProof && r.itemName ? `Proof for ${r.itemName}, on the board.`');
+    /* Whether it is proof is read from the one owner of proof (the-proof-on-each-item.ts; D-12-R12-01), never a flag kept on the row. */
+    expect(src).toContain('usedFor: isProof(r) && r.itemName ? `Proof for ${r.itemName}, on the board.`');
+    expect(src).toContain('aFilingIsProof(r, provedDocuments)');
   });
 });

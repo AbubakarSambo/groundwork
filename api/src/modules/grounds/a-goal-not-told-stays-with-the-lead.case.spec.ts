@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { GroundsService } from './grounds.service';
 import { BoardService } from '../board/board.service';
 import { ReportsService } from '../reports/reports.service';
@@ -57,7 +58,7 @@ function contextFor(userId: string) {
     groundBaseline: { findFirst: jest.fn(async () => null) },
     personObjective: { findMany: jest.fn(async () => JSON.parse(JSON.stringify(GOALS))) },
     ground: { findFirst: async () => ground, findUnique: async () => ground },
-    user: { findUnique: jest.fn(async () => ({ role: role(userId), organizationId: 'org1' })) },
+    ...usersWhoBelongAtHome({ findUnique: jest.fn(async () => ({ role: role(userId), organizationId: 'org1' })) }),
     groundParticipant: { findFirst: async () => null, findMany: async () => [] },
     organization: { findUnique: async () => ({ subscriptionPlan: 'FREE', subscriptionStatus: 'ACTIVE', freeExtensionUsed: false }) },
     leadContextNote: { findMany: async () => [] },
@@ -85,7 +86,7 @@ function boardFor(userId: string) {
       for (const k of ['releasedAt', 'createdAt', 'updatedAt']) g.report[k] = new Date(g.report[k]);
       return g;
     }) }),
-    user: model({ findUnique: jest.fn(async () => ({ role: role(userId), organizationId: 'org1' })) }),
+    ...usersWhoBelongAtHome(model({ findUnique: jest.fn(async () => ({ role: role(userId), organizationId: 'org1' })) })),
     personObjective: model({ findMany: jest.fn(async (q: any) => GOALS.filter((g) => !q?.where?.awareness || g.awareness === q.where.awareness)) }),
   }, {
     get(target: any, prop: string) {
@@ -104,7 +105,7 @@ function reportFor(userId: string) {
     /* The You board reads the person's own patterns (29 September); none here. */
     patternDetection: { findMany: async () => [], updateMany: async () => ({ count: 0 }) },
     ground: { findUnique: jest.fn(async () => ({ initiatorId: WANJIRU, organizationId: 'org1', whoSeesTargets: 'EVERYBODY', scenario: 'OKR_ALIGNMENT', peersVisibleToEachOther: true, participants: people(), objectives: [] })) },
-    user: { findUnique: jest.fn(async () => ({ role: role(userId), organizationId: 'org1' })), findFirst: jest.fn(async () => null) },
+    ...usersWhoBelongAtHome({ findUnique: jest.fn(async () => ({ role: role(userId), organizationId: 'org1' })), findFirst: jest.fn(async () => null) }),
     groundDocument: { findMany: jest.fn(async () => []) },
     personObjective: { findMany: jest.fn(async (q: any) => GOALS.filter((g) => !q?.where?.awareness || g.awareness === q.where.awareness)) },
   };
@@ -268,7 +269,7 @@ describe('a goal not told for a week (decision 56, item 4), on the Context page'
       groundBaseline: { findFirst: jest.fn(async () => null) },
       personObjective: { findMany: jest.fn(async () => JSON.parse(JSON.stringify(oldGoals))) },
       ground: { findFirst: async () => ground, findUnique: async () => ground },
-      user: { findUnique: jest.fn(async () => ({ role: role(userId), organizationId: 'org1' })) },
+      ...usersWhoBelongAtHome({ findUnique: jest.fn(async () => ({ role: role(userId), organizationId: 'org1' })) }),
       groundParticipant: { findFirst: async () => null, findMany: async () => [] },
       organization: { findUnique: async () => ({ subscriptionPlan: 'FREE', subscriptionStatus: 'ACTIVE', freeExtensionUsed: false }) },
       leadContextNote: { findMany: async () => [] },
@@ -299,5 +300,20 @@ describe('a goal not told for a week (decision 56, item 4), on the Context page'
   it('Baraka, a colleague, still reads nothing about it', async () => {
     const got = await text(contextForWithOldGoal(BARAKA));
     expect(got).not.toMatch(/scheduling|stock counts/i);
+  });
+});
+
+/**
+ * A SENTENCE GOES WHOLE, NEVER CUT AT A QUOTE (N2: D-02-R11-01). D2U2's report stored a step that read only '" and record the answer
+ * directly.': the sentence about Wairimu's untold downtime goal was cut at the question mark inside her Friday question, the first half
+ * dropped and the tail kept. Both halves are one sentence, and it goes whole; the sentence after it stays.
+ */
+describe('a sentence with a question quoted in it, read by somebody the goal was not told to', () => {
+  const goal = 'Reefer plug-in downtime no more than 4 hours a week';
+  it('goes whole, and leaves no fragment behind', () => {
+    const step = 'Ask Wairimu Kamau, "Which reefers lost power this week, for how long, and who was told?" and record the answer directly, since reefer plug-in downtime no more than 4 hours a week is her aim. Then file it on the board.';
+    expect(withoutGoalsNotToldIn({ move: step }, [goal]).move).toBe('Then file it on the board.');
+    const notReached = 'The check-ins never asked Wairimu Kamau "Which reefers lost power this week, for how long, and who was told?", reefer plug-in downtime no more than 4 hours a week being her aim.';
+    expect(withoutGoalsNotToldIn({ about: [notReached] }, [goal]).about).toEqual([]);
   });
 });

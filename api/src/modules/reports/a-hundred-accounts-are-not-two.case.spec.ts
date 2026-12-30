@@ -1,3 +1,4 @@
+import { whoHasGivenAnAccount } from '../grounds/this-sessions-count';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -42,8 +43,11 @@ describe('what the shape asks for', () => {
     for (const section of [
       'whereTheyWantToGrow', 'whatMatters', 'whoTheyNeedToReach', 'dataTheyNeed',
       'whatTheyAlreadyHave', 'howTheyChooseWhoToWorkWith', 'whatWentWrong',
-      'byKindOfOrganisation', 'whereTheyWantDifferentThings', 'whereThisCouldBeUseful',
+      'byKindOfOrganisation', 'whereThisCouldBeUseful',
     ]) expect(props[section]).toBeDefined();
+    /* Changed 27 December 2026 (retest 34): where they want different things is the report's own differences, filled in when it is served
+       (account/a-board-reads-the-record-as-it-stands.spec.ts), so this read is never asked for a second list. */
+    expect(props.whereTheyWantDifferentThings).toBeUndefined();
   });
 
   /* A finding on a hundred accounts that does not say how many said it is an assertion nobody in
@@ -102,7 +106,9 @@ describe('and the synthesis runs it', () => {
   /* Counted as separate PEOPLE, not as completed check-ins: one person who answered twice is one
      account, and the merge in the open link deliberately keeps both of their sessions. */
   it('and counts people rather than check-ins', () => {
-    expect(SRC).toMatch(/new Set\(rows\.map\(\(r\) => r\.participantId\)\)\.size/);
+    /* A set of people, from the one count of the round (R4): everybody who has given an account, never a check-in count. */
+    const round: any = { bySession: { 1: { sessionNumber: 1, answered: ['amina', 'baraka'], declined: [] }, 2: { sessionNumber: 2, answered: ['amina'], declined: [] } } };
+    expect(whoHasGivenAnAccount(round).size).toBe(2);
   });
 
   /* A report that already succeeded must never be lost to the second read. */

@@ -26,6 +26,7 @@ import { whatTheySaid } from './the-plain-reading';
 import { turnTheirReplyIntoTheirCheckIn, theirWorkNow, thePersonBehind, type TheirCheckIn } from './what-their-reply-says';
 import { NOTHING_ABOUT_OTHERS } from './the-team-words';
 import { helpTheTeamMember } from './help-the-team-member';
+import { theWorkIsFollowedUp } from './the-work-is-followed-up';
 import { nudgeWhereItHelps, theApproverNamed, type TheNudgePorts } from './a-nudge-that-helps';
 import { hearAStandingInstruction, runTheStandingInstructions, theTeamSheMayAsk, type TheStandingPorts } from './standing-instructions';
 import { checkACorrectionOnTheTeamsWork } from './their-corrections';
@@ -207,8 +208,8 @@ export class TeamLoopService {
   get theMind(): TheTeamMind { return this.mind; }
 
   /** Her words that are a standing instruction, or her answer to one that is waiting. Null when they are neither. */
-  hearAnInstruction(a: { organizationId: string; userId: string | null; message: string; now?: Date; principalUserId?: string }): Promise<string | null> {
-    return hearAStandingInstruction(this.db, this.mind, { organizationId: a.organizationId, userId: a.userId, message: a.message, now: a.now ?? theQuietHoursNow(), principalUserId: a.principalUserId });
+  hearAnInstruction(a: { organizationId: string; userId: string | null; message: string; now?: Date; principalUserId?: string; readAsAnInstruction?: boolean }): Promise<string | null> {
+    return hearAStandingInstruction(this.db, this.mind, { organizationId: a.organizationId, userId: a.userId, message: a.message, now: a.now ?? theQuietHoursNow(), principalUserId: a.principalUserId, readAsAnInstruction: a.readAsAnInstruction, ports: this.ports() });
   }
 
   /** Her words that are a standing instruction, her yes to one, or a correction of what her team told Groundwork. Null when they are none of those. */
@@ -245,6 +246,8 @@ export class TeamLoopService {
     await this.prisma.withAdvisoryLock(CronLock.TEAM_LOOP_NUDGES, async () => {
       const run = await nudgeWhereItHelps(this.db, this.ports(), theQuietHoursNow()).catch((err) => { this.logger.warn(`The nudges failed: ${err?.message}`); return null; });
       if (run?.sent.length) this.logger.log(`Sent ${run.sent.length} nudge(s).`);
+      const work = await theWorkIsFollowedUp(this.db, this.ports(), theQuietHoursNow()).catch((err) => { this.logger.warn(`Following up the work asked for failed: ${err?.message}`); return null; });
+      if (work && (work.asked.length || work.told.length)) this.logger.log(`Followed up work with ${work.asked.length} person(s), and told ${work.told.length} who asked for it.`);
     });
   }
 }

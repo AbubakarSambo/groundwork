@@ -56,7 +56,8 @@ function makeService(
     coachingState,
   };
   const prompts: any = { getActiveContent: jest.fn(async (k: string) => (k === 'system' ? 'BASE' : Promise.reject(new Error('none')))) };
-  const anthropic: any = { respond: jest.fn(async (full: string) => { captured.push(full); return 'AI_REPLY'; }) };
+  /* Changed in the Halden round 3, group 12 review: the stand-in reply asks something. One that asks nothing is no longer sent as it is (the model is asked again, and then the check-in closes), which this spec, about the prompt, is not about. */
+  const anthropic: any = { respond: jest.fn(async (full: string) => { captured.push(full); return 'What happened next?'; }) };
   const context: any = { build: jest.fn(async () => ({ block: '' })) };
   const config: any = { get: jest.fn(() => enabled) };
   // config is the TENTH constructor argument, after events, documents, billing,
@@ -82,10 +83,11 @@ function makeService(
 const OUTSTANDING = {
   participantId: 'p1',
   currentStep: 'Gets to the person with budget and authority, even when it is awkward',
-  stepGivenAt: 3,
+  stepGivenAt: 2,
   staircase: null,
   staircasePosition: 0,
-  history: [{ step: 'Gets to the person with budget and authority, even when it is awkward', givenAtSession: 3, outcome: null }],
+  /* Chosen after check-in 2 and said in check-in 3, so check-in 4 asks what happened (round 3, group 14: a step is said before it is asked about). */
+  history: [{ step: 'Gets to the person with budget and authority, even when it is awkward', givenAtSession: 2, raisedAtSession: 3, outcome: null }],
 };
 
 /*
@@ -131,6 +133,16 @@ describe('with the flag on, the step reaches the assembled prompt', () => {
     expect(captured[0]).toMatch(/Last session's step/);
     expect(captured[0]).toMatch(/budget and authority/);
     expect(captured[0]).toMatch(/both complete answers/);
+  });
+
+  it('says a step chosen after the last check-in before it ever asks about it, in the prompt the model receives', async () => {
+    const notYetSaid = { ...OUTSTANDING, stepGivenAt: 3, history: [{ step: OUTSTANDING.currentStep, givenAtSession: 3, outcome: null }] };
+    const { service, captured } = makeService({ enabled: true, coachingRow: notYetSaid });
+    await service.sendMessage('ci1', 'user-1', 'hello');
+    expect(captured[0]).toMatch(/# One thing to try/);
+    expect(captured[0]).toMatch(/budget and authority/);
+    expect(captured[0]).toMatch(/First ask them what is behind it, and let them answer fully/);
+    expect(captured[0]).not.toMatch(/Last session's step/);
   });
 
   it('says nothing when there is no step outstanding, which is most sessions', async () => {

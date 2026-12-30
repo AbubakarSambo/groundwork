@@ -1,3 +1,4 @@
+import { thePromisesNow } from '../board/where-each-thing-stands-now';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
 /**
  * A WAIT ON A COLLEAGUE IS THE SPEAKER'S ACCOUNT, NOT A FACT ABOUT THE COLLEAGUE (decision 137;
@@ -93,12 +94,9 @@ export async function theConfirmedWaits(
   const onSomebody = waits.filter((w) => !!w.onParticipantId);
   const confirmed = new Set(waits.filter((w) => !w.onParticipantId).map((w) => w.id));
   if (!onSomebody.length) return confirmed;
-  const promises: TheirOwnPromise[] = await Promise.resolve(
-    prisma?.groundCommitment?.findMany?.({
-      where: { participantId: { in: [...new Set(onSomebody.map((w) => w.onParticipantId as string))] } },
-      select: { groundId: true, participantId: true, text: true },
-    }) ?? [],
-  ).catch(() => []);
+  const promises = await thePromisesNow<TheirOwnPromise>(prisma, { participantId: { in: [...new Set(onSomebody.map((w) => w.onParticipantId as string))] } }, {
+    select: { groundId: true, participantId: true, text: true },
+  });
   for (const w of onSomebody) if (theWaitIsConfirmed(w, Array.isArray(promises) ? promises : [])) confirmed.add(w.id);
   /*
    * OR THEY SAID IT IS THEIRS, IN THEIR OWN WORDS (messages test, fourth run). Joseph's week on Thursday 15 October said "Mercy Wairimu says
@@ -167,4 +165,17 @@ export function whatTheyTriedInFull(w: { triedSaid?: string | null; triedSaidAt?
   const day = at ? whenItWas(at, 'weekdayAndDay') : null;
   const words = String(w.triedSaid).replace(/\s+/g, ' ').trim().replace(/[.\s]+$/, '');
   return `${Who} said${day ? ` on ${day}` : ''}, “${words.charAt(0).toUpperCase()}${words.slice(1)}.”`;
+}
+
+/*
+ * WHEN THE WORDS OF WHAT THEY TRIED WERE SAID, FROM THE MESSAGE THAT HOLDS THEM (fix round 29, CB: D-02-R28-06). Since fix round 28 the waits
+ * writer keeps the moment of the message beside the words (triedSaidAt). A wait from before kept only the words, so every reader fell back to
+ * the day the wait was first raised: Kevin's "I asked her again on Wednesday", said on Friday 22 January, read "Kevin said on Monday 18
+ * January". The day is the latest of the speaker's own messages that holds those words, copied exactly as the writer copied them; none, none.
+ */
+const squashed = (t: unknown) => String(t ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+export function theMessageThatSaidIt<T extends { content: string; createdAt: Date | string }>(words: string | null | undefined, theirMessages: readonly T[]): T | null {
+  const w = squashed(words).replace(/[.\s]+$/, '');
+  if (!w) return null;
+  return [...theirMessages].filter((m) => squashed(m.content).includes(w)).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0] ?? null;
 }

@@ -46,7 +46,7 @@ describe('asking once, and the go-ahead', () => {
     expect(done).toBe('Thank you. I have written to Amina Yusuf. The WhatsApp message to Ibrahim Sule has to wait. WhatsApp does not let me message a new number first, so it goes when they write to me. I have no email address for Ibrahim Sule. Nothing has reached Ibrahim Sule yet. I will tell you what they say, and I will not ask you again.');
     const amina = w.sent.filter((m) => m.to === 'amina@example.com');
     expect(amina).toHaveLength(1);
-    expect(amina[0]).toMatchObject({ subject: 'Updates and support for your work from Groundwork', replyTo: 'assistant+halden-abuja@myground.work', text: emailToATeamMember('Ebele', 'the Abuja office', 'Amina').text });
+    expect(amina[0]).toMatchObject({ subject: 'Ebele asked me to get your updates', replyTo: 'assistant+halden-abuja@myground.work', text: emailToATeamMember('Ebele', 'the Abuja office', 'Amina').text });
     /* Ibrahim has only a number: his WhatsApp message is held, in his own delivery row, until the opening message is approved */
     expect(w.sent.filter((m) => m.to === 'ibrahim@example.com' || m.to === '+2348035550101')).toHaveLength(0);
     const rows = w.t.introductionDelivery.rows.filter((r: any) => r.audience === 'team');

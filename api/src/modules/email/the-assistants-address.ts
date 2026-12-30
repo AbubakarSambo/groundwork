@@ -47,11 +47,29 @@ export function whichOrganisationWasWrittenTo(address: string | null | undefined
   return SLUG.test(slug) ? slug : null;
 }
 
+/**
+ * GROUNDWORK'S OWN ADDRESS, WITH NO ORGANISATION IN IT: `assistant@<domain>`, the email twin of Groundwork's WhatsApp number (sign-up by
+ * chat, 11 December 2026). Somebody with no account writes here first; somebody with one reaches their own organisation's assistant.
+ * hello@ stays the company's own inbox.
+ */
+export function theAssistantItself(env: Env = process.env): string {
+  return `${LOCAL_PART}@${theAssistantMailDomain(env)}`;
+}
+
+/** Whether an address is Groundwork's own (theAssistantItself), in any of the forms mail carries it. */
+export function isTheAssistantItself(address: string | null | undefined, env: Env = process.env): boolean {
+  const raw = (address ?? '').trim().toLowerCase();
+  const angled = raw.match(/<([^>]+)>\s*$/);
+  return (angled ? angled[1] : raw).trim() === theAssistantItself(env);
+}
+
 /** The first of the addresses a message was sent to that is an assistant's, so a message copied to several people is still found. */
-export function whichOrganisationAmongThese(addresses: Array<string | null | undefined>, env: Env = process.env): { slug: string; address: string } | null {
+export function whichOrganisationAmongThese(addresses: Array<string | null | undefined>, env: Env = process.env): { slug: string | null; address: string } | null {
   for (const a of addresses) {
     const slug = whichOrganisationWasWrittenTo(a, env);
     if (slug) return { slug, address: String(a).trim().toLowerCase() };
   }
+  /* Written to Groundwork itself rather than to an organisation's assistant: the slug is worked out from who wrote. */
+  for (const a of addresses) if (isTheAssistantItself(a, env)) return { slug: null, address: theAssistantItself(env) };
   return null;
 }

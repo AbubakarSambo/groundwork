@@ -1,4 +1,6 @@
 import { withoutAConclusionNobodyDrew } from './a-conclusion-nobody-drew-is-never-sent';
+/* Changed in Halden round 3, group 12 (second change): no fixed closer is added any more; where nothing asks, the model's own words stand. */
+/* Halden round 3, group 12: the expected fallback changed from the fixed closer "What else should I know?", which is gone, to the plain question about what they said. */
 import { ConversationService } from './conversation.service';
 
 /** The one step every reply is saved through, as it ran for Brian's check-in, with his own words before the reply. */
@@ -20,7 +22,7 @@ const HIS_WORDS = ['The reply in Kasarani Foods v. Tumaini Traders was filed tod
 describe('Brian is never told what nobody said, and never accused', () => {
   it('the conclusion and the question that takes it as given are cut; a plain question is asked instead', () => {
     const out = withoutAConclusionNobodyDrew(SENT, HIS_WORDS, []);
-    expect(out.text).toBe('Understood. What else should I know?');
+    expect(out.text).toBe('Understood.');
     expect(out.cut).toEqual(['That it was filed today tells me it was not reviewed by Wanjiru.', "What made it impossible to get Wanjiru's review before filing?"]);
   });
 

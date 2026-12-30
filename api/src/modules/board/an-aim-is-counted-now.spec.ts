@@ -59,9 +59,12 @@ describe('an aim is counted from the deals, in its own month', () => {
 describe('every page reads an aim’s number through the one counter', () => {
   const src = (f: string) => fs.readFileSync(path.join(__dirname, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
+  /* Changed 20 December (one-source audit, R3): My work and the You page read their targets through where-each-thing-stands-now.ts
+     (theTargetsNow), which counts each one through theAimsCountedNow, so they no longer call the counter themselves. */
   it('My work, the You page, the board and the listener all count through an-aim-is-counted-now', () => {
-    expect(src('./my-work.ts')).toMatch(/withTheirCountNow\(/);
-    expect(src('../grounds/your-board.service.ts')).toMatch(/withTheirCountNow\(/);
+    expect(src('./my-work.ts')).toMatch(/theTargetsNow\(/);
+    expect(src('../grounds/your-board.service.ts')).toMatch(/theTargetsNow\(/);
+    expect(src('./where-each-thing-stands-now.ts')).toMatch(/theAimsCountedNow\(/);
     expect(src('./board.service.ts')).toMatch(/theAimsCountedNow\(/);
     expect(src('./board.listener.ts')).toMatch(/theAimsCountedNow\(/);
   });

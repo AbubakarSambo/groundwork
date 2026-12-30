@@ -15,7 +15,7 @@ const OUTAGE = [
   { text: 'An automated alert appeared in the incidents channel at 08:55.' },
 ];
 const FOUNDER = [{ text: 'Ada arranged our next meeting.' }, { text: 'I had a meeting with the investors on Monday.' }];
-const NO_MEETINGS = 'Nobody on record has said who arranged the meetings that happened';
+const NO_MEETINGS = 'ask who arranged it';
 
 const at = (d: number) => new Date(`2026-09-0${d}T09:00:00Z`);
 const person = (id: string, first: string, last: string, lead = false) => ({ id, partyType: lead ? PartyType.INITIATOR : PartyType.PARTICIPANT, roleAsDescribed: null, email: `${id}@ops.test`, createdAt: at(lead ? 1 : 2), user: { firstName: first, lastName: last } });
@@ -24,8 +24,8 @@ const overTimeFor = (lines: { text: string }[]) => {
   const meetingsOnRecord = aMeetingIsOnRecord(lines);
   return {
     sessions: 1, commitments: [], dependencies: [], patterns: [], gaps: [], stillOpen: [],
-    cannotTellYou: whatThisCannotTellYou({ documentsAttached: 0, peopleWhoAnswered: 2, peopleInvited: 2, anybodyAskedWhoArrangedThings: false, meetingsOnRecord }),
-    toSettleFirst: toSettleFirst({ commitments: [], dependencies: [], patterns: [], documentsAttached: 0, anybodySaidWhoArrangedThings: false, meetingsOnRecord }),
+    cannotTellYou: whatThisCannotTellYou({ documentsAttached: 0, peopleWhoAnswered: 2, peopleInvited: 2 }),
+    toSettleFirst: toSettleFirst({ commitments: [], dependencies: [], documentsAttached: 0, anybodySaidWhoArrangedThings: false, meetingsOnRecord }),
   };
 };
 const readAs = (overTime: any, participantId: string, isLead: boolean) =>
@@ -38,7 +38,7 @@ describe('who arranged the meetings', () => {
     expect(served.cannotTellYou).toContain('Nothing here is backed by a document. Every line is what somebody said, and none of it has been checked against anything outside this check-in.');
   });
   it('where somebody spoke of a meeting, it is still asked', () => {
-    expect(overTimeFor(FOUNDER).cannotTellYou.join(' ')).toContain(NO_MEETINGS);
+    expect(overTimeFor(FOUNDER).toSettleFirst.join(' ')).toContain(NO_MEETINGS);
   });
   it('Ben, who checks in, is not given the lead\'s questions, as before, and on the outage reads no meetings either', () => {
     const founder = readAs(overTimeForThisReader(overTimeFor(FOUNDER) as any, { isLead: false, participantId: 'p-ben' }), 'p-ben', false).overTime;

@@ -6,9 +6,10 @@
  *
  * "Proof asked for" fell from 50 to 53 on runs 8 to 10 to 37 on run-14, against a baseline of 42.
  * Nothing in the check-in told the model when proof was worth asking for: it asked when it happened
- * to think of it. So when a person says something is done and nothing shows it yet, the model is
- * told so, once, with the sentence, and asked to ask kindly for the smallest thing that would show
- * it. Context for the model, never a scripted line; the model still decides the turn.
+ * to think of it. Now the check-in reads where each thing stands as the account holds it (where-the-check-ins-work-stands.ts): a thing said
+ * done is "said to be done, on your word, with nothing filed that shows it yet" until something shows it, and the model asks for what it needs.
+ * The word list below is left only for the first check-in's order of questions
+ * (their-role-in-the-first-check-in.ts).
  */
 
 /** A piece of work somebody finished: a sale, a signature, a payment, a delivery. */
@@ -40,14 +41,6 @@ export function aClaimNothingShowsYet(turnsThisSession: readonly ATurn[]): strin
     if (done) return done.trim();
   }
   return null;
-}
-
-/** What the model is told. Empty where there is nothing to ask. */
-export function askForProofKindly(claim: string | null): string {
-  if (!claim) return '';
-  return `AND ONE THING THEY SAID IS DONE, WITH NOTHING THAT SHOWS IT YET:
-"${claim}"
-Ask kindly for the smallest thing that would show it, and say what it is for. Ask once in this check-in, in this turn or the next. For example: "A photo of the signed order is enough. Then it counts as proven." Or: "If you can forward the approval email, it goes on the record as confirmed." Never sound as if you doubt them. If they cannot, that is an answer: take it and do not ask again.`;
 }
 
 /** A number said as where things stand now or what was reached: "we have 30 clients", "we reached 200", "sales are at 4 million". */

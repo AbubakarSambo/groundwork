@@ -1,4 +1,6 @@
+import type { AWrittenEmail } from '../email/the-email-parts';
 import { theOutboxKey, mayItGo, letItGoAgain } from '../../common/the-one-outbox';
+import { theNameAfterAsk } from '../assistant/ask-name';
 /*
  * The one outbox key for a send. A message held for the night was claimed when it was held, so its morning send claims its own key: the held
  * queue sent Wanjiru's morning summary three times in eleven seconds (two-week check, 15 January).
@@ -18,7 +20,17 @@ import { OnModuleInit, Injectable, Logger, UnauthorizedException, BadRequestExce
 import { ConfigService } from '@nestjs/config';
 
 /** Did it go. One shape from both numbers; see sendMessage. */
-export type SendResult = { sent: boolean; status?: number; error?: string; /** Meta's id for the message, so a reply to it can be traced back (decision 106 item 1). */ messageId?: string };
+export type SendResult = {
+  sent: boolean; status?: number; error?: string; /** Meta's id for the message, so a reply to it can be traced back (decision 106 item 1). */ messageId?: string;
+  /**
+   * What became of the same words by email, where WhatsApp could not take them (byEmailInstead), as the email door said: sent, held for the
+   * person's quiet hours, or not sent at all (nobody on the roster with this number, already sent once, or held back by the door). Absent where
+   * no email was tried. A caller says "by email" only from this, never from the reason WhatsApp gave (Halden round 3, group 12 review).
+   */
+  byEmail?: 'sent' | 'held' | 'not sent';
+  /** The template it went as, where it went as one: a first contact carries shorter words than the rest (the-leads-daily-nudge.ts). */
+  template?: string;
+};
 
 /** The body Meta answered with, or nothing when it cannot be read. Never throws. */
 async function readTheBody(res: any): Promise<string> {
@@ -26,15 +38,22 @@ async function readTheBody(res: any): Promise<string> {
 }
 
 /** Meta's id for a message it accepted, from the body it answered with. Undefined when there is none. */
-/** WhatsApp refuses a text over 4,096 characters (B-144). Anything longer is cut at a sentence and says where the rest is. */
+/**
+ * WhatsApp refuses a text over 4,096 characters (B-144). Anything longer is cut at a sentence and says where the rest is. The last
+ * paragraph is kept whole after the cut, because that is where a message asks what it needs from the person: a long leave say-back
+ * ended "The rest is in Groundwork." and never asked "Shall I set it up like this?" (20-day run day 01, D-137).
+ */
 export const WHATSAPP_TEXT_LIMIT = 4096;
 const THE_REST_IS_IN_THE_APP = ' The rest is in Groundwork.';
 export function withinWhatsAppsLimit(text: string): string {
   if (text.length <= WHATSAPP_TEXT_LIMIT) return text;
-  const room = WHATSAPP_TEXT_LIMIT - THE_REST_IS_IN_THE_APP.length - 1;
-  const cut = text.slice(0, room);
+  const split = text.lastIndexOf('\n\n');
+  const last = split > 0 && text.length - split < WHATSAPP_TEXT_LIMIT / 4 ? text.slice(split) : '';
+  const body = last ? text.slice(0, split) : text;
+  const room = WHATSAPP_TEXT_LIMIT - THE_REST_IS_IN_THE_APP.length - last.length - 1;
+  const cut = body.slice(0, room);
   const at = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('.\n'), cut.lastIndexOf('\n'));
-  return `${(at > room / 2 ? cut.slice(0, at + 1) : cut.replace(/\s+\S*$/, '')).trimEnd()}${THE_REST_IS_IN_THE_APP}`;
+  return `${(at > room / 2 ? cut.slice(0, at + 1) : cut.replace(/\s+\S*$/, '')).trimEnd()}${THE_REST_IS_IN_THE_APP}${last}`;
 }
 
 export function theMessageIdIn(body: string): string | undefined {
@@ -57,6 +76,16 @@ export type SendContext = {
   afterTheNight?: boolean;
   /** The questions this message carries (executive-onboarding/information-gaps.ts anAskKey): marked asked here only when it really goes, kept with a held message. */
   sendKey?: string;
+  /** What makes this one message, where it is about no check-in (a carried message: its own id). Its email instead is sent once for this, not once a day. */
+  oneMessageKey?: string;
+  /** The same message as an email of its own, for when WhatsApp cannot take it (by-email-instead.ts). Otherwise its words are the email. */
+  mail?: AWrittenEmail;
+  /** Somebody asked for this one message now: an invitation on the lead's yes, or one she asked to send again. Like the invitation by email
+   * (the way back in), it is held only by the person's own "Not now", never by how many messages they have had today (D-289M). */
+  askedFor?: boolean;
+  /** What the message is about, in the words its writer gives its own email, for the email it goes as where WhatsApp cannot take it. Without one,
+   * the message's first sentence, which for a message that opens with a greeting was only "Hi Fatima" (the 21 December demo run, F1.5). */
+  subject?: string;
 };
 
 /**
@@ -84,24 +113,26 @@ export function metaErrorCode(body: string): string {
 }
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
+import { whatsAppReachesThem } from './whatsapp-reaches-them';
 import { META_REFUSED_IT, ALREADY_GO_BY_EMAIL, AN_OPENING, BY_EMAIL_ROUTINE, BY_EMAIL_AFTER_THEIR_OWN, THE_OPENING_EMAILS, oneMessage, theOnceKey, theSenderFor, theSubjectFor, theWordsForAnEmail, whatsAppCouldNotTakeIt } from './by-email-instead';
 import { hasBeenToldOnce, nowToldOnce } from '../engagement/a-message-sent-once';
 import { WhatsAppAddOnService } from '../billing/whatsapp-add-on.service';
 import { aPersonWhoWasRemoved } from '../participants/held-for-a-seat';
-import { aLocalForm, callingCodeOf, formsOfTheSameNumber, tidyANumber } from './a-number-whatsapp-can-reach';
-import { theCountryCodeOf, tidyANumberFor } from './the-organisations-country';
+import { aLocalForm, formsOfTheSameNumber, tidyANumber } from './a-number-whatsapp-can-reach';
+import { theSameNumberHere } from '../people/who-this-is';
+import { tidyANumberFor } from './the-organisations-country';
 import { itSendsFromTheirNumber, WHAT_SAYS_IT_WORKS, whatIsMissingFrom, NOTHING_WAS_SAVED_BECAUSE, THIS_IS_FOR_YOUR_OWN_NUMBER, THAT_IS_A_TEAM_MEMBERS_NUMBER, A_PHONE_NUMBER_IS_NOT_ITS_ID } from './a-connection-that-works';
 import { WhichNumber, inboundKeysFrom, whichNumberOf } from './one-number-per-conversation';
 import { GroundworksOwnNumber, OurNumber } from './groundworks-own-number';
 import { aSignInsNumberChanged } from './one-number-for-a-person';
 import { type SomebodyOnThePhone, thePersonsKey, theAnswerStillHolds, THIS_MESSAGE_IS_FOR } from './a-phone-several-people-share';
 import { FIRST_CONTACT, FIRST_CONTACT_NOT_APPROVED, theFirstContactLine } from './the-first-message-to-a-number';
-import { aRoutineWhatsApp, theirRoutineMessagesToday } from '../engagement/one-routine-message-a-day';
+import { inTheirTurn, whatBecomesOfIt } from '../engagement/one-routine-message-a-day';
 import { heldUntilTheMorning, QUIET_HOURS_HELD } from './quiet-hours-are-the-organisations';
 import { giveTheAskBack, theAskWent } from '../executive-onboarding/information-gaps';
 import { theQuietHoursNow } from '../../common/the-clock';
 import { GROUNDWORK_IS_PAUSED_THERE, CHECK_INS_ARE_PAUSED, thisOrganisationIsPaused } from '../billing/the-trial-grace';
-import { ATemplate, insideTheServiceWindow, isBusinessInitiated, WENT_BEFORE_THIS_RELEASE, NOT_TURNED_ON_QUIETLY, templateFor, theTemplateToUse, OUTSIDE_THE_WINDOW, THEY_SAID_STOP, FIRST_MESSAGES, APPROVALS, ONLY_HELD_BY_NOT_NOW, OPENING_OR_CLOSING, NOT_TODAY, THEY_SAID_NOT_NOW, NEVER_THE_FIRST_MESSAGE } from './a-message-outside-the-window';
+import { ATemplate, TEMPLATES, insideTheServiceWindow, isBusinessInitiated, WENT_BEFORE_THIS_RELEASE, templateFor, theTemplateToUse, OUTSIDE_THE_WINDOW, THEY_SAID_STOP, FIRST_MESSAGES, APPROVALS, ONLY_HELD_BY_NOT_NOW, NOT_TODAY, THEY_SAID_NOT_NOW, NEVER_THE_FIRST_MESSAGE } from './a-message-outside-the-window';
 
 /**
  * Single Groundwork-owned WhatsApp Business number, shared across every org -
@@ -114,8 +145,12 @@ import { ATemplate, insideTheServiceWindow, isBusinessInitiated, WENT_BEFORE_THI
  * of the app can wire against this service today and it goes live the
  * moment credentials land, with no code change.
  */
-/** The messages that say "in an hour" or "in half an hour": by the morning after a night held, the moment they were about has passed. */
-export const ABOUT_THE_NEXT_HOUR: ReadonlySet<string> = new Set(['opens-soon', 'closes-soon', 'closes-in-half-an-hour']);
+/**
+ * The messages about a moment in the night: "in an hour", "in half an hour", and that a quiet check-in has just closed. By the morning after a night
+ * held, the moment they were about has passed. A quiet check-in only ever closes once its day is over (whenAQuietSessionCloses), so its close note
+ * was always held, and went out at seven beside the next check-in's first question, three messages at once (the 21 December demo run, F4.E1).
+ */
+export const ABOUT_THE_NEXT_HOUR: ReadonlySet<string> = new Set(['opens-soon', 'closes-soon', 'closes-in-half-an-hour', 'closed-by-the-clock']);
 export const THE_HOUR_IT_WAS_ABOUT_HAS_PASSED = 'Held for quiet hours, and the hour it was about has passed; not sent';
 
 @Injectable()
@@ -192,7 +227,7 @@ export class WhatsAppService implements OnModuleInit {
    * goes by WhatsApp; the send record says why in the sentence the person reads in the app, and the
    * month's count of held messages goes up (at the limit, the admins are told once). Null when it may go.
    */
-  private async heldFor(organizationId: string | null, to: string, context: SendContext): Promise<SendResult | null> {
+  private async heldFor(organizationId: string | null, to: string, context: SendContext, text?: string): Promise<SendResult | null> {
     /* NOBODY WHO WAS REMOVED IS WRITTEN TO FIRST (run 7): the one owner of that is asked here, for every send Groundwork starts. A reply to somebody who just wrote still goes (the removal message is one). */
     if (isBusinessInitiated(String(context.kind ?? '').split(':')[0]) && (await aPersonWhoWasRemoved(this.prisma as any, { phone: to }))) {
       const result: SendResult = { sent: false, error: 'They were removed from the check-in, and nothing more is sent to them.' };
@@ -201,7 +236,7 @@ export class WhatsAppService implements OnModuleInit {
     }
     if (!organizationId) return null;
     /* GROUNDWORK IS PAUSED THERE (2 November 2026): nothing Groundwork starts goes, and nobody is told on WhatsApp why. Written
-       down, so the app and the daily delivery alert can say it. A reply to somebody who just wrote still goes. */
+       down, so the app and the daily delivery alert can say it. Somebody who writes is answered with the pause sentence instead (below). */
     if (isBusinessInitiated(String(context.kind ?? '').split(':')[0]) && (await thisOrganisationIsPaused(this.prisma, organizationId))) {
       const result: SendResult = { sent: false, error: GROUNDWORK_IS_PAUSED_THERE };
       await this.writeItDown(organizationId, to, result, { ...context, kind: `${context.kind}:paused` });
@@ -215,13 +250,24 @@ export class WhatsAppService implements OnModuleInit {
       return result;
     }
     if (!this.addOn) return null;
-    const may = await this.addOn.mayWeSend(organizationId, new Date(), to);
+    const may = await this.addOn.mayWeSend(organizationId);
     if (may.send) return null;
     const result: SendResult = { sent: false, error: may.saying };
     await this.writeItDown(organizationId, to, result, { ...context, kind: context.kind ? `${context.kind}:held` : 'held' });
-    await this.addOn.countHeld(organizationId, may.why);
+    await this.addOn.countHeld(organizationId);
     await this.tellThemItIsHeld(organizationId, to, context, may.saying).catch((err: any) => this.logger.warn(`Could not tell ${to} that WhatsApp is held: ${err?.message}`));
+    /* A REPLY IS NEVER LOST TO THE HOLD (D-03-R3-01). Grace wrote on WhatsApp while it was held; her answer was kept and
+       answered, and the answer went nowhere. What answers somebody who wrote goes by email instead, as any message WhatsApp could not take. */
+    if (text && !isBusinessInitiated(context.kind)) return this.withTheEmail(result, await this.byEmailInstead(organizationId, to, text, context, may.saying, true));
     return result;
+  }
+
+  /**
+   * CAN SOMEBODY BE REACHED ON WHATSAPP HERE (D-03-R3-01): the platform's switch, and the plan's monthly limit, by the same rule this door holds a message by. Whatever promises WhatsApp (the set-up's say-back, the invitation) reads this.
+   */
+  async reaches(organizationId: string, phone: string | null | undefined): Promise<boolean> {
+    if (!(await this.isEnabled().catch(() => false))) return false;
+    return !!phone && whatsAppReachesThem(this.prisma, organizationId, this.addOn ?? null);
   }
 
   /**
@@ -408,16 +454,6 @@ export class WhatsAppService implements OnModuleInit {
   }
 
   /**
-   * A ROW FOUND BY THE LOCAL FORM OF A NUMBER IS THE SAME NUMBER ONLY IN ITS OWN COUNTRY. "0801..."
-   * kept by a Nigerian organisation is "+234801..."; kept by a Kenyan one it is somebody else.
-   */
-  private async theSameNumber(organizationId: string | null, stored: string | null | undefined, incoming: string): Promise<boolean> {
-    if (!aLocalForm(stored)) return true;
-    const code = await theCountryCodeOf(this.prisma as any, organizationId);
-    return !!code && code === callingCodeOf(incoming);
-  }
-
-  /**
    * Send a WhatsApp message to a phone number. Returns true if actually sent
    * via the API, false if dev-logged only (no credentials configured yet).
    */
@@ -433,7 +469,7 @@ export class WhatsAppService implements OnModuleInit {
     let to = WhatsAppService.normalize(phoneNumber);
     const org = this.addOn ? await this.whoseMessage(context, to) : null;
     if (aLocalForm(phoneNumber)) to = await this.reachable(org, phoneNumber);
-    const held = (await this.heldFor(org, to, context)) ?? (await this.heldForTheNight(org, to, text, context));
+    const held = (await this.heldFor(org, to, context, text)) ?? (await this.heldForTheNight(org, to, text, context));
     if (held) return held;
     /* Free text only: a template's fixed words are Meta's and never pass through here. No internal name is ever sent (night quality run 2). */
     return this.sendOnOurNumber(org, to, aPersonNeverReadsAnInternalName(text, 'a WhatsApp reply', this.logger), context);
@@ -441,14 +477,17 @@ export class WhatsAppService implements OnModuleInit {
 
   /** Our own number, once the add-on and the limit have said it may go. */
   private async sendOnOurNumber(org: string | null, to: string, text: string, context: SendContext): Promise<SendResult> {
+    return inTheirTurn(this.prisma, context.askedFor ? null : context.kind, { phone: to }, () => this.sendOnOurNumberInTheirTurn(org, to, text, context));
+  }
+
+  private async sendOnOurNumberInTheirTurn(org: string | null, to: string, text: string, context: SendContext): Promise<SendResult> {
     const gate = await this.mayInitiate(org, to, context, 'ours', text);
     if (!gate.free) {
       if (gate.quiet) return { sent: false, error: gate.because };
       if (gate.template) { const ours = await this.ours(); return this.sendTemplate(ours.phoneNumberId ?? '', ours.accessToken ?? '', org, to, text, gate.template, gate.params ? { ...context, params: gate.params } : context); }
       const result: SendResult = { sent: false, error: gate.because };
       await this.writeItDown(org, to, result, context);
-      await this.byEmailInstead(org, to, text, context, gate.because);
-      return result;
+      return this.withTheEmail(result, await this.byEmailInstead(org, to, text, context, gate.because));
     }
     if (!(await this.isEnabled())) {
       /*
@@ -476,7 +515,7 @@ export class WhatsAppService implements OnModuleInit {
     const result = await this.post(ours.phoneNumberId ?? '', ours.accessToken ?? '', to, await this.namedForSomebodyInTwoOrganisations(org, to, text, context), context);
     if (result.sent) this.logger.log(`WhatsApp message sent to ${to}`);
     await this.writeItDown(org, to, result, context);
-    if (!result.sent && result.status) await this.byEmailInstead(org, to, text, context, META_REFUSED_IT);
+    if (!result.sent && result.status) return this.withTheEmail(result, await this.byEmailInstead(org, to, text, context, META_REFUSED_IT));
     return this.counted(org, result);
   }
 
@@ -557,14 +596,16 @@ export class WhatsAppService implements OnModuleInit {
    * A send Meta refused gives its key back, so it can be tried again. A read receipt claims nothing. the-one-door.spec.ts fails if any
    * other code reaches Meta.
    */
-  private async toMeta(phoneNumberId: string, accessToken: string, payload: Record<string, unknown>, key: string | null | typeof A_RECEIPT, signal?: AbortSignal): Promise<Response | typeof ALREADY_SENT> {
+  private async toMeta(phoneNumberId: string, accessToken: string, payload: Record<string, unknown> | FormData, key: string | null | typeof A_RECEIPT, signal?: AbortSignal): Promise<Response | typeof ALREADY_SENT> {
     const claims = key !== A_RECEIPT && !!key;
     if (claims && !(await mayItGo(this.prisma, key as string))) return ALREADY_SENT;
+    /* A file is uploaded to Meta's media first (it is no message, so it claims nothing); the message that carries it comes through here after. */
+    const upload = payload instanceof FormData;
     try {
-      const res = await fetch(`${this.graphBase()}/${phoneNumberId}/messages`, {
+      const res = await fetch(upload ? `${this.graphBase()}/${phoneNumberId}/media` : `${this.graphBase()}/${phoneNumberId}/messages`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        headers: { Authorization: `Bearer ${accessToken}`, ...(upload ? {} : { 'Content-Type': 'application/json' }) },
+        body: upload ? payload : JSON.stringify(payload),
         ...(signal ? { signal } : {}),
       });
       if (!res.ok && claims) await letItGoAgain(this.prisma, key as string);
@@ -596,6 +637,48 @@ export class WhatsAppService implements OnModuleInit {
       this.logger.error(`WhatsApp send failed for ${to}: ${err?.message}`);
       return { sent: false, error: String(err?.message ?? err).slice(0, 500) };
     }
+  }
+
+  /**
+   * A FILE SHE ASKED FOR, AS A WHATSAPP DOCUMENT (fix-plan-round-2, change C). Only as a reply, inside the 24 hours since she last wrote to this
+   * number, since Meta takes no file outside them. The file goes to Meta's media first, then a document message carries its id, its name and one
+   * line saying what it is, through the one door. Never throws: whether it went is in the result, and it is written down like every send.
+   */
+  async sendFileOn(via: WhichNumber, organizationId: string, phoneNumber: string, file: { filename: string; contentType: string; content: Buffer }, caption: string, context: SendContext = {}): Promise<SendResult> {
+    const to = await this.reachable(organizationId, phoneNumber);
+    const held = await this.heldFor(organizationId, to, context);
+    if (held) return held;
+    const own = via === 'theirs' ? await this.prisma.whatsAppConnection.findUnique({ where: { organizationId } }).catch(() => null) : null;
+    const theirs = !!own && itSendsFromTheirNumber(own);
+    const ours = theirs ? null : await this.ours();
+    const phoneNumberId = theirs ? own!.phoneNumberId : ours?.phoneNumberId;
+    const accessToken = theirs ? theirKey(own!, 'accessToken') : ours?.accessToken;
+    let result: SendResult;
+    if (!insideTheServiceWindow(await this.lastWroteOn(theirs ? 'theirs' : 'ours', organizationId, to))) result = { sent: false, error: OUTSIDE_THE_WINDOW };
+    else if (!phoneNumberId || !accessToken || (!theirs && !(await this.isEnabled()))) result = { sent: false, error: 'WhatsApp is not configured on this deployment' };
+    else {
+      try {
+        const form = new FormData();
+        form.append('messaging_product', 'whatsapp');
+        form.append('type', file.contentType);
+        form.append('file', new Blob([new Uint8Array(file.content)], { type: file.contentType }), file.filename);
+        const up = await this.toMeta(phoneNumberId, accessToken, form, A_RECEIPT);
+        const mediaId = up !== ALREADY_SENT && up.ok ? String(((await up.json().catch(() => ({}))) as any)?.id ?? '') : '';
+        if (!mediaId) result = { sent: false, status: up !== ALREADY_SENT ? up.status : undefined, error: 'Meta did not take the file' };
+        else {
+          const key = aKeyForThisSend(to, `${file.filename}:${crypto.createHash('sha256').update(file.content).digest('hex')}`, context);
+          const res = await this.toMeta(phoneNumberId, accessToken, { messaging_product: 'whatsapp', to: to.replace('+', ''), type: 'document', document: { id: mediaId, filename: file.filename, caption: withinWhatsAppsLimit(caption) } }, key);
+          if (res === ALREADY_SENT) result = { sent: false, error: ALREADY_SENT };
+          else if (!res.ok) { const body = await res.text().catch(() => ''); this.logger.error(`WhatsApp file send failed for ${to}: ${res.status} ${metaErrorCode(body)}`); result = { sent: false, status: res.status, error: body.slice(0, 500) || `HTTP ${res.status}` }; }
+          else result = { sent: true, status: res.status, messageId: theMessageIdIn(await readTheBody(res)) };
+        }
+      } catch (err: any) {
+        result = { sent: false, error: String(err?.message ?? err).slice(0, 500) };
+      }
+    }
+    if (result.sent && theirs) await this.prisma.whatsAppConnection.update({ where: { id: own!.id }, data: { lastOutboundAt: new Date() } }).catch(() => undefined);
+    await this.writeItDown(organizationId, to, result, context);
+    return this.counted(organizationId, result);
   }
 
   /**
@@ -687,8 +770,13 @@ export class WhatsAppService implements OnModuleInit {
   async sendFor(organizationId: string, phoneNumber: string, text: string, context: SendContext = {}): Promise<SendResult> {
     const to = await this.reachable(organizationId, phoneNumber);
     /* The one outbox is asked at the one door to Meta (toMeta, below), so a message held now claims its key only when it goes. */
-    const held = (await this.heldFor(organizationId, to, context)) ?? (await this.heldForTheNight(organizationId, to, text, context));
+    const held = (await this.heldFor(organizationId, to, context, text)) ?? (await this.heldForTheNight(organizationId, to, text, context));
     if (held) return held;
+    /* The day's one message is asked about, sent and written down in one turn of this person's, so two at once are never both the first (one-routine-message-a-day.ts). */
+    return inTheirTurn(this.prisma, context.askedFor ? null : context.kind, { phone: to }, () => this.sendForInTheirTurn(organizationId, to, text, context));
+  }
+
+  private async sendForInTheirTurn(organizationId: string, to: string, text: string, context: SendContext): Promise<SendResult> {
     const own = await this.prisma.whatsAppConnection.findUnique({ where: { organizationId } }).catch(() => null);
     /* A row that is switched off, or half set up and never proven, is no connection: Groundwork's own number (a-connection-that-works.ts). */
     if (!own || !itSendsFromTheirNumber(own)) return this.sendOnOurNumber(organizationId, to, text, context);
@@ -704,13 +792,12 @@ export class WhatsAppService implements OnModuleInit {
       if (gate.template) return this.sendTemplate(own.phoneNumberId, theirKey(own, 'accessToken'), organizationId, to, text, gate.template, gate.params ? { ...context, params: gate.params } : context);
       const result: SendResult = { sent: false, error: gate.because };
       await this.writeItDown(organizationId, to, result, context);
-      await this.byEmailInstead(organizationId, to, text, context, gate.because);
-      return result;
+      return this.withTheEmail(result, await this.byEmailInstead(organizationId, to, text, context, gate.because));
     }
     const result = await this.deliver(own.phoneNumberId, theirKey(own, 'accessToken'), to, await this.namedForSomebodyInTwoOrganisations(organizationId, to, text, context), context);
     if (result.sent) await this.prisma.whatsAppConnection.update({ where: { id: own.id }, data: { lastOutboundAt: new Date() } }).catch(() => undefined);
     await this.writeItDown(organizationId, to, result, context);
-    if (!result.sent && result.status) await this.byEmailInstead(organizationId, to, text, context, META_REFUSED_IT);
+    if (!result.sent && result.status) return this.withTheEmail(result, await this.byEmailInstead(organizationId, to, text, context, META_REFUSED_IT));
     return this.counted(organizationId, result);
   }
 
@@ -722,15 +809,15 @@ export class WhatsAppService implements OnModuleInit {
   async sendOn(via: WhichNumber, organizationId: string, phoneNumber: string, text: string, context: SendContext = {}): Promise<SendResult> {
     if (via === 'theirs') return this.sendFor(organizationId, phoneNumber, text, context);
     const to = await this.reachable(organizationId, phoneNumber);
-    const held = (await this.heldFor(organizationId, to, context)) ?? (await this.heldForTheNight(organizationId, to, text, context));
+    const held = (await this.heldFor(organizationId, to, context, text)) ?? (await this.heldForTheNight(organizationId, to, text, context));
     if (held) return held;
     return this.sendOnOurNumber(organizationId, to, text, context);
   }
 
   /** The list of check-ins, on the number the person wrote to. Our number sends the numbered text. */
-  async sendListOn(via: WhichNumber, organizationId: string, phoneNumber: string, body: string, rows: { id: string; title: string; description: string }[], fallbackText: string): Promise<boolean> {
-    if (via === 'theirs') return this.sendListFor(organizationId, phoneNumber, body, rows, fallbackText);
-    return (await this.sendOn('ours', organizationId, phoneNumber, fallbackText, { kind: 'which-one' })).sent;
+  async sendListOn(via: WhichNumber, organizationId: string, phoneNumber: string, body: string, rows: { id: string; title: string; description: string }[], fallbackText: string, context: SendContext = {}): Promise<boolean> {
+    if (via === 'theirs') return this.sendListFor(organizationId, phoneNumber, body, rows, fallbackText, context);
+    return (await this.sendOn('ours', organizationId, phoneNumber, fallbackText, context)).sent;
   }
 
   /** A file the person sent, fetched with the token of the number they sent it to. */
@@ -769,25 +856,28 @@ export class WhatsAppService implements OnModuleInit {
   /**
    * A LIST THEY CAN TAP. Meta's interactive list message, up to ten rows; the text fallback is the
    * numbered version, sent when the organisation has no connection of its own or the list is refused.
+   *
+   * The list asks about the message they just sent, so it is a reply to it (`answering`), held only as any reply is. It was a kind of its own,
+   * sent once a day in the same words, so Mercy's second "which check-in?" of the day never went while her words waited for her pick (D-242).
    */
-  async sendListFor(organizationId: string, phoneNumber: string, body: string, rows: { id: string; title: string; description: string }[], fallbackText: string): Promise<boolean> {
-    if (await this.heldFor(organizationId, WhatsAppService.normalize(phoneNumber), { kind: 'which-one' })) return false;
+  async sendListFor(organizationId: string, phoneNumber: string, body: string, rows: { id: string; title: string; description: string }[], fallbackText: string, context: SendContext = {}): Promise<boolean> {
+    if (await this.heldFor(organizationId, WhatsAppService.normalize(phoneNumber), context)) return false;
     const own = await this.prisma.whatsAppConnection.findUnique({ where: { organizationId } }).catch(() => null);
-    if (!own || !itSendsFromTheirNumber(own)) return (await this.sendOnOurNumber(organizationId, WhatsAppService.normalize(phoneNumber), fallbackText, { kind: 'which-one' })).sent;
+    if (!own || !itSendsFromTheirNumber(own)) return (await this.sendOnOurNumber(organizationId, WhatsAppService.normalize(phoneNumber), fallbackText, context)).sent;
     if (!theirKey(own, 'accessToken')) { this.logger.warn(`WhatsApp list not sent for org ${organizationId}: ${THEIR_KEYS_CANNOT_BE_OPENED}`); return false; }
     const to = WhatsAppService.normalize(phoneNumber).replace('+', '');
     try {
       const res = await this.toMeta(own.phoneNumberId, theirKey(own, 'accessToken') as string, {
         messaging_product: 'whatsapp', to, type: 'interactive',
         interactive: { type: 'list', body: { text: body.slice(0, 1024) }, action: { button: 'Choose', sections: [{ title: 'Your check-ins', rows: rows.slice(0, 10) }] } },
-      }, aKeyForThisSend(`+${to}`, fallbackText, { kind: 'which-one' }));
+      }, aKeyForThisSend(`+${to}`, fallbackText, context));
       if (res === ALREADY_SENT) return false;
       if (res.ok) { await this.counted(organizationId, { sent: true }); return true; }
       this.logger.warn(`WhatsApp list refused for ${to}: ${res.status}; sending the numbered text instead.`);
     } catch (err: any) {
       this.logger.warn(`WhatsApp list failed for ${to}: ${err?.message}; sending the numbered text instead.`);
     }
-    return (await this.counted(organizationId, await this.deliver(own.phoneNumberId, theirKey(own, 'accessToken'), `+${to}`, fallbackText, { kind: 'which-one' }))).sent;
+    return (await this.counted(organizationId, await this.deliver(own.phoneNumberId, theirKey(own, 'accessToken'), `+${to}`, fallbackText, context))).sent;
   }
 
   /**
@@ -827,16 +917,6 @@ export class WhatsAppService implements OnModuleInit {
    */
   private async mayInitiate(organizationId: string | null, to: string, context: SendContext, via: WhichNumber, text = ''): Promise<{ free: true } | { free: false; template: ATemplate | null; because: string; quiet?: boolean; params?: string[] }> {
     if (!isBusinessInitiated(context.kind)) return { free: true };
-    /*
-     * NOTHING NEW GOES TO AN ORGANISATION THAT NEVER TURNED WHATSAPP ON (decisions 78 and 88). The
-     * morning sweeps ask this before they read a row; the opening notice, the approvals, the questions
-     * and the reviews did not, and while the paid-add-on switch is off the add-on gate lets everything
-     * go. So it is asked here, once, for every message Groundwork starts except the report, which went
-     * before. An organisation that already had a number of its own connected keeps what it had.
-     */
-    if (organizationId && !WENT_BEFORE_THIS_RELEASE.has(context.kind as string) && !(await this.hasTurnedItOn(organizationId))) {
-      return { free: false, template: null, because: NOT_TURNED_ON_QUIETLY, quiet: true };
-    }
     const person = await this.prisma.person
       .findFirst({
         where: { phone: { in: formsOfTheSameNumber(to) }, ...(organizationId ? { organizationId } : {}) },
@@ -845,7 +925,7 @@ export class WhatsAppService implements OnModuleInit {
       })
       .catch(() => null);
     if (person?.whatsappStoppedAt || (await this.saidStopFrom(to))) return { free: false, template: null, because: THEY_SAID_STOP };
-    const often = await this.howOftenToday(to, context.kind);
+    const often = await this.howOftenToday(to, context.kind, context.askedFor);
     if (often) return { free: false, template: null, because: often, quiet: true };
     /*
      * THE WINDOW IS PER BUSINESS NUMBER (survey item 8). When the organisation has a number of its
@@ -888,17 +968,24 @@ export class WhatsAppService implements OnModuleInit {
       const ownFirstWords = context.paramsFor?.[first.name]?.[0];
       return { free: false, template: first, because: OUTSIDE_THE_WINDOW, params: [await this.nameOfTheOrganisation(organizationId), ownFirstWords ?? theFirstContactLine(context.kind, context.params, text)] };
     }
-    const chosen = theTemplateToUse(context.kind, approved, { params: context.params, paramsFor: context.paramsFor });
+    const organisation = context.paramsFor?.[TEMPLATES[FIRST_CONTACT].name] ? await this.nameOfTheOrganisation(organizationId) : undefined;
+    const chosen = theTemplateToUse(context.kind, approved, { params: context.params, paramsFor: context.paramsFor, organisation });
     return { free: false, template: chosen?.template ?? null, because: OUTSIDE_THE_WINDOW, ...(chosen?.params ? { params: chosen.params } : {}) };
   }
 
   /**
    * THE SAME MESSAGE BY EMAIL, WHEN WHATSAPP COULD NOT TAKE IT (Hafsah, 19 October, point 2; see by-email-instead.ts for every rule).
    * Never throws into the sender's flow: an email that could not go is a warning, and the WhatsApp record already says why.
+   *
+   * IT SAYS WHAT IT DID (Halden round 3, group 12 review). It returned nothing, so a caller that wanted to tell somebody "I have sent it by email"
+   * guessed it from WhatsApp's reason, and Musa read that while nothing went: nobody on the roster had the number, the once-key was already used
+   * that day, or the email door held it or held it back. Now: null where this message never goes by email (not one Groundwork starts, a reason
+   * that is not WhatsApp's, or one with its own email), otherwise what the email door did, or 'not sent'.
    */
-  private async byEmailInstead(organizationId: string | null, to: string, text: string, context: SendContext, because: string): Promise<void> {
+  private async byEmailInstead(organizationId: string | null, to: string, text: string, context: SendContext, because: string, aReplyHeldHere = false): Promise<'sent' | 'held' | 'not sent' | null> {
     const kind = context.kind ?? '';
-    if (!this.email || !organizationId || !isBusinessInitiated(kind) || !whatsAppCouldNotTakeIt(because) || ALREADY_GO_BY_EMAIL.has(kind)) return;
+    if (!this.email || !organizationId || ALREADY_GO_BY_EMAIL.has(kind)) return null;
+    if (!aReplyHeldHere && (!isBusinessInitiated(kind) || !whatsAppCouldNotTakeIt(because))) return null;
     try {
       const forms = formsOfTheSameNumber(to);
       /* Whose message it is: the check-in's own person, or the one person on this organisation's roster with this number. */
@@ -907,29 +994,39 @@ export class WhatsAppService implements OnModuleInit {
         : null;
       const onTheRoster: any = ci ? null : await Promise.resolve((this.prisma as any).person?.findFirst?.({ where: { organizationId, phone: { in: forms }, active: true }, select: { email: true } })).catch(() => null);
       const address = String(ci?.participant?.user?.email ?? ci?.participant?.email ?? onTheRoster?.email ?? '').trim();
-      if (!address || /@unclaimed\.invalid$/i.test(address)) return;
-      const once = theOnceKey(kind, context.checkInId, WhatsAppService.normalize(to), new Date());
-      if (await hasBeenToldOnce(this.prisma, once)) return;
+      if (!address || /@unclaimed\.invalid$/i.test(address)) return 'not sent';
+      /* Each reply is its own message: the one it answers and its words make it one. */
+      const oneKey = context.oneMessageKey ?? (aReplyHeldHere ? `${context.answering ?? 'reply'}.${crypto.createHash('sha256').update(text).digest('hex').slice(0, 16)}` : undefined);
+      const once = theOnceKey(kind, context.checkInId, WhatsAppService.normalize(to), new Date(), oneKey);
+      if (await hasBeenToldOnce(this.prisma, once)) return 'not sent';
       /* One channel per opening: an opening already told by email for this check-in is not told again. */
       if (AN_OPENING.has(kind) && ci?.createdAt) {
         const told = await Promise.resolve((this.prisma as any).notification?.findFirst?.({
           where: { channel: 'email', sender: { in: THE_OPENING_EMAILS }, outcome: { in: ['sent', 'held'] }, toAddress: { equals: address, mode: 'insensitive' }, createdAt: { gte: ci.createdAt } },
           select: { id: true },
         })).catch(() => null);
-        if (told) return;
+        if (told) return 'not sent';
       }
       const words = theWordsForAnEmail(text);
       const frontend = (this.config.get<string>('resend.frontendUrl') || '').replace(/\/$/, '');
       /* A message about a check-in that is still to answer links to it; the thank-you and the report do not. */
-      const link = context.checkInId && frontend && oneMessage(kind) !== 'report' && kind !== 'report-thanks' ? { label: 'Open your check-in', url: `${frontend}/checkin/${context.checkInId}` } : null;
-      const sender = theSenderFor(kind);
-      const send = sender === BY_EMAIL_ROUTINE ? this.email.sendTheRoutineMessageByEmail : sender === BY_EMAIL_AFTER_THEIR_OWN ? this.email.sendTheAnswerByEmail : this.email.sendTheMessageByEmail;
-      const went = await send.call(this.email, address, theSubjectFor(words), words, link?.label ?? null, link?.url ?? null, ci?.participantId ?? undefined);
+      const link = context.checkInId && frontend && oneMessage(kind) !== 'report' && kind !== 'report-thanks' ? { label: 'Check in', url: `${frontend}/checkin/${context.checkInId}` } : null;
+      const sender = aReplyHeldHere ? BY_EMAIL_AFTER_THEIR_OWN : theSenderFor(kind);
+      const said = [address, context.mail?.subject ?? (context.subject?.trim() || theSubjectFor(words)), context.mail ?? words, link?.label ?? null, link?.url ?? null, ci?.participantId ?? undefined] as const;
+      const went = sender === BY_EMAIL_ROUTINE ? await this.email.sendTheRoutineMessageByEmail(...said, undefined, undefined, undefined, organizationId)
+        : sender === BY_EMAIL_AFTER_THEIR_OWN ? await this.email.sendTheAnswerByEmail(...said, organizationId) : await this.email.sendTheMessageByEmail(...said, organizationId);
       await nowToldOnce(this.prisma, once, went, { sender, to: address });
       this.logger.log(`A ${kind} message WhatsApp could not take went by email instead (${went}).`);
+      return went === 'sent' ? 'sent' : went === 'held' ? 'held' : 'not sent';
     } catch (err: any) {
       this.logger.warn(`A ${kind} message WhatsApp could not take could not go by email either: ${err?.message}`);
+      return 'not sent';
     }
+  }
+
+  /** The send's result, with what became of the same words by email where that was tried. */
+  private withTheEmail(result: SendResult, byEmail: 'sent' | 'held' | 'not sent' | null): SendResult {
+    return byEmail ? { ...result, byEmail } : result;
   }
 
   /** Numbers the first message is on its way to, by when it was claimed. Only one introduction goes to a number: the very first message. */
@@ -964,7 +1061,7 @@ export class WhatsAppService implements OnModuleInit {
 
   /**
    * A MESSAGE GROUNDWORK STARTS, TO A NUMBER THAT IS ON TWO ORGANISATIONS' ROSTERS, SAYS WHICH ONE (B-123). Inside the 24 hours a reminder
-   * went as plain words, without "This is Groundwork, writing for Msingi Foods." and "Not you? Reply STOP.", which everybody else's reminder
+   * went as plain words, without "This is Ask Msingi Foods." and "Not you? Reply STOP.", which everybody else's reminder
    * carried; the one person who most needed the organisation named was the one who was not told. A reply to what the person wrote is
    * not started by Groundwork and is left as it is.
    *
@@ -976,7 +1073,7 @@ export class WhatsAppService implements OnModuleInit {
     try {
       const orgs = await this.whichOrganisations(to);
       const name = orgs.length < 2 ? null : orgs.find((o) => o.id === organizationId)?.name ?? (await this.nameOfTheOrganisation(organizationId));
-      const said = name ? `This is Groundwork, writing for ${name}. ${text} Not you? Reply STOP.` : text;
+      const said = name ? `This is Ask ${theNameAfterAsk(name)}. ${text} Not you? Reply STOP.` : text;
       const forWhom = await this.theFirstNameOnASharedPhone(organizationId, to, context.checkInId);
       return forWhom ? THIS_MESSAGE_IS_FOR(forWhom, said) : said;
     } catch {
@@ -997,11 +1094,11 @@ export class WhatsAppService implements OnModuleInit {
     return it?.firstName || null;
   }
 
-  /** The organisation's name, for "This is Groundwork, writing for ...". */
+  /** The name after "Ask" in "This is Ask ...": the organisation's short name (theNameAfterAsk). */
   private async nameOfTheOrganisation(organizationId: string | null): Promise<string> {
-    if (!organizationId) return 'your organisation';
+    if (!organizationId) return theNameAfterAsk(null);
     const org = await (this.prisma as any).organization?.findUnique?.({ where: { id: organizationId }, select: { name: true } })?.catch?.(() => null);
-    return org?.name?.trim() || 'your organisation';
+    return theNameAfterAsk(org?.name);
   }
 
   /**
@@ -1041,26 +1138,15 @@ export class WhatsAppService implements OnModuleInit {
       .catch((err: any) => this.logger.warn(`Could not record "${word}" from ${phoneNumber}: ${err?.message}`));
   }
 
-  /** Whether the organisation turned WhatsApp on (the add-on), or already had a number of its own. True when that cannot be read. */
-  private async hasTurnedItOn(organizationId: string): Promise<boolean> {
-    const org = await (this.prisma as any).organization?.findUnique?.({ where: { id: organizationId }, select: { whatsappAddOnOn: true, whatsappFreeUntil: true } })?.catch?.(() => null);
-    if (!org) return true;
-    if (org.whatsappAddOnOn) return true;
-    /* Every organisation's free WhatsApp month (Hafsah, 13 October 2026, evening): on without anybody turning it on. */
-    if (org.whatsappFreeUntil && new Date(org.whatsappFreeUntil).getTime() > Date.now()) return true;
-    const own = await this.prisma.whatsAppConnection?.findUnique?.({ where: { organizationId }, select: WHAT_SAYS_IT_WORKS })?.catch?.(() => null);
-    return itSendsFromTheirNumber(own);
-  }
-
   /**
    * HOW OFTEN GROUNDWORK HAS WRITTEN FIRST TODAY (decision 83, alongside decision 13). The one place
-   * every first message goes through: at most one a day to a person, or two on a day one of their
-   * check-ins opens or closes, and none after they replied "Not now" today. Null when this one may go.
+   * every first message goes through: at most one a day to a person, across email and WhatsApp, and
+   * none after they replied "Not now" today. Null when this one may go.
    * Read from the send record, by the person's number in every form it is kept in. The day is the
    * UTC day. A message held back here is not written down: it was not attempted, and the sweep that
    * wanted it tries again another day.
    */
-  private async howOftenToday(to: string, kind: string | undefined): Promise<string | null> {
+  private async howOftenToday(to: string, kind: string | undefined, askedFor?: boolean): Promise<string | null> {
     if (!kind || !(FIRST_MESSAGES.has(kind) || APPROVALS.has(kind) || ONLY_HELD_BY_NOT_NOW.has(kind))) return null;
     const now = new Date();
     const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
@@ -1072,22 +1158,9 @@ export class WhatsAppService implements OnModuleInit {
       ?.catch?.(() => []) ?? [];
     if ((rows ?? []).some((r) => r.kind === 'not-now')) return THEY_SAID_NOT_NOW;
     /* Approvals go straight away (decision 92): only the person's own "Not now" holds them, never how many they have had. */
-    if (APPROVALS.has(kind) || ONLY_HELD_BY_NOT_NOW.has(kind)) return null;
-    /*
-     * THE LEAD'S DAILY SUMMARY IS HER ONE ROUTINE MESSAGE OF THE DAY, AND IT WINS (standing decision, 18 October; Drop Access run 1,
-     * item 16). On 21 and 22 October Grace's summary was held back by routine mail sent earlier those mornings ("runs out in 7 days",
-     * "session 8 is complete"). Other routine mail to a lead now waits for the summary and folds into it (email.service.ts), so the
-     * summary is held only by a summary already sent, or by Friday's weekly insight, which takes its place (decision 105 item 2).
-     */
-    if (kind === 'lead-summary') {
-      return (rows ?? []).some((r) => /^(?:lead-summary|anchor-weekly-insight)(?::|$)/.test(r.kind ?? '')) ? NOT_TODAY : null;
-    }
-    const went = (rows ?? []).filter((r) => r.kind && FIRST_MESSAGES.has(r.kind.split(':')[0])).length;
-    if (went >= (OPENING_OR_CLOSING.has(kind) ? 2 : 1)) return NOT_TODAY;
-    /* ONE ROUTINE MESSAGE A DAY ACROSS EMAIL AND WHATSAPP (decision 109, item 6): a routine message does not go to somebody who has had a routine
-       email today. A check-in opening or closing is an exception, as it always was. */
-    if (aRoutineWhatsApp(kind) && (await theirRoutineMessagesToday(this.prisma as any, { phone: to })).email >= 1) return NOT_TODAY;
-    return null;
+    if (APPROVALS.has(kind) || ONLY_HELD_BY_NOT_NOW.has(kind) || askedFor) return null;
+    /* Everything else is one message a person a day across email and WhatsApp, decided in one place for both doors (one-routine-message-a-day.ts). */
+    return (await whatBecomesOfIt(this.prisma as any, kind, { phone: to }, now)) === 'goes' ? null : NOT_TODAY;
   }
 
   /** "Not now": nothing more is written first to this person today. Kept in the send record, which the rule above reads. */
@@ -1112,6 +1185,11 @@ export class WhatsAppService implements OnModuleInit {
    * everything Groundwork starts outside the 24 hours recorded as not sent (Drop Access, October).
    * A message on our number, for an organisation that has its own, is ours too.
    */
+  /** Whether Groundwork may write first to a new number for this organisation: its first-contact template is approved and listed for the number it sends from. */
+  async canSendFirstContact(organizationId: string): Promise<boolean> {
+    return !!templateFor(FIRST_CONTACT, await this.approvedFor(organizationId));
+  }
+
   private async approvedFor(organizationId: string | null, via: WhichNumber = 'theirs'): Promise<readonly string[]> {
     if (organizationId && via === 'theirs') {
       const own = await this.prisma.whatsAppConnection
@@ -1138,13 +1216,13 @@ export class WhatsAppService implements OnModuleInit {
         template: { name: template.name, language: { code: template.language }, components: template.components(text, context.params) },
       }, aKeyForThisSend(to, text, context));
       if (res === ALREADY_SENT) return { sent: false, error: ALREADY_SENT };
-      result = res.ok ? { sent: true, status: res.status, messageId: theMessageIdIn(await readTheBody(res)) } : { sent: false, status: res.status, error: (await res.text().catch(() => '')).slice(0, 500) };
+      result = res.ok ? { sent: true, status: res.status, messageId: theMessageIdIn(await readTheBody(res)), template: template.name } : { sent: false, status: res.status, error: (await res.text().catch(() => '')).slice(0, 500) };
     } catch (err: any) {
       result = { sent: false, error: err?.message ?? 'template send failed' };
     }
     await this.writeItDown(organizationId, to, result, { ...context, kind: `${context.kind}:template` });
     /* Meta answered and refused it: the same words go by email instead (by-email-instead.ts). */
-    if (!result.sent && result.status) await this.byEmailInstead(organizationId, to, text, context, META_REFUSED_IT);
+    if (!result.sent && result.status) return this.withTheEmail(result, await this.byEmailInstead(organizationId, to, text, context, META_REFUSED_IT));
     return this.counted(organizationId, result);
   }
 
@@ -1375,7 +1453,7 @@ export class WhatsAppService implements OnModuleInit {
     if (all.length < 2 || !this.addOn) return all;
     const works: { id: string; name: string }[] = [];
     for (const o of all) {
-      const may = await this.addOn.mayWeSend(o.id, new Date(), rawNumber).catch(() => ({ send: true as const }));
+      const may = await this.addOn.mayWeSend(o.id).catch(() => ({ send: true as const }));
       if (may.send) works.push(o);
     }
     return works.length ? works : all;
@@ -1392,10 +1470,10 @@ export class WhatsAppService implements OnModuleInit {
    * organisations" and "who is writing", so a number People shows is always one a message from it finds. A local form counts only in
    * its own country.
    */
-  private async whoIsOnTheNumber(rawNumber: string, organizationId?: string): Promise<SomebodyOnTheNumber[]> {
+  async whoIsOnTheNumber(rawNumber: string, organizationId?: string): Promise<SomebodyOnTheNumber[]> {
     const found = await whoIsReachedOnTheNumber(this.prisma, formsOfTheSameNumber(rawNumber), organizationId);
     const same: SomebodyOnTheNumber[] = [];
-    for (const f of found) if (await this.theSameNumber(f.organization.id, f.number, rawNumber)) same.push(f);
+    for (const f of found) if (await theSameNumberHere(this.prisma, f.organization.id, f.number, rawNumber)) same.push(f);
     return same;
   }
 

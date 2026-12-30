@@ -4,6 +4,8 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BoardPage } from './BoardPage'
 import { boardApi } from '@/api/board'
+/* The board draws Today's share for its check-in (R7-4): what the server puts on Today for the board this spec serves. */
+vi.mock('@/lib/the-leads-share-of-today', async () => (await import('@/test/todays-share-of-a-board')).theLeadsShareForASpec)
 
 /**
  * SECOND BOARD REVIEW, WORDING: A DECISION'S OWNER IS SAID IN WORDS, NOT STAPLED ON AS A FRAGMENT.
@@ -34,8 +36,8 @@ const base = {
   ],
 }
 
-function renderBoard(decisions: any[]) {
-  ;(boardApi.get as any).mockResolvedValue({ ...base, decisions })
+function renderBoard(decisions: any[], more: Record<string, unknown> = {}) {
+  ;(boardApi.get as any).mockResolvedValue({ ...base, decisions, ...more })
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={qc}>
@@ -61,18 +63,34 @@ describe('a decision’s owner, on the lead’s rows in "What needs you"', () =>
    * the review found. "Decision needed" stays correct for a decision with no source to point to
    * at all (the "Lead and team" case, above, is `source: 'divergence'`).
    */
-  it('reads "This comes from a blocker that keeps coming back." for "Nobody has been named to decide this."', async () => {
-    renderBoard([{ question: 'Who owns the backup transporter decision?', why: 'Someone cannot move until this is decided.', owner: 'Nobody has been named to decide this.', source: 'blocker' }])
+  /*
+   * RETEST 9, D-03-R9-03: "keeps coming back" is said only where the board's own card for the same wait counts it raised more than once.
+   * These two cases had no count, and asserted the label with nothing behind it; the first now carries a wait raised three times, the
+   * second a wait with no count, which is "This comes from a blocker.", the prototype's tag for a blocker raised once.
+   *
+   * SINCE FIX PLAN 15 (U2b): how often a wait was raised has no source, so the row never says it "keeps coming back", however many times
+   * the board's card counts; it says only that it comes from a blocker (api grounds/what-a-board-puts-on-today.ts).
+   */
+  it('reads "This comes from a blocker.", never that it keeps coming back, for "Nobody has been named to decide this." raised three times', async () => {
+    renderBoard(
+      [{ question: 'Who owns the backup transporter decision?', why: 'Someone cannot move until this is decided.', owner: 'Nobody has been named to decide this.', source: 'blocker', ref: 'wait-w1' }],
+      { blockers: [{ id: 'w1', raised: { times: 3, says: 'This has been raised 3 times, from 1 September to 23 September.' } }] },
+    )
     await screen.findByText('Who owns the backup transporter decision?')
-    expect(screen.getByText('This comes from a blocker that keeps coming back.')).toBeTruthy()
+    expect(screen.getByText('This comes from a blocker.')).toBeTruthy()
+    expect(document.body.textContent).not.toContain('keeps coming back')
     expect(screen.queryByText('Nobody has been named to decide this.')).toBeNull()
     expect(screen.queryByText('Decision needed')).toBeNull()
   })
 
-  it('reads "This comes from a blocker that keeps coming back." for a non-person label such as "the pipeline"', async () => {
-    renderBoard([{ question: 'Somebody is waiting on a decision, so it needs deciding.', why: 'Someone cannot move until this is decided.', owner: 'the pipeline', source: 'blocker' }])
+  it('reads "This comes from a blocker." for a non-person label such as "the pipeline", raised once', async () => {
+    renderBoard(
+      [{ question: 'Somebody is waiting on a decision, so it needs deciding.', why: 'Someone cannot move until this is decided.', owner: 'the pipeline', source: 'blocker', ref: 'wait-w2' }],
+      { blockers: [{ id: 'w2', raised: { times: 1, says: 'This was raised once, on 16 January.' } }] },
+    )
     await screen.findByText('Somebody is waiting on a decision, so it needs deciding.')
-    expect(screen.getByText('This comes from a blocker that keeps coming back.')).toBeTruthy()
+    expect(screen.getByText('This comes from a blocker.')).toBeTruthy()
+    expect(screen.queryByText('This comes from a blocker that keeps coming back.')).toBeNull()
     expect(screen.queryByText('the pipeline', { selector: 'span' })).toBeNull()
     expect(screen.queryByText('Decision needed')).toBeNull()
   })

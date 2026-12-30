@@ -1,7 +1,7 @@
 import { GroundsCron } from '../grounds/grounds.cron';
 import { theOpeningNeverReachedThem, itHasBeenOpenLongEnough, CATCH_UP_KIND } from './a-person-the-opening-never-reached';
 import { theCheckInIsOpen, theCheckInIsStillOpen } from '../whatsapp/what-goes-to-a-phone';
-import { TEMPLATES, templateFor, FIRST_MESSAGES, OPENING_OR_CLOSING } from '../whatsapp/a-message-outside-the-window';
+import { TEMPLATES, templateFor, FIRST_MESSAGES } from '../whatsapp/a-message-outside-the-window';
 import { aRoutineWhatsApp } from './one-routine-message-a-day';
 
 /**
@@ -56,20 +56,23 @@ describe('the catch-up is the opening notice\'s own words and its own template, 
   it('reads the same as the opening notice, and goes as checkin_open', () => {
     const w = { firstName: 'Chidi', label: 'Sales team, Q4' };
     expect(theCheckInIsStillOpen(w).text).toBe(theCheckInIsOpen(w).text);
-    expect(theCheckInIsStillOpen(w).text).toBe('Hi Chidi, your check-in for Sales team, Q4 is open. It takes about ten minutes, and you can answer right here. Reply START to begin.');
+    expect(theCheckInIsStillOpen(w).text).toBe('Hi Chidi, your check-in for Sales team, Q4 is open. It takes about ten minutes, and you can answer right here. Just reply when you are ready.');
     expect(TEMPLATES[CATCH_UP_KIND].name).toBe('checkin_open');
     expect(templateFor(CATCH_UP_KIND, ['checkin_open'])?.name).toBe('checkin_open');
     expect(templateFor(CATCH_UP_KIND, [])).toBeNull();
   });
   it('is counted as a routine message, and is not an opening, so it never makes a second message in a day', () => {
     expect(FIRST_MESSAGES.has(CATCH_UP_KIND)).toBe(true);
-    expect(OPENING_OR_CLOSING.has(CATCH_UP_KIND)).toBe(false);
     expect(aRoutineWhatsApp(`${CATCH_UP_KIND}:template`)).toBe(true);
     expect(aRoutineWhatsApp('checkin-open')).toBe(false);
   });
 });
 
 describe('the morning job', () => {
+  /* The reminders are sent on working days, so the clock is set to a Monday morning (NOW), as the other engagement specs set theirs, and this
+     passes whatever day it is run. */
+  beforeEach(() => jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'queueMicrotask'] }));
+  afterEach(() => jest.useRealTimers());
   function aMorning(opts: { sends?: any[]; engaged?: boolean; chasingStopped?: boolean; chaseAfterDays?: number[]; opened?: Date } = {}) {
     const sendFor = jest.fn(async (..._a: any[]) => ({ sent: true }));
     const row = {
@@ -97,7 +100,7 @@ describe('the morning job', () => {
     expect(sendFor).toHaveBeenCalledTimes(1);
     const [org, phone, text, ctx] = sendFor.mock.calls[0];
     expect([org, phone]).toEqual(['org-1', '+254712345678']);
-    expect(text).toBe('Hi Chidi, your check-in for Sales team, Q4 is open. It takes about ten minutes, and you can answer right here. Reply START to begin.');
+    expect(text).toBe('Hi Chidi, your check-in for Sales team, Q4 is open. It takes about ten minutes, and you can answer right here. Just reply when you are ready.');
     expect(ctx).toEqual({ checkInId: 'ci-1', kind: CATCH_UP_KIND, params: ['Chidi', 'Sales team, Q4'] });
   });
 

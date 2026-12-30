@@ -1,4 +1,4 @@
-import { checksInOnlyWhenTheyChoose, owesThisSession } from '../grounds/the-lead-checks-in-when-they-choose';
+import { owesThisSession } from '../grounds/the-lead-checks-in-when-they-choose';
 import { isNotLetInYet } from '../grounds/who-an-admin-did-not-let-in';
 
 /**
@@ -16,14 +16,15 @@ export interface SomebodyInTheRound {
   managingOnly?: boolean | null;
   /** The lead (INITIATOR) checks in when they choose and is never left to check in (decision 133). */
   partyType?: string | null;
-  user?: { email?: string | null; firstName?: string | null; isActive?: boolean | null; deletedAt?: Date | null; awaitingOrgApproval?: boolean | null } | null;
+  user?: { email?: string | null; firstName?: string | null; isActive?: boolean | null; deletedAt?: Date | null } | null;
+  notLetIn?: boolean;
   checkIns: { id?: string }[];
 }
 
 export interface WhoIsLeft { names: string[]; count: number }
 
 export function whoIsLeftToCheckIn(everyone: SomebodyInTheRound[], not: { justCheckedIn: string; readerEmail: string }): WhoIsLeft {
-  const left = everyone.filter((p) => p.id !== not.justCheckedIn && owesThisSession(p) && p.checkIns.length === 0 && !isNotLetInYet(p)
+  const left = everyone.filter((p) => p.id !== not.justCheckedIn && owesThisSession(p, everyone) && p.checkIns.length === 0 && !isNotLetInYet(p)
     && p.user?.email !== not.readerEmail && !(p.user && (p.user.isActive === false || p.user.deletedAt)));
   return { names: left.map((p) => p.user?.firstName?.trim() ?? '').filter(Boolean), count: left.length };
 }

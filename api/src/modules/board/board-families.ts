@@ -550,6 +550,8 @@ export const BOARD_WHITELIST = [
   /* How each agreement is known (week 6b), beside the agreements themselves. A mark, never a rating. */
   'agreementMarks',
   'divergences',
+  /* What is still open, from the account (whatIsStillOpenSaid), the same sentences the report lists. */
+  'stillOpen',
   'centralQuestion',
   'engagement',
   // A gap between two accounts, produced by the synthesis under a rule that

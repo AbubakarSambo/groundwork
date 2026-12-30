@@ -1,5 +1,6 @@
 import { aTitleIs, theExceptionsSaid, theNumberSaid, whoSaid, type ASetting, type AnException, type ForWhom, type WhoKind } from '../suites/who-a-rule-is-for';
 import type { APersonHere } from '../suites/the-people-and-their-lines';
+import { A_NUMBER } from '../../common/a-number-as-written';
 
 /**
  * THE ROLE MAP AND THE NUMBERS FOR SOME PEOPLE, SAID IN ASK (Batch S, S3 and S6: "Everything that can be set up on screen can also
@@ -22,20 +23,32 @@ export interface ALine { userId: string; toUserId: string }
 
 const tidy = (s: string) => s.trim().replace(/\s+/g, ' ').replace(/^[“"']|[”"'.!]+$/g, '').trim();
 
-/** The one person these words name, by full name, then first name, then last name. Null for nobody or more than one. */
-export function thePersonNamed(words: string, people: Pick<APersonHere, 'userId' | 'name' | 'firstName'>[]): string | null {
+/**
+ * EVERYBODY THESE WORDS COULD NAME, THE WAY A PERSON WOULD FIND THEM (D-13-R4-02). By the full name; else by the first name; else by
+ * every word said being a word of their name, so "Brian Mugisha" finds "Brian Mugisha S13" and "Mugisha" finds him too. Two people
+ * called Brian are both given back, for the caller to narrow or to ask which one. Empty when nobody here has that name.
+ */
+export function thePeopleNamed<P extends Pick<APersonHere, 'userId' | 'name'> & { firstName?: string }>(words: string, people: P[]): P[] {
   const w = tidy(words).toLowerCase().replace(/(?:'s|’s)$/, '');
-  if (!w) return null;
+  if (!w) return [];
+  const said = w.split(' ');
+  const wordsOf = (p: P) => p.name.toLowerCase().split(/\s+/);
   for (const pick of [
-    (p: { name: string }) => p.name.toLowerCase() === w,
-    (p: { firstName: string }) => p.firstName.toLowerCase() === w,
-    (p: { name: string }) => p.name.toLowerCase().split(' ').slice(-1)[0] === w,
+    (p: P) => p.name.toLowerCase() === w,
+    (p: P) => (p.firstName ?? p.name.split(' ')[0]).toLowerCase() === w,
+    (p: P) => said.every((x) => wordsOf(p).includes(x)),
   ]) {
-    const found = people.filter((p) => pick(p as any) && p.name);
-    if (found.length === 1) return found[0].userId;
-    if (found.length > 1) return null;
+    const found = people.filter((p) => p.name && pick(p));
+    if (found.length) return found;
   }
-  return null;
+  return [];
+}
+
+/** The one person these words name (thePeopleNamed), or whoever is writing when they say "I", "me" or "my". Null for nobody or more than one. */
+export function thePersonNamed(words: string, people: Pick<APersonHere, 'userId' | 'name' | 'firstName'>[], writerUserId: string | null = null): string | null {
+  if (writerUserId && /^(?:i|me|my|myself)$/i.test(tidy(words))) return writerUserId;
+  const found = thePeopleNamed(words, people);
+  return found.length === 1 ? found[0].userId : null;
 }
 
 /** "Amina, Brian and Chidi" as each name. */
@@ -44,7 +57,7 @@ const namesIn = (words: string) => tidy(words).split(/\s*,\s*|\s+and\s+|\s*&\s*/
 /**
  * The reporting lines said, or null when the message is not that, or names anybody who is not here. Never a question.
  */
-export function reportingLinesIn(message: string, people: Pick<APersonHere, 'userId' | 'name' | 'firstName'>[]): ALine[] | null {
+export function reportingLinesIn(message: string, people: Pick<APersonHere, 'userId' | 'name' | 'firstName'>[], writerUserId: string | null = null): ALine[] | null {
   /* A pasted list of reporting lines, one on each line, is read line by line (the role map as a document, 21 November 2026). */
   const t = tidy((message ?? '').replace(/\s*\n+\s*/g, '; '));
   if (!t || /\?\s*$/.test(message ?? '')) return null;
@@ -53,16 +66,16 @@ export function reportingLinesIn(message: string, people: Pick<APersonHere, 'use
     let below: string[] = [];
     let above = '';
     const m1 = /^(.+?)\s+(?:now\s+)?reports?\s+(?:directly\s+)?to\s+(.+)$/i.exec(clause);
-    const m2 = /^(.+?)(?:'s|’s)\s+(?:line\s+)?manager\s+is\s+(.+)$/i.exec(clause);
+    const m2 = /^(.+?)(?:'s|’s|(?<=^my))\s+(?:line\s+)?manager\s+is\s+(.+)$/i.exec(clause);
     const m3 = /^(.+?)\s+manages\s+(.+)$/i.exec(clause);
     if (m1) { below = namesIn(m1[1]); above = m1[2]; }
     else if (m2) { below = namesIn(m2[1]); above = m2[2]; }
     else if (m3) { below = namesIn(m3[2]); above = m3[1]; }
     else return null;
-    const to = thePersonNamed(above, people);
+    const to = thePersonNamed(above, people, writerUserId);
     if (!to || !below.length) return null;
     for (const b of below) {
-      const id = thePersonNamed(b, people);
+      const id = thePersonNamed(b, people, writerUserId);
       if (!id || id === to) return null;
       out.push({ userId: id, toUserId: to });
     }
@@ -135,7 +148,7 @@ function theClausesOf(message: string): string[] {
 function theNumberIn(raw: string): { who: string; n: number; unit: ASetting | null } | null {
   const clause = raw.replace(/\s+(?:of\s+(?:annual\s+)?leave|a\s+year|per\s+year|each\s+year|a\s+week|per\s+week|each\s+week)\b/gi, '');
   const spend = /^(.+?)(?:(?:'s|’s|s’|s')\s+managers?)?\s+(?:can\s+|may\s+)?(?:approve|approves|sign\s+off)\s+(?:spending\s+|requests\s+)?(?:of\s+)?up\s+to\s+(?:[A-Z]{3}\s*)?([\d,]+(?:\.\d+)?)\s*(k)?$/i.exec(clause);
-  const m = spend ?? /^(.+?)\s+(?:get|gets|have|has|are\s+given|is\s+given|should\s+get|should\s+have|work|works|give|gives|are\s+asked\s+for|is\s+asked\s+for|owe|owes)?\s*(\d[\d,]*)\s*(days?|hours?|hrs?)?$/i.exec(clause);
+  const m = spend ?? new RegExp(String.raw`^(.+?)\s+(?:get|gets|have|has|are\s+given|is\s+given|should\s+get|should\s+have|work|works|give|gives|are\s+asked\s+for|is\s+asked\s+for|owe|owes)?\s*(${A_NUMBER})\s*(days?|hours?|hrs?)?$`, 'i').exec(clause);
   if (!m) return null;
   const n = Number(m[2].replace(/,/g, '')) * (spend && m[3] ? 1000 : 1);
   if (!Number.isFinite(n)) return null;

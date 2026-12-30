@@ -1,5 +1,6 @@
 import { runsItForAPattern } from '../patterns/who-reads-a-pattern';
-import type { AMemoryFile, ReaderKind } from './the-memory-format';
+import type { AMemoryFile, ASection, ReaderKind } from './the-memory-format';
+import { howMuchHistoryThereIs } from './the-organisations-history';
 
 /**
  * WHO MAY READ WHICH SECTION OF A MEMORY FILE. The one place that decides it (docs/groundwork-memory-system.md, section 9).
@@ -32,7 +33,7 @@ export async function theReaderOf(prisma: any, userId: string, organizationId: s
   };
 }
 
-export function mayReadAs(reader: TheReader, file: Pick<AMemoryFile, 'header'>, as: readonly ReaderKind[]): boolean {
+export function mayReadAs(reader: TheReader, file: Pick<AMemoryFile, 'header'>, as: readonly ReaderKind[], section?: Pick<ASection, 'sentBy'>): boolean {
   const scope = file.header.scope;
   return as.some((k) => {
     switch (k) {
@@ -43,6 +44,7 @@ export function mayReadAs(reader: TheReader, file: Pick<AMemoryFile, 'header'>, 
       case 'team': return !!scope.groundId && (reader.runs.has(scope.groundId) || reader.takesPartIn.has(scope.groundId));
       case 'person': return !!scope.participantId && [...reader.takesPartIn.values()].includes(scope.participantId);
       case 'project-people': return !!scope.userIds?.includes(reader.userId);
+      case 'sent-it': return !!section?.sentBy?.includes(reader.userId);
       default: return false;
     }
   });
@@ -51,7 +53,12 @@ export function mayReadAs(reader: TheReader, file: Pick<AMemoryFile, 'header'>, 
 /** The sections of a file this reader may read, and only those. */
 export function theSectionsFor<F extends Pick<AMemoryFile, 'header' | 'sections'>>(reader: TheReader, file: F): F['sections'] {
   if (file.header.retired) return [];
-  return file.sections.filter((s) => s.statements.length > 0 && mayReadAs(reader, file, s.readers));
+  const readable = file.sections.filter((s) => s.statements.length > 0 && mayReadAs(reader, file, s.readers, s));
+  if (file.header.subject?.kind !== 'history' || !readable.length) return readable;
+  /* The organisation's history: how much there is is counted once, here, over what this reader may read (the-organisations-history.ts). */
+  const asOf = String(file.header.updatedAt ?? '').slice(0, 10) || readable.flatMap((s) => s.statements.map((st) => st.asOf)).sort().pop()!;
+  const howMuch = howMuchHistoryThereIs(readable, asOf);
+  return howMuch ? [howMuch, ...readable] : readable;
 }
 
 /**

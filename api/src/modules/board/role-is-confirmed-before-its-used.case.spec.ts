@@ -1,52 +1,51 @@
-import { needsRoleConfirmation, roleConfirmationQuestion, LOW_CONFIDENCE_CONFIRM_THRESHOLD } from './function-detection';
-import { RoleFunction, MIN_COACHING_CONFIDENCE } from './role-maps';
+import { needsRoleConfirmation, roleConfirmationQuestion } from './function-detection';
+import { RoleFunction } from './role-maps';
 
 /**
- * A ROLE GUESSED WITH LOW CONFIDENCE IS CONFIRMED BEFORE IT IS USED (decision 57, item 5).
+ * A ROLE IS CONFIRMED ONCE, IN THE PERSON'S OWN CHECK-IN (decision 57, item 5; Halden round 3, group 13).
  *
- * The threshold is the existing MIN_COACHING_CONFIDENCE, not a new number - see the comment on
- * LOW_CONFIDENCE_CONFIRM_THRESHOLD for why. These tests fix that reuse in place: if the two ever
- * drift apart, a read could be confident enough to coach from but never asked about, or asked about
- * something it was already confident enough to act on.
+ * It was asked only below a confidence of 0.5, so a read the model called clear was never put to anybody, and four liaison officers were
+ * read as finance and engineering all quarter with no confirmation ever sent (R100). Now any read nobody has confirmed or corrected is
+ * asked about once. A title the check-in's kind of work agrees with counts as confirmed (Hafsah, 16 October 2026).
  */
-describe('the threshold to ask is the one the product already coaches from', () => {
-  it('is exactly MIN_COACHING_CONFIDENCE', () => {
-    expect(LOW_CONFIDENCE_CONFIRM_THRESHOLD).toBe(MIN_COACHING_CONFIDENCE);
-  });
-});
-
 describe('needsRoleConfirmation', () => {
-  it('asks when a function was guessed below the threshold and nobody has confirmed it', () => {
-    expect(needsRoleConfirmation({ fn: RoleFunction.SALES, confidence: 0.4 }, null)).toBe(true);
+  it('asks whenever there is a read and nobody has confirmed it, however sure the read is', () => {
+    expect(needsRoleConfirmation({ fn: RoleFunction.SALES }, null)).toBe(true);
+    expect(needsRoleConfirmation({ fn: RoleFunction.GOVERNMENT_LIAISON }, null)).toBe(true);
   });
 
-  it('does not ask when there is no guess at all', () => {
-    expect(needsRoleConfirmation({ fn: null, confidence: 0 }, null)).toBe(false);
+  it('does not ask when there is no read at all', () => {
+    expect(needsRoleConfirmation({ fn: null }, null)).toBe(false);
   });
 
-  it('does not ask once it has been confirmed', () => {
-    expect(needsRoleConfirmation({ fn: RoleFunction.SALES, confidence: 0.4 }, new Date())).toBe(false);
+  it('does not ask once it has been confirmed or corrected', () => {
+    expect(needsRoleConfirmation({ fn: RoleFunction.SALES }, new Date())).toBe(false);
   });
 
-  it('does not ask when the read already clears the coaching threshold', () => {
-    expect(needsRoleConfirmation({ fn: RoleFunction.SALES, confidence: 0.6 }, null)).toBe(false);
-  });
-
-  it('does not ask exactly at the threshold (the same boundary coaching already uses)', () => {
-    expect(needsRoleConfirmation({ fn: RoleFunction.SALES, confidence: MIN_COACHING_CONFIDENCE }, null)).toBe(false);
+  it('does not ask when the check-in\'s kind of work already agrees with it', () => {
+    expect(needsRoleConfirmation({ fn: RoleFunction.SALES }, null, 'sales org')).toBe(false);
+    expect(needsRoleConfirmation({ fn: RoleFunction.SALES }, null, 'a law firm matter')).toBe(true);
   });
 });
 
 describe('roleConfirmationQuestion, plain words, in the person\'s own check-in or the lead\'s Context page', () => {
-  it('matches decision 57\'s own example for sales', () => {
+  /* N-ROLE-ASKED (3 December 2026): decision 57's own wording broke two of our guards ("it sounds like" is a phrase we do not use,
+     and the "or" half was cut as a second question), so it never reached anybody whole. One question, then their own words. */
+  it('asks one plain question for sales, then invites their own words', () => {
     expect(roleConfirmationQuestion(RoleFunction.SALES)).toBe(
-      'It sounds like most of your work is sales. Is that right, or would you describe it differently?',
+      'From what you have told me, most of your work is selling. Is that right? If not, tell me in your own words what you do.',
     );
   });
 
   it('reads as one plain sentence for a multi-word function too', () => {
     expect(roleConfirmationQuestion(RoleFunction.PROJECT_MANAGEMENT)).toBe(
-      'It sounds like most of your work is project management. Is that right, or would you describe it differently?',
+      'From what you have told me, most of your work is running projects. Is that right? If not, tell me in your own words what you do.',
+    );
+  });
+
+  it('says the new liaison work in plain words', () => {
+    expect(roleConfirmationQuestion(RoleFunction.GOVERNMENT_LIAISON)).toBe(
+      'From what you have told me, most of your work is working with government offices. Is that right? If not, tell me in your own words what you do.',
     );
   });
 });

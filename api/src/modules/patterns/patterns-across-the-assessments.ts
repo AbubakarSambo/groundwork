@@ -28,7 +28,8 @@
  * participant never reads the lead's judgement. Nothing here is a label on a person: each line says what happened, in their
  * words, and where.
  */
-import type { AnItem, TheAssessment } from '../conversation/the-assessment';
+import { inWords } from '../../common/how-long-a-check-in-takes';
+import { aPromiseOfTheirOwn, whenItWasSaid, type AnItem, type TheAssessment } from '../conversation/the-assessment';
 
 export type APatternKey =
   | 'slipping-promises'
@@ -57,6 +58,16 @@ export interface AnInstance {
   words: string[];
   /** True only when the first of `words` was typed word for word: only then is it quoted (their-words-as-said.ts). */
   saidWordForWord?: boolean;
+  /** For a claim somebody else in the check-in says otherwise about: that person's line, from the record, so both lines are read side by side. */
+  saidOtherwise?: ALineThatSaysOtherwise;
+}
+
+export interface ALineThatSaysOtherwise {
+  who: string; on: string | null; words: string; saidWordForWord: boolean;
+  /** The line's id on the record, so what it is about is the record's (fix round 29, CB). */
+  lineId?: string;
+  /** What the line says, as the model wrote it in the third person, for a line not typed word for word: its own words may say "I" of somebody else. */
+  says?: string;
 }
 
 export interface APatternAcrossAssessments {
@@ -129,11 +140,14 @@ export interface AnAssessmentSeen {
 
 const text = (v: unknown) => String(v ?? '').trim();
 const day = (on: string | null) => (on ? on.slice(0, 10) : null);
+/** The day the item was said, from its own messages (the-assessment.ts, whenItWasSaid). */
+const saidOn = (s: AnAssessmentSeen, item: AnItem | null | undefined): string | null => day(whenItWasSaid(s.assessment, item, s.on));
 const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] || name;
 /** Their words in quotation marks, as the end of a sentence: the sentence's own full stop is theirs when they gave one. */
 const quote = (s: string) => { const w = s.trim().replace(/^"+|"+$/g, ''); return /[.?!]$/.test(w) ? `"${w}"` : `"${w}."`; };
 const lowerFirst = (s: string) => s.replace(/\.$/, '').replace(/^([A-Z])(?=[a-z])/, (c) => c.toLowerCase());
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/* A count inside a sentence reads as a word up to ten ("two things"), by the one helper for it. */
+const plural = (n: number, one: string, many: string) => `${inWords(n)} ${n === 1 ? one : many}`;
 
 /** The conversations that count: a missed session holds nothing, so it is simply not there. */
 const answered = (seen: AnAssessmentSeen[]) => seen.filter((s) => s.assessment && s.assessment.about?.howItEnded !== 'missed');
@@ -182,7 +196,7 @@ function thePromisesRead(seen: AnAssessmentSeen[]) {
 
 const thePromise = (due: AnItem) => text(due.promise) || text(due.words);
 const promiseInstance = (r: APromiseRead): AnInstance => ({
-  checkInId: r.s.checkInId, sessionNumber: r.s.sessionNumber, on: day(r.s.on), item: thePromise(r.due), words: text(r.due.words) ? [text(r.due.words)] : [], saidWordForWord: r.due.saidWordForWord === true,
+  checkInId: r.s.checkInId, sessionNumber: r.s.sessionNumber, on: saidOn(r.s, r.due), item: thePromise(r.due), words: text(r.due.words) ? [text(r.due.words)] : [], saidWordForWord: r.due.saidWordForWord === true,
 });
 
 /* ---------------------------------------------------------------------------------------------------------------------
@@ -191,11 +205,13 @@ const promiseInstance = (r: APromiseRead): AnInstance => ({
  * RECORD (fix plan, group 4: round 38 flagged Aisha, Joseph and Mercy, who had proof). The record's evidence is every document
  * in every one of their check-ins, each with the claims it proves: the claims it was given with (the same message of theirs),
  * the claim it names in its own check-in or the one before (`provesItem`), and so every later report of the same claim. A claim
- * the read itself marked proved is its own evidence. An instance is a claim whose proof was asked for or promised (`proofAsked`)
- * and never came anywhere. One nobody asked proof for is a question for next time.
+ * the read itself marked proved is its own evidence. Another person's word is never proof; a claim somebody else in the check-in
+ * says too, or that a document somebody else shared with the check-in bears out (the read's `theRecord`, "agrees", judged by the model
+ * from the record: Msingi round 8, R8-6), is BACKED, and is not counted against them (Hafsah, 6 December 2026, group H). An instance is a claim somebody else's line goes against ("says otherwise", both lines kept), or one whose proof
+ * was asked for or promised (`proofAsked`) and that nothing has backed since. One nobody asked proof for is a question for next time.
  * ------------------------------------------------------------------------------------------------------------------- */
 
-interface AClaimRead { key: string; s: AnAssessmentSeen; claim: AnItem; proved: boolean }
+interface AClaimRead { key: string; s: AnAssessmentSeen; claim: AnItem; proved: boolean; backed: boolean }
 
 const theMessages = (i: AnItem) => new Set(((i.from ?? []) as unknown[]).map(Number).filter(Number.isFinite));
 const shareAMessage = (a: AnItem, b: AnItem) => { const m = theMessages(b); return [...theMessages(a)].some((n) => m.has(n)); };
@@ -207,49 +223,82 @@ export function theEvidenceOnTheRecord(seen: AnAssessmentSeen[]): { checkInId: s
     const claims = (s.assessment.claims ?? []) as AnItem[];
     return ((s.assessment.documents ?? []) as AnItem[]).map((d) => {
       const named = text(d.provesItem);
-      const here = claims.filter((c) => shareAMessage(c, d) || (named && text(c.id) === named)).map((c) => ownKey(s, c));
+      /* Where the read said which claim in that message the file shows (proof "proved"), the file proves that claim and no other. Only where
+         it marked none does the file stand for the message it came with. Wairimu sent an outage notice in the message that said "Kenya
+         cleared 22 shipments"; the read marked the outage proved, and the 22 still read as proved work (round 4 review). */
+      const inItsMessage = claims.filter((c) => shareAMessage(c, d));
+      const shown = inItsMessage.some((c) => c.proof === 'proved') ? inItsMessage.filter((c) => c.proof === 'proved') : inItsMessage;
+      const here = claims.filter((c) => shown.includes(c) || (named && text(c.id) === named)).map((c) => ownKey(s, c));
       const before = prev && named ? [`${prev}/${named}`] : [];
       return { checkInId: s.checkInId, document: d, proves: [...here, ...before] };
     });
   });
 }
 
-function theClaimsRead(seen: AnAssessmentSeen[]) {
+/**
+ * WHETHER TWO LINES ARE ABOUT THE SAME ITEM, AS THE ACCOUNT TIES THEM (fix round 28, BG: D-02-R28-08). A claim is weighed against another
+ * person's line only where both are about one item of the check-in's account: Neema's 7 o'clock call to Musa was set against Musa's "nothing
+ * else open on my side" of 17 January, and she read as somebody saying things nothing backs. Every pair is one item where no account is read.
+ * The other line is read as the record holds it, its own words and what the account ties it to, never the writer's sentence about it
+ * (`says`), which could name an item the line never did (fix round 29, CB).
+ */
+export type AreAboutOneItem = (claim: string, otherLine: Pick<ALineThatSaysOtherwise, 'lineId' | 'words'>) => boolean;
+const ANY_PAIR: AreAboutOneItem = () => true;
+
+function theClaimsRead(seen: AnAssessmentSeen[], aboutOneItem: AreAboutOneItem = ANY_PAIR) {
   const claims = new Map<string, AClaimRead>();
   /* Which earlier item a later one is the same as, so proof anywhere settles it. */
   const sameAs = new Map<string, string>();
   const root = (k: string) => { let r = k; const been = new Set<string>(); while (sameAs.has(r) && !been.has(r)) { been.add(r); r = sameAs.get(r)!; } return r; };
   for (const s of answered(seen)) {
     const prev = s.assessment.comparedWithLastTime?.previousCheckInId;
-    for (const c of (s.assessment.claims ?? []) as AnItem[]) {
+    for (const read of (s.assessment.claims ?? []) as AnItem[]) {
+      const other = read.otherLine as ALineThatSaysOtherwise | undefined;
+      const c = read.theRecord === 'says otherwise' && !aboutOneItem(theClaim(read), { lineId: other?.lineId, words: String(other?.words ?? '') }) ? { ...read, theRecord: undefined, otherLine: undefined } as AnItem : read;
       const key = ownKey(s, c);
       const earlier = prev && text(c.previousItem) ? `${prev}/${text(c.previousItem)}` : null;
       if (earlier && claims.has(root(earlier))) sameAs.set(key, root(earlier));
       const r = root(key);
       const proved = c.proof === 'proved';
+      /* Settled by the person who runs the check-in (keepItSettledByTheLead): nobody is asked to prove it again, and nothing says it is unbacked. */
+      const backed = proved || c.theRecord === 'agrees' || !!c.settledByTheLead;
       const had = claims.get(r);
-      if (had) { had.proved = had.proved || proved; had.claim = { ...had.claim, proofAsked: had.claim.proofAsked === true || c.proofAsked === true }; }
-      else claims.set(r, { key: r, s, claim: c, proved });
+      /* The latest read of the record wins: a claim somebody agrees with later is no longer one somebody says otherwise about. */
+      if (had) {
+        had.proved = had.proved || proved;
+        had.backed = had.backed || backed;
+        had.claim = { ...had.claim, proofAsked: had.claim.proofAsked === true || c.proofAsked === true, ...(c.theRecord ? { theRecord: c.theRecord, otherLine: c.otherLine } : {}) };
+      } else claims.set(r, { key: r, s, claim: c, proved, backed });
     }
   }
-  for (const e of theEvidenceOnTheRecord(seen)) for (const k of e.proves) { const r = claims.get(root(k)); if (r) r.proved = true; }
+  for (const e of theEvidenceOnTheRecord(seen)) for (const k of e.proves) { const r = claims.get(root(k)); if (r) { r.proved = true; r.backed = true; } }
   const all = [...claims.values()];
   const needed = all.filter((c) => c.claim.needsProof === true);
   /* Every report of a claim the record settles, in the check-in it was said in and in their words: what the board's lines read. */
   const settled = answered(seen).flatMap((s) => ((s.assessment.claims ?? []) as AnItem[])
-    .filter((c) => claims.get(root(ownKey(s, c)))?.proved && text(c.words)).map((c) => ({ checkInId: s.checkInId, words: text(c.words) })));
+    .filter((c) => claims.get(root(ownKey(s, c)))?.backed && text(c.words)).map((c) => ({ checkInId: s.checkInId, words: text(c.words) })));
   return {
     settled,
-    proved: all.filter((c) => c.proved),
-    neededAndProved: needed.filter((c) => c.proved),
-    askedAndNotProved: needed.filter((c) => !c.proved && c.claim.proofAsked === true),
-    notAskedYet: needed.filter((c) => !c.proved && c.claim.proofAsked !== true),
+    /* Work proved: a claim with proof that the read says is a piece of their own work done (`isWork`), never a reading or a fact sent with
+       a file ("the compressor is old", "Yoghurt and milk are moving fast anyway"; group H, 6 December 2026). A read made before it said so
+       keeps what it had: a claim with proof, unless the read said it needed none. */
+    provedWork: all.filter((c) => c.proved && (typeof c.claim.isWork === 'boolean' ? c.claim.isWork : c.claim.needsProof !== false)),
+    neededAndBacked: needed.filter((c) => c.backed),
+    /*
+     * WHAT NOTHING BACKS (Msingi rounds 5 to 7, R5-13): a claim somebody else's line goes against, or one nothing has backed since proof
+     * was asked for. Never a claim only for having no file: Tobi was named for three true claims, and Lerato, whose "count done and
+     * loaded" stood against Imani still waiting for the count file, was missed. Only a claim proof could show: two lines go against each
+     * other both ways round, and Imani's "still waiting" is not something she could be asked to prove (group H, 6 December 2026).
+     */
+    notBacked: all.filter((c) => !c.backed && c.claim.needsProof === true && (c.claim.theRecord === 'says otherwise' || c.claim.proofAsked === true)),
+    notAskedYet: needed.filter((c) => !c.backed && c.claim.proofAsked !== true && c.claim.theRecord !== 'says otherwise'),
   };
 }
 
 const theClaim = (c: AnItem) => text(c.claim) || text(c.words);
 const claimInstance = (r: AClaimRead): AnInstance => ({
-  checkInId: r.s.checkInId, sessionNumber: r.s.sessionNumber, on: day(r.s.on), item: theClaim(r.claim), words: text(r.claim.words) ? [text(r.claim.words)] : [], saidWordForWord: r.claim.saidWordForWord === true,
+  checkInId: r.s.checkInId, sessionNumber: r.s.sessionNumber, on: saidOn(r.s, r.claim), item: theClaim(r.claim), words: text(r.claim.words) ? [text(r.claim.words)] : [], saidWordForWord: r.claim.saidWordForWord === true,
+  ...(r.claim.theRecord === 'says otherwise' && r.claim.otherLine && typeof r.claim.otherLine === 'object' ? { saidOtherwise: r.claim.otherLine as ALineThatSaysOtherwise } : {}),
 });
 
 /* ---------------------------------------------------------------------------------------------------------------------
@@ -267,7 +316,7 @@ function theWaitsTheyActedOn(seen: AnAssessmentSeen[]): AnInstance[] {
       const r = earlier ? sameAs.get(earlier) ?? earlier : key;
       sameAs.set(key, r);
       if (!text(b.triedSaid) || out.has(r)) continue;
-      out.set(r, { checkInId: s.checkInId, sessionNumber: s.sessionNumber, on: day(s.on), item: text(b.what) || text(b.words), words: [text(b.triedSaid)] });
+      out.set(r, { checkInId: s.checkInId, sessionNumber: s.sessionNumber, on: saidOn(s, b), item: text(b.what) || text(b.words), words: [text(b.triedSaid)] });
     }
   }
   return [...out.values()];
@@ -323,7 +372,7 @@ function whereTheirEffortGoes(name: string, seen: AnAssessmentSeen[]): WhereThei
   const off = areas.reduce((n, a) => n + a.offAPriority, 0);
   const most = areas.slice(0, 3).map((a) => a.area).join(', ');
   const saying = on + off
-    ? `Of the ${plural(on + off, 'piece of work', 'pieces of work')} ${first} talked about that can be set against the team's priorities, ${on} served a priority and ${off} did not. Most of it was about ${most}.`
+    ? `Of the ${plural(on + off, 'piece of work', 'pieces of work')} ${first} talked about that can be set against the team's priorities, ${inWords(on)} served a priority and ${inWords(off)} did not. Most of it was about ${most}.`
     : `Most of what ${first} talked about was about ${most}.`;
   return { areas, onAPriority: on, offAPriority: off, saying };
 }
@@ -332,34 +381,50 @@ function whereTheirEffortGoes(name: string, seen: AnAssessmentSeen[]): WhereThei
  * THE PATTERNS FOR ONE PERSON.
  * ------------------------------------------------------------------------------------------------------------------- */
 
-function thePatternsFor(participantId: string, name: string, seen: AnAssessmentSeen[]): APatternAcrossAssessments[] {
+function thePatternsFor(participantId: string, name: string, seen: AnAssessmentSeen[], aboutOneItem: AreAboutOneItem = ANY_PAIR): APatternAcrossAssessments[] {
   const first = firstNameOf(name);
   const promises = thePromisesRead(seen);
-  const claims = theClaimsRead(seen);
+  const claims = theClaimsRead(seen, aboutOneItem);
   const found: (APatternAcrossAssessments | null)[] = [];
 
   found.push(aPattern('slipping-promises', participantId, 'needs work',
     `${first} has let ${plural(promises.slipped.length, 'promised day', 'promised days')} pass without the work done.`,
     promises.slipped.map(promiseInstance)));
 
-  /* Claims rarely proved: only claims that needed proof, whose proof was asked for or promised and never came, and only when they outnumber the ones proved. */
-  if (claims.askedAndNotProved.length > claims.neededAndProved.length) {
+  /*
+   * Claims nothing backs: somebody else in the check-in says otherwise, or nothing has backed them since proof was asked for, and only when
+   * they outnumber the ones backed. The sentence says which of the two holds, and of how many (Msingi round 8, R8-6: "Somebody else in the
+   * check-in says otherwise, or proof was asked for" was said of Imani, about whom nobody had said otherwise).
+   */
+  if (claims.notBacked.length > claims.neededAndBacked.length) {
+    const n = claims.notBacked.length;
+    const otherwise = claims.notBacked.filter((c) => c.claim.theRecord === 'says otherwise').length;
+    const ofThem = (k: number) => (k === n ? (n === 1 ? 'it' : 'each of them') : `${inWords(k)} of them`);
+    const why = [
+      otherwise && `Somebody else in the check-in says otherwise about ${ofThem(otherwise)}.`,
+      n - otherwise && `${n - otherwise === n ? `Proof was asked for ${ofThem(n)}` : `For ${ofThem(n - otherwise)}, proof was asked for`}, and has not come.`,
+    ].filter(Boolean).join(' ');
     found.push(aPattern('claims-rarely-proved', participantId, 'needs work',
-      `${first} has said ${plural(claims.askedAndNotProved.length, 'piece of work was', 'pieces of work were')} done without showing the proof, though it was asked for.`,
-      claims.askedAndNotProved.map(claimInstance)));
+      `${first} has said ${plural(n, 'thing', 'things')} that nothing on the record backs. ${why}`,
+      claims.notBacked.map(claimInstance)));
   }
 
-  /* Quiet excellence: promises kept and work proved, with no promised days slipping. */
-  const strong = [...promises.kept.map(promiseInstance), ...claims.proved.map(claimInstance)].sort((a, b) => a.sessionNumber - b.sessionNumber);
+  /*
+   * Quiet excellence: promises kept and work proved, with no promised days slipping. A piece of work proved is a claim with proof that
+   * the read did not say needed none (Msingi round 3, U15: "Kito has shown proof for 7 pieces of work" from two files, counting "It's
+   * normal when it's hot" and "Yoghurt and milk are moving fast anyway" as proved work, because they were said in the message the
+   * cold room log came with).
+   */
+  const strong = [...promises.kept.map(promiseInstance), ...claims.provedWork.map(claimInstance)].sort((a, b) => a.sessionNumber - b.sessionNumber);
   if (promises.slipped.length < ITEMS_BEFORE_A_PATTERN) {
-    const parts = [promises.kept.length && `kept ${plural(promises.kept.length, 'promise', 'promises')}`, claims.proved.length && `shown proof for ${plural(claims.proved.length, 'piece of work', 'pieces of work')}`].filter(Boolean);
+    const parts = [promises.kept.length && `kept ${plural(promises.kept.length, 'promise', 'promises')}`, claims.provedWork.length && `shown proof for ${plural(claims.provedWork.length, 'piece of work', 'pieces of work')}`].filter(Boolean);
     found.push(aPattern('quiet-excellence', participantId, 'strength', `${first} has ${parts.join(' and ')}.`, strong, { items: ITEMS_BEFORE_A_STRENGTH }));
   }
 
   /* Overload: their own words about having too much on, once per check-in. */
   const overload = answered(seen).flatMap((s) => {
     const o = ((s.assessment.observations ?? []) as AnItem[]).filter((x) => x.observed === 'overload');
-    return o.length ? [{ checkInId: s.checkInId, sessionNumber: s.sessionNumber, on: day(s.on), item: text(o[0].what) || text(o[0].words), words: o.map((x) => text(x.words)).filter(Boolean).slice(0, 3), saidWordForWord: o[0].saidWordForWord === true }] : [];
+    return o.length ? [{ checkInId: s.checkInId, sessionNumber: s.sessionNumber, on: saidOn(s, o[0]), item: text(o[0].what) || text(o[0].words), words: o.map((x) => text(x.words)).filter(Boolean).slice(0, 3), saidWordForWord: o[0].saidWordForWord === true }] : [];
   });
   found.push(aPattern('overload', participantId, 'too much on', `In ${plural(overload.length, 'check-in', 'check-ins')}, ${first} described having too much on.`, overload));
 
@@ -384,11 +449,11 @@ function whatToAskNextTime(name: string, seen: AnAssessmentSeen[]): string[] {
   for (const b of ((latest?.assessment.blockers ?? []) as AnItem[])) {
     if (b.status !== 'CLEARED' && text(b.words)) out.push(`Last time you said ${quote(text(b.words))} Is that still where it stands?`);
   }
-  for (const p of ((latest?.assessment.promises ?? []) as AnItem[]).filter((x) => x.byThePerson === true)) {
+  for (const p of ((latest?.assessment.promises ?? []) as AnItem[]).filter(aPromiseOfTheirOwn)) {
     const what = (text(p.clear) || text(p.action)).replace(/^I will /i, '').replace(/\.$/, '');
     if (what) out.push(`Last time you said you would ${lowerFirst(what)}. Did it happen?`);
   }
-  for (const q of ((latest?.assessment.stillOpen ?? []) as AnItem[])) { const t = text(q.question); if (t) out.push(/[.?!]$/.test(t) ? t : `${t}?`); }
+  for (const q of ((latest?.assessment.stillOpen ?? []) as AnItem[]).filter((q) => !q.settledByTheLead)) { const t = text(q.question); if (t) out.push(/[.?!]$/.test(t) ? t : `${t}?`); }
   return [...new Set(out)].slice(0, 8);
 }
 
@@ -422,10 +487,11 @@ export function theRecordAcrossTime(
   participantId: string,
   seen: AnAssessmentSeen[],
   leadsView: TheLeadsView | null = null,
+  aboutOneItem: AreAboutOneItem = ANY_PAIR,
 ): TheRecordAcrossTime {
   const name = seen[seen.length - 1]?.assessment.about.who ?? 'This person';
   const isTheLead = !!seen[seen.length - 1]?.assessment.about.isTheLead;
-  const patterns = isTheLead ? [] : thePatternsFor(participantId, name, seen);
+  const patterns = isTheLead ? [] : thePatternsFor(participantId, name, seen, aboutOneItem);
   const role = isTheLead ? null : theRoleTheyPlay(name, seen, leadsView?.role ?? null);
   const focus = isTheLead ? null : whereTheirEffortGoes(name, seen);
   if (role?.fits === 'differs') {
@@ -434,14 +500,14 @@ export function theRecordAcrossTime(
   }
   if (focus && focus.offAPriority >= ITEMS_BEFORE_A_STRENGTH && focus.offAPriority > focus.onAPriority) {
     const off = answered(seen).flatMap((s) => ((s.assessment.areas ?? []) as AnItem[]).filter((a) => a.fitsAPriority === 'no')
-      .map((a) => ({ checkInId: s.checkInId, sessionNumber: s.sessionNumber, on: day(s.on), item: text(a.item) || text(a.area), words: text(a.words) ? [text(a.words)] : [], saidWordForWord: a.saidWordForWord === true })));
+      .map((a) => ({ checkInId: s.checkInId, sessionNumber: s.sessionNumber, on: saidOn(s, a), item: text(a.item) || text(a.area), words: text(a.words) ? [text(a.words)] : [], saidWordForWord: a.saidWordForWord === true })));
     const p = aPattern('focus-away-from-the-priorities', participantId, 'needs work', focus.saying, off, { items: ITEMS_BEFORE_A_STRENGTH });
     if (p) patterns.push(p);
   }
   const bias = isTheLead ? null : theLeadsBias({ participantId, name }, leadsView, patterns);
   if (bias) patterns.push(bias);
   for (const p of patterns) p.who = firstNameOf(name);
-  return { patterns, role, focus, toAskNextTime: isTheLead ? [] : whatToAskNextTime(name, seen), settled: theClaimsRead(seen).settled };
+  return { patterns, role, focus, toAskNextTime: isTheLead ? [] : whatToAskNextTime(name, seen), settled: theClaimsRead(seen, aboutOneItem).settled };
 }
 
 /** The lead's view of one person, read from her setup assessment: what she said about them there, and the role she gave them. */

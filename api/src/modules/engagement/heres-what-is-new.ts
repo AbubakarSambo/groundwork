@@ -1,3 +1,9 @@
+import { button, facts, headline, list, say, section, small, type AWrittenEmail } from '../email/the-email-parts';
+import type { DeliveryContext } from '../email/delivery.service';
+import { WHAT_SAYS_THEY_ARE_STILL_HERE, theyHaveLeft } from '../users/still-in-this-organisation';
+import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from '../grounds/the-sessions-done';
+import { whatEachPersonSent } from '../board/did-they-say-anything';
+import { withWhoIsNotLetInMarked } from '../grounds/who-an-admin-did-not-let-in';
 import { WHAT_SAYS_SOMEBODY_JOINED } from '../grounds/invited-not-joined-yet';
 import { GroundStatus } from '@prisma/client';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
@@ -8,6 +14,7 @@ import { everyRowAPageAtATime } from '../whatsapp/every-row-a-page-at-a-time';
 import { theSessionAndItsCount, withWhoHasNotJoinedMarked, theCountSaid } from '../grounds/this-sessions-count';
 import { aNumberInWords } from './a-number-in-words';
 import { nameToCall, aNameToList } from './a-name-to-call-them';
+import { inThisRunsOrganisation } from '../../common/at-each-organisations-own-hour';
 
 /**
  * "HERE IS WHAT IS NEW", ONCE, TO A LEAD WHO WAS ALREADY HERE (decision 109 item 2).
@@ -24,7 +31,7 @@ export const WHATS_NEW_SENDER = 'sendHeresWhatIsNew';
 
 const TERMINAL: GroundStatus[] = A_GROUND_NO_MESSAGE_IS_ABOUT;
 
-export interface AnExistingCheckIn { label: string; ofHowMany: number; answered: number; notYet: string[]; /** Whether it has a session still to come, which is what the follow-up is for. */ moreToCome?: boolean; /** Set only when another listed check-in has the same name: when this one was started, as the lead reads a date ("3 September"). */ startedOn?: string; groundId?: string; /** Which round the count is about. */ round?: number; /** The one count's own sentence, by name, as the board and the check-in's page say it (this-sessions-count.ts). */ says: string }
+export interface AnExistingCheckIn { label: string; ofHowMany: number; answered: number; /** How many have answers of their own in it and have not finished: the one count's `started` (D-01-R5-01). */ started?: number; notYet: string[]; /** Whether it has a session still to come, which is what the follow-up is for. */ moreToCome?: boolean; /** Set only when another listed check-in has the same name: when this one was started, as the lead reads a date ("3 September"). */ startedOn?: string; groundId?: string; /** Which round the count is about. */ round?: number; /** The one count's own sentence, by name, as the board and the check-in's page say it (this-sessions-count.ts). */ says: string }
 
 /**
  * WHETHER THIS CHECK-IN HAS A SESSION STILL TO COME. The follow-up (a person's own promise, said back to them) is sent for a session that begins after
@@ -35,9 +42,6 @@ export function thereIsASessionToCome(g: { runsUntilEnded?: boolean | null; ends
   const end = g.endsAt ?? (g.createdAt && g.timelineDays ? new Date(g.createdAt.getTime() + g.timelineDays * 86_400_000) : null);
   return !!end && end.getTime() > now.getTime();
 }
-
-const capLine = (t: string) => `${t.charAt(0).toUpperCase()}${t.slice(1)}`;
-const listed = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
 /** The check-in by its name, and, when another has the same name, by when its lead started it. */
 const calledBy = (c: AnExistingCheckIn) => (c.startedOn ? `"${c.label}", which you started on ${c.startedOn}` : `"${c.label}"`);
@@ -51,35 +55,25 @@ export function whereOneStands(c: AnExistingCheckIn): string {
   return `In ${calledBy(c)}, ${says.charAt(0).toLowerCase()}${says.slice(1)}`;
 }
 
-/** True only for the check-ins that have a session to come; said for all, for some by name, or not at all. */
-function theFollowUpSentence(checkIns: AnExistingCheckIn[]): string | null {
-  const some = checkIns.filter((c) => c.moreToCome !== false);
-  if (!some.length) return null;
-  const where = some.length === checkIns.length ? '' : ` in ${listed(some.map(calledBy))}`;
-  return `What is new is that Groundwork now follows up${where} with each person about the thing they said they would do, in their own words and only to them.`;
-}
-
 /** The most check-ins listed by name: a lead with many gets the most recent still going, and a count of the rest. */
 export const MOST_LISTED = 5;
 
-export function theWhatIsNewWords(firstName: string | null | undefined, checkIns: AnExistingCheckIn[], andMore = 0) {
-  const follow = theFollowUpSentence(checkIns);
+export function theWhatIsNewWords(checkIns: AnExistingCheckIn[], andMore: number, link: string): AWrittenEmail | null {
   /* NOTHING NEW TO SAY, NOTHING SENT (decision 109 review): the one new thing is the follow-up, so a lead with no check-in it applies to is not written to. */
-  if (!follow) return null;
-  /* The count, in the one count's own words (theCountSaid), the same count the body says. */
-  const subject = checkIns.length === 1
-    ? `${theCountSaid(checkIns[0].answered, checkIns[0].ofHowMany) || 'Nobody has checked in yet'} on "${checkIns[0].label}", and here is what is new`
-    : `Here is where your ${aNumberInWords(checkIns.length + andMore)} check-ins stand, and what is new`;
-  const lines = [
-    `Hello ${firstName?.trim() || 'there'}. Here is where your check-ins stand today.`,
-    ...checkIns.map(whereOneStands),
-    ...(andMore > 0 ? [`${capLine(aNumberInWords(andMore))} more ${andMore === 1 ? 'is' : 'are'} still going.`] : []),
-    follow,
-    /* The two other things that are new for a lead (engagement spec sections 7 and 24), said so she is not surprised by them. */
-    'On Fridays, when your team has done something that week, Groundwork also sends you a short letter about it. The email that tells you a shared picture is ready now says what the picture found.',
-    'The link at the bottom of any of these emails stops the ones I decide to send. So does Settings, where you can also turn them back on.',
-  ];
-  return { subject, lines, linkLabel: 'See your check-ins' };
+  if (!checkIns.some((c) => c.moreToCome !== false)) return null;
+  const n = checkIns.length + andMore;
+  const yours = n === 1 ? 'Your check-in' : `Your ${n} check-ins`;
+  const stands = (c: AnExistingCheckIn) => (c.answered >= c.ofHowMany ? 'Everybody answered' : c.answered || c.started || (c.round ?? 1) > 1 ? `${c.answered} of ${c.ofHowMany} answered` : 'Not started');
+  return {
+    subject: `${yours}, and what’s new`,
+    html: headline(`${yours} today`)
+      + facts(checkIns.map((c) => [c.startedOn ? `${c.label}, from ${c.startedOn}` : c.label, stands(c)] as const))
+      + (andMore > 0 ? say(`${andMore} more ${andMore === 1 ? 'is' : 'are'} still going.`) : '')
+      + section('What’s new')
+      + list(['I now ask each person about the thing they said they would do. Only they see it.', 'On Fridays, if your team did something that week, I send you a short summary.', 'When a report is ready, the email tells you what it found.'])
+      + button(link, 'See your check-ins')
+      + small('Too many emails? Stop them at the bottom of any email, or in Settings. You can turn them back on there.'),
+  };
 }
 
 /*
@@ -91,9 +85,9 @@ export async function theOpenSession(prisma: any, groundId: string, leadUserId: 
   const rows: any[] = await prisma.checkIn.findMany({
     where: { groundId },
     select: {
-      status: true, sessionNumber: true, isSetup: true, availableFrom: true, startedAt: true, completedAt: true, closedReason: true,
+      status: true, sessionNumber: true, ...THE_FIELDS_A_SESSION_IS_TOLD_BY, availableFrom: true, startedAt: true, completedAt: true, closedReason: true,
       turns: { where: { role: 'PERSON' }, take: 1, select: { id: true } },
-      participant: { select: { id: true, ...WHAT_SAYS_SOMEBODY_JOINED, userId: true, managingOnly: true, nameGiven: true, invitedAt: true, inviteTokenExpiresAt: true, user: { select: { firstName: true, lastName: true, awaitingOrgApproval: true } } } },
+      participant: { select: { id: true, ...WHAT_SAYS_SOMEBODY_JOINED, userId: true, managingOnly: true, nameGiven: true, invitedAt: true, inviteTokenExpiresAt: true, user: { select: { firstName: true, lastName: true } } } },
     },
   });
   if (!rows.length) return null;
@@ -107,11 +101,12 @@ export async function theOpenSession(prisma: any, groundId: string, leadUserId: 
     cadence: ground?.cadence ?? null, cadenceDays: ground?.cadenceDays ?? null, runsUntilEnded: ground?.runsUntilEnded ?? false, participants: everybody,
     checkIns: rows.map(({ participant, ...r }) => ({ ...r, participantId: idOf(participant) })),
   };
-  const marked = await withWhoHasNotJoinedMarked(prisma, g.participants ?? []);
+  /* Who has not joined yet, and who is not let in yet by the one reader at the door (group C third review). */
+  const marked = await withWhoIsNotLetInMarked(prisma, await withWhoHasNotJoinedMarked(prisma, g.participants ?? []), g.organizationId);
   /* The joined rule's own sessions ride on the row; the count reads every row of the session, so they are taken off here. */
   const people = marked.map(({ checkIns: _own, ...p }: any) => p);
   const { count } = theSessionAndItsCount(
-    { participants: people, checkIns: g.checkIns, scenario: g.scenario, timelineDays: g.timelineDays, cadence: g.cadence, cadenceDays: g.cadenceDays, runsUntilEnded: g.runsUntilEnded },
+    { participants: people, checkIns: g.checkIns, sent: await whatEachPersonSent(prisma, [groundId]).catch(() => null), scenario: g.scenario, timelineDays: g.timelineDays, cadence: g.cadence, cadenceDays: g.cadenceDays, runsUntilEnded: g.runsUntilEnded },
     { names: { readerUserId: leadUserId } },
   );
   if (!count.ofPeople) return null;
@@ -125,12 +120,12 @@ export async function theOpenSession(prisma: any, groundId: string, leadUserId: 
     .map((p: any) => (p?.userId === leadUserId ? 'you' : nameToCall(p)))
     .filter(aNameToList)
     .sort((a: string, b: string) => (a === 'you' ? -1 : b === 'you' ? 1 : 0));
-  return { label: '', ofHowMany: count.ofPeople, answered: count.answered, notYet, round: count.session, says: count.says };
+  return { label: '', ofHowMany: count.ofPeople, answered: count.answered, started: count.started.length, notYet, round: count.session, says: count.says };
 }
 
 /** The sweep. Returns how many were tried; the sender decides whether each may go. */
 export async function sendHeresWhatIsNew(
-  deps: { prisma: any; email: { sendHeresWhatIsNew: (to: string, subject: string, lines: string[], linkLabel: string, linkUrl: string) => Promise<unknown> }; frontendUrl: string },
+  deps: { prisma: any; email: { sendHeresWhatIsNew: (to: string, mail: AWrittenEmail, context?: DeliveryContext) => Promise<unknown> }; frontendUrl: string },
   now: Date = new Date(),
 ): Promise<{ tried: number }> {
   const { prisma } = deps;
@@ -138,18 +133,18 @@ export async function sendHeresWhatIsNew(
   try { release = await theEngagementMoment(prisma, now); } catch { return { tried: 0 }; }
   const grounds: any[] = await everyRowAPageAtATime((page: any) => prisma.ground.findMany({
     /* Made before the release, and still going: stalled, ended and held ones are never mentioned. */
-    where: { status: { notIn: TERMINAL }, createdAt: { lt: release } },
-    select: { id: true, label: true, initiatorId: true, runsUntilEnded: true, endsAt: true, timelineDays: true, createdAt: true },
+    where: { status: { notIn: TERMINAL }, createdAt: { lt: release }, ...inThisRunsOrganisation() },
+    select: { id: true, label: true, initiatorId: true, organizationId: true, initiator: { select: WHAT_SAYS_THEY_ARE_STILL_HERE }, runsUntilEnded: true, endsAt: true, timelineDays: true, createdAt: true },
     ...page,
   }), 1000);
   const byLead = new Map<string, any[]>();
-  for (const g of grounds) byLead.set(g.initiatorId, [...(byLead.get(g.initiatorId) ?? []), g]);
+  for (const g of grounds) if (!theyHaveLeft(g.initiator, g.organizationId)) byLead.set(g.initiatorId, [...(byLead.get(g.initiatorId) ?? []), g]);
   const link = `${(deps.frontendUrl || '').replace(/\/$/, '')}/grounds`;
   let tried = 0;
   for (const [leadId, theirs] of byLead) {
     try {
-      const user = await prisma.user.findUnique({ where: { id: leadId }, select: { email: true, firstName: true, deletedAt: true, isActive: true, organizationId: true } });
-      if (!user?.email || user.deletedAt || user.isActive === false) continue;
+      const user = await prisma.user.findUnique({ where: { id: leadId }, select: { email: true, firstName: true } });
+      if (!user?.email) continue;
       const had = await prisma.notification.findFirst({ where: { channel: 'email', sender: WHATS_NEW_SENDER, toAddress: user.email.trim().toLowerCase(), outcome: 'sent' }, select: { id: true } });
       if (had || await isAlreadyHeld(prisma, WHATS_NEW_SENDER, user.email)) continue;
       const stands: AnExistingCheckIn[] = [];
@@ -177,9 +172,9 @@ export async function sendHeresWhatIsNew(
         const made = byId.get(x.groundId ?? '')?.createdAt;
         if (made) x.startedOn = whenItWas(made, 'dayAndMonthLong', 'UTC');
       }
-      const w = theWhatIsNewWords(user.firstName, stands, beyond);
+      const w = theWhatIsNewWords(stands, beyond, link);
       if (!w) continue;
-      await deps.email.sendHeresWhatIsNew(user.email, w.subject, w.lines, w.linkLabel, link);
+      await deps.email.sendHeresWhatIsNew(user.email, w, { kind: 'OTHER', organizationId: theirs[0].organizationId });
       tried++;
     } catch {
       /* One lead's email that could not be put together never stops the others. */

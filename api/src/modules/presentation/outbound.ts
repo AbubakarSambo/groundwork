@@ -262,14 +262,19 @@ export function withoutASubjectAndNothingElse(text: string): string {
   return kept.length ? kept.join(' ').trim() : text;
 }
 
+/*
+ * EVERY BROKEN OPENING GOES, NOT ONLY THE FIRST (Msingi round 8, R8-13, n40). Kito read "keep most of that 2.3m of dairy out of the bin
+ * is a real save. With county health arriving ...": the model had opened with two pieces of his own words, each with "is a real ..."
+ * stuck on behind it, and only the first was dropped. Broken openings now go one after another while a sentence is left after them.
+ */
 export function withoutAFragmentAtTheFront(text: string): string {
   const sentences = sentencesIn(text);
-  if (sentences.length < 2) return text;
-  const first = sentences[0].trim();
   /* A reply that opens on a small letter opens mid-sentence: nothing writes that on purpose. */
-  const startsMidSentence = /^[a-z]/.test(first);
-  if (!startsMidSentence && !aFragmentNotASentence(first)) return text;
-  return sentences.slice(1).join(' ').trim() || text;
+  const broken = (s: string) => /^[a-z]/.test(s.trim()) || aFragmentNotASentence(s.trim());
+  let from = 0;
+  while (from < sentences.length - 1 && broken(sentences[from])) from += 1;
+  if (!from) return text;
+  return sentences.slice(from).join(' ').trim() || text;
 }
 
 export function withoutRecordNarration(text: string): string {
@@ -363,18 +368,25 @@ export function withoutTheMark(text: string): string {
  * So only the possessive forms, where the word is unambiguously ours. A bare "account" - "the
  * account was settled", "account for the difference" - is ordinary English and is left alone.
  */
+/*
+ * ONLY WHERE "ACCOUNT" IS THE THING ITSELF, NEVER THE FIRST HALF OF ANOTHER NOUN (20-day run, D-052). Set-up said back
+ * "their account manager, Joseph Mrema" as "what they said manager, Joseph Mrema": the person's own words, broken by a swap
+ * that took any "their account" for ours. "Account" meant as somebody's version of events is the end of its noun: a full stop
+ * or a comma follows it, or "of", "is", "was" and the like, or a verb ("describes", "differs"). "Account manager" is a
+ * different noun, and it is said back as they wrote it.
+ */
+const THE_THING_ITSELF = String.raw`(?=\s*(?:[^\w\s]|$)|\s+(?:of|and|or|but|is|was|are|were|has|had|does|did|in|on|from|to|with|that|which|here)\b|\s+\w+(?:s|ed)\b)`;
+
 const OURS_NOT_THEIRS: [RegExp, string][] = [
   /* "It is your baseline. I'll use this when we check in on progress." was recited to a rep from a scripted line
      in the pack (21 Sep 2026). Baseline is our word for what they said would show the goal was met. */
   [/\b(?:it is|that is|this is) your (?:evidence )?baseline\b/gi, 'that goes on your record'],
   [/\byour (?:evidence )?baseline\b/gi, 'what you said would show it'],
   [/\bthe (?:evidence )?baseline\b/gi, 'what you said would show it'],
-  [/\byour accounts\b/gi, 'what you said'],
-  [/\byour account\b/gi, 'what you said'],
-  [/\btheir accounts\b/gi, 'what they said'],
-  [/\btheir account\b/gi, 'what they said'],
-  [/\bhis account\b/gi, 'what he said'],
-  [/\bher account\b/gi, 'what she said'],
+  [new RegExp(`\\byour accounts?\\b${THE_THING_ITSELF}`, 'gi'), 'what you said'],
+  [new RegExp(`\\btheir accounts?\\b${THE_THING_ITSELF}`, 'gi'), 'what they said'],
+  [new RegExp(`\\bhis accounts?\\b${THE_THING_ITSELF}`, 'gi'), 'what he said'],
+  [new RegExp(`\\bher accounts?\\b${THE_THING_ITSELF}`, 'gi'), 'what she said'],
   /*
    * The plural with a determiner - but only where it is OUR account, which is the one that differs
    * from somebody else's. "Accounts" is also what a salesperson calls their customers, and this

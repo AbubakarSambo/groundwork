@@ -1,8 +1,10 @@
+import { theSentencesWithTheSpaceAfter } from '../../common/sentences';
 import { theAnchorScenarioIsOn, theRequestOfferIsShown } from '../admin/what-is-hidden-at-release';
 import { STARTED_FROM_THE_ANCHOR } from './the-anchor-weekly-check-in';
 import { looksLikeARequest, shallITreatThisAs } from '../public-api/a-whatsapp-message-is-routed';
 import { readLeaveDates, soundsLikeLeave } from '../suites/leave-said-in-chat';
 import { readSpending } from '../suites/spend-said-in-chat';
+import { A_NUMBER } from '../../common/a-number-as-written';
 
 /**
  * A REQUEST OFFERED IN THE CHECK-IN (anchor pieces 26 and 27; section 22; decision 105 item 4).
@@ -54,7 +56,7 @@ const CODES: Record<string, string> = { kes: 'KES', ksh: 'KES', usd: 'USD', ngn:
  */
 export function theSumAskedFor(message: string): ThePrefill {
   const t = (message ?? '').trim();
-  const money = [...t.matchAll(/(?:(KES|KSh|Ksh|USD|NGN|GHS|GBP|EUR|ZAR|\$|£|€|₦)\s?)?(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|million|m)?\b(?:\s*(shillings?|bob|naira|dollars?|pounds?|euros?|cedis?|rand|KES|KSh|USD|NGN|GHS))?/gi)]
+  const money = [...t.matchAll(new RegExp(String.raw`(?:(KES|KSh|Ksh|USD|NGN|GHS|GBP|EUR|ZAR|\$|£|€|₦)\s?)?(${A_NUMBER}(?:\.\d+)?)\s*(k|thousand|million|m)?\b(?:\s*(shillings?|bob|naira|dollars?|pounds?|euros?|cedis?|rand|KES|KSh|USD|NGN|GHS))?`, 'gi'))]
     .filter((m) => m[1] || m[3] || m[4] || /\d{4,}|\d,\d{3}/.test(m[2]));
   if (money.length !== 1) return {};
   const m = money[0];
@@ -180,7 +182,7 @@ const SENT_ELSEWHERE = /\b(?:that(?:'|’)s|that is|this is|it(?:'|’)s|it is)\
 export function withoutACannotApprove(reply: string): { text: string; cut: string[] } {
   const cut: string[] = [];
   const paragraphs = String(reply ?? '').split(/\n{2,}/).map((p) => {
-    const sentences = p.match(/[^.!?]+(?:[.!?]+["'”’)]*|$)/g) ?? [p];
+    const sentences = theSentencesWithTheSpaceAfter(p);
     const kept = sentences.filter((s) => {
       const hit = CANNOT_APPROVE.test(s) || CANNOT_HELP_WITH_IT.test(s) || SENT_ELSEWHERE.test(s);
       if (hit) cut.push(s.trim());
@@ -203,7 +205,7 @@ const A_PROMISE_TO_PASS_IT_ON = /\b(?:I(?:'|’)ll|I will|I(?:'|’)m going to|I
 export function withoutAPromiseToPassItOn(reply: string): { text: string; cut: string[] } {
   const cut: string[] = [];
   const paragraphs = String(reply ?? '').split(/\n{2,}/).map((p) => {
-    const sentences = p.match(/[^.!?]+(?:[.!?]+["'”’)]*|$)/g) ?? [p];
+    const sentences = theSentencesWithTheSpaceAfter(p);
     return sentences.filter((s) => { const hit = A_PROMISE_TO_PASS_IT_ON.test(s); if (hit) cut.push(s.trim()); return !hit; }).join('').trim();
   });
   return { text: paragraphs.filter(Boolean).join('\n\n'), cut };

@@ -1,4 +1,6 @@
 import { PartyType } from '@prisma/client';
+import { whatWasDone, type AWrite } from './what-was-done';
+import { theRoundOn } from '../grounds/this-sessions-count';
 
 /**
  * "PLEASE FOLLOW UP WITH THE PEOPLE WHO HAVEN'T RESPONDED" (Ebele's Halden office, 23 November 2026). She asked it in Ask and was answered with a
@@ -12,7 +14,11 @@ const ENDED = ['RESOLVED', 'CLOSED', 'STALLED', 'ARCHIVED', 'DELETED', 'CANCELLE
 
 export interface SomebodyToFollowUp { groundId: string; participantId: string; name: string; label: string }
 
-/** Who on the check-ins this lead runs still owes an answer: a session of theirs is open and not answered. */
+/**
+ * Who on the check-ins this lead runs still owes an answer: the one count of the round (grounds/this-sessions-count.ts, R4) waits on them in
+ * the team's session, and nothing of theirs is in it yet. Somebody who has started (said something or sent a file in it: Ebele's Finance team
+ * sent their reconciliations and was still listed as not having responded), is away, has not been let in or has not joined is not chased.
+ */
 export async function whoStillOwesAnAnswer(prisma: any, organizationId: string, leadUserId: string): Promise<SomebodyToFollowUp[]> {
   const grounds: any[] = (await prisma.ground.findMany({
     where: { organizationId, initiatorId: leadUserId },
@@ -22,17 +28,9 @@ export async function whoStillOwesAnAnswer(prisma: any, organizationId: string, 
   for (const g of grounds.filter((x) => !ENDED.includes(String(x.status)))) {
     const people = (g.participants ?? []).filter((p: any) => p.partyType !== PartyType.INITIATOR && p.userId !== leadUserId && !p.leftAt && !p.managingOnly);
     if (!people.length) continue;
-    const open: any[] = (await prisma.checkIn.findMany({
-      where: { groundId: g.id, participantId: { in: people.map((p: any) => p.id) }, isSetup: false, status: { notIn: ['COMPLETED', 'DECLINED'] } },
-      select: { participantId: true, availableFrom: true },
-    }).catch(() => [])) ?? [];
-    const now = Date.now();
-    /* Somebody who has said something or sent a file here has answered, even with their conversation still open: Ebele's Finance team sent
-       their reconciliations and was still listed as not having responded. */
-    const said: any[] = (await Promise.resolve(prisma.conversationTurn?.findMany?.({ where: { role: 'PERSON', checkIn: { groundId: g.id } }, select: { checkIn: { select: { participantId: true } } }, distinct: ['checkInId'] })).catch(() => [])) ?? [];
-    const sent: any[] = (await Promise.resolve(prisma.groundDocument?.findMany?.({ where: { groundId: g.id }, select: { participantId: true }, distinct: ['participantId'] })).catch(() => [])) ?? [];
-    const answered = new Set([...said.map((t) => t.checkIn?.participantId), ...sent.map((d) => d.participantId)].filter(Boolean));
-    const owing = new Set(open.filter((c) => (!c.availableFrom || new Date(c.availableFrom).getTime() <= now) && !answered.has(c.participantId)).map((c) => c.participantId));
+    const round = await theRoundOn(prisma, g.id).catch(() => null);
+    const thisRound = round?.bySession[round.clock.currentSession];
+    const owing = new Set((thisRound?.notYet ?? []).filter((id) => !thisRound!.started.includes(id) && !thisRound!.notJoined.includes(id)));
     for (const p of people.filter((x: any) => owing.has(x.id))) {
       const name = [p.user?.firstName, p.user?.lastName].filter(Boolean).join(' ').trim() || p.nameGiven || String(p.email ?? '').split('@')[0];
       out.push({ groundId: g.id, participantId: p.id, name, label: String(g.label ?? 'a check-in') });
@@ -54,11 +52,11 @@ export function theFollowUpSaidBack(people: SomebodyToFollowUp[]): string {
 
 /** What became of each reminder, in one short paragraph. */
 export function whatBecameOfTheReminders(results: { name: string; says: string; nudged: boolean; channel?: string | null }[]): string {
+  /* Said sent only from what each nudge handed back (what-was-done.ts): a reminder that did not go is said with its reason. */
   const sent = results.filter((r) => r.nudged);
-  const lines = [
-    sent.length ? `I sent a reminder to ${aList(sent.map((r) => `${r.name}${r.channel ? ` by ${r.channel === 'whatsapp' ? 'WhatsApp' : 'email'}` : ''}`))}.` : 'I could not send any reminder.',
-    ...results.filter((r) => !r.nudged).map((r) => r.says),
-    'You can ask me who is still outstanding at any time.',
+  const writes: AWrite[] = [
+    sent.length ? { kind: 'written', wrote: sent.map((r) => r.name).join(', '), says: `I sent a reminder to ${aList(sent.map((r) => `${r.name}${r.channel ? ` by ${r.channel === 'whatsapp' ? 'WhatsApp' : 'email'}` : ''}`))}.` } : { kind: 'not written', why: 'I could not send any reminder.' },
+    ...results.filter((r) => !r.nudged).map((r): AWrite => ({ kind: 'not written', why: r.says })),
   ];
-  return lines.join(' ');
+  return `${whatWasDone(writes)} You can ask me who is still outstanding at any time.`;
 }

@@ -47,12 +47,19 @@ export type WhatKindOfMail =
    * digest did not ask to stop hearing that a customer is waiting on them (fix plan D13, NL-032).
    */
   | 'operational'
+  /** The daily usage summary to our own roster: operational in every way but one, that its reader may stop it (Hafsah, 30 December 2026). */
+  | 'for our own team, until they stop it'
   /**
    * Money, the plan, and what becomes of the record when a plan ends: what the organisation needs in order to pay and keep its
    * work. Treated as `asked for` by every rule here, and the one kind of mail about the work that a pause never stops (Hafsah,
    * 2 November 2026: while Groundwork is paused "people can still sign in, see their data and pay").
    */
   | 'about paying';
+
+/** The kinds that carry the stop link, which are the ones it stops. */
+export function theStopLinkStops(kind: WhatKindOfMail): boolean {
+  return kind === 'we decided to send it' || kind === 'for our own team, until they stop it';
+}
 
 /** The kinds a pause leaves alone: getting in, the running of the product, and paying. Everything else waits until they pay. */
 export function aPauseStops(kind: WhatKindOfMail): boolean {
@@ -116,6 +123,11 @@ export function whetherToSend(kind: WhatKindOfMail, they: WhatTheyWant | null, s
 
   if (kind === 'the way back in' || kind === 'operational') return { send: true };
 
+  /* Only the link in it stops it: turning check-in reminders off says nothing about our own daily numbers. */
+  if (kind === 'for our own team, until they stop it') {
+    return they.unsubscribedAt ? { send: false, because: 'they used the stop link, which stops the daily usage summary too' } : { send: true };
+  }
+
   if (they.stillHere === false) {
     return { send: false, because: 'they have left, or their sign-in was deactivated' };
   }
@@ -165,12 +177,17 @@ export const WHAT_EACH_MAIL_IS: Record<string, WhatKindOfMail> = {
   sendVerificationEmail: 'the way back in',
   sendMagicLinkEmail: 'the way back in',
   sendSignInLinkEmail: 'the way back in',
+  /* A fresh link for a button in an email that no longer works (auth/a-button-that-signs-in): they pressed for it. */
+  sendAFreshButton: 'the way back in',
   sendAddPasswordEmail: 'the way back in',
   sendPasswordResetEmail: 'the way back in',
   sendJoinConfirmation: 'the way back in',
   sendUserInvite: 'the way back in',
   /* Added to another organisation, by an admin there (Hafsah, 12 October): an invitation, like sendUserInvite. */
   sendAddedToAnotherOrganisation: 'the way back in',
+  /* The one welcome to an organisation, which sendUserInvite sends and somebody handed check-ins to run is sent once (the 20 December demo run,
+     F5.D2): an invitation, like sendUserInvite. */
+  sendTheWelcome: 'the way back in',
   sendParticipantInvite: 'the way back in',
   /* It is one of the two invites, picked by the situation. Classified as the invite it delegates to. */
   sendTheInviteThisGroundSends: 'the way back in',
@@ -178,23 +195,28 @@ export const WHAT_EACH_MAIL_IS: Record<string, WhatKindOfMail> = {
      without it there is no link to answer on. See one-line-one-link-one-report. */
   sendTeamUpdateAsk: 'the way back in',
   sendLeadInvite: 'the way back in',
-  sendContributorCode: 'the way back in',
   /* A one-time code for an operation that cannot be undone. Nothing may stop it, and saying so
      here is the difference between a decision and a cast past the type. */
   sendAdminOtp: 'the way back in',
   /* To our own roster, about the running of the product. Exempt from the customer-facing preference:
      an API-access request has to reach somebody. */
   sendTeamAlert: 'operational',
+  /* An appeal or a complaint, to the admins who decide it. It went as sendTeamAlert until 30 December 2026, so the same rule holds: nothing stops it. */
+  sendAnAppealOrAComplaint: 'operational',
   /* Groundwork's own morning list of what did not go out yesterday, to the one platform address set for it (engagement/the-daily-delivery-alert.ts). */
   sendTheDailyDeliveryAlert: 'operational',
   /* Groundwork's own daily usage summary, to the back-office team (back-office/the-daily-usage-summary.ts). */
-  sendTheDailyUsageSummary: 'operational',
+  sendTheDailyUsageSummary: 'for our own team, until they stop it',
 
   /* They took part; this is the outcome. */
   sendReportReady: 'asked for',
   /* The moment everybody has answered, which is the whole promise of that card. */
   sendTeamUpdateAllIn: 'asked for',
   sendGroundApproved: 'asked for',
+  /* The month's cashflow report, set up for whoever holds the duty and asked for by nobody (reports-on-request/the-cashflow-each-month.ts). */
+  sendTheCashflowReport: 'we decided to send it',
+  /* "Rafiki confirmed Savings groups", to whoever set it up. It asks nothing, so the one-a-day rule keeps it on the page. */
+  sendTheLeadConfirmedIt: 'we decided to send it',
   /* The decision on a request the person made themselves (decision 106 item 7). */
   sendRequestDecided: 'asked for',
   /* What waits for the person to approve, said once. An approval is never stopped by the opt-out (decision 109 item 5); the request is also on Today. */
@@ -211,6 +233,8 @@ export const WHAT_EACH_MAIL_IS: Record<string, WhatKindOfMail> = {
   sendGroundClosed: 'asked for',
   sendResolutionProposal: 'asked for',
   sendLateCorrectionNotice: 'asked for',
+  /* Who runs the check-in about them from now: told once, when it is handed over. */
+  sendWhoRunsItNow: 'asked for',
   sendParticipantCheckedIn: 'asked for',
   sendCoachRequestReceived: 'asked for',
   sendRecordPortabilityNotice: 'about paying',
@@ -221,7 +245,6 @@ export const WHAT_EACH_MAIL_IS: Record<string, WhatKindOfMail> = {
   sendWhoHasNotStarted: 'we decided to send it',
   /* They sent the invitation; this is what became of it. */
   sendInviteBounced: 'asked for',
-  sendInviteLapsed: 'asked for',
   /* They asked for the API; this is the answer, whichever it is. */
   sendApiAccessApproved: 'asked for',
   sendApiAccessDeclined: 'asked for',
@@ -269,8 +292,6 @@ export const WHAT_EACH_MAIL_IS: Record<string, WhatKindOfMail> = {
   sendTimeRunningOut: 'we decided to send it',
   sendReopenedNotification: 'we decided to send it',
   sendParticipantBlockedNudge: 'we decided to send it',
-  /* About a code whose time is running out: billing, so the opt-out never stops it (decision 109 item 5). */
-  sendCodeExpiryReminder: 'about paying',
   /* The free month ending (15 October): billing, so the opt-out never stops it (decision 109 item 5), but it is still the admin's one
      routine message that day, and the sweep sends it only in the organisation's working day. */
   sendFreeMonthEndsSoon: 'about paying',
@@ -299,7 +320,6 @@ export const WHAT_EACH_MAIL_IS: Record<string, WhatKindOfMail> = {
   /* What is outstanding for a lead, once each morning when something is (decision 120). */
   sendTheLeadsDailyNudge: 'we decided to send it',
   /* The direct morning (behind organizations.direct_morning_on): the lead's daily summary in its four parts. It is sent under the daily nudge's name, so it is still her one routine message of the day. */
-  sendTheDirectMorning: 'we decided to send it',
   /* A message WhatsApp could not take, by email instead (whatsapp/by-email-instead.ts): the day's routine one and a notice are ours to send; the thank-you and the report follow the person's own check-in. */
   sendTheRoutineMessageByEmail: 'we decided to send it',
   sendTheMessageByEmail: 'we decided to send it',
@@ -312,6 +332,8 @@ export const WHAT_EACH_MAIL_IS: Record<string, WhatKindOfMail> = {
   sendTheIntroduction: 'asked for',
   /* A short note that there is new coverage, a gap or a decision: Groundwork decides to send it, so it is the day's routine message. */
   sendTheYearEndProgress: 'we decided to send it',
+  /* The year-end offer and the welcome back to leads and admins (engagement/the-new-year.ts): nobody asked, so the stop link stops them. */
+  sendTheNewYearMessage: 'we decided to send it',
 };
 
 export function whatThisMailIs(sender: string): WhatKindOfMail {

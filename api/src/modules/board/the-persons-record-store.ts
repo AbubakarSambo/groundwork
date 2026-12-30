@@ -1,19 +1,25 @@
+import { thePromisesNow } from './where-each-thing-stands-now';
+import { theAnswersStillBeingRead } from '../conversation/the-read-is-owed';
+import { theAssessmentIn } from '../conversation/the-assessment';
 import { A_SESSION_OF_THEIRS } from '../grounds/the-sessions-done';
 import { createHash } from 'crypto';
 import { theOrganisationsZone } from '../../common/the-organisations-own-day';
 import { theDealsOnRecord } from './a-sales-aim-is-counted-from-the-deals';
 import { isASalesKind, oneOfTheKinds } from './the-kind-of-work';
 import { theMarkOf, whoAddedEachBackingDocument, WHAT_A_MARK_READS } from '../reports/how-a-line-is-known';
-import { theRecordForPromises, thePromisesSaidDone } from '../conversation/a-promise-said-done-is-kept';
 import { theMPesaCodesSaid } from '../conversation/an-mpesa-code-is-asked-about-once';
 import { withTheSaleEachCodeAnswered } from './a-deals-proof-is-about-that-deal';
 import { fallsInLeave, leaveOfThePeopleOn } from '../suites/who-is-away';
 import { aRoundIsCounted, whenACheckInBegan } from '../grounds/a-round-that-could-be-answered';
 import { whenTheseOrganisationsPaused, thePausesThatAreOver } from '../billing/the-trial-grace';
 import { thePersonJudgementsAreOn } from '../organisation/person-judgements';
-import { thePersonsRecord, theCoachingFollowedUp, theCoachingTheRecordStillHolds, theRecordForOneSession, type ThePersonsInputs, type ThePersonsRecord, type ACoaching, type AnItemOfTheirs } from './the-persons-record';
+import { thePersonsRecord, theCoachingFollowedUp, theCoachingTheRecordStillHolds, theRecordForOneSession, theRecordAsThisReaderReadsIt, type ThePersonsInputs, type ThePersonsRecord, type ACoaching, type AnItemOfTheirs } from './the-persons-record';
 import { theRecordInWords, type TheRecordInWords } from './the-persons-record-in-words';
 import { thePraiseFromYourLead } from './the-praise-from-your-lead';
+import { theNewestRecordOfEachPerson } from '../patterns/what-the-record-shows-the-lead';
+import { theCoachingWorded, theCoachingEngine } from './the-coaching-in-our-own-words';
+import { theProofOnEachItem, howTheLineWasProved, theDocumentBehind, WHAT_PROOF_READS, type AProofOnAnItem } from './the-proof-on-each-item';
+import { theLinesThisReaderMayRead, theReader, THE_LEAD, type ALineReader } from '../conversation/who-may-read-a-line';
 
 /**
  * WHERE EACH PERSON'S RECORD IS KEPT, AND WHEN IT IS REBUILT (Groundwork does the managing, part 1).
@@ -50,9 +56,9 @@ export async function readTheInputs(prisma: any, groundId: string, now: Date = n
   const ground: any = await prisma.ground.findUnique({
     where: { id: groundId },
     select: {
-      id: true, organizationId: true, kindOfWork: true, initiatorId: true, cadence: true, cadenceDays: true, workingDays: true,
+      id: true, label: true, organizationId: true, kindOfWork: true, initiatorId: true, cadence: true, cadenceDays: true, workingDays: true,
       organization: { select: { timeZone: true } },
-      participants: { select: { id: true, userId: true, managingOnly: true, joinedAt: true, user: { select: { firstName: true, lastName: true } } } },
+      participants: { select: { id: true, userId: true, managingOnly: true, joinedAt: true, nameGiven: true, user: { select: { firstName: true, lastName: true } } } },
     },
   });
   if (!ground) return null;
@@ -63,28 +69,33 @@ export async function readTheInputs(prisma: any, groundId: string, now: Date = n
   const ids = people.map((p) => p.id);
   const safe = async <T>(p: any, fallback: T): Promise<T> => { try { const v = await p; return (v ?? fallback) as T; } catch { return fallback; } };
 
-  const [checkIns, rows, commitments, deps, turns, workItems, evidence] = await Promise.all([
+  const [checkIns, rows, commitments, deps, turns, workItems] = await Promise.all([
     safe<any[]>(prisma.checkIn?.findMany?.({
       where: { groundId, participantId: { in: ids }, ...A_SESSION_OF_THEIRS },
-      select: { id: true, participantId: true, sessionNumber: true, status: true, closedReason: true, availableFrom: true, createdAt: true, completedAt: true, specificityLevel: true, specificityDimensions: true, _count: { select: { turns: { where: { role: 'PERSON' } } } } },
+      select: { id: true, participantId: true, sessionNumber: true, status: true, closedReason: true, availableFrom: true, createdAt: true, completedAt: true, specificityLevel: true, specificityDimensions: true, sessionReport: true, _count: { select: { turns: { where: { role: 'PERSON' } } } } },
     }), []),
+    /* Each person's own lines, all of them, as the lead reads them, each with what the owner of who may read a line reads: the record is kept
+       whole and narrowed for each reader when it is served (theRecordAsThisReaderReadsIt, one-source audit R1). */
     safe<any[]>(prisma.recordEntry?.findMany?.({
-      where: { participantId: { in: ids }, disputedAt: null },
-      select: { id: true, participantId: true, checkInId: true, type: true, text: true, createdAt: true, ...WHAT_A_MARK_READS },
+      where: { participantId: { in: ids }, disputedAt: null, ...theLinesThisReaderMayRead(THE_LEAD) },
+      select: { id: true, participantId: true, checkInId: true, type: true, text: true, createdAt: true, aboutParticipantId: true, ...WHAT_A_MARK_READS, ...WHAT_PROOF_READS },
       orderBy: { createdAt: 'asc' },
     }), []),
-    safe<any[]>(prisma.groundCommitment?.findMany?.({ where: { groundId, participantId: { in: ids } }, orderBy: { createdAt: 'asc' } }), []),
+    thePromisesNow(prisma, { groundId, participantId: { in: ids } }, { orderBy: { createdAt: 'asc' } }),
     safe<any[]>(prisma.groundDependency?.findMany?.({ where: { groundId }, orderBy: { createdAt: 'asc' } }), []),
     safe<any[]>(prisma.conversationTurn?.findMany?.({ where: { checkIn: { groundId } }, select: { role: true, content: true, createdAt: true, checkInId: true }, orderBy: { createdAt: 'asc' }, take: 5000 }), []),
     sales ? Promise.resolve([] as any[]) : safe<any[]>(prisma.workItem?.findMany?.({ where: { groundId }, orderBy: { createdAt: 'asc' } }), []),
-    safe<any[]>(prisma.itemEvidence?.findMany?.({ where: { groundId }, select: { id: true, workItemId: true, readAs: true, countsAsProof: true } }), []),
   ]);
   const whoAdded = await safe(whoAddedEachBackingDocument(prisma, rows), new Map<string, string | null>());
+  /* The proof on each item, from the one owner of proof (the-proof-on-each-item.ts), as the board reads it: the documents filed on it and
+     the proved line it came from, so My work and the person's record never disagree with the board (one-source audit, R2). */
+  const deals: any[] = sales ? await safe(theDealsOnRecord(prisma, groundId, { paymentRecord: true }), [] as any[]) : [];
+  const proofOn = await safe(theProofOnEachItem(prisma, groundId, (sales ? deals : workItems as any[]).map((i: any) => ({ id: String(i.id), sourceEntryId: i.sourceEntryId ?? null, stage: i.stage ?? null }))), new Map<string, AProofOnAnItem[]>());
   const items: AnItemOfTheirs[] = sales
-    ? (await safe(theDealsOnRecord(prisma, groundId, { paymentRecord: true }), [] as any[])).map((d: any) => ({
+    ? deals.map((d: any) => ({
         id: d.id, name: d.name, stage: d.stage ?? null, ownerParticipantId: d.ownerParticipantId ?? null, dropped: !!d.dropped,
         paid: !!d.paid, signed: !!d.signed, proven: !!d.proven, mpesaCode: d.mpesaCode ?? null, fields: d.fields ?? null,
-        evidence: (evidence as any[]).filter((e) => e.workItemId === d.id).map((e) => ({ id: e.id, readAs: String(e.readAs ?? ''), countsAsProof: !!e.countsAsProof })),
+        evidence: proofOn.get(String(d.id)) ?? [],
       }))
     : (workItems as any[]).map((i) => {
         const f = (i.fields ?? {}) as Record<string, unknown>;
@@ -92,19 +103,10 @@ export async function readTheInputs(prisma: any, groundId: string, now: Date = n
           id: i.id, name: String(i.name ?? ''), stage: i.stage ?? null, ownerParticipantId: i.ownerParticipantId ?? null, dropped: false,
           fields: Object.fromEntries(Object.entries(f).filter(([k, v]) => !k.startsWith('_') && typeof v === 'string')) as Record<string, string>,
           alsoCalled: [f['Client'], f['Number']].filter((x): x is string => typeof x === 'string' && x.trim().length > 1 && x !== i.name),
-          evidence: (evidence as any[]).filter((e) => e.workItemId === i.id).map((e) => ({ id: e.id, readAs: String(e.readAs ?? ''), countsAsProof: !!e.countsAsProof })),
+          evidence: proofOn.get(String(i.id)) ?? [],
         };
       });
 
-  /* The open promises the record says are done, the same reading the lead's morning summary uses. */
-  const open = (commitments as any[]).filter((c) => c.status === 'UNKNOWN' && c.participantId);
-  const forPromises = open.length ? await safe(theRecordForPromises(prisma, [groundId]), { lines: [], waits: [], people: [], answers: [] } as any) : { lines: [], waits: [], people: [], answers: [] };
-  const saidDone = open.length
-    ? thePromisesSaidDone(
-        open.map((c) => ({ id: c.id, participantId: c.participantId, text: c.text, createdAt: c.createdAt })),
-        forPromises.lines, forPromises.waits, (id: string) => forPromises.people.find((p: any) => p.id === id)?.names ?? [], forPromises.people.map((p: any) => p.id), forPromises.answers,
-      )
-    : [];
   const checkInOf = new Map((checkIns as any[]).map((c) => [c.id, c]));
 
   /* A ROUND THAT COULD NOT HAVE BEEN ANSWERED IS NOT A ROUND THEY DID NOT DO (run 7, 22 November): the person's page, the board and the lead's lines all
@@ -114,6 +116,10 @@ export async function readTheInputs(prisma: any, groundId: string, now: Date = n
   const checkInBeganAt = whenACheckInBegan((checkIns as any[]).map((c) => ({ turns: (turns as any[]).filter((x) => x.checkInId === c.id && x.role === 'PERSON').slice(0, 1) })));
   /* A round that opened on approved leave is no round they did not do, as in every other count of misses (N49). One they answered anyway still counts. */
   const leave = await leaveOfThePeopleOn(prisma, [groundId]).catch(() => new Map<string, { from: Date; to: Date }[]>());
+  /* What layer 2 says the record backs, from each person's newest assessment: the one owner of it (patterns-across-the-assessments.ts). */
+  const settledOf = new Map((await theNewestRecordOfEachPerson(prisma, groundId).catch(() => [])).map((r) => [r.participantId, r.record.settled ?? []]));
+  /* Which check-ins Groundwork is still reading, from the read's one owner (conversation/the-read-is-owed.ts), once for everybody. */
+  const beingRead = new Set((await safe(theAnswersStillBeingRead(prisma, groundId, null, now), [] as { checkInId: string | null }[])).map((x) => x.checkInId).filter((id): id is string => !!id));
   const inputs = people.map((p): ThePersonsInputs => {
     const theirCheckIns = (checkIns as any[]).filter((c) => c.participantId === p.id
       && aRoundIsCounted({ ...c, personTurns: c._count?.turns ?? null }, { pausedFrom, pausesOver, joinedAt: p.joinedAt ?? null, checkInBeganAt }, true)
@@ -125,18 +131,22 @@ export async function readTheInputs(prisma: any, groundId: string, now: Date = n
       now,
       zone,
       sales,
-      daily: String(ground.cadence ?? '').toUpperCase() === 'DAILY' ? { workingDays: ground.workingDays ?? null } : null,
+      beingRead,
       namesHere: ((ground.participants ?? []) as any[]).map((x) => [x.user?.firstName ?? '', x.user?.lastName ?? ''].filter(Boolean)),
       runsIt: !!p.userId && p.userId === ground.initiatorId,
-      checkIns: theirCheckIns,
+      settled: settledOf.get(p.id) ?? [],
+      /* The read of each check-in of theirs: which claims are their own work done. */
+      theirOwnWorkDone: (checkIns as any[]).filter((c) => c.participantId === p.id).flatMap((c) => ((theAssessmentIn(c.sessionReport)?.claims ?? []) as any[])
+        .filter((x) => x?.isWork === true && String(x.words ?? '').trim()).map((x) => ({ checkInId: String(c.id), words: String(x.words) }))),
+      checkIns: theirCheckIns.map(({ sessionReport, ...c }) => c),
       lines: (rows as any[]).filter((l) => l.participantId === p.id).map((l) => ({
         id: l.id, checkInId: l.checkInId ?? null, sessionNumber: l.checkInId ? checkInOf.get(l.checkInId)?.sessionNumber ?? null : null,
         type: String(l.type ?? ''), text: String(l.text ?? ''), createdAt: l.createdAt,
-        mark: theMarkOf({ ...l, text: String(l.text ?? '') }, whoAdded) as any, anchoredDocumentId: l.anchoredDocumentId ?? null,
+        mark: theMarkOf({ ...l, text: String(l.text ?? '') }, whoAdded) as any, proved: howTheLineWasProved(l), documentBehind: theDocumentBehind(l),
+        standing: l.standing ?? null, aboutParticipantId: l.aboutParticipantId ?? null,
       })),
       items,
       commitments: (commitments as any[]).filter((c) => c.participantId === p.id),
-      saidDone: Object.fromEntries(saidDone.filter((s) => open.find((c) => c.id === s.id)?.participantId === p.id).map((s) => [s.id, s.keptAt])),
       blockers: (deps as any[]).filter((d) => d.fromParticipantId === p.id),
       othersChase: [
         ...(deps as any[]).filter((d) => d.fromParticipantId !== p.id).map((d) => String(d.what ?? '')),
@@ -183,6 +193,18 @@ export async function rebuildThePersonsRecords(prisma: any, groundId: string, no
     const newSession = lastSession !== null && lastSession !== (before?.lastSession ?? null);
     const coaching = newSession ? theCoachingFollowedUp(coachedBefore, record, lastSession, now, zone, input.sales) : theCoachingTheRecordStillHolds(coachedBefore, record);
     const p = (read.ground.participants as any[]).find((x) => x.id === input.participantId);
+    /* The coaching in our own words, from the pattern and their words, written once after the check-in it follows (R12-19). */
+    const open = [...coaching].reverse().find((c) => !c.done);
+    const first = String(p?.user?.firstName ?? p?.nameGiven ?? '').trim().split(/\s+/)[0];
+    if (open && newSession && lastSession !== null && first && open.worded?.afterSession !== lastSession) {
+      const worded = await theCoachingWorded(theCoachingEngine(), {
+        /* The person reads the coaching, so it is worded from what they may read of their record. */
+        first, label: String(read.ground.label ?? 'this check-in'), about: open.about, record: theRecordAsThisReaderReadsIt(record, theReader(!!input.runsIt, input.participantId)), afterSession: lastSession,
+        theirWords: input.theirTurns ?? [],
+        theirWork: input.items.filter((i: any) => i.ownerParticipantId === input.participantId).slice(-12).map((i: any) => `${i.name}${i.stage ? `, at ${i.stage}` : ''}${i.dueAt ? `, due ${new Date(i.dueAt).toISOString().slice(0, 10)}` : ''}`),
+      });
+      if (worded) open.worded = worded;
+    }
     const data = {
       groundId, organizationId: read.ground.organizationId ?? null, userId: p?.userId ?? null,
       record: record as any, coaching: coaching as any, lastSession, builtFrom, builtAt: now,
@@ -193,16 +215,22 @@ export async function rebuildThePersonsRecords(prisma: any, groundId: string, no
   return wrote;
 }
 
-/** One person's stored record in one check-in, as it was last built. Reads only. */
-export async function readThePersonsRecord(prisma: any, participantId: string | null | undefined): Promise<AStoredPersonsRecord | null> {
+/** One person's stored record in one check-in, as it was last built, as this reader may read it (theRecordAsThisReaderReadsIt). Reads only. */
+export async function readThePersonsRecord(prisma: any, participantId: string | null | undefined, reader: ALineReader): Promise<AStoredPersonsRecord | null> {
   if (!participantId || !prisma?.personRecord?.findUnique) return null;
   try {
     const row = await prisma.personRecord.findUnique({ where: { participantId } });
     if (!row?.record) return null;
-    return { groundId: row.groundId, participantId: row.participantId, record: row.record as ThePersonsRecord, coaching: (Array.isArray(row.coaching) ? row.coaching : []) as ACoaching[], lastSession: row.lastSession ?? null, builtAt: new Date(row.builtAt) };
+    return { groundId: row.groundId, participantId: row.participantId, record: theRecordAsThisReaderReadsIt(row.record as ThePersonsRecord, reader), coaching: (Array.isArray(row.coaching) ? row.coaching : []) as ACoaching[], lastSession: row.lastSession ?? null, builtAt: new Date(row.builtAt) };
   } catch {
     return null;
   }
+}
+
+/** Who a person is in their own check-in, as a reader of their record: the lead where they run it, the person everywhere else. */
+export async function themInTheirOwnCheckIn(prisma: any, participantId: string): Promise<ALineReader> {
+  const p = await Promise.resolve(prisma?.groundParticipant?.findUnique?.({ where: { id: participantId }, select: { userId: true, ground: { select: { initiatorId: true } } } })).catch(() => null);
+  return theReader(!!p?.userId && p.userId === p?.ground?.initiatorId, participantId);
 }
 
 /**
@@ -214,10 +242,11 @@ export async function readTheirOtherRecords(prisma: any, userId: string | null |
   try {
     const rows: any[] = await prisma.personRecord.findMany({ where: { userId, organizationId, groundId: { not: notGroundId } }, orderBy: { builtAt: 'desc' } });
     if (!rows?.length) return [];
-    const grounds: any[] = await (prisma.ground?.findMany?.({ where: { id: { in: rows.map((r) => r.groundId) } }, select: { id: true, label: true } }) ?? Promise.resolve([])).catch(() => []);
+    const grounds: any[] = await (prisma.ground?.findMany?.({ where: { id: { in: rows.map((r) => r.groundId) } }, select: { id: true, label: true, initiatorId: true } }) ?? Promise.resolve([])).catch(() => []);
     return rows.map((row) => ({
       label: String(grounds.find((g) => g.id === row.groundId)?.label ?? 'Another check-in'),
-      stored: { groundId: row.groundId, participantId: row.participantId, record: row.record, coaching: Array.isArray(row.coaching) ? row.coaching : [], lastSession: row.lastSession ?? null, builtAt: new Date(row.builtAt) },
+      /* Read as who they are in each: the lead where they run it, the person everywhere else. */
+      stored: { groundId: row.groundId, participantId: row.participantId, record: theRecordAsThisReaderReadsIt(row.record, theReader(grounds.find((g) => g.id === row.groundId)?.initiatorId === userId, row.participantId)), coaching: Array.isArray(row.coaching) ? row.coaching : [], lastSession: row.lastSession ?? null, builtAt: new Date(row.builtAt) },
     }));
   } catch {
     return [];
@@ -232,11 +261,11 @@ export async function readTheirOtherRecords(prisma: any, userId: string | null |
  */
 export async function yourRecordInYourReport(prisma: any, groundId: string, sessionNumber: number, userId: string): Promise<(TheRecordInWords) | null> {
   if (!userId) return null;
-  const ground = await Promise.resolve(prisma?.ground?.findUnique?.({ where: { id: groundId }, select: { organizationId: true, label: true, initiator: { select: { firstName: true } }, organization: { select: { timeZone: true } } } })).catch(() => null);
+  const ground = await Promise.resolve(prisma?.ground?.findUnique?.({ where: { id: groundId }, select: { organizationId: true, label: true, initiatorId: true, initiator: { select: { firstName: true } }, organization: { select: { timeZone: true } } } })).catch(() => null);
   if (!ground || !(await thePersonJudgementsAreOn(prisma, ground.organizationId))) return null;
   const me = await Promise.resolve(prisma?.groundParticipant?.findFirst?.({ where: { groundId, userId }, select: { id: true, user: { select: { firstName: true } } } })).catch(() => null);
   if (!me?.id) return null;
-  const stored = await readThePersonsRecord(prisma, me.id);
+  const stored = await readThePersonsRecord(prisma, me.id, theReader(ground.initiatorId === userId, me.id));
   if (!stored || stored.groundId !== groundId) return null;
   const words = theRecordInWords(theRecordForOneSession(stored.record, sessionNumber), stored.coaching.filter((c) => c.afterSession <= sessionNumber), { self: true, firstName: String(me.user?.firstName ?? '') }, ground.label || 'this check-in');
   /* What the lead praised them for, from her board (Groundwork does the managing, part 2), in their own report too. */

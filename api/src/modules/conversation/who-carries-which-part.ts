@@ -1,3 +1,4 @@
+import { aNumberMadeOfParts } from '../reports/do-the-parts-add-up-to-the-whole';
 /**
  * THREE PEOPLE NAMED, ONE NUMBER, AND NOBODY ASKED WHO CARRIES WHAT.
  *
@@ -20,7 +21,7 @@
 
 export interface WhatIsOnTheCheckIn {
   /** The whole-team numbers: an objective nobody owns. */
-  sharedNumbers: { name: string; target: number | null }[];
+  sharedNumbers: { name: string; target: number | null; direction?: string | null }[];
   /** How many of the people on the check-in hold a number of their own. */
   peopleWithANumberOfTheirOwn: number;
   /** Everybody being asked, by the name this reader may see. */
@@ -41,7 +42,8 @@ export function askWhoCarriesWhichPart(has: WhatIsOnTheCheckIn): string | null {
   const named = (has.peopleNamed ?? []).filter(Boolean);
   if (named.length < 2) return null;
 
-  const whole = (has.sharedNumbers ?? []).find((n) => typeof n.target === 'number' && (n.target as number) > 0);
+  /* A limit, a share, a date or a zero is kept by everybody, never split (aNumberMadeOfParts, D-06-R25-01). */
+  const whole = (has.sharedNumbers ?? []).find((n) => typeof n.target === 'number' && (n.target as number) > 0 && aNumberMadeOfParts(n));
   if (!whole) return null;
 
   const figure = (whole.target as number).toLocaleString('en-US');

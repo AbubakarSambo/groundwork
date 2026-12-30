@@ -84,6 +84,10 @@ export class OnboardingService {
       select: { roleName: true, startedAt: true },
     });
     if (!assignment) {
+      /* Nobody by that id in this organisation's directory is not somebody here with no role (D-103): an id from another organisation, or a
+         typo, was answered as if the person worked here. */
+      const here = await this.prisma.person.findFirst({ where: { organizationId, externalId: personExternalId }, select: { id: true } });
+      if (!here) throw new NotFoundException(`Nobody with the id "${personExternalId}" is in your directory here.`);
       return { roleName: null, startedAt: null, gates: [], left: [], stillOnboarding: false,
         why: 'They do not hold a role here, so there is nothing they are onboarding into.' };
     }

@@ -30,7 +30,7 @@ export function recipients(roster: RosterAccount[]): string[] {
 
 export const WHAT_A_CALL_IS_ABOUT: Record<string, string> = {
   CALL: 'a call',
-  COACHING: 'coaching',
+  COACHING: 'a coach',
   HANDS_ON: 'hands-on setup help',
   INTEGRATION: 'connecting their systems',
 };

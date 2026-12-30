@@ -151,7 +151,8 @@ export async function journeys(c: any): Promise<void> {
     const first = await says(amani, `I would like leave from ${dates} please.`);
     check(`${label}: Amani is asked once, in Hafsah's words`, first.text === 'Shall I treat this as a leave request?' && first.got.length === 1, first.text);
     const yes = await says(amani, 'yes');
-    check(`${label}: after her yes she reads the request said back, is asked before anything is sent, and is told how to return`, /leave/i.test(yes.text) && /\?/.test(yes.text) && /Write "back" to return to your check-in\./.test(yes.text), yes.text);
+    /* She stays in her check-in: her next yes is Ask's because Ask waits for it, so there is no "back" to write (Halden quarter test, R46). */
+    check(`${label}: after her yes she reads the request said back, is asked before anything is sent, and is not sent away from her check-in`, /leave/i.test(yes.text) && /\?/.test(yes.text) && !/Write "back"/.test(yes.text), yes.text);
     const from = outbox.length;
     await says(amani, 'yes');
     await waitQuiet(1000);
@@ -167,8 +168,6 @@ export async function journeys(c: any): Promise<void> {
   const wairimuHad = await prisma.whatsAppSend.count({ where: { phone: wairimu.phone, kind: { startsWith: 'checkin-open' }, sentAt: { not: null } } });
   check('Wairimu was told today that her own check-in opened, and is still told straight away that Amani\'s leave waits for her', wairimuHad === 1 && toWairimuToday.length === 1 && /Amani has asked for leave from Tuesday 20 October to Thursday 22 October, and it is waiting for you\./.test(toWairimuToday[0].text), `opening notices to Wairimu ${wairimuHad}; messages to her since: ${JSON.stringify(toWairimuToday.map(bodyOf))}`);
   check('None of the request went into Amani\'s check-in as an answer', (await prisma.conversationTurn.count({ where: { checkInId: amaniCheckIn.id, role: 'PERSON' } })) === amaniBeforeRequest);
-  const back1 = await says(amani, 'back');
-  check('"back" returns Amani to her check-in', /^You are back in your check-in\. Sales team, Q4, session 1\. Carry on where you left off\.$/.test(back1.text), back1.text);
 
   /* Spending: Baraka has no line manager, so an admin decides. Grace has had no message today, so she is told. */
   const sp = await says(baraka, 'I need to spend KES 12,000 on fuel for the delivery van.');
@@ -183,7 +182,6 @@ export async function journeys(c: any): Promise<void> {
   const graceTold = since(spFrom - 1).filter((s: any) => s.to === grace.phone);
   /* Grace has never been written to before, so this is her number's first message (decision 106 item 2). */
   check('Grace, who decides for Baraka, is told it is waiting, in the words of groundwork_request_waiting, as the first message to her number', graceTold.length === 1 && graceTold[0].template === 'groundwork_first_contact' && graceTold[0].text === `This is Groundwork, writing for ${orgs.on.name}. Hi Grace, Baraka has asked for KES 12,000 for fuel for the delivery van, and it is waiting for you. Reply here to approve or decline it, or open Groundwork to read it first. Not you? Reply STOP.`, JSON.stringify(graceTold.map(bodyOf)));
-  await says(baraka, 'back');
   const gApprove = await says(grace, 'approve');
   check('Grace\'s "approve" is said back with the sum before anything happens', /You are approving Baraka's request to spend KES 12,000 for fuel for the delivery van\. Is that right\?/.test(gApprove.text) && (await prisma.spendRequest.findFirst({ where: { id: spendRow!.id } }))?.status === 'waiting', gApprove.text);
   const gFrom = outbox.length;
@@ -235,7 +233,6 @@ export async function journeys(c: any): Promise<void> {
   check('Leave 2 is saved, waiting', !!l2 && l2.status === 'waiting', JSON.stringify(l2));
   const l2told = toldTo(wairimu, L2.from - 1, /27 October/);
   check('Wairimu is told about it in the words of groundwork_request_waiting (she has had no other message today)', l2told.length === 1 && l2told[0].text === 'Hi Wairimu, Amani has asked for leave from Tuesday 27 October to Wednesday 28 October, and it is waiting for you. Reply here to approve or decline it, or open Groundwork to read it first.', JSON.stringify(since(L2.from - 1).filter((s: any) => s.to === wairimu.phone).map(bodyOf)));
-  await says(amani, 'back');
   const decline = await says(wairimu, 'decline');
   check('Her "decline" is said back before anything happens', /You are declining Amani's leave from Tuesday 27 October to Wednesday 28 October\. Is that right\?/.test(decline.text) && (await leaveRows())[1].status === 'waiting', decline.text);
   const declinedFrom = outbox.length;
@@ -249,7 +246,6 @@ export async function journeys(c: any): Promise<void> {
   const L3 = await aLeaveRequest('3 November to 4 November', 'Leave 3');
   const l3 = (await leaveRows())[2];
   check('Leave 3 is saved, waiting', !!l3 && l3.status === 'waiting', JSON.stringify(l3));
-  await says(amani, 'back');
   /* Wairimu asks by replying on WhatsApp, the way she approves: said back word for word, and sent only on her yes, through the same code the app's box uses. */
   const qFrom = outbox.length;
   const askedBack = await says(wairimu, 'question for Amani about her leave: Who will cover the Renewals calls?');

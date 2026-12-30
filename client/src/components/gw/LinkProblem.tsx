@@ -67,7 +67,7 @@ export function LinkProblem({ kind, detail }: { kind: 'invite' | 'join' | 'sign-
    * account they are already using.
    */
   return (
-    <div style={{ textAlign: 'center' }}>
+    <div className="nl-link-gone">
       <Stack gap={12}>
         {/* B-158: one heading for every link that does not work, the same words wherever this
             happens - the deep page audit found five different headings for the same one state

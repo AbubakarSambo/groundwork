@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -26,7 +26,7 @@ import { groundsApi } from '@/api/grounds'
 vi.mock('@/api/billing', () => ({
   billingApi: {
     status: vi.fn(), getContributorCodes: vi.fn(), generateContributorCode: vi.fn(),
-    sendContributorCodeToEmail: vi.fn(), createSubscription: vi.fn(),
+    createSubscription: vi.fn(),
     cancelSubscription: vi.fn(), pauseSubscription: vi.fn(), resumeSubscription: vi.fn(),
     getPricing: vi.fn(),
     /* WhatsApp billing (decision 78): the minimal, off-by-default shape, so this page's own
@@ -55,8 +55,9 @@ vi.mock('@/api/billing', () => ({
 vi.mock('@/api/grounds', () => ({ groundsApi: { list: vi.fn() } }))
 
 let role = 'MEMBER'
+let isPlatformAdmin = false
 vi.mock('@/stores/auth', () => ({
-  useAuthStore: (sel: any) => sel({ user: { id: 'u1', role, organizationId: 'o1' } }),
+  useAuthStore: (sel: any) => sel({ user: { id: 'u1', role, isPlatformAdmin, organizationId: 'o1' } }),
 }))
 
 function renderBilling() {
@@ -86,7 +87,7 @@ describe('a member who types the URL', () => {
   it('is refused the page, not just the link', async () => {
     renderBilling()
     await waitFor(() => expect(screen.getByText('Only an admin can open Plan and billing.')).toBeTruthy())
-    expect(screen.getByText(/Your role here is not an admin/)).toBeTruthy()
+    expect(screen.getByText(/You’re not an admin here\. If you need something changed, ask/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Back to your check-ins' })).toBeTruthy()
   })
 
@@ -133,5 +134,20 @@ describe('an admin', () => {
   it('and the reads do run for them', async () => {
     renderBilling()
     await waitFor(() => expect(billingApi.status).toHaveBeenCalled())
+  })
+})
+
+/* Hafsah, 30 December 2026: the emailed code is retired. A code already given is still listed with what is left on it. */
+describe('one of our own team', () => {
+  beforeEach(() => { role = 'ADMIN'; isPlatformAdmin = true })
+  afterEach(() => { isPlatformAdmin = false })
+
+  it('still sees the codes already given, and has no form that emails one', async () => {
+    ;(billingApi.getContributorCodes as any).mockResolvedValue([{ code: 'GW-4821', sessionsGranted: 3, sessionsUsed: 0 }])
+    renderBilling()
+    await waitFor(() => expect(screen.getByText('GW-4821')).toBeTruthy())
+    expect(screen.getByText('Generate a code')).toBeTruthy()
+    expect(screen.queryByText('Send access code by email')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Send code' })).toBeNull()
   })
 })

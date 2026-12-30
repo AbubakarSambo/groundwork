@@ -1,11 +1,12 @@
+import { whenAWaitBegan } from './when-a-wait-began';
 import { theDayInWords } from '../board/the-day-in-words';
 import { startsWithAPronoun, whoseIsIt } from './a-blocker-that-says-her-or-his';
 import { whereTheTeamIs, howManyAreDone } from './which-check-in-it-is';
-import { DependencyStatus } from '@prisma/client';
 import { isHeldAtTheDoor } from './who-an-admin-did-not-let-in';
 import { whoHasAnswered, type SomebodyWhoMightAnswer } from '../reports/how-many-have-answered';
-import { ReadDependency, dedupeDependencies, blockerHasSubstance } from '../board/reads';
+import { ReadDependency, blockerHasSubstance } from '../board/reads';
 import { oneBlockerPerThingWaitedOn, theyNamedWhatTheyAreWaitingOn } from '../board/a-blocker-with-nothing-in-it-is-the-same-blocker';
+import { aWaitIsStillWaitedFor } from '../account/a-wait-is-open';
 
 /**
  * WHAT A MANAGER WANTS OFF A CARD WITHOUT OPENING IT.
@@ -26,7 +27,7 @@ import { oneBlockerPerThingWaitedOn, theyNamedWhatTheyAreWaitingOn } from '../bo
  * THE SAME DEFINITION OF A BLOCKER THE BOARD USES, which is the point of importing rather than
  * counting rows here. A GroundDependency row is not a blocker: extraction writes one whenever
  * somebody sounds stuck, so the same wait appears two and three times and some rows name nothing at
- * all. `dedupeDependencies` joins the repeats, `oneBlockerPerThingWaitedOn` folds the placeholders
+ * all. The writer keeps one row per thing (U2), `oneBlockerPerThingWaitedOn` folds the placeholders
  * into the row that names something, and `blockerHasSubstance` drops what is left. A list that
  * counted raw rows would say five where the board says two, and the person reading both would
  * believe neither.
@@ -133,14 +134,14 @@ export function atAGlance(i: GlanceInput, now: Date = new Date()): AtAGlance {
  * their colleagues (see theGlanceAsThisReaderMayReadIt).
  */
 export function whatIsInTheWay(dependencies: GlanceInput['dependencies'], now: Date = new Date(), forTheList = false): AtAGlance['inTheWay'] {
-  const real = oneBlockerPerThingWaitedOn(dedupeDependencies(dependencies))
-    .filter((d) => d.status === DependencyStatus.BLOCKING || d.status === DependencyStatus.WAITING)
+  const real = oneBlockerPerThingWaitedOn((dependencies))
+    .filter(aWaitIsStillWaitedFor)
     .filter(blockerHasSubstance);
 
   /* The longest-standing one, because that is where waiting has cost the most - the same choice the
      board's `ask` column makes, for the same reason. */
   const byAge = [...real].sort(
-    (a, b) => (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0),
+    (a, b) => (whenAWaitBegan(a as any)?.getTime() ?? 0) - (whenAWaitBegan(b as any)?.getTime() ?? 0),
   );
   /*
    * AND THE HEADLINE QUOTES A THING SOMEBODY NAMED, OR IT QUOTES NOTHING.
@@ -156,17 +157,18 @@ export function whatIsInTheWay(dependencies: GlanceInput['dependencies'], now: D
    * printed next to this one's name. I wrote that bug into this function and caught it here.
    */
   const oldest = byAge.find(theyNamedWhatTheyAreWaitingOn) ?? null;
+  const began = whenAWaitBegan(oldest as any);
 
   return {
     count: real.length,
     oldest: oldest?.what ? (startsWithAPronoun(oldest.what) ? whoseIsIt(oldest.what, null, { onParticipantId: (oldest as any).onParticipantId ?? null, onLabel: (oldest as any).onLabel ?? null }) : oldest.what) : null,
     ...(forTheList && oldest && startsWithAPronoun(oldest.what) ? { oldestOnParticipantId: (oldest as any).onParticipantId ?? null } : {}),
-    daysWaiting: oldest?.createdAt
-      ? Math.max(0, Math.floor((now.getTime() - new Date(oldest.createdAt).getTime()) / A_DAY))
+    daysWaiting: began
+      ? Math.max(0, Math.floor((now.getTime() - began.getTime()) / A_DAY))
       : null,
-    /* The day it began, which reads the same at any hour (request 117, part 9). */
-    since: oldest?.createdAt ? new Date(oldest.createdAt).toISOString() : null,
-    sinceSays: oldest?.createdAt ? `since ${theDayInWords(new Date(oldest.createdAt), now)}` : null,
+    /* The day it began, which reads the same at any hour (request 117, part 9), from the one owner (whenAWaitBegan, D-315A). */
+    since: began ? began.toISOString() : null,
+    sinceSays: began ? `since ${theDayInWords(began, now)}` : null,
   };
 }
 
@@ -194,12 +196,12 @@ export function theGlanceAsThisReaderMayReadIt(
 
 const SMALL = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 /** The same sentence the lead's page says (client a-number-up-to-ten-in-words.ts, andWhoIsNotCountedYet). */
-/** Everybody on the check-in is counted now (Hafsah, 1 November 2026), somebody invited who has not joined yet included: "One of them was invited and has not joined yet." */
+/** Everybody on the check-in is counted now (Hafsah, 1 November 2026), somebody who has not joined yet included: "One of them has not joined yet." Whether they were invited is People and setup's to say (D-113). */
 export function whoHasNotJoinedYetCount(n: number): string | null {
   if (!n || n < 1) return null;
-  if (n === 1) return 'One of them was invited and has not joined yet.';
+  if (n === 1) return 'One of them has not joined yet.';
   const w = n < SMALL.length ? SMALL[n] : String(n);
-  return `${w.charAt(0).toUpperCase()}${w.slice(1)} of them were invited and have not joined yet.`;
+  return `${w.charAt(0).toUpperCase()}${w.slice(1)} of them have not joined yet.`;
 }
 
 export function whoIsNotCountedYet(n: number): string | null {

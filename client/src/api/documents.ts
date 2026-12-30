@@ -75,12 +75,13 @@ export const documentsApi = {
     form.append('file', file)
     return (await apiClient.post<{ name: string; text: string }>('/documents/read', form)).data
   },
-  upload: (groundId: string, file: File, consentConfirmed = false, uploaderNote?: string, opts: { fromTheCheckIn?: boolean } = {}) => {
+  upload: (groundId: string, file: File, consentConfirmed = false, uploaderNote?: string, opts: { checkInId?: string } = {}) => {
     const form = new FormData()
     form.append('file', file)
     if (consentConfirmed) form.append('consentConfirmed', 'true')
-    /* Release 1B: added in the person's own check-in, so the server may file it as evidence on its item. */
-    if (opts.fromTheCheckIn) form.append('fromTheCheckIn', 'true')
+    /* Added in the person's own check-in: the server files it as evidence on its item (Release 1B), keeps their note as what they said,
+       and writes the file's own reply into the check-in (the 21 December demo run, F1.9). */
+    if (opts.checkInId) form.append('checkInId', opts.checkInId)
     /* What they want looked for in it. Optional, and kept in their words. */
     if (uploaderNote?.trim()) form.append('uploaderNote', uploaderNote.trim())
     return apiClient.post<GroundDocument & { assumed?: string; filedAsEvidence?: { on: string | null } }>(`/grounds/${groundId}/documents`, form).then(r => r.data)

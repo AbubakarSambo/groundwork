@@ -14,6 +14,9 @@ describe('a to-do is read from what they said', () => {
     expect(readToDo('the rota', 'add the rota to my to-do list by Friday')).toEqual({ text: 'the rota', dueSaid: 'by Friday' });
     expect(route('remind me to book the room').lane).toBe('add_a_to_do');
     expect(route('what is on my list?').lane).toBe('my_to_dos');
+    /* D-18-R3-01: a question that goes on past "what do I need to do" is not about her list. */
+    expect(route('What do I need to do?').lane).toBe('my_to_dos');
+    expect(route('What do I need to do to end the subscription?').lane).not.toBe('my_to_dos');
     expect(route('done: send the rota')).toEqual({ lane: 'tick_off_a_to_do', subject: 'send the rota' });
     expect(route('add the handbook').lane).not.toBe('add_a_to_do');
     expect(route("I'll send the rota by Friday").lane).toBe('unplaced');
@@ -36,6 +39,6 @@ describe('ticking off never closes on a guess', () => {
   });
   it('an empty list says how to add to it', () => {
     /* Changed 21 November 2026 (Batch E, N13): no privacy note in a message. Nobody else is served the list: that is the backend's rule. */
-    expect(listToDos([])).toBe('Nothing on your list. Say "add X to my to-do list" and it goes here.');
+    expect(listToDos([])).toBe('Your to-do list is empty. To add something, tell me, for example "Remind me to call Otieno on Friday".');
   });
 });

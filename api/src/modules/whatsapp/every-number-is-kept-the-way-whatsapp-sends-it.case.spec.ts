@@ -1,5 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
-import { tidyANumber, formsOfTheSameNumber, callingCodeOf, WRITE_THE_FULL_NUMBER, NOT_A_FULL_NUMBER } from './a-number-whatsapp-can-reach';
+import { tidyANumber, formsOfTheSameNumber, callingCodeOf, WRITE_THE_FULL_NUMBER, NOT_A_FULL_NUMBER, THE_0_IS_PART_OF_THE_NUMBER, TWO_DIGIT_CODES } from './a-number-whatsapp-can-reach';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { theCountryCodeOf } from './the-organisations-country';
 import { WhatsAppService } from './whatsapp.service';
 import { aRosterForASpec } from './a-roster-for-a-spec';
@@ -32,6 +34,10 @@ describe('one form for every number', () => {
     ['+234 0801 234 5678', null, '+2348012345678'],
     ['+44 07700 900123', null, '+447700900123'],
     ['+39 06 1234 5678', null, '+390612345678'],
+    ['+378 0549 123456', null, '+3780549123456'],
+    ['+225 07 07 07 07 07', null, '+2250707070707'],
+    ['+229 01 97 00 00 00', null, '+2290197000000'],
+    ['+241 06 12 34 56', null, '+24106123456'],
   ])('"%s" is kept as %s', (typed, country, kept) => {
     expect(tidyANumber(typed, country as string | null)).toEqual({ number: kept });
   });
@@ -160,5 +166,25 @@ describe('a number already stored in a local form', () => {
     const wa = new WhatsAppService({ get: () => undefined } as any, prisma);
     /* A Nigerian number whose national part is 712345678, against a Kenyan organisation's local entry. */
     expect((await wa.whoIsWritingTo('org-ke', '234712345678')).personId).toBeNull();
+  });
+});
+
+/* A PILOT CLIENT, 10 DECEMBER 2026: "+254 0181 349 891" was kept with its 0. The numbers already stored were tidied by a migration that must agree with tidyANumber. */
+describe('the 0 typed after the country code', () => {
+  const sql = readFileSync(join(__dirname, '../../../prisma/migrations/20261210090000_the_0_after_the_country_code_is_dropped/migration.sql'), 'utf8');
+  const listAfter = (marker: string) => new Set((sql.split(marker)[1].match(/\(([^)]*)\)/)![1].match(/'(\d+)'/g) ?? []).map((q) => q.replace(/'/g, '')));
+
+  it('a number tidied once is the same tidied again', () => {
+    expect(tidyANumber(String((tidyANumber('+2540181349891') as any).number))).toEqual({ number: '+254181349891' });
+  });
+  it('the migration keeps the 0 for the same countries as tidyANumber', () => {
+    expect(listAfter('code NOT IN')).toEqual(new Set(THE_0_IS_PART_OF_THE_NUMBER));
+  });
+  it('the migration finds the country code with the same two-digit codes as callingCodeOf', () => {
+    expect(listAfter('WHEN left(d, 2) IN')).toEqual(new Set(TWO_DIGIT_CODES));
+  });
+  it('the migration changes a number only when 8 to 15 digits are left, as tidyANumber requires', () => {
+    expect(sql).toMatch(/length\(kept\) BETWEEN 8 AND 15/);
+    expect(tidyANumber('+254000000000')).toEqual({ refused: expect.any(String) });
   });
 });

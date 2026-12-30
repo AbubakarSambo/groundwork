@@ -1,9 +1,11 @@
+import { anEmailAsRead } from '../engagement/an-email-as-it-is-read-for-specs';
 import { theRound15AsADatabase, R15, R15_FRIDAY_EVENING, thePersonOfRound15 } from './the-round-15-bed';
 import { ReportsService } from '../reports/reports.service';
 import { BoardService } from './board.service';
 import { aPersonRecordTable } from './the-persons-record-bed';
 import { rebuildThePersonsRecords, readThePersonsRecord } from './the-persons-record-store';
 import { theRecordInWords } from './the-persons-record-in-words';
+import { thePerson } from '../conversation/who-may-read-a-line';
 import { theDirectMorningFor } from '../engagement/the-direct-morning';
 import { sendTheLeadsWeeklyLetters } from '../email/the-leads-weekly-letter';
 import { theDealsOnRecord, theCountFromTheDeals, theSalesStages, theSalesAnswer } from './a-sales-aim-is-counted-from-the-deals';
@@ -89,7 +91,7 @@ describe('Joseph’s M-Pesa code, typed as the answer to “What shows the sale 
   it('Joseph reads both of his lines about those 2 units as shown by the M-Pesa code, never “Nothing on file shows it yet”', async () => {
     const t = aPersonRecordTable();
     await rebuildThePersonsRecords(theRound15AsADatabase({ asOf: R15_FRIDAY_EVENING, personRecord: t }), R15.drop.ground.id, R15_FRIDAY_EVENING);
-    const stored = await readThePersonsRecord({ personRecord: t }, thePersonOfRound15('Joseph').participantId);
+    const stored = await readThePersonsRecord({ personRecord: t }, thePersonOfRound15('Joseph').participantId, thePerson(thePersonOfRound15('Joseph').participantId));
     const said = theRecordInWords(stored!.record, stored!.coaching, { self: true, firstName: 'Joseph' }, R15.drop.ground.label).parts.find((p) => p.heading === 'What you said and what shows it')!;
     expect(said.evidence).toContain('On Thursday 15 October you said “Juja Hardware bought 2 units today. KES 10,000 by M-Pesa.” The M-Pesa code TGH5K2M9QX shows it.');
     expect(said.evidence).toContain('On Friday 16 October you said “Mr. Mutua bought 2 units yesterday at KES 5,000 each.” The M-Pesa code TGH5K2M9QX shows it.');
@@ -99,7 +101,7 @@ describe('Joseph’s M-Pesa code, typed as the answer to “What shows the sale 
 describe('the team’s numbers, as Grace, Kevin and Joseph read them (U1, U2, U7, U8)', () => {
   it('Grace reads 53 units and KES 265,000 sold, all with proof of payment, from the four orders by name', async () => {
     const grace = await theBoardAs('Grace');
-    expect(aimSays(grace, /120 units/)).toEqual([['53 sold, 53 with proof of payment.', 'It is 53 now, and the aim is 120.']]);
+    expect(aimSays(grace, /^Units sold by 30 October should reach 120\b/)).toEqual([['53 sold, 53 with proof of payment.', 'It is 53 now, and the aim is 120.']]);
     expect(aimSays(grace, /600,000/)).toEqual([['KES 265,000 sold, KES 265,000 with proof of payment.', 'It is 265,000 now, and the aim is 600,000.']]);
     expect(grace.whereThisIsHeading.signals[0].from).toBe('From the deals. The 53 sold came from four orders, Kilele, Juja Hardware, Ngong Road Minimart and Savannah Cafe.');
   });
@@ -145,9 +147,10 @@ describe('Grace’s morning and her weekly letter read the board’s own count (
       everyCheckIn: { anchorIsOn: true, weeklyReport: async () => null },
       board: { get: async () => board },
     } as any, R15_FRIDAY_EVENING);
-    const lines: string[] = sent[0][2];
-    expect(lines).toContain('Here is where the target stands. 53 of 120 sold, 53 paid, 67 short, and the open deals cover 48.');
-    const moved = lines.find((l) => l.startsWith('Here is what moved this week, with what shows it.'))!;
+    const { lines } = anEmailAsRead(sent[0][1]);
+    expect(lines).toContain('53 of 120 sold, 53 paid, 67 short, and the open deals cover 48.');
+    expect(lines).toContain('What moved');
+    const moved = lines.slice(lines.indexOf('What moved') + 1).join(' ');
     expect(moved).toContain('On Thursday 15 October Joseph said “Juja Hardware bought 2 units today. KES 10,000 by M-Pesa.” The M-Pesa code TGH5K2M9QX shows it.');
     expect(moved).toContain('On Friday 16 October Kevin said “Savannah Cafe paid the remaining KES 15,000 today after I delivered the 6 units this morning.” The M-Pesa code SGL9W4MN7T shows it.');
     expect(lines.join(' ')).not.toMatch(/Nothing on file shows it|on a deposit/);

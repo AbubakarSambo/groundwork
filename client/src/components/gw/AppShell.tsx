@@ -1,19 +1,20 @@
+import { WhatIsYourNumber } from './WhatIsYourNumber'
+import { RowsOpenInPlace } from './ui/rows-open-in-place'
 import { useNoRailStore } from '@/stores/no-rail'
 import { useCheckInFocusStore } from '@/stores/check-in-focus'
 import { useSuitesKnownOffStore } from '@/stores/suites-known-off'
 import { toast } from 'sonner'
 import { mayRenameACheckIn } from '@/lib/who-may-rename-a-check-in'
 import { MARKETING_URL } from '@/lib/marketing'
-import { railAttention, railRank, stillInRail, openRound } from '@/lib/rail-attention'
+import { railAttention, railRank, stillInRail } from '@/lib/rail-attention'
 import { plannedSessionsFor } from '@/lib/sessionCount'
 import { useState, useRef, useEffect } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/stores/auth'
-import { justTheQuestion } from '@/pages/invite/the-link-opens-on-the-question'
 import { groundsApi } from '@/api/grounds'
 import { authApi } from '@/api/auth'
-import { todayApi } from '@/api/today'
+import { useHowManyThingsNeedYou } from '@/lib/how-many-things-need-you'
 import { queueApi, yourRequestsApi, reviewsApi } from '@/api/suites'
 import { useSuitesOnForYou } from '@/hooks/useSuitesOnForYou'
 import { useEntryStore } from '@/stores/entry'
@@ -21,18 +22,18 @@ import { useFeedbackStore } from '@/stores/feedback'
 import { useHelpStore } from '@/stores/help'
 import { useAskStore } from '@/stores/ask'
 import { useEntryFillsInPanelStore } from '@/stores/entry-fills-in-panel'
-import { useIsAPhone } from '@/lib/a-phone-is-not-a-narrow-desktop'
+import { useIsAPhone, aNarrowWindow, THE_SIDEBAR_FOLDS_BELOW } from '@/lib/a-phone-is-not-a-narrow-desktop'
 import { AskGroundwork, checkInOnThisPage } from './AskGroundwork'
 import { theAssistantsTitle } from '@/lib/ask-name'
 import { hasEnded } from '@/lib/a-ground-that-has-ended'
 import { Button } from './kit'
-import { sidebarWasFolded, rememberSidebarFolded } from './where-the-sidebar-was-left'
+import { sidebarChoice, rememberSidebarFolded } from './where-the-sidebar-was-left'
 import { pinnedFor, togglePin } from './pinned-check-ins'
 import { recentlyOpenedFor } from './recently-opened-check-ins'
 import { whatTheRowSays } from './what-a-sidebar-row-says'
 import { theClocksSessionSaid } from '@/lib/the-one-count'
 import { OrganisationChoices } from './OrganisationChoices'
-import { initialsOf, roleWord } from './your-organisations'
+import { initialsOf, whatYouAreHere } from './your-organisations'
 import { JumpTo } from './JumpTo'
 import { whatYouCanJumpTo } from './what-you-can-jump-to'
 import { whatTellsItApart } from '@/lib/tell-apart-the-same-name'
@@ -546,7 +547,7 @@ function FeedbackWidget() {
                   style={{
                     flex: 1, padding: '10px 4px', background: 'none', border: 'none',
                     borderBottom: tab === t ? '2px solid var(--gw-navy)' : '2px solid transparent',
-                    fontSize: 11, fontWeight: 700,
+                    fontSize: 11, fontWeight: 600,
                     color: tab === t ? 'var(--gw-text)' : 'rgba(0,0,0,.38)',
                     cursor: 'pointer', fontFamily: 'inherit', textAlign: 'center', lineHeight: '14px',
                   }}
@@ -563,7 +564,7 @@ function FeedbackWidget() {
                 ref={thankYouRef}
                 tabIndex={-1}
                 role="status"
-                style={{ textAlign: 'center', padding: '20px 0', color: 'var(--gw-green-t)', fontWeight: 700, fontSize: 14, outline: 'none' }}
+                style={{ textAlign: 'center', padding: '20px 0', color: 'var(--gw-green-t)', fontWeight: 600, fontSize: 14, outline: 'none' }}
               >
                 Thank you. We have your note.
               </div>
@@ -719,12 +720,23 @@ function useClosesOnItsOwn(open: boolean, close: () => void) {
  * whether each round is complete. Nothing on a row is about how a person is doing.
  */
 export function AppSidebar() {
-  /* Folded or open, remembered on this device between visits. See `where-the-sidebar-was-left`. */
-  const [collapsed, setCollapsed] = useState(sidebarWasFolded)
+  /* Folded or open: the person's own choice if they made one on this device (see
+     `where-the-sidebar-was-left`), otherwise the window decides, folded to icons below
+     THE_SIDEBAR_FOLDS_BELOW and following the window as it is resized. */
+  const [chosen, setChosen] = useState(sidebarChoice)
+  const [narrow, setNarrow] = useState(aNarrowWindow)
+  useEffect(() => {
+    if (chosen !== null || typeof window.matchMedia !== 'function') return
+    const q = window.matchMedia(`(max-width: ${THE_SIDEBAR_FOLDS_BELOW - 1}px)`)
+    const on = () => setNarrow(q.matches)
+    if (q.addEventListener) { q.addEventListener('change', on); return () => q.removeEventListener('change', on) }
+    q.addListener(on); return () => q.removeListener(on)
+  }, [chosen])
+  const collapsed = chosen ?? narrow
+  const fold = () => { rememberSidebarFolded(!collapsed); setChosen(!collapsed) }
 
   useEffect(() => {
     document.documentElement.style.setProperty('--gw-sidebar-w', collapsed ? '64px' : '256px')
-    rememberSidebarFolded(collapsed)
   }, [collapsed])
 
   const [renamingId, setRenamingId] = useState<string | null>(null)
@@ -775,10 +787,11 @@ export function AppSidebar() {
     staleTime: 30_000,
     enabled: isAuthenticated,
   })
+  /* What you are here, under the organisation's name: "Runs 2 check-ins" for somebody who runs every check-in they are on (whatYouAreHere). */
+  const youAreHere = whatYouAreHere(user?.role, listLoaded ? grounds.map((g) => ({ runsIt: g.viewerIsInitiator })) : null, !!user?.isOwner)
 
-  /* Today's count beside "Today": the same read as the page, so the two cannot disagree. */
-  const { data: today } = useQuery({ queryKey: ['today'], queryFn: todayApi.get, staleTime: 30_000, enabled: isAuthenticated, retry: false })
-  const todayCount = today?.count ?? 0
+  /* Today's count beside "Today": the one count Today shows, a setup left unfinished included (D-029), so the two cannot disagree. */
+  const todayCount = useHowManyThingsNeedYou(isAuthenticated)
 
   /* Live walk at a hundred people, fault 1: "Suites" in the sidebar was gated on role alone, so a
      member who holds finance or HR, and decides requests in their own queue, had no door to it. The
@@ -995,7 +1008,7 @@ export function AppSidebar() {
     const says = whatTheRowSays({
       label: nameRead,
       attention,
-      round: openRound((g as any).checkIns),
+      round: (g as any).theCount?.session ?? 0,
       planned,
       roundsDone: (g as any).roundsDone,
       alignment: (g as any).alignment,
@@ -1105,7 +1118,7 @@ export function AppSidebar() {
           )}
           <button
             className="gw-tap44"
-            onClick={() => setCollapsed(v => !v)}
+            onClick={fold}
             title={collapsed ? 'Open the sidebar' : 'Fold the sidebar away'}
             aria-label={collapsed ? 'Open the sidebar' : 'Fold the sidebar away'}
             aria-expanded={!collapsed}
@@ -1130,14 +1143,14 @@ export function AppSidebar() {
                 <>
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <b className="gw-rl-org-name">{orgShown}</b>
-                    <span className="gw-rl-org-role">{roleWord(user?.role)}</span>
+                    <span className="gw-rl-org-role">{youAreHere}</span>
                   </span>
                   <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden style={{ flex: 'none', color: 'var(--gw-sub)' }}>
                     <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
                 </>
               )}
-              {collapsed && <span className="gw-sr-only">{orgShown}, {roleWord(user?.role)}</span>}
+              {collapsed && <span className="gw-sr-only">{orgShown}, {youAreHere}</span>}
             </button>
             {orgOpen && (
               <div className="gw-rl-menu gw-rl-menu-org" style={{ left: collapsed ? 70 : 10 }}>
@@ -1152,10 +1165,11 @@ export function AppSidebar() {
           </div>
         )}
 
-        {/* Start a check-in. Offered only to somebody the server will let start one. */}
+        {/* Start a check-in. Offered only to somebody the server will let start one. Secondary, so the
+            heaviest thing in the sidebar is the check-in that is yours to answer, not this button. */}
         <div className="gw-rl-start">
           {/* `!== false`, not `=== true`: an older session that does not carry the answer still sees it. */}
-          {user?.mayOpenCheckIns !== false && <Button wide onClick={() => navigate('/start?new=1')} aria-label={collapsed ? 'Start a check-in' : undefined}>
+          {user?.mayOpenCheckIns !== false && <Button kind="secondary" wide onClick={() => navigate('/start?new=1')} aria-label={collapsed ? 'Start a check-in' : undefined}>
             <span aria-hidden style={{ fontSize: 18, lineHeight: 1 }}>+</span>
             {!collapsed && <span>Start a check-in</span>}
           </Button>}
@@ -1629,11 +1643,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
    * Matched on exact paths rather than a prefix, so a future `/authorised-something`
    * cannot silently lose the rail.
    */
-  /*
-   * AND THE ONE THAT IS MARKED ON THE ADDRESS RATHER THAN BY PATH. A team update's link opens the
-   * conversation bare: no rail, no sidebar, one card. See the-link-opens-on-the-question.
-   */
-  const bare = justTheQuestion(location.search)
 
   const CHROMELESS = [
     '/auth', '/auth/sent', '/auth/google/callback', '/google-failed', '/signout',
@@ -1717,9 +1726,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const deciding = isAuthenticated && waitingQuery.isLoading
   const stillWaiting = isAuthenticated && !waitingQuery.isLoading && !waitingQuery.isError && waitingQuery.data?.waiting === true
   const showSidebar =
-    isAuthenticated && !stillWaiting && !CHROMELESS.includes(location.pathname) && !isBackOffice && !bare && !fromAnEmail && !aPageAskedForNoRail
+    isAuthenticated && !stillWaiting && !CHROMELESS.includes(location.pathname) && !isBackOffice && !fromAnEmail && !aPageAskedForNoRail
 
-  if (!showSidebar) return <main id="main">{children}</main>
+  /* THE NEW LOOK, ON EVERY PAGE. Today and the conversation were rebuilt first and bring their own; the staff's own pages keep theirs. */
+  const itsOwn = location.pathname === '/today' || location.pathname === '/' || /^\/(ops|admin|prompts)/.test(location.pathname) || (/^\/grounds\/[^/]+(\/p)?$/.test(location.pathname) && /^(|chat|my-check-in|check-in)$/.test(new URLSearchParams(location.search).get('tab') ?? '')) || /^\/(chat|checkin)\/./.test(location.pathname)
+  const drawn = itsOwn ? children : <div className="nl nl-board nl-any"><RowsOpenInPlace.Provider value={true}>{children}</RowsOpenInPlace.Provider></div>
+
+  if (!showSidebar) return <main id="main">{drawn}</main>
 
   return (
     <>
@@ -1735,8 +1748,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         */}
       {deciding ? <TheRailWhileItDecides /> : <AppSidebar />}
       <main id="main" className={onConversationPage ? 'gw-main-content gw-focus' : 'gw-main-content'}>
-        {children}
+        {drawn}
       </main>
+      {isAuthenticated && <WhatIsYourNumber />}
       {isAuthenticated && askOpen && (
         /* Ask beside the page (blocks.css, .ds-chat-drawer); hidden on a phone, where Ask is its own page. */
         <div className="gw-ask-drawer ds-chat-drawer">

@@ -106,8 +106,16 @@ export async function theQuestionsAsked(prisma: any, principalUserId: string, st
   return rows.map((g) => ({ gapKey: String(g.gapKey), askedOfEmail: g.askedOfEmail ?? null, askedOfName: g.askedOfName ?? null, state: String(g.state) }));
 }
 
-/** Every question whose key starts so, asked or answered, with when, of whom, and where the answer came from: the one read for a report's rows and its changes (changes 3 to 5). */
-export async function theQuestionsAndAnswers(prisma: any, principalUserId: string, keyStarts: string): Promise<{ gapKey: string; askedOfName: string | null; askedOfEmail: string | null; state: string; askedAt: Date | null; answeredAt: Date | null; answeredFrom: string | null }[]> {
+/**
+ * Every question whose key starts so, asked or answered, with when, of whom, and where the answer came from: the one read for a report's rows and its
+ * changes (changes 3 to 5). Where the answer is something sent to her (`material:<id>`), its words come with it, read here and only from her own
+ * material, so her forwarded material is still read by nothing outside this folder (nothing-forwarded-reaches-a-model-or-a-provider.spec.ts).
+ */
+export async function theQuestionsAndAnswers(prisma: any, principalUserId: string, keyStarts: string): Promise<{ gapKey: string; askedOfName: string | null; askedOfEmail: string | null; state: string; askedAt: Date | null; answeredAt: Date | null; answeredFrom: string | null; answer: string | null }[]> {
   const rows: any[] = (await prisma.informationGap?.findMany?.({ where: { principalUserId, gapKey: { startsWith: keyStarts } } }).catch(() => [])) ?? [];
-  return rows.map((g) => ({ gapKey: String(g.gapKey), askedOfName: g.askedOfName ?? null, askedOfEmail: g.askedOfEmail ?? null, state: String(g.state), askedAt: g.askedAt ? new Date(g.askedAt) : null, answeredAt: g.answeredAt ? new Date(g.answeredAt) : null, answeredFrom: g.answeredFrom ?? null }));
+  const materialOf = (g: any) => /^material:(.+)$/.exec(String(g.answeredFrom ?? ''))?.[1] ?? null;
+  const ids = [...new Set(rows.map(materialOf).filter((x): x is string => !!x))];
+  const sent: any[] = ids.length ? (await Promise.resolve(prisma.principalMaterial?.findMany?.({ where: { id: { in: ids }, principalUserId }, select: { id: true, text: true } })).catch(() => [])) ?? [] : [];
+  const words = new Map(sent.map((m) => [m.id, m.text ? String(m.text).replace(/\s+/g, ' ').trim() : null]));
+  return rows.map((g) => ({ gapKey: String(g.gapKey), askedOfName: g.askedOfName ?? null, askedOfEmail: g.askedOfEmail ?? null, state: String(g.state), askedAt: g.askedAt ? new Date(g.askedAt) : null, answeredAt: g.answeredAt ? new Date(g.answeredAt) : null, answeredFrom: g.answeredFrom ?? null, answer: words.get(materialOf(g) ?? '') ?? null }));
 }

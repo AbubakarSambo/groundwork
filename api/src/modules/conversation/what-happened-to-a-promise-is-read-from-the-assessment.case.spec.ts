@@ -1,3 +1,4 @@
+import { theWordsOf } from '../email/a-mail-as-it-is-read-for-specs';
 import { ConversationService } from './conversation.service';
 
 /**
@@ -43,8 +44,9 @@ describe("Aisha's week on Thursday 15 October", () => {
       { status: 'NOT_DONE', text: PROMISE, createdAt: new Date('2026-10-13T06:32:39Z'), settledAt: new Date('2026-10-14T11:03:00Z') },
       { status: 'NOT_DONE', text: "I'll also check if there's anything I can do from our end to assist them in getting those finalized.", createdAt: new Date('2026-10-13T06:32:39Z'), settledAt: new Date('2026-10-13T18:30:00Z') },
     ];
-    const w = theirWeekInWords('Aisha', { kept: theOwnKept(rows, NOW), keptWhat: theOwnKeptWords(rows, NOW), keptSince: 'Tuesday 13 October', open: [], waitingOn: [], waitingOnYou: [] });
-    expect(w.lines[1]).toBe('You kept one of the three things you said you would do since Tuesday 13 October, "Follow up again today to see if we can get those moving".');
-    expect(w.lines.join(' ')).not.toContain('Be calling the HR manager');
+    const w = theirWeekInWords('Aisha', { kept: theOwnKept(rows, NOW), keptWhat: theOwnKeptWords(rows, NOW), keptSince: 'Tuesday 13 October', open: [], waitingOn: [], waitingOnYou: [] }, 'https://app.test/you');
+    expect(w.subject).toBe('You did 1 of the 3 things you said you would');
+    expect(theWordsOf(w)).toContain('Since Tuesday 13 October. Follow up again today to see if we can get those moving.');
+    expect(theWordsOf(w)).not.toContain('Be calling the HR manager');
   });
 });

@@ -94,10 +94,11 @@ describe("Wanjiru's morning summary goes once, whichever way it is sent", () => 
       whatsAppSend: table({ create: jest.fn(async ({ data }: any) => { sends.push(data); return data; }) }),
       organization: table({ findUnique: jest.fn(async () => ({ whatsappAddOnOn: true, name: 'Muchemi & Co' })) }),
       outboxClaim: table({
-        create: jest.fn(async ({ data }: any) => {
-          if (claims.has(data.key)) { const e: any = new Error('Unique constraint failed'); e.code = 'P2002'; throw e; }
-          claims.set(data.key, { key: data.key, createdAt: new Date() });
-          return data;
+        /* Updated 15 December 2026 (group C eighth review): a claim is one insert that skips a key already held (ON CONFLICT DO NOTHING), as the database does it. */
+        createMany: jest.fn(async ({ data }: any) => {
+          if (claims.has(data[0].key)) return { count: 0 };
+          claims.set(data[0].key, { key: data[0].key, createdAt: new Date() });
+          return { count: 1 };
         }),
         findUnique: jest.fn(async ({ where }: any) => claims.get(where.key) ?? null),
         deleteMany: jest.fn(async ({ where }: any) => { claims.delete(where.key); return { count: 1 }; }),

@@ -1,4 +1,4 @@
-import { aLineWithItsDay, todayForTheModel } from './each-earlier-thing-has-its-day';
+import { aLineWithItsDay, theDaysALineNames, todayForTheModel } from './each-earlier-thing-has-its-day';
 /**
  * WHAT THE RECORD ALREADY HOLDS ABOUT THIS PERSON, PUT IN FRONT OF THE CONVERSATION.
  *
@@ -124,9 +124,15 @@ export function whatTheRecordAlreadyHolds(input: {
   wentWellLastTime?: string[];
   /** The day each of saidLastTime was said, in the same order, and the organisation's zone (each-earlier-thing-has-its-day). */
   saidLastTimeOn?: (Date | string | null)[];
+  /** How each of saidLastTime was read back to them when it was said (the assessment's saidBack), in the same order, so its days are not counted again. */
+  saidLastTimeReadBack?: (string | null)[];
   zone?: string;
+  /** What they have said in this check-in so far, each with when they said it (D-02-R7-01). Only the lines that name a day are given again. */
+  saidHere?: { text: string; on: Date | string | null }[];
   /** True to open with today's day, so a day they named is counted from the day they said it. */
   sayToday?: boolean;
+  /** The day this session opened, the period it is for, said with today's day (R11-19). */
+  sessionOpenedOn?: Date | string | null;
   now: Date;
   /**
    * WHETHER THIS CHECK-IN EXPECTS PEOPLE TO HAVE TRIED, which is a decision its lead makes.
@@ -260,11 +266,23 @@ export function whatTheRecordAlreadyHolds(input: {
     parts.push(
       'WHAT THIS PERSON SAID LAST TIME, in their own words. If they said they would do something, ' +
       'ask whether it happened before asking anything new.\n' +
-      saidLastTime.map((s, i) => aLineWithItsDay(s, input.saidLastTimeOn?.[i] ?? null, input.zone)).join('\n'),
+      saidLastTime.map((s, i) => aLineWithItsDay(s, input.saidLastTimeOn?.[i] ?? null, input.zone, input.saidLastTimeReadBack?.[i] ?? null, input.now)).join('\n'),
+    );
+  }
+  /*
+   * AND THE DAYS THEY HAVE NAMED IN THIS CHECK-IN, BY THE SAME WRITER (D-02-R7-01, 20-day run, retest 8). Achieng wrote on Saturday 16 January
+   * "reefer downtime was 2 hours on Thursday night when the genset tripped"; two questions later she was asked about the genset that "tripped on
+   * Thursday 21 January night", next week. Her earlier lines came with their days; the words in the check-in in hand did not.
+   */
+  const namedHere = (input.saidHere ?? []).filter((l) => l.on && theDaysALineNames(l.text, l.on, input.zone));
+  if (namedHere.length > 0) {
+    parts.push(
+      'THE DAYS THEY HAVE NAMED IN THIS CHECK-IN, counted from the day they said them. Say a day as they did, or as it is given here; never count it from today.\n' +
+      namedHere.map((l) => aLineWithItsDay(l.text, l.on, input.zone, null, input.now)).join('\n'),
     );
   }
   /* Today's day first, so every day below is read from the day it was said (messages test, third run, items 7, 10, 12, 13). */
-  if (input.sayToday) parts.unshift(todayForTheModel(now, input.zone));
+  if (input.sayToday || namedHere.length > 0) parts.unshift(todayForTheModel(now, input.zone, input.sessionOpenedOn));
 
   return parts.join('\n\n');
 }

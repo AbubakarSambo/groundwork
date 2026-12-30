@@ -1,3 +1,4 @@
+import { theLatestRoundWithAnAccount } from '../grounds/this-sessions-count';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { canShowMovement } from '../grounds/an-objective-belongs-to-a-person';
@@ -18,7 +19,9 @@ const CODE = SERVICE.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '
 /* Request 99: the old report body is gone. The section lives in WhatToProbeThemOn, fed by the
    session report page. */
 const strip = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-const CALLER = strip(readFileSync(join(__dirname, '../../../../client/src/pages/report/SessionReportPage.tsx'), 'utf8'));
+/* SessionReportPage.tsx went with the Batch S screens (20 November 2026). WhatToProbeThemOn's one caller now is the board (BoardPage.tsx),
+   which passes it the read on each person and no starting point: see the note on the last test. */
+const CALLER = strip(readFileSync(join(__dirname, '../../../../client/src/pages/board/BoardPage.tsx'), 'utf8'));
 const PAGE = readFileSync(join(__dirname, '../../../../client/src/components/gw/WhatToProbeThemOn.tsx'), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '')
   .replace(/^\s*\/\/.*$/gm, '');
@@ -50,8 +53,12 @@ describe('the report asks before it answers', () => {
      * The count that matters is COMPLETED sessions. An abandoned second check-in is not a second
      * description of anything, and counting it would let a half-finished session unlock the arc.
      */
-    expect(CODE).toMatch(/checkIn\.aggregate\(\{ where: \{ groundId, status: 'COMPLETED' \}/);
-    expect(CODE).toMatch(/sessionsDone\._max\.sessionNumber \?\? 0/);
+    /* The count now comes from the one owner of rounds: the latest round somebody gave an account in. */
+    expect(CODE).toMatch(/theLatestRoundWithAnAccount\(sessionsDone\)/);
+    /* A second check-in opened and not finished does not count; a finished one does. */
+    const rounds = (second: string[]) => ({ bySession: { 1: { sessionNumber: 1, answered: ['p1'], declined: [] }, 2: { sessionNumber: 2, answered: second, declined: [] } } }) as any;
+    expect(theLatestRoundWithAnAccount(rounds([]))).toBe(1);
+    expect(theLatestRoundWithAnAccount(rounds(['p1']))).toBe(2);
   });
 
   it('the page renders what it is given and decides nothing', () => {
@@ -60,7 +67,9 @@ describe('the report asks before it answers', () => {
      * server's refusal could be worked around in the client, which is the failure this pins.
      */
     expect(PAGE).toMatch(/startedAt && startedAt\.length > 0 &&/);
-    expect(CALLER).toMatch(/startedAt=\{\(groundReport as any\)\?\.whereThisStarted\}/);
+    /* Not drawn anywhere since Batch S: the board's caller passes no startedAt, and no endpoint the board reads serves whereThisStarted.
+       Reported for a decision rather than rewired here; if it is wired again it must come in as the server sent it, ungated by the page. */
+    expect(CALLER).toMatch(/<WhatToProbeThemOn reads=\{b\.coaching\.eachPerson\} \/>/);
     expect(PAGE).not.toMatch(/canShowMovement/);
     expect(CALLER).not.toMatch(/canShowMovement/);
   });

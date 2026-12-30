@@ -1,3 +1,4 @@
+import { theTeamsHere } from './the-teams-here';
 import { whatWasAttachedSaid } from './what-was-attached-to-a-spend-request';
 import { theRuleForEach } from './who-a-rule-is-for';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
@@ -10,7 +11,7 @@ import { theirRosterEntry, withTheirSignIns } from './a-roster-entry-and-its-sig
 import { inTheLeadsTeam } from './a-leads-team';
 import { loadLookups, type Lookups } from './the-lookups';
 import { oneAtATime } from './the-same-request-at-once';
-import { NOBODY_ELSE_CAN_DECIDE, nobodyElseCanDecide, couldBeNamed, decidesIt, everyStepFor, passWhatTheyAlreadyApproved, theStepsFor, whoComesNext, whoDecidesNow, type DecidesNow } from './who-may-decide';
+import { NOBODY_ELSE_CAN_DECIDE, nobodyElseCanDecide, couldBeNamed, decidesIt, everyStepFor, passWhatTheyAlreadyApproved, theStepsFor, whoComesNext, whoDecidesFrom, whoDecidesNow, type DecidesNow } from './who-may-decide';
 import { whyPassOn } from './a-request-waits-too-long';
 import { aRequestsHistory, recordIt, saidAsADate, whyItWentOn } from './a-request-is-recorded';
 import { claimIt, theyGotThereFirst, whereItIsNow } from './a-request-is-answered-once';
@@ -18,10 +19,11 @@ import { readDuties } from './who-holds-each-duty';
 import type { ADecisionHow, PassedOn } from './the-leave-board.service';
 import { ARequestToldOnWhatsApp } from './a-request-told-on-whatsapp.service';
 import { LEAVE_QUESTION_KIND, QUESTION_REFUSED, aQuestionSaid, aReasonSaid, wordsGiven, type AQuestion } from './a-question-about-a-request';
-import { aSpendRequest, spendInWords, type AWaitingRequest, whereItIsOnTheBoard, whereYourRequestIs, type WhereItStands } from './a-request-in-words';
+import { whatRequestsSayOfTheirProject } from './a-request-to-spend-on-a-project';
+import { aSpendRequest, askedToSpendSaid, spendInWords, type AWaitingRequest, whereItIsOnTheBoard, whereYourRequestIs, type WhereItStands } from './a-request-in-words';
 import { firstNamesOf, readWorkflow, whoInWords, type AWorkflow } from './the-approval-steps';
 import {
-  readSpendRules, theCardsAnswers, theCategoryCalled, withTheLimitFor, theEvidenceNeeded, theEvidenceSaid, theThresholdCrossed, type ASpendCategory, type AThreshold, type SpendRules,
+  readSpendRules, theCardsAnswers, theCategoryCalled, theSpendRulesSaid, withTheLimitFor, theEvidenceNeeded, theEvidenceSaid, theThresholdCrossed, type ASpendCategory, type AThreshold, type SpendRules,
 } from './the-spending-rules';
 
 /** The words the server says when it refuses, in plain full sentences. */
@@ -33,6 +35,9 @@ export const SPEND_REFUSED = {
   notFound: 'That request was not found.',
   notYours: 'Only the person who approves this request can decide it.',
   alreadyDecided: 'This request has already been decided.',
+  /* Only the person who asked takes a request back, and only while it waits (D-14-R2-03). */
+  notYoursToWithdraw: 'Only the person who asked for it can withdraw a request to spend.',
+  noLongerWaiting: 'That request is no longer waiting, so it cannot be withdrawn. It has already been decided.',
   badAmount: 'Give an amount of more than nothing.',
   badWhat: 'Say what the money is for.',
   badTeam: 'Choose a team from your staff directory.',
@@ -68,8 +73,10 @@ export interface Waiting {
   where: string;
   /** The category it is for, when the spending rules have categories (build step 9); otherwise null. */
   category: string | null;
-  /** The evidence the rules ask for, in full sentences for whoever reads the board: "Spending on Fuel needs a receipt." Empty when none. */
+  /** The evidence the rules ask for, in full sentences for whoever reads the board: "Spending on Fuel needs a receipt." Empty when none. To whoever decides it, also how it stands against its project. */
   needs: string[];
+  /** How it stands against its project, to whoever decides it only (a-request-to-spend-on-a-project.ts). */
+  beforeTheYes?: string;
   /**
    * Each question whoever decides it asked, and the answer, in full sentences for this reader (build
    * step 9, as leave has): "You asked Kamau on 5 October, “Is this for the Kisumu van?”"
@@ -81,7 +88,7 @@ export interface Waiting {
 export interface MySpending {
   currency: string | null;
   requests: {
-    id: string; amount: number; what: string; status: 'waiting' | 'approved' | 'declined'; askedOn: string;
+    id: string; amount: number; what: string; status: 'waiting' | 'approved' | 'declined' | 'withdrawn'; askedOn: string;
     /** The category it is for (build step 9), or null. */
     category: string | null;
     /** Each question asked about it, and the answer, in full sentences with "you" for the person. */
@@ -209,6 +216,7 @@ export class SpendingService {
     const names = await this.names(rows.map((r) => r.userId));
     const questions = await this.questionsOn(org, rows.filter((r) => r.status === 'waiting').map((r) => r.id));
     const askers = await this.firstNames(questions.flatMap((q) => [q.askedById, q.toUserId]));
+    const ofTheirProject = await whatRequestsSayOfTheirProject(this.prisma, org, answers.currency, today);
     const waiting: Waiting[] = [];
     for (const r of rows.filter((x) => x.status === 'waiting' && x.userId !== reader.userId)) {
       const now = await this.now(org, r, answers, byUser, shared);
@@ -218,8 +226,9 @@ export class SpendingService {
       if (!inScope(r.userId) && !decides) continue;
       const nm = names.get(r.userId);
       if (!nm?.full) continue;
+      const itsProject = decides ? ofTheirProject({ userId: r.userId, amount: n(r.amount), what: r.what, category: r.category }) : [];
       waiting.push({
-        id: r.id, name: nm.full, firstName: nm.first, amount: n(r.amount), what: r.what, says: `${nm.first}: ${spendInWords(n(r.amount), answers.currency, r.what, shared.lookups?.knownNames)}`, team: r.team,
+        id: r.id, name: nm.full, firstName: nm.first, amount: n(r.amount), what: r.what, says: askedToSpendSaid(nm.first, n(r.amount), answers.currency, r.what, shared.lookups?.knownNames), team: r.team,
         left: leftOf(r.team),
         over: answers.limit != null && n(r.amount) > answers.limit,
         approver: who.kind === 'person'
@@ -232,7 +241,8 @@ export class SpendingService {
         mayDecide: decides,
         where: whereItIsOnTheBoard(await this.whereItStands(r, now, decides, reader.userId, shared.lookups?.names)),
         category: r.category ?? null,
-        needs: this.needsSaid(r, answers),
+        needs: [...this.needsSaid(r, answers), ...itsProject],
+        ...(itsProject.length ? { beforeTheYes: itsProject.join(' ') } : {}),
         /* What they attached, as the approvals queue says it, so whoever decides here sees it too (26 October 2026). */
         attached: whatWasAttachedSaid(nm.first || 'They', r as any),
         questions: questions.filter((q) => q.ref === r.id).flatMap((q) => aQuestionSaid(q, askers, reader.userId, ask)),
@@ -246,7 +256,7 @@ export class SpendingService {
       waiting,
       budgets: budgets.filter((b) => !asApprover && teamInScope(b.team)).map((b) => ({ team: b.team, budget: n(b.amount), spent: spent.get(b.team) ?? 0, left: leftOf(b.team)! }))
         .sort((a, b) => a.team.localeCompare(b.team)),
-      teams: role === 'ADMIN' ? [...new Set([...dir.values()].map((p) => p.department?.trim()).filter((t): t is string => !!t))].sort() : [],
+      teams: role === 'ADMIN' ? await theTeamsHere(this.prisma, reader.organizationId) : [],
     };
   }
 
@@ -295,6 +305,35 @@ export class SpendingService {
     return (how.lean ? undefined : await this.board(reader, today)) as Awaited<ReturnType<SpendingService['board']>>;
   }
 
+  /**
+   * WITHDRAWN BY THE PERSON WHO ASKED (D-14-R2-03). Gloria asked for the same printing again the day after it was paid, and when she asked to take
+   * the second one back she read "I cannot withdraw a spend request here". Only the person who asked may withdraw it, and only while it waits;
+   * nobody else's request can be reached here, so anybody else is told it was not found. One answer wins: a request decided at the same moment
+   * stays decided. Whoever was deciding it is told, so nobody approves a request that is gone. Returns the request in words, for the reply.
+   */
+  async withdraw(reader: Reader, id: string): Promise<{ thing: string; wasWaitingFor: string | null }> {
+    const answers = await this.suiteAnswers(reader.organizationId);
+    const r = (await this.prisma.spendRequest.findUnique({ where: { id } })) as Row | null;
+    if (!r || r.organizationId !== reader.organizationId) throw new NotFoundException(SPEND_REFUSED.notFound);
+    if (r.userId !== reader.userId) throw new ForbiddenException(SPEND_REFUSED.notYoursToWithdraw);
+    if (r.status !== 'waiting') throw new BadRequestException(SPEND_REFUSED.noLongerWaiting);
+    const dir = await this.directory(reader.organizationId);
+    const byUser = new Map([...dir.values()].filter((p) => p.linkedUserId).map((p) => [p.linkedUserId as string, p]));
+    const now = await this.now(reader.organizationId, r, answers, byUser);
+    const wasWaitingFor = await whoInWords(this.prisma, now.who, now.team, reader.userId).catch(() => null);
+    if (!(await claimIt(this.prisma.spendRequest, whereItIsNow(r), { status: 'withdrawn', decidedById: reader.userId, decidedAt: new Date() }))) {
+      throw await theyGotThereFirst(this.prisma, this.prisma.spendRequest, id, reader.userId);
+    }
+    await recordIt(this.prisma, { organizationId: r.organizationId, suite: 'spend', ref: id, kind: 'withdrawn', byUserId: reader.userId, basis: { row: 'spend_requests', id } });
+    await this.forgetTheQuestionsInAskGroundwork(r);
+    if (this.told) {
+      const approverUserIds = await this.told.approversOf(r.organizationId, now.who, r.userId).catch(() => [] as string[]);
+      const request = aSpendRequest(r.id, r.userId, await this.told.firstNameOf(r.userId), n(r.amount), answers.currency, r.what);
+      await this.told.withdrawn(r.organizationId, approverUserIds, request).catch(() => undefined);
+    }
+    return { thing: spendInWords(n(r.amount), answers.currency, r.what), wasWaitingFor };
+  }
+
   /** It ends: approved at the last step, or declined at any. False when somebody answered it first. */
   private claimTheEnd(r: Row, here: ReturnType<typeof whereItIsNow>, outcome: 'approved' | 'declined', byUserId: string, approvedByIds: string[], reason?: string | null): Promise<boolean> {
     return claimIt(this.prisma.spendRequest, here, { status: outcome, decidedById: byUserId, decidedAt: new Date(), approvedByIds, ...(reason ? { declineReason: reason } : {}) });
@@ -327,7 +366,7 @@ export class SpendingService {
    */
   private async passOnFrom(r: Row, answers: Answers, byUser: Map<string, Dir>, from: { step: number; escalatedTo: number }, approvedByIds: string[], record = true, shared: { lookups?: Lookups; on?: Date } = {}) {
     const moved = await passWhatTheyAlreadyApproved(this.prisma, this.steps(answers, r.userId, n(r.amount)), {
-      organizationId: r.organizationId, requesterUserId: r.userId,
+      organizationId: r.organizationId, requesterUserId: r.userId, suite: 'spend',
       managerExternalId: byUser.get(r.userId)?.managerExternalId ?? null,
       team: r.team?.trim() || byUser.get(r.userId)?.department?.trim() || null,
     }, from, approvedByIds, shared);
@@ -434,7 +473,7 @@ export class SpendingService {
     for (const r of rows) {
       const now = r.status === 'waiting' ? await this.now(reader.organizationId, r, answers, byUser) : null;
       requests.push({
-        id: r.id, amount: n(r.amount), what: r.what, status: r.status as 'waiting' | 'approved' | 'declined', askedOn: r.createdAt.toISOString().slice(0, 10),
+        id: r.id, amount: n(r.amount), what: r.what, status: r.status as MySpending['requests'][number]['status'], askedOn: r.createdAt.toISOString().slice(0, 10),
         category: r.category ?? null,
         questions: questions.filter((q) => q.ref === r.id).flatMap((q) => aQuestionSaid(q, firsts, reader.userId, ask)),
         questionWaiting: (() => {
@@ -463,14 +502,73 @@ export class SpendingService {
     if (!r || r.organizationId !== reader.organizationId || !role) throw new NotFoundException(SPEND_REFUSED.notFound);
     const dir = await this.directory(reader.organizationId);
     const byUser = new Map([...dir.values()].filter((p) => p.linkedUserId).map((p) => [p.linkedUserId as string, p]));
-    const me = byUser.get(reader.userId);
-    const mayRead = r.userId === reader.userId || role === 'ADMIN'
-      || (role === 'LEAD' && !!me && !!byUser.get(r.userId) && inTheLeadsTeam(me, byUser.get(r.userId)!))
-      || (r.status === 'waiting' && decidesIt((await this.now(reader.organizationId, r, answers, byUser)).who, { userId: reader.userId, role }, r.userId))
-      /* Whoever looks after finance reads the record of an approved request, which finance works on (build step 10). */
-      || (r.status === 'approved' && (await readDuties(this.prisma, reader.organizationId).catch(() => ({} as any))).finance === reader.userId);
-    if (!mayRead) throw new NotFoundException(SPEND_REFUSED.notFound);
+    if (!(await this.mayRead(reader, role, r, answers, byUser))) throw new NotFoundException(SPEND_REFUSED.notFound);
     return aRequestsHistory(this.prisma, reader.organizationId, 'spend', id, reader.userId);
+  }
+
+  /**
+   * WHO MAY READ ONE REQUEST, the one rule (round 4 review): the person who asked, an admin, a lead of their team, whoever decides it now,
+   * and whoever looks after finance once it is approved (build step 10). The request's history page and Ask both read it.
+   */
+  private async mayRead(reader: Reader, role: string | null, r: Row, answers: Answers, byUser: Map<string, Dir>): Promise<boolean> {
+    if (!role) return false;
+    const me = byUser.get(reader.userId);
+    return r.userId === reader.userId || role === 'ADMIN'
+      || (role === 'LEAD' && !!me && !!byUser.get(r.userId) && inTheLeadsTeam(me, byUser.get(r.userId)!))
+      /* Whoever looks after finance reads every request with money against it, waiting, approved or paid, so a statement is held against all of
+         them (D-14-11, 20-day run: a waiting 450,000 supplier deposit was not read beside two identical 450,000 payments). */
+      || (await readDuties(this.prisma, reader.organizationId).catch(() => ({} as any))).finance === reader.userId
+      || (r.status === 'waiting' && decidesIt((await this.now(reader.organizationId, r, answers, byUser)).who, { userId: reader.userId, role }, r.userId));
+  }
+
+  /**
+   * THE REQUESTS TO SPEND THIS PERSON MAY READ, AS ASK READS THEM (D-087): each one this reader may read by the one rule above, newest first,
+   * in sentences: whose it is and what for, who it waits for while it waits, and its own record of who did what, which says once when it was
+   * paid and its receipt or payment number. Null when there are none, or spending is not on.
+   */
+  async whatAskReads(reader: Reader): Promise<string | null> {
+    const answers = await this.suiteAnswers(reader.organizationId).catch(() => null);
+    const role = await this.roleOf(reader).catch(() => null);
+    if (!answers || !role) return null;
+    const dir = await this.directory(reader.organizationId);
+    const byUser = new Map([...dir.values()].filter((p) => p.linkedUserId).map((p) => [p.linkedUserId as string, p]));
+    /* Only the requests this reader could read are fetched, so a busy organisation's newest forty never crowd out theirs (release review):
+       their own and their team's, and any still waiting (which they may decide); every one for whoever looks after finance. mayRead decides each. */
+    const me = byUser.get(reader.userId);
+    const theirs = [reader.userId, ...(role === 'LEAD' && me ? [...byUser.entries()].filter(([, p]) => inTheLeadsTeam(me, p)).map(([u]) => u) : [])];
+    const pays = (await readDuties(this.prisma, reader.organizationId).catch(() => ({} as any))).finance === reader.userId;
+    const rows = (await this.prisma.spendRequest.findMany({
+      where: { organizationId: reader.organizationId, ...(role === 'ADMIN' || pays ? {} : { OR: [{ userId: { in: theirs } }, { status: 'waiting' }] }) },
+      orderBy: { createdAt: 'desc' },
+    })) as Row[];
+    const lines: string[] = [];
+    for (const r of rows) {
+      if (lines.length >= 20 || !(await this.mayRead(reader, role, r, answers, byUser))) continue;
+      const whose = r.userId === reader.userId ? 'Your' : `${(await firstNamesOf(this.prisma, [r.userId], reader.userId))[0] || 'Somebody'}'s`;
+      const waitsFor = r.status === 'waiting' ? await this.nowWaitingFor(reader.organizationId, r.id) : null;
+      const history = (await aRequestsHistory(this.prisma, reader.organizationId, 'spend', r.id, reader.userId).catch(() => ({ said: [] as string[] }))).said;
+      /* Its category and team, as whole sentences, so Ask never says none is recorded when one is (D-14-07, 20-day run). */
+      const category = (r as any).category ? `It is for ${(r as any).category}.` : '';
+      const team = (r as any).team ? `It is for the ${(r as any).team} team.` : 'No team is named on it.';
+      lines.push([`- ${whose} request to spend ${spendInWords(n(r.amount), answers.currency, r.what)}.`, category, team, waitsFor ? `It is waiting for ${waitsFor}.` : '', ...history].filter(Boolean).join(' '));
+    }
+    return lines.length ? lines.join('\n') : null;
+  }
+
+  /**
+   * HOW SPENDING WORKS HERE, AS ASK READS IT (D-15-R5-01): the route, the categories and the receipts, in the words the spending rules are said
+   * in everywhere (theSpendRulesSaid). Everyone who asks to spend works under them and is told them before the yes, so anybody in the
+   * organisation reads them; "which kinds need a receipt, and who approves mine?" was told nothing was written down. Null when spending is off.
+   */
+  async theRulesAskReads(reader: Reader): Promise<string | null> {
+    const answers = await this.suiteAnswers(reader.organizationId).catch(() => null);
+    const role = await this.roleOf(reader).catch(() => null);
+    if (!answers || !role || role === 'GUEST') return null;
+    const dir = await this.directory(reader.organizationId);
+    const named = await this.names([...dir.values()].map((p) => p.linkedUserId).filter((u): u is string => !!u));
+    const first = (id: string | null | undefined) => (id ? named.get(id)?.first || null : null);
+    const finance = (await readDuties(this.prisma, reader.organizationId).catch(() => ({} as { finance?: string }))).finance;
+    return theSpendRulesSaid(answers.rules ?? {}, answers.currency, { nameOf: first, finance: first(finance) }).map((l) => `- ${l}`).join('\n') || null;
   }
 
   /** Who a request waits for now, in words ("Omar in finance"), or null when it no longer waits. */
@@ -502,7 +600,7 @@ export class SpendingService {
     const toTell: { approverUserIds: string[]; request: AWaitingRequest }[] = [];
     for (const r of rows) {
       const comes = await whoComesNext(this.prisma, this.steps(answers, r.userId, n(r.amount)), {
-        organizationId, requesterUserId: r.userId,
+        organizationId, requesterUserId: r.userId, suite: 'spend',
         managerExternalId: byUser.get(r.userId)?.managerExternalId ?? null,
         team: r.team?.trim() || byUser.get(r.userId)?.department?.trim() || null,
       }, r, shared);
@@ -558,20 +656,22 @@ export class SpendingService {
       const now = await this.now(r.organizationId, r, a, byUser, shared);
       const first = await this.told.firstNameOf(r.userId);
       const approverUserIds = await this.told.approversOf(r.organizationId, now.who, r.userId);
-      const request = aSpendRequest(r.id, r.userId, first, n(r.amount), a.currency, r.what);
+      const itsProject = (await whatRequestsSayOfTheirProject(this.prisma, r.organizationId, a.currency, shared.on))({ userId: r.userId, amount: n(r.amount), what: r.what, category: r.category });
+      const request = aSpendRequest(r.id, r.userId, first, n(r.amount), a.currency, r.what, itsProject.join(' ') || null);
       /* Passed on by the clock with others: collected, and told together at the end, so an approver is not told once for each. */
       if (batch) { batch.push({ approverUserIds, request }); return; }
       await this.told.waiting(r.organizationId, approverUserIds, request);
     } catch { /* the request stands */ }
   }
 
-  /** An admin sets one team's budget for this month. */
+  /** An admin sets one team's budget for the month `today` falls in (this month, unless Ask was told another). */
   async setBudget(reader: Reader, input: { team?: unknown; amount?: unknown }, today = new Date()) {
     await this.suiteAnswers(reader.organizationId);
     if ((await this.roleOf(reader)) !== 'ADMIN') throw new ForbiddenException(SPEND_REFUSED.onlyAnAdmin);
-    const teams = new Set([...(await this.directory(reader.organizationId)).values()].map((p) => p.department?.trim()).filter(Boolean));
-    const team = typeof input.team === 'string' ? input.team.trim() : '';
-    if (!team || !teams.has(team)) throw new BadRequestException(SPEND_REFUSED.badTeam);
+    /* The team as the directory spells it, however it was typed or said in Ask ("the donor programme team"). */
+    const said = typeof input.team === 'string' ? input.team.trim().toLowerCase() : '';
+    const team = (await theTeamsHere(this.prisma, reader.organizationId)).find((t) => t.toLowerCase() === said);
+    if (!said || !team) throw new BadRequestException(SPEND_REFUSED.badTeam);
     const amount = typeof input.amount === 'string' && input.amount.trim() !== '' ? Number(input.amount) : input.amount;
     if (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0 || amount > 1e12) throw new BadRequestException(SPEND_REFUSED.badBudget);
     const month = monthOf(today);
@@ -612,7 +712,7 @@ export class SpendingService {
    * For the engine's say-back (week 22): what `check` gives, and also the most a lead may approve on
    * their own and who exactly would approve, so the person is told before the yes if it is over a rule.
    */
-  async checkForChat(organizationId: string, userId: string, amount: number, today = new Date(), categoryName?: string | null) {
+  async checkForChat(organizationId: string, userId: string, amount: number, today = new Date(), categoryName?: string | null, withAFile = false) {
     const checked = await this.check(organizationId, userId, amount, today);
     const answers = await this.suiteAnswers(organizationId);
     const dir = await this.directory(organizationId);
@@ -636,16 +736,26 @@ export class SpendingService {
     const category = theCategoryCalled(categoryName, rules);
     const thenTo: string[] = [];
     if (crossed && crossed.steps.length > 1) {
+      /* Somebody at two steps approves once (passOnFrom), so they are said once: "Baraka must approve it, and then Baraka". */
+      const said = new Set([approverId ?? 'admin']);
       for (let step = 1; step < crossed.steps.length; step++) {
         const later = await this.now(organizationId, { userId, amount, step }, answers, byUser);
-        thenTo.push(await whoInWords(this.prisma, later.who, later.team));
+        const them = later.who.kind === 'admin' ? 'admin' : later.who.userId;
+        if (!said.has(them)) thenTo.push(await whoInWords(this.prisma, later.who, later.team));
+        said.add(them);
       }
     }
+    /* THEIR OWN APPROVER (fix round 27, AE): where the rules make them an approver, the first step for any amount names them, and nobody
+       decides their own, so the reply says so plainly and who will (fix round 28, BJ: D-14-R27-02, Felix holds the budget, asked for
+       1.8 million over his own limit, and read only "Amani approves it"). */
+    const firstStep = this.steps(answers, userId, 0)[0] ?? [];
+    const asAnybody = await whoDecidesFrom(this.prisma, firstStep, { organizationId, requesterUserId: null, suite: 'spend', managerExternalId: byUser.get(userId)?.managerExternalId ?? null, team: byUser.get(userId)?.department?.trim() || null }).catch(() => null);
+    const theirOwnApprover = !!asAnybody && asAnybody.who.kind !== 'admin' && asAnybody.who.userId === userId;
     return {
-      ...checked, waiting, limit: answers.limit, approverFirstName: first,
+      ...checked, waiting, limit: answers.limit, approverFirstName: first, theirOwnApprover,
       ...(crossed ? { bar: crossed.above, thenTo } : {}),
       rules,
-      evidence: theEvidenceSaid(theEvidenceNeeded(rules, amount, category), category, answers.currency, true),
+      evidence: theEvidenceSaid(theEvidenceNeeded(rules, amount, category), category, answers.currency, true, withAFile),
     };
   }
 
@@ -672,12 +782,17 @@ export class SpendingService {
     const person = await theirRosterEntry(this.prisma, organizationId, userId, { department: true, managerExternalId: true });
     const team = person?.department?.trim() || null;
     /* The only admin cannot decide their own request, and nobody else could: said now, not after it has waited for ever. */
-    if (await nobodyElseCanDecide(this.prisma, this.steps(answers, userId, input.amount), { organizationId, requesterUserId: userId, managerExternalId: (person as any)?.managerExternalId ?? null, team }, role)) {
+    if (await nobodyElseCanDecide(this.prisma, this.steps(answers, userId, input.amount), { organizationId, requesterUserId: userId, suite: 'spend', managerExternalId: (person as any)?.managerExternalId ?? null, team }, role)) {
       throw new BadRequestException(NOBODY_ELSE_CAN_DECIDE);
     }
     /* The same request while the first still waits is that request (B-147): nothing new is made and the approver hears once. */
-    const already = await (this.prisma.spendRequest as any).findFirst?.({ where: { organizationId, userId, amount: input.amount, what, status: 'waiting' }, select: { id: true } }).catch(() => null);
-    if (already?.id) return { id: already.id };
+    /* And it is said so, never "I have sent" (D-14-04, 20-day run): `already` is the sentence every caller says in place of the sent line. */
+    const already = await (this.prisma.spendRequest as any).findFirst?.({ where: { organizationId, userId, amount: input.amount, what, status: 'waiting' }, select: { id: true, createdAt: true } }).catch(() => null);
+    if (already?.id) {
+      const waitsFor = await this.nowWaitingFor(organizationId, already.id).catch(() => null);
+      const on = already.createdAt ? ` on ${saidAsADate(new Date(already.createdAt))}` : '';
+      return { id: already.id as string, already: `You already asked for this${on}. ${waitsFor ? `It is waiting for ${waitsFor}.` : 'It is still waiting to be decided.'}` };
+    }
     const created = await this.prisma.spendRequest.create({
       data: { organizationId, userId, amount: input.amount, what, team, ...(category ? { category: category.name } : {}), ...(evidenceNeeded.length ? { evidenceNeeded } : {}) },
       select: { id: true },
@@ -727,7 +842,7 @@ export class SpendingService {
     answers: Answers, byUser: Map<string, Dir>, shared: { lookups?: Lookups; on?: Date } = {},
   ): Promise<DecidesNow> {
     return whoDecidesNow(this.prisma, this.steps(answers, r.userId, n(r.amount)), {
-      organizationId, requesterUserId: r.userId,
+      organizationId, requesterUserId: r.userId, suite: 'spend',
       managerExternalId: byUser.get(r.userId)?.managerExternalId ?? null,
       team: r.team?.trim() || byUser.get(r.userId)?.department?.trim() || null,
     }, r, shared);
@@ -761,7 +876,9 @@ export class SpendingService {
    */
   private async whereYoursIs(r: Row, now: DecidesNow | null, answers: Answers, readerUserId: string): Promise<string> {
     const thing = `Your request to spend ${spendInWords(n(r.amount), answers.currency, r.what)}`;
-    if (r.status === 'approved' && r.paidOn) return `${thing} was paid on ${saidAsADate(new Date(`${r.paidOn.toISOString().slice(0, 10)}T12:00:00.000Z`))}.`;
+    /* With the receipt or payment number finance gave, so the person who asked reads it too (D-087). */
+    const ref = String((r as any).paymentReference ?? '').trim();
+    if (r.status === 'approved' && r.paidOn) return `${thing} was paid on ${saidAsADate(new Date(`${r.paidOn.toISOString().slice(0, 10)}T12:00:00.000Z`))}.${ref ? ` Its receipt or payment number is ${ref}.` : ''}`;
     const where = whereYourRequestIs(thing, await this.whereItStands(r, now, false, readerUserId));
     if (r.status === 'approved' && r.verifiedById) {
       const by = (await firstNamesOf(this.prisma, [r.verifiedById], readerUserId))[0];

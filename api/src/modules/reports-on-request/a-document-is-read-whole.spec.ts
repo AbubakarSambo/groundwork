@@ -7,7 +7,7 @@
 import { theWorkbookAsFiles, theSizeSaid, aReadingMadeSafe, aReadingForTheModel } from './reading-a-document';
 import { shortIdsFor, theSourcesNamed, anOutlineMadeSafe, theOutlineAsked, type ASource } from './the-report-on-request';
 import { aWrittenReportFromTheReadings } from './writing-the-report';
-import { theReportAsBlocks, theRegisterAsAWorkbook, beforeTheFinal } from './the-report-files';
+import { theReportAsBlocks, theReportAsSlides, theRegisterAsAWorkbook, beforeTheFinal } from './the-report-files';
 
 const XLSX = require('xlsx') as typeof import('xlsx');
 
@@ -24,13 +24,13 @@ function aWorkbook(): Buffer {
 }
 
 const doc = (n: number): ASource => ({ id: `material:0f3c${n}a9e-6fa0-4750-a905-c80c3bc7bedd`, kind: 'material', label: `the document Report ${n}.docx you uploaded`, name: `Report ${n}.docx`, text: `Week ${n}.` });
-const checkIn: ASource = { id: 'checkin:g-dispatch', kind: 'check_in', label: 'the report on "Dispatch weekly"', name: '"Dispatch weekly"', text: 'The van is late.' };
+const checkIn: ASource = { id: 'checkin:g-dispatch', kind: 'check_in', label: 'the check-in "Dispatch weekly"', name: '"Dispatch weekly"', text: 'The van is late.' };
 
 describe('a workbook goes to the model as data its code can check', () => {
   it('every sheet as a CSV with its row numbers, and every formula and every number stored as text by sheet and cell', async () => {
     const { files, sheets } = await theWorkbookAsFiles(aWorkbook());
     expect(sheets).toEqual([{ name: 'May', rows: 4 }, { name: 'Summary', rows: 2 }]);
-    expect(files.map((f) => f.name)).toEqual(['sheet 1 May.csv', 'sheet 2 Summary.csv', 'formulas and numbers stored as text.csv']);
+    expect(files.map((f) => f.name)).toEqual(['sheet 1 May.csv', 'sheet 2 Summary.csv', 'formulas, numbers stored as text and coloured cells.csv']);
     expect(files[0].text.split('\n')[0]).toBe('row,A,B');
     expect(files[0].text).toContain('4,Fuel,5000000');
     const cells = files[2].text;
@@ -93,16 +93,33 @@ describe('the report, laid out from one record', () => {
     const blocks = theReportAsBlocks(written, new Date('2026-11-24T09:00:00Z'));
     expect(blocks.find((b) => b.t === 'table' && b.columns?.[0] === 'Line')!.rows).toEqual([['Flights', '1,000,000', '1,170,000']]);
     expect(blocks.map((b) => b.text)).toContain('From Report 2.docx.');
-    expect(blocks.map((b) => b.text)).toContain('I could not find this in any of the documents, so treat it as unverified.');
+    expect(blocks.map((b) => b.text)).toContain('Nobody checked the summary against the ledger. I could not find this in any of the documents, so treat it as unverified.');
     expect(written.sources.map((s) => s.name)).toEqual(['Report 1.docx', 'Report 2.docx']);
   });
 
-  it('the Excel file holds the register, the gaps, the evidence and the documents read', () => {
+  /* The 21 December demo run, F5.E7: the Word file's first line read "Written by Groundwork". The assistant is Ask and the organisation's
+     name, never Groundwork, so every file says when it was written and from what, and by nobody. */
+  it('no file of the report says it was written by Groundwork', () => {
+    const on = new Date('2027-01-11T09:00:00Z');
+    const said = [...theReportAsBlocks(written, on).map((b) => b.text), ...theReportAsSlides(written, on).flatMap((x) => x.lines)];
+    expect(said.join(' ')).not.toMatch(/Groundwork/);
+    expect(theReportAsBlocks(written, on)[1].text).toMatch(/^Written on 11 January 2027 from /);
+  });
+
+  /* Changed 30 November 2026 (Halden round 2, change C): every table of the report is its own sheet first, so an Excel file asked for on its own carries the report's figures. */
+  it('the Excel file holds every table of the report, the register, the gaps, the evidence and the documents read', () => {
     const book = XLSX.read(theRegisterAsAWorkbook(written), { type: 'buffer' });
-    expect(book.SheetNames).toEqual(['Actions register', 'Gaps', 'Evidence index', 'Documents read']);
-    const register = XLSX.utils.sheet_to_json<any>(book.Sheets['Actions register']);
+    /* Group 15: the register is counted by priority on a sheet of its own, by formula (the one register layout, R82). */
+    expect(book.SheetNames).toEqual(['Spending against budget', 'Actions register', 'How many, by priority', 'Gaps', 'Evidence index', 'Documents read']);
+    /* Changed for the report style (D-045): every sheet opens with its point in a title row and an empty row, so its table is read from row 3. */
+    expect(XLSX.utils.sheet_to_json<any>(book.Sheets['Spending against budget'], { header: 1 })[0]).toEqual(['Spending against budget']);
+    expect(XLSX.utils.sheet_to_json<any>(book.Sheets['Spending against budget'], { range: 2 })[0]).toMatchObject({ Line: 'Flights', Budget: '1,000,000', Spent: '1,170,000' });
+    const register = XLSX.utils.sheet_to_json<any>(book.Sheets['Actions register'], { range: 2 });
     expect(register[0]).toMatchObject({ ID: 'A1', Action: 'Rebuild the summary sheet', Owner: 'Admin and Finance', Documents: 'Report 2.docx' });
-    expect(XLSX.utils.sheet_to_json<any>(book.Sheets['Evidence index'])[0]).toMatchObject({ Figure: 'May total', 'How it was worked out': 'SUM of May B2 to B4' });
+    /* Recording 22, F2.8A: the register's Amount total added the same amounts at stake once per action. It has no total now. */
+    expect(register).toHaveLength(1);
+    expect(XLSX.utils.sheet_to_json<any>(book.Sheets['Actions register'], { header: 1, range: 2 })).toHaveLength(2);
+    expect(XLSX.utils.sheet_to_json<any>(book.Sheets['Evidence index'], { range: 2 })[0]).toMatchObject({ Figure: 'May total', 'How it was worked out': 'SUM of May B2 to B4' });
   });
 
   it('only the gaps to close before the final report become what the check-ins ask for', () => {

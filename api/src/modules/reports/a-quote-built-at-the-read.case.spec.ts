@@ -1,9 +1,11 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { GroundMode, GroundScenario, PartyType } from '@prisma/client';
 import * as fs from 'fs';
 import * as path from 'path';
 import { BoardService } from '../board/board.service';
 import { ReportsService } from './reports.service';
 import { quotesBuiltAtTheRead, theRecordAQuoteMayComeFrom } from './a-quote-built-at-the-read';
+import { THE_LEAD, thePerson, theLinesThisReaderMayRead } from '../conversation/who-may-read-a-line';
 import { linesBuiltAtTheRead } from './a-line-built-at-the-read-is-read-too';
 import { quotationsIn } from './a-quote-is-what-they-said';
 import { whatToProbe } from './what-to-probe';
@@ -131,7 +133,7 @@ function boardFor(requestingUserId: string) {
   const model = (own: Record<string, any> = {}) => ({ ...reads, ...own });
   const prisma: any = new Proxy({
     ground: model({ findUnique: jest.fn(async () => JSON.parse(JSON.stringify(GROUND))) }),
-    user: model({ findUnique: jest.fn(async () => ({ role: 'MEMBER', organizationId: 'org-1' })) }),
+    ...usersWhoBelongAtHome(model({ findUnique: jest.fn(async () => ({ role: 'MEMBER', organizationId: 'org-1' })) })),
     checkIn: model({ findMany: jest.fn(async () => JSON.parse(JSON.stringify(CHECK_INS))) }),
     recordEntry: model({
       findMany: jest.fn(async (args: any) => {
@@ -157,8 +159,8 @@ describe('seniorhire: the Blockers tile, as Amina and as Tobi read it', () => {
   /* The worry is Amina's, said as hers: "You said, ..." to her (review of 1 October 2026). Changed with decision
      75, item 25: seniorhire is a new hire's first 90 days, an evaluation check-in now, so Tobi, the person it is
      about, reads no one else's exact words, and his tile quotes his own worry instead of Amina's. */
-  const AMINAS = `You said, "I'm just not sure the brief was clear enough on that one point." There are 3 more worries on record, and no wait has been recorded against a named person.`;
-  const TOBIS = `You said, "If client satisfaction declines, or if issues arise that I cannot resolve, that would indicate things are off track." There are 3 more worries on record, and no wait has been recorded against a named person.`;
+  const AMINAS = `You said, "I'm just not sure the brief was clear enough on that one point." There are 3 more worries on record, and no one has named a person they are waiting for.`;
+  const TOBIS = `You said, "If client satisfaction declines, or if issues arise that I cannot resolve, that would indicate things are off track." There are 3 more worries on record, and no one has named a person they are waiting for.`;
   for (const [who, userId, expected] of [['Amina, who runs it', 'u-amina', AMINAS], ['Tobi', 'u-tobi', TOBIS]] as const) {
     it(`${who} reads no quote that is not the record's words, and the tile is still there`, async () => {
       const b = await boardFor(userId).board;
@@ -176,13 +178,21 @@ describe('seniorhire: the Blockers tile, as Amina and as Tobi read it', () => {
 
   it('reads the record from the same lines the stored pass quotes from, and no wider', async () => {
     const { prisma } = boardFor('u-amina');
-    const lines = await theRecordAQuoteMayComeFrom(prisma, 'g-seniorhire');
+    const lines = await theRecordAQuoteMayComeFrom(prisma, 'g-seniorhire', THE_LEAD);
     expect(lines).not.toContain(AMINAS_LINE_AS_THE_READER_WROTE_IT);
     expect(lines).toContain("I haven't decided yet.");
     expect(lines).toContain("I'm just not sure the brief was clear enough on that one point. Or the onboarding.");
     expect(lines).toContain(GROUND.brief);
     const asked = (prisma.recordEntry.findMany as jest.Mock).mock.calls.map((c: any[]) => c[0]).filter((a: any) => a?.select?.saidWordForWord);
-    expect(asked).toContainEqual({ where: { participant: { groundId: 'g-seniorhire' } }, select: { text: true, saidWordForWord: true } });
+    /* CHANGED 21 DECEMBER 2026 (fix plan 14, T5): the owner's rule leaves out a line its person later replaced, for the lead too. */
+    expect(asked).toContainEqual({ where: { participant: { groundId: 'g-seniorhire' }, replacedAt: null }, select: { text: true, saidWordForWord: true } });
+  });
+
+  it('reads, for anybody but the lead, only the lines they may read (who-may-read-a-line.ts)', async () => {
+    const { prisma } = boardFor('u-tobi');
+    await theRecordAQuoteMayComeFrom(prisma, 'g-seniorhire', thePerson('p-tobi'));
+    const asked = (prisma.recordEntry.findMany as jest.Mock).mock.calls.map((c: any[]) => c[0]).filter((a: any) => a?.select?.saidWordForWord);
+    expect(asked).toContainEqual({ where: { participant: { groundId: 'g-seniorhire' }, ...theLinesThisReaderMayRead(thePerson('p-tobi'), (GROUND as any).whoSeesTargets) }, select: { text: true, saidWordForWord: true } });
   });
 
   it('a quote the record holds keeps its marks, in the record\'s own capitals', () => {
@@ -215,11 +225,12 @@ describe('every part built at the read goes through the quote rule, by the code 
     expect(reports.match(/couldTry: quotesChecked\(await this\.whatTheyCouldTryNext\(/g) ?? []).toHaveLength(4);
     expect(reports.match(/couldTry: await this\.whatTheyCouldTryNext\(/g) ?? []).toHaveLength(0);
     expect(reports).toMatch(/quotesChecked\(await this\.myOwnSoftSpots\(/);
-    expect(reports).toMatch(/const quotable = await theRecordAQuoteMayComeFrom\(this\.prisma as any, groundId\)/);
+    expect(reports).toMatch(/const quotable = await theRecordAQuoteMayComeFrom\(this\.prisma as any, groundId, /);
   });
 
   it('the session report: its tiles and its worded lines', () => {
-    expect(reports).toMatch(/atAGlance: shape\.atAGlance\.map\(\(t, i\) => \(\{ \.\.\.t, sub: q\(subOf\(i, t\)\) \}\)\)/);
+    /* Msingi round 9: the sub-line is worded on its own (no `subOf` regex any more); it still passes the quote rule. */
+    expect(reports).toMatch(/atAGlance: shape\.atAGlance\.map\(\(t, i\) => \(\{ \.\.\.t, sub: q\(said\[`sub\$\{i\}`\] \?\? t\.sub\) \}\)\)/);
   });
 
   it('the board: the tiles, and every section it builds on open', () => {
@@ -231,6 +242,6 @@ describe('every part built at the read goes through the quote rule, by the code 
        marks, and a name, never anybody's own words, so it is left out of the quote rule on purpose
        (the rule would strip the marks from Groundwork's own question). */
     expect(board).not.toMatch(/for \(const k of \[[^\]]*'stillUnanswered'/);
-    expect(board).toMatch(/const quotable = await theRecordAQuoteMayComeFrom\(this\.prisma as any, groundId\)/);
+    expect(board).toMatch(/const quotable = await theRecordAQuoteMayComeFrom\(this\.prisma as any, groundId, theReader\(runsThisGround, me\?\.id\)\)/);
   });
 });

@@ -35,8 +35,8 @@ export function whatSituationThisIsAbout(
   const where: Record<string, string> = {
     first: `This is the first of these, so nobody has been asked before and there is nothing earlier to compare against.`,
     middle: plannedSessions
-      ? `This is round ${sessionNumber} of ${plannedSessions}, so there is a previous round to be different from.`
-      : `This is round ${sessionNumber}, so there is a previous round to be different from.`,
+      ? `This is check-in ${sessionNumber} of ${plannedSessions}, so there is an earlier check-in to be different from.`
+      : `This is check-in ${sessionNumber}, so there is an earlier check-in to be different from.`,
     last: `This is the last of these, so it is where things ended up rather than where they are going.`,
   };
 
@@ -45,6 +45,6 @@ export function whatSituationThisIsAbout(
     + (here.length ? `\nWhat this kind of check-in is for, at this point: ${here.join('; ')}.` : '')
     + `\nThe question at the end belongs to THIS situation and to what these people actually said. `
     + `A question that would fit any team at any time is the wrong question. Never name the situation `
-    + `or the round to them: they are having a conversation, not reading a case file.`
+    + `or which check-in this is to them: they are having a conversation, not reading a case file.`
   );
 }

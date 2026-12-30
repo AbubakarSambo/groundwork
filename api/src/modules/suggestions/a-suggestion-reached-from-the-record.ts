@@ -58,7 +58,7 @@ export interface TheRecordForOnePerson {
 
 /**
  * A SHARE, SAID AS PEOPLE SAY IT: "half", "six in ten" (the prototype's "When fewer than 6 in 10 are
- * kept", said in words so a sentence never mixes words and figures), or "45 in 100" for anything
+ * kept", said in words so a sentence never mixes words and figures), or "45%" for anything
  * that is not a tenth.
  */
 const TENS = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
@@ -66,7 +66,7 @@ export function aShareInWords(fraction: number): string {
   if (fraction === 0.5) return 'half';
   const tenths = Math.round(fraction * 10);
   if (Math.abs(fraction * 10 - tenths) < 1e-9) return `${TENS[tenths]} in ten`;
-  return `${Math.round(fraction * 100)} in 100`;
+  return `${Math.round(fraction * 100)}%`;
 }
 
 /**

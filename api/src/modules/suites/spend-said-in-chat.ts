@@ -72,7 +72,7 @@ const startOfSpending = (t: string) => {
 function whatWasBought(before: string): string {
   const m = new RegExp(`\\b(?:${BUYING}|bought|ordered|purchased|booked)\\s+(.+)$`, 'i').exec(before);
   if (!m) return '';
-  return m[1].replace(/\s*(?:for|at|costing|which costs|that costs|it costs|costs|worth|@|:|-|,)\s*$/i, '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  return m[1].replace(/\s*(?:for|at|costing|which costs|that costs|it costs|costs|worth|@|:|-|,)\s*$/i, '').replace(/[.?!]+\s*$/, '').replace(/\s+/g, ' ').trim().slice(0, 300);
 }
 
 /** What the money is for, in the person's own words, cut at the end of the sentence. */
@@ -147,6 +147,8 @@ export interface SpendFacts {
   thenTo?: string[];
   /** The evidence the rules ask for, in full sentences for the person. */
   evidence?: string[];
+  /** The rules would name the person asking, and nobody approves their own request (fix round 27, AE). */
+  theirOwnApprover?: boolean;
   /** The category it is for, and what a category is called, when the rules have categories. */
   category?: { name: string; called: string } | null;
 }
@@ -188,11 +190,14 @@ export function spendingSaidBack(said: SpendSaid, facts: SpendFacts, month: stri
   }
   /* Over a threshold of the spending rules (build step 9): that amount, and who decides after. Otherwise the limit, as before. */
   const bar = facts.bar != null ? facts.bar : facts.limit != null && said.amount > facts.limit ? facts.limit : null;
-  if (bar != null) {
+  if (bar != null && !(bar <= 0 && facts.theirOwnApprover)) {
     const then = (facts.thenTo ?? []).filter(Boolean);
-    parts.push(`This is over ${money(cur, bar)}, so ${who} must approve it${then.length ? `, and then ${then.join(', and then ')}` : ''}.`);
-    trouble = true;
+    /* A band from nothing is who approves every request, not an amount it is over (D-14-08: "This is over UGX 0, so Felix must approve it. Shall I still send it"). */
+    const andThen = then.length ? `, and then ${then.join(', and then ')}` : '';
+    parts.push(bar > 0 ? `This is over ${money(cur, bar)}, so ${who} must approve it${andThen}.` : `${who[0].toUpperCase()}${who.slice(1)} approves it${andThen}.`);
+    trouble = trouble || bar > 0;
   }
+  if (facts.theirOwnApprover) parts.push(`You cannot approve your own request, so ${who} will decide it.`);
   for (const e of facts.evidence ?? []) parts.push(e);
   parts.push(`Shall I ${trouble ? 'still ' : ''}send it to ${who} to approve?`);
   return parts.join(' ');

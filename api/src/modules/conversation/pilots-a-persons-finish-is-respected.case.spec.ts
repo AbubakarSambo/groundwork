@@ -74,7 +74,7 @@ describe('a person saying they are done closes the check-in, whatever the model 
 
   it('the reply David got loses its question and ends on the close, so he is asked nothing more', () => {
     const closed = endingOnTheClose('Understood. What is the date you will have an answer by?', 'whatsapp');
-    expect(closed).toBe('Understood.\n\nThat’s all for today. Reply "finish" to close this check-in, and your report will come here.');
+    expect(closed).toBe('Understood.\n\nReply "finish" to close this check-in, and your report will come here.');
     expect(closed).not.toContain('?');
   });
 
@@ -115,7 +115,8 @@ describe('a question already answered is not asked again', () => {
   });
 });
 
-import { theyCorrectedUs, asksAboutWhatTheyCorrected } from './asked-twice-and-told-no-twice';
+import { asksAboutWhatTheyCorrected } from './asked-twice-and-told-no-twice';
+import { theModelSaidTheyCorrectedIt, stripCloseMarker, A_CORRECTION_IS_NOT_A_SCOLDING, THEY_CORRECTED_ME_MARKER } from './prompt-library';
 
 /* Comments are taken out before anything is matched, so a sentence in a comment cannot satisfy a check (a-guard-that-a-comment-satisfies-is-not-a-guard). */
 const withoutComments = (t: string): string => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
@@ -124,11 +125,13 @@ const withoutComments = (t: string): string => t.replace(/\/\*[\s\S]*?\*\//g, ''
 describe('a correction in the chat is taken, and the corrected thing is not asked again (Hafsah’s principle)', () => {
   const LAST = 'For the title search you mentioned, what have you done to unblock it so far?';
   const DAVID = 'I told you, the title search came back yesterday. It is not blocked.';
-  it('David’s words are read as a correction, as are the others people use', () => {
-    expect(theyCorrectedUs(DAVID)).toBe(true);
-    expect(theyCorrectedUs('It was David, not Otieno.')).toBe(true);
-    expect(theyCorrectedUs('That is wrong, the filing went in on the 19th.')).toBe(true);
-    expect(theyCorrectedUs('The title search came back yesterday.')).toBe(false);
+  it('the model reads whether they corrected it, and marks its reply; the mark is never shown (D-02-R7-01)', () => {
+    expect(A_CORRECTION_IS_NOT_A_SCOLDING).toContain(THEY_CORRECTED_ME_MARKER);
+    const reply = `So the genset tripped on Thursday 14 January, not the 21st. Who is checking the reefers? ${THEY_CORRECTED_ME_MARKER}`;
+    expect(theModelSaidTheyCorrectedIt(reply)).toBe(true);
+    expect(theModelSaidTheyCorrectedIt('Who is checking the reefers?')).toBe(false);
+    expect(stripCloseMarker(reply).text).toBe('So the genset tripped on Thursday 14 January, not the 21st. Who is checking the reefers?');
+    expect(stripCloseMarker('Who is checking it? <<THEY_CORRECTED_ME>>').text).toBe('Who is checking it?');
   });
   it('the unblock question, and its follow-up for a date, are caught; a question about something else is not', () => {
     expect(asksAboutWhatTheyCorrected(DAVID, 'Thanks. What have you done to unblock the title search?', LAST)).toBe(true);
@@ -137,7 +140,10 @@ describe('a correction in the chat is taken, and the corrected thing is not aske
   });
   it('the conversation takes the correction before anything else is checked', () => {
     const src = withoutComments(readFileSync(join(__dirname, 'conversation.service.ts'), 'utf8'));
-    expect(src).toContain('if (theyCorrectedUs(message) && asksAboutWhatTheyCorrected(message, screened.text, theAskTheyCorrected)) {');
+    expect(src).toContain('theyCorrectedMe = theModelSaidTheyCorrectedIt(rawReply);');
+    expect(src).toContain('if (theyCorrectedMe && asksAboutWhatTheyCorrected(message, screened.text, theAskTheyCorrected)) {');
+    /* The say-back of a correction is not their answer handed back, so the guard against that leaves it (D-02-R7-01). */
+    expect(src).toContain('if (!anOfferIsBeingMade && !theyCorrectedMe && !theyAskedUs && opensByRepeatingThem(message, screened.text)) {');
   });
 });
 
@@ -150,7 +156,6 @@ describe('once they say it is not blocked, nothing asks what is holding it up', 
 describe('a correction pointing at proof already sent is accepted (reviewer, 14 October)', () => {
   it('Grace is not asked to describe the screenshot Kevin sent', () => {
     const grace = 'I told you, Kevin already sent the M-Pesa screenshot.';
-    expect(theyCorrectedUs(grace)).toBe(true);
     expect(asksAboutWhatTheyCorrected(grace, 'Thanks. Can you describe what the screenshot shows, the amount and the date?', 'What shows the Kilele payment came in?')).toBe(true);
     expect(asksAboutWhatTheyCorrected(grace, 'Good. What is next for Bahari Cafe this week?', 'What shows the Kilele payment came in?')).toBe(false);
   });
@@ -214,6 +219,8 @@ describe('"That\'s all." after a real answer is never told it is not enough', ()
   it('the "not enough" sentence is used only when nothing was said, and otherwise the conversation carries on as before', () => {
     const src = withoutComments(readFileSync(join(__dirname, 'conversation.service.ts'), 'utf8'));
     expect(src).toMatch(/if \(nothingRealWasSaid\(theirTurns\.length \? theirTurns : \[message\]\)\)/);
-    expect(src).toMatch(/if \(!sessionComplete && !leavingEarlyHandled && isADeadEnd\(/);
+    /* Changed in the Halden round 3, group 12 review: the check after the close is "a turn they can answer" (nobody-is-left-looking-at-a-paragraph),
+       which holds isADeadEnd and an empty turn too, since a guard can now leave a turn empty; the early leaver is still never reached by it. */
+    expect(src).toMatch(/if \(!sessionComplete && !leavingEarlyHandled && !aTurnTheyCanAnswer\(/);
   });
 });

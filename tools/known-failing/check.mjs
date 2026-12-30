@@ -38,6 +38,14 @@ const listed = new Set(
 );
 const results = JSON.parse(readFileSync(resultsPath, 'utf8')).testResults ?? [];
 
+/** Each failed test by name with the first line of its error, or the file's own error when no test in it ran. */
+const firstLine = (t) => (t ?? '').replace(/\x1b\[[0-9;]*m/g, '').trim().split('\n')[0].slice(0, 300);
+const whyItFailed = (r) => {
+  const tests = (r.assertionResults ?? []).filter((a) => a.status === 'failed');
+  const lines = tests.length ? tests.map((a) => `${a.title}: ${firstLine(a.failureMessages?.[0])}`) : [firstLine(r.message)];
+  return lines.map((l) => `\n    ${l}`).join('');
+};
+
 const newlyFailing = [];
 const nowPassing = [];
 for (const r of results) {
@@ -45,14 +53,14 @@ for (const r of results) {
   /* Only 'failed' is a failure. Jest says 'focused' for a file with some tests skipped on purpose (the ones that need a
      saved run's output, which is not in git), and the rest of that file passed. */
   const failed = r.status === 'failed';
-  if (failed && !listed.has(file)) newlyFailing.push(file);
+  if (failed && !listed.has(file)) newlyFailing.push([file, whyItFailed(r)]);
   if (!failed && listed.has(file)) nowPassing.push(file);
 }
 
 console.log(`${results.length} spec files ran in ${pkg}. ${listed.size} are on the list of files already failing.`);
 if (newlyFailing.length) {
   console.error(`\n${newlyFailing.length} spec file(s) failed that are not on the list of known failures. Fix them before merging:`);
-  for (const f of newlyFailing) console.error(`  ${f}`);
+  for (const [f, why] of newlyFailing) console.error(`  ${f}${why}`);
 }
 if (nowPassing.length) {
   console.error(`\n${nowPassing.length} spec file(s) on the list of known failures pass now. Take their lines out of tools/known-failing/${pkg}.txt in this pull request:`);

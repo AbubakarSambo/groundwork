@@ -1,0 +1,34 @@
+{
+ "about": "What Baraka types into the setup chat (/start) for his two check-ins, in his own words about his own work. Read by web/setup.js and printed into SETUP.md. Nothing here comes from the answer key's planted problems.",
+ "confirm": "Yes, that's right. Wrap up.",
+ "fallback": "That is everything I know for now. Put the rest the way you think works best.",
+ "check_ins": [
+  {
+   "key": "stock",
+   "name": "The new stock system, four depots",
+   "people": [
+    "Kito Dube, kito@msingi.test, +254700100009",
+    "Lerato Nkosi, lerato@msingi.test, +254700100010",
+    "Tobi Adeyemi, tobi@msingi.test",
+    "Imani Hassan, imani@msingi.test, +254700100012"
+   ],
+   "opening": "We are moving our four depots, Nairobi, Nakuru, Kisumu and Mombasa, off our old stock system and onto a new one from Ledgerline. I want a weekly check-in with the four people doing the move, so I know where each depot really stands and what is in the way.",
+   "answers": [
+    "The people are Kito Dube, depot supervisor at Nakuru, kito@msingi.test, +254700100009. Lerato Nkosi, logistics officer for Kisumu and Mombasa, lerato@msingi.test, +254700100010. Tobi Adeyemi, our engineer, tobi@msingi.test. Tobi has no WhatsApp, so he answers by email. Imani Hassan, operations analyst, new with us, imani@msingi.test, +254700100012. I lead it and I read what comes back.",
+    "Every Wednesday for this month, starting Wednesday 4 November. Each of them tells me where their depot or their part of the move stands, what has actually been done and how they know, and anything in the way. Count sheets, reports and photos when they have them."
+   ]
+  },
+  {
+   "key": "spend",
+   "name": "Depot spend",
+   "people": [
+    "Fatuma Bello, fatuma@msingi.test, +254700100013"
+   ],
+   "opening": "Fatuma Bello, our finance officer, sends me the depots' spend for the week every Friday, with her sheet. I want that as a weekly check-in, so the month's spend and what is left of the budget are in one place.",
+   "answers": [
+    "It is just Fatuma Bello, finance officer, fatuma@msingi.test, +254700100013. She usually sends it by email. I lead it and I read it.",
+    "Every Friday for this month, starting Friday 6 November. She sends the week's total, her sheet, and the receipts or notes behind anything unusual."
+   ]
+  }
+ ]
+}

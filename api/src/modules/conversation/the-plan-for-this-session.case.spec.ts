@@ -60,6 +60,19 @@ describe('the plan for this session', () => {
     expect(PLAN_TOOL.input_schema.required).toContain('mustEstablish');
   });
 
+  /* The 27 December Busara recording: Jabali was asked for ten weeks where a deal stood that was won, because the plan was written from his old words alone. */
+  it('the planner reads where the work stands now, before what they said in earlier sessions, and is told a settled piece is not asked about', () => {
+    const brief = theBriefForThePlanner({
+      scenarioLabel: 'a check-in', pack: '', sessionNumber: 4, sessionsPlanned: null, stage: 'middle', oneTime: false,
+      person: { firstName: 'Jabali', roleAsDescribed: null, isLead: false }, roleMap: null, leadBrief: null, recordAlreadyHolds: '',
+      whereTheWorkStands: "WHERE THIS CHECK-IN'S WORK STANDS\n- Mavuno Demo Trust. It is won.", doesNotAddUp: '', owed: [], declinedOrAskedTwice: [],
+      earlier: [{ session: 2, type: 'CLAIM', text: 'We are now negotiating the price and the dates.' }], patterns: [], coachingStep: null, howTheyAnswer: null,
+    });
+    expect(brief).toContain('Mavuno Demo Trust. It is won.');
+    expect(brief.indexOf('It is won.')).toBeLessThan(brief.indexOf('We are now negotiating'));
+    expect(PLAN_PROMPT).toContain('is settled, whoever said so');
+  });
+
   it('how they have answered is counted, never labelled', () => {
     const turns = ['Fine.', 'All good.', 'N14m, eleven dealers.', "I don't track that.", 'Busy.'];
     const line = howTheyAnswered(turns, (t) => /\d/.test(t), (t) => /don't track/.test(t))!;
@@ -68,6 +81,25 @@ describe('the plan for this session', () => {
     expect(line).toContain('1 carried a number');
     expect(line).toContain('1 declined');
     expect(howTheyAnswered(['one', 'two'], () => false, () => false)).toBeNull();
+  });
+});
+
+describe('a planned question the record answers is not asked (the 21 December demo run, F1.10)', () => {
+  it('a later turn is told that what they confirmed in a read-back answers a planned question, as their own words do', () => {
+    /* Tunde confirmed read-backs that gave both reply dates, then was asked the plan's "by what date does the answer have to come?". */
+    const plan = tidyThePlan({
+      mustEstablish: 'Which federal requests are open, and the date each answer is needed by.',
+      questions: [{ ask: 'Which federal requests are open right now?', why: '' }, { ask: 'For the most urgent one, by what date does the answer have to come?', why: '' }],
+      watchFor: [], doneWhen: 'Each open request has a needed-by date.', doNotAsk: [],
+    })!;
+    const later = sayThePlan(plan, [
+      { role: 'AI', content: 'I have your letter from the Ministry of Finance, with a reply due by 30 November 2026. Is that right?' },
+      { role: 'PERSON', content: 'Yes, the rest is right.' },
+    ], false);
+    expect(later).toContain('what you read back to them from a file, a photo or a voice note that they confirmed');
+    expect(later).toContain('Never ask for what they have told you or confirmed');
+    expect(later).not.toContain('read what they have said in this session:');
+    expect(sayThePlan(plan, [], true)).not.toContain('that they confirmed');
   });
 });
 

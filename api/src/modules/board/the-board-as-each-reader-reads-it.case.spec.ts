@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { BoardService } from './board.service';
 import { ReportsService } from '../reports/reports.service';
 import { GroundMode, GroundScenario, PartyType } from '@prisma/client';
@@ -86,7 +87,7 @@ function boardFor(requestingUserId: string, viewerRole = 'MEMBER', opts: { mayWo
   });
   const prisma: any = new Proxy({
     ground: model('ground', { findUnique: jest.fn(async () => JSON.parse(JSON.stringify(GROUND))) }),
-    user: model('user', { findUnique: jest.fn(async () => ({ role: viewerRole, organizationId: 'org-1' })) }),
+    ...usersWhoBelongAtHome(model('user', { findUnique: jest.fn(async () => ({ role: viewerRole, organizationId: 'org-1' })) })),
     checkIn: model('checkIn', { findMany: jest.fn(async () => JSON.parse(JSON.stringify(CHECK_INS))) }),
     groundDocument: model('groundDocument', {
       findMany: jest.fn(async () => [{ createdAt: new Date('2026-09-21T09:00:00Z') }]),
@@ -107,8 +108,8 @@ describe('when the board last changed, for every reader', () => {
   it('is the newest thing in the record, the same for the lead, a participant and an admin', async () => {
     for (const [who, role] of [['u-wairimu', 'MEMBER'], ['u-miriam', 'MEMBER'], ['u-grace', 'ADMIN']] as const) {
       const { board } = boardFor(who, role);
-      /* The report was rewritten at 15:02, after Aisha's check-in at 15:00: that is the newest thing. */
-      expect((await board).lastChangedAt).toBe('2026-09-23T15:02:00.000Z');
+      /* The report was rewritten at 15:02, after Aisha's check-in at 15:00, and shared at 17:00: that is the newest thing (a share counts since 19 December, Y5). */
+      expect((await board).lastChangedAt).toBe('2026-09-23T17:00:00.000Z');
     }
   });
 
@@ -178,13 +179,13 @@ describe('what a target assumes', () => {
     const b = await boardFor('u-wairimu').board;
     /* Each name is a full sentence about whoever holds it since 1 October; "Sales" and "Aisha’s sales" were not. */
     const byName = Object.fromEntries((b.objectives ?? []).map((o: any) => [o.name, o.assumes]));
-    expect(byName['The team is aiming for 25 sales.']).toEqual(['6 reps each close about 4 sales.', 'Stock arrives within a week of an order.']);
+    expect(byName['Sales should reach 25 for the team.']).toEqual(['6 reps each close about 4 sales.', 'Stock arrives within a week of an order.']);
     expect(byName['Aisha Otieno is aiming for 5 sales.']).toEqual(['Aisha keeps her two supermarket buyers.']);
   });
 
   it('Miriam reads the team target’s, and nothing about Aisha’s number', async () => {
     const b = await boardFor('u-miriam').board;
-    expect((b.objectives ?? []).map((o: any) => o.name)).toEqual(['The team is aiming for 25 sales.']);
+    expect((b.objectives ?? []).map((o: any) => o.name)).toEqual(['Sales should reach 25 for the team.']);
     expect(JSON.stringify(b)).not.toContain('supermarket buyers');
   });
 });

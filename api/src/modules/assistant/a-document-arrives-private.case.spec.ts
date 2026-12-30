@@ -10,7 +10,7 @@ import {
   WHO_IT_COULD_BE_FOR,
   askAgain,
   askWhoItIsFor,
-  whatWasDone,
+  whoCanReadIt,
   whoTheyMeant,
   whyThereIsNowhereToPutIt,
 } from './a-document-is-private-until-you-say-otherwise';
@@ -65,9 +65,9 @@ describe('what it says', () => {
   });
 
   it('and afterwards says exactly who can read it', () => {
-    expect(whatWasDone('handbook.pdf', 'OPEN')).toContain('Everyone in this check-in can read it');
-    expect(whatWasDone('handbook.pdf', 'CLOSED')).toContain('Only the person leading');
-    expect(whatWasDone('handbook.pdf', 'OWN')).toContain('Nobody else on the check-in sees it');
+    expect(whoCanReadIt('handbook.pdf', 'OPEN')).toContain('Everyone in this check-in can read it');
+    expect(whoCanReadIt('handbook.pdf', 'CLOSED')).toContain('Only the person leading');
+    expect(whoCanReadIt('handbook.pdf', 'OWN')).toContain('Nobody else on the check-in sees it');
   });
 });
 
@@ -91,9 +91,11 @@ describe('asking for it', () => {
     },
   );
 
+  /* CHANGED 1 December 2026 (Halden round 3, group 5): no rule on the words places "email me that" any more (the one reading names it); what is
+     checked is unchanged, that the opposite direction is never read as adding a document. */
   it('but "send me the handbook" is the opposite direction', () => {
-    /* The sending lane owns the word "send", and these two are opposites. */
-    expect(route('email me that').lane).toBe('send_me_that');
+    expect(route('email me that').lane).not.toBe('add_a_document');
+    expect(route('send me the handbook').lane).not.toBe('add_a_document');
   });
 
   it('and the capability declares it writes only after a yes', () => {

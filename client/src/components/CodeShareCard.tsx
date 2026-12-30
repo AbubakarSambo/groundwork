@@ -54,13 +54,13 @@ export function CodeShareCard({ code, expiresAt, daysRemaining, note, allowCodeC
     }}>
       {/* Top label row */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'rgba(255,255,255,.45)' }}>
+        <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: 'rgba(255,255,255,.45)' }}>
           Access code
         </span>
         {allowCodeCreation && (
           <span style={{
             fontSize: 10,
-            fontWeight: 700,
+            fontWeight: 600,
             padding: '3px 8px',
             borderRadius: 20,
             background: 'rgba(93,202,165,.15)',
@@ -76,7 +76,7 @@ export function CodeShareCard({ code, expiresAt, daysRemaining, note, allowCodeC
       <div style={{
         fontFamily: 'monospace',
         fontSize: 32,
-        fontWeight: 700,
+        fontWeight: 600,
         letterSpacing: '.12em',
         color: 'white',
         textAlign: 'center',
@@ -92,7 +92,7 @@ export function CodeShareCard({ code, expiresAt, daysRemaining, note, allowCodeC
         <span style={{ fontSize: 12, color: 'rgba(255,255,255,.55)' }}>
           Valid until {formattedExpiry}
         </span>
-        <span style={{ fontSize: 13, fontWeight: 700, color }}>
+        <span style={{ fontSize: 13, fontWeight: 600, color }}>
           {daysRemaining} {daysRemaining === 1 ? 'day' : 'days'} remaining
         </span>
       </div>
@@ -124,7 +124,7 @@ export function CodeShareCard({ code, expiresAt, daysRemaining, note, allowCodeC
             color: codeCopied ? 'var(--gw-green-b)' : 'white',
             border: 'none',
             fontSize: 13,
-            fontWeight: 700,
+            fontWeight: 600,
             cursor: 'pointer',
             fontFamily: 'inherit',
             transition: 'background .15s, color .15s',
@@ -142,7 +142,7 @@ export function CodeShareCard({ code, expiresAt, daysRemaining, note, allowCodeC
             color: shareCopied ? 'var(--gw-green-b)' : 'rgba(255,255,255,.8)',
             border: '1px solid rgba(255,255,255,.15)',
             fontSize: 13,
-            fontWeight: 700,
+            fontWeight: 600,
             cursor: 'pointer',
             fontFamily: 'inherit',
             transition: 'background .15s, color .15s',

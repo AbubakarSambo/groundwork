@@ -42,23 +42,76 @@ describe('invite people (A4 people.txt)', () => {
     expect(await screen.findByText('Not an email address')).toBeTruthy()
     expect(screen.getByText('Will be invited')).toBeTruthy()
     expect(screen.getByText('No seat on your plan')).toBeTruthy()
-    expect(screen.getByText('Your plan has room for 1 more person.')).toBeTruthy()
+    /* The room left is said by the list of places, never by a count in the answer (the 19 December demo run, F1.6). */
+    expect(screen.getByText('Some of them have no place on your plan.', { exact: false })).toBeTruthy()
     expect(screen.getByText('1 person will be invited. 1 line is not an email address. 1 person has no seat on your plan.')).toBeTruthy()
     expect(post).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('button', { name: 'Send 1 invitation' })).toBeTruthy()
   })
 
-  /* SCREEN FAULT 5a: "Your plan has room for 0 more people." read as if nobody was allowed to be
-     invited, when really nobody at all fits any more. */
+  /* SCREEN FAULT 5a: "Your plan has room for 0 more people." read as if nobody was allowed to be invited. The count went with the list
+     of places (the 19 December demo run, F1.6), which says a full plan plainly. */
   it('with no seats left, says so plainly instead of "0 more people" (screen fault 5a)', async () => {
-    vi.spyOn(apiClient, 'post').mockResolvedValue({
-      data: { preview: true, seatsLeft: 0, rows: [{ email: 'c@x.com', result: 'no seat' }], summary: '1 person has no seat on your plan.' },
-    } as any)
+    vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => ({ data: url === '/billing/status' ? { people: { count: 2, cap: 2, inTheSeats: [{ name: 'Patience Okafor', phone: null }, { name: 'Comfort Adaji', phone: null }] } } : url === '/users/organization/adding-people' ? ADMIN_UNDER_THE_DEFAULTS : {} }) as any)
     wrap(<InvitePeople />)
-    fireEvent.change(screen.getByLabelText('Write one person on each line, with their name, their email and their phone number. Or paste a list from a spreadsheet.'), { target: { value: 'c@x.com' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Send their invitations' }))
-    expect(await screen.findByText('Your plan has no room for anyone else.')).toBeTruthy()
+    expect(await screen.findByText('Every place on your plan is taken', { exact: false })).toBeTruthy()
     expect(screen.queryByText(/0 more people/)).toBeNull()
+  })
+
+  /* THE PLAN'S PLACES, AS A LIST (the 19 December demo run, F1.6): each taken one with the person in it, from the one seat count, beside
+     the form with every field it had. CHANGED (recording 18, F4.D1): each person with their phone number, always shown under People. */
+  it('says how many places are left on a plan for ten, and lists the five people who have one with their phone numbers', async () => {
+    const inTheSeats = ['Abubakar Setup', 'Amal Setup', 'Fatima Bello', 'Patience Okafor', 'Comfort Adaji'].map((name, i) => ({ name, phone: i === 4 ? null : `+234700000031${i}` }))
+    vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => ({ data: url === '/billing/status' ? { people: { count: 5, cap: 10, inTheSeats } } : url === '/users/organization/adding-people' ? ADMIN_UNDER_THE_DEFAULTS : {} }) as any)
+    wrap(<InvitePeople />)
+    const list = await screen.findByRole('list', { name: 'The places on your plan' })
+    expect([...list.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
+      'Abubakar Setup has place 1. Their phone number is +234 700 000 0310.', 'Amal Setup has place 2. Their phone number is +234 700 000 0311.', 'Fatima Bello has place 3. Their phone number is +234 700 000 0312.', 'Patience Okafor has place 4. Their phone number is +234 700 000 0313.', 'Comfort Adaji has place 5. They have no phone number yet.',
+    ])
+    expect(screen.getByText('5 places left on your plan')).toBeTruthy()
+    expect(screen.getByText('5 of 10')).toBeTruthy()
+    expect(screen.queryByText(/room for/)).toBeNull()
+    /* Every field the form had is still there. */
+    expect(screen.getByLabelText('Write one person on each line, with their name, their email and their phone number. Or paste a list from a spreadsheet.')).toBeTruthy()
+  })
+
+  /* Recording 17, F1.6: "Your plan has 10 places" sat flush against the invitation card. The card and the places are spaced as one stack. */
+  it('the places on your plan stand apart from the invitation card', async () => {
+    vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => ({ data: url === '/billing/status' ? { people: { count: 5, cap: 10, inTheSeats: [] } } : url === '/users/organization/adding-people' ? ADMIN_UNDER_THE_DEFAULTS : {} }) as any)
+    wrap(<InvitePeople />)
+    const places = (await screen.findByText('5 places left on your plan')).closest('section')!
+    const card = screen.getByLabelText('Write one person on each line, with their name, their email and their phone number. Or paste a list from a spreadsheet.').closest('.gwui-stack-10')!.parentElement!
+    expect(places.parentElement).toBe(card.parentElement)
+    expect(places.parentElement!.className).toBe('gwui-stack-18')
+  })
+
+  it('somebody who may invite but is not an admin reads which places are taken, never who is in them', async () => {
+    vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => ({ data: url === '/billing/status' ? { people: { count: 2, cap: 3 } } : {} }) as any)
+    wrap(<InvitePeople />)
+    const list = await screen.findByRole('list', { name: 'The places on your plan' })
+    expect([...list.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['Somebody has place 1.', 'Somebody has place 2.'])
+  })
+
+  it('a place taken by a guest is said as one, and a long plan says how many places are left', async () => {
+    vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => ({ data: url === '/billing/status' ? { people: { count: 3, cap: 100, inTheSeats: [{ name: 'Grace Achieng', phone: null }, { name: 'Amani Njoroge', phone: null }] } } : {} }) as any)
+    wrap(<InvitePeople />)
+    const list = await screen.findByRole('list', { name: 'The places on your plan' })
+    expect([...list.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['Grace Achieng has place 1. They have no phone number yet.', 'Amani Njoroge has place 2. They have no phone number yet.', 'A guest from another company has place 3.'])
+    expect(screen.getByText('97 places left on your plan')).toBeTruthy()
+  })
+
+  /* Recording 18, F4.D1: the invite box's example was Kenyan names and +254 numbers for an office in Abuja, and "Send their invitations"
+     looked greyed out before anything was written. */
+  it('gives its example in the organisation\'s own country, and its button is never greyed out', async () => {
+    vi.spyOn(apiClient, 'get').mockImplementation(async (url: string) => ({ data: url === '/billing/status' ? { people: { count: 1, cap: 10, inTheSeats: [] } } : url === '/users/organization/adding-people' ? { ...ADMIN_UNDER_THE_DEFAULTS, countryCode: '234' } : {} }) as any)
+    wrap(<InvitePeople />)
+    const box = screen.getByLabelText('Write one person on each line, with their name, their email and their phone number. Or paste a list from a spreadsheet.')
+    await waitFor(() => expect(box.getAttribute('placeholder')).toBe('Their whole name, name@yourcompany.com, +234 700 000 0000'))
+    expect(box.getAttribute('placeholder')).not.toMatch(/\+254|Kerubo/)
+    const go = screen.getByRole('button', { name: 'Send their invitations' })
+    expect(go).not.toBeDisabled()
+    fireEvent.click(go)
+    expect(document.activeElement).toBe(box)
   })
 
   /*

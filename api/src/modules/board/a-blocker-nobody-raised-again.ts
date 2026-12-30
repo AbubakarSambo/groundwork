@@ -12,6 +12,8 @@
  * person who raised it has not completed a later session without restating it.
  */
 
+import { wasAQuietClose } from '../grounds/an-answer-includes-a-refusal';
+
 export interface RaisedThing {
   /** Who is waiting. */
   fromParticipantId: string;
@@ -21,6 +23,19 @@ export interface RaisedThing {
 
 /** The last session each person has completed. Anything older that was not restated is stale. */
 export type LatestSessionByPerson = Map<string, number>;
+
+/**
+ * The last session each person answered. A week the clock closed with nothing said is not one they left it out of: somebody who missed a week has not
+ * said that what they were waiting for came.
+ */
+export function theLastSessionEachAnswered(checkIns: { id: string; participantId: string; status: string; closedReason?: string | null; turns?: unknown[] | null }[], sessionOf: (checkInId: string) => number | undefined): LatestSessionByPerson {
+  const latest: LatestSessionByPerson = new Map();
+  for (const c of checkIns) {
+    const session = c.status === 'COMPLETED' && !wasAQuietClose(c) ? sessionOf(c.id) : undefined;
+    if (session !== undefined) latest.set(c.participantId, Math.max(latest.get(c.participantId) ?? 0, session));
+  }
+  return latest;
+}
 
 export function stillRaised<T extends RaisedThing>(rows: T[], latest: LatestSessionByPerson): T[] {
   return rows.filter((r) => isStillRaised(r, latest));

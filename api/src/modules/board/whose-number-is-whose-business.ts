@@ -133,10 +133,25 @@ export function targetsFor(
  * a person's number to them on the strength of a string match. It says what is true and leaves the
  * fixing to the person who knows.
  */
+/**
+ * A TARGET THE TEAM HOLDS TOGETHER IS NOBODY'S MISSING NAME (20-day run, day 02, D-247W, D-291M). A goal is written as a sentence about
+ * whoever holds it, by first name, or "The team" for one total they share (the set-up's and Ask's own rule for `aim` and `whose`), and only
+ * a named holder is kept as its owner. So a target with no owner whose own sentence is about the team is the team's, and is never asked for
+ * a holder: Achieng's Today said "Nobody's name is on the target of 2,000. Say whose it is." of "The team is aiming to keep fuel spend
+ * under 2,000 dollars per truck a week.", beside the three people's own.
+ */
+export function aTargetNobodyHolds(t: { name?: string | null; ownerParticipantId?: string | null }): boolean {
+  /* The sentence opens with its holder, or, where the aim opens with a capital the lead wrote, ends with it (D-324W). */
+  return !t.ownerParticipantId && !/^the team\b|\bfor the team\.?$/i.test(String(t.name ?? '').trim());
+}
+
 export function whatTheLeadShouldKnow(targets: Target[], whoSees: WhoSees): string | null {
   if (whoSees !== 'their own') return null;
-  const unowned = targets.filter((t) => !t.ownerParticipantId && t.target != null);
-  if (!unowned.length || unowned.length === targets.length) return null;
+  /* Among the targets with a number only: an aim with no number ("Baraka knows where each depot stands") is nobody's number, so a
+     check-in whose one number belongs to the team is not told it has a target with nobody's name on it (Msingi round 7, Today rows 4 and 8). */
+  const numbered = targets.filter((t) => t.target != null);
+  const unowned = numbered.filter(aTargetNobodyHolds);
+  if (!unowned.length || unowned.length === numbered.length) return null;
   const n = unowned.length;
   /* Said which (run 8: "One target has nobody's name on it" never said which). By its number, never its words: a name in a target's text is not an owner, and is not repeated here. */
   const numbers = [...new Set(unowned.map((t) => Number(t.target)))].map((x) => x.toLocaleString('en-GB'));

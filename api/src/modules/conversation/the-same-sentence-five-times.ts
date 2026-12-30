@@ -26,7 +26,6 @@
  * The turn number picks the wording, deterministically, so the same conversation never uses the
  * same acknowledgement twice running - and none of them says "record".
  */
-import { WHAT_ELSE, aQuestionNotYetAsked } from './nobody-is-left-looking-at-a-paragraph';
 
 /** The phrase this file exists to remove, kept so the guards can name it exactly. */
 export const THE_SENTENCE_WE_SAID_FIVE_TIMES = 'That goes on this record as you put it.';
@@ -52,7 +51,9 @@ const PLAINLY = [
  */
 export function insteadOfAFiller(soFar: number, earlierAiTurns: string[] = []): string {
   const which = PLAINLY[Math.max(0, soFar) % PLAINLY.length];
-  return `${which} ${aQuestionNotYetAsked(WHAT_ELSE, earlierAiTurns) ?? WHAT_ELSE}`;
+  /* No fixed closer after it (Halden round 3, group 12): a plain acknowledgement that asks nothing. */
+  void earlierAiTurns;
+  return which;
 }
 
 /**

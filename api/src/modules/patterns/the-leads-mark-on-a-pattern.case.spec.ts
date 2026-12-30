@@ -13,12 +13,12 @@ import type { AnIntervention } from './the-next-step-for-each-pattern';
 const ID = theIdOfAPatternAcrossTime('p-femi', 'slipping-promises');
 const STEP: AnIntervention = {
   key: 'slipping-promises', participantId: 'p-femi', ladder: 'work', rung: 2, step: 'a conversation', forWhom: 'the lead', theLeadDecides: true,
-  says: 'Talk with Femi about it. Femi has let 2 promised days pass without the work done.', because: '', state: 'waiting for the lead',
+  says: 'Talk with Femi about it. Femi has let two promised days pass without the work done.', because: '', state: 'waiting for the lead',
   startedIn: { checkInId: 'c3', sessionNumber: 3 }, followedUp: [],
 };
 const ASSESSMENT = () => ({
   kind: 'assessment', version: 1,
-  acrossTime: { patterns: [{ key: 'slipping-promises', participantId: 'p-femi', kind: 'needs work', state: 'holds', who: 'Femi', saying: 'Femi has let 2 promised days pass without the work done.',
+  acrossTime: { patterns: [{ key: 'slipping-promises', participantId: 'p-femi', kind: 'needs work', state: 'holds', who: 'Femi', saying: 'Femi has let two promised days pass without the work done.',
     instances: [{ checkInId: 'c2', sessionNumber: 2, on: '2026-10-07', item: 'the deck', words: ['I have not sent the deck.'] }, { checkInId: 'c3', sessionNumber: 3, on: '2026-10-14', item: 'the call', words: ['I did not call them.'] }] }],
     role: null, focus: null, toAskNextTime: [] },
   interventions: [STEP],
@@ -43,7 +43,7 @@ describe('Tunde, who runs the check-in', () => {
   it('marks that he talked it through: kept by the pattern\'s id, his waiting step moves on, and he reads it as talked through', async () => {
     const bed = aBed();
     const served = await theLeadMarksAPatternAcrossTime(bed.prisma, ID, 'u-tunde', { talkedAbout: true }, new Date('2026-10-15T10:00:00Z'));
-    expect(served).toMatchObject({ id: ID, talkedAbout: true, heading: 'Femi has let 2 promised days pass without the work done.' });
+    expect(served).toMatchObject({ id: ID, talkedAbout: true, heading: 'Femi has let two promised days pass without the work done.' });
     expect(bed.column().theLeadsMarks[ID]).toMatchObject({ talkedAboutAt: '2026-10-15T10:00:00.000Z', by: 'u-tunde' });
     expect(bed.column().interventions[0].state).toBe('open');
   });

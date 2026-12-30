@@ -114,7 +114,7 @@ describe('what a check-in owes', () => {
   it('and tells it never to announce the round or the fact that anything is outstanding', () => {
     /* A person checking in has no idea they are in round six of twelve and does not need one. */
     const said = sayWhatIsMissing(whatIsStillOwed(KEEP_THE_TEAM_ON_TRACK, 'member', 'middle', nothing), 'middle');
-    expect(said).toContain('Do not tell them which round this is');
+    expect(said).toContain('Do not tell them which check-in this is');
     expect(said).toContain('or that anything is outstanding');
   });
 
@@ -172,8 +172,8 @@ describe('a handoff reads after the word "for"', () => {
   const { readFileSync } = require('fs');
   const { join } = require('path');
   const PROMPTS = readFileSync(join(__dirname, 'prompt-library.ts'), 'utf8');
-  const at = PROMPTS.indexOf('DEPENDENCY_EXTRACTION_PROMPT');
-  const prompt = PROMPTS.slice(at, PROMPTS.indexOf('DEPENDENCY_EXTRACTION_SCHEMA', at));
+  /* The prompt as the assessment sends it (it lives in the-assessment.ts since 20 December); the schema is still the library's. */
+  const prompt: string = require('./the-assessment').DEPENDENCY_EXTRACTION_PROMPT;
 
   it('says so, and says it with the sentence the product actually writes', () => {
     expect(prompt).toContain('READ AFTER THE WORD "FOR"');

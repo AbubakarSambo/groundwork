@@ -72,6 +72,15 @@ export const A_GROUND_NO_MESSAGE_IS_ABOUT: GroundStatus[] = [
   GroundStatus.AWAITING_LEAD,
 ];
 
+/**
+ * WHETHER SOMEBODY LEADS A CHECK-IN HERE: they run one in this organisation that is still going (its lead is the check-in's initiator, the one
+ * place who leads is kept). Setting check-ins up and reading the office's stock list both read it (Hafsah, 26 December 2026). Never throws.
+ */
+export async function leadsACheckInHere(prisma: any, organizationId: string, userId: string | null): Promise<boolean> {
+  if (!userId) return false;
+  return !!(await Promise.resolve(prisma?.ground?.findFirst?.({ where: { organizationId, initiatorId: userId, status: { notIn: A_GROUND_NO_MESSAGE_IS_ABOUT } }, select: { id: true } })).catch(() => null));
+}
+
 export function hasEnded(status: GroundStatus | string | null | undefined): boolean {
   return !!status && (A_GROUND_IS_OVER as string[]).includes(status);
 }
@@ -167,4 +176,18 @@ export function whyItRefuses(
   if (isHeld(status)) return WHILE_IT_IS_HELD;
   if (hasStalled(status)) return whoIsAsking === 'the lead' ? IT_RAN_OUT_OF_TIME : IT_RAN_OUT_OF_TIME_ASK_THE_LEAD;
   return howItEnded(status, scenario !== undefined ? theEndingSaid(scenario, endStateLabel) : endStateLabel);
+}
+
+/**
+ * HOW A CHECK-IN STANDS, SAID ONCE FOR EVERY DOOR OF ASK (20-day run, day 02, D-173, D-177, D-178, D-188). Ask listed only the check-ins that
+ * were running, so a lead whose check-in waited for an admin, or had just opened and invited nobody yet, was told "You do not run a check-in
+ * here yet" or "none of your check-ins is running". Every check-in that is not over is listed with this, so the model reads what is true of
+ * it. Empty for one that is running as usual.
+ */
+export function howACheckInStands(status: GroundStatus | string | null | undefined): string {
+  if (status === 'AWAITING_APPROVAL') return ', and it is waiting for an admin to accept it, so nobody has been invited to it yet';
+  if (status === 'AWAITING_LEAD') return ', and it is waiting for the person who will run it to confirm it, so nobody has been invited to it yet';
+  if (isHeld(status)) return ', and it is on hold';
+  if (hasStalled(status)) return ', and it has run past the time it was given';
+  return '';
 }

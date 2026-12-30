@@ -1,3 +1,4 @@
+import { theRoleTheyHoldHere } from '../participants/held-for-a-seat';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 
 /**
@@ -31,7 +32,7 @@ export const HOW_A_NEW_ORG_ADDS_PEOPLE: HowPeopleJoinHere = { guestsMayJoin: tru
 
 export const ONLY_ADMINS_ADD_PEOPLE = 'Only an admin can add people here. Ask an admin to invite them.';
 export const ONLY_AS_TAKES_PART = 'You can invite people as “Takes part”. Only an admin can give someone another role.';
-export const GUESTS_CANNOT_JOIN = 'Guests cannot join this organisation. An admin can turn this on under Who can join on People.';
+export const GUESTS_CANNOT_JOIN = 'Guests cannot join this organisation. An admin can turn this on by asking for it in chat, for example "Let guests join".';
 
 /** Reads the two columns as the rule's shape. On unless the row says off: only an explicit choice of an admin narrows it. */
 export function howPeopleJoinHere(org: { guestsMayJoin?: boolean | null; whoMayAddPeople?: string | null } | null | undefined): HowPeopleJoinHere {
@@ -84,11 +85,9 @@ export async function theRoleThisPersonMayGive(
   inviterId: string,
   role: string | undefined | null,
 ): Promise<AnInvitedRole> {
-  const [org, membership, inviter] = await Promise.all([
+  const [org, theirRole] = await Promise.all([
     prisma.organization.findUnique({ where: { id: organizationId }, select: { guestsMayJoin: true, whoMayAddPeople: true } }),
-    prisma.organizationMembership.findUnique({ where: { userId_organizationId: { userId: inviterId, organizationId } }, select: { role: true } }),
-    prisma.user.findUnique({ where: { id: inviterId }, select: { awaitingOrgApproval: true } }),
+    theRoleTheyHoldHere(prisma, organizationId, inviterId),
   ]);
-  const theirRole = inviter?.awaitingOrgApproval ? null : (membership?.role ?? null);
   return aRoleToInviteAs(role, theirRole, howPeopleJoinHere(org));
 }

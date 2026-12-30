@@ -5,6 +5,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles, Role } from '../../common/decorators/roles.decorator';
+import { AsksForAProperSignIn } from '../../common/decorators/asks-for-a-proper-sign-in.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { CredentialsService } from './credentials.service';
 import { ApiAccessService } from './api-access.service';
@@ -21,6 +22,8 @@ import { UsersService } from '../users/users.service';
 @Controller('integrations/credentials')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.ADMIN)
+/* A key, or where the organisation's events are sent, outlives the session that made it. */
+@AsksForAProperSignIn()
 export class CredentialsController {
   constructor(
     private readonly credentials: CredentialsService,

@@ -1,3 +1,6 @@
+import { b, button, headline, say, t, type AWrittenEmail } from '../email/the-email-parts';
+import type { DeliveryContext } from '../email/delivery.service';
+import { withTheDoorMarkedOn } from './who-has-gone-quiet';
 import { CheckInStatus, GroundStatus } from '@prisma/client';
 import { isNotLetInYet } from '../grounds/who-an-admin-did-not-let-in';
 import { A_GROUND_NO_MESSAGE_IS_ABOUT } from '../grounds/a-ground-that-has-ended';
@@ -6,6 +9,7 @@ import { theEngagementMoment } from './the-engagement-release-moment';
 import { everyRowAPageAtATime } from '../whatsapp/every-row-a-page-at-a-time';
 import { aGroundIsTheAnchors, STARTED_FROM_THE_ANCHOR } from '../conversation/the-anchor-weekly-check-in';
 import { theAnchorScenarioIsOn } from '../admin/what-is-hidden-at-release';
+import { inThisRunsOrganisation } from '../../common/at-each-organisations-own-hour';
 
 /**
  * A TEST CHECK-IN MOVES TOWARD ONE SMALL REAL ONE (decision 109 item 8; engagement spec sections 8 and 9).
@@ -25,7 +29,6 @@ export const A_WEEK_DAYS = 7;
 export const THE_TRIAL_DAYS = 3;
 const DAY = 86_400_000;
 
-export interface TheTestWords { subject: string; lines: string[]; linkLabel: string }
 
 const kindOf = (g: { label: string; scenario?: string | null }): 'sales' | 'project' | 'new hire' | 'other' => {
   if (/\bsales?\b/i.test(g.label)) return 'sales';
@@ -35,34 +38,17 @@ const kindOf = (g: { label: string; scenario?: string | null }): 'sales' | 'proj
 };
 
 /** What the lead reads. Built from the name and kind of what she tried, nothing more. */
-export function theTestWords(g: { label: string; scenario?: string | null }): TheTestWords {
-  const tried = `You tried "${g.label}" on your own, so you have seen how Groundwork works.`;
-  switch (kindOf(g)) {
-    case 'sales':
-      return {
-        subject: 'Try this with your real sales team',
-        lines: [tried, 'Add 3 to 5 people around one live sales target. Groundwork will privately check whether everyone sees the target, opportunities and blockers the same way.'],
-        linkLabel: 'Start with your real sales team',
-      };
-    case 'project':
-      return {
-        subject: 'Try it on one live project',
-        lines: [tried, 'Choose one project involving several people. Groundwork will show you where delivery is aligned and where the picture differs.'],
-        linkLabel: 'Start with one live project',
-      };
-    case 'new hire':
-      return {
-        subject: 'Try it with one real new hire',
-        lines: [tried, 'Choose one person who has just joined, and add the few people who work with them. Groundwork will privately check how their first weeks look to each of them.'],
-        linkLabel: 'Start with one real new hire',
-      };
-    default:
-      return {
-        subject: 'Try it now on one real situation',
-        lines: [tried, 'Choose one real situation and add 3 to 5 people involved. Groundwork will privately check whether everyone sees it the same way.'],
-        linkLabel: 'Start with one real situation',
-      };
-  }
+export function theTestWords(g: { label: string; scenario?: string | null }, link: string): AWrittenEmail {
+  const [team, pick] = {
+    sales: ['your sales team', 'Pick one live sales target and add 3 to 5 people working on it.'],
+    project: ['a live project', 'Pick one live project and add 3 to 5 people working on it.'],
+    'new hire': ['a new hire', 'Pick one person who has just joined, and add the few people who work with them.'],
+    other: ['your team', 'Pick one real situation and add 3 to 5 people.'],
+  }[kindOf(g)];
+  return {
+    subject: `Try it with your real ${team.replace(/^(?:your|a) /, '')}`,
+    html: headline(`Now try it with ${team}`) + say(t`You tried ${b(g.label)} on your own. ${pick} I’ll ask each of them privately, and show you where they agree and where they don’t.`) + button(link, 'Start'),
+  };
 }
 
 /** Whether this check-in is a test: only the lead took part, and it has been long enough. */
@@ -87,14 +73,14 @@ const TERMINAL: GroundStatus[] = A_GROUND_NO_MESSAGE_IS_ABOUT;
  * whether each may go (the opt-out, the one routine message a day, quiet hours).
  */
 export async function sendTheTestCheckInMessages(
-  deps: { prisma: any; email: { sendTestCheckInMovesOn: (to: string, subject: string, lines: string[], linkLabel: string, linkUrl: string) => Promise<unknown> }; frontendUrl: string },
+  deps: { prisma: any; email: { sendTestCheckInMovesOn: (to: string, mail: AWrittenEmail, context?: DeliveryContext) => Promise<unknown> }; frontendUrl: string },
   now: Date = new Date(),
 ): Promise<{ tried: number }> {
   const { prisma } = deps;
   let release: Date;
   try { release = await theEngagementMoment(prisma, now); } catch { return { tried: 0 }; }
   const grounds: any[] = await everyRowAPageAtATime((page: any) => prisma.ground.findMany({
-    where: { status: { notIn: TERMINAL }, createdAt: { gte: release, lte: new Date(now.getTime() - THE_TRIAL_DAYS * DAY) } },
+    where: { status: { notIn: TERMINAL }, createdAt: { gte: release, lte: new Date(now.getTime() - THE_TRIAL_DAYS * DAY) }, ...inThisRunsOrganisation() },
     select: { id: true, label: true, scenario: true, startedFrom: true, createdAt: true, initiatorId: true },
     orderBy: { createdAt: 'asc' },
     ...page,
@@ -106,10 +92,11 @@ export async function sendTheTestCheckInMessages(
   for (const g of grounds) {
     if (seen.has(g.initiatorId)) continue;
     try {
-      const rows: any[] = await prisma.checkIn.findMany({
+      /* Marked by the one reader at the door (group C third review). */
+      const rows: any[] = await withTheDoorMarkedOn(prisma, await prisma.checkIn.findMany({
         where: { groundId: g.id, status: { not: CheckInStatus.NOT_STARTED } },
-        select: { participantId: true, participant: { select: { userId: true, managingOnly: true, user: { select: { awaitingOrgApproval: true } } } } },
-      });
+        select: { participantId: true, participant: { select: { userId: true, managingOnly: true } } },
+      }));
       const tookPart = rows
         .filter((r) => !r.participant?.managingOnly && !isNotLetInYet(r.participant))
         .map((r) => ({ participantId: r.participantId as string, userId: (r.participant?.userId ?? null) as string | null }));
@@ -123,8 +110,8 @@ export async function sendTheTestCheckInMessages(
       /* Once, ever: a lead who has had this is not written to again. */
       const had = await prisma.notification.findFirst({ where: { channel: 'email', sender: TEST_SENDER, toAddress: user.email.trim().toLowerCase(), outcome: 'sent' }, select: { id: true } });
       if (had || await isAlreadyHeld(prisma, TEST_SENDER, user.email)) continue;
-      const w = theTestWords(g);
-      await deps.email.sendTestCheckInMovesOn(user.email, w.subject, w.lines, w.linkLabel, `${base}/start`);
+      const w = theTestWords(g, `${base}/start`);
+      await deps.email.sendTestCheckInMovesOn(user.email, w, { kind: 'OTHER', groundId: g.id });
       tried++;
     } catch {
       /* One lead's message that could not be put together never stops the others. */

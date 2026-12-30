@@ -63,7 +63,7 @@ describe('what changed on her deals, on the done page', () => {
     expect(changed.items[0].says).toBe(NOT_PROVEN_YET);
     expect(changed.items[0].says).toBe('You said this. A photo would prove it.');
     expect(changed.items[0].stages.map((s) => `${s.name}:${s.mark}`)).toEqual([
-      'Contacted:said', 'Need established:said', 'Pitched:said', 'Qualified:said', 'Quoted:said', 'Won:none',
+      'Contacted:said', 'Need established:said', 'Pitched:said', 'Qualified:said', 'Quoted:said', 'Negotiating:none', 'Won:none',
     ]);
   });
   it('a plan is not a change to a deal', () => {
@@ -88,5 +88,15 @@ describe('her own report says where each line comes from the way the card did', 
     expect(howTheirLineIsKnown('PROGRESS', 'said', null)).toBe('You said this.');
     expect(howTheirLineIsKnown('COMMITMENT', 'said', null)).toBe('You said you will do this. I will ask you how it went.');
     expect(howTheirLineIsKnown('PROGRESS', 'memory', null)).toBe(HOW.memory);
+  });
+});
+
+/* D-307A (day 01 retest 13): Halima's "If he is more than 30 minutes late we want KES 1,000 extra." read "You said this. A photo of the kes would
+   prove it." An amount written in capitals is never the thing a photo is asked of. */
+describe('an amount is never a thing to photograph', () => {
+  it('"a photo of the KES 1,000" asks for nothing, and her line about KES reads plainly', () => {
+    expect(whatTheyWereAskedToShow(['Can you send a photo of the KES 1,000 note?'])).toBeNull();
+    const card = theEndCard([{ type: 'FACT', text: 'If he is more than 30 minutes late we want KES 1,000 extra.', recallBased: false } as any], false, 'kes');
+    expect(card?.inYourRecord?.[0].how).not.toMatch(/photo of the kes/i);
   });
 });

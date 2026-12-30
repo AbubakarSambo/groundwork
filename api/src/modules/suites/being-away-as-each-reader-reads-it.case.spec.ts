@@ -1,3 +1,4 @@
+import { finishedOnceWhere, isAnAnswer, isFinishedOnce } from '../grounds/an-answer-includes-a-refusal';
 import { howManyHaveAnswered, whoHasAnswered, whoIsInTheRound } from '../reports/how-many-have-answered';
 import { recordRoundCompletion } from '../grounds/round-completion';
 import { howACheckInIsGoing } from '../grounds/how-a-check-in-is-going';
@@ -25,7 +26,8 @@ function world(leave: { userId: string; status: string; startsOn: string; endsOn
   const checkIns: any[] = [];
   const created: any[] = [];
   const prisma: any = {
-    ground: { findUnique: jest.fn(async () => ({ scenario: 'GOAL_ALIGNMENT' })) },
+    /* With its people and their rows where they are asked for, as the database gives them to the one count (theRoundOn). */
+    ground: { findUnique: jest.fn(async (args: any) => ({ scenario: 'GOAL_ALIGNMENT', organizationId: 'org', ...(args?.select?.checkIns ? { participants: people, checkIns: checkIns.map((c, i) => ({ id: `c-${i}`, ...c })) } : {})})) },
     leaveRequest: {
       findMany: jest.fn(async ({ where }: any) =>
         leave
@@ -40,7 +42,7 @@ function world(leave: { userId: string; status: string; startsOn: string; endsOn
       }),
     },
     checkIn: {
-      count: jest.fn(async ({ where }: any) => checkIns.filter((c) => where.participantId.in.includes(c.participantId) && where.status.in ? where.status.in.includes(c.status) : where.status === c.status).length),
+      count: jest.fn(async ({ where }: any) => checkIns.filter((c) => where.participantId.in.includes(c.participantId) && (where.AND.includes(finishedOnceWhere) ? isFinishedOnce(c) : isAnAnswer(c))).length),
       findMany: jest.fn(async ({ where }: any) => checkIns.filter((c) => where.participantId.in.includes(c.participantId))),
     },
     roundCompletion: { create: jest.fn(async ({ data }: any) => { created.push(data); }) },
@@ -178,7 +180,7 @@ describe('what each person reads', () => {
 
   it('the lead reads the decided sentence', () => {
     expect(theAwayLinesFor(away, served, { viewerRunsThisGround: true, myParticipantId: 'pA' })).toEqual([
-      { participantId: 'pY', until: '2026-10-02', says: 'Yemi is on leave until Friday 2 October, so this round does not wait for Yemi.' },
+      { participantId: 'pY', until: '2026-10-02', says: 'Yemi is on leave until Friday 2 October, so this check-in does not wait for Yemi.' },
     ]);
   });
   it('a colleague reads only that the person is away until a date', () => {
@@ -191,7 +193,7 @@ describe('what each person reads', () => {
   });
   it('the person reads their own', () => {
     expect(theAwayLinesFor(away, served, { viewerRunsThisGround: false, myParticipantId: 'pY' }).map((l) => l.says))
-      .toEqual(['You are on leave until Friday 2 October, so this round does not wait for you.']);
+      .toEqual(['You are on leave until Friday 2 October, so this check-in does not wait for you.']);
   });
   it('never carries a reason, a kind of leave, or a pronoun', () => {
     for (const who of ['the lead', 'a colleague', 'the person'] as const) {

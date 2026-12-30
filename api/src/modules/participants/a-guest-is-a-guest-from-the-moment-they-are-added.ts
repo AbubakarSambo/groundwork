@@ -1,4 +1,8 @@
 import { GUEST_ROLE } from './joining-a-second-organisation';
+import { theirOwnRosterEntry } from '../ask/their-own-roster-entry';
+import { theRoleTheyTakeHere } from './somebody-from-another-company';
+import { takesASeat, theSeatsTaken, seatsFor } from '../../common/seats';
+import { canSignIn } from '../grounds/can-sign-in';
 
 /**
  * SOMEBODY FROM ANOTHER ORGANISATION IS A GUEST HERE FROM THE MOMENT THEY ARE ADDED (U.4 review).
@@ -26,36 +30,6 @@ type Db = {
 };
 
 /**
- * `held`: added when the plan had no seat for them (U.4 re-review). A guest with an account takes a
- * seat, as the prototype says, so a guest added with no room is written held: on the People page,
- * holding no seat, and offered nothing until their invitation is sent.
- */
-export async function aGuestHereIfTheyAreFromElsewhere(db: Db, groundOrganizationId: string, email: string, held = false): Promise<boolean> {
-  const user = await db.user.findUnique({
-    where: { email: email.trim().toLowerCase() },
-    select: { id: true, organizationId: true, isActive: true, deletedAt: true },
-  });
-  if (!user || user.deletedAt || !user.isActive) return false;
-  /* Their own organisation: a missing membership there is a different fault, never papered over. */
-  if (user.organizationId === groundOrganizationId) return false;
-  const here = await db.organizationMembership.findUnique({
-    where: { userId_organizationId: { userId: user.id, organizationId: groundOrganizationId } },
-    select: { id: true, heldForASeat: true },
-  });
-  if (here) {
-    /* Held on one check-in, added to another now there is room: they take their seat. */
-    if (here.heldForASeat && !held && db.organizationMembership.update) {
-      await db.organizationMembership.update({ where: { id: here.id }, data: { heldForASeat: false } });
-    }
-    return false;
-  }
-  await db.organizationMembership.create({
-    data: { userId: user.id, organizationId: groundOrganizationId, role: GUEST_ROLE, ...(held ? { heldForASeat: true } : {}) },
-  });
-  return true;
-}
-
-/**
  * A PERSON TAKES A SEAT THE MOMENT AN ADMIN SAYS YES (Hafsah, 26 November 2026).
  *
  * "Anyone invited to a check-in takes a seat the moment admin approves, they see who takes the seat and approve and pay if
@@ -65,7 +39,10 @@ export async function aGuestHereIfTheyAreFromElsewhere(db: Db, groundOrganizatio
  * So a person is placed here the moment they are added, whoever adds them:
  *   - added by an admin (or named on a check-in an admin approved): the admin's yes, so they hold a seat now, or are held for one
  *     when the plan has no room (`held`);
- *   - added by anybody else, when they are new here or a guest: in, with no seat yet, and a request for an admin to answer
+ *   - a guest from another company who takes no seat (inside the free five for each paid person, common/seats.ts takesASeat): in,
+ *     whoever added them, with nothing for an admin to say yes to, since a yes is about the money. The admins are told on Today
+ *     (Hafsah, 15 December 2026, 20-day run D-074: Peter Otieno, free, waited to be let in and was asked about twice);
+ *   - added by anybody else, when they are new here or a guest who would take a seat: in, with no seat yet, and a request for an admin to answer
  *     (`MembershipRequest`, PENDING, from today). They can do their own check-in at once; the board and the reports open when an
  *     admin lets them in (privacy row 5, kept: Hafsah chose "own check-in only", 26 November 2026). A week with no yes pauses
  *     their check-ins (grounds.cron.ts) and keeps what they said.
@@ -74,45 +51,154 @@ export async function aGuestHereIfTheyAreFromElsewhere(db: Db, groundOrganizatio
  * seat count is right from the start and accept() finds them already placed. Somebody already in the organisation is left alone.
  */
 type DbWithUsers = Db & {
-  user: { findUnique: (a: any) => Promise<any>; create: (a: any) => Promise<any> };
+  organization?: { findUnique: (a: any) => Promise<any> };
+  person?: { findFirst: (a: any) => Promise<any> };
+  user: { findUnique: (a: any) => Promise<any>; create: (a: any) => Promise<any>; update?: (a: any) => Promise<any> };
   organizationMembership: Db['organizationMembership'] & { upsert: (a: any) => Promise<any>; updateMany?: (a: any) => Promise<any> };
   membershipRequest: { upsert: (a: any) => Promise<any>; updateMany: (a: any) => Promise<any> };
 };
-export interface HowTheyWereAdded { name?: string | null; held?: boolean; byAnAdmin: boolean; addedBy: string; groundId: string }
+/**
+ * How somebody came in. `addedBy` and `groundId` are null for somebody on the list who asked for their own sign-in by chat.
+ * `seatsIncluded` is what the plan includes, for an admin's yes: null when the plan has no limit. The caller reads it from billing;
+ * the seats are counted here, under the lock, so two admins cannot both give the last seat. Not given, nobody can say there is room,
+ * so they are held for a seat. `role` is the role an admin chose on an invitation to the organisation; otherwise the kind of person
+ * they are decides it. `joinedHow` is the organisation's own link or domain, kept on the membership.
+ */
+export interface HowTheyWereAdded {
+  name?: string | null;
+  byAnAdmin: boolean;
+  addedBy: string | null;
+  groundId: string | null;
+  seatsIncluded?: number | null;
+  role?: string;
+  joinedHow?: string;
+  /** They opened a check-in's join link, shared with many people: `addedBy` is who runs it, but nobody invited them. */
+  byALink?: boolean;
+  /** The company the person adding them said they answer for (GroundParticipant.organisationGiven): by that word they are from another company (D-01-R7-01). */
+  from?: string | null;
+}
+export type APlace = 'already here' | 'a seat' | 'a free guest' | 'held for a seat' | 'waiting for a yes';
 
-export async function theirPlaceHereOnceAdded(db: DbWithUsers, organizationId: string, email: string, how: HowTheyWereAdded): Promise<'already here' | 'a seat' | 'held for a seat' | 'waiting for a yes'> {
+/**
+ * AN INVITATION THAT STANDS (third review, item 1): a place on a check-in with no sign-in joined to it yet, that the person has not left
+ * or been taken off, on a check-in that is not still waiting for an admin's approval. A check-in that waits places nobody; a declined one
+ * has taken everybody off it. Only one of these brings somebody into the organisation when they sign up or sign in.
+ */
+export function anInvitationThatStands(email: string) {
+  return { email: email.trim().toLowerCase(), userId: null, leftAt: null, ground: { status: { not: 'AWAITING_APPROVAL' as const } } };
+}
+
+/**
+ * THE ONE OWNER OF HOW A PERSON COMES INTO AN ORGANISATION (20-day run, group C third review). Every way in calls this: a check-in's
+ * people, its lead, an approval, the join link, an invitation accepted, a sign-up or Google sign-in of somebody invited, the door's
+ * yes, the organisation's own link and domain, an invitation from People, the roster, and an executive's onboarding. Nothing else
+ * writes a membership or a let-in request for a person coming in.
+ *
+ * ONE PLACE AT A TIME IN EACH ORGANISATION. The seats are counted and the place written as one step, under a lock held for the
+ * organisation until the transaction ends, so two leads at the free limit cannot both let a guest in free, and two admins cannot
+ * both give the last seat. A caller already in a transaction passes it; otherwise one is opened here.
+ */
+export async function theirPlaceHereOnceAdded(db: DbWithUsers, organizationId: string, email: string, how: HowTheyWereAdded): Promise<APlace> {
+  const inTurn = async (tx: any) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`a place in ${organizationId}`}))`;
+    return theirPlace(tx, organizationId, email, how);
+  };
+  const db_ = db as any;
+  const placed: APlace = typeof db_.$transaction === 'function' ? await db_.$transaction(inTurn) : await inTurn(db);
+  /*
+   * AND A ROW ON THE ORGANISATION'S ROSTER, WHATEVER CONTACT THEY WERE GIVEN (Halden quarter test, round 3, group 3; Msingi M1). A roster row was
+   * made only when somebody's WhatsApp number was added, so Tobi, put on a check-in by his address alone, was nobody to the email door and his
+   * mail was filed as a stranger's. The roster entry their sign-in would get on their first question to Ask is made now, by the same claim-or-make.
+   */
+  const user = await db.user.findUnique({ where: { email: email.trim().toLowerCase() }, select: { id: true, isActive: true, deletedAt: true } });
+  if (user && !user.deletedAt && user.isActive !== false) await theirOwnRosterEntry(db, organizationId, user.id).catch(() => null);
+  return placed;
+}
+
+/** Whether one more fits the plan, by the one seat rule: a guest inside the free allowance takes no seat; one of the organisation's own people frees five guests too. */
+function roomForOneMore(taken: { paid: number; guests: number; seats: number }, aGuest: boolean, seatsIncluded: number | null | undefined): boolean {
+  if (seatsIncluded === null) return true;
+  if (seatsIncluded === undefined) return false;
+  if (!takesASeat(taken, aGuest)) return true;
+  const withThem = aGuest ? seatsFor(taken.paid, taken.guests + 1) : seatsFor(taken.paid + 1, taken.guests);
+  return withThem - 1 < seatsIncluded;
+}
+
+async function theirPlace(db: DbWithUsers, organizationId: string, email: string, how: HowTheyWereAdded): Promise<APlace> {
   const lower = email.trim().toLowerCase();
-  let user = await db.user.findUnique({ where: { email: lower }, select: { id: true, organizationId: true, isActive: true, deletedAt: true } });
-  if (user && (user.deletedAt || !user.isActive)) return 'already here';
-  const here = user ? await db.organizationMembership.findUnique({ where: { userId_organizationId: { userId: user.id, organizationId } }, select: { id: true, heldForASeat: true } }) : null;
-  const pending = !!user && !!here?.heldForASeat;
-  /* In already, holding a seat (or held only for room, which an admin's add does not change). */
-  if (here && !pending) return 'already here';
-  if (here && pending) {
-    if (!how.byAnAdmin) return 'waiting for a yes';
-    await letThemIn(db, organizationId, user!.id, how.addedBy, how.held);
-    return how.held ? 'held for a seat' : 'a seat';
+  let user = await db.user.findUnique({ where: { email: lower }, select: { id: true, organizationId: true, isActive: true, deletedAt: true, passwordHash: true, googleId: true } });
+  if (user?.deletedAt) return 'already here';
+  if (user && user.isActive === false) {
+    /* Switched off by an admin, a sign-in that can be used: removed, and not brought back by being added. One that can never sign in
+       (a lead made for a declined check-in) is somebody new again. */
+    if (canSignIn(user)) return 'already here';
+    await db.user.update!({ where: { id: user.id }, data: { isActive: true } });
   }
-  if (!user) {
-    const typed = (how.name ?? '').replace(/\s+/g, ' ').trim();
-    const localPart = lower.split('@')[0].replace(/[._\-+]/g, ' ').trim();
-    const firstName = (typed ? typed.split(' ')[0] : localPart.charAt(0).toUpperCase() + localPart.slice(1).split(' ')[0]).slice(0, 40) || 'there';
-    const lastName = typed ? typed.split(' ').slice(1).join(' ').slice(0, 100) : '';
-    user = await db.user.create({ data: { organizationId, email: lower, firstName, lastName, role: 'MEMBER', isEmailVerified: false } });
+  const here = user ? await db.organizationMembership.findUnique({ where: { userId_organizationId: { userId: user.id, organizationId } }, select: { id: true, heldForASeat: true, role: true } }) : null;
+  /* In already, holding a seat. */
+  if (here && !here.heldForASeat) return 'already here';
+  /* Counted before their own sign-in or place is made, so the person being placed is never counted among the seats already taken. */
+  const taken = await theSeatsTaken(db as any, organizationId).catch(() => ({ paid: 0, guests: 1e9, seats: 1e9 }));
+  /* A count that fails gives nobody a free place or a seat: the money answer is the careful one. */
+  /*
+   * The kind of person they are decides their role (somebody-from-another-company.ts, D-037): an account that lives elsewhere, or a new
+   * address at another company's domain, is a guest here; anybody else is one of this organisation's people. An account already made here
+   * stays one of its people. An admin's invitation to the organisation gives the role the admin chose.
+   */
+  const role: string = here?.role
+    ?? how.role
+    ?? (!user ? await theRoleTheyTakeHere(db, organizationId, lower, null, how.from) : user.organizationId === organizationId || !user.organizationId ? 'MEMBER' : GUEST_ROLE);
+  const aGuest = role === GUEST_ROLE;
+  /* Already counted among the seats: a sign-in of this organisation's own with no membership row. */
+  const counted = !!user && !here && user.organizationId === organizationId;
+  const room = how.byAnAdmin && (counted || roomForOneMore(taken, aGuest, how.seatsIncluded));
+  const free = !how.byAnAdmin && aGuest && !takesASeat(taken, true);
+  if (here) {
+    if (how.byAnAdmin) {
+      await letThemIn(db, organizationId, user!.id, how.addedBy as string, !room);
+      return room ? 'a seat' : 'held for a seat';
+    }
+    if (free) {
+      await letThemIn(db, organizationId, user!.id, how.addedBy as string);
+      return 'a free guest';
+    }
+    /* An admin already said yes and there was no seat: they stay held for one, and nobody but an admin making room changes that. */
+    if (await (db as any).membershipRequest.findFirst?.({ where: { organizationId, userId: user!.id, status: 'APPROVED' }, select: { id: true } })) return 'held for a seat';
+  } else {
+    const noSeatYet = how.byAnAdmin ? !room : !free;
+    const joinedHow = how.joinedHow ? { joinedHow: how.joinedHow } : {};
+    if (!user) {
+      const typed = (how.name ?? '').replace(/\s+/g, ' ').trim();
+      const localPart = lower.split('@')[0].replace(/[._\-+]/g, ' ').trim();
+      const firstName = (typed ? typed.split(' ')[0] : localPart.charAt(0).toUpperCase() + localPart.slice(1).split(' ')[0]).slice(0, 40) || 'there';
+      const lastName = typed ? typed.split(' ').slice(1).join(' ').slice(0, 100) : '';
+      /* Their place comes nested in the same create, so the database's own hook adds no second, unheld one (prisma.service.ts). */
+      user = await db.user.create({ data: { organizationId, email: lower, firstName, lastName, role, isEmailVerified: false, memberships: { create: { organizationId, role, heldForASeat: noSeatYet, ...joinedHow } } } });
+    } else {
+      await db.organizationMembership.upsert({
+        where: { userId_organizationId: { userId: user.id, organizationId } },
+        create: { userId: user.id, organizationId, role, heldForASeat: noSeatYet, ...joinedHow },
+        update: { heldForASeat: noSeatYet },
+      });
+    }
+    if (how.byAnAdmin) {
+      /* The admin's yes answers any request they had made, as letting them in from People does. */
+      await letThemIn(db, organizationId, user!.id, how.addedBy as string, !room);
+      return room ? 'a seat' : 'held for a seat';
+    }
+    if (free) return 'a free guest';
   }
-  /* Their own organisation (just made, or a membership row an older import left out) gives MEMBER; anybody else's account is a guest here. */
-  const role = user!.organizationId === organizationId || !user!.organizationId ? 'MEMBER' : GUEST_ROLE;
-  const noSeatYet = how.byAnAdmin ? !!how.held : true;
-  await db.organizationMembership.upsert({
-    where: { userId_organizationId: { userId: user!.id, organizationId } },
-    create: { userId: user!.id, organizationId, role, heldForASeat: noSeatYet },
-    update: { heldForASeat: noSeatYet },
-  });
-  if (how.byAnAdmin) return how.held ? 'held for a seat' : 'a seat';
+  /* WAITING ALWAYS HAS A REQUEST (third review, item 5): written, or reopened if an earlier one was answered, so an admin is always asked.
+     When it was asked is this moment, by this server's clock, for a new request or a reopened one: the admins are told of it from that
+     (somebody-is-waiting-at-the-door.ts). One already waiting keeps its moment, so they are not told twice. */
+  const before = await (db as any).membershipRequest.findUnique?.({ where: { organizationId_userId: { organizationId, userId: user!.id } }, select: { status: true } });
+  const askedNow = before?.status === 'PENDING' ? {} : { createdAt: new Date() };
+  /* How they came this time, written the same on a new request and a reopened one, so the admins are never told an older way in (seventh review, item 2). */
+  const howTheyCame = { requestedByUserId: how.addedBy, groundId: how.groundId ?? null, viaInvitation: !!how.addedBy && !how.byALink };
   await db.membershipRequest.upsert({
     where: { organizationId_userId: { organizationId, userId: user!.id } },
-    create: { organizationId, userId: user!.id, email: lower, requestedByUserId: how.addedBy, groundId: how.groundId, viaInvitation: true },
-    update: {},
+    create: { organizationId, userId: user!.id, email: lower, ...howTheyCame, ...askedNow },
+    update: before?.status === 'PENDING' ? { status: 'PENDING' } : { status: 'PENDING', decidedByUserId: null, decidedAt: null, ...howTheyCame, ...askedNow },
   });
   return 'waiting for a yes';
 }

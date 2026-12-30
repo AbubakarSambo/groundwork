@@ -23,7 +23,7 @@ describe("Wanjiru's shared-picture email when one difference could not be restat
   const insight = theFirstInsight(report([A_LINE_WE_COULD_NOT_RESTATE, OTHER]), 'Litigation team daily', { isTheLead: true })!;
 
   it('opens with the difference that can be named, and still counts both', () => {
-    expect(insight.lines[0]).toBe('The people in "Litigation team daily" differ on "The current status of the legal reply for the Kasarani Foods case", and one more difference is still open.');
+    expect(insight.lines.slice(0, 2)).toEqual(['People see “The current status of the legal reply for the Kasarani Foods case” differently.', '1 more difference is still open.']);
     expect(insight.lines.join(' ')).not.toContain('[');
     expect(insight.lines.join(' ')).not.toContain('settled');
   });
@@ -38,8 +38,8 @@ describe("Wanjiru's shared-picture email when one difference could not be restat
 
   it('with only the stand-in open, says how many the picture found', () => {
     const only = theFirstInsight(report([A_LINE_WE_COULD_NOT_RESTATE]), 'Litigation team daily', { isTheLead: true })!;
-    expect(only.lines[0]).toBe('The report for "Litigation team daily" found one difference still open.');
-    expect(only.subjectForTheLead).toBe('The report for "Litigation team daily" found one difference still open');
+    expect(only.lines[0]).toBe('1 difference is still open.');
+    expect(only.subjectForTheLead).toBe('Your report: 1 difference is still open');
     expect(only.lines.join(' ')).not.toContain('[');
     expect(theFirstOpenDifference(report([A_LINE_WE_COULD_NOT_RESTATE]))).toBeNull();
     expect(theFindingOnItsOwn(report([A_LINE_WE_COULD_NOT_RESTATE]), 'Litigation team daily')).toBeNull();

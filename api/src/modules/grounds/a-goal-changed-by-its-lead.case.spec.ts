@@ -1,5 +1,6 @@
 import { theGoalAsItWas, theChangeToMake, theGoalChangesOn, theChangeThatMadeThisGoal, theChangeAsASentence, type AGoalOnRecord } from './a-goal-changed-by-its-lead';
-import { buildIntakeBlock, READ_THE_AIMS } from '../conversation/prompt-library';
+import { buildIntakeBlock } from '../conversation/prompt-library';
+import { READ_THE_AIMS } from '../conversation/the-assessment';
 import { theMaterialAsText } from '../conversation/the-assessment';
 import { PartyType } from '@prisma/client';
 

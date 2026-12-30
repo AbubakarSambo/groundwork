@@ -112,27 +112,35 @@ export function inYourPerson(sentence: string, personSaid: string[]): string {
  * THEIR SENTENCE INSIDE OURS, SAID AS PART OF IT (Drop Access short run, item 4). Kevin read "You said Doing well means
  * consistently hitting my sales targets and bringing in new clients., then reported specific sales." Their sentence went in
  * whole, with its capital and its full stop, in the middle of ours. After "you said", "you mentioned" or "you told us", what
- * they said is reported: its first word in small letters (unless it is a name, which they write with a capital anywhere),
- * their "I" and "my" said as "you" and "your", and never a full stop before a comma. Words in quotation marks are left as
- * they are.
+ * they said is reported: its first word in small letters unless it is a name, their "I" and "my" said as "you" and "your",
+ * and never a full stop before a comma. Words in quotation marks are left as they are.
+ *
+ * A NAME IS KNOWN FROM THE RECORD, NOT GUESSED FROM WHERE IT STANDS (Msingi round 7 review). Mercy read "You mentioned joseph is
+ * still ...": the word was taken for a name only if it never opened one of her sentences, and she always began with him. Now a
+ * word is a name when the record holds it as one: a name on the roster (a line of the record that is the name and nothing else), or
+ * a word somebody wrote with a capital where it does not open a sentence. Anything else that opens their sentence is said in small letters.
  */
 const YOU_SAID = /\b([Yy]ou (?:said|mentioned|told us|told me|wrote|stated)(?: that)?) ([A-Z][a-z'’]+)\b/g;
-function aNameTheyWrite(word: string, personSaid: string[]): boolean {
+function aNameOnRecord(word: string, onRecord: string[]): boolean {
   if (/^I(?:['’].*)?$/.test(word)) return true;
-  /* A word they write with a capital where it does not open a sentence is a name, and so is a name on the roster ("Joseph"). */
-  if (personSaid.some((t) => new RegExp(`(?:[^.!?\\s]\\s+|,\\s*)${escape(word)}\\b`).test(String(t ?? '')) || new RegExp(`^${escape(word)}(?:\\s|$)`).test(String(t ?? '').trim()) && !/[.!?]\s*$/.test(String(t ?? '').trim()))) return true;
-  /* Only a word that opens one of their own sentences is taken as their sentence's first word. */
-  return !personSaid.some((t) => new RegExp(`(?:^|[.!?]\\s+)${escape(word)}\\s`).test(String(t ?? '')));
+  const w = escape(word);
+  return onRecord.some((t) => {
+    const text = String(t ?? '').trim();
+    /* On the roster: the line is a name, a capital word or two and nothing more. */
+    if (new RegExp(`^(?:[A-Z][a-z'’]+\\s+)*${w}(?:\\s+[A-Z][a-z'’]+)*$`).test(text)) return true;
+    /* Written mid-sentence with its capital. */
+    return new RegExp(`[^.!?\\s]\\s+${w}\\b|,\\s*${w}\\b`).test(text);
+  });
 }
-export function aSentenceOfTheirsInsideOurs(text: string, personSaid: string[]): string {
+export function aSentenceOfTheirsInsideOurs(text: string, onRecord: string[]): string {
   let out = text.replace(YOU_SAID, (whole, lead: string, word: string, offset: number, all: string) => {
     const before = all.slice(0, offset);
     const inQuotes = (before.match(/"/g) ?? []).length % 2 === 1 || before.lastIndexOf('\u201c') > before.lastIndexOf('\u201d');
-    if (inQuotes || aNameTheyWrite(word, personSaid)) return whole;
+    if (inQuotes || aNameOnRecord(word, onRecord)) return whole;
     return `${lead} ${word.charAt(0).toLowerCase()}${word.slice(1)}`;
   });
-  /* Their "my" and "I" in what is reported, up to the end of the clause. */
-  out = out.replace(/\b([Yy]ou (?:said|mentioned|told us|told me|wrote|stated)(?: that)? )([a-z][^,;:?!"“”]*?)(?=\.?,|[;:?!]|\.(?:\s|$)|$)/g, (_w, lead: string, clause: string) => lead + turned(clause));
+  /* Their "my" and "I" in what is reported, up to the end of the clause. A clause that opens on "I" is left: that "I" may be ours. */
+  out = out.replace(/\b([Yy]ou (?:said|mentioned|told us|told me|wrote|stated)(?: that)? )(?!I\b|I['’])([A-Za-z][^,;:?!"“”]*?)(?=\.?,|[;:?!]|\.(?:\s|$)|$)/g, (_w, lead: string, clause: string) => lead + turned(clause));
   /* No full stop before a comma: "new clients., then" is "new clients, then". */
   return out.replace(/([A-Za-z]{2,})\.,(\s)/g, '$1,$2');
 }

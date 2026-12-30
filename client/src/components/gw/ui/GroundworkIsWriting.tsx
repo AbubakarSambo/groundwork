@@ -1,4 +1,5 @@
 import { Bubble } from './Bubble'
+import { useAskName } from '@/lib/ask-name'
 
 /**
  * THE "GROUNDWORK IS WRITING…" INDICATOR (Hafsah, 9 October).
@@ -38,13 +39,24 @@ export function WritingDots() {
   )
 }
 
-export function GroundworkIsWriting({ name = 'Groundwork', wrap = true }: {
+/**
+ * WHO IS WRITING IS THE ASSISTANT (the 21 December demo run, F1.8). A check-in on the web said "Groundwork is writing…" while the same check-in on
+ * WhatsApp spoke as "Ask Halden Abuja". Every chat now says the assistant's own name (useAskName), or the name it is given, at the start of a sentence.
+ */
+export function useWhoIsWriting(name?: string): string {
+  const askName = useAskName()
+  const who = (name ?? askName).trim()
+  return `${who.charAt(0).toUpperCase()}${who.slice(1)} is writing…`
+}
+
+export function GroundworkIsWriting({ name, wrap = true }: {
   name?: string
   wrap?: boolean
 }) {
+  const isWriting = useWhoIsWriting(name)
   const content = (
     <span role="status" aria-live="polite" className="gwui-writing">
-      {name} is writing…
+      {isWriting}
       <WritingDots />
     </span>
   )

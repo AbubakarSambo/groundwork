@@ -9,8 +9,9 @@ jest.mock('nodemailer', () => ({ createTransport: () => ({ sendMail: (...a: any[
  */
 function aMailService() {
   const prisma: any = new Proxy({
-    groundParticipant: { findUnique: jest.fn(async ({ where }: any) => (where.id === 'part-1' ? { ground: { organization: { slug: 'acme' } } } : null)) },
-    ground: { findUnique: jest.fn(async ({ where }: any) => (where.id === 'g-1' ? { organization: { slug: 'acme' } } : null)) },
+    groundParticipant: { findUnique: jest.fn(async ({ where }: any) => (where.id === 'part-1' ? { groundId: 'g-1' } : null)) },
+    ground: { findUnique: jest.fn(async ({ where }: any) => (where.id === 'g-1' ? { organizationId: 'org-acme' } : null)) },
+    organization: { findFirst: jest.fn(async ({ where }: any) => (where.id === 'org-acme' ? { id: 'org-acme', name: 'Acme', slug: 'acme', logoKey: null } : null)) },
     notification: { create: async () => ({}) },
   }, { get: (t: any, k: string) => t[k] ?? new Proxy({}, { get: () => async () => null }) });
   return new EmailService({ get: () => undefined } as any, { recordSend: async () => undefined } as any, prisma);
@@ -33,11 +34,18 @@ describe('who a reply goes to', () => {
     await go(e, { kind: 'REMINDER', groundId: 'g-1' }, 'sendNudge');
     expect(replyToOf()).toBe('assistant+acme@myground.work');
   });
-  it('a sign-in link, a lead invitation and a mail with no check-in behind it have no Reply-To of ours', async () => {
+  /* Changed 30 December 2026 (every email looks right): "just reply to this email" is true of every email from the organisation's assistant, so a lead's
+     invitation ("Reply to this email to confirm") has the address too. Groundwork's own emails, and one whose organisation is not known, have none. */
+  it('so does the invitation to lead a check-in', async () => {
+    const e = aMailService();
+    await go(e, { kind: 'LEAD_INVITE', participantId: 'part-1' }, 'sendLeadInvite');
+    expect(replyToOf()).toBe('assistant+acme@myground.work');
+  });
+  it('a sign-in link, Groundwork\'s own emails and a mail with no organisation behind it have no Reply-To of ours', async () => {
     const e = aMailService();
     await go(e, { kind: 'MAGIC_LINK' }, 'sendMagicLinkEmail');
     expect(replyToOf()).toBeUndefined();
-    await go(e, { kind: 'LEAD_INVITE', participantId: 'part-1' }, 'sendLeadInvite');
+    await go(e, { kind: 'MAGIC_LINK', participantId: 'part-1' }, 'sendMagicLinkEmail');
     expect(replyToOf()).toBeUndefined();
     await go(e, { kind: 'REMINDER', participantId: 'unknown' }, 'sendNudge');
     expect(replyToOf()).toBeUndefined();
@@ -48,5 +56,10 @@ describe('who a reply goes to', () => {
     const e = aMailService();
     await go(e, { kind: 'REMINDER', participantId: 'part-1' }, 'sendNudge');
     expect(String(replyToOf())).not.toMatch(/^hello@/);
+  });
+  it('except for the one email of Groundwork\'s own that says "reply": API access that has stopped', async () => {
+    const e = aMailService();
+    await e.sendApiAccessWithdrawn('amina@example.com', 'Amina', '', 'https://app.test/connect');
+    expect(replyToOf()).toBe('hello@myground.work');
   });
 });

@@ -1,6 +1,6 @@
 import 'reflect-metadata';
-import { GroundsCron } from '../grounds/grounds.cron';
-import { ARequestWaitsTooLongCron } from '../suites/a-request-waits-too-long.cron';
+import { GroundsCron, THE_MORNING_JOBS } from '../grounds/grounds.cron';
+import { ARequestWaitsTooLongCron, PASSED_ON_AT } from '../suites/a-request-waits-too-long.cron';
 
 /**
  * WHEN IN THE MORNING THE LEAD'S NUDGE GOES (decision 120, found on the test bed, 8 October).
@@ -9,43 +9,42 @@ import { ARequestWaitsTooLongCron } from '../suites/a-request-waits-too-long.cro
  * and the messages that come once or once a week (the test check-in that moves on, the follow-up after a report, what Groundwork is doing while people have not
  * started, who has gone quiet) were refused each morning and never went. It now goes after them, and before the reminders, which it has always been ahead of.
  * It must also go after the requests that waited too long have been passed on, so the count it gives is the true one (B-121).
+ *
+ * Changed (Msingi round 7, R7-a): the hours are now where each organisation is, in one table (THE_MORNING_JOBS), not fixed crons in Lagos. The order these tests
+ * protect is the same, and now holds in every organisation's own morning, Nairobi's and London's alike.
  */
-const cronOf = (target: any, method: string): { cron: string; zone: string } => {
-  const fn = target.prototype[method];
-  const o = Reflect.getMetadata('SCHEDULE_CRON_OPTIONS', fn);
-  const time = Reflect.getMetadata('SCHEDULER_CRON_TIME', fn) ?? o?.cronTime;
-  return { cron: String(time ?? ''), zone: String(o?.timeZone ?? 'UTC') };
-};
-const minuteOfTheDayInUtc = (c: { cron: string; zone: string }) => {
-  const [m, h] = c.cron.split(' ').map(Number);
-  const offset = c.zone === 'Africa/Lagos' ? 1 : 0;
-  return (((h - offset) * 60 + m) + 1440) % 1440;
-};
-const at = (method: string, target: any = GroundsCron) => minuteOfTheDayInUtc(cronOf(target, method));
+const job = (method: string) => THE_MORNING_JOBS.find((j) => j.method === method)!;
+const minute = (at: string) => { const [h, m] = at.split(':').map(Number); return h * 60 + m; };
+const ranks = (method: string) => THE_MORNING_JOBS.indexOf(job(method));
 
 describe('the lead\'s daily nudge in the morning', () => {
-  const nudge = at('sendTheLeadsDailyNudges');
-
-  it('is a job that runs every day', () => {
-    expect(cronOf(GroundsCron, 'sendTheLeadsDailyNudges').cron).toMatch(/^\d+ \d+ \* \* \*$/);
+  it('is a job that runs every day, at nine where the organisation is', () => {
+    expect(job('sendTheLeadsDailyNudgesInner')).toMatchObject({ at: '09:00' });
+    expect(job('sendTheLeadsDailyNudgesInner').days).toBeUndefined();
   });
 
   it.each([
-    'sendHeresWhatIsNew', 'sendTheTestCheckInMessages', 'sendTheReportFollowUps', 'sendWhoHasGoneQuiet', 'sendWhatGroundworkIsDoing',
+    'sendHeresWhatIsNewInner', 'sendTheTestCheckInMessagesInner', 'sendTheReportFollowUpsInner', 'sendWhoHasGoneQuietInner', 'sendWhatGroundworkIsDoingInner',
   ])('goes after %s, which would otherwise never be told', (method) => {
-    expect(at(method)).toBeLessThan(nudge);
+    expect(minute(job(method).at)).toBeLessThan(minute(job('sendTheLeadsDailyNudgesInner').at));
+    expect(ranks(method)).toBeLessThan(ranks('sendTheLeadsDailyNudgesInner'));
   });
 
-  it.each(['sendWhatsAppReminders', 'sendReminders'])('goes before %s', (method) => {
-    expect(nudge).toBeLessThan(at(method));
+  it('goes before the WhatsApp reminders', () => {
+    expect(minute(job('sendTheLeadsDailyNudgesInner').at)).toBeLessThan(minute(job('sendWhatsAppRemindersInner').at));
   });
 
-  it('goes after the requests that waited too long have been passed on', () => {
-    expect(at('passOnTheRequestsThatWaitTooLong', ARequestWaitsTooLongCron)).toBeLessThan(nudge);
+  /* Changed (Msingi round 7, R7-a): the pass-on runs at seven where each organisation is (the hour it had in Lagos), through the same per-organisation clock. */
+  it('goes after the requests that waited too long have been passed on, at seven where the organisation is', () => {
+    expect(minute(PASSED_ON_AT)).toBeLessThan(minute(job('sendTheLeadsDailyNudgesInner').at));
   });
 
   it('is still called by its old name by the journeys, and runs the one morning job', () => {
     expect(typeof (GroundsCron.prototype as any).sendTheLeadsDailySummariesInner).toBe('function');
-    expect(cronOf(GroundsCron, 'sendTheLeadsDailySummaries').cron).toBe('');
+    expect((GroundsCron.prototype as any).sendTheLeadsDailySummaries).toBeUndefined();
+  });
+
+  it('every job in the table is a sweep the cron has', () => {
+    for (const j of THE_MORNING_JOBS) expect(typeof (GroundsCron.prototype as any)[j.method]).toBe('function');
   });
 });

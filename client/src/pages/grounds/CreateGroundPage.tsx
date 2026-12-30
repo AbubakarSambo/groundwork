@@ -286,7 +286,7 @@ export const SCENARIOS: ScenarioCard[] = [
     desc: "One set of expectations, for several people in the same role, each answering on their own. The check-ins hold every person's work against the same frame. You see who is on track and who is stuck, without anyone swaying anyone else. For a group who are new, use \"Onboarding several people at once\" instead.",
     moment: 'Understand how people doing similar work are experiencing it.',
     agreed: 'One set of expectations, for several people in the same role, each answering on their own.',
-    tests: 'The check-ins test each person\'s work against that same frame, so you see who is on track and who is stuck without them swaying each other.',
+    tests: 'Each check-in tests every person\'s work against that same frame. You see who is on track and who is stuck, without them swaying each other.',
     examples: [
       'Twenty field officers, and you only hear from the three who call.',
       'Twenty field officers each answering the same question so you can see the pattern.',
@@ -434,10 +434,10 @@ export const SCENARIOS: ScenarioCard[] = [
    * would rather say it in their own words, which is a different and much larger offer.
    */
   { cardKey: 'DESCRIBE_OWN', scenario: 'OPEN_READ', label: SCENARIO_LABELS.OPEN_READ,
-    desc: "Say what is happening in your own words. Each person gives their own read first, privately. The check-ins that follow ask whether that picture holds. If it turns out to be one of the situations below, pick that instead: it sets the objective and shapes the questions people are asked.",
+    desc: "Say what is happening in your own words. Each person gives their own read first, privately. The check-ins that follow ask whether that picture holds. Pick one of the situations below instead if it fits better. It sets the objective and shapes the questions people are asked.",
     moment: "Give people a starting point when the situation doesn't fit a predefined scenario.",
     agreed: 'Nothing fixed. Each person gives their own read first, privately, because nobody has named the situation yet.',
-    tests: 'The check-ins that follow ask whether that picture holds. If it turns out to be one of the situations below, pick that instead: it sets the objective and shapes the questions people are asked.',
+    tests: 'The check-ins that follow ask whether that picture holds. Pick one of the situations below instead if it fits better. It sets the objective and shapes the questions people are asked.',
     /* The line this card used to lead with. Every other card keeps its concrete one here; this is
        the only one that had nowhere to put it, so it got somewhere. */
     examples: [

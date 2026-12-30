@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { theLinesThisReaderMayRead, thePerson, THE_LEAD } from '../conversation/who-may-read-a-line';
 import { EntryService } from '../entry/entry.service';
 import { makeService, person, entry } from './__fixtures__/a-cohort-for-the-session-report';
@@ -27,7 +28,7 @@ const SETUP = [
 async function commitTheSetup() {
   const turns: any[] = [];
   const prisma: any = {
-    user: { findUnique: jest.fn(async () => ({ role: 'ADMIN', email: 'amina@test.com' })) },
+    ...usersWhoBelongAtHome({ findUnique: jest.fn(async () => ({ role: 'ADMIN', email: 'amina@test.com' })) }),
     organization: { findUnique: jest.fn(async () => ({ whoMayOpenCheckIns: 'NAMED_LEADS', checkInsNeedApproval: false })), update: jest.fn(async () => ({})) },
     platformSetting: { findUnique: jest.fn(async () => null) },
     entryDraft: { findUnique: jest.fn(async () => null), updateMany: jest.fn(async () => ({ count: 0 })) },
@@ -84,11 +85,13 @@ function readsOver(whoSeesTargets: 'THEIR_OWN' | 'EVERYBODY', lines: any[]) {
 }
 
 describe('saving setup', () => {
-  it('closes her session 1 as answered, so she counts in it, and copies none of the conversation onto it', async () => {
+  /* CHANGED 30 NOVEMBER 2026 (Hafsah, decision 1 of fix-plan-round-2.md): setup is the check-in's brief, not her first check-in. Its row
+     is made done and marked as setup at create (theLeadsPlaceIn), so the save does not close a session 1 of hers and she does not count in it. */
+  it('does not close a session 1 of hers as answered, and copies none of the conversation onto it', async () => {
     const { turns, prisma, conversation } = await commitTheSetup();
     expect(turns).toEqual([]);
     expect(conversation.extractRecordEntries).not.toHaveBeenCalled();
-    expect(prisma.checkIn.update).toHaveBeenCalledWith({ where: { id: 'c0' }, data: { status: 'COMPLETED', completedAt: expect.any(Date), optional: true } });
+    expect(prisma.checkIn.update).not.toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'c0' }, data: expect.objectContaining({ status: 'COMPLETED' }) }));
   });
 
   it('keeps her own words for her (LeadSetupWords), and still reads her targets from the conversation, their proper place', async () => {
@@ -135,9 +138,11 @@ describe("a person's words about their target follow the target setting", () => 
   });
 
   it('the rule the board reads its lines with is the same one, the one rule for who may read a line', () => {
-    expect(theLinesThisReaderMayRead(thePerson('baraka'), 'THEIR_OWN')).toEqual({ NOT: [{ standing: { not: null, equals: 'cannot be true' } }, { aboutParticipantId: { not: null, notIn: ['baraka'] }, participantId: { not: 'baraka' } }, { type: 'SUCCESS_DEFINITION', participantId: { not: 'baraka' } }] });
-    expect(theLinesThisReaderMayRead(THE_LEAD, 'THEIR_OWN')).toEqual({});
-    expect(theLinesThisReaderMayRead(thePerson('baraka'), 'EVERYBODY')).toEqual({ NOT: [{ standing: { not: null, equals: 'cannot be true' } }, { aboutParticipantId: { not: null, notIn: ['baraka'] }, participantId: { not: 'baraka' } }] });
+    /* CHANGED 21 DECEMBER 2026 (fix plan 14, T5): each clause also leaves out a line its person later replaced (`replacedAt: null`), for every
+       reader, the lead included. Who may read whose target is unchanged. */
+    expect(theLinesThisReaderMayRead(thePerson('baraka'), 'THEIR_OWN')).toEqual({ replacedAt: null, NOT: [{ standing: { not: null, equals: 'cannot be true' } }, { aboutParticipantId: { not: null, notIn: ['baraka'] }, participantId: { not: 'baraka' } }, { type: 'SUCCESS_DEFINITION', participantId: { not: 'baraka' } }] });
+    expect(theLinesThisReaderMayRead(THE_LEAD, 'THEIR_OWN')).toEqual({ replacedAt: null });
+    expect(theLinesThisReaderMayRead(thePerson('baraka'), 'EVERYBODY')).toEqual({ replacedAt: null, NOT: [{ standing: { not: null, equals: 'cannot be true' } }, { aboutParticipantId: { not: null, notIn: ['baraka'] }, participantId: { not: 'baraka' } }] });
   });
 });
 

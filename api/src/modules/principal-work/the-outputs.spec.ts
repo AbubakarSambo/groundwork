@@ -76,13 +76,19 @@ describe('the weekly update', () => {
     const { w, hear } = await aWorld();
     const week = (await hear('Give me the weekly update'))!;
     console.log(`HER WEEK\n\n${week}`);
-    expect(week.startsWith('Here is the update on the work for the week to 10 November 2026, Ebele.')).toBe(true);
-    expect(week).toContain('What moved this week\n- Revised brief to the ministry (Amina Yusuf). It is done, and the record shows it.');
-    expect(week).toContain('What is stuck, and what would help\n- Get the ministry’s reply on the budget (Amina Yusuf). It is waiting on the ministry.');
-    expect(week).toContain('What waits for your decision\n- Do you approve Tunde’s request to spend NGN 120,000 on fuel for the site visits?');
-    expect(week).toMatch(/Said to be done, with nothing shown yet\n- File the quarterly assembly summary\./);
+    /* Changed for the three-bucket brief (af129ca35, 26 November 2026, change 2b to 5: "built; tests next"): what needs her, what to
+       monitor, and what is for information, each line saying where it stands and where it came from. What this test protects is unchanged:
+       what waits for her decision, what is stuck, what is said to be done with nothing shown, what moved with proof, and the payments. */
+    expect(week.startsWith('Here is your week to 10 November 2026, Ebele.')).toBe(true);
+    expect(week).toContain('Needs your attention\n- Tunde’s request to spend NGN 120,000 on fuel for the site visits. Do you approve Tunde’s request to spend NGN 120,000 on fuel for the site visits? Open for 0 days. (a request)');
+    expect(week).toContain('For monitoring\n');
+    expect(week).toContain('- File the quarterly assembly summary (Ibrahim Sule). It is said to be done, with nothing shown yet. Open for 9 days. (a check-in)');
+    expect(week).toContain('- Get the ministry’s reply on the budget (Amina Yusuf). It is waiting for somebody outside the office. Open for 8 days. (a check-in)');
+    expect(week).toContain('For information\n- Revised brief to the ministry (Amina Yusuf). It is done, and the record shows it.');
     /* Changed for the Halden stress test (D5): the one line is marked Approved in the office's own sheet, so nothing on it disagrees with the record. */
-    expect(week).toContain('Payments\n- One payment is on the tracker. None is shown as paid yet. Nothing on it disagrees with the record.');
+    expect(week).toContain('- One payment is on the tracker. None is shown as paid yet. Nothing on it disagrees with the record.');
+    /* Each item once: the request is in what needs her, not again further down. */
+    expect(week.split('Tunde’s request to spend NGN 120,000').length - 1).toBe(2);
   });
 });
 
@@ -129,6 +135,6 @@ describe('standing preferences', () => {
     w.t.principalSetup.rows[0].preferences = { ...w.t.principalSetup.rows[0].preferences, weeklyUpdate: { on: true, hour: 7, weekday: 2 } };
     /* 10 November 2026 is a Tuesday */
     expect(await w.work.sendWhatIsDue(at(8, 10))).toBe(1);
-    expect(w.sent.map((m) => [m.via, m.subject ?? null]).sort()).toEqual([['ask', "The week's update, 10 November 2026"], ['whatsapp', null]]);
+    expect(w.sent.map((m) => [m.via, m.subject ?? null]).sort()).toEqual([['ask', 'Your week, 10 November 2026'], ['whatsapp', null]]);
   });
 });

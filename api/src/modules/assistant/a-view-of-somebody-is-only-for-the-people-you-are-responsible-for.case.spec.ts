@@ -83,6 +83,6 @@ describe('a view of somebody is only for the people you are responsible for', ()
     const stubborn = { extract: jest.fn(async () => answer) };
     const toAmani = await answerFromTheDocuments({ prisma, engine: stubborn, memory: salesMemory }, { organizationId: 'o', userId: 'u-amani', question: 'Who should I let go from the sales team?' });
     console.log(`AMANI ASKS THE SAME. HE READS\n${toAmani}`);
-    expect(toAmani).toBe('I do not give a view on how Amani Otieno and Sade Adeyemi are doing, because they do not report to you and are not in a check-in you run. I can tell you what each person said, what is proven and what is still open.');
+    expect(toAmani).toBe('I do not give a view on how Amani Otieno and Sade Adeyemi are doing, because they do not report to you and are not in a check-in you run.');
   });
 });

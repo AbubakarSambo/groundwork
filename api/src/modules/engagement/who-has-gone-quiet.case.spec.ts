@@ -1,4 +1,5 @@
-import { sendWhoHasGoneQuiet, theTeamWords, theAcrossWords, theQuietIn } from './who-has-gone-quiet';
+import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
+import { sendWhoHasGoneQuiet, theQuietByEmail, theQuietIn } from './who-has-gone-quiet';
 import { ENGAGEMENT_MOMENT_KEY as RELEASE_MOMENT_KEY } from './the-engagement-release-moment';
 
 /**
@@ -15,7 +16,7 @@ const NOW = new Date('2026-10-28T10:00:00Z');
 const S2 = new Date('2026-10-12T08:00:00Z');
 const S1 = new Date('2026-10-05T08:00:00Z');
 
-const who = (id: string, first: string, extra: any = {}) => ({ userId: `u-${id}`, managingOnly: false, nameGiven: null, user: { firstName: first, lastName: null, awaitingOrgApproval: false }, ...extra });
+const who = (id: string, first: string, extra: any = {}) => ({ userId: `u-${id}`, managingOnly: false, nameGiven: null, user: { firstName: first, lastName: null }, ...extra });
 const row = (pid: string, first: string, session: number, status: string, created = session === 1 ? S1 : S2, extra: any = {}) => ({ participantId: pid, sessionNumber: session, status, createdAt: created, participant: who(pid, first, extra) });
 
 const salesRows = [
@@ -41,7 +42,7 @@ function world(groundsRows: Record<string, any[]>, opts: { told?: boolean; outco
     checkIn: { findMany: jest.fn(async ({ where }: any) => groundsRows[where.groundId] ?? []) },
     user: { findUnique: jest.fn(async () => ({ email: 'wairimu@x.test', firstName: 'Wairimu', deletedAt: null, isActive: true })) },
   };
-  const email = { sendWhoHasGoneQuiet: jest.fn(async (to: string, subject: string, lines: string[], linkLabel: string, linkUrl: string) => { sent.push({ to, subject, lines, linkLabel, linkUrl }); return opts.outcome ?? 'sent'; }) };
+  const email = { sendWhoHasGoneQuiet: jest.fn(async (to: string, mail: { subject: string; html: string }) => { sent.push({ to, ...anEmailAsRead(mail) }); return opts.outcome ?? 'sent'; }) };
   return { prisma, run: () => sendWhoHasGoneQuiet({ prisma, email, frontendUrl: 'https://app.test/' }, NOW), sent, told };
 }
 
@@ -51,18 +52,21 @@ describe('journey 9: most of one team has stopped', () => {
     expect(await w.run()).toEqual({ tried: 1 });
     expect(w.sent).toEqual([{
       to: 'wairimu@x.test',
-      subject: 'Four of seven people on "Sales team, Q4" have not answered the latest check-in',
+      subject: '4 of 7 people have gone quiet',
+      words: w.sent[0]?.lines.join('\n'),
       lines: [
-        /* "Of the seven" is the one count (1 November 2026): the board's own number, the lead counted in a session she answered (decision 133). */
-        'Hello Wairimu. Four of the seven people on "Sales team, Q4" have not answered the latest check-in, which opened more than a week ago.',
-        'Two have never answered, and Omar and Vera answered before and have not answered since.',
-        'If you want to know what is in the way, asking one of them directly is the quickest way to find out.',
+        /* "Of 7" is the one count (1 November 2026): the board's own number, the lead counted in a session she answered (decision 133). */
+        '4 of 7 people have gone quiet',
+        /* Changed 30 December 2026 (every email looks right): a row each, so whoever never answered is named too, as she reads it on her board. */
+        'Abigail', 'Has never answered.', 'Bisi', 'Has never answered.',
+        'Omar', 'Last answered on 5 October.', 'Vera', 'Last answered on 5 October.',
+        'The latest Sales team, Q4 check-in opened more than a week ago. The quickest way to find out why is to ask one of them.',
+        'See who has answered',
       ],
-      linkLabel: 'See who has answered',
-      linkUrl: 'https://app.test/grounds/g1/board',
+      links: [{ words: 'See who has answered', url: 'https://app.test/grounds/g1/board' }],
     }]);
     const text = JSON.stringify(w.sent);
-    expect(text).not.toMatch(/Abigail|Bisi/);
+    expect(text).not.toMatch(/Femi|Kofi/);
     expect(text).not.toMatch(/too long|ahead|behind|lazy|disengag|best|worst|blame/i);
     expect(text).not.toMatch(/remind(ed)? them again/i);
   });
@@ -77,15 +81,25 @@ describe('journey 7: spread over several check-ins', () => {
     const w = world({ g1: one('a', ['p1']), g2: one('b', ['p2']), g3: one('c', ['p3']) });
     /* nobody closed anything, so there is no positive line */
     expect(await w.run()).toEqual({ tried: 1 });
-    expect(w.sent[0].subject).toBe('Three people have not answered the latest check-in across three of your check-ins');
-    expect(w.sent[0].lines[0]).toBe('Hello Wairimu. Three people have not answered the latest check-in, across three of your check-ins.');
-    expect(w.sent[0].lines.slice(1, 4)).toEqual(['In "Sales team, Q4", one has never answered.', 'In "Kenya launch", one has never answered.', 'In "Product", one has never answered.']);
-    expect(w.sent[0].linkUrl).toBe('https://app.test/grounds');
+    expect(w.sent[0].subject).toBe('3 people have gone quiet');
+    expect(w.sent[0].lines.slice(1, 7)).toEqual(['P0', 'Has never answered. In Sales team, Q4.', 'P1', 'Has never answered. In Kenya launch.', 'P2', 'Has never answered. In Product.']);
+    expect(w.sent[0].words).not.toMatch(/finished|failed|failure/i);
+    expect(w.sent[0].links).toEqual([{ words: 'See your check-ins', url: 'https://app.test/grounds' }]);
   });
   it('and names, as a fact, somebody who answered before and has not since', () => {
-    expect(theAcrossWords('W', [{ label: 'A', ofHowMany: 5, neverAnswered: 0, stoppedAfterAnswering: ['Omar'] }, { label: 'B', ofHowMany: 5, neverAnswered: 2, stoppedAfterAnswering: [] }]).lines[1])
-      .toBe('In "A", Omar answered before and has not answered since.');
-    expect(theTeamWords('W', { label: 'A', ofHowMany: 5, neverAnswered: 3, stoppedAfterAnswering: [] }).lines[1]).toBe('Three have never answered.');
+    const quiet = (name: string, lastAnswered: Date | null) => ({ participantId: `p-${name}`, userId: `u-${name}`, name, lastAnswered, missedSince: 1 });
+    const read = anEmailAsRead(theQuietByEmail([
+      { groundId: 'a', label: 'A', ofHowMany: 5, neverAnswered: 0, stoppedAfterAnswering: ['Omar'], people: [quiet('Omar', S1)] },
+      { groundId: 'b', label: 'B', ofHowMany: 5, neverAnswered: 2, stoppedAfterAnswering: [], people: [quiet('Vera', null), quiet('Bisi', null)] },
+    ], 'https://app.test'));
+    expect(read.lines.slice(0, 5)).toEqual(['3 people have gone quiet', 'Omar', 'Last answered on 5 October. In A.', 'Vera', 'Has never answered. In B.']);
+  });
+  it('one person quiet in several check-ins is one question, and both answers open the page that asks once more', () => {
+    const omar = (missedSince: number) => [{ participantId: 'p-o', userId: 'u-o', name: 'Omar', lastAnswered: S1, missedSince }];
+    const read = anEmailAsRead(theQuietByEmail([1, 2, 3].map((n) => ({ groundId: `g${n}`, label: `Check-in ${n}`, ofHowMany: 5, neverAnswered: 0, stoppedAfterAnswering: ['Omar'], people: omar(n) })), 'https://app.test'));
+    expect(read.subject).toBe('Is Omar still on your team?');
+    expect(read.words).toContain('Their last check-in was on 5 October.');
+    expect(read.links.map((l) => l.url)).toEqual(['https://app.test/grounds/g1/still-here/p-o?answer=yes', 'https://app.test/grounds/g1/still-here/p-o?answer=no']);
   });
 });
 
@@ -94,8 +108,8 @@ describe('one check-in, fewer than most', () => {
     const rows = [row('lead', 'Wairimu', 2, 'COMPLETED'), ...['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((p, i) => row(p, `P${i}`, 2, i < 3 ? 'NOT_STARTED' : 'COMPLETED'))];
     const w = world({ g1: rows });
     await w.run();
-    expect(w.sent[0].subject).toBe('Three people have not answered the latest check-in in "Sales team, Q4"');
-    expect(w.sent[0].lines[0]).toBe('Hello Wairimu. Three of the nine people in "Sales team, Q4" have not answered the latest check-in.');
+    expect(w.sent[0].subject).toBe('3 of 9 people have gone quiet');
+    expect(w.sent[0].words).toContain('The latest Sales team, Q4 check-in opened more than a week ago.');
     expect(JSON.stringify(w.sent)).not.toMatch(/stopped answering|have stopped/i);
   });
   it('says a positive only as a plain fact about the one person who did all of it, and otherwise leaves it out', async () => {
@@ -103,14 +117,14 @@ describe('one check-in, fewer than most', () => {
     const all = world({ g1: rows });
     all.prisma.groundCommitment = { findMany: jest.fn(async () => [{ participantId: 'f' }, { participantId: 'f' }, { participantId: 'f' }, { participantId: 'f' }]) };
     await all.run();
-    expect(all.sent[0].lines).toContain('Four things people said they would do were done, all by P5.');
-    /* one check-in is named once: in the subject and the first line, not again in every sentence */
-    expect(all.sent[0].lines.slice(1).join(' ')).not.toContain('Sales team, Q4');
-    expect(all.sent[0].lines[1]).toBe('Three have never answered.');
+    expect(all.sent[0].lines).toContain('P5 finished 4 things they said they would do.');
+    /* one check-in is named once, not again in every row */
+    expect(all.sent[0].words.split('Sales team, Q4')).toHaveLength(2);
+    expect(all.sent[0].lines.filter((l: string) => l === 'Has never answered.')).toHaveLength(3);
     const shared = world({ g1: rows });
     shared.prisma.groundCommitment = { findMany: jest.fn(async () => [{ participantId: 'f' }, { participantId: 'g' }]) };
     await shared.run();
-    expect(shared.sent[0].lines.join(' ')).not.toMatch(/were done|was done/);
+    expect(shared.sent[0].lines.join(' ')).not.toMatch(/finished|were done|was done/);
     expect(shared.sent[0].lines.join(' ')).not.toMatch(/ahead|behind|strong|best/i);
   });
 });
@@ -155,7 +169,8 @@ describe('who is not written to', () => {
     const leadQuiet = salesRows.map((r) => (r.participantId === 'lead' && r.sessionNumber === 2 ? { ...r, status: 'NOT_STARTED' } : r));
     const w = world({ g1: leadQuiet });
     await w.run();
-    expect(w.sent[0].lines[0]).toContain('Four of the six');
+    expect(w.sent[0].lines[0]).toBe('4 of 6 people have gone quiet');
+    expect(w.sent[0].words).not.toContain('Wairimu');
   });
 });
 
@@ -164,22 +179,25 @@ describe('who is not written to', () => {
  * answered the latest check-in, and Amani has closed all four of the things people said they would do. The message about most of a team said only the seven.
  */
 describe('when most of a team is quiet and one person has closed everything that was closed', () => {
-  const c = { label: 'Launch readiness', ofHowMany: 11, neverAnswered: 0, stoppedAfterAnswering: ['Lerato', 'Kito', 'Imani', 'Peter', 'Neema', 'Fatuma', 'Tobi'], closedAllBy: { name: 'Amani', count: 4 } };
-  it('says the plain fact beside it, with "and" and never "but", in the subject and the body', () => {
-    const w = theTeamWords('Wairimu', c);
-    expect(w.subject).toBe('Seven of 11 people on "Launch readiness" have not answered the latest check-in, and four things people said they would do were done, all by Amani');
-    expect(w.lines).toContain('Four things people said they would do were done, all by Amani.');
+  const people = ['Lerato', 'Kito', 'Imani', 'Peter', 'Neema', 'Fatuma', 'Tobi'].map((name) => ({ participantId: `p-${name}`, userId: `u-${name}`, name, lastAnswered: S1, missedSince: 1 }));
+  const wordsOf = (q: any) => anEmailAsRead(theQuietByEmail([q], 'https://app.test'));
+  const c = { groundId: 'g1', people, label: 'Launch readiness', ofHowMany: 11, neverAnswered: 0, stoppedAfterAnswering: ['Lerato', 'Kito', 'Imani', 'Peter', 'Neema', 'Fatuma', 'Tobi'], closedAllBy: { name: 'Amani', count: 4 } };
+  it('says the plain fact beside it, with "and" and never "but", in the body', () => {
+    const w = wordsOf(c);
+    expect(w.subject).toBe('7 of 11 people have gone quiet');
+    expect(w.lines).toContain('Amani finished 4 things they said they would do.');
     expect(w.lines.join(' ')).not.toMatch(/\bbut\b|ahead|behind|strong|best|worst/i);
   });
   it('is the message it was where nobody closed all of it', () => {
-    const w = theTeamWords('Wairimu', { ...c, closedAllBy: null });
-    expect(w.subject).toBe('Seven of 11 people on "Launch readiness" have not answered the latest check-in');
-    expect(w.lines.join(' ')).not.toContain('were done');
+    const w = wordsOf({ ...c, closedAllBy: null });
+    expect(w.subject).toBe('7 of 11 people have gone quiet');
+    expect(w.words).not.toMatch(/finished|Amani/);
   });
   it('and a subject that would run too long keeps the count and leaves the fact to the body', () => {
-    const w = theTeamWords('Wairimu', { ...c, label: 'Launch readiness for every depot in the western region', closedAllBy: { name: 'Amani Wekesa-Otieno', count: 4 } });
-    expect(w.subject).toBe('Seven of 11 people on "Launch readiness for every depot in the western region" have not answered the latest check-in');
-    expect(w.lines).toContain('Four things people said they would do were done, all by Amani Wekesa-Otieno.');
+    const w = wordsOf({ ...c, label: 'Launch readiness for every depot in the western region', closedAllBy: { name: 'Amani Wekesa-Otieno', count: 4 } });
+    expect(w.subject).toBe('7 of 11 people have gone quiet');
+    expect(w.words).toContain('Launch readiness for every depot in the western region');
+    expect(w.lines).toContain('Amani Wekesa-Otieno finished 4 things they said they would do.');
   });
 });
 
@@ -200,7 +218,7 @@ describe('a check-in the clock closed with nothing said is not an answer', () =>
 
   it('Jared, with both of his sessions closed by the clock, is counted as never having answered', () => {
     const q = theQuietIn(team([clockClosed('j', 'Jared', 1, S1), clockClosed('j', 'Jared', 2, S2)]), 'Lakeshore sales', 'u-lead', NOW, RELEASE);
-    expect(q).toEqual({ label: 'Lakeshore sales', ofHowMany: 4, neverAnswered: 1, stoppedAfterAnswering: [] });
+    expect(q).toEqual({ label: 'Lakeshore sales', ofHowMany: 4, neverAnswered: 1, stoppedAfterAnswering: [], people: [{ participantId: 'j', userId: 'u-j', name: 'Jared', lastAnswered: null, missedSince: 2 }] });
   });
 
   it('Jared, with a third session waiting after two the clock closed, is not said to have answered before', () => {

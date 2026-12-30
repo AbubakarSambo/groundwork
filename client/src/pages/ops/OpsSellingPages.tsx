@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { opsApi, type OpsDeployment, type OpsCampaign } from '@/api/ops'
+import { opsApi, type OpsDeployment, type OpsCampaign, type OpsCompanyThatSignedUp } from '@/api/ops'
 import { OpsHeader, PAGE } from './OpsLayout'
 import { OpsTable, Filters, readEnum, readDate, DueDate, type Column, type Filter } from './OpsTable'
 import { Adder, Choose } from './OpsForm'
+import { Stack, Text } from '@/components/gw/ui'
 
 const DEPLOYMENT_STAGES = ['READY_SIGNED', 'SETUP', 'ONBOARDING', 'FIRST_USE', 'LIVE'] as const
 
@@ -57,6 +58,32 @@ function WhatGroundworkHasSentUs() {
         </ul>
       )}
     </div>
+  )
+}
+
+/**
+ * EVERY COMPANY THAT HAS SIGNED UP (20-day run day 01, D-018; manual 01.02). Nine organisations had signed up and this page said "Nobody
+ * is being deployed.", because it listed only the companies somebody typed in. The server reads them from the product's own record: when
+ * each signed up, how far it has got, and the coaching or calls it has asked for. Counts only, nothing from inside a check-in.
+ */
+export function TheCompaniesThatSignedUp() {
+  const signedUp = useQuery({ queryKey: ['ops', 'signed-up'], queryFn: opsApi.signedUp, retry: false })
+  const columns: Column<OpsCompanyThatSignedUp>[] = [
+    { head: 'Company', cell: (c) => <strong>{c.name}</strong> },
+    { head: 'Signed up', cell: (c) => readDate(c.signedUpAt) },
+    { head: 'How far it has got', cell: (c) => c.howFar },
+    { head: 'What it has asked for', cell: (c) => c.asked ?? 'Nothing yet.' },
+  ]
+  return (
+    <section aria-label="Companies that have signed up">
+      <Stack gap={12}>
+        <Stack gap={2}>
+          <Text as="h2" size="18" weight={700} ink="navy">Companies that have signed up</Text>
+          <Text as="p" size="14" ink="sub">Every company that has signed up, how far it has got, and whether it has asked us for coaching or a call.</Text>
+        </Stack>
+        <OpsTable rows={signedUp.data} columns={columns} keyOf={(c) => c.id} empty="No company has signed up yet." />
+      </Stack>
+    </section>
   )
 }
 
@@ -139,6 +166,7 @@ export function OpsDeploymentPage() {
   return (
     <section style={PAGE}>
       <OpsHeader name="Deployment" answers="Who is stuck getting live, and on what?" />
+      <TheCompaniesThatSignedUp />
       <WhatGroundworkHasSentUs />
       <Adder
         title="Start a deployment"
@@ -164,7 +192,7 @@ export function OpsDeploymentPage() {
         columns={columns}
         keyOf={(d) => d.id}
         filteredOutOf={all?.length}
-        empty="Nobody is being deployed. Start one once a company converts."
+        empty="No deployment has been started yet. Start one for a company above once it converts."
       />
     </section>
   )

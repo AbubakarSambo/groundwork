@@ -27,8 +27,8 @@ describe('the platform route', () => {
 });
 
 describe('the organisation handler', () => {
-  it('says the roster-but-not-linked fact instead of "nothing open"', () => {
-    expect(org).toContain("is not connected to a Groundwork sign-in yet");
+  it('answers somebody on the roster with no sign-in, never refuses them (channels week 1, run 3)', () => {
+    expect(org).not.toContain("is not connected to a Groundwork sign-in yet");
   });
   it('keeps a short first answer and drops only a greeting, matched by a list', () => {
     expect(org).not.toMatch(/text\.length <= 12/);
@@ -37,7 +37,8 @@ describe('the organisation handler', () => {
   it('matches finish before the status and answers honestly on a session not yet opened', () => {
     const finishOnNotStarted = org.indexOf("A_FINISH_WORD.test(text) && current.status === 'NOT_STARTED'");
     const finishOnInProgress = org.indexOf("A_FINISH_WORD.test(text) && current.status === 'IN_PROGRESS'");
-    const answerPath = org.indexOf("if (current.status === 'NOT_STARTED') {\n        const first = await this.conversation.open(");
+    /* The answer path opens the session with what they wrote; since round 3, group 4, a comment explains it between the test and the open. */
+    const answerPath = org.indexOf('const first = await this.theFirstQuestion(current.id, userId!');
     expect(finishOnNotStarted).toBeGreaterThan(-1);
     expect(finishOnNotStarted).toBeLessThan(finishOnInProgress);
     expect(finishOnInProgress).toBeLessThan(answerPath);

@@ -15,3 +15,15 @@ describe('how many sessions are done', () => {
     expect(theSessionsDoneBy(rows as any, 'a')).toBe(2);
   });
 });
+
+describe('a session finished and opened again for more (fix plan 14, T3: D-12-R14-03)', () => {
+  it('is a check-in done; a decline and a session the clock closed with nothing said are not', () => {
+    const rows = [
+      row('peter', 1, 'IN_PROGRESS', { completedAt: new Date('2027-01-14T22:50:39Z') }),
+      row('peter', 2, 'DECLINED', { completedAt: new Date('2027-01-21T08:00:00Z') }),
+      row('peter', 3, 'COMPLETED', { closedReason: 'auto_closed', turns: [] }),
+      row('peter', 4, 'IN_PROGRESS'),
+    ];
+    expect(theSessionsDoneBy(rows as any, 'peter')).toBe(1);
+  });
+});

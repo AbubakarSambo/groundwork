@@ -12,7 +12,7 @@ export interface AToDo {
   dueSaid: string | null;
 }
 
-/* A day as people type it, whole or short ("by Friday", "by fri", "on tues"): the same days the date reader reads (when-words-mean-a-date.ts). */
+/* A day as people type it, whole or short ("by Friday", "by fri", "on tues"): the words the one day reader reads (grounds/when-a-handoff-is-due.ts, `theDayTheyMeant`). */
 const WHEN = /\b(?:by|on|before|this|next|end of)\s+(?:the\s+)?(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)\b|\b(?:by|on|before)\s+(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?\b|\b(?:today|tomorrow|tonight|this\s+week|next\s+week|end\s+of\s+(?:the\s+)?(?:week|month|quarter))\b/i;
 
 /** The to-do out of what they said, with their words for when if they gave any. */
@@ -48,7 +48,7 @@ export function whichToDo<T extends { id: string; text: string }>(said: string, 
 }
 
 export function listToDos(open: { text: string; dueSaid: string | null }[]): string {
-  if (!open.length) return 'Nothing on your list. Say "add X to my to-do list" and it goes here.';
+  if (!open.length) return 'Your to-do list is empty. To add something, tell me, for example "Remind me to call Otieno on Friday".';
   return [`${open.length} on your list:`, ...open.map((t) => `- ${t.text}${t.dueSaid ? ` (${t.dueSaid})` : ''}`)].join('\n');
 }
 

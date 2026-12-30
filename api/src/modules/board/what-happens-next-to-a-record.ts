@@ -70,17 +70,17 @@ export function whatHappensNext(
 }
 
 /**
- * THE NEXT STEP AS THE DEAL'S OWN LINE SAID IT (Hafsah, 16 October 2026). Where no open commitment names the customer, the next
- * step said about the deal in a check-in, kept with it as "Next step" (and "Next step by"), is the deal's next step, in that
- * person's words and said as theirs. Nothing is made up: with neither, the deal still says nobody has said.
+ * THE NEXT STEP THE RECORD KEEPS (Hafsah, 16 October 2026; fix plan 12, P3: D-02-R12-01). Where no open commitment names the record, the
+ * next step a check-in's reading kept with it as "Next step" (and "Next step by") is its next step. It is the reading's own sentence, so
+ * it is said as written and never put in quote marks as somebody's words: 'Wairimu said the next step is "wairimu Kamau waits for ..."'
+ * read on the cold room. Nothing is made up: with neither, the record still says nobody has said.
  */
-export function theNextStepTheyGave(fields: Record<string, string> | null | undefined, who: string | null): WhatComesNext | null {
+export function theNextStepTheyGave(fields: Record<string, string> | null | undefined): WhatComesNext | null {
   const step = String(fields?.['Next step'] ?? '').trim().replace(/[.\s]+$/, '');
-  if (!step || !who) return null;
+  if (!step) return null;
   const by = String(fields?.['Next step by'] ?? '').trim().replace(/[.\s]+$/, '');
-  const quoted = `“${step.charAt(0).toLowerCase()}${step.slice(1)}”`;
   const already = by && step.toLowerCase().includes(by.toLowerCase());
-  const says = `${who === 'You' ? 'You' : who} said the next step is ${quoted}${by && !already ? `, by ${by}` : ''}.`;
+  const says = `${aStepOnItsOwn(step)}${by && !already ? `, by ${by}` : ''}.`;
   return { next: says, nextStep: aStepOnItsOwn(by && !already ? `${step}, by ${by}` : step), nextKnown: 'said', nextSays: says };
 }
 

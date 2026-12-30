@@ -1,3 +1,4 @@
+import { isTheCheck, NOTHING_FOUND } from '../account/the-writers-check.stand-in';
 import { askGroundwork, textOf } from './request-92-harness';
 import { route } from './the-router-is-deterministic';
 import { RoleMapService } from '../suites/the-role-map.service';
@@ -43,9 +44,31 @@ const done = (n: number, pid: string, specific = true) => ({
   availableFrom: at(String(n + 4).padStart(2, '0')), createdAt: at('01'), completedAt: at(String(n + 4).padStart(2, '0'), 10), specificityLevel: specific ? 'specific' : 'directional',
 });
 
-function theAssistant(userId: string, role = 'MEMBER') {
-  const h = askGroundwork({ userId, role, grounds: GROUNDS as any, participants: [] });
+/**
+ * A stand-in model for the one reading and the answer from the record (Halden round 3, group 5). The one reading's "what they mean" is given the
+ * way the old second reading was (theOneReadingAsTheOldFakeMeantIt, in the harness): a report when they ask for one, otherwise a question. The
+ * answer is what the test says, or, by default, a plain line, so what the model was given can be checked.
+ */
+function aModel(answer: (content: string) => any = () => ({ found: true, lead: 'Here is what the record shows.' })) {
+  return {
+    respond: jest.fn(async () => { throw new Error('no composing here'); }),
+    extract: jest.fn(async (_p: string, h: any[], tool: any) => {
+      if (isTheCheck(tool)) return NOTHING_FOUND;
+      const content = String(h?.[0]?.content ?? '');
+      if (tool?.name === 'what_they_mean') return /\breport\b/i.test(content.split('\n')[0]) ? { kind: 'report' } : { kind: 'question' };
+      if (tool?.name === 'answer_from_the_documents') return answer(content);
+      return null;
+    }),
+  };
+}
+
+function theAssistant(userId: string, role = 'MEMBER', engine?: any) {
+  const h: any = askGroundwork({ userId, role, grounds: GROUNDS as any, participants: [], engine });
+  h.engine = engine;
   const p = h.prisma;
+  /* The one road reads each check-in's people as the reader may: a lead all of hers, anybody else only their own place. */
+  p.groundParticipant.findMany = jest.fn(async ({ where }: any = {}) => GROUNDS.flatMap((g) => g.participants.map((x) => ({ ...x, groundId: g.id })))
+    .filter((x) => (!where?.groundId || x.groundId === where.groundId) && (!where?.userId || x.userId === where.userId)));
   /* The where is honoured, so a lead is never handed a check-in somebody else runs. */
   p.ground.findMany = jest.fn(async ({ where }: any = {}) => GROUNDS.filter((g) => (where?.initiatorId ? g.initiatorId === where.initiatorId : where?.participants?.some ? g.participants.some((x) => x.userId === where.participants.some.userId) : true)));
   p.ground.findFirst = jest.fn(async ({ where }: any) => GROUNDS.find((g) => g.id === where.id) ?? null);
@@ -79,60 +102,71 @@ function theAssistant(userId: string, role = 'MEMBER') {
 }
 
 const ask = async (h: ReturnType<typeof theAssistant>, message: string) => { const r: any = await h.service.respond('org-a', 'p1', message); return { lane: r.lane as string, said: textOf(r) }; };
+/** Everything the answer from the record was given, for each time it was asked. */
+const given = (h: ReturnType<typeof theAssistant>) => ((h as any).engine?.extract?.mock?.calls ?? []).filter((c: any[]) => c[2]?.name === 'answer_from_the_documents').map((c: any[]) => String(c[1][0].content)).join('\n');
+/** A model that gives a view of how the named person is doing, every time it is asked, so the product's own hold on whom the asker may hear about decides. */
+const aViewOf = (name: string) => aModel(() => ({ found: true, lead: `${name} is doing well.`, judgesAPerson: true, aboutPeople: [name] }));
 
+/*
+ * CHANGED 1 December 2026 (Halden round 3, group 5): the performance_history and period_report lanes are gone, with their fixed pages. A
+ * person's history is a question answered on Ask's one road, from the record as each reader may read it, and whom the asker may hear a view of
+ * is held by the product whatever the model says (O-15). A quarterly or annual report is a report on request. The privacy cases are the same,
+ * checked on what the model is given and on what the person reads.
+ */
 describe('a person’s history, asked for by name', () => {
-  it('Grace, who runs the check-in, reads Mercy’s history in full sentences, from the page she already reads', async () => {
-    const r = await ask(theAssistant('lead-1'), 'How has Mercy been performing?');
-    expect(r.lane).toBe('performance_history');
-    expect(r.said).toContain('This is Mercy’s history in "Sales team, Q4"');
-    expect(r.said).toMatch(/Mercy has done 5 of \d+ check-ins, \d+ on time and \d+ with specific answers\./);
-    /* Changed 21 November 2026 (Batch E, N13): the closing no longer carries a privacy note (it had already been taken out of the words, and this test still pinned it). */
-    expect(r.said).toContain('This is the same page you see under My work for this check-in.');
-    expect(r.said).not.toContain('only you can read it');
-    expect(r.said).not.toContain('Kevin');
+  it('Grace, who runs the check-in, is answered from Mercy’s record in the check-in she runs, and nothing of the one she does not', async () => {
+    const h = theAssistant('lead-1', 'MEMBER', aModel());
+    const r = await ask(h, 'How has Mercy been performing?');
+    expect(r.lane).toBe('answer_from_documents');
+    expect(given(h)).toContain('PERSON: Mercy Wairimu');
+    expect(given(h)).toContain('the record of Sales team, Q4');
+    expect(given(h)).not.toContain('Support, Q4');
     expect(r.said).not.toMatch(/\b(PIP|at risk|low performer|rating)\b/i);
   });
 
-  it('Grace is told the same sentence for a person who is not in anything she runs, whether or not that person exists', async () => {
-    const nia = await ask(theAssistant('lead-1'), 'How has Nia been performing?');
-    const nobody = await ask(theAssistant('lead-1'), 'How has Zuri been performing?');
-    expect(nia.said).toBe('I can give the history of people in the check-ins you run and of the people who report to you, and I cannot find Nia among them. If you lead Nia, ask me about a name as it is on your check-in.');
-    expect(nobody.said).toBe(nia.said.replace('Nia', 'Zuri').replace('Nia', 'Zuri'));
+  it('Grace is told plainly she is given no view of a person who is not in anything she runs, whether or not that person exists', async () => {
+    const nia = await ask(theAssistant('lead-1', 'MEMBER', aViewOf('Nia Chebet')), 'How has Nia been performing?');
+    const nobody = await ask(theAssistant('lead-1', 'MEMBER', aViewOf('Zuri')), 'How has Zuri been performing?');
+    expect(nia.said).toMatch(/^I do not give a view on how Nia Chebet is doing, because Nia Chebet does not report to you and is not in a check-in you run\./);
+    expect(nobody.said).toMatch(/^I do not give a view on how Zuri is doing, because Zuri does not report to you and is not in a check-in you run\./);
     expect(nia.said).not.toContain('Support, Q4');
   });
 
   it('Kevin is in two check-ins, and Grace reads only the one she runs', async () => {
-    const r = await ask(theAssistant('lead-1'), 'Show me the performance history of Kevin');
-    expect(r.said).toContain('"Sales team, Q4"');
-    expect(r.said).not.toContain('Support, Q4');
+    const h = theAssistant('lead-1', 'MEMBER', aModel());
+    await ask(h, 'Show me the performance history of Kevin');
+    expect(given(h)).toContain('the record of Sales team, Q4');
+    expect(given(h)).not.toContain('Support, Q4');
   });
 
-  it('a member asking about a colleague is told what an outsider is told, and reads nothing of the colleague', async () => {
-    const r = await ask(theAssistant('u-mercy'), 'How has Kevin been performing?');
-    expect(r.lane).toBe('performance_history');
-    expect(r.said).toBe('I can give the history of people in the check-ins you run and of the people who report to you, and I cannot find Kevin among them. If you lead Kevin, ask me about a name as it is on your check-in.');
+  it('a member asking about a colleague reads nothing of the colleague, and is given no view of them', async () => {
+    const h = theAssistant('u-mercy', 'MEMBER', aViewOf('Kevin Omondi'));
+    const r = await ask(h, 'How has Kevin been performing?');
+    expect(given(h)).not.toContain('PERSON: Kevin Omondi');
+    expect(r.said).toMatch(/^I do not give a view on how Kevin Omondi is doing/);
   });
 
   it('an admin who runs nothing is not handed a team’s history through the chat', async () => {
-    const r = await ask(theAssistant('u-admin', 'ADMIN'), 'How has Mercy been performing?');
-    expect(r.said).toContain('I cannot find Mercy among them');
+    const h = theAssistant('u-admin', 'ADMIN', aViewOf('Mercy Wairimu'));
+    const r = await ask(h, 'How has Mercy been performing?');
+    expect(given(h)).not.toContain('PERSON: Mercy Wairimu');
+    expect(r.said).toMatch(/^I do not give a view on how Mercy Wairimu is doing/);
   });
 
-  it('Mercy asking about herself reads her own page, in the second person', async () => {
-    const r = await ask(theAssistant('u-mercy'), 'Show me the performance history for myself');
-    expect(r.said).toContain('This is your history in "Sales team, Q4"');
-    expect(r.said).toContain('You have done 5 of');
-    /* Changed 21 November 2026 (Batch E, N13): no privacy note in a message. */
-    expect(r.said).toContain('This is the same page you see under My work.');
-    expect(r.said).not.toContain('nobody else reads it');
-    expect(r.said).not.toContain('what you have told me about them');
+  it('Mercy asking about herself is answered from her own place, as "you"', async () => {
+    const h = theAssistant('u-mercy', 'MEMBER', aModel());
+    await ask(h, 'Show me the performance history for myself');
+    expect(given(h)).toContain('PERSON: Mercy Wairimu (you)');
+    expect(given(h)).not.toContain('PERSON: Kevin Omondi');
   });
 
-  it('the lead’s own note about a person is read to the lead as coaching, and is never in what the person reads about themselves', async () => {
-    const lead = await ask(theAssistant('lead-1'), 'How has Mercy been performing?');
-    const mercy = await ask(theAssistant('u-mercy'), 'Show me the performance history for myself');
-    expect(mercy.said).not.toContain('Find the decision maker at each school before quoting');
-    expect(lead.said + mercy.said).not.toContain('LEAD_ONLY');
+  it('the lead’s own note about a person is never in what the person is given about themselves', async () => {
+    const lead = theAssistant('lead-1', 'MEMBER', aModel());
+    const mercy = theAssistant('u-mercy', 'MEMBER', aModel());
+    await ask(lead, 'How has Mercy been performing?');
+    await ask(mercy, 'Show me the performance history for myself');
+    expect(given(mercy)).not.toContain('Find the decision maker at each school before quoting');
+    expect(given(lead) + given(mercy)).not.toContain('LEAD_ONLY');
   });
 
   it('is read from the question, and a question about the team or about me is not taken for it', () => {
@@ -144,31 +178,27 @@ describe('a person’s history, asked for by name', () => {
 });
 
 describe('a quarterly or an annual report, asked for by saying so', () => {
-  it('Grace reads a report of the quarter from her check-in, the Desk and References and resources, and is told where each came from', async () => {
-    const r = await ask(theAssistant('lead-1', 'LEAD'), 'Get me the quarterly report for Q3 2026');
-    expect(r.lane).toBe('period_report');
-    expect(r.said).toContain('Here is your quarterly report for Q3 2026, written from what is on record for the check-ins you can read.');
-    expect(r.said).toContain('Sales team, Q4. 5 rounds were finished in this time, with 2 people taking part.');
-    expect(r.said).toContain('In References and resources, 2 rules are written down for everyone and 1 decision is still open.');
-    expect(r.said).toMatch(/This comes from the finished check-ins and boards of "Sales team, Q4"(?:, from the Desk,)? and from References and resources\./);
-    /* No privacy notes, and the Company page is called the Desk (Batch S round 2, T11). */
+  const withReports = (h: any) => {
+    const start = jest.fn(async (a: any) => ({ said: `I can write that report from what you can read. What should it cover? (${a.userId})` }));
+    h.service.reportsOnRequest = { start, hear: jest.fn(async () => null), openRequestOf: jest.fn(async () => null) };
+    return start;
+  };
+
+  it('Grace’s request starts a report on request, written from what she may read', async () => {
+    const h = theAssistant('lead-1', 'LEAD', aModel());
+    const start = withReports(h);
+    const r = await ask(h, 'Get me the quarterly report for Q3 2026');
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({ organizationId: 'org-a', userId: 'lead-1', message: 'Get me the quarterly report for Q3 2026' }));
+    expect(r.said).toBe('I can write that report from what you can read. What should it cover? (lead-1)');
     expect(r.said).not.toMatch(/may not read|that you may read|Company page|does not name what people said/);
   });
 
-  it('never reads from a check-in the asker does not run, and never reads the lead’s private note for a person', async () => {
-    const r = await ask(theAssistant('lead-1', 'LEAD'), 'quarterly report');
-    expect(r.said).not.toContain('Support, Q4');
-    expect(r.said).not.toContain('Find the decision maker at each school');
-  });
-
-  it('a member who runs nothing is told there is nothing to report from', async () => {
-    const r = await ask(theAssistant('u-mercy'), 'Get me a quarterly report');
-    expect(r.said).toMatch(/^There is no check-in you can read to report on for Q\d \d{4}\./);
-  });
-
-  it('an annual report is the year, and says so', async () => {
-    const r = await ask(theAssistant('lead-1', 'LEAD'), 'write the annual report for last year');
-    expect(r.said).toContain(`Here is your annual report for ${NOW_ISH.getUTCFullYear() - 1}`);
+  it('is started as the person who asked, so it reads only what they may read', async () => {
+    const h = theAssistant('u-mercy', 'MEMBER', aModel());
+    const start = withReports(h);
+    await ask(h, 'Get me a quarterly report');
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({ userId: 'u-mercy' }));
+    expect(given(h)).toBe('');
   });
 
   it('reads the period from the words', () => {
@@ -216,25 +246,46 @@ describe('being guided through connecting a platform', () => {
 });
 
 describe('the role map, asked about', () => {
-  const ORG = 'org-a';
-  const roleMapFor = (membership: string) => new RoleMapService({
-    organizationSuite: { findUnique: async () => ({ isOn: true }) },
-    organizationMembership: { findUnique: async () => ({ role: membership }) },
-    role: { findMany: async () => [{ key: 'sales-lead', name: 'Sales lead', description: 'The sales team' }, { key: 'stock', name: 'Stock planning', description: 'Booking freezers' }] },
-    roleAssignment: { findMany: async () => [{ personExternalId: 'p-grace', roleName: 'Sales lead', endedAt: null }] },
-    person: { findMany: async () => [{ externalId: 'p-grace', displayName: 'Grace Achieng', givenName: 'Grace', familyName: 'Achieng', title: null }] },
-    roleInterviewAnswer: { findMany: async () => [] },
-    roleGapNote: { findMany: async () => [] },
-  } as any);
-  const withMap = (membership: string) => { const h = theAssistant('u-admin', membership); (h.service as any).roleMap = roleMapFor(membership); return h; };
+  /* The role map's own tables, on the one prisma both Ask's road and the role map's service read. */
+  const withMap = (membership: string, engine?: any, told: any[] = [], waiting: any[] = []) => {
+    const h = theAssistant('u-admin', membership, engine);
+    Object.assign(h.prisma, {
+      organizationSuite: { findUnique: async () => ({ isOn: true }) },
+      role: { findMany: async () => [{ key: 'sales-lead', name: 'Sales lead', description: 'The sales team' }, { key: 'stock', name: 'Stock planning', description: 'Booking freezers' }] },
+      roleAssignment: { findMany: async () => [{ personExternalId: 'p-grace', roleName: 'Sales lead', endedAt: null }, { personExternalId: 'p-kevin', roleName: 'Sales lead', endedAt: null }] },
+      roleInterviewAnswer: { findMany: async () => told },
+      roleGapNote: { findMany: async () => [] },
+    });
+    h.prisma.person.findMany = async () => [
+      { externalId: 'p-grace', displayName: 'Grace Achieng', givenName: 'Grace', familyName: 'Achieng', title: null },
+      { externalId: 'p-kevin', displayName: 'Kevin Omondi', givenName: 'Kevin', familyName: 'Omondi', title: null },
+    ];
+    h.prisma.assistantProposal.findMany = async ({ where }: any = {}) => (where?.kind === 'role_interview' ? waiting : []);
+    (h.service as any).roleMap = new RoleMapService(h.prisma);
+    return h;
+  };
+  const GRACE_TOLD = {
+    roleName: 'Sales lead', personExternalId: 'p-grace', source: 'interview', createdAt: new Date('2027-01-15T20:49:00Z'),
+    owns: 'the sales target and the Juja schools', decides: 'which school we visit first', dependsOn: 'Omondi in finance, who releases the money', dependedOnBy: 'the four sales reps',
+  };
 
-  it('an admin is read who holds each role and which jobs nobody holds', async () => {
-    const r = await ask(withMap('ADMIN'), 'who holds each role');
-    expect(r.lane).toBe('role_map');
-    expect(r.said).toContain('Sales lead is held by Grace Achieng. It owns The sales team.');
-    expect(r.said).toContain('Stock planning is a job nobody holds right now.');
-    expect(r.said).toContain('Only admins can read this');
-    expect(ORG).toBe('org-a');
+  it('an admin is answered from the map: who holds each role and which jobs nobody holds, with no note on who may read it', async () => {
+    const h = withMap('ADMIN', aModel());
+    const r = await ask(h, 'who holds each role');
+    expect(r.said).toContain('Here is what the record shows.');
+    expect(given(h)).toContain('Sales lead is held by Grace Achieng and Kevin Omondi. The role map says it owns The sales team.');
+    expect(given(h)).toContain('Stock planning is a job nobody holds right now.');
+    expect(r.said).not.toContain('Only admins can read this');
+    expect(given(h)).not.toContain('Only admins can read this');
+  });
+
+  it('Janet asking whether somebody answered the role interview is answered from what they said, in plain sentences, and who it still waits on', async () => {
+    const h = withMap('ADMIN', aModel(), [GRACE_TOLD], [{ personExternalId: 'p-kevin', payload: { roleName: 'Sales lead' } }]);
+    await ask(h, 'Has Grace Achieng answered the role questions yet, and what did she say she owns?');
+    const read = given(h);
+    expect(read).toContain('Grace Achieng answered the role interview on 15 January 2027, and said they own "the sales target and the Juja schools", they decide "which school we visit first" themselves, they depend on "Omondi in finance, who releases the money" and "the four sales reps" depend on them.');
+    expect(read).toContain('The role interview was sent to Kevin Omondi and still waits for their answers.');
+    expect(read).not.toContain('It owns I own');
   });
 
   it('asking to change it is answered that nothing was changed, here or on the page', async () => {
@@ -243,10 +294,14 @@ describe('the role map, asked about', () => {
     expect(r.said).toContain('I have changed nothing.');
   });
 
-  it('a lead and a member are refused in the page’s own words', async () => {
+  it('a lead and a member are refused in the page’s own words, and their answers from the record are never given the map', async () => {
     for (const m of ['LEAD', 'MEMBER']) {
       const r = await ask(withMap(m), 'Show me the role map');
       expect(r.said).toBe('Only an admin can open this board.');
+      const h = withMap(m, aModel(), [GRACE_TOLD]);
+      await ask(h, 'What did Grace say she owns in the role interview?');
+      expect(given(h)).not.toContain('THE ROLE MAP');
+      expect(given(h)).not.toContain('the sales target and the Juja schools');
     }
   });
 });
@@ -319,7 +374,14 @@ describe('what people are told they can do', () => {
     expect(askStartersFor({ ...base, isAGuest: true, isAnAdmin: true, runsOne: true })).toEqual(expect.not.arrayContaining(['Get a quarterly report.']));
   });
 
-  it('every one of those offers is answered by a lane, never the shrug', () => {
-    for (const s of ['How is my team doing?', 'Get a quarterly report.', 'Set up our leave process.']) expect(route(s).lane).not.toBe('unplaced');
+  /* CHANGED 1 December 2026 (Halden round 3, group 5): "How is my team doing?" and "Get a quarterly report." are placed by the one reading (a question
+     for the record, a request for a report), not by a rule on the words; "Set up our leave process." still has its rule. None is the shrug. */
+  it('every one of those offers is answered, never the shrug', async () => {
+    expect(route('Set up our leave process.').lane).not.toBe('unplaced');
+    const team = await ask(theAssistant('lead-1', 'MEMBER', aModel()), 'How is my team doing?');
+    expect(team.lane).toBe('answer_from_documents');
+    const h = theAssistant('lead-1', 'LEAD', aModel());
+    h.service.reportsOnRequest = { start: jest.fn(async () => ({ said: 'I can write that report. What should it cover?' })), hear: jest.fn(async () => null), openRequestOf: jest.fn(async () => null) };
+    expect((await ask(h, 'Get a quarterly report.')).said).toBe('I can write that report. What should it cover?');
   });
 });

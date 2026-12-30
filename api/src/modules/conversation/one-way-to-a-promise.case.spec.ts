@@ -1,5 +1,4 @@
 import { worthWritingDown, theOnesToKeep, aClearAction, READ_WHAT_THEY_PROMISED } from './what-they-said-they-would-do-next';
-import { itIsTheirs, AN_AIM_IN_WORDS, A_PERIOD_REPORTED } from './a-promise-is-theirs-not-ours';
 import { goalFromTarget, onePromiseOneState } from '../grounds/your-board';
 
 /**
@@ -22,6 +21,14 @@ describe('only a promise about the future is kept', () => {
   it('keeps a real promise, and work in progress said with when it will be done', () => {
     expect(worthWritingDown({ action: 'I will call Mrs Achola on Friday about the delivery' })).toBe(true);
     expect(worthWritingDown({ action: 'I am drafting the costs claim', when: 'by Thursday' })).toBe(true);
+  });
+
+  /* D-130: a buyer's "all delivered by Friday" was read as a promise, then dropped because no word of a fixed list was in it. */
+  it('keeps a dated result in their own work that the reading gave as one clear action, whatever words it is said in', () => {
+    expect(worthWritingDown({ action: 'all on site by Tuesday.', clear: 'Have the rest of the cement on site by Tuesday', when: 'by Tuesday' })).toBe(true);
+    /* Changed when staging's 6fce19f56 came in: whether a few words are an action at all is the read's to decide (READ_WHAT_THEY_PROMISED), not a list of English verbs. */
+    expect(READ_WHAT_THEY_PROMISED).toContain('a few words that are not an action');
+    expect(READ_WHAT_THEY_PROMISED).toContain('a result in their own part of the work that they say will be true by a day, however the sentence is built and whatever its tone');
   });
 
   it('the reading is told the question each answer replied to, and to name who "her" is', () => {
@@ -48,19 +55,3 @@ describe('a promise is kept as a clear action, beside their words', () => {
   });
 });
 
-describe('a promise or goal of theirs is in their words, never Groundwork’s', () => {
-  const transcript = [
-    'GROUNDWORK: I can help you by reminding you of previous updates, discussing further steps on the Jamii Clinics matter, or any other aspect of your daily check-in that you would like to address.',
-    'PERSON: I will finish two more Jamii Clinics witness statements by Friday.',
-  ].join('\n');
-  it('Aisha’s goal in Groundwork’s words is not hers', () => {
-    expect(itIsTheirs('I can help you by reminding you of previous updates, discussing further steps on the Jamii Clinics matter', transcript)).toBe(false);
-    expect(itIsTheirs('Finish two more Jamii Clinics witness statements by Friday', transcript)).toBe(true);
-  });
-  it('a figure reported is not a target', () => {
-    expect(A_PERIOD_REPORTED.test('November collections KES 720,000') && !AN_AIM_IN_WORDS.test('November collections KES 720,000')).toBe(true);
-    /* "Four proposals", restating a target, names no period: it stays an aim. */
-    expect(A_PERIOD_REPORTED.test('Four proposals')).toBe(false);
-    expect(AN_AIM_IN_WORDS.test('Collect KES 720,000 by the end of November')).toBe(true);
-  });
-});

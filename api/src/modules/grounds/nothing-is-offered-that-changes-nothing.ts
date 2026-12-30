@@ -1,4 +1,5 @@
 import { howOftenItRuns } from './the-check-ins-own-schedule';
+import { theLengthOfTheRun } from './when-the-clock-starts';
 
 /**
  * A YES THAT CHANGES NOTHING IS NOT OFFERED (B-085).
@@ -16,6 +17,9 @@ export interface WhatTheCheckInHas {
   endsAt?: Date | string | null;
   cadence: string;
   cadenceStated?: boolean | null;
+  /* The clock, so the length said is the run from its start to its end, never a stored length gone stale (D-192). */
+  createdAt?: Date | null;
+  startsAt?: Date | null;
 }
 
 /** Whether somebody chose the length: said so, or gave an end date. A default nobody chose is not "already" anything. */
@@ -29,8 +33,9 @@ export function alreadyHowItIs(
 ): string | null {
   if (proposal.kind === 'timeline' && theLengthWasChosen(g)) {
     if (proposal.untilEnded) return g.runsUntilEnded ? 'This check-in already runs until you end it, so nothing needs to change.' : null;
-    if (!g.runsUntilEnded && proposal.days === g.timelineDays) {
-      return `This check-in already runs for ${g.timelineDays} days, so nothing needs to change.`;
+    const length = theLengthOfTheRun(g as any);
+    if (!g.runsUntilEnded && length != null && proposal.days === length) {
+      return `This check-in already runs for ${length} days, so nothing needs to change.`;
     }
   }
   if (proposal.kind === 'cadence' && g.cadenceStated && proposal.cadence === g.cadence) {

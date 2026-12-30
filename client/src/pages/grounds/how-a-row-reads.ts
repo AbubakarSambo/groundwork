@@ -1,8 +1,8 @@
-import { railAttention, openRound } from '@/lib/rail-attention'
-import { theClocksSessionSaid } from '@/lib/the-one-count'
+import { railAttention } from '@/lib/rail-attention'
+import { theClocksSessionSaid, type TheCountAsServed } from '@/lib/the-one-count'
 import { hasEnded, hasStalled } from '@/lib/a-ground-that-has-ended'
 import { plannedSessionsFor } from '@/lib/sessionCount'
-import { howOftenTheTeamChecksIn } from '@/lib/the-closing-after-your-first-check-in'
+import { theRhythmInFull } from '@/lib/the-closing-after-your-first-check-in'
 import { scenarioLabel, isEvaluationScenario } from '@/lib/scenario-catalog'
 import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
 import { whenItRunsOut } from '@/lib/when-it-runs-out'
@@ -48,6 +48,8 @@ export interface ListRow {
   hasBoard?: boolean
   otherOrgName?: string | null
   reportWaitingForMe?: boolean
+  /** The server's one count, served on every row: its session is the latest that has begun by the server's clock (D-066). */
+  theCount?: TheCountAsServed | null
   roundsDone?: number
   /** The sessions whose team report has been shared, as the list serves it. */
   report?: { releasedAt?: string | null; releasedSessions?: number[] | null } | null
@@ -96,11 +98,10 @@ export function isFinished(g: ListRow): boolean {
   return hasEnded(g.status) || !!g.closedAt || !!g.resolvedAt
 }
 
-/** "Every Monday.", "Every weekday, Monday to Friday.", "Once.": how often, in the one wording every page uses (staging check S18). */
+/** "Every Monday.", "Every weekday, Monday to Friday.", "A one-time check-in.": how often, in the one wording every page uses (staging check S18). */
 export function howOften(g: ListRow): string | null {
   if (g.cadence === 'SEQUENTIAL') return 'When the lead checks in.'
-  const often = howOftenTheTeamChecksIn(g as any)
-  return often ? `${often[0].toUpperCase()}${often.slice(1)}.` : null
+  return theRhythmInFull(g as any)
 }
 
 /** Who is in it, from the reader's side: "Kwame and you.", "6 people.", "Run by Amani Njoroge." */
@@ -128,12 +129,14 @@ function sessionsOf(g: ListRow) {
   return (g.checkIns ?? []).filter(c => !c.isSetup)
 }
 
-function nextSessionOn(g: ListRow, now: Date): Date | null {
-  const future = sessionsOf(g)
-    .map(c => (c.availableFrom ? new Date(c.availableFrom).getTime() : null))
-    .filter((t): t is number => t !== null && t > now.getTime())
+/* When the next session opens: the first row past the session the server's clock names (theCount.session), so the browser's clock
+   never decides whether a session has begun (20-day run, D-066). */
+function nextSessionOn(g: ListRow, round: number): Date | null {
+  const later = sessionsOf(g)
+    .filter(c => c.sessionNumber > round && c.availableFrom)
+    .map(c => new Date(c.availableFrom as string).getTime())
     .sort((a, b) => a - b)[0]
-  return future ? new Date(future) : null
+  return later ? new Date(later) : null
 }
 
 export function howARowReads(g: ListRow, me: string | null | undefined, now: Date = new Date(), reader: { isAdmin?: boolean } = {}): RowReads {
@@ -162,8 +165,7 @@ export function howARowReads(g: ListRow, me: string | null | undefined, now: Dat
    */
   /* The team's session as the server's one clock names it (theCount.session: the latest session that has begun, Hafsah, 22 November
      2026). Only a row served without a count works it out from the rows, as before. */
-  const scheduleRound = openRound(g.checkIns as never, now)
-  const round = (g as { theCount?: { session?: number } | null }).theCount?.session ?? (scheduleRound > 0 ? Math.min(done + 1, scheduleRound) : 0)
+  const round = g.theCount?.session ?? 0
 
   /* FINISHED: when it ended, and the way back to it. */
   if (isFinished(g)) {
@@ -194,6 +196,8 @@ export function howARowReads(g: ListRow, me: string | null | undefined, now: Dat
   const out = whenItRunsOut(g as never)
   /* Waiting for an admin: to the admin, it is theirs to approve (U.5 review); to anyone else, it is waiting. */
   if (g.status === 'AWAITING_APPROVAL') needs = reader.isAdmin ? { text: 'Yours to approve', tone: 'action' } : { text: 'Waiting for an admin', tone: 'plain' }
+  /* Waiting for the person named to run it, from its one waiting state (D-271W): nobody is invited yet, so nobody is waited on. */
+  else if (g.status === 'AWAITING_LEAD') needs = iRunIt ? { text: 'Yours to confirm', tone: 'action' } : { text: `Waiting for ${firstName((g.participants ?? []).find(p => p.partyType === 'INITIATOR') ?? (g.participants ?? []).find(p => p.userId === g.initiatorId)) || 'the person who runs it'} to confirm it`, tone: 'plain' }
   /* REPORT_READY is a legacy status nothing writes now; rows written before the release change carry it. */
   else if (g.reportWaitingForMe) needs = { text: 'Your report is ready', tone: 'proven' }
   /* The legacy status says a report exists, not that one is this reader's: an admin who is not in
@@ -223,18 +227,19 @@ export function howARowReads(g: ListRow, me: string | null | undefined, now: Dat
   const answered = g.glance?.progress?.answeredThisRound
   const said = theClocksSessionSaid(g)
   const ofPeople = g.glance?.progress?.ofPeople ?? 0
-  const next = nextSessionOn(g, now)
-  if (g.status === 'AWAITING_APPROVAL') stands = 'Not started yet'
+  const next = nextSessionOn(g, round)
+  if (g.status === 'AWAITING_APPROVAL' || g.status === 'AWAITING_LEAD') stands = 'Not started yet'
   else if (g.status === 'DECLINED') stands = 'An admin declined it'
   else if (hasStalled(g.status)) stands = 'It ran out of time'
   else if (allDone && iRunIt) stands = 'Decide how it ends'
   else if (a.kind === 'overdue') stands = `It opened ${a.daysLate} days ago`
   else if (done === 0 && round <= 1 && !answered) stands = 'Just started'
   /* danielpip-board.jpg, "Daniel, the next six weeks: Both accounts in": on a check-in about one person, the person's account and the lead's are both in for this session. */
-  else if (round > 0 && isEvaluationScenario(g.scenario) && ofPeople === 2 && answered === 2) stands = 'Both accounts in'
+  else if (round > 0 && isEvaluationScenario(g.scenario) && ofPeople === 2 && answered === 2) stands = 'Both sides have checked in'
   /* The one count's own sentence, as the server serves it to a reader shown the others: "2 of 4 have checked in; Peter and Mary haven't joined yet." */
   else if (round > 0 && said && !said.everyoneIn) stands = said.says
-  else if (next) stands = `Next: ${whenItWas(next, 'dayAndMonthLong')}`
+  /* A sentence, not a label joined with a colon (round 4 review). */
+  else if (next) stands = `The next one is on ${whenItWas(next, 'dayAndMonthLong')}.`
   else if (planned) stands = `${done} of ${planned} check-ins done`
   else stands = done === 1 ? '1 check-in done' : `${done} check-ins done`
 
@@ -243,8 +248,10 @@ export function howARowReads(g: ListRow, me: string | null | undefined, now: Dat
   const stuck = g.glance?.inTheWay?.count ?? 0
   if (stuck === 1 && g.glance?.inTheWay?.oldest) also = `${sentenceStart(g.glance.inTheWay.oldest)} is holding it up.`
   else if (stuck > 1) also = `${stuck} things are holding it up.`
-  /* Visible without opening it: a check-in with one person answering will never make a shared report (B17). */
-  else if (iRunIt && g.status === 'ACTIVE' && (g.participants ?? []).filter(p => !p.managingOnly).length < 2) also = 'It needs a second person for a shared report.'
+  /* Visible without opening it: a check-in with nobody on it but its lead will never make a shared report (B17). The lead is one of the two
+     the release counts even when she only asks (decision 133), so Fatima, who runs two check-ins with one officer each and gets their reports,
+     read this on both on her Desk (recording 22, F3.7A): it counted her out. */
+  else if (iRunIt && g.status === 'ACTIVE' && !(g.participants ?? []).some(p => p.userId !== g.initiatorId && p.partyType !== 'INITIATOR')) also = 'It needs a second person for a shared report.'
 
   return { about, forWhat, needs, stands, also }
 }

@@ -45,8 +45,8 @@ beforeEach(() => { vi.clearAllMocks() })
 describe('What we send you', () => {
   it('reads the title and detail the engine serves, switched on by default', () => {
     open({ ...baseUser, emailNotifications: true, emailsStoppedFromAMail: false })
-    expect(screen.getByText('Emails from Groundwork that we decide to send')).toBeTruthy()
-    expect(screen.getByText('Reminders, summaries and insights Groundwork sends without being asked.')).toBeTruthy()
+    expect(screen.getByText('Reminders and summaries by email')).toBeTruthy()
+    expect(screen.getByText('We email you reminders and summaries about your check-ins without you asking for them.')).toBeTruthy()
     const toggle = screen.getByRole('switch')
     expect(toggle.getAttribute('aria-checked')).toBe('true')
   })
@@ -56,7 +56,7 @@ describe('What we send you', () => {
     const toggle = screen.getByRole('switch')
     expect(toggle.getAttribute('aria-checked')).toBe('false')
     expect(screen.getByText('You turned these off from a link in one of our emails. Turn them back on here whenever you like.')).toBeTruthy()
-    expect(screen.queryByText(/Reminders, summaries and insights/)).toBeNull()
+    expect(screen.queryByText(/We email you reminders and summaries/)).toBeNull()
   })
 
   it('turning it on PATCHes emailNotifications: true', async () => {

@@ -44,11 +44,11 @@ export function whoCheckedInForThisPicture(
   const lines: string[] = [];
   if (reader?.answered) {
     lines.push(answered.length
-      ? `You and ${theOthers(answered, namedToEachOther)} have checked in for ${forWhat}, and the shared picture is made from what you each said.`
-      : `You have checked in for ${forWhat}, and the shared picture is made from what you said.`);
+      ? `You and ${theOthers(answered, namedToEachOther)} have checked in for ${forWhat}, and the report is made from what you each said.`
+      : `You have checked in for ${forWhat}, and the report is made from what you said.`);
   } else if (answered.length) {
     const who = theOthers(answered, namedToEachOther);
-    lines.push(`${capital(who)} ${answered.length === 1 ? 'has' : 'have'} checked in for ${forWhat}, and the shared picture is made from what they said.`);
+    lines.push(`${capital(who)} ${answered.length === 1 ? 'has' : 'have'} checked in for ${forWhat}, and the report is made from what they said.`);
   } else {
     lines.push(`Nobody has checked in for ${forWhat} yet.`);
   }

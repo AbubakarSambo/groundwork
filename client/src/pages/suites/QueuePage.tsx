@@ -378,7 +378,7 @@ function AQueueRow({ item, selected, onToggle, onChanged, onDeclined }: {
   })
 
   return (
-    <Row columns="auto minmax(0, 1fr) auto">
+    <Row columns="auto minmax(0, 1fr)">
       <input type="checkbox" checked={selected} onChange={onToggle} aria-label={`Select ${item.name}’s request`} />
       <div>
         <b>{item.says}</b>

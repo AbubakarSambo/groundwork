@@ -63,7 +63,7 @@ export function TwoAccountsSideBySide({ difference }: { difference: ADifference 
     .filter(Boolean)
   return (
     <div className="gwui-rule-top gwui-pt-16 gwui-pb-16">
-      <div className="gwui-fs-13-5 gwui-ink-text gwui-mb-10" style={{ fontWeight: 700, maxWidth: '68ch' }}>
+      <div className="gwui-fs-13-5 gwui-ink-text gwui-mb-10" style={{ fontWeight: 600, maxWidth: '68ch' }}>
         {difference.topic}
       </div>
       <div
@@ -114,7 +114,7 @@ export function TwoAccountsSideBySide({ difference }: { difference: ADifference 
 export function Folded({ summary, children, open }: { summary: string; children: React.ReactNode; open?: boolean }) {
   return (
     <details open={open} className="gwui-rule-top gwui-pt-12 gwui-pb-12">
-      <summary className="gwui-fs-13 gwui-ink-navy" style={{ cursor: 'pointer', fontWeight: 700, listStyle: 'revert' }}>
+      <summary className="gwui-fs-13 gwui-ink-navy" style={{ cursor: 'pointer', fontWeight: 600, listStyle: 'revert' }}>
         {summary}
       </summary>
       <div className="gwui-pt-12">{children}</div>

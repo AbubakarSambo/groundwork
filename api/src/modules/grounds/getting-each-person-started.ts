@@ -1,6 +1,6 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { theDayZone } from '../../common/the-organisations-own-day';
-import { isHeldAtTheDoor } from './who-an-admin-did-not-let-in';
+import { whoIsNotLetInYet } from './who-an-admin-did-not-let-in';
 
 /**
  * GETTING EACH PERSON STARTED (screen match, 16 October; N-phase-16-getting-each-person-started/
@@ -83,7 +83,7 @@ export function whereEachPersonIsGettingStarted(people: APersonsRows[], now: Dat
       : `${first} has not opened the link yet.`;
     else if (!finished.length && startedNotFinished.length) says = `${first} started a check-in ${theDay(startedNotFinished[0], now)} and stopped before the end. What they said is saved.`;
     /* WHAT STOPS THEM, WHERE IT IS AN ADMIN'S APPROVAL (messages test, 19 October, finding 9): Amos waited for Grace to let him in, and the line did not say so. */
-    else if (!finished.length && p.waitingToBeLetIn) says = `${first} opened the link${p.acceptedAt ? ` ${theDay(p.acceptedAt, now)}` : ''}, and is waiting for ${reader.readerIsAnAdmin ? 'you' : 'an admin of your organisation'} to let them in before they can start a check-in.${reader.readerIsAnAdmin ? ' You can let them in on the People page.' : ''}`;
+    else if (!finished.length && p.waitingToBeLetIn) says = `${first} opened the link${p.acceptedAt ? ` ${theDay(p.acceptedAt, now)}` : ''}, and is waiting for ${reader.readerIsAnAdmin ? 'you' : 'an admin of your organisation'} to let them into the organisation. ${first} can do their own check-in in the meantime.${reader.readerIsAnAdmin ? ' You can let them in on the People page.' : ''}`;
     else if (!finished.length) says = `${first} opened the link${p.acceptedAt ? ` ${theDay(p.acceptedAt, now)}` : ''}, but has not started a check-in yet.`;
     else if (finished.length === 1) {
       /* THE CHECK-IN'S RHYTHM (messages test, 19 October, finding 10): "has not come back since" only once a later check-in has opened to them. */
@@ -123,11 +123,13 @@ export async function readWhereEachPersonIsGettingStarted(
     where: { groundId: input.groundId, managingOnly: false, OR: [{ userId: null }, { userId: { not: ground.initiatorId } }] },
     select: {
       id: true, email: true, nameGiven: true, invitedAt: true, acceptedAt: true, userId: true, inviteDeliveryStatus: true, department: true,
-      user: { select: { firstName: true, lastName: true, awaitingOrgApproval: true } },
+      user: { select: { firstName: true, lastName: true } },
       /* Started is their first reply (Hafsah, 3 November 2026), not the moment the first question was written. */
       checkIns: { select: { completedAt: true, closedReason: true, sessionNumber: true, availableFrom: true, turns: { where: { role: 'PERSON' }, orderBy: { createdAt: 'asc' }, take: 1, select: { createdAt: true } } } },
     },
   });
+  /* Who waits for an admin to let them in, by the one reader of waiting (third review, item 6). */
+  const atTheDoor = await whoIsNotLetInYet(prisma, parties, input.organizationId).catch(() => new Map());
   return {
     stages: STAGES,
     people: whereEachPersonIsGettingStarted(parties.map((p) => ({
@@ -141,7 +143,7 @@ export async function readWhereEachPersonIsGettingStarted(
       email: p.email ?? null,
       delivered: String(p.inviteDeliveryStatus ?? '').toUpperCase() === 'DELIVERED',
       checkIns: (p.checkIns ?? []).map((c: any) => ({ startedAt: c.turns?.[0]?.createdAt ? new Date(c.turns[0].createdAt) : null, completedAt: c.completedAt ? new Date(c.completedAt) : null, quietClose: c.closedReason === 'auto_closed', sessionNumber: c.sessionNumber ?? null, availableFrom: c.availableFrom ? new Date(c.availableFrom) : null })),
-      waitingToBeLetIn: isHeldAtTheDoor(p),
+      waitingToBeLetIn: atTheDoor.get(p.id)?.declined === false,
     })), now, { readerIsAnAdmin: input.role === 'ADMIN' }),
   };
 }

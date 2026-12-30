@@ -211,7 +211,7 @@ const A_MONTH = /\b(?:January|February|March|April|May|June|July|August|Septembe
 const SAYS_WHEN = new RegExp(
   [
     String.raw`\b(?:jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\b\.?\s*\d`,
-    String.raw`\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|yesterday|today|tonight|this morning|this afternoon)\b`,
+    String.raw`\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|yesterday|today|tonight|overnight|last night|this morning|this afternoon|this evening)\b`,
     String.raw`\b(?:last|this|next|that|the same|the following|the previous)\s+(?:week|month|quarter|year|weekend|spring|summer|autumn|winter)\b`,
     String.raw`\b(?:ago|since)\b`,
     /* "in week two" (implementation, run 8), "in the last four weeks" (snapshot, run 8), "after that". */
@@ -314,6 +314,6 @@ export function askForWhatTheyLeftOut(set: PartOfASet | null, withoutWhen: strin
       `- ${name} described ${withoutWhen.length === 1 ? 'something that happened' : 'things that happened'} without saying when: ${withoutWhen.map((s) => `"${s}"`).join(' ')} Ask when${withoutWhen.length === 1 ? ' that happened' : ', about the first of these now and the rest after'}, as a month or a date. The order things happened in is what the check-in is building.`,
     );
   }
-  lines.push('Ask this before the next question in the plan. Ask it once: when they have answered, take the answer as it is, even if it is "I can\'t" or "I don\'t know", and do not ask for it again.');
+  lines.push('Ask this before the next question in the plan, but after anything new in their last message. Ask it once: when they have answered, take the answer as it is, even if it is "I can\'t" or "I don\'t know", and do not ask for it again.');
   return lines.join('\n');
 }

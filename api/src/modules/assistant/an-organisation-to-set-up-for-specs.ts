@@ -38,7 +38,7 @@ const DIRECTORY = [
  */
 /* The offer to take the reporting lines in one message is part of every set-up's opening (the leave policy, 21 November 2026). */
 export const theOpening = (suite: string, ask: string) =>
-  `If you have a written policy for ${suite}, paste it here and I will set it up from it. Or add it to the Desk with the + button below, then tell me "set up ${suite}" again. You can also tell me who reports to whom in one message, for example “Amina and Brian report to Joseph”, or paste your whole list of reporting lines. Otherwise I will ask you, one question at a time, and nothing is set until you say yes.\n\n${ask}`;
+  `If you have a written policy for ${suite}, paste it here and I will set it up from it. Or add it to your Desk in Groundwork, then tell me "set up ${suite}" again. You can also tell me who reports to whom in one message, for example “Amina and Brian report to Joseph”, or paste your whole list of reporting lines. Otherwise I will ask you, one question at a time, and nothing is set until you say yes.\n\n${ask}`;
 
 /** The say-back as the admin reads it (20 November 2026): a paragraph to open, one "- " line for each rule, and the question on its own. */
 export const theSaidBack = (opening: string, rules: string[]) =>
@@ -134,6 +134,22 @@ export function anOrganisationToSetUp(opts: {
       update: jest.fn(async ({ where, data }: any) => Object.assign(proposals.find((p) => p.id === where.id) ?? {}, data)),
     },
     assistantTurn: { count: jest.fn(async () => 5), createMany: jest.fn(async () => ({ count: 2 })), findMany: jest.fn(async () => []) },
+    /* One transaction, as the database keeps it: everything written inside it is undone when it throws (SuitesService.setUpInOneGo, D-142). */
+    $transaction: jest.fn(async (f: (tx: any) => Promise<unknown>) => {
+      const was = JSON.stringify({ suites, changes, offices, holidays, officeOf, writes });
+      try { return await f(prisma); } catch (e) {
+        const b = JSON.parse(was);
+        for (const k of Object.keys(suites)) delete suites[k];
+        Object.assign(suites, b.suites);
+        changes.splice(0, changes.length, ...b.changes.map((c: any) => ({ ...c, changedAt: c.changedAt ? new Date(c.changedAt) : c.changedAt })));
+        offices.splice(0, offices.length, ...b.offices);
+        holidays.splice(0, holidays.length, ...b.holidays.map((h: any) => ({ ...h, on: new Date(h.on) })));
+        for (const k of Object.keys(officeOf)) delete officeOf[k];
+        Object.assign(officeOf, b.officeOf);
+        writes.splice(0, writes.length, ...b.writes);
+        throw e;
+      }
+    }),
   };
   const suitesSvc = new SuitesService(prisma);
   const assistant = new AssistantService(

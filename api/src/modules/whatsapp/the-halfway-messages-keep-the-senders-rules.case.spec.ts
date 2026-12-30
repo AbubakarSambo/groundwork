@@ -1,11 +1,11 @@
 import { WhatsAppService } from './whatsapp.service';
-import { THE_NAMES_TO_SUBMIT, NOT_TODAY, THEY_SAID_NOT_NOW, THEY_SAID_STOP, NOT_TURNED_ON_QUIETLY, OUTSIDE_THE_WINDOW } from './a-message-outside-the-window';
+import { THE_NAMES_TO_SUBMIT, NOT_TODAY, THEY_SAID_NOT_NOW, THEY_SAID_STOP, OUTSIDE_THE_WINDOW } from './a-message-outside-the-window';
 import { carryOnSaying, closesInHalfAnHourSaying, closedByTheClockSaying, CARRY_ON, CLOSES_IN_HALF_AN_HOUR, CLOSED_BY_THE_CLOCK } from './a-check-in-left-halfway';
 
 /**
  * THE THREE MESSAGES FOR SOMEBODY WHO STOPPED HALFWAY GO THROUGH THE SENDER, AND KEEP ITS RULES (decision 107).
  * Read as Amani reads them on her phone, with the sender's own gates in front: STOP, "not now", how often
- * Groundwork may write first today, the organisation's add-on and the 24 hours.
+ * Groundwork may write first today and the 24 hours (there is no add-on any more: Hafsah, 10 December 2026).
  */
 const HOUR = 3_600_000;
 const SAID = {
@@ -74,22 +74,24 @@ describe('the messages for somebody who stopped halfway, through the sender', ()
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it('the warning counts as a closing, so it may be the day\'s second, but not a third', async () => {
-    expect((await send(aSender({ today: ['checkin-open'] }), SAID.warning, CLOSES_IN_HALF_AN_HOUR)).sent).toBe(true);
-    fetchSpy.mockClear();
-    expect(await send(aSender({ today: ['checkin-open', 'carry-on'] }), SAID.warning, CLOSES_IN_HALF_AN_HOUR)).toEqual({ sent: false, error: NOT_TODAY });
+  /* Changed 27 December 2026 (the burden test: one message a day at most, a reminder and the opening of the same check-in are one). */
+  it('the warning, and the clock closing it, are not a second message on the day it opened', async () => {
+    expect(await send(aSender({ today: ['checkin-open'] }), SAID.closed, CLOSED_BY_THE_CLOCK)).toEqual({ sent: false, error: NOT_TODAY });
+    expect(await send(aSender({ today: ['checkin-open'] }), SAID.warning, CLOSES_IN_HALF_AN_HOUR)).toEqual({ sent: false, error: NOT_TODAY });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it('the clock closing it never uses up the day\'s count and is never held by it', async () => {
-    expect((await send(aSender({ today: ['checkin-open', 'closes-in-half-an-hour'] }), SAID.closed, CLOSED_BY_THE_CLOCK)).sent).toBe(true);
+  it('on a day with no message yet, the clock closing it is told', async () => {
+    expect((await send(aSender({}), SAID.closed, CLOSED_BY_THE_CLOCK)).sent).toBe(true);
   });
 
-  it('nothing goes to an organisation that has not turned WhatsApp on', async () => {
+  /* Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per person and the 20-person cap are gone. */
+  it('an organisation that never turned WhatsApp on gets each of the three like everyone', async () => {
     for (const [text, kind] of [[SAID.reminder, CARRY_ON], [SAID.warning, CLOSES_IN_HALF_AN_HOUR], [SAID.closed, CLOSED_BY_THE_CLOCK]] as const) {
-      expect(await send(aSender({ addOn: false }), text, kind)).toEqual({ sent: false, error: NOT_TURNED_ON_QUIETLY });
+      fetchSpy.mockClear();
+      expect((await send(aSender({ addOn: false }), text, kind)).sent).toBe(true);
+      expect(sentText()).toBe(text);
     }
-    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it('outside the 24 hours there is no template for these, so nothing is sent and the record says why', async () => {

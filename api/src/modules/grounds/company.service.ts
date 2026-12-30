@@ -1,3 +1,4 @@
+import { wasAQuietClose } from './an-answer-includes-a-refusal';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { GroundsService } from './grounds.service';
@@ -12,9 +13,11 @@ import { theCheckInsThatFeedAPriority } from './what-a-check-in-feeds';
 import type { StoredPicture } from './the-company-picture';
 import { theStrategyAsRead } from '../subjects/the-strategy-over-time';
 import { keptForTheOrganisation, mayReadWhatIsKept } from '../knowledge/organisation-memory';
-import { refuseSomeoneAwaitingTheOrganisation } from '../participants/held-for-a-seat';
+import { waitingForAnAdminsYesIn } from '../participants/held-for-a-seat';
+import { THE_PEOPLE_WHO_WORK_HERE, theTeamsIn } from './how-many-teams-work-here';
 
 /** Said to somebody from another company, added to one of this organisation's check-ins, when they ask Ask about it. */
+
 export const NOT_YOUR_COMPANY = 'Only people who work in this organisation can read its Desk.';
 
 /** The whole Desk for somebody who does not work here: a plain page, not an error (S7). */
@@ -115,10 +118,10 @@ export class CompanyService {
 }
 
 /** A guest from another company, or somebody still waiting to be let in, is not in the organisation: refused here, on the server. */
-export async function refuseAnOutsider(prisma: PrismaService, reader: { userId: string; role: string }): Promise<void> {
+export async function refuseAnOutsider(prisma: PrismaService, reader: { userId: string; role: string; organizationId?: string | null }): Promise<void> {
   if (reader.role === 'GUEST') throw new ForbiddenException(NOT_YOUR_COMPANY);
   /* Nor somebody still waiting for an admin to let them into the organisation: they are not in it yet (row 5, release check of 7 October). */
-  await refuseSomeoneAwaitingTheOrganisation(prisma as any, reader.userId, NOT_YOUR_COMPANY);
+  if (await waitingForAnAdminsYesIn(prisma as any, reader.organizationId, reader.userId)) throw new ForbiddenException(NOT_YOUR_COMPANY);
 }
 
 /**
@@ -140,7 +143,7 @@ export async function readTheCompanyPage(prisma: PrismaService, grounds: Grounds
     prisma.subject.findMany({
       where: { organizationId: org },
       select: {
-        id: true, externalId: true, type: true, title: true, measure: true, target: true,
+        id: true, externalId: true, type: true, title: true, measure: true, target: true, sourceSystem: true,
         ownerExternalId: true, parentExternalId: true, syncedAt: true, sourceDeletedAt: true, createdAt: true,
       },
     }),
@@ -148,7 +151,7 @@ export async function readTheCompanyPage(prisma: PrismaService, grounds: Grounds
     Promise.resolve([] as { id: string; subjectExternalId: string }[]),
     /* Only people still here: somebody removed keeps a membership row, and "2 teams and 7 people work here" counted one (pilots, problem 10). */
     prisma.organizationMembership.findMany({
-      where: { organizationId: org, role: { not: 'GUEST' }, user: { deletedAt: null, isActive: true } },
+      where: THE_PEOPLE_WHO_WORK_HERE(org),
       select: { team: true, user: { select: { email: true } } },
     }),
     /* Only READ. The picture is written when the record changes (the-company-picture.service.ts), never here. */
@@ -186,10 +189,10 @@ export async function readTheCompanyPage(prisma: PrismaService, grounds: Grounds
     }
   }
 
-  const teams = new Set((memberships as any[]).map((m) => (m.team ?? '').trim().toLowerCase()).filter(Boolean)).size;
+  const teams = theTeamsIn(memberships as any[]);
   const checkInsThisWeek = readsEverything
     ? mayOpen.reduce((n, g) => n + (g.checkIns ?? []).filter((c: any) =>
-        c.status === 'COMPLETED' && !c.isSetup && c.completedAt && now.getTime() - new Date(c.completedAt).getTime() <= WEEK_MS).length, 0)
+        c.status === 'COMPLETED' && !c.isSetup && !wasAQuietClose(c) && c.completedAt && now.getTime() - new Date(c.completedAt).getTime() <= WEEK_MS).length, 0)
     : null;
 
   const page = companyPage({

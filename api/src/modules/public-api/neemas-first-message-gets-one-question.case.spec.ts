@@ -13,10 +13,12 @@ const openPath = door.slice(door.indexOf("if (current.status === 'NOT_STARTED') 
 describe("Neema's first message gets one question back", () => {
   it('a first message that is an answer opens with "What would you like to add?", kept on the record and not sent', () => {
     expect(openPath).toContain('const anAnswer = !beginning && !isAGreetingOrARequestToStart(text);');
-    expect(openPath).toContain('this.conversation.open(current.id, userId!, anAnswer && !theyAnsweredTheOpening ? WHAT_WOULD_YOU_LIKE_TO_ADD : undefined)');
+    /* Changed 20 December 2026 (the 20 December demo run, F2.5): whether an answer answers the opening it was sent is decided by the conversation for every door, so an answer always opens this way and the opening comes back only where it was told (add-something.ts, theOpeningWasToldThem). */
+    expect(openPath).toContain('this.theFirstQuestion(current.id, userId!, phone, anAnswer ? WHAT_WOULD_YOU_LIKE_TO_ADD : undefined, ');
+    expect(openPath).toContain('const theyAnsweredTheOpening = anAnswer && !!(first as any)?.personalOpening;');
   });
   it('what is sent before the reply holds no opening question: only the header, the words that switch once, and any missed notice', () => {
-    const sentFirst = openPath.slice(openPath.indexOf('reply = anAnswer && !theyAnsweredTheOpening'), openPath.indexOf(': `${sessionHeader(current)}${theWords}\\n\\n'));
+    const sentFirst = openPath.slice(openPath.indexOf('reply = anAnswer && !theyAnsweredTheOpening && !(first as any)?.agreedToBegin'), openPath.indexOf(': `${sessionHeader(current)}${theWords}\\n\\n'));
     expect(sentFirst).toContain('`${sessionHeader(current)}${theWords}${missed ? `\\n\\n${missed.text}` : \'\'}`');
     expect(sentFirst).not.toContain('first.reply');
   });

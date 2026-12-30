@@ -1,4 +1,4 @@
-import { PLAIN_WORDS, WRITTEN_ONCE_FOR_SEVERAL_READERS, EVERY_VERB_KEEPS_ITS_SUBJECT } from '../conversation/plain-words';
+import { PLAIN_WORDS, WRITTEN_ONCE_FOR_SEVERAL_READERS, EVERY_VERB_KEEPS_ITS_SUBJECT, WHEN_TWO_ACCOUNTS_DISAGREE } from '../conversation/plain-words';
 /**
  * A HUNDRED ACCOUNTS ARE NOT TWO.
  *
@@ -51,6 +51,16 @@ const whoAndHowMany = {
   required: ['who', 'howMany'],
 };
 
+/*
+ * THE LINES EACH SENTENCE AND EACH ENTRY IS READ FROM (retest 32, D-02-R32-01). Kept with it as what it is about, so it is served only while
+ * the record holds them, by the rule every sentence a writer writes is served by (account/the-facts-said.ts, theNetworkPictureHeld).
+ */
+const theLinesItRestsOn = {
+  type: 'array',
+  items: { type: 'string' },
+  description: 'The id of every record line this is read from, as the line gives it after "line". Empty only where it rests on no line.',
+};
+
 export const THE_NETWORK_REPORT_SCHEMA = {
   name: 'emit_network_picture',
   description: 'Turn many separate accounts into one picture of what this network wants, needs and is afraid of.',
@@ -66,8 +76,13 @@ export const THE_NETWORK_REPORT_SCHEMA = {
     type: 'object',
     properties: {
       thePicture: {
-        type: 'string',
-        description: 'What these accounts add up to, in plain language, in four to eight sentences. Not a summary of the questions asked - a reading of what these organisations are collectively trying to do and what is in their way. Say plainly where the accounts do not add up to one thing.',
+        type: 'array',
+        description: `What these accounts add up to, in plain language, in four to eight sentences, one entry to a sentence. Not a summary of the questions asked - a reading of what these organisations are collectively trying to do and what is in their way. Say plainly where the accounts do not add up to one thing. ${WHEN_TWO_ACCOUNTS_DISAGREE}`,
+        items: {
+          type: 'object',
+          properties: { says: { type: 'string', description: 'The sentence.' }, lines: theLinesItRestsOn },
+          required: ['says', 'lines'],
+        },
       },
       whereTheyWantToGrow: {
         type: 'array',
@@ -75,6 +90,7 @@ export const THE_NETWORK_REPORT_SCHEMA = {
         items: {
           type: 'object',
           properties: {
+            lines: theLinesItRestsOn,
             place: { type: 'string', description: 'The state, corridor, market or country, exactly as people named it.' },
             whatTheyWantThere: { type: 'string', description: 'What they are going there for, in plain language.' },
             whatIsStoppingThem: { type: 'string', description: 'What they said is in the way, or empty if nobody said.' },
@@ -89,6 +105,7 @@ export const THE_NETWORK_REPORT_SCHEMA = {
         items: {
           type: 'object',
           properties: {
+            lines: theLinesItRestsOn,
             thing: { type: 'string', description: 'The crop, product or commodity.' },
             volumesAndSeasons: { type: 'string', description: 'The volumes and seasons people gave, quoted as they gave them. Empty if nobody gave any.' },
             qualityThatDecidesIt: { type: 'string', description: 'The spec that decides whether a delivery is acceptable, where somebody named one.' },
@@ -103,6 +120,7 @@ export const THE_NETWORK_REPORT_SCHEMA = {
         items: {
           type: 'object',
           properties: {
+            lines: theLinesItRestsOn,
             actor: { type: 'string' },
             whatFor: { type: 'string' },
             howManyOrWhere: { type: 'string', description: 'Numbers and locations where people gave them.' },
@@ -117,6 +135,7 @@ export const THE_NETWORK_REPORT_SCHEMA = {
         items: {
           type: 'object',
           properties: {
+            lines: theLinesItRestsOn,
             whatTheyCannotSee: { type: 'string' },
             whatTheyWouldDoWithIt: { type: 'string', description: 'Only where they said. Empty otherwise.' },
             said: whoAndHowMany,
@@ -129,7 +148,7 @@ export const THE_NETWORK_REPORT_SCHEMA = {
         description: 'Networks, reach, members, agents, sites and capacity people said they already have. This is what the network can be asked for, not what it wants.',
         items: {
           type: 'object',
-          properties: { what: { type: 'string' }, said: whoAndHowMany },
+          properties: { lines: theLinesItRestsOn, what: { type: 'string' }, said: whoAndHowMany },
           required: ['what', 'said'],
         },
       },
@@ -138,7 +157,7 @@ export const THE_NETWORK_REPORT_SCHEMA = {
         description: 'How people said they identify and vet the actors they work with, including where they said they have no way to.',
         items: {
           type: 'object',
-          properties: { how: { type: 'string' }, said: whoAndHowMany },
+          properties: { lines: theLinesItRestsOn, how: { type: 'string' }, said: whoAndHowMany },
           required: ['how', 'said'],
         },
       },
@@ -148,6 +167,7 @@ export const THE_NETWORK_REPORT_SCHEMA = {
         items: {
           type: 'object',
           properties: {
+            lines: theLinesItRestsOn,
             whatHappened: { type: 'string' },
             whatTheyWillNotRepeat: { type: 'string', description: 'Only where they said it in those terms.' },
             said: whoAndHowMany,
@@ -161,6 +181,7 @@ export const THE_NETWORK_REPORT_SCHEMA = {
         items: {
           type: 'object',
           properties: {
+            lines: theLinesItRestsOn,
             kind: { type: 'string', description: "e.g. 'agribusinesses and processors', 'research institutes', 'funders', 'traders', 'distributors', 'organisations building a panel of people'." },
             whatTheyWant: { type: 'string' },
             howTheyDifferFromTheRest: { type: 'string', description: 'The thing this kind needs that the others do not, said plainly.' },
@@ -169,26 +190,15 @@ export const THE_NETWORK_REPORT_SCHEMA = {
           required: ['kind', 'whatTheyWant', 'howTheyDifferFromTheRest', 'said'],
         },
       },
-      whereTheyWantDifferentThings: {
-        type: 'array',
-        description: 'Real contrasts and disagreements, including ones where both sides are reasonable. Not everything is a consensus and a report that finds none on a hundred accounts has not read them.',
-        items: {
-          type: 'object',
-          properties: {
-            topic: { type: 'string' },
-            onePosition: { type: 'string' },
-            theOther: { type: 'string' },
-            whyItMatters: { type: 'string' },
-          },
-          required: ['topic', 'onePosition', 'theOther', 'whyItMatters'],
-        },
-      },
+      /* Where they want different things is the report's differences, served in this shape (theDifferencesAsTheNetworkSaysThem, retest 34):
+         a second list from this read set people against each other with nothing checking its sides. */
       whereThisCouldBeUseful: {
         type: 'array',
         description: 'Where the thing this check-in was asked about could actually help, grounded in what people said rather than in what would be nice to build. Each one names who it serves and what it would take.',
         items: {
           type: 'object',
           properties: {
+            lines: theLinesItRestsOn,
             opportunity: { type: 'string' },
             whoItServes: { type: 'string' },
             whatItWouldTake: { type: 'string' },
@@ -228,8 +238,8 @@ export function theNetworkInstruction(howManyAnswered: number, theQuestionAsked:
     '',
     'WHAT YOU MUST NOT DO.',
     '1. Never write a number, a state, a crop, a volume or a season that nobody said. If three accounts named a state, say three - do not round it into "many" and do not stretch it into "the majority".',
-    '2. Never turn an opinion into a fact. "We think the roads are the problem" is what somebody thinks. "We lost a reefer load to a fourteen-hour checkpoint delay" is what happened. Keep them apart in how you write them.',
-    '3. Never resolve a contradiction by picking a side. If two accounts cannot both be right, that is a finding and it goes in the contrasts.',
+    '2. Never turn an opinion into a fact. "We think the roads are the problem" is what somebody thinks. "We lost a truckload to a fourteen-hour checkpoint delay" is what happened. Keep them apart in how you write them.',
+    `3. Never resolve a contradiction by picking a side. ${WHEN_TWO_ACCOUNTS_DISAGREE}`,
     '4. Never fill a section. An empty array is a true answer and a fabricated entry is not. `whatNobodySaid` is where the gaps go.',
     '5. Never use a personal name or an organisation\'s name. Use the roster labels exactly as they are given to you. The reader\'s own copy puts the real names back where that reader is entitled to them.',
     '',

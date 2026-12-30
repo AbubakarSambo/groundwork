@@ -31,4 +31,16 @@ describe('a sentence of theirs inside ours is reported, never pasted', () => {
     expect(aSentenceOfTheirsInsideOurs('You said I would call.', KEVIN_SAID)).toBe('You said I would call.');
     expect(aSentenceOfTheirsInsideOurs('Last time you said "Tomorrow, I\'ll call Mrs. Njeri."', ['Mrs. Njeri'])).toBe('Last time you said "Tomorrow, I\'ll call Mrs. Njeri."');
   });
+
+  /* Msingi round 7 review: Mercy read "You mentioned joseph is still ...". Joseph is on the record as a name (on the roster, and in
+     somebody's words mid-sentence), though she only ever began her own sentences with him. */
+  it('a name the record holds keeps its capital, even when it only ever opened their own sentences', () => {
+    const said = ['Joseph is still dragging his feet with the samples for Tuskys Westgate.', 'Joseph Kariuki'];
+    expect(screen('You mentioned Joseph is still dragging their feet with the samples for Tuskys Westgate.', said, 'Mercy', []).text)
+      .toBe('You mentioned Joseph is still dragging their feet with the samples for Tuskys Westgate.');
+    expect(aSentenceOfTheirsInsideOurs('You said Joseph sent the samples.', ['Joseph sent the samples.', 'I asked Joseph twice.']))
+      .toBe('You said Joseph sent the samples.');
+    expect(aSentenceOfTheirsInsideOurs('You said Doing well means the samples go out.', ['Doing well means the samples go out.', 'Joseph Kariuki']))
+      .toBe('You said doing well means the samples go out.');
+  });
 });

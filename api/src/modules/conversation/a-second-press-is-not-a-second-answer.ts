@@ -10,7 +10,8 @@
  *  - the first press has already been answered → the second press should get THAT answer back,
  *    not a new one, because asking the engine again produces a different question about a
  *    sentence the person has said once;
- *  - the first press is still being answered → say so plainly, and store nothing.
+ *  - the first press has no reply after it → in this process it is joined while it is being answered, so
+ *    reaching here means its reply failed; sendMessage answers the kept turn and stores nothing twice.
  *
  * Deliberately not a database constraint: somebody may genuinely repeat themselves in a long
  * session, minutes apart, and that repetition is theirs and belongs in the record. What is
@@ -20,9 +21,6 @@
 
 /** How long a person will wait, press again, and mean it as the same answer. */
 export const A_SECOND_PRESS_WINDOW_MS = 120_000;
-
-export const STILL_ON_YOUR_LAST_ANSWER =
-  'Still reading your last answer - this can take a few seconds. Nothing was lost.';
 
 export interface ATurnAlreadyThere {
   role: 'PERSON' | 'AI';

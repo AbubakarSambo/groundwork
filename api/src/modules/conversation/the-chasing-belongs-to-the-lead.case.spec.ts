@@ -4,6 +4,7 @@
  * These hold the two ways a reminder system loses the people it is for: chasing
  * somebody who asked it to stop, and chasing three times and then telling nobody.
  */
+import { theWordsOf } from '../email/a-mail-as-it-is-read-for-specs';
 import * as fs from 'fs';
 import * as path from 'path';
 import {
@@ -114,27 +115,29 @@ describe('what the lead is told', () => {
     chasedOn: [3, 7, 14],
     link: 'https://app.example/grounds',
   })!;
+  const read = `${composed.subject} ${theWordsOf(composed)}`;
 
   it('names every person', () => {
-    expect(composed.text).toContain('Grace');
-    expect(composed.text).toContain('Alan');
+    expect(read).toContain('Grace');
+    expect(read).toContain('Alan');
   });
 
   it('is never a count', () => {
     /* A number of people, anywhere. "3 have not started" is a number somebody has
        to go and turn back into names, and the turning back is the work the email
        was supposed to save. The days it chased on are numbers and are fine. */
-    expect(composed.text).not.toMatch(/\d+\s+(people|of them|outstanding|not started)/i);
-    expect(composed.text).not.toMatch(/\b2\b/);
+    expect(read).not.toMatch(/\d+\s+(people|of them|outstanding|not started)/i);
+    expect(read).not.toMatch(/\b2\b/);
   });
 
   /* Changed under decision 109, journey 3: this held that the lead is told "it is theirs now". She is told what Groundwork did and that it has stopped, and that she need do nothing. */
   it('says what Groundwork did and that the reminders have stopped, and never that the chasing is the lead\'s now', () => {
-    expect(composed.text).toContain('has now stopped reminding them');
+    expect(read).toContain('I’ve sent them reminders, and I won’t send more.');
     /* Changed 8 October: "Groundwork will not remind them again" said the same thing as the sentence before it, so it is gone. */
-    expect(composed.text).not.toContain('will not remind them again');
-    expect(composed.text).toContain('If you still want their view, a short note from you is the next step. You can send a fresh link from the check-in page with Resend invite.');
-    expect(composed.text).not.toMatch(/yours now|this is yours/i);
+    expect((read.match(/I won’t/g) ?? []).length).toBe(1);
+    expect(read).toContain('A short note from you is the best next step.');
+    expect(read).toContain('Send a new link (https://app.example/grounds)');
+    expect(read).not.toMatch(/yours now|this is yours/i);
   });
 
   it('is not sent at all when nobody is outstanding', () => {

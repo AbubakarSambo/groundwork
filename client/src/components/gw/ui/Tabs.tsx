@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useRef, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useTheDesignSystem } from './the-design-system'
 import './gw-ui.css'
@@ -57,14 +57,24 @@ function offsetLeftInRow(el: HTMLElement, row: HTMLElement): number {
 }
 export type TabItem = { key: string; label: string; to?: string }
 
-export function Tabs({ items, active, onChange, label }: {
+/**
+ * A CHECK-IN'S TABS, SAID SHORT (24 December). "References and resources" and "People and setup" pushed the last two tabs off a phone, so
+ * nobody knew they were there. Every page that draws these tabs draws them here, in one order and with one set of short names; the
+ * pages' own keys and links are untouched.
+ */
+const SHORT: Record<string, string> = { 'References and resources': 'Files', 'People and setup': 'People' }
+const ORDER = ['Board', 'Check-in', 'My work', 'References and resources', 'People and setup']
+const inOneOrder = (items: TabItem[]) => (items.some((i) => SHORT[i.label]) ? [...items].sort((a, b) => (ORDER.indexOf(a.label) + 1 || 9) - (ORDER.indexOf(b.label) + 1 || 9)).map((i) => ({ ...i, label: SHORT[i.label] ?? i.label })) : items)
+
+export function Tabs({ items: given, active, onChange, label }: {
   items: TabItem[]
   active: string
   /** Called when a tab with no `to` is pressed (for tabs that switch state rather than navigate). */
   onChange?: (key: string) => void
   label?: string
 }) {
-  /* ON A REBUILT PAGE (rule 11): the design system's tabs, which share the row so every tab fits at 390px without scrolling (blocks.css). */
+  /* ON A REBUILT PAGE (rule 11): the design system's tabs, one line, scrolling sideways within the row on a phone (blocks.css). */
+  const items = useMemo(() => inOneOrder(given), [given])
   const ds = useTheDesignSystem()
   const rowRef = useRef<HTMLDivElement>(null)
   const tabRefs = useRef(new Map<string, HTMLAnchorElement | HTMLButtonElement>())
@@ -96,8 +106,6 @@ export function Tabs({ items, active, onChange, label }: {
     row.scrollTo({ left: target, behavior: reduce ? 'auto' : 'smooth' })
   }, [active, items])
 
-  /* On a phone a rebuilt tab may wrap between its words, never inside one ("Check-in" stays whole). */
-  const words = (label: string) => (ds ? <span>{label.split(' ').map((w, i) => <React.Fragment key={i}>{i > 0 && ' '}<span className="ds-word">{w}</span></React.Fragment>)}</span> : label)
   return (
     <div className={ds ? 'ds-tabs' : 'gwui-tabs'} role="tablist" aria-label={label} ref={rowRef}>
       {items.map(item => {
@@ -117,7 +125,7 @@ export function Tabs({ items, active, onChange, label }: {
               role="tab"
               aria-selected={isOn}
             >
-              {words(item.label)}
+              {item.label}
             </Link>
           )
         }
@@ -131,7 +139,7 @@ export function Tabs({ items, active, onChange, label }: {
             aria-selected={isOn}
             onClick={() => onChange?.(item.key)}
           >
-            {words(item.label)}
+            {item.label}
           </button>
         )
       })}

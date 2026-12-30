@@ -88,10 +88,12 @@ describe('a check-in that runs until the lead ends it', () => {
     it('still makes the planned last session final on a check-in with a length', async () => {
       const made: any[] = [];
       const svc: any = {
-        prisma: { ground: { findUnique: async () => ({ timelineDays: 28, cadence: 'WEEKLY', runsUntilEnded: false }) }, checkIn: { findUnique: async () => null } },
+        prisma: { ground: { findUnique: async () => ({ timelineDays: 28, cadence: 'WEEKLY', runsUntilEnded: false, startsAt: new Date('2026-11-02T07:00:00Z'), createdAt: new Date('2026-11-01T07:00:00Z'), workingDays: [], organizationId: null }) }, checkIn: { findUnique: async () => null } },
         createSessionOnce: async (x: any) => { made.push(x); },
       };
-      await (ConversationService.prototype as any).createNextIfAbsent.call(svc, 'g1', 'p1', 4, null);
+      /* Changed 1 December 2026 (Halden round 3, group 4): the closing session is the one whose period holds the end, read from the day it
+         opens (grounds/the-session-for-a-day.ts), so it is given its day: the fourth week of a 28-day weekly check-in. */
+      await (ConversationService.prototype as any).createNextIfAbsent.call(svc, 'g1', 'p1', 4, new Date('2026-11-23T07:00:00Z'));
       expect(made[0].isFinal).toBe(true);
     });
   });
@@ -145,7 +147,7 @@ describe('a check-in that runs until the lead ends it', () => {
   describe('the reports', () => {
     it('does not tell the synthesis it is a last round when no total is known', () => {
       const text = whatSituationThisIsAbout('NEW_HIRE', 7, null);
-      expect(text).toContain('This is round 7, so there is a previous round');
+      expect(text).toContain('This is check-in 7, so there is an earlier check-in');
       expect(text).not.toMatch(/last of these|of \d+/);
     });
 

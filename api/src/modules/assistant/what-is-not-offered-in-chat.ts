@@ -39,6 +39,11 @@ export const NOT_OFFERED_IN_CHAT: NotOffered[] = [
     because: 'An administrator adds a senior person today by sending her name, her email address, her WhatsApp number and the organisation’s approvals to the API. Adding her by telling the assistant, and reading it back before anything is sent, is the next step. What she does after that, such as saying slow down, naming her team or answering the one question, is already done by talking.',
   },
   {
+    area: 'organisation',
+    why: 'the chat is the wrong shape',
+    because: 'The organisation’s logo: a picture an administrator chooses in Settings, sees as the emails will show it, and removes there.',
+  },
+  {
     area: 'direction',
     why: 'the chat is the wrong shape',
     because: 'Release 6 sets the company’s direction on its own page. It is approved team by team, and each person recommits their own goals there. A goal changed by a sentence in chat would skip the lead who approves it.',
@@ -155,12 +160,7 @@ export const NOT_OFFERED_IN_CHAT: NotOffered[] = [
     area: 'participants',
     why: 'not yet',
     because:
-      'Inviting people onto a new check-in is done by chat, as part of setting it up (a-check-in-set-up-by-talking.ts). Adding somebody to a check-in that is already running is done on its Setup tab, and Ask says how. Accepting an invitation stays with the person accepting it - that is the consent.',
-  },
-  {
-    area: 'coach',
-    why: 'not yet',
-    because: 'Asking for an external coach. A small form today, and a capability once the coach network exists.',
+      'Inviting people onto a new check-in, and adding them to one that is already running, is done by chat, as part of the one set-up conversation over the check-ins somebody runs (a-check-in-set-up-by-talking.ts). Accepting an invitation stays with the person accepting it - that is the consent.',
   },
   {
     area: 'feedback',
@@ -208,6 +208,8 @@ export const REACHABLE_IN_CHAT: Record<string, string> = {
      it can start the upload, ask who the document is for, and make the answer
      stick — which is the part that matters. */
   documents: 'add_a_document',
+  /* Moved off the not-offered list for D-12-07 (20-day run): a human coach asked for in Ask is said back and sent, on the yes, to the coaching form's own store. */
+  coach: 'ask_for_a_coach',
   drafts: 'set_an_objective',
   detectors: 'what_should_we_talk_about',
   knowledge: 'how_we_work',
@@ -217,6 +219,9 @@ export const REACHABLE_IN_CHAT: Record<string, string> = {
      describing it, is asked only what is missing, reads it all back, and nothing is set until the
      yes, which goes through the same SuitesService methods as the Suites page. */
   suites: 'set_up_a_suite',
+  /* A report asked for by talking (Batch S, S8; Halden round 3, group 5): "Get me a quarterly report" starts one, on the web, WhatsApp or email,
+     and its one route takes a file added in Ask for that report. Reports on request is where every such report is written. */
+  'reports-on-request': 'quarterly_report',
 };
 
 /**

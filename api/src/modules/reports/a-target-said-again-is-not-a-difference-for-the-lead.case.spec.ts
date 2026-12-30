@@ -1,5 +1,8 @@
+import { theWaitsAsTheAccountReadsThem } from '../account/the-account';
 import { PartyType } from '@prisma/client';
 import { forTheLeadFrom, type Reader } from './what-today-reads-from-the-record';
+/* Today reads each target through where-each-thing-stands-now.ts once, in its loader (one-source audit R3, 20 December), so the record
+   handed to it carries its targets as `theTargets`. */
 
 /**
  * A DIFFERENCE THAT IS ONLY A TARGET SAID AGAIN IS NOT ONE, ON TODAY AND THE WEEKLY REPORT TOO (Hafsah's points 9 and 25, 18
@@ -58,7 +61,7 @@ function theListFor(kindOfWork: string | null, switchOn: boolean, mark = false) 
     wordedLine: { findUnique: async () => null },
   };
   const reader: Reader = { userId: 'u-grace', isAdmin: false };
-  return forTheLeadFrom(prisma, 'g1', { ground, participants: PEOPLE, checkIns: [], nameOf: (pid: string) => PEOPLE.find((p) => p.id === pid)?.user.firstName ?? 'a colleague' } as any, reader, 8, { markTargetsSaidAgain: mark });
+  return forTheLeadFrom(prisma, 'g1', { waits: theWaitsAsTheAccountReadsThem((ground as any).dependencies ?? []), ground, theTargets: (ground as any).objectives ?? [], participants: PEOPLE, checkIns: [], nameOf: (pid: string) => PEOPLE.find((p) => p.id === pid)?.user.firstName ?? 'a colleague' } as any, reader, 8, { markTargetsSaidAgain: mark });
 }
 
 describe('Grace\'s list of what only she can settle, on a sales check-in with Release 1\'s switch on', () => {
@@ -73,7 +76,11 @@ describe('Grace\'s list of what only she can settle, on a sales check-in with Re
   it('names only the people who said something: Mercy, whose side on the report is empty, is not one of them', async () => {
     const out = (await theListFor('sales team', true))!;
     const why = out.find((x) => x.decide.startsWith('Agree on one consistent way'))!.why;
-    expect(why).toBe('How sales are counted and tracked against the overall team goal. You, Kevin Omondi and Joseph Kariuki said different things about this.');
+    /* Changed 6 December (second review, group D, the Today row): Today says a difference the way the board does (board/a-difference-said-once).
+       These sides were written before each side was a whole sentence naming its speaker, so Today names who saw it differently, and about
+       what, rather than putting names in front of sides it cannot read as theirs. Mercy is still not named. */
+    expect(why).toBe('You, Kevin Omondi and Joseph Kariuki see differently how sales are counted and tracked against the overall team goal.');
+    expect(why).not.toMatch(/Mercy/);
   });
 
   it('the weekly report keeps it marked when it is built, so its read decides by the switch', async () => {

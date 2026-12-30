@@ -64,8 +64,8 @@ export function askAgain(): string {
   );
 }
 
-/** What to say once it is set, so somebody knows exactly what happened. */
-export function whatWasDone(fileName: string, who: WhoFor): string {
+/** Who can read it once it is set, said through whatWasDone (what-was-done.ts) only when the write went through. */
+export function whoCanReadIt(fileName: string, who: WhoFor): string {
   const chosen = WHO_IT_COULD_BE_FOR.find((o) => o.value === who)!;
   return `"${fileName}" - ${chosen.said}`;
 }

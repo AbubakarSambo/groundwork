@@ -245,7 +245,7 @@ describe('GW-PRI-05: release() is scoped to the requesting org', () => {
         /* The notifier reads the ground again by id, with everyone's address on it. */
         findUnique: jest.fn(async () => ground),
       },
-      report: { update: jest.fn(async () => ({ releasedAt: new Date() })) },
+      report: { findUnique: jest.fn(async () => ground.report), update: jest.fn(async () => ({ releasedAt: new Date() })) },
       /*
        * Added 22 November 2026: only people who joined are told a report is ready (fix plan 16 November, group 6), read from their
        * check-ins. Both people here answered session 1, so both are owed the mail; none closed quietly having said nothing.

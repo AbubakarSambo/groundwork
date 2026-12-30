@@ -21,7 +21,8 @@ describe('the session-ready sweep', () => {
     /* The one addition is `missed`, the product's own decision-136 lines folded into the opening (reviewer, 14 October); nothing the person wrote. */
     /* And `groundId`, only to find whether WhatsApp is on for its organisation (fix list, item 5). */
     /* And `opening`, the direct morning's personal line, built by the product from the record and given only where the switch is on (20 October). */
-    expect(service).toMatch(/async sendSessionReady\(email: string, groundLabel: string, checkInUrl: string, simplerWords\?: boolean \| null, missed\?: string\[\] \| null, groundId\?: string, opening\?: \{ subject: string; line: string \} \| null\)/);
+    /* And `firstName`, only for the headline (30 December 2026, every email looks right). */
+    expect(service).toMatch(/async sendSessionReady\(email: string, groundLabel: string, checkInUrl: string, simplerWords\?: boolean \| null, missed\?: string\[\] \| null, groundId\?: string, opening\?: \{ subject: string; line: string \} \| null, firstName\?: string \| null\)/);
     expect(sweep).toMatch(/theMissedNoticeToFold\(this\.prisma, p\.userId, p\.id, now\)/);
   });
 });
@@ -40,12 +41,17 @@ describe('an invitation', () => {
       expect(src).toContain('inviteExpiryFrom()');
     }
   });
-  it('is warned about two days out and its lapse is told to the lead, each once', () => {
-    expect(cron).toMatch(/@Cron\('0 7 \* \* \*', \{ timeZone: 'UTC' \}\)\s*async tellThemBeforeAnInviteLapses\(\)/);
+  /* Changed 1 December 2026 (Halden round 3, group 11, R32): the lapse is no longer an email of its own for each invitation. It is one
+     line in the lead's morning, said once (the-direct-morning.ts, theInvitationsThatLapsed), and what she reads is checked in
+     the-risk-writer-reads-her-rules-and-the-date.spec.ts. */
+  it('is warned about two days out, and its lapse is one line in the lead\'s morning, each once', () => {
+    expect(cron).toMatch(/@Cron\('0 5 \* \* \*', \{ timeZone: 'UTC' \}\)\s*async tellThemBeforeAnInviteLapses\(\)/);
     expect(cron).toContain('inviteExpiryWarnedAt: null');
-    expect(cron).toContain('inviteLapsedToldAt: null');
     expect(cron).toMatch(/sendInviteAboutToLapse\(p\.email, p\.ground\.label, this\.email\.buildInviteUrl\(p\.inviteToken!\), p\.id\)/);
-    expect(cron).toMatch(/sendInviteLapsed\(p\.ground\.initiator\.email/);
+    expect(cron).not.toMatch(/sendInviteLapsed/);
+    const morning = strip(readFileSync(join(__dirname, '..', 'engagement', 'the-direct-morning.ts'), 'utf8'));
+    expect(morning).toContain('inviteLapsedToldAt: null');
+    expect(morning).toContain('inviteLapsedToldAt: now');
   });
   it('and the preview route is throttled like every other public token route', () => {
     const controller = strip(readFileSync(join(__dirname, '..', 'participants', 'participants.controller.ts'), 'utf8'));

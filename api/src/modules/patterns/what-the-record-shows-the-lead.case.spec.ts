@@ -42,13 +42,13 @@ describe('what the record shows the lead', () => {
     const brian = lines.filter((l) => l.participantId === FIXTURE.people.Brian.participantId);
     const david = lines.filter((l) => l.participantId === FIXTURE.people.David.participantId);
     const aisha = lines.filter((l) => l.participantId === FIXTURE.people.Aisha.participantId);
-    expect(brian.find((l) => l.heading === 'Brian has let 4 promised days pass without the work done.')).toMatchObject({
+    expect(brian.find((l) => l.heading === 'Brian has let four promised days pass without the work done.')).toMatchObject({
       kind: 'attention', yours: false, canAnswer: false,
       /* Batch 2, group 3: quoted by the one function (their-words-as-said.ts), because Brian typed these words word for word. */
       whatHappened: expect.stringContaining('On 16 November, the words were “The Kasarani Foods submissions draft is still not sent”.'),
       howOften: 'This rests on 4 separate things from 2 check-ins.',
     });
-    expect(david.map((l) => [l.kind, l.heading])).toEqual([['good', 'David has shown proof for 4 pieces of work.']]);
+    expect(david.map((l) => [l.kind, l.heading])).toEqual([['good', 'David has shown proof for four pieces of work.']]);
     expect(aisha.filter((l) => l.kind === 'attention')).toEqual([]);
     /* No label on a person, in anything the lead reads. */
     expect(JSON.stringify(lines)).not.toMatch(/\b(PIP|exit|at risk|underperform|lazy)\b/i);

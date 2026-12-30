@@ -1,5 +1,7 @@
 import { A_FORTNIGHT, waysThrough, type Effort } from '../conversation/a-blocker-is-not-a-blocker-until-you-have-tried';
 import { carriesANumber } from '../reports/a-number-written-as-a-word-is-a-number';
+import { theyHaveAnsweredAndItIsBeingRead } from '../conversation/the-read-is-owed';
+import { whatTheyTriedInFull } from '../grounds/a-wait-is-the-speakers-account';
 
 /**
  * THE ONE PAGE A MANAGER ACTUALLY OPENS.
@@ -41,14 +43,17 @@ export interface PersonRow {
   /** Their own target from the board, where one belongs to them. */
   target: number | null;
   count: number;
-  /** Have they answered the round that is currently open. */
+  /** Have they answered the round that is currently open, as the round owner counts it (theSessionAndItsCount). True for somebody the round does not count, so nothing is said about it. */
   answeredThisRound: boolean;
+  /** The team's round they are counted in, as the round owner numbers it: "has not checked in to check-in 2 yet". */
+  round?: number | null;
   /** How many rounds have opened for them in all. */
   roundsSoFar: number;
   /** What they have said is in their way, oldest first. */
   /** `onTheReader`: what they wait on is with the person reading the board (request 65). */
   /** `since`: the day it began, said in place of a count of days (request 117, part 9). `days` is measured to the record's own clock. */
-  inTheWay: { what: string; owner: string | null; days: number; tried: Effort; onTheReader?: boolean; since?: string | null }[];
+  /** `triedSaid`: what they said they tried, as the record keeps it, said only through whatTheyTriedInFull (N4: D-02-R11-02). */
+  inTheWay: { what: string; owner: string | null; days: number; tried: Effort; onTheReader?: boolean; since?: string | null; triedSaid?: string | null; triedSaidAt?: Date | string | null; createdAt?: Date | string | null }[];
   /**
    * WHETHER ANYTHING THEY SAID THIS ROUND CAN BE CHECKED: the check-in's own read of how checkable
    * their answers were, and, for a check-in not read yet, whether the record of it holds a number, a
@@ -61,6 +66,20 @@ export interface PersonRow {
    * count yet"; this puts back what the prototype shows. Only whoever runs the check-in reads it.
    */
   saidAnythingCheckable: boolean;
+  /**
+   * STARTED THIS CHECK-IN AND NOT FINISHED IT, by the one count (reports/how-many-have-answered.ts: `started`). Mercy Jeptoo's row said
+   * "Mercy Jeptoo has checked in" above the count's "Mercy has started and not finished yet" (D-12-R3-02), and before that "Groundwork is
+   * reading her answers" for a check-in open for days (D-01-R5-01, D-03-R4-02). One count says both.
+   */
+  startedNotFinished?: boolean;
+  /**
+   * WHAT THEY ANSWERED OR SENT IS STILL BEING READ, by the one pending state (conversation/the-read-is-owed.ts; D-03-R8-01). Halima gave 9 of
+   * the 24 pages and a day, and for minutes her row said "Nothing Halima Said said in this check-in can be checked yet." over a read that had
+   * not landed.
+   */
+  beingRead?: boolean;
+  /** What they said of their own target, beside it while it is not the count (what-people-said-against-a-target, D-03-R5-03). */
+  saidOfTheirTarget?: string | null;
   /** How many check-ins in a row they missed just before their latest one (night quality run 1: Jared missed two, then answered). */
   missedJustBefore?: number;
   /** How many of their check-ins in a row, up to this one, had nothing checkable. */
@@ -103,6 +122,9 @@ export type Reason =
   | 'something in the way two weeks'
   | 'behind the pace'
   | 'nothing checkable'
+  /* What they answered or sent is still being read: nothing about it is said until it is (D-03-R8-01). */
+  | 'being read'
+  | 'not finished'
   | 'waiting on someone'
   | 'nothing to do'
   | 'not let in'
@@ -110,7 +132,7 @@ export type Reason =
   | 'not joined';
 
 /** Ordered worst first. The order IS the product; a manager reads down until it stops mattering. */
-const ORDER: Reason[] = ['has not answered', 'something in the way two weeks', 'behind the pace', 'nothing checkable', 'waiting on someone', 'nothing to do', 'not let in', 'not joined'];
+const ORDER: Reason[] = ['has not answered', 'something in the way two weeks', 'behind the pace', 'not finished', 'being read', 'nothing checkable', 'waiting on someone', 'nothing to do', 'not let in', 'not joined'];
 
 /**
  * A NUMBER, A DATE OR A DOCUMENT, READ OFF ONE LINE OF THE RECORD.
@@ -158,8 +180,9 @@ function sittingUnchased(row: PersonRow) {
 export function whyThisRow(row: PersonRow, roundsPlanned: number | null): Reason {
   if (row.notLetIn) return 'not let in';
   if (row.notJoinedYet) return 'not joined';
-  if (!row.answeredThisRound) return 'has not answered';
+  if (!row.answeredThisRound) return row.startedNotFinished ? 'not finished' : 'has not answered';
   if (sittingUnchased(row).length) return 'something in the way two weeks';
+  if (row.beingRead) return 'being read';
   if (behindThePace(row, roundsPlanned)) return 'behind the pace';
   if (!row.saidAnythingCheckable) return 'nothing checkable';
   /*
@@ -232,31 +255,38 @@ export function whatHappened(row: PersonRow, reason: Reason, roundsPlanned: numb
         : `${start} was not let in, so there is nobody to ask.`;
     case 'has not answered': {
       const w = theWaitToSay(row);
-      return w ? `${start} has not checked in yet, and ${aWaitInWords(w)}.` : `${start} has not checked in yet.`;
+      /* The round is named, never "not checked in yet" as if never (D-08-R17-02): Faith had checked in to check-in 1. */
+      const toIt = row.round ? ` to check-in ${row.round}` : '';
+      return w ? `${start} has not checked in${toIt} yet, and ${aWaitInWords(w)}.` : `${start} has not checked in${toIt} yet.`;
     }
     case 'not joined':
-      return `${start} was invited and has not joined yet.`;
+      return `${start} has not joined yet.`;
     case 'something in the way two weeks': {
       const oldest = sittingUnchased(row)[0];
       /* The day it began, never a count of days from the reading (request 117, part 9). */
       const days = `${oldest.days} ${oldest.days === 1 ? 'day' : 'days'}`;
       if (oldest.onTheReader) return oldest.since ? `${start} has been waiting on you for ${oldest.what} since ${oldest.since}.` : `${start} has been waiting ${days} on you for ${oldest.what}.`;
       const sat = oldest.since ? `since ${oldest.since}` : `for ${days}`;
-      if (oldest.tried === 'nothing') {
+      const tried = whatTheyTriedSaid(row, oldest);
+      if (!tried) {
         return `${start} has had something in the way ${sat}, and nobody has said yet what was tried to clear it. Finding out who could clear it, and asking them, would move it.`;
       }
-      return `${start} has had something in the way ${sat}, and so far it has only been asked about. Chasing it, or asking someone else, would move it.`;
+      return `${start} has had something in the way ${sat}. ${tried} Chasing it, or asking someone else, would move it.`;
     }
     case 'behind the pace': {
       const gone = Math.min(row.roundsSoFar, roundsPlanned ?? row.roundsSoFar);
-      const rounds = `${gone} of the ${roundsPlanned} rounds ${gone === 1 ? 'has' : 'have'} gone`;
+      const rounds = `${gone} of the ${roundsPlanned} check-ins ${gone === 1 ? 'has' : 'have'} passed`;
       return `${start} is at ${row.count} of ${row.target}, and ${rounds}. At this pace, ${row.target} would not be reached by the end.`;
     }
     case 'nothing checkable': {
       const n = row.nothingCheckableInARow ?? 1;
       const again = n >= 2 ? ` This is the ${ORDINAL[n] ?? `${n}th`} ${row.roundIsA ?? 'check-in'} in a row.` : '';
-      return `Nothing ${mid} said this round can be checked yet.${again} A number, a date or a document for what moved would change that.`;
+      return `Nothing ${mid} said in this check-in can be checked yet.${again} A number, a date or a document for what moved would change that.`;
     }
+    case 'not finished':
+      return row.round ? `${start} has started check-in ${row.round} and not finished it yet.` : `${start} has started this check-in and not finished it yet.`;
+    case 'being read':
+      return theyHaveAnsweredAndItIsBeingRead([start]) ?? `${start} has answered.`;
     case 'waiting on someone':
       return `${start} has checked in, and ${aWaitInWords(theWaitToSay(row)!)}.`;
     case 'nothing to do':
@@ -288,6 +318,8 @@ export interface Ranked {
   nameIsTheirRole: boolean;
   target: number | null;
   count: number;
+  /** What they said of their own target while it is not the count, said in place of "has none of" (D-03-R5-03). */
+  saidOfTheirTarget: string | null;
   reason: Reason;
   /** What happened and what would change it, in full sentences. The only words about the row a lead reads. */
   says: string;
@@ -300,19 +332,13 @@ export interface Ranked {
 }
 
 /**
- * WHAT THEY HAVE SAID THEY TRIED, as the end of a sentence about them.
- *
- * `HOW_HARD_THEY_TRIED` next door says the same thing in the clipped form the conversation's own
- * notes use ("asked once"), and this row is read by a person, so it is said in full here. The tiers
- * are the same five; only escalated and went-around never reach this, because nothing is asked then.
+ * WHAT THEY HAVE SAID THEY TRIED, as a sentence of its own: their words with the day, from the one owner every page reads
+ * (whatTheyTriedInFull). This row had its own list of five tier phrases, made from a word list over their words, so one phone call
+ * read "it has been taken above the person it was with" (N4: D-02-R11-02). Where nothing tried is on record, it says so.
  */
-const WHAT_THEY_TRIED_SAID_IN_FULL: Record<Effort, string> = {
-  'nothing': 'nobody has said yet what was tried',
-  'asked-once': 'so far they have asked about it once',
-  'asked-again': 'so far they have asked about it more than once, the same way each time',
-  'escalated': 'it has been taken above the person it was with',
-  'went-around': 'they found another way through',
-};
+function whatTheyTriedSaid(row: PersonRow, b: PersonRow['inTheWay'][number]): string {
+  return whatTheyTriedInFull(b, subjectFor(row, true));
+}
 
 /**
  * THE THING TO ASK FOR, drawn from the oldest unchased blocker, or nothing.
@@ -335,7 +361,9 @@ export function whatToAskFor(row: PersonRow, alreadySaid: boolean | 'the wait' =
   const them = subjectFor(row, false).replace(/^(?:a|an|one|another)\s+(?:[a-z]+\s+)?colleague$/, 'this colleague');
   /* Somebody an admin did not let in cannot be asked to do anything (screens request 85). */
   if (row.notLetIn) return null;
-  if (!row.answeredThisRound) return `Ask ${them} to check in.`;
+  /* Nor can somebody who has not joined: they have nothing to check in to yet, and before an admin approves the check-in nobody is invited (D-113). */
+  if (row.notJoinedYet) return null;
+  if (!row.answeredThisRound) return row.startedNotFinished ? `Ask ${them} to finish the check-in.` : `Ask ${them} to check in.`;
   const worst = [...row.inTheWay]
     .filter((b) => b.tried !== 'escalated' && b.tried !== 'went-around')
     .sort((a, b) => b.days - a.days)[0];
@@ -343,7 +371,7 @@ export function whatToAskFor(row: PersonRow, alreadySaid: boolean | 'the wait' =
      checkable. The prototype's rows carry one, such as "Name each customer" or "Ask for a buying date". */
   const askForSomethingCheckable = row.noProof
     ? `Ask ${them} for a photo, a message or a document that shows what moved.`
-    : `Ask ${them} for a number or a date for what moved this round.`;
+    : `Ask ${them} for a number or a date for what moved since the last check-in.`;
   if (!worst && !row.saidAnythingCheckable) return askForSomethingCheckable;
   if (!worst) return null;
   /*
@@ -387,14 +415,15 @@ export function whatToAskFor(row: PersonRow, alreadySaid: boolean | 'the wait' =
     : `Ask ${them} to ${first.charAt(0).toLowerCase()}${first.slice(1)}`;
   if (alreadySaid === 'the wait') {
     /* The row's own sentence already says the wait and since when; the ask adds only what was tried, and the ask (request 117, part 7). */
-    const tried = WHAT_THEY_TRIED_SAID_IN_FULL[worst.tried];
-    return `${tried.charAt(0).toUpperCase()}${tried.slice(1)}. ${theAsk}`;
+    return `${whatTheyTriedSaid(row, worst) || 'Nobody has said yet what was tried.'} ${theAsk}`;
   }
   if (alreadySaid) return theAsk;
   /* "has been waiting 0 days" was read live on run-14. Something that came up today says so. */
-  if (worst.since) return `${start} has been waiting on ${worst.what} since ${worst.since}, and ${WHAT_THEY_TRIED_SAID_IN_FULL[worst.tried]}. ${theAsk}`;
+  const tried = whatTheyTriedSaid(row, worst);
+  const andWhatWasTried = tried ? `. ${tried}` : ', and nobody has said yet what was tried.';
+  if (worst.since) return `${start} has been waiting on ${worst.what} since ${worst.since}${andWhatWasTried} ${theAsk}`;
   const since = worst.days === 0 ? 'is waiting' : `has been waiting ${worst.days} ${worst.days === 1 ? 'day' : 'days'}`;
-  return `${start} ${since} on ${worst.what}, and ${WHAT_THEY_TRIED_SAID_IN_FULL[worst.tried]}. ${theAsk}`;
+  return `${start} ${since} on ${worst.what}${andWhatWasTried} ${theAsk}`;
 }
 
 /** Whether what they said they are waiting on names somebody: a name, or a role that is a person. */
@@ -433,6 +462,7 @@ export function whereEachPersonIs(rows: PersonRow[], roundsPlanned: number | nul
         nameIsTheirRole: r.nameIsTheirRole === true,
         target: r.target,
         count: r.count,
+        saidOfTheirTarget: r.saidOfTheirTarget ?? null,
         reason,
         says: reason === 'nothing to do' && ask && !r.inTheWay.some((b) => b.onTheReader)
           /* Not "nothing here needs you" over a row that then asks for something (read live, run-14). */
@@ -497,7 +527,7 @@ export function notNothingWhereThePageSaysSomething<T extends { participantId: s
  * The rest of the finding stays as the report wrote it. Null where nothing is left.
  */
 const SMALL_WORDS = new Set(['the', 'a', 'an', 'for', 'to', 'of', 'on', 'and', 'from', 'with', 'about', 'their', 'your', 'this', 'that', 'send', 'sent', 'get', 'give']);
-const wordsIn = (t: string) => (t.toLowerCase().match(/[a-z][a-z'-]+/g) ?? []).filter((w) => w.length >= 3 && !SMALL_WORDS.has(w));
+const wordsIn = (t: string) => ((t.toLowerCase().match(/[a-z][a-z'-]+/g) ?? []) as string[]).filter((w) => w.length >= 3 && !SMALL_WORDS.has(w));
 export function aFindingThatDoesNotSayTheWaitAgain(finding: string, waitsTheRowSays: readonly string[]): string | null {
   const text = (finding ?? '').trim();
   if (!text || !waitsTheRowSays.length) return text || null;

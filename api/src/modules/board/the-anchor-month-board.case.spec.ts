@@ -79,7 +79,7 @@ describe('the month board, as the lead reads it', () => {
     expect(b.wherePerspectivesDiffer).toEqual(['No two people have described the same thing differently so far.']);
     expect(b.whatIsStillGettingInTheWay).toEqual(['Baraka is waiting on Rukia for the sales deck.']);
     expect(b.whatGroundworkIsWorkingOnNext).toEqual([
-      'Two people have not answered this round yet. They’re being asked.',
+      'Two people have not answered this check-in yet. They’re being asked.',
       'One thing people said they’d do is still open.',
       'Somebody is still waiting on one thing.',
     ]);
@@ -189,7 +189,8 @@ describe('piece 22, as the review asked', () => {
     expect(b.yourPartInMovingThings).toBe('You committed to send your manager the deck, and you say it is done.');
   });
   it.each([
-    ['PROVEN', 'Rukia committed to send the deck to the client, and a document Rukia added shows it is done.', 'You committed to send the deck to the client, and a document you added shows it is done.'],
+    /* A document on record, not one Rukia added: proof anybody sent closes a promise now (Halden round 3, group 8). */
+    ['PROVEN', 'Rukia committed to send the deck to the client, and a document on record shows it is done.', 'You committed to send the deck to the client, and a document on record shows it is done.'],
     ['CONFIRMED', 'Rukia committed to send the deck to the client, and the colleague who was waiting on it confirmed it is done.', 'You committed to send the deck to the client, and the colleague who was waiting on it confirmed it is done.'],
     ['SAID', 'Rukia committed to send the deck to the client, and Rukia says it is done.', 'You committed to send the deck to the client, and you say it is done.'],
   ])('settled %s: the lead and Rukia read how it is known', async (settledBy, lead, rukia) => {

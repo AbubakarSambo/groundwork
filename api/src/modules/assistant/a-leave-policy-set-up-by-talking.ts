@@ -218,8 +218,20 @@ function holidaysIn(t: string, office: string | null): { office: string | null; 
 /**
  * One answer read into the policy. Returns the policy with the answer in it, or the question to ask again in plain words. Nothing
  * is stored here.
+ *
+ * AN ANSWER IS TAKEN ONLY WHEN THE LEAVE RULES WOULD KEEP IT (20-day run day 01, D-137). The say-back and the yes both read the policy
+ * through changeLeaveRules, the one owner of what leave rules may hold. An answer it refuses was taken here before, so the say-back
+ * dropped the whole policy, her 22 days and her working week with it, while saying "It is all in the list above". Now such an answer is
+ * not taken, its question stays open, and the plan always holds only what can be said back and stored.
  */
 export function takeAPolicyAnswer(policy: LeavePolicyPlan | undefined, key: string, message: string, known: Known): { policy: LeavePolicyPlan } | { again: string } {
+  const read = aPolicyAnswer(policy, key, message, known);
+  if ('again' in read) return read;
+  const kept = changeLeaveRules({}, thePolicyAsRules(read.policy, undefined));
+  return 'rules' in kept ? read : { again: kept.refused };
+}
+
+function aPolicyAnswer(policy: LeavePolicyPlan | undefined, key: string, message: string, known: Known): { policy: LeavePolicyPlan } | { again: string } {
   const t = (message ?? '').trim().replace(/[ \t]+/g, ' ');
   const p: LeavePolicyPlan = JSON.parse(JSON.stringify(policy ?? {}));
   if (!t) return { again: 'I did not catch an answer there. Could you say it again?' };
@@ -423,16 +435,17 @@ export function policyFromStored(rules: LeaveRules, places: { offices: { name: s
       key: k.key, name: k.name, per: k.per === 'occasion' ? 'occasion' : 'year', days: k.days,
       ...(k.paid !== undefined ? { paid: k.paid } : {}),
       ...(k.noticeDays !== undefined ? { noticeDays: k.noticeDays } : {}),
-      ...(k.whoFor ? { whoFor: k.whoFor } : {}),
+      /* A kind kept with nobody named is for everyone, and one kept with no document needs none: answered, never asked again (D-091). */
+      whoFor: k.whoFor || null,
       ...(k.adoptive !== undefined ? { adoptive: k.adoptive } : {}),
-      ...(k.document ? { document: { what: k.document, after: k.documentAfterDays ?? 0 } } : {}),
+      document: k.document ? { what: k.document, after: k.documentAfterDays ?? 0 } : null,
       ...(k.everyDay ? { everyDay: true } : {}),
     }));
   }
   /* Only what an admin has set is read back as answered; a calendar never set is asked. */
   const set = !!(rules.workingWeek || rules.weekendsCount || rules.holidaysCount || rules.country || rules.accrual || rules.yearStarts || rules.carryOver);
+  if (!rules.kinds?.length && (set || rules.noticeDays != null)) { p.kinds = []; p.noticeDays = rules.noticeDays ?? 0; }
   if (set) {
-    if (!rules.kinds?.length) { p.kinds = []; p.noticeDays = rules.noticeDays ?? 0; }
     p.week = rules.workingWeek ?? MONDAY_TO_FRIDAY;
     p.weekendsCount = !!rules.weekendsCount;
     p.holidaysCount = !!rules.holidaysCount;
@@ -469,14 +482,22 @@ export function thePolicySaid(policy: LeavePolicyPlan | undefined, days: number 
     out.push(`Everybody not tied to an office follows the public holidays of ${p.country ?? 'your organisation'}.`);
   } else if (p.offices) out.push('You have no offices in other countries.');
   if (p.holidays?.length) {
-    const places = [...new Set(p.holidays.map((h) => h.office))];
-    for (const place of places) {
-      const list = p.holidays.filter((h) => h.office === place).sort((a, b) => a.on.localeCompare(b.on));
-      const where = place ? `the ${place} office` : (p.country ?? 'your organisation');
-      out.push(`The public holidays for ${where} are ${andList(list.map((h) => `${h.name} on ${saidAsADay(h.on)}`))}.`);
+    /*
+     * EACH LIST ONCE (20-day run day 01, the long say-back). An office in the organisation's own country has the same holidays, and they were
+     * said twice. Places with the same list are said together, by country, or by office where an office's list is its own.
+     */
+    const lists = new Map<string, { where: string[]; list: string }>();
+    for (const place of [...new Set(p.holidays.map((h) => h.office))]) {
+      const list = andList(p.holidays.filter((h) => h.office === place).sort((a, b) => a.on.localeCompare(b.on)).map((h) => `${h.name} on ${saidAsADay(h.on)}`));
+      const country = place ? p.offices?.find((o) => o.name === place)?.country ?? null : p.country ?? null;
+      const where = country ?? (place ? `the ${place} office` : 'your organisation');
+      const e = lists.get(list) ?? { where: [], list };
+      if (!e.where.includes(where)) e.where.push(where);
+      lists.set(list, e);
     }
+    for (const e of lists.values()) out.push(`The public holidays for ${andList(e.where)} are ${e.list}.`);
     /* Found with the real model, 20 November 2026: it drafted Eid al-Fitr 2027 on 9 May and Eid al-Adha on 16 July, both wrong. Holidays set by the moon are not guessed. */
-    if (p.holidaysDrafted) out.push('I drafted these dates, so please check each one before you say yes. Once you say yes, they count as public holidays in everybody’s leave. Holidays that follow the moon, such as Eid, are not in this list, because their dates are set when they are announced. Add each one when its date is announced, on the Suites page under the leave settings, in Add a public holiday.');
+    if (p.holidaysDrafted) out.push('I drafted these dates, so please check each one before you say yes. Holidays that follow the moon, such as Eid, are not listed, because their dates are set when they are announced. You can add each one on the Suites page when it is.');
   } else if (p.usualHolidays && p.country) {
     out.push(`I could not draft the public holidays of ${p.country}, so none are set yet. You can add them on the Suites page.`);
   }

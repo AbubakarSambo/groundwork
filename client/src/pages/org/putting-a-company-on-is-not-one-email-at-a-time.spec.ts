@@ -22,9 +22,9 @@ const ONE = readFileSync(join(__dirname, 'OnePersonPage.tsx'), 'utf8')
 
 describe('pasting a company in', () => {
   it('checks the list before anything is sent, and offers the rest only while it is still a check', () => {
-    /* The team picked for the list goes with it (Hafsah, 21 November 2026). */
-    expect(INVITE).toContain('mutationFn: () => pasteMany(pasted, true, role, team)')
-    expect(INVITE).toContain("a.rows.every((r) => r.result === 'invited')")
+    /* The team picked for the list goes with it (Hafsah, 21 November 2026), and the check-ins they join with it (the 19 December demo run, F1.6, e839ab6d2). */
+    expect(INVITE).toContain('mutationFn: () => pasteMany(pasted, true, role, team, checkIns)')
+    expect(INVITE).toContain("a.rows.every((r) => r.result === 'invited' && !r.didYouMean)")
     expect(INVITE).toContain('answer.preview && canGo > 0')
   })
 
@@ -37,12 +37,16 @@ describe('pasting a company in', () => {
   it('previews and sends through one call, one flag apart', () => {
     const calls = INVITE.match(/apiClient\.post\('\/users\/invitations'/g) ?? []
     expect(calls).toHaveLength(1)
-    expect(INVITE).toContain('pasteMany(pasted, true, role, team)')
-    expect(INVITE).toContain('pasteMany(pasted, false, role, team)')
+    /* The check-ins picked go with both the check and the send (the 19 December demo run, F1.6), so the two stay one flag apart. */
+    expect(INVITE).toContain('pasteMany(pasted, true, role, team, checkIns)')
+    expect(INVITE).toContain('pasteMany(pasted, false, role, team, checkIns)')
   })
 
+  /* Updated: since the places on the plan are listed (the 19 December demo run, F1.6, ThePlacesOnYourPlan), the page says the plan's places,
+     how many are taken and how many are free above the form, before anything is sent, instead of "Your plan has room for N more". */
   it('says how many seats are left before the send, not during it', () => {
-    expect(INVITE).toContain('Your plan has room for ${answer.seatsLeft} more')
+    expect(INVITE).toContain('left on your plan')
+    expect(INVITE).toContain('Every place on your plan is taken')
     expect(INVITE).toContain('See the plans')
   })
 
@@ -62,13 +66,20 @@ describe('where each person got to', () => {
     /* Somebody on five check-ins who has answered none is not the same as somebody on none. */
     expect(statusWord(m({ state: 'signed in', checkInsOn: 5, checkInsAnswered: 0 }))).toBe('Not answered yet')
     expect(statusWord(m({ state: 'checked in', checkInsOn: 2, checkInsAnswered: 1 }))).toBe('Checking in')
-    expect(statusWord(m({ awaitingOrgApproval: true }))).toBe('Waiting to be let in')
+    expect(statusWord(m({ waitingToBeLetIn: true }))).toBe('Waiting to be let in')
     /* U.4 re-review: a guest added with no seat for them, as the prototype's row reads. */
     expect(statusWord(m({ role: 'GUEST', heldForASeat: true, state: 'signed in', checkInsOn: 1, checkInsNotOpened: 1 }))).toBe('No seat on your plan')
-    expect(statusWord(m({ role: 'GUEST', heldForASeat: false, state: 'signed in', checkInsOn: 1, checkInsNotOpened: 1 }))).toBe('Invited, not opened')
+    /*
+     * Updated for the 21 December demo run (F1.6): the server now works out "invited" from the person's rows in this organisation's
+     * check-ins (users.service.ts, whereTheyGotTo), so somebody added by name whose invitation went and was not opened arrives as
+     * state 'invited', never as 'signed in' with a count the page had to read again. The page reads the one state.
+     */
+    expect(statusWord(m({ role: 'GUEST', heldForASeat: false, state: 'invited', checkInsOn: 1, checkInsNotOpened: 1 }))).toBe('Invited, not opened')
     /* U.4 review: added by name, invitation not opened yet. It read "Signed in, not on a check-in". */
-    expect(statusWord(m({ state: 'signed in', checkInsOn: 1, checkInsAnswered: 0, checkInsNotOpened: 1 }))).toBe('Invited, not opened')
+    expect(statusWord(m({ state: 'invited', checkInsOn: 1, checkInsAnswered: 0, checkInsNotOpened: 1 }))).toBe('Invited, not opened')
     expect(statusWord(m({ state: 'signed in', checkInsOn: 2, checkInsAnswered: 0, checkInsNotOpened: 1 }))).toBe('Not answered yet')
+    /* The lead still holds the invitation: the check-in's own words, "Not invited yet", never "Invited, not opened" (F1.6). */
+    expect(statusWord(m({ isEmailVerified: false, state: 'not invited', checkInsOn: 1, checkInsAnswered: 0, checkInsNotOpened: 0 }))).toBe('Not invited yet')
     /*
      * REAL-USER WALK, KIJANI FOODS, FAULT 8D: somebody who only runs check-ins, and is never
      * expected to answer one, is not "not answered yet" - that reads as a thing still waiting on

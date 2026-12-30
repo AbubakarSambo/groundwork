@@ -1,5 +1,5 @@
 import { aRoutineWhatsApp } from '../engagement/one-routine-message-a-day';
-import { OUTSIDE_THE_WINDOW } from './a-message-outside-the-window';
+import { OUTSIDE_THE_WINDOW, ROUND_CLOSED_KIND } from './a-message-outside-the-window';
 import { FIRST_CONTACT_NOT_APPROVED } from './the-first-message-to-a-number';
 
 /**
@@ -37,7 +37,7 @@ export const anOpeningToldByEmailInstead = (checkInId: string) => `whatsapp-by-e
 
 /** Messages that already go by email, by their own sender, when WhatsApp does not take them: never a second email. */
 /* The lead's own nudge chooses its one channel itself (engagement/the-leads-own-nudge.ts), so it is never emailed a second time from here. */
-export const ALREADY_GO_BY_EMAIL: ReadonlySet<string> = new Set(['lead-summary', 'request-waiting', 'requests-waiting', 'request-decided', 'request-decided-with-reason', 'lead-nudge', 'year-end-draft-ready', 'year-end-final', 'introduction', 'team-introduction', 'team-ask', 'team-nudge']);
+export const ALREADY_GO_BY_EMAIL: ReadonlySet<string> = new Set(['lead-summary', 'direction-waiting', 'request-waiting', 'requests-waiting', 'request-decided', 'request-decided-with-reason', 'lead-nudge', 'year-end-draft-ready', 'year-end-final', 'introduction', 'team-introduction', 'team-ask', 'team-nudge', 'new-year', ROUND_CLOSED_KIND]);
 /** A check-in opening: told once, on one channel. */
 export const AN_OPENING: ReadonlySet<string> = new Set(['checkin-open', 'checkin-catch-up']);
 /** The emails that open a check-in for a person. */
@@ -58,7 +58,7 @@ export function theSenderFor(kind: string): string {
 export const oneMessage = (kind: string) => (kind === 'report-retry' ? 'report' : kind === 'checkin-catch-up' ? 'checkin-open' : kind);
 
 /**
- * THE SAME WORDS, TRUE IN AN EMAIL. A WhatsApp message says "you can answer right here" and "Reply START to begin", which are not true
+ * THE SAME WORDS, TRUE IN AN EMAIL. A WhatsApp message says "you can answer right here" and "Just reply when you are ready" (an approved template still says "Reply START to begin"), which are not true
  * of an email: those few phrases are said the way an email says them, and nothing else is changed.
  */
 export function theWordsForAnEmail(text: string): string {
@@ -68,7 +68,7 @@ export function theWordsForAnEmail(text: string): string {
     .replace(/\b([Yy])ou can answer here\b/g, '$1ou can answer it in Groundwork')
     .replace(/ Reply here when it opens and we'll begin\./g, ' You can answer it in Groundwork when it opens.')
     .replace(/ You will hear here when /g, ' You will be told when ')
-    .replace(/\s*Reply START to begin\./g, '')
+    .replace(/\s*(?:Reply START to begin|Write START to begin|Just reply when you are ready|Just write when you are ready)\./g, '')
     .replace(/\s*Reply STOP to stop these messages\./g, '')
     .replace(/\s*Not you\? Reply STOP\./g, '')
     .replace(/\s*If you would rather not hear from us here again today, reply "not now"\./g, '')
@@ -78,13 +78,18 @@ export function theWordsForAnEmail(text: string): string {
 
 /** The subject: the message's own first sentence, without its full stop. */
 export function theSubjectFor(text: string): string {
-  const firstSentence = (String(text ?? '').split(/(?<=[.!?])\s+/)[0] ?? '').trim().replace(/[.!]+$/, '');
+  /* "Hi Rita." says nothing in a list of emails: the sentence after it does. */
+  const firstSentence = (String(text ?? '').replace(/^(?:hi|hello|good (?:morning|afternoon|evening))\b[^.!?,\n]{0,40}[.!,]\s+(?=\S)/i, '').split(/(?<=[.!?])\s+/)[0] ?? '').trim().replace(/[.!]+$/, '');
   if (firstSentence.length <= 110) return firstSentence;
   return `${firstSentence.slice(0, 109).replace(/\s+\S*$/, '')}…`;
 }
 
-/** The key that says this message went by email once. */
-export function theOnceKey(kind: string, checkInId: string | null | undefined, to: string, now: Date): string {
+/**
+ * The key that says this message went by email once. A message that names what makes it one message (a carried message, by its own id) is
+ * once for that, so a second carry to the same person on the same day is its own message and goes (Halden round 3, group 12 review).
+ */
+export function theOnceKey(kind: string, checkInId: string | null | undefined, to: string, now: Date, oneMessageKey?: string | null): string {
+  if (oneMessageKey) return `whatsapp-by-email.${oneMessage(kind)}.${oneMessageKey}`;
   const day = now.toISOString().slice(0, 10);
   return checkInId ? `whatsapp-by-email.${checkInId}.${oneMessage(kind)}` : `whatsapp-by-email.${to}.${oneMessage(kind)}.${day}`;
 }

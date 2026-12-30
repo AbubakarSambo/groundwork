@@ -1,4 +1,5 @@
 import { targetsFor } from './whose-number-is-whose-business';
+import { A_NUMBER } from '../../common/a-number-as-written';
 /**
  * A TARGET THE LEAD HAS NOT SHARED STAYS WITH ITS OWNER, IN THE WORDS AS WELL AS THE NUMBERS.
  *
@@ -209,7 +210,7 @@ export function targetsInTheirRemit(text: string | null | undefined): number[] {
   const out: number[] = [];
   for (const sentence of String(text ?? '').split(/(?<=[.!?])\s+|\n+/)) {
     if (!SPEAKS_OF_A_TARGET.test(sentence)) continue;
-    for (const m of sentence.matchAll(/(?<![\p{L}\d.,])[N₦$£€]?\s?(\d[\d,]*(?:\.\d+)?)\s?(k|thousand|m|mn|million|bn|billion)?(?![\p{L}\d])/giu)) {
+    for (const m of sentence.matchAll(new RegExp(String.raw`(?<![\p{L}\d.,])[N₦$£€]?\s?(${A_NUMBER}(?:\.\d+)?)\s?(k|thousand|m|mn|million|bn|billion)?(?![\p{L}\d])`, 'giu'))) {
       const base = Number(m[1].replace(/,/g, ''));
       if (!Number.isFinite(base)) continue;
       const unit = (m[2] ?? '').toLowerCase();

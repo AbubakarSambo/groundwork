@@ -5,7 +5,8 @@ import { apiClient } from './client'
  * to the person who asked and refuses anybody else. The answers are the assistant's own words, as
  * typed blocks; the screen draws them and adds nothing to what they say.
  */
-export interface AskTurn { from: 'you' | 'groundwork'; says: string; at: string }
+/** `answers`: the id of the turn this one answers when it was said later, such as a report said under its "I am writing it now" line. */
+export interface AskTurn { id?: string; from: 'you' | 'groundwork'; says: string; at: string; answers?: string }
 
 export interface AskPage {
   canAsk: boolean
@@ -15,6 +16,8 @@ export interface AskPage {
   about: { id: string; label: string }[]
   /** Your own earlier questions and answers, oldest first. */
   turns: AskTurn[]
+  /** What was said back and still waits for your yes, so its Yes and No are drawn under your earlier answers (D-16-R8-03). */
+  sayBack?: { proposalId: string; summary: string } | null
   /**
    * ASK IS NAMED FOR THE ORGANISATION (decision 100, 5 October). The whole string, printed as it
    * arrives ("Ask Baridi"), never "Ask Groundwork" plus a name stitched on. "Ask Groundwork" only
@@ -64,7 +67,15 @@ export type ClaimBlock = { type: 'claim'; says: string; mark: string }
 /** Any block, as it arrives. The screen checks the shape before drawing it. */
 export type AskBlock = { type: string } & Record<string, unknown>
 
-export interface AskReply { blocks: AskBlock[]; composedBy: 'model' | 'rules'; lane: string }
+export interface AskReply {
+  blocks: AskBlock[]
+  composedBy: 'model' | 'rules'
+  lane: string
+  /** The answer could not be made just now because of a failure on our side. The question is kept and answered a minute or two later. */
+  notReached?: true
+  /** What was asked for is being made now (a report), and is said in this chat when it is ready. The id this reply is kept under, which that turn answers. */
+  comesLater?: string
+}
 
 export const askApi = {
   mine: (): Promise<AskPage> => apiClient.get<AskPage>('/ask').then(r => r.data),

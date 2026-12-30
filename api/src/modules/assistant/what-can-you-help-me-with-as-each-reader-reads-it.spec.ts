@@ -118,6 +118,22 @@ describe('what can you help me with', () => {
     expect(r.text).toContain('You can ask how your team is doing.');
   });
 
+  it('a person in check-ins reads them first: which is open now, which waits, and which she runs (Ebele, 10 December 2026)', async () => {
+    const s = svc({ role: 'MEMBER' });
+    s.prisma.groundParticipant = { findMany: jest.fn(async () => [
+      { groundId: 'g1', partyType: 'PARTICIPANT', ground: { label: 'County expansion' } },
+      { groundId: 'g2', partyType: 'PARTICIPANT', ground: { label: 'Agent activation' } },
+      { groundId: 'g3', partyType: 'INITIATOR', ground: { label: 'Kisumu field team' } },
+    ]) };
+    s.prisma.checkIn = { ...(s.prisma.checkIn ?? {}), findMany: jest.fn(async () => [{ participant: { groundId: 'g1' } }]) };
+    const r = await said(s, 'help');
+    expect(r.lane).toBe('what_can_you_do');
+    expect(r.text.split('\n\n').slice(0, 2)).toEqual([
+      'Your check-in for County expansion is open now. Say "start my check-in" to answer it. You also take part in Agent activation. It is not open for you right now, and I will tell you when it opens. You run Kisumu field team. Ask me how your team is doing on it, or say "start my check-in" to do your own.',
+      'Here is what else I can help you with.',
+    ]);
+  });
+
   it('a person with every suite off and no check-in is not offered what is not there', async () => {
     const s = svc({ leaveOff: true, spendOff: true });
     (s as any).service.timeSheets = undefined;

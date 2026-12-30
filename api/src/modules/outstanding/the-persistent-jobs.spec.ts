@@ -7,14 +7,15 @@ const NOW = new Date('2026-11-10T09:00:00Z');
 const day = (d: number) => new Date(NOW.getTime() - d * 86_400_000);
 
 describe('each principal has two standing jobs, made once', () => {
-  it('creates both with the names the spec gives, a default year-end deadline, and her as the one who may act', async () => {
+  it('creates both with the names the spec gives, no deadline nobody gave, and her as the one who may act', async () => {
     const o = anOrganisationForAnExecutive(NOW);
     await ensureThePrincipalsJobs(o.prisma, { organizationId: ORG, principalUserId: 'u-ebele', now: NOW });
     const rows = o.tables.persistentJob.rows;
     expect(rows.map((r: any) => r.title)).toEqual(['2026 annual report and presentation', '2026 outstanding matters and 2027 carry-forward register']);
     expect(rows.map((r: any) => r.kind)).toEqual(['annual_report', 'outstanding_register']);
     expect(rows[0]).toMatchObject({ state: 'collecting', authorisedActorUserId: 'u-ebele' });
-    expect((rows[0].deadline as Date).toISOString().slice(0, 10)).toBe('2026-12-31');
+    /* Changed 27 December 2026 (retest 35, D-17-R33-01): the end of the year it covers is not a deadline anybody gave, so none is written. */
+    for (const r of rows) expect(r.deadline ?? null).toBeNull();
     expect(THE_TWO_JOBS(2026).map((j) => j.title)).toEqual(rows.map((r: any) => r.title));
   });
 

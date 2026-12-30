@@ -18,7 +18,7 @@ const week = {
 describe('a thing to do ends before its reason starts', () => {
   it('reads as Grace should have read it on Friday 16 October', () => {
     expect(theRestOfTheWeekIn(week, 3)).toEqual([
-      'Here is what I would do this week.',
+      'Here is what needs you this week.',
       'Answer Joseph Kariuki on a decision on the price for Juja Hardware.',
       'Tell the team a sale counts only with a payment or a signed order. Kevin Omondi counted Kilele Hotel as sold on 12 October, and its payment record came on 13 October.',
       'Decide what to do about samples. Mercy Wairimu cannot move until it is settled, and it is waiting on Joseph Kariuki.',

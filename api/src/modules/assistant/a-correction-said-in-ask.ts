@@ -48,24 +48,25 @@ export function theCorrectionAnswered(found: { sentence: string; at: Date; label
   return 'Which line is wrong? Copy it here, or say it in your own words, and I will check it against what you wrote.';
 }
 
-/**
- * A CHANGE SAID IN ASK IS SHOWN BESIDE WHAT IT CHANGES, AND NEVER WRITTEN TO THE RECORD FROM ASK (polish rounds 1 and 3, 26 October 2026). Aisha wrote in Ask "I actually
- * don't need to reach out to Jamii Clinics for this", about a step she had given in her check-in, and read "I cannot answer that
- * one yet." A statement, not a question, about something they wrote, is their update: it is kept with their own words, beside the
- * line it changes, and they are told plainly where it went.
+/*
+ * A CHANGE SAID IN ASK IS SHOWN BESIDE WHAT IT CHANGES, AND NEVER WRITTEN TO THE RECORD FROM ASK (polish rounds 1 and 3, 26 October 2026). Aisha wrote
+ * in Ask "I actually don't need to reach out to Jamii Clinics for this", about a step she had given in her check-in, and read "I cannot answer
+ * that one yet." What the model reads as an update about something they wrote is shown beside the line it changes, and they are told plainly
+ * where to put it. The model decides it is an update (ask-understands-with-the-model.ts); the count of four words that decided it is gone
+ * (Halden quarter test, round 2, change A).
  */
-export function aChangeOfTheirs(message: string): boolean {
-  const m = String(message ?? '').trim();
-  return !!m && !/\?\s*$/.test(m) && m.split(/\s+/).length >= 4;
-}
 
-/** A sale, a payment or a signing said done: it is their word until something shows it (Joseph's "Mama Pima is a done deal"). */
-const SAID_DONE = /\b(?:done\s+deal|sold|paid|signed|closed|came\s+through|delivered)\b/i;
-
-export function theChangePutOnRecord(found: { sentence: string; at: Date; label: string | null }, message: string, onAPhoneChat = false): string {
-  const said = `I checked. On ${onTheDay(found.at)}${found.label ? `, in “${found.label}”,` : ','} you wrote: “${found.sentence.replace(/[“”"]/g, '')}”`;
-  const proof = SAID_DONE.test(message) ? ' It counts as done once something shows it, such as the payment message or the signed order.' : '';
-  return `${said} What you have just told me is not on your record yet.${proof} To put it there, ${onAPhoneChat ? 'say it in your next check-in' : 'press Add something on your check-in, or say it in your next check-in'}.`;
+/*
+ * An update is thanked first, as a colleague would, and never met with "I checked" as if it were a claim under test (channels month, run 9, R9-23).
+ * Nor is it asked for proof here: a word list decided that ("paid" in "Tomas still has not paid my December commission"), so Mercy's complaint
+ * about somebody else was told it "counts as done once something shows it" (D-243). Proof is asked for where a claim goes on the record, in the
+ * check-in, by the model reading what was claimed.
+ */
+/* What she already said stays on her record, so it is never called "not on your record" right after it is quoted to her (20-day run, day 01,
+   retest 14: Mercy's complaint about her commission). What she adds goes in her check-in, and anybody she wants told is told by the carry. */
+export function theChangePutOnRecord(found: { sentence: string; at: Date; label: string | null }, onAPhoneChat = false): string {
+  const said = `Thank you. On ${onTheDay(found.at)}${found.label ? `, in “${found.label}”,` : ','} you wrote “${found.sentence.replace(/[“”"]/g, '').trim().replace(/[.!?]+$/, '')}”, and that stays on your record.`;
+  return `${said} To add what you have just told me, ${onAPhoneChat ? 'say it in your next check-in' : 'press Add something on your check-in, or say it in your next check-in'}. If you want somebody told, tell me who, and I will pass it on.`;
 }
 
 /**

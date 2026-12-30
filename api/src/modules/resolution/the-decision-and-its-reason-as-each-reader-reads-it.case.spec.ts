@@ -1,3 +1,4 @@
+import { theWordsOf } from '../email/a-mail-as-it-is-read-for-specs';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { GroundScenario, GroundStatus, PartyType } from '@prisma/client';
 import { ResolutionService } from './resolution.service';
@@ -271,8 +272,8 @@ describe('request 123 item 8: the ending when Kwame leaves the role, as each per
     await svc.propose('g1', WAIRIMU, 'EXIT', 'The accounts did not come, and the stock problem was raised too late to fix.');
     const toWairimu = out.find((m) => m.to === 'wairimu@baridi.test')!;
     const toKwame = out.find((m) => m.to === 'kwame@baridi.test')!;
-    expect(toWairimu.html).toContain('The outcome is that Kwame\'s role does not continue. Kwame\'s history stays as it is.');
-    expect(toKwame.html).toContain('The outcome is that your role does not continue. Your history stays as it is.');
+    expect(theWordsOf(toWairimu)).toContain('Kwame\'s role does not continue. Kwame\'s history stays as it is.');
+    expect(theWordsOf(toKwame)).toContain('Your role does not continue. Your history stays as it is.'); /* Changed 30 December 2026 (every email looks right): said as its own sentence, in a block of its own. */
     for (const m of [toWairimu, toKwame]) expect(m.html).not.toMatch(/leaves the role|\b(?:his|her)\b history/i);
   });
 
@@ -280,8 +281,8 @@ describe('request 123 item 8: the ending when Kwame leaves the role, as each per
     const { email, out } = withRealEmail();
     const { svc } = world({ closed: false, email });
     await svc.propose('g1', WAIRIMU, 'KEEP', REASON);
-    expect(out.find((m) => m.to === 'wairimu@baridi.test')!.html).toContain('The outcome is that Kwame stays in the role.');
-    expect(out.find((m) => m.to === 'kwame@baridi.test')!.html).toContain('The outcome is that you stay in the role.');
+    expect(out.find((m) => m.to === 'wairimu@baridi.test')!.html).toContain('>Kwame stays in the role.<');
+    expect(out.find((m) => m.to === 'kwame@baridi.test')!.html).toContain('>You stay in the role.<');
   });
 
   it('on a drift check-in with one other person, the board names them to the lead once it is decided', () => {

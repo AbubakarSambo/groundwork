@@ -18,8 +18,10 @@ function everyTsx(dir: string): string[] {
   })
 }
 
-/** Not validation: EntryChatPage filters model-extracted mentions down to the ones that are addresses at all. */
-const NOT_VALIDATION = ['pages/enter/EntryChatPage.tsx']
+/** Not validation: EntryChatPage filters model-extracted mentions down to the ones that are addresses at all. TheTeamBox (Batch S)
+    tells the words of a person's name from the address on the same line ("Ruth Njeri, ruth@x.com"): anything with an @ is not part
+    of a name, whether or not it could receive mail, so the address rule would be the wrong question there. */
+const NOT_VALIDATION = ['pages/enter/EntryChatPage.tsx', 'components/gw/TheTeamBox.tsx']
 
 describe('the rule', () => {
   it('refuses what includes("@") let through, and accepts an address', () => {

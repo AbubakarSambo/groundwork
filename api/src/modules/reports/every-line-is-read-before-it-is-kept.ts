@@ -30,6 +30,7 @@
  *
  * Every rewrite and every drop is returned, so the caller can log each one.
  */
+import { theSentencesWithTheSpaceAfter } from '../../common/sentences';
 import { whatIsWrongWith, quotedSpansOf, AHit } from './a-line-a-person-can-read';
 import { quotationsIn } from './a-quote-is-what-they-said';
 
@@ -108,14 +109,8 @@ export function sentencesOf(text: string): string[] {
     from = q.end;
   }
   masked += text.slice(from);
-  const out: string[] = [];
-  let at = 0;
-  for (const m of masked.matchAll(/[.!?]+["”’)\]]*(?:\s+|$)|\n+/g)) {
-    const end = m.index! + m[0].length;
-    if (end > at) out.push(masked.slice(at, end));
-    at = end;
-  }
-  if (at < masked.length) out.push(masked.slice(at));
+  /* Any start: this reader is looking for a sentence that starts in lower case, so one may (common/sentences.ts). */
+  const out = theSentencesWithTheSpaceAfter(masked, { anyStart: true });
   return out.map((s) => s.replace(/(\d+)/g, (_m, n) => held[Number(n)] ?? ''));
 }
 

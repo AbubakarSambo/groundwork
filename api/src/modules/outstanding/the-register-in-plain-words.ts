@@ -48,9 +48,12 @@ function oneItem(r: TheRegisterRow, v: TheView): string {
   const when = whenIsIt(r, v);
   if (when) bits.push(when);
   const onWhom = r.dependency ? r.dependency.replace(/^Waiting on /, '') : null;
-  if (r.status === 'awaiting external party') bits.push(onWhom ? `it is waiting on ${onWhom}` : 'it is waiting on somebody outside');
-  else if (r.status === 'blocked') bits.push(onWhom ? `it is blocked while it waits on ${onWhom}` : 'it is blocked');
+  /* The day a wait began is the register's, from the one owner (whenAWaitBegan), so Ask never takes a day from somebody's words (D-08-R17-01). */
+  const since = r.waitingSince ? ` since ${theDay(r.waitingSince, v.now)}` : '';
+  if (r.status === 'awaiting external party') bits.push(onWhom ? `it has been waiting on ${onWhom}${since}` : `it has been waiting on somebody outside${since}`);
+  else if (r.status === 'blocked') bits.push(onWhom ? `it has been blocked${since} while it waits on ${onWhom}` : `it has been blocked${since}`);
   else if (r.status === 'awaiting decision') bits.push(`it is waiting for ${yours(v)} decision`);
+  else if (since && onWhom) bits.push(`it has been waiting on ${onWhom}${since}`);
   const sourceCount = r.sources.length;
   const tail = sourceCount > 1 ? ` I have it from ${sourceCount} places.` : '';
   const joined = bits.length === 1 ? `${bits[0]}.` : `${bits[0]}, and ${bits.slice(1).join(', and ')}.`;
@@ -107,6 +110,19 @@ export function whatNeedsTheDecisionSaid(register: TheRegister, v: TheView): str
   return parts.join('\n');
 }
 
+/**
+ * THE WHOLE REGISTER, FOR ASK TO READ (Halden quarter test, round 2, change B). "What needs my decision?" is answered by the model from the
+ * register and the record together, so it is given every matter as it stands, each decision with its options, and how each was said.
+ */
+export function theRegisterInFull(register: TheRegister, v: TheView): string {
+  if (!register.rows.length) return NOTHING_IN_THE_REGISTER(v);
+  return register.rows.map((r) => {
+    const d = r.decision ? ` The decision asked is "${r.decision.question.trim()}"${r.decision.options.length ? `, and the options are ${r.decision.options.join(', ')}` : ''}.` : '';
+    const settled = r.settledBy ? ` It was settled as ${r.settledBy.toLowerCase()}.` : '';
+    return `- ${oneItem(r, v)} Its status is ${r.status}.${d}${settled}${r.disputed ? ' Somebody said it is not backed up.' : ''}`;
+  }).join('\n');
+}
+
 const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
 
 /** Whether one person can finish or prove it within the week: an owner, nothing in the way, and a date that is close or past, or a "done" that needs one proof. */
@@ -147,7 +163,7 @@ function theFactOf(r: TheRegisterRow, v: TheView): string {
   if (when) bits.push(`${sentence(when)}`);
   const onWhom = r.dependency ? r.dependency.replace(/^Waiting on /, '') : null;
   if (r.status === 'awaiting decision') bits.push(`It waits for ${yours(v)} decision.`);
-  else if (onWhom) bits.push(`It waits on ${onWhom}.`);
+  else if (onWhom) bits.push(r.waitingSince ? `It has waited on ${onWhom} since ${theDay(r.waitingSince, v.now)}.` : `It waits on ${onWhom}.`);
   if (r.workstream) bits.push(`Workstream: ${r.workstream}.`);
   const from = [...new Set(r.sources.map((s) => `${s.from} on ${DAYS_OF(s.at)}`))].slice(0, 2).join(' and ');
   if (from) bits.push(`Source: ${from}.`);

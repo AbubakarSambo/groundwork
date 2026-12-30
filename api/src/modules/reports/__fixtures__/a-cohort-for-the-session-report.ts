@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../../participants/users-who-belong-at-home-for-specs';
 import { ReportsService } from '../reports.service';
 
 /* A cohort, and the real reports service over it, for the specs that read the session report, the rounds and the against-success read. */
@@ -47,13 +48,14 @@ export function makeService(ground: any, opts: { userRole?: string; awaitingSeat
   ];
   const checkIns = ground.participants.map((p: any, i: number) => ({ id: `c${i}`, participantId: p.id, sessionNumber: 1, status: 'COMPLETED' }));
   const prisma: any = new Proxy({
-    ground: { findUnique: jest.fn(async () => clone()) },
-    user: {
+    /* The check-in's rows on the check-in, as the one count of the round reads who answered (theRoundOn; retest 20, D-08-R20-01). */
+    ground: { findUnique: jest.fn(async () => ({ ...clone(), checkIns: checkIns.map((c: any) => ({ ...c, isSetup: false, availableFrom: new Date('2026-09-21T06:00:00Z'), createdAt: new Date('2026-09-20T06:00:00Z'), completedAt: new Date('2026-09-22T09:00:00Z'), turns: [{ id: `t-${c.id}`, createdAt: new Date('2026-09-22T08:00:00Z') }] })) })) },
+    ...usersWhoBelongAtHome({
       findUnique: jest.fn(async ({ select }: any) => {
-        if (select && ('awaitingOrgApproval' in select || 'awaitingSeat' in select)) return { awaitingOrgApproval: false, awaitingSeat: !!opts.awaitingSeat };
+        if (select && ('awaitingSeat' in select)) return { awaitingSeat: !!opts.awaitingSeat };
         return { role: opts.userRole ?? 'MEMBER', organizationId: 'org-1' };
       }),
-    },
+    }),
     groundParticipant: {
       findMany: jest.fn(async () => ground.participants.map((p: any) => ({ id: p.id, checkIns: checkIns.filter((c: any) => c.participantId === p.id).map((c: any) => ({ status: c.status })) }))),
       findFirst: jest.fn(async ({ where }: any) => ground.participants.find((p: any) => !where?.userId || p.userId === where.userId) ?? null),

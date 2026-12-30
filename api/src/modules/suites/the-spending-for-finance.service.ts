@@ -2,12 +2,13 @@ import { whatWasAttachedSaid } from './what-was-attached-to-a-spend-request';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { thisSuiteIsOff } from './a-suite-that-is-off-says-what-to-do';
 import { PrismaService } from '../prisma/prisma.service';
-import { readDuties } from './who-holds-each-duty';
+import { readDuties, readsTheOrganisationByDuty } from './who-holds-each-duty';
 import { recordIt, saidAsADate } from './a-request-is-recorded';
 import { spendInWords } from './a-request-in-words';
 import { theirRosterEntries } from './a-roster-entry-and-its-sign-in';
+import { theQuietHoursNow } from '../../common/the-clock';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const XLSX = require('xlsx') as typeof import('xlsx');
+import { xlsxOf, XLSX_TYPE } from '../files/one-builder-per-format';
 
 /**
  * FINANCE'S PART OF A REQUEST TO SPEND (decision 85, item 2; build step 10 of
@@ -68,6 +69,8 @@ export interface ForFinance {
   checked: { by: string; on: string } | null;
   code: string | null;
   paidOn: string | null;
+  /** The receipt, invoice or transfer number finance gave when it marked it paid, as written (D-055). */
+  paymentReference: string | null;
   /** The request, in full sentences, with "you" for the reader. */
   said: string[];
 }
@@ -84,8 +87,8 @@ export interface ATotal {
   paid: { count: number; amount: number };
   /** Still waiting for an answer. */
   waiting: { count: number; amount: number };
-  /** Declined: only how many, because nothing is spent. */
-  declined: { count: number };
+  /** Declined. Nothing of it is spent, and it is said so nobody looks for the money: what was asked for is approved, waiting, declined or withdrawn. */
+  declined: { count: number; amount: number };
   /** The line in one full sentence. */
   says: string;
 }
@@ -114,13 +117,16 @@ export interface TheFinanceView {
   paid: ForFinance[];
   /** Budget lines finance may choose from: the spending rules' categories and the teams with a budget. Finance may also write its own. */
   lines: string[];
+  /** Today, on the server's one clock, YYYY-MM-DD: the latest day a payment can be dated (fix round 27, AF). */
+  today: string;
 }
 
 type Row = {
   id: string; organizationId: string; userId: string; amount: unknown; what: string; team: string | null; status: string; createdAt: Date;
   decidedById?: string | null; decidedAt?: Date | null; approvedByIds?: string[] | null;
   category?: string | null; evidenceNeeded?: string[] | null; evidenceGiven?: string[] | null; attachedName?: string | null; attachedKind?: string | null; attachedText?: string | null;
-  verifiedById?: string | null; verifiedAt?: Date | null; code?: string | null; paidOn?: Date | null; paidById?: string | null;
+  verifiedById?: string | null; verifiedAt?: Date | null; code?: string | null; paidOn?: Date | null; paidById?: string | null; paymentReference?: string | null;
+  declineReason?: string | null;
 };
 
 const n = (x: unknown) => Number(x ?? 0);
@@ -141,8 +147,16 @@ function aTotalSaid(t: Omit<ATotal, 'says'>, currency: string | null, monthSays:
   const parts = [approved];
   if (t.paid.amount > 0) parts.push(`${money(currency, t.paid.amount)} of it ${all ? 'was paid' : 'paid'}`);
   if (t.waiting.amount > 0) parts.push(`${money(currency, t.waiting.amount)} ${all ? 'is still waiting' : 'still waiting'} for an answer`);
+  if (t.declined.amount > 0) parts.push(`${money(currency, t.declined.amount)} ${all ? 'was declined' : 'declined'}`);
   const joined = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`;
   return `${who} ${joined}.`;
+}
+/** The month asked for, from its first day to the first of the next; this month where none is given. */
+function aMonthFrom(given: unknown, today: Date): { month: string; y: number; m: number; from: Date; to: Date } {
+  const month = given == null || given === '' ? today.toISOString().slice(0, 7) : String(given);
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BadRequestException(FINANCE_REFUSED.badMonth);
+  const [y, m] = month.split('-').map(Number);
+  return { month, y, m, from: new Date(Date.UTC(y, m - 1, 1)), to: new Date(Date.UTC(y, m, 1)) };
 }
 const dayOf = (d: Date) => d.toISOString().slice(0, 10);
 const DAY = 86_400_000;
@@ -154,7 +168,7 @@ export class SpendingForFinanceService {
   constructor(private readonly prisma: PrismaService) {}
 
   /** What waits for finance, and what finance paid lately. */
-  async view(reader: Reader, today = new Date()): Promise<TheFinanceView> {
+  async view(reader: Reader, today = theQuietHoursNow()): Promise<TheFinanceView> {
     const { currency, role } = await this.mayAct(reader);
     const rows = (await this.prisma.spendRequest.findMany({
       where: { organizationId: reader.organizationId, status: 'approved' },
@@ -172,23 +186,20 @@ export class SpendingForFinanceService {
       toPay: toPay.map((r) => said.get(r.id)!),
       paid: paid.map((r) => said.get(r.id)!),
       lines: [...new Set([...rules, ...(budgets ?? []).map((b: any) => b.team as string)])].filter(Boolean).sort(),
+      today: today.toISOString().slice(0, 10),
     };
   }
 
   /**
-   * THE MONTH'S TOTALS, for whoever looks after finance and an admin, and nobody else (the same refusal as the rest of this
-   * file). Added up from the requests themselves: every request asked for in the month (the first of the month to the last, as
+   * THE MONTH'S TOTALS, for whoever looks after finance, the chief executive by their duty (Hafsah's brief, December 2026) and an
+   * admin, and nobody else. Added up from the requests themselves: every request asked for in the month (the first of the month to the last, as
    * the budgets count it), by its team and by its category, with what was approved, what was paid and what still waits. The
    * team is the one on the request, or else the person's department. Money is in the organisation's currency, and says so.
    * Nothing here is about a person: no name, and no request is listed.
    */
-  async totals(reader: Reader, monthGiven?: unknown, today = new Date()): Promise<TheMonthsTotals> {
-    const { currency, role } = await this.mayAct(reader);
-    const month = monthGiven == null || monthGiven === '' ? today.toISOString().slice(0, 7) : String(monthGiven);
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BadRequestException(FINANCE_REFUSED.badMonth);
-    const [y, m] = month.split('-').map(Number);
-    const from = new Date(Date.UTC(y, m - 1, 1));
-    const to = new Date(Date.UTC(y, m, 1));
+  async totals(reader: Reader, monthGiven?: unknown, today = theQuietHoursNow()): Promise<TheMonthsTotals> {
+    const { currency, role } = await this.mayAct(reader, true);
+    const { month, y, m, from, to } = aMonthFrom(monthGiven, today);
     const rows = (await this.prisma.spendRequest.findMany({
       where: { organizationId: reader.organizationId, createdAt: { gte: from, lt: to } },
       select: { userId: true, team: true, category: true, status: true, amount: true, paidOn: true },
@@ -200,7 +211,7 @@ export class SpendingForFinanceService {
       const pick = (f: (r: (typeof rows)[number]) => boolean) => { const hit = of.filter(f); return { count: hit.length, amount: hit.reduce((t, r) => t + n(r.amount), 0) }; };
       const t = {
         name, asked: pick(() => true), approved: pick((r) => r.status === 'approved'), paid: pick((r) => r.status === 'approved' && !!r.paidOn),
-        waiting: pick((r) => r.status === 'waiting'), declined: { count: of.filter((r) => r.status === 'declined').length },
+        waiting: pick((r) => r.status === 'waiting'), declined: pick((r) => r.status === 'declined'),
       };
       return { ...t, says: aTotalSaid(t, currency, monthSays) };
     };
@@ -218,8 +229,24 @@ export class SpendingForFinanceService {
     };
   }
 
+  /**
+   * WHY SPENDING WAS DECLINED IN A MONTH, for the same readers as its totals: each amount and the reason given, in the words it was given in,
+   * the largest first. The directors' update said a 90,000 dollar request was declined and asked why, when the reason had been given (28 December Busara
+   * recording, B8.4). As with the totals, nobody is named: not who asked, not who declined it, and not what it was for.
+   */
+  async whyDeclined(reader: Reader, month: string, today = theQuietHoursNow()): Promise<{ amount: string; why: string | null }[]> {
+    const { currency } = await this.mayAct(reader, true);
+    const { from, to } = aMonthFrom(month, today);
+    const rows = (await this.prisma.spendRequest.findMany({
+      where: { organizationId: reader.organizationId, status: 'declined', createdAt: { gte: from, lt: to } },
+      select: { amount: true, status: true, declineReason: true },
+    })) as Pick<Row, 'amount' | 'status' | 'declineReason'>[];
+    return rows.filter((r) => r.status === 'declined').sort((a, b) => n(b.amount) - n(a.amount))
+      .map((r) => ({ amount: money(currency, n(r.amount)), why: r.declineReason?.trim() || null }));
+  }
+
   /** Finance checks an approved request. */
-  async verify(reader: Reader, id: string, today = new Date()): Promise<TheFinanceView> {
+  async verify(reader: Reader, id: string, today = theQuietHoursNow()): Promise<TheFinanceView> {
     const r = await this.anApproved(reader, id);
     if (r.verifiedById) throw new BadRequestException(FINANCE_REFUSED.alreadyChecked);
     await this.prisma.spendRequest.update({ where: { id }, data: { verifiedById: reader.userId, verifiedAt: new Date() } });
@@ -228,7 +255,7 @@ export class SpendingForFinanceService {
   }
 
   /** Finance records the budget line or category it is paid from. It can be changed until it is paid. */
-  async code(reader: Reader, id: string, codeGiven: unknown, today = new Date()): Promise<TheFinanceView> {
+  async code(reader: Reader, id: string, codeGiven: unknown, today = theQuietHoursNow()): Promise<TheFinanceView> {
     const code = typeof codeGiven === 'string' ? codeGiven.trim().replace(/\s+/g, ' ') : '';
     if (!code || code.length > 80) throw new BadRequestException(FINANCE_REFUSED.badCode);
     const r = await this.anApproved(reader, id);
@@ -239,7 +266,7 @@ export class SpendingForFinanceService {
   }
 
   /** Finance has had the receipt or the quote the rules asked for. Only that it was given; no file is kept. */
-  async evidenceGiven(reader: Reader, id: string, what: unknown, today = new Date()): Promise<TheFinanceView> {
+  async evidenceGiven(reader: Reader, id: string, what: unknown, today = theQuietHoursNow()): Promise<TheFinanceView> {
     const r = await this.anApproved(reader, id);
     if (typeof what !== 'string' || !(r.evidenceNeeded ?? []).includes(what)) throw new BadRequestException(FINANCE_REFUSED.notNeeded);
     const given = [...new Set([...(r.evidenceGiven ?? []), what])];
@@ -248,15 +275,16 @@ export class SpendingForFinanceService {
     return this.view(reader, today);
   }
 
-  /** Finance marks a checked request paid, with the day it was paid. */
-  async paid(reader: Reader, id: string, onGiven: unknown, today = new Date()): Promise<TheFinanceView> {
+  /** Finance marks a checked request paid, with the day it was paid, and the receipt or payment number when one is given (D-055). */
+  async paid(reader: Reader, id: string, onGiven: unknown, today = theQuietHoursNow(), referenceGiven?: unknown): Promise<TheFinanceView> {
     const r = await this.anApproved(reader, id);
     if (r.paidOn) throw new BadRequestException(FINANCE_REFUSED.alreadyPaid);
     if (!r.verifiedById) throw new BadRequestException(FINANCE_REFUSED.checkFirst);
     const on = typeof onGiven === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(onGiven) ? new Date(`${onGiven}T00:00:00.000Z`) : null;
     if (!on || Number.isNaN(on.getTime()) || dayOf(on) > dayOf(today) || dayOf(on) < dayOf(r.createdAt)) throw new BadRequestException(FINANCE_REFUSED.badDay);
-    await this.prisma.spendRequest.update({ where: { id }, data: { paidOn: on, paidById: reader.userId } });
-    await recordIt(this.prisma, { organizationId: r.organizationId, suite: 'spend', ref: id, kind: 'paid', byUserId: reader.userId, basis: { row: 'spend_requests', id, paidOn: dayOf(on) } });
+    const paymentReference = typeof referenceGiven === 'string' && referenceGiven.trim() ? referenceGiven.trim().replace(/\s+/g, ' ').slice(0, 120) : null;
+    await this.prisma.spendRequest.update({ where: { id }, data: { paidOn: on, paidById: reader.userId, ...(paymentReference ? { paymentReference } : {}) } });
+    await recordIt(this.prisma, { organizationId: r.organizationId, suite: 'spend', ref: id, kind: 'paid', byUserId: reader.userId, basis: { row: 'spend_requests', id, paidOn: dayOf(on), ...(paymentReference ? { paymentReference } : {}) } });
     return this.view(reader, today);
   }
 
@@ -264,7 +292,7 @@ export class SpendingForFinanceService {
    * The approved requests not yet paid, as a file finance takes away: CSV, or Excel (the `xlsx` library
    * the product already uses to read spreadsheets). Each request in it is recorded as exported.
    */
-  async export(reader: Reader, format: unknown, today = new Date()): Promise<{ fileName: string; contentType: string; body: Buffer }> {
+  async export(reader: Reader, format: unknown, today = theQuietHoursNow()): Promise<{ fileName: string; contentType: string; body: Buffer }> {
     if (format !== 'csv' && format !== 'xlsx') throw new BadRequestException(FINANCE_REFUSED.badFormat);
     const v = await this.view(reader, today);
     const header = ['Request', 'Asked on', 'Asked by', 'Team', 'What it is for', 'Category', 'Amount', 'Currency', 'Approved by', 'Approved on', 'Checked by finance', 'Budget line', 'Receipt or quote needed', 'Receipt or quote given'];
@@ -283,10 +311,8 @@ export class SpendingForFinanceService {
       const cell = (x: unknown) => { const s = String(x ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
       return { fileName: `requests-to-pay-${stamp}.csv`, contentType: 'text/csv; charset=utf-8', body: Buffer.from(`${all.map((row) => row.map(cell).join(',')).join('\n')}\n`, 'utf8') };
     }
-    const sheet = XLSX.utils.aoa_to_sheet(all);
-    const book = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(book, sheet, 'To pay');
-    return { fileName: `requests-to-pay-${stamp}.xlsx`, contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', body: XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }) as Buffer };
+    /* The amounts, all in the one currency, are totalled by a formula over the rows above it (one builder for every Excel file). */
+    return { fileName: `requests-to-pay-${stamp}.xlsx`, contentType: XLSX_TYPE, body: xlsxOf([{ name: 'To pay', rows: all, totals: [header.indexOf('Amount')] }]) };
   }
 
   /** How many approved requests wait for this reader in finance: to check, and checked but not paid. Null when they are not finance. */
@@ -307,7 +333,8 @@ export class SpendingForFinanceService {
 
   // ---------------------------------------------------------------------------------------------
 
-  private async mayAct(reader: Reader): Promise<{ currency: string | null; role: string | null }> {
+  /** `toRead`: the month's totals, which the chief executive reads by their duty too. They act on no request and open none here. */
+  private async mayAct(reader: Reader, toRead = false): Promise<{ currency: string | null; role: string | null }> {
     const suite = await this.prisma.organizationSuite.findUnique({
       where: { organizationId_suite: { organizationId: reader.organizationId, suite: 'spend' } },
       select: { isOn: true, answers: true },
@@ -319,7 +346,7 @@ export class SpendingForFinanceService {
     });
     const role = m?.role ?? null;
     if (!role || role === 'GUEST') throw new ForbiddenException(FINANCE_REFUSED.onlyFinance);
-    if (role !== 'ADMIN' && !(await SpendingForFinanceService.holdsFinance(this.prisma, reader.organizationId, reader.userId))) throw new ForbiddenException(FINANCE_REFUSED.onlyFinance);
+    if (role !== 'ADMIN' && !(await SpendingForFinanceService.holdsFinance(this.prisma, reader.organizationId, reader.userId)) && !(toRead && await readsTheOrganisationByDuty(this.prisma, reader.userId, reader.organizationId))) throw new ForbiddenException(FINANCE_REFUSED.onlyFinance);
     const a = (suite.answers ?? {}) as Record<string, unknown>;
     return { currency: typeof a.currency === 'string' ? a.currency : null, role };
   }
@@ -382,6 +409,7 @@ export class SpendingForFinanceService {
       } else said.push('Nobody in finance has checked it yet.');
       if (r.code) said.push(`It is paid from ${r.code}.`);
       said.push(r.paidOn ? `It was paid on ${saidAsADate(r.paidOn)}.` : 'It has not been paid yet.');
+      if (r.paymentReference) said.push(`Its receipt or payment number is ${r.paymentReference}.`);
       out.set(r.id, {
         id: r.id, name, team, amount: n(r.amount), what: r.what, category: r.category ?? null,
         askedOn: dayOf(r.createdAt),
@@ -392,6 +420,7 @@ export class SpendingForFinanceService {
         checked: r.verifiedById && r.verifiedAt ? { by: who(r.verifiedById), on: dayOf(r.verifiedAt) } : null,
         code: r.code ?? null,
         paidOn: r.paidOn ? dayOf(r.paidOn) : null,
+        paymentReference: r.paymentReference ?? null,
         said,
       });
     }

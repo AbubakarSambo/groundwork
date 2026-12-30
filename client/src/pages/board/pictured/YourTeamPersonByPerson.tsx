@@ -33,11 +33,13 @@ export function YourTeamPersonByPerson({ groundId, team }: { groundId: string; t
 export function TheirPartOfYourTeam({ groundId, team, participantId }: { groundId: string; team: YourTeamServed | null | undefined; participantId: string }) {
   const p = (team?.people ?? []).find((x) => x.participantId === participantId)
   if (!p) return null
-  return <Section heading="What the record shows"><ThePerson groundId={groundId} p={p} /></Section>
+  return <Section heading="What they’ve told us"><ThePerson groundId={groundId} p={p} /></Section>
 }
 
 function ThePerson({ groundId, p }: { groundId: string; p: APersonOnYourBoard }) {
-  const otherCoaching = (p.record?.coaching ?? []).filter((c) => !p.whereTheyStand?.evidence.includes(c.said))
+  /* What is already said at the top of their part, what happened and what would change it, is not said again in the table. */
+  const atTheTop = p.whereTheyStand ? [p.whereTheyStand.says, ...p.whereTheyStand.evidence] : []
+  const otherCoaching = (p.record?.coaching ?? []).filter((c) => !atTheTop.includes(c.said))
   const list = (items: string[]) => <ul className="gwui-panel-list">{items.map((l) => <li key={l}>{l}</li>)}</ul>
   const rows: TableRow[] = [
     {
@@ -49,13 +51,14 @@ function ThePerson({ groundId, p }: { groundId: string; p: APersonOnYourBoard })
         </Stack>
       ),
     },
-    ...(p.record?.parts ?? []).map((part) => ({
+    /* A part whose words are all said at the top already has nothing left under its heading, so it is left out (20-day run, D-060: "Thabo’s
+       check-ins" stood over nothing, its sentence being the one at the top of his part). */
+    ...(p.record?.parts ?? []).filter((part) => !atTheTop.includes(part.says) || (!!part.toChange && !atTheTop.includes(part.toChange)) || part.evidence.length > 0).map((part) => ({
       about: part.heading,
       shows: (
         <Stack gap={6}>
-          {/* A sentence already beside where they stand is not said again. */}
-          {!p.whereTheyStand?.evidence.includes(part.says) && <Text size="14-5" as="p">{part.says}</Text>}
-          {part.toChange && <Callout tone="info">{part.toChange}</Callout>}
+          {!atTheTop.includes(part.says) && <Text size="14-5" as="p">{part.says}</Text>}
+          {part.toChange && !atTheTop.includes(part.toChange) && <Callout tone="info">{part.toChange}</Callout>}
           {part.evidence.length > 0 && list(part.evidence)}
         </Stack>
       ),
@@ -71,24 +74,29 @@ function ThePerson({ groundId, p }: { groundId: string; p: APersonOnYourBoard })
     }] : []),
     ...(p.fromYou.length > 0 ? [{ about: 'What you have done', shows: list(p.fromYou) }] : []),
   ]
+  const [open, setOpen] = useState(false)
   return (
-    <section aria-label={p.name} className="gwui-person-part">
-      <Stack gap={8}>
-        {/* The role as described is its own line under the name, never run on after it. */}
-        <div>
+    <section aria-label={p.name} className={`gwui-person-part${open ? ' nl-open' : ''}`}>
+      <button type="button" className="nl-person" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <span className="nl-initials" aria-hidden>{p.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}</span>
+        <span className="nl-person-main">
+          {/* The role as described is its own line under the name, never run on after it. */}
           <h3 className="gwui-person-part-name">{p.name}</h3>
           {p.role && <Text size="14-5" ink="sub" as="p">{p.role}</Text>}
+        </span>
+        <svg className="nl-chev" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M9 6l6 6-6 6" /></svg>
+      </button>
+      {p.whereTheyStand && (
+        <div className="nl-person-line" data-where-they-stand={p.whereTheyStand.standing}>
+          <Text size="14-5" as="p">{p.whereTheyStand.says}</Text>
+          {p.whereTheyStand.evidence.length > 0 && (
+            <ul className="gwui-panel-list nl-person-rest">
+              {p.whereTheyStand.evidence.map((e) => <li key={e}>{e}</li>)}
+            </ul>
+          )}
         </div>
-        {p.whereTheyStand && (
-          <div data-where-they-stand={p.whereTheyStand.standing}>
-            <Text size="14-5" as="p">{p.whereTheyStand.says}</Text>
-            {p.whereTheyStand.evidence.length > 0 && (
-              <ul className="gwui-panel-list">
-                {p.whereTheyStand.evidence.map((e) => <li key={e}>{e}</li>)}
-              </ul>
-            )}
-          </div>
-        )}
+      )}
+      <div className="nl-person-rest"><Stack gap={8}>
         {/* One open table for the person, a row for each thing the record holds, every row on the page: delivered with proof, the record's parts,
             the coaching Groundwork gave, and what she has done (pilot, 12 November: lists are tables, not folded lines). */}
         <Table
@@ -98,7 +106,7 @@ function ThePerson({ groundId, p }: { groundId: string; p: APersonOnYourBoard })
           rows={rows}
         />
         <TheActions groundId={groundId} p={p} />
-      </Stack>
+      </Stack></div>
     </section>
   )
 }

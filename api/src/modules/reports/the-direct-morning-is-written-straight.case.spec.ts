@@ -2,8 +2,9 @@ import { Logger } from '@nestjs/common';
 import { ReportsService, POST_REPORT_GUIDE_PROMPT } from './reports.service';
 import { theRoomJudgementTemplate, theJudgementOverARoom, THE_JUDGEMENT_ROOM_KEY } from './the-judgement-over-the-answers';
 import {
-  withTheDirectMorning, whichDirectBlockRan, THE_DIRECT_TEAM_REPORT, THE_DIRECT_JUDGEMENT, THE_DIRECT_OWN_REPORT, THE_DIRECT_MORNING_BLOCKS,
+  withTheDirectMorning, whichDirectBlockRan, THE_DIRECT_TEAM_REPORT, THE_DIRECT_PICTURE, THE_DIRECT_JUDGEMENT, THE_DIRECT_OWN_REPORT, THE_DIRECT_MORNING_BLOCKS,
 } from './the-direct-morning-is-written-straight';
+import { aModelWhoseCheckFindsNothing } from '../account/the-writers-check.stand-in';
 
 /**
  * WHAT THE MODEL IS TOLD, FOR AN ORGANISATION WITH THE DIRECT MORNING ON AND FOR ONE WITH IT OFF (20 October 2026).
@@ -48,7 +49,7 @@ function theSynthesis(on: boolean) {
     extract: jest.fn(async (system: string) => { systems.push(system); return { sharedPicture: 's', agreements: [], divergences: [], centralQuestion: 'q' }; }),
     respond: jest.fn(async () => null),
   };
-  const service = new ReportsService(prisma, prompts, anthropic, {} as any, {} as any, { emit: () => Promise.resolve() } as any, {} as any, { tell: async () => [] } as any);
+  const service = new ReportsService(prisma, prompts, aModelWhoseCheckFindsNothing(anthropic), {} as any, {} as any, { emit: () => Promise.resolve() } as any, {} as any, { tell: async () => [] } as any);
   return { run: () => service.synthesize('g1'), systems, upserts };
 }
 
@@ -118,6 +119,23 @@ describe('the board\'s judgement, as the model is told to write it', () => {
 
 });
 
+/* Everybody in the check-in reads the opening and each person's paragraph. The direct block comes last and overrides what is before it, and it told this
+   writer to recommend who does what, so a participant read "Stephen needs to address the conflicting reports" of the person who runs the
+   check-in (30 December 2026). */
+describe('the paragraphs everybody reads, as the model is told to write them', () => {
+  it('never say what anybody must do, in the opening or a paragraph: the last word on it is that all of it is news', async () => {
+    const { run, systems } = theSynthesis(true);
+    await run();
+    const picture = systems.find((s) => s.includes('ONE PARAGRAPH PER PERSON'))!;
+    expect(picture).toBeDefined();
+    expect(picture.endsWith(`\n\n${THE_DIRECT_PICTURE}`)).toBe(true);
+    const last = picture.slice(picture.lastIndexOf('THE DIRECT MORNING.'));
+    expect(last).toContain("neither the opening nor a person's paragraph says what anybody should, must or needs to do, or what the next step is.");
+    expect(picture).not.toMatch(/recommend what to do next|most needs doing|no longer apply to the work/i);
+    expect(picture).toContain('never "Ada needs to send the plan"');
+  });
+});
+
 describe('the blocks themselves', () => {
   it('every prompt is the prompt and the block after it, and every report records which block ran', () => {
     expect(withTheDirectMorning(POST_REPORT_GUIDE_PROMPT, THE_DIRECT_OWN_REPORT)).toBe(`${POST_REPORT_GUIDE_PROMPT}\n\n${THE_DIRECT_OWN_REPORT}`);
@@ -139,7 +157,7 @@ describe('the blocks themselves', () => {
     for (const block of [THE_DIRECT_TEAM_REPORT, THE_DIRECT_JUDGEMENT]) {
       expect(block).toContain('Never write a name yourself');
       expect(block).toMatch(/never a label or score such as "at risk", "underperforming" or "PIP"/);
-      expect(block).toContain('It does not change the facts you may use, the fields you return, who reads what, or any earlier rule about quotations, labels, counting accounts, inferences, numbers or what a person said in private.');
+      expect(block).toContain('It does not change the facts you may use, the fields you return, who reads what, or any earlier rule about quotations, labels, counting how many people said a thing, inferences, numbers or what a person said in private.');
       /* No real person's name is in an example, so none can be copied into a stored report. */
       expect(block).not.toMatch(/Grace|Joseph|Kevin|Mercy|Peter|Wanjiru|Brian|Aisha|Njeri|David/);
     }
@@ -160,7 +178,7 @@ describe('each person\'s own guide after the report, as the model is told to wri
       report: { update: jest.fn(async () => ({})) },
     };
     const config: any = { get: jest.fn((key: string) => (key === 'app.postReportGuideEnabled' ? true : undefined)) };
-    const service: any = new ReportsService(prisma, {} as any, anthropic, {} as any, config, {} as any, {} as any, { tell: async () => [] } as any);
+    const service: any = new ReportsService(prisma, {} as any, aModelWhoseCheckFindsNothing(anthropic), {} as any, config, {} as any, {} as any, { tell: async () => [] } as any);
     return { run: () => service.generatePostReportGuides({ groundId: 'g1', sharedPicture: 'x', agreements: [], divergences: [], centralQuestion: 'q', engagement: {} }, ['p1']), seen };
   }
 

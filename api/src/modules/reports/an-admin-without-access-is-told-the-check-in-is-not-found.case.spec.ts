@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { NotFoundException } from '@nestjs/common';
 import { BoardService } from '../board/board.service';
 import { ReportsService } from './reports.service';
@@ -26,7 +27,7 @@ function prismaFor(scenario: string) {
   const reads = { findMany: jest.fn(async () => []), findFirst: jest.fn(async () => null), findUnique: jest.fn(async () => null), count: jest.fn(async () => 0), aggregate: jest.fn(async () => ({})) };
   const own: any = {
     ground: { findUnique: jest.fn(async () => structuredClone(g)), findFirst: jest.fn(async () => structuredClone(g)) },
-    user: { findUnique: jest.fn(async () => ({ role: 'ADMIN', organizationId: 'org1', awaitingOrgApproval: false })) },
+    ...usersWhoBelongAtHome({ findUnique: jest.fn(async () => ({ role: 'ADMIN', organizationId: 'org1' })) }),
     groundParticipant: { findFirst: jest.fn(async () => null), findMany: async () => [] },
   };
   return new Proxy(own, {
@@ -59,7 +60,7 @@ describe.each(['PIP', 'NEW_HIRE', 'CONTRACT_RENEWAL', 'OKR_ALIGNMENT'])('an admi
 describe('a stranger to the organisation', () => {
   it('is told the same on the board and the report', async () => {
     const p = prismaFor('OKR_ALIGNMENT');
-    p.user.findUnique = jest.fn(async () => ({ role: 'ADMIN', organizationId: 'org-elsewhere', awaitingOrgApproval: false }));
+    p.user.findUnique = jest.fn(async () => ({ role: 'ADMIN', organizationId: 'org-elsewhere' }));
     const board: any = await new BoardService(p, { respond: async () => null } as any, { getSessionProgress: async () => null } as any, reports(p)).get('g1', 'u-stranger').then(() => null, (e) => e);
     const report: any = await reports(p).get('g1', 'u-stranger', 'org-elsewhere').then(() => null, (e) => e);
     expect(board.message).toBe('That check-in could not be found, so go back to your check-ins and open it from the list.');

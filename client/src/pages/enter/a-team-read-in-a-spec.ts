@@ -21,7 +21,7 @@ export function readLikeTheServer(pasted: string): { name: string | null; email:
 /**
  * Types the team into the setup's box, in place of what it was filled with. There is nothing more to press: the lines in the box are
  * the team, and the press that saves the check-in takes them (Hafsah's blocker of 31 October 2026, "nothing anyone says in setup is
- * ever lost"). People and setup's own box still has its "Add everyone"; its specs press it themselves.
+ * ever lost"). People and setup's own box still has its "Add these people"; its specs press it themselves.
  */
 export function addThroughTheTeamBox(lines: string) {
   fireEvent.change(screen.getByLabelText('Your team, one per line'), { target: { value: lines } })

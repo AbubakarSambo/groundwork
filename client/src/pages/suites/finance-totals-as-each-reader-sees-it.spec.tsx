@@ -68,9 +68,10 @@ function open(user: any, served: FinanceView | Error) {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  /* `thisMonth()` (FinancePage.tsx) reads the real clock, so the month it opens on is fixed here. */
+  /* Changed 25 December (fix round 27, AF: D-14-R27-01): the page opens on the server's month, never the browser's clock, so the
+     browser here is in December 2026 while the server answers for October 2026. */
   vi.useFakeTimers({ toFake: ['Date'] })
-  vi.setSystemTime(new Date('2026-10-06T09:00:00Z'))
+  vi.setSystemTime(new Date('2026-12-25T09:00:00Z'))
 })
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
 
@@ -78,7 +79,9 @@ describe('Omar, who looks after finance', () => {
   it('reads the month’s totals in the server’s own sentences, by team and by category', async () => {
     open(OMAR, EMPTY)
     const byTeam = await screen.findByRole('region', { name: 'By team' })
-    await waitFor(() => expect(financeApi.totals).toHaveBeenCalledWith('2026-10'))
+    await waitFor(() => expect(financeApi.totals).toHaveBeenCalledWith(undefined))
+    expect((screen.getByLabelText('Month') as HTMLSelectElement).value).toBe('2026-10')
+    expect(screen.queryByRole('option', { name: 'December 2026' })).toBeNull()
     expect(screen.getByText(OCTOBER.says)).toBeInTheDocument()
     expect(within(byTeam).getByText(OCTOBER.byTeam[0].says)).toBeInTheDocument()
     expect(within(byTeam).getByText(OCTOBER.byTeam[1].says)).toBeInTheDocument()

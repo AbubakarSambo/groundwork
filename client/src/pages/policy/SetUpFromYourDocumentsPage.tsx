@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { policyApi } from '@/api/policy'
-import { askNameFor } from '@/lib/ask-name'
 import { Page, PageTitle, Section, Note, EdgeList, EdgeRow, Panel, Button } from '@/components/gw/ui'
 import { useAuthStore } from '@/stores/auth'
 import { NotFoundPage } from '@/pages/notfound/NotFoundPage'
@@ -17,7 +16,8 @@ const fail = (e: any) => toast.error(e?.response?.data?.message ?? 'That did not
  */
 export function SetUpFromYourDocumentsPage() {
   const qc = useQueryClient()
-  const q = useQuery({ queryKey: ['policy', 'setup'], queryFn: policyApi.setup, retry: false })
+  /* While a document is still being read, the page asks again every few seconds, so its rules show when they land (D-06-07). */
+  const q = useQuery({ queryKey: ['policy', 'setup'], queryFn: policyApi.setup, retry: false, refetchInterval: (query) => ((query.state.data as any)?.setup?.stillReading?.length ? 5000 : false) })
   const org = (useAuthStore((s) => s.user) as any)?.organization?.name ?? ''
   const eyebrow = org ? `${org}, the organisation’s context, for admins` : 'The organisation’s context, for admins'
   const done = () => { qc.invalidateQueries({ queryKey: ['policy'] }) }
@@ -32,6 +32,7 @@ export function SetUpFromYourDocumentsPage() {
       <PageTitle eyebrow={eyebrow} title={s.title} subtitle={s.intro} />
       {s.added && <p className="t-small">{s.added}</p>}
       <AddADocument onAdded={done} />
+      {(s.stillReading ?? []).map((n) => <p key={n} className="t-small">I am still reading {n}. Its rules will show here when I have read it, and you can leave this page in the meantime.</p>)}
       {s.decideFirst.length > 0 && (
         <Section heading={s.decideFirst.length === 1 ? 'One thing to decide first' : `${s.decideFirst.length === 2 ? 'Two' : s.decideFirst.length} things to decide first`}>
           <EdgeList label="To decide first">
@@ -62,7 +63,9 @@ export function SetUpFromYourDocumentsPage() {
           {a.waitsOn && <p className="t-small t-red">{a.waitsOn}</p>}
         </Panel>
       ))}
-      <p className="t-small">{s.noDocuments.replace(/Ask .*\.$/, '')}<Link to="/chat" className="gw-link">{org ? askNameFor(org) : 'Ask'}</Link>.</p>
+      {/* The server's own sentence, whole, is the way to the assistant: no name is cut out of it and put back (round 3: once the
+          assistant stopped being "Ask [organisation]", the cut missed and the name was said twice). */}
+      <p className="t-small"><Link to="/chat" className="gw-link">{s.noDocuments}</Link></p>
       <Link to="/policies" className="gw-link t-small gw-start">See the policy board</Link>
     </Page>
   )
@@ -72,7 +75,7 @@ export function SetUpFromYourDocumentsPage() {
 function AddADocument({ onAdded }: { onAdded: () => void }) {
   const [name, setName] = useState('')
   const [text, setText] = useState('')
-  const add = useMutation({ mutationFn: () => policyApi.addDocument({ name, text }), onSuccess: () => { toast.success(`${name} is read. Its rules are below, waiting for you to approve them.`); setName(''); setText(''); onAdded() }, onError: fail })
+  const add = useMutation({ mutationFn: () => policyApi.addDocument({ name, text }), onSuccess: (res) => { toast.success((res?.setup?.stillReading ?? []).length ? `${name} is kept, and I am still reading it.` : `${name} is read. Its rules are below, waiting for you to approve them.`); setName(''); setText(''); onAdded() }, onError: fail })
   const fromAFile = (f: File | undefined) => {
     if (!f) return
     if (!name) setName(f.name.replace(/\.[a-z0-9]{1,5}$/i, ''))

@@ -58,6 +58,7 @@ describe('a board never serves an empty line', () => {
     expect(src).toMatch(/const asServed = [A-Za-z]*\(*aBoardWithNoEmptyLine\(/);
     /* The anchor's own parts (request 149) are added after it, so the board is held in `asServed` and returned with them. */
     /* And then the lead's own aim is walled off from a member of an anchor check-in (P13), around the same object. */
-    expect(src).toContain('return withoutTheLeadsSetUpForAMember({ ...asServed,');
+    /* Changed (round 8, d93923d06): what is served is then read in Groundwork's own words for a reader outside the check-in. */
+    expect(src).toContain('const served = withoutTheLeadsSetUpForAMember({ ...asServed,');
   });
 });

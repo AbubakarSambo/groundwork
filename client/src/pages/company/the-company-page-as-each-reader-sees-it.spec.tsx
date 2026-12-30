@@ -164,9 +164,9 @@ describe('Grace, an admin, reads the Desk top to bottom', () => {
     open(MIRIAM, GRACES)
     const list = await screen.findByRole('list', { name: 'Who works here' })
     expect([...list.querySelectorAll(':scope > li')].map(li => li.textContent)).toEqual([
-      'Grace WanjiruChief executive. Their phone number is +254700000001.',
+      'Grace WanjiruChief executive. Their phone number is +254 700 000 001.',
       'Miriam OtienoSales rep in Sales. Reports to Wairimu Kamau.',
-      'Wairimu KamauWorks in Sales. Reports to Grace Wanjiru. Their phone number is +254700000003.',
+      'Wairimu KamauWorks in Sales. Reports to Grace Wanjiru. Their phone number is +254 700 000 003.',
     ])
   })
 
@@ -197,8 +197,8 @@ describe('Grace, an admin, reads the Desk top to bottom', () => {
   it('reads each priority with who owns it in a sentence, and what success looks like', async () => {
     open(GRACE, GRACES)
     await screen.findByRole('heading', { level: 2, name: 'Is the strategy moving?' })
-    expect(priority(1).textContent).toBe('Priority 1Grow revenue 50%, enterprise firstWairimu Kamau is responsible for this.Fed by Sales team, Q3It is measured by qualified enterprise deals, and the target is 12 this quarter.')
-    expect(priority(2).textContent).toBe('Priority 2Improve deliveryOtieno Ouma is responsible for this.This was last updated on 28 August.Fed by Operations, Q3It is measured by on-time delivery, and the target is 95%.')
+    expect(priority(1).textContent).toBe('Priority 1Grow revenue 50%, enterprise firstWairimu Kamau owns this.Fed by Sales team, Q3It is measured by qualified enterprise deals, and the target is 12 this quarter.')
+    expect(priority(2).textContent).toBe('Priority 2Improve deliveryOtieno Ouma owns this.This was last updated on 28 August.Fed by Operations, Q3It is measured by on-time delivery, and the target is 95%.')
     expect(priority(3).textContent).toBe('Priority 3Nobody owns it yetBuild a stronger organisationNo team feeds it')
   })
 
@@ -263,8 +263,8 @@ describe('Miriam, a member, reads only what she is served', () => {
   it('reads the priorities, no count of check-ins, no check-in she is not in, and no targets', async () => {
     open(MIRIAM, MIRIAMS)
     expect(await screen.findByText('2 teams, 5 people.')).toBeInTheDocument()
-    expect(priority(1).textContent).toBe('Priority 1Grow revenue 50%, enterprise firstWairimu Kamau is responsible for this.Fed by Sales team, Q3')
-    expect(priority(2).textContent).toBe('Priority 2Improve deliveryOtieno Ouma is responsible for this.This was last updated on 28 August.')
+    expect(priority(1).textContent).toBe('Priority 1Grow revenue 50%, enterprise firstWairimu Kamau owns this.Fed by Sales team, Q3')
+    expect(priority(2).textContent).toBe('Priority 2Improve deliveryOtieno Ouma owns this.This was last updated on 28 August.')
     expect(document.body.textContent).not.toContain('Operations, Q3')
     expect(document.body.textContent).not.toMatch(/check-ins this week|12 this quarter|Leadership only|What success looks like|Owner:/)
   })
@@ -283,7 +283,7 @@ describe('Kofi, a guest from another company', () => {
 describe('when there is nothing yet, or it fails', () => {
   it('says there are no priorities, no documents and nobody listed yet', async () => {
     open(GRACE, { ...GRACES, priorities: [], desk: { documents: [], directory: [], mayAdd: false } })
-    expect(await screen.findByText('No priorities yet.')).toBeInTheDocument()
+    expect(await screen.findByText('Nobody has set the organisation’s priorities yet.')).toBeInTheDocument()
     expect(screen.getByText('Nothing has been added to the Desk yet.')).toBeInTheDocument()
   })
 

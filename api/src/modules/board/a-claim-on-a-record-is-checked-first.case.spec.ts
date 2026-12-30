@@ -156,7 +156,7 @@ describe('when somebody says it is theirs in a check-in', () => {
         update: jest.fn(async (a: any) => { updated.push(a); return a; }),
       },
     };
-    const anthropic: any = { extract: jest.fn(async () => ({ records: [{ lineId: 'e1', kind: 'deal', name: 'Westgate Deli' }] })) };
+    const anthropic: any = { extract: jest.fn(async () => ({ records: [{ lineId: 'e1', kind: 'deal', name: 'Westgate Deli', sameAs: 'w-westgate' }] })) };
     return { run: () => new BoardListener(prisma, anthropic).onCheckInCompleted({ checkInId: 'c1', groundId: 'g-1', participantId: 'p-amani', sessionNumber: 2 }), updated };
   }
 

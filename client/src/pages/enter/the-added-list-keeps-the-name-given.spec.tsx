@@ -113,21 +113,14 @@ describe('the added list and the waiting sentence keep the name given', () => {
     vi.mocked(authApi.entrySave).mockResolvedValue({ draftToken: 'd-token-new-hire' } as any)
     renderPage()
     fireEvent.click(await screen.findByText(/Invite and finish/))
-    const emailInput = screen.getByPlaceholderText('your@email.com')
-    /* The save step asks "Your name" now (local test of staging, 15 October). */
-    { const yourName = screen.queryByPlaceholderText('Your name'); if (yourName) fireEvent.change(yourName, { target: { value: 'Hafsah Jumare' } }) }
-    fireEvent.change(emailInput, { target: { value: 'lead@example.test' } })
-    fireEvent.submit(emailInput.closest('form')!)
-    await waitFor(() => expect(authApi.entrySave).toHaveBeenCalled())
-    await screen.findByText('Invite people')
-
-    /* The team box is filled with Imani, named in the conversation; the lead adds her email on her line. */
-    expect((screen.getByLabelText('Your team, one per line') as HTMLTextAreaElement).value).toBe('Imani')
-    /* UPDATED again (Hafsah's blocker, 31 October 2026): after the email is sent, "Done" takes the box's lines onto the list. */
+    /* UPDATED (Hafsah, 28 December 2026: the setup ends at its save): the team is written in "Check the details" before the save; the box comes filled with Imani, named in the
+       conversation, and the lead adds her email on her line. The save carries the name given beside the email. */
+    const box = (await screen.findByLabelText('Your team, one per line')) as HTMLTextAreaElement
+    expect(box.value).toBe('Imani')
     addThroughTheTeamBox('Imani Wekesa, imani@walk2.test')
-    fireEvent.click(screen.getByText('Done'))
-
-    await waitFor(() => expect(screen.getByText('✓ Imani Wekesa (imani@walk2.test).')).toBeTruthy())
-    expect(screen.queryByText('✓ imani@walk2.test.')).toBeNull()
+    saveWithMyEmail('lead@example.test')
+    await waitFor(() => expect(authApi.entrySave).toHaveBeenCalled())
+    const sent = (vi.mocked(authApi.entrySave).mock.calls[0][1] as any).payload.contributors
+    expect(sent).toContainEqual(expect.objectContaining({ email: 'imani@walk2.test', displayName: 'Imani Wekesa' }))
   })
 })

@@ -37,7 +37,7 @@ const WHAT_THE_SERVER_KNOWS = {
   classifiedScenario: 'PULSE_CHECK',
   kindName: 'Keep a read on live work',
 }
-const SETUP_IS_DONE = 'That’s everything I need to start. Send the invitations when you are ready.'
+const SETUP_IS_DONE = 'Send the invitations when you are ready.'
 
 function openStart() {
   render(
@@ -84,5 +84,22 @@ describe('setup reads one server reading', () => {
     await send('Just show me the board now.')
     await waitFor(() => expect(document.body.textContent).toContain(SETUP_IS_DONE))
     expect(await screen.findByRole('button', { name: 'Send 2 invitations' })).toBeTruthy()
+  })
+
+  /* 20-day run, D-153: "Not Adwoa, put Kojo instead." was said back as done while the panel still listed Adwoa. */
+  it('when the reading takes somebody off, the panel takes them off too, and the one put in shows', async () => {
+    const withAdwoa = { ...WHAT_THE_SERVER_KNOWS, peopleNamed: ['Selorm', 'Nana Ama', 'Adwoa', 'Yaw'], peopleEmails: { Selorm: 'selorm@mba.test', 'Nana Ama': 'nanaama@mba.test', Adwoa: 'adwoa@mba.test', Yaw: 'yaw@mba.test' }, peoplePhones: {} }
+    const withKojo = { ...WHAT_THE_SERVER_KNOWS, peopleNamed: ['Selorm', 'Nana Ama', 'Kojo', 'Yaw'], peopleEmails: { Selorm: 'selorm@mba.test', 'Nana Ama': 'nanaama@mba.test', Kojo: 'kojo@mba.test', Yaw: 'yaw@mba.test' }, peoplePhones: {} }
+    onboardStream
+      .mockResolvedValueOnce({ reply: 'Is that right?', extracted: withAdwoa, ready: false, needsPeople: false })
+      .mockResolvedValueOnce({ reply: 'I have swapped Adwoa for Kojo.', extracted: withKojo, ready: false, needsPeople: false })
+    openStart()
+    fireEvent.change(await screen.findByLabelText('What do you need updates on, or want to track?'), { target: { value: HIS_WORDS } })
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await waitFor(() => expect(document.body.textContent).toContain('Adwoa, adwoa@mba.test'))
+    await send('Not Adwoa, put Kojo instead.')
+    await waitFor(() => expect(document.body.textContent).toContain('Kojo, kojo@mba.test'))
+    expect(document.body.textContent).not.toContain('adwoa@mba.test')
+    expect(document.body.textContent).toContain('Selorm, selorm@mba.test')
   })
 })

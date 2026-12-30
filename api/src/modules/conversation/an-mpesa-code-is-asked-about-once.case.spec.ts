@@ -1,4 +1,6 @@
 import { theMPesaCodesSaid, theMPesaCodesForTheModel, theScreenshotWasAskedFor, withTheScreenshotAskedOnce } from './an-mpesa-code-is-asked-about-once';
+/* Changed in Halden round 3, group 12 (second change): no fixed closer is added any more; where nothing asks, the model's own words stand. */
+/* Halden round 3, group 12: the expected fallback changed from the fixed closer "What else should I know?", which is gone, to the plain question about what they said. */
 import { ConversationService } from './conversation.service';
 
 /**
@@ -26,7 +28,7 @@ describe("Kevin's M-Pesa code for Kilele Hotel", () => {
     const ours = [{ content: ASK, at: '2026-10-13T11:03:40.000Z' }];
     expect(theScreenshotWasAskedFor(code, ours)).toBe(true);
     const r = withTheScreenshotAskedOnce('Savannah Cafe confirmed 6 units. Can you forward the M-Pesa message for Kilele Hotel?', [code], (c) => theScreenshotWasAskedFor(c, ours));
-    expect(r.text).toBe('Savannah Cafe confirmed 6 units. What else should I know?');
+    expect(r.text).toBe('Savannah Cafe confirmed 6 units.');
   });
   it('through the step every reply is saved by', async () => {
     const service: any = Object.create(ConversationService.prototype);

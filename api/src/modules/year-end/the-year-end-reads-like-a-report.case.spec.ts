@@ -55,7 +55,8 @@ describe('the notes are the report\'s content', () => {
   it('the report says what happened in March and May, under their months, from the notes, and says where each comes from as a person would', async () => {
     const { c } = await aYearLikeRakiyas();
     const text = (await mammoth.extractRawText({ buffer: (await oneFile('report_docx', c, V)).content })).value;
-    expect(text).toContain('The year, month by month');
+    /* Changed 28 December for the report style (D-045): every heading says its point, from what the part holds, and the year's first sentence is its slide's title. */
+    expect(text).toContain('Month by month, the notes tell the year');
     expect(text).toContain('The note for March says: Kano state office visit by Musa Ibrahim on 17 March. Letter from the Abuja office delivered and signed for by the Kano liaison officer. This is what the note says, and no separate proof has been shown for it. The source is the note "Abuja office activity note, March 2026", forwarded on 11 November 2026.');
     expect(text).toContain('The note for May says: National Assembly monitoring started. First weekly report received on 8 May.');
     expect(text.indexOf('March 2026')).toBeLessThan(text.indexOf('May 2026'));
@@ -94,10 +95,14 @@ describe('no file shows a code, a file name outside the index, or an HTML entity
   it('the evidence index maps each statement to its source and the day it arrived, and names a file only as the file it is', async () => {
     const { c } = await aYearLikeRakiyas();
     const text = (await mammoth.extractRawText({ buffer: (await oneFile('evidence_index', c, V)).content })).value;
-    expect(text).toContain('Each statement and its source');
+    expect(text).toMatch(/in the report rests? on the sources below/);
     expect(text).toContain('The note for March says:');
     expect(text).toContain('The source is the note "Abuja office activity note, March 2026", forwarded on 11 November 2026.');
-    expect(text).toContain('The file is called activity-2026-03-March.txt.');
+    /* Changed in the group 15 review: a document is named by its one name (aDocumentsName), from its own heading, never by a second rule (R82). */
+    /* CHANGED: R9-33 (0d1fe2717) stopped aDocumentsName giving the day to a name that names a month, so this line lost the day it arrived.
+       It now reads as the first part names the source, with the day: one name, and the day the section's title promises. */
+    expect(text).toContain('This is the note "Abuja office activity note, March 2026", forwarded on 11 November 2026.');
+    expect(text).not.toMatch(/The file is called|It says:/);
   });
 });
 
@@ -125,17 +130,23 @@ describe('the presentation is a short leadership narrative', () => {
   it('a few slides: the year in one slide, achievements with evidence, what the notes report, what is open, and what needs a decision', async () => {
     const { c } = await aYearLikeRakiyas();
     const slides = slidesOf(c, V);
-    expect(slides.map((s) => s.title)).toEqual(expect.arrayContaining(['The year in one slide', 'What was achieved, with evidence', 'What the monthly notes report, not yet proven', 'What needs a decision']));
+    /* Changed 28 December for the report style (D-045): every heading says its point, from what the part holds, and the year's first sentence is its slide's title. */
+    const titles = slides.map((s) => s.title);
+    expect(titles[1]).toMatch(/^In 2026, /);
+    expect(titles).toEqual(expect.arrayContaining(['What the monthly notes report, not yet proven']));
+    expect(titles.some((t) => /achieved and shown with proof|Nothing is shown as achieved/.test(t))).toBe(true);
+    expect(titles.slice(-1)[0]).toMatch(/for a decision from/);
     expect(slides.length).toBeLessThanOrEqual(8);
     for (const s of slides) expect(s.lines.length).toBeLessThanOrEqual(6);
     const notes = slides.find((s) => s.title === 'What the monthly notes report, not yet proven')!;
-    expect(notes.lines[0]).toBe('March: Kano state office visit by Musa Ibrahim on 17 March. Letter from the Abuja office delivered and signed for by the Kano liaison officer.');
+    /* Changed in the group 15 review: with no writer, a month is the note's own first sentence quoted whole, never "March:" and a cut (R82). */
+    expect(notes.lines[0]).toBe('The note for March says, "Kano state office visit by Musa Ibrahim on 17 March."');
   });
 
   it('the register has plain columns and says who has each matter and where it comes from', async () => {
     const { c } = await aYearLikeRakiyas();
     const book = XLSX.read((await oneFile('register_xlsx', c, V)).content, { type: 'buffer' });
-    const rows: any[][] = XLSX.utils.sheet_to_json(book.Sheets['Register'], { header: 1 });
+    const rows: any[][] = XLSX.utils.sheet_to_json(book.Sheets['Register'], { header: 1, range: 2 });
     expect(rows[0]).toEqual(['Item', 'Workstream or institution', 'Owner', 'Action needed', 'Status', 'Priority', 'Due', 'Due date worked out from words', 'Dependency or blocker', 'Decision needed from you', 'Source', 'Last verified', 'Next follow-up', 'Carry into next year', 'Resolution', 'What was said about it']);
     const statusCol = rows[0].indexOf('Status');
     for (const r of rows.slice(1)) expect(['Open', 'In progress', 'Blocked', 'Waiting for a decision', 'Waiting on somebody outside', 'Done, with proof', 'Cancelled', 'Said to be done, not shown']).toContain(r[statusCol]);

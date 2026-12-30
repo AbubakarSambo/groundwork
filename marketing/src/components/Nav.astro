@@ -23,7 +23,7 @@ import '../styles/global.css';
  * compare two pages side by side.
  *
  * Two smaller inconsistencies went with it: the button said "Get started" on the home page
- * and "Get started free" on the rest, and Sign in pointed at /login from four pages and
+ * and "Start free" on the rest, and Sign in pointed at /login from four pages and
  * /auth from one. `/login` only redirects to `/auth`, so that was a wasted hop.
  *
  * `current` marks the active item. Pass the path, not a label, so a renamed page cannot
@@ -68,7 +68,7 @@ const LINKS = [
   */}
   <div class="gw-nav-ctas" data-signed-out>
     <a class="gw-btn-ghost" href={`${APP_URL}/auth`}>Sign in</a>
-    <a class="gw-btn-solid" href={`${APP_URL}/auth?mode=signup`}>Get started free</a>
+    <a class="gw-btn-solid" href={`${APP_URL}/auth?mode=signup`}>Start free</a>
   </div>
   <div class="gw-nav-ctas" data-signed-in hidden>
     <a class="gw-btn-ghost" href={`${APP_URL}/signout`}>Sign out</a>
@@ -125,26 +125,26 @@ const LINKS = [
 <style>
   .gw-nav {
     position: sticky; top: 0; z-index: 100;
-    background: rgba(237, 236, 234, .96);
+    background: rgba(253, 251, 246, .95);
     backdrop-filter: blur(8px);
     border-bottom: 1px solid var(--gw-border);
     display: flex; align-items: center; justify-content: space-between;
     padding: 0 20px; height: 56px;
   }
   .gw-nav-brand { display: flex; align-items: center; gap: 9px; text-decoration: none; }
-  .gw-nav-brand span { font-size: 15px; font-weight: 700; color: var(--gw-navy); letter-spacing: -.02em; }
+  .gw-nav-brand span { font: 600 16px/1 'Sora', sans-serif; color: var(--gw-navy); }
 
   .gw-nav-links { display: flex; align-items: center; gap: 2px; }
   .gw-nav-link {
-    font-size: 13px; font-weight: 500; color: #6B6660;
-    padding: 7px 11px; border-radius: 6px; text-decoration: none;
+    font-size: 14px; font-weight: 400; color: #4F4A44;
+    padding: 7px 11px; border-radius: 17px; text-decoration: none;
     transition: background .15s, color .15s;
     /* "How it works" wrapped to three lines the moment the nav grew from four links to
-       five, which pushed "Get started free" off the edge. W13-4. */
+       five, which pushed "Start free" off the edge. W13-4. */
     white-space: nowrap;
   }
   .gw-nav-link:hover { background: var(--gw-paper-2); color: var(--gw-text); }
-  .gw-nav-link.active { background: var(--gw-paper-2); color: var(--gw-text); font-weight: 600; }
+  .gw-nav-link.active { background: var(--gw-blue-bg); color: var(--gw-navy); font-weight: 500; }
   .gw-nav-link:focus-visible { outline: 2px solid var(--gw-navy); outline-offset: 2px; }
 
   .gw-nav-ctas { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
@@ -155,13 +155,13 @@ const LINKS = [
    */
   .gw-nav-ctas[hidden] { display: none; }
   .gw-btn-ghost, .gw-btn-solid {
-    font-size: 13px; padding: 7px 14px; border-radius: 6px;
+    font-size: 13.5px; padding: 7px 15px; border-radius: 18px;
     text-decoration: none; display: inline-block; white-space: nowrap;
     font-family: inherit; transition: background .15s;
   }
-  .gw-btn-ghost { font-weight: 600; color: var(--gw-navy); background: none; border: 1px solid var(--gw-blue-b); }
+  .gw-btn-ghost { font-weight: 500; color: var(--gw-navy); background: var(--gw-blue-bg); border: 0; }
   .gw-btn-ghost:hover { background: var(--gw-blue-bg); }
-  .gw-btn-solid { font-weight: 700; color: #fff; background: var(--gw-navy); border: none; }
+  .gw-btn-solid { font-weight: 500; color: #fff; background: var(--gw-navy); border: none; }
   .gw-btn-solid:hover { background: #1557A0; }
   .gw-btn-ghost:focus-visible, .gw-btn-solid:focus-visible { outline: 2px solid var(--gw-navy); outline-offset: 2px; }
 
@@ -190,8 +190,8 @@ const LINKS = [
     .gw-nav-links {
       order: 3;
       flex-basis: 100%;
-      flex-wrap: wrap;
-      gap: 0 2px;
+      flex-wrap: nowrap; justify-content: space-between;
+      gap: 0;
       margin-left: -7px; /* the first link's own padding, so it lines up with the wordmark */
     }
 
@@ -204,6 +204,7 @@ const LINKS = [
      * 40px and lose two pixels of padding, which fits all five on one row; the buttons and
      * the wordmark, being the two things a first-time visitor reaches for, get the full 44.
      */
+    .gw-nav-link.active { background: none; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
     .gw-nav-brand { min-height: 44px; }
     .gw-btn-ghost,
     .gw-btn-solid { min-height: 44px; display: inline-flex; align-items: center; }
@@ -211,8 +212,8 @@ const LINKS = [
       min-height: 40px;
       display: inline-flex;
       align-items: center;
-      font-size: 12.5px;
-      padding: 0 7px;
+      font-size: 13px;
+      padding: 0 6px;
     }
   }
 </style>

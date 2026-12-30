@@ -15,7 +15,8 @@
  */
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { withADeadline, OPENING_A_STREAM_WAITS, A_CHUNK_WAITS } from './anthropic.service';
+import { withADeadline, A_CHUNK_WAITS } from './anthropic.service';
+import { THE_MODEL_PROFILES } from './the-model-profile';
 
 describe('a promise with a clock on it', () => {
   it('gives back the answer when the work finishes in time', async () => {
@@ -51,11 +52,11 @@ describe('what the streaming path does with them', () => {
   const CODE = readFileSync(join(__dirname, 'anthropic.service.ts'), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/^\s*\/\/.*$/gm, '');
-  const body = CODE.slice(CODE.indexOf('async *respondStream('), CODE.indexOf('private conversationThinkingBudget'));
+  const body = CODE.slice(CODE.indexOf('async *respondStream('), CODE.indexOf('keepTheFixedInstructions(fixed'));
 
   it('puts a clock on opening the stream', () => {
     expect(body).toMatch(/withADeadline\(\s*\n?\s*this\.client\.models\.generateContentStream/);
-    expect(body).toMatch(/OPENING_A_STREAM_WAITS/);
+    expect(body).toMatch(/this\.talking\.waits\.aTurn/);
   });
 
   it('and another between chunks, which a total budget would not catch', () => {
@@ -65,8 +66,78 @@ describe('what the streaming path does with them', () => {
   });
 
   it('waits long enough for a real answer and nothing like ten minutes', () => {
-    expect(OPENING_A_STREAM_WAITS).toBeLessThanOrEqual(60_000);
+    for (const [, p] of Object.entries(THE_MODEL_PROFILES)) {
+      expect(p.waits.aTurn).toBeLessThanOrEqual(60_000);
+      expect(p.waits.aTurn).toBeGreaterThanOrEqual(20_000);
+    }
     expect(A_CHUNK_WAITS).toBeLessThanOrEqual(60_000);
-    expect(OPENING_A_STREAM_WAITS).toBeGreaterThanOrEqual(20_000);
+  });
+});
+
+/*
+ * MSINGI ROUND 4 (2 December 2026): Baraka's first setup turn did not open within 45 seconds, and setup showed him an error, because only
+ * the check-in fell back when a stream did not open. The opening is now asked again inside respondStream, for every caller.
+ */
+describe('a stream that did not open is asked again, for every caller', () => {
+  it('opens on the second try and gives the whole reply once', async () => {
+    const { AnthropicService } = require('./anthropic.service');
+    const s: any = Object.create(AnthropicService.prototype);
+    let tries = 0;
+    s.standIn = false;
+    s.logger = { warn: () => {} };
+    s.conversationModel = 'gemini-4-neon';
+    s.talking = { ...THE_MODEL_PROFILES['gemini-4-neon'], waits: { ...THE_MODEL_PROFILES['gemini-4-neon'].waits, aTurn: 20 } };
+    s.fixedInstructions = { for: () => null };
+    s.client = { models: { generateContentStream: () => {
+      tries += 1;
+      if (tries === 1) return new Promise(() => {});
+      return Promise.resolve((async function* () { yield { candidates: [{ content: { parts: [{ text: 'Morning, Baraka.' }] } }] }; })());
+    } } };
+    let said = '';
+    for await (const t of s.respondStream('system', [{ role: 'user', content: 'hi' }])) said += t;
+    expect(tries).toBe(2);
+    expect(said).toBe('Morning, Baraka.');
+  });
+});
+
+/*
+ * MSINGI ROUND 6 (R6-1): Baraka's first spend-setup message was read, the stream opened, and no answer came. Only an opening that failed was
+ * asked again. Now a stream that ends or stalls before the first word of the answer is asked again too; one that has started is not.
+ */
+describe('a reply that never comes is asked again, for every caller', () => {
+  function aService(streams: (() => AsyncGenerator<any>)[]) {
+    const { AnthropicService } = require('./anthropic.service');
+    const s: any = Object.create(AnthropicService.prototype);
+    let tries = 0;
+    s.standIn = false;
+    s.logger = { warn: () => {} };
+    s.conversationModel = 'gemini-4-neon';
+    s.talking = THE_MODEL_PROFILES['gemini-4-neon'];
+    s.fixedInstructions = { for: () => null };
+    s.client = { models: { generateContentStream: () => Promise.resolve(streams[Math.min(tries++, streams.length - 1)]()) } };
+    return { s, tries: () => tries };
+  }
+  const say = (text: string, thought = false) => ({ candidates: [{ content: { parts: [{ text, ...(thought ? { thought: true } : {}) }] } }] });
+
+  it('a stream that opens, thinks and ends with no answer is asked again, and the person reads one reply', async () => {
+    const { s, tries } = aService([
+      async function* () { yield say('weighing it up', true); },
+      async function* () { yield say('Morning, Baraka. '); yield say('What did the depots spend this week?'); },
+    ]);
+    let said = '';
+    for await (const t of s.respondStream('system', [{ role: 'user', content: 'Fatuma sends me the spend' }])) said += t;
+    expect(tries()).toBe(2);
+    expect(said).toBe('Morning, Baraka. What did the depots spend this week?');
+  });
+
+  it('a stream that breaks after the answer began is not asked again, so nothing is said twice', async () => {
+    const { s, tries } = aService([
+      async function* () { yield say('Morning, Baraka. '); throw new Error('fetch failed'); },
+      async function* () { yield say('Morning, Baraka. Again.'); },
+    ]);
+    let said = '';
+    await expect((async () => { for await (const t of s.respondStream('system', [{ role: 'user', content: 'hi' }])) said += t; })()).rejects.toThrow('fetch failed');
+    expect(tries()).toBe(1);
+    expect(said).toBe('Morning, Baraka. ');
   });
 });

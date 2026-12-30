@@ -60,16 +60,12 @@ function renderBoard(payload: any, at = '/grounds/g1/board') {
 beforeEach(() => vi.clearAllMocks())
 
 describe('the kind-of-work dialog, scoped to kindsOffered', () => {
-  it('lists only the offered kind when the check-in has no kind yet', async () => {
-    /* As the server offers sales since Release 1: a sales team, or a sales organisation of several teams. */
+  /* Changed 17 December 2026 (Hafsah, "never give the generic board"): a check-in with no kind is never asked to choose one; its kind is
+     read by fit. The dialog, opened from a kind it has, still lists only what is offered. */
+  it('offers no "Choose the kind of work" when the check-in has no kind yet, and lists only the offered kinds when it changes one', async () => {
     renderBoard({ ...base, kindOfWork: null, kindsOffered: ['sales team', 'sales org'] })
-    await userEvent.click(await screen.findByRole('button', { name: 'Choose the kind of work' }))
-    const select = screen.getByLabelText('Kind of work') as HTMLSelectElement
-    const labels = Array.from(select.options).map((o) => o.textContent)
-    expect(labels).toContain('One sales team and its deals')
-    expect(labels).toContain('A sales organisation of several teams, and its deals')
-    expect(labels).not.toContain('A law firm matter')
-    expect(labels).not.toContain("A founder's own check-in, about their own commitments and decisions")
+    await screen.findAllByText(/./)
+    expect(screen.queryByRole('button', { name: 'Choose the kind of work' })).toBeNull()
   })
 
   /* Screen match, 16 October: a law firm matter's lead first reads matter-board.jpg's own board, which has neither; both hold, unchanged, on "See every other part of this board" (?whole=1). */
@@ -85,8 +81,9 @@ describe('the kind-of-work dialog, scoped to kindsOffered', () => {
   })
 
   it('keeps today’s full list when the server sends no kindsOffered at all', async () => {
-    renderBoard({ ...base, kindOfWork: null })
-    await userEvent.click(await screen.findByRole('button', { name: 'Choose the kind of work' }))
+    /* Changed 17 December 2026: opened from a kind it has, since no kind offers no choice. */
+    renderBoard({ ...base, kindOfWork: 'a law firm matter' }, '/grounds/g1/board?whole=1')
+    await userEvent.click(await screen.findByRole('button', { name: 'Change the kind of work' }))
     const select = screen.getByLabelText('Kind of work') as HTMLSelectElement
     const labels = Array.from(select.options).map((o) => o.textContent)
     expect(labels).toContain('A law firm matter')

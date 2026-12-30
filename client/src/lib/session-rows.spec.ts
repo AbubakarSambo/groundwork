@@ -90,7 +90,8 @@ describe('buildSessionRows: when a session really opened', () => {
     const rows = buildSessionRows(ground, 'u1', labelInASentence)
     expect(rows).toHaveLength(1)
     expect(rows[0].opened).toBe('2026-09-30T09:00:00.000Z')
-    expect(rows[0].opensOn).toBe('2026-10-06T00:00:00.000Z')
+    /* Changed for D-313A: a scheduled day already past is never said as "opens on". */
+    expect(rows[0].opensOn).toBeNull()
   })
 
   it('leaves `opened` null and keeps `opensOn` for a session nobody has started', () => {

@@ -5,6 +5,7 @@ import { ordinal } from '@/components/gw/AnchorDayPicker'
 import { whenTheCheckInsLand, type Cadence } from '@/components/gw/when-the-check-ins-land'
 import { cadenceLabel } from '@/lib/cadence'
 import { theRhythmInFull } from '@/lib/the-closing-after-your-first-check-in'
+import { theOrganisationsToday } from '@/lib/a-date-reads-the-same-everywhere'
 import type { ThePeopleStepRules } from '@/api/anchorShapes'
 
 /*
@@ -122,18 +123,18 @@ export const THE_SETUP = {
   /* B-147 follow-up: this is the prototype's own exact sentence (B1-starting-a-check-in/setup.txt),
      word for word - "check-in" here, not "session", so left as the prototype has it rather than
      swept into the session rename. */
-  opensAtTheStart: 'The first check-in opens at the start time.',
+  opensAtTheStart: 'When should the first check-in open?',
   invitationsWhenItStarts: 'Adding someone sends their invitation when it starts.',
   now: 'Now',
   tomorrow: 'Tomorrow',
   onADate: 'On a date',
   howOften: 'How often',
   /** Names the rhythm it will really run at, the situation's own (U.6 review). */
-  notChosen: (howOften: string) => `Not set yet. This will run ${howOften.toLowerCase()} unless you pick one.`,
+  notChosen: (howOften: string) => `We’ll use ${howOften.toLowerCase()} unless you pick another.`,
   whenItEnds: 'When it ends',
-  moreTimeLater: 'You can give it more time later.',
+  moreTimeLater: 'You can make it longer later.',
   /* Setup page, piece 3a: the rest of the prototype's own words (setup.txt, new.txt). */
-  aName: 'A name',
+  aName: 'Name',
   /** The length as the server serves it (lib/how-long-setup-takes.ts). */
   twoMinutes: (takes: string) => `Each check-in takes ${inASentence(takes)}.`,
   whenIEndIt: 'When I end it',
@@ -162,8 +163,8 @@ export function theDay(d: Date): string {
 }
 
 /**
- * "Check-ins open on Wed 1 July, Thu 2, Fri 3, Mon 6, Tue 7 and on from there, until 30 September: 65 in all."
- * Without an end date the count is unknown, so the sentence stops at "and on from there". One check-in
+ * "Check-ins open on Wed 1 July, Thu 2, Fri 3, Mon 6, Tue 7 and so on, until 30 September: 65 in all."
+ * Without an end date the count is unknown, so the sentence stops at "and so on". One check-in
  * says the one day. "When I choose" has no dates, so it says nothing.
  */
 export function whenTheyOpen(a: { cadence: Cadence; anchorDay: number | null; startsOn: string; endsOn: string; workingDays: number[]; today?: Date }): string | null {
@@ -184,7 +185,7 @@ export function whenTheyOpen(a: { cadence: Cadence; anchorDay: number | null; st
     return sameMonth ? `${DAY_SHORT[d.getDay()]} ${d.getDate()}` : `${DAY_SHORT[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`
   })
   const list = words.length === 1 ? words[0] : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`
-  if (!end) return `Check-ins open on ${words.join(', ')} and on from there.`
+  if (!end) return `Check-ins open on ${words.join(', ')} and so on.`
   /*
    * SCREEN FAULT 10 (FINAL WALK): "UNTIL 23 DECEMBER: 12 IN ALL" JOINED TWO PIECES WITH A COLON,
    * AND NEVER SAID WHAT WAS BEING COUNTED. "12" on its own, after a colon, reads as a label and a
@@ -193,7 +194,7 @@ export function whenTheyOpen(a: { cadence: Cadence; anchorDay: number | null; st
   /* Setup page review, 13 October: the prototype's own word, "check-ins", not "sessions". */
   const sessionsInAll = `${inRange.length} check-in${inRange.length === 1 ? '' : 's'} in all`
   if (inRange.length <= 5) return `Check-ins open on ${list}, ${sessionsInAll}.`
-  return `Check-ins open on ${words.join(', ')} and on from there, until ${end.getDate()} ${MONTHS[end.getMonth()]}${end.getFullYear() !== (startsAt ?? a.today ?? new Date()).getFullYear() ? ` ${end.getFullYear()}` : ''}, ${sessionsInAll}.`
+  return `Check-ins open on ${words.join(', ')} and so on, until ${end.getDate()} ${MONTHS[end.getMonth()]}${end.getFullYear() !== (startsAt ?? a.today ?? theOrganisationsToday()).getFullYear() ? ` ${end.getFullYear()}` : ''}, ${sessionsInAll}.`
 }
 
 /*
@@ -214,23 +215,6 @@ export function whenTheyOpen(a: { cadence: Cadence; anchorDay: number | null; st
  * the conversation, and the save sends it.
  */
 const WEEK_FROM_MONDAY = [1, 2, 3, 4, 5, 6, 0]
-
-/**
- * WHAT THE HEADER SAYS IS PLANNED (setup page review, 13 October). Tendai said "weekly, on Thursdays,
- * with no end"; the summary said there is no last date while the header said "10 sessions planned".
- * With no end there is no count, so the header says the rhythm instead: "Every Thursday, until you
- * end it". Otherwise the count, as before.
- */
-export function thePlanInTheHeader(a: { planned: number; cadence: Cadence; runsUntilEnded: boolean; anchorDay: number | null; workingDays: number[]; startsOn: string; today?: Date }): string {
-  if (a.runsUntilEnded && a.cadence !== 'ONE_TIME') {
-    const today = a.today ?? new Date()
-    const startsOn = a.startsOn || iso(today)
-    const rhythm = theRhythmInFull({ cadence: a.cadence, cadenceAnchorDay: a.anchorDay, workingDays: a.workingDays, startsAt: startsOn }, { untilEnded: true, stop: false })
-    if (rhythm) return rhythm
-  }
-  /* "check-ins", the summary's own word (setup page review, second round). */
-  return `${a.planned} ${a.planned === 1 ? 'check-in planned' : 'check-ins planned'}`
-}
 
 /** The weekday a weekly rhythm really lands on while no day is picked: its second landing's day. */
 export function theDayItLandsOn(cadence: Cadence, startsOn: string, workingDays: number[], today: Date): number {
@@ -259,6 +243,8 @@ export function TheSetup(p: {
   daysPicker: React.ReactNode
   /** The check-in's name, as a field, drawn as the first block ("A name", new.txt). */
   nameField?: React.ReactNode
+  /** Each question as one line saying what is set, opened with a tap (the last step of setting up). The name and who is in it are said by the page. */
+  asLines?: { name: string; named: boolean; people: string; peopleAdded: boolean; endSettled: boolean }
   /** How long each check-in takes, as the server serves it (useACheckInTakes); nothing is said until it is. */
   takes?: string | null
   /** Who is in it: the page's own people step, drawn as the last block. */
@@ -267,7 +253,7 @@ export function TheSetup(p: {
   peopleNote?: string
   today?: Date
 }) {
-  const today = p.today ?? new Date()
+  const today = p.today ?? theOrganisationsToday()
   const tomorrow = tomorrowOf(today)
   const [pickingADate, setPickingADate] = useState(!!p.startsOn && p.startsOn !== tomorrow)
   const startMode = !p.startsOn ? 'now' : p.startsOn === tomorrow && !pickingADate ? 'tomorrow' : 'date'
@@ -280,13 +266,22 @@ export function TheSetup(p: {
   const chosenMonthDay = useRef<number | null>(p.cadence === 'MONTHLY' ? p.anchorDay : null)
   const opens = whenTheyOpen({ cadence: p.cadence, anchorDay: p.anchorDay, startsOn: p.startsOn, endsOn: untilEnded ? '' : p.endsOn, workingDays: p.workingDays, today })
 
+  const shortDay = (s: string) => { const d = fromIso(s); return `${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() !== today.getFullYear() ? ` ${d.getFullYear()}` : ''}` }
+  const says = p.asLines && {
+    starts: startMode === 'now' ? THE_SETUP.now : startMode === 'tomorrow' ? THE_SETUP.tomorrow : p.startsOn ? shortDay(p.startsOn) : THE_SETUP.onADate,
+    /* How often, in the one wording every page uses (theRhythmInFull): "Every weekday, Monday to Friday", with the days the save keeps.
+       The picker's own label said "Every day" for a weekday check-in (recording 25, D25-1). */
+    often: theRhythmInFull({ cadence: p.cadence, workingDays: p.workingDays, cadenceDays: (p as any).cadenceDays ?? null, cadenceAnchorDay: isWeekly(p.cadence) ? (p.anchorDay ?? theDayItLandsOn(p.cadence, p.startsOn, p.workingDays, today)) : p.anchorDay, startsAt: p.startsOn || null }, { stop: false }) ?? cadenceLabel(p.cadence as never, null),
+    ends: untilEnded ? THE_SETUP.whenIEndIt : p.endsOn ? shortDay(p.endsOn) : 'Pick a date',
+  }
+
   return (
     <SetupBlocks>
       {p.nameField && (
-        <SetupBlock heading={THE_SETUP.aName}>{p.nameField}</SetupBlock>
+        <SetupBlock heading={THE_SETUP.aName} said={p.asLines?.name} done={p.asLines?.named}>{p.nameField}</SetupBlock>
       )}
 
-      <SetupBlock heading={THE_SETUP.whenItStarts} help={THE_SETUP.opensAtTheStart}>
+      <SetupBlock heading={THE_SETUP.whenItStarts} help={THE_SETUP.opensAtTheStart} said={says?.starts} done>
         <Choices
           label={THE_SETUP.whenItStarts}
           options={[{ key: 'now', label: THE_SETUP.now }, { key: 'tomorrow', label: THE_SETUP.tomorrow }, { key: 'date', label: THE_SETUP.onADate }]}
@@ -305,7 +300,7 @@ export function TheSetup(p: {
         {!p.people && <Text size="14-5" ink="sub" as="p">{THE_SETUP.invitationsWhenItStarts}</Text>}
       </SetupBlock>
 
-      <SetupBlock heading={THE_SETUP.howOften} help={p.takes ? THE_SETUP.twoMinutes(p.takes) : undefined}>
+      <SetupBlock heading={THE_SETUP.howOften} help={p.takes ? THE_SETUP.twoMinutes(p.takes) : undefined} said={says?.often} done={p.cadenceChosen}>
         {!p.cadenceChosen && <Text size="14-5" ink="amber" as="p">{THE_SETUP.notChosen(cadenceLabel(p.cadence as never, (p as any).cadenceDays))}</Text>}
         <Choices
           label={THE_SETUP.howOften}
@@ -363,7 +358,7 @@ export function TheSetup(p: {
         since kept `runsUntilEnded` (no length and no planned last session), so the choice is real.
       */}
       {p.cadence !== 'ONE_TIME' && (
-        <SetupBlock heading={THE_SETUP.whenItEnds} help={THE_SETUP.moreTimeLater}>
+        <SetupBlock heading={THE_SETUP.whenItEnds} help={THE_SETUP.moreTimeLater} said={says?.ends} done={p.asLines?.endSettled}>
           {p.onRunsUntilEnded && (
             <Choices
               label={THE_SETUP.whenItEnds}
@@ -379,7 +374,7 @@ export function TheSetup(p: {
       )}
 
       {p.people && (
-        <SetupBlock heading={THE_SETUP.whosInIt} help={THE_SETUP.invitationsWhenItStarts}>
+        <SetupBlock heading={THE_SETUP.whosInIt} help={THE_SETUP.invitationsWhenItStarts} said={p.asLines?.people} done={p.asLines?.peopleAdded}>
           {p.peopleNote && <Text size="14-5" as="p">{p.peopleNote}</Text>}
           {p.people}
         </SetupBlock>

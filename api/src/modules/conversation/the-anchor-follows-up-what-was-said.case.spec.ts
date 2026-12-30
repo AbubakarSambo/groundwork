@@ -210,12 +210,18 @@ describe('"finish" closes an anchor check-in as it closes any other (final check
     expect(out.reply).toContain('Thank you for telling me how your work looks from where you sit.');
     expect(out.sessionComplete).toBe(true);
   });
-  it('an anchor reply that asks nothing, when it was not told to close, is still given its question as before', async () => {
+  /*
+   * Changed in the Halden round 3, group 12 review: group 12 had this pin the dead end ("stands in the model's own words"). A turn that neither
+   * asks nor closes is never sent now: the model is asked again, and the person reads its own next question. Nothing fixed is added.
+   */
+  it('an anchor reply that asks nothing, when it was not told to close, is asked for again, and they read the model\'s own next question', async () => {
     /* Changed 26 October 2026 (polish round 2): from the fifth answer a normal day is told to close, so this reads the third. */
     const w = worldReading({ turns: FIVE.slice(0, 5), answer: 'Getting the trucks out on time.' }, { learned: { workingOn: true } });
-    (w.service as any).anthropic.respond = jest.fn(async () => 'Thank you for telling me that.');
+    let n = 0;
+    (w.service as any).anthropic.respond = jest.fn(async () => (n++ === 0 ? 'Thank you for telling me that.' : 'What gets in the way of the trucks leaving on time?'));
     const out: any = await w.service.sendMessage('ci2', 'user-1', 'Getting the trucks out on time.');
-    expect(out.reply).toContain('?');
+    expect(out.reply).toBe('What gets in the way of the trucks leaving on time?');
+    expect(out.reply).not.toMatch(/What else should I know|Thank you\. That is noted\./);
     expect(out.sessionComplete).toBe(false);
   });
   /* Changed 3 November 2026 (Hafsah: no question limits and no forced close): there is no floor, so "finish" is never answered with

@@ -1,5 +1,7 @@
+import { whatTheOwnerOfAPlaceNeeds } from '../participants/a-place-in-an-organisation-for-specs';
 import { BadRequestException } from '@nestjs/common';
 import { GroundsService } from './grounds.service';
+import { whilePayingIsPossible } from '../billing/paying-is-possible-for-specs';
 
 /**
  * #5a: freeParticipantCap was written on ground creation (4 normal, 100
@@ -60,7 +62,10 @@ function makeService(ground: any, existingParticipantCount: number, org: any = {
   };
   const email: any = { sendParticipantInvite: jest.fn(async () => ({})) };
   const usage: any = { emit: () => Promise.resolve() };
-  return new GroundsService(prisma, email, { /* the seat read: these fixtures have room - see added-but-waiting-for-a-seat.ts */ seatsIncludedFor: async () => null } as any, { emit: () => Promise.resolve() } as any, usage, {} as any,
+  /* The organisation's lock and the reads of the one owner of a place (group C third review). */
+  whatTheOwnerOfAPlaceNeeds(prisma);
+  whatTheOwnerOfAPlaceNeeds(tx);
+  return new GroundsService(prisma, email, { /* the seat read: these fixtures have room - see added-but-waiting-for-a-seat.ts */ seatsIncludedFor: async () => null, theSeatsThePlanIncludes: async () => null } as any, { emit: () => Promise.resolve() } as any, usage, {} as any,
       // 7th dep: the model, for the context chat (G37/G23). Unused here.
       { respond: async () => '' } as any,
     );
@@ -70,6 +75,9 @@ const FREE_GROUND = { id: 'g1', initiatorId: 'admin', label: 'Test', isFreeGroun
 const PAID_GROUND = { ...FREE_GROUND, isFreeGround: false };
 
 describe('#5a free-tier participant cap is enforced', () => {
+  /* The cap applies only where paying is possible (Hafsah, 23 November 2026: nobody is refused for having no plan while there is none to choose). */
+  whilePayingIsPossible();
+
   it('blocks adding a participant to a free ground already at its cap', async () => {
     const service = makeService(FREE_GROUND, 4);
     await expect(

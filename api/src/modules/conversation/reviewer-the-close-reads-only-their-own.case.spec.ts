@@ -1,4 +1,6 @@
 import { withoutTheLeadsBrief, theLeadsSetupWords } from './the-leads-brief-is-never-quoted-to-them';
+import { aCheckIn } from './__fixtures__/a-check-in-with-a-stand-in-model';
+import { WHY_IT_WAS_CUT } from './nobody-is-left-looking-at-a-paragraph';
 import { withoutTheAnchorBack } from './no-anchor-back-when-they-leave';
 import { theLanguageTheyWroteIn } from '../public-api/the-language-they-write-in';
 import { readFileSync } from 'fs';
@@ -48,7 +50,24 @@ describe("the lead's setup words never reach a participant, in other pronouns or
   it('and what is left never points back at the sentence that went', () => {
     const out = withoutTheLeadsBrief('Njeri mentioned that deadlines keep slipping because you wait on each other. Has that moved since then? What has happened with that?', NJERIS_SETUP, [], [], 'Njeri');
     expect(out.text).not.toMatch(/Has that moved|happened with that/);
-    expect(out.text.trim().endsWith('?')).toBe(true);
+    /* Changed in the Halden round 3, group 12 review: it pinned the fixed "Thank you. That is noted." in place of the cut reply. Nothing fixed
+       is put in now: the guard leaves nothing, and the turn is asked for once more where it is saved (the next test reads what David reads). */
+    expect(out.text).toBe('');
+    expect(out.text).not.toMatch(/slipping|wait on each other/);
+  });
+
+  it('what David reads when the whole reply quoted Njeri: the model\'s own question, asked again with the reason, never her words or fixed words', async () => {
+    const quoted = 'Njeri mentioned that deadlines keep slipping because you wait on each other. Has that moved since then?';
+    const { service, systems } = aCheckIn(
+      [quoted, 'When do the Kamau v Apex Ltd documents go to Njeri?'],
+      { brief: 'Litigation team daily check-in for David Mutua and me. When asked why this matters now, the answer was taken to mean this. Deadlines keep slipping because we wait on each other.', initiator: { firstName: 'Njeri' } },
+      { user: { firstName: 'David', lastName: 'Mutua' } },
+    );
+    const out: any = await service.sendMessage('ci1', 'user-1', 'The witness statement is ready.');
+    console.log(`WHAT DAVID READS\n${out.reply}`);
+    expect(out.reply).toBe('When do the Kamau v Apex Ltd documents go to Njeri?');
+    expect(out.reply).not.toMatch(/slipping|wait on each other|Thank you\. That is noted\./);
+    expect(systems[systems.length - 1]).toContain(WHY_IT_WAS_CUT.theLeadsSetup);
   });
 
   it('what David said himself about Njeri stays', () => {

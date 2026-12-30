@@ -28,6 +28,9 @@ export const MODELS_WE_HAVE_TERMS_FOR = [
   'gemini-2.5-pro',
   'gemini-2.5-flash',
   'gemini-2.0-flash',
+  // Vertex lists it as launchStage GA (checked 27 November 2026 on groundwork-500011). It answers on
+  // the "global" endpoint only, so it needs GEMINI_LOCATION=global alongside GEMINI_MODEL.
+  'gemini-4-neon',
 ] as const;
 
 export function whyThisModelIsNotAllowed(model: string): string | null {

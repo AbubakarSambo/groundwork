@@ -1,18 +1,11 @@
-import { Controller, Get, Post, Param, Body, NotFoundException, ForbiddenException, ParseIntPipe, Optional } from '@nestjs/common';
+import { Controller, Get, Post, Param, Body, Query, NotFoundException, ForbiddenException, ParseIntPipe, Optional } from '@nestjs/common';
 import { yourRecordInYourReport } from '../board/the-persons-record-store';
 import { PrismaService } from '../prisma/prisma.service';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { ReportsService } from './reports.service';
-import { releasedSessionsOf, whatReleasingThisSessionDoes } from './each-sessions-picture-is-released-on-its-own';
-
-/** The sessions now released, the one this release shared, and the sentence that says so. */
-function whatWasReleased(report: { releasedSessions?: number[] | null } | null) {
-  const releasedSessions = releasedSessionsOf(report) ?? [];
-  const sessionNumber = releasedSessions.length ? releasedSessions[releasedSessions.length - 1] : null;
-  return { releasedSessions, sessionNumber, saying: sessionNumber ? whatReleasingThisSessionDoes(sessionNumber) : null };
-}
 import { CurrentUser, Roles, Role } from '../../common';
 import { theSessionReportAtAGlance, withItsFacts } from './a-report-at-a-glance';
+import { readsTheirExactWords, inOurWordsOn } from './who-reads-their-exact-words';
 
 @ApiTags('Reports')
 @ApiBearerAuth()
@@ -27,7 +20,22 @@ export class ReportsController {
     @CurrentUser('id') userId: string,
     @CurrentUser('organizationId') organizationId: string,
   ) {
-    return await this.reports.get(groundId, userId, organizationId);
+    return await this.inTheirWordsOrOurs(groundId, userId, await this.reports.get(groundId, userId, organizationId));
+  }
+
+  /**
+   * WHO READS PEOPLE'S EXACT WORDS (Hafsah, 22 November 2026), asked of the one rule every page reads (who-reads-their-exact-words.ts):
+   * the people in the check-in and whoever runs it read the report as served; anybody else allowed in, an admin outside it, reads it in
+   * Groundwork's own words, with no quotes, no coaching and no person's history.
+   */
+  private async inTheirWordsOrOurs<T>(groundId: string, userId: string, served: T): Promise<T> {
+    if (!this.prisma || !served || typeof served !== 'object' || typeof (this.prisma as any).ground?.findUnique !== 'function') return served;
+    /* A check-in that cannot be read now is read in our words: the words are never served on a guess. */
+    const ground = await (this.prisma as any).ground.findUnique({
+      where: { id: groundId },
+      select: { initiatorId: true, createdByUserId: true, participants: { select: { userId: true, leftAt: true } } },
+    }).catch(() => null);
+    return readsTheirExactWords(ground, userId) ? served : inOurWordsOn(this.prisma, groundId, served);
   }
 
   /**
@@ -61,7 +69,7 @@ export class ReportsController {
     @CurrentUser('id') userId: string,
     @CurrentUser('organizationId') organizationId: string,
   ) {
-    return await this.reports.rounds(groundId, userId, organizationId);
+    return await this.inTheirWordsOrOurs(groundId, userId, await this.reports.rounds(groundId, userId, organizationId));
   }
 
   /**
@@ -86,7 +94,7 @@ export class ReportsController {
     /* What the switchboard picks for the reports, only where Release 2 is on (board/the-switchboard.ts); off, the report is served exactly as before. */
     const pick = served && typeof served === 'object' && !Array.isArray(served) ? ((await this.reports.theSwitchboardsPickFor?.(groundId).catch(() => ({}))) ?? {}) : {};
     const withPick = (pick as any).switchboard ? { ...(served as object), switchboard: (pick as any).switchboard } : served;
-    return await this.withYourRecord(groundId, sessionNumber, userId, withPick);
+    return await this.inTheirWordsOrOurs(groundId, userId, await this.withYourRecord(groundId, sessionNumber, userId, withPick));
   }
 
   /**
@@ -153,17 +161,26 @@ export class ReportsController {
     @Param('groundId') groundId: string,
     @CurrentUser('id') userId: string,
     @CurrentUser('organizationId') organizationId: string,
+    @Body() body?: { sessionNumber?: number },
   ) {
     /* THE STORED ROW NEVER GOES BACK OVER THE WIRE. This returned the raw report: every person's
        ratings, every private guide and the concern flags, to any admin who pressed Release. Hafsah,
        28 September 2026: leads and admins are never sent how anyone's answers were rated. The
-       screen only refreshes after this; it reads the report through GET, which filters it. */
+       screen reads the report through GET, which filters it. */
     /* Only the person who runs the check-in shares its report (request 57); another admin is refused. */
-    const released = await this.reports.releaseAsTheLead(groundId, userId, organizationId);
-    /* Each session's picture is released on its own (decision 76, item 4), and the lead is told
-       plainly which one went: "This shares the team's picture of session 2 with everyone in the
-       check-in." */
-    return { groundId, releasedAt: (released as any)?.releasedAt ?? null, ...whatWasReleased(released as any) };
+    return this.reports.askToShare(groundId, userId, organizationId, { sessionNumber: body?.sessionNumber });
+  }
+
+  /** Whether a check-in's report is being shared, is shared, or could not be, for whoever may share it (a-share-is-a-job.ts). */
+  @Get('share')
+  @ApiOperation({ summary: "Whether a check-in's report is being shared, shared or failed" })
+  async share(
+    @Param('groundId') groundId: string,
+    @CurrentUser('id') userId: string,
+    @CurrentUser('organizationId') organizationId: string,
+    @Query('session') session?: string,
+  ) {
+    return this.reports.theShareOf(groundId, userId, organizationId, session ? Number(session) : undefined);
   }
 
   /**
@@ -171,6 +188,7 @@ export class ReportsController {
    * release the report to everyone at the end." Whoever runs the check-in presses it: the report is
    * synthesised and released if it is not yet, and everybody who answered and asked for it gets the
    * link to this round's report, once. Pressing it again sends to anyone who answered since.
+   * It answers at once and the server finishes it; `GET report/share` says how it is going.
    */
   @Post('send-to-everyone')
   @ApiOperation({ summary: 'Send this round\'s report to everyone who answered and asked for it, named or anonymised' })
@@ -180,9 +198,10 @@ export class ReportsController {
     @CurrentUser('organizationId') organizationId: string,
     /* The organiser's answer, not the product's. Absent means named, which is what it did before
        this choice existed - a silent change to anonymised would be the product deciding. */
-    @Body() body: { as?: string },
+    /* And the check-in whose report they pressed it on. A page that shares the newest one, whichever that is, names none. */
+    @Body() body: { as?: string; sessionNumber?: number },
   ) {
-    return this.reports.sendToEveryone(groundId, userId, organizationId, body?.as === 'ANONYMOUS' ? 'ANONYMOUS' : 'NAMED');
+    return this.reports.askToShare(groundId, userId, organizationId, { as: body?.as === 'ANONYMOUS' ? 'ANONYMOUS' : 'NAMED', sessionNumber: body?.sessionNumber });
   }
 
   @Post('activate')

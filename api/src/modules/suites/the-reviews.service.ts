@@ -1,3 +1,5 @@
+import { theTargetsNow } from '../board/where-each-thing-stands-now';
+import { targetsFor } from '../board/whose-number-is-whose-business';
 import { aSelfReviewDraft, theRunningRecordOf } from './the-running-record';
 import { DUTIES_ROW, dutiesFrom } from './who-holds-each-duty';
 import { notToldYet } from '../grounds/a-goal-not-told-stays-with-the-lead';
@@ -12,7 +14,7 @@ import { inTheLeadsTeam } from './a-leads-team';
 import { aRequestsHistory, recordIt } from './a-request-is-recorded';
 import { couldBeNamed, decidesIt, everyRuleIn, theOneWhoDecides, theStepsFor, type WhoDecides } from './who-may-decide';
 import { withTheirSignIns } from './a-roster-entry-and-its-sign-in';
-import { isProposedByGroundwork, theProposalSentence } from './a-review-falls-due';
+import { howOftenSaid, isProposedByGroundwork, theProposalSentence } from './a-review-falls-due';
 import { whatGroundworkNoticed } from './the-review-noticed-from-the-record';
 import {
   A_LINE_WAS_CORRECTED, aRecordLineSaid, mayReadTheLine, thePartOf, thePartsHeading, thePeriodSaid, theRecordForAReview, theReviewsPeriodFrom, theStoredRecord,
@@ -190,6 +192,8 @@ export interface ForTheWriter {
   /** Who wrote those words, by sign-in, so the screen can tell the reader's own from somebody else's even where two people share a first name (request 162, item 6). Null until they are written. */
   managersWordsById: string | null;
   theirView: string | null;
+  /** The day a view given after the decision was added, or null. */
+  theirViewCameLater: string | null;
   decision: { says: string; reasons: string } | null;
   /**
    * Who made the decision as it stands now, so the screen says "Your decision" only to that person. Once an appeal has
@@ -236,6 +240,10 @@ export interface ForThePerson {
   /** What Groundwork understands from the record about their work, every line, to correct. Null for a review started before it existed. */
   record: TheRecordServed | null;
   theirView: string | null;
+  /** After the decision, whether they may still add the view they had not given (theyMayStillAddTheirView). */
+  mayAddTheirView: boolean;
+  /** The day a view given after the decision was added, or null. */
+  theirViewCameLater: string | null;
   /**
    * What the person who writes the review has written, word for word, once they have written it (decision 93, row 15;
    * the prototype's "What Wairimu writes"). Null until then. The heading beside it is `managersWordsHeading`.
@@ -283,6 +291,19 @@ const DAY = 86_400_000;
  */
 export function theOneWhoWrote(r: { startedById?: string | null; decidedById?: string | null; decidedAt?: Date | null }): string | null {
   return (r.decidedAt && r.decidedById) || r.startedById || null;
+}
+
+/**
+ * A DECISION NEVER CLOSES THE REVIEW TO THE PERSON IT IS ABOUT (the Busara run, B6.3). Amani was decided about before giving a view, and could never
+ * add one. Somebody whose view is not in may add it after the decision, once. A view the decision was made with is never changed, and nothing is
+ * added once it is appealed, because the admin reads it as it was.
+ */
+export function theyMayStillAddTheirView(r: { decidedAt?: Date | string | null; theirView?: string | null; appeal?: string | null }): boolean {
+  return !!r.decidedAt && !r.theirView?.trim() && !wasAppealed(r as any);
+}
+/** The day a view given after the decision was added, or null: whoever reads it knows the decision was made without it. */
+export function theirViewCameLater(r: { decidedAt?: Date | string | null; theirView?: string | null; theirViewAt?: Date | string | null }): string | null {
+  return r.theirView?.trim() && r.decidedAt && r.theirViewAt && new Date(r.theirViewAt) > new Date(r.decidedAt) ? new Date(r.theirViewAt).toISOString().slice(0, 10) : null;
 }
 
 /**
@@ -444,13 +465,14 @@ export class ReviewsService {
       where: { organizationId: reader.organizationId, personExternalId: due.personExternalId }, orderBy: { startedAt: 'desc' }, select: { startedAt: true },
     }).catch(() => null);
     const from = theReviewsPeriodFrom(now, answers.every, previous?.startedAt ?? null);
+    /* A read that failed is kept as not read, never as an empty record (D-16-R1-01). */
     const recordRead = await theRecordForAReview(this.prisma, {
       organizationId: reader.organizationId, personUserId: p.userId, personExternalId: p.externalId, from, until: now,
-    }).catch(() => [] as ARecordLine[]);
+    }).catch(() => null as ARecordLine[] | null);
     const r = await this.prisma.performanceReview.create({
       data: {
         organizationId: reader.organizationId, evaluationDueId: due.id, personExternalId: due.personExternalId, startedById: reader.userId,
-        recordRead: recordRead as any, recordFrom: from,
+        ...(recordRead ? { recordRead: recordRead as any } : {}), recordFrom: from,
         ...(noticed.length ? { noticed: noticed as any } : {}),
       },
       select: { id: true },
@@ -524,14 +546,22 @@ export class ReviewsService {
       organizationId: reader.organizationId, personUserId: person.userId, writerUserId: row.startedById, startedAt: (row as any).startedAt,
     }).catch(() => null);
     /* RELEASE 7: the review as pictured, built from the lines this reader may read, judged against the direction in force (Release 6). */
-    const asPictured = await this.theReviewAsPicturedFor(row as any, person, reader.userId, writerFirst).catch(() => null);
+    /* One stage, from the review's own row (D-16-04): whoever has decided it now, and when, or nobody yet. */
+    const decidedNowId: string | null = (row as any).appealOutcome === 'changed' && (row as any).appealDecidedById ? (row as any).appealDecidedById : ((row as any).decidedById ?? null);
+    const stage = {
+      readerDecides: !!writerId && writerId === reader.userId,
+      decided: decision && (row as any).decidedAt
+        ? { byFirst: decidedNowId === reader.userId ? 'you' : await this.firstNameOf(decidedNowId, directory), on: new Date((row as any).decidedAt).toISOString().slice(0, 10), appealed: wasAppealed(row as any) }
+        : null,
+    };
+    const asPictured = await this.theReviewAsPicturedFor(row as any, person, reader.userId, writerFirst, stage).catch(() => null);
     if (person.userId === reader.userId) {
       return {
         ...(asPictured ? { asPictured } : {}),
         reader: 'person', id: row.id, firstName: this.firstOf(person), writtenWithFirstName: await this.whoHasDecidedItNow(row as any, writerFirst, directory),
         dueOn, noticed: this.noticedOf(row.noticed, true),
         record: await this.theRecordServed(row, person, reader.userId, writerId, writerFirst),
-        theirView: row.theirView ?? null,
+        theirView: row.theirView ?? null, mayAddTheirView: theyMayStillAddTheirView(row as any), theirViewCameLater: theirViewCameLater(row as any),
         managersWords: row.managersWords?.trim() ? row.managersWords : null,
         managersWordsById: wordsById,
         writerFirstName: writerFirst,
@@ -564,8 +594,6 @@ export class ReviewsService {
     const record = await this.theRecordServed(row, person, reader.userId, writerId, writerFirst);
     const briefing = await this.theBriefing(row, person, reader.userId, writes, theOneWhoDecidesSaid(writerFirst, named.anAdmin), record);
     /* The writer, and (decision 93, row 17) an admin; the suggestion service itself reads only a check-in the admin has access to. A lead who does not write it reads none. */
-    /* Whoever made the decision as it stands now: the admin who changed it on appeal, or else whoever decided it. */
-    const decidedNowId: string | null = (row as any).appealOutcome === 'changed' && (row as any).appealDecidedById ? (row as any).appealDecidedById : ((row as any).decidedById ?? null);
     const suggestion = (writes || role === 'ADMIN') && person.userId && this.suggestions
       ? await this.suggestions.latestForTheLeadAbout(person.userId, reader).catch(() => null)
       : null;
@@ -576,7 +604,7 @@ export class ReviewsService {
       writtenWith: await this.fullNameOf(writerId, directory), writtenWithFirstName: writerFirst,
       dueOn, noticed: this.noticedOf(row.noticed, writes),
       record,
-      managersWords: row.managersWords ?? null, managersWordsById: wordsById, theirView: row.theirView ?? null, decision,
+      managersWords: row.managersWords ?? null, managersWordsById: wordsById, theirView: row.theirView ?? null, theirViewCameLater: theirViewCameLater(row as any), decision,
       decidedByYou: decision ? decidedNowId === reader.userId : null,
       decidedByFirstName: decision ? await this.firstNameOf(decidedNowId, directory) : null,
       mayWrite: writes, suggestion,
@@ -628,7 +656,7 @@ export class ReviewsService {
     return this.one(reader, id);
   }
 
-  /** The person's own view of their work. */
+  /** The person's own view of their work. After the decision they may still add one they had not given, once, and it is said to be later (theyMayStillAddTheirView). */
   /**
    * RELEASE 7, SELF-REVIEW (P4): the person drafts their own view from their running record. Only the person reviewed, and only with
    * Release 7 on. Nothing is kept: the draft goes into the box they write their view in, and they change it before saving.
@@ -645,6 +673,8 @@ export class ReviewsService {
     await this.suiteAnswers(reader.organizationId);
     const { row, person } = await this.theReview(reader, id);
     if (person.userId !== reader.userId) throw new ForbiddenException(REVIEW_REFUSED.onlyThePerson);
+    if (wasAppealed(row as any)) throw new BadRequestException(APPEAL_REFUSED.wordsKept);
+    if ((row as any).decidedAt && !theyMayStillAddTheirView(row as any)) throw new BadRequestException(REVIEW_REFUSED.alreadyDecided);
     const text = (view ?? '').trim();
     if (!text) throw new BadRequestException(REVIEW_REFUSED.writeSomething);
     await this.prisma.performanceReview.update({ where: { id: row.id }, data: { theirView: text.slice(0, 4000), theirViewAt: new Date() } });
@@ -992,7 +1022,7 @@ export class ReviewsService {
    * RELEASE 7: THE REVIEW AS PICTURED (suites/the-review-as-pictured), only where the organisation has Release 7 on. From the lines this
    * reader may read, the person's goal versions and the direction changes in the review's period (Release 6), and their live goals.
    */
-  private async theReviewAsPicturedFor(row: any, person: Person, readerUserId: string, deciderFirst: string | null) {
+  private async theReviewAsPicturedFor(row: any, person: Person, readerUserId: string, deciderFirst: string | null, stage: { readerDecides: boolean; decided: { byFirst: string | null; on: string; appealed: boolean } | null }) {
     const on = await (this.prisma as any).organization.findUnique({ where: { id: row.organizationId }, select: { release7PeopleOn: true } }).catch(() => null);
     if (on?.release7PeopleOn !== true || !Array.isArray(row.recordRead)) return null;
     const lines = await this.readableLines(row, person, readerUserId);
@@ -1004,13 +1034,15 @@ export class ReviewsService {
     const ids: string[] = theirs.map((p: any) => p.id);
     const versions = ids.length ? await (this.prisma as any).goalVersion.findMany({ where: { ownerParticipantId: { in: ids }, decidedAt: { gte: from, lte: until } } }).catch(() => []) : [];
     const changes = await (this.prisma as any).directionVersion.findMany({ where: { organizationId: row.organizationId, setAt: { gte: from, lte: until } } }).catch(() => []);
-    const liveAll = ids.length ? await (this.prisma as any).groundObjective.findMany({ where: { ownerParticipantId: { in: ids } }, select: { groundId: true, name: true, count: true, target: true } }).catch(() => []) : [];
+    const liveAll = ids.length ? await theTargetsNow(this.prisma, { ownerParticipantId: { in: ids } }, { select: { groundId: true, name: true, count: true, target: true, ownerParticipantId: true, isADecisionAboutAPerson: true } }) : [];
     /* Each person's load across check-ins is private: anybody but the person reads only the goals and versions of check-ins whose goals they already read. */
     const goalGrounds = new Set(lines.filter((l) => l.kind === 'goal').map((l) => l.groundId));
-    const live = isThePerson ? liveAll : liveAll.filter((g: any) => goalGrounds.has(g.groundId));
+    /* And of those, what the board's one rule lets them read (targetsFor): a decision about the person stays with whoever runs that check-in. */
+    const runs = isThePerson ? new Set<string>() : (await this.whatTheyAreIn(readerUserId, [...goalGrounds], false, person.userId ?? null)).runsCheckIns;
+    const live = (liveAll as any[]).filter((g) => (isThePerson || goalGrounds.has(g.groundId)) && targetsFor([g], null, 'everybody', { isLead: runs.has(g.groundId) }).shown.length);
     const versionsRead = isThePerson ? versions : versions.filter((v: any) => goalGrounds.has(v.groundId));
     return theReviewAsPictured({
-      lines, who: isThePerson ? 'you' : first, personFirst: first, isThePerson, deciderFirst, theirView: row.theirView ?? null,
+      lines, who: isThePerson ? 'you' : first, personFirst: first, isThePerson, deciderFirst, ...stage, theirView: row.theirView ?? null, theirViewCameLater: theirViewCameLater(row as any), mayAddTheirView: theyMayStillAddTheirView(row as any),
       goalVersions: versionsRead.map((v: any) => ({ name: v.name, target: v.target ?? null, outcome: v.outcome, newName: v.newName ?? null, newTarget: v.newTarget ?? null, decidedAt: new Date(v.decidedAt).toISOString(), decidedBy: v.decidedBy })),
       directionChanges: changes.map((c: any) => ({ setAt: new Date(c.setAt).toISOString(), stops: ((c.teams ?? []) as any[]).flatMap((t) => ((t.brief?.items ?? []) as any[]).filter((i) => i.verb === 'Stop').map((i) => ({ what: i.what, whoParticipantId: i.whoParticipantId ?? null }))) })),
       personParticipantIds: ids,
@@ -1051,9 +1083,10 @@ export class ReviewsService {
 
   /** The record, interpreted, as this reader may read it, with the person's corrections beside each line. */
   private async theRecordServed(row: any, person: Person, readerUserId: string, writerId: string | null, writerFirst: string | null): Promise<TheRecordServed | null> {
-    if (!Array.isArray(row.recordRead)) return null;
-    const lines = theStoredRecord(row.recordRead);
     const isThePerson = person.userId === readerUserId;
+    /* Not read yet (or the read failed when it started): said as not read, never as a finding (D-16-R1-01). */
+    if (!Array.isArray(row.recordRead)) return row.decidedAt ? null : { intro: 'Groundwork has not read the record for this review yet.', whoReads: null, parts: [], mayCorrect: false };
+    const lines = theStoredRecord(row.recordRead);
     const first = this.firstOf(person) || 'this person';
     const groundIds = [...new Set(lines.map((l) => l.groundId).filter((g): g is string => !!g))];
     const access = await this.whatTheyAreIn(readerUserId, groundIds, isThePerson, person.userId ?? null);
@@ -1077,19 +1110,23 @@ export class ReviewsService {
     })).filter((x) => x.lines.length);
     const until = row.startedAt && !Number.isNaN(new Date(row.startedAt).getTime()) ? new Date(row.startedAt) : new Date();
     const period = thePeriodSaid(row.recordFrom ? new Date(row.recordFrom) : until, until);
+    /* What was looked for, so "nothing" is true of what was read (D-16-R1-01: a check-in still running is not a finished one). */
+    const nothing = (whose: string) => `Groundwork read the record and found no finished check-in, goal, work-plan item or commitment of ${whose} ${period}.`;
+    /* Once decided, the own-view box is gone, so nothing offers it (D-16-04). */
+    const open = !row.decidedAt;
     if (isThePerson) {
       const writer = writerFirst?.trim() || 'The person who writes your review with you';
       const writersAccess = writerId && writerId !== readerUserId ? await this.whatTheyAreIn(writerId, groundIds, false, person.userId ?? null) : null;
       const staysWithYou = !!writersAccess && lines.some((l) => !mayReadTheLine(l, writersAccess));
       return {
-        intro: !lines.length ? `Groundwork found nothing in the record about your work ${period}. You can still add your own view.` : `This is what Groundwork understands from the record about your work ${period}. It comes from your check-ins, the goals and work-plan items you own, what you committed to and how each one went, and what you said was holding you up. If a line is wrong, mark it and say what is true. Your correction is kept beside the line, and the record itself is not changed.`,
-        whoReads: `${writer} reads your corrections and your own view before you meet.${staysWithYou ? ` Lines from check-ins that ${writer} is not in stay with you, and so does anything you say about them. If you want ${writer} to know, put it in your own view.` : ''}`,
+        intro: !lines.length ? `${nothing('yours')}${open ? ' You can still add your own view.' : ''}` : `This is what Groundwork understands from the record about your work ${period}. It comes from your check-ins, the goals and work-plan items you own, what you committed to and how each one went, and what you said was holding you up. If a line is wrong, mark it and say what is true. Your correction is kept beside the line, and the record itself is not changed.`,
+        whoReads: open ? `${writer} reads your corrections and your own view before you meet.${staysWithYou ? ` Lines from check-ins that ${writer} is not in stay with you, and so does anything you say about them. If you want ${writer} to know, put it in your own view.` : ''}` : null,
         parts, mayCorrect: true,
       };
     }
     return {
       intro: !lines.length
-        ? `Groundwork found nothing in the record about ${first}’s work ${period}.`
+        ? nothing(first)
         : parts.length
           ? `This is what Groundwork understands from the record about ${first}’s work ${period}, from the check-ins you are in. ${first} reads it too, and can mark any line as wrong and say what is true.`
           : `You are not in any check-in with ${first} ${period}, so nothing from the record is here for you. ${first} reads what Groundwork understands from the record, and can mark any line as wrong and say what is true.`,
@@ -1176,6 +1213,24 @@ export class ReviewsService {
       .filter((x: any) => x && typeof x.says === 'string' && x.says.trim() && (x.mark === 'proven' || x.mark === 'said') && (mayReadPrivate || !x.private))
       .map((x: any) => ({ says: x.says.trim(), mark: x.mark }))
       .sort((a, b) => (a.mark === b.mark ? 0 : a.mark === 'proven' ? -1 : 1));
+  }
+
+  /**
+   * HOW REVIEWS WORK HERE, AS ASK READS IT (D-15-R5-01): how often each person is reviewed and who writes it, as the set-up says it. Anybody in
+   * the organisation works under it, so anybody reads it; Collins's "How often are reviews done here, and who writes mine?" was told nothing was
+   * written down. Null when reviews are off.
+   */
+  async howReviewsWorkHere(reader: Reader): Promise<string | null> {
+    const role = await this.roleOf(reader).catch(() => null);
+    if (!role || role === 'GUEST') return null;
+    const a = await this.suiteAnswers(reader.organizationId).catch(() => null);
+    if (!a) return null;
+    return [
+      ...(a.every ? [howOftenSaid(a.every)] : []),
+      a.writer === 'An admin'
+        ? 'An admin writes each review with the person.'
+        : 'The person’s manager writes each review with them. If the person has no manager in Groundwork, an admin writes it instead.',
+    ].join(' ');
   }
 
   private async suiteAnswers(organizationId: string): Promise<{ every: string | null; writer: string | null }> {

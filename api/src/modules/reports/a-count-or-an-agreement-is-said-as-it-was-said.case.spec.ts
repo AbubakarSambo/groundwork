@@ -20,7 +20,7 @@ describe('report_synthesis says a count and an agreement only as they were said'
   });
 
   it('says a count as the person said it, of the thing they said it about', () => {
-    expect(flat).toContain('A count is reported as the person said it, of the thing they said it about, for the round they said it in.');
+    expect(flat).toContain('A count is reported as the person said it, of the thing they said it about, for the check-in they said it in.');
     expect(flat).toContain('Two counts of different things are never set against each other.');
   });
 

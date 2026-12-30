@@ -19,6 +19,7 @@ export class HeldForTheNightCron {
   async sendWhatIsDue(now: Date = theQuietHoursNow()): Promise<number> {
     let sent = 0;
     await this.prisma.withAdvisoryLock(CronLock.HELD_WHATSAPP, async () => {
+      /* Once its morning has come, each held message goes on its own: it is never joined to another message (recording 24). */
       const due = await (this.prisma as any).scheduledWhatsApp.findMany({
         where: { sentAt: null, notBefore: { lte: now } },
         orderBy: { notBefore: 'asc' },

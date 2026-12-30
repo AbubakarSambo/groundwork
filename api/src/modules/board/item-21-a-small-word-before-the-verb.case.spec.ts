@@ -24,7 +24,9 @@ describe('an aim said with a small word before its verb, as each reader reads it
     expect(n).toBe('You set this aim. You said, "I still do about 30 of those a week myself".');
     expect(n).not.toMatch(/stills/);
   });
-  it('Juma, an admin, reads what Amina reads', async () => {
-    expect(await name(JUMA)).toBe(await name(AMINA));
+  /* Changed 6 December (second review, group D item 1): Hafsah's decision of 22 November, an admin outside the check-in reads no member's
+     exact words. Juma used to read Amina's line, Rukia's quote included; he reads the same sentence without the quote. */
+  it('Juma, an admin outside the check-in, reads who set the aim, without Rukia\'s words', async () => {
+    expect(await name(JUMA)).toBe('Rukia Mwangi set this aim.');
   });
 });

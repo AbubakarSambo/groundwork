@@ -51,16 +51,16 @@ describe('21 October: the routine mail to Grace waits for her summary', () => {
     jest.useFakeTimers().setSystemTime(RUNS_OUT);
     const m = aMailer();
     await m.svc.sendTimeRunningOut(GRACE, 'Sales team, Q4', 'http://localhost:5195/grounds/ffa3b4b1', new Date('2026-10-27T07:00:00Z'), 7);
-    expect(m.delivered.map((d: any) => d.subject)).toEqual(['"Sales team, Q4" runs out in 7 days']);
+    expect(m.delivered.map((d: any) => d.subject)).toEqual(['Sales team, Q4 ends in 7 days']);
     expect(m.scheduled).toHaveLength(0);
     expect(justAfterTheSummary(RUNS_OUT).toISOString()).toBe('2026-10-21T08:30:00.000Z');
   });
   it('"session 7 is complete" at 05:00 UTC waits the same way', async () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-10-21T05:00:00.085Z'));
     const m = aMailer();
-    await m.svc.sendRoundDigest(GRACE, 'Sales team, Q4 - session 7 is complete', 'Session 7 of Sales team, Q4 has closed.');
+    await m.svc.sendRoundDigest(GRACE, { subject: 'Sales team, Q4 has closed. 3 of 4 checked in', html: '<p>Sales team, Q4 has closed.</p>' });
     expect(m.delivered).toHaveLength(0);
-    expect(m.scheduled.map((r) => r.subject)).toEqual(['Sales team, Q4 - session 7 is complete']);
+    expect(m.scheduled.map((r) => r.subject)).toEqual(['Sales team, Q4 has closed. 3 of 4 checked in']);
   });
   it('at 08:30 the held mail is not sent, because the summary went at 08:00: one routine message, and it was the summary', async () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-10-21T08:30:00Z'));
@@ -110,7 +110,7 @@ describe('the warning is not said twice', () => {
 describe('item 24: Grace is not emailed "Three of four people have checked in ... not the whole team\'s view yet"', () => {
   it('13 October, Kevin checks in first: before, "One of four people has checked in on \\"Sales team, Q4\\", and it is not the whole team\'s view yet"; now nothing', async () => {
     const sent: any[] = [];
-    const person = (id: string, first: string, last: string, done: boolean) => ({ id, managingOnly: false, user: { email: `${first.toLowerCase()}@dropaccess.test`, firstName: first, lastName: last, isActive: true, deletedAt: null, awaitingOrgApproval: false }, checkIns: done ? [{ id: `c-${id}` }] : [] });
+    const person = (id: string, first: string, last: string, done: boolean) => ({ id, managingOnly: false, user: { email: `${first.toLowerCase()}@dropaccess.test`, firstName: first, lastName: last, isActive: true, deletedAt: null }, checkIns: done ? [{ id: `c-${id}` }] : [] });
     const prisma: any = {
       ground: { findUnique: jest.fn(async () => ({ label: 'Sales team, Q4', initiator: { email: GRACE }, participants: [person('p-g', 'Grace', 'Achieng', false), person('p-k', 'Kevin', 'Omondi', true), person('p-m', 'Mercy', 'Wairimu', false), person('p-j', 'Joseph', 'Kariuki', false)] })) },
       checkIn: { findUnique: jest.fn(async () => ({ closedReason: null })) },

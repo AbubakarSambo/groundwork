@@ -63,7 +63,7 @@ describe('one person’s page', () => {
     expect(screen.getByText('“Westgate is waiting for the bank.”')).toBeTruthy()
     expect(screen.getByText('Which of your qualified deals has a buying date in writing?')).toBeTruthy()
     expect(screen.getByText('“Strong with supermarkets.”')).toBeTruthy()
-    expect(screen.getByText('Only you see these')).toBeTruthy()
+    expect(screen.getByText('You and your admins can read these')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Ask Miriam something' })).toBeTruthy()
     expect(document.body.textContent).not.toMatch(/\b(?:Her|She|she|her)\b/)
   })

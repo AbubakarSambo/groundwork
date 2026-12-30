@@ -5,6 +5,10 @@ import { whatSomeoneWhoDoesNotRunItReads } from './what-someone-who-does-not-run
 import { theReferencesTemplateFor, theCollectionsReferencesTemplate, type TheReferencesTemplate } from './the-references-template';
 import { theRelease2CollectionsIsOn } from './release-2-collections';
 import { theCollectionsTypeFor } from '../board/the-collections-record';
+import { THE_STEPS_A_DOCUMENT_SHOWS } from '../board/an-offices-open-items';
+import { aFilingIsProof, theDocumentsProvedLinesRestOn } from '../board/the-proof-on-each-item';
+import { theAccountOf } from '../account/the-account';
+import { andList } from '../reports/each-wait-under-whoever-holds-it';
 import { documentWhereFor } from '../documents/who-can-see-a-document';
 import { withoutBankDetails } from '../documents/bank-details-are-never-kept';
 
@@ -187,7 +191,7 @@ export function whoCanSeeIt(
   return mine ? 'Only you' : `Only ${uploaderFirst || 'the person who added it'}`;
 }
 
-/** The evidence list's groups, from what each piece was read as. */
+/** The evidence list's groups, from what each piece counts as on the board, else what it was read as. */
 export function theGroupOf(readAs: string): APieceOfEvidence['group'] {
   if (/order|quote/i.test(readAs)) return 'Orders and quotes';
   if (/payment/i.test(readAs)) return 'Payments';
@@ -227,6 +231,9 @@ async function theTemplateHere(prisma: any, ground: any): Promise<{ template: Th
 }
 
 /** A key fact is kept as its label on the first line and the fact on the next. */
+/** How many key facts About this work shows; setup reads no more than this (what-setup-knows). */
+export const KEY_FACTS_SHOWN = 3;
+
 export function aKeyFactFrom(id: string, text: string): AKeyFact | null {
   const [label, ...rest] = String(text ?? '').split('\n');
   const fact = rest.join(' ').trim();
@@ -287,6 +294,9 @@ async function theEvidencePage(prisma: any, ground: any, view: string, mine: any
   const since = query.when === 'week' ? 7 : query.when === 'month' ? 31 : query.when === 'quarter' ? 92 : 0;
   if (since) where.createdAt = { gte: new Date(now.getTime() - since * 86400000) };
   const rows: any[] = (await prisma.itemEvidence?.findMany?.({ where, orderBy: { createdAt: 'desc' }, take: 5000 }).catch(() => [])) ?? [];
+  /* Whether each counts as proof, from the one owner of proof (the-proof-on-each-item.ts). */
+  const provedDocuments = await theDocumentsProvedLinesRestOn(prisma, { groundId: ground.id });
+  const isProof = (r: any) => aFilingIsProof(r, provedDocuments);
   const people = new Map<string, string>((ground.participants ?? []).map((p: any) => [p.id, fullName(p.user, p.nameGiven) || 'Somebody']));
   const here = await theTemplateHere(prisma, ground);
   const itemWord = here.template.itemWord;
@@ -294,7 +304,15 @@ async function theEvidencePage(prisma: any, ground: any, view: string, mine: any
      resources, where its summary and what it's used for appear"). */
   const assessed: any[] = (await Promise.resolve(prisma.groundDocument?.findMany?.({ where: { id: { in: rows.map((r) => r.documentId).filter(Boolean) } }, select: { id: true, assessment: true } })).catch(() => [])) ?? [];
   const readingOf = new Map<string, { suggests?: string[]; willDo?: string[] }>(assessed.map((d) => [d.id, (d.assessment ?? {}) as any]));
+  /* WHAT A FILE IS FILED ON HAS ONE OWNER, THE ACCOUNT (recording 22, F2.2A). A file filed on no item is on each item it names or gave a detail
+     to, as the board says it; this page read only the filing's own item and called the bills list and the hearing invitation "Not filed on an
+     office item yet" beside a board that said both were filed on the bills. */
+  const account = await theAccountOf(prisma, ground.id, now).catch(() => null);
+  const filedOn = new Map<string, string[]>();
+  for (const item of account?.items ?? []) for (const f of item.files) if (f.evidenceId) filedOn.set(String(f.evidenceId), [...(filedOn.get(String(f.evidenceId)) ?? []), item.name]);
+  const theItemsItIsOn = (r: any): string[] => (r.itemName ? [String(r.itemName)] : [...new Set(filedOn.get(String(r.id)) ?? [])]);
   const all: APieceOfEvidence[] = rows.map((r) => {
+    const on = theItemsItIsOn(r);
     const reading = readingOf.get(r.documentId) ?? {};
     const by = r.participantId ? firstOf(people.get(r.participantId)) : '';
     return {
@@ -302,14 +320,15 @@ async function theEvidencePage(prisma: any, ground: any, view: string, mine: any
       readAs: r.readAs,
       shows: r.shows ?? null,
       summary: (reading.suggests ?? []).slice(0, 2).map((x) => String(x).trim()).filter(Boolean).join(' ') || null,
-      usedFor: r.countsAsProof && r.itemName ? `Proof for ${r.itemName}, on the board.` : null,
-      belongsTo: r.itemName ? (here.collections ? theBillItBelongsTo(r.itemName, itemWord) : r.itemName) : `Not filed on ${/^[aeiou]/i.test(itemWord) ? 'an' : 'a'} ${itemWord} yet`,
+      usedFor: isProof(r) && r.itemName ? `Proof for ${r.itemName}, on the board.` : null,
+      belongsTo: on.length ? andList(on.map((n) => (here.collections ? theBillItBelongsTo(n, itemWord) : n))) : `Not filed on ${/^[aeiou]/i.test(itemWord) ? 'an' : 'a'} ${itemWord} yet`,
       addedBy: view === 'member' ? 'You' : (by || 'Somebody'),
       addedById: r.participantId ?? null,
       addedOn: aDayIn(r.createdAt, timeZone),
       on: new Date(r.createdAt).toISOString().slice(0, 10),
-      countsAsProof: r.countsAsProof === true,
-      group: here.collections ? theCollectionsGroupOf(r.readAs) : theGroupOf(r.readAs),
+      countsAsProof: isProof(r),
+      /* Grouped by what it counts as, a payment or an order; a step an office's document shows is not a kind of document, so that one is grouped by what it is. */
+      group: (here.collections ? theCollectionsGroupOf : theGroupOf)(r.countsAs && !THE_STEPS_A_DOCUMENT_SHOWS.includes(r.countsAs) ? r.countsAs : r.readAs),
     };
   });
   const q = (query.q ?? '').trim().toLowerCase();
@@ -363,7 +382,7 @@ export async function readReferencesAndResources(
   /* Her own brief, to her alone, where what everyone reads is Groundwork's short version of it (decision 75, item 13: the brief
      itself is never served to anybody else). */
   const yourOwnWords = isLead && !herOwnWords && String(ground.brief ?? '').trim() ? String(ground.brief).trim() : null;
-  const keyFacts = readable(['KEY_FACT']).map((l) => aKeyFactFrom(l.id, l.text)).filter(Boolean).slice(0, 3) as AKeyFact[];
+  const keyFacts = readable(['KEY_FACT']).map((l) => aKeyFactFrom(l.id, l.text)).filter(Boolean).slice(0, KEY_FACTS_SHOWN) as AKeyFact[];
   const notes: any[] = (await prisma.leadContextNote?.findMany?.({
     where: { groundId: ground.id, participantId: null, ...(isLead ? {} : { audience: 'EVERYONE' }) },
     select: { id: true, text: true, audience: true },
@@ -513,7 +532,7 @@ export function aLineToKeep(
   leadUserId: string,
 ): { kind: string; text: string; audience: 'EVERYONE' | 'LEAD_ONLY'; aboutParticipantId: string | null } {
   const kind = KINDS_THE_PAGE_ADDS[String(input.kind ?? '').toUpperCase()];
-  if (!kind) throw new BadRequestException('That is not one of the things References and resources keeps.');
+  if (!kind) throw new BadRequestException('That is not something the Files page keeps.');
   const text = String(withoutBankDetails(input.text ?? '') ?? '').trim();
   if (!text) throw new BadRequestException('Type the line first.');
   if (text.length > 600) throw new BadRequestException('That is too long for one line. Say the one thing, and add another line for the next.');

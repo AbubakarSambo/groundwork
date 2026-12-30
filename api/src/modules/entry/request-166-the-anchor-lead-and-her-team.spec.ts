@@ -217,14 +217,18 @@ describe('the invitation a person on the team reads', () => {
   it('is the anchor’s own invitation, in the spec’s words, with its button', async () => {
     const { svc, sent } = anEmail('anchor');
     await svc.sendTheInviteThisGroundSends(theCheckIn, 'amani@sokoni.test', 'Rukia Otieno', 'tok', undefined, { kind: 'PARTICIPANT_INVITE', groundId: 'g1' });
-    expect(sent[0].subject).toBe('Rukia is trying a different way to help the team get on the same page.');
+    /* Wording changed 30 December 2026: every email reads as it was designed. */
+    expect(sent[0].subject).toBe('Rukia wants to hear from the whole team');
     const read = plain(sent[0].html);
-    expect(read).toContain('Rukia is trying a different way to help the team get on the same page.');
-    expect(read).toContain('For the next month, Groundwork will check in with each person one to one about the work you’re doing, what you’re seeing, what’s getting in the way and how it connects to the bigger picture.');
-    expect(read).toContain('Rukia wants to hear your side.');
-    expect(read).toContain('There aren’t right answers. The point is to help the team understand one another better and make the work move.');
-    expect(read).toContain('Start your first check-in →');
-    expect(read).toContain('The people in this check-in');
+    expect(read).toContain('Rukia wants to hear from the whole team');
+    expect(read).toContain('For the next month, I’ll check in with each person, one at a time. I’ll ask what you’re working on, what you’re seeing and what is in your way.');
+    expect(read).toContain('Rukia wants to know what you think.');
+    expect(read).toContain('There are no right answers. The aim is to understand each other better and get the work moving.');
+    expect(read).toContain('Start my first check-in');
+    expect(read).not.toContain('→');
+    /* Changed 13 December 2026 (channels month, run 12, R12-11; Hafsah's standards of 2 November 2026: "no privacy notes in messages or
+       screens"): the invitation no longer says who reads what. */
+    expect(read).not.toContain('Nobody else reads your conversation');
     expect(read).not.toMatch(/Say what I am seeing|would like your take on|ten minutes/);
   });
 
@@ -236,7 +240,7 @@ describe('the invitation a person on the team reads', () => {
       expect(sent[0].html).not.toContain('THE BUTTON SAYS WHAT HAPPENS');
     }
     const { svc, sent } = anEmail(null);
-    await svc.sendLeadInvite('lead@sokoni.test', 'Grace', 'Sales', 'https://x.test', { kind: 'LEAD_INVITE' });
+    await svc.sendLeadInvite('lead@sokoni.test', 'Amani', 'Grace', 'Sales', 'https://x.test', { kind: 'LEAD_INVITE' });
     expect(sent[0].html).not.toContain('<!--');
   });
 
@@ -245,20 +249,23 @@ describe('the invitation a person on the team reads', () => {
     for (const [from, on, scenario] of [[null, true, 'NEW_PROJECT'], ['anchor', false, 'HELP_TEAM_UNDERSTAND']] as const) {
       const { svc, sent } = anEmail(from, on, scenario);
       await svc.sendTheInviteThisGroundSends({ ...theCheckIn, scenario }, 'amani@sokoni.test', 'Rukia', 'tok', undefined, { kind: 'PARTICIPANT_INVITE', groundId: 'g1' });
-      expect(plain(sent[0].html)).toContain('would like to know what you are seeing in');
+      /* Changed for D-312A: the invitation mail says the invitation page's own sentence ("X invited you to the Y check-in"), never "what you are seeing ... from where you sit".
+         Changed 27 December 2026 (recording 21, F1.6A): that sentence names the organisation. */
+      expect(plain(sent[0].html)).toContain('Rukia wants to hear from you');
+      expect(plain(sent[0].html)).toContain('Help my team understand, at Sokoni Fresh');
     }
   });
 
   it('is the anchor\'s own invitation for a check-in with its scenario that the link did not start (decision 114)', async () => {
     const { svc, sent } = anEmail(null, true);
     await svc.sendTheInviteThisGroundSends(theCheckIn, 'amani@sokoni.test', 'Rukia', 'tok', undefined, { kind: 'PARTICIPANT_INVITE', groundId: 'g1' });
-    expect(plain(sent[0].html)).toContain('Rukia is trying a different way to help the team get on the same page.');
+    expect(plain(sent[0].html)).toContain('Rukia wants to hear from the whole team');
   });
 
   it('does not call the lead "Your" when the caller did not know her name', async () => {
     const { svc, sent } = anEmail('anchor');
     await svc.sendTheInviteThisGroundSends(theCheckIn, 'amani@sokoni.test', 'Your lead', 'tok', undefined, { kind: 'PARTICIPANT_INVITE', groundId: 'g1' });
-    expect(sent[0].subject).toBe('Your lead is trying a different way to help the team get on the same page.');
+    expect(sent[0].subject).toBe('Your lead wants to hear from the whole team');
   });
 });
 

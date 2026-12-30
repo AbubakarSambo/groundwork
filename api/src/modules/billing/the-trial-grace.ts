@@ -57,24 +57,37 @@ export interface TrialGraceSetting {
   words: TheGraceWords;
   /** When the row was first written (the migration that brought this in). Nobody is paused without their weeks from then. */
   onSince?: string;
+  /** Every free month runs to at least this day (YYYY-MM-DD), one that already ended included (Hafsah, 11 December 2026). */
+  everyoneFreeUntil?: string;
 }
 
 export const DEFAULT_GRACE_WORDS: TheGraceWords = {
   weekSubject: 'Groundwork pauses at {organisation} on {pauseDay}',
-  weekOpening: 'Your free month at {organisation} ended on {endDay}. Everything keeps working until {pauseDay}, which is {timeLeft} from today.',
+  weekOpening: 'Everything works until {pauseDay}.',
   daySubject: 'Groundwork pauses in {days} days',
-  dayOpening: 'Groundwork pauses at {organisation} in {days} days, on {pauseDay}.',
+  dayOpening: 'It pauses at {organisation} on {pauseDay}.',
   lastDaySubject: 'Groundwork pauses tomorrow',
-  lastDayOpening: 'Groundwork pauses at {organisation} tomorrow, {pauseDay}. Today is the last day everything runs.',
-  whilePaused: 'While Groundwork is paused, no check-ins open and no messages go out. Nothing is deleted, and everyone can still sign in and read what is there.',
-  howToPayAdmin: 'To keep everything running, choose a plan on Plan and billing. Everything starts again as soon as you do.',
-  howToPayLead: 'Only an admin can choose a plan. {admins} can do it on Plan and billing, and everything starts again as soon as they do.',
-  linkLabel: 'Open Plan and billing',
-  noteAfterTrialAdmin: 'Your free month has ended. Everything keeps working until {pauseDay}, and then Groundwork pauses until you choose a plan.',
-  noteAfterTrialLead: 'The free month at {organisation} has ended. Everything keeps working until {pauseDay}, and then Groundwork pauses until an admin chooses a plan.',
+  lastDayOpening: 'Today is the last day everything works.',
+  whilePaused: 'While it’s paused, no check-ins open and no messages go out. Nothing is deleted, and everybody can still sign in and read.',
+  howToPayAdmin: 'Choose a plan and everything carries on.',
+  howToPayLead: 'Only an admin can choose a plan. Ask {admins}.',
+  linkLabel: 'Choose a plan',
+  noteAfterTrialAdmin: 'Your free time has ended. Everything keeps working until {pauseDay}, and then Groundwork pauses until you choose a plan.',
+  noteAfterTrialLead: 'The free time at {organisation} has ended. Everything keeps working until {pauseDay}, and then Groundwork pauses until an admin chooses a plan.',
   notePausedAdmin: 'Groundwork is paused at {organisation} until you choose a plan. No check-ins open and no messages go out. Everything is kept, and you can still read it all.',
   notePausedLead: 'Groundwork is paused at {organisation} until an admin chooses a plan. No check-ins open and no messages go out. Everything is kept, and you can still read it all.',
 };
+
+/** What Ask says of a pause: each sentence stands in a list of facts, so it names Groundwork and the page. Words written in the setting are said everywhere. */
+const SAID_IN_ASK: Pick<TheGraceWords, 'dayOpening' | 'whilePaused' | 'howToPayAdmin'> = {
+  dayOpening: 'Groundwork pauses at {organisation} in {days} days, on {pauseDay}.',
+  whilePaused: 'While Groundwork is paused, no check-ins open and no messages go out. Nothing is deleted, and everyone can still sign in and read what is there.',
+  howToPayAdmin: 'To keep everything running, choose a plan on Plan and billing. Everything starts again as soon as you do.',
+};
+export function theGraceWordsInAsk(w: TheGraceWords): typeof SAID_IN_ASK {
+  const said = (k: keyof typeof SAID_IN_ASK) => (w[k] === DEFAULT_GRACE_WORDS[k] ? SAID_IN_ASK[k] : w[k]);
+  return { dayOpening: said('dayOpening'), whilePaused: said('whilePaused'), howToPayAdmin: said('howToPayAdmin') };
+}
 
 export const DEFAULT_TRIAL_GRACE: TrialGraceSetting = { weeks: 4, dailyForTheLastDays: 7, fromHour: 9, words: DEFAULT_GRACE_WORDS };
 
@@ -95,7 +108,8 @@ export function theGraceSettingFrom(value: unknown): TrialGraceSetting {
     if (typeof given[k] === 'string' && given[k]!.trim()) words[k] = given[k]!.trim();
   }
   const onSince = typeof v.onSince === 'string' && !Number.isNaN(new Date(v.onSince).getTime()) ? v.onSince : undefined;
-  return { weeks, dailyForTheLastDays: daily, fromHour, words, ...(onSince ? { onSince } : {}) };
+  const everyoneFreeUntil = typeof v.everyoneFreeUntil === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.everyoneFreeUntil.trim()) ? v.everyoneFreeUntil.trim() : undefined;
+  return { weeks, dailyForTheLastDays: daily, fromHour, words, ...(onSince ? { onSince } : {}), ...(everyoneFreeUntil ? { everyoneFreeUntil } : {}) };
 }
 
 export async function theGraceSetting(prisma: any): Promise<TrialGraceSetting> {
@@ -119,7 +133,9 @@ export async function theGraceInForce(prisma: any): Promise<TheGrace | null> {
   const moments = [setting.onSince, typeof trial?.onSince === 'string' ? trial.onSince : undefined]
     .map((s) => (s ? new Date(s).getTime() : NaN))
     .filter((t) => !Number.isNaN(t));
-  return { weeks: setting.weeks, notBefore: moments.length ? new Date(Math.max(...moments)) : null, payingIsPossible: payingIsPossibleHere() };
+  /* The day is the end of that day in Nairobi, the product's own day, so "free until 1 February" covers all of 1 February. */
+  const everyoneFreeUntil = setting.everyoneFreeUntil ? new Date(`${setting.everyoneFreeUntil}T23:59:59+03:00`) : null;
+  return { weeks: setting.weeks, notBefore: moments.length ? new Date(Math.max(...moments)) : null, payingIsPossible: payingIsPossibleHere(), everyoneFreeUntil };
 }
 
 /** Where this organisation's trial stands now. 'not on a trial' for an organisation that cannot be read. */

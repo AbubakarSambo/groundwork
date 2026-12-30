@@ -9,10 +9,10 @@ Organisations
 1 organisation pays, as far as Groundwork's own records say, and 1 is on a free trial or free time now. $25.00 has been recorded as paid so far. Stripe is the full record of money.
 
 Sessions and people
-10 sessions have been completed so far (3 more since yesterday), 8 at client organisations and 2 at Coamana's own.
-3 sessions were started and not finished. 1 is still open, 1 was declined after it began, and 1 was closed by the clock after the person had answered part of it. The ones closed by the clock are also counted as completed, as the product counts them.
-4 people have completed a check-in (1 more since yesterday), 3 at client organisations and 2 at Coamana's own. Somebody at both is counted once in the total.
-Of them, 2 people have completed two or more sessions (no change since yesterday), and 1 person has completed five or more (1 more since yesterday).
+9 sessions have been completed so far (3 more since yesterday), 7 at client organisations and 2 at Coamana's own.
+3 sessions were started and not finished. 1 is still open, 1 was declined after it began, and 1 was not finished in time, after the person had answered part of it.
+4 people have checked in (1 more since yesterday), 3 at client organisations and 2 at Coamana's own. Somebody at both is counted once in the total.
+Of them, 2 people have checked in to two or more sessions (no change since yesterday), and 1 person has checked in to five or more (1 more since yesterday).
 This week, since Monday 2 November, 2 people completed a session, in 2 check-ins at 2 organisations.
 Of the 1 person whose first session was at least 4 weeks ago, 1 completed another session 4 weeks or more after it.
 Nobody's first session was 8 weeks ago or more yet.
@@ -27,7 +27,7 @@ It has not reached a fifth session yet.
 
 Drop Access
 This is a client organisation. It signed up on 1 October 2026 and has a free trial on the Small Team plan until 30 November 2026.
-It has 1 check-in with 3 people on them, and 8 sessions have been completed.
+It has 1 check-in with 3 people on them, and 7 sessions have been completed.
 The last session was on 2 November 2026.
 It has reached a fifth session.
 
@@ -37,5 +37,5 @@ It has not made a check-in yet.
 
 4 organisations are left out of everything above, because they are for tests or demos or are Groundwork's own. They are Jumare Ventures, Drop Access (test), Kijani Repairs and Demo Organisation. Groundwork's own team are also left out as people wherever they took part.
 
-This email goes to everybody on the back-office team with a connected account, the same people who are told about each new sign-up. It holds counts and organisation names only, and nothing anybody said. To turn it off or change the hour, go to Admin, then System, then Daily usage summary."
+This email goes to everybody on the back-office team who signs in to Groundwork. They are also told about each new sign-up. It holds counts and organisation names only, and nothing anybody said. To turn it off or change the hour, go to Admin, then System, then Daily usage summary."
 `;

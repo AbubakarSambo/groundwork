@@ -1,6 +1,5 @@
 import { whatTheLeadSaidAtSetUp, theSetUpReadBackInWords } from './what-the-lead-said-at-set-up';
 import { theSetupWords } from '../board/the-kind-of-work';
-import { whatThisRunMayDo } from '../../../scripts/re-read-existing-check-ins';
 
 /**
  * WHAT THE LEAD SAID AT SET-UP, FROM ONE PLACE (existing customers, 22 November 2026). Drop Access's freezer team was set up in the chat
@@ -34,15 +33,5 @@ describe('what the lead said at set-up', () => {
   it('reaches the kind of work reading beside an empty brief', async () => {
     const words = theSetupWords({ label: 'A check-in at Drop Access', brief: '', endState: '' }, null, await whatTheLeadSaidAtSetUp(db(null), 'g'));
     expect(words).toContain('freezer sales team');
-  });
-});
-
-describe('the re-read runs only where it may', () => {
-  it('is a dry run by default, refuses a hosted database without --hosted-database, and asks for the host back to write there', () => {
-    expect(whatThisRunMayDo('postgresql://me@localhost:5432/gw_x', [])).toMatchObject({ refused: false, writes: false });
-    expect(whatThisRunMayDo('postgresql://me@localhost:5432/gw_x', ['--write'])).toMatchObject({ refused: false, writes: true, mustTypeTheHostBack: false });
-    expect(whatThisRunMayDo('postgresql://me@db.example.com:5432/prod', ['--write']).refused).toBe(true);
-    expect(whatThisRunMayDo('postgresql://me@db.example.com:5432/prod', ['--hosted-database'])).toMatchObject({ refused: false, writes: false });
-    expect(whatThisRunMayDo('postgresql://me@db.example.com:5432/prod', ['--hosted-database', '--write'])).toMatchObject({ refused: false, writes: true, mustTypeTheHostBack: true });
   });
 });

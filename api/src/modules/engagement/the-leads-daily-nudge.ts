@@ -1,11 +1,16 @@
+import { WHAT_SAYS_THEY_ARE_STILL_HERE, theyHaveLeft } from '../users/still-in-this-organisation';
 import { thePlannedSessionsOf } from '../grounds/this-sessions-count';
+import { theSessionThatOpensThisMorningIsMade, theSummaryCarriedTheOpening, theirOpeningThisMorning } from '../grounds/one-conversation-a-week';
+import { aTeamMembersOpeningFor } from '../conversation/the-one-thing-today';
+import { withoutTheOpeningLine } from '../conversation/the-opening-line';
 import { theInvoicesLateToRaiseFor } from '../board/raising-invoices-on-time';
+import { theMovedPaymentsToTell } from '../board/when-a-milestone-is-paid';
 import { rebuildThePersonsRecords } from '../board/the-persons-record-store';
 import { theFeeNotesThatFellDueOnAnEvent } from '../board/a-fee-note-that-fell-due-said-to-the-lead';
 import { theNewsThesePromisesWaitOn, type TheNewsGiven } from './a-promise-that-waits-on-news';
 import { theSalesMorning } from './the-sales-morning-from-the-record';
 import { withWhatTheBoardsSay, type TheLeadsBoard, type TheRecordBesideTheBoard } from './the-summary-reads-the-board';
-import { DependencyStatus, GroundStatus } from '@prisma/client';
+import { GroundStatus } from '@prisma/client';
 import { whichOfThesePromisesAreDone, whoThesePromisesAreAbout } from '../conversation/a-promise-said-done-is-kept';
 import { theDealsThatHaveStalled } from '../board/the-deals-that-have-stalled';
 import { theConfirmedWaits, whatTheyTriedInFull } from '../grounds/a-wait-is-the-speakers-account';
@@ -13,26 +18,29 @@ import { theReleaseOneSalesBoardIsOn } from '../board/release-one-sales-board';
 import { A_GROUND_NO_MESSAGE_IS_ABOUT, A_GROUND_IS_HELD } from '../grounds/a-ground-that-has-ended';
 import { everyRowAPageAtATime } from '../whatsapp/every-row-a-page-at-a-time';
 import { keptOffThePhone } from '../whatsapp/a-check-in-kept-off-the-phone';
-import { organisationsThatTurnedWhatsAppOn } from '../whatsapp/only-where-whatsapp-is-turned-on';
-import { A_TEMPLATE_BODY_LIMIT, TEMPLATES, oneLine, NOT_TODAY, THEY_SAID_NOT_NOW, NOT_TURNED_ON_QUIETLY } from '../whatsapp/a-message-outside-the-window';
+import { organisationsWhereWhatsAppIsOn } from '../whatsapp/only-where-whatsapp-is-turned-on';
+import { theyAnswerByEmail } from '../whatsapp/connect-whatsapp';
+import { A_TEMPLATE_BODY_LIMIT, TEMPLATES, oneLine, NOT_TODAY, THEY_SAID_NOT_NOW } from '../whatsapp/a-message-outside-the-window';
 import { ITS_OWN_WORDS_AT_MOST } from '../whatsapp/the-first-message-to-a-number';
 import { whatWaitsForYouToDecide, type TheBoards } from '../suites/what-waits-for-you-to-decide';
-import type { AWaitingRequest, AWaitingDecision } from '../suites/a-request-in-words';
+import { aSuitesRequest, type AWaitingRequest, type AWaitingDecision } from '../suites/a-request-in-words';
 import { THEY_HAD_ONE_TODAY } from './one-routine-message-a-day';
 import { theirApprovedLeave, fallsInLeave, whoOnACheckInIsAway } from '../suites/who-is-away';
 import { theirRosterEntry } from '../suites/a-roster-entry-and-its-sign-in';
-import { isAWorkingDay } from '../grounds/which-days-this-team-works';
-import { isNotLetInYet } from '../grounds/who-an-admin-did-not-let-in';
+import { CHECK_IN_SETUP_KIND, aSayBackWaitingFor } from '../assistant/a-check-in-set-up-by-talking';
+import { theDirectionWaitingForYou } from '../direction/direction.service';
+import { aMorningSummaryGoesOn } from '../grounds/which-days-this-team-works';
+import { isNotLetInYet, withWhoIsNotLetInMarked } from '../grounds/who-an-admin-did-not-let-in';
 import { isEvaluationCheckIn } from '../reports/is-this-an-evaluation-check-in';
 import { theDayIn } from '../grounds/when-a-handoff-is-due';
 import { whereThisTargetStands, theDirectionToReadIn } from '../board/the-headline-and-where-each-target-stands';
+import { theTargetsNow, theCountsEachRoundRead } from '../board/where-each-thing-stands-now';
 import { asADirection, theDayItIsDue } from '../board/an-aim-or-a-limit';
 import { aDateOnly } from '../board/the-day-in-words';
-import { blockerHasSubstance, dedupeDependencies } from '../board/reads';
+import { blockerHasSubstance } from '../board/reads';
 import { withoutTheWaitsOnCustomers } from '../board/a-customers-reply-is-on-its-deal';
 import { oneBlockerPerThingWaitedOn, theyNamedWhatTheyAreWaitingOn } from '../board/a-blocker-with-nothing-in-it-is-the-same-blocker';
 import { startsWithAPronoun } from '../grounds/a-blocker-that-says-her-or-his';
-import { theWaitSaid } from '../board/a-wait-said-in-full';
 import { BILL, theBillThisWaitIsPaidOn } from '../board/the-collections-record';
 import { aHolderSaidWithWhose } from '../board/a-holder-in-their-own-words';
 import { ESCALATE_AFTER_DAYS } from '../webhooks/a-handoff-that-has-sat-too-long';
@@ -40,12 +48,23 @@ import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
 import { nameToCall, SOMEONE } from './a-name-to-call-them';
 import { aNumberInWords } from './a-number-in-words';
 import { theEngagementMoment } from './the-engagement-release-moment';
-import { theQuietIn, quietIn } from './who-has-gone-quiet';
+import { theQuietIn, quietIn, withTheDoorMarkedOn } from './who-has-gone-quiet';
+import { whatEachPersonSent } from '../board/did-they-say-anything';
+import { theLinesSaidOnce, recordsOf, theRecordABoardRowIsAbout } from '../grounds/what-needs-you-said-once';
 import { whoHasMissedCheckIns, whatTheLeadReads, TOLD_THE_LEAD } from '../grounds/missed-check-ins';
 import { isAlreadyHeld, hasBeenToldOnce, nowToldOnce } from './a-message-sent-once';
-import { whatTheMorningSaid, rememberWhatTheMorningSaid, saidYesterday, stillOpenFromYesterday, theDayBefore } from './what-the-morning-said';
-import { theDirectMorningFor, theMorningSaysOnlyThatNothingNeedsYou, theParagraph, theEmailParts, theSubject, type TheDirectMorning } from './the-direct-morning';
-import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
+import { whatIsNewToTell, rememberWhatTheMorningSaid, stillOpenFromBefore, theDirectMorningsKey, type AThingToTell } from './what-the-morning-said';
+import { theMorningByEmail, theSummaryByEmail, type AThingToDo } from './the-morning-by-email';
+import { theyWereAskedAbout } from './who-they-were-asked-about';
+import type { AWrittenEmail } from '../email/the-email-parts';
+import { aRiskAsAThingToDo, theDirectMorningFor, withTheWaitingSaid, theMorningSaysOnlyThatNothingNeedsYou, theParagraph, markWhatTheMorningTold, onlyWhatWasSaid, theInvitationsThatLapsed, aRiskToldKey, NOTHING_NEEDS_YOU, type AMorningLine, type TheDirectMorning } from './the-direct-morning';
+import { theRisksAsThisReaderReadsThem, theDifferencesNotToldAsARisk, everythingARiskIsAbout } from '../board/the-risk-writer';
+import { theDifferencesThisReaderMaySee } from '../alignment/the-reconciliation-runs';
+import { theDifferenceSaid } from '../alignment/a-statement-and-a-cash-book-are-reconciled';
+import { theOrganisationsZone, inTheOrganisationsDay, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
+import { inThisRunsOrganisation } from '../../common/at-each-organisations-own-hour';
+import { theAccountOf, type TheAccount } from '../account/the-account';
+import { theFactSaid, type WhoIsWho } from '../account/the-facts-said';
 
 /**
  * THE LEAD'S DAILY NUDGE ABOUT WHAT IS OUTSTANDING (decision 120).
@@ -105,13 +124,39 @@ export interface AThingOutstanding {
   about?: { kind: string; ids: string[] };
   /** Said in the daily message once only (decision 136: once per run of missed check-ins, and once again at each next step). Today's page keeps it while it is true. */
   onceKey?: string;
+  /** How it stands, where the check-in's account does not hold it, and the day a risk must be acted on: so it is told again only when that changes (what-the-morning-said.ts). */
+  stands?: string;
+  dueOn?: string;
   /** Who is waiting, for a decision she owes; who a promise of hers is owed to, and its day in words: so her promise and the decision it answers are one item (item 14). Never said. */
   from?: string | null;
   owedTo?: string | null;
   dueSaid?: string;
   /** For a wait: what is waited for, as it was said, so the board's sentence about the same wait is not said again (the-summary-reads-the-board). Never said. */
   waitFor?: string;
+  /** What its email says for it: what to do, starting with a verb, and one line on why (the-morning-by-email.ts). */
+  byEmail?: AThingToDo;
+  /** The people it says have gone quiet, so an email stops saying it once the lead was asked about them (who-has-gone-quiet.ts). */
+  quietOnes?: string[];
+  /** It is the count of what is still open from before, which the email says in its own way. */
+  stillOpen?: true;
+  /** A risk's one short sentence, from its writer (inShort): what will be lost and when, the title a row is drawn with. */
+  short?: string;
 }
+
+/** A line of the summary as the thing it tells (what-the-morning-said.ts). A risk is its own item; what is due today is said on its day, in its words. */
+const asAThingToTell = (t: AThingOutstanding): AThingToTell => {
+  const { kind, ids } = t.about ?? { kind: 'due', ids: [] as string[] };
+  const is = kind === 'due' ? [] : kind === 'risk' ? [`risk:${ids[0]}`] : ['quiet', 'missed', 'target', 'deal'].includes(kind) ? ids.map((id) => `${kind}:${id}`) : ids;
+  return { groundId: t.groundId, is, stands: t.stands, dueOn: t.dueOn, text: String(t.text ?? '') };
+};
+/** A line of the direct morning as the thing it tells, by the same names. */
+const aLineToTell = (groundId: string, l: AMorningLine): AThingToTell => {
+  const records = theRecordABoardRowIsAbout(l.ref);
+  const is = l.told ? [l.told.is] : l.ref?.startsWith('risk-') ? records.map((id) => `risk:${id}`) : records.length ? records : l.ref ? [l.ref] : l.participantId ? [`person:${l.participantId}`] : [];
+  return { groundId, is, stands: l.told?.stands, dueOn: l.dueOn, text: l.text };
+};
+
+const aThingGoneWell = (groundId: string, w: NonNullable<TheDirectMorning['wentWell']>[number]): AThingToTell => ({ groundId, is: [w.is], stands: w.stands, text: `${w.title} ${w.line ?? ''}` });
 
 const THE_PLACE_MARK = '{in}';
 /** The same, at the front of a sentence ("In \u201cRenewal push\u201d, Pia said ..."). */
@@ -130,7 +175,9 @@ export function withPlacesWhereTheyTellApart(o: WhatIsOutstanding): WhatIsOutsta
   return { ...o, needsYou: o.needsYou.map(say), overdueOnYourTeam: o.overdueOnYourTeam.map(say), risks: o.risks.map(say), ...(o.dueToday ? { dueToday: o.dueToday.map(say) } : {}) };
 }
 
-export interface TheAbout { kind: string; ids: string[]; groundId?: string }
+/** What a sentence is about. A risk's ids are its item's first, then the waits the risk writer read as about that same item. */
+/** `short` is a risk's own short sentence, where its writer gave one, for a row's title (recording 22, F2.1A). */
+export interface TheAbout { kind: string; ids: string[]; groundId?: string; short?: string }
 
 export interface WhatIsOutstanding {
   needsYou: AThingOutstanding[];
@@ -180,39 +227,6 @@ export const theNudgeParts = (o: WhatIsOutstanding): TheNudgeParts => ({
   risks: atMostThreeLines(o.risks),
 });
 
-
-/** The email's subject: how many things, in each part, as a plain fact. */
-export function theNudgeSubject(o: WhatIsOutstanding): string {
-  const bits: string[] = [];
-  const n = o.needsYou.length;
-  const t = o.overdueOnYourTeam.length;
-  const r = o.risks.length;
-  /* One sentence, its counts in one form (Drop Access run 1, item 20), where Release 1's switch is on; off, as before. */
-  const said = o.releaseOne && [n, t, r].some((x) => x > 10) ? (x: number) => String(x) : aNumberInWords;
-  if (n) bits.push(`${said(n)} ${n === 1 ? 'thing needs' : 'things need'} you`);
-  if (t) bits.push(`${said(t)} ${t === 1 ? 'is' : 'are'} overdue on your team`);
-  if (r) bits.push(`${said(r)} ${r === 1 ? 'risk is' : 'risks are'} open`);
-  const joined = bits.length < 2 ? bits.join('') : `${bits.slice(0, -1).join(', ')} and ${bits[bits.length - 1]}`;
-  const main = theMainItemInAWords(o);
-  if (main) {
-    /* The subject names the main thing, then how many others there are (run 6: "Two things need you and one risk is open" said nothing about sales). */
-    const others = n + t + r - 1;
-    return others > 0 ? `${main}, and ${said(others)} other ${others === 1 ? 'thing is' : 'things are'} open` : main;
-  }
-  return capital(joined);
-}
-
-/** The first thing outstanding, in one short clause: what needs her, else what is overdue, else the first risk. Null where it is too long to be a subject. */
-function theMainItemInAWords(o: WhatIsOutstanding): string | null {
-  const first = o.needsYou[0] ?? o.overdueOnYourTeam[0] ?? o.risks[0];
-  if (!first) return null;
-  let text = String(first.text ?? '').split(THE_PLACE_FIRST).join('').split(THE_PLACE_MARK).join('').trim();
-  /* "People in this check-in said different things." says nothing by itself: the next sentence is the item. */
-  text = text.replace(/^People(?: in this check-in)? said different things\.\s+/i, '');
-  const sentenceOne = text.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? text;
-  const clause = sentenceOne.replace(/[.!?]+$/, '').split(/,\s+so\s+/i)[0].trim();
-  return clause.length >= 12 && clause.length <= 90 ? capital(clause) : null;
-}
 
 /**
  * The message as an ordinary WhatsApp message, for a lead who wrote to Groundwork in the last 24 hours: each part on its own, each line on its own line.
@@ -327,7 +341,7 @@ export function aWaitReadsAsASentence(w: { what: string; namedTheThing?: boolean
 
 const lateWords = (n: number) => (n === 1 ? 'one day late' : `${aNumberInWords(n)} days late`);
 
-/** The days between a day that has passed and today in Lagos. Zero or less is not late. */
+/** The days between a day that has passed and today where the organisation is. Zero or less is not late. */
 const daysLate = (due: Date | string | null | undefined, today: Date): number => {
   const d = aDateOnly(due);
   return d ? Math.round((today.getTime() - d.getTime()) / DAY) : 0;
@@ -336,11 +350,10 @@ const theDay = (d: Date | string) => whenItWas(aDateOnly(d) ?? new Date(d), 'wee
 
 const TERMINAL: GroundStatus[] = A_GROUND_NO_MESSAGE_IS_ABOUT;
 const HELD: GroundStatus[] = A_GROUND_IS_HELD;
-const OPEN_WAIT = [DependencyStatus.BLOCKING, DependencyStatus.WAITING];
 
 const PERSON = {
   userId: true, email: true, nameGiven: true, managingOnly: true, leftAt: true,
-  user: { select: { firstName: true, lastName: true, awaitingOrgApproval: true } },
+  user: { select: { firstName: true, lastName: true } },
 };
 
 /**
@@ -367,29 +380,73 @@ async function leaveOutWhatIsLongOverdueOnOldCheckIns(prisma: any, o: WhatIsOuts
   return { ...o, needsYou: o.needsYou.filter(keep), overdueOnYourTeam: o.overdueOnYourTeam.filter(keep), risks: o.risks.filter(keep) };
 }
 
-export async function whatIsOutstandingFor(
-  prisma: any,
-  lead: { userId: string; organizationId: string; grounds: { id: string; label: string; scenario: any; overWhatsApp: boolean | null; timelineDays: number | null; cadence: any; cadenceDays?: number[] | null }[] },
-  deps: { boards: TheBoards; release: Date | null },
-  now: Date,
-): Promise<WhatIsOutstanding> {
+type TheLeadsCheckIns = { userId: string; organizationId: string; grounds: { id: string; label: string; scenario: any; overWhatsApp: boolean | null; timelineDays: number | null; cadence: any; cadenceDays?: number[] | null }[] };
+
+/**
+ * What is outstanding for a lead, read in her organisation's own day (Msingi round 7, R7-a). Today, every day said in a sentence and
+ * the latest useful day of each risk are counted where her organisation is (`theOrganisationsZone`, the one source the weekly letter
+ * and the morning read), never in Lagos for a team in Nairobi.
+ */
+export async function whatIsOutstandingFor(prisma: any, lead: TheLeadsCheckIns, deps: { boards: TheBoards; release: Date | null }, now: Date): Promise<WhatIsOutstanding> {
+  const zone = await theOrganisationsZone(prisma, lead.organizationId).catch(() => null);
+  return await inTheOrganisationsDay(zone, () => whatIsOutstandingInHerDay(prisma, lead, deps, now, zone ?? THE_PRODUCTS_OWN_ZONE));
+}
+
+async function whatIsOutstandingInHerDay(prisma: any, lead: TheLeadsCheckIns, deps: { boards: TheBoards; release: Date | null }, now: Date, herZone: string): Promise<WhatIsOutstanding> {
   /* What Release 1 adds to the summary is read only where its switch is on for her organisation (release-one-sales-board). */
   const releaseOne = await theReleaseOneSalesBoardIsOn(prisma, lead.organizationId).catch(() => false);
   const out: WhatIsOutstanding = { needsYou: [], overdueOnYourTeam: [], risks: [], ...(releaseOne ? { releaseOne: true } : {}) };
-  const today = theDayIn('Africa/Lagos', now);
+  const today = theDayIn(herZone, now);
   const grounds = lead.grounds.filter((g) => !isEvaluationCheckIn(g.scenario));
   const ids = grounds.map((g) => g.id);
   const labelOf = new Map(grounds.map((g) => [g.id, g.label]));
   const kept = (groundId: string) => keptOffThePhone(grounds.find((g) => g.id === groundId));
 
-  /* NEEDS YOU, first: what waits for her to approve. */
-  const waiting = (await whatWaitsForYouToDecide({ userId: lead.userId, organizationId: lead.organizationId }, deps.boards).catch(() => [] as AWaitingDecision[])).filter((w): w is AWaitingRequest => w.kind !== 'seat');
+  /*
+   * NEEDS YOU, FIRST OF ALL: THE RISKS, FROM THE ONE STORE (board/the-risk-writer.ts; Halden round 3, group 11). What the model read
+   * against today, her own rules and the history's lessons, each with its latest useful day, its cost, what it rests on and who should
+   * act. The same sentences the morning, the board and Ask say. Then the invitations that lapsed, in one line for each check-in.
+   */
+  for (const g of grounds) {
+    const risks = await theRisksAsThisReaderReadsThem(prisma, g.id, { runsIt: true, participantId: null }, now).catch(() => [] as Awaited<ReturnType<typeof theRisksAsThisReaderReadsThem>>);
+    for (const r of risks) {
+      out.needsYou.push({ text: r.text, byEmail: aRiskAsAThingToDo(r, null, theDayIn7(now, herZone)), group: -1, keptInTheApp: keptOffThePhone(g), place: g.label, groundId: g.id, about: { kind: 'risk', ids: everythingARiskIsAbout(r.itemId, r.risk) }, ...(r.risk.inShort ? { short: r.risk.inShort } : {}), dueOn: r.risk.actBy, onceKey: r.risk.actBy <= theDayIn7(now, herZone) ? aRiskToldKey(r.itemId) : undefined });
+    }
+    /*
+     * AND WHAT THE DOCUMENTS DO NOT AGREE ON, AS THE BOARD'S RISKS SAY IT (Msingi rounds 5 to 7, R5-6). The Ledgerline invoice charges KES
+     * 111,360 for Eldoret, a depot the record does not hold. The check found it and the board's risks said it, but it sat on no item, so the
+     * risk store held nothing for it and Today and the summary never said it. Today now says the board's risks whole: the risks, and each
+     * open difference not already told as one, in the board's own words.
+     */
+    for (const d of theDifferencesNotToldAsARisk(await theDifferencesThisReaderMaySee(prisma, g.id, { runsIt: true, participantId: null }).catch(() => []), risks)) {
+      const said = theDifferenceSaid(d);
+      out.needsYou.push({ text: [said.title, said.says].filter(Boolean).join(' '), byEmail: { title: 'Settle one difference', line: said.title ?? said.says ?? null }, group: -1, keptInTheApp: keptOffThePhone(g), place: g.label, groundId: g.id, about: { kind: 'risk', ids: [d.id] } });
+    }
+    /* The invitations on it that lapsed before the person joined, read by their state (theInvitationsThatLapsed), in one line: on Today and in this summary. */
+    const lapsed = await theInvitationsThatLapsed(prisma, g.id, now).catch(() => null);
+    if (lapsed) out.needsYou.push({ text: lapsed.text, byEmail: { title: `Invite ${lapsed.who} again?`, line: `${lapsed.ids.length === 1 ? 'The invitation' : 'The invitations'} ended before they joined. Reply “send ${lapsed.ids.length === 1 ? 'it' : 'them'} again” and I will.` }, group: 0, keptInTheApp: keptOffThePhone(g), place: g.label, groundId: g.id, about: { kind: 'lapsed-invitations', ids: lapsed.ids } });
+  }
+
+  /* NEEDS YOU, next: what waits for her to approve. */
+  const waiting = (await whatWaitsForYouToDecide({ userId: lead.userId, organizationId: lead.organizationId }, deps.boards).catch(() => [] as AWaitingDecision[])).filter(aSuitesRequest);
   const approvals = whatWaitsInASentence(waiting);
-  if (approvals) out.needsYou.push({ text: approvals, group: 0, about: { kind: 'requests', ids: waiting.map((w) => `${w.kind}:${w.ref}`) } });
+  if (approvals) out.needsYou.push({ text: approvals, byEmail: { title: waiting.length === 1 ? 'Say yes or no to a request' : `Say yes or no to ${waiting.length} requests`, line: waiting.length === 1 ? sentence(capital(waiting[0].thing)) : 'They are waiting for you.' }, group: 0, about: { kind: 'requests', ids: waiting.map((w) => `${w.kind}:${w.ref}`) } });
+  /* And the company's new direction, waiting for her to agree to what it means for her team, in the words Today says it (B8.2). */
+  for (const n of await theDirectionWaitingForYou(prisma, lead.organizationId, lead.userId).catch(() => [])) out.needsYou.push({ text: n.title, group: 0, about: { kind: 'direction', ids: [n.key] } });
+
+  /*
+   * A CHECK-IN SHE SET UP BY TALKING, SAID BACK AND WAITING FOR HER YES (channels month, run 9, R9-26). Amani's Monday check-in for his four
+   * heads waited for his yes from 12 January, and no morning said so, so nothing ran for the month. Read from the one set-up record Ask reads
+   * (aSayBackWaitingFor), in the words Ask uses when it says the same thing.
+   */
+  const entry = await theirRosterEntry(prisma, lead.organizationId, lead.userId, { externalId: true }).catch(() => null);
+  const sayBack = entry?.externalId ? await aSayBackWaitingFor(prisma, lead.organizationId, entry.externalId).catch(() => null) : null;
+  if (sayBack) out.needsYou.push({ text: sayBack.line, group: 0, about: { kind: 'set-up', ids: [sayBack.id] } });
 
   /* Who is on her check-ins, and what is open on each of them. */
   const mine = ids.length
-    ? await prisma.groundParticipant.findMany({ where: { groundId: { in: ids }, partyType: { not: 'INITIATOR' }, leftAt: null }, select: { id: true, groundId: true, ...PERSON } }).catch(() => [])
+    /* Marked by the one reader at the door, so nobody not let in yet is chased or counted (group C third review; decision 77). */
+    ? await withWhoIsNotLetInMarked(prisma, await prisma.groundParticipant.findMany({ where: { groundId: { in: ids }, partyType: { not: 'INITIATOR' }, leftAt: null }, select: { id: true, groundId: true, ground: { select: { organizationId: true } }, ...PERSON } }).catch(() => []) as any[])
     : [];
   const people = new Map<string, any>((mine as any[]).map((p) => [p.id, p]));
   const letIn = (p: any) => !!p && !p.managingOnly && !p.leftAt && !isNotLetInYet(p);
@@ -438,38 +495,33 @@ export async function whatIsOutstandingFor(
       const maker = nameToCall(pr.participant);
       if (maker === SOMEONE) continue;
       const reporter = news.byUserId === lead.userId ? 'You' : (news.byName ?? 'Somebody');
-      out.needsYou.push({ text: `${THE_PLACE_FIRST}${theyCommitted(maker, pr.text)}${about ? ` about ${about}` : ''}. ${reporter} said on ${theDay(news.at)} that it ${news.happened}; ${maker} hasn't been told.`, late: 0, group: 1, keptInTheApp: keptOffThePhone(g), place: g.label, groundId: g.id, about: { kind: 'promise', ids: [pr.id] } });
+      out.needsYou.push({ text: `${THE_PLACE_FIRST}${theyCommitted(maker, pr.text)}${about ? ` about ${about}` : ''}. ${reporter} said on ${theDay(news.at)} that it ${news.happened}; ${maker} hasn't been told.`, byEmail: { title: `Tell ${maker} that it ${news.happened}`, line: `${reporter} said so on ${theDay(news.at)}.` }, late: 0, group: 1, keptInTheApp: keptOffThePhone(g), place: g.label, groundId: g.id, about: { kind: 'promise', ids: [pr.id] }, stands: 'the news came' });
       continue;
     }
     const text = (who: string) => `${THE_PLACE_FIRST}${theyCommitted(who, pr.text)}${about ? ` about ${about}` : ''}. That was due by ${theDay(pr.dueDate)} and is ${lateWords(late)}.`;
     /* "Someone" is the word for a person nobody has a name for (decision 115): a lead cannot act on it, so it is not told. */
     if (pr.participant?.userId !== lead.userId && nameToCall(pr.participant) === SOMEONE) continue;
-    if (pr.participant?.userId === lead.userId) out.needsYou.push({ text: text('You'), late, group: 2, keptInTheApp: keptOffThePhone(g), place: g.label, groundId: g.id, daysOverdue: late, about: { kind: 'promise', ids: [pr.id] }, owedTo: pr.owedToParticipantId ?? null, dueSaid: theDay(pr.dueDate) });
-    else if (ids.includes(pr.groundId) && letIn(pr.participant) && (pr.authoredBy === 'self' || pr.seenBySubject)) out.overdueOnYourTeam.push({ text: text(nameToCall(pr.participant)), late, keptInTheApp: keptOffThePhone(g), place: g.label, groundId: g.id, daysOverdue: late, about: { kind: 'promise', ids: [pr.id] } });
+    if (pr.participant?.userId === lead.userId) out.needsYou.push({ text: text('You'), byEmail: { title: 'Do what you said you would', line: `${quoted(pr.text.trim())} was due on ${theDay(pr.dueDate)}.` }, late, group: 2, keptInTheApp: keptOffThePhone(g), place: g.label, groundId: g.id, daysOverdue: late, about: { kind: 'promise', ids: [pr.id] }, owedTo: pr.owedToParticipantId ?? null, dueSaid: theDay(pr.dueDate) });
+    else if (ids.includes(pr.groundId) && letIn(pr.participant) && (pr.authoredBy === 'self' || pr.seenBySubject)) out.overdueOnYourTeam.push({ text: text(nameToCall(pr.participant)), byEmail: { title: `${nameToCall(pr.participant)}: ${pr.text.trim().replace(/[.\s]+$/, '')}`, line: `It was due on ${theDay(pr.dueDate)}.`, icon: nameToCall(pr.participant).charAt(0).toUpperCase() }, late, keptInTheApp: keptOffThePhone(g), place: g.label, groundId: g.id, daysOverdue: late, about: { kind: 'promise', ids: [pr.id] } });
   }
 
-  /* Waits on her people's work: open, named, in her check-ins. */
-  const waits: any[] = ids.length
-    ? await prisma.groundDependency.findMany({
-        where: { groundId: { in: ids }, status: { in: OPEN_WAIT }, clearedAt: null },
-        select: {
-          id: true, groundId: true, what: true, namedTheThing: true, onLabel: true, status: true, createdAt: true, dueOn: true, blockerKind: true, fromParticipantId: true, onParticipantId: true, triedSaid: true, sourceCheckInId: true,
-          fromParticipant: { select: PERSON }, onParticipant: { select: PERSON },
-        },
-      }).catch(() => [])
-    : [];
+  /*
+   * Waits on her people's work: open, named, in her check-ins, as each check-in's account holds them (one-source plan, step 4, part 3), and
+   * each said by the one renderer. Each wait carries the people it names, read once.
+   */
+  const everyone = new Map<string, any>(((ids.length ? await prisma.groundParticipant.findMany({ where: { groundId: { in: ids } }, select: { id: true, ...PERSON } }).catch(() => []) : []) as any[]).map((p) => [p.id, p]));
+  const accounts = new Map<string, TheAccount>();
+  for (const id of ids) accounts.set(id, await theAccountOf(prisma, id, now));
+  const waits: any[] = [...accounts.values()].flatMap((a) => a.waits.filter((w) => w.open))
+    .map((w) => ({ ...w, fromParticipant: everyone.get(w.fromParticipantId) ?? null, onParticipant: w.onParticipantId ? everyone.get(w.onParticipantId) ?? null : null }));
+  const whoIsWho: WhoIsWho = new Map([...everyone.values()].map((p) => [p.id, hers.has(p.id) ? 'you' : nameToCall(p)]));
   /* A customer's reply is on its deal, not a wait on the team, unless it was said to stop the deal (a-customers-reply-is-on-its-deal). */
-  const real = (await withoutTheWaitsOnCustomers(prisma, oneBlockerPerThingWaitedOn(dedupeDependencies(waits as any)).filter(blockerHasSubstance) as any[]).catch(() => oneBlockerPerThingWaitedOn(dedupeDependencies(waits as any)).filter(blockerHasSubstance) as any[])) as any[];
+  const real = (await withoutTheWaitsOnCustomers(prisma, oneBlockerPerThingWaitedOn((waits as any)).filter(blockerHasSubstance) as any[]).catch(() => oneBlockerPerThingWaitedOn((waits as any)).filter(blockerHasSubstance) as any[])) as any[];
   /* A wait for the payment of a bill the record marks Paid is over (theBillThisWaitIsPaidOn): never told as late (Hafsah, 19 October, point 4). */
   const bills: any[] = ids.length ? ((await Promise.resolve(prisma.workItem?.findMany?.({ where: { groundId: { in: ids }, kind: BILL }, select: { groundId: true, name: true, stage: true, fields: true } })).catch(() => [])) ?? []) : [];
   for (let i = real.length - 1; i >= 0; i--) if (theBillThisWaitIsPaidOn(real[i].what, bills.filter((b) => b.groundId === real[i].groundId))) real.splice(i, 1);
-  const saidWait = (w: any, isAre: string): string => {
-    const from = hers.has(w.fromParticipantId) ? 'You' : nameToCall(w.fromParticipant);
-    /* "my supervisor" is the waiting person's, named (Hafsah, 19 October, point 6). */
-    const on = hers.has(w.onParticipantId) ? 'you' : w.onParticipant ? nameToCall(w.onParticipant) : aHolderSaidWithWhose((w.onLabel ?? '').trim(), from === 'You' ? null : from, from === 'You');
-    const verb = from === 'You' ? (isAre === 'has been' ? 'have been' : 'are') : isAre;
-    return theWaitSaid(from, verb, on, w.what).replace(/\.$/, '');
-  };
+  /* A wait as the one renderer says it, with the day it began (account/the-facts-said.ts). */
+  const saidWait = (w: any): string => { const t = theFactSaid({ fact: 'wait', ref: w.id }, accounts.get(w.groundId)!, whoIsWho) ?? ''; return `${t.charAt(0).toUpperCase()}${t.slice(1)}`; };
   /* A wait on one of her people is late against them only when they said it is theirs to give (decision 137). */
   const confirmedWaits = await theConfirmedWaits(prisma, real.filter((w) => !hers.has(w.onParticipantId)));
   /* "Kofi says the work is waiting on Omar for the stock count.", with what Kofi said he tried, where he said anything. */
@@ -491,29 +543,27 @@ export async function whatIsOutstandingFor(
        16 October): Joseph waited on Grace for "an answer about the KES 4,500 price", it was read with no kind, and her morning
        summary left out the one thing that needed her. */
     if (onHer && (w.blockerKind === 'DECISION' || (releaseOne && !w.dueOn))) {
-      const since = `since ${theDay(w.createdAt)}`;
-      out.needsYou.push({ text: `${saidWait(w, 'is')}${THE_PLACE_MARK} ${since}.`, late: late > 0 ? late : 0, group: 1, keptInTheApp: kept(w.groundId), place: labelOf.get(w.groundId), groundId: w.groundId, daysOverdue: Math.max(0, late), about: { kind: 'decision', ids: w.ids ?? [w.id] }, from: w.fromParticipantId, waitFor: String(w.what ?? '') });
+      out.needsYou.push({ text: `${saidWait(w)}${THE_PLACE_MARK}.`, byEmail: { title: hers.has(w.fromParticipantId) ? 'Make a decision' : `Answer ${nameToCall(w.fromParticipant)}`, line: `${saidWait(w)}.` }, late: late > 0 ? late : 0, group: 1, keptInTheApp: kept(w.groundId), place: labelOf.get(w.groundId), groundId: w.groundId, daysOverdue: Math.max(0, late), about: { kind: 'decision', ids: w.ids ?? [w.id] }, from: w.fromParticipantId, waitFor: String(w.what ?? '') });
       counted.add(w.id);
       continue;
     }
     if (late < 1) continue;
-    const text = `${saidWait(w, 'is')}${THE_PLACE_MARK}, which was due on ${theDay(w.dueOn)} and is ${lateWords(late)}.`;
-    if (onHer) out.needsYou.push({ text, late, group: 2, keptInTheApp: kept(w.groundId), place: labelOf.get(w.groundId), groundId: w.groundId, daysOverdue: late, about: { kind: 'wait', ids: w.ids ?? [w.id] }, waitFor: String(w.what ?? '') });
+    const text = `${saidWait(w)}${THE_PLACE_MARK}, which was due on ${theDay(w.dueOn)} and is ${lateWords(late)}.`;
+    if (onHer) out.needsYou.push({ text, byEmail: { title: hers.has(w.fromParticipantId) ? 'Finish what you are waiting on yourself for' : `Answer ${nameToCall(w.fromParticipant)}`, line: `${saidWait(w)}. It was due on ${theDay(w.dueOn)}.` }, late, group: 2, keptInTheApp: kept(w.groundId), place: labelOf.get(w.groundId), groundId: w.groundId, daysOverdue: late, about: { kind: 'wait', ids: w.ids ?? [w.id] }, waitFor: String(w.what ?? '') });
     /* Somebody's word alone is not a late mark on a colleague: Juma was shown "ten days late" every morning for shops he had sent. The claim stays,
        as the speaker's account with the note beside it, and with no day or lateness against the colleague (Hafsah, change 4). */
-    else if (w.onParticipant && !confirmedWaits.has(w.id)) {
-      if (letIn(w.onParticipant)) out.risks.push({ text: theirAccountOfAWait(w), keptInTheApp: kept(w.groundId), place: labelOf.get(w.groundId), groundId: w.groundId, about: { kind: 'wait', ids: w.ids ?? [w.id] } });
-      else continue;
-    }
-    else if (w.onParticipant && letIn(w.onParticipant)) out.overdueOnYourTeam.push({ text, late, keptInTheApp: kept(w.groundId), place: labelOf.get(w.groundId), groundId: w.groundId, daysOverdue: late, about: { kind: 'wait', ids: w.ids ?? [w.id] } });
-    /* A WAIT PAST ITS DAY ON SOMEBODY OUTSIDE THE CHECK-IN IS A RISK (Drop Access run 1, item 15): Mercy waiting on Accounts for
-       confirmation of Rose's deposit, due on 23 October, was never said anywhere. A customer's wait is on its deal, never here. */
-    else if (releaseOne && !w.onParticipant && (w.onLabel ?? '').trim()) out.risks.push({ text, late, keptInTheApp: kept(w.groundId), place: labelOf.get(w.groundId), groundId: w.groundId, daysOverdue: late, about: { kind: 'wait', ids: w.ids ?? [w.id] } });
+    /*
+     * A WAIT IS NOT A RISK (Halden round 3, group 11, rule 2). Somebody's account of a wait on a colleague, and a wait past its day on
+     * somebody outside the check-in, were each counted as a risk by a fixed rule, and Ebele's mornings listed who waits on whom and never
+     * a ship, an expiry or a naira figure. What is at risk is read from the record by the risk writer (board/the-risk-writer.ts) and said
+     * under what needs her, from the one store. A wait on a colleague who confirmed it is still late against them, below.
+     */
+    else if (w.onParticipant && !confirmedWaits.has(w.id)) continue;
+    else if (w.onParticipant && letIn(w.onParticipant)) out.overdueOnYourTeam.push({ text, byEmail: { title: `${nameToCall(w.onParticipant)}: ${String(w.what ?? '').trim().replace(/[.\s]+$/, '')}`, line: `It was due on ${theDay(w.dueOn)}.`, icon: nameToCall(w.onParticipant).charAt(0).toUpperCase() }, late, keptInTheApp: kept(w.groundId), place: labelOf.get(w.groundId), groundId: w.groundId, daysOverdue: late, about: { kind: 'wait', ids: w.ids ?? [w.id] } });
     else continue;
     counted.add(w.id);
   }
   /* A decision that is hers in the plan: owned by her, with its day gone by and not done. */
-  const entry = await theirRosterEntry(prisma, lead.organizationId, lead.userId, { externalId: true }).catch(() => null);
   if (entry?.externalId) {
     const decisions: any[] = await prisma.subject.findMany({
       where: { organizationId: lead.organizationId, type: 'DECISION', ownerExternalId: entry.externalId, sourceDeletedAt: null, dueDate: { lt: today } },
@@ -523,28 +573,28 @@ export async function whatIsOutstandingFor(
       if (/^(done|decided|closed|complete|completed|met|dropped|cancelled|canceled)$/i.test((d.status ?? '').trim()) || !d.title?.trim()) continue;
       const late = daysLate(d.dueDate, today);
       if (late < 1) continue;
-      out.needsYou.push({ text: `The decision ${quoted(d.title.trim())} is yours, and it was due on ${theDay(d.dueDate)}, so it is ${lateWords(late)}.`, late, group: 1, about: { kind: 'plan-decision', ids: [d.id].filter(Boolean) } });
+      out.needsYou.push({ text: `The decision ${quoted(d.title.trim())} is yours, and it was due on ${theDay(d.dueDate)}, so it is ${lateWords(late)}.`, byEmail: { title: `Decide: ${d.title.trim().replace(/[.\s]+$/, '')}`, line: `It was due on ${theDay(d.dueDate)}.` }, late, group: 1, about: { kind: 'plan-decision', ids: [d.id].filter(Boolean) } });
     }
   }
 
   /* RISKS. A target that is behind: only a team target, read the way the board reads it, and only with a number. */
   for (const g of grounds) {
-    const objectives: any[] = await prisma.groundObjective.findMany({ where: { groundId: g.id, ownerParticipantId: null, isADecisionAboutAPerson: false }, select: { id: true, name: true, target: true, count: true, direction: true, dueOn: true } }).catch(() => []);
+    const objectives: any[] = await theTargetsNow(prisma, { groundId: g.id, ownerParticipantId: null, isADecisionAboutAPerson: false }, { select: { id: true, name: true, target: true, count: true, direction: true, dueOn: true } }, now);
     if (!objectives.length) continue;
-    const snaps: any[] = await prisma.groundObjectiveSnapshot.findMany({ where: { groundId: g.id }, select: { objectiveId: true, sessionNumber: true, count: true } }).catch(() => []);
+    const snaps: any[] = await theCountsEachRoundRead(prisma, { groundId: g.id });
     const planned = thePlannedSessionsOf(g as any) ?? null;
     for (const o of objectives) {
       if (typeof o.target !== 'number' || !o.name?.trim()) continue;
       const counts = snaps.filter((s) => s.objectiveId === o.id && typeof s.sessionNumber === 'number');
       const first = [...counts].sort((a, b) => a.sessionNumber - b.sessionNumber)[0];
-      const direction = theDirectionToReadIn(asADirection(o.direction), o.name);
+      const direction = theDirectionToReadIn(asADirection(o.direction), o.name, o.target);
       const stands = whereThisTargetStands(
         { id: o.id, target: o.target, count: o.count ?? 0, start: first?.count ?? null, direction, journeyDirection: 'unknown', notSettled: null, dueDay: theDayItIsDue(o.dueOn, now), isPast: !!o.dueOn && daysLate(o.dueOn, today) >= 1 },
         counts, planned,
       );
       if (stands?.word !== 'Behind' && stands?.word !== 'Over limit') continue;
       const is = stands.word === 'Behind' ? 'is behind' : 'is over its limit';
-      out.risks.push({ text: `The target ${quoted(o.name.trim())} in ${quoted(g.label)} ${is}. ${sentence(stands.says)}`, late: 1_000_000, keptInTheApp: keptOffThePhone(g), place: g.label, groundId: g.id, daysOverdue: o.dueOn ? Math.max(0, daysLate(o.dueOn, today)) : 0, about: { kind: 'target', ids: [o.id] } });
+      out.risks.push({ text: `The target ${quoted(o.name.trim())} in ${quoted(g.label)} ${is}. ${sentence(stands.says)}`, byEmail: { title: `${stands.word === 'Behind' ? 'Behind on' : 'Over the limit on'} “${o.name.trim().replace(/[.\s]+$/, '')}”`, line: sentence(stands.says), icon: '!' }, late: 1_000_000, keptInTheApp: keptOffThePhone(g), place: g.label, groundId: g.id, daysOverdue: o.dueOn ? Math.max(0, daysLate(o.dueOn, today)) : 0, about: { kind: 'target', ids: [o.id] }, stands: stands.word });
     }
   }
   /*
@@ -557,31 +607,25 @@ export async function whatIsOutstandingFor(
     for (const d of stalled) {
       const owner = d.ownerParticipantId ? (hers.has(d.ownerParticipantId) ? 'you' : who.get(d.ownerParticipantId) ? nameToCall(who.get(d.ownerParticipantId)) : null) : null;
       if (owner === SOMEONE) continue;
-      out.risks.push({ text: `${d.name} has not answered ${owner ?? 'the team'}${THE_PLACE_MARK} since ${theDay(d.since)}.`, keptInTheApp: keptOffThePhone(g), place: g.label, groundId: g.id, daysOpen: Math.floor((now.getTime() - d.since.getTime()) / DAY), about: { kind: 'deal', ids: [d.id] } });
+      out.risks.push({ text: `${d.name} has not answered ${owner ?? 'the team'}${THE_PLACE_MARK} since ${theDay(d.since)}.`, byEmail: { title: d.name, line: `No answer since ${theDay(d.since)}.` }, keptInTheApp: keptOffThePhone(g), place: g.label, groundId: g.id, daysOpen: Math.floor((now.getTime() - d.since.getTime()) / DAY), about: { kind: 'deal', ids: [d.id] } });
     }
   }
-  /* A wait that has gone on too long, the oldest first, if it is not already said as overdue. */
-  const tooLong = real
-    .filter((w) => !counted.has(w.id) && aWaitReadsAsASentence(w) && letIn(w.fromParticipant) && (hers.has(w.fromParticipantId) || nameToCall(w.fromParticipant) !== SOMEONE) && !(w.onParticipant && !hers.has(w.onParticipantId) && nameToCall(w.onParticipant) === SOMEONE) && Math.floor((now.getTime() - new Date(w.createdAt).getTime()) / DAY) >= ESCALATE_AFTER_DAYS)
-    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-  for (const w of tooLong) {
-    out.risks.push({ text: w.onParticipant && !hers.has(w.onParticipantId) && !confirmedWaits.has(w.id) ? theirAccountOfAWait(w, theDay(w.createdAt)) : `${saidWait(w, 'has been')}${THE_PLACE_MARK} since ${theDay(w.createdAt)}.`, keptInTheApp: kept(w.groundId), place: labelOf.get(w.groundId), groundId: w.groundId, daysOpen: Math.floor((now.getTime() - new Date(w.createdAt).getTime()) / DAY), about: { kind: 'wait', ids: [w.id] } });
-  }
+  /* A wait that has gone on a long time is not counted as a risk either (group 11, rule 2): the risk writer reads it, with its dates and money. */
   /* A check-in where people have gone quiet. Not about a check-in that began before the engagement messages did. */
   if (deps.release) {
     for (const g of grounds) {
-      const rows: any[] = await prisma.checkIn.findMany({
+      const rows: any[] = await withTheDoorMarkedOn(prisma, await prisma.checkIn.findMany({
         where: { groundId: g.id },
-        select: { participantId: true, sessionNumber: true, status: true, createdAt: true, availableFrom: true, closedReason: true, turns: { where: { role: 'PERSON' }, take: 1, select: { id: true } }, participant: { select: { userId: true, managingOnly: true, leftAt: true, nameGiven: true, user: { select: { firstName: true, lastName: true, awaitingOrgApproval: true } } } } },
-      }).catch(() => []);
+        select: { participantId: true, sessionNumber: true, status: true, createdAt: true, availableFrom: true, closedReason: true, turns: { where: { role: 'PERSON' }, take: 1, select: { id: true } }, participant: { select: { userId: true, managingOnly: true, leftAt: true, nameGiven: true, user: { select: { firstName: true, lastName: true } } } } },
+      }).catch(() => []));
       const away = await Promise.resolve(whoOnACheckInIsAway(prisma, g.id, now)).catch(() => new Map());
-      const q = theQuietIn(rows, g.label, lead.userId, now, deps.release, new Set([...(away as Map<string, unknown>).keys()]));
+      const q = theQuietIn(rows, g.label, lead.userId, now, deps.release, new Set([...(away as Map<string, unknown>).keys()]), await whatEachPersonSent(prisma, [g.id]).catch(() => null));
       const n = q ? quietIn(q) : 0;
       if (!q || n < 1) continue;
       const who = n >= q.ofHowMany
         ? (q.ofHowMany === 1 ? 'The one person who can answer' : q.ofHowMany === 2 ? 'Both people' : `All ${aNumberInWords(q.ofHowMany)} people`)
         : `${capital(aNumberInWords(n))} of the ${aNumberInWords(q.ofHowMany)} people`;
-      out.risks.push({ text: `${who} in ${quoted(g.label)} ${n === 1 ? 'has' : 'have'} not answered a check-in for more than a week.`, keptInTheApp: keptOffThePhone(g), groundId: g.id, about: { kind: 'quiet', ids: [g.id] } });
+      out.risks.push({ text: `${who} in ${quoted(g.label)} ${n === 1 ? 'has' : 'have'} not answered a check-in for more than a week.`, quietOnes: q.people.map((x) => x.participantId), byEmail: { title: g.label, line: `${n} of ${q.ofHowMany} people ${n === 1 ? 'has' : 'have'} gone quiet.`, icon: '!' }, keptInTheApp: keptOffThePhone(g), groundId: g.id, about: { kind: 'quiet', ids: [g.id] }, stands: String(n) });
     }
   }
 
@@ -600,9 +644,12 @@ export async function whatIsOutstandingFor(
     if (!g) continue;
     missedLines.push({
       text: whatTheLeadReads(m.name, m.stand, g.label),
+      quietOnes: [m.participantId],
+      byEmail: { title: `Talk to ${m.name} this week`, line: `They missed ${m.stand.ofTheLastFour} of their last ${m.stand.lastFour} check-ins.` },
       keptInTheApp: keptOffThePhone(g),
       groundId: g.id,
       about: { kind: 'missed', ids: [m.participantId] },
+      stands: `${m.stand.streakFrom ?? 0}.${m.stand.stage}`,
       onceKey: `missed.lead.${m.participantId}.${m.stand.streakFrom ?? 0}.${m.stand.stage}`,
     });
   }
@@ -636,6 +683,7 @@ export async function whatIsOutstandingFor(
     const decision = out.needsYou.find((t) => t.about?.kind === 'decision' && t.from && t.groundId === pr.groundId && t.from === pr.owedTo);
     if (!decision) continue;
     decision.text = `${decision.text.replace(/\.$/, '')}. You said you would do it by ${pr.dueSaid}, so it is ${lateWords(pr.late ?? 0)}.`;
+    if (decision.byEmail) decision.byEmail = { ...decision.byEmail, line: `${decision.byEmail.line} You said you would do it by ${pr.dueSaid}.` };
     decision.late = Math.max(decision.late ?? 0, pr.late ?? 0);
     decision.about = { kind: 'decision', ids: [...(decision.about?.ids ?? []), ...(pr.about?.ids ?? [])] };
     out.needsYou = out.needsYou.filter((t) => t !== pr);
@@ -650,8 +698,13 @@ export async function whatIsOutstandingFor(
    * the same bill, so a bill is said once. No new message: this is a line in the morning she already gets.
    */
   const lateToRaise = await theInvoicesLateToRaiseFor(prisma, lead.organizationId, ids, now).catch(() => []);
-  for (const l of lateToRaise) {
-    out.needsYou.push({ text: l.text, group: 0, late: l.daysLate, keptInTheApp: kept(l.groundId), place: labelOf.get(l.groundId), groundId: l.groundId, about: { kind: 'fee-note', ids: [l.billId] } });
+  /* And a project payment now expected in a later month, to whoever brought the work in: a line in the morning they already get, never a message of its own. */
+  const moved = await theMovedPaymentsToTell(prisma, lead, now).catch(() => []);
+  for (const l of [
+    ...lateToRaise.map((x) => ({ text: x.text, groundId: x.groundId, late: x.daysLate, about: { kind: 'fee-note' as const, ids: [x.billId] } })),
+    ...moved.map((x) => ({ text: x.text, groundId: x.groundId, about: { kind: 'payment' as const, ids: [`payment:${x.milestoneId}`] } })),
+  ]) {
+    out.needsYou.push({ ...l, group: 0, keptInTheApp: kept(l.groundId), place: labelOf.get(l.groundId) });
   }
   const saidAlready = new Set(lateToRaise.map((l) => l.billId));
   for (const f of await theFeeNotesThatFellDueOnAnEvent(prisma, { userId: lead.userId, organizationId: lead.organizationId }, ids, new Date(now.getTime() - 7 * DAY)).catch(() => [])) {
@@ -686,14 +739,14 @@ export async function everythingOutstandingFor(
   const said = withPlacesWhereTheyTellApart(found);
   const lines = (things: AThingOutstanding[]) => things.map((t) => sentence(t.text));
   /* One entry for each sentence, in the same order: what it is about, so Today can match a sentence to its own row by the thing and not by the words (request 205). */
-  const about = (things: AThingOutstanding[]): TheAbout[] => things.map((t) => ({ kind: t.about?.kind ?? 'other', ids: t.about?.ids ?? [], ...(t.groundId ? { groundId: t.groundId } : {}) }));
+  const about = (things: AThingOutstanding[]): TheAbout[] => things.map((t) => ({ kind: t.about?.kind ?? 'other', ids: t.about?.ids ?? [], ...(t.groundId ? { groundId: t.groundId } : {}), ...(t.short ? { short: sentence(t.short) } : {}) }));
   return { needsYou: lines(said.needsYou), overdueOnYourTeam: lines(said.overdueOnYourTeam), risks: lines(said.risks), about: { needsYou: about(said.needsYou), overdueOnYourTeam: about(said.overdueOnYourTeam), risks: about(said.risks) } };
 }
 
 /** Each lead, from every check-in that is running: who runs what. */
 async function theLeadsAndTheirCheckIns(prisma: any) {
   const grounds: any[] = await everyRowAPageAtATime((page: any) => prisma.ground.findMany({
-    where: { status: { notIn: [...TERMINAL, ...HELD, GroundStatus.AWAITING_APPROVAL] } },
+    where: { status: { notIn: [...TERMINAL, ...HELD, GroundStatus.AWAITING_APPROVAL] }, ...inThisRunsOrganisation() },
     select: { id: true, label: true, scenario: true, organizationId: true, overWhatsApp: true, initiatorId: true, timelineDays: true, cadence: true, cadenceDays: true, workingDays: true, workStages: true, endsAt: true, createdAt: true, startsAt: true, runsUntilEnded: true },
     orderBy: { id: 'asc' },
     ...page,
@@ -705,6 +758,21 @@ async function theLeadsAndTheirCheckIns(prisma: any) {
     lead.grounds.push(g);
     byLead.set(key, lead);
   }
+  /*
+   * AND A LEAD WITH NO CHECK-IN RUNNING YET WHOSE SET-UP WAITS ON THEM (R9-26): Amani ran nothing in January because his Monday check-in waited
+   * for his yes, so no morning went to him at all. He is read like any lead; his morning goes only when something in it needs him, once a day.
+   */
+  const waiting: any[] = (await Promise.resolve(prisma.assistantProposal?.findMany?.({
+    where: { kind: CHECK_IN_SETUP_KIND, state: { in: ['PARKED', 'DROPPED'] }, ...inThisRunsOrganisation() },
+    select: { organizationId: true, personExternalId: true },
+    distinct: ['organizationId', 'personExternalId'],
+  })).catch(() => [])) ?? [];
+  for (const w of waiting) {
+    const person: any = await Promise.resolve(prisma.person?.findFirst?.({ where: { organizationId: w.organizationId, externalId: w.personExternalId }, select: { linkedUserId: true } })).catch(() => null);
+    if (!person?.linkedUserId) continue;
+    const key = `${w.organizationId}|${person.linkedUserId}`;
+    if (!byLead.has(key)) byLead.set(key, { userId: person.linkedUserId, organizationId: w.organizationId, grounds: [] });
+  }
   return [...byLead.values()];
 }
 
@@ -712,14 +780,32 @@ export interface TheNudgeDoors {
   prisma: any;
   whatsapp: { sendFor: (organizationId: string, phone: string, text: string, ctx: { kind: string; params: string[] }) => Promise<any>; isEnabled(): Promise<boolean>; hasSaidStop?: (phone: string) => Promise<boolean> };
   email: {
-    sendTheLeadsDailyNudge: (to: string, subject: string, parts: TheNudgeParts, firstName: string | null | undefined, linkLabel: string, linkUrl: string) => Promise<'sent' | 'held' | 'suppressed' | unknown>;
-    /* The direct morning by email (the-direct-morning.ts), where the organisation's switch is on. */
-    sendTheDirectMorning?: (to: string, subject: string, firstName: string | null | undefined, parts: { heading: string; lines: string[] }[], linkLabel: string, linkUrl: string) => Promise<'sent' | 'held' | 'suppressed' | unknown>;
+    sendTheLeadsDailyNudge: (to: string, mail: AWrittenEmail, organizationId?: string) => Promise<'sent' | 'held' | 'suppressed' | unknown>;
   };
   boards: TheBoards;
   frontendUrl: string;
+  /** Prepares the question of a check-in of the lead's own that opens this morning, so the summary can ask it (grounds/one-conversation-a-week.ts). */
+  prepareTheOpening?: (checkInId: string) => Promise<unknown>;
+  /** Makes the session after this one on the check-in's own schedule, where it is not there yet (conversation.service, ensureNextSession). */
+  makeTheNextSession?: (groundId: string, participantId: string, sessionNumber: number) => Promise<unknown>;
   /* The lead's own board, as she opens it, for what her summary says (the-summary-reads-the-board.ts). Without it, the summary reads the record alone, as before. */
   board?: { get(groundId: string, requestingUserId: string): Promise<any> };
+}
+
+/**
+ * THE CHECK-IN OF HER OWN THAT OPENS THIS MORNING, SAID INSIDE HER SUMMARY (grounds/one-conversation-a-week.ts). Its name and the question it
+ * asks, as its own opening would have said them, and where to answer. Read only once the summary has something of its own to say, so an
+ * opening is never a reason for a summary; with no summary it goes on its own as before. Null when none opens this morning.
+ */
+async function herOwnOpening(deps: TheNudgeDoors, lead: { userId: string; organizationId: string }, now: Date): Promise<{ checkInId: string; keptInTheApp: boolean; onThePhone: string; byEmail: string; url: string } | null> {
+  const aboutToClose = deps.makeTheNextSession ? await theSessionThatOpensThisMorningIsMade(deps.prisma, deps.makeTheNextSession, lead, now).catch(() => [] as string[]) : [];
+  const opens = await theirOpeningThisMorning(deps.prisma, lead, now, aboutToClose).catch(() => null);
+  if (!opens) return null;
+  await Promise.resolve(deps.prepareTheOpening?.(opens.checkInId)).catch(() => null);
+  const opening = await aTeamMembersOpeningFor(deps.prisma, { ...opens, now }).catch(() => null);
+  const asks = opening?.text ? withoutTheOpeningLine(opening.text).replace(/\s+/g, ' ').trim() : '';
+  const line = `Your own check-in “${opens.label}” is open today.${asks ? ` ${asks}` : ''}`;
+  return { checkInId: opens.checkInId, keptInTheApp: opens.keptInTheApp, onThePhone: `${line} Reply here to answer it.`, byEmail: line, url: `${(deps.frontendUrl || '').replace(/\/$/, '')}/checkin/${opens.checkInId}` };
 }
 
 /** Each of the lead's boards, as she is served it, for her summary. A board that cannot be read adds nothing. */
@@ -734,7 +820,7 @@ async function theLeadsBoards(door: NonNullable<TheNudgeDoors['board']>, lead: {
 
 /** What was said in one of her check-ins, and who said it, for a decision said with its customer, its person and its day. */
 async function theRecordBesideTheBoard(prisma: any, groundId: string, leadUserId: string): Promise<TheRecordBesideTheBoard | undefined> {
-  const people: any[] = (await Promise.resolve(prisma.groundParticipant?.findMany?.({ where: { groundId }, select: { id: true, userId: true, leftAt: true, managingOnly: true, nameGiven: true, user: { select: { firstName: true, lastName: true, awaitingOrgApproval: true } } } })).catch(() => [])) ?? [];
+  const people: any[] = (await Promise.resolve(prisma.groundParticipant?.findMany?.({ where: { groundId }, select: { id: true, userId: true, leftAt: true, managingOnly: true, nameGiven: true, user: { select: { firstName: true, lastName: true } } } })).catch(() => [])) ?? [];
   const lines: any[] = (await Promise.resolve(prisma.recordEntry?.findMany?.({ where: { disputedAt: null, participant: { groundId } }, select: { text: true, type: true, participantId: true, createdAt: true } })).catch(() => [])) ?? [];
   if (!Array.isArray(people) || !Array.isArray(lines) || !lines.length) return undefined;
   const byId = new Map(people.map((p) => [p.id, p]));
@@ -761,8 +847,16 @@ async function theRecordBesideTheBoard(prisma: any, groundId: string, leadUserId
 export function theBoardTheMessageIsAbout(base: string, grounds: { id: string }[], facts: WhatIsOutstanding): string {
   const inOrder = [...facts.needsYou, ...(facts.dueToday ?? []), ...facts.overdueOnYourTeam, ...facts.risks];
   const about = [...new Set(inOrder.map((t) => t.groundId).filter((g): g is string => !!g))];
-  const one = about.length ? about[0] : grounds.length === 1 ? grounds[0].id : null;
-  return one ? `${base}/grounds/${one}/board` : `${base}/today`;
+  return about.length ? theLinkForTheMorning(base, about) : grounds.length === 1 ? theLinkForTheMorning(base, [grounds[0].id]) : `${base}/today`;
+}
+
+/**
+ * THE ONE LINK IN A MORNING: the board of the one check-in it is about, or, where it is about several, the list of her boards, where each of
+ * them is (recording 21, F2.1A: Fatima's morning about two check-ins linked the first one's board alone).
+ */
+export function theLinkForTheMorning(base: string, groundIds: string[]): string {
+  const ids = [...new Set(groundIds.filter(Boolean))];
+  return ids.length === 1 ? `${base}/grounds/${ids[0]}/board` : `${base}/boards`;
 }
 
 /**
@@ -772,7 +866,7 @@ export function theBoardTheMessageIsAbout(base: string, grounds: { id: string }[
  * October). It used to be the other way round, a short list of reasons that sent the email, so a refusal by Meta sent
  * nothing at all. Still one routine message a day: a WhatsApp that did not go is not one.
  */
-const THE_DAYS_OWN_LIMITS: ReadonlySet<string> = new Set([NOT_TODAY, THEY_SAID_NOT_NOW, NOT_TURNED_ON_QUIETLY, THEY_HAD_ONE_TODAY]);
+const THE_DAYS_OWN_LIMITS: ReadonlySet<string> = new Set([NOT_TODAY, THEY_SAID_NOT_NOW, THEY_HAD_ONE_TODAY]);
 
 /**
  * THE MORNING SWEEP. One message a lead, by the channel decision 120 names. Returns how many were tried (sent, held for the morning or refused by a rule).
@@ -782,7 +876,7 @@ export async function sendTheLeadsDailyNudges(deps: TheNudgeDoors, now: Date = n
   const { prisma } = deps;
   const release = await theEngagementMoment(prisma, now).catch(() => null);
   const leads = await theLeadsAndTheirCheckIns(prisma);
-  const turnedOn = await organisationsThatTurnedWhatsAppOn(prisma, deps.whatsapp as any, leads.map((l) => l.organizationId));
+  const turnedOn = await organisationsWhereWhatsAppIsOn(deps.whatsapp as any, leads.map((l) => l.organizationId));
   const base = (deps.frontendUrl || '').replace(/\/$/, '');
   const link = `${base}/today`;
   let tried = 0;
@@ -790,9 +884,9 @@ export async function sendTheLeadsDailyNudges(deps: TheNudgeDoors, now: Date = n
     try {
       /* Only on a day one of her check-ins works, where her organisation is (one calendar for each check-in, 29 October). */
       const zoneHere = await theOrganisationsZone(prisma, lead.organizationId).catch(() => null);
-      if (!lead.grounds.some((g) => isAWorkingDay(now, g.workingDays, zoneHere))) continue;
-      const user = await prisma.user.findUnique({ where: { id: lead.userId }, select: { firstName: true, email: true, phoneNumber: true, deletedAt: true, isActive: true } });
-      if (!user || user.deletedAt || user.isActive === false) continue;
+      if (!aMorningSummaryGoesOn(now, lead.grounds, zoneHere)) continue;
+      const user = await prisma.user.findUnique({ where: { id: lead.userId }, select: { firstName: true, email: true, phoneNumber: true, ...WHAT_SAYS_THEY_ARE_STILL_HERE } });
+      if (!user || theyHaveLeft(user, lead.organizationId)) continue;
       if (fallsInLeave(now, await theirApprovedLeave(prisma, lead.userId, lead.organizationId))) continue;
       /*
        * THE DIRECT MORNING (the-direct-morning.ts): the target, what needs her, what is about to close and her team, by seven in the
@@ -805,46 +899,75 @@ export async function sendTheLeadsDailyNudges(deps: TheNudgeDoors, now: Date = n
       }
       const fromTheRecord = await whatIsOutstandingFor(prisma, lead, { boards: deps.boards, release }, now);
       /* What her board says too, in the same three parts (Hafsah, 19 October, point 1): never a single minor line when the board has more. */
-      const everything = deps.board ? withWhatTheBoardsSay(fromTheRecord, await theLeadsBoards(deps.board, lead, prisma).catch(() => [])) : fromTheRecord;
-      everything.needsYou.sort((a, b) => (a.group ?? 9) - (b.group ?? 9) || (b.late ?? 0) - (a.late ?? 0));
+      const withTheBoards = deps.board ? withWhatTheBoardsSay(fromTheRecord, await theLeadsBoards(deps.board, lead, prisma).catch(() => [])) : fromTheRecord;
+      withTheBoards.needsYou.sort((a, b) => (a.group ?? 9) - (b.group ?? 9) || (b.late ?? 0) - (a.late ?? 0));
+      /* Each thing said once by what it is about, by the one list's rule (grounds/what-needs-you-said-once.ts), as Today says it: a risk first,
+         and a line about records a line above already says goes (one-source audit, R5). */
+      const once = new Set(theLinesSaidOnce(
+        [...withTheBoards.risks, ...withTheBoards.needsYou, ...(withTheBoards.dueToday ?? []), ...withTheBoards.overdueOnYourTeam],
+        (t) => ({ text: String(t.text ?? ''), records: recordsOf(t.about as TheAbout | undefined), aRisk: t.about?.kind === 'risk' }),
+      ));
+      const saidOnce = (xs: AThingOutstanding[]) => xs.filter((t) => once.has(t));
+      const everything: WhatIsOutstanding = { ...withTheBoards, needsYou: saidOnce(withTheBoards.needsYou), ...(withTheBoards.dueToday ? { dueToday: saidOnce(withTheBoards.dueToday) } : {}), overdueOnYourTeam: saidOnce(withTheBoards.overdueOnYourTeam), risks: saidOnce(withTheBoards.risks) };
       /* What is said once (decision 136) is left out once it has been said. */
       const toldBefore = new Set<string>();
       for (const t of everything.risks) if (t.onceKey && await hasBeenToldOnce(prisma, t.onceKey)) toldBefore.add(t.onceKey);
       const unsaid: WhatIsOutstanding = { ...everything, risks: everything.risks.filter((t) => !t.onceKey || !toldBefore.has(t.onceKey)) };
       if (!theseAreOutstanding(unsaid)) continue;
-      /* What is new since yesterday's morning, as the direct morning reads it (what-the-morning-said.ts; bug 34). */
-      const todaysKey = theDirectMorningsKey(lead.userId, theDayIn7(now, zoneHere ?? 'Africa/Lagos'));
-      const yesterday = await whatTheMorningSaid(prisma, theDirectMorningsKey(lead.userId, theDayBefore(theDayIn7(now, zoneHere ?? 'Africa/Lagos'))));
-      const saidToday = [...unsaid.needsYou, ...(unsaid.dueToday ?? []), ...unsaid.overdueOnYourTeam, ...unsaid.risks].map((t) => String(t.text ?? ''));
-      let repeated = 0;
-      const isNew = (t: { text?: string }) => { const again = saidYesterday(yesterday, String(t.text ?? '')); if (again) repeated += 1; return !again; };
+      /* What she has not been told, or was told of when it stood otherwise, as the direct morning reads it (what-the-morning-said.ts; bug 34). */
+      const todaysKey = theDirectMorningsKey(lead.userId, theDayIn7(now, zoneHere ?? THE_PRODUCTS_OWN_ZONE));
+      const allOfIt = [...unsaid.needsYou, ...(unsaid.dueToday ?? []), ...unsaid.overdueOnYourTeam, ...unsaid.risks];
+      const saidToday = allOfIt.map((t) => String(t.text ?? ''));
+      const news = await whatIsNewToTell(prisma, lead.userId, allOfIt.map(asAThingToTell), theDayIn7(now, zoneHere ?? THE_PRODUCTS_OWN_ZONE), now);
+      const repeated: { text: string; short?: string }[] = [];
+      const isNew = (t: AThingOutstanding) => { const again = !news.isNew(asAThingToTell(t)); if (again) repeated.push({ text: String(t.text ?? '') }); return !again; };
       const found: WhatIsOutstanding = { ...unsaid, needsYou: unsaid.needsYou.filter(isNew), dueToday: (unsaid.dueToday ?? []).filter(isNew), overdueOnYourTeam: unsaid.overdueOnYourTeam.filter(isNew), risks: unsaid.risks.filter(isNew) };
-      const still = stillOpenFromYesterday(repeated, aNumberInWords);
-      if (still) found.risks = [...found.risks, { text: still } as any];
+      /* A morning with nothing new that needs her is not sent: "One thing from before is still open" alone is not a reason to write (group 11). */
+      if (!theseAreOutstanding(found)) { await news.keep(); continue; }
+      const still = stillOpenFromBefore(repeated, aNumberInWords);
+      if (still) found.risks = [...found.risks, { text: still, stillOpen: true } as any];
       const markTold = async (said: WhatIsOutstanding, went: any = 'sent', to?: string) => {
         for (const t of said.risks.slice(0, said.risks.length <= AT_MOST ? AT_MOST : AT_MOST - 1)) if (t.onceKey) await nowToldOnce(prisma, t.onceKey, went, to ? { sender: NUDGE_SENDER, to } : undefined);
+        /* A risk due by today that it carried, and the lapsed invitations it named, are told (group 11). */
+        if (went === 'suppressed') return;
+        for (const t of said.needsYou.slice(0, AT_MOST)) {
+          if (t.about?.kind === 'risk' && t.onceKey) await nowToldOnce(prisma, t.onceKey, went, to ? { sender: NUDGE_SENDER, to } : undefined);
+          /* The lapsed invitations it named are told, so the line is said once. */
+          if (t.about?.kind === 'lapsed-invitations' && t.about.ids.length) await Promise.resolve(prisma.groundParticipant?.updateMany?.({ where: { id: { in: t.about.ids } }, data: { inviteLapsedToldAt: now } })).catch(() => undefined);
+        }
       };
       const outstanding = withPlacesWhereTheyTellApart(found);
 
       /* On WhatsApp when there is a number and WhatsApp is on for them, and they have not said stop. */
       const entry = await theirRosterEntry(prisma, lead.organizationId, lead.userId, { phone: true }).catch(() => null);
       const phone: string | null = entry?.phone ?? user.phoneNumber ?? null;
-      const stopped = phone && deps.whatsapp.hasSaidStop ? await deps.whatsapp.hasSaidStop(phone).catch(() => false) : false;
-      const phoneFacts = withPlacesWhereTheyTellApart(theseForAPhone(found));
-      if (phone && !stopped && turnedOn.has(lead.organizationId) && theseAreOutstanding(phoneFacts)) {
+      /* On her own channel: somebody who answers by email is written to by email (connect-whatsapp.ts). */
+      const notOnThePhone = (phone && deps.whatsapp.hasSaidStop ? await deps.whatsapp.hasSaidStop(phone).catch(() => false) : false)
+        || await theyAnswerByEmail(prisma, { organizationId: lead.organizationId, userId: lead.userId, email: user.email });
+      const opening = await herOwnOpening(deps, lead, now);
+      const withHerOpening = (o: WhatIsOutstanding, text: string): WhatIsOutstanding => ({ ...o, needsYou: [{ text, group: 0 }, ...o.needsYou] });
+      const facts = withPlacesWhereTheyTellApart(theseForAPhone(found));
+      const phoneFacts = opening && !opening.keptInTheApp && theseAreOutstanding(facts) ? withHerOpening(facts, opening.onThePhone) : facts;
+      if (phone && !notOnThePhone && turnedOn.has(lead.organizationId) && theseAreOutstanding(phoneFacts)) {
         /* "You can open your board for the full picture here {{3}}": the template says the board, so {{3}} is the board (Drop Access short run, item 11). The message inside the 24 hours says "You can see everything here", which is Today. */
         const template = theTemplateParagraph(user.firstName, phoneFacts, theBoardTheMessageIsAbout(base, lead.grounds, phoneFacts));
         const window = theWindowForm(user.firstName, phoneFacts, link);
         /* The words a person reads inside the 24 hours are the window form; outside it, the template with its one paragraph. */
         const result: any = await deps.whatsapp.sendFor(lead.organizationId, phone, window, { kind: NUDGE_KIND, params: template.params });
-        if (result?.sent !== false) { await markTold(phoneFacts); await rememberWhatTheMorningSaid(prisma, todaysKey, saidToday); tried++; continue; }
+        if (result?.sent !== false) { if (phoneFacts !== facts) await theSummaryCarriedTheOpening(prisma, user.email, opening!.checkInId, now); await markTold(phoneFacts); await rememberWhatTheMorningSaid(prisma, todaysKey, saidToday); await news.keep(); tried++; continue; }
         /* Held back by a rule of the day (one a day, "Not now", WhatsApp not turned on) means nothing more today. Any other reason it did not go: she is owed it by email instead. */
         if (THE_DAYS_OWN_LIMITS.has(String(result?.error ?? ''))) { tried++; continue; }
       }
       if (await isAlreadyHeld(prisma, NUDGE_SENDER, user.email)) continue;
-      const went = await deps.email.sendTheLeadsDailyNudge(user.email, theNudgeSubject(outstanding), theNudgeParts(outstanding), user.firstName, 'See everything', link);
-      await markTold(outstanding, went, user.email);
-      if (went !== 'suppressed') { tried++; await rememberWhatTheMorningSaid(prisma, todaysKey, saidToday); }
+      /* Somebody the lead was asked about in an email of its own is not said again each morning (who-has-gone-quiet.ts). */
+      const asked = await theyWereAskedAbout(prisma, outstanding.risks.flatMap((t) => t.quietOnes ?? []));
+      const byEmail: WhatIsOutstanding = { ...outstanding, risks: outstanding.risks.filter((t) => !t.stillOpen && !(t.quietOnes?.length && t.quietOnes.every((id) => asked.has(id)))) };
+      if (!theseAreOutstanding(byEmail)) continue;
+      const { said, notSaid, ...mail } = theSummaryByEmail(user.firstName, byEmail, link, { opening: opening ? { words: opening.byEmail, url: opening.url } : null, stillOpen: repeated.length });
+      const went = await deps.email.sendTheLeadsDailyNudge(user.email, mail, lead.organizationId);
+      if (opening && went !== 'suppressed') await theSummaryCarriedTheOpening(prisma, user.email, opening.checkInId, now);
+      await markTold(said, went, user.email);
+      if (went !== 'suppressed') { tried++; await rememberWhatTheMorningSaid(prisma, todaysKey, saidToday); await news.keep(notSaid.map(asAThingToTell)); }
     } catch {
       /* One lead's nudge that could not be put together never stops the others. */
     }
@@ -854,7 +977,8 @@ export async function sendTheLeadsDailyNudges(deps: TheNudgeDoors, now: Date = n
 
 
 /** The day's key for the direct morning, once a lead and a day. */
-export const theDirectMorningsKey = (userId: string, day: string) => `direct-morning.${userId}.${day}`;
+/** The day's key for the direct morning: what-the-morning-said.ts owns it. */
+export { theDirectMorningsKey };
 const theDayIn7 = (now: Date, zone: string) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 const theHourIn = (now: Date, zone: string) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', hourCycle: 'h23' }).format(now));
 
@@ -888,6 +1012,14 @@ export async function sendTheDirectMorningTo(
   if (opts.onlyAt7 && (hour < 7 || hour >= 12)) return 'not-now';
   const key = theDirectMorningsKey(lead.userId, theDayIn7(now, zone));
   if (await hasBeenToldOnce(prisma, key)) return 'not-now';
+  /*
+   * WEIGHED ONCE A MORNING (channels month, run 14, R14-13). A morning with nothing new, or nothing to say, was not marked, so every
+   * quarter-hour sweep from seven to midday rebuilt each person's records and read every board again: one ground's report was read,
+   * and its warning logged, twenty times a morning for a month. The early sweep now weighs the morning once; the 9am sweep still reads
+   * it once more for a lead it did not reach.
+   */
+  const weighed = `${key}.weighed`;
+  if (opts.onlyAt7 && (await hasBeenToldOnce(prisma, weighed))) return 'not-now';
   const mornings: TheDirectMorning[] = [];
   for (const g of lead.grounds.filter((x) => !isEvaluationCheckIn(x.scenario))) {
     /*
@@ -901,60 +1033,101 @@ export async function sendTheDirectMorningTo(
     const m = await theDirectMorningFor(prisma, { groundId: g.id, leadUserId: lead.userId, board, now }).catch(() => null);
     if (m && m.parts.some((p) => p.lines.length) && !theMorningSaysOnlyThatNothingNeedsYou(m)) mornings.push(m);
   }
-  if (!mornings.length) return 'nothing';
+  if (!mornings.length) { await nowToldOnce(prisma, weighed); return 'nothing'; }
+  /* A set-up waiting for her yes (R9-26), from the one set-up record, in the first morning a phone may carry. With no morning, the summary says it. */
+  const rosterEntry = await theirRosterEntry(prisma, lead.organizationId, lead.userId, { externalId: true }).catch(() => null);
+  const sayBack = rosterEntry?.externalId ? await aSayBackWaitingFor(prisma, lead.organizationId, rosterEntry.externalId).catch(() => null) : null;
+  if (sayBack) {
+    const at = Math.max(0, mornings.findIndex((m) => !m.keptInTheApp));
+    mornings[at] = withTheWaitingSaid(mornings[at], [{ text: sayBack.line, rank: 0, told: { is: sayBack.id } }]);
+  }
+  /* A project payment now expected in a later month, to whoever brought the work in, whoever leads the project (board/when-a-milestone-is-paid.ts). */
+  for (const p of await theMovedPaymentsToTell(prisma, lead, now).catch(() => [])) {
+    const at = Math.max(0, mornings.findIndex((m) => m.groundId === p.groundId));
+    mornings[at] = withTheWaitingSaid(mornings[at], [{ text: p.text, rank: 2, told: { is: `payment:${p.milestoneId}`, stands: p.inShort } }]);
+  }
   /*
-   * WHAT IS NEW SINCE YESTERDAY'S MORNING (release test, 22 November 2026, bug 34: the same words four days running). A line yesterday's
-   * morning said word for word is not said again; how many of those are still open is said once. The target always stays: it is where she
-   * is today. What was said today is kept on today's record for tomorrow's morning (what-the-morning-said.ts).
+   * WHAT IS NEW SINCE SHE WAS LAST TOLD (release test, 22 November 2026, bug 34: the same words four days running). A thing she was told of,
+   * that stands as it did, is not said again; how many of those are still open is said once. The target always stays: it is where she is
+   * today. What she was told, and how it stood, is kept in one place for every morning (what-the-morning-said.ts).
    */
-  const yesterday = await whatTheMorningSaid(prisma, theDirectMorningsKey(lead.userId, theDayBefore(theDayIn7(now, zone))));
+  const mayBeNew = mornings.flatMap((m) => m.parts.filter((p) => p.key !== 'target').flatMap((p) => p.lines.filter((l) => !l.boardOnly && l.text !== NOTHING_NEEDS_YOU).map((l) => aLineToTell(m.groundId, l))));
+  const news = await whatIsNewToTell(prisma, lead.userId, [...mayBeNew, ...mornings.flatMap((m) => (m.wentWell ?? []).map((w) => aThingGoneWell(m.groundId, w)))], theDayIn7(now, zone), now);
   const saidToday = mornings.flatMap((m) => m.parts.flatMap((p) => p.lines.filter((l) => !l.boardOnly).map((l) => l.text)));
-  let repeated = 0;
+  const repeated: { text: string; short?: string }[] = [];
   const fresh: TheDirectMorning[] = mornings.map((m) => ({ ...m, parts: m.parts.map((p) => (p.key === 'target' ? p : {
-    ...p, lines: p.lines.filter((l) => { const again = !l.boardOnly && saidYesterday(yesterday, l.text); if (again) repeated += 1; return !again; }),
+    ...p, lines: p.lines.filter((l) => { const again = !l.boardOnly && l.text !== NOTHING_NEEDS_YOU && !news.isNew(aLineToTell(m.groundId, l)); if (again) repeated.push(l); return !again; }),
   })) }));
-  const still = stillOpenFromYesterday(repeated, aNumberInWords);
+  /*
+   * A MORNING WITH NOTHING NEW THAT NEEDS HER IS NOT SENT (Halden round 3, group 11). With the waits no longer counted, 23 of Ebele's
+   * mornings said only "One thing from before is still open, and your board has it." A morning goes only when a line in it, other
+   * than the target, is new today; and nothing else goes in its place.
+   */
+  const somethingNew = fresh.some((m) => m.parts.some((p) => p.key !== 'target' && p.lines.some((l) => !l.boardOnly && l.text !== NOTHING_NEEDS_YOU)));
+  if (!somethingNew) { await nowToldOnce(prisma, weighed); await rememberWhatTheMorningSaid(prisma, weighed, saidToday); await news.keep(); return 'not-now'; }
+  /* Its email counts them beside what is left on the board (the-morning-by-email.ts); a phone says which they are. */
+  for (const m of fresh) m.wentWell = m.wentWell?.filter((w) => news.isNew(aThingGoneWell(m.groundId, w)));
+  const forTheEmail = fresh.map((m) => ({ ...m, parts: m.parts.map((p) => ({ ...p, lines: [...p.lines] })) }));
+  const still = stillOpenFromBefore(repeated, aNumberInWords);
   if (still) {
     const first = fresh[0];
     const where = [...first.parts].reverse().find((p) => p.key !== 'target' && p.lines.length)
       ?? (first.parts.push({ key: 'needsYou', heading: 'What needs you today', lead: 'Needs you today:', lines: [] }), first.parts[first.parts.length - 1]);
-    where.lines.push({ text: still, rank: 99 });
+    where.lines.push({ text: still, rank: 99, notAnItem: true });
   }
   mornings.splice(0, mornings.length, ...fresh);
   const base = (deps.frontendUrl || '').replace(/\/$/, '');
-  const link = `${base}/grounds/${mornings[0].groundId}/board`;
-  const subject = theSubject(user.firstName, mornings);
+  /* One link: her board where the morning is about one check-in, else the list of her boards, where every one of them is; it went to the first
+     check-in's board alone, so Fatima's link about two check-ins opened only the National Assembly's (recording 21, F2.1A). */
+  const link = theLinkForTheMorning(base, mornings.map((m) => m.groundId));
   const body = TEMPLATES[NUDGE_KIND].body;
   const first = user.firstName?.trim() || 'there';
 
   const entry = await theirRosterEntry(prisma, lead.organizationId, lead.userId, { phone: true }).catch(() => null);
   const phone: string | null = entry?.phone ?? user.phoneNumber ?? null;
-  const stopped = phone && deps.whatsapp.hasSaidStop ? await deps.whatsapp.hasSaidStop(phone).catch(() => false) : false;
-  const turnedOn = await organisationsThatTurnedWhatsAppOn(prisma, deps.whatsapp as any, [lead.organizationId]).catch(() => new Set<string>());
-  const forAPhone = mornings.filter((m) => !m.keptInTheApp);
-  if (phone && !stopped && turnedOn.has(lead.organizationId) && forAPhone.length) {
+  /* On her own channel: somebody who answers by email is written to by email (connect-whatsapp.ts). */
+  const notOnThePhone = (phone && deps.whatsapp.hasSaidStop ? await deps.whatsapp.hasSaidStop(phone).catch(() => false) : false)
+    || await theyAnswerByEmail(prisma, { organizationId: lead.organizationId, userId: lead.userId, email: user.email });
+  const turnedOn = await organisationsWhereWhatsAppIsOn(deps.whatsapp as any, [lead.organizationId]).catch(() => new Set<string>());
+  const opening = await herOwnOpening(deps, lead, now);
+  const withHerOpening = (ms: TheDirectMorning[], text: string) => ms.map((m, i) => (i ? m : withTheWaitingSaid(m, [{ text, rank: 0, notAnItem: true }])));
+  const onThePhone = mornings.filter((m) => !m.keptInTheApp);
+  const forAPhone = opening && !opening.keptInTheApp ? withHerOpening(onThePhone, opening.onThePhone) : onThePhone;
+  if (phone && !notOnThePhone && turnedOn.has(lead.organizationId) && forAPhone.length) {
     const fixed = body.replace(/\{\{\d+\}\}/g, '').length + oneLine(first).length + oneLine(link).length;
     /* The template may carry 1,024 characters in all. */
-    const paragraph = theParagraph(forAPhone, A_TEMPLATE_BODY_LIMIT - fixed - 4).text;
+    const { text: paragraph, listed, said: saidOnThePhone, numbered } = theParagraph(forAPhone, A_TEMPLATE_BODY_LIMIT - fixed - 4);
     const params = [first, oneLine(paragraph), link];
     /* As the first message to the number, groundwork_first_contact carries the whole template's words in at most 800: cut by priority, never mid-sentence. */
     const shortRoom = ITS_OWN_WORDS_AT_MOST - fixed - 4;
-    const shortParams = [first, oneLine(theParagraph(forAPhone, shortRoom).text), link];
+    const short = theParagraph(forAPhone, shortRoom);
+    const shortParams = [first, oneLine(short.text), link];
     const firstContact = body.replace(/\{\{(\d+)\}\}/g, (_m, n) => shortParams[Number(n) - 1] ?? '');
     /*
      * ONE SHAPE ON THE PHONE, IN THE 24 HOURS OR OUT OF THEM (release test, 21 November 2026, bug 86). Inside the window the message was
      * the email's headings and lines ("What needs you today" and so on), so only the template carried the approved "Target: / Needs you
      * today: / Closing: / Your team:" paragraph. Both now say the template's words, with the same paragraph.
      */
-    const window = body.replace(/\{\{(\d+)\}\}/g, (_m, n) => params[Number(n) - 1] ?? '');
+    /* The same words; inside the 24 hours each numbered thing starts its own line, so the list reads as a list (the 19 December demo recording, issue 8). */
+    /* The list stands apart from the template's opening and closing sentences, with a blank line each side (recording 21, F2.1A). */
+    const window = body.replace(/\s*\{\{2\}\}\s*/, '\n\n{{2}}\n\n').replace(/\{\{(\d+)\}\}/g, (_m, n) => (Number(n) === 2 ? listed : params[Number(n) - 1]) ?? '');
     const result: any = await deps.whatsapp.sendFor(lead.organizationId, phone, window, { kind: NUDGE_KIND, params, paramsFor: { groundwork_first_contact: [firstContact] } } as any);
-    if (result?.sent !== false) { await nowToldOnce(prisma, key, 'sent'); await rememberWhatTheMorningSaid(prisma, key, saidToday); return 'sent'; }
+    /* Told only where the words are in the message that went: cut for room, it opens on its own. */
+    if (result?.sent !== false && opening && (result?.template === 'groundwork_first_contact' ? short.text : paragraph).includes(opening.onThePhone)) await theSummaryCarriedTheOpening(prisma, user.email, opening.checkInId, now);
+    if (result?.sent !== false) { await nowToldOnce(prisma, key, 'sent'); await news.keep(); await rememberWhatTheMorningSaid(prisma, key, saidToday, result?.template === 'groundwork_first_contact' ? short.numbered : numbered); for (const m of forAPhone) await markWhatTheMorningTold(prisma, onlyWhatWasSaid(m.toldWhenItGoes, result?.template === 'groundwork_first_contact' ? short.said : saidOnThePhone), now); return 'sent'; }
     if (THE_DAYS_OWN_LIMITS.has(String(result?.error ?? ''))) { await nowToldOnce(prisma, key, 'held'); return 'not-now'; }
   }
   if (await isAlreadyHeld(prisma, NUDGE_SENDER, user.email)) return 'not-now';
-  if (!deps.email.sendTheDirectMorning) return 'nothing';
-  const went = await deps.email.sendTheDirectMorning(user.email, subject, user.firstName, theEmailParts(mornings), 'Open your board', link);
+  /* Somebody the lead was asked about in an email of its own is not said again each morning (who-has-gone-quiet.ts). With nothing else new, nothing goes. */
+  const asked = await theyWereAskedAbout(prisma, forTheEmail.flatMap((m) => m.parts.flatMap((p) => p.lines.map((l) => l.quiet?.participantId).filter((x): x is string => !!x))));
+  for (const m of forTheEmail) for (const p of m.parts) p.lines = p.lines.filter((l) => !l.quiet || !asked.has(l.quiet.participantId));
+  if (!forTheEmail.some((m) => m.parts.some((p) => p.key !== 'target' && p.lines.some((l) => !l.boardOnly && l.text !== NOTHING_NEEDS_YOU)))) { await nowToldOnce(prisma, weighed); await news.keep(); return 'not-now'; }
+  const byEmail = theMorningByEmail(user.firstName, forTheEmail, link, { opening: opening ? { words: opening.byEmail, url: opening.url } : null, stillOpen: repeated.length });
+  const went = await deps.email.sendTheLeadsDailyNudge(user.email, byEmail, lead.organizationId);
+  if (opening && went !== 'suppressed') await theSummaryCarriedTheOpening(prisma, user.email, opening.checkInId, now);
   await nowToldOnce(prisma, key, went as any, { sender: NUDGE_SENDER, to: user.email });
-  if (went !== 'suppressed') await rememberWhatTheMorningSaid(prisma, key, saidToday);
+  if (went !== 'suppressed') {
+    await news.keep([...byEmail.notSaid.lines.map((x) => aLineToTell(x.groundId, x.line)), ...byEmail.notSaid.wentWell.map((x) => aThingGoneWell(x.groundId, x.is))]);
+    await rememberWhatTheMorningSaid(prisma, key, saidToday, byEmail.numbered); for (const m of mornings) await markWhatTheMorningTold(prisma, onlyWhatWasSaid(m.toldWhenItGoes, byEmail.said), now); }
   return 'sent';
 }

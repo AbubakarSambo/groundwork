@@ -10,8 +10,9 @@ import { coachApi, type CoachRequestRow } from '@/api/coach'
 import { feedbackApi } from '@/api/feedback'
 import { formatMonthlyPrice, formatDollars, type SubscriptionPlan } from '@/api/billing'
 import { SectionFailed } from './a-section-that-failed-says-so'
-import { Button } from '@/components/gw/ui'
+import { Button, Panel, Stack, FieldLabel, TextField, TextArea, Note } from '@/components/gw/ui'
 import { whenItWas } from '@/lib/a-date-reads-the-same-everywhere'
+import { aNumberAsItReads } from '@/lib/a-number-as-it-reads'
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -22,10 +23,11 @@ function fmt(str: string) {
 function timeAgo(date: string | Date): string {
   const ms = Date.now() - new Date(date).getTime()
   const mins = Math.floor(ms / 60000)
-  if (mins < 60) return `${mins}m ago`
+  const said = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'} ago`
+  if (mins < 60) return said(mins, 'minute')
   const hrs = Math.floor(mins / 60)
-  if (hrs < 24) return `${hrs}h ago`
-  return `${Math.floor(hrs / 24)}d ago`
+  if (hrs < 24) return said(hrs, 'hour')
+  return said(Math.floor(hrs / 24), 'day')
 }
 
 // ── shared tokens ─────────────────────────────────────────────────────────────
@@ -135,8 +137,8 @@ function CoachingReads() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
               {(data.rows ?? []).map(r => (
                 <div key={r.participantId} style={{ fontSize: 12, borderTop: '1px solid var(--gw-border)', paddingTop: 8 }}>
-                  <div style={{ fontWeight: 700 }}>{r.who}{r.organisation ? ` · ${r.organisation}` : ''}{r.ground ? ` · ${r.ground}` : ''}</div>
-                  <div style={{ color: 'var(--gw-muted)' }}>{r.roleAsDescribed ?? r.detectedFunction ?? 'Role not described'}{r.currentStep ? ` · next: ${r.currentStep}` : ''}</div>
+                  <div style={{ fontWeight: 700 }}>{r.who}{r.organisation ? ` from ${r.organisation}` : ''}{r.ground ? `, in ${r.ground}` : ''}</div>
+                  <div style={{ color: 'var(--gw-muted)' }}>{`${(r.roleAsDescribed ?? r.detectedFunction ?? 'Nobody has described their role yet').replace(/\.$/, '')}.`}{r.currentStep ? ` The next step is ${r.currentStep}.` : ''}</div>
                 </div>
               ))}
             </div>
@@ -210,8 +212,8 @@ export function DailyUsageRow() {
   })
   if (!data) return null
   const who = data.to.length
-    ? `It goes to ${data.to.join(', ')}, everybody on the back-office team with a connected account, who are also told about each new sign-up.`
-    : 'Nobody on the back-office team has a connected account yet, so nobody receives it. Connect an account in the back office, under People.'
+    ? `It goes to ${data.to.join(', ')}, everybody on the back-office team who signs in to Groundwork with their own email address. They are also told about each new sign-up.`
+    : 'Nobody on the back-office team signs in to Groundwork yet, so nobody receives it. Add the email address each of them signs in with in the back office, under People.'
   return (
     <div style={{ ...C, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
       <div style={{ minWidth: 0 }}>
@@ -338,10 +340,10 @@ function centsForEditing(cents: number): string {
 }
 
 /**
- * AN EXTRA SEAT AND WHATSAPP PER PERSON, EDITED BESIDE THE PRICE (fix list item 6: "the plan prices, included seats,
- * extra-seat price and WhatsApp price can be changed without code"). Dollars a month; empty takes it off sale on this plan.
+ * AN EXTRA SEAT, EDITED BESIDE THE PRICE (fix list item 6: "the plan prices, included seats and extra-seat price can be
+ * changed without code"). Dollars a month; empty takes it off sale on this plan.
  */
-function PlanCentsField({ row, field, what }: { row: PricingPlanRow; field: 'extraSeatCents' | 'whatsappPersonCents'; what: string }) {
+function PlanCentsField({ row, field, what }: { row: PricingPlanRow; field: 'extraSeatCents'; what: string }) {
   const qc = useQueryClient()
   const cents = row[field] ?? null
   const [editing, setEditing] = useState(false)
@@ -382,6 +384,52 @@ function PlanCentsField({ row, field, what }: { row: PricingPlanRow; field: 'ext
             >
             Edit
           </button>
+        </>
+      )}
+    </div>
+  )
+}
+
+/**
+ * THE MONTH'S WHATSAPP MESSAGES ON A PLAN (10 December 2026). WhatsApp is part of every plan's price, and this limit is what
+ * keeps its cost in check, so it is edited here beside the price. Empty means no limit.
+ */
+function WhatsAppLimitField({ row }: { row: PricingPlanRow }) {
+  const qc = useQueryClient()
+  const limit = row.whatsappMonthlyLimit ?? null
+  const [editing, setEditing] = useState(false)
+  const [value, setValue] = useState(limit === null ? '' : String(limit))
+  const save = useMutation({
+    mutationFn: (next: number | null) => adminApi.setPlanLimits(row.plan, { whatsappMonthlyLimit: next }),
+    onSuccess: rows => {
+      qc.setQueryData(['admin-pricing'], rows)
+      setEditing(false)
+      toast.success(value.trim() === '' ? `${row.label} now has no limit on WhatsApp messages.` : `${row.label} now allows ${Number(value.trim()).toLocaleString('en-US')} WhatsApp messages a month.`)
+    },
+    onError: () => toast.error('The WhatsApp limit did not change. Try again.'),
+  })
+  function submit() {
+    const raw = value.trim()
+    if (raw === '') { save.mutate(null); return }
+    const n = Number(raw)
+    if (!Number.isInteger(n) || n < 0) { toast.error('Enter a whole number of messages, or leave it empty for no limit.'); return }
+    save.mutate(n)
+  }
+  return (
+    <div style={{ fontSize: 11, color: 'var(--gw-sub)', marginTop: 3, display: 'flex', alignItems: 'center', gap: 6 }}>
+      {editing ? (
+        <>
+          <input autoFocus aria-label={`WhatsApp messages a month on ${row.label}`} value={value} placeholder="no limit" onChange={e => setValue(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter') submit(); if (e.key === 'Escape') setEditing(false) }}
+            style={{ width: 74, padding: '3px 6px', borderRadius: 6, border: '1px solid var(--gw-border)', fontSize: 11, fontFamily: 'inherit' }} />
+          <span>WhatsApp messages a month</span>
+          <button className="btn pri sm" onClick={submit} disabled={save.isPending}>Save</button>
+          <button onClick={() => setEditing(false)} style={{ padding: '3px 8px', borderRadius: 6, background: 'none', color: 'var(--gw-muted)', fontSize: 11, border: 'none', cursor: 'pointer', fontFamily: 'inherit' }}>Cancel</button>
+        </>
+      ) : (
+        <>
+          <span>{limit === null ? 'No limit on WhatsApp messages.' : `Up to ${limit.toLocaleString('en-US')} WhatsApp messages a month.`}</span>
+          <button className="btn sec sm" onClick={() => { setValue(limit === null ? '' : String(limit)); setEditing(true) }}>Edit</button>
         </>
       )}
     </div>
@@ -483,7 +531,7 @@ function PricingRow({ row }: { row: PricingPlanRow }) {
           )}
         </div>
         <PlanCentsField row={row} field="extraSeatCents" what="An extra seat" />
-        <PlanCentsField row={row} field="whatsappPersonCents" what="WhatsApp for each person who uses it" />
+        <WhatsAppLimitField row={row} />
       </div>
       {editing && row.amountCents !== null ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
@@ -585,7 +633,7 @@ export function FreeTrialRow() {
         <div>
           <div style={{ fontSize: 13, fontWeight: 700 }}>The free trial</div>
           <div style={{ fontSize: 12, color: 'var(--gw-muted)', marginTop: 2, lineHeight: 1.5 }}>
-            Every team gets {length} free, for as many people as they like, with WhatsApp for up to {data.teamsUnder} of them.
+            Every team gets {length} free, for as many people as they like, WhatsApp included.
           </div>
           {err && <div role="alert" style={{ fontSize: 12, color: 'var(--gw-red-t)', marginTop: 4 }}>{err}</div>}
         </div>
@@ -635,13 +683,14 @@ const GRACE_WORDS_SAID: Record<string, string> = {
 export function TrialGraceRow() {
   const qc = useQueryClient()
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ['admin-trial-grace'], queryFn: adminApi.getTrialGrace })
-  const [draft, setDraft] = useState<{ weeks?: string; daily?: string; fromHour?: string; words: Record<string, string> }>({ words: {} })
+  const [draft, setDraft] = useState<{ weeks?: string; daily?: string; fromHour?: string; freeUntil?: string; words: Record<string, string> }>({ words: {} })
   const [err, setErr] = useState<string | null>(null)
   const save = useMutation({
     mutationFn: () => adminApi.setTrialGrace({
       ...(draft.weeks !== undefined ? { weeks: Number(draft.weeks) } : {}),
       ...(draft.daily !== undefined ? { dailyForTheLastDays: Number(draft.daily) } : {}),
       ...(draft.fromHour !== undefined ? { fromHour: Number(draft.fromHour) } : {}),
+      ...(draft.freeUntil !== undefined ? { everyoneFreeUntil: draft.freeUntil.trim() || null } : {}),
       ...(Object.keys(draft.words).length ? { words: draft.words } : {}),
     }),
     onSuccess: (res) => { qc.setQueryData(['admin-trial-grace'], res); setDraft({ words: {} }); setErr(null); toast.success('Saved.') },
@@ -650,7 +699,7 @@ export function TrialGraceRow() {
   if (isLoading) return null
   if (error || !data) return <SectionFailed what="The weeks after the free trial" error={error} retry={() => refetch()} />
   const field = { fontSize: 12, padding: '6px 8px', border: '1px solid var(--gw-border)', borderRadius: 6, width: '100%' } as const
-  const changed = draft.weeks !== undefined || draft.daily !== undefined || draft.fromHour !== undefined || Object.keys(draft.words).length > 0
+  const changed = draft.weeks !== undefined || draft.daily !== undefined || draft.fromHour !== undefined || draft.freeUntil !== undefined || Object.keys(draft.words).length > 0
   return (
     <div style={{ ...C, padding: '14px 16px' }}>
       <div style={{ fontSize: 13, fontWeight: 700 }}>After the free trial</div>
@@ -667,6 +716,9 @@ export function TrialGraceRow() {
         </label>
         <label style={{ fontSize: 12 }}>First hour of the day
           <input style={field} inputMode="numeric" value={draft.fromHour ?? String(data.fromHour)} onChange={(e) => setDraft({ ...draft, fromHour: e.target.value })} />
+        </label>
+        <label style={{ fontSize: 12 }}>Free for everyone until
+          <input style={field} type="date" value={draft.freeUntil ?? (data.everyoneFreeUntil ?? '')} onChange={(e) => setDraft({ ...draft, freeUntil: e.target.value })} />
         </label>
       </div>
       <div style={{ fontSize: 12, color: 'var(--gw-muted)', marginTop: 10, lineHeight: 1.5 }}>
@@ -836,6 +888,24 @@ function FreeRunsPanel() {
   )
 }
 
+/** The console's recent activity: each event in the server's own sentence (D-016, D-028). Exported so it can be read as staff read it. */
+export function RecentActivity({ events }: { events: PlatformDashboardData['recentActivity'] }) {
+  return (
+    <section>
+      <div style={SL}>Recent activity</div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {events.map((ev, i) => (
+          <div key={i} style={{ ...C, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '9px 12px' }}>
+            {/* The server's sentence, in the counts' own words (D-016, D-028): the raw code ("GROUND CREATED") is not shown. */}
+            <span style={{ fontSize: 12, color: 'var(--gw-text)' }}>{ev.said}</span>
+            <span style={{ fontSize: 11, color: 'var(--gw-muted)', whiteSpace: 'nowrap', marginLeft: 12 }}>{timeAgo(ev.at)}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 function SystemTab({ dash }: { dash: PlatformDashboardData }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
@@ -878,7 +948,7 @@ function SystemTab({ dash }: { dash: PlatformDashboardData }) {
           <Stat val={dash.orgs.total} label="Total orgs" />
           <Stat val={dash.orgs.withActiveCareFee} label="Active billing" accent />
           <Stat val={dash.grounds.total} label="Check-ins created" />
-          <Stat val={dash.checkIns.totalCompleted} label="Check-ins completed" />
+          <Stat val={dash.checkIns.totalCompleted} label="Times people checked in" />
           <Stat val={rateText(dash.checkIns.session2RateOfThoseDue)} of={dash.checkIns.session2RateOfThoseDue.of} label="Came back for check-in 2, of those whose check-in 2 was due" />
         </div>
       </section>
@@ -888,7 +958,7 @@ function SystemTab({ dash }: { dash: PlatformDashboardData }) {
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <Stat val={dash.orgs.createdLast30Days} label="New orgs (30d)" />
           <Stat val={dash.grounds.openedLast7Days} label="Check-ins opened" />
-          <Stat val={dash.checkIns.completedLast7Days} label="Check-ins completed" />
+          <Stat val={dash.checkIns.completedLast7Days} label="Times people checked in" />
           <Stat val={dash.grounds.resolvedLast30Days} label="Resolved (30d)" />
         </div>
       </section>
@@ -911,23 +981,7 @@ function SystemTab({ dash }: { dash: PlatformDashboardData }) {
         </div>
       </section>
 
-      <section>
-        <div style={SL}>Recent activity</div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {dash.recentActivity.map((ev, i) => (
-            <div key={i} style={{ ...C, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '9px 12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 6px', borderRadius: 4, background: 'var(--gw-blue-bg)', color: 'var(--gw-navy)', textTransform: 'uppercase', letterSpacing: '.04em', whiteSpace: 'nowrap' }}>
-                  {ev.type.replace(/_/g, ' ')}
-                </span>
-                <span style={{ fontSize: 12, color: 'var(--gw-text)' }}>{ev.groundLabel}</span>
-                <span style={{ fontSize: 11, color: 'var(--gw-muted)' }}>{ev.orgSlug}</span>
-              </div>
-              <span style={{ fontSize: 11, color: 'var(--gw-muted)', whiteSpace: 'nowrap', marginLeft: 12 }}>{timeAgo(ev.at)}</span>
-            </div>
-          ))}
-        </div>
-      </section>
+      <RecentActivity events={dash.recentActivity} />
     </div>
   )
 }
@@ -1224,7 +1278,7 @@ function PeopleInOrg({ organizationId }: { organizationId: string }) {
         <div key={p.id} style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', fontSize: 12 }}>
           <span style={{ fontWeight: 700, color: 'var(--gw-text)', minWidth: 110 }}>{p.name ?? '(no name given)'}</span>
           <a href={`mailto:${p.email}`} style={{ color: 'var(--gw-navy)' }}>{p.email}</a>
-          {p.phoneNumber && <span style={{ color: 'var(--gw-sub)' }}>{p.phoneNumber}</span>}
+          {p.phoneNumber && <span style={{ color: 'var(--gw-sub)' }}>{aNumberAsItReads(p.phoneNumber)}</span>}
           <span style={{ color: 'var(--gw-muted)', fontSize: 11 }}>{p.role.toLowerCase()}</span>
           {p.isPlatformAdmin && <span style={{ fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 20, background: 'var(--gw-blue-bg)', color: 'var(--gw-blue-t)' }}>platform</span>}
           {/* Whether the address works is the first thing support needs and the easiest to miss. */}
@@ -1343,7 +1397,79 @@ export function EverySwitchOf({ org }: { org: Pick<OrgListItem, 'id' | 'name'> }
   )
 }
 
-function OrgsTab({ orgs }: { orgs: OrgListItem[] }) {
+/**
+ * A NEW ORGANISATION, FROM THE BACK OFFICE (the 19 December demo run, issue 13): its name, how many people it holds, and its suites, every one
+ * ticked to start with. You are its first admin and are moved into it to set it up, as "Create an organisation" does.
+ */
+export function ANewOrganisation() {
+  const setAuth = useAuthStore((s) => s.setAuth)
+  const [name, setName] = useState('')
+  const [seats, setSeats] = useState('10')
+  const [off, setOff] = useState<string[]>([])
+  /* What a suite needs that only the person setting it up can say (leave days, the clients hours go to, the spending limit), by suite and question. */
+  const [said, setSaid] = useState<Record<string, Record<string, string>>>({})
+  const [problem, setProblem] = useState('')
+  const suites = useQuery({ queryKey: ['admin-suites-offered'], queryFn: adminApi.theSuitesOffered, staleTime: 60 * 60 * 1000 })
+  const make = useMutation({
+    mutationFn: () => adminApi.makeAnOrganisation({
+      name: name.trim(),
+      ...(Number.isInteger(Number(seats)) && Number(seats) >= 1 ? { seats: Number(seats) } : {}),
+      suites: (suites.data ?? []).map((x) => x.key).filter((k) => !off.includes(k)),
+      answers: Object.fromEntries(Object.entries(said).map(([k, a]) => [k, Object.fromEntries(Object.entries(a).filter(([, v]) => v.trim() !== ''))])),
+    }),
+    onSuccess: (res) => { setAuth(res.user, res.accessToken); window.location.assign('/today') },
+    onError: (e: any) => setProblem(e?.response?.data?.message ?? 'That did not work, and nothing was made. Try again.'),
+  })
+  const submit = () => {
+    if (make.isPending) return
+    if (name.trim().length < 2) { setProblem('Give the organisation a name of at least two letters.'); return }
+    if (!(Number.isInteger(Number(seats)) && Number(seats) >= 1)) { setProblem('Give the number of people as a whole number, 1 or more.'); return }
+    setProblem('')
+    make.mutate()
+  }
+  return (
+    /* Restyled on the shared parts (the 21 December demo run): the form read in 12px grey with its boxes out of line with their names. */
+    <Panel as="section" aria-label="Make a new organisation">
+      <Stack gap={18}>
+        <div>
+          <h2 className="t-h3">Make a new organisation</h2>
+          <p className="gwui-panel-text-muted">You become its first admin, and it opens for you to set it up.</p>
+        </div>
+        <div className="gwui-suite-q">
+          <FieldLabel htmlFor="new-org-name">The organisation’s name</FieldLabel>
+          <TextField id="new-org-name" value={name} onChange={(e) => setName(e.target.value)} />
+        </div>
+        <div className="gwui-suite-q">
+          <FieldLabel htmlFor="new-org-seats">How many people it is for</FieldLabel>
+          <TextField id="new-org-seats" type="number" min={1} value={seats} onChange={(e) => setSeats(e.target.value)} />
+        </div>
+        <fieldset className="gwui-check-list dp-fieldset">
+          <legend className="gwui-field-label">The suites to switch on</legend>
+          {(suites.data ?? []).map((x) => (
+            <div key={x.key} className="gwui-suite-q">
+              <label className="gwui-check-row">
+                <input type="checkbox" checked={!off.includes(x.key)} onChange={(e) => setOff((o) => (e.target.checked ? o.filter((k) => k !== x.key) : [...o, x.key]))} />{' '}{x.name}
+              </label>
+              {!off.includes(x.key) && x.asks.map((q) => (
+                <label key={q.id} className="gwui-suite-q">
+                  <span className="gwui-panel-text-muted">{q.ask}</span>
+                  {q.kind === 'number'
+                    ? <TextField type="number" min={q.min} max={q.max} value={said[x.key]?.[q.id] ?? ''} onChange={(e) => setSaid((a) => ({ ...a, [x.key]: { ...a[x.key], [q.id]: e.target.value } }))} />
+                    : <TextArea rows={2} value={said[x.key]?.[q.id] ?? ''} onChange={(e) => setSaid((a) => ({ ...a, [x.key]: { ...a[x.key], [q.id]: e.target.value } }))} />}
+                </label>
+              ))}
+            </div>
+          ))}
+          <p className="gwui-panel-text-muted">A suite stays off if you leave its question empty. Its first admin can answer the question on the Suites page to switch it on.</p>
+        </fieldset>
+        {problem && <Note tone="error">{problem}</Note>}
+        <div><Button onClick={submit} disabled={make.isPending}>{make.isPending ? 'Making it…' : 'Make the organisation'}</Button></div>
+      </Stack>
+    </Panel>
+  )
+}
+
+export function OrgsTab({ orgs }: { orgs: OrgListItem[] }) {
   const [search, setSearch] = useState('')
   const [open, setOpen] = useState<string | null>(null)
   const filtered = orgs.filter(o =>
@@ -1351,7 +1477,8 @@ function OrgsTab({ orgs }: { orgs: OrgListItem[] }) {
   )
 
   return (
-    <div>
+    <Stack gap={18}>
+      <ANewOrganisation />
       <input className="gwui-input"
         value={search}
         onChange={e => setSearch(e.target.value)}
@@ -1369,11 +1496,13 @@ function OrgsTab({ orgs }: { orgs: OrgListItem[] }) {
                 style={{ background: 'none', border: 'none', padding: 0, fontFamily: 'inherit', cursor: 'pointer', textAlign: 'left', fontSize: 13, fontWeight: 700, color: 'var(--gw-navy)', marginBottom: 2 }}
               >
                 {org.name}
-                {org.isInternal && <span style={{ fontSize: 10, fontWeight: 700, marginLeft: 6, padding: '1px 6px', borderRadius: 20, background: 'var(--gw-bg)', color: 'var(--gw-muted)', border: '1px solid var(--gw-border)' }}>ours - not counted</span>}
               </button>
+              {/* A sentence of its own, not a chip run into the name ("Groundwork staffours - not counted", D-016). */}
+              {org.isInternal && <div style={{ fontSize: 11, color: 'var(--gw-muted)' }}>This organisation is ours, so it is not counted in the numbers.</div>}
               <div style={{ fontSize: 11, color: 'var(--gw-muted)' }}>
-                {org.groundCount} check-in{org.groundCount !== 1 ? 's' : ''} · {org.userCount} user{org.userCount !== 1 ? 's' : ''}
-                {org.lastActivity ? ` · last active ${timeAgo(org.lastActivity)}` : ' · no activity yet'}
+                {`It has ${org.groundCount} check-in${org.groundCount !== 1 ? 's' : ''} and ${org.userCount} ${org.userCount !== 1 ? 'people' : 'person'}. `}
+                {org.seatsGiven ? `It holds up to ${org.seatsGiven} ${org.seatsGiven !== 1 ? 'people' : 'person'}. ` : ''}
+                {org.lastActivity ? `It was last active ${timeAgo(org.lastActivity)}.` : 'Nothing has happened in it yet.'}
               </div>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, flexShrink: 0 }}>
@@ -1400,13 +1529,13 @@ function OrgsTab({ orgs }: { orgs: OrgListItem[] }) {
           <div style={{ fontSize: 13, color: 'var(--gw-muted)', textAlign: 'center', padding: 24 }}>No orgs found.</div>
         )}
       </div>
-    </div>
+    </Stack>
   )
 }
 
 // ── Usage tab ─────────────────────────────────────────────────────────────────
 
-function UsageTab({ data }: { data: UsageStatsData }) {
+export function UsageTab({ data }: { data: UsageStatsData }) {
   const sessionsLast14Days = data.sessionsLast14Days ?? []
   const maxCount = Math.max(...sessionsLast14Days.map(d => d.count), 1)
 
@@ -1416,23 +1545,23 @@ function UsageTab({ data }: { data: UsageStatsData }) {
       <section>
         <div style={SL}>Platform totals</div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          {/* Three objects, three words: a session is what one person gives, a check-in is the thing
-              they give it on, a report is what comes out. These three tiles used to say "check-ins"
-              over two different tables. */}
-          <Stat val={data.sessionsCompleted} label="Check-ins completed" accent />
+          {/* Three objects, three words: a check-in is the thing people answer, each time one person
+              answers it is a time they checked in, and a report is what comes out. "Check-ins created 4"
+              beside "Check-ins completed 36" used one word for two things (20-day run, D-016). */}
+          <Stat val={data.sessionsCompleted} label="Times people checked in" accent />
           <Stat val={data.checkInsCreated} label="Check-ins created" />
           <Stat val={data.reportsReleased} label="Reports released" />
         </div>
       </section>
 
       <section>
-        <div style={SL}>Check-ins - last 14 days</div>
+        <div style={SL}>Times people checked in over the last 14 days</div>
         <div style={{ ...C, paddingBottom: 14 }}>
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 80 }}>
             {sessionsLast14Days.map(({ date, count }) => (
               <div key={date} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
                 <div
-                  title={`${count} check-in${count !== 1 ? 's' : ''}`}
+                  title={count === 1 ? 'One person checked in.' : `People checked in ${count} times.`}
                   style={{
                     width: '100%', borderRadius: '3px 3px 0 0',
                     height: `${Math.max((count / maxCount) * 60, count > 0 ? 4 : 2)}px`,
@@ -1812,6 +1941,12 @@ const WHAT_IT_IS_ABOUT: Record<CallRequestRow['about'], string> = {
   CALL: 'Something else',
 }
 
+/* Where a request is decided, when that is not on this row. Asking to connect is decided on the API
+   access page, so its row leads there rather than only being marked answered (D-072). */
+const WHERE_IT_IS_DECIDED: Partial<Record<CallRequestRow['about'], { to: string; label: string }>> = {
+  INTEGRATION: { to: '/admin/api-access', label: 'Decide on their access' },
+}
+
 function CallRequestsTab({ data, onAnswered }: {
   data: { requests: CallRequestRow[] }
   onAnswered: (id: string) => void
@@ -1829,8 +1964,8 @@ function CallRequestsTab({ data, onAnswered }: {
   return (
     <div>
       <div style={{ fontSize: 12, color: 'var(--gw-sub)', marginBottom: 12 }}>
-        {requests.length} waiting. Ring them, agree what it costs, and invoice it afterwards -
-        nothing here charges anybody.
+        {requests.length} waiting. Ring them, agree what it costs, and invoice it afterwards.
+        Nothing here charges anybody.
       </div>
       <div style={{ display: 'grid', gap: 8 }}>
         {requests.map(r => (
@@ -1844,22 +1979,17 @@ function CallRequestsTab({ data, onAnswered }: {
               </div>
             </div>
             <div style={{ fontSize: 12, color: 'var(--gw-sub)', marginBottom: 7 }}>
-              {r.who}{r.email ? ' · ' : ''}
-              {r.email && <a href={`mailto:${r.email}`} style={{ color: 'var(--gw-navy)' }}>{r.email}</a>}
-              {' · '}{r.orgName}
-              <span style={{
-                marginLeft: 8, fontSize: 10, fontWeight: 700, letterSpacing: '.04em',
-                textTransform: 'uppercase', padding: '2px 6px', borderRadius: 4,
-                background: r.paying ? 'var(--gw-green-bg)' : 'var(--gw-bg)',
-                color: r.paying ? 'var(--gw-green-t)' : 'var(--gw-sub)',
-                border: `1px solid ${r.paying ? 'var(--gw-green-b)' : 'var(--gw-border)'}`,
-              }}>{r.paying ? 'Paying' : 'Free plan'}</span>
+              {/* Plain sentences, never pieces joined with dots or a tag run into the name (day 1 retest 4, D-117). */}
+              {r.who} from {r.orgName} asked for this.{' '}
+              {r.email && <>You can write to them at <a href={`mailto:${r.email}`} style={{ color: 'var(--gw-navy)' }}>{r.email}</a>.{' '}</>}
+              {r.paying ? `${r.orgName} pays for Groundwork.` : `${r.orgName} is on the free plan.`}
             </div>
             {r.note && (
               <div style={{ fontSize: 12, color: 'var(--gw-text)', lineHeight: '20px', whiteSpace: 'pre-wrap', marginBottom: 8 }}>
                 {r.note}
               </div>
             )}
+            {WHERE_IT_IS_DECIDED[r.about] && <Link className="btn pri sm" to={WHERE_IT_IS_DECIDED[r.about]!.to}>{WHERE_IT_IS_DECIDED[r.about]!.label}</Link>}{' '}
             <button className="btn sec sm"
               type="button"
               onClick={() => onAnswered(r.id)}

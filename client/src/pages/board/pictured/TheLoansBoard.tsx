@@ -1,10 +1,11 @@
+import { aFirstName } from '@/lib/a-first-name'
 import { Section, Tag, Table, Button, Dot } from '@/components/gw/ui'
 import { THE_LEGEND, CORRECT_IT_HERE } from './TheBar'
 import './pictured-board.css'
 import { theShapeOfTheRecords } from './the-shape-of-a-list'
 
 type Any = any
-const firstName = (n: unknown) => String(n ?? '').trim().split(/\s+/)[0] ?? ''
+const firstName = (n: unknown) => aFirstName(n)
 const NOT_SAID = 'Not said yet'
 
 /**

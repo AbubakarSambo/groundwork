@@ -5,6 +5,7 @@
  * announced itself as arriving for a probation decision would be read as a
  * recommendation, and whoever read it would go looking for one.
  */
+import { theWordsOf } from '../email/a-mail-as-it-is-read-for-specs';
 import {
   theEmailForOneManager,
   whichAreDueSoon,
@@ -31,9 +32,9 @@ describe('the email', () => {
       ],
       linkTo,
     })!;
-    expect(email.text).toContain('grounds/g1/report');
-    expect(email.text).toContain('grounds/g2/report');
-    expect(email.subject).toContain('2 people');
+    expect(theWordsOf(email)).toContain('Adam joining (https://app.test/grounds/g1/report)');
+    expect(theWordsOf(email)).toContain('Kemi joining (https://app.test/grounds/g2/report)');
+    expect(email.subject).toBe('2 reviews are coming up');
   });
 
   it('and says nothing about why it arrived beyond the date', () => {
@@ -45,8 +46,8 @@ describe('the email', () => {
       readable: [{ groundId: 'g1', label: 'Adam joining', about: ['Adam'] }],
       linkTo,
     })!;
-    expect(email.text).not.toMatch(/recommend|decision|assess|rating|verdict|performance/i);
-    expect(email.text).toContain('unchanged');
+    expect(`${email.subject} ${theWordsOf(email)}`).not.toMatch(/recommend|decision|assess|rating|verdict|performance/i);
+    expect(theWordsOf(email)).toContain('nothing in them has been changed');
   });
 
   it('and names who has nothing released yet', () => {
@@ -58,7 +59,7 @@ describe('the email', () => {
       readable: [{ groundId: 'g1', label: 'Adam joining', about: ['Adam'] }],
       linkTo,
     })!;
-    expect(email.text).toContain('Nothing has been released yet for Kemi');
+    expect(theWordsOf(email)).toContain('There is nothing to read yet for Kemi.');
   });
 
   it('and is not sent at all when nobody has anything to read', () => {

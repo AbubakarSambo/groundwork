@@ -1,11 +1,18 @@
+import { mayTakeSomebodyOff, ONLY_WHO_RUNS_IT_TAKES_SOMEBODY_OFF } from './who-may-take-somebody-off';
 import { theSessionANewcomerStartsIn } from './the-session-a-person-is-on';
+import { whatEachPersonSent } from '../board/did-they-say-anything';
+import { WHO_ELSE_ANSWERS, checksInOnlyWhenTheyChoose, owesThisSession } from './the-lead-checks-in-when-they-choose';
+import { inTheTeamsNumbering } from '../board/which-round-is-open';
+import { theCheckInsStillToOpenMoveToTheDay, whenTheirFirstSessionOpens } from './the-session-for-a-day';
+import * as theSessions from './the-session-for-a-day';
+import { whatWasDone } from '../assistant/what-was-done';
 import { yourTurnIn } from './what-needs-you';
 import { theQuietHoursNow } from '../../common/the-clock';
 import { whoARoundWaitsFor } from './who-a-round-waits-for';
-import { thePlannedSessionsOf } from './this-sessions-count';
+import { composeWhatParticipantsAreTold as composeTheTelling, whileItIsWritten } from './the-telling-in-force';
 import { thePromisesOf, thePromisesCounted, whatHappenedToThePromises } from './the-promises-counted-once';
 import { whatTheRecordShowsTheLead } from '../patterns/what-the-record-shows-the-lead';
-import { theWeekdaysItMeets } from './the-check-ins-own-schedule';
+import { theWeekdaysItMeets, THE_TIME_IT_OPENS } from './the-check-ins-own-schedule';
 import { ConversationService as ConversationServiceForReopening } from '../conversation/conversation.service';
 import { theEndingSaid } from '../resolution/end-states';
 import { THE_TEMPLATES, theTemplate } from '../board/the-thirteen-templates';
@@ -15,7 +22,6 @@ import { theNumberIsOnlyADay } from '../conversation/a-day-is-not-a-target';
 import { readWhereEachPersonIsGettingStarted } from './getting-each-person-started';
 import { theShareTimeANewCheckInStartsWith, aTimeOfDay } from '../reports/a-report-shares-itself';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
-import { organisationsThatTurnedWhatsAppOn } from '../whatsapp/only-where-whatsapp-is-turned-on';
 import { fullNameToCall } from '../engagement/a-name-to-call-them';
 import { theAddressAndNameIn, theDomainOf } from '../../common/an-email-domain';
 import { theInvitedRowAsServed } from './the-invited-row-as-served';
@@ -23,16 +29,16 @@ import { withoutTheLeadsSetUpForAMember } from './the-leads-set-up-is-the-leads-
 import { aShortQuestionForAPerson, askedBackToTheLead, theQuestionTheyWereShown } from './a-short-question-for-a-person-in-the-old-chat';
 import { aFindingThatReadsRight } from './a-finding-reads-right';
 import { theFirstNameOfAParticipant } from '../reports/a-title-is-not-a-first-name';
-import { refuseSomeoneAwaitingTheOrganisation, refuseSomeoneHeldForASeat, theCheckInsHeldForASeat, theHeldPersonWhoHasAnswered, whatSomeoneHeldForASeatReads } from '../participants/held-for-a-seat';
-import { CANNOT_CHECK_IN_YET, isAnAdminOf, howTheyStandIn } from '../participants/nobody-joins-your-company-by-being-invited-to-a-check-in';
+import { refuseSomeoneHeldForASeat, theCheckInsHeldForASeat, theHeldPersonWhoHasAnswered, theyBelongToItsOrganisation, whatSomeoneHeldForASeatReads } from '../participants/held-for-a-seat';
+import { isAnAdminOf, howTheyStandIn, THIS_CHECK_IN_IS_NOT_APPROVED_YET } from '../participants/nobody-joins-your-company-by-being-invited-to-a-check-in';
 import { theRoomForThisReader } from '../board/the-room-for-this-reader';
 import { aGoalTheLeadSetAndHasNotTold, goalsThisReaderMaySee, notToldYet, withoutGoalsNotToldIn, theConversationPointForTheLead, aWeekHasPassedSinceNotTold, whatThePersonReadsAfterAWeek } from './a-goal-not-told-stays-with-the-lead';
 import { areaOfGoalOrFallback } from './the-area-of-a-goal-is-worded-once';
 import { namesNotEverybodyMayOpen, withoutPrivateFileNames } from '../documents/a-private-file-is-not-named';
-import { thePrivateSummaryAsRead } from '../conversation/the-private-summary-opens-with-a-sentence';
+import { thePrivateSummaryServed } from '../account/a-kept-text-points-at-its-lines';
 import { hashed } from '../auth/a-token-is-stored-as-its-hash';
 import { theirHome } from '../participants/where-somebody-is-from';
-import { aGuestHereIfTheyAreFromElsewhere, theirPlaceHereOnceAdded } from '../participants/a-guest-is-a-guest-from-the-moment-they-are-added';
+import { theirPlaceHereOnceAdded, anInvitationThatStands } from '../participants/a-guest-is-a-guest-from-the-moment-they-are-added';
 import { theColleaguePickedById, NOT_SOMEONE_HERE, theMemberWithThisAddress, withTheirNamesFromTheOrganisation } from '../../common/colleagues';
 import { PATTERNS_ARE_SERVED } from '../patterns/patterns-are-served';
 import { servedPatterns, PATTERN_ROW_SELECT, whoIsWhoIn, runsItForAPattern, type APatternReader, type AServedPattern } from '../patterns/who-reads-a-pattern';
@@ -41,44 +47,50 @@ import { whatThisReaderCallsEachLabel, noStandInLabelAnywhereIn } from '../repor
 import { rememberedCompose } from '../reports/a-line-worded-once-is-kept';
 import { wordPatternEvidence } from '../reports/pattern-evidence-in-plain-words';
 import { withoutBankDetails, withoutBankDetailsInEachTurn } from '../documents/bank-details-are-never-kept';
-import { whenTheirNextCheckInWouldOpen } from './when-their-next-check-in-opens';
+import { whenTheirNextCheckInWouldOpen } from './when-the-teams-next-check-in-opens';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
 import { A_GROUND_THE_JOBS_LEAVE_ALONE, A_GROUND_IS_HELD, hasEnded, hasStalled, isHeld, isShut, mayChangeOnItsOwn, whyItRefuses, whyAJoinLinkRefuses, WHILE_IT_IS_HELD, IT_RAN_OUT_OF_TIME } from './a-ground-that-has-ended';
-import { AN_ANSWER, AT_LEAST_ONE_ACCOUNT, wasAQuietClose } from './an-answer-includes-a-refusal';
+import { AT_LEAST_ONE_ACCOUNT, anAnswerWhere, isAnAccountGiven, wasAQuietClose } from './an-answer-includes-a-refusal';
 import { isNotLetInYet, whoIsNotLetInYet, theWaitingToBeLetInLine, markedNotLetIn } from './who-an-admin-did-not-let-in';
 import { whoHasNotJoinedYet, theNotJoinedYetLine } from './invited-not-joined-yet';
-import { theSessionAndItsCount, withWhoHasNotJoinedMarked } from './this-sessions-count';
+import { theRoundOn, theLatestRoundWithAnAccount, theSessionAndItsCount, withWhoHasNotJoinedMarked } from './this-sessions-count';
 import { peopleSaidDifferentThingsAbout } from '../reports/what-people-said-differently-about';
 import { titleOf } from '../reports/the-session-report';
 import { aNameTypedInLowerCase } from '../../common/a-name-typed-in-lower-case';
-import { openTheLeadsCheckIn } from './check-in-yourself';
-import { theLeadAddsAWhatsAppNumber, whereEachPersonIsOnWhatsApp, theOpeningGoesToTheNumberJustAdded, theOpeningsGoToANumberJustSaved } from './the-lead-adds-a-whatsapp-number';
+import { openTheLeadsCheckIn, theLeadsPlaceIn, theLeadTakesPart } from './check-in-yourself';
+import { theLeadAddsAWhatsAppNumber, whereEachPersonIsOnWhatsApp, theOpeningGoesToTheNumberJustAdded, theOpeningsGoToANumberJustSaved, howTheInvitationGoes, howThisPersonIsInvited, theInviterOf, theWelcomeHereGoesToTheirNumber } from './the-lead-adds-a-whatsapp-number';
 import { waitsOnAManagingOnlyLead } from './the-lead-who-only-asks';
 import { Injectable, Logger, NotFoundException, ForbiddenException, BadRequestException, Optional, GoneException } from '@nestjs/common';
+import { handTheCheckInTo } from './handing-a-check-in-over';
 import { ModuleRef } from '@nestjs/core';
-import { seatsIn } from '../../common/seats';
-import { whetherThereIsRoomForOneMore, type SeatAnswer } from './added-but-waiting-for-a-seat';
+import { seatsIn, takesASeat, theSeatsTaken } from '../../common/seats';
+import { isFromAnotherCompany } from '../participants/somebody-from-another-company';
+import { theyAreOnTheCheckInAndWaiting, type SeatAnswer } from './added-but-waiting-for-a-seat';
 import { whatTheDocumentsSay, stillNeedsSomethingInWriting } from './what-the-documents-say';
 import { WITH_ITS_READING } from '../documents/what-a-document-says';
 import { whatFitsInTheRoom, tellThemWhatIsMissing } from '../conversation/a-prompt-that-ran-out-of-room-says-so';
 import { itSendsFromTheirNumber, WHAT_SAYS_IT_WORKS } from '../whatsapp/a-connection-that-works';
-import { daysRemaining, deadlineOf, clockStartsAt, theLastDayOf } from './when-the-clock-starts';
+import { daysRemaining, deadlineOf, clockStartsAt, theLastDayOf, anEndBeforeItsStart, theLengthOfTheRun } from './when-the-clock-starts';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import { aKindMayBeGiven, theBoardKindsOffered, theOldContextChatIsOpen } from '../admin/what-is-hidden-at-release';
 import { askNameOf } from '../assistant/ask-name';
-import { readTheSituationAndTheKind, THE_SCENARIOS_IN_WORDS } from '../entry/which-situation-this-is';
+import { readTheSituationAndTheKind, hasABoardOfItsOwn, theSituationARereadSets, itsOwnBoardMayBeGiven, THE_SITUATIONS_OWN_BOARD } from '../entry/which-situation-this-is';
 import { whatTheLeadSaidAtSetUp } from './what-the-lead-said-at-set-up';
-import { KINDS_OF_WORK, oneOfTheKinds, isASalesKind, theSetupWords } from '../board/the-kind-of-work';
+import { theItemsFiledForANewBoard, theItemsOnRecord, whatEachItemIs, type AnItemOnRecord, type WhatAnItemIs } from '../board/what-each-item-is';
+import { readUntilItLands } from '../entry/a-slow-reading-does-not-hold-the-save';
+import { KINDS_OF_WORK, KINDS_THAT_ARE_NOT_WORK, oneOfTheKinds, isASalesKind, theSetupWords, type KindOfWork } from '../board/the-kind-of-work';
 import { PrismaService } from '../prisma/prisma.service';
 import { theNextDayTheyWork, workingDaysOf, theDaysItRunsOn } from './which-days-this-team-works';
 import { targetsFor } from '../board/whose-number-is-whose-business';
+import { theTargetsNow, howManyTargetsNow, thePromisesNow, howManyPromisesNow, withTheTargetsOnEach, withItsTargets, EVERY_STATE_A_PROMISE_IS_IN } from '../board/where-each-thing-stands-now';
 import { withoutWhatTheLeadHasNotToldThemAbout, theWordsOfWhatTheLeadHasNotToldThemAbout, theyRunThisCheckIn } from '../board/an-untold-goal-is-not-a-board-objective';
+import { thePictureFilledFor } from '../account/the-facts-said';
 import { namesOnTheRoster, targetsHiddenFrom, withoutHiddenTargetsIn } from '../board/a-hidden-target-stays-hidden';
 import { contextGaps, contextChatPrompt, openingLine, withoutTheOpeningGreeting, askedOnceAndNeverTwiceInOneReply } from './the-context-chat';
 import { LeaveBoardService } from '../suites/the-leave-board.service';
-import { leaveOfThePeopleOn, theAwayLinesFor, theRoundAsServed, isFromOutside, whoOnACheckInIsAway } from '../suites/who-is-away';
+import { leaveOfThePeopleOn, theAwayLinesFor, theRoundAsServed, isFromOutside, whoOnACheckInIsAway, awayUntilOn } from '../suites/who-is-away';
 import { LEAVE_NOTHING_WAITING, readLeaveDates, sayBackLeave, sendLeave, soundsLikeLeave } from '../suites/leave-said-in-chat';
 import { offerToKeep, keepWhatWasOffered, dropWhatWasOffered, offeredBefore } from '../knowledge/organisation-memory';
 import { keepable, soundsCompanyWide, MEMORY_PROMPT, MEMORY_TOOL, NOT_KEPT } from '../knowledge/what-the-organisation-keeps';
@@ -86,15 +98,19 @@ import { restatesSuccess, saidBackForRestatedSuccess, askToRestateSuccess } from
 import { forHumans } from '../presentation/outbound';
 import { AnthropicService } from '../conversation/anthropic.service';
 import { EmailService } from '../email/email.service';
+import { whoAnInvitationIsFrom } from '../email/who-an-invitation-is-from';
 import { BillingService } from '../billing';
 import { UsageService } from '../usage/usage.service';
 import { CreateGroundDto, AddParticipantDto, CreateGroundForLeadDto } from './dto';
-import { GroundworkEvents, GroundActivatedEvent, CommitmentsSettledEvent, KindOfWorkReadEvent } from '../../common';
+import { GroundworkEvents, GroundActivatedEvent, CommitmentsSettledEvent, KindOfWorkReadEvent, InvitationSentEvent } from '../../common';
 import { createHash } from 'node:crypto';
+import { CHASE_AFTER_DAYS } from '../conversation/chasing-belongs-to-the-lead';
 import { ContextItemKind, GroundScenario, GroundStatus, PartyType, CheckInStatus, Cadence, UsageEventType, TokenType, Prisma, GroundMoment, ContextNoteAudience, DocumentVisibility } from '@prisma/client';
 import { endStatesFor } from '../resolution/end-states';
 import { canSignIn } from './can-sign-in';
-import { defaultModeFor, boardRendersFor } from '../board/board-families';
+import { boardRendersFor } from '../board/board-families';
+import { theModeAtTheSave } from './the-mode-at-the-save';
+import { theSituationTheKindRunsAs } from './a-kind-that-does-not-run-as-its-situation';
 import { howACheckInIsGoing } from './how-a-check-in-is-going';
 import { theGlanceAsThisReaderMayReadIt, whatIsInTheWay } from './what-a-manager-needs-at-a-glance';
 import { readPeopleAndSetup, whoElseHasAnswered } from './people-and-setup';
@@ -117,10 +133,10 @@ import { DEFAULT_FREE_MEMBER_LIMIT } from '../billing/pricing.service';
 import { howManyTheFreePlanCovers } from './a-cohort-is-not-a-payroll';
 import { truncationsOfTheirWords } from '../conversation/the-record-holds-what-was-said';
 import { screen, ASK_AGAIN } from '../conversation/nothing-invented-reaches-them';
-import { mayOpen, HOW_A_NEW_ORG_WORKS } from './who-may-open-a-check-in';
+import { mayOpen, howThisOrgWorks, theAdminsToAsk, type Answer as MayOpenAnswer } from './who-may-open-a-check-in';
 import { notTheWordParty } from '../reports/not-the-word-party';
-import { theSituationIn, theTellingHolds, THE_TELLING_PROMPT, withoutTheSetupAnswers, theBriefAsTheLeadReadsIt, theirOwnFirstNameAsYour } from './what-a-participant-is-told-about-this';
-import { whatSomeoneWhoDoesNotRunItReads } from './what-someone-who-does-not-run-it-reads';
+import { theSituationIn, withoutTheSetupAnswers, theBriefAsTheLeadReadsIt, theirOwnFirstNameAsYour } from './what-a-participant-is-told-about-this';
+import { unlessItIsAboutTheReader, whatSomeoneWhoDoesNotRunItReads } from './what-someone-who-does-not-run-it-reads';
 import { ABOUT_SOMEBODY, mayBeShared, theLinesFor, WHY_A_LINE_ABOUT_SOMEBODY_STAYS_YOURS } from './what-this-check-in-knows';
 import { alreadyHowItIs, theLengthWasChosen } from './nothing-is-offered-that-changes-nothing';
 import { saidUntilIEndIt, nothingToTakeFrom, traceableToWhatTheySaid, aLengthTheyCouldHaveMeant, whatTheModelsReplyShows, withoutTheWordGround, aLengthAndNothingElse } from './nothing-proposed-that-nobody-said';
@@ -130,30 +146,35 @@ import {
   A_CHANGE_PROMPT, A_CHANGE_SCHEMA, changeAnswersThisTurn, whatChanged, whatTheyMeant, whatWillChange, whichOneDoYouMean,
   type AChangeHeard, type AThingOnRecord, type WhatTheyWant,
 } from './what-the-lead-wants-changed';
-import { isASecondOrganisation, GUEST_ROLE } from '../participants/joining-a-second-organisation';
 import { aNameOutOfAnAddress } from '../users/a-name-out-of-an-address';
 import { theLeadsWordsAbout } from './the-leads-words-about-someone';
 import { timelineDaysForAChosenEnd } from './session-count';
-import { adminsThisOrg, askedToApproveIt, readsAsAnAdmin, readsTheLeadsPeopleNotes, maySee, groundsAViewerMayList, whoCanReadWhatYouSay, WHAT_AN_ADMIN_NEEDS_TO_BE_GIVEN_ACCESS } from './who-may-read-this-check-in';
+import { adminsThisOrg, askedToApproveIt, readsAsAnAdmin, readsTheLeadsPeopleNotes, maySee, readsByTheirDuty, groundsAViewerMayList, WHAT_AN_ADMIN_NEEDS_TO_BE_GIVEN_ACCESS, NOT_SHARED_YET } from './who-may-read-this-check-in';
+import { readsTheOrganisationByDuty } from '../suites/who-holds-each-duty';
 import { EVALUATION_SCENARIOS, isEvaluationCheckIn } from '../reports/is-this-an-evaluation-check-in';
-import { whoMayConfirmSetup, confirmedByAnAdminSentence, briefChangedByAnAdminSentence, ONLY_THE_LEAD_CONFIRMS_SETUP, onlyTheLeadConfirmsSetup, type SetupConfirmDecision } from './who-may-confirm-setup';
+import { WHAT_SAYS_THEY_ARE_STILL_HERE, theyHaveLeft } from '../users/still-in-this-organisation';
+import { whoMayConfirmSetup, confirmedByAnAdminSentence, briefChangedByAnAdminSentence, ONLY_THE_LEAD_CONFIRMS_SETUP, onlyTheLeadConfirmsSetup, isTheLeadsOwnToSetUp, type CheckInForSetupConfirm, type SetupConfirmDecision } from './who-may-confirm-setup';
 import { inviteExpiryFrom } from '../participants/how-long-an-invite-lasts';
-import { howManyHaveAnswered } from '../reports/how-many-have-answered';
 import { theCountAsServed } from './the-count-as-served';
 import { A_DUMP_PROMPT, A_DUMP_SCHEMA, aSuccessStatementHolds, ASK_THEM_THIS_OPENS, whatTheYesLeavesOut, whatThatLeavesOut, withoutWhatTheyLeftOut, BETWEEN_THEM_OPENS, HOW_THE_TEAM_WORKS_OPENS, looksLikeADump, theDatesToKeep, theSameWords, theNumberAsWritten, MY_READ_OF_THEM_OPENS, NOT_SETTLED_OPENS, STILL_TO_DECIDE_OPENS, theSameMeasure, thePasteThisYesIsFor, theTellingInTheList, theDirectionsInTheList, aNameKey, whatWeTookFromThat, type ADumpRead, type WhatAPasteGives } from './a-dump-is-many-things';
-import { aQuestionAsTheLeadReadsIt, aQuestionReworded, plainQuestionFrom, theExactQuestion, theLeadsOwnQuestionIfAddressedToThem, THE_EXACT_QUESTION_PROMPT, THE_EXACT_QUESTION_TOOL, whatGroundworkWillAsk, type AQuestionForAPerson } from './a-question-asked-word-for-word';
+import { aQuestionAsTheLeadReadsIt, aQuestionReworded, eachQuestionOnce, theQuestionsItAsks, THE_WHOLE_TEAM, plainQuestionFrom, theExactQuestion, theLeadsOwnQuestionIfAddressedToThem, THE_EXACT_QUESTION_PROMPT, THE_EXACT_QUESTION_TOOL, whatTheAssistantWillAsk, whatConfirmingSays, type AQuestionForAPerson } from './a-question-asked-word-for-word';
 import { whoThisNameIs, theNameWeUseFor, theDocumentLine } from '../documents/what-a-document-holds';
 import { theAssessmentOf } from '../conversation/assess-the-conversation';
 import type { TheAssessment } from '../conversation/the-assessment';
 import { aLabelTheyCanTellApart } from './four-check-ins-with-the-same-name';
 import { howCheckableIsYoursAlone } from './how-checkable-is-yours-alone';
+import { withWhetherEachOpensLater } from './whether-a-check-in-is-open-yet';
+import { whenTheyAnswered } from '../board/a-day-they-checked-in';
 import { writeADocumentsNumbers } from '../documents/write-a-documents-numbers';
 import { isThisSessionReleased, isTheTeamPictureNowShared, releasedSessionsOf } from '../reports/each-sessions-picture-is-released-on-its-own';
 import { theContextReadsEachTargetOnce, eachTargetOnceOnTheContextTab } from './the-context-reads-each-target-once';
 import { thePlanAsAgreed } from './the-plan-as-agreed';
 import { theReleaseOneSalesBoardIsOn } from '../board/release-one-sales-board';
 import { theRelease2CollectionsIsOn } from './release-2-collections';
-import { aKindTheSwitchboardNeeds, TYPES_A_SCENARIO_OFFERS, CHECK_IN_TYPE_LABEL, oneOfTheTypes } from '../board/the-switchboard';
+import { aKindTheSwitchboardNeeds, TYPES_A_SCENARIO_OFFERS, CHECK_IN_TYPE_LABEL, oneOfTheTypes, theScenarioTakes, theTypeOnRecord, theTypeOfAKind, type ACheckInType } from '../board/the-switchboard';
+import { theirAddressWaits, theInvitationsWaitFor } from './invitations-wait-for-their-address';
+import { theNumberOnRecord } from '../whatsapp/one-number-for-a-person';
+import { OnEvent } from '@nestjs/event-emitter';
 
 // Default timelines per scenario (Part 2 - timeline and cadence).
 export const DEFAULT_TIMELINE_DAYS: Record<GroundScenario, number> = {
@@ -382,58 +403,12 @@ export function isMultiPartyScenario(_scenario: GroundScenario): boolean {
  * WHAT THE CHECK-IN'S OWN READ CARRIES OF HOW IT ENDED (U.11): the outcome and when, never the
  * lead's reason. The reason is served by the resolution read, which checks who is asking.
  */
+
 export const RESOLUTION_ON_THE_GROUND = { id: true, endState: true, closedAt: true, createdAt: true } as const;
 
-// Fields safe to expose on a participant to anyone who can view the ground.
-// Trust-critical: NEVER serialize inviteToken (magic link → account takeover),
-// soloArtifact (the AI summary of this party's PRIVATE record), specificityHistory
-// (a behavioural signal about them). Those belong to the
-// participant alone - record ownership is the mechanism, enforced here, not by
-// policy. (GW-01.)
-export const SAFE_PARTICIPANT_SELECT = {
-  id: true,
-  email: true,
-  partyType: true,
-  userId: true,
-  roleAsDescribed: true,
-  /* The name somebody gave at the end of an open link, and whether they asked for the report. The lead's
-     roster reads both; the send-to-everyone button says who it will reach. */
-  nameGiven: true, organisationGiven: true,
-  wantsTheReport: true,
-  invitedAt: true,
-  notifiedAt: true,
-  /* On the check-in with nothing sent to them, waiting on a seat. Without this the roster reads
-     "Invite pending" about a mail that was never sent, and the lead chases the person instead of
-     the admin. See added-but-waiting-for-a-seat.ts. */
-  awaitingSeat: true,
-  /* The day their invitation waits for, when it waits (U.6 review): the roster says so instead of
-     offering "Resend invite" for a mail that has not been sent yet. A date, nothing about the person. */
-  startsAt: true,
-  /* Whether this person answers at all. The roster counted a managing-only lead among the people a
-     round is waiting for, so "4 of 5 checked in" named the person it was for. */
-  managingOnly: true,
-  inviteDeliveryStatus: true, // SENT | DELIVERED | BOUNCED | COMPLAINED (Resend webhook mirror)
-  soloArtifactAt: true, // timestamp only - never the artifact content
-  soloArtifactShared: true, // whether participant chose to share; content fetched separately via get()
-  signedOffAt: true, // "my account is accurate" confirmation - safe to show all parties, same tier as soloArtifactAt
-  createdAt: true,
-  // ONLY the display name of the linked user - so a participant can see WHO is here
-  // by name when their email is hidden. Deliberately firstName/lastName only: no email,
-  // no other user PII is pulled through this nested select.
-  /*
-   * `awaitingOrgApproval` because a lead chasing somebody needs to know it is not them.
-   *
-   * "When you add a participant that is one on the org, the org has to approve, and you see
-   * pending org approval and not pending check-in." The roster showed "Invite pending" for
-   * somebody whose invitation had actually gone out and who is blocked by an admin in the
-   * lead's OWN organisation - so the lead reads it as the person ignoring their email and
-   * chases the wrong thing.
-   *
-   * A boolean about whether they can act yet, not a fact about them: this is the same tier as
-   * `invitedAt` and `signedOffAt`, which every party already sees.
-   */
-  user: { select: { firstName: true, lastName: true, awaitingOrgApproval: true } },
-} as const;
+export { SAFE_PARTICIPANT_SELECT } from './safe-participant-select';
+import { SAFE_PARTICIPANT_SELECT } from './safe-participant-select';
+import { everybodyTheLettersBelongTo } from '../reports/party-labels';
 
 /**
  * What the parties actually agree on, and what is still open.
@@ -460,10 +435,57 @@ export function alignmentRead(report: { agreements?: unknown; divergences?: unkn
   return { agreed, open };
 }
 
+/**
+ * WHAT A CHECK-IN TRACKS, IN WORDS, FOR THE READ OF ITS KIND (Hafsah, 17 December 2026): each target with what it counts, its owner and its
+ * day, and who is in it by where they come from. Never the people's job titles (Hafsah, 21 November 2026).
+ */
+export function whatACheckInTracks(g: { objectives?: { name?: string | null; target?: number | null; unit?: string | null; dueOn?: Date | string | null; ownerParticipantId?: string | null }[]; participants?: { partyType?: string | null; organisationGiven?: string | null }[] }): string {
+  const targets = (g.objectives ?? []).filter((o) => String(o.name ?? '').trim()).map((o) => {
+    const aim = o.target != null ? ` (${o.target}${o.unit ? ` ${o.unit}` : ''})` : '';
+    return `- ${String(o.name).trim()}${aim}${o.ownerParticipantId ? ', owned by one person' : ''}${o.dueOn ? `, due ${new Date(o.dueOn as any).toISOString().slice(0, 10)}` : ''}`;
+  });
+  const people = g.participants ?? [];
+  const from = [...new Set(people.map((p) => String(p.organisationGiven ?? '').trim()).filter(Boolean))];
+  return [
+    targets.length ? `What it tracks:\n${targets.join('\n')}` : '',
+    people.length ? `Who is in it: ${people.length} ${people.length === 1 ? 'person' : 'people'}${from.length ? `, with people from ${from.join(', ')}` : ''}.` : '',
+  ].filter(Boolean).join('\n\n');
+}
+
+/** The things its record follows one by one so far, by name and where each stands, for the read of its board (fix plan 10, M5). Never whose, never a kind. */
+/** What the record follows one by one, in words for the read of its board, from the items on record (board/what-each-item-is.ts). */
+export function whatItsRecordHolds(items: AnItemOnRecord[]): string {
+  return items.length ? `What its record follows one by one so far:\n${items.map((i) => `- ${i.name}${i.stage ? `, ${i.stage}` : ''}`).join('\n')}` : '';
+}
+
+/**
+ * WHAT THE ORGANISATION DOES, FOR THE READ OF A KIND (Hafsah, 17 December 2026). A check-in that only asks a question says nothing about
+ * the work, and the read guessed ("founder's own check-in" for a logistics team's weekly question). Its name and the jobs on its people list
+ * as a count of each, never a name, let the closest fit come from what the organisation does. Never the kinds its other check-ins were read
+ * as (D-02-R1-03, D-12-03, S3-02, S3-03): the read copied its own earlier answers, so one wrong kind spread, and an advisory firm's payroll
+ * targets were "an office's open items" because fourteen other check-ins were, and a malaria net drive "distribution operations".
+ */
+export async function whatTheOrganisationDoes(prisma: any, organizationId: string | null | undefined): Promise<string> {
+  if (!organizationId) return '';
+  const [org, people] = await Promise.all([
+    Promise.resolve(prisma.organization?.findUnique?.({ where: { id: organizationId }, select: { name: true } })).catch(() => null),
+    Promise.resolve(prisma.person?.findMany?.({ where: { organizationId, active: true, title: { not: null } }, select: { title: true }, take: 500 })).catch(() => []),
+  ]);
+  const counted = (xs: string[]) => [...xs.reduce((m, x) => m.set(x, (m.get(x) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([x, n]) => `${x} (${n})`).join(', ');
+  const jobs = counted(((people ?? []) as any[]).map((p) => String(p.title ?? '').trim()).filter(Boolean));
+  return [
+    org?.name ? `The organisation: ${org.name}.` : '',
+    jobs ? `The jobs on its people list, with how many hold each: ${jobs}.` : '',
+  ].filter(Boolean).join('\n');
+}
+
 /** The reading may only replace its own earlier answer or an empty one; anything else was chosen by a person or a script. */
 function theReadingMustLeaveIt(setBy: string | null | undefined): boolean {
   return !!setBy && setBy !== 'read';
 }
+
+/** Whether a check-in waiting for an admin was set up for a lead to confirm first (kept by createForLead in its log). */
+const leadConfirmsNext = (log: unknown): boolean => (log as any)?.leadConfirmsNext === true;
 
 @Injectable()
 export class GroundsService {
@@ -497,24 +519,26 @@ export class GroundsService {
    * only run once that fast path has already failed.
    */
   private async mayConfirmSetupOn(
-    checkIn: { initiatorId: string | null },
+    checkIn: CheckInForSetupConfirm & { organizationId: string | null },
     requestingUserId: string,
+    how: { theLeadsOwn?: boolean } = {},
   ): Promise<Extract<SetupConfirmDecision, { allowed: true }>> {
     const fastPath = whoMayConfirmSetup(requestingUserId, checkIn);
     if (fastPath.allowed) return fastPath;
     const [lead, confirmer] = await Promise.all([
       checkIn.initiatorId
-        ? this.prisma.user.findUnique({ where: { id: checkIn.initiatorId }, select: { isActive: true, firstName: true, lastName: true } })
+        ? this.prisma.user.findUnique({ where: { id: checkIn.initiatorId }, select: { ...WHAT_SAYS_THEY_ARE_STILL_HERE, firstName: true, lastName: true } })
         : Promise.resolve(null),
       this.prisma.user.findUnique({ where: { id: requestingUserId }, select: { role: true, organizationId: true, firstName: true, lastName: true } }),
     ]);
-    /* A lead whose account says nothing either way counts as present: nobody is let in on a guess. */
+    /* The organisation is the check-in's, never the caller's own, so an admin of another organisation is never let in. */
     const decision = whoMayConfirmSetup(requestingUserId, checkIn, {
-      lead: lead ? { ...lead, isActive: (lead as any).isActive !== false } : null,
+      lead: lead as any,
       confirmer,
-      organizationId: confirmer?.organizationId,
+      organizationId: checkIn.organizationId,
+      theLeadsOwn: how.theLeadsOwn,
     });
-    if (!decision.allowed) throw new ForbiddenException(onlyTheLeadConfirmsSetup([lead?.firstName, lead?.lastName].filter(Boolean).join(' ')));
+    if (!decision.allowed) throw new ForbiddenException(onlyTheLeadConfirmsSetup([lead?.firstName, lead?.lastName].filter(Boolean).join(' '), isTheLeadsOwnToSetUp(checkIn, how.theLeadsOwn)));
     return decision;
   }
 
@@ -527,7 +551,7 @@ export class GroundsService {
   async theOldContextChatMustBeOpen(organizationId: string): Promise<void> {
     if (await theOldContextChatIsOpen(this.prisma)) return;
     const ask = await askNameOf(this.prisma as any, organizationId);
-    throw new GoneException(`Setting up a check-in now happens in ${ask}, so open ${ask} from this check-in's References and resources page and say what you want to add.`);
+    throw new GoneException(`Setting up a check-in now happens in ${ask}, so open ${ask} from this check-in's Files page and say what you want to add.`);
   }
 
   /**
@@ -537,18 +561,36 @@ export class GroundsService {
    * Exactly `mayConfirmSetupOn`'s rule (decision 63): the lead, or an admin once the lead has left.
    * A check-in that does not exist, or does not belong to this organisation, is "no" as well.
    */
-  async mayOpenSetupChatFor(groundId: string, requestingUserId: string, organizationId: string): Promise<boolean> {
+  async mayOpenSetupChatFor(groundId: string, requestingUserId: string, organizationId: string, how: { theLeadsOwn: boolean } = { theLeadsOwn: true }): Promise<boolean> {
     const checkIn = await this.prisma.ground.findFirst({
       where: { id: groundId, organizationId },
-      select: { initiatorId: true },
+      select: { initiatorId: true, organizationId: true, scenario: true },
     });
     if (!checkIn) return false;
     try {
-      await this.mayConfirmSetupOn(checkIn, requestingUserId);
+      /* The setup conversation is the lead's own, as her notes are; an admin changes a check-in by asking, or on People and setup. A door to
+         one of the writers that let an admin (its questions for people) asks as that writer does, with theLeadsOwn false. */
+      await this.mayConfirmSetupOn(checkIn, requestingUserId, how);
       return true;
     } catch {
       return false;
     }
+  }
+
+  /**
+   * EVERYBODY WHO WAS EVER ON EACH CHECK-IN, FOR THE REPORT'S LETTERS (recording 22, F2.1). A report is stored with letters handed out by
+   * position among everybody on the check-in (reports/party-labels.ts), as the board keeps them (everyoneEver). The list and the check-in's
+   * page handed the door only the people still on it, so when Abubakar left National Assembly, Ngozi's "Participant B" was read against a
+   * roster where she was A, and her own Today page said "On Monday 4 January, Ngozi Eze B filed the list of National Assembly bills".
+   */
+  private async everyoneEverOn(groundIds: string[]): Promise<Map<string, any[]>> {
+    const rows = ((await Promise.resolve((this.prisma as any).groundParticipant?.findMany?.({
+      where: { groundId: { in: groundIds } },
+      ...everybodyTheLettersBelongTo({ ...SAFE_PARTICIPANT_SELECT, groundId: true, leftAt: true }),
+    })).catch(() => [])) ?? []) as any[];
+    const on = new Map<string, any[]>();
+    for (const r of rows) on.set(r.groundId, [...(on.get(r.groundId) ?? []), r]);
+    return on;
   }
 
   /**
@@ -659,6 +701,20 @@ export class GroundsService {
    * shows it only there, and the server says the same, so a new check-in with it is refused anywhere else, in a full sentence,
    * before anything is spent or written. Every other situation is untouched.
    */
+  /**
+   * WHO MAY OPEN A CHECK-IN HERE, AND WHETHER IT WAITS FOR AN ADMIN: the one reading every door asks, the product's create, the set-up for
+   * a lead (the admin's, the entry chat's and the developer API's), and Ask and WhatsApp before their say-back (20-day run, D-082, D-090).
+   * The role is this organisation's membership row, the one source, so a say-back and the create it leads to can never disagree. Somebody on
+   * the list with no sign-in yet is read as the member a sign-in made by chat makes them.
+   */
+  async mayOpenHere(organizationId: string, userId: string | null): Promise<MayOpenAnswer> {
+    const [org, member] = await Promise.all([
+      this.prisma.organization.findUnique({ where: { id: organizationId }, select: { whoMayOpenCheckIns: true, checkInsNeedApproval: true } }),
+      userId ? this.prisma.organizationMembership.findUnique({ where: { userId_organizationId: { userId, organizationId } }, select: { role: true } }) : null,
+    ]);
+    return mayOpen({ role: member?.role ?? 'MEMBER' }, howThisOrgWorks(org), await theAdminsToAsk(this.prisma, organizationId));
+  }
+
   private async aNewCheckInMayBeThisSituation(organizationId: string, scenario: GroundScenario | string | null | undefined): Promise<void> {
     if (scenario !== GroundScenario.COLLECTIONS) return;
     if (await theRelease2CollectionsIsOn(this.prisma, organizationId)) return;
@@ -666,68 +722,65 @@ export class GroundsService {
   }
 
   /**
-   * @param creatorRole the caller's role in the organisation. A ground created by
-   *   somebody who is not an ADMIN waits for one to accept it - her requirement, and
-   *   the reason it is a parameter rather than a lookup is that the controller already
-   *   has it on the token and a second read could disagree with the guard.
-   */
-  /**
    * WHAT A PARTICIPANT IS TOLD, WRITTEN ONCE FROM THE BRIEF. See what-a-participant-is-told-about-this.
-   * Awaited with a ceiling, so a slow model costs a few seconds at setup and never a hang; a failure or
+   * The ceiling was 12 seconds, and the telling took 11.3 to 12.3 on gemini-4-neon (10 December), so setup often waited the 12 and kept nothing (R9-8).
+   * The set-up save does not wait for it (D25-7): an invitation that needs it waits for this one write. A failure or
    * an empty rewrite leaves the column null and the read falls back to the filtered brief.
    */
   async tellParticipantsAboutThis(groundId: string, brief: string | null | undefined, scenario?: string | null): Promise<void> {
-    /* The anchor lead's conversation is hers alone, so nothing is written from it for the team to read (decision 96, item 8). */
-    /* At create the row has no mark yet, so the situation says it; on a later edit of the brief the row's own mark does. */
-    const marked = scenario === GroundScenario.HELP_TEAM_UNDERSTAND
-      || (await Promise.resolve((this.prisma.ground as any)?.findUnique?.({ where: { id: groundId }, select: { startedFrom: true } })).catch(() => null))?.startedFrom === 'anchor';
-    if (marked) {
-      this.logger.log(`Ground ${groundId}: the anchor's team is told nothing from the lead's own conversation.`);
-      return;
-    }
-    try {
-      const told = await this.composeWhatParticipantsAreTold(groundId, brief);
-      await this.prisma.ground.update({ where: { id: groundId }, data: { toldToParticipants: told } as any });
-      this.logger.log(`Ground ${groundId}: what participants are told ${told ? 'written' : 'left to the filtered brief'}.`);
-    } catch (err: any) {
-      this.logger.warn(`Ground ${groundId}: what participants are told could not be written: ${err?.message}`);
-    }
+    /* Said to be under way while it is written, so an invitation read meanwhile waits for it (theTellingInForce; D25-7). */
+    return whileItIsWritten(groundId, (async () => {
+      /* The anchor lead's conversation is hers alone, so nothing is written from it for the team to read (decision 96, item 8). */
+      /* At create the row has no mark yet, so the situation says it; on a later edit of the brief the row's own mark does. */
+      const marked = scenario === GroundScenario.HELP_TEAM_UNDERSTAND
+        || (await Promise.resolve((this.prisma.ground as any)?.findUnique?.({ where: { id: groundId }, select: { startedFrom: true } })).catch(() => null))?.startedFrom === 'anchor';
+      if (marked) {
+        this.logger.log(`Ground ${groundId}: the anchor's team is told nothing from the lead's own conversation.`);
+        return;
+      }
+      try {
+        const told = await this.composeWhatParticipantsAreTold(groundId, brief);
+        await this.prisma.ground.update({ where: { id: groundId }, data: { toldToParticipants: told } as any });
+        this.logger.log(`Ground ${groundId}: what participants are told ${told ? 'written' : 'left to the filtered brief'}.`);
+        if (told) return;
+      } catch (err: any) {
+        this.logger.warn(`Ground ${groundId}: what participants are told could not be written: ${err?.message}`);
+      }
+      if (withoutTheSetupAnswers(brief)) void this.tellThemOnASecondTry(groundId, brief);
+    })());
   }
 
   /**
-   * WHAT PARTICIPANTS WOULD BE TOLD, COMPOSED AND CHECKED BUT NOT WRITTEN. Null where there is nothing
-   * to tell. Throws where the model fails, which callers treat as "nothing to offer". The paste's
-   * say-back shows this sentence before the yes, and the yes writes exactly that one (request 92).
+   * ONE MORE TRY, WITHOUT HOLDING SETUP UP (Msingi round 9, R9-8). A busy model or a refused rewrite left the telling empty for good, so on a
+   * team update the lead's own line stood in for it. Tried once more with longer to answer, and written only where nobody has since written
+   * one and the brief is still the one it was written from.
    */
-  async composeWhatParticipantsAreTold(groundId: string, brief: string | null | undefined): Promise<string | null> {
-    /* The model is handed the situation only, never the answers setup put together from the lead's
-       conversation: those are the lead's instructions about people, not something to retell to them
-       (request 41). A brief that is nothing but those answers leaves nothing to tell. */
-    const text = withoutTheSetupAnswers(brief);
-    if (!text) return null;
-    const people = await this.prisma.groundParticipant.findMany({ where: { groundId }, select: { user: { select: { firstName: true, lastName: true } } } });
-    const otherNames = people.flatMap((p) => [p.user?.firstName ?? '', p.user?.lastName ?? '']).filter((n) => n.trim().length >= 3);
-    /* The subject as the lead named it, so the rewrite can be checked for naming it - see theTellingHolds. */
-    const named = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { label: true, timelineDays: true, cadence: true, cadenceDays: true } as any }).catch(() => null);
-    const label = (named as any)?.label ?? '';
-    /* One round or many, so the telling cannot promise a person a habit they were never signed up to. */
-    const rounds = thePlannedSessionsOf(named as any) ?? null;
-    const raw = await Promise.race([
-      this.anthropic.respond(THE_TELLING_PROMPT, [{ role: 'user', content: `What this check-in is called: ${label || 'not named'}\nHow many times these people will be asked: ${rounds == null ? 'not set' : rounds <= 1 ? 'once, and only once' : `${rounds} times`}\n\nWhat the person who set this up wrote:\n\n${text}` }] as any),
-      new Promise<string>((_, reject) => setTimeout(() => reject(new Error('the telling took too long')), 12_000)),
-    ]);
-    return theTellingHolds(raw, { otherNames, about: `${label} ${text}`, rounds });
+  private async tellThemOnASecondTry(groundId: string, brief: string | null | undefined): Promise<void> {
+    try {
+      const told = await this.composeWhatParticipantsAreTold(groundId, brief, 60_000);
+      if (!told) return;
+      const kept = await this.prisma.ground.updateMany({ where: { id: groundId, toldToParticipants: null, brief: { in: [brief ?? '', (brief ?? '').trim()] } } as any, data: { toldToParticipants: told } as any });
+      this.logger.log(`Ground ${groundId}: what participants are told ${kept?.count ? 'written on the second try' : 'not written on the second try, because it has changed since'}.`);
+    } catch (err: any) {
+      this.logger.warn(`Ground ${groundId}: what participants are told could not be written on the second try: ${err?.message}`);
+    }
   }
 
-  async create(organizationId: string, initiatorId: string, dto: CreateGroundDto, creatorRole?: string) {
+  /** WHAT PARTICIPANTS WOULD BE TOLD, COMPOSED AND CHECKED BUT NOT WRITTEN. The one writer is composeWhatParticipantsAreTold in the-telling-in-force. */
+  async composeWhatParticipantsAreTold(groundId: string, brief: string | null | undefined, ceilingMs = 25_000): Promise<string | null> {
+    return composeTheTelling(this.prisma, this.anthropic as any, groundId, brief, ceilingMs);
+  }
+
+  /** `theKindWasAgreed`: the kind was said back to the person setting it up and they said yes to it, so it is kept as their choice and a later read leaves it (D-03-R4-01).
+      `theTypeAgreed`: the type said back the same way, kept as confirmed, as confirmTheType keeps it. */
+  async create(organizationId: string, initiatorId: string, dto: CreateGroundDto, how: { theKindWasAgreed?: boolean; theTypeAgreed?: ACheckInType } = {}) {
     /* Collect what's owed only where the organisation's Release 2 switch is on; refused before anything is spent (release-2-collections.ts). */
     await this.aNewCheckInMayBeThisSituation(organizationId, dto.scenario);
     /* The kind of work the setup read with the situation, kept where it is one of the kinds and this organisation may have it. It is
        the only reading of the kind at the save (typed situations, 22 November 2026): the second read here disagreed with the first. */
-    const theKindRead = oneOfTheKinds(dto.kindOfWork);
-    const kindOfWork = theKindRead && ((await aKindMayBeGiven(this.prisma, theKindRead, null, organizationId)) || (await aKindTheSwitchboardNeeds(this.prisma, theKindRead, organizationId))) ? theKindRead : null;
+    const kindOfWork = await this.theKindReadAtTheSetUp(organizationId, dto.kindOfWork);
     /* A daily check-in nobody gave days for runs Monday to Friday (Hafsah, 15 October). */
-    dto = { ...dto, workingDays: theDaysItRunsOn(dto.cadence ?? RECOMMENDED_CADENCE[dto.scenario], dto.workingDays) };
+    dto = { ...dto, workingDays: theDaysItRunsOn(theRhythmANewCheckInRunsAt(dto), dto.workingDays) };
     /* What this organisation already calls its check-ins, so a new one is not the fourth thing in
        the rail with the same name. See four-check-ins-with-the-same-name. */
     const labelsAlreadyHere = await this.prisma.ground
@@ -752,26 +805,9 @@ export class GroundsService {
      * one expression on the status line further down, which could only ever decide whether it
      * waited; there was no way to say no.
      *
-     * `creatorRole` is passed by the controller from the token rather than read again here, which
-     * is the existing arrangement and deliberate: a second read could disagree with the guard that
-     * already let this request through.
+     * The one rule every door reads (mayOpenHere).
      */
-    const org = await this.prisma.organization.findUnique({
-      where: { id: organizationId },
-      select: { whoMayOpenCheckIns: true, checkInsNeedApproval: true },
-    });
-    const answer = mayOpen(
-      /*
-       * The role from the token, not a second read of the row. That is the existing arrangement
-       * for `creatorRole` and it is deliberate: a second read could disagree with the guard that
-       * already let this request through.
-       */
-      { role: creatorRole ?? 'MEMBER' },
-      {
-        whoMayOpen: (org?.whoMayOpenCheckIns as 'NAMED_LEADS' | 'EVERYONE') ?? HOW_A_NEW_ORG_WORKS.whoMayOpen,
-        needsApproval: org?.checkInsNeedApproval ?? HOW_A_NEW_ORG_WORKS.needsApproval,
-      },
-    );
+    const answer = await this.mayOpenHere(organizationId, initiatorId);
     if (!answer.may) throw new ForbiddenException(answer.because);
 
     const ground = await this.prisma.$transaction(async (tx) => {
@@ -791,22 +827,24 @@ export class GroundsService {
          */
         label: aLabelTheyCanTellApart(dto.label, labelsAlreadyHere),
         scenario: dto.scenario,
-        ...(kindOfWork ? { kindOfWork, kindOfWorkSetBy: 'read' } : {}),
+        ...(kindOfWork ? { kindOfWork, kindOfWorkSetBy: how.theKindWasAgreed ? 'lead' : 'read' } : {}),
+        ...(how.theTypeAgreed ? { checkInType: how.theTypeAgreed, checkInTypeConfirmedAt: new Date() } : {}),
         // Immutable after this point. Omitting it takes the family default so a
         // sensing-family ground is never accidentally created shared.
-        mode: dto.mode ?? defaultModeFor(dto.scenario),
+        mode: theModeAtTheSave(dto as any),
         moment: dto.moment,
         timelineDays: howLongItRuns(dto),
+        ...theRemindersThatFit(howLongItRuns(dto)),
         /** "Until I end it": no planned length, no planned last session (request 37). */
         runsUntilEnded: dto.runsUntilEnded === true,
         /** Whether this was chosen or guessed for them, so the setup chat can offer to fix it. */
         timelineStated: dto.runsUntilEnded === true || dto.timelineDays != null || !!dto.endsAt,
         cadenceStated: dto.cadence != null,
-        cadence: dto.cadence ?? RECOMMENDED_CADENCE[dto.scenario],
+        cadence: theRhythmANewCheckInRunsAt(dto),
         /* A new check-in starts with its scenario's default for sharing its report by itself (Hafsah, 18 October 2026). */
-        reportSharesAt: theShareTimeANewCheckInStartsWith(dto.scenario, dto.cadence ?? RECOMMENDED_CADENCE[dto.scenario]),
+        reportSharesAt: theShareTimeANewCheckInStartsWith(dto.scenario, theRhythmANewCheckInRunsAt(dto)),
         cadenceAnchorDay: dto.cadenceAnchorDay ?? null,
-        cadenceDays: theWeekdaysItMeets({ cadence: dto.cadence ?? RECOMMENDED_CADENCE[dto.scenario], days: dto.cadenceDays }),
+        cadenceDays: theWeekdaysItMeets({ cadence: theRhythmANewCheckInRunsAt(dto), days: dto.cadenceDays }),
         workingDays: workingDaysOf(dto.workingDays),
         startsAt: this.theFirstDayTheyWork(dto.startsAt ? new Date(dto.startsAt) : null, dto.workingDays),
         endsAt: dto.endsAt && dto.runsUntilEnded !== true ? new Date(dto.endsAt) : null,
@@ -860,73 +898,16 @@ export class GroundsService {
         });
       }
 
-      /**
-       * "I AM SETTING IT UP FOR OTHERS" IS HONOURED HERE, WHICH IS THE ONLY PLACE IT CAN BE.
-       *
-       * The creation wizard has always offered this choice and the client has always sent it, as
-       * `confirmLead({ managingOnly })` right after create. But `confirmLead` refuses unless the
-       * ground is `AWAITING_LEAD`, and an ADMIN creating their own ground leaves it `OPEN` - so the
-       * call threw "This ground has already been confirmed" every time, into a silent catch on the
-       * client. In an 18-ground run the setting was ignored fourteen times out of fourteen.
-       *
-       * The cost was not cosmetic. An admin who said "this is not my ground" was made a full party
-       * with her own check-in every session, and because `isSessionReadyForReport` waits on every
-       * non-managingOnly party, the ground could then never produce a report until she personally
-       * checked in - on a ground she was only administering, with no email ever sent to tell her.
-       *
-       * So the flag is applied at creation, and the initiator's session-1 check-in is simply not
-       * created when it is set. `confirmLead` keeps its own path for the admin-sets-up-for-a-lead
-       * flow, where AWAITING_LEAD genuinely applies.
-       */
-      const managingOnly = dto.managingOnly === true;
-
-      // The initiator is the first party.
-      const participant = await tx.groundParticipant.create({
-        data: {
-          groundId: ground.id,
-          userId: initiatorId,
-          email: initiator.email,
-          partyType: PartyType.INITIATOR,
-          managingOnly,
-        },
-      });
-
-      // Session 1 is created up front and is free. If a start date is set, the
-      // first check-in opens then (availableFrom); otherwise immediately.
-      //
-      // Not created at all for a managing-only lead: they give no account, so a check-in of theirs
-      // would sit NOT_STARTED forever and hold the report open behind a person who was never
-      // supposed to answer.
-      /**
-       * A MANAGING-ONLY LEAD STILL HAS TO SAY WHAT THEY EXPECT. GW-EXP-6.
-       *
-       * They give no account, so they got no check-in - and therefore nothing ever asked them what
-       * this is aiming at or what they expect of each person. Every expectation feature was dead on
-       * exactly the grounds most likely to need it: the ones somebody set up to run rather than to
-       * take part in.
-       *
-       * So the check-in is created either way. What differs is what it IS: a setup conversation, not
-       * a session, which is why it carries `isSetup` and is excluded from every session counter.
-       * Setting up is not testifying, and requiring the first is not requiring the second.
-       */
-      await tx.checkIn.create({
-        data: {
-          groundId: ground.id,
-          participantId: participant.id,
-          sessionNumber: 1,
-          status: CheckInStatus.NOT_STARTED,
-          /* Everyone does a first check-in, managing-only or not. What managingOnly changes is that no later
-             session is created for them (see createNextIfAbsent). */
-          isSetup: false,
-          /* Decision 133: the lead's check-ins are optional, and the data says so. */
-          optional: true,
-          availableFrom: this.theFirstDayTheyWork(dto.startsAt ? new Date(dto.startsAt) : null, dto.workingDays),
-        },
-      });
+      /* The lead runs it and is not one of the people in it (theLeadsPlaceIn, below). */
+      await theLeadsPlaceIn(tx, ground.id, { userId: initiatorId, email: initiator.email, heldTheSetUp: true, takesPart: dto.managingOnly === false });
 
       return ground;
     });
-    await this.tellParticipantsAboutThis(ground.id, dto.brief, (dto as { scenario?: string }).scenario);
+    /* Written beside the rest of the save, never waited for here: an invitation that needs it waits for this one write (D25-7). */
+    void this.tellParticipantsAboutThis(ground.id, dto.brief, (dto as { scenario?: string }).scenario);
+    /* THE KIND OF WORK ON EVERY SAVE PATH (Halden round 3, group 6; M9): a check-in saved with no kind is read for one from its own words, by the
+       same one reading createForLead runs. Not awaited: the check-in is made either way. */
+    if (!kindOfWork) void this.readTheKindOfWork(ground.id);
 
     // GW-19: no-verdict expectation contract - set at creation so the initiator
     // sees this before they invite anyone or pay. "Evidence both of you can stand
@@ -966,41 +947,42 @@ export class GroundsService {
   }
 
   /**
-   * Admin-initiated ground: the admin sets it up and names a Lead to run it.
-   * The Lead becomes ground.initiatorId immediately (the FK requires an
-   * existing user), but the ground stays AWAITING_LEAD - none of the normal
-   * initiator actions (own check-in, adding more participants, releasing the
-   * report) are meaningful until confirmLead() flips it to a real status.
-   * Any pre-added participants are created now, alongside the lead, since the
-   * admin is not ground.initiatorId and the normal addParticipant() path would
-   * reject them.
+   * A check-in set up by one person for a lead to run: the admin's "for a lead", the entry chat's hand-over, and the developer API acting
+   * as somebody. The lead becomes `initiatorId`; whoever set it up is `createdByUserId`. Its people are added by addParticipant, the one
+   * path that decides seats, invitations, and holding them while the check-in waits for an admin (D-082; it had its own copy here, which
+   * invited people to a check-in that should have waited).
    */
-  async createForLead(organizationId: string, adminUserId: string, dto: CreateGroundForLeadDto) {
+  /** The kind the set-up read, kept where it is one of the kinds and this organisation may have it; null otherwise. One rule for both save paths. */
+  private async theKindReadAtTheSetUp(organizationId: string, said: unknown): Promise<string | null> {
+    const theKindRead = oneOfTheKinds(said as any);
+    return theKindRead && ((await aKindMayBeGiven(this.prisma, theKindRead, null, organizationId)) || (await aKindTheSwitchboardNeeds(this.prisma, theKindRead, organizationId))) ? theKindRead : null;
+  }
+
+  async createForLead(organizationId: string, adminUserId: string, dto: CreateGroundForLeadDto, how: { theLeadConfirmsFirst?: boolean; theKindWasAgreed?: boolean; theTypeAgreed?: ACheckInType } = {}) {
     await this.aNewCheckInMayBeThisSituation(organizationId, dto.scenario);
-    dto = { ...dto, workingDays: theDaysItRunsOn(dto.cadence ?? RECOMMENDED_CADENCE[dto.scenario], dto.workingDays) };
+    /* The kind the set-up by talking read with its say-back is kept at the save, as on the other save path, so the board fits from the first moment (D-359M). */
+    const kindOfWork = await this.theKindReadAtTheSetUp(organizationId, (dto as any).kindOfWork);
+    dto = { ...dto, workingDays: theDaysItRunsOn(theRhythmANewCheckInRunsAt(dto), dto.workingDays) };
     const canCreate = await this.billing.canCreateGround(organizationId);
     if (!canCreate.allowed) {
       throw new BadRequestException(canCreate.reason ?? 'You cannot open a check-in here.');
     }
+    /* The one rule on who may open one and whether it waits, for whoever sets it up (D-082). */
+    const answer = await this.mayOpenHere(organizationId, adminUserId);
+    if (!answer.may) throw new ForbiddenException(answer.because);
 
+    /* All or nothing (group C review): every address is checked before anything is written, so a bad one leaves no check-in behind. */
+    for (const address of [dto.leadEmail, ...(dto.participants ?? []).map((p) => p.email)]) {
+      if (!theDomainOf(theAddressAndNameIn(address ?? '').email)) throw new BadRequestException(`"${address}" does not look like an email address. Check it and try again.`);
+    }
     const leadEmail = dto.leadEmail.toLowerCase();
-
-    const pendingInvites: { email: string; token: string; participantId: string }[] = [];
+    const settingUpIsAnAdmin = isAnAdminOf(organizationId, await howTheyStandIn(this.prisma, adminUserId, organizationId));
     /**
-     * THE LEAD'S USER ROW IS CREATED INSIDE THE TRANSACTION, WITH EVERYTHING ELSE.
-     *
-     * It used to be created just above this line, outside it. When anything
-     * further down failed, the ground rolled back and the person did not: a real
-     * account, in the organisation, verified, with no password and no ground - a
-     * half-person left behind by an operation that reported failure.
-     *
-     * That is bad on its own and it also poisons the retry, because the next
-     * attempt finds an existing row and treats them as an established user.
-     * Either the whole ground exists or none of it does.
+     * THE LEAD'S USER ROW IS CREATED INSIDE THE TRANSACTION, WITH THE GROUND, so a failure never leaves a half-person behind: a real
+     * account with no password and no ground, which the retry then treats as an established user.
      */
-    let leadUser!: { id: string; isNewUser: boolean; canSignIn: boolean };
     const ground = await this.prisma.$transaction(async (tx) => {
-      leadUser = await this.findOrCreateUserForEmail(organizationId, leadEmail, dto.leadName, tx);
+      const leadUser = await this.findOrCreateUserForEmail(organizationId, leadEmail, dto.leadName, tx, { byAnAdmin: settingUpIsAnAdmin, addedBy: adminUserId, waits: answer.waits });
       const isFreeGround = canCreate.freeReason !== undefined;
       const ground = await tx.ground.create({
         data: {
@@ -1009,27 +991,33 @@ export class GroundsService {
           createdByUserId: adminUserId,
           label: dto.label,
           scenario: dto.scenario,
+          ...(kindOfWork ? { kindOfWork, kindOfWorkSetBy: how.theKindWasAgreed ? 'lead' : 'read' } : {}),
+        ...(how.theTypeAgreed ? { checkInType: how.theTypeAgreed, checkInTypeConfirmedAt: new Date() } : {}),
         // Immutable after this point. Omitting it takes the family default so a
         // sensing-family ground is never accidentally created shared.
-        mode: dto.mode ?? defaultModeFor(dto.scenario),
+        mode: theModeAtTheSave(dto as any),
           moment: dto.moment,
           timelineDays: howLongItRuns(dto),
+          ...theRemindersThatFit(howLongItRuns(dto)),
           runsUntilEnded: dto.runsUntilEnded === true,
           /** Whether this was chosen or guessed for them, so the setup chat can offer to fix it. */
           timelineStated: dto.runsUntilEnded === true || dto.timelineDays != null || !!dto.endsAt,
           cadenceStated: dto.cadence != null,
-          cadence: dto.cadence ?? RECOMMENDED_CADENCE[dto.scenario],
+          cadence: theRhythmANewCheckInRunsAt(dto),
           /* A new check-in starts with its scenario's default for sharing its report by itself (Hafsah, 18 October 2026). */
-          reportSharesAt: theShareTimeANewCheckInStartsWith(dto.scenario, dto.cadence ?? RECOMMENDED_CADENCE[dto.scenario]),
+          reportSharesAt: theShareTimeANewCheckInStartsWith(dto.scenario, theRhythmANewCheckInRunsAt(dto)),
           cadenceAnchorDay: dto.cadenceAnchorDay ?? null,
-          cadenceDays: theWeekdaysItMeets({ cadence: dto.cadence ?? RECOMMENDED_CADENCE[dto.scenario], days: dto.cadenceDays }),
+          cadenceDays: theWeekdaysItMeets({ cadence: theRhythmANewCheckInRunsAt(dto), days: dto.cadenceDays }),
           workingDays: workingDaysOf(dto.workingDays),
           startsAt: this.theFirstDayTheyWork(dto.startsAt ? new Date(dto.startsAt) : null, dto.workingDays),
           endsAt: dto.endsAt && dto.runsUntilEnded !== true ? new Date(dto.endsAt) : null,
-          /* OPEN FROM THE START. There is no lead page any more (10 Sep 2026): nobody sets a check-in
-             up for somebody else to confirm. A ground made through the API with people on it waits
-             for them; one with nobody yet is simply open, and the lead's first check-in exists now. */
-          status: (dto.participants ?? []).length ? GroundStatus.AWAITING_PARTIES : GroundStatus.OPEN,
+          /* There is no lead page any more (10 Sep 2026): nobody sets a check-in up for somebody else to confirm. It waits for an admin
+             when the one rule says so (D-082), as create() does; adding its people moves an open one on to waiting for them. */
+          /* Asked to let the lead read it first ("let Brian review and confirm it before it begins"), it waits for them (confirmLead), and
+             nobody in it is invited until they confirm (addParticipant holds them; 20-day run day 02, D-163). */
+          status: answer.waits ? GroundStatus.AWAITING_APPROVAL : how.theLeadConfirmsFirst ? GroundStatus.AWAITING_LEAD : GroundStatus.OPEN,
+          /* While it waits for an admin, that its lead still confirms it afterwards is kept in its log, and approve reads it. */
+          ...(answer.waits && how.theLeadConfirmsFirst ? { groundAuditLog: { timeline: [], contextNotes: [], leadConfirmsNext: true } } : {}),
           brief: dto.brief ?? null,
           joinToken: crypto.randomBytes(24).toString('hex'),
           freeParticipantCap: howManyTheFreePlanCovers(dto.scenario, DEFAULT_FREE_MEMBER_LIMIT),
@@ -1037,107 +1025,75 @@ export class GroundsService {
           sessionsBalance: 0,
         } as any,
       });
-
-      // The lead's own participant row and their first check-in, gated by the start date exactly
-      // as create() gates the initiator's. Their part is asked inside the check-in if it was not sent.
-      const leadRow = await tx.groundParticipant.create({
-        data: {
-          groundId: ground.id, userId: leadUser.id, email: leadEmail, partyType: PartyType.INITIATOR,
-          roleAsDescribed: dto.leadRemit?.trim() || null,
-        },
-      });
-      await tx.checkIn.create({
-        data: { groundId: ground.id, participantId: leadRow.id, sessionNumber: 1, status: CheckInStatus.NOT_STARTED, availableFrom: this.theFirstDayTheyWork(dto.startsAt ? new Date(dto.startsAt) : null, dto.workingDays) },
-      });
-
-      // Pre-added participants (e.g. the whole cohort), created alongside the
-      // lead since the admin isn't ground.initiatorId and addParticipant()
-      // would otherwise reject this call.
-      for (const p of dto.participants ?? []) {
-        const inviteToken = crypto.randomBytes(32).toString('hex');
-        /* The admin setting it up is the yes, so each takes a seat now, or is held with no invitation when there is none
-           (Hafsah, 26 November 2026). This path asked about seats nowhere before. */
-        const seat = await this.isThereASeatFor(tx, organizationId, p.email);
-        const participant = await tx.groundParticipant.create({
-          data: {
-            groundId: ground.id,
-            email: p.email.toLowerCase(),
-            partyType: PartyType.PARTICIPANT,
-            roleAsDescribed: p.roleAsDescribed,
-            /* The admin setting this up added them, so they do not wait for an admin (U.4). */
-            addedByUserId: adminUserId,
-            awaitingSeat: !seat.room,
-            invitedAt: seat.room ? new Date() : null,
-            inviteToken,
-            inviteTokenExpiresAt: inviteExpiryFrom(),
-          },
-        });
-        if (seat.room) pendingInvites.push({ email: p.email.toLowerCase(), token: inviteToken, participantId: participant.id });
-        await theirPlaceHereOnceAdded(tx as any, organizationId, p.email, { held: !seat.room, byAnAdmin: true, addedBy: adminUserId, groundId: ground.id });
-        // SEQUENTIAL: lock session 1 until the lead completes their own -
-        // the lead has no completed session yet at ground-creation time, so
-        // this is unconditional here (unlike addParticipant(), which checks).
-        await tx.checkIn.create({
-          data: {
-            groundId: ground.id, participantId: participant.id, sessionNumber: 1, status: CheckInStatus.NOT_STARTED,
-            availableFrom: (dto.cadence ?? RECOMMENDED_CADENCE[dto.scenario]) === Cadence.SEQUENTIAL
-              ? new Date('9999-12-31T00:00:00.000Z') // locked until the lead completes theirs - stricter than any startsAt
-              : (dto.startsAt ? new Date(dto.startsAt) : null),
-          },
-        });
-      }
-
+      /* The lead runs it and is not one of the people in it, the same as on create() (theLeadsPlaceIn). */
+      await theLeadsPlaceIn(tx, ground.id, { userId: leadUser.id, email: leadEmail, roleAsDescribed: dto.leadRemit?.trim() || null, heldTheSetUp: leadUser.id === adminUserId });
       return ground;
     });
 
-    // Send participant invite emails - never silently, matching addParticipant().
-    // Best-effort: the ground/participant rows are already committed; a failed
-    // email is logged, not rolled back, since some invites may have succeeded.
-    for (const invite of pendingInvites) {
-      await this.email.sendTheInviteThisGroundSends(ground, invite.email, dto.leadName ?? 'Your lead', invite.token, undefined, { kind: 'PARTICIPANT_INVITE', participantId: invite.participantId, groundId: ground.id }).catch((err: any) =>
-        this.logger.error(`Participant invite email failed for ${invite.email} on ground ${ground.id}: ${err.message}`),
-      );
+    /* What the people in it are told is written before anybody is invited, because the invitation says it to them (R7-e). */
+    await this.tellParticipantsAboutThis(ground.id, dto.brief, (dto as { scenario?: string }).scenario);
+    for (const p of dto.participants ?? []) {
+      await this.addParticipant(ground.id, organizationId, adminUserId, { email: p.email, roleAsDescribed: p.roleAsDescribed, displayName: p.displayName, organisationGiven: p.organisationGiven } as AddParticipantDto);
     }
+    await this.tellTheLeadTheyLeadIt(ground);
 
-    /**
-     * Notify the lead, with a link they can actually use.
-     *
-     * THE TEST IS "CAN THIS PERSON SIGN IN", NOT "WAS THIS ROW CREATED JUST NOW",
-     * and getting that wrong strands the lead completely.
-     *
-     * It sent a bare /grounds/:id link to anybody whose user row already existed.
-     * That page is behind auth, so a lead with no password lands on the sign-in
-     * form and is asked for a password they have never had. The invitation is the
-     * only thing that was supposed to get them in, and it hands them a locked
-     * door. Nothing on that screen leads anywhere useful: "Forgot your password?"
-     * is wrong because they never had one, and the only escape - "New here? Get a
-     * sign-in link instead" - is the one line they have no reason to read, being
-     * neither new nor stuck in their own mind.
-     *
-     * A user row can exist without any way in for several ordinary reasons: they
-     * were added to a ground and never accepted, they were invited to the org, or
-     * a previous attempt at this very call left them behind. So the question to
-     * ask is whether they have a password or a Google identity, and the answer
-     * decides the link.
-     *
-     * Found on ground 2 of the eighteen: Kennedy was named lead, the first
-     * attempt failed on an unrelated error, the second treated him as an existing
-     * user, and he could not accept a ground that had been created for him.
-     */
-    const url = leadUser.canSignIn
+    this.usage.emit(UsageEventType.GROUND_CREATED, { organizationId, groundId: ground.id, userId: ground.initiatorId }).catch(() => undefined);
+    /* The kind of work, read once from what the admin wrote, with the one reading the door uses, where the set-up gave none. Not awaited: the check-in is made either way. */
+    if (!kindOfWork) void this.readTheKindOfWork(ground.id);
+
+    /* Read again: adding its people moves an open one on to waiting for them. */
+    return (await this.prisma.ground.findUnique({ where: { id: ground.id } })) ?? ground;
+  }
+
+  /**
+   * THE LEAD IS TOLD THEY LEAD IT, once it is open: when it is set up, or when an admin approves it (D-082). Only a lead who did not set it
+   * up themselves; somebody who set up their own check-in is told by the approval that it is approved.
+   *
+   * THE LINK IS "CAN THIS PERSON SIGN IN", NOT "WAS THIS ROW CREATED JUST NOW": a lead with no password sent a bare /grounds/:id link
+   * lands on a sign-in form asking for a password they never had (ground 2 of the eighteen, Kennedy). So a lead who cannot sign in gets
+   * the set-up link.
+   */
+  private async tellTheLeadTheyLeadIt(ground: { id: string; label: string | null; status: string; initiatorId: string; createdByUserId: string | null; organizationId?: string | null }): Promise<void> {
+    if (!ground.createdByUserId || ground.createdByUserId === ground.initiatorId || ground.status === GroundStatus.AWAITING_APPROVAL) return;
+    const [lead, setter] = await Promise.all([
+      this.prisma.user.findUnique({ where: { id: ground.initiatorId }, select: { email: true, firstName: true, passwordHash: true, googleId: true } }),
+      this.prisma.user.findUnique({ where: { id: ground.createdByUserId }, select: { firstName: true } }),
+    ]);
+    if (!lead?.email) return;
+    const url = canSignIn(lead)
       ? `${this.config.get<string>('resend.frontendUrl') ?? ''}/grounds/${ground.id}`
-      : await this.buildPasswordSetupUrl(leadUser.id, `/grounds/${ground.id}`);
-    const admin = await this.prisma.user.findUnique({ where: { id: adminUserId }, select: { firstName: true } });
-    await this.email.sendLeadInvite(leadEmail, admin?.firstName ?? 'An admin', dto.label, url).catch((err: any) =>
+      : await this.buildPasswordSetupUrl(ground.initiatorId, `/grounds/${ground.id}`);
+    await this.email.sendLeadInvite(lead.email, lead.firstName ?? null, setter?.firstName ?? 'An admin', ground.label ?? 'a check-in', url, { kind: 'LEAD_INVITE', groundId: ground.id }).catch((err: any) =>
       this.logger.error(`Lead invite email failed for ground ${ground.id}: ${err.message}`),
     );
+    /* And on WhatsApp, where they have a number: the welcome everybody gets, saying the check-ins they run (the 19 December demo run, F4.D2,
+       F4.D3: Hajiya, named to lead two check-ins, got nothing on WhatsApp before she wrote). Once per number, as every welcome is. */
+    try {
+      const whatsapp = this.moduleRef?.get(WhatsAppService, { strict: false });
+      const phone = whatsapp && ground.organizationId ? await theNumberOnRecord(this.prisma as any, ground.organizationId, { userId: ground.initiatorId, email: lead.email }) : null;
+      if (phone) await theWelcomeHereGoesToTheirNumber(this.prisma, whatsapp as any, { organizationId: ground.organizationId!, email: lead.email, phone, by: ground.createdByUserId });
+    } catch (err: any) {
+      this.logger.warn(`The lead's welcome on WhatsApp could not go for ground ${ground.id}: ${err?.message}`);
+    }
+  }
 
-    this.usage.emit(UsageEventType.GROUND_CREATED, { organizationId, groundId: ground.id, userId: leadUser.id }).catch(() => undefined);
-    await this.tellParticipantsAboutThis(ground.id, dto.brief, (dto as { scenario?: string }).scenario);
-    /* The kind of work, read once from what the admin wrote, with the one reading the door uses. Not awaited: the check-in is made either way. */
-    void this.readTheKindOfWork(ground.id);
-
-    return ground;
+  /**
+   * WHOEVER SET IT UP IS TOLD WHEN ITS LEAD CONFIRMS IT (20-day run day 02, D-253M). Halima set up D2T Kano trucks and payments for Bashir,
+   * and nothing told her when he confirmed it, so her Ask could only guess. She is told by the mail an approval already sends her
+   * (sendTheLeadConfirmedIt), naming the lead and who is invited now.
+   */
+  private async tellWhoSetItUpTheLeadConfirmed(ground: { id: string; label: string | null; initiatorId: string; createdByUserId: string | null }): Promise<void> {
+    if (!ground.createdByUserId || ground.createdByUserId === ground.initiatorId) return;
+    const [setter, lead, invited] = await Promise.all([
+      this.prisma.user.findUnique({ where: { id: ground.createdByUserId }, select: { email: true, firstName: true } }),
+      this.prisma.user.findUnique({ where: { id: ground.initiatorId }, select: { firstName: true, lastName: true } }),
+      this.prisma.groundParticipant.findMany({ where: { groundId: ground.id, partyType: PartyType.PARTICIPANT, leftAt: null, invitedAt: { not: null } }, select: { nameGiven: true, email: true, user: { select: { firstName: true } } } }),
+    ]);
+    if (!setter?.email) return;
+    const leadName = lead?.firstName?.trim() || 'The person you named to run it';
+    const names = (invited ?? []).map((p: any) => p.user?.firstName?.trim() || String(p.nameGiven ?? '').trim().split(/\s+/)[0] || String(p.email ?? '').split('@')[0]).filter(Boolean);
+    const url = `${this.config.get<string>('resend.frontendUrl') ?? ''}/grounds/${ground.id}`;
+    await this.email.sendTheLeadConfirmedIt(setter.email, setter.firstName ?? 'there', ground.label ?? 'the check-in', url, { lead: leadName, invited: names });
   }
 
   /** The lead reviews the admin's setup, optionally edits it, and confirms -
@@ -1192,6 +1148,13 @@ export class GroundsService {
       },
     });
     if (edits?.brief !== undefined) await this.tellParticipantsAboutThis(groundId, edits.brief);
+    /* The invitations that waited for the lead go now, once, by the sender the approval uses (D-163). After the status write, so they
+       are not held again. */
+    const theInvitationsThatWaited = async () => {
+      const sent = await this.sendTheInvitationsHeldForApproval(groundId, ground.organizationId).catch((err: any) => { this.logger.error(`The invitations held for the lead of ${groundId} did not send: ${err?.message}`); return 0; });
+      await this.tellWhoSetItUpTheLeadConfirmed(ground).catch((err: any) => this.logger.error(`The person who set up ${groundId} was not told it was confirmed: ${err?.message}`));
+      return sent;
+    };
     /* A changed brief can change the kind of work (request 76); a lead's own choice is kept. */
     if (edits?.brief !== undefined) void this.readTheKindOfWork(groundId);
 
@@ -1211,6 +1174,12 @@ export class GroundsService {
        * The report is unaffected: `isSessionReadyForReport` filters at the PARTICIPANT level on
        * `managingOnly: false`, so it never sees this row.
        */
+      const kept = await Promise.resolve().then(() => this.prisma.checkIn.findFirst({ where: { participantId: participant.id, sessionNumber: 1 }, select: { id: true } })).catch(() => null);
+      if (kept) {
+        await this.prisma.$transaction([groundUpdate, this.prisma.groundParticipant.update({ where: { id: participant.id }, data: { managingOnly: true } })]);
+        await theInvitationsThatWaited();
+        return { groundId, checkInId: kept.id };
+      }
       const [, , setup] = await this.prisma.$transaction([
         groundUpdate,
         this.prisma.groundParticipant.update({ where: { id: participant.id }, data: { managingOnly: true } }),
@@ -1225,9 +1194,18 @@ export class GroundsService {
           },
         }),
       ]);
+      await theInvitationsThatWaited();
       return { groundId, checkInId: setup.id };
     }
 
+    /* The lead's place made at set-up (theLeadsPlaceIn) already holds their first check-in, the set-up itself: it is kept, never made a
+       second time (D-220: Bashir's confirm failed on "Unique constraint failed on (participant_id, session_number)"). Safe to repeat. */
+    const theirFirst = await Promise.resolve().then(() => this.prisma.checkIn.findFirst({ where: { participantId: participant.id, sessionNumber: 1 }, select: { id: true } })).catch(() => null);
+    if (theirFirst) {
+      await groundUpdate;
+      await theInvitationsThatWaited();
+      return { groundId, checkInId: theirFirst.id };
+    }
     const [, checkIn] = await this.prisma.$transaction([
       groundUpdate,
       this.prisma.checkIn.create({
@@ -1240,6 +1218,7 @@ export class GroundsService {
       }),
     ]);
 
+    await theInvitationsThatWaited();
     return { groundId, checkInId: checkIn.id };
   }
 
@@ -1266,53 +1245,31 @@ export class GroundsService {
     }
   }
 
+  /**
+   * THE LEAD OF A CHECK-IN SET UP FOR THEM: their place here, from the one owner of a person's place (third review, item 3), as for
+   * everybody named on a check-in. Somebody from another company is a guest here, never their role at home; somebody new is made there.
+   * Set up by an admin, that is the yes and they hold a seat if the plan has one; set up by anybody else, they wait for an admin's yes.
+   * On a check-in that waits for its approval nobody is let in yet: the lead's sign-in exists, because the check-in names them, and their
+   * place is held until the approval places them (approve) or the decline ends it (declineGround). `tx` is the enclosing transaction, so a
+   * rollback takes all of it with it.
+   */
   private async findOrCreateUserForEmail(
     organizationId: string,
     email: string,
-    name?: string,
-    /** The enclosing transaction, when there is one, so a rollback takes the
-        user with it rather than leaving a stranger in the organisation. */
-    client?: Prisma.TransactionClient,
+    name: string | undefined,
+    tx: Prisma.TransactionClient,
+    how: { byAnAdmin: boolean; addedBy: string; waits: boolean },
   ): Promise<{ id: string; isNewUser: boolean; canSignIn: boolean }> {
-    const db = client ?? this.prisma;
-    const existing = await db.user.findUnique({ where: { email } });
-    if (existing) {
-      /**
-       * SOMEBODY FROM ANOTHER COMPANY, MADE THE LEAD OF A CHECK-IN HERE.
-       *
-       * This reused their account and wrote no membership, so the organisation they had just been
-       * made lead of did not appear in their switcher and every organisation-scoped read returned
-       * nothing — because their token still carries their home organisation. They were told they
-       * were leading something they could not open.
-       *
-       * The participant path has done this correctly for a while; this one and the join flow were
-       * the two that had not. GUEST, never their home role: being an admin of your own company says
-       * nothing about what you should be able to do in somebody else's.
-       */
-      if (isASecondOrganisation(existing.organizationId, organizationId)) {
-        await db.organizationMembership.upsert({
-          where: { userId_organizationId: { userId: existing.id, organizationId } },
-          create: { userId: existing.id, organizationId, role: GUEST_ROLE },
-          /* Nothing on a second one: a role somebody was given here is theirs to keep. */
-          update: {},
-        });
-      }
-
-      return {
-        id: existing.id,
-        isNewUser: false,
-        canSignIn: canSignIn(existing),
-      };
-    }
-
-    /* `anna+chidi@gmail.com` was becoming "Anna+chidi" on the roster and in every sentence the
-       check-in wrote about them. Sign-up already got this right; this door did not. */
+    const isNewUser = !(await tx.user.findUnique({ where: { email }, select: { id: true } }));
+    const seatsIncluded = how.waits ? undefined : how.byAnAdmin ? await this.billing.theSeatsThePlanIncludes(organizationId) : undefined;
     /* Typed by the lead for somebody else: capitalised where it was typed in lower case (Hafsah, 12 October). */
-    const firstName = name ? aNameTypedInLowerCase(name) : aNameOutOfAnAddress(email);
-    const created = await db.user.create({
-      data: { organizationId, email, firstName, lastName: '', role: 'MEMBER', isEmailVerified: true, passwordHash: null },
-    });
-    return { id: created.id, isNewUser: true, canSignIn: false };
+    const given = name ? aNameTypedInLowerCase(name) : aNameOutOfAnAddress(email);
+    await theirPlaceHereOnceAdded(tx as any, organizationId, email, { name: given, byAnAdmin: how.byAnAdmin || how.waits, addedBy: how.addedBy, groundId: null, seatsIncluded });
+    /* The admin who named them gave the address, so it counts as proved, as before. */
+    const lead = isNewUser
+      ? await tx.user.update({ where: { email }, data: { isEmailVerified: true } })
+      : await tx.user.findUnique({ where: { email } });
+    return { id: lead!.id, isNewUser, canSignIn: canSignIn(lead as any) };
   }
 
   /**
@@ -1451,11 +1408,11 @@ export class GroundsService {
     /* Who sees which check-ins is the one rule's business (who-may-read-this-check-in.ts); this is
        that rule as a query. Admins see the organisation's; everybody else what they run, set up or
        take part in; a LEAD also what the leads of their department run. */
-    const viewer = { role: userRole, organizationId };
+    const viewer = { role: userRole, organizationId, readsByDuty: await readsTheOrganisationByDuty(this.prisma, userId, organizationId) };
     const leadsOfMine = userId && userRole === 'LEAD' ? await this.leadsOfTheDepartment(userId, organizationId) : [];
     const orgGroundWhere = groundsAViewerMayList(userId, viewer, organizationId, leadsOfMine) as any;
 
-    const orgGrounds = await this.prisma.ground.findMany({
+    const listedByTheQuery = await this.prisma.ground.findMany({
       where: orgGroundWhere,
       include: {
         /**
@@ -1470,9 +1427,7 @@ export class GroundsService {
          * Same nested select as `SAFE_PARTICIPANT_SELECT`: display name only, no other
          * user field comes through.
          */
-        /* `awaitingOrgApproval`: whether an admin has let them in yet, which every count reads (decision 77). The
-           same yes or no the check-in's own read serves (SAFE_PARTICIPANT_SELECT). */
-        participants: { where: { leftAt: null }, select: { id: true, email: true, partyType: true, userId: true, roleAsDescribed: true, createdAt: true, managingOnly: true, nameGiven: true, cameThroughTheLink: true, inviteHeldAt: true, user: { select: { firstName: true, lastName: true, awaitingOrgApproval: true } } } },
+        participants: { where: { leftAt: null }, select: { id: true, email: true, partyType: true, userId: true, roleAsDescribed: true, createdAt: true, managingOnly: true, nameGiven: true, cameThroughTheLink: true, inviteHeldAt: true, user: { select: { firstName: true, lastName: true } } } },
         checkIns: {
           /** `isSetup` so a setup conversation can be kept out of every session count. GW-EXP-6. */
           /**
@@ -1495,14 +1450,21 @@ export class GroundsService {
          * THE LATEST ROUND'S FINDING, for the card. One row per ground, newest first: the list is
          * read often and a whole history here would be paid for on every load for a single line.
          */
-        reportRounds: { select: { sessionNumber: true, finding: true, sharedPicture: true }, orderBy: { sessionNumber: 'desc' }, take: 1 },
-        /* Whose target is whose, so no sentence gives a colleague's hidden one (see withoutTheTargetsHiddenFrom). */
-        objectives: { select: { id: true, ownerParticipantId: true, target: true, isADecisionAboutAPerson: true } },
+        reportRounds: { select: { sessionNumber: true, finding: true, sharedPicture: true, sharedPictureParts: true, takenAt: true }, orderBy: { sessionNumber: 'desc' }, take: 1 },
         /* For the at-a-glance read. Counted the way the board counts it - see the module. */
         dependencies: { select: { what: true, status: true, createdAt: true, fromParticipantId: true, onParticipantId: true, onLabel: true } },
         reportActivations: { select: { participantId: true, status: true } },
       },
     });
+
+    /* THE LIST OFFERS ONLY WHAT OPENING ALLOWS (D-270W): each row goes through maySee, the rule the open reads (assertMaySeeGround), with
+       the same departments, so the list can never offer a check-in that answers "You cannot open this check-in". */
+    const viewerDepartment = userId && userRole === 'LEAD' ? await this.departmentOf(userId, organizationId) : null;
+    const departmentOfTheLead = new Map<string, string | null>();
+    if (userRole === 'LEAD') for (const id of new Set(listedByTheQuery.map((g) => g.initiatorId).filter(Boolean) as string[])) departmentOfTheLead.set(id, await this.departmentOf(id, organizationId));
+    const orgGrounds = userId
+      ? listedByTheQuery.filter((g) => maySee(userId, { ...viewer, email: userEmail, department: viewerDepartment, userId } as any, { ...(g as any), leadDepartment: g.initiatorId ? departmentOfTheLead.get(g.initiatorId) ?? null : null }))
+      : listedByTheQuery;
 
     // Also include grounds from other orgs where this user is a participant.
     let participantGrounds: typeof orgGrounds = [];
@@ -1514,7 +1476,7 @@ export class GroundsService {
         await this.prisma.groundParticipant.updateMany({
           /* Never a row held for a seat: it is not offered until its invitation goes (U.4 re-review). */
           /* Nor a row on a check-in still waiting for an admin to accept it: that person is invited by the approval, and is not on the check-in before it (known issue B5). */
-          where: { email: userEmail.toLowerCase(), userId: null, awaitingSeat: false, ground: { status: { not: GroundStatus.AWAITING_APPROVAL } } },
+          where: { ...anInvitationThatStands(userEmail), awaitingSeat: false },
           data: { userId },
         });
       }
@@ -1554,9 +1516,7 @@ export class GroundsService {
          * Same nested select as `SAFE_PARTICIPANT_SELECT`: display name only, no other
          * user field comes through.
          */
-        /* `awaitingOrgApproval`: whether an admin has let them in yet, which every count reads (decision 77). The
-           same yes or no the check-in's own read serves (SAFE_PARTICIPANT_SELECT). */
-        participants: { where: { leftAt: null }, select: { id: true, email: true, partyType: true, userId: true, roleAsDescribed: true, createdAt: true, managingOnly: true, nameGiven: true, cameThroughTheLink: true, inviteHeldAt: true, user: { select: { firstName: true, lastName: true, awaitingOrgApproval: true } } } },
+        participants: { where: { leftAt: null }, select: { id: true, email: true, partyType: true, userId: true, roleAsDescribed: true, createdAt: true, managingOnly: true, nameGiven: true, cameThroughTheLink: true, inviteHeldAt: true, user: { select: { firstName: true, lastName: true } } } },
             checkIns: {
               /** Must match the sibling query above: both feed the same list. GW-EXP-6. */
               select: { id: true, participantId: true, sessionNumber: true, status: true, completedAt: true, createdAt: true, isSetup: true, availableFrom: true, closedReason: true, optional: true, turns: { where: { role: 'PERSON' as any }, orderBy: { createdAt: 'asc' }, take: 1, select: { id: true, createdAt: true } } },
@@ -1564,9 +1524,7 @@ export class GroundsService {
             report: { select: { releasedAt: true, releasedSessions: true, agreements: true, divergences: true, sharedAs: true } },
             /* Must match the sibling query above: both feed the same list, and a card fed by this
                one would fall back to the brief for ever while its twin showed the finding. */
-            reportRounds: { select: { sessionNumber: true, finding: true, sharedPicture: true }, orderBy: { sessionNumber: 'desc' }, take: 1 },
-            /* Same as the sibling query. */
-            objectives: { select: { id: true, ownerParticipantId: true, target: true, isADecisionAboutAPerson: true } },
+            reportRounds: { select: { sessionNumber: true, finding: true, sharedPicture: true, sharedPictureParts: true, takenAt: true }, orderBy: { sessionNumber: 'desc' }, take: 1 },
             /* Same as the sibling query: both feed the same card. */
             dependencies: { select: { what: true, status: true, createdAt: true, fromParticipantId: true, onParticipantId: true, onLabel: true } },
             reportActivations: { select: { participantId: true, status: true } },
@@ -1575,12 +1533,17 @@ export class GroundsService {
       }
     }
 
+    /* Whose target is whose, so no sentence gives a colleague's hidden one (see withoutTheTargetsHiddenFrom), from where each thing stands. */
+    await withTheTargetsOnEach(this.prisma, [...orgGrounds, ...participantGrounds] as any[], { select: { id: true, ownerParticipantId: true, target: true, isADecisionAboutAPerson: true } });
     /* Who is away today, for every check-in in the list at once (week 23). */
     const leaveOnTheList = await leaveOfThePeopleOn(this.prisma as any, [...orgGrounds, ...participantGrounds].map((g: any) => g.id));
+    /* What each person sent, for every check-in on the list at once: the count marks a session answered only by a file from it. */
+    const sentOnTheList = await whatEachPersonSent(this.prisma as any, [...orgGrounds, ...participantGrounds].map((g: any) => g.id)).catch(() => null);
+    /* Everybody ever on each, for the report's letters only (everyoneEverOn). */
+    const everyoneEverOnTheList = await this.everyoneEverOn([...orgGrounds, ...participantGrounds].map((g: any) => g.id));
     /* Who an admin has not let in yet on each check-in, with who was declined, read once for the list (decision 77). */
     const notLetInOnTheList = new Map<string, Map<string, { declined: boolean }>>();
     for (const g of [...orgGrounds, ...participantGrounds] as any[]) {
-      if (!(g.participants ?? []).some(isNotLetInYet)) continue;
       notLetInOnTheList.set(g.id, await whoIsNotLetInYet(this.prisma, g.participants ?? [], g.organizationId).catch(() => new Map()));
     }
     /* INVITED, NOT JOINED YET (decision 8 redone, night run 3): marked on the row, so every count on the list, Today and
@@ -1606,7 +1569,7 @@ export class GroundsService {
     }
     const leadAccounts = new Map<string, any>();
     if (adminLeadIds.size) {
-      const found = await Promise.resolve((this.prisma as any).user?.findMany?.({ where: { id: { in: [...adminLeadIds] } }, select: { id: true, isActive: true, firstName: true, lastName: true } })).catch(() => []);
+      const found = await Promise.resolve((this.prisma as any).user?.findMany?.({ where: { id: { in: [...adminLeadIds] } }, select: { id: true, ...WHAT_SAYS_THEY_ARE_STILL_HERE, firstName: true, lastName: true } })).catch(() => []);
       for (const l of found ?? []) leadAccounts.set(l.id, l);
     }
     /* When each organisation paused, if it is paused now: the one owner of when a round could be answered reads it (a-round-that-could-be-answered.ts). */
@@ -1615,12 +1578,19 @@ export class GroundsService {
       if (userId && g.initiatorId === userId) return { leadHasLeft: false, mayChangeSetup: true };
       const lead = g.initiatorId && g.organizationId === organizationId && mayAdminHere(g) ? leadAccounts.get(g.initiatorId) : null;
       if (!lead) return { leadHasLeft: false, mayChangeSetup: false };
-      const leadState = { ...lead, isActive: lead.isActive !== false };
       return {
-        leadHasLeft: !leadState.isActive,
-        mayChangeSetup: whoMayConfirmSetup(userId, g, { lead: leadState, confirmer: { role: userRole, organizationId } as any, organizationId: g.organizationId ?? null }).allowed,
+        leadHasLeft: theyHaveLeft(lead, g.organizationId),
+        mayChangeSetup: whoMayConfirmSetup(userId, g, { lead, confirmer: { role: userRole, organizationId } as any, organizationId: g.organizationId ?? null }).allowed,
       };
     };
+    /* Each newest round's picture, its facts filled for this reader as the check-in stood that day, as the report serves the round (one-source plan, step 4). */
+    const thePictures = new Map<string, string | null>(await Promise.all([...orgGrounds, ...participantGrounds].filter((g: any) => (g as any).reportRounds?.[0]?.sharedPictureParts).map(async (g: any) => {
+      const mine = userId ? (g.participants ?? []).find((p: any) => p.userId === userId) : null;
+      const runsIt = !!userId && (g.initiatorId === userId || theyRunThisCheckIn({ userId, role: userRole, organizationId } as any, g));
+      const round = g.reportRounds[0];
+      const filled = await thePictureFilledFor(this.prisma, g.id, round, { participantId: mine?.id ?? null, runsIt, outside: !mine && !runsIt, byDuty: readsByTheirDuty(viewer, g) }, round.takenAt);
+      return [g.id, (filled?.sharedPicture as string | null) ?? null] as [string, string | null];
+    })));
     return [...orgGrounds, ...participantGrounds]
       .filter((g: any) => !heldForASeat.has(g.id))
       .map(g => {
@@ -1686,7 +1656,7 @@ export class GroundsService {
         /* Who is held at the door marked as GET and the board mark them (withWhoHasNotJoinedMarked); who has not joined is marked above. */
         const listedPeople = markedNotLetIn(((rest as any).participants ?? []) as any[], notLetInOnTheList.get((rest as any).id) ?? new Map())
         const listedCount = theSessionAndItsCount({
-          participants: listedPeople, checkIns: checkIns as any, scenario: (rest as any).scenario ?? null,
+          participants: listedPeople, checkIns: checkIns as any, sent: sentOnTheList, scenario: (rest as any).scenario ?? null,
           timelineDays: (rest as any).timelineDays ?? null, cadence: (rest as any).cadence ?? null, cadenceDays: (rest as any).cadenceDays ?? null, runsUntilEnded: !!(rest as any).runsUntilEnded,
         /* By name, as the check-in's page asks it: the sentence is served only to a reader shown the others (theCountAsServed). */
         }, { leave: leaveOnTheList, names: { readerUserId: userId ?? null }, pausedFrom: pausedOn.get((rest as any).organizationId) ?? null });
@@ -1700,7 +1670,7 @@ export class GroundsService {
           timelineDays: (rest as any).runsUntilEnded ? null : (rest as any).timelineDays ?? null,
           cadence: (rest as any).cadence ?? null,
           scenario: (rest as any).scenario ?? null,
-          sharedPicture: ((rest as any).reportRounds?.[0]?.sharedPicture as string | null) ?? null,
+          sharedPicture: thePictures.has((rest as any).id) ? thePictures.get((rest as any).id)! : ((rest as any).reportRounds?.[0]?.sharedPicture as string | null) ?? null,
           /* The opening the report wrote, preferred over slicing the picture. See how-a-check-in-is-going. */
           theOpening: ((rest as any).report?.theOpening as string | null) ?? null,
           leave: leaveOnTheList,
@@ -1828,6 +1798,9 @@ export class GroundsService {
         ).shown.map(({ id: _id, isADecisionAboutAPerson: _d, ...kept }: any) => kept);
         return this.withoutTheLeadsSetUpForAReader(g as any, runsIt, this.withoutTheTargetsHiddenFrom(g as any, userId, {
           ...safe,
+          /* Who the reader is to it, from this side, as get() says it: the screens say "Runs 2 check-ins" from these, never from a guess (recording 15, F1.6). */
+          viewerIsInitiator: isInitiator,
+          viewerRunsThisGround: runsIt,
           objectives: targetsThisReaderMaySee,
           /* Until the lead ends it: no length to show. The flag says so (request 37). */
           timelineDays: (safe as any).runsUntilEnded ? null : (safe as any).timelineDays,
@@ -1836,7 +1809,7 @@ export class GroundsService {
            * raw in `safe` to every reader of the list, so Aisha was sent the lead's setup answers
            * about her. Whoever runs it gets the brief; anybody else the version everyone reads.
            */
-          brief: runsIt ? ((safe as any).brief ?? null) : whatSomeoneWhoDoesNotRunItReads(safe as any),
+          brief: runsIt ? ((safe as any).brief ?? null) : whatSomeoneWhoDoesNotRunItReads(safe as any, myParticipantHere?.user),
           participants,
           /*
            * WHAT THE ROOM IS ABOUT, AS THIS READER MAY READ IT (decision 121, item 5). It went out raw in `safe`, every place and thing
@@ -1856,10 +1829,10 @@ export class GroundsService {
               }
             : {}),
           checkIns: checkInsShown,
-          /* Whether it is the reader's turn here, by the one rule Today reads (yourTurnIn), with the same facts Today reads: whether an
-             admin has let them in, whether Groundwork is paused, and the one clock. The list never guesses it in the browser again. */
+          /* Whether it is the reader's turn here, by the one rule Today reads (yourTurnIn), with the same facts Today reads: whether
+             Groundwork is paused, and the one clock (somebody waiting for an admin's yes does their own check-in meanwhile). The list never guesses it in the browser again. */
           yourTurn: userId ? yourTurnIn({ ...(rest as any), status: (rest as any).status, participants: allParticipants ?? [], checkIns: checkIns as any } as any, {
-            userId, notLetIn: !!(myRowHere as any)?.user?.awaitingOrgApproval, pausedFrom: pausedOn.get((rest as any).organizationId) ?? null,
+            userId, pausedFrom: pausedOn.get((rest as any).organizationId) ?? null,
           }, theQuietHoursNow()) : null,
           /* The one count (the-count-as-served.ts): who has answered each session, over the people this reader may see, and the clock's
              session said, to whoever is shown the others. */
@@ -1898,7 +1871,7 @@ export class GroundsService {
           ...(() => {
             if (!mayReadTheReport || (!latestFinding && !latestSummary)) return { latestFinding: null, latestSummary: null };
             const me = ((allParticipants ?? []) as any[]).find(isMe);
-            const named = this.reportTextAsItWasShared({ ...(rest as any), participants: allParticipants, initiatorId: (rest as any).initiatorId ?? g.initiatorId ?? null }, { latestFinding, latestSummary }, fullReport?.sharedAs, me?.id ?? null, runsIt);
+            const named = this.reportTextAsItWasShared({ ...(rest as any), participants: everyoneEverOnTheList.get(g.id) ?? allParticipants, initiatorId: (rest as any).initiatorId ?? g.initiatorId ?? null }, { latestFinding, latestSummary }, fullReport?.sharedAs, me?.id ?? null, runsIt);
             return { latestFinding: aFindingThatReadsRight(named.latestFinding) as typeof named.latestFinding, latestSummary: named.latestSummary };
           })(),
           /*
@@ -2009,10 +1982,10 @@ export class GroundsService {
      * list, asked here too; and the same answer as assertMaySeeGround gives every other read.
      */
     /* Nobody held for a seat reads the check-in page: the invitation page's own refusal, asked first (privacy sweep finding 3). */
-    /* Unless they already answered: then the page is theirs, narrowed to their own answers (decision 110, B3). */
+    /* Unless they already answered: then the page is theirs, narrowed to their own answers (decision 110, B3). And somebody waiting for an
+       admin's yes in this check-in's organisation is served the same narrowed page, holding their own check-in and nothing else, because
+       they do their own check-in at once and the chat they answer in lives on this page (Hafsah, 26 November 2026; group C sixth review). */
     const heldButAnswered = await theHeldPersonWhoHasAnswered(this.prisma as any, id, requestingUserId);
-    /* Nor anyone waiting for the organisation's approval (row 5). */
-    await refuseSomeoneAwaitingTheOrganisation(this.prisma as any, requestingUserId, CANNOT_CHECK_IN_YET);
     const mayRead = requestingUserId ? await this.assertMaySeeGround(id, requestingUserId) : null;
     // Primary lookup by org - works for org members and the initiator.
     /* `isSetup` is served so that a set-up conversation (the anchor lead's, which is not a check-in) is left out of every count of sessions. The page's own
@@ -2030,15 +2003,12 @@ export class GroundsService {
         /* For `guestIn`: whose workspace this check-in belongs to. And whether it has a WhatsApp
            number, which is what the "where people answer this" setting needs - riding along on a
            read that already has the organisation in hand, rather than a second query. */
-        organization: { select: { name: true, whatsappConnection: { select: { enabled: true } } } },
+        organization: { select: { name: true } },
         /**
          * WHAT THE WHOLE CHECK-IN IS AIMING AT. Written by the lead's own check-in alongside the
          * per-person expectations, and never read back until now - so the Context page had a band
          * for "what this check-in is for" and nothing to put in it.
          */
-        /* Whose number it is, so the page can group them rather than stack nine of one person's
-           beside the team's - see the target table on the Context page. */
-        objectives: { select: { id: true, name: true, target: true, ownerParticipantId: true, assumes: true, isADecisionAboutAPerson: true }, orderBy: { sortOrder: 'asc' } },
         /**
          * `agreements` and `divergences` are selected because `alignmentRead` COUNTS them. Without
          * them this endpoint could only ever report null, so the ground page said "No read yet"
@@ -2049,7 +2019,7 @@ export class GroundsService {
          * first attempt at the fix went into the fallback lookup below instead of this one: the
          * endpoint kept returning null, which is the only reason the mistake surfaced.
          */
-        report: { select: { id: true, releasedAt: true, releasedSessions: true, sharedPicture: true, theOpening: true, createdAt: true, agreements: true, divergences: true, sharedAs: true } },
+        report: { select: { id: true, releasedAt: true, releasedSessions: true, sharedPicture: true, sharedPictureParts: true, theOpening: true, createdAt: true, builtAt: true, agreements: true, divergences: true, sharedAs: true } },
         /*
          * WHICH ROUNDS HAVE CLOSED, as recorded, so the page stops working it out.
          *
@@ -2086,7 +2056,7 @@ export class GroundsService {
                name is actually needed. The WhatsApp connection rides along for the same reason it
                does above - and it has to be here too, or a cross-org lead is the one person who
                cannot see the setting. */
-            organization: { select: { name: true, whatsappConnection: { select: { enabled: true } } } },
+            organization: { select: { name: true } },
             /**
              * THE SAME LIST AS THE PRIMARY READ ABOVE, and it has to stay that way: this is the
              * cross-org participant's path, and anything missing here is a field that exists for
@@ -2094,9 +2064,6 @@ export class GroundsService {
              * mismatch because both assign to one variable - which is the only reason this second
              * copy is survivable.
              */
-            /* Whose number it is, so the page can group them rather than stack nine of one person's
-           beside the team's - see the target table on the Context page. */
-        objectives: { select: { id: true, name: true, target: true, ownerParticipantId: true, assumes: true, isADecisionAboutAPerson: true }, orderBy: { sortOrder: 'asc' } },
             /**
              * `agreements` and `divergences` are here because `alignmentRead` COUNTS them, and
              * without them in the select it could only ever return null - so the ground page said
@@ -2105,7 +2072,7 @@ export class GroundsService {
              *
              * Found by reading both payloads for one ground rather than either page on its own.
              */
-            report: { select: { id: true, releasedAt: true, releasedSessions: true, sharedPicture: true, theOpening: true, createdAt: true, agreements: true, divergences: true, sharedAs: true } },
+            report: { select: { id: true, releasedAt: true, releasedSessions: true, sharedPicture: true, sharedPictureParts: true, theOpening: true, createdAt: true, builtAt: true, agreements: true, divergences: true, sharedAs: true } },
             /* Same include as the primary query above. TypeScript refused the two shapes when this
                was added to only one of them, which is the check the comment above wishes it had. */
             roundCompletions: { select: { sessionNumber: true, completedAt: true }, orderBy: { sessionNumber: 'asc' } },
@@ -2121,16 +2088,27 @@ export class GroundsService {
     }
 
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
+    /*
+     * Whose number it is, so the page can group them rather than stack nine of one person's beside the team's (the target table on the
+     * Context page), with its direction and count, so My work and People and setup say where it stands in the board's one sentence
+     * (howATargetStands), never a bare "36" (D-322W). Read from where each thing stands, so the count is the board's, counted from the deals
+     * where the deals count it, and never the count stored on the target (one-source audit, R3).
+     */
+    await withItsTargets(this.prisma, id, ground, { select: { id: true, name: true, target: true, direction: true, count: true, dueOn: true, ownerParticipantId: true, assumes: true, isADecisionAboutAPerson: true, said: { select: { id: true }, take: 1 } }, orderBy: { sortOrder: 'asc' } });
     /* Somebody already here, added by their address, is named by their membership (user journeys, F-7). */
     await withTheirNamesFromTheOrganisation(this.prisma as any, (ground as any).organizationId, (ground.participants ?? []) as any);
 
     /* How checkable each check-in was is a read of that person's answers, so each reader keeps
        their own and nobody else's. See how-checkable-is-yours-alone. */
-    (ground as any).checkIns = howCheckableIsYoursAlone(
+    /* And whether each opens later, by this server's clock: the pages read it and never compare a date with the browser's (D-066). */
+    /* AND WHEN EACH PERSON CHECKED IN, BY THE BOARD'S ONE RULE (whenTheyAnswered): their first answer, never the clock closing it at
+       midnight. The session report said "Last updated on Tuesday 5 January at 12:04am, when Tunde checked in" from completedAt, though
+       Tunde answered on Monday morning (recording 22, F2.1A). The page reads this and works out nothing. */
+    (ground as any).checkIns = withWhetherEachOpensLater(howCheckableIsYoursAlone(
       (ground.checkIns ?? []) as any[],
       (ground.participants ?? []) as any[],
       requestingUserId,
-    );
+    )).map((c: any) => ({ ...c, checkedInAt: whenTheyAnswered({ ...c, firstAnsweredAt: c.turns?.[0]?.createdAt ?? null }) }));
 
     // Computed display fields - derived here so the client never needs to repeat the logic.
     const alignment = alignmentRead((ground as any).report);
@@ -2157,6 +2135,7 @@ export class GroundsService {
       {
         participants: await withWhoHasNotJoinedMarked(this.prisma, (((ground as any).participants ?? []) as any[])),
         checkIns: ((ground as any).checkIns ?? []) as any[],
+        sent: await whatEachPersonSent(this.prisma as any, [id]).catch(() => null),
         scenario: (ground as any).scenario ?? null,
         timelineDays: (ground as any).timelineDays ?? null,
         cadence: (ground as any).cadence ?? null,
@@ -2343,7 +2322,7 @@ export class GroundsService {
           select: { id: true, soloArtifact: true },
         })
       : [];
-    const sharedArtifactById = new Map(sharedArtifacts.map((a) => [a.id, a.soloArtifact]));
+    const sharedArtifactById = new Map(await Promise.all(sharedArtifacts.map(async (a) => [a.id, await thePrivateSummaryServed(this.prisma, id, a.soloArtifact)] as const)));
 
     // Contact-hiding (participant-to-participant). When the initiator turns this on, a
     // participant sees no OTHER participant's email address - only their own. Names,
@@ -2395,13 +2374,16 @@ export class GroundsService {
      * through. The lead's account is read only when the reader is an admin here and not the lead. A
      * lead whose account says nothing either way is counted as present: nobody is let in on a guess.
      */
+    /* And whether the lead has left, so the lead's own settings (who sees whose answers and numbers) are offered to an admin only then. */
+    let leadHasLeft = false;
     const mayChangeSetup = viewerIsInitiator
       ? true
       : viewerAdminsThisOrg && ground.initiatorId
         ? await (async () => {
-          const lead = await (this.prisma as any).user.findUnique({ where: { id: ground.initiatorId }, select: { isActive: true, firstName: true, lastName: true } }).catch(() => null);
+          const lead = await (this.prisma as any).user.findUnique({ where: { id: ground.initiatorId }, select: { ...WHAT_SAYS_THEY_ARE_STILL_HERE, firstName: true, lastName: true } }).catch(() => null);
+          leadHasLeft = theyHaveLeft(lead, (ground as any).organizationId);
           return whoMayConfirmSetup(requestingUserId, ground as any, {
-            lead: lead ? { ...lead, isActive: lead.isActive !== false } : null,
+            lead,
             confirmer: viewer as any,
             organizationId: (ground as any).organizationId ?? null,
           }).allowed;
@@ -2410,8 +2392,10 @@ export class GroundsService {
     /* Whether the session the stored report holds now has been released (decision 76, item 4). */
     const teamPictureNowShared = viewerRunsThisGround ? true : await isTheTeamPictureNowShared(this.prisma, id, (ground as any).report);
 
-    /* Whether this organisation has a number of its own, for the "where people answer this" setting. */
-    const orgHasWhatsApp = !!(ground as any).organization?.whatsappConnection?.enabled;
+    /* Whether this check-in can go on WhatsApp, by the rule its invitations go by (howTheInvitationGoes): the platform's switch and the
+       organisation's WhatsApp, Groundwork's number or its own. Not only an own number, which told Kodi "Here, in Groundwork only" while
+       Halima's invitation offered WhatsApp (D-333A). */
+    const orgHasWhatsApp = await this.whatsAppIsOn();
 
     // CAN THE PARTIES SEE EACH OTHER AT ALL?
     //
@@ -2570,6 +2554,8 @@ export class GroundsService {
     const leadParticipantRaw = (ground.participants ?? []).find((p: any) => p.partyType === 'INITIATOR') as any;
     const leadFirstName = theFirstNameOfAParticipant(leadParticipantRaw);
     const leadAnswersToo = !!leadParticipantRaw?.userId && !leadParticipantRaw?.managingOnly;
+    /* Whether the check-in's own days hold for the lead, who is the only person answering (the-lead-checks-in-when-they-choose.ts). */
+    const leadAnswersAlone = owesThisSession(leadParticipantRaw, ground.participants as any[]);
     /**
      * WHETHER A TEAM REPORT COMES FROM THIS AT ALL - A BOOLEAN, NOT A COUNT (U.8 fifth review).
      *
@@ -2586,29 +2572,19 @@ export class GroundsService {
     const aTeamReportComes = (ground.participants ?? []).filter((p: any) => !p.managingOnly).length > 1;
 
     /*
-     * "NOT LET IN", ON THIS CHECK-IN'S OWN ROSTER TOO (U.4 review, item 2). `awaitingOrgApproval`
-     * alone reads "waiting for an admin" for good, even once this organisation has actually said no
+     * "NOT LET IN", ON THIS CHECK-IN'S OWN ROSTER TOO (U.4 review, item 2). A held place alone
+     * reads "waiting for an admin" for good, even once this organisation has actually said no
      * - the same gap `notLetIn` closes on the People page (users.service.ts). Read here the same
      * way: this organisation's latest request for each waiting person decides it. Who decided, and
      * when, is included only for whoever runs this check-in or an admin here - the same reader who
      * can already see it, one click away, on that person's own People page.
      */
-    const notLetInAwaitingIds = (ground.participants ?? [])
-      .filter((p: any) => !!p.userId && p.user?.awaitingOrgApproval)
-      .map((p: any) => p.userId as string);
+    /* Who is at the door here, waiting or declined, by the one reader of waiting (third review, item 6). */
+    const notLetInHere = await whoIsNotLetInYet(this.prisma, (ground.participants ?? []) as any[], organizationId).catch(() => new Map<string, { declined: boolean; decidedByUserId: string | null; decidedAt: Date | null }>());
     const notLetInByUser = new Map<string, { decidedByUserId: string | null; decidedAt: Date | null }>();
-    if (notLetInAwaitingIds.length) {
-      const requests = await this.prisma.membershipRequest.findMany({
-        where: { organizationId, userId: { in: notLetInAwaitingIds } },
-        orderBy: { createdAt: 'desc' },
-        select: { userId: true, status: true, decidedByUserId: true, decidedAt: true },
-      });
-      const decided = new Set<string>();
-      for (const r of requests) {
-        if (decided.has(r.userId)) continue;
-        decided.add(r.userId);
-        if (r.status === 'DECLINED') notLetInByUser.set(r.userId, { decidedByUserId: r.decidedByUserId, decidedAt: r.decidedAt });
-      }
+    for (const p of (ground.participants ?? []) as any[]) {
+      const d = notLetInHere.get(p.id);
+      if (d?.declined && p.userId) notLetInByUser.set(p.userId, { decidedByUserId: d.decidedByUserId, decidedAt: d.decidedAt });
     }
     const canReadWhoDecided = viewerIsInitiator || !!viewerReadsAsAnAdmin;
     const decidersById = new Map<string, string | null>();
@@ -2634,7 +2610,7 @@ export class GroundsService {
         ...p,
         notLetIn: !!notLetInInfo,
         /* Not let in yet, still waiting or declined: not counted in "N of M" nor waited on (decision 77). */
-        notLetInYet: isNotLetInYet(p),
+        notLetInYet: notLetInHere.has(p.id),
         notJoinedYet: notJoinedHere.has(p.id),
         notLetInBy: notLetInInfo && canReadWhoDecided ? (decidersById.get(notLetInInfo.decidedByUserId ?? '') ?? null) : null,
         notLetInAt: notLetInInfo && canReadWhoDecided ? (notLetInInfo.decidedAt ?? null) : null,
@@ -2644,9 +2620,7 @@ export class GroundsService {
         roleAsDescribed: theLeadsWordsAbout(p, viewerIsInitiator),
         soloArtifactShared: p.soloArtifactShared ?? false,
         // Only expose the content when the participant explicitly shared it
-        sharedSoloReport: raw
-          ? thePrivateSummaryAsRead(raw)
-          : null,
+        sharedSoloReport: raw ?? null,
         checkIns: checkInsByParticipant.get(p.id) ?? [],
         objective: (() => {
           /* The single-expectation shape travels the same way as `all` above: not somebody else's,
@@ -2761,15 +2735,12 @@ export class GroundsService {
     // round's report has released) - once released there's nothing pending.
     let sessionProgress: Awaited<ReturnType<typeof this.getSessionProgress>> = null;
     if (!ground.report?.releasedAt) {
-      sessionProgress = await this.getSessionProgress(id);
+      /* The round as this reader is served it (getSessionProgress always is). */
+      sessionProgress = await this.getSessionProgress(id, { userId: requestingUserId, runsIt: viewerRunsThisGround });
     }
     const requestingParticipant = requestingUserId
       ? (ground.participants ?? []).find((p: any) => p.userId === requestingUserId)
       : null;
-    /* The round as this reader is served it: a guest from another organisation is told nobody's leave but their own (who-is-away.ts). */
-    const theRoundServed = await theRoundAsServed(this.prisma, sessionProgress, {
-      userId: requestingUserId, organizationId: ground.organizationId, myParticipantId: requestingParticipant?.id ?? null,
-    });
     /**
      * WHETHER THIS ROUND ALREADY HAS TWO PEOPLE COUNTED IN IT - A YES/NO, NOT A COUNT (U.8 fifth
      * review). GroundParticipantPage's Report tab says "The shared report compares two accounts...
@@ -2839,6 +2810,8 @@ export class GroundsService {
       .map((l: any) => (privateFileNamesHere.length ? { ...l, text: withoutPrivateFileNames(l.text ?? '', privateFileNamesHere) } : l));
     /* The lead's questions for people, one card each: never built for anybody else. See questionsForPeople. */
     const questionsForPeople = (isInitiatorViewer || viewerReadsAsAnAdmin) ? await this.theQuestionsForPeople(id).catch(() => []) : undefined;
+    /* Everybody ever on it, for the report's letters only (everyoneEverOn). */
+    const everyoneEver = (await this.everyoneEverOn([id])).get(id) ?? ((ground as any).participants ?? []);
     /*
      * AND WHAT THE LEAD SAYS IS NOT SETTLED ABOUT A TARGET, BESIDE THE TARGET.
      *
@@ -2864,11 +2837,11 @@ export class GroundsService {
      * "promises kept this month" tile had nothing to read. This is the same column, added to the
      * same select - no new logic, nothing about how a commitment is judged.
      */
-    const commitments = await (this.prisma.groundCommitment?.findMany?.({
-      where: { groundId: id },
+    /* Dropped ones included, by name: the page says a dropped promise is no longer expected. */
+    const commitments = await thePromisesNow<any>(this.prisma, { groundId: id, status: { in: EVERY_STATE_A_PROMISE_IS_IN } }, {
       select: { id: true, participantId: true, text: true, whenSaid: true, explicit: true, status: true, settledAt: true },
       orderBy: { createdAt: 'asc' },
-    }) ?? Promise.resolve([] as any[])).catch(() => [] as any[]);
+    });
 
     /*
      * WHAT EACH PERSON SAID THEY WOULD SHOW, for the slot on their own card.
@@ -2900,6 +2873,13 @@ export class GroundsService {
     /* The raw audit log stays in the server: what anybody needs from it is read out above, as
        `contextNotes`, `settingsChanges` and who changed the brief. It holds user ids (U.7 review). */
     const { patternDetections: _pd, groundAuditLog: _audit, ...rest } = ground as any;
+    /* The report's picture, its facts filled for this reader from the check-in's account as it stands now, as the report page serves it
+       (one-source plan, step 4). Its parts are never served. */
+    if (rest.report) {
+      const reader = (ground.participants ?? []).find((p: any) => !!requestingUserId && p.userId === requestingUserId) as any;
+      const runsIt = viewerIsInitiator || viewerRunsIt;
+      rest.report = await thePictureFilledFor(this.prisma, (ground as any).id, rest.report, { participantId: reader?.id ?? null, runsIt, outside: !reader && !runsIt, byDuty: !!mayRead?.byDuty });
+    }
     // THE BROADCAST JOIN TOKEN IS THE INITIATOR'S TO GIVE OUT, NOBODY ELSE'S.
     //
     // It was returned to every party on the ground, and the ground page renders
@@ -3010,7 +2990,7 @@ export class GroundsService {
                not run the check-in reads it only once that session is released (decision 76, item 4). */
             const mayRead = viewerRunsThisGround || teamPictureNowShared;
             const text = mayRead
-              ? this.reportTextAsItWasShared(ground as any, { sharedPicture: r.sharedPicture, theOpening: r.theOpening }, r.sharedAs, me?.id ?? null, viewerRunsThisGround)
+              ? this.reportTextAsItWasShared({ ...(ground as any), participants: everyoneEver }, { sharedPicture: r.sharedPicture, theOpening: r.theOpening }, r.sharedAs, me?.id ?? null, viewerRunsThisGround)
               : null;
             /*
              * AND THE STAND-IN LABELS NEVER, WHICHEVER FIELD THEY RIDE IN (decision 139, item 1). The text went through the
@@ -3040,17 +3020,24 @@ export class GroundsService {
           })()
         : (rest as any).report,
       joinToken: mayShareJoinLink ? (rest as any).joinToken ?? null : null,
-      /* The session rows follow the peer rule too, so a hidden colleague's statuses do not come by the back door. */
-      checkIns: hidePeers
-        ? ((rest as any).checkIns ?? []).filter((c: any) => participantsWithCheckIns.some((p: any) => p.id === c.participantId))
-        : (rest as any).checkIns,
+      /* The session rows follow the peer rule too, so a hidden colleague's statuses do not come by the back door. Each carries the team's
+         session it is in (inTheTeams, which-round-is-open.ts), so the Reports list numbers them as the header and the board do: R9-08 listed
+         "Check-in 2" and "Check-in 3" as ready from rows answered early, which the team's numbering puts in check-in 1 (retest 19, D-08-R17-02). */
+      checkIns: ((): any[] => {
+        const rows = ((rest as any).checkIns ?? []) as any[];
+        const teams = new Map(inTheTeamsNumbering(rows).map((r: any) => [r.id, r.sessionNumber]));
+        return (hidePeers ? rows.filter((c: any) => participantsWithCheckIns.some((p: any) => p.id === c.participantId)) : rows)
+          .map((c: any) => ({ ...c, inTheTeams: teams.get(c.id) ?? null }));
+      })(),
       participants: participantsWithCheckIns,
+      /* Whether this reader is outside it and reads it by their duty (readsByTheirDuty), so the page offers its board. */
+      readsByDuty: !!mayRead?.byDuty,
       /** The lead's first name alone, to anyone in the check-in - see the note on `leadFirstName` above. */
       leadFirstName,
       /** Whether the lead is also a party who answers a check-in, not only someone who manages it. */
       leadAnswersToo,
-      /** The one sentence about who reads what a participant says, from its one owner (who-may-read-this-check-in.ts), so no screen words it itself. */
-      whoCanReadWhatYouSay: whoCanReadWhatYouSay(ground as any, leadFirstName),
+      /** Whether the lead is the only person who answers it, so it opens for them on its own days. */
+      leadAnswersAlone,
       /** Whether more than one party answers this check-in - a yes/no, not a count. See the note above. */
       aTeamReportComes,
       /** Whether this round already has two people counted in it - a yes/no. See the note above. */
@@ -3104,6 +3091,7 @@ export class GroundsService {
       viewerRunsThisGround,
       /* Whether this reader may change the setup and rewrite the brief (request 104). See above. */
       mayChangeSetup,
+      leadHasLeft,
       /*
        * WHETHER THERE IS A WHATSAPP NUMBER TO ANSWER ON AT ALL.
        *
@@ -3117,8 +3105,9 @@ export class GroundsService {
       alignment,
       daysLeft,
       endsOn,
-      /* A check-in with no end reads like the setup on People and setup: "Every day, until you end it." (reviewer, 14 October). */
-      runsUntilItIsEnded: noEnd,
+      /* A check-in with no end reads like the setup on People and setup: "Every day, until you end it." (reviewer, 14 October). And who
+         ends it is said to the reader: "until you end it" only to whoever runs it, "until Achieng ends it" to everybody else (D-066). */
+      untilItIsEnded: noEnd ? (viewerIsInitiator ? 'until you end it' : `until ${leadFirstName || 'the person who runs it'} ends it`) : null,
       /* The header's count, from the board's own clock: "Session 1 of 12.", and the line for a later session
          somebody has started. Every reader gets the same sentences (request 101 f). */
       sessionClock,
@@ -3137,7 +3126,7 @@ export class GroundsService {
         const aParticipantReadsIt = !canReadWhoDecided && !!requestingParticipant && !(await isFromOutside(this.prisma, requestingUserId, ground.organizationId));
         return theWaitingToBeLetInLine(
           ((ground.participants ?? []) as any[])
-            .filter((p) => !p.managingOnly && isNotLetInYet(p) && p.id !== requestingParticipant?.id)
+            .filter((p) => !p.managingOnly && notLetInHere.has(p.id) && p.id !== requestingParticipant?.id)
             .map((p) => ({
               name: canReadWhoDecided || peersVisible
                 ? ([p.user?.firstName, p.user?.lastName].filter(Boolean).join(' ').trim() || (p.nameGiven ?? '').trim() || null)
@@ -3180,13 +3169,13 @@ export class GroundsService {
       org: org ?? null,
       /* A guest from another organisation is not told anybody's days away but their own (1 October 2026);
          the count still leaves the person out, without saying why. */
-      sessionProgress: theRoundServed,
+      sessionProgress,
       /* WHO IS AWAY, AND THAT THIS ROUND DOES NOT WAIT FOR THEM (week 23). Dates only, never a reason or
          a kind of leave. The lead reads it for each person; a colleague reads only that the person is
          away, and only for a person this reader is already shown by name; a person reads their own.
          Somebody from outside the organisation (a guest, decision 36) reads nobody's but their own. */
       whoIsAway: theAwayLinesFor(
-        theRoundServed?.awayUntil ?? {},
+        sessionProgress?.awayUntil ?? {},
         participantsWithCheckIns as any[],
         { viewerRunsThisGround, myParticipantId: requestingParticipant?.id ?? null },
       ),
@@ -3272,7 +3261,8 @@ export class GroundsService {
     /* A goal whose whole sentence carried a number this reader may not read is not left as a goal with no words (it is not served, and what the person's own row says is said plainly). */
     /* In an anchor check-in the lead's own set-up (her aim, what it will cover, what a complete answer holds) is hers alone (decision 96, item 8). */
     /* The reader's own first name, as a possessive, is "your": "Zawadi's first weeks" is "Your first weeks" to Zawadi (privacy sweep, 7 October). */
-    const myFirstName = ((ground.participants ?? []) as any[]).find((p: any) => !!requestingUserId && p.userId === requestingUserId)?.user?.firstName ?? null;
+    const me: { firstName?: string | null; lastName?: string | null } | null = ((ground.participants ?? []) as any[]).find((p: any) => !!requestingUserId && p.userId === requestingUserId)?.user ?? null;
+    const myFirstName = me?.firstName ?? null;
     /*
      * HOW IT ENDED, SAID TO THIS READER (fix plan, pattern 7; quarter test, 8 January). Faith read "This check-in has ended. The person stays
      * in the role." on her own 90 days: the page had only the stored key, and said it of nobody. The ending's own words for this reader
@@ -3287,7 +3277,10 @@ export class GroundsService {
     const asAMemberReadsIt = <P extends Record<string, any>>(page: P): P => {
       const out: any = withoutTheLeadsSetUpForAMember(endStateLabel ? { ...page, endStateLabel } : page, { startedFrom: (ground as any).startedFrom ?? null, scenario: (ground as any).scenario ?? null, runsIt: viewerRunsThisGround });
       if (viewerRunsThisGround || !myFirstName) return out;
-      return { ...out, label: theirOwnFirstNameAsYour(out.label, myFirstName), brief: theirOwnFirstNameAsYour(out.brief, myFirstName), ...(out.briefAsEveryoneReadsIt !== undefined ? { briefAsEveryoneReadsIt: theirOwnFirstNameAsYour(out.briefAsEveryoneReadsIt, myFirstName) } : {}) };
+      /* Where the lead's own line stands in for the telling, a line about the reader is not served to them (R9-8). */
+      const standsIn = !((ground as any).toldToParticipants ?? '').trim();
+      const aboutIt = (t: any) => (standsIn && typeof t === 'string' ? unlessItIsAboutTheReader(t, me) : theirOwnFirstNameAsYour(t, myFirstName));
+      return { ...out, label: theirOwnFirstNameAsYour(out.label, myFirstName), brief: aboutIt(out.brief), ...(out.briefAsEveryoneReadsIt !== undefined ? { briefAsEveryoneReadsIt: aboutIt(out.briefAsEveryoneReadsIt) } : {}) };
     };
     if (heldButAnswered && requestingUserId) return whatSomeoneHeldForASeatReads(asAMemberReadsIt(thePage), requestingUserId, heldButAnswered) as any;
     if (!Array.isArray((thePage as any).participants)) return asAMemberReadsIt(thePage);
@@ -3339,7 +3332,6 @@ export class GroundsService {
         cadence: true, cadenceDays: true, brief: true, timelineStated: true, cadenceStated: true, endsAt: true, workingDays: true,
         organizationId: true, createdByUserId: true,
         participants: { select: { id: true, managingOnly: true, userId: true } },
-        objectives: { select: { id: true } },
       },
     });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
@@ -3351,7 +3343,7 @@ export class GroundsService {
      * admin could steer a check-in its lead was running, while the confirm step behind it refused them.
      * The same rule, and the same refusal naming the lead, as every writer of setup (mayConfirmSetupOn).
      */
-    await this.mayConfirmSetupOn(ground, requestingUserId);
+    await this.mayConfirmSetupOn(ground, requestingUserId, { theLeadsOwn: true });
 
     /*
      * LEAVE DATES GO TO THE LEAVE SUITE, NOT TO THIS CHECK-IN'S RECORD (week 20). Read by rules. Said
@@ -3441,7 +3433,7 @@ export class GroundsService {
     /* And how many people have something at all, so the chat does not ask again for what it just
        wrote down and nobody has seen yet - see ContextGaps.perPersonAnyCount. */
     const perPersonAny = new Set(objectiveRowsForGaps.filter((o) => o.text?.trim() && o.participantId).map((o) => o.participantId)).size;
-    const targetCount = await this.prisma.groundObjective.count({ where: { groundId } });
+    const targetCount = await howManyTargetsNow(this.prisma, { groundId });
 
     const gaps = contextGaps({
       targetCount,
@@ -3495,7 +3487,7 @@ export class GroundsService {
      * The first model call is made on the lead's first message.
      */
     if (history.length === 0) {
-      const opened = openingLine(theLengthWasChosen(ground as any) ? ground.timelineDays : null, ground.cadenceStated ? ground.cadence : null, !!(ground as any).runsUntilEnded, (ground as any).workingDays ?? null, (ground as any).cadenceDays ?? null);
+      const opened = openingLine(theLengthWasChosen(ground as any) ? theLengthOfTheRun(ground as any) : null, ground.cadenceStated ? ground.cadence : null, !!(ground as any).runsUntilEnded, (ground as any).workingDays ?? null, (ground as any).cadenceDays ?? null);
       const ask = (gaps[0] as { ask?: string } | undefined)?.ask ?? null;
       return {
         reply: forHumans([opened, ask].filter(Boolean).join(' ')),
@@ -3831,7 +3823,7 @@ export class GroundsService {
      */
     const openedWithNothingTyped = !history.some((h) => h.role === 'user' && (h.content ?? '').trim());
     const noEndSaid = aDailyCheckInWithNoEndSaid(ground as any);
-    const openedOn = isOpeningTurn && openedWithNothingTyped ? openingLine(theLengthWasChosen(ground as any) && !noEndSaid ? ground.timelineDays : null, ground.cadenceStated ? ground.cadence : null, !!(ground as any).runsUntilEnded || noEndSaid, (ground as any).workingDays ?? null, (ground as any).cadenceDays ?? null) : null;
+    const openedOn = isOpeningTurn && openedWithNothingTyped ? openingLine(theLengthWasChosen(ground as any) && !noEndSaid ? theLengthOfTheRun(ground as any) : null, ground.cadenceStated ? ground.cadence : null, !!(ground as any).runsUntilEnded || noEndSaid, (ground as any).workingDays ?? null, (ground as any).cadenceDays ?? null) : null;
     /*
      * FIX 4: NOTHING SAYS IT WILL BE RECORDED UNLESS SOMETHING IS ACTUALLY BEING PROPOSED THIS TURN.
      * "I will record this as your read of Ben" was once said with no `lead_read` or `expectation`
@@ -3904,7 +3896,7 @@ export class GroundsService {
             participantId: q.participantId,
             who: q.who,
             exactQuestion: q.exactQuestion?.trim() || plainQuestionFrom(q.question, q.who),
-            says: whatGroundworkWillAsk(q.who, q.exactQuestion?.trim() || plainQuestionFrom(q.question, q.who)),
+            says: whatTheAssistantWillAsk(q.who, q.exactQuestion?.trim() || plainQuestionFrom(q.question, q.who)),
             status: 'not yet kept',
           })),
         } : {}),
@@ -3929,9 +3921,9 @@ export class GroundsService {
    */
   private async whatThisCheckInAlreadyHolds(groundId: string, peopleWithAnExpectation: number): Promise<{ what: string; count: number }[]> {
     const [targets, lines, actions, docs] = await Promise.all([
-      this.prisma.groundObjective.count({ where: { groundId } }).catch(() => 0),
+      howManyTargetsNow(this.prisma, { groundId }),
       this.prisma.groundContextItem?.count?.({ where: { groundId, closedAt: null } })?.catch(() => 0) ?? Promise.resolve(0),
-      this.prisma.groundCommitment?.count?.({ where: { groundId, status: 'UNKNOWN' } })?.catch(() => 0) ?? Promise.resolve(0),
+      howManyPromisesNow(this.prisma, { groundId, status: 'UNKNOWN' }),
       this.prisma.groundDocument.count({ where: { groundId, visibility: 'OPEN' as any } }).catch(() => 0),
     ]);
     return [
@@ -3979,7 +3971,7 @@ export class GroundsService {
       const waiting: { name: string; target: number; ownerParticipantId: string | null }[] = Array.isArray(holds.waiting) ? holds.waiting : [];
       if (holds.takenAt || !waiting.length) continue;
       /* Only where the thing agreed to is this document's own line, read from its one field, not a pattern of its words. */
-      if (!lastAsked.includes(theDocumentLine(holds.fileName ?? d.fileName, holds.whatItIs))) continue;
+      if (!lastAsked.includes(theDocumentLine({ ...holds, fileName: holds.fileName ?? d.fileName }, { participantId: me.id }))) continue;
       return writeADocumentsNumbers(this.prisma, {
         groundId,
         documentId: d.id,
@@ -4010,11 +4002,7 @@ export class GroundsService {
    */
   private async whatIsOnThisCheckIn(groundId: string): Promise<{ heading: string; lines: string[] }[]> {
     const [targets, expectations, lines, actions] = await Promise.all([
-      this.prisma.groundObjective.findMany({
-        where: { groundId },
-        select: { name: true, target: true, ownerParticipantId: true },
-        orderBy: { sortOrder: 'asc' },
-      }).catch(() => [] as any[]),
+      theTargetsNow<any>(this.prisma, { groundId }, { select: { name: true, target: true, ownerParticipantId: true }, orderBy: { sortOrder: 'asc' } }),
       this.prisma.personObjective.findMany({
         where: { groundId },
         select: { text: true, participantId: true },
@@ -4022,14 +4010,10 @@ export class GroundsService {
       }).catch(() => [] as any[]),
       this.prisma.groundContextItem?.findMany?.({
         where: { groundId, closedAt: null },
-        select: { kind: true, text: true, aboutParticipantId: true, exactQuestion: true, questionConfirmedAt: true },
+        select: { kind: true, text: true, aboutParticipantId: true, saidAs: true, exactQuestion: true, questionConfirmedAt: true },
         orderBy: { createdAt: 'asc' },
       })?.catch(() => [] as any[]) ?? Promise.resolve([] as any[]),
-      this.prisma.groundCommitment?.findMany?.({
-        where: { groundId, status: 'UNKNOWN' },
-        select: { text: true, participantId: true, whenSaid: true },
-        orderBy: { createdAt: 'asc' },
-      })?.catch(() => [] as any[]) ?? Promise.resolve([] as any[]),
+      thePromisesNow<any>(this.prisma, { groundId, status: 'UNKNOWN' }, { select: { text: true, participantId: true, whenSaid: true }, orderBy: { createdAt: 'asc' } }),
     ]);
     const people = await this.prisma.groundParticipant.findMany({
       where: { groundId },
@@ -4062,7 +4046,7 @@ export class GroundsService {
         heading: 'Your own read of people and the questions you want asked (never quoted to them)',
         lines: [
           ...(lines as any[]).filter((l) => l.kind === 'ABOUT_A_PERSON').slice(0, 10).map((l) => `${who(l.aboutParticipantId) ?? 'somebody'}: ${l.text}`),
-          ...(lines as any[]).filter((l) => l.kind === 'QUESTION_FOR_PERSON').slice(0, 10).map((l) => `${l.questionConfirmedAt && l.exactQuestion ? 'confirmed, and asked word for word' : 'waiting for you to confirm it, and not asked until you do'}. ${whatGroundworkWillAsk(who(l.aboutParticipantId) ?? 'somebody', (l.exactQuestion ?? '').trim() || plainQuestionFrom(l.text, who(l.aboutParticipantId)))}`),
+          ...eachQuestionOnce((lines as any[]).filter((l) => l.kind === 'QUESTION_FOR_PERSON'), who).slice(0, 10).map(({ line: l, who: whom }) => `${l.questionConfirmedAt && l.exactQuestion ? 'confirmed, and asked word for word' : 'waiting for you to confirm it, and not asked until you do'}. ${whatTheAssistantWillAsk(whom, (l.exactQuestion ?? '').trim() || plainQuestionFrom(l.text, whom))}`),
           ...(lines as any[]).filter((l) => l.kind === 'BETWEEN_PEOPLE').slice(0, 6).map((l) => l.text as string),
         ],
       },
@@ -4081,11 +4065,10 @@ export class GroundsService {
         where: { groundId, closedAt: null },
         select: { id: true, text: true, kind: true },
       })?.catch(() => [] as any[]) ?? Promise.resolve([] as any[]),
-      this.prisma.groundObjective.findMany({ where: { groundId }, select: { id: true, name: true, target: true } }).catch(() => [] as any[]),
-      this.prisma.groundCommitment?.findMany?.({
-        where: { groundId, status: 'UNKNOWN' },
+      theTargetsNow<any>(this.prisma, { groundId }, { select: { id: true, name: true, target: true } }),
+      thePromisesNow<any>(this.prisma, { groundId, status: 'UNKNOWN' }, {
         select: { id: true, text: true, participantId: true, participant: { select: { email: true, nameGiven: true, user: { select: { firstName: true, lastName: true } } } } },
-      })?.catch(() => [] as any[]) ?? Promise.resolve([] as any[]),
+      }),
     ]);
     const out: AThingOnRecord[] = [];
     for (const l of lines as any[]) out.push({ id: l.id, what: 'line', text: l.text ?? '', kind: l.kind ?? null });
@@ -4498,10 +4481,10 @@ export class GroundsService {
 
   /** A no to keeping something for the organisation: the offer is deleted and nothing is kept. */
   async declineContextOffer(groundId: string, requestingUserId: string, offerId: string) {
-    const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { organizationId: true, initiatorId: true } });
+    const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { organizationId: true, initiatorId: true, scenario: true } });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     /* The same door as the conversation that made the offer (decisions 63 and 72). */
-    await this.mayConfirmSetupOn(ground, requestingUserId);
+    await this.mayConfirmSetupOn(ground, requestingUserId, { theLeadsOwn: true });
     await dropWhatWasOffered(this.prisma, { organizationId: ground.organizationId, offerId, userId: requestingUserId });
     return { changed: 'nothing', say: NOT_KEPT };
   }
@@ -4526,7 +4509,6 @@ export class GroundsService {
         id: true, initiatorId: true, timelineDays: true, runsUntilEnded: true, cadence: true, cadenceDays: true, brief: true, scenario: true,
         timelineStated: true, cadenceStated: true, endsAt: true, organizationId: true,
         participants: { select: { id: true, managingOnly: true, userId: true } },
-        objectives: { select: { id: true } },
       },
     });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
@@ -4537,7 +4519,7 @@ export class GroundsService {
      * ever. `confirmedByAdminNote` is the plain sentence, or null when the lead confirmed it
      * themselves, threaded into the rows this writes so the people it reaches are told who did it.
      */
-    const confirm = await this.mayConfirmSetupOn(ground, requestingUserId);
+    const confirm = await this.mayConfirmSetupOn(ground, requestingUserId, { theLeadsOwn: true });
     const confirmedByAdminNote = confirm.as === 'admin' ? confirmedByAnAdminSentence(confirm.confirmedByName, confirm.leadName) : null;
 
     /*
@@ -4560,7 +4542,7 @@ export class GroundsService {
     if (dto.leave) {
       const dates = readLeaveDates(dto.said);
       if (!dates) throw new BadRequestException(LEAVE_NOTHING_WAITING);
-      return { changed: 'leave request', say: await sendLeave(this.leaveSuite(), this.prisma, { userId: requestingUserId, organizationId: ground.organizationId }, dates) };
+      return { changed: 'leave request', say: whatWasDone(await sendLeave(this.leaveSuite(), this.prisma, { userId: requestingUserId, organizationId: ground.organizationId }, dates)) };
     }
 
     const openDocumentCount = await this.prisma.groundDocument.count({ where: { groundId, visibility: 'OPEN' } });
@@ -4574,7 +4556,7 @@ export class GroundsService {
     /* And how many people have something at all, so the chat does not ask again for what it just
        wrote down and nobody has seen yet - see ContextGaps.perPersonAnyCount. */
     const perPersonAny = new Set(objectiveRowsForGaps.filter((o) => o.text?.trim() && o.participantId).map((o) => o.participantId)).size;
-    const targetCount = await this.prisma.groundObjective.count({ where: { groundId } });
+    const targetCount = await howManyTargetsNow(this.prisma, { groundId });
     const gaps = contextGaps({
       targetCount,
       scenario: ground.scenario,
@@ -4989,7 +4971,10 @@ export class GroundsService {
   private async whatTheSetupsAssessmentGives(groundId: string, a: TheAssessment): Promise<WhatAPasteGives> {
     const said = (i: any, field: string) => String(i?.[field] ?? i?.words ?? '').replace(/\s+/g, ' ').trim();
     /* Every part of setup is the lead's (whoMaySee); what goes to the team goes through the writer's own places, chosen below. */
-    const lines = (items: any[] | undefined, field: string) => (items ?? []).map((i) => said(i, field)).filter(Boolean).map((t) => t.slice(0, 300));
+    /* A line the read says is one of her key facts said again is that key fact, already kept: matched by the key fact's id, never by words (D-073). */
+    const keyFacts = new Set(((await this.prisma.groundContextItem?.findMany?.({ where: { groundId, kind: ContextItemKind.KEY_FACT }, select: { id: true } })?.catch?.(() => [])) ?? []).map((k: any) => k.id));
+    const lines = (items: any[] | undefined, field: string) => (items ?? []).filter((i) => !(i?.keyFacts ?? []).some((id: string) => keyFacts.has(id)))
+      .map((i) => said(i, field)).filter(Boolean).map((t) => t.slice(0, 300));
     const people = await this.prisma.groundParticipant.findMany({
       where: { groundId },
       select: { id: true, email: true, nameGiven: true, roleAsDescribed: true, managingOnly: true, userId: true, partyType: true, user: { select: { firstName: true, lastName: true } } },
@@ -5008,10 +4993,13 @@ export class GroundsService {
       ? successLines.map((expectation) => ({ who: theNameWeUseFor(theOnePerson[0] as any), participantId: theOnePerson[0].id, expectation, targets: [] }))
       : [];
     const aboutPeople: WhatAPasteGives['aboutPeople'] = [];
+    /* A private note about nobody on the team is still hers, kept with her notes (D-073: "only if our lawyer clears the credit clause" was dropped). */
+    const herNotes: string[] = [];
     for (const n of a.setup?.privateNotes ?? []) {
       const who = n?.about ? whoThisNameIs(String(n.about), (people as any[]).filter((p) => !p.managingOnly) as any) : null;
       const note = said(n, 'note');
       if (who && note) aboutPeople.push({ who: theNameWeUseFor(who as any), participantId: who.id, observation: note.slice(0, 300) });
+      else if (note) herNotes.push(note.slice(0, 300));
     }
     /*
      * WHAT IS MEANT FOR THE TEAM GOES THROUGH ITS OWN PLACE, AND THE REST STAYS HERS (Hafsah, 4 November 2026). What success looks
@@ -5025,7 +5013,7 @@ export class GroundsService {
       unmatched: [],
       waysOfWorking: lines(a.setup?.rules, 'rule'),
       strategy: lines(a.setup?.strategy, 'strategy'),
-      notes: lines(a.setup?.notes, 'note'),
+      notes: [...lines(a.setup?.notes, 'note'), ...herNotes],
       openDecisions: lines((a.decisions ?? []).filter((d: any) => d?.state === 'waiting'), 'decision'),
       notSettled: [],
       aboutPeople,
@@ -5255,11 +5243,11 @@ export class GroundsService {
    * quietly publishing a judgement of them.
    */
   async shareLeadContext(groundId: string, requestingUserId: string, noteId: string) {
-    const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { initiatorId: true, organizationId: true } });
+    const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { initiatorId: true, scenario: true, organizationId: true } });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     /* Decision 63: the lead, or - only once the lead has left the organisation - an admin standing
        in for them. Was any admin of the organisation, at any time; narrowed here. */
-    const confirm = await this.mayConfirmSetupOn(ground, requestingUserId);
+    const confirm = await this.mayConfirmSetupOn(ground, requestingUserId, { theLeadsOwn: true });
     const confirmedByAdminNote = confirm.as === 'admin' ? confirmedByAnAdminSentence(confirm.confirmedByName, confirm.leadName) : null;
     const note = await this.prisma.leadContextNote.findFirst({ where: { id: noteId, groundId }, select: { id: true, participantId: true, audience: true } });
     if (!note) throw new NotFoundException('That note is no longer on this check-in, so refresh the page.');
@@ -5401,7 +5389,7 @@ export class GroundsService {
     change: { text?: string; audience?: 'LEAD_ONLY' | 'EVERYONE'; closed?: boolean },
   ) {
     if (typeof change?.text === 'string') change = { ...change, text: withoutBankDetails(change.text) };
-    const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { initiatorId: true, organizationId: true } });
+    const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { initiatorId: true, scenario: true, organizationId: true } });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     /* Decision 63: the lead, or - only once the lead has left the organisation - an admin standing
        in for them. Was any admin of the organisation, at any time; narrowed here. */
@@ -5440,23 +5428,7 @@ export class GroundsService {
    * every caller checks that first.
    */
   async theQuestionsForPeople(groundId: string): Promise<AQuestionForAPerson[]> {
-    const [lines, people] = await Promise.all([
-      (this.prisma.groundContextItem?.findMany?.({
-        where: { groundId, kind: ContextItemKind.QUESTION_FOR_PERSON, closedAt: null },
-        select: { id: true, text: true, aboutParticipantId: true, exactQuestion: true, questionConfirmedAt: true, confirmedByAdminNote: true },
-        orderBy: { createdAt: 'asc' },
-      }) ?? Promise.resolve([] as any[])).catch(() => [] as any[]),
-      this.prisma.groundParticipant.findMany({
-        where: { groundId },
-        select: { id: true, email: true, nameGiven: true, user: { select: { firstName: true, lastName: true } } },
-      }).catch(() => [] as any[]),
-    ]);
-    const nameOf = (pid: string | null | undefined) => {
-      const p = (people as any[]).find((x) => x.id === pid);
-      return p ? theNameWeUseFor(p as any) : 'somebody';
-    };
-    const cards = (lines as any[]).filter((l) => (l.text ?? '').trim()).map((l) => aQuestionAsTheLeadReadsIt(l, nameOf(l.aboutParticipantId)));
-    return [...cards.filter((c) => c.status === 'waiting'), ...cards.filter((c) => c.status === 'confirmed')];
+    return theQuestionsItAsks(this.prisma, groundId);
   }
 
   /** The lead's own questions, read by the lead or an admin in their organisation. */
@@ -5482,8 +5454,8 @@ export class GroundsService {
   async theQuestionForAPerson(
     groundId: string,
     requestingUserId: string,
-    said: { name: string; leadWords: string },
-  ): Promise<{ participantId: string; who: string; exactQuestion: string }> {
+    said: { name: string; leadWords: string; everyone?: boolean },
+  ): Promise<{ participantId: string; who: string; exactQuestion: string; people: { participantId: string; who: string; exactQuestion: string; leadWords: string }[] }> {
     const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { initiatorId: true, organizationId: true, ...WHAT_AN_ADMIN_NEEDS_TO_BE_GIVEN_ACCESS } });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     /* Decisions 63 and 72: the lead, or an admin only once the lead has left, as at the yes that keeps it
@@ -5494,14 +5466,24 @@ export class GroundsService {
       select: { id: true, email: true, nameGiven: true, roleAsDescribed: true, managingOnly: true, userId: true, user: { select: { firstName: true, lastName: true } } },
     });
     const onIt = people.filter((p) => !p.managingOnly);
-    const found = whoThisNameIs(said.name, onIt as any);
-    if (!found) {
-      throw new BadRequestException(`I cannot find anybody called ${said.name.trim()} on this check-in, so nothing was asked. Say the name as it is on the check-in and I will try again.`);
+    /* One person, several named (the model lists them with commas), or everybody in it: "ask Aisha and Faith this, word for word" (D-167). */
+    const names = said.name.split(',').map((n) => n.trim()).filter(Boolean);
+    const found = said.everyone ? onIt : names.map((n) => whoThisNameIs(n, onIt as any));
+    const missing = names.filter((_, i) => !said.everyone && !found[i]);
+    if (missing.length || !found.length) {
+      throw new BadRequestException(`I cannot find anybody called ${(missing[0] ?? said.name).trim()} on this check-in, so nothing was asked. Say the name as it is on the check-in and I will try again.`);
     }
-    const privateWords = [found.roleAsDescribed, ...(await this.theLeadsOwnWordsAbout(groundId, found.id))];
-    const exactQuestion = await this.theExactQuestionFor(found.id, found as any, said.leadWords, privateWords, said.leadWords);
-    if (!exactQuestion) throw new BadRequestException('I could not work out the question to ask, so nothing was asked. Say it again in a sentence.');
-    return { participantId: found.id, who: theNameWeUseFor(found as any), exactQuestion };
+    const several = found.length > 1;
+    const asked = [] as { participantId: string; who: string; exactQuestion: string; leadWords: string }[];
+    for (const p of [...new Map(found.map((f: any) => [f.id, f])).values()] as any[]) {
+      /* Each person's line is written to them ("Ask Faith: ..."), so her words are kept as they are for each. */
+      const leadWords = several ? said.leadWords.replace(/^Ask [^:]*:/, `Ask ${theFirstNameOfAParticipant(p) || theNameWeUseFor(p)}:`) : said.leadWords;
+      const privateWords = [p.roleAsDescribed, ...(await this.theLeadsOwnWordsAbout(groundId, p.id))];
+      const exactQuestion = await this.theExactQuestionFor(p.id, p, leadWords, privateWords, leadWords);
+      if (!exactQuestion) throw new BadRequestException('I could not work out the question to ask, so nothing was asked. Say it again in a sentence.');
+      asked.push({ participantId: p.id, who: theNameWeUseFor(p), exactQuestion, leadWords });
+    }
+    return { ...asked[0], people: asked };
   }
 
   /**
@@ -5512,29 +5494,133 @@ export class GroundsService {
   async keepAQuestionForAPerson(
     groundId: string,
     requestingUserId: string,
-    dto: { participantId: string; leadWords: string; exactQuestion: string },
+    dto: { participantId: string; leadWords: string; exactQuestion: string; everyRound?: boolean },
   ) {
-    const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { initiatorId: true, status: true, endState: true, scenario: true } });
+    const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { initiatorId: true, organizationId: true, status: true, endState: true, scenario: true } });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     const confirm = await this.mayConfirmSetupOn(ground, requestingUserId);
     const refused = whyItRefuses(ground.status, ground.endState, confirm.as === 'lead' ? 'the lead' : 'anybody else', ground.scenario);
     if (refused) throw new BadRequestException(refused);
     const person = await this.prisma.groundParticipant.findFirst({ where: { id: dto.participantId, groundId }, select: { id: true } });
     if (!person) throw new NotFoundException('That person is not on this check-in.');
-    const made = await this.prisma.groundContextItem.create({
+    /* Asked once (CHAT), or in every check-in (LEAD) when the lead asked for it each time; the sessions read which from the source. */
+    const made = await this.aQuestionLine(groundId, requestingUserId, dto, dto.everyRound ? 'LEAD' : 'CHAT');
+    return this.confirmQuestionForPerson(groundId, requestingUserId, made.id, { exactQuestion: dto.exactQuestion });
+  }
+
+  /** The one row a question for a person is: what the lead said, and the sentence that will be asked. Not confirmed here. */
+  private aQuestionLine(groundId: string, authorUserId: string, dto: { participantId: string; leadWords: string; exactQuestion: string }, source: string) {
+    return this.prisma.groundContextItem.create({
       data: {
         groundId,
         kind: ContextItemKind.QUESTION_FOR_PERSON,
         text: (withoutBankDetails(dto.leadWords) as string).trim().slice(0, 400),
         audience: ContextNoteAudience.LEAD_ONLY,
         aboutParticipantId: dto.participantId,
-        source: 'CHAT',
-        authorUserId: requestingUserId,
-        exactQuestion: dto.exactQuestion.slice(0, 400),
+        source: source as any,
+        authorUserId,
+        exactQuestion: (withoutBankDetails(dto.exactQuestion) as string).replace(/\s+/g, ' ').trim().slice(0, 400),
       },
       select: { id: true },
     });
-    return this.confirmQuestionForPerson(groundId, requestingUserId, made.id, { exactQuestion: dto.exactQuestion });
+  }
+
+  /**
+   * THE QUESTIONS SETUP SAID BACK, KEPT AS THE QUESTIONS THE CHECK-IN ASKS (20-day run, row 02.05; decided for the client, 17 December).
+   *
+   * Setup drafts each question, says it back word for word, and the lead keeps, changes or drops each one before she saves. Each kept
+   * question becomes the same row a question for a person always is, one per person it is for ("everyone" is each person in it, the lead
+   * and anybody only reading excepted), and the sessions ask that stored sentence word for word. Saving is the lead's yes, so a question
+   * is confirmed only when the person saving runs the check-in; where somebody else runs it (D-190), it waits for their yes on
+   * References and resources, like any question nobody has confirmed.
+   */
+  async keepTheQuestionsSetUpAsked(groundId: string, savedByUserId: string, questions: { who: string; question: string; sheSaidYes?: boolean }[]): Promise<number> {
+    if (!questions?.length) return 0;
+    const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { initiatorId: true } });
+    if (!ground) return 0;
+    const people = (await this.prisma.groundParticipant.findMany({
+      where: { groundId },
+      select: { id: true, email: true, nameGiven: true, managingOnly: true, partyType: true, user: { select: { firstName: true, lastName: true } } },
+    })).filter((p: any) => !p.managingOnly && p.partyType !== PartyType.INITIATOR);
+    /* Each question once for each person: the same sentence twice, or a save sent again, is not a second question (D-272W). */
+    const already = await (this.prisma.groundContextItem.findMany?.({
+      where: { groundId, kind: ContextItemKind.QUESTION_FOR_PERSON, closedAt: null },
+      select: { aboutParticipantId: true, exactQuestion: true },
+    }) ?? Promise.resolve([] as any[]));
+    const oneKey = (participantId: string, question: string) => `${participantId} ${question.replace(/\s+/g, ' ').trim().toLowerCase()}`;
+    const held = new Set((already as any[]).map((r) => oneKey(String(r.aboutParticipantId), String(r.exactQuestion ?? ''))));
+    let kept = 0;
+    let confirmed = 0;
+    for (const q of questions) {
+      const question = String(q?.question ?? '').trim();
+      if (!question) continue;
+      const forEveryone = THE_WHOLE_TEAM.test(String(q.who ?? '').trim());
+      const forWhom = forEveryone ? people : [whoThisNameIs(String(q.who), people as any)].filter(Boolean);
+      /*
+       * A QUESTION FOR SOMEBODY NOT ON IT YET WAITS FOR THEM, AND ONE FOR EVERYONE WAITS FOR WHOEVER COMES NEXT (the 19 December demo recording, F1.3).
+       * Saved before its people were added, the check-in kept none of its questions: each was kept only on somebody already in it. It is
+       * kept on the check-in with who it is for (`saidAs`), with her yes when she heard it word for word, and handed to each person it is for
+       * as they are added (handTheWaitingQuestionsTo).
+       */
+      if (forEveryone || !forWhom.length) {
+        const asked = (withoutBankDetails(question) as string).replace(/\s+/g, ' ').trim().slice(0, 400);
+        const waiting = await this.prisma.groundContextItem.findFirst({ where: { groundId, kind: ContextItemKind.QUESTION_FOR_PERSON, aboutParticipantId: null, closedAt: null, exactQuestion: asked }, select: { id: true } }).catch(() => null);
+        if (!waiting) {
+          await this.prisma.groundContextItem.create({ data: {
+            groundId, kind: ContextItemKind.QUESTION_FOR_PERSON, text: asked, saidAs: forEveryone ? 'everyone' : String(q.who).trim().slice(0, 120), exactQuestion: asked,
+            audience: ContextNoteAudience.LEAD_ONLY, source: 'LEAD', authorUserId: savedByUserId,
+            questionConfirmedAt: ground.initiatorId === savedByUserId && q.sheSaidYes === true ? new Date() : null,
+          } });
+        }
+      }
+      for (const p of forWhom as any[]) {
+        if (held.has(oneKey(p.id, question))) continue;
+        held.add(oneKey(p.id, question));
+        const made = await this.aQuestionLine(groundId, savedByUserId, { participantId: p.id, leadWords: question, exactQuestion: question }, 'LEAD');
+        kept += 1;
+        /* Saving is her yes only when she runs it and heard this question word for word and answered; otherwise it waits for her yes
+           on References and resources. The yes goes through the one door that confirms a question, never set here (decision 34). */
+        if (ground.initiatorId === savedByUserId && q.sheSaidYes === true) {
+          await this.confirmQuestionForPerson(groundId, savedByUserId, made.id, {});
+          confirmed += 1;
+        }
+      }
+    }
+    this.logger.log(`Ground ${groundId}: kept ${kept} question(s) from setup, ${confirmed} confirmed because the lead heard each one word for word and said yes.`);
+    return kept;
+  }
+
+  /**
+   * THE QUESTIONS WAITING ON A CHECK-IN, HANDED TO SOMEBODY AS THEY ARE ADDED. Each one for everyone, or for them by name, becomes their own
+   * question, the same row a question for a person always is, and is confirmed through the one door that confirms a question, by the lead,
+   * when the lead had already said yes to it at set-up. One for them by name is then theirs, and no longer waits.
+   */
+  async handTheWaitingQuestionsTo(groundId: string, participantId: string): Promise<number> {
+    const waiting: any[] = (await Promise.resolve(this.prisma.groundContextItem.findMany({
+      where: { groundId, kind: ContextItemKind.QUESTION_FOR_PERSON, aboutParticipantId: null, closedAt: null, exactQuestion: { not: null }, saidAs: { not: null } },
+      select: { id: true, saidAs: true, exactQuestion: true, questionConfirmedAt: true, authorUserId: true },
+    })).catch(() => [])) ?? [];
+    if (!waiting.length) return 0;
+    const [ground, person] = await Promise.all([
+      this.prisma.ground.findUnique({ where: { id: groundId }, select: { initiatorId: true } }),
+      this.prisma.groundParticipant.findFirst({ where: { id: participantId, groundId }, select: { id: true, email: true, nameGiven: true, managingOnly: true, partyType: true, user: { select: { firstName: true, lastName: true } } } }),
+    ]);
+    if (!ground || !person || person.managingOnly || person.partyType === PartyType.INITIATOR) return 0;
+    const theirs = new Set(((await Promise.resolve(this.prisma.groundContextItem.findMany({ where: { groundId, kind: ContextItemKind.QUESTION_FOR_PERSON, aboutParticipantId: participantId, closedAt: null }, select: { exactQuestion: true } })).catch(() => [])) ?? [])
+      .map((r: any) => String(r.exactQuestion ?? '').replace(/\s+/g, ' ').trim().toLowerCase()));
+    let handed = 0;
+    for (const w of waiting) {
+      const forEveryone = THE_WHOLE_TEAM.test(String(w.saidAs).trim());
+      if (!forEveryone && !whoThisNameIs(String(w.saidAs), [person] as any)) continue;
+      const question = String(w.exactQuestion).trim();
+      if (!theirs.has(question.replace(/\s+/g, ' ').toLowerCase())) {
+        const made = await this.aQuestionLine(groundId, w.authorUserId ?? ground.initiatorId, { participantId, leadWords: question, exactQuestion: question }, 'LEAD');
+        if (w.questionConfirmedAt) await this.confirmQuestionForPerson(groundId, ground.initiatorId, made.id, {}).catch((err: any) => this.logger.warn(`A question waiting on ${groundId} could not be confirmed for ${participantId}: ${err?.message ?? err}`));
+        handed += 1;
+      }
+      if (!forEveryone) await this.prisma.groundContextItem.update({ where: { id: w.id }, data: { closedAt: new Date() } }).catch(() => undefined);
+    }
+    return handed;
   }
 
   /**
@@ -5553,8 +5639,8 @@ export class GroundsService {
     requestingUserId: string,
     itemId: string,
     dto: { exactQuestion?: string | null } = {},
-  ): Promise<AQuestionForAPerson & { say: string }> {
-    const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { initiatorId: true, status: true, endState: true, scenario: true } });
+  ): Promise<AQuestionForAPerson & { say: string; everyRound: boolean }> {
+    const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { initiatorId: true, organizationId: true, status: true, endState: true, scenario: true } });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     /* Decision 63: the lead, or - only once the lead has left the organisation - an admin standing
        in for them. See mayConfirmSetupOn and who-may-confirm-setup.ts. */
@@ -5565,20 +5651,25 @@ export class GroundsService {
     if (refused) throw new BadRequestException(refused);
     const line = await this.prisma.groundContextItem.findFirst({
       where: { id: itemId, groundId, kind: ContextItemKind.QUESTION_FOR_PERSON },
-      select: { id: true, text: true, aboutParticipantId: true, exactQuestion: true, closedAt: true },
+      select: { id: true, text: true, aboutParticipantId: true, saidAs: true, exactQuestion: true, closedAt: true, source: true },
     });
     if (!line) throw new NotFoundException('That question is not on this check-in.');
-    if (line.closedAt) throw new BadRequestException('You left this question out. Open it again on the References and resources page first if you want it asked.');
-    if (!line.aboutParticipantId) throw new BadRequestException('This question is not for anybody on this check-in, so there is nobody to ask it.');
+    if (line.closedAt) throw new BadRequestException('You left this question out. Open it again on the Files page first if you want it asked.');
+    const forEveryone = !line.aboutParticipantId && THE_WHOLE_TEAM.test(String(line.saidAs ?? '').trim());
+    if (!line.aboutParticipantId && !forEveryone) throw new BadRequestException('This question is not for anybody on this check-in, so there is nobody to ask it.');
     const edited = typeof dto?.exactQuestion === 'string' ? (withoutBankDetails(dto.exactQuestion) as string).replace(/\s+/g, ' ').trim() : '';
     if (typeof dto?.exactQuestion === 'string' && !edited) throw new BadRequestException('Write the question as you want it asked first.');
     if (edited.length > 400) throw new BadRequestException('That is too long to ask as one question. Keep it to one or two sentences.');
+    /* A question for everyone is one question (eachQuestionOnce): keeping it keeps each person's copy of it, through this same door. */
+    if (forEveryone) {
+      for (const c of await this.copiesOfAQuestionForEveryone(groundId, line.exactQuestion)) await this.confirmQuestionForPerson(groundId, requestingUserId, c.id, dto);
+    }
     const people = await this.prisma.groundParticipant.findMany({
       where: { groundId },
       select: { id: true, email: true, nameGiven: true, user: { select: { firstName: true, lastName: true } } },
     });
     const person = people.find((p) => p.id === line.aboutParticipantId);
-    const who = person ? theNameWeUseFor(person as any) : 'somebody';
+    const who = forEveryone ? 'everyone in it' : person ? theNameWeUseFor(person as any) : 'somebody';
     const exactQuestion = edited || (line.exactQuestion ?? '').trim() || plainQuestionFrom(line.text, who);
     if (!exactQuestion) throw new BadRequestException('Write the question as you want it asked first.');
     const saved = await this.prisma.groundContextItem.update({
@@ -5588,12 +5679,22 @@ export class GroundsService {
     });
     this.logger.log(`Ground ${groundId}: ${confirm.as === 'lead' ? 'the lead' : 'an admin, because the lead has left'} confirmed a question for somebody${edited ? ', in their own changed words' : ''}.`);
     const card = aQuestionAsTheLeadReadsIt(saved as any, who);
-    return { ...card, say: `I have confirmed it. Groundwork will ask ${who} "${exactQuestion}" in their next check-in, word for word.` };
+    const everyRound = String(line.source ?? '') === 'LEAD';
+    return { ...card, everyRound, say: whatConfirmingSays([{ who, exactQuestion, everyRound }]) };
+  }
+
+  /** Each person's own copy of a question set up for everyone, still open (handTheWaitingQuestionsTo made them). */
+  private async copiesOfAQuestionForEveryone(groundId: string, exactQuestion: string | null | undefined): Promise<{ id: string }[]> {
+    if (!(exactQuestion ?? '').trim()) return [];
+    return (await Promise.resolve(this.prisma.groundContextItem.findMany({
+      where: { groundId, kind: ContextItemKind.QUESTION_FOR_PERSON, aboutParticipantId: { not: null }, closedAt: null, exactQuestion },
+      select: { id: true },
+    })).catch(() => [])) ?? [];
   }
 
   /** Not now: the question is left out, and is asked of nobody. Kept rather than deleted, like every line. */
   async declineQuestionForPerson(groundId: string, requestingUserId: string, itemId: string): Promise<{ id: string; status: 'left out'; say: string }> {
-    const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { initiatorId: true } });
+    const ground = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { initiatorId: true, organizationId: true, scenario: true } });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     /* Decision 63: the lead, or - only once the lead has left the organisation - an admin standing
        in for them. */
@@ -5601,14 +5702,17 @@ export class GroundsService {
     const confirmedByAdminNote = confirm.as === 'admin' ? confirmedByAnAdminSentence(confirm.confirmedByName, confirm.leadName) : null;
     const line = await this.prisma.groundContextItem.findFirst({
       where: { id: itemId, groundId, kind: ContextItemKind.QUESTION_FOR_PERSON },
-      select: { id: true, aboutParticipantId: true },
+      select: { id: true, aboutParticipantId: true, saidAs: true, exactQuestion: true },
     });
     if (!line) throw new NotFoundException('That question is not on this check-in.');
-    await this.prisma.groundContextItem.update({ where: { id: line.id }, data: { closedAt: new Date(), questionConfirmedAt: null, confirmedByAdminNote } });
+    /* A question for everyone is one question (eachQuestionOnce): leaving it out leaves out each person's copy of it too. */
+    const forEveryone = !line.aboutParticipantId && THE_WHOLE_TEAM.test(String(line.saidAs ?? '').trim());
+    const copies = forEveryone ? await this.copiesOfAQuestionForEveryone(groundId, line.exactQuestion) : [];
+    for (const id of [line.id, ...copies.map((c) => c.id)]) await this.prisma.groundContextItem.update({ where: { id }, data: { closedAt: new Date(), questionConfirmedAt: null, confirmedByAdminNote } });
     const person = line.aboutParticipantId
       ? await this.prisma.groundParticipant.findFirst({ where: { id: line.aboutParticipantId, groundId }, select: { id: true, email: true, nameGiven: true, user: { select: { firstName: true, lastName: true } } } }).catch(() => null)
       : null;
-    const who = person ? theNameWeUseFor(person as any) : 'anybody';
+    const who = forEveryone ? 'anybody in it' : person ? theNameWeUseFor(person as any) : 'anybody';
     return { id: line.id, status: 'left out', say: `I have left it out. Groundwork will not ask ${who} this question.` };
   }
 
@@ -5630,7 +5734,7 @@ export class GroundsService {
      * WHAT DOES NOT CHANGE: a note is still never quoted, and a note about a person is still never
      * shown to that person. Who may WRITE one is a different question from what one may be used for.
      */
-    const confirm = await this.mayConfirmSetupOn(ground, requestingUserId);
+    const confirm = await this.mayConfirmSetupOn(ground, requestingUserId, { theLeadsOwn: true });
     const confirmedByAdminNote = confirm.as === 'admin' ? confirmedByAnAdminSentence(confirm.confirmedByName, confirm.leadName) : null;
     const text = (dto.text ?? '').trim();
     if (!text) throw new BadRequestException('Write the note first, then add it.');
@@ -5709,7 +5813,7 @@ export class GroundsService {
    *
    * Same permission as its neighbours: the lead of this check-in, or an admin in this organisation.
    */
-  private async aSettingOnlyTheLeadMayChange(groundId: string, requestingUserId: string, verb: 'change' | 'read' = 'change') {
+  private async aSettingOnlyTheLeadMayChange(groundId: string, requestingUserId: string, verb: 'change' | 'read' = 'change', how: { theLeadsOwn?: boolean } = {}) {
     const ground = await this.prisma.ground.findUnique({
       where: { id: groundId },
       select: { initiatorId: true, organizationId: true, ...WHAT_AN_ADMIN_NEEDS_TO_BE_GIVEN_ACCESS },
@@ -5720,8 +5824,8 @@ export class GroundsService {
       select: { role: true, organizationId: true },
     });
     if (verb === 'change') {
-      /* Decision 119, H10: changing it is the lead's, and an admin's only once the lead has left. */
-      await this.mayConfirmSetupOn(ground, requestingUserId);
+      /* The lead's or an admin's (mayConfirmSetupOn); who sees whose numbers stays the lead's until she has left (`theLeadsOwn`). */
+      await this.mayConfirmSetupOn(ground, requestingUserId, how);
       return;
     }
     if (ground.initiatorId !== requestingUserId && !adminsThisOrg({ ...viewer, userId: requestingUserId }, ground)) {
@@ -5737,52 +5841,156 @@ export class GroundsService {
    * lead changes the brief. A setup the lead made herself carries the door's reading to the save instead. One of the kinds in
    * board/the-kind-of-work.ts, read with the model, and kept
    * only when the answer is exactly one of the eleven. Never over a lead's own choice: once the lead
-   * has set it, only the lead changes it. Best effort: a failed read leaves it as it was.
+   * has set it, only the lead changes it. A read that does not come back (the model timed out) leaves it as it was and is tried again at once,
+   * then after half a minute, two minutes and ten minutes, as the set-up reading is (D-03-R4-01: the kind stayed empty after one timeout).
    */
   async readTheKindOfWork(groundId: string): Promise<void> {
-    try {
-      const g = await this.prisma.ground.findUnique({
-        where: { id: groundId },
-        select: {
-          label: true, brief: true, endState: true, resolutionState: true, kindOfWorkSetBy: true, kindOfWork: true, organizationId: true,
-          /* The check-in's purpose (what it is for), never the people's job titles (Hafsah, 21 November 2026; theSetupWords). */
-          scenario: true,
-        },
-      });
-      if (!g || theReadingMustLeaveIt(g.kindOfWorkSetBy)) return;
-      /* A check-in that already has a kind keeps it, offered or not (docs/deploy.md, "Hidden at release"). */
-      const hasOne = oneOfTheKinds(g.kindOfWork);
-      /*
-       * THE ONE READING (which-situation-this-is.ts readTheSituationAndTheKind), the same call and prompt as the door's, on what the
-       * check-in is for and the words the lead or the admin wrote. A sales team runs in any situation, so the kind read is kept as read.
-       */
-      const words = theSetupWords(g, THE_SCENARIOS_IN_WORDS[(g as any).scenario as keyof typeof THE_SCENARIOS_IN_WORDS] ?? null, await whatTheLeadSaidAtSetUp(this.prisma, groundId));
-      if (!words.trim()) return;
-      const read = (await readTheSituationAndTheKind(this.anthropic, words))?.kind ?? null;
-      /*
-       * A SALES CHECK-IN KEEPS THE SALES KIND IT HOLDS (Release 1). "sales team" came in beside "sales org"; a check-in read as a
-       * sales org before keeps that, and one read as a sales team keeps that, when a later read of its words says the other. Only
-       * the lead moves it between the two (PATCH /grounds/:id/kind-of-work), so no existing check-in's kind is rewritten by a read.
-       */
-      if (read && hasOne && isASalesKind(read) && isASalesKind(hasOne)) return;
-      /* A kind not offered at release is never given to a check-in by the read; one it already holds stays. */
-      /* Or one the switchboard needs where its switch is on for this organisation (messages test, 19 October, finding 19). */
-      const kind = read && ((await aKindMayBeGiven(this.prisma, read, hasOne)) || (await aKindTheSwitchboardNeeds(this.prisma, read, (g as any).organizationId))) ? read : null;
-      if (read && !kind && hasOne) return;
-      /* The model call above can take seconds, and the lead (or a script) may choose a kind meanwhile.
-         So the write itself says "only if nobody else has chosen", in one statement, never a check
-         made before the call. A choice made in the meantime is left exactly as it is. */
-      const written = await this.prisma.ground.updateMany({
-        where: { id: groundId, OR: [{ kindOfWorkSetBy: null }, { kindOfWorkSetBy: 'read' }] },
-        data: { kindOfWork: kind, kindOfWorkSetBy: kind ? 'read' : null },
-      });
-      /* A kind where there was none: the sessions already finished are read for their records now (15 October). */
-      if (kind && !hasOne && (written as any)?.count) {
-        this.events?.emit?.(GroundworkEvents.KIND_OF_WORK_READ, { groundId } satisfies KindOfWorkReadEvent);
-      }
-    } catch (err: any) {
-      this.logger.warn(`Reading the kind of work for ${groundId} failed: ${err?.message}`);
+    const landed = await this.writeTheReadOfItsBoard(groundId).then(() => true, (err: any) => {
+      this.logger.warn(`Reading the kind of work for ${groundId} failed: ${err?.message}; trying again`);
+      return false;
+    });
+    if (!landed) {
+      void readUntilItLands(
+        () => this.writeTheReadOfItsBoard(groundId),
+        (err, tried, willTryAgain) => this.logger.warn(`Reading the kind of work for ${groundId} failed again (try ${tried}): ${err?.message}${willTryAgain ? '; trying again' : '; giving up'}`),
+      );
     }
+  }
+
+  /** The read of its board, written where nobody chose it meanwhile. Throws where the read did not come back, so it can be tried again. */
+  private async writeTheReadOfItsBoard(groundId: string): Promise<void> {
+    const sets = await this.whatTheReadOfItsBoardSets(groundId);
+    if (!sets) return;
+    /* A new kind: the items on record are filed for its board first, and written with the kind, so the board is never empty while the
+       check-ins are read again (P5: D-12-R12-02), by the same read of what each item is that counted the boards (what-each-item-is.ts). */
+    const moves = sets.kind && sets.kind !== sets.had ? theItemsFiledForANewBoard(sets.items, sets.kind) : [];
+    /* The model call can take seconds, and the lead (or a script) may choose a kind meanwhile.
+       So the write itself says "only if nobody else has chosen", in one statement, never a check
+       made before the call. A choice made in the meantime is left exactly as it is. */
+    const written = await this.prisma.ground.updateMany({
+      where: { id: groundId, OR: [{ kindOfWorkSetBy: null }, { kindOfWorkSetBy: 'read' }, { kindOfWork: null }] },
+      data: { kindOfWork: sets.kind, kindOfWorkSetBy: sets.setBy, ...(sets.scenario ? { scenario: sets.scenario as any } : {}) },
+    });
+    if ((written as any)?.count) for (const m of moves) await (this.prisma as any).workItem.update({ where: { id: m.id }, data: { kind: m.kind } }).catch(() => undefined);
+    /* A kind where there was none, or a new one: the sessions already finished are read for their records now (15 October). */
+    if (sets.kind && sets.kind !== sets.had && (written as any)?.count) {
+      this.events?.emit?.(GroundworkEvents.KIND_OF_WORK_READ, { groundId } satisfies KindOfWorkReadEvent);
+    }
+  }
+
+  /**
+   * WHAT THE READ OF A CHECK-IN'S BOARD WOULD SET, WRITING NOTHING (fix round 3): its kind of work, or the situation's own board (no kind, kept
+   * as read), and a situation where a general read moves. Null where the read leaves it as it is. readTheKindOfWork writes it; a repair script
+   * says it first.
+   */
+  async whatTheReadOfItsBoardSets(groundId: string): Promise<{ kind: KindOfWork | null; setBy: 'read' | null; scenario: string | null; had: KindOfWork | null; ownBoard: boolean; items: WhatAnItemIs[] } | null> {
+    const g = await this.prisma.ground.findUnique({
+      where: { id: groundId },
+      select: {
+        label: true, brief: true, endState: true, resolutionState: true, kindOfWorkSetBy: true, kindOfWork: true, organizationId: true, checkInType: true, checkInTypeConfirmedAt: true,
+        /* The check-in's purpose (what it is for), never the people's job titles (Hafsah, 21 November 2026; theSetupWords). */
+        scenario: true,
+        /* Who is in it by where they come from, so the kind is chosen by fit (Hafsah, 17 December 2026); its targets are read below. */
+        participants: { where: { leftAt: null }, select: { partyType: true, organisationGiven: true } },
+      },
+    });
+    /* And what it tracks, its targets, from where each thing stands. */
+    if (g) (g as any).objectives = await theTargetsNow(this.prisma, { groundId }, { select: { name: true, target: true, unit: true, dueOn: true, ownerParticipantId: true } });
+    /* A check-in that already has a kind keeps it, offered or not (docs/deploy.md, "Hidden at release"); one with none is always read. */
+    const hasOne = g ? oneOfTheKinds(g.kindOfWork) : null;
+    /* And one whose type was confirmed has its board from that, so no read moves it. */
+    if (!g || (hasOne && theReadingMustLeaveIt(g.kindOfWorkSetBy)) || theTypeOnRecord(g).confirmed) return null;
+    /* A new hire's, an evaluation's and an agreement's check-ins have boards of their own, drawn for what they are for, never by a kind. */
+    if (!hasOne && hasABoardOfItsOwn((g as any).scenario)) return null;
+    /*
+     * THE ONE READING (which-situation-this-is.ts readTheSituationAndTheKind), the same call and prompt as the door's, on what the
+     * check-in is for and the words the lead or the admin wrote. A sales team runs in any situation, so the kind read is kept as read.
+     */
+    /* What each item on record is, whatever board it is filed under: the board's count, and the filing for a new board (Q5b). */
+    const items = await theItemsOnRecord(this.prisma, groundId);
+    /* The lead's own words, never the situation stored. That situation was itself an earlier read (or the kind's), and told back as "what it is
+       for" the read only repeated it: a kiosk handover stayed a pulse, a mood check stayed a workplan, and a question about what slows the
+       team down stayed client delivery (D-12-R3-03, D-09-R3-01, D-09-R3-02). */
+    const herWords = theSetupWords(g, null, await whatTheLeadSaidAtSetUp(this.prisma, groundId));
+    /* And what the organisation does, so an item is read as a board's only where that is the organisation's own work (retest 33, D-10-R26-01). */
+    const theOrganisation = await whatTheOrganisationDoes(this.prisma, (g as any).organizationId);
+    const whatEachIs = await whatEachItemIs(this.anthropic as any, items, [herWords, whatACheckInTracks(g as any), theOrganisation].filter((w) => w.trim()).join('\n\n'));
+    if (!whatEachIs) throw new Error('The read of what each item is did not come back');
+    const words = [
+      herWords,
+      whatACheckInTracks(g as any),
+      /* And what its record holds so far, so the board is scored against the check-in's own work, not only its first words (M5). */
+      whatItsRecordHolds(items),
+      theOrganisation,
+    ].filter((w) => w.trim()).join('\n\n');
+    if (!words.trim()) return null;
+    /* The board is chosen by fit: a kind of work, or the situation's own board where that shows the work best (fix round 3, D-08-02). A
+       failed read leaves everything as it was. */
+    /* The board it has stays where it would list as much as any other (readTheClassification), so the same record keeps the same board (P5). */
+    /* Where the record holds items, the board is the one that lists the most of them by what each is, and never the situation's own (Q5, Q5b). */
+    const reading = await readTheSituationAndTheKind(this.anthropic, words, undefined, hasOne ?? (g.kindOfWorkSetBy === 'read' ? THE_SITUATIONS_OWN_BOARD : null), whatEachIs.map((i) => i.is));
+    /* No answer is a read that did not come back, never a read that leaves it: readTheKindOfWork tries it again (D-03-R4-01). */
+    if (!reading) throw new Error('The read of its board did not come back');
+    /* Read as the same situation, it keeps only a kind that situation takes, as at the set-up (theKindItMayKeep). */
+    const read = reading.kind && (reading.scenario !== (g as any).scenario || theScenarioTakes(reading.scenario, theTypeOfAKind(reading.kind))) ? reading.kind : null;
+    /*
+     * A SALES CHECK-IN KEEPS THE SALES KIND IT HOLDS (Release 1). "sales team" came in beside "sales org"; a check-in read as a
+     * sales org before keeps that, and one read as a sales team keeps that, when a later read of its words says the other. Only
+     * the lead moves it between the two (PATCH /grounds/:id/kind-of-work), so no existing check-in's kind is rewritten by a read.
+     */
+    if (read && hasOne && isASalesKind(read) && isASalesKind(hasOne)) return null;
+    /* A kind not offered at release is never given to a check-in by the read; one it already holds stays. */
+    /* Or one the switchboard needs where its switch is on for this organisation (messages test, 19 October, finding 19). */
+    const kind = read && ((await aKindMayBeGiven(this.prisma, read, hasOne)) || (await aKindTheSwitchboardNeeds(this.prisma, read, (g as any).organizationId))) ? read : null;
+    if (read && !kind && hasOne) return null;
+    /* A general read takes the situation the reading is sure of, by the set-up's own rule (whatTheReadingSets), so targets with owners and
+       dates that land later get the targets board (D-02-R1-03). Then a kind that runs as another situation takes it. */
+    const situation = theSituationARereadSets((g as any).scenario, reading) ?? (g as any).scenario;
+    const runsAs = theSituationTheKindRunsAs(situation, kind) ?? (situation !== (g as any).scenario ? situation : null);
+    /* The situation's own board, chosen by the read, is kept as read with no kind, so the board is not read for one again on every open. The
+       board for updates is never given (itsOwnBoardMayBeGiven): a read that names it is no read, and the board stays as it was.
+       It is the own board of the situation the read named, never of another (R4-03, retest 6): "Ruth is new, add her. She checks the cold chain
+       fridges" was read as a new hire with its own board, and the check-in was given the targets board of the OKR situation it was stored as,
+       which no read chose, and kept it as chosen with no kind, so it was never read again. */
+    const itsSituation = runsAs ?? (g as any).scenario;
+    const ownBoard = !kind && !!reading.ownBoard && reading.scenario === itsSituation && itsOwnBoardMayBeGiven(itsSituation);
+    if (!kind && !ownBoard) return null;
+    return { kind, setBy: 'read', scenario: runsAs, had: hasOne, ownBoard, items: whatEachIs };
+  }
+
+  /**
+   * A CHECK-IN WITH NO KIND IS READ FOR ONE BY FIT BEFORE ITS BOARD IS BUILT (Hafsah, 17 December 2026: "never give the generic board").
+   * An empty kind, or a "none" stored before, is a kind not read yet, so the board is always chosen from what the check-in tracks. A new
+   * hire's, an evaluation's and an agreement's check-ins keep the boards of their own (readTheKindOfWork).
+   */
+  /**
+   * ONCE HER TARGETS LAND, THE KIND IS READ AGAIN WITH THEM (D-02-R1-03). Kwabena's "R02 Client deposit files" was read from his first
+   * message, before any target, as an office's open items, and kept that board after 18 targets with owners and dates arrived. A kind the
+   * read gave is read again with what the check-in now tracks; a kind the lead chose is never touched (readTheKindOfWork).
+   */
+  /*
+   * AND EACH TIME THE RECORD MOVES (20-day run, retest 11, D-12-R10-03; fix round 30, DJ). The read scores every board against what the record
+   * holds so far (whatItsRecordHolds), but it ran only at set-up and when targets landed, so a kiosk handover read as "a government programme"
+   * from its first words kept that board. It then ran when a check-in's lines landed, and S3-10's record, which grew through other lanes, was
+   * never read again. The one follower of the record-changed event reads it whenever the story is written again (reports.listener).
+   */
+  @OnEvent(GroundworkEvents.SETUP_READ, { async: true })
+  async aKindOnceTheTargetsLand(e: { groundId: string }): Promise<void> {
+    await this.readTheKindOfWork(e.groundId).catch(() => undefined);
+  }
+
+  /** True where the check-in still has no kind after the read and is drawn by its kind (not a new hire's, an evaluation's or an agreement's). */
+  async aKindByFitWhereItHasNone(groundId: string): Promise<boolean> {
+    const before = async () => (await this.prisma.ground.findUnique({ where: { id: groundId }, select: { kindOfWork: true, kindOfWorkSetBy: true, scenario: true, checkInType: true, checkInTypeConfirmedAt: true } })) as any;
+    const g = await before();
+    /* Read already, with the situation's own board as the fit, is chosen (kindOfWorkSetBy 'read' and no kind), where that situation still has
+       an own board to give: a delivery situation's was the generic targets board, so one stored that way is read for its kind (fix plan 9, L3). */
+    /* And one whose type was confirmed has its board from that type (theTypeOnRecord), which the read leaves alone. Asked only for a kind here, an
+       invoices check-in with its type agreed at set-up read "Groundwork is choosing the board" on every open, for good (the Busara run, B4.2). */
+    const chosen = (x: any) => !!x && (theTypeOnRecord(x).confirmed || !!oneOfTheKinds(x.kindOfWork) || (x.kindOfWorkSetBy === 'read' && itsOwnBoardMayBeGiven(x.scenario)) || hasABoardOfItsOwn(x.scenario));
+    if (!g || chosen(g)) return false;
+    await this.readTheKindOfWork(groundId);
+    return !chosen(await before());
   }
 
   /**
@@ -5794,9 +6002,10 @@ export class GroundsService {
     await this.aSettingOnlyTheLeadMayChange(groundId, requestingUserId);
     const data: Record<string, any> = {};
     if (body.kind !== undefined) {
-      const kind = body.kind === null ? null : oneOfTheKinds(body.kind);
-      if (body.kind !== null && !kind) {
-        throw new BadRequestException(`That is not one of the kinds of work Groundwork knows. Choose one of these: ${KINDS_OF_WORK.join(', ')}.`);
+      /* Never the generic board (Hafsah, 17 December 2026): a kind can be changed to another, never taken off. */
+      const kind = oneOfTheKinds(body.kind);
+      if (!kind) {
+        throw new BadRequestException(`Choose the kind of work that fits this check-in best, one of these: ${KINDS_OF_WORK.join(', ')}.`);
       }
       if (kind) {
         const holds = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { kindOfWork: true, organizationId: true } });
@@ -5807,6 +6016,10 @@ export class GroundsService {
       }
       data.kindOfWork = kind;
       data.kindOfWorkSetBy = 'lead';
+      /* The situation follows a kind it cannot run as (D-370W). */
+      const now: any = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { scenario: true } }).catch(() => null);
+      const runsAs = theSituationTheKindRunsAs(now?.scenario, kind);
+      if (runsAs) data.scenario = runsAs;
     }
     if (body.stages !== undefined) {
       const own = Array.isArray(body.stages) ? body.stages.filter((s) => typeof s === 'string' && s.trim()).map((s) => s.trim().slice(0, 60)).slice(0, 12) : [];
@@ -5854,8 +6067,8 @@ export class GroundsService {
   }
 
   /**
-   * THE LEAD CONFIRMS THE TYPE (Release 2, the switchboard foundation; board/the-switchboard.ts). Written only here, only by the
-   * lead (or an admin once the lead has left, as every setting), only where the organisation's Release 2 switch is on, and only a
+   * THE LEAD CONFIRMS THE TYPE (Release 2, the switchboard foundation; board/the-switchboard.ts). Written here, and at the save where
+   * it was said back and agreed (create), only by the lead (or an admin once the lead has left, as every setting), only where the organisation's Release 2 switch is on, and only a
    * type this check-in's scenario offers. Nothing else writes it, so no existing check-in's type is ever rewritten. Refusals are
    * full sentences, and nothing is written with one.
    */
@@ -5864,7 +6077,7 @@ export class GroundsService {
     const g = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { id: true, scenario: true, organizationId: true } });
     if (!g) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     if (!(await theRelease2CollectionsIsOn(this.prisma, g.organizationId))) {
-      throw new BadRequestException('Choosing the type of a check-in is not open to your organisation yet, so nothing was changed.');
+      throw new BadRequestException('Your organisation cannot choose the type of a check-in yet, so nothing was changed.');
     }
     const offered = TYPES_A_SCENARIO_OFFERS[g.scenario as GroundScenario];
     if (!offered) throw new BadRequestException('This check-in has no type to choose. Its kind of work decides its board.');
@@ -5880,7 +6093,7 @@ export class GroundsService {
   }
 
   async setWhoSeesTargets(groundId: string, requestingUserId: string, everybody: boolean) {
-    await this.aSettingOnlyTheLeadMayChange(groundId, requestingUserId);
+    await this.aSettingOnlyTheLeadMayChange(groundId, requestingUserId, 'change', { theLeadsOwn: true });
     return this.prisma.ground.update({
       where: { id: groundId },
       data: { whoSeesTargets: everybody ? 'EVERYBODY' : 'THEIR_OWN' },
@@ -5957,7 +6170,7 @@ export class GroundsService {
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
 
     /* Decision 119, H10: the lead, or an admin once the lead has left. */
-    await this.mayConfirmSetupOn(ground, requestingUserId);
+    await this.mayConfirmSetupOn(ground, requestingUserId, { theLeadsOwn: true });
 
     return this.prisma.ground.update({
       where: { id: groundId },
@@ -6141,34 +6354,14 @@ export class GroundsService {
         ? 'Nobody can be invited yet: nothing has been said about what this check-in is for. You are '
           + 'running this check-in rather than taking part in it, so it has to come from you in '
           + 'writing - write the brief, say what you expect of somebody, or add a document or a note '
-          + 'on the References and resources tab.'
+          + 'on the Files tab.'
         : 'Nobody can be invited yet: nothing has been said about what this check-in is for. Write the '
-          + 'brief, say what you expect of somebody, add a document or a note on the References and resources tab, or do '
+          + 'brief, say what you expect of somebody, add a document or a note on the Files tab, or do '
           + 'your own check-in first.',
     );
   }
 
-  /**
-   * IS THERE A SEAT FOR THIS PERSON. One question, asked wherever an admin's yes gives somebody a seat: adding them to a check-in,
-   * setting one up with them on it, and approving one they are named on (Hafsah, 26 November 2026). An existing member here
-   * already holds one, and adding them to a second check-in costs nothing. `db` is the transaction when there is one, so the
-   * people given a seat a moment ago in the same set-up are counted.
-   */
-  private async isThereASeatFor(db: any, organizationId: string, email: string): Promise<SeatAnswer> {
-    const alreadyHereWithASeat = await db.user.count({ where: { email: email.toLowerCase(), ...seatsIn(organizationId) } });
-    if (alreadyHereWithASeat) return { room: true };
-    /* Fix list item 6: on a plan that can add seats there is no limit (`seatsLeft` is null); the person is an extra seat. */
-    const noLimit = typeof (this.billing as any).seatsMayHaveChanged === 'function'
-      && (await this.billing.seatsLeft(organizationId).catch(() => 0)) === null;
-    if (noLimit) { this.billing.seatsMayHaveChanged(organizationId); return { room: true }; }
-    const [seatsTaken, seatsIncluded] = await Promise.all([
-      db.user.count({ where: seatsIn(organizationId) }),
-      this.billing.seatsIncludedFor(organizationId),
-    ]);
-    return whetherThereIsRoomForOneMore({ seatsTaken, seatsIncluded });
-  }
-
-  async addParticipant(groundId: string, organizationId: string, initiatorId: string, dto: AddParticipantDto) {
+  async addParticipant(groundId: string, organizationId: string, initiatorId: string, dto: AddParticipantDto, opts: { mailAfterTheAnswer?: boolean } = {}) {
     /* A colleague picked by id (U.4): their address is looked up here, never sent to the page. */
     /**
      * THEIR REAL NAME, CARRIED FORWARD WITH THE ADDRESS (U.8 re-review).
@@ -6247,10 +6440,13 @@ export class GroundsService {
       where: { id: groundId, organizationId, status: GroundStatus.AWAITING_APPROVAL },
       select: { id: true },
     });
-    const heldForApproval = !!pending;
 
     const ground = await this.prisma.ground.findFirst({ where: { id: groundId, organizationId } });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
+    /* A check-in waiting for its lead to confirm it holds its invitations the same way, and confirmLead sends them, once (D-163). */
+    const waitsForTheLead = ground.status === GroundStatus.AWAITING_LEAD;
+    const heldForApproval = !!pending || waitsForTheLead;
+    const whoseYes = waitsForTheLead ? 'the person who runs it confirms it' : 'an admin accepts this check-in';
 
     /**
      * NOBODY IS ADDED TO A GROUND THAT HAS ENDED, OR ONE THAT IS HELD.
@@ -6297,11 +6493,17 @@ export class GroundsService {
      */
     const isInitiator = ground.initiatorId === initiatorId;
     const isSetupAdmin = !!ground.createdByUserId && ground.createdByUserId === initiatorId;
-    if (!isInitiator && !isSetupAdmin) {
-      throw new ForbiddenException('Only the person who runs this check-in, or the admin who set it up, can add someone, so ask one of them.');
+    /* An admin of the organisation adds people to any of its check-ins, as she already sends invitations again and takes people off (Halden
+       run, issue 5: Patience, the office's admin, invites the team to the check-ins Fatima runs). */
+    const anAdminHere = !isInitiator && !isSetupAdmin && isAnAdminOf(organizationId, await howTheyStandIn(this.prisma, initiatorId, organizationId));
+    if (!isInitiator && !isSetupAdmin && !anAdminHere) {
+      throw new ForbiddenException('Only the person who runs this check-in, the admin who set it up, or an admin of the organisation can add someone, so ask one of them.');
     }
 
     const initiator = await this.prisma.user.findUnique({ where: { id: initiatorId } });
+    /* An admin whose own address is not confirmed yet writes to nobody else (invitations-wait-for-their-address.ts). */
+    const heldForTheirAddress = theirAddressWaits(initiator);
+    const theyAreToldWhy = heldForTheirAddress ? await theInvitationsWaitFor(this.prisma, this.email, initiator!, colleagueName ?? dto.displayName ?? null) : null;
 
     // Magic-link invite token, persisted on the participant. They accept it to
     // create/link a user, set userId, and enter their private check-in.
@@ -6318,9 +6520,17 @@ export class GroundsService {
       where: { groundId, email: dto.email.toLowerCase() },
     });
     if (existing) {
+      /* The lead named among the people in it ("Jabari and me", her own side of an agreement) takes part like anybody else (D-08-04, D-09-04). */
+      if (existing.partyType === PartyType.INITIATOR && (existing as any).managingOnly) {
+        await theLeadTakesPart(this.prisma, groundId, existing.id);
+        return { ...theInvitedRowAsServed({ ...existing, managingOnly: false } as any), alreadyInvited: false, saying: 'You are one of the people in it now, so you are asked like everybody else.' };
+      }
       if (existing.userId !== null) throw new BadRequestException('That person is already in this check-in, so there is no need to add them again.');
-      /* Somebody from another organisation is a guest here from now, not only once they click (U.4 review). */
-      await aGuestHereIfTheyAreFromElsewhere(this.prisma as any, ground.organizationId, dto.email);
+      /* Added again: placed by the one owner, as on the first add (a guest here from now, not only once they click; U.4 review). */
+      if (ground.status !== GroundStatus.AWAITING_APPROVAL) {
+        const byAnAdmin = isAnAdminOf(organizationId, await howTheyStandIn(this.prisma, initiatorId, organizationId));
+        await theirPlaceHereOnceAdded(this.prisma as any, ground.organizationId, dto.email, { name: dto.displayName ?? null, byAnAdmin, addedBy: initiatorId, groundId, from: dto.organisationGiven ?? null, seatsIncluded: byAnAdmin ? await this.billing.theSeatsThePlanIncludes(organizationId) : undefined });
+      }
       /**
        * KEEP THE TOKEN. Re-adding somebody who hasn't accepted yet used to mint a
        * new token and overwrite the old one, which silently killed the first
@@ -6334,27 +6544,22 @@ export class GroundsService {
       const freshToken = existing.inviteToken ?? crypto.randomBytes(32).toString('hex');
       const freshExpiry = inviteExpiryFrom();
       /* While the check-in waits for an admin, nobody is written to, whether this is the first time or the second (the approval sends it, once). */
+      if (theyAreToldWhy) return { ...theInvitedRowAsServed(existing), alreadyInvited: false, notInvitedBecause: 'address_not_confirmed' as const, saying: theyAreToldWhy };
       if (heldForApproval) {
         return {
           ...theInvitedRowAsServed(existing),
           alreadyInvited: false,
           notInvitedBecause: 'waiting_for_approval' as const,
-          saying: `The invitation to ${dto.email.toLowerCase()} will go as soon as an admin accepts this check-in.`,
+          saying: `The invitation to ${dto.email.toLowerCase()} will go as soon as ${whoseYes}.`,
         };
       }
       await this.prisma.groundParticipant.update({
         where: { id: existing.id },
         data: { inviteToken: freshToken, inviteTokenExpiresAt: freshExpiry, notifiedAt: null },
       });
-      const emailResult = await this.email.sendTheInviteThisGroundSends(
-        ground,
-        dto.email.toLowerCase(),
-        `${initiator?.firstName ?? 'A founder'}`,
-        freshToken,
-        dto.note,
-        { kind: 'PARTICIPANT_INVITE', participantId: existing.id, groundId: ground.id },
-      );
-      await this.prisma.groundParticipant.update({ where: { id: existing.id }, data: { notifiedAt: new Date() } });
+      const phoneNotKept = await this.theirNumberKeptFirst(groundId, existing.id, organizationId, initiatorId, anAdminHere, dto.phone);
+      const emailResult = await this.sendTheInvitation(ground, { id: existing.id, email: dto.email.toLowerCase(), token: freshToken }, { note: dto.note });
+      await this.theInvitationWent(existing.id, emailResult);
       /*
        * AND SAY SO. Re-sending is right (the comment above says why), but it was silent: the
        * organiser typed an address they had already invited, got a 201 identical to a first
@@ -6367,8 +6572,10 @@ export class GroundsService {
       return {
         ...theInvitedRowAsServed(existing),
         devUrl: emailResult?.devUrl,
+        onWhatsApp: emailResult.onWhatsApp,
+        ...(phoneNotKept ? { phoneNotKept } : {}),
         alreadyInvited: true,
-        saying: `${dto.email.toLowerCase()} was already invited and has not opened it yet. I have sent the invitation again - it uses the same link.`,
+        saying: `${dto.email.toLowerCase()} was already invited and has not opened it yet. I have sent the invitation again, and it uses the same link.`,
       };
     }
 
@@ -6436,7 +6643,8 @@ export class GroundsService {
      */
     /* An admin adding them is the yes; anybody else's addition of somebody new here waits a week for one, checking in meanwhile, so no seat is asked about yet (Hafsah, 26 November 2026). */
     const addedByAnAdmin = isAnAdminOf(organizationId, await howTheyStandIn(this.prisma, initiatorId, organizationId));
-    const waitingForASeat: SeatAnswer = addedByAnAdmin ? await this.isThereASeatFor(this.prisma, organizationId, dto.email) : { room: true };
+    /* Answered by the placement below, which counts the seats under the organisation's lock. */
+    let waitingForASeat: SeatAnswer = { room: true };
 
     // SEQUENTIAL cadence: the lead's own session 1 must complete before a newly
     // added participant's session 1 opens - otherwise the team could check in
@@ -6449,24 +6657,10 @@ export class GroundsService {
      * choice ("Now", "Tomorrow" or a date) only held the invitation back; the session itself had no
      * gate, so anybody holding the link could answer session 1 before the check-in started. A start
      * still to come now opens session 1 on that day. "Now", or a start already passed, stays null.
+     * And never before the check-in's first set day (Msingi round 5, R5-1): a weekly Friday check-in
+     * set up on Sunday opens everybody's first session on Friday.
      */
-    const theStartChosen = [startsAt, (ground as any).startsAt ? new Date((ground as any).startsAt) : null]
-      .filter((d): d is Date => !!d && d.getTime() > Date.now())
-      .sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
-    let session1AvailableFrom: Date | null = theStartChosen;
-    if (ground.cadence === Cadence.SEQUENTIAL) {
-      const leadCompletedSession1 = await this.prisma.checkIn.findFirst({
-        where: {
-          groundId,
-          participant: { partyType: PartyType.INITIATOR },
-          sessionNumber: 1,
-          status: CheckInStatus.COMPLETED,
-        },
-      });
-      if (!leadCompletedSession1) {
-        session1AvailableFrom = new Date('9999-12-31T00:00:00.000Z'); // max JS date - "locked" sentinel
-      }
-    }
+    const session1AvailableFrom = await this.whenTheirFirstCheckInOpens(ground, startsAt);
 
     /*
      * WHAT THIS CALL CHANGED, so a failed invitation can put it back. See the rollback below: the
@@ -6481,8 +6675,14 @@ export class GroundsService {
 
     /* After every refusal above, so a refused add leaves nothing behind (U.4 review). Held when there
        is no seat for them: a guest with an account takes a seat (U.4 re-review). */
-    /* Placed here now, whoever added them: a seat at an admin's yes, or in with no seat yet and a week for an admin to say yes (Hafsah, 26 November 2026). */
-    await theirPlaceHereOnceAdded(this.prisma as any, ground.organizationId, dto.email, { name: colleagueName ?? dto.displayName ?? null, held: !waitingForASeat.room, byAnAdmin: addedByAnAdmin, addedBy: initiatorId, groundId });
+    /* Placed here now, whoever added them: a seat at an admin's yes, or in with no seat yet and a week for an admin to say yes (Hafsah, 26 November 2026).
+       Nobody is placed by a check-in still waiting for its approval: the approval places everybody named on it (approve), and a decline
+       leaves nobody behind (group C review). */
+    if (!heldForApproval) {
+      const seatsIncluded = addedByAnAdmin ? await this.billing.theSeatsThePlanIncludes(organizationId) : undefined;
+      const placed = await theirPlaceHereOnceAdded(this.prisma as any, ground.organizationId, dto.email, { name: colleagueName ?? dto.displayName ?? null, byAnAdmin: addedByAnAdmin, addedBy: initiatorId, groundId, from: dto.organisationGiven ?? null, seatsIncluded });
+      if (placed === 'held for a seat') waitingForASeat = { room: false, saying: theyAreOnTheCheckInAndWaiting((seatsIncluded ?? (await this.billing.seatsIncludedFor(organizationId))) ?? 0) };
+    }
     const participant = await this.prisma.$transaction(async (tx) => {
       const participant = await tx.groundParticipant.create({
         data: {
@@ -6499,6 +6699,8 @@ export class GroundsService {
           /* What they are accountable for, in the lead's words. It used to be emailed and then lost. */
           remitAsGiven: dto.note?.trim() || null,
           department: dto.department?.trim() || null,
+          /* The company a guest answers for, as the lead said it at set-up; the board reads it first (D-258A). */
+          ...(dto.organisationGiven?.trim() ? { organisationGiven: dto.organisationGiven.trim().slice(0, 120) } : {}),
           /* The lead, or the admin who set it up: the door rule asks which (U.4). */
           addedByUserId: initiatorId,
           /* Over the cap: on the check-in, not written to, until an admin makes room. */
@@ -6517,7 +6719,7 @@ export class GroundsService {
              was sent is the worst of the three outcomes: the lead believes they can still change
              their mind about somebody who has in fact never heard from us - and here, the reverse,
              believes somebody has been written to when they have not. */
-          invitedAt: theMailWaits || heldForApproval || !waitingForASeat.room ? null : new Date(),
+          invitedAt: theMailWaits || heldForApproval || heldForTheirAddress || !waitingForASeat.room ? null : new Date(),
           startsAt: startsAt ?? null,
           ...(heldByTheLead ? { inviteHeldAt: new Date() } : {}),
           inviteToken: token,
@@ -6526,7 +6728,8 @@ export class GroundsService {
       });
 
       /* Their first session is the team's session now (theSessionANewcomerStartsIn), so somebody added in session 3 checks in for session 3. */
-      await tx.checkIn.create({
+      /* None while it waits for its lead or an admin: their first check-in is made when it starts (theFirstCheckInsWhenItStarts, D-220). */
+      if (!heldForApproval) await tx.checkIn.create({
         data: { groundId, participantId: participant.id, sessionNumber: await theSessionANewcomerStartsIn(tx, groundId), status: CheckInStatus.NOT_STARTED, availableFrom: session1AvailableFrom },
       });
 
@@ -6552,7 +6755,7 @@ export class GroundsService {
        * manager had no way to say what she meant. GW-016.
        *
        * A ground still waiting on its lead stays waiting. The participant is
-       * added and invited either way.
+       * added, and invited once the lead confirms (D-163).
        */
       if (ground.status !== GroundStatus.AWAITING_LEAD && !heldForApproval) {
         await tx.ground.update({ where: { id: groundId }, data: { status: GroundStatus.AWAITING_PARTIES } });
@@ -6561,8 +6764,12 @@ export class GroundsService {
 
       return participant;
     });
+    /* The questions the set-up kept for whoever joins, or for them by name, are theirs now (the 19 December demo recording, F1.3). */
+    await this.handTheWaitingQuestionsTo(groundId, participant.id).catch((err: any) => this.logger.warn(`Waiting questions on ${groundId} were not handed to ${participant.id}: ${err?.message ?? err}`));
 
-    let emailResult: { devUrl?: string } | undefined;
+    /* Their WhatsApp number, kept before the invitation goes, so the invitation's WhatsApp half reaches somebody known only by their number. */
+    const phoneNotKept = await this.theirNumberKeptFirst(groundId, participant.id, organizationId, initiatorId, anAdminHere, dto.phone);
+    let emailResult: { devUrl?: string; outcome?: string; onWhatsApp: boolean } | undefined;
     /** Set when the row was created but the mail did not go. Returned so the caller can say so. */
     let emailFailed: string | undefined;
     /**
@@ -6577,23 +6784,18 @@ export class GroundsService {
      */
     /* `waitingForASeat` holds the mail for the same reason `theMailWaits` does, and the row says
        so the same way: `invitedAt` stays null, so nothing believes they have been written to. */
-    if (!theMailWaits && !heldForApproval && waitingForASeat.room) {
+    /* The mail and its stamp. The set-up save answers once the people are on it and sends their mail right after (D25-7), so a person
+       never waits on the line it tells them; every other caller waits for it, as before. */
+    const sendIt = async () => {
+    if (!theMailWaits && !heldForApproval && !heldForTheirAddress && waitingForASeat.room) {
     try {
-      /* The mail door writes what became of the mail on the context it is given (sent, held or suppressed). */
-      const delivery: any = { kind: 'PARTICIPANT_INVITE', participantId: participant.id, groundId: ground.id };
-      emailResult = await this.email.sendTheInviteThisGroundSends(
-        ground,
-        dto.email.toLowerCase(),
-        `${initiator?.firstName ?? 'A founder'}`,
-        token,
-        dto.note,
-        delivery,
-      );
+      /* Signed by the lead who runs it, whoever added them, by the one sender (sendTheInvitation). */
+      emailResult = await this.sendTheInvitation(ground, { id: participant.id, email: dto.email.toLowerCase(), token }, { note: dto.note });
       /*
        * WHAT THE ROW SAYS IS WHAT BECAME OF THE MAIL (release test, 21 November 2026, bug 17). A mail the door did not send is a mail
        * that did not go, the same as one that threw: Olu's row said "invited by email" for an invitation the outbox had held back.
        */
-      if (delivery.outcome === 'suppressed' || delivery.outcome === 'held') throw new Error(delivery.outcome === 'held' ? 'The invitation is waiting to be sent.' : 'The invitation was not sent, because the same invitation already went to them today.');
+      if (emailResult.outcome === 'suppressed' || emailResult.outcome === 'held') throw new Error(emailResult.outcome === 'held' ? 'The invitation is waiting to be sent.' : 'The invitation was not sent, because the same invitation already went to them today.');
     } catch (err: any) {
       /*
        * THE PERSON STAYS ON THE CHECK-IN. THE ROW USED TO BE DELETED, AND THAT MADE IT WORSE.
@@ -6637,8 +6839,11 @@ export class GroundsService {
        * been added - Rule 3, nobody added silently - so stamping it for a deferred invite would claim
        * something that has not happened, and the cron would have nothing to look for.
        */
-      data: { notifiedAt: theMailWaits || heldForApproval || !waitingForASeat.room || emailFailed ? null : new Date() },
+      data: { notifiedAt: theMailWaits || heldForApproval || heldForTheirAddress || !waitingForASeat.room || emailFailed ? null : new Date() },
     });
+    };
+    if (opts.mailAfterTheAnswer) void sendIt().catch((err: any) => this.logger.error(`The invitation to ${dto.email.toLowerCase()} on ${groundId} did not finish: ${err?.message ?? err}`));
+    else await sendIt();
 
     this.usage.emit(UsageEventType.PARTICIPANT_INVITED, { organizationId, groundId, participantId: participant.id }).catch(() => undefined);
 
@@ -6676,10 +6881,12 @@ export class GroundsService {
      * mail did not send - and the screen read them all as one null and told the lead "invited on the
      * start date", false in two of the three. The row carries the facts; this names them.
      */
-    const notInvitedBecause: 'starts_later' | 'no_seat' | 'mail_failed' | 'waiting_for_approval' | 'ready_to_send' | null = emailFailed
+    const notInvitedBecause: 'starts_later' | 'no_seat' | 'mail_failed' | 'waiting_for_approval' | 'ready_to_send' | 'address_not_confirmed' | null = emailFailed
       ? 'mail_failed'
       : !waitingForASeat.room
         ? 'no_seat'
+        : heldForTheirAddress
+          ? 'address_not_confirmed'
         : heldForApproval
           ? 'waiting_for_approval'
           : heldByTheLead
@@ -6689,18 +6896,21 @@ export class GroundsService {
               : 'starts_later';
     return {
       id, email, partyType, userId, roleAsDescribed, invitedAt: emailFailed ? null : invitedAt, notifiedAt, soloArtifactAt, createdAt,
+      ...(phoneNotKept ? { phoneNotKept } : {}),
       /* The name the lead typed, as she typed it, so the row she is shown is never "Somebody invited by email" (journey test, 12 October). */
       nameGiven: colleagueName ?? (dto.displayName?.trim() ? aNameTypedInLowerCase(dto.displayName.trim()).slice(0, 120) : null),
       notInvitedBecause,
       devUrl: emailResult?.devUrl,
       emailFailed,
+      onWhatsApp: !emailFailed && !!emailResult?.onWhatsApp,
       /* On the check-in, not written to, until an admin makes room. The lead is told exactly that -
          see added-but-waiting-for-a-seat.ts for why this is a sentence and not a refusal. */
       awaitingSeat: !waitingForASeat.room,
       ...(waitingForASeat.room ? {} : { saying: waitingForASeat.saying }),
       /* Named, and invited the moment an admin accepts this check-in; said as a sentence, never starting with an address. */
-      ...(heldForApproval && waitingForASeat.room
-        ? { saying: dto.displayName?.trim() || colleagueName ? `${(dto.displayName?.trim() || colleagueName)!.split(/\s+/)[0]} will be invited as soon as an admin accepts this check-in.` : `The invitation to ${email} will go as soon as an admin accepts this check-in.` }
+      ...(theyAreToldWhy && waitingForASeat.room ? { saying: theyAreToldWhy } : {}),
+      ...(heldForApproval && !theyAreToldWhy && waitingForASeat.room
+        ? { saying: dto.displayName?.trim() || colleagueName ? `${(dto.displayName?.trim() || colleagueName)!.split(/\s+/)[0]} will be invited as soon as ${whoseYes}.` : `The invitation to ${email} will go as soon as ${whoseYes}.` }
         : {}),
       /* Named, because "somebody from another organisation" is not something a lead can act on and
          a company name is. Never the person's other colleagues, only where they belong. */
@@ -6708,6 +6918,20 @@ export class GroundsService {
         ? { guestFrom: home?.name ?? 'another organisation' }
         : {}),
     };
+  }
+
+  /**
+   * THEIR NUMBER, KEPT BY THE ONE WRITER FOR A NUMBER ON A CHECK-IN (theLeadAddsAWhatsAppNumber), before their invitation goes. Returns why it
+   * was not kept, in the writer's own words, or null. The person stays on the check-in either way.
+   */
+  private async theirNumberKeptFirst(groundId: string, participantId: string, organizationId: string, userId: string, anAdminHere: boolean, phone?: string | null): Promise<string | null> {
+    if (!String(phone ?? '').trim()) return null;
+    try {
+      await theLeadAddsAWhatsAppNumber(this.prisma, { groundId, participantId, organizationId, userId, role: anAdminHere ? 'ADMIN' : '', phone: String(phone) });
+      return null;
+    } catch (err: any) {
+      return String(err?.response?.message ?? err?.message ?? 'That number did not save.');
+    }
   }
 
   /**
@@ -6724,7 +6948,7 @@ export class GroundsService {
    * anything. Reusing the token means every email ever sent to this address
    * points at the same, still-live link.
    */
-  async resendParticipantInvite(groundId: string, participantId: string, organizationId: string, userId: string, role: string): Promise<{ message: string; sent: boolean }> {
+  async resendParticipantInvite(groundId: string, participantId: string, organizationId: string, userId: string, role: string): Promise<{ message: string; sent: boolean; onWhatsApp: boolean }> {
     const ground = await this.prisma.ground.findFirst({ where: { id: groundId, organizationId } });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     /*
@@ -6739,7 +6963,8 @@ export class GroundsService {
 
     const participant = await this.prisma.groundParticipant.findFirst({ where: { id: participantId, groundId }, include: { user: { select: { firstName: true } } } });
     if (!participant) throw new NotFoundException('That person is not in this check-in, so check the name and try again.');
-    const theirName = ((participant as any).user?.firstName ?? (participant as any).nameGiven ?? '').toString().trim() || 'This person';
+    /* Their name, or the person at the address they were added by, never "This person" and never a bare address (group C reviews 2 and 3). */
+    const theirName = ((participant as any).user?.firstName ?? (participant as any).nameGiven ?? '').toString().trim() || `The person at ${participant.email}`;
     /*
      * SOMEBODY WAITING FOR A SEAT GETS NO INVITATION (request 180 item 5). Their link leads to "This check-in cannot start for you yet",
      * with no way forward, so nothing is sent and the lead is told why. Asked before "already joined": a person held for a seat may have
@@ -6748,7 +6973,33 @@ export class GroundsService {
     if ((participant as any).awaitingSeat === true) {
       throw new BadRequestException(`${theirName} is waiting for a seat on the plan, so an invitation would not let them in yet. They will get their invitation as soon as there is a seat for them.`);
     }
-    if (participant.userId) throw new BadRequestException(`${theirName} has already joined this check-in, so there is no invitation to send again.`);
+    /* Joined by the one joined rule (whoHasNotJoinedYet), never by a sign-in: a sign-in is made for somebody named at set-up before they accept
+       anything, so Omari Juma was "joined" here and on Ask while the board said he had not joined (D-19-R5-01). */
+    if (!(await whoHasNotJoinedYet(this.prisma, [participant as any])).has(participant.id)) throw new BadRequestException(`${theirName} has already joined this check-in, so there is no invitation to send again.`);
+    /*
+     * AN INVITATION BEING HELD IS NOT SENT AGAIN (20-day run, group C review). invitedAt is the one owner of "was this person invited": it
+     * stays empty while the check-in waits for its approval, before its start day, or while the lead's own address is unconfirmed, and
+     * whatever holds it sends it, once. A resend before then went out by email and WhatsApp anyway.
+     */
+    /*
+     * AN INVITATION HELD UNTIL THE CHECK-IN'S INVITATIONS ARE SENT GOES NOW, FROM WHOEVER SENDS IT (the 19 December demo run, F4.D1): Patience,
+     * the office's admin, asked by WhatsApp for Tunde's and Ngozi's invitations, was offered "I will send the invitation again", and her yes
+     * would have been refused here, because setup had held them. Asking to send it is the yes the hold waited for, as inviting them from People
+     * is (sendTheHeldInvitationsOf); they are invited as of now, by her, and the invitation is signed by her (theInviterOf).
+     */
+    const heldUntilSent = !participant.invitedAt && !!(participant as any).inviteHeldAt && !NOT_SHARED_YET.includes(ground.status);
+    if (heldUntilSent) {
+      await this.prisma.groundParticipant.update({ where: { id: participantId }, data: { addedByUserId: userId } });
+      await Promise.resolve().then(() => this.theFirstCheckInsWhenItStarts(groundId)).catch(() => undefined);
+    }
+    if (!participant.invitedAt && !heldUntilSent) {
+      const startsLater = !!participant.startsAt && participant.startsAt.getTime() > Date.now();
+      throw new BadRequestException(ground.status === GroundStatus.AWAITING_APPROVAL
+        ? `This check-in is waiting for an admin to approve it, so nobody on it has been invited yet. ${theirName} will get their invitation as soon as it is approved.`
+        : startsLater
+            ? `${theirName} has not been sent an invitation yet, because their start date has not come. It goes on the morning they start.`
+            : `${theirName} has not been sent an invitation yet, so there is nothing to send again. It goes as soon as the check-in can start for them.`);
+    }
 
     // Block resend if the participant has already completed a check-in via the invite flow.
     const completedCheckIn = await this.prisma.checkIn.findFirst({
@@ -6764,29 +7015,75 @@ export class GroundsService {
       data: { inviteToken: token, inviteTokenExpiresAt },
     });
 
-    const initiator = await this.prisma.user.findUnique({ where: { id: ground.initiatorId } });
-    /* The mail door writes what became of the mail on the context it is given: 'suppressed' when the same mail already went today. */
-    const delivery: any = { kind: 'REMINDER', participantId: participant.id, groundId: ground.id };
-    await this.email.sendTheInviteThisGroundSends(
-      ground,
-      participant.email,
-      `${initiator?.firstName ?? 'A founder'}`,
-      token,
-      undefined,
-      delivery,
-    );
-    const sent = delivery.outcome !== 'suppressed';
-
-    // Stamp notifiedAt only after the email succeeds so the field reliably
-    // reflects actual notification, not just intent to notify.
-    await this.prisma.groundParticipant.update({
-      where: { id: participantId },
-      /* Sent, so no longer held ready by the lead. */
-      data: { notifiedAt: new Date(), inviteHeldAt: null },
-    });
+    /* By email and on WhatsApp (channels month, run 6, R6-20: "The other one says she never got anything"). */
+    const went = await this.sendTheInvitation(ground, { id: participant.id, email: participant.email, token }, { again: !heldUntilSent });
+    const sent = await this.theInvitationWent(participantId, went);
 
     /* Said to the lead as it was: sent, or already sent today (end-to-end check of 16 November, M-8: she pressed it twice and read nothing). */
-    return { message: sent ? 'Invite resent' : 'The same invite already went today', sent };
+    return { message: sent ? 'Invite resent' : 'The same invite already went today', sent, onWhatsApp: went.onWhatsApp };
+  }
+
+  /**
+   * THE ONE SENDER OF A CHECK-IN'S INVITATION, BY EMAIL AND ON WHATSAPP (Hafsah, 11 December 2026; 20-day run D-094, D-083). Both halves go
+   * now, as howTheInvitationGoes decides, signed with the lead's name read from the check-in. What each door did is returned, for whatever says it.
+   */
+  /**
+   * WHAT AN INVITATION THAT WENT WRITES ON ITS ROW, the one owner of it for every door that sends one to somebody already on the check-in
+   * (the 19 December demo recording, Flow 5). `invitedAt` is what says they were invited, and a reply is their acceptance only when it is set
+   * (people/who-this-is.ts, anInvitationWaiting). Adding Tunde again on the web sent his invitation but wrote only `notifiedAt`, so the row
+   * still read "held by the lead, never invited": his replies never accepted it, and by email and in Ask he was in no check-in at all.
+   * Stamped after the mail, so it says what went, not what was meant. Returns whether it went.
+   */
+  private async theInvitationWent(participantId: string, went: { outcome?: string }): Promise<boolean> {
+    const sent = went.outcome !== 'suppressed';
+    await this.prisma.groundParticipant.update({
+      where: { id: participantId },
+      /* Sent, so no longer held ready by the lead, and invited as of now. */
+      data: { notifiedAt: new Date(), inviteHeldAt: null, ...(sent ? { invitedAt: new Date() } : {}) },
+    });
+    return sent;
+  }
+
+  private async sendTheInvitation(
+    ground: { id: string; organizationId: string; initiatorId: string; overWhatsApp?: boolean | null; scenario: string; brief: string | null; label: string; toldToParticipants?: string | null },
+    p: { id: string; email: string; token: string },
+    o: { note?: string; again?: boolean } = {},
+  ): Promise<{ devUrl?: string; outcome?: string; onWhatsApp: boolean }> {
+    /* Signed by whoever added them, else whoever runs it: the same name the WhatsApp welcome gives (theInviterOf). */
+    const added: any = await Promise.resolve().then(() => this.prisma.groundParticipant.findUnique({ where: { id: p.id }, select: { addedByUserId: true } })).catch(() => null);
+    const lead = { firstName: await theInviterOf(this.prisma, { addedByUserId: added?.addedByUserId, ground: { initiator: await Promise.resolve().then(() => this.prisma.user.findUnique({ where: { id: ground.initiatorId }, select: { firstName: true } })).catch(() => null) } }) };
+    /* The mail door writes what became of the mail on the context it is given: sent, held, or 'suppressed' when the same mail already went today. */
+    const delivery: any = { kind: o.again ? 'REMINDER' : 'PARTICIPANT_INVITE', participantId: p.id, groundId: ground.id };
+    const mailed = await this.email.sendTheInviteThisGroundSends(ground, p.email, lead?.firstName ?? 'A founder', p.token, o.note, delivery);
+    let onWhatsApp = false;
+    /* A first invitation goes on WhatsApp beside an email that went; one sent again goes there whatever the email did. */
+    if (o.again || (delivery.outcome !== 'suppressed' && delivery.outcome !== 'held')) {
+      try {
+        const whatsapp = this.moduleRef?.get(WhatsAppService, { strict: false });
+        const how = await howThisPersonIsInvited(this.prisma, whatsapp, { organizationId: ground.organizationId, email: p.email, overWhatsApp: ground.overWhatsApp });
+        if (how.onWhatsApp && how.phone) onWhatsApp = await theOpeningGoesToTheNumberJustAdded(this.prisma, whatsapp as any, { groundId: ground.id, participantId: p.id, organizationId: ground.organizationId, phone: how.phone }, true, new Date(), o.again ? 'sent again' : 'the invitation');
+      } catch (err: any) {
+        this.logger.warn(`The invitation on WhatsApp could not go: ${err?.message}`);
+      }
+    }
+    this.events?.emit?.(GroundworkEvents.INVITATION_SENT, { groundId: ground.id, participantId: p.id } satisfies InvitationSentEvent);
+    return { devUrl: mailed?.devUrl, outcome: delivery.outcome, onWhatsApp };
+  }
+
+  /**
+   * SOMEBODY TAKEN OFF A CHECK-IN BY ASKING (channels month, run 6, R6-19: "One of my supervisors has left and I want him off"). The same stamp
+   * removing somebody from the organisation writes (`leftAt`, users.service): every reader of who is on a check-in already leaves them out, and
+   * what they said stays on the record. Only whoever runs it, or an admin; never the person who runs it.
+   */
+  async takeSomebodyOff(input: { groundId: string; organizationId: string; userId: string; role: string; participantId: string }): Promise<{ participantId: string; name: string }> {
+    const ground = await this.prisma.ground.findFirst({ where: { id: input.groundId, organizationId: input.organizationId }, select: { initiatorId: true, createdByUserId: true } });
+    if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
+    if (!mayTakeSomebodyOff(ground, input)) throw new ForbiddenException(ONLY_WHO_RUNS_IT_TAKES_SOMEBODY_OFF);
+    const p: any = await this.prisma.groundParticipant.findFirst({ where: { id: input.participantId, groundId: input.groundId, leftAt: null }, select: { id: true, userId: true, partyType: true, nameGiven: true, email: true, user: { select: { firstName: true, lastName: true } } } });
+    if (!p) throw new NotFoundException('That person is not in this check-in, so check the name and try again.');
+    if (p.partyType === PartyType.INITIATOR || p.userId === ground.initiatorId) throw new BadRequestException('The person who runs a check-in cannot be taken off it. Hand it to somebody else first.');
+    await this.prisma.groundParticipant.update({ where: { id: p.id }, data: { leftAt: new Date() } });
+    return { participantId: p.id, name: [p.user?.firstName, p.user?.lastName].filter(Boolean).join(' ').trim() || String(p.nameGiven ?? '').trim() || String(p.email ?? '').split('@')[0] };
   }
 
   /**
@@ -6800,11 +7097,13 @@ export class GroundsService {
 
     const participant = await this.prisma.groundParticipant.findFirst({
       where: { id: participantId, groundId },
-      select: { inviteToken: true, userId: true, nameGiven: true, user: { select: { firstName: true } } },
+      select: { id: true, inviteToken: true, userId: true, nameGiven: true, partyType: true, cameThroughTheLink: true, acceptedAt: true, user: { select: { firstName: true } } },
     });
     if (!participant) throw new NotFoundException('That person is not in this check-in, so check the name and try again.');
-    if (participant.userId) throw new BadRequestException(`${participant.user?.firstName?.trim() || participant.nameGiven?.trim() || 'This person'} has already joined this check-in, so there is no invitation link to share.`);
+    /* Joined by the one joined rule, never by a sign-in (D-19-R5-01). */
+    if (!(await whoHasNotJoinedYet(this.prisma, [participant as any])).has(participant.id)) throw new BadRequestException(`${participant.user?.firstName?.trim() || participant.nameGiven?.trim() || 'This person'} has already joined this check-in, so there is no invitation link to share.`);
     if (!participant.inviteToken) throw new BadRequestException('That invitation is no longer open, so ask whoever runs the check-in to send a new one.');
+    if (ground.status === GroundStatus.AWAITING_APPROVAL) throw new BadRequestException(THIS_CHECK_IN_IS_NOT_APPROVED_YET);
 
     return { inviteUrl: this.email.buildInviteUrl(participant.inviteToken) };
   }
@@ -6925,7 +7224,7 @@ export class GroundsService {
             select: { sessionNumber: true },
           });
           await tx.checkIn.create({
-            data: { groundId, participantId: p.id, sessionNumber: (last?.sessionNumber ?? 0) + 1, status: CheckInStatus.NOT_STARTED, isFinal: true, ...(p.partyType === PartyType.INITIATOR ? { optional: true } : {}) },
+            data: { groundId, participantId: p.id, sessionNumber: (last?.sessionNumber ?? 0) + 1, status: CheckInStatus.NOT_STARTED, isFinal: true, ...(checksInOnlyWhenTheyChoose(p, ground.participants) ? { optional: true } : {}) },
           });
         }
         flagged += 1;
@@ -6982,7 +7281,6 @@ export class GroundsService {
     /* Nobody held for a seat or waiting for the organisation reads anything of the check-in (privacy row 5). */
     if (!isInitiator) {
       await refuseSomeoneHeldForASeat(this.prisma as any, groundId, requestingUserId);
-      await refuseSomeoneAwaitingTheOrganisation(this.prisma as any, requestingUserId, CANNOT_CHECK_IN_YET);
     }
 
     const daysOpen = Math.floor((Date.now() - ground.createdAt.getTime()) / (1000 * 60 * 60 * 24));
@@ -7050,18 +7348,26 @@ export class GroundsService {
     return { participantId: mine?.id ?? null, runsIt: runsItForAPattern(ground, userId) };
   }
 
+  /** Whether this person may open the check-in at all, by the one rule (assertMaySeeGround): the board asks it too (D-326W). */
+  async mayOpen(groundId: string, userId: string): Promise<boolean> {
+    return this.assertMaySeeGround(groundId, userId).then(() => true, () => false);
+  }
+
   private async assertMaySeeGround(groundId: string, userId: string) {
-    const ground = await this.prisma.ground.findUnique({
+    const found = await this.prisma.ground.findUnique({
       where: { id: groundId },
-      select: { organizationId: true, initiatorId: true, scenario: true, createdByUserId: true, status: true, approvedById: true, participants: { select: { userId: true, email: true } } },
+      select: { organizationId: true, mode: true, initiatorId: true, scenario: true, createdByUserId: true, status: true, approvedById: true, report: { select: { releasedAt: true } }, participants: { select: { userId: true, email: true } } },
     });
-    if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
+    if (!found) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     const user = await this.prisma.user.findUnique({
       where: { id: userId }, select: { role: true, organizationId: true, email: true },
     });
-    const viewer = { ...user, department: user?.role === 'LEAD' ? await this.departmentOf(userId, ground.organizationId) : null };
+    const viewer = { ...user, department: user?.role === 'LEAD' ? await this.departmentOf(userId, found.organizationId) : null, readsByDuty: await readsTheOrganisationByDuty(this.prisma, userId, found.organizationId) };
+    const ground = { ...found, byDuty: readsByTheirDuty(viewer, found) };
     const leadDepartment = user?.role === 'LEAD' && ground.initiatorId ? await this.departmentOf(ground.initiatorId, ground.organizationId) : null;
     if (!maySee(userId, { ...viewer, userId }, { ...ground, leadDepartment })) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
+    /* Nobody reads an organisation's check-in without belonging to it, Groundwork's own staff included (held-for-a-seat.ts). */
+    if ((await theyBelongToItsOrganisation(this.prisma as any, groundId, userId)) === false) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     return { ...ground, viewerRole: user?.role ?? null };
   }
 
@@ -7166,7 +7472,7 @@ export class GroundsService {
       orderBy: { createdAt: 'asc' },
       select: {
         id: true, email: true, inviteToken: true, groundId: true,
-        ground: { select: { label: true, scenario: true, brief: true, initiator: { select: { firstName: true } } } },
+        ground: { select: { id: true, organizationId: true, initiatorId: true, overWhatsApp: true, label: true, scenario: true, brief: true, toldToParticipants: true } },
       },
     });
     if (!waiting.length) return { sent: 0, stillWaiting: 0 };
@@ -7178,15 +7484,7 @@ export class GroundsService {
 
     for (const w of waiting.slice(0, canSend)) {
       try {
-        await this.email.sendTheInviteThisGroundSends(
-          { scenario: w.ground?.scenario ?? '', brief: w.ground?.brief ?? null, label: w.ground?.label ?? 'a check-in' },
-          w.email,
-          w.ground?.initiator?.firstName ?? 'A founder',
-          w.inviteToken ?? '',
-          undefined,
-          /* So the "you can ignore this" line resolves to this person, as it does on a first send. */
-          { kind: 'PARTICIPANT_INVITE', participantId: w.id, groundId: w.groundId },
-        );
+        await this.sendTheInvitation(w.ground, { id: w.id, email: w.email, token: w.inviteToken ?? '' });
         await this.prisma.groundParticipant.update({
           where: { id: w.id },
           data: { awaitingSeat: false, invitedAt: new Date() },
@@ -7252,9 +7550,11 @@ export class GroundsService {
   async updateTimeline(
     groundId: string,
     requestingUserId: string,
-    dto: { label?: string; timelineDays?: number; timelineWeeks?: number; runsUntilEnded?: boolean; cadence?: string; contextNote?: string; startsAt?: string; brief?: string; workingDays?: number[]; cadenceAnchorDay?: number | null; endsOn?: string },
+    dto: { label?: string; timelineDays?: number; timelineWeeks?: number; runsUntilEnded?: boolean; cadence?: string; contextNote?: string; startsAt?: string; brief?: string; workingDays?: number[]; cadenceAnchorDay?: number | null; endsOn?: string; opensAt?: string | null },
   ) {
     const ground = await this.prisma.ground.findUnique({ where: { id: groundId } });
+    /* The time of day its question goes, "HH:MM" in the organisation's own day, or null for the product's usual hour (the 19 December demo run, issue 5). */
+    if (dto.opensAt != null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(dto.opensAt))) throw new BadRequestException('Give the time as hours and minutes on a 24-hour clock, for example 09:00 for 9 in the morning.');
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
 
     const link = await this.prisma.groundParticipant.findFirst({
@@ -7323,8 +7623,8 @@ export class GroundsService {
      * It changes the schedule, so it is the lead's call like the rhythm itself.
      */
     const changesTheSchedule = requestedDays !== undefined || dto.cadence !== undefined || dto.workingDays !== undefined || dto.cadenceAnchorDay !== undefined;
-    if (changesTheSchedule && ground.initiatorId !== requestingUserId) {
-      /* Decision 119, H10: an admin only once the lead has left. */
+    /* The lead's, or an admin's of the organisation (mayConfirmSetupOn; the 19 December demo run, issue 8), kept in its history with their name. */
+    if ((changesTheSchedule || dto.opensAt !== undefined) && ground.initiatorId !== requestingUserId) {
       await this.mayConfirmSetupOn(ground, requestingUserId);
     }
 
@@ -7452,12 +7752,10 @@ export class GroundsService {
 
     // Parse existing audit log - migrate legacy array format to structured object.
     const rawLog = ground.groundAuditLog;
+    /* Everything else the log holds is kept as it is, such as a target's changes, and that its lead is to confirm it. */
     const auditData: { timeline: object[]; contextNotes: string[]; briefChangedBy?: { userId: string; at: string; byAnAdminSentence?: string } } =
       rawLog && !Array.isArray(rawLog) && typeof rawLog === 'object'
-        ? {
-            timeline: (rawLog as any).timeline ?? [], contextNotes: (rawLog as any).contextNotes ?? [],
-            ...((rawLog as any).briefChangedBy ? { briefChangedBy: (rawLog as any).briefChangedBy } : {}),
-          }
+        ? { ...(rawLog as any), timeline: (rawLog as any).timeline ?? [], contextNotes: (rawLog as any).contextNotes ?? [] }
         : { timeline: Array.isArray(rawLog) ? (rawLog as object[]) : [], contextNotes: [] };
 
     /*
@@ -7479,7 +7777,7 @@ export class GroundsService {
       };
     }
 
-    if (requestedDays !== undefined || dto.cadence !== undefined || dto.workingDays !== undefined || dto.cadenceAnchorDay !== undefined) {
+    if (requestedDays !== undefined || dto.cadence !== undefined || dto.workingDays !== undefined || dto.cadenceAnchorDay !== undefined || dto.opensAt !== undefined) {
       const changes: Record<string, { from: unknown; to: unknown }> = {
         ...(requestedDays !== undefined && { timelineDays: { from: (ground as any).runsUntilEnded ? null : ground.timelineDays, to: goesOnUntilEnded ? null : requestedDays } }),
         ...(requestedDays !== undefined && ((ground as any).runsUntilEnded === true) !== goesOnUntilEnded && { runsUntilEnded: { from: !!(ground as any).runsUntilEnded, to: goesOnUntilEnded } }),
@@ -7488,6 +7786,7 @@ export class GroundsService {
           workingDays: { from: (ground as any).workingDays ?? [], to: workingDaysOf(dto.workingDays) },
         }),
         ...(dto.cadenceAnchorDay !== undefined && { cadenceAnchorDay: { from: (ground as any).cadenceAnchorDay ?? null, to: dto.cadenceAnchorDay } }),
+        ...(dto.opensAt !== undefined && { opensAt: { from: (ground as any).opensAt ?? null, to: dto.opensAt } }),
       };
       /* B-085: only what actually changed is written to the history. "From FORTNIGHTLY to FORTNIGHTLY" is not a change, and a line saying so is not kept. */
       for (const k of Object.keys(changes)) {
@@ -7519,12 +7818,7 @@ export class GroundsService {
      * in on the 15th, or the reverse. Only sessions nobody has started, which is all of them here:
      * the guard above refuses a change once anything is answered.
      */
-    if (dto.startsAt !== undefined) {
-      await this.prisma.checkIn.updateMany({
-        where: { groundId, sessionNumber: 1, status: CheckInStatus.NOT_STARTED },
-        data: { availableFrom: this.theFirstDayTheyWork(dto.startsAt ? new Date(dto.startsAt) : null, dto.workingDays ?? (ground as any)?.workingDays) },
-      });
-    }
+    const theFirstGate = dto.startsAt !== undefined ? this.theFirstDayTheyWork(dto.startsAt ? new Date(dto.startsAt) : null, dto.workingDays ?? (ground as any)?.workingDays) : undefined;
 
     /*
      * AND A GATE ALREADY ON A SUNDAY MOVES OFF IT.
@@ -7632,6 +7926,22 @@ export class GroundsService {
         groundAuditLog: auditData,
       },
     });
+    /* Read once the check-in's new schedule is saved: on a schedule with set days, the first session opens on the first set day on or after
+       the start (Msingi round 5, R5-1), however the start, the rhythm, the day or the working days changed. Otherwise the start day, as before. */
+    if (theFirstGate !== undefined || changesTheSchedule) {
+      const gate = (await whenTheirFirstSessionOpens(this.prisma, groundId)) ?? theFirstGate;
+      if (gate !== undefined) await this.prisma.checkIn.updateMany({ where: { groundId, sessionNumber: 1, status: CheckInStatus.NOT_STARTED }, data: { availableFrom: gate } });
+    }
+    /* A time moved: kept on the check-in, and every check-in still to open moves to it (the 19 December demo run, issue 5). */
+    if (dto.opensAt !== undefined && (dto.opensAt ?? null) !== ((ground as any).opensAt ?? null)) {
+      await (this.prisma as any).ground.update({ where: { id: groundId }, data: { opensAt: dto.opensAt } });
+      /* The mover is the mornings change's own (wip/halden-fix-mornings); read narrowly until the two meet at the merge. */
+      await (theSessions as any).theCheckInsStillToOpenMoveToTheTime?.(this.prisma, groundId);
+    }
+    /* A weekday moved moves every later check-in still to open onto it (R6-29). */
+    if (dto.cadenceAnchorDay != null && dto.cadenceAnchorDay !== ((ground as any).cadenceAnchorDay ?? null) && (theRhythm === Cadence.WEEKLY || theRhythm === Cadence.FORTNIGHTLY)) {
+      await theCheckInsStillToOpenMoveToTheDay(this.prisma, groundId, dto.cadenceAnchorDay);
+    }
     if (dto.brief !== undefined) await this.tellParticipantsAboutThis(groundId, dto.brief);
     /* A changed brief can change the kind of work (request 76); a lead's own choice is kept. */
     if (dto.brief !== undefined) void this.readTheKindOfWork(groundId);
@@ -7727,12 +8037,17 @@ export class GroundsService {
   async whatApprovingGives(groundId: string, organizationId: string): Promise<string | null> {
     const rows = await this.prisma.groundParticipant.findMany({
       where: { groundId, ground: { organizationId }, partyType: PartyType.PARTICIPANT, leftAt: null, awaitingSeat: false },
-      select: { email: true, nameGiven: true },
+      select: { email: true, nameGiven: true, organisationGiven: true },
     });
+    /* Only who takes a seat by it (common/seats.ts takesASeat): a guest from another company inside the free allowance takes none, and
+       was said to (20-day run, D-074: "Approving it gives a seat to Peter Otieno, who is new here."). */
+    const taken = await theSeatsTaken(this.prisma, organizationId);
     const names: string[] = [];
     for (const r of rows) {
       if (await this.prisma.user.count({ where: { email: r.email.toLowerCase(), ...seatsIn(organizationId) } })) continue;
-      names.push(r.nameGiven?.trim() || r.email);
+      const aGuest = await isFromAnotherCompany(this.prisma as any, organizationId, r.email, null, r.organisationGiven).catch(() => false);
+      if (takesASeat(taken, aGuest)) names.push(r.nameGiven?.trim() || r.email);
+      if (aGuest) taken.guests += 1; else taken.paid += 1;
     }
     return this.billing.whatApprovingCosts(organizationId, names);
   }
@@ -7741,7 +8056,7 @@ export class GroundsService {
     await this.refuseAnEvaluationTheAdminWasNotGivenAccessTo(groundId, organizationId, adminUserId);
     const ground = await this.prisma.ground.findFirst({
       where: { id: groundId, organizationId },
-      select: { id: true, status: true, label: true, initiatorId: true },
+      select: { id: true, status: true, label: true, initiatorId: true, createdByUserId: true, organizationId: true, groundAuditLog: true, initiator: { select: { firstName: true } } },
     });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     if (ground.status !== GroundStatus.AWAITING_APPROVAL) {
@@ -7749,34 +8064,38 @@ export class GroundsService {
       return { id: ground.id, status: ground.status, alreadyDecided: true };
     }
 
+    /* Set up for a lead who confirms it first, it waits for them next, as whoever set it up was told, and confirmLead sends the invitations. */
+    const status = leadConfirmsNext(ground.groundAuditLog) ? GroundStatus.AWAITING_LEAD : GroundStatus.OPEN;
     const updated = await this.prisma.ground.update({
       where: { id: groundId },
-      data: { status: GroundStatus.OPEN, approvedById: adminUserId, approvedAt: new Date() },
+      data: { status, approvedById: adminUserId, approvedAt: new Date() },
       select: { id: true, status: true },
     });
     /* Everybody named on it is let in by this approval, so each takes a seat now, or is held with no invitation when there is
        none (Hafsah, 26 November 2026). The admin read who they are on the check-in before saying yes. */
     const named = await this.prisma.groundParticipant.findMany({
-      where: { groundId, partyType: PartyType.PARTICIPANT, leftAt: null, awaitingSeat: false },
-      select: { id: true, email: true, nameGiven: true },
+      where: { groundId, partyType: { in: [PartyType.PARTICIPANT, PartyType.INITIATOR] }, leftAt: null, awaitingSeat: false },
+      select: { id: true, email: true, nameGiven: true, organisationGiven: true },
     });
+    const seatsIncluded = await this.billing.theSeatsThePlanIncludes(organizationId);
     for (const p of named) {
-      const seat = await this.isThereASeatFor(this.prisma, organizationId, p.email);
-      await theirPlaceHereOnceAdded(this.prisma as any, organizationId, p.email, { name: p.nameGiven, held: !seat.room, byAnAdmin: true, addedBy: adminUserId, groundId });
-      if (!seat.room) await this.prisma.groundParticipant.update({ where: { id: p.id }, data: { awaitingSeat: true } });
+      const placed = await theirPlaceHereOnceAdded(this.prisma as any, organizationId, p.email, { name: p.nameGiven, byAnAdmin: true, addedBy: adminUserId, groundId, from: p.organisationGiven, seatsIncluded });
+      if (placed === 'held for a seat') await this.prisma.groundParticipant.update({ where: { id: p.id }, data: { awaitingSeat: true } });
     }
     /* The people the lead named while it waited are invited now, once each (known issue B5). */
-    const invitedNow = await this.sendTheInvitationsHeldForApproval(groundId, organizationId).catch((err: any) => { this.logger.error(`Held invitations for ground ${groundId} failed: ${err?.message}`); return 0; });
+    const invitedNow = status === GroundStatus.AWAITING_LEAD ? 0 : await this.sendTheInvitationsHeldForApproval(groundId, organizationId).catch((err: any) => { this.logger.error(`Held invitations for ground ${groundId} failed: ${err?.message}`); return 0; });
 
-    // The person who set it up is waiting on this, and nothing else would tell them.
+    /* The person who set it up is waiting on this, and nothing else would tell them. A lead somebody else named is told they lead it
+       now, with a link they can use (tellTheLeadTheyLeadIt), never "Your check-in is approved" about a check-in they never asked for. */
+    await this.tellTheLeadTheyLeadIt({ ...ground, status });
     const creator = await this.prisma.user.findUnique({
-      where: { id: ground.initiatorId },
+      where: { id: ground.createdByUserId ?? ground.initiatorId },
       select: { email: true, firstName: true },
     });
     const url = `${this.config.get<string>('resend.frontendUrl') ?? ''}/grounds/${ground.id}`;
     if (creator?.email) {
       await this.email
-        .sendGroundApproved(creator.email, creator.firstName ?? 'there', ground.label, url, invitedNow)
+        .sendGroundApproved(creator.email, creator.firstName ?? 'there', ground.label, url, invitedNow, status === GroundStatus.AWAITING_LEAD ? ground.initiator?.firstName?.trim() || 'The person you named to run it' : undefined)
         .catch((err: any) => this.logger.error(`Approval email failed for ground ${ground.id}: ${err.message}`));
     }
     return { ...updated, alreadyDecided: false };
@@ -7799,6 +8118,38 @@ export class GroundsService {
   }
 
   /**
+   * THE HELD INVITATIONS OF THE PEOPLE AN ADMIN INVITES FROM PEOPLE (the 19 December demo run). Setup put Tunde and Ngozi on their check-ins
+   * with their invitations held ("Check in on your own first, invite later"); when Patience then invited the team from People, they read
+   * "Already here" and nothing went, so neither could ever join. Inviting somebody is the yes their held invitation waited for: their hold
+   * is lifted and their check-in's own invitation goes, the way "Send N invitations" sends it. Returns the addresses that had one held.
+   */
+  async theyHaveAHeldInvitation(organizationId: string, emails: string[]): Promise<Set<string>> {
+    const lower = emails.map((e) => e.toLowerCase());
+    if (!lower.length) return new Set();
+    const rows: any[] = await this.prisma.groundParticipant.findMany({
+      where: { leftAt: null, inviteHeldAt: { not: null }, ground: { organizationId }, OR: [{ email: { in: lower, mode: 'insensitive' } }, { user: { email: { in: lower, mode: 'insensitive' } } }] },
+      select: { id: true, groundId: true, email: true, user: { select: { email: true } } },
+    });
+    return new Set(rows.map((r) => String(r.user?.email ?? r.email ?? '').toLowerCase()).filter(Boolean));
+  }
+
+  async sendTheHeldInvitationsOf(organizationId: string, emails: string[], byUserId?: string | null): Promise<number> {
+    const lower = emails.map((e) => e.toLowerCase());
+    if (!lower.length) return 0;
+    const rows: any[] = await this.prisma.groundParticipant.findMany({
+      where: { leftAt: null, inviteHeldAt: { not: null }, ground: { organizationId }, OR: [{ email: { in: lower, mode: 'insensitive' } }, { user: { email: { in: lower, mode: 'insensitive' } } }] },
+      select: { id: true, groundId: true, ground: { select: { status: true } } },
+    });
+    /* Sent by whoever invited them, so the invitation is signed by them (theInviterOf), not by whoever set the check-in up. */
+    await this.prisma.groundParticipant.updateMany({ where: { id: { in: rows.map((r) => r.id) } }, data: { inviteHeldAt: null, ...(byUserId ? { addedByUserId: byUserId } : {}) } });
+    let sent = 0;
+    for (const groundId of [...new Set(rows.filter((r) => r.ground?.status !== GroundStatus.AWAITING_APPROVAL).map((r) => r.groundId))]) {
+      sent += await this.sendTheInvitationsHeldForApproval(groundId, organizationId);
+    }
+    return sent;
+  }
+
+  /**
    * THE INVITATIONS THAT WAITED FOR THE APPROVAL, SENT ONCE (known issue B5).
    *
    * Everybody the lead named while the check-in waited is on it with `invitedAt` and `notifiedAt` empty. Those two empty fields are the
@@ -7807,9 +8158,54 @@ export class GroundsService {
    * (the cron sends on the day), and anybody who has left. When at least one went, the check-in moves on to waiting for its parties,
    * as it would have the moment they were added.
    */
+  /**
+   * WHEN A NEW PERSON'S FIRST CHECK-IN OPENS: the start the lead chose, or the check-in's first set day, whichever is later and still to
+   * come; locked behind the lead's own first check-in on a SEQUENTIAL one. Read when somebody is added, and when a check-in that waited
+   * starts (theFirstCheckInsWhenItStarts), so both open the first check-in the same way.
+   */
+  private async whenTheirFirstCheckInOpens(ground: { id: string; cadence: any; startsAt?: Date | null }, startsAt: Date | null | undefined): Promise<Date | null> {
+    const groundId = ground.id;
+    const theStartChosen = [startsAt ?? null, (ground as any).startsAt ? new Date((ground as any).startsAt) : null, await whenTheirFirstSessionOpens(this.prisma, groundId)]
+      .filter((d): d is Date => !!d && d.getTime() > Date.now())
+      .sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
+    let session1AvailableFrom: Date | null = theStartChosen;
+    if (ground.cadence === Cadence.SEQUENTIAL) {
+      const leadCompletedSession1 = await this.prisma.checkIn.findFirst({
+        where: {
+          groundId,
+          participant: { partyType: PartyType.INITIATOR },
+          sessionNumber: 1,
+          status: CheckInStatus.COMPLETED,
+        },
+      });
+      if (!leadCompletedSession1) {
+        session1AvailableFrom = new Date('9999-12-31T00:00:00.000Z'); // max JS date - "locked" sentinel
+      }
+    }
+    return session1AvailableFrom;
+  }
+
+  /**
+   * THE FIRST CHECK-INS ARE MADE WHEN THE CHECK-IN STARTS, NOT WHEN IT IS SET UP (20-day run day 02, D-220). While a check-in waits for its
+   * lead or an admin, nobody in it has a check-in: Funke was told "session 1 has been open since Wednesday 13 January" of one Bashir had not
+   * confirmed. When it starts (confirmLead, an admin's yes, or a held invitation's day), each person in it with no check-in yet gets their
+   * first one, once: safe to run again, since anybody who has one is left as they are.
+   */
+  private async theFirstCheckInsWhenItStarts(groundId: string): Promise<void> {
+    const ground: any = await this.prisma.ground.findUnique({ where: { id: groundId }, select: { id: true, status: true, cadence: true, startsAt: true } });
+    if (!ground || NOT_SHARED_YET.includes(ground.status)) return;
+    const without = await this.prisma.groundParticipant.findMany({ where: { groundId, partyType: PartyType.PARTICIPANT, leftAt: null, checkIns: { none: {} } }, select: { id: true, startsAt: true } });
+    for (const p of without) {
+      await this.prisma.checkIn.create({
+        data: { groundId, participantId: p.id, sessionNumber: await theSessionANewcomerStartsIn(this.prisma, groundId), status: CheckInStatus.NOT_STARTED, availableFrom: await this.whenTheirFirstCheckInOpens(ground, p.startsAt) },
+      }).catch((err: any) => this.logger.warn(`The first check-in for ${p.id} on ${groundId} was already made or could not be: ${err?.message}`));
+    }
+  }
+
   private async sendTheInvitationsHeldForApproval(groundId: string, organizationId: string): Promise<number> {
     const ground = await this.prisma.ground.findFirst({ where: { id: groundId, organizationId } });
     if (!ground) return 0;
+    await Promise.resolve().then(() => this.theFirstCheckInsWhenItStarts(groundId)).catch((err: any) => this.logger.warn(`The first check-ins of ${groundId} could not be made: ${err?.message}`));
     const held = await this.prisma.groundParticipant.findMany({
       /* Not filtered on `userId`: a colleague who already has an account is a person who has opened Groundwork, not one already invited, and is invited like anybody else.
          Not one the lead holds ready until she sends it: the approval lets it go, her press sends it. */
@@ -7818,14 +8214,13 @@ export class GroundsService {
     });
     const due = held.filter((p) => !p.startsAt || p.startsAt.getTime() <= Date.now());
     if (!due.length) return 0;
-    const initiator = await this.prisma.user.findUnique({ where: { id: ground.initiatorId }, select: { firstName: true } });
     let sent = 0;
     for (const p of due) {
       /* Claimed first, so two approvals at once send once. */
       const claimed = await this.prisma.groundParticipant.updateMany({ where: { id: p.id, invitedAt: null, notifiedAt: null }, data: { invitedAt: new Date(), notifiedAt: new Date() } });
       if (!claimed?.count) continue;
       try {
-        await this.email.sendTheInviteThisGroundSends(ground as any, p.email, `${initiator?.firstName ?? 'A founder'}`, p.inviteToken ?? '', p.remitAsGiven ?? undefined, { kind: 'PARTICIPANT_INVITE', participantId: p.id, groundId });
+        await this.sendTheInvitation(ground as any, { id: p.id, email: p.email, token: p.inviteToken ?? '' }, { note: p.remitAsGiven ?? undefined });
         sent += 1;
       } catch (err: any) {
         /* The row says nothing went, so the lead can resend it from the check-in. */
@@ -7847,25 +8242,20 @@ export class GroundsService {
     await this.refuseAnEvaluationTheAdminWasNotGivenAccessTo(groundId, organizationId, adminUserId);
     const ground = await this.prisma.ground.findFirst({
       where: { id: groundId, organizationId },
-      select: { id: true, status: true, label: true, initiatorId: true },
+      select: { id: true, status: true, label: true, initiatorId: true, createdByUserId: true },
     });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     if (ground.status !== GroundStatus.AWAITING_APPROVAL) {
       return { id: ground.id, status: ground.status, alreadyDecided: true };
     }
-    const updated = await this.prisma.ground.update({
-      where: { id: groundId },
-      data: {
-        status: GroundStatus.CLOSED,
-        closedAt: new Date(),
-        approvedById: adminUserId,
-        approvedAt: new Date(),
-        declineReason: reason?.trim() || null,
-      },
-      select: { id: true, status: true },
+    const updated = await this.endWhileNobodyIsInvited(ground, organizationId, adminUserId, {
+      approvedById: adminUserId,
+      approvedAt: new Date(),
+      declineReason: reason?.trim() || null,
     });
+    /* The person who set it up asked for it, so they are told, as the approval tells them (createdByUserId ?? initiatorId). */
     const creator = await this.prisma.user.findUnique({
-      where: { id: ground.initiatorId },
+      where: { id: ground.createdByUserId ?? ground.initiatorId },
       select: { email: true, firstName: true },
     });
     if (creator?.email) {
@@ -7874,6 +8264,53 @@ export class GroundsService {
         .catch((err: any) => this.logger.error(`Decline email failed for ground ${ground.id}: ${err.message}`));
     }
     return { ...updated, alreadyDecided: false };
+  }
+
+  /**
+   * CLOSED BY THE PERSON WHO SET IT UP, WHILE NOBODY IS INVITED (20-day run day 02, D-177). Sipho's "Actually cancel D2 Payables daily" got
+   * "I cannot cancel D2 Payables daily here", while it waited for an admin and had invited nobody. A check-in waiting for an admin, or for the
+   * person who will run it, is closed by whoever set it up or runs it, the same way a declined one is: kept, closed, and every way in ended.
+   */
+  async closeBeforeAnybodyIsInvited(groundId: string, organizationId: string, userId: string) {
+    const ground = await this.prisma.ground.findFirst({
+      where: { id: groundId, organizationId },
+      select: { id: true, status: true, label: true, initiatorId: true, createdByUserId: true },
+    });
+    if (!ground || (ground.initiatorId !== userId && ground.createdByUserId !== userId)) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
+    if (!NOT_SHARED_YET.includes(ground.status)) throw new BadRequestException(`"${ground.label}" has already invited its people, so it cannot be closed as if nobody had been asked.`);
+    return this.endWhileNobodyIsInvited(ground, organizationId, userId, {});
+  }
+
+  /** A check-in that invited nobody, ended: closed, never deleted, and nobody who came with it stays. Declined by an admin or closed by its setter. */
+  private async endWhileNobodyIsInvited(ground: { id: string; initiatorId: string; createdByUserId: string | null }, organizationId: string, byUserId: string, data: Record<string, unknown>) {
+    const groundId = ground.id;
+    const updated = await this.prisma.ground.update({
+      where: { id: groundId },
+      data: { status: GroundStatus.CLOSED, closedAt: new Date(), ...data },
+      select: { id: true, status: true },
+    });
+    /*
+     * NOBODY STAYS WHO CAME WITH IT (group C review; third review, item 7). Nothing placed anybody while it waited, so every way in it
+     * opened ends with it: every row on it but the setter's own, of any kind, so no invitation, link or sign-up finds it again
+     * (anInvitationThatStands); any request to be let in that it raised; and the lead's held place here, which the check-in made for them.
+     * A lead made for it who has no other check-in here loses that place, and one new here with no way to sign in is switched off. Their
+     * record stays (the check-in names them).
+     */
+    const setter = ground.createdByUserId ?? ground.initiatorId;
+    /* A row with no sign-in yet ends too: NOT { userId } alone leaves out every row whose userId is null, as SQL compares null. */
+    await this.prisma.groundParticipant.updateMany({ where: { groundId, leftAt: null, OR: [{ userId: null }, { userId: { not: setter } }] }, data: { leftAt: new Date() } });
+    await this.prisma.membershipRequest.updateMany({ where: { groundId, organizationId, status: 'PENDING' }, data: { status: 'DECLINED', decidedByUserId: byUserId, decidedAt: new Date() } });
+    if (ground.initiatorId !== setter) {
+      const lead = await this.prisma.user.findUnique({ where: { id: ground.initiatorId }, select: { id: true, organizationId: true, passwordHash: true, googleId: true, memberships: { where: { organizationId }, select: { heldForASeat: true } } } });
+      const leadsElsewhere = await this.prisma.groundParticipant.count({ where: { userId: ground.initiatorId, groundId: { not: groundId }, leftAt: null, ground: { organizationId } } });
+      if (lead && lead.memberships[0]?.heldForASeat && !leadsElsewhere) {
+        /* From another company: the guest place the check-in gave them goes. New here: a sign-in nobody can use is switched off (a held
+           place takes no seat, and one with no row at all would be counted as one of this organisation's people). */
+        if (lead.organizationId !== organizationId) await this.prisma.organizationMembership.deleteMany({ where: { userId: lead.id, organizationId, heldForASeat: true } });
+        else if (!canSignIn(lead)) await this.prisma.user.update({ where: { id: lead.id }, data: { isActive: false } });
+      }
+    }
+    return updated;
   }
 
   /**
@@ -7902,16 +8339,25 @@ export class GroundsService {
       orderBy: { createdAt: 'asc' },
       select: {
         id: true, label: true, scenario: true, createdAt: true, timelineDays: true, cadence: true, cadenceDays: true, cadenceStated: true, timelineStated: true,
-        initiator: { select: { firstName: true, lastName: true, email: true } },
+        cadenceAnchorDay: true, ...THE_TIME_IT_OPENS, startsAt: true, workingDays: true, endsAt: true, runsUntilEnded: true,
+        initiator: { select: { firstName: true, lastName: true, email: true } }, groundAuditLog: true,
       },
     });
     return rows.map((g) => ({
       id: g.id,
+      leadConfirmsNext: leadConfirmsNext(g.groundAuditLog),
       label: g.label,
       scenario: g.scenario,
       createdAt: g.createdAt,
-      timelineDays: g.timelineDays,
+      /* How long it runs, from its start to its one end date, never the stored length, which goes stale when the end moves (D-192). */
+      timelineDays: theLengthOfTheRun(g as any),
+      /* The whole stored schedule, so the card says the day the table says: without the set day, the card fell back to the day it was
+         created ("every Wednesday" on a Friday check-in, 20-day run, D-155). */
       cadence: g.cadence,
+      cadenceDays: g.cadenceDays,
+      cadenceAnchorDay: g.cadenceAnchorDay,
+      startsAt: g.startsAt,
+      workingDays: g.workingDays,
       /* Whether a person chose these or the product suggested them, so the card can say which (B13, P6-002). */
       cadenceStated: g.cadenceStated,
       timelineStated: g.timelineStated,
@@ -8268,7 +8714,6 @@ export class GroundsService {
     /* Nobody held for a seat or waiting for the organisation reads the check-in's starting point (privacy row 5). */
     if (ground.initiatorId !== requestingUserId && !isOrgAdmin) {
       await refuseSomeoneHeldForASeat(this.prisma as any, groundId, requestingUserId);
-      await refuseSomeoneAwaitingTheOrganisation(this.prisma as any, requestingUserId, CANNOT_CHECK_IN_YET);
     }
     const [entries, done] = await Promise.all([
       this.prisma.groundBaselineEntry.findMany({
@@ -8276,9 +8721,10 @@ export class GroundsService {
         select: { text: true, capturedAtSession: true, createdAt: true },
         orderBy: { createdAt: 'asc' },
       }),
-      this.prisma.checkIn.aggregate({ where: { groundId, status: 'COMPLETED' }, _max: { sessionNumber: true } }),
+      /* The latest round somebody gave an account in, in the team's numbering, as the report's own gate reads it (one-source audit, R4). */
+      theRoundOn(this.prisma, groundId).catch(() => null),
     ]);
-    const completedSessions = done._max.sessionNumber ?? 0;
+    const completedSessions = theLatestRoundWithAnAccount(done);
     return {
       entries,
       completedSessions,
@@ -8328,7 +8774,7 @@ export class GroundsService {
   ) {
     const ground = await this.prisma.ground.findUnique({
       where: { id: groundId },
-      select: { id: true, initiatorId: true, organizationId: true },
+      select: { id: true, initiatorId: true, scenario: true, organizationId: true },
     });
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     /**
@@ -8401,7 +8847,6 @@ export class GroundsService {
     /* Nobody held for a seat or waiting for the organisation reads the check-in's starting point (privacy row 5). */
     if (ground.initiatorId !== requestingUserId && !isOrgAdmin) {
       await refuseSomeoneHeldForASeat(this.prisma as any, groundId, requestingUserId);
-      await refuseSomeoneAwaitingTheOrganisation(this.prisma as any, requestingUserId, CANNOT_CHECK_IN_YET);
     }
     const rows = await this.prisma.groundBaseline.findMany({
       where: { groundId },
@@ -8505,7 +8950,7 @@ export class GroundsService {
       /* availableFrom: the day the next one opens, which the finished screen tells the person. */
       /* closedReason and the first word the person said: a session the clock closed with nothing said is not one they finished (wasAQuietClose). */
       select: { id: true, sessionNumber: true, status: true, completedAt: true, availableFrom: true, closedReason: true, turns: { where: { role: 'PERSON' as any }, select: { id: true }, take: 1 } },
-    }).then((rows: any[]) => (rows ?? []).map(({ turns, ...c }) => ({ ...c, personTurns: Array.isArray(turns) ? turns.length : undefined })));
+    }).then((rows: any[]) => withWhetherEachOpensLater((rows ?? []).map(({ turns, ...c }) => ({ ...c, personTurns: Array.isArray(turns) ? turns.length : undefined }))));
 
     const latest = checkIns[checkIns.length - 1];
     /*
@@ -8519,7 +8964,7 @@ export class GroundsService {
     try {
       const ground = await this.prisma.ground.findUnique({
         where: { id: groundId },
-        select: { organizationId: true, status: true, cadence: true, cadenceDays: true, cadenceAnchorDay: true, workingDays: true, startsAt: true, createdAt: true, endsAt: true, timelineDays: true },
+        select: { organizationId: true, status: true, cadence: true, cadenceDays: true, cadenceAnchorDay: true, ...THE_TIME_IT_OPENS, workingDays: true, startsAt: true, createdAt: true, endsAt: true, timelineDays: true, participants: WHO_ELSE_ANSWERS },
       });
       zone = (ground?.organizationId ? await theOrganisationsZone(this.prisma as any, ground.organizationId) : null) ?? THE_PRODUCTS_OWN_ZONE;
       if (latest && (latest.status === 'IN_PROGRESS' || latest.status === 'COMPLETED')) {
@@ -8536,7 +8981,8 @@ export class GroundsService {
       latestStatus: latest?.status ?? null,
       latestSessionNumber: latest?.sessionNumber ?? null,
       zone,
-      nextOpensAt,
+      /* Only while it is still to come, by this server's clock: the screens say when it opens and never work out whether it has (D-066). */
+      nextOpensAt: nextOpensAt && nextOpensAt.getTime() > Date.now() ? nextOpensAt : null,
     };
   }
 
@@ -8614,6 +9060,11 @@ export class GroundsService {
       where: { id: groundId },
       data: { status: backTo, pausedAt: null, pausedFromStatus: null },
     });
+    /* AND IT ASKS AGAIN (channels month, run 13, R13-9). Nafula started hers again on 12 January and was told the people "will be asked at its next
+       check-in", but no next check-in was made, so a fortnight later it had still not asked anybody since 25 November. Each person's next one is
+       made now, on its own schedule, by the one writer a check-in that reopens uses. */
+    await this.theNextSessionsAfterReopening(groundId).catch((err: any) =>
+      this.logger.warn(`Could not open the next check-ins for ${groundId} after it was started again: ${err?.message}`));
 
     this.logger.warn(`Ground ${groundId} resumed to ${backTo} by user ${adminUserId}. Reason: ${reason}`);
   }
@@ -8646,23 +9097,29 @@ export class GroundsService {
    */
   /** D1 and D2 (13 October 2026, evening): see the-lead-adds-a-whatsapp-number.ts. */
   /** Each person, from their invitation to coming back on their own (getting-each-person-started.ts). */
+  /** Whether WhatsApp is on: the platform's switch alone, as WhatsApp is part of every plan (Hafsah, 10 December 2026). */
+  private async whatsAppIsOn(): Promise<boolean> {
+    const whatsapp = this.moduleRef?.get(WhatsAppService, { strict: false });
+    return !!whatsapp && (await whatsapp.isEnabled().catch(() => false));
+  }
+
   /** People and setup, as this reader may read it (Release 1B, pull request 1 of 3). Asked after the check-in's own read rules. */
   async peopleAndSetup(groundId: string, organizationId: string, userId: string) {
-    await refuseSomeoneAwaitingTheOrganisation(this.prisma as any, userId, CANNOT_CHECK_IN_YET);
+    await refuseSomeoneHeldForASeat(this.prisma as any, groundId, userId);
     await this.assertMaySeeGround(groundId, userId);
-    return readPeopleAndSetup(this.prisma as any, { groundId, organizationId, userId });
+    return readPeopleAndSetup(this.prisma as any, { groundId, organizationId, userId }, new Date(), this.moduleRef?.get(WhatsAppService, { strict: false }));
   }
 
   /** References and resources, as this reader may read it (Release 1B, pull request 2 of 3). Asked after the check-in's own read rules. */
   async referencesAndResources(groundId: string, userId: string) {
-    await refuseSomeoneAwaitingTheOrganisation(this.prisma as any, userId, CANNOT_CHECK_IN_YET);
+    await refuseSomeoneHeldForASeat(this.prisma as any, groundId, userId);
     await this.assertMaySeeGround(groundId, userId);
     return readReferencesAndResources(this.prisma as any, { groundId, userId, contextEnabled: this.contextEnabled() });
   }
 
   /** One page of the evidence this reader may read (Release 1B, pull request 2 of 3). */
   async referencesEvidence(groundId: string, userId: string, query: EvidenceQuery) {
-    await refuseSomeoneAwaitingTheOrganisation(this.prisma as any, userId, CANNOT_CHECK_IN_YET);
+    await refuseSomeoneHeldForASeat(this.prisma as any, groundId, userId);
     await this.assertMaySeeGround(groundId, userId);
     return (await readTheEvidence(this.prisma as any, { groundId, userId }, query)) ?? { on: false };
   }
@@ -8679,7 +9136,8 @@ export class GroundsService {
       select: { id: true, initiatorId: true, organizationId: true, status: true, endState: true, scenario: true, participants: { select: { id: true, userId: true } } } as any,
     }) as any;
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
-    const confirm = await this.mayConfirmSetupOn(ground, userId);
+    /* References and resources is the lead's own page (it holds her notes on people), as its screen serves it: an admin adds to it once she has left. */
+    const confirm = await this.mayConfirmSetupOn(ground, userId, { theLeadsOwn: true });
     const refused = whyItRefuses(ground.status, ground.endState, confirm.as === 'lead' ? 'the lead' : 'anybody else', ground.scenario);
     if (refused) throw new BadRequestException(refused);
     return { ground, confirm, confirmedByAdminNote: confirm.as === 'admin' ? confirmedByAnAdminSentence(confirm.confirmedByName, confirm.leadName) : null };
@@ -8701,7 +9159,7 @@ export class GroundsService {
     const line = await this.prisma.groundContextItem.findFirst({ where: { id: lineId, groundId }, select: { id: true, kind: true, text: true, aboutParticipantId: true } }) as any;
     if (!line) throw new NotFoundException('That line is no longer part of this check-in, so refresh the page.');
     const PAGE_KINDS = ['WAY_OF_WORKING', 'STRATEGY', 'NOTE', 'STAGE_NEEDS', 'COACHING', 'RISK', 'KEY_FACT', 'PERSON_NOTE', 'HELP_WITH'];
-    if (!PAGE_KINDS.includes(String(line.kind))) throw new BadRequestException('That line is not changed from References and resources.');
+    if (!PAGE_KINDS.includes(String(line.kind))) throw new BadRequestException('That line is not changed from Files.');
     let text: string | undefined;
     if (typeof change?.text === 'string') {
       const pageKind = line.kind === 'WAY_OF_WORKING' || line.kind === 'STRATEGY' || line.kind === 'NOTE' ? 'RULE' : line.kind;
@@ -8719,26 +9177,106 @@ export class GroundsService {
     return readWhereEachPersonIsGettingStarted(this.prisma as any, input);
   }
 
+  /**
+   * The lead, or an admin of the organisation, hands the check-in to somebody, who runs it from now; whoever ran it stays on it as the person it
+   * reports to (handing-a-check-in-over.ts, D3; the 19 December demo run, issue 6). Somebody not in it, or not joined yet, is given their sign-in the
+   * way createForLead gives a named lead theirs. They are told once, by whoever asked, when every hand-over asked at once is done
+   * (welcomeTheNewLead), so one welcome names every check-in they run.
+   */
+  async handTheCheckInTo(input: { groundId: string; organizationId: string; userId: string; to: { name: string; participantId?: string; email?: string; phone?: string } }) {
+    const anAdmin = isAnAdminOf(input.organizationId, await howTheyStandIn(this.prisma, input.userId, input.organizationId));
+    const handed = await handTheCheckInTo(
+      this.prisma as any,
+      { groundId: input.groundId, organizationId: input.organizationId, userId: input.userId, anAdmin, participantId: input.to.participantId, email: input.to.email, name: input.to.name },
+      (email, name) => this.prisma.$transaction((tx) => this.findOrCreateUserForEmail(input.organizationId, email, name, tx, { byAnAdmin: anAdmin, addedBy: input.userId, waits: false })).then((u) => u.id),
+    );
+    /* The number given for them, kept by the one writer for a number, so the check-in reaches them on WhatsApp too. Kept before they are told,
+       so their welcome reaches that number (the 19 December demo run, F4.D3). */
+    if (input.to.phone) {
+      const theirs = await this.prisma.groundParticipant.findFirst({ where: { groundId: handed.groundId, userId: handed.toUserId, leftAt: null }, select: { id: true } }).catch(() => null);
+      if (theirs) await this.addTheirWhatsAppNumber({ groundId: handed.groundId, participantId: theirs.id, organizationId: input.organizationId, userId: input.userId, role: anAdmin ? 'ADMIN' : '', phone: input.to.phone })
+        .catch((err: any) => this.logger.warn(`The number given for the new lead of ${handed.groundId} was not kept: ${err?.message}`));
+    }
+    /* The person a performance check-in is about is told who runs it from now (Hafsah, 26 December 2026). */
+    if (handed.tell) {
+      const base = this.config.get<string>('resend.frontendUrl') ?? '';
+      await this.email.sendWhoRunsItNow(handed.tell.email, handed.tell.firstName, handed.label, handed.to, `${base}/grounds/${handed.groundId}`)
+        .catch((err: any) => this.logger.warn(`The person ${handed.groundId} is about could not be told who runs it now: ${err?.message}`));
+    }
+    return handed;
+  }
+
+  /**
+   * SOMEBODY HANDED CHECK-INS TO RUN IS WELCOMED ONCE, NAMING EVERY ONE (the 20 December demo run, F1.8, F4.D2, F5.D2). Abubakar handed both
+   * check-ins to Hajiya Fatima in one go, and each hand-over told her on its own: two WhatsApp welcomes a moment apart, the first naming one
+   * check-in, and two "asked you to lead a check-in" emails saying nobody was invited until she confirmed, when everybody already was. Now
+   * whoever hands check-ins over tells the new lead once, after the last of them, in the welcome everybody gets: by email with the way in on the
+   * web (sendTheWelcome), and on WhatsApp where they have a number (once per number). Both say what they run, read from the record as it goes.
+   */
+  async welcomeTheNewLead(organizationId: string, userId: string, byUserId: string): Promise<void> {
+    const [lead, org]: any[] = await Promise.all([
+      this.prisma.user.findUnique({ where: { id: userId }, select: { email: true, firstName: true, passwordHash: true, googleId: true } }),
+      this.prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true } }),
+    ]);
+    if (!lead?.email) return;
+    const by = await whoAnInvitationIsFrom(this.prisma, organizationId, byUserId, userId);
+    const choosesAPassword = !canSignIn(lead);
+    const url = choosesAPassword ? await this.buildPasswordSetupUrl(userId) : `${this.config.get<string>('resend.frontendUrl') ?? ''}/`;
+    await this.email.sendTheWelcome(lead.email, lead.firstName ?? null, org?.name ?? 'your team', by, { url, choosesAPassword })
+      .catch((err: any) => this.logger.warn(`The new lead's welcome email could not go: ${err?.message}`));
+    try {
+      const whatsapp = this.moduleRef?.get(WhatsAppService, { strict: false });
+      const phone = whatsapp ? await theNumberOnRecord(this.prisma as any, organizationId, { userId, email: lead.email }) : null;
+      if (phone) await theWelcomeHereGoesToTheirNumber(this.prisma, whatsapp as any, { organizationId, email: lead.email, phone, by: byUserId });
+    } catch (err: any) {
+      this.logger.warn(`The new lead's welcome on WhatsApp could not go: ${err?.message}`);
+    }
+  }
+
   async whereEachPersonIsOnWhatsApp(input: { groundId: string; organizationId: string; userId: string; role: string }) {
     return whereEachPersonIsOnWhatsApp(this.prisma as any, input);
   }
 
   async addTheirWhatsAppNumber(input: { groundId: string; participantId: string; organizationId: string; userId: string; role: string; phone: string }) {
     const kept = await theLeadAddsAWhatsAppNumber(this.prisma, input);
+    let went = 0;
     /* The number is their first contact on WhatsApp: the open session's opening goes there now (pilots on WhatsApp, 14 October). */
     if (kept.phone) {
       try {
         const whatsapp = this.moduleRef?.get(WhatsAppService, { strict: false });
-        if (whatsapp) {
+        /* Not while the admin adding them has not confirmed their own address: it goes when they do (invitations-wait-for-their-address.ts). */
+        const signIn = await this.prisma.groundParticipant.findUnique({ where: { id: input.participantId }, select: { userId: true } }).catch(() => null);
+        const actor = signIn?.userId === input.userId ? null : await this.prisma.user.findUnique({ where: { id: input.userId }, select: { role: true, isEmailVerified: true } }).catch(() => null);
+        if (whatsapp && !theirAddressWaits(actor)) {
           /* This check-in, and every other one open for them here when they have a sign-in. */
-          const signIn = await this.prisma.groundParticipant.findUnique({ where: { id: input.participantId }, select: { userId: true } }).catch(() => null);
-          await theOpeningsGoToANumberJustSaved(this.prisma, whatsapp as any, { organizationId: input.organizationId, phone: kept.phone, userId: signIn?.userId ?? null, participantIds: [input.participantId] });
+          went = await theOpeningsGoToANumberJustSaved(this.prisma, whatsapp as any, { organizationId: input.organizationId, phone: kept.phone, userId: signIn?.userId ?? null, participantIds: [input.participantId] });
         }
       } catch (err: any) {
         this.logger.warn(`The WhatsApp opening for a number just added could not go: ${err?.message}`);
       }
     }
-    return { said: kept.said };
+    return { said: kept.said, onWhatsApp: went > 0 };
+  }
+
+  /**
+   * THEIR ADDRESS IS CONFIRMED, SO WHAT WAITED FOR IT GOES (invitations-wait-for-their-address.ts). Every invitation on a check-in they run
+   * that waited, sent once the way an approval sends what waited for it, and the WhatsApp opening to each of those people with a number.
+   */
+  @OnEvent(GroundworkEvents.ADDRESS_CONFIRMED)
+  async sendWhatWaitedForTheirAddress(e: { userId: string }): Promise<number> {
+    try {
+      const grounds: any[] = (await this.prisma.ground.findMany({
+        where: { OR: [{ initiatorId: e.userId }, { createdByUserId: e.userId }], status: { notIn: [...A_GROUND_THE_JOBS_LEAVE_ALONE, ...A_GROUND_IS_HELD, GroundStatus.AWAITING_APPROVAL] } },
+        select: { id: true, organizationId: true },
+      })) ?? [];
+      let sent = 0;
+      /* Each by email and on WhatsApp, by the invitation's one sender. */
+      for (const g of grounds) sent += await this.sendTheInvitationsHeldForApproval(g.id, g.organizationId);
+      return sent;
+    } catch (err: any) {
+      this.logger.error(`What waited for ${e.userId}'s address to be confirmed could not go: ${err?.message}`);
+      return 0;
+    }
   }
 
   /** Decision 133: "Check in yourself" - see check-in-yourself.ts. */
@@ -8800,15 +9338,16 @@ export class GroundsService {
       const notLetIn = await whoIsNotLetInYet(this.prisma, rows ?? []);
       if (!notLetIn.size) return rows;
       const spoke = new Set(((await this.prisma.checkIn.findMany({
-        where: { sessionNumber, status: { in: AN_ANSWER }, participantId: { in: [...notLetIn.keys()] } },
+        where: { sessionNumber, ...anAnswerWhere, participantId: { in: [...notLetIn.keys()] } },
         select: { participantId: true },
       }).catch(() => [])) ?? []).map((c: any) => c.participantId));
       return rows.filter((p) => !notLetIn.has(p.id) || spoke.has(p.id));
     });
     /* The lead is still one of the people in it, for the rule that a shared report needs two, even in
-       a round they chose not to check in (decision 133): a lead and one colleague still get a report. */
+       a round they chose not to check in (decision 133): a lead and one colleague still get a report. Her setup is not an answer
+       (whoASessionCounts), so in round 1 she is counted here, not as somebody who answered. */
     const theLeadSatThisOneOut = await (this.prisma.groundParticipant.count?.({
-      where: { groundId, partyType: PartyType.INITIATOR, NOT: { checkIns: { some: { sessionNumber, status: { in: AN_ANSWER } } } } },
+      where: { groundId, partyType: PartyType.INITIATOR, NOT: { checkIns: { some: { sessionNumber, ...anAnswerWhere, isSetup: false } } } },
     }) ?? Promise.resolve(0)).catch(() => 0);
     if (active.length + (theLeadSatThisOneOut > 0 ? 1 : 0) < 2) return false;
 
@@ -8833,18 +9372,23 @@ export class GroundsService {
 
     /* Everybody has ANSWERED - and a decline is an answer (an-answer-includes-a-refusal.ts). Counting
        only COMPLETED here froze every round with one refusal in it, for that session and every one after. */
+    /*
+     * ANSWERED BY THE ONE RULE THE ROUND'S COUNT READS (retest 18, D-12-R18-02): a session finished once is answered, also while it is open
+     * again to take more words (anAnswerWhere, isAnAccountGiven). Peter Langat finished his and then sent his checklists by email, so the
+     * board said "5 of 5 checked in" while this read only COMPLETED, found his row IN_PROGRESS, and the report never went out.
+     */
     let completed = 0;
     /* Somebody on approved leave today is not waited on; if they answer anyway, they count (week 23). */
     const away = await whoOnACheckInIsAway(this.prisma as any, groundId);
     for (const p of active) {
       const ci = await this.prisma.checkIn.findFirst({
-        where: { participantId: p.id, sessionNumber, status: { in: AN_ANSWER } },
-        select: { status: true, closedReason: true, turns: { where: { role: 'PERSON' as any }, take: 1, select: { id: true } } },
+        where: { participantId: p.id, sessionNumber, ...anAnswerWhere },
+        select: { status: true, completedAt: true, closedReason: true, turns: { where: { role: 'PERSON' as any }, take: 1, select: { id: true } } },
       });
       if (!ci && away.has(p.id)) continue;
       if (!ci) return false;
-      /* A session the clock closed with nothing said ends the wait on that person, but is not an account. */
-      if (ci.status === CheckInStatus.COMPLETED && !wasAQuietClose(ci as any)) completed += 1;
+      /* A session the clock closed with nothing said ends the wait on that person, but is not an account; nor is a decline. */
+      if (isAnAccountGiven(ci as any)) completed += 1;
     }
     /* A round of refusals has answered and has nothing to report: no shared report from zero accounts. */
     return completed >= AT_LEAST_ONE_ACCOUNT;
@@ -8855,8 +9399,13 @@ export class GroundsService {
    * definition as isSessionReadyForReport (accepted invite OR already
    * completed this session). Lets the client show "N of M checked in" before
    * the report exists, instead of showing nothing until the round is full.
+   *
+   * ALWAYS AS ONE READER IS SERVED IT (20-day run, retest 12). There is no unfiltered round to ask for: the check-in page, the
+   * report and the board all read it here, with who is reading, so where a check-in keeps its people from each other nobody
+   * else's id leaves the backend, and a guest reads nobody's leave but their own (theRoundAsServed). `runsIt`: the reader is
+   * the lead or an admin reading it as one, who is named everybody, as the route has already worked out.
    */
-  async getSessionProgress(groundId: string): Promise<{
+  async getSessionProgress(groundId: string, reader: { userId: string | null | undefined; runsIt: boolean }): Promise<{
     sessionNumber: number;
     total: number;
     completed: number;
@@ -8878,53 +9427,42 @@ export class GroundsService {
     declinedParticipantIds: string[];
     /** Who is on approved leave today and not waited on, with the last day of it (week 23). Dates only. */
     awayUntil: Record<string, string>;
+    /** Whether the reader is one the round still waits on. */
+    requestingUserIsMissing: boolean;
   } | null> {
-    /**
-     * THE ROUND THIS IS ABOUT IS THE ONE PEOPLE HAVE ANSWERED, NOT THE NEWEST ONE OPENED.
-     *
-     * This used to take the highest sessionNumber any check-in ROW existed for. The moment session 1
-     * completes, session 2 rows are created NOT_STARTED - so the count immediately jumped to session 2
-     * and reported "0 of 3 checked in" while the report on the same screen was built from three
-     * finished session-1 accounts. A leader reading a full report under "0 of 3 checked in" cannot
-     * tell which half to believe, and it is the most important page in the product.
-     *
-     * So: the current round is the highest session that anybody has actually COMPLETED. Only when
-     * nothing is complete anywhere does it fall back to the newest open round, which is correct for a
-     * ground that has genuinely just started.
-     */
-    const lastAnswered = await this.prisma.checkIn.aggregate({
-      where: { participant: { groundId }, status: CheckInStatus.COMPLETED },
-      _max: { sessionNumber: true },
-    });
-    const newestOpen = await this.prisma.checkIn.aggregate({
-      where: { participant: { groundId } },
-      _max: { sessionNumber: true },
-    });
-    const sessionNumber = lastAnswered._max.sessionNumber ?? newestOpen._max.sessionNumber ?? 1;
-
     /*
-     * THE SAME PEOPLE THE RELEASE RULE WAITS ON, ASKED OF THE ONE PLACE THAT KNOWS. This carried its
-     * own copy of that clause - the third - and a rule with three copies is three answers waiting to
-     * happen. See how-many-have-answered.ts, and the note there about the day one session read four
-     * different numbers on four screens.
+     * THE SESSION AND WHO HAS ANSWERED IT, FROM THE ONE OWNER (this-sessions-count.ts; 20-day run, retest 12, D-02-R12-03). This worked
+     * out its own round, the highest session number anybody had finished, in each person's own numbering and with the lead counted. On
+     * D2U2 that was Achieng's sixteenth check-in, so Wairimu, who had just finished her first, the team's session, read "Check in first,
+     * then you'll see the board" on the board and the report. The board's header, the check-in's page and Ask already count the team's
+     * session in the team's numbering; the gates read the same count now.
      */
-    const counted = await howManyHaveAnswered(this.prisma, groundId, sessionNumber);
-    if (counted.expected === 0) return null;
-    const declined = new Set(counted.declinedIds);
-
-    return {
-      sessionNumber,
-      total: counted.expected,
+    const now = new Date();
+    const round = await theRoundOn(this.prisma, groundId, { now });
+    if (!round) return null;
+    const { count, bySession, participants, leave } = round;
+    const ground = { organizationId: round.organizationId, scenario: round.scenario, peersVisibleToEachOther: round.peersVisibleToEachOther, participants };
+    if (!count.ofPeople) return null;
+    const served = bySession[count.session];
+    const declined = served?.declined ?? [];
+    const awayUntil: Record<string, string> = {};
+    for (const p of participants as any[]) {
+      const until = awayUntilOn(leave?.get(p.id), now);
+      if (until && !(served?.answered ?? []).includes(p.id)) awayUntil[p.id] = until;
+    }
+    const mine = reader.userId ? (participants as any[]).find((p) => p.userId === reader.userId) ?? null : null;
+    /* The people this reader is served, by the one rule the page's people list reads (peers-are-named): everybody, or only themselves. */
+    const everybody = reader.runsIt || peersAreNamedOn(ground, { participantId: mine?.id ?? null });
+    return theRoundAsServed(this.prisma, {
+      sessionNumber: count.session,
+      total: count.ofPeople,
       /** Accounts actually given. A decline is not one, and must never be counted as one. */
-      completed: counted.completed,
-      /**
-       * Nobody is "missing" once they have answered, and saying no IS answering. This is the single
-       * line that lets a round with a decline in it ever finish.
-       */
-      missingParticipantIds: counted.waitingOn,
-      declinedParticipantIds: counted.expectedIds.filter((id) => declined.has(id)),
-      awayUntil: counted.awayUntil ?? {},
-    };
+      completed: count.answered - declined.length,
+      /** Nobody is "missing" once they have answered, and saying no IS answering. This is the line that lets a round with a decline in it finish. */
+      missingParticipantIds: served?.notYet ?? count.waitingOn,
+      declinedParticipantIds: declined,
+      awayUntil,
+    }, { userId: reader.userId, organizationId: ground.organizationId, myParticipantId: mine?.id ?? null, shown: everybody ? null : new Set(mine ? [mine.id] : []) });
   }
 
   /**
@@ -8953,7 +9491,7 @@ export class GroundsService {
         /* For the one sentence that says who else reads it: the lead's first name. */
         ground: { select: { initiatorId: true, cadence: true, cadenceDays: true, participants: { select: { id: true, userId: true, nameGiven: true, user: { select: { firstName: true, lastName: true } } } } } },
         checkIns: {
-          select: { sessionNumber: true, completedAt: true, status: true },
+          select: { sessionNumber: true, completedAt: true, status: true, closedReason: true, turns: { where: { role: 'PERSON' as any }, take: 1, select: { id: true } } },
           orderBy: { sessionNumber: 'asc' },
         },
       },
@@ -8971,7 +9509,9 @@ export class GroundsService {
 
     // Insights unlock once the participant has at least one completed session.
     // First session per ground is always free, so no separate billing gate needed.
-    const hasCompleted = sessions.some(s => s.status === 'COMPLETED');
+    /* The weeks they answered. One the clock closed with nothing said adds nothing to a record of what they said. */
+    const answered = (participant.checkIns ?? []).filter((c) => c.status === 'COMPLETED' && !wasAQuietClose(c)).length;
+    const hasCompleted = answered > 0;
     if (!hasCompleted) {
       return { sessions, specificity: null, confidence: null, patterns: null, insightsLocked: true, promises };
     }
@@ -8983,8 +9523,7 @@ export class GroundsService {
     const specLabel = avg >= 0.65 ? 'high' : avg >= 0.35 ? 'moderate' : 'low';
 
     // Confidence score - how many completed sessions cross-referenced against specificity
-    const completedCount = sessions.filter(s => s.status === 'COMPLETED').length;
-    const confScore = Math.min(5, completedCount + (avg >= 0.5 ? 1 : 0));
+    const confScore = Math.min(5, answered + (avg >= 0.5 ? 1 : 0));
     const confLabel = confScore >= 4 ? 'High' : confScore >= 2 ? 'Building' : 'Early';
     const confDesc = confScore >= 4
       ? 'Multiple check-ins cross-referenced. Your record carries strong evidential weight.'
@@ -9027,7 +9566,7 @@ export class GroundsService {
       select: { soloArtifact: true, soloArtifactShared: true },
     });
     if (!participant) throw new ForbiddenException('You are not one of the people in this check-in, so ask whoever runs it to add you.');
-    const report = thePrivateSummaryAsRead(participant.soloArtifact);
+    const report = await thePrivateSummaryServed(this.prisma, groundId, participant.soloArtifact);
     return { report, shared: participant.soloArtifactShared };
   }
 
@@ -9128,9 +9667,42 @@ export function aDailyCheckInWithNoEndSaid(g: { cadence?: string | null; runsUnt
   return !g.timelineDays || (theDefault != null && g.timelineDays === theDefault);
 }
 
+/**
+ * HOW OFTEN A NEW CHECK-IN RUNS, STORED ONCE (D-308A). What the lead said, else its kind's rhythm, unless the run ends before a second
+ * round could open: then it runs once, and is stored so. A check an agreement made on 13 January to end on 15 January took its kind's
+ * fortnightly rhythm, and the board, People and setup and the invitation all read "every two weeks" from it about a check-in that
+ * could only ever run once.
+ */
+const DAYS_TO_THE_SECOND_ROUND: Partial<Record<Cadence, number>> = { DAILY: 1, WEEKLY: 7, FORTNIGHTLY: 14, MONTHLY: 28 };
+export function theRhythmANewCheckInRunsAt(dto: { cadence?: Cadence | null; scenario: GroundScenario; runsUntilEnded?: boolean; timelineDays?: number; endsAt?: string | Date | null; startsAt?: string | Date | null }): Cadence {
+  if (dto.cadence) return dto.cadence;
+  const ofItsKind = RECOMMENDED_CADENCE[dto.scenario];
+  const step = DAYS_TO_THE_SECOND_ROUND[ofItsKind];
+  if (!step || dto.runsUntilEnded === true || !dto.endsAt) return ofItsKind;
+  const start = dto.startsAt ? new Date(dto.startsAt) : new Date();
+  const days = Math.floor((new Date(dto.endsAt).getTime() - start.getTime()) / 86_400_000);
+  return days < step ? Cadence.ONE_TIME : ofItsKind;
+}
+
+/**
+ * REMINDERS THAT CAN HAPPEN (D-312A). A check-in that runs two days was given reminders 3, 7 and 14 days after it opens, from the default
+ * every check-in starts with. A new one keeps only the reminder days that fall inside its run, read from the same length it is stored
+ * with; one too short for any is reminded the day after it opens, and one that ends the day it opens is reminded never. With no end, or a
+ * run long enough for all of them, the default stands (nothing written).
+ */
+export function theRemindersThatFit(runDays: number): { chaseAfterDays?: number[] } {
+  if (!runDays || runDays <= 0) return {};
+  const fit = CHASE_AFTER_DAYS.filter((d) => d < runDays);
+  if (fit.length === CHASE_AFTER_DAYS.length) return {};
+  return { chaseAfterDays: fit.length ? fit : runDays > 1 ? [1] : [] };
+}
+
 function howLongItRuns(dto: { runsUntilEnded?: boolean; timelineDays?: number; endsAt?: string | Date | null; startsAt?: string | Date | null; cadence?: any; scenario: any; workingDays?: number[] | null; cadenceAnchorDay?: number | null; cadenceDays?: number[] | null }): number {
   /* No planned length. Zero is what every reader of the length already reads as "no end". */
   if (dto.runsUntilEnded === true) return 0;
+  /* The one refusal of an end before its start, for every way a check-in is made (D-171). */
+  const backwards = anEndBeforeItsStart(dto.startsAt, dto.endsAt, dto.cadence ?? RECOMMENDED_CADENCE[dto.scenario as keyof typeof RECOMMENDED_CADENCE]);
+  if (backwards) throw new BadRequestException(backwards);
   if (dto.timelineDays != null) return dto.timelineDays;
   if (dto.endsAt) {
     return timelineDaysForAChosenEnd({

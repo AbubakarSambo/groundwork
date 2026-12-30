@@ -1,6 +1,10 @@
 import { aFunctionThatMayBeUsed, theStatedRole } from '../board/function-detection';
 import { buildRoleProbeBlock, roleMapFor, RoleFunction } from '../board/role-maps';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ConversationService } from '../conversation/conversation.service';
+import { PatternsListener } from '../patterns/patterns.listener';
+import { theAssessmentIsReady } from '../conversation/assess-the-conversation';
+import { WHAT_KIND_OF_WORK_PROMPT } from '../board/a-job-is-read-from-what-they-do';
 
 /**
  * A SALE GIVEN UP ON REACHES THE SALES COACHING (production check-in, 15 October 2026).
@@ -55,9 +59,12 @@ describe('a confirmed role is used (decision 57, item 5)', () => {
 function aService(o: { jobTitle?: string | null; confirmedAt?: Date | null; confidence?: number } = {}) {
   const upserts: any[] = [];
   const prisma: any = {
+    user: { findUnique: jest.fn(async () => ({ jobTitle: o.jobTitle ?? null })) },
+    recordEntry: { findMany: jest.fn(async () => []) },
     groundParticipant: {
       findUnique: jest.fn(async (a: any) => {
-        if (a?.select?.user) return { user: { jobTitle: o.jobTitle ?? null } };
+        /* The one read of the role (readTheRole) asks for what was said about them and who they are; their title is read from the user. */
+        if (a?.select?.userId) return { roleAsDescribed: null, userId: 'u1', ground: { organizationId: 'org', kindOfWork: null } };
         return {
           detectedFunction: RoleFunction.SALES, detectedFunctionConfidence: o.confidence ?? 0.4,
           detectedFunctionConfirmedAt: o.confirmedAt ?? null, joinedAt: null, leftAt: null, leavePeriods: null,
@@ -78,7 +85,10 @@ function aService(o: { jobTitle?: string | null; confirmedAt?: Date | null; conf
       upsert: jest.fn(async (a: any) => { upserts.push(a); return a.create; }),
     },
   };
-  const anthropic: any = { extract: jest.fn(async () => ({ index: SALES.failureSignals!.indexOf(REOPEN), reason: 'They stopped on the first no, before the approved discount was offered.', lastStepOutcome: null })) };
+  const anthropic: any = { extract: jest.fn(async (prompt: string) => prompt === WHAT_KIND_OF_WORK_PROMPT
+    /* The model maps the role as described onto the library's functions; a sales executive does sales. */
+    ? { fn: 'SALES', certainty: 'probable', basis: 'Their own job title is Sales executive.' }
+    : ({ index: SALES.failureSignals!.indexOf(REOPEN), reason: 'They stopped on the first no, before the approved discount was offered.', lastStepOutcome: null })) };
   const service = new ConversationService(
     prisma, {} as any, anthropic, {} as any,
     { emit: () => Promise.resolve() } as any, {} as any, {} as any, {} as any, {} as any,
@@ -88,12 +98,17 @@ function aService(o: { jobTitle?: string | null; confirmedAt?: Date | null; conf
 }
 
 describe('the read on every turn knows a sales executive does sales', () => {
+  /*
+   * Round 3, group 13: the turn no longer reads the role again from the words of the turn. The one read is readTheRole, made on the
+   * first open from the role as described (here only her own title) and stored; every turn reads the stored read. So the title
+   * reaches the turn through the first open, which is what these two tests now follow.
+   */
   it('reads the role from their own job title when the lead wrote nothing about them', async () => {
-    const { service } = aService({ jobTitle: 'Sales executive' });
-    const read = await (service as any).roleReadForThisTurn(
-      { id: 'ci1', participantId: 'p1', participant: { id: 'p1', roleAsDescribed: null, detectedFunction: null, detectedFunctionConfidence: null } },
-      'No sales closed',
-    );
+    const { service, prisma } = aService({ jobTitle: 'Sales executive' });
+    prisma.groundParticipant.update = jest.fn(async () => ({}));
+    const participant = { id: 'p1', roleAsDescribed: null, detectedFunction: null, detectedFunctionConfidence: null };
+    await (service as any).provisionalFunctionFromTheStatedRole(participant);
+    const read = await (service as any).roleReadForThisTurn({ id: 'ci1', participantId: 'p1', participant }, 'No sales closed');
     expect(read.fn).toBe(RoleFunction.SALES);
     /* And so the turn carries the sales questions, among them the one for a deal that stopped. */
     const block = buildRoleProbeBlock(read.fn, read.confidence, read.modes);
@@ -106,8 +121,9 @@ describe('the read on every turn knows a sales executive does sales', () => {
     prisma.groundParticipant.update = jest.fn(async () => ({}));
     const p = { id: 'p1', roleAsDescribed: null, detectedFunction: null, detectedFunctionConfidence: null };
     await (service as any).provisionalFunctionFromTheStatedRole(p);
+    /* A probable read of a title nobody has confirmed: stored, and below the line until she confirms it. */
     expect(prisma.groundParticipant.update).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ detectedFunction: RoleFunction.SALES, detectedFunctionConfidence: 0.4 }),
+      data: expect.objectContaining({ detectedFunction: RoleFunction.SALES, detectedFunctionConfidence: 0.45 }),
     }));
   });
 });
@@ -155,9 +171,10 @@ describe('the coach runs after the conversation\'s assessment', () => {
         create: jest.fn(async ({ data }: any) => ({ content: data.content })),
       },
     };
+    const events = new EventEmitter2();
     const service = new ConversationService(
       prisma, {} as any, { respond: jest.fn(async () => 'x') } as any, {} as any,
-      { emit: jest.fn() } as any, {} as any, { canStartSession: jest.fn() } as any, {} as any,
+      events as any, {} as any, { canStartSession: jest.fn() } as any, {} as any,
       { emit: jest.fn(() => Promise.resolve()) } as any, { get: jest.fn(() => true) } as any,
     );
     /* (1 November 2026: the coach now also waits for the conversation's assessment, stubbed here like the other readers.) */
@@ -167,13 +184,23 @@ describe('the coach runs after the conversation\'s assessment', () => {
     const order: string[] = [];
     const later = (name: string, ms: number) => () => new Promise<void>((r) => setTimeout(() => { order.push(name); r(); }, ms));
     jest.spyOn(service as any, 'reviseDetectedFunction').mockResolvedValue(undefined);
-    jest.spyOn(service as any, 'assessAndThenRead').mockImplementation(later('assessed', 30));
+    /*
+     * Changed for the Msingi Foods test month: the coach runs once the pattern library has read the check-in, which is after its assessment,
+     * so the patterns it reads have this check-in counted (it used to run beside the library and read every pattern one period short).
+     */
+    jest.spyOn(service as any, 'assessAndThenRead').mockImplementation(async (c: any, how: any) => {
+      await later('assessed', 30)();
+      theAssessmentIsReady({ events }, { checkInId: c.id, groundId: c.groundId, participantId: c.participantId, sessionNumber: c.sessionNumber, howItEnded: how.howItEnded });
+    });
+    const library = new PatternsListener({ analyzeCheckIn: jest.fn(later('the patterns read', 10)) } as any, events);
+    events.on('assessment.ready', (e: any) => library.onCheckInCompleted(e));
+    events.on('patterns.read', (e: any) => (service as any).coachOnceThePatternsAreRead(e));
     jest.spyOn(service as any, 'extractRoleConfirmation').mockResolvedValue(undefined);
     const coached = new Promise<void>((resolve) => {
       jest.spyOn(service as any, 'observeForCoaching').mockImplementation(async () => { order.push('coach'); resolve(); });
     });
     await service.complete('ci1', 'user1');
     await coached;
-    expect(order).toEqual(['assessed', 'coach']);
+    expect(order).toEqual(['assessed', 'the patterns read', 'coach']);
   });
 });

@@ -13,6 +13,7 @@
  * question the lead wrote that is answered yes or no.
  */
 import { REFERENCES_AND_RESOURCES } from '../../common/the-tab-names';
+import { A_NUMBER } from '../../common/a-number-as-written';
 
 export type APlace = 'check-in' | 'context';
 
@@ -55,8 +56,8 @@ export function whatToDoAboutALeadAction(row: { id: string }, groundId: string, 
     return {
       label: 'Reply in your check-in',
       says: nameOfTheOneWaiting
-        ? `Tell Groundwork in your check-in what you will do for ${nameOfTheOneWaiting}, and by when.`
-        : 'Tell Groundwork in your check-in what you will do about it, and by when.',
+        ? `Say in your check-in what you will do for ${nameOfTheOneWaiting}, and by when.`
+        : 'Say in your check-in what you will do about it, and by when.',
       goesTo: 'check-in',
     };
   }
@@ -64,7 +65,7 @@ export function whatToDoAboutALeadAction(row: { id: string }, groundId: string, 
     return { label: 'Name who provides it', says: 'Say in your check-in who can provide it, so they can be asked.', goesTo: 'check-in' };
   }
   if (row.id.startsWith('tell-')) {
-    return { label: 'Open your check-in', says: 'Talk it through with them first. Then tell Groundwork in your check-in that you have.', goesTo: 'check-in' };
+    return { label: 'Open your check-in', says: 'Talk it through with them first. Then say in your check-in that you have.', goesTo: 'check-in' };
   }
   return { label: 'Open your check-in', says: 'You can settle this in your check-in.', goesTo: 'check-in' };
 }
@@ -114,12 +115,12 @@ export function whatToDoAboutADecision(
         choices: [{ label: theYesFor(d.question), route: route(true) }, { label: 'No', route: route(false) }],
       };
     }
-    return { label: `Open ${REFERENCES_AND_RESOURCES}`, says: `Write down what you decided under ${REFERENCES_AND_RESOURCES}, and close this line there.`, goesTo: 'context' };
+    return { label: `Open ${REFERENCES_AND_RESOURCES}`, says: `Write down what you decided on the ${REFERENCES_AND_RESOURCES} page, and close this line there.`, goesTo: 'context' };
   }
   if (d.source === 'blocker' && d.waitsOn) {
     const on = d.waitsOn.participantId;
     if (on && on === leadId) {
-      return { label: 'Reply in your check-in', says: 'This is waiting on you. Tell Groundwork in your check-in what you will do about it, and by when.', goesTo: 'check-in' };
+      return { label: 'Reply in your check-in', says: 'This is waiting on you. Say in your check-in what you will do about it, and by when.', goesTo: 'check-in' };
     }
     if (on) {
       const name = nameOf(on);
@@ -127,8 +128,8 @@ export function whatToDoAboutADecision(
       return {
         label: first ? `Ask ${first}` : 'Ask them',
         says: name
-          ? `Tell Groundwork under ${REFERENCES_AND_RESOURCES} what to ask ${name}, and it will ask in ${name}'s next check-in.`
-          : `Tell Groundwork under ${REFERENCES_AND_RESOURCES} what to ask, and it will ask in their next check-in.`,
+          ? `Write on the ${REFERENCES_AND_RESOURCES} page what to ask ${name}, and it will be asked in ${name}'s next check-in.`
+          : `Write on the ${REFERENCES_AND_RESOURCES} page what to ask, and it will be asked in their next check-in.`,
         goesTo: 'context',
       };
     }
@@ -228,7 +229,7 @@ export function aWaitTheLeadCanAnswer(
    * 22,500 in all. Joseph asked you on 14 October, and Mr Kariuki is waiting for Joseph to call back." Only where one of the waiting
    * person's deals keeps that amount as its price for one unit.
    */
-  const amount = (topic.match(/\d[\d,]*/) ?? [])[0]?.replace(/,/g, '') ?? null;
+  const amount = (topic.match(new RegExp(String.raw`${A_NUMBER}`)) ?? [])[0]?.replace(/,/g, '') ?? null;
   const priced = amount ? theirDeals.find((d) => String(d.fields?.['Price each'] ?? '').replace(/,/g, '').includes(amount)) : undefined;
   const units = priced ? theUnitsIn(priced.fields) : null;
   if (priced && units && amount) {

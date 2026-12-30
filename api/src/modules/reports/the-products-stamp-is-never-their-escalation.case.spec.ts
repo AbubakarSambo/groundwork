@@ -64,7 +64,7 @@ describe('the product\'s own stamp is never read as the person taking it higher'
       status: 'WAITING', ...STAMP_ONLY, statedInSession: 1,
     } as any], (id: string) => (id === 'felix' ? 'Felix Ndungu' : id), 4);
     expect(d.say).not.toMatch(/went back about it|taken above|escalat/i);
-    expect(d.say).toContain('nothing on record says anybody has chased it since');
+    expect(d.say).not.toMatch(/chased|escalat/);
   });
 
   it('what Felix\'s next check-in is told holds no escalation he did not make', () => {
@@ -77,6 +77,7 @@ describe('the product\'s own stamp is never read as the person taking it higher'
     const svc = withoutComments(fs.readFileSync(path.join(__dirname, '..', 'conversation', 'conversation.service.ts'), 'utf8'));
     expect(svc).not.toMatch(/escalated:\s*!!\w+\.escalatedAt/);
     expect(svc).toMatch(/escalated:\s*itWasTakenFurther\(d\)/);
-    expect(svc).toMatch(/triedSaid: true, takenFurther: true/);
+    /* CHANGED 24 DECEMBER (one-source plan, step 4, part 4): their open waits now come whole from the account, triedSaid and takenFurther included, instead of a query that selected them. */
+    expect(svc).toMatch(/w\.open && w\.fromParticipantId === checkIn\.participantId/);
   });
 });

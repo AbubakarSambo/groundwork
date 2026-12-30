@@ -1,4 +1,5 @@
 import { AssistantService } from './assistant.service';
+import { ANSWER_FROM_THE_DESK_PROMPT } from '../knowledge/the-desk';
 
 /**
  * PROPOSE, CONFIRM, RE-VERIFY, DELEGATE, AUDIT, READ BACK - at the service, not at the regexes.
@@ -56,31 +57,27 @@ const PARKED = {
   payload: { text: 'send the comparison', dueSaid: null },
 };
 
-describe('propose', () => {
-  it('offers to note down something said in passing', async () => {
-    const { service, proposals } = svc();
+/*
+ * CHANGED (channels month, run 9, R9-17): a promise in their own words is written down as they said it, with no yes asked for. Halima's "I'll
+ * send you the aged debtors list by Wednesday" was offered back for a yes she never gave, so Ask later told her she had promised nothing. These
+ * three tests checked the old offer: that it was offered, never on the first turn, and that nothing was written. They now check what she reads.
+ */
+describe('a promise said in passing', () => {
+  it('is written down as they said it, and they are told so', async () => {
+    const { service, proposals, commitments } = svc();
     const r = await service.respond('org-a', 'p1', "I'll send the comparison by Wednesday");
-    expect(r.lane).toBe('propose_commitment');
-    expect(r.blocks.some((b) => b.type === 'proposal')).toBe(true);
-    expect(proposals).toHaveLength(1);
-  });
-
-  it('NEVER on the first turn', async () => {
-    /*
-     * Not politeness. Offering to write something down within a second of a stranger opening a
-     * panel, before it has answered a single question, is the behaviour that makes somebody decide
-     * this thing is going to be a problem.
-     */
-    const { service, proposals } = svc({ turns: 0 });
-    const r = await service.respond('org-a', 'p1', "I'll send the comparison by Wednesday");
-    expect(r.lane).toBe('unplaced');
+    expect(r.lane).toBe('confirm_commitment');
+    expect((r.blocks[0] as any).body).toBe('You said you would send the comparison by Wednesday, and I have written that down.');
+    expect(r.blocks.some((b) => b.type === 'proposal')).toBe(false);
     expect(proposals).toHaveLength(0);
+    expect(commitments).toHaveLength(1);
+    expect(commitments[0]).toMatchObject({ text: 'send the comparison by Wednesday', dueSaid: 'by Wednesday', dueAt: null, source: 'said_in_a_message' });
   });
 
-  it('writes nothing on its own', async () => {
-    const { service, commitments } = svc();
+  it('is written down on the first turn too, because it is what they said', async () => {
+    const { service, commitments } = svc({ turns: 0 });
     await service.respond('org-a', 'p1', "I'll send the comparison by Wednesday");
-    expect(commitments).toHaveLength(0);
+    expect(commitments).toHaveLength(1);
   });
 });
 
@@ -186,11 +183,20 @@ describe('a policy goes out as written', () => {
     expect((r.blocks[0] as any).body).toContain('Anything under 100 pounds you can just claim.');
   });
 
-  it('and never sends it to the model at all', async () => {
-    const { service, prisma } = withCard();
+  /*
+   * Changed 2 December 2026: since Batch S (round 2, T4, 20 November 2026, knowledge/the-desk.ts) a company question is answered from the
+   * Desk's passages by the model, in a sentence or two that names the document, so the policy does reach the model now. What is kept is
+   * that it reaches it as written: the card's own words, with the instruction to answer from them and nothing else; and with no answer
+   * from the model, the card itself goes out, word for word (the test above).
+   */
+  it('and is given to the model only in its own words, to answer from and nothing else', async () => {
+    const { service } = withCard();
     const engine = (service as any).engine;
     await service.respond('org-a', 'p1', 'how do we do expenses?');
-    expect(engine.respond).not.toHaveBeenCalled();
+    const [system, history] = (engine.respond as jest.Mock).mock.calls[0];
+    expect(system).toBe(ANSWER_FROM_THE_DESK_PROMPT);
+    expect(system).toContain('from nothing else');
+    expect(history[0].content).toContain('Anything under 100 pounds you can just claim.');
   });
 
   it('searches the topic, not the whole question', async () => {

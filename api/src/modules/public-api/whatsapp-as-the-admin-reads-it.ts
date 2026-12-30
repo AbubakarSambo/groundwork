@@ -148,7 +148,7 @@ export function whatsAppAsTheAdminReadsIt(k: WhatWeKnow): WhatsAppAsTheAdminRead
       label: 'people checking in on WhatsApp',
       count: k.peopleOnWhatsApp,
       saying: k.peopleOnWhatsApp === 0
-        ? 'Nobody in your check-ins has a WhatsApp number yet. You can add numbers under People.'
+        ? 'Nobody in your check-ins has a WhatsApp number yet. You can add numbers on the People page.'
         : `${people(k.peopleOnWhatsApp, 'person in your check-ins has', 'people in your check-ins have')} a WhatsApp number and can check in by replying.`,
     },
     checkInsThisMonth: {

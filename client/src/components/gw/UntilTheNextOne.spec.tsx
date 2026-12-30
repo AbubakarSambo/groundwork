@@ -13,10 +13,12 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
  * One placeholder for everyone. Typing only ever adds a note; a lead who wants to check in again uses the plain link, so a check-in
  * never opens as a side effect of typing.
  */
-function draw(lead: boolean) {
+/* Changed 17 December 2026 (D-367W): the box sits under a finished check-in, so it is drawn with one finished; "again" needs a first. */
+const ONE_FINISHED = [{ id: 'c1', sessionNumber: 1, status: 'COMPLETED' }]
+function draw(lead: boolean, myCheckIns: any[] = ONE_FINISHED) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   return render(
-    <QueryClientProvider client={qc}><MemoryRouter><UntilTheNextOne groundId="g1" myCheckIns={[]} theLeadChecksInWhenSheChooses={lead} /></MemoryRouter></QueryClientProvider>,
+    <QueryClientProvider client={qc}><MemoryRouter><UntilTheNextOne groundId="g1" myCheckIns={myCheckIns} theLeadChecksInWhenSheChooses={lead} /></MemoryRouter></QueryClientProvider>,
   )
 }
 
@@ -25,22 +27,31 @@ describe('the box under a finished check-in', () => {
 
   it('says the same thing to a participant and to the lead', () => {
     draw(false)
-    expect(screen.getByRole('textbox', { name: 'Write anything you want me to remember' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Leave a note for next time' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Check in again' })).toBeNull()
   })
 
   it('gives the lead the same box, and a plain link to check in again', () => {
     draw(true)
-    expect(screen.getByRole('textbox', { name: 'Write anything you want me to remember' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Leave a note for next time' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Check in again' })).toBeTruthy()
   })
 
   it('typing as the lead adds a note and does not open a check-in', async () => {
     draw(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Leave a note for next time' }))
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Ask Mercy about the school visit' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     await waitFor(() => expect(groundsApi.addMyNote).toHaveBeenCalledWith('g1', 'Ask Mercy about the school visit'))
     expect(groundsApi.checkInYourself).not.toHaveBeenCalled()
+  })
+
+  /* D-367W, day 02 retest 10: Thabo, who had confirmed Durban and never checked in, read "Check in again". */
+  it('a lead who has never checked in here reads that, and "Check in now"', () => {
+    draw(true, [])
+    expect(screen.getByText(/You have not checked in here yet, and you check in when you choose\./)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Check in now' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Check in again' })).toBeNull()
   })
 
   it('the link opens a check-in', async () => {

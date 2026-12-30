@@ -11,9 +11,9 @@ import './pictured-board.css'
  */
 /** The one key for the ringed and filled marks, said the same way on every board. */
 /** The one line under a board's "Not right? Tell the check-in" link, said once a board. */
-export const CORRECT_IT_HERE = 'Something here wrong? Anyone can correct what’s about their own work in their check-in; the change and the original both show here.'
+export const CORRECT_IT_HERE = 'Something here wrong? Say so in your check-in and it’s corrected here. Both versions are kept.'
 
-export const THE_LEGEND = 'Ringed is someone’s word. Filled is shown by a document.'
+export const THE_LEGEND = 'The outline is what people told us. The solid part has proof.'
 
 export function TheBar({ of, shown = 0, said = 0, likely = 0, label, form = 'track' }: {
   of: number

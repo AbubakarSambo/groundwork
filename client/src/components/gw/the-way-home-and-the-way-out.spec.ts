@@ -32,7 +32,7 @@ import { whereTheMarkGoes } from '@/lib/marketing'
  * ground, a check-in, billing or settings there was no way to leave except navigating back to the list
  * to find it.
  *
- * The session itself is seven days and persisted, which is the other half of what she asked for:
+ * The session itself is thirty days and persisted, which is the other half of what she asked for:
  * staying signed in already worked, and leaving on purpose is what did not.
  */
 const SRC = join(__dirname, '../..')
@@ -143,7 +143,7 @@ describe('signing out', () => {
   })
 
   it('and says what it does, since the session otherwise lasts', () => {
-    // Seven days, persisted. Leaving is a choice, so the control should say it is about this device.
+    // Thirty days, persisted. Leaving is a choice, so the control should say it is about this device.
     expect(read('components/gw/AppShell.tsx')).toMatch(/Sign out of Groundwork on this device/)
   })
 })
@@ -151,7 +151,7 @@ describe('signing out', () => {
 describe('and you stay signed in on the device', () => {
   /**
    * THE ACTUAL CAUSE of having to sign in again, and it was not the token. `useSessionTimeout` signed
-   * people out after 30 minutes with no mouse or keyboard, warning at 29. The JWT lasts seven days and
+   * people out after 30 minutes with no mouse or keyboard, warning at 29. The JWT lasts thirty days and
    * the auth store persists it, so the server still trusted you - the browser was throwing you out.
    *
    * Step away from a check-in to go and find the document it just asked you for, come back, sign in

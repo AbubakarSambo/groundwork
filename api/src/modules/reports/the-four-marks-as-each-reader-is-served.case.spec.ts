@@ -1,3 +1,4 @@
+import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { BoardService } from '../board/board.service';
 import { ReportsService } from './reports.service';
 import { GroundMode, GroundScenario, PartyType } from '@prisma/client';
@@ -33,6 +34,8 @@ const DOCS = [
 const line = (id: string, text: string, more: Record<string, any> = {}) => ({
   id, participantId: 'p-aisha', type: 'PROGRESS', text, checkInId: 'c1', createdAt: new Date('2026-09-22T16:00:00Z'),
   disputedAt: null, documentSays: null, recallBased: true, anchoredOrigin: null, anchoredDocumentId: null, confirmedAt: null,
+  /* Each is what Aisha typed, word for word (her turn below), and the record says so: the board quotes by this flag (D-20-R25-01). */
+  saidWordForWord: true,
   checkIn: { id: 'c1', sessionNumber: 1 }, ...more,
 });
 const LINES = [
@@ -84,7 +87,7 @@ function prismaFor(viewerRole: string, ground: any = GROUND) {
   const model = (own: Record<string, any> = {}) => ({ ...reads, ...own, create: jest.fn(async () => ({})), update: jest.fn(async () => ({})), updateMany: jest.fn(async () => ({})), createMany: jest.fn(async () => ({})), upsert: jest.fn(async () => ({})) });
   return new Proxy({
     ground: model({ findUnique: jest.fn(async () => copy(ground)) }),
-    user: model({ findUnique: jest.fn(async () => ({ role: viewerRole, organizationId: 'org-1', awaitingOrgApproval: false })) }),
+    ...usersWhoBelongAtHome(model({ findUnique: jest.fn(async () => ({ role: viewerRole, organizationId: 'org-1' })) })),
     checkIn: model({ findMany: jest.fn(async () => copy(CHECK_INS)) }),
     groundDocument: model({ findMany: jest.fn(async (q: any) => copy(q?.where?.id?.in ? DOCS.filter((d) => q.where.id.in.includes(d.id)) : DOCS)) }),
     recordEntry: model({
@@ -134,11 +137,19 @@ describe('the board: each line in who owns what carries its mark', () => {
       return;
     }
     expect(aisha).toBeTruthy();
+    /* Changed (round 8): Hafsah's decision of 22 November 2026 (d93923d06). Grace, an admin outside the check-in, reads what kind of thing
+       Aisha said in Groundwork's words, one line for each kind, and none of her words; the lines she reads still carry their marks. */
+    if (userId === 'u-grace') {
+      for (const item of aisha.items) expect(item.text).toMatch(/^Aisha Otieno has /);
+      expect(JSON.stringify(board)).not.toContain(AISHAS_PHOTO);
+      return;
+    }
     for (const item of aisha.items) expect(item.text).toMatch(SAID_AS_THEIRS);
     expect(marksIn(aisha.items)).toEqual(EXPECTED);
     /* Only the line and how it is known: no file, and nothing about how anybody's answers were rated. */
     /* `settled` is how it is known too: whether proof anywhere on the record backs the claim (fix plan, group 4), a yes or no only. */
-    for (const item of aisha.items) expect(Object.keys(item).sort()).toEqual(['id', 'mark', 'markSays', 'sessionNumber', 'settled', 'text', 'type']);
+    /* `saidOn` is the day the line was said (Msingi U-B), which every reader of the line already reads beside it. */
+    for (const item of aisha.items) expect(Object.keys(item).sort()).toEqual(['id', 'mark', 'markSays', 'saidOn', 'sessionNumber', 'settled', 'text', 'type']);
     for (const item of aisha.items) expect(typeof item.settled).toBe('boolean');
     const served = JSON.stringify(board.whoOwnsWhat);
     expect(served).not.toContain(AISHAS_PHOTO);

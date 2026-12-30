@@ -23,15 +23,17 @@ const brian: APersonsRows = {
   ],
 };
 
+/* Updated 15 December 2026 (group C third review): somebody waiting for an admin's yes does their own check-in meanwhile (Hafsah,
+   26 November 2026), so "before they can start a check-in" was untrue; the line now says what they wait for, and what they can do. */
 describe('getting each person started says what each person is waiting for', () => {
   it('9. Grace, an admin, reads that Amos is waiting for her to let him in', () => {
     const [p] = whereEachPersonIsGettingStarted([amos], new Date('2026-10-12T06:20:00Z'), { readerIsAnAdmin: true });
-    expect(p.says).toBe('Amos opened the link on Monday, and is waiting for you to let them in before they can start a check-in. You can let them in on the People page.');
+    expect(p.says).toBe('Amos opened the link on Monday, and is waiting for you to let them into the organisation. Amos can do their own check-in in the meantime. You can let them in on the People page.');
   });
 
   it('9. a lead who is not an admin reads that an admin has to let them in', () => {
     const [p] = whereEachPersonIsGettingStarted([amos], new Date('2026-10-12T06:20:00Z'), { readerIsAnAdmin: false });
-    expect(p.says).toBe('Amos opened the link on Monday, and is waiting for an admin of your organisation to let them in before they can start a check-in.');
+    expect(p.says).toBe('Amos opened the link on Monday, and is waiting for an admin of your organisation to let them into the organisation. Amos can do their own check-in in the meantime.');
   });
 
   it('10. Wanjiru reads on Wednesday when Brian\'s next check-in opens, never that he has not come back', () => {
@@ -51,11 +53,15 @@ describe('getting each person started says what each person is waiting for', () 
       groundParticipant: {
         findMany: jest.fn(async () => [{
           id: amos.participantId, email: 'amos@dropaccess.test', nameGiven: null, invitedAt: amos.invitedAt, acceptedAt: amos.acceptedAt, userId: 'u-amos', inviteDeliveryStatus: null, department: null,
-          user: { firstName: 'Amos', lastName: 'Kiprono', awaitingOrgApproval: true }, checkIns: [{ startedAt: null, completedAt: null, closedReason: null, sessionNumber: 1, availableFrom: null }],
+          user: { firstName: 'Amos', lastName: 'Kiprono' }, checkIns: [{ startedAt: null, completedAt: null, closedReason: null, sessionNumber: 1, availableFrom: null }],
         }]),
       },
+      /* Updated 15 December 2026 (group C third review): Amos waits by the one fact of waiting, his place at Drop Access held with a request
+         for an admin's yes; the old flag on his sign-in is no longer read. */
+      organizationMembership: { findMany: jest.fn(async ({ where }: any) => (where?.heldForASeat === true ? [{ userId: 'u-amos' }] : [])) },
+      membershipRequest: { findMany: jest.fn(async () => [{ userId: 'u-amos', status: 'PENDING', decidedByUserId: null, decidedAt: null }]) },
     };
     const read = await readWhereEachPersonIsGettingStarted(prisma, { groundId: 'g', organizationId: 'drop', userId: 'u-grace', role: 'ADMIN' }, new Date('2026-10-12T06:20:00Z'));
-    expect(read.people[0].says).toBe('Amos opened the link on Monday, and is waiting for you to let them in before they can start a check-in. You can let them in on the People page.');
+    expect(read.people[0].says).toBe('Amos opened the link on Monday, and is waiting for you to let them into the organisation. Amos can do their own check-in in the meantime. You can let them in on the People page.');
   });
 });

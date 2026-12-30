@@ -17,6 +17,7 @@
  * nothing it says is run, sent or obeyed here.
  */
 import { a1, readTheCells, rowsOf } from '../documents/a-file-as-cells';
+import { A_NUMBER } from '../../common/a-number-as-written';
 
 export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 export const isAWorkbook = (name: string, mimeType?: string | null) =>
@@ -26,7 +27,7 @@ export const isAWorkbook = (name: string, mimeType?: string | null) =>
 export interface AWorkbookFile { name: string; mimeType: string; text: string }
 
 const csvCell = (v: unknown) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-const looksLikeANumber = (s: string) => /^\s*[-+(]?\s*[₦N$£€]?\s*\d[\d,]*(\.\d+)?\s*\)?\s*$/.test(s);
+const looksLikeANumber = (s: string) => new RegExp(String.raw`^\s*[-+(]?\s*[₦N$£€]?\s*${A_NUMBER}(\.\d+)?\s*\)?\s*$`).test(s);
 
 /**
  * A workbook as files the model's code can load: each sheet as a CSV with its row numbers (so a finding can name the cell), and one list of

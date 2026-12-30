@@ -15,7 +15,7 @@ function aSender(rosters: { id: string; name: string }[]) {
   const prisma: any = {
     platformSetting: { findUnique: jest.fn(async () => ({ value: true })) },
     whatsAppConnection: { findUnique: jest.fn(async () => null) },
-    person: { findFirst: jest.fn(async () => person), findMany: jest.fn(async () => rosters.map((organization) => ({ phone: '+254700100008', organization }))) },
+    person: { findFirst: jest.fn(async () => person), findMany: jest.fn(async ({ where }: any = {}) => rosters.filter((o) => typeof where?.organizationId !== 'string' || o.id === where.organizationId).map((organization) => ({ phone: '+254700100008', active: true, organization }))) },
     user: { findMany: jest.fn(async () => []) },
     organization: { findUnique: jest.fn(async ({ where }: any) => { const o = [MSINGI, LAKEVIEW].find((x) => x.id === where.id); return o ? { ...o, whatsappAddOnOn: true } : null; }) },
     whatsAppInboundMessage: { findFirst: jest.fn(async () => null) },
@@ -36,7 +36,7 @@ describe('a reminder to somebody on two organisations names the one it is for', 
   it('says who is writing, for which organisation, and how to stop it', async () => {
     const wa = aSender([MSINGI, LAKEVIEW]);
     expect((await wa.sendFor(MSINGI.id, '+254700100008', n.text, { checkInId: 'ci-1', kind: n.kind, params: n.params })).sent).toBe(true);
-    expect(posted).toEqual([`This is Groundwork, writing for Msingi Foods. ${n.text} Not you? Reply STOP.`]);
+    expect(posted).toEqual([`This is Ask Msingi Foods. ${n.text} Not you? Reply STOP.`]);
   });
 
   it('leaves it as it was for somebody on one organisation', async () => {

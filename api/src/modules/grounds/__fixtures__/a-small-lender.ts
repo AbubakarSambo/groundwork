@@ -63,7 +63,7 @@ export function lenderLoanItems(): any[] {
 
 export const LENDER_EVIDENCE = [
   { id: 'ev-achieng', groundId: LENDER_LOANS.id, documentId: 'd-mpesa-achieng', participantId: 'p-achieng', workItemId: 'w-loan-achieng', itemName: 'loan',
-    readAs: 'A payment', countsAsProof: true, shows: 'M-Pesa confirmed. KES 12,000 sent to Pesa Ndogo Lenders.', createdAt: new Date('2026-10-19T08:00:00.000Z') },
+    readAs: 'The M-Pesa message', countsAs: 'A payment', countsAsProof: true, shows: 'It shows that KES 12,000 was sent to Pesa Ndogo Lenders.', createdAt: new Date('2026-10-19T08:00:00.000Z') },
 ];
 
 export function lenderCheckIns(): any[] {

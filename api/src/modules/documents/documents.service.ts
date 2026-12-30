@@ -1,7 +1,15 @@
-import { fileTheProofOnItsItem } from './proof-filed-on-its-item';
+import { keepTheItemsAFileLists } from '../board/the-items-a-file-lists';
+import { keepWhatTheySaid } from '../conversation/words-that-come-with-a-file';
+import { keepTheFile } from './a-file-as-it-came';
+import { keepTheProofOfACheckIn } from './proof-filed-on-its-item';
+import { reconcileTheCheckIn, theLedgerOf, whileItIsChecked } from '../alignment/the-reconciliation-runs';
+import { aReadIsUnderWay } from '../conversation/the-read-is-owed';
+import { theRecordChanged } from '../account/the-record-changed';
+import { numbersTypedAsText, theFormulasIn } from './numbers-typed-as-text';
 import { theNumberAsWritten, theSameWords } from '../grounds/a-dump-is-many-things';
 import { theFigureAsWritten } from './a-number-keeps-its-unit';
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException, Logger, Inject, forwardRef } from '@nestjs/common';
+import { refuseSomeoneHeldForASeat, refuseSomeoneNoLongerIn } from '../participants/held-for-a-seat';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { PDFParse } = require('pdf-parse') as { PDFParse: new (opts: { data: Buffer }) => { getText: () => Promise<{ text: string; total?: number }>; destroy: () => Promise<void> } };
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -14,7 +22,7 @@ import { documentWhereFor, whoCanSeeItInWords } from './who-can-see-a-document';
 import { defaultVisibilityForUpload } from './a-document-is-context';
 import { ALocationPin, aLocationPinOnTheRecord, aLocationPinsName } from './a-location-pin';
 import { PrismaService } from '../prisma/prisma.service';
-import { AnthropicService } from '../conversation/anthropic.service';
+import { AnthropicService, withADeadline } from '../conversation/anthropic.service';
 import { ConversationService } from '../conversation/conversation.service';
 import { originFromTheFile, looksGeneratedByAModel, type DocumentOrigin } from './what-kind-of-thing-a-document-is';
 import { DOCUMENT_ORIGIN_PROMPT, DOCUMENT_ORIGIN_SCHEMA, DESCRIPTION_CHECK_PROMPT, DESCRIPTION_CHECK_SCHEMA } from '../conversation/prompt-library';
@@ -36,7 +44,8 @@ import {
   WHAT_A_DOCUMENT_HOLDS_PROMPT, WHAT_A_DOCUMENT_HOLDS_SCHEMA,
   theContextWeHave, theDocumentLine, BANK_DETAILS_LEFT_OUT, whoThisNameIs, theNameWeUseFor, aSentence, type WhatADocumentHolds, type WhatLanded,
 } from './what-a-document-holds';
-import { whatADocumentSays, notReadWholeYet, readTheWholeOfIt, whileItIsRead, inTurn, type ADocumentsText } from './what-a-document-says';
+import { aDocumentsNameToStart } from './a-documents-name';
+import { whatADocumentSays, notReadWholeYet, readTheWholeOfIt, whileItIsRead, aFileIsBeingAnswered, inTurn, theWordsToRead, type ADocumentsText } from './what-a-document-says';
 import { MOST_A_FILE_MAY_WEIGH, A_FILE_TOO_LARGE } from '../../common/the-most-a-file-may-weigh';
 
 const ALLOWED_MIME = [
@@ -146,9 +155,11 @@ export function toDocShape(
     holds: doc.holds ?? null,
     theContextWeHave: doc.holds ? theContextWeHave(doc.holds as any, { reader: { participantId: viewerParticipantId } }) : null,
     /* Its first line, one field: a page that already names the document shows the block without it (theDocumentLine). */
-    theDocumentLine: doc.holds ? theDocumentLine((doc.holds as any).fileName, (doc.holds as any).whatItIs) : null,
-    /* The same sentence with the question on it, for the conversation that is waiting on the read. */
-    askingAboutIt: doc.holds ? theContextWeHave(doc.holds as any, { asking: true, willNoteIt: { visibility: (doc as any).visibility }, reader: { participantId: viewerParticipantId } }) : null,
+    theDocumentLine: doc.holds ? theDocumentLine(doc.holds as any, { participantId: viewerParticipantId }) : null,
+    /* What a person calls it (a-documents-name): "Musa's photo of the 029 certificate, 3 November". `name` stays the stored file name, for downloading only. */
+    readableName: doc.holds ? aDocumentsNameToStart(doc.holds as any, { participantId: viewerParticipantId }) : null,
+    /* The same block with the note a yes will write, for the conversation that is waiting on the read. */
+    askingAboutIt: doc.holds ? theContextWeHave(doc.holds as any, { willNoteIt: { visibility: (doc as any).visibility }, reader: { participantId: viewerParticipantId } }) : null,
     /* ITEM BY ITEM, WITH PAGES (week 14, request 6c): what it took, and what it left out and why.
        Served on the same rows as `holds`, so to exactly the people who may see this document. */
     read: aDocumentReadItemByItem(doc.holds as any),
@@ -200,6 +211,14 @@ export function toDocShape(
 /** Said when a file called a PDF cannot be opened as one (pilots, problem 12). */
 export const A_PDF_WE_CANNOT_OPEN = 'This PDF could not be opened, so nothing in it was read and nothing was kept. It may be damaged, or it may not really be a PDF. Save it again as a PDF and add it once more.';
 
+/**
+ * HOW A PHOTO OR A SCAN IS READ (round 3b, Msingi M24). Kito's cold room log has the columns Date, AM, PM and sign, and the readings in
+ * degrees; it was "described", and the reply then said "Readings were 4 AM and 5 PM", the temperatures as clock times. A table was summed up
+ * as data points and lost which heading each number sat under. A table is now transcribed as a table, every value with its own heading and
+ * the unit the page gives, so every later reading reads the number as what it is. Passed from code, not stored or overridable.
+ */
+export const TRANSCRIBE_A_FILE_PROMPT = 'Transcribe all text visible in this file. Transcribe a table, a log or a form as a table: its title and any note about units first, then its heading row, then each row in order, every value written after its own column heading, with the unit the page gives for it (in its title, a heading or a note, such as "C" or "KES"), for example "Date 05/11, AM 4 C, PM 5 C, sign KD". Never turn a value into another kind of thing: a number under a heading that names a time of day, such as AM or PM, is what was read at that time, not a time. For a chart, diagram or slide, give its key data points, labels and values. For a photo with no text or data, say so briefly. Do not summarize. Transcribe faithfully.';
+
 @Injectable()
 export class DocumentsService {
   private readonly logger = new Logger(DocumentsService.name);
@@ -217,18 +236,20 @@ export class DocumentsService {
   ) {}
 
   /**
-   * AN UPLOAD HAS TO CHANGE SOMETHING. The person's record lines are read against what they just
-   * attached, so a line the document backs stops being recall. Best effort, after the row exists.
+   * AN UPLOAD HAS TO CHANGE SOMETHING. The person's record lines are read against what they just attached, so a line the document backs is
+   * proved at once. Best effort, after the row exists.
+   *
+   * Also while their check-in is open (20-day run, retest 6, D-12-R6-01). An upload in an open check-in was left to that check-in's close,
+   * and Mercy's check-in never closed after she emailed the bank's letter: Ask and WhatsApp read the letter as settling the account, and
+   * the board kept her lines as only her word. The read only ever backs a line not backed yet, so reading again at the close changes nothing.
    */
-  /*
-   * ONCE, NOT TWICE (2 November 2026). An upload while their check-in is open is read at that check-in's close, which reads every
-   * line against every document once the check-in's own lines exist (readTheLinesJustWritten), so it is not read here as well.
-   * An upload with no check-in open, such as on the Context tab, is read now.
-   */
-  private anchorAfterUpload(participantId: string, groundId: string) {
-    Promise.resolve(this.prisma.checkIn?.findFirst?.({ where: { participantId, status: CheckInStatus.IN_PROGRESS }, select: { id: true } }))
-      .catch(() => null)
-      .then((open) => (open ? undefined : this.conversation.anchorRecordToDocuments(participantId, groundId)))
+  private anchorAfterUpload(participantId: string, groundId: string): Promise<void> {
+    return Promise.resolve()
+      .then(() => this.conversation.anchorRecordToDocuments(participantId, groundId))
+      /* A line the file now backs, or reads differently from, is a change to the record (fix round 30, DA). Told, never waited for: the
+         follower waits for the files still being read, this one included, so waiting for it here held the read, and every report on the
+         check-in after it, for ever (recording 21, F2.5A: National Assembly, from Ngozi's bill at 10:22 on 5 January). */
+      .then((r) => { if (r.backed || r.readsDifferently) void theRecordChanged(groundId); })
       .catch((err) => this.logger.warn(`Anchoring after upload failed for participant ${participantId}: ${err?.message}`));
   }
 
@@ -467,12 +488,31 @@ export class DocumentsService {
      * choosing to share it, so it is kept already opened to the check-in, the same state an app upload
      * reaches when its uploader opens it. Never set by the app's upload, which keeps the private default.
      */
-    opts: { sharedWithTheCheckIn?: boolean; fromTheCheckIn?: boolean } = {},
+    opts: { sharedWithTheCheckIn?: boolean; checkInId?: string } = {},
   ) {
     this.refuseWhatCannotBeRead(file);
 
     const uploadStartedAt = Date.now();
     const participant = await this.assertParticipant(groundId, userId);
+    /*
+     * A FILE ADDED IN A WEB CHECK-IN IS ANSWERED BY THE SERVER, AS ON WHATSAPP AND BY MAIL (the 21 December demo run, F1.9, F1.10).
+     * The web's reply to a file was asked for by the open page after its upload came back, so a slow upload on a closed page was never
+     * answered and nothing was kept of it. Their note is kept first as what they said in the check-in, as a WhatsApp caption is, and the
+     * file's own reply (conversation.service documentReceived) is written once it is stored, whether or not the page is still open.
+     */
+    const session = opts.checkInId
+      ? await Promise.resolve().then(() => this.prisma.checkIn.findFirst({ where: { id: opts.checkInId, participantId: participant.id, status: { notIn: [CheckInStatus.COMPLETED, CheckInStatus.DECLINED] } }, select: { id: true } })).catch(() => null)
+      : null;
+    if (session && uploaderNote?.trim()) {
+      await keepWhatTheySaid(this.prisma as any, this.conversation as any, session.id, withoutBankDetails(uploaderNote.trim()), 'web');
+    }
+    const sayItBack = (documentId: string) => {
+      if (!session) return;
+      const answered = aFileIsBeingAnswered(documentId);
+      void Promise.resolve().then(() => this.conversation.documentReceived(session.id, userId, documentId))
+        .catch((err: any) => this.logger?.warn?.(`The reply to file ${documentId} on check-in ${session.id} was not written: ${err?.message}`))
+        .finally(answered);
+    };
     const contentStartedAt = Date.now();
     const content = await this.extractContent(file);
     this.logger?.log?.(`Took the text out of ${JSON.stringify(file.originalname)} in ${Date.now() - contentStartedAt}ms.`);
@@ -488,6 +528,8 @@ export class DocumentsService {
      */
     const isConversation = looksLikeAConversation(file.originalname, content);
     void consentConfirmed;
+    /* The file as it came, kept once whichever door it came through, so it can be sent back to whoever sent it (R9-31). */
+    const keptFileId = await keepTheFile(this.prisma, participant.organizationId, file.buffer, file.mimetype, content);
 
     /*
      * NOBODY WAITS FOR A MODEL TO FINISH READING THEIR FILE.
@@ -522,7 +564,19 @@ export class DocumentsService {
         where: { groundId, participantId: participant.id, content },
         select: { id: true, fileName: true, mimeType: true, createdAt: true, assessment: true, uploaderNote: true, visibility: true, participantId: true, holds: true, content: true },
       })).catch(() => null);
-      if (same && (same as any).content === content) { const { content: _kept, ...shape } = same as any; return { ...shape, alreadyHad: true, firstSentAt: same.createdAt }; }
+      if (same && (same as any).content === content) {
+        /* A copy kept before files were kept as they came is given its file now. */
+        if (keptFileId) await Promise.resolve((this.prisma as any).groundDocument.updateMany?.({ where: { id: same.id, keptFileId: null }, data: { keptFileId } })).catch(() => undefined);
+        /*
+         * AND SENDING IT AGAIN READS IT (20-day run, retest 7, D-12-R7-01). Mercy's bank letter was kept before an upload was read against
+         * her record, so it had never proved anything; when she sent it again it was the copy already kept, and nothing was read. The read
+         * proves only a line not proved yet, so a copy already read is read to the same end.
+         */
+        /* Being read against the record until it is, in the one pending state every reader asks (the-read-is-owed.ts, D-12-R8-02). */
+        void this.anchorAfterUpload(participant.id, groundId).finally(aReadIsUnderWay({ groundId, participantId: participant.id, against: same.fileName }));
+        sayItBack(same.id);
+        const { content: _kept, ...shape } = same as any; return { ...shape, alreadyHad: true, firstSentAt: same.createdAt };
+      }
     }
     /* The only one that is cheap and decides a column the row is created with. */
     const origin = await this.decideOrigin(file, content, isConversation);
@@ -544,11 +598,12 @@ export class DocumentsService {
         /* Both reads land after the response - see the note above. */
         assessment: undefined as any,
         origin,
+        ...(keptFileId ? ({ keptFileId } as any) : {}),
       },
       /* `visibility` and `participantId` too — `toDocShape` omits what was not selected rather
          than guessing, so an upload that did not ask told the person who just attached a file
          everything except who is about to see it. */
-      select: { id: true, fileName: true, mimeType: true, createdAt: true, assessment: true, uploaderNote: true, visibility: true, participantId: true, holds: true },
+      select: { id: true, fileName: true, mimeType: true, createdAt: true, assessment: true, uploaderNote: true, visibility: true, participantId: true, holds: true, origin: true },
     });
 
     /**
@@ -577,27 +632,34 @@ export class DocumentsService {
      * do, and the conversation says what was found on its next turn (theContextNotYetSaid) or when
      * the page sees `holds` arrive.
      */
-    void this.readTheRestOfIt(doc.id, groundId, participant.id, content, doc.fileName);
+    /* The reply to the person who sent it waits a short while for this, so it can say what the check of its figures found (round 3b). */
+    /*
+     * PROOF ADDED IN A CHECK-IN (Release 1B, pull request 2 of 3). Only a file added in a check-in (the web check-in says so; a file
+     * sent on WhatsApp or by mail during one is). Kept as theirs and read for what it is, on no item, and filed on its item once the check-in's records are
+     * kept, so an item their words put on record after it is there to be filed on (Msingi round 7, R7-2; proof-filed-on-its-item.ts).
+     * Read with the rest of it, after the upload is answered (channels month, run 12, R12-21): it was a model call the upload waited on, and
+     * nothing in the answer reads it. A failure here is never why somebody could not attach a file.
+     */
+    const asProof = opts.checkInId || opts.sharedWithTheCheckIn ? { mimeType: doc.mimeType, uploaderNote: (doc as any).uploaderNote ?? null, origin: doc.origin ?? null } : null;
+    /*
+     * AND IT IS BEING READ UNTIL BOTH READS ARE DONE (20-day run, retest 8, D-12-R8-02): what it holds, and its sender's lines read against it.
+     * Peter's checklists took twelve minutes to prove his line, and in between Ask said no checklist had been sent and the board asked him to
+     * send it. The one pending state (the-read-is-owed.ts) holds it from here, so every reader says it came in and is being read.
+     */
+    /* The file is named as being read only while its own read runs; once what it holds is on record, Ask says what it shows, and what is still
+       under way is their lines read against it, which names no file (recording 13, F5.E5 and F5.E6: Fatima was told a letter the same answer
+       had already described "is being read now"). */
+    const read = aReadIsUnderWay({ groundId, participantId: participant.id, document: doc.fileName });
+    const againstTheirLines = aReadIsUnderWay({ groundId, participantId: participant.id, against: doc.fileName });
+    const itsOwnRead = whileItIsChecked(doc.id, this.readTheRestOfIt(doc.id, groundId, participant.id, content, doc.fileName, asProof)).catch(() => undefined).finally(read);
     const held = null as any;
 
-    /*
-     * PROOF ADDED IN A CHECK-IN, FILED ON ITS ITEM (Release 1B, pull request 2 of 3). Only a file added in a check-in (the web
-     * check-in says so; a file sent on WhatsApp during one is), only while the organisation's Release 1B switch is on, and from
-     * the words just taken out of it: on one of her own items, which the model reads from them. Awaited, so the check-in's next turn can say where it was filed; a
-     * failure here is never why somebody could not attach a file. See proof-filed-on-its-item.ts.
-     */
-    const filed = (opts.fromTheCheckIn || opts.sharedWithTheCheckIn)
-      ? await fileTheProofOnItsItem(this.prisma as any, this.anthropic, { id: doc.id, groundId, participantId: participant.id, fileName: doc.fileName, mimeType: doc.mimeType, uploaderNote: (doc as any).uploaderNote ?? null, content })
-        .catch((err: any) => { this.logger?.warn?.(`Could not file ${doc.fileName} as evidence: ${err?.message}`); return null; })
-      : null;
-
-    // Extract structured claims from the document content and write them as
-    // RecordEntry rows so they flow into the report corpus automatically.
-    // Fire-and-forget - a failure here must not block the upload response.
-    if (uploaderNote?.trim()) this.checkDescription(doc.id).catch(() => null).then(() => this.anchorAfterUpload(participant.id, groundId));
-    else this.anchorAfterUpload(participant.id, groundId);
+    // Read their lines against it. Fire-and-forget - a failure here must not block the upload response.
+    const anchored = (uploaderNote?.trim() ? this.checkDescription(doc.id).catch(() => null) : Promise.resolve(null)).then(() => this.anchorAfterUpload(participant.id, groundId));
+    void Promise.all([itsOwnRead, anchored]).finally(againstTheirLines);
 
     this.sayHowLongTheUploadTook(file.originalname, uploadStartedAt);
+    sayItBack(doc.id);
 
     /* The uploader's own view of what they just attached, including who can see it. The flag is
        what documents.list already reads: with context off, everything is private to its uploader. */
@@ -607,8 +669,9 @@ export class DocumentsService {
       ...(isConversation ? { assumed: THE_ASSUMPTION_WHEN_UPLOADING } : {}),
       /* What it holds, and the product's own words for it, so every page says the same sentence. */
       holds: held ?? null,
-      theContextWeHave: held ? theContextWeHave(held) : null,
-      theDocumentLine: held ? theDocumentLine(held.fileName, held.whatItIs) : null,
+      theContextWeHave: held ? theContextWeHave(held, { reader: { participantId: doc.participantId } }) : null,
+      theDocumentLine: held ? theDocumentLine(held, { participantId: doc.participantId }) : null,
+      readableName: held ? aDocumentsNameToStart(held, { participantId: doc.participantId }) : null,
       /*
        * AND THE SAME SENTENCE WITH THE QUESTION ON IT, for the conversation that attached it.
        *
@@ -617,12 +680,10 @@ export class DocumentsService {
        * documents" - a filing receipt. The check-in chat had said what the sheet held and asked
        * whether it was right; the lead's own tab, where the numbers are set, said nothing at all.
        */
-      askingAboutIt: held ? theContextWeHave(held, { asking: true, willNoteIt: { visibility: (doc as any).visibility } }) : null,
+      askingAboutIt: held ? theContextWeHave(held, { willNoteIt: { visibility: (doc as any).visibility }, reader: { participantId: doc.participantId } }) : null,
       numbersWaiting: (held as any)?.waiting?.length ?? 0,
       /* Kept, but nothing in it could be read: the person is asked to say what it shows. */
       couldNotRead: weCouldNotReadIt(content),
-      /* Release 1B: where it was filed as evidence, when it was added in a check-in with the switch on. Absent otherwise. */
-      ...(filed ? { filedAsEvidence: { on: filed.itemName ?? null } } : {}),
     };
   }
 
@@ -633,8 +694,9 @@ export class DocumentsService {
    * suggests, which the card shows, and what it holds, which is the numbers waiting on a yes. Twenty
    * seconds of somebody's time, spent while they are already reading the rest of the page.
    */
-  private async readTheRestOfIt(docId: string, groundId: string, participantId: string, content: string, fileName: string) {
+  private async readTheRestOfIt(docId: string, groundId: string, participantId: string, content: string, fileName: string, asProof: { mimeType: string; uploaderNote: string | null; origin: string | null } | null = null) {
     const startedAt = Date.now();
+    const cardWritten = aFileIsBeingAnswered(docId);
     /*
      * A LONG DOCUMENT IS READ WHOLE FIRST (22 November 2026), in parts, and kept once on the row, so the card, what it holds and the
      * terms in it are read from all of it and every later reader reads the same reading (what-a-document-says). A document that fits one
@@ -646,16 +708,40 @@ export class DocumentsService {
       await this.prisma.groundDocument.update({ where: { id: docId }, data: { synthesis } as any })
         .catch((err: any) => this.logger?.warn?.(`Could not keep the reading of ${fileName}: ${err?.message}`));
     }
-    const [assessment] = await Promise.all([
-      this.assessDocument(content, fileName, synthesis).catch((err: any) => { this.logger?.warn?.(`Could not assess ${fileName}: ${err?.message}`); return null; }),
-      this.whatItHolds(docId, groundId, participantId, content, fileName, synthesis).catch((err: any) => { this.logger?.warn?.(`Could not read what ${fileName} holds: ${err?.message}`); return null; }),
+    /*
+     * THE REPLY TO WHOEVER SENT IT WAITS ONLY FOR WHAT IT READS (channels month, run 12, R12-21: a garage receipt was answered after 178
+     * seconds). It reads what the document holds, the check of its figures and, for a file sent in a check-in, the proof kept from it. What
+     * it suggests (the card on the Context page) and the terms of an agreement are read beside them and land on the row after; nothing in
+     * the reply reads either, and the page says it is still reading until they do.
+     */
+    const besides = Promise.all([
+      this.assessDocument(content, fileName, synthesis)
+        .then((assessment) => assessment && this.prisma.groundDocument.update({ where: { id: docId }, data: { assessment: assessment as any } })
+          .catch((err: any) => this.logger?.warn?.(`Could not keep what ${fileName} suggests: ${err?.message}`)))
+        .catch((err: any) => this.logger?.warn?.(`Could not assess ${fileName}: ${err?.message}`))
+        .finally(cardWritten),
       this.readTheAgreementInIt(groundId, { content, synthesis }).catch((err: any) => { this.logger?.warn?.(`Could not read the agreement in ${fileName}: ${err?.message}`); }),
     ]);
-    if (assessment) {
-      await this.prisma.groundDocument.update({ where: { id: docId }, data: { assessment: assessment as any } })
-        .catch((err: any) => this.logger?.warn?.(`Could not keep what ${fileName} suggests: ${err?.message}`));
-    }
-    this.logger?.log?.(`Finished reading ${JSON.stringify(fileName)} in ${Date.now() - startedAt}ms, after the upload was answered.`);
+    const [held] = await Promise.all([
+      this.whatItHolds(docId, groundId, participantId, content, fileName, synthesis).catch((err: any) => { this.logger?.warn?.(`Could not read what ${fileName} holds: ${err?.message}`); return null; }),
+      asProof
+        ? keepTheProofOfACheckIn(this.prisma as any, this.anthropic, { id: docId, groundId, participantId, fileName, mimeType: asProof.mimeType, uploaderNote: asProof.uploaderNote, origin: asProof.origin, content, synthesis })
+          .catch((err: any) => { this.logger?.warn?.(`Could not keep ${fileName} as evidence: ${err?.message}`); return null; })
+        : null,
+      /* The things a file sent to a check-in lists become its open items, so the check-in asks about each one (the-items-a-file-lists.ts). */
+      asProof
+        ? keepTheItemsAFileLists({ id: docId, groundId, participantId, fileName, words: theWordsToRead({ content, synthesis }), at: new Date() })
+        : null,
+    ]);
+    /*
+     * A BANK STATEMENT OR A CASH BOOK IS RECONCILED WITH THE REST (Halden round 3, group 10). When the check-in now holds a statement and a
+     * cash book for overlapping periods, every one it holds is read and matched with code, and its differences are written as rows.
+     */
+    /* A sheet with a total or a bill has its own figures checked on the same path (round 3b), awaited so the reply to its sender can say so. */
+    if (theLedgerOf(held)) await reconcileTheCheckIn(this.prisma, this.anthropic as any, groundId).catch(() => null);
+    /* And then the risks are read again against today, with what the document holds and any difference it made (the-risk-writer.ts, group 11). */
+    void theRecordChanged(groundId);
+    void besides.then(() => this.logger?.log?.(`Finished reading ${JSON.stringify(fileName)} in ${Date.now() - startedAt}ms, after the upload was answered.`));
   }
 
   /** The one number a person feels, logged where it is felt. */
@@ -702,10 +788,16 @@ export class DocumentsService {
     const me = ground.participants.find((p) => p.id === participantId);
     const isLead = !!me?.userId && ground.initiatorId === me.userId;
 
+    /*
+     * A READ A PERSON WAITS ON, SO ASKED AS ONE (R12-21). With no setting the model chose its own thinking and 32,768 tokens of room, and a
+     * receipt's few lines took 153 seconds in a replay of run 12; at the low level it took 9, and said the same. What it gives back is a
+     * sentence, a name, the targets and dates it sets and a ledger's kind and period, which 8,192 tokens holds many times over.
+     */
     const read = await this.anthropic.extract<WhatADocumentHolds>(
       WHAT_A_DOCUMENT_HOLDS_PROMPT,
       [{ role: 'user', content: `Document: "${fileName}"\n\n${whatADocumentSays({ content, synthesis })}` }],
       WHAT_A_DOCUMENT_HOLDS_SCHEMA as any,
+      { fast: true },
     );
     if (!read) return null;
 
@@ -787,15 +879,21 @@ export class DocumentsService {
       ...notTheirsToSet.map((name) => ({ what: `The numbers for ${name}`, why: 'Only the lead can set a number for someone else.' })),
       ...(notAMembersToSet ? [{ what: 'Targets for everyone in this check-in', why: 'Only the lead sets a target for everyone. The numbers stay in your file as your own evidence, in your words.' }] : []),
       ...(notReadWholeYet({ content, synthesis })
-        ? [{ what: 'The rest of the document', why: 'It is too long to read in one go and the rest of it could not be read, so only the first part was read.' }]
+        ? [{ what: 'The rest of the document', why: 'Only the first part was read. The document is too long to read in one go, and the rest of it could not be read.' }]
         : []),
     ];
     const read0: WhatLanded = {
       fileName,
       whatItIs: read.whatItIs?.trim() || null,
+      /* Its readable name, made when it is read (a-documents-name): what it is, who sent it and the day. */
+      called: read.called?.trim().slice(0, 120) || null,
+      sentBy: me ? { participantId: me.id, name: nameOf(me as any) } : null,
+      sentOn: new Date().toISOString(),
       forOnePerson,
       forEverybody,
       dates: (read.dates ?? []).filter((d) => d?.what?.trim() && d?.when?.trim()).map((d) => ({ what: d.what.trim(), when: d.when.trim() })),
+      /* A bank statement or a cash book, with its period: a check-in that holds both is reconciled; a sheet with a total or a bill has its own figures checked (the-reconciliation-runs). */
+      ...(theLedgerOf(read) ? { ledger: theLedgerOf(read) } : {}),
       unmatched,
       /* What will be written when they say yes, with the owner already resolved. */
       waiting,
@@ -842,7 +940,7 @@ export class DocumentsService {
         origin: null,
         createdAt: sentAt,
       } as any,
-      select: { id: true, fileName: true, mimeType: true, createdAt: true, assessment: true, uploaderNote: true, visibility: true, participantId: true, holds: true },
+      select: { id: true, fileName: true, mimeType: true, createdAt: true, assessment: true, uploaderNote: true, visibility: true, participantId: true, holds: true, origin: true },
     });
     this.anchorAfterUpload(participant.id, groundId);
     return toDocShape(doc, doc.participantId ?? undefined, this.config.get<boolean>('app.contextEnabled') === true);
@@ -850,7 +948,7 @@ export class DocumentsService {
 
   /** Update a document's assessment (user-corrected version). */
   async correctAssessment(groundId: string, docId: string, userId: string, assessment: { suggests: string[]; willDo: string[] }) {
-    const participant = await this.assertParticipant(groundId, userId);
+    const participant = await this.assertMayReadTheFiles(groundId, userId);
     const doc = await this.prisma.groundDocument.findFirst({ where: { id: docId, groundId, participantId: participant.id } });
     if (!doc) throw new NotFoundException('That document could not be found, so refresh the page to see what is there now.');
     const updated = await this.prisma.groundDocument.update({
@@ -873,6 +971,12 @@ export class DocumentsService {
         lines.push(`--- Sheet: ${sheetName} ---`);
         const csv = XLSX.utils.sheet_to_csv(workbook.Sheets[sheetName]);
         lines.push(csv.trim());
+        /* A number typed as text looks like any other in these rows, and a total leaves it out: each one is said (F1, Halden round 3). */
+        const typed = numbersTypedAsText(workbook.Sheets[sheetName]);
+        if (typed.length) lines.push(typed.map((t) => `In this sheet, cell ${t.cell} holds the number ${t.text} typed as text, so a total leaves it out.`).join('\n'));
+        /* A total's formula is not in the rows, only its value: each one is said, so a sum that stops a row short can be seen (round 3b, S1). */
+        const worked = theFormulasIn(workbook.Sheets[sheetName]);
+        if (worked.length) lines.push(worked.map((f) => `In this sheet, cell ${f.cell} is worked out with the formula =${f.formula}.`).join('\n'));
       }
       return lines.join('\n\n').trim() || `[Attached: ${fileName} - spreadsheet contained no readable data.]`;
     } catch {
@@ -887,6 +991,8 @@ export class DocumentsService {
    */
   /** Set by extractContent when a PDF had no usable text layer, read once by the upload that called it. */
   private lastPdfWasAScan = false;
+  /** How long keeping a file waits for the model's read of what kind of thing it is. */
+  static THE_ORIGIN_READ_WAITS_MS = 8_000;
 
   private hasSubstance(text: string): boolean {
     const stripped = (text ?? '').replace(/--\s*\d+\s*of\s*\d+\s*--/g, '').replace(/\s+/g, ' ').trim();
@@ -908,7 +1014,12 @@ export class DocumentsService {
        copies. Too short to judge is typed unless the text itself carries the tells. */
     if (content.trim().length < 400) return cheap ? 'generated' : 'typed';
     try {
-      const read = await this.anthropic.extract<{ origin: DocumentOrigin; because: string }>(DOCUMENT_ORIGIN_PROMPT, [{ role: 'user', content: whatADocumentSays({ content }) }], DOCUMENT_ORIGIN_SCHEMA);
+      /* THE SAVE NEVER WAITS LONG ON THIS READ (D-06-03). Under load it sat in the model's queue for over ten minutes and the file was never
+         kept: the person saw "Adding..." and nothing. It has a few seconds; past that the cheap answer stands and the file is kept. */
+      const read = await withADeadline(
+        this.anthropic.extract<{ origin: DocumentOrigin; because: string }>(DOCUMENT_ORIGIN_PROMPT, [{ role: 'user', content: whatADocumentSays({ content }) }], DOCUMENT_ORIGIN_SCHEMA),
+        DocumentsService.THE_ORIGIN_READ_WAITS_MS, 'The origin read',
+      );
       if (read?.origin === 'generated' || cheap) return 'generated';
       if (read?.origin === 'pasted') return 'pasted';
     } catch (err: any) {
@@ -960,7 +1071,7 @@ export class DocumentsService {
         prompt,
         { mimeType, base64 },
       );
-      const TRANSCRIBE = 'Transcribe all text visible in this file. For a chart, diagram, spreadsheet, or slide, describe the key data points, labels, and values. For a photo with no text or data, say so briefly. Do not summarize. Transcribe faithfully.';
+      const TRANSCRIBE = TRANSCRIBE_A_FILE_PROMPT;
       if (pages <= PAGES_READ_BY_SIGHT_AT_ONCE) {
         const text = await read(TRANSCRIBE);
         return text || `[Attached: ${fileName} - contained no readable text or data.]`;
@@ -989,7 +1100,7 @@ export class DocumentsService {
    * anchorRecordToDocuments, which backs what a PERSON said with what a DOCUMENT says.
    */
   async list(groundId: string, userId: string) {
-    const participant = await this.assertParticipant(groundId, userId);
+    const participant = await this.assertMayReadTheFiles(groundId, userId);
     const ground = await this.prisma.ground.findUnique({
       where: { id: groundId },
       select: { initiatorId: true },
@@ -1095,7 +1206,7 @@ export class DocumentsService {
       ...(isConversation ? { assumed: THE_ASSUMPTION_WHEN_UPLOADING } : {}),
       holds: held ?? null,
       theContextWeHave: held ? theContextWeHave(held) : null,
-      theDocumentLine: held ? theDocumentLine(held.fileName, held.whatItIs) : null,
+      theDocumentLine: held ? theDocumentLine(held) : null,
     };
   }
 
@@ -1139,7 +1250,7 @@ export class DocumentsService {
     if (visibility !== 'OPEN' && visibility !== 'OWN' && visibility !== 'CLOSED') {
       throw new BadRequestException('Choose who may see the document, either everyone in the check-in or only you.');
     }
-    const participant = await this.assertParticipant(groundId, userId);
+    const participant = await this.assertMayReadTheFiles(groundId, userId);
 
     /*
      * Checked before the document is looked up, so a participant who guesses the value gets the
@@ -1180,7 +1291,7 @@ export class DocumentsService {
    * The same check as a note given at upload then runs: whether the file reads as what they said.
    */
   async setNote(groundId: string, docId: string, userId: string, note: string | null | undefined) {
-    const participant = await this.assertParticipant(groundId, userId);
+    const participant = await this.assertMayReadTheFiles(groundId, userId);
     const doc = await this.prisma.groundDocument.findFirst({
       where: { id: docId, groundId, participantId: participant.id },
       select: { id: true },
@@ -1205,7 +1316,7 @@ export class DocumentsService {
    * without them doing it. Deletion stays with the uploader.
    */
   async remove(groundId: string, docId: string, userId: string) {
-    const participant = await this.assertParticipant(groundId, userId);
+    const participant = await this.assertMayReadTheFiles(groundId, userId);
     const doc = await this.prisma.groundDocument.findFirst({
       where: { id: docId, groundId, participantId: participant.id },
     });
@@ -1219,6 +1330,15 @@ export class DocumentsService {
     if (!ground) throw new NotFoundException('That check-in could not be found, so go back to your check-ins and open it from the list.');
     const participant = await this.prisma.groundParticipant.findFirst({ where: { groundId, userId } });
     if (!participant) throw new ForbiddenException('You are not one of the people in this check-in, so ask whoever runs it to add you.');
+    /* Somebody removed, or no longer a member of its organisation (Groundwork's own staff included), adds nothing to it (held-for-a-seat.ts). */
+    await refuseSomeoneNoLongerIn(this.prisma as any, groundId, userId);
+    return { ...participant, organizationId: (ground as any).organizationId as string | null };
+  }
+
+  /** Reading or changing the files: the same gate as the board and the reports, so somebody held for a seat or waiting for an admin's yes reads none of them. */
+  private async assertMayReadTheFiles(groundId: string, userId: string) {
+    const participant = await this.assertParticipant(groundId, userId);
+    await refuseSomeoneHeldForASeat(this.prisma as any, groundId, userId);
     return participant;
   }
 }

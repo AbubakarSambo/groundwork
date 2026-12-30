@@ -194,7 +194,7 @@ describe('the end of the month reads in plain sentences, and an ended check-in d
   it('while the check-in is still running, the board says which week of the month it is', async () => {
     const b = (await boardAs(anchor(), ...AMINA)).theMonthBoard;
     expect(b.weekSaid).toBe('Week 4 of the month');
-    expect(b.whatGroundworkIsWorkingOnNext.join(' ')).toContain('have not answered this round yet. They’re being asked.');
+    expect(b.whatGroundworkIsWorkingOnNext.join(' ')).toContain('have not answered this check-in yet. They’re being asked.');
   });
 
   it('once the check-in has ended, the board says it has ended and nobody is being chased', async () => {

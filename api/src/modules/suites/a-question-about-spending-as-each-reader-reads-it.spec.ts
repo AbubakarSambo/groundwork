@@ -78,7 +78,7 @@ describe('Kamau, who asked to spend', () => {
     await o.svc.askAQuestion(o.as('u-fatuma'), o.id, QUESTION, TODAY);
     expect((await o.svc.mine(o.as('u-kamau'))).requests[0]).toMatchObject({
       where: 'Your request to spend KES 12,000 for tyres for the van is waiting for Fatuma.',
-      questions: ['Fatuma asked you on 5 October, “Is this for the Kisumu van or the Nairobi one?”', 'You have not answered yet. You can answer it here or in Ask Groundwork.'],
+      questions: ['Fatuma asked you on 5 October, “Is this for the Kisumu van or the Nairobi one?”', 'You have not answered yet. You can answer it here or in your assistant.'],
       questionWaiting: { question: QUESTION, askedBy: 'Fatuma' },
       declinedBecause: null,
     });

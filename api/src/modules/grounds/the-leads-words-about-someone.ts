@@ -1,3 +1,4 @@
+import { theSentencesOf } from '../../common/sentences';
 import { mayReadTheLine, EVERYBODY } from '../conversation/who-may-read-a-line';
 /**
  * WHAT THE LEAD WROTE ABOUT A PERSON IS FOR THE LEAD ALONE (U.6 review, tightened in the U.7 review).
@@ -106,7 +107,7 @@ export function withoutTheLeadsDescriptionOfAnyone(
   const shareableRuns = new Set(shareable.flatMap(theGiveawayRunsIn));
   const runs = [...privateRuns].filter((r) => !shareableRuns.has(r));
   if (!runs.length) return text;
-  const sentences = text.match(/[^.!?]+[.!?]*/g) ?? [text];
+  const sentences = theSentencesOf(text);
   const kept = sentences.filter((s) => {
     const words = normalisedWords(s).join(' ');
     return !runs.some((r) => words.includes(r));
@@ -178,7 +179,7 @@ export async function theShareableTextFor(
     Promise.resolve().then(() => f() ?? fallback).catch(() => fallback);
   const [entries, objectives] = await Promise.all([
     /* Only what everybody may read makes words sayable to a member (who-may-read-a-line.ts). */
-    read(() => prisma.recordEntry?.findMany?.({ where: { participant: { groundId: ground.id } }, select: { text: true, aboutParticipantId: true, standing: true } }), [] as any[]).then((rows: any[]) => (Array.isArray(rows) ? rows : []).filter((r) => mayReadTheLine(r, EVERYBODY))),
+    read(() => prisma.recordEntry?.findMany?.({ where: { participant: { groundId: ground.id } }, select: { text: true, aboutParticipantId: true, standing: true, replacedAt: true } }), [] as any[]).then((rows: any[]) => (Array.isArray(rows) ? rows : []).filter((r) => mayReadTheLine(r, EVERYBODY))),
     read(() => prisma.groundObjective?.findMany?.({ where: { groundId: ground.id }, select: { name: true } }), [] as any[]),
   ]);
   const room = ground.whatTheRoomIsAbout as { aims?: { aim?: string }[] } | null | undefined;

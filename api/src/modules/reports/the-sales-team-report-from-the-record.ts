@@ -2,8 +2,9 @@ import type { ADealOnRecord } from '../board/a-sales-aim-is-counted-from-the-dea
 import { aDayKey, aDayInWords, aDayWithItsWeekday } from './a-sales-report-read-from-the-deals';
 import { aPromiseSomebodyElseMade } from '../conversation/a-promise-somebody-else-made';
 import { aNumberPeopleCanRead } from '../board/an-aim-is-a-sentence-about-somebody';
-import { theOwedThingAskedPlainly } from '../conversation/each-owed-thing-asked-plainly';
 import { whatIDontKnowYet, type AGapOnRecord } from './what-i-dont-know-yet';
+import { A_NUMBER } from '../../common/a-number-as-written';
+import { aWaitIsStillWaitedFor } from '../account/a-wait-is-open';
 
 /**
  * THE SALES TEAM'S REPORT, EACH PART READ FROM THE RECORD (Hafsah's quality pass of 18 October, section 4, T-1 to T-12; behind
@@ -127,7 +128,7 @@ export function theQuotesSaidYesTo(deals: readonly ADealOnRecord[], days: Readon
 /** What the customer pays, and when: "a KES 15,000 deposit on Friday 16 October", from the wait on them and the day the deal keeps. */
 export function whatTheyPay(d: ADealOnRecord, waits: readonly AWaitOnTheDay[]): string | null {
   const contact = field(d, 'Contact').toLowerCase();
-  const w = waits.find((x) => x.fromParticipantId === d.ownerParticipantId && !x.onParticipantId && !x.clearedAt
+  const w = waits.find((x) => x.fromParticipantId === d.ownerParticipantId && !x.onParticipantId && aWaitIsStillWaitedFor(x)
     && String(x.onLabel ?? '').trim().toLowerCase() === contact && /\b(?:deposit|payment|pay)\b/i.test(String(x.what ?? '')));
   const day = w?.dueOn ? aDayKey(new Date(w.dueOn), 'UTC') : field(d, 'Buying date').slice(0, 10) || null;
   if (!w || !day) return null;
@@ -273,7 +274,7 @@ export function whereTheySeeItDifferently(input: {
   zone: string;
 }): string[] {
   if (!input.targets.length) return [];
-  const OWN = /\b(?:my (?:personal |own )?target is|I['’]m working towards (?:selling|hitting)|I am working towards (?:selling|hitting)|personally aiming (?:to sell|at))\D{0,30}?(\d[\d,]*)\s*units?\b/i;
+  const OWN = new RegExp(String.raw`\b(?:my (?:personal |own )?target is|I['’]m working towards (?:selling|hitting)|I am working towards (?:selling|hitting)|personally aiming (?:to sell|at))\D{0,30}?(${A_NUMBER})\s*units?\b`, 'i');
   const out: string[] = [];
   const differs: string[] = [];
   for (const t of input.targets) {
@@ -316,7 +317,7 @@ export function whatWentQuietSince(input: {
   const byWho = new Map<string, string[]>();
   let n = 0;
   for (const w of input.waits) {
-    if (w.onParticipantId || w.clearedAt || !w.sourceCheckInId || !input.dayCheckIns.has(w.sourceCheckInId)) continue;
+    if (w.onParticipantId || !aWaitIsStillWaitedFor(w) || !w.sourceCheckInId || !input.dayCheckIns.has(w.sourceCheckInId)) continue;
     const contact = String(w.onLabel ?? '').trim();
     if (!contact) continue;
     const d = input.deals.find((x) => x.ownerParticipantId === w.fromParticipantId && field(x, 'Contact').toLowerCase() === contact.toLowerCase());
@@ -358,7 +359,7 @@ export function whatIsNotKnownYet(input: {
   /* A colleague's promise, its day passed, and nothing said since. One per person and thing. */
   const seen = new Set<string>();
   for (const w of input.waits) {
-    if (!w.onParticipantId || w.onParticipantId === w.fromParticipantId || w.clearedAt || !w.dueOn) continue;
+    if (!w.onParticipantId || w.onParticipantId === w.fromParticipantId || !aWaitIsStillWaitedFor(w) || !w.dueOn) continue;
     const due = new Date(w.dueOn);
     if (aDayKey(due, 'UTC') >= aDayKey(input.now, input.zone)) continue;
     const thing = stop(String(w.what ?? '')).replace(/^(?:the|a|an|some)\s+/i, '');
@@ -374,7 +375,7 @@ export function whatIsNotKnownYet(input: {
     });
   }
   const open = input.deals.filter((d) => !d.dropped && String(d.stage ?? '').toLowerCase() !== input.lastStage.toLowerCase() && String(d.stage ?? '').trim());
-  const waitingOnAColleague = (d: ADealOnRecord) => input.waits.some((w) => w.fromParticipantId === d.ownerParticipantId && w.onParticipantId && w.onParticipantId !== d.ownerParticipantId && !w.clearedAt
+  const waitingOnAColleague = (d: ADealOnRecord) => input.waits.some((w) => w.fromParticipantId === d.ownerParticipantId && w.onParticipantId && w.onParticipantId !== d.ownerParticipantId && aWaitIsStillWaitedFor(w)
     && String(w.what ?? '').toLowerCase().includes(d.name.toLowerCase()));
   /* Open deals the customer is talking about, with no buying date on record. */
   const noDate = open.filter((d) => !d.buyingDate && !d.notAnsweringSince && field(d, 'Contact') && !waitingOnAColleague(d));
@@ -382,7 +383,7 @@ export function whatIsNotKnownYet(input: {
     const owners = [...new Set(noDate.map((d) => name(d.ownerParticipantId)))];
     out.push({
       title: `When ${listed(noDate.map((d) => field(d, 'Contact')))} will buy`,
-      says: `No buying date is on record for ${noDate.length === 1 ? 'that deal' : noDate.length === 2 ? 'either of them' : 'any of them'}. Next: ${Cap(listed(owners))} will be asked.`,
+      says: `There is no buying date yet for ${noDate.length === 1 ? 'that deal' : noDate.length === 2 ? 'either of them' : 'any of them'}. Next: ${Cap(listed(owners))} will be asked.`,
     });
   }
   /* A customer who has not answered, whose need nobody knows. */
@@ -394,22 +395,6 @@ export function whatIsNotKnownYet(input: {
     });
   }
   return out;
-}
-
-/**
- * A question Groundwork asked and is still waiting on, only where it was asked in those very words and the answer did not
- * answer it ("I don't know", or no reply). "How are you making your number?" that Mercy answered on 13 October is not one.
- */
-export function wasAskedAndNotAnswered(question: string, turns: readonly { role: string; content: string }[]): boolean {
-  const q = question.toLowerCase().replace(/[“”"?.]/g, '').trim();
-  if (q.length < 8) return false;
-  for (let i = 0; i < turns.length; i += 1) {
-    if (String(turns[i].role).toUpperCase() === 'PERSON') continue;
-    if (!String(turns[i].content ?? '').toLowerCase().replace(/[“”"?]/g, '').includes(q)) continue;
-    const reply = turns.slice(i + 1).find((t) => String(t.role).toUpperCase() === 'PERSON');
-    if (!reply || /^\s*(?:i\s+)?(?:don['’]?t|do not) know\b|^\s*(?:not sure|no idea|skip|pass)\b/i.test(String(reply.content ?? ''))) return true;
-  }
-  return false;
 }
 
 /* ------------------------------------------------------------------------------------------------ T-12: how sure it is */
@@ -428,23 +413,20 @@ export function howSureGroundworkIs(won: readonly { name: string; paid: boolean;
 }
 
 /**
- * WHAT I DON'T KNOW YET, ON RELEASE 1'S SALES CHECK-IN (T-10, T-11): the questions Groundwork asked in those words and that were not
- * answered, the reader's own said to them as "you", then what the deals cannot tell yet; the same title listed once.
+ * WHAT I DON'T KNOW YET, ON RELEASE 1'S SALES CHECK-IN (T-10, T-11): the questions still open, the reader's own said to them as "you",
+ * then what the deals cannot tell yet; the same title listed once. Which questions are open is the settle's judgement (settleTheGaps:
+ * the model reads what was asked and what they said, and a gap is only something a check-in asked and did not get), the same rows the
+ * board reads, so the report never works it out again and the two never disagree (group H, 6 December 2026).
  */
 export function theOpenQuestionsThenTheDeals(
   gaps: readonly AGapOnRecord[],
-  turns: readonly { role: string; content: string; checkIn?: { participantId?: string | null } | null }[],
   readerPid: string | null,
   nameOf: (pid: string) => string | null,
   fromTheDeals: readonly SomethingNotKnownYet[],
   sessionNumber: number,
 ): SomethingNotKnownYet[] {
-  const asked = gaps.filter((g) => {
-    const q = theOwedThingAskedPlainly(String(g.what ?? ''));
-    return !!q && wasAskedAndNotAnswered(q, turns.filter((t) => t.checkIn?.participantId === g.participantId));
-  });
   const once = new Map<string, SomethingNotKnownYet>();
-  for (const x of [...whatIDontKnowYet([...asked], sessionNumber, (pid) => (readerPid && pid === readerPid ? 'you' : nameOf(pid))), ...fromTheDeals]) {
+  for (const x of [...whatIDontKnowYet([...gaps], sessionNumber, (pid) => (readerPid && pid === readerPid ? 'you' : nameOf(pid))), ...fromTheDeals]) {
     if (once.has(x.title)) continue;
     once.set(x.title, { ...x, says: x.says.replace(/ You could ask you yourself\./, '').replace(/\byou has\b/g, 'you have').replace(/\byou is\b/g, 'you are') });
   }

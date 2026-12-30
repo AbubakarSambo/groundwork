@@ -12,7 +12,7 @@ const withoutComments = (t: string): string => t.replace(/\/\*[\s\S]*?\*\//g, ''
  * Brian was written to on the Friday of his approved leave.
  */
 const NAIROBI = 'Africa/Nairobi';
-const daily = { cadence: Cadence.DAILY, anchorDay: null, workingDays: [], startedAt: new Date('2026-10-19T05:00:00Z'), startsNow: true, zone: NAIROBI };
+const daily = { cadence: Cadence.DAILY, anchorDay: null, workingDays: [], startedAt: new Date('2026-10-19T05:00:00Z'), zone: NAIROBI };
 
 describe('a daily check-in opens at 8 in the morning where the team is', () => {
   it('the next session after Monday opens at 8am on Tuesday in Nairobi, and Monday\'s closes then', () => {
@@ -54,9 +54,9 @@ describe('a day of leave is a day where the person is', () => {
 });
 
 describe('one routine message a day', () => {
-  it('a daily check-in is not told it opens in an hour', () => {
-    const src = withoutComments(require('fs').readFileSync(require('path').join(__dirname, 'grounds.cron.ts'), 'utf8'));
-    const at = src.indexOf('async sendWhatsAppOpensSoonInner(');
-    expect(src.slice(at, at + 3000)).toContain("if (ci.ground.cadence === 'DAILY') continue;");
+  /* 26 December 2026: no check-in of any rhythm is told "opens in an hour" now. The opening is the day's message (one message a day at most). */
+  it('no check-in is told it opens in an hour: the opening is the day\'s one message', async () => {
+    const { GroundsCron } = await import('./grounds.cron');
+    expect(Object.getOwnPropertyNames(GroundsCron.prototype).filter((n) => /opensSoon/i.test(n))).toEqual([]);
   });
 });

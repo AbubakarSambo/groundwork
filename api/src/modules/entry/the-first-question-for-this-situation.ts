@@ -231,7 +231,7 @@ export function theSetupPackFor(
       ? [
         `AND THE SAME GOES FOR WHEN. The card says this is ${momentSaid[String(moment)] ?? 'already placed in time'}, so that is settled: NEVER ask whether this is a one off, whether they will be checking in regularly, or whether it is something that comes back round. It was asked three times in one live run and read as not listening.`,
         '',
-        'AND NEVER ASK HOW LONG IT RUNS OR HOW OFTEN PEOPLE CHECK IN. Both already have a value from the situation they picked, the screen shows it while they talk, and both are changed under People and setup in two clicks afterwards. Asked here they are two more questions before anybody has said anything real, and the answer is a guess about a person who has not started yet. Driven live, this was the question that would not stop coming: banned as the moment, it came back as "how long should this run for, and how often would you like to check in with Margaret".',
+        'AND NEVER ASK HOW LONG IT RUNS OR HOW OFTEN PEOPLE CHECK IN. Both already have a value from the situation they picked, the screen shows it while they talk, and both are changed under People in two clicks afterwards. Asked here they are two more questions before anybody has said anything real, and the answer is a guess about a person who has not started yet. Driven live, this was the question that would not stop coming: banned as the moment, it came back as "how long should this run for, and how often would you like to check in with Margaret".',
         '',
       ]
       : []),
@@ -248,6 +248,11 @@ export function theSetupPackFor(
      */
     `THE FIRST THING TO ASK, once your first reply has said back what you understood and they have answered it, is this, or a close version of it in your own words, unless what they have said already answers it:`,
     `  "${ask}"`,
+    '',
+    /* AN ANSWER SHE ALREADY GAVE IS NOT ASKED AGAIN IN GENERAL WORDS (Halden quarter test, R69). A lead wrote "I need to know where the cash
+       book doesn't match the bank statement", agreed when it was said back, and was then offered "what moved this week, what changed, what
+       is in the way": the general version read out word for word over what she had just said. */
+    `When what they have already said tells you what they need to know or hear, this is answered. Say back what you will do or ask, built from their own words and their kind of work, and never read out the general version above over it.`,
     '',
     `Keep asking around it until you have: ${q.until}.`,
     '',

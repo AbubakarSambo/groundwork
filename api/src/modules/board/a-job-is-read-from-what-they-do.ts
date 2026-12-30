@@ -1,33 +1,18 @@
 import { RoleFunction, ROLE_MAPS } from './role-maps';
 
 /**
- * WHAT KIND OF WORK IS THIS, WHEN THE KEYWORDS FIND NOTHING.
+ * THE ROLE THEY WERE GIVEN, MAPPED ONTO THE LIBRARY (Halden round 3, group 13, R100). THE ONE READ OF A PERSON'S FUNCTION.
  *
- * `detectFunction` counts regex hits across ten keyword lists. Run over every account on record it
- * reads a function for 4 people out of the 298 who have said anything at all: 294 score ZERO on all
- * ten lists, which is not a tuning problem - it is that nobody writes the way the lists expect.
+ * The role as described (the lead's words about the person, their own job title, and what they said they are responsible for) was
+ * already right for everyone in Halden's office. What went wrong was reading a function from the words in their account instead: a
+ * liaison officer who writes about invoices and filings read as FINANCE, an officer who files on a portal read as ENGINEERING. So the
+ * model maps the described role onto the library's functions, and the account is read only when nobody described a role at all.
  *
- * Three real accounts, none of which scored a single hit:
+ * READ WHOSE WORK IT IS. A manager whose account is full of a support queue is the manager of the person who runs it. CONFIDENT ONLY
+ * WHEN IT IS OBVIOUS: only `clear` reaches the coaching floor; `probable` is kept and hedged. And somebody who runs their own business (a
+ * farmer, a trader, a rider) has no office function, so no map is read against them: they are "none".
  *
- *   "I have to decide who stays." / "Lola depends on whether I fix the list."
- *   "The delivery has drifted." / "every time I ask I get a different reason"
- *   "I hired Amara as Head of Customer Support." / "I am still chairing the triage meeting"
- *
- * A person reads all three as management in a second. The matcher reads nothing, so 92% of people
- * have no job on record, so the role map never loads, so nobody is read in the terms of their own
- * work. The keyword list stays as the fast path - it is free, it is deterministic, and when it
- * fires it is usually right. This is what happens when it does not fire.
- *
- * THE THIRD ACCOUNT IS ALSO THE WARNING. It is full of triage, escalations and a support queue, and
- * the person is the MANAGER of the person who owns them. A matcher would call that support. Reading
- * whose work it is, rather than which words appear, is the whole reason this needs a reader.
- *
- * CONFIDENT ONLY WHEN IT IS OBVIOUS. The comments on the matcher were bought with a real incident -
- * an entire software team classified as sales at 0.78 and read against "named buyers with budget
- * and authority" - and the lesson holds here: a lens becomes a label the moment it is confidently
- * wrong. So the model reports how sure it is and only `clear` reaches the coaching floor. Anything
- * less lands below it, which hedges the probes as provisional and leaves the coach reading the
- * account rather than the job - which is a real answer now, not a silence.
+ * The prompt is in the code only. It is not read through PromptsService, so no version stored in the database can stand in for it.
  */
 
 export type Certainty = 'clear' | 'probable' | 'cannot_tell';
@@ -73,28 +58,32 @@ export function theJobTheyDescribed(raw: {
   if (confidence == null) return null;
   const basis = (raw.basis ?? '').trim();
   if (!basis) return null;
-  return { fn, confidence, basis: `Read from the account: ${basis}` };
+  return { fn, confidence, basis: `Read from the role as described: ${basis}` };
 }
 
-export const WHAT_KIND_OF_WORK_PROMPT = `You are reading one person's own account of their work, taken from their check-ins. Decide what KIND of work it is.
+export const WHAT_KIND_OF_WORK_PROMPT = `You are given how one person's role at work was described, and, only when no role was described, their own account of their work from their check-ins. Decide which of these kinds of work their role is.
 
 The options, and nothing else:
 ${EVERY_FUNCTION.map((f) => `- ${f}: ${ROLE_MAPS[f].label}`).join('\n')}
 
-READ WHOSE WORK IT IS, NOT WHICH WORDS APPEAR. Somebody who writes about a support queue may be running it or may be the manager of the person who runs it. A manager describing their team's delivery is management, not engineering. The question is what THIS person does, not what their team does.
+THE ROLE AS DESCRIBED DECIDES. It was given by the person who set the check-in up and by the person themselves, and it says what they are answerable for. Map that role onto the option that fits what they are there to do. Never decide it from which words happen to appear in their account: a liaison officer who mentions invoices is not finance, and one who files on a web portal is not engineering. Read the account only when no role was described.
 
-HOW SURE YOU ARE IS PART OF THE ANSWER, and it is the important part.
-- "clear" means somebody reading this account would say the same thing without hesitating.
+READ WHOSE WORK IT IS. Somebody who manages a support queue may be the manager of the person who runs it. The question is what THIS person does.
+
+SOMEBODY WHO RUNS THEIR OWN BUSINESS (a farmer, a trader, a rider, a shop owner, a borrower with their own enterprise) has no office function. Answer cannot_tell for them.
+
+HOW SURE YOU ARE IS PART OF THE ANSWER.
+- "clear" means anybody reading the role would say the same thing without hesitating.
 - "probable" means it leans that way and a reasonable person could read it differently.
-- "cannot_tell" means the account is about a situation rather than about their work, or it could be two or three of these equally. This is a correct and common answer. Give it freely.
+- "cannot_tell" means it could be two or three of these equally, or none fits. This is a correct and common answer. Give it freely.
 
-Say what in the account shows it, in one short sentence, referring to what they described doing. Never quote them at length and never characterise the person - this decides which questions they get asked, not what anybody thinks of them.
+Say in one short sentence what kind of work the role is, in your own words. Never repeat the description itself, never quote anybody, and never characterise the person.
 
-If you cannot tell, say cannot_tell. Forcing a bucket puts somebody in the wrong one for the rest of the check-in, and being read against the wrong kind of work is worse than being read against none.`;
+If you cannot tell, say cannot_tell. Being read against the wrong kind of work is worse than being read against none.`;
 
 export const WHAT_KIND_OF_WORK_SCHEMA = {
   name: 'what_kind_of_work',
-  description: 'The kind of work this person does, read from their own account, with how sure that is.',
+  description: 'The kind of work this person\'s role is, read from how the role was described, with how sure that is.',
   input_schema: {
     type: 'object',
     properties: {
@@ -104,7 +93,7 @@ export const WHAT_KIND_OF_WORK_SCHEMA = {
         description: 'The kind of work, or omit entirely when you cannot tell.',
       },
       certainty: { type: 'string', enum: ['clear', 'probable', 'cannot_tell'] },
-      basis: { type: 'string', description: 'One short sentence naming what in the account shows it.' },
+      basis: { type: 'string', description: 'One short sentence, in your own words, saying what kind of work the role is.' },
     },
     required: ['certainty'],
   },

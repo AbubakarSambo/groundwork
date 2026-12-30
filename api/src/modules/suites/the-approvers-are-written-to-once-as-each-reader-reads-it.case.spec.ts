@@ -1,9 +1,10 @@
+import { theLinesOf } from '../email/a-mail-as-it-is-read-for-specs';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
 import { ARequestToldOnWhatsApp } from './a-request-told-on-whatsapp.service';
 import { ARequestWaitsTooLongCron } from './a-request-waits-too-long.cron';
 import { TheApproversSummaryCron } from './the-approvers-summary.cron';
 import { aSpendRequest, anHoursRequest } from './a-request-in-words';
-import { TODAY, aHundredPeople, idOf } from './__fixtures__/a-hundred-people';
+import { ORG, TODAY, aHundredPeople, idOf } from './__fixtures__/a-hundred-people';
 
 /**
  * AN APPROVER IS TOLD STRAIGHT AWAY, AND ONCE FOR WHAT ARRIVES TOGETHER, AS EACH READER READS IT (suites at scale, Baobab Distribution,
@@ -50,9 +51,9 @@ function aWorldThatMessages(opts: { stopped?: string[]; sentToday?: Record<strin
   });
   const config: any = { get: (k: string) => ({ 'whatsapp.enabled': true, 'whatsapp.accessToken': 'test-token', 'whatsapp.phoneNumberId': '111111', 'whatsapp.approvedTemplates': opts.outsideTheWindow ? [] : [] , 'resend.frontendUrl': 'https://app.groundwork.test' } as any)[k] };
   const wa = new WhatsAppService(config, w.prisma);
-  const emails: { to: string; subject: string; greeting: string; paragraph: string; url: string }[] = [];
+  const emails: { to: string; subject: string; lines: string[] }[] = [];
   const mailer: any = {
-    sendApprovalsSummary: jest.fn(async (to: string, subject: string, greeting: string, paragraph: string, url: string) => { emails.push({ to, subject, greeting, paragraph, url }); }),
+    sendApprovalsSummary: jest.fn(async (to: string, mail: { subject: string; html: string }) => { emails.push({ to, subject: mail.subject, lines: theLinesOf(mail) }); }),
     sendRequestDecided: jest.fn(async () => undefined),
   };
   const told = new ARequestToldOnWhatsApp(w.prisma, wa, mailer, w.queue, config);
@@ -92,9 +93,11 @@ describe('an approver Groundwork has never been in touch with', () => {
     expect(x.wentOnWhatsApp()).toHaveLength(0);
     const finance = x.user('finance.m1');
     expect(x.emails).toHaveLength(1);
-    expect(x.emails[0]).toMatchObject({ to: finance.email, greeting: `Hi ${finance.firstName},` });
+    expect(x.emails[0]).toMatchObject({ to: finance.email });
     expect(x.emails[0].subject).toMatch(/ is waiting for you$/);
-    expect(x.emails[0].paragraph).toMatch(/has asked for KES [\d,]+ for .+, and it is waiting for you\./);
+    /* Changed 30 December 2026 (every email looks right): who asked, for how much and for what, on a line of their own. */
+    expect(x.emails[0].lines[1]).toMatch(/^\S+: KES [\d,]+ for .+/);
+    expect(x.emails[0].lines[2]).toBe('Asked today.');
   });
 });
 
@@ -168,7 +171,7 @@ describe('what the summary says, and where it goes when WhatsApp cannot', () => 
     expect(eng.text).toBe(`Hi ${x.user('eng.manager').firstName}. Six requests are waiting for you to approve or decline. Three are for leave and three are to spend money. The oldest has waited 7 working days. Two of them have waited longer than your organisation allows before a request is passed on. You can read and answer them in Groundwork here https://app.groundwork.test/today and nothing is decided until you do.`);
   });
 
-  it('somebody who said STOP, or has no number, is emailed the same paragraph once, and gets no WhatsApp', async () => {
+  it('somebody who said STOP, or has no number, is emailed everything that waits once, and gets no WhatsApp', async () => {
     const x = aWorldThatMessages({ stopped: [idOf('finance.m1')], noPhone: [idOf('eng.manager')] });
     const cron = new TheApproversSummaryCron(x.w.prisma, x.told);
     jest.setSystemTime(lagos('07:30'));
@@ -178,12 +181,18 @@ describe('what the summary says, and where it goes when WhatsApp cannot', () => 
     expect(to).not.toContain(x.phoneOf(idOf('eng.manager')).replace('+', ''));
     expect(x.emails.map((e) => e.to).sort()).toEqual([`eng.manager@baobab.test`, `finance.m1@baobab.test`].sort());
     const f = x.emails.find((e) => e.to === 'finance.m1@baobab.test')!;
-    expect(f.greeting).toBe(`Hi ${x.user('finance.m1').firstName},`);
-    expect(f.paragraph).toMatch(/^27 requests are waiting for you to approve or decline[.:]/);
-    expect(f.subject).toBe('27 requests are waiting for you to approve or decline');
-    expect(x.emails.find((e) => e.to === 'eng.manager@baobab.test')!.subject).toBe('Six requests are waiting for you to approve or decline');
-    expect(x.emails.find((e) => e.to === 'eng.manager@baobab.test')!.paragraph).toMatch(/^Six requests are waiting for you to approve or decline\. Three are for leave and three are to spend money\./);
-    expect(f.url).toBe('https://app.groundwork.test/today');
+    /* Changed 30 December 2026 (every email looks right): the count, then every request on its own line with how long it has waited, so the kinds and the oldest are read there. */
+    const waited = (lines: string[]) => lines.filter((l) => /^(?:Asked today|Waiting \d+ working days?)\.$/.test(l));
+    expect(f.subject).toBe('27 requests are waiting for you');
+    expect(waited(f.lines)).toHaveLength(27);
+    const eng = x.emails.find((e) => e.to === 'eng.manager@baobab.test')!;
+    expect(eng.subject).toBe('6 requests are waiting for you');
+    expect(waited(eng.lines)).toHaveLength(6);
+    expect(waited(eng.lines)).toContain('Waiting 7 working days.');
+    expect(eng.lines.filter((l) => /^\S+: leave, /.test(l))).toHaveLength(3);
+    /* The amount is said with the organisation's currency (Spending's own answers), as the single request's email says it. */
+    expect(eng.lines.filter((l) => /^\S+: KES [\d,]+ for /.test(l))).toHaveLength(3);
+    expect(f.lines[f.lines.length - 1]).toBe('Approve or decline (https://app.groundwork.test/today)');
     /* Once: a second morning of the same day adds nothing. */
     await cron.tellNow(lagos('07:50'));
     expect(x.emails).toHaveLength(2);
@@ -312,4 +321,64 @@ describe('what the clock passes on together is said once, at once, and the summa
 
 it('aSpendRequest reads as it always did', () => {
   expect(aSpendRequest('s-1', 'u-1', 'Grace', 120000, 'KES', 'Two tablets').what).toBe('KES 120,000 for two tablets');
+});
+
+/* Busara demo, B8.2: the new direction waits for the head of each team, who is told once, as the day's one routine message. */
+describe('the head of a team is told once that the new direction waits for them', () => {
+  const world = (opts: Parameters<typeof aWorldThatMessages>[0] = {}, runsOne = false) => {
+    const x = aWorldThatMessages(opts);
+    const settings = new Map<string, any>();
+    const head = idOf('finance.m1');
+    const teams = [{ key: 'team:Health', for: 'team', team: 'Health', leadUserId: head, leadName: 'Neema Sarovi', approvedAt: null as string | null }];
+    Object.assign(x.w.prisma, {
+      organization: { findUnique: jest.fn(async () => ({ name: 'Baobab', release6DirectionOn: true })) },
+      directionVersion: {
+        findMany: jest.fn(async () => [{ organizationId: ORG }]),
+        findFirst: jest.fn(async () => ({ version: 2, setAt: TODAY, setByUserId: idOf('ceo'), now: { achieve: 'Win fewer, larger projects' }, whatChanged: {}, teams, whoMustAgreeSetAt: TODAY })),
+      },
+      ground: { findFirst: jest.fn(async () => (runsOne ? { id: 'g-1' } : null)) },
+      platformSetting: {
+        findUnique: jest.fn(async ({ where }: any) => (settings.get(where.key) ?? (where.key.startsWith('engagement.once.') ? null : { value: true }))),
+        create: jest.fn(async ({ data }: any) => { settings.set(data.key, data); return data; }), update: jest.fn(async () => ({})),
+      },
+    });
+    const byEmail: any[] = [];
+    (x.told as any).mailer.sendTheRoutineMessageByEmail = jest.fn(async (...a: any[]) => { byEmail.push(a); return 'sent'; });
+    return { ...x, head, teams, byEmail };
+  };
+  const at = lagos('07:30');
+  const first = (x: ReturnType<typeof world>) => x.user('finance.m1').firstName;
+  const setBy = (x: ReturnType<typeof world>) => x.user('ceo').firstName;
+
+  it('on WhatsApp, with the direction and how to answer it, and never a second time', async () => {
+    const x = world();
+    jest.setSystemTime(at);
+    await x.told.theDirectionSweep(at);
+    await x.told.theDirectionSweep(at);
+    expect(x.wentOnWhatsApp().map((m) => m.text)).toEqual([`Hi ${first(x)}, ${setBy(x)} has asked for your agreement to the company's new direction and what it means for Health, and it is waiting for you. The direction is this. Win fewer, larger projects. Reply here in your own words with what it means for Health and what will be done under it, and it is read back to you before anything is kept.`]);
+    expect(x.byEmail).toEqual([]);
+  });
+
+  it('by email where there is no number', async () => {
+    const x = world({ noPhone: [idOf('finance.m1')] });
+    jest.setSystemTime(at);
+    await x.told.theDirectionSweep(at);
+    expect(x.wentOnWhatsApp()).toEqual([]);
+    expect(x.byEmail[0][1]).toBe('Do you agree with the new direction?');
+    const read = theLinesOf(x.byEmail[0][2]);
+    expect(read.slice(1, 3)).toEqual(['Win fewer, larger projects.', 'The direction']);
+    expect(read[3]).toBe('Tell me in your own words what it means for Health, and what your team will do about it. I’ll read it back to you before I save anything.');
+  });
+
+  it('is held on a day they have already been written to, and nothing goes once they agreed, or where their morning summary says it', async () => {
+    const held = world({ sentToday: { [idOf('finance.m1')]: ['due-tomorrow'] } });
+    const agreed = world(); agreed.teams[0].approvedAt = TODAY.toISOString();
+    const runs = world({}, true);
+    jest.setSystemTime(at);
+    for (const x of [held, agreed, runs]) {
+      (global as any).fetch = x.fetchSpy;
+      await x.told.theDirectionSweep(at);
+      expect([x.wentOnWhatsApp(), x.byEmail]).toEqual([[], []]);
+    }
+  });
 });

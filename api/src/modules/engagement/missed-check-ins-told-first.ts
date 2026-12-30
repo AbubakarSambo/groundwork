@@ -1,13 +1,14 @@
+import { button, headline, sayAll, type AWrittenEmail } from '../email/the-email-parts';
 import { A_GROUND_NO_MESSAGE_IS_ABOUT } from '../grounds/a-ground-that-has-ended';
 import { whoHasMissedCheckIns, whatThePersonIsToldAboutMissing } from '../grounds/missed-check-ins';
 import { everyRowAPageAtATime } from '../whatsapp/every-row-a-page-at-a-time';
 import { hasBeenToldOnce, nowToldOnce, isAlreadyHeld } from './a-message-sent-once';
-import { whoTheyAre } from './one-routine-message-a-day';
 import { theyAreConnectedOnWhatsApp } from '../whatsapp/connect-whatsapp';
 import { theNumberOnRecord } from '../whatsapp/one-number-for-a-person';
 import { formsOfTheSameNumber } from '../whatsapp/a-number-whatsapp-can-reach';
 import { inboundKeysFrom } from '../whatsapp/one-number-per-conversation';
 import { MISSED_CHECK_INS_KIND, SERVICE_WINDOW_MS } from '../whatsapp/a-message-outside-the-window';
+import { inThisRunsOrganisation } from '../../common/at-each-organisations-own-hour';
 
 /**
  * MISSED CHECK-INS, TOLD TO THE PERSON FIRST, BY EMAIL (decision 136, change 8).
@@ -23,16 +24,32 @@ export const onceKeyForThePerson = (participantId: string, streakFrom: number | 
 
 export interface TheMissedDoors {
   prisma: any;
-  email: { sendMissedCheckIns: (to: string, subject: string, lines: string[], linkLabel: string, linkUrl: string, groundId?: string) => Promise<'sent' | 'held' | 'suppressed' | unknown> };
+  email: { sendMissedCheckIns: (to: string, mail: AWrittenEmail, groundId?: string) => Promise<'sent' | 'held' | 'suppressed' | unknown> };
   frontendUrl: string;
   /** Where a normal message to somebody writing on WhatsApp goes. Absent: the notice waits for their next opening, as before. */
   whatsapp?: { sendFor: (org: string, phone: string, text: string, context: { checkInId?: string; kind?: string }) => Promise<{ sent: boolean }> };
 }
 
+/** Told once, before the lead hears anything: how many, who is waiting, what happens next, and where to say why. */
+function theMissedByEmail(t: { inARow: number; label: string; leadName?: string | null; openCheckInId?: string | null; somebodyWaits: boolean; leadIsTold: boolean; heardOn: string | null }, link: string): AWrittenEmail {
+  const lead = t.leadName?.trim() || 'your manager';
+  const said = `You missed your last ${Math.max(2, t.inARow)} check-ins`;
+  return {
+    subject: said,
+    html: headline(said)
+      + sayAll(
+        t.heardOn && `Thank you for telling me on ${t.heardOn} how your work stands. These still have no answer.`,
+        t.somebodyWaits && 'Somebody on the team is waiting for you.',
+        `${t.leadIsTold ? `${lead.charAt(0).toUpperCase()}${lead.slice(1)} will see this.` : `If you miss the next one, I’ll tell ${lead}.`} Is something in the way? Tell ${lead} why on your Today page.`,
+      )
+      + button(link, t.openCheckInId ? 'Check in now' : 'Open Today'),
+  };
+}
+
 export async function sendTheMissedCheckInsToThePeople(deps: TheMissedDoors, now: Date = new Date()): Promise<{ tried: number }> {
   const { prisma } = deps;
   const grounds: any[] = await everyRowAPageAtATime((page: any) => prisma.ground.findMany({
-    where: { status: { notIn: [...A_GROUND_NO_MESSAGE_IS_ABOUT] } }, select: { id: true }, orderBy: { id: 'asc' }, ...page,
+    where: { status: { notIn: [...A_GROUND_NO_MESSAGE_IS_ABOUT] }, ...inThisRunsOrganisation() }, select: { id: true }, orderBy: { id: 'asc' }, ...page,
   }), 1000);
   const found = await whoHasMissedCheckIns(prisma, grounds.map((g) => g.id), now);
   const users = [...new Set(found.map((f) => f.userId).filter((u): u is string => !!u))];
@@ -46,8 +63,6 @@ export async function sendTheMissedCheckInsToThePeople(deps: TheMissedDoors, now
         const key = onceKeyForThePerson(t.participantId, t.streakFrom);
         if (await hasBeenToldOnce(prisma, key)) continue;
         if (await isAlreadyHeld(prisma, MISSED_SENDER, user.email)) continue;
-        /* An opening already went to them today: the notice rides with the next opening, or goes another day, never as a second message today. */
-        if (await anOpeningWentToThemToday(prisma, user.email, now)) continue;
         /* Somebody on WhatsApp is never emailed this: it is said in their WhatsApp check-in, and stays on Today (Hafsah, 14 October). */
         if (await theyAreConnectedOnWhatsApp(prisma, { organizationId: t.organizationId, userId, email: user.email })) {
           /* Inside the 24 hours after they last wrote, it goes now as a normal message; outside, it waits for their next opening (theMissedNoticeOnWhatsApp). */
@@ -55,8 +70,7 @@ export async function sendTheMissedCheckInsToThePeople(deps: TheMissedDoors, now
           continue;
         }
         const link = t.openCheckInId ? `${base}/checkin/${t.openCheckInId}` : `${base}/today`;
-        const [first, ...rest] = t.text.split(/(?<=\.)\s+/);
-        const went = await deps.email.sendMissedCheckIns(user.email, `${first.replace(/\.$/, '')} on "${t.label}"`, [first, rest.join(' '), `If something is in the way, you can tell ${t.leadName ?? 'your manager'} why on your Today page.`], t.openCheckInId ? 'Check in now' : 'Open Today', link, t.groundId);
+        const went = await deps.email.sendMissedCheckIns(user.email, theMissedByEmail(t, link), t.groundId);
         await nowToldOnce(prisma, key, went as any, { sender: MISSED_SENDER, to: user.email });
         if (went !== 'suppressed') tried++;
       }
@@ -71,29 +85,9 @@ export async function sendTheMissedCheckInsToThePeople(deps: TheMissedDoors, now
  * THE MISSED NOTICE RIDES WITH THE OPENING (reviewer, 14 October). On 17 October Mercy got the WhatsApp opening, the email
  * "Your next check-in is open: Sales daily" and a separate email "You've missed your last two check-ins on "Sales daily"".
  * The opening on two doors is one opening; the missed notice is folded into the opening email where one goes, and is
- * otherwise held to a day with no opening, so a person never gets an opening and a separate missed email on one day.
+ * otherwise held to a day with no opening by the one-a-day rule (one-routine-message-a-day.ts), so a person never gets an opening and a
+ * separate missed notice on one day.
  */
-const startOfTheDay = (now: Date) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-
-export async function anOpeningWentToThemToday(prisma: any, email: string, now: Date = new Date()): Promise<boolean> {
-  const today = startOfTheDay(now);
-  try {
-    const them = await whoTheyAre(prisma, { email });
-    const mail = await prisma.notification?.findFirst?.({
-      where: { channel: 'email', outcome: 'sent', createdAt: { gte: today }, toAddress: { in: them.emails }, sender: { in: ['sendSessionReady', 'sendParticipantInvite'] } },
-      select: { id: true },
-    });
-    if (mail) return true;
-    const waiting = await prisma.scheduledEmail?.findFirst?.({ where: { sender: 'sendSessionReady', toAddress: { in: them.emails }, sentAt: null }, select: { id: true } });
-    if (waiting) return true;
-    if (!them.phones.length) return false;
-    const opened = await prisma.whatsAppSend?.findFirst?.({ where: { phone: { in: them.phones }, createdAt: { gte: today }, sentAt: { not: null }, kind: { startsWith: 'checkin-open' } }, select: { id: true } });
-    return !!opened;
-  } catch {
-    return false;
-  }
-}
-
 /** The missed notice for this person on this check-in, as lines the opening email carries, with the key it is remembered by; null when there is nothing to tell. */
 export async function theMissedNoticeToFold(prisma: any, userId: string | null | undefined, participantId: string, now: Date = new Date()): Promise<{ key: string; lines: string[] } | null> {
   if (!userId) return null;
@@ -135,7 +129,6 @@ export async function tellThemOnWhatsAppInTheWindow(deps: TheMissedDoors, t: { o
       orderBy: { handledAt: 'desc' }, select: { handledAt: true },
     });
     if (!last?.handledAt || now.getTime() - new Date(last.handledAt).getTime() >= SERVICE_WINDOW_MS) return false;
-    if (await anOpeningWentToThemToday(prisma, email, now)) return false;
     const sent = await deps.whatsapp!.sendFor(t.organizationId, phone, `${t.text} If something is in the way, you can tell ${t.leadName ?? 'your manager'} why on your Today page.`, { ...(t.openCheckInId ? { checkInId: t.openCheckInId } : {}), kind: MISSED_CHECK_INS_KIND });
     if (!sent.sent) return false;
     await nowToldOnce(prisma, key, 'sent');

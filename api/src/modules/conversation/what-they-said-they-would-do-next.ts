@@ -30,28 +30,33 @@
 export interface ACommitmentTheyMade {
   /** Their action, in their own words, short. */
   action: string;
+  /** The promise on record this is, said again in the same or other words, as the reading names it (retest 46, D-03-R46-01). */
+  sameAs?: string | null;
   /** The same promise as a clear action: what, to whom, with "her", "that" and "then" said as what they meant (fix plan, pattern 5). */
   clear?: string | null;
   /** What it is for, only where they said so. */
   outcome?: string | null;
   /** The timing in their own words. Never parsed. */
   when?: string | null;
+  /** The moment of the message they said it in (the-assessment.ts, whenItWasSaid): the row is dated by it. */
+  saidAt?: string | null;
 }
 
 export const READ_WHAT_THEY_PROMISED = [
-  'You are given one person\'s own words from one check-in. Pull out only the things THIS PERSON said THEY would do next.',
+  'You are given one person\'s own words from one check-in. Pull out every promise THIS PERSON made: what they said they would do, or would have done, by a time they gave.',
   '',
   'Each of their answers comes after the question Groundwork asked, so you can tell who "her", "them", "that" and "then" are.',
   '',
   'TAKE:',
   '  - an action they said they will take ("I will call her on Friday", "I am going to write to the Permanent Secretary").',
   '  - an action they are in the middle of, only where they said when it will be finished ("I am drafting the costs claim and will send it on Thursday").',
+  '  - a result in their own part of the work that they say will be true by a day, however the sentence is built and whatever its tone. A buyer who says "the rest of the cement will be on site by Tuesday", or a planner who says "the roster is out by the 3rd", is promising it: getting it there is their job, and they answered for the day. Read whose job it is from what they do and what they were asked, not from who the sentence names. A confident or casual tone ("no problem", "easy") does not make it less of a promise.',
   '',
   'LEAVE:',
   '  - anything already done. That is a report, not a commitment.',
   '  - work in progress with no finish ("I am drafting the costs claim"), a hedge ("I would have to check that", "I was planning to", "maybe"), and a promise they say they missed ("I forgot to call Upper Hill"): none of these is a new promise.',
   '  - a few words that are not an action ("Today. I promise.", "Ask Grace today." where they had already said what to ask her).',
-  '  - anything somebody else is to do, including what they are waiting for.',
+  '  - anything somebody else is to do, including what they are waiting for and do not answer for. Read who will do it, however it is said: "Cement legal will come" is the lawyers\' to do, and "Draft for you to sign this week", said to the person who runs the check-in, is theirs to sign. Neither is this person\'s promise. Where the result is their own work that others help with, and they give the day, it is theirs.',
   '  - anything the interviewer suggested that they did not take up in their own words.',
   '  - wishes and hopes with no action in them ("it would be good if the ministry moved faster").',
   '  - what they already keep doing or do as part of the job, with nothing new to do ("I keep calling and texting them", "I am following up", "I will keep pushing", "conducting interviews", "general maintenance").',
@@ -110,8 +115,10 @@ export function theOnesToKeep(commitments: ACommitmentTheyMade[]): ACommitmentTh
     if (!worthWritingDown(c)) continue;
     const key = (c.action ?? '').toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
     if (kept.some((k) => (k.action ?? '').toLowerCase().replace(/[^a-z0-9 ]/g, '').trim() === key)) continue;
-    kept.push({ action: c.action.trim(), clear: aClearAction(c.clear), outcome: c.outcome?.trim() || null, when: c.when?.trim() || null });
-    if (kept.length >= HOW_MANY_FROM_ONE_SESSION) break;
+    /* The places are for new promises: one on record said again is that promise, not a new one, so it takes none (retest 48, D-03-R47-02:
+       six old promises said again left the spare tap, the gutter check and the spare float unwritten). */
+    if (!c.sameAs && kept.filter((k) => !k.sameAs).length >= HOW_MANY_FROM_ONE_SESSION) continue;
+    kept.push({ action: c.action.trim(), clear: aClearAction(c.clear), outcome: c.outcome?.trim() || null, when: c.when?.trim() || null, saidAt: c.saidAt ?? null, sameAs: c.sameAs ?? null });
   }
   return kept;
 }

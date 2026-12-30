@@ -8,7 +8,7 @@ import { LENDER_LOANS } from '../grounds/__fixtures__/a-small-lender';
  * THE COLLECTIONS REPORTS, AS EACH PERSON READS THEM (Release 2, pull request 2 of 3; release plan, Part 2, full shape; weekly
  * numbers: collected this week, due, overdue, paid with proof). From the hand-written Muchemi & Co (test) and small lender (test).
  * Wanjiru and Halima, who run their check-ins, read the team's report on every bill; each other person reads their own report,
- * about their own bills only. With Release 2 off, a report is served exactly as it was.
+ * about their own bills only. Every board is on since 15 November, so the Release 2 switch no longer changes what is served.
  */
 const THE_REPORT = { inShort: 'As the report was stored.', sections: [] };
 const read = (groundId: string, n: number, userId: string, world = theCollectionsWorld()) =>
@@ -19,7 +19,7 @@ describe('the team\'s report on the fee notes, to Wanjiru, who runs it', () => {
     const r = (await read(MUCHEMI_FEE_NOTES.id, 3, 'u-wanjiru')).collectionsReport;
     expect(r.title).toBe('The team’s report on the fee notes, Monday 19 October');
     expect(r.inShort).toEqual([
-      '27% of what’s due is paid, on proof. A further KES 120,000 is paid on somebody’s word, with no proof yet. One fee note is behind, but the client is in touch.',
+      '27% of what’s due is paid, with proof. A further KES 120,000 is paid because somebody said so, with no proof yet. One fee note is behind, but the client is in touch.',
       'Three of the three people due checked in.',
       'Jamii Clinics missed the date they promised to pay by.',
     ]);
@@ -70,13 +70,13 @@ describe('each person\'s own report, about their own bills only', () => {
 
   it('Njeri, who follows up none, reads that none are hers', async () => {
     const r = (await read(MUCHEMI_FEE_NOTES.id, 3, 'u-njeri')).collectionsOwnReport;
-    expect(r.inShort).toEqual(['No fee note that you follow up is on record yet.']);
+    expect(r.inShort).toEqual(['You do not follow up any fee notes yet.']);
     expect(JSON.stringify(r)).not.toMatch(/KES|Kasarani|Brian|Aisha/);
   });
 
   it('on the loans: Halima reads every borrower; Musa and Peter each read only their own loan', async () => {
     const team = (await read(LENDER_LOANS.id, 5, 'u-halima')).collectionsReport;
-    expect(team.inShort).toEqual(['33% of what’s due is repaid, on proof. One borrower is behind, but still in touch.', 'Two of the three people due checked in.', 'Peter has not checked in since 21 September.']);
+    expect(team.inShort).toEqual(['33% of what’s due is repaid, with proof. One borrower is behind, but still in touch.', 'Two of the three people due checked in.', 'Peter has not checked in since 21 September.']);
     expect(team.whatMoved).toEqual(['Achieng’s loan was paid on Monday 19 October, and a payment record shows it.', 'Musa promised on Monday 19 October to pay the loan by Friday 23 October.']);
     const musa = (await read(LENDER_LOANS.id, 5, 'u-musa')).collectionsOwnReport;
     expect(musa.inShort).toEqual(['Your repayment of KES 12,000 fell due on 12 October, and it is not paid yet. You promised to pay by Friday 23 October.']);
@@ -88,13 +88,18 @@ describe('each person\'s own report, about their own bills only', () => {
   });
 });
 
-describe('with Release 2 off, every report is served exactly as it was', () => {
+/* Every board is on (Hafsah, 15 November 2026: the switchboard no longer reads the organisation's switches; the-switchboard.ts,
+   theSwitchesOf). So an organisation whose Release 2 switch is off reads exactly what one with it on reads. */
+describe('with Release 2 off on the organisation, every reader still reads the collections reports', () => {
   it('for every reader', async () => {
-    const world = theCollectionsWorld({ release2On: false });
+    const off = theCollectionsWorld({ release2On: false });
     for (const [g, u] of [[MUCHEMI_FEE_NOTES.id, 'u-wanjiru'], [MUCHEMI_FEE_NOTES.id, 'u-brian'], [LENDER_LOANS.id, 'u-halima'], [LENDER_LOANS.id, 'u-musa']]) {
-      expect(await read(g, 3, u, world)).toEqual(THE_REPORT);
+      const served = await read(g, 3, u, off);
+      expect(served).toEqual(await read(g, 3, u));
+      expect(served).not.toEqual(THE_REPORT);
     }
-    expect(await theCollectionsWeekFor(thePrismaFor(world), MUCHEMI_FEE_NOTES.id, new Date('2026-10-18T23:00:00Z'), MUCHEMI_NOW)).toBeNull();
+    expect(await theCollectionsWeekFor(thePrismaFor(off), MUCHEMI_FEE_NOTES.id, new Date('2026-10-18T23:00:00Z'), MUCHEMI_NOW))
+      .toEqual(await theCollectionsWeekFor(thePrismaFor(theCollectionsWorld()), MUCHEMI_FEE_NOTES.id, new Date('2026-10-18T23:00:00Z'), MUCHEMI_NOW));
   });
 });
 
@@ -168,9 +173,9 @@ describe('the weekly report: the week in numbers counted from the bills', () => 
     expect(JSON.stringify(m)).not.toMatch(/Peter|Achieng/);
   });
 
-  it('where the switchboard no longer picks the collections board, the week reads as it always did', async () => {
+  it('with Release 2 off on the organisation, Wanjiru still reads the week counted from the bills (every board is on)', async () => {
     const w = await theWeek(MUCHEMI_FEE_NOTES.id, 'u-wanjiru', { release2On: false });
-    expect(w.inNumbers.map((f: any) => f.of)).not.toContain('collected this week');
-    expect(w.whatThisWeekShows).toBeUndefined();
+    expect(w.inNumbers.map((f: any) => f.of)).toContain('collected this week');
+    expect(w.whatThisWeekShows).toEqual((await theWeek(MUCHEMI_FEE_NOTES.id, 'u-wanjiru')).whatThisWeekShows);
   });
 });

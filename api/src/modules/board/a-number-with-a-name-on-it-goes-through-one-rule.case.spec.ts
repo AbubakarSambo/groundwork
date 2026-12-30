@@ -106,8 +106,6 @@ describe('every surface that hands out whose number it is', () => {
     /* Request 70: the forecast reads the owner only to leave out a target that is one person's. It is handed
        `out.objectives` after the board has asked targetsFor, so it only ever sees what this reader may read. */
     'modules/board/the-switchboards-own-sections.ts': 'the forecast reads the owner only to leave one person\'s number out; it is handed rows the board passed through targetsFor',
-    /* Request 110: a person's own aim kept only as their promise is put among the rows the board then passes through targetsFor, before any reader is served. */
-    'modules/board/an-aim-kept-only-as-their-promise.ts': 'builds rows the board adds to ground.objectives before it asks targetsFor; serves nobody itself',
     'modules/board/__fixtures__/a-page-that-contradicts-itself.ts': 'test rows for a-board-that-does-not-contradict-itself; the board asks targetsFor',
     /* Anchor piece 24: it reads the owner of an aim only to see whether an aim has no owner. It reads no
        number and no target, and what it writes is offered to the lead alone (the 'recommended check-ins'). */
@@ -206,6 +204,35 @@ describe('every surface that hands out whose number it is', () => {
        it was in the check-in's log. It serves nobody itself; who may read what the goal was is decided by its callers (theChangeAsASentence's whatItWas). */
     'modules/grounds/a-goal-changed-by-its-lead.ts': "writes a goal changed by its lead to the one goal row and keeps whose it was in the log; serves nobody itself, and its callers decide who reads what it was",
     'modules/board/your-team-person-by-person.ts': "reads each person's own records (work items) by their own id, for the lead who runs the check-in alone; never a target or a number",
+    /* Halden quarter test, R49 and R50 (27 November 2026): the patterns across an office's open items are the model's reading, and it is told whose
+       each item is. Added here 2 December, when the spec was found failing on it. */
+    'modules/board/the-patterns-in-an-offices-items.ts': "reads each office item's owner (a work item) to tell the model whose it is when it reads the patterns across the items, and writes the patterns back on the items; serves nobody itself, never a target or a number",
+    /* Round 3 whole suite, 2 December: the reconciliation's differences (eb3fb733e). A difference's owner is whoever sent the cash book it is
+       about, and every reader is walled by that owner (theDifferencesThisReaderMaySee, theDifferencesThisReaderMayRead). Never a target. */
+    'modules/alignment/the-reconciliation-runs.ts': "reads who sent the cash book a difference is about, so the difference and its amount go only to that person and whoever runs the check-in; never a target",
+    /* Round 3 whole suite, 2 December: a message carried from Ask (7eb6b9e62). It reads a work item's owner, and each line goes only where
+       the board's one rule for a record says the sender may read it (who-may-read-a-record.ts). Never a target. */
+    'modules/assistant/a-message-is-carried.ts': "reads a work item's owner and who said its line, to carry only lines the board's record rule lets the sender read; never a target or a number on one",
+    /* Targets a lead adds in Ask (D-173, D-209, D-226): the targets she said, each with the person in her check-in she named as its holder,
+       said back to her alone for her yes. Added here 17 December, when the spec was found failing on it. */
+    'modules/assistant/a-goal-changed-in-ask.ts': "builds the targets a lead said for a check-in she runs, each with the holder she named, and says them back to her alone; reads nobody else's number",
+    /* D-344M (20-day run, 17 December): the rule on every write of a target row, so a team target's name never holds a person's share.
+       It reads a row's owner only to know whether the row is the team's; it writes, and serves nobody. Added here 17 December, when the spec was found failing on it. */
+    'modules/prisma/a-team-target-names-nobody.ts': "reads a target row's owner on a write only to tell a team target from a person's, so the team's name holds nobody's share; writes, serves nobody",
+    /* Fix plan 13, Q1 (20-day run, retest 13, 20 December): the one builder of where each thing stands now reads each target with its holder,
+       and every writer it hands them to reads them through its own reader's rule (the risk writer's team reading and the shared picture
+       through targetsFor and theTargetsEverybodyMayRead). Added here 20 December, when the spec was found failing on it. */
+    'modules/board/where-each-thing-stands-now.ts': "reads each target with its holder for the writers, each of which passes them through its own reader's rule (targetsFor, theTargetsEverybodyMayRead) before any reader sees one; serves nobody itself",
+    'modules/prisma/prisma.service.ts': "wires the write rule above into every write of a target row, reading the row's owner on an update only; serves nobody",
+    /* The 19 December demo run, issues 4 and 10 (f0a91b92a): the one reader of a check-in's work items for Ask and the report on request. Its
+       callers hand it the owners a reader may read: whoever runs the check-in reads every item, anybody else only their own. Added here 20 December, when the spec was found failing on it. */
+    'modules/board/the-work-on-record.ts': "reads a check-in's work items, only those of the owners its caller hands in (the lead every item, anybody else their own), with the proof on each; never a target",
+    /* The 21 December demo run, round 8 (c56d49762): each numbered thing in a lead's morning keeps the item or wait it named, and Ask reads
+       that item as it stands now. It reads only the items her own morning already named to her, by their ids. Added here 23 December, when the spec was found failing on it. */
+    'modules/engagement/what-the-morning-said.ts': "reads only the work items a lead's own morning named to her, by their ids, to say where each stands now; never a target or a number on one",
+    /* A signed contract set up as its project (24d29b689, 26 December): it closes the deal it is the contract of. It reads a deal's owner (a work item) only to find that
+       deal among the ones the person setting it up runs or owns. */
+    'modules/assistant/a-contract-in-the-set-up.ts': "reads a deal's owner (a work item) only to find the one deal of the person's own, or on a check-in they run, that the contract closes; never a target or a number",
   };
 
   it('goes through the one rule, or says why it is not a reader', () => {

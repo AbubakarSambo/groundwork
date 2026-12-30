@@ -131,9 +131,9 @@ describe('POST /auth/organizations', () => {
     expect(auth.startMyOwnWorkspace).not.toHaveBeenCalled();
   });
 
-  it('passes the name, the billing email and the team size through, and nothing else', async () => {
+  it('passes the name, the billing email and the team size through, and how they signed in', async () => {
     const { c, auth } = controller();
     await c.createOrganisation({ id: 'u1' } as any, { name: ' Baridi Foundation ', billingEmail: 'f@b.test', teamSize: { said: 'more', line: 20 } } as any);
-    expect(auth.startMyOwnWorkspace).toHaveBeenCalledWith('u1', { name: 'Baridi Foundation', billingEmail: 'f@b.test', teamSize: { said: 'more', line: 20 } });
+    expect(auth.startMyOwnWorkspace).toHaveBeenCalledWith('u1', { name: 'Baridi Foundation', billingEmail: 'f@b.test', teamSize: { said: 'more', line: 20 } }, 'password');
   });
 });

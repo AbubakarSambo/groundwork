@@ -64,10 +64,9 @@ export function timelineDaysForAChosenEnd(a: {
   const gap = daysBetween(a.cadence, a.cadenceDays);
   if (!gap) return inclusiveDays;
   /* The schedule's own rounds (the-check-ins-own-schedule.ts), so the count saved is the count the
-     setup listed and the count of sessions that will really open: the set day, and "Now" keeping the
-     first one open until the next set day at least half a cycle away, are both counted. */
+     setup listed and the count of sessions that will really open, the first on the first set day. */
   const count = howManyRoundsUpTo(
-    { cadence: a.cadence, anchorDay: a.anchorDay ?? null, days: a.cadenceDays ?? null, workingDays: a.workingDays ?? null, startsNow: a.startsAt == null },
+    { cadence: a.cadence, anchorDay: a.anchorDay ?? null, days: a.cadenceDays ?? null, workingDays: a.workingDays ?? null },
     from,
     end,
   );

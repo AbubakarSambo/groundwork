@@ -33,51 +33,51 @@ describe('ask-answers-from-the-desk', () => {
 describe('ask-never-recalls-a-stand-in-label', () => {
   require('./ask-never-recalls-a-stand-in-label.case.spec');
 });
-describe('ask-says-where-you-are-needed-and-what-your-check-in-is-for', () => {
-  require('./ask-says-where-you-are-needed-and-what-your-check-in-is-for.case.spec');
+describe('ask-reads-the-record-as-each-reader-may', () => {
+  require('./ask-reads-the-record-as-each-reader-may.case.spec');
 });
-describe('asking-for-what-is-not-theirs-to-hear', () => {
-  require('./asking-for-what-is-not-theirs-to-hear.case.spec');
+describe('ask-understands-corrections-in-any-words', () => {
+  require('./ask-understands-corrections-in-any-words.case.spec');
 });
-describe('composition-never-costs-the-answer', () => {
-  require('./composition-never-costs-the-answer.case.spec');
+describe('chat-is-king-as-each-reader-reads-it', () => {
+  require('./chat-is-king-as-each-reader-reads-it.case.spec');
 });
-describe('document-numbers-through-ask-groundwork', () => {
-  require('./document-numbers-through-ask-groundwork.case.spec');
+describe('decision-93-an-admin-reads-the-name-of-who-is-waiting', () => {
+  require('./decision-93-an-admin-reads-the-name-of-who-is-waiting.case.spec');
 });
-describe('how-is-the-team-as-each-reader-reads-it', () => {
-  require('./how-is-the-team-as-each-reader-reads-it.case.spec');
+describe('hours-and-spending-through-ask-groundwork', () => {
+  require('./hours-and-spending-through-ask-groundwork.case.spec');
 });
-describe('leave-types-asked-for-in-ask-as-each-reader-reads-it', () => {
-  require('./leave-types-asked-for-in-ask-as-each-reader-reads-it.case.spec');
+describe('leave-set-up-by-talking-as-each-reader-reads-it', () => {
+  require('./leave-set-up-by-talking-as-each-reader-reads-it.case.spec');
 });
-describe('nothing-leaves-without-a-yes', () => {
-  require('./nothing-leaves-without-a-yes.case.spec');
+describe('nobody-is-emailed-by-a-count', () => {
+  require('./nobody-is-emailed-by-a-count.case.spec');
 });
-describe('pilots-after-fixes-a-short-question-is-searched-too', () => {
-  require('./pilots-after-fixes-a-short-question-is-searched-too.case.spec');
+describe('pilots-a-question-is-answered-not-offered-as-a-line', () => {
+  require('./pilots-a-question-is-answered-not-offered-as-a-line.case.spec');
 });
-describe('reviewer-a-line-asked-for-in-plain-words', () => {
-  require('./reviewer-a-line-asked-for-in-plain-words.case.spec');
+describe('request-92-the-live-checks', () => {
+  require('./request-92-the-live-checks.case.spec');
 });
-describe('starting-one-by-saying-so', () => {
-  require('./starting-one-by-saying-so.case.spec');
+describe('spending-steps-said-in-ask', () => {
+  require('./spending-steps-said-in-ask.case.spec');
 });
-describe('the-model-words-it-and-nothing-more', () => {
-  require('./the-model-words-it-and-nothing-more.case.spec');
+describe('the-lane-that-starts-something', () => {
+  require('./the-lane-that-starts-something.case.spec');
 });
-describe('the-role-interview-through-ask-groundwork', () => {
-  require('./the-role-interview-through-ask-groundwork.case.spec');
+describe('the-plus-for-the-whole-organisation-goes-there', () => {
+  require('./the-plus-for-the-whole-organisation-goes-there.case.spec');
 });
-describe('time-sheets-set-up-by-talking-as-each-reader-reads-it', () => {
-  require('./time-sheets-set-up-by-talking-as-each-reader-reads-it.case.spec');
+describe('think-it-through', () => {
+  require('./think-it-through.case.spec');
 });
-describe('what-i-can-see-in-plain-words', () => {
-  require('./what-i-can-see-in-plain-words.case.spec');
+describe('what-a-target-was-for', () => {
+  require('./what-a-target-was-for.case.spec');
 });
-describe('what-they-said-and-what-is-next-as-each-reader-reads-it', () => {
-  require('./what-they-said-and-what-is-next-as-each-reader-reads-it.case.spec');
+describe('what-the-company-is-working-on', () => {
+  require('./what-the-company-is-working-on.case.spec');
 });
-describe('you-can-look-at-what-it-knows', () => {
-  require('./you-can-look-at-what-it-knows.case.spec');
+describe('who-has-not-checked-in-in-ask', () => {
+  require('./who-has-not-checked-in-in-ask.case.spec');
 });

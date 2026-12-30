@@ -43,27 +43,27 @@ describe('request 123: change since last check-in, as each reader reads it', () 
   it('Amina reads one row per area between session 2 and session 3, moved, held or late', async () => {
     const b = await boardAs(SETUP, 'u-amina', 'MEMBER');
     expect(b.changeSinceLast.heading).toBe('Change since last check-in');
-    expect(b.changeSinceLast.between).toBe('Between session 2 and session 3.');
+    expect(b.changeSinceLast.between).toBe('Between check-in 2 and check-in 3.');
     const row = (area: string) => b.changeSinceLast.rows.find((r: any) => r.area === area);
     expect(row('Commitments')).toMatchObject({
       state: 'late',
-      says: 'Tobi Adewale made 1 commitment in session 3. Of Tobi Adewale\'s commitments, 1 was marked done since session 2. Tobi Adewale still has 1 commitment open from before session 2.',
+      says: 'Tobi Adewale made 1 commitment in check-in 3. Of Tobi Adewale\'s commitments, 1 was marked done since check-in 2. Tobi Adewale still has 1 commitment open from before check-in 2.',
     });
     expect(row('Waits')).toMatchObject({
       state: 'late',
       says: 'Tobi Adewale is waiting on you for the commercial terms for each client, and has been since 2 September. The wait for access to the client folders was cleared on 15 September.',
     });
     expect(row('Know the five biggest clients')).toMatchObject({ state: 'late', says: 'This goal was due on 10 September and is still open.' });
-    expect(row('Lead a renewal conversation')).toMatchObject({ state: 'moved', says: 'This goal was marked met between session 2 and session 3.' });
-    expect(row('Own all five clients')).toMatchObject({ state: 'held', says: 'Nothing has changed on this goal between session 2 and session 3.' });
+    expect(row('Lead a renewal conversation')).toMatchObject({ state: 'moved', says: 'This goal was marked met between check-in 2 and check-in 3.' });
+    expect(row('Own all five clients')).toMatchObject({ state: 'held', says: 'Nothing has changed on this goal between check-in 2 and check-in 3.' });
     expect(JSON.stringify(b.changeSinceLast)).not.toContain('pricing decisions');
   });
 
   it('Tobi reads the same rows with "you", never the lead\'s goal that has not been told', async () => {
     const b = await boardAs(SETUP, 'u-tobi', 'MEMBER');
     const says = b.changeSinceLast.rows.map((r: any) => r.says).join(' ');
-    expect(says).toContain('You made 1 commitment in session 3.');
-    expect(says).toContain('You still have 1 commitment open from before session 2.');
+    expect(says).toContain('You made 1 commitment in check-in 3.');
+    expect(says).toContain('You still have 1 commitment open from before check-in 2.');
     expect(says).toContain('You are waiting on Amina Bello for the commercial terms for each client');
     expect(says).not.toContain('Tobi Adewale');
     expect(JSON.stringify(b.changeSinceLast)).not.toContain('pricing decisions');
@@ -81,6 +81,6 @@ describe('request 123: change since last check-in, as each reader reads it', () 
 
   it('a row with nothing changed is held, and says so in a sentence', async () => {
     const b = await boardAs({ ...SETUP, commitments: [commitment('k-9', 'p-tobi', 'I will visit two clients.', { statedInSession: 2 })], dependencies: [], personObjectives: [] }, 'u-amina', 'MEMBER');
-    expect(b.changeSinceLast.rows).toEqual([expect.objectContaining({ area: 'Commitments', state: 'held', says: 'Nothing changed in the commitments between session 2 and session 3.' })]);
+    expect(b.changeSinceLast.rows).toEqual([expect.objectContaining({ area: 'Commitments', state: 'held', says: 'Nothing changed in the commitments between check-in 2 and check-in 3.' })]);
   });
 });

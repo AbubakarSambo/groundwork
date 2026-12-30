@@ -7,7 +7,7 @@ import { everythingOutstandingFor } from './the-leads-daily-nudge';
  */
 const NOW = new Date('2026-10-12T06:00:00Z');
 const day = (s: string) => new Date(`${s}T00:00:00Z`);
-const person = (userId: string, first: string) => ({ userId, email: `${first.toLowerCase()}@x.test`, nameGiven: null, managingOnly: false, leftAt: null, user: { firstName: first, lastName: null, awaitingOrgApproval: false } });
+const person = (userId: string, first: string) => ({ userId, email: `${first.toLowerCase()}@x.test`, nameGiven: null, managingOnly: false, leftAt: null, user: { firstName: first, lastName: null } });
 const SALES = { id: 'g-old', label: 'Sales team', scenario: 'ALIGNMENT', overWhatsApp: null, organizationId: 'org-1', initiatorId: 'u-wairimu', timelineDays: 84, cadence: 'WEEKLY', createdAt: day('2026-08-01') };
 const RENEWALS = { id: 'g-new', label: 'Renewals push', scenario: 'ALIGNMENT', overWhatsApp: null, organizationId: 'org-1', initiatorId: 'u-wairimu', timelineDays: 84, cadence: 'WEEKLY', createdAt: day('2026-09-20') };
 const PEOPLE: any[] = [
@@ -80,14 +80,19 @@ describe('the lead\'s nudge, for an existing client: a wait open for more than a
     fromParticipantId: BISI.id, onParticipantId: OMAR.id,
     fromParticipant: { ...BISI }, onParticipant: { ...OMAR },
   });
-  it('leaves it out for a check-in made before the release, and keeps a younger one', async () => {
+  /*
+   * Changed 1 December 2026 (Halden round 3, group 11, rule 2): a wait open a long time was counted as a risk by a fixed rule, here and every
+   * morning. A wait is not a risk now, old or young, on any check-in: what is at risk is written by the risk writer from the record read
+   * against today. So nothing of either wait reaches her morning.
+   */
+  it('leaves it out for a check-in made before the release, and a younger one too, as no wait is a risk', async () => {
     const read = await morning([], { waits: [wait('w-old', 'g-old', 'the price list for Mombasa', '2026-08-20'), wait('w-young', 'g-old', 'the stock count for Kisumu', '2026-09-20')] });
     const risks = (read?.risks ?? []).join(' ');
     expect(risks).not.toContain('price list for Mombasa');
-    expect(risks).toContain('stock count for Kisumu');
+    expect(risks).not.toContain('stock count for Kisumu');
   });
-  it('keeps the same old wait on a check-in made since the release', async () => {
+  it('and the same old wait on a check-in made since the release', async () => {
     const read = await morning([], { waits: [{ ...wait('w-old2', 'g-new', 'the price list for Mombasa', '2026-08-20'), fromParticipantId: PEOPLE[2].id, fromParticipant: { ...PEOPLE[2] } }] });
-    expect((read?.risks ?? []).join(' ')).toContain('price list for Mombasa');
+    expect((read?.risks ?? []).join(' ')).not.toContain('price list for Mombasa');
   });
 });

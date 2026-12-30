@@ -56,7 +56,8 @@ describe('the last resort', () => {
     expect(out.withheld).toBe(1);
     expect(out.text).toContain('The deadline slipped.');
     expect(out.text).toContain('The invoice is unpaid.');
-    expect(out.text).toContain(A_LINE_WE_COULD_NOT_RESTATE);
+    /* Changed for D-353W (standards of 2 November): no note stands in its place. */
+    expect(out.text).not.toContain(A_LINE_WE_COULD_NOT_RESTATE);
     /* And the lifted words themselves are gone, which is the whole point of the pass. */
     expect(out.text).not.toContain('moved to May without anybody telling me');
   });
@@ -67,14 +68,15 @@ describe('the last resort', () => {
       THEIRS,
     );
     expect(out.withheld).toBe(2);
-    expect(out.text.split(A_LINE_WE_COULD_NOT_RESTATE).length - 1).toBe(1);
+    /* Changed for D-353W: both are withheld, and nothing stands in for them. */
+    expect(out.text).toBe('Fine.');
   });
 
   it('through a nested field, counting what went', () => {
     const cut = withholdLiftsIn([{ says: 'Fine. It moved to May without anybody telling me though.' }, { says: 'Clear.' }], THEIRS);
     expect(cut.withheld).toBe(1);
     expect((cut.value as any)[0].says).toContain('Fine.');
-    expect((cut.value as any)[0].says).toContain(A_LINE_WE_COULD_NOT_RESTATE);
+    expect((cut.value as any)[0].says).toBe('Fine.');
     expect((cut.value as any)[1]).toEqual({ says: 'Clear.' });
   });
 });

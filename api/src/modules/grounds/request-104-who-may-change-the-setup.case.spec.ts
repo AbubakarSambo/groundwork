@@ -54,17 +54,28 @@ describe('request 104: who is offered "Rewrite", as each reader is sent it', () 
     expect((await getAs(WANJIRU)).mayChangeSetup).toBe(true);
   });
 
+  it('Aisha, who checks in, may not, while Wanjiru is still in the organisation', async () => {
+    expect((await getAs(AISHA)).mayChangeSetup).toBe(false);
+  });
+
+  /* The 19 December demo run, issue 8 (an exception to decision 63, for Hafsah to confirm): an admin of the organisation may, while she is there too. */
   it.each([
-    ['Aisha, who checks in', AISHA],
     ['Otieno, an admin who only reads', OTIENO],
     ['Neema, the admin who set it up', SETUP],
-  ])('%s may not, while Wanjiru is still in the organisation', async (_who, userId) => {
-    expect((await getAs(userId)).mayChangeSetup).toBe(false);
+  ])('%s may, while Wanjiru is still in the organisation', async (_who, userId) => {
+    expect((await getAs(userId)).mayChangeSetup).toBe(true);
   });
 
   it('Kwame, the person reviewed on an evaluation check-in, may not', async () => {
     expect((await getAs(KWAME, { scenario: 'PIP' })).mayChangeSetup).toBe(false);
     expect((await getAs(KWAME, { scenario: 'PIP', leadHasLeft: true })).mayChangeSetup).toBe(false);
+  });
+
+  /* Hafsah, 26 December 2026: the screen offers an admin nothing the server refuses on a performance check-in. */
+  it('on a performance plan, Neema, the admin who set it up, may only once Wanjiru has left', async () => {
+    expect((await getAs(SETUP, { scenario: 'PIP' })).mayChangeSetup).toBe(false);
+    expect((await getAs(WANJIRU, { scenario: 'PIP' })).mayChangeSetup).toBe(true);
+    expect((await getAs(SETUP, { scenario: 'PIP', leadHasLeft: true })).mayChangeSetup).toBe(true);
   });
 
   it('once Wanjiru has left, an admin of the organisation may, the admin who set it up included', async () => {

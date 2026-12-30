@@ -34,10 +34,10 @@ describe('a failed send puts the words back', () => {
     expect(around).toMatch(/back in the box/)
   })
 
-  it('the correction goes back in its textarea', () => {
-    const at = ENTRY.indexOf("setCorrectionText(text)")
-    expect(at).toBeGreaterThan(-1)
-    expect(ENTRY.slice(at, at + 200)).toMatch(/back in the box/)
+  /* UPDATED (Hafsah, 28 December 2026: the setup ends at its save): the report and its correction box left the setup card. A correction is made in the conversation before saving,
+     or on My work after it, where the report is kept; so the setup page holds no correction box whose words could be lost. */
+  it('the setup page has no correction box of its own to lose words from', () => {
+    expect(ENTRY).not.toMatch(/setCorrectionText\(/)
   })
 
   it('the chat message goes back, and its bubble comes off the screen', () => {
@@ -45,7 +45,9 @@ describe('a failed send puts the words back', () => {
     const at = CHAT.indexOf("setMsgs(v => v.filter(m => m.id !== localId))")
     expect(at).toBeGreaterThan(-1)
     /* Widened 3 November 2026: the sentence now sits inside whatTheServerSaid(...), so it starts past the old 220 characters. */
-    const around = CHAT.slice(at, at + 320)
+    /* Widened again (run 5, 19 November 2026): a check-in the server calls finished is answered in words first, so the
+       put-back sits after that branch. Still the first thing on any other failure. */
+    const around = CHAT.slice(at, at + 800)
     expect(around).toContain('setInput(message)')
     expect(around).toMatch(/back in the box/)
   })

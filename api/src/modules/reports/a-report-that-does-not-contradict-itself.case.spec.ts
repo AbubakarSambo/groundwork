@@ -5,7 +5,7 @@ import { Syntheses } from './the-report-is-being-written';
 import { dependenciesOverTime, overTimeForThisReader } from './what-the-record-shows-over-time';
 import { itWasTakenFurther } from './what-they-said-they-did-about-it';
 import { whatToProbe } from './what-to-probe';
-import { theFiveReadings } from './confidence-in-the-picture';
+import { theFiveReadings, aReadingInItsCheckIn } from './confidence-in-the-picture';
 import { labelsForParties } from './party-labels';
 
 /**
@@ -38,8 +38,10 @@ function aServiceWithASynthesisOut() {
   out.begin('g-credit');
   Object.defineProperty(svc, 'synthesesOut', { value: out });
   svc.prisma = {
-    ground: { findUnique: jest.fn(async () => ({ initiatorId: 'u-bisi', participants: PARTIES })) },
-    checkIn: { findMany: jest.fn(async () => [{ participantId: 'p-femi' }, { participantId: 'p-kwame' }, { participantId: 'p-ngozi' }]) },
+    /* Femi, Kwame and Ngozi have answered, as the round's one count reads it from the check-in's own rows. */
+    ground: { findUnique: jest.fn(async (args: any) => ({ initiatorId: 'u-bisi', participants: PARTIES, ...(args?.select?.checkIns ? { checkIns: ['p-femi', 'p-kwame', 'p-ngozi'].map((participantId) => ({
+      id: `c-${participantId}`, participantId, sessionNumber: 1, status: 'COMPLETED', createdAt: new Date('2026-09-01T10:00:00Z'), availableFrom: new Date('2026-09-01T10:00:00Z'), completedAt: new Date('2026-09-02T10:00:00Z'), turns: [{ id: `t-${participantId}` }],
+    })) } : {}) })) },
   };
   return svc;
 }
@@ -78,11 +80,12 @@ describe('what somebody said they did about what is in their way is on record', 
 
   it('Ngozi, who escalated to the Head of Credit, is not the one told nobody chased', () => {
     /* Read on the run: "... for 2 sessions now. Nothing on record says anybody has chased it since." */
-    expect(deps[0].say).toBe('Ngozi Eze is waiting on the credit committee for "review and approval for their eleven files" for 2 check-ins now, and it has been taken above the person it was with.');
+    /* Changed 20 December 2026 (D-02-R11-02): what was tried is their own words with the day, never a tier made into a count. */
+    expect(deps[0].say).toBe('Ngozi Eze is waiting on the credit committee for "review and approval for their eleven files" for 2 check-ins now. Ngozi Eze said, “I have chased the committee four times in writing for all eleven files, including the oldest one. I also escalated to the Head of Credit.”');
     expect(deps[0].chased).toBe(true);
-    expect(deps[1].say).toBe('Femi Okonkwo is waiting on the customers for "the necessary documents" for 2 check-ins now, and it has been chased more than once since.');
-    /* Nobody said anything about the date: that is still what it says. */
-    expect(deps[2].say).toBe('Bisi Adeyemi is waiting on somebody outside this check-in for "the exact date for the end of the quarter" for 2 check-ins now, and nothing on record says anybody has chased it since.');
+    expect(deps[1].say).toBe('Femi Okonkwo is waiting on the customers for "the necessary documents" for 2 check-ins now. Femi Okonkwo said, “I called the customer again to remind them about the documents. I have been following up.”');
+    /* Nobody said anything about the date, so nothing is said of it (29 December 2026). */
+    expect(deps[2].say).toBe('Bisi Adeyemi is waiting for "the exact date for the end of the quarter" for 2 check-ins now.');
   });
 
   it('Ngozi reads the same sentence about her own wait in her own report', () => {
@@ -143,7 +146,7 @@ describe('the lead\'s list of what is still open names what is still open', () =
     const lead = overTimeForThisReader(stored, { isLead: true, participantId: 'p-bisi' })!;
     expect(lead.stillOpen).toEqual([
       'In check-in 3, Femi Okonkwo said, "I will call them again today." Nobody has said yet whether it happened.',
-      'In check-in 3, Femi Okonkwo said, "I will explain to them more clearly why the statements are so important for their application." The time Femi Okonkwo gave for it was "this week". Nobody has said yet whether it happened.',
+      'In check-in 3, Femi Okonkwo said, "I will explain to them more clearly why the statements are so important for their application." Femi Okonkwo said it would be done "this week". Nobody has said yet whether it happened.',
     ]);
   });
 
@@ -159,6 +162,15 @@ describe('one reading of how checkable the record is', () => {
     expect(theFiveReadings(bisi).map(([d]) => d)).toEqual(['coverage', 'delivery', 'evidence', 'commitment', 'enablement']);
     const svc = withoutComments(fs.readFileSync(path.join(__dirname, 'reports.service.ts'), 'utf8'));
     expect(svc).toMatch(/dimensions: theFiveReadings\(dims\)\.map/);
+  });
+
+  /* Msingi round 7, group C: "No next step with a date on it (session 2)" was a clipped phrase with "session" in brackets. */
+  it('each note is a sentence about the check-in it came from, never "(session N)"', () => {
+    expect(aReadingInItsCheckIn('commitment', 'vague', 2)).toBe('In check-in 2, no next step was given a date.');
+    expect(aReadingInItsCheckIn('evidence', 'specific', 1)).toBe('In check-in 1, all of what was said can be checked.');
+    expect(aReadingInItsCheckIn('reach', 'odd', 3)).toBe('In check-in 3, what was said about reach was odd.');
+    const svc = withoutComments(fs.readFileSync(path.join(__dirname, 'reports.service.ts'), 'utf8'));
+    expect(svc).not.toMatch(/\(session \$\{|In session \$\{/);
   });
 });
 

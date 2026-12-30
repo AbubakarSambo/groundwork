@@ -1,10 +1,19 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { headline, inParagraphs, orReply, say, type AWrittenEmail } from '../email/the-email-parts';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { EmailService } from '../email/email.service';
+import { WhatsAppService } from '../whatsapp/whatsapp.service';
+import { theNumberOnRecord } from '../whatsapp/one-number-for-a-person';
+import { theWelcomeHereGoesToTheirNumber, whatTheyHoldHere } from '../grounds/the-lead-adds-a-whatsapp-number';
+import { theDutySaid, whatTheyWillBeAskedAbout } from '../email/the-direct-words';
+import { theAssistantsAddress } from '../email/the-assistants-address';
+import { aStandInListed, whatTheStandInIsTold, whatTheAwayPersonIsTold } from './somebody-approves-in-their-place';
 import { answersUnderTheQuestionsOwnIds, theOldNamesOf } from './the-answers-under-the-questions-own-ids';
 import { readDuties } from './who-holds-each-duty';
 import { thisSuiteIsOff } from './a-suite-that-is-off-says-what-to-do';
 import { PrismaService } from '../prisma/prisma.service';
-import { GROUPS, SUITES, checkAnswers, suiteOf, type Answers, type Question, type SuiteGroup } from './the-ten-suites';
-import { DUTIES_REFUSED, DUTIES_ROW, ORGANISATION_DUTIES, TEAM_DUTIES, changeDuties, dutiesFrom, type Duties } from './who-holds-each-duty';
+import { StockService } from './the-stock.service';
+import { GROUPS, SUITES, aSuitesLine, checkAnswers, suiteOf, type Answers, type Question, type SuiteGroup } from './the-ten-suites';
+import { DUTIES_REFUSED, DUTIES_ROW, ORGANISATION_DUTIES, TEAM_DUTIES, STAND_IN_REFUSED, aStandInChanged, changeDuties, dutiesFrom, type AStandIn, type Duties } from './who-holds-each-duty';
 import { RULES_AN_ADMIN_MAY_SET, RULE_IN_WORDS, STEP_SUITES, WORKFLOWS_REFUSED, WORKFLOWS_ROW, aWorkflowSaid, changeWorkflows, workflowsFrom, type StepSuite, type Workflows } from './the-approval-steps';
 import { theStepsFor, type Step } from './who-may-decide';
 import { saidAsADate } from './a-request-is-recorded';
@@ -13,6 +22,8 @@ import { PLACES_REFUSED, checkThePlaces, readThePlaces, writeThePlaces, type The
 import { SPEND_RULES_REFUSED, SPEND_RULES_ROW, changeSpendRules, spendRulesFrom, theSpendRulesOf, theCardsAnswers, theSpendRulesSaid, withTheCardsAnswers, type SpendRules } from './the-spending-rules';
 import { FOR_WHOM_REFUSED, FOR_WHOM_ROW, SETTINGS, SUITE_OF, changeForWhom, forWhomFrom, readForWhom, theExceptionsSaid, theNumberSaid, whoSaid, type ASetting, type AnException } from './who-a-rule-is-for';
 import { thePeopleHere } from './the-people-and-their-lines';
+import { theTeamsHere } from './the-teams-here';
+import { anAddressFromAnotherCompany } from '../participants/somebody-from-another-company';
 import { CHECKED_SUITES, whatIsMissing, type ACheckedSuite, type TheSetupCheck } from './the-setup-check';
 import { TIME_RULES_REFUSED, TIME_RULES_ROW, changeTimeRules, timeRulesFrom, theTimeRulesSaid, type TimeRules } from './the-time-sheet-rules';
 
@@ -69,7 +80,12 @@ export interface TheDuties {
   usedFor: string;
   /** Who may be named: the organisation's own people, by name only. */
   people: { id: string; name: string }[];
+  /** Who approves in another person's place, and on which days, with the sentence the page shows (Hafsah, 14 December 2026). Only those not yet over. */
+  standIns: { forUserId: string; standInUserId: string; from: string; until: string; said: string }[];
 }
+
+/** Today, as a YYYY-MM-DD day, for the stand-ins' days. */
+const theDayToday = () => new Date().toISOString().slice(0, 10);
 
 export const DUTIES_USED_FOR =
   'A request to spend goes to whoever its steps by amount name, on the spending page. Once it is approved, whoever looks after finance checks it, notes the receipt or quote, and records it paid.';
@@ -171,19 +187,28 @@ const SPEND_FORM_REFUSED = { notInIt: 'Only people in this organisation can ask 
 
 @Injectable()
 export class SuitesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    /* Tells the stand-in, and the person who is away, when a stand-in is named (Hafsah, 14 December 2026). */
+    @Optional() private readonly mailer?: EmailService,
+    /* And the keeper of a list, on WhatsApp where they have a number (tellTheKeeper). */
+    @Optional() private readonly whatsapp?: WhatsAppService,
+    /* What the keeper of the stock list is asked first, the same words the assistant asks her (tellTheKeeper). */
+    @Optional() private readonly stock?: StockService,
+  ) {}
 
   async forReader(reader: Reader): Promise<ForAnAdmin | ForALead | ForADutyHolder> {
     const role = await this.roleOf(reader);
     const rows = await this.rows(reader.organizationId);
     const adminIds = await this.adminIdsOf(reader.organizationId);
+    const office = (await Promise.resolve(this.prisma.organization?.findUnique?.({ where: { id: reader.organizationId }, select: { name: true } })).catch(() => null))?.name ?? null;
     if (role === 'ADMIN') {
       return {
         reader: 'admin',
         groups: GROUPS.map((name) => ({
           name,
           suites: SUITES.filter((s) => s.group === name).map((s) => ({
-            key: s.key, name: s.name, line: s.line,
+            key: s.key, name: s.name, line: aSuitesLine(s, office),
             on: rows.get(s.key)?.isOn ?? false,
             questions: s.questions,
             answers: this.answersOf(s, rows, adminIds),
@@ -195,12 +220,12 @@ export class SuitesService {
     /* Whoever holds the HR or finance duty also reads the suites that duty sets up (decision 85). */
     const mine = role && role !== 'GUEST' ? await this.suitesTheySetUp(reader, role) : new Set<string>();
     const youSetUp = SUITES.filter((s) => mine.has(s.key)).map((s) => ({
-      key: s.key, name: s.name, line: s.line, on: rows.get(s.key)?.isOn ?? false, questions: s.questions, answers: this.answersOf(s, rows, adminIds),
+      key: s.key, name: s.name, line: aSuitesLine(s, office), on: rows.get(s.key)?.isOn ?? false, questions: s.questions, answers: this.answersOf(s, rows, adminIds),
     }));
     if (role === 'LEAD') {
       return {
         reader: 'lead',
-        suites: SUITES.filter((s) => s.forLeads && rows.get(s.key)?.isOn).map((s) => ({ key: s.key, name: s.name, line: s.line })),
+        suites: SUITES.filter((s) => s.forLeads && rows.get(s.key)?.isOn).map((s) => ({ key: s.key, name: s.name, line: aSuitesLine(s, office) })),
         ...(youSetUp.length ? { youSetUp, people: await this.people(reader.organizationId) } : {}),
       };
     }
@@ -228,14 +253,21 @@ export class SuitesService {
 
   /**
    * The suites this reader may set up: every suite for an admin; leave and reviews for whoever holds the
-   * HR duty; spending and time sheets for whoever holds the finance duty; none for anybody else.
+   * HR duty; spending and time sheets for whoever holds the finance duty; equipment and the stock list for whoever was named to keep each; none for anybody else.
    */
   async suitesTheySetUp(reader: Reader, role?: string | null): Promise<Set<string>> {
     const r = role === undefined ? await this.roleOf(reader) : role;
     if (r === 'ADMIN') return new Set(SUITES.map((s) => s.key));
     if (!r || r === 'GUEST') return new Set();
-    const duties = await readDuties(this.prisma, reader.organizationId);
-    return new Set(Object.entries(THE_DUTY_THAT_SETS_UP).filter(([, duty]) => duties[duty] === reader.userId).map(([key]) => key));
+    const kept = ['equipment', 'stock'] as const;
+    const [duties, keepers] = await Promise.all([
+      readDuties(this.prisma, reader.organizationId),
+      Promise.all(kept.map((suite) => Promise.resolve().then(() => this.prisma.organizationSuite.findUnique({ where: { organizationId_suite: { organizationId: reader.organizationId, suite } }, select: { answers: true } })).catch(() => null))),
+    ]);
+    const theirs = new Set(Object.entries(THE_DUTY_THAT_SETS_UP).filter(([, duty]) => duties[duty] === reader.userId).map(([key]) => key));
+    /* Whoever was named as the one who looks after equipment, or keeps the stock list, keeps it and reads its card on Suites (the 19 December demo recording, issues 14 and 12). */
+    kept.forEach((suite, i) => { if ((keepers[i]?.answers as Record<string, unknown> | undefined)?.keeper === reader.userId) theirs.add(suite); });
+    return theirs;
   }
 
   /** Whether this reader may set up this suite. */
@@ -283,6 +315,10 @@ export class SuitesService {
         update: { isOn: true, answers, changedById: reader.userId },
       });
       await this.keepTheChange(reader, suite.key, before, { isOn: true, answers });
+      const keeper = (answers as Record<string, unknown>).keeper;
+      if (typeof keeper === 'string' && keeper && keeper !== (before?.answers as Record<string, unknown> | undefined)?.keeper && keeper !== reader.userId) {
+        await this.tellTheKeeper(reader, keeper, suite).catch(() => undefined);
+      }
     } else {
       await this.prisma.organizationSuite.upsert({
         where,
@@ -325,7 +361,86 @@ export class SuitesService {
       said: said.length ? said : ['Nobody has been named for any duty yet.'],
       usedFor: DUTIES_USED_FOR,
       people,
+      standIns: (d.standIns ?? []).filter((x) => x.until >= theDayToday() && who(x.forUserId) && who(x.standInUserId)).map((x) => ({
+        forUserId: x.forUserId, standInUserId: x.standInUserId, from: x.from, until: x.until,
+        said: aStandInListed({ standIn: who(x.standInUserId)!.name, away: who(x.forUserId)!.name, from: x.from, until: x.until, suites: x.suites }),
+      })),
     };
+  }
+
+  /**
+   * SOMEBODY APPROVES IN ANOTHER PERSON'S PLACE, FOR A FEW DAYS (Hafsah, 14 December 2026). An admin names a stand-in for anybody here; anybody
+   * else may name one only for themselves. Kept with the duties (who-holds-each-duty.ts AStandIn) and read by the one approval resolver, so the
+   * stand-in decides only that person's steps of the kinds named (`suites`; all three when left out), only on those days, and it ends by itself. `standInUserId` null ends it now. The stand-in is
+   * told, and the person who is away is told too when somebody else named the stand-in. Returns what was kept.
+   */
+  async setStandIn(reader: Reader, input: { forUserId?: string | null; standInUserId: string | null; from?: string | null; until?: string | null; suites?: AStandIn['suites'] | null }): Promise<{ standIn: AStandIn | null; told: string[] }> {
+    const role = await this.roleOf(reader);
+    const forUserId = input.forUserId || reader.userId;
+    if (!role || role === 'GUEST' || (role !== 'ADMIN' && forUserId !== reader.userId)) throw new ForbiddenException(STAND_IN_REFUSED.notTheirs);
+    const org = reader.organizationId;
+    const where = { organizationId_suite: { organizationId: org, suite: DUTIES_ROW } };
+    const [row, people] = await Promise.all([this.prisma.organizationSuite.findUnique({ where, select: { answers: true } }), this.people(org)]);
+    const changed = aStandInChanged(dutiesFrom(row?.answers), { forUserId, standInUserId: input.standInUserId, from: input.from, until: input.until, setById: reader.userId, suites: input.suites }, new Set(people.map((p) => p.id)), theDayToday());
+    if ('refused' in changed) throw new BadRequestException(changed.refused);
+    const answers = changed.duties as never;
+    await this.prisma.organizationSuite.upsert({
+      where,
+      create: { organizationId: org, suite: DUTIES_ROW, isOn: false, answers, changedById: reader.userId },
+      update: { answers, changedById: reader.userId },
+    });
+    await this.keepTheChange(reader, DUTIES_ROW, row ? { isOn: false, answers: row.answers } : null, { isOn: false, answers });
+    const kept = input.standInUserId ? (changed.duties.standIns ?? []).find((x) => x.forUserId === forUserId && x.standInUserId === input.standInUserId && x.from === input.from) ?? null : null;
+    const told = kept ? await this.tellAboutTheStandIn(org, kept, people, reader.userId) : [];
+    return { standIn: kept, told };
+  }
+
+  /**
+   * THE KEEPER OF A LIST IS TOLD, ON EMAIL AND WHATSAPP, IN THE SAME WORDS (the 19 December demo run, F4.D3, F5.D3). Once, when it is given to
+   * them: who asked, what they keep, and how to answer. The stock list's keeper is asked its first question there and then, in the words the
+   * assistant asks it (StockService.whatTheKeeperIsAsked): by email she was told only "I will ask you about it when something needs you" and was
+   * never asked what each item should record (the 20 December demo run, F5.I1). A list with nothing to set up says what they will be asked about.
+   */
+  private async tellTheKeeper(reader: Reader, keeperUserId: string, suite: { key: string; name: string }): Promise<void> {
+    const [who, by, org]: any[] = await Promise.all([
+      this.prisma.user.findUnique({ where: { id: keeperUserId }, select: { email: true, firstName: true } }),
+      this.prisma.user.findUnique({ where: { id: reader.userId }, select: { firstName: true } }),
+      this.prisma.organization.findUnique({ where: { id: reader.organizationId }, select: { name: true, slug: true } }),
+    ]);
+    if (!who?.email || !org) return;
+    const duty = `the ${suite.name.toLowerCase()}`;
+    const said = theDutySaid(by?.firstName, duty, org.name?.trim() || 'your organisation');
+    const asked = suite.key === 'stock' && this.stock ? await this.stock.whatTheKeeperIsAsked(reader.organizationId) : whatTheyWillBeAskedAbout(await whatTheyHoldHere(this.prisma, reader.organizationId, keeperUserId));
+    if (this.mailer) {
+      const mail = {
+        subject: `You now keep ${duty}`,
+        html: headline(`You now keep ${duty}`) + say(`${by?.firstName?.trim() || 'An admin'} asked you to look after it.${suite.key === 'stock' ? ' Let’s start with one question.' : ''}`) + inParagraphs(asked) + orReply(null, 'Just reply to this email.'),
+      };
+      await this.mailer.sendTheAssistantsReply(who.email, mail.subject, mail, theAssistantsAddress(org)).catch(() => undefined);
+    }
+    const phone = this.whatsapp ? await theNumberOnRecord(this.prisma as any, reader.organizationId, { userId: keeperUserId, email: who.email }).catch(() => null) : null;
+    if (phone) await theWelcomeHereGoesToTheirNumber(this.prisma, this.whatsapp as any, { organizationId: reader.organizationId, email: who.email, phone, by: reader.userId, list: { duty, asked } }).catch(() => false);
+  }
+
+  /** The stand-in is told by email, and the person who is away too when somebody else named the stand-in. Returns who was told. */
+  private async tellAboutTheStandIn(organizationId: string, s: AStandIn, people: { id: string; name: string }[], byUserId: string): Promise<string[]> {
+    if (!this.mailer) return [];
+    const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? '';
+    const away = nameOf(s.forUserId), standIn = nameOf(s.standInUserId);
+    const setBy = byUserId === s.forUserId ? null : nameOf(byUserId) || 'An admin';
+    const emails = await this.prisma.user.findMany({ where: { id: { in: [s.forUserId, s.standInUserId] }, deletedAt: null }, select: { id: true, email: true } }).catch(() => [] as { id: string; email: string | null }[]);
+    const emailOf = (id: string) => emails.find((u) => u.id === id)?.email ?? null;
+    const told: string[] = [];
+    const link = `${(process.env.FRONTEND_URL || '').replace(/\/$/, '')}/today`;
+    const send = async (id: string, m: AWrittenEmail) => {
+      const to = emailOf(id);
+      if (!to) return;
+      const went = await this.mailer!.sendTheMessageByEmail(to, m.subject, m, null, null, undefined, organizationId).catch(() => null);
+      if (went) told.push(id);
+    };
+    await send(s.standInUserId, whatTheStandInIsTold({ away, from: s.from, until: s.until, setBy, suites: s.suites }, link));
+    if (setBy) await send(s.forUserId, whatTheAwayPersonIsTold({ standIn, from: s.from, until: s.until, setBy, suites: s.suites }, link));
+    return told;
   }
 
   /**
@@ -707,6 +822,23 @@ export class SuitesService {
 
   // ---------------------------------------------------------------------------------------------
 
+  /**
+   * A WHOLE SET-UP WRITTEN AS ONE, OR NOT AT ALL (20-day run day 01, D-142). A set-up by talking writes several parts (the suite switched on,
+   * its steps, its rules, its offices and holidays), each through its own method here. They were written one after another, so a part
+   * refused halfway left leave switched on with half its rules. Now they are written in one transaction, by the same methods with the same
+   * checks: one refusal and nothing is kept. With `tryOnly` the same writes are made and then undone, so what a say-back offers is checked by
+   * the very code that will save it, before anybody is asked to say yes.
+   */
+  async setUpInOneGo(write: (suites: SuitesService) => Promise<void>, opts: { tryOnly?: boolean } = {}): Promise<void> {
+    const tried = new Error('tried only');
+    await this.prisma.$transaction(async (tx) => {
+      const inIt = Object.create(this) as SuitesService;
+      Object.defineProperty(inIt, 'prisma', { value: tx });
+      await write(inIt);
+      if (opts.tryOnly) throw tried;
+    }, { timeout: 60_000, maxWait: 20_000 }).catch((e) => { if (e !== tried) throw e; });
+  }
+
   /** Keeps one change of a suite's rules. Never stops the change itself. */
   private async keepTheChange(reader: Reader, suite: string, before: { isOn: boolean; answers: unknown } | null, after: { isOn: boolean; answers: unknown }) {
     const table = (this.prisma as any).suiteRuleChange;
@@ -788,8 +920,7 @@ export class SuitesService {
 
   /** The teams in the staff directory, by their department's name. */
   private async teams(organizationId: string): Promise<string[]> {
-    const ps = await this.prisma.person.findMany({ where: { organizationId, active: true }, select: { department: true } });
-    return [...new Set(ps.map((p) => p.department?.trim()).filter((t): t is string => !!t))].sort();
+    return theTeamsHere(this.prisma, organizationId);
   }
 
   /**
@@ -835,7 +966,7 @@ export class SuitesService {
    * `false`, not an error. Somebody who is not in the organisation (a guest, or no one) has none, and is not refused either,
    * so a page can ask without a refusal ever hiding something that is on. Only yes or no for each suite; nothing of its answers.
    */
-  async forYourRequests(reader: Reader): Promise<{ leave: boolean; spend: boolean; time: boolean; reviews: boolean; any: boolean; says: string; maySeeSuites: boolean }> {
+  async forYourRequests(reader: Reader): Promise<{ leave: boolean; spend: boolean; time: boolean; reviews: boolean; any: boolean; says: string; maySeeSuites: boolean; stockList: boolean }> {
     const role = await this.roleOf(reader);
     const rows = role && role !== 'GUEST' ? await this.rows(reader.organizationId) : new Map<string, { isOn: boolean }>();
     /* Whether the Suites page (GET /suites) will open for this reader, by its own rule (forReader), so the page never asks to be refused. */
@@ -843,9 +974,12 @@ export class SuitesService {
     const on = (key: string) => rows.get(key)?.isOn === true;
     const out = { leave: on('leave'), spend: on('spend'), time: on('time') };
     const any = out.leave || out.spend || out.time;
+    /* Whether the stock list will open for this reader, by its own rule (StockService.mayRead), so the Desk links to it only where it opens. */
+    const stockList = on('stock') && !!this.stock && (await this.stock.mayRead(reader.organizationId, reader.userId).catch(() => false));
     return {
       ...out,
       maySeeSuites,
+      stockList,
       /* Journey walk row 5: GET /suites/reviews/mine answers 404 while reviews are off, and every screen asked it anyway.
        * The screens read this one yes or no first. It is not a request, so `any` and the sentence stay about the three requests. */
       reviews: on('reviews'),
@@ -872,13 +1006,24 @@ export class SuitesService {
     return new Map(rows.map((r) => [r.suite, r]));
   }
 
-  /** The organisation's own people, by name, for a "person" question. Never a guest, never an address. */
+  /**
+   * The organisation's own people, by name, for a "person" question: who may hold finance, HR, the chief executive's place or a
+   * stand-in's. Never a guest, never somebody still waiting to be let in, never a sign-in that has ended, and never an address from
+   * another company, by the one rule that makes somebody a guest (somebody-from-another-company.ts). D-18-07, 20-day run: Zuri,
+   * still waiting at the door, and Lulu of Coast Print were offered as approvers of money and leave.
+   */
   private async people(organizationId: string): Promise<{ id: string; name: string }[]> {
-    const ms = await this.prisma.organizationMembership.findMany({
-      where: { organizationId, role: { not: 'GUEST' } },
-      select: { userId: true, user: { select: { firstName: true, lastName: true } } },
-    });
+    const [ms, org, listed] = await Promise.all([
+      this.prisma.organizationMembership.findMany({
+        where: { organizationId, role: { not: 'GUEST' }, heldForASeat: false, user: { isActive: true, deletedAt: null } },
+        select: { userId: true, user: { select: { firstName: true, lastName: true, email: true } } },
+      }),
+      Promise.resolve().then(() => this.prisma.organization.findUnique({ where: { id: organizationId }, select: { email: true, joinDomain: true } })).catch(() => null),
+      Promise.resolve().then(() => (this.prisma as any).person.findMany({ where: { organizationId }, select: { email: true } })).catch(() => []),
+    ]);
+    const ourList = new Set(((listed ?? []) as { email: string | null }[]).map((p) => (p.email ?? '').toLowerCase()).filter(Boolean));
     return ms
+      .filter((m) => !m.user?.email || !anAddressFromAnotherCompany(org, m.user.email.toLowerCase(), ourList.has(m.user.email.toLowerCase())))
       .map((m) => ({ id: m.userId, name: [m.user?.firstName, m.user?.lastName].filter(Boolean).join(' ').trim() }))
       .filter((p) => p.name)
       .sort((a, b) => a.name.localeCompare(b.name));

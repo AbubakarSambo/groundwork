@@ -27,6 +27,7 @@ const EMPTY = {
 
 function makePrisma(users: any[], opts: {
     siblings?: number;
+    placesElsewhere?: number;
     orgGrounds?: number;
     /** Added when the sweep learned to ask whether the org was ever charged. */
     billingEvents?: number;
@@ -45,6 +46,7 @@ function makePrisma(users: any[], opts: {
       count: jest.fn(async () => opts.siblings ?? 0),
       delete: jest.fn(async ({ where }: any) => { deletedUsers.push(where.id); return {}; }),
     },
+    organizationMembership: { count: jest.fn(async () => opts.placesElsewhere ?? 0) },
     ground: { count: jest.fn(async () => opts.orgGrounds ?? 0) },
     /**
      * The sweep now asks whether the organisation was ever charged before deleting it, so its double
@@ -130,17 +132,24 @@ describe('what it does sweep', () => {
     expect(r).toEqual({ usersDeleted: 1, orgsDeleted: 1, skippedNotEmpty: 0 });
   });
 
-  it('leaves the org standing when somebody else is in it', async () => {
-    // A shared workspace that happens to contain one stale invite is a live
-    // organisation, not litter.
+  it('keeps somebody invited to an organisation others are in, however long before they first write', async () => {
+    // An admin gave them their place, role, team and manager. Swept, they came
+    // back as an ordinary member and could no longer open check-ins.
     const { prisma, deletedUsers, deletedOrgs } = makePrisma(
       [{ id: 'u1', organizationId: 'o1', _count: { ...EMPTY } }],
       { siblings: 1 },
     );
     const r = await sweepUnverifiedAccounts(prisma, NOW);
-    expect(deletedUsers).toEqual(['u1']);
+    expect(deletedUsers).toEqual([]);
     expect(deletedOrgs).toEqual([]);
-    expect(r.orgsDeleted).toBe(0);
+    expect(r).toEqual({ usersDeleted: 0, orgsDeleted: 0, skippedNotEmpty: 1 });
+  });
+
+  it('keeps somebody whose own organisation is empty but who was added to another', async () => {
+    const { prisma, deletedUsers } = makePrisma([{ id: 'u1', organizationId: 'o1', _count: { ...EMPTY } }], { placesElsewhere: 1 });
+    await sweepUnverifiedAccounts(prisma, NOW);
+    expect(deletedUsers).toEqual([]);
+    expect(prisma.organizationMembership.count).toHaveBeenCalledWith({ where: { userId: 'u1', organizationId: { not: 'o1' } } });
   });
 
   it('leaves the org standing when it holds a ground, even with no other members', async () => {
@@ -206,12 +215,13 @@ describe('and it will not delete an organisation that has money attached to it',
 
   it('a failed billing read spares the org rather than proceeding on partial data', async () => {
     /**
-     * The only irreversible path in the codebase must not delete because a query timed out. The
-     * initialised counters are non-zero and `orgChecksSucceeded` stays false, so nothing is removed.
+     * The only irreversible path in the codebase must not delete because a query timed out, so
+     * neither the account nor its organisation is removed.
      */
-    const { prisma, deletedOrgs } = makePrisma(EMPTY_USER, {});
+    const { prisma, deletedUsers, deletedOrgs } = makePrisma(EMPTY_USER, {});
     prisma.billingEvent.count = jest.fn(async () => { throw new Error('connection reset'); });
     await sweepUnverifiedAccounts(prisma, NOW);
+    expect(deletedUsers).toEqual([]);
     expect(deletedOrgs).toEqual([]);
   });
 });

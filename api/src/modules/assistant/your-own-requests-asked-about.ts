@@ -34,8 +34,6 @@ export const YOUR_REQUESTS_PATTERNS: RegExp[] = [
   /\bwaiting\s+(?:for\s+me\s+)?to\s+(?:approve|be\s+approved|sign\s*off)\b/i,
   /\bwhat\s+(?:do\s+i|should\s+i|must\s+i|have\s+i\s+got\s+to)\s+(?:need\s+to\s+)?(?:approve|sign\s*off)\b/i,
   /\bwhat\s+needs\s+my\s+(?:approval|sign[-\s]?off)\b/i,
-  /* A bare "What is waiting?" (B-144). */
-  /^\s*what(?:'s|\s+is|\s+are)\s+(?:waiting|pending)(?:\s+for\s+me)?\s*[?.!]*\s*$/i,
   /\b(?:anything|any\s+requests?)\s+(?:waiting\s+)?(?:for\s+me\s+)?to\s+approve\b/i,
   /\bwhat\s+(?:requests?|leave|spending|expenses?)\s+(?:is|are)\s+waiting\s+for\s+me\b/i,
 ];
@@ -52,6 +50,8 @@ export const WHAT_IS_DUE_PATTERNS: RegExp[] = [
   /^\s*what\s+do\s+i\s+have\s+due\b/i,
   /^\s*what\s+deadlines?\s+do\s+i\s+have\b/i,
   /^\s*what\s+(?:is|are)\s+(?:my\s+)?(?:deadlines?|due\s+dates?)\b/i,
+  /* A bare "What is waiting?" asks about everything that waits for them, not only the requests to approve (B-144; R9-25). */
+  /^\s*what(?:'s|\s+is|\s+are)\s+(?:waiting|pending)(?:\s+for\s+me)?\s*[?.!]*\s*$/i,
 ];
 
 /** Who is away. A group captures what follows, so "next week" travels as the subject. */
@@ -147,6 +147,17 @@ export function whatWaitsForYouSaid(things: string[]): string {
   return `${head}\n${body.join('\n')}\nSay "approve" or "decline" and I will say back what you are deciding before anything happens.`;
 }
 
+/**
+ * A DECISION ON A REQUEST THAT IS NOT WAITING FOR THIS READER (D-14-05, D-14-R2-02). Nothing is offered in its place: the nearest one is never
+ * said back for a yes. What does wait is named, so they can say which, and a request of their own is said to be decided by somebody else.
+ */
+export function noSuchRequestWaits(outcome: 'approved' | 'declined', things: string[]): string {
+  const did = outcome === 'approved' ? 'approved' : 'declined';
+  const head = `I cannot find that request among the ones waiting for you to decide, so I have not ${did} anything. If it is your own request, whoever approves your requests decides it, not you.`;
+  if (!things.length) return head;
+  return `${head} ${things.length === 1 ? `The one request waiting for you is ${things[0]}.` : `The requests waiting for you are ${things.slice(0, -1).join(', ')} and ${things[things.length - 1]}.`}`;
+}
+
 export interface WhoApprovesFacts {
   suite: 'leave' | 'spend' | 'time';
   /** The first step, as a first name, or null when an admin approves. */
@@ -158,13 +169,18 @@ export interface WhoApprovesFacts {
   thenTo?: string[];
   /** Whether the reader is an admin, who is then the one an admin-approved request goes to. */
   readerIsAdmin?: boolean;
+  /** The first name of the person the question is about, when it is not the reader ("If Kojo asks for leave, who approves it?", D-234). */
+  whose?: string | null;
 }
 
 export function whoApprovesSaid(f: WhoApprovesFacts): string {
-  const what = f.suite === 'leave' ? 'Your leave requests' : f.suite === 'time' ? 'Your hours' : 'Your requests to spend';
+  const whose = f.whose ? `${f.whose}’s` : 'Your';
+  const what = f.suite === 'leave' ? `${whose} leave requests` : f.suite === 'time' ? `${whose} hours` : `${whose} requests to spend`;
   const first = f.firstName
     ? `${what} go to ${f.firstName} to approve.`
-    : `${what} go to an admin to approve, because nobody is set as the person who approves them for you${f.readerIsAdmin ? ', and you are an admin yourself' : ''}.`;
+    : f.whose
+      ? `${what} go to an admin to approve, because nobody is set as the person who approves them for ${f.whose}${f.readerIsAdmin ? '. You are an admin, so they come to you' : ''}.`
+      : `${what} go to an admin to approve, because nobody is set as the person who approves them for you${f.readerIsAdmin ? ', and you are an admin yourself' : ''}.`;
   if (f.suite !== 'spend' || f.over == null) return first;
   const then = (f.thenTo ?? []).filter(Boolean);
   const amount = `${f.currency ? `${f.currency} ` : ''}${f.over.toLocaleString('en-US')}`;
@@ -172,10 +188,10 @@ export function whoApprovesSaid(f: WhoApprovesFacts): string {
 }
 
 export interface DueFacts {
-  commitments: { text: string; dueAt: Date | null; dueSaid: string | null }[];
   toDos: { text: string; dueAt: Date | null; dueSaid: string | null }[];
-  /** What they said they would do in their check-ins and is still open, as My work lists it (thePromisesOf), with the day in their own words. */
-  saidInCheckIns?: { text: string; whenSaid: string | null; checkIn: string | null }[];
+  /** What they said they would do and is still open, from the one owner of a person's promises, their check-ins, as My work and the board read
+     them (thePromisesOf), with the day in their own words (retest 35, D-03-R34-01). */
+  saidInCheckIns?: { text: string; whenSaid: string | null; checkIn: string | null; toWhom?: string | null }[];
   waitingToDecide: number;
   now: Date;
 }
@@ -185,17 +201,13 @@ const quoted = (s: string) => `“${s.trim().replace(/[.!?]+$/, '')}”`;
 export function whatIsDueSaid(f: DueFacts): string {
   const dated = (x: { dueAt: Date | null }) => !!x.dueAt;
   const lines: string[] = [];
-  const passed = f.commitments.filter((c) => dated(c) && (c.dueAt as Date) < f.now).sort((a, b) => +a.dueAt! - +b.dueAt!);
-  const coming = [
-    ...f.commitments.filter((c) => dated(c) && (c.dueAt as Date) >= f.now).map((c) => ({ ...c, kind: 'commitment' as const })),
-    ...f.toDos.filter(dated).map((t) => ({ ...t, kind: 'todo' as const })),
-  ].sort((a, b) => +a.dueAt! - +b.dueAt!);
-  for (const c of passed) lines.push(`You said you would do ${quoted(c.text)} by ${whenItWas(c.dueAt, 'dayAndMonthLong')}, and that date has passed.`);
-  for (const c of coming.slice(0, 6)) lines.push(`${c.kind === 'commitment' ? `You said you would do ${quoted(c.text)}` : `Your to-do ${quoted(c.text)} is on your list`} by ${whenItWas(c.dueAt, 'dayAndMonthLong')}.`);
-  for (const c of f.saidInCheckIns ?? []) lines.push(aPromiseAsASentence(c.text, c.whenSaid, c.checkIn));
-  const undated = f.commitments.filter((c) => !dated(c)).length + f.toDos.filter((t) => !dated(t)).length;
+  const coming = f.toDos.filter(dated).sort((a, b) => +a.dueAt! - +b.dueAt!);
+  for (const c of coming.slice(0, 6)) lines.push(`Your to-do ${quoted(c.text)} is on your list by ${whenItWas(c.dueAt, 'dayAndMonthLong')}.`);
+  for (const c of f.saidInCheckIns ?? []) lines.push(aPromiseAsASentence(c.text, c.whenSaid, c.checkIn, c.toWhom));
+  const undated = f.toDos.filter((t) => !dated(t)).length;
   if (f.waitingToDecide > 0) lines.push(`${f.waitingToDecide === 1 ? 'One request is' : `${f.waitingToDecide} requests are`} waiting for you to approve or decline.`);
-  if (!lines.length && !undated) return 'Nothing is due. You have no open commitments or to-dos with a date, and nothing is waiting for you to decide.';
+  /* Only what was read here: it is one block beside everything else the model reads, never the whole answer (R9-25). */
+  if (!lines.length && !undated) return 'You have no open commitments or to-dos with a date, and no request is waiting for you to approve or decline.';
   if (undated) lines.push(`${undated === 1 ? 'One more thing on your list has' : `${undated} more things on your list have`} no date. Ask me what is on your list to see ${undated === 1 ? 'it' : 'them'}.`);
   return lines.join('\n');
 }
@@ -219,12 +231,12 @@ export function theDaysAskedAbout(subject: string, today: Date): AwayWindow {
   return { from: t, to: new Date(t.getTime() + 13 * DAY), said: 'in the next two weeks' };
 }
 
-export interface AwayRow { name: string; startsOn: string; endsOn: string }
+export interface AwayRow { name: string; startsOn: string; endsOn: string; /** Who stands in, where the reader may read it (a lead or an admin). */ standIn?: string | null }
 
 export const ONLY_AN_ADMIN_OR_A_LEAD_SEES_OTHERS = 'I can only tell you about other people’s leave if you are an admin or a lead.';
 
 /** A member whose staff-directory entry has no department has no team, so there is no one else's leave to show (privacy sweep finding 6, decision 93 row 25). */
-export const A_MEMBER_WITH_NO_TEAM_SEES_NO_ONE_ELSES = 'You are not in a department yet, so you have no team, and there is no one else’s leave for me to show you.';
+export const A_MEMBER_WITH_NO_TEAM_SEES_NO_ONE_ELSES = 'You are not in a team yet, so there is no one else’s leave for me to show you.';
 
 export function whoIsAwaySaid(rows: AwayRow[], window: AwayWindow, scope: 'everyone' | 'your team' | 'you' | 'no team'): string {
   const closing = scope === 'you' ? ` ${ONLY_AN_ADMIN_OR_A_LEAD_SEES_OTHERS}` : scope === 'no team' ? ` ${A_MEMBER_WITH_NO_TEAM_SEES_NO_ONE_ELSES}` : '';
@@ -235,9 +247,12 @@ export function whoIsAwaySaid(rows: AwayRow[], window: AwayWindow, scope: 'every
   }
   const lines = rows.map((r) => {
     const mine = r.name === 'You';
-    return r.startsOn === r.endsOn
+    const off = r.startsOn === r.endsOn
       ? `${mine ? 'You are' : `${r.name} is`} off on ${saidAsADay(r.startsOn)}.`
       : `${mine ? 'You are' : `${r.name} is`} off from ${saidAsADay(r.startsOn)} to ${saidAsADay(r.endsOn)}.`;
+    return r.standIn ? `${off} ${r.standIn} is standing in for ${mine ? 'you' : r.name.split(/\s+/)[0]}.` : off;
   });
-  return `${rows.length === 1 ? 'One person is' : `${rows.length} people are`} off ${window.said}, from approved leave.\n${lines.join('\n')}${closing ? `\n${closing.trim()}` : ''}`;
+  /* People are counted, not stretches of leave: Brian twice and Daniel are two people (D-13-R2-02). */
+  const people = new Set(rows.map((r) => r.name)).size;
+  return `${people === 1 ? 'One person is' : `${people} people are`} off ${window.said}, from approved leave.\n${lines.join('\n')}${closing ? `\n${closing.trim()}` : ''}`;
 }

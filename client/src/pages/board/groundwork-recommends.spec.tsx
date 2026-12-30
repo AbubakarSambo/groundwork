@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, within, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BoardPage } from './BoardPage'
@@ -62,6 +62,16 @@ const anOffer = {
   no: 'Not now',
 }
 
+/** The offer's sentence: a long one is said by its first sentence, a button that opens to all of it. */
+function theWholeOffer() {
+  const section = screen.getByRole('heading', { name: 'Groundwork recommends' }).closest('section') as HTMLElement
+  const row = within(section).getByRole('listitem')
+  const more = within(row).queryByRole('button', { name: /^You and Kennedy seem to have different expectations/ })
+  if (more) fireEvent.click(more)
+  /* The first sentence and the rest are two lines, so the space between them is put back. */
+  return (row.textContent ?? '').replace(/\.(?=[A-Z])/g, '. ')
+}
+
 function renderBoard(initialEntries: string[] = ['/grounds/g1/board']) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
@@ -86,8 +96,9 @@ describe('for the lead', () => {
     ;(recommendedCheckInsApi.list as any).mockResolvedValue({ offers: [anOffer] })
     renderBoard()
     expect(await screen.findByText('Groundwork recommends')).toBeTruthy()
-    expect(screen.getByText(anOffer.says)).toBeTruthy()
-    expect(screen.getByText(anOffer.question)).toBeTruthy()
+    const row = theWholeOffer()
+    expect(row).toContain(anOffer.says)
+    expect(row).toContain(anOffer.question)
     expect(screen.getByText('Yes, set it up')).toBeTruthy()
     expect(screen.getByText('Not now')).toBeTruthy()
   })
@@ -109,7 +120,7 @@ describe('for the lead', () => {
     ;(recommendedCheckInsApi.list as any).mockResolvedValue({ offers: [anOffer] })
     renderBoard()
     expect(await screen.findByText('Groundwork recommends')).toBeTruthy()
-    expect(screen.getByText(anOffer.says)).toBeTruthy()
+    expect(theWholeOffer()).toContain(anOffer.says)
   })
 
   it('"Yes, set it up" calls the yes route, then draft-from-set-up, then opens /start prefilled with what it hands back', async () => {

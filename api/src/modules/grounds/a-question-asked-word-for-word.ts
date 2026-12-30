@@ -26,9 +26,33 @@
  * notes about them (decision 32). The check below is the second wall, not the first.
  */
 
-/** How the question reads to the lead before they confirm it. The one sentence they are saying yes to. */
-export const whatGroundworkWillAsk = (who: string, exactQuestion: string): string =>
-  `Groundwork will ask ${who}: "${exactQuestion}"`;
+import { theAssistant } from '../assistant/ask-name';
+import { theNameWeUseFor } from '../documents/what-a-document-holds';
+import { andList } from '../reports/each-wait-under-whoever-holds-it';
+
+/**
+ * How the question reads to the lead before they confirm it. The one sentence they are saying yes to. Said by their assistant, which is who
+ * asks it, and as one sentence with no colon: People and setup read "Groundwork will ask Tunde Adeyemi:" (the 21 December demo run, F1.8).
+ */
+export const whatTheAssistantWillAsk = (who: string, exactQuestion: string): string =>
+  `${theAssistant()} will ask ${who} "${exactQuestion}"`;
+
+/**
+ * WHAT CONFIRMING SAYS, ONCE FOR ALL OF THEM (D-292M). Each confirmation said "I have confirmed it." again, so a question for Funke and
+ * Tolu read the sentence twice. Said once, with everybody it is for named, and each question once.
+ */
+export function whatConfirmingSays(confirmed: { who: string; exactQuestion: string; everyRound?: boolean }[]): string {
+  const byQuestion = new Map<string, { who: string[]; everyRound: boolean }>();
+  for (const c of confirmed) {
+    const key = `${c.everyRound ? 1 : 0} ${c.exactQuestion}`;
+    const was = byQuestion.get(key) ?? { who: [], everyRound: !!c.everyRound };
+    byQuestion.set(key, { ...was, who: [...was.who, c.who] });
+  }
+  const names = (n: string[]) => (n.length <= 1 ? n.join('') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`);
+  /* A question kept for every check-in is said so, never "in their next check-in" (D-292M). Said by Ask, as itself (the 21 December demo run, F2.9). */
+  const lines = [...byQuestion].map(([key, { who, everyRound }]) => `I will ask ${names(who)} "${key.slice(2)}" ${everyRound ? 'in every check-in' : `in their next ${who.length === 1 ? 'check-in' : 'check-ins'}`}, word for word.`);
+  return lines.length ? [`I have confirmed ${byQuestion.size === 1 ? 'it' : 'them'}.`, ...lines].join(' ') : '';
+}
 
 /** Said under the list the lead is shown, so one yes to a paste is never read as a yes to these. */
 export const NONE_IS_ASKED_UNTIL_YOU_CONFIRM_IT =
@@ -61,6 +85,9 @@ export const THE_EXACT_QUESTION_TOOL = {
 };
 
 const squash = (t: string | null | undefined): string => (t ?? '').replace(/\s+/g, ' ').trim();
+
+/** A question set up for the whole team rather than one person. */
+export const THE_WHOLE_TEAM = /^(everyone|everybody|all|the team)$/i;
 
 /** Words in lower case, with the punctuation off, for matching one text against another. */
 const wordsOf = (t: string | null | undefined): string[] =>
@@ -207,39 +234,28 @@ export function asksItWordForWord(text: string | null | undefined, exactQuestion
 export const alreadyAsked = (earlierTurns: (string | null | undefined)[], exactQuestion: string): boolean =>
   (earlierTurns ?? []).some((t) => asksItWordForWord(t, exactQuestion));
 
-/**
- * THE REPLY WITH THE CONFIRMED SENTENCE IN IT, WHERE THE MODEL PUT THE QUESTION IN OTHER WORDS.
- *
- * A question sentence in the reply that shares most of the meaning-carrying words of the confirmed
- * one is the model asking it its own way. That sentence is replaced with the confirmed one, whole.
- * Where no sentence is that close, the model has not asked it this turn, which is its call - it
- * decides when - and the reply is left alone.
+/*
+ * THE MODEL SAYS WHICH CONFIRMED QUESTION IT IS ASKING, AND THE PRODUCT WRITES ITS WORDS (the 21 December demo run, F5.D4). The set-up page
+ * promises the lead that a confirmed question is asked word for word. Which question a sentence asks was once decided by the words it shared
+ * with a confirmed one, so Ngozi's request for her records, sharing "bill" and "watchlist" with her daily question, was swapped for it. Now each
+ * confirmed question is handed to the model with its number, and the model writes that number's mark straight after the sentence that asks it,
+ * or no mark. The product puts the confirmed words in place of that sentence, as it writes dates and figures and the model the wording around
+ * them. A mark is the model's word that it asked it; a sentence without one is the model's own.
  */
-export function withTheQuestionAsConfirmed(
-  reply: string,
-  exactQuestion: string,
-): { text: string; asked: boolean; putBack: boolean } {
-  const text = reply ?? '';
-  if (!exactQuestion?.trim()) return { text, asked: false, putBack: false };
-  if (asksItWordForWord(text, exactQuestion)) return { text, asked: true, putBack: false };
-  const theirs = contentWords(exactQuestion);
-  if (!theirs.length) return { text, asked: false, putBack: false };
-  /* Sentences ending in a question mark, found in place so the rest of the reply is untouched. */
-  const sentences = [...text.matchAll(/[^.!?\n]*\?/g)];
-  let best: { at: number; len: number; score: number } | null = null;
-  for (const m of sentences) {
-    const s = m[0];
-    const words = contentWords(s);
-    if (!words.length) continue;
-    const shared = theirs.filter((w) => words.some((x) => x === w || (x.length > 4 && w.length > 4 && x.slice(0, 5) === w.slice(0, 5)))).length;
-    const score = shared / theirs.length;
-    if (score >= 0.6 && (!best || score > best.score)) best = { at: m.index ?? 0, len: s.length, score };
-  }
-  if (!best) return { text, asked: false, putBack: false };
-  const before = text.slice(0, best.at);
-  const lead = before.length && !/\s$/.test(before) ? ' ' : '';
-  const out = `${before}${lead}${exactQuestion.trim()}${text.slice(best.at + best.len)}`.replace(/[ \t]{2,}/g, ' ');
-  return { text: out, asked: true, putBack: true };
+export const aQuestionsMark = (n: number): string => `[[QUESTION ${n}]]`;
+const A_QUESTIONS_MARK = /\[\[\s*QUESTION\s+(\d+)\s*\]\]/gi;
+
+export function theLeadsQuestionsWhereMarked(reply: string, questions: string[]): string {
+  if (!/\[\[\s*QUESTION\s+\d+\s*\]\]/i.test(String(reply ?? ''))) return reply;
+  return String(reply ?? '').replace(A_QUESTIONS_MARK, '\u0000$1\u0000').split('\u0000').reduce((out, part, i) => {
+    if (i % 2 === 0) return out + part;
+    const q = (questions[Number(part) - 1] ?? '').trim();
+    if (!q) return out;
+    /* The question sentence just before the mark is the one it stands for; with none there, the confirmed words go where the mark is. */
+    const asked = out.match(/[^.!?\n]*\?\s*$/);
+    const before = asked ? out.slice(0, out.length - asked[0].length) : out.replace(/\s*$/, '');
+    return `${before}${before && !/\s$/.test(before) ? ' ' : ''}${q}`;
+  }, '').replace(/[ \t]{2,}/g, ' ').trim();
 }
 
 /**
@@ -259,7 +275,7 @@ export interface AQuestionForAPerson {
   who: string;
   /** The sentence Groundwork will ask, word for word. */
   exactQuestion: string;
-  /** "Groundwork will ask Ngozi: "…"", the line the card leads with. */
+  /** "Your assistant will ask Ngozi "…"", the line the card leads with. */
   says: string;
   status: 'waiting' | 'confirmed';
   confirmedAt: string | null;
@@ -271,6 +287,27 @@ export interface AQuestionForAPerson {
   /** DECISION 63: set only when an admin confirmed or declined this in the lead's place, because the
    *  lead had left the organisation - the plain sentence naming them. Null when the lead did it. */
   confirmedByAdminNote: string | null;
+}
+
+/**
+ * EACH QUESTION ONCE, WITH WHO IT GOES TO (the 19 December demo run, issue 14). A question set up for everyone is kept as one row on the
+ * check-in (no person, `saidAs` "everyone") and handed to each person as their own row (handTheWaitingQuestionsTo), so every list read
+ * it twice, once for "somebody" and once for each person by name. The row on the check-in is that question; each person's copy of it is
+ * the same question, so it is listed once, as for everyone in it. A row still waiting for somebody named who is not on it yet reads
+ * their name as given. Every list of the questions reads it here.
+ */
+export function eachQuestionOnce<L extends { aboutParticipantId?: string | null; saidAs?: string | null; exactQuestion?: string | null }>(
+  lines: L[],
+  nameOf: (participantId: string) => string | null,
+  /** Who "everyone in it" is, by name, where the caller knows: the setup panel named Tunde and People and setup said "everyone in it" (recording 19, F1). */
+  everyone = 'everyone in it',
+): { line: L; who: string }[] {
+  const key = (q?: string | null) => squash(q).toLowerCase();
+  const forEveryone = (l: L) => !l.aboutParticipantId && THE_WHOLE_TEAM.test(squash(l.saidAs));
+  const asked = new Set(lines.filter(forEveryone).map((l) => key(l.exactQuestion)));
+  return lines
+    .filter((l) => !(l.aboutParticipantId && asked.has(key(l.exactQuestion))))
+    .map((l) => ({ line: l, who: l.aboutParticipantId ? nameOf(l.aboutParticipantId) ?? 'somebody' : forEveryone(l) ? everyone : squash(l.saidAs) || 'somebody' }));
 }
 
 /** The card for one stored line. An older line with no sentence is shown its words made a sentence. */
@@ -288,11 +325,42 @@ export function aQuestionAsTheLeadReadsIt(
     participantId: line.aboutParticipantId ?? null,
     who,
     exactQuestion,
-    says: whatGroundworkWillAsk(who, exactQuestion),
+    says: whatTheAssistantWillAsk(who, exactQuestion),
     status: confirmed ? 'confirmed' : 'waiting',
     confirmedAt: confirmed ? new Date(line.questionConfirmedAt as any).toISOString() : null,
     writtenBeforeConfirming: !stored,
     note: [writtenBeforeNote, confirmedByAdminNote].filter(Boolean).join(' ') || null,
     confirmedByAdminNote,
   };
+}
+
+/**
+ * THE QUESTIONS A CHECK-IN ASKS WORD FOR WORD, ONE CARD EACH, AS ITS PEOPLE AND SETUP PAGE LISTS THEM. Decision 34.
+ *
+ * Waiting ones first: those are what the lead has to do something about. A line kept before 28 September has no sentence, so it is shown
+ * its own words made one, marked as written before, and, like every waiting one, is read into nobody's session until the lead confirms it.
+ * Retired and left-out ones are not listed. The one list: the page, the set-up by talking and what Ask reads all read it here (the 21
+ * December demo run, F2.9: Ask told Patience it could not find the questions the page showed her). Only ever read for the lead or an admin
+ * in their organisation; every caller checks that first.
+ */
+export async function theQuestionsItAsks(prisma: any, groundId: string): Promise<AQuestionForAPerson[]> {
+  const [lines, people] = await Promise.all([
+    Promise.resolve(prisma.groundContextItem?.findMany?.({
+      where: { groundId, kind: 'QUESTION_FOR_PERSON', closedAt: null },
+      select: { id: true, text: true, aboutParticipantId: true, saidAs: true, exactQuestion: true, questionConfirmedAt: true, confirmedByAdminNote: true },
+      orderBy: { createdAt: 'asc' },
+    }) ?? []).catch(() => [] as any[]),
+    Promise.resolve(prisma.groundParticipant?.findMany?.({
+      where: { groundId },
+      select: { id: true, email: true, nameGiven: true, managingOnly: true, leftAt: true, user: { select: { firstName: true, lastName: true } } },
+    }) ?? []).catch(() => [] as any[]),
+  ]);
+  /* Everyone it asks, by name: those who answer it, never whoever only runs it. */
+  const answering = ((people ?? []) as any[]).filter((p) => !p.managingOnly && !p.leftAt).map((p) => theNameWeUseFor(p as any)).filter(Boolean) as string[];
+  const nameOf = (pid: string) => {
+    const p = ((people ?? []) as any[]).find((x) => x.id === pid);
+    return p ? theNameWeUseFor(p as any) : null;
+  };
+  const cards = eachQuestionOnce(((lines ?? []) as any[]).filter((l) => (l.text ?? '').trim()), nameOf, answering.length ? andList(answering) : undefined).map(({ line, who }) => aQuestionAsTheLeadReadsIt(line, who));
+  return [...cards.filter((c) => c.status === 'waiting'), ...cards.filter((c) => c.status === 'confirmed')];
 }

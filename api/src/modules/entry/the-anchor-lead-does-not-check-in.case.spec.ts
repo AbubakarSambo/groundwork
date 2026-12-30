@@ -32,17 +32,20 @@ const save = (service: EntryService, scenario: string) =>
 
 describe('the lead who sets the anchor up', () => {
   it('has her set-up saved as done and as a set-up, never as a first check-in still to start', async () => {
-    const { service, prisma } = makeService(true);
+    const { service, prisma, grounds } = makeService(true);
     await save(service, 'HELP_TEAM_UNDERSTAND');
-    const done = prisma.checkIn.update.mock.calls.map((c: any[]) => c[0]).find((a: any) => a.data.status === 'COMPLETED');
-    expect(done).toMatchObject({ where: { id: 'ci1' }, data: { status: 'COMPLETED', isSetup: true } });
+    /* CHANGED 30 NOVEMBER 2026 (Hafsah, decision 1 of fix-plan-round-2.md): every lead's setup row is made done and marked as setup when
+       the check-in is made (grounds/check-in-yourself.ts, theLeadsPlaceIn), so the save has nothing left to close. */
+    expect(prisma.checkIn.update.mock.calls.map((c: any[]) => c[0]).filter((a: any) => a.data.status === 'COMPLETED')).toEqual([]);
+    expect(grounds.create).toHaveBeenCalledTimes(1);
   });
 
   it('is marked as managing, so no later session is made for her, and the month is weekly with an end', async () => {
     const { service, grounds } = makeService(true);
     await save(service, 'HELP_TEAM_UNDERSTAND');
     const made = grounds.create.mock.calls[0][2];
-    expect(made.managingOnly).toBe(true);
+    /* CHANGED 30 NOVEMBER 2026: not sent any more, because every lead's row is made managing at create (theLeadsPlaceIn). */
+    expect(made.managingOnly).toBeUndefined();
     expect(made.cadence).toBe('WEEKLY');
     expect(made.runsUntilEnded).toBeUndefined();
     /* Four sessions as the record counts them, not five read from the end date (review of fd583ba5: a real save read "Session 1 of 5"). */
@@ -68,9 +71,9 @@ describe('the lead who sets the anchor up', () => {
     for (const [on, scenario] of [[false, 'HELP_TEAM_UNDERSTAND'], [true, 'NEW_PROJECT']] as const) {
       const { service, prisma, grounds } = makeService(on);
       await save(service, scenario);
-      /* CHANGED 11 OCTOBER (decision 133): everywhere but the anchor, the check-in after setup is the
-         lead's first check-in and closes as answered, never as a set-up. */
-      expect(prisma.checkIn.update.mock.calls.filter((c: any[]) => c[0].data.status === 'COMPLETED').map((c: any[]) => c[0].data.isSetup)).toEqual([undefined]);
+      /* CHANGED 30 NOVEMBER 2026 (decision 1 of fix-plan-round-2.md): the anchor and every other check-in are the same now. The setup
+         row is made done at create, so the save closes nothing. */
+      expect(prisma.checkIn.update.mock.calls.filter((c: any[]) => c[0].data.status === 'COMPLETED')).toEqual([]);
       expect(grounds.create.mock.calls[0][2].managingOnly).toBeUndefined();
       expect(grounds.create.mock.calls[0][2].cadence).toBe('FORTNIGHTLY');
       expect(grounds.create.mock.calls[0][2].timelineDays).toBeUndefined();
@@ -81,17 +84,17 @@ describe('the lead who sets the anchor up', () => {
 describe('decision 133: there is no "only they check in" answer any more', () => {
   /* CHANGED 4 NOVEMBER (Hafsah: one conversation on screen, stored in two parts): her words are no longer copied onto session 1 as
      check-in turns, which is how setup's words reached the team. Session 1 is still closed as answered, so she counts in it. */
-  it('closes the lead\'s first check-in as answered, so she counts in it, without copying the conversation into its turns', async () => {
+  /* CHANGED 30 NOVEMBER 2026 (Hafsah, decision 1 of fix-plan-round-2.md): setup is the check-in's brief, not her first check-in, so it
+     is not closed as an answer and she does not count in session 1. */
+  it('does not close a first check-in of the lead\'s, and copies none of the conversation into its turns', async () => {
     const { service, prisma } = makeService(false);
     await service.commit('org1', 'user1', { groundLabel: 'Sales team', scenario: 'NEW_PROJECT', cadence: 'WEEKLY', cadenceChosen: true, report: null, contributors: [],
       history: [{ role: 'assistant', content: 'What did the team close this week?' }, { role: 'user', content: 'Two orders from Green Mart, 40 cases.' }] } as any);
     expect(prisma.conversationTurn.createMany).not.toHaveBeenCalled();
-    const done = prisma.checkIn.update.mock.calls.map((c: any[]) => c[0]).find((a: any) => a.data.status === 'COMPLETED');
-    expect(done).toMatchObject({ where: { id: 'ci1' }, data: { status: 'COMPLETED', optional: true } });
-    expect(done.data.isSetup).toBeUndefined();
+    expect(prisma.checkIn.update.mock.calls.map((c: any[]) => c[0]).filter((a: any) => a.data.status === 'COMPLETED')).toEqual([]);
   });
 
-  it('does not take a managingOnly an old page still sends, so every lead stays a party who checks in when they choose', async () => {
+  it('does not pass on a managingOnly an old page still sends, because every lead is made managing at create and takes part only by asking', async () => {
     const { service, grounds } = makeService(false);
     await service.commit('org1', 'user1', { groundLabel: 'Sales team', scenario: 'NEW_PROJECT', cadence: 'WEEKLY', cadenceChosen: true, history: [{ role: 'user', content: 'hi' }] as any, report: null, contributors: [], managingOnly: true } as any);
     expect(grounds.create.mock.calls[0][2].managingOnly).toBeUndefined();

@@ -21,6 +21,7 @@
  * is said as one, each week named, in order, in the person's own words. Where that cannot be said in
  * their own words, the sentence is not kept. A sentence the record cannot place is left as it is.
  */
+import { theSentencesOf } from '../../common/sentences';
 import { theNumbersIn } from './a-number-written-as-a-word-is-a-number';
 
 /** One thing somebody said, and the week they said it in. */
@@ -28,7 +29,7 @@ export interface AStatementInItsWeek {
   /** The label the report stores for whoever said it (resolved to a name or "you" at the read). */
   who: string;
   text: string;
-  /** When the session it was said in finished. */
+  /** When it was said: the day its line was written (whenALineWasSaid, R76), never the day its check-in closed. */
   saidOn: Date;
   /** True only where `text` is their own words, so it may be quoted. */
   wordForWord: boolean;
@@ -91,6 +92,8 @@ export function setsOneStatementAgainstAnother(sentence: string): boolean {
 /* The full stop goes after the closing mark, so every later pass that splits sentences on a full stop
    keeps the closing mark with its quote. */
 const quoteOf = (t: string) => `“${t.trim().replace(/^["“]|["”]$/g, '').replace(/[.!?]+$/, '')}”`;
+const A_DAY = `\\d{1,2} (?:${MONTHS.join('|')})\\b`;
+const ALREADY_PLACED = new RegExp(`\\bin the week of ${A_DAY}|^(?:in|on)\\b[^,]*\\b${A_DAY}[^,]*,`, 'i');
 const LOWER_FIRST = /^(The|A|An|This|That|These|Those|Their|His|Her|Its|Both|One|Each)\b/;
 
 /**
@@ -100,7 +103,9 @@ const LOWER_FIRST = /^(The|A|An|This|That|These|Those|Their|His|Her|Its|Both|One
  */
 export function aDifferenceHeldToOneWeek(sentence: string, said: AStatementInItsWeek[]): string {
   if (!sentence.trim() || !setsOneStatementAgainstAnother(sentence)) return sentence;
-  if (/\bin the week of \d{1,2} [A-Z][a-z]+\b/i.test(sentence)) return sentence;
+  /* A sentence that already says when it was said, in the week it names or in its own opening words ("In check-in 4 on 4 January, ..."),
+     is placed already; a second lead-in in front of it read "In the week of 4 January, In check-in 4 on 4 January, you report ..." (D-260A). */
+  if (ALREADY_PLACED.test(sentence)) return sentence;
 
   /* Whose statements these are: the people the sentence names, or everybody where it names nobody. */
   const named = [...new Set(said.map((s) => s.who))].filter((w) => {
@@ -152,10 +157,7 @@ export function differencesHeldToOneWeek(text: string, said: AStatementInItsWeek
     .split(/(\n+)/)
     .map((para) => {
       if (/^\n+$/.test(para)) return para;
-      const sentences = para.match(/[^.!?]+(?:[.!?]+["”]?|$)/g) ?? [para];
-      return sentences
-        .map((s) => s.trim())
-        .filter(Boolean)
+      return theSentencesOf(para)
         .map((s) => aDifferenceHeldToOneWeek(s, said))
         .filter(Boolean)
         .join(' ');
