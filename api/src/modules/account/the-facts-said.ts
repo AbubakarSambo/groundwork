@@ -82,7 +82,14 @@ function theWaitSaid(w: AWaitInTheAccount, a: TheAccount, name: Named): string {
   /* An end only somebody's word gives is said as theirs, on the day they said it, never as the holder's reply (recording 13, F2.8). */
   const whose = item && item.known === 'their word' ? name(item.whose) : null;
   if (item && whose) return `${from} ${you ? 'were' : 'was'} waiting ${waited}, until ${whose} said${on ? ` on ${on}` : ''} that it was ${whereItStandsForThisReader(item, name).replace(/^(?:last )?said to be /, '')}${whatIsFiledSaid(item)}`;
-  return `${from} ${you ? 'were' : 'was'} waiting ${waited}; that ended${on ? ` on ${on}` : ''}, when ${item ? `the item was ${theStandSaid(item, name)}` : w.ended?.how ?? 'it was cleared'}`;
+  const past = `${from} ${you ? 'were' : 'was'} waiting ${waited}`;
+  if (item) return `${past}; that ended${on ? ` on ${on}` : ''}, when the item was ${theStandSaid(item, name)}`;
+  /* What ended it is said in the words that ended it (29 December 2026). "It was cleared" sounded like an approval where the ministry had only
+     answered that it wanted the drawings. Where no line this reader may read holds it, only the end is said. */
+  const line = a.lines.find((l) => l.id === (w as { endedByLineId?: string | null }).endedByLineId && everybody(a)(l));
+  const by = line ? name(line.participantId) : null;
+  const words = line ? withoutBankDetails(cleanText(line.text)).replace(/\s+/g, ' ').trim().replace(/[.\s]+$/, '').replace(/"/g, "'") : '';
+  return by && words ? `${past}, until ${by} said${on ? ` on ${on}` : ''}: "${words}"` : `${past}; that ended${on ? ` on ${on}` : ''}`;
 }
 
 /** Who gave a detail's value, with its verb, for "Ministry of Trade, as the letter from the Ministry of Trade says, though Kevin said Ministry of Finance": a file by its name where this reader may read it, else by who sent it, a person, or the lead. */

@@ -356,8 +356,8 @@ import { withoutTheLeadsBrief, aSentenceThatQuotesTheBrief, theLeadsSetupWords }
 import { withoutSentencesAboutOneOfThem } from '../reports/one-persons-circumstances-stay-their-own';
 import { isEvaluationCheckIn } from '../reports/is-this-an-evaluation-check-in';
 import { aTurnTheyCanAnswer, askedOnceMoreBecause, WHY_IT_WAS_CUT } from './nobody-is-left-looking-at-a-paragraph';
-import { carriedFromTheCheckIn } from '../assistant/a-message-is-carried';
-import { whatTheySentWhileNoCheckInRan } from './what-they-sent-while-no-check-in-ran';
+import { carriedFromTheCheckIn, theWorkHearsWhatWasSaid } from '../assistant/a-message-is-carried';
+import { whatTheyAlreadySaidToWhoRunsIt, whatTheySentWhileNoCheckInRan } from './what-they-sent-while-no-check-in-ran';
 import { namesOnTheRoster, targetsHiddenFrom, withoutHiddenTargets } from '../board/a-hidden-target-stays-hidden';
 import { askWhoSecuredIt } from './who-secured-that-meeting';
 import { theOnesToKeep, worthWritingDown } from './what-they-said-they-would-do-next';
@@ -2815,6 +2815,7 @@ export class ConversationService {
       });
       /* Where this turn arrived (the app, WhatsApp or the API), so the conversation's assessment can say which channel it came by. */
       theDoorsTheirTurnsCameThrough(this, checkIn.id).add(how.door ?? 'web');
+      if (!unanswered) theWorkHearsWhatWasSaid({ checkInId: checkIn.id, message });
       return personTurn;
     };
 
@@ -6554,7 +6555,11 @@ The ground will close toward one of these end states: ${endStates || 'the partie
        reply says what their news changes against what was already there. See where-the-check-ins-work-stands. */
     const whereTheWorkStands = await whereTheCheckInsWorkStands(this.prisma, checkIn as any, (ground as any).initiatorId === checkIn.participant.userId).catch(() => '');
     /* What they sent while no check-in ran for them, their own only, so a problem that keeps coming back is read as one (R12-13). */
-    const whatTheySentBefore = await whatTheySentWhileNoCheckInRan(this.prisma, { organizationId: (ground as any).organizationId, userId: checkIn.participant.userId }).catch(() => '');
+    const theirs = { organizationId: (ground as any).organizationId, userId: checkIn.participant.userId };
+    const whatTheySentBefore = (await Promise.all([
+      whatTheySentWhileNoCheckInRan(this.prisma, theirs).catch(() => ''),
+      whatTheyAlreadySaidToWhoRunsIt(this.prisma, { ...theirs, runBy: (ground as any).initiatorId, now: new Date() }).catch(() => ''),
+    ])).filter(Boolean).join('\n\n');
 
     /* Their own words from earlier sessions, for the number-claim cut. Same lifetime as knownForThisTurn. */
     /* And the notes they wrote for this check-in, which are their own words too (release test, 22 November 2026, bug 11): a turn that raised

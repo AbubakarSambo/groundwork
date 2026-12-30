@@ -86,7 +86,7 @@ export function theTurnForThePeopleChange(key: PeopleByAskingKey, message: strin
     `It is about ${WHAT_IT_IS[key]}.`,
     '', 'The people here:', ...(people.length ? people.slice(0, 300).map((p, i) => `${i + 1}. ${p.name}${p.isMe ? ' (this is them)' : ''}`) : ['Nobody listed.']),
     '', 'The check-ins they run:', ...(runs.length ? runs.map((c, i) => `${i + 1}. ${c.label}`) : ['None.']),
-    '', `Their message: ${String(message ?? '').slice(0, 12000)}`,
+    '', `Their message: ${String(message ?? '')}`,
   ].join('\n');
 }
 

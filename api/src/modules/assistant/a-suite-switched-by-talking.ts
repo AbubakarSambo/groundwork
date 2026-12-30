@@ -76,7 +76,7 @@ type Extracts = { extract?: (p: string, h: { role: 'user'; content: string }[], 
 export async function thePeopleTheyNamed(engine: Extracts, message: string, suite: Suite, people: APersonToName[], me: string | null): Promise<Record<string, string>> {
   const asks = suite.questions.filter((q) => q.kind === 'person');
   if (!asks.length || typeof engine?.extract !== 'function') return {};
-  const content = [`Their message: ${message.slice(0, 2000)}`, '', 'The questions, by id:', ...asks.map((q) => `${q.id}: ${q.ask}`)].join('\n');
+  const content = [`Their message: ${message}`, '', 'The questions, by id:', ...asks.map((q) => `${q.id}: ${q.ask}`)].join('\n');
   const read = await engine.extract(WHO_THEY_NAMED_PROMPT, [{ role: 'user', content }], WHO_THEY_NAMED_SCHEMA, { fast: true }).catch(() => null);
   const out: Record<string, string> = {};
   for (const n of Array.isArray(read?.named) ? read.named : []) {

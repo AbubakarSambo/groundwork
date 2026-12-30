@@ -16,7 +16,7 @@ function theOwner(does: string, channel = 'email') {
   const read: string[] = [];
   const db = { persistentJob: { findMany: async () => (job.state === 'proposed' ? [job] : []), update: async (a: any) => { updates.push(a); Object.assign(job, a.data); return job; } } };
   const doors = { prisma: db, engine: { extract: async (_p: string, h: any[]) => { read.push(h[0].content); return { does }; } }, prompts: null, send: {} };
-  const self: any = { db, theCarrysDoors: async () => doors, aCarry: jest.fn(async () => 'carried again') };
+  const self: any = { db, theCarrysDoors: async () => doors, aCarry: jest.fn(async () => 'carried again'), theAssistant: async () => null /* nothing else was offered with it (VM-01, 29 December 2026) */ };
   const hear = (a: any) => (ExecutiveOnboardingService.prototype as any).theReplyToTheOfferWaiting.call(self, a);
   return { hear, job, updates, read, self };
 }

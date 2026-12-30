@@ -105,7 +105,7 @@ export async function theGoalChangeSheSaid(
   const list = grounds.flatMap((g) => g.goals.length
     ? g.goals.map((o) => `${o.id}: on "${g.label}", ${theGoalAsItWas(o, g.people)}${o.target != null ? `, number ${o.target}` : ''}${o.dueOn ? `, due ${new Date(o.dueOn).toISOString().slice(0, 10)}` : ''}`)
     : [`on "${g.label}", no goal yet`]);
-  const content = `Today is ${today.toISOString().slice(0, 10)}.\n\nTheir message: ${String(message ?? '').slice(0, 2000)}\n\nThe goals on record:\n${list.join('\n')}\n\nThe people in each check-in:\n${grounds.map((g) => `"${g.label}": ${g.people.map((p) => p.firstName).filter(Boolean).join(', ')}`).join('\n')}`;
+  const content = `Today is ${today.toISOString().slice(0, 10)}.\n\nTheir message: ${String(message ?? '')}\n\nThe goals on record:\n${list.join('\n')}\n\nThe people in each check-in:\n${grounds.map((g) => `"${g.label}": ${g.people.map((p) => p.firstName).filter(Boolean).join(', ')}`).join('\n')}`;
   const raw = await engine.extract(version?.content ?? GOAL_CHANGE_PROMPT, [{ role: 'user', content }], GOAL_CHANGE_SCHEMA, { fast: true }).catch(() => null);
   return theTargetsAddedFrom(raw, message, grounds) ?? theChangeFrom(raw, message, grounds);
 }

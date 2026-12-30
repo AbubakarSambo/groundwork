@@ -117,7 +117,7 @@ export function whereTheyStandSaid(s: WhereTheyStand): string {
 export async function whatTheMessageMeans(engine: Engine, prompts: Prompts, message: string, where: WhereTheyStand): Promise<WhatTheyMeanAtTheDoor | null> {
   if (typeof engine?.extract !== 'function' || !String(message ?? '').trim()) return null;
   const version = await prompts?.getActive(THE_DOOR_PROMPT_KEY).catch(() => null);
-  const content = `${whereTheyStandSaid(where)}\n\nTheir message: ${String(message).slice(0, 1500)}`;
+  const content = `${whereTheyStandSaid(where)}\n\nTheir message: ${message}`;
   const read: any = await engine.extract(version?.content ?? THE_DOOR_PROMPT, [{ role: 'user', content }], THE_DOOR_SCHEMA, { fast: true }).catch(() => null);
   if (!read || !MEANINGS.has(String(read.means))) return null;
   const checkInId = (where.openCheckIns ?? []).some((c) => c.id === read.checkInId) ? String(read.checkInId) : null;

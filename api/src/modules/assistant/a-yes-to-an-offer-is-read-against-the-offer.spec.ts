@@ -77,4 +77,17 @@ describe('A yes to an offer is read against the offer (the 21 December demo run,
     expect(reply.lane).toBe('an_agreement');
     expect(whatTheyRead(reply)).toBe('Good, thank you.');
   });
+
+  it('a yes to an offer to follow up with somebody becomes that instruction, with the words shown before anything goes', async () => {
+    const { service, asked } = theBed('No car has been booked yet. Shall I follow up with Patience on the ministry confirmation and your car?');
+    const INSTRUCTION = 'Ask Patience whether the ministry has confirmed and whether the car is booked.';
+    const SAID_BACK = 'I will send Patience this. Please tell Ebele whether the ministry has confirmed and whether the car is booked. Shall I send it?';
+    const heard: string[] = [];
+    service.engine = { extract: async () => ({ reply: '', asks: INSTRUCTION, to_be_done: true }) };
+    service.executive = { whatItChanges: async ({ message }: any) => { heard.push(message); return { said: SAID_BACK, left: [] }; } };
+    const reply = await service.anAgreementAnswered('org-halden', 'person-f', 'x-ebele', 'u-ebele', 'Yes');
+    expect(heard).toEqual([INSTRUCTION]);
+    expect(asked).toEqual([]);
+    expect(whatTheyRead(reply)).toBe(SAID_BACK);
+  });
 });

@@ -82,6 +82,20 @@ export function itIsAPrivateNote(r: TheReading): boolean {
   return r.means?.guide === 'a_private_note' || r.means?.guide === 'a_lead_note';
 }
 
+/**
+ * WHETHER A MESSAGE MAY CHANGE THE WORK PEOPLE WERE ASKED TO DO (what-a-message-changes-in-the-work.ts). One that only asks a question, asks for a
+ * document, greets, or asks for one thing Groundwork has a road of its own for does not; several things in one message always may. `notTheirs` is
+ * true where that road is closed to them: a manager who may not open a check-in or set the company's direction still asks their own people things, by asking.
+ */
+export function itMayChangeTheWork(r: TheReading, notTheirs = false): boolean {
+  if (r.is === 'unclear' || r.is === 'unread') return false;
+  if (r.means?.asks || notTheirs) return true;
+  if (r.is === 'question' || r.is === 'document') return false;
+  if (['greeting', 'thanks', 'finished', 'agreement', 'help', 'how_to', 'follow_up', 'arrangement', 'delegate', 'report', 'question'].includes(String(r.means?.kind ?? ''))) return false;
+  if (r.means?.kind === 'correction') return r.is === 'carry' || r.is === 'instruction';
+  return !r.means?.guide || itIsAPrivateNote(r) || ['add_a_commitment', 'move_a_deadline'].includes(r.means.guide);
+}
+
 export function itIsForACheckIn(r: TheReading): boolean {
   if (r.is === 'unread') return true;
   if (itIsAPrivateNote(r)) return false;
@@ -119,6 +133,8 @@ export type WhatTheReadingIsGiven = {
   theyRun?: ACheckInItCouldBeFor[];
   /** What was said just before, oldest first. */
   recent?: { from: 'them' | 'groundwork'; said: string }[];
+  /** The whole message this one is a part of, where they asked several things in it, so the part is read for what it asks there. */
+  partOf?: string | null;
   waiting?: SomethingWaiting[];
   /** The words came from a voice note, and these are the phrases the transcriber was unsure of. */
   fromAVoiceNote?: { unsure: string[] } | null;
@@ -152,10 +168,10 @@ export const WHAT_A_MESSAGE_IS_PROMPT_KEY = 'channels.what-a-message-is';
 export const WHAT_A_MESSAGE_IS_PROMPT = `Somebody wrote to Groundwork, their work assistant. Read their message beside what is open for them, what is waiting for their answer and what was said just before, and say what the message is.
 
 - answer: it answers or adds to one of their check-ins: their own work, an update, a number, a name, a file they mention, a question about what the check-in asked, being busy, or asking to stop, finish or carry on with it while they are answering its question. Their reply to the invitation or welcome of a check-in open to them, saying hello, that they are here or that they are ready to start, begins that check-in, so it is answer too. Give the number of the check-in it is for, by the work it is about: each check-in's brief and newest items say what its work is. Somebody who runs a check-in answers in it only when they ask to check in themselves; what they say about their team or their office is a note or an instruction, never an answer, and what they ask to be done with a check-in they run is request, whatever other check-in is open to them.
-- question: they want to know something that is answered from what Groundwork holds: what is costing money, what needs them or their decision, what is stuck or next, how a person, a team or a time went, what somebody said, where a matter stands, what a document says, who has not answered, their next check-in, or anything else to look up in the record or the documents.
+- question: they want to know something that is answered from what Groundwork holds: what is costing money, what needs them or their decision, what is stuck or next, how a person, a team or a time went, what somebody said, where a matter stands, what a document says, what a meeting agreed or its minutes, given to them here, who has not answered, their next check-in, or anything else to look up in the record or the documents.
 - request: they want Groundwork itself to do something for them, or they reply to it: their leave, hours or spending, a request waiting for their decision, an approved request to spend that they, looking after finance, want marked paid ("Aisha's test phone was bought today, please mark it paid"), a to-do, what it just told them emailed to them ("email me that"), setting up check-ins, confirming one that was set up for them to run, or changing one they run (what it is for, how often, who is in it, who runs it, a deadline or a target for somebody in it to be kept on that person's record), a list of people with their numbers or addresses to put in one, how to do something in Groundwork, what it can do, their menu or the list of their check-ins, a thank you, a hello, or a goodbye or "that's all from me" said when they are not answering a check-in's question; said while answering one, it ends that check-in and is answer, and a hello in reply to the invitation of a check-in open to them begins it and is answer. Their yes, no or reply to something Groundwork said back to them, to a question it asked while setting something up with them, or to a question somebody asked them about their own request, is request too.
 - carry: a message for a named person, to be passed to them. It may come from anybody: the person who runs a check-in, somebody in it, or a reviewer. They ask Groundwork to tell, let know, remind or get a named person to do something ("Tell Musa to escalate", "Tell Musa to get Ngozi's MD involved"), or they ask a named person, through Groundwork, by name or by title, to do something ("Hajiya the Kribi Star is coming 5th Dec and the certificate is not out. Please can you call them.", "Patience, please check and correct, and tell me when done."), or they ask to share named things on record with a named person ("Share the GP residence payment with Amal"). A plea or a request written to the person who runs their check-in, in a message that does not answer the question waiting in it, is carry, even while that check-in is open, and even when it also says how their work stands: give the number of the check-in its work is about too. A message that answers the question waiting in one of their check-ins is answer first, whatever else it says: when it also asks the person who runs that check-in to do something ("If they come by Monday 1 February I can still make the 12th. Amani, could you raise it with the owner? That's everything from me this week."), it is still answer, because that person reads the whole answer in the check-in, and you say passes_on. News about their own work is not carry because it greets somebody: a message that starts with the name of the person who runs their check-in ("Musa, the generator at the site failed overnight. I am on my way.") and asks nobody to do anything is their answer in that check-in, however urgent, and Groundwork brings it to that person itself. Their yes, no or change to a message Groundwork said back for passing on is carry too. A deadline or a target that the person who runs a check-in sets for somebody in it ("Musa has to have the February slots booked by 25 January", "Just put it on his record") is request, not carry: it is kept on that person's record, and it is carry only when they also ask for it to be told to that person.
-- instruction: they want Groundwork to ask a person or their team for something and come back with it: their updates, their numbers, where their work stands ("Ask everyone for their numbers by Friday", "Get everyone's updates and email me Friday"). Their yes, no or change to an instruction Groundwork said back is instruction too.
+- instruction: they want Groundwork to ask a person or their team for something and come back with it: their updates, their numbers, where their work stands ("Ask everyone for their numbers by Friday", "Get everyone's updates and email me Friday") So is wanting something looked into and acted on, not only what is already known about it ("Find out why the permit is late and what we can do, don't just tell me we are waiting"). Their yes, no or change to an instruction Groundwork said back is instruction too.
 - document: they ask for a report, a summary or a document to be written or sent to them, in any format ("send me the quarter's report as an Excel file", "write up where the levy stands for the board", "send it as a PDF"), or they carry on with a report that is being made, or they change or stop a report Groundwork already sent them or sends them regularly ("add a page on what to fix", "stop the quarterly report", "make it every month", "send it to the treasurer too").
 - note: something for the record that is not an answer in a check-in open to them: news, a fact, a payment, a decision, a date, or a correction of something on record. A payment they ask Groundwork to record on a request is request, not this.
 
@@ -232,6 +248,7 @@ export function whatTheModelReads(input: WhatTheReadingIsGiven, numbered: ACheck
     lines.push('', 'Said just before, oldest first:');
     for (const r of input.recent.slice(-6)) lines.push(`${r.from === 'them' ? 'They' : 'Groundwork'}: ${String(r.said).slice(0, 300)}`);
   }
+  if (input.partOf) lines.push('', `Their message is one part of a longer one they sent. Read only that part, for what it asks there. The whole of it: ${input.partOf}`);
   if (input.noFileCame) lines.push('', 'No file came with this message.');
   if (input.passedOnTo) lines.push('', howToSayItWasPassedOn(input.passedOnTo, input.sentBefore ?? null));
   if (input.fromAVoiceNote) lines.push('', `These words are from a voice note.${input.fromAVoiceNote.unsure.length ? ` The transcriber was unsure of: ${input.fromAVoiceNote.unsure.map((u) => `"${u}"`).join(', ')}.` : ''}`);
@@ -239,7 +256,7 @@ export function whatTheModelReads(input: WhatTheReadingIsGiven, numbered: ACheck
     lines.push('', `They are ${input.guide.role}. What Groundwork can do, as key, what it is, an example, and whether they may do it here:`);
     for (const g of input.guide.things) lines.push(`${g.key}: ${g.does}. For example, "${g.example}". ${g.theyMay ? 'They may.' : 'Somebody else does it.'}`);
   }
-  lines.push('', `Their message: ${String(input.message).slice(0, 3000)}`);
+  lines.push('', `Their message: ${input.message}`);
   return lines.join('\n');
 }
 
@@ -321,7 +338,7 @@ export async function theirReplyToTheStep(
   if (typeof engine?.extract !== 'function' || !String(input.message ?? '').trim()) return { does: unread };
   const version = await prompts?.getActive(A_STEP_WAITING_PROMPT_KEY).catch(() => null);
   /* The end of what was said, where the question is: a set-up's opening puts three paragraphs before it, and the first 400 characters cut the question off. */
-  const content = `${input.waiting ? `The question waiting: "${String(input.waiting).slice(-400)}"\n` : ''}Their message: ${String(input.message).slice(0, 1500)}`;
+  const content = `${input.waiting ? `The question waiting: "${String(input.waiting).slice(-400)}"\n` : ''}Their message: ${input.message}`;
   const read: any = await engine.extract(version?.content ?? A_STEP_WAITING_PROMPT, [{ role: 'user', content }], A_STEP_WAITING_SCHEMA, { fast: true }).catch(() => null);
   if (!read) return { does: unread };
   if (read.stops === true) return { does: 'stops' };
@@ -353,6 +370,8 @@ Read what they mean, not single words. A question is asks even when it names a n
 
 When they say yes and, in the same message, say or ask a different thing that is not a change to what was said back (a complaint, news, a deadline or a message for somebody else, a note for other people), it is yes: give the part that agrees as answer and the different thing as besides, both in their own words. "Yes send it. Also, Tomas still has not sorted my December commission." is yes, with answer "Yes send it." and besides "Tomas still has not sorted my December commission.". "Yes send it. But you skipped Sipho's deadline, bank recs by 27 January." is yes, with besides "Sipho's deadline, bank recs by 27 January.". Something they say was left out that is a different request, or is for a different person ("And Riaan's deadline, you left that out"), is besides, not a change. Otherwise leave answer and besides empty.
 
+When several numbered messages were said back and what they say is about only some of them, give the numbers of those in which: "Yes to Mercy's, but leave Thabo's" is yes, with which the number of Mercy's. Otherwise leave which empty.
+
 With changes, say andYes as true when they also say to go ahead once it is changed ("Yes, but say it is about my December commission", "Ask her now, not Thursday. Yes go ahead.").`;
 
 export const A_SAY_BACK_WAITING_SCHEMA = {
@@ -364,6 +383,7 @@ export const A_SAY_BACK_WAITING_SCHEMA = {
       does: { type: 'string', enum: ['yes', 'no', 'changes', 'asks', 'something_else'] },
       answer: { type: 'string', description: 'Only with yes and a different thing beside it: the part that agrees, in their words. Otherwise empty.' },
       besides: { type: 'string', description: 'Only with yes: the different thing said beside it, in their words. Otherwise empty.' },
+      which: { type: 'array', items: { type: 'integer' }, description: 'Only when several numbered messages were said back and this is about only some of them: their numbers. Otherwise empty.' },
       andYes: { type: 'boolean', description: 'Only with changes: true when they also say to go ahead once it is changed.' },
     },
     required: ['does'],
@@ -373,17 +393,18 @@ export const A_SAY_BACK_WAITING_SCHEMA = {
 export type WhatTheyDoWithASayBack = 'yes' | 'no' | 'changes' | 'asks' | 'something_else';
 
 /** What they do with a say-back, and a different thing said beside a yes, in their words (D-211, D-212): the yes is never stopped by it. */
-export type TheirReplyToASayBack = { does: WhatTheyDoWithASayBack; answer?: string; besides?: string; andYes?: boolean };
+export type TheirReplyToASayBack = { does: WhatTheyDoWithASayBack; answer?: string; besides?: string; andYes?: boolean; which?: number[] };
 
 /** What they do with a say-back, read by the model beside it. Null when it could not be read, so the caller falls back to the fixed words. */
 export async function whatTheyDoWithTheSayBack(engine: Engine, prompts: Prompts, input: { message: string; sayBack: string | null }): Promise<TheirReplyToASayBack | null> {
   if (typeof engine?.extract !== 'function' || !String(input.message ?? '').trim()) return null;
   const version = await prompts?.getActive(A_SAY_BACK_WAITING_PROMPT_KEY).catch(() => null);
-  const content = `${input.sayBack ? `What Groundwork said back: "${String(input.sayBack).slice(-6000)}"\n\n` : ''}Their message: ${String(input.message).slice(0, 2000)}`;
+  const content = `${input.sayBack ? `What Groundwork said back: "${input.sayBack}"\n\n` : ''}Their message: ${input.message}`;
   const read: any = await engine.extract(version?.content ?? A_SAY_BACK_WAITING_PROMPT, [{ role: 'user', content }], A_SAY_BACK_WAITING_SCHEMA, { fast: true }).catch(() => null);
   if (!['yes', 'no', 'changes', 'asks', 'something_else'].includes(read?.does)) return null;
   const besides = read.does === 'yes' && typeof read.besides === 'string' ? read.besides.trim() : '';
   const answer = typeof read.answer === 'string' && read.answer.trim() ? read.answer.trim() : 'Yes.';
-  if (besides) return { does: 'yes', answer, besides };
-  return read.does === 'changes' && read.andYes === true ? { does: 'changes', andYes: true } : { does: read.does };
+  const which = Array.isArray(read.which) && read.which.length ? { which: read.which.map(Number) } : {};
+  if (besides) return { does: 'yes', answer, besides, ...which };
+  return read.does === 'changes' && read.andYes === true ? { does: 'changes', andYes: true, ...which } : { does: read.does, ...which };
 }

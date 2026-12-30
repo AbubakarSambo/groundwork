@@ -17,7 +17,7 @@ import { keepAMoveOnItsPromise } from '../conversation/a-correction-is-kept-on-i
 
 export async function addACommitment(
   prisma: PrismaService,
-  args: { organizationId: string; personExternalId: string; subjectExternalId?: string | null; text: string; dueSaid: string | null; dueAt: Date | null; source: string; /** When it was said, where that is not now: a message received a few minutes ago. */ statedAt?: Date },
+  args: { organizationId: string; personExternalId: string; subjectExternalId?: string | null; /** Who asked them to do it, where somebody did (the-work-asked-for.ts). */ askedByExternalId?: string | null; /** Asked again every working day or week, until stopped. */ askedEvery?: string | null; text: string; dueSaid: string | null; dueAt: Date | null; source: string; /** When it was said, where that is not now: a message received a few minutes ago. */ statedAt?: Date },
 ) {
   return prisma.commitment.create({
     data: {
@@ -30,6 +30,7 @@ export async function addACommitment(
       state: 'OPEN',
       source: args.source,
       ...(args.statedAt ? { statedAt: args.statedAt } : {}),
+      ...(args.askedByExternalId ? { askedByExternalId: args.askedByExternalId, ...(args.askedEvery ? { askedEvery: args.askedEvery } : {}) } : {}),
     },
   });
 }

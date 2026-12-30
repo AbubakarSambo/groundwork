@@ -67,7 +67,7 @@ describe('A yes with something else beside it: both are handled (D-145)', () => 
     expect(r.blocks.map((b: any) => b.body)).toEqual([SENT]);
     expect(r.forTheCheckIn).toBe(BESIDES);
     expect(service.resolveParkedSpending).toHaveBeenCalledWith('org-kodi', 'mercy', parked, 'accept');
-    expect(service.respondInner).toHaveBeenCalledWith('org-kodi', 'p-mercy', BESIDES, undefined, false, true);
+    expect(service.respondInner).toHaveBeenCalledWith('org-kodi', 'p-mercy', BESIDES, undefined, false, expect.any(Date));
     expect(extract).toHaveBeenCalledTimes(1);
   });
 

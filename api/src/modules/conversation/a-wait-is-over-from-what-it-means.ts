@@ -273,7 +273,7 @@ export function whatFollowsTheEndOfAWait(fn: (over: AWaitOver) => Promise<unknow
  * a wait about no item ends with this one, and both write it here, with what follows.
  */
 export async function endTheWait(prisma: any, over: AWaitOver): Promise<boolean> {
-  const done = await prisma.groundDependency.updateMany({ where: { id: over.id, clearedAt: null }, data: { status: 'CLEARED', clearedAt: over.clearedAt } });
+  const done = await prisma.groundDependency.updateMany({ where: { id: over.id, clearedAt: null }, data: { status: 'CLEARED', clearedAt: over.clearedAt, endedByLineId: over.witnessId } });
   if (!done?.count) return false;
   await Promise.resolve(whatFollows?.(over)).catch(() => undefined);
   return true;

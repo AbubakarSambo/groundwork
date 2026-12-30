@@ -1,3 +1,4 @@
+import { theWorkAskedFor } from '../assistant/the-work-asked-for';
 import { A_CHECK_IN_TAKES, IT_TAKES } from '../../common/how-long-a-check-in-takes';
 import { CheckInStatus } from '@prisma/client';
 import { CLOSED_BY_THE_CLOCK } from '../../common/closed-by-the-clock';
@@ -11,7 +12,7 @@ import { whoHasNotJoinedYet } from './invited-not-joined-yet';
 import { isNotLetInYet, withWhoIsNotLetInMarked } from './who-an-admin-did-not-let-in';
 import { aQuietSessionOnADayTheyCheckedIn, theyAnsweredIn } from '../board/a-day-they-checked-in';
 import { withWhatTheySent, whatEachPersonSent } from '../board/did-they-say-anything';
-import { THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
+import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
 import { theSessionClock } from '../board/one-count-for-the-sessions';
 import { whenTheseOrganisationsPaused, thePausesThatAreOver } from '../billing/the-trial-grace';
 import { whoHoldsTheClock, thePlannedSessionsOf } from './this-sessions-count';
@@ -352,11 +353,13 @@ export function theLeadIsTold(stand: Pick<WhereTheyStand, 'stage'>): boolean {
 }
 
 /** How many were missed, whether the lead is told, and how long it takes, without a lecture on what missing costs the team. */
-export function whatThePersonReads(stand: Pick<WhereTheyStand, 'inARow'> & Partial<Pick<WhereTheyStand, 'stage'>>, o: { leadName?: string | null; somebodyWaitsOnThem: boolean }): string {
+export function whatThePersonReads(stand: Pick<WhereTheyStand, 'inARow'> & Partial<Pick<WhereTheyStand, 'stage'>>, o: { leadName?: string | null; somebodyWaitsOnThem: boolean; /** The day they last said how work they were asked to do stands, outside a check-in. */ heardOn?: string | null }): string {
   const lead = o.leadName && o.leadName !== SOMEONE ? o.leadName.trim() : null;
   const told = theLeadIsTold({ stage: stand.stage ?? whereTheyStandFromARow(stand.inARow) });
+  const missed = aNumberInWords(Math.max(2, stand.inARow));
   return [
-    `You've missed your last ${aNumberInWords(Math.max(2, stand.inARow))} check-ins.`,
+    /* Somebody who has just said how their work stands is thanked for it, and the misses are still said as they are (29 December 2026). */
+    o.heardOn ? `Thank you for telling me on ${o.heardOn} how your work stands. Your last ${missed} check-ins still have no answer.` : `You've missed your last ${missed} check-ins.`,
     ...(o.somebodyWaitsOnThem ? ['Somebody on the team is waiting on you.'] : []),
     told ? `${lead ?? 'Your manager'} will see this.` : `If you miss the next one as well, ${lead ?? 'your manager'} will be told.`,
     IT_TAKES,
@@ -439,6 +442,17 @@ async function somebodyWaitsOn(prisma: any, participantId: string): Promise<bool
   return (await theConfirmedWaits(prisma, waits)).size > 0;
 }
 
+/** The day, in the last week, this person last said how work they were asked to do stands, from the work itself. */
+export async function theDayTheyLastSpokeOfTheirWork(prisma: any, userId: string, organizationId: string, now: Date): Promise<string | null> {
+  const me: any = await Promise.resolve(prisma.person?.findFirst?.({ where: { organizationId, linkedUserId: userId, active: true }, select: { externalId: true } })).catch(() => null);
+  if (!me?.externalId) return null;
+  const work = await theWorkAskedFor(prisma, organizationId, { doers: [me.externalId], endedSince: new Date(now.getTime() - 7 * 86_400_000) });
+  const said = work.flatMap((w) => w.updates).filter((u) => u.by === me.externalId && now.getTime() - new Date(u.on).getTime() < 7 * 86_400_000).map((u) => u.on).sort().pop();
+  if (!said) return null;
+  const zone = (await theOrganisationsZone(prisma, organizationId).catch(() => null)) ?? THE_PRODUCTS_OWN_ZONE;
+  return new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: zone }).format(new Date(said));
+}
+
 /**
  * WHAT A PERSON IS TOLD ABOUT THEIR OWN MISSED CHECK-INS, on each check-in where they have missed two in a row or more. Only their own rows: nobody
  * else is ever told this, and the lead's own skipped sessions never reach here (whoHasMissedCheckIns leaves the lead out).
@@ -456,6 +470,7 @@ export async function whatThePersonIsToldAboutMissing(prisma: any, userId: strin
    */
   if (fallsInLeave(now, await theirApprovedLeave(prisma, userId, organizationId).catch(() => []))) return [];
   const found = (await whoHasMissedCheckIns(prisma, [...new Set(mine.map((m) => m.groundId as string))], now)).filter((f) => f.userId === userId);
+  if (!found.length) return [];
   const out: WhatThePersonIsTold[] = [];
   for (const f of found) {
     const g = await prisma.ground.findUnique({ where: { id: f.groundId }, select: { label: true, organizationId: true } }).catch(() => null);
@@ -480,7 +495,7 @@ export async function whatThePersonIsToldAboutMissing(prisma: any, userId: strin
       text: '',
     });
     const t = out[out.length - 1];
-    t.text = whatThePersonReads(f.stand, { leadName: t.leadName, somebodyWaitsOnThem: await somebodyWaitsOn(prisma, f.participantId) });
+    t.text = whatThePersonReads(f.stand, { leadName: t.leadName, somebodyWaitsOnThem: await somebodyWaitsOn(prisma, f.participantId), heardOn: await theDayTheyLastSpokeOfTheirWork(prisma, userId, t.organizationId, now) });
   }
   return out;
 }

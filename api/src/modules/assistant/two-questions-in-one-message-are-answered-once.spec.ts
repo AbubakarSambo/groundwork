@@ -27,7 +27,7 @@ describe('two questions in one message are answered once (fix round 27, AD)', ()
     console.log(`WHAT KITO READS\n${said}`);
     expect(said).toBe(ANSWER);
     expect(service.respondInner).toHaveBeenCalledTimes(1);
-    expect(service.respondInner).toHaveBeenCalledWith('o1', 'p-kito', ALL, undefined, false, true);
+    expect(service.respondInner).toHaveBeenCalledWith('o1', 'p-kito', ALL, undefined, false, expect.any(Date));
   });
 
   it('a change and a question in one message are still each answered on their own road', async () => {

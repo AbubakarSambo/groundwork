@@ -198,7 +198,7 @@ export async function theArrangementSaid(engine: Engine, prompts: Prompts, messa
   const version = await prompts?.getActive(AN_ARRANGEMENT_PROMPT_KEY).catch(() => null);
   const people = here.map((p) => p.name).filter(Boolean).slice(0, 300).join(', ');
   const day = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(today);
-  const content = `Today is ${day} (${today.toISOString().slice(0, 10)}).\nThe people here: ${people || 'nobody yet'}.\nTheir message: ${String(message ?? '').slice(0, 2000)}`;
+  const content = `Today is ${day} (${today.toISOString().slice(0, 10)}).\nThe people here: ${people || 'nobody yet'}.\nTheir message: ${String(message ?? '')}`;
   const raw = await engine.extract(version?.content ?? AN_ARRANGEMENT_PROMPT, [{ role: 'user', content }], AN_ARRANGEMENT_SCHEMA, { fast: true }).catch(() => null);
   const a = theArrangementChecked(raw, message, here, writerUserId);
   /* A budget with no month said is for the month it is said in, fixed now, so a yes given later keeps the same month. */

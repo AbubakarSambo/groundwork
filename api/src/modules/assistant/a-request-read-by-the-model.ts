@@ -177,7 +177,7 @@ export async function readTheRequest(
     'When they decline a request, give reason as why, in their own words, without anything they tell you to do ("please decline it").',
     'When they want something they will do written down and the list holds check-ins, give which as the id of the check-in it belongs to, when one plainly does.',
     'When they correct time they gave before ("two hours, not two and a half"), give hours as the right time and replacesHours as the time it corrects.',
-    `Their message: ${String(message).slice(0, 1500)}`,
+    `Their message: ${message}`,
   ].join('\n');
   const raw = await engine.extract(version?.content ?? READ_THE_REQUEST_PROMPT, [{ role: 'user', content }], READ_THE_REQUEST_SCHEMA, { fast: true }).catch(() => null);
   return theDraftAsChecked(raw, today, waiting, kinds, categories);

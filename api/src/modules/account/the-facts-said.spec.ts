@@ -65,7 +65,16 @@ describe('the one renderer says each fact as the account holds it', () => {
   });
 
   it('a wait that ended is said as ended, on its day and how', () => {
-    expect(said('wait', 'd-parts')).toBe('Kevin was waiting on the supplier for the spare parts; that ended on Friday 8 January, when it was cleared');
+    expect(said('wait', 'd-parts')).toBe('Kevin was waiting on the supplier for the spare parts; that ended on Friday 8 January');
+  });
+
+  /* 29 December 2026: "when it was cleared" sounded like an approval where the ministry had only asked for the drawings. */
+  it('says what ended a wait in the words that ended it, and only the end where this reader may not read them', () => {
+    const w = aWait({ id: 'd-min', onLabel: 'the ministry', what: 'a reply', open: false, ended: { on: new Date('2027-01-08T10:00:00Z'), how: 'it was cleared' }, endedByLineId: 'l-1' } as any);
+    const line = { id: 'l-1', participantId: 'p-joseph', text: 'The ministry replied that they need the drawings.', type: 'PROGRESS', recallBased: null, saidWordForWord: true, createdAt: NOW, checkInId: null, sessionNumber: 1 };
+    const b = { ...theAccount(), waits: [w], lines: [line] } as TheAccount;
+    expect(theFactSaid({ fact: 'wait', ref: 'd-min' } as any, b, WHO)).toBe('Kevin was waiting on the ministry for a reply, until Joseph said on Friday 8 January: "The ministry replied that they need the drawings"');
+    expect(theFactSaid({ fact: 'wait', ref: 'd-min' } as any, { ...b, lines: [] }, WHO)).toBe('Kevin was waiting on the ministry for a reply; that ended on Friday 8 January');
   });
 
   it('a detail two sources said differently is said with both', () => {
@@ -154,10 +163,10 @@ describe('the filler, the writer\'s check and the backstop', () => {
 
   it('fills parts kept before sentences in, serves a stored string as it was, and leaves out the whole sentence of a pointer the cut does not hold', () => {
     const parts: APart[] = [{ text: 'The spare parts are no longer held up: ' }, { fact: 'wait', ref: 'd-parts' }, { text: '.' }];
-    expect(theFactsFilledIn(parts, a, WHO)).toBe('The spare parts are no longer held up: Kevin was waiting on the supplier for the spare parts; that ended on Friday 8 January, when it was cleared.');
+    expect(theFactsFilledIn(parts, a, WHO)).toBe('The spare parts are no longer held up: Kevin was waiting on the supplier for the spare parts; that ended on Friday 8 January.');
     expect(theFactsFilledIn('A sentence written before.', a, WHO)).toBe('A sentence written before.');
     expect(theFactsFilledIn([{ text: 'The memo is ' }, { fact: 'stands', ref: 'w-gone' }, { text: '. Ask about the reply: ' }, { fact: 'wait', ref: 'd-parts' }, { text: '.' }], a, WHO))
-      .toBe('Ask about the reply: Kevin was waiting on the supplier for the spare parts; that ended on Friday 8 January, when it was cleared.');
+      .toBe('Ask about the reply: Kevin was waiting on the supplier for the spare parts; that ended on Friday 8 January.');
   });
 
   /*
