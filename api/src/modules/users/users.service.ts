@@ -19,7 +19,7 @@ import { GroundworkEvents, CallAskedEvent, OrgSizeSaidEvent, AdminMadeEvent } fr
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
 import { CreateUserDto, UpdateUserDto } from './dto';
-import { PaginationDto } from '../../common';
+import { onlyAfterAProperSignIn, PaginationDto } from '../../common';
 import { TokenType, CompanyStage, MembershipRequestStatus } from '@prisma/client';
 import { setRole, RoleWrite } from './a-role-is-stored-twice';
 import { BillingService } from '../billing/billing.service';
@@ -181,6 +181,7 @@ export class UsersService {
   }
 
   async setJoiningByDomain(organizationId: string, on: boolean) {
+    onlyAfterAProperSignIn();
     if (!on) {
       /* Off clears the domain itself too - this used to keep the domain and only null out
          whether it was active, but that meant a domain nobody chose (defaulted from the founding
@@ -214,6 +215,7 @@ export class UsersService {
    * the organisation's founding address was.
    */
   async changeJoinDomain(organizationId: string, adminId: string) {
+    onlyAfterAProperSignIn();
     /*
      * CHANGING THE DOMAIN NEVER SWITCHES JOINING ON (request 179). "Joining by email is on" is stored as the domain itself, so writing a domain while
      * it was off turned it on, with no say and no confirmation. While it is off, nothing is written: the admin is told to switch it on, which is
@@ -331,6 +333,7 @@ export class UsersService {
   }
 
   async setHowPeopleAreAdded(organizationId: string, adminId: string, body: { guestsMayJoin?: boolean; whoMayAddPeople?: string }) {
+    onlyAfterAProperSignIn();
     if (body.whoMayAddPeople !== undefined && !['ADMINS', 'ANYONE'].includes(body.whoMayAddPeople)) {
       throw new BadRequestException('Choose who can add people, either only admins or anyone here.');
     }
@@ -399,6 +402,7 @@ export class UsersService {
    * cannot remove each other, which is a deadlock rather than a safeguard.
    */
   async handOverTheOrganisation(organizationId: string, actingUserId: string, toUserId: string) {
+    onlyAfterAProperSignIn();
     const [org, acting, target] = await Promise.all([
       this.prisma.organization.findUnique({ where: { id: organizationId }, select: { ownerUserId: true } }),
       this.prisma.user.findUnique({ where: { id: actingUserId }, select: { id: true, role: true } }),
@@ -470,6 +474,7 @@ export class UsersService {
      */
     /* `welcomedByTheirLists`: the addresses of people given a list to keep as they are invited, whose list's welcome on WhatsApp is their welcome (the 21 December demo run, F4.D3). */
     by: { userId?: string | null; checkIns?: string[]; addTo?: (groundId: string, person: { email: string; name: string | null; phone: string | null }) => Promise<unknown>; welcomedByTheirLists?: string[] } = {}) {
+    if (!preview) onlyAfterAProperSignIn();
     const addresses = addressesIn(pasted);
     if (addresses.length > MOST_IN_ONE_PASTE) {
       throw new BadRequestException(
@@ -1081,6 +1086,7 @@ export class UsersService {
   }
 
   async create(organizationId: string, dto: CreateUserDto, byUserId: string | null = null) {
+    onlyAfterAProperSignIn();
     const existing = await this.prisma.user.findUnique({ where: { email: dto.email.toLowerCase() } });
     const organization = await this.prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true } });
     if (!organization) throw new NotFoundException('We could not find that organisation, so sign in again and try once more.');
@@ -1122,6 +1128,7 @@ export class UsersService {
   }
 
   async update(id: string, organizationId: string, dto: UpdateUserDto, _actingUserId: string) {
+    onlyAfterAProperSignIn();
     /* Somebody on the roster who never signs in: People lists them as person:<id>, and their number is changed here the same way (D-009). */
     if (id.startsWith('person:')) return this.aRosterPersonsNumber(id.slice('person:'.length), organizationId, dto);
     /*

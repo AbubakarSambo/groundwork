@@ -1,3 +1,6 @@
+import { ExecutionContext } from '@nestjs/common';
+import { defer, lastValueFrom } from 'rxjs';
+import { HowThisRequestSignedIn, onlyAfterAProperSignIn } from '../../common/guards/an-email-button-opens-pages-only.guard';
 import { askGroundwork, textOf } from './request-92-harness';
 import { UNDERSTAND_PROMPT } from './ask-understands-with-the-model';
 import { A_STEP_WAITING_PROMPT } from './who-a-message-is-for';
@@ -106,6 +109,16 @@ describe('each is said back on WhatsApp, never pointed at the web, and only his 
     a.users.update.mockImplementationOnce(async () => { throw new Error('down'); });
     expect(await a.say('Yes')).toBe('Joseph Kirui is now somebody who can open check-ins. I could not change Halima Said. Something went wrong on our side.');
     expect(a.calls).toEqual([['users.update', 'joseph-u', 'org-a', { role: 'LEAD' }, 'amani-u']]);
+  });
+
+  /* A forwarded email signs in whoever opens its button first, so asking in words is no way round the page's own refusal. */
+  it('from a button in an email, the writer\'s refusal is said, and he is told to sign in', async () => {
+    const a = amani();
+    await a.say('Make Halima an admin.');
+    a.users.update.mockImplementationOnce(async () => { onlyAfterAProperSignIn(); return {}; });
+    const request = { switchToHttp: () => ({ getRequest: () => ({ user: { signedInVia: 'email-button' } }) }) } as unknown as ExecutionContext;
+    expect(await lastValueFrom(new HowThisRequestSignedIn().intercept(request, { handle: () => defer(() => a.say('Yes')) }))).toBe('I could not do that. You came in from a button in an email, so sign in first, then do this again. Nothing has changed.');
+    expect(a.calls).toEqual([]);
   });
 
   it('a no changes nothing', async () => {

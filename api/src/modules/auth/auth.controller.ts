@@ -387,6 +387,7 @@ export class AuthController {
 
   /* Not admin-only by decorator (Hafsah, 21 November 2026): the organisation's "Who can add people" decides, through the one rule. */
   @Post('team-invite')
+  @AsksForAProperSignIn()
   @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
   @Throttle({ global: { limit: 10, ttl: 60000 } })

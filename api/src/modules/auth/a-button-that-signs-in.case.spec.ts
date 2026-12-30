@@ -1,10 +1,16 @@
 import { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { defer, lastValueFrom } from 'rxjs';
 import { AsksForAProperSignIn } from '../../common/decorators/asks-for-a-proper-sign-in.decorator';
-import { AnEmailButtonOpensPagesOnly, SIGN_IN_PROPERLY } from '../../common/guards/an-email-button-opens-pages-only.guard';
+import { AnEmailButtonOpensPagesOnly, HowThisRequestSignedIn, SIGN_IN_PROPERLY } from '../../common/guards/an-email-button-opens-pages-only.guard';
 import { BillingController } from '../billing/billing.controller';
 import { ParticipantsController } from '../participants/participants.controller';
+import { CredentialsController } from '../public-api/credentials.controller';
+import { TheOrganisationInviteLinkController } from '../users/the-organisation-invite-link.controller';
 import { UsersController } from '../users/users.controller';
+import { UsersService } from '../users/users.service';
+import { theLeadAddsAWhatsAppNumber } from '../grounds/the-lead-adds-a-whatsapp-number';
+import { WebhooksController } from '../webhooks/webhooks.controller';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { aFreshButtonFrom, aSignInLinkFor, whatAButtonOpens } from './a-button-that-signs-in';
@@ -175,10 +181,44 @@ describe('what a session from a button may not do', () => {
     expect(writes.length).toBeGreaterThan(8);
     const let_ = writes.filter((n) => { try { return asks('email-button', 'POST', p[n], BillingController); } catch { return false; } });
     expect(let_.map((n) => Reflect.getMetadata('path', p[n]))).toEqual(['remind-the-admins']);
-    for (const [c, m] of [[AuthController, 'requestPasswordSetup'], [ParticipantsController, 'updateMyEmail'], [UsersController, 'renameOrganization']] as any[]) {
+    for (const [c, m] of [[AuthController, 'requestPasswordSetup'], [ParticipantsController, 'updateMyEmail'], [UsersController, 'renameOrganization'],
+      [CredentialsController, 'issue'], [CredentialsController, 'replace'], [WebhooksController, 'register'], [WebhooksController, 'rotate'], [AuthController, 'teamInvite'], [TheOrganisationInviteLinkController, 'set']] as any[]) {
       expect(() => asks('email-button', 'POST', c.prototype[m], c)).toThrow('You came in from a button in an email');
       expect(asks('password', 'POST', c.prototype[m], c)).toBe(true);
     }
+  });
+  /* Asked for on its page or in words to Ask: the writer refuses, so every way to it does. The database here throws if it is touched. */
+  const during = (via: string, work: () => Promise<unknown>) => lastValueFrom(new HowThisRequestSignedIn().intercept(
+    { switchToHttp: () => ({ getRequest: () => ({ user: { signedInVia: via } }) }) } as unknown as ExecutionContext,
+    { handle: () => defer(async () => { await new Promise((r) => setImmediate(r)); return work(); }) }));
+  const untouched: any = new Proxy({}, { get: () => { throw new Error('the database was reached'); } });
+  const users: any = Object.assign(Object.create(UsersService.prototype), { prisma: untouched });
+  const auth: any = Object.assign(Object.create(AuthService.prototype), { prisma: untouched });
+  const writers: [string, () => Promise<unknown>][] = [
+    ['a role', () => users.update('halima', 'o1', { role: 'ADMIN' }, 'rita')],
+    ['a sign-in address', () => users.update('rita', 'o1', { email: 'somebody@else.test' }, 'rita')],
+    ['who the organisation belongs to', () => users.handOverTheOrganisation('o1', 'rita', 'halima')],
+    ['who is invited, one', () => users.create('o1', { email: 'new@kijani.test', role: 'ADMIN' }, 'rita')],
+    ['who is invited, many', () => users.inviteMany('o1', 'Kijani', 'new@kijani.test', false)],
+    ['who can add people', () => users.setHowPeopleAreAdded('o1', 'rita', { whoMayAddPeople: 'ANYONE' })],
+    ['who can join by their address', () => users.setJoiningByDomain('o1', true)],
+    ['the number they are known by', () => auth.updateProfile('rita', { phoneNumber: '+254711200099' })],
+  ];
+  it.each(writers)('does not change %s, and says to sign in', async (_what, change) => {
+    await expect(during('email-button', change)).rejects.toMatchObject({ response: { code: SIGN_IN_PROPERLY } });
+    await expect(during('password', change)).rejects.toThrow('the database was reached');
+  });
+  it('a lead keeps a number for somebody with no sign-in yet, and not for somebody with one', async () => {
+    const prisma = (userId: string | null): any => ({
+      ground: { findFirst: async () => ({ id: 'g1', initiatorId: 'rita' }) },
+      organization: { findUnique: async () => ({}) },
+      groundParticipant: { findFirst: async () => ({ id: 'p1', email: 'h@kijani.test', userId, nameGiven: 'Halima', user: null }) },
+      user: { findFirst: async () => null, findUnique: async () => null, update: jest.fn() },
+      person: { findMany: async () => [], findFirst: async () => null, create: jest.fn() },
+    });
+    const keep = (p: any) => during('email-button', () => theLeadAddsAWhatsAppNumber(p, { groundId: 'g1', participantId: 'p1', organizationId: 'o1', userId: 'rita', role: 'LEAD', phone: '+254711200099' }));
+    await expect(keep(prisma('halima'))).rejects.toMatchObject({ response: { code: SIGN_IN_PROPERLY } });
+    await expect(keep(prisma(null))).resolves.toMatchObject({ phone: '+254711200099' });
   });
   it('and the mark can be taken back off one route', () => {
     @AsksForAProperSignIn() class Marked { @AsksForAProperSignIn(false) fine() { /* a route */ } no() { /* a route */ } }

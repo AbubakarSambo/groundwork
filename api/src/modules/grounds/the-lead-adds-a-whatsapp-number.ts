@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { onlyAfterAProperSignIn } from '../../common/guards/an-email-button-opens-pages-only.guard';
 import { tidyANumberFor } from '../whatsapp/the-organisations-country';
 import { theCheckInIsOpen, theWelcome, theWelcomeToTheOrganisation } from '../whatsapp/what-goes-to-a-phone';
 import { TEMPLATES, WELCOME_KIND } from '../whatsapp/a-message-outside-the-window';
@@ -69,6 +70,8 @@ export async function theLeadAddsAWhatsAppNumber(
      every reader looks. A number somebody else here also has is saved too: several people can share one phone (Kestrel, 3 December
      2026), and a message from it is asked who is writing. */
   const signIn = await theSignInFor(prisma, { userId: p.userId ?? null, email: p.email });
+  /* Whoever writes from a sign-in's number is read as that person. */
+  if (signIn) onlyAfterAProperSignIn();
 
   /* EVERY ROSTER ENTRY THAT IS THIS PERSON takes it, not the first one found (Drop Access, 21 October): with two entries, the number
      was saved on one and the screen and the sender could read the other. */

@@ -1,6 +1,7 @@
 import { whoAnInvitationIsFrom } from '../email/who-an-invitation-is-from';
 import { aPersonWhoWasRemoved, REMOVED_FROM_THE_CHECK_IN_AT_SIGN_IN, REMOVED_FROM_THE_CHECK_IN_BY_LINK } from '../participants/held-for-a-seat';
 import { theQuietHoursNow } from '../../common/the-clock';
+import { onlyAfterAProperSignIn } from '../../common/guards/an-email-button-opens-pages-only.guard';
 import { theRoleThisPersonMayGive, theRolesTheyMayGive, howPeopleJoinHere, type AnInvitedRole } from '../users/the-role-an-invitation-gives';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
 import { TheWaysToStopMail } from '../engagement/the-ways-to-stop-mail';
@@ -1708,6 +1709,8 @@ export class AuthService {
   }
 
   async updateProfile(userId: string, dto: import('./dto').UpdateProfileDto) {
+    /* Whoever writes from their WhatsApp number is read as them. */
+    if (dto.phoneNumber !== undefined) onlyAfterAProperSignIn();
     const userUpdate: Record<string, unknown> = {};
     if (dto.firstName !== undefined) userUpdate.firstName = dto.firstName.trim();
     if (dto.lastName !== undefined) userUpdate.lastName = dto.lastName.trim();
