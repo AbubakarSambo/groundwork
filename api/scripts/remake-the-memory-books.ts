@@ -8,15 +8,15 @@
  *   DATABASE_URL=... npx ts-node -P tsconfig.json --transpile-only scripts/remake-the-memory-books.ts --yes                 (every organisation)
  *   ... --organisation <organisation id> --yes                                                                               (one organisation)
  */
-import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../src/app.module';
+import { theAppWithNothingStarted } from './a-run-on-a-database';
 import { PrismaService } from '../src/modules/prisma/prisma.service';
 import { MemoryWriter } from '../src/modules/memory/the-memory-writer';
 
 async function main() {
   const yes = process.argv.includes('--yes');
   const only = process.argv.includes('--organisation') ? process.argv[process.argv.indexOf('--organisation') + 1] : null;
-  const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn'] });
+  const app = await theAppWithNothingStarted(AppModule);
   try {
     const prisma = app.get(PrismaService) as any;
     const writer = app.get(MemoryWriter);

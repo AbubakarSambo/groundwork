@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { theMarksReadAgain, THE_MARKS_READ_AGAIN } from './the-record-marks-read-again';
+import { keepTheMarksReadAgain } from '../../../scripts/read-the-record-marks-again';
 import { THE_RECORD_MARK, THE_ASSESSMENT_SCHEMA } from './the-assessment';
 
 /**
@@ -63,12 +64,29 @@ describe('a kept mark is read again by the rule', () => {
   });
 });
 
+describe('the marks read again are kept', () => {
+  it('only while the assessment is still the one they were read from', async () => {
+    let held: any = { claims: [{ id: 'c1', theRecord: 'old' }], acrossTime: null };
+    const prisma = { checkIn: { updateMany: async ({ where, data }: any) => {
+      if (JSON.stringify(where.sessionReport.equals) !== JSON.stringify(held)) return { count: 0 };
+      held = data.sessionReport;
+      return { count: 1 };
+    } } };
+    const row = { id: 'ci', sessionReport: held };
+    expect(await keepTheMarksReadAgain(prisma, row, [{ id: 'c1', theRecord: 'new' }])).toBe(true);
+    expect(held).toEqual({ claims: [{ id: 'c1', theRecord: 'new' }], acrossTime: null });
+
+    const changedSince = held;
+    expect(await keepTheMarksReadAgain(prisma, row, [])).toBe(false);
+    expect(held).toBe(changedSince);
+  });
+});
+
 describe('and the one-time script reads them again, dry by default', () => {
   const SCRIPT = readFileSync(join(__dirname, '../../../scripts/read-the-record-marks-again.ts'), 'utf8');
-  it('writes only with --write, refuses a hosted database, and reads each record across time again after', () => {
-    expect(SCRIPT).toMatch(/whatThisRunMayDo\(process\.env\.DATABASE_URL/);
-    expect(SCRIPT).toMatch(/if \(may\.hosted\)/);
-    expect(SCRIPT).toMatch(/if \(may\.writes\) await prisma\.checkIn\.update/);
+  it('writes only with --write, asks first where it may go on, and reads each record across time again after', () => {
+    expect(SCRIPT).toMatch(/const may = await mayGoOn\(\);\n  if \(!may\) process\.exit\(1\);/);
+    expect(SCRIPT).toMatch(/if \(may\.writes && !\(await keepTheMarksReadAgain\(/);
     expect(SCRIPT).toMatch(/theirRecordAcrossTimeReadAgain\(prisma, groundId, participantId, \{ write: true \}\)/);
   });
 });

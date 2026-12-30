@@ -8,8 +8,8 @@
  *
  * This reads each of those promises once, by the same rule (theDayTheWordsGive), and writes only the day, through the one writer
  * (theDayASettledPromiseEnded), only while it still ended as it was read. A promise whose day was already read from words (kept at noon
- * UTC, as theDayTheReadingGave keeps it), one settled with no words, and one settled by a button or by proof are left as they are. No
- * live users: every row may be read again.
+ * UTC, as theDayTheReadingGave keeps it), one settled with no words, and one settled by a button or by proof are left as they are.
+ * Customers read these promises: one opened again shows as open to them, so read the dry run first.
  *
  * AND WHETHER EACH ONE COUNTS, AND WHOSE WORDS SETTLED IT (fix round 30, DF). Before round 29's rule, a check-in settled a promise on words its
  * own reading held as a claim the record says otherwise about: George's payment (D-17-R29-02) is done on "they paid the supplier yesterday",
@@ -24,19 +24,16 @@
  *   DATABASE_URL=postgresql://localhost/gw_... npx ts-node -P tsconfig.json --transpile-only scripts/re-read-the-day-each-settled-promise-ended.ts
  *   DATABASE_URL=postgresql://localhost/gw_... npx ts-node -P tsconfig.json --transpile-only scripts/re-read-the-day-each-settled-promise-ended.ts --write
  *
- * On a hosted database, --hosted-database as for re-read-existing-check-ins.ts. The model is Gemini, so the shell needs the API's model
- * settings.
+ * The model is Gemini, so the shell needs the API's model settings.
+ * On a hosted database, --hosted-database alone is a dry run, and --hosted-database --write asks for its host name to be typed back.
  */
-import { whatThisRunMayDo } from './re-read-existing-check-ins';
+import { mayGoOn, theAppWithNothingStarted } from './a-run-on-a-database';
 
 async function main() {
-  const args = process.argv.slice(2);
-  const may = whatThisRunMayDo(process.env.DATABASE_URL ?? '', args);
-  if (may.refused) { console.log(may.why); process.exit(1); }
-  if (may.mustTypeTheHostBack) { console.log('Writing to a hosted database is not done by this script. Nothing was written.'); process.exit(1); }
+  const may = await mayGoOn();
+  if (!may) process.exit(1);
 
   /* Loaded only after the checks above, so a refused run never opens the database. */
-  const { NestFactory } = await import('@nestjs/core');
   const { AppModule } = await import('../src/app.module');
   const { PrismaService } = await import('../src/modules/prisma/prisma.service');
   const { AnthropicService } = await import('../src/modules/conversation/anthropic.service');
@@ -44,7 +41,7 @@ async function main() {
   const { theDayASettledPromiseEnded, aPromiseSettledOnWordsThatDoNotStand, whoseWordsSettledAPromise } = await import('../src/modules/assistant/a-commitment-has-one-writer');
   const { theAssessmentIn, theWordsStandIn } = await import('../src/modules/conversation/the-assessment');
 
-  const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn'] });
+  const app = await theAppWithNothingStarted(AppModule);
   try {
     const prisma = app.get(PrismaService) as any;
     const model = app.get(AnthropicService);
