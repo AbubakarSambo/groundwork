@@ -37,7 +37,7 @@ import { theSourcesThisReaderMayUse, type TheReader } from './the-sources-this-r
 import { theFileAsItCame } from '../documents/a-file-as-it-came';
 import { theQuietHoursNow } from '../../common/the-clock';
 import { readsTheOrganisationByDuty } from '../suites/who-holds-each-duty';
-import { THE_CASHFLOW_ASKED, THE_CASHFLOW_IS, WHY_THE_CASHFLOW_CAME, theirCashflowMayBeSetUpAgain, whoseCashflowToSetUp } from './the-cashflow-each-month';
+import { THE_CASHFLOW_ASKED, THE_CASHFLOW_IS, WHY_THE_CASHFLOW_CAME, whichDutyTheyHold, theirCashflowMayBeSetUpAgain, whoseCashflowToSetUp } from './the-cashflow-each-month';
 import { theirReportIsTheYearEndDraft } from '../year-end/her-year-end-record';
 import { EmailService } from '../email/email.service';
 import {
@@ -48,7 +48,7 @@ import {
   READ_ACROSS_KEY, READ_ACROSS_PROMPT, READ_ACROSS_SCHEMA, WRITE_A_SECTION_KEY, WRITE_A_SECTION_PROMPT, WRITE_A_SECTION_SCHEMA, FRAME_THE_REPORT_KEY, FRAME_THE_REPORT_PROMPT, FRAME_THE_REPORT_SCHEMA,
   aWrittenReportFromTheReadings, shortIdsFor, theAcrossAsked, theAcrossMadeSafe, aSectionAsked, theFrameAsked, theReportPutTogether, type TheWrittenReport,
 } from './writing-the-report';
-import { beforeTheFinal, nameOf, theFileOnWhatsApp, theFilesSaid, theReportFiles, theReportInTheChat, theReportOnWhatsApp, THE_USUAL_FILES, theUsualFilesFor, type WhereTheFilesWent } from './the-report-files';
+import { beforeTheFinal, nameOf, theFileOnWhatsApp, theFilesSaid, theReportByEmail, theReportFiles, theReportInTheChat, theReportOnWhatsApp, THE_USUAL_FILES, theUsualFilesFor, type WhereTheFilesWent } from './the-report-files';
 import { FORMATS, type AFormat } from '../files/one-builder-per-format';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
 import { BoardService } from '../board/board.service';
@@ -838,14 +838,16 @@ export class ReportsOnRequestService {
     const who: any = await this.db.user.findUnique({ where: { id: open.userId }, select: { email: true } }).catch(() => null);
     const to = open.replyTo?.email ?? who?.email ?? null;
     if (to && this.email) {
-      const subject = channel === 'email' && open.replyTo?.subject ? String(open.replyTo.subject) : written.title;
+      const byDuty = open.outline?.byDuty ? await whichDutyTheyHold(this.db, open.organizationId, open.userId) : null;
+      const mail = theReportByEmail(written, { documents, lead, byDuty, month: byDuty ? on.toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' }) : null });
+      const subject = channel === 'email' && open.replyTo?.subject ? String(open.replyTo.subject) : mail.subject;
       const body = [lead, theReportInTheChat(written, { on, documents, channel: 'email', formats, went: { emailedTo: null, sentHere: [], attached: true } })].filter(Boolean).join('\n\n');
       const key = `report-on-request:${open.id}:${formats.join('-')}:${on.getTime()}`;
       const replyTo = (await this.address(open.organizationId)) ?? undefined;
       /* Nobody asked for one set up by duty, so it is one of the day's messages and waits for its turn, as any other does (one-routine-message-a-day.ts). */
       const outcome = open.outline?.byDuty
-        ? await this.email.sendTheCashflowReport(to, subject, `${body}\n\n${WHY_THE_CASHFLOW_CAME}`, files, key, replyTo).catch(() => null)
-        : await this.email.sendTheYearEndFiles(to, subject, body, files, key, replyTo, true).catch(() => null);
+        ? await this.email.sendTheCashflowReport(to, subject, `${body}\n\n${WHY_THE_CASHFLOW_CAME}`, files, key, replyTo, mail.html).catch(() => null)
+        : await this.email.sendTheYearEndFiles(to, subject, body, files, key, replyTo, true, mail.html).catch(() => null);
       if (outcome === 'sent' || outcome === 'held') went.emailedTo = to;
     }
     return went;

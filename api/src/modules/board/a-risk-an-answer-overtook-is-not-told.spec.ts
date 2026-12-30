@@ -7,6 +7,7 @@
  * "100% of what's due is paid, with proof" and beside it that MDT-001 "is still invoiced with nothing filed", from the risk written before
  * the bank slip was filed. One store, one cause: every reader reads the risk through theRisksOn, which asks what came after it was read.
  */
+import { anEmailAsRead } from '../engagement/an-email-as-it-is-read-for-specs';
 import { theRisksAsThisReaderReadsThem, theRisksOn, theRiskKeptOn, writeTheRisks, RISK_KEPT } from './the-risk-writer';
 import { tellTheLeadsTheSameDay } from '../engagement/a-risk-told-the-same-day';
 import { answeringBothReadings } from './the-risk-writers-two-readings.stand-in';
@@ -116,7 +117,7 @@ describe('the same-day message', () => {
   const NOON = new Date('2027-11-08T10:15:00Z');
   const send = async (o: Parameters<typeof theCheckIn>[0]) => {
     const sent: string[] = [];
-    await tellTheLeadsTheSameDay({ prisma: theCheckIn(o).prisma, frontendUrl: 'http://x', whatsapp: { isEnabled: async () => false, sendFor: async () => ({ sent: false }) }, email: { sendTheMessageByEmail: async (_e: any, _s: any, text: any) => { sent.push(text); return 'sent'; } } } as any, NOON);
+    await tellTheLeadsTheSameDay({ prisma: theCheckIn(o).prisma, frontendUrl: 'http://x', whatsapp: { isEnabled: async () => false, sendFor: async () => ({ sent: false }) }, email: { sendTheMessageByEmail: async (_e: any, _s: any, mail: any) => { sent.push(anEmailAsRead(mail).words); return 'sent'; } } } as any, NOON);
     return sent.join('\n');
   };
   it('says the design report before it is answered, and only the pilot once it is', async () => {

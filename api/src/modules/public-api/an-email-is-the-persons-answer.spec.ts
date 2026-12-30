@@ -69,13 +69,9 @@ describe('Fatuma, who uses only email', () => {
     const reply = w.sent.find((x) => x.to === 'fatuma@msingi.test')!;
     console.log(`WHAT FATUMA READS\n${reply.text}`);
     expect(reply.text).toBe([
-      'Hello Fatuma,',
-      '',
-      'Thank you. I have read what you sent and added it to your check-in "Get updates from your team". That includes spend-w01.xlsx.',
+      'Thanks, Fatuma. I saved spend-w01.xlsx with your check-in "Get updates from your team".',
       '',
       'You sent the sheet for the week. Is there anything in it Baraka should look at first?',
-      '',
-      'You can just reply to this email.',
     ].join('\n'));
     expect(stillWaitingFor(w, 'gp-fatuma', new Date('2026-11-09T08:00:00Z'))).toEqual([]);
   });
@@ -107,7 +103,7 @@ describe('Tobi, who uses only email', () => {
     expect(w.uploads.map((u) => ({ groundId: u.groundId, name: u.name }))).toEqual([{ groundId: 'g-ops', name: 'tobi-job-cards-16-19-nov.jpg' }]);
     const week3 = w.sent.find((x) => x.to === 'tobi@msingi.test')!;
     console.log(`WHAT TOBI READS IN WEEK 3\n${week3.text}`);
-    expect(week3.text).toContain('Thank you. I have read what you sent and added it to your check-in "Operations updates". That includes tobi-job-cards-16-19-nov.jpg.');
+    expect(week3.text).toContain('Thanks, Tobi. I saved tobi-job-cards-16-19-nov.jpg with your check-in "Operations updates".');
 
     /* The clock finishes week 3 once he has gone quiet, and week 4 opens on its own day (grounds.cron: the stale sweep, then the next session). */
     Object.assign(w.sessions.find((c) => c.id === 'tobi-3')!, { status: 'COMPLETED' });

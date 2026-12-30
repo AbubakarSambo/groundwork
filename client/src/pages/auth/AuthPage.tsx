@@ -477,6 +477,9 @@ export function AuthPage() {
     return (
       <AuthSplit title="Sign in" sub="Use your password, or we’ll email you a link that signs you in.">
         {passwordlessNotice && <AuthNotice title="Check your email">{passwordlessNotice}</AuthNotice>}
+        {searchParams.get('why') === 'sign-in-properly' && !error && (
+          <AuthNotice>You came in from a button in an email, so sign in first, then do that again. Nothing has changed.</AuthNotice>
+        )}
         {sessionExpired && !error && (
           <AuthNotice>
             You were signed out because you had been away a while. Sign in and we will take you back to where you were. Nothing you wrote has been lost.

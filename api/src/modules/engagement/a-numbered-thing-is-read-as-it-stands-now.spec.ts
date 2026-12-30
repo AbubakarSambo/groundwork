@@ -1,4 +1,6 @@
-import { theParagraph, theEmailPartsAndItems } from './the-direct-morning';
+import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
+import { theParagraph } from './the-direct-morning';
+import { theMorningByEmail } from './the-morning-by-email';
 import { rememberWhatTheMorningSaid, theNumberedThingsSheWasSent, theDirectMorningsKey, theNumberedThingsAsTheyStandNow, aNumberedThing } from './what-the-morning-said';
 
 /**
@@ -78,7 +80,10 @@ describe('each numbered thing keeps the record it is about', () => {
       { n: 1, groundId: 'g-federal', item: 'packaging', risk: true, words: PACKAGING }, { n: 2, groundId: 'g-federal', wait: 'spares', words: SPARES },
       { n: 3, groundId: 'g-federal', words: DIFF }, { n: 4, groundId: 'g-assembly', item: 'hearing', risk: true, words: HEARING },
     ]);
-    expect(theEmailPartsAndItems(MORNINGS).numbered).toEqual(phone.numbered);
+    /* Changed 30 December 2026 (every email looks right): the email says three things and how many more are on the board, so it numbers those three. */
+    const email = theMorningByEmail('Fatima', MORNINGS, 'https://app.test/today');
+    expect(email.numbered).toEqual(phone.numbered.slice(0, 3));
+    expect(anEmailAsRead(email).words).toContain('1 more thing is open on your board.');
   });
 
   it('a number cut from a short message takes its record with it, so the numbers stay beside their words', () => {
@@ -90,7 +95,7 @@ describe('each numbered thing keeps the record it is about', () => {
   it('the morning remembers each number with its record, and Ask reads them back with the time it was sent', async () => {
     const { prisma } = world();
     const key = theDirectMorningsKey('u-fatima', '2027-01-11');
-    const email = theEmailPartsAndItems(MORNINGS);
+    const email = theMorningByEmail('Fatima', MORNINGS, 'https://app.test/today');
     await rememberWhatTheMorningSaid(prisma, key, ['x'], email.numbered);
     const sent = await theNumberedThingsSheWasSent(prisma, 'u-fatima', '2027-01-11');
     expect(sent).toEqual({ day: '2027-01-11', numbered: email.numbered, sentAt: SENT });

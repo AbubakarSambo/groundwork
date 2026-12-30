@@ -1,3 +1,4 @@
+import { theWordsOf } from '../email/a-mail-as-it-is-read-for-specs';
 import { whatTheLeadIsToldAboutMailFromOutside } from '../email/a-forward-from-a-team-member';
 import { THIS_IS_FOR_YOUR_OWN_NUMBER } from '../whatsapp/a-connection-that-works';
 import { GUESTS_CANNOT_JOIN } from '../users/the-role-an-invitation-gives';
@@ -12,7 +13,7 @@ import { theyWaitForAYesLines } from '../engagement/the-direct-morning';
  */
 describe('the lines that named People say the chat route', () => {
   it('each one, as its reader reads it', async () => {
-    const lead = whatTheLeadIsToldAboutMailFromOutside({ first: 'Amani', writtenBy: 'Faith at Tumaini', address: 'faith@tumaini.test', means: null, files: [], checkIn: null, words: 'Hello.', onTheRoster: false } as any);
+    const lead = theWordsOf(whatTheLeadIsToldAboutMailFromOutside({ writtenBy: 'Faith at Tumaini', address: 'faith@tumaini.test', means: null, files: [], checkIn: null, words: 'Hello.', onTheRoster: false }));
     /* Who waits at the door, as the one reader at the door reads it (who-an-admin-did-not-let-in.ts). Changed 21 December (fix plan 16, V4):
        the morning read the request alone, and now reads that reader, so this stand-in serves its tables. */
     const prisma = theDoor([]);
@@ -20,7 +21,7 @@ describe('the lines that named People say the chat route', () => {
     const said = [lead, THIS_IS_FOR_YOUR_OWN_NUMBER, GUESTS_CANNOT_JOIN, A_NUMBER_IS_THEIRS('Faith'), ...morning.map((m) => m.text)];
     console.log(said.join('\n---\n'));
     for (const s of said) expect(s).not.toMatch(/on People|under Who can join/);
-    expect(lead).toContain('Tell me if this person works with you. I will add them, so their next email is theirs, and I will ask them for their updates in a check-in.');
+    expect(lead).toContain('Do they work with you? Tell me, and I’ll add them and ask them for their updates.');
     expect(THIS_IS_FOR_YOUR_OWN_NUMBER).toContain('send me their name and number in Ask, and I will add them.');
     expect(GUESTS_CANNOT_JOIN).toBe('Guests cannot join this organisation. An admin can turn this on by asking for it in chat, for example "Let guests join".');
     expect(A_NUMBER_IS_THEIRS('Faith')).toBe('Faith already has a WhatsApp number. Only they or an administrator can change it, by sending the new number in chat.');

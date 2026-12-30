@@ -1,6 +1,8 @@
+import { anEmailAsRead } from '../engagement/an-email-as-it-is-read-for-specs';
 import { FC, theCheckAsADatabase, THURSDAY_MORNING } from './the-final-check-bed';
 import { fileTheProofOnItsItem } from '../documents/proof-filed-on-its-item';
-import { theDirectMorningFor, theEmailParts, theMatterDirectMorning } from '../engagement/the-direct-morning';
+import { theDirectMorningFor, theParagraph, theMatterDirectMorning } from '../engagement/the-direct-morning';
+import { theMorningByEmail } from '../engagement/the-morning-by-email';
 import { withTheAmountSaid, theCollectionsBoardFor } from './the-collections-board.service';
 import { whatALineDoesToABill } from './a-fee-note-due-on-an-event';
 
@@ -45,11 +47,13 @@ describe('Wanjiru’s Thursday morning', () => {
   it('says what is owed on every fee note not paid with proof, what is paid with proof, and nothing she did not say', async () => {
     const { db } = await theFeeNotesWithTheSlipFiled();
     const m: any = await theDirectMorningFor(db, { groundId: FC.fees.ground.id, leadUserId: FC.fees.ground.initiatorId, board: {}, now: THURSDAY_MORNING });
-    const parts = theEmailParts([m]);
-    expect(parts.find((p) => p.heading === 'What is owed, and what is paid')!.lines).toEqual([
+    /* Changed 30 December 2026 (every email looks right): the sentence is on WhatsApp and her board; the email says the number. */
+    expect(m.parts.find((p: any) => p.key === 'target').lines.filter((l: any) => !l.boardOnly).map((l: any) => l.text)).toEqual([
       'KES 710,000 is owed on 5 fee notes. 2 of them are marked paid on somebody’s word, with no slip or message on file. KES 250,000 is paid with proof.',
     ]);
-    const all = parts.flatMap((p) => p.lines).join(' ');
+    const mail = anEmailAsRead(theMorningByEmail('Wanjiru', [m], 'https://app.test/b'));
+    expect(mail.lines).toContain('1 of 6 fee notes paid');
+    const all = `${theParagraph([m], 5000).text} ${mail.words}`;
     expect(all).not.toMatch(/You marked FN-004/);
     expect(all).not.toMatch(/fall due on 13 October/);
     expect(all).not.toMatch(/KES 70,000 is owed/);

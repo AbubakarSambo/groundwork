@@ -1,3 +1,4 @@
+import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
 import { ForbiddenException } from '@nestjs/common';
 import { TheLeadsOwnNudgeService, theNudgeSays, theNudgesOnTheBoard } from './the-leads-own-nudge';
 import { theNightRunsDatabase, theLeadOf, N } from './the-night-run-bed';
@@ -58,12 +59,15 @@ describe('Grace nudges Joseph', () => {
     const r = await w.svc.nudge(DROP, JOSEPH, GRACE, AFTERNOON);
     expect(r).toMatchObject({ nudged: true, channel: 'email', says: 'Nudged at 15:30' });
     expect(w.mails).toHaveLength(1);
-    const [to, subject, lines, label, link, pid] = w.mails[0];
+    const [to, mail, pid] = w.mails[0];
+    const { subject, lines, words, links } = anEmailAsRead(mail);
     expect(to).toBe('joseph@dropaccess.test');
     expect(subject).toBe('Grace has a question for you today');
-    expect(lines).toEqual(['Joseph, this is from Grace. Juja Hardware is waiting on the KES 4,500 price for 5 units. What\'s happening with it, and what\'s next?']);
-    expect(label).toBe('Open your check-in');
-    expect(link).toMatch(/^http:\/\/localhost:5220\/checkin\//);
+    expect(lines[0]).toBe('Grace has a question for you');
+    expect(words).toContain('What\'s happening with it, and what\'s next?');
+    expect(words).toContain('From Grace');
+    expect(words).toContain('Juja Hardware is waiting on the KES 4,500 price for 5 units.');
+    expect(links).toEqual([{ words: 'Answer', url: expect.stringMatching(/^http:\/\/localhost:5220\/checkin\//) }]);
     expect(pid).toBe(JOSEPH);
   });
 
@@ -120,9 +124,11 @@ describe('only Grace may: decided on the server', () => {
 
 describe('the words', () => {
   it('with nothing specific on record, the check-in itself, still from the lead by name', () => {
-    expect(theNudgeSays('Peter', 'Grace', null, 'Sales team, Q4')).toEqual({
-      text: 'Peter, this is from Grace. Your check-in for Sales team, Q4 is still open today. Can you answer it now?',
-      subject: 'Grace is asking you to answer your check-in for Sales team, Q4 today',
-    });
+    const said = theNudgeSays('Peter', 'Grace', null, 'Sales team, Q4');
+    expect(said.text).toBe('Peter, this is from Grace. Your check-in for Sales team, Q4 is still open today. Can you answer it now?');
+    const mail = anEmailAsRead(said.byEmail('https://app.test/checkin/c1'));
+    expect(mail.subject).toBe('Grace is asking you to check in today');
+    expect(mail.words).toContain('Your check-in for Sales team, Q4 is still open. Can you answer it today?');
+    expect(mail.links).toEqual([{ words: 'Check in', url: 'https://app.test/checkin/c1' }]);
   });
 });

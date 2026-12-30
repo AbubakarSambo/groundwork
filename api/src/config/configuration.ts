@@ -74,7 +74,8 @@ export const databaseConfig = registerAs("database", () => ({
 export const jwtConfig = registerAs("jwt", () => ({
   /* No default. A missing secret is refused at boot by the-jwt-secret.ts, in every environment (B16). */
   secret: process.env.JWT_SECRET,
-  expiresIn: process.env.JWT_EXPIRES_IN || "7d",
+  /* Thirty days on the same device (Hafsah, 30 December 2026). Signing out, a new password or leaving the organisation ends it sooner. */
+  expiresIn: process.env.JWT_EXPIRES_IN || "30d",
 }));
 
 export const resendConfig = registerAs("resend", () => ({

@@ -24,7 +24,8 @@ export type Purpose =
   | 'reset a password'
   | 'sign in from a team invitation'
   | 'join a check-in'
-  | 'choose where you work after Google';
+  | 'choose where you work after Google'
+  | 'open a page from an email button';
 
 export const HOW_LONG: Record<Purpose, number> = {
   'verify an address': 24 * HOUR,
@@ -39,6 +40,8 @@ export const HOW_LONG: Record<Purpose, number> = {
   'join a check-in': 14 * 24 * HOUR,
   /* Short on purpose: handed straight back to the browser that has just come from Google (U.3 review). */
   'choose where you work after Google': 1 * HOUR,
+  /* An email is often opened days later, and the button works only in the first browser that opens it. */
+  'open a page from an email button': 7 * 24 * HOUR,
 };
 
 export const WHICH_TYPE: Record<Purpose, TokenType> = {
@@ -50,6 +53,7 @@ export const WHICH_TYPE: Record<Purpose, TokenType> = {
   'sign in from a team invitation': TokenType.EMAIL_VERIFICATION,
   'join a check-in': TokenType.PARTICIPANT_INVITE,
   'choose where you work after Google': TokenType.EMAIL_VERIFICATION,
+  'open a page from an email button': TokenType.EMAIL_BUTTON,
 };
 
 export function expiresAtFor(purpose: Purpose, now: Date = new Date()): Date {

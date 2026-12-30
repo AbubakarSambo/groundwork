@@ -1,3 +1,4 @@
+import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
 import { whatIsOutstandingFor, theTemplateParagraph, withPlacesWhereTheyTellApart, theseForAPhone } from './the-leads-daily-nudge';
 import { sendTheLeadsWeeklyLetters } from '../email/the-leads-weekly-letter';
 import { DUE_ON_AN_EVENT } from '../board/a-fee-note-due-on-an-event';
@@ -72,9 +73,10 @@ describe('the partner is told a fee note fell due on an event', () => {
 
   it('her Friday letter says both first in what moved', async () => {
     const sent: string[][] = [];
-    await sendTheLeadsWeeklyLetters({ prisma: theRecord(), email: { sendTheLeadsWeeklyLetter: jest.fn(async (_t: string, _s: string, lines: string[]) => { sent.push(lines); }) }, frontendUrl: 'http://localhost:5197', everyCheckIn: { anchorIsOn: false, weeklyReport: async () => ({ moved: ['Aisha Kamau is no longer waiting on the client\'s HR manager for the witness statements from the client.'], toDo: [] }) } }, new Date('2026-10-16T14:00:00Z'));
-    const moved = (sent[0] ?? []).find((l) => l.startsWith('Here is what moved this week.')) ?? '';
-    expect(moved).toBe(`Here is what moved this week. ${FN005_SAID} ${THIRD_SAID} Aisha Kamau is no longer waiting on the client's HR manager for the witness statements from the client.`);
+    await sendTheLeadsWeeklyLetters({ prisma: theRecord(), email: { sendTheLeadsWeeklyLetter: jest.fn(async (_t: string, mail: { subject: string; html: string }) => { sent.push(anEmailAsRead(mail).lines); }) }, frontendUrl: 'http://localhost:5197', everyCheckIn: { anchorIsOn: false, weeklyReport: async () => ({ moved: ['Aisha Kamau is no longer waiting on the client\'s HR manager for the witness statements from the client.'], toDo: [] }) } }, new Date('2026-10-16T14:00:00Z'));
+    const from = (sent[0] ?? []).indexOf('What moved');
+    expect(from).toBeGreaterThan(0);
+    expect(sent[0].slice(from + 1, from + 4)).toEqual([FN005_SAID, THIRD_SAID, "Aisha Kamau is no longer waiting on the client's HR manager for the witness statements from the client."]);
   });
 
   it('with the old Release 2 column off, fee notes are still said (always on since 15 November; the column is no longer read)', async () => {

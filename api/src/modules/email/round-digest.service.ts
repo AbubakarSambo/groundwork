@@ -8,12 +8,12 @@ import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from './email.service';
 import type { DeliveryContext } from './delivery.service';
 import { GroundworkEvents, RoundCompletedEvent } from '../../common';
-import { mayNotSend, digestSubject, digestBody, DigestFacts } from './nothing-lands-at-3am';
+import { mayNotSend, digestBody, theDigestByEmail, DigestFacts } from './nothing-lands-at-3am';
 import { theRisksAsThisReaderReadsThem, whenTheRiskWriteUnderWayIsDone, aDayInWords, theDayIn } from '../board/the-risk-writer';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
 import { howManyHaveAnswered } from '../reports/how-many-have-answered';
 import { whatTheStoredReportHasNotReadOf } from '../reports/a-report-is-rebuilt-when-something-new-comes-in';
-import { theFindingsAndTheRisksFor, whatTheReportFoundAndWhatIsAtRisk } from './the-leads-weekly-letter';
+import { theFindingsAndTheRisksFor, theFindingsAndTheRisksOf, whatTheReportFoundAndWhatIsAtRisk } from './the-leads-weekly-letter';
 import { keptOffThePhone } from '../whatsapp/a-check-in-kept-off-the-phone';
 import { theirRosterEntry } from '../suites/a-roster-entry-and-its-sign-in';
 import { ROUND_CLOSED_KIND, TEMPLATES } from '../whatsapp/a-message-outside-the-window';
@@ -97,12 +97,13 @@ export class RoundDigestService {
        04:05 and held to seven, said no risk but "Here is what the report found", the spare parts and the packaging waiting on the Ministry and
        the containers at Apapa, in the same second as her morning's numbered list of the same items. Where the one owner says nothing is untold
        yet (the night, or before her morning), her close message says that the check-in closed and who took part, and nothing it found. */
-    const found = reader.runsIt && !untold ? [] : whatTheReportFoundAndWhatIsAtRisk(reader.runsIt ? { ...report, risks: theirs.map((r) => r.text) } : report);
+    const parts = reader.runsIt && !untold ? {} : reader.runsIt ? { ...report, risks: theirs.map((r) => r.text) } : report;
+    const found = whatTheReportFoundAndWhatIsAtRisk(parts);
     const yours = reader.runsIt || !(count?.expectedIds ?? []).includes(p.id) ? null : await this.theirOwnPart(p.id, base.sessionNumber, (count?.answeredIds ?? []).includes(p.id), (ground as any).organizationId ?? null);
     return {
       ...base,
       ...(yours ? { yours } : {}),
-      ...(found.length ? { found } : {}),
+      ...(found.length ? { found, foundParts: theFindingsAndTheRisksOf(parts) } : {}),
       ...(count ? { participantCount: count.expected, accountsGiven: gave.length } : {}),
       onlyTheirOwn: !reader.runsIt,
       needsAttention: theirs.length, firstActBy: theirs.length ? aDayInWords(theirs[0].risk.actBy) : null,
@@ -241,7 +242,7 @@ export class RoundDigestService {
       return false;
     }
     const context: DeliveryContext = { kind: 'OTHER', groundId, participantId: p.id };
-    await this.email.sendRoundDigest(p.email, digestSubject(facts), digestBody(facts), context);
+    await this.email.sendRoundDigest(p.email, theDigestByEmail(facts), context);
     return !context.outcome || context.outcome === 'sent';
   }
 

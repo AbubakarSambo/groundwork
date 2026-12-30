@@ -1,3 +1,4 @@
+import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
 import { aRiskToldKey, onlyWhatWasSaid, theParagraph } from './the-direct-morning';
 import * as theRecord from '../account/the-record-changed';
 import { tellTheLeadsTheSameDay } from './a-risk-told-the-same-day';
@@ -92,7 +93,7 @@ describe('the same-day message', () => {
     const prints = { story: 's', items: {}, stands: { cold: now } as Record<string, string> };
     jest.spyOn(theRecord, 'theFingerprintsOf').mockImplementation(async () => prints);
     const sent: any[] = [];
-    const risk = { itemId: 'cold', itemName: 'Cold room', text: FAILED, risk: { key: 'k1', actBy: '2026-11-11', cameFrom: null } };
+    const risk = { itemId: 'cold', itemName: 'Cold room', text: FAILED, says: FAILED, risk: { key: 'k1', actBy: '2026-11-11', cameFrom: null } };
     /* Changed 25 December 2026 (recording 11): the same-day message reads the risks as kept, once no write of them is under way. */
     jest.spyOn(theRisks, 'theRisksAsThisReaderReadsThem').mockImplementation(async () => [risk] as any);
     const prisma: any = {
@@ -113,8 +114,11 @@ describe('the same-day message', () => {
   it('goes when the facts under the risk moved after Baraka was told of it, once that day', async () => {
     const w = world('f-warm');
     expect(await tellTheLeadsTheSameDay(w.doors, AT)).toEqual({ told: 1 });
-    expect(w.sent[0][1]).toBe('Cold room needs you today');
-    expect(w.sent[0][2]).toContain(FAILED);
+    /* Changed 30 December 2026 (every email looks right): the email says what happened, in the risk's first sentence, then what to do. */
+    const mail = anEmailAsRead(w.sent[0][2]);
+    expect(w.sent[0][1]).toBe(mail.subject);
+    expect(mail.subject).toMatch(/^Baraka: .*[Cc]old room/);
+    expect(mail.words).toContain(FAILED.split(/(?<=\.) /)[0]);
     /* The facts move again the same day: it does not go again. */
     w.prints.stands.cold = 'f-engineer-called';
     expect(await tellTheLeadsTheSameDay(w.doors, AT)).toEqual({ told: 0 });

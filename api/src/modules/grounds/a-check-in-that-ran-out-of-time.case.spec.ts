@@ -1,3 +1,5 @@
+import { theCheckInClosed } from './a-check-in-closed-by-email';
+import { anEmailAsRead } from '../engagement/an-email-as-it-is-read-for-specs';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -144,13 +146,17 @@ describe('and nothing runs out of time without notice', () => {
  * told about it.
  */
 describe('what the stalled email says', () => {
-  const EMAIL = readFileSync(join(__dirname, '../email/email.service.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-  const stalled = EMAIL.slice(EMAIL.indexOf('async sendStalledNotification('), EMAIL.indexOf('async sendReopenedNotification('));
+  /* Changed 30 December 2026 (every email looks right): read as each of them reads it, no longer out of the sender's code. */
+  const theirs = anEmailAsRead(theCheckInClosed('Freezer sales', 'https://app.test/g', null, 'Grace')).words;
+  const theLeads = anEmailAsRead(theCheckInClosed('Freezer sales', 'https://app.test/g', { answered: 1, of: 4 }, 'Grace')).words;
 
   it('says whose call it is, and that the answers are kept', () => {
-    expect(stalled).not.toContain('either party can reopen the conversation');
-    expect(stalled).toContain('Whoever runs this check-in can give it more time');
-    expect(stalled).toContain('Everything already answered is kept');
+    for (const words of [theirs, theLeads]) expect(words).not.toMatch(/either party|reopen/);
+    expect(theirs).toContain('Grace can give it more time.');
+    expect(theirs).toContain('What you said is saved.');
+    expect(anEmailAsRead(theCheckInClosed('Freezer sales', 'https://app.test/g', null, null)).words).toContain('Whoever runs it can give it more time.');
+    expect(theLeads).toContain('The answer you have is saved.');
+    expect(theLeads).toContain('Give more time');
   });
 });
 

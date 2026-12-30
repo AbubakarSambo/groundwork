@@ -139,7 +139,7 @@ describe("two people's closes arrive after the report was written", () => {
     for (const m of r.sent) {
       const read = text(m.html);
       console.log(`${m.to.toUpperCase()} READS\n${m.subject}\n${read.slice(0, 400)}`);
-      expect(read).toContain('The people in "Depot spend" differ on "Whether the Thika depot spend was sent on Monday".');
+      expect(read).toContain('People see “Whether the Thika depot spend was sent on Monday” differently. The main thing in Depot spend');
       expect(read).not.toMatch(/nothing that people see differently/i);
     }
   });

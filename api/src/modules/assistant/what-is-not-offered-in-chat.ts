@@ -39,6 +39,11 @@ export const NOT_OFFERED_IN_CHAT: NotOffered[] = [
     because: 'An administrator adds a senior person today by sending her name, her email address, her WhatsApp number and the organisation’s approvals to the API. Adding her by telling the assistant, and reading it back before anything is sent, is the next step. What she does after that, such as saying slow down, naming her team or answering the one question, is already done by talking.',
   },
   {
+    area: 'organisation',
+    why: 'the chat is the wrong shape',
+    because: 'The organisation’s logo: a picture an administrator chooses in Settings, sees as the emails will show it, and removes there.',
+  },
+  {
     area: 'direction',
     why: 'the chat is the wrong shape',
     because: 'Release 6 sets the company’s direction on its own page. It is approved team by team, and each person recommits their own goals there. A goal changed by a sentence in chat would skip the lead who approves it.',

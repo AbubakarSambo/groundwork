@@ -46,8 +46,9 @@ describe('letting someone in', () => {
       ['peter@ouma-agencies.co.ke', 'you are in'],
       ['wairimu@baridi.co.ke', 'they are in'],
     ]);
-    /* The address now goes along too, for the sentence of its own the mail says it in when there is no name (review of 1678157c). */
-    expect(sent[1].args).toEqual(['Wairimu', 'Peter Ouma', 'Sales team, Q3', 'peter@ouma-agencies.co.ke']);
+    /* The address now goes along too, for the sentence of its own the mail says it in when there is no name (review of 1678157c).
+       Changed 30 December 2026 (every email looks right): and the organisation, whose assistant the mail is from. */
+    expect(sent[1].args).toEqual(['Wairimu', 'Peter Ouma', 'Sales team, Q3', 'peter@ouma-agencies.co.ke', 'baridi']);
   });
 
   it('and does not write to the admin about her own invitation', async () => {

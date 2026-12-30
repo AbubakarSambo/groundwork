@@ -64,6 +64,7 @@ export const SPACING_ROUTES: SpacingRoute[] = [
   { path: '/boards', url: '/boards', reader: 'lead', label: 'Boards' },
   { path: '/grounds/:id/board', url: `/grounds/${CHECK_IN}/board`, reader: 'lead', label: 'Board' },
   { path: '/grounds/:id/person/:participantId', url: `/grounds/${CHECK_IN}/person/p1`, reader: 'lead', label: 'One person' },
+  { path: '/grounds/:id/still-here/:participantId', url: `/grounds/${CHECK_IN}/still-here/p1`, reader: 'lead', label: 'Should I keep asking them' },
   { path: '/grounds/:id/trace', url: `/grounds/${CHECK_IN}/trace`, reader: 'lead', label: 'Where it started' },
   { path: '/grounds/:id/end', url: `/grounds/${CHECK_IN}/end`, reader: 'lead', label: 'End a check-in' },
   { path: '/grounds/:id/session/:sessionNumber', url: `/grounds/${CHECK_IN}/session/1`, reader: 'lead', label: 'A session report' },

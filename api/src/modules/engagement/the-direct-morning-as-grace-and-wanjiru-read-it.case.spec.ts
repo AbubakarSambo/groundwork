@@ -1,5 +1,7 @@
+import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
 import { sendTheLeadsDailyNudges, whatIsOutstandingFor, theTemplateParagraph, withPlacesWhereTheyTellApart, theseForAPhone, theBoardTheMessageIsAbout } from './the-leads-daily-nudge';
-import { theDirectMorningFor, theParagraph, theEmailParts, theSubject, asServedOnTheBoard } from './the-direct-morning';
+import { theDirectMorningFor, theParagraph, asServedOnTheBoard } from './the-direct-morning';
+import { theMorningByEmail } from './the-morning-by-email';
 import { theFactSaid } from '../account/the-facts-said';
 import { theWaitsAsTheAccountReadsThem } from '../account/the-account';
 import { theNightRunsDatabase, theNightRunsDatabaseWithRecords as theRunKeptAsItWas, whereTheCoachingWasSeenNotToWork, theLeadsBoard, theLeadOf, N } from './the-night-run-bed';
@@ -34,8 +36,7 @@ async function doors(g: 'drop' | 'fees' | 'lit', directMorning: boolean, more: P
       prisma: db,
       whatsapp: { isEnabled: async () => true, hasSaidStop: async () => false, sendFor: jest.fn(async (_o: string, phone: string, text: string, ctx: any) => { sent.push({ phone, text, ctx }); return { sent: true }; }) },
       email: {
-        sendTheLeadsDailyNudge: jest.fn(async (...a: any[]) => { mails.push({ kind: 'nudge', a }); return 'sent'; }),
-        sendTheDirectMorning: jest.fn(async (...a: any[]) => { mails.push({ kind: 'direct', a }); return 'sent'; }),
+        sendTheLeadsDailyNudge: jest.fn(async (...a: any[]) => { const [to, mail] = a; mails.push({ to, ...anEmailAsRead(mail) }); return 'sent'; }),
       },
       boards: {} as any,
       frontendUrl: BASE,
@@ -95,8 +96,11 @@ describe('Grace’s direct morning, Tuesday 20 October, Drop Access (test), from
     expect(all).not.toMatch(/\b(?:PIP|at risk|exit|struggl|weak|strong performer|lazy|pattern|coaching|shared picture|a conversation worth having|settled and still open|described differently)\b/i);
   });
 
-  it('the subject says the gap and the first thing that needs her', () => {
-    expect(theSubject('Grace', [m])).toBe('Grace, 45 short of 120, and Joseph needs your yes on Juja Hardware');
+  /* Changed 30 December 2026 (every email looks right): the number, how many things to do, and Juja Hardware is the first of them. */
+  it('the subject of the email says where the target is and how much there is to do', () => {
+    const mail = anEmailAsRead(theMorningByEmail('Grace', [m], BASE));
+    expect(mail.subject).toBe('Grace: 75 of 120 sold, and 3 things to do today');
+    expect(mail.lines.slice(mail.lines.indexOf('Do today') + 1).slice(0, 2)).toEqual(['Get Joseph an answer from Management', 'Juja Hardware wants 5 units at KES 4,500 instead of 5,000.']);
   });
 
   it('is cut by priority to fit, whole sentences only, and the target’s first line always stays', () => {
@@ -141,14 +145,13 @@ describe('the summary she is sent, with the switch on', () => {
     d.deps.whatsapp.sendFor = jest.fn(async () => ({ sent: false, error: 'Outside the 24-hour service window and no approved template for this message; not sent' }));
     await sendTheLeadsDailyNudges(d.deps, NOW, { onlyTheDirectMorningAt7: true });
     expect(d.mails).toHaveLength(1);
-    const [to, subject, first, parts, label, link] = d.mails[0].a;
-    expect(d.mails[0].kind).toBe('direct');
-    expect(to).toBeTruthy();
-    expect(subject).toBe('Grace, 45 short of 120, and Joseph needs your yes on Juja Hardware');
-    expect(first).toBe('Grace');
-    expect(parts.map((p: any) => p.heading)).toEqual(['Will we reach 120 units sold by 30 October?', 'What needs you today', 'Your team today']);
-    expect(label).toBe('Open your board');
-    expect(link).toBe(`${BASE}/grounds/${DROP}/board`);
+    const [mail] = d.mails;
+    expect(mail.to).toBeTruthy();
+    expect(mail.subject).toBe('Grace: 75 of 120 sold, and 3 things to do today');
+    expect(mail.lines[0]).toBe('Good morning Grace');
+    /* The target, what needs her, and Joseph, whom Groundwork could not move; the fourth thing is counted. */
+    expect(mail.lines).toEqual(expect.arrayContaining(['75 of 120 sold', '47 of them are paid for. The target is for 30 October.', 'Do today', 'Get Joseph an answer from Management', 'Call Joseph', 'Answer Peter', '1 more thing is open on your board.']));
+    expect(mail.links).toEqual([{ words: 'Open your board', url: `${BASE}/grounds/${DROP}/board` }]);
   });
 
   it('at seven where the organisation is, and not before', async () => {
@@ -157,20 +160,19 @@ describe('the summary she is sent, with the switch on', () => {
     expect(d.sent).toHaveLength(0);
   });
 
-  it('missed at seven, it goes by email at the next sweep that morning, once, with the approved headings; never after midday (bug 34)', async () => {
+  it('missed at seven, it goes by email at the next sweep that morning, once, as the same email; never after midday (bug 34)', async () => {
     /* Wairimu's case: no WhatsApp for her, and the first sweep after seven in Nairobi ran at half past nine. */
     const d = await doors('drop', true);
     d.deps.whatsapp.isEnabled = async () => false;
     expect((await sendTheLeadsDailyNudges(d.deps, new Date('2026-10-20T06:30:00Z'), { onlyTheDirectMorningAt7: true })).tried).toBe(1);
     expect(d.sent).toHaveLength(0);
-    expect(d.mails.map((m) => m.kind)).toEqual(['direct']);
-    const [, subject, first, parts, label] = d.mails[0].a;
-    expect(subject).toBe('Grace, 45 short of 120, and Joseph needs your yes on Juja Hardware');
-    expect(first).toBe('Grace');
-    expect(parts[0]).toEqual({ heading: 'Will we reach 120 units sold by 30 October?', lines: ['75 of 120 sold, 47 paid, 45 short, and the open deals cover 40.'] });
-    expect(parts[1].heading).toBe('What needs you today');
-    expect(parts[1].lines[0]).toBe('1. Juja Hardware wants 5 units at KES 4,500 instead of 5,000, and Joseph is waiting for a yes or no from Management, so get it for Joseph.');
-    expect(label).toBe('Open your board');
+    expect(d.mails).toHaveLength(1);
+    const [mail] = d.mails;
+    expect(mail.subject).toBe('Grace: 75 of 120 sold, and 3 things to do today');
+    expect(mail.lines.slice(0, 4)).toEqual(['Good morning Grace', '75 of 120 sold', 'Sold 40 could still come in', '47 of them are paid for. The target is for 30 October.']);
+    const toDo = mail.lines.slice(mail.lines.indexOf('Do today') + 1);
+    expect(toDo.slice(0, 2)).toEqual(['Get Joseph an answer from Management', 'Juja Hardware wants 5 units at KES 4,500 instead of 5,000.']);
+    expect(mail.links.map((l: any) => l.words)).toEqual(['Open your board']);
     /* Once a day: the next sweep and the 9am sweep send nothing more. */
     expect((await sendTheLeadsDailyNudges(d.deps, new Date('2026-10-20T06:45:00Z'), { onlyTheDirectMorningAt7: true })).tried).toBe(0);
     expect((await sendTheLeadsDailyNudges(d.deps, new Date('2026-10-20T08:00:00Z'))).tried).toBe(0);
@@ -186,32 +188,36 @@ describe('Wanjiru’s direct morning, Muchemi & Co (test): fee notes and the lit
     const lit = await theDirectMorningFor(await theNightRunsDatabaseWithRecords('lit', { directMorning: true }), { groundId: N.lit.ground.id, leadUserId: theLeadOf('lit').userId, board: theLeadsBoard('lit'), now: NOW });
     /* Changed 21 October: who to chase, what is marked paid with no proof and "No fee note fell due today." stay on the board; Aisha's record says Groundwork could not move her, and a check-in not made since Friday is Groundwork's to chase. */
     /* Each thing that needs her is numbered across both check-ins since 19 December 2026 (the 19 December demo recording, issue 8). */
-    expect(theEmailParts([fees!, lit!])).toEqual([
-      { heading: 'What is owed, and what is paid, in Fee notes', lines: [
-        'KES 850,000 is owed on 6 fee notes, and 2 of them have no amount on record. 3 of them are marked paid on somebody’s word, with no slip or message on file. Nothing is paid with proof yet.',
-      ] },
-      { heading: 'What needs you today, in Fee notes', lines: [
-        '1. Nyota Logistics disputes FN-008, saying the contract review was billed twice, and Brian follows it up, so decide whether to correct it.',
-        '2. Brian is waiting on you for guidance on how to proceed with the double-billing claim, since Monday 12 October.',
-      ] },
-      { heading: 'Your team today, in Fee notes', lines: [
-        '3. Aisha said 4 times that a client had paid with nothing on file, and took 1 back later. Groundwork asked for the proof and has coached Aisha since Monday 19 October, and nothing has changed, so call Aisha.',
-      ] },
-      { heading: 'What needs you today, in Litigation team daily', lines: [
-        "4. Brian is waiting for the court's e-filing portal to be working, since Tuesday 13 October.",
-        '5. Brian is waiting on you about the Nyota Logistics fee dispute, since Thursday 15 October.',
-        /* Changed 1 December 2026 (Halden round 3, group 11, rule 2): the report's open gap ("People said different things about ...,
-           so settle it with them.") is no longer a morning line; it stays on the board under what needs deciding. */
-      ] },
-      /*
-       * Changed 22 November: David is no longer in "Your team today". The coaching he was given after his Wednesday check-in was "name the
-       * item, what changed and the day", and since run 7 (landed 20 November) it is judged only on that, never on whether he was on time; a
-       * check-in he missed is not proof it failed (fix plan 16 November, group 5). One of his three check-ins up to Wednesday did it, and one of
-       * the two he did since (Thursday) did, so it got better, and the morning does not tell Wanjiru to call him. This spec pinned the rule
-       * from before, where his late Thursday and Friday read as worse.
-       */
-        ]);
-    expect(theSubject('Wanjiru', [fees!, lit!])).toBe('Wanjiru, KES 850,000 owed, and Nyota Logistics disputes FN-008');
+    const listed = theParagraph([fees!, lit!], 5000);
+    expect(listed.items).toEqual([
+      'Nyota Logistics disputes FN-008, saying the contract review was billed twice, and Brian follows it up, so decide whether to correct it.',
+      'Brian is waiting on you for guidance on how to proceed with the double-billing claim, since Monday 12 October.',
+      'Aisha said 4 times that a client had paid with nothing on file, and took 1 back later. Groundwork asked for the proof and has coached Aisha since Monday 19 October, and nothing has changed, so call Aisha.',
+      "Brian is waiting for the court's e-filing portal to be working, since Tuesday 13 October.",
+      'Brian is waiting on you about the Nyota Logistics fee dispute, since Thursday 15 October.',
+      /* Changed 1 December 2026 (Halden round 3, group 11, rule 2): the report's open gap ("People said different things about ...,
+         so settle it with them.") is no longer a morning line; it stays on the board under what needs deciding. */
+    ]);
+    expect(listed.text).toContain('KES 850,000 is owed on 6 fee notes, and 2 of them have no amount on record. 3 of them are marked paid on somebody’s word, with no slip or message on file. Nothing is paid with proof yet.');
+    /*
+     * Changed 22 November: David is no longer in "Your team today". The coaching he was given after his Wednesday check-in was "name the
+     * item, what changed and the day", and since run 7 (landed 20 November) it is judged only on that, never on whether he was on time; a
+     * check-in he missed is not proof it failed (fix plan 16 November, group 5). One of his three check-ins up to Wednesday did it, and one of
+     * the two he did since (Thursday) did, so it got better, and the morning does not tell Wanjiru to call him. This spec pinned the rule
+     * from before, where his late Thursday and Friday read as worse.
+     */
+    expect(listed.text).not.toMatch(/call David/);
+    /* Changed 30 December 2026 (every email looks right): the email says the number, three things to do over both check-ins, and how many more. */
+    const mail = anEmailAsRead(theMorningByEmail('Wanjiru', [fees!, lit!], BASE));
+    expect(mail.subject).toBe('Wanjiru: 0 of 6 fee notes paid, and 3 things to do today');
+    expect(mail.lines.slice(mail.lines.indexOf('Do today'))).toEqual([
+      'Do today',
+      'Finish filing the reply, or agree a new date', 'It has been open the longest. In Litigation team daily.',
+      'Decide what to do about FN-008', 'Nyota Logistics disputes it. They say the contract review was billed twice. In Fee notes.',
+      'Call Aisha', 'Aisha said 4 times that a client had paid with nothing on file, and took 1 back later. In Fee notes.',
+      '5 more things are open on your board.', 'Open your boards',
+    ]);
+    expect(mail.words).not.toMatch(/call David/i);
   });
 });
 

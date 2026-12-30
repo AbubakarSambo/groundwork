@@ -1,3 +1,4 @@
+import { theLinesOf } from '../email/a-mail-as-it-is-read-for-specs';
 import { AComplaintIsToldListener } from './a-complaint-is-told.listener';
 import { THE_ASSESSMENT_KIND } from './the-assessment';
 
@@ -40,7 +41,7 @@ function amina() {
     },
   };
   const mails: string[][] = [];
-  const email: any = { sendTeamAlert: jest.fn(async (_to: string, _subject: string, lines: string[]) => { mails.push(lines); return { sent: true }; }) };
+  const email: any = { sendAnAppealOrAComplaint: jest.fn(async (_to: string, mail: { subject: string; html: string }) => { mails.push(theLinesOf(mail)); return { sent: true }; }) };
   const listener = new AComplaintIsToldListener(prisma, email, undefined);
   const readAgain = (a: any) => { report = a; return listener.onAssessmentReady({ checkInId: 'ci-j', groundId: 'g', participantId: 'p-joyce', sessionNumber: 1, howItEnded: 'finished by the person' }); };
   return { readAgain, mails, email };
@@ -68,10 +69,10 @@ describe('a complaint in a session opened again, read after each of three answer
 
   it('a mail the service could not send gives its key back, so the next read tells her', async () => {
     const { readAgain, mails, email } = amina();
-    email.sendTeamAlert.mockImplementationOnce(async () => ({ sent: false }));
+    email.sendAnAppealOrAComplaint.mockImplementationOnce(async () => ({ sent: false }));
     await readAgain(assessment([{ what: 'Daniel shouts at her in front of customers.', from: [2] }]));
     await readAgain(assessment([{ what: 'Daniel shouts at her in front of customers.', from: [2] }]));
-    expect(email.sendTeamAlert).toHaveBeenCalledTimes(2);
+    expect(email.sendAnAppealOrAComplaint).toHaveBeenCalledTimes(2);
     expect(mails).toHaveLength(1);
   });
 });

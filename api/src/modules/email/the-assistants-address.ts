@@ -10,9 +10,6 @@
  * not agreed to be read by anything, and it keeps its own path (a-message-sent-to-us.ts).
  */
 
-import type { DeliveryContext } from './delivery.service';
-import { isAMadeUpWorkspaceName, theNameAfterAsk } from '../assistant/ask-name';
-
 const DEFAULT_DOMAIN = 'myground.work';
 const LOCAL_PART = 'assistant';
 /* A slug is lower-case letters, digits and hyphens (Organization.slug). Anything else is not ours. */
@@ -75,51 +72,4 @@ export function whichOrganisationAmongThese(addresses: Array<string | null | und
   /* Written to Groundwork itself rather than to an organisation's assistant: the slug is worked out from who wrote. */
   for (const a of addresses) if (isTheAssistantItself(a, env)) return { slug: null, address: theAssistantItself(env) };
   return null;
-}
-
-/**
- * The assistant address of the organisation a reminder or an invitation belongs to, or null for everything else (sign-in links, lead
- * invitations, billing). Read here, beside the address itself, so the email copy file holds copy and no lookups.
- */
-export async function theAssistantTheyCanReplyTo(prisma: any, context?: DeliveryContext): Promise<string | null> {
-  if (!context || (context.kind !== 'REMINDER' && context.kind !== 'PARTICIPANT_INVITE')) return null;
-  try {
-    const found = context.participantId
-      ? await prisma.groundParticipant.findUnique({ where: { id: context.participantId }, select: { ground: { select: { organization: { select: { slug: true } } } } } })
-      : context.groundId
-        ? await prisma.ground.findUnique({ where: { id: context.groundId }, select: { organization: { select: { slug: true } } } })
-        : null;
-    const slug: string | undefined = (found?.ground ?? found)?.organization?.slug;
-    return slug ? theAssistantsAddress({ slug }) : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * WHO A MAIL IS FROM, AS THE READER SEES IT (the 21 December demo run, round 6 group C item 2). Every mail said "Groundwork" as its sender while
- * everything in it spoke as the organisation's assistant, "Ask Halden Abuja". The name is the assistant's (askName's short name, theNameAfterAsk),
- * for the organisation the mail is about: the one its Reply-To reaches, else the check-in or place it is for, else the reader's own organisation.
- * Where no organisation is known (a sign-in link to somebody new), the configured sender stays. The address never changes.
- */
-export async function whoAMailIsFrom(
-  prisma: any,
-  configured: string,
-  mail: { to: string; replyTo?: string | null },
-  context?: DeliveryContext,
-): Promise<string> {
-  const address = (configured.match(/<([^>]+)>\s*$/)?.[1] ?? configured).trim();
-  try {
-    const slug = whichOrganisationWasWrittenTo(mail.replyTo);
-    const org: { name: string | null } | null =
-      (slug ? await prisma.organization.findFirst({ where: { slug }, select: { name: true } }) : null)
-      ?? (context?.participantId ? (await prisma.groundParticipant.findUnique({ where: { id: context.participantId }, select: { ground: { select: { organization: { select: { name: true } } } } } }))?.ground?.organization : null)
-      ?? (context?.groundId ? (await prisma.ground.findUnique({ where: { id: context.groundId }, select: { organization: { select: { name: true } } } }))?.organization : null)
-      ?? (await prisma.user.findFirst({ where: { email: { equals: mail.to.trim(), mode: 'insensitive' } }, select: { organization: { select: { name: true } } } }))?.organization
-      ?? null;
-    const named = org?.name && !isAMadeUpWorkspaceName(org.name) ? `Ask ${theNameAfterAsk(org.name)}` : null;
-    return named ? `${/[",;:<>@[\]\\]/.test(named) ? JSON.stringify(named) : named} <${address}>` : configured;
-  } catch {
-    return configured;
-  }
 }

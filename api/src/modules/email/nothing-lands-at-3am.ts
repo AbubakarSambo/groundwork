@@ -1,3 +1,5 @@
+import { aNumber, button, circles, headline, list, sayAll, section, type AWrittenEmail } from './the-email-parts';
+
 /**
  * WHEN A MAIL MAY GO, AND WHAT IT MAY SAY.
  *
@@ -147,6 +149,8 @@ export type DigestFacts = {
    * is not said again.
    */
   found?: string[];
+  /** The same, apart, for the email's own layout. */
+  foundParts?: { findings: string[]; risks: string[] };
   /**
    * THEIR OWN PART OF IT, FOR SOMEBODY WHO IS ASKED IN IT (channels month, run 13, R13-7). Faith and Zawadi read only "3 of 4 people checked in"
    * and a link, and Zawadi, the one who had not checked in, was never told so. Whether they answered this one, from the one count, and their
@@ -167,8 +171,31 @@ export function theirOwnPart(y: NonNullable<DigestFacts['yours']>): string[] {
   return [`You did not check in for this one. You can still send me your update, and it will count.${next?.when ? ` The next one opens ${next.when}.` : ''}`];
 }
 
-export function digestSubject(f: DigestFacts): string {
-  return `${f.groundLabel} - check-in ${f.sessionNumber} is complete`;
+/** THE CLOSE MESSAGE, BY EMAIL. The same facts as `digestBody`, which is what WhatsApp says, in the email's own layout. */
+export function theDigestByEmail(f: DigestFacts): AWrittenEmail {
+  const of = f.participantCount;
+  const gave = f.accountsGiven ?? of;
+  const all = gave >= of;
+  const y = f.yours;
+  const next = y?.next;
+  const theirs = !y ? null
+    : y.answered ? `Your answer is in.${next?.openNow ? ` Check-in ${next.number} is open now.` : next?.when ? ` The next one opens ${next.when}.` : ''}`
+      : next?.openNow ? `You missed this one. Check-in ${next.number} is open now, so you can still send your update, and it will count.`
+        : `You missed this one. You can still send me your update, and it will count.${next?.when ? ` The next one opens ${next.when}.` : ''}`;
+  const findings = f.foundParts?.findings ?? [];
+  const risks = f.foundParts?.risks ?? [];
+  const n = f.needsAttention;
+  const by = !f.firstActBy ? '' : f.firstActByIs === 'past' ? ' now' : f.firstActByIs === 'today' ? ' today' : ` by ${f.firstActBy}`;
+  const attention = n && !findings.length && !risks.length ? `${n} ${n === 1 ? 'thing' : 'things'}${f.onlyTheirOwn ? ' in your part of the work' : ''} ${n === 1 ? 'needs' : 'need'} somebody to act${by}. The board shows what to do.` : null;
+  const headlineSaid = all ? 'Everybody has checked in' : `${f.groundLabel} has closed`;
+  return {
+    subject: all ? `Everybody has checked in: ${f.groundLabel}` : `${f.groundLabel} has closed. ${gave} of ${of} checked in`,
+    html: headline(headlineSaid)
+      + aNumber({ colour: all ? 'green' : 'amber', n: gave, after: `of ${of} ${all ? 'took part' : 'checked in'}`, picture: circles(gave, of) })
+      + sayAll(theirs, findings.length > 0 && `The main thing the report found: ${findings[0]}`, ...findings.slice(1), attention)
+      + (risks.length ? section('What could go wrong') + list(risks) : '')
+      + button(f.permalink, findings.length ? 'Read the report' : 'See the board'),
+  };
 }
 
 /**

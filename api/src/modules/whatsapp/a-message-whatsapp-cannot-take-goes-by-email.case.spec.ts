@@ -96,7 +96,7 @@ describe('a message WhatsApp cannot take goes by email instead (point 2)', () =>
     const said = itIsDueTomorrow({ firstName: 'Amos', label: 'Sales team, Q4' }, new Date('2026-10-13T09:00:00Z'));
     await wa.sendFor('org-drop', '+254700300007', said.text, { checkInId: 'ci-amos', kind: said.kind, params: said.params });
     expect(mails[0].text).toBe('Hi Amos, your check-in for Sales team, Q4 is due tomorrow, Tuesday 13 October. You can answer it in Groundwork whenever suits you before then.');
-    expect(mails[0].link).toEqual({ label: 'Open your check-in', url: 'https://myground.work/checkin/ci-amos' });
+    expect(mails[0].link).toEqual({ label: 'Check in', url: 'https://myground.work/checkin/ci-amos' });
     expect(mails[0].sender).toBe(BY_EMAIL_ROUTINE);
     expect(ROUTINE_EMAILS.has(BY_EMAIL_ROUTINE)).toBe(true);
   });

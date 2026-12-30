@@ -1,3 +1,5 @@
+/* Changed 30 December 2026 (every email looks right): the letter is an email made of the shared parts, so its words are read off the email itself. */
+import { theWordsOf } from './a-mail-as-it-is-read-for-specs';
 import { CLOSED_BY_THE_CLOCK } from '../../common/closed-by-the-clock';
 import { NOT_A_QUIET_CLOSE } from '../grounds/an-answer-includes-a-refusal';
 import { theLeadsLetter, theWeekOf } from './the-leads-weekly-letter';
@@ -33,12 +35,14 @@ describe("the lead's weekly letter keeps Jared's missed check-in in the count", 
     expect(w.checkedIn).toBe(3);
     expect(w.notYet).toEqual(['Jared']);
     const letter = theLeadsLetter([w])!;
-    const text = [letter.subject, ...letter.lines].join(' ');
+    const mail = letter.mail('https://x.test');
+    const text = `${mail.subject} ${theWordsOf(mail)}`;
     /* Changed in the group 15 review (R12): the weekly letter's body keeps who did not check in, by name, in one sentence, and drops the other counts. */
-    expect(letter.subject).toBe('This week, three of four people checked in');
-    expect(letter.lines.join(' ')).toContain('Jared did not check in this week.');
+    expect(mail.subject).toBe('Your team’s week: 3 of 4 checked in');
+    expect(text).toContain('3 of 4 checked in');
+    expect(text).toContain('Jared did not check in this week.');
     expect(text).toContain('Jared');
-    expect(text).not.toContain('all four people checked in');
+    expect(text).not.toMatch(/all four people checked in|4 of 4/);
     expect(text).not.toMatch(/\bEsther\b|\byou\b has not/);
   });
 });

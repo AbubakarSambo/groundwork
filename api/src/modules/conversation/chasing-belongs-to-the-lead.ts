@@ -1,3 +1,4 @@
+import { b, button, headline, quoted, rows, say, sayAll, t, type AWrittenEmail } from '../email/the-email-parts';
 import { ABOUT_HOW_LONG } from '../../common/how-long-a-check-in-takes';
 import { namesWithTheRestCounted } from '../engagement/a-name-to-call-them';
 import { aNumberInWords } from '../engagement/a-number-in-words';
@@ -110,10 +111,7 @@ export function whatToDoToday(input: {
   return { do: 'nothing', because: 'not a day this ground chases on' };
 }
 
-export interface TheLeadsEmail {
-  subject: string;
-  text: string;
-}
+export type TheLeadsEmail = AWrittenEmail;
 
 /** One check-in's part of what the lead is told. */
 export interface WhoHasNotStartedOn {
@@ -129,30 +127,17 @@ export interface WhoHasNotStartedOn {
 
 const listOf = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 const upFirst = (t: string) => `${t.charAt(0).toUpperCase()}${t.slice(1)}`;
-/** A count or "Someone" is not a name, so after "Hi Mira," it is not given a capital. A name keeps its own. */
-const afterAComma = (listed: string) => (/^(Someone|\w+ people)$/.test(listed) ? `${listed.charAt(0).toLowerCase()}${listed.slice(1)}` : listed);
 
 /** What is said of one check-in: who has not started it, what Groundwork did, and that the reminders have stopped. Said once, never twice. */
-function whatIsSaidOf(g: WhoHasNotStartedOn, inFull: boolean): { who: string; did: string; ownLine: string; have: string } {
+function whatIsSaidOf(g: WhoHasNotStartedOn): { who: string; did: string; have: 'has' | 'have' } {
   const names = namesWithTheRestCounted(g.whoHasNotStarted, aNumberInWords);
-  const listed = listOf(names);
   const one = g.whoHasNotStarted.length === 1;
-  const have = one && names[0] !== 'you' ? 'has' : 'have';
-  const reminded = namesWithTheRestCounted(g.remindedNames ?? g.whoHasNotStarted, aNumberInWords);
-  const all = (g.remindedNames ?? g.whoHasNotStarted).length === g.whoHasNotStarted.length;
-  const nobodyNamed = names.length === 1 && (names[0] === 'Someone' || / people$/.test(names[0]));
-  /* "Them" for several, the name for one named person, "that person" for one with no name. */
-  const them = one ? (nobodyNamed ? 'that person' : names[0]) : 'them';
-  const theLast = g.lastRemindedOn ? `, the last time on ${g.lastRemindedOn}` : g.chasedOn.length ? `, on day ${g.chasedOn.join(', day ')}` : '';
-  const did = reminded.length === 0
-    ? `Groundwork has stopped sending ${them} reminders.`
-    : `Groundwork reminded ${all ? them : listOf(reminded)}${theLast}, and has now stopped reminding ${all ? them : (g.remindedNames ?? []).length === 1 ? 'that person' : 'those people'}.`;
-  return {
-    who: listed,
-    did,
-    have,
-    ownLine: g.leadIsOpenToo ? ` Your own check-in${inFull ? ` on "${g.groundLabel}"` : ''} is still open too.` : '',
-  };
+  const really = g.remindedNames ?? g.whoHasNotStarted;
+  const last = g.lastRemindedOn ? `, the last one on ${g.lastRemindedOn}` : '';
+  const did = !really.length ? 'I won’t send any reminders.'
+    : really.length === g.whoHasNotStarted.length ? `I’ve sent ${one ? '' : 'them '}reminders${last}, and I won’t send more.`
+      : `I’ve reminded ${listOf(namesWithTheRestCounted(really, aNumberInWords))}${last}, and I won’t send more.`;
+  return { who: listOf(names), did, have: one && names[0] !== 'you' ? 'has' : 'have' };
 }
 
 /**
@@ -168,43 +153,23 @@ function whatIsSaidOf(g: WhoHasNotStartedOn, inFull: boolean): { who: string; di
 export function theOneEmailForTheLead(input: { leadName: string | null; grounds: WhoHasNotStartedOn[]; link: string }): TheLeadsEmail | null {
   const grounds = input.grounds.filter((g) => g.whoHasNotStarted.length > 0);
   if (grounds.length === 0) return null;
-  const hi = input.leadName?.trim() && !input.leadName.includes('@') ? `Hi ${input.leadName.trim()},` : 'Hi,';
-
-  if (grounds.length === 1) {
+  const several = grounds.length > 1;
+  const yours = (about: string) => quoted(`I’d like to know what you think${about}. It takes ${ABOUT_HOW_LONG}. Reply and I’ll send you a new link.`, 'You could send this');
+  if (!several) {
     const g = grounds[0];
-    const s = whatIsSaidOf(g, false);
+    const s = whatIsSaidOf(g);
     return {
-      subject: `${upFirst(s.who)} ${s.have} not started "${g.groundLabel}"${(g.remindedNames ?? g.whoHasNotStarted).length ? ', and Groundwork has reminded them' : ''}`,
-      text: [
-        `${hi} ${afterAComma(s.who)} ${s.have} not started the check-in on "${g.groundLabel}".${s.ownLine}`,
-        '',
-        s.did,
-        '',
-        'If you still want their view, a short note from you is the next step. You can send a fresh link from the check-in page with Resend invite.',
-        '',
-        `You could write, "I would value your view on ${g.groundLabel}. It takes ${ABOUT_HOW_LONG}, and I will send you a fresh link if you reply."`,
-        '',
-        input.link,
-      ].join('\n'),
+      subject: `${s.who} ${s.have}n’t started: ${g.groundLabel}`,
+      html: headline(`${upFirst(s.who)} ${s.have}n’t started`)
+        + sayAll(t`${s.did} The check-in is ${b(g.groundLabel)}. A short note from you is the best next step.`, g.leadIsOpenToo && 'Your own check-in is still open too.')
+        + yours(` about ${g.groundLabel}`) + button(input.link, 'Send a new link'),
     };
   }
-
-  const parts = grounds.flatMap((g) => {
-    const s = whatIsSaidOf(g, true);
-    return [`On "${g.groundLabel}", ${afterAComma(s.who)} ${s.have} not started.${s.ownLine} ${s.did}`, ''];
-  });
   return {
-    subject: 'Some of the people you invited have not started their check-ins',
-    text: [
-      `${hi} some of the people you invited have not started. Here is who, check-in by check-in.`,
-      '',
-      ...parts,
-      'If you still want their view, a short note from you is the next step. You can send a fresh link from each check-in page with Resend invite.',
-      '',
-      `You could write, "I would value your view. It takes ${ABOUT_HOW_LONG}, and I will send you a fresh link if you reply."`,
-      '',
-      input.link,
-    ].join('\n'),
+    subject: 'Some people haven’t started their check-ins',
+    html: headline('Some people haven’t started')
+      + rows(grounds.map((g) => { const s = whatIsSaidOf(g); return { title: g.groundLabel, line: `${upFirst(s.who)} ${s.have}n’t started. ${s.did}${g.leadIsOpenToo ? ' Your own is still open too.' : ''}` }; }))
+      + say('A short note from you is the best next step.') + yours('') + button(input.link, 'Send a new link'),
   };
 }
 

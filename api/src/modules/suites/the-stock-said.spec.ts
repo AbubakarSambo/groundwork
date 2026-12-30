@@ -1,6 +1,6 @@
 import { STOCK_PROMPT, readWhatTheStockSays, stockSaidForAsk, theListForTheModel, whatWasDoneSaid, whatWasDoneSaidInBlocks, WHAT_THE_STOCK_LIST_KEEPS, ONLY_THE_KEEPER, anItemSaid, howMany, type AStockItem } from './the-stock-said';
 import { asAnEmail, asATextMessage } from '../public-api/a-reply-reads-as-a-text-message';
-import { inParagraphs } from '../email/email.service';
+import { inParagraphs } from '../email/the-email-parts';
 import { greeted } from '../email/a-forward-from-a-team-member';
 import { thePlaces, whatAFileIsFor } from '../assistant/what-a-file-is-for';
 
@@ -124,10 +124,10 @@ describe('what Comfort reads back', () => {
       'If any line is wrong, tell me the item and its right count.',
     ].join('\n'));
     const html = inParagraphs(mail);
-    expect(html).toContain('<p>Done. The stock list now has 2 items.</p><table');
+    expect(html).toMatch(/>Done\. The stock list now has 2 items\.<\/p><table/);
     expect(html.match(/<th [^>]*>([^<]*)<\/th>/g)!.map((t) => t.replace(/<[^>]+>/g, ''))).toEqual(['Item', 'How many', 'Where it is kept', 'Supplier']);
     expect(html.match(/<tr><td [^>]*>([^<]*)<\/td>/g)!.map((t) => t.replace(/<[^>]+>/g, ''))).toEqual(['A4 printer paper', 'HP 26A toner cartridges']);
-    expect(html).toContain('>3</td><td style="padding:4px 10px 4px 0;border-bottom:1px solid #F7F1E5;font-size:13px">Store room</td>');
+    expect(html).toMatch(/>3<\/td><td [^>]*>Store room<\/td>/);
     expect(html).not.toContain('| Item');
     expect(asATextMessage(reply)).toBe([
       'Done. The stock list now has 2 items.',
@@ -138,7 +138,8 @@ describe('what Comfort reads back', () => {
   });
 
   it('an email with no table is drawn as paragraphs, as before', () => {
-    expect(inParagraphs('Hello Ada,\n\nDone. There are now 17 boxes of printer paper in stock.\nThank you.')).toBe('<p>Hello Ada,</p><p>Done. There are now 17 boxes of printer paper in stock.<br>Thank you.</p>');
+    /* Changed 30 December 2026 (every email looks right): each paragraph carries the design's own size and colour, so the style is left out of what is compared. */
+    expect(inParagraphs('Hello Ada,\n\nDone. There are now 17 boxes of printer paper in stock.\nThank you.').replace(/ style="[^"]*"/g, '')).toBe('<p>Hello Ada,</p><p>Done. There are now 17 boxes of printer paper in stock.<br>Thank you.</p>');
   });
 
   it('more out than the list holds is refused in a sentence', () => {

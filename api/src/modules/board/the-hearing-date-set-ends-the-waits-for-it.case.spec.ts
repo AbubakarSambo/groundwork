@@ -1,3 +1,4 @@
+import { anEmailAsRead } from '../engagement/an-email-as-it-is-read-for-specs';
 import { fileTheFeeNotesDueOnAnEvent } from './a-fee-note-due-on-an-event';
 import { theWorldWithTheLitigationDaily, thePrismaFor } from './__fixtures__/the-collections-record-for-specs';
 import { MUCHEMI_LITIGATION, MUCHEMI_LITIGATION_SESSIONS, MUCHEMI_FEE_NOTES } from '../grounds/__fixtures__/muchemi-and-co';
@@ -45,8 +46,8 @@ describe('the hearing date set ends the waits for it', () => {
       { what: 'the KES 120,000 from Baraka Hardware for FN-006', clearedAt: null },
     ];
     const open = rows.filter((w) => !w.clearedAt).map((w) => ({ what: w.what, from: null }));
-    const lines = theirWeekInWords('Njeri', { kept: null, open: [], waitingOnYou: [], waitingOn: open } as any)!.lines;
+    const { lines } = anEmailAsRead(theirWeekInWords('Njeri', { kept: null, open: [], waitingOnYou: [], waitingOn: open } as any, 'https://app.test/work')!);
     expect(lines.join(' ')).not.toContain('the hearing date to be set');
-    expect(lines).toContain('You are waiting for "the KES 120,000 from Baraka Hardware for FN-006".');
+    expect(lines).toContain('You’re waiting for the KES 120,000 from Baraka Hardware for FN-006.');
   });
 });

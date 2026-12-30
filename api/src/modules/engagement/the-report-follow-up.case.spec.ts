@@ -1,5 +1,6 @@
 /* Changed 22 November 2026 (release test): "handoffs" in what a lead reads is work jargon, so the mails say "people are still waiting on two things" and the like; the expectations below follow the new words. */
-import { sendTheReportFollowUps, theFollowUpWords, cutAtAWord } from './the-report-follow-up';
+import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
+import { sendTheReportFollowUps, theFollowUpWords } from './the-report-follow-up';
 import { ENGAGEMENT_MOMENT_KEY as RELEASE_MOMENT_KEY } from './the-engagement-release-moment';
 
 /**
@@ -30,7 +31,7 @@ function world(opts: { counts?: any; nextSession?: boolean; told?: boolean; outc
        owner (theWaitsEndedBetween), which reads the rows and their days rather than counting rows marked cleared. */
     groundDependency: { count: jest.fn(async () => c.waiting), findMany: jest.fn(async () => Array.from({ length: c.cleared }, () => ({ status: 'CLEARED', clearedAt: new Date(WENT_OUT.getTime() + 60_000) }))) },
   };
-  const email = { sendTheReportFollowUp: jest.fn(async (to: string, subject: string, lines: string[], linkLabel: string, linkUrl: string) => { sent.push({ to, subject, lines, linkLabel, linkUrl }); return opts.outcome ?? 'sent'; }) };
+  const email = { sendTheReportFollowUp: jest.fn(async (to: string, mail: { subject: string; html: string }) => { sent.push({ to, ...anEmailAsRead(mail) }); return opts.outcome ?? 'sent'; }) };
   return { run: () => sendTheReportFollowUps({ prisma, email, frontendUrl: 'https://app.test/' }, NOW), sent, asked, told, checkInWhere };
 }
 
@@ -40,22 +41,25 @@ describe('what Wairimu reads a week after the report', () => {
     expect(await w.run()).toEqual({ tried: 1 });
     expect(w.sent).toHaveLength(1);
     expect(w.sent[0].to).toBe('wairimu@x.test');
-    expect(w.sent[0].subject).toBe('Three things on "Sales team, Q4" moved after the report, and people wait on three things');
-    expect(w.sent[0].subject.length).toBeLessThan(100);
+    expect(w.sent[0].subject).toBe('What has changed since your report');
     expect(w.sent[0].lines).toEqual([
-      expect.stringMatching(/^Hello Wairimu\. The report for "Sales team, Q4" went out on .*12.*\.$/),
-      'Since then, two things people said they would do were done and people stopped waiting on one thing.',
-      'People are still waiting on three things and four things people said they would do are still open.',
-      'Groundwork suggests running the same check-in again, because some things have moved and some have not, and asking the same people again shows which.',
+      'A week after your report', 'This is about Sales team, Q4.',
+      'Since then',
+      'Done: two things people said they would do', 'Cleared: people stopped waiting for one thing',
+      'Still waiting: three things people need from somebody', 'Still open: four things people said they would do',
+      'What to do next',
+      'I suggest running the same check-in again, because some things have moved and some have not, and asking the same people again shows which.',
+      'See where it stands',
     ]);
-    expect(w.sent[0].linkUrl).toBe('https://app.test/grounds/g1/board');
+    expect(w.sent[0].links).toEqual([{ words: 'See where it stands', url: 'https://app.test/grounds/g1/board' }]);
   });
 
   it('when nothing was marked done, says so plainly and does not pretend a change', () => {
-    const w = theFollowUpWords('Wairimu', 'Sales team, Q4', WENT_OUT, { done: 0, cleared: 0, waiting: 2, open: 0 });
-    expect(w.subject).toBe('People on "Sales team, Q4" still wait on two things, and nothing has moved since the report');
-    expect(w.lines[1]).toBe('Since then, nothing has been marked done or cleared.');
-    expect(theFollowUpWords('W', 'X', WENT_OUT, { done: 0, cleared: 0, waiting: 0, open: 0 }).subject).toBe('Nothing has been marked done or cleared on "X" since the report went out');
+    const w = anEmailAsRead(theFollowUpWords('Sales team, Q4', { done: 0, cleared: 0, waiting: 2, open: 0 }, 'https://app.test/b'));
+    expect(w.lines.slice(1, 5)).toEqual(['This is about Sales team, Q4.', 'Since then', 'Nothing has been marked done.', 'Still waiting: two things people need from somebody']);
+    expect(w.words).not.toMatch(/Done:|Cleared:/);
+    const still = anEmailAsRead(theFollowUpWords('X', { done: 0, cleared: 0, waiting: 0, open: 0 }, 'https://app.test/b'));
+    expect(still.lines.slice(2, 5)).toEqual(['Since then', 'Nothing has been marked done.', 'What to do next']);
   });
 
   it('says it once: not again after it went, and again another day if it was refused', async () => {
@@ -98,10 +102,3 @@ describe('who is not followed up', () => {
   });
 });
 
-describe('a long check-in name in a subject', () => {
-  it('is cut at a word, never in the middle of one', () => {
-    expect(cutAtAWord('Sales pipeline review for East Africa and the Gulf', 30)).toBe('Sales pipeline review for East...');
-    expect(cutAtAWord('Sales team, Q4', 30)).toBe('Sales team, Q4');
-    expect(cutAtAWord('Supercalifragilisticexpialidocious-pipeline-review', 30)).toMatch(/^Supercalifragilisticexpialid.*\.\.\.$/);
-  });
-});

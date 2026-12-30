@@ -1,3 +1,4 @@
+import { aNumber, button, facts, headline, sayAll, section, type AWrittenEmail } from '../email/the-email-parts';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { UserRole } from '@prisma/client';
@@ -58,39 +59,32 @@ export function daysLeftInItsDay(until: Date, now: Date, zone: string): number {
 
 const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
 
-/** What a month will cost, in sentences, from the same lines Plan and billing shows. */
-export function whatItWillCost(orgName: string, after: { month: AMonth; planLabel: string; people: number }): string[] {
+/** What a month will cost, one line each, from the same lines Plan and billing shows. */
+export function whatItWillCost(after: { month: AMonth; planLabel: string; people: number }): [string, string][] {
   const m = after.month;
-  const out: string[] = [];
-  out.push(m.included === null
-    ? `${orgName} has ${people(after.people)}. The ${after.planLabel} plan is ${dollarsOf(m.planCents)} a month.`
-    : `${orgName} has ${people(after.people)}. The ${after.planLabel} plan is ${dollarsOf(m.planCents)} a month, and it includes ${m.included} seats.`);
-  if (m.extraSeats > 0) {
-    out.push(`You have ${m.extraSeats} ${m.extraSeats === 1 ? 'seat' : 'seats'} more than that, at ${dollarsOf(m.extraSeatCents)} each, which is ${dollarsOf(m.extraSeatsCents)} a month.`);
-  }
-  out.push(`That is ${dollarsOf(m.totalCents)} a month in all.`);
-  return out;
+  return [
+    [m.included === null ? `${after.planLabel} plan, ${people(after.people)}` : `${after.planLabel} plan, ${m.included} seats`, dollarsOf(m.planCents)],
+    ...(m.extraSeats > 0 ? [[`${m.extraSeats} more ${m.extraSeats === 1 ? 'seat' : 'seats'}, at ${dollarsOf(m.extraSeatCents)} each`, dollarsOf(m.extraSeatsCents)] as [string, string]] : []),
+    ['Total', dollarsOf(m.totalCents)],
+  ];
 }
 
 /** What happens once the free month is over and nobody has chosen a plan: the four weeks, then the pause. */
-export function whatHappensWithoutAPlan(orgName: string, weeks: number): string {
-  return `If you do not choose a plan by then, everything at ${orgName} keeps working for ${theTimeLeft(weeks * 7)} after that, and then Groundwork pauses until you do. Nothing is deleted.`;
+export function whatHappensWithoutAPlan(weeks: number): string {
+  return `If you don’t choose by then, everything still works for ${theTimeLeft(weeks * 7)} more. After that, Groundwork pauses until you choose. Nothing is deleted.`;
 }
 
-export interface TheWords { subject: string; lines: string[]; linkLabel: string }
+const daysLeftSaid = (n: number, colour: 'blue' | 'amber' | 'red', after: string, below: string) => aNumber({ colour, n, after: `${n === 1 ? 'day' : 'days'} ${after}`, below });
 
-export function theReminder(a: { firstName: string | null; orgName: string; endsOn: string; daysLeft: number; cost: string[] | null; withoutAPlan: string }): TheWords {
-  const when = a.daysLeft <= 0 ? 'today' : a.daysLeft === 1 ? 'tomorrow' : `in ${a.daysLeft} days`;
+export function theReminder(a: { endsOn: string; daysLeft: number; cost: [string, string][] | null; withoutAPlan: string; billing: string }): AWrittenEmail {
+  const subject = `Your free month ends ${a.daysLeft <= 0 ? 'today' : `on ${a.endsOn}`}`;
   return {
-    subject: `Your free month ends on ${a.endsOn}`,
-    lines: [
-      a.firstName ? `Hello ${a.firstName},` : 'Hello,',
-      `Your free time at ${a.orgName} ends on ${a.endsOn}, ${when}.`,
-      ...(a.cost ? ['To keep everything running from then, this is what you will pay each month.', ...a.cost] : []),
-      `Nothing is charged until you choose a plan. ${a.withoutAPlan}`,
-      'You can choose a plan, and see every plan, on Plan and billing.',
-    ],
-    linkLabel: 'Open Plan and billing',
+    subject,
+    html: headline(subject)
+      + (a.daysLeft > 0 ? daysLeftSaid(a.daysLeft, 'blue', 'left', `It ends on ${a.endsOn}.`) : '')
+      + (a.cost ? section('What you’ll pay each month') + facts(a.cost) : '')
+      + sayAll('We don’t charge anything until you choose a plan.', a.withoutAPlan)
+      + button(a.billing, 'Choose a plan'),
   };
 }
 
@@ -99,24 +93,22 @@ export function theReminder(a: { firstName: string | null; orgName: string; ends
  * A week's email before the last days, a day's email in them, and the last day's on the day before the pause.
  */
 export function thePausesSoonEmail(a: {
-  firstName: string | null; orgName: string; endedOn: string; pausesOn: string; daysLeft: number; dailyForTheLastDays: number;
-  isAdmin: boolean; adminNames: string | null; words: TheGraceWords;
-}): TheWords {
+  orgName: string; endedOn: string; pausesOn: string; daysLeft: number; dailyForTheLastDays: number;
+  isAdmin: boolean; adminNames: string | null; words: TheGraceWords; billing: string;
+}): AWrittenEmail {
   const w = a.words;
-  const blanks = { organisation: a.orgName, endDay: a.endedOn, pauseDay: a.pausesOn, days: a.daysLeft, timeLeft: theTimeLeft(a.daysLeft), admins: a.adminNames || `An admin at ${a.orgName}` };
+  const blanks = { organisation: a.orgName, endDay: a.endedOn, pauseDay: a.pausesOn, days: a.daysLeft, timeLeft: theTimeLeft(a.daysLeft), admins: a.adminNames || `an admin at ${a.orgName}` };
   const last = a.daysLeft <= 1;
   const daily = a.daysLeft <= a.dailyForTheLastDays;
-  const subject = last ? w.lastDaySubject : daily ? w.daySubject : w.weekSubject;
-  const opening = last ? w.lastDayOpening : daily ? w.dayOpening : w.weekOpening;
+  const subject = filledIn(last ? w.lastDaySubject : daily ? w.daySubject : w.weekSubject, blanks);
+  const opening = filledIn(last ? w.lastDayOpening : daily ? w.dayOpening : w.weekOpening, blanks);
   return {
-    subject: filledIn(subject, blanks),
-    lines: [
-      a.firstName ? `Hello ${a.firstName},` : 'Hello,',
-      filledIn(opening, blanks),
-      filledIn(w.whilePaused, blanks),
-      filledIn(a.isAdmin ? w.howToPayAdmin : w.howToPayLead, blanks),
-    ],
-    linkLabel: filledIn(w.linkLabel, blanks),
+    subject,
+    html: headline(daily ? subject : 'Your free time has ended')
+      + (daily ? daysLeftSaid(a.daysLeft, 'red', 'left', opening) : daysLeftSaid(a.daysLeft, 'amber', 'until Groundwork pauses', opening))
+      + sayAll(filledIn(w.whilePaused, blanks), filledIn(a.isAdmin ? w.howToPayAdmin : w.howToPayLead, blanks))
+      /* Only an admin can choose one, so nobody else is given the button. */
+      + (a.isAdmin ? button(a.billing, filledIn(w.linkLabel, blanks)) : ''),
   };
 }
 
@@ -192,10 +184,10 @@ export class TheFreeMonthEmails {
     const until = new Date(org.freeUntil);
     const daysLeft = daysLeftInItsDay(until, now, zone);
     if (daysLeft > DAYS_BEFORE) return null;
-    const day = whenItWas(until, 'dayAndMonthLong', zone);
+    const day = whenItWas(until, 'weekdayAndDay', zone);
     const after = await this.billing.theMonthAfterTheFreeMonth(org.id).catch(() => null);
-    const cost = after ? whatItWillCost(orgName, after) : null;
-    const withoutAPlan = whatHappensWithoutAPlan(orgName, setting.weeks);
+    const cost = after ? whatItWillCost(after) : null;
+    const withoutAPlan = whatHappensWithoutAPlan(setting.weeks);
 
     const admins = await this.prisma.user.findMany({
       where: { organizationId: org.id, role: UserRole.ADMIN, deletedAt: null },
@@ -209,8 +201,8 @@ export class TheFreeMonthEmails {
       /* Their one routine message today has gone already: tried again on a later run, not counted as told. */
       const had = await theirRoutineMessagesToday(this.prisma as any, { email: admin.email }, now);
       if (had.email + had.whatsapp >= 1) continue;
-      const words = theReminder({ firstName: admin.firstName?.trim() || null, orgName, endsOn: day, daysLeft, cost, withoutAPlan });
-      const went = await this.email.sendFreeMonthEndsSoon(admin.email, words.subject, words.lines, words.linkLabel);
+      const words = theReminder({ endsOn: day, daysLeft, cost, withoutAPlan, billing: this.email.buildBillingUrl() });
+      const went = await this.email.sendFreeMonthEndsSoon(admin.email, words, org.id);
       await nowToldOnce(this.prisma, what, went, { sender: ENDS_SOON, to: admin.email });
       if (went !== 'suppressed') any = true;
     }
@@ -242,10 +234,10 @@ export class TheFreeMonthEmails {
       const what = `trial-grace.${org.id}.${pausesAt.toISOString().slice(0, 10)}.${which}.${person.id}`;
       if (await hasBeenToldOnce(this.prisma, what)) continue;
       const words = thePausesSoonEmail({
-        firstName: person.firstName?.trim() || null, orgName, endedOn, pausesOn, daysLeft, dailyForTheLastDays: setting.dailyForTheLastDays,
-        isAdmin: person.role === UserRole.ADMIN, adminNames, words: setting.words,
+        orgName, endedOn, pausesOn, daysLeft, dailyForTheLastDays: setting.dailyForTheLastDays,
+        isAdmin: person.role === UserRole.ADMIN, adminNames, words: setting.words, billing: this.email.buildBillingUrl(),
       });
-      const went = await this.email.sendGroundworkPausesSoon(person.email, words.subject, words.lines, words.linkLabel);
+      const went = await this.email.sendGroundworkPausesSoon(person.email, words, org.id);
       await nowToldOnce(this.prisma, what, went, { sender: PAUSES_SOON, to: person.email });
       if (went !== 'suppressed') any = true;
     }

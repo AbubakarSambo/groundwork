@@ -1,6 +1,7 @@
 import { whoAnInvitationIsFrom } from '../email/who-an-invitation-is-from';
 import { aPersonWhoWasRemoved, REMOVED_FROM_THE_CHECK_IN_AT_SIGN_IN, REMOVED_FROM_THE_CHECK_IN_BY_LINK } from '../participants/held-for-a-seat';
 import { theQuietHoursNow } from '../../common/the-clock';
+import { onlyAfterAProperSignIn } from '../../common/guards/an-email-button-opens-pages-only.guard';
 import { theRoleThisPersonMayGive, theRolesTheyMayGive, howPeopleJoinHere, type AnInvitedRole } from '../users/the-role-an-invitation-gives';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
 import { TheWaysToStopMail } from '../engagement/the-ways-to-stop-mail';
@@ -1179,12 +1180,14 @@ export class AuthService {
     const user = await this.prisma.$transaction(async (tx) => {
       /*
        * THE OTHER SESSIONS END HERE. Whoever prompted this reset is holding a token that stays valid
-       * for its full seven days unless something invalidates it; the epoch does (A10 / B16). The
+       * for its full thirty days unless something invalidates it; the epoch does (A10 / B16). The
        * session minted below is from the UPDATED row, so it carries the new epoch and is the one
        * that survives.
        */
       const updated = await tx.user.update({ where: { id: tokenRecord.userId }, data: { passwordHash, tokenEpoch: { increment: 1 } } });
       await tx.emailVerificationToken.update({ where: { id: tokenRecord.id }, data: { usedAt: new Date() } });
+      /* And the buttons in emails already sent, which would otherwise sign the browser that opened them in again. */
+      await tx.emailVerificationToken.updateMany({ where: { userId: tokenRecord.userId, type: TokenType.EMAIL_BUTTON }, data: { expiresAt: new Date() } });
       return { ...tokenRecord.user, ...updated };
     });
 
@@ -1501,6 +1504,19 @@ export class AuthService {
   }
 
   /**
+   * THE SESSION A BUTTON IN AN EMAIL MAKES (auth/a-button-that-signs-in.ts): in the organisation its page is in, through the
+   * switcher and so only by a membership they already have; otherwise wherever they would be signed in anyway.
+   */
+  async signedInFromAnEmailButton(userId: string, organizationId?: string | null): Promise<AuthResponseDto> {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, include: { organization: true } });
+    if (organizationId && organizationId !== user.organizationId) {
+      const moved = await this.switchOrganization(userId, organizationId, 'email-button').catch(() => null);
+      if (moved) return { accessToken: moved.accessToken, user: moved.user } as AuthResponseDto;
+    }
+    return this.signedInWhereTheyBelong(user as unknown as UserWithOrg, 'email-button');
+  }
+
+  /**
    * SIGNING IN OPENS AN ORGANISATION THEY ARE IN (D-15-01, 20-day run). Zuri, an admin of her own firm, asked to join another;
    * the sign-in opened the one she was still waiting at, and every page sent her to "Almost in". Where the organisation on their
    * sign-in still holds them at the door and they belong to another, they are signed in there, by the same switch the
@@ -1693,6 +1709,8 @@ export class AuthService {
   }
 
   async updateProfile(userId: string, dto: import('./dto').UpdateProfileDto) {
+    /* Whoever writes from their WhatsApp number is read as them. */
+    if (dto.phoneNumber !== undefined) onlyAfterAProperSignIn();
     const userUpdate: Record<string, unknown> = {};
     if (dto.firstName !== undefined) userUpdate.firstName = dto.firstName.trim();
     if (dto.lastName !== undefined) userUpdate.lastName = dto.lastName.trim();
@@ -1990,7 +2008,7 @@ export class AuthService {
    * they already had stays exactly as it was, so a real employee who presses this by accident is
    * one switch away from where they were.
    */
-  async startMyOwnWorkspace(userId: string, what: WhatANewOrganisationIsGiven = {}) {
+  async startMyOwnWorkspace(userId: string, what: WhatANewOrganisationIsGiven = {}, via: SignedInVia = 'password') {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { id: true, email: true, firstName: true, lastName: true, organizationId: true },
@@ -2053,7 +2071,7 @@ export class AuthService {
     this.logger?.log?.(`${user.email} started their own workspace, and keeps the one they were listed in.`);
     /* Every team gets the free month, whatever its size and whether or not the screen said one (Hafsah, 24 December 2026). */
     await this.theTrialIsGivenBeforeTheyGoOn(org.id);
-    return this.switchOrganization(userId, org.id);
+    return this.switchOrganization(userId, org.id, via);
   }
 
   /* One maker of slugs for every new organisation, the web's and the one made by chat (a-workspace-for-somebody-new.ts). */

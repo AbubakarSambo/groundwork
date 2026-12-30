@@ -1,3 +1,4 @@
+import { theLinesOf } from '../email/a-mail-as-it-is-read-for-specs';
 import { theNightRunsDatabase, N, type AGroundOfTheRun } from '../engagement/the-night-run-bed';
 import { aTeamMembersOpeningFor, theOpeningFrom, theOneThingTodayBlock, theThingsThatMatter } from './the-one-thing-today';
 import { ConversationService } from './conversation.service';
@@ -397,7 +398,7 @@ describe('by email', () => {
     const [m] = await theOpeningEmail(true, 'Kevin');
     expect(m.sender).toBe('sendSessionReady');
     expect(m.subject).toBe('Kevin, Ngong Road Minimart said they would pay tomorrow');
-    expect(m.html).toContain(`<p>${KEVIN}</p>`);
+    expect(theLinesOf(m)).toContain(KEVIN);
     expect(m.html).not.toContain('Your next check-in');
     expect(m.html).toContain('>Check in</a>');
   });
@@ -405,7 +406,7 @@ describe('by email', () => {
   it('switch on, Joseph who is late: the short version opens the email', async () => {
     const [m] = await theOpeningEmail(true, 'Joseph');
     expect(m.subject).toBe('Joseph, just two things today on Sales team, Q4');
-    expect(m.html).toContain(`<p>${JOSEPH_LATE}</p>`);
+    expect(theLinesOf(m)).toContain(JOSEPH_LATE);
   });
 
 });

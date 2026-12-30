@@ -10,14 +10,15 @@
  * finds it and does nothing. A mail the door refused or the provider failed gives its claim back, so it can be tried again. The one door
  * (email.service.ts) records "sent" itself, whether the mail went at once or was held for the morning.
  */
+import { theAddressForHer } from '../executive-onboarding/onboard-an-executive';
 import { oneFile, theFiles, THE_DRAFT_SET, THE_FINAL_SET } from './the-year-end-files';
-import { draftReadyEmail, finalEmail, DRAFT_READY_WHATSAPP, FINAL_WHATSAPP } from './the-year-end-words';
+import { theUnfinishedListEmail, draftReadyEmail, finalEmail, DRAFT_READY_WHATSAPP, FINAL_WHATSAPP } from './the-year-end-words';
 import { markTheYearEndFilesSent, sendKeyOf, writeItOnce } from './the-year-end-log';
 import { markItFinal, type TheDraftRow } from './the-year-end-versions';
 import type { AnAttachment } from '../email/attachments';
 
 export interface TheMailPort {
-  sendTheYearEndFiles(to: string, subject: string, text: string, files: AnAttachment[], sendKey: string, replyTo?: string, answeringNow?: boolean): Promise<'sent' | 'held' | 'suppressed'>;
+  sendTheYearEndFiles(to: string, subject: string, text: string, files: AnAttachment[], sendKey: string, replyTo?: string, answeringNow?: boolean, laidOut?: string): Promise<'sent' | 'held' | 'suppressed'>;
 }
 export interface TheWhatsAppPort {
   send(a: { organizationId: string; phone: string; text: string; kind: string }): Promise<{ sent: boolean }>;
@@ -62,13 +63,13 @@ export async function authoriseARecipient(prisma: any, a: { organizationId: stri
 
 type Sent = { to: string; outcome: 'sent' | 'held' | 'suppressed' | 'already' | 'failed' };
 
-async function sendOne(prisma: any, ports: ThePorts, a: { organizationId: string; principalUserId: string; row: TheDraftRow; kind: 'draft' | 'final' | 'register'; day?: string; /** She asked for this just now: it goes now, in quiet hours too. */ direct?: boolean; to: string; subject: string; text: string; files: AnAttachment[]; replyTo?: string; now: Date }): Promise<Sent> {
+async function sendOne(prisma: any, ports: ThePorts, a: { organizationId: string; principalUserId: string; row: TheDraftRow; kind: 'draft' | 'final' | 'register'; day?: string; /** She asked for this just now: it goes now, in quiet hours too. */ direct?: boolean; to: string; subject: string; text: string; html?: string; files: AnAttachment[]; replyTo?: string; now: Date }): Promise<Sent> {
   const sendKey = sendKeyOf({ principalUserId: a.principalUserId, year: a.row.year, version: a.row.version, kind: a.kind, recipient: a.to, day: a.day });
   const claimed = await writeItOnce(prisma, { organizationId: a.organizationId, principalUserId: a.principalUserId, kind: 'queued', subject: sendKey, version: a.row.version, recipient: a.to, detail: `${a.files.length} files`, at: a.now });
   if (!claimed) return { to: a.to, outcome: 'already' };
   const giveItBack = () => prisma.yearEndLog.deleteMany({ where: { principalUserId: a.principalUserId, kind: 'queued', subject: sendKey } }).catch(() => undefined);
   try {
-    const outcome = await ports.email.sendTheYearEndFiles(a.to, a.subject, a.text, a.files, sendKey, a.replyTo, !!a.day || !!a.direct);
+    const outcome = await ports.email.sendTheYearEndFiles(a.to, a.subject, a.text, a.files, sendKey, a.replyTo ?? (await theAddressForHer(prisma, a.organizationId).catch(() => undefined)), !!a.day || !!a.direct, a.html);
     if (outcome === 'sent') await markTheYearEndFilesSent(prisma, sendKey);
     if (outcome === 'suppressed') {
       await giveItBack();
@@ -85,10 +86,10 @@ async function sendOne(prisma: any, ports: ThePorts, a: { organizationId: string
 /** The draft, with both drafts attached, to the principal. Sent at most once for a version. */
 export async function sendTheDraft(prisma: any, ports: ThePorts, a: { organizationId: string; principalUserId: string; row: TheDraftRow; replyTo?: string; now: Date; direct?: boolean; /** A day, when she asked for it: one send for each day, so asking again the same day does not send it twice. */ day?: string }): Promise<Sent[]> {
   const to = await recipientsFor(prisma, { ...a, kind: 'draft' });
-  const { subject, text } = draftReadyEmail(a.row.content, a.row.version);
+  const { subject, text, html } = draftReadyEmail(a.row.content, a.row.version);
   const files = await theFiles(THE_DRAFT_SET, a.row.content, { version: a.row.version, status: a.row.status });
   const out: Sent[] = [];
-  for (const t of to) out.push(await sendOne(prisma, ports, { ...a, kind: 'draft', to: t, subject, text, files }));
+  for (const t of to) out.push(await sendOne(prisma, ports, { ...a, kind: 'draft', to: t, subject, text, html, files }));
   return out;
 }
 
@@ -137,10 +138,10 @@ export const NOT_APPROVED_YET = (version: number) => `Version ${version} has not
 export async function deliverTheFinal(prisma: any, ports: ThePorts, a: { organizationId: string; principalUserId: string; row: TheDraftRow; replyTo?: string; now: Date; direct?: boolean }): Promise<{ said: string; sent: Sent[] }> {
   if (a.row.status !== 'approved' && a.row.status !== 'final') return { said: NOT_APPROVED_YET(a.row.version), sent: [] };
   const to = await recipientsFor(prisma, { ...a, kind: 'final' });
-  const { subject, text } = finalEmail(a.row.content, a.row.version);
+  const { subject, text, html } = finalEmail(a.row.content, a.row.version);
   const files = await theFiles(THE_FINAL_SET, a.row.content, { version: a.row.version, status: 'final' });
   const sent: Sent[] = [];
-  for (const t of to) sent.push(await sendOne(prisma, ports, { ...a, kind: 'final', to: t, subject, text, files }));
+  for (const t of to) sent.push(await sendOne(prisma, ports, { ...a, kind: 'final', to: t, subject, text, html, files }));
   const principal = (await contactOf(prisma, a.organizationId, a.principalUserId)).email?.toLowerCase();
   const hers = sent.find((s) => s.to === principal);
   const wentToHer = hers?.outcome === 'sent' || hers?.outcome === 'already' && (await prisma.yearEndLog.findFirst({ where: { principalUserId: a.principalUserId, kind: 'sent', subject: sendKeyOf({ principalUserId: a.principalUserId, year: a.row.year, version: a.row.version, kind: 'final', recipient: principal ?? '' }) } }));
@@ -157,9 +158,9 @@ export async function sendTheRegister(prisma: any, ports: ThePorts, a: { organiz
   const to = await recipientsFor(prisma, { ...a, kind: 'draft' });
   const c = a.row.content;
   const files = [await oneFile('register_xlsx', c, { version: a.row.version, status: a.row.status }), await oneFile('register_pdf', c, { version: a.row.version, status: a.row.status })];
-  const text = [`Hello ${c.principalFirstName},`, `I've attached the outstanding list from version ${a.row.version} of your year-end work, as a spreadsheet you can edit and a short summary you can read. Each line says which record it is taken from, or that it is unverified.`, 'Groundwork'].join('\n\n');
+  const { subject, text, html } = theUnfinishedListEmail(c);
   const out: Sent[] = [];
-  for (const t of to) out.push(await sendOne(prisma, ports, { ...a, kind: 'register', day: a.now.toISOString().slice(0, 10), to: t, subject: 'Your outstanding list', text, files }));
+  for (const t of to) out.push(await sendOne(prisma, ports, { ...a, kind: 'register', day: a.now.toISOString().slice(0, 10), to: t, subject, text, html, files }));
   const o = out[0]?.outcome;
   const toName = a.toName ?? 'you';
   /* "Already" is said only when the record says the mail went; a claim that is only queued is waiting, and is said so. */

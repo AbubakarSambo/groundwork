@@ -1,3 +1,4 @@
+import { anEmailAsRead } from '../engagement/an-email-as-it-is-read-for-specs';
 import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { BoardService } from './board.service';
 import { ReportsService } from '../reports/reports.service';
@@ -90,9 +91,9 @@ describe('missed check-ins in the lead\'s daily nudge (decision 136)', () => {
     const doors: any = { prisma: aPrisma('MEMBER', settings), whatsapp: { sendFor: jest.fn(), isEnabled: async () => false }, email, boards: {}, frontendUrl: 'https://app.test' };
     await sendTheLeadsDailyNudges(doors, NOW);
     await sendTheLeadsDailyNudges(doors, NOW);
-    const said = (email.sendTheLeadsDailyNudge.mock.calls as any[]).map((c) => JSON.stringify(c[2]));
-    expect(said[0]).toContain('Brian has missed 3 of the last 4 check-ins');
-    expect((said[1] ?? '')).not.toContain('Brian has missed');
+    const said = (email.sendTheLeadsDailyNudge.mock.calls as any[]).map((c) => anEmailAsRead(c[1]).words);
+    expect(said[0]).toMatch(/Brian[\s\S]*missed 3 of their last 4 check-ins/);
+    expect((said[1] ?? '')).not.toMatch(/Brian/);
   });
 });
 

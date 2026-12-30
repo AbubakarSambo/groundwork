@@ -1,4 +1,5 @@
-import { sendWhatGroundworkIsDoing, theWaitingWords, WAITING_SENDER } from './waiting-on-the-people-you-invited';
+import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
+import { sendWhatGroundworkIsDoing, theWaitingByEmail, theWaitingWords, WAITING_SENDER } from './waiting-on-the-people-you-invited';
 import { ENGAGEMENT_MOMENT_KEY as RELEASE_MOMENT_KEY } from './the-engagement-release-moment';
 import { ROUTINE_EMAILS } from './one-routine-message-a-day';
 import { WHAT_EACH_MAIL_IS } from '../email/nothing-goes-out-that-was-turned-off';
@@ -39,7 +40,7 @@ function world(over: { participants?: any[]; told?: boolean; outcome?: 'sent' | 
     membershipRequest: { findMany: jest.fn(async () => [{ userId: 'u-xola', status: 'PENDING', decidedByUserId: null, decidedAt: null }]) },
     ground: { findMany: jest.fn(async (a: any) => { asked.push(a.where); return [{ id: 'g1', label: 'Distributor review', initiatorId: 'u-lead', organizationId: 'org-1', chaseAfterDays: [3, 7, 14], initiator: { email: 'baraka@x.test', firstName: 'Baraka', deletedAt: null, isActive: true }, participants, ...over.ground }]; }) },
   };
-  const email = { sendWaitingOnThePeople: jest.fn(async (to: string, subject: string, lines: string[], linkLabel: string, linkUrl: string) => { sent.push({ to, subject, lines, linkLabel, linkUrl }); return over.outcome ?? 'sent'; }) };
+  const email = { sendWaitingOnThePeople: jest.fn(async (to: string, mail: { subject: string; html: string }) => { sent.push({ to, ...anEmailAsRead(mail) }); return over.outcome ?? 'sent'; }) };
   return { run: (now = NOW) => sendWhatGroundworkIsDoing({ prisma, email, frontendUrl: 'https://app.test/' }, now), sent, asked, told };
 }
 
@@ -49,18 +50,19 @@ describe('what Baraka reads on the first reminder day', () => {
     expect(await w.run()).toEqual({ tried: 1 });
     expect(w.sent).toHaveLength(1);
     expect(w.sent[0].to).toBe('baraka@x.test');
-    expect(w.sent[0].subject).toBe('None of the people you invited has started "Distributor review" yet');
+    expect(w.sent[0].subject).toBe('Nobody you invited has started yet: Distributor review');
     expect(w.sent[0].lines).toEqual([
-      expect.stringMatching(/^Hello Baraka\. Kito, Lerato, Tobi and Peter were invited to "Distributor review" on .*8.*Oct.*, and none of them has started yet\.$/),
+      'Nobody you invited has started yet', '0 of 4 started',
       /* Changed 4 November 2026 (release batch 1): the direct words are the only words: who has had a reminder and when the next goes, and nothing about what Groundwork is doing for him. */
       /* Changed 6 December 2026 (Msingi round 8, group E): plain full sentences, each day with its weekday. */
-      'Groundwork has already sent Kito, Lerato, Tobi and Peter a reminder.',
-      expect.stringMatching(/^The next reminders go on [A-Z][a-z]+day 15 October and [A-Z][a-z]+day 22 October\.$/),
-      'You could write to them yourself, "I would value your view on Distributor review. It takes about ten minutes."',
+      /* Changed 30 December 2026 (every email looks right): the people are counted, and named on the check-in the button opens. */
+      'You invited them on Thursday 8 October. I’ve reminded them. The next reminders go on Thursday 15 October and Thursday 22 October.',
+      'A note from you helps: “I’d like to know what you think about Distributor review. It takes about ten minutes.”',
+      'See who has started',
     ]);
-    expect(w.sent[0].linkUrl).toBe('https://app.test/grounds/g1');
+    expect(w.sent[0].links).toEqual([{ words: 'See who has started', url: 'https://app.test/grounds/g1' }]);
     const read = [w.sent[0].subject, ...w.sent[0].lines].join(' ');
-    expect(read).not.toMatch(/yours now|your job|you should chase|:|→|ahead|behind/i);
+    expect(read).not.toMatch(/yours now|your job|you should chase|→|ahead|behind/i);
   });
 
   it('says it once, and tries again another day if it was refused', async () => {
@@ -82,6 +84,11 @@ describe('what Baraka reads on the first reminder day', () => {
     expect(w.lines[0]).toMatch(/^Hello Baraka\. Kito was invited to "Distributor review" on [A-Z][a-z]+day \d+ [A-Z][a-z]+ and has not started yet\.$/);
     expect(w.lines[1]).toBe('You could write to Kito yourself, "I would value your view on Distributor review. It takes about ten minutes."');
     expect(w.lines).toHaveLength(2);
+    /* And the email names her too, never "nobody" or "them". */
+    const mail = anEmailAsRead(theWaitingByEmail({ label: 'Distributor review', invited: ['Kito'], invitedOn: INVITED, reminded: [], remindingAgainOn: [] }, 'https://app.test/grounds/g1'));
+    expect(mail.subject).toBe('Kito hasn’t started yet: Distributor review');
+    expect(mail.lines.slice(0, 2)).toEqual(['Kito hasn’t started yet', 'You invited Kito on Thursday 8 October.']);
+    expect(mail.words).not.toMatch(/reminde|Nobody|them/);
   });
 });
 
@@ -93,7 +100,7 @@ describe('a person who has stopped the emails Groundwork decides to send', () =>
     const w = world({ stopped: ['kito@x.test'] });
     expect(await w.run()).toEqual({ tried: 1 });
     const read = [w.sent[0].subject, ...w.sent[0].lines].join(' ');
-    expect(read).toContain('Kito, Lerato, Tobi and Peter were invited');
+    expect(read).toContain('0 of 4 started');
     expect(read).not.toMatch(/stopped|opted|unsubscribe|turned off|cannot be reached/i);
   });
   it('the Settings switch counts as stopping them too', async () => {

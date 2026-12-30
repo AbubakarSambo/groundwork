@@ -31,7 +31,7 @@ describe('the rest of the batch', () => {
     expect(webhooks).toMatch(/data: \{ deadNoticeAt: new Date\(\), active: false \}/);
     expect(webhooks).toMatch(/async reactivate\(organizationId: string, id: string\)/);
     expect(strip(readFileSync(join(__dirname, '..', 'webhooks', 'webhooks.controller.ts'), 'utf8'))).toContain("@Post('endpoints/:id/reactivate')");
-    expect(service).toContain('We have switched this endpoint off');
+    expect(service).toContain('We’ve stopped trying and switched it off.');
   });
   it('the missing webhook secret is on the health surface, not only in a log line', () => {
     const main = strip(readFileSync(join(__dirname, '..', '..', 'main.ts'), 'utf8'));

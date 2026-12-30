@@ -56,9 +56,9 @@ const FORGOTTEN_AFTER_DAYS = 7;
 
 /**
  * What of these the lead has not been told, or was told of when it stood otherwise. `keep` writes them all down as told, as they stand
- * now: once the message has gone, or on a morning with nothing new in it.
+ * now: once the message has gone, or on a morning with nothing new in it. `notSaid` is what the message only counted: it stays new.
  */
-export async function whatIsNewToTell(prisma: any, userId: string, things: readonly AThingToTell[], today: string, now: Date = new Date()): Promise<{ isNew: (t: AThingToTell) => boolean; keep: () => Promise<void> }> {
+export async function whatIsNewToTell(prisma: any, userId: string, things: readonly AThingToTell[], today: string, now: Date = new Date()): Promise<{ isNew: (t: AThingToTell) => boolean; keep: (notSaid?: readonly AThingToTell[]) => Promise<void> }> {
   const key = KEY(`told-to.${userId}`);
   const row = await Promise.resolve(prisma?.platformSetting?.findUnique?.({ where: { key } })).catch(() => null);
   const since = new Date(new Date(`${today}T12:00:00Z`).getTime() - FORGOTTEN_AFTER_DAYS * 86_400_000).toISOString().slice(0, 10);
@@ -68,8 +68,9 @@ export async function whatIsNewToTell(prisma: any, userId: string, things: reado
   const each = (t: AThingToTell): [string, string][] => (t.is.length ? t.is : [asSaid(t.text)]).map((id) => [id, howItStands(accounts.get(t.groundId ?? '') ?? null, id, t, today)]);
   return {
     isNew: (t) => each(t).some(([id, stands]) => told[id]?.stood !== stands),
-    keep: async () => {
-      const kept = Object.fromEntries([...Object.entries(told), ...things.flatMap(each).map(([id, stood]) => [id, { stood, on: today }])]);
+    keep: async (notSaid = []) => {
+      const left = new Set(notSaid.flatMap(each).map(([id]) => id));
+      const kept = Object.fromEntries([...Object.entries(told), ...things.flatMap(each).filter(([id]) => !left.has(id)).map(([id, stood]) => [id, { stood, on: today }])]);
       const value = { at: now.toISOString(), things: kept };
       await Promise.resolve(row ? prisma?.platformSetting?.update?.({ where: { key }, data: { value, updatedBy: 'engagement' } }) : prisma?.platformSetting?.create?.({ data: { key, value, updatedBy: 'engagement' } })).catch(() => undefined);
     },

@@ -1,3 +1,4 @@
+import { theLinesOf } from '../email/a-mail-as-it-is-read-for-specs';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { ReviewsService, REVIEW_REFUSED } from './the-reviews.service';
 import { APPEAL_REFUSED } from './a-review-appeal';
@@ -78,7 +79,7 @@ function setup(opts: { roles?: Record<string, string>; whatsapp?: boolean } = {}
     suiteEvent: { create: jest.fn(async () => ({})) },
   };
   const whatsapp: any = { sendFor: jest.fn(async (_o: string, to: string, text: string, ctx: any) => { phones.push({ to, text, kind: ctx?.kind }); return { sent: true }; }) };
-  const mailer: any = { sendTeamAlert: jest.fn(async (to: string, subject: string, lines: string[]) => { sent.push({ to, subject, lines }); return { sent: true }; }) };
+  const mailer: any = { sendAnAppealOrAComplaint: jest.fn(async (to: string, mail: { subject: string; html: string }) => { sent.push({ to, subject: mail.subject, lines: theLinesOf(mail) }); return { sent: true }; }) };
   const config: any = { get: (k: string) => (k === 'resend.frontendUrl' ? 'https://app.kilima.test' : undefined) };
   const reach = new ARequestToldOnWhatsApp(prisma, opts.whatsapp ? whatsapp : undefined, mailer, undefined, config);
   const told = new AReviewAppealToldService(prisma, reach, opts.whatsapp ? whatsapp : undefined, mailer, config);
@@ -122,11 +123,16 @@ describe('Imani appeals, and Grace, an admin who did not decide it, decides', ()
     });
     /* Grace is told it waits. Not Baraka, not Imani. */
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ to: 'grace@kilima.test', subject: 'Imani has appealed a decision on a review' });
+    expect(sent[0]).toMatchObject({ to: 'grace@kilima.test', subject: 'Imani appealed a review. Please decide' });
     expect(sent[0].lines).toEqual([
-      'Hi Grace,',
-      "Imani has appealed Baraka's decision on Imani's review. You are an admin who did not decide it, so you decide the appeal.",
-      "Open Groundwork to read the review, Imani's side and the reasons Imani gave, and then say whether the decision stands or is changed.",
+      /* Changed 30 December 2026 (every email looks right): the same facts, with what to do in three steps. */
+      'Imani appealed a review',
+      'Baraka made the decision. You didn’t, so you decide the appeal.',
+      'What to do',
+      'Read the review.',
+      'Read what Imani says, and the reasons.',
+      'Say if the decision stays or changes.',
+      'Read the appeal (https://app.kilima.test/suite/reviews)',
     ]);
     expect(JSON.stringify(sent)).not.toContain('Karen account');
 
@@ -193,9 +199,9 @@ describe('Imani appeals, and Grace, an admin who did not decide it, decides', ()
 
     /* Both are told it is decided, by email only (nothing on WhatsApp, decision 124), and neither message carries the reasons. */
     expect(phones).toHaveLength(0);
-    expect(sent.map((s) => [s.to, s.subject])).toEqual([['imani@kilima.test', 'Your appeal was decided, and the decision stands'], ['baraka@kilima.test', "Imani's appeal was decided, and your decision stands"]]);
-    expect(sent[0].lines).toEqual(['Hi Imani,', 'Grace, an admin, has read your appeal of the decision on your review. The decision stands.', 'Open Groundwork to read the decision and the reasons.']);
-    expect(sent[1].lines[1]).toBe("Grace, an admin, has read Imani's appeal of your decision on Imani's review. The decision stands.");
+    expect(sent.map((s) => [s.to, s.subject])).toEqual([['imani@kilima.test', 'Your appeal has been decided'], ['baraka@kilima.test', 'Imani’s appeal has been decided']]);
+    expect(sent[0].lines).toEqual(['The decision stays the same', 'Grace, an admin, read your appeal and decided.', 'Read why (https://app.kilima.test/suite/reviews)']);
+    expect(sent[1].lines.slice(0, 2)).toEqual(['Your decision stays the same', 'Grace, an admin, read Imani’s appeal of a review and decided.']);
     expect(JSON.stringify(sent)).not.toContain('Karen');
     await expect(svc.decideTheAppeal(as('u-grace'), 'r-imani', { outcome: 'stands', reasons: 'Again.' })).rejects.toThrow(new BadRequestException(APPEAL_REFUSED.alreadyDecided));
     await expect(svc.addToTheAppeal(as('u-imani'), 'r-imani', 'More.')).rejects.toThrow(new BadRequestException(APPEAL_REFUSED.alreadyDecided));
@@ -272,11 +278,13 @@ describe('with no admin other than the reviewer', () => {
     expect(imani.appeal.says).toBe('You have appealed this decision, and your appeal is saved. It needs an admin other than Baraka, and there is not one yet. Baraka has been asked to add a second admin, and that admin will decide your appeal. You can add to your reasons until then.');
     expect(sent).toHaveLength(1);
     expect(sent[0].to).toBe('baraka@kilima.test');
-    expect(sent[0].subject).toBe('Imani has appealed your decision, and it needs a second admin');
+    expect(sent[0].subject).toBe('Imani appealed. Another admin has to decide');
     expect(sent[0].lines).toEqual([
-      'Hi Baraka,',
-      "Imani has appealed your decision on Imani's review. An appeal has to be decided by an admin who is not you, and your organisation does not have another one yet.",
-      'Please add a second admin to Groundwork. The appeal is saved and stays open, and that admin decides it as soon as they are added.',
+      'Imani appealed your decision',
+      'An admin who is not you has to decide it, and your organisation doesn’t have another one yet.',
+      'Go to People, choose somebody you trust, and make them an admin.',
+      'The appeal is saved and stays open until then.',
+      'Add an admin (https://app.kilima.test/org/members)',
     ]);
     expect(phones).toHaveLength(0);
     expect(JSON.stringify([sent, phones])).not.toContain('Karen account');

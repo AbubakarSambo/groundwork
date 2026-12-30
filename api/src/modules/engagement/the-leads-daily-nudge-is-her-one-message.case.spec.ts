@@ -1,6 +1,7 @@
 import { EmailService } from '../email/email.service';
 import { whatThisMailIs } from '../email/nothing-goes-out-that-was-turned-off';
 import { ROUTINE_EMAILS } from './one-routine-message-a-day';
+import { theSummaryByEmail } from './the-morning-by-email';
 
 /**
  * THE LEAD'S DAILY NUDGE IS HER ONE ROUTINE MESSAGE OF THE DAY (decision 120, with decision 109 item 6), through the real email door.
@@ -8,7 +9,7 @@ import { ROUTINE_EMAILS } from './one-routine-message-a-day';
  * Wairimu has an address and a number. The nudge is one routine message: after it, the "has not started" email and the "what is new" email are held for another day.
  * If a WhatsApp message already went to her today, the nudge by email is not sent. And the nudge is a message we decide to send, so the stop link turns it off.
  */
-const PARTS = { needsYou: ['Amina\'s leave from Wednesday 14 October to Friday 16 October is waiting for you to approve or decline.'], overdueOnYourTeam: ['Omar committed to “send the price list”. That was due by Tuesday 6 October and is six days late.'], risks: [] as string[] };
+const MAIL = theSummaryByEmail('Wairimu', { needsYou: [{ text: 'Amina\'s leave from Wednesday 14 October to Friday 16 October is waiting for you to approve or decline.' }], overdueOnYourTeam: [{ text: 'Omar committed to “send the price list”. That was due by Tuesday 6 October and is six days late.' }], risks: [] }, 'https://myground.work/today');
 
 function world(opts: { whatsAppToday?: boolean } = {}) {
   const notifications: any[] = [];
@@ -41,15 +42,16 @@ function world(opts: { whatsAppToday?: boolean } = {}) {
 }
 
 describe('the nudge by email, as Wairimu reads it', () => {
-  it('has the three parts as headings, each line a sentence, and the link', async () => {
+  it('has its parts as headings, a part with nothing in it left out, and the link', async () => {
     const w = world();
-    const went = await w.email.sendTheLeadsDailyNudge('wairimu@x.test', 'One thing needs you and one is overdue on your team', PARTS, 'Wairimu', 'See everything', 'https://myground.work/today');
+    const went = await w.email.sendTheLeadsDailyNudge('wairimu@x.test', MAIL);
     expect(went).toBe('sent');
     const html: string = w.sent[0].html;
     const text = html.replace(/<[^>]+>/g, '\n').replace(/\n+/g, '\n');
-    expect(text).toContain('Good morning Wairimu. Here is what is outstanding today.');
-    expect(text.indexOf('Needs you')).toBeLessThan(text.indexOf('Overdue on your team'));
-    expect(text).not.toContain('Risks');
+    expect(text).toContain('Good morning Wairimu');
+    expect(text).toContain('Needs you');
+    expect(text.indexOf('Needs you')).toBeLessThan(text.indexOf('Late on your team'));
+    expect(text).not.toContain('Could go wrong');
     expect(html).toContain('href="https://myground.work/today"');
     expect(text).not.toMatch(/people in this check-in/i);
   });
@@ -58,15 +60,15 @@ describe('the nudge by email, as Wairimu reads it', () => {
 describe('the nudge is her one routine message', () => {
   it('after it, the "has not started" email and the "what is new" email wait for another day', async () => {
     const w = world();
-    expect(await w.email.sendTheLeadsDailyNudge('wairimu@x.test', 's', PARTS, 'Wairimu', 'See everything', 'https://x.test/today')).toBe('sent');
-    expect(await w.email.sendWhoHasNotStarted('wairimu@x.test', 'Not started', 'Omar has not started.')).toBe('suppressed');
-    await w.email.sendHeresWhatIsNew('wairimu@x.test', 'New', ['Hello.'], 'Go', 'https://x.test');
+    expect(await w.email.sendTheLeadsDailyNudge('wairimu@x.test', MAIL)).toBe('sent');
+    expect(await w.email.sendWhoHasNotStarted('wairimu@x.test', { subject: 'Not started', html: '<p>Omar has not started.</p>' })).toBe('suppressed');
+    await w.email.sendHeresWhatIsNew('wairimu@x.test', { subject: 'New', html: '<p>Hello.</p>' });
     expect(w.notifications.map((n) => [n.sender, n.outcome])).toEqual([['sendTheLeadsDailyNudge', 'sent'], ['sendWhoHasNotStarted', 'suppressed'], ['sendHeresWhatIsNew', 'suppressed']]);
   });
 
   it('if a WhatsApp message already went to her today, the nudge is not sent by email as a second', async () => {
     const w = world({ whatsAppToday: true });
-    expect(await w.email.sendTheLeadsDailyNudge('wairimu@x.test', 's', PARTS, 'Wairimu', 'See everything', 'https://x.test/today')).toBe('suppressed');
+    expect(await w.email.sendTheLeadsDailyNudge('wairimu@x.test', MAIL)).toBe('suppressed');
     expect(w.sent).toEqual([]);
   });
 });

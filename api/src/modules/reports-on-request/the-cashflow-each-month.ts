@@ -38,6 +38,12 @@ export async function whoseCashflowToSetUp(prisma: any, now: Date): Promise<{ or
   return out;
 }
 
+/** The duty it comes to them for. The chief executive's own, where one person holds both. */
+export async function whichDutyTheyHold(prisma: any, organizationId: string, userId: string): Promise<'finance' | 'chief executive'> {
+  const row: any = await Promise.resolve(prisma?.organizationSuite?.findFirst?.({ where: { organizationId, suite: DUTIES_ROW }, select: { answers: true } })).catch(() => null);
+  return (row?.answers as Duties | undefined)?.chiefExecutive === userId ? 'chief executive' : 'finance';
+}
+
 async function thereIsMoneyToRead(prisma: any, organizationId: string, now: Date): Promise<boolean> {
   if ((await Promise.resolve(thePaymentsExpected(prisma, organizationId, now)).catch(() => [])).length) return true;
   return anybodyHasAskedToSpend(prisma, organizationId);

@@ -46,10 +46,12 @@ async function theAllInMails(told: string | null) {
 }
 
 describe('"Your team has all checked in", as each reader reads it', () => {
-  it('Fatuma, who was asked, reads what was written for her, never the lead\'s card line or setup answers', async () => {
+  it('Fatuma, who was asked, reads that her answers are in it, never the lead\'s card line or setup answers', async () => {
     const fatuma = (await theAllInMails(TOLD))('fatuma@x.test');
     console.log(`WHAT FATUMA READS: ${fatuma}`);
-    expect(fatuma).toContain(TOLD);
+    /* Changed 30 December 2026 (every email looks right): the mail says the report is ready and her answers are in it; what the check-in is for is on the report it opens. */
+    expect(fatuma).toContain('The report is ready');
+    expect(fatuma).toContain('Your answers are in it.');
     expect(fatuma).not.toMatch(/When asked|Fatuma Bello sending|finance officer|taken to mean/);
   });
 
@@ -62,6 +64,7 @@ describe('"Your team has all checked in", as each reader reads it', () => {
 
   it('with nothing written for the team yet, Fatuma still never reads the setup answers', async () => {
     const fatuma = (await theAllInMails(null))('fatuma@x.test');
-    expect(fatuma).not.toMatch(/When asked|finance officer|taken to mean/);
+    expect(fatuma).toContain('Your answers are in it.');
+    expect(fatuma).not.toMatch(/When asked|Fatuma Bello sending|finance officer|taken to mean/);
   });
 });

@@ -1,3 +1,5 @@
+import { theWordsOf } from '../email/a-mail-as-it-is-read-for-specs';
+import { orReply } from '../email/the-email-parts';
 import { readFileSync, readdirSync, statSync } from 'fs';
 import { join } from 'path';
 import { connectWhatsAppFor, aConnectLink, youCanAlsoAnswerOnWhatsApp } from './connect-whatsapp';
@@ -70,15 +72,19 @@ describe('the invitation email', () => {
     return new EmailService({ get: (k: string) => config.get(k) } as any, {} as any, prisma);
   };
   it('says she can answer on WhatsApp, with the Connect WhatsApp link', async () => {
-    const html = await email({}).theWhatsAppLine('amani@kito.test', { kind: 'PARTICIPANT_INVITE', groundId: 'g-1' });
-    expect(html).toContain(`<p>${youCanAlsoAnswerOnWhatsApp(DISPLAY)}</p>`);
+    /* Changed 30 December 2026 (every email looks right): the service says the number and the link, and the mail's last line says them. */
+    const line = await email({}).theWhatsAppLine('amani@kito.test', { kind: 'PARTICIPANT_INVITE', groundId: 'g-1' });
+    expect(line).toEqual({ number: DISPLAY, link: 'https://wa.me/447700900123?text=Hi' });
+    const html = orReply(line);
+    expect(theWordsOf(html)).toContain('On WhatsApp? Send Hi to +44 7700 900123.');
     expect(youCanAlsoAnswerOnWhatsApp(DISPLAY)).toBe('You can also check in on WhatsApp. Send Hi to +44 7700 900123.');
     expect(html).toContain('href="https://wa.me/447700900123?text=Hi"');
     expect(html).toContain('>Connect WhatsApp</a>');
+    expect(orReply(null)).not.toContain('WhatsApp');
   });
   it('has no line at all when WhatsApp is off or no number is saved', async () => {
-    expect(await email({ switchedOn: false }).theWhatsAppLine('amani@kito.test', { kind: 'PARTICIPANT_INVITE', groundId: 'g-1' })).toBe('');
-    expect(await email({ display: null }).theWhatsAppLine('amani@kito.test', { kind: 'PARTICIPANT_INVITE', groundId: 'g-1' })).toBe('');
+    expect(await email({ switchedOn: false }).theWhatsAppLine('amani@kito.test', { kind: 'PARTICIPANT_INVITE', groundId: 'g-1' })).toBeNull();
+    expect(await email({ display: null }).theWhatsAppLine('amani@kito.test', { kind: 'PARTICIPANT_INVITE', groundId: 'g-1' })).toBeNull();
   });
 });
 

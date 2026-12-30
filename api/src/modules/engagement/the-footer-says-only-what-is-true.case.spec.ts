@@ -1,5 +1,7 @@
+import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
 import { EmailService } from '../email/email.service';
 import { anAppealWaitsForYou, pleaseAddASecondAdmin, theAppealWasDecided } from '../suites/a-review-appeal';
+import { AReviewAppealToldService } from '../suites/a-review-appeal-told.service';
 
 /**
  * THE "WHO CAN SEE WHAT YOU SAY" FOOTER SAYS ONLY WHAT IS TRUE FOR THE MESSAGE IT IS UNDER (engagement review, 8 October), AS EACH PERSON READS THE MAIL.
@@ -37,7 +39,9 @@ describe('a review appeal, as the admin, the reviewer and the person each read i
   ])('%s does not read that the people in a check-in can see what they say', async (_who, message) => {
     const d = door();
     const m = message();
-    await d.email.sendTeamAlert('reader@x.test', m.subject, m.lines.map(esc), m.linkLabel, 'https://app.test/suite/reviews');
+    /* Changed 30 December 2026 (every email looks right): sent by the service that sends it to them, so the mail read here is the mail they get. */
+    const told: any = new AReviewAppealToldService({ user: { findUnique: async () => ({ email: 'reader@x.test', deletedAt: null }) } } as any, {} as any, undefined, d.email, { get: () => 'https://app.test' } as any);
+    await told.send('o1', 'r1', 'u1', m, { phone: null, firstName: null });
     expect(d.sent).toHaveLength(1);
     expect(d.sent[0].html).not.toMatch(THE_PARAGRAPH);
     expect(text(d.sent[0].html)).toContain(m.lines[0].replace(/\s+/g, ' ').slice(0, 20));

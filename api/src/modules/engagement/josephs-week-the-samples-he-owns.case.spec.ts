@@ -1,3 +1,4 @@
+import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
 import { theConfirmedWaits } from '../grounds/a-wait-is-the-speakers-account';
 import { theirWeekInWords } from './the-participants-week';
 
@@ -20,9 +21,10 @@ describe("Mercy's wait on Joseph for the samples", () => {
   it('is confirmed by what Joseph said himself, so his week says Mercy is waiting for it from him', async () => {
     const confirmed = await theConfirmedWaits(prisma([{ participantId: 'gp-joseph', text: 'I wish I had remembered the samples for Mercy.' }]), [WAIT]);
     expect(confirmed.has('w-samples')).toBe(true);
-    const w = theirWeekInWords('Joseph', { kept: null, open: [], waitingOn: [], waitingOnYou: [{ who: 'Mercy', what: WAIT.what, checkIn: 'Sales team, Q4' }], saidToWaitOnYou: [] })!;
-    expect(w.lines).toContain('Mercy is waiting for "the sample units he promised" from you in "Sales team, Q4".');
-    expect(w.lines.join(' ')).not.toContain('you have not said it yourself');
+    const w = anEmailAsRead(theirWeekInWords('Joseph', { kept: null, open: [], waitingOn: [], waitingOnYou: [{ who: 'Mercy', what: WAIT.what, checkIn: 'Sales team, Q4' }], saidToWaitOnYou: [] }, 'https://app.test/you')!);
+    expect(w.lines).toContain('Mercy is waiting for the sample units he promised from you.');
+    /* Said as a wait on him, never as only what Mercy says. */
+    expect(w.words).not.toMatch(/says the work is waiting|isn’t yours to give/);
   });
   it('a line of his that names neither the samples nor Mercy confirms nothing', async () => {
     expect((await theConfirmedWaits(prisma([{ participantId: 'gp-joseph', text: 'I met Mr. Kariuki.' }]), [WAIT])).has('w-samples')).toBe(false);

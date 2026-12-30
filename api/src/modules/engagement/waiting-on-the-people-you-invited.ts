@@ -1,3 +1,4 @@
+import { aNumber, button, circles, headline, sayAll, type AWrittenEmail } from '../email/the-email-parts';
 import { WHAT_SAYS_THEY_ARE_STILL_HERE, theyHaveLeft } from '../users/still-in-this-organisation';
 import { ABOUT_HOW_LONG } from '../../common/how-long-a-check-in-takes';
 import { GroundStatus } from '@prisma/client';
@@ -46,6 +47,7 @@ export interface WhoWasInvited {
  * a clipped date, "nobody" for one woman, and a line that told Baraka nothing. One person is named, never "nobody" or "they"; days
  * are said with their weekday ("Sunday 1 November"); the invitation is said once, in the first sentence.
  */
+/** The card on Today. The email says the same in its own layout (theWaitingByEmail). */
 export function theWaitingWords(firstName: string | null | undefined, w: WhoWasInvited) {
   const one = w.invited.length === 1;
   const who = listed(namesWithTheRestCounted(w.invited, aNumberInWords));
@@ -62,6 +64,28 @@ export function theWaitingWords(firstName: string | null | undefined, w: WhoWasI
       `You could write to ${one ? capital(who) : 'them'} yourself, "I would value your view on ${w.label}. It takes ${ABOUT_HOW_LONG}."`,
     ],
     linkLabel: 'See who has started',
+  };
+}
+
+/** The email. */
+export function theWaitingByEmail(w: WhoWasInvited, link: string): AWrittenEmail {
+  const one = w.invited.length === 1;
+  const who = listed(namesWithTheRestCounted(w.invited, aNumberInWords));
+  const day = (d: Date) => whenItWas(d, 'weekdayAndDay');
+  const next = w.remindingAgainOn.map(day);
+  /* "Nobody" read as untrue beside the lead's own finished session (D-02-R30-04), so one person is named and several are counted. */
+  const said = one ? `${capital(who)} hasn’t started yet` : 'Nobody you invited has started yet';
+  const reminders = [
+    `You invited ${one ? capital(who) : 'them'} on ${day(w.invitedOn)}.`,
+    w.reminded.length ? `I’ve reminded ${w.reminded.length === w.invited.length ? (one ? capital(who) : 'them') : listed(namesWithTheRestCounted(w.reminded, aNumberInWords))}.` : null,
+    next.length ? `The next ${next.length === 1 ? 'reminder goes' : 'reminders go'} on ${listed(next)}.` : null,
+  ].filter(Boolean).join(' ');
+  return {
+    subject: `${said}: ${w.label}`,
+    html: headline(said)
+      + (one ? '' : aNumber({ colour: 'amber', n: 0, after: `of ${w.invited.length} started`, picture: circles(0, w.invited.length) }))
+      + sayAll(reminders, `A note from you helps: “I’d like to know what you think about ${w.label}. It takes ${ABOUT_HOW_LONG}.”`)
+      + button(link, 'See who has started'),
   };
 }
 
@@ -123,7 +147,7 @@ const TERMINAL: GroundStatus[] = A_GROUND_NO_MESSAGE_IS_ABOUT;
 
 /** The sweep. Returns how many were tried. The sender decides whether each may go (the opt-out, the one routine message a day, quiet hours). */
 export async function sendWhatGroundworkIsDoing(
-  deps: { prisma: any; email: { sendWaitingOnThePeople: (to: string, subject: string, lines: string[], linkLabel: string, linkUrl: string) => Promise<'sent' | 'held' | 'suppressed' | unknown> }; frontendUrl: string },
+  deps: { prisma: any; email: { sendWaitingOnThePeople: (to: string, mail: AWrittenEmail, organizationId?: string) => Promise<'sent' | 'held' | 'suppressed' | unknown> }; frontendUrl: string },
   now: Date = new Date(),
 ): Promise<{ tried: number }> {
   const { prisma } = deps;
@@ -145,8 +169,8 @@ export async function sendWhatGroundworkIsDoing(
       if (!facts) continue;
       const once = `waiting-on-the-people:${g.id}`;
       if (await hasBeenToldOnce(prisma, once) || await isAlreadyHeld(prisma, WAITING_SENDER, lead.email)) continue;
-      const w = theWaitingWords(lead.firstName, facts);
-      const went = await deps.email.sendWaitingOnThePeople(lead.email, w.subject, w.lines, w.linkLabel, `${base}/grounds/${g.id}`);
+      const w = theWaitingByEmail(facts, `${base}/grounds/${g.id}`);
+      const went = await deps.email.sendWaitingOnThePeople(lead.email, w, g.organizationId);
       await nowToldOnce(prisma, once, went, { sender: WAITING_SENDER, to: lead.email });
       if (went !== 'suppressed') tried++;
     } catch {

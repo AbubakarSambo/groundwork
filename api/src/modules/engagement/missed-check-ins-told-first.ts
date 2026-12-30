@@ -1,3 +1,4 @@
+import { button, headline, sayAll, type AWrittenEmail } from '../email/the-email-parts';
 import { A_GROUND_NO_MESSAGE_IS_ABOUT } from '../grounds/a-ground-that-has-ended';
 import { whoHasMissedCheckIns, whatThePersonIsToldAboutMissing } from '../grounds/missed-check-ins';
 import { everyRowAPageAtATime } from '../whatsapp/every-row-a-page-at-a-time';
@@ -23,10 +24,26 @@ export const onceKeyForThePerson = (participantId: string, streakFrom: number | 
 
 export interface TheMissedDoors {
   prisma: any;
-  email: { sendMissedCheckIns: (to: string, subject: string, lines: string[], linkLabel: string, linkUrl: string, groundId?: string) => Promise<'sent' | 'held' | 'suppressed' | unknown> };
+  email: { sendMissedCheckIns: (to: string, mail: AWrittenEmail, groundId?: string) => Promise<'sent' | 'held' | 'suppressed' | unknown> };
   frontendUrl: string;
   /** Where a normal message to somebody writing on WhatsApp goes. Absent: the notice waits for their next opening, as before. */
   whatsapp?: { sendFor: (org: string, phone: string, text: string, context: { checkInId?: string; kind?: string }) => Promise<{ sent: boolean }> };
+}
+
+/** Told once, before the lead hears anything: how many, who is waiting, what happens next, and where to say why. */
+function theMissedByEmail(t: { inARow: number; label: string; leadName?: string | null; openCheckInId?: string | null; somebodyWaits: boolean; leadIsTold: boolean; heardOn: string | null }, link: string): AWrittenEmail {
+  const lead = t.leadName?.trim() || 'your manager';
+  const said = `You missed your last ${Math.max(2, t.inARow)} check-ins`;
+  return {
+    subject: said,
+    html: headline(said)
+      + sayAll(
+        t.heardOn && `Thank you for telling me on ${t.heardOn} how your work stands. These still have no answer.`,
+        t.somebodyWaits && 'Somebody on the team is waiting for you.',
+        `${t.leadIsTold ? `${lead.charAt(0).toUpperCase()}${lead.slice(1)} will see this.` : `If you miss the next one, I’ll tell ${lead}.`} Is something in the way? Tell ${lead} why on your Today page.`,
+      )
+      + button(link, t.openCheckInId ? 'Check in now' : 'Open Today'),
+  };
 }
 
 export async function sendTheMissedCheckInsToThePeople(deps: TheMissedDoors, now: Date = new Date()): Promise<{ tried: number }> {
@@ -53,8 +70,7 @@ export async function sendTheMissedCheckInsToThePeople(deps: TheMissedDoors, now
           continue;
         }
         const link = t.openCheckInId ? `${base}/checkin/${t.openCheckInId}` : `${base}/today`;
-        const [first, ...rest] = t.text.split(/(?<=\.)\s+/);
-        const went = await deps.email.sendMissedCheckIns(user.email, `${first.replace(/\.$/, '')} on "${t.label}"`, [first, rest.join(' '), `If something is in the way, you can tell ${t.leadName ?? 'your manager'} why on your Today page.`], t.openCheckInId ? 'Check in now' : 'Open Today', link, t.groundId);
+        const went = await deps.email.sendMissedCheckIns(user.email, theMissedByEmail(t, link), t.groundId);
         await nowToldOnce(prisma, key, went as any, { sender: MISSED_SENDER, to: user.email });
         if (went !== 'suppressed') tried++;
       }

@@ -1,5 +1,6 @@
 /* Changed 22 November 2026 (release test): "handoffs" in what a lead reads is work jargon, so the mails say "people are still waiting on two things" and the like; the expectations below follow the new words. */
-import { theLeadsLetter, theWeekOf, type AWeekInOneCheckIn } from './the-leads-weekly-letter';
+import { theWordsOf } from './a-mail-as-it-is-read-for-specs';
+import { theFactsOfTheWeek, theLeadsLetter, theWeekOf, type AWeekInOneCheckIn } from './the-leads-weekly-letter';
 
 /**
  * NAMES IN THE LEAD'S SUBJECT, AS FACTS AND NEVER AS COMPARISONS (decision 109 item 3), AS WAIRIMU READS IT.
@@ -13,37 +14,60 @@ const week = (over: Partial<AWeekInOneCheckIn> = {}): AWeekInOneCheckIn => ({
 });
 const COMPARISON = /ahead|behind|best|worst|strong|weak|carrying|struggl|falling|slow|more than|less than|better|worse|rank/i;
 
+/*
+ * Changed 30 December 2026 (every email looks right): the weekly letter's subject is the count of who checked in and what is still waiting, and
+ * names nobody. The rule about names is still kept where the week's facts are said in a sentence (theFactsOfTheWeek, the report-ready mail).
+ */
+const theLetter = (weeks: AWeekInOneCheckIn[]) => { const m = theLeadsLetter(weeks)!.mail('https://x.test'); return { subject: m.subject, body: theWordsOf(m) }; };
+
 describe('the subject Wairimu reads', () => {
-  it('names a person when one person closed all of them, and when all the handoffs wait on one person, and the body does not count them again', () => {
-    const l = theLeadsLetter([week()])!;
-    expect(l.subject).toBe('Four things people said they would do were done, all by Abigail; people are still waiting on James for two things');
+  it('says who checked in and what is still waiting, and compares nobody', () => {
+    const l = theLetter([week()]);
+    expect(l.subject).toBe('Your team’s week: 5 of 6 checked in, 2 things still waiting');
     /* Changed in the group 15 review (R12): the weekly letter's body keeps who did not check in, by name, in one sentence, and drops the other counts. */
-    expect(l.lines.join(' ')).not.toMatch(/things people said they would do were done|still waiting on James for two things/);
-    expect(l.subject + l.lines.join(' ')).not.toMatch(COMPARISON);
-    expect(l.subject + l.lines.join(' ')).not.toMatch(/commitment/);
+    expect(l.body).not.toMatch(/things people said they would do were done|still waiting on James for two things/);
+    expect(l.body).toContain('Omar did not check in this week.');
+    expect(l.subject + l.body).not.toMatch(COMPARISON);
+    expect(l.subject + l.body).not.toMatch(/commitment/);
   });
 
-  it('says "you" when the lead is the one, and one by one in the singular', () => {
-    expect(theLeadsLetter([week({ closedBy: [{ name: 'you', count: 1 }], done: 1, waiting: 1, waitingOn: [{ name: 'James', count: 1 }] })])!.subject)
-      .toBe('One thing people said they would do was done, by you; people are still waiting on James for one thing');
+  it('one by one in the singular, and what was done where nothing is waiting', () => {
+    expect(theLetter([week({ waiting: 1, waitingOn: [{ name: 'James', count: 1 }] })]).subject).toBe('Your team’s week: 5 of 6 checked in, 1 thing still waiting');
+    expect(theLetter([week({ waiting: 0, waitingOn: [] })]).subject).toBe('Your team’s week: 5 of 6 checked in, 4 things done');
+    expect(theLetter([week({ done: 1, waiting: 0, waitingOn: [] })]).subject).toBe('Your team’s week: 5 of 6 checked in, 1 thing done');
   });
 
-  it('names nobody when the facts are about several people, or when one person closed only some of them', () => {
-    const l = theLeadsLetter([week({ closedBy: [{ name: 'Abigail', count: 3 }, { name: 'Femi', count: 1 }], waitingOn: [{ name: 'James', count: 1 }, { name: 'Bisi', count: 1 }] })])!;
-    expect(l.subject).toBe('Four things people said they would do were done; people are still waiting on two things');
-    expect(l.subject).not.toMatch(/Abigail|Femi|James|Bisi/);
-    const some = theLeadsLetter([week({ closedBy: [{ name: 'Abigail', count: 3 }], done: 4, waitingOn: [{ name: 'James', count: 1 }], waiting: 2 })])!;
-    expect(some.subject + some.lines.join(' ')).not.toMatch(/Abigail|James/);
+  it('names nobody in the subject or the body when the facts are about several people, or when one person closed only some of them', () => {
+    const l = theLetter([week({ closedBy: [{ name: 'Abigail', count: 3 }, { name: 'Femi', count: 1 }], waitingOn: [{ name: 'James', count: 1 }, { name: 'Bisi', count: 1 }] })]);
+    expect(l.subject + l.body).not.toMatch(/Abigail|Femi|James|Bisi/);
+    const some = theLetter([week({ closedBy: [{ name: 'Abigail', count: 3 }], done: 4, waitingOn: [{ name: 'James', count: 1 }], waiting: 2 })]);
+    expect(some.subject + some.body).not.toMatch(/Abigail|James/);
   });
 
-  it('with nothing closed or waiting, says only who checked in, in words, and names nobody', () => {
-    expect(theLeadsLetter([week({ done: 0, waiting: 0, closedBy: [], waitingOn: [] })])!.subject).toBe('This week, five of six people checked in');
+  it('with nothing closed or waiting, says only who checked in', () => {
+    expect(theLetter([week({ done: 0, waiting: 0, closedBy: [], waitingOn: [] })]).subject).toBe('Your team’s week: 5 of 6 checked in');
   });
 
   it('with several check-ins, counts a person who is in two of them once, and names nobody', () => {
-    const a = week({ answerableIds: ['u1', 'u2', 'u3', 'u4', 'u5', 'u6'], checkedInIds: ['u1', 'u2', 'u3', 'u4', 'u5'] });
-    const b = week({ groundId: 'g2', label: 'Product', ofHowMany: 4, checkedIn: 2, answerableIds: ['u1', 'u2', 'u7', 'u8'], checkedInIds: ['u1', 'u2'] });
-    expect(theLeadsLetter([a, b])!.subject).toBe('This week, five of eight people checked in across your two check-ins');
+    const a = week({ waiting: 0, done: 0, answerableIds: ['u1', 'u2', 'u3', 'u4', 'u5', 'u6'], checkedInIds: ['u1', 'u2', 'u3', 'u4', 'u5'] });
+    const b = week({ groundId: 'g2', label: 'Product', ofHowMany: 4, checkedIn: 2, waiting: 0, done: 0, answerableIds: ['u1', 'u2', 'u7', 'u8'], checkedInIds: ['u1', 'u2'] });
+    expect(theLetter([a, b]).subject).toBe('Your team’s week: 5 of 8 checked in');
+  });
+});
+
+describe('the week\'s facts in a sentence, as the lead reads them with a report', () => {
+  it('names a person when one person closed all of them, and when all the waits are on one person', () => {
+    expect(theFactsOfTheWeek(week())).toBe('Four things people said they would do were done, all by Abigail; people are still waiting on James for two things');
+    expect(theFactsOfTheWeek(week())).not.toMatch(COMPARISON);
+  });
+  it('says "you" when the lead is the one, and one by one in the singular', () => {
+    expect(theFactsOfTheWeek(week({ closedBy: [{ name: 'you', count: 1 }], done: 1, waiting: 1, waitingOn: [{ name: 'James', count: 1 }] })))
+      .toBe('One thing people said they would do was done, by you; people are still waiting on James for one thing');
+  });
+  it('names nobody when the facts are about several people, or when one person closed only some of them', () => {
+    expect(theFactsOfTheWeek(week({ closedBy: [{ name: 'Abigail', count: 3 }, { name: 'Femi', count: 1 }], waitingOn: [{ name: 'James', count: 1 }, { name: 'Bisi', count: 1 }] })))
+      .toBe('Four things people said they would do were done; people are still waiting on two things');
+    expect(theFactsOfTheWeek(week({ closedBy: [{ name: 'Abigail', count: 3 }], done: 4, waitingOn: [{ name: 'James', count: 1 }], waiting: 2 }))).not.toMatch(/Abigail|James/);
   });
 });
 

@@ -3,6 +3,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles, Role } from '../../common/decorators/roles.decorator';
+import { AsksForAProperSignIn } from '../../common/decorators/asks-for-a-proper-sign-in.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { WebhooksService } from './webhooks.service';
 import { SENDABLE_EVENTS, NOT_YET_EMITTED, DEPRECATED_EVENTS } from './events-we-can-actually-send';
@@ -16,6 +17,8 @@ import { SENDABLE_EVENTS, NOT_YET_EMITTED, DEPRECATED_EVENTS } from './events-we
 @Controller('integrations/webhooks')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.ADMIN)
+/* A key, or where the organisation's events are sent, outlives the session that made it. */
+@AsksForAProperSignIn()
 export class WebhooksController {
   constructor(private readonly webhooks: WebhooksService) {}
 

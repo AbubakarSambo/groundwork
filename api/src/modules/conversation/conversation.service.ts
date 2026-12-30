@@ -1550,6 +1550,7 @@ export class ConversationService {
             select: {
               label: true,
               id: true,
+              organization: { select: { name: true } },
               participants: {
                 where: { partyType: 'INITIATOR' },
                 select: { email: true },
@@ -1565,7 +1566,7 @@ export class ConversationService {
             this.prisma.groundParticipant.findUnique({ where: { id: checkIn.participantId }, select: { nameGiven: true, user: { select: { firstName: true, lastName: true } } } })
               .then((row: any) => {
                 const name = [row?.user?.firstName, row?.user?.lastName].filter(Boolean).join(' ').trim() || (row?.nameGiven ?? '').trim() || null;
-                return this.email.sendParticipantBlockedNudge(initiatorEmail, g.label, name, groundUrl);
+                return this.email.sendParticipantBlockedNudge(initiatorEmail, g.label, name, groundUrl, g.organization?.name ?? null);
               }).catch(() => undefined);
           }).catch(() => undefined);
 

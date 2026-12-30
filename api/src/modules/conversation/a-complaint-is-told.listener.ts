@@ -84,8 +84,8 @@ export class AComplaintIsToldListener {
         if (!words.length) continue;
         /* The day it was said, not the day the check-in closed (R7-17): the first of the complaints told now. */
         const saidAt = toTell.map((i) => complaints[i].saidAt).filter((d): d is string => !!d).sort()[0] ?? (row.completedAt ? String(row.completedAt) : null);
-        const m = theComplaintAsTheyReadIt(p, { ...about, on: saidAt ? theDayInWords(new Date(saidAt)) : null, again: toTell.length < complaints.length }, words);
-        const r = await this.email.sendTeamAlert(p.email, m.subject, m.lines.map(escape), 'Open Groundwork', `${base}/today`).catch(() => ({ sent: false }));
+        const m = theComplaintAsTheyReadIt(p, { ...about, on: saidAt ? theDayInWords(new Date(saidAt)) : null, again: toTell.length < complaints.length }, words, `${base}/today`);
+        const r = await this.email.sendAnAppealOrAComplaint(p.email, m, row.ground.organizationId).catch(() => ({ sent: false }));
         if (!r?.sent) continue;
         told += 1;
         /* Marked only now that it went: every part of each complaint told. */

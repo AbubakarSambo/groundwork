@@ -1,3 +1,4 @@
+import { theWordsOf } from '../email/a-mail-as-it-is-read-for-specs';
 import { askGroundwork } from './request-92-harness';
 import { whoHasItSaid } from './what-somebody-in-no-check-in-sends';
 import { whereAFileGoes, whatIsItFor, type WhereAFileCouldGo } from './what-a-file-is-for';
@@ -91,6 +92,6 @@ describe('a file from somebody in no check-in goes where their messages go', () 
     expect(kept[0].body).toContain('92,500,000 naira');
     await new Promise((r) => setTimeout(r, 0));
     expect(mails.map((m) => m[0]).sort()).toEqual([ABUBAKAR.email, PATIENCE.email]);
-    expect(mails[0][2]).toContain('idec-packaging-machinery.pdf');
+    expect(theWordsOf(mails[0][2])).toContain('idec-packaging-machinery.pdf');
   });
 });

@@ -1,3 +1,4 @@
+import type { AWrittenEmail } from '../email/the-email-parts';
 import { theOutboxKey, mayItGo, letItGoAgain } from '../../common/the-one-outbox';
 import { theNameAfterAsk } from '../assistant/ask-name';
 /*
@@ -77,6 +78,8 @@ export type SendContext = {
   sendKey?: string;
   /** What makes this one message, where it is about no check-in (a carried message: its own id). Its email instead is sent once for this, not once a day. */
   oneMessageKey?: string;
+  /** The same message as an email of its own, for when WhatsApp cannot take it (by-email-instead.ts). Otherwise its words are the email. */
+  mail?: AWrittenEmail;
   /** Somebody asked for this one message now: an invitation on the lead's yes, or one she asked to send again. Like the invitation by email
    * (the way back in), it is held only by the person's own "Not now", never by how many messages they have had today (D-289M). */
   askedFor?: boolean;
@@ -1007,10 +1010,11 @@ export class WhatsAppService implements OnModuleInit {
       const words = theWordsForAnEmail(text);
       const frontend = (this.config.get<string>('resend.frontendUrl') || '').replace(/\/$/, '');
       /* A message about a check-in that is still to answer links to it; the thank-you and the report do not. */
-      const link = context.checkInId && frontend && oneMessage(kind) !== 'report' && kind !== 'report-thanks' ? { label: 'Open your check-in', url: `${frontend}/checkin/${context.checkInId}` } : null;
+      const link = context.checkInId && frontend && oneMessage(kind) !== 'report' && kind !== 'report-thanks' ? { label: 'Check in', url: `${frontend}/checkin/${context.checkInId}` } : null;
       const sender = aReplyHeldHere ? BY_EMAIL_AFTER_THEIR_OWN : theSenderFor(kind);
-      const send = sender === BY_EMAIL_ROUTINE ? this.email.sendTheRoutineMessageByEmail : sender === BY_EMAIL_AFTER_THEIR_OWN ? this.email.sendTheAnswerByEmail : this.email.sendTheMessageByEmail;
-      const went = await send.call(this.email, address, context.subject?.trim() || theSubjectFor(words), words, link?.label ?? null, link?.url ?? null, ci?.participantId ?? undefined);
+      const said = [address, context.mail?.subject ?? (context.subject?.trim() || theSubjectFor(words)), context.mail ?? words, link?.label ?? null, link?.url ?? null, ci?.participantId ?? undefined] as const;
+      const went = sender === BY_EMAIL_ROUTINE ? await this.email.sendTheRoutineMessageByEmail(...said, undefined, undefined, undefined, organizationId)
+        : sender === BY_EMAIL_AFTER_THEIR_OWN ? await this.email.sendTheAnswerByEmail(...said, organizationId) : await this.email.sendTheMessageByEmail(...said, organizationId);
       await nowToldOnce(this.prisma, once, went, { sender, to: address });
       this.logger.log(`A ${kind} message WhatsApp could not take went by email instead (${went}).`);
       return went === 'sent' ? 'sent' : went === 'held' ? 'held' : 'not sent';

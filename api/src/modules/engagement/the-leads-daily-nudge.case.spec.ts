@@ -1,6 +1,8 @@
+import { anEmailAsRead, type AnEmailAsRead } from './an-email-as-it-is-read-for-specs';
 import 'reflect-metadata';
 import { TodayController } from '../grounds/today.controller';
-import { everythingOutstandingFor, sendTheLeadsDailyNudges, theWindowForm, theTemplateParagraph, theNudgeParts, theNudgeSubject, atMostThreeLines, type WhatIsOutstanding } from './the-leads-daily-nudge';
+import { everythingOutstandingFor, sendTheLeadsDailyNudges, theWindowForm, theTemplateParagraph, theNudgeParts, atMostThreeLines, type WhatIsOutstanding } from './the-leads-daily-nudge';
+import { theSummaryByEmail } from './the-morning-by-email';
 import { TEMPLATES, A_TEMPLATE_BODY_LIMIT, OUTSIDE_THE_WINDOW, NOT_TODAY, THEY_SAID_NOT_NOW } from '../whatsapp/a-message-outside-the-window';
 import { THEY_HAD_ONE_TODAY } from './one-routine-message-a-day';
 import { THEIR_KEYS_CANNOT_BE_OPENED } from '../whatsapp/an-organisations-own-keys';
@@ -14,6 +16,18 @@ import { theFirstContactLine, ITS_OWN_WORDS_AT_MOST } from '../whatsapp/the-firs
  * Today is Monday 12 October 2026. Amina's leave waits for her decision.
  */
 const NOW = new Date('2026-10-12T06:00:00Z');
+/* Changed 30 December 2026 (every email looks right): the email says each thing as a row, what to do and one line on why, under its part's heading. */
+const PARTS_OF_IT = ['Needs you', 'Closing soon', 'Late on your team', 'Could go wrong'];
+const THE_END_OF_IT = /^(?:\d+ more things? (?:is|are) open\.|See everything)$/;
+/** The rows under one heading of her email, each as its title and its line. */
+function under(mail: AnEmailAsRead | undefined, heading: string): string[][] {
+  const from = mail?.lines.indexOf(heading) ?? -1;
+  if (from < 0) return [];
+  const rest = mail!.lines.slice(from + 1);
+  const to = rest.findIndex((l) => PARTS_OF_IT.includes(l) || THE_END_OF_IT.test(l));
+  const said = rest.slice(0, to < 0 ? undefined : to);
+  return Array.from({ length: Math.ceil(said.length / 2) }, (_x, i) => said.slice(i * 2, i * 2 + 2));
+}
 const day = (s: string) => new Date(`${s}T00:00:00Z`);
 const person = (userId: string, first: string, extra: any = {}) => ({ userId, email: `${first.toLowerCase()}@x.test`, nameGiven: null, managingOnly: false, leftAt: null, user: { firstName: first, lastName: null }, ...extra });
 const PEOPLE: Record<string, any> = {
@@ -52,7 +66,8 @@ function aMorning(o: Opts = {}) {
     ground: { findMany: jest.fn(async () => [SALES, PLAN]) },
     /* Release 1's sales board, off unless the case switches it on (release-one-sales-board). */
     organization: { findMany: jest.fn(async () => [{ id: 'org-1' }]), findUnique: jest.fn(async () => ({ release1SalesBoardOn: !!o.releaseOne })) },
-    platformSetting: { findUnique: jest.fn(async () => ({ value: { at: '2026-09-01T00:00:00Z' } })), create: jest.fn(), update: jest.fn() },
+    /* Nobody has been asked about in "Is Omar still on your team?", so who has gone quiet is said here. */
+    platformSetting: { findUnique: jest.fn(async ({ where }: any) => (String(where?.key ?? '').includes('gone-quiet-person.') ? null : { value: { at: '2026-09-01T00:00:00Z' } })), create: jest.fn(), update: jest.fn() },
     user: { findUnique: jest.fn(async () => ({ firstName: 'Wairimu', email: 'wairimu@x.test', phoneNumber: o.phone === undefined ? null : o.phone, deletedAt: null, isActive: true })), findMany: jest.fn(async () => []) },
     person: { findFirst: jest.fn(async () => ({ phone: o.phone === undefined ? '+254711000111' : o.phone, externalId: 'e-wairimu' })), findMany: jest.fn(async () => []) },
     leaveRequest: { findMany: jest.fn(async () => (o.onLeave ? [{ startsOn: day('2026-10-12'), endsOn: day('2026-10-13') }] : [])) },
@@ -78,7 +93,7 @@ function aMorning(o: Opts = {}) {
     hasSaidStop: jest.fn(async () => !!o.stopped),
     sendFor: jest.fn(async (org: string, to: string, text: string, context: any) => { whats.push({ org, to, text, context }); return o.sendResult ?? { sent: true }; }),
   };
-  const email: any = { sendTheLeadsDailyNudge: jest.fn(async (...a: any[]) => { mails.push(a); return 'sent'; }) };
+  const email: any = { sendTheLeadsDailyNudge: jest.fn(async (...a: any[]) => { const [to, mail, organizationId] = a; mails.push({ to, ...anEmailAsRead(mail), organizationId }); return 'sent'; }) };
   const boards: any = { leave: { board: jest.fn(async () => ({ waiting: o.waiting === false ? [] : [{ id: 'l-1', name: 'Amina Yusuf', startsOn: '2026-10-14', endsOn: '2026-10-16', mayDecide: true }] })) } };
   const run = (at = NOW) => sendTheLeadsDailyNudges({ prisma, whatsapp, email, boards, frontendUrl: 'https://myground.work' }, at);
   return { prisma, run, whats, mails };
@@ -178,24 +193,26 @@ describe('what Wairimu reads on her phone, inside the 24 hours (an ordinary mess
 });
 
 describe('who gets it, and how', () => {
-  it('a lead with no number gets it by email, with the same facts, and the subject says how many', async () => {
+  it('a lead with no number gets it by email, with the same facts, and the subject says the first and how many others', async () => {
     const m = aMorning({ phone: null });
     expect(await m.run()).toEqual({ tried: 1 });
     expect(m.whats).toEqual([]);
-    const [to, subject, parts, first, label, link] = m.mails[0];
-    expect(to).toBe('wairimu@x.test');
-    expect(subject).toBe('Two things need you and four are overdue on your team');
-    expect(first).toBe('Wairimu');
-    expect([label, link]).toEqual(['See everything', 'https://myground.work/today']);
-    expect(parts.needsYou).toHaveLength(2);
-    expect(parts.overdueOnYourTeam).toHaveLength(3);
-    expect(parts.risks).toEqual([]);
+    const [mail] = m.mails;
+    expect(mail.to).toBe('wairimu@x.test');
+    /* The first thing that needs her, and how many others there are: two need her and four are late. */
+    expect(mail.subject).toBe('Wairimu: say yes or no to a request, and 5 other things');
+    expect(mail.lines[0]).toBe('Good morning Wairimu');
+    expect(mail.links).toEqual([{ words: 'See everything', url: 'https://myground.work/today' }]);
+    expect(under(mail, 'Needs you')).toHaveLength(2);
+    expect(under(mail, 'Late on your team')).toHaveLength(3);
+    expect(mail.lines).toContain('1 more thing is open.');
+    expect(mail.lines).not.toContain('Could go wrong');
   });
 
   it('the check-in is named on a line only when she is told about more than one: by email she is (the plan is in the app), on her phone she is not', async () => {
     const byEmail = aMorning({ phone: null });
     await byEmail.run();
-    expect(byEmail.mails[0][2].needsYou[1]).toBe('In \u201cSales team, Q3\u201d, you committed to \u201cwrite up the Kisumu visit\u201d. That was due by Friday 9 October and is three days late.');
+    expect(under(byEmail.mails[0], 'Needs you')[1]).toEqual(['Do what you said you would', '\u201cwrite up the Kisumu visit\u201d was due on Friday 9 October. In Sales team, Q3.']);
     const onPhone = aMorning();
     await onPhone.run();
     expect(onPhone.whats[0].text).not.toContain('In \u201cSales team, Q3\u201d, you');
@@ -257,12 +274,12 @@ describe('who gets it, and how', () => {
     expect(await m.run()).toEqual({ tried: 1 });
     expect(m.whats).toHaveLength(1);
     expect(m.mails).toHaveLength(1);
-    const [to, subject, parts, first, label, link] = m.mails[0];
-    expect(to).toBe('wairimu@x.test');
-    expect(subject).toBe('Two things need you and four are overdue on your team');
-    expect(first).toBe('Wairimu');
-    expect([label, link]).toEqual(['See everything', 'https://myground.work/today']);
-    expect(parts.needsYou).toHaveLength(2);
+    const [mail] = m.mails;
+    expect(mail.to).toBe('wairimu@x.test');
+    expect(mail.subject).toBe('Wairimu: say yes or no to a request, and 5 other things');
+    expect(mail.lines[0]).toBe('Good morning Wairimu');
+    expect(mail.links).toEqual([{ words: 'See everything', url: 'https://myground.work/today' }]);
+    expect(under(mail, 'Needs you')).toHaveLength(2);
   });
 
   it('nothing outstanding, nothing sent', async () => {
@@ -284,7 +301,7 @@ describe('who gets it, and how', () => {
     await m.run();
     expect(m.whats).toEqual([]);
     expect(m.mails).toHaveLength(1);
-    expect(m.mails[0][2].needsYou[0]).toContain('plan notes');
+    expect(under(m.mails[0], 'Needs you')[0].join(' ')).toContain('plan notes');
   });
 });
 
@@ -299,12 +316,14 @@ describe('the risks', () => {
       waits: [{ id: 'w-1', groundId: 'g-sales', what: 'the price list', namedTheThing: true, onLabel: null, status: 'WAITING', createdAt: day('2026-09-21'), dueOn: null, blockerKind: null, fromParticipantId: 'p-bisi', onParticipantId: 'p-omar', fromParticipant: PEOPLE['p-bisi'], onParticipant: PEOPLE['p-omar'] }],
     });
     await m.run();
-    const risks: string[] = m.mails[0][2].risks;
-    expect(risks[0]).toMatch(/^The target “25 shops signed” in “Sales team, Q3” is behind\. /);
-    expect(risks.join(' ')).not.toMatch(/price list/);
-    expect(risks).toContain('All three people in “Sales team, Q3” have not answered a check-in for more than a week.');
+    const risks = under(m.mails[0], 'Could go wrong');
+    expect(risks[0]).toEqual(['Behind on “25 shops signed”', expect.stringMatching(/ short of the aim of 25\.$/)]);
+    expect(m.mails[0].words).not.toMatch(/price list/);
+    expect(risks).toContainEqual(['Sales team, Q3', '3 of 3 people have gone quiet.']);
     /* CHANGED 20 NOVEMBER (run 6): the subject names the main item, then how many others there are, instead of only counting. */
-    expect(m.mails[0][1]).toBe('The target “25 shops signed” in “Sales team, Q3” is behind, and one other thing is open');
+    expect(m.mails[0].subject).toMatch(/, and 1 other thing$/);
+    /* 4 of the 25 are signed: a subject that opens "25 shops signed" says the opposite of what the record holds. */
+    expect(m.mails[0].subject).not.toMatch(/^(?:Wairimu: )?25 shops signed/);
   });
 
   it('a decision somebody is waiting for her to make is hers, and is said with the day it began', async () => {
@@ -313,7 +332,7 @@ describe('the risks', () => {
       waits: [{ id: 'w-2', groundId: 'g-sales', what: 'the pricing for Q4', namedTheThing: true, onLabel: null, status: 'WAITING', createdAt: day('2026-10-08'), dueOn: null, blockerKind: 'DECISION', fromParticipantId: 'p-kofi', onParticipantId: 'p-wairimu', fromParticipant: PEOPLE['p-kofi'], onParticipant: PEOPLE['p-wairimu'] }],
     });
     await m.run();
-    expect(m.mails[0][2].needsYou).toEqual(['Kofi is waiting on you for the pricing for Q4, since Thursday 8 October.']);
+    expect(under(m.mails[0], 'Needs you')).toEqual([['Answer Kofi', 'Kofi is waiting on you for the pricing for Q4, since Thursday 8 October.']]);
   });
 
   it('an answer somebody is waiting on her for, with no day and no kind, needs her too (Drop Access, 16 October), with Release 1\'s switch on', async () => {
@@ -322,7 +341,7 @@ describe('the risks', () => {
       waits: [{ id: 'w-9', groundId: 'g-sales', what: 'an answer about the KES 4,500 price for Juja Hardware', namedTheThing: true, onLabel: null, status: 'WAITING', createdAt: day('2026-10-08'), dueOn: null, blockerKind: null, fromParticipantId: 'p-kofi', onParticipantId: 'p-wairimu', fromParticipant: PEOPLE['p-kofi'], onParticipant: PEOPLE['p-wairimu'] }],
     });
     await m.run();
-    expect(m.mails[0][2].needsYou).toEqual(['Kofi is waiting on you for an answer about the KES 4,500 price for Juja Hardware, since Thursday 8 October.']);
+    expect(under(m.mails[0], 'Needs you')).toEqual([['Answer Kofi', 'Kofi is waiting on you for an answer about the KES 4,500 price for Juja Hardware, since Thursday 8 October.']]);
   });
 
   it('a wait with a day that has passed is overdue on the team, in the one who owes it, once they said it is theirs', async () => {
@@ -332,7 +351,7 @@ describe('the risks', () => {
       waits: [{ id: 'w-3', groundId: 'g-sales', what: 'the stock count', namedTheThing: true, onLabel: null, status: 'WAITING', createdAt: day('2026-10-01'), dueOn: day('2026-10-09'), blockerKind: null, fromParticipantId: 'p-kofi', onParticipantId: 'p-omar', fromParticipant: PEOPLE['p-kofi'], onParticipant: PEOPLE['p-omar'] }],
     });
     await m.run();
-    expect(m.mails[0][2].overdueOnYourTeam).toEqual(['Kofi is waiting on Omar for the stock count, since Thursday 1 October, which was due on Friday 9 October and is three days late.']);
+    expect(under(m.mails[0], 'Late on your team')).toEqual([['Omar: the stock count', 'It was due on Friday 9 October.']]);
   });
 
   /*
@@ -348,7 +367,7 @@ describe('the risks', () => {
     /* Changed 1 December 2026 (Halden round 3, group 11, rule 2): his account was said as a risk; a wait is not a risk now, so with nothing
        else outstanding no morning goes, and nothing is ever marked late against Omar. */
     expect(await m.run()).toEqual({ tried: 0 });
-    const all = JSON.stringify(m.mails[0]?.[2] ?? {});
+    const all = JSON.stringify(m.mails[0] ?? {});
     expect(m.mails).toEqual([]);
     expect(all).not.toMatch(/days late|due on/);
   });
@@ -360,8 +379,8 @@ describe('the risks', () => {
     });
     await m.run();
     /* Hafsah, 12 October: with his attempt in the record it is a confirmed block, so it reads as any wait does, late and all. */
-    expect(m.mails[0][2].risks).toEqual([]);
-    expect(m.mails[0][2].overdueOnYourTeam).toEqual(['Kofi is waiting on Omar for the stock count, since Thursday 1 October, which was due on Friday 9 October and is three days late.']);
+    expect(m.mails[0].lines).not.toContain('Could go wrong');
+    expect(under(m.mails[0], 'Late on your team')).toEqual([['Omar: the stock count', 'It was due on Friday 9 October.']]);
   });
 });
 
@@ -372,10 +391,10 @@ describe('in "Needs you", what waits for her to approve comes first, then a deci
       waits: [{ id: 'w-2', groundId: 'g-sales', what: 'the pricing for Q4', namedTheThing: true, onLabel: null, status: 'WAITING', createdAt: day('2026-10-11'), dueOn: null, blockerKind: 'DECISION', fromParticipantId: 'p-kofi', onParticipantId: 'p-wairimu', fromParticipant: PEOPLE['p-kofi'], onParticipant: PEOPLE['p-wairimu'] }],
     });
     await m.run();
-    const needs: string[] = m.mails[0][2].needsYou;
-    expect(needs[0]).toMatch(/waiting for you to approve or decline\.$/);
-    expect(needs[1]).toMatch(/^Kofi is waiting on you for the pricing for Q4/);
-    expect(needs[2]).toMatch(/^(In “[^”]*”, you|You) committed to/);
+    const needs = under(m.mails[0], 'Needs you');
+    expect(needs[0]).toEqual(['Say yes or no to a request', "Amina's leave from Wednesday 14 October to Friday 16 October."]);
+    expect(needs[1][1]).toMatch(/^Kofi is waiting on you for the pricing for Q4/);
+    expect(needs[2]).toEqual(['Do what you said you would', expect.stringMatching(/^“write up the Kisumu visit” was due on Friday 9 October\./)]);
   });
 });
 
@@ -389,10 +408,11 @@ describe('a commitment stored in the person\'s own first-person words is said as
       ],
     });
     await m.run();
-    expect(m.mails[0][2].overdueOnYourTeam).toEqual(['Omar said \u201cIf I don\'t hear back by Friday, I will re-escalate to the Head of Credit\u201d. That was due by Tuesday 6 October and is six days late.']);
+    expect(under(m.mails[0], 'Late on your team')).toEqual([['Omar: If I don\'t hear back by Friday, I will re-escalate to the Head of Credit', 'It was due on Tuesday 6 October.']]);
+    expect(m.mails[0].words).not.toMatch(/Someone|chase it on Monday/);
   });
 
-  it('"said" for "I will chase legal on Monday", "committed to" for "send the supplier list"', async () => {
+  it('each is his or her own words beside the name, the most late first', async () => {
     const m = aMorning({
       phone: null, waiting: false,
       promises: [
@@ -402,10 +422,10 @@ describe('a commitment stored in the person\'s own first-person words is said as
       ],
     });
     await m.run();
-    expect(m.mails[0][2].overdueOnYourTeam).toEqual([
-      'Omar said \u201cI will chase legal on Monday\u201d. That was due by Tuesday 6 October and is six days late.',
-      'Bisi said \u201cNext I will pick up the export bug\u201d. That was due by Wednesday 7 October and is five days late.',
-      'Kofi committed to \u201csend the supplier list\u201d. That was due by Thursday 8 October and is four days late.',
+    expect(under(m.mails[0], 'Late on your team')).toEqual([
+      ['Omar: I will chase legal on Monday', 'It was due on Tuesday 6 October.'],
+      ['Bisi: Next I will pick up the export bug', 'It was due on Wednesday 7 October.'],
+      ['Kofi: send the supplier list', 'It was due on Thursday 8 October.'],
     ]);
   });
 });
@@ -424,7 +444,7 @@ describe('who has gone quiet counts everyone who can answer (8 October 2026)', (
   it('says four of the six, and not "the one person who can answer"', async () => {
     const m = aMorning({ promises: [], waiting: false, quiet: true, phone: null, quietRows: SIX });
     await m.run();
-    expect(m.mails[0][2].risks).toEqual(['Four of the six people in \u201cSales team, Q3\u201d have not answered a check-in for more than a week.']);
+    expect(under(m.mails[0], 'Could go wrong')).toEqual([['Sales team, Q3', '4 of 6 people have gone quiet.']]);
   });
   it('a person who has answered everything they were given is not counted as quiet', async () => {
     const m = aMorning({ promises: [], waiting: false, quiet: true, phone: null, quietRows: SIX.filter((r) => ['p-tunde', 'p-ada'].includes(r.participantId)) });
@@ -434,7 +454,7 @@ describe('who has gone quiet counts everyone who can answer (8 October 2026)', (
 });
 
 describe('a late commitment names its check-in first, then says what was due (8 October 2026)', () => {
-  it('"In \u201cRenewal push\u201d, Pia said ... That was due by Saturday 11 July and is 93 days late."', async () => {
+  it('its row says whose it is, what, the day it was due and the check-in', async () => {
     const RENEWAL = { ...SALES, id: 'g-renewal', label: 'Renewal push' };
     const PIA = { id: 'p-pia', groundId: 'g-renewal', ...person('u-pia', 'Pia') };
     const m = aMorning({
@@ -448,7 +468,7 @@ describe('a late commitment names its check-in first, then says what was due (8 
     const was = m.prisma.groundParticipant.findMany;
     m.prisma.groundParticipant.findMany = jest.fn(async (a: any) => (a.where.userId ? [PEOPLE['p-wairimu']] : [...(await was(a)), ...(a.where.groundId.in.includes('g-renewal') ? [PIA] : [])]));
     await m.run();
-    expect(m.mails[0][2].overdueOnYourTeam[0]).toBe('In \u201cRenewal push\u201d, Pia said \u201cI will chase legal on Monday\u201d. That was due by Saturday 11 July and is 93 days late.');
+    expect(under(m.mails[0], 'Late on your team')[0]).toEqual(['Pia: I will chase legal on Monday', 'It was due on Saturday 11 July. In Renewal push.']);
   });
 });
 
@@ -498,7 +518,7 @@ describe('facts about one thing, never a comparison and never a label', () => {
   it('names nobody as better or worse, and puts no word on a person', async () => {
     const m = aMorning({ phone: null });
     await m.run();
-    const all = JSON.stringify(m.mails[0][2]) + m.mails[0][1];
+    const all = `${m.mails[0].subject} ${m.mails[0].words}`;
     expect(all).not.toMatch(/\b(ahead|behind of|worst|best|slowest|fastest|at risk|exit|PIP|score|rank|compared)\b/i);
     expect(all).not.toMatch(/@/);
   });
@@ -513,9 +533,10 @@ describe('the page the link goes to shows everything, in the same sentences', ()
     expect(all?.overdueOnYourTeam).toHaveLength(4);
     expect(all?.overdueOnYourTeam.join(' ')).toContain('keep the plan notes');
     expect(JSON.stringify(all)).not.toMatch(/more are not listed here|Mombasa|Juma/);
-    /* And the nudge's email says the same things in fewer lines. */
+    /* And the nudge's email says the same things in fewer lines, the same one first. */
     await m.run();
-    expect(m.mails[0][2].overdueOnYourTeam[0]).toBe(all?.overdueOnYourTeam[0]);
+    expect(all?.overdueOnYourTeam[0]).toContain('keep the plan notes');
+    expect(under(m.mails[0], 'Late on your team')[0]).toEqual(['Femi: keep the plan notes', 'It was due on Monday 5 October. In Performance plan, Femi.']);
   });
   it('says what each sentence is about, in the same order, so Today can match it to its own row by the thing and not by the words (request 205)', async () => {
     const m = aMorning({ phone: null });
@@ -538,10 +559,9 @@ describe('the page the link goes to shows everything, in the same sentences', ()
 });
 
 describe('the subject', () => {
-  it('counts each part as a plain fact', () => {
+  it('counts everything there is', () => {
     const o: WhatIsOutstanding = { needsYou: [{ text: 'a' }], overdueOnYourTeam: [{ text: 'b' }, { text: 'c' }], risks: [{ text: 'd' }] };
-    /* An item too short to name anything keeps the counts. */
-    expect(theNudgeSubject(o)).toBe('One thing needs you, two are overdue on your team and one risk is open');
+    expect(anEmailAsRead(theSummaryByEmail('Wairimu', o, 'https://x.test/today')).subject).toMatch(/, and 3 other things$/);
     expect(theNudgeParts(o).risks).toEqual(['d.']);
     expect(theWindowForm(null, o, 'https://x.test/today')).toMatch(/^Good morning there\./);
   });
@@ -553,8 +573,9 @@ describe('the subject', () => {
       overdueOnYourTeam: [],
       risks: [{ text: 'Sam has one buyer who pays late.' }],
     };
-    expect(theNudgeSubject(o)).toBe('The team is measuring sales in different units, and two other things are open');
-    expect(theNudgeSubject({ needsYou: [{ text: 'Asha is waiting on you since Monday for a price.' }], overdueOnYourTeam: [], risks: [] })).toBe('Asha is waiting on you since Monday for a price');
+    const subject = (x: WhatIsOutstanding) => theSummaryByEmail('Wairimu', x, 'https://x.test/today').subject;
+    expect(subject(o)).toBe('Wairimu: People in this check-in said different things, and 2 other things');
+    expect(subject({ needsYou: [{ text: 'Asha is waiting on you since Monday for a price.' }], overdueOnYourTeam: [], risks: [] })).toBe('Wairimu: Asha is waiting on you since Monday for a price');
   });
 });
 

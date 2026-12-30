@@ -1,3 +1,4 @@
+import { button, headline, quoted, say, type AWrittenEmail } from '../email/the-email-parts';
 import { isNotLetInYet } from '../grounds/who-an-admin-did-not-let-in';
 /**
  * THE LEAD WHO MADE A CHECK-IN AND ADDED NOBODY (decision 109; spec sections 4 and 10; section 36, journey 1).
@@ -8,17 +9,12 @@ import { isNotLetInYet } from '../grounds/who-an-admin-did-not-let-in';
  */
 export const LEADS_FIRST_SENDER = 'sendLeadFirstCheckIn';
 
-export function theLeadsFirstWords(firstName: string | null | undefined, label: string, brief: string | null | undefined) {
+export function theLeadsFirstWords(label: string, brief: string | null | undefined, link: string): AWrittenEmail {
   /* Her own words, cut to the first sentence: a long brief said back in full reads as a quotation of her. */
   const first = (brief ?? '').trim().replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/)[0]?.replace(/[.!?]+$/, '').trim() ?? '';
   return {
-    subject: `You set up "${label}", and nobody else is in it yet`,
-    lines: [
-      `Hello ${firstName?.trim() || 'there'}. Nobody else has been added to "${label}" yet.`,
-      ...(first ? [`When you set up "${label}", you wrote, "${first}".`] : []),
-      'You do not need to set anything else up. Add the people involved, starting with three, and Groundwork will take it from there.',
-    ],
-    linkLabel: 'Add the people involved',
+    subject: `${label} is waiting for people`,
+    html: headline(`Nobody else is in ${label} yet`) + (first ? quoted(`${first}.`, 'What you wrote when you set it up') : '') + say('Add 3 people to start. I’ll do the rest.') + button(link, 'Add people'),
   };
 }
 

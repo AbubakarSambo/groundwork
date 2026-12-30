@@ -2,6 +2,7 @@ import { billingApi, isWhatsAppBillingAdmin } from '@/api/billing'
 import { useTheDesignPass } from '@/lib/the-design-pass'
 import { useWhatsAppIsOn } from '@/lib/whatsapp-is-on'
 import { TheWordForABill } from '@/components/gw/TheWordForABill'
+import { TheOrganisationsLogo } from '@/components/gw/TheOrganisationsLogo'
 import { TheOrganisationsTimeZone } from '@/components/gw/TheOrganisationsTimeZone'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -341,6 +342,7 @@ export function SettingsPage() {
               )}
               action={!editingOrgName && <Button kind="quiet" size="small" onClick={() => setEditingOrgName(true)}>Change</Button>}
             />
+            <TheOrganisationsLogo />
             <TheWordForABill />
             <TheOrganisationsTimeZone />
           </FieldRows>

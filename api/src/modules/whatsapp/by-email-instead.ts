@@ -78,7 +78,8 @@ export function theWordsForAnEmail(text: string): string {
 
 /** The subject: the message's own first sentence, without its full stop. */
 export function theSubjectFor(text: string): string {
-  const firstSentence = (String(text ?? '').split(/(?<=[.!?])\s+/)[0] ?? '').trim().replace(/[.!]+$/, '');
+  /* "Hi Rita." says nothing in a list of emails: the sentence after it does. */
+  const firstSentence = (String(text ?? '').replace(/^(?:hi|hello|good (?:morning|afternoon|evening))\b[^.!?,\n]{0,40}[.!,]\s+(?=\S)/i, '').split(/(?<=[.!?])\s+/)[0] ?? '').trim().replace(/[.!]+$/, '');
   if (firstSentence.length <= 110) return firstSentence;
   return `${firstSentence.slice(0, 109).replace(/\s+\S*$/, '')}…`;
 }

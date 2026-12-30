@@ -1,3 +1,4 @@
+import { theLinesOf } from '../email/a-mail-as-it-is-read-for-specs';
 import { AForwardFromATeamMemberService } from './a-forward-from-a-team-member.service';
 import { acceptTheInvitationsWaiting } from '../people/who-this-is';
 
@@ -148,7 +149,7 @@ export function aWorldForMail(w: AWorld) {
     whatAMessageIs: async (_o: string, _p: string, _u: string, _w: string, open: any[]) => ({ is: 'answer', checkInId: open.length === 1 ? open[0].id : null, stops: false }),
     theirSessionsNow: async () => [], theCheckInsTheyRun: async () => [],
   };
-  const email: any = { sendTheAssistantsReply: async (to: string, subject: string, text: string) => { sent.push({ to, subject, text }); return 'sent'; } };
+  const email: any = { sendTheAssistantsReply: async (to: string, subject: string, mail: string | { html: string }) => { sent.push({ to, subject, text: typeof mail === 'string' ? mail : theLinesOf(mail).join('\n') }); return 'sent'; } };
   /* An upload is kept as a document whose words are its bytes as text: the stand-in for reading a file. */
   const documents: any = { upload: async (groundId: string, userId: string, file: any, _c: boolean, note: any, o: any) => {
     const text = file.buffer.toString('utf8');

@@ -74,12 +74,11 @@ describe('Sokoware, a company nobody here writes from', () => {
     console.log(`WHAT BARAKA READS\nSubject: ${toBaraka.subject}\n${toBaraka.text}`);
     expect(toBaraka.subject).toBe('An email from someone at Sokoware');
     expect(toBaraka.text).toBe([
-      'Hello Baraka,',
-      '',
-      'An email came in from someone at Sokoware, from renewals@sokoware.test. Nobody has added that address to Groundwork, so I do not know who wrote it.',
+      'A message from renewals@sokoware.test',
       WHAT_THE_FIRST_MEANS,
-      'I have kept it, with StockPro renewal quote.pdf, with your check-in “Stock and suppliers”, and I read it as from someone at Sokoware.',
-      'Tell me if this person works with you. I will add them, so their next email is theirs, and I will ask them for their updates in a check-in.',
+      'I’ve kept it, with StockPro renewal quote.pdf, in your check-in “Stock and suppliers”.',
+      'It came by email from renewals@sokoware.test. Nobody has added that address, so I don’t know who wrote it.',
+      'Do they work with you? Tell me, and I’ll add them and ask them for their updates.',
     ].join('\n'));
     /* Wanjiku, who runs the other check-in, is told nothing. */
     expect(w.sent.filter((x) => x.to === 'wanjiku@msingi.test')).toEqual([]);
@@ -107,7 +106,7 @@ describe('Sokoware, a company nobody here writes from', () => {
     console.log(`WHAT BARAKA READS THE SECOND TIME\n${toBaraka[1].text}`);
     expect(toBaraka[1].text).toContain(WHAT_THE_SECOND_MEANS);
     expect(toBaraka[1].text).not.toContain('It is about');
-    expect(toBaraka[1].text).toContain('I have kept it with your check-in “Stock and suppliers”, and I read it as from someone at Sokoware.');
+    expect(toBaraka[1].text).toContain('I’ve kept it in your check-in “Stock and suppliers”.');
     expect(w.sent.filter((x) => x.to === 'renewals@sokoware.test')).toHaveLength(2);
   });
 
@@ -119,17 +118,13 @@ describe('Sokoware, a company nobody here writes from', () => {
     const toAdmin = w.sent.find((x) => x.to === 'baraka@msingi.test')!;
     console.log(`WHAT THE ADMIN READS WHEN IT CANNOT BE PLACED\n${toAdmin.text}`);
     expect(toAdmin.text).toBe([
-      'Hello Baraka,',
-      '',
-      'An email came in from someone at Sokoware, from renewals@sokoware.test. Nobody has added that address to Groundwork, so I do not know who wrote it.',
-      WHAT_THE_FIRST_MEANS,
-      'It came with StockPro renewal quote.pdf, which I could not keep without a check-in, so ask for it again if you need it.',
-      '',
-      'Here is what it says.',
-      '',
+      'A message from renewals@sokoware.test',
       RENEWAL(1).text,
-      '',
-      'Tell me if this person works with you. I will add them, so their next email is theirs, and I will ask them for their updates in a check-in.',
+      'renewals@sokoware.test, today',
+      WHAT_THE_FIRST_MEANS,
+      'They attached StockPro renewal quote.pdf. I couldn’t keep it without a check-in, so ask for it again if you need to.',
+      'It came by email from renewals@sokoware.test. Nobody has added that address, so I don’t know who wrote it.',
+      'Do they work with you? Tell me, and I’ll add them and ask them for their updates.',
     ].join('\n'));
     expect(w.sent.filter((x) => x.to === 'wanjiku@msingi.test')).toEqual([]);
   });
@@ -139,7 +134,7 @@ describe('Sokoware, a company nobody here writes from', () => {
     expect(await w.mail('juma.k@gmail.com', { subject: 'Driver invoice', text: 'Invoice for the Nakuru run, KES 12,000.' })).toBe('kept for the lead');
     expect(w.readings[0].writtenBy).toBe('someone writing from juma.k@gmail.com');
     expect(w.uploads[0]).toMatchObject({ name: 'Email from juma.k@gmail.com.txt', shared: false });
-    expect(w.sent.find((x) => x.to === 'baraka@msingi.test')!.text).toContain('An email came in from juma.k@gmail.com. Nobody has added that address to Groundwork');
+    expect(w.sent.find((x) => x.to === 'baraka@msingi.test')!.text).toContain('It came by email from juma.k@gmail.com. Nobody has added that address');
   });
 });
 
@@ -160,7 +155,7 @@ describe('Tunde, from a Halden Cement address nobody added', () => {
     expect(w.uploads.map((u) => ({ groundId: u.groundId, userId: u.userId, shared: u.shared }))).toEqual([{ groundId: 'g-fed', userId: 'u-ebele', shared: false }]);
     expect(w.uploads[0].text).toContain('An email from someone at Halden Cement, written from t.adeyemi@halden-cement.test, an address nobody has added to Groundwork.');
     const toEbele = w.sent.find((x) => x.to === 'ebele@halden-abuja.test')!;
-    expect(toEbele.text).toContain('I have kept it with your check-in “Federal Government liaison”, and I read it as from someone at Halden Cement.');
+    expect(toEbele.text).toContain('I’ve kept it in your check-in “Federal Government liaison”.');
     const toTunde = w.sent.find((x) => x.to === 't.adeyemi@halden-cement.test')!;
     expect(toTunde.text).toBe('Hello,\n\nThank you for writing. Your message has reached Halden Abuja Office, and I have passed it on to the person it is for.');
   });

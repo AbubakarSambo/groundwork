@@ -6,7 +6,7 @@ import { BillingService } from './billing.service';
 import { StripeService } from './stripe.service';
 import { PricingService } from './pricing.service';
 import { WhatsAppAddOnService } from './whatsapp-add-on.service';
-import { CurrentUser, Roles, Role, Public } from '../../common';
+import { AsksForAProperSignIn, CurrentUser, Roles, Role, Public } from '../../common';
 import { PlatformAdminGuard } from '../../common/guards/platform-admin.guard';
 
 /**
@@ -30,6 +30,7 @@ export function theStatusAsTheyMayReadIt(status: Awaited<ReturnType<BillingServi
 
 @ApiTags('Billing')
 @Controller('billing')
+@AsksForAProperSignIn()
 export class BillingController {
   private readonly logger = new Logger(BillingController.name);
 
@@ -126,6 +127,7 @@ export class BillingController {
    * paused until the team subscribes; at most once a day for each person. A guest is from outside and is refused.
    */
   @Post('remind-the-admins')
+  @AsksForAProperSignIn(false)
   @ApiBearerAuth()
   @Roles(Role.ADMIN, Role.LEAD, Role.MEMBER)
   @HttpCode(HttpStatus.OK)
@@ -266,24 +268,6 @@ export class BillingController {
       body.note,
       body.allowCodeCreation ?? true,
       body.parentCodeId,
-    );
-  }
-
-  @Post('contributor-codes/send-to-email')
-  @ApiBearerAuth()
-  @UseGuards(PlatformAdminGuard)
-  @ApiOperation({ summary: 'Generate a contributor code and email it directly to a recipient' })
-  async sendContributorCodeToEmail(
-    @CurrentUser('organizationId') organizationId: string,
-    @CurrentUser('id') userId: string,
-    @Body() body: { email: string; sessionsGranted: number; note?: string },
-  ) {
-    return this.billing.sendContributorCodeToEmail(
-      organizationId,
-      userId,
-      body.email,
-      body.sessionsGranted,
-      body.note,
     );
   }
 

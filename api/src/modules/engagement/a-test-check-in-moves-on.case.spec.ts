@@ -1,3 +1,4 @@
+import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
 import { sendTheTestCheckInMessages, theTestWords, isATestCheckIn } from './a-test-check-in-moves-on';
 import { ENGAGEMENT_MOMENT_KEY as RELEASE_MOMENT_KEY } from './the-engagement-release-moment';
 import { whatThisMailIs } from '../email/nothing-goes-out-that-was-turned-off';
@@ -22,7 +23,7 @@ function world(grounds: any[], tookPart: Record<string, { userId: string }[]>, a
     user: { findUnique: async () => ({ email: 'wairimu@baridi.test', deletedAt: null }) },
     notification: { findFirst: async () => (alreadySent ? { id: 'n1' } : null) },
   };
-  const email = { sendTestCheckInMovesOn: jest.fn(async (to: string, subject: string, lines: string[], linkLabel: string, linkUrl: string) => { sent.push({ to, subject, lines, linkLabel, linkUrl }); }) };
+  const email = { sendTestCheckInMovesOn: jest.fn(async (to: string, mail: { subject: string; html: string }) => { const { subject, lines, links } = anEmailAsRead(mail); sent.push({ to, subject, lines, links }); }) };
   return { run: () => sendTheTestCheckInMessages({ prisma, email, frontendUrl: 'https://app.test/' }, NOW), sent };
 }
 const g = (over: any = {}) => ({ id: 'g1', label: 'Sales team, Q4', scenario: 'REALIGN_TEAM', startedFrom: null, createdAt: day(8), initiatorId: 'u-w', ...over });
@@ -34,21 +35,22 @@ describe('what Wairimu reads a week after trying it alone', () => {
     expect(await w.run()).toEqual({ tried: 1 });
     expect(w.sent).toEqual([{
       to: 'wairimu@baridi.test',
-      subject: 'Try this with your real sales team',
+      subject: 'Try it with your real sales team',
       lines: [
-        'You tried "Sales team, Q4" on your own, so you have seen how Groundwork works.',
-        'Add 3 to 5 people around one live sales target. Groundwork will privately check whether everyone sees the target, opportunities and blockers the same way.',
+        'Now try it with your sales team',
+        'You tried Sales team, Q4 on your own. Pick one live sales target and add 3 to 5 people working on it. I’ll ask each of them privately, and show you where they agree and where they don’t.',
+        'Start',
       ],
-      linkLabel: 'Start with your real sales team',
-      linkUrl: 'https://app.test/start',
+      links: [{ words: 'Start', url: 'https://app.test/start' }],
     }]);
     expect(JSON.stringify(w.sent)).not.toMatch(/organisation|roll|rollout|feature/i);
   });
 
   it('for a project, a new hire, and anything else, the same shape in its own kind', () => {
-    expect(theTestWords({ label: 'Kenya launch', scenario: 'NEW_PROJECT' }).subject).toBe('Try it on one live project');
-    expect(theTestWords({ label: 'Femi, first 30 days', scenario: 'NEW_HIRE' }).subject).toBe('Try it with one real new hire');
-    expect(theTestWords({ label: 'Our priorities', scenario: 'REALIGN_TEAM' }).lines[1]).toBe('Choose one real situation and add 3 to 5 people involved. Groundwork will privately check whether everyone sees it the same way.');
+    const read = (g: { label: string; scenario: string }) => anEmailAsRead(theTestWords(g, 'https://app.test/start')).lines.slice(0, 2);
+    expect(read({ label: 'Kenya launch', scenario: 'NEW_PROJECT' })).toEqual(['Now try it with a live project', expect.stringContaining('Pick one live project and add 3 to 5 people working on it.')]);
+    expect(read({ label: 'Femi, first 30 days', scenario: 'NEW_HIRE' })).toEqual(['Now try it with a new hire', expect.stringContaining('Pick one person who has just joined, and add the few people who work with them.')]);
+    expect(read({ label: 'Our priorities', scenario: 'REALIGN_TEAM' })).toEqual(['Now try it with your team', expect.stringContaining('Pick one real situation and add 3 to 5 people.')]);
   });
 
   it('the anchor trial is a test after three days, not a week', async () => {

@@ -1,3 +1,4 @@
+import { theWordsOf } from '../email/a-mail-as-it-is-read-for-specs';
 import { RemindService } from './remind.service';
 
 /**
@@ -31,7 +32,7 @@ function theMorning(states: string[]) {
   };
   const email: any = {
     sendNudge: jest.fn(async (to: string) => { mailed.push(`nudge to ${to}`); }),
-    sendWhoHasNotStarted: jest.fn(async (to: string, subject: string, text: string) => { mailed.push(`lead ${to}: ${subject} ${text}`); }),
+    sendWhoHasNotStarted: jest.fn(async (to: string, mail: { subject: string; html: string }) => { mailed.push(`lead ${to}: ${mail.subject} ${theWordsOf(mail)}`); }),
     sendAbsenceReminder: jest.fn(async () => ({})),
     buildCheckInUrl: (id: string) => `http://localhost/checkin/${id}`,
   };

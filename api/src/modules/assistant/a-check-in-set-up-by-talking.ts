@@ -1,3 +1,4 @@
+import { button, facts, headline, type AWrittenEmail } from '../email/the-email-parts';
 import { aNumberAsItReads } from '../whatsapp/one-number-for-a-person';
 import { aFigureWithItsUnit } from '../board/release-4-teams';
 import type { ACheckInType } from '../board/the-switchboard';
@@ -1085,6 +1086,18 @@ export function theChangesSoFar(log: unknown, zone: string): string[] {
 }
 
 /** A time moved, in one sentence: "The "Federal liaison" question will go out at 9am instead of 8am, from its next check-in." */
+export function theCheckInAsksAtAnotherTime(c: Pick<AChange, 'label' | 'day' | 'opensAt' | 'cadence'>, by: string, link: string): AWrittenEmail {
+  const rhythm = c.day ? ((c.cadence ?? c.day.rhythm) as TheRhythm) : null;
+  const when = (day: string | null, time: string | null) => { const w = [day, time && `at ${time}`].filter(Boolean).join(' '); return w.charAt(0).toUpperCase() + w.slice(1); };
+  const day = (n: any) => (rhythm && n != null ? howOftenSaid({ cadence: rhythm, day: n }) : null);
+  const now = when(day(c.day?.to), c.opensAt ? aTimeSaid(c.opensAt.to) : null);
+  const before = when(day(c.day?.from), c.opensAt ? aTimeSaid(theTimeItGoes(c.opensAt.from)) : null);
+  return {
+    subject: `${c.label} now asks ${now.charAt(0).toLowerCase()}${now.slice(1)}`,
+    html: headline(`${c.label} has a new time`) + facts([before ? ['Before', before] : null, ['Now', now], ['Changed by', by]]) + button(link, 'Open the check-in'),
+  };
+}
+
 export function theTimeMoved(label: string, t: NonNullable<AChange['opensAt']>, done = false): string {
   return `${done ? 'Done. ' : ''}The "${label}" question will ${done ? 'now ' : ''}go out at ${aTimeSaid(t.to)} instead of ${aTimeSaid(theTimeItGoes(t.from))}, from its next check-in.`;
 }

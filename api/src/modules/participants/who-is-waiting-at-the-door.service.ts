@@ -141,7 +141,7 @@ export class WhoIsWaitingAtTheDoorService {
     const name = person ? [person.firstName, person.lastName].filter(Boolean).join(' ').trim() : '';
     const addedBy = inviter ? (fullNameToCall({ user: inviter })) : 'somebody on your team';
     await this.email
-      .sendSomebodyIsWaiting(admin.email, admin.firstName ?? 'there', request.email, addedBy, ground?.label ?? null, { name, organisationName: org?.name ?? null })
+      .sendSomebodyIsWaiting(admin.email, admin.firstName ?? 'there', request.email, addedBy, ground?.label ?? null, { name, organisationName: org?.name ?? null, organizationId: request.organizationId })
       .catch((err: any) => this.logger.warn(`Reminder to ${admin.email} failed: ${err?.message}`));
     return { reminded: true, canRemindFrom: this.nextRemindAt({ createdAt: request.createdAt, lastRemindedAt: now }).toISOString() };
   }
@@ -288,6 +288,7 @@ export class WhoIsWaitingAtTheDoorService {
     ]);
     this.email
       .sendYouAreInNow(request.email, request.organization.name, {
+        organizationId,
         firstName: (them as any)?.firstName ?? null,
         checkInLabel: (theCheckIn as any)?.label ?? null,
         letInBy: [(admin as any)?.firstName, (admin as any)?.lastName].filter(Boolean).join(' ').trim() || null,
@@ -304,7 +305,7 @@ export class WhoIsWaitingAtTheDoorService {
       const who = fullNameToCall({ user: person });
       if (asker?.email) {
         this.email
-          .sendTheyAreInNow(asker.email, asker.firstName ?? 'there', who, ground?.label ?? null, request.email)
+          .sendTheyAreInNow(asker.email, asker.firstName ?? 'there', who, ground?.label ?? null, request.email, organizationId)
           .catch((err: any) => this.logger.warn(`Could not tell ${asker.email} that ${request.email} was let in: ${err.message}`));
       }
     }
@@ -348,7 +349,7 @@ export class WhoIsWaitingAtTheDoorService {
       if (asker?.email) {
         /* Their name, never the address in its place (Hafsah, 6 October); the address goes in a sentence of its own. */
         this.email
-          .sendTheyWereNotLetIn(asker.email, asker.firstName ?? 'there', fullNameToCall({ user: person }), reason?.trim() || null, request.email)
+          .sendTheyWereNotLetIn(asker.email, asker.firstName ?? 'there', fullNameToCall({ user: person }), reason?.trim() || null, request.email, { id: organizationId, name: request.organization?.name ?? null })
           .catch((err: any) => this.logger.warn(`Could not tell ${asker.email} about the decline: ${err.message}`));
       }
     }

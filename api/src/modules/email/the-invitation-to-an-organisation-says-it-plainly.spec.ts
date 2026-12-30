@@ -1,4 +1,5 @@
 import { EmailService } from './email.service';
+import { theWordsOf } from './a-mail-as-it-is-read-for-specs';
 import { whoAnInvitationIsFrom } from './who-an-invitation-is-from';
 
 /** User journeys F-26: "Kito Foods added you to their Groundwork workspace." */
@@ -13,10 +14,10 @@ describe('the invitation to join an organisation, as the person reads it', () =>
     s.sendEmail = jest.fn(async (m: any) => { sent = m; });
     await s.sendUserInvite('amani@kito.test', 'Amani', 'tok', 'Kito Foods', { from: 'Wanjiru', replyTo: 'assistant+kito@myground.work' });
     const read = sent.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-    expect(sent.subject).toBe('Wanjiru has invited you to Kito Foods');
+    expect(sent.subject).toBe('Wanjiru invited you to Kito Foods');
     expect(sent.replyTo).toBe('assistant+kito@myground.work');
-    expect(read).toContain('Wanjiru has invited you to Kito Foods. I will ask you about your work here when there is something for you to answer, and you can write to me about it at any time.');
-    expect(read).toContain('You can answer by replying to this email, and you can attach a photo or a document, or forward an email or a letter to me.');
+    expect(read).toContain('Wanjiru invited you. I’m the team’s assistant. I’ll ask about your work when there’s something for you to answer, and you can write to me any time.');
+    expect(read).toContain('Or just reply to this email. Photos and documents are fine.');
     expect(read).not.toMatch(/Groundwork/);
     expect(read).not.toMatch(/workspace/i);
   });
@@ -54,22 +55,22 @@ describe('the invitation to join an organisation, as the person reads it', () =>
     s.frontendUrl = 'https://app.test'; s.layout = (x: string) => x;
     const sent: any[] = [];
     s.sendEmail = jest.fn(async (m: any) => { sent.push(m); });
-    return { s, sent, read: () => sent.map((m) => m.html.replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim()) };
+    return { s, sent, read: () => sent.map((m) => theWordsOf(m)) };
   };
 
   it('the stock keeper\'s welcome email says she keeps the stock list and will be asked about it', async () => {
     const m = aMailer();
     await m.s.sendUserInvite('comfort@office.test', 'Comfort', 'tok', 'Halden', await whoAnInvitationIsFrom(anOffice(), 'org-1', 'u-patience', 'u-comfort'));
-    expect(m.read()[0]).toContain('Patience has invited you to Halden. You keep the stock list, so I will ask you about it when something needs you, and you can tell me what changes at any time.');
-    expect(m.read()[0]).toContain('You can answer by replying to this email, and you can attach a photo or a document, or forward an email or a letter to me.');
+    expect(m.read()[0]).toContain('Patience invited you. I’m the team’s assistant. You keep the stock list. I’ll ask you about it when something needs you. Tell me any time something changes.');
+    expect(m.read()[0]).toContain('Or just reply to this email. Photos and documents are fine.');
   });
 
   it('somebody handed two check-ins gets one welcome email naming both, with the way in on the web', async () => {
     const m = aMailer();
     await m.s.sendTheWelcome('fatima@office.test', 'Fatima', 'Halden', await whoAnInvitationIsFrom(anOffice(), 'org-1', 'u-abubakar', 'u-fatima'), { url: 'https://app.test/', choosesAPassword: false });
     expect(m.sent).toHaveLength(1);
-    expect(m.sent[0].subject).toBe('Abubakar has invited you to Halden');
-    expect(m.read()[0]).toBe('Hi Fatima, Abubakar has invited you to Halden. You run the "Federal requests" and "National Assembly" check-ins, so I will tell you what the people in them send, and ask you when something needs you. If you already have papers for them, such as letters, applications or lists, send them to me and I will keep each one with its check-in. You can answer by replying to this email, and you can attach a photo or a document, or forward an email or a letter to me. You can see your work on the web as well. Open Groundwork If you were not expecting this, you can ignore this email.');
+    expect(m.sent[0].subject).toBe('Abubakar invited you to Halden');
+    expect(m.read()[0]).toBe('Welcome to Halden, Fatima Abubakar invited you. I’m the team’s assistant. You run Federal requests and National Assembly. I’ll tell you what people say, and when something needs you. Already have letters, applications or lists for them? Send them to me and I’ll keep them with the right one. You can see your work on the web too. Open Groundwork (https://app.test/) Or just reply to this email. Photos and documents are fine. Not expecting this? Ignore this email.');
     expect(m.read()[0]).not.toMatch(/Nobody in it is invited until you confirm/);
   });
 });

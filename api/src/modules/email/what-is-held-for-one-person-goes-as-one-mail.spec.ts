@@ -7,7 +7,7 @@ jest.mock('nodemailer', () => ({ createTransport: () => ({ sendMail: (m: any) =>
 
 /**
  * WHAT IS HELD FOR ONE PERSON GOES AS ONE MAIL (recording 18, F5.E5). Both of Hajiya Fatima's check-ins closed in the evening, and the two
- * "Your team has all checked in" mails were held for the night and went at the same moment, as two mails. The door is the real one, with a
+ * close mails were held for the night and went at the same moment, as two mails. The door is the real one, with a
  * small in-memory database; what she reads is the mail the catcher gets.
  */
 const FATIMA = 'fatima.mail@dil-demo.test';
@@ -43,11 +43,13 @@ describe('what is held for one person goes as one mail', () => {
     expect(sendMail).toHaveBeenCalledTimes(1);
     const sent = sendMail.mock.calls[0][0];
     console.log(`WHAT HAJIYA FATIMA READS\nSubject: ${sent.subject}\n\n${sent.text}`);
-    expect(sent.subject).toBe('Your team has all checked in on "Federal requests", and one more message');
+    expect(sent.subject).toBe('Everybody answered your question, and one more message');
     expect(sent.text).toContain('Is the spare parts approval with the Ministry, or with us?');
     expect(sent.text).toContain('Is the memo on the Sugar bill on its way?');
-    expect(sent.text).toContain('Tunde Adeyemi has answered. Here is one report.');
-    expect(sent.text).toContain('Ngozi Eze has answered. Here is one report.');
+    /* Changed 30 December 2026 (every email looks right): each says how many answered, and has a link to its own report. */
+    expect(sent.text.match(/1\s+of 1 answered/g)).toHaveLength(2);
+    expect(sent.text).toContain('http://localhost/grounds/g-fed/session/1');
+    expect(sent.text).toContain('http://localhost/grounds/g-na/session/1');
     expect(scheduled.rows.every((r: any) => r.sentAt)).toBe(true);
 
     /* Each went once: the next pass has nothing left to send. */
@@ -61,7 +63,7 @@ describe('what is held for one person goes as one mail', () => {
     await mail.sendTeamUpdateAllIn(FATIMA, 'Is the memo on the Sugar bill on its way?', ['Ngozi Eze'], 'http://localhost/grounds/g-na/session/1', undefined, true, 'National Assembly');
     jest.setSystemTime(new Date('2027-01-09T07:00:00Z'));
     await new HeldMailCron(prisma, mail).sendWhatIsDue();
-    expect(sendMail.mock.calls.map((c) => c[0].subject)).toEqual(['Your team has all checked in on "National Assembly"']);
+    expect(sendMail.mock.calls.map((c) => c[0].subject)).toEqual(['Everybody answered your question']);
   });
 });
 
@@ -96,6 +98,6 @@ describe('news after the day\'s message goes inside the next day\'s', () => {
     await mail.sendTeamUpdateAllIn(FATIMA, 'Is the memo on the Sugar bill on its way?', ['Ngozi Eze'], 'http://localhost/grounds/g-na/session/1', undefined, true, 'National Assembly');
     jest.setSystemTime(new Date('2027-01-13T09:00:00Z'));
     await new HeldMailCron(prisma, mail).sendWhatIsDue();
-    expect(sendMail.mock.calls.map((c) => c[0].subject).slice(1)).toEqual(['Your team has all checked in on "National Assembly"']);
+    expect(sendMail.mock.calls.map((c) => c[0].subject).slice(1)).toEqual(['Everybody answered your question']);
   });
 });

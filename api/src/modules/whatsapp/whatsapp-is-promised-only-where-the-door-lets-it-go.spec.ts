@@ -52,8 +52,8 @@ describe('what Grace reads once the month\'s messages are used', () => {
   }
   it('her invitation does not say she can check in on WhatsApp', async () => {
     const { prisma, config } = aWorld();
-    const html = await new EmailService(config, {} as any, prisma).theWhatsAppLine('grace@mwangaza.test', { kind: 'PARTICIPANT_INVITE', groundId: 'g-1' });
-    expect(html).toBe('');
+    const line = await new EmailService(config, {} as any, prisma).theWhatsAppLine('grace@mwangaza.test', { kind: 'PARTICIPANT_INVITE', groundId: 'g-1' });
+    expect(line).toBeNull();
   });
   it('having written Hi does not make her connected on WhatsApp, so her openings go by email', async () => {
     const { prisma } = aWorld();

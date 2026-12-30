@@ -1,3 +1,4 @@
+import { anEmailAsRead } from '../engagement/an-email-as-it-is-read-for-specs';
 import { YourBoardService } from './your-board.service';
 import { theOwnWeekOf } from './your-board';
 import { theirWeekInWords } from '../engagement/the-participants-week';
@@ -53,7 +54,7 @@ describe("Mercy's follow-up with Joseph, said done on Wednesday", () => {
     expect(b.saidYoudDo.map((s) => [s.text, s.stateSays])).toEqual([['Follow up with Joseph again', 'Kept']]);
     const own = theOwnWeekOf(b);
     expect(own.open).toEqual([]);
-    const words = theirWeekInWords('Mercy', { kept: null, open: own.open.map((o) => o.text), waitingOn: [], waitingOnYou: [] });
+    const words = theirWeekInWords('Mercy', { kept: null, open: own.open.map((o) => o.text), waitingOn: [], waitingOnYou: [] }, 'https://app.test/work');
     expect(JSON.stringify(words ?? '')).not.toContain('Follow up with Joseph again');
   });
   it('a promise its writer has not settled stays open, whatever a line seems to say, as on the board', async () => {
@@ -64,7 +65,8 @@ describe("Mercy's follow-up with Joseph, said done on Wednesday", () => {
     const b = await mercysBoard("I called Joseph about the samples but he hasn't answered.");
     const own = theOwnWeekOf(b);
     expect(own.open.map((o) => o.text)).toEqual(['Follow up with Joseph again']);
-    const words = theirWeekInWords('Mercy', { kept: null, open: own.open.map((o) => o.text), waitingOn: [], waitingOnYou: [] });
-    expect(words?.lines.join(' ')).toContain('One thing you said you would do is still open');
+    const words = theirWeekInWords('Mercy', { kept: null, open: own.open.map((o) => o.text), waitingOn: [], waitingOnYou: [] }, 'https://app.test/work');
+    expect(words?.subject).toBe('1 thing you said you would do is still open');
+    expect(anEmailAsRead(words!).words).toContain('Still open\nFollow up with Joseph again.');
   });
 });

@@ -59,6 +59,14 @@ export function whatTheAdminIsToldAtTheLimit(limit: number, now: Date): string {
   return `Your organisation has used all ${aNumber(limit)} of its WhatsApp messages for ${aMonthName(now)}. Nothing more is sent by WhatsApp until ${aDay(theNextMonthStarts(now))}. Check-ins carry on in the app, so nobody misses one.`;
 }
 
+/** The same, as its email says it. */
+export function theLimitByEmail(limit: number, now: Date): { headline: string; lines: string[] } {
+  return {
+    headline: `You’ve used all ${aNumber(limit)} WhatsApp messages for ${aMonthName(now)}`,
+    lines: [`Nothing more goes by WhatsApp until ${aDay(theNextMonthStarts(now))}. Check-ins carry on in the app, so nobody misses one.`],
+  };
+}
+
 export interface WhatsAppStanding {
   /** The plan whose limit applies to this organisation now, or null if none does. */
   plan: SubscriptionPlan | null;
@@ -161,20 +169,20 @@ export class WhatsAppAddOnService {
       });
       if (!claimed.count) return;
       const s = await this.standing(organizationId, now);
-      await this.tellTheAdmins(organizationId, whatTheAdminIsToldAtTheLimit(s.limit ?? s.sent, now));
+      await this.tellTheAdmins(organizationId, theLimitByEmail(s.limit ?? s.sent, now));
     } catch (err: any) {
       this.logger.warn(`Could not record a held WhatsApp message for ${organizationId}: ${err?.message}`);
     }
   }
 
-  private async tellTheAdmins(organizationId: string, what: string): Promise<void> {
+  private async tellTheAdmins(organizationId: string, change: { headline: string; lines: string[] }): Promise<void> {
     if (!this.mailer) return;
     const admins = await this.prisma.user.findMany({
       where: { organizationId, role: UserRole.ADMIN, deletedAt: null },
       select: { email: true, firstName: true },
     });
     for (const a of admins) {
-      await this.mailer.sendBillingChangeNotification(a.email, a.firstName ?? 'there', what).catch(() => undefined);
+      await this.mailer.sendBillingChangeNotification(a.email, change).catch(() => undefined);
     }
   }
 

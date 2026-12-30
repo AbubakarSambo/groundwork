@@ -1,4 +1,6 @@
-import { theDirectMorningFor, theParagraph, theEmailParts, theSubject, asServedOnTheBoard } from './the-direct-morning';
+import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
+import { theDirectMorningFor, theParagraph, asServedOnTheBoard } from './the-direct-morning';
+import { theMorningByEmail } from './the-morning-by-email';
 import { theNightRunsDatabase, theNightRunsDatabaseWithRecords as theRunKeptAsItWas, whereTheCoachingWasSeenNotToWork, theLeadsBoard, theLeadOf, N } from './the-night-run-bed';
 import { theRunAsADatabase, aPersonRecordTable, R2 } from '../board/the-persons-record-bed';
 import { rebuildThePersonsRecords } from '../board/the-persons-record-store';
@@ -17,8 +19,12 @@ const theNightRunsDatabaseWithRecords = async (...a: Parameters<typeof theRunKep
  */
 const NOW = new Date('2026-10-20T04:00:00Z');
 const morningOf = async (g: 'drop' | 'fees' | 'lit', db: any) => theDirectMorningFor(db, { groundId: N[g].ground.id, leadUserId: theLeadOf(g).userId, board: theLeadsBoard(g), now: NOW });
-/** The words of the message: the template's {{2}}, and every line of the email. */
-const theMessage = (m: any) => [theParagraph([m], 900).text, ...theEmailParts([m]).flatMap((p) => [p.heading, ...p.lines])].join('\n');
+const byEmail = (m: any) => anEmailAsRead(theMorningByEmail('Grace', [m], 'https://app.test/b'));
+/**
+ * What is asked of the lead: the template's {{2}}, and what the email says to do. Changed 30 December 2026 (every email looks right): the email
+ * also says who did well and what closes this week, each in a part of its own, never among what needs her.
+ */
+const theMessage = (m: any) => { const { lines } = byEmail(m); const from = lines.indexOf('Do today'); const to = lines.indexOf('Closing this week'); return [theParagraph([m], 900).text, ...(from < 0 ? [] : lines.slice(from, to < 0 ? undefined : to))].join('\n'); };
 
 /* Each thing that needs her carries its number since 19 December 2026 (the 19 December demo recording, issue 8): "number 2" opens the second. */
 describe('Grace, Drop Access (test), on a normal day', () => {
@@ -31,6 +37,11 @@ describe('Grace, Drop Access (test), on a normal day', () => {
 
   it('never names Kevin or Mercy in the message: they backed what they said, so neither is the problem', () => {
     expect(theMessage(m)).not.toMatch(/\bKevin\b|\bMercy\b/);
+    expect(theMessage(m)).toContain('Call Joseph');
+    /* The email names Kevin only for what he did well. */
+    const { lines } = byEmail(m);
+    expect(lines.indexOf('Went well')).toBeLessThan(lines.indexOf('Kevin'));
+    expect(lines.lastIndexOf('Kevin')).toBeLessThan(lines.indexOf('Do today'));
   });
 
   it('keeps what is about to close, the credit and the praise on the board, and out of the message', () => {
@@ -54,11 +65,10 @@ describe('Grace on a day nothing needs her', () => {
     db.groundDependency.findMany = jest.fn(async () => []);
     const m = await morningOf('drop', db);
     expect(theParagraph([m!], 900).text).toBe('Target: 75 of 120 sold, 47 paid, 45 short, and the open deals cover 40. Nothing needs you today.');
-    expect(theSubject('Grace', [m!])).toBe('Grace, 45 short of 120, and nothing needs you today');
-    expect(theEmailParts([m!])).toEqual([
-      { heading: 'Will we reach 120 units sold by 30 October?', lines: ['75 of 120 sold, 47 paid, 45 short, and the open deals cover 40.'] },
-      { heading: 'What needs you today', lines: ['Nothing needs you today.'] },
-    ]);
+    const mail = byEmail(m);
+    expect(mail.subject).toBe('Grace: 75 of 120 sold');
+    expect(mail.lines).toEqual(expect.arrayContaining(['75 of 120 sold', 'Sold 40 could still come in', 'Nothing needs you today.']));
+    expect(mail.lines).not.toContain('Do today');
   });
 });
 
@@ -77,8 +87,9 @@ describe('Wanjiru, Muchemi & Co (test)', () => {
    */
   it('on the litigation team, David\'s coaching got better, so he is not in it, and a check-in not made since Friday stays on the board', async () => {
     const m = await morningOf('lit', await theNightRunsDatabaseWithRecords('lit', { directMorning: true }));
-    expect(theEmailParts([m!]).map((p) => p.heading)).toEqual(['What needs you today']);
-    expect(theMessage(m)).not.toMatch(/so call David/);
+    expect(m!.parts.filter((p) => p.lines.some((l) => !l.boardOnly)).map((p) => p.key)).toEqual(['needsYou']);
+    expect(theMessage(m)).not.toMatch(/call David/i);
+    expect(byEmail(m).words).not.toMatch(/\bDavid\b/);
     expect(asServedOnTheBoard(m!).parts.find((p) => p.key === 'team')!.lines).toContain("Brian hasn't checked in since Friday.");
   });
 });

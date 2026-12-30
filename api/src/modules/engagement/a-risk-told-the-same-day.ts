@@ -1,7 +1,8 @@
 import { WHAT_SAYS_THEY_ARE_STILL_HERE, theyHaveLeft } from '../users/still-in-this-organisation';
 import { GroundStatus } from '@prisma/client';
 import { theRisksAsThisReaderReadsThem, aRiskWriteIsUnderWay, type ARiskForAReader } from '../board/the-risk-writer';
-import { aRiskToldKey, theFactsUnder } from './the-direct-morning';
+import { aRiskAsAThingToDo, aRiskInAnEmail, aRiskToldKey, dayAndMonth, theFactsUnder, whoIsToActOn } from './the-direct-morning';
+import { button, headline, rows, say, theOneThing, theSteps, type AWrittenEmail } from '../email/the-email-parts';
 import { whatIsNewToTell } from './what-the-morning-said';
 import { hasBeenToldOnce, nowToldOnce, whenItWasTold, theFactsItWasToldIn } from './a-message-sent-once';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
@@ -33,8 +34,8 @@ export const THE_SAME_DAY_KIND = 'risk-today';
 
 export interface TheSameDayDoors {
   prisma: any;
-  whatsapp: { sendFor: (organizationId: string, phone: string, text: string, ctx: { kind: string; params?: string[]; oneMessageKey?: string }) => Promise<any>; isEnabled(): Promise<boolean>; hasSaidStop?: (phone: string) => Promise<boolean> };
-  email: { sendTheMessageByEmail?: (email: string, subject: string, text: string, linkLabel: string | null, linkUrl: string | null) => Promise<'sent' | 'held' | 'suppressed' | unknown> };
+  whatsapp: { sendFor: (organizationId: string, phone: string, text: string, ctx: { kind: string; params?: string[]; oneMessageKey?: string; mail?: AWrittenEmail }) => Promise<any>; isEnabled(): Promise<boolean>; hasSaidStop?: (phone: string) => Promise<boolean> };
+  email: { sendTheMessageByEmail?: (email: string, subject: string, text: string | AWrittenEmail, linkLabel: string | null, linkUrl: string | null) => Promise<'sent' | 'held' | 'suppressed' | unknown> };
   frontendUrl: string;
 }
 
@@ -55,6 +56,36 @@ export function theSameDayMessage(firstName: string | null | undefined, risks: (
   const after = (r: ARiskForAReader) => (r.itemName && r.text.startsWith(r.itemName) ? r.text : `${r.text.charAt(0).toLowerCase()}${r.text.slice(1)}`);
   const lines = risks.map((r) => (several && r.label ? `In “${r.label}”, ${after(r)}` : r.text));
   return [opening.charAt(0).toUpperCase() + opening.slice(1), ...lines, `You can see it with everything else on your board here ${link}`].join('\n\n');
+}
+
+/**
+ * THE SAME MESSAGE AS ITS EMAIL (Hafsah, 30 December 2026). One thing is said with what has happened to it, from days the record holds and no
+ * others; several are a row each. The words of each are the risk writer's short sentence, as her morning email says them.
+ */
+export function theSameDayByEmail(firstName: string | null | undefined, risks: (ARiskForAReader & { label?: string; dueOn?: string | null })[], link: string, several: boolean, today: string, whoActs: ReadonlyMap<string, string> = new Map()): AWrittenEmail {
+  const name = String(firstName ?? '').trim();
+  const to = name ? `${name}: ` : '';
+  const each = risks.map((r) => ({ r, name: r.itemName.trim().replace(/[.\s]+$/, ''), says: aRiskInAnEmail(r, today), who: whoActs.get(r.risk.actsParticipantId ?? '') ?? null }));
+  if (each.length === 1) {
+    const [x] = each;
+    const short = x.says.replace(/[.!\s]+$/, '');
+    const what = x.name.replace(/^The /, 'the ');
+    return {
+      subject: `${to}${short.length <= 70 ? short : `${x.name} can’t wait`}`,
+      html: headline(name ? `${name}, this one can’t wait` : 'This one can’t wait')
+        + theOneThing({ about: x.name, says: x.says, picture: x.r.dueOn && x.r.dueOn < today ? theSteps([{ what: 'It was due', when: dayAndMonth(x.r.dueOn) }, { what: 'Still not done', when: 'Today' }]) : '' })
+        + say(x.who ? `Ask ${x.who} about ${what} today, then reply and tell me what they said. I’ll update your board.` : 'Deal with it today, then reply and tell me what happened. I’ll update your board.')
+        + button(link, 'Open your board'),
+    };
+  }
+  const n = each.length <= 10 ? aNumberInWords(each.length) : String(each.length);
+  return {
+    subject: `${to}${n} things can’t wait`,
+    html: headline(name ? `${name}, ${n} things can’t wait` : `${n.charAt(0).toUpperCase()}${n.slice(1)} things can’t wait`)
+      + rows(each.map((x) => { const d = aRiskAsAThingToDo(x.r, x.who, today); return { title: d.title, line: `${d.line ?? ''}${several && x.r.label ? ` In ${x.r.label}.` : ''}`.trim(), icon: d.icon }; }))
+      + say('Reply and tell me what happened with each one. I’ll update your board.')
+      + button(link, 'Open your board'),
+  };
 }
 
 /**
@@ -82,12 +113,14 @@ export async function sendTheSameDay(doors: TheSameDayDoors, a: {
   kind: string; mayGoToAPhone: boolean; emailWhenThePhoneHoldsIt: boolean;
   /** What makes this one message (a carried message's own id), so its email instead is sent once for it, not once a day. */
   oneMessageKey?: string;
+  /** The same message as its email, where it has a page of its own. Otherwise its words are the email. */
+  mail?: AWrittenEmail;
 }): Promise<HowItWent> {
   const stopped = a.phone && doors.whatsapp.hasSaidStop ? await doors.whatsapp.hasSaidStop(a.phone).catch(() => false) : false;
   const turnedOn = await organisationsWhereWhatsAppIsOn(doors.whatsapp as any, [a.organizationId]).catch(() => new Set<string>());
   let heldOnThePhone = false;
   if (a.phone && !stopped && turnedOn.has(a.organizationId) && a.mayGoToAPhone) {
-    const result: any = await doors.whatsapp.sendFor(a.organizationId, a.phone, a.text, { kind: a.kind, ...(a.oneMessageKey ? { oneMessageKey: a.oneMessageKey } : {}) }).catch((e: any) => ({ sent: false, error: String(e?.message ?? e) }));
+    const result: any = await doors.whatsapp.sendFor(a.organizationId, a.phone, a.text, { kind: a.kind, ...(a.oneMessageKey ? { oneMessageKey: a.oneMessageKey } : {}), ...(a.mail ? { mail: a.mail } : {}) }).catch((e: any) => ({ sent: false, error: String(e?.message ?? e) }));
     /* Sent; or WhatsApp could not take it (outside the 24 hours) and its own door says what its email did. */
     if (result?.sent !== false) return { went: 'whatsapp', heldOnThePhone };
     if (result?.byEmail === 'sent') return { went: 'email', heldOnThePhone };
@@ -98,7 +131,7 @@ export async function sendTheSameDay(doors: TheSameDayDoors, a: {
     }
   }
   if (a.email && doors.email.sendTheMessageByEmail) {
-    const r = await doors.email.sendTheMessageByEmail(a.email, a.subject, a.text, a.linkLabel, a.link).catch(() => 'suppressed');
+    const r = await doors.email.sendTheMessageByEmail(a.email, a.mail?.subject ?? a.subject, a.mail ?? a.text, a.linkLabel, a.link).catch(() => 'suppressed');
     if (r === 'held') return { went: 'email-held', heldOnThePhone };
     if (r !== 'suppressed') return { went: 'email', heldOnThePhone };
   }
@@ -196,10 +229,13 @@ export async function tellTheLeadsTheSameDay(doors: TheSameDayDoors, now: Date =
       const several = new Set(due.map((d) => d.groundId)).size > 1;
       const link = `${base}/grounds/${due[0].groundId}/board`;
       const entry = await theirRosterEntry(prisma, lead.organizationId, lead.userId, { phone: true }).catch(() => null);
-      const subject = due.length === 1 ? `${due[0].itemName} needs you today` : `${aNumberInWords(due.length).replace(/^./, (c) => c.toUpperCase())} things need you today`;
+      const items: any[] = (await Promise.resolve(prisma.workItem?.findMany?.({ where: { id: { in: due.map((d) => d.itemId) } }, select: { id: true, dueAt: true } })).catch(() => [])) ?? [];
+      const dueOn = new Map((Array.isArray(items) ? items : []).filter((i) => i.dueAt).map((i) => [i.id, theDayIn(new Date(i.dueAt), zone)] as const));
+      const mail = theSameDayByEmail(user.firstName, due.map((d) => ({ ...d, dueOn: dueOn.get(d.itemId) ?? null })), link, several, today, await whoIsToActOn(prisma, due, lead.userId));
       const how = await sendTheSameDay(doors, {
+        mail,
         organizationId: lead.organizationId, phone: entry?.phone ?? user.phoneNumber ?? null, email: user.email ?? null,
-        text: theSameDayMessage(user.firstName, due, link, several, theNextSummarySaid(now, lead.grounds, zone)), subject, link, linkLabel: 'Open your board', kind: THE_SAME_DAY_KIND,
+        text: theSameDayMessage(user.firstName, due, link, several, theNextSummarySaid(now, lead.grounds, zone)), subject: mail.subject, link, linkLabel: 'Open your board', kind: THE_SAME_DAY_KIND,
         /* Only what may go to a phone goes on WhatsApp; her own "Not now" today, or the night, holds it for the next sweep. */
         mayGoToAPhone: due.every((d) => !d.kept) && !(await theyAnswerByEmail(prisma, { organizationId: lead.organizationId, userId: lead.userId, email: user.email })), emailWhenThePhoneHoldsIt: false,
       });

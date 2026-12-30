@@ -2,7 +2,7 @@ import { Controller, Get, Post, Patch, Param, Query, Body, Req, HttpCode, HttpSt
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { IsString, IsNotEmpty, IsOptional, MaxLength, Length } from 'class-validator';
 import { ParticipantsService } from './participants.service';
-import { Public, CurrentUser, OptionalAuth } from '../../common';
+import { AsksForAProperSignIn, Public, CurrentUser, OptionalAuth } from '../../common';
 import { Throttle } from '@nestjs/throttler';
 
 class AcceptInviteDto {
@@ -131,6 +131,8 @@ export class ParticipantsController {
    */
   @ApiBearerAuth()
   @Patch('mine/email')
+  /* It can move the address they sign in with. */
+  @AsksForAProperSignIn()
   @ApiOperation({ summary: 'Set where my own report for this check-in goes' })
   async updateMyEmail(@CurrentUser('id') userId: string, @Body() dto: UpdateMyEmailDto) {
     return this.participants.updateMyEmail(userId, dto.groundId, dto.email);

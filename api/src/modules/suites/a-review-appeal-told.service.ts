@@ -1,3 +1,4 @@
+import { button, headline, list, sayAll, section } from '../email/the-email-parts';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
@@ -8,7 +9,6 @@ import {
   anAppealWaitsForYou, pleaseAddASecondAdmin, theAppealWasDecided, type TheMessage,
 } from './a-review-appeal';
 
-const escape = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /**
  * AN APPEAL OF A REVIEW, TOLD (decision 113). By email, and waiting in the app. Never on WhatsApp, not as a template and not as a
@@ -62,7 +62,10 @@ export class AReviewAppealToldService {
       if (!user || user.deletedAt) return;
       if (this.mailer && user.email) {
         const base = (this.config?.get<string>('resend.frontendUrl') || '').replace(/\/$/, '');
-        const r = await this.mailer.sendTeamAlert(user.email, m.subject, m.lines.map(escape), m.linkLabel, `${base}/suite/reviews`);
+        const r = await this.mailer.sendAnAppealOrAComplaint(user.email, {
+          subject: m.subject,
+          html: headline(m.headline) + sayAll(...m.lines) + (m.steps?.length ? section('What to do') + list(m.steps) : '') + button(m.linkLabel === 'Add an admin' ? `${base}/org/members` : `${base}/suite/reviews`, m.linkLabel),
+        }, organizationId);
         if (r?.sent) how = 'email';
       }
     } catch (err: any) {

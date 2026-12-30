@@ -1,3 +1,4 @@
+import { button, headline, previewLine, quoted, say, type AWrittenEmail } from '../email/the-email-parts';
 import { readDuties } from '../suites/who-holds-each-duty';
 import { theAssessmentIn, whenItWasSaid, type TheAssessment } from './the-assessment';
 
@@ -84,22 +85,21 @@ export function theComplaintAsTheyReadIt(
   to: SomeoneWhoHearsIt,
   about: { personName: string; leadName: string; checkIn: string | null; on: string | null; organisation: string | null; again?: boolean },
   described: string[],
-): { subject: string; lines: string[] } {
+  link: string,
+): AWrittenEmail {
   const person = about.personName;
-  const firstOf = (n: string) => n.split(/\s+/)[0] || n;
-  const inWhat = about.checkIn ? ` in their check-in for "${about.checkIn}"` : ' in their check-in';
-  const when = about.on ? ` on ${about.on}` : '';
-  const why = to.holds === 'HR' ? 'It comes to you because you look after HR.' : `It comes to you because you are an admin of ${about.organisation?.trim() || 'the organisation'}.`;
+  const first = person.split(/\s+/)[0] || person;
+  const lead = about.leadName.split(/\s+/)[0] || 'their lead';
   /* A reader already told an earlier complaint from this check-in reads that this one is another, not the same mail again (R7-17). */
   const another = about.again ? 'another complaint' : 'a complaint';
+  const said = described.map((d) => { const s = d.trim().replace(/^["“”']+|["“”']+$/g, ''); return `${s.charAt(0).toUpperCase()}${s.slice(1)}${/[.?!]$/.test(s) ? '' : '.'}`; });
   return {
-    subject: `${person} has made ${another} about ${about.leadName}`,
-    lines: [
-      `Hello ${to.firstName || to.name},`,
-      `${person} made ${another} about ${about.leadName}${inWhat}${when}. ${why}`,
-      ...described.map((d) => { const s = d.trim().replace(/^["“”']+|["“”']+$/g, ''); return `${s.charAt(0).toUpperCase()}${s.slice(1)}${/[.?!]$/.test(s) ? '' : '.'}`; }),
-      `You may want to speak to ${firstOf(person)} about it.`,
-    ],
+    /* NOBODY IS NAMED BEFORE IT IS OPENED (Hafsah, 30 December 2026): the subject and the line beside it are read over a shoulder. */
+    subject: 'Something private needs you',
+    html: previewLine('Open this when you are alone') + headline(`${first} made ${another} about ${lead}`)
+      + quoted(said.join(' '), `From ${first}’s ${about.checkIn ? `${about.checkIn} ` : ''}check-in${about.on ? `, ${about.on}` : ''}`)
+      + say(`This came to you because ${to.holds === 'HR' ? 'you look after HR' : 'you are an admin'}. You may want to talk to ${first} about it. I haven’t told ${lead}.`)
+      + button(link, 'Read it'),
   };
 }
 

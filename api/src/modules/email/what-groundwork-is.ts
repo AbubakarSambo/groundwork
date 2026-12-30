@@ -43,7 +43,7 @@ export const NOT_ABOUT_ONE_CHECK_INS_ANSWERS: ReadonlySet<string> = new Set([
  */
 export const NOT_WRITTEN_TO_THE_PERSON_WHO_SAID_IT: ReadonlySet<string> = new Set([
   /* To the back-office team, and to an admin about a review appeal or an admin added after one (suites/a-review-appeal-told.service.ts). */
-  'sendTeamAlert',
+  'sendTeamAlert', 'sendAnAppealOrAComplaint',
   /* To the lead or an admin, about somebody else. */
   'sendParticipantCheckedIn', 'sendWhoHasNotStarted', 'sendMoreTimeAsked', 'sendSomebodyIsWaiting', 'sendParticipantBlockedNudge',
   /* About a request, an approval, a seat or the organisation. */
@@ -61,7 +61,7 @@ export function shouldSayWhatGroundworkIs(sender: string | undefined): boolean {
   /* A bill, a plan, a free month and its four weeks are not about anybody's answers (2 November 2026: every mail about paying, by its kind). */
   if (whatThisMailIs(sender) === 'about paying') return false;
   /* Mail to our own roster about the running of the product is never about a check-in's answers. */
-  if (whatThisMailIs(sender) === 'operational') return false;
+  if (whatThisMailIs(sender) === 'operational' || whatThisMailIs(sender) === 'for our own team, until they stop it') return false;
   /* A door does not need explaining, and a person opening one is not writing anything down. */
   return whatThisMailIs(sender) !== 'the way back in';
 }

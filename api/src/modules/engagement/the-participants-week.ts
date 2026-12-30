@@ -1,3 +1,5 @@
+import { aNumber, button, circles, headline, list, quoted as inABlock, say, sayAll, section, small, type AWrittenEmail } from '../email/the-email-parts';
+import type { DeliveryContext } from '../email/delivery.service';
 import { mayBeQuoted, whatTheyNowSaySaid } from '../conversation/their-words-as-said';
 import { thePromisesNow } from '../board/where-each-thing-stands-now';
 import { waitingForAnAdminsYesIn } from '../participants/held-for-a-seat';
@@ -198,58 +200,15 @@ export function theDayTheCountBegins(rows: readonly { createdAt?: Date | string 
   return whenItWas(new Date(first), 'weekdayAndDay', zone);
 }
 
-/** The email, or null where nothing useful is left to say. Full sentences, numbers in words, no colon anywhere. */
-/** The greeting carries no note about who can read it. */
-export function theirWeekInWords(firstName: string | null | undefined, w: TheirWeek) {
+const AT_MOST_OF_EACH = 3;
+/** "The pricing sheet" inside a sentence: its opening little word is small, and a name keeps its capital. */
+const inTheSentence = (t: string) => trimmed(t).replace(/^(?:The|A|An|My|Your|Their|His|Her|Our)\b/, (w) => w.toLowerCase());
+
+/** The email, or null where nothing useful is left to say. Only they get it. */
+export function theirWeekInWords(firstName: string | null | undefined, w: TheirWeek, link: string): AWrittenEmail | null {
   /* A kept count of nothing is not said: "You kept none of two" is a verdict, and the open things below it say what is true. */
   const kept = w.kept && w.kept.of > 0 && w.kept.kept > 0 ? w.kept : null;
-  const facts: string[] = [];
-  if (kept) facts.push(kept.of === kept.kept && kept.of === 1 ? 'You kept the one thing you said you would do' : kept.of === kept.kept ? `You kept all ${aNumberInWords(kept.of)} things you said you would do` : `You kept ${aNumberInWords(kept.kept)} of the ${aNumberInWords(kept.of)} ${thing(kept.of)} you said you would do`);
-  if (w.waitingOnYou.length) facts.push(`${aNumberInWords(w.waitingOnYou.length)} ${w.waitingOnYou.length === 1 ? 'request is' : 'requests are'} waiting on you`);
-  /* An open promise somebody has said something about since is said with that line, never as still open with nothing said (U-D). */
-  const quiet = w.openSaid?.length ? w.openSaid.filter((o) => !o.since) : null;
-  const spoken = (w.openSaid ?? []).filter((o) => !!o.since);
-  const stillOpen = quiet ? quiet.length : w.open.length;
-  if (!facts.length && stillOpen) facts.push(`${cap(aNumberInWords(stillOpen))} ${thing(stillOpen)} you said you would do ${stillOpen === 1 ? 'is' : 'are'} still open`);
-  if (!facts.length && spoken.length) facts.push(`Here is what was said since about ${spoken.length === 1 ? 'one thing' : `${aNumberInWords(spoken.length)} things`} you said you would do`);
-  if (!facts.length && w.waitingOn.length) facts.push(`You are waiting on ${aNumberInWords(w.waitingOn.length)} ${thing(w.waitingOn.length)}`);
-  if (!facts.length) return null;
-  const subject = facts.map((f, i) => (i ? `${f.charAt(0).toLowerCase()}${f.slice(1)}` : cap(f))).join('; ');
-
-  const lines = [`Hello ${firstName?.trim() || 'there'}. Here is your week.`];
-  if (kept) {
-    /* Which, where the count can say: its own words, at most three (messages test, 19 October, finding 14). */
-    const which = (w.keptWhat ?? []).length === kept.kept && kept.kept <= 3 ? `, ${listed(quoted(w.keptWhat!))}` : '';
-    const when = w.keptSince ? `since ${w.keptSince}` : 'in the last four weeks';
-    lines.push(kept.of === 1 ? `You kept the one thing you said you would do ${when}${which}.` : kept.kept === kept.of ? `You kept all ${aNumberInWords(kept.of)} things you said you would do ${when}${which}.` : `You kept ${aNumberInWords(kept.kept)} of the ${aNumberInWords(kept.of)} things you said you would do ${when}${which}.`);
-  }
-  /* A promise's text is the promise as an action, not their words: quoted only where their own words were typed word for word (mayBeQuoted,
-     carried as theirWords), otherwise said plainly (D-02-R26-04). */
-  const saidWhere = (o: { text: string; checkIn: string; day: string | null; theirWords?: string }) => `${o.day ? `On ${o.day}, in` : 'In'} "${o.checkIn}", ${o.theirWords
-    ? `you said "${trimmed(o.theirWords)}".`
-    : `you said you would do this. ${cap(trimmed(o.text))}.`}`;
-  if (quiet?.length) {
-    /* EACH ON ITS OWN, WITH WHERE AND WHEN IT WAS SAID (messages test, 19 October, finding 14): "Follow up with her" in a list of three said
-       nothing about which customer or when. The latest first; the rest are counted, and are on their page. */
-    const n = quiet.length;
-    lines.push(`${cap(aNumberInWords(n))} ${thing(n)} you said you would do ${n === 1 ? 'is' : 'are'} still open.`);
-    for (const o of [...quiet].reverse().slice(0, 3)) lines.push(saidWhere(o));
-    if (n > 3) lines.push(`The other ${aNumberInWords(n - 3)} ${n - 3 === 1 ? 'is' : 'are'} on your page.`);
-  }
-  if (spoken.length) {
-    const n = spoken.length;
-    lines.push(`Here is what was said since about ${n === 1 ? 'one thing' : `${aNumberInWords(n)} things`} you said you would do.`);
-    /* Their words quoted only where they typed them word for word; the record's sentence about it is said plainly (D-02-R26-04). */
-    for (const o of [...spoken].reverse().slice(0, 3)) {
-      const whoSaid = `${o.since!.day ? `On ${o.since!.day}, ${o.since!.who}` : `Since then, ${o.since!.who}`} said`;
-      lines.push(`${saidWhere(o)} ${mayBeQuoted(o.since!.saidWordForWord) ? `${whoSaid} "${trimmed(o.since!.words)}".` : whatTheyNowSaySaid(whoSaid, o.since!.words)}`);
-    }
-    if (n > 3) lines.push(`The other ${aNumberInWords(n - 3)} ${n - 3 === 1 ? 'is' : 'are'} on your page.`);
-  }
-  if (!w.openSaid?.length && w.open.length) {
-    const shown = w.open.slice(0, 3);
-    lines.push(`${cap(aNumberInWords(w.open.length))} ${thing(w.open.length)} you said you would do ${w.open.length === 1 ? 'is' : 'are'} still open, ${listed(quoted(shown))}${w.open.length > 3 ? `, and ${aNumberInWords(w.open.length - 3)} more` : ''}.`);
-  }
+  const open = (w.openSaid?.length ? w.openSaid : w.open.map((text) => ({ text, checkIn: '', day: null } as NonNullable<TheirWeek['openSaid']>[number]))).slice().reverse();
   /* One line for one thing waited for (finding 14: David read the same wait twice, once with "from the lawyers" and once without). */
   const waitedFor = new Map<string, { what: string; from: string | null }>();
   for (const d0 of w.waitingOn) {
@@ -258,13 +217,41 @@ export function theirWeekInWords(firstName: string | null | undefined, w: TheirW
     const had = waitedFor.get(key);
     if (!had || (!had.from && d.from)) waitedFor.set(key, d);
   }
-  for (const d of theSameWaitOnce([...waitedFor.values()]).slice(0, 3)) lines.push(`You are waiting for "${trimmed(d.what)}"${d.from && !saysTheSameThing(d.what, d.from) ? ` from ${d.from}` : ''}${d.andFor ? `, and for ${trimmed(d.andFor)}` : ''}.`);
-  for (const r of w.waitingOnYou.slice(0, 3)) lines.push(`${cap(r.who ?? 'somebody')} ${r.who === 'you' ? 'are' : 'is'} waiting for "${trimmed(r.what)}" from you in "${r.checkIn}".`);
-  for (const r of (w.saidToWaitOnYou ?? []).slice(0, 3)) {
-    const who = cap(r.who && r.who !== 'you' ? r.who : 'somebody');
-    lines.push(`${who} says the work is waiting for "${trimmed(r.what)}" from you in "${r.checkIn}". That is what ${who === 'Somebody' ? 'they' : who} said, and you have not said it yourself. Say in your check-in whether it is yours to give.${r.note ? ` ${r.note}` : ''}`);
-  }
-  return { subject, lines, linkLabel: 'Open your page' };
+  const waits = theSameWaitOnce([...waitedFor.values()]);
+  const claimed = w.saidToWaitOnYou ?? [];
+  if (!kept && !open.length && !waits.length && !w.waitingOnYou.length) return null;
+  const n = w.waitingOnYou.length;
+  /* A promise somebody has said something about since is said with that line, never as still open with nothing said (U-D). */
+  const quiet = open.filter((o) => !o.since);
+  const spoken = open.filter((o) => !!o.since);
+  const subject = kept ? (kept.kept === kept.of ? `You did ${kept.of === 1 ? 'the one thing' : `all ${kept.of} things`} you said you would` : `You did ${kept.kept} of the ${kept.of} things you said you would`)
+    : n ? `${n} ${n === 1 ? 'person is' : 'people are'} waiting for something from you`.replace(/^\d+ people are/, 'People are').replace(/^1 person is/, 'Somebody is')
+      : quiet.length ? `${quiet.length} ${thing(quiet.length)} you said you would do ${quiet.length === 1 ? 'is' : 'are'} still open`
+      : spoken.length ? `What was said about ${spoken.length === 1 ? 'the thing' : `the ${spoken.length} things`} you said you would do`
+        : `You are waiting for ${waits.length} ${thing(waits.length)}`;
+  /* Their words quoted only where they typed them word for word; the record's sentence about it is said plainly (D-02-R26-04). */
+  const anOpenOne = (o: NonNullable<TheirWeek['openSaid']>[number]) => {
+    const where = o.checkIn ? `You said this${o.day ? ` on ${o.day}` : ''}, in ${o.checkIn}` : null;
+    const words = o.theirWords ? `“${trimmed(o.theirWords)}.”` : `${cap(trimmed(o.text))}.`;
+    const whoSaid = o.since ? `${o.since.day ? `On ${o.since.day}, ${o.since.who}` : `Since then, ${o.since.who}`} said` : '';
+    const since = !o.since ? '' : mayBeQuoted(o.since.saidWordForWord) ? ` ${whoSaid} “${trimmed(o.since.words)}”.` : ` ${whatTheyNowSaySaid(whoSaid, o.since.words)}`;
+    return inABlock(words, where ? `${where}.${since}`.replace(/\.$/, since ? '.' : '') : null);
+  };
+  const theOnes = (heading: string, them: typeof open) => (them.length ? section(heading) + them.slice(0, AT_MOST_OF_EACH).map(anOpenOne).join('') + (them.length > AT_MOST_OF_EACH ? say(`${them.length - AT_MOST_OF_EACH} more ${them.length === AT_MOST_OF_EACH + 1 ? 'is' : 'are'} on your page.`) : '') : '');
+  return {
+    subject,
+    html: headline(`Your week${firstName?.trim() ? `, ${firstName.trim()}` : ''}`)
+      + (kept ? aNumber({ colour: kept.kept === kept.of ? 'green' : 'blue', n: kept.kept, after: `of ${kept.of} ${thing(kept.of)} done`, below: w.keptSince ? `Since ${w.keptSince}.` : 'In the last four weeks.', picture: circles(kept.kept, kept.of) }) : '')
+      + (kept && kept.kept <= AT_MOST_OF_EACH && (w.keptWhat ?? []).length === kept.kept ? list(w.keptWhat!.map((x) => `${cap(trimmed(x))}.`)) : '')
+      + theOnes('Still open', quiet) + theOnes('What was said since', spoken)
+      + (waits.length || n || claimed.length ? section('Waiting') + sayAll(
+        ...waits.slice(0, 3).map((d) => `You’re waiting for ${inTheSentence(d.what)}${d.from && !saysTheSameThing(d.what, d.from) ? ` from ${d.from}` : ''}${d.andFor ? `, and for ${trimmed(d.andFor)}` : ''}.`),
+        ...w.waitingOnYou.slice(0, 3).map((r) => `${cap(r.who ?? 'somebody')} ${r.who === 'you' ? 'are' : 'is'} waiting for ${inTheSentence(r.what)} from you.`),
+        /* A wait only the speaker claims is told as what they said, never as a fact (decision 137). */
+        ...claimed.slice(0, 3).map((r) => `${cap(r.who && r.who !== 'you' ? r.who : 'somebody')} says the work is waiting for ${inTheSentence(r.what)} from you. If it isn’t yours to give, say so in your check-in.${r.note ? ` ${r.note}` : ''}`),
+      ) : '')
+      + button(link, 'Open your page') + small('Only you get this email.'),
+  };
 }
 
 /**
@@ -275,7 +262,7 @@ export async function sendTheParticipantsWeeks(
   deps: {
     prisma: any;
     board: { forReader: (reader: { userId: string; email: string; organizationId: string; role: string }) => Promise<any> };
-    email: { sendYourWeek: (to: string, subject: string, lines: string[], linkLabel: string, linkUrl: string) => Promise<unknown> };
+    email: { sendYourWeek: (to: string, mail: AWrittenEmail, context?: DeliveryContext) => Promise<unknown> };
     frontendUrl: string;
   },
   now: Date = new Date(),
@@ -360,9 +347,9 @@ export async function sendTheParticipantsWeeks(
         }),
         theirOwnWords: (Array.isArray(ownLines) ? ownLines : []).map((l) => String(l?.text ?? '')).filter(Boolean),
       };
-      const words = theirWeekInWords(user.firstName, week);
+      const words = theirWeekInWords(user.firstName, week, link);
       if (!words) continue;
-      await deps.email.sendYourWeek(user.email, words.subject, words.lines, words.linkLabel, link);
+      await deps.email.sendYourWeek(user.email, words, { kind: 'OTHER', organizationId: user.organizationId });
       tried++;
     } catch {
       /* One person's email that could not be put together never stops the others. */

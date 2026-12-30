@@ -78,7 +78,7 @@ describe('an auditor emails a letter while the risk writer is slow', () => {
     console.log(`WHAT WAIRIMU READS, ONCE THE RISK WRITER IS DONE\nSubject: ${toWairimu[0]?.subject}\n${toWairimu[0]?.text}`);
     expect(toWairimu).toHaveLength(1);
     expect(toWairimu[0].text).toContain(MEANS);
-    expect(toWairimu[0].text).toContain('I have put it on your board as something that needs you. The latest useful day to act is Wednesday 10 February.');
+    expect(toWairimu[0].text).toContain('It’s on your board as something that needs you. The latest useful day to act is Wednesday 10 February.');
   });
 
   it('the email and its letter are one thing on record, read by the risk writer once', async () => {

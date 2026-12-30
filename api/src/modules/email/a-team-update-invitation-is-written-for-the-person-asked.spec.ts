@@ -30,7 +30,7 @@ describe('a team update\'s invitation, as the person asked reads it', () => {
     const { email, sent } = anEmailService({ toldToParticipants: TOLD });
     await email.sendTheInviteThisGroundSends({ scenario: 'TEAM_UPDATES', brief: BRIEF, label: 'Weekly spend', toldToParticipants: TOLD }, 'fatuma@x.test', 'Baraka', 'tok', undefined, context);
     console.log(`WHAT FATUMA READS: ${sent[0]}`);
-    expect(sent[0]).toContain('Baraka asked you for a quick update.');
+    expect(sent[0]).toContain('Baraka has a question for you');
     expect(sent[0]).toContain(TOLD);
     expect(sent[0]).not.toContain('Fatuma Bello sending');
     expect(sent[0]).not.toMatch(/When asked/);

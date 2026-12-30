@@ -1,4 +1,5 @@
 import { onePromiseOneState, theOwnWeekOf } from '../grounds/your-board';
+import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
 import { theirWeekInWords } from './the-participants-week';
 
 /*
@@ -25,10 +26,11 @@ describe('your week quotes a promise only in your own words', () => {
   });
 
   it('Wanjiru reads her own words quoted, and the other promise said plainly, never as words she typed', () => {
-    const m = theirWeekInWords('Wanjiru', { kept: null, open: open.map((o) => o.text), openSaid: open.map((o) => ({ ...o, day: 'Monday 18 January' })), waitingOn: [], waitingOnYou: [] } as any)!;
+    const m = anEmailAsRead(theirWeekInWords('Wanjiru', { kept: null, open: open.map((o) => o.text), openSaid: open.map((o) => ({ ...o, day: 'Monday 18 January' })), waitingOn: [], waitingOnYou: [] } as any, 'https://app.test/you')!);
     console.log(`WHAT WANJIRU READS\n${m.lines.join('\n')}`);
-    expect(m.lines).toContain('On Monday 18 January, in "R8-01 Pioneer insurance", you said "I will email Kevin the written quote on Monday".');
-    expect(m.lines).toContain('On Monday 18 January, in "R8-01 Pioneer insurance", you said you would do this. Call Pioneer about the certificate on Wednesday.');
-    expect(m.lines.join(' ')).not.toMatch(/you said "Call Pioneer|you said "Email Kevin/);
+    expect(m.lines).toContain('“I will email Kevin the written quote on Monday.”');
+    expect(m.lines).toContain('Call Pioneer about the certificate on Wednesday.');
+    expect(m.lines.filter((l) => l === 'You said this on Monday 18 January, in R8-01 Pioneer insurance')).toHaveLength(2);
+    expect(m.words).not.toMatch(/[“"](?:Call Pioneer|Email Kevin)/);
   });
 });

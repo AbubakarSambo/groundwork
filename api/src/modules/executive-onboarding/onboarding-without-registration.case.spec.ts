@@ -50,7 +50,7 @@ describe('adding Ebele without her registering', () => {
     const mail = w.sent.find((m) => m.channel === 'email')!;
     expect(mail.to).toBe('ebeledagogo@example.com');
     expect(mail.replyTo).toBe(ADDRESS);
-    expect(mail.subject).toBe('I’m your Groundwork assistant');
+    expect(mail.subject).toBe('I’m your assistant for the year-end report');
     expect(mail.text).toBe(emailToThePrincipal('Ebele').text);
     /* nothing went to her on WhatsApp, and the delivery row says why, in plain words, and that it is waiting */
     expect(w.sent.filter((m) => m.channel === 'whatsapp')).toHaveLength(0);

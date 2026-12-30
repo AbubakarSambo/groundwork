@@ -1,3 +1,4 @@
+import { theLinesOf } from '../email/a-mail-as-it-is-read-for-specs';
 import { EmailService } from '../email/email.service';
 import { PricingService } from './pricing.service';
 import { BillingService } from './billing.service';
@@ -84,7 +85,7 @@ function world(opts: { trialOn?: boolean; createdAt?: Date; whatsAppPeople?: num
   const billing = new BillingService(prisma, {} as any, pricing, { get: () => undefined } as any, email, {} as any);
   const sweep = new TheFreeMonthEmails(prisma, pricing, billing, email);
   /* What a person reads: the mail's own text, one paragraph a line. */
-  const read = (i: number) => delivered[i].html.replace(/<\/p>/g, '\n').replace(/<[^>]+>/g, '').replace(/\n+/g, '\n').trim();
+  const read = (i: number) => theLinesOf(delivered[i].html).join('\n');
   const run = (iso: string) => { jest.setSystemTime(new Date(iso)); return sweep.sweep(new Date(iso)); };
   return { sweep: { sweep: (d: Date) => run(d.toISOString()), email }, delivered, notifications, read, org, routineEarlier: (to: string, at: Date) => notifications.push({ channel: 'email', outcome: 'sent', toAddress: to, sender: 'sendYourWeek', createdAt: at }) };
 }
@@ -105,23 +106,26 @@ describe('three days before the free month ends, counted in Nairobi', () => {
   });
 
   /* Hafsah, 10 December 2026: WhatsApp is part of every plan; the add-on, its switch, the $4 per person and the 20-person cap are gone. */
-  it('says, to Grace by name, what Baridi will pay from then, line by line, and links to Plan and billing', async () => {
+  it('says, to Grace, what Baridi will pay from then, line by line, and links to Plan and billing', async () => {
     const w = world();
     await w.sweep.sweep(new Date('2026-10-16T06:00:00Z'));
-    expect(w.delivered[0].subject).toBe('Your free month ends on 19 October');
+    expect(w.delivered[0].subject).toBe('Your free month ends on Monday 19 October');
+    /* Changed 30 December 2026 (every email looks right): the days left as a number, and what she will pay as a table. */
     expect(w.read(0)).toBe([
-      'Hello Grace,',
-      'Your free time at Baridi Appliances ends on 19 October, in 3 days.',
-      'To keep everything running from then, this is what you will pay each month.',
-      'Baridi Appliances has 23 people. The Small Team plan is $90 a month, and it includes 20 seats.',
-      'You have 3 seats more than that, at $5 each, which is $15 a month.',
-      'That is $105 a month in all.',
-      'Nothing is charged until you choose a plan. If you do not choose a plan by then, everything at Baridi Appliances keeps working for 4 weeks after that, and then Groundwork pauses until you do. Nothing is deleted.',
-      'You can choose a plan, and see every plan, on Plan and billing.',
-      'Open Plan and billing',
+      'Your free month ends on Monday 19 October',
+      '3 days left',
+      'It ends on Monday 19 October.',
+      'What you’ll pay each month',
+      'Small Team plan, 20 seats $90',
+      '3 more seats, at $5 each $15',
+      'Total $105',
+      'We don’t charge anything until you choose a plan.',
+      'If you don’t choose by then, everything still works for 4 weeks more. After that, Groundwork pauses until you choose. Nothing is deleted.',
+      'Choose a plan (https://myground.work/billing)',
     ].join('\n'));
     expect(w.delivered[0].html).toContain('href="https://myground.work/billing"');
-    expect(w.read(1)).toMatch(/^Hello Otieno,/);
+    /* Otieno, the other admin, reads the same. */
+    expect(w.read(1)).toBe(w.read(0));
   });
 
   it('is sent once for the free month, however many times the sweep runs', async () => {
@@ -141,14 +145,15 @@ describe('it is the admin\'s one routine message that day', () => {
     expect(w.delivered.map((d) => d.to)).toEqual(['otieno@baridi.test']);
     await w.sweep.sweep(new Date('2026-10-17T06:00:00Z'));
     expect(w.delivered.map((d) => d.to)).toEqual(['otieno@baridi.test', 'grace@baridi.test']);
-    expect(w.read(1)).toContain('Your free time at Baridi Appliances ends on 19 October, in 2 days.');
+    expect(w.read(1)).toMatch(/^2 days left$/m);
+    expect(w.read(1)).toContain('It ends on Monday 19 October.');
   });
 
   it('and once it has gone, it counts: the next routine email to Grace that day is held back', async () => {
     const w = world();
     await w.sweep.sweep(new Date('2026-10-16T06:00:00Z'));
     const email: EmailService = w.sweep.email;
-    await email.sendHeresWhatIsNew('grace@baridi.test', 'New', ['Hello.'], 'Go', 'https://x.test');
+    await email.sendHeresWhatIsNew('grace@baridi.test', { subject: 'New', html: '<p>Hello.</p>' });
     expect(w.notifications.filter((n) => n.toAddress === 'grace@baridi.test').map((n) => [n.sender, n.outcome])).toEqual([
       ['sendFreeMonthEndsSoon', 'sent'], ['sendHeresWhatIsNew', 'suppressed'],
     ]);
@@ -172,20 +177,21 @@ describe('the four weeks after the free month, as each reader reads them', () =>
     await aDayInNairobi(w, '2026-10-19');
     expect(w.delivered.map((d) => [d.to, d.subject])).toEqual(ALL.map((to) => [to, 'Groundwork pauses at Baridi Appliances on 16 November']));
     expect(w.read(0)).toBe([
-      'Hello Grace,',
-      'Your free time at Baridi Appliances ended on 19 October. Everything keeps working until 16 November, which is 4 weeks from today.',
-      'While Groundwork is paused, no check-ins open and no messages go out. Nothing is deleted, and everyone can still sign in and read what is there.',
-      'To keep everything running, choose a plan on Plan and billing. Everything starts again as soon as you do.',
-      'Open Plan and billing',
+      'Your free time has ended',
+      '28 days until Groundwork pauses',
+      'Everything works until 16 November.',
+      'While it’s paused, no check-ins open and no messages go out. Nothing is deleted, and everybody can still sign in and read.',
+      'Choose a plan and everything carries on.',
+      'Choose a plan (https://myground.work/billing)',
     ].join('\n'));
     expect(w.delivered[0].html).toContain('href="https://myground.work/billing"');
     /* Wanjiru leads, and cannot pay: she is told who can. */
     expect(w.read(2)).toBe([
-      'Hello Wanjiru,',
-      'Your free time at Baridi Appliances ended on 19 October. Everything keeps working until 16 November, which is 4 weeks from today.',
-      'While Groundwork is paused, no check-ins open and no messages go out. Nothing is deleted, and everyone can still sign in and read what is there.',
-      'Only an admin can choose a plan. Grace Achieng and Otieno can do it on Plan and billing, and everything starts again as soon as they do.',
-      'Open Plan and billing',
+      'Your free time has ended',
+      '28 days until Groundwork pauses',
+      'Everything works until 16 November.',
+      'While it’s paused, no check-ins open and no messages go out. Nothing is deleted, and everybody can still sign in and read.',
+      'Only an admin can choose a plan. Ask Grace Achieng and Otieno.',
     ].join('\n'));
     expect(w.delivered.some((d) => /juma/i.test(d.to))).toBe(false);
   });
@@ -204,11 +210,18 @@ describe('the four weeks after the free month, as each reader reads them', () =>
       'Groundwork pauses in 3 days', 'Groundwork pauses in 2 days',
       'Groundwork pauses tomorrow',
     ]);
-    /* The weeks' emails went on 19 October, 26 October and 2 November: 4 weeks, 3 weeks and 2 weeks from today. */
-    const weekly = w.delivered.filter((d) => d.to === 'grace@baridi.test').slice(0, 3).map((d) => /which is (.+) from today/.exec(d.html)?.[1]);
-    expect(weekly).toEqual(['4 weeks', '3 weeks', '2 weeks']);
+    /* The weeks' emails went on 19 October, 26 October and 2 November: 4 weeks, 3 weeks and 2 weeks before the pause, counted in days. */
+    const weekly = w.delivered.filter((d) => d.to === 'grace@baridi.test').slice(0, 3).map((d) => /(\d+ days) until Groundwork pauses/.exec(theLinesOf(d.html).join('\n'))?.[1]);
+    expect(weekly).toEqual(['28 days', '21 days', '14 days']);
     const last = w.delivered.filter((d) => d.to === 'grace@baridi.test').pop()!;
-    expect(last.html).toContain('Groundwork pauses at Baridi Appliances tomorrow, 16 November. Today is the last day everything runs.');
+    expect(theLinesOf(last.html).join('\n')).toBe([
+      'Groundwork pauses tomorrow',
+      '1 day left',
+      'Today is the last day everything works.',
+      'While it’s paused, no check-ins open and no messages go out. Nothing is deleted, and everybody can still sign in and read.',
+      'Choose a plan and everything carries on.',
+      'Choose a plan (https://myground.work/billing)',
+    ].join('\n'));
     /* The same for Otieno and Wanjiru, and nothing at all to anybody else. */
     expect(w.delivered.filter((d) => d.to === 'otieno@baridi.test')).toHaveLength(10);
     expect(w.delivered.filter((d) => d.to === 'wanjiru@baridi.test')).toHaveLength(10);

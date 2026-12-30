@@ -1,3 +1,4 @@
+import { theWordsOf } from '../email/a-mail-as-it-is-read-for-specs';
 import { EmailService } from '../email/email.service';
 import { ParticipantsService } from './participants.service';
 import { WebhooksListener } from '../webhooks/webhooks.listener';
@@ -84,8 +85,9 @@ describe('no invitation carries the lead\'s words about the person', () => {
       expectNothingPrivateIn('body', m.html);
     }
     /* It does say what the check-in is. */
-    /* Changed for recording 21 (F1.6A): the subject names the organisation too, from the check-in's own record. */
-    expect(sent[0].subject).toBe(`Hafsah invited you to the Help someone get back on track check-in at ${ground.organization.name}`);
+    /* Changed 30 December 2026 (every email looks right): the subject names the check-in, and the organisation is named beside it in the body. */
+    expect(sent[0].subject).toBe('Hafsah wants to hear from you: Help someone get back on track');
+    expect(theWordsOf(sent[0])).toContain(`Help someone get back on track, at ${ground.organization.name}`);
   });
 
   it('the WhatsApp message that opens the check-in', async () => {
@@ -120,8 +122,7 @@ describe('and not through the check-in\'s name (U.6 review)', () => {
     expect(sent).toHaveLength(1);
     expectNothingPrivateIn('subject', sent[0].subject);
     expectNothingPrivateIn('body', sent[0].html);
-    /* Changed for recording 21 (F1.6A): the subject names the organisation too, from the check-in's own record. */
-    expect(sent[0].subject).toBe(`Hafsah invited you to the Get a project back on track check-in at ${ground.organization.name}`);
+    expect(sent[0].subject).toBe('Hafsah wants to hear from you: Get a project back on track');
   });
 });
 

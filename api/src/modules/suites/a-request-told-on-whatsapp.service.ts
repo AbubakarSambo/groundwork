@@ -1,3 +1,5 @@
+import { aDecisionByEmail, aRequestTakenBackByEmail, theDaysInShort, theDirectionByEmail, whatWaitsByEmail, type AWait } from './a-request-by-email';
+import { workingDaysSince } from './a-request-waits-too-long';
 import { whatsAppCouldNotTakeIt } from '../whatsapp/by-email-instead';
 import { theOrganisationsZone } from '../../common/the-organisations-own-day';
 import { theQuietHoursNow } from '../../common/the-clock';
@@ -11,11 +13,11 @@ import { theCurrentDirection, theRelease6DirectionIsOn } from '../direction/dire
 import { theyRunACheckIn } from '../engagement/one-routine-message-a-day';
 import { hasBeenToldOnce, nowToldOnce } from '../engagement/a-message-sent-once';
 import { theirRosterEntry } from './a-roster-entry-and-its-sign-in';
-import type { AWaitingRequest } from './a-request-in-words';
+import { spendInWords, type AWaitingRequest } from './a-request-in-words';
 import { SUITE_OF_A_REQUEST, recordIt } from './a-request-is-recorded';
 import { aReasonSaid, inQuotes } from './a-question-about-a-request';
 import { ApprovalsQueueService } from './the-approvals-queue.service';
-import { itIsQuietNow, theSummaryByEmail, theSummaryOnWhatsApp, theSummaryParagraph } from './the-approvals-summary';
+import { itIsQuietNow, theSummaryOnWhatsApp, theSummaryParagraph } from './the-approvals-summary';
 import { NOT_TODAY, TEMPLATES, THEY_SAID_NOT_NOW } from '../whatsapp/a-message-outside-the-window';
 import { FIRST_CONTACT } from '../whatsapp/the-first-message-to-a-number';
 import { theirApprovedLeave, fallsInLeave } from './who-is-away';
@@ -89,7 +91,7 @@ export class ARequestToldOnWhatsApp {
          * the approver is emailed now, and it is recorded as told, so the morning summary does not say it again. A STOP or "Not now" is
          * the person's own word and is not overridden.
          */
-        else if (!to.phone || whatsAppCouldNotTakeIt(sent?.error ?? null)) await this.emailOneRequest(organizationId, userId, to.firstName, text, request);
+        else if (!to.phone || whatsAppCouldNotTakeIt(sent?.error ?? null)) await this.emailOneRequest(organizationId, userId, request);
       } catch (err: any) {
         this.logger.warn(`Could not tell an approver about a ${request.kind} request: ${err?.message}`);
       }
@@ -111,8 +113,7 @@ export class ARequestToldOnWhatsApp {
         else if (this.mailer) {
           const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { email: true, deletedAt: true } }).catch(() => null);
           if (!user?.email || user.deletedAt) continue;
-          const base = (this.config?.get<string>('resend.frontendUrl') || '').replace(/\/$/, '');
-          await this.mailer.sendApprovalsSummary(user.email, `${request.firstName || 'Somebody'} withdrew a request`, to.firstName ? `Hi ${to.firstName},` : 'Hello,', text.replace(/^Hi [^,]+, /, ''), `${base}/today`);
+          await this.mailer.sendApprovalsSummary(user.email, aRequestTakenBackByEmail(request), organizationId);
           await recordIt(this.prisma, { organizationId, suite: SUITE_OF_A_REQUEST[request.kind], ref: request.ref, kind: 'told', toUserId: userId, basis: { message: 'request-withdrawn:email' } });
         }
       } catch (err: any) {
@@ -152,18 +153,18 @@ export class ARequestToldOnWhatsApp {
    * Each request it covers is recorded as told, so the next summary is only of what has not been said yet.
    */
   /** One waiting request, by email, now. Recorded as told so the morning summary does not repeat it. */
-  private async emailOneRequest(organizationId: string, userId: string, firstName: string | null, text: string, request: AWaitingRequest): Promise<void> {
+  private async emailOneRequest(organizationId: string, userId: string, request: AWaitingRequest): Promise<void> {
     if (!this.mailer) return;
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { email: true, deletedAt: true } }).catch(() => null);
     if (!user?.email || user.deletedAt) return;
     const base = (this.config?.get<string>('resend.frontendUrl') || '').replace(/\/$/, '');
-    await this.mailer.sendApprovalsSummary(user.email, `${request.firstName} is waiting for you`, firstName ? `Hi ${firstName},` : 'Hello,', text.replace(/^Hi [^,]+, /, ''), `${base}/today`);
+    await this.mailer.sendApprovalsSummary(user.email, whatWaitsByEmail([{ name: request.firstName, what: request.what, workingDays: 0 }], `${base}/today`, request.beforeTheYes), organizationId);
     await recordIt(this.prisma, { organizationId, suite: SUITE_OF_A_REQUEST[request.kind], ref: request.ref, kind: 'told', toUserId: userId, basis: { message: 'request-waiting:email' } });
   }
 
   async summarise(
     organizationId: string, userId: string,
-    mine: { counts: { all: number; leave: number; spend: number; pastTheDeadline: number }; refs: { suite: 'leave' | 'spend'; id: string }[]; oldestWorkingDays: number },
+    mine: { counts: { all: number; leave: number; spend: number; pastTheDeadline: number }; refs: { suite: 'leave' | 'spend'; id: string; since?: Date }[]; oldestWorkingDays: number },
     now: Date = new Date(),
   ): Promise<'whatsapp' | 'email' | 'held' | 'nothing'> {
     if (!mine.counts.all) return 'held';
@@ -190,14 +191,34 @@ export class ARequestToldOnWhatsApp {
       else if (sent?.error === NOT_TODAY || sent?.error === THEY_SAID_NOT_NOW) return 'held';
     }
     if (!how && this.mailer && user.email) {
-      const m = theSummaryByEmail(user.firstName, paragraph);
-      try { await this.mailer.sendApprovalsSummary(user.email, m.subject, m.greeting, m.paragraph, link); how = 'email'; } catch (err: any) { this.logger.warn(`Could not email what waits for an approver: ${err?.message}`); }
+      /* Everything that waits, as the paragraph counts it, the longest wait first. */
+      const waits = await this.eachWait(organizationId, mine.refs, now);
+      try { await this.mailer.sendApprovalsSummary(user.email, whatWaitsByEmail(waits, link), organizationId); how = 'email'; } catch (err: any) { this.logger.warn(`Could not email what waits for an approver: ${err?.message}`); }
     }
     if (!how) return 'nothing';
     for (const r of fresh) {
       await recordIt(this.prisma, { organizationId, suite: r.suite, ref: r.id, kind: 'told', toUserId: userId, basis: { message: how === 'email' ? 'requests-waiting:email' : 'requests-waiting' } });
     }
     return how;
+  }
+
+  /** Who asked, for what, and how long it has waited: the lines of the approver's email. */
+  private async eachWait(organizationId: string, refs: { suite: 'leave' | 'spend'; id: string; since?: Date }[], now: Date): Promise<AWait[]> {
+    const ids = (suite: 'leave' | 'spend') => refs.filter((r) => r.suite === suite).map((r) => r.id);
+    const [leave, spend]: any[][] = await Promise.all([
+      this.prisma.leaveRequest.findMany({ where: { organizationId, id: { in: ids('leave') } } }) as Promise<any[]>,
+      this.prisma.spendRequest.findMany({ where: { organizationId, id: { in: ids('spend') } } }) as Promise<any[]>,
+    ]);
+    /* The organisation's one currency, where Spending keeps it: a request holds only its amount. */
+    const answers = spend.length ? ((await this.prisma.organizationSuite.findFirst({ where: { organizationId, suite: 'spend' }, select: { answers: true } }))?.answers as { currency?: unknown } | null) : null;
+    const currency = typeof answers?.currency === 'string' ? answers.currency : null;
+    const byId = new Map<string, { userId: string; what: string }>([
+      ...leave.map((r) => [r.id, { userId: r.userId, what: `leave, ${theDaysInShort(r.startsOn, r.endsOn)}` }] as const),
+      ...spend.map((r) => [r.id, { userId: r.userId, what: spendInWords(Number(r.amount), currency, r.what) }] as const),
+    ]);
+    const users = await this.prisma.user.findMany({ where: { id: { in: [...byId.values()].map((x) => x.userId) } }, select: { id: true, firstName: true } });
+    const nameOf = new Map(users.map((u) => [u.id, u.firstName?.trim() || 'Somebody']));
+    return refs.filter((r) => byId.has(r.id)).map((r) => ({ name: nameOf.get(byId.get(r.id)!.userId) ?? 'Somebody', what: byId.get(r.id)!.what, workingDays: r.since ? workingDaysSince(r.since, now) : 0 }));
   }
 
   /** The morning sweep: every approver something waits for whom nothing has been said about yet, each once. */
@@ -240,12 +261,14 @@ export class ARequestToldOnWhatsApp {
           if (fallsInLeave(now, await theirApprovedLeave(this.prisma, userId, organizationId))) continue;
           const to = await this.reach(organizationId, userId);
           if (itIsQuietNow(now, to.timezone ?? (await theOrganisationsZone(this.prisma as any, organizationId).catch(() => null)))) continue;
-          const said = theDirectionIsWaiting(to.firstName, (d!.setBy && await this.firstNameOf(d!.setBy)) || 'An admin', t.for === 'person' ? 'your work' : t.team, /[.!?]$/.test(direction) ? direction : `${direction}.`);
+          const setBy = (d!.setBy && await this.firstNameOf(d!.setBy)) || 'An admin';
+          const whole = /[.!?]$/.test(direction) ? direction : `${direction}.`;
+          const said = theDirectionIsWaiting(to.firstName, setBy, t.for === 'person' ? 'your work' : t.team, whole);
           const sent = this.whatsapp && to.phone ? await this.whatsapp.sendFor(organizationId, to.phone, said.text, { kind: said.kind, params: said.params }) : null;
           if (sent?.sent) { await nowToldOnce(this.prisma, once); continue; }
           if (!this.mailer || (sent && !whatsAppCouldNotTakeIt(sent.error))) continue;
           const base = (this.config?.get<string>('resend.frontendUrl') || '').replace(/\/$/, '');
-          const went = await this.mailer.sendTheRoutineMessageByEmail(user.email, 'The company has a new direction, and it waits for your agreement', said.text.replace('Reply here in your own words with', 'You can say in Ask, or on the Direction page, in your own words,'), 'Open the direction', `${base}/direction`);
+          const went = await this.mailer.sendTheRoutineMessageByEmail(user.email, 'Do you agree with the new direction?', theDirectionByEmail(setBy, t.for === 'person' ? null : t.team, whole, `${base}/direction`), null, null, undefined, undefined, undefined, undefined, organizationId);
           await nowToldOnce(this.prisma, once, went, { sender: 'sendTheRoutineMessageByEmail', to: user.email });
         } catch (err: any) {
           this.logger.warn(`Could not tell somebody the new direction waits for them: ${err?.message}`);
@@ -281,8 +304,7 @@ export class ARequestToldOnWhatsApp {
       const decider = await this.prisma.user.findUnique({ where: { id: deciderUserId }, select: { firstName: true } }).catch(() => null);
       /* The reason, whenever one was given, approved or declined (round 1, 25 October). */
       const said = aRequestWasDecided(person.firstName?.trim() || request.firstName, request.what, outcome, decider?.firstName, reason?.trim() ? aReasonSaid(decider?.firstName?.trim() || 'They', reason) : null);
-      const sentence = said.text;
-      await this.mailer.sendRequestDecided(person.email, sentence, request.what, outcome);
+      await this.mailer.sendRequestDecided(person.email, aDecisionByEmail(request, outcome, decider?.firstName ?? null, reason ?? null), organizationId);
       await recordIt(this.prisma, { organizationId, suite: SUITE_OF_A_REQUEST[request.kind], ref: request.ref, kind: 'told', toUserId: request.personUserId, basis: { message: `${said.kind}:email` } });
     } catch (err: any) {
       this.logger.warn(`Could not email somebody that their ${request.kind} request was decided: ${err?.message}`);

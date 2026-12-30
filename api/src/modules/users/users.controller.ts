@@ -12,7 +12,7 @@ import { IsString, IsNotEmpty, MaxLength, MinLength, IsOptional, IsEmail, Valida
 import { CompanyStage } from '@prisma/client';
 import { Type } from 'class-transformer';
 import { TeamSizeSaidDto } from '../auth/dto/create-organisation.dto';
-import { CurrentUser, CurrentUserData, Roles, Role, PaginationDto } from '../../common';
+import { AsksForAProperSignIn, CurrentUser, CurrentUserData, Roles, Role, PaginationDto } from '../../common';
 
 class RenameOrganizationDto {
   @IsString()
@@ -139,6 +139,8 @@ export class UsersController {
   }
 
   @Patch('organization')
+  /* It can change where the bills go. */
+  @AsksForAProperSignIn()
   @Roles(Role.ADMIN)
   @ApiOperation({ summary: 'Rename the organization (admin only)' })
   async renameOrganization(

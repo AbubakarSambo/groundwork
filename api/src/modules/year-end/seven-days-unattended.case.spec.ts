@@ -153,7 +153,7 @@ describe('seven days with no conversation from Ebele (accelerated clock; real-ti
     expect(said).toMatch(/Version 1 is kept\./);
     expect((await latestDraft(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', year: 2026 }))!.version).toBe(2);
     expect(await handleTheDraftWords(w.prisma, w.ports, { organizationId: w.ORG, userId: 'u-ebele', message: 'This is ready', channel: 'email', now, readTheRequest: aReadingOfHerWords({ 'This is ready': 'approve' }) })).toBe('Thank you. I have marked version 2 as approved. The final files for version 2 have been sent to you.');
-    expect(w.mails.filter((m) => m.subject === 'Your final 2026 year-end report and presentation')).toHaveLength(1);
+    expect(w.mails.filter((m) => m.subject === 'Your final 2026 report and presentation')).toHaveLength(1);
     expect((await latestDraft(w.prisma, { organizationId: w.ORG, principalUserId: 'u-ebele', year: 2026 }))!.status).toBe('final');
   });
 });

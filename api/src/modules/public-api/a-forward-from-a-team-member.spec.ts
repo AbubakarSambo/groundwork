@@ -99,15 +99,7 @@ describe('mail from a known person goes to their own check-in', () => {
     expect(reply.to).toBe('amina@example.com');
     expect(reply.replyTo).toBe('assistant+acme@myground.work');
     expect(reply.subject).toBe('Re: Fwd: Kilele report');
-    expect(reply.text).toBe([
-      'Hello Amina,',
-      '',
-      'Thank you. I have read what you sent and added it to your check-in "Weekly check-in".',
-      '',
-      'The report says the Kilele proof was sent on Monday. Does that match what you told me?',
-      '',
-      'You can just reply to this email.',
-    ].join('\n'));
+    expect(reply.text).toBe('Thanks, Amina. I saved what you sent with your check-in "Weekly check-in".\n\nThe report says the Kilele proof was sent on Monday. Does that match what you told me?');
   });
 
   /* Changed for the 21 December demo run (F5.E2): a forward's words were kept as a second document beside its attachment and read alone, which
@@ -121,7 +113,7 @@ describe('mail from a known person goes to their own check-in', () => {
     expect(w.uploads[0].note).toContain('Here is the report I sent on Monday.');
     expect(w.forwards[0].attachments[0]).toMatchObject({ fileName: 'Kilele proof.pdf', mimeType: 'application/pdf' });
     expect(w.forwards[0].attachments[0].hash).toMatch(/^[0-9a-f]{64}$/);
-    expect(w.sent[0].text).toContain('That includes Kilele proof.pdf.');
+    expect(w.sent[0].text).toContain('I saved Kilele proof.pdf with your check-in');
   });
 
   it("the 21 December demo run (F5.E2): Tunde's forwarded ministry letter is one thing on record, read with the subject that names it", async () => {
@@ -134,13 +126,13 @@ describe('mail from a known person goes to their own check-in', () => {
     expect(w.uploads[0].note).toContain('Please see the attached letter.');
     expect(w.forwards).toHaveLength(1);
     console.log(`WHAT TUNDE READS\n${w.sent[0].text}`);
-    expect(w.sent[0].text).toContain('That includes ministry-letter-forwarded.pdf.');
+    expect(w.sent[0].text).toContain('I saved ministry-letter-forwarded.pdf with your check-in');
   });
 
   it('says plainly when a file could not be fetched, and asks for it again', async () => {
     const w = world();
     await w.service.handle(mail({}, { attachments: [{ id: 'a1', filename: 'scan.pdf', content_type: 'application/pdf' }] }));
-    expect(w.sent[0].text).toContain('I could not open scan.pdf. Please send it again as a PDF, a Word file or plain text.');
+    expect(w.sent[0].text).toContain('I couldn’t open scan.pdf. Can you send it again as a PDF, a Word file or a photo?');
   });
 
   it('is one copy when the provider redelivers it, and one when the same thing is sent again under another id', async () => {
@@ -428,7 +420,7 @@ describe('a voice note attached to a forwarded email', () => {
     expect(w.uploads).toHaveLength(1);
     expect(w.uploads[0]).toMatchObject({ userId: 'u-amina', mime: 'text/plain', name: 'Voice note Monday update.txt', opts: { sharedWithTheCheckIn: true } });
     expect(w.uploads[0].text).toBe('Voice note Monday update.m4a, sent by Amina Yusuf\n\nThe Kilele proof went out on Monday morning.');
-    expect(w.sent[0].text).toContain('That includes the voice note Monday update.m4a.');
+    expect(w.sent[0].text).toContain('I saved the voice note Monday update.m4a with your check-in');
     /* The original is kept as a reference, with what it was heard as. */
     expect(w.voiceNotes).toEqual([expect.objectContaining({ channel: 'email', reference: 'em-1/a1', fileName: 'Monday update.m4a', transcript: 'The Kilele proof went out on Monday morning.', wasUnsure: false, personId: 'p-amina' })]);
   });
@@ -490,7 +482,7 @@ describe('several check-ins open', () => {
     expect(byNumber.uploads.map((u) => u.groundId)).toEqual(['g-ci-2']);
     expect(byNumber.forwards).toHaveLength(1);
     expect(byNumber.forwards[0]).toMatchObject({ status: 'KEPT', checkInId: 'ci-2' });
-    expect(byNumber.sent[1].text).toContain('added it to your check-in "Fee notes"');
+    expect(byNumber.sent[1].text).toContain('saved what you sent with your check-in "Fee notes"');
 
     const byName = world({ open: two });
     await byName.service.handle(mail());
@@ -529,7 +521,7 @@ describe('a roster entry with no sign-in', () => {
     expect(await w.service.handle(mail({}, { from: 'zainab@example.com' }))).toBe('kept');
     expect(w.whatsapp.acceptTheInvitationsWaiting).toHaveBeenCalledWith('org-1', expect.objectContaining({ personId: 'p-new' }));
     expect(w.uploads[0]).toMatchObject({ userId: 'u-new', groundId: 'g-ci-new' });
-    expect(w.sent[0].text).toContain('Hello Zainab,');
+    expect(w.sent[0].text).toContain('Thanks, Zainab.');
   });
   it('is told there is nothing open, not that nothing was understood, when they have no invitation to join', async () => {
     const w = world({ persons: zainab, open: {}, account: null });
@@ -708,13 +700,9 @@ describe('a file the lead sends for a check-in she runs', () => {
     expect(await w.service.handle(mail({}, { subject: 'Fwd: Invitation to the public hearing', text: 'Please find attached the invitation.', attachments: [{ id: 'a1', filename: 'public-hearing-invitation.pdf', content_type: 'application/pdf', content: b64('%PDF-1.4 hearing') }] }))).toBe('kept');
     expect(w.conversation.aFilesOwnReply).toHaveBeenCalledWith({ checkInId: null, groundId: 'g-na', participantId: 'gp-lead', firstName: 'Amina' }, expect.any(String));
     expect(w.sent[w.sent.length - 1].text).toBe([
-      'Hello Amina,',
-      '',
-      'Thank you. I have read what you sent and added it to your check-in "National Assembly". That includes public-hearing-invitation.pdf.',
+      'Thanks, Amina. I saved public-hearing-invitation.pdf with your check-in "National Assembly".',
       '',
       'I have the invitation to the public hearing on the sugar bill on 13 January, with memos due by 8 January. Is that right?',
-      '',
-      'You can just reply to this email.',
     ].join('\n'));
   });
 });

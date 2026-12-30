@@ -1,3 +1,4 @@
+import { theLinesOf } from '../email/a-mail-as-it-is-read-for-specs';
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { SuitesService, REFUSED, type ForAnAdmin } from './suites.service';
 import { SUITES } from './the-ten-suites';
@@ -122,7 +123,7 @@ describe('switching a suite on or off', () => {
     prisma.stockItem = { findMany: jest.fn(async () => []) };
     (svc as any).stock = new StockService(prisma);
     const mails: any[] = [];
-    (svc as any).mailer = { sendTheAssistantsReply: jest.fn(async (to: string, subject: string, text: string, replyTo: string) => { mails.push({ to, subject, text, replyTo }); return 'sent'; }) };
+    (svc as any).mailer = { sendTheAssistantsReply: jest.fn(async (to: string, subject: string, mail: { html: string }, replyTo: string) => { mails.push({ to, subject, text: theLinesOf(mail).join('\n\n'), replyTo }); return 'sent'; }) };
     const users: Record<string, any> = { 'u-kamau': { email: 'kamau@baridi.test', firstName: 'Kamau' }, 'u-grace': { firstName: 'Grace' } };
     prisma.user = { findUnique: jest.fn(async ({ where }: any) => users[where.id] ?? null) };
     prisma.organization = { findUnique: jest.fn(async () => ({ name: 'Baridi Appliances', slug: 'baridi' })) };
@@ -130,8 +131,8 @@ describe('switching a suite on or off', () => {
     await svc.switch(as('grace'), 'stock', { on: true, answers: { keeper: 'u-kamau' } });
     expect(mails).toEqual([{
       to: 'kamau@baridi.test',
-      subject: 'Grace has asked you to keep the stock list at Baridi Appliances',
-      text: 'Hello Kamau,\n\nGrace has asked you to keep the stock list at Baridi Appliances. What should I record for each item? For example its name, how many there are, what they are counted in, and where they are kept. Tell me in your own words, and add anything else you want kept, such as the supplier. Please send me your current stock list, as a spreadsheet, a photo of the paper list, or typed out, and I will set it up and send it back to you to check. After that, tell me what comes in and goes out, for example “5 boxes of printer paper in”.\n\nYou can answer by replying to this email, and you can attach a photo or a document, or forward an email or a letter to me.',
+      subject: 'You now keep the stock list',
+      text: 'You now keep the stock list\n\nGrace asked you to look after it. Let’s start with one question.\n\nWhat should I record for each item? For example its name, how many there are, what they are counted in, and where they are kept. Tell me in your own words, and add anything else you want kept, such as the supplier. Please send me your current stock list, as a spreadsheet, a photo of the paper list, or typed out, and I will set it up and send it back to you to check. After that, tell me what comes in and goes out, for example “5 boxes of printer paper in”.\n\nJust reply to this email. Photos and documents are fine.',
       replyTo: 'assistant+baridi@myground.work',
     }]);
     /* Saved again with the same keeper, nobody is told twice. */
@@ -142,13 +143,13 @@ describe('switching a suite on or off', () => {
   it('the person named to keep the equipment, a list with nothing to set up first, is told what they will be asked about', async () => {
     const { svc, as, prisma } = setup() as any;
     const mails: any[] = [];
-    (svc as any).mailer = { sendTheAssistantsReply: jest.fn(async (to: string, subject: string, text: string) => { mails.push({ to, subject, text }); return 'sent'; }) };
+    (svc as any).mailer = { sendTheAssistantsReply: jest.fn(async (to: string, subject: string, mail: { html: string }) => { mails.push({ to, subject, text: theLinesOf(mail).join('\n\n') }); return 'sent'; }) };
     const users: Record<string, any> = { 'u-kamau': { email: 'kamau@baridi.test', firstName: 'Kamau' }, 'u-grace': { firstName: 'Grace' } };
     prisma.user = { findUnique: jest.fn(async ({ where }: any) => users[where.id] ?? null) };
     prisma.organization = { findUnique: jest.fn(async () => ({ name: 'Baridi Appliances', slug: 'baridi' })) };
     prisma.ground = { findMany: jest.fn(async () => []) };
     await svc.switch(as('grace'), 'equipment', { on: true, answers: { keeper: 'u-kamau' } });
-    expect(mails.map((m) => m.text)).toEqual(['Hello Kamau,\n\nGrace has asked you to keep the equipment at Baridi Appliances. You keep the equipment, so I will ask you about it when something needs you, and you can tell me what changes at any time.\n\nYou can answer by replying to this email, and you can attach a photo or a document, or forward an email or a letter to me.']);
+    expect(mails.map((m) => m.text)).toEqual(['You now keep the equipment\n\nGrace asked you to look after it.\n\nYou keep the equipment, so I will ask you about it when something needs you, and you can tell me what changes at any time.\n\nJust reply to this email. Photos and documents are fine.']);
   });
 
   it('a list answer keeps one line each, and is refused when empty', async () => {

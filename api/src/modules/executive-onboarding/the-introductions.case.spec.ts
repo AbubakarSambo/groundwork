@@ -29,7 +29,7 @@ describe('the four introductions are the plan\'s words', () => {
   thePlan('6.2 the email to a team member, with its subject', () => {
     const m = emailToATeamMember('Ebele', 'the Abuja office');
     /* Changed 11 November: the plan's subject joins two pieces with a dash ("Groundwork — updates and support for your work"); the product's subject says the same in plain words, per the wording rule. The body is still the plan's. */
-    expect(m.subject).toBe('Updates and support for your work from Groundwork');
+    expect(m.subject).toBe('Ebele asked me to get your updates');
     expect(planned).toContain(flat('Subject: Groundwork — updates and support for your work'));
     expect(planned).toContain(flat(m.text));
   });

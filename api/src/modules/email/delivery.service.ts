@@ -20,9 +20,13 @@ export interface DeliveryContext {
    * done and how to come back (R9-8). Nothing else goes to somebody who has left.
    */
   answersWhatTheyWrote?: boolean;
+  /** Its buttons open the ordinary sign-in page: only an admin may do what they are for. */
+  ordinarySignIn?: boolean;
   kind: 'PARTICIPANT_INVITE' | 'LEAD_INVITE' | 'MAGIC_LINK' | 'REMINDER' | 'OTHER';
   participantId?: string;
   groundId?: string;
+  /** The organisation the mail is about, where it opens no check-in of its own (whose-email-it-is.ts): so somebody in two organisations is never sent one's mail in the other's name. */
+  organizationId?: string;
   /** Set by the one door when it has decided what became of the mail, for a caller that must know (decision 109). */
   outcome?: 'sent' | 'held' | 'suppressed';
   /** The year-end files' own key (one per job, version and person), an introduction's, or the key of the questions a mail carries ("ask:"). Kept with a held mail, so the moment it really goes is recorded against it. */

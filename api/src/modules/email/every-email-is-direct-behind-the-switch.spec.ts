@@ -17,6 +17,8 @@ import { THANKS_YOUR_ANSWER_IS_IN } from '../public-api/a-whatsapp-message-is-ro
  * Since release batch 1 (4 November 2026) the switch is gone and these are the only words: names, numbers, customers and days, and no paragraph about Groundwork, no note about who sees what, no "shared picture",
  * no "settled and still open", no "a conversation worth having", and no "you are never obligated". Who can see what never changes: the
  * same people are sent the same mail, and nothing is in it they could not read before.
+ *
+ * Changed 30 December 2026 (every email looks right): each email has a headline, its facts, one button and one foot. What each one says is read below as its lines.
  */
 const GRACE = 'grace@dropaccess.test';
 const KEVIN = 'kevin@dropaccess.test';
@@ -70,8 +72,9 @@ function aMailer(on: boolean) {
     holdForTheMorning: async () => false,
     writeItDown: async () => undefined,
     theWayToStopHearingFromUs: async () => 'http://localhost:5220/unsubscribe/u1',
-    theWhatsAppLine: async () => '<p>You can also check in on WhatsApp. Send Hi to +44 7700 900123.</p><p><a href="https://wa.me/447700900123?text=Hi">Connect WhatsApp</a></p>',
-    whatHappensWhenTheyJoin: async () => '<p>When you join, you go straight in and can check in at once.</p>',
+    theWhatsAppLine: async () => ({ number: '+44 7700 900123', link: 'https://wa.me/447700900123?text=Hi' }),
+    theWhatsAppLineForAParticipant: async () => ({ number: '+44 7700 900123', link: 'https://wa.me/447700900123?text=Hi' }),
+    whatHappensWhenTheyJoin: async () => 'When you join, you go straight in and can check in at once.',
   });
   return email;
 }
@@ -79,7 +82,7 @@ function aMailer(on: boolean) {
 /** What a mail program shows, with every link's address left out (the tokens differ from run to run). */
 const read = (to: string) => {
   const m = [...caught].reverse().find((x) => x.to === to);
-  return m ? { subject: m.subject as string, text: String(m.text).replace(/\s*\((?:https?:)[^)]*\)/g, '').replace(/https?:\/\/\S+/g, '<link>').trim() } : null;
+  return m ? { subject: m.subject as string, text: String(m.text).replace(/\s*\((?:https?:)[^)]*\)/g, '').replace(/https?:\/\/\S+/g, '<link>').split('\n').map((l) => l.trim()).filter(Boolean).join('\n') } : null;
 };
 
 /* Session 1 of "Sales team, Q4", as the report was served (Monday 12 October). */
@@ -120,71 +123,79 @@ describe('with the direct morning on, every email says what happened and nothing
   it('Grace, the report is ready: the finding and what to do, and the link', () => {
     /* Changed 22 November 2026 (release test, bug 38): the report's sentence leads, as written, and the check-in follows it. The old
        "In "X", clause" shape lowered the first word by a word list, and "In "Sales team, Q4", One participant's..." got through. */
-    expect(m.leadReport!.subject).toBe(`The standard for what counts as a 'sold' unit is not being applied consistently, in "Sales team, Q4"`);
+    expect(m.leadReport!.subject).toBe("Your report: The standard for what counts as a 'sold' unit is not being applied consistently");
     expect(m.leadReport!.text).toBe([
+      'Your report is ready',
       "The standard for what counts as a 'sold' unit is not being applied consistently.",
+      'The main thing in Sales team, Q4',
       "Here is what I would do first. Agree on the single, specific point at which a deal is counted as 'sold' in the team's official tally.",
-      'I can help you do that',
       'Read the report',
-    ].join('\n\n'));
+      'Not sure what to do next? Ask me, or reply to this email, and I’ll help you work it out.',
+      'Sent by Groundwork.',
+    ].join('\n'));
   });
 
   it('Joseph, the report is ready: the finding, and the link', () => {
-    expect(m.repReport!.subject).toBe('Your report for "Sales team, Q4" is ready');
-    expect(m.repReport!.text).toBe(["The standard for what counts as a 'sold' unit is not being applied consistently.", 'Read the report'].join('\n\n'));
+    expect(m.repReport!.subject).toBe('Your report is ready: Sales team, Q4');
+    expect(m.repReport!.text).toBe([
+      'Your report is ready',
+      "The standard for what counts as a 'sold' unit is not being applied consistently.",
+      'The main thing in Sales team, Q4',
+      'Read the report',
+      'Not sure what to do next? Reply to this email and I’ll help you work it out.',
+      'Sent by Groundwork.',
+    ].join('\n'));
   });
 
-  /* Changed 4 November 2026 (Hafsah: one plain consent line stays where people first agree): the invitation says who sees what they say. */
+  /* Changed 13 December 2026 (channels month, run 12, R12-11; Hafsah's standards of 2 November 2026: "no privacy notes in messages or screens"): the line about who reads what is gone. */
   it('Kevin, the invitation: who asks, what it is, and the button', () => {
+    expect(m.invite!.subject).toBe('Grace wants to hear from you: Sales team, Q4');
     expect(m.invite!.text).toBe([
-      'Hi Kevin,',
-      /* Changed for D-312A: the invitation page's own sentence, and the length said plainly. */
-      'Grace invited you to the Sales team, Q4 check-in.',
-      'It is a short check-in, about ten minutes.',
-      /* Changed 13 December 2026 (channels month, run 12, R12-11; Hafsah's standards of 2 November 2026: "no privacy notes in messages or screens"): the line about who reads what is gone. */
-      'When you join, you go straight in and can check in at once.',
+      'Grace wants to hear from you',
+      'Sales team, Q4',
       'Sales rep',
-      /* Channels month, run 3: a reply reaches the check-in, so every invitation says so. */
-      /* Changed with the the 19 December demo run, issue 5: what a reply may carry is said, so records come in by email. */
-      'You can answer by replying to this email, and you can attach a photo or a document, or forward an email or a letter to me. The button below works too.',
+      'From Grace',
+      'It’s a short check-in, about ten minutes.',
+      'When you join, you go straight in and can check in at once.',
       'Start my check-in',
-      'You can also check in on WhatsApp. Send Hi to +44 7700 900123.',
-      'Connect WhatsApp',
-      'Would you rather I stopped reminding you? Stop the reminders.',
-    ].join('\n\n'));
+      /* Channels month, run 3: a reply reaches the check-in, so every invitation says so, and what a reply may carry. */
+      'Or just reply to this email. Photos and documents are fine.',
+      'On WhatsApp? Send Hi to +44 7700 900123. Connect WhatsApp',
+      'Sent by Groundwork. Stop the reminders',
+    ].join('\n'));
   });
 
   it('Grace, Kevin has checked in: the customers, units and money he reported, and his next steps', () => {
-    expect(m.checkedIn!.subject).toBe('Kevin Omondi has checked in on Sales team, Q4');
+    expect(m.checkedIn!.subject).toBe('Everybody has checked in: Sales team, Q4');
     expect(m.checkedIn!.text).toBe([
-      'Kevin Omondi has checked in on Sales team, Q4.',
-      'Ngong Road Minimart has a quote for 5 units, and the value Kevin gave is KES 25,000. The next step is "paid on delivery on Wednesday".',
-      'Roysambu Gym bought 3 units, and the value Kevin gave is KES 15,000. The next step is "Faith is working on getting approval".',
-      'Savannah Cafe bought 6 units, and the value Kevin gave is KES 15,000 deposit. The next step is "pay the deposit tomorrow".',
-      'Everyone has now checked in.',
+      'Everybody has checked in',
+      'Ngong Road Minimart has a quote for 5 units, and the value Kevin gave is KES 25,000. The next step is "paid on delivery on Wednesday". '
+        + 'Roysambu Gym bought 3 units, and the value Kevin gave is KES 15,000. The next step is "Faith is working on getting approval". '
+        + 'Savannah Cafe bought 6 units, and the value Kevin gave is KES 15,000 deposit. The next step is "pay the deposit tomorrow".',
       'Read the check-in',
-    ].join('\n\n'));
+      'Sent by Groundwork.',
+    ].join('\n'));
   });
 
   it('David, the reminder: the check-in, how long, and that he is the last', () => {
-    expect(m.nudge!.subject).toBe('Your check-in for Litigation team daily is waiting');
+    expect(m.nudge!.subject).toBe('Your check-in is waiting: Litigation team daily');
     expect(m.nudge!.text).toBe([
-      'Your check-in for Litigation team daily is still open. It takes about ten minutes.',
-      'Everyone else has checked in. Yours is the last one.',
+      'Your check-in is still open',
+      'Litigation team daily takes about ten minutes.',
+      'Everybody else has checked in. Yours is the last one.',
       'Check in',
-      'Would you rather I stopped reminding you? Stop the reminders.',
-      'You can also check in on WhatsApp. Send Hi to +44 7700 900123.',
-      'Connect WhatsApp',
-      'If you would rather not get emails like this one, you can stop them here.',
-    ].join('\n\n'));
+      'Or just reply to this email. Photos and documents are fine.',
+      'On WhatsApp? Send Hi to +44 7700 900123. Connect WhatsApp',
+      'Sent by Groundwork. Stop the reminders',
+    ].join('\n'));
   });
 
   it('Grace, her own answer is in', () => {
-    expect(m.thanks!.text).toBe('Thank you, your answer for Sales team, Q4 is in. You will be told when the report is ready.');
+    expect(m.thanks!.text).toBe('Thank you, your answer for Sales team, Q4 is in. You will be told when the report is ready.\nSent by Groundwork.');
   });
 
   it('Kevin, set a password: what it is for, and nothing about what Groundwork is', () => {
-    expect(m.password!.text.split('\n\n').slice(0, 2)).toEqual(['Hi Kevin,', 'Setting a password means you can come back and sign in with this email address and your password.']);
+    expect(m.password!.text.split('\n').slice(0, 2)).toEqual(['Choose a password', 'Then you can sign in with this email address and your password.']);
   });
 
   it('no email, to anybody, explains Groundwork, notes who sees what, or hedges (the invitation keeps its one consent line)', () => {
@@ -217,19 +228,26 @@ describe('somebody is waiting to be let in (to Grace)', () => {
   };
   it('on: what it needs from her', async () => {
     const m = await send(true);
-    expect(m.subject).toBe('Peter Njoroge is waiting to be let into Drop Access (test).');
+    expect(m.subject).toBe('Peter is waiting to join Drop Access (test)');
     /* Updated 15 December 2026 (group C fourth review): somebody waiting does their own check-in meanwhile (Hafsah, 26 November 2026), so
        the admin is no longer told they cannot start. */
-    expect(m.text.split('\n\n')[2]).toBe('They can do their own check-in in the meantime, and the board and the reports open for them once you let them in.');
+    expect(m.text.split('\n').slice(0, 5)).toEqual([
+      'Let Peter in?',
+      'Peter Njoroge',
+      'They came through the join link for Sales team, Q4.',
+      'Peter can do their own check-in while they wait. They can’t see the board or reports until you let them in.',
+      'See who is waiting',
+    ]);
   });
   it('through the organisation\'s own invite link, with no check-in (group C fourth review)', async () => {
     const email = aMailer(true);
     await email.sendSomebodyIsWaiting(GRACE, 'Grace', 'peter@elsewhere.test', 'Wairimu Kamau', null, { name: 'Peter Njoroge', organisationName: 'Drop Access (test)', cameThroughTheOrganisationsLink: true });
     const m = read(GRACE)!;
-    expect(m.subject).toBe('Peter Njoroge is waiting to be let into Drop Access (test).');
-    expect(m.text.split('\n\n').slice(1, 3)).toEqual([
-      'Peter Njoroge asked to join through the invite link Wairimu Kamau shared, and they are not in your organisation yet.',
-      'They can sign in, and they see nothing of your organisation until you let them in.',
+    expect(m.subject).toBe('Peter is waiting to join Drop Access (test)');
+    expect(m.text.split('\n').slice(1, 4)).toEqual([
+      'Peter Njoroge',
+      'They came through the invite link Wairimu Kamau shared.',
+      'They can sign in, but they can’t see anything here until you let them in.',
     ]);
   });
 });

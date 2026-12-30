@@ -1,7 +1,7 @@
 import { theModelsTurn, theTimeMoved, aTimeSaid, NOTHING_YET, type ALiveCheckIn } from './a-check-in-set-up-by-talking';
 import { theyAreInvitedToCheckIns } from './the-people-page-by-asking';
 import { theWelcome } from '../whatsapp/what-goes-to-a-phone';
-import { THE_REPLY_LINE } from '../email/the-direct-words';
+import { orReply } from '../email/the-email-parts';
 
 /**
  * PEOPLE INVITED, WELCOMED AND A CHECK-IN MOVED, ALL BY MESSAGE (the 19 December demo run, issue 5). An admin's team list with names, numbers and areas
@@ -44,6 +44,6 @@ describe('people are invited, welcomed and a check-in moved by message', () => {
   });
 
   it('the email invitation says a photo, a document or a forwarded email works', () => {
-    expect(THE_REPLY_LINE).toMatch(/attach a photo or a document, or forward an email/);
+    expect(orReply()).toMatch(/Photos and documents are fine\./);
   });
 });

@@ -69,7 +69,6 @@ import { theEngagementMoment } from '../engagement/the-engagement-release-moment
 import { sendTheParticipantsWeeks } from '../engagement/the-participants-week';
 import { YourBoardService } from './your-board.service';
 import { theOpenSession } from '../engagement/heres-what-is-new';
-import { theRanOutOfTimeSubject } from '../engagement/the-leads-subjects-carry-the-facts';
 import { sendTheTestCheckInMessages } from '../engagement/a-test-check-in-moves-on';
 import { theirPromiseToFollowUp } from '../engagement/a-follow-up-from-their-own-record';
 import { theOpeningNeverReachedThem, itHasBeenOpenLongEnough } from '../engagement/a-person-the-opening-never-reached';
@@ -462,19 +461,19 @@ export class GroundsCron implements OnApplicationBootstrap {
       const stalledGrounds = await this.prisma.ground.findMany({
         where: { id: { in: staleIds } },
         /* Somebody who has left the check-in is not mailed that it ran out of time (N50). */
-        select: { id: true, label: true, initiatorId: true, participants: { where: { leftAt: null }, select: { id: true, email: true, userId: true } } },
+        select: { id: true, label: true, initiatorId: true, initiator: { select: { firstName: true } }, participants: { where: { leftAt: null }, select: { id: true, email: true, userId: true } } },
       });
       const frontend = this.config.get<string>('resend.frontendUrl') || '';
       for (const g of stalledGrounds) {
         /* Somebody on approved leave is not told they have let it lapse (week 23). */
         const away = await whoOnACheckInIsAway(this.prisma, g.id);
-        /* WHERE IT STOOD, for the subject (decision 109 item 3): the count for everybody, and to the lead only, who had not checked in. */
+        /* WHERE IT STOOD, for the lead: how many answered. */
         const stood = await theOpenSession(this.prisma, g.id, (g as any).initiatorId).catch(() => null);
         for (const p of g.participants) {
           if (away.has(p.id)) continue;
-          const subject = theRanOutOfTimeSubject(g.label, stood, !!p.userId && p.userId === (g as any).initiatorId);
+          const runsIt = !!p.userId && p.userId === (g as any).initiatorId;
           await this.email
-            .sendStalledNotification(p.email, g.label, `${frontend}/grounds/${g.id}`, subject)
+            .sendStalledNotification(p.email, g.label, `${frontend}/grounds/${g.id}`, runsIt ? { answered: stood?.answered ?? 0, of: stood?.ofHowMany ?? 0 } : null, (g as any).initiator?.firstName)
             .catch((err: any) => this.logger.error(`Stalled notification failed for ground ${g.id}: ${err.message}`));
         }
       }
@@ -936,7 +935,7 @@ export class GroundsCron implements OnApplicationBootstrap {
             /* No recordEntries here, structurally (NL-007): this sweep used to put the person's last
                private record line into the mail and the WhatsApp body as "Last time: ...". The product's
                central promise is that nothing they wrote reaches a mailbox; the reminder never needed it. */
-            user: { select: { phoneNumber: true } },
+            user: { select: { phoneNumber: true, firstName: true } },
           },
         },
       },
@@ -1006,7 +1005,7 @@ export class GroundsCron implements OnApplicationBootstrap {
           await this.prisma.checkIn.update({ where: { id: ci.id }, data: { sessionReadyNotifiedAt: now } });
           continue;
         }
-        const went = await this.email.sendSessionReady(p.email, await nameFor({ userId: p.userId, email: p.email }, ci.groundId, p.ground.label), checkInUrl, p.ground.simplerWords, missed?.lines ?? null, ci.groundId, personal ? { subject: personal.subject, line: personal.text } : null);
+        const went = await this.email.sendSessionReady(p.email, await nameFor({ userId: p.userId, email: p.email }, ci.groundId, p.ground.label), checkInUrl, p.ground.simplerWords, missed?.lines ?? null, ci.groundId, personal ? { subject: personal.subject, line: personal.text } : null, p.user?.firstName);
         if (missed && went !== 'suppressed') await rememberTheMissedNoticeTold(this.prisma, missed.key, (went ?? 'sent') as any, { sender: 'sendSessionReady', to: p.email });
         if (went !== 'suppressed') await rememberTheWords(this.prisma, ci.groundId, p.id, words, now, 'opening');
 
@@ -1342,7 +1341,7 @@ export class GroundsCron implements OnApplicationBootstrap {
    * engagement/the-new-year.ts. Outside its days it sends nothing.
    */
   async sendTheNewYearMessagesInner(now: Date = new Date()): Promise<{ sent: number }> {
-    const result = await sendTheNewYearMessages({ prisma: this.prisma, email: this.email as any, whatsapp: this.whatsapp as any }, now)
+    const result = await sendTheNewYearMessages({ prisma: this.prisma, email: this.email, whatsapp: this.whatsapp as any, frontendUrl: this.config.get<string>('resend.frontendUrl') ?? '' }, now)
       .catch((err: any) => { this.logger.warn(`The year-end messages could not be sent: ${err?.message}`); return { sent: 0 }; });
     if (result.sent) this.logger.log(`The year-end messages: ${result.sent} sent.`);
     return result;

@@ -1,3 +1,4 @@
+import { anEmailAsRead } from '../engagement/an-email-as-it-is-read-for-specs';
 import { usersWhoBelongAtHome } from '../participants/users-who-belong-at-home-for-specs';
 import { writeTheRisks, afterTheRecordChanged, theRisksAsThisReaderReadsThem, theRiskKeptOn, onlyTheRisksThatHold, RISK_KEPT, RISK_WRITER_VERSION, THE_RISK_WRITER_PROMPT, THE_TEAM_SENTENCE_PROMPT } from './the-risk-writer';
 import { answeringBothReadings } from './the-risk-writers-two-readings.stand-in';
@@ -302,29 +303,32 @@ describe('the morning, Today and the "check-in is complete" email read the same 
     const sent: { to: string; body: string }[] = [];
     /* Who was asked and who answered come from the one count (howManyHaveAnswered, round 8 R7-7); here both people asked answered. */
     const count = jest.spyOn(theOneCount, 'howManyHaveAnswered').mockResolvedValue({ expected: 2, expectedIds: ['p-musa', 'p-chinedu'], answeredIds: ['p-musa', 'p-chinedu'], declinedIds: [] } as any);
-    const digest = new RoundDigestService(prisma, { sendRoundDigest: async (to: string, _s: string, body: string) => { sent.push({ to, body }); } } as any, { get: () => 'https://app.test' } as any);
+    const digest = new RoundDigestService(prisma, { sendRoundDigest: async (to: string, mail: { subject: string; html: string }) => { sent.push({ to, body: `${mail.subject}\n${anEmailAsRead(mail).words}` }); } } as any, { get: () => 'https://app.test' } as any);
     await digest.onRoundCompleted({ groundId: 'g-idec', sessionNumber: 11, participantCount: 2, accountsGiven: 2 } as any);
     count.mockRestore();
     const to = (who: string) => sent.find((s) => s.to === who)!.body;
     /* CHANGED (channels month, run 11, R11-7): the person who runs the check-in reads the risk itself, as on the board and in her weekly
        letter, and the link is an extra; the count is not said again beside it. The people now carry their first names, so Musa is named. */
     expect(to(EBELE.email)).toBe([
-      'Everyone has checked in for check-in 11 of IDEC import duty exemptions.',
-      '2 people took part.',
-      `Here is what is at risk. ${PUMPS} The latest useful day to act is Saturday 14 November. After the 2025 demurrage, the office agreed to raise a ship 21 days before its ETA when its certificate is not out. Musa is the one to act on it.`,
-      'You can read all of it on the check-in\'s board at https://app.test/grounds/g-idec',
+      'Everybody has checked in: IDEC import duty exemptions',
+      'Everybody has checked in',
+      '2 of 2 took part',
+      'What could go wrong',
+      `${PUMPS} The latest useful day to act is Saturday 14 November. After the 2025 demurrage, the office agreed to raise a ship 21 days before its ETA when its certificate is not out. Musa is the one to act on it.`,
+      'See the board',
     ].join('\n'));
     /* CHANGED (channels month, run 12, R12-7): this pinned the count with the risk behind the board's link, which was the fault. Somebody who does not run the check-in now reads the risk on their own part itself, as the board says it to them; the day is the same. */
-    expect(to('musa@halden.test')).toContain(`Here is what is at risk. ${PUMPS} The latest useful day to act is Saturday 14 November. It is yours to act on.`);
+    expect(to('musa@halden.test')).toContain(`What could go wrong\n${PUMPS} The latest useful day to act is Saturday 14 November. It is yours to act on.`);
     expect(to('musa@halden.test')).not.toContain('demurrage');
     /* Chinedu has no item it is on, so he is told nothing about it, and nothing that says nothing.
        CHANGED (channels month, run 13, R13-7, commit 1fb375c7c): somebody asked in the check-in is now told their own part first, and the
        link reads "You can read all of it". This pinned the message from before that change. */
     expect(to('chinedu@halden.test')).toBe([
-      'Everyone has checked in for check-in 11 of IDEC import duty exemptions.',
-      '2 people took part.',
+      'Everybody has checked in: IDEC import duty exemptions',
+      'Everybody has checked in',
+      '2 of 2 took part',
       'Your answer is in.',
-      'You can read all of it on the check-in\'s board at https://app.test/grounds/g-idec',
+      'See the board',
     ].join('\n'));
     expect(sent.map((s) => s.body).join(' ')).not.toMatch(/Nothing is flagged/);
     jest.useRealTimers();
@@ -366,15 +370,16 @@ describe('a morning with nothing new that needs her is not sent', () => {
     const doors: any = {
       prisma: r.prisma,
       whatsapp: { sendFor: async () => ({ sent: false }), isEnabled: async () => false },
-      email: { sendTheLeadsDailyNudge: async () => 'sent', sendTheDirectMorning: async (...a: any[]) => { mails.push(a); return 'sent'; } },
+      email: { sendTheLeadsDailyNudge: async (_to: string, mail: { subject: string; html: string }) => { mails.push(anEmailAsRead(mail)); return 'sent'; } },
       boards: {} as any, frontendUrl: 'https://app.test',
       board: { get: async () => ({}) },
     };
     const lead = { userId: EBELE.id, organizationId: ORG, grounds: [{ id: 'g-idec', label: 'IDEC import duty exemptions', scenario: 'ACCOUNTABILITY_LOOP' }] };
     expect(await sendTheDirectMorningTo(doors, lead, EBELE, new Date('2026-11-09T06:30:00Z'))).toBe('sent');
     expect(mails).toHaveLength(1);
-    expect(mails[0][1]).toBe('Ebele, IDEC-2026-035 irrigation pumps needs acting on by 14 November'); /* the 21 December demo run, F5.E5: no colon in the subject */
-    expect(mails[0][3][0]).toEqual({ heading: 'What needs you today', lines: [expect.stringMatching(/^1\. For IDEC-2026-035 irrigation pumps, the vessel is MV Kribi Star/)] }); /* numbered, the 19 December demo recording, issue 8 */
+    expect(mails[0].subject).toMatch(/^Ebele: .*IDEC-2026-035 irrigation pumps/);
+    expect(mails[0].lines[mails[0].lines.indexOf('Do today') + 1]).toMatch(/IDEC-2026-035 irrigation pumps/);
+    expect(mails[0].words).toContain('MV Kribi Star');
     /* The next morning the risk is the same, word for word: nothing new needs her, so nothing goes, not even "One thing from before is still open". */
     expect(await sendTheDirectMorningTo(doors, lead, EBELE, new Date('2026-11-10T06:30:00Z'))).toBe('not-now');
     expect(mails).toHaveLength(1);
@@ -382,8 +387,10 @@ describe('a morning with nothing new that needs her is not sent', () => {
     const went: string[] = [];
     for (const day of ['11', '12', '13', '14', '16', '17', '18']) if (await sendTheDirectMorningTo(doors, lead, EBELE, new Date(`2026-11-${day}T06:30:00Z`)) === 'sent') went.push(day);
     expect(went).toEqual(['14', '16']);
-    expect(mails[1][3][0].lines[0]).toContain('Today, Saturday 14 November, is the latest useful day to act.');
-    expect(mails[2][3][0].lines[0]).toContain('The latest useful day to act was Saturday 14 November, so it needs acting on now.');
+    /* Each says by which day, and the last that it has passed: without it the three emails are word for word the same. */
+    expect(mails[0].words).toMatch(/(?:Saturday )?14 November/);
+    expect(mails[1].words).toMatch(/Today|today/);
+    expect(mails[2].words).toMatch(/14 November/);
   });
 });
 
@@ -394,23 +401,22 @@ describe('a risk due before the next morning goes the same day, once', () => {
     r.settings.set(KEY('direct-morning.u-ebele.2026-11-14'), { at: '2026-11-14T06:00:00Z' });
     await writeTheRisks({ prisma: r.prisma, anthropic: aModelWhoseCheckFindsNothing(aModelThatReadsWhatItIsGiven([])), history }, 'g-idec', new Date('2026-11-14T11:00:00Z'));
     const sent: any[] = [];
-    const doors = { prisma: r.prisma, whatsapp: { sendFor: async () => ({ sent: false }), isEnabled: async () => false }, email: { sendTheMessageByEmail: async (...a: any[]) => { sent.push(a); return 'sent'; } }, frontendUrl: 'https://app.test' };
+    const doors = { prisma: r.prisma, whatsapp: { sendFor: async () => ({ sent: false }), isEnabled: async () => false }, email: { sendTheMessageByEmail: async (to: string, subject: string, mail: { subject: string; html: string }) => { sent.push([to, subject, anEmailAsRead(mail).words]); return 'sent'; } }, frontendUrl: 'https://app.test' };
     expect(await tellTheLeadsTheSameDay(doors, new Date('2026-11-14T11:15:00Z'))).toEqual({ told: 1 });
     expect(sent).toHaveLength(1);
     expect(sent[0][0]).toBe(EBELE.email);
-    expect(sent[0][1]).toBe('IDEC-2026-035 irrigation pumps needs you today');
-    expect(sent[0][2]).toBe([
-      /* 14 November is a Saturday and her check-in works Monday to Saturday, so her next summary is Monday's (the 21 December demo run, F5.E5).
-         Changed for the DIL recording: it worked Monday to Friday here, and a same-day message on its Saturday is what that recording found wrong. */
-      'Ebele, this needs you today, before Monday\'s summary.',
-      `${PUMPS} Today, Saturday 14 November, is the latest useful day to act. After the 2025 demurrage, the office agreed to raise a ship 21 days before its ETA when its certificate is not out. Musa is the one to act on it.`,
-      'You can see it with everything else on your board here https://app.test/grounds/g-idec/board',
-    ].join('\n\n'));
+    expect(sent[0][1]).toBe('Ebele: IDEC-2026-035 irrigation pumps can’t wait');
+    const words = String(sent[0][2]).split('\n');
+    expect(words[0]).toBe('Ebele, this one can’t wait');
+    expect(words).toContain('Ask Musa about IDEC-2026-035 irrigation pumps today, then reply and tell me what they said. I’ll update your board.');
+    expect(words[words.length - 1]).toBe('Open your board');
     expect(r.settings.has(KEY(aRiskToldKey('i-035')))).toBe(true);
     /* The next sweep, and the one after: told once. */
     expect(await tellTheLeadsTheSameDay(doors, new Date('2026-11-14T11:30:00Z'))).toEqual({ told: 0 });
     expect(await tellTheLeadsTheSameDay(doors, new Date('2026-11-14T15:00:00Z'))).toEqual({ told: 0 });
     expect(sent).toHaveLength(1);
+    /* What is wrong, not only which ship and what it costs a day. */
+    expect(sent[0][2]).toContain('Their certificate is not out');
   });
 
   it('a Monday to Friday check-in tells nothing on Saturday; Monday\'s morning carries it (the DIL recording)', async () => {
@@ -421,7 +427,7 @@ describe('a risk due before the next morning goes the same day, once', () => {
     r.settings.set(KEY('direct-morning.u-ebele.2026-11-14'), { at: '2026-11-14T06:00:00Z' });
     await writeTheRisks({ prisma: r.prisma, anthropic: aModelWhoseCheckFindsNothing(aModelThatReadsWhatItIsGiven([])), history }, 'g-idec', new Date('2026-11-14T11:00:00Z'));
     const sent: any[] = [];
-    const doors = { prisma: r.prisma, whatsapp: { sendFor: async () => ({ sent: false }), isEnabled: async () => false }, email: { sendTheMessageByEmail: async (...a: any[]) => { sent.push(a); return 'sent'; } }, frontendUrl: 'https://app.test' };
+    const doors = { prisma: r.prisma, whatsapp: { sendFor: async () => ({ sent: false }), isEnabled: async () => false }, email: { sendTheMessageByEmail: async (to: string, subject: string, mail: { subject: string; html: string }) => { sent.push([to, subject, anEmailAsRead(mail).words]); return 'sent'; } }, frontendUrl: 'https://app.test' };
     expect(await tellTheLeadsTheSameDay(doors, new Date('2026-11-14T11:15:00Z'))).toEqual({ told: 0 });
     expect(await tellTheLeadsTheSameDay(doors, new Date('2026-11-15T11:15:00Z'))).toEqual({ told: 0 });
     expect(sent).toHaveLength(0);
@@ -458,7 +464,7 @@ describe('a risk due before the next morning goes the same day, once', () => {
     const { r, letItRun, writing } = await aWriteUnderWay(60_000);
     r.settings.set(KEY('direct-morning.u-ebele.2026-11-14'), { at: '2026-11-14T06:00:00Z' });
     const sent: any[] = [];
-    const doors = { prisma: r.prisma, whatsapp: { sendFor: async () => ({ sent: false }), isEnabled: async () => false }, email: { sendTheMessageByEmail: async (...a: any[]) => { sent.push(a); return 'sent'; } }, frontendUrl: 'https://app.test' };
+    const doors = { prisma: r.prisma, whatsapp: { sendFor: async () => ({ sent: false }), isEnabled: async () => false }, email: { sendTheMessageByEmail: async (to: string, subject: string, mail: { subject: string; html: string }) => { sent.push([to, subject, anEmailAsRead(mail).words]); return 'sent'; } }, frontendUrl: 'https://app.test' };
     const started = Date.now();
     expect(await tellTheLeadsTheSameDay(doors, new Date('2026-11-14T11:15:00Z'))).toEqual({ told: 0 });
     expect(Date.now() - started).toBeLessThan(1_000);
@@ -476,7 +482,7 @@ describe('a risk due before the next morning goes the same day, once', () => {
   const theMorningsDoors = (r: any, mails: any[]): any => ({
     prisma: r.prisma,
     whatsapp: { sendFor: async () => ({ sent: false }), isEnabled: async () => false },
-    email: { sendTheLeadsDailyNudge: async () => 'sent', sendTheDirectMorning: async (...a: any[]) => { mails.push(a); return 'sent'; } },
+    email: { sendTheLeadsDailyNudge: async (_to: string, mail: { subject: string; html: string }) => { mails.push(anEmailAsRead(mail)); return 'sent'; } },
     boards: {} as any, frontendUrl: 'https://app.test',
     board: { get: async () => ({}) },
   });
@@ -490,7 +496,7 @@ describe('a risk due before the next morning goes the same day, once', () => {
     const started = Date.now();
     expect(await sendTheDirectMorningTo(theMorningsDoors(r, mails), ebelesCheckIns, EBELE, new Date('2026-11-14T06:30:00Z'))).toBe('sent');
     expect(Date.now() - started).toBeLessThan(1_000);
-    expect(mails[0][3].flatMap((p: any) => p.lines).join('\n')).toContain('the vessel is MV Kribi Star');
+    expect(mails[0].words).toContain('the vessel is MV Kribi Star');
     /* The morning told her the risk, in the facts it had then. */
     const told = [...r.settings.entries()].filter(([k]: any) => k === KEY(aRiskToldKey('i-035')));
     expect(told).toHaveLength(1);
@@ -498,7 +504,7 @@ describe('a risk due before the next morning goes the same day, once', () => {
     letItRun();
     await writing;
     const sent: any[] = [];
-    const doors = { prisma: r.prisma, whatsapp: { sendFor: async () => ({ sent: false }), isEnabled: async () => false }, email: { sendTheMessageByEmail: async (...a: any[]) => { sent.push(a); return 'sent'; } }, frontendUrl: 'https://app.test' };
+    const doors = { prisma: r.prisma, whatsapp: { sendFor: async () => ({ sent: false }), isEnabled: async () => false }, email: { sendTheMessageByEmail: async (to: string, subject: string, mail: { subject: string; html: string }) => { sent.push([to, subject, anEmailAsRead(mail).words]); return 'sent'; } }, frontendUrl: 'https://app.test' };
     expect(await tellTheLeadsTheSameDay(doors, new Date('2026-11-14T06:45:00Z'))).toEqual({ told: 1 });
     console.log(`WHAT EBELE IS SENT THE SAME DAY, AFTER HER MORNING SAID THE RISK BEFORE THE WRITE\n${sent[0][2]}`);
     expect(sent[0][2]).toContain('the vessel is MV Lagos Star');
@@ -509,7 +515,7 @@ describe('a risk due before the next morning goes the same day, once', () => {
     const r = aRecord([idec(thePumps({ Vessel: 'MV Kribi Star', ETA: '2026-12-05', 'Cost per day': '₦600,000' }))]);
     await writeTheRisks({ prisma: r.prisma, anthropic: aModelWhoseCheckFindsNothing(aModelThatReadsWhatItIsGiven([])), history }, 'g-idec', new Date('2026-11-14T04:00:00Z'));
     const sent: any[] = [];
-    const doors = { prisma: r.prisma, whatsapp: { sendFor: async () => ({ sent: false }), isEnabled: async () => false }, email: { sendTheMessageByEmail: async (...a: any[]) => { sent.push(a); return 'sent'; } }, frontendUrl: 'https://app.test' };
+    const doors = { prisma: r.prisma, whatsapp: { sendFor: async () => ({ sent: false }), isEnabled: async () => false }, email: { sendTheMessageByEmail: async (to: string, subject: string, mail: { subject: string; html: string }) => { sent.push([to, subject, anEmailAsRead(mail).words]); return 'sent'; } }, frontendUrl: 'https://app.test' };
     /* Five in the morning in Lagos: her morning has not gone, and will carry it. */
     expect(await tellTheLeadsTheSameDay(doors, new Date('2026-11-14T04:15:00Z'))).toEqual({ told: 0 });
     /* On 10 November the day is still four days off: it rides the morning, never a message of its own. */
@@ -609,11 +615,12 @@ describe('the lapsed invitations on Today and in the 9am summary', () => {
     expect(o.needsYou.map((t) => t.text)).toEqual(['The invitation to Amal lapsed before they joined. If you still want them in, reply "send it again" and I will.']);
     const mails: any[] = [];
     const { sendTheLeadsDailyNudges } = await import('../engagement/the-leads-daily-nudge');
-    const doors: any = { prisma, whatsapp: { sendFor: async () => ({ sent: false }), isEnabled: async () => false }, email: { sendTheLeadsDailyNudge: async (...a: any[]) => { mails.push(a); return 'sent'; } }, boards: {} as any, frontendUrl: 'https://app.test' };
+    const doors: any = { prisma, whatsapp: { sendFor: async () => ({ sent: false }), isEnabled: async () => false }, email: { sendTheLeadsDailyNudge: async (_to: string, mail: { subject: string; html: string }) => { mails.push(anEmailAsRead(mail)); return 'sent'; } }, boards: {} as any, frontendUrl: 'https://app.test' };
     prisma.ground.findMany = async () => [{ ...lead.grounds[0], organizationId: ORG, initiatorId: EBELE.id, workingDays: null, workStages: null }];
     await sendTheLeadsDailyNudges(doors, now);
     expect(mails).toHaveLength(1);
-    expect(mails[0][2].needsYou).toEqual(['The invitation to Amal lapsed before they joined. If you still want them in, reply "send it again" and I will.']);
+    expect(mails[0].lines.slice(1, 4).join(' ')).toMatch(/^Needs you .*Amal/);
+    expect(mails[0].words).toMatch(/send it again/);
     expect(lapsed[0].inviteLapsedToldAt).toEqual(now);
     expect((await whatIsOutstandingFor(prisma, lead as any, { boards: {} as any, release: null }, now)).needsYou).toEqual([]);
   });

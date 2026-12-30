@@ -423,8 +423,8 @@ export class RemindService {
         const once = `lead-first:${checkIn.groundId}`;
         if (await hasBeenToldOnce(this.prisma, once) || await isAlreadyHeld(this.prisma, 'sendLeadFirstCheckIn', participant.email)) continue;
         try {
-          const w = theLeadsFirstWords(participant.user?.firstName, checkIn.ground.label, (checkIn.ground as any).brief);
-          const went = await this.email.sendLeadFirstCheckIn(participant.email, w.subject, w.lines, w.linkLabel, `${frontendUrl}/grounds/${checkIn.groundId}`, participant.id);
+          const w = theLeadsFirstWords(checkIn.ground.label, (checkIn.ground as any).brief, `${frontendUrl}/grounds/${checkIn.groundId}`);
+          const went = await this.email.sendLeadFirstCheckIn(participant.email, w, participant.id);
           await nowToldOnce(this.prisma, once, went, { sender: 'sendLeadFirstCheckIn', to: participant.email });
           if (went !== 'suppressed') await this.prisma.groundParticipant.update({ where: { id: participant.id }, data: { lastNudgedAt: now } });
         } catch (err: any) {
@@ -526,7 +526,7 @@ export class RemindService {
       if (!composed) continue;
 
       try {
-        const went = await this.email.sendWhoHasNotStarted(one.to, composed.subject, composed.text);
+        const went = await this.email.sendWhoHasNotStarted(one.to, composed, parts[0]?.organizationId);
         /* The lead's one routine message of the day may already have gone (the what-is-new letter, say). Then she is told tomorrow, and nothing is marked told. */
         if ((went as unknown) === 'suppressed') continue;
         await this.prisma.checkIn.updateMany({

@@ -1,3 +1,4 @@
+import { theLinesOf, theWordsOf } from './a-mail-as-it-is-read-for-specs';
 import { RoundDigestService } from './round-digest.service';
 import { whatAParticipantMayRead } from '../reports/the-judgement-is-the-leads';
 
@@ -90,19 +91,23 @@ describe('the close message says what each person must act on, on every door the
     const { svc, email } = theCheckIn();
     await svc.onRoundCompleted(CLOSED);
     const josephs = (email.sendRoundDigest.mock.calls as any[]).find((c) => c[0] === 'joseph@tumaini.test');
-    console.log(`WHAT JOSEPH READS BY EMAIL\n${josephs?.[2]}`);
-    expect(josephs?.[2]).toBe([
-      'Check-in 1 of Monday check-in has closed.',
-      '3 of 4 people checked in.',
-      'Here is what the report found. You said the garage invoice for the field ops pickup is 84,000, and it is waiting for approval.',
-      'Here is what is at risk. The field ops pickup cannot go back on the road until the garage invoice of 84,000 is approved. The latest useful day to act is Thursday 31 December. It is yours to act on.',
-      'You can read all of it on the check-in\'s board at https://app.myground.work/grounds/g-monday',
-    ].join('\n'));
-    expect(josephs?.[2]).not.toMatch(/Zawadi said|could have chased|board shows what they are/);
+    /* Changed 30 December 2026 (every email looks right): the email has its own layout; WhatsApp keeps the words it had (below). */
+    const read = theLinesOf(josephs[1]);
+    console.log(`WHAT JOSEPH READS BY EMAIL\n${read.join('\n')}`);
+    expect(josephs[1].subject).toBe('Monday check-in has closed. 3 of 4 checked in');
+    expect(read).toEqual([
+      'Monday check-in has closed',
+      '3 of 4 checked in',
+      'The main thing the report found: You said the garage invoice for the field ops pickup is 84,000, and it is waiting for approval.',
+      'What could go wrong',
+      'The field ops pickup cannot go back on the road until the garage invoice of 84,000 is approved. The latest useful day to act is Thursday 31 December. It is yours to act on.',
+      'Read the report (https://app.myground.work/grounds/g-monday)',
+    ]);
+    expect(read.join(' ')).not.toMatch(/Zawadi said|could have chased|board shows what they are/);
     const zawadis = (email.sendRoundDigest.mock.calls as any[]).find((c) => c[0] === 'zawadi@tumaini.test');
-    console.log(`WHAT ZAWADI READS BY EMAIL\n${zawadis?.[2]}`);
-    expect(zawadis?.[2]).toContain('Here is what the report found. You said the December close is done');
-    expect(zawadis?.[2]).not.toMatch(/garage|pickup|could have chased/);
+    console.log(`WHAT ZAWADI READS BY EMAIL\n${theWordsOf(zawadis[1])}`);
+    expect(theWordsOf(zawadis[1])).toContain('The main thing the report found: You said the December close is done');
+    expect(theWordsOf(zawadis[1])).not.toMatch(/garage|pickup|could have chased/);
   });
 
   it('Amani, who runs it and has only a WhatsApp number, gets the findings and the risks on WhatsApp, with the approved template\'s words ready', async () => {

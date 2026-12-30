@@ -1,3 +1,4 @@
+import { anEmailAsRead } from './an-email-as-it-is-read-for-specs';
 import { aFoldedItemIsOnNoList } from '../prisma/a-folded-item-is-on-no-list';
 /**
  * A CHECK-IN THAT HAS RUN ITS COURSE, AS THE LEAD READS IT IN HER MORNING (Hafsah's list, gap B).
@@ -5,7 +6,8 @@ import { aFoldedItemIsOnNoList } from '../prisma/a-folded-item-is-on-no-list';
  * Read as Wanjiru reads it: the morning message and her email, built through theDirectMorningFor, for a check-in nobody has answered in
  * three weeks, one whose items are all done, and one still in use, which says nothing about ending.
  */
-import { theDirectMorningFor, theParagraph, theEmailParts } from './the-direct-morning';
+import { theDirectMorningFor, theParagraph } from './the-direct-morning';
+import { theMorningByEmail } from './the-morning-by-email';
 import { nobodyAnsweredTheLastThree } from './a-check-in-that-has-run-its-course';
 import { theSessionAndItsCount } from '../grounds/this-sessions-count';
 import { CLOSED_BY_THE_CLOCK } from '../../common/closed-by-the-clock';
@@ -47,7 +49,7 @@ function aWorld(o: { label: string; answeredIn: number[]; items: { stage: string
 
 async function theMorningOf(o: Parameters<typeof aWorld>[0]) {
   const m = await theDirectMorningFor(aWorld(o), { groundId: 'g-1', leadUserId: 'u-wanjiru', board: null, now: NOW });
-  return { message: theParagraph([m!], 4000).text, email: theEmailParts([m!]) };
+  return { message: theParagraph([m!], 4000).text, email: anEmailAsRead(theMorningByEmail('Wanjiru', [m!], 'https://app.test/b')) };
 }
 
 describe('a check-in that has run its course, in the lead’s morning', () => {
@@ -56,7 +58,11 @@ describe('a check-in that has run its course, in the lead’s morning', () => {
     const line = 'Nobody has answered "Market stalls, weekly" for three weeks. If it is no longer needed, you can end it on the People page, or tell me who should be asked instead.';
     /* Each thing that needs her has its number, in the message and the email alike (the 19 December demo recording, issue 8). */
     expect(message).toContain(`Needs you today: 1. ${line}`);
-    expect(email.find((p) => p.heading === 'What needs you today')!.lines).toContain(`1. ${line}`);
+    const toDo = email.lines.slice(email.lines.indexOf('Do today') + 1).join(' ');
+    expect(email.lines).toContain('Do today');
+    expect(toDo).toContain('Market stalls, weekly');
+    expect(toDo).toMatch(/for three weeks/);
+    expect(toDo).toMatch(/end it|who should be asked instead/);
   });
 
   it('somebody is answering today’s round after three quiet ones: it is in use again, so nothing is said about ending it', async () => {

@@ -1,3 +1,4 @@
+import { theLinesOf, theWordsOf } from './a-mail-as-it-is-read-for-specs';
 import { RoundDigestService } from './round-digest.service';
 import { digestBody, theirOwnPart } from './nothing-lands-at-3am';
 
@@ -49,19 +50,21 @@ describe('the close message is written for each person from their own part', () 
   it('Zawadi is told she missed it, that check-in 2 is open and her update still counts; Faith that her answer is in and when the next opens', async () => {
     const { svc, email } = theCheckIn();
     await svc.onRoundCompleted(CLOSED);
-    const to = (who: string) => (email.sendRoundDigest.mock.calls as any[]).find((c) => c[0] === who)?.[2] as string;
-    console.log(`WHAT ZAWADI READS\n${to('zawadi@tumaini.test')}\n\nWHAT FAITH READS\n${to('faith@tumaini.test')}`);
-    expect(to('zawadi@tumaini.test')).toBe([
-      'Check-in 1 of Monday check-in has closed.',
-      '2 of 3 people checked in.',
-      'You did not check in for this one. Check-in 2 is open now, so you can still send your update, and it will count.',
-      "You can read all of it on the check-in's board at https://app.myground.work/grounds/g-monday",
-    ].join('\n'));
-    expect(to('faith@tumaini.test')).toContain(`Your answer is in. The next one opens on ${SAID}.`);
+    const to = (who: string) => (email.sendRoundDigest.mock.calls as any[]).find((c) => c[0] === who)?.[1];
+    console.log(`WHAT ZAWADI READS\n${theWordsOf(to('zawadi@tumaini.test'))}\n\nWHAT FAITH READS\n${theWordsOf(to('faith@tumaini.test'))}`);
+    /* Changed 30 December 2026 (every email looks right): the email has its own layout. The words WhatsApp says are checked in the next case (theirOwnPart, digestBody). */
+    expect(to('zawadi@tumaini.test').subject).toBe('Monday check-in has closed. 2 of 3 checked in');
+    expect(theLinesOf(to('zawadi@tumaini.test'))).toEqual([
+      'Monday check-in has closed',
+      '2 of 3 checked in',
+      'You missed this one. Check-in 2 is open now, so you can still send your update, and it will count.',
+      'See the board (https://app.myground.work/grounds/g-monday)',
+    ]);
+    expect(theWordsOf(to('faith@tumaini.test'))).toContain(`Your answer is in. The next one opens on ${SAID}.`);
     expect(SAID).toMatch(/^Monday /);
-    expect(to('faith@tumaini.test')).not.toMatch(/^Read it on the check-in's board/m);
+    expect(theWordsOf(to('faith@tumaini.test'))).not.toMatch(/You missed this one/);
     /* Amani runs it: his message is what it found, with no "your answer" line. */
-    expect(to('amani@tumaini.test')).not.toMatch(/Your answer is in|You did not check in/);
+    expect(theWordsOf(to('amani@tumaini.test'))).not.toMatch(/Your answer is in|You did not check in|You missed this one/);
   });
 
   it('somebody who missed it with nothing open yet is told it still counts and when the next one opens', () => {
@@ -82,10 +85,10 @@ describe('the close message is written for each person from their own part', () 
       const { svc, email } = theCheckIn();
       await svc.onRoundCompleted(CLOSED);
       NEXT['gp-faith'] = was;
-      const faith = (email.sendRoundDigest.mock.calls as any[]).find((c) => c[0] === 'faith@tumaini.test')?.[2] as string;
-      console.log(`WHAT FAITH READS AT SEVEN\n${faith}`);
-      expect(faith).toContain('Your answer is in. The next one opens today at 8:00 am.');
-      expect(faith).not.toMatch(/opens on Thursday|opens on Friday/);
+      const faith = (email.sendRoundDigest.mock.calls as any[]).find((c) => c[0] === 'faith@tumaini.test')?.[1];
+      console.log(`WHAT FAITH READS AT SEVEN\n${theWordsOf(faith)}`);
+      expect(theWordsOf(faith)).toContain('Your answer is in. The next one opens today at 8:00 am.');
+      expect(theWordsOf(faith)).not.toMatch(/opens on Thursday|opens on Friday/);
     } finally {
       jest.useRealTimers();
     }

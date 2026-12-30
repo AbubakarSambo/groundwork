@@ -1,4 +1,8 @@
-import { theAssistantTheyCanReplyTo, whoAMailIsFrom } from './the-assistants-address';
+import { FROM_GROUNDWORK, whoItIsFrom, type WhoItIsFrom } from './whose-email-it-is';
+import { aCode, aNumber, b, button, circles, facts, headline, inParagraphs, withAHeadline, linked, list, numbered, orReply, quoted, rows, say, sayAll, section, small, stopLink, t, theFoot, thePage, whatWasLeft, type AWrittenEmail, type Rich } from './the-email-parts';
+import { theCheckInClosed } from '../grounds/a-check-in-closed-by-email';
+import { saidAsAnEmailSaysIt } from './said-as-an-email-says-it';
+import { aSignInLinkFor } from '../auth/a-button-that-signs-in';
 import { ABOUT_HOW_LONG } from '../../common/how-long-a-check-in-takes';
 import { theOutboxKey, mayItGo, letItGoAgain } from '../../common/the-one-outbox';
 import { aNumberInWords } from '../engagement/a-number-in-words';
@@ -26,7 +30,7 @@ import { theCheckInForAnEmail } from './the-check-in-for-an-email';
 import { STOP_LINE } from '../conversation/ignoring-it-should-be-enough';
 import { inTheirTurn, justAfterTheSummary, THE_DAYS_DIGESTS, THE_DAYS_EMAILS, THEY_HAD_ONE_TODAY, WhatBecomesOfIt, whatBecomesOfIt } from '../engagement/one-routine-message-a-day';
 import { aPersonWhoWasRemoved } from '../participants/held-for-a-seat';
-import { NOT_SENT_WHILE_AWAY, aPauseStops, whatThisMailIs, whetherToSend } from './nothing-goes-out-that-was-turned-off';
+import { NOT_SENT_WHILE_AWAY, aPauseStops, theStopLinkStops, whatThisMailIs, whetherToSend } from './nothing-goes-out-that-was-turned-off';
 import { GROUNDWORK_IS_PAUSED_THERE, thisOrganisationIsPaused } from '../billing/the-trial-grace';
 import { whoIsAwayOn } from '../suites/who-is-away';
 import { inQuietHours, nextAllowedMoment } from './nothing-lands-at-3am';
@@ -42,7 +46,7 @@ import { howLongInWords } from '../auth/how-long-a-link-lasts';
 import { shouldSayWhatGroundworkIs, withWhatGroundworkIs } from './what-groundwork-is';
 import { theOrganisationAMailIsAbout } from './the-organisation-a-mail-is-about';
 import { whatTheyReported } from '../engagement/what-they-reported';
-import { somebodyCheckedInDirectly, theInvitationDirectly, theInvitationSaid, theReportReadyDirectly, THE_REPLY_LINE, THE_EMAIL_REPLY_LINE, theWelcomeHere, theInvitationHereSaid, type WhatTheyHold } from './the-direct-words';
+import type { WhatTheyHold } from './the-direct-words';
 import { haveNotCheckedInSaid, type WhoIsLeft } from './who-has-not-checked-in-yet';
 import { theScheduleOfACheckIn } from '../participants/when-it-asks';
 import { whatTheTeamGets, whatTheLeadGets, THE_TEAM_BUTTON, THE_LEAD_BUTTON } from './one-line-one-link-one-report';
@@ -51,7 +55,6 @@ import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
 import { theAnchorInvitation } from '../entry/the-anchor-people-step';
 import { aCheckInStartedFromTheAnchor, theCheckInWasStartedFromTheAnchor } from '../conversation/the-anchor-weekly-check-in';
 import { theAnchorScenarioIsOn } from '../admin/what-is-hidden-at-release';
-import { MAIL_BUTTON, MAIL_FONT_UI, MAIL_TD, MAIL_TH, dressedInTheKitsLook } from './the-kits-look-in-an-email';
 import { REFERENCES_AND_RESOURCES } from '../../common/the-tab-names';
 
 /**
@@ -63,12 +66,25 @@ import { REFERENCES_AND_RESOURCES } from '../../common/the-tab-names';
  * Who an invitation to an organisation is from, by first name, the assistant's address a reply reaches, and what the person holds there (the
  * check-ins they run and the lists they keep, whatTheyHoldHere), so the email says what they will be asked about as the WhatsApp welcome does.
  */
-export interface AnInvitationFrom { from?: string | null; replyTo?: string | null; holds?: WhatTheyHold | null }
+export interface AnInvitationFrom { from?: string | null; replyTo?: string | null; holds?: WhatTheyHold | null; organizationId?: string | null }
 
 /** One mail as the door takes it. */
 type AMail = { to: string; subject: string; html: string; text?: string; replyTo?: string; attachments?: AnAttachment[] };
 /** A mail held for its moment, as it is kept (ScheduledEmail). */
 type AHeldMail = { toAddress: string; subject: string; html: string; sender: string | null; context: unknown; attachments?: unknown; id?: string; createdAt?: Date };
+
+const BETWEEN_TWO_EMAILS = '<hr style="border:none;border-top:1px solid #EDE5D6;margin:28px 0;">';
+/** About getting in, an appeal, or a complaint: their buttons ask for a sign-in as they always did. */
+const SIGNS_IN_THE_ORDINARY_WAY: ReadonlySet<string> = new Set([
+  'sendVerificationEmail', 'sendMagicLinkEmail', 'sendSignInLinkEmail', 'sendAddPasswordEmail', 'sendPasswordResetEmail',
+  'sendUserInvite', 'sendTheWelcome', 'sendAddedToAnotherOrganisation', 'sendJoinConfirmation', 'sendSomebodyIsWaiting', 'sendAnAppealOrAComplaint',
+]);
+/** What the stop link says on a reminder to check in. */
+const STOPS_THE_REMINDERS: ReadonlySet<string> = new Set(['sendSessionReady', 'sendTheLeadsNudge', 'sendAbsenceReminder', 'sendMissedCheckIns']);
+/** Groundwork's own inbox (a-message-sent-to-us.ts), where a reply to one of its own emails goes: the sending address, noreply@, is read by nobody. */
+const OUR_INBOX = 'hello@myground.work';
+/** Pages that let their reader in themselves, or need nobody signed in. */
+const HAS_ITS_OWN_WAY_IN = /^\/(?:invite|verify-email|set-password|reset-password|join|j|unsubscribe|stop-reminders|sign-?in|login)(?:[/?#]|$)/;
 
 @Injectable()
 export class EmailService implements OnModuleInit {
@@ -94,29 +110,27 @@ export class EmailService implements OnModuleInit {
    * WhatsApp with Hi typed (decision 106 item 4). Only while WhatsApp is on for this check-in's organisation,
    * the check-in is not kept in the app, and Groundwork's number has a display number saved. Otherwise nothing.
    */
-  async theWhatsAppLine(email: string, context?: DeliveryContext, forTheInvitation = true): Promise<string> {
+  async theWhatsAppLine(email: string, context?: DeliveryContext, forTheInvitation = true): Promise<{ number: string; link: string } | null> {
     try {
-      if (!context?.groundId) return '';
+      if (!context?.groundId) return null;
       const checkIn = await theCheckInForAnEmail(this.prisma, context.groundId, { organizationId: true, overWhatsApp: true });
-      if (!checkIn) return '';
+      if (!checkIn) return null;
       /* A reminder (fix list, item 5) leaves it out for somebody who already writes from their number: they are reminded there. */
       const connect = await connectWhatsAppFor(this.prisma, this.configService, { organizationId: checkIn.organizationId, email, keptInTheApp: keptOffThePhone(checkIn), forTheInvitation });
-      if (!connect) return '';
-      return `<p>${escapeHtml(youCanAlsoAnswerOnWhatsApp(connect.number))}</p>
-         <p><a href="${connect.link}" style="display:inline-block;background:#FFFFFF;color:#1A1916;padding:10.5px 18.5px;border:1.5px solid #DFD3BE;border-radius:8px;text-decoration:none;font-weight:700;font-size:16px;line-height:20px;font-family:${MAIL_FONT_UI};">${connect.says}</a></p>`;
+      return connect ? { number: connect.number, link: connect.link } : null;
     } catch {
-      return '';
+      return null;
     }
   }
 
   /** The same line on a reminder, for the check-in this person's place is on (fix list, item 5). */
-  private async theWhatsAppLineForAParticipant(email: string, participantId: string): Promise<string> {
+  private async theWhatsAppLineForAParticipant(email: string, participantId: string): Promise<{ number: string; link: string } | null> {
     try {
       const groundId = (await (this.prisma as any).groundParticipant.findUnique({ where: { id: participantId }, select: { groundId: true } }))?.groundId;
-      return groundId ? await this.theWhatsAppLine(email, { kind: 'REMINDER', groundId }, false) : '';
+      return groundId ? await this.theWhatsAppLine(email, { kind: 'REMINDER', groundId }, false) : null;
     } catch {
       /* A reminder never fails for want of this line. */
-      return '';
+      return null;
     }
   }
 
@@ -128,6 +142,10 @@ export class EmailService implements OnModuleInit {
    * The address of an open check-in. This was built by string concatenation inside the reminder
    * cron and nowhere else, which is why nothing but a scheduled email could ever produce one.
    */
+  buildBillingUrl(): string {
+    return `${this.frontendUrl}/billing`;
+  }
+
   buildCheckInUrl(checkInId: string): string {
     return `${this.frontendUrl}/checkin/${checkInId}`;
   }
@@ -207,7 +225,7 @@ export class EmailService implements OnModuleInit {
 
     const address = to.trim().toLowerCase();
     /* NOBODY WHO WAS REMOVED IS WRITTEN TO (run 7): what a sender "decided to send" or what was "asked for" about work they have left. One owner, asked here for every mail. */
-    if (await aPersonWhoWasRemoved(this.prisma as any, address)) return 'they were removed from the check-in, and nothing more is sent to them';
+    if (kind !== 'for our own team, until they stop it' && await aPersonWhoWasRemoved(this.prisma as any, address)) return 'they were removed from the check-in, and nothing more is sent to them';
     /*
      * WE STOP WRITING TO A DEAD ADDRESS. A hard bounce was recorded and mirrored, and then the daily
      * sweeps kept mailing it, damaging the sending domain for every tenant. The latest delivery to
@@ -294,50 +312,46 @@ export class EmailService implements OnModuleInit {
    * organisation is now their decision rather than a side effect of somebody else's invitation.
    */
   async sendSomebodyIsWaiting(
-    to: string, adminFirstName: string, who: string, addedBy: string, checkInLabel: string | null,
+    to: string, _adminFirstName: string, who: string, addedBy: string, checkInLabel: string | null,
     /* U.4 review: the subject names the person and the organisation when both are known, rather than
        an address and "your organisation". A name is only ever one the person gave, never guessed. */
-    known: { name?: string | null; organisationName?: string | null; cameThroughTheLink?: boolean; cameThroughTheOrganisationsLink?: boolean; theReaderInvitedThem?: boolean } = {},
+    known: { name?: string | null; organisationName?: string | null; cameThroughTheLink?: boolean; cameThroughTheOrganisationsLink?: boolean; theReaderInvitedThem?: boolean; organizationId?: string } = {},
   ): Promise<void> {
     const name = (known.name ?? '').trim();
     const org = (known.organisationName ?? '').trim();
     /* AN ADDRESS IS NEVER A NAME (Hafsah, 6 October). With no name the person is "Someone", and the address the admin needs is said in a sentence of its own,
        never in the subject or where the name goes. `who` is the address they were invited with. */
     const named = name && !name.includes('@') ? name : 'Someone';
-    const by = theInviter(addedBy);
+    const first = named === 'Someone' ? null : named.split(/\s+/)[0];
+    const address = !first && who?.includes('@') ? ` The address they ${known.cameThroughTheLink || known.cameThroughTheOrganisationsLink ? 'gave' : 'were invited with'} is ${who}.` : '';
     await this.sendEmail({
       to,
-      subject: `${named} is waiting to be let into ${org || 'your organisation'}.`,
-      html: this.layout(
-        `<p>${greeting(adminFirstName)}</p>
-         <p>${theyCameHow(named, checkInLabel, by, known)}, and they are not in your organisation yet.${named === 'Someone' && who?.includes('@') ? ` The address they ${known.cameThroughTheLink || known.cameThroughTheOrganisationsLink ? 'gave' : 'were invited with'} is <strong>${escapeHtml(who)}</strong>.` : ''}</p>
-         <p>${checkInLabel
-           /* Somebody waiting does their own check-in meanwhile (Hafsah, 26 November 2026), so the admin is not told they cannot start. */
-           ? 'They can do their own check-in in the meantime, and the board and the reports open for them once you let them in.'
-           : 'They can sign in, and they see nothing of your organisation until you let them in.'}</p>
-         <p><a href="${this.frontendUrl.replace(/\/$/, '')}/org/members" style="${MAIL_BUTTON}">See who is waiting</a></p>`,
-      ),
-    }, undefined, 'sendSomebodyIsWaiting');
+      subject: `${first ?? 'Someone'} is waiting to join ${org && !isAMadeUpWorkspaceName(org) ? org : 'your organisation'}`,
+      html: headline(first ? `Let ${first} in?` : 'Let somebody in?')
+        + rows([{ title: named, line: `${theyCameHow(checkInLabel, theInviter(addedBy), known)}${address}`, ...(first ? {} : { icon: '?' }) }])
+        + say(checkInLabel
+          /* Somebody waiting does their own check-in meanwhile (Hafsah, 26 November 2026), so the admin is not told they cannot start. */
+          ? `${first ?? 'They'} can do their own check-in while they wait. They can’t see the board or reports until you let them in.`
+          : 'They can sign in, but they can’t see anything here until you let them in.')
+        + button(`${this.frontendUrl.replace(/\/$/, '')}/org/members`, 'See who is waiting'),
+    }, about(known.organizationId), 'sendSomebodyIsWaiting');
   }
 
   /**
    * "ASK WAIRIMU FOR MORE TIME" (U.3, #/join/outoftime). The lead gets the request with one button,
    * which opens the check-in where giving it more time is one press and reopens it.
    */
-  async sendMoreTimeAsked(to: string, leadFirstName: string | null, who: string, checkInLabel: string, groundId: string, asked: { outOfTime?: boolean; theirWords?: string | null } = { outOfTime: true }): Promise<void> {
-    /* Out of time, nobody can add to it until the lead gives it more; still open, the person needs longer to answer, in their own words (D-172). */
-    const why = asked.outOfTime !== false
-      ? 'It reached its end date, so nobody can add to it until you do. Everything already in it is kept.'
-      : 'It is still open, and they need longer to answer it.';
-    const words = asked.theirWords?.trim() ? `<p>${escapeHtml(who)} wrote, "${escapeHtml(asked.theirWords.trim())}"</p>` : '';
+  async sendMoreTimeAsked(to: string, _leadFirstName: string | null, who: string, checkInLabel: string, groundId: string, asked: { outOfTime?: boolean; theirWords?: string | null } = { outOfTime: true }): Promise<void> {
     await this.sendEmail({
       to,
-      subject: `${who} asked for more time on ${checkInLabel}`,
-      html: this.layout(
-        `<p>${greeting(leadFirstName)}</p>
-         <p><strong>${escapeHtml(who)}</strong> asked you to give <strong>${escapeHtml(checkInLabel)}</strong> more time. ${why}</p>${words}
-         <p><a href="${this.frontendUrl.replace(/\/$/, '')}/grounds/${encodeURIComponent(groundId)}" style="${MAIL_BUTTON}">Give it more time</a></p>`,
-      ),
+      subject: `${who} asked for more time`,
+      html: headline(`${who} asked for more time`)
+        + (asked.theirWords?.trim() ? quoted(asked.theirWords.trim(), who) : '')
+        /* Out of time, nobody can add to it until the lead gives it more; still open, the person needs longer to answer (D-172). */
+        + say(asked.outOfTime !== false
+          ? t`${b(checkInLabel)} has reached its end date. Nobody can add anything until you give it more time. Everything in it is saved.`
+          : t`${b(checkInLabel)} is still open, and they need longer to answer it.`)
+        + button(`${this.frontendUrl.replace(/\/$/, '')}/grounds/${encodeURIComponent(groundId)}`, 'Give it more time'),
     }, undefined, 'sendMoreTimeAsked');
   }
 
@@ -346,19 +360,17 @@ export class EmailService implements OnModuleInit {
    * BY NAME, AND WHICH CHECK-IN (messages test, 19 October, finding 15): Amos read "Hi, An admin at Drop Access (test) has approved you joining,
    * so the check-in you were invited to is open." with no name, though he gave it, and "invited", though he came by the link.
    */
-  async sendYouAreInNow(to: string, organizationName: string, known: { firstName?: string | null; checkInLabel?: string | null; letInBy?: string | null } = {}): Promise<void> {
-    const by = (known.letInBy ?? '').trim();
-    const letInBy = by && !by.includes('@') && by !== 'Someone' ? `${escapeHtml(by)}, an admin at <strong>${escapeHtml(organizationName)}</strong>,` : `An admin at <strong>${escapeHtml(organizationName)}</strong>`;
-    const what = known.checkInLabel?.trim() ? `your check-in for <strong>"${escapeHtml(known.checkInLabel.trim())}"</strong> is open` : 'your check-in is open';
+  async sendYouAreInNow(to: string, organizationName: string, known: { firstName?: string | null; checkInLabel?: string | null; letInBy?: string | null; organizationId?: string } = {}): Promise<void> {
+    const first = aFirstNameOf(known.firstName);
+    const by = aFirstNameOf(known.letInBy) ?? 'An admin';
+    const label = known.checkInLabel?.trim();
     await this.sendEmail({
       to,
-      subject: `You can start your check-in now`,
-      html: this.layout(
-        `<p>${greeting(known.firstName ?? null)}</p>
-         <p>${letInBy} has let you in, so ${what}.</p>
-         <p><a href="${this.frontendUrl.replace(/\/$/, '')}/grounds" style="${MAIL_BUTTON}">Open my check-in</a></p>`,
-      ),
-    }, undefined, 'sendYouAreInNow');
+      subject: 'You’re in. Start your check-in',
+      html: headline(`You’re in${first ? `, ${first}` : ''}`)
+        + say(label ? t`${by} let you in. Your check-in for ${b(label)} is open.` : `${by} let you in. Your check-in is open.`)
+        + button(`${this.frontendUrl.replace(/\/$/, '')}/grounds`, 'Start my check-in'),
+    }, about(known.organizationId), 'sendYouAreInNow');
   }
 
   /**
@@ -366,17 +378,16 @@ export class EmailService implements OnModuleInit {
    * straight away, and tells whoever invited them." Only the person was told, so the second half was
    * not true: the lead found out when an answer arrived, or did not.
    */
-  async sendTheyAreInNow(to: string, firstName: string, who: string, checkIn: string | null, address?: string | null): Promise<void> {
+  async sendTheyAreInNow(to: string, _firstName: string, who: string, checkIn: string | null, address?: string | null, organizationId?: string): Promise<void> {
     /* With no name, "the person you invited", and the address they were invited with in its own sentence, never in the name's place. */
-    const nameless = !who?.trim() || who.trim() === 'Someone' || who.includes('@');
+    const first = aFirstNameOf(who);
+    const said = `${first ?? 'The person you invited'} can check in now`;
     await this.sendEmail({
       to,
-      subject: nameless ? 'The person you invited can check in now' : `${who} can check in now`,
-      html: this.layout(
-        `<p>${greeting(firstName)}</p>
-         <p>An admin has let in ${nameless ? 'the person you invited' : `<strong>${escapeHtml(who)}</strong>`}, so they can start ${checkIn ? `<strong>${escapeHtml(checkIn)}</strong>` : 'the check-in you invited them to'}. They have been told.${nameless && address?.includes('@') ? ` The address you invited them with is <strong>${escapeHtml(address)}</strong>.` : ''}</p>`,
-      ),
-    }, undefined, 'sendTheyAreInNow');
+      subject: said,
+      html: headline(said)
+        + say(t`An admin let them in, so they can start ${checkIn ? b(checkIn) : 'the check-in you invited them to'}. They know.${!first && address?.includes('@') ? ` The address you invited them with is ${address}.` : ''}`),
+    }, about(organizationId), 'sendTheyAreInNow');
   }
 
   /**
@@ -387,19 +398,18 @@ export class EmailService implements OnModuleInit {
    * one who can say something useful, and the one who needs to know their check-in is short a
    * person.
    */
-  async sendTheyWereNotLetIn(to: string, firstName: string, who: string, reason: string | null, address?: string | null): Promise<void> {
+  async sendTheyWereNotLetIn(to: string, _firstName: string, who: string, reason: string | null, address?: string | null, org: { id?: string; name?: string | null } = {}): Promise<void> {
     /* With no name, "the person you invited", and the address in its own sentence, never in the name's place (Hafsah, 6 October). */
-    const nameless = !who?.trim() || who.trim() === 'Someone' || who.includes('@');
+    const first = aFirstNameOf(who);
+    const said = `${first ?? 'The person you invited'} was not added`;
     await this.sendEmail({
       to,
-      subject: nameless ? 'The person you invited was not added to your organisation' : `${who} was not added to your organisation`,
-      html: this.layout(
-        `<p>${greeting(firstName)}</p>
-         <p>An admin has decided not to add ${nameless ? 'the person you invited' : `<strong>${escapeHtml(who)}</strong>`} to your organisation, so they cannot check in on it.${nameless && address?.includes('@') ? ` The address you invited them with is <strong>${escapeHtml(address)}</strong>.` : ''}</p>
-         ${reason ? `<p style="border-left:3px solid #EDE5D6;padding:8px 14px;margin:18px 0;color:#4E4236;">${escapeHtml(reason)}</p>` : ''}
-         <p>They have not been told. If they should hear anything about it, that is yours to say.</p>`,
-      ),
-    }, undefined, 'sendTheyWereNotLetIn');
+      subject: said,
+      html: headline(said)
+        + say(`An admin decided not to add ${first ?? 'them'} to ${org.name ? theOrgSaid(org.name, 'your organisation') : 'your organisation'}, so they can’t check in.${!first && address?.includes('@') ? ` The address you invited them with is ${address}.` : ''}`)
+        + (reason?.trim() ? quoted(reason.trim(), 'The admin’s reason') : '')
+        + say(`${first ?? 'They'} ${first ? 'hasn’t' : 'haven’t'} been told. If they should know, please tell them yourself.`),
+    }, about(org.id), 'sendTheyWereNotLetIn');
   }
 
   /**
@@ -455,7 +465,7 @@ export class EmailService implements OnModuleInit {
           data: { stopRemindersToken: token },
         });
       }
-      return STOP_LINE(`${this.frontendUrl.replace(/\/$/, '')}/stop-reminders/${token}`);
+      return `${this.frontendUrl.replace(/\/$/, '')}/stop-reminders/${token}`;
     } catch (err: any) {
       this.logger.warn(`Could not build a stop-reminders link for participant ${participantId}: ${err.message}`);
       return null;
@@ -720,34 +730,68 @@ export class EmailService implements OnModuleInit {
       if (m.context) m.context.outcome = 'suppressed';
       await giveTheAskBack(this.prisma, m.context?.sendKey);
     }
-    const [first, ...rest] = going;
-    if (!first) return undefined;
-    const theMail: AMail = !rest.length ? first.options : {
-      ...first.options,
-      subject: `${first.options.subject}, and ${rest.length === 1 ? 'one more message' : `${aNumberInWords(rest.length)} more messages`}`,
-      html: going.map((g) => g.options.html).join('<hr style="border:none;border-top:1px solid #EDE5D6;margin:28px 0;">'),
-      attachments: going.flatMap((g) => g.options.attachments ?? []),
-    };
-    try {
-      return await this.throughTheDoor(theMail, first.context, first.sender, rest);
-    } catch (err) {
-      for (const g of going) await letItGoAgain(this.prisma, g.key);
-      throw err;
+    /* Two emails go as one only where one organisation's name is on both: a person in two organisations gets each one's own. */
+    const byWhose = new Map<string, { whose: WhoItIsFrom; mails: typeof going }>();
+    for (const g of going) {
+      const whose = await this.whoseItIs(g.options, g.context, g.sender);
+      const key = `${whose.top.from}:${whose.organisation?.id ?? ''}`;
+      const said = await saidAsAnEmailSaysIt(this.prisma, g.options, g.context);
+      byWhose.set(key, { whose, mails: [...(byWhose.get(key)?.mails ?? []), { ...g, options: { ...said, html: await this.withButtonsThatSignIn(said, whose, g.sender, g.context) } }] });
     }
+    let went: string | undefined;
+    let failed: unknown;
+    let isTheFirst = true;
+    for (const { whose, mails } of byWhose.values()) {
+      const [first, ...rest] = mails;
+      const theMail: AMail = !rest.length ? first.options : {
+        ...first.options,
+        subject: `${first.options.subject}, and ${rest.length === 1 ? 'one more message' : `${aNumberInWords(rest.length)} more messages`}`,
+        html: mails.map((g) => g.options.html).join(BETWEEN_TWO_EMAILS),
+        attachments: mails.flatMap((g) => g.options.attachments ?? []),
+      };
+      try {
+        const link = await this.throughTheDoor(theMail, whose, first.context, first.sender, rest);
+        if (isTheFirst) went = link;
+      } catch (err) {
+        for (const g of mails) await letItGoAgain(this.prisma, g.key);
+        failed = failed ?? err;
+      }
+      isTheFirst = false;
+    }
+    if (failed) throw failed;
+    return went;
+  }
+
+  private whoseItIs(mail: AMail, context?: DeliveryContext, sender?: string): Promise<WhoItIsFrom> {
+    return whoItIsFrom(this.prisma, { configuredFrom: this.fromEmail, frontendUrl: this.frontendUrl, publicApiUrl: this.configService.get<string>('app.publicApiUrl') }, mail, context, sender);
+  }
+
+  /**
+   * A BUTTON IN SOMEBODY'S OWN EMAIL OPENS ITS PAGE, WITH NO SIGN-IN PAGE IN BETWEEN (Hafsah, 30 December 2026). Made as the email goes, never
+   * when it was written, so an email held overnight still has its seven days. Where the reader has no sign-in, the address stays as it is.
+   */
+  private async withButtonsThatSignIn(mail: AMail, whose: WhoItIsFrom, sender?: string, context?: DeliveryContext): Promise<string> {
+    if (!sender || context?.ordinarySignIn || FROM_GROUNDWORK.has(sender) || SIGNS_IN_THE_ORDINARY_WAY.has(sender)) return mail.html;
+    const app = this.frontendUrl.replace(/\/$/, '');
+    const made = new Map<string, string>();
+    for (const [, href] of mail.html.matchAll(/href="([^"]+)"/g)) {
+      if (made.has(href) || !href.startsWith(`${app}/`) || HAS_ITS_OWN_WAY_IN.test(href.slice(app.length))) continue;
+      const next = href.slice(app.length).replace(/&amp;/g, '&');
+      const token = await aSignInLinkFor(this.prisma, { email: mail.to, next, organizationId: whose.organisation?.id ?? null })
+        .catch((err: any) => { this.logger.warn(`Could not make a button that signs in: ${err?.message}`); return null; });
+      if (token) made.set(href, `${app}/verify-email?token=${token}`);
+    }
+    return made.size ? mail.html.replace(/href="([^"]+)"/g, (as, href: string) => (made.has(href) ? `href="${made.get(href)}"` : as)) : mail.html;
   }
 
   private async throughTheDoor(
     options: AMail,
+    whose: WhoItIsFrom,
     context?: DeliveryContext,
     sender?: string,
     /* Held mails that went inside this one (deliverHeld): each is written down as sent, as if it had gone alone. */
     carried: readonly { options: AMail; context?: DeliveryContext; sender?: string }[] = [],
   ): Promise<string | undefined> {
-    /*
-     * A REPLY TO A REMINDER OR AN INVITATION REACHES THE ASSISTANT. Decided here, at the one place every mail (sent now or held and sent later)
-     * passes, from who the mail is for, so no sender has to remember it and a held copy does not lose it. Where the mail is about a check-in
-     * somebody is in, replying to it goes to their organisation's assistant address (the-assistants-address.ts), which reads the reply as theirs.
-     */
     /* WHAT A MAIL MAY CARRY IS CHECKED HERE, AT THE ONE DOOR (attachments.ts): a mail with a file that may not go is refused whole, never sent without it. */
     const whyNot = whyTheseCannotGo(options.attachments);
     if (whyNot) {
@@ -755,10 +799,8 @@ export class EmailService implements OnModuleInit {
       this.writeItDown(options, sender, 'failed', whyNot);
       throw new Error(whyNot);
     }
-    if (!options.replyTo) {
-      const assistant = await theAssistantTheyCanReplyTo(this.prisma, context);
-      if (assistant) options = { ...options, replyTo: assistant };
-    }
+    /* A REPLY REACHES THE ORGANISATION'S ASSISTANT, whichever of its emails is answered: "just reply to this email" is true of every one of them. */
+    if (!options.replyTo && whose.replyTo) options = { ...options, replyTo: whose.replyTo };
     /* NO INTERNAL NAME OR PLACEHOLDER IS EVER MAILED (night quality run 2). The last line, for every sender. */
     options = { ...options, subject: aPersonNeverReadsAnInternalName(options.subject, `mail "${sender ?? 'unnamed'}" subject`, this.logger), html: aPersonNeverReadsAnInternalName(options.html, `mail "${sender ?? 'unnamed'}"`, this.logger) };
 
@@ -772,22 +814,22 @@ export class EmailService implements OnModuleInit {
 
     /*
      * EVERY MESSAGE CARRIES A WAY OUT, A TEXT PART, AND ITS OWN HEADERS - HERE, ONCE, FOR ALL
-     * FORTY-EIGHT SENDERS. The unsubscribe link was composed in one template (the digest) and nowhere
+     * SENDERS. The unsubscribe link was composed in one template (the digest) and nowhere
      * else, and no mail carried a text part or a List-Unsubscribe header, which is what a mail client
      * shows its own "unsubscribe" button from. The way-back-in mails (a sign-in link, a password
      * reset) are transactional and carry no footer: stopping those is not something anybody means.
      */
     /* THE STOP LINK IS ONLY ON MAIL THE STOP ACTUALLY STOPS (8 October). An unsubscribed person is still sent what they asked for (a report they took part in, a review
        appeal, an invitation) and what is about running the product, so "stop them here" under those promised something that was not true. It is on what we decide to send. */
-    const wayOut = sender && whatThisMailIs(sender) === 'we decided to send it' ? await this.theWayToStopHearingFromUs(options.to) : null;
-    if (wayOut) options = { ...options, html: `${options.html}${UNSUBSCRIBE_FOOTER(wayOut)}` };
-    const text = options.text ?? plainTextOf(options.html);
-    /* THE KIT'S LOOK, PUT ON ONCE AND LAST (the-kits-look-in-an-email.ts): after every footer, so the footer sits inside the card, and after
-       the text part is read, so the frame adds nothing to the words. Only what goes out wears it: the links read below for a local run are
-       the mail's own, never the font sheet's. */
-    const dressed = dressedInTheKitsLook(options.html);
-    /* Sent as the organisation's assistant, at the same address (whoAMailIsFrom). */
-    const from = await whoAMailIsFrom(this.prisma, this.fromEmail, options, context);
+    const wayOut = sender && theStopLinkStops(whatThisMailIs(sender)) ? await this.theWayToStopHearingFromUs(options.to) : null;
+    /* THE PAGE IS PUT ROUND IT ONCE AND LAST (the-email-parts.ts): whose email it is on top, who sent it and the way to stop it at the bottom. */
+    const left = whatWasLeft(options.html);
+    /* One way to stop is enough: a sender's own (this check-in's reminders) is the one its reader means. */
+    const foot = theFoot(left.stops.length ? left.stops : wayOut ? [{ url: wayOut, words: STOPS_THE_REMINDERS.has(sender ?? '') ? 'Stop the reminders' : 'Stop these emails' }] : []);
+    options = { ...options, html: `${left.body}${foot}` };
+    const text = options.text ? `${options.text}\n\n${plainTextOf(foot)}` : plainTextOf(options.html);
+    const dressed = thePage(options.html, whose.top, left.preview);
+    const from = whose.from;
     /* The one-click POST goes to the API, not the page: a mail program posts it with no person reading anything. */
     const apiOrigin = (this.configService.get<string>('app.publicApiUrl') || '').replace(/\/$/, '');
     /* RFC 8058: the one-click header is promised only where the address in it really takes a POST and stops the mail with no page. That is the API's
@@ -867,10 +909,6 @@ export class EmailService implements OnModuleInit {
       .catch((err: any) => this.logger.warn(`Could not record a notification for ${options.to}: ${err?.message}`));
   }
 
-  private layout(body: string): string {
-    return `<div style="font-family:${MAIL_FONT_UI};max-width:600px;margin:0 auto;">${withoutDeveloperComments(body)}</div>`;
-  }
-
   // --- Auth ---
 
   /**
@@ -881,19 +919,16 @@ export class EmailService implements OnModuleInit {
    * the price only after chasing a reply has been wasted, and because the paid option must never read
    * as the thing the product was really for.
    */
-  async sendCoachRequestReceived(email: string, firstName: string): Promise<void> {
-    const name = firstName?.trim() ? firstName.trim().split(' ')[0] : 'there';
+  async sendCoachRequestReceived(email: string, _firstName: string): Promise<void> {
     await this.sendEmail({
       to: email,
-      subject: 'I have your request to speak to a coach',
-      html: `
-        <p>${greeting(name)}</p>
-        <p>Thanks for asking. Somebody reads these and will come back to you.</p>
-        <p>So there are no surprises, coaching is $700 per month with no retainer, or $7,500 a year for twelve check-ins. I usually suggest two check-ins per issue, back to back: one to understand it, the next to work through it.</p>
-        <p>I find a coach suited to the situation: the scenario, the seniority, the language, the industry. You meet them before you commit to anything.</p>
-        <p>Nothing has been created in Groundwork and nobody on your team has been contacted. If you would rather just get going, the software works on its own and most teams run it themselves.</p>
-        <p>Groundwork</p>
-      `,
+      subject: 'We got your request for a coach',
+      html: headline('We got your request for a coach')
+        + say('A real person reads these and will write back to you.')
+        + facts([['Each month, stop any time', '$700'], ['A year, 12 check-ins', '$7,500']])
+        + say('We suggest two check-ins for each problem, one after the other: one to understand it, one to work through it.')
+        + say('We find a coach who fits your situation, your level, your language and your industry. You meet them before you decide.')
+        + small('Nothing has been set up, and nobody on your team has been contacted. You can also just start on your own. Most teams do.'),
     /* She has just asked and was told it is on its way now, so it goes now, in quiet hours too (D-12-R3-01: held until seven, it was an untrue line). */
     }, { kind: 'OTHER', answeringNow: true }, 'sendCoachRequestReceived');
   }
@@ -903,12 +938,11 @@ export class EmailService implements OnModuleInit {
     return `${this.frontendUrl}/verify-email?token=${token}`;
   }
 
-  async sendVerificationEmail(email: string, firstName: string, token: string): Promise<void> {
-    const url = this.theLinkThatConfirms(token);
+  async sendVerificationEmail(email: string, _firstName: string, token: string): Promise<void> {
     await this.sendEmail({
       to: email,
-      subject: 'Verify your email to get started on Groundwork',
-      html: this.layout(`<p>${greeting(firstName)}</p><p>Confirm your email to get started.</p><p><a href="${url}">Verify email</a></p>`),
+      subject: 'Confirm your email',
+      html: headline('Confirm your email') + say('Press the button to finish signing up.') + button(this.theLinkThatConfirms(token), 'Confirm my email'),
     }, undefined, 'sendVerificationEmail');
   }
 
@@ -922,74 +956,64 @@ export class EmailService implements OnModuleInit {
    * The flow that sends it already knows the check-in id at that moment. Optional, because five of
    * the six callers are an ordinary sign-in with nowhere particular to be.
    */
-  async sendMagicLinkEmail(email: string, firstName: string, token: string, next?: string): Promise<void> {
+  async sendMagicLinkEmail(email: string, _firstName: string, token: string, next?: string): Promise<void> {
     const url = `${this.frontendUrl}/verify-email?token=${token}${next ? `&next=${encodeURIComponent(next)}` : ''}`;
     await this.sendEmail({
       to: email,
-      subject: 'Your Groundwork sign-in link',
+      subject: 'Your sign-in link',
       /*
        * ONE EMAIL FOR SOMEBODY NEW AND SOMEBODY WHO ALREADY HAS A SIGN-IN, ON PURPOSE: sign-up says nothing about who has an account
        * (sign-up-says-nothing-about-who-has-an-account.spec.ts). So it reads as a sign-in link first, which is true for both, and says in one
-       * sentence that it also sets things up the first time (request 182 item 7). It no longer says somebody "just signed up".
+       * sentence that it also sets things up the first time (request 182 item 7).
        */
-      html: this.layout(`<p>${greeting(firstName)}</p><p>Click the link below to sign in to Groundwork. No password is needed. If this is your first time, the same link also finishes setting up your sign-in.</p><p><a href="${url}">Sign in</a></p><p>This link lasts ${howLongInWords('verify an address')}.</p><p style="color:#4E4236;font-size:13px;">If you did not ask for this, you can ignore this email. Nothing happens unless you click the link.</p>`),
+      html: headline('Here is your sign-in link')
+        + say('You don’t need a password. If this is your first time, it finishes signing you up too.')
+        + button(url, 'Sign in')
+        + small(`The link works for ${howLongInWords('verify an address')}. Didn’t ask for it? Ignore this email. Nothing happens unless you press the button.`),
     }, { kind: 'MAGIC_LINK' }, 'sendMagicLinkEmail');
   }
 
-  async sendSignInLinkEmail(email: string, firstName: string, token: string): Promise<{ devUrl?: string }> {
-    const url = `${this.frontendUrl}/verify-email?token=${token}`;
+  async sendSignInLinkEmail(email: string, _firstName: string, token: string): Promise<{ devUrl?: string }> {
     const devUrl = await this.sendEmail({
       to: email,
-      subject: 'Your Groundwork sign-in link',
-      html: this.layout(`<p>${greeting(firstName)}</p><p>Click the link below to sign in to Groundwork. No password needed.</p><p><a href="${url}">Sign in</a></p><p>This link lasts ${howLongInWords('verify an address')} and can only be used once.</p>`),
+      subject: 'Your sign-in link',
+      html: headline('Here is your sign-in link') + say('You don’t need a password.') + button(`${this.frontendUrl}/verify-email?token=${token}`, 'Sign in')
+        + small(`The link works once, for ${howLongInWords('verify an address')}. Didn’t ask for it? Ignore this email.`),
     }, undefined, 'sendSignInLinkEmail');
     return { devUrl };
   }
 
-  /* `usesGoogle`: only somebody who signs in with Google is told a password lets them sign in without it (messages test, 19 October, finding 17). */
-  async sendAddPasswordEmail(email: string, firstName: string, token: string, usesGoogle = false): Promise<void> {
-    const url = `${this.frontendUrl}/set-password?token=${token}`;
-    const thePassword = usesGoogle ? 'Setting a password means you can sign in without Google.' : 'Setting a password means you can come back and sign in with this email address and your password.';
+  /** The button they asked for again, from a page that would not open: a fresh one, to the address the first went to. */
+  async sendAFreshButton(email: string, token: string): Promise<void> {
     await this.sendEmail({
       to: email,
-      subject: 'Set a password for Groundwork',
-      /*
-       * TWO SENTENCES AND NO IDEA WHAT GROUNDWORK IS. The audit found this one both nameless and
-       * silent about its own window: somebody holding a dead link could not tell whether they were
-       * an hour or a week late. The window comes from how-long-a-link-lasts.ts rather than being
-       * typed here, so it cannot drift from the row the token was written with.
-       */
-      html: this.layout(
-        `<p>${greeting(firstName)}</p>` +
-        `<p>${thePassword}</p>` +
-        `<p><a href="${url}">Set password</a></p>` +
-        `<p style="color:#4E4236;font-size:13px;">This link lasts ${howLongInWords('set a password from an email')} and can only be used once. If it has expired, ask for a new one from the sign-in page.</p>`,
-      ),
+      subject: 'Your new link',
+      html: headline('Here is your new link') + say('It opens the page you were trying to see. You don’t need a password.') + button(`${this.frontendUrl}/verify-email?token=${token}`, 'Open the page')
+        + small('It works for 7 days, in the first browser you open it in. Didn’t ask for it? Ignore this email.'),
+    }, undefined, 'sendSignInLinkEmail');
+  }
+
+  /* `usesGoogle`: only somebody who signs in with Google is told a password lets them sign in without it (messages test, 19 October, finding 17). */
+  async sendAddPasswordEmail(email: string, _firstName: string, token: string, usesGoogle = false): Promise<void> {
+    await this.sendEmail({
+      to: email,
+      subject: 'Choose a password',
+      /* How long it lasts comes from how-long-a-link-lasts.ts rather than being typed here, so it cannot drift from the row the token was written with. */
+      html: headline('Choose a password')
+        + say(usesGoogle ? 'Then you can sign in without Google.' : 'Then you can sign in with this email address and your password.')
+        + button(`${this.frontendUrl}/set-password?token=${token}`, 'Choose a password')
+        + small(`The link works once, for ${howLongInWords('set a password from an email')}. If it has expired, ask for a new one on the sign-in page.`),
     }, undefined, 'sendAddPasswordEmail');
   }
 
-  async sendPasswordResetEmail(email: string, firstName: string, token: string): Promise<{ devUrl?: string }> {
-    const url = `${this.frontendUrl}/reset-password?token=${token}`;
+  async sendPasswordResetEmail(email: string, _firstName: string, token: string): Promise<{ devUrl?: string }> {
     const devUrl = await this.sendEmail({
       to: email,
-      subject: 'Reset your Groundwork password',
-      html: this.layout(`<p>${greeting(firstName)}</p><p>Reset your password. The link lasts ${howLongInWords('reset a password')}.</p><p><a href="${url}">Reset password</a></p>`),
+      subject: 'Choose a new password',
+      html: headline('Choose a new password') + button(`${this.frontendUrl}/reset-password?token=${token}`, 'Choose a new password')
+        + small(`The link works for ${howLongInWords('reset a password')}. Didn’t ask for it? Ignore this email.`),
     }, undefined, 'sendPasswordResetEmail');
     return { devUrl };
-  }
-
-  async sendContributorCode(to: string, code: string, sessionsGranted: number): Promise<void> {
-    await this.sendEmail({
-      to,
-      subject: 'Your Groundwork access code',
-      html: this.layout(
-        `<p>Here is your Groundwork access code. It gives you ${sessionsGranted} check-in${sessionsGranted !== 1 ? 's' : ''} free of charge.</p>
-         <p style="font-size:22px;font-weight:700;letter-spacing:0.1em;background:#F7F1E5;border-radius:8px;padding:14px 20px;display:inline-block;font-variant-numeric:lining-nums tabular-nums;">${code}</p>
-         <p>To use it: go to <a href="https://app.myground.work">app.myground.work</a>, sign up, set up a check-in, and enter this code when prompted.</p>
-         <p>Any questions, reply to this email.</p>
-         <p style="color:#4E4236;font-size:13px;">The Groundwork team</p>`,
-      ),
-    }, undefined, 'sendContributorCode');
   }
 
   // --- Team invites ---
@@ -1000,18 +1024,20 @@ export class EmailService implements OnModuleInit {
    * another organisation gets an email when added to a new one."). They used to get a bare sign-in link that did
    * not say who had added them or that anything had changed. A plain email; no WhatsApp message.
    */
-  async sendAddedToAnotherOrganisation(email: string, firstName: string, token: string, orgName: string, by: AnInvitationFrom = {}): Promise<void> {
-    const url = `${this.frontendUrl}/verify-email?token=${token}`;
+  async sendAddedToAnotherOrganisation(email: string, _firstName: string, token: string, orgName: string, by: AnInvitationFrom = {}): Promise<void> {
     const named = !isAMadeUpWorkspaceName(orgName);
+    const who = by.from?.trim() || null;
     const where = named ? orgName : 'another team';
-    /* Who invited them, by name, and what happens next, as the welcome says it everywhere (theWelcomeHere; the 19 December demo run, F1.6). */
-    const welcome = theWelcomeHere(by.from, where, by.holds);
     await this.sendEmail({
       to: email,
-      subject: theInvitationHereSaid(by.from, where),
+      subject: theInviteSubject(who, where),
       ...(by.replyTo ? { replyTo: by.replyTo } : {}),
-      html: this.layout(`<p>${greeting(firstName)}</p><p>${escapeHtml(welcome)} Everything you already have stays as it is.</p>${by.replyTo ? `<p>${escapeHtml(THE_EMAIL_REPLY_LINE)}</p>` : ''}<p>Use the link below to sign in. Then choose ${named ? escapeHtml(orgName) : 'the new team'} from your organisations to see what is there for you.</p><p><a href="${url}">Sign in</a></p><p>This link lasts ${howLongInWords('sign in from a team invitation')}.</p><p style="color:#4E4236;font-size:13px;">If you were not expecting this, you can ignore this email.</p>`),
-    }, undefined, 'sendAddedToAnotherOrganisation');
+      html: headline(`You’ve been added to ${where}`)
+        + sayAll(`${who ? `${who} invited you. ` : ''}Everything you already have stays the same.`, whatTheyHoldSaid(by.holds), `Sign in, then choose ${named ? orgName : 'the new team'} from your organisations.`)
+        + button(`${this.frontendUrl}/verify-email?token=${token}`, 'Sign in')
+        + (by.replyTo ? orReply() : '')
+        + small(`The link works for ${howLongInWords('sign in from a team invitation')}.`),
+    }, about(by.organizationId), 'sendAddedToAnotherOrganisation');
   }
 
   /**
@@ -1031,29 +1057,33 @@ export class EmailService implements OnModuleInit {
    */
   async sendTheWelcome(email: string, firstName: string | null, orgName: string, by: AnInvitationFrom, { url, choosesAPassword }: { url: string; choosesAPassword: boolean }): Promise<void> {
     /* Groundwork's own placeholder ("Wanjiru's workspace") is not a name anyone says in a sentence. */
-    const named = !isAMadeUpWorkspaceName(orgName);
-    const welcome = theWelcomeHere(by.from, named ? orgName : 'your team', by.holds);
-    const way = choosesAPassword
-      ? `<p>To see your work on the web as well, choose a password here.</p><p><a href="${url}">Accept invite</a></p>`
-      : `<p>You can see your work on the web as well.</p><p><a href="${url}">Open Groundwork</a></p>`;
+    const where = !isAMadeUpWorkspaceName(orgName) ? orgName : 'the team';
+    const who = by.from?.trim() || null;
+    const first = aFirstNameOf(firstName);
+    const held = whatTheyHoldSaid(by.holds);
     await this.sendEmail({
       to: email,
-      subject: theInvitationHereSaid(by.from, named ? orgName : 'your team'),
+      subject: theInviteSubject(who, where),
       ...(by.replyTo ? { replyTo: by.replyTo } : {}),
-      html: this.layout(`<p>${greeting(firstName)}</p><p>${escapeHtml(welcome)}</p>${by.replyTo ? `<p>${escapeHtml(THE_EMAIL_REPLY_LINE)}</p>` : ''}${way}<p style="color:#4E4236;font-size:13px;">If you were not expecting this, you can ignore this email.</p>`),
-    }, undefined, 'sendUserInvite');
+      html: headline(`Welcome to ${where}${first ? `, ${first}` : ''}`)
+        + sayAll(
+          t`${who ? `${who} invited you. ` : ''}I’m the team’s assistant. ${held ?? 'I’ll ask about your work when there’s something for you to answer, and you can write to me any time.'}`,
+          choosesAPassword ? 'Choose a password if you want to see your work on the web too.' : 'You can see your work on the web too.',
+        )
+        + button(url, choosesAPassword ? 'Accept' : 'Open Groundwork')
+        + (by.replyTo ? orReply() : '')
+        + small('Not expecting this? Ignore this email.'),
+    }, about(by.organizationId), 'sendUserInvite');
   }
 
   // --- Ground / conversation lifecycle (see comms library, Part 3) ---
 
   /** Whether they go straight in or wait for an admin, one plain sentence, as the invite page says it (Hafsah, 12 October). */
-  private async whatHappensWhenTheyJoin(context?: DeliveryContext): Promise<string> {
+  private async whatHappensWhenTheyJoin(context?: DeliveryContext): Promise<string | null> {
     try {
-      if (!context?.participantId) return '';
-      const said = await whatHappensWhenThisPersonJoins(this.prisma, context.participantId);
-      return said ? `<p>${escapeHtml(said)}</p>` : '';
+      return context?.participantId ? await whatHappensWhenThisPersonJoins(this.prisma, context.participantId) : null;
     } catch {
-      return '';
+      return null;
     }
   }
 
@@ -1070,47 +1100,25 @@ export class EmailService implements OnModuleInit {
   }
 
   async sendParticipantInvite(email: string, founderName: string, groundLabel: string, token: string, note?: string, context?: DeliveryContext): Promise<{ devUrl?: string }> {
-    const url = `${this.frontendUrl}/invite?token=${token}`;
-    /*
-     * THE FIRST THING MOST PEOPLE EVER SEE OF THIS PRODUCT, AND IT READ LIKE A SUMMONS.
-     *
-     * "Share your account of", "what you put on record belongs to you", "Add my account" - three
-     * filing-cabinet phrases in one mail, sent to somebody who has never heard of us and is being
-     * asked to be honest about their own work.
-     *
-     * AND IT OVERPROMISED, which has been flagged before. "Nobody reads what you write" is not
-     * true: the model reads it, the shared picture is built from it, and the lead reads that
-     * picture. The narrower claim is the one the product actually enforces - nobody on your team
-     * sees the words - and it is worth more than the broad one precisely because it holds.
-     *
-     * The last paragraph promises that ignoring this is enough. theWayToStopBeingChased is what
-     * makes that true.
-     */
-    /* Who asks, what it is, who sees what they say (the one consent line, where they first agree), and the button. */
-    const stopLine = await this.theWayToStopBeingChased(context?.participantId);
-    /* THE NAME THE LEAD TYPED, OR THE ONE ON THEIR SIGN-IN (B-002). The mail said "Hi," to a person the lead had named. */
-    const them = context?.participantId
-      ? await this.prisma.groundParticipant.findUnique({ where: { id: context.participantId }, select: { nameGiven: true, user: { select: { firstName: true } } } }).catch(() => null)
-      : null;
-    const theirFirstName = (them?.user?.firstName?.trim() || them?.nameGiven?.trim().split(/\s+/)[0] || '') || null;
-    /* Free text from the inviter, inside a styled block, in a mail from noreply@: escaped, so a note
-       with an ampersand or an angle bracket renders as written rather than as half a sentence. */
-    /* The organisation, named in the subject and the first line (recording 21, F1.6A). */
+    const from = String(founderName ?? '').trim() || 'Someone';
     const organisation = context?.groundId
       ? (await Promise.resolve().then(() => this.prisma.ground.findUnique({ where: { id: context.groundId! }, select: { organization: { select: { name: true } } } })).catch(() => null))?.organization?.name ?? null
       : null;
-    const noteHtml = note ? `<p style="border-left:3px solid #EDE5D6;padding:8px 14px;margin:20px 0;color:#4E4236;font-style:italic;">${escapeHtml(note)}</p>` : '';
+    const where = `${groundLabel}${organisation?.trim() && !isAMadeUpWorkspaceName(organisation) ? `, at ${organisation.trim()}` : ''}`;
+    const forWhat = (await this.whatItIsForAsTheyReadIt(email, context?.groundId))?.trim();
+    const schedule = await theScheduleOfACheckIn(this.prisma, context?.groundId);
     const devUrl = await this.sendEmail({
       to: email,
-      /* The invitation's own sentence (theInvitationSaid), as its first line says it: "Patience would like your take on Federal requests" sat
-         over "Patience invited you to the Federal requests check-in" (recording 16, F1.6). */
-      subject: theInvitationSaid(founderName, groundLabel, organisation),
-      html: this.layout(theInvitationDirectly({
-        hello: greeting(theirFirstName), from: founderName, label: groundLabel, organisation, schedule: await theScheduleOfACheckIn(this.prisma, context?.groundId),
-        forWhat: await this.whatItIsForAsTheyReadIt(email, context?.groundId),
-        joining: await this.whatHappensWhenTheyJoin(context), noteHtml, url,
-        whatsApp: await this.theWhatsAppLine(email, context), stopLine: stopLine ?? '',
-      })),
+      subject: `${from} wants to hear from you: ${groundLabel}`,
+      html: headline(`${from} wants to hear from you`)
+        /* What it is for, in the words the lead was shown and promised the people in it would read (D-207, D-213). */
+        + (forWhat ? quoted(forWhat, where) : quoted(where))
+        + (note?.trim() ? quoted(note.trim(), `From ${from}`) : '')
+        /* How often and for how long, where the check-in is known (D-104); its length is in that sentence, so it is said once. */
+        + sayAll(schedule || `It’s a short check-in, ${ABOUT_HOW_LONG}.`, await this.whatHappensWhenTheyJoin(context))
+        + button(this.buildInviteUrl(token), 'Start my check-in')
+        + orReply(await this.theWhatsAppLine(email, context))
+        + stopLink(await this.theWayToStopBeingChased(context?.participantId)),
     }, context ?? { kind: 'PARTICIPANT_INVITE' }, 'sendParticipantInvite');
     return { devUrl };
   }
@@ -1132,59 +1140,43 @@ export class EmailService implements OnModuleInit {
    * about it could not go: the person said STOP, has no number, or WhatsApp is off for them. The
    * sentence is the same one WhatsApp would have carried.
    */
-  async sendRequestDecided(email: string, sentence: string, what: string, outcome: 'approved' | 'declined'): Promise<void> {
-    await this.sendEmail({
-      to: email,
-      subject: `Your request for ${what} was ${outcome}`,
-      html: this.layout(`<p>${escapeHtml(sentence)}</p>`),
-    }, undefined, 'sendRequestDecided');
+  async sendRequestDecided(email: string, mail: AWrittenEmail, organizationId?: string): Promise<void> {
+    await this.sendEmail({ to: email, ...mail }, about(organizationId), 'sendRequestDecided');
   }
 
   /**
    * WHAT WAITS FOR AN APPROVER, SAID ONCE (suites at scale). The same paragraph WhatsApp would have carried, sent only when it could
    * not go there: the person said STOP, has no number, or WhatsApp is off for them. One email, however many are waiting.
    */
-  async sendApprovalsSummary(email: string, subject: string, greetingLine: string, paragraph: string, url: string): Promise<void> {
-    await this.sendEmail({
-      to: email,
-      subject,
-      html: this.layout(
-        `<p>${escapeHtml(greetingLine)}</p>
-         <p>${escapeHtml(paragraph)}</p>
-         <p><a href="${url}" style="${MAIL_BUTTON}">Open Groundwork to read and answer</a></p>`,
-      ),
-    }, undefined, 'sendApprovalsSummary');
+  async sendApprovalsSummary(email: string, mail: AWrittenEmail, organizationId?: string): Promise<void> {
+    await this.sendEmail({ to: email, ...mail }, about(organizationId), 'sendApprovalsSummary');
   }
 
   /**
    * The person who set a check-in up, told it can start. `confirmedBy` is for one set up for somebody else to run: it starts on that lead's
    * own yes, so the sentence names the lead and who is invited now (D-253M: Halima was never told when Bashir confirmed).
    */
-  async sendGroundApproved(email: string, firstName: string, groundLabel: string, url: string, invitedNow = 0, leadConfirmsNext?: string): Promise<void> {
-    const next = leadConfirmsNext ? `${escapeHtml(leadConfirmsNext)} confirms it next, and the people in it are invited then.` : invitedNow > 0 ? `${invitedNow === 1 ? 'The person' : 'The people'} you named ${invitedNow === 1 ? 'has' : 'have'} now been invited, so you do not need to invite them again.` : 'You can invite the people involved now, and their check-ins can begin.';
+  async sendGroundApproved(email: string, _firstName: string, groundLabel: string, url: string, invitedNow = 0, leadConfirmsNext?: string): Promise<void> {
     await this.sendEmail({
       to: email,
-      subject: `Your check-in is approved: ${groundLabel}`,
-      html: this.layout(
-        `<p>${greeting(firstName)}</p>
-         <p>An admin in your organisation has approved <strong>${escapeHtml(groundLabel)}</strong>. ${next}</p>
-         <p><a href="${url}" style="${MAIL_BUTTON}">Open the check-in</a></p>`,
-      ),
+      subject: `Approved: ${groundLabel}`,
+      html: headline('Your check-in is approved')
+        + say(t`${b(groundLabel)} can go ahead. ${leadConfirmsNext ? `${leadConfirmsNext} confirms it next. Then people are invited.`
+          : invitedNow > 0 ? `The ${invitedNow === 1 ? 'person' : 'people'} you named ${invitedNow === 1 ? 'has' : 'have'} been invited, so you don’t need to invite them again.`
+            : 'You can invite people now.'}`)
+        + button(url, 'Open the check-in'),
     }, undefined, 'sendGroundApproved');
   }
 
   /** The lead confirmed a check-in somebody else set up. It asks nothing of them, so the one-a-day rule keeps it on the page (THEY_ASK_NOTHING). */
-  async sendTheLeadConfirmedIt(email: string, firstName: string, groundLabel: string, url: string, confirmedBy: { lead: string; invited: string[] }): Promise<void> {
-    const names = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
-    const said = `${escapeHtml(confirmedBy.lead)} confirmed <strong>${escapeHtml(groundLabel)}</strong>${confirmedBy.invited.length ? `, and ${escapeHtml(names(confirmedBy.invited))} ${confirmedBy.invited.length === 1 ? 'is' : 'are'} invited now` : ''}.`;
+  async sendTheLeadConfirmedIt(email: string, _firstName: string, groundLabel: string, url: string, confirmedBy: { lead: string; invited: string[] }): Promise<void> {
+    const names = confirmedBy.invited;
     await this.sendEmail({
       to: email,
       subject: `${confirmedBy.lead} confirmed ${groundLabel}`,
-      html: this.layout(
-        `<p>${greeting(firstName)}</p>
-         <p>${said}</p>
-         <p><a href="${url}" style="${MAIL_BUTTON}">Open the check-in</a></p>`,
-      ),
+      html: headline(`${confirmedBy.lead} confirmed ${groundLabel}`)
+        + sayAll(names.length ? `${inAList(names)} ${names.length === 1 ? 'has' : 'have'} been invited.` : null)
+        + button(url, 'Open the check-in'),
     }, undefined, 'sendTheLeadConfirmedIt');
   }
 
@@ -1192,33 +1184,29 @@ export class EmailService implements OnModuleInit {
    * Declined. The reason is included when there is one, because "no" without a reason
    * is the thing that makes people stop asking.
    */
-  async sendGroundDeclined(email: string, firstName: string, groundLabel: string, reason: string | null): Promise<void> {
+  async sendGroundDeclined(email: string, _firstName: string, groundLabel: string, reason: string | null, organisationName?: string | null): Promise<void> {
+    const at = organisationName?.trim() && !isAMadeUpWorkspaceName(organisationName) ? ` at ${organisationName.trim()}` : ' in your organisation';
     await this.sendEmail({
       to: email,
-      subject: `Your check-in was not approved: ${groundLabel}`,
-      html: this.layout(
-        `<p>${greeting(firstName)}</p>
-         <p>An admin in your organisation has not approved <strong>${escapeHtml(groundLabel)}</strong>, so it will not run and nobody has been invited to it.</p>
-         ${reason ? `<p style="border-left:3px solid #EDE5D6;padding:8px 14px;color:#4E4236;">${escapeHtml(reason)}</p>` : ''}
-         <p>Nothing you wrote has been shared with anybody. If this was a misunderstanding, the fastest way through it is a conversation with whoever administers Groundwork for your organisation.</p>`,
-      ),
+      subject: `Not approved: ${groundLabel}`,
+      html: headline('Your check-in was not approved')
+        + say(t`${b(groundLabel)} won’t run, and nobody was invited.`)
+        + (reason?.trim() ? quoted(reason.trim(), 'The admin’s reason') : '')
+        + say(`Nothing you wrote was shared with anybody. If you think this is a mistake, talk to an admin${at}.`),
     }, undefined, 'sendGroundDeclined');
   }
 
-  async sendLeadInvite(email: string, leadFirstName: string | null, adminName: string, groundLabel: string, url: string, context?: DeliveryContext): Promise<{ devUrl?: string }> {
-    /* Greeted by name, and told how often it runs and for how long (D-104). */
+  async sendLeadInvite(email: string, _leadFirstName: string | null, adminName: string, groundLabel: string, url: string, context?: DeliveryContext): Promise<{ devUrl?: string }> {
     const schedule = await theScheduleOfACheckIn(this.prisma, context?.groundId);
     const devUrl = await this.sendEmail({
       to: email,
       subject: `${adminName} asked you to lead a check-in: ${groundLabel}`,
-      html: this.layout(
-        `<p>${greeting(leadFirstName)}</p>
-         <p><strong>${escapeHtml(adminName)}</strong> set up <strong>${escapeHtml(groundLabel)}</strong> on Groundwork and named you to lead it.</p>
-         ${schedule ? `<p>${escapeHtml(schedule)}</p>` : ''}
-         <p>You decide when to begin. Review the context they left, add or edit it, and confirm when you are ready. Nobody in it is invited until you confirm it, and then each of them is invited. You can also reply to this email to confirm it.</p>
-         <p>The ${REFERENCES_AND_RESOURCES} tab on the check-in is where background goes - notes, and documents like a plan, a brief or a spreadsheet. What you upload is yours by default; mark it open to the check-in and everybody works from it, and their check-ins will have read it too.</p>
-         <p><a href="${url}" style="${MAIL_BUTTON}">Review and begin</a></p>`,
-      ),
+      html: headline(`${adminName} asked you to lead a check-in`)
+        + say(t`It’s called ${b(groundLabel)}. ${schedule ? `${schedule} ` : ''}You decide when it starts.`)
+        + section('Before it starts')
+        + list([`Read what ${adminName} wrote, and change anything you like.`, `Add files or links in ${REFERENCES_AND_RESOURCES}, if they help.`, 'Confirm it. Only then are people invited.'])
+        + button(url, 'Look at it and start')
+        + small('Happy with it as it is? Reply to this email to confirm.'),
     }, context ?? { kind: 'LEAD_INVITE' }, 'sendLeadInvite');
     return { devUrl };
   }
@@ -1236,7 +1224,7 @@ export class EmailService implements OnModuleInit {
    */
   async sendWebhookEndpointDying(
     email: string,
-    firstName: string | null,
+    _firstName: string | null,
     /* NOT named `...Url`, deliberately. `a-link-in-an-email-has-to-resolve.spec.ts` requires that a
        URL handed to an email be offered as a link, which is the right rule — and this is the
        customer's OWN endpoint address, quoted back so they know which one we cannot reach. It is an
@@ -1248,86 +1236,77 @@ export class EmailService implements OnModuleInit {
   ): Promise<void> {
     await this.sendEmail({
       to: email,
-      subject: 'Groundwork could not reach your webhook endpoint',
-      html: this.layout(
-        `<p>${greeting(firstName)}</p>` +
-        `<p>We have not been able to deliver events to <b>${endpointAddress}</b>. The last one - a <code>${eventType}</code> - was tried ${attempts} times over about a day and we have now stopped trying for that event.</p>` +
-        `<p>We have switched this endpoint off, so nothing more queues against a receiver we know we cannot reach. Nothing has been lost on our side: every attempt and its response is in your delivery log. Once it is reachable again, switch it back on from your integrations page and new events flow to it.</p>` +
-        `<p><a href="${this.frontendUrl}/org/integrations">Open your integrations</a></p>` +
-        `<p style="color:#4E4236;font-size:13px;">You are getting this because you are an admin on this organisation. One notice a day per endpoint, however many events are affected.</p>`,
-      ),
+      subject: 'We couldn’t reach your webhook',
+      html: headline('We couldn’t reach your webhook')
+        + facts([['Address', endpointAddress.replace(/^https?:\/\//, '')], ['Last event', eventType], ['Tries', `${attempts}, over about a day`]])
+        + say('We’ve stopped trying and switched it off. Nothing is lost on our side. Every try is in your delivery log.')
+        + say('When it’s working again, switch it back on and new events will go to it.')
+        + button(`${this.frontendUrl}/org/integrations`, 'Open integrations')
+        + small('You get this because you’re an admin. We send one a day at most for each address.'),
     }, undefined, 'sendWebhookEndpointDying');
   }
 
   /** Two days before their invitation lapses, the invitee is told, with the link that still works. */
   async sendInviteAboutToLapse(email: string, groundLabel: string, inviteUrl: string, participantId: string): Promise<'sent' | 'held' | 'suppressed'> {
     const context: DeliveryContext = { kind: 'REMINDER', participantId };
+    const lead = (await Promise.resolve().then(() => this.prisma.groundParticipant.findUnique({ where: { id: participantId }, select: { ground: { select: { initiator: { select: { firstName: true } } } } } })).catch(() => null))?.ground?.initiator?.firstName?.trim();
     await this.sendEmail({
       to: email,
-      subject: `Your invitation to ${groundLabel} lapses in two days`,
-      html: this.layout(
-        `<p>You were invited to say what you see in <strong>${escapeHtml(groundLabel)}</strong>, and the invitation has not been opened. It lapses in two days.</p>` +
-        `<p><a href="${inviteUrl}" style="${MAIL_BUTTON}">Read the check-in</a></p>` +
-        `<p style="font-size:13px;color:#4E4236;">You are never obligated to take part. If you would rather not, ignore this and nothing more comes about it.</p>${(await this.theWayToStopBeingChased(participantId)) ?? ''}`,
-      ),
+      subject: `Your invitation ends in 2 days: ${groundLabel}`,
+      html: headline('Your invitation ends in 2 days')
+        + say(lead ? t`${lead} would like to know what you think about ${b(groundLabel)}.` : t`You were invited to say what you think about ${b(groundLabel)}.`)
+        + button(inviteUrl, 'Have a look')
+        + small('You don’t have to take part. If you’d rather not, ignore this and I won’t write about it again.')
+        + stopLink(await this.theWayToStopBeingChased(participantId)),
     }, context, 'sendInviteAboutToLapse');
     return context.outcome ?? 'sent';
   }
 
   /** The invitation bounced hard; the lead who sent it is the one who can fix the address. */
-  async sendInviteBounced(email: string, firstName: string | null, invitee: string, groundLabel: string, groundUrl: string): Promise<void> {
+  async sendInviteBounced(email: string, _firstName: string | null, invitee: string, groundLabel: string, groundUrl: string, theirName?: string | null): Promise<void> {
+    const who = aFirstNameOf(theirName);
+    const said = `${who ? `${whoseIs(who)}` : 'An'} invitation didn’t arrive`;
     await this.sendEmail({
       to: email,
-      subject: `An invitation to ${groundLabel} could not be delivered`,
-      html: this.layout(
-        `<p>${greeting(firstName)}</p>` +
-        `<p>The invitation you sent to <strong>${escapeHtml(invitee)}</strong> for <strong>${escapeHtml(groundLabel)}</strong> bounced: that address did not accept it. Nothing more will be sent to it.</p>` +
-        `<p>If the address is wrong, correct it on the check-in and the invitation goes again to the new one. If it is right, they may need to ask their mail administrator why it was refused.</p>` +
-        `<p><a href="${groundUrl}" style="${MAIL_BUTTON}">Open the check-in</a></p>`,
-      ),
+      subject: said,
+      html: headline(said) + quoted(invitee, `This address refused the email. It was for ${groundLabel}.`)
+        + say(t`${b('Is the address wrong?')} Correct it and I’ll send the invitation again.`)
+        + say(t`${b('Is it right?')} ${who ?? 'They'} may need to ask whoever runs their email why it was refused. I won’t send anything else to it.`)
+        + button(groundUrl, 'Correct the address'),
     }, undefined, 'sendInviteBounced');
   }
 
   /* --- The answer to a request for API access. Somebody asked; these are the three things that can become of it. --- */
 
-  async sendApiAccessApproved(email: string, firstName: string | null, link: string): Promise<void> {
+  async sendApiAccessApproved(email: string, _firstName: string | null, link: string): Promise<void> {
     await this.sendEmail({
       to: email,
-      subject: 'Your Groundwork API access is approved',
-      html: this.layout(
-        `<p>${greeting(firstName)}</p>` +
-        `<p>Your organisation's request for API access has been approved. The Connect page now shows your keys, the calls, and the reference.</p>` +
-        `<p>Next step: issue a key for the system you are connecting, swap it for a token, and send something - the page ticks off each step as it sees it happen.</p>` +
-        `<p><a href="${link}" style="${MAIL_BUTTON}">Open Connect</a></p>`,
-      ),
+      subject: 'Your API access is approved',
+      html: headline('Your API access is approved') + section('Next')
+        + numbered(['Create a key for the system you’re connecting.', 'Swap it for a token.', 'Send something.'])
+        + say('The Connect page has your keys, the calls and the guide. It ticks off each step as you do it.')
+        + button(link, 'Open Connect'),
     }, undefined, 'sendApiAccessApproved');
   }
 
-  async sendApiAccessDeclined(email: string, firstName: string | null, note: string, link: string): Promise<void> {
+  async sendApiAccessDeclined(email: string, _firstName: string | null, note: string, link: string): Promise<void> {
     await this.sendEmail({
       to: email,
-      subject: 'Your Groundwork API access request was not approved',
-      html: this.layout(
-        `<p>${greeting(firstName)}</p>` +
-        `<p>Your organisation's request for API access was not approved. The reason given:</p>` +
-        `<p style="border-left:3px solid #EDE5D6;padding:8px 14px;margin:18px 0;color:#4E4236;">${escapeHtml(note)}</p>` +
-        `<p>If that changes what you intend to build, you can ask again from the Connect page, and it is read by a person.</p>` +
-        `<p><a href="${link}">Open Connect</a></p>`,
-      ),
+      subject: 'Your API access was not approved',
+      html: headline('Your API access was not approved') + (note?.trim() ? quoted(note.trim(), 'The reason') : '')
+        + say('If your plans change, ask again on the Connect page. A person reads every request.')
+        + button(link, 'Open Connect'),
     }, undefined, 'sendApiAccessDeclined');
   }
 
-  async sendApiAccessWithdrawn(email: string, firstName: string | null, note: string, link: string): Promise<void> {
+  async sendApiAccessWithdrawn(email: string, _firstName: string | null, note: string, link: string): Promise<void> {
     await this.sendEmail({
       to: email,
-      subject: 'Your Groundwork API access has been withdrawn',
-      html: this.layout(
-        `<p>${greeting(firstName)}</p>` +
-        `<p>Your organisation's API access has been withdrawn, effective now: calls made with your keys will be refused from this point. The reason given:</p>` +
-        `<p style="border-left:3px solid #EDE5D6;padding:8px 14px;margin:18px 0;color:#4E4236;">${escapeHtml(note)}</p>` +
-        `<p>Nothing you have built is deleted, and the records and reports are unaffected. If you believe this is wrong, reply to this email.</p>` +
-        `<p><a href="${link}">Open Connect</a></p>`,
-      ),
+      subject: 'Your API access has stopped',
+      html: headline('Your API access has stopped') + say('Calls made with your keys are refused from now on.') + (note?.trim() ? quoted(note.trim(), 'The reason') : '')
+        + say('Nothing you built is deleted, and your records and reports are not affected. Think this is wrong? Reply to this email.')
+        + button(link, 'Open Connect'),
+      replyTo: OUR_INBOX,
     }, undefined, 'sendApiAccessWithdrawn');
   }
 
@@ -1356,11 +1335,9 @@ export class EmailService implements OnModuleInit {
     try {
       await this.sendEmail({
         to: email,
-        subject: 'Your Groundwork admin code',
-        html: this.layout(
-          `<p>Your one-time code is <strong>${code}</strong>. It expires in ten minutes.</p>` +
-          `<p style="color:#4E4236;font-size:13px;">If you did not ask for this, somebody signed in as you is trying to perform an admin operation that cannot be undone. Tell the team.</p>`,
-        ),
+        subject: 'Your admin code',
+        html: headline('Your admin code') + aCode(code, 'Works for 10 minutes')
+          + say(t`${b('Didn’t ask for this?')} Somebody signed in as you is trying to do something that can’t be undone. Tell the team now.`),
       }, undefined, 'sendAdminOtp');
       return { sent: true };
     } catch (err: any) {
@@ -1374,16 +1351,27 @@ export class EmailService implements OnModuleInit {
    * needs a person here: a new organisation, a request for the API, a request for a call or coaching.
    * Plain lines and one link to where they act. See back-office/the-team-is-told.service.ts.
    */
-  async sendTeamAlert(email: string, subject: string, lines: string[], linkLabel: string, linkUrl: string): Promise<{ sent: boolean }> {
+  async sendTeamAlert(email: string, mail: AWrittenEmail): Promise<{ sent: boolean }> {
     try {
-      await this.sendEmail({
-        to: email,
-        subject,
-        html: this.layout(lines.map((l) => `<p>${l}</p>`).join('') + `<p><a href="${linkUrl}">${linkLabel}</a></p>`),
-      }, undefined, 'sendTeamAlert');
+      await this.sendEmail({ to: email, ...mail }, undefined, 'sendTeamAlert');
       return { sent: true };
     } catch (err: any) {
       this.logger.error(`Team alert to ${email} did not send: ${err?.message}`);
+      return { sent: false };
+    }
+  }
+
+  /**
+   * AN APPEAL OR A COMPLAINT, to whoever has to act on it, and what became of an appeal, to the people it is about. From the organisation's
+   * assistant, never from Groundwork, and its button asks for a sign-in as it always did. Words: suites/a-review-appeal-told.service.ts and
+   * conversation/a-complaint-is-told.listener.ts.
+   */
+  async sendAnAppealOrAComplaint(email: string, mail: AWrittenEmail, organizationId: string): Promise<{ sent: boolean }> {
+    try {
+      await this.sendEmail({ to: email, ...mail }, about(organizationId), 'sendAnAppealOrAComplaint');
+      return { sent: true };
+    } catch (err: any) {
+      this.logger.error(`An appeal or a complaint to ${email} did not send: ${err?.message}`);
       return { sent: false };
     }
   }
@@ -1393,9 +1381,9 @@ export class EmailService implements OnModuleInit {
    * set for it, never to a client. The words and the table are built and escaped there; the text part is its own, because a table read
    * off the HTML runs its cells together.
    */
-  async sendTheDailyDeliveryAlert(to: string, subject: string, html: string, text: string): Promise<{ sent: boolean }> {
+  async sendTheDailyDeliveryAlert(to: string, mail: AWrittenEmail & { text: string }): Promise<{ sent: boolean }> {
     try {
-      await this.sendEmail({ to, subject, html: this.layout(html), text }, undefined, 'sendTheDailyDeliveryAlert');
+      await this.sendEmail({ to, ...mail }, undefined, 'sendTheDailyDeliveryAlert');
       return { sent: true };
     } catch (err: any) {
       this.logger.error(`The daily delivery alert to ${to} did not send: ${err?.message}`);
@@ -1407,9 +1395,9 @@ export class EmailService implements OnModuleInit {
    * THE DAILY USAGE SUMMARY (back-office/the-daily-usage-summary.ts). Groundwork's own email to the back-office team: counts and
    * organisation names, built and escaped there, with its own text part.
    */
-  async sendTheDailyUsageSummary(to: string, subject: string, html: string, text: string): Promise<{ sent: boolean }> {
+  async sendTheDailyUsageSummary(to: string, mail: AWrittenEmail & { text: string }): Promise<{ sent: boolean }> {
     try {
-      await this.sendEmail({ to, subject, html: this.layout(html), text }, undefined, 'sendTheDailyUsageSummary');
+      await this.sendEmail({ to, ...mail }, undefined, 'sendTheDailyUsageSummary');
       return { sent: true };
     } catch (err: any) {
       this.logger.error(`The daily usage summary to ${to} did not send: ${err?.message}`);
@@ -1422,42 +1410,26 @@ export class EmailService implements OnModuleInit {
    * counts and first names only; here they are escaped, wrapped and posted. The way to stop it is the
    * footer every mail we decide to send carries, and a lead who used it is not written to.
    */
-  async sendTheLeadsWeeklyLetter(email: string, subject: string, lines: string[], linkLabel: string, linkUrl: string): Promise<void> {
-    await this.sendEmail({
-      to: email,
-      subject,
-      html: this.layout(lines.map((l) => `<p>${escapeHtml(l)}</p>`).join('') + `<p><a href="${linkUrl}">${escapeHtml(linkLabel)}</a></p>`),
-    }, undefined, 'sendTheLeadsWeeklyLetter');
+  async sendTheLeadsWeeklyLetter(email: string, mail: AWrittenEmail, context?: DeliveryContext): Promise<void> {
+    await this.sendEmail({ to: email, ...mail }, context, 'sendTheLeadsWeeklyLetter');
   }
 
   /**
    * A TEST CHECK-IN MOVES TOWARD ONE SMALL REAL ONE (decision 109 item 8). The words come from engagement/a-test-check-in-moves-on.ts:
    * what the lead tried, and one real situation with a few real people. Nobody else's words are in it.
    */
-  async sendTestCheckInMovesOn(email: string, subject: string, lines: string[], linkLabel: string, linkUrl: string): Promise<void> {
-    await this.sendEmail({
-      to: email,
-      subject,
-      html: this.layout(lines.map((l) => `<p>${escapeHtml(l)}</p>`).join('') + `<p><a href="${linkUrl}">${escapeHtml(linkLabel)}</a></p>`),
-    }, undefined, 'sendTestCheckInMovesOn');
+  async sendTestCheckInMovesOn(email: string, mail: AWrittenEmail, context?: DeliveryContext): Promise<void> {
+    await this.sendEmail({ to: email, ...mail }, context, 'sendTestCheckInMovesOn');
   }
 
   /** "HERE IS WHAT IS NEW", once, to a lead who was already here (decision 109 item 2). Words: engagement/heres-what-is-new.ts. */
-  async sendHeresWhatIsNew(email: string, subject: string, lines: string[], linkLabel: string, linkUrl: string): Promise<void> {
-    await this.sendEmail({
-      to: email,
-      subject,
-      html: this.layout(lines.map((l) => `<p>${escapeHtml(l)}</p>`).join('') + `<p><a href="${linkUrl}">${escapeHtml(linkLabel)}</a></p>`),
-    }, undefined, 'sendHeresWhatIsNew');
+  async sendHeresWhatIsNew(email: string, mail: AWrittenEmail, context?: DeliveryContext): Promise<void> {
+    await this.sendEmail({ to: email, ...mail }, context, 'sendHeresWhatIsNew');
   }
 
   /** THE PARTICIPANT'S WEEK (decision 109, spec 25): their own board, to them only. Words: engagement/the-participants-week.ts. */
-  async sendYourWeek(email: string, subject: string, lines: string[], linkLabel: string, linkUrl: string): Promise<void> {
-    await this.sendEmail({
-      to: email,
-      subject,
-      html: this.layout(lines.map((l) => `<p>${escapeHtml(l)}</p>`).join('') + `<p><a href="${linkUrl}">${escapeHtml(linkLabel)}</a></p>`),
-    }, undefined, 'sendYourWeek');
+  async sendYourWeek(email: string, mail: AWrittenEmail, context?: DeliveryContext): Promise<void> {
+    await this.sendEmail({ to: email, ...mail }, context, 'sendYourWeek');
   }
 
   /**
@@ -1465,21 +1437,17 @@ export class EmailService implements OnModuleInit {
    * built in billing/the-free-month-emails.ts; here they are escaped, wrapped and posted, with one link to Plan and billing.
    * Each is the day's one routine message (ROUTINE_EMAILS), so what became of it is returned for the once-only record.
    */
-  async sendFreeMonthEndsSoon(email: string, subject: string, lines: string[], linkLabel: string): Promise<'sent' | 'held' | 'suppressed'> {
-    const context: DeliveryContext = { kind: 'OTHER' };
-    await this.sendEmail({ to: email, subject, html: this.theFreeMonthsHtml(lines, linkLabel) }, context, 'sendFreeMonthEndsSoon');
+  async sendFreeMonthEndsSoon(email: string, mail: AWrittenEmail, organizationId?: string): Promise<'sent' | 'held' | 'suppressed'> {
+    const context: DeliveryContext = { kind: 'OTHER', ...(organizationId ? { organizationId } : {}) };
+    await this.sendEmail({ to: email, ...mail }, context, 'sendFreeMonthEndsSoon');
     return context.outcome ?? 'sent';
   }
 
   /** The four weeks after the free month (2 November 2026): one a week, then one a day counting down. To admins and leads only. */
-  async sendGroundworkPausesSoon(email: string, subject: string, lines: string[], linkLabel: string): Promise<'sent' | 'held' | 'suppressed'> {
-    const context: DeliveryContext = { kind: 'OTHER' };
-    await this.sendEmail({ to: email, subject, html: this.theFreeMonthsHtml(lines, linkLabel) }, context, 'sendGroundworkPausesSoon');
+  async sendGroundworkPausesSoon(email: string, mail: AWrittenEmail, organizationId?: string): Promise<'sent' | 'held' | 'suppressed'> {
+    const context: DeliveryContext = { kind: 'OTHER', ...(organizationId ? { organizationId } : {}) };
+    await this.sendEmail({ to: email, ...mail }, context, 'sendGroundworkPausesSoon');
     return context.outcome ?? 'sent';
-  }
-
-  private theFreeMonthsHtml(lines: string[], linkLabel: string): string {
-    return this.layout(lines.map((l) => `<p>${escapeHtml(l)}</p>`).join('') + `<p><a href="${this.frontendUrl}/billing">${escapeHtml(linkLabel)}</a></p>`);
   }
 
   /**
@@ -1498,30 +1466,20 @@ export class EmailService implements OnModuleInit {
     aTrial = false,
     context?: DeliveryContext,
   ): Promise<{ devUrl?: string }> {
-    const { subject, lines } = whatTheTeamGets({ leadName, theOneLine, by, aTrial, schedule: await theScheduleOfACheckIn(this.prisma, context?.groundId) });
-    const [who, question, ...rest] = lines;
+    const lead = leadName?.trim() || 'Someone';
+    const schedule = await theScheduleOfACheckIn(this.prisma, context?.groundId);
     const devUrl = await this.sendEmail({
       to: email,
-      subject,
-      html: this.layout(
-        `<p>${escapeHtml(who)}</p>` +
-        `<p style="border-left:3px solid #EDE5D6;padding:10px 16px;margin:20px 0;font-size:17px;">${escapeHtml(question)}</p>` +
-        rest.map((l) => `<p>${escapeHtml(l)}</p>`).join('') +
-        `<p>${escapeHtml(THE_REPLY_LINE)}</p>` +
-        `<p><a href="${url}" style="${MAIL_BUTTON}">${THE_TEAM_BUTTON}</a></p>` +
-        (await this.theWhatsAppLine(email, context)) +
-        /*
-         * IT DID NOT GO INTO ONE SUMMARY UNREAD.
-         *
-         * "Nobody on your team sees what you write" was never true here, and since 5 October it is not
-         * said in any invitation (see whoSeesWhatYouSay). It is NOT true of a team update: the person who asked reads every
-         * answer, and the report built from them goes back out to everybody who asked for it.
-         *
-         * Hafsah had the same sentence removed from the answering screen on 23 September 2026. It
-         * was still here, in the mail that gets people to that screen.
-         */
-        `<p style="font-size:13px;color:#4E4236;">${escapeHtml(who.split(' ')[0] || 'Whoever asked')} reads the answers, and they go into one report that everybody who took part receives.</p>`,
-      ),
+      subject: `${lead} has a question for you`,
+      html: headline(`${lead} has a question for you`) + quoted(theOneLine.trim())
+        + sayAll(
+          `${schedule || `It takes ${ABOUT_HOW_LONG}.`}${by?.trim() ? ` Please answer by ${by.trim()}.` : ''}`,
+          aTrial ? 'We’re trying this out, to see if it helps us work together better.' : null,
+          /* The person who asked reads every answer, and the report built from them goes to everybody who gave one. */
+          `${lead} reads the answers. They go into one report, and everybody who answers gets it.`,
+        )
+        + button(url, 'Answer') + orReply(await this.theWhatsAppLine(email, context))
+        + stopLink(await this.theWayToStopBeingChased(context?.participantId)),
     }, context ?? { kind: 'PARTICIPANT_INVITE' }, 'sendTeamUpdateAsk');
     return { devUrl };
   }
@@ -1586,43 +1544,50 @@ export class EmailService implements OnModuleInit {
    * THE ANCHOR'S INVITATION TO A PERSON ON THE TEAM (docs/anchor-scenario.md, section 14; decision 96, items 1 and 8). The words are
    * `theAnchorInvitation`'s, the same ones the invitation page reads, so the email and the page cannot differ. The button is the spec's.
    */
-  private async sendTheAnchorInvitation(email: string, leadName: string, groundLabel: string, url: string, context?: DeliveryContext): Promise<{ devUrl?: string }> {
+  private async sendTheAnchorInvitation(email: string, leadName: string, _groundLabel: string, url: string, context?: DeliveryContext): Promise<{ devUrl?: string }> {
     const named = (leadName ?? '').trim();
     /* The placeholders callers use when they do not know the lead's name are not a name. */
-    const words = theAnchorInvitation(!named || /^(your lead|a founder)$/i.test(named) ? null : named.split(' ')[0]);
-    const stopLine = await this.theWayToStopBeingChased(context?.participantId);
+    const lead = !named || /^(your lead|a founder)$/i.test(named) ? 'Your lead' : named.split(' ')[0];
     const devUrl = await this.sendEmail({
       to: email,
-      subject: words.subject,
-      html: this.layout(
-        `<p><strong>${escapeHtml(words.heading)}</strong></p>` +
-        words.lines.map((l) => `<p>${escapeHtml(l)}</p>`).join('') +
-        `<p><a href="${url}" style="${MAIL_BUTTON}">${escapeHtml(words.button)}</a></p>` +
-        `${await this.theWhatsAppLine(email, context)}` +
-        `${stopLine ?? ''}`,
-      ),
+      subject: `${lead} wants to hear from the whole team`,
+      html: headline(`${lead} wants to hear from the whole team`)
+        + sayAll(
+          'For the next month, I’ll check in with each person, one at a time. I’ll ask what you’re working on, what you’re seeing and what is in your way.',
+          `${lead} wants to know what you think.`,
+          'There are no right answers. The aim is to understand each other better and get the work moving.',
+        )
+        + button(url, 'Start my first check-in') + orReply(await this.theWhatsAppLine(email, context))
+        + stopLink(await this.theWayToStopBeingChased(context?.participantId)),
     }, context ?? { kind: 'PARTICIPANT_INVITE' }, 'sendParticipantInvite');
     return { devUrl };
   }
 
   /** The moment of value: everybody answered, and here is the one report. */
-  async sendTeamUpdateAllIn(email: string, theOneLine: string, whoAnswered: readonly (string | null)[] | number, reportUrl: string, sharedByAnAdminSentence?: string, runsIt?: boolean, label?: string | null, whatCameIn?: string | null): Promise<void> {
-    /* Who answered, by name, to whoever runs it; to anybody else their own words, with how many answered. Not said to be the one who runs it, a reader gets a person's words. */
-    /* A person who was asked is never told the lead's sentence about them (R9-8). */
-    const theLine = runsIt === true ? theOneLine : (unlessItIsAboutTheReader(theOneLine, await whoThisAddressIs(this.prisma, email)) ?? '');
-    const { subject, lines } = whatTheLeadGets({ theOneLine: theLine, whoAnswered: typeof whoAnswered === 'number' ? Array.from({ length: whoAnswered }, () => null) : whoAnswered, runsIt: runsIt === true, label, whatCameIn: runsIt === true ? whatCameIn : null });
-    const [allIn, question, ...rest] = lines;
-    await this.sendEmail({
-      to: email,
-      subject,
-      html: this.layout(
-        `<p>${escapeHtml(allIn)}</p>` +
-        (question ? `<p style="border-left:3px solid #EDE5D6;padding:10px 16px;margin:20px 0;font-size:17px;">${escapeHtml(question)}</p>` : '') +
-        rest.map((l) => `<p>${escapeHtml(l)}</p>`).join('') +
-        (sharedByAnAdminSentence ? `<p>${escapeHtml(sharedByAnAdminSentence)}</p>` : '') +
-        `<p><a href="${reportUrl}" style="${MAIL_BUTTON}">${THE_LEAD_BUTTON}</a></p>`,
-      ),
-    }, undefined, 'sendTeamUpdateAllIn');
+  async sendTeamUpdateAllIn(email: string, theOneLine: string, whoAnswered: readonly (string | null)[] | number, reportUrl: string, sharedByAnAdminSentence?: string, runsIt?: boolean, _label?: string | null, whatCameIn?: string | null, groundId?: string): Promise<void> {
+    const howMany = typeof whoAnswered === 'number' ? whoAnswered : whoAnswered.length;
+    /* Whoever runs it reads the question they asked and what came in. A person who was asked reads that their answers are in it, and never the
+       lead's own sentence about them (R9-8). */
+    const mail: AWrittenEmail = runsIt === true ? {
+      subject: 'Everybody answered your question',
+      html: headline('Everybody answered your question')
+        + (theOneLine?.trim() ? quoted(theOneLine.trim(), 'You asked') : '')
+        + aNumber({ colour: 'green', n: howMany, after: `of ${howMany} answered`, picture: circles(howMany, howMany) })
+        + sayAll(
+          /* What came in, in the report's own first line, where it has one (recording 21, F2.1A). One person cannot agree with anybody. */
+          whatCameIn?.trim() ? whatCameIn.trim().replace(/([^.!?])$/, '$1.')
+            : howMany === 1 ? 'The report shows what they said, and what nobody is looking after.'
+              : 'The report shows what each person said, where they agree, where they don’t, and what nobody is looking after. Take it to your next team meeting.',
+          sharedByAnAdminSentence,
+        )
+        + button(reportUrl, 'Read the report'),
+    } : {
+      subject: 'The report you answered for is ready',
+      html: headline('The report is ready')
+        + sayAll(howMany > 1 ? `All ${howMany} people answered, and your answers are in it.` : 'Your answers are in it.', sharedByAnAdminSentence)
+        + button(reportUrl, 'Read the report'),
+    };
+    await this.sendEmail({ to: email, ...mail }, groundId ? { kind: 'OTHER', groundId } : undefined, 'sendTeamUpdateAllIn');
   }
 
   /**
@@ -1643,17 +1608,15 @@ export class EmailService implements OnModuleInit {
     }
     await this.sendEmail({
       to: email,
-      subject: subjectLine ?? `Your report for "${groundLabel}" is ready`,
-      /*
-       * WHAT GROUNDWORK IS, AND WHO CAN SEE THIS.
-       *
-       * The audit read all 110 emails a hundred journeys produced: not one named the organisation
-       * the check-in belongs to, and 54 never said who can see what the reader writes. This is the
-       * mail whose whole job is to bring somebody back to read a shared record — sent, in the
-       * ordinary case, to a participant who has met the product exactly once, ten minutes ago.
-       */
-      html: this.layout(theReportReadyDirectly(groundLabel, reportUrl, theInsight, whoCheckedIn, sharedByAnAdminSentence, theChat)),
-    }, undefined, 'sendReportReady');
+      subject: subjectLine ?? `Your report is ready: ${groundLabel}`,
+      /* The finding first, as this reader is served it, then what the report says to do about it (engagement/the-first-insight.ts). */
+      html: headline('Your report is ready')
+        + (theInsight?.length ? quoted(theInsight[0], `The main thing in ${groundLabel}`) + sayAll(...theInsight.slice(1))
+          : sayAll(...(whoCheckedIn?.length ? whoCheckedIn : ['Everybody has checked in, and the report is ready.'])))
+        + sayAll(sharedByAnAdminSentence)
+        + button(reportUrl, 'Read the report')
+        + small(theChat ? t`Not sure what to do next? ${linked(theChat.url, 'Ask me')}, or reply to this email, and I’ll help you work it out.` : 'Not sure what to do next? Reply to this email and I’ll help you work it out.'),
+    }, groundId ? { kind: 'OTHER', groundId } : undefined, 'sendReportReady');
   }
 
 
@@ -1665,7 +1628,7 @@ export class EmailService implements OnModuleInit {
    * the context, so it has to be there.
    */
   async sendNudge(email: string, groundLabel: string, checkInUrl: string, scenario: string | undefined, otherPartyCompleted: boolean | undefined, theAnchorLine: string | null | undefined, participantId: string, simplerWords?: boolean | null): Promise<'sent' | 'held' | 'suppressed'> {
-    const mail = await this.theNudge(groundLabel, `<a href="${checkInUrl}">Check in</a>`, scenario, otherPartyCompleted, theAnchorLine, participantId, simplerWords, email);
+    const mail = await this.theNudge(email, groundLabel, checkInUrl, otherPartyCompleted, theAnchorLine, participantId);
     const context: DeliveryContext = { kind: 'REMINDER', participantId };
     await this.sendEmail({ to: email, ...mail }, context, 'sendNudge');
     return context.outcome ?? 'sent';
@@ -1676,57 +1639,41 @@ export class EmailService implements OnModuleInit {
    * one routine message of the day and never held back for it. It is still a reminder, so the person's own opt-out still stops it, as it always did.
    */
   async sendNudgeFromAPress(email: string, groundLabel: string, checkInUrl: string, scenario: string | undefined, otherPartyCompleted: boolean | undefined, theAnchorLine: string | null | undefined, participantId: string, simplerWords?: boolean | null): Promise<void> {
-    const mail = await this.theNudge(groundLabel, `<a href="${checkInUrl}">Check in</a>`, scenario, otherPartyCompleted, theAnchorLine, participantId, simplerWords, email);
+    const mail = await this.theNudge(email, groundLabel, checkInUrl, otherPartyCompleted, theAnchorLine, participantId);
     await this.sendEmail({ to: email, ...mail }, { kind: 'REMINDER', participantId }, 'sendNudgeFromAPress');
   }
 
   /** The reminder's subject and words, the same whichever way it came. */
-  private async theNudge(groundLabel: string, link: string, scenario: string | undefined, otherPartyCompleted: boolean | undefined, theAnchorLine: string | null | undefined, participantId: string, simplerWords?: boolean | null, email?: string): Promise<{ subject: string; html: string }> {
-    /* The check-in by its name, how long it takes, and who else is in. No "shared picture", no "their side". */
-    const words = THE_EMAILS.nudgeDirect();
-    /* Said with the check-in's name, so four waiting check-ins are four different subjects (B-145). */
-    const subject = `Your check-in for ${groundLabel} is waiting`;
-    const otherPartyNote = otherPartyCompleted
-      ? `<p><strong>${words.theOtherHasAnswered}</strong></p>`
-      : '';
+  private async theNudge(email: string, groundLabel: string, url: string, otherPartyCompleted: boolean | undefined, theAnchorLine: string | null | undefined, participantId: string): Promise<AWrittenEmail> {
     return {
-      subject,
-      /* A reminder with no way to stop it is the whole defect. This is the second mail it goes on. */
-      /* On an anchor check-in, the anchor's own line (piece 30): their own open promise said back to them, or what has changed. */
-      html: this.layout(`<p>Your check-in for <strong>${escapeHtml(groundLabel)}</strong> ${words.stillOpen}</p>${theAnchorLine ? `<p>${escapeHtml(theAnchorLine)}</p>` : ''}${otherPartyNote}<p>${link}</p>${(await this.theWayToStopBeingChased(participantId)) ?? ''}${email ? await this.theWhatsAppLineForAParticipant(email, participantId) : ''}`),
+      /* Said with the check-in's name, so four waiting check-ins are four different subjects (B-145). */
+      subject: `Your check-in is waiting: ${groundLabel}`,
+      html: headline('Your check-in is still open')
+        /* On an anchor check-in, the anchor's own line (piece 30): their own open promise said back to them, or what has changed. */
+        + sayAll(t`${b(groundLabel)} takes ${ABOUT_HOW_LONG}.`, theAnchorLine, otherPartyCompleted ? 'Everybody else has checked in. Yours is the last one.' : null)
+        + button(url, 'Check in') + orReply(await this.theWhatsAppLineForAParticipant(email, participantId))
+        /* A reminder with no way to stop it is the whole defect. This is the second mail it goes on. */
+        + stopLink(await this.theWayToStopBeingChased(participantId)),
     };
   }
 
   /** THE LEAD WHO ADDED NOBODY (decision 109, journey 1). Words: engagement/the-leads-own-first-check-in.ts. */
-  async sendLeadFirstCheckIn(email: string, subject: string, lines: string[], linkLabel: string, linkUrl: string, participantId: string): Promise<'sent' | 'held' | 'suppressed'> {
+  async sendLeadFirstCheckIn(email: string, mail: AWrittenEmail, participantId: string): Promise<'sent' | 'held' | 'suppressed'> {
     const context: DeliveryContext = { kind: 'REMINDER', participantId };
-    await this.sendEmail({
-      to: email,
-      subject,
-      html: this.layout(lines.map((l) => `<p>${escapeHtml(l)}</p>`).join('') + `<p><a href="${linkUrl}">${escapeHtml(linkLabel)}</a></p>`),
-    }, context, 'sendLeadFirstCheckIn');
+    await this.sendEmail({ to: email, ...mail }, context, 'sendLeadFirstCheckIn');
     return context.outcome ?? 'sent';
   }
 
   /** THE FOLLOW-UP AFTER A REPORT (decision 109, journey 6). Says what became of it, so the sweep stamps only what is on its way. Words: engagement/the-report-follow-up.ts. */
-  async sendTheReportFollowUp(email: string, subject: string, lines: string[], linkLabel: string, linkUrl: string): Promise<'sent' | 'held' | 'suppressed'> {
-    const context: DeliveryContext = { kind: 'OTHER' };
-    await this.sendEmail({
-      to: email,
-      subject,
-      html: this.layout(lines.map((l) => `<p>${escapeHtml(l)}</p>`).join('') + `<p><a href="${linkUrl}">${escapeHtml(linkLabel)}</a></p>`),
-    }, context, 'sendTheReportFollowUp');
+  async sendTheReportFollowUp(email: string, mail: AWrittenEmail, context: DeliveryContext = { kind: 'OTHER' }): Promise<'sent' | 'held' | 'suppressed'> {
+    await this.sendEmail({ to: email, ...mail }, context, 'sendTheReportFollowUp');
     return context.outcome ?? 'sent';
   }
 
   /** INVITED, AND NOBODY HAS STARTED: what Groundwork is doing, told to the lead while it does it (engagement spec section 5, journey 3). Words: engagement/waiting-on-the-people-you-invited.ts. */
-  async sendWaitingOnThePeople(email: string, subject: string, lines: string[], linkLabel: string, linkUrl: string): Promise<'sent' | 'held' | 'suppressed'> {
-    const context: DeliveryContext = { kind: 'OTHER' };
-    await this.sendEmail({
-      to: email,
-      subject,
-      html: this.layout(lines.map((l) => `<p>${escapeHtml(l)}</p>`).join('') + `<p><a href="${linkUrl}">${escapeHtml(linkLabel)}</a></p>`),
-    }, context, 'sendWaitingOnThePeople');
+  async sendWaitingOnThePeople(email: string, mail: AWrittenEmail, organizationId?: string): Promise<'sent' | 'held' | 'suppressed'> {
+    const context: DeliveryContext = { kind: 'OTHER', ...(organizationId ? { organizationId } : {}) };
+    await this.sendEmail({ to: email, ...mail }, context, 'sendWaitingOnThePeople');
     return context.outcome ?? 'sent';
   }
 
@@ -1734,45 +1681,9 @@ export class EmailService implements OnModuleInit {
    * THE LEAD'S DAILY NUDGE ABOUT WHAT IS OUTSTANDING (decision 120), by email when the lead has no WhatsApp to be told on. It is the lead's one routine message of the
    * day, and the door counts it as such. Words: engagement/the-leads-daily-nudge.ts.
    */
-  async sendTheLeadsDailyNudge(
-    email: string, subject: string,
-    parts: { needsYou: string[]; overdueOnYourTeam: string[]; risks: string[] },
-    firstName: string | null | undefined, linkLabel: string, linkUrl: string,
-  ): Promise<'sent' | 'held' | 'suppressed'> {
-    const context: DeliveryContext = { kind: 'OTHER' };
-    const section = (heading: string, lines: string[]) => (lines.length ? `<p><strong>${escapeHtml(heading)}</strong></p>${lines.map((l) => `<p>${escapeHtml(l)}</p>`).join('')}` : '');
-    await this.sendEmail({
-      to: email,
-      subject,
-      html: this.layout(
-        `<p>Good morning ${escapeHtml(firstName?.trim() || 'there')}. Here is what is outstanding today.</p>`
-        + section('Needs you', parts.needsYou) + section('Overdue on your team', parts.overdueOnYourTeam) + section('Risks', parts.risks)
-        + `<p><a href="${linkUrl}">${escapeHtml(linkLabel)}</a></p>`,
-      ),
-    }, context, 'sendTheLeadsDailyNudge');
-    return context.outcome ?? 'sent';
-  }
-
-  /**
-   * THE DIRECT MORNING, BY EMAIL (engagement/the-direct-morning.ts; behind organizations.direct_morning_on): the same four parts as the
-   * WhatsApp summary, each under its heading, with no template around them, and the link to the board. Sent as the lead's daily
-   * summary, so it is still her one routine message of the day.
-   */
-  async sendTheDirectMorning(
-    email: string, subject: string, firstName: string | null | undefined,
-    parts: { heading: string; lines: string[] }[], linkLabel: string, linkUrl: string,
-  ): Promise<'sent' | 'held' | 'suppressed'> {
-    const context: DeliveryContext = { kind: 'OTHER' };
-    const section = (heading: string, lines: string[]) => (lines.length ? `<p><strong>${escapeHtml(heading)}</strong></p>${lines.map((l) => `<p>${escapeHtml(l)}</p>`).join('')}` : '');
-    await this.sendEmail({
-      to: email,
-      subject,
-      html: this.layout(
-        `<p>Good morning ${escapeHtml(firstName?.trim() || 'there')}.</p>`
-        + parts.map((p) => section(p.heading, p.lines)).join('')
-        + `<p><a href="${linkUrl}">${escapeHtml(linkLabel)}</a></p>`,
-      ),
-    }, context, 'sendTheLeadsDailyNudge');
+  async sendTheLeadsDailyNudge(email: string, mail: AWrittenEmail, organizationId?: string): Promise<'sent' | 'held' | 'suppressed'> {
+    const context: DeliveryContext = { kind: 'OTHER', ...(organizationId ? { organizationId } : {}) };
+    await this.sendEmail({ to: email, ...mail }, context, 'sendTheLeadsDailyNudge');
     return context.outcome ?? 'sent';
   }
 
@@ -1781,20 +1692,21 @@ export class EmailService implements OnModuleInit {
    * says them, and a link to the check-in where there is one. Three senders, so the one door knows what each is: the day's routine
    * message (counted as the day's one), a notice about a check-in, and the answer to the person's own check-in. Says what became of it.
    */
-  private whatWhatsAppCouldNotTake(text: string): string {
-    return inParagraphs(text);
+  private whatWhatsAppCouldNotTake(text: string | AWrittenEmail, linkLabel: string | null, linkUrl: string | null): string {
+    if (typeof text !== 'string') return text.html;
+    return inParagraphs(withoutItsAddress(text, linkUrl)) + (linkUrl ? button(linkUrl, linkLabel || 'Open Groundwork') : '');
   }
 
-  async sendTheRoutineMessageByEmail(email: string, subject: string, text: string, linkLabel: string | null, linkUrl: string | null, participantId?: string, replyTo?: string, /** The questions it carries (information-gaps.ts anAskKey): marked asked by this door only when the mail really goes. */ askKey?: string, /** A file the message carries, such as the weekly brief as a PDF. */ attachments?: AnAttachment[]): Promise<'sent' | 'held' | 'suppressed'> {
-    const context: DeliveryContext = { kind: 'OTHER', ...(participantId ? { participantId } : {}), ...(askKey ? { sendKey: askKey } : {}) };
+  async sendTheRoutineMessageByEmail(email: string, subject: string, text: string | AWrittenEmail, linkLabel: string | null, linkUrl: string | null, participantId?: string, replyTo?: string, /** The questions it carries (information-gaps.ts anAskKey): marked asked by this door only when the mail really goes. */ askKey?: string, /** A file the message carries, such as the weekly brief as a PDF. */ attachments?: AnAttachment[], organizationId?: string): Promise<'sent' | 'held' | 'suppressed'> {
+    const context: DeliveryContext = { kind: 'OTHER', ...(participantId ? { participantId } : {}), ...(askKey ? { sendKey: askKey } : {}), ...(organizationId ? { organizationId } : {}) };
     /* A mail that asks somebody a question carries the assistant's address as its Reply-To, so a plain reply reaches the assistant (Ebele round 1, H5: the team's asks had none and went to noreply). */
-    await this.sendEmail({ to: email, subject, html: this.layout(this.whatWhatsAppCouldNotTake(text) + (linkUrl ? `<p><a href="${linkUrl}">${escapeHtml(linkLabel || 'Open Groundwork')}</a></p>` : '')), ...(replyTo ? { replyTo } : {}), ...(attachments?.length ? { attachments } : {}) }, context, 'sendTheRoutineMessageByEmail');
+    await this.sendEmail({ to: email, subject, html: this.whatWhatsAppCouldNotTake(text, linkLabel, linkUrl), ...(replyTo ? { replyTo } : {}), ...(attachments?.length ? { attachments } : {}) }, context, 'sendTheRoutineMessageByEmail');
     return context.outcome ?? 'sent';
   }
 
-  async sendTheMessageByEmail(email: string, subject: string, text: string, linkLabel: string | null, linkUrl: string | null, participantId?: string): Promise<'sent' | 'held' | 'suppressed'> {
-    const context: DeliveryContext = { kind: 'OTHER', ...(participantId ? { participantId } : {}) };
-    await this.sendEmail({ to: email, subject, html: this.layout(this.whatWhatsAppCouldNotTake(text) + (linkUrl ? `<p><a href="${linkUrl}">${escapeHtml(linkLabel || 'Open Groundwork')}</a></p>` : '')) }, context, 'sendTheMessageByEmail');
+  async sendTheMessageByEmail(email: string, subject: string, text: string | AWrittenEmail, linkLabel: string | null, linkUrl: string | null, participantId?: string, organizationId?: string): Promise<'sent' | 'held' | 'suppressed'> {
+    const context: DeliveryContext = { kind: 'OTHER', ...(participantId ? { participantId } : {}), ...(organizationId ? { organizationId } : {}) };
+    await this.sendEmail({ to: email, subject, html: this.whatWhatsAppCouldNotTake(text, linkLabel, linkUrl) }, context, 'sendTheMessageByEmail');
     return context.outcome ?? 'sent';
   }
 
@@ -1804,17 +1716,17 @@ export class EmailService implements OnModuleInit {
    * held row. The send key is one per job, version and person, so the same files never go twice. Says what became of it, and the one door
    * records "sent" itself, at the moment the mail service takes it.
    */
-  async sendTheYearEndFiles(to: string, subject: string, text: string, files: AnAttachment[], sendKey: string, replyTo?: string, answeringNow = false): Promise<'sent' | 'held' | 'suppressed'> {
+  async sendTheYearEndFiles(to: string, subject: string, text: string, files: AnAttachment[], sendKey: string, replyTo?: string, answeringNow = false, /** Its own layout, where it has one. */ laidOut?: string): Promise<'sent' | 'held' | 'suppressed'> {
     const context: DeliveryContext = { kind: 'OTHER', sendKey, ...(answeringNow ? { answeringNow: true } : {}) };
-    const html = this.layout(inParagraphs(text));
-    await this.sendEmail({ to, subject, html, text, attachments: files, ...(replyTo ? { replyTo } : {}) }, context, 'sendTheYearEndFiles');
+    const html = laidOut ?? withAHeadline(text);
+    await this.sendEmail({ to, subject, html, ...(laidOut ? {} : { text }), attachments: files, ...(replyTo ? { replyTo } : {}) }, context, 'sendTheYearEndFiles');
     return context.outcome ?? 'sent';
   }
 
   /** The month's cashflow report, with its files, to whoever holds the duty. Nobody asked for it, so it is one of the day's messages (THE_DAYS_DIGESTS). */
-  async sendTheCashflowReport(to: string, subject: string, text: string, files: AnAttachment[], sendKey: string, replyTo?: string): Promise<'sent' | 'held' | 'suppressed'> {
+  async sendTheCashflowReport(to: string, subject: string, text: string, files: AnAttachment[], sendKey: string, replyTo?: string, laidOut?: string): Promise<'sent' | 'held' | 'suppressed'> {
     const context: DeliveryContext = { kind: 'OTHER', sendKey };
-    await this.sendEmail({ to, subject, html: this.layout(inParagraphs(text)), text, attachments: files, ...(replyTo ? { replyTo } : {}) }, context, 'sendTheCashflowReport');
+    await this.sendEmail({ to, subject, html: laidOut ?? withAHeadline(text), ...(laidOut ? {} : { text }), attachments: files, ...(replyTo ? { replyTo } : {}) }, context, 'sendTheCashflowReport');
     return context.outcome ?? 'sent';
   }
 
@@ -1825,15 +1737,15 @@ export class EmailService implements OnModuleInit {
    */
   async sendTheIntroduction(to: string, subject: string, text: string, replyTo: string, sendKey: string): Promise<'sent' | 'held' | 'suppressed'> {
     const context: DeliveryContext = { kind: 'OTHER', sendKey };
-    const html = this.layout(inParagraphs(text));
+    const html = withAHeadline(text);
     await this.sendEmail({ to, subject, html, text, ...(replyTo ? { replyTo } : {}) }, context, 'sendTheIntroduction');
     return context.outcome ?? 'sent';
   }
 
   /** A short note about the year-end work with no files: what is new, what is missing, or what waits for a decision. Counted as the day's routine message. */
-  async sendTheYearEndProgress(to: string, subject: string, text: string, replyTo?: string): Promise<'sent' | 'held' | 'suppressed'> {
+  async sendTheYearEndProgress(to: string, subject: string, text: string, replyTo?: string, laidOut?: string): Promise<'sent' | 'held' | 'suppressed'> {
     const context: DeliveryContext = { kind: 'OTHER' };
-    const html = this.layout(inParagraphs(text));
+    const html = laidOut ?? withAHeadline(text);
     await this.sendEmail({ to, subject, html, text, ...(replyTo ? { replyTo } : {}) }, context, 'sendTheYearEndProgress');
     return context.outcome ?? 'sent';
   }
@@ -1842,11 +1754,10 @@ export class EmailService implements OnModuleInit {
    * THE YEAR-END OFFER AND THE WELCOME BACK (engagement/the-new-year.ts): the lead's or the admin's routine message that day, by email when it
    * does not go on WhatsApp. It carries the assistant's address as its Reply-To, so "year-end report" or their priorities reach the assistant.
    */
-  async sendTheNewYearMessage(to: string, subject: string, text: string, replyTo?: string, sameAsOnWhatsApp = false): Promise<'sent' | 'held' | 'suppressed'> {
+  async sendTheNewYearMessage(to: string, mail: AWrittenEmail, replyTo?: string, sameAsOnWhatsApp = false): Promise<'sent' | 'held' | 'suppressed'> {
     const context: DeliveryContext = { kind: 'OTHER' };
-    const html = this.layout(inParagraphs(text));
     /* The same message as the one that just went on WhatsApp is not a second routine message, so the day's count does not hold it back. */
-    await this.sendEmail({ to, subject, html, text, ...(replyTo ? { replyTo } : {}) }, context, sameAsOnWhatsApp ? 'sendTheNewYearMessageAsWell' : 'sendTheNewYearMessage');
+    await this.sendEmail({ to, ...mail, ...(replyTo ? { replyTo } : {}) }, context, sameAsOnWhatsApp ? 'sendTheNewYearMessageAsWell' : 'sendTheNewYearMessage');
     return context.outcome ?? 'sent';
   }
 
@@ -1855,16 +1766,16 @@ export class EmailService implements OnModuleInit {
    * the Reply-To so that answering this mail comes straight back (the-assistants-address.ts owns the address). Asked for, so it is never counted as the
    * day's routine message.
    */
-  async sendTheAssistantsReply(to: string, subject: string, text: string, replyTo: string, participantId?: string, answersWhatTheyWrote = false): Promise<'sent' | 'held' | 'suppressed'> {
-    const context: DeliveryContext = { kind: 'OTHER', ...(participantId ? { participantId } : {}), ...(answersWhatTheyWrote ? { answersWhatTheyWrote } : {}) };
-    const html = this.layout(inParagraphs(text));
-    await this.sendEmail({ to, subject, html, text, replyTo }, context, 'sendTheAssistantsReply');
+  async sendTheAssistantsReply(to: string, subject: string, text: string | AWrittenEmail, replyTo: string, participantId?: string, answersWhatTheyWrote = false, ordinarySignIn = false): Promise<'sent' | 'held' | 'suppressed'> {
+    const context: DeliveryContext = { kind: 'OTHER', ...(ordinarySignIn ? { ordinarySignIn } : {}), ...(participantId ? { participantId } : {}), ...(answersWhatTheyWrote ? { answersWhatTheyWrote } : {}) };
+    const body = typeof text === 'string' ? { html: inParagraphs(text), text } : { html: text.html };
+    await this.sendEmail({ to, subject, ...body, replyTo }, context, 'sendTheAssistantsReply');
     return context.outcome ?? 'sent';
   }
 
-  async sendTheAnswerByEmail(email: string, subject: string, text: string, linkLabel: string | null, linkUrl: string | null, participantId?: string): Promise<'sent' | 'held' | 'suppressed'> {
-    const context: DeliveryContext = { kind: 'OTHER', ...(participantId ? { participantId } : {}) };
-    await this.sendEmail({ to: email, subject, html: this.layout(this.whatWhatsAppCouldNotTake(text) + (linkUrl ? `<p><a href="${linkUrl}">${escapeHtml(linkLabel || 'Open Groundwork')}</a></p>` : '')) }, context, 'sendTheAnswerByEmail');
+  async sendTheAnswerByEmail(email: string, subject: string, text: string | AWrittenEmail, linkLabel: string | null, linkUrl: string | null, participantId?: string, organizationId?: string): Promise<'sent' | 'held' | 'suppressed'> {
+    const context: DeliveryContext = { kind: 'OTHER', ...(participantId ? { participantId } : {}), ...(organizationId ? { organizationId } : {}) };
+    await this.sendEmail({ to: email, subject, html: this.whatWhatsAppCouldNotTake(text, linkLabel, linkUrl) }, context, 'sendTheAnswerByEmail');
     return context.outcome ?? 'sent';
   }
 
@@ -1873,37 +1784,32 @@ export class EmailService implements OnModuleInit {
    * name, about the person's one thing today, where it could not go on WhatsApp. Pressed by the lead, so never counted as the day's routine
    * message and never held for it; still held for quiet hours, and stopped by the person's own stop link or opt-out. Says what became of it.
    */
-  async sendTheLeadsNudge(email: string, subject: string, lines: string[], linkLabel: string, linkUrl: string, participantId: string): Promise<'sent' | 'held' | 'suppressed'> {
+  async sendTheLeadsNudge(email: string, mail: AWrittenEmail, participantId: string): Promise<'sent' | 'held' | 'suppressed'> {
     const context: DeliveryContext = { kind: 'REMINDER', participantId };
-    await this.sendEmail({
-      to: email,
-      subject,
-      html: this.layout(lines.map((l) => `<p>${escapeHtml(l)}</p>`).join('') + `<p><a href="${linkUrl}">${escapeHtml(linkLabel)}</a></p>`),
-    }, context, 'sendTheLeadsNudge');
+    await this.sendEmail({ to: email, subject: mail.subject, html: mail.html + orReply(await this.theWhatsAppLineForAParticipant(email, participantId)) }, context, 'sendTheLeadsNudge');
     return context.outcome ?? 'sent';
   }
 
   /** WHO HAS GONE QUIET, as an insight to the lead (decision 109, journeys 7 and 9). Says what became of it. Words: engagement/who-has-gone-quiet.ts. */
-  async sendWhoHasGoneQuiet(email: string, subject: string, lines: string[], linkLabel: string, linkUrl: string): Promise<'sent' | 'held' | 'suppressed'> {
-    const context: DeliveryContext = { kind: 'OTHER' };
-    await this.sendEmail({
-      to: email,
-      subject,
-      html: this.layout(lines.map((l) => `<p>${escapeHtml(l)}</p>`).join('') + `<p><a href="${linkUrl}">${escapeHtml(linkLabel)}</a></p>`),
-    }, context, 'sendWhoHasGoneQuiet');
+  async sendWhoHasGoneQuiet(email: string, mail: AWrittenEmail, organizationId?: string): Promise<'sent' | 'held' | 'suppressed'> {
+    const context: DeliveryContext = { kind: 'OTHER', ...(organizationId ? { organizationId } : {}) };
+    await this.sendEmail({ to: email, ...mail }, context, 'sendWhoHasGoneQuiet');
     return context.outcome ?? 'sent';
   }
 
   /** MISSED CHECK-INS, told to the person first (decision 136). Says what became of it. Words: grounds/missed-check-ins.ts. */
-  async sendMissedCheckIns(email: string, subject: string, lines: string[], linkLabel: string, linkUrl: string, groundId?: string): Promise<'sent' | 'held' | 'suppressed'> {
-    const context: DeliveryContext = { kind: 'OTHER' };
-    const whatsApp = groundId ? await this.theWhatsAppLine(email, { kind: 'REMINDER', groundId }, false) : '';
-    await this.sendEmail({
-      to: email,
-      subject,
-      html: this.layout(lines.filter(Boolean).map((l) => `<p>${escapeHtml(l)}</p>`).join('') + `<p><a href="${linkUrl}">${escapeHtml(linkLabel)}</a></p>` + whatsApp),
-    }, context, 'sendMissedCheckIns');
+  async sendMissedCheckIns(email: string, mail: AWrittenEmail, groundId?: string): Promise<'sent' | 'held' | 'suppressed'> {
+    const context: DeliveryContext = { kind: 'OTHER', ...(await this.theOrganisationOf(groundId)) };
+    const whatsApp = groundId ? await this.theWhatsAppLine(email, { kind: 'REMINDER', groundId }, false) : null;
+    await this.sendEmail({ to: email, subject: mail.subject, html: mail.html + orReply(whatsApp) }, context, 'sendMissedCheckIns');
     return context.outcome ?? 'sent';
+  }
+
+  /** The organisation a check-in is in, for an email whose button does not open it. */
+  private async theOrganisationOf(groundId?: string | null): Promise<{ organizationId?: string }> {
+    if (!groundId) return {};
+    const g = await Promise.resolve().then(() => this.prisma.ground.findUnique({ where: { id: groundId }, select: { organizationId: true } })).catch(() => null);
+    return about(g?.organizationId ?? undefined) ?? {};
   }
 
   /**
@@ -1912,17 +1818,21 @@ export class EmailService implements OnModuleInit {
    * moment a new session becomes available, carrying context from the last
    * check-in so the person doesn't have to remember where they left off.
    */
-  async sendSessionReady(email: string, groundLabel: string, checkInUrl: string, simplerWords?: boolean | null, missed?: string[] | null, groundId?: string, opening?: { subject: string; line: string } | null): Promise<string | undefined> {
-    const words = THE_EMAILS.nextCheckInOpen(simplerWords);
+  async sendSessionReady(email: string, groundLabel: string, checkInUrl: string, simplerWords?: boolean | null, missed?: string[] | null, groundId?: string, opening?: { subject: string; line: string } | null, firstName?: string | null): Promise<string | undefined> {
     /* No "Last time: ..." line (NL-007). It quoted the person's own last record entry into a mailbox
        their administrators can read, forward and export - the one thing the product promises not to do. */
-    /* The missed-check-ins notice (decision 136) rides in the opening rather than as a second email the same day (reviewer, 14 October). */
-    const theMissed = (missed ?? []).filter((l) => l.trim()).map((l) => `<p>${escapeHtml(l)}</p>`).join('');
+    const first = aFirstNameOf(firstName);
     return this.sendEmail({
       to: email,
-      /* The direct morning's personal opening, where the caller gives one; without it, as before. */
-      subject: opening ? opening.subject : `Your next check-in is open: ${groundLabel}`,
-      html: this.layout(`${opening ? `<p>${escapeHtml(opening.line)}</p>` : `<p>${words.before} <strong>${escapeHtml(groundLabel)}</strong>${words.after}</p>`}${theMissed}<p><a href="${checkInUrl}">Check in</a></p>${groundId ? await this.theWhatsAppLine(email, { kind: 'REMINDER', groundId }, false) : ''}`),
+      /* The direct morning's personal opening, where the caller gives one: the one thing that matters to them today. */
+      subject: opening ? opening.subject : `Your check-in is open: ${groundLabel}`,
+      html: headline(`Time to check in${first ? `, ${first}` : ''}`)
+        + (opening ? quoted(opening.line) : '')
+        + say(t`${b(groundLabel)} is open. It takes ${ABOUT_HOW_LONG}, and your answers keep the team’s report up to date.`)
+        /* The missed-check-ins notice (decision 136) rides in the opening rather than as a second email the same day (reviewer, 14 October). */
+        + sayAll(...(missed ?? []))
+        + button(checkInUrl, 'Check in')
+        + orReply(groundId ? await this.theWhatsAppLine(email, { kind: 'REMINDER', groundId }, false) : null),
     }, undefined, 'sendSessionReady');
   }
 
@@ -1937,25 +1847,21 @@ export class EmailService implements OnModuleInit {
   async sendLateCorrectionNotice(email: string, groundLabel: string, groundUrl: string): Promise<void> {
     await this.sendEmail({
       to: email,
-      subject: `Somebody added to what they said on "${groundLabel}"`,
-      html: this.layout(
-        `<p>One of the parties on <strong>${escapeHtml(groundLabel)}</strong> corrected their account after you had already seen the shared report.</p>
-         <p>The report now shows this as an update, flagged with when it happened - it does not show what was changed in their own words.</p>
-         <p><a href="${groundUrl}" style="${MAIL_BUTTON}">Open the report</a></p>`,
-      ),
+      subject: `The ${groundLabel} report has changed`,
+      html: headline('The report has changed since you read it')
+        + say(t`Somebody in ${b(groundLabel)} corrected something they said. The report is up to date now. It shows when the change was made, but not what they changed.`)
+        + button(groundUrl, 'Read the new version'),
     }, undefined, 'sendLateCorrectionNotice');
   }
 
   /** To the person a performance check-in is about, when it is handed to somebody else to run (Hafsah, 26 December 2026). */
-  async sendWhoRunsItNow(email: string, firstName: string | null, groundLabel: string, leadName: string, groundUrl: string): Promise<void> {
+  async sendWhoRunsItNow(email: string, _firstName: string | null, groundLabel: string, leadName: string, groundUrl: string): Promise<void> {
     await this.sendEmail({
       to: email,
-      subject: `${leadName} now runs "${groundLabel}"`,
-      html: this.layout(
-        `<p>Hello${firstName ? ` ${escapeHtml(firstName)}` : ''},</p>
-         <p>${escapeHtml(leadName)} now runs your check-in <strong>${escapeHtml(groundLabel)}</strong>. What you have said in it is kept, and ${escapeHtml(leadName)} can read it.</p>
-         <p><a href="${groundUrl}" style="${MAIL_BUTTON}">Open the check-in</a></p>`,
-      ),
+      subject: `${leadName} now runs your check-in`,
+      html: headline(`${leadName} now runs your check-in`)
+        + say(t`${leadName} has taken over ${b(groundLabel)}. What you said before is kept, and ${leadName} can read it.`)
+        + button(groundUrl, 'Open the check-in'),
     }, undefined, 'sendWhoRunsItNow');
   }
 
@@ -1963,13 +1869,8 @@ export class EmailService implements OnModuleInit {
   async sendActivationReminder(email: string, groundLabel: string, groundUrl: string): Promise<void> {
     await this.sendEmail({
       to: email,
-      subject: `The shared picture for "${groundLabel}" is waiting for you`,
-      html: this.layout(
-        `<p>All accounts are in for <strong>${escapeHtml(groundLabel)}</strong> and the shared report has been generated.</p>
-         <p>The report shows where accounts agree, where they differ, and what is still unresolved. The people in the check-in can read what each person said.</p>
-         <p>Open the check-in to read and release the report to all parties.</p>
-         <p><a href="${groundUrl}" style="${MAIL_BUTTON}">Read and release the report</a></p>`,
-      ),
+      subject: 'Your report is waiting for you',
+      html: headline('Everybody has answered') + say(t`Read the report for ${b(groundLabel)}, then share it.`) + button(groundUrl, 'Read and share it'),
     }, undefined, 'sendActivationReminder');
   }
 
@@ -1987,10 +1888,17 @@ export class EmailService implements OnModuleInit {
     if (partial) { this.logger.log(`Not sending "${partial.subject}": a partial count goes in the lead's board and summary, not by email.`); return; }
     /* What they reported, the customers, units and money, where the lead may read it on her board. */
     const reported = about ? await whatTheyReported(this.prisma, about, participantName.trim().split(/\s+/)[0] || participantName) : [];
+    const first = aFirstNameOf(participantName) ?? participantName;
+    const everybody = !left || left.count <= 0;
+    const inIt = progress?.ofHowMany ?? 0;
+    const said = everybody ? 'Everybody has checked in' : `${first} has checked in`;
     await this.sendEmail({
       to: adminEmail,
-      subject: `${participantName} has checked in on ${groundLabel}`,
-      html: this.layout(somebodyCheckedInDirectly({ name: participantName, label: groundLabel, reported, stillToCome: left && left.count > 0 ? haveNotCheckedInSaid(left) : null, url: groundUrl })),
+      subject: `${said}: ${groundLabel}`,
+      html: headline(said)
+        + (everybody && inIt > 1 && progress!.answered.length === inIt ? aNumber({ colour: 'green', n: inIt, after: `of ${inIt} answered`, picture: circles(inIt, inIt) }) : '')
+        + sayAll([everybody && inIt > 1 ? `${first} was the last.` : '', ...reported].filter(Boolean).join(' '), everybody ? null : haveNotCheckedInSaid(left!))
+        + button(groundUrl, 'Read the check-in'),
     }, undefined, 'sendParticipantCheckedIn');
   }
 
@@ -2002,17 +1910,9 @@ export class EmailService implements OnModuleInit {
    * rule that it is never a count, belong with the decision to send it rather than
    * with the mail. Here it is only wrapped and posted.
    */
-  async sendWhoHasNotStarted(email: string, subject: string, text: string): Promise<'sent' | 'held' | 'suppressed'> {
-    const escaped = text
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
-    const context: DeliveryContext = { kind: 'OTHER' };
-    await this.sendEmail({
-      to: email,
-      subject,
-      html: this.layout(escaped.split('\n').map((l) => `<p>${l || '&nbsp;'}</p>`).join('')),
-    }, context, 'sendWhoHasNotStarted');
+  async sendWhoHasNotStarted(email: string, mail: AWrittenEmail, organizationId?: string): Promise<'sent' | 'held' | 'suppressed'> {
+    const context: DeliveryContext = { kind: 'OTHER', ...(organizationId ? { organizationId } : {}) };
+    await this.sendEmail({ to: email, ...mail }, context, 'sendWhoHasNotStarted');
     return context.outcome ?? 'sent';
   }
 
@@ -2027,24 +1927,21 @@ export class EmailService implements OnModuleInit {
    * WHICH CHECK-IN, WHO RUNS IT AND WHERE (messages test, 19 October, finding 16): "Somebody shared a Groundwork check-in with you" named
    * nothing. What the join page itself shows whoever has the link, and nothing about whether the address has an account here.
    */
-  async sendJoinConfirmation(email: string, token: string, about: { firstName?: string | null; checkInLabel?: string | null; leadName?: string | null; organisationName?: string | null } = {}): Promise<void> {
-    const url = `${this.frontendUrl}/join/confirm?token=${token}`;
-    const label = (about.checkInLabel ?? '').trim();
-    const lead = (about.leadName ?? '').trim();
-    const org = (about.organisationName ?? '').trim();
-    const where = label
-      ? `<p>${greeting(about.firstName ?? null)}</p><p>This address was entered on the join page of <strong>"${escapeHtml(label)}"</strong>, a check-in${lead ? ` ${escapeHtml(lead)} runs` : ''}${org && !isAMadeUpWorkspaceName(org) ? ` at ${escapeHtml(org)}` : ''}.</p>`
-      : `<p>Somebody shared a Groundwork check-in with you and this address was entered to join it.</p>`;
+  async sendJoinConfirmation(email: string, token: string, known: { firstName?: string | null; checkInLabel?: string | null; leadName?: string | null; organisationName?: string | null; organizationId?: string | null } = {}): Promise<void> {
+    const label = (known.checkInLabel ?? '').trim();
+    const lead = (known.leadName ?? '').trim();
+    const org = (known.organisationName ?? '').trim();
+    const at = org && !isAMadeUpWorkspaceName(org) ? ` at ${org}` : '';
     await this.sendEmail({
       to: email,
-      subject: label ? `Your check-in for "${label}"` : 'Your Groundwork check-in',
-      html: this.layout(
-        `${where}
-         <p>Opening the link below starts your check-in. It lasts 24 hours and works once.</p>
-         <p><a href="${url}">Start my check-in</a></p>
-         <p style="color:#4E4236;font-size:13px;">If you did not ask for this, nothing has been created and you can ignore it.</p>`,
-      ),
-    }, undefined, 'sendJoinConfirmation');
+      subject: label ? `Start your check-in: ${label}` : 'Start your check-in',
+      html: headline('Ready to start your check-in?')
+        + say(!label ? 'Somebody shared a check-in with you, and this email address was entered to join it.'
+          : lead ? t`${lead} runs ${b(label)}${at}. Somebody entered this email address to join it.`
+            : t`Somebody entered this email address to join ${b(label)}${at}.`)
+        + button(`${this.frontendUrl}/join/confirm?token=${token}`, 'Start my check-in')
+        + small('The link works once, for 24 hours. Didn’t ask for it? Ignore this email. Nothing has been created.'),
+    }, about(known.organizationId), 'sendJoinConfirmation');
   }
 
   /**
@@ -2058,16 +1955,8 @@ export class EmailService implements OnModuleInit {
    *
    * There is one now, it belongs to whoever runs the check-in, and this says so.
    */
-  async sendStalledNotification(email: string, groundLabel: string, groundUrl: string, subjectLine?: string): Promise<void> {
-    await this.sendEmail({
-      to: email,
-      subject: subjectLine ?? `"${groundLabel}" ran out of time`,
-      html: this.layout(
-        `<p>The check-in <strong>${escapeHtml(groundLabel)}</strong> has passed the time it was given, so nothing can be added to it right now.</p>
-         <p>Everything already answered is kept, exactly as it is. Whoever runs this check-in can give it more time, and it opens again from where it left off.</p>
-         <p><a href="${groundUrl}">View check-in</a></p>`,
-      ),
-    }, undefined, 'sendStalledNotification');
+  async sendStalledNotification(email: string, groundLabel: string, groundUrl: string, theLead?: { answered: number; of: number } | null, leadFirstName?: string | null): Promise<void> {
+    await this.sendEmail({ to: email, ...theCheckInClosed(groundLabel, groundUrl, theLead ?? null, aFirstNameOf(leadFirstName)) }, undefined, 'sendStalledNotification');
   }
 
   /**
@@ -2079,15 +1968,14 @@ export class EmailService implements OnModuleInit {
    * in."
    */
   async sendReopenedNotification(email: string, groundLabel: string, groundUrl: string, endsAt: Date | null): Promise<void> {
-    const until = endsAt ? ` It now runs until ${whenItWas(endsAt, 'day')}.` : '';
+    const groundId = /\/grounds\/([A-Za-z0-9-]+)/.exec(groundUrl)?.[1];
     await this.sendEmail({
       to: email,
-      subject: `"${groundLabel}" is open again`,
-      html: this.layout(
-        `<p><strong>${escapeHtml(groundLabel)}</strong> has been given more time and is open again.${escapeHtml(until)}</p>
-         <p>Everything already in it is still there. If it was your turn before, it is your turn now.</p>
-         <p><a href="${groundUrl}">Check in</a></p>`,
-      ),
+      subject: `${groundLabel} is open again`,
+      html: headline(`${groundLabel} is open again`)
+        + sayAll(`${endsAt ? `It now runs until ${whenItWas(endsAt, 'weekdayAndDay')}. ` : ''}Everything already in it is still there.`, 'Hadn’t finished? You can carry on now.')
+        + button(groundUrl, 'Check in')
+        + orReply(groundId ? await this.theWhatsAppLine(email, { kind: 'REMINDER', groundId }, false) : null),
     }, undefined, 'sendReopenedNotification');
   }
 
@@ -2101,43 +1989,37 @@ export class EmailService implements OnModuleInit {
    * time to do something.
    */
   async sendTimeRunningOut(email: string, groundLabel: string, groundUrl: string, endsAt: Date, daysLeft: number): Promise<void> {
-    const when = whenItWas(endsAt, 'day');
     await this.sendEmail({
       to: email,
-      subject: `"${groundLabel}" runs out in ${daysLeft} day${daysLeft === 1 ? '' : 's'}`,
-      html: this.layout(
-        `<p><strong>${escapeHtml(groundLabel)}</strong> is set to finish on ${escapeHtml(when)}. After that nothing can be added to it until somebody gives it more time.</p>
-         <p>If people are still checking in, give it more time now and nothing is interrupted.</p>
-         <p><a href="${groundUrl}">Give it more time</a></p>`,
-      ),
+      subject: `${groundLabel} ends in ${daysLeft} day${daysLeft === 1 ? '' : 's'}`,
+      html: headline(`${groundLabel} is about to end`)
+        + aNumber({ colour: 'amber', n: daysLeft, after: `day${daysLeft === 1 ? '' : 's'} left`, below: `It ends on ${whenItWas(endsAt, 'weekdayAndDay')}.` })
+        + say('After that, nobody can add anything. Are people still checking in? Give it more time now and nothing stops.')
+        + button(groundUrl, 'Give it more time'),
     }, undefined, 'sendTimeRunningOut');
   }
 
   /** Someone proposed an end state and the recipient has not yet confirmed. (GW-22) */
-  async sendResolutionProposal(email: string, proposerLabel: string, endState: string, groundUrl: string, scenario?: string | null, who?: TheEndingIsAbout | null): Promise<void> {
-    const endStateLabel = this.endStateLabel(endState, scenario, who);
+  async sendResolutionProposal(email: string, proposerLabel: string, endState: string, groundUrl: string, scenario?: string | null, who?: TheEndingIsAbout | null, about: { label?: string | null; leadName?: string | null } = {}): Promise<void> {
+    const ending = this.endStateLabel(endState, scenario, who);
     await this.sendEmail({
       to: email,
-      subject: `${proposerLabel} suggested how to wrap this up`,
-      html: this.layout(
-        `<p><strong>${escapeHtml(proposerLabel)}</strong> suggested how this ends.${endStateLabel ? ` <em>${escapeHtml(endStateLabel)}</em>` : ''}</p>
-         <p>Whoever runs the check-in decides how it ends. Have a look, and if you see it differently, say so in your own check-in - what you said stays on the record beside what they decided.</p>
-         <p><a href="${groundUrl}">Have a look</a></p>`,
-      ),
+      subject: `${proposerLabel} suggested how to finish ${about.label?.trim() || 'your check-in'}`,
+      html: headline(`${proposerLabel} suggested how to finish`)
+        + (ending ? quoted(ending, proposerLabel) : '')
+        + say(`${about.leadName?.trim() || 'Whoever runs the check-in'} decides how it ends.`)
+        + button(groundUrl, 'Have a look'),
     }, undefined, 'sendResolutionProposal');
   }
 
   /** Ground closed. All parties confirmed the same end state. (GW-50) */
   async sendGroundClosed(email: string, groundLabel: string, endState: string, groundUrl: string, scenario?: string | null, who?: TheEndingIsAbout | null): Promise<void> {
-    const endStateLabel = this.endStateLabel(endState, scenario, who);
+    const ending = this.endStateLabel(endState, scenario, who);
     await this.sendEmail({
       to: email,
-      subject: `"${groundLabel}" is now closed`,
-      html: this.layout(
-        `<p><strong>${escapeHtml(groundLabel)}</strong> has been closed.${endStateLabel ? ` ${escapeHtml(theOutcomeIsThat(endStateLabel))}` : ''}</p>
-         <p>Everything in the check-in is kept, and the people in it can still read it.</p>
-         <p><a href="${groundUrl}">View the check-in</a></p>`,
-      ),
+      subject: `${groundLabel} is closed`,
+      html: headline(`${groundLabel} is closed`) + (ending ? quoted(ending, 'How it ended') : '')
+        + say('Everything in it is kept, and you can still read it.') + button(groundUrl, 'See the check-in'),
     }, undefined, 'sendGroundClosed');
   }
 
@@ -2145,12 +2027,9 @@ export class EmailService implements OnModuleInit {
   async sendFeedbackRequest(email: string, groundLabel: string, feedbackUrl: string): Promise<void> {
     await this.sendEmail({
       to: email,
-      subject: `One question about "${groundLabel}"`,
-      html: this.layout(
-        `<p>Now that <strong>${escapeHtml(groundLabel)}</strong> has closed: did the process help you reach an outcome that felt fair and grounded in what was actually said?</p>
-         <p>Your answer takes 20 seconds and helps us make every future check-in better.</p>
-         <p><a href="${feedbackUrl}">Share your view</a></p>`,
-      ),
+      subject: `Did ${groundLabel} help?`,
+      html: headline('Did it help?') + say(t`${b(groundLabel)} has closed. Did it get you to a fair result, based on what people really said?`)
+        + button(feedbackUrl, 'Answer in 20 seconds') + small('Your answer helps make the next one better.'),
     }, undefined, 'sendFeedbackRequest');
   }
 
@@ -2161,16 +2040,13 @@ export class EmailService implements OnModuleInit {
    * weeks after it are over, or its team started on a plan) and somebody needs a check-in.
    */
   async sendPaymentRequestEmail(adminEmail: string, orgName: string, groundId: string): Promise<void> {
-    const billingUrl = `${this.frontendUrl}/billing?groundId=${groundId}`;
     await this.sendEmail({
       to: adminEmail,
-      subject: 'Add a card to open more check-ins on Groundwork',
+      subject: 'Your team can’t open new check-ins',
       /* There is no count of free check-ins (22 November 2026): what happened is that nothing covers the organisation. */
-      html: this.layout(
-        `<p>Your organisation, <strong>${escapeHtml(orgName)}</strong>, has no plan yet, so your team cannot open new check-ins.</p>
-         <p>Every record stays yours. Choosing a plan lets your team open more check-ins and add more people.</p>
-         <p><a href="${billingUrl}">Add a card</a></p>`,
-      ),
+      html: headline('Your team can’t open new check-ins')
+        + sayAll(`${theOrgSaid(orgName)} doesn’t have a plan yet. Choose one to open more check-ins and add more people.`, 'Everything you already have is still yours.')
+        + button(`${this.frontendUrl}/billing?groundId=${groundId}`, 'Add a card'),
     }, undefined, 'sendPaymentRequestEmail');
   }
 
@@ -2178,190 +2054,148 @@ export class EmailService implements OnModuleInit {
   /**
    * The person who tried to check in is named, never shown by their address (decision 115): `who` is their name, or null for "Somebody you invited".
    */
-  async sendParticipantBlockedNudge(adminEmail: string, groundLabel: string, who: string | null, groundUrl: string): Promise<void> {
+  async sendParticipantBlockedNudge(adminEmail: string, groundLabel: string, who: string | null, groundUrl: string, organisationName?: string | null): Promise<void> {
     const name = who?.trim() || 'Somebody you invited';
+    const org = organisationName ? theOrgSaid(organisationName) : 'your organisation';
     await this.sendEmail({
       to: adminEmail,
-      subject: `${name} tried to check in and could not`,
-      html: this.layout(
-        `<p><strong>${escapeHtml(name)}</strong> tried to check in on <strong>${escapeHtml(groundLabel)}</strong> but your organisation has no plan yet.</p>
-         <p>Resubscribe or apply an access code to unblock them. Nothing they have said is lost.</p>
-         <p><a href="${groundUrl}">Go to the check-in</a></p>`,
-      ),
+      subject: `${name} tried to check in and couldn’t`,
+      html: headline(`${name} couldn’t check in`)
+        + say(t`They tried to check in on ${b(groundLabel)}, but ${org} doesn’t have a plan. Choose a plan or enter an access code, and they can carry on.`)
+        + say('Nothing they have said is lost.')
+        + button(groundUrl, 'Fix this'),
     }, undefined, 'sendParticipantBlockedNudge');
   }
 
   /** Payment failed notice sent to the org admin. */
-  async sendPaymentFailed(adminEmail: string, orgName: string): Promise<void> {
+  async sendPaymentFailed(adminEmail: string, _orgName: string): Promise<void> {
     await this.sendEmail({
       to: adminEmail,
-      subject: `Action required: payment could not be processed for ${orgName}`,
-      html: this.layout(
-        `<p>We were unable to charge the card on file. Please update your payment method within 7 days to keep your team's access active. Your records are safe regardless of payment status.</p>
-         <p><a href="${this.frontendUrl}/billing">Update payment method</a></p>`,
-      ),
+      subject: 'Your payment didn’t go through',
+      html: headline('Your payment didn’t go through')
+        + say(t`We couldn’t charge your card. Please update it within ${b('7 days')} so your team can keep using Groundwork.`)
+        + say('Your records are safe either way.')
+        + button(`${this.frontendUrl}/billing`, 'Update your card'),
     }, undefined, 'sendPaymentFailed');
   }
 
   /** Billing change notification. Sent when the plan changes. */
-  async sendBillingChangeNotification(to: string, name: string, changeDescription: string): Promise<void> {
+  async sendBillingChangeNotification(to: string, change: { headline: string; lines: string[] }): Promise<void> {
     await this.sendEmail({
       to,
-      subject: 'Your Groundwork plan has changed',
-      html: this.layout(
-        `<p>${greeting(name)}</p>
-         <p>${changeDescription}</p>
-         <p>Your records are unaffected by billing changes. If you have questions about your plan, visit the billing page in your workspace settings.</p>
-         <p><a href="${this.frontendUrl}/billing">View billing</a></p>`,
-      ),
+      subject: 'Your plan has changed',
+      html: headline(change.headline) + sayAll(...change.lines) + button(`${this.frontendUrl}/billing`, 'See your plan'),
     }, undefined, 'sendBillingChangeNotification');
   }
 
   /** Record-portability notice sent when an org account is cancelled. Sent to the individual user. */
-  async sendRecordPortabilityNotice(userEmail: string, firstName: string, downloadUrl: string): Promise<void> {
+  async sendRecordPortabilityNotice(userEmail: string, _firstName: string, downloadUrl: string, organisationName?: string | null): Promise<void> {
     await this.sendEmail({
       to: userEmail,
-      subject: 'What you shared on Groundwork is yours to keep',
-      html: this.layout(
-        `<p>${greeting(firstName)} Your organisation's Groundwork subscription has been cancelled.</p>
-         <p>Your record does not disappear. It belongs to you. Sign in and download it from your settings: <a href="${downloadUrl}">what Groundwork holds about you</a>.</p>`,
-      ),
+      subject: 'What you shared is yours to keep',
+      html: headline('What you shared is yours to keep')
+        + say(`${organisationName ? theOrgSaid(organisationName) : 'Your organisation'} has cancelled its plan. Your record doesn’t disappear. You can sign in and download everything Groundwork holds about you.`)
+        + button(downloadUrl, 'Download my record'),
     }, undefined, 'sendRecordPortabilityNotice');
   }
 
   /** Sent when an org successfully subscribes to a plan. */
   async sendSubscriptionConfirmed(email: string, plan: string, renewalDate: Date): Promise<void> {
-    const planLabel = plan.replace('_', ' ').toLowerCase();
-    /* ISO order, because the recipient's zone is not known on a billing mail and "March 5" is a different day on two continents. */
-    const renewal = onTheDay(renewalDate);
     await this.sendEmail({
       to: email,
-      subject: 'Your Groundwork organisation subscription is active',
-      html: this.layout(
-        `<p>Thank you for supporting Groundwork.</p>
-         <p>Your organisation is now on the <strong>${planLabel}</strong> plan. Unlimited check-ins and unlimited check-ins are active for your team.</p>
-         <p>Your next billing date is ${renewal}. You can pause or cancel your subscription at any time from your billing page.</p>
-         <p>Your payment helps us continue building a product that helps teams align, make better decisions, and solve problems together.</p>
-         <p><a href="${this.frontendUrl}/billing">View your subscription</a></p>`,
-      ),
+      subject: `You’re on the ${thePlanSaid(plan)} plan`,
+      html: headline(`Thank you. You’re on the ${thePlanSaid(plan)} plan`)
+        + facts([['Check-ins', 'No limit'], ['Next payment', whenItWas(renewalDate, 'dayAndMonthLong')]])
+        + say('You can pause or cancel any time on the billing page.')
+        + button(`${this.frontendUrl}/billing`, 'See your plan'),
     }, undefined, 'sendSubscriptionConfirmed');
   }
 
   /** Sent when an org cancels their subscription. */
   async sendSubscriptionCancelled(email: string, plan: string): Promise<void> {
-    const planLabel = plan.replace('_', ' ').toLowerCase();
-    /* The light prototype's words. There is no free plan to go back to: the only free plan is the free trial (22 November 2026). */
-    const after = 'Check-ins pause until you subscribe again. Nothing is deleted, and every record stays readable.';
     await this.sendEmail({
       to: email,
-      subject: 'Your Groundwork subscription has been cancelled',
-      html: this.layout(
-        `<p>Your <strong>${planLabel}</strong> subscription has been cancelled.</p>
-         <p>${after}</p>
-         <p>If you want to carry on as a team, you can subscribe again at any time.</p>
-         <p><a href="${this.frontendUrl}/billing">Go to billing</a></p>`,
-      ),
+      subject: 'Your plan is cancelled',
+      /* There is no free plan to go back to: the only free plan is the free trial (22 November 2026). */
+      html: headline('Your plan is cancelled')
+        + say(t`Your ${b(thePlanSaid(plan))} plan has ended, so no new check-ins will open. Nothing is deleted, and you can still read everything.`)
+        + say('You can start again any time.')
+        + button(`${this.frontendUrl}/billing`, 'Go to billing'),
     }, undefined, 'sendSubscriptionCancelled');
   }
 
   /** Sent when a subscription payment fails. */
   async sendSubscriptionPaymentFailed(email: string, plan: string, portalUrl: string): Promise<void> {
-    const planLabel = plan.replace('_', ' ').toLowerCase();
     await this.sendEmail({
       to: email,
-      subject: 'Action required: payment failed for your Groundwork subscription',
-      html: this.layout(
-        `<p>We were unable to charge the card on file for your <strong>${planLabel}</strong> subscription.</p>
-         <p>Your subscription will be paused if payment is not resolved. Please update your payment method to keep your organisation's access active.</p>
-         <p>Your records are safe regardless of payment status.</p>
-         <p><a href="${portalUrl}">Update payment method</a></p>`,
-      ),
+      subject: 'Your payment didn’t go through',
+      html: headline('Your payment didn’t go through')
+        + say(t`We couldn’t charge your card for the ${b(thePlanSaid(plan))} plan. Please update it, or your plan will pause.`)
+        + say('Your records are safe either way.')
+        + button(portalUrl, 'Update your card'),
     }, undefined, 'sendSubscriptionPaymentFailed');
   }
 
   /** Sent when a subscription renews successfully. */
-  async sendSubscriptionRenewal(email: string, plan: string, amountCents: number, nextRenewal: Date | null, lines: string[] = []): Promise<void> {
-    const planLabel = plan.replace('_', ' ').toLowerCase();
-    const amount = inDollars(amountCents);
-    const next = nextRenewal ? onTheDay(nextRenewal) : 'your next billing date';
-    /* Fix list item 6: what the payment was for, one sentence a line, from the invoice ("3 extra seats, 15.00 USD."). */
-    const what = lines.length ? `<p>This payment was for:</p><ul>${lines.map((l) => `<li>${escapeHtml(l)}</li>`).join('')}</ul>` : '';
+  async sendSubscriptionRenewal(email: string, plan: string, amountCents: number, nextRenewal: Date | null, lines: AReceiptLine[] = []): Promise<void> {
     await this.sendEmail({
       to: email,
-      subject: `Groundwork subscription renewed: ${amount}`,
-      html: this.layout(
-        `<p>Your <strong>${planLabel}</strong> subscription has renewed. ${amount} has been charged to the card on file.</p>
-         ${what}
-         <p>Your next renewal is ${next}. You can pause or cancel at any time from your billing page.</p>
-         <p><a href="${this.frontendUrl}/billing">View billing</a></p>`,
-      ),
+      subject: `Receipt: ${inDollars(amountCents)} for Groundwork`,
+      html: headline('Your receipt')
+        /* Fix list item 6: what the payment was for, one line each, from the invoice. */
+        + facts([
+          ...(lines.length ? lines : [[`${thePlanSaid(plan)} plan`, inDollars(amountCents)] as const]),
+          ['Total paid', inDollars(amountCents)],
+          nextRenewal && ['Next payment', whenItWas(nextRenewal, 'dayAndMonthLong')],
+        ])
+        + say('Paid with the card on file. You can pause or cancel any time on the billing page.')
+        + button(`${this.frontendUrl}/billing`, 'See billing'),
     }, undefined, 'sendSubscriptionRenewal');
   }
 
   /** Sent when a check-in's session balance reaches 1. */
-  async sendApproachingSessionLimit(email: string, groundLabel: string, groundUrl: string): Promise<void> {
+  async sendApproachingSessionLimit(email: string, groundLabel: string, _groundUrl: string): Promise<void> {
     await this.sendEmail({
       to: email,
-      subject: `One check-in left on ${groundLabel}`,
-      html: this.layout(
-        `<p>Your check-in <strong>${escapeHtml(groundLabel)}</strong> has one more check-in to run.</p>
-         <p>Subscribe before your team's next check-in to keep this check-in running.</p>
-         <p><a href="${groundUrl}">Go to your check-in</a></p>`,
-      ),
+      subject: `1 check-in left: ${groundLabel}`,
+      html: headline('One check-in left')
+        + aNumber({ colour: 'amber', n: 1, after: 'more before you need a plan', below: groundLabel })
+        + say('Choose a plan before your team’s next one, so it doesn’t stop.')
+        + button(`${this.frontendUrl}/billing`, 'Choose a plan'),
     }, undefined, 'sendApproachingSessionLimit');
   }
 
   /** Sent when an org hits its plan member cap on invite. */
   async sendMemberCapWarning(email: string, plan: string, currentCount: number, capCount: number): Promise<void> {
-    const planLabel = plan.replace('_', ' ').toLowerCase();
     await this.sendEmail({
       to: email,
-      subject: 'Your Groundwork plan has reached its member limit',
-      html: this.layout(
-        `<p>Your <strong>${planLabel}</strong> plan supports up to ${capCount} members. You currently have ${currentCount} members.</p>
-         <p>To add more members, upgrade your organisation plan.</p>
-         <p><a href="${this.frontendUrl}/billing">Upgrade your organisation</a></p>`,
-      ),
+      subject: 'Your plan is full',
+      html: headline('Your plan is full')
+        + aNumber({ colour: 'blue', n: currentCount, after: `of ${capCount} people`, below: `Everybody the ${thePlanSaid(plan)} plan allows.` })
+        + say('To add more people, move to a bigger plan.')
+        + button(`${this.frontendUrl}/billing`, 'See bigger plans'),
     }, undefined, 'sendMemberCapWarning');
   }
 
   /** Absence reminder. Sent when a participant has consecutively missed multiple check-ins. */
   async sendAbsenceReminder(
     to: string,
-    name: string,
+    _name: string,
     groundName: string,
-    /* Still taken, still true, and deliberately not said to them any more - see the note on the
-       body below. Kept in the signature because the caller counts it and the log line wants it. */
+    /* Still taken, still true, and deliberately not said to them: a count of their misses is an attendance register, in the one mail where
+       being told off guarantees no reply. Kept because the caller counts it and the log line wants it. */
     missedCount: number,
-    /**
-     * A WAY BACK IN, WHICH THIS EMAIL DID NOT HAVE.
-     *
-     * It said "sign in to Groundwork to add your version" and carried no link at all — sent
-     * to the one person in the product least likely to find their own way back, after three
-     * missed rounds. Every other reminder carries the check-in; this one asked them to go
-     * and look for it.
-     */
+    /** A way back in: this goes to the person least likely to find their own. */
     checkInUrl: string,
     context?: DeliveryContext,
   ): Promise<void> {
     await this.sendEmail({
       to,
-      subject: `Still time to say how ${groundName} is going`,
-      html: this.layout(
-        /*
-        * THIS ONE GOES TO THE PERSON LEAST LIKELY TO WANT IT.
-        *
-        * It counted their misses to them - "you have missed 2 check-ins in a row", "your record is
-        * incomplete" - which is an attendance register, and the one mail where being told off
-        * guarantees no reply. The count is still true and still useful to us; it is not what this
-        * person needs to read. What they need is that it is not too late and nobody has seen
-        * anything yet.
-        */
-       `<p>${greeting(name)}</p>
-         <p>We have not heard from you on <strong>${groundName}</strong> in a while.</p>
-         <p>There is still time. The shared picture cannot show what you are seeing until you say it.</p>
-         <p><a href="${checkInUrl}">Say how it is going</a></p>`,
-      ),
+      subject: `There’s still time: ${groundName}`,
+      html: headline('We haven’t heard from you in a while')
+        + say(t`There’s still time to say how ${b(groundName)} is going. The report can’t show what you’re seeing until you tell us.`)
+        + button(checkInUrl, 'Say how it’s going')
+        + orReply(context?.participantId ? await this.theWhatsAppLineForAParticipant(to, context.participantId) : await this.theWhatsAppLine(to, context, false)),
     }, undefined, 'sendAbsenceReminder');
   }
 
@@ -2374,49 +2208,15 @@ export class EmailService implements OnModuleInit {
     return theEndingSaid(scenario ?? null, value, who);
   }
 
-  async sendCodeExpiryReminder(
-    email: string,
-    firstName: string,
-    code: string,
-    daysRemaining: number,
-    groundsCreated: number,
-  ): Promise<void> {
-    const isCreateNudge = groundsCreated === 1 && daysRemaining === 14;
-    const subject = isCreateNudge
-      ? `Your access code expires in ${daysRemaining} days - create another check-in`
-      : `Your access code expires in ${daysRemaining} day${daysRemaining !== 1 ? 's' : ''}`;
-
-    const urgencyNote =
-      daysRemaining <= 3
-        ? `<p style="color:#791F1F;font-weight:700;">Your code expires in ${daysRemaining} day${daysRemaining !== 1 ? 's' : ''}. Act now to avoid losing access.</p>`
-        : `<p>Your code expires in <strong>${daysRemaining} day${daysRemaining !== 1 ? 's' : ''}</strong>.</p>`;
-
-    const bodyHtml = isCreateNudge
-      ? `<p>${greeting(firstName)}</p>
-         ${urgencyNote}
-         <p>You have used your contributor code (<strong>${code}</strong>) to create one check-in so far. You still have time to create another check-in with it before it expires.</p>
-         <p>Every check-in you create is a record that belongs to the people involved - start another before the code runs out.</p>
-         <p><a href="${this.buildNewCheckInUrl()}">Create another check-in</a></p>`
-      : `<p>${greeting(firstName)}</p>
-         ${urgencyNote}
-         <p>Your contributor code <strong>${code}</strong> has been used on ${groundsCreated} check-in${groundsCreated !== 1 ? 's' : ''} so far.</p>
-         <p>Once it expires, the code can no longer be redeemed. Any check-ins already created with it are unaffected - their records remain intact.</p>
-         <p><a href="${this.frontendUrl}/billing">View your codes</a></p>`;
-
-    await this.sendEmail({ to: email, subject, html: this.layout(bodyHtml) }, undefined, 'sendCodeExpiryReminder');
-  }
-
   /** Care fee confirmation. Sent when an org activates a Groundwork subscription. */
-  async sendCareFeeConfirmation(to: string, name: string, orgName: string): Promise<void> {
+  async sendCareFeeConfirmation(to: string, _name: string, orgName: string): Promise<void> {
     await this.sendEmail({
       to,
-      subject: 'Your Groundwork subscription is active',
-      html: this.layout(
-        `<p>${greeting(name)}</p>
-         <p>Your Groundwork subscription for <strong>${escapeHtml(orgName)}</strong> is now active.</p>
-         <p>Your team can open check-ins and add people as your plan allows. Nobody is ever charged per check-in, and participants are never charged at all.</p>
-         <p>Your records are always yours, regardless of plan status.</p>`,
-      ),
+      subject: 'You’re ready to go',
+      html: headline('Your plan is active')
+        + say(t`${b(theOrgSaid(orgName))} can open check-ins and add people now.`)
+        + say('You never pay for each check-in, and the people who answer never pay anything. Your records are always yours, whatever plan you’re on.')
+        + button(`${this.frontendUrl}/today`, 'Open Groundwork'),
     }, undefined, 'sendCareFeeConfirmation');
   }
 
@@ -2433,54 +2233,35 @@ export class EmailService implements OnModuleInit {
    * the day's one, never held back for it, and never stopped by the opt-out for what we decide to send. Same shape as the digest.
    */
   /** What they asked for in Ask, to them alone. It goes now, in quiet hours too, because they have just asked and are waiting; what became of it is returned, so Ask says what happened. */
-  async sendMeThat(email: string, subject: string, text: string): Promise<'sent' | 'held' | 'suppressed'> {
-    const html = text
-      .split('\n')
-      .map((line) => (line.trim() ? `<p>${escapeHtml(line)}</p>` : ''))
-      .join('');
-    const context: DeliveryContext = { kind: 'OTHER', answeringNow: true };
-    await this.sendEmail({ to: email, subject, html }, context, 'sendMeThat');
+  async sendMeThat(email: string, mail: AWrittenEmail, organizationId?: string): Promise<'sent' | 'held' | 'suppressed'> {
+    const context: DeliveryContext = { kind: 'OTHER', answeringNow: true, ...(organizationId ? { organizationId } : {}) };
+    await this.sendEmail({ to: email, ...mail }, context, 'sendMeThat');
     return context.outcome ?? 'sent';
   }
 
-  async sendRoundDigest(email: string, subject: string, text: string, context?: DeliveryContext): Promise<void> {
-    await this.sendEmail({ to: email, subject, html: theDigestsHtml(text) }, context, 'sendRoundDigest');
+  async sendRoundDigest(email: string, mail: AWrittenEmail, context?: DeliveryContext): Promise<void> {
+    await this.sendEmail({ to: email, ...mail }, context, 'sendRoundDigest');
   }
 
 }
 
-/** The digest's lines as paragraphs, the one way it is put in a mail, when it is first written and when it is written again. */
-export function theDigestsHtml(text: string): string {
-  return text.split('\n').map((line) => (line.trim() ? `<p>${escapeHtml(line)}</p>` : '')).join('');
-}
-
-/**
- * The digest carries a ground label somebody typed, and it is going into HTML. Escaping it is not
- * about an attacker - it is about a team whose project is called "Q3 <finance & ops>" getting a mail
- * that renders as half a sentence.
- */
-/** The date alone, in ISO order, so nobody reads it in the wrong month or the wrong zone. */
-function onTheDay(d: Date): string {
-  return d.toISOString().slice(0, 10);
-}
-
-/** Money says its currency. Every amount here is USD cents. */
 /**
  * WHAT ONE LINE OF A PAID INVOICE WAS FOR, IN A SENTENCE (fix list item 6): the plan, the extra seats as a count, WhatsApp as
  * the number of people who used it. Read from the Stripe Price's own `kind`, set when the price was made.
  */
-export function aReceiptLine(line: { amount?: number | null; quantity?: number | null; price?: { metadata?: Record<string, string> | null } | null }, planLabel: string): string {
+export type AReceiptLine = readonly [string, string];
+export function aReceiptLine(line: { amount?: number | null; quantity?: number | null; price?: { metadata?: Record<string, string> | null } | null }, plan: string): AReceiptLine {
   const kind = line.price?.metadata?.kind;
   const q = line.quantity ?? 0;
   const amount = inDollars(line.amount ?? 0);
-  if (kind === 'extra-seat') return `${q} extra ${q === 1 ? 'seat' : 'seats'}, ${amount}.`;
-  if (kind === 'whatsapp-per-person') return `WhatsApp for ${q} ${q === 1 ? 'person' : 'people'}, ${amount}.`;
-  if (kind === 'whatsapp-add-on') return `WhatsApp, ${amount}.`;
-  return `The ${planLabel} plan, ${amount}.`;
+  if (kind === 'extra-seat') return [`${q} extra ${q === 1 ? 'person' : 'people'}`, amount];
+  if (kind === 'whatsapp-per-person') return [`WhatsApp, ${q} ${q === 1 ? 'person' : 'people'}`, amount];
+  if (kind === 'whatsapp-add-on') return ['WhatsApp', amount];
+  return [`${thePlanSaid(plan)} plan`, amount];
 }
 
 function inDollars(cents: number): string {
-  return `${(cents / 100).toFixed(2)} USD`;
+  return `$${(cents / 100).toLocaleString('en-US', cents % 100 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {})}`;
 }
 
 /** The plain-text part, from the HTML every sender already composes: links kept as their address. */
@@ -2493,6 +2274,10 @@ export function plainTextOf(html: string): string {
   const withoutTags = (t: string) => t.replace(/<[^>]+>/g, '');
   return decodeEntities(
     html
+      /* A cell that only draws (a tick, somebody's initials, a square) says nothing its words do not. */
+      .replace(/<(td|span)\b[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/\1>/gi, '')
+      .replace(/<\/t[dh]>/gi, ' ')
+      .replace(/<span style="display:block/gi, '\n<span style="')
       .replace(/<(style|script|head|title)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
       .replace(/<a\b[^>]*?href=(["'])([^"']+)\1[^>]*>([\s\S]*?)<\/a>/gi, (_m, _q, href: string, label: string) => {
         const words = withoutTags(label).replace(/\s+/g, ' ').trim();
@@ -2518,53 +2303,60 @@ function decodeEntities(t: string): string {
     .replace(/&([a-z]+);/gi, (m, n: string) => named[n.toLowerCase()] ?? m);
 }
 
-/** Appended to every mail we decided to send. The link works with no sign-in (round-digest.service.ts#unsubscribe). */
-export const UNSUBSCRIBE_FOOTER = (url: string) =>
-  `<p style="font-size:13px;color:#4E4236;margin-top:28px;">If you would rather not get emails like this one, you can <a href="${url}" style="color:#4E4236;">stop them here</a>.</p>`;
-
 /** Takes out `<!-- ... -->` comments. A conditional comment for a mail client (`<!--[if`) is left alone. */
 export function withoutDeveloperComments(html: string): string {
   return html.replace(/<!--(?!\[if)[\s\S]*?-->/g, '');
 }
 
-/**
- * WORDS AS AN EMAIL'S PARAGRAPHS, the one way a mail written as text is drawn: a blank line starts a paragraph, a line break stays one, and a
- * paragraph whose every line is a row between bars ("| Item | How many |", a-reply-reads-as-a-text-message.ts aTableAsLines) is drawn as a
- * table, its first row the headings (the 20 December demo re-record, F5.I3: the stock list sent back was plain lines).
- */
-export function inParagraphs(text: string): string {
-  return String(text ?? '').split(/\r?\n\s*\r?\n/).map((p) => p.trim()).filter(Boolean).map((p) => {
-    const lines = p.split(/\r?\n/).map((l) => l.trim());
-    if (!lines.every((l) => l.length > 1 && l.startsWith('|') && l.endsWith('|'))) return `<p>${escapeHtml(p).replace(/\r?\n/g, '<br>')}</p>`;
-    const [heads, ...rows] = lines.map((l) => l.slice(1, -1).split('|').map((c) => escapeHtml(c.trim())));
-    return `<table style="border-collapse:collapse;margin:0 0 14px"><thead><tr>${heads.map((h) => `<th style="${MAIL_TH}">${h}</th>`).join('')}</tr></thead>`
-      + `<tbody>${rows.map((r) => `<tr>${r.map((c) => `<td style="${MAIL_TD}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-  }).join('');
-}
-
-export function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
-/* Who invited them, for the middle of a sentence: "Someone", the word for a person with no name, reads "somebody on your team" there. */
 /*
  * HOW THEY CAME TO BE WAITING, TRUE FOR THIS READER (messages test, 19 October, finding 7). Amos joined Sales team, Q4 through its join link
  * and Grace read "Amos Kiprono was invited to check in on Sales team, Q4 by Grace Achieng": nobody invited him, and the reader was Grace.
  */
-function theyCameHow(named: string, checkInLabel: string | null, by: string, known: { cameThroughTheLink?: boolean; cameThroughTheOrganisationsLink?: boolean; theReaderInvitedThem?: boolean }): string {
-  const who = `<strong>${escapeHtml(named)}</strong>`;
-  if (known.cameThroughTheOrganisationsLink) return known.theReaderInvitedThem ? `${who} asked to join through the invite link you shared` : `${who} asked to join through the invite link ${escapeHtml(by)} shared`;
-  const onIt = checkInLabel ? ` on <strong>${escapeHtml(checkInLabel)}</strong>` : '';
-  if (known.cameThroughTheLink) return checkInLabel ? `${who} asked to join <strong>${escapeHtml(checkInLabel)}</strong> through its join link` : `${who} asked to join through a check-in's join link`;
-  if (known.theReaderInvitedThem) return `You invited ${who} to check in${onIt}`;
-  return `${who} was invited to check in${onIt} by ${escapeHtml(by)}`;
+function theyCameHow(checkInLabel: string | null, by: string, known: { cameThroughTheLink?: boolean; cameThroughTheOrganisationsLink?: boolean; theReaderInvitedThem?: boolean }): string {
+  if (known.cameThroughTheOrganisationsLink) return known.theReaderInvitedThem ? 'They came through the invite link you shared.' : `They came through the invite link ${by} shared.`;
+  const forIt = checkInLabel ? ` for ${checkInLabel}` : '';
+  if (known.cameThroughTheLink) return `They came through the join link${forIt}.`;
+  if (known.theReaderInvitedThem) return `You invited them${forIt}.`;
+  return `${by.charAt(0).toUpperCase()}${by.slice(1)} invited them${forIt}.`;
 }
 
+/* Who invited them, for the middle of a sentence: "Someone", the word for a person with no name, reads "somebody on your team" there. */
 function theInviter(addedBy: string | null | undefined): string {
   const by = (addedBy ?? '').trim();
   return !by || by === 'Someone' || by.includes('@') ? 'somebody on your team' : by;
+}
+
+/** What a person is called in a headline: their first name, or nothing where there is only an address or a word that stands for nobody. */
+function aFirstNameOf(name?: string | null): string | null {
+  const first = (name ?? '').trim().split(/\s+/)[0] ?? '';
+  return first && !first.includes('@') && !/^(there|someone|somebody)$/i.test(first) ? first : null;
+}
+const whoseIs = (name: string) => `${name}’s`;
+const inAList = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+/** An organisation's name, or a word for it where it has only Groundwork's own placeholder. */
+const theOrgSaid = (name?: string | null, otherwise = 'Your organisation') => (name?.trim() && !isAMadeUpWorkspaceName(name) ? name.trim() : otherwise);
+/** "Small Team" from SMALL_TEAM. */
+const thePlanSaid = (plan: string) => plan.replace(/_/g, ' ').toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+const theInviteSubject = (who: string | null, where: string) => `${who ? `${who} invited you` : 'You’ve been invited'} to ${where}`;
+/** The organisation an email with no check-in of its own is about. */
+const about = (organizationId?: string | null): DeliveryContext | undefined => (organizationId ? { kind: 'OTHER', organizationId } : undefined);
+
+/** What somebody holds in the organisation, in the email's words (WhatTheyHold); null with neither. */
+function whatTheyHoldSaid(holds?: WhatTheyHold | null): Rich | null {
+  const named = (xs: string[]) => xs.map((x) => b(x)).reduce((all, x, i) => (i === 0 ? x : i === xs.length - 1 ? t`${all} and ${x}` : t`${all}, ${x}`));
+  const said: Rich[] = [];
+  if (holds?.leads?.length) said.push(t`You run ${named(holds.leads)}. I’ll tell you what people say, and when something needs you. Already have letters, applications or lists for ${holds.leads.length === 1 ? 'it' : 'them'}? Send them to me and I’ll keep them ${holds.leads.length === 1 ? 'with it' : 'with the right one'}.`);
+  if (holds?.keeps?.length) said.push(t`You keep ${named(holds.keeps)}. I’ll ask you about ${holds.keeps.length === 1 ? 'it' : 'them'} when something needs you. Tell me any time something changes.`);
+  return said.length ? said.reduce((all, x) => t`${all} ${x}`) : null;
+}
+
+/** A message written for a phone carries its link as an address. Beside a button to the same page it is never printed (Hafsah, 30 December 2026). */
+export function withoutItsAddress(text: string, url: string | null | undefined): string {
+  if (!url) return text;
+  return text.split('\n').map((line) => {
+    if (!line.includes(url)) return line;
+    const rest = line.split(url).join('').trim();
+    /* What only led up to the address goes with it: "Open your board: ". */
+    return /(^|[.!?]\s+)[^.!?]*[:\s]*$/.test(rest) ? rest.replace(/[^.!?]*$/, '').trim() : rest;
+  }).join('\n');
 }

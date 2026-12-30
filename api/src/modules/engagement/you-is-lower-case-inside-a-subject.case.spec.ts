@@ -23,7 +23,7 @@ describe('"you" is lower case inside a subject', () => {
   it('Grace\'s subject on Wednesday 14 October', () => {
     expect(theFirstInsight(REPORT, 'Sales team, Q4', { isTheLead: true })!.subjectForTheLead)
       /* Changed 22 November 2026 (release test, bug 38): the sentence leads and the check-in follows, so no first word is lowered by a word list. */
-      .toBe('You and the team are not aligned on how to measure progress toward the main sales target, in "Sales team, Q4", and two more differences are still open');
+      .toBe('Your report: You and the team are not aligned on how to measure progress toward the main sales target');
   });
   it('and the same sentence wherever it is said on its own', () => {
     expect(theFirstOpenDifference(REPORT)).toBe('You and the team are not aligned on how to measure progress toward the main sales target.');
@@ -36,9 +36,9 @@ describe('"you" is lower case inside a subject', () => {
 
 /* Release test, 21 November 2026, bug 38: "In "Sales team, Q4", One participant's count of signed shops..." in the lead's subject. */
 describe('a sentence that starts with any word reads right in the subject', () => {
-  it('"One participant\'s ..." leads the subject with its capital, and the check-in follows', () => {
+  it('"One participant\'s ..." leads the subject with its capital, after what the email is', () => {
     const report = { whereThingsStand: { settled: [], differences: ['One participant’s count of signed shops does not match the order forms.'] } };
     expect(theFirstInsight(report, 'Sales team, Q4', { isTheLead: true })!.subjectForTheLead)
-      .toBe('One participant’s count of signed shops does not match the order forms, in "Sales team, Q4"');
+      .toBe('Your report: One participant’s count of signed shops does not match the order forms');
   });
 });

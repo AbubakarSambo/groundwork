@@ -441,14 +441,14 @@ export class BillingService {
     }
   }
 
-  private async tellThemBillingChanged(organizationId: string, what: string): Promise<void> {
+  private async tellThemBillingChanged(organizationId: string, change: { headline: string; lines: string[] }): Promise<void> {
     const org = await this.prisma.organization.findUnique({
       where: { id: organizationId },
       select: { users: { where: { role: UserRole.ADMIN, deletedAt: null }, select: { email: true, firstName: true } } },
     });
     if (!org) return;
     for (const u of org.users) {
-      await this.email.sendBillingChangeNotification(u.email, u.firstName ?? 'there', what).catch(() => undefined);
+      await this.email.sendBillingChangeNotification(u.email, change).catch(() => undefined);
     }
   }
 
@@ -763,7 +763,7 @@ export class BillingService {
 
     /* The extra seats follow the new plan's included seats and price. */
     await this.syncTheSeatLine(organizationId).catch((err: any) => this.logger.error(`Extra seats line for ${organizationId} did not follow the plan change: ${err?.message}`));
-    await this.tellThemBillingChanged(organizationId, `Your plan changed to ${PLAN_LABELS[newPlan]}.`).catch(() => undefined);
+    await this.tellThemBillingChanged(organizationId, { headline: `You’re now on the ${PLAN_LABELS[newPlan]} plan`, lines: ['Your records are not affected.'] }).catch(() => undefined);
     this.logger.log(`Org ${organizationId} subscription changed to plan ${newPlan}`);
     return { plan: newPlan, periodEnd };
   }
@@ -892,23 +892,6 @@ export class BillingService {
     });
     this.logger.log(`Contributor code generated for org ${organizationId}: ${code}`);
     return { code };
-  }
-
-  async sendContributorCodeToEmail(
-    organizationId: string,
-    userId: string,
-    email: string,
-    sessionsGranted: number,
-    note?: string,
-  ): Promise<{ code: string; email: string }> {
-    const result = await this.generateContributorCode(
-      organizationId,
-      userId,
-      sessionsGranted,
-      note ?? `sent-to:${email}`,
-    );
-    await this.email.sendContributorCode(email, result.code, sessionsGranted);
-    return { code: result.code, email };
   }
 
   /**
@@ -1290,7 +1273,7 @@ export class BillingService {
     // sendBillingChangeNotification existed and nothing called it. A cancellation is
     // the change people most need in writing, and it was the one change that arrived
     // as silence.
-    await this.tellThemBillingChanged(organizationId, 'Your subscription has been cancelled. Your reports and boards stay available; new check-ins are paused.')
+    await this.tellThemBillingChanged(organizationId, { headline: 'Your plan is cancelled', lines: ['You can still read your reports and boards. No new check-ins will open.'] })
       .catch(() => undefined);
 
     /* /settings is where "what we hold about you" and its download live. /users/me/export was the API
@@ -1301,10 +1284,11 @@ export class BillingService {
       where: { organizationId, deletedAt: null },
       select: { id: true, email: true, firstName: true },
     });
+    const organisation = await this.prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true } }).catch(() => null);
 
     for (const user of orgUsers) {
       await this.email
-        .sendRecordPortabilityNotice(user.email, user.firstName, downloadUrl)
+        .sendRecordPortabilityNotice(user.email, user.firstName, downloadUrl, organisation?.name ?? null)
         .catch((err: any) =>
           this.logger.warn(`Record portability notice failed for user ${user.id} (org ${organizationId}): ${err.message}`),
         );

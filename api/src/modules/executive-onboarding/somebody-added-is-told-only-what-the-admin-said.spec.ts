@@ -48,13 +48,12 @@ describe('a board member added with nothing else asked for', () => {
     const wa = w.sent.find((s) => s.channel === 'whatsapp' && s.to === '+254722500170')!;
     // eslint-disable-next-line no-console
     console.log(`EMAIL\nSubject: ${mail.subject}\n${mail.text}\n\nWHATSAPP\n${wa.text}`);
-    expect(mail.subject).toBe('Grace Njeri has added you to Groundwork for Halden Abuja Office');
+    /* Email wording changed 30 December 2026: the same facts, as the emails were designed. WhatsApp is unchanged. */
+    expect(mail.subject).toBe('Grace has set me up to help you');
     expect(mail.text).toBe([
-      'Hello Faith,',
-      'Grace Njeri has added you to Groundwork for Halden Abuja Office, as a board member.',
-      'You do not need to sign up or sign in to anything.',
-      'You can reply to this email or write to me on WhatsApp whenever you want to ask me something or send me something.',
-      'Groundwork',
+      'Hello Faith',
+      'Grace at Halden Abuja Office has set me up to help you. You were added as a board member.',
+      'You don’t need to sign up or sign in. To ask me something or send me something, reply to this email or write to me on WhatsApp.',
     ].join('\n\n'));
     expect(wa.text).toBe([
       'Hello Faith. Grace Njeri has added you to Groundwork for Halden Abuja Office, as a board member.',
@@ -68,7 +67,7 @@ describe('a board member added with nothing else asked for', () => {
     const w = aWorldForOnboarding();
     await addAnExecutive(w.prisma, w.ports, addFaith(w, { brief: 'Keep her up to date with the studio\'s orders.' }));
     const mail = w.sent.find((s) => s.channel === 'email')!;
-    expect(mail.text).toContain('Grace wrote: “Keep her up to date with the studio\'s orders.”');
+    expect(mail.text).toContain('“Keep her up to date with the studio\'s orders.”\nGrace');
   });
 
   it('asked "What is this about?", she is told who added her and what she can do, and offered nothing she cannot get', async () => {
