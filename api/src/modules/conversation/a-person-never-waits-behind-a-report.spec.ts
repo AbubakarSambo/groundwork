@@ -1,5 +1,5 @@
 import { AnthropicService } from './anthropic.service';
-import { TheTwoLanes } from './a-person-never-waits-behind-a-report';
+import { aReportWaitsForThis, TheTwoLanes } from './a-person-never-waits-behind-a-report';
 import { whatTheySayAgainstTheLead, THE_TIMES_IT_IS_ASKED } from './what-they-say-against-the-lead';
 
 jest.mock('@google/genai', () => ({
@@ -88,6 +88,48 @@ describe('the two lanes', () => {
     ]);
     expect(ran).toEqual(['pattern 1', 'report 1', 'report 2', 'pattern 2', 'pattern 3']);
     expect(lanes.now).toEqual({ peopleWaiting: 0, background: 0, queued: 0 });
+  });
+
+  /* Six reads no report needs were ahead of each of a report's calls, so three check-ins had no report after five minutes (29 December 2026). */
+  it('every step a report waits for goes ahead of the other background work, a step reached later included, and never ahead of a person', async () => {
+    const lanes = new TheTwoLanes(1, 1);
+    const ran: string[] = [];
+    const work = (name: string) => async () => { ran.push(name); await new Promise((r) => setImmediate(r)); };
+    const done = lanes.aPersonStartsWaiting();
+    const others = ['their summary', 'the risks', 'the patterns'].map((n) => lanes.inTheBackground(work(n), n === 'the patterns'));
+    const report = aReportWaitsForThis(async () => {
+      await lanes.inTheBackground(work('the promises'));
+      await lanes.inTheBackground(work('the draft'));
+    });
+    const reply = lanes.aPersonWaits(work('a reply'));
+    await Promise.all([reply, report, ...others]);
+    done();
+    /* One was already running. The reply never queued, and the promises went ahead of the two that were waiting before them. */
+    expect(ran.indexOf('a reply')).toBeLessThan(2);
+    expect(ran.filter((n) => n !== 'a reply' && n !== 'the draft')).toEqual(['their summary', 'the promises', 'the risks', 'the patterns']);
+    expect(ran.indexOf('the draft')).toBeLessThan(ran.indexOf('the patterns'));
+    expect(lanes.now).toEqual({ peopleWaiting: 0, background: 0, queued: 0 });
+  });
+
+  /* Reads of the record, minutes each, held reports to one call at a time for 434 of the 524 seconds of a run (29 December 2026). */
+  it('while the record is read a report keeps all its room and other work keeps one; while a person waits both keep one', async () => {
+    const letIn = async (beside: (l: TheTwoLanes, w: () => Promise<void>) => Promise<void>, forAReport: boolean) => {
+      const lanes = new TheTwoLanes(3, 1);
+      const gates: (() => void)[] = [];
+      const work = () => new Promise<void>((r) => gates.push(r));
+      const all = [beside(lanes, work)];
+      const three = async () => { for (let i = 0; i < 3; i++) all.push(lanes.inTheBackground(work)); };
+      await (forAReport ? aReportWaitsForThis(three) : three());
+      await new Promise((r) => setImmediate(r));
+      const { background } = lanes.now;
+      while (gates.length) { gates.shift()!(); await new Promise((r) => setImmediate(r)); }
+      await Promise.all(all);
+      return background;
+    };
+    expect(await letIn((l, w) => l.theRecordIsRead(w), true)).toBe(3);
+    expect(await letIn((l, w) => l.theRecordIsRead(w), false)).toBe(1);
+    expect(await letIn((l, w) => l.aPersonWaits(w), true)).toBe(1);
+    expect(await letIn((l, w) => l.aPersonWaits(w), false)).toBe(1);
   });
 });
 

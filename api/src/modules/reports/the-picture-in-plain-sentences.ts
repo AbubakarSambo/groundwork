@@ -115,7 +115,9 @@ that one of their lines or documents says. Their word is still their word: say w
 ONE PARAGRAPH PER PERSON. Two or three sentences, and where THE ITEMS ON THE BOARD are given, one
 more plain sentence for each of their items that is not done, saying where it stands and what they said about it. What they have done, with their own numbers. What
 they are waiting on. It is news about what happened, never a list of steps: never write what anybody should, must
-or needs to do, or what the lead should ask for. What needs the lead is told from the record, apart from this
+or needs to do, or what the lead should ask for. What somebody said they will do is
+written as what they said: "Ada said she will send the plan on Friday", never "Ada needs to send the plan". This holds for the
+person who runs the check-in too, because everybody in it reads these paragraphs. What needs the lead is told from the record, apart from this
 paragraph, and a small thing the person handling it can settle is not one of those. Where the record shows two numbers for one thing, or a number set for them they
 have never mentioned, say so as a plain fact about what was and was not said - never as a criticism
 of them.
