@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -55,8 +55,9 @@ vi.mock('@/api/billing', () => ({
 vi.mock('@/api/grounds', () => ({ groundsApi: { list: vi.fn() } }))
 
 let role = 'MEMBER'
+let isPlatformAdmin = false
 vi.mock('@/stores/auth', () => ({
-  useAuthStore: (sel: any) => sel({ user: { id: 'u1', role, organizationId: 'o1' } }),
+  useAuthStore: (sel: any) => sel({ user: { id: 'u1', role, isPlatformAdmin, organizationId: 'o1' } }),
 }))
 
 function renderBilling() {
@@ -133,5 +134,20 @@ describe('an admin', () => {
   it('and the reads do run for them', async () => {
     renderBilling()
     await waitFor(() => expect(billingApi.status).toHaveBeenCalled())
+  })
+})
+
+/* Hafsah, 30 December 2026: the emailed code is retired. A code already given is still listed with what is left on it. */
+describe('one of our own team', () => {
+  beforeEach(() => { role = 'ADMIN'; isPlatformAdmin = true })
+  afterEach(() => { isPlatformAdmin = false })
+
+  it('still sees the codes already given, and has no form that emails one', async () => {
+    ;(billingApi.getContributorCodes as any).mockResolvedValue([{ code: 'GW-4821', sessionsGranted: 3, sessionsUsed: 0 }])
+    renderBilling()
+    await waitFor(() => expect(screen.getByText('GW-4821')).toBeTruthy())
+    expect(screen.getByText('Generate a code')).toBeTruthy()
+    expect(screen.queryByText('Send access code by email')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Send code' })).toBeNull()
   })
 })
