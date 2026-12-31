@@ -185,11 +185,13 @@ function check(name: string, ok: boolean, note = '') {
 }
 
 /** What the three testers noticed, read off the conversation itself: asked the same again, told nothing was changed, a wrong weekday, ended for them. */
-function howItSounded(name: string, turns: { role: string; content: string }[]) {
+function howItSounded(name: string, turns: { role: string; content: string }[], sent: string[]) {
   const ours = turns.filter((t) => t.role === 'AI').map((t) => t.content);
   const words = (q: string) => new Set(q.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []);
-  const questions = ours.flatMap((t) => t.match(/[^.?!\n]+\?/g) ?? []);
-  const again = questions.find((q, i) => questions.slice(0, i).some((p) => {
+  /* Read off what reached the phone: a reply sent a second time is not kept in the check-in, so the record alone hides it. */
+  const questions = sent.flatMap((t) => t.match(/[^.?!\n]+\?/g) ?? []);
+  const sentAgain = sent.find((t, i) => t.includes('?') && sent.indexOf(t) < i);
+  const again = sentAgain ?? questions.find((q, i) => questions.slice(0, i).some((p) => {
     const a = words(p), b = words(q), both = [...b].filter((w) => a.has(w)).length;
     return b.size > 3 && both / Math.max(a.size, b.size) >= 0.7;
   }));
@@ -277,7 +279,7 @@ Answer only what the last message asks. If it asks about something not written h
   const others = OFFICERS.filter((x) => x.key !== o.key && x.ground === o.ground).flatMap((x) => x.first.join(' ').match(/(?:FMF-\d{3}-\d{2}|IMP\w+)/g) ?? []);
   const asksAnother = theirTurns.find((t: any) => t.role === 'AI' && others.some((r) => t.content.includes(r)));
   check("Nobody is asked about a colleague's work", !asksAnother, asksAnother ? `${o.name} was sent: ${asksAnother.content}` : '');
-  howItSounded(o.name, theirTurns);
+  howItSounded(o.name, theirTurns, lines.filter((l) => l.startsWith('GROUNDWORK: ')).map((l) => l.slice('GROUNDWORK: '.length)));
   if (o.typed && turns < o.typed.length) lines.push(`(The check-in had finished, so these were not sent: ${o.typed.slice(turns).join(' | ')})`);
   return `### ${o.name}, ${o.role}\n\n${lines.join('\n\n')}\n`;
 }
