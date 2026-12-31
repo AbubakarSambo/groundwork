@@ -1,5 +1,10 @@
 # Morning report
 
+**The WhatsApp simulation sees more of what goes wrong (31 December 2026).** It checked where messages went and what was kept, and not what the three testers noticed: the same question again, a wrong weekday, a check-in ended for them.
+1. **Why it reads the phone.** A first version of these checks read the check-in's record, where a reply sent a second time is not kept, so "Who would know?" sent eight times in a row passed.
+2. **The change.** It now checks those three things, off what reached the phone. It also checks two more: asking when the check-in is over does not end it, and a message for Musa is not offered to somebody else. Both can fail until they are fixed.
+3. **The five rules.** Only the simulation changes. These checks come from pull request 552, which is closed because Hafsah's 554 keeps the check-in open and answers the question too, so there is one fix for it and not two (3).
+**Tell Hafsah this**: 554's fix for "how do I know when we are done" is the one we keep. The message for Musa that was offered to somebody else is not fixed by either pull request.
 **On WhatsApp, the same short answer to two questions no longer gets the first question back (31 December 2026).** In the WhatsApp play, officers who said "I do not know." twice were sent the same question word for word, up to ten times.
 1. **How often.** Across the day's plays of the live code, somebody gave the same answer twice in a row 64 times, and 60 times the reply was the last one again, word for word.
 2. **The cause.** The same words within two minutes are read as a second press of the send button, and the reply already sent is handed back. In the app this was put right in October: the app says which question was on the screen. WhatsApp never said, so it was left as it was.
