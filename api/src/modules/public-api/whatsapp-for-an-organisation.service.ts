@@ -27,7 +27,7 @@ import { aLocationPinSaidBack } from '../documents/a-location-pin';
 import { STAGE_DONE } from '../board/an-offices-open-items';
 import { createHash } from 'crypto';
 import { askNameOf } from '../assistant/ask-name';
-import { WHAT_DID_YOU_MEAN, itIsForACheckIn, type TheReading } from '../assistant/who-a-message-is-for';
+import { WHAT_DID_YOU_MEAN, itIsForACheckIn, itMayBeTheAnswer, type TheReading } from '../assistant/who-a-message-is-for';
 import { endingWithoutTheFinishLine } from '../conversation/the-close-says-what-comes-next';
 import { Inject, Injectable, Optional, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { TRANSCRIBER, GeminiTranscriber, theNamesThisOrganisationUses, theTranscriptKept, COULD_NOT_FETCH_THE_VOICE_NOTE, COULD_NOT_HEAR_THE_VOICE_NOTE, THE_VOICE_NOTE_IS_READ_LATER, type Transcriber } from '../voice/the-transcriber';
@@ -1209,7 +1209,16 @@ export class WhatsAppForAnOrganisationService {
        */
       const talkingIn = repliedTo ?? lastAbout;
       const ends = A_FINISH_WORD.test(said) || (read as any).means?.kind === 'finished';
-      return ends && talkingIn && talkingIn.status !== 'COMPLETED' && !(read.is === 'answer' && read.checkInId) ? { ...read, is: 'answer', checkInId: talkingIn.id, stops: false } as TheReading : read;
+      if (ends && talkingIn && talkingIn.status !== 'COMPLETED' && !(read.is === 'answer' && read.checkInId)) return { ...read, is: 'answer', checkInId: talkingIn.id, stops: false } as TheReading;
+      /*
+       * WHAT ANSWERS THE QUESTION JUST ASKED STAYS IN THE CHECK-IN THAT ASKED IT (production, 31 December 2026). Asked what they do, a tester wrote
+       * "I am the team assistant", which was read as a hello to Ask; asked what they would do if nobody replied, "I will escalate to our team lead"
+       * was read as a message to pass on. Neither was kept as an answer. So before a message leaves the check-in it was written in, it is read beside
+       * the one question it follows, by the reading a reply to Ask's own steps already gets (itAnswersTheQuestion). With no model it goes where it was read.
+       */
+      const question = talkingIn && o.channel === 'whatsapp' && itMayBeTheAnswer(read) ? withQuestions.find((c) => c.id === talkingIn.id)?.waiting ?? null : null;
+      if (question && (await this.assistant.itAnswersWhatACheckInAsked?.(said, question))) return { ...read, is: 'answer', checkInId: talkingIn!.id, stops: false, ...(read.is === 'carry' ? { passesOn: true } : {}) } as TheReading;
+      return read;
     } catch {
       return { is: 'unread' };
     }

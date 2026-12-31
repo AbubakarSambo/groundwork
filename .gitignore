@@ -149,6 +149,9 @@ api/journey/all-24/*
 api/journey/the-suite/*
 !api/journey/the-suite/run.ts
 !api/journey/the-suite/scenarios.ts
+!api/journey/whatsapp/
+api/journey/whatsapp/*
+!api/journey/whatsapp/run.ts
 
 # Audit and fix-plan working notes. Written while reading the product, kept on disk, never in a PR:
 # they are how the work was decided, not the work. The product docs (api-terms, edge-protection)

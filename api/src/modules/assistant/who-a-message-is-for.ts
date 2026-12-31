@@ -106,6 +106,15 @@ export function itIsForACheckIn(r: TheReading): boolean {
   return (r.is === 'answer' || r.is === 'note') && r.means?.kind !== 'correction' && !(r.is === 'note' && r.means?.kind === 'wants' && r.means.guide);
 }
 
+/**
+ * WHETHER A MESSAGE READ AS SOMETHING ELSE COULD STILL BE THE ANSWER TO THE QUESTION IT FOLLOWS, so it is read once more beside that question. Never
+ * a private note, which is private whatever was asked (D-088), nor a correction, which has its own check (R13-10), nor a report asked for.
+ */
+export function itMayBeTheAnswer(r: TheReading): boolean {
+  if (itIsForACheckIn(r) || itIsAPrivateNote(r) || r.means?.kind === 'correction') return false;
+  return r.is === 'question' || r.is === 'request' || r.is === 'carry' || r.is === 'instruction';
+}
+
 /** Where a reading sends a message, said in the one log line each message gets (R87). */
 export function whereItGoes(r: TheReading): string {
   if (itIsAPrivateNote(r)) return 'to their own notes in Ask, which nobody else reads';

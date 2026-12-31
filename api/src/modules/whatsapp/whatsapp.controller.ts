@@ -202,9 +202,10 @@ export class WhatsAppController {
       if (listOffered) await this.prisma.whatsAppOrganisationPick.update({ where: { phone }, data: { pickPendingAt: null, heldMessage: Prisma.DbNull } });
     };
     /* One of the others named in a question of theirs: it goes there, and so does what they write next (channels week 1). */
-    const other = current ? anotherOrganisationNamed(text, orgs, current) : null;
+    const other = (current ? anotherOrganisationNamed(text, orgs, current) : null) ?? await this.theOrganisationTheyRepliedTo(message, orgs, current);
     if (other) {
-      await this.prisma.whatsAppOrganisationPick.update({ where: { phone }, data: { organizationId: other.id, pickPendingAt: null, heldMessage: Prisma.DbNull } });
+      const data = { organizationId: other.id, pickPendingAt: null, heldMessage: Prisma.DbNull };
+      await this.prisma.whatsAppOrganisationPick.upsert({ where: { phone }, create: { phone, ...data }, update: data });
       await reply(`This is about ${other.name}, so it goes there, and so does what you write next. Write "switch" to choose again.`);
       return other.id;
     }
@@ -214,6 +215,18 @@ export class WhatsAppController {
     /* What they wrote is kept, and answered in the organisation they choose. */
     await askWhich(message?.from ? message : null);
     return null;
+  }
+
+  /**
+   * A TAP OR A REPLY BELONGS TO THE ORGANISATION THAT SENT THE MESSAGE IT ANSWERS (production, 31 December 2026). A tester in several organisations
+   * tapped Start under "your check-in for Federal liaison test is open", and the check-in of the organisation used last answered. WhatsApp says
+   * which message was answered and each message sent keeps its organisation, so it is read, not guessed. Null where it is the one they are in.
+   */
+  private async theOrganisationTheyRepliedTo(message: any, orgs: { id: string; name: string }[], current: string | null): Promise<{ id: string; name: string } | null> {
+    const answered = message?.context?.id;
+    if (!answered) return null;
+    const sent = await Promise.resolve((this.prisma as any).whatsAppSend?.findFirst?.({ where: { providerMessageId: String(answered) }, select: { organizationId: true } })).catch(() => null);
+    return sent?.organizationId && sent.organizationId !== current ? orgs.find((o) => o.id === sent.organizationId) ?? null : null;
   }
 
   /** For each organisation the number is in: when they joined it, how many people are in it, and the check-ins open for them there. Read from the record; a read that fails is left out, never guessed. */

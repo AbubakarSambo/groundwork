@@ -1,0 +1,131 @@
+name: WhatsApp eval (PR)
+
+# An office's check-in played on WhatsApp by three invented officers, through the real webhook, the
+# real API and the real model, with a recorder on the runner in place of WhatsApp, so nothing reaches
+# a phone. It covers what the 24 scenarios cannot: which organisation and which check-in a message
+# goes to, whether an answer is kept, and whether somebody is asked about a colleague's work.
+#
+# Added 31 December 2026 (Abubakar), after three people had to test it by hand. It runs twice, on the
+# pull request and on the code it would change, so a result can be compared. Only the pull request's
+# run can fail. The conversations are in each run's summary.
+
+on:
+  pull_request:
+    branches: [staging]
+    paths:
+      - "api/src/modules/whatsapp/**"
+      - "api/src/modules/public-api/**"
+      - "api/src/modules/conversation/**"
+      - "api/src/modules/assistant/who-a-message-is-for.ts"
+      - "!api/src/**/*.spec.ts"
+      - "!api/src/modules/conversation/eval-bench/**"
+      - "api/journey/whatsapp/**"
+      - ".github/workflows/whatsapp-eval.yml"
+  workflow_dispatch: {}
+
+concurrency:
+  group: whatsapp-eval-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  run:
+    name: Office check-in (${{ matrix.code }})
+    if: github.event_name == 'pull_request' || matrix.code == 'this change'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    continue-on-error: ${{ matrix.code != 'this change' }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [this change, before it]
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: groundwork
+          POSTGRES_PASSWORD: groundwork
+          POSTGRES_DB: groundwork_eval
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U groundwork"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://groundwork:groundwork@127.0.0.1:5432/groundwork_eval
+      NODE_ENV: development
+      TZ: UTC
+      PORT: "3000"
+      CORS_ORIGINS: http://127.0.0.1:5173
+      FRONTEND_URL: http://127.0.0.1:5173
+      JWT_SECRET: ci-eval-secret-not-for-production
+      BILLING_ENABLED: "false"
+      # A dev-mode key: no email leaves the run.
+      RESEND_API_KEY: re_test
+      # WhatsApp is the recorder in journey/whatsapp/run.ts, on this runner.
+      WHATSAPP_GRAPH_BASE_URL: http://127.0.0.1:4010
+      WHATSAPP_ACCESS_TOKEN: not-a-real-token
+      WHATSAPP_PHONE_NUMBER_ID: "100000000000000"
+      WHATSAPP_APP_SECRET: ci-eval-secret-not-for-production
+      GEMINI_PROJECT_ID: ${{ secrets.GEMINI_PROJECT_ID }}
+      GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+      NODE_OPTIONS: --max-old-space-size=6144
+
+    defaults:
+      run:
+        working-directory: api
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: The code before this change, with this change's run
+        if: matrix.code == 'before it'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: git checkout "$BASE" -- src prisma package.json package-lock.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+
+      - run: npm ci
+
+      - name: Database
+        run: npx prisma migrate deploy
+
+      - name: Start the API
+        run: |
+          npm run build
+          node dist/main > api.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://127.0.0.1:3000/health > /dev/null && exit 0 || sleep 2
+          done
+          echo "::error::The API never became healthy"; tail -80 api.log; exit 1
+
+      - name: Play the check-ins
+        run: |
+          set +e
+          npx ts-node -T journey/whatsapp/run.ts
+          CODE=$?
+          [ -f journey/whatsapp/out/whatsapp.md ] && cat journey/whatsapp/out/whatsapp.md >> "$GITHUB_STEP_SUMMARY"
+          exit $CODE
+
+      - name: Keep the conversations and the API's log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: whatsapp-${{ matrix.code == 'this change' && 'after' || 'before' }}
+          path: |
+            api/journey/whatsapp/out/
+            api/api.log
+          retention-days: 3
+          if-no-files-found: ignore

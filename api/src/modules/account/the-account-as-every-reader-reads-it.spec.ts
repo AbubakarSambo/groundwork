@@ -926,13 +926,18 @@ describe('every writer says each fact as the account does', () => {
   });
 
   /* Step 4, part 4: the check-in's own blocks and its opener read the account cut for the person in it. */
-  it('Kevin\'s check-in is handed the memo\'s stage and the spare parts wait as the renderer says them to him', async () => {
+  it('Joseph\'s check-in is handed his memo\'s stage, and Kevin\'s the spare parts wait, as the renderer says them to each', async () => {
     const a = await theDemoRunsAccount();
     const block = await whereTheCheckInsWorkStands(theDatabase(theDemoRunsRecord() as any), { groundId: 'g1', participantId: 'p-kevin' }, false, undefined, HALDEN_NOW);
     console.log(`WHAT KEVIN'S CHECK-IN IS HANDED\n${block}`);
     const toKevin = new Map([['p-grace', 'Grace'], ['p-kevin', 'you'], ['p-joseph', 'Joseph']]);
     const said = (part: any) => theFactSaid(part, theAccountForThisReader(a, KEVIN), toKevin);
-    expect(block).toContain(`- Cabinet memo. It is ${said({ fact: 'stands', ref: 'w-memo' })}. ${said({ fact: 'due', ref: 'w-memo' })}.`);
+    /* CHANGED 31 DECEMBER 2026 (production): the memo is Joseph's, so it is read as his check-in is handed it, and Kevin's is not handed it
+       (where-the-check-ins-work-stands.ts: a colleague's work only once they speak of it). */
+    expect(block).not.toContain('Cabinet memo');
+    const josephs = await whereTheCheckInsWorkStands(theDatabase(theDemoRunsRecord() as any), { groundId: 'g1', participantId: 'p-joseph' }, false, undefined, HALDEN_NOW);
+    const toJoseph = (part: any) => theFactSaid(part, theAccountForThisReader(a, JOSEPH), new Map([['p-grace', 'Grace'], ['p-kevin', 'Kevin'], ['p-joseph', 'you']]));
+    expect(josephs).toContain(`- Cabinet memo. It is theirs. It is ${toJoseph({ fact: 'stands', ref: 'w-memo' })}. ${toJoseph({ fact: 'due', ref: 'w-memo' })}.`);
     expect(block).toContain(`It is ${said({ fact: 'stands', ref: 'w-parts' })}.`);
     /* A fact that begins a sentence begins with a capital; the rest is the renderer's, word for word. */
     const parts = said({ fact: 'wait', ref: 'd-parts' })!;
