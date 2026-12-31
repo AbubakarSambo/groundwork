@@ -197,16 +197,20 @@ export class WhatsAppController {
       if (picked) { await moveTo(picked, held); return null; }
       if (current && A_SWITCH_WORD.test(text)) { await askWhich(null); return null; }
     }
+    /* They wrote about something else, so the list is no longer the last thing asked, and a number after this is not an answer to it. */
+    const theListIsPassed = async () => {
+      if (listOffered) await this.prisma.whatsAppOrganisationPick.update({ where: { phone }, data: { pickPendingAt: null, heldMessage: Prisma.DbNull } });
+    };
     /* One of the others named in a question of theirs: it goes there, and so does what they write next (channels week 1). */
     const other = current ? anotherOrganisationNamed(text, orgs, current) : null;
     if (other) {
-      await this.prisma.whatsAppOrganisationPick.update({ where: { phone }, data: { organizationId: other.id } });
+      await this.prisma.whatsAppOrganisationPick.update({ where: { phone }, data: { organizationId: other.id, pickPendingAt: null, heldMessage: Prisma.DbNull } });
       await reply(`This is about ${other.name}, so it goes there, and so does what you write next. Write "switch" to choose again.`);
       return other.id;
     }
-    if (current) return current;
+    if (current) { await theListIsPassed(); return current; }
     const withSomethingOpen = described.filter((o) => (o.open ?? []).length > 0);
-    if (withSomethingOpen.length === 1) return withSomethingOpen[0].id;
+    if (withSomethingOpen.length === 1) { await theListIsPassed(); return withSomethingOpen[0].id; }
     /* What they wrote is kept, and answered in the organisation they choose. */
     await askWhich(message?.from ? message : null);
     return null;
