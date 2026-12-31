@@ -104,9 +104,10 @@ type TheModel = { extract?: (system: string, history: ChatTurn[], tool: any, opt
 /**
  * ONE CALL FOR ONE MESSAGE: what they meant, and the reply. What it understood is written as the marks the check-in already acts on (the close,
  * a correction, something to pass on), so there is one road after the reply whichever way it was written. Null when the model gave no reply.
+ * It is the model that writes the reports, given room to think: the small one, with none, asked who sent one invitation six times (31 December 2026).
  */
 export async function theOneTurn(model: TheModel, system: string, history: ChatTurn[]): Promise<string | null> {
-  const turn: any = await model?.extract?.(system, history, THE_ONE_TURN_SCHEMA, { fast: true });
+  const turn: any = await model?.extract?.(system, history, THE_ONE_TURN_SCHEMA, { aPersonWaits: true, thinkingBudget: 1024 });
   const reply = typeof turn?.reply === 'string' ? turn.reply.trim() : '';
   if (!reply) return null;
   return [houseStyle(reply), turn.corrected_you === true ? THEY_CORRECTED_ME_MARKER : '', turn.pass_it_on === true ? PASS_IT_ON_MARKER : '', turn.ends_here === true ? SESSION_CLOSE_MARKER : ''].filter(Boolean).join(' ');
