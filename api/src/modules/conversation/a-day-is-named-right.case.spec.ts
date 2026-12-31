@@ -24,4 +24,12 @@ describe('a day is named right, from the calendar', () => {
     expect(aDayIsNamedRight('It was due on Tuesday 30 November 2026.', FRIDAY_8_JANUARY_2027).text).toBe('It was due on Monday 30 November 2026.');
     expect(aDayIsNamedRight('The reply came on Monday 5 January.', FRIDAY_8_JANUARY_2027).text).toBe('The reply came on Tuesday 5 January.');
   });
+  it('a date with no year is the one nearest today, on both sides of the new year', () => {
+    const NEW_YEARS_EVE = new Date('2026-12-31T12:00:00+01:00');
+    const ahead = 'The meeting is on Thursday 21 January, and they want a reply by Friday 15 January.';
+    expect(aDayIsNamedRight(ahead, NEW_YEARS_EVE)).toEqual({ text: ahead, changed: false });
+    expect(aDayIsNamedRight('The hearing is on Monday 19 January.', NEW_YEARS_EVE).text).toBe('The hearing is on Tuesday 19 January.');
+    const behind = 'It was approved on Monday 14 December.';
+    expect(aDayIsNamedRight(behind, new Date('2027-01-04T09:00:00+01:00'))).toEqual({ text: behind, changed: false });
+  });
 });
