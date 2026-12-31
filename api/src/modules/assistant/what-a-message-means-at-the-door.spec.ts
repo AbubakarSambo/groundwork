@@ -30,8 +30,19 @@ describe('what a message means at the door', () => {
   it('tells the model where they stand in plain lines', () => {
     const said = whereTheyStandSaid({ ...where, listOffered: 'organisations', lastAsked: 'What moved since last time?' });
     expect(said).toContain('1. id o1: Coamana. It has 12 people. (their messages go here now)');
-    expect(said).toContain('1. id c1: Sales team, Q4');
+    /* Only the list they were just sent is numbered (31 December 2026): a "1" was read as the first of a list nobody had sent. */
+    expect(said).toContain('2. id o2: Kestrel. It has 40 people.');
+    expect(said).toContain('- id c1: Sales team, Q4');
     expect(said).toContain('Groundwork just sent them the numbered list of organisations.');
     expect(said).toContain('What Groundwork last asked them: "What moved since last time?"');
+  });
+
+  it('a number alone is read only beside a list that was just sent', async () => {
+    const e = engine({ means: 'switch_organisation', organisationId: 'o1' });
+    for (const n of ['1', ' 2. ', '40', '1)']) expect(await whatTheMessageMeans(e, null, n, where)).toBeNull();
+    expect(e.extract).not.toHaveBeenCalled();
+    expect(await whatTheMessageMeans(e, null, '1', { ...where, listOffered: 'organisations' })).toEqual({ means: 'switch_organisation', organisationId: 'o1', checkInId: null });
+    /* With no list sent, neither the organisations nor the check-ins carry a number for the model to match. */
+    expect(whereTheyStandSaid(where)).not.toMatch(/^\d+\. /m);
   });
 });
