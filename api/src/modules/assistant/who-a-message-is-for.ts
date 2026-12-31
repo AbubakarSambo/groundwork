@@ -110,8 +110,10 @@ export function itIsForACheckIn(r: TheReading): boolean {
  * WHETHER A MESSAGE READ AS SOMETHING ELSE COULD STILL BE THE ANSWER TO THE QUESTION IT FOLLOWS, so it is read once more beside that question. Never
  * a private note, which is private whatever was asked (D-088), nor a correction, which has its own check (R13-10), nor a report asked for.
  */
-export function itMayBeTheAnswer(r: TheReading): boolean {
-  if (itIsForACheckIn(r) || itIsAPrivateNote(r) || r.means?.kind === 'correction') return false;
+export function itMayBeTheAnswer(r: TheReading, oneModelHearsIt = false): boolean {
+  if (itIsForACheckIn(r) || itIsAPrivateNote(r)) return false;
+  /* Where one model hears the check-in, it hears a correction too: "Not yet" was taken for one, and was not kept (31 December 2026). */
+  if (r.means?.kind === 'correction') return oneModelHearsIt;
   return r.is === 'question' || r.is === 'request' || r.is === 'carry' || r.is === 'instruction';
 }
 

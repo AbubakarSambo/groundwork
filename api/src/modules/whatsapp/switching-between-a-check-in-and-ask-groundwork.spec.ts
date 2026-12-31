@@ -77,6 +77,23 @@ describe('the answer to the question a check-in just asked', () => {
     expect(h.assistant.respond).not.toHaveBeenCalled();
   });
 
+  it('where one model hears the check-in, an answer read as a correction stays in it, and a correction is checked as before everywhere else', async () => {
+    const read = { is: 'answer', checkInId: 'ci-1', stops: false, means: { kind: 'correction' } };
+    const now = after(read, true);
+    await now.service.handle('org-1', now.message('Not yet'), 'ours');
+    expect(now.conversation.sendMessage).not.toHaveBeenCalled();
+
+    const was = { lean: process.env.GW_LEAN_CONVERSATION, env: process.env.NODE_ENV, db: process.env.DATABASE_URL };
+    Object.assign(process.env, { GW_LEAN_CONVERSATION: '1', NODE_ENV: 'development', DATABASE_URL: 'postgresql://x@127.0.0.1/gw_sweep_x' });
+    try {
+      const h = after(read, true);
+      await h.service.handle('org-1', h.message('Not yet'), 'ours');
+      expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci-1', 'u-1', 'Not yet', expect.anything());
+    } finally {
+      for (const [k, v] of [['GW_LEAN_CONVERSATION', was.lean], ['NODE_ENV', was.env], ['DATABASE_URL', was.db]] as const) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    }
+  });
+
   it('a question for Ask still goes to Ask', async () => {
     const h = after({ is: 'question', checkInId: null, stops: false, means: { kind: 'question' } }, false);
     await h.service.handle('org-1', h.message('How many leave days do I have left?'), 'ours');

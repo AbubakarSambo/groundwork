@@ -72,6 +72,7 @@ import { keptOffThePhone, answerItInTheApp } from '../whatsapp/a-check-in-kept-o
 import { acceptTheInvitationsWaiting } from '../people/who-this-is';
 import { WhichNumber, anInboundKey } from '../whatsapp/one-number-per-conversation';
 import { withTheReadingOf } from '../assistant/the-reading-of-this-message';
+import { leanIsOnForThisProcess } from '../conversation/the-lean-conversation';
 import { WHO_IS_WRITING, thePersonsKey, theNamesOnThePhone, whoIsWritingAsText, whoTheySaidTheyAre, THANK_YOU_FOR_SAYING, asHeld, fromHeld, heldWithTheNext } from '../whatsapp/a-phone-several-people-share';
 import {
   aStrangerHearsNothing, NOT_ONE_OF_YOURS, type WhatCameBack, type WhoHoldsTheNumber,
@@ -1216,8 +1217,11 @@ export class WhatsAppForAnOrganisationService {
        * was read as a message to pass on. Neither was kept as an answer. So before a message leaves the check-in it was written in, it is read beside
        * the one question it follows, by the reading a reply to Ask's own steps already gets (itAnswersTheQuestion). With no model it goes where it was read.
        */
-      const question = talkingIn && o.channel === 'whatsapp' && itMayBeTheAnswer(read) ? withQuestions.find((c) => c.id === talkingIn.id)?.waiting ?? null : null;
-      if (question && (await this.assistant.itAnswersWhatACheckInAsked?.(said, question))) return { ...read, is: 'answer', checkInId: talkingIn!.id, stops: false, ...(read.is === 'carry' ? { passesOn: true } : {}) } as TheReading;
+      const question = talkingIn && o.channel === 'whatsapp' && itMayBeTheAnswer(read, leanIsOnForThisProcess()) ? withQuestions.find((c) => c.id === talkingIn.id)?.waiting ?? null : null;
+      if (question && (await this.assistant.itAnswersWhatACheckInAsked?.(said, question))) {
+        const { means, ...rest } = read as any;
+        return { ...rest, ...(means?.kind === 'correction' ? {} : { means }), is: 'answer', checkInId: talkingIn!.id, stops: false, ...(read.is === 'carry' ? { passesOn: true } : {}) } as TheReading;
+      }
       return read;
     } catch {
       return { is: 'unread' };
