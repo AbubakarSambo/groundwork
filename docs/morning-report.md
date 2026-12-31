@@ -1,5 +1,12 @@
 # Morning report
 
+**The tests keep their own day (31 December 2026).** When it became 2027 in Nairobi, tests that nothing had touched began to fail, and they stopped pull request 553.
+1. **The cause.** Groundwork says a date's year only when it is not this year. Tests that write a date out took "this year" from the computer's clock. With the clock at midday on 1 January, 122 API tests in 53 files failed and 3 in one website file.
+2. **The change.** `tools/the-tests-day.js` makes it 31 December 2026 in every test, API and website, with the clock still running. A test about another day says which.
+3. **The five rules.** One file in place of 54 edited ones (1, 2), and one owner of the day it is in a test (3). With the computer's clock moved 200 days on, all 28,242 API tests and 6,111 website tests passed (5). Nothing in the product changes.
+4. **One real fault, found this way and not fixed here.** A customer's promise to pay on a day in another year is left out of the lead's morning and of the person's opening line. It is written "pays on Saturday 2 January 2027", and three places read it back expecting no year: `the-sales-morning-from-the-record.ts`, `the-direct-morning.ts` and `the-one-thing-today.ts`. It shows only around New Year.
+**Tell Hafsah this**: a test she writes now runs on 31 December 2026 unless it says another day.
+
 **The score compares with normal runs, not with one night in September (31 December 2026).** Abubakar asked for a new baseline and approved changing the two protected files, `docs/baseline.json` and `tools/score_run.py`.
 1. **The cause.** The score was red on every recent pull request checked, so a real drop looked the same as any other day. The baseline was one run from 25 September, and the same kind of code scores very differently each time: differences found went from 17 to 30 in seven normal runs.
 2. **The change.** The baseline now holds those seven runs, all from before pull request 547. A run fails when an engine value is more than a fifth below the lowest of them, when a problem is above the highest, or when a count of how the conversation reads is well above the highest. The September score is kept in `docs/baseline-september-2026.json`, and `docs/engine-value.md` states the new rule.
