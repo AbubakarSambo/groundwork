@@ -109,23 +109,7 @@ export async function theOneTurn(model: TheModel, system: string, history: ChatT
   const turn: any = await model?.extract?.(system, history, THE_ONE_TURN_SCHEMA, { fast: true });
   const reply = typeof turn?.reply === 'string' ? turn.reply.trim() : '';
   if (!reply) return null;
-  return [withTheRightWeekday(houseStyle(reply), new Date()), turn.corrected_you === true ? THEY_CORRECTED_ME_MARKER : '', turn.pass_it_on === true ? PASS_IT_ON_MARKER : '', turn.ends_here === true ? SESSION_CLOSE_MARKER : ''].filter(Boolean).join(' ');
-}
-
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-
-/**
- * A DATE'S WEEKDAY COMES FROM THE CALENDAR. Told "Thursday 21 January", the model said "Wednesday 21 January", the weekday of the year before, with
- * the right days listed in front of it (31 December 2026). The year is the one that puts the date nearest to today.
- */
-export function withTheRightWeekday(text: string, now: Date): string {
-  return text.replace(new RegExp(`\\b(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day(,? (?:the )?)(\\d{1,2})((?:st|nd|rd|th)?(?: of)? )(${MONTHS.join('|')})\\b(?! \\d{4})`, 'g'), (all, gap, day, of, month) => {
-    const inYear = (y: number) => new Date(Date.UTC(y, MONTHS.indexOf(month), Number(day), 12));
-    const y = now.getUTCFullYear();
-    const [date] = [y - 1, y, y + 1].map(inYear).sort((a, b) => Math.abs(a.getTime() - now.getTime()) - Math.abs(b.getTime() - now.getTime()));
-    if (date.getUTCDate() !== Number(day)) return all;
-    return `${new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' }).format(date)}${gap}${day}${of}${month}`;
-  });
+  return [houseStyle(reply), turn.corrected_you === true ? THEY_CORRECTED_ME_MARKER : '', turn.pass_it_on === true ? PASS_IT_ON_MARKER : '', turn.ends_here === true ? SESSION_CLOSE_MARKER : ''].filter(Boolean).join(' ');
 }
 
 /** Today, so "Tuesday" and "last week" can be understood. */

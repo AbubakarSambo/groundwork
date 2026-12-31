@@ -1,4 +1,4 @@
-import { leanIsOnForThisProcess, theOneTurn, today, withTheRightWeekday } from './the-lean-conversation';
+import { leanIsOnForThisProcess, theOneTurn, today } from './the-lean-conversation';
 
 const model = (turn: any) => ({ extract: jest.fn(async () => turn) });
 const SAID = { they_mean: 'He has not replied.', corrected_you: false, pass_it_on: false, ends_here: false, reply: 'Thank you. When will you call him?' };
@@ -24,12 +24,5 @@ describe('one model hears the check-in', () => {
 
   it('is told what day it is, in the organisation\'s own time', () => {
     expect(today(new Date('2026-12-31T23:30:00Z'), 'Africa/Lagos')).toBe('Today is Friday 1 January 2027.');
-  });
-
-  it('never gives a date the weekday of another year', () => {
-    const now = new Date('2026-12-31T10:00:00Z');
-    expect(withTheRightWeekday('The meeting is on Wednesday 21 January, and they reply by Thursday, 15 January.', now)).toBe('The meeting is on Thursday 21 January, and they reply by Friday, 15 January.');
-    expect(withTheRightWeekday('Approved on Monday 14 December. I will call on Tuesday.', now)).toBe('Approved on Monday 14 December. I will call on Tuesday.');
-    expect(withTheRightWeekday('It was Wednesday 21 January 2026, not Friday 31 February.', now)).toBe('It was Wednesday 21 January 2026, not Friday 31 February.');
   });
 });
