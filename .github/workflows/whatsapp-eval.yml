@@ -30,7 +30,6 @@ concurrency:
 jobs:
   run:
     name: Office check-in (${{ matrix.code }})
-    if: github.event_name == 'pull_request' || matrix.code == 'this change'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     continue-on-error: ${{ matrix.code != 'this change' }}
@@ -88,7 +87,7 @@ jobs:
       - name: The code before this change, with this change's run
         if: matrix.code == 'before it'
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || 'origin/staging' }}
         run: git checkout "$BASE" -- src prisma package.json package-lock.json
 
       - uses: actions/setup-node@v4
