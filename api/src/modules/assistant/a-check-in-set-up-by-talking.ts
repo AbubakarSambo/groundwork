@@ -1023,38 +1023,50 @@ function aNewOneSaidBack(n: ANewCheckIn, first: boolean): string {
     : first ? 'Here is the check-in I will open.' : 'Here is another check-in I will open.';
   /* Invitations that wait for somebody's yes go when it comes, so they are never said as going in the night (D-161, D-163). */
   const later = n.people.map((p) => ({ ...p, invited: p.invited && { ...p.invited, whatsAppWaits: false } }));
+  const inOnePart = (...said: (string | false | null | undefined)[]) => said.filter(Boolean).join(' ');
+  /* IN PARTS, never one block (Hafsah, 31 December 2026): what it is, who is in it, what they read, when, each target on its own line, the board. */
   return [
-    /* Its name is said when it has one, hers or the one read from her words: a name made from what it asks for would say the same thing twice (channels run 1, 11 December). */
-    /* What it asks, in plain words, where the reading gave it; never the name said again as what it asks for (R13-2: "Friday spending reports ... asks for updates on spending reports"). */
-    n.asks?.trim() && n.people.length
-      ? `${opening} ${(n.name ?? '').trim() ? `It is called "${theNameFor(n)}", and it asks` : 'It asks'} ${one ? n.people[0].name.split(/\s+/)[0] : 'each of them'} ${n.asks.trim()}.`
-      : `${opening} ${(n.name ?? '').trim() ? `It is called "${theNameFor(n)}", and it asks` : 'It asks'} for updates on ${updatesOn}.`,
-    /* What the open will do, never more: a check-in that waits for an admin invites nobody until an admin accepts it (D-161), and one set up
-       for somebody else to run invites nobody until they confirm it (D-163). */
-    !n.people.length
-      ? n.lead
-        ? `${reachedAt([n.lead])} will get it first by email. ${lead} reads it, can change it, adds the people who will work on it and confirms it.`
-        : `Nobody else is in it yet, and you can tell me who to add at any time.${n.waitsForAnAdmin ? ' An admin has to accept this check-in before it starts.' : ''}`
-      : n.lead
-      ? `${reachedAt(n.people)} will be in it. ${reachedAt([n.lead])} will get it first by email. ${lead} reads it, can change it, and confirms it, and nobody is invited until ${lead} does. Then ${invitedBy(later)}.`
-      : n.waitsForAnAdmin
-        ? `${reachedAt(n.people)} will be in it. An admin has to accept this check-in before anybody is invited, and then ${invitedBy(later)}.`
-        : `${reachedAt(n.people)} will be in it, and ${invitedBy(n.people)}.`,
-    /* Her own part, said to her and kept hers (D-08-R1-02): "You, Kito and Wambui each answer." */
-    ...(n.questions?.length ? [`${lead ? `Once ${lead} says yes to it, everybody` : 'Everybody'} in it is asked ${saidAsAList(n.questions.map((q) => `"${q}"`))} in those words.`] : []),
-    ...(n.contract ? [theContractSaidBack(n.contract)] : []),
-    ...(n.takesPart ? [n.people.length ? `${saidAsAList(['You', ...n.people.map((p) => p.name.split(/\s+/)[0])])} each answer.` : 'You answer in it yourself.'] : []),
-    /* The part she keeps, said back so her yes agrees to it, and nobody else is asked about it (D-08-R1-02). */
-    ...(n.theirOwnPart ? [`You handle ${n.theirOwnPart} yourself, so nobody else in it is asked about that.`] : []),
-    /* The brief is the same for everybody, and each person's own target is told to them alone (D-341M, D-251M): never everybody's shares. */
-    `${one ? 'They' : n.people.length ? 'Each of them' : 'Everybody in it'} will read what it is for in these words, "${theBriefOf(n)}"${!one && n.targets?.some((t) => t.whose && t.whose !== 'team' && t.whose !== 'each' && t.whose !== 'mine') ? ', and each of them will read their own target.' : ''}`,
-    `${n.people.length ? 'They' : n.lead ? 'Everybody in it' : 'You'} will check in ${howOftenAndWhen(n)}${n.startsOn ? `, starting on ${aDateSaid(n.startsOn)}` : ''}${n.endsOn ? `, and it ${n.endsOnByDefault && n.cadence !== 'ONE_TIME' ? `runs until ${aDateSaid(n.endsOn)} ${n.endsOn.slice(0, 4)}` : `closes on ${aDateSaid(n.endsOn)}`}` : ''}.${n.endsOnByDefault ? ' Tell me if you want it to end on another day.' : ''}`,
-    ...(theTimeSheAskedFor(n) ? [theTimeSheAskedFor(n)] : []),
-    ...(n.targets?.length ? [`The board will track ${n.targets.length === 1 ? 'this target' : 'these targets'}. ${n.targets.map(aTargetSaid).join(' ')}`] : []),
-    /* Which board it gets, in the set-up page's own sentence (entry/what-setup-knows.ts theBoardSaidBack). */
-    ...[theBoardSaidBack(n.itsType?.boardFor ?? n.kindOfWork, n.scenario)].filter(Boolean),
-    ...(n.chasing ? [theChasingSaid(n.chasing)] : []),
-  ].join(' ');
+    inOnePart(
+      /* Its name is said when it has one, hers or the one read from her words: a name made from what it asks for would say the same thing twice (channels run 1, 11 December). */
+      /* What it asks, in plain words, where the reading gave it; never the name said again as what it asks for (R13-2: "Friday spending reports ... asks for updates on spending reports"). */
+      n.asks?.trim() && n.people.length
+        ? `${opening} ${(n.name ?? '').trim() ? `It is called "${theNameFor(n)}", and it asks` : 'It asks'} ${one ? n.people[0].name.split(/\s+/)[0] : 'each of them'} ${n.asks.trim()}.`
+        : `${opening} ${(n.name ?? '').trim() ? `It is called "${theNameFor(n)}", and it asks` : 'It asks'} for updates on ${updatesOn}.`,
+    ),
+    inOnePart(
+      /* What the open will do, never more: a check-in that waits for an admin invites nobody until an admin accepts it (D-161), and one set up
+         for somebody else to run invites nobody until they confirm it (D-163). */
+      !n.people.length
+        ? n.lead
+          ? `${reachedAt([n.lead])} will get it first by email. ${lead} reads it, can change it, adds the people who will work on it and confirms it.`
+          : `Nobody else is in it yet, and you can tell me who to add at any time.${n.waitsForAnAdmin ? ' An admin has to accept this check-in before it starts.' : ''}`
+        : n.lead
+        ? `${reachedAt(n.people)} will be in it. ${reachedAt([n.lead])} will get it first by email. ${lead} reads it, can change it, and confirms it, and nobody is invited until ${lead} does. Then ${invitedBy(later)}.`
+        : n.waitsForAnAdmin
+          ? `${reachedAt(n.people)} will be in it. An admin has to accept this check-in before anybody is invited, and then ${invitedBy(later)}.`
+          : `${reachedAt(n.people)} will be in it, and ${invitedBy(n.people)}.`,
+      /* Her own part, said to her and kept hers (D-08-R1-02): "You, Kito and Wambui each answer." */
+      ...(n.questions?.length ? [`${lead ? `Once ${lead} says yes to it, everybody` : 'Everybody'} in it is asked ${saidAsAList(n.questions.map((q) => `"${q}"`))} in those words.`] : []),
+      ...(n.contract ? [theContractSaidBack(n.contract)] : []),
+      ...(n.takesPart ? [n.people.length ? `${saidAsAList(['You', ...n.people.map((p) => p.name.split(/\s+/)[0])])} each answer.` : 'You answer in it yourself.'] : []),
+      /* The part she keeps, said back so her yes agrees to it, and nobody else is asked about it (D-08-R1-02). */
+      ...(n.theirOwnPart ? [`You handle ${n.theirOwnPart} yourself, so nobody else in it is asked about that.`] : []),
+    ),
+    inOnePart(
+      /* The brief is the same for everybody, and each person's own target is told to them alone (D-341M, D-251M): never everybody's shares. */
+      `${one ? 'They' : n.people.length ? 'Each of them' : 'Everybody in it'} will read what it is for in these words, "${theBriefOf(n)}"${!one && n.targets?.some((t) => t.whose && t.whose !== 'team' && t.whose !== 'each' && t.whose !== 'mine') ? ', and each of them will read their own target.' : ''}`,
+    ),
+    inOnePart(
+      `${n.people.length ? 'They' : n.lead ? 'Everybody in it' : 'You'} will check in ${howOftenAndWhen(n)}${n.startsOn ? `, starting on ${aDateSaid(n.startsOn)}` : ''}${n.endsOn ? `, and it ${n.endsOnByDefault && n.cadence !== 'ONE_TIME' ? `runs until ${aDateSaid(n.endsOn)} ${n.endsOn.slice(0, 4)}` : `closes on ${aDateSaid(n.endsOn)}`}` : ''}.${n.endsOnByDefault ? ' Tell me if you want it to end on another day.' : ''}`,
+      ...(theTimeSheAskedFor(n) ? [theTimeSheAskedFor(n)] : []),
+    ),
+    ...(n.targets?.length ? [`The board will track ${n.targets.length === 1 ? 'this target' : 'these targets'}.\n${n.targets.map(aTargetSaid).join('\n')}`] : []),
+    inOnePart(
+      /* Which board it gets, in the set-up page's own sentence (entry/what-setup-knows.ts theBoardSaidBack). */
+      ...[theBoardSaidBack(n.itsType?.boardFor ?? n.kindOfWork, n.scenario)].filter(Boolean),
+      ...(n.chasing ? [theChasingSaid(n.chasing)] : []),
+    ),
+  ].filter(Boolean).join('\n\n');
 }
 
 /** A day moved, in one sentence: "From the next check-in, the people in "Monday updates" will check in every Tuesday instead of every Monday." */
@@ -1341,11 +1353,12 @@ export function saidBack(s: TheSetupSoFar, runs: Pick<WhatSheRuns, 'herNumberIsM
   if (s.myPhone) parts.push(`I will keep ${aNumberAsItReads(s.myPhone)} as your own WhatsApp number, so your check-ins reach you there as well as by email.`);
   else if (runs.herNumberIsMissing && s.newOnes.length) parts.push('Your own WhatsApp number is not on record, so your check-ins will reach you by email. Tell me your number if you want them on WhatsApp as well.');
   /* "I will give you the other three tomorrow" (channels week 1, run 3): the say-back is the product's words, so it says once that more can come. */
-  if (s.newOnes.some((n) => n.people.length)) parts.push('You can tell me more people to add at any time.');
+  const more = s.newOnes.some((n) => n.people.length) ? 'You can tell me more people to add at any time. ' : '';
   if (s.alreadySo) parts.push(s.alreadySo);
   if (s.cannotDo) parts.push(s.cannotDo);
   const ask = s.myPhone || s.newOnes.length + s.changes.length + (s.invite?.length ? 1 : 0) > 1 ? 'Shall I do all of this?' : s.newOnes.length ? 'Shall I open it?' : 'Shall I make this change?';
-  return [...parts, ask].join(' ');
+  /* A set-up is read in parts, with its question last; a change or two is one short passage. */
+  return [...parts, `${more}${ask}`].join(s.newOnes.length || parts.length > 2 ? '\n\n' : ' ');
 }
 
 /* What was written is said from each writer's own result, in what-was-done.ts (whatWasDone), the one place every lane that writes says it. */

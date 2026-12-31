@@ -16,7 +16,7 @@ import { aDocumentsName, aDocumentsParts, theDocumentAsThisReaderMayNameIt } fro
 import { NotReachedNow } from './a-reply-is-a-payload-not-a-string';
 import { quotedAsData } from '../conversation/a-prompt-that-ran-out-of-room-says-so';
 import { PLAIN_WORDS, A_DAY_IN_A_SENTENCE } from '../conversation/plain-words';
-import { theSentencesOf, wholeSentences } from '../../common/sentences';
+import { inShortParagraphs, theSentencesOf, wholeSentences } from '../../common/sentences';
 /**
  * A QUESTION IS ANSWERED, FROM THE DOCUMENTS, TO THE PERSON WHO ASKED (pilots, 13 October 2026, problem 1).
  *
@@ -1244,8 +1244,8 @@ export function theAnswerInItsShape(read: any, shape: { all: number; offers?: bo
    * of the organisation now has its point whatever the number told, in the rule that says to cover each one.
    */
   const points = (Array.isArray(read?.points) ? read.points : [])
-    .map((p: unknown) => (typeof p === 'string' ? theSentencesOf(p).join(' ') : '')).filter(Boolean) as string[];
-  /* Each point a paragraph of its own, as the lead is (recording 18, F3.7: the snapshot's last point ran on from the one before it). */
+    .map((p: unknown) => (typeof p === 'string' ? inShortParagraphs(p) : '')).filter(Boolean) as string[];
+  /* Each point a paragraph of its own, or two when it is long, as the lead is (recording 18, F3.7: the snapshot's last point ran on from the one before it). */
   const room = shape.all - lead.length - points.join('\n\n').length;
   const offer = points.length && shape.offers !== false ? wholeSentences(read?.offer ?? '', 1, MOST_IN_AN_OFFER) : '';
   return [lead, ...points, offer.length <= room ? offer : ''].filter(Boolean).join('\n\n');
