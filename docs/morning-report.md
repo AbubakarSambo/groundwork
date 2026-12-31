@@ -1,5 +1,12 @@
 # Morning report
 
+**The tests keep their own day (31 December 2026).** When it became 2027 in Nairobi, tests that nothing had touched began to fail, and they stopped pull request 553.
+1. **The cause.** Groundwork says a date's year only when it is not this year. Tests that write a date out took "this year" from the computer's clock. With the clock at midday on 1 January, 122 API tests in 53 files failed and 3 in one website file.
+2. **The change.** `tools/the-tests-day.js` makes it 31 December 2026 in every test, API and website, with the clock still running. A test about another day says which.
+3. **The five rules.** One file in place of 54 edited ones (1, 2), and one owner of the day it is in a test (3). With the computer's clock moved 200 days on, all 28,242 API tests and 6,111 website tests passed (5). Nothing in the product changes.
+4. **One real fault, found this way and not fixed here.** A customer's promise to pay on a day in another year is left out of the lead's morning and of the person's opening line. It is written "pays on Saturday 2 January 2027", and three places read it back expecting no year: `the-sales-morning-from-the-record.ts`, `the-direct-morning.ts` and `the-one-thing-today.ts`. It shows only around New Year.
+**Tell Hafsah this**: a test she writes now runs on 31 December 2026 unless it says another day.
+
 **On WhatsApp, the same short answer to two questions no longer gets the first question back (31 December 2026).** In the WhatsApp play, officers who said "I do not know." twice were sent the same question word for word, up to ten times.
 1. **How often.** Across the day's plays of the live code, somebody gave the same answer twice in a row 64 times, and 60 times the reply was the last one again, word for word.
 2. **The cause.** The same words within two minutes are read as a second press of the send button, and the reply already sent is handed back. In the app this was put right in October: the app says which question was on the screen. WhatsApp never said, so it was left as it was.

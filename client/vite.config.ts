@@ -12,6 +12,9 @@ if (process.env.VITEST) process.env.TZ = 'UTC'
    files from there (the fonts, "outside of Vite serving allow list"), so that copy drew every page in fallback fonts. */
 const theModules = (() => { try { return fs.realpathSync(path.resolve(__dirname, 'node_modules')) } catch { return path.resolve(__dirname, 'node_modules') } })()
 
+/* Makes it the same day in every test, whatever day it is. Shared with the API's tests. */
+const theTestsDay = path.resolve(__dirname, '../tools/the-tests-day.js')
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
@@ -29,7 +32,7 @@ export default defineConfig({
      * runs) are untouched.
      */
     host: 'localhost',
-    fs: { allow: [searchForWorkspaceRoot(process.cwd()), theModules] },
+    fs: { allow: [searchForWorkspaceRoot(process.cwd()), theModules, ...(process.env.VITEST ? [path.dirname(theTestsDay)] : [])] },
     proxy: {
       '/api': {
         /**
@@ -59,7 +62,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'jsdom',
-    setupFiles: './src/test/setup.ts',
+    setupFiles: [theTestsDay, './src/test/setup.ts'],
     /* No CSS processing in tests (6 December 2026): no test reads a style from a stylesheet, every test's result was
        the same with it off on two full runs, and the suite took 146 seconds instead of 232. */
     css: false,
