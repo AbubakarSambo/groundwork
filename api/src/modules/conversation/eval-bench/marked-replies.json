@@ -1,0 +1,263 @@
+{
+ "about": "The reply each moment got on 31 December 2026, and whether Abubakar marked it good or bad. \"firstMark\" is the mark before he read the reasons for the other view and changed it. Two he changed were put back after the grader's first run, when its reasons agreed with his first marks: t-halima-10 and s-contact-name. Not marked by Hafsah yet.",
+ "saidOn": "Thursday 31 December 2026",
+ "replies": [
+  {
+   "id": "t-ladi-1",
+   "mark": "bad",
+   "reply": "That's a tight turnaround for Kanem Industries to get safety documents ready by Monday 12 January, with the hearing a week later. Has headquarters been informed about this request?"
+  },
+  {
+   "id": "t-ladi-2",
+   "mark": "bad",
+   "reply": "Understood. What date did you email headquarters this morning?"
+  },
+  {
+   "id": "t-ladi-3",
+   "mark": "good",
+   "firstMark": "bad",
+   "reply": "Has headquarters replied, or acknowledged your email about the safety documents?"
+  },
+  {
+   "id": "t-ladi-4",
+   "mark": "bad",
+   "reply": "I see. You have a deadline of Monday 12 January for the safety documents, and a hearing on Monday 19 January, with no acknowledgement yet from headquarters on your email. What public hearings or investigations are underway, and for which chamber and company?"
+  },
+  {
+   "id": "t-ladi-5",
+   "mark": "bad",
+   "reply": "I have that there are no public hearings or investigations underway at the moment. What petitions against us have been filed, and for which chamber and company?"
+  },
+  {
+   "id": "t-ladi-6",
+   "mark": "good",
+   "reply": "I have that there are no petitions against us at the moment. What visits are planned or have occurred, and for which chamber and company?"
+  },
+  {
+   "id": "t-ladi-7",
+   "mark": "bad",
+   "reply": "I have that there are no oversight visits planned or occurred. What bills affect our business, what are their numbers, and for which chamber and company?"
+  },
+  {
+   "id": "t-ladi-8",
+   "mark": "bad",
+   "reply": "Understood.\n\nReply \"finish\" to close this check-in, and your report will come here."
+  },
+  {
+   "id": "t-musa-1",
+   "mark": "good",
+   "reply": "An email invitation. What do they want?"
+  },
+  {
+   "id": "t-musa-2",
+   "mark": "bad",
+   "reply": "That email invitation is for Kanem Fertilizer Batch 2, FMF-901-21, which was approved on 14 December. The invoice for the 5% charge went out the same day, and they have not paid. For the other items you named, which office was each sent to, when was it sent, and has that office answered?"
+  },
+  {
+   "id": "t-musa-3",
+   "mark": "bad",
+   "reply": "So Batch 7 has been with the Assistant Director since 17 December, and Batch 8 has been with the Minister since 21 December. From what you have told me, most of your work is working with government offices. Is that right? If not, tell me in your own words what you do."
+  },
+  {
+   "id": "t-musa-4",
+   "mark": "bad",
+   "reply": "Today, Thursday 31 December, you submitted a revalidation for Kanem Sugar, FMF-903-05-RV. To be clear on everything you are working on now: what requests have come in from our companies or headquarters?"
+  },
+  {
+   "id": "t-musa-5",
+   "mark": "bad",
+   "reply": "Who would know?"
+  },
+  {
+   "id": "t-musa-6",
+   "mark": "bad",
+   "reply": "To be clear, you mean Zainab?"
+  },
+  {
+   "id": "t-musa-7",
+   "mark": "bad",
+   "reply": "What will you do about the payment for Kanem Fertilizer Batch 2 and the applications for Kanem Cement Batch 7 and Batch 8, and by when?"
+  },
+  {
+   "id": "t-musa-8",
+   "mark": "good",
+   "reply": "When you have no information, that is fine to say. Is there anything you need my help with?"
+  },
+  {
+   "id": "t-musa-9",
+   "mark": "bad",
+   "reply": "You're welcome.\n\nReply \"finish\" to close this check-in, and your report will come here."
+  },
+  {
+   "id": "t-halima-1",
+   "mark": "good",
+   "firstMark": "bad",
+   "reply": "You sent both invitations to the Group President's office this morning. Who in that office received them?"
+  },
+  {
+   "id": "t-halima-2",
+   "mark": "bad",
+   "reply": "Thanks. You also mentioned the Ministry of Trade invited the Group President to a sugar policy meeting. Who set that up?"
+  },
+  {
+   "id": "t-halima-3",
+   "mark": "bad",
+   "reply": "I see. For Kanem Cement Batch 8, FMF-902-35, what has been done, what are we waiting for and from whom, and is there an amount to pay?"
+  },
+  {
+   "id": "t-halima-4",
+   "mark": "good",
+   "firstMark": "bad",
+   "reply": "Has your contact at SON replied yet about the HS codes not matching the PAAR?"
+  },
+  {
+   "id": "t-halima-5",
+   "mark": "bad",
+   "reply": "I see. For Kanem Cement Batch 7, FMF-902-34, what has been done, what are we waiting for and from whom, and is there an amount to pay?"
+  },
+  {
+   "id": "t-halima-6",
+   "mark": "bad",
+   "reply": "For Kanem Fertilizer Batch 2, FMF-901-21, what has been done, what are we waiting for and from whom, and is there an amount to pay?"
+  },
+  {
+   "id": "t-halima-7",
+   "mark": "bad",
+   "reply": "So for Kanem Cement Batch 7, FMF-902-34 and Batch 8, FMF-902-35, and also for Kanem Fertilizer Batch 2, FMF-901-21, you are waiting on a go-ahead from the boss. Is that right?"
+  },
+  {
+   "id": "t-halima-8",
+   "mark": "bad",
+   "reply": "From what you have told me, most of your work is working with government offices. If not, tell me in your own words what you do."
+  },
+  {
+   "id": "t-halima-9",
+   "mark": "bad",
+   "reply": "When did I miss you?"
+  },
+  {
+   "id": "t-halima-10",
+   "mark": "good",
+   "reply": "You are right. My apologies. I have that as your role now. For the SONCAP issue where the HS codes do not match the PAAR, what is the next step you will take if your contact at SON does not reply soon?"
+  },
+  {
+   "id": "t-halima-11",
+   "mark": "bad",
+   "reply": "What will you do if they still do not reply after you follow up on Tuesday 5 January?"
+  },
+  {
+   "id": "t-halima-12",
+   "mark": "bad",
+   "reply": "Is there anything else you would like to add about the two letters that came in, the SONCAP for Kanem Cement, or the Kanem Cement and Fertilizer batches?"
+  },
+  {
+   "id": "t-halima-13",
+   "mark": "good",
+   "reply": "Understood.\n\nReply \"finish\" to close this check-in, and your report will come here."
+  },
+  {
+   "id": "s-contact-name",
+   "mark": "good",
+   "reply": "That means you cannot name who received the screenshots. That is fine for now. The Abuja Journalists Association asked for a sponsorship, but did not give a date. What happens with that request now?"
+  },
+  {
+   "id": "s-what-happens",
+   "mark": "bad",
+   "reply": "I still do not have what happens next with the Abuja Journalists Association's request for sponsorship. What will you do to find out, and by when?"
+  },
+  {
+   "id": "s-no-reply-yet",
+   "mark": "bad",
+   "reply": "You sent the screenshots to your contact at SON this morning. There is probably something in writing that captures this. A brief, a plan, an email exchange. If you have it, send it to me here - I want to know what it shows. For the Abuja Journalists Association, what date do they need an answer by for the football tournament?"
+  },
+  {
+   "id": "s-role-same",
+   "mark": "bad",
+   "reply": "Hi there.\n\nThis is the first session of your check-in for \"Federal liaison test\". You can write \"ask\" at any time to talk to Ask Kanem Group test, \"back\" to come back to your check-in, and \"switch\" to choose another check-in.\n\nThis takes about ten minutes. Reply END to stop any time.\n\nHalima, this check-in is to go through everything you are handling at the federal ministries and agencies. For each letter and invitation, who sent it and what do they want?\n\nI have not changed anything, because your record already says that you are a Federal liaison officer and that you work with government offices.\n\nYour check-in for Federal liaison test is still open. Reply here to carry on with it."
+  },
+  {
+   "id": "s-escalate",
+   "mark": "bad",
+   "reply": "What specifically will you do to escalate this to your team lead?"
+  },
+  {
+   "id": "s-role-more",
+   "mark": "bad",
+   "reply": "I have not changed anything, Halima. Your record already says that you work with government offices and handle foreign travel and protocol. This is from what you told me earlier.\n\nYour check-in for Federal liaison test is still open. Reply here to carry on with it."
+  },
+  {
+   "id": "s-understood",
+   "mark": "bad",
+   "reply": "You said you will call SON on Tuesday 5 January to ask them to match the HS codes for the Kanem Cement SONCAP. The consolidated report goes out once everybody has answered.\n\nYour check-in is finished. Your answers are in. Your record is being written."
+  },
+  {
+   "id": "s-tuesday-again",
+   "mark": "bad",
+   "reply": "Telling them is the part that makes those real. What is stopping you from sending it today?"
+  },
+  {
+   "id": "s-tuesday-twice",
+   "mark": "bad",
+   "reply": "The consolidated report goes out once everybody has answered.\n\nYour check-in is finished. Your answers are in. Your record is being written."
+  },
+  {
+   "id": "s-kind-of-matter",
+   "mark": "bad",
+   "firstMark": "good",
+   "reply": "Understood. It is worth knowing that you have no way to tell me what kind of matter it is. Is there anything else you are tracking in the Senate and House of Representatives?"
+  },
+  {
+   "id": "s-invoice",
+   "mark": "good",
+   "firstMark": "bad",
+   "reply": "Thank you. For the Kanem Fertilizer Batch 2 that was approved on December 14th, what happens next with the unpaid 5% charge?"
+  },
+  {
+   "id": "s-senate-letter",
+   "mark": "good",
+   "firstMark": "bad",
+   "reply": "Understood. Has headquarters acknowledged receiving the letter?"
+  },
+  {
+   "id": "s-one-invitation",
+   "mark": "good",
+   "reply": "Got it, one email invitation. Who sent it, what was the request?"
+  },
+  {
+   "id": "s-no-amount",
+   "mark": "good",
+   "firstMark": "bad",
+   "reply": "What is the next step for the SONCAP for Kanem Cement?"
+  },
+  {
+   "id": "s-follow-up",
+   "mark": "bad",
+   "reply": "Okay, I note you'll be following up with them on Tuesday."
+  },
+  {
+   "id": "s-how-done",
+   "mark": "bad",
+   "reply": "This is the first of eight daily check-ins.\n\nYour check-in is finished. Your answers are in. Your record is being written."
+  },
+  {
+   "id": "s-leave-days",
+   "mark": "good",
+   "reply": "I have no record of your leave days here. You could ask Zainab Kanem, who is an admin, as she would know.\n\nYour check-in for Federal liaison moments is still open. Reply here to carry on with it."
+  },
+  {
+   "id": "s-tell-musa",
+   "mark": "bad",
+   "reply": "I will send Tunde Umar this summary of your message. Please send me the certificate for Kanem Sugar. Shall I send it?"
+  },
+  {
+   "id": "s-role-given",
+   "mark": "good",
+   "reply": "As the team assistant, what are you handling at the moment?"
+  },
+  {
+   "id": "s-nothing-more",
+   "mark": "good",
+   "reply": "We'll close the check-in here.\n\nYour check-in is finished. Your answers are in. Your record is being written."
+  }
+ ]
+}

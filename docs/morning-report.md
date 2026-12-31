@@ -6,6 +6,14 @@
 3. **The change.** On WhatsApp, the last message we sent is taken as the one they are answering. A message sent while the first is still being answered still joins it, and WhatsApp's own second deliveries are still dropped by their id.
 4. **The five rules.** The cause is fixed, not the wording of the question (1). It is one line and no new rule (2, 3). It is fixed code, because it is about whether a message is kept and answered (4). A case is in the existing spec (5).
 **Tell Hafsah this**: some of the repeated questions people have seen on WhatsApp came from this, and not from the model. The person's second answer was also not kept.
+**A grader for single replies (31 December 2026).** The fifty moments had no way to say whether a new reply to them was good.
+1. **The marks.** Abubakar marked one reply to each moment: 16 good and 34 bad. Before he read the reasons for the other view he had matched 41 of the 50. He then changed nine, and put two of them back after the grader's first run; `marked-replies.json` keeps both marks. Hafsah has not marked them, and Abubakar decided not to wait.
+2. **The grader.** `grade.ts` asks the stronger model for good or bad and a reason, three times, and two of three decide. It counts only while it matches 41 of the 50 marks, and 8 in 10 of the good and of the bad. The bar was set before it first ran. On its first run it matched 46 of the 50 marks as they then stood: 12 of 14 good and 34 of 36 bad.
+3. **On pull requests.** `Reply eval (PR)` tests the grader, then answers the fifty moments with the code before and after the change and grades both. It is not a required check. It goes through the app's path, not WhatsApp's.
+4. **The first score.** 16 of 50 replies were good, in each of two runs of the same product code. 12 of the 50 changed grade between the two, so read a change of a few as chance.
+5. **The five rules.** Nothing in the product changes. It uses the bench that was there (2, 3).
+**Tell Hafsah this**: about a third of Groundwork's replies to these fifty moments are good today. The marks are Abubakar's alone so far. Hers can still be added on the page, and where they differ the grader should follow what the two of them settle.
+
 **Fifty single moments to judge a reply by (31 December 2026).** The simulations say whether a check-in finished and whether a question came twice. They do not say whether a reply was any good.
 1. **The set.** `moments.json` in the reply bench holds fifty moments: the chat so far, the next message, and what a good reply does. Thirty are from three testers' own chats, with names and companies changed, and twenty are from simulated chats.
 2. **How it is run.** `npm run eval:reply -- --name <run> --moments`. It goes through the app's path, not WhatsApp's. It has not been run with the real model yet.
