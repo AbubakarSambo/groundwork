@@ -1,5 +1,13 @@
 # Morning report
 
+**A report somebody waits for no longer waits behind other work (31 December 2026).** In the WhatsApp play, the lead of the check-in with two officers often had no finished report eight minutes after the last answer.
+1. **What happened.** The report was written again to hold the last answers, and it is shared only then. One step of that rewrite waited 341 seconds in the queue and then took 34.
+2. **The cause.** A report somebody waits for goes to the front of the queue of model calls. But when a rewrite of the same report is already under way because the record changed, the share waits for that rewrite, and the rewrite kept its place behind work nobody was waiting for.
+3. **The change.** Whether somebody waits is now decided as each call is let in. A share or a finished check-in that waits for a report's rewrites takes them to the front with it. A rewrite nobody waits for still takes its turn.
+4. **The five rules.** The cause is fixed in the one queue and the one place reports are written in order (1, 3). Three queues are now one list (2). The order is fixed code, because it decides nothing about what anybody means (4). Cases for the queue and for the report are in the existing specs (5).
+5. **Still open.** Reading the last person's answers onto the board took about five minutes in the same run, one step after another, before the report was written again. That is not changed here.
+**Tell Hafsah this**: the report was not lost. It came late, and later still when many people finished together, because every organisation shares one queue.
+
 **A date near the new year keeps its own weekday (31 December 2026).** In the WhatsApp replay an officer typed "Thursday 21 January" and was told "Wednesday 21 January".
 1. **The cause.** `a-day-is-named-right.ts` puts the weekday beside a date right from the calendar, but took a date with no year as this year's. On 31 December 2026 it gave January dates the weekdays of January 2026, and in January it would give December dates the weekdays of the December to come. It is the only step that rewrites the weekday in a check-in reply, and the saved records and boards checked had the right days.
 2. **The change.** A date with no year is the one nearest today.

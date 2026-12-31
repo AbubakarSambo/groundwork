@@ -69,7 +69,7 @@ import { whoIsInTheRound } from './how-many-have-answered';
 import { whoHasNotJoinedYet } from '../grounds/invited-not-joined-yet';
 import { whoIsNotLetInYet, theWaitingToBeLetInLine } from '../grounds/who-an-admin-did-not-let-in';
 import { isFromOutside, whoOnACheckInIsAway } from '../suites/who-is-away';
-import { aReportWaitsForThis } from '../conversation/a-person-never-waits-behind-a-report';
+import { aReportWaitsForThis, aReportWaitsForWhatIsRunning, asItIsWaitedFor, type HowItIsWaitedFor } from '../conversation/a-person-never-waits-behind-a-report';
 import { AsyncLocalStorage } from 'async_hooks';
 import { canSeeDocument } from '../documents/who-can-see-a-document';
 import { targetsHiddenFrom, withoutHiddenTargetsIn } from '../board/a-hidden-target-stays-hidden';
@@ -1115,7 +1115,7 @@ export class ReportsService {
    * about three people who had each said plenty (rerun, 20 Sep 2026). Queued per ground, the last
    * completion's read is the last write.
    */
-  private readonly synthesisQueue = new Map<string, Promise<unknown>>();
+  private readonly synthesisQueue = new Map<string, { tail: Promise<unknown>; how: HowItIsWaitedFor }>();
   /* One warm-up of the reads at a time for each round, shared by every trigger. See one-warm-up-at-a-time. */
   private readonly readsWarming = new OneAtATime<{ userId: string; sessionReport: any }[]>();
   /* One waiting run is enough: it will read everything that has landed by the time it starts. Six
@@ -1156,6 +1156,9 @@ export class ReportsService {
    * was kept on 14 December, the day check-in 1 was answered. With no session (a share, the hourly catch-up), the highest ready round is kept.
    */
   async synthesize(groundId: string, sessionNumber?: number, o: AStoryWrite = {}) {
+    /* A write somebody waits for waits for every write of this report ahead of it, so those go first with it, whoever asked for them. */
+    const ahead = this.synthesisQueue.get(groundId);
+    if (ahead && aReportWaitsForWhatIsRunning()) ahead.how.aReportWaits = true;
     const waitingFor = theWaitingWrite(groundId, sessionNumber, o);
     const waiting = this.synthesisWaiting.get(waitingFor);
     if (waiting) return waiting;
@@ -1169,8 +1172,8 @@ export class ReportsService {
 
   private async synthesizeInTurn(groundId: string, sessionNumber?: number, o: AStoryWrite = {}) {
     const waitingFor = theWaitingWrite(groundId, sessionNumber, o);
-    const after = this.synthesisQueue.get(groundId) ?? Promise.resolve();
-    const mine = after.then(async () => {
+    const { tail: after, how } = this.synthesisQueue.get(groundId) ?? { tail: Promise.resolve(), how: { aReportWaits: aReportWaitsForWhatIsRunning() } };
+    const mine = after.then(() => asItIsWaitedFor(how, async () => {
       this.synthesisWaiting.delete(waitingFor);
       if (o.onlyIf && !(await o.onlyIf())) return undefined;
       const written = await this.synthesizeInTheOrganisationsDay(groundId, sessionNumber, o);
@@ -1178,14 +1181,14 @@ export class ReportsService {
          was shared at 19:00, and one that just missed it waited fifteen minutes (27 December 2026). */
       void this.finishTheSharesAskedFor({ groundId }).catch((err: any) => this.logger?.warn?.(`Taking up the shares of ${groundId} failed, and the next quarter hour tries them again: ${err?.message}`));
       return written;
-    });
+    }));
     if (this.synthesisQueue.has(groundId)) this.synthesisWaiting.set(waitingFor, mine);
     const tail = mine.catch(() => undefined);
-    this.synthesisQueue.set(groundId, tail);
+    this.synthesisQueue.set(groundId, { tail, how });
     try {
       return await mine;
     } finally {
-      if (this.synthesisQueue.get(groundId) === tail) this.synthesisQueue.delete(groundId);
+      if (this.synthesisQueue.get(groundId)?.tail === tail) this.synthesisQueue.delete(groundId);
     }
   }
 
@@ -6851,7 +6854,7 @@ happened, and what is in the way.`;
    */
   private async whatTheReadsAreBuiltFrom(groundId: string, sessionNumber: number): Promise<string | null> {
     for (let tries = 0; tries < 50; tries++) {
-      const queued = this.synthesisQueue?.get(groundId);
+      const queued = this.synthesisQueue?.get(groundId)?.tail;
       if (!queued) break;
       await queued.catch(() => undefined);
       await new Promise((r) => setImmediate(r));
