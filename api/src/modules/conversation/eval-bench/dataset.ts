@@ -1,4 +1,4 @@
-/** Reads cases.json and hands each case out with its persona filled in. */
+/** Reads cases.json (or moments.json) and hands each case out with its persona filled in. */
 import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
@@ -24,8 +24,8 @@ export const sha = (text: string) => crypto.createHash('sha256').update(text).di
 
 export const COMPANY = 'Kestrel Supplies';
 
-export function theCases(only?: string[]): { cases: ACase[]; datasetHash: string; total: number } {
-  const raw = fs.readFileSync(path.join(__dirname, 'cases.json'), 'utf8');
+export function theCases(only?: string[], from: 'cases' | 'moments' = 'cases'): { cases: ACase[]; datasetHash: string; total: number } {
+  const raw = fs.readFileSync(path.join(__dirname, `${from}.json`), 'utf8');
   const file = JSON.parse(raw);
   const seen = new Set<string>();
   const all: ACase[] = file.cases.map((c: any) => {
