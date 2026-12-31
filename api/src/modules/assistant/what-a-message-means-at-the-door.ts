@@ -94,14 +94,16 @@ const MEANINGS: ReadonlySet<string> = new Set(['the_check_in', 'start', 'greetin
 
 /** Where they stand, written for the model. */
 export function whereTheyStandSaid(s: WhereTheyStand): string {
+  /* Only the list they were just sent carries numbers: the others were never numbered for them, so a number cannot pick from them. */
+  const numbered = (list: 'organisations' | 'check_ins', i: number) => (s.listOffered === list ? `${i + 1}.` : '-');
   const lines: string[] = [`They wrote on ${s.channel === 'chat' ? 'the Groundwork app' : s.channel === 'email' ? 'email' : 'WhatsApp'}.`];
   if (s.organisations?.length) {
     lines.push('The organisations they are in:');
-    s.organisations.forEach((o, i) => lines.push(`${i + 1}. id ${o.id}: ${o.said}${o.id === s.currentOrganisationId ? ' (their messages go here now)' : ''}`));
+    s.organisations.forEach((o, i) => lines.push(`${numbered('organisations', i)} id ${o.id}: ${o.said}${o.id === s.currentOrganisationId ? ' (their messages go here now)' : ''}`));
   }
   if (s.openCheckIns?.length) {
     lines.push('The check-ins open for them:');
-    s.openCheckIns.forEach((c, i) => lines.push(`${i + 1}. id ${c.id}: ${c.label}`));
+    s.openCheckIns.forEach((c, i) => lines.push(`${numbered('check_ins', i)} id ${c.id}: ${c.label}`));
   } else if (s.openCheckIns) lines.push('No check-in is open for them.');
   if (s.listOffered === 'organisations') lines.push('Groundwork just sent them the numbered list of organisations.');
   if (s.listOffered === 'check_ins') lines.push('Groundwork just sent them the numbered list of check-ins.');
@@ -111,11 +113,19 @@ export function whereTheyStandSaid(s: WhereTheyStand): string {
 }
 
 /**
+ * A NUMBER ANSWERS THE QUESTION ASKED LAST (31 December 2026). Asked "Who is writing? 1. Amina 2. Juma", a "1" was read as the first of the
+ * organisations, and the person's messages moved to another company. With no list of organisations or check-ins just sent, a number alone
+ * belongs to whatever was asked where their messages go now, so it is never read here. A fixed rule, because it decides who sees the words.
+ */
+const A_NUMBER_ALONE = /^\s*\d+\s*[.)]?\s*$/;
+
+/**
  * The model's reading of one message. Null with no model, no words, or no answer: the caller's old rules decide then. An id the model
  * gives that is not in the list it was given is dropped, never trusted.
  */
 export async function whatTheMessageMeans(engine: Engine, prompts: Prompts, message: string, where: WhereTheyStand): Promise<WhatTheyMeanAtTheDoor | null> {
   if (typeof engine?.extract !== 'function' || !String(message ?? '').trim()) return null;
+  if (!where.listOffered && A_NUMBER_ALONE.test(message)) return null;
   const version = await prompts?.getActive(THE_DOOR_PROMPT_KEY).catch(() => null);
   const content = `${whereTheyStandSaid(where)}\n\nTheir message: ${message}`;
   const read: any = await engine.extract(version?.content ?? THE_DOOR_PROMPT, [{ role: 'user', content }], THE_DOOR_SCHEMA, { fast: true }).catch(() => null);

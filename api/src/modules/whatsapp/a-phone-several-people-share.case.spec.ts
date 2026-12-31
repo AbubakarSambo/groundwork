@@ -1,4 +1,6 @@
 import { WhatsAppService } from './whatsapp.service';
+import { WhatsAppController } from './whatsapp.controller';
+import { whatTheMessageMeans } from '../assistant/what-a-message-means-at-the-door';
 import { aRosterForASpec } from './a-roster-for-a-spec';
 import { anInboundHarness } from './a-whatsapp-inbound-harness';
 import { whoIsWritingAsText, whoTheySaidTheyAre, theNamesOnThePhone, type SomebodyOnThePhone } from './a-phone-several-people-share';
@@ -191,5 +193,82 @@ describe('somebody who signed up twice with the same number', () => {
   it('on the shop phone Juma is listed once, never "Juma Mwangi" twice', async () => {
     const { write } = withTwoSignIns();
     expect(await write('Sold 40 bags at Gikomba today.')).toEqual([ASKED]);
+  });
+});
+
+/*
+ * A SHARED PHONE THAT IS ALSO IN ANOTHER ORGANISATION (31 December 2026). Asked "Who is writing? 1. Amina 2. Juma", a "1" was read as the first
+ * organisation on the list before it, and the phone's messages moved to that company. Played through the door every message on Groundwork's
+ * number comes in by, with the one reading there. The model stands in as it answered on the day: any number is the organisation at that number.
+ */
+describe('Kestrel’s shop phone, also on Acme’s list', () => {
+  const ORGS = [{ id: 'org-acme', name: 'Acme' }, KESTREL];
+  function atTheDoor() {
+    const k = kestrel();
+    let kept: any = null;
+    k.h.prisma.whatsAppOrganisationPick = {
+      findUnique: jest.fn(async () => kept),
+      update: jest.fn(async (q: any) => { kept = { ...kept, ...q.data }; return kept; }),
+      upsert: jest.fn(async (q: any) => { kept = { ...kept, ...(kept ? q.update : q.create) }; return kept; }),
+    };
+    k.h.whatsapp.isEnabled = jest.fn(async () => true);
+    k.h.whatsapp.verifySignature = jest.fn();
+    k.h.whatsapp.whichOrganisations = jest.fn(async () => ORGS);
+    const engine = { extract: jest.fn(async (_p: string, [{ content }]: any[]) => {
+      const words = String(content).split('Their message: ')[1].trim();
+      if (/^switch$/i.test(words)) return { means: 'switch_organisation' };
+      return /^\d+$/.test(words) ? { means: 'switch_organisation', organisationId: ORGS[Number(words) - 1]?.id } : { means: 'the_check_in' };
+    }) };
+    k.h.assistant.whatItMeans = (words: string, where: any) => whatTheMessageMeans(engine as any, null, words, where);
+    const elsewhere = jest.fn(async () => undefined);
+    const inbound: any = {
+      whatItMeans: (words: string, where: any) => k.h.service.whatItMeans(words, where),
+      openCheckInsFor: async () => [],
+      handle: (org: string, body: any, via: any) => (org === KESTREL.id ? k.h.service.handle(org, body, via) : elsewhere()),
+    };
+    const door = new WhatsAppController({ get: () => undefined } as any, k.h.prisma, k.h.whatsapp, inbound);
+    const write = async (text: string) => { k.h.said.length = 0; await door.receive({ rawBody: Buffer.from('{}'), headers: {}, body: k.h.message(text, SHOP) } as any); return [...k.h.said]; };
+    return { ...k, write, elsewhere, goesTo: () => kept?.organizationId };
+  }
+
+  it('"1" says who is writing, and the messages stay with the organisation they chose', async () => {
+    const { write, elsewhere, goesTo, intoTheCheckIn } = atTheDoor();
+    expect((await write('Sold 40 bags at Gikomba today.'))[0]).toContain('You are in two organisations on Groundwork.');
+    expect(await write('2')).toEqual(['Thank you. Your messages now go to Kestrel Pilot. To change it, write "switch".', ASKED]);
+    expect((await write('1'))[0]).toBe('Thank you, Amina. When somebody else uses this phone, write "switch" first.');
+    expect(goesTo()).toBe(KESTREL.id);
+    expect(elsewhere).not.toHaveBeenCalled();
+    expect(intoTheCheckIn()).toEqual([{ userId: 'u-amina', words: 'Sold 40 bags at Gikomba today.' }]);
+  });
+
+  it('a number in answer to a check-in’s question is their answer, and moves nothing', async () => {
+    const { write, elsewhere, intoTheCheckIn } = atTheDoor();
+    await write('Sold 40 bags at Gikomba today.');
+    await write('2');
+    await write('1');
+    await write('1');
+    expect(elsewhere).not.toHaveBeenCalled();
+    expect(intoTheCheckIn()[1]).toEqual({ userId: 'u-amina', words: '1' });
+  });
+
+  it('a list of organisations they wrote past is no longer what a number answers', async () => {
+    const { write, elsewhere, goesTo } = atTheDoor();
+    await write('Sold 40 bags at Gikomba today.');
+    await write('2');
+    expect((await write('switch'))[0]).toContain('You are in two organisations on Groundwork.');
+    expect(await write('The van is booked for Friday.')).toEqual([ASKED]);
+    expect((await write('1'))[0]).toBe('Thank you, Amina. When somebody else uses this phone, write "switch" first.');
+    expect(goesTo()).toBe(KESTREL.id);
+    expect(elsewhere).not.toHaveBeenCalled();
+  });
+
+  it('"switch" and then a number still moves them', async () => {
+    const { write, elsewhere, goesTo } = atTheDoor();
+    await write('Sold 40 bags at Gikomba today.');
+    await write('2');
+    await write('switch');
+    expect(await write('1')).toEqual(['Thank you. Your messages now go to Acme. To change it, write "switch".']);
+    expect(goesTo()).toBe('org-acme');
+    expect(elsewhere).toHaveBeenCalled();
   });
 });
