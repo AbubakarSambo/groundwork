@@ -1,0 +1,121 @@
+name: Reply eval (PR)
+
+# Fifty single moments from real and simulated check-ins (eval-bench/moments.json), answered with the
+# real model by the code before and after a change, and graded good or bad. The grader is tested
+# against a person's marks first, and nothing is graded when it does not match them.
+#
+# Added 31 December 2026 (Abubakar). Not a required check: one reply to a moment is one draw, so read
+# which replies changed and not only the count. The replies are in each run's summary.
+
+on:
+  pull_request:
+    branches: [staging]
+    paths:
+      - "api/src/modules/conversation/**"
+      - "!api/src/**/*.spec.ts"
+      - ".github/workflows/reply-eval.yml"
+  workflow_dispatch: {}
+
+concurrency:
+  group: reply-eval-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GEMINI_PROJECT_ID: ${{ secrets.GEMINI_PROJECT_ID }}
+  GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+
+jobs:
+  grader:
+    name: The grader against the marks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci
+      - name: Grade the marked replies
+        run: |
+          set -o pipefail
+          npm run -s eval:reply:grade | tee -a "$GITHUB_STEP_SUMMARY"
+
+  replies:
+    name: Fifty replies (${{ matrix.code }})
+    needs: grader
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [this change, before it]
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: groundwork
+          POSTGRES_PASSWORD: groundwork
+          POSTGRES_DB: groundwork_eval
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U groundwork"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      EVAL_BENCH_DATABASE_SERVER: postgresql://groundwork:groundwork@127.0.0.1:5432
+      NODE_OPTIONS: --max-old-space-size=6144
+
+    defaults:
+      run:
+        working-directory: api
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: The code before this change, with this change's bench
+        if: matrix.code == 'before it'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || 'origin/staging' }}
+        run: |
+          git checkout "$BASE" -- src prisma package-lock.json
+          git checkout HEAD -- src/modules/conversation/eval-bench
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+
+      - run: npm ci
+
+      - name: Answer the moments
+        run: npm run -s eval:reply -- --name moments --moments --no-judges
+
+      - name: Grade the replies
+        run: |
+          set -o pipefail
+          npm run -s eval:reply:grade -- --run moments | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the replies
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: replies-${{ matrix.code == 'this change' && 'after' || 'before' }}
+          path: api/src/modules/conversation/eval-bench/runs/
+          retention-days: 7
+          if-no-files-found: ignore
