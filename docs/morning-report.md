@@ -1,5 +1,12 @@
 # Morning report
 
+**A grader for single replies (31 December 2026).** The fifty moments had no way to say whether a new reply to them was good.
+1. **The marks.** Abubakar marked one reply to each moment: 14 good and 36 bad. Before he read the reasons for the other view he had matched 41 of the 50, and he changed nine; `marked-replies.json` keeps both marks. Hafsah has not marked them, and Abubakar decided not to wait.
+2. **The grader.** `grade.ts` asks the stronger model for good or bad and a reason, three times, and two of three decide. It counts only while it matches 41 of the 50 marks, and 8 in 10 of the good and of the bad. The bar was set before it first ran.
+3. **On pull requests.** `Reply eval (PR)` tests the grader, then answers the fifty moments with the code before and after the change and grades both. It is not a required check. It goes through the app's path, not WhatsApp's.
+4. **The five rules.** Nothing in the product changes. It uses the bench that was there (2, 3).
+**Tell Hafsah this**: the marks are Abubakar's alone so far. Hers can still be added on the page, and where they differ the grader should follow what the two of them settle.
+
 **Fifty single moments to judge a reply by (31 December 2026).** The simulations say whether a check-in finished and whether a question came twice. They do not say whether a reply was any good.
 1. **The set.** `moments.json` in the reply bench holds fifty moments: the chat so far, the next message, and what a good reply does. Thirty are from three testers' own chats, with names and companies changed, and twenty are from simulated chats.
 2. **How it is run.** `npm run eval:reply -- --name <run> --moments`. It goes through the app's path, not WhatsApp's. It has not been run with the real model yet.
