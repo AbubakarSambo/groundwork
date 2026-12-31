@@ -57,7 +57,9 @@ describe("what the check-in is handed about where its work stands", () => {
        is gone, because it was said even where the record held a date in the item's details (the Sugar bill's hearing on 13 January). */
     /* CHANGED 24 DECEMBER (one-source plan, step 4, part 4): each fact said by the one renderer from the account cut for this reader. */
     expect(block).toContain('- Kisumu stock count. It is theirs. It is on record, and nobody has said since that it has moved, with nothing filed that shows it yet. Kisumu stock count was due on Saturday 7 November, which has passed.');
-    expect(block).toContain('- Mombasa scanners. It is waiting on somebody else to act, as Tobi said, with nothing filed that shows it yet. Mombasa scanners has no due day.');
+    /* CHANGED 31 DECEMBER (production): the scanners are Tobi's, so Lerato is not handed them until she speaks of them. An officer was asked about
+       every item of a colleague's, and agreed to things about them she did not know (see "a colleague's work" below). */
+    expect(block).not.toContain('Mombasa scanners');
     /* A colleague's share is not hers to read, as targetsFor keeps a person's number to them. */
     expect(block).not.toMatch(/Tobi holds|Kito holds/);
     /* R7-9: no stage name Groundwork keeps reaches the model, so none can be said back. */
@@ -202,6 +204,20 @@ describe("what the check-in is handed about where its work stands", () => {
     console.log(`WHAT THE MODEL IS HANDED FOR FATIMA\n${fatima}`);
     expect(fatima).toContain('Filed on it: the invitation letter. It is the invitation to the public hearing on 13 January 2027.');
     expect(fatima).toContain('Filed on it: the acknowledgement letter');
+  });
+
+  /* PRODUCTION, 31 DECEMBER 2026. An officer who handles letters was asked, one after another, about a colleague's three duty exemptions. */
+  it("a colleague's work is not handed to somebody it does not belong to, until they speak of it", async () => {
+    const theirs = await whereTheCheckInsWorkStands(anOffice([]), { groundId: 'g-fed', participantId: 'p-ngozi', id: 'c-ngozi' }, false);
+    expect(theirs).toContain('- National Sugar Development Council (Amendment) Bill 2026. It is theirs.');
+    expect(theirs).not.toMatch(/TED\/IDEC|boiler parts/);
+
+    const world: any = anOffice([]);
+    world.checkIn = { findMany: async (q: any) => (q?.select?.turns
+      ? [{ id: 'c-ngozi', participantId: 'p-ngozi', sessionNumber: 1, sessionReport: null, turns: [{ id: 't1', content: 'The ministry called me about the boiler parts IDEC application today.', createdAt: new Date('2027-01-05T09:00:00Z') }] }] : []) };
+    const spokenOf = await whereTheCheckInsWorkStands(world, { groundId: 'g-fed', participantId: 'p-ngozi', id: 'c-ngozi' }, false);
+    expect(spokenOf).toContain('- boiler parts IDEC.');
+    expect(spokenOf).not.toContain('TED/IDEC');
   });
 
   /*

@@ -22,14 +22,17 @@ export function aDayIsNamedRight(text: string, now: Date, timeZone = 'Africa/Nai
     today: weekdayOf(now, timeZone),
     tomorrow: weekdayOf(new Date(now.getTime() + DAY), timeZone),
   };
-  /* "Wednesday 13 October": the date is what was meant, so the weekday follows it, in the year said with it, or this one. Its own year was not
-     read, so Tunde's "Monday 30 November 2026", said on 8 January 2027, was put "right" to 2027's Tuesday (recording 14, F4.E1). */
-  const thisYear = Number(new Intl.DateTimeFormat('en-GB', { year: 'numeric', timeZone }).format(now));
+  /* "Wednesday 13 October": the date is what was meant, so the weekday follows it, in the year said with it, or the year that puts the date
+     nearest today. Its own year was not read, so Tunde's "Monday 30 November 2026", said on 8 January 2027, was put "right" to 2027's Tuesday
+     (recording 14, F4.E1). With no year said it was taken as this one, so on 31 December "Thursday 21 January" was put "right" to Wednesday. */
+  const theDate = (day: number, month: number, year?: string) => (year ? [Number(year)] : [-1, 0, 1].map((k) => now.getUTCFullYear() + k))
+    .map((y) => new Date(Date.UTC(y, month, day, 12)))
+    .reduce((a, b) => (Math.abs(b.getTime() - now.getTime()) < Math.abs(a.getTime() - now.getTime()) ? b : a));
   const putRight = (part: string) => part
     .replace(new RegExp(`\\b(yesterday|today|tomorrow)(,?\\s+\\(?)${A_DAY}\\b`, 'gi'), (m, word: string, between: string) => `${word}${between}${near[word.toLowerCase()]}`)
     .replace(new RegExp(`\\b${A_DAY}(,?\\s+)(yesterday|today|tomorrow)\\b`, 'gi'), (m, _d: string, between: string, word: string) => `${near[word.toLowerCase()]}${between}${word}`)
     .replace(new RegExp(`\\b${A_DAY}(,?\\s+)(\\d{1,2})(?:st|nd|rd|th)?(\\s+)(${MONTHS.join('|')})\\b(,?\\s+(\\d{4})\\b)?`, 'g'), (m, _d: string, a: string, day: string, b: string, month: string, said = '', year?: string) => {
-      const at = new Date(Date.UTC(year ? Number(year) : thisYear, MONTHS.indexOf(month), Number(day), 12));
+      const at = theDate(Number(day), MONTHS.indexOf(month), year);
       return `${weekdayOf(at, 'UTC')}${a}${day}${b}${month}${said ?? ''}`;
     });
   const [out] = outsideTheirQuotes(text, false, putRight);
