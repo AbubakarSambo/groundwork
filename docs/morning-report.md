@@ -1,5 +1,9 @@
 # Morning report
 
+**"5 p.m. today" is not a sentence starting in lower case (31 December 2026).** Pull request 550 corrected this in the scorer and missed the two copies of the same rule, so the test that compares them failed on staging. GitHub had not run that test for 550, because it reads the scorer as a file.
+1. **The change.** The rule now reads the same in `a-line-a-person-can-read.ts` and `existing-clients-compare.ts` as in `tools/score_run.py`.
+2. **What it fixes for people.** Groundwork tidies its own sentences by this rule, so in a conversation "You said the file goes out by 5 p.m. today." lost its "today", and "by 5 p.m. today?" was sent as "by 5 p.m. Today?".
+3. **The five rules.** The pattern is fixed everywhere it is written (1, 3), with no new guard (2). The comparing test passes again, and "5 p.m. today" is a case in it (5).
 **The tests keep their own day (31 December 2026).** When it became 2027 in Nairobi, tests that nothing had touched began to fail, and they stopped pull request 553.
 1. **The cause.** Groundwork says a date's year only when it is not this year. Tests that write a date out took "this year" from the computer's clock. With the clock at midday on 1 January, 122 API tests in 53 files failed and 3 in one website file.
 2. **The change.** `tools/the-tests-day.js` makes it 31 December 2026 in every test, API and website, with the clock still running. A test about another day says which.
