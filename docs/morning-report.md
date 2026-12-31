@@ -1,5 +1,11 @@
 # Morning report
 
+**The WhatsApp simulation sees more of what goes wrong (31 December 2026).** It checked where messages went and what was kept, and not what the three testers noticed: the same question again, a wrong weekday, a check-in ended for them.
+1. **Why it reads the phone.** A first version of these checks read the check-in's record, where a reply sent a second time is not kept, so "Who would know?" sent eight times in a row passed.
+2. **The change.** It now checks those three things, off what reached the phone. It also checks two more: asking when the check-in is over does not end it, and a message for Musa is not offered to somebody else. Both can fail until they are fixed.
+3. **The five rules.** Only the simulation changes. These checks come from pull request 552, which is closed because Hafsah's 554 keeps the check-in open and answers the question too, so there is one fix for it and not two (3).
+**Tell Hafsah this**: 554's fix for "how do I know when we are done" is the one we keep. The message for Musa that was offered to somebody else is not fixed by either pull request.
+
 **Fifty single moments to judge a reply by (31 December 2026).** The simulations say whether a check-in finished and whether a question came twice. They do not say whether a reply was any good.
 1. **The set.** `moments.json` in the reply bench holds fifty moments: the chat so far, the next message, and what a good reply does. Thirty are from three testers' own chats, with names and companies changed, and twenty are from simulated chats.
 2. **How it is run.** `npm run eval:reply -- --name <run> --moments`. It goes through the app's path, not WhatsApp's. It has not been run with the real model yet.
