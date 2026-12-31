@@ -2,6 +2,7 @@
  * THE RUNNER.
  *
  *   npm run eval:reply -- --name <run> [--only id,persona,scenario,m-grace*] [--prompt key=file] [--no-judges]
+ *   npm run eval:reply -- --name <run> --moments        the fifty single moments (moments.json) instead of the cases
  *   npm run eval:reply -- --report <run>                 print a stored run again
  *   npm run eval:reply -- --save-baseline <runA> <runB>  baseline from two identical full runs, with the noise between them
  */
@@ -87,7 +88,7 @@ async function main() {
   }
   const name = flag('name');
   if (!name || !/^[\w.-]+$/.test(name) || name === 'controls') throw new Error('Give the run a name: --name <letters, numbers, dots, dashes>');
-  const { cases, datasetHash } = theCases(flag('only')?.split(','));
+  const { cases, datasetHash } = theCases(flag('only')?.split(','), args.includes('--moments') ? 'moments' : 'cases');
   if (!cases.length) throw new Error('--only matched no case.');
   const judged = !args.includes('--no-judges');
   const overrides = Object.fromEntries(flags('prompt').map((p) => {
