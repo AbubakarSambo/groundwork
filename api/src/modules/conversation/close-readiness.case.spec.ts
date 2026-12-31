@@ -54,6 +54,16 @@ describe('the ways people say they are finished', () => {
     expect(out("That's it.")).toBe(true);
   });
 
+  it('and asking when it is over, or saying what waits until it is, is not saying it is over', () => {
+    expect(out('Are we ending the session now. How do I know when we are done')).toBe(false);
+    expect(out('How will I know if that is all?')).toBe(false);
+    expect(out('Tell me whether we are done')).toBe(false);
+    expect(out('I will send the file once I am done with the audit')).toBe(false);
+    expect(out('I have to go if that is fine')).toBe(true);
+    expect(out("If you have no more questions, I'm done")).toBe(true);
+    expect(out('End the session when you can')).toBe(true);
+  });
+
   it('and a bare "nothing else" is still an answer about the work, not a request to stop', () => {
     expect(out('Nothing else.')).toBe(false);
     expect(out('Nothing much this week.')).toBe(false);

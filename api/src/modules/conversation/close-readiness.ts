@@ -41,8 +41,15 @@ export const WANTS_OUT =
  *
  * Around forty times in one six-person run.
  */
+/*
+ * "WHEN WE ARE DONE" ASKS ABOUT THE END, OR WAITS FOR IT; IT DOES NOT SAY IT HAS COME (31 December 2026). "Are we ending the session now. How do I
+ * know when we are done" closed the check-in every time it was asked, on the words "we are done". What follows when, if, whether, once or until is
+ * read by nobody as leaving.
+ */
+const NOT_YET_SO = /\b(?:when|if|whether|once|until)\b[^.,;!?\n]*/gi;
+
 export function askedToFinish(personTurns: string[]): boolean {
-  return WANTS_OUT.test(personTurns[personTurns.length - 1] ?? '');
+  return WANTS_OUT.test((personTurns[personTurns.length - 1] ?? '').replace(NOT_YET_SO, ' '));
 }
 
 /**

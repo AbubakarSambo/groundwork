@@ -113,7 +113,7 @@ function theOffice() {
 
 /** What the stand-in model is told to read the message as: who it is for, their words, which lines, and whether it is a share. */
 /* `says`: the sentence the model writes for a line from its details, by the line's name; `seen` keeps what the model was handed. */
-type TheReadingOfTheMessage = { to: string; words?: string; lines?: string[]; share?: boolean; says?: Record<string, string>; seen?: string[] };
+type TheReadingOfTheMessage = { to: string; words?: string; lines?: string[]; share?: boolean; says?: Record<string, string>; seen?: string[]; notListed?: boolean; ask?: string };
 
 function aStandIn(read: TheReadingOfTheMessage, o: { answer?: 'yes' | 'no' | 'other'; riskWriterSaw?: string[] } = {}): any {
   return {
@@ -135,6 +135,7 @@ function aStandIn(read: TheReadingOfTheMessage, o: { answer?: 'yes' | 'no' | 'ot
           ...(read.words ? { words: read.words } : {}),
           lines: (read.lines ?? []).map((name) => lines.find((l) => l.text.startsWith(name))?.n).filter(Boolean),
           share: !!read.share,
+          ...(read.notListed ? { notListed: true, ask: read.ask } : {}),
         };
       }
       /* The stand-in for the model's read of their reply to the say-back, the only read that sends it (fix round 29, D-12-R29-01). */ if (schema?.name === 'what_they_do') return { does: /Their message: no\b/i.test(content) ? 'no' : ({ yes: 'yes', no: 'no', other: 'something_else' } as const)[o.answer ?? 'yes'] };
@@ -718,6 +719,15 @@ describe('where people in a check-in do not see each other, a member carries onl
     const done = await hearACarry(doors, { organizationId: ORG, userId: MUSA.id, message: 'Yes', now: NOW });
     expect(done).toBe('I have sent Ebele your message on WhatsApp.');
     expect(sent.map((x) => x.to)).toEqual([EBELE.phoneNumber]);
+  });
+
+  it('somebody he names who is not listed is asked about, and the message is never offered to somebody else, whatever number the model gives', async () => {
+    const o = theOffice();
+    const ask = 'I cannot reach Kabiru from here. Who else should this go to?';
+    const { doors, sent } = theDoors(o.prisma, aStandIn({ to: 'Ebele', words: 'Please send the certificate.', notListed: true, ask }));
+    const back = await hearACarry(doors, { organizationId: ORG, userId: MUSA.id, message: 'Please tell Kabiru to send me the certificate.', now: NOW });
+    expect(back).toBe(ask);
+    expect(sent).toEqual([]);
   });
 
   it('where they do see each other, Musa can carry to Zainab as before', async () => {

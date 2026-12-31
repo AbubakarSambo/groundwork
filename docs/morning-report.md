@@ -1,5 +1,12 @@
 # Morning report
 
+**Asking when a check-in is over no longer ends it, and a message is not offered to somebody else (31 December 2026).** Both were found by playing the WhatsApp check-in with the real model.
+1. **What happened.** "Are we ending the session now. How do I know when we are done" closed the check-in every time it was sent. "Please tell Musa to send me the certificate", where no Musa could be reached, was often answered with an offer to send it to somebody else.
+2. **The causes.** `askedToFinish` found "we are done" anywhere in a message, so asking when that will be true was read as saying it. The reading of a message to pass on asks the model for a number from a list of people, and gave it no way to say that the person named is not on the list.
+3. **The change.** Words that follow when, if, whether, once or until are not read as leaving. The model now says when the person named is not listed. Then nobody else is offered, and the person is asked who it should go to. The prompt is `channels.a-message-carried`.
+4. **The five rules.** The first fix is in the one function that every close reads, on WhatsApp and in the app (1, 3). Each adds one small rule, because one is about closing somebody's check-in and the other about where a message is sent (2, 4). New cases are in the existing specs for both, and the WhatsApp play now checks both with the real model (5).
+**Tell Hafsah this**: until this is on production, a person who asks whether they are done has their check-in closed.
+
 **A date near the new year keeps its own weekday (31 December 2026).** In the WhatsApp replay an officer typed "Thursday 21 January" and was told "Wednesday 21 January".
 1. **The cause.** `a-day-is-named-right.ts` puts the weekday beside a date right from the calendar, but took a date with no year as this year's. On 31 December 2026 it gave January dates the weekdays of January 2026, and in January it would give December dates the weekdays of the December to come. It is the only step that rewrites the weekday in a check-in reply, and the saved records and boards checked had the right days.
 2. **The change.** A date with no year is the one nearest today.

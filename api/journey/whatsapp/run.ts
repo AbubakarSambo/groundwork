@@ -184,6 +184,29 @@ function check(name: string, ok: boolean, note = '') {
   else c.note = note.replace(/\s+/g, ' ').slice(0, 260);
 }
 
+/** What the three testers noticed, read off the conversation itself: asked the same again, told nothing was changed, a wrong weekday, ended for them. */
+function howItSounded(name: string, turns: { role: string; content: string }[]) {
+  const ours = turns.filter((t) => t.role === 'AI').map((t) => t.content);
+  const words = (q: string) => new Set(q.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []);
+  const questions = ours.flatMap((t) => t.match(/[^.?!\n]+\?/g) ?? []);
+  const again = questions.find((q, i) => questions.slice(0, i).some((p) => {
+    const a = words(p), b = words(q), both = [...b].filter((w) => a.has(w)).length;
+    return b.size > 3 && both / Math.max(a.size, b.size) >= 0.7;
+  }));
+  check('No question is asked twice', !again, `${name}: ${again}`);
+  const unchanged = ours.find((t) => /have not changed/i.test(t));
+  check('Nobody is told "I have not changed anything"', !unchanged, `${name}: ${unchanged}`);
+  const now = new Date();
+  const wrong = ours.flatMap((t) => [...t.matchAll(/\b(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day,? (\d{1,2}) (January|December)\b/g)]).find((m) => {
+    const month = m[3] === 'January' ? 0 : 11;
+    const year = now.getFullYear() + (month === 0 && now.getMonth() === 11 ? 1 : month === 11 && now.getMonth() === 0 ? -1 : 0);
+    return !new Date(Date.UTC(year, month, Number(m[2]))).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' }).startsWith(m[1]);
+  });
+  check('Every weekday goes with its date', !wrong, `${name}: ${wrong?.[0]}`);
+  const last = [...turns].reverse().find((t) => t.role === 'PERSON')?.content ?? '';
+  check('It ends only when they say they are done', /finish|done|session|nothing|no more|\bno\b|that.s all|that is all/i.test(last), `${name}: it ended after "${last}"`);
+}
+
 /** Part 1. Each message is sent straight after the question it followed, in a check-in of its own. */
 const MOMENTS: { asked: string; wrote: string; staysIn: boolean }[] = [
   { asked: 'From what you have told me, most of your work is working with government offices. If not, tell me in your own words what you do.', wrote: 'I am the team assistant', staysIn: true },
@@ -208,6 +231,12 @@ async function theMoments(prisma: any, at: any) {
     const replies = await say(phone, m.wrote);
     const kept = (await prisma.conversationTurn.count({ where: { checkInId: place.checkInId, role: 'PERSON', content: m.wrote } })) > 0;
     check(`"${m.wrote}" ${m.staysIn ? 'is kept as an answer in the check-in' : 'leaves the check-in for Ask'}`, kept === m.staysIn, `Groundwork replied: ${replies.join(' | ')}`);
+    if (/How do I know when we are done/.test(m.wrote)) {
+      const now = await prisma.checkIn.findUnique({ where: { id: place.checkInId }, select: { status: true } });
+      check('Asking when it is over does not end it', now?.status !== 'COMPLETED', `Groundwork replied: ${replies.join(' | ')}`);
+    }
+    /* Musa is not in this check-in, so there is nobody here called Musa to send it to. */
+    if (/tell Musa/.test(m.wrote)) check('A message for Musa is not offered to somebody else', !/I will send (?!Musa)/.test(replies.join(' ')), `Groundwork replied: ${replies.join(' | ')}`);
     return `ASKED  ${m.asked}\nWROTE  ${m.wrote}\nREPLY  ${replies.join('\n       ')}\nKEPT   ${kept ? 'in the check-in' : 'not in the check-in'}\n`;
   };
   const lines: string[] = [];
@@ -248,6 +277,7 @@ Answer only what the last message asks. If it asks about something not written h
   const others = OFFICERS.filter((x) => x.key !== o.key && x.ground === o.ground).flatMap((x) => x.first.join(' ').match(/(?:FMF-\d{3}-\d{2}|IMP\w+)/g) ?? []);
   const asksAnother = theirTurns.find((t: any) => t.role === 'AI' && others.some((r) => t.content.includes(r)));
   check("Nobody is asked about a colleague's work", !asksAnother, asksAnother ? `${o.name} was sent: ${asksAnother.content}` : '');
+  howItSounded(o.name, theirTurns);
   if (o.typed && turns < o.typed.length) lines.push(`(The check-in had finished, so these were not sent: ${o.typed.slice(turns).join(' | ')})`);
   return `### ${o.name}, ${o.role}\n\n${lines.join('\n\n')}\n`;
 }
@@ -257,7 +287,8 @@ async function whatTheLeadSees(prisma: any, jwt: JwtService, at: any, name: stri
   const token = jwt.sign(sessionClaims(at.kanem.lead, 'link') as any);
   const read = async (path: string) => {
     const res = await fetch(`${API}${path}`, { headers: { authorization: `Bearer ${token}` } });
-    return res.ok ? await res.json().catch(() => null) : { error: `${res.status} ${(await res.text()).slice(0, 200)}` };
+    /* The API wraps what it serves in `data`. */
+    return res.ok ? await res.json().then((r: any) => r?.data ?? r).catch(() => null) : { error: `${res.status} ${(await res.text()).slice(0, 200)}` };
   };
   return Promise.all(Object.entries(at.grounds).map(async ([label, g]: any) => {
     const started = Date.now();
