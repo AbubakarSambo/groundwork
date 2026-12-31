@@ -232,15 +232,20 @@ export const theNudgeParts = (o: WhatIsOutstanding): TheNudgeParts => ({
  * The message as an ordinary WhatsApp message, for a lead who wrote to Groundwork in the last 24 hours: each part on its own, each line on its own line.
  */
 export function theWindowForm(firstName: string | null | undefined, o: WhatIsOutstanding, link: string): string {
-  /* The same words inside the 24 hours as outside them (bug 34): one shape on the phone, whichever way it goes. */
-  return theTemplateParagraph(firstName, o, link).text;
+  /* The same words inside the 24 hours as outside them (bug 34), laid out as a list, since only a template cannot carry a line break. */
+  const { params, listed } = theTemplateParagraph(firstName, o, link);
+  return theMorningLaidOut(params, listed);
 }
+
+/** The morning inside the 24 hours: the template's own sentences, with the list apart from them, a blank line each side (recording 21, F2.1A). Both mornings go through here. */
+const theMorningLaidOut = (params: string[], listed: string): string =>
+  TEMPLATES[NUDGE_KIND].body.replace(/\s*\{\{2\}\}\s*/, '\n\n{{2}}\n\n').replace(/\{\{(\d+)\}\}/g, (_m, n) => (Number(n) === 2 ? listed : params[Number(n) - 1]) ?? '');
 
 /**
  * {{2}} of `lead_daily_summary`, unchanged as a template: ONE paragraph with no line break, in whole sentences, most important first, short enough that the whole message
  * fits in the 1,024 characters Meta allows. What does not fit is left out whole, never cut in the middle, and the last sentence says there is more.
  */
-export function theTemplateParagraph(firstName: string | null | undefined, o: WhatIsOutstanding, link: string): { params: string[]; text: string } {
+export function theTemplateParagraph(firstName: string | null | undefined, o: WhatIsOutstanding, link: string): { params: string[]; text: string; listed: string } {
   const body = TEMPLATES[NUDGE_KIND].body;
   const first = firstName?.trim() || 'there';
   const fixed = body.replace(/\{\{\d+\}\}/g, '').length + oneLine(first).length + oneLine(link).length;
@@ -306,7 +311,9 @@ export function theTemplateParagraph(firstName: string | null | undefined, o: Wh
   const pieces = KEYS.flatMap((key) => chosen[key].map((line, i) => `${i || !lead[key] ? '' : `${lead[key]} `}${line}`));
   const paragraph = [...pieces, ...(left ? [more] : [])].join(' ');
   const params = [first, paragraph, link];
-  return { params, text: body.replace(/\{\{(\d+)\}\}/g, (_m, n) => params[Number(n) - 1] ?? '') };
+  /* The same lines, each on its own under its label. */
+  const listed = [...KEYS.flatMap((key) => (chosen[key].length && lead[key] ? [lead[key], ...chosen[key]] : chosen[key])), ...(left ? [more] : [])].join('\n');
+  return { params, listed, text: body.replace(/\{\{(\d+)\}\}/g, (_m, n) => params[Number(n) - 1] ?? '') };
 }
 
 /** A commitment is "said" when it is stored in the person's own first-person words ("I will chase legal on Monday"), and "committed to" when it is the thing itself ("send the supplier list"). */
@@ -1109,8 +1116,7 @@ export async function sendTheDirectMorningTo(
      * today: / Closing: / Your team:" paragraph. Both now say the template's words, with the same paragraph.
      */
     /* The same words; inside the 24 hours each numbered thing starts its own line, so the list reads as a list (the 19 December demo recording, issue 8). */
-    /* The list stands apart from the template's opening and closing sentences, with a blank line each side (recording 21, F2.1A). */
-    const window = body.replace(/\s*\{\{2\}\}\s*/, '\n\n{{2}}\n\n').replace(/\{\{(\d+)\}\}/g, (_m, n) => (Number(n) === 2 ? listed : params[Number(n) - 1]) ?? '');
+    const window = theMorningLaidOut(params, listed);
     const result: any = await deps.whatsapp.sendFor(lead.organizationId, phone, window, { kind: NUDGE_KIND, params, paramsFor: { groundwork_first_contact: [firstContact] } } as any);
     /* Told only where the words are in the message that went: cut for room, it opens on its own. */
     if (result?.sent !== false && opening && (result?.template === 'groundwork_first_contact' ? short.text : paragraph).includes(opening.onThePhone)) await theSummaryCarriedTheOpening(prisma, user.email, opening.checkInId, now);

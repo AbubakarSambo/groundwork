@@ -1,3 +1,4 @@
+import { isShownByProof } from './each-deal-in-its-group';
 import { isASalesKind, type AServedSection, type AServedRecord, type KindOfWork } from './the-kind-of-work';
 
 /**
@@ -102,8 +103,9 @@ function reportedAgainstTheCriteria(grid: any): ReportedAtEachStage {
   const knowsWhatWasSaid = deals.some((d: any) => Array.isArray(d.stagesSaid));
   const stages = order.map((stage, i) => {
     const said = deals.filter((d) => at(d.stage) >= i);
-    const met = deals.filter((d) => (d.stagesMet ?? []).some((m) => m.toLowerCase() === stage.toLowerCase())).length;
-    const withProof = said.filter((d) => d.known === 'proof').length;
+    const meeting = deals.filter((d) => (d.stagesMet ?? []).some((m) => m.toLowerCase() === stage.toLowerCase()));
+    const met = meeting.length;
+    const withProof = meeting.filter(isShownByProof).length;
     const metSays = met === 1 ? `1 deal meets what ${stage} needs` : `${met} deals meet what ${stage} needs`;
     const nobodySaidIt = knowsWhatWasSaid && !deals.some((d: any) => (d.stagesSaid ?? []).some((x: string) => x.toLowerCase() === stage.toLowerCase()));
     if (nobodySaidIt) return { stage, reported: null as unknown as number, met, withProof, says: `${metSays.charAt(0).toUpperCase()}${metSays.slice(1)}. Nobody reported a deal at ${stage}.` };

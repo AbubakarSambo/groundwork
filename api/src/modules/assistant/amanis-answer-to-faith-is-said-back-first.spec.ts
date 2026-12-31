@@ -3,15 +3,14 @@ import { aSayBackWaitingFor } from './a-check-in-set-up-by-talking';
 import { AssistantService } from './assistant.service';
 
 /**
- * AMANI'S ANSWER TO FAITH GOES AT ONCE, AS HE WROTE IT, AND A MESSAGE STILL WAITING IS RAISED (channels month, run 11, R11-5).
+ * AMANI'S ANSWER TO FAITH IS SAID BACK AND GOES ON HIS YES, WITH NOTHING FROM THE RECORD, AND ONE STILL WAITING IS RAISED (channels month, run
+ * 11, R11-5; changed 30 December 2026).
  *
- * Amani wrote "Tell Faith yes, waive the reconnection fee but only for the December estimate cases. Not for anyone else." He read a long
- * say-back that padded his words with three sentences from the record, ending "Shall I send it?". His next message asked for the week's
- * summary; the summary did not say his message still waited, because only a set-up was read for that, and Faith never got his answer.
- *
- * Now his plain instruction to somebody he leads goes at once, with nothing from the record, and he is told what went. Anything the model
- * added or reworded, a share, and a message to somebody he does not lead are still said back, and a say-back still waiting is raised once in
- * his next reply about something else.
+ * Amani wrote "Tell Faith yes, waive the reconnection fee but only for the December estimate cases. Not for anyone else." R11-5 sent a lead's
+ * own words to somebody he leads at once, when the model called them "as written", and said every other message back. In the Brightwater demo
+ * "Tell Hauwa that I have approved the travel money" went straight out while the same kind of message to Daniel was said back, and the lead
+ * could not know which would happen. These expectations pinned that exception. Every message is now said back and goes on a yes, by one road.
+ * What R11-5 was for stays: nothing from the record is added to his words, and a say-back he leaves is raised once in his next reply.
  */
 const ORG = 'org-tumaini';
 const NOW = new Date('2027-01-21T13:30:00Z');
@@ -57,15 +56,15 @@ function tumaini() {
   return { prisma, jobs };
 }
 
-/** The model, standing in: it reads who the message is for from the list it is handed, and says whether the words go as written. */
-function theDoors(prisma: any, read: { words: string; asWritten: boolean; to: RegExp }) {
+/** The model, standing in: it reads who the message is for from the list it is handed. */
+function theDoors(prisma: any, read: { words: string; to: RegExp }) {
   const sent: { to: string; text: string }[] = [];
   const engine = {
     extract: async (_s: string, messages: any[], schema: any) => {
       /* The stand-in for the model's read of their reply to the say-back, the only read that sends it (fix round 29, D-12-R29-01). */ if (schema?.name === 'what_they_do') return { does: /Their message: no\b/i.test(String(messages?.[0]?.content)) ? 'no' : 'yes' };
       const content = String(messages?.[0]?.content ?? '');
       const who = new RegExp(`^(\\d+)\\. ${read.to.source}`, 'm').exec(content);
-      return { to: who ? Number(who[1]) : null, words: read.words, asWritten: read.asWritten, lines: [1], share: false, said: [{ line: 1, says: THE_RECORD }] };
+      return { to: who ? Number(who[1]) : null, words: read.words, lines: [1], share: false, said: [{ line: 1, says: THE_RECORD }] };
     },
   };
   const doors: TheCarryDoors = {
@@ -80,36 +79,31 @@ function theDoors(prisma: any, read: { words: string; asWritten: boolean; to: Re
   return { doors, sent };
 }
 
-describe('a lead\'s own words to somebody he leads go at once', () => {
-  it('the model is asked whether the words go as written, in the prompt and the schema', () => {
-    expect(A_MESSAGE_CARRIED_PROMPT).toMatch(/- asWritten: true only when they plainly tell you to pass their own words to the person/);
-    expect((A_MESSAGE_CARRIED_SCHEMA.input_schema.properties as any).asWritten.type).toBe('boolean');
-  });
-
-  it('Amani is told it went, with his words; Faith reads his words and nothing from the record', async () => {
+describe('a message to somebody else is said back first, whoever sends it', () => {
+  it('Amani reads his words back and nothing goes; on his yes Faith reads them, with nothing from the record', async () => {
     const t = tumaini();
-    const { doors, sent } = theDoors(t.prisma, { words: FOR_FAITH, asWritten: true, to: /Faith Mwende/ });
+    const { doors, sent } = theDoors(t.prisma, { words: FOR_FAITH, to: /Faith Mwende/ });
     const back = await hearACarry(doors, { organizationId: ORG, userId: 'u-amani', message: HIS_WORDS, now: NOW });
-    console.log(`WHAT AMANI READS\n${back}\nWHAT FAITH READS\n${sent[0]?.text}`);
-    expect(back).toBe(`I have sent Faith this summary of your message on WhatsApp. ${FOR_FAITH}`);
-    expect(back).not.toMatch(/Shall I send|record/);
+    expect(back).toBe(`Amani, I will send Faith this summary of your message. ${FOR_FAITH} Shall I send it?`);
+    expect(sent).toHaveLength(0);
+
+    const done = await hearACarry(doors, { organizationId: ORG, userId: 'u-amani', message: 'Yes', now: NOW });
+    console.log(`WHAT AMANI READS\n${back}\n${done}\nWHAT FAITH READS\n${sent[0]?.text}`);
+    expect(done).toMatch(/^I have sent Faith your message on WhatsApp/);
     expect(sent).toEqual([{ to: '+254711200004', text: `Faith, Amani asked me to pass this to you. This is my summary of what Amani said. ${FOR_FAITH}\n\nTo answer, write to Amani, or tell me what to pass on.` }]);
     expect(sent[0].text).not.toMatch(/Customer care is waiting/);
     expect(await theCarryWaiting(t.prisma, ORG, 'u-amani')).toBeNull();
     expect(t.jobs[0]).toMatchObject({ state: 'done' });
   });
 
-  it('words the model reworded are said back first, as before, and nothing goes', async () => {
-    const t = tumaini();
-    const { doors, sent } = theDoors(t.prisma, { words: FOR_FAITH, asWritten: false, to: /Faith Mwende/ });
-    const back = await hearACarry(doors, { organizationId: ORG, userId: 'u-amani', message: HIS_WORDS, now: NOW });
-    expect(back).toMatch(/^Amani, I will send Faith this summary of your message\. Yes, waive the reconnection fee.*Shall I send it\?$/);
-    expect(sent).toHaveLength(0);
+  it('the model is not asked for a judgement that would send without a yes', () => {
+    expect(A_MESSAGE_CARRIED_PROMPT).not.toMatch(/asWritten/);
+    expect(A_MESSAGE_CARRIED_SCHEMA.input_schema.properties).not.toHaveProperty('asWritten');
   });
 
-  it('Faith\'s message to Amani, who runs her check-in, is said back first: she does not lead him', async () => {
+  it('Faith\'s message to Amani, who runs her check-in, is said back in the same way', async () => {
     const t = tumaini();
-    const { doors, sent } = theDoors(t.prisma, { words: 'Please call me about the fee.', asWritten: true, to: /Amani Otieno/ });
+    const { doors, sent } = theDoors(t.prisma, { words: 'Please call me about the fee.', to: /Amani Otieno/ });
     const back = await hearACarry(doors, { organizationId: ORG, userId: 'u-faith', message: 'Tell Amani please call me about the fee.', now: NOW });
     expect(back).toMatch(/^Faith, I will send Amani this summary of your message\. Please call me about the fee\..*Shall I send it\?$/);
     expect(sent).toHaveLength(0);
@@ -121,7 +115,7 @@ describe('a lead\'s own words to somebody he leads go at once', () => {
 describe('a message said back and not answered is told as not sent in the next reply', () => {
   it('the one read of what waits for a yes finds it, and Ask\'s next reply about the week says once that it did not go', async () => {
     const t = tumaini();
-    const { doors } = theDoors(t.prisma, { words: FOR_FAITH, asWritten: false, to: /Faith Mwende/ });
+    const { doors } = theDoors(t.prisma, { words: FOR_FAITH, to: /Faith Mwende/ });
     await hearACarry(doors, { organizationId: ORG, userId: 'u-amani', message: HIS_WORDS, now: NOW });
     const LINE = 'I have not sent your message to Faith. Ask me again if you still want it sent.';
     expect((await aSayBackWaitingFor(t.prisma, ORG, 'amani'))?.line).toBe(LINE);
@@ -140,13 +134,14 @@ describe('a message said back and not answered is told as not sent in the next r
 /**
  * R11-8. Amani wrote "Approve the 84,000 for the pickup. Zawadi can pay it today." Zawadi had raised the garage invoice in her check-in, and no
  * spending request was filed. He read only that nothing waited for him and an offer to set spending requests up; Zawadi heard nothing. His
- * go-ahead now reaches her at once, by the carry's one road, and no approval is recorded.
+ * go-ahead is offered to her by the one road every message takes, and no approval is recorded. Changed 30 December 2026: it went at once, which
+ * was the exception above; it is said back, and is the one question in the reply.
  */
 describe('a go-ahead for money with nothing filed still reaches the person he named', () => {
   const HIS_GO_AHEAD = 'Approve the 84,000 for the pickup. Zawadi can pay it today.';
   const FOR_ZAWADI = 'The 84,000 for the pickup is approved. You can pay it today.';
 
-  function theAssistant(asWritten: boolean) {
+  function theAssistant(whoItIsFor = /Zawadi Achieng/) {
     const t = tumaini();
     const zawadi = { id: 'p-zawadi', organizationId: ORG, externalId: 'zawadi', displayName: 'Zawadi Achieng', givenName: 'Zawadi', email: 'zawadi@tumaini.test', phone: '+254711200005', active: true, linkedUserId: null, managerExternalId: 'amani' };
     const people = (t.prisma.person as any);
@@ -155,7 +150,7 @@ describe('a go-ahead for money with nothing filed still reaches the person he na
     const proposals: any[] = [];
     (t.prisma as any).assistantProposal = { create: async ({ data }: any) => { const row = { id: `pr-${proposals.length + 1}`, ...data }; proposals.push(row); return row; }, findMany: async () => [], findFirst: async () => null };
     (t.prisma as any).organization = { findUnique: async () => ({ name: 'Tumaini Water Services', country: 'KE', timeZone: 'Africa/Nairobi' }), findMany: async () => [{ id: ORG }] };
-    const { doors, sent } = theDoors(t.prisma, { words: FOR_ZAWADI, asWritten, to: /Zawadi Achieng/ });
+    const { doors, sent } = theDoors(t.prisma, { words: FOR_ZAWADI, to: whoItIsFor });
     const svc: any = Object.create(AssistantService.prototype);
     svc.prisma = t.prisma;
     svc.theDraftOf = async () => ({ amount: 84000, currency: 'KES' });
@@ -164,21 +159,23 @@ describe('a go-ahead for money with nothing filed still reaches the person he na
     return { svc, sent, proposals, jobs: t.jobs };
   }
 
-  it('Zawadi gets his words at once, and he is told so before the offer to set up spending requests', async () => {
-    const { svc, sent, proposals } = theAssistant(true);
+  it('he reads that nothing is filed and how money is approved, and is asked one thing, whether to send his words to Zawadi', async () => {
+    const { svc, sent, proposals } = theAssistant();
     const reply = await svc.nothingFiledToDecide(ORG, 'amani', 'u-amani', HIS_GO_AHEAD, 'approved');
     const read = reply.blocks.filter((b: any) => b.type === 'text').map((b: any) => b.body).join(' ');
-    console.log(`WHAT AMANI READS\n${read}\nWHAT ZAWADI READS\n${sent[0]?.text}`);
-    expect(read).toBe(`I have sent Zawadi this summary of your message on WhatsApp. ${FOR_ZAWADI} Nothing for KES 84,000 from Zawadi is waiting for you to approve. Money is approved through a spending request, and Tumaini Water Services has not yet chosen who approves them. Shall I set that up with you now?`);
-    expect(sent).toEqual([{ to: '+254711200005', text: `Zawadi, Amani asked me to pass this to you. This is my summary of what Amani said. ${FOR_ZAWADI}\n\nTo answer, write to Amani, or tell me what to pass on.` }]);
-    /* Nothing is approved: the only thing kept for his yes is the offer to set spending requests up. */
-    expect(proposals.map((p) => p.payload)).toEqual([{ key: 'set_up_a_suite', suite: 'spend' }]);
+    console.log(`WHAT AMANI READS\n${read}`);
+    expect(read).toBe(`Nothing for KES 84,000 from Zawadi is waiting for you to approve. Money is approved through a spending request, and Tumaini Water Services has not yet chosen who approves them. An admin, or whoever looks after finance, can choose by telling me. Amani, I will send Zawadi this summary of your message. ${FOR_ZAWADI} Shall I send it?`);
+    expect(reply.lane).toBe('a_message_carried');
+    expect(sent).toHaveLength(0);
+    /* Nothing is approved, and nothing else waits for the yes his message waits for. */
+    expect(proposals).toHaveLength(0);
   });
 
-  it('where the carry would say it back first, nothing goes and nothing waits: the one question is the set-up', async () => {
-    const { svc, sent, jobs } = theAssistant(false);
+  it('where there is nobody the words are for, the one question is the set-up, as before', async () => {
+    const { svc, sent, jobs, proposals } = theAssistant(/Nobody Here/);
     const reply = await svc.nothingFiledToDecide(ORG, 'amani', 'u-amani', HIS_GO_AHEAD, 'approved');
-    expect(reply.blocks[0].body).toMatch(/^Nothing for KES 84,000 from Zawadi is waiting for you to approve\./);
+    expect(reply.blocks[0].body).toMatch(/^Nothing for KES 84,000 from Zawadi is waiting for you to approve\..*Shall I set that up with you now\?$/);
+    expect(proposals.map((p) => p.payload)).toEqual([{ key: 'set_up_a_suite', suite: 'spend' }]);
     expect(sent).toHaveLength(0);
     expect(jobs).toHaveLength(0);
   });
@@ -187,8 +184,7 @@ describe('a go-ahead for money with nothing filed still reaches the person he na
 /**
  * R12-9. The same go-ahead in run 12 read "Amani, I could not tell who this is for. Please send it again with the name of the person I should
  * pass it to." before the offer, though he had named Zawadi. The model is now told that a go-ahead naming who is to act on it is for that
- * person, and is to go as written; and where it still cannot tell, nobody is asked to send again what they sent: the model asks about the one
- * thing it is unsure of, and on the go-ahead's road (only what goes at once) nothing is said but the offer.
+ * person; and where it still cannot tell, nobody is asked to send again what they sent: the model asks about the one thing it is unsure of.
  */
 describe('nobody is asked to send again what they sent', () => {
   const HIS_GO_AHEAD = 'Approve the 84,000 for the pickup. Zawadi can pay it today.';
@@ -198,9 +194,8 @@ describe('nobody is asked to send again what they sent', () => {
     send: { prisma, whatsapp: { isEnabled: async () => true, hasSaidStop: async () => false, sendFor: async () => ({ sent: true }) }, email: { sendTheMessageByEmail: async () => 'sent' }, frontendUrl: 'https://app.myground.work' } as any,
   });
 
-  it('the model reads a go-ahead that names who is to act on it as for that person, to go as written', () => {
+  it('the model reads a go-ahead that names who is to act on it as for that person', () => {
     expect(A_MESSAGE_CARRIED_PROMPT).toContain('A go-ahead or an instruction that names the person who is to act on it ("Approve the 84,000 for the pickup. Zawadi can pay it today.") is for that person.');
-    expect(A_MESSAGE_CARRIED_PROMPT).toContain('or give a go-ahead or an instruction for the person named in it to act on ("Approve the 84,000 for the pickup. Zawadi can pay it today."), and words');
     expect(A_MESSAGE_CARRIED_PROMPT).toContain('Never ask them to send their message again.');
     expect((A_MESSAGE_CARRIED_SCHEMA.input_schema.properties as any).ask.type).toBe('string');
   });
@@ -215,12 +210,6 @@ describe('nobody is asked to send again what they sent', () => {
   it('where the model wrote no question, nothing fixed is said, and the message is handed back', async () => {
     const t = tumaini();
     expect(await hearACarry(unsure(t.prisma, null), { organizationId: ORG, userId: 'u-amani', message: 'Tell her yes.', now: NOW })).toBeNull();
-  });
-
-  it('on the go-ahead road he reads only the offer when the model cannot tell', async () => {
-    const t = tumaini();
-    const back = await hearACarry(unsure(t.prisma, 'Who should get this?'), { organizationId: ORG, userId: 'u-amani', message: HIS_GO_AHEAD, now: NOW, onlyAtOnce: true });
-    expect(back).toBeNull();
   });
 });
 

@@ -135,7 +135,7 @@ describe('Achieng, in Ask, about the Naivas order Wairimu re-picked, in a check-
     const { ask, writes } = her({ kind: 'update', about: 'the Naivas order', parts: 1 }, { verdict: 'needs_proof', found: ASKED });
     const { said } = await ask('Kitengela cold room news: Naivas got their order this afternoon, the one Wairimu re-picked out of Mombasa stock. You can close that one off.');
     expect(writes).toEqual([]);
-    expect(said).toBe('Nothing on your record shows it yet, so I have not changed anything. Once you add what shows it, I can put it right.');
+    expect(said).toBe('Nobody has sent me anything that shows it yet, so I have not changed anything. Once you add what shows it, I can put it right.');
     expect(said).not.toMatch(/\bnoted\b|written down|I have marked/i);
   });
 

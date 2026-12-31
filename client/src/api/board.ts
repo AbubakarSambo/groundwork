@@ -258,6 +258,8 @@ export type BoardPresent = {
     fromTheItems?: { says: string; said: number; proven: number; shares: string[] } | null
     /** What each person said they had done against it, said and not shown; `says` is the server's sentence while it is not the count. */
     saidBy?: { participantId: string; name: string | null; said: string; on?: string; says?: string | null; figure?: number | null }[]
+    /** The latest figure somebody said that is not counted yet: "Hauwa said 38 farmers on Monday 4 January, with no proof yet." */
+    saidSoFar?: { figure: number; says: string } | null
     /** The line the count was last read from, in the server's sentence, to whoever runs the check-in and the person who said it. */
     countCameFrom?: string | null
     /** What the target assumes, the lead's lines (U.7). */

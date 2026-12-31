@@ -65,7 +65,7 @@ export function theCorrectionAnswered(found: { sentence: string; at: Date; label
 /* What she already said stays on her record, so it is never called "not on your record" right after it is quoted to her (20-day run, day 01,
    retest 14: Mercy's complaint about her commission). What she adds goes in her check-in, and anybody she wants told is told by the carry. */
 export function theChangePutOnRecord(found: { sentence: string; at: Date; label: string | null }, onAPhoneChat = false): string {
-  const said = `Thank you. On ${onTheDay(found.at)}${found.label ? `, in “${found.label}”,` : ','} you wrote “${found.sentence.replace(/[“”"]/g, '').trim().replace(/[.!?]+$/, '')}”, and that stays on your record.`;
+  const said = `Thank you. On ${onTheDay(found.at)}${found.label ? `, in “${found.label}”,` : ','} you wrote “${found.sentence.replace(/[“”"]/g, '').trim().replace(/[.!?]+$/, '')}”, and that stays as you said it.`;
   return `${said} To add what you have just told me, ${onAPhoneChat ? 'say it in your next check-in' : 'press Add something on your check-in, or say it in your next check-in'}. If you want somebody told, tell me who, and I will pass it on.`;
 }
 

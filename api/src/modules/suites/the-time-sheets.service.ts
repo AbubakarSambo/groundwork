@@ -785,10 +785,10 @@ export class TimeSheetsService {
     return e ? { client: e.client, onDay: dayOf(e.onDay) } : null;
   }
 
-  async saidBeforeTheYes(organizationId: string, userId: string, said: { onDay: Day; entries: { client: string; hours: number }[] }): Promise<string[]> {
+  async saidBeforeTheYes(organizationId: string, userId: string, said: { onDay: Day; entries: { client: string; hours: number; onDay?: Day }[] }): Promise<string[]> {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(said?.onDay ?? '') || !said.entries?.length) return [];
     const rules = await readTimeRules(this.prisma, organizationId).catch(() => ({} as TimeRules));
-    const rows = said.entries.map((e) => ({ client: e.client, onDay: atMidnight(said.onDay), minutes: Math.round((e.hours ?? 0) * 60) }));
+    const rows = said.entries.map((e) => ({ client: e.client, onDay: atMidnight(e.onDay ?? said.onDay), minutes: Math.round((e.hours ?? 0) * 60) }));
     return this.whatNeedsSaying(organizationId, userId, rows, rules).catch(() => []);
   }
 

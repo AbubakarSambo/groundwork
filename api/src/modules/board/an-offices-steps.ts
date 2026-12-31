@@ -24,3 +24,25 @@ export function theItemsCounted(items: readonly { stage?: string | null; proof: 
   const withProof = done.filter((i) => i.proof.length > 0).length;
   return { notDone: items.length - done.length, doneWithProof: withProof, doneOnTheirWord: done.length - withProof };
 }
+
+/**
+ * WHO AN ITEM WAITS FOR, ONE READING (31 December 2026). A form "waiting for Adam to sign it" said "Waiting on someone else" on Adam's own
+ * board. The wait on record says who it is on; where none is, the item's own detail does, as it was named. A person on the check-in is
+ * given by id, so each reader reads "you" or the name; anybody else is given as named.
+ */
+export const WAITING_ON = 'Waiting on';
+export type WhoItWaitsFor = { participantId: string | null; label: string | null };
+export function whoAnItemWaitsFor(
+  item: { stage?: string | null; fields?: unknown },
+  waits: readonly { open: boolean; onParticipantId: string | null; onLabel: string | null }[],
+  people: readonly { id: string; firstName?: string | null; name?: string | null }[],
+): WhoItWaitsFor | null {
+  if (item.stage !== STAGE_WAITING) return null;
+  const wait = waits.find((w) => w.open && (w.onParticipantId || w.onLabel));
+  if (wait) return { participantId: wait.onParticipantId, label: wait.onLabel };
+  const named = String(((item.fields ?? {}) as Record<string, unknown>)[WAITING_ON] ?? '').trim();
+  if (!named) return null;
+  const is = (x: string | null | undefined) => !!x && x.trim().toLowerCase() === named.toLowerCase();
+  const them = people.filter((p) => is(p.name)).concat(people.filter((p) => is(p.firstName)));
+  return new Set(them.map((p) => p.id)).size === 1 ? { participantId: them[0].id, label: null } : { participantId: null, label: named };
+}

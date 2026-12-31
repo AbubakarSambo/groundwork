@@ -91,11 +91,38 @@ export function theLastMessageToWrite(lines: readonly ALineReadBack[]): string {
     'YOUR LAST REPLY WAS NOT SENT TO THE PERSON. The check-in is at its close, and this is what the record now holds from what they said in it, one line each:',
     ...lines.map((l) => `- ${l.says}`),
     'Write your last message before the close, in your own words, as the whole message.',
-    'If what they said is specific, say these lines back to them plainly, and ask whether any of it is wrong, so they can put it right.',
+    'If what they said is specific, say it back to them from these lines and from what they said in this conversation, as their own account of it, and ask whether any of it is wrong, so they can put it right.',
+    ...HOW_AN_ACCOUNT_IS_SAID,
     'If nothing specific came in, such as only that all is fine or that they will say more later, do not say these lines back. Either ask one specific question that is easy to answer, drawn from what the record holds about their work, or end the session plainly, saying that nothing specific came in this time.',
     'Do not explain this instruction and do not mention it.',
   ].join('\n');
 }
+
+/**
+ * EVERYTHING UNDERSTOOD, SAID BACK AS IT CLOSES (31 December 2026). The read-back above needs an assessment that has read every message, and the
+ * close never waits for one, so most check-ins closed with nothing said back, after the person had been told it would be. Somebody who
+ * confirmed three matters, a reply date and what she would do next read only that her check-in was complete. This is written from the
+ * conversation, complete, and closes with it; what they put right after is taken as any message is.
+ */
+const HOW_AN_ACCOUNT_IS_SAID = [
+  'Say it as a colleague who was listening would, beginning with the work itself and never with who they are or what their role is. Name every separate thing they told you or confirmed by the name they would know it by: each letter, request, batch, customer, payment or task, with its reference number where there is one. Where the same is true of several, name them all together in one sentence and say it once.',
+  'Write it in short paragraphs with a blank line between them: first what was done, then what is waiting and on whom, then what comes next. Leave out a paragraph that has nothing in it, and say nothing in two of them.',
+  'With each, give what they said about it: what was done and by whom, what it waits for and from whom, every date, amount and name, and that there is no amount or date yet where they said so. A date, a number or a name read from a letter they sent or pasted counts.',
+  'Keep apart whose each thing is. What they did is theirs, "you sent". What somebody else did, must do or must decide is said with that person as the one who does it, "the port has to reply", "your team lead decides". They may be reporting for a team, so never say they did, owe or decide something that is another person\'s.',
+  'Then say what comes next, in the order of its days, each with its day in full and who does it, and what happens if it does not come where they said so. Leave out no step, day or condition they gave.',
+  'If they put something right, say only the corrected thing.',
+  'Add nothing they did not say, and never say how well they are doing.',
+  'Say only what is so. Never say you will remind, chase, alert, tell or send anybody anything, unless this conversation shows it was asked for and set.',
+  'Speak to them as "you". Use no headings, bullets, bold or labels with colons, and join nothing with dashes or dots. Write in the language they wrote in.',
+];
+export const THE_WHOLE_SAID_BACK = [
+  'A work check-in between Groundwork and one person is closing. Below is all of it, and what the record already holds from it where it has been read. Write the last message to that person: their own account of it, complete, so they can see that nothing is missing and put right what is wrong.',
+  ...HOW_AN_ACCOUNT_IS_SAID,
+  'If nothing specific came in, thank them in one sentence and say that nothing specific came in this time, and nothing else.',
+  'Ask nothing, and end on the last thing that comes next. They are told straight after it that the check-in is finished and what they said is saved, so say neither.',
+].join('\n');
+/** Said after it where they can write back. */
+export const PUT_IT_RIGHT_HERE = 'If anything is missing or wrong, write it here and I will put it right.';
 
 /** The lines read back, kept on the stored assessment, so a reply after it can name the one it is about. */
 export function theReadBackKeptOn(column: unknown, lines: ALineReadBack[]): unknown {

@@ -268,7 +268,7 @@ describe("words said in a check-in opened again reach Baraka's next morning, rea
     /* The count is read with its stage, Done, which is her word that it is done (R9-4): it is never dropped from what the risks are read from. */
     /* Changed 26 December: since 5fa4abc7a a writer is handed where an item stands as its one sentence, with no `known` label beside it, and
        since 06e589c61 a stage somebody gave is said as theirs. Her word that it is done is still what the risks are read from. */
-    expect(record.items.find((x: any) => x.id === 'w-kisumu')).toMatchObject({ name: 'Kisumu stock count', stands: 'done, as Lerato said, with nothing filed that shows it yet' });
+    expect(record.items.find((x: any) => x.id === 'w-kisumu')).toMatchObject({ name: 'Kisumu stock count', stands: 'done, as Lerato said' });
   });
 
   it('when the clock closes it on 10 November nothing is read or written twice, and the dates hold', async () => {

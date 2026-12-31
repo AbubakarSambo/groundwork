@@ -5,6 +5,9 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AssessmentReadyEvent, GroundworkEvents } from '../../common';
 import { theAssessmentIn } from '../conversation/the-assessment';
 import { theRecordAcrossTimeIn } from '../patterns/patterns-across-the-assessments';
+import { theIdReadBack, theLeadsMarksOn } from '../patterns/what-the-record-shows-the-lead';
+import { THE_SCHEDULE_FOR_A_PERIOD } from '../patterns/period-of';
+import { whatKeepsHappeningAcross } from './what-keeps-happening';
 import { thePersonJudgementsAreOn } from '../organisation/person-judgements';
 import { theOrganisationsOwnFindings } from '../learning/what-this-organisation-has-found';
 import {
@@ -28,7 +31,8 @@ import { afterTheHistoryChanged } from '../board/the-risk-writer';
  *  - one queue per file, so one file is written one change at a time;
  *  - the same record again writes nothing (the fingerprint), so a retried or repeated write never applies twice.
  *
- * WHEN. After an assessment is ready (its person and team), and by the weekly rebuild of everything, which is also the comparison: the
+ * WHEN. After an assessment is ready and the coach has read it (its person and team, then the organisation, whose file says what keeps
+ * happening across them), and by the weekly rebuild of everything, which is also the comparison: the
  * rebuilt file is the one written, so the incremental one and the rebuilt one cannot disagree for long. Opening a file never rebuilds it.
  */
 
@@ -53,12 +57,15 @@ export class MemoryWriter {
 
   constructor(@Optional() private readonly prisma: PrismaService) {}
 
-  @OnEvent(GroundworkEvents.ASSESSMENT_READY)
+  /* After the coach, not beside the assessment: written straight after the assessment, a file never held the step that check-in led to, and
+     the person's own file was one check-in behind on every coaching line (31 December 2026). */
+  @OnEvent(GroundworkEvents.COACH_HAS_READ)
   async onAssessmentReady(e: AssessmentReadyEvent) {
     if (!e?.groundId) return;
     const g = await (this.prisma as any).ground.findUnique({ where: { id: e.groundId }, select: { organizationId: true } }).catch(() => null);
     if (!g?.organizationId) return;
     await this.rebuildGround(g.organizationId, e.groundId).catch((err: Error) => this.logger.warn(`Memory rebuild for a check-in failed: ${err.message}`));
+    await this.rebuildTheOrganisationFile(g.organizationId).catch((err: Error) => this.logger.warn(`Memory rebuild of the organisation failed: ${err.message}`));
   }
 
   @OnEvent(GroundworkEvents.HISTORY_KEPT)
@@ -73,10 +80,11 @@ export class MemoryWriter {
   async rebuildOrganisation(organizationId: string, now = new Date()): Promise<Record<TheOutcome, number>> {
     const tally: Record<TheOutcome, number> = { written: 0, unchanged: 0, refused: 0 };
     const add = (o: TheOutcome[]) => o.forEach((x) => { tally[x] += 1; });
-    add(await this.rebuildTheOrganisationFile(organizationId, now));
     add(await this.rebuildTheHistory(organizationId, now));
     const grounds: { id: string }[] = await (this.prisma as any).ground.findMany({ where: { organizationId, closedAt: null }, select: { id: true } });
     for (const g of grounds) add(await this.rebuildGround(organizationId, g.id, now));
+    /* Last, because it reads what keeps happening from the people's files. */
+    add(await this.rebuildTheOrganisationFile(organizationId, now));
     return tally;
   }
 
@@ -99,6 +107,7 @@ export class MemoryWriter {
       direction: direction ? { id: direction.id, version: direction.version, setAt: direction.setAt, now: direction.now ?? {}, whatChanged: direction.whatChanged ?? {} } : null,
       kept, roles, policies, teams, now,
       learned: await theOrganisationsOwnFindings(p, organizationId),
+      across: await this.acrossTheOrganisation(organizationId),
     }), now, 'The organisation was read again.'));
     for (const s of subjects as any[]) {
       const ids = [s.ownerExternalId, ...(Array.isArray(s.contributorExternalIds) ? s.contributorExternalIds : [])].filter((x) => typeof x === 'string');
@@ -110,6 +119,15 @@ export class MemoryWriter {
       }), now, 'The project was read again.'));
     }
     return out;
+  }
+
+  /** What keeps happening across everybody's files, as last written. */
+  private async acrossTheOrganisation(organizationId: string) {
+    const p = this.prisma as any;
+    const files = ((await p.memoryFile.findMany({ where: { organizationId, kind: 'person' }, orderBy: [{ path: 'asc' }, { version: 'desc' }], distinct: ['path'], select: { kind: true, header: true, sections: true } })) as AMemoryFile[]).filter((f) => f.kind === 'person');
+    const rows: { id: string; userId: string | null }[] = await p.groundParticipant.findMany({ where: { leftAt: null, ground: { organizationId, closedAt: null } }, select: { id: true, userId: true } });
+    const who = new Map(rows.map((r) => [r.id, r.userId ?? r.id]));
+    return whatKeepsHappeningAcross(files.filter((f) => who.has(f.header.scope.participantId ?? '')), (id) => who.get(id)!, 'the organisation');
   }
 
   /**
@@ -134,10 +152,10 @@ export class MemoryWriter {
   /** A team's book and the book of everyone on it. */
   async rebuildGround(organizationId: string, groundId: string, now = new Date()): Promise<TheOutcome[]> {
     const p = this.prisma as any;
-    const ground = await withTheOrganisationsStages(p, await p.ground.findUnique({ where: { id: groundId }, select: { id: true, organizationId: true, label: true, initiatorId: true, toldToParticipants: true, brief: true, kindOfWork: true, workStages: true } }));
+    const ground = await withTheOrganisationsStages(p, await p.ground.findUnique({ where: { id: groundId }, select: { id: true, organizationId: true, label: true, initiatorId: true, toldToParticipants: true, brief: true, kindOfWork: true, workStages: true, ...THE_SCHEDULE_FOR_A_PERIOD } }));
     if (!ground || ground.organizationId !== organizationId) return [];
     const [participants, rows, judgementsOn] = await Promise.all([
-      p.groundParticipant.findMany({ where: { groundId }, select: { id: true, groundId: true, userId: true, nameGiven: true, email: true, leftAt: true, user: { select: { firstName: true, lastName: true } } } }),
+      p.groundParticipant.findMany({ where: { groundId }, select: { id: true, groundId: true, userId: true, nameGiven: true, email: true, leftAt: true, detectedFunction: true, detectedFunctionConfirmedAt: true, user: { select: { firstName: true, lastName: true } } } }),
       p.checkIn.findMany({ where: { groundId }, orderBy: { sessionNumber: 'desc' }, take: 80, select: { id: true, groundId: true, participantId: true, sessionNumber: true, startedAt: true, completedAt: true, sessionReport: true } }),
       thePersonJudgementsAreOn(p, organizationId),
     ]);
@@ -157,26 +175,38 @@ export class MemoryWriter {
     const current = people.filter((x) => !x.leftAt);
     const out: TheOutcome[] = [];
 
+    const styles: any[] = (await p.personStyleProfile?.findMany?.({ where: { organizationId, userId: { in: current.map((x) => x.userId).filter(Boolean) } } })) ?? [];
+
+    const files: AFileToWrite[] = [];
+    for (const person of people) {
+      if (person.leftAt) { files.push(retiredPersonFile(person)); continue; }
+      const theirs = seen.get(person.participantId) ?? [];
+      const newest = theirs[0] ?? null;
+      const record = judgementsOn ? theRecordAcrossTimeIn(newest?.assessment) : null;
+      const row = (participants as any[]).find((x) => x.id === person.participantId);
+      const coachingRow = judgementsOn ? await p.coachingState.findUnique({ where: { participantId: person.participantId }, select: { currentStep: true, history: true } }).catch(() => null) : null;
+      const notes = await p.leadContextNote.findMany({ where: { groundId, participantId: person.participantId, audience: 'LEAD_ONLY' }, orderBy: { createdAt: 'desc' }, take: 6, select: { id: true, text: true, createdAt: true } }).catch(() => []);
+      files.push(buildPersonFile({
+        person, theirs, saidAboutThem: leadsAssessments, record, recordFrom: record ? newest : null,
+        interventions: Array.isArray(newest?.assessment.interventions) ? (newest!.assessment.interventions as any[]) : [],
+        markedWrong: new Set(Object.entries(theLeadsMarksOn(newest?.assessment)).filter(([, m]) => m.mark === 'WRONG').map(([id]) => theIdReadBack(id)?.key ?? '')),
+        schedule: ground as any,
+        roleKind: judgementsOn && row?.detectedFunction ? { fn: row.detectedFunction, confirmed: !!row.detectedFunctionConfirmedAt } : null,
+        howTheyTalk: styles.find((x) => x.userId === person.userId) ?? null,
+        coaching: coachingRow ? { currentStep: coachingRow.currentStep ?? null, history: Array.isArray(coachingRow.history) ? coachingRow.history : [] } : null,
+        leadNotes: notes, now,
+      }));
+    }
+
     out.push(await this.write(organizationId, buildTeamFile({
       ground,
       setup: leadsAssessments.find((x) => !!x.assessment.setup) ?? null,
       newest: current.flatMap((x) => (seen.get(x.participantId)?.[0] ? [{ ...seen.get(x.participantId)![0], name: x.name }] : [])),
+      across: whatKeepsHappeningAcross(files, (id) => people.find((x) => x.participantId === id)?.userId ?? id, 'a team'),
       now,
     }), now, 'A check-in was assessed.'));
 
-    for (const person of people) {
-      if (person.leftAt) { out.push(await this.write(organizationId, retiredPersonFile(person), now, 'The person has left.')); continue; }
-      const theirs = seen.get(person.participantId) ?? [];
-      const newest = theirs[0] ?? null;
-      const record = judgementsOn ? theRecordAcrossTimeIn(newest?.assessment) : null;
-      const coachingRow = judgementsOn ? await p.coachingState.findUnique({ where: { participantId: person.participantId }, select: { currentStep: true, history: true } }).catch(() => null) : null;
-      const notes = await p.leadContextNote.findMany({ where: { groundId, participantId: person.participantId, audience: 'LEAD_ONLY' }, orderBy: { createdAt: 'desc' }, take: 6, select: { id: true, text: true, createdAt: true } }).catch(() => []);
-      out.push(await this.write(organizationId, buildPersonFile({
-        person, theirs, saidAboutThem: leadsAssessments, record, recordFrom: record ? newest : null,
-        coaching: coachingRow ? { currentStep: coachingRow.currentStep ?? null, history: (Array.isArray(coachingRow.history) ? coachingRow.history : []).map((h: any) => ({ step: typeof h?.step === 'string' ? h.step : '', outcome: typeof h?.outcome === 'string' ? h.outcome : null })) } : null,
-        leadNotes: notes, now,
-      }), now, 'A check-in was assessed.'));
-    }
+    for (const f of files) out.push(await this.write(organizationId, f, now, f.header.retired ? 'The person has left.' : 'A check-in was assessed.'));
     return out;
   }
 

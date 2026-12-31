@@ -20,8 +20,9 @@ describe('a message between check-ins goes into the session of its period', () =
   it('Lerato, mid-period, writes into the session she finished, and reads the reply to what she said', async () => {
     const h = lerato({ id: 's1', status: 'COMPLETED', sessionNumber: 1 });
     await h.service.handle('org-1', h.message('Kisumu stock count done and loaded'), 'ours');
-    expect(h.prisma.checkIn.updateMany).toHaveBeenCalledWith({ where: { id: 's1', status: 'COMPLETED' }, data: { status: 'IN_PROGRESS', closedReason: null } });
-    expect(h.conversation.sendMessage).toHaveBeenCalledWith('s1', 'u-1', 'Kisumu stock count done and loaded', { door: 'whatsapp' });
+    /* Changed 31 December 2026: the door no longer opens it again; the check-in does, once it has read that this adds to it (nothing-typed-after-the-close-is-lost.spec.ts). */
+    expect(h.prisma.checkIn.updateMany).not.toHaveBeenCalledWith(expect.objectContaining({ data: { status: 'IN_PROGRESS', closedReason: null } }));
+    expect(h.conversation.sendMessage).toHaveBeenCalledWith('s1', 'u-1', 'Kisumu stock count done and loaded', expect.objectContaining({ door: 'whatsapp' }));
     expect(h.conversation.open).not.toHaveBeenCalled();
     expect(h.said).toEqual(['Thank you. What happens next?']);
   });
@@ -36,7 +37,7 @@ describe('a message between check-ins goes into the session of its period', () =
     const h = lerato({ id: 's1', status: 'NOT_STARTED', sessionNumber: 1 });
     await h.service.handle('org-1', h.message('Kisumu has 486 lines on the old system'), 'ours');
     expect(h.conversation.open).toHaveBeenCalledWith('s1', 'u-1', 'What would you like to add?');
-    expect(h.conversation.sendMessage).toHaveBeenCalledWith('s1', 'u-1', 'Kisumu has 486 lines on the old system', { door: 'whatsapp' });
+    expect(h.conversation.sendMessage).toHaveBeenCalledWith('s1', 'u-1', 'Kisumu has 486 lines on the old system', expect.objectContaining({ door: 'whatsapp' }));
   });
 
   it('"back" with nothing open this minute goes back to her session for this period', async () => {

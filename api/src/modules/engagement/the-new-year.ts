@@ -7,6 +7,8 @@ import { QUIET_HOURS_HELD } from '../whatsapp/quiet-hours-are-the-organisations'
 import { NOT_TODAY, THEY_SAID_NOT_NOW } from '../whatsapp/a-message-outside-the-window';
 import { theAddressForHer } from '../executive-onboarding/onboard-an-executive';
 import { hasBeenToldOnce, nowToldOnce, isAlreadyHeld, whenItWasTold } from './a-message-sent-once';
+import { isAMadeUpWorkspaceName } from '../assistant/ask-name';
+import { theNameTheyGave } from '../users/a-name-out-of-an-address';
 import { theirRoutineMessagesToday, THEY_HAD_ONE_TODAY } from './one-routine-message-a-day';
 import { aNumberInWords } from './a-number-in-words';
 import { A_NEW_LINE, aNumber, b, button, headline, say, sayAll, t, theYearsReport, type AWrittenEmail } from '../email/the-email-parts';
@@ -29,6 +31,9 @@ import { A_NEW_LINE, aNumber, b, button, headline, say, sayAll, t, theYearsRepor
  * (Hafsah, 11 December 2026: "both is fine"). The two are one message on two doors, so they count once. The email carries the assistant's
  * address as its Reply-To, so a reply reaches the assistant.
  * No nudge or reminder is changed, held or quietened by these.
+ *
+ * Each names the organisation it is about, because somebody in four of them read four emails with one subject, folded into one by their mail
+ * program (31 December 2026). Neither goes where the check-ins hold nothing to report: a report of a year nobody answered in cannot be written.
  *
  * Their reply goes through the roads that exist: the one reading of every message is told what Groundwork wrote to them (theNewYearMessage
  * WaitingFor, read by AssistantService.whatAskIsWaitingOn), so "year-end report" is a report on request, and three priorities or a plan is
@@ -85,14 +90,17 @@ const THE_YEAR = THE_OFFER_GOES.from.slice(0, 4);
 /** A reply already written, which reads as the words the offer asks for. */
 const aReplyWritten = (to: string, as: string) => `mailto:${to}?subject=${encodeURIComponent('Year-end report')}&body=${encodeURIComponent(`Year-end report, as a ${as} file please.`)}`;
 
+/** " at Halden", or nothing where the organisation has no name of its own yet. */
+const at = (organisation: string | null | undefined) => (organisation?.trim() ? ` at ${organisation.trim()}` : '');
+
 /** The offer (Y.3 and Y.4), word for word as a lead reads it. */
-export function theYearEndOffer(firstName: string | null | undefined, startsOn: string = THE_FIRST_WORKING_DAY): ANewYearMessage {
+export function theYearEndOffer(firstName: string | null | undefined, organisation: string | null = null, startsOn: string = THE_FIRST_WORKING_DAY): ANewYearMessage {
   return {
     byEmail: (replyTo) => {
       const title = 'Your team’s year, in one report';
       const from = 'Made from what they told me in their check-ins.';
       return {
-        subject: `Your team’s ${THE_YEAR}, in one report`,
+        subject: `Your team’s ${THE_YEAR}${at(organisation)}, in one report`,
         html: headline(firstName?.trim() ? `Hello ${firstName.trim()}` : 'Hello')
           + theYearsReport({
             year: THE_YEAR, title,
@@ -103,7 +111,7 @@ export function theYearEndOffer(firstName: string | null | undefined, startsOn: 
       };
     },
     paragraphs: [
-      `${hello(firstName)} As you close the year, I can write your year-end report from what your team said in their check-ins this year. Reply "year-end report" and I will send it to you as a Word, PDF or PowerPoint file.`,
+      `${hello(firstName)} As you close the year, I can write your year-end report from what your team${at(organisation)} said in their check-ins this year. Reply "year-end report" and I will send it to you as a Word, PDF or PowerPoint file.`,
       `I can also set up the new year for you. Reply with your three priorities for the first quarter, or send me your 2027 plan, and I will set up check-ins that start on ${aDaySaid(startsOn)}.`,
     ],
   };
@@ -119,22 +127,18 @@ const times = (n: number, one: string, many: string) => `${aNumberInWords(n)} ${
 export const THE_FIRST_QUARTER_STEP = 'To set up your first quarter, reply with your three priorities for it, or send me your 2027 plan, and I will set up the check-ins.';
 
 /** The welcome back (Y.5), word for word as a lead reads it. */
-export function theWelcomeBack(firstName: string | null | undefined, cameIn: WhatCameIn[], people: number, needsTheStep: boolean): ANewYearMessage {
+export function theWelcomeBack(firstName: string | null | undefined, cameIn: WhatCameIn[], people: number, needsTheStep: boolean, organisation: string | null = null): ANewYearMessage {
   const since = aDaySaid(THE_BREAK_BEGAN).replace(/^\S+ /, '');
   const total = cameIn.reduce((n, c) => n + c.answers, 0);
   const named = cameIn.slice(0, 3).map((c) => `${aNumberInWords(c.answers)} in "${c.label}"`);
   const others = cameIn.length - named.length;
   const where = cameIn.length > 1 ? ` That is ${aList(others > 0 ? [...named, `the rest in ${times(others, 'other check-in', 'other check-ins')}`] : named)}.` : cameIn.length === 1 ? ` They are all in "${cameIn[0].label}".` : '';
-  const what = total > 0
-    ? `Since ${since}, ${times(total, 'check-in was', 'check-ins were')} answered, by ${times(people, 'person', 'people')}.${where} Your board has what they said.`
-    : `Nothing came in from your team over the break, since ${since}.`;
+  const what = `Since ${since}, ${times(total, 'check-in was', 'check-ins were')} answered${at(organisation)}, by ${times(people, 'person', 'people')}.${where} Your board has what they said.`;
   return {
     byEmail: (_, base) => ({
-      subject: total > 0 ? `Welcome back. ${total} ${total === 1 ? 'check-in' : 'check-ins'} came in over the break` : 'Welcome back to the new year',
+      subject: `Welcome back. ${total} ${total === 1 ? 'check-in' : 'check-ins'} came in${at(organisation)} over the break`,
       html: headline(firstName?.trim() ? `Welcome back, ${firstName.trim()}` : 'Welcome back')
-        + (total > 0
-          ? aNumber({ colour: 'blue', n: total, after: `${total === 1 ? 'check-in' : 'check-ins'} came in`, below: `From ${people} ${people === 1 ? 'person' : 'people'}, since ${since}.` }) + say('What they said is on your board.')
-          : say('Nothing came in over the break.'))
+        + aNumber({ colour: 'blue', n: total, after: `${total === 1 ? 'check-in' : 'check-ins'} came in`, below: `From ${people} ${people === 1 ? 'person' : 'people'}, since ${since}.` }) + say('What they said is on your board.')
         + sayAll(needsTheStep && t`${b('What matters most from January to March?')} Reply with your three priorities, or send me your 2027 plan, and I’ll set up the check-ins.`)
         + (cameIn.length === 1 && cameIn[0].groundId ? button(`${base}/grounds/${cameIn[0].groundId}/board`, 'Open your board') : button(`${base}/grounds`, 'Open your boards')),
     }),
@@ -156,7 +160,7 @@ export interface TheNewYearDoors {
 }
 
 /** Somebody these go to: an admin, or somebody who runs a check-in that is still going, in an organisation that is not paused. */
-interface AReader { id: string; organizationId: string; email: string; firstName: string | null; phoneNumber: string | null; isAnAdmin: boolean; runs: { id: string; label: string; createdAt: Date; startsAt: Date | null }[]; joinedAt?: Date | null }
+interface AReader { id: string; organizationId: string; organisation: string | null; email: string; firstName: string | null; phoneNumber: string | null; isAnAdmin: boolean; runs: { id: string; label: string; createdAt: Date; startsAt: Date | null }[]; joinedAt?: Date | null }
 
 /** Whether the organisation is paused: its trial's weeks ran out, or its subscription was paused. */
 async function itIsPaused(prisma: any, organizationId: string, now: Date): Promise<boolean> {
@@ -170,7 +174,7 @@ export async function theLeadsAndAdmins(prisma: any, now: Date): Promise<AReader
   const users: any[] = (await Promise.resolve(prisma.user.findMany({
     where: { deletedAt: null, isActive: true, ...inThisRunsOrganisation() },
     select: {
-      id: true, organizationId: true, email: true, firstName: true, phoneNumber: true, role: true, createdAt: true,
+      id: true, organizationId: true, email: true, firstName: true, lastName: true, phoneNumber: true, role: true, createdAt: true, organization: { select: { name: true } },
       groundsInitiated: { where: { status: { notIn: A_GROUND_NO_MESSAGE_IS_ABOUT } }, select: { id: true, label: true, createdAt: true, startsAt: true, organizationId: true } },
     },
   })).catch(() => [])) ?? [];
@@ -183,7 +187,7 @@ export async function theLeadsAndAdmins(prisma: any, now: Date): Promise<AReader
     if (!isAnAdmin && !runs.length) continue;
     if (!paused.has(u.organizationId)) paused.set(u.organizationId, await itIsPaused(prisma, u.organizationId, now));
     if (paused.get(u.organizationId)) continue;
-    out.push({ id: u.id, organizationId: u.organizationId, email: u.email, firstName: u.firstName ?? null, phoneNumber: u.phoneNumber ?? null, isAnAdmin, runs, joinedAt: u.createdAt ? new Date(u.createdAt) : null });
+    out.push({ id: u.id, organizationId: u.organizationId, organisation: u.organization?.name && !isAMadeUpWorkspaceName(u.organization.name) ? u.organization.name : null, email: u.email, firstName: theNameTheyGave(u), phoneNumber: u.phoneNumber ?? null, isAnAdmin, runs, joinedAt: u.createdAt ? new Date(u.createdAt) : null });
   }
   return out;
 }
@@ -242,22 +246,23 @@ export async function sendTheYearEndOffers(deps: TheNewYearDoors, now: Date = ne
     try {
       const day = await theDayThere(deps.prisma, r.organizationId, now);
       if (day < THE_OFFER_GOES.from || day > THE_OFFER_GOES.until || !isAWorkingDay(day)) continue;
-      if ((await sendItAsTheirOneToday(deps, r, theOffersKey(r.id), theYearEndOffer(r.firstName), now, await itIsOn(deps))) === 'sent') sent += 1;
+      if (!(await whatCameIn(deps.prisma, r, `${THE_YEAR}-01-01`, now)).people) continue;
+      if ((await sendItAsTheirOneToday(deps, r, theOffersKey(r.id), theYearEndOffer(r.firstName, r.organisation), now, await itIsOn(deps))) === 'sent') sent += 1;
     } catch { /* One person's message that could not go never stops the others. */ }
   }
   return { sent };
 }
 
 /**
- * What came in over the break, from the record: the check-ins somebody answered since 20 December, in the check-ins they run, or for an admin in
+ * What came in since a day, from the record: the check-ins somebody answered from then on, in the check-ins they run, or for an admin in
  * the organisation's. ANSWERED IS SOMETHING SAID, NOT A CHECK-IN CLOSED (the 21 December demo run): Tunde and Ngozi had sent their letters and
  * files that morning, their check-ins were still open, and Patience read "Nothing came in from your team over the break".
  */
-export async function whatCameInOverTheBreak(prisma: any, r: Pick<AReader, 'id' | 'organizationId' | 'isAnAdmin'>, now: Date): Promise<{ cameIn: WhatCameIn[]; people: number }> {
+export async function whatCameIn(prisma: any, r: Pick<AReader, 'id' | 'organizationId' | 'isAnAdmin'>, since: string, now: Date): Promise<{ cameIn: WhatCameIn[]; people: number }> {
   const rows: any[] = (await Promise.resolve(prisma.checkIn.findMany({
     where: {
       isSetup: false,
-      turns: { some: { role: 'PERSON', createdAt: { gte: new Date(`${THE_BREAK_BEGAN}T00:00:00Z`), lte: now } } },
+      turns: { some: { role: 'PERSON', createdAt: { gte: new Date(`${since}T00:00:00Z`), lte: now } } },
       ground: r.isAnAdmin ? { organizationId: r.organizationId } : { organizationId: r.organizationId, initiatorId: r.id },
     },
     select: { participantId: true, ground: { select: { id: true, label: true } } },
@@ -292,8 +297,9 @@ export async function sendTheWelcomeBacks(deps: TheNewYearDoors, now: Date = new
     try {
       const day = await theDayThere(deps.prisma, r.organizationId, now);
       if (day < THE_WELCOME_BACK_GOES.from || day > THE_WELCOME_BACK_GOES.until || !isAWorkingDay(day)) continue;
-      const { cameIn, people } = await whatCameInOverTheBreak(deps.prisma, r, now);
-      const m = theWelcomeBack(r.firstName, cameIn, people, !theySetUpTheirFirstQuarter(r));
+      const { cameIn, people } = await whatCameIn(deps.prisma, r, THE_BREAK_BEGAN, now);
+      if (!people) continue;
+      const m = theWelcomeBack(r.firstName, cameIn, people, !theySetUpTheirFirstQuarter(r), r.organisation);
       if ((await sendItAsTheirOneToday(deps, r, theWelcomeBacksKey(r.id), m, now, await itIsOn(deps))) === 'sent') sent += 1;
     } catch { /* One person's message that could not go never stops the others. */ }
   }
@@ -317,11 +323,12 @@ export async function theNewYearMessageWaitingFor(prisma: any, userId: string | 
   const told = async (key: string) => ((await hasBeenToldOnce(prisma, key).catch(() => false)) ? await whenItWasTold(prisma, key) : null);
   const [offer, back] = await Promise.all([told(theOffersKey(userId)), told(theWelcomeBacksKey(userId))]);
   if (!offer && !back) return null;
-  const user: any = await Promise.resolve(prisma.user?.findUnique?.({ where: { id: userId }, select: { firstName: true } })).catch(() => null);
+  const user: any = await Promise.resolve(prisma.user?.findUnique?.({ where: { id: userId }, select: { firstName: true, lastName: true, email: true, organization: { select: { name: true } } } })).catch(() => null);
+  const at = user?.organization?.name && !isAMadeUpWorkspaceName(user.organization.name) ? user.organization.name : null;
   if (back && (!offer || back.getTime() >= offer.getTime())) return { at: back, said: THE_FIRST_QUARTER_STEP, asked: 'It asked for their three priorities for the first quarter, or their 2027 plan, to set up check-ins for it.' };
   return {
     at: offer as Date,
-    said: asOneText(theYearEndOffer(user?.firstName ?? null)),
+    said: asOneText(theYearEndOffer(user ? theNameTheyGave(user) : null, at)),
     asked: `It offered to write their year-end report if they reply "year-end report", and asked for their three priorities for the first quarter, or their 2027 plan, to set up check-ins that start on ${aDaySaid(THE_FIRST_WORKING_DAY)}.`,
   };
 }

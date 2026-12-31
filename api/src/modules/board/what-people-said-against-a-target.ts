@@ -37,3 +37,20 @@ function asTheySaidIt(r: Pick<AFigureReported, 'on' | 'wordForWord'>, words: str
   /* In quotation marks only where they typed it word for word (their-words-as-said); otherwise said plainly. */
   return `${said} on ${aDayInItsZone(r.on, theDayZone(), true, now)}, ${r.wordForWord ? words.replace(/”$/, '.”') : `${words}.`}`;
 }
+
+/**
+ * THE FIGURE SAID AND NOT COUNTED YET, IN ONE SHORT SENTENCE, for the goal and for a person's own row: "Blessing said 11 lamps on Monday 4
+ * January, with no proof yet." A target read "0 of 400" after Hauwa said 38 interviews were done, and a field team's board had nothing of
+ * the day's sales against each person's target. Where several people each gave a figure it is theirs added up, as the lead's morning says it
+ * ("That is 81 between them", engagement/the-direct-morning.ts).
+ */
+export function theFigureSaidSoFar(reported: readonly AFigureReported[], unit: string | null, count: number, who: (participantId: string) => { name: string | null; isYou: boolean }, now: Date): { figure: number; says: string } | null {
+  const theirs = reported.filter((x) => x.figure != null && !x.counted);
+  const figure = theirs.reduce((sum, x) => sum + x.figure!, 0);
+  if (!theirs.length || figure <= count) return null;
+  const n = figure.toLocaleString('en-GB');
+  const howMany = unit === '%' ? `${n}%` : [n, unit].filter(Boolean).join(' ');
+  if (theirs.length > 1) return unit === '%' ? null : { figure, says: `${theirs.length} people said ${howMany} between them, with no proof yet.` };
+  const { name, isYou } = who(theirs[0].participantId);
+  return { figure, says: `${isYou ? 'You' : name || 'A colleague'} said ${howMany} on ${aDayInItsZone(theirs[0].on, theDayZone(), true, now)}, with no proof yet.` };
+}

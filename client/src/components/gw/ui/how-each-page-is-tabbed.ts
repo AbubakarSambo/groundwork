@@ -5,10 +5,10 @@ import type { HowAPageIsTabbed } from './InTabs'
  * names goes under the last tab, so nothing on a page can be lost by leaving it out of this list.
  */
 type T = [name: string, headings: RegExp, count?: boolean]
-const page = (path: RegExp, tabs: T[], from = 3, tab?: RegExp, fold?: RegExp) => ({ path, tab, how: {
+const page = (path: RegExp, tabs: T[], from = 3, tab?: RegExp, fold?: RegExp): { path: RegExp; tab?: RegExp; how: HowAPageIsTabbed } => ({ path, tab, how: {
   fold,
-  label: 'Parts of this page', from, tabs: tabs.map(([name, , count]) => ({ key: name, name, count })), placeOf: (h: string) => tabs.find(([, re]) => re.test(h))?.[0] ?? tabs[tabs.length - 1][0], say: (h: string) => SAID[h] ?? h,
-} as HowAPageIsTabbed })
+  label: 'Parts of this page', from, tabs: tabs.map(([name, re, count]) => ({ key: name, name, count: count ? re : undefined })), placeOf: (h: string) => tabs.find(([, re]) => re.test(h))?.[0] ?? tabs[tabs.length - 1][0], say: (h: string) => SAID[h] ?? h,
+} })
 
 /** Headings, as somebody would say them. */
 const SAID: Record<string, string> = {

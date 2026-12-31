@@ -113,6 +113,21 @@ describe('Kevin\'s check-in', () => {
     expect(line.line).toBe(r.reply);
   });
 
+  it('opened while it is still being prepared: one plan is written, and both use it', async () => {
+    const { service, anthropic, row } = aCheckInOver('drop', 'Kevin');
+    anthropic.extract = jest.fn(async () => { await new Promise((r) => setTimeout(r, 30)); return { mustEstablish: 'Whether the delivery is set', openWith: 'Is the delivery set?', questions: [{ ask: 'Who is taking it?', why: 'It is due tomorrow' }], watchFor: [], doneWhen: 'He has said who is taking it' }; });
+    const got = { forTheOpener: true, pack: '', recordAlreadyHolds: '', whereTheWorkStands: '', doesNotAddUp: '', owed: [], declined: [], earlier: [], turnsThisSession: [] };
+    const plan = () => (service as any).thePlanForThisSession({ ...row, participant: person('drop', 'Kevin') }, { ...N.drop.ground }, got);
+    const [first, second] = await Promise.all([plan(), plan()]);
+    expect(anthropic.extract).toHaveBeenCalledTimes(1);
+    expect(first).toContain('Whether the delivery is set');
+    expect(second).toBe(first);
+    /* Written again when it is asked for again with none kept, never held on to. */
+    row.sessionPlan = null;
+    await plan();
+    expect(anthropic.extract).toHaveBeenCalledTimes(2);
+  });
+
   it('the morning email and WhatsApp message carry the same draft, word for word, and the record\'s own words only while there is none', async () => {
     const { service, row, db } = aCheckInOver('drop', 'Kevin');
     const who = { groundId: row.groundId, participantId: row.participantId, sessionNumber: row.sessionNumber, now: NOW };

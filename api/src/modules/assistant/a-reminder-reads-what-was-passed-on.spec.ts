@@ -39,6 +39,17 @@ describe('Juma asks to be reminded what he committed to', () => {
     expect(textOf(await s.myCommitments('org-t', 'p-juma', 'Remind me what I committed to doing.'))).toMatch(/^You have not said you will do anything that is still waiting\./);
   });
 
+  /* 31 December 2026: Zainab asked what she had agreed to do next week, and Start fieldwork, hers in the workplan, was not said. */
+  it('with work the plan gave them, with a day, their question is answered from the record that holds it', async () => {
+    const s = juma([]);
+    s.prisma.person.findFirst = jest.fn(async () => ({ id: 'p-juma', externalId: 'juma', linkedUserId: 'u-juma', email: null }));
+    s.prisma.groundParticipant = { findMany: jest.fn(async () => [{ id: 'gp-juma' }]) };
+    s.prisma.groundObjective = { count: jest.fn(async ({ where }: any) => (where.dueOn && where.ownerParticipantId.in.includes('gp-juma') ? 1 : 0)) };
+    s.theWaitsOnThemInTheirCheckIns = jest.fn(async () => []);
+    s.aQuestionAnsweredFromTheDocuments = jest.fn(async () => rules('what_did_i_commit_to', text('Start fieldwork is yours, and it is due on Monday 11 January.')));
+    expect(textOf(await s.myCommitments('org-t', 'p-juma', 'What have I agreed to do next week?'))).toContain('due on Monday 11 January');
+  });
+
   /* Run 13, R13-3: his update was quoted back as a commitment, then "That message is not in a check-in, so it was passed to Amani Otieno." The
      writer is told a report of work done is not a commitment, and never to narrate where a message went unless asked. Changed the fake reply
      above, which ended "That went to Amani Otieno.", to the reply he should read. */

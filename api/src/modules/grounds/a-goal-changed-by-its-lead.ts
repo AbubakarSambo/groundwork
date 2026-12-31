@@ -11,6 +11,9 @@
  * the ones every target already keeps: a goal only from the goals on record, a number only from her own words.
  */
 
+import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
+import { thePlannedDayMoved } from '../board/the-plan-on-the-items';
+
 export interface AGoalChangeSaid {
   replaces?: unknown;
   aim?: unknown;
@@ -19,6 +22,8 @@ export interface AGoalChangeSaid {
   because?: unknown;
   stopsTheWork?: unknown;
   dueOn?: unknown;
+  /** All they change is the day it is due. */
+  onlyTheDay?: unknown;
 }
 
 export interface AGoalOnRecord { id: string; name: string; target: number | null; ownerParticipantId: string | null; dueOn?: Date | string | null }
@@ -37,15 +42,30 @@ export interface AGoalChange {
   at: string;
 }
 
+const dayOf = (d: unknown): string | null => (d ? new Date(d as any).toISOString().slice(0, 10) : null);
+
 /** The change to make, worked out from what the model read and what is on record; null where nothing should change. */
 export function theChangeToMake(
   said: AGoalChangeSaid,
   onRecord: readonly AGoalOnRecord[],
   people: readonly { id: string; firstName: string | null }[],
   isHerNumber: (n: number) => boolean,
-): { keep: AGoalOnRecord; drop: AGoalOnRecord[]; name: string; target: number | null; ownerParticipantId: string | null; because: string | null; stopsTheWork: boolean; dueOn: string | null; onlyTheReason: boolean } | null {
+): { keep: AGoalOnRecord; drop: AGoalOnRecord[]; name: string; target: number | null; ownerParticipantId: string | null; because: string | null; stopsTheWork: boolean; dueOn: string | null; onlyTheReason: boolean; onlyTheDay?: boolean } | null {
   const ids = Array.isArray(said.replaces) ? said.replaces.map((x) => String(x)) : [];
   const replaced = onRecord.filter((o) => ids.includes(o.id));
+  /* The day it is due, where she gave one, is kept on the row, not only in the words: "140 by 31 January" kept no due date (D-286M). */
+  const day = typeof said.dueOn === 'string' ? said.dueOn.trim() : '';
+  const dueOn = /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(day)) ? day : null;
+  const reason = String(said.because ?? '').trim().replace(/\s+/g, ' ').slice(0, 300) || null;
+  /*
+   * A DAY MOVED IS THAT AND NOTHING ELSE (31 December 2026). "Move the start of fieldwork to Wednesday 13 January" was said back as a goal in
+   * new words taking the place of itself, with no day in it. Everything but the day is the goal's own, whatever words the reading gave.
+   */
+  if (said.onlyTheDay === true) {
+    const [goal] = replaced;
+    if (replaced.length !== 1 || !dueOn || dayOf(goal.dueOn) === dueOn) return null;
+    return { keep: goal, drop: [], name: goal.name, target: goal.target, ownerParticipantId: goal.ownerParticipantId, because: reason, stopsTheWork: said.stopsTheWork === true, dueOn, onlyTheReason: false, onlyTheDay: true };
+  }
   const name = String(said.aim ?? '').trim().replace(/\s+/g, ' ').slice(0, 160);
   if (!replaced.length || !name) return null;
   const n = typeof said.target === 'number' && Number.isFinite(said.target) && said.target > 0 ? Math.round(said.target) : null;
@@ -60,10 +80,7 @@ export function theChangeToMake(
   const team = !whose || /^the team$/i.test(whose);
   const owner = team ? null : whoIsNamed(people, whose)?.id ?? null;
   if (!team && !owner) return null;
-  const because = String(said.because ?? '').trim().replace(/\s+/g, ' ').slice(0, 300) || null;
-  /* The day it is due, where she gave one, is kept on the row, not only in the words: "140 by 31 January" kept no due date (D-286M). */
-  const day = typeof said.dueOn === 'string' ? said.dueOn.trim() : '';
-  const dueOn = /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(day)) ? day : null;
+  const because = reason;
   const [keep, ...drop] = replaced;
   /*
    * THE SAME GOAL WITH A REASON IS THE REASON, NOT A CHANGE (20-day run, day 02, D-347M). "That is not a new target. It is the reason Yaw has
@@ -71,7 +88,6 @@ export function theChangeToMake(
    * changed. Where nothing about the goal is different, what she gave is what it rests on: kept with it, and nothing else changes.
    */
   const words = (x: string) => x.trim().replace(/[.!?\s]+$/, '').toLowerCase();
-  const dayOf = (d: unknown) => (d ? new Date(d as any).toISOString().slice(0, 10) : null);
   const theSame = drop.length === 0 && words(keep.name) === words(name) && (target === null || keep.target === target) && keep.ownerParticipantId === owner && (!dueOn || dayOf(keep.dueOn) === dueOn);
   if (theSame && !because) return null;
   return { keep, drop, name, target, ownerParticipantId: owner, because, stopsTheWork: said.stopsTheWork === true, dueOn, onlyTheReason: theSame };
@@ -175,12 +191,14 @@ export async function putTheChangeOnTheGoal(
   /* The row it wrote is handed back, so whoever says it changed says so from the write (assistant/what-was-done.ts). */
   const kept = await prisma.groundObjective.update({
     where: { id: change.keep.id },
-    data: { name: change.name, target: change.target, ownerParticipantId: change.ownerParticipantId, ...(change.dueOn ? { dueOn: new Date(`${change.dueOn}T00:00:00Z`) } : {}), count: 0, prevCount: 0, suggestedCount: null, suggestedSaid: null, suggestedAtSession: null, addedAtSession: by.sessionNumber, setByParticipantId: by.participantId },
+    /* A day moved writes the day alone: how far the goal has got stays as it was. */
+    data: change.onlyTheDay ? { dueOn: new Date(`${change.dueOn}T00:00:00Z`) } : { name: change.name, target: change.target, ownerParticipantId: change.ownerParticipantId, ...(change.dueOn ? { dueOn: new Date(`${change.dueOn}T00:00:00Z`) } : {}), count: 0, prevCount: 0, suggestedCount: null, suggestedSaid: null, suggestedAtSession: null, addedAtSession: by.sessionNumber, setByParticipantId: by.participantId },
   });
+  if (change.dueOn) await thePlannedDayMoved(prisma, change.keep.id);
   if (change.drop.length) await prisma.groundObjective.deleteMany({ where: { id: { in: change.drop.map((d) => d.id) }, groundId } });
   await keepAGoalChange(prisma, groundId, {
     objectiveId: change.keep.id, from: change.keep.target, to: change.target, byParticipantId: by.participantId, said: by.said,
-    fromNames: [change.keep, ...change.drop].map((o) => theGoalAsItWas(o, people)), toName: String(kept?.name ?? change.name), because: change.because, stopsTheWork: change.stopsTheWork,
+    fromNames: [change.keep, ...change.drop].map((o) => `${theGoalAsItWas(o, people)}${change.onlyTheDay && o.dueOn ? `, due on ${whenItWas(o.dueOn as any, 'weekdayAndDay', 'UTC')}` : ''}`), toName: String(kept?.name ?? change.name), because: change.because, stopsTheWork: change.stopsTheWork,
   });
   return { objectiveId: kept?.id ?? change.keep.id };
 }

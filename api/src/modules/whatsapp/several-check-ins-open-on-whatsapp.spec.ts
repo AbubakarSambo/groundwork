@@ -1,4 +1,5 @@
 import { anInboundHarness } from './a-whatsapp-inbound-harness';
+import { whichOne } from '../public-api/a-whatsapp-message-is-routed';
 import { theNextOne } from '../public-api/several-check-ins-open';
 
 /**
@@ -88,7 +89,7 @@ describe('Amina, with two check-ins open', () => {
       ],
     });
     await h.service.handle('org-1', h.message('The Naivas renewal is signed.'), 'ours');
-    expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci-renewals', 'u-1', 'The Naivas renewal is signed.', { door: 'whatsapp' });
+    expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci-renewals', 'u-1', 'The Naivas renewal is signed.', expect.objectContaining({ door: 'whatsapp' }));
     expect(h.said).toEqual(['Thank you. What happens next?']);
     expect(h.sent[h.sent.length - 1].context).toMatchObject({ checkInId: 'ci-renewals' });
   });
@@ -96,7 +97,7 @@ describe('Amina, with two check-ins open', () => {
   it('finishing one offers the next, and the offer is about the next, so START answers it', async () => {
     const h = anInboundHarness({ open: [{ ...SALES, status: 'IN_PROGRESS' }, RENEWALS], sends: [{ checkInId: 'ci-sales', kind: 'reply', createdAt: new Date(Date.now() - 60_000) }] });
     await h.service.handle('org-1', h.message('finish'), 'ours');
-    expect(h.said).toEqual(['Your check-in is finished. Your answers are in. Your record is being written.\n\nYou also have "Renewals" open. Reply here whenever you are ready, and what you write is your first answer.']);
+    expect(h.said).toEqual(['Your check-in is finished, and what you said is saved.\n\nYou also have "Renewals" open. Reply here whenever you are ready, and what you write is your first answer.']);
     expect(h.sent[h.sent.length - 1].context).toMatchObject({ checkInId: 'ci-renewals' });
     await h.service.handle('org-1', h.message('START'), 'ours');
     expect(h.conversation.open).toHaveBeenCalledWith('ci-renewals', 'u-1', undefined); /* START opens it with no words of theirs to take in (round 3, group 4). */
@@ -107,7 +108,7 @@ describe('Amina, with two check-ins open', () => {
     const h = anInboundHarness({ open: [{ ...SALES, status: 'IN_PROGRESS' }, RENEWALS], sends: [{ checkInId: 'ci-sales', kind: 'reply', createdAt: new Date(Date.now() - 60_000) }] });
     (h.conversation as any).theNextThisWeek = jest.fn(async () => ({ checkInId: 'ci-renewals', groundId: 'g-2', label: 'Renewals', says: 'This takes about five minutes. You can stop any time.\n\nYou said the Naivas renewal would be signed by Friday. Is it signed?' }));
     await h.service.handle('org-1', h.message('finish'), 'ours');
-    expect(h.said[0]).toMatch(/^Your check-in is finished\. Your answers are in\. Your record is being written\.\n\nNext is your check-in "Renewals"\.\n\n/);
+    expect(h.said[0]).toMatch(/^Your check-in is finished, and what you said is saved\.\n\nNext is your check-in "Renewals"\.\n\n/);
     expect(h.said[0]).toContain('You said the Naivas renewal would be signed by Friday. Is it signed?');
     expect(h.sent[h.sent.length - 1].context).toMatchObject({ checkInId: 'ci-renewals' });
     expect((h.conversation as any).theNextThisWeek).toHaveBeenCalledWith('ci-sales', 'u-1', 'whatsapp');
@@ -117,7 +118,7 @@ describe('Amina, with two check-ins open', () => {
     const h = anInboundHarness({ open: [{ ...SALES, status: 'IN_PROGRESS' }], sends: [{ checkInId: 'ci-sales', kind: 'reply', createdAt: new Date(Date.now() - 60_000) }] });
     (h.conversation as any).theNextThisWeek = jest.fn(async () => null);
     await h.service.handle('org-1', h.message('finish'), 'ours');
-    expect(h.said).toEqual(['Your check-in is finished. Your answers are in. Your record is being written.']);
+    expect(h.said).toEqual(['Your check-in is finished, and what you said is saved.']);
   });
 
   /* THE WEEK'S HOURS (the Busara brief, B3.5): the last conversation of the week ends with them, and "yes" is her answer to them. */
@@ -126,7 +127,7 @@ describe('Amina, with two check-ins open', () => {
     (h.conversation as any).theNextThisWeek = jest.fn(async () => null);
     (h.conversation as any).theWeeksHours = jest.fn(async () => 'I have also drafted your hours for this week.\nI put 6 hours on Naivas for Monday 5 October.\nShall I log these hours and send them to Wairimu to approve? Reply "yes", or tell me what to change.');
     await h.service.handle('org-1', h.message('finish'), 'ours');
-    expect(h.said).toEqual(['Your check-in is finished. Your answers are in. Your record is being written.\n\nI have also drafted your hours for this week.\nI put 6 hours on Naivas for Monday 5 October.\nShall I log these hours and send them to Wairimu to approve? Reply "yes", or tell me what to change.']);
+    expect(h.said).toEqual(['Your check-in is finished, and what you said is saved.\n\nI have also drafted your hours for this week.\nI put 6 hours on Naivas for Monday 5 October.\nShall I log these hours and send them to Wairimu to approve? Reply "yes", or tell me what to change.']);
     /* The message is about no check-in, so nothing ties her yes to one. */
     expect(h.sent[h.sent.length - 1].context?.checkInId ?? null).toBeNull();
     h.assistant.whatTheMessageIs.mockImplementation(async () => ({ is: 'request', checkInId: null, stops: false }));
@@ -147,5 +148,50 @@ describe('Amina, with two check-ins open', () => {
     const h = anInboundHarness({ open: [{ ...SALES, status: 'IN_PROGRESS' }, RENEWALS], sends: [{ checkInId: 'ci-sales', kind: 'reply', createdAt: new Date(Date.now() - 60_000) }] });
     await h.service.handle('org-1', h.message('switch'), 'ours');
     expect(h.said[0]).toMatch(/^You have more than one check-in open\. Which is this for\? Reply with the number\.\n1\. Sales team, Q4/);
+  });
+});
+
+/** What was left on 31 December 2026: Wairimu's "the Kitengela yard one" got the same list again, and Grace's "Start" went to a check-in last written to her eleven days before. */
+describe('naming a check-in, and starting with none named', () => {
+  const WATER = { id: 'ci-water', label: 'Water points', status: 'IN_PROGRESS' as const, createdAt: new Date(Date.now() - DAY) };
+  const OUTREACH = { id: 'ci-outreach', label: 'Outreach plan', status: 'IN_PROGRESS' as const, createdAt: new Date(Date.now() - 12 * DAY) };
+
+  it('one she names that has nothing open this minute is found among all she is in, and the list is not sent again', async () => {
+    const h = anInboundHarness({ open: [RENEWALS, SALES], thread: { checkInId: null, pickPendingAt: new Date() } });
+    jest.spyOn(h.service, 'theCheckInsTheyAreInWithNothingOpen').mockResolvedValue([{ id: 'g-yard', label: 'Kitengela yard', about: null }]);
+    jest.spyOn(h.service, 'theirSessionOf').mockImplementation(async (_o, _u, g) => (g === 'g-yard' ? { id: 'ci-yard', label: 'Kitengela yard', status: 'COMPLETED', sessionNumber: 2 } : null));
+    h.assistant.whatItMeans = jest.fn(async () => ({ means: 'switch_check_in', checkInId: 'g-yard', organisationId: null }));
+    await h.service.handle('org-1', h.message('the Kitengela yard one'), 'ours');
+    expect((h.assistant.whatItMeans as jest.Mock).mock.calls[0][1].alsoIn).toEqual([{ id: 'g-yard', label: 'Kitengela yard' }]);
+    expect(h.said).toEqual(['This is session 2 of your check-in for "Kitengela yard". Carry on where you left off.']);
+  });
+
+  it('"Start" goes to the check-in last written to her, but not once another has opened since: then she is asked which', async () => {
+    const now = anInboundHarness({ open: [WATER, OUTREACH], sends: [{ checkInId: 'ci-outreach', kind: 'reply', createdAt: new Date(Date.now() - 60_000) }] });
+    await now.service.handle('org-1', now.message('Start'), 'ours');
+    expect(now.said[0]).toContain('"Outreach plan"');
+    const old = anInboundHarness({ open: [WATER, OUTREACH], sends: [{ checkInId: 'ci-outreach', kind: 'reply', createdAt: new Date(Date.now() - 11 * DAY) }] });
+    /* Even where the reading guesses one: START names none. */
+    old.assistant.whatTheMessageIs = jest.fn(async () => ({ is: 'answer', checkInId: 'ci-outreach', stops: false }));
+    await old.service.handle('org-1', old.message('Start'), 'ours');
+    expect(old.said[0]).toMatch(/^You have more than one check-in open\. Which is this for\?/);
+  });
+
+  it('a question asked on an earlier day is said again with its day, without the reply it came with', async () => {
+    const h = anInboundHarness({ open: [OUTREACH] });
+    h.conversation.getTranscript = jest.fn(async () => ({ turns: [
+      { role: 'PERSON', content: 'can you add something to the water points check-in', createdAt: new Date('2026-01-14T07:10:00Z') },
+      { role: 'AI', content: 'I can only add to this check-in, not the water points one. Which request is holding up your own work?', createdAt: new Date('2026-01-14T07:40:00Z') },
+    ] }));
+    await h.service.handle('org-1', h.message('Start'), 'ours');
+    expect(h.said[0]).toBe('This is the first session of your check-in for "Outreach plan".\n\nOn Wednesday 14 January I asked you this: Which request is holding up your own work?');
+  });
+
+  it('a list of ten says when there are more', () => {
+    const fourteen = Array.from({ length: 14 }, (_, i) => ({ id: `c${i}`, label: `Check-in ${i + 1}`, status: 'NOT_STARTED', sessionNumber: 1 }));
+    const [prompt, rows, text] = whichOne(fourteen);
+    expect(rows).toHaveLength(10);
+    for (const t of [prompt, text]) expect(t).toContain('You have 4 more open. If the one you want is not in this list, write its name.');
+    expect(whichOne(fourteen.slice(0, 10))[2]).not.toContain('more open');
   });
 });

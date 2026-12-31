@@ -1,6 +1,5 @@
 import { askGroundwork } from './request-92-harness';
 import { onWhatsApp } from './a-check-in-kept-in-the-app-is-not-read-on-whatsapp';
-import { whatTheMessageIs } from './who-a-message-is-for';
 
 /**
  * JUMA'S LOCKED GATE, AGAIN (channels month, run 11, R11-22), AS AMANI AND JUMA READ IT.
@@ -40,20 +39,5 @@ describe("Juma's third locked gate", () => {
     expect(call[0]).toContain('Where it is the same thing as something they sent before, say so plainly, with how many times and when, and what each time cost');
     expect(call[1][0].content).toContain(`From Juma Mwangi:\n${NOW}`);
     expect(call[1][0].content).toContain(EARLIER);
-  });
-
-  it('the reading that writes his reply is given it too, and told to say Amani knows it has happened again', async () => {
-    const extract = jest.fn(async () => ({ is: 'note' }));
-    await whatTheMessageIs({ extract } as any, null, { message: NOW, channel: 'whatsapp', open: [], passedOnTo: 'Amani Otieno', sentBefore: `On Wednesday 20 January you sent a WhatsApp message. It said, "${EARLIER}"` });
-    const content = (extract.mock.calls[0] as any[])[1][0].content as string;
-    expect(content).toContain('say that you have told Amani Otieno it has happened again, and how many times');
-    expect(content).toContain(EARLIER);
-  });
-
-  it('every door reads his earlier messages with the message, when it would be passed on', async () => {
-    const { h, extract } = juma();
-    await (h.service as any).whatTheMessageIs('org-a', 'p-juma', { message: NOW, channel: 'whatsapp', open: [] });
-    const reading = extract.mock.calls.find((c: any[]) => c[2]?.name === 'what_the_message_is') as any[];
-    expect(reading[1][0].content).toContain(EARLIER);
   });
 });

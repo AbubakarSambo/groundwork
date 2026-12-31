@@ -45,6 +45,7 @@ import { HOW_A_TARGET_IS_READ, A_TARGET_GIVEN_SCHEMA, theTargets, type ATarget }
 export type { ATarget } from './the-targets-given-at-set-up';
 import { SUITE_SETUP_KIND, SUITE_SETUP_CONFIRM_KIND, SUITE_IN_WORDS } from './a-suite-set-up-by-talking';
 import { ROLE_INTERVIEW_KIND } from './the-role-interview';
+import { SHARE_WITH_THE_ROLE_MAP_KIND } from '../conversation/their-role-in-the-first-check-in';
 
 /** The days of the week, in the order the check-in's anchor day counts them (0 is Sunday). */
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -76,6 +77,17 @@ export const notASayBack = (): string[] => [LEAVE_QUESTION_KIND, ...THE_APPS_OWN
  * being set up (D-131) and the role interview (D-16-R6-01). Each one's summary is what it asks now, so the reminder says that.
  */
 export const waitsWhileParked = (): string[] => [SUITE_SETUP_KIND, SUITE_SETUP_CONFIRM_KIND, ROLE_INTERVIEW_KIND];
+
+/**
+ * WHEN SOMETHING PARKED WAS LAST ASKED, OR 0 WHERE IT IS NOT THE LAST THING ASK SAID (31 December 2026). Its words are in the last turn kept, or it was
+ * asked since that turn and its own turn is not kept: what is said about hours never is, so "Shall I log 6 hours ... ?" waited for nobody and Femi's
+ * "Yes" to it opened his check-in. What a first check-in keeps to be asked later in Ask has not been asked until it is said.
+ */
+export function whenItWasAsked(parked: { kind: string; summary?: string | null; createdAt?: any }, last: { content?: string | null; createdAt?: any } | null | undefined): number {
+  const time = (at: any) => (at ? new Date(at).getTime() || 0 : 0);
+  if (parked.summary && String(last?.content ?? '').includes(parked.summary)) return time(last!.createdAt) || time(parked.createdAt) || Date.now();
+  return parked.kind !== SHARE_WITH_THE_ROLE_MAP_KIND && time(parked.createdAt) > time(last?.createdAt) ? time(parked.createdAt) : 0;
+}
 
 export interface APerson {
   name: string;
@@ -546,10 +558,14 @@ export function howOftenSaid(n: Pick<ANewCheckIn, 'cadence' | 'day' | 'workingDa
   return howOftenItRuns({ cadence: n.cadence, cadenceAnchorDay: day, workingDays: n.workingDays });
 }
 
-/** How often, and the hour it opens where it opens at a set hour (theHourACheckInOpens), in the organisation's own day: "every weekday, Monday to Friday, from 8 in the morning" (D-181). */
-export const howOftenAndWhen = (n: Pick<ANewCheckIn, 'cadence' | 'day' | 'workingDays'>): string => {
-  const hour = theHourACheckInOpens(String(n.cadence));
-  return `${howOftenSaid(n)}${hour == null ? '' : `, from ${hour} in the morning`}`;
+/**
+ * How often, and the time it opens where it opens at a set time, in the organisation's own day: "every weekday, Monday to Friday, from 8 in the
+ * morning" (D-181). The time is the check-in's own (opensAt), and is left to theTimeSheAskedFor where she asked for one, so it is said once: the
+ * Brightwater demo read "from 8 in the morning ... It will open at 9 in the morning".
+ */
+export const howOftenAndWhen = (n: Pick<ANewCheckIn, 'cadence' | 'day' | 'workingDays' | 'timeAsked' | 'opensAt' | 'zone'>): string => {
+  const at = theTimeSheAskedFor(n) || theHourACheckInOpens(String(n.cadence)) == null ? '' : `, from ${aTimeOfDaySaid(theTimeItGoes(n.opensAt))}`;
+  return `${howOftenSaid(n)}${at}`;
 };
 
 /** A time she asked for, said plainly beside the hour it does open, in the organisation's time zone (D-233). Empty when she asked none. */
@@ -1207,7 +1223,8 @@ export async function theSetUpWaitingOn(prisma: any, organizationId: string, who
  * `said` is its own words. Until round 4 those were read apart, by the hour, so a check-in was offered under a spending say-back (D-089).
  * The reading, the WhatsApp door and the morning all ask this one reader.
  */
-export async function aSayBackWaitingFor(prisma: any, organizationId: string, who: string): Promise<{ id: string; line: string; setUp?: string; said?: string } | null> {
+/** `asAMessageComesIn`: read before anything is said to it, so what was parked since the last turn kept was asked too (whenItWasAsked). While a reply is being made, what it has just parked is its own. */
+export async function aSayBackWaitingFor(prisma: any, organizationId: string, who: string, asAMessageComesIn = false): Promise<{ id: string; line: string; setUp?: string; said?: string } | null> {
   const offered: any = await Promise.resolve(prisma.assistantProposal?.findFirst?.({ where: { organizationId, personExternalId: who, state: 'PARKED', kind: { notIn: [CHECK_IN_SETUP_KIND, ...notASayBack()] } }, orderBy: { createdAt: 'desc' } })).catch(() => null);
   /*
    * A SUITE BEING SET UP WAITS WHILE IT IS PARKED, NOT ONLY WHILE IT IS THE LAST THING SAID (20-day run day 01, D-131 and D-132). It waits
@@ -1216,12 +1233,12 @@ export async function aSayBackWaitingFor(prisma: any, organizationId: string, wh
    * beside the say-back that says it, and on WhatsApp "It comes to me after two days." was offered to a check-in and the set-up was lost.
    */
   const whileParked = waitsWhileParked().includes(offered?.kind);
-  const last: any = offered?.summary && !whileParked ? (await Promise.resolve().then(() => ownAskTurns(prisma, organizationId, who, { select: { content: true }, take: 1, role: 'assistant' })).catch(() => []))?.[0] : null;
+  const last: any = offered?.summary && !whileParked ? (await Promise.resolve().then(() => ownAskTurns(prisma, organizationId, who, { select: { content: true, createdAt: true }, take: 1, role: 'assistant' })).catch(() => []))?.[0] : null;
   /* Which set-up a waiting question is from, so Today never shows a bare question (day 1 retest 4, D-114). */
   const from = offered?.kind === SUITE_SETUP_KIND && SUITE_IN_WORDS[offered.payload?.suite as keyof typeof SUITE_IN_WORDS];
   /* A set-up's question is said again on its own, without the opening's paragraphs it was first asked with (D-06-R2-01: the set-up now waits through other questions). */
   const question = from ? String(offered.summary).split(/\n\s*\n/).map((x: string) => x.trim()).filter(Boolean).pop() ?? offered.summary : offered?.summary;
-  if (offered?.summary && (whileParked || String(last?.content ?? '').includes(offered.summary))) return { id: String(offered.id), line: `${from ? `This question is from setting up ${from}, and you have not answered it yet.` : 'You have not answered this yet.'} ${question}`, said: offered.summary };
+  if (offered?.summary && (whileParked || String(last?.content ?? '').includes(offered.summary) || (asAMessageComesIn && whenItWasAsked(offered, last)))) return { id: String(offered.id), line: `${from ? `This question is from setting up ${from}, and you have not answered it yet.` : 'You have not answered this yet.'} ${question}`, said: offered.summary };
   const waiting = await theSetUpWaitingOn(prisma, organizationId, who);
   /* `setUp` is the whole of it as it was said back, for a reply that has to say what that check-in will do once it opens (run 12, R12-5). */
   if (waiting?.kind === CHECK_IN_SETUP_KIND && waiting?.payload?.asked === 'confirm') {
@@ -1251,8 +1268,8 @@ export async function aSayBackWaitingFor(prisma: any, organizationId: string, wh
  * check-in opened with its own question, because only a say-back counted as waiting; her next words went into the check-in. `aside` is a
  * set-up set aside: it can still be taken up, but it holds nothing else back.
  */
-export async function whatWaitsForTheirAnswer(prisma: any, organizationId: string, who: string): Promise<{ id: string; line: string; setUp?: string; said?: string; aside?: boolean } | null> {
-  const sayBack = await aSayBackWaitingFor(prisma, organizationId, who);
+export async function whatWaitsForTheirAnswer(prisma: any, organizationId: string, who: string, asAMessageComesIn = false): Promise<{ id: string; line: string; setUp?: string; said?: string; aside?: boolean } | null> {
+  const sayBack = await aSayBackWaitingFor(prisma, organizationId, who, asAMessageComesIn);
   if (sayBack) return sayBack;
   const setUp: any = await theSetUpWaitingOn(prisma, organizationId, who);
   if (!setUp?.summary) return null;

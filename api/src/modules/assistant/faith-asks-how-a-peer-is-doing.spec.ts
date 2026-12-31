@@ -1,3 +1,5 @@
+/* CHANGED 31 DECEMBER 2026: asked twice, the model still judged; one plain sentence with a next step is said, in place of a fixed refusal for each case. */
+import { NO_VIEW_OF_A_PERSON } from './a-question-is-answered-from-the-documents';
 import { answerFromTheDocuments, ANSWER_FROM_THE_DOCUMENTS_PROMPT } from './a-question-is-answered-from-the-documents';
 import { aModelWhoseCheckFindsNothing } from '../account/the-writers-check.stand-in';
 
@@ -37,6 +39,6 @@ describe('Faith asks how a peer is doing (R11-14)', () => {
   it('a view of Joseph the model still gives is never said to her', async () => {
     const VIEW = { found: true, lead: 'Joseph is behind the other heads on meter readings.', judgesAPerson: true, aboutPeople: ['Joseph Kariuki'] };
     const said = await answerFromTheDocuments({ prisma, engine: aModelWhoseCheckFindsNothing({ extract: jest.fn(async () => VIEW) }), memory }, FAITH);
-    expect(said).toBe('I do not give a view on how Joseph Kariuki is doing, because Joseph Kariuki does not report to you and is not in a check-in you run.');
+    expect(said).toBe(NO_VIEW_OF_A_PERSON);
   });
 });

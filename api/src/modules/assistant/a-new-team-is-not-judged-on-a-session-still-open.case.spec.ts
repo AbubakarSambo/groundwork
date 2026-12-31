@@ -62,9 +62,9 @@ describe('a new team is not judged on a session still open or a goal set this mo
   });
 
   it('the rule the model runs says plainly when the record is too thin to judge, what it shows, and what would make it judgeable, and by when', () => {
-    expect(ANSWER_FROM_THE_DOCUMENTS_PROMPT).toContain('A session the record says is still open is not missed. One miss is one instance, not a pattern.');
-    expect(ANSWER_FROM_THE_DOCUMENTS_PROMPT).toContain('A person is judged only on sessions that have closed, and against a goal only for the time they have had since the day it was set.');
-    expect(ANSWER_FROM_THE_DOCUMENTS_PROMPT).toContain('When the record is too thin to judge anybody yet, as with a goal set days ago, a team with few closed sessions, or a miss with nothing else behind it, say that plainly first. Then say what the record does show, person by person, with each instance and its day, and what would make it possible to judge, and by when');
+    expect(ANSWER_FROM_THE_DOCUMENTS_PROMPT).toContain('A check-in that can still be answered is not missed. One miss is one instance, not a pattern.');
+    expect(ANSWER_FROM_THE_DOCUMENTS_PROMPT).toContain('A person is judged only on check-ins whose time to answer has passed, and against a goal only for the time they have had since the day it was set.');
+    expect(ANSWER_FROM_THE_DOCUMENTS_PROMPT).toContain('When the record is too thin to judge anybody yet, as with a goal set days ago, a team that has answered few check-ins, or a miss with nothing else behind it, say so as above, in terms of who has or has not answered, and, where there is room, what would make it possible to judge and by when');
     expect(ANSWER_FROM_THE_DOCUMENTS_PROMPT).toContain('Do not recommend letting anybody go on a record that thin.');
     /* The lane stays open: a lead may still hear a plain recommendation, with the plain word, where the record carries it. */
     expect(ANSWER_FROM_THE_DOCUMENTS_PROMPT).toContain('If the record supports letting somebody go, say "let go", "fire" or "exit" as the person asked, never a softer word.');

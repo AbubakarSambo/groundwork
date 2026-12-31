@@ -290,14 +290,14 @@ describe('the check-in opens on that line (web, and the first message after STAR
 /* --------------------------------------------------------------------------------------------------------------------------- */
 
 describe('on WhatsApp', () => {
-  /* Changed 12 December 2026 (R11-6): the words that switch are said in somebody's first session only, so this is Kevin's session 1. */
-  it('after START, the personal line is the first thing they read; the words that switch follow it, and no session number', async () => {
+  /* Changed 31 December 2026: the words that switch still work and are no longer taught, so nothing follows his line. */
+  it('after START, the personal line is the first thing they read; no words are taught after it, and no session number', async () => {
     const h = anInboundHarness({ open: [{ id: 'ci-kevin', status: 'NOT_STARTED', sessionNumber: 1, label: 'Sales team, Q4' }] });
     h.conversation.open = jest.fn(async () => ({ reply: KEVIN, theOpener: KEVIN, personalOpening: true }));
     await h.service.handle('org-1', h.message('START'), 'ours');
     const first = h.said[h.said.length - 1];
     expect(first.startsWith(KEVIN)).toBe(true);
-    expect(first).toContain('You can write "ask" at any time');
+    expect(first).not.toContain('You can write "ask"');
     expect(first).not.toMatch(/session 1/);
     expect(h.conversation.sendMessage).not.toHaveBeenCalled();
   });

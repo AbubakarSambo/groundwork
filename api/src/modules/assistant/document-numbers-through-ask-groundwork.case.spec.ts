@@ -1,4 +1,7 @@
 import { AssistantService } from './assistant.service';
+/* CHANGED 31 DECEMBER 2026: a refusal is now worded by the writer on the way out (why-not-is-said-by-the-writer.spec.ts). No writer runs here, so these
+   read the reason itself as the code decides it and hands it over: who may, who may not, and why are held exactly as before. */
+beforeEach(() => { jest.spyOn(AssistantService.prototype as any, 'whyNotSaidToThem').mockImplementation(async (_o: any, _p: any, _m: any, reply: any) => reply); });
 
 /**
  * DECISION 50, TASK A: A DOCUMENT'S NUMBERS, SAID BACK AND SAVED ONLY ON A YES, THROUGH ASK

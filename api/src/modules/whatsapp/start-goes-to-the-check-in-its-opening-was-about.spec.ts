@@ -9,8 +9,8 @@ import { anInboundHarness } from './a-whatsapp-inbound-harness';
  * fee notes check-in today"). On Monday 19 October both openings came again and START went to the newest with nothing said about
  * the other. Read as Brian reads it on his phone.
  */
-const LIT = { id: 'ci-lit', label: 'Litigation team daily', status: 'NOT_STARTED' as const, cadence: 'DAILY' };
-const FEES = { id: 'ci-fees', label: 'Fee notes', status: 'NOT_STARTED' as const, cadence: 'WEEKLY' };
+const LIT = { id: 'ci-lit', label: 'Litigation team daily', status: 'NOT_STARTED' as const, cadence: 'DAILY', createdAt: new Date('2026-10-19T05:00:00Z') };
+const FEES = { id: 'ci-fees', label: 'Fee notes', status: 'NOT_STARTED' as const, cadence: 'WEEKLY', createdAt: new Date('2026-10-19T04:00:00Z') };
 const asOpenRows = (rows: typeof LIT[]) => rows.map((r) => ({
   id: r.id, status: r.status, sessionNumber: 1, availableFrom: null, createdAt: new Date('2026-10-12T05:12:00Z'),
   ground: { label: r.label, scenario: 'PULSE_CHECK', overWhatsApp: null, cadence: r.cadence },

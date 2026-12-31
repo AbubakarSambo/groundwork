@@ -45,7 +45,7 @@ describe('a message coming in to a performance plan kept in the app', () => {
   it('a second check-in that may go to the phone still works, and the plan is never offered in the list', async () => {
     const h = anInboundHarness({ open: [PLAN, { id: 'ci-sales', label: 'Sales team', overWhatsApp: null }] });
     await h.service.handle('org-1', h.message('We closed Green Mart today.'));
-    expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci-sales', 'u-1', 'We closed Green Mart today.', { door: 'whatsapp' });
+    expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci-sales', 'u-1', 'We closed Green Mart today.', expect.objectContaining({ door: 'whatsapp' }));
     expect(h.said.join(' ')).not.toMatch(/Performance plan/);
   });
 });

@@ -1,8 +1,9 @@
+import { WhatsAppForAnOrganisationService } from '../public-api/whatsapp-for-an-organisation.service';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { anInboundHarness } from './a-whatsapp-inbound-harness';
 import { WhatsAppController } from './whatsapp.controller';
-import { looksLikeARequest, THE_WORDS } from '../public-api/a-whatsapp-message-is-routed';
+import { looksLikeARequest } from '../public-api/a-whatsapp-message-is-routed';
 import { theCheckInIsOpen } from './what-goes-to-a-phone';
 
 /**
@@ -84,6 +85,16 @@ describe('the answer to the question a check-in just asked', () => {
     expect(h.conversation.sendMessage).not.toHaveBeenCalled();
   });
 
+  /* Only the check-in whose question they were just asked, or replied to: one merely started is not asked beside a message said to Ask. */
+  it('after Ask spoke last, a request stays with Ask, though the check-in is started', async () => {
+    const h = after({ is: 'request', checkInId: null, stops: false, means: { kind: 'greeting' } }, true);
+    (h.service as any).theLastMessageWeSentAbout = jest.fn(async () => null);
+    await h.service.handle('org-1', h.message('I am the team assistant'), 'ours');
+    expect(h.assistant.itAnswersWhatACheckInAsked).not.toHaveBeenCalled();
+    expect(h.conversation.sendMessage).not.toHaveBeenCalled();
+    expect(h.assistant.respond).toHaveBeenCalled();
+  });
+
   it('a private note is never read again as an answer', async () => {
     const h = after({ is: 'request', checkInId: null, stops: false, means: { kind: 'wants', guide: 'a_private_note' } }, true);
     await h.service.handle('org-1', h.message('Something private for my own notes: Aisha was late twice'), 'ours');
@@ -111,6 +122,7 @@ describe('"switch"', () => {
     const whatsapp: any = {
       isEnabled: jest.fn(async () => true), verifySignature: jest.fn(),
       whichOrganisations: jest.fn(async () => [{ id: 'a', name: 'Acme' }, { id: 'b', name: 'Baridi Appliances' }]),
+      whoIsOnTheNumber: jest.fn(async () => [{ organization: { id: 'a', name: 'Acme' }, userId: 'u', personId: null }, { organization: { id: 'b', name: 'Baridi Appliances' }, userId: 'u', personId: null }]),
       sendMessage: jest.fn(async (_to: string, text: string) => { sent.push(text); return { sent: true }; }),
     };
     let kept: any = { phone: '+2348012345678', organizationId: 'a', pickPendingAt: null };
@@ -119,17 +131,17 @@ describe('"switch"', () => {
       update: jest.fn(async (q: any) => { kept = { ...kept, ...q.data }; return kept; }),
       upsert: jest.fn(async (q: any) => { kept = { ...kept, ...q.update }; return kept; }),
     } };
-    const inbound: any = { handle: jest.fn(async () => undefined) };
+    const inbound: any = { handle: jest.fn(async () => undefined), whatIsOpenFor: jest.fn(async () => []) };
     const c = new WhatsAppController({ get: () => undefined } as any, prisma, whatsapp, inbound);
     const body = (text: string) => ({ rawBody: Buffer.from('{}'), headers: {}, body: { entry: [{ changes: [{ value: { messages: [{ type: 'text', from: '2348012345678', text: { body: text } }] } }] }] } });
     await c.receive(body('switch') as any);
-    expect(sent).toEqual(['You are in two organisations on Groundwork. Which one is this message for? Reply with its name or its number.\n1. Acme.\n2. Baridi Appliances.']);
+    expect(sent).toEqual(['You are in two organisations on Groundwork. Which one is this message for? Reply with its name or its number.\n1. Acme. Nothing is open for you there right now.\n2. Baridi Appliances. Nothing is open for you there right now.']);
     expect(inbound.handle).not.toHaveBeenCalled();
     await c.receive(body('2') as any);
     expect(kept.organizationId).toBe('b');
-    expect(sent[1]).toBe('Thank you. Your messages now go to Baridi Appliances. To change it, write "switch".');
-    /* Then answered there as a "Hi" is: the check-in open for them, or their assistant. */
-    expect(inbound.handle).toHaveBeenCalledWith('b', expect.objectContaining({ entry: [{ changes: [{ value: { messages: [expect.objectContaining({ text: { body: 'Hi' } })] } }] }] }), 'ours');
+    expect(sent[1]).toBe('Thank you. Your messages now go to Baridi Appliances. To change it, write "switch". Nothing is waiting for you there. What would you like to ask or tell me?');
+    /* Nothing they did not write is handed on (a made-up "Hi" was): with nothing open there, they are asked what they need. */
+    expect(inbound.handle).not.toHaveBeenCalled();
   });
 
   /* PRODUCTION, 31 DECEMBER 2026: Start, tapped under one organisation's opening, was answered with the check-in of the organisation used last. */
@@ -145,7 +157,8 @@ describe('"switch"', () => {
       whatsAppOrganisationPick: { findUnique: jest.fn(async () => kept), update: jest.fn(async (q: any) => (kept = { ...kept, ...q.data })), upsert: jest.fn(async (q: any) => (kept = { ...kept, ...q.update })) },
       whatsAppSend: { findFirst: jest.fn(async (q: any) => (({ 'from-kanem': { organizationId: 'b' }, 'from-elsewhere': { organizationId: 'z' } } as any)[q.where.providerMessageId] ?? null)) },
     };
-    const inbound: any = { handle: jest.fn(async () => undefined) };
+    /* The one reader of what a message of ours was about (whatARepliedMessageWasAbout), which staging and this branch each had. */
+    const inbound: any = { handle: jest.fn(async () => undefined), whatARepliedMessageWasAbout: (id: string) => WhatsAppForAnOrganisationService.prototype.whatARepliedMessageWasAbout.call({ prisma } as any, id) };
     const c = new WhatsAppController({ get: () => undefined } as any, prisma, whatsapp, inbound);
     const send = (m: any) => c.receive({ rawBody: Buffer.from('{}'), headers: {}, body: { entry: [{ changes: [{ value: { messages: [{ from: '2348012345678', ...m }] } }] }] } } as any);
     const start = { type: 'button', button: { text: 'Start', payload: 'Start' } };
@@ -177,7 +190,7 @@ describe('"switch"', () => {
         count: jest.fn(async (q: any) => (q.where.organizationId === 'a' ? 2 : 14)),
       },
     };
-    const inbound: any = { handle: jest.fn(async () => undefined), openCheckInsFor: jest.fn(async (org: string) => openIn[org].map((label) => ({ id: `c-${org}`, label }))) };
+    const inbound: any = { handle: jest.fn(async () => undefined), whatIsOpenFor: jest.fn(async (org: string) => openIn[org].map((label) => ({ id: `c-${org}`, label }))) };
     const c = new WhatsAppController({ get: () => undefined } as any, prisma, whatsapp, inbound);
     const body = (text: string) => ({ rawBody: Buffer.from('{}'), headers: {}, body: { entry: [{ changes: [{ value: { messages: [{ type: 'text', from: '254712345678', text: { body: text } }] } }] }] } });
     await c.receive(body('Hi') as any);
@@ -194,12 +207,11 @@ describe('"switch"', () => {
   });
 });
 
-describe('the words are said when a check-in starts on WhatsApp', () => {
+describe('no words are taught when a check-in starts on WhatsApp (31 December 2026)', () => {
   it('in one plain sentence, before the first question', async () => {
     const h = anInboundHarness({ open: [{ ...SALES, status: 'NOT_STARTED' }] });
     await h.service.handle('org-1', h.message('hello'), 'ours');
-    expect(h.said[0]).toBe(`This is the first session of your check-in for "Sales team". ${THE_WORDS()}\n\nWhat moved since last time?`);
-    expect(THE_WORDS()).toBe('You can write "ask" at any time to talk to your assistant, "back" to come back to your check-in, and "switch" to choose another check-in.');
+    expect(h.said[0]).toBe(`This is the first session of your check-in for "Sales team".\n\nWhat moved since last time?`);
   });
 });
 
@@ -241,7 +253,7 @@ describe('a leave, hours or spending request said during a check-in', () => {
     const h = anInboundHarness({ open: [SALES], thread: { checkInId: 'ci-1' } });
     reads(h, 'answer');
     await h.service.handle('org-1', h.message('I was on leave on Monday, so the visit moved.'), 'ours');
-    expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci-1', 'u-1', 'I was on leave on Monday, so the visit moved.', { door: 'whatsapp' });
+    expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci-1', 'u-1', 'I was on leave on Monday, so the visit moved.', expect.objectContaining({ door: 'whatsapp' }));
     expect(h.assistant.respond).not.toHaveBeenCalled();
     expect(h.said.join('\n')).not.toMatch(/Shall I treat this as/);
   });

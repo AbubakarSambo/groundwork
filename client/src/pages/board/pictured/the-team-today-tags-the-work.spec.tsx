@@ -2,6 +2,7 @@ import { it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { TheTeamToday, aTagForTheWork } from './ThePicturedSalesBoard'
+import { TheGoal } from '../new/TheGoal'
 
 /**
  * "THE TEAM TODAY", EACH ROW'S SHORT TAG (board-as-lead.txt): Aisha "Deals moving", Brian "Many visits, few moves", David
@@ -37,4 +38,22 @@ it('Wairimu reads each person’s tag about the work, as pictured', () => {
 it('with no tag from the server, the row reads as before', () => {
   expect(aTagForTheWork('nothing to do', [], TODAY)).toEqual({ word: 'Nothing to do', tone: 'proven' })
   expect(aTagForTheWork('nothing to do', [], TODAY, 'Visits without names')).toEqual({ word: 'Visits without names', tone: 'attention' })
+})
+
+it('a person’s own target for the day reads beside what they said, never beside a nought nobody gave', () => {
+  const b = { ...B, objectives: [
+    { ownerParticipantId: 'p-a', target: 10, unit: 'lamps', count: 0, saidSoFar: { figure: 11, says: 'Aisha said 11 lamps on Monday 21 September, with no proof yet.' } },
+    { ownerParticipantId: 'p-b', target: 10, unit: 'lamps', count: 0, saidSoFar: null },
+  ] }
+  render(<MemoryRouter><TheTeamToday b={b} deals={{ rows: [] }} today={TODAY} groundId="g1" /></MemoryRouter>)
+  expect(screen.getByText('Aisha said 11 lamps on Monday 21 September, with no proof yet. Aisha’s target is 10 lamps.')).toBeTruthy()
+  expect(screen.getByText('None so far. Brian’s target is 10 lamps.')).toBeTruthy()
+})
+
+it('the goal reads 38 said out of 400 as said, with a bar as long as its words', () => {
+  render(<MemoryRouter><TheGoal b={{}} today={TODAY} aim={{ name: 'Interview farmers', count: 0, target: 400, saidSoFar: { figure: 38, says: 'Hauwa said 38 farmers on Monday 21 September, with no proof yet.' } }} /></MemoryRouter>)
+  const goal = screen.getByLabelText('The goal')
+  expect(goal.textContent).toContain('38 said so far, none with proof yet')
+  expect(goal.textContent).not.toContain('none yet')
+  expect([...goal.querySelectorAll<HTMLElement>('.nl-goal-bar i')].map((i) => i.style.width)).toEqual(['9.5%'])
 })

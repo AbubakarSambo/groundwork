@@ -31,7 +31,7 @@ describe('Aisha, with a check-in open and a question from Wairimu waiting', () =
     const h = anInboundHarness({ open: [SALES], thread: { checkInId: 'ci-1' }, questionWaiting: Q });
     reads(h, { [ANSWER]: 'ask' });
     await h.service.handle('org-1', h.message('We closed two shops this week.'), 'ours');
-    expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci-1', 'u-1', 'We closed two shops this week.', { door: 'whatsapp' });
+    expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci-1', 'u-1', 'We closed two shops this week.', expect.objectContaining({ door: 'whatsapp' }));
     expect(h.assistant.respond).not.toHaveBeenCalled();
   });
 
@@ -48,7 +48,7 @@ describe('with no question waiting, nothing changes', () => {
   it('her reply is her answer in the check-in, as before', async () => {
     const h = anInboundHarness({ open: [SALES], thread: { checkInId: 'ci-1' } });
     await h.service.handle('org-1', h.message(ANSWER), 'ours');
-    expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci-1', 'u-1', ANSWER, { door: 'whatsapp' });
+    expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci-1', 'u-1', ANSWER, expect.objectContaining({ door: 'whatsapp' }));
   });
 });
 

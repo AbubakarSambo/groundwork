@@ -75,6 +75,8 @@ export interface AskReply {
   notReached?: true
   /** What was asked for is being made now (a report), and is said in this chat when it is ready. The id this reply is kept under, which that turn answers. */
   comesLater?: string
+  /** The file just sent went on this check-in, private to them, and is being read now. */
+  addedTo?: { groundId: string; documentId: string }
 }
 
 export const askApi = {
@@ -88,6 +90,14 @@ export const askApi = {
     apiClient
       .post<AskReply>('/ask', { message, ...(groundId ? { groundId } : {}), ...(openedFrom ? { openedFrom } : {}) })
       .then(r => r.data),
+  /** A file chosen beside the message box, with whatever was typed with it. The server decides what it is for, as for a file on WhatsApp. */
+  sendAFile: (file: File, message: string, groundId?: string): Promise<AskReply> => {
+    const form = new FormData()
+    form.append('file', file)
+    if (message) form.append('message', message)
+    if (groundId) form.append('groundId', groundId)
+    return apiClient.post<AskReply>('/ask/file', form).then(r => r.data)
+  },
   /**
    * AN ADMIN'S DOCUMENT FOR THE WHOLE ORGANISATION (fix list, item 3). The server reads it and says back what is in it,
    * with a yes and a no; nothing is added until the yes. Refused on the server to anybody who is not an admin.

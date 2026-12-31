@@ -63,6 +63,12 @@ import { keepOnTheItem } from './one-thing-kept-on-an-item';
 const logger = new Logger('RiskWriter');
 
 export const RISK_KEPT = '_risk';
+
+/** An item's fields without the risk written from them, for whoever takes back something it rested on: the writer writes it again from what is left. */
+export function withoutTheRiskKept(fields: Record<string, unknown>): Record<string, unknown> {
+  const { [RISK_KEPT]: _risk, ...left } = fields;
+  return left;
+}
 export const RISK_WRITER_VERSION = 'the-risk-writer.ts, group 11, 20-day fix plan 13 Q7 (every difference and line the report leaves open about its thing is linked), the 20 December demo re-record F2.6 (each risk also in one short sentence for a list), the one-source plan step 4 (each fact said as a pointer to the account), and recording 9 F4.E4 (a day still to come said as coming), and recording 18 F2.5 and F2.6 (the short sentence once its day has passed, and what the kept risk said was at stake)';
 
 export type ACostPer = 'day' | 'year' | 'once';
@@ -118,6 +124,8 @@ export interface ARiskKept {
   restsOnShared: boolean;
   /** Who should act: a participant's id, or null for whoever runs the check-in. */
   actsParticipantId: string | null;
+  /** Who acts where it is nobody in the check-in, as the record names them; empty where nobody is named yet. Whoever only reported an item is not its owner. */
+  actsLabel?: string | null;
   /**
    * When the model wrote it from what was just said or sent (an email, a person's words), that thing's time, so the message that brought it
    * tells its own risk and never another item's (Msingi round 5: the Ledgerline invoice was told the Kisumu count's passed day). Null otherwise.
@@ -208,7 +216,7 @@ How the sentences are written, because people read them as they are, on this day
 - in_short_once_passed: in_short as it reads once that day has passed, in the same words where they still hold, such as "The Sugar Bill memo missed its deadline on Friday 8 January." Where the day has passed already, the same as in_short. Groundwork says one or the other, read against the day the list is read.
 - rests_on: the id of the rule or lesson it rests on, from those given, or "record" where it rests only on the dates and figures on record.
 - rests_on_says_to_the_lead: one plain, full sentence to the lead, as "you", that says that rule or lesson, such as "Your own rule is that no order goes out before its terms are signed." Leave it empty where it rests on the record alone.
-- who_acts: the id of the person in the check-in who should act: the item's owner, as the record gives it, unless the record says the next step on it is somebody else's (a decision or a signature the lead must give, a colleague asked for something), the person who runs it included. Never the lead only because they run the check-in. What you write in says names the same person as who_acts, or nobody.
+- who_acts: the id of the person in the check-in who should act, or "nobody" where the record names nobody whose next step it is. Whoever only reported an item or passed it on is not the one to act on it, even where the record lists it under them. It is the item's owner, as the record gives it, unless the record says the next step on it is somebody else's (a decision or a signature the lead must give, a colleague asked for something), the person who runs it included. Never the lead only because they run the check-in. What you write in says names the same person as who_acts, or nobody.
 - from_what_was_just_said: true only where this risk comes from what was just said or sent, given at the end; false for every other risk.
 
 A person's answers that keep leaving out where their own work stands are a risk too, on the item of theirs the lead can no longer see clearly, where "WHAT TO COACH EACH PERSON TOWARDS" names it: say what happened with its days, and give its small step as what the lead can do, in its words. Never a label or a verdict on the person.
@@ -410,6 +418,7 @@ export function theRiskKeptOn(fields: unknown): ARiskKept | null {
     restsOn: bothKept(r.restsOn),
     restsOnShared: r.restsOnShared === true,
     actsParticipantId: typeof r.actsParticipantId === 'string' && r.actsParticipantId ? r.actsParticipantId : null,
+    ...(typeof r.actsLabel === 'string' ? { actsLabel: r.actsLabel } : {}),
     cameFrom: typeof r.cameFrom === 'string' && r.cameFrom ? r.cameFrom : null,
     aboutDifferences: Array.isArray(r.aboutDifferences) ? r.aboutDifferences.filter((w: unknown): w is string => typeof w === 'string' && !!w) : [],
     aboutWaits: Array.isArray(r.aboutWaits) ? r.aboutWaits.filter((w: unknown): w is string => typeof w === 'string' && !!w) : [],
@@ -465,6 +474,8 @@ export function aRiskSaidInParts(
   const when = theDayToActOn(r.actBy, at.today);
   const restsOn = r.restsOn && (you || r.restsOnShared) ? theirs(r.restsOn) || null : null;
   const who = (() => {
+    if (r.actsLabel) return `${r.actsLabel.charAt(0).toUpperCase()}${r.actsLabel.slice(1)} is the one to act on it.`;
+    if (r.actsLabel === '') return 'It has no owner yet.';
     if (!r.actsParticipantId) return you ? 'It is yours to act on.' : `${at.theLead} is the one to act on it.`;
     if (at.reader.participantId && r.actsParticipantId === at.reader.participantId) return 'It is yours to act on.';
     const name = at.nameOf(r.actsParticipantId);
@@ -614,7 +625,16 @@ export async function theRisksAsThisReaderReadsThem(db: any, groundId: string, r
    * Fatima's Thursday list said the spare parts twice, once as the risk and once as the wait. Read here, every list says it once.
    */
   const waitsOn = (r: { itemId: string; risk: ARiskKept }) => account.waits.filter((w) => w.workItemId && (w.workItemId === r.itemId || r.risk.alsoOn.includes(w.workItemId))).map((w) => w.id);
-  return rows.map((r) => {
+  /*
+   * WHO ACTS IS WHO THE ITEM WAITS ON, WHERE THE RECORD NAMES THEM (whoAnItemWaitsFor; 31 December 2026). A ministry's reply waiting on the head's
+   * office was said on one card to wait on that office and to be the assistant's to act on, who had only passed the letter on.
+   */
+  const whoActs = (r: { itemId: string; risk: ARiskKept }): ARiskKept => {
+    const w = account.items.find((i) => i.id === r.itemId)?.waitsFor;
+    return !w ? r.risk : w.participantId ? { ...r.risk, actsParticipantId: w.participantId, actsLabel: null } : { ...r.risk, actsLabel: reader.runsIt || ground?.peersVisibleToEachOther !== false ? w.label : 'someone else' };
+  };
+  return rows.map((row) => {
+    const r = { ...row, risk: whoActs(row) };
     const parts = aRiskSaidInParts(r.risk, { today, reader, nameOf, theLead, fill });
     return { ...r, risk: { ...r.risk, aboutWaits: [...new Set([...r.risk.aboutWaits, ...waitsOn(r)])], inShort: theShortSentenceOn(r.risk, today) }, ...parts, text: [parts.says, parts.because].filter(Boolean).join(' ') };
   }).filter((r) => r.says);
@@ -935,6 +955,7 @@ export function onlyTheRisksThatHold(
       restsOn,
       restsOnShared: restsOn ? !!rule?.shared && !!restsOn.toTheTeam : true,
       actsParticipantId: reading.people.has(acts) ? acts : null,
+      ...(acts === 'nobody' ? { actsLabel: '' } : {}),
       cameFrom: o?.from_what_was_just_said === true && heard?.words?.trim() ? heard.on.toISOString() : null,
       aboutDifferences: ids(o?.differences).filter((d) => reading.differenceIds?.has(d)),
       /* And every wait the record ties to the items it is on (recording 14, F4.E4): Tunde's wait for the spare parts IDEC was said again below
@@ -960,7 +981,7 @@ export async function theTeamsSentences(
 ): Promise<{ item?: string; says_to_the_team?: unknown; rests_on_says_to_the_team?: string }[] | null> {
   if (!doors.anthropic?.extract || !risks.size) return null;
   const found = [...risks.entries()].filter(([item]) => reading.teamCut(item)).map(([item, r]) => {
-    const who = r.actsParticipantId ? `[${r.actsParticipantId}] should act` : 'the lead should act';
+    const who = r.actsParticipantId ? `[${r.actsParticipantId}] should act` : r.actsLabel === '' ? 'nobody is named yet to act' : 'the lead should act';
     const ruleId = restsOnIdOf.get(item) ?? '';
     const rule = ruleId && reading.rules.get(ruleId)?.shared ? `; it rests on the shared rule [${ruleId}]` : '';
     return `- on [${item}]: the latest useful day to act is ${aDayForTheModelIn(r.actBy, reading.today.slice(0, 4))}; ${who}${rule}.`;
@@ -1004,7 +1025,7 @@ export async function writeTheRisks(doors: TheRiskWritersDoors, groundId: string
         continue;
       }
       if (!before && !risk) continue;
-      if (before && risk && before.key === risk.key && before.actBy === risk.actBy && JSON.stringify(before.says) === JSON.stringify(risk.says) && JSON.stringify(before.cost) === JSON.stringify(risk.cost) && JSON.stringify(before.restsOn) === JSON.stringify(risk.restsOn) && before.actsParticipantId === risk.actsParticipantId && before.cameFrom === risk.cameFrom && JSON.stringify(before.aboutDifferences) === JSON.stringify(risk.aboutDifferences) && JSON.stringify(before.aboutWaits) === JSON.stringify(risk.aboutWaits) && JSON.stringify(before.alsoOn) === JSON.stringify(risk.alsoOn)) continue;
+      if (before && risk && before.key === risk.key && before.actBy === risk.actBy && JSON.stringify(before.says) === JSON.stringify(risk.says) && JSON.stringify(before.cost) === JSON.stringify(risk.cost) && JSON.stringify(before.restsOn) === JSON.stringify(risk.restsOn) && before.actsParticipantId === risk.actsParticipantId && before.actsLabel === risk.actsLabel && before.cameFrom === risk.cameFrom && JSON.stringify(before.aboutDifferences) === JSON.stringify(risk.aboutDifferences) && JSON.stringify(before.aboutWaits) === JSON.stringify(risk.aboutWaits) && JSON.stringify(before.alsoOn) === JSON.stringify(risk.alsoOn)) continue;
       await keepOnTheItem(db, i.id, RISK_KEPT, risk, i.fields);
     }
     logger.log(`Kept ${held.size} risk(s) on the items of ${groundId}, read against ${reading.today}.`);

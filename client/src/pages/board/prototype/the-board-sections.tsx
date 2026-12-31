@@ -12,13 +12,13 @@ import { aFirstName } from '@/lib/a-first-name'
 import { howATargetStands } from '@/lib/how-a-target-stands'
 import { TheWorkList } from '../new/TheWorkList'
 import { ThePeople } from '../new/ThePeople'
+import { theirOwnTarget } from '../new/in-plain-words'
 import { WhatIsStuck } from '../new/WhatIsStuck'
 import { theServersNow } from '@/lib/a-date-reads-the-same-everywhere'
-import { type ReactNode } from 'react'
 import { Section, Panel, EdgeList, EdgeRow, Tag, Table, Empty } from '@/components/gw/ui'
 import { namesToCallAmong } from '@/lib/names-that-tell-people-apart'
 import { TheNudgeButton } from '../pictured/TheNudgeButton'
-import { howMany, isoDay, lastTen, aTagForTheWork, StillOpen, type ANeed } from '../pictured/ThePicturedSalesBoard'
+import { howMany, proved, isoDay, lastTen, aTagForTheWork } from '../pictured/ThePicturedSalesBoard'
 
 type Any = any
 
@@ -51,27 +51,6 @@ export function TenSquares({ squares }: { squares: string[] }) {
       aria-label={`Checked in ${squares.filter((s) => s === 'done').length} of the last ${squares.length}.`}>
       {squares.map((s, i) => <rect key={i} className={s === 'done' ? 'on' : 'off'} x={i * 13 + 0.75} y="0.75" width="9.5" height="16.5" rx="2.5" />)}
     </svg>
-  )
-}
-
-/**
- * "What needs you in this check-in": each thing as a row, the engine's own buttons on its right for whoever runs it. Straight after it,
- * what is still open and the person handling it can settle (the one StillOpen every board draws), as the server served it.
- */
-export function WhatNeedsYou({ b, needs, lead, renderActions }: { b: Any; needs: ANeed[]; lead: boolean; renderActions: (action: Any) => ReactNode }) {
-  return (
-    <>
-      {needs.length > 0 && (
-        <Section heading="What needs you in this check-in">
-          <EdgeList label="What needs you in this check-in">
-            {needs.map((n) => (
-              <EdgeRow key={n.key} kind={n.kind} title={n.title} detail={n.detail} actions={lead && (n.node || n.action) ? (n.node ?? renderActions(n.action)) : undefined} />
-            ))}
-          </EdgeList>
-        </Section>
-      )}
-      <StillOpen b={b} />
-    </>
   )
 }
 
@@ -129,7 +108,7 @@ export function TheTeamToday({ b, groundId, lead, records = [], today }: { b: An
         const tag = aTagForTheWork(String(reasonOf.get(r.participantId) ?? ''), records.filter((d) => d.ownerParticipantId === r.participantId), today, r.workTag)
         return {
           id: r.participantId, name: calledOn(b)(r.participantId, r.who), to: theirPage(groundId, r.participantId), line: r.line, inToday: r.checkedInToday ?? null, lastIn: r.lastIn ?? null,
-          tag, squares: lastTen(b, r.participantId).filter((x) => x !== 'up').map((x) => x === 'done'), about: [keepsOf(r.participantId), r.thisWeek].filter(Boolean) as string[],
+          tag, squares: lastTen(b, r.participantId).filter((x) => x !== 'up').map((x) => x === 'done'), about: [theirOwnTarget(b, r.participantId, firstName(r.who)), keepsOf(r.participantId), r.thisWeek].filter(Boolean) as string[],
           nudge: lead && r.nudge ? <TheNudgeButton groundId={groundId} nudge={r.nudge} /> : null,
         }
       })} />
@@ -202,8 +181,8 @@ export function ReportedAgainstTheCriteria({ b, heading = 'Reported vs criteria 
             <div role="listitem" key={s.stage} className="nl-stage-row">
               <p><b>{s.stage}</b><span>{howMany(s)}</span></p>
               <svg className="ds-bar" viewBox="0 0 100 16" preserveAspectRatio="none" role="img" aria-label={s.says}>
-                {s.reported != null && <rect className="said" x="0" y="0" width={Math.max(0, (s.reported / most) * 100)} height="16" />}
-                {(s.met ?? 0) > 0 && <rect className="rec" x="0" y="0" width={(s.met / most) * 100} height="16" />}
+                <rect className="said" x="0" y="0" width={(Math.max(s.reported ?? 0, s.met ?? 0) / most) * 100} height="16" />
+                {proved(s) > 0 && <rect className="rec" x="0" y="0" width={(proved(s) / most) * 100} height="16" />}
               </svg>
             </div>
           ))}

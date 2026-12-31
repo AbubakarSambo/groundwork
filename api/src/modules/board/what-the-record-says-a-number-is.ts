@@ -43,7 +43,7 @@ export interface ATarget {
 
 export interface SomethingSaid {
   text: string;
-  /** Whose line it is, for the prompt's benefit only; nothing here is about the person. */
+  /** Whose line it is (their participant id), for the prompt's benefit only; nothing here is about the person. */
   who: string | null;
 }
 
@@ -173,7 +173,9 @@ Where a later line supersedes an earlier one, take the later.
 
 A count of things done can be reported one at a time, across check-ins. "The Thika branch is open." and later "Ruiru opened on Monday." against "Branches opened, target 5" is 2: each thing reported done counts once, and the same thing said again is still one.
 
-A count can also be reported a session, a day or a visit at a time, each line giving only what that one session added. "36 people came today." and later "Another 31 took part on Friday." against "People interviewed, target 180" is 67: add the figure each session gave, and rest the number on every one of those lines. A line that gives the total so far ("we are at 67 now") is the total, and only sessions after it are added to it. Never add figures of a rate, a limit, or a target counted afresh each week or month: there the latest line is where it stands.
+A count can also be reported a session, a day or a visit at a time, each line giving only what that one session added. "36 people came today." and later "Another 31 took part on Friday." against "People interviewed, target 180" is 67: add the figure each session gave, and rest the number on every one of those lines. A line that gives the total so far ("we are at 67 now") is the total, and only sessions after it are added to it. Never add figures of a rate, a limit, or a target counted afresh each day, week or month: there the latest line is where it stands.
+
+A target that is one person's own is counted from that person's lines only, so where several people each have a target of the same name, answer for each of them from their own line.
 
 For each, give the number the record reports the target is AT NOW.
 
@@ -188,7 +190,7 @@ For each, give the number the record reports the target is AT NOW.
 
 Only where a line genuinely reports the current value of that target. Where nothing does, leave the target out. An empty answer is a correct answer, and a wrong number is worse than none - a lead is being asked to accept this.
 
-Give back, for each target you can answer: its id, the number, the exact latest line you read it from, and every line the number rests on, exactly as said.`;
+Give back, for each target you can answer: its id, the number, the exact latest line you read it from, without the name before it, and every line the number rests on, exactly as said.`;
 
 export const WHAT_THE_RECORD_SAYS_SCHEMA = {
   name: 'emit_numbers_the_record_reports',
@@ -214,13 +216,17 @@ export const WHAT_THE_RECORD_SAYS_SCHEMA = {
   },
 };
 
-/** The targets and the lines, as the model is given them. */
-export function theQuestion(targets: ATarget[], said: SomethingSaid[]): string {
+/**
+ * The targets and the lines, as the model is given them: whose target each is, and whose words each line is. Without the names, three people
+ * each held to "Solar lamps sold a day" were three targets that read the same, and Blessing's "sold 11 lamps" was tied to none of them.
+ */
+export function theQuestion(targets: ATarget[], said: SomethingSaid[], nameOf: (participantId: string) => string | null = () => null): string {
+  const whose = (id: string | null | undefined) => (id ? nameOf(id) : null);
   return (
     'TARGETS\n'
-    + targets.map((t) => `- id ${t.id}: "${t.name}"${t.target != null ? `, target ${t.target}` : ''}, currently recorded as ${t.count}`).join('\n')
+    + targets.map((t) => `- id ${t.id}: "${t.name}"${whose(t.ownerParticipantId) ? `, ${whose(t.ownerParticipantId)}'s own` : ''}${t.target != null ? `, target ${t.target}` : ''}, currently recorded as ${t.count}`).join('\n')
     + '\n\nWHAT PEOPLE HAVE SAID SO FAR, OLDEST FIRST\n'
-    + said.map((s) => `- ${s.text}`).join('\n')
+    + said.map((s) => `- ${whose(s.who) ? `${whose(s.who)}: ` : ''}${s.text}`).join('\n')
   );
 }
 

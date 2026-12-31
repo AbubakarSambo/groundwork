@@ -65,6 +65,10 @@ interface Facts {
   criteriaClose?: boolean;
 }
 
+/** Whether anything on record shows a deal: proof on the line it came from or on another that names the customer, a payment or a signed order.
+    The one test of "with proof", for its group and for the stages (the-work-by-area-and-by-stage). */
+export const isShownByProof = (r: any): boolean => r.mark === 'proven' || !!r.proofOnAnotherLine || !!r.paymentRecord || !!r.signedOrder;
+
 function theFacts(r: AServedRecord & { lastSaidOn?: string | null; proofOnAnotherLine?: boolean; notAnsweringSince?: string | null }, lastStage: string | null, now: Date, byBuyingDate = false, criteria?: TheCriteriaOpts | null, stallDays?: number | null): Facts {
   const lastSaid = aDay(r.lastSaidOn ?? null);
   const silentSince = r.notAnsweringSince ? new Date(r.notAnsweringSince) : null;
@@ -72,8 +76,7 @@ function theFacts(r: AServedRecord & { lastSaidOn?: string | null; proofOnAnothe
     stalled: stallDays === undefined ? hasStalled(silentSince, now) : hasStalled(silentSince, now, stallDays),
     heardLastOn: aDay((r as any).noReplySince ?? null),
     silentSince,
-    /* Proof on the line the deal came from, or on another line this reader may read that names the customer (problem 2). */
-    shown: r.mark === 'proven' || !!r.proofOnAnotherLine,
+    shown: isShownByProof(r),
     confirmed: r.mark === 'confirmed',
     addedOnTheBoard: r.mark === 'none' || r.from === 'lead',
     /* The customer's buying date, filed on the deal (Hafsah's point 6), on Release 1's sales board; before it, any date given for it. */
@@ -98,7 +101,7 @@ export function whyThisDealIsHere(f: Facts, now: Date, byBuyingDate = false, cri
   if (criteriaSays) out.push(criteriaSays);
   else out.push(f.shown ? 'Proof shows it.' : f.confirmed ? 'A colleague confirmed it.' : f.addedOnTheBoard ? 'It was added on the board, not said in a check-in.' : 'There is no proof yet.');
   /* With the four criteria, a missing buying date is already said among them. */
-  if (byBuyingDate) { if (f.due || !criteriaSays) out.push(f.due ? `The customer said they will buy on ${theDayInWords(f.due, now)}.` : 'It has no buying date yet.'); }
+  if (byBuyingDate) { if (f.due || !criteriaSays) out.push(f.due ? `The buying date is ${theDayInWords(f.due, now)}.` : 'It has no buying date yet.'); }
   else out.push(f.due ? `The date given for it is ${theDayInWords(f.due, now)}.` : 'No date has been given for it.');
   out.push(f.lastSaid ? `It was last spoken about on ${theDayInWords(f.lastSaid, now)}.` : 'Nobody has spoken about it in a check-in yet.');
   if (byBuyingDate) out.push(f.next ? 'A next step is on record.' : 'No next step is booked.');
@@ -238,7 +241,7 @@ export function eachDealInItsGroup(
        */
       if (opts.criteria) {
         const c = theCriteriaOnRecord(r.fields, r.buyingDate ?? null, { readTheDetails: true, wonWithProof: !!r.paymentRecord || !!r.signedOrder });
-        const ticks = theFourTicks(c, opts.criteria.range, opts.criteria.whoDecides);
+        const ticks = theFourTicks(c, opts.criteria.range, opts.criteria.whoDecides, r.fields);
         const met = theStagesMet({ stage: r.stage ?? null, fields: r.fields, buyingDate: r.buyingDate ?? null, contactOnRecord: aContactIsOnRecord(r), shown: f.shown, paymentRecord: !!r.paymentRecord, signedOrder: !!r.signedOrder }, opts.criteria.range);
         const says = theCriteriaInASentence(ticks);
         return { ...r, group, criteria: ticks, criteriaSays: says, stagesMet: [...met], stageMet: theHighestStageMet(met), groupSays: whyThisDealIsHere(f, now, !!opts.byBuyingDate, says), ...(group === 'said-won' ? { stageSays: `Said to be ${(lastStage ?? 'won').toLowerCase()}, not shown yet` } : {}) };

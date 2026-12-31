@@ -1,4 +1,5 @@
-import { whatTheMessageMeans, whereTheyStandSaid, THE_DOOR_SCHEMA } from './what-a-message-means-at-the-door';
+import { WHAT_ENDS_A_CHECK_IN, WHAT_THEY_MEAN_PART } from './ask-understands-with-the-model';
+import { whatTheMessageMeans, whereTheyStandSaid, THE_DOOR_PROMPT, THE_DOOR_SCHEMA } from './what-a-message-means-at-the-door';
 
 /* The one reading at the door, on every channel (Hafsah, 10 December 2026: "It should be model first"). */
 describe('what a message means at the door', () => {
@@ -44,5 +45,26 @@ describe('what a message means at the door', () => {
     expect(await whatTheMessageMeans(e, null, '1', { ...where, listOffered: 'organisations' })).toEqual({ means: 'switch_organisation', organisationId: 'o1', checkInId: null });
     /* With no list sent, neither the organisations nor the check-ins carry a number for the model to match. */
     expect(whereTheyStandSaid(where)).not.toMatch(/^\d+\. /m);
+  });
+
+  /* Halima, in the middle of a check-in, asked what Yusuf had said and was asked which of her four organisations she meant (31 December 2026). */
+  it('a question in the middle of a conversation stays in its organisation, and news that could be for either is still asked about', async () => {
+    const talking = { ...where, lastAsked: 'Which office is Batch 8 with right now?' };
+    expect(await whatTheMessageMeans(engine({ means: 'ask', whichIsUnclear: true }), null, 'What did Yusuf say about me?', talking)).not.toHaveProperty('whichIsUnclear');
+    expect(await whatTheMessageMeans(engine({ means: 'the_check_in', whichIsUnclear: true }), null, 'the letter came today', talking)).toHaveProperty('whichIsUnclear', true);
+    expect(await whatTheMessageMeans(engine({ means: 'ask', whichIsUnclear: true }), null, 'What is my deadline?', where)).toHaveProperty('whichIsUnclear', true);
+  });
+});
+
+/* 31 December 2026: "yo", a hello back, then "nvm" closed Yusuf's check-in for good; and Halima's "I feel like quitting" was answered with a menu of organisations. */
+describe('what ends a check-in, and how somebody feels', () => {
+  it('both readings that can end a check-in read the one definition of an end, against what was said just before', () => {
+    expect(THE_DOOR_PROMPT).toContain(WHAT_ENDS_A_CHECK_IN);
+    expect(WHAT_THEY_MEAN_PART).toContain(WHAT_ENDS_A_CHECK_IN);
+    expect(WHAT_ENDS_A_CHECK_IN).toContain('When it could be either, it is not an end.');
+  });
+  it('how somebody feels is for the conversation they are in, and never asks which organisation', () => {
+    expect(THE_DOOR_PROMPT).toContain('they are answered as a person, at once, in the conversation they are in');
+    expect(THE_DOOR_PROMPT).toContain('how somebody feels, and a greeting or anything else with no news in it, is never unclear');
   });
 });

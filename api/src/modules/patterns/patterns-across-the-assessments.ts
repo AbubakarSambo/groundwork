@@ -84,6 +84,8 @@ export interface APatternAcrossAssessments {
   state: 'forming' | 'holds';
   /** The first name of the person whose record it is in, so each next step names them. */
   who?: string;
+  /** What the same record holds the other way, in one plain sentence, so nobody reads one side of it alone. Absent when it holds nothing. */
+  otherWay?: string;
 }
 
 /** THE ROLE EACH PERSON IS REALLY PLAYING, against the role they were given, with the evidence (lead only). */
@@ -157,12 +159,12 @@ const ownKey = (s: AnAssessmentSeen, i: AnItem) => `${s.checkInId}/${i.id}`;
 
 function aPattern(
   key: APatternKey, participantId: string, kind: APatternAcrossAssessments['kind'], saying: string, instances: AnInstance[],
-  opts: { items?: number; aboutWhom?: string } = {},
+  opts: { items?: number; aboutWhom?: string; otherWay?: string | false } = {},
 ): APatternAcrossAssessments | null {
   if (!instances.length) return null;
   const checkIns = new Set(instances.map((i) => i.checkInId)).size;
   const holds = instances.length >= (opts.items ?? ITEMS_BEFORE_A_PATTERN) && checkIns >= CHECK_INS_BEFORE_A_PATTERN;
-  return { key, participantId, kind, saying, instances, state: holds ? 'holds' : 'forming', ...(opts.aboutWhom ? { aboutWhom: opts.aboutWhom } : {}) };
+  return { key, participantId, kind, saying, instances, state: holds ? 'holds' : 'forming', ...(opts.aboutWhom ? { aboutWhom: opts.aboutWhom } : {}), ...(opts.otherWay ? { otherWay: opts.otherWay } : {}) };
 }
 
 /* ---------------------------------------------------------------------------------------------------------------------
@@ -389,7 +391,8 @@ function thePatternsFor(participantId: string, name: string, seen: AnAssessmentS
 
   found.push(aPattern('slipping-promises', participantId, 'needs work',
     `${first} has let ${plural(promises.slipped.length, 'promised day', 'promised days')} pass without the work done.`,
-    promises.slipped.map(promiseInstance)));
+    promises.slipped.map(promiseInstance),
+    { otherWay: promises.kept.length > 0 && `${first} also kept ${plural(promises.kept.length, 'promise', 'promises')} on time.` }));
 
   /*
    * Claims nothing backs: somebody else in the check-in says otherwise, or nothing has backed them since proof was asked for, and only when
@@ -406,7 +409,8 @@ function thePatternsFor(participantId: string, name: string, seen: AnAssessmentS
     ].filter(Boolean).join(' ');
     found.push(aPattern('claims-rarely-proved', participantId, 'needs work',
       `${first} has said ${plural(n, 'thing', 'things')} that nothing on the record backs. ${why}`,
-      claims.notBacked.map(claimInstance)));
+      claims.notBacked.map(claimInstance),
+      { otherWay: claims.neededAndBacked.length > 0 && `The record does back ${plural(claims.neededAndBacked.length, 'other thing', 'other things')} ${first} said.` }));
   }
 
   /*
@@ -418,7 +422,7 @@ function thePatternsFor(participantId: string, name: string, seen: AnAssessmentS
   const strong = [...promises.kept.map(promiseInstance), ...claims.provedWork.map(claimInstance)].sort((a, b) => a.sessionNumber - b.sessionNumber);
   if (promises.slipped.length < ITEMS_BEFORE_A_PATTERN) {
     const parts = [promises.kept.length && `kept ${plural(promises.kept.length, 'promise', 'promises')}`, claims.provedWork.length && `shown proof for ${plural(claims.provedWork.length, 'piece of work', 'pieces of work')}`].filter(Boolean);
-    found.push(aPattern('quiet-excellence', participantId, 'strength', `${first} has ${parts.join(' and ')}.`, strong, { items: ITEMS_BEFORE_A_STRENGTH }));
+    found.push(aPattern('quiet-excellence', participantId, 'strength', `${first} has ${parts.join(' and ')}.`, strong, { items: ITEMS_BEFORE_A_STRENGTH, otherWay: promises.slipped.length > 0 && `${first} also let ${plural(promises.slipped.length, 'promised day', 'promised days')} pass without the work done.` }));
   }
 
   /* Overload: their own words about having too much on, once per check-in. */
@@ -442,18 +446,20 @@ function whatToAskNextTime(name: string, seen: AnAssessmentSeen[]): string[] {
   const claims = theClaimsRead(seen);
   const out: string[] = [];
   for (const r of promises.notMentioned) out.push(`You said you would ${thePromise(r.due).replace(/^I will /i, '').replace(/\.$/, '')}. What happened with it?`);
-  for (const r of claims.notAskedYet) out.push(`You said ${quote(text(r.claim.words) || theClaim(r.claim))} Can you share something that shows it, such as a document, a photo or a slip?`);
   const latest = answered(seen).slice(-1)[0];
   /* What they said last time that matters, put back to them to confirm (Hafsah's corrections, change 2c): each wait still open and
      each promise of their own. Where it was recorded wrong, their answer corrects it, like any claim. */
-  for (const b of ((latest?.assessment.blockers ?? []) as AnItem[])) {
-    if (b.status !== 'CLEARED' && text(b.words)) out.push(`Last time you said ${quote(text(b.words))} Is that still where it stands?`);
-  }
   for (const p of ((latest?.assessment.promises ?? []) as AnItem[]).filter(aPromiseOfTheirOwn)) {
     const what = (text(p.clear) || text(p.action)).replace(/^I will /i, '').replace(/\.$/, '');
     if (what) out.push(`Last time you said you would ${lowerFirst(what)}. Did it happen?`);
   }
+  for (const b of ((latest?.assessment.blockers ?? []) as AnItem[])) {
+    if (b.status !== 'CLEARED' && text(b.words)) out.push(`Last time you said ${quote(text(b.words))} Is that still where it stands?`);
+  }
   for (const q of ((latest?.assessment.stillOpen ?? []) as AnItem[]).filter((q) => !q.settledByTheLead)) { const t = text(q.question); if (t) out.push(/[.?!]$/.test(t) ? t : `${t}?`); }
+  /* What would show a claim comes last, the newest first: what is due and what is in the way is asked before proof of something weeks old, and
+     a check-in is given only the first few. Before, five old claims filled the list and the promise due that week was the sixth. */
+  for (const r of [...claims.notAskedYet].reverse()) out.push(`You said ${quote(text(r.claim.words) || theClaim(r.claim))} Can you share something that shows it, such as a document, a photo or a slip?`);
   return [...new Set(out)].slice(0, 8);
 }
 
@@ -495,13 +501,15 @@ export function theRecordAcrossTime(
   const role = isTheLead ? null : theRoleTheyPlay(name, seen, leadsView?.role ?? null);
   const focus = isTheLead ? null : whereTheirEffortGoes(name, seen);
   if (role?.fits === 'differs') {
+    const fitted = role.playing.filter((p) => p.fits === 'fits').length;
     patterns.push({ key: 'role-differs-from-given', participantId, kind: 'needs work', saying: role.saying, state: 'holds',
+      ...(fitted ? { otherWay: `In ${plural(fitted, 'other check-in', 'other check-ins')}, the work did fit the role.` } : {}),
       instances: role.playing.filter((p) => p.fits === 'differs').map((p) => ({ checkInId: p.checkInId, sessionNumber: p.sessionNumber, on: p.on, item: p.playing, words: p.words })) });
   }
   if (focus && focus.offAPriority >= ITEMS_BEFORE_A_STRENGTH && focus.offAPriority > focus.onAPriority) {
     const off = answered(seen).flatMap((s) => ((s.assessment.areas ?? []) as AnItem[]).filter((a) => a.fitsAPriority === 'no')
       .map((a) => ({ checkInId: s.checkInId, sessionNumber: s.sessionNumber, on: saidOn(s, a), item: text(a.item) || text(a.area), words: text(a.words) ? [text(a.words)] : [], saidWordForWord: a.saidWordForWord === true })));
-    const p = aPattern('focus-away-from-the-priorities', participantId, 'needs work', focus.saying, off, { items: ITEMS_BEFORE_A_STRENGTH });
+    const p = aPattern('focus-away-from-the-priorities', participantId, 'needs work', focus.saying, off, { items: ITEMS_BEFORE_A_STRENGTH, otherWay: focus.onAPriority > 0 && `${plural(focus.onAPriority, 'piece of work', 'pieces of work').replace(/^./, (c) => c.toUpperCase())} did serve a priority.` });
     if (p) patterns.push(p);
   }
   const bias = isTheLead ? null : theLeadsBias({ participantId, name }, leadsView, patterns);

@@ -23,9 +23,9 @@ describe('the report is handed what a stage means, never the name of a column', 
     const block = theWholeCheckIn(ITEMS as any, { brief: null }, 2);
     const items = block.split('\n').filter((l) => l.startsWith('- '));
     expect(items).toEqual([
-      "- [Nakuru] office item: Nakuru, Participant A's, done, as Participant A said, with nothing filed that shows it yet, no due day given",
-      "- [Cold room] office item: Cold room, Participant A's, on record, and nobody has said since that it has moved, with nothing filed that shows it yet, no due day given",
-      "- [Mombasa scanners] office item: Mombasa scanners, Participant A's, waiting on somebody else to act, as Participant A said, with nothing filed that shows it yet, no due day given",
+      "- [Nakuru] office item: Nakuru, Participant A's, done, as Participant A said, no due day given",
+      "- [Cold room] office item: Cold room, Participant A's, on record, no due day given",
+      "- [Mombasa scanners] office item: Mombasa scanners, Participant A's, waiting on somebody else to act, as Participant A said, no due day given",
     ]);
   });
   it('a stage people already use is said as what was last said, and how it is known', () => {

@@ -61,6 +61,12 @@ describe('what the record says a number is', () => {
     expect(q).toContain('All forty migrated by Friday.');
   });
 
+  it('three people with a target of the same name: the read is told whose each is, and whose words each line is', () => {
+    const q = theQuestion([{ id: 'm', name: 'Lamps sold a day', target: 10, count: 0, ownerParticipantId: 'p-m' }, { id: 'b', name: 'Lamps sold a day', target: 10, count: 0, ownerParticipantId: 'p-b' }], [{ text: 'I sold 11 lamps.', who: 'p-b' }], (id) => ({ 'p-m': 'Musa', 'p-b': 'Blessing' } as any)[id] ?? null);
+    expect(q).toContain(`id b: "Lamps sold a day", Blessing's own, target 10`);
+    expect(q).toContain('- Blessing: I sold 11 lamps.');
+  });
+
   it('and the instruction keeps the two things the run showed it needed', () => {
     /*
      * It answered for one target and stopped, so the closing round moved the 200 and left the other

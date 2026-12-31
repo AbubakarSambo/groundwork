@@ -1,3 +1,4 @@
+import { withTheAnswersSinceNobodyHad } from './the-report-is-being-written';
 import { howFarBehind } from './a-report-behind-the-answers';
 
 describe('a report behind the answers', () => {
@@ -32,5 +33,17 @@ describe('a report behind the answers', () => {
   /* It is not an apology: nothing has necessarily gone wrong. */
   it('does not say anything went wrong', () => {
     expect(howFarBehind(10, 4).say).not.toMatch(/fail|error|sorry|problem|wrong/i);
+  });
+});
+
+describe('a picture written before anybody answered (31 December)', () => {
+  const old = 'Nobody has checked in yet, out of three people. The shared picture is made once people have answered.';
+  it('is not said once two people have: how many answered is, and that their words are not in it yet', () => {
+    const served = withTheAnswersSinceNobodyHad({ sharedPicture: old, theOpening: null, behindTheAnswers: howFarBehind(2, 0) } as any);
+    expect(served.sharedPicture).toBe('Two people have answered, and what they said is not in this report yet.');
+    expect(served.behindTheAnswers.say).toBeNull();
+  });
+  it('stands while nobody has, and a report written from somebody\'s answers is left as it is', () => {
+    for (const b of [howFarBehind(0, 0), howFarBehind(3, 2)]) expect(withTheAnswersSinceNobodyHad({ sharedPicture: old, behindTheAnswers: b } as any).sharedPicture).toBe(old);
   });
 });

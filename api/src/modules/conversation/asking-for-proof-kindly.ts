@@ -7,7 +7,7 @@
  * "Proof asked for" fell from 50 to 53 on runs 8 to 10 to 37 on run-14, against a baseline of 42.
  * Nothing in the check-in told the model when proof was worth asking for: it asked when it happened
  * to think of it. Now the check-in reads where each thing stands as the account holds it (where-the-check-ins-work-stands.ts): a thing said
- * done is "said to be done, on your word, with nothing filed that shows it yet" until something shows it, and the model asks for what it needs.
+ * done is "said to be done, on your word, with no proof sent yet" until something shows it, and the model asks for what it needs.
  * The word list below is left only for the first check-in's order of questions
  * (their-role-in-the-first-check-in.ts).
  */

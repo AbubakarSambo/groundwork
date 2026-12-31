@@ -10,8 +10,9 @@
  *
  * So this is the check on what is sent. A question that asks what happened, in the past, about a weekday (named in it, or in the
  * sentence just before it) is read against the person's own earlier words that name that weekday: the day they meant is counted from
- * the day they said it. Where that day is after today, the question is not sent; "What has happened since then?" goes in its place,
- * or the plain question this check-in has not asked yet. And where the turn puts back that weekday, it is said with its date ("on
+ * the day they said it. Where that day is after today, the question is not sent, and the model is
+ * asked once more with the reason (aTurnTheyCanAnswer). "What has happened since then?" went in its place, and asked the same thing about a
+ * day still to come: somebody had said she would chase a reply on Tuesday, and Tuesday was five days away (31 December 2026). And where the turn puts back that weekday, it is said with its date ("on
  * Friday 16 October"), so nobody reads it as a day gone by. Only from their own words on record; a weekday nobody said is left alone.
  * The day each weekday meant is read by the product's one day reader (`theDayTheyMeant`); this file only finds the weekdays.
  */
@@ -24,8 +25,9 @@ import { theDayTheyMeant, theDayIn } from '../grounds/when-a-handoff-is-due';
 const A_WEEKDAY = /\b(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/gi;
 /* Asked as something that has happened. */
 const ASKED_AS_PAST = /\b(?:what happened|what has happened with|how did|how was|how were|did you|did (?:he|she|they|it|joseph|\w+) |when you went|when (?:he|she|they) (?:came|brought|went|did)|what came of|what was the outcome|what did (?:you|he|she|they) (?:find|learn|hear|get))\b/i;
+/* A date said already, beside its weekday ("Friday 16") or with its month ("12 January"). */
+const A_DATE = /\b(?:sun|mon|tues|wednes|thurs|fri|satur)day\s*,?\s*\d{1,2}\b|\b\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?(?:january|february|march|april|may|june|july|august|september|october|november|december)\b/i;
 const A_FUTURE = /\b(?:will|shall|going to|gonna|need to|needs to|have to|has to|plan(?:ning)? to|would|until|by|next)\b|'ll\b|'d\b/i;
-export const SINCE_THEN = 'What has happened since then?';
 
 /** The day `d` falls on, in the zone. */
 const dayIn = (d: Date, zone?: string): number => theDayIn(zone || 'Africa/Lagos', d).getTime();
@@ -51,7 +53,7 @@ function theWeekdaysTheySaid(earlier: readonly AnEarlierWord[], zone?: string): 
   return out;
 }
 
-export function withNoPastQuestionAboutADayToCome(reply: string, earlier: readonly AnEarlierWord[], now: Date, opts: { zone?: string; alreadyAsked?: string[] } = {}): { text: string; cut: string[] } {
+export function withNoPastQuestionAboutADayToCome(reply: string, earlier: readonly AnEarlierWord[], now: Date, opts: { zone?: string } = {}): { text: string; cut: string[] } {
   if (!reply || !earlier.length || !A_WEEKDAY.test(reply)) return { text: reply, cut: [] };
   A_WEEKDAY.lastIndex = 0;
   const today = dayIn(now, opts.zone);
@@ -78,12 +80,12 @@ export function withNoPastQuestionAboutADayToCome(reply: string, earlier: readon
     A_WEEKDAY.lastIndex = 0;
     /* Put back with its date: "on Friday" is "on Friday 16 October", where that Friday is still to come. Never inside quotation marks:
        a quotation is their words as they wrote them (D-02-R3-01: Achieng's "on Wednesday", a day gone by, was quoted back to her as
-       "on Wednesday 20 January", a day she never wrote, because another line of hers named a Wednesday to come). */
-    if (named.length) {
-      const [dated] = outsideTheirQuotes(s, startsInAQuote, (part) => part.replace(A_WEEKDAY, (w: string, _d: string, at0: number) => {
+       "on Wednesday 20 January", a day she never wrote, because another line of hers named a Wednesday to come). A sentence that already
+       says a date needs none: "Tuesday afternoon, 12 January" went to Tunde as "Tuesday 12 January afternoon, 12 January". */
+    if (named.length && !A_DATE.test(s)) {
+      const [dated] = outsideTheirQuotes(s, startsInAQuote, (part) => part.replace(A_WEEKDAY, (w: string) => {
         const at = said.get(w.toLowerCase());
         if (!at || at <= today) return w;
-        if (/^\s*,?\s*\d{1,2}\b/.test(part.slice(at0 + w.length))) return w;
         return `${w} ${whenItWas(new Date(at), 'dayAndMonthLong', 'UTC')}`;
       }));
       if (dated !== s) changed = true;
@@ -93,11 +95,5 @@ export function withNoPastQuestionAboutADayToCome(reply: string, earlier: readon
     out.push(s);
   });
   if (!changed) return { text: reply, cut: [] };
-  let text = out.join('').replace(/[ \t]{2,}/g, ' ').trim();
-  if (cut.length && !/\?/.test(text)) {
-    const asked = (opts.alreadyAsked ?? []).some((t) => t.includes(SINCE_THEN));
-    /* Asked already, nothing fixed is added in its place (Halden round 3, group 12). */
-    if (!asked) text = `${text ? `${text} ` : ''}${SINCE_THEN}`;
-  }
-  return { text, cut };
+  return { text: out.join('').replace(/[ \t]{2,}/g, ' ').trim(), cut };
 }

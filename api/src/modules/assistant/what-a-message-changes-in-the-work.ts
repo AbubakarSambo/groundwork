@@ -3,6 +3,7 @@ import { theAccountOf, type TheAccount } from '../account/the-account';
 import { thePromisesNow } from '../board/where-each-thing-stands-now';
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE } from '../../common/the-organisations-own-day';
 import { theDayIn } from '../grounds/when-a-handoff-is-due';
+import { theRoundOn } from '../grounds/this-sessions-count';
 import { aTimeSaid } from '../conversation/what-was-sent-through-groundwork';
 import { withoutBankDetails } from '../documents/bank-details-are-never-kept';
 import { sendTheSameDay } from '../engagement/a-risk-told-the-same-day';
@@ -72,9 +73,16 @@ export async function whatAMessageChanges(doors: TheCarryDoors, a: {
      work something is, which matter "the containers" are, and what needs cover, is seen wherever it was said. */
   const promised: string[] = [];
   const accounts = new Map<string, Promise<TheAccount | null>>();
-  for (const p of a.heardInACheckIn ? [] : people.filter((x) => x.userId && reportsToMe(x)).slice(0, 12)) {
-    const it: any = await Promise.resolve(prisma.groundParticipant?.findFirst?.({ where: { userId: p.userId, leftAt: null, ground: { organizationId: a.organizationId, initiatorId: a.userId } }, select: { id: true, groundId: true } })).catch(() => null);
+  const rounds = new Map<string, Promise<Awaited<ReturnType<typeof theRoundOn>> | null>>();
+  const theirs = people.filter((x) => x.userId);
+  for (const p of a.heardInACheckIn ? [] : [...theirs.filter(reportsToMe), ...theirs.filter((x) => !reportsToMe(x))].slice(0, 12)) {
+    const it: any = await Promise.resolve(prisma.groundParticipant?.findFirst?.({ where: { userId: p.userId, leftAt: null, ground: { organizationId: a.organizationId, initiatorId: a.userId } }, select: { id: true, groundId: true, ground: { select: { label: true } } } })).catch(() => null);
     if (!it) continue;
+    /* Whether they have finished the check-in asked of them now, from the one count, so it is never guessed from what they said in it. */
+    if (!rounds.has(it.groundId)) rounds.set(it.groundId, theRoundOn(prisma, it.groundId).catch(() => null));
+    const round = await rounds.get(it.groundId);
+    const now = round?.bySession[round.clock.currentSession];
+    if (now?.notYet.includes(it.id)) promised.push(`- ${p.name} has ${now.started.includes(it.id) ? 'started and not finished' : 'not started'} the check-in "${it.ground?.label ?? ''}" asked of them now.`);
     if (!accounts.has(it.groundId)) accounts.set(it.groundId, theAccountOf(prisma, it.groundId, a.now).catch(() => null));
     for (const x of ((await accounts.get(it.groundId))?.items ?? []).filter((x) => x.ownerParticipantId === it.id && !x.isDone).slice(0, 8)) promised.push(`- ${p.name} tracks "${x.name}", which is ${x.standsSaid}.${x.dueSaid ? ` ${x.dueSaid}.` : ''}`);
     for (const c of await thePromisesNow<any>(prisma, { status: 'UNKNOWN', groundId: it.groundId, participantId: it.id } as any, { take: 6 }).catch(() => [])) promised.push(`- ${p.name}: ${c.text}${c.whenSaid ? ` (${c.whenSaid})` : ''}`);
@@ -169,10 +177,10 @@ export async function whatAMessageChanges(doors: TheCarryDoors, a: {
     if (to!.userId && away.has(to!.userId)) { notWritten.push(to!.first); continue; }
     const asks: AnAsk[] = list(m.asks).map((x) => ({ what: line(x?.what), due: dayOf(x?.due), dueSaid: line(x?.due_said) || null, every: reportsToMe(to!) && (x?.every === 'weekday' || x?.every === 'week') ? x.every : null })).filter((x) => x.what);
     const works = list(m.works).map((n) => at(work, n)).filter((w): w is WorkAskedFor => !!w && w.askedBy === me.externalId).map((w) => w.id);
-    offered.push(await theMessageOffered(doors, { organizationId: a.organizationId, userId: a.userId, from: String(me.givenName || me.displayName).split(/\s+/)[0], to: to!, words, title: message, now: a.now, channel: theChannel(), asks, works, atOnce: m.as_written === true && messages.length === 1 && !!to!.leads }));
+    offered.push(await theMessageOffered(doors, { organizationId: a.organizationId, userId: a.userId, from: String(me.givenName || me.displayName).split(/\s+/)[0], to: to!, words, title: message, now: a.now, channel: theChannel(), asks, works }));
   }
   if (notWritten.length) said.push(`${listed(notWritten)} ${notWritten.length === 1 ? 'is' : 'are'} away, so I have not written to them.`);
-  const wait = messages.length === 1 && messages[0].m.as_written === true && !!messages[0].to!.leads ? '' : offered.length > 1 ? 'Shall I send these?' : offered.length ? 'Shall I send it?' : '';
+  const wait = offered.length > 1 ? 'Shall I send these?' : offered.length ? 'Shall I send it?' : '';
 
   const covers = new Set(list(read.covers).filter((n) => at(parts, n)));
   const left = parts.filter((_, i) => !covers.has(i + 1));

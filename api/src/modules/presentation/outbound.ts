@@ -1,7 +1,7 @@
 import { stripCloseMarker } from '../conversation/prompt-library';
 import { withoutDashes } from '../reports/forensic-voice';
 import { houseStyle } from '../conversation/anthropic.service';
-import { sentencesIn } from './where-a-sentence-actually-ends';
+import { sentencesIn, withItsSentences } from './where-a-sentence-actually-ends';
 import { notTheWordParty } from '../reports/not-the-word-party';
 
 /**
@@ -258,8 +258,7 @@ export function isOnlyASubject(sentence: string): boolean {
 export function withoutASubjectAndNothingElse(text: string): string {
   const sentences = sentencesIn(text);
   if (sentences.length < 2 || !sentences.some(isOnlyASubject)) return text;
-  const kept = sentences.filter((x) => !isOnlyASubject(x));
-  return kept.length ? kept.join(' ').trim() : text;
+  return withItsSentences(text, (all) => all.filter((x) => !isOnlyASubject(x))) || text;
 }
 
 /*
@@ -271,15 +270,14 @@ export function withoutAFragmentAtTheFront(text: string): string {
   const sentences = sentencesIn(text);
   /* A reply that opens on a small letter opens mid-sentence: nothing writes that on purpose. */
   const broken = (s: string) => /^[a-z]/.test(s.trim()) || aFragmentNotASentence(s.trim());
-  let from = 0;
-  while (from < sentences.length - 1 && broken(sentences[from])) from += 1;
-  if (!from) return text;
-  return sentences.slice(from).join(' ').trim() || text;
+  if (sentences.length < 2 || !broken(sentences[0])) return text;
+  let left = sentences.length - 1;
+  let atTheFront = true;
+  return withItsSentences(text, (all) => all.filter((s) => !(atTheFront &&= left > 0 && broken(s)) || (left -= 1, false))) || text;
 }
 
 export function withoutRecordNarration(text: string): string {
-  const sentences = sentencesIn(text);
-  const kept = sentences.map((sentence) => {
+  return withItsSentences(text, (sentences) => sentences.map((sentence) => {
     /* The tail form first: it rewrites the whole sentence, so a lead-in pass over it would be
        looking at a string this is about to replace. */
     const unwrapped = unwrapRecordNarration(sentence);
@@ -301,8 +299,7 @@ export function withoutRecordNarration(text: string): string {
     const rebuilt = t.charAt(0).toUpperCase() + t.slice(1);
     /* And if the cut took the subject with it, the sentence goes rather than the wreckage. */
     return aFragmentNotASentence(rebuilt) ? '' : rebuilt;
-  });
-  return kept.filter((s) => s.trim() !== '').join(' ');
+  }));
 }
 
 /**
@@ -343,13 +340,9 @@ const A_MARK_AND_NOTHING_ELSE =
 export function withoutTheMark(text: string): string {
   /* Split properly: a mark riding on the end of a quotation was the reason this stripper was
      letting "That's a good start." through. See where-a-sentence-actually-ends.ts. */
-  const sentences = sentencesIn(text);
-  const kept = sentences.filter((sentence) => {
-    const bare = sentence.trim().replace(/^["']|["']$/g, '');
-    return !A_MARK_AND_NOTHING_ELSE.test(bare);
-  });
+  const kept = withItsSentences(text, (sentences) => sentences.filter((sentence) => !A_MARK_AND_NOTHING_ELSE.test(sentence.trim().replace(/^["']|["']$/g, ''))));
   /* If every sentence was a mark, the turn said nothing - keep it rather than send an empty one. */
-  return kept.length ? kept.join(' ') : text;
+  return kept || text;
 }
 
 /**
@@ -441,20 +434,16 @@ const NOTHING_BUT_FILLER = [
 const AN_OPENER = /^(?:i understand|i hear you|i can see that|that makes sense|thank you for sharing that)\s*,\s+/i;
 
 export function withoutPerformedEmpathy(text: string): string {
-  const out: string[] = [];
-  for (const sentence of sentencesIn(text)) {
-    const bare = sentence.trim();
-    if (!bare) continue;
-    if (NOTHING_BUT_FILLER.some((re) => re.test(bare))) continue;
+  return withItsSentences(text, (sentences) => sentences.map((bare) => {
+    if (NOTHING_BUT_FILLER.some((re) => re.test(bare))) return '';
     const cut = bare.replace(AN_OPENER, '');
     /*
      * A CAPITAL ONLY WHERE ONE WAS TAKEN AWAY. The first version capitalised every sentence it
      * passed through, which is not this function's business: it turned "bold and italic" into "Bold
      * and italic" in text that had every right to start lowercase.
      */
-    out.push(cut === bare ? bare : (cut ? cut[0].toUpperCase() + cut.slice(1) : bare));
-  }
-  return out.join(' ');
+    return cut === bare ? bare : (cut ? cut[0].toUpperCase() + cut.slice(1) : bare);
+  }));
 }
 
 export function saysWhatTheySaid(text: string): string {

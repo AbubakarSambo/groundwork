@@ -1,4 +1,7 @@
-import type { TheReading } from '../assistant/who-a-message-is-for';
+import { itIsForACheckIn, type TheReading } from '../assistant/who-a-message-is-for';
+import { itLooksLikeItIsFor } from '../assistant/what-a-message-means-at-the-door';
+import { anOrganisationSaid, whatIsOpenInEach, whichOrganisationAsText, type AnOrganisationTheyAreIn } from '../public-api/a-whatsapp-message-is-routed';
+import { WhatsAppForAnOrganisationService } from '../public-api/whatsapp-for-an-organisation.service';
 import { stillIn } from '../users/still-in-this-organisation';
 import { whichOneDidTheySay } from '../email/a-forward-from-a-team-member';
 import { askName, askNameOf, askFirstWelcome, ASK_CAPTION, theAssistantsTitle, theAssistantsCaption, ASK_ADD_LINE, ASK_ADMIN_ADD_LINE, askStartersFor } from '../assistant/ask-name';
@@ -7,10 +10,12 @@ import { contextIsInAskGroundwork, theOldContextChatIsOpen } from '../admin/what
 import { whatWasSaid } from '../assistant/what-was-said-is-what-is-kept';
 import { ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { DocumentsService } from '../documents/documents.service';
+import { ON_THEIR_CHECK_IN } from '../assistant/what-a-file-is-for';
+import { askedInTheApp } from '../prisma/a-waiting-step-stays-on-its-door';
 import { NOT_YOURS_TO_ADD, aTitleFor } from '../assistant/a-document-for-the-whole-organisation';
 import { mayAddToTheDesk } from '../knowledge/the-desk';
 import { PrismaService } from '../prisma/prisma.service';
-import { ownAskTurns } from '../assistant/a-persons-own-ask-turns';
+import { ownAskTurns, whatWasSaidJustBefore, ONE_CONVERSATION_MS } from '../assistant/a-persons-own-ask-turns';
 import { theYesAndNoWaitingFor } from '../assistant/a-check-in-set-up-by-talking';
 import { AssistantService } from '../assistant/assistant.service';
 import { theCheckInsHeldForASeat } from '../participants/held-for-a-seat';
@@ -108,6 +113,8 @@ export class AskService {
     private readonly grounds: GroundsService,
     /* Only an admin's document for the whole organisation reads a file here (fix list, item 3). */
     @Optional() private readonly documents?: DocumentsService,
+    /* The check-ins, reached by the road WhatsApp takes, so one can be done in Ask (31 December 2026). */
+    @Optional() private readonly checkIns?: WhatsAppForAnOrganisationService,
   ) {}
 
   /**
@@ -689,6 +696,8 @@ export class AskService {
    */
   async ask(asker: Asker, input: { message: string; groundId?: string; openedFrom?: 'check_in_setup'; byEmail?: { thread?: string | null; reading?: TheReading | null; answers?: string | null } }) {
     await this.checkTheCheckIn(asker, input.groundId);
+    /* Written on the web about no check-in they chose: read for where it goes, as every other door reads it. */
+    if (this.checkIns && !input.byEmail && !input.openedFrom && !input.groundId) return this.whereItGoes(asker, withoutBankDetails(input.message));
     if (await this.isAGuest(asker)) return this.answerTheGuest(asker, input);
     const me = await this.whoIsAsking(asker);
     if (input.openedFrom === 'check_in_setup' && input.groundId) {
@@ -699,6 +708,87 @@ export class AskService {
     if (input.byEmail) return this.assistant.respondByEmail(asker.organizationId, me.id, input.message, input.byEmail.thread, input.byEmail.reading ?? null, input.byEmail.answers ?? null);
     /* `groundId` is read only by the `add_context` lane - see AssistantService.respond. */
     return this.assistant.respond(asker.organizationId, me.id, input.message, input.groundId);
+  }
+
+  /**
+   * WHERE WHAT THEY WRITE IN ASK GOES, BEFORE ANY OF IT IS KEPT OR TOLD (31 December 2026). Halima, in four organisations, wrote one's news with
+   * another open, and it was passed to the other's lead. The organisation open on the screen is only where the reading starts: the one reading
+   * every door has says which organisation it is for, and news that looks like another's is asked about once. It then goes where a WhatsApp
+   * message goes: into the check-in it is for, writing being accepting, or to Ask. The words that wait for their answer are kept under their own key.
+   */
+  private async whereItGoes(asker: Asker, message: string): Promise<Reply> {
+    const door = this.checkIns!;
+    const db = this.prisma as any;
+    const phone = `ask:${asker.userId}`;
+    const [places, kept]: any[] = await Promise.all([
+      db.organizationMembership.findMany({ where: { userId: asker.userId }, select: { organizationId: true, createdAt: true, organization: { select: { name: true } } } }),
+      db.whatsAppOrganisationPick.findUnique({ where: { phone } }).catch(() => null),
+    ]);
+    const theyAre = new Map<string, string>();
+    const orgs: AnOrganisationTheyAreIn[] = await Promise.all(places.map(async (p: any) => {
+      const person = await this.prisma.person.findFirst({ where: { organizationId: p.organizationId, active: true, OR: [{ linkedUserId: asker.userId }, { linkedUserId: null, email: { equals: asker.email, mode: 'insensitive' } }] }, select: { id: true } });
+      if (person) theyAre.set(p.organizationId, person.id);
+      return { id: p.organizationId, name: p.organization.name, joinedOn: p.createdAt ? new Date(p.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : null, open: await door.whatIsOpenFor(p.organizationId, { personId: person?.id ?? null, userId: asker.userId }) };
+    }));
+    const several = orgs.length > 1;
+    const held = kept?.heldMessage?.openIn === asker.organizationId && Date.now() - new Date(kept.updatedAt).getTime() < ONE_CONVERSATION_MS ? kept.heldMessage : null;
+    const current = orgs.find((o) => o.id === (held && kept.organizationId)) ?? orgs.find((o) => o.id === asker.organizationId);
+    if (!current) return this.inTheirCheckInOrAsk(asker, message, message, null, async (question) => rules('which_one', aTextBlock(question)));
+    const waits: { said: string; question: string; list: 'organisations' | 'check_ins' } | null = held?.said ? held : null;
+    const keep = (organizationId: string, more: any = {}) => {
+      const data = { organizationId, pickPendingAt: null, heldMessage: { openIn: asker.organizationId, ...more } };
+      return db.whatsAppOrganisationPick.upsert({ where: { phone }, create: { phone, ...data }, update: data });
+    };
+    const askFirst = async (question: string, list: 'organisations' | 'check_ins', said: string, inOrg: string = current.id) => { await keep(inOrg, { said, question, list }); return rules('which_one', aTextBlock(question)); };
+    /* What it is, read beside where it goes, as if it stays here (whatsapp-for-an-organisation.service readAheadIn). An answer to what was asked about earlier words is not. */
+    const personId = theyAre.get(current.id);
+    if (personId && current.open?.length && !waits) void door.readAheadIn?.(current.id, message, { channel: 'web', personId, userId: asker.userId });
+    const read = several || current?.open?.length ? await door.whatItMeans(message, {
+      channel: 'chat', openCheckIns: current?.open ?? [],
+      ...(several ? { organisations: orgs.map((o) => ({ id: o.id, said: anOrganisationSaid(o, orgs), open: o.open })), currentOrganisationId: current.id } : {}),
+      lastAsked: waits?.question ?? (await whatWasSaidJustBefore(this.prisma, current.id, { userId: asker.userId })).filter((t) => t.from === 'groundwork').pop()?.said ?? null,
+      listOffered: waits?.list ?? null,
+    }) : null;
+    let there = current;
+    let words: string | null = message;
+    if (read?.means === 'which_are_mine') return rules('which_one', aTextBlock(whatIsOpenInEach(orgs, current.id)));
+    const to = read?.means === 'switch_organisation' ? orgs.find((o) => o.id === read.organisationId) : undefined;
+    const chose = waits && (to || (waits.list === 'check_ins' && read?.checkInId));
+    if (chose) words = waits.said;
+    else if (several && (read?.whichIsUnclear || (read?.means === 'switch_organisation' && !to))) return askFirst(whichOrganisationAsText(orgs), 'organisations', message);
+    else if (to && to.id !== current.id && read!.saysMore && !read!.namesIt) return askFirst(itLooksLikeItIsFor(to.name), 'organisations', message);
+    else if (read && !read.saysMore && (to || (read.checkInId && ['start', 'switch_check_in'].includes(read.means)))) words = null;
+    if (to) there = to;
+    if (several && (waits || there !== current || held)) await keep(there.id);
+    const moved = there.id !== current.id ? `This is in ${there.name} now, and so is what you write next here.` : '';
+    const reply = await this.inTheirCheckInOrAsk({ ...asker, organizationId: there.id }, words, message, read?.checkInId ?? null, (question) => askFirst(question, 'check_ins', words ?? message, there.id));
+    return moved ? { ...reply, blocks: [aTextBlock(moved), ...reply.blocks] } : reply;
+  }
+
+  /** In the organisation it is for: into their check-in where the one reading says so, by the road WhatsApp takes, or answered by Ask with that same reading. No words is asking to start one. */
+  private async inTheirCheckInOrAsk(asker: Asker, words: string | null, message: string, named: string | null, whichOne: (question: string) => Promise<Reply>): Promise<Reply> {
+    if (await this.isAGuest(asker)) return this.answerTheGuest(asker, { message: words ?? message });
+    const door = this.checkIns!;
+    const me = await this.whoIsAsking(asker);
+    await door.acceptTheInvitationsWaiting(asker.organizationId, { personId: me.id, userId: asker.userId }).catch(() => null);
+    const nowOpen = await door.openCheckInsFor(asker.organizationId, asker.userId);
+    const open = nowOpen.length ? nowOpen : await door.theirSessionsNow(asker.organizationId, asker.userId);
+    const one = (id: string | null) => open.find((c) => !!id && (c.id === id || c.groundId === id)) ?? (!id && open.length === 1 ? open[0] : null);
+    const reading = words && open.length ? await door.whatAMessageIs(asker.organizationId, me.id, asker.userId, words, open, { channel: 'web' }) : null;
+    const goesIn = !words || (!!reading && itIsForACheckIn(reading));
+    const id = (reading as any)?.checkInId ?? named;
+    /* What somebody who runs check-ins says about their team, naming none, is Ask's, as on WhatsApp. */
+    const theLeadsNews = (reading as any)?.is === 'note' && !id && (await door.theCheckInsTheyRun(asker.organizationId, asker.userId)).length > 0;
+    if (goesIn && open.length && !theLeadsNews) {
+      const current = one(id);
+      if (current) {
+        const said: string = await door.inTheirCheckInFromAsk(current, asker.userId, words, reading, open);
+        await this.assistant.keepWhatAnotherDoorSaid(asker.organizationId, me.id, words ?? message, said, 'in_their_check_in');
+        return rules('in_their_check_in', aTextBlock(said));
+      }
+      if (!id) return whichOne(`You have more than one check-in open. Is this for ${open.map((c) => `"${c.label}"`).join(' or ')}?`);
+    }
+    return this.assistant.respond(asker.organizationId, me.id, words ?? message, undefined, false, reading);
   }
 
   /** Whether the asker is an admin of the organisation they are asking in. Read from the server, never from the screen. */
@@ -713,6 +803,30 @@ export class AskService {
       select: { role: true },
     }).catch(() => null);
     return m?.role ?? null;
+  }
+
+  /**
+   * A FILE CHOSEN IN ASK, WITH WHATEVER WAS TYPED BESIDE IT (the Brightwater demo). The panel used to send a sentence of its own first, "I want to
+   * add a document for the whole organisation.", and to upload the file only where the reply asked for one: a check-in being set up was let go by
+   * that sentence and the workplan never read, and where the reply asked for none the file was dropped without a word. The file and the words now
+   * come here together, to the one decision a file on WhatsApp takes (what-a-file-is-for.ts). It is kept private to them on a check-in, as every
+   * upload in the app is; `addedTo` lets the panel wait for that document's own reading.
+   */
+  async addAFile(asker: Asker, file: Express.Multer.File, input: { message?: string; groundId?: string }): Promise<Reply & { addedTo?: { groundId: string; documentId: string } }> {
+    if (await this.isAGuest(asker)) throw new ForbiddenException(A_GUEST_ASKS_IN_THEIR_CHECK_IN(await askNameOf(this.prisma, asker.organizationId)));
+    await this.checkTheCheckIn(asker, input.groundId);
+    if (!this.documents) throw new ConflictException('Documents cannot be read here at the moment, so try again in a little while.');
+    const me = await this.whoIsAsking(asker);
+    const words = await this.documents.textOutOf(file);
+    const fileName = (file.originalname ?? 'the document').trim();
+    const caption = withoutBankDetails(String(input.message ?? '')).trim();
+    const about = input.groundId ? await this.prisma.ground.findUnique({ where: { id: input.groundId }, select: { label: true, brief: true } }) : null;
+    const sent = { fileName, named: true, what: 'document', caption, words, mimeType: file.mimetype, buffer: file.buffer };
+    const decided = await askedInTheApp(() => this.assistant.aFileArrived(asker.organizationId, me.id, asker.userId, sent, { checkIn: about ? { label: about.label, about: about.brief } : null }));
+    if (decided.reply) return decided.reply;
+    const on = decided.into ?? { groundId: input.groundId!, label: about!.label };
+    const kept: any = await this.documents.upload(on.groundId, asker.userId, file, false, caption || undefined);
+    return { ...rules('add_a_document', aTextBlock(ON_THEIR_CHECK_IN(sent, on.label, true))), addedTo: { groundId: on.groundId, documentId: String(kept.id) } };
   }
 
   /**
@@ -740,6 +854,9 @@ export class AskService {
   async answer(asker: Asker, input: { proposalId: string; answer: 'yes' | 'no' }) {
     /* A guest's yes is for the one change to their own commitment that was said back to them, and nothing else. */
     if (await this.isAGuest(asker)) return this.answerTheGuestsYes(asker, input);
+    /* Said back in another of their organisations (whereItGoes): the yes is given there, as the same person. */
+    const where = await this.prisma.assistantProposal.findUnique?.({ where: { id: input.proposalId }, select: { organizationId: true } });
+    if (where && where.organizationId !== asker.organizationId && (await this.roleHere({ ...asker, organizationId: where.organizationId }))) asker = { ...asker, organizationId: where.organizationId };
     const me = await this.whoIsAsking(asker);
     /* The button answers the proposal it is on, not whichever is newest (Batch S round 2, W14). A document's question is who may read it, not yes or no. */
     const waiting = await this.prisma.assistantProposal.findFirst({

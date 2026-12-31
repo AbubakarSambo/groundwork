@@ -36,6 +36,13 @@ export const ONE_VOICE = `ONE VOICE: "I". You speak as one voice, "I", in every 
 export const WHAT_YOU_WERE_GIVEN = `WHAT YOU WERE GIVEN IS FOR YOU. The headings and labels in what you are given (words in capital letters, "the record of", "the patterns across your check-ins", "today is" and the like) are for you alone. Never name, quote or repeat them in what you write: say who said a thing and when instead. Only a file somebody sent or added may be named, by its own name. Never say what today's date is unless you are asked for it. Put somebody's own words in plain double quotation marks, never in triple quotation marks.`;
 
 /**
+ * WHERE SOMETHING COMES FROM, AND WHAT A REPLY IS FOR (Hafsah, 31 December 2026). "The record" is this product's own word: 156 live replies said
+ * "nothing on record here", "I only read the record" and "with nothing filed that shows it yet", because every prompt calls the material the record.
+ * One instruction, read by every writer as ONE_VOICE is, in place of each prompt's own way of naming it.
+ */
+export const HOW_A_COLLEAGUE_SAYS_IT = `SAY IT AS A COLLEAGUE WOULD. "The record" in these instructions is an inside name for what people have said and sent. In what you write, say where a thing comes from the way a person would: who said it and when ("Yusuf told me on Thursday"), what has or has not been sent ("nobody has sent me the letter yet", only where you can tell that nobody has), or plainly that you do not know. Use "record" only for an actual record, such as a payment record. Say once in a reply what is not proven yet, naming everything that is so, never after every sentence, and never let it sound settled. Never leave somebody with nothing useful: after reading a reply they should be closer to what they wanted, so where you cannot give or do the thing itself, give what you can that bears on it, or the next best real step.`;
+
+/**
  * A DAY IN A SENTENCE, THE ONE INSTRUCTION THE RISK AND REPORT WRITERS SHARE (fix plan 15, U7). Each writer had its own wording of how a day
  * is written ("never as 2026-11-07", "a day in full, never 4 Dec"), none said the year, and R9-03's risk read "16 January 2027" in January
  * 2027. One sentence, read by both, in place of each writer's own.
@@ -131,7 +138,9 @@ person said when three people answered is wrong, however well that one sentence 
 
 ${ONE_VOICE}
 
-${WHAT_YOU_WERE_GIVEN}`;
+${WHAT_YOU_WERE_GIVEN}
+
+${HOW_A_COLLEAGUE_SAYS_IT}`;
 
 /**
  * AND WHO THE SENTENCE IS SPOKEN TO, WHICH IS NOT THE SAME EVERYWHERE.

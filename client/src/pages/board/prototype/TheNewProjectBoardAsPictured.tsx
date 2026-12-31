@@ -15,8 +15,8 @@ import { HowItsGoing } from '../new/HowItsGoing'
 import { onlySaid, WhatPeopleRaised } from '../new/WhatPeopleRaised'
 import { Section, EdgeList, EdgeRow, Tag, Button } from '@/components/gw/ui'
 import { theDayARowSays } from '@/components/gw/TheReportIsAListOfSessions'
-import { useWhatNeedsYou, isoDay, aShortDay, WhereThisIsHeading } from '../pictured/ThePicturedSalesBoard'
-import { WhatNeedsYou, WhereEachTargetStands, EveryRecordAndWhatShowsIt, TheTeamToday, WhoCheckedIn, Blockers, WhatKeepsComingUp } from './the-board-sections'
+import { useWhatNeedsYou, TheNeeds, isoDay, aShortDay, WhereThisIsHeading } from '../pictured/ThePicturedSalesBoard'
+import { WhereEachTargetStands, EveryRecordAndWhatShowsIt, TheTeamToday, WhoCheckedIn, Blockers, WhatKeepsComingUp } from './the-board-sections'
 
 type Any = any
 
@@ -55,7 +55,7 @@ export function TheNewProjectBoardAsPictured(p: TheNewProjectBoardAsPicturedProp
         ) : <HowItsGoing b={b} today={today} needsYou={needs.length} raised={raisedOnly ? `${rows.length === 1 ? 'One person raised a problem' : `People raised ${rows.length} problems`}. They’re under Work.` : null} />}
         <WhereEachTargetStands b={b} />
       </div>
-      <WhatNeedsYou b={b} needs={needs} lead renderActions={p.renderActions} />
+      <TheNeeds b={b} needs={needs} lead renderActions={p.renderActions} />
       {raisedOnly ? <Section heading="Every problem people raised"><WhatPeopleRaised rows={rows} me={b.myParticipantId ?? null} today={today} groundId={groundId} /></Section> : <EveryRecordAndWhatShowsIt b={b} groundId={groundId} rows={rows} one={one} many={many} owner="Owner" said="Their own word" navigate={p.navigate} />}
       <TheTeamToday b={b} groundId={groundId} lead today={today} />
       {/* Already under each name in Your team. */}

@@ -2,7 +2,7 @@
  * A RISK AN ANSWER OR A PROOF HAS OVERTAKEN IS NOT SAID AS IT STOOD BEFORE (the Busara recording, B4.1 and B4.5).
  *
  * On Monday 8 November Rafiki wrote "The design report for Mavuno Demo Trust is done. They accepted it on Friday." A minute later the
- * same-day message told Rafiki "The design report was due on Friday 5 November, with nothing filed that shows it yet", from the risk written
+ * same-day message told Rafiki "The design report was due on Friday 5 November", from the risk written
  * at six that morning: his words were on the record at once, and the item had not been read again. On 29 November the invoices board said
  * "100% of what's due is paid, with proof" and beside it that MDT-001 "is still invoiced with nothing filed", from the risk written before
  * the bank slip was filed. One store, one cause: every reader reads the risk through theRisksOn, which asks what came after it was read.
@@ -15,7 +15,7 @@ import { answeringBothReadings } from './the-risk-writers-two-readings.stand-in'
 const WRITTEN = '2027-11-08T03:00:00.000Z';
 const SAID = '2027-11-08T07:00:36.732Z';
 const NOW = new Date('2027-11-08T07:02:00Z');
-const THE_RISK = 'The design report was due on Friday 5 November, with nothing filed that shows it yet.';
+const THE_RISK = 'The design report was due on Friday 5 November.';
 const HIS_WORDS = 'The design report for Mavuno Demo Trust is done. They accepted it on Friday.';
 const LEAD = { runsIt: true, participantId: null };
 

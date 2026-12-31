@@ -68,3 +68,11 @@ export function sentencesIn(text: string): string[] {
   if (tail) out.push(tail);
   return out;
 }
+
+/**
+ * The text with some of its sentences taken out or changed, and its paragraphs where they were. Five strippers each joined what they kept with
+ * a space, so an account written in paragraphs reached the person as one block (31 December 2026).
+ */
+export function withItsSentences(text: string, change: (sentences: string[]) => string[]): string {
+  return text.split(/\n\s*\n/).map((p) => change(sentencesIn(p)).filter((s) => s.trim()).join(' ')).filter(Boolean).join('\n\n');
+}

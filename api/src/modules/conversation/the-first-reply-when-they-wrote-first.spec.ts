@@ -67,7 +67,7 @@ describe('the first reply of a session they opened themselves', () => {
     const later = theFirstReplyWhenTheyWroteFirst(false);
     expect(later).toContain('NEVER SAY WHAT THE CHECK-IN IS FOR.');
     expect(later).not.toContain('RECORDS THEY ALREADY HAVE');
-    expect(theFirstReplyWhenTheyWroteFirst(true)).toContain('Where what they just sent already holds some of those records, do not ask for them');
+    expect(theFirstReplyWhenTheyWroteFirst(true)).toContain('Never ask them to send the thing they have just told you about.');
   });
 
   it('says the opener\'s two rules in the opener\'s own words, from one copy', () => {

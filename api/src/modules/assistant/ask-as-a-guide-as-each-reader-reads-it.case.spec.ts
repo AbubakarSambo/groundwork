@@ -6,6 +6,10 @@ import { THE_GUIDE, mayUse, whyTheyMayNot } from './what-the-assistant-can-do';
 import { whatTheModelSaid } from './ask-understands-with-the-model';
 import { CHECK_IN_SETUP_PROMPT, saidBack, theModelsTurn, whatIsStillMissing } from './a-check-in-set-up-by-talking';
 import { anAddressForANumberOnly } from '../auth/a-workspace-for-somebody-new';
+import { AssistantService } from './assistant.service';
+/* CHANGED 31 DECEMBER 2026: a refusal is now worded by the writer on the way out (why-not-is-said-by-the-writer.spec.ts). No writer runs here, so these
+   read the reason itself as the code decides it and hands it over: who may, who may not, and why are held exactly as before. */
+beforeEach(() => { jest.spyOn(AssistantService.prototype as any, 'whyNotSaidToThem').mockImplementation(async (_o: any, _p: any, _m: any, reply: any) => reply); });
 
 /* The usual end of a check-in is said back before the yes (D-165), worked out from today, so the day is read as a day here. */
 const withTheUsualEnd = (s: string) => s.replace(/runs until \w+ \d+ \w+ \d{4}\./g, 'runs until (the usual end).');
@@ -55,7 +59,7 @@ describe('"What can you help me with?", as each reader reads it', () => {
     expect(r.lane).toBe('what_can_you_do');
     expect(r.text).toBe([
       'Here is what I can help you with.',
-      'You can set up a check-in. For example, say "Get updates from my team on deals, payments and visits."',
+      'You can set up a check-in to hear from people regularly about their work. For example, say "Get updates from my team on deals, payments and visits."',
       'You can get a quarterly or an annual report. For example, say "Get me a quarterly report."',
       'You can set up how leave, spending, time sheets or reviews work. For example, say "Set up our leave process."',
       'You can add a document to the Desk for everyone in your organisation to open. For example, say "Add our staff handbook for everyone."',
@@ -69,7 +73,7 @@ describe('"What can you help me with?", as each reader reads it', () => {
     const r = await asReader('MEMBER', true).say('what can you do');
     expect(r.text.split('\n\n').slice(0, 5)).toEqual([
       'Here is what I can help you with.',
-      'You can set up a check-in. For example, say "Get updates from my team on deals, payments and visits."',
+      'You can set up a check-in to hear from people regularly about their work. For example, say "Get updates from my team on deals, payments and visits."',
       'You can ask how your team is doing. For example, say "How is my team doing?"',
       'You can ask who has not checked in yet. For example, say "Who has not checked in?"',
       'You can add a document or a rule to a check-in you run. For example, say "Add our price list to my check-in."',
@@ -207,7 +211,7 @@ describe('"How do I...?"', () => {
   it('somebody who runs none, asking for what is done in a check-in you run, is told so truthfully', async () => {
     const r = await asReader('MEMBER', false, howTo('share_a_report')).say('How do I send the report to my team?');
     /* From their own check-ins and the organisation's rule on opening one (retest 25, D-20-R25-04). */
-    expect(r.text).toBe('You do not run a check-in here, and that is done in a check-in you run. In a check-in you are in, say it in your next check-in there, and it goes on the record for the person who runs it. If you want one of your own, tell me what you want updates on, and I will set it up with you.');
+    expect(r.text).toBe('That is done by the person who runs a check-in, and you do not run one here. In a check-in you are in, say it in your next check-in there, and the person who runs it will have it. If you want one of your own, tell me what you want updates on, and I will set it up with you.');
   });
 
   /* D-06-R6-01: Thandiwe asked Ask to take Craig, who had left, off Orion and read that it cannot remove people, while People has Remove on every row. */

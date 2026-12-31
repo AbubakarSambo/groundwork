@@ -4697,7 +4697,7 @@ export class GroundsService {
       const hash = createHash('sha256').update(`${thePaste.trim()}\n${(ground.participants as any[]).map((p) => p.id).sort().join(',')}`).digest('hex');
       const takenBefore = await (this.prisma.groundPaste?.findFirst?.({ where: { groundId, hash }, select: { id: true } }) ?? Promise.resolve(null)).catch(() => null);
       if (takenBefore && !exception) {
-        return { changed: 'nothing new', say: 'That is already on the record, exactly as you sent it. Nothing was written twice.' };
+        return { changed: 'nothing new', say: 'I already have that, exactly as you sent it. Nothing was written twice.' };
       }
       /* WHAT WAS SAID BACK IS WHAT IS WRITTEN. A second reading of the same words by the model is
          never the same list, so the yes uses the reading the lead was shown when it is still held. */
@@ -4739,7 +4739,7 @@ export class GroundsService {
         if (wrote) return { changed: 'everything', say: whatWeTookFromThat(got, { told: got.toldToParticipants, reader: { participantId: (ground.participants as any[]).find((p) => p.userId === requestingUserId)?.id ?? null } }) ?? 'I have recorded it.', ...(questionsForPeople ? { questionsForPeople } : {}) };
         /* Nothing new to write means it is already on the record, which is not a failure to report as
            one: saying yes twice to the same list used to fall through to one-gap-at-a-time. */
-        return { changed: 'nothing new', say: 'That is already on the record. Nothing was written twice.' };
+        return { changed: 'nothing new', say: 'I already have that. Nothing was written twice.' };
       }
     }
 

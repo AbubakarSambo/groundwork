@@ -83,11 +83,15 @@ describe('a file from somebody in no check-in goes where their messages go', () 
     (h.service as any).whereAFileCouldGo = async () => could;
     (h.service as any).engine = { extract: async (system: string) => (/what_the_file_is_for|Say what the file is for/.test(system) ? { for: 'pass-on' } : { says: 'Tunde sent the IDEC application for the packaging machinery.' }) };
     const out = await (h.service as any).aFileArrived('org-h', 'p-tunde', 'u-tunde', { ...IDEC, mimeType: 'application/pdf', buffer: null }, { checkIn: null });
-    const said = out.reply.blocks.map((b: any) => b.body).join(' ');
+    const said = out.reply.blocks.map((b: any) => b.body).filter(Boolean).join(' ');
     console.log(`WHAT TUNDE READS AFTER HIS FILE\n${said}`);
     expect(out.for).toBe('pass-on');
-    expect(said).toBe('Thank you. You are not in a check-in that is running, so I have passed this to Patience Okafor and Abubakar Sani, the admins of Halden Abuja.');
+    expect(said).toBe('You are not in a check-in that is running, so nobody has been told this. Shall I send it to Patience Okafor and Abubakar Sani, the admins of Halden Abuja?');
     expect(said).not.toMatch(/What is it for|history/);
+    /* Nobody has it until his yes (31 December 2026); then its name and its words go with it. */
+    expect(kept).toEqual([]);
+    const waits = p.assistantProposal.create.mock.calls.pop()[0].data;
+    await (h.service as any).passedToWhoTheyReportTo('org-h', 'p-tunde', waits.payload.message, waits.payload.files);
     expect(kept[0]).toMatchObject({ status: 'NO_CHECK_IN', attachments: [{ fileName: 'idec-packaging-machinery.pdf' }] });
     expect(kept[0].body).toContain('92,500,000 naira');
     await new Promise((r) => setTimeout(r, 0));

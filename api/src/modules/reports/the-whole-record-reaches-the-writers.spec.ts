@@ -121,7 +121,7 @@ describe('a stage is given with no day, because the day a row moved is not the d
 
   it('and the synthesis reads the count the same way, with its due day and no day the row moved', () => {
     const block = theWholeCheckIn([KISUMU_COUNT as any], { brief: null }, 2);
-    expect(block).toContain("- depot task: Kisumu count, Participant B's, done, as Participant B said, with nothing filed that shows it yet, due 2026-11-07");
+    expect(block).toContain("- depot task: Kisumu count, Participant B's, done, as Participant B said, due 2026-11-07");
     expect(block).not.toMatch(/since 10 November/);
   });
 });
@@ -186,7 +186,7 @@ describe('the writers are told to judge which open items carry weight (R8-8)', (
   it('gives both items, and asks for the ones that carry weight for what the check-in tracks, never every one as somebody\'s step', () => {
     const block = theWholeCheckIn([MOMBASA as any, THE_SCREEN as any], { brief: 'We are moving our four depots off our old stock system and onto a new one from Ledgerline.' }, 4);
     expect(block).toContain("- depot task: Nakuru receiving screen slow in the morning rush, Participant A's, open, as Participant A last said");
-    expect(block).toContain("- depot task: Mombasa cutover, Participant C's, under way, as Participant C said, with nothing filed that shows it yet, due 2026-12-04");
+    expect(block).toContain("- depot task: Mombasa cutover, Participant C's, under way, as Participant C said, due 2026-12-04");
     expect(block).toContain('Say how each item that is not done and carries weight for what this check-in tracks stands');
     expect(block).toContain('leave it out of the report and never make it anybody\'s next step.');
     expect(block).not.toContain('Say how each item that is not done stands,');

@@ -86,7 +86,7 @@ describe('no "One thing before you go" when they are leaving', () => {
   });
   it('the conversation takes it off whenever they say they are leaving', () => {
     const src = withoutComments(readFileSync(join(__dirname, 'conversation.service.ts'), 'utf8'));
-    expect(src).toMatch(/if \(!answeringAnOffer && askedToFinish\(\[message\]\)\) \{\s*const without = withoutTheAnchorBack\(/);
+    expect(src).toMatch(/if \(theyAreLeaving\) \{\s*const without = withoutTheAnchorBack\(/);
   });
 });
 

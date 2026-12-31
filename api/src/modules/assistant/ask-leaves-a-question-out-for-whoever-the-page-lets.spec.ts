@@ -2,6 +2,10 @@ import { askGroundwork, textOf } from './request-92-harness';
 import { CHECK_IN_SETUP_PROMPT } from './a-check-in-set-up-by-talking';
 import { UNDERSTAND_PROMPT } from './ask-understands-with-the-model';
 import { GroundsService } from '../grounds/grounds.service';
+import { AssistantService } from './assistant.service';
+/* CHANGED 31 DECEMBER 2026: a refusal is now worded by the writer on the way out (why-not-is-said-by-the-writer.spec.ts). No writer runs here, so these
+   read the reason itself as the code decides it and hands it over: who may, who may not, and why are held exactly as before. */
+beforeEach(() => { jest.spyOn(AssistantService.prototype as any, 'whyNotSaidToThem').mockImplementation(async (_o: any, _p: any, _m: any, reply: any) => reply); });
 
 /**
  * ASK LEAVES A QUESTION OUT FOR WHOEVER THE PAGE LETS LEAVE IT OUT (the 20 December demo run, F2.9).
@@ -113,7 +117,7 @@ describe('Ask leaves a question out for whoever the page lets leave it out (F2.9
     const back = await inAsk(PATIENCE, office).say(SHE_ASKS);
     console.log(`PATIENCE WRITES\n${SHE_ASKS}\nSHE READS\n${back}`);
     expect(back).toBe(`In "Federal requests", I no longer ask "${NAIRA}".`);
-    expect(back).not.toContain('You do not run a check-in here');
+    expect(back).not.toContain('you do not run one here');
     expect(office.leftOut()).toEqual([NAIRA]);
   });
 
@@ -123,7 +127,7 @@ describe('Ask leaves a question out for whoever the page lets leave it out (F2.9
     await expect(office.grounds.declineQuestionForPerson('g1', TUNDE, 'q3')).rejects.toThrow('Only Fatima Bello, who runs this check-in, or an admin of the organisation, can change how it is set up. Nothing was changed.');
     const back = await inAsk(TUNDE, office).say(SHE_ASKS);
     console.log(`TUNDE WRITES\n${SHE_ASKS}\nHE READS\n${back}`);
-    expect(back).toBe('You do not run a check-in here, and that is done in a check-in you run. In a check-in you are in, say it in your next check-in there, and it goes on the record for the person who runs it. If you want one of your own, tell me what you want updates on, and I will set it up with you.');
+    expect(back).toBe('That is done by the person who runs a check-in, and you do not run one here. In a check-in you are in, say it in your next check-in there, and the person who runs it will have it. If you want one of your own, tell me what you want updates on, and I will set it up with you.');
     expect(office.leftOut()).toEqual([]);
   });
 

@@ -33,10 +33,10 @@ describe('the offer waiting is read before the check-in', () => {
 
   /* Changed in fix round 29 (D-12-R29-01): an offer belongs to the turn it was made in, so a reply about something else lets it go, where it used
      to keep waiting until a later "Okay" sent it days after. The reply is still left to the door. */
-  it('a reply about something else is left to the door, and the offer lapses', async () => {
+  it('a reply about something else is left to the door, and the offer waits through it (it lapsed at once before 31 December 2026)', async () => {
     const o = theOwner('something_else');
     expect(await o.hear({ organizationId: 'org', userId: 'u-mercy', message: 'Chemka 4 is open again.', door: 'email' })).toBeNull();
-    expect(o.job.state).toBe('stopped');
+    expect(o.job.state).toBe('proposed');
   });
 
   it('a change to what was said back is read with the message waiting', async () => {

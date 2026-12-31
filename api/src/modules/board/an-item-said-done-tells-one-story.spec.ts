@@ -31,7 +31,7 @@ const BOILER = {
 
 /* Changed 24 December 2026 (one-source plan, step 4): the report on request reads each item from the check-in's account (theItemSaid), the
    sentences Ask and every writer read, where it read its own list (theWorkOnRecordSaid, now gone). Wording only: "said to be done, on Tunde
-   Adeyemi's word, with nothing filed that shows it yet" where it was "said to be done. ... No proof on file." */
+   Adeyemi's word" where it was "said to be done. ... No proof on file." */
 describe('Ask and the report on request say where an item stands as the board does', () => {
   let said: string[] = [];
   beforeAll(async () => {
@@ -40,7 +40,7 @@ describe('Ask and the report on request say where an item stands as the board do
   });
 
   it('an item at Done with nothing filed is said to be done, with nothing filed that shows it, never "at Done"', () => {
-    expect(said[0]).toContain("TED/IDEC/2026/0418 sugar refinery spare parts is done, as Tunde Adeyemi said, with nothing filed that shows it yet.");
+    expect(said[0]).toContain("TED/IDEC/2026/0418 sugar refinery spare parts is done, as Tunde Adeyemi said.");
     expect(said[0]).toContain('₦185,000,000');
   });
 

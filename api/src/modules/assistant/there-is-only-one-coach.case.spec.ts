@@ -20,7 +20,7 @@ const SRC = readFileSync(join(__dirname, 'assistant.service.ts'), 'utf8')
  * road as the standing block "YOUR COACHING STEP", read by theirCoachingStep, so that is what is checked: it still reads the coach and computes
  * nothing of its own. The four converting moves went with the lane; what they produce is still asserted in the-four-converting-moves.spec.ts.
  */
-const LANE = SRC.slice(SRC.indexOf('private async theirCoachingStep('), SRC.indexOf('private async whatElseAskReads('));
+const LANE = SRC.slice(SRC.indexOf('private async theirCoachingStep('), SRC.indexOf('private async ', SRC.indexOf('private async theirCoachingStep(') + 20));
 const STANDING = SRC.slice(SRC.indexOf('private async whereYouStand('), SRC.indexOf('private async whereYouAreNeededThisWeek('));
 
 describe('there is only one coach', () => {

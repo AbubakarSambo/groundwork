@@ -9,6 +9,7 @@
 import { BILL, F, NOT_YET_RAISED } from './the-collections-record';
 import { FROM_A_MILESTONE, type AMilestoneKept } from './raising-invoices-on-time';
 import { aMilestoneNamed } from './when-a-milestone-is-paid';
+import { MAY_MOVE_TO } from './what-the-lead-set-stays-set';
 import { whatItCounts } from './a-target-said-again-is-that-target';
 
 /** ALWAYS ON (Hafsah, 15 November 2026: everything has a board; reverses the October hide, decisions 88 and 91). The column is no longer read and nothing stored is changed. */
@@ -25,7 +26,7 @@ export const isAProject = (kind: string | null | undefined): boolean => THE_PROJ
 const A_STATE: ReadonlySet<string> = new Set(['Planned', 'Started', 'At risk', 'Delivered', 'Accepted', 'Paid for']);
 const whereItIs = (m: Pick<ARecord, 'stage' | 'stageSays'>): string => (m.stageSays || A_STATE.has(String(m.stage)) ? lower(String(m.stageSays ?? m.stage)) : `at the ${lower(String(m.stage))} stage`);
 
-export interface ARecord { id: string; kind: string; name: string; stage: string | null; owner?: string | null; keptBy?: string | null; due?: string | null; partOf?: string | null; stageSays?: string | null; fields: Record<string, string> }
+export interface ARecord { id: string; kind: string; name: string; stage: string | null; owner?: string | null; keptBy?: string | null; due?: string | null; partOf?: string | null; stageSays?: string | null; standingUnread?: boolean; fields: Record<string, string> }
 export interface ARow { id: string; title: string; says: string; tone: 'rec' | 'att' | 'act' | 'con' }
 export interface AProjectBoard {
   plan: ARow[]
@@ -58,7 +59,7 @@ const ACCEPTED = new Set(['Accepted', 'Paid for']);
  * yet", because the plan read work records only. A goal with a day, or one that is a thing to deliver rather than a number, is a milestone
  * here, read from the goals this reader is already served; a goal a milestone record already names is not listed twice.
  */
-export function theGoalsAsMilestones(records: ARecord[], goals: { id: string; name: string; target?: number | null; count?: number | null; direction?: string | null; dueOn?: Date | string | null; owner?: string | null }[]): ARecord[] {
+export function theGoalsAsMilestones(records: ARecord[], goals: { id: string; name: string; target?: number | null; count?: number | null; direction?: string | null; dueOn?: Date | string | null; owner?: string | null; /** Its item is somebody's this reader does not read, so only the plan is said, never how it stands. */ standingUnread?: boolean }[]): ARecord[] {
   const squash = (x: unknown) => String(x ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const dayOf = (d: unknown) => (d instanceof Date ? d.toISOString() : String(d ?? '')).slice(0, 10) || null;
   /* The same thing, due the same day, is one milestone however it was worded: "the logo" on record and the goal "Logo", both due on
@@ -78,9 +79,11 @@ export function theGoalsAsMilestones(records: ARecord[], goals: { id: string; na
     .map((g): ARecord => {
       const due = g.dueOn ? (g.dueOn instanceof Date ? g.dueOn.toISOString() : String(g.dueOn)).slice(0, 10) : null;
       const done = g.direction === 'DEADLINE' ? Number(g.count ?? 0) > 0 : typeof g.target === 'number' && g.target > 0 && Number(g.count ?? 0) >= g.target;
-      return { id: `${A_GOAL}${g.id}`, kind: 'milestone', name: String(g.name).trim().replace(/[.]+$/, ''), stage: done ? 'Delivered' : null, owner: g.owner ?? null, due, fields: {} };
+      return { id: `${A_GOAL}${g.id}`, kind: 'milestone', name: String(g.name).trim().replace(/[.]+$/, ''), stage: done ? 'Delivered' : null, owner: g.owner ?? null, due, fields: {}, ...(g.standingUnread ? { standingUnread: true } : {}) };
     });
-  return [...records, ...asMilestones];
+  /* A planned item whose goal's number is reached is delivered, as the goal said of itself before it was an item. */
+  const reached = new Set(goals.filter((g) => typeof g.target === 'number' && g.target > 0 && Number(g.count ?? 0) >= g.target).map((g) => String(g.id)));
+  return [...records.map((r) => (r.partOf && reached.has(String(r.partOf)) && !DONE.has(String(r.stage)) ? { ...r, stage: 'Delivered' } : r)), ...asMilestones];
 }
 
 /**
@@ -123,6 +126,8 @@ export function theMoneyTargets(goals: { name: string; target?: number | null; c
     });
 }
 
+const isLate = (m: ARecord, due: string | null, today: string): boolean => !!due && due < today && !DONE.has(String(m.stage)) && !m.standingUnread;
+
 /** The milestones in the order they are due. */
 export function theMilestones(records: ARecord[]): ARecord[] {
   return records.filter((r) => r.kind === 'milestone').sort((a, b) => String(iso(a.due ?? f(a, 'Due')) ?? '9999').localeCompare(String(iso(b.due ?? f(b, 'Due')) ?? '9999')));
@@ -135,7 +140,7 @@ export function theProjectBoard(records: ARecord[], today: string, opts: { invoi
   const plan: ARow[] = milestones.map((m, i) => {
     const due = iso(m.due ?? f(m, 'Due'));
     const share = f(m, 'Share');
-    const overdue = !!due && due < today && !DONE.has(String(m.stage));
+    const overdue = isLate(m, due, today);
     const parts = [
       /* Finished work says it is finished, and nothing of when it is due: "Nobody has said when it is due. It is delivered." (D-08-R9-02), and
          Chemka 1, inspected and passed, read "Due on 25 January" (D-12-R11-03). */
@@ -143,6 +148,7 @@ export function theProjectBoard(records: ARecord[], today: string, opts: { invoi
       share ? `${share} of the contract is paid ${DONE.has(String(m.stage)) ? 'for it' : 'when it is done'}.` : '',
       /* A finished stage nobody has shown is said as said (stageSays, Y5: D-03-R19-03). */
       m.stage && m.stage !== 'Planned' ? `It is ${whereItIs(m)}${overdue ? ', and it is late' : ''}.` : overdue ? 'It is late.' : '',
+      f(m, MAY_MOVE_TO) && !DONE.has(String(m.stage)) ? `It may move to ${f(m, MAY_MOVE_TO).replace(/[.]+$/, '')}.` : '',
       opts.movedPayments?.get(m.id) ?? '',
     ].filter(Boolean);
     return { id: m.id, title: `Milestone ${no(m, i)}, ${m.name}`, says: parts.join(' '), tone: overdue ? 'con' : ACCEPTED.has(String(m.stage)) ? 'rec' : m.stage === 'At risk' ? 'att' : 'act' };
@@ -205,7 +211,7 @@ export function theProjectBoard(records: ARecord[], today: string, opts: { invoi
   const offTrack: string[] = [];
   for (const [i, m] of milestones.entries()) {
     const due = iso(m.due ?? f(m, 'Due'));
-    if (due && due < today && !DONE.has(String(m.stage))) offTrack.push(`Milestone ${no(m, i)}, ${m.name}, was due on ${dayAndMonth(due)} and is not delivered yet.`);
+    if (isLate(m, due, today)) offTrack.push(`Milestone ${no(m, i)}, ${m.name}, was due on ${dayAndMonth(due!)} and is not delivered yet.`);
     else if (m.stage === 'At risk') offTrack.push(`Milestone ${no(m, i)}, ${m.name}, is ${lower(String(m.stageSays ?? m.stage))}.`);
   }
   if (tightestSays && lowest < 0) offTrack.push(tightestSays);

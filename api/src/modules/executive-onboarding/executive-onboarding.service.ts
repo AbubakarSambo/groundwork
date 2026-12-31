@@ -186,7 +186,7 @@ export class ExecutiveOnboardingService {
    * own words with what the record holds, and sent the same day by the one same-day send path only on their yes (assistant/a-message-is-carried.ts).
    * Null when there is nobody it can be carried to, so the caller hands it on as before.
    */
-  async aCarry(a: { organizationId: string; userId: string | null; message: string; checkInId?: string | null; onlyAtOnce?: boolean; oneOfSeveral?: boolean; about?: TheirReplyReadAlready }): Promise<string | null> {
+  async aCarry(a: { organizationId: string; userId: string | null; message: string; checkInId?: string | null; oneOfSeveral?: boolean; about?: TheirReplyReadAlready }): Promise<string | null> {
     const { hearACarry } = await import('../assistant/a-message-is-carried');
     return hearACarry({ ...await this.theCarrysDoors(), theWork: (x) => this.whatItChanges(x) }, { ...a, now: theQuietHoursNow() });
   }

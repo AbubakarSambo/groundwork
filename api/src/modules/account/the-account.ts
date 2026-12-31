@@ -12,6 +12,8 @@ import { aFilesName } from '../documents/a-documents-name';
 import { documentWhereFor, EVERYBODY_ON_THE_CHECK_IN } from '../documents/who-can-see-a-document';
 import { whoseRecordItIs } from '../board/who-may-read-a-record';
 import { STAGE_DONE } from '../board/an-offices-open-items';
+import { whoAnItemWaitsFor, type WhoItWaitsFor } from '../board/an-offices-steps';
+import { theLineWasSaid } from '../board/what-the-record-says-a-number-is';
 import { whereItStandsInWords } from '../conversation/where-the-check-ins-work-stands';
 import { theItemsALineNames } from '../reports/an-item-and-its-history';
 import { cleanText } from '../reports/what-the-record-actually-holds';
@@ -62,6 +64,8 @@ export interface AnItemsAccount {
   ownerParticipantId: string | null;
   /** Whose record it is, as every reader walls it (whoseRecordItIs): who said the line it came from, or its owner. */
   whose: string | null;
+  /** Who it waits for while it stands at Waiting on someone else (whoAnItemWaitsFor), or null where nobody said. */
+  waitsFor?: WhoItWaitsFor | null;
   stage: string | null; standsSaid: string; isDone: boolean; stood: AStageOnRecord[];
   /** The day somebody last spoke of it since it was written down, in the office's zone; who did is the last of saidSince. */
   lastSaidOn: string | null;
@@ -202,9 +206,9 @@ export async function theAccountOf(prisma: any, groundId: string, now: Date = ne
   const day = opts.asOf ?? now;
   const ground: any = await Promise.resolve(prisma?.ground?.findUnique?.({
     where: { id: groundId },
-    select: { id: true, initiatorId: true, peersVisibleToEachOther: true, whoSeesTargets: true, scenario: true, participants: { select: { id: true, userId: true } } },
+    select: { id: true, initiatorId: true, peersVisibleToEachOther: true, whoSeesTargets: true, scenario: true, participants: { select: { id: true, userId: true, nameGiven: true, user: { select: { firstName: true, lastName: true } } } } },
   })).catch(() => null);
-  const participants = ((ground?.participants ?? []) as any[]).map((p) => ({ id: String(p.id), userId: p.userId ?? null }));
+  const participants = ((ground?.participants ?? []) as any[]).map((p) => ({ id: String(p.id), userId: p.userId ?? null, firstName: p.user?.firstName ?? null, name: [p.user?.firstName, p.user?.lastName].filter(Boolean).join(' ') || p.nameGiven || null }));
   const rawItems: any[] = ((await Promise.resolve(prisma?.workItem?.findMany?.({
     where: { groundId, kind: { notIn: KINDS_THAT_ARE_NOT_WORK } },
     orderBy: { createdAt: 'asc' },
@@ -311,11 +315,13 @@ export async function theAccountOf(prisma: any, groundId: string, now: Date = ne
     const saidSince = [...lines, ...unread].filter((l) => l.createdAt.getTime() > after && (l.id !== cameFrom?.id || l.createdAt.getTime() > writtenDown)
       && (tied.has(l.id) || theItemsALineNames(`${l.answering ?? ''} ${l.text}`, [withHistory[n]]).length)).slice(-3);
     const lastSaidOn = saidSince.length ? aDayInItsZone(saidSince[saidSince.length - 1].createdAt, theDayZone(), true, now) : null;
+    const waitsFor = whoAnItemWaitsFor(i, waits.filter((w) => w.workItemId === String(i.id)), participants);
     return {
       id: String(i.id), kind: String(i.kind ?? ''), name: withHistory[n].name,
       ownerParticipantId: i.ownerParticipantId ?? null,
       whose: whoseRecordItIs({ saidByParticipantId: saidBy.get(String(i.sourceEntryId)) ?? cameFrom?.participantId ?? null, ownerParticipantId: i.ownerParticipantId ?? null }),
-      stage: i.stage ?? null, standsSaid: whereItStandsInWords(i.stage, lastSaidOn), lastSaidOn, isDone: i.stage === STAGE_DONE, stood: withHistory[n].stages,
+      waitsFor,
+      stage: i.stage ?? null, standsSaid: whereItStandsInWords(i.stage, lastSaidOn, null, waitsFor?.label ?? participants.find((p) => p.id === waitsFor?.participantId)?.name ?? null), lastSaidOn, isDone: i.stage === STAGE_DONE, stood: withHistory[n].stages,
       known: shown.length ? 'shown by a file' : lead.details.length || lead.due || lead.owner ? 'settled by the lead' : 'their word',
       claimedBy: theClaimOn(i.fields)?.participantId ?? null,
       due, dueSaid: theDueSentence(withHistory[n].name, due, opts.dueSaidAsOf ?? day),
@@ -411,7 +417,9 @@ export async function theAccountOf(prisma: any, groundId: string, now: Date = ne
     /* And the line the numbers read tied to the target, which needs no work on record: a figure said with no deal written down (AA). */
     const figure = new Map<string, number>();
     const tied = ((figuresSaid ?? []) as any[]).filter((f) => f.objectiveId === targetId).map((f) => {
-      const l = every.find((x) => x.participantId === f.participantId && cleanText(x.text) === cleanText(f.said));
+      /* By the one reading of whose line a quote is (theLineWasSaid): a message kept in two lines since was tied to neither, so Musa's 14 lamps were not said. */
+      const theirs = every.filter((x) => x.participantId === f.participantId);
+      const l = theirs[theirs.findIndex((x) => x.text === theLineWasSaid(cleanText(f.said), theirs as any)?.text)];
       if (l) figure.set(l.id, Number(f.count));
       return l;
     });

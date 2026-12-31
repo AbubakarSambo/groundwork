@@ -1,3 +1,4 @@
+import { aNumberInWords } from '../engagement/a-number-in-words';
 import { withoutAStoredCount, theStoryHasSomeoneToPointTo } from './the-picture-in-plain-sentences';
 
 /**
@@ -92,4 +93,20 @@ export function theStoryWhileItIsWritten<T extends { report?: any; reportRounds?
     return out;
   };
   return { ...ground, report: story(ground.report), ...(Array.isArray(ground.reportRounds) ? { reportRounds: ground.reportRounds.map(story) } : {}) };
+}
+
+/**
+ * A PICTURE WRITTEN BEFORE ANYBODY HAD ANSWERED IS NOT SAID ONCE SOMEBODY HAS (31 December 2026). "Nobody has checked in yet, out of three
+ * people." was stored when the report was first made, and stood on a day two people had answered, until the next write. How many it was
+ * written from and how many have answered are both served beside it (behindTheAnswers), so the picture is said from those.
+ */
+export function withTheAnswersSinceNobodyHad<T extends Record<string, any>>(served: T): T {
+  const b = served?.behindTheAnswers;
+  if (!b || b.read !== 0 || !(b.answered > 0)) return served;
+  const n = aNumberInWords(b.answered);
+  const now = `${n.charAt(0).toUpperCase()}${n.slice(1)} ${b.answered === 1 ? 'person has' : 'people have'} answered, and what they said is not in this report yet.`;
+  const out: any = { ...served, behindTheAnswers: { ...b, say: null } };
+  for (const k of ['sharedPicture', 'theOpening']) if (typeof out[k] === 'string') out[k] = now;
+  if (Array.isArray(out.sharedPictureLines) && out.sharedPictureLines.length) out.sharedPictureLines = [{ ...out.sharedPictureLines[0], text: now }];
+  return out;
 }

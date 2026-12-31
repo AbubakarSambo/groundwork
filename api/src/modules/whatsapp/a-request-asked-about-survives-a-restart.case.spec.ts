@@ -38,7 +38,7 @@ describe('a request said during a check-in, on a copy of the API that did not he
     expect(h.assistant.respond).toHaveBeenLastCalledWith('org-1', 'person-1', 'yes');
     expect(h.conversation.sendMessage).not.toHaveBeenCalled();
     await h.aFreshCopy().handle('org-1', h.message('We closed two orders at Green Mart today.'), 'ours');
-    expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci-1', 'u-1', 'We closed two orders at Green Mart today.', { door: 'whatsapp' });
+    expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci-1', 'u-1', 'We closed two orders at Green Mart today.', expect.objectContaining({ door: 'whatsapp' }));
   });
 
   it('nothing she wrote is kept on the thread', async () => {
