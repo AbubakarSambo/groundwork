@@ -57,7 +57,7 @@ const ROOM = { aTurn: 8192, aReading: 8192, aRead: 32768, aLongRead: 65536 };
 const GEMINI_2_WAITS = { aTurn: 20_000, aReading: 20_000, anAnswer: 60_000, aBackgroundRead: 180_000, aWorkbook: 480_000 };
 
 export const THE_MODEL_PROFILES: Readonly<Record<string, TheModelProfile>> = {
-  'gemini-2.5-pro': { region: 'us-central1', thinking: 'tokens', thinksOnATurn: 256, thinksAtMost: 32768, room: ROOM, waits: GEMINI_2_WAITS, caches: true, aPersonTalksTo: 'gemini-2.5-flash' },
+  'gemini-2.5-pro': { region: 'us-central1', thinking: 'tokens', thinksOnATurn: 256, thinksAtMost: 32768, room: ROOM, waits: GEMINI_2_WAITS, caches: true, aPersonTalksTo: 'gemini-2.5-pro' },
   /* Flash answers fastest with no thinking at all: 0.65s to the first word against 2.3s with a 256 budget (10 September 2026). */
   'gemini-2.5-flash': { region: 'us-central1', thinking: 'tokens', thinksOnATurn: 0, thinksAtMost: 24576, room: ROOM, waits: GEMINI_2_WAITS, caches: true, aPersonTalksTo: 'gemini-2.5-flash' },
   'gemini-2.0-flash': { region: 'us-central1', thinking: 'tokens', thinksOnATurn: 0, thinksAtMost: 0, room: ROOM, waits: GEMINI_2_WAITS, caches: true, aPersonTalksTo: 'gemini-2.0-flash' },
