@@ -997,6 +997,11 @@ export class AssistantService {
     return (await whatTheyDoWithTheStep(this.engine as any, this.prompts as any, { message, waiting: question }).catch(() => 'answers' as const)) !== 'something_else';
   }
 
+  /** Whether a message answers the question a check-in just asked, by the same reading. With no model it is not known to, and goes where it was read. */
+  async itAnswersWhatACheckInAsked(message: string, question: string): Promise<boolean> {
+    return (await whatTheyDoWithTheStep(this.engine as any, this.prompts as any, { message, waiting: question }, 'something_else').catch(() => 'something_else' as const)) !== 'something_else';
+  }
+
   /**
    * ASK ON WHATSAPP AND BY EMAIL TAKE ONE ROAD (Halden quarter test, round 2, change B). Both run the same `respond`, inside the door that
    * says which channel it is (the answer from the record is written for it), and a shrug is never sent to a screen (round 1, I-01). The

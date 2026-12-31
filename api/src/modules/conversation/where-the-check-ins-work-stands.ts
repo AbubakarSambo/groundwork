@@ -23,7 +23,7 @@ import { SAID_AND_NOT_READ_YET } from './who-may-read-a-line';
  *   - each aim this reader may read (`targetsFor`, the one rule for whose number is whose), counted now from its items as the board
  *     counts it (`theAimsCountedNow`), with each person's share as this reader reads the shares (`theSharesThisReaderReads`): "Three of the
  *     four depots are said to be live (Nairobi, Nakuru and Kisumu)", "Kito holds the Nakuru depot, which is said to be live";
- *   - every other item they may read (who-may-read-a-record.ts), with where it stands in plain words, never the name of a stage, and its day;
+ *   - every other item of theirs (who-may-read-a-record.ts, and isTheirs below), with where it stands in plain words, never the name of a stage, and its day;
  *   - what the record holds on each of those items, read through the one reader Ask and the report read it through (the-work-on-record.ts):
  *     its value, its dates and what is asked, and what is filed on it, the filings by the board's rule (whoever runs it reads every one,
  *     anybody else what they added). The 21 December demo run (F5.E3, F4.E1, F5.E1): the check-in was handed each item's name, stage and due
@@ -38,6 +38,11 @@ import { SAID_AND_NOT_READ_YET } from './who-may-read-a-line';
  * application with their values and dates, answered "Yes, the rest is right", and was asked "What is the current status and value of each of
  * those requests?". Ngozi's opening named her three bills, and the next question was "How many bills are you following?". What they said
  * counted as held, but what Groundwork said to them and they confirmed did not, so both were asked again.
+ *
+ * A PERSON IS HANDED THEIR OWN WORK, AND A COLLEAGUE'S ONLY ONCE THEY SPEAK OF IT (production, 31 December 2026). Every item in the check-in was
+ * handed to everybody, with the reader's own marked and nothing said of the rest. An officer who handles letters was asked about each of a
+ * colleague's three duty exemptions, guessed, and agreed that all three waited for the boss, which went on record against what the colleague
+ * had said a minute before. Whoever runs the check-in is still handed all of it.
  *
  * WHO READS WHAT. An item's owner is never named here: whose a piece of work is reaches the reader only through the shares, as the board
  * gives them. Where people in the check-in do not see each other, a person is handed their own items only, so a colleague's work never
@@ -106,9 +111,13 @@ export async function whereTheCheckInsWorkStands(
     aimLines.push([`- ${String(a.name ?? '').trim()}.`, read.says, ...read.shares].filter(Boolean).join(' '));
   }
 
-  /* EVERY OTHER ITEM THEY MAY READ, each fact said by the one renderer from the account cut for them: where it stands and on whose word, its
+  /* EVERY OTHER ITEM THAT IS THEIRS, or that they have spoken of in this conversation, each fact said by the one renderer from the account cut for them: where it stands and on whose word, its
      due day, what the record holds on it, what is filed on it, its waits, and what was said of it since, this conversation included. */
+  const me = checkIn.participantId;
+  const isTheirs = (i: (typeof items)[number]) => runsIt || !i.ownerParticipantId || i.ownerParticipantId === me
+    || i.waits.some((w) => w.open && w.onParticipantId === me) || (!!checkIn.id && i.saidSince.some((l) => l.checkInId === checkIn.id));
   const itemLines = items
+    .filter(isTheirs)
     .filter((i) => !counts.has(String(theAimOnAnItem(i.record?.fields)?.objectiveId ?? '')))
     .map((i) => {
       const theirs: APart[] = i.ownerParticipantId === checkIn.participantId ? [{ text: 'It is theirs. ' }] : [];
