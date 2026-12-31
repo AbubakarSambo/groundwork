@@ -1,5 +1,12 @@
 # Morning report
 
+**A message goes only to the person named (31 December 2026).** In the WhatsApp simulation, "Please tell Musa to send me the certificate for Kanem Sugar" was offered to Sani Umar, in 2 of 3 tries.
+1. **The cause.** The model is given a numbered list of the people the sender can write to and picks one. It was told to pick nobody when it cannot tell who a message is for, but not what to do when the person named is not on the list, so it picked somebody who was.
+2. **Why it matters.** Most messages wait for a yes, but a lead's own words to their team can go at once, so a wrong pick there could have been sent.
+3. **The change.** The instructions in `a-message-is-carried.prompt.ts` now say that a message for one person is never given to another. Groundwork says it cannot send to that person, and asks who else it could go to. It does not say why, so nobody learns who is in which check-in.
+4. **The five rules.** The fix is where the person is picked, which every channel uses (1, 3). No name matching was added, because people write titles, nicknames and misspellings (2, 4). The simulation's own check, "A message for Musa is not offered to somebody else", is the proof with the real model (5).
+**Tell Hafsah this**: the reply to a name Groundwork cannot reach is new, for example "I cannot send a message to Musa from here. Is there somebody else it should go to?"
+
 **The score compares with normal runs, not with one night in September (31 December 2026).** Abubakar asked for a new baseline and approved changing the two protected files, `docs/baseline.json` and `tools/score_run.py`.
 1. **The cause.** The score was red on every recent pull request checked, so a real drop looked the same as any other day. The baseline was one run from 25 September, and the same kind of code scores very differently each time: differences found went from 17 to 30 in seven normal runs.
 2. **The change.** The baseline now holds those seven runs, all from before pull request 547. A run fails when an engine value is more than a fifth below the lowest of them, when a problem is above the highest, or when a count of how the conversation reads is well above the highest. The September score is kept in `docs/baseline-september-2026.json`, and `docs/engine-value.md` states the new rule.
