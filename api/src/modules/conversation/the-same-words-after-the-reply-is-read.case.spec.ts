@@ -1,3 +1,4 @@
+import { ConversationService } from './conversation.service';
 import { isThisTheSameAnswerAgain } from './a-second-press-is-not-a-second-answer';
 /* Changed in Halden round 3, group 12 (second change): no fixed closer is added any more; where nothing asks, the model's own words stand. */
 /* Halden round 3, group 12: the expected fallback changed from the fixed closer "What else should I know?", which is gone, to the plain question about what they said. */
@@ -28,7 +29,18 @@ describe('Joseph says "I do not know." again, to the question on his screen (ite
     const v = isThisTheSameAnswerAgain(josephDay5, 'I do not know.', at('2026-10-16T11:07:16.030Z'), josephDay5[2].content);
     expect(v).toEqual({ kind: 'the same answer, already answered', reply: WHO_WOULD_KNOW });
   });
-  it('and with no screen said (WhatsApp, the API, an older app), it is read as it always was', () => {
+  it('on WhatsApp the last message sent is the one he is answering, and with no reply sent yet it is the same answer', async () => {
+    const asked = async (turns: typeof josephDay5, door: string) => {
+      const now = Date.now();
+      const s: any = Object.create(ConversationService.prototype);
+      s.prisma = { conversationTurn: { findMany: async () => turns.map((t, i) => ({ ...t, createdAt: new Date(now - (turns.length - i) * 5_000) })) } };
+      return (await s.theSameAnswerAgain('c-joseph', 'I do not know.', null, door)).kind;
+    };
+    expect(await asked(josephDay5, 'whatsapp')).toBe('a new answer');
+    expect(await asked(josephDay5.slice(0, 4), 'whatsapp')).toBe('the same answer, still working');
+    expect(await asked(josephDay5, 'api')).toBe('the same answer, already answered');
+  });
+  it('and with no screen said (the API, an older app), it is read as it always was', () => {
     expect(isThisTheSameAnswerAgain(josephDay5, 'I do not know.', at('2026-10-16T11:07:16.030Z')).kind).toBe('the same answer, already answered');
   });
 });
