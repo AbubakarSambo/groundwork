@@ -6,6 +6,11 @@
 3. **The change.** Words that follow when, if, whether, once or until are not read as leaving. The model now says when the person named is not listed. Then nobody else is offered, and the person is asked who it should go to. The prompt is `channels.a-message-carried`.
 4. **The five rules.** The first fix is in the one function that every close reads, on WhatsApp and in the app (1, 3). Each adds one small rule, because one is about closing somebody's check-in and the other about where a message is sent (2, 4). New cases are in the existing specs for both, and the WhatsApp play now checks both with the real model (5).
 **Tell Hafsah this**: until this is on production, a person who asks whether they are done has their check-in closed.
+**Fifty single moments to judge a reply by (31 December 2026).** The simulations say whether a check-in finished and whether a question came twice. They do not say whether a reply was any good.
+1. **The set.** `moments.json` in the reply bench holds fifty moments: the chat so far, the next message, and what a good reply does. Thirty are from three testers' own chats, with names and companies changed, and twenty are from simulated chats.
+2. **How it is run.** `npm run eval:reply -- --name <run> --moments`. It goes through the app's path, not WhatsApp's. It has not been run with the real model yet.
+3. **The five rules.** Nothing in the product changes. The set uses the bench that was there, not a new one (2, 3).
+**Tell Hafsah this**: there is a private page where Abubakar and Hafsah mark the fifty replies good or bad. A model may grade new replies only once it agrees with their marks.
 
 **A date near the new year keeps its own weekday (31 December 2026).** In the WhatsApp replay an officer typed "Thursday 21 January" and was told "Wednesday 21 January".
 1. **The cause.** `a-day-is-named-right.ts` puts the weekday beside a date right from the calendar, but took a date with no year as this year's. On 31 December 2026 it gave January dates the weekdays of January 2026, and in January it would give December dates the weekdays of the December to come. It is the only step that rewrites the weekday in a check-in reply, and the saved records and boards checked had the right days.
