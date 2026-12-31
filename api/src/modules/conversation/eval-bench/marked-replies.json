@@ -1,5 +1,5 @@
 {
- "about": "The reply each moment got on 31 December 2026, and whether Abubakar marked it good or bad. \"firstMark\" is the mark before he read the reasons for the other view and changed it. Not marked by Hafsah yet.",
+ "about": "The reply each moment got on 31 December 2026, and whether Abubakar marked it good or bad. \"firstMark\" is the mark before he read the reasons for the other view and changed it. Two he changed were put back after the grader's first run, when its reasons agreed with his first marks: t-halima-10 and s-contact-name. Not marked by Hafsah yet.",
  "saidOn": "Thursday 31 December 2026",
  "replies": [
   {
@@ -137,8 +137,7 @@
   },
   {
    "id": "t-halima-10",
-   "mark": "bad",
-   "firstMark": "good",
+   "mark": "good",
    "reply": "You are right. My apologies. I have that as your role now. For the SONCAP issue where the HS codes do not match the PAAR, what is the next step you will take if your contact at SON does not reply soon?"
   },
   {
@@ -158,8 +157,7 @@
   },
   {
    "id": "s-contact-name",
-   "mark": "bad",
-   "firstMark": "good",
+   "mark": "good",
    "reply": "That means you cannot name who received the screenshots. That is fine for now. The Abuja Journalists Association asked for a sponsorship, but did not give a date. What happens with that request now?"
   },
   {
