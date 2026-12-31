@@ -28,6 +28,7 @@ A version can also be `dir=<api folder of another working copy>`, and parts comb
 |---|---|
 | `cases.json` | The dataset: 48 invented cases: 30 matrix (5 personas by 6 scenarios), 14 with a known right answer, 4 first check-ins. A case is a second weekly session unless it says `first`. |
 | `moments.json` | Fifty single moments from office check-ins on WhatsApp: 30 from three testers' own chats, with permission and with every name and company changed (`"source": "real"`), 20 from simulated chats. Each has the chat so far, the next message, what a good reply does and, where code can tell, what it must and must not say. |
+| `marked-replies.json`, `grade.ts` | A person's mark, good or bad, on one reply to each moment, and the grader that has to match them. `npm run eval:reply:grade` tests it; `npm run eval:reply:grade -- --run <name>` grades a run of the moments. Its grades count only while the test passes: 41 of 50 marks, and 8 in 10 of the good and of the bad. |
 | `target.ts` | Seeds a case and calls `ConversationService.sendMessageStream`, the chat screen's path. |
 | `checks.ts` | Exact code checks. Length limits and label and jargon patterns are read from the product. |
 | `judge.ts` | Four single-quality judges (1 to 3, with a reason) and the pairwise judge, on `gemini-2.5-pro`. |
