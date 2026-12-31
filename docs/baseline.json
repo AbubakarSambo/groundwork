@@ -1,48 +1,257 @@
 {
- "files": 24,
- "problems": {
-  "slot names glued to answers": 734,
-  "internal labels shown (initiator, Participant A, the person who set this up)": 1153,
-  "machine table words shown (FIELD:, standing:, by kind -, answered ·)": 1461,
-  "sentence starting in lower case": 579,
-  "\"nothing contradicts\" then differences": 104,
-  "name with a stray full stop": 122,
-  "\"1 people\"": 61,
-  "role description used as a name": 312,
-  "text cut mid-word": 48,
-  "participant report carries the lead's judgement": 21,
-  "report with no judgement": 8
- },
- "problems_in_scenarios": {
-  "slot names glued to answers": 24,
-  "internal labels shown (initiator, Participant A, the person who set this up)": 24,
-  "machine table words shown (FIELD:, standing:, by kind -, answered ·)": 16,
-  "sentence starting in lower case": 24,
-  "\"nothing contradicts\" then differences": 22,
-  "name with a stray full stop": 19,
-  "\"1 people\"": 7,
-  "role description used as a name": 1,
-  "text cut mid-word": 8
- },
- "engine_value": {
-  "proof asked for (turns)": 42,
-  "past words brought back (turns)": 25,
-  "specific detail asked for (turns)": 88,
-  "blocker checked: who, what was tried, by when (turns)": 37,
-  "differences found (reports)": 29,
-  "agreements found (reports)": 56,
-  "per-person findings (reports)": 81,
-  "patterns found": 100,
-  "commitments recorded": 33,
-  "central question present (reports)": 29,
-  "judgement present (reports)": 21
- },
- "conversation": {
-  "Groundwork turns": 747,
-  "turns that ask more than one question": 37,
-  "curt turns (under 5 words, not a question)": 0,
-  "jargon in Groundwork's turns": 42,
-  "jargon in reports and boards": 511,
-  "average words per Groundwork turn": 26.4
+ "about": "Seven full runs of the 24 scenarios on GitHub before pull request 547, named by run. tools/score_run.py works out the middle and the limits from them. The score of 25 September is in baseline-september-2026.json.",
+ "runs": {
+  "52617710811, 29 December 2026": {
+   "problems": {
+    "slot names glued to answers": 0,
+    "internal labels shown (initiator, Participant A, the person who set this up)": 0,
+    "machine table words shown (FIELD:, standing:, by kind -, answered ·)": 0,
+    "sentence starting in lower case": 0,
+    "\"nothing contradicts\" then differences": 0,
+    "name with a stray full stop": 0,
+    "\"1 people\"": 0,
+    "role description used as a name": 0,
+    "text cut mid-word": 0,
+    "participant report carries the lead's judgement": 0,
+    "report with no judgement": 0
+   },
+   "engine_value": {
+    "proof asked for (turns)": 61,
+    "past words brought back (turns)": 32,
+    "specific detail asked for (turns)": 85,
+    "blocker checked: who, what was tried, by when (turns)": 43,
+    "differences found (reports)": 30,
+    "agreements found (reports)": 22,
+    "per-person findings (reports)": 86,
+    "patterns found": 80,
+    "commitments recorded": 51,
+    "central question present (reports)": 29,
+    "judgement present (reports)": 29
+   },
+   "conversation": {
+    "Groundwork turns": 817,
+    "turns that ask more than one question": 2,
+    "curt turns (under 5 words, not a question)": 0,
+    "jargon in Groundwork's turns": 12,
+    "jargon in reports and boards": 96,
+    "average words per Groundwork turn": 24.4
+   }
+  },
+  "52627733455, 29 December 2026": {
+   "problems": {
+    "slot names glued to answers": 0,
+    "internal labels shown (initiator, Participant A, the person who set this up)": 0,
+    "machine table words shown (FIELD:, standing:, by kind -, answered ·)": 0,
+    "sentence starting in lower case": 0,
+    "\"nothing contradicts\" then differences": 0,
+    "name with a stray full stop": 0,
+    "\"1 people\"": 0,
+    "role description used as a name": 0,
+    "text cut mid-word": 0,
+    "participant report carries the lead's judgement": 0,
+    "report with no judgement": 0
+   },
+   "engine_value": {
+    "proof asked for (turns)": 54,
+    "past words brought back (turns)": 34,
+    "specific detail asked for (turns)": 89,
+    "blocker checked: who, what was tried, by when (turns)": 51,
+    "differences found (reports)": 23,
+    "agreements found (reports)": 14,
+    "per-person findings (reports)": 87,
+    "patterns found": 41,
+    "commitments recorded": 65,
+    "central question present (reports)": 29,
+    "judgement present (reports)": 29
+   },
+   "conversation": {
+    "Groundwork turns": 806,
+    "turns that ask more than one question": 0,
+    "curt turns (under 5 words, not a question)": 0,
+    "jargon in Groundwork's turns": 13,
+    "jargon in reports and boards": 87,
+    "average words per Groundwork turn": 25.6
+   }
+  },
+  "52655729903, 30 December 2026": {
+   "problems": {
+    "slot names glued to answers": 0,
+    "internal labels shown (initiator, Participant A, the person who set this up)": 0,
+    "machine table words shown (FIELD:, standing:, by kind -, answered ·)": 0,
+    "sentence starting in lower case": 0,
+    "\"nothing contradicts\" then differences": 0,
+    "name with a stray full stop": 0,
+    "\"1 people\"": 0,
+    "role description used as a name": 0,
+    "text cut mid-word": 0,
+    "participant report carries the lead's judgement": 0,
+    "report with no judgement": 0
+   },
+   "engine_value": {
+    "proof asked for (turns)": 55,
+    "past words brought back (turns)": 30,
+    "specific detail asked for (turns)": 87,
+    "blocker checked: who, what was tried, by when (turns)": 43,
+    "differences found (reports)": 28,
+    "agreements found (reports)": 16,
+    "per-person findings (reports)": 87,
+    "patterns found": 68,
+    "commitments recorded": 56,
+    "central question present (reports)": 29,
+    "judgement present (reports)": 29
+   },
+   "conversation": {
+    "Groundwork turns": 811,
+    "turns that ask more than one question": 0,
+    "curt turns (under 5 words, not a question)": 0,
+    "jargon in Groundwork's turns": 21,
+    "jargon in reports and boards": 220,
+    "average words per Groundwork turn": 24.5
+   }
+  },
+  "52695138326, 30 December 2026": {
+   "problems": {
+    "slot names glued to answers": 0,
+    "internal labels shown (initiator, Participant A, the person who set this up)": 1,
+    "machine table words shown (FIELD:, standing:, by kind -, answered ·)": 0,
+    "sentence starting in lower case": 0,
+    "\"nothing contradicts\" then differences": 0,
+    "name with a stray full stop": 0,
+    "\"1 people\"": 0,
+    "role description used as a name": 0,
+    "text cut mid-word": 0,
+    "participant report carries the lead's judgement": 0,
+    "report with no judgement": 0
+   },
+   "engine_value": {
+    "proof asked for (turns)": 58,
+    "past words brought back (turns)": 38,
+    "specific detail asked for (turns)": 96,
+    "blocker checked: who, what was tried, by when (turns)": 45,
+    "differences found (reports)": 22,
+    "agreements found (reports)": 19,
+    "per-person findings (reports)": 87,
+    "patterns found": 54,
+    "commitments recorded": 57,
+    "central question present (reports)": 29,
+    "judgement present (reports)": 29
+   },
+   "conversation": {
+    "Groundwork turns": 833,
+    "turns that ask more than one question": 1,
+    "curt turns (under 5 words, not a question)": 0,
+    "jargon in Groundwork's turns": 17,
+    "jargon in reports and boards": 105,
+    "average words per Groundwork turn": 25.5
+   }
+  },
+  "52703268782, 30 December 2026": {
+   "problems": {
+    "slot names glued to answers": 0,
+    "internal labels shown (initiator, Participant A, the person who set this up)": 0,
+    "machine table words shown (FIELD:, standing:, by kind -, answered ·)": 0,
+    "sentence starting in lower case": 0,
+    "\"nothing contradicts\" then differences": 0,
+    "name with a stray full stop": 0,
+    "\"1 people\"": 0,
+    "role description used as a name": 0,
+    "text cut mid-word": 0,
+    "participant report carries the lead's judgement": 0,
+    "report with no judgement": 0
+   },
+   "engine_value": {
+    "proof asked for (turns)": 55,
+    "past words brought back (turns)": 31,
+    "specific detail asked for (turns)": 92,
+    "blocker checked: who, what was tried, by when (turns)": 54,
+    "differences found (reports)": 25,
+    "agreements found (reports)": 17,
+    "per-person findings (reports)": 87,
+    "patterns found": 43,
+    "commitments recorded": 72,
+    "central question present (reports)": 29,
+    "judgement present (reports)": 29
+   },
+   "conversation": {
+    "Groundwork turns": 812,
+    "turns that ask more than one question": 0,
+    "curt turns (under 5 words, not a question)": 0,
+    "jargon in Groundwork's turns": 6,
+    "jargon in reports and boards": 93,
+    "average words per Groundwork turn": 25.3
+   }
+  },
+  "52738835975, 30 December 2026": {
+   "problems": {
+    "slot names glued to answers": 0,
+    "internal labels shown (initiator, Participant A, the person who set this up)": 0,
+    "machine table words shown (FIELD:, standing:, by kind -, answered ·)": 0,
+    "sentence starting in lower case": 0,
+    "\"nothing contradicts\" then differences": 0,
+    "name with a stray full stop": 0,
+    "\"1 people\"": 0,
+    "role description used as a name": 0,
+    "text cut mid-word": 0,
+    "participant report carries the lead's judgement": 0,
+    "report with no judgement": 0
+   },
+   "engine_value": {
+    "proof asked for (turns)": 62,
+    "past words brought back (turns)": 35,
+    "specific detail asked for (turns)": 75,
+    "blocker checked: who, what was tried, by when (turns)": 39,
+    "differences found (reports)": 17,
+    "agreements found (reports)": 19,
+    "per-person findings (reports)": 86,
+    "patterns found": 50,
+    "commitments recorded": 60,
+    "central question present (reports)": 29,
+    "judgement present (reports)": 29
+   },
+   "conversation": {
+    "Groundwork turns": 817,
+    "turns that ask more than one question": 0,
+    "curt turns (under 5 words, not a question)": 1,
+    "jargon in Groundwork's turns": 11,
+    "jargon in reports and boards": 97,
+    "average words per Groundwork turn": 24.5
+   }
+  },
+  "52789511670, 30 December 2026": {
+   "problems": {
+    "slot names glued to answers": 0,
+    "internal labels shown (initiator, Participant A, the person who set this up)": 0,
+    "machine table words shown (FIELD:, standing:, by kind -, answered ·)": 0,
+    "sentence starting in lower case": 0,
+    "\"nothing contradicts\" then differences": 0,
+    "name with a stray full stop": 0,
+    "\"1 people\"": 0,
+    "role description used as a name": 0,
+    "text cut mid-word": 0,
+    "participant report carries the lead's judgement": 0,
+    "report with no judgement": 0
+   },
+   "engine_value": {
+    "proof asked for (turns)": 61,
+    "past words brought back (turns)": 42,
+    "specific detail asked for (turns)": 103,
+    "blocker checked: who, what was tried, by when (turns)": 60,
+    "differences found (reports)": 25,
+    "agreements found (reports)": 21,
+    "per-person findings (reports)": 87,
+    "patterns found": 50,
+    "commitments recorded": 72,
+    "central question present (reports)": 28,
+    "judgement present (reports)": 29
+   },
+   "conversation": {
+    "Groundwork turns": 805,
+    "turns that ask more than one question": 0,
+    "curt turns (under 5 words, not a question)": 0,
+    "jargon in Groundwork's turns": 23,
+    "jargon in reports and boards": 113,
+    "average words per Groundwork turn": 24.9
+   }
+  }
  }
 }
