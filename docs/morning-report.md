@@ -1,5 +1,10 @@
 # Morning report
 
+**"5 p.m. today" is not a sentence starting in lower case (31 December 2026).** Pull request 550 corrected this in the scorer and missed the two copies of the same rule, so the test that compares them failed on staging. GitHub had not run that test for 550, because it reads the scorer as a file.
+1. **The change.** The rule now reads the same in `a-line-a-person-can-read.ts` and `existing-clients-compare.ts` as in `tools/score_run.py`.
+2. **What it fixes for people.** Groundwork tidies its own sentences by this rule, so in a conversation "You said the file goes out by 5 p.m. today." lost its "today", and "by 5 p.m. today?" was sent as "by 5 p.m. Today?".
+3. **The five rules.** The pattern is fixed everywhere it is written (1, 3), with no new guard (2). The comparing test passes again, and "5 p.m. today" is a case in it (5).
+
 **The score compares with normal runs, not with one night in September (31 December 2026).** Abubakar asked for a new baseline and approved changing the two protected files, `docs/baseline.json` and `tools/score_run.py`.
 1. **The cause.** The score was red on every recent pull request checked, so a real drop looked the same as any other day. The baseline was one run from 25 September, and the same kind of code scores very differently each time: differences found went from 17 to 30 in seven normal runs.
 2. **The change.** The baseline now holds those seven runs, all from before pull request 547. A run fails when an engine value is more than a fifth below the lowest of them, when a problem is above the highest, or when a count of how the conversation reads is well above the highest. The September score is kept in `docs/baseline-september-2026.json`, and `docs/engine-value.md` states the new rule.
