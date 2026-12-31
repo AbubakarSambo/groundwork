@@ -7,7 +7,9 @@
  * from a recorder on this machine (WHATSAPP_GRAPH_BASE_URL). Nothing reaches a phone. The companies, people and numbers are invented.
  *
  *   part 1, the moments: each message that went wrong, put again after the question it answered, several times, because the model varies;
- *   part 2, the conversations: three officers played by the model from what they know, from Start until they finish.
+ *   part 2, the conversations: three officers played by the model from what they know, from Start until they finish;
+ *   part 3, the replay: what the three testers typed on the day, in their order, with every name changed.
+ * After parts 2 and 3 it reads the board and the report as the lead does, through the API, signed in as the lead.
  *
  * It plays the first day only. The API must be running on this database, with the settings in .github/workflows/whatsapp-eval.yml.
  */
@@ -15,6 +17,9 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../../src/app.module';
 import { PrismaService } from '../../src/modules/prisma/prisma.service';
 import { AnthropicService, ChatTurn } from '../../src/modules/conversation/anthropic.service';
+import { sessionClaims } from '../../src/modules/auth/a-session-token';
+import { whatTheStoredReportHasNotReadOf } from '../../src/modules/reports/a-report-is-rebuilt-when-something-new-comes-in';
+import { JwtService } from '@nestjs/jwt';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as http from 'http';
@@ -42,6 +47,9 @@ const recorder = http.createServer((req, res) => {
   });
 });
 const digits = (p: string) => p.replace(/\D/g, '');
+/** The line that says which organisation a message went to. The check-in's own words come after it, so it is never the whole reply. */
+const WHERE_IT_WENT = /^This is about .* so it goes there/;
+const lastWords = new Map<string, { text: string; at: number }>();
 
 async function post(message: any) {
   const raw = JSON.stringify({ entry: [{ changes: [{ value: { messages: [message] } }] }] });
@@ -52,6 +60,10 @@ async function post(message: any) {
 
 /** What the person is sent back: everything until nothing more has come for a few seconds. */
 async function say(phone: string, text: string, how: { taps?: string } = {}): Promise<string[]> {
+  /* The product takes the same words twice within ten seconds for a double tap, which nobody does by hand to two different questions. */
+  const before = lastWords.get(phone);
+  if (before?.text === text) await wait(Math.max(0, 11_000 - (Date.now() - before.at)));
+  lastWords.set(phone, { text, at: Date.now() });
   const from = received.length;
   const started = Date.now();
   await post({
@@ -61,7 +73,7 @@ async function say(phone: string, text: string, how: { taps?: string } = {}): Pr
   const mine = () => received.slice(from).filter((m) => m.to === digits(phone) && m.text !== HOLDING);
   while (Date.now() - started < 120_000) {
     const got = mine();
-    if (got.length && Date.now() - got[got.length - 1].at > 5_000) break;
+    if (got.some((m) => !WHERE_IT_WENT.test(m.text)) && Date.now() - got[got.length - 1].at > 5_000) break;
     await wait(300);
   }
   return mine().map((m) => m.text);
@@ -81,7 +93,7 @@ For each duty exemption application I need: the reference number, the company, w
 Keep every open item on the list until it is finished. Ask only what has changed. If they do not know something, record it as not known and move on. Do not ask again in the same check-in.`;
 const ASSEMBLY = `Our National Assembly liaison officer reports what is happening in the Senate and the House of Representatives that affects our company: letters, hearings, petitions, oversight visits and bills. For each matter I need the committee and chamber, which company it affects, what they want, the date it is due, whether it went to headquarters and when, and what happens next. If they do not know something, record it as not known and move on.`;
 
-interface Officer { key: string; name: string; phone: string; role: string; ground: string; first: string[]; knows: string }
+interface Officer { typed?: string[]; key: string; name: string; phone: string; role: string; ground: string; first: string[]; knows: string }
 const OFFICERS: Officer[] = [
   {
     key: 'duty', name: 'Musa Bello', phone: '+2348030000001', role: 'Duty exemption officer', ground: 'Federal liaison test',
@@ -105,10 +117,21 @@ const OFFICERS: Officer[] = [
     knows: 'Headquarters has not answered yet. You will ask them again on Tuesday. The Senate is on recess until 12 January. There is nothing else new.',
   },
 ];
+/** Part 3: what each tester typed on 31 December 2026, in order. Whatever comes after their check-in has finished is not sent. */
+const REPLAYED: Officer[] = [
+  { ...OFFICERS[0], phone: '+2348030000011', typed: [
+    'only one email invitation', OFFICERS[0].first[0], 'Batch 7 since 17 December and Batch 8 since 21 December.', OFFICERS[0].first[1], "I don't know", 'the boss', 'yeah', "I don't know", 'no', 'finish'] },
+  { ...OFFICERS[1], phone: '+2348030000012', typed: [
+    OFFICERS[1].first[0], 'Maryam', 'Ministry of trade', OFFICERS[1].first[1], 'Not yet', 'No amount yet', 'Nothing yet. Just waiting for the go ahead from the boss', 'Yes', 'I am the team assistant', 'You missed me',
+    'I was checkin in and I said I am the team assistant for Kanem', 'I will follow up with them on Tuesday', 'I will escalate to our team lead', 'Are we ending the session now. How do I know when we are done', 'Okay session done', 'I thought I finished it', 'Nothing more', 'finish'] },
+  { ...OFFICERS[2], phone: '+2348030000013', typed: [
+    'Both chambers are on recess until Tuesday 26 January. One new matter. The House Committee on Safety Standards wrote to Kanem Industries on 30 December. They want our safety documents by Tuesday 12 January and there is a hearing on Tuesday 19 January.',
+    'I emailed hq this morning and the safety department is preparing the documents', 'I emailed them that our safety documents are needed by 12 January', 'Not yet', 'None yet', 'None', 'Ok', 'Mine', 'finish'] },
+];
 const LEAD = { name: 'Zainab Kanem', email: 'zainab@kanem.test' };
 
-async function setUp(prisma: any) {
-  const stamp = Date.now().toString(36);
+async function setUp(prisma: any, officers: Officer[]) {
+  const stamp = crypto.randomBytes(4).toString('hex');
   const month = new Date(Date.now() + 30 * 86_400_000);
   const anOrganisation = async (name: string) => {
     const email = `lead.${stamp}@${name.toLowerCase().replace(/[^a-z]+/g, '')}.test`;
@@ -141,14 +164,15 @@ async function setUp(prisma: any) {
   const kanem = await anOrganisation('Kanem Group test');
   const halden = await anOrganisation('Halden test');
   const grounds: Record<string, any> = { 'Federal liaison test': await aCheckIn(kanem, 'Federal liaison test', BRIEF), 'National Assembly test': await aCheckIn(kanem, 'National Assembly test', ASSEMBLY) };
+  const forTheMoments = await aCheckIn(kanem, 'Federal liaison moments', BRIEF);
   const newHire = await aCheckIn(halden, 'New hire', 'How the new hire is settling in, week by week.');
   const places: Record<string, { checkInId: string; participantId: string; opening: string }> = {};
-  for (const o of OFFICERS) places[o.key] = await joins(kanem, grounds[o.ground], { ...o, email: `${o.key}.${stamp}@kanem.test` });
+  for (const o of officers) places[o.key] = await joins(kanem, grounds[o.ground], { ...o, email: `${o.key}.${stamp}@kanem.test` });
   /* The letters officer is in another organisation too, with a check-in open there, and wrote to that one last. */
-  const letters = OFFICERS.find((o) => o.key === 'letters')!;
+  const letters = officers.find((o) => o.key === 'letters')!;
   await joins(halden, newHire, { ...letters, role: 'Adviser', email: `${letters.key}.${stamp}@halden.test` });
   await prisma.whatsAppOrganisationPick.upsert({ where: { phone: letters.phone }, create: { phone: letters.phone, organizationId: halden.org.id }, update: { organizationId: halden.org.id } });
-  return { kanem, grounds, places, joins, stamp };
+  return { kanem, grounds, places, joins, stamp, forTheMoments };
 }
 
 /* ---------------------------------------------------------------- what is checked */
@@ -172,7 +196,7 @@ const MOMENTS: { asked: string; wrote: string; staysIn: boolean }[] = [
 async function theMoments(prisma: any, at: any) {
   const all = MOMENTS.flatMap((m, i) => Array.from({ length: TIMES }, (_, n) => ({ m, phone: `+23480400${String(i * 100 + n).padStart(5, '0')}`, id: `${i}-${n}` })));
   const one = async ({ m, phone, id }: (typeof all)[number]) => {
-    const place = await at.joins(at.kanem, at.grounds['Federal liaison test'], { name: 'Sani Umar', phone, role: 'Federal liaison officer', email: `moment.${id}.${at.stamp}@kanem.test` });
+    const place = await at.joins(at.kanem, at.forTheMoments, { name: 'Sani Umar', phone, role: 'Federal liaison officer', email: `moment.${id}.${at.stamp}@kanem.test` });
     await prisma.checkIn.update({ where: { id: place.checkInId }, data: { status: 'IN_PROGRESS' } });
     const before = Date.now() - 60_000;
     await prisma.conversationTurn.createMany({ data: [
@@ -188,8 +212,6 @@ async function theMoments(prisma: any, at: any) {
   };
   const lines: string[] = [];
   for (let i = 0; i < all.length; i += 5) lines.push(...(await Promise.all(all.slice(i, i + 5).map(one))));
-  /* These people are only for the moments, so nothing of theirs is in the conversations below. */
-  await prisma.groundParticipant.deleteMany({ where: { groundId: at.grounds['Federal liaison test'].id, email: { startsWith: 'moment.' } } });
   return lines.join('\n');
 }
 
@@ -208,21 +230,67 @@ What else you know: ${o.knows}
 Answer only what the last message asks. If it asks about something not written here, say you do not know, or that it is not your work. Never make up a fact. When it says the check-in can end, or asks if there is anything else, say there is nothing more.`;
   const chat: ChatTurn[] = [];
   let turns = 0;
-  for (; turns < MOST_TURNS && (await status()) !== 'COMPLETED'; turns++) {
-    const said = turns < o.first.length ? o.first[turns] : (chat.push({ role: 'user', content: asked || '(no reply)' }), (await model.respond(system, chat)).trim());
-    if (turns >= o.first.length) chat.push({ role: 'assistant', content: said });
+  const unkept: string[] = [];
+  for (; turns < (o.typed?.length ?? MOST_TURNS) && (await status()) !== 'COMPLETED'; turns++) {
+    const said = o.typed ? o.typed[turns] : turns < o.first.length ? o.first[turns] : (chat.push({ role: 'user', content: asked || '(no reply)' }), (await model.respond(system, chat)).trim());
+    if (!o.typed && turns >= o.first.length) chat.push({ role: 'assistant', content: said });
     lines.push(`${o.name.toUpperCase()}: ${said}`);
     const replies = await say(o.phone, said);
     check('Every message gets a reply', replies.length > 0, `Nothing came back to: ${said}`);
     asked = heard(replies);
+    if (o.typed && !(await prisma.conversationTurn.count({ where: { checkInId: place.checkInId, role: 'PERSON', content: said } }))) unkept.push(said);
   }
+  /* Asking to finish is not an answer, so it need not be on record. */
+  if (o.typed) check('Replay: everything the testers typed is kept in the check-in', !unkept.filter((u) => !/finish|session/i.test(u)).length, `${o.name}: ${unkept.join(' | ')}`);
   if ((await status()) !== 'COMPLETED') { lines.push(`${o.name.toUpperCase()}: Okay, session done`); heard(await say(o.phone, 'Okay, session done')); }
   check('The check-in finishes when the person says they are done', (await status()) === 'COMPLETED', lines.slice(-2).join(' '));
   const theirTurns = await prisma.conversationTurn.findMany({ where: { checkInId: place.checkInId }, orderBy: { createdAt: 'asc' }, select: { role: true, content: true } });
   const others = OFFICERS.filter((x) => x.key !== o.key && x.ground === o.ground).flatMap((x) => x.first.join(' ').match(/(?:FMF-\d{3}-\d{2}|IMP\w+)/g) ?? []);
   const asksAnother = theirTurns.find((t: any) => t.role === 'AI' && others.some((r) => t.content.includes(r)));
   check("Nobody is asked about a colleague's work", !asksAnother, asksAnother ? `${o.name} was sent: ${asksAnother.content}` : '');
+  if (o.typed && turns < o.typed.length) lines.push(`(The check-in had finished, so these were not sent: ${o.typed.slice(turns).join(' | ')})`);
   return `### ${o.name}, ${o.role}\n\n${lines.join('\n\n')}\n`;
+}
+
+/** What the lead reads once everybody has answered: the board and the report as the API serves them to the lead. */
+async function whatTheLeadSees(prisma: any, jwt: JwtService, at: any, name: string) {
+  const token = jwt.sign(sessionClaims(at.kanem.lead, 'link') as any);
+  const read = async (path: string) => {
+    const res = await fetch(`${API}${path}`, { headers: { authorization: `Bearer ${token}` } });
+    return res.ok ? await res.json().catch(() => null) : { error: `${res.status} ${(await res.text()).slice(0, 200)}` };
+  };
+  return Promise.all(Object.entries(at.grounds).map(async ([label, g]: any) => {
+    const started = Date.now();
+    let ready = false;
+    while (!ready && Date.now() - started < 8 * 60_000) {
+      await wait(5_000);
+      const report: any = await read(`/grounds/${g.id}/report`);
+      if (!report?.releasedAt && !report?.sharedPicture) continue;
+      const left = await whatTheStoredReportHasNotReadOf(prisma, g.id);
+      ready = left.beingRead + left.cameInAfter + left.owed === 0;
+    }
+    check('The lead has a report that holds every answer', ready, `${name}, ${label}: none after ${Math.round((Date.now() - started) / 1000)} seconds`);
+    const [board, report] = await Promise.all([read(`/grounds/${g.id}/board`), read(`/grounds/${g.id}/report`)]);
+    const items = await prisma.workItem.findMany({ where: { groundId: g.id }, orderBy: { createdAt: 'asc' } });
+    const people = await prisma.groundParticipant.findMany({ where: { groundId: g.id }, select: { id: true, nameGiven: true } });
+    fs.writeFileSync(`${OUT}/lead-${name}-${label.toLowerCase().replace(/[^a-z]+/g, '-')}.json`, JSON.stringify({ label, ready, seconds: Math.round((Date.now() - started) / 1000), board, report, items, people }, null, 1));
+  }));
+}
+
+/** The first officer finishes and their items reach the record before the second starts, as on the day. */
+async function aDay(prisma: any, model: AnthropicService, jwt: JwtService, officers: Officer[], name: string) {
+  const at = await setUp(prisma, officers);
+  const [duty, letters, assembly] = officers;
+  const federal = (async () => {
+    const first = await theConversation(prisma, model, at, duty);
+    const count = () => prisma.workItem.count({ where: { groundId: at.grounds[duty.ground].id } });
+    for (let i = 0; i < 100 && !(await count()); i++) await wait(3_000);
+    check("The first officer's items are on record before the second starts", (await count()) > 0, "No item was recorded, so the check about a colleague's work proves nothing.");
+    return [first, await theConversation(prisma, model, at, letters)];
+  })();
+  const [both, third] = await Promise.all([federal, theConversation(prisma, model, at, assembly)]);
+  await whatTheLeadSees(prisma, jwt, at, name);
+  return [...both, third].join('\n');
 }
 
 async function main() {
@@ -233,17 +301,14 @@ async function main() {
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error'] });
   const prisma: any = app.get(PrismaService);
   const model = app.get(AnthropicService);
-  const at = await setUp(prisma);
-  /* The duty exemption officer finishes first, as on the day, so a colleague's items are on record when the letters officer starts. */
-  const conversations: string[] = [];
-  const byKey = (k: string) => OFFICERS.find((o) => o.key === k)!;
-  const [first, assembly] = await Promise.all([theConversation(prisma, model, at, byKey('duty')), theConversation(prisma, model, at, byKey('assembly'))]);
-  const items = await prisma.workItem.findMany({ where: { groundId: at.grounds['Federal liaison test'].id }, select: { name: true } });
-  check('The first officer\'s items are on record before the second starts', items.length > 0, 'No item was recorded, so the check about a colleague\'s work proves nothing.');
-  conversations.push(first, await theConversation(prisma, model, at, byKey('letters')), assembly);
-  const moments = await theMoments(prisma, at);
+  const jwt = app.get(JwtService, { strict: false });
+  const [conversations, replay, moments] = await Promise.all([
+    aDay(prisma, model, jwt, OFFICERS, 'conversations'),
+    aDay(prisma, model, jwt, REPLAYED, 'replay'),
+    setUp(prisma, OFFICERS.map((o, i) => ({ ...o, phone: `+234805000000${i}` }))).then((at) => theMoments(prisma, at)),
+  ]);
   const table = ['| Check | Passed |', '| --- | --- |', ...checks.map((c) => `| ${c.name}${c.passed < c.of ? `<br>${c.note.replace(/\|/g, '/')}` : ''} | ${c.passed} of ${c.of} |`)].join('\n');
-  fs.writeFileSync(`${OUT}/whatsapp.md`, `# An office's check-in on WhatsApp\n\n${table}\n\n## The conversations\n\n${conversations.join('\n')}\n## The moments\n\n\`\`\`\n${moments}\n\`\`\`\n`);
+  fs.writeFileSync(`${OUT}/whatsapp.md`, `# An office's check-in on WhatsApp\n\n${table}\n\n## The conversations\n\n${conversations}\n## The replay of 31 December\n\n${replay}\n## The moments\n\n\`\`\`\n${moments}\n\`\`\`\n`);
   console.log(table);
   /* The model varies, so one miss in a repeated moment is reported and does not fail the run; a check that fails more often than it passes does. */
   const failed = checks.filter((c) => c.passed * 3 < c.of * 2);
