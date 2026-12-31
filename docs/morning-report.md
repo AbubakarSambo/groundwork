@@ -1,5 +1,11 @@
 # Morning report
 
+**A date near the new year keeps its own weekday (31 December 2026).** In the WhatsApp replay an officer typed "Thursday 21 January" and was told "Wednesday 21 January".
+1. **The cause.** `a-day-is-named-right.ts` puts the weekday beside a date right from the calendar, but took a date with no year as this year's. On 31 December 2026 it gave January dates the weekdays of January 2026, and in January it would give December dates the weekdays of the December to come. It is the only step that rewrites the weekday in a check-in reply, and the saved records and boards checked had the right days.
+2. **The change.** A date with no year is the one nearest today.
+3. **The five rules.** The cause is fixed where it is (1). One year rule replaces another (2). There is still one place that checks a reply's weekdays (3). It is arithmetic, so it is fixed code (4). The cases on both sides of the new year are tested, and the full API tests were run (5).
+**Tell Hafsah this**: until this is on production, check-in replies can name the wrong weekday for a date across the new year.
+
 **On WhatsApp, an officer was asked about a colleague's work, and two answers went to Ask (31 December 2026).** Abubakar had three people test an office's check-in on production by hand. Hafsa's words for it were "The conversation doesn't seem to be model led."
 1. **What happened.** Start, tapped under one organisation's message, was answered with another organisation's check-in. The officer who handles letters was asked about each of a colleague's three duty exemptions, and agreed to a muddled question, so the record says all three wait for the boss. "I am the team assistant" and "I will escalate to our team lead", each the answer to the question just asked, went to Ask and were not kept.
 2. **The causes.** The organisation was chosen by the one used last, and never by the message that was tapped, though WhatsApp says which it was. The check-in was handed every item in it, with the person's own marked and nothing said about the rest. The reading that sorts messages took one answer for a hello and the other for a message to pass on, and nothing checked that reading beside the question.
