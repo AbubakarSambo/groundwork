@@ -2435,8 +2435,12 @@ export class ConversationService {
    *
    * Both the plain and the streaming path ask this before writing anything, because a person who
    * presses twice does not know which of the two their client used.
+   *
+   * ON WHATSAPP THE LAST THING WE SENT IS ON THEIR SCREEN (31 December 2026). Nothing said so, so "I do not know." to two questions in a row was
+   * read as a second press, and the same question went back word for word, ten times running. WhatsApp's own second deliveries never get here
+   * (each message is claimed by its id), and one sent while the first is being answered joins it (sendMessage).
    */
-  private async theSameAnswerAgain(checkInId: string, message: string, onTheirScreen?: string | null) {
+  private async theSameAnswerAgain(checkInId: string, message: string, onTheirScreen?: string | null, door?: Door) {
     const recent = await this.prisma.conversationTurn.findMany({
       where: { checkInId },
       orderBy: { createdAt: 'asc' },
@@ -2450,7 +2454,7 @@ export class ConversationService {
       })),
       message,
       new Date(),
-      onTheirScreen,
+      door === 'whatsapp' ? recent[recent.length - 1]?.content : onTheirScreen,
     );
   }
 
@@ -2784,7 +2788,7 @@ export class ConversationService {
        however long ago it was said. The clock asks only when no answer is being worked on, on any copy (answeringSince). */
     const again = how.theirTurnLeftWithoutAReply
       ? ({ kind: 'the same answer, still working' } as const)
-      : await this.theSameAnswerAgain(checkIn.id, message, how.answering ?? null);
+      : await this.theSameAnswerAgain(checkIn.id, message, how.answering ?? null, how.door);
     if (again.kind === 'the same answer, already answered') {
       /*
        * AND THE SAME FLAG IT WAS SENT WITH (request 47). This said `sessionComplete: false` under a
