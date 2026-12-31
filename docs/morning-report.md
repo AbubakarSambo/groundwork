@@ -1,5 +1,12 @@
 # Morning report
 
+**On WhatsApp, the same short answer to two questions no longer gets the first question back (31 December 2026).** In the WhatsApp play, officers who said "I do not know." twice were sent the same question word for word, up to ten times.
+1. **How often.** Across the day's plays of the live code, somebody gave the same answer twice in a row 64 times, and 60 times the reply was the last one again, word for word.
+2. **The cause.** The same words within two minutes are read as a second press of the send button, and the reply already sent is handed back. In the app this was put right in October: the app says which question was on the screen. WhatsApp never said, so it was left as it was.
+3. **The change.** On WhatsApp, the last message we sent is taken as the one they are answering. A message sent while the first is still being answered still joins it, and WhatsApp's own second deliveries are still dropped by their id.
+4. **The five rules.** The cause is fixed, not the wording of the question (1). It is one line and no new rule (2, 3). It is fixed code, because it is about whether a message is kept and answered (4). A case is in the existing spec (5).
+**Tell Hafsah this**: some of the repeated questions people have seen on WhatsApp came from this, and not from the model. The person's second answer was also not kept.
+
 **A date near the new year keeps its own weekday (31 December 2026).** In the WhatsApp replay an officer typed "Thursday 21 January" and was told "Wednesday 21 January".
 1. **The cause.** `a-day-is-named-right.ts` puts the weekday beside a date right from the calendar, but took a date with no year as this year's. On 31 December 2026 it gave January dates the weekdays of January 2026, and in January it would give December dates the weekdays of the December to come. It is the only step that rewrites the weekday in a check-in reply, and the saved records and boards checked had the right days.
 2. **The change.** A date with no year is the one nearest today.
