@@ -32,7 +32,7 @@ export interface AProblem {
  * The scorer's "sentence starting in lower case". Exported on its own because the conversation
  * repairs this one without a model call (see a-sentence-starts-with-a-capital).
  */
-export const LOWER_CASE_START = /(?<=[a-z])(?<!\bvs)(?<!\betc)(?<!e\.g)(?<!i\.e)\. (?!e\.g|i\.e)[a-z]{2,}\b/g;
+export const LOWER_CASE_START = /(?<=[a-z])(?<!\bvs)(?<!\betc)(?<!e\.g)(?<!i\.e)(?<!a\.m)(?<!p\.m)\. (?!e\.g|i\.e)[a-z]{2,}\b/g;
 
 /** The scorer's PROBLEMS, one for one, in the order it lists them. */
 export const WHAT_THE_SCORER_COUNTS: AProblem[] = [
