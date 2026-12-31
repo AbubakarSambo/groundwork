@@ -4,6 +4,12 @@
 1. **The change.** The rule now reads the same in `a-line-a-person-can-read.ts` and `existing-clients-compare.ts` as in `tools/score_run.py`.
 2. **What it fixes for people.** Groundwork tidies its own sentences by this rule, so in a conversation "You said the file goes out by 5 p.m. today." lost its "today", and "by 5 p.m. today?" was sent as "by 5 p.m. Today?".
 3. **The five rules.** The pattern is fixed everywhere it is written (1, 3), with no new guard (2). The comparing test passes again, and "5 p.m. today" is a case in it (5).
+**The tests keep their own day (31 December 2026).** When it became 2027 in Nairobi, tests that nothing had touched began to fail, and they stopped pull request 553.
+1. **The cause.** Groundwork says a date's year only when it is not this year. Tests that write a date out took "this year" from the computer's clock. With the clock at midday on 1 January, 122 API tests in 53 files failed and 3 in one website file.
+2. **The change.** `tools/the-tests-day.js` makes it 31 December 2026 in every test, API and website, with the clock still running. A test about another day says which.
+3. **The five rules.** One file in place of 54 edited ones (1, 2), and one owner of the day it is in a test (3). With the computer's clock moved 200 days on, all 28,242 API tests and 6,111 website tests passed (5). Nothing in the product changes.
+4. **One real fault, found this way and not fixed here.** A customer's promise to pay on a day in another year is left out of the lead's morning and of the person's opening line. It is written "pays on Saturday 2 January 2027", and three places read it back expecting no year: `the-sales-morning-from-the-record.ts`, `the-direct-morning.ts` and `the-one-thing-today.ts`. It shows only around New Year.
+**Tell Hafsah this**: a test she writes now runs on 31 December 2026 unless it says another day.
 
 **The score compares with normal runs, not with one night in September (31 December 2026).** Abubakar asked for a new baseline and approved changing the two protected files, `docs/baseline.json` and `tools/score_run.py`.
 1. **The cause.** The score was red on every recent pull request checked, so a real drop looked the same as any other day. The baseline was one run from 25 September, and the same kind of code scores very differently each time: differences found went from 17 to 30 in seven normal runs.
