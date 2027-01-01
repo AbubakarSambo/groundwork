@@ -26,7 +26,7 @@ The next check-in also reads them, as w1, w2 and so on (`conversation/the-board-
 | --- | --- | --- |
 | `conversation/the-assessment.ts:354`, `:42`, `:480` | The read of the chat, which finds the waits | **Stays, the one reading** |
 | `conversation/conversation.service.ts:12236` `extractDependencies` | Creates (`:12412`), updates (`:12379`), and deletes what a newer reading dropped (`:12267`) | **Becomes the one writer** |
-| `conversation/a-wait-is-over-from-what-it-means.ts:290` | A second model read, of all open waits in the organisation. Ends (`:276`), moves the due day (`:390`), rewords (`:393`). Run after each check-in, each correction in Ask, each carried message, and by the risk writer | Goes, once the one reading covers it |
+| `conversation/a-wait-is-over-from-what-it-means.ts:290` | A second model read, of all open waits in the organisation. Ends (`:276`), moves the due day (`:390`), rewords (`:393`). Run after each check-in, each correction in Ask, each carried message, and by the risk writer | Shrinks to the small read below, and writes nothing itself |
 | same file `:420` | A third model read, which changes the day it began after a correction (`:441`) | Goes |
 | `board/board.listener.ts:518` | The item's reading ends waits on that item | Goes. An item that is done already ends its waits (`account/a-wait-is-open.ts`) |
 | `conversation/a-wait-is-about-its-item.ts:48` | Links a wait to an item by the moment of the message | Goes. The reading should say which item |
@@ -35,7 +35,7 @@ The next check-in also reads them, as w1, w2 and so on (`conversation/the-board-
 | `people/departure.service.ts:78` | Somebody leaves, and their waits close | Stays, through the writer |
 | `webhooks/webhooks.cron.ts:79` | Stamps that a long wait was sent to the customer's system | Stays. It changes nothing about the wait |
 
-**Settle this first.** The second read exists because another person's words, in another check-in, can end a wait. The one reading is given only what its speaker may read. So either it is also given the waits on that speaker from other check-ins, which touches privacy and is Hafsah's or Abubakar's to decide, or a small cross-check-in read stays and hands its answer to the one writer. I would keep the small read.
+**Keep a small read across check-ins.** Another person's words, in another check-in, can end a wait, and the one reading is given only what its speaker may read. So a small read across check-ins stays, and hands its answer to the one writer. Nobody is given anything they are not given today, so no privacy rule changes.
 
 ## Rules that must hold
 
@@ -77,6 +77,8 @@ The next check-in also reads them, as w1, w2 and so on (`conversation/the-board-
 - One writer. The rows marked "Goes" are deleted, with their prompts and tests replaced by tests of the same behaviour.
 - The outside readers' list is shorter, never longer.
 - All privacy tests pass untouched.
+- A wait somebody corrected stays corrected when the chat is read again, and a test proves it (rule 6).
+- The five due days people gave are scored: the record holds `due`, and the script's last line says 0 due days were not checked. A due day nobody said counts as a wrong day.
 - The marks are beaten. `npm run eval:waits -- <record>` compares a record with 41 marked check-ins (`conversation/eval-bench/waits-marks.ts`).
 
 | 41 check-ins, 26 true waits | Today | To reach |
@@ -88,6 +90,10 @@ The next check-in also reads them, as w1, w2 and so on (`conversation/the-board-
 | Wrong day | 2 | 0 |
 | Kept twice | 6 | 0 |
 
-"To reach" is my proposal. Read the number with four cautions. One reader made the marks. "Today" is what the lead's board showed in one saved run, so a wait held back from the lead counts as missed. Those runs are from before rule 4 was added to the reading, which should remove one of the four invented waits. They hold no due days, so the five due days people gave are unchecked: **your record must include them.** I did not trace why the two open waits were ended or what wrote each double.
+**How to compare.** Run the new writer three times on the 41 chats, and today's path three times on the same chats, with the same model, both read from the kept rows and not from the lead's board. Every one of the new writer's three runs has to reach the last column. The "Today" column is only a first idea, for these reasons. One reader made the marks. "Today" is what the lead's board showed in one saved run, so a wait held back from the lead counts as missed. Those runs are from before rule 4 was added to the reading, which should remove one of the four invented waits. They hold no due days, so the five due days people gave are unchecked: **your record must include them.** I did not trace why the two open waits were ended or what wrote each double.
+
+**Chats you will not see.** You can read these 41, so reaching the numbers on them is not enough. Model B marks waits in some of the 54 varied chats (`journey/many-chats`), keeps those marks back, and scores you on them. Do not ask for them or look for them.
+
+**When to stop.** If the new writer misses more than today's path, or invents a person or a day that today's path does not, it is dropped and not patched. Nothing starts until the new conversation has passed.
 
 To try a new writer, run it on `waits-chats.json`, write a plain record as the top of `waits.ts` describes, and compare. The marks fit those chats only, so a fresh scenario run cannot be scored with them.
