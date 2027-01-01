@@ -39,6 +39,14 @@ export function aDayIsNamedRight(text: string, now: Date, timeZone = 'Africa/Nai
   return { text: out, changed: out !== text };
 }
 
+/** The same for everything written in a report: each text in it, at any depth. */
+export function everyDayNamedRight<T>(value: T, now: Date): T {
+  if (typeof value === 'string') return aDayIsNamedRight(value, now).text as T;
+  if (Array.isArray(value)) return value.map((v) => everyDayNamedRight(v, now)) as T;
+  if (value && typeof value === 'object' && !(value instanceof Date)) return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, everyDayNamedRight(v, now)])) as T;
+  return value;
+}
+
 /**
  * NOTHING INSIDE QUOTATION MARKS IS CHANGED (20-day run, retest 3, D-02-R3-01): a quotation is their words as they wrote them. `change` is
  * run on each stretch of `text` outside quotation marks only. A turn is read sentence by sentence and a quotation can run across two, so

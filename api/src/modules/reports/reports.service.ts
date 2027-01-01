@@ -109,6 +109,7 @@ import { runAtOnce, READERS_WARMED_TOGETHER } from './run-at-once-with-a-cap';
 import { Syntheses, theSentenceWhileItIsWritten, withoutTheCountWhileItIsWritten, withTheAnswersSinceNobodyHad } from './the-report-is-being-written';
 import { itWasTakenFurther } from './what-they-said-they-did-about-it';
 import { everyLineTheFinalCheckPasses, type WhatTheRecordHolds } from '../conversation/the-final-check';
+import { everyDayNamedRight } from '../conversation/a-day-is-named-right';
 import { whatTheRecordHolds } from '../conversation/what-the-record-holds';
 import { whatALineOfTheirsIsCalled } from '../conversation/what-happened-to-what-they-said';
 import { OneAtATime } from './one-warm-up-at-a-time';
@@ -3037,7 +3038,8 @@ Close the report by framing - neutrally, without recommending one - the choice n
      * conversation/the-final-check.
      */
     try {
-      const stored = {
+      /* A weekday said with a date is the calendar's, whoever wrote the line: two lines of one report said Sunday and Monday for 18 January. */
+      const stored = everyDayNamedRight({
         sharedPicture: (result as any).sharedPicture,
         theOpening: (result as any).theOpening,
         agreements: (result as any).agreements,
@@ -3048,23 +3050,21 @@ Close the report by framing - neutrally, without recommending one - the choice n
         inferences,
         theJudgement: theJudgement ? theJudgement.judgement : undefined,
         overTime,
-      };
+      }, new Date());
       /* And the record in Groundwork's own sentences, which the writers were given, so a day or a status said as the record says it is held. */
       const held = await whatTheRecordHolds(this.prisma, { groundId, value: stored, codeWrote: { findings, overTime, theRecord: theRecordInSentences(theSharedAccount, labelById) }, asLabels: true });
       const checked = everyLineTheFinalCheckPasses(stored, held, { where: `report for ground ${groundId}`, log: this.logger });
-      if (checked.removed.length) {
-        const v = checked.value as typeof stored;
-        (result as any).sharedPicture = v.sharedPicture;
-        (result as any).theOpening = v.theOpening;
-        (result as any).agreements = v.agreements;
-        (result as any).divergences = v.divergences;
-        (result as any).centralQuestion = v.centralQuestion;
-        (result as any).leadershipGaps = v.leadershipGaps;
-        findings.splice(0, findings.length, ...((v.findings as any[]) ?? []));
-        inferences = v.inferences as any;
-        if (theJudgement && v.theJudgement) theJudgement.judgement = v.theJudgement;
-        overTime = v.overTime as any;
-      }
+      const v = checked.value as typeof stored;
+      (result as any).sharedPicture = v.sharedPicture;
+      (result as any).theOpening = v.theOpening;
+      (result as any).agreements = v.agreements;
+      (result as any).divergences = v.divergences;
+      (result as any).centralQuestion = v.centralQuestion;
+      (result as any).leadershipGaps = v.leadershipGaps;
+      findings.splice(0, findings.length, ...((v.findings as any[]) ?? []));
+      inferences = v.inferences as any;
+      if (theJudgement && v.theJudgement) theJudgement.judgement = v.theJudgement;
+      overTime = v.overTime as any;
     } catch (err: any) {
       this.logger.warn(`Report for ground ${groundId}: the final check did not run (${err?.message}). The report is kept as written.`);
     }

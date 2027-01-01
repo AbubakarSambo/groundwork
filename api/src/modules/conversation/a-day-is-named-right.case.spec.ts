@@ -1,4 +1,4 @@
-import { aDayIsNamedRight } from './a-day-is-named-right';
+import { aDayIsNamedRight, everyDayNamedRight } from './a-day-is-named-right';
 
 const TUESDAY_13 = new Date('2026-10-13T09:00:00+03:00');
 
@@ -36,5 +36,10 @@ describe('a day is named right, from the calendar', () => {
     expect(aDayIsNamedRight('The hearing is on Monday 19 January.', NEW_YEARS_EVE).text).toBe('The hearing is on Tuesday 19 January.');
     const behind = 'It was approved on Monday 14 December.';
     expect(aDayIsNamedRight(behind, new Date('2027-01-04T09:00:00+01:00'))).toEqual({ text: behind, changed: false });
+  });
+  it('in everything written in a report, at any depth, and never inside what somebody said', () => {
+    const now = new Date('2027-01-02T09:00:00+03:00');
+    const report = { picture: 'Omar tests it on Sunday 18 January.', moves: [{ because: 'Mei said "on Sunday 18 January".', count: 2, on: now }], question: null };
+    expect(everyDayNamedRight(report, now)).toEqual({ ...report, picture: 'Omar tests it on Monday 18 January.' });
   });
 });
