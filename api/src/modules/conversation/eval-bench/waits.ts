@@ -11,6 +11,7 @@
  * A saved run holds what the LEAD'S board shows, so a wait kept and held back from the lead counts as missed. It holds no due day at all, and
  * some waits with no day they began: those are counted as not there to check, never as right.
  */
+import { aWaitIsStillWaitedFor } from '../../account/a-wait-is-open';
 import * as fs from 'fs';
 import * as path from 'path';
 import { WAITS, type AWaitMark } from './waits-marks';
@@ -78,13 +79,13 @@ export function compare(record: ARecord): AResult {
 /** What the lead's board in a saved run holds, by person. A board calls the lead "You", and others by first name or by their part. */
 function fromABoard(board: any, whoIs: (said: string) => string | null, at: (who: string) => string, record: ARecord) {
   const began = new Map<string, any>((board?.whoWaitedOnWhom ?? []).map((w: any) => [w.id, w]));
-  const rows: { from: string; wait: AKeptWait }[] = (board?.dependencies ?? []).map((d: any) => ({ from: d.from, wait: { what: d.what, on: d.on ?? null, over: d.status === 'CLEARED', since: began.get(d.id)?.startedAt } }));
+  const rows: { from: string; wait: AKeptWait }[] = (board?.dependencies ?? []).map((d: any) => ({ from: d.from, wait: { what: d.what, on: d.on ?? null, over: !aWaitIsStillWaitedFor(d), since: began.get(d.id)?.startedAt } }));
   const listed = new Set((board?.dependencies ?? []).map((d: any) => d.id));
   for (const w of began.values()) {
     if (listed.has(w.id)) continue;
     const said = /^(.+?) (?:has been |have been )?wait(?:ing|ed) on (.+?) for (.+?) (?:since|from|on) \d/.exec(w.says);
     if (!said) throw new Error(`A wait this script cannot read: "${w.says}"`);
-    rows.push({ from: said[1], wait: { what: said[3], on: said[2], over: !!w.clearedAt, since: w.startedAt } });
+    rows.push({ from: said[1], wait: { what: said[3], on: said[2], over: !aWaitIsStillWaitedFor(w), since: w.startedAt } });
   }
   for (const r of rows) {
     const who = whoIs(r.from);
