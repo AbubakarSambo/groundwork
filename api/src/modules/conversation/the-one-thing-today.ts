@@ -265,7 +265,7 @@ export function theThingsThatMatter(r: TheRecordForOnePerson): AThingThatMatters
       });
       continue;
     }
-    const when = due ? (overdue ? `, which was due ${aDayInFull(due, today)}` : `, due ${aDayInFull(due, today)}`) : `, ${sinceTheDay(since, today)}`;
+    const when = due ? (overdue ? `, which was due ${aDayInFull(due, today)}` : `, due ${aDayInFull(due, today)}`) : `, ${w.waitingSince ? sinceTheDay(since, today) : sinceTheDay(since, today).replace('since ', 'since at least ')}`;
     out.push({
       key: `wait:${w.id}`, rank: 1, order,
       says: `${Who} is waiting on you for ${what}${when}.`,

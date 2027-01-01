@@ -1,3 +1,4 @@
+import { theDayOfAWait } from '../grounds/when-a-wait-began';
 import { Logger } from '@nestjs/common';
 import { aDayInItsZone } from '../board/a-day-said-in-full';
 import { theDayZone } from '../../common/the-organisations-own-day';
@@ -75,7 +76,7 @@ function theWaitSaid(w: AWaitInTheAccount, a: TheAccount, name: Named): string {
     : state && thing.length && thing.every((x) => theHolder.has(x)) ? `for ${holder}${state[2]}`
       : `on ${holder} ${A_MATTER.test(what) && NO_PREPOSITION.test(what) ? 'about' : 'for'} ${what}`;
   if (w.open) {
-    const since = aDay(w.began, a);
+    const since = theDayOfAWait(w, (d) => aDay(d, a));
     return `${from} ${you ? 'are' : 'is'} waiting ${waited}${since ? `, since ${since}` : ''}`;
   }
   const on = aDay(w.ended?.on, a);

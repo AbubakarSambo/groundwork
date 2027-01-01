@@ -144,7 +144,7 @@ import {
   sectionsForARunOf,
 } from './board-families';
 import { theSentenceWhileItIsWritten, theStoryWhileItIsWritten } from '../reports/the-report-is-being-written';
-import { whenAWaitBegan } from '../grounds/when-a-wait-began';
+import { theDayOfAWait, whenAWaitBegan } from '../grounds/when-a-wait-began';
 import { whoTheStoryHasNotRead } from '../reports/a-report-is-rebuilt-when-something-new-comes-in';
 import { labelsForParties, namesVisibleTo, readsWithNamesOf, eachSideGetsSomebody, plainWordsByPerson, atTheStart, withNames } from '../reports/party-labels';
 import { anAimAsASentence, yourOwnWhereYouAreTheSubject, anAimTheHolderSet, aPromiseNotAnAim } from './an-aim-is-a-sentence-about-somebody';
@@ -1525,7 +1525,7 @@ export class BoardService {
         /* No count of days (request 118, part 6): counted to the board's last change it read "2 days" beside "since 27
            September", and counted to the moment it is read it would change on opening. `sinceSays` says it. */
         daysWaiting: null,
-        sinceSays: `since ${theDayItBegan(theGlanceWait.since, recordsClock)}`,
+        sinceSays: `since ${theGlanceWait.theDayWasSaid === false ? 'at least ' : ''}${theDayItBegan(theGlanceWait.since, recordsClock)}`,
       };
     }
 
@@ -2195,7 +2195,7 @@ export class BoardService {
                 /* From the day it started, as they said it, where the record keeps it (D-315A): Pieter's wait began on 4 January, not on
                    13 January when he said so. */
                 days: wholeDaysTo(whenAWaitBegan(d as any)!, recordsClock),
-                since: whenAWaitBegan(d as any) ? theDayItBegan(whenAWaitBegan(d as any)!, recordsClock) : null,
+                since: theDayOfAWait(d as any, (x) => theDayItBegan(x, recordsClock)),
                 /* Read off their own words. Nobody has said is 'nothing', which is the truth. */
                 tried: whatTheyTried(d.triedSaid ?? ''),
                 /* And the words themselves with their day, which is all the row says of it (whatTheyTriedInFull; N4: D-02-R11-02). */
@@ -3835,7 +3835,7 @@ export class BoardService {
             ...out.howItIsGoing.glance,
             inTheWay: blockers.length === 0
               ? { ...theWay, count: 0, oldest: null, daysWaiting: null, since: null, sinceSays: null }
-              : { ...theWay, count: blockers.length, ...(theWay.oldest ? {} : { oldest: oldestName || null, since: oldestListed ? begun(oldestListed) : null, sinceSays: oldestListed && begun(oldestListed) ? `since ${theDayItBegan(begun(oldestListed), new Date(begun(oldestListed)))}` : null }) },
+              : { ...theWay, count: blockers.length, ...(theWay.oldest ? {} : { oldest: oldestName || null, since: oldestListed ? begun(oldestListed) : null, theDayWasSaid: oldestListed?.raised?.theDayWasSaid, sinceSays: oldestListed && begun(oldestListed) ? `since ${(oldestListed as any).raised?.theDayWasSaid === false ? 'at least ' : ''}${theDayItBegan(begun(oldestListed), new Date(begun(oldestListed)))}` : null }) },
           },
         };
       }
@@ -5756,7 +5756,7 @@ export class BoardService {
     for (const w of waiting as any[]) {
       /* By name where this reader may read it, else "somebody in <the check-in>". Never an address. */
       const who = thePersonWaitingAsTheyRead(w, key, { readerIsAdmin: opts.readerIsAdmin });
-      const day = theDay(whenAWaitBegan(w as any) ?? w.createdAt);
+      const day = theDayOfAWait(w as any, (d) => theDayItBegan(d, clock));
       /*
        * THE MANAGER'S OWN QUEUE FIRST. A manager reading a list of people who need attention while
        * being the thing several of them are waiting for is the version of this that does harm.

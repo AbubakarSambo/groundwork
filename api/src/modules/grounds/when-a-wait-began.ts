@@ -11,6 +11,17 @@ export function whenAWaitBegan(w: { waitingSince?: Date | string | null; created
 }
 
 /**
+ * THAT DAY IN A SENTENCE: "since 4 January" where somebody said it, and "since at least 1 January" where nobody did, because the day we were
+ * told of a wait is not the day it began (2 January 2027: every wait first spoken of on 1 January read "since 1 January"). `say` is how the
+ * reader's page writes a day.
+ */
+export function theDayOfAWait(w: Parameters<typeof whenAWaitBegan>[0], say: (d: Date) => string | null): string | null {
+  const began = whenAWaitBegan(w);
+  const day = began && say(began);
+  return day ? (w?.waitingSince ? day : `at least ${day}`) : null;
+}
+
+/**
  * THE DAY A MODEL READ AS THE WAIT'S FIRST (YYYY-MM-DD), IN THE YEAR IT WAS. "With the Assistant Director since 17 December", said on
  * 1 January 2027, was read as 17 December 2020, and a lead read that year on her page. A wait has begun by the day it is spoken of
  * (D-315A), so where its own words give no year, it began on the last such day before that. Null for a day after it was said.

@@ -7,7 +7,7 @@ import { inWords } from '../../common/how-long-a-check-in-takes';
  *   "Amani Wekesa has been waiting for the tax view since 29 September."
  *   "2 things are in the way. The one waiting longest is the tax view, since 29 September."
  */
-export interface AListedBlocker { who?: string | null; name?: string | null; raised?: { firstRaisedAt?: string | null } | null }
+export interface AListedBlocker { who?: string | null; name?: string | null; raised?: { firstRaisedAt?: string | null; theDayWasSaid?: boolean } | null }
 
 const bare = (s: string) => s.trim().replace(/^["“](.*)["”]$/, '$1').replace(/[.!?]+$/, '');
 
@@ -23,7 +23,8 @@ export function theGlanceInASentence(blockers: AListedBlocker[], dayOf: (iso: st
   const dated = [...blockers].filter((b) => b.raised?.firstRaisedAt).sort((a, b) => String(a.raised!.firstRaisedAt).localeCompare(String(b.raised!.firstRaisedAt)));
   const oldest = dated[0] ?? blockers[0];
   const thing = oldest.name ? bare(String(oldest.name)) : '';
-  const since = oldest.raised?.firstRaisedAt ? dayOf(String(oldest.raised.firstRaisedAt)) : null;
+  const day = oldest.raised?.firstRaisedAt ? dayOf(String(oldest.raised.firstRaisedAt)) : null;
+  const since = day && oldest.raised?.theDayWasSaid === false ? `at least ${day}` : day;
   if (n === 1) {
     if (!thing) return 'One thing is in the way.';
     const who = (oldest.who ?? '').trim();

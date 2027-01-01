@@ -53,6 +53,8 @@ export interface ABlocker {
    */
   raised: {
     firstRaisedAt: string | null;
+    /** Whether somebody said that day, or it is only the day we were told (theDayOfAWait). */
+    theDayWasSaid: boolean;
     says: string;
   } | null;
   /** The time given for it, in a full sentence. */
@@ -211,7 +213,7 @@ export function whatItIsHoldingUp(then: string): string | null {
  */
 export function whenTheWaitBegan(d: Parameters<typeof whenAWaitBegan>[0], now = new Date()): ABlocker['raised'] {
   const began = whenAWaitBegan(d);
-  return began ? { firstRaisedAt: began.toISOString(), says: `This wait began on ${aDayPeopleRead(began, now)}.` } : null;
+  return began ? { firstRaisedAt: began.toISOString(), theDayWasSaid: !!d?.waitingSince, says: `This wait began on ${d?.waitingSince ? '' : 'or before '}${aDayPeopleRead(began, now)}.` } : null;
 }
 
 export function theBlockers(

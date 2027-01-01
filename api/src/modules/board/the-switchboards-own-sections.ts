@@ -1,5 +1,5 @@
 import { whenItWasSaid } from '../grounds/when-it-was-said';
-import { whenAWaitBegan } from '../grounds/when-a-wait-began';
+import { theDayOfAWait, whenAWaitBegan } from '../grounds/when-a-wait-began';
 import { theDifferenceSaid, type ADifferenceKept } from '../alignment/a-statement-and-a-cash-book-are-reconciled';
 import { theDifferencesNotToldAsARisk } from './the-risk-writer';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
@@ -397,7 +397,7 @@ const MOST_RISKS = 10;
 function theFactsOfAWait(d: AHandoff, who: string): string {
   const since = day(whenAWaitBegan(d as any));
   const facts: string[] = [];
-  if (since) facts.push(`This wait began on ${saidAsDate(since)}.`);
+  if (since) facts.push(`This wait began on ${(d as any).waitingSince ? '' : 'or before '}${saidAsDate(since)}.`);
   facts.push(whatWasTriedSaid(d, who) ?? 'Nobody has said what has been tried.');
   facts.push(theTimeGivenSaid(d, who) ?? 'No time has been given for it.');
   return facts.join(' ');
@@ -952,20 +952,21 @@ export function whoWaitedOnWhom(handoffs: AHandoff[], r: WhoIsReading): AWait[] 
       /* The holder once, as every other wait in this file says it (21 November: "waiting on the Quickmart buyer for a reply from the buyer at Quickmart"). */
       const what = inASentence(on ? aThingWithoutItsHolder(d.what, d.onLabel) : d.what);
       /* From the day it started, as they said it, where the record keeps it (waitingSince, D-315A). */
-      const since = day(whenAWaitBegan(d as any) ?? d.createdAt);
+      const since = day(whenAWaitBegan(d as any));
+      const sinceSaid = theDayOfAWait(d as any, (x) => saidAsDate(day(x)!));
       const ended = whenAWaitEnded(d);
       const clearedOn = ended?.on ? day(ended.on) : null;
       const cleared = !!ended;
-      const days = since && clearedOn ? Math.round((Date.parse(clearedOn) - Date.parse(since)) / 86_400_000) : null;
+      const days = since && (d as any).waitingSince && clearedOn ? Math.round((Date.parse(clearedOn) - Date.parse(since)) / 86_400_000) : null;
       const onWhom = on ? ` on ${on}` : '';
       if (d.onParticipantId && d.confirmed === false) {
         /* "Kevin Odhiambo waited on you for the final prices ... 22 days in all" was a count against Fatuma on his word alone. */
         const account = cleared
           ? (since && clearedOn
-            ? `${who} said the work was waiting${onWhom} for ${what} from ${saidAsDate(since)} until it was cleared on ${saidAsDate(clearedOn)}.`
+            ? `${who} said the work was waiting${onWhom} for ${what} from ${sinceSaid} until it was cleared on ${saidAsDate(clearedOn)}.`
             : `${who} said the work was waiting${onWhom} for ${what}, and it has been cleared.`)
           : (since
-            ? `${who} ${who === 'You' ? 'say' : 'says'} the work has been waiting${onWhom} for ${what} since ${saidAsDate(since)}.`
+            ? `${who} ${who === 'You' ? 'say' : 'says'} the work has been waiting${onWhom} for ${what} since ${sinceSaid}.`
             : `${who} ${who === 'You' ? 'say' : 'says'} the work is waiting${onWhom} for ${what}.`);
         return { id: d.id, says: `${account}${thatWaitsOn(d)}${theNoteHere(d, r, who)}`, startedAt: since, clearedAt: cleared ? clearedOn : null, days: null };
       }
@@ -973,10 +974,10 @@ export function whoWaitedOnWhom(handoffs: AHandoff[], r: WhoIsReading): AWait[] 
         ? (since && clearedOn && days === 0
           ? `${who} waited${onWhom} for ${what} on ${saidAsDate(since)}, and it was cleared the same day.`
           : since && clearedOn
-          ? `${who} waited${onWhom} for ${what} from ${saidAsDate(since)} until it was cleared on ${saidAsDate(clearedOn)}, ${days === 1 ? '1 day' : `${days} days`} in all.`
+          ? `${who} waited${onWhom} for ${what} from ${sinceSaid} until it was cleared on ${saidAsDate(clearedOn)}${days === null ? '' : `, ${days === 1 ? '1 day' : `${days} days`} in all`}.`
           : `${who} waited${onWhom} for ${what}, and it has been cleared.`)
         : (since
-          ? `${who} ${hasHave(who)} been waiting${onWhom} for ${what} since ${saidAsDate(since)}, and it has not been cleared.`
+          ? `${who} ${hasHave(who)} been waiting${onWhom} for ${what} since ${sinceSaid}, and it has not been cleared.`
           : `${who} ${isAre(who)} waiting${onWhom} for ${what}, and it has not been cleared.`);
       return { id: d.id, says: `${says}${thatWaitsOn(d)}`, startedAt: since, clearedAt: cleared ? clearedOn : null, days: cleared ? days : null };
     });

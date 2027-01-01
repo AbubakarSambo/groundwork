@@ -1,3 +1,4 @@
+import { theDayOfAWait } from '../grounds/when-a-wait-began';
 import { F, aDay } from './the-collections-record';
 import { anAmount, money, theSumSaid, aDayInWords, theDueDay, theOpenPromise, type ABillOnTheBoard } from './the-collections-board';
 import { DUE_ON_AN_EVENT, plainWords, asHappened } from './a-fee-note-due-on-an-event';
@@ -30,7 +31,7 @@ export interface AMatterLine {
 }
 
 export interface AMatterDeadline { id: string; name: string; dueAt: Date | string | null; ownerParticipantId: string | null }
-export interface AMatterWait { id: string; fromParticipantId: string | null; on: string | null; what: string; since?: Date | string | null }
+export interface AMatterWait { id: string; fromParticipantId: string | null; on: string | null; what: string; createdAt?: Date | string | null; waitingSince?: Date | string | null }
 
 export interface AMatterOnRecord {
   key: string;
@@ -199,7 +200,8 @@ export function buildTheMatterBoard(input: TheMatterInput): TheMatterBoard {
     for (const w of waits) {
       const who = nameOf(w.fromParticipantId);
       /* Since when, from the day the wait was first said. */
-      const since = w.since ? ` since ${aDayInWords(theDayOf(new Date(w.since), zone), zone)}` : '';
+      const day = theDayOfAWait(w, (d) => aDayInWords(theDayOf(d, zone), zone));
+      const since = day ? ` since ${day}` : '';
       says.push(`${who} ${who === 'You' ? 'have' : 'has'} been waiting on ${w.on ?? 'somebody'}${since} for ${stop(w.what)}.`);
     }
     if (!waits.length) says.push(reader.runsIt ? 'Nothing is in the way that has not been cleared.' : 'Nothing is in your way on this matter that has not been cleared.');

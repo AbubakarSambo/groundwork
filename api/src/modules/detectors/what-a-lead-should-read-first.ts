@@ -37,6 +37,8 @@ export interface WaitingRow {
   escalatedAt: Date | null;
   /** The day the wait began, said as a date ("since 20 May"), never as a count from the reading. */
   since?: Date | string | null;
+  /** False where nobody said that day, so it is only the day we were told (theDayOfAWait). */
+  theDayWasSaid?: boolean;
   /**
    * Whether the claim names who and what - `blockerHasSubstance` in board/reads.ts.
    *
@@ -106,6 +108,7 @@ export interface TheRead {
 
 import { ESCALATE_AFTER_DAYS } from '../webhooks/a-handoff-that-has-sat-too-long';
 import { theDayInWords } from '../board/the-day-in-words';
+import { theDayOfAWait } from '../grounds/when-a-wait-began';
 import { ConfidenceBand } from '../reports/confidence-in-the-picture';
 
 export const REFUSAL =
@@ -153,7 +156,7 @@ export function sayHandoff(w: WaitingRow, now: Date, as: { waiter?: string; on?:
   const on = (as.on ?? '').trim() || w.onLabel?.trim() || null;
   const waiter = (as.waiter ?? '').trim() || 'Somebody';
   const day = (d: Date | string | null | undefined) => (d ? theDayInWords(new Date(d as any), now) : null);
-  const since = day(w.since);
+  const since = theDayOfAWait(w.theDayWasSaid === false ? { createdAt: w.since as any } : { waitingSince: w.since }, day);
   const head = `${waiter} has been waiting${on ? ` on ${on}` : ''} for ${w.what}${since ? ` since ${since}` : ''}.`
     + (String(w.status).toUpperCase() === 'BLOCKING' ? ' They have said it stops their work.' : '');
   const notTold = on ? ` It does not tell ${on} directly.` : '';

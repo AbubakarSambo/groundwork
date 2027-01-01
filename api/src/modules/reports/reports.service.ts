@@ -300,7 +300,7 @@ import { theTimeItSharesItself, isThisSessionHeld, withThisSessionHeld, whenItSh
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE, inTheOrganisationsOwnDay } from '../../common/the-organisations-own-day';
 import { A_SHARE_SAYS_IT_IS_WORKED_ON_EVERY_MS, aShareNobodyIsWorkingOn, howTheShareIsGoing, type HowTheShareIsGoing } from './a-share-is-a-job';
 import { asTheReleasedSessionHadIt, isThisSessionReleased, releasedSessionsOf, theLatestReleasedSession, theSessionTheReportHolds, thisSessionIsNotSharedYet, whatReleasingThisSessionDoes, withThisSessionReleased, youAreReadingAnEarlierSession } from './each-sessions-picture-is-released-on-its-own';
-import { whenAWaitBegan } from '../grounds/when-a-wait-began';
+import { theDayOfAWait, whenAWaitBegan } from '../grounds/when-a-wait-began';
 import { aRoleInTheirOwnWords, withoutTheLeadsDescriptionOfAnyone, deeplyWithoutTheLeadsDescriptionOfAnyone, theShareableTextFor } from '../grounds/the-leads-words-about-someone';
 
 // Lookup from pattern code -> its name, for readable synthesis-evidence phrasing.
@@ -7031,7 +7031,7 @@ happened, and what is in the way.`;
     ], new Date());
     const now = recordsClock.getTime();
     const wholeDays = (d: Date) => Math.max(0, Math.floor((now - new Date(d).getTime()) / 86400000));
-    const since = (d: Date) => theDayItBegan(d, recordsClock);
+    const since = (w: { waitingSince?: Date | null; createdAt: Date }) => theDayOfAWait(w, (d) => theDayItBegan(d, recordsClock));
     /* Every row, for the two builders to narrow to their reader: the coaching note to the person's own,
        the probe list to what the lead may read. See patterns/who-reads-a-pattern. */
     return { detections, dependencies, entries, docs, sessions, wholeDays, since, ground };
@@ -7235,7 +7235,7 @@ happened, and what is in the way.`;
              Only a resolved participant is somebody you can be waiting on. */
           who: d.onParticipantId ? nameOf(d.onParticipantId, null) : null,
           daysOld: held.wholeDays(whenAWaitBegan(d as any)!),
-          since: held.since(whenAWaitBegan(d as any)!),
+          since: held.since(d as any),
           escalated: itWasTakenFurther(d),
           kind: (d.blockerKind as any) ?? null,
         })),
@@ -7245,7 +7245,7 @@ happened, and what is in the way.`;
           what: d.what,
           who: nameOf(d.fromParticipantId, null),
           daysOld: held.wholeDays(whenAWaitBegan(d as any)!),
-          since: held.since(whenAWaitBegan(d as any)!),
+          since: held.since(d as any),
           escalated: itWasTakenFurther(d),
           kind: (d.blockerKind as any) ?? null,
         })),
@@ -7514,7 +7514,7 @@ happened, and what is in the way.`;
              Only a resolved participant is somebody you can be waiting on. */
           who: d.onParticipantId ? nameOf(d.onParticipantId, null) : null,
               daysOld: held.wholeDays(whenAWaitBegan(d as any)!),
-              since: held.since(whenAWaitBegan(d as any)!),
+              since: held.since(d as any),
               escalated: itWasTakenFurther(d),
               /* Their words for what they did, only for whoever runs the check-in; an admin who only reads gets Groundwork's account (D-315A). */
               tried: opts.withPatterns ? (whatTheyTriedInFull({ triedSaid: d.triedSaid, triedSaidAt: (d as any).triedSaidAt ?? null, createdAt: d.createdAt }, nameOf(p.id, null) ?? nameOf2(p.id)) || null) : null,
@@ -7527,7 +7527,7 @@ happened, and what is in the way.`;
               what: d.what,
               who: nameOf(d.fromParticipantId, null),
               daysOld: held.wholeDays(whenAWaitBegan(d as any)!),
-              since: held.since(whenAWaitBegan(d as any)!),
+              since: held.since(d as any),
               kind: (d.blockerKind as any) ?? null,
             })),
           /*

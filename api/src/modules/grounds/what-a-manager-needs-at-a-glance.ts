@@ -1,4 +1,4 @@
-import { whenAWaitBegan } from './when-a-wait-began';
+import { theDayOfAWait, whenAWaitBegan } from './when-a-wait-began';
 import { theDayInWords } from '../board/the-day-in-words';
 import { startsWithAPronoun, whoseIsIt } from './a-blocker-that-says-her-or-his';
 import { whereTheTeamIs, howManyAreDone } from './which-check-in-it-is';
@@ -64,6 +64,8 @@ export interface AtAGlance {
     /** When the oldest one began, as a time, and as words: "since 28 September" (request 117, part 9). */
     since?: string | null;
     sinceSays?: string | null;
+    /** Whether somebody said that day, or it is only the day we were told (theDayOfAWait). */
+    theDayWasSaid?: boolean;
     /** Who the oldest one is waited on from, so the list can name them for a reader who may. Never the screen's to read. */
     oldestOnParticipantId?: string | null;
   };
@@ -168,7 +170,8 @@ export function whatIsInTheWay(dependencies: GlanceInput['dependencies'], now: D
       : null,
     /* The day it began, which reads the same at any hour (request 117, part 9), from the one owner (whenAWaitBegan, D-315A). */
     since: began ? began.toISOString() : null,
-    sinceSays: began ? `since ${theDayInWords(began, now)}` : null,
+    sinceSays: began ? `since ${theDayOfAWait(oldest as any, (d) => theDayInWords(d, now))}` : null,
+    theDayWasSaid: !!(oldest as any)?.waitingSince,
   };
 }
 

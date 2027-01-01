@@ -1,4 +1,4 @@
-import { whenAWaitBegan } from '../grounds/when-a-wait-began';
+import { theDayOfAWait } from '../grounds/when-a-wait-began';
 import { theAccountOf } from '../account/the-account';
 import { theAccountForThisReader } from '../account/the-account-for-this-reader';
 import { whatTheyReportedBesideTheTarget } from './what-people-said-against-a-target';
@@ -531,7 +531,7 @@ export function myWorkFrom(r: TheRecordForOnePerson, checkInName: string): Omit<
         id: d.id,
         /* "Wanjiru is waiting on you to see the payment for FN-004 in the bank", never "for to see" (Muchemi & Co, second night run). */
         text: `${who} ${who === 'You' ? 'are' : 'is'} waiting on ${self ? 'you' : first} ${/^to\b/i.test(String(d.what).trim()) ? '' : 'for '}${String(d.what).trim().replace(/[.\s]+$/, '')}.`,
-        when: by ? `By ${by}` : `Since ${aDay(whenAWaitBegan(d as any)!, r.timeZone)}`,
+        when: by ? `By ${by}` : `Since ${theDayOfAWait(d as any, (x) => aDay(x, r.timeZone))}`,
       };
     });
   const recentlyDone = (c: ACommitmentRow) => c.status === 'DONE' && !!c.settledAt && r.now.getTime() - new Date(c.settledAt).getTime() <= 14 * DAY;
