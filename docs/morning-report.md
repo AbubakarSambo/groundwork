@@ -1,5 +1,13 @@
 # Morning report
 
+**A first question no longer waits behind reports on WhatsApp (1 January 2027).** In the last WhatsApp simulation, Halima tapped Start and her first question came more than four minutes later. Abubakar asked for the cause.
+1. **The cause.** Her question was ready in about two seconds. The few friendly words said before it are a separate call to the model, and that call stood in the queue for report work for 254 seconds. The code before step 2 has the same fault: there, one of these calls waited 143 seconds.
+2. **The fix.** That call now goes to the model at once, like every other reply a person waits for. The draft of public holidays, which an admin waits for while setting up leave, had the same fault and is fixed the same way. Both are live behaviour.
+3. **Nothing was lost.** The run said her first answer was not kept. It was kept, after the delay. The simulation looked too early, so it now looks when the chat is over.
+4. **The code before a change starts again in the simulation.** Files that the change adds are removed first, because the older code does not compile with them.
+5. **The five rules.** The wait is removed where it began, in both places it was found (1). No new guard or rule was added (2). The one queue still decides who goes first (3). Nothing matches words (4). Two cases fill the queue with reports and fail without the fix (5). It has not run with the real model yet.
+**Tell Hafsah this**: people who wrote first on WhatsApp while reports were being written could wait minutes for their first question.
+
 **One call hears the whole check-in, in tests only (1 January 2027).** Abubakar asked for this as step 3 of the work on repeated questions and early endings. It is off everywhere people are. It runs only with `GW_LEAN_CONVERSATION=1`, in development, on a database named `gw_sweep_`.
 1. **The cause.** One read noted what somebody said, a planner chose the next question from the lead's form, a model wrote the reply, and more checks rewrote it. None of them held the whole conversation. In the WhatsApp simulation, questions came back and check-ins ended on "I do not know".
 2. **The change.** One call reads the whole chat and keeps a list of each thing the person is handling: what they said about it, what they cannot say, and what is still open. It picks the next question from that list and writes the reply. The planner, the separate note, and the checks on style and repeats do not run on this path.

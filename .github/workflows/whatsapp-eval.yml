@@ -92,7 +92,10 @@ jobs:
         if: matrix.code == 'before it'
         env:
           BASE: ${{ github.event.pull_request.base.sha || 'origin/staging' }}
-        run: git checkout "$BASE" -- src prisma package.json package-lock.json
+        # Removed first, so that a file this change adds does not stay among the code before it, which it may not compile with.
+        run: |
+          git rm -rq src prisma
+          git checkout "$BASE" -- src prisma package.json package-lock.json
 
       - uses: actions/setup-node@v4
         with:

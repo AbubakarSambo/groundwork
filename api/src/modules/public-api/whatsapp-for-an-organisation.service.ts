@@ -1790,7 +1790,8 @@ export class WhatsAppForAnOrganisationService {
       'Somebody has written the first message of a conversation with their work assistant. If it is a greeting, thanks, or both, write the short warm reply a colleague would give: one plain sentence, no question, nothing about check-ins or what comes next. If it is anything else, leave the reply empty.',
       [{ role: 'user', content: theirWords }],
       { name: 'courtesy', description: 'The reply to a greeting or thanks, or empty', input_schema: { type: 'object', properties: { reply: { type: 'string' } }, required: ['reply'] } },
-      { thinkingBudget: 128 },
+      /* They wait for it, so it never stands in the queue behind reports: a first question was ready in two seconds and sent after four minutes (1 January 2027). */
+      { fast: true, thinkingBudget: 128 },
     )).catch(() => null);
     const said = String(read?.reply ?? '').trim();
     return said ? `${said}\n\n${reply}` : reply;

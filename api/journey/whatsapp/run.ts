@@ -272,7 +272,7 @@ async function theConversation(prisma: any, model: AnthropicService, at: any, o:
   const system = playedFrom(o);
   const chat: ChatTurn[] = [];
   let turns = 0;
-  const unkept: string[] = [];
+  const typed: string[] = [];
   for (; turns < (o.typed?.length ?? MOST_TURNS) && (await status()) !== 'COMPLETED'; turns++) {
     const said = o.typed ? o.typed[turns] : turns < o.first.length ? o.first[turns] : (chat.push({ role: 'user', content: asked || '(no reply)' }), (await model.respond(system, chat)).trim());
     if (!o.typed && turns >= o.first.length) chat.push({ role: 'assistant', content: said });
@@ -280,8 +280,11 @@ async function theConversation(prisma: any, model: AnthropicService, at: any, o:
     const replies = await say(o.phone, said);
     check('Every message gets a reply', replies.length > 0, `Nothing came back to: ${said}`);
     asked = heard(replies);
-    if (o.typed && !(await prisma.conversationTurn.count({ where: { checkInId: place.checkInId, role: 'PERSON', content: said } }))) unkept.push(said);
+    typed.push(said);
   }
+  /* Read when the chat is over: a message sent while the one before it is still being answered waits its turn, and is kept then. */
+  const kept: string[] = (await prisma.conversationTurn.findMany({ where: { checkInId: place.checkInId, role: 'PERSON' }, select: { content: true } })).map((t: any) => t.content);
+  const unkept = typed.filter((t) => !kept.includes(t));
   /* Asking to finish is not an answer, so it need not be on record. */
   if (o.typed) check('Replay: everything the testers typed is kept in the check-in', !unkept.filter((u) => !/finish|session/i.test(u)).length, `${o.name}: ${unkept.join(' | ')}`);
   if ((await status()) !== 'COMPLETED') { lines.push(`${o.name.toUpperCase()}: Okay, session done`); heard(await say(o.phone, 'Okay, session done')); }

@@ -1,5 +1,7 @@
 import { AnthropicService } from './anthropic.service';
 import { aReportWaitsForThis, asItIsWaitedFor, TheTwoLanes } from './a-person-never-waits-behind-a-report';
+import { WhatsAppForAnOrganisationService } from '../public-api/whatsapp-for-an-organisation.service';
+import { draftThePublicHolidays } from '../assistant/a-leave-policy-set-up-by-talking';
 import { whatTheySayAgainstTheLead, THE_TIMES_IT_IS_ASKED } from './what-they-say-against-the-lead';
 
 jest.mock('@google/genai', () => ({
@@ -53,6 +55,25 @@ describe('a call a person waits on never queues behind report work', () => {
       await aTick(); await aTick();
     }
     await expect(Promise.all(sections)).resolves.toHaveLength(6);
+  });
+
+  /* 1 January 2027: a check-in's first question was ready in two seconds, and waited four minutes for the few words said before it. */
+  it.each([
+    ['the words that answer a first "Hi" on WhatsApp', 'courtesy', (svc: AnthropicService) => Object.assign(Object.create(WhatsAppForAnOrganisationService.prototype), { anthropic: svc }).withTheCourtesyOfAFirstMessage('Hi', 'What is open?')],
+    ['the public holidays drafted while an admin sets up leave', 'the_holidays', (svc: AnthropicService) => draftThePublicHolidays(svc, null, 'Kenya', 2027)],
+  ])('%s go to the model at once while reports are being written', async (_what, name, ask) => {
+    const svc = new AnthropicService({ get: () => undefined } as any);
+    const { client, asked } = aModelThatWaits();
+    (svc as any).client = client;
+    const reports = Array.from({ length: 6 }, () => svc.extract('write a section', [{ role: 'user', content: 'readings' }], tool('a_section_from_the_readings'), { long: true }));
+    await aTick();
+    const waited = ask(svc);
+    await aTick();
+    const sentAtOnce = asked.map((a) => a.tool);
+    /* Everything is answered before the check, so nothing is left running behind it. */
+    for (let i = 0; i < 7; i++) { asked[i]?.answer(); await aTick(); await aTick(); }
+    await Promise.all([...reports, waited]);
+    expect(sentAtOnce).toContain(name);
   });
 });
 
