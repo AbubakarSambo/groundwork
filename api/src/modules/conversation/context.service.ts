@@ -301,7 +301,7 @@ export class ConversationContextService {
     /* What the record cannot settle about this person reaches their check-in once, as layer 2's questions for them
        (conversation.service's whatToAskThisTime block, F2, 2 November 2026). No stored pattern shapes a question here. */
 
-    block += `# Tone\nApply the "${tone}" tone. If absorption or rescue is present, surface it warmly as real, often-invisible contribution. Close your response by naming: what was strong and specific, what needs sharpening, and one question that would make the record stronger.`;
+    block += `# Tone\nApply the "${tone}" tone. If absorption or rescue is present, surface it warmly as real, often-invisible contribution.`;
 
     const header = `CONTRIBUTION CHAT MODE - check-in ${sessionNumber} | tone: ${tone}`;
     return { block: `${header}\n\n${block}`, tone };

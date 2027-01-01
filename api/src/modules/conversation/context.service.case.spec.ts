@@ -95,6 +95,8 @@ describe('ConversationContextService - disclosure detection (GW-08) & cross-refe
     });
     expect(block).toContain('CONTRIBUTION CHAT MODE');
     expect(block).not.toContain('DISCLOSURE MODE');
+    /* It asked for a marked-up answer at the end of every reply, and one in four replies of a trial model read "What was strong and specific was ...". */
+    expect(block).not.toMatch(/strong|sharpening/i);
   });
 });
 
