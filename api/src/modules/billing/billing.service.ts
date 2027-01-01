@@ -583,10 +583,10 @@ export class BillingService {
   ): Promise<void> {
     const admins = await this.prisma.user.findMany({
       where: { organizationId, role: UserRole.ADMIN, deletedAt: null },
-      select: { email: true },
+      select: { email: true, organization: { select: { name: true } } },
     });
     for (const a of admins) {
-      await this.email.sendMemberCapWarning(a.email, plan, count, cap).catch(() => undefined);
+      await this.email.sendMemberCapWarning(a.email, plan, count, cap, a.organization?.name).catch(() => undefined);
     }
   }
 

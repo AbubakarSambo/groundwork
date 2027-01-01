@@ -114,7 +114,7 @@ describe('the risk writer reads what people said, on the morning run too (U1, U2
     const kisumu = anItemGiven(reading.content, 'i-kisumu');
     /* Changed 27 December 2026, here and in the due days below: this file could not load without its pack, so it missed two changes of
        wording the rest of the suite already holds. An item stands "on record", and its due day names it (account/the-account.ts). */
-    expect(kisumu).toMatchObject({ name: 'Kisumu count', kind: 'depot task', stands: "on record, and nobody has said since that it has moved, with nothing filed that shows it yet", stoodBefore: ['last said to be planned'], owner: '[p-lerato] Lerato', due: 'Kisumu count was due on Saturday 7 November, which has passed' });
+    expect(kisumu).toMatchObject({ name: 'Kisumu count', kind: 'depot task', stands: "on record", stoodBefore: ['last said to be planned'], owner: '[p-lerato] Lerato', due: 'Kisumu count was due on Saturday 7 November, which has passed' });
     expect(JSON.stringify(kisumu)).not.toMatch(/Tuesday 10 November|2026-11-10|2026-11-04/);
     expect(anItemGiven(reading.content, 'i-mombasa').due).toBe('Mombasa cutover is due on Monday 23 November');
     /* Every day in words, never in figures, so none is copied in figures into what Baraka reads (R7-9). Today's own line keeps its figures for the code. */

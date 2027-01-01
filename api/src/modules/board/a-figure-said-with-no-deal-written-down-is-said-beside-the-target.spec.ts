@@ -43,6 +43,17 @@ describe('a figure said with no deal written down, beside the target', () => {
       'The team’s goal is “The team is aiming for 120 solar lanterns in November”. Rukia Mwangi said on Tuesday 24 November, “I sold 45 lanterns this month.” It is not counted until it is shown. Baraka Otieno said on Wednesday 25 November, “I have sold 36 so far.” It is not counted until it is shown. That is 81 between them.',
     );
   });
+  it('said in one short sentence for the goal, added up as the morning adds it, and to each person only their own', async () => {
+    expect((await served(AMINA)).saidSoFar).toEqual({ figure: 81, says: '2 people said 81 between them, with no proof yet.' });
+    expect((await served(RUKIA)).saidSoFar).toEqual({ figure: 45, says: 'You said 45 on Tuesday 24 November, with no proof yet.' });
+  });
+  it('a target each day, one person\'s own: the day\'s figure is said beside it, though the message was kept as two lines since', async () => {
+    const rukias = { ...LANTERNS, name: 'Lanterns sold a day', target: 10, unit: 'lanterns', ownerParticipantId: 'p-rukia' };
+    const lines = [line('l-1', 'p-rukia', 'I visited six shops and I sold 14 lanterns.', '2026-11-24T09:00:00Z'), line('l-2', 'p-rukia', 'One shop wants 20 more.', '2026-11-24T09:00:00Z')];
+    const tie = { ...TIED[0], count: 14, said: 'I visited six shops and I sold 14 lanterns. One shop wants 20 more.' };
+    const o = ((await boardAs({ objectives: [rukias], items: [], lines, recordLines: lines, figuresSaid: [tie] }, AMINA[0], AMINA[1])).objectives as any[])[0];
+    expect(o.saidSoFar).toEqual({ figure: 14, says: 'Rukia Mwangi said 14 lanterns on Tuesday 24 November, with no proof yet.' });
+  });
   it('each person reads only their own, and never a colleague\'s', async () => {
     expect(((await served(RUKIA)).saidBy ?? []).map((s: any) => s.says)).toEqual(['You said on Tuesday 24 November, “I sold 45 lanterns this month.” It is not counted until it is shown.']);
     expect(((await served(BARAKA)).saidBy ?? []).map((s: any) => s.says)).toEqual(['You said on Wednesday 25 November, “I have sold 36 so far.” It is not counted until it is shown.']);

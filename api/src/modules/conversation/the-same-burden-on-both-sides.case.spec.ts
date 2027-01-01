@@ -144,6 +144,6 @@ describe('and it reaches the assembled prompt', () => {
      tail look like a regression - see when-this-is-over.ts, 22 September 2026. */
   it('and is joined into the prompt rather than merely computed', () => {
     expect(SRC).toMatch(/deliveriesBlock, .*burden, putThisToThem,/);
-    expect(SRC).toMatch(/cannotBeMissed, askedLastTurn, patternProbeBlock\]\.filter\(Boolean\)\.join/);
+    expect(SRC).toMatch(/cannotBeMissed, askedLastTurn, whatMattersNow\]\.filter\(Boolean\)\.join/);
   });
 });

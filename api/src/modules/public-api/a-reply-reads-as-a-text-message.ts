@@ -1,12 +1,12 @@
-import type { ATable, Reply } from '../assistant/a-reply-is-a-payload-not-a-string';
+import type { ATable, NextStepBlock, Reply } from '../assistant/a-reply-is-a-payload-not-a-string';
 
 /**
  * A REPLY AS ONE TEXT MESSAGE.
  *
  * The panel renders typed blocks: text, pickers, proposals, next steps. WhatsApp renders a string.
  * Pickers become a numbered list the person can answer by typing the words; a proposal keeps its
- * question, because the person's next message is the answer; a next step names what it is, since
- * nothing on WhatsApp can be clicked. Nothing is dropped silently.
+ * question, because the person's next message is the answer; a next step is done here in the chat, or
+ * is a link that opens it. Nothing is dropped silently.
  */
 export function asATextMessage(reply: Reply, as: 'text' | 'email' = 'text'): string {
   const parts: string[] = [];
@@ -15,10 +15,21 @@ export function asATextMessage(reply: Reply, as: 'text' | 'email' = 'text'): str
     if (b.type === 'text') parts.push(as === 'email' && b.table ? aTableAsLines(b.table) : b.body);
     else if (b.type === 'picker') parts.push(b.options.map((o) => `- ${o.label}`).join('\n'));
     else if (b.type === 'proposal') { /* the summary is already in the text block beside it */ }
-    else if (b.type === 'next_step') parts.push(`${b.label}: open Groundwork to do this.`);
+    else if (b.type === 'next_step') parts.push(aNextStepInWords(b));
     else if (b.type === 'board' || b.type === 'finding_list' || b.type === 'freshness' || b.type === 'draft') parts.push('(There is more on this in Groundwork.)');
   }
   return parts.filter(Boolean).join('\n\n').trim();
+}
+
+/**
+ * A NEXT STEP, WITH NO SCREEN (31 December 2026). "Open it: open Groundwork to do this." sent somebody in a chat away to find a page, for a
+ * check-in she could answer where she was. Answering a check-in and sending a file are done here, by writing or sending it; what does need the
+ * app is a link to the very page.
+ */
+function aNextStepInWords(b: NextStepBlock): string {
+  if (b.kind === 'open_a_check_in') return 'You can answer it here. Write to me when you are ready and I will ask you about it.';
+  if (b.kind === 'upload_a_document') return 'You can send the file here.';
+  return `You can do that at ${(process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/$/, '')}${b.href}`;
 }
 
 /** The same reply, for an email: a table is drawn as one. */

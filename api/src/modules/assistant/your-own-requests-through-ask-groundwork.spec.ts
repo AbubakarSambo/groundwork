@@ -1,5 +1,8 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { AssistantService } from './assistant.service';
+/* CHANGED 31 DECEMBER 2026: a refusal is now worded by the writer on the way out (why-not-is-said-by-the-writer.spec.ts). No writer runs here, so these
+   read the reason itself as the code decides it and hands it over: who may, who may not, and why are held exactly as before. */
+beforeEach(() => { jest.spyOn(AssistantService.prototype as any, 'whyNotSaidToThem').mockImplementation(async (_o: any, _p: any, _m: any, reply: any) => reply); });
 
 /**
  * ASK GROUNDWORK ANSWERS THE QUESTIONS A PERSON ASKS ABOUT THEIR OWN LEAVE, REQUESTS AND WORK (4 October

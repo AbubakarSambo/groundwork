@@ -1,3 +1,4 @@
+import type { HowTheNumbersSit } from '../reports/do-the-parts-add-up-to-the-whole';
 import { whatASalesAimCounts } from '../board/a-sales-aim-is-counted-from-the-deals';
 /**
  * "THE GIVE SOMETHING ISN'T REALLY WORKING WELL HERE." PART 5, IN HER WORDS.
@@ -30,10 +31,8 @@ import { whatASalesAimCounts } from '../board/a-sales-aim-is-counted-from-the-de
  */
 
 export interface WhatThisSessionHas {
-  /** The whole-team number, if there is one. */
-  whole?: { name: string; target: number } | null;
-  /** Every individual number on the check-in, including this person's. */
-  parts?: { target: number; theirs: boolean }[];
+  /** How the individual numbers sit against the objective: worked out once, for every page (reports/do-the-parts-add-up-to-the-whole.ts). */
+  numbers?: HowTheNumbersSit | null;
   /** Where this person's own number stands today, if anybody has said. */
   standsAt?: number | null;
   /** This person's own target, if they hold one. */
@@ -63,19 +62,20 @@ export function somethingTheyCouldNotHaveSaid(has: WhatThisSessionHas): string |
   if (has.somethingBetterFired || has.gaveSomethingAlready) return null;
   if ((has.answersSoFar ?? 0) < FAR_ENOUGH_IN) return null;
 
-  const parts = (has.parts ?? []).filter((p) => p.target > 0);
-
   /*
    * THE ARITHMETIC FIRST, because it is the one reading nobody in the room can do alone: it needs
-   * everybody's number at once, and each person only has their own.
+   * everybody's number at once, and each person only has their own. The sum is not made here: this
+   * used to add up every number on the check-in against the first one nobody owned, so Wairimu, whose
+   * number is hours of reefer downtime, was told "the individual numbers add up to 64 against the 900
+   * objective": 60 containers and her 4 hours, against a limit of 900 on overtime (31 December 2026).
    */
-  if (has.whole && parts.length >= 2) {
-    const sum = parts.reduce((t, p) => t + p.target, 0);
-    const short = has.whole.target - sum;
+  const sits = has.numbers;
+  if (sits?.comparable && sits.peopleWithATarget >= 2) {
+    const short = sits.whole! - sits.partsTotal!;
     if (short > 0) {
       return `GIVE THEM THIS, IN ONE SENTENCE, BEFORE YOUR QUESTION.
 
-Every individual number on this check-in adds up to ${n(sum)}. The objective is ${n(has.whole.target)}. That is ${n(short)} short, and nobody can see it from their own number alone.
+Every individual number on this check-in adds up to ${n(sits.partsTotal!)}. The objective is ${n(sits.whole!)}. That is ${n(short)} short, and nobody can see it from their own number alone.
 
 Say it as a fact about the plan, never as a fact about them: it is not their shortfall, it is the check-in's. Then ask your question.`;
     }

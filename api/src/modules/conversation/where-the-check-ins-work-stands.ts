@@ -8,7 +8,7 @@ import { isADocumentsOwnCheck, stillOpen, theDifferenceSaid } from '../alignment
 import { whereItStandsInWords } from '../board/the-work-on-record';
 import { theAccountOf } from '../account/the-account';
 import { theAccountForThisReader } from '../account/the-account-for-this-reader';
-import { theFactsFilledIn, type APart } from '../account/the-facts-said';
+import { whatHasNoProofSaid, theFactsFilledIn, type APart } from '../account/the-facts-said';
 import { peersAreNamedOn } from '../reports/peers-are-named';
 import { SAID_AND_NOT_READ_YET } from './who-may-read-a-line';
 
@@ -116,9 +116,11 @@ export async function whereTheCheckInsWorkStands(
   const me = checkIn.participantId;
   const isTheirs = (i: (typeof items)[number]) => runsIt || !i.ownerParticipantId || i.ownerParticipantId === me
     || i.waits.some((w) => w.open && w.onParticipantId === me) || (!!checkIn.id && i.saidSince.some((l) => l.checkInId === checkIn.id));
-  const itemLines = items
+  const shown = items
     .filter(isTheirs)
     .filter((i) => !counts.has(String(theAimOnAnItem(i.record?.fields)?.objectiveId ?? '')))
+    .slice(0, AT_MOST);
+  const itemLines = shown
     .map((i) => {
       const theirs: APart[] = i.ownerParticipantId === checkIn.participantId ? [{ text: 'It is theirs. ' }] : [];
       const parts: APart[] = [
@@ -127,14 +129,14 @@ export async function whereTheCheckInsWorkStands(
         ...i.details.flatMap((d): APart[] => [{ text: `The record holds ${d.label}, ` }, { fact: 'detail', ref: i.id, label: d.label }, { text: '. ' }]),
         ...i.waits.flatMap((w): APart[] => [{ fact: 'wait', ref: w.id }, { text: '. ' }]),
       ];
-      /* Where it stands already says when nothing at all is filed; a participant is told when nothing of theirs is, beside somebody else's. */
+      /* That nothing at all is filed is said once, after them all; a participant is told when nothing of theirs is, beside somebody else's. */
       const mine = cut.items.find((x) => x.id === i.id)!.files;
       const filed = mine.length ? theFactsFilledIn(filedOn({ id: i.id, files: mine }), cut, who) : i.files.length ? 'Nothing they sent is filed on it.' : '';
       const since = i.saidSince.map((l) => `Said since${l.type === SAID_AND_NOT_READ_YET && l.checkInId === checkIn.id ? ', in this conversation' : ''}: "${String(l.text).replace(/\s+/g, ' ').trim()}"`);
       return [theFactsFilledIn(parts, cut, who).trim(), filed.trim(), ...since].filter(Boolean).join(' ');
     })
-    .filter((x) => !!x)
-    .slice(0, AT_MOST);
+    .filter((x) => !!x);
+  const noProof = whatHasNoProofSaid(shown);
 
   /* WHAT A DOCUMENT THEY SENT DOES NOT HOLD, still open: put to whoever sent it and to nobody else (theDifferencesPutTo). */
   const differenceLines = theDifferencesPutTo((await theDifferencesOf(db, checkIn.groundId).catch(() => [])).filter(stillOpen), checkIn.participantId)
@@ -150,6 +152,7 @@ export async function whereTheCheckInsWorkStands(
     "WHERE THIS CHECK-IN'S WORK STANDS, as their board says it to them, with what they have said since, this conversation included (where it says \"you\", it means them). Read what they say against this. When they say something moved, say back what it changes against what was already there (which piece it was, what is now done and what is left), never as if nothing had moved before. Ask what the piece still needs, such as a value or a date neither the record nor this conversation holds, the proof it does not hold yet, or the correction a document they sent still needs; never ask for something the record holds (a count of the work your opening listed is one). These are notes for you, not words to read out: never list them.",
     ...aimLines,
     ...itemLines,
+    ...(noProof ? [`- ${noProof}.`] : []),
     ...differenceLines,
   ].join('\n');
 }

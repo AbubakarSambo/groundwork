@@ -1,3 +1,5 @@
+/* CHANGED 31 DECEMBER 2026: asked twice, the model still judged; one plain sentence with a next step is said, in place of a fixed refusal for each case. */
+import { NO_VIEW_OF_A_PERSON } from './a-question-is-answered-from-the-documents';
 import { AssistantService } from './assistant.service';
 import { route } from './the-router-is-deterministic';
 import { theOneReadingAsTheOldFakeMeantIt } from './the-one-reading-in-specs';
@@ -106,6 +108,6 @@ describe('a name as written reaches the record, and a view of somebody she does 
     console.log(`ABOUT "Zuri", GRACE READS\n${bodyOf(r)}`);
     expect(reached).toContain('answer_from_the_documents');
     expect(bodyOf(r)).not.toMatch(/performing very well/);
-    expect(bodyOf(r)).toContain('I do not give a view on how Zuri is doing, because Zuri does not report to you and is not in a check-in you run.');
+    expect(bodyOf(r)).toContain(NO_VIEW_OF_A_PERSON);
   });
 });

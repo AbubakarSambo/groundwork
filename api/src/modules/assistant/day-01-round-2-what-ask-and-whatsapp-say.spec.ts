@@ -45,7 +45,7 @@ describe('D-051: a confirmation stays in Ask history', () => {
 describe('D-054: somebody passed nothing is told so, and nobody is named who would not know', () => {
   it('the answer is told that what it is given is only what came to the person asking', () => {
     expect(ANSWER_FROM_THE_DOCUMENTS_PROMPT).toContain('never say that nobody has said something');
-    expect(ANSWER_FROM_THE_DOCUMENTS_PROMPT).toContain('"Nothing about Aisha\'s receipts has come to you here."');
+    expect(ANSWER_FROM_THE_DOCUMENTS_PROMPT).toContain('"I can\'t find anything about Aisha\'s receipts."');
   });
 
   /* CHANGED for D-054 reopened (retest 3): naming the people the question names ("Aisha or Tomas would know") was still allowed, and was said
@@ -68,7 +68,7 @@ describe('D-056: a private note from somebody who runs no check-in is kept for t
     const said = textOf(await (h.service as any).howToDoIt('org-a', 'p1', 'u-1', 'tomas-1', 'a_lead_note', note));
     console.log(`TOMAS WRITES\n${note}\nHE READS\n${said}`);
     expect(said).toBe(A_PRIVATE_NOTE_KEPT);
-    expect(said).not.toMatch(/You do not run a check-in here/);
+    expect(said).not.toMatch(/you do not run one here/);
   });
 
   it('and it is kept in his own Ask, which only he reads', async () => {

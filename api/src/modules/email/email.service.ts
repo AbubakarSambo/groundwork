@@ -834,11 +834,17 @@ export class EmailService implements OnModuleInit {
     const apiOrigin = (this.configService.get<string>('app.publicApiUrl') || '').replace(/\/$/, '');
     /* RFC 8058: the one-click header is promised only where the address in it really takes a POST and stops the mail with no page. That is the API's
        route, so it needs PUBLIC_API_URL. Without it the mail carries only the link to the page, and no one-click promise it cannot keep. */
-    const headers: Record<string, string> | undefined = wayOut
+    const headers: Record<string, string> = wayOut
       ? (apiOrigin
         ? { 'List-Unsubscribe': `<${apiOrigin}/api/v1/unsubscribe/${wayOut.split('/unsubscribe/')[1]}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' }
         : { 'List-Unsubscribe': `<${wayOut}>` })
-      : undefined;
+      : {};
+    /*
+     * EACH EMAIL STANDS ON ITS OWN, UNLESS IT ANSWERS ONE (Hafsah, 31 December 2026). Gmail put emails of different organisations with the same
+     * subject in one conversation and hid each new one's words as repeated text. A reference of its own on every email keeps it out of any
+     * other (Resend, custom headers, "Prevent threading on Gmail"). A reply ("Re:") carries none, so it stays in the conversation it answers.
+     */
+    if (!/^re:/i.test(options.subject)) headers['X-Entity-Ref-ID'] = crypto.randomUUID();
 
     if (this.isDev()) {
       this.logger.warn(`[DEV EMAIL] To: ${options.to} | Subject: ${options.subject}`);
@@ -855,7 +861,7 @@ export class EmailService implements OnModuleInit {
         /* MAIL_CATCHER_PORT is for a test bed only (two testers, two catchers). Unset, it is 1025 as it always was. This branch is only ever reached when nothing is sent for real. */
         const transport = nodemailer.createTransport({ host: '127.0.0.1', port: Number(process.env.MAIL_CATCHER_PORT) || 1025, secure: false, ignoreTLS: true });
         /* The text part too (11 October): this copy is the one a person testing locally reads, and it went with the HTML only, so every mail looked as if its text part were empty. */
-        await transport.sendMail({ from, to: options.to, subject: options.subject, html: dressed, text, ...(options.replyTo ? { replyTo: options.replyTo } : {}), ...(options.attachments?.length ? { attachments: options.attachments.map((a) => ({ filename: a.filename, content: a.content, contentType: a.contentType })) } : {}) });
+        await transport.sendMail({ from, to: options.to, subject: options.subject, html: dressed, text, headers, ...(options.replyTo ? { replyTo: options.replyTo } : {}), ...(options.attachments?.length ? { attachments: options.attachments.map((a) => ({ filename: a.filename, content: a.content, contentType: a.contentType })) } : {}) });
       } catch (_) { /* mailcatcher not running - console log is still available */ }
       const devId = `dev-${crypto.randomUUID()}`;
       for (const m of [{ options, context, sender }, ...carried]) await this.itWent(devId, m);
@@ -875,7 +881,7 @@ export class EmailService implements OnModuleInit {
       return match?.[1];
     }
     const { attachments: theFiles, ...theRest } = options;
-    const { data, error } = await this.theResendClient().emails.send({ from, ...theRest, text, html: dressed, ...(headers ? { headers } : {}), ...(theFiles?.length ? { attachments: theFiles.map((a) => ({ filename: a.filename, content: a.content })) } : {}) });
+    const { data, error } = await this.theResendClient().emails.send({ from, ...theRest, text, html: dressed, headers, ...(theFiles?.length ? { attachments: theFiles.map((a) => ({ filename: a.filename, content: a.content })) } : {}) });
     if (error) {
       this.logger.error(`Failed to send email to ${options.to}: ${error.name} - ${error.message}`);
       this.writeItDown(options, sender, 'failed', `${error.name}: ${error.message}`);
@@ -1564,12 +1570,12 @@ export class EmailService implements OnModuleInit {
   }
 
   /** The moment of value: everybody answered, and here is the one report. */
-  async sendTeamUpdateAllIn(email: string, theOneLine: string, whoAnswered: readonly (string | null)[] | number, reportUrl: string, sharedByAnAdminSentence?: string, runsIt?: boolean, _label?: string | null, whatCameIn?: string | null, groundId?: string): Promise<void> {
+  async sendTeamUpdateAllIn(email: string, theOneLine: string, whoAnswered: readonly (string | null)[] | number, reportUrl: string, sharedByAnAdminSentence?: string, runsIt?: boolean, label?: string | null, whatCameIn?: string | null, groundId?: string): Promise<void> {
     const howMany = typeof whoAnswered === 'number' ? whoAnswered : whoAnswered.length;
     /* Whoever runs it reads the question they asked and what came in. A person who was asked reads that their answers are in it, and never the
        lead's own sentence about them (R9-8). */
     const mail: AWrittenEmail = runsIt === true ? {
-      subject: 'Everybody answered your question',
+      subject: `Everybody answered your question${label ? `: ${label}` : ''}`,
       html: headline('Everybody answered your question')
         + (theOneLine?.trim() ? quoted(theOneLine.trim(), 'You asked') : '')
         + aNumber({ colour: 'green', n: howMany, after: `of ${howMany} answered`, picture: circles(howMany, howMany) })
@@ -1582,7 +1588,7 @@ export class EmailService implements OnModuleInit {
         )
         + button(reportUrl, 'Read the report'),
     } : {
-      subject: 'The report you answered for is ready',
+      subject: `The report you answered for is ready${label ? `: ${label}` : ''}`,
       html: headline('The report is ready')
         + sayAll(howMany > 1 ? `All ${howMany} people answered, and your answers are in it.` : 'Your answers are in it.', sharedByAnAdminSentence)
         + button(reportUrl, 'Read the report'),
@@ -1869,7 +1875,7 @@ export class EmailService implements OnModuleInit {
   async sendActivationReminder(email: string, groundLabel: string, groundUrl: string): Promise<void> {
     await this.sendEmail({
       to: email,
-      subject: 'Your report is waiting for you',
+      subject: `Your report is waiting for you: ${groundLabel}`,
       html: headline('Everybody has answered') + say(t`Read the report for ${b(groundLabel)}, then share it.`) + button(groundUrl, 'Read and share it'),
     }, undefined, 'sendActivationReminder');
   }
@@ -2166,10 +2172,10 @@ export class EmailService implements OnModuleInit {
   }
 
   /** Sent when an org hits its plan member cap on invite. */
-  async sendMemberCapWarning(email: string, plan: string, currentCount: number, capCount: number): Promise<void> {
+  async sendMemberCapWarning(email: string, plan: string, currentCount: number, capCount: number, organisation?: string | null): Promise<void> {
     await this.sendEmail({
       to: email,
-      subject: 'Your plan is full',
+      subject: `Your plan is full${organisation ? ` at ${organisation}` : ''}`,
       html: headline('Your plan is full')
         + aNumber({ colour: 'blue', n: currentCount, after: `of ${capCount} people`, below: `Everybody the ${thePlanSaid(plan)} plan allows.` })
         + say('To add more people, move to a bigger plan.')

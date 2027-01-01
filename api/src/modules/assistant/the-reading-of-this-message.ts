@@ -7,14 +7,14 @@ import type { ThePoliciesRead } from './the-policies-pasted';
  * then again inside Ask, and again when a say-back stepped aside and answered it as itself. Now the reading a door made is handed in, and any
  * part of Ask that needs it for the same message gets that one; only a message with no reading yet is read, once.
  */
-const store = new AsyncLocalStorage<{ message: string; reading: Promise<TheReading> | null; written: string; policies?: Promise<ThePoliciesRead | null> }>();
+const store = new AsyncLocalStorage<{ message: string; reading: Promise<TheReading> | null; written: string; /** What the same reply already says, shown under the answer being written. */ beside?: string; policies?: Promise<ThePoliciesRead | null> }>();
 
 /**
  * Answers one message with the reading the door made of it, where it made one. A door whose reading never reached the model hands it on
  * unread, and it is read again here: that is its retry (channels month, run 7, R7-2).
  */
 export function withTheReadingOf<T>(message: string, reading: TheReading | null, fn: () => Promise<T>): Promise<T> {
-  return store.run({ message, reading: reading && reading.is !== 'unread' ? Promise.resolve(reading) : null, written: store.getStore()?.written ?? message }, fn);
+  return store.run({ message, reading: reading && reading.is !== 'unread' ? Promise.resolve(reading) : null, written: store.getStore()?.written ?? message, beside: store.getStore()?.beside }, fn);
 }
 
 /**
@@ -25,6 +25,16 @@ export function withTheReadingOf<T>(message: string, reading: TheReading | null,
 export function theWordsTheyWrote(fallback: string): string {
   return store.getStore()?.written ?? fallback;
 }
+
+/**
+ * ONE REPLY FROM ONE READING (31 December 2026). "why hasnt Yusuf done his check in. warn him" got an answer and then a second one that
+ * contradicted it, because neither writer knew of the other. What is already written for the reply is given to whoever answers the rest.
+ */
+export function besideWhatIsAlreadySaid<T>(said: string, fn: () => Promise<T>): Promise<T> {
+  const here = store.getStore();
+  return here && said ? store.run({ ...here, beside: said }, fn) : fn();
+}
+export const whatTheReplyAlreadySays = (): string => store.getStore()?.beside ?? '';
 
 /** The reading of this message: the one already made, or `read`, once. A different message is read on its own. */
 export function theReadingOfThisMessage(message: string, read: () => Promise<TheReading>): Promise<TheReading> {

@@ -15,7 +15,8 @@ const QUESTION = 'Which of the things you said you would do since last time is s
 
 const aStep = (o: Partial<AnIntervention> = {}): AnIntervention => ({
   key: 'slipping-promises', participantId: 'p1', ladder: 'work', rung: 0, step: 'a coaching question', forWhom: 'the person', theLeadDecides: false,
-  says: QUESTION, because: 'Promises Amani made were not kept, or not mentioned, when they came due. Seen in 3 check-ins: check-in 1, "I will call Westgate".',
+  says: QUESTION, because: 'Promises Amani made were not kept, or not mentioned, when they came due. Seen in 3 check-ins: check-in 1, "I will call Westgate". Kito said otherwise.',
+  becauseForThem: 'On 3 November, the words were "I will call Westgate".',
   state: 'open', startedIn: { checkInId: 'ci3', sessionNumber: 3 }, followedUp: [], ...o,
 });
 
@@ -63,7 +64,9 @@ describe('the assessments\' small step', () => {
     expect(block).toContain('# One thing to try');
     expect(block).toContain(QUESTION);
     expect(block).toContain('First ask them what is behind it, and let them answer fully.');
-    expect(block).toContain('Seen in 3 check-ins: check-in 1, "I will call Westgate".');
+    /* Changed 31 December 2026: what prompted it is told from their own items only. `because` is written for the lead, and holds what others said. */
+    expect(block).toContain('On 3 November, the words were "I will call Westgate".');
+    expect(block).not.toContain('Kito');
   });
 
   it('stays behind the judgements switch: person judgements off writes nothing; no coaching setting pauses it', async () => {

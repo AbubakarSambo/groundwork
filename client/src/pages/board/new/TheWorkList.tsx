@@ -116,7 +116,7 @@ function OneThing({ r, section, stages, today, more, wants, groundId, onTell }: 
   const at = r.stage ? stages.indexOf(r.stage) : -1
   const facts = Object.entries(r.fields ?? {}).filter(([k, v]) => String(v ?? '').trim() && k !== 'Next step') as [string, string][]
   const missing: Any[] = (r.criteria ?? []).filter((c: Any) => !c.met), known: Any[] = (r.criteria ?? []).filter((c: Any) => c.met)
-  const toFind = [...missing.map((c) => c.label.replace(/ the customer stated$/, '')), ...wants.filter((w) => !String(r.fields?.[w] ?? '').trim())]
+  const toFind = [...missing.map((c) => (c.criterion === 'buying date' && c.value ? 'The day it will be signed' : c.label.replace(/ the customer stated$/, ''))), ...wants.filter((w) => !String(r.fields?.[w] ?? '').trim())]
   const words = r.theirRead?.words ?? r.said ?? null
   const who = firstName(r.theirRead?.who ?? r.saidBy ?? r.owner)
   const reason = r.groupSays ?? section?.groups?.find((g: Any) => (g.rowIds ?? []).includes(r.id))?.reason ?? null
@@ -133,9 +133,9 @@ function OneThing({ r, section, stages, today, more, wants, groundId, onTell }: 
         {(r.waitingOnTheCustomer ?? []).map((w: Any) => <div key={w.id}><dt>Waiting</dt><dd>{w.says}</dd></div>)}
         {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{cap(v)}</dd></div>)}
         {r.due && <div><dt>Due</dt><dd>{aShortDay(`${String(r.due).slice(0, 10)}T12:00:00Z`)}</dd></div>}
-        {r.buyingDate && !known.some((c) => /date/i.test(c.label)) && <div><dt>Buying date</dt><dd>{r.buyingDate}</dd></div>}
-        {known.filter((c) => !facts.some(([k, v]) => k === c.label || String(v).toLowerCase() === String(c.value ?? '').toLowerCase())).map((c) => <div key={c.criterion}><dt>{c.label}</dt><dd>{c.value ?? 'Yes'}</dd></div>)}
-        <div><dt>Proof</dt><dd>{proof.length ? proof.join(', ') : r.paymentRecord ? 'A payment' : r.signedOrder ? 'A signed order' : r.mark === 'proven' ? 'A document backs it' : `None yet. It’s ${who === 'You' ? 'your' : who ? `${who}’s` : 'somebody’s'} word.`}</dd></div>
+        {r.buyingDate && <div><dt>Buying date</dt><dd>{aShortDay(`${r.buyingDate}T12:00:00Z`)}</dd></div>}
+        {known.filter((c) => c.criterion !== 'buying date' && !facts.some(([k, v]) => k === c.label || String(v).toLowerCase() === String(c.value ?? '').toLowerCase())).map((c) => <div key={c.criterion}><dt>{c.label}</dt><dd>{c.value ?? 'Yes'}</dd></div>)}
+        <div><dt>Proof</dt><dd>{proof.length ? proof.join(', ') : r.paymentRecord ? 'A payment' : r.signedOrder ? 'A signed order' : r.mark === 'proven' || r.proofOnAnotherLine ? 'A document backs it' : `None yet. It’s ${who === 'You' ? 'your' : who ? `${who}’s` : 'somebody’s'} word.`}</dd></div>
         {toFind.length > 0 && <div><dt>Still to find out</dt><dd>{toFind.join(', ')}</dd></div>}
       </dl>
       {history.length > 0 && <div className="nl-weeks">

@@ -1,3 +1,5 @@
+/* CHANGED 31 DECEMBER 2026: asked twice, the model still judged; one plain sentence with a next step is said, in place of a fixed refusal for each case. */
+import { NO_VIEW_OF_A_PERSON } from './a-question-is-answered-from-the-documents';
 import { isTheCheck, NOTHING_FOUND } from '../account/the-writers-check.stand-in';
 import { askGroundwork, textOf } from './request-92-harness';
 import { route } from './the-router-is-deterministic';
@@ -6,6 +8,10 @@ import { askStartersFor } from './ask-name';
 import { whatYouCanAskSaid } from './what-you-can-ask-here';
 import { thePeriodAskedAbout } from './a-quarter-or-a-year-by-asking';
 import { whoseHistory } from './a-persons-history-by-asking';
+import { AssistantService } from './assistant.service';
+/* CHANGED 31 DECEMBER 2026: a refusal is now worded by the writer on the way out (why-not-is-said-by-the-writer.spec.ts). No writer runs here, so these
+   read the reason itself as the code decides it and hands it over: who may, who may not, and why are held exactly as before. */
+beforeEach(() => { jest.spyOn(AssistantService.prototype as any, 'whyNotSaidToThem').mockImplementation(async (_o: any, _p: any, _m: any, reply: any) => reply); });
 
 /**
  * CHAT IS KING, SECTION 8: WHAT EACH READER READS WHEN THEY ASK, AND WHAT THEY ARE NEVER GIVEN.
@@ -127,8 +133,8 @@ describe('a person’s history, asked for by name', () => {
   it('Grace is told plainly she is given no view of a person who is not in anything she runs, whether or not that person exists', async () => {
     const nia = await ask(theAssistant('lead-1', 'MEMBER', aViewOf('Nia Chebet')), 'How has Nia been performing?');
     const nobody = await ask(theAssistant('lead-1', 'MEMBER', aViewOf('Zuri')), 'How has Zuri been performing?');
-    expect(nia.said).toMatch(/^I do not give a view on how Nia Chebet is doing, because Nia Chebet does not report to you and is not in a check-in you run\./);
-    expect(nobody.said).toMatch(/^I do not give a view on how Zuri is doing, because Zuri does not report to you and is not in a check-in you run\./);
+    expect(nia.said).toBe(NO_VIEW_OF_A_PERSON);
+    expect(nobody.said).toBe(NO_VIEW_OF_A_PERSON);
     expect(nia.said).not.toContain('Support, Q4');
   });
 
@@ -143,14 +149,14 @@ describe('a person’s history, asked for by name', () => {
     const h = theAssistant('u-mercy', 'MEMBER', aViewOf('Kevin Omondi'));
     const r = await ask(h, 'How has Kevin been performing?');
     expect(given(h)).not.toContain('PERSON: Kevin Omondi');
-    expect(r.said).toMatch(/^I do not give a view on how Kevin Omondi is doing/);
+    expect(r.said).toBe(NO_VIEW_OF_A_PERSON);
   });
 
   it('an admin who runs nothing is not handed a team’s history through the chat', async () => {
     const h = theAssistant('u-admin', 'ADMIN', aViewOf('Mercy Wairimu'));
     const r = await ask(h, 'How has Mercy been performing?');
     expect(given(h)).not.toContain('PERSON: Mercy Wairimu');
-    expect(r.said).toMatch(/^I do not give a view on how Mercy Wairimu is doing/);
+    expect(r.said).toBe(NO_VIEW_OF_A_PERSON);
   });
 
   it('Mercy asking about herself is answered from her own place, as "you"', async () => {
@@ -336,7 +342,7 @@ describe('what people are told they can do', () => {
 
   it('a lead who runs a check-in reads setting one up, how the team is doing and a report, and not the admin list', () => {
     const said = whatYouCanAskSaid({ ...facts, takesPartInOne: true, hasOneToUse: true, runsOne: true });
-    expect(said).toContain('You can set up a check-in. For example, say "Get updates from my team on deals, payments and visits."');
+    expect(said).toContain('You can set up a check-in to hear from people regularly about their work. For example, say "Get updates from my team on deals, payments and visits."');
     expect(said).toContain('You can ask how your team is doing. For example, say "How is my team doing?"');
     expect(said).toContain('You can get a quarterly or an annual report.');
     expect(said).not.toContain('role map');

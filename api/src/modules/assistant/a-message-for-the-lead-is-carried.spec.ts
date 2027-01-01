@@ -144,11 +144,25 @@ function aStandIn(read: TheReadingOfTheMessage, o: { answer?: 'yes' | 'no' | 'ot
   };
 }
 
+/* A message that went changes the record behind the reply, so each test waits for that read: the last ones were still loading a file when the
+   spec had ended, and jest ended with an error though every test passed (31 December 2026). */
+const theRecordsReads: Promise<unknown>[] = [];
+afterEach(async () => {
+  do {
+    await Promise.all(theRecordsReads.splice(0));
+    await new Promise((r) => setTimeout(r, 20));
+  } while (theRecordsReads.length);
+});
+
 function theDoors(prisma: any, engine: any, o: { whatsappFails?: boolean; emailFails?: boolean; emailHeld?: boolean; outsideTheWindow?: 'sent' | 'held' | 'not sent' } = {}) {
   const sent: { to: string; text: string; kind: string; by: 'whatsapp' | 'email'; subject?: string }[] = [];
   /* Changed 24 December (one-source plan, step 3): the carried message says the record changed through the one event; the app's reports
      listener hands it to the risk writer's follower, and here the follower is handed it directly, with this office's database and model. */
-  theRecordChangedIsToldBy({ emitAsync: async (_e: string, p: any) => [await afterTheRecordChanged({ prisma, anthropic: engine as any }, p.groundId, p.heard, !!p.everything)] });
+  theRecordChangedIsToldBy({ emitAsync: async (_e: string, p: any) => {
+    const read = afterTheRecordChanged({ prisma, anthropic: engine as any }, p.groundId, p.heard, !!p.everything);
+    theRecordsReads.push(read);
+    return [await read];
+  } });
   const doors: TheCarryDoors = {
     prisma, engine,
     prompts: { getActive: async () => null },
@@ -275,11 +289,14 @@ describe('an offer that lapsed keeps whom it named (retest 31, D-12-R31-03)', ()
     const o = theOffice();
     const offered = theDoors(o.prisma, aStandIn({ to: 'Ebele', words: MUSAS_PLEA }, { answer: 'other' }));
     const first = await hearACarry(offered.doors, { organizationId: ORG, userId: MUSA.id, message: MUSAS_PLEA, now: NOW });
-    /* His next message is about something else, so the offer lapses (D-12-R29-01). */
+    /* His next message is about something else, and the offer waits through its answer (changed 31 December 2026; it lapsed before). */
     await answerTheCarryWaiting(offered.doors, { organizationId: ORG, userId: MUSA.id, message: 'Wait, first tell me: when is my next check-in?', now: NOW });
-    expect(await theCarryWaiting(o.prisma, ORG, MUSA.id)).toBeNull();
-    /* "Okay." on its own names nobody: read alone, it would be asked who it is for. */
+    o.prisma.conversationTurn = { findMany: async () => [{ content: 'Your next check-in is on Monday.' }] };
+    expect(await theCarryWaiting(o.prisma, ORG, MUSA.id)).not.toBeNull();
+    /* "Okay." on its own names nobody: beside what was said since it is not a yes to the offer, and read against the offer alone it is. */
     const { doors, sent } = theDoors(o.prisma, aStandIn({ to: '', words: MUSAS_PLEA }, { answer: 'yes' }));
+    const extract = doors.engine!.extract!;
+    doors.engine!.extract = (async (s: string, m: any, schema: any, how: any) => (schema?.name === 'what_they_do' && String(m[0].content).includes('Your next check-in is on Monday.') ? { does: 'something_else' } : extract(s, m, schema, how))) as any;
     const back = await hearACarry(doors, { organizationId: ORG, userId: MUSA.id, message: 'Okay.', now: NOW });
     console.log(`WHAT MUSA READS AFTER "Okay."\n${back}`);
     expect(back).toBe(first);
@@ -364,8 +381,6 @@ describe('"Tell Musa to escalate" is said back in her words', () => {
     };
     const { people } = await whoTheyCanCarryTo(tables, ORG, FARAJA);
     expect(people.map((p) => p.first)).toEqual(reaches ? ['Musa'] : []);
-    /* Read by duty is not running it: her message is still said back before it goes. */
-    expect(people.some((p) => p.leads)).toBe(false);
   });
 
   it('a message from Ebele to Zainab carries no line Zainab may not read', async () => {

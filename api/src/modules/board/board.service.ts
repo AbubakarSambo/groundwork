@@ -1,7 +1,7 @@
 import { theAccountOf, type TheAccount, type AFigureReported } from '../account/the-account';
 import { whatEachDifferenceIsAbout } from '../reports/what-people-said-differently-about';
 import { thePictureFilledFor, whatIsStillOpenSaid } from '../account/the-facts-said';
-import { theAccountForThisReader, mayReadWhatAFileShows } from '../account/the-account-for-this-reader';
+import { asKept, theAccountForThisReader, mayReadWhatAFileShows } from '../account/the-account-for-this-reader';
 import { THE_FIELDS_A_SESSION_IS_TOLD_BY, theSessionsDoneBy } from '../grounds/the-sessions-done';
 import { whatEachPersonSent } from './did-they-say-anything';
 import { whenItWasSaid } from '../grounds/when-it-was-said';
@@ -9,6 +9,7 @@ import { withTheirIds } from '../reports/what-the-report-leaves-open';
 import { theEndingsAreOf } from '../resolution/end-states';
 import { theCheckInsWhoseReportIsReady } from '../conversation/where-a-sessions-report-stands';
 import { theQuietHoursNow } from '../../common/the-clock';
+import { thePlannedDayMoved } from './the-plan-on-the-items';
 import { theGoalChangesOn, theChangeThatMadeThisGoal, theChangeAsASentence } from '../grounds/a-goal-changed-by-its-lead';
 import { aRoundIsCounted, sessionsAPauseOpened } from '../grounds/a-round-that-could-be-answered';
 import { whenTheseOrganisationsPaused, thePausesThatAreOver } from '../billing/the-trial-grace';
@@ -237,7 +238,7 @@ import { theSameThingFromTheRows } from './the-same-thing-read-from-the-record';
 import { whenTheBoardLastChanged, whatAReaderWhoOnlyReadsIsTold } from './when-the-board-last-changed';
 import { whatTheLeadShouldKnow, targetsFor } from './whose-number-is-whose-business';
 import { whichRoundIsOpen, inTheTeamsNumbering } from './which-round-is-open';
-import { whatTheyReportedBesideTheTarget, theLineTheCountCameFrom } from './what-people-said-against-a-target';
+import { whatTheyReportedBesideTheTarget, theLineTheCountCameFrom, theFigureSaidSoFar } from './what-people-said-against-a-target';
 import { splitTheTotal, sayingWhatTheSplitDoes, thePeriodOf } from '../alignment/a-total-splits-by-what-people-did';
 import { peopleFrom } from '../alignment/a-file-of-people-becomes-people';
 import { whatTheyTried } from '../conversation/a-blocker-is-not-a-blocker-until-you-have-tried';
@@ -292,7 +293,7 @@ import { theMatterBoardFor } from './the-matter-board.service';
 import { theBillAfterTheLeadsAnswer } from './a-fee-note-due-on-an-event';
 import { aCollectionsCheckInWithRelease2 } from '../grounds/release-2-collections';
 import { withTheStageKept } from './a-deals-stages-are-kept';
-import { withWhatTheLeadSet } from './what-the-lead-set-stays-set';
+import { withWhatTheLeadSet, whatPlannedItIs, MAY_MOVE_TO } from './what-the-lead-set-stays-set';
 import { WHAT_EACH_MARK_SAYS } from '../reports/the-mark-on-every-line';
 import { REFERENCES_AND_RESOURCES } from '../../common/the-tab-names';
 import { inASentence } from './a-phrase-inside-a-sentence';
@@ -881,9 +882,9 @@ export class BoardService {
      * same thing. Only whoever runs it reads the report as it stands; everybody else reads the report as it was shared. The story is
      * replaced with labels, so the door below names them like every other label.
      */
-    const theReportsStamp = runsThisGround ? await Promise.resolve((this.prisma as any).report?.findUnique?.({ where: { groundId }, select: { builtAt: true } })).catch(() => null) : null;
+    const theReportsStamp = runsThisGround ? await Promise.resolve((this.prisma as any).report?.findUnique?.({ where: { groundId }, select: { builtAt: true, builtFromAnswers: true } })).catch(() => null) : null;
     if (theReportsStamp) {
-      const story = await whoTheStoryHasNotRead(this.prisma, { groundId, builtAt: theReportsStamp.builtAt ?? null }, !!this.reports?.isBeingWritten?.(groundId)).catch(() => ({ notRead: [] as string[], answered: [] as string[] }));
+      const story = await whoTheStoryHasNotRead(this.prisma, { groundId, builtAt: theReportsStamp.builtAt ?? null, builtFromAnswers: theReportsStamp.builtFromAnswers ?? null }, !!this.reports?.isBeingWritten?.(groundId)).catch(() => ({ notRead: [] as string[], answered: [] as string[] }));
       if (story.notRead.length) {
         const labels = labelsForParties((ground as any).everyoneEver);
         const answered = new Set(story.answered);
@@ -1769,6 +1770,10 @@ export class BoardService {
             says: countedFromTheDeals.has(o.id) ? null
               : whatTheyReportedBesideTheTarget(x, { name: nameOf(x.participantId), isYou: x.participantId === me?.id }, countedFromTheItems.get(o.id)?.count ?? o.count, now),
           })),
+        /* The latest figure of those not counted yet, in one short sentence, to the same readers (item 9 and item 10 of 31 December). */
+        saidSoFar: countedFromTheDeals.has(o.id) ? null : theFigureSaidSoFar(
+          (((o as any).said ?? []) as AFigureReported[]).filter((x) => (theyRunIt || x.participantId === me?.id) && (ground.participants as any[]).some((p) => p.id === x.participantId)),
+          o.unit ?? null, countedFromTheItems.get(o.id)?.count ?? o.count, (pid) => ({ name: nameOf(pid), isYou: pid === me?.id }), now),
         /* The line the count was last read from, to the same readers as saidBy: whoever runs the check-in, and the person who said it. */
         countCameFrom: (() => {
           const l = (o as any).cameFrom;
@@ -3015,9 +3020,8 @@ export class BoardService {
       const theirs = theAccountForThisReader(account, { participantId: me?.id ?? null, runsIt });
       const accountOf = new Map(theirs.items.map((i) => [i.id, i]));
       /* Each item's details as the account says them for this reader, never its stored fields: a detail on a file taken back is gone (D-12-R24-06). */
-      const detailsOf = (i: { id: unknown; fields?: unknown }) => plainFields(Object.fromEntries((accountOf.get(String(i.id))?.details ?? [])
-        .filter((d) => d.label in (i.fields as object ?? {})).map((d) => [d.label, d.value])));
-      const items = kind ? theirs.items.map((i) => i.record).map(await theNextStepsThesePromisesEnded<any>(this.prisma, groundId)) : [];
+      const detailsOf = (i: { fields?: unknown }) => plainFields(i.fields);
+      const items = kind ? theirs.items.map((i) => asKept(i.record, i.details)).map(await theNextStepsThesePromisesEnded<any>(this.prisma, groundId)) : [];
       for (const i of items as any[]) isAbout(i.id, i.ownerParticipantId);
       const dueOn = new Map(theirs.items.filter((i) => i.due).map((i) => [i.id, i.due!]));
       /* The line each record came from, as the account holds it now: the line a correction put in its place, never one taken back or
@@ -4356,7 +4360,10 @@ export class BoardService {
           const storedGoals = new Map(((ground.objectives ?? []) as any[]).map((o) => [o.id, o]));
           /* The goals themselves, never the deadline list's rows of them: each is read once, with its day. */
           const asMilestones = (b: any) => theGoalsAsMilestones(((b.workRecords ?? []) as any[]).flatMap((s: any) => ((s.rows ?? []) as any[]).filter((r) => r.from !== 'goal')), ((b.objectives ?? []) as any[]).filter((o) => !aNumberTheTeamIsReaching(o)).map((o) => ({ ...o, name: String(storedGoals.get(o.id)?.name ?? '').trim() || o.name, dueOn: storedGoals.get(o.id)?.dueOn ?? null })));
-          const rows = asMilestones(walled);
+          /* Where a planned item is somebody's this reader does not read, the plan says the goal and never how it stands. */
+          const read = new Set(((walled.workRecords ?? []) as any[]).flatMap((s: any) => ((s.rows ?? []) as any[]).map((x) => x.partOf)).filter(Boolean));
+          const onItems = isInitiator || theyRunIt ? new Set<string | null>() : new Set(((await Promise.resolve((this.prisma as any).workItem?.findMany?.({ where: { groundId, kind: 'milestone' }, select: { fields: true } })).catch(() => [])) ?? []).map((i: any) => whatPlannedItIs(i.fields)));
+          const rows = asMilestones({ ...walled, objectives: ((walled.objectives ?? []) as any[]).map((o) => (onItems.has(o.id) && !read.has(o.id) ? { ...o, standingUnread: true } : o)) });
           const invoicesFollow = await Promise.resolve((this.prisma as any).organization?.findUnique?.({ where: { id: (ground as any).organizationId }, select: { release3InvoicesOn: true } })).then((o: any) => o?.release3InvoicesOn === true).catch(() => false);
           const moneyTargets = theMoneyTargets(((walled.objectives ?? []) as any[]).map((o) => ({ ...o, name: String(storedGoals.get(o.id)?.name ?? '').trim() || o.name, unit: storedGoals.get(o.id)?.unit ?? null })));
           /* Numbered in the whole plan, before this reader's cut (D-08-R30-01: Nia read milestones 1 and 2 where the lead's board says 11 and 15). */
@@ -5130,6 +5137,14 @@ export class BoardService {
     const item = await (this.prisma as any).workItem.findFirst({ where: { id: itemId, groundId } });
     if (!item) throw new NotFoundException('That record is not on this check-in.');
     const data = this.theWorkItemFields(ground, kind, { kind: item.kind, ...dto }, false);
+    /* A planned item's name, holder and day are its goal's (the-plan-on-the-items.ts), so what the lead changes of them here changes the goal. */
+    const planned = whatPlannedItIs(item.fields);
+    if (planned) {
+      const { dueAt } = data;
+      delete data.dueAt;
+      await this.prisma.groundObjective.update({ where: { id: planned }, data: { ...(data.name !== undefined ? { name: data.name } : {}), ...(data.ownerParticipantId !== undefined ? { ownerParticipantId: data.ownerParticipantId } : {}), ...(dueAt !== undefined ? { dueOn: dueAt } : {}) } });
+      if (dueAt !== undefined) { await thePlannedDayMoved(this.prisma, planned); if (item.fields) delete item.fields[MAY_MOVE_TO]; }
+    }
     /*
      * THE DETAILS SHE SENDS ARE THE ONES SHE CHANGED (D-02-R13-04, retest 13). A detail with words is set, one left empty is taken off, and
      * every other detail stays as it is, with everything the record keeps that is not a detail (a claim, its stages, its risk). The save
@@ -5468,6 +5483,7 @@ export class BoardService {
         data: { count: dto.count },
       })?.catch?.(() => undefined);
     }
+    if (dto.dueOn !== undefined) await thePlannedDayMoved(this.prisma, objectiveId);
     return this.prisma.groundObjective.update({
       where: { id: objectiveId },
       data: {

@@ -15,6 +15,14 @@ export const THE_LEAD_SET = '_theLeadSet';
 /** What the contract said of a milestone, kept on it and never served as a detail. Read by when-a-milestone-is-paid.ts. */
 export const THE_CONTRACT = '_contract';
 
+/** The goal of the plan an item is, by its id (the-plan-on-the-items.ts), never served as a detail. */
+export const THE_PLAN = '_plan';
+/** What somebody said of a planned day moving, a detail kept beside the day until the lead moves it. */
+export const MAY_MOVE_TO = 'May move to';
+export const whatPlannedItIs = (fields: unknown): string | null => { const g = asObject(fields)[THE_PLAN]; return typeof g === 'string' ? g : null; };
+/** Work settled before anybody spoke of it, by a contract or by the plan: its name, its day and its place on record are never a reading's to change. */
+export const wasPlanned = (fields: unknown): boolean => aMilestoneOfTheContract(fields) || !!whatPlannedItIs(fields);
+
 export interface WhatTheLeadSet {
   /** The details she changed, added or took off, by label. */
   details: string[];
@@ -37,6 +45,7 @@ export function whatTheLeadSet(fields: unknown): WhatTheLeadSet {
 export const aMilestoneOfTheContract = (fields: unknown): boolean => !!asObject(fields)[THE_CONTRACT];
 export function whatNoReadingChanges(fields: unknown): WhatTheLeadSet {
   const hers = whatTheLeadSet(fields);
+  if (whatPlannedItIs(fields)) return { ...hers, due: true };
   return aMilestoneOfTheContract(fields) ? { ...hers, details: [...new Set([...hers.details, 'Share', 'Amount', 'Client'])], due: true } : hers;
 }
 

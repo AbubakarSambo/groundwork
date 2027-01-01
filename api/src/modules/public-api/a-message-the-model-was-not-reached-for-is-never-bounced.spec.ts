@@ -49,7 +49,7 @@ describe('what Rehema and Hassan read on WhatsApp when the reading never reached
     const h = anInboundHarness({ open: [CHECK_IN], thread: { checkInId: 'ci1' } });
     h.assistant.whatTheMessageIs = jest.fn(async () => ({ is: 'unread' }));
     await h.service.handle('org-1', h.message(REHEMA_SAID), 'ours');
-    expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci1', 'u-1', REHEMA_SAID, { door: 'whatsapp' });
+    expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci1', 'u-1', REHEMA_SAID, expect.objectContaining({ door: 'whatsapp' }));
     expect(h.said.join('\n')).toContain('Thank you. What happens next?');
     expect(h.said.join('\n')).not.toContain(WHAT_DID_YOU_MEAN);
     expect(h.said.join('\n')).not.toMatch(/send it again/i);

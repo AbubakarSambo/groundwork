@@ -157,6 +157,26 @@ export function withTheValueWorkedOut(fields: Record<string, string> | null | un
 /* ------------------------------------------------------------------------------------------- the buying date */
 
 export const BUYING_DATE = 'Buying date';
+/** When it could be signed, as said ("October", "Friday 29 January"): the buying date until a day is known. */
+export const COULD_SIGN = 'Could sign';
+
+/** The day "Could sign" names, as YYYY-MM-DD, or null where it names a rougher time. */
+export const theDayItCouldBeSigned = (said: string | null | undefined, saidOn: Date): string | null => theDayTheyMeant(said, saidOn)?.toISOString().slice(0, 10) ?? null;
+
+/**
+ * THE DAY A DEAL COULD BE SIGNED IS ITS BUYING DATE. The two were read as two details: a deal said "Could sign Friday 29 January" beside
+ * "Still to find out: Buying date", and its owner's row said none of their deals had one. One detail holds it, the one said last: a day
+ * said is the buying date, and only a rougher word ("February") stays as when it could be signed.
+ */
+export function withOneBuyingDate<D extends { label: string; value: string; from?: { on?: string | null } | null }>(details: D[]): D[] {
+  const could = details.find((d) => d.label === COULD_SIGN);
+  if (!could) return details;
+  const buying = details.find((d) => d.label === BUYING_DATE && theBuyingDateOf({ [BUYING_DATE]: d.value }));
+  const at = (d: D) => new Date(d.from?.on ?? 0).getTime();
+  if (buying && at(buying) >= at(could)) return details.filter((d) => d !== could);
+  const day = could.from?.on ? theDayItCouldBeSigned(could.value, new Date(could.from.on)) : null;
+  return details.filter((d) => d.label !== BUYING_DATE).map((d) => (d === could && day ? { ...d, label: BUYING_DATE, value: day } : d));
+}
 
 /* The customer buying: "she will buy", "they are going to order", "Rose wants to buy". Never "I will buy" or "we will order". */
 const THEY_BUY = /\b(?:she|he|they|it)\s+(?:will|['’]ll|is going to|are going to|plans? to|wants? to|is ready to|are ready to)\s+(?:buy|order|purchase|pay|place\s+(?:the|an|her|his|their)\s+order)\b|\b[A-Z][a-z]+\s+(?:will|is going to|plans? to|wants? to)\s+(?:buy|order|purchase|pay)\b|\b(?:buying|purchase)\s+date\b|\bwill\s+be\s+buying\b/;

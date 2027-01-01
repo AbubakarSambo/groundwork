@@ -102,7 +102,7 @@ export const WORDING_PROBLEMS: Record<string, RegExp> = {
   'slot names glued to answers': /(said this was for:|What they report:|Where they say they stand now:|What they say is in the way:|reported this:|named this as being in the way:)/g,
   'internal labels shown': /\b(the initiator|The initiator|Participants? [A-Z](?:, [A-Z])*(?:,? and [A-Z])?\b|the person who set this up)/g,
   'machine table words shown': /(FIELD:|standing: |by kind - | · answered )/g,
-  'sentence starting in lower case': /(?<=[a-z])(?<!\bvs)(?<!\betc)(?<!e\.g)(?<!i\.e)\. (?!e\.g|i\.e)[a-z]{2,}\b/g,
+  'sentence starting in lower case': /(?<=[a-z])(?<!\bvs)(?<!\betc)(?<!e\.g)(?<!i\.e)(?<!a\.m)(?<!p\.m)\. (?!e\.g|i\.e)[a-z]{2,}\b/g,
   '"1 people"': /\b1 people\b|\b1 of 1 people\b/g,
   'text cut mid-word': /[A-Za-z]\.\.\.\.|[a-z]{1,3}\.\.\.$|\b[a-z]\.\.\.\./g,
 };

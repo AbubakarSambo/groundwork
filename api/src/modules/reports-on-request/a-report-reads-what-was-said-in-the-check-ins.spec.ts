@@ -95,6 +95,17 @@ describe('a report asked for in Ask reads what was said in the check-ins (D-070,
   });
 
   /* Release review, round 4: the report is made to be emailed and shared, and the lead's own reader carried her private notes into it. */
+  /* 31 December 2026: Ask reads what somebody said outside a check-in from the account's lines, and the report read only the assessments. */
+  it('reads what somebody said outside a check-in, as Ask does, and never a line about one person', async () => {
+    const line = (id: string, text: string, aboutParticipantId: string | null = null) => ({ id, participantId: 'p-thabo', aboutParticipantId, checkInId: null, type: 'PROGRESS', text, createdAt: new Date('2027-01-08T08:00:00Z'), saidWordForWord: true, replacedAt: null, disputedAt: null });
+    prisma.recordEntry = { findMany: async () => [line('l1', 'The supplier says the 12 tablets will arrive on Tuesday 12 January.'), line('l2', 'Wairimu is always late.', 'p-wairimu')] };
+    try {
+      const text = await sourceFor('u-achieng', 'lead');
+      expect(text).toContain('Friday 8 January 2027, Thabo Ndlovu said, outside a check-in, their word: The supplier says the 12 tablets will arrive on Tuesday 12 January.');
+      expect(text).not.toContain('always late');
+    } finally { delete prisma.recordEntry; }
+  });
+
   it('never carries what only the lead may see into a report made to share: her private notes and the risks she named', async () => {
     const text = await sourceFor('u-achieng', 'lead');
     expect(text).not.toContain('slow to send papers');

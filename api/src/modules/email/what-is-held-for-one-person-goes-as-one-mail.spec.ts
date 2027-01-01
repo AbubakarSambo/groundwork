@@ -43,7 +43,7 @@ describe('what is held for one person goes as one mail', () => {
     expect(sendMail).toHaveBeenCalledTimes(1);
     const sent = sendMail.mock.calls[0][0];
     console.log(`WHAT HAJIYA FATIMA READS\nSubject: ${sent.subject}\n\n${sent.text}`);
-    expect(sent.subject).toBe('Everybody answered your question, and one more message');
+    expect(sent.subject).toBe('Everybody answered your question: Federal requests, and one more message');
     expect(sent.text).toContain('Is the spare parts approval with the Ministry, or with us?');
     expect(sent.text).toContain('Is the memo on the Sugar bill on its way?');
     /* Changed 30 December 2026 (every email looks right): each says how many answered, and has a link to its own report. */
@@ -57,13 +57,27 @@ describe('what is held for one person goes as one mail', () => {
     expect(sendMail).toHaveBeenCalledTimes(1);
   });
 
+  /* Hafsah's Gmail, 31 December 2026: mails with one subject were folded into one thread, so a later one was never seen. A reply still threads. */
+  it('a mail that is not a reply carries its own mark, so Gmail never folds two into one thread, and a reply carries none', async () => {
+    const { mail } = aMailService();
+    const send = (subject: string) => (mail as any).deliverNow({ to: FATIMA, subject, html: `<p>${subject}</p>` }, undefined, 'sendSessionReady');
+    await send('Your report is waiting for you: Sales team');
+    await send('Your report is waiting for you: Stock room');
+    await send('Re: the Harbour Road letter');
+    const marks = sendMail.mock.calls.map((c) => c[0].headers?.['X-Entity-Ref-ID']);
+    expect(marks[0]).toBeTruthy();
+    expect(marks[1]).toBeTruthy();
+    expect(marks[0]).not.toBe(marks[1]);
+    expect(marks[2]).toBeUndefined();
+  });
+
   it('one held mail still goes as it always did, with its own subject', async () => {
     jest.useFakeTimers({ now: new Date('2027-01-08T21:30:00Z'), doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'] });
     const { mail, prisma } = aMailService();
     await mail.sendTeamUpdateAllIn(FATIMA, 'Is the memo on the Sugar bill on its way?', ['Ngozi Eze'], 'http://localhost/grounds/g-na/session/1', undefined, true, 'National Assembly');
     jest.setSystemTime(new Date('2027-01-09T07:00:00Z'));
     await new HeldMailCron(prisma, mail).sendWhatIsDue();
-    expect(sendMail.mock.calls.map((c) => c[0].subject)).toEqual(['Everybody answered your question']);
+    expect(sendMail.mock.calls.map((c) => c[0].subject)).toEqual(['Everybody answered your question: National Assembly']);
   });
 });
 
@@ -98,6 +112,6 @@ describe('news after the day\'s message goes inside the next day\'s', () => {
     await mail.sendTeamUpdateAllIn(FATIMA, 'Is the memo on the Sugar bill on its way?', ['Ngozi Eze'], 'http://localhost/grounds/g-na/session/1', undefined, true, 'National Assembly');
     jest.setSystemTime(new Date('2027-01-13T09:00:00Z'));
     await new HeldMailCron(prisma, mail).sendWhatIsDue();
-    expect(sendMail.mock.calls.map((c) => c[0].subject).slice(1)).toEqual(['Everybody answered your question']);
+    expect(sendMail.mock.calls.map((c) => c[0].subject).slice(1)).toEqual(['Everybody answered your question: National Assembly']);
   });
 });

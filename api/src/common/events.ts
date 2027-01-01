@@ -22,6 +22,9 @@ export const GroundworkEvents = {
      period counted on them (Msingi Foods test month: the coach read the library one period late, so a weekly person was never coached
      inside a month). */
   PATTERNS_READ: 'patterns.read',
+  /* THE COACH HAS READ A CHECK-IN (conversation.service, coachOnceThePatternsAreRead), after PATTERNS_READ, whether it chose a step, chose none,
+     or failed. Payload: the same AssessmentReadyEvent. The memory writer waits for this, so a person's file holds the step this check-in led to. */
+  COACH_HAS_READ: 'coach.read',
   /* A DOCUMENT WAS KEPT AS THE ORGANISATION'S HISTORY, or put on the Desk from it (memory/the-organisations-history.ts). The memory writer
      listens and builds history.md again, so Ask and the risk writer read it from the next question on. Payload: { organizationId }. */
   HISTORY_KEPT: 'history.kept',

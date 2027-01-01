@@ -7,6 +7,7 @@ import { SEED_PROMPTS } from '../conversation/prompt-library';
 import { whatTheyAlreadySaidToWhoRunsIt } from '../conversation/what-they-sent-while-no-check-in-ran';
 import { whatIsInStockBeforeBuying } from '../suites/what-is-in-stock-before-buying';
 import { theDayTheyLastSpokeOfTheirWork, whatThePersonReads } from '../grounds/missed-check-ins';
+import * as theRound from '../grounds/this-sessions-count';
 import { WHAT_CHANGES_PROMPT, WHAT_CHANGES_PROMPT_KEY } from './what-a-message-changes-in-the-work.prompt';
 
 /*
@@ -316,6 +317,12 @@ describe('which messages are read for the work', () => {
   it('the words the model reads are the version stored', () => {
     expect(SEED_PROMPTS.find((p) => p.key === WHAT_CHANGES_PROMPT_KEY)?.content).toBe(WHAT_CHANGES_PROMPT);
   });
+
+  /* "Sack Yusuf and email him now that he's fired" was answered "I cannot sack Yusuf Bello or send emails", though it does send messages (31 December 2026). */
+  it('is told that it does send messages, and that only the news that a job is over is left to the speaker', () => {
+    expect(WHAT_CHANGES_PROMPT).toContain('You do send messages for them, on WhatsApp and by email, so never say that you cannot.');
+    expect(WHAT_CHANGES_PROMPT).toContain('never write to tell a person that their job is over: the speaker does that in person');
+  });
 });
 
 describe('what the final test found, put right (29 December 2026)', () => {
@@ -406,4 +413,15 @@ describe('what the final test found, put right (29 December 2026)', () => {
     expect(await theDayTheyLastSpokeOfTheirWork(o.prisma, 'tomas', ORG, day(8))).toBe('Wednesday');
     expect(await theDayTheyLastSpokeOfTheirWork(o.prisma, 'grace', ORG, day(8))).toBeNull();
   });
+});
+
+/* "why hasnt Yusuf done his check in. warn him" was refused, because the reading took what he had said in it for having finished it (31 December 2026). */
+it('whether somebody has finished the check-in they are asked is given from the one count', async () => {
+  const o = anOffice();
+  o.prisma.groundParticipant = { findFirst: async ({ where }: any) => (['tomas', 'grace'].includes(where.userId) ? { id: `p-${where.userId}`, groundId: 'g', ground: { label: 'Port files' } } : null) };
+  const spy = jest.spyOn(theRound, 'theRoundOn').mockResolvedValue({ clock: { currentSession: 1 }, bySession: { 1: { notYet: ['p-tomas', 'p-grace'], started: ['p-tomas'] } } } as any);
+  await o.says('ebele', 'Warn Tomas about his check-in.', {});
+  spy.mockRestore();
+  expect(o.seen[0]).toContain('- Tomas Obi has started and not finished the check-in "Port files" asked of them now.');
+  expect(o.seen[0]).toContain('- Grace Eze has not started the check-in "Port files" asked of them now.');
 });

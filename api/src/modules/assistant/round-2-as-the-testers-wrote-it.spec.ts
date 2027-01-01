@@ -206,8 +206,11 @@ describe('T3. a question Ask answers is answered by its own answer', () => {
   it('"Add our staff handbook for everyone." is told what to do with the file, never "You do not need a page for it"', async () => {
     const said = 'Add our staff handbook for everyone.';
     const a = asSomebody(aModel({ [said]: { kind: 'wants', guide: 'a_document_for_everyone' } }), 'ADMIN');
-    const t = await a.say(said);
-    expect(t).toBe('Press the + beside the message box and choose the file. I will read it and tell you what it holds, and it goes on the Desk for everyone only when you say yes.');
+    /* Changed with the paperclip: the app draws the file picker itself, and never names a button it does not have. */
+    const reply: any = await a.s.respond('org-a', 'p1', said);
+    const t = reply.blocks.filter((x: any) => x.type === 'text').map((x: any) => x.body).join(' ');
+    expect(reply.blocks).toContainEqual(expect.objectContaining({ type: 'next_step', kind: 'upload_a_document', id: 'organisation' }));
+    expect(t).not.toMatch(/Press the/);
     expect(t).not.toMatch(/You do not need a page/);
   });
 });

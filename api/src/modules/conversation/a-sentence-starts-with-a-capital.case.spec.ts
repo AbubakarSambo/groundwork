@@ -28,6 +28,11 @@ describe('a sentence in a turn starts with a capital, or it is not a sentence', 
     expect(aSentenceStartsWithACapital(turn)).toEqual({ text: turn, changed: false });
   });
 
+  it('is not fooled by a.m. or p.m.', () => {
+    const turn = 'You said the file goes out by 5 p.m. today. Can you call the bank at 9 a.m. tomorrow?';
+    expect(aSentenceStartsWithACapital(turn).text).toBe(turn);
+  });
+
   it('is not fooled by e.g. or etc.', () => {
     const turn = 'Some documents, e.g. bank statements, are late. What is holding them up?';
     expect(aSentenceStartsWithACapital(turn)).toEqual({ text: turn, changed: false });

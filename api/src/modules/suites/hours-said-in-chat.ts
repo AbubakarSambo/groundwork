@@ -16,7 +16,8 @@ export const HOURS_SUITE_OFF = 'Time sheets are not switched on in your organisa
 export const HOURS_NOT_SENT = 'I have not sent it. Nothing was kept.';
 export const HOURS_NOTHING_WAITING = 'There are no hours waiting to be sent. Tell me the hours again and I will ask.';
 
-export interface HoursEntry { client: string; hours: number }
+/** `onDay` where one message gives hours on several days: each entry's own day. Without it, the day of the whole. */
+export interface HoursEntry { client: string; hours: number; onDay?: string }
 export interface HoursSaid {
   onDay: string;
   entries: HoursEntry[];
@@ -75,13 +76,14 @@ export function hoursAsRead(hours: number): string {
   return h && m ? `${hp} ${mp}` : h ? hp : mp;
 }
 
-/** The day the hours were on: said by name, never guessed. `null` when none was said, `'many'` when more than one was. */
-function readTheDay(t: string, today: Date): string | null | 'many' {
-  const days = new Set<string>();
+/** The days the hours were on: said by name, never guessed, each once, in the order they were said. */
+function readTheDays(t: string, today: Date): string[] {
+  const found: { at: number; day: string }[] = [];
+  const add = (m: RegExpMatchArray, day: string) => found.push({ at: m.index ?? 0, day });
   const now = midnight(today);
-  if (/\btoday\b|\bthis (?:morning|afternoon|evening)\b|\bjust now\b|\bearlier\b/.test(t)) days.add(iso(now));
-  if (/\byesterday\b/.test(t)) days.add(iso(new Date(now.getTime() - DAY_MS)));
-  for (const m of t.matchAll(/\b(\d{4})-(\d{2})-(\d{2})\b/g)) days.add(`${m[1]}-${m[2]}-${m[3]}`);
+  for (const m of t.matchAll(/\btoday\b|\bthis (?:morning|afternoon|evening)\b|\bjust now\b|\bearlier\b/g)) add(m, iso(now));
+  for (const m of t.matchAll(/\byesterday\b/g)) add(m, iso(new Date(now.getTime() - DAY_MS)));
+  for (const m of t.matchAll(/\b(\d{4})-(\d{2})-(\d{2})\b/g)) add(m, `${m[1]}-${m[2]}-${m[3]}`);
   for (const m of t.matchAll(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+${MONTH_RE}(?:\\s+(\\d{4}))?|\\b${MONTH_RE}\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:\\s+(\\d{4}))?`, 'g'))) {
     const day = +(m[1] ?? m[5]);
     const month = monthNo(m[2] ?? m[4]);
@@ -90,17 +92,19 @@ function readTheDay(t: string, today: Date): string | null | 'many' {
     const d = new Date(Date.UTC(y, month, day));
     if (d.getUTCMonth() !== month) continue;
     /* No year said: this year, so a date still to come is refused rather than moved back a year. */
-    days.add(iso(d));
+    add(m, iso(d));
   }
   for (const m of t.matchAll(new RegExp(`\\b(?:(last|on)\\s+)?${WEEKDAY_RE}\\b`, 'g'))) {
     const want = WEEKDAYS.indexOf(m[2]);
     let back = (now.getUTCDay() - want + 7) % 7;
     if (m[1] === 'last' && back === 0) back = 7;
-    days.add(iso(new Date(now.getTime() - back * DAY_MS)));
+    add(m, iso(new Date(now.getTime() - back * DAY_MS)));
   }
-  if (days.size === 0) return null;
-  return days.size > 1 ? 'many' : [...days][0];
+  return [...new Set(found.sort((a, b) => a.at - b.at).map((x) => x.day))];
 }
+
+/** Nothing is said after an amount but its day, or nothing at all: "and 5 hours on Tuesday". A name we do not know there is asked about. */
+const ONLY_ITS_DAY = new RegExp(`^[\\s,.;]*(?:(?:on|for|and)\\s+)*(?:last\\s+)?(?:$|(?:today|yesterday|this|${WEEKDAY_RE}|${MONTH_RE}|\\d+(?:st|nd|rd|th)?)\\b)`, 'i');
 
 const ASK_DAY = 'Which day was that? Tell me the day, for example today, yesterday or a date, and I will ask again.';
 const ASK_HOURS = 'I could not tell how many hours that was. Tell me the number of hours and the project, for example 6 hours on Atlas, and I will ask again.';
@@ -147,28 +151,34 @@ export function readHours(message: string, clients: string[], today: Date = new 
      * that names only one; the say-back still asks before anything is kept.
      */
     const named = tail ? theClientNamedAt(tail[1], list) : null;
-    const anywhere = named ? null : found.length === 1 ? theClientsNamedIn(raw, list) : [];
+    /* Of several amounts, one with only its day after it is on the one client the message names (the Brightwater demo: "6 hours on the Cold
+       Storage Market Study on Monday and 5 hours on Tuesday" was asked which project the 5 hours were on). */
+    const anywhere = named ? null : found.length === 1 || ONLY_ITS_DAY.test(after) ? theClientsNamedIn(raw, list) : [];
     const client = named ?? (anywhere?.length === 1 ? anywhere[0] : null) ?? corrects?.client;
     /* No client on the list is named: ask, and never guess one from the words after "for" ("for me" is nobody, D-15-R2-01). */
     if (!client) return { kind: 'ask', say: `Which project or client was ${hoursAsRead(hours)} on? Tell me which one and I will ask again.${listed}` };
     entries.push({ client, hours });
   }
 
-  /* One line per project, and a day never holds more than a day. */
-  const merged: HoursEntry[] = [];
-  for (const e of entries) {
-    const same = merged.find((x) => x.client === e.client);
-    if (same) same.hours += e.hours; else merged.push({ ...e });
-  }
-  if (merged.reduce((n, e) => n + e.hours, 0) > 24) return { kind: 'ask', say: ASK_HOURS };
-
   /* A project called "March campaign" is not a day. */
   let forTheDay = raw.toLowerCase();
   for (const c of list) forTheDay = forTheDay.split(c.toLowerCase()).join(' ');
-  const day = readTheDay(forTheDay, today) ?? corrects?.onDay ?? null;
-  if (day === null || day === 'many') return { kind: 'ask', say: ASK_DAY };
-  if (day > iso(midnight(today))) return { kind: 'ask', say: `${longDay(day)} has not come yet. Tell me the day the hours were on, and I will ask again.` };
-  return { kind: 'ok', said: { onDay: day, entries: merged } };
+  const said = readTheDays(forTheDay, today);
+  const days = said.length ? said : corrects?.onDay ? [corrects.onDay] : [];
+  /* One day is every amount's; a day for each amount is taken in the order said; anything else is asked. */
+  if (days.length !== 1 && (!days.length || days.length !== entries.length)) return { kind: 'ask', say: ASK_DAY };
+  const toCome = days.find((d) => d > iso(midnight(today)));
+  if (toCome) return { kind: 'ask', say: `${longDay(toCome)} has not come yet. Tell me the day the hours were on, and I will ask again.` };
+
+  /* One line per project and day, and a day never holds more than a day. */
+  const merged: HoursEntry[] = [];
+  entries.forEach((e, i) => {
+    const one = { ...e, ...(days.length > 1 ? { onDay: days[i] } : {}) };
+    const same = merged.find((x) => x.client === one.client && x.onDay === one.onDay);
+    if (same) same.hours += one.hours; else merged.push(one);
+  });
+  if (days.some((d) => merged.filter((e) => (e.onDay ?? d) === d).reduce((n, e) => n + e.hours, 0) > 24)) return { kind: 'ask', say: ASK_HOURS };
+  return { kind: 'ok', said: { onDay: days[0], entries: merged } };
 }
 
 const firstWordOf = (c: string) => c.toLowerCase().split(/\s+/)[0] ?? '';
@@ -192,7 +202,7 @@ function theClientsNamedIn(message: string, list: string[]): string[] {
 }
 
 const theHours = (entries: HoursEntry[]) => {
-  const parts = entries.map((e) => `${hoursAsRead(e.hours)} on ${e.client}`);
+  const parts = entries.map((e) => `${hoursAsRead(e.hours)} on ${e.client}${e.onDay ? ` for ${longDay(e.onDay)}` : ''}`);
   return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 };
 
@@ -204,7 +214,7 @@ const theHours = (entries: HoursEntry[]) => {
 /** What is done with the hours: logged, or the one entry they correct changed to them. */
 const theChange = (said: HoursSaid) => (said.replacesHours && said.entries.length === 1
   ? `change the ${hoursAsRead(said.replacesHours)} on ${said.entries[0].client} for ${longDay(said.onDay)} to ${hoursAsRead(said.entries[0].hours)}`
-  : `log ${theHours(said.entries)} for ${longDay(said.onDay)}`);
+  : `log ${theHours(said.entries)}${said.entries.some((e) => e.onDay) ? '' : ` for ${longDay(said.onDay)}`}`);
 
 export function hoursSaidBack(said: HoursSaid, approverFirstName: string | null, notes: string[] = []): string {
   return [`Shall I ${theChange(said)} and send it to ${approverFirstName ?? 'an admin'} to approve?`, ...notes].join(' ');

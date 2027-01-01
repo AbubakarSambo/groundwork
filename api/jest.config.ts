@@ -19,6 +19,8 @@ const config: Config = {
   collectCoverageFrom: ['src/**/*.ts', '!src/**/*.module.ts', '!src/main.ts'],
   coverageDirectory: './coverage',
   testEnvironment: 'node',
+  /* Every test is run on the same day, whatever day it is. */
+  setupFiles: ['<rootDir>/../tools/the-tests-day.js'],
   /* Jest's default is 5 seconds a test. On 6 December 42 passing tests took over 4 seconds on a 10-core Mac, and
      the year-end journey (real Word files) failed at random in full runs. GitHub's 2-core runner is slower again.
      A limit only says how long a test may take; it changes nothing a test checks. */

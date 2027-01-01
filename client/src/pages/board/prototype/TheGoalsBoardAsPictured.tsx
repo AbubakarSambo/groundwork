@@ -14,9 +14,9 @@
 import { theServersNow } from '@/lib/a-date-reads-the-same-everywhere'
 import { HowItsGoing } from '../new/HowItsGoing'
 import { Section, Panel, EdgeList, EdgeRow, Button } from '@/components/gw/ui'
-import { useWhatNeedsYou, isoDay, WhereThisIsHeading } from '../pictured/ThePicturedSalesBoard'
+import { useWhatNeedsYou, TheNeeds, isoDay, WhereThisIsHeading } from '../pictured/ThePicturedSalesBoard'
 import {
-  WhatNeedsYou, WhereEachTargetStands, EveryRecordAndWhatShowsIt, TheTeamToday, ReportedAgainstTheCriteria, WhoCheckedIn, Blockers, WhatKeepsComingUp,
+  WhereEachTargetStands, EveryRecordAndWhatShowsIt, TheTeamToday, ReportedAgainstTheCriteria, WhoCheckedIn, Blockers, WhatKeepsComingUp,
 } from './the-board-sections'
 
 type Any = any
@@ -61,7 +61,7 @@ export function TheGoalsBoardAsPictured(p: TheGoalsBoardAsPicturedProps) {
         </div>
         <WhereEachTargetStands b={b} />
       </div>
-      <WhatNeedsYou b={b} needs={needs} lead renderActions={p.renderActions} />
+      <TheNeeds b={b} needs={needs} lead renderActions={p.renderActions} />
       <EveryRecordAndWhatShowsIt b={b} groundId={groundId} rows={rows} one="sale" many="sales" owner="Rep" said="Rep said" navigate={p.navigate} />
       <TheTeamToday b={b} groundId={groundId} lead records={rows} today={today} />
       <ReportedAgainstTheCriteria b={b} heading={areas.length > 1 ? `Reported vs criteria met, across ${areas.length} teams` : undefined} />

@@ -77,6 +77,17 @@ describe('Risks, as each person reads them, from the one store', () => {
     expect(JSON.stringify(b.risks)).not.toMatch(/Rukia|Westgate/);
   });
 
+  /* 31 December 2026: a letter waiting on the head's office was said to be the assistant's to act on, who had only passed it on. */
+  it('an item that waits on somebody is theirs to act on, never whoever reported it, and one nobody is named on has no owner yet', async () => {
+    const letter = (more: Record<string, any>) => ({ id: 'i-letter', groundId: 'g-1', kind: 'office item', name: 'The ministry\'s letter', stage: 'Waiting on someone else', ownerParticipantId: 'p-rukia', fields: {
+      _risk: risk('k4', 'The ministry wants a reply by 9 October.', '2026-10-06', { actsParticipantId: 'p-rukia', ...more.risk }), ...more.fields,
+    } });
+    const because = async (more: Record<string, any>, over: Record<string, any> = {}, who: any = AMINA) => (await boardAs({ ...RECORD, items: [letter(more)], ...over } as any, ...(who as typeof AMINA))).risks[0].because;
+    expect(await because({ fields: { 'Waiting on': 'the head\'s office' } })).toBe('The latest useful day to act is Tuesday 6 October. The head\'s office is the one to act on it.');
+    expect(await because({ fields: { 'Waiting on': 'the head\'s office' } }, { peersVisibleToEachOther: false }, RUKIA)).toBe('The latest useful day to act is Tuesday 6 October. Someone else is the one to act on it.');
+    expect(await because({ risk: { actsParticipantId: null, actsLabel: '' }, fields: {} })).toBe('The latest useful day to act is Tuesday 6 October. It has no owner yet.');
+  });
+
   it('where people do not see each other and a colleague is the one to act, Baraka reads no colleague\'s name, only that somebody else will act', async () => {
     const stock = { id: 'i-stock', groundId: 'g-1', kind: 'task', name: 'Kisumu depot stock count', stage: 'In progress', ownerParticipantId: 'p-baraka', fields: {
       _risk: risk('k3', 'The Kisumu depot stock count is due on 7 October, and the depot cannot open without it.', '2026-10-05', { actsParticipantId: 'p-rukia' }),

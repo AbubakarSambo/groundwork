@@ -1,3 +1,4 @@
+import { THE_WHOLE_SAID_BACK } from './the-read-back';
 import { GroundScenario, PartyType, CheckInStatus } from '@prisma/client';
 import { ConversationService } from './conversation.service';
 import { ConversationContextService } from './context.service';
@@ -73,8 +74,12 @@ const A_LABEL = /Participant [A-Z]\b|the initiator/i;
 describe("Baraka's own session, with the report's finding about Samuel stored in labels", () => {
   it('the sentence the model is handed to say names Samuel, and holds no stand-in label', async () => {
     /* A worst-case engine: it says the product's sentence word for word, as it was told to. */
+    let toldToSay = '';
     const { service, prompts } = aLeadsCheckIn((system) => {
+      /* The turn closes, and what was understood is said back in full since 31 December 2026: this engine says the same sentence there. */
+      if (system === THE_WHOLE_SAID_BACK) return toldToSay;
       const m = /THE DISAGREEMENT TO SAY OUT LOUD[^\n]*\n\s*"([^\n]*)"/.exec(system);
+      if (m) toldToSay = m[1];
       return m ? m[1] : 'What happened with Samuel this week?';
     });
     const out = await service.sendMessage('ci1', 'user-baraka', 'Samuel is settling in, I think.');

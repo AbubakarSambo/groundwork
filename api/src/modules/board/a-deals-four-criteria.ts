@@ -1,5 +1,5 @@
 import { THE_DEAL_STAGES } from './the-kind-of-work';
-import { BUYING_DATE, aLineIsAbout } from './a-deals-value-and-buying-date';
+import { BUYING_DATE, COULD_SIGN, aLineIsAbout } from './a-deals-value-and-buying-date';
 import { theContactOf } from './a-deal-that-has-stalled';
 import { aLineNamesTheCustomer } from './one-deal-per-customer';
 import { A_NUMBER } from '../../common/a-number-as-written';
@@ -276,9 +276,12 @@ export interface ATick { criterion: ACriterion; label: string; met: boolean; say
  * The four, ticked as the kit ticks them, for the opened deal. `whoDecides` is "You" for the lead and the lead's first name for
  * anybody else, for a range not decided yet.
  */
-export function theFourTicks(c: Record<ACriterion, string | null>, range: ARangeAnswer, whoDecides: string): ATick[] {
+export function theFourTicks(c: Record<ACriterion, string | null>, range: ARangeAnswer, whoDecides: string, fields?: Record<string, unknown> | null): ATick[] {
   return THE_FOUR.map((k) => {
     const label = TICKED_AS[k];
+    /* A rough time is on record, so what is not known is the day (withOneBuyingDate). */
+    const about = k === 'buying date' && !c[k] ? String(fields?.[COULD_SIGN] ?? '').trim() : '';
+    if (about) return { criterion: k, label, met: false, says: `So far it was said as “${about}”. No day is known yet.`, value: about };
     if (!c[k]) return { criterion: k, label, met: false, says: NOT_ON_RECORD_YET };
     if (k === 'budget' && isAPriceRange(c.budget)) {
       if (range === 'yes') return { criterion: k, label, met: true, says: null };
@@ -303,7 +306,7 @@ export function theCriteriaInASentence(ticks: ATick[]): string {
   const met = ticks.filter((t) => t.met).length;
   if (met === 4) return 'All four criteria are known.';
   if (met === 0) return 'None of the four criteria is known yet.';
-  const missing = ticks.filter((t) => !t.met).map((t) => SAID_AS[t.criterion]);
+  const missing = ticks.filter((t) => !t.met).map((t) => (t.criterion === 'buying date' && t.value ? 'the day it will be signed' : SAID_AS[t.criterion]));
   return `${NUMBER_WORDS[met]} of the four criteria ${met === 1 ? 'is' : 'are'} known. ${cap(listed(missing))} ${missing.length === 1 ? 'is' : 'are'} not known yet.`;
 }
 

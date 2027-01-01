@@ -15,7 +15,7 @@ const NOW = new Date('2027-01-11T09:00:00Z');
 const WHO = new Map([['p-grace', 'Grace'], ['p-kevin', 'Kevin'], ['p-joseph', 'Joseph']]);
 
 const anItem = (over: Partial<AnItemsAccount>): AnItemsAccount => ({
-  id: 'w', kind: 'milestone', name: 'An item', ownerParticipantId: null, whose: null, stage: 'Logged', standsSaid: 'on record, and nobody has said since that it has moved',
+  id: 'w', kind: 'milestone', name: 'An item', ownerParticipantId: null, whose: null, stage: 'Logged', standsSaid: 'on record',
   isDone: false, lastSaidOn: null, stood: [], known: 'their word', claimedBy: null, due: null, dueSaid: theDueSentence(over.name ?? 'An item', over.due ?? null, NOW), details: [], waits: [], files: [], proof: [], patterns: [],
   cameFrom: null, saidSince: [], record: {}, ...over,
 });
@@ -59,7 +59,7 @@ describe('the one renderer says each fact as the account holds it', () => {
   const said = (fact: any, ref: string, label?: string) => theFactSaid({ fact, ref, label }, a, WHO);
 
   it('where an item stands, with how it is known', () => {
-    expect(said('stands', 'w-memo')).toBe("on record, and nobody has said since that it has moved, with nothing filed that shows it yet");
+    expect(said('stands', 'w-memo')).toBe("on record");
     /* Changed 24 December 2026 (the 21 December demo run, F2.3): a file filed that proves nothing leaves the item on Kevin's word, said so. */
     expect(said('stands', 'w-pack')).toBe("under way, as Kevin said, and the Ministry of Finance acknowledgement is filed on it");
   });
@@ -191,7 +191,7 @@ describe('the filler, the writer\'s check and the backstop', () => {
     expect(content).toContain('[w-pack] Packaging approval');
     expect(content).toContain('TODAY IS ');
     expect(content).not.toContain('CORRECTIONS');
-    expect(content).toContain('{"sentence":1,"says":"Cabinet memo is due on Friday 15 January, on Joseph\'s word, so Joseph should send a draft.","lists":["w-memo","p-joseph"],"about":[{"id":"w-memo","said":["Cabinet memo is on record, and nobody has said since that it has moved, with nothing filed that shows it yet.","Cabinet memo is due on Friday 15 January."]},{"id":"p-joseph","said":["Joseph"]}]}');
+    expect(content).toContain('{"sentence":1,"says":"Cabinet memo is due on Friday 15 January, on Joseph\'s word, so Joseph should send a draft.","lists":["w-memo","p-joseph"],"about":[{"id":"w-memo","said":["Cabinet memo is on record.","Cabinet memo is due on Friday 15 January.","Nobody has sent proof yet for Cabinet memo."]},{"id":"p-joseph","said":["Joseph"]}]}');
   });
 
   it('refuses what the model finds with its evidence, with the model\'s reason, and keeps a sentence whose finding has none', async () => {
@@ -315,9 +315,9 @@ describe('what is still open is said from the account, for each reader', () => {
     const said = whatIsStillOpenSaid(account, who).map((o) => o.says);
     console.log(`FATIMA READS UNDER WHAT IS STILL OPEN:\n${said.join('\n')}`);
     expect(said).toEqual([
-      "Halden Ports Bill is under way, as Tunde said, with nothing filed that shows it yet.",
-      "Halden Customs Amendment Bill is under way, as Tunde said, with nothing filed that shows it yet.",
-      "Halden Free Zones Bill is under way, as Tunde said, with nothing filed that shows it yet.",
+      "Halden Ports Bill is under way, as Tunde said.",
+      "Halden Customs Amendment Bill is under way, as Tunde said.",
+      "Halden Free Zones Bill is under way, as Tunde said.",
       'Tunde is waiting on the Clerk of the House for the second reading date, since Tuesday 5 January.',
       'Tunde promised "I will send the bill summaries on Friday" on Wednesday 6 January, and nothing says it is done yet.',
     ]);

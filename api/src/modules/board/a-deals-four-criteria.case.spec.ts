@@ -1,6 +1,11 @@
 import { BoardListener } from './board.listener';
 import { theRecordsPrompt, onlyRecordsTheLinesSay } from './the-kind-of-work';
 import { isAPriceRange, theCriteriaAsked, readsAsAPayment, withTheCriteriaSaid, CRITERIA_SAID, theRangeAnswerIn, theCriteriaInASentence, theFourTicks, theCriteriaOnRecord } from './a-deals-four-criteria';
+import { eachDealInItsGroup } from './each-deal-in-its-group';
+import { reportedAgainstTheRules } from './the-work-by-area-and-by-stage';
+import { plainFields } from './the-kind-of-work';
+import { theBuyingDateOf } from './a-deals-value-and-buying-date';
+import { whatToCoachThisWeek } from './what-to-coach-this-week';
 import { theAnswerAsALine } from './what-needs-you-and-what-to-do';
 import { whatEachOpenDealStillNeeds, whatThisSalesCheckInGathers, SALES_CHECK_IN_GATHERS_PROMPT, THE_SALES_REMINDER } from '../conversation/what-a-sales-check-in-gathers';
 
@@ -172,5 +177,49 @@ describe('gathering: what the check-in is told about each open deal of theirs', 
     expect(r.promptVersionId).toBe('pv-2');
     expect(r.block).toContain('Asked before and not answered, so do not ask again: the day the customer will buy (asked on Wednesday 14 October).');
     expect(r.block).toContain('Missing, not asked yet, so ask each once: the budget the customer stated.');
+  });
+});
+
+/*
+ * ONE BUYING DATE, AND ONE MEANING OF CONFIRMED (the demo of 31 December). A deal read "Could sign Friday 29 January" beside "Still to find
+ * out: Buying date", its owner's row said none of their deals had one, and the stages said "3, all confirmed" beside "Proof: None yet".
+ */
+describe('the day a deal could be signed is its buying date, and confirmed means something shows it', () => {
+  const from = (value: string, on: string) => [{ value, from: { kind: 'a line', entryId: 'e1', documentId: null, by: 'p-peter', on } }];
+  const stored = (could: string) => ({ Need: 'a training study', 'Could sign': could, _from: { 'Could sign': from(could, '2027-01-04T08:35:00Z') } });
+  const row = (fields: any, more: any = {}) => ({ id: 'd1', kind: 'deal', name: 'Kilimo Fund', stage: 'Quoted', owner: 'Peter', ownerParticipantId: 'p-peter', from: 'said', known: 'said', mark: 'memory', lastSaidOn: '2027-01-04', fields: plainFields(fields), buyingDate: theBuyingDateOf(plainFields(fields)), ...more });
+  const served = (rows: any[]) => eachDealInItsGroup('sales team', [{ section: 'Deal grid', holds: 'deals', state: 'filled', stages: ['Contacted', 'Need established', 'Quoted', 'Won'], rows }] as any, null, new Date('2027-01-05T09:00:00Z'), { byBuyingDate: true, criteria: { range: null, whoDecides: 'You' } }) as any[];
+
+  it('a day said for signing is the buying date, wherever the deal is read, and is no longer to find out', () => {
+    expect(plainFields(stored('Friday 29 January'))).toEqual({ Need: 'a training study', 'Buying date': '2027-01-29' });
+    const [d] = served([row(stored('Friday 29 January'))])[0].rows;
+    expect(d.criteria.find((c: any) => c.criterion === 'buying date').met).toBe(true);
+    expect(d.groupSays).toContain('The buying date is 29 January.');
+  });
+  it('a rougher time stays as it was said, and what is not known is the day', () => {
+    const [d] = served([row(stored('February'))])[0].rows;
+    expect(d.fields['Could sign']).toBe('February');
+    expect(d.criteria.find((c: any) => c.criterion === 'buying date')).toMatchObject({ met: false, value: 'February', says: 'So far it was said as “February”. No day is known yet.' });
+    expect(d.criteriaSays).toContain('the day it will be signed are not known yet.');
+  });
+  it('the one said last stands: a day said after "February", and "March" said after a day', () => {
+    const both = (could: string, couldOn: string, buyingOn: string) => ({ 'Could sign': could, 'Buying date': '2027-02-12', _from: { 'Could sign': from(could, couldOn), 'Buying date': from('2027-02-12', buyingOn) } });
+    expect(plainFields(both('February', '2027-01-04T08:00:00Z', '2027-01-11T08:00:00Z'))).toEqual({ 'Buying date': '2027-02-12' });
+    expect(plainFields(both('March', '2027-01-18T08:00:00Z', '2027-01-11T08:00:00Z'))).toEqual({ 'Could sign': 'March' });
+  });
+  it('the reading files a day the model gives as Could sign as the buying date', () => {
+    const line = { id: 'e1', participantId: 'p-peter', text: 'Kilimo Fund wants a training study. I expect them to sign by Friday 29 January.', createdAt: new Date('2027-01-04T08:35:00Z') };
+    const [kept] = onlyRecordsTheLinesSay('sales team', [{ lineId: 'e1', kind: 'deal', name: 'Kilimo Fund', details: [{ label: 'Could sign', value: 'Friday 29 January' }] } as any], [line] as any, null);
+    expect(kept.fields).toEqual({ 'Buying date': '2027-01-29' });
+  });
+  it('nobody is told their deals have no buying date where one could be signed in February', () => {
+    const deals = ['A', 'B'].map((name) => ({ name, ownerParticipantId: 'p-peter', stage: 'Quoted', fields: { 'Could sign': 'February' }, buyingDate: null, criteria: [] }));
+    expect(whatToCoachThisWeek('p-peter', 'Peter', deals as any, [], [], () => null)).toBeNull();
+    expect(whatToCoachThisWeek('p-peter', 'Peter', deals.map((d) => ({ ...d, fields: {} })) as any, [], [], () => null)).toBe("None of Peter's open deals has a buying date yet.");
+  });
+  it('a stage counts as shown only the deals something shows, as the deal itself says', () => {
+    const stages = reportedAgainstTheRules('sales team', served([row(stored('February')), row(stored('February'), { id: 'd2', name: 'Sunrise', mark: 'proven', known: 'proof' })]), { criteria: true })!.stages;
+    expect(stages.find((s) => s.stage === 'Need established')).toMatchObject({ reported: 2, met: 2, withProof: 1 });
+    expect(stages.find((s) => s.stage === 'Quoted')).toMatchObject({ reported: 2, met: 1, withProof: 1 });
   });
 });

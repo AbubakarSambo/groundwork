@@ -223,6 +223,9 @@ describe('every surface that hands out whose number it is', () => {
        and every writer it hands them to reads them through its own reader's rule (the risk writer's team reading and the shared picture
        through targetsFor and theTargetsEverybodyMayRead). Added here 20 December, when the spec was found failing on it. */
     'modules/board/where-each-thing-stands-now.ts': "reads each target with its holder for the writers, each of which passes them through its own reader's rule (targetsFor, theTargetsEverybodyMayRead) before any reader sees one; serves nobody itself",
+    /* 31 December 2026: a project's goals put on record as its items, each with its goal's holder. It writes, and serves nobody: the board's wall and the
+       account's cut (thePlanIsReadable, the-account-for-this-reader.ts) decide who reads an item. */
+    'modules/board/the-plan-on-the-items.ts': "writes each planned goal as an item with its holder; serves nobody, and a colleague's planned item goes with its goal's rule in the account's cut",
     'modules/prisma/prisma.service.ts': "wires the write rule above into every write of a target row, reading the row's owner on an update only; serves nobody",
     /* The 19 December demo run, issues 4 and 10 (f0a91b92a): the one reader of a check-in's work items for Ask and the report on request. Its
        callers hand it the owners a reader may read: whoever runs the check-in reads every item, anybody else only their own. Added here 20 December, when the spec was found failing on it. */

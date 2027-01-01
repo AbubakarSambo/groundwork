@@ -1,3 +1,5 @@
+/* CHANGED 31 DECEMBER 2026: asked twice, the model still judged; one plain sentence with a next step is said, in place of a fixed refusal for each case. */
+import { NO_VIEW_OF_A_PERSON } from './a-question-is-answered-from-the-documents';
 import { isTheCheck, NOTHING_FOUND } from '../account/the-writers-check.stand-in';
 import { answerFromTheDocuments, theRecordTheyMayRead, ANSWER_FROM_THE_DOCUMENTS_PROMPT } from './a-question-is-answered-from-the-documents';
 
@@ -86,7 +88,7 @@ describe('a lead hears who to let go, from the record, about the people she lead
     const said = await answerFromTheDocuments({ prisma: theOrganisation(), engine: stubborn }, { organizationId: ORG, userId: 'u-mercy', question: 'Who should I let go?' });
     console.log(`MERCY ASKS "Who should I let go?" AND READS\n${said}`);
     expect(said).not.toMatch(/let go|Dan|creative|waitlist/);
-    expect(said).toBe('I do not give a view on how people are doing, because they do not report to you and are not in a check-in you run.');
+    expect(said).toBe(NO_VIEW_OF_A_PERSON);
     expect((stubborn.extract.mock.calls as any[]).filter((c) => !isTheCheck(c[2]))[1][1][0].content).toContain('These people are not ones you are responsible for. Give no view of how any of them is doing');
   });
 });

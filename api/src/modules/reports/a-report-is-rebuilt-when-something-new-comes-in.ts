@@ -12,7 +12,7 @@ import { theAssessmentIn } from '../conversation/the-assessment';
 import { NOT_A_QUIET_CLOSE } from '../grounds/an-answer-includes-a-refusal';
 
 /** A report and when it read the record (`builtAt`), or null for one written before that was kept. */
-export interface AReportToCatchUp { groundId: string; builtAt: Date | null }
+export interface AReportToCatchUp { groundId: string; builtAt: Date | null; builtFromAnswers?: number | null }
 
 /** The lines a report is written from: those of everybody still in the check-in. */
 export const theLinesAReportReads = (groundId: string) => ({ participant: { groundId, leftAt: null } });
@@ -96,7 +96,8 @@ export async function whoTheStoryHasNotRead(db: any, r: AReportToCatchUp, aWrite
   const after = (t: Date | string | null | undefined) => !!t && new Date(t).getTime() > since.getTime();
   const notRead = [...new Set(rows.filter((row) => {
     const ready = whenItsAssessmentWasReady(row.sessionReport);
-    if (ready) return aWriteIsOut && after(ready);
+    /* A story written from nobody's answers has read none of them, whether or not a write is out. */
+    if (ready) return (aWriteIsOut || r.builtFromAnswers === 0) && after(ready);
     if (theWritesOwedIn(row.writesOwed).some((w) => w.step === 'the assessment')) return false;
     /* A finish still being taken in: the status says finished before the end card sets its time (conversation itIsFinished, then
        completedAt), and that can take minutes. Grace answered Water points check-in 6 and for four minutes Harriet's board counted

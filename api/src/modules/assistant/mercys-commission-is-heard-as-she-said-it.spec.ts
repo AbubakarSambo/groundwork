@@ -15,7 +15,7 @@ describe('a complaint about somebody else is not a claim to prove', () => {
     const line = { sentence: 'My December commission still has not been paid, Tomas keeps saying next week.', at: new Date('2026-10-14T09:00:00+03:00'), label: 'Kodi weekly delivery check' };
     const said = theChangePutOnRecord(line);
     /* Changed (day 01 retest 14): what she already said stays on her record, and anybody she wants told is offered. */
-    expect(said).toBe('Thank you. On Wednesday 14 October, in “Kodi weekly delivery check”, you wrote “My December commission still has not been paid, Tomas keeps saying next week”, and that stays on your record. To add what you have just told me, press Add something on your check-in, or say it in your next check-in. If you want somebody told, tell me who, and I will pass it on.');
+    expect(said).toBe('Thank you. On Wednesday 14 October, in “Kodi weekly delivery check”, you wrote “My December commission still has not been paid, Tomas keeps saying next week”, and that stays as you said it. To add what you have just told me, press Add something on your check-in, or say it in your next check-in. If you want somebody told, tell me who, and I will pass it on.');
     expect(said).not.toMatch(/counts as done|payment message|signed order/);
   });
 });

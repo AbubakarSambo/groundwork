@@ -1,6 +1,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { whatToAskThemThisTime, whatToAskThisTimeBlockFor } from './what-keeps-happening-becomes-a-question';
+import { whatToAskThemThisTime } from './what-keeps-happening-becomes-a-question';
+import { whatMattersForThemNow } from '../memory/what-matters-for-them-now';
 import { theRecordAcrossTime, type AnAssessmentSeen } from '../patterns/patterns-across-the-assessments';
 
 /**
@@ -13,6 +14,8 @@ import { theRecordAcrossTime, type AnAssessmentSeen } from '../patterns/patterns
  */
 const FIXTURE = JSON.parse(readFileSync(join(__dirname, '..', 'patterns', 'fixtures', 'round-23-assessments.json'), 'utf8')) as { people: Record<string, { participantId: string; seen: AnAssessmentSeen[] }> };
 const theirs = (who: string) => { const p = FIXTURE.people[who]; return theRecordAcrossTime(p.participantId, p.seen).toAskNextTime; };
+/** The block these questions reach the prompt in, with nothing else to carry. */
+const whatToAskThisTimeBlockFor = (questions: string[]) => whatMattersForThemNow({ questions, coaching: '', roleToConfirm: '', howTheyTalk: '', earlierStep: null, helpsInTheirRole: null }).block;
 
 describe('the questions the next check-in carries', () => {
   it('adds nothing to a prompt when there is nothing to ask', () => {
@@ -41,7 +44,7 @@ describe('the questions the next check-in carries', () => {
     const block = whatToAskThisTimeBlockFor(['Last time you said you would call Westgate on Friday. Did it happen?']);
     expect(block).toContain('Ask each one in your own words, as an ordinary question about the work');
     expect(block).toContain('If they say something was recorded wrong, take their correction and ask what shows it');
-    expect(block).toContain('never tell them they have a habit or a\npattern');
+    expect(block).toContain('never tell them they have a habit or a pattern');
     expect(block).toContain('never say they forgot or did not mention it');
   });
 });

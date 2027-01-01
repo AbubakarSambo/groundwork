@@ -103,6 +103,8 @@ export interface WhatTheRecordHolds {
   documents: ADocumentTheySent[];
   /** By email, the mail from Groundwork they replied to: what they are most likely correcting. */
   repliedTo?: string | null;
+  /** Who runs each check-in they are in and do not run, by name: whose decision a day off, or anything else that is not theirs to settle, is. */
+  runBy?: { name: string; checkIn: string }[];
   firstName: string;
 }
 
@@ -117,8 +119,12 @@ export interface AnAskStillOpen { id: string; who: string; says: string; checkIn
 /** A line somebody else said in a check-in they run, with their own place in that check-in, which is who confirms it. */
 export interface ALineTheyMayConfirm { id: string; who: string; says: string; checkIn: string; on: string; byParticipantId: string }
 
-/** already_held: the record already says what they say, so nothing was wrong and nothing changes (the 21 December demo run, F1.10). */
-export type AVerdict = 'backed' | 'already_held' | 'contradicted' | 'needs_proof' | 'unclear';
+/**
+ * already_held: the record already says what they say, so nothing was wrong and nothing changes (the 21 December demo run, F1.10).
+ * new_fact: nothing on record speaks of it, so there is no line to put right, and what they say is taken as given. "I'm going to be off TUESDAY
+ * 12 january. fix it" was said two minutes after "can i get friday off", and he was asked which line he meant (31 December 2026).
+ */
+export type AVerdict = 'backed' | 'already_held' | 'contradicted' | 'needs_proof' | 'new_fact' | 'unclear';
 
 export interface TheCorrectionChecked {
   verdict: AVerdict;
@@ -161,13 +167,16 @@ export interface TheCorrectionChecked {
 export const CORRECTION_PROMPT_KEY = 'ask.check-a-correction';
 export const CORRECTION_PROMPT = `Somebody has told Groundwork, a work assistant, that something it showed them is wrong, or given the true fact or figure instead, or told it how their work stands now, or, as the lead, how their team's work stands: something done, delivered or received, a promise kept or not kept, how far something has got, or that it will be late. You check it against their own record, the way a good manager would: calmly, without accusing anybody, and only from what the record holds.
 
+First, in holds, name what the record below holds about the very thing they mean, whichever way it says it: the id of each promise, line, wait, item, ask or file, or the name of a number or of a file with no id, exactly as it is given. The email they are replying to is what Groundwork said to them, not the record. Leave holds empty when the record holds nothing about it. Then decide.
+
 Decide one verdict:
 - backed: the record or a document they added shows what they say, and something Groundwork held or showed them said otherwise. In found, say to them, as "you", what you checked and what you found and when.
 When they say they sent something ("I sent the meter report on Monday evening", "check my email from Monday"), they mean what they sent Groundwork: look for it in what they sent. When it is there, the verdict is backed: in found, say what came and when ("Your routes file came in on Monday 25 January at 6:20 in the evening."). Never say Groundwork cannot look at their email.
 - already_held: what Groundwork holds already says what they say, so nothing it held was wrong and nothing changes. In found, say what it holds and where that came from ("Your letter from the Ministry of Finance is dated 14 October 2026, and that is the date I have for it."). Never tell them they are right, as if Groundwork had it wrong.
 - needs_proof: nothing on record shows it yet. In found, say what was looked for and not found, and ask, naturally and in one sentence, for the one thing that would show it (the payment message, the signed order, the email, the photo).
 - contradicted: the record clearly says otherwise. In found, quote where and when it says so, kindly, and ask what is true now.
-- unclear: you cannot tell what they mean is wrong. In found, ask which line or number they mean.
+- new_fact: only when holds is empty. Nothing on record speaks of the thing they mean, one way or the other, but what they say is true now is plain: something they are telling Groundwork for the first time, or putting right in what was just said ("I said I am off on Tuesday, not Friday", with no day off on record). There is no line to put right and nothing to prove. In found, say the thing itself, once, as they gave it. Never ask which line they mean, where they saw it, or for proof. News about a promise, a line or an item on the lists below is never this: it is backed, and goes in news.
+- unclear: what they say is true instead cannot be told from their words, or it could be about more than one thing on record. In found, ask which line or number they mean.
 
 Nothing has been written while you decide. What you name below is written afterwards, and the reply to them is written from what was actually written, by another step. So found says only what the record shows: never that anything was or will be changed, noted, marked, settled, ended or kept.
 
@@ -183,6 +192,8 @@ A promise ends three ways: DONE, NOT_DONE when it was due and did not happen, an
 
 Only when they say a line Groundwork showed is wrong (they may quote it), or take back what it says, is it a correction: name each such line's id and what it should say instead in lines, on any verdict, with the kind the new words are. Each is kept as unproven unless the verdict is backed. A disagreement the correction settles is one of these lines. News about how the work has moved on since is never a line here.
 
+When they take back something they said themselves (they made it up, it was a mistake, forget it), their word is enough, so it is backed. Name in lines every line that holds it, never none, and let nowSays be what is left of that line once everything they took back is gone. An amount they made up for a payment takes the payment with it: "Lot 3 has not been paid, and Lot 4 was paid 900" becomes "Lot 3 has not been paid, and no payment is known for Lot 4.", never "Lot 4 was paid".
+
 What they told Groundwork before is below, with the waits as they stand, open or ended. A wait that has ended is settled: nobody waits for it now, so never ask for proof of it, never say it is still owed, and never treat a line asking for it as still open. Something they already told Groundwork is not asked about again as if it were new.
 
 Only on "backed", name everything the correction settles, from the lists you are given, never only the first: each promise whose state is now known (its id, DONE, NOT_DONE, DROPPED or OPEN, and on where they gave a day), each line of theirs they take back or say is not true (its id, and no other line), each item whose stage it shows (its id, and one of that item's own stages), each item in a check-in they run whose name or keeper they correct (its id, and its right name, or the id of the person who keeps it, from the people of that check-in), each item in a check-in they run that they say is not a piece of work at all or should not be there (its id, and off), each ask still open in a check-in they run that they say is settled (its id), each line somebody else said in a check-in they run that they say reached them or that they have (its id, in received), and each file they sent whose reading it puts right (its id, in documents, with what is true about it in one full sentence that names the file and the true fact). Never any other id.
@@ -195,7 +206,8 @@ export const CORRECTION_SCHEMA = {
   input_schema: {
     type: 'object',
     properties: {
-      verdict: { type: 'string', enum: ['backed', 'already_held', 'contradicted', 'needs_proof', 'unclear'] },
+      holds: { type: 'array', items: { type: 'string' }, description: 'The id, or the name where it has no id, of each thing on the record about the very thing they mean. Empty when the record holds nothing about it.' },
+      verdict: { type: 'string', enum: ['backed', 'already_held', 'contradicted', 'needs_proof', 'new_fact', 'unclear'] },
       found: { type: 'string', description: 'What you checked and what the record shows, in plain sentences. Never what was or will be changed.' },
       promises: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, is: { type: 'string', enum: [...WHAT_A_PROMISE_NOW_IS] }, on: { type: 'string', description: 'The day it happened, as YYYY-MM-DD, from their words and today\'s date: the day it was done ("they received it on Monday the 18th" is that Monday), the day it was due and did not happen, or the day it was called off ("I took that back on Tuesday" is that Tuesday); an empty string only where they give no day.' }, due: { type: 'string', description: 'Only for a promise still to do that they say itself now happens on another day ("make the brackets Thursday, not Wednesday"): it is OPEN, and this is the new day it is due, as YYYY-MM-DD, from their words and today\'s date. An empty string otherwise.' }, says: { type: 'string', description: 'Only with due: what they will do, as a short action with no day or time in it ("Ring the Birembo in-charge to check the tank is holding"), since the day is kept in due. An empty string otherwise.' }, sameAs: { type: 'string', description: 'Only where they say this promise is the same as another of theirs on the list, kept twice ("the list is on there four times, it is one promise"): the id of the one it repeats, the one to keep. An empty string otherwise.' } }, required: ['id', 'is', 'on'] } },
       linesOff: { type: 'array', items: { type: 'string' }, description: 'Only the lines they take back or say are not true. Never a line that only rested on what they corrected.' },
@@ -206,7 +218,7 @@ export const CORRECTION_SCHEMA = {
       received: { type: 'array', items: { type: 'string' }, description: 'The id of each line somebody else said in a check-in they run that they say reached them, or that they have.' },
       documents: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, nowSays: { type: 'string' } }, required: ['id', 'nowSays'] }, description: 'Each file they sent whose reading the correction puts right, and what is true about it.' },
     },
-    required: ['verdict', 'found'],
+    required: ['holds', 'verdict', 'found'],
   },
 };
 
@@ -269,8 +281,12 @@ ${received}`;
 /** What the model said, made safe: an id it was not handed is dropped, and nothing changes unless the verdict is "backed". */
 export function theVerdictMadeSafe(raw: any, r: WhatTheRecordHolds): TheCorrectionChecked | null {
   if (!raw || typeof raw !== 'object' || typeof raw.found !== 'string') return null;
-  const verdicts: AVerdict[] = ['backed', 'already_held', 'contradicted', 'needs_proof', 'unclear'];
-  const verdict = verdicts.includes(raw.verdict) ? (raw.verdict as AVerdict) : 'unclear';
+  const verdicts: AVerdict[] = ['backed', 'already_held', 'contradicted', 'needs_proof', 'new_fact', 'unclear'];
+  const said = verdicts.includes(raw.verdict) ? (raw.verdict as AVerdict) : 'unclear';
+  /* A new fact is about nothing on record. Where the check names something that is, it is their word about that thing, and is backed, so its news is kept. */
+  const onRecord = new Set([...r.promises, ...r.lines, ...(r.facts ?? []), ...(r.waits ?? []), ...(r.items ?? []), ...(r.asks ?? []), ...(r.received ?? []), ...r.documents].map((x) => x.id).filter(Boolean));
+  const itNames = Object.values(raw).flatMap((v) => (Array.isArray(v) ? v : [])).some((x: any) => onRecord.has(typeof x === 'string' ? x : x?.about ?? x?.id));
+  const verdict: AVerdict = said === 'new_fact' && itNames ? 'backed' : said;
   const found = raw.found.replace(/\s+/g, ' ').trim();
   const backed = verdict === 'backed';
   const list = (x: unknown): any[] => (backed && Array.isArray(x) ? x : []);
@@ -293,8 +309,8 @@ export function theVerdictMadeSafe(raw: any, r: WhatTheRecordHolds): TheCorrecti
       return it;
     })
     .filter((i) => i.off || i.stage || i.name || i.keeper));
-  /* Unclear names nothing; already held changes nothing, so no line is kept as unproven either. */
-  const lines: TheCorrectionChecked['lines'] = verdict === 'unclear' || verdict === 'already_held' ? [] : once<TheCorrectionChecked['lines'][number]>((Array.isArray(raw.lines) ? raw.lines : [])
+  /* Unclear names nothing, a new fact is about no line, and already held changes nothing, so no line is kept as unproven either. */
+  const lines: TheCorrectionChecked['lines'] = ['unclear', 'new_fact', 'already_held'].includes(verdict) ? [] : once<TheCorrectionChecked['lines'][number]>((Array.isArray(raw.lines) ? raw.lines : [])
     .filter((l: any) => typeof l?.id === 'string' && (r.facts ?? []).some((f) => f.id === l.id) && typeof l?.nowSays === 'string' && l.nowSays.trim())
     .map((l: any) => ({ id: l.id as string, nowSays: (l.nowSays as string).trim().slice(0, 600), kind: kindOf(l.kind) })));
   /* News is about a promise, a line or an item they were handed: its own new line, never in place of one. The lead's word on her team's gate

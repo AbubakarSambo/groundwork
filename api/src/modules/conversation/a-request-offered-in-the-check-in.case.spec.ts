@@ -103,7 +103,7 @@ describe('the offer is on, and can be switched off (request 165)', () => {
 describe('what the form is filled in with: only what the person said, never a guess (request 165)', () => {
   /* The test sets its own clock: "12 December" is read as the next 12 December from today, so on 13 December it stopped being filled in
      and the test failed on the date alone. Today is fixed at 1 December 2026, before the days she asks for. */
-  beforeEach(() => { jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] }).setSystemTime(new Date('2026-12-01T09:00:00Z')); });
+  beforeEach(() => { jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'] }).setSystemTime(new Date('2026-12-01T09:00:00Z')); });
   afterEach(() => { jest.useRealTimers(); });
   it('leave: the days she gave, from her own words, and nothing for days that cannot be read without guessing', async () => {
     const w = world({ leaveOn: true });
@@ -205,7 +205,7 @@ describe('a yes to an offer never closes the check-in (B12)', () => {
   it('is asked before the close is judged, so the reply the model wrote as a goodbye cannot close it', () => {
     const src = withoutComments(readFileSync(join(__dirname, 'conversation.service.ts'), 'utf8'));
     // Changed 3 November 2026 (no forced close): no count signals the close any more; a yes to an offer still comes first and still cannot close it.
-    expect(src).toContain('const signalled = !answeringAnOffer && (hadCloseMarker || theyAreLeaving || this.closesInOtherWords(reply, message))');
+    expect(src).toContain('const signalled = !theyAskedUs && !answeringAnOffer && (hadCloseMarker || theyAreLeaving || this.closesInOtherWords(reply, message))');
   });
 });
 

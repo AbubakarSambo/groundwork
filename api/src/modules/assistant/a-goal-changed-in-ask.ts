@@ -1,4 +1,5 @@
 import { theChangeToMake, theGoalAsItWas, whoIsNamed, putTheChangeOnTheGoal, type AChangeToMake, type AGoalChangeSaid, type AGoalOnRecord } from '../grounds/a-goal-changed-by-its-lead';
+import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
 import { numbersIn } from '../conversation/a-claim-the-numbers-do-not-support';
 import { aTargetSaid } from './a-check-in-set-up-by-talking';
 
@@ -29,6 +30,7 @@ Where it changes goals, give changes as true and, in each, one change for every 
 - because: why it changed, in their words, where they said.
 - stopsTheWork: true where the reason stops the work itself (a stock-out, a closed road).
 - dueOn: the day it is due as YYYY-MM-DD, worked out from today, where they gave a day or the period it is for ("for January" is due on the last day of January).
+- onlyTheDay: true where all they change is the day the goal is due, however they name the goal (moved, put back, brought forward). Give the new day as dueOn, and change no other goal, even one that depends on it, unless they say so.
 
 Where it adds new targets to one of those check-ins rather than changing one on record ("add a target to D2R Tax hours: 140 hours between them, Selorm 80, Nana Ama 60"), give changes as true, no replaces, and adds: one entry for each target she gave, on the check-in she named. A thing she says a person in it must do or deliver by a day is a target too. It has no number and is due on that day, however she says it ("Musa has to send the signed site report by 3 February", "put it on his record"). Where she does not name the check-in, it is the one that person is in; where several are given, the first.
 - checkIn: the check-in's name, exactly as on the list.
@@ -57,7 +59,7 @@ export const GOAL_CHANGE_SCHEMA = {
         type: 'array',
         items: {
           type: 'object',
-          properties: { replaces: { type: 'array', items: { type: 'string' } }, aim: { type: 'string' }, target: { type: ['number', 'null'] }, whose: { type: 'string' }, because: { type: 'string' }, stopsTheWork: { type: 'boolean' }, dueOn: { type: 'string' } },
+          properties: { replaces: { type: 'array', items: { type: 'string' } }, aim: { type: 'string' }, target: { type: ['number', 'null'] }, whose: { type: 'string' }, because: { type: 'string' }, stopsTheWork: { type: 'boolean' }, dueOn: { type: 'string' }, onlyTheDay: { type: 'boolean' } },
           required: ['replaces', 'aim', 'whose'],
         },
       },
@@ -98,6 +100,8 @@ export async function theGoalChangeSheSaid(
   message: string,
   grounds: readonly ACheckInSheRuns[],
   today: Date = new Date(),
+  /** The one reading already said they are moving a day, so what is asked here is only which goal, and nothing new is added (31 December 2026). */
+  movesADay = false,
 ): Promise<AGoalChangeFound | TargetsAdded | null> {
   /* Every check-in she runs, also one with no goal yet: a target is added to it here, never sent to a goal draft (D-209). */
   if (!grounds.length || typeof engine?.extract !== 'function') return null;
@@ -105,9 +109,9 @@ export async function theGoalChangeSheSaid(
   const list = grounds.flatMap((g) => g.goals.length
     ? g.goals.map((o) => `${o.id}: on "${g.label}", ${theGoalAsItWas(o, g.people)}${o.target != null ? `, number ${o.target}` : ''}${o.dueOn ? `, due ${new Date(o.dueOn).toISOString().slice(0, 10)}` : ''}`)
     : [`on "${g.label}", no goal yet`]);
-  const content = `Today is ${today.toISOString().slice(0, 10)}.\n\nTheir message: ${String(message ?? '')}\n\nThe goals on record:\n${list.join('\n')}\n\nThe people in each check-in:\n${grounds.map((g) => `"${g.label}": ${g.people.map((p) => p.firstName).filter(Boolean).join(', ')}`).join('\n')}`;
+  const content = `Today is ${today.toISOString().slice(0, 10)}.\n\n${movesADay ? 'They are moving the day something is due. Say which goal on record it is, with onlyTheDay true and the new day in dueOn, and add nothing new. Where it is none of these goals, give changes as false.\n\n' : ''}Their message: ${String(message ?? '')}\n\nThe goals on record:\n${list.join('\n')}\n\nThe people in each check-in:\n${grounds.map((g) => `"${g.label}": ${g.people.map((p) => p.firstName).filter(Boolean).join(', ')}`).join('\n')}`;
   const raw = await engine.extract(version?.content ?? GOAL_CHANGE_PROMPT, [{ role: 'user', content }], GOAL_CHANGE_SCHEMA, { fast: true }).catch(() => null);
-  return theTargetsAddedFrom(raw, message, grounds) ?? theChangeFrom(raw, message, grounds);
+  return (movesADay ? null : theTargetsAddedFrom(raw, message, grounds)) ?? theChangeFrom(raw, message, grounds, movesADay);
 }
 
 /** The targets the model read as added, made safe: on one check-in she runs, each number in her words, each holder in it or the team. */
@@ -159,7 +163,7 @@ export function theTargetsKept(label: string, kept: number, of: number): string 
  * and is replaced once, each holder is somebody in the check-in or the team, and each number is in her words. A reading from before changes
  * came one per holder (a single change, with no each) is read as one.
  */
-export function theChangeFrom(raw: any, message: string, grounds: readonly ACheckInSheRuns[]): AGoalChangeFound | null {
+export function theChangeFrom(raw: any, message: string, grounds: readonly ACheckInSheRuns[], movesADay = false): AGoalChangeFound | null {
   if (!raw || raw.changes !== true) return null;
   const each: any[] = Array.isArray(raw.each) && raw.each.length ? raw.each : [raw];
   const idsOf = (c: any): string[] => (Array.isArray(c?.replaces) ? c.replaces.map((x: unknown) => String(x)) : []);
@@ -170,7 +174,8 @@ export function theChangeFrom(raw: any, message: string, grounds: readonly AChec
   const kept: { said: AGoalChangeSaid; change: AChangeToMake }[] = [];
   for (const c of each) {
     const replaces = idsOf(c).filter((id) => !taken.has(id) && ground.goals.some((o) => o.id === id));
-    const said: AGoalChangeSaid = { replaces, aim: c?.aim, target: c?.target, whose: c?.whose, because: c?.because, stopsTheWork: c?.stopsTheWork, dueOn: c?.dueOn };
+    const aNewNumber = typeof c?.target === 'number' && !ground.goals.some((o) => replaces.includes(o.id) && o.target === c.target);
+    const said: AGoalChangeSaid = { replaces, aim: c?.aim, target: c?.target, whose: c?.whose, because: c?.because, stopsTheWork: c?.stopsTheWork, dueOn: c?.dueOn, onlyTheDay: c?.onlyTheDay || (movesADay && !aNewNumber) };
     const made = theChangeToMake(said, ground.goals, ground.people, (n) => herNumbers.has(n));
     if (!made) continue;
     const change = onlyTheReasonWhenTheNameSaysItAgain(made);
@@ -232,6 +237,11 @@ const lowerFirst = (s: string, names: readonly string[]) => {
   if (!/^[A-Z][a-z]/.test(s) || names.some((n) => n.toLowerCase().split(/\s+/).includes(first))) return s;
   return s.charAt(0).toLowerCase() + s.slice(1);
 };
+const aDay = (d: Date | string): string => whenItWas(new Date(d), 'weekdayAndDay', 'UTC');
+/** What she reads once a day is moved. */
+export function theGoalsDayMoved(f: AGoalChangeFound): string {
+  return `Done. ${andJoined(f.changes.map((c) => { const g = theGoalAsItWas(c.keep, f.ground.people); return `${g} is now due on ${aDay(c.dueOn!)}`; }))}. Nothing else moved.`.replace('Done. the', 'Done. The');
+}
 const andJoined = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] ?? '');
 
 /**
@@ -247,6 +257,10 @@ export function theChangeSaidBack(f: AGoalChangeFound): string {
   if (f.changes.every((c) => c.onlyTheReason)) {
     const goals = andJoined(f.changes.map((c) => theGoalAsItWas(c.keep, f.ground.people)));
     return `I will keep this with ${goals} as the reason for it. ${(() => { const r = clean(f.changes[0].because ?? ''); return `${r.charAt(0).toUpperCase()}${r.slice(1)}.`; })()} Nothing else about ${f.changes.length === 1 ? 'the goal' : 'the goals'} changes. Is that right? When you say yes, I keep it.`;
+  }
+  /* A day moved, said as that: the goal as it stands, from which day to which, and nothing about its words (31 December 2026). */
+  if (f.changes.every((c) => c.onlyTheDay)) {
+    return `I will move ${andJoined(f.changes.map((c) => `${theGoalAsItWas(c.keep, f.ground.people)}${c.keep.dueOn ? ` from ${aDay(c.keep.dueOn)}` : ''} to ${aDay(c.dueOn!)}`))} on “${f.ground.label}”${why(f.changes[0])}. Nothing else moves. Shall I?`;
   }
   if (f.changes.length === 1) {
     const c = f.changes[0];

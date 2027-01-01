@@ -27,19 +27,3 @@ export async function whatToAskThemThisTime(prisma: any, participantId: string, 
   }
   return [];
 }
-
-/** What goes into the prompt, or nothing. */
-export function whatToAskThisTimeBlockFor(questions: string[]): string {
-  if (!questions.length) return '';
-  return `WHAT TO ASK THIS TIME, FROM THE RECORD
-
-These come from what this person told you before. Some are things the record cannot settle yet. Some are what they said
-last time, to confirm with them. Ask each one in your own words, as an ordinary question about the work, one at a time,
-where it fits, and before you offer to wrap up. Leave out any they have already answered in this check-in.
-
-${questions.map((q) => `- ${q}`).join('\n')}
-
-If they say something was recorded wrong, take their correction and ask what shows it, the same way as any claim. Never say
-the record is missing something, never say they forgot or did not mention it, and never tell them they have a habit or a
-pattern.`;
-}

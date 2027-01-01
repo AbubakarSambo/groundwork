@@ -1,3 +1,4 @@
+import { InTheOrderTheyCame } from '../../common/in-the-order-they-came';
 import { inTheOrganisationsOwnDay } from '../../common/the-organisations-own-day';
 import { keepTheFile } from '../documents/a-file-as-it-came';
 import { YearEndService } from '../year-end/year-end.service';
@@ -121,7 +122,7 @@ export class AForwardFromATeamMemberService {
   private readonly transcriber: Transcriber;
 
   /** Each sender's mails, handled one at a time in the order they came, now that the webhook no longer waits for them (D-354M). */
-  private readonly inTurn = new Map<string, Promise<void>>();
+  private readonly theirMails = new InTheOrderTheyCame();
 
   @OnEvent(GroundworkEvents.MAIL_FOR_AN_ASSISTANT)
   async onMail(e: { event: any }): Promise<void> {
@@ -129,15 +130,9 @@ export class AForwardFromATeamMemberService {
     const from = String(arrived?.fromAddress ?? '').toLowerCase();
     /* Marked as it arrives, before it waits behind this sender's earlier mail, so an answer about the stock reads the list after it (F5.I5). */
     const marked = arrived?.organisationSlug ? new StockService(this.prisma as any).aKeepersMessageCameIn({ slug: arrived.organisationSlug }, from).catch(() => () => undefined) : null;
-    const before = this.inTurn.get(from) ?? Promise.resolve();
-    const mine = before.then(() => this.handle(e?.event)).then(() => undefined, (err: any) => {
-      /* Never the webhook's problem: a 500 makes the provider retry, which is how one failure becomes many. */
-      this.logger.warn(`Could not handle a forward to an assistant: ${err?.message}`);
-    });
-    this.inTurn.set(from, mine);
-    await mine;
+    /* Never the webhook's problem: a 500 makes the provider retry, which is how one failure becomes many. */
+    await this.theirMails.inTurn(from, null, () => this.handle(e?.event)).catch((err: any) => this.logger.warn(`Could not handle a forward to an assistant: ${err?.message}`));
     if (marked) (await marked)();
-    if (this.inTurn.get(from) === mine) this.inTurn.delete(from);
   }
 
   async handle(event: any): Promise<WhatBecameOfAForward> {
@@ -485,6 +480,13 @@ export class AForwardFromATeamMemberService {
         /* Its own row first, so the same thing sent again once a check-in is open is filed there. */
         await db.inboundForward.create({ data: { ...base, status: 'NO_CHECK_IN' } }).catch((err: any) => this.logger.warn(`Storing a forward failed: ${err?.message}`));
         await late.answerGoes();
+        /* Somebody on the list: offered to whoever it would go to, and sent only on their yes, as in Ask and on WhatsApp. */
+        const offered = who.personId && this.assistant?.offeredToWhoTheyReportTo
+          ? await byEmail(async () => this.assistant!.offeredToWhoTheyReportTo(org.id, who.personId!, theNewWordsOnly(f.body ?? ''), (await this.theWordsOf(files)).map((x) => ({ name: x.fileName, words: x.words })))).catch(() => null) : null;
+        if (offered) {
+          await this.reply(late, f.fromAddress, subject, greeted(first, asAnEmail(offered as any)), theAssistantsAddress(org));
+          return 'nothing open';
+        }
         await this.fromSomeoneNobodyAdded(org, f, (who as any).name || [who.firstName, (who as any).lastName].filter(Boolean).join(' ') || f.fromAddress, who.personId, userId);
         return 'nothing open';
       }
@@ -768,7 +770,9 @@ export class AForwardFromATeamMemberService {
      */
     /* The holding line started when the email arrived (fromSomebodyIn), with files or without (D-12-R8-03). */
     const opened: any = onlyReady && checkIn ? await openWhenReady() : null;
-    const sessionId = opened ? String(opened.checkInId ?? current.id) : checkIn ? await theSessionTakesIt(this.prisma, this.conversation, session, userId) : current.id;
+    const sessionId = opened ? String(opened.checkInId ?? current.id) : !checkIn ? current.id
+      /* Words for a finished one are read first, and only what adds to it opens it again (ConversationService.sendMessage). */
+      : theirWords && !files.length && session.status === 'COMPLETED' ? session.id : await theSessionTakesIt(this.prisma, this.conversation, session, userId);
     if (theirWords && checkIn && !files.length) {
       /* A sentence written for them (the model is late: their words are kept and the answer follows) is their reply, never silence (F1, D-03-R4-03). */
       const r: any = await Promise.resolve(opened ?? this.conversation.sendMessage(sessionId, userId, theirWords, { door: 'email' })

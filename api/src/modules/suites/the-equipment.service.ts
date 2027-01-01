@@ -1,6 +1,8 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { thisSuiteIsOff } from './a-suite-that-is-off-says-what-to-do';
 import { PrismaService } from '../prisma/prisma.service';
+import { thePersonNamed } from '../assistant/a-suite-switched-by-talking';
+import type { AnEquipmentChange, AnEquipmentChangeDone } from './the-equipment-said';
 
 /** The words the server says when it refuses, in plain full sentences. */
 export const EQUIPMENT_REFUSED = {
@@ -86,6 +88,40 @@ export class EquipmentService {
     const board = await this.read(organizationId);
     const now = board.items.find((i) => i.id === item.id)!;
     return { item: now.name, holder: now.holder, condition: now.condition };
+  }
+
+  /**
+   * Every thing one message put on the list or changed on it, each through `add` and `change`, the two writers the board uses. A second thing with
+   * a name already taken is numbered, because an office has more than one Dell laptop. Somebody it cannot place is said, and never guessed.
+   */
+  async applyEquipment(reader: Reader, changes: AnEquipmentChange[], board: EquipmentBoard): Promise<AnEquipmentChangeDone[]> {
+    const done: AnEquipmentChangeDone[] = [];
+    const taken = new Set(board.items.map((i) => i.name.toLowerCase()));
+    for (const c of changes) {
+      const found = c.holder ? thePersonNamed(c.holder, board.people) : null;
+      const placed = found && 'id' in found ? found : null;
+      const input: Change = { ...(c.holder === null ? { holderId: null } : placed ? { holderId: placed.id } : {}), ...(c.condition ? { condition: c.condition } : {}) };
+      const notPlaced = c.holder && !placed ? { holder: c.holder, several: found && 'several' in found ? found.several : null } : null;
+      let name = c.name;
+      for (let n = 2; !c.id && taken.has(name.toLowerCase()); n += 1) name = `${c.name} ${n}`;
+      if (c.id && Object.keys(input).length) await this.change(reader, c.id, input);
+      else if (!c.id) await this.add(reader, { name, ...input });
+      taken.add(name.toLowerCase());
+      done.push({ name, isNew: !c.id, notPlaced, holder: null, condition: c.condition ?? null });
+    }
+    const now = await this.read(reader.organizationId);
+    return done.map((d) => ({ ...d, holder: now.items.find((i) => i.name.toLowerCase() === d.name.toLowerCase())?.holder ?? null }));
+  }
+
+  async isOn(organizationId: string): Promise<boolean> {
+    return this.suiteOn(organizationId).then(() => true, () => false);
+  }
+
+  /** The name of whoever looks after equipment, to tell somebody else whom to ask; null when only the admins do. */
+  async keeperNamed(organizationId: string): Promise<string | null> {
+    const id = await this.keeperOf(organizationId);
+    const u = id ? await this.prisma.user.findUnique({ where: { id }, select: { firstName: true, lastName: true } }).catch(() => null) : null;
+    return [u?.firstName, u?.lastName].filter(Boolean).join(' ').trim() || null;
   }
 
   // ---------------------------------------------------------------------------------------------

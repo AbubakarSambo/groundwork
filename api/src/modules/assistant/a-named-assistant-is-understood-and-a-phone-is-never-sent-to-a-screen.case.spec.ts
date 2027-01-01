@@ -5,6 +5,10 @@ import { asATextMessage } from '../public-api/a-reply-reads-as-a-text-message';
 import { forSomeoneWithNoScreen, NOT_SURE_WHAT_YOU_MEAN, NO_SCREEN_PROMPT } from './a-reply-for-someone-with-no-screen';
 import { theOneReadingAsTheOldFakeMeantIt } from './the-one-reading-in-specs';
 import { aHelloOnWhatsApp } from './the-router-is-deterministic';
+import { AssistantService } from './assistant.service';
+/* CHANGED 31 DECEMBER 2026: a refusal is now worded by the writer on the way out (why-not-is-said-by-the-writer.spec.ts). No writer runs here, so these
+   read the reason itself as the code decides it and hands it over: who may, who may not, and why are held exactly as before. */
+beforeEach(() => { jest.spyOn(AssistantService.prototype as any, 'whyNotSaidToThem').mockImplementation(async (_o: any, _p: any, _m: any, reply: any) => reply); });
 
 /**
  * EBELE ROUND 1, GROUPS A AND B (issues I-01, I-02 and I-07). Everything a person reads is printed.

@@ -57,7 +57,7 @@ describe('an update from somebody in two organisations', () => {
 
 /*
  * D-09-01 (retest 2): Jabari runs check-ins and also answers Amani's. His "every person in my team would give you a different answer about
- * what matters most this quarter" was told "That is not on your record yet", because the check-ins he runs were read only for somebody in
+ * what matters most this quarter" was told "I have not added that to your check-in yet", because the check-ins he runs were read only for somebody in
  * no running check-in. News from somebody who runs a check-in is answered from the record by the model, whatever else he answers.
  */
 describe('news from a lead who runs a check-in and answers another', () => {

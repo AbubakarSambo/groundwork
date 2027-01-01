@@ -158,6 +158,8 @@ export const CronLock = {
   /** The minute sweep of the standing instructions Ebele gave, and the hourly nudges that help her team. See team-loop/team-loop.service.ts. */
   TEAM_LOOP: 920_020,
   TEAM_LOOP_NUDGES: 920_021,
+  /** The reminders people asked for, sent at their moment. See whatsapp/the-reminders-go-out.cron.ts. */
+  REMINDERS: 920_022,
 } as const;
 
 /**

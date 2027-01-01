@@ -37,7 +37,7 @@ describe('Patience sends a receipt that waits for a yes, during her check-in', (
     await sendThePhoto();
     timePasses();
     await h.service.handle('org-1', h.message('I paid Sentinel 360k from account'), 'ours');
-    expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci-patience', 'u-patience', 'I paid Sentinel 360k from account', { door: 'whatsapp' });
+    expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci-patience', 'u-patience', 'I paid Sentinel 360k from account', expect.objectContaining({ door: 'whatsapp' }));
     expect(h.assistant.respond).not.toHaveBeenCalled();
     expect(h.said[1]).toBe('Thank you. What happens next?');
   });
@@ -50,6 +50,6 @@ describe('Patience sends a receipt that waits for a yes, during her check-in', (
     expect(h.conversation.sendMessage).not.toHaveBeenCalled();
     timePasses();
     await h.service.handle('org-1', h.message('I paid Sentinel 360k from account'), 'ours');
-    expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci-patience', 'u-patience', 'I paid Sentinel 360k from account', { door: 'whatsapp' });
+    expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci-patience', 'u-patience', 'I paid Sentinel 360k from account', expect.objectContaining({ door: 'whatsapp' }));
   });
 });

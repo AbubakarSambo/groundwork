@@ -285,7 +285,7 @@ describe('an approver\'s reply during a check-in is not taken into it', () => {
   it('with nothing waiting for her, "approve" is her answer in the check-in, as before', async () => {
     const h = anInboundHarness({ open: [{ id: 'ci-1', label: 'the sales team' }] });
     await h.service.handle('org-1', h.message('approve'), 'ours');
-    expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci-1', 'u-1', 'approve', { door: 'whatsapp' });
+    expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci-1', 'u-1', 'approve', expect.objectContaining({ door: 'whatsapp' }));
   });
 });
 

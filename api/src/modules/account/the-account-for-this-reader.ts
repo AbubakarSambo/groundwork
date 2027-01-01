@@ -1,5 +1,6 @@
 import { theCheckInsWallFor, theyMayReadThisRecord } from '../board/who-may-read-a-record';
 import { mayReadTheLine, thePerson } from '../conversation/who-may-read-a-line';
+import { whatPlannedItIs } from '../board/what-the-lead-set-stays-set';
 import { targetsFor, UNLESS_SOMEBODY_SAYS } from '../board/whose-number-is-whose-business';
 import type { TheAccount, AnItemsAccount, ADetail } from './the-account';
 import { DETAILS_FROM } from './a-detail-keeps-its-source';
@@ -42,6 +43,10 @@ export interface AnAccountsReader {
 export const mayReadWhatAFileShows = (reader: { runsIt: boolean; participantId?: string | null }, filedBy: string | null | undefined): boolean =>
   reader.runsIt || (!!reader.participantId && filedBy === reader.participantId);
 
+/** The item as it is kept, carrying its details as the account says them for this reader and no sources: a page that reads the stored row (Today
+    reads its fields) never reads a detail the cut took away (retest 31, D-03-R31-01: Patrick's private remark in the Verification detail). */
+export const asKept = (r: Record<string, any>, details: readonly ADetail[]): Record<string, any> => ({ ...r, fields: { ...Object.fromEntries(Object.entries(r.fields ?? {}).filter(([k, v]) => k !== DETAILS_FROM && (k.startsWith('_') || typeof v !== 'string'))), ...Object.fromEntries(details.map((d) => [d.label, d.value])) } });
+
 export function theAccountForThisReader(a: TheAccount, reader: AnAccountsReader): TheAccount {
   if (reader.runsIt && !reader.outside) return a;
   const byDuty = !!reader.outside && !!reader.byDuty;
@@ -64,13 +69,16 @@ export function theAccountForThisReader(a: TheAccount, reader: AnAccountsReader)
     .map((t) => ({ ...t, reported: byDuty ? [] : (t.reported ?? []).filter((r) => readable.has(r.lineId)) }));
   const targetIds = new Set(targets.map((t) => t.id));
   const inIt = (pid: string | null | undefined) => !!me && pid === me;
+  /* A planned item carries its goal's name, so a colleague's goes with that goal's rule: until somebody speaks of it, and wherever the goal has a
+     number, only a reader of the goal reads it. */
+  const thePlanIsReadable = (i: AnItemsAccount): boolean => {
+    const goal = whatPlannedItIs(i.record?.fields);
+    return !goal || inIt(i.ownerParticipantId) || targetIds.has(goal) || (!!i.record?.sourceEntryId && a.targets.find((t) => t.id === goal)?.target == null);
+  };
   const fromALine = (f: ADetail['from']) => !f?.entryId || readable.has(f.entryId);
   const aDetailTheyMayRead = (d: ADetail): ADetail | null => (fromALine(d.from) ? { ...d, alsoSaid: d.alsoSaid.filter((x) => fromALine(x.from)) } : null);
-  /* The item as it is kept carries its details as this reader reads them, and no sources: a page that reads the stored row (Today reads its
-     fields) never reads a detail the cut took away (retest 31, D-03-R31-01: Patrick's private remark in the Verification detail). */
-  const asKept = (r: Record<string, any>, details: ADetail[]) => ({ ...r, fields: { ...Object.fromEntries(Object.entries(r.fields ?? {}).filter(([k, v]) => k !== DETAILS_FROM && (k.startsWith('_') || typeof v !== 'string'))), ...Object.fromEntries(details.map((d) => [d.label, d.value])) } });
   const items: AnItemsAccount[] = a.items
-    .filter((i) => (reader.onlyTheirOwn ? inIt(i.ownerParticipantId) : theyMayReadThisRecord({ participantId: me, isLead: false }, { participantId: i.whose }, wall)))
+    .filter((i) => (reader.onlyTheirOwn ? inIt(i.ownerParticipantId) : theyMayReadThisRecord({ participantId: me, isLead: false }, { participantId: i.whose }, wall)) && thePlanIsReadable(i))
     .map((i) => ({ i, details: i.details.map(aDetailTheyMayRead).filter((d): d is ADetail => !!d) }))
     .map(({ i, details }) => ({
       ...i,

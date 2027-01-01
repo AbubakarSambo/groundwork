@@ -1,4 +1,5 @@
 import { theDayZone } from '../../common/the-organisations-own-day';
+import { COULD_SIGN } from './a-deals-value-and-buying-date';
 import { anUnansweredAsk, type ADealsLine } from './what-a-deal-still-needs';
 import { aWaitIsStillWaitedFor } from '../account/a-wait-is-open';
 
@@ -57,6 +58,6 @@ export function whatToCoachThisWeek(
     if (out.length >= 2) break;
     if (String(d.fields?.Quoted ?? '').trim() && !d.buyingDate && !String(d.fields?.['Next step'] ?? '').trim() && !(quotedFirst.length >= 2 && quotedFirst.includes(d))) out.push(`${d.name} has a quote and nothing booked.`);
   }
-  if (out.length < 2 && open.length >= 2 && open.every((d) => !d.buyingDate)) out.push(`None of ${first}'s open deals has a buying date yet.`);
+  if (out.length < 2 && open.length >= 2 && open.every((d) => !d.buyingDate && !d.fields?.[COULD_SIGN])) out.push(`None of ${first}'s open deals has a buying date yet.`);
   return out.length ? out.slice(0, 2).join(' ') : null;
 }

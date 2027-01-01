@@ -1,4 +1,4 @@
-import { readHours } from './hours-said-in-chat';
+import { hoursSaidBack, readHours } from './hours-said-in-chat';
 import { inTheOrganisationsDay } from '../../common/the-organisations-own-day';
 import { AssistantService } from '../assistant/assistant.service';
 
@@ -27,6 +27,26 @@ describe('hours written in words', () => {
     const late = new Date('2027-01-22T23:04:00Z');
     expect(inTheOrganisationsDay('Africa/Nairobi', () => readHours('I did 2 hours on Volta Cement Ltd today', CLIENTS, late)))
       .toEqual({ kind: 'ok', said: { onDay: '2027-01-23', entries: [{ client: 'Volta Cement Ltd', hours: 2 }] } });
+  });
+});
+
+describe('hours on two days in one message (the Brightwater demo, 30 December)', () => {
+  const STUDY = ['Cold Storage Market Study', ...CLIENTS];
+  it('one project named once is every amount\'s, each on its own day, and both are said back', () => {
+    const read = readHours('I worked 6 hours on the Cold Storage Market Study on Monday and 5 hours on Tuesday.', STUDY, TODAY);
+    expect(read).toEqual({ kind: 'ok', said: { onDay: '2027-01-11', entries: [
+      { client: 'Cold Storage Market Study', hours: 6, onDay: '2027-01-11' }, { client: 'Cold Storage Market Study', hours: 5, onDay: '2027-01-12' },
+    ] } });
+    expect(hoursSaidBack((read as any).said, 'Zuri')).toBe('Shall I log 6 hours on Cold Storage Market Study for Monday 11 January and 5 hours on Cold Storage Market Study for Tuesday 12 January and send it to Zuri to approve?');
+  });
+  it('a second project we do not know is still asked about, never put on the first', () => {
+    expect(readHours('I worked 6 hours on the Cold Storage Market Study on Monday and 5 hours on the Harbour Survey on Tuesday.', STUDY, TODAY))
+      .toMatchObject({ kind: 'ask', say: expect.stringMatching(/^Which project or client was 5 hours on\?/) });
+  });
+  it('two projects on one day stay on that day, and two days for one amount are asked about', () => {
+    expect(readHours('Yesterday I did 3 hours on Volta Cement Ltd and 2 hours on Ashanti Cocoa Exporters', STUDY, TODAY))
+      .toEqual({ kind: 'ok', said: { onDay: '2027-01-14', entries: [{ client: 'Volta Cement Ltd', hours: 3 }, { client: 'Ashanti Cocoa Exporters', hours: 2 }] } });
+    expect(readHours('I did 6 hours on Volta Cement Ltd on Monday and Tuesday', STUDY, TODAY)).toMatchObject({ kind: 'ask', say: expect.stringMatching(/^Which day was that\?/) });
   });
 });
 

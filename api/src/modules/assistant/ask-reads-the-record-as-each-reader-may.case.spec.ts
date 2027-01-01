@@ -1,5 +1,6 @@
+/* CHANGED 31 DECEMBER 2026: asked twice, the model still judged; one plain sentence with a next step is said, in place of a fixed refusal for each case. */
+import { NO_VIEW_OF_A_PERSON } from './a-question-is-answered-from-the-documents';
 import { theRecordTheyMayRead, answerFromTheDocuments } from './a-question-is-answered-from-the-documents';
-import { NOT_SHOWN_IN_THIS_ORGANISATION } from '../organisation/person-judgements';
 
 /**
  * Polish round 1, 26 October 2026: Ask reads the record, a lead their team's and anybody else only their own.
@@ -63,9 +64,9 @@ describe('Ask reads the record as each reader may', () => {
     expect(doc.content).toContain('Tuesday 13 October, Joseph Kariuki said, claims, their word: Mama Pima is a done deal, 15 units.');
     /* Changed 25 December: each thing is read as its account since 24 December (one-source plan, step 4), with the plain sentences about it. */
     /* Changed 26 December (06e589c61, recording 14): being written down is nobody's claim, so it is said plainly and carries no word. */
-    expect(doc.content).toContain('Kilele Hotel is on record, and nobody has said since that it has moved, and the payment shows it.');
+    expect(doc.content).toContain('Kilele Hotel is on record, and the payment shows it.');
     expect(doc.content).toContain("Kilele Hotel's units is 40.");
-    expect(doc.content).toContain('Mama Pima is on record, and nobody has said since that it has moved, with nothing filed that shows it yet.');
+    expect(doc.content).toContain('Mama Pima is on record.');
     expect(doc.content).toContain("Mama Pima's units is 15.");
   });
   it('Kevin reads only his own, never Joseph\'s, and his own lines say "you said"', async () => {
@@ -136,7 +137,7 @@ describe('Ask reads the record as each reader may', () => {
     const groundsFor = prisma.ground.findMany;
     prisma.ground.findMany = jest.fn(async (a: any) => (await groundsFor(a)).map((g: any) => ({ ...g, participants: [] })));
     const said = await answerFromTheDocuments({ prisma, engine }, { organizationId: 'o', userId: 'u-grace', question: "Who's my best performer this month?" });
-    expect(said).toBe(NOT_SHOWN_IN_THIS_ORGANISATION);
+    expect(said).toBe(NO_VIEW_OF_A_PERSON);
   });
 });
 

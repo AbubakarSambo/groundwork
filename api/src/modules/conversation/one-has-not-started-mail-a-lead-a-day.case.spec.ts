@@ -37,7 +37,7 @@ async function sweep(outcome: 'sent' | 'suppressed') {
 }
 
 describe('one has-not-started mail a lead a day', () => {
-  beforeEach(() => jest.useFakeTimers().setSystemTime(NOW));
+  beforeEach(() => jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'] }).setSystemTime(NOW));
   afterEach(() => jest.useRealTimers());
 
   it('a lead with three check-ins is sent one mail with all three in it, and every check-in is marked told', async () => {

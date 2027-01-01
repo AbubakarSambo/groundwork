@@ -1,3 +1,4 @@
+import { theFirstNameOfAParticipant } from '../reports/a-title-is-not-a-first-name';
 import { lettersOf } from '../email/the-email-parts';
 import type { AThingToDo, TheMorningsNumber } from './the-morning-by-email';
 import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from '../grounds/the-sessions-done';
@@ -1174,7 +1175,7 @@ export async function whoIsToActOn(prisma: any, risks: readonly { risk: { actsPa
   const ids = [...new Set(risks.map((r) => r.risk.actsParticipantId).filter((x): x is string => !!x))];
   const rows: any[] = ids.length ? ((await Promise.resolve(prisma?.groundParticipant?.findMany?.({ where: { id: { in: ids } }, select: { id: true, userId: true, nameGiven: true, user: { select: { firstName: true } } } })).catch(() => [])) ?? []) : [];
   return new Map((Array.isArray(rows) ? rows : []).filter((p) => p.userId !== leadUserId)
-    .map((p) => [String(p.id), String(p.user?.firstName ?? p.nameGiven ?? '').trim().split(/\s+/)[0] ?? ''] as const).filter(([, n]) => !!n));
+    .map((p) => [String(p.id), theFirstNameOfAParticipant(p) ?? ''] as const).filter(([, n]) => !!n));
 }
 
 /** What an email says of a risk: its writer's short sentence, or, where the writer gave none, all it says is wrong with the day it must be acted on. */

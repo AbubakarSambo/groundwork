@@ -25,7 +25,7 @@ const SAID_AFTER_UPLOAD = "I've uploaded it."
 const FOR_THE_ORGANISATION = 'organisation'
 /** The picker's target when the file is for a report they asked for (the server's REPORT_ON_REQUEST_KIND, S8). */
 const FOR_THE_REPORT = 'report_on_request'
-/** The picker's target when the "+" beside the message box opened it: the file is chosen first, and Ask decides where it goes. */
+/** The picker's target when the paperclip beside the message box opened it: the file goes with what is typed, and the server decides what it is for. */
 const CHOSEN_FIRST = 'chosen-first'
 /** While an answer that could not be made at once is owed (the server's notReached), the words WhatsApp reads in the same wait. */
 export const GIVE_ME_A_MOMENT = 'Give me a moment.'
@@ -72,9 +72,6 @@ export function whereTheConversationScrollsTo(b: { scrollHeight: number; clientH
   const a = b.newestAnswer
   return a && a.height > b.clientHeight ? Math.max(0, a.top - 8) : b.scrollHeight
 }
-/** What the "+" says to Ask once a file is chosen: the same words a person could type (Hafsah, 15 October). */
-export const ADDING_A_FILE = 'I want to add a document.'
-export const ADDING_A_FILE_FOR_EVERYONE = 'I want to add a document for the whole organisation.'
 
 /**
  * THE NAME AND CAPTION, BEFORE `GET /ask` HAS ANSWERED (screen fault 5d). Loading, or held up by
@@ -121,8 +118,7 @@ export function checkInOnThisPage(pathname: string): string | null {
   return m ? m[1] : null
 }
 
-/* `fileTaken`: this reply's "Choose a file" was already answered by the file chosen with the "+", so it is not drawn again. */
-type Said = { from: 'you'; says: string } | { from: 'groundwork'; reply: AskReply; fileTaken?: boolean }
+type Said = { from: 'you'; says: string } | { from: 'groundwork'; reply: AskReply }
 
 const isText = (b: AskBlock): b is TextBlock => b.type === 'text' && typeof b.body === 'string'
 const isClaim = (b: AskBlock): b is ClaimBlock => b.type === 'claim' && typeof b.says === 'string'
@@ -260,7 +256,7 @@ export function AskGroundwork({
    * failed to open here, only an extra that has not arrived yet. `canRetry` is still worth
    * keeping: a 401 (signed out) is the one case retrying this alone cannot fix.
    */
-  /* Who sees the "+": a lead who may add context (served as `addsContext`), or an admin of the organisation. */
+  /* Who sees the paperclip: a lead who may add context (served as `addsContext`), or an admin of the organisation. */
   const mayAddAFile = askOk && (!!page.data?.addsContext || isAnAdmin)
   const askWhy = page.isError ? whyYouCannotSeeThis(whatWentWrong(page.error)) : null
   /* The check-in the page is about, from its address, so the panel opens on it. Or, for the Ask
@@ -511,38 +507,39 @@ export function AskGroundwork({
     const groundId = uploadTarget.current
     uploadTarget.current = null
     if (!file || !groundId) return
-    if (groundId === CHOSEN_FIRST) { await addAFileChosenFirst(file); return }
+    if (groundId === CHOSEN_FIRST) { await sendAFile(file); return }
     await uploadTo(file, groundId)
   }
 
   /**
-   * THE "+" BESIDE THE MESSAGE BOX (Hafsah, 15 October): the file is chosen first, as in the check-in chat. Ask is then
-   * told what the person could have typed, "I want to add a document." (or, for an admin with no check-in chosen, "for the
-   * whole organisation"), and the server decides, exactly as for the typed way, whether they may and where it goes. Its
-   * "Choose a file" step is answered with the file already chosen; anything else it says (it cannot go anywhere, say
-   * which check-in) is shown as it comes, and the file is not sent. Nothing is kept until the said-back yes, as before.
+   * THE PAPERCLIP BESIDE THE MESSAGE BOX. The file goes with whatever is typed, in one message, and the server decides what it is for, as it does
+   * for a file on WhatsApp. This panel used to send a sentence of its own first and upload only where the reply asked for a file, which let go of a
+   * check-in being set up and could drop the file without a word. Not sent: the words go back in the box and the problem is said.
    */
-  const addAFileChosenFirst = async (file: File) => {
-    const gid = openedFromGroundId ?? (aboutId || null)
-    const message = isAnAdmin && !gid ? ADDING_A_FILE_FOR_EVERYONE : ADDING_A_FILE
-    setSending(true)
+  const sendAFile = async (file: File) => {
+    const words = draft.trim()
+    const mine: Said[] = [...(words ? [{ from: 'you' as const, says: words }] : []), { from: 'you' as const, says: `Here is ${file.name}.` }]
     setProblem(null)
-    let reply: AskReply
+    setOwed(null)
+    setSaid((s) => [...s, ...mine])
+    setDraft('')
+    setReading(true)
     try {
-      reply = await (openedFromGroundId ? askApi.ask(message, openedFromGroundId, 'check_in_setup') : askApi.ask(message, gid ?? undefined))
+      const reply = await askApi.sendAFile(file, words, openedFromGroundId ?? (aboutId || undefined))
+      setSaid((s) => [...s, { from: 'groundwork' as const, reply }])
+      if (reply.comesLater) setWriting((w) => [...w, reply.comesLater!])
+      if (reply.addedTo) await uploadTo(file, reply.addedTo.groundId, reply.addedTo.documentId)
     } catch (e: unknown) {
-      const said = (e as { response?: { data?: { message?: unknown } } })?.response?.data?.message
-      setProblem(typeof said === 'string' ? said : 'That did not send. Choose the file again to try once more.')
-      setSending(false)
-      return
+      setSaid((s) => s.filter((x) => !mine.includes(x)))
+      setDraft(words)
+      setProblem(whatTheServerSaid(e, `${file.name} did not send. Choose it again to try once more.`))
+    } finally {
+      setReading(false)
     }
-    setSending(false)
-    const step = reply.blocks.find((b): b is NextStepBlock & { id: string } => isNextStep(b) && isUploadStep(b))
-    setSaid((s) => [...s, { from: 'you' as const, says: message }, { from: 'groundwork' as const, reply, fileTaken: !!step }])
-    if (step) await uploadTo(file, uploadGroundId(step))
   }
 
-  const uploadTo = async (file: File, groundId: string) => {
+  /** `kept`: the document's id when the server has put it on the check-in already, so only its reading is waited for. */
+  const uploadTo = async (file: File, groundId: string, kept?: string) => {
     setProblem(null)
     /* AN ADMIN'S DOCUMENT FOR THE WHOLE ORGANISATION (fix list, item 3): read and said back by the server in one step. */
     if (groundId === FOR_THE_ORGANISATION || groundId === FOR_THE_REPORT) {
@@ -565,11 +562,12 @@ export function AskGroundwork({
      * the-document-card-waits-for-its-reading.spec.ts holds the same for the check-in.
      */
     let summary: string[] = []
+    let documentId = kept
     try {
-      const uploaded = await documentsApi.upload(groundId, file)
+      documentId ??= (await documentsApi.upload(groundId, file)).id
       const deadline = Date.now() + pollTimeoutMs
       for (;;) {
-        const found = await documentsApi.list(groundId).then((all) => all.find((d) => d.id === uploaded.id)).catch(() => undefined)
+        const found = await documentsApi.list(groundId).then((all) => all.find((d) => d.id === documentId)).catch(() => undefined)
         summary = found?.assessment?.suggests ?? []
         if (found?.assessment || Date.now() >= deadline) break
         await wait(pollIntervalMs)
@@ -623,7 +621,7 @@ export function AskGroundwork({
     </div>
   )
 
-  function drawBlocks(reply: AskReply, key: number, isLatest: boolean, fileTaken = false) {
+  function drawBlocks(reply: AskReply, key: number, isLatest: boolean) {
     const texts = new Set(reply.blocks.filter(isText).map((b) => b.body))
     return reply.blocks.map((b: AskBlock, i) => {
       const k = `${key}-${i}`
@@ -653,7 +651,6 @@ export function AskGroundwork({
         /* The one next step drawn as an action here rather than a link to another page - see
            isUploadStep. Everything else still goes to its own page in the product. */
         if (isUploadStep(b)) {
-          if (fileTaken) return null
           return (
             <div key={k} className="ds-chips">
               <button type="button" className={chip} disabled={sending || reading}
@@ -742,7 +739,7 @@ export function AskGroundwork({
         )}
         {said.map((s, i) => s.from === 'you'
           ? <p key={`s-${i}`} className={bubble(true)}>{s.says}</p>
-          : <div key={`s-${i}`} className="ds-chat-turn">{drawBlocks(s.reply, i, i === latestGroundworkIndex, s.fileTaken)}</div>)}
+          : <div key={`s-${i}`} className="ds-chat-turn">{drawBlocks(s.reply, i, i === latestGroundworkIndex)}</div>)}
         {owed && <p role="status" className={bubble(false)}>{owed.gaveUp ? STILL_OWED : GIVE_ME_A_MOMENT}</p>}
         {/* No line under the conversation says a report is still being written: its own "I am writing it" message says so, and the report
             lands under that message (recording 15, F2.8). The line ran on from a finished snapshot as if part of it (recording 21, F2.8). */}

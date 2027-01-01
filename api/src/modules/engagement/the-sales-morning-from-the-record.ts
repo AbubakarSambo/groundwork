@@ -1,3 +1,4 @@
+import { theFirstNameOfAParticipant } from '../reports/a-title-is-not-a-first-name';
 import { whenAWaitBegan } from '../grounds/when-a-wait-began';
 import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from '../grounds/the-sessions-done';
 import { isASalesKind } from '../board/the-kind-of-work';
@@ -121,7 +122,7 @@ export async function theSalesMorning(
   const people: any[] = ground.participants ?? [];
   const first = (pid: string | null) => {
     const p = people.find((x) => x.id === pid);
-    return String(p?.user?.firstName ?? p?.nameGiven ?? '').trim().split(/\s+/)[0] || null;
+    return theFirstNameOfAParticipant(p);
   };
   const hers = new Set(people.filter((p) => p.userId === leadUserId).map((p) => p.id));
   const deals: ADealOnRecord[] = await theDealsOnRecord(prisma, groundId, { paymentRecord: true }).catch(() => [] as ADealOnRecord[]);
