@@ -68,10 +68,9 @@ describe('a document is read, not agreed', () => {
 
   it('and it is wired into the turn that answers the question, on BOTH paths', () => {
     expect(CONVO).toContain('const tookTheNumbers = await this.whatTheDocumentWaitsFor(checkIn as any, message)');
-    /* Changed 4 October 2026: a long paste from the lead is told where it can be put, in the same place
-       (a-long-paste-from-the-lead-has-a-better-door). The document's numbers are still first. */
+    /* Changed 1 January 2027: the sentence about where to take a long paste is gone, because it was said of a lead's long answer. */
     /* Changed 5 October 2026: the anchor's offer answer (request 149) is said after them; the document's numbers are still first. */
-    expect(CONVO).toContain('[contextNotSaid, tookTheNumbers, whereToTakeIt, offerAnswered.weSay, theReplyItself].filter(Boolean)');
+    expect(CONVO).toContain('[contextNotSaid, tookTheNumbers, offerAnswered.weSay, theReplyItself].filter(Boolean)');
     /*
      * The screen streams. Wiring only the non-streaming path meant a lead said yes in the browser,
      * read "Great. What moved this week?", and nothing was written - found by doing it, not by
@@ -89,9 +88,9 @@ describe('a document is read, not agreed', () => {
      */
     /* Changed 28 Sep 2026: the streamed route now runs sendMessage itself (the-streamed-route-is-the-plain-route), so a rule held on both paths is in sendMessage once, and the stream runs it. */
     const plain = CONVO.slice(CONVO.indexOf('async sendMessage(checkInId'), CONVO.indexOf('async *sendMessageStream('));
-    /* Changed 4 October 2026: see above. */
+    /* Changed 1 January 2027: see above. */
     /* Changed 5 October 2026: see above. */
-    expect(plain).toContain("const ourOwnWords = [contextNotSaid, tookTheNumbers, whereToTakeIt, offerAnswered.weSay].filter(Boolean).join('\\n\\n')");
+    expect(plain).toContain("const ourOwnWords = [contextNotSaid, tookTheNumbers, offerAnswered.weSay].filter(Boolean).join('\\n\\n')");
     /* Changed 17 December 2026: the turn is saved once, through changed(), which gathers every change to it; our own words go in that way. */
     expect(plain).toContain('changed({ content: `${ourOwnWords}');
     expect(theStreamedRouteRunsThePlainRoute(CONVO)).toBe(true);
