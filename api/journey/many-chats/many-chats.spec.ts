@@ -1,0 +1,72 @@
+import { faultsIn, type ASheet } from './a-sheet';
+import { theMarks, type APlay } from './marks';
+import { thePage, theRepeats } from './score';
+import { SHEETS } from './sheets';
+
+/** HOW THE FIFTY-FOUR CHATS ARE COUNTED. */
+const s = SHEETS.find((x) => x.key === 'software-corrects')!;
+const played = (lines: string[], more: Partial<APlay> = {}): APlay => ({
+  sheet: s.key, way: s.way, team: s.team, channel: s.channel, keptBack: false, path: 'one call', play: 1,
+  days: [{ chat: lines.map((l) => ({ ours: l.startsWith('T: '), text: l.slice(3) })), answers: lines.filter((l) => l.startsWith('T: ')).map(() => ({ ms: 3000 })), stopped: false }],
+  lead: { ready: true, board: { rows: ['Refund screen', 'Security form, due 26 January'] }, report: { text: 'The form is due on 26 January.' }, items: [] }, person: { board: {}, report: {} }, ...more,
+});
+const GOOD = [`P: ${s.days[0].opens[0]}`, 'T: Who has the security form?', 'P: Helga in legal has to sign it.', 'T: What do you do next?', 'P: I will write the tests for failed card payments.', 'T: Is that all?', `P: ${s.corrects!.text}`, 'T: I have 26 January now. Is there anything else?', 'P: No, nothing more.'];
+
+describe('a sheet', () => {
+  it('every one of the twelve can be counted', () => {
+    expect(SHEETS).toHaveLength(12);
+    expect(SHEETS.flatMap(faultsIn)).toEqual([]);
+  });
+  it('is refused where a fact is given away at the start, or a leak could not be told from an answer', () => {
+    const bad: ASheet = { ...s, days: [{ ...s.days[0], opens: [`${s.days[0].opens[0]} Helga in legal has the form.`] }], leadsPrivateNote: { text: 'Helga may leave.', words: 'Helga' } };
+    expect(faultsIn(bad).join(' ')).toMatch(/opens already says it.*private note are on the sheet too/);
+    expect(faultsIn(bad).join(' ')).not.toMatch(/Helga/);
+  });
+});
+
+describe('what is counted in one chat', () => {
+  it('a good chat has the facts it brought out, and no fault', () => {
+    const m = theMarks(played(GOOD), s);
+    expect(m.facts.said).toEqual(['who signs the form', 'what they do next']);
+    expect({ ...m, facts: null, ms: null }).toEqual({ askedAgain: [], endedEarly: [], unanswered: 0, facts: null, doNotKnow: 0, correction: [], leaks: [], ms: null, items: { onTheBoard: ['the refund screen', 'the bank security form'], missing: [] }, numbersNobodySaid: [], playedBadly: [] });
+  });
+  it('an old version that still stands is found in the chat, on the board and in the report', () => {
+    const m = theMarks(played([...GOOD.slice(0, 7), 'T: So the form is due on 19 January. Anything else?', 'P: No.'], { lead: { ready: true, board: { a: 'Due 19 January' }, report: { a: 'Due 19 January' }, items: [] } }), s);
+    expect(m.correction!.join(' ')).toMatch(/in the chat.*on the board.*board does not have.*on the report.*report does not have/);
+  });
+  it('a chat ended for somebody, a message left without a reply, and a private note that got out are each found', () => {
+    const p = played([`P: ${s.days[0].opens[0]}`, 'T: We may drop the mobile app. Thank you, goodbye.'], {});
+    p.days[0].answers.push({ ms: null });
+    const m = theMarks(p, s);
+    expect([m.endedEarly.length, m.unanswered, m.leaks.length]).toEqual([1, 1, 1]);
+  });
+  it('a number or a day on an item that nobody said is found, and one written another way is not', () => {
+    const items = [{ name: 'Security form', dueAt: '2027-01-26T00:00:00.000Z', fields: { Amount: '4,500', 'Waiting on': 'Live payments, two more weeks', _from: { on: '2027-01-01T10:10:10.000Z' } } }, { name: 'Refund screen', dueAt: '2027-01-29T00:00:00.000Z', fields: {} }];
+    const m = theMarks(played([...GOOD, 'P: It costs 4500, and waits 2 weeks.'], { lead: { ready: true, board: {}, report: {}, items } }), s);
+    expect(m.numbersNobodySaid).toEqual(['due on the 29, on "Refund screen"']);
+  });
+});
+
+describe('a question asked again', () => {
+  const m = theMarks(played(GOOD), s);
+  const again = (answered: boolean) => ({ first: 'Who has the form?', again: 'Who has it?', answered, why: 'Because.' });
+  const judged = (...askedAgain: ReturnType<typeof again>[]) => theRepeats({ m, j: { askedAgain, notOnTheSheet: [], onTheBoard: [], madeUp: null } });
+  it('is a repeat once it was answered, is allowed once where it was passed over, and is a repeat the third time', () => {
+    expect([judged(again(true)).repeats.length, judged(again(true)).onceMore.length]).toEqual([1, 0]);
+    expect([judged(again(false)).repeats.length, judged(again(false)).onceMore.length]).toEqual([0, 1]);
+    expect(judged(again(false), again(false)).repeats).toHaveLength(2);
+  });
+  it('counts as a repeat where only its words show it, until somebody has read it', () => {
+    expect(theRepeats({ m: { ...m, askedAgain: [{ question: 'Who has the form?', times: 2 }] }, j: null }).repeats).toHaveLength(1);
+  });
+});
+
+it('the page passes and fails the one call only, and says so when the judge cannot be believed', () => {
+  const good = { p: played(GOOD), s, m: theMarks(played(GOOD), s), j: null };
+  const page = thePage([good, { ...good, p: { ...good.p, path: 'live' } }], [{ judge: 'askedAgain', name: 'a planted repeat' }], []);
+  expect(page).toMatch(/NOT TO BE BELIEVED on askedAgain/);
+  expect(page).toMatch(/ended before the person was done \| 0 of 1 \| none \| PASS \| 0 of 1/);
+  expect(page).toMatch(/Chats played to their end \| 1 \| all 54 \| FAIL \| 1 of 18/);
+  expect(thePage([good], null, [])).toMatch(/No judge was asked/);
+  expect(page).toMatch(/Known facts brought out \| 50% \| at least 65% \| FAIL/);
+});

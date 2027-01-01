@@ -145,6 +145,7 @@ api/journey/all-24/*
 !api/journey/all-24/judge.ts
 !api/journey/all-24/judge-controls.ts
 !api/journey/all-24/refresh.ts
+!api/journey/all-24/the-app.ts
 !api/journey/the-suite/
 api/journey/the-suite/*
 !api/journey/the-suite/run.ts
@@ -155,6 +156,11 @@ api/journey/whatsapp/*
 !api/journey/whatsapp/how-it-went.ts
 !api/journey/whatsapp/how-it-went.spec.ts
 !api/journey/whatsapp/score.ts
+!api/journey/whatsapp/the-phone.ts
+# The fifty-four chats. The sheets in kept-back/ are added by hand for a test run only (git add -f), and never merged.
+!api/journey/many-chats/
+api/journey/many-chats/*
+!api/journey/many-chats/*.ts
 
 # Audit and fix-plan working notes. Written while reading the product, kept on disk, never in a PR:
 # they are how the work was decided, not the work. The product docs (api-terms, edge-protection)

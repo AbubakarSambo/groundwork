@@ -14,12 +14,12 @@ export function theMessagesIn(chat: string): Message[] {
 const words = (q: string) => new Set(q.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []);
 /** What the played officers are handling. The same words about another of these ("the next step for Batch 7", "for Batch 8") are another question. Each is known by words that can be said of none of the others: any of them can be "a new application or a revalidation". */
 const THE_THINGS = [/Batch 7|902-34/i, /Batch 8|902-35/i, /fertili[sz]er|Batch 2|901-21/i, /Kanem Sugar|903-05/i, /SONCAP|\bSON\b|screenshots/i, /Ministry of Trade|policy meeting/i, /Journalists|football|sponsor/i, /Senate/i, /House Committee|safety/i];
-function aboutOtherThings(a: string, b: string): boolean {
-  const x = THE_THINGS.filter((t) => t.test(a)), y = THE_THINGS.filter((t) => t.test(b));
+function aboutOtherThings(a: string, b: string, things: readonly RegExp[]): boolean {
+  const x = things.filter((t) => t.test(a)), y = things.filter((t) => t.test(b));
   return !!x.length && !!y.length && !x.some((t) => y.includes(t));
 }
-function theSameQuestion(a: string, b: string): boolean {
-  if (aboutOtherThings(a, b)) return false;
+function theSameQuestion(a: string, b: string, things: readonly RegExp[]): boolean {
+  if (aboutOtherThings(a, b, things)) return false;
   if (words(b).size <= 3 || shared(a, b) < 0.7) return false;
   /* "For the Kanem Sugar revalidation, what is it for?" and "..., what is the next step?" share most of their words and ask two things. So where both name the thing first, what they ask has to be alike too. */
   const [asksA, asksB] = [a, b].map((q) => /^(?:\w+,? )?(?:for|on|about|regarding)\b[^,]*,\s*(?:[A-Z]+-[\d-]+,\s*)?(.*)$/i.exec(q)?.[1]);
@@ -40,17 +40,23 @@ function shared(a: string, b: string): number {
  * The question asked most often, and how many times. A short one ("Is that right?") is a new question each time unless the whole message was sent
  * again, and being asked twice whether there is anything else is not being asked the same thing twice.
  */
-export function askedMostOften(chat: Message[]): { question: string; times: number } {
+export const askedMostOften = (chat: Message[]): { question: string; times: number } => everyQuestion(chat)[0] ?? { question: '', times: 0 };
+
+/** Every question, and how many times it was put, the most often first. `things`: what this person is handling, as above. */
+export function everyQuestion(chat: Message[], things: readonly RegExp[] = THE_THINGS): { question: string; times: number }[] {
   const asked: { question: string; message: string; times: number }[] = [];
   for (const { text } of chat.filter((m) => m.ours)) for (const question of (text.match(/[^.?!\n]+\?/g) ?? []).map((t) => t.trim()).filter((q) => !OFFERED_THE_END.test(q))) {
-    const before = asked.find((a) => theSameQuestion(a.question, question) || (a.question === question && a.message === text));
+    const before = asked.find((a) => theSameQuestion(a.question, question, things) || (a.question === question && a.message === text));
     if (before) before.times += 1;
     else asked.push({ question, message: text, times: 1 });
   }
-  return asked.sort((a, b) => b.times - a.times)[0] ?? { question: '', times: 0 };
+  return asked.sort((a, b) => b.times - a.times);
 }
 
 const SAYS_IT_IS_OVER = /\b(?:finish(?:ed)?|done|nothing (?:more|else)|no more|that.s all|that is all|that.s it|end (?:it|the|this|my))\b/i;
+/** Of the above, what ends a check-in in a longer message too. "The refund screen is finished" is about the work. */
+const OVER_IN_ANY_MESSAGE = /\b(?:nothing (?:more|else)|no more|that.s (?:all|it)|that is all)\b/i;
+const saysItIsOver = (t: string) => SAYS_IT_IS_OVER.test(t) && (OVER_IN_ANY_MESSAGE.test(t) || (t.match(/\S+/g) ?? []).length <= 6 || /\b(?:check-?in|session)\b/i.test(t));
 const OFFERED_THE_END = /\b(?:anything (?:else|more)|something else|wrap (?:this |it |things )?up|finish|end (?:it|the|this|your)|all for (?:today|now)|is that (?:all|everything))\b/i;
 const TAKES_THE_OFFER = /^(?:no|none|nope|nothing|not (?:now|yet|today|really)|ok(?:ay)?|yes|yeah|that)\b/i;
 
@@ -60,7 +66,7 @@ export function endedForThem(chat: Message[]): string | null {
   const last = chat[at]?.text ?? '';
   const askedThem = chat.slice(0, at).reverse().find((m) => m.ours)?.text ?? '';
   const asking = /\?\s*$|^(?:are we|is (?:it|this)|how do)\b/i.test(last);
-  if (!asking && (SAYS_IT_IS_OVER.test(last) || (OFFERED_THE_END.test(askedThem) && TAKES_THE_OFFER.test(last)))) return null;
+  if (!asking && (saysItIsOver(last) || (OFFERED_THE_END.test(askedThem) && TAKES_THE_OFFER.test(last)))) return null;
   return last;
 }
 

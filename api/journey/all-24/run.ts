@@ -14,10 +14,10 @@ import { THE_SCENARIOS as SUITE, thePersonaFor, AScenario, APerson } from '../th
 import { THE_REST } from './scenarios';
 import { THE_ADVERSARIAL } from './adversarial-scenarios';
 const THE_SCENARIOS: AScenario[] = [...SUITE, ...THE_REST, ...(THE_ADVERSARIAL as unknown as AScenario[])];
+import { http, ROUTE, send } from './the-app';
 import * as bcrypt from 'bcrypt';
 import * as fs from 'fs';
 
-const API = 'http://localhost:3000/api/v1';
 const PW = 'SuiteRun123!';
 const OUT = process.env.OUT ?? 'journey/all-24/out';
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
@@ -33,70 +33,6 @@ const SESSIONS = process.env.SESSIONS ? Number(process.env.SESSIONS) : null;
 
 const tokens: Record<string, string> = {};
 const log = (s: string) => { console.log(s); fs.appendFileSync(`${OUT}/run.log`, s + '\n'); };
-
-async function http(path: string, o: { method?: string; body?: any; token?: string; retries?: number } = {}): Promise<any> {
-  const retries = o.retries ?? 4;
-  try {
-    const res = await fetch(`${API}${path}`, {
-      method: o.method ?? (o.body !== undefined ? 'POST' : 'GET'),
-      headers: { 'content-type': 'application/json', ...(o.token ? { authorization: `Bearer ${o.token}` } : {}) },
-      ...(o.body !== undefined ? { body: JSON.stringify(o.body) } : {}),
-    });
-    const text = await res.text();
-    let json: any = null;
-    try { json = text ? JSON.parse(text) : null; } catch { json = { raw: text }; }
-    if (!res.ok) { const e: any = new Error(`${res.status} ${path} :: ${JSON.stringify(json)?.slice(0, 350)}`); e.status = res.status; throw e; }
-    return json && typeof json === 'object' && 'success' in json && 'data' in json ? json.data : json;
-  } catch (e: any) {
-    /* THE LOGIN THROTTLE IS A MINUTE, NOT FIVE SECONDS. Six shards signing in at once trip it, and
-       a 5s retry just trips it again - so a 429 waits out the window and everything else does not. */
-    if (retries > 0 && /429|Too many tries/i.test(e.message ?? '')) {
-      await new Promise((r) => setTimeout(r, 65000));
-      return http(path, { ...o, retries: retries - 1 });
-    }
-    if (retries > 0 && /fetch failed|ECONN|socket|timeout|503/i.test(e.message ?? '')) {
-      await new Promise((r) => setTimeout(r, 5000));
-      return http(path, { ...o, retries: retries - 1 });
-    }
-    throw e;
-  }
-}
-
-/*
- * THE RUNS GO THROUGH THE ROUTE PEOPLE USE. Hafsah, 28 September 2026: the screen sends every
- * message through the streamed route, and until today this runner used the plain one, so the runs
- * measured a route nobody used. The streamed route now runs the plain route's own code; this reads
- * it the way ChatPage does: the draft arrives in pieces, and `done` carries the reply the screen is
- * left showing, which is what is stored. ROUTE=plain keeps the old route, for comparison only.
- */
-const ROUTE = process.env.ROUTE === 'plain' ? 'plain' : 'streamed';
-async function send(checkInId: string, message: string, token: string, retries = 3): Promise<any> {
-  if (ROUTE === 'plain') return http(`/check-ins/${checkInId}/messages`, { method: 'POST', token, body: { message }, retries });
-  try {
-    const res = await fetch(`${API}/check-ins/${checkInId}/messages/stream`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-      body: JSON.stringify({ message }),
-    });
-    if (!res.ok) { const e: any = new Error(`${res.status} /messages/stream :: ${(await res.text()).slice(0, 350)}`); e.status = res.status; throw e; }
-    const text = await res.text();
-    let done: any = null;
-    for (const line of text.split('\n')) {
-      if (!line.startsWith('data: ')) continue;
-      const data = line.slice(6).trim();
-      if (!data || data === '[DONE]') continue;
-      let evt: any; try { evt = JSON.parse(data); } catch { continue; }
-      if (evt?.type === 'error') throw new Error(`stream error: ${evt.code ?? ''} ${evt.message ?? ''}`);
-      if (evt?.type === 'done') done = evt;
-    }
-    if (!done) throw new Error('stream ended with no done event');
-    return done;
-  } catch (e: any) {
-    if (retries > 0 && /429|Too many tries/i.test(e.message ?? '')) { await new Promise((r) => setTimeout(r, 65000)); return send(checkInId, message, token, retries - 1); }
-    if (retries > 0 && /fetch failed|ECONN|socket|timeout|503/i.test(e.message ?? '')) { await new Promise((r) => setTimeout(r, 5000)); return send(checkInId, message, token, retries - 1); }
-    throw e;
-  }
-}
 
 async function runScenario(prisma: any, model: AnthropicService, s: AScenario) {
   const stamp = Date.now();
