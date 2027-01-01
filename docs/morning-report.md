@@ -1,5 +1,11 @@
 # Morning report
 
+## PR 565 is on staging, and one limit is not proven yet (1 January 2027)
+
+Model B, the session that tests and merges, merged PR 565 (the safety fixes) into staging. Abubakar had given a general permission to merge to staging if everything checks out, and did not name 565. The 24 scenarios passed inside their limits, with privacy 24 of 24. The WhatsApp check was red. Model B judged that its faults are the old conversation's, because the run without these fixes has them too, and merged on that judgement. Production has not changed and needs Abubakar's yes.
+
+The 60-second limit on rewriting a line of a report (commit `7a5e483b0`, not in PR 565) is **not proven on gemini-2.5-pro**. It rests on eight rewrites of 4 to 33 seconds. The 24 for PR 565 did not save their server logs, so they add nothing. Server logs on 2.5 are needed before the release that carries the limit.
+
 ## Waits: the right answers and the brief for step 2 (1 January 2027)
 
 Nothing in the product changed. Forty-one saved check-ins between invented people now have every true wait in them marked, from the chat alone, before anybody looked at what the product kept. A small script compares any record with those marks. What the lead's board showed in those saved runs was 19 of 26 true waits kept right, 4 missed, 2 called over while still open, 4 invented, 2 with a wrong day and 6 kept twice. Those runs are from before today's rule that something not asked for yet is not a wait. They hold no due days, so due days are not checked. `docs/waits-brief.md` tells a fresh session what a wait is, who writes and reads one, the rules that must hold and what done means.
