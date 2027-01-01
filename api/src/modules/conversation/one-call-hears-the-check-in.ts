@@ -58,7 +58,7 @@ export const THE_ONE_TURN_SCHEMA = {
               },
             },
             not_known: { type: 'array', items: { type: 'string' }, description: 'What they said they do not know, or that there is none of yet. Never asked again.' },
-            still_open: { type: 'array', items: { type: 'string' }, description: 'What the lead would want to know about it that no message of theirs and nothing in the record has given, most useful first. Empty when there is nothing worth asking, and when somebody else has it and they have said they do not know.' },
+            still_open: { type: 'array', items: { type: 'string' }, description: 'What the lead would want to know about it that no message of theirs and nothing in the record has given, most useful first. A thing that is not finished has something open until they have told you where it stands, what they will do next and when, or have said they do not know. That somebody else has it does not close it. Empty only when there is nothing left worth asking.' },
           },
           required: ['id', 'item', 'known', 'not_known', 'still_open'],
         },
@@ -94,6 +94,8 @@ export interface TheOneTurn {
   asksNothing: boolean;
   correctedYou: boolean;
   ends: boolean;
+  /** Why a try was not sent, for the log: a saved run could not show whether a question was seen as a repeat. */
+  notSent: string[];
 }
 
 export interface WhatTheOneTurnIsGiven {
@@ -131,6 +133,8 @@ export const itStaysOpen = (said: string): { reply: string; put: AQuestionPut[] 
 const ASKED_ALREADY = 'YOUR MESSAGE WAS NOT SENT. You have already asked them what it asks, about the same thing. Leave it, answered or not, and ask about something in still_open that you have not asked about. When there is nothing, ask whether there is anything else.';
 const NOT_OVER_YET = 'YOUR MESSAGE WAS NOT SENT. They have not said they are done, and you have not yet asked whether there is anything else, so the check-in is not over. Ask the next thing that is still open. When there is nothing, ask whether there is anything else.';
 const IT_ASKED_NOTHING = 'YOUR MESSAGE WAS NOT SENT. It asks them nothing, and by your own account the check-in is not over. If their last message says they are done, or that there is nothing else, say so in ends. Otherwise ask the next thing that is still open, and when there is nothing, ask whether there is anything else.';
+
+const IN_THE_LOG: Record<string, string> = { [ASKED_ALREADY]: 'asked already', [NOT_OVER_YET]: 'not over yet', [IT_ASKED_NOTHING]: 'asked nothing', '': 'no message' };
 
 /** What is wrong with this turn by what it says of itself and what was put to them before, or null. */
 function whyItWasNotSent(turn: any, given: WhatTheOneTurnIsGiven): string | null {
@@ -176,6 +180,7 @@ export async function theOneTurn(model: TheModel, given: WhatTheOneTurnIsGiven):
   }
   if (!turn) return null;
   const stillWrong = whyItWasNotSent(turn, given);
+  const notSent = [why, stillWrong].filter((w): w is string => w !== null).map((w) => IN_THE_LOG[w]);
   /* Where it closed the check-in, or asked again what it had asked, its words are left out. Where it only asked nothing (a refusal), they stand. */
   if (stillWrong) {
     turn = { ...turn, ends: 'no', next: { item: '', asks: ['anything_else'] }, reply: itStaysOpen(stillWrong === IT_ASKED_NOTHING ? turn.reply.replace(SESSION_CLOSE_MARKER, '') : '').reply };
@@ -196,6 +201,7 @@ export async function theOneTurn(model: TheModel, given: WhatTheOneTurnIsGiven):
     asksNothing: turn.ends === 'no' && turn.they_asked_you === true && !put.length,
     correctedYou: turn.corrected_you === true,
     ends,
+    notSent,
   };
 }
 

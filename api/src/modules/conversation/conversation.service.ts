@@ -3060,7 +3060,11 @@ export class ConversationService {
       const theReply = async (added = ''): Promise<string> => {
         const system = added ? this.keptForTheLeakCheck(checkIn.id, `${systemNow}\n\n${added}`) : systemNow;
         const turn = oneCall ? await theOneTurn(this.anthropic, { system, history, soFar: (kept?.whatWeHave as unknown as WhatWeHave) ?? null, readBack: !!kept?.closeHeldAt, mayAskAgain: !!aboutTheirDeadline }) : null;
-        if (turn) heard = turn;
+        if (turn) {
+          heard = turn;
+          /* Counts and kinds, never their words. */
+          this.logger.log(`Check-in ${checkIn.id}: the one call has ${turn.items.length} thing(s), still open ${turn.items.map((i) => i.stillOpen.length).join(', ') || 'none'}; it asks ${turn.put.map((p) => p.asks).join(', ') || 'nothing'}${turn.ends ? ' and ends' : ''}${turn.notSent.length ? `; not sent first: ${turn.notSent.join(', ')}` : ''}.`);
+        }
         return turn?.raw ?? this.anthropic.respond(system, history);
       };
       /*
