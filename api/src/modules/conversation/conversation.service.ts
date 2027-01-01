@@ -6442,7 +6442,8 @@ The ground will close toward one of these end states: ${endStates || 'the partie
     if (planned) await this.theNoteFromTheLastTurnLands(checkIn.id);
     /* What the record holds for them across every session of this check-in, not this session's notes alone (M23). */
     const { whole: notes, theirAnswers, before } = await this.whatTheRecordHoldsForThem(checkIn.id);
-    const subjects = await this.theSubjectsToCover(checkIn.groundId).catch(() => [] as ASubject[]);
+    /* Nor for what the brief asks about and the fields a full answer holds: only the planner's question is chosen from them. */
+    const subjects = planned ? await this.theSubjectsToCover(checkIn.groundId).catch(() => [] as ASubject[]) : [];
     /*
      * AND WHAT THEY ASKED FOR COMES FIRST, BEFORE EITHER.
      *
@@ -6451,7 +6452,7 @@ The ground will close toward one of these end states: ${endStates || 'the partie
      * never having offered. Their steer is dropped from the rank only once they have actually
      * talked about it - decided by the same coverage rule as everything else.
      */
-    const frame = await this.theFrameFor(checkIn.groundId).catch(() => [] as AField[]);
+    const frame = planned ? await this.theFrameFor(checkIn.groundId).catch(() => [] as AField[]) : [];
     let theHole = planned ? this.whichHoleToPush(notes, subjects, theirAnswers, frame).text : '';
 
     /*
@@ -6864,7 +6865,7 @@ The ground will close toward one of these end states: ${endStates || 'the partie
      * THE PLAN FOR THIS SESSION. Written once, at the opener, from everything above; read at the top of
      * every turn with where the session has got to in it. See the-plan-for-this-session.
      */
-    const planBlock = theBaselineRuns ? '' : await this.thePlanForThisSession(checkIn, ground, {
+    const planBlock = theBaselineRuns || !planned ? '' : await this.thePlanForThisSession(checkIn, ground, {
       forTheOpener: !!how?.forTheOpener,
       pack: packForThisSituation ?? '',
       recordAlreadyHolds,

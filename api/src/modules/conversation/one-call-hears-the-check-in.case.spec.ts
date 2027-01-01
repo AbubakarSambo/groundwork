@@ -214,6 +214,24 @@ describe('"I do not know" holds', () => {
   });
 });
 
+describe('the opening', () => {
+  afterEach(switchOff);
+  const waitsFor = async () => {
+    const h = musa('Hello.', [turnOf()]);
+    const asked: string[] = [];
+    for (const name of ['theSubjectsToCover', 'theFrameFor', 'thePlanForThisSession']) h.s[name] = jest.fn(async () => { asked.push(name); return name === 'thePlanForThisSession' ? '' : []; });
+    await h.s.composeSystemPrompt(await h.s.prisma.checkIn.findUnique({ where: { id: 'ci1' } }), undefined, { forTheOpener: true });
+    return asked;
+  };
+  it('waits for no plan and no reading of the brief, which the one call never reads', async () => {
+    switchOn();
+    expect(await waitsFor()).toEqual([]);
+  });
+  it('and with the switch off it waits for them as before', async () => {
+    expect(await waitsFor()).toEqual(['theSubjectsToCover', 'theFrameFor', 'thePlanForThisSession']);
+  });
+});
+
 describe('the one rule for the ending', () => {
   beforeEach(switchOn);
   afterEach(switchOff);
