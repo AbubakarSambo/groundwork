@@ -1,5 +1,20 @@
 # Morning report
 
+## After the second trial: speed, "I do not know", and the person being played (2 January 2027)
+
+All of this is behind the test-only switch, except one small live change named below.
+
+- **Speed.** A reply took 6.8 seconds in the middle, because two calls to the model ran one after the other. They now start together. What the message is still decides first. Where it is for somebody else, or for Ask, the early answer is never used, sent or kept. It is built on a copy of the service that cannot write anything. This costs one extra call for each message that is not for the check-in.
+- **"I do not know" now holds from day to day.** What somebody could not say was kept on that day's check-in, and nothing read it the next day. So day 3 opened with the question day 2 had already had answered. The opening and every message now read it. A question is also held back when any part of it was asked before. "What will you do next, and on which day?" had got past, because only the day was new.
+- **"What will you do if that does not work?"** is asked only after somebody has said that day what they will do next.
+- **The person being played** had been told they may repeat their first message, and so they did. They now go by today's sheet, and give one more fact when asked whether there is anything else. Facts given that way are counted apart.
+
+**The small live change.** WhatsApp already starts one call early. Where that call failed, the door was told it had been answered with nothing. It now hears the failure, as it would have if it had asked itself.
+
+The five rules. Each cause is fixed where it starts, and no word list is added. The list of what somebody could not say keeps its one home. Starting early reuses the one way the product already had. It is **not proven yet**: the next trial will show the speed and the repeats.
+
+**Tell Hafsah this**: somebody who says they do not know something is no longer asked for it again the next day, unless they bring up something new about it.
+
 ## Two faults in the test runs, not in the product (2 January 2027)
 
 **The same question came back up to 17 times** in the trial chats played through the app. The runner did not send the question on the person's screen with their answer, as the real screen does. So "I do not know." typed twice running was taken for a second press, and the old reply came back. The runner now sends what the screen sends.
