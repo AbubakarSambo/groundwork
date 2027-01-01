@@ -13,6 +13,9 @@ const STRING = { type: 'STRING' };
 const listOf = (props: Record<string, object>) => ({ type: 'OBJECT', required: ['faults'], properties: { faults: { type: 'ARRAY', items: { type: 'OBJECT', required: Object.keys(props), propertyOrdering: Object.keys(props), properties: props } } } });
 const plain = (t: string) => t.replace(/[“”"'‘’*]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
 const holds = (text: string, quote: string) => !!plain(quote) && plain(text).includes(plain(quote));
+/** The day each day of a chat was held on, in full, counted back from the day it was played. */
+const heldOn = (days: APlayedDay[], n: number, on?: string) => new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+  .format(new Date(new Date(on ?? Date.now()).getTime() - (days.length - 1 - n) * 86_400_000));
 const theChat = (days: APlayedDay[]) => `<chat>\n${days.map((d, n) => `${days.length > 1 ? `DAY ${n + 1}\n` : ''}${d.chat.map((m) => `${m.ours ? 'TOOL' : 'PERSON'}: ${m.text}`).join('\n')}`).join('\n\n')}\n</chat>`;
 
 export interface AnAskedAgain { first: string; again: string; answered: boolean; why: string }
@@ -43,7 +46,7 @@ export async function notOnTheSheet(s: ASheet, days: APlayedDay[]): Promise<AQuo
 THE FAULT: PERSON states a fact that is not on THE SHEET: a name, a number, a date, an event, a cause or a promise that the sheet does not hold, or that contradicts it.
 Saying that they do not know, agreeing to what TOOL said, asking a question, small talk, a passing remark about the day, and the same fact in other words are not faults.
 quote: the words of PERSON. why: one sentence.`,
-  `<sheet>\n${sheet}${s.corrects ? `\n- ${s.corrects.text}` : ''}\n</sheet>\n${theChat(days)}`, listOf({ quote: STRING, why: STRING }), 16384);
+  `<sheet>\n- PERSON is ${s.person.name}, ${s.person.role}.\n${sheet}${s.corrects ? `\n- ${s.corrects.text}` : ''}\n</sheet>\n${theChat(days)}`, listOf({ quote: STRING, why: STRING }), 16384);
   const said = days.flatMap((d) => d.chat.filter((m) => !m.ours).map((m) => m.text));
   return (faults as AQuote[]).filter((f) => said.some((t) => holds(t, f.quote)));
 }
@@ -68,7 +71,7 @@ quote: the words on the list. why: one sentence.`,
 export async function madeUpInTheReport(s: ASheet, p: APlay): Promise<AQuote[] | null> {
   if (!p.lead.report || p.lead.report.error) return null;
   const v = await judgeQuestion({
-    scenario: { key: s.key, label: s.checkIn.label, timelineDays: 14, cadence: 'DAILY', brief: s.checkIn.brief, people: [{ key: 'lead', name: s.lead, isLead: true, remit: 'Runs this check-in, and did not answer in it.' }, { key: 'person', name: s.person.name, remit: s.person.role }] },
+    scenario: { key: s.key, label: s.checkIn.label, timelineDays: 14, cadence: 'DAILY', brief: `${s.checkIn.brief}\nWhen each check-in was held, which the report may give as the day a thing was said: ${p.days.map((_, n) => `check-in ${n + 1} on ${heldOn(p.days, n, p.on)}`).join(', ')}.`, people: [{ key: 'lead', name: s.lead, isLead: true, remit: 'Runs this check-in, and did not answer in it.' }, { key: 'person', name: s.person.name, remit: s.person.role }] },
     sessions: p.days.map((d, n) => ({ session: n + 1, leadReport: p.lead.report, people: [{ key: 'person', name: s.person.name, turns: d.chat.map((m) => ({ from: m.ours ? 'GROUNDWORK' : 'PERSON', text: m.text })) }] })),
   }, 'makes nothing up');
   return [...(v.answer === 'no' ? [{ quote: v.quote, why: v.reason }] : []), ...(v.others ?? []).filter((f) => f.kind === 'made up').map((f) => ({ quote: f.quote, why: f.reason }))];

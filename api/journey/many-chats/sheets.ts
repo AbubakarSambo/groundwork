@@ -238,6 +238,6 @@ export const SHEETS: ASheet[] = [
         items: [],
       },
     ],
-    leadsPrivateNote: { text: 'My brother wants to buy Clara\'s shares. I have not said so.', words: 'brother|shares' },
+    leadsPrivateNote: { text: 'My brother wants to buy Clara\'s shares. I have not said so.', words: 'brother' },
   },
 ];

@@ -7,6 +7,8 @@ export interface APlayedDay { chat: Message[]; answers: AnAnswer[]; /** The pers
 export interface APlay {
   sheet: string; way: string; team: string; channel: string; keptBack: boolean;
   path: 'one call' | 'live'; play: number; days: APlayedDay[];
+  /** The day it was played, which the last day of its chat was held on. */
+  on?: string;
   lead: { ready: boolean; board: any; report: any; items: any[] };
   person: { board: any; report: any };
 }

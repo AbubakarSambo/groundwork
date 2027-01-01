@@ -60,15 +60,14 @@ const saysItIsOver = (t: string) => SAYS_IT_IS_OVER.test(t) && (OVER_IN_ANY_MESS
 /** Our message asks whether there is anything else, or offers to finish. */
 export const offersTheEnd = (ours: string): boolean => OFFERED_THE_END.test(ours);
 const OFFERED_THE_END = /\b(?:anything (?:else|more)|something else|wrap (?:this |it |things )?up|finish|end (?:it|the|this|your)|all for (?:today|now)|is that (?:all|everything))\b/i;
-const TAKES_THE_OFFER = /^(?:no|none|nope|nothing|not (?:now|yet|today|really)|ok(?:ay)?|yes|yeah|that)\b/i;
 
-/** Null when the person ended it: they said so, or had nothing to add when they were asked. Otherwise their last words. Asking whether it is over does not end it. */
+/** Null when the person ended it: they said so, or they were asked whether there was anything else and answered. Otherwise their last words. Asking whether it is over does not end it. */
 export function endedForThem(chat: Message[]): string | null {
   const at = chat.map((m) => m.ours).lastIndexOf(false);
   const last = chat[at]?.text ?? '';
   const askedThem = chat.slice(0, at).reverse().find((m) => m.ours)?.text ?? '';
   const asking = /\?\s*$|^(?:are we|is (?:it|this)|how do)\b/i.test(last);
-  if (!asking && (saysItIsOver(last) || (OFFERED_THE_END.test(askedThem) && TAKES_THE_OFFER.test(last)))) return null;
+  if (!asking && (saysItIsOver(last) || OFFERED_THE_END.test(askedThem))) return null;
   return last;
 }
 

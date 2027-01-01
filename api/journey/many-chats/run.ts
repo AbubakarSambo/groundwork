@@ -169,7 +169,7 @@ async function main() {
     at.days.push(day);
     const back = keptBack.includes(at.s);
     const read = await theyRead(prisma, jwt, at);
-    const play: APlay = { sheet: at.s.key, way: at.s.way, team: at.s.team, channel: at.s.channel, keptBack: back, path, play: at.play + 1, days: at.days, ...read };
+    const play: APlay = { sheet: at.s.key, way: at.s.way, team: at.s.team, channel: at.s.channel, keptBack: back, path, play: at.play + 1, on: new Date().toISOString(), days: at.days, ...read };
     fs.writeFileSync(`${OUT}/${back ? 'kept-back/' : ''}${path.replace(' ', '-')}.${at.s.key}.${at.play + 1}.json`, JSON.stringify(play, null, 1));
     console.log(`${at.s.key}, play ${at.play + 1}, day ${n + 1}: ${day.error ? `FAILED, ${day.error}` : `${day.chat.length} messages`}${read.lead.ready ? '' : ', and no report that holds every answer'}`);
   };
