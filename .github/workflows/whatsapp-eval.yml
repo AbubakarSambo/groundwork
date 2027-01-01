@@ -40,7 +40,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        code: [this change, before it, one call]
+        # FOR NOW: three rounds of the one call at once, and no comparison with staging. Revert this commit before any merge.
+        code: [one call, one call 2, one call 3]
 
     services:
       postgres:
@@ -61,7 +62,7 @@ jobs:
       DATABASE_URL: postgresql://groundwork:groundwork@127.0.0.1:5432/gw_sweep_whatsapp
       NODE_ENV: development
       # Read only in development, on a database named gw_sweep_ (the-lean-conversation.ts).
-      GW_LEAN_CONVERSATION: ${{ matrix.code == 'one call' && '1' || '0' }}
+      GW_LEAN_CONVERSATION: '1'
       TZ: UTC
       PORT: "3000"
       CORS_ORIGINS: http://127.0.0.1:5173
@@ -129,7 +130,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: whatsapp-${{ matrix.code == 'this change' && 'after' || matrix.code == 'one call' && 'one-call' || 'before' }}
+          name: whatsapp-${{ matrix.code == 'one call 2' && 'one-call-2' || matrix.code == 'one call 3' && 'one-call-3' || 'one-call' }}
           path: |
             api/journey/whatsapp/out/
             api/api.log
