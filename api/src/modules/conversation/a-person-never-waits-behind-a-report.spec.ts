@@ -1,5 +1,5 @@
 import { AnthropicService } from './anthropic.service';
-import { aReportWaitsForThis, TheTwoLanes } from './a-person-never-waits-behind-a-report';
+import { aReportWaitsForThis, asItIsWaitedFor, TheTwoLanes } from './a-person-never-waits-behind-a-report';
 import { whatTheySayAgainstTheLead, THE_TIMES_IT_IS_ASKED } from './what-they-say-against-the-lead';
 
 jest.mock('@google/genai', () => ({
@@ -109,6 +109,17 @@ describe('the two lanes', () => {
     expect(ran.filter((n) => n !== 'a reply' && n !== 'the draft')).toEqual(['their summary', 'the promises', 'the risks', 'the patterns']);
     expect(ran.indexOf('the draft')).toBeLessThan(ran.indexOf('the patterns'));
     expect(lanes.now).toEqual({ peopleWaiting: 0, background: 0, queued: 0 });
+  });
+
+  it('work a report starts to wait for while it is queued goes first from then on', async () => {
+    const lanes = new TheTwoLanes(1, 1);
+    const ran: string[] = [];
+    const work = (name: string) => async () => { ran.push(name); await new Promise((r) => setImmediate(r)); };
+    const how = { aReportWaits: false };
+    const all = [lanes.inTheBackground(work('running')), lanes.inTheBackground(work('the risks')), asItIsWaitedFor(how, () => lanes.inTheBackground(work('the rewrite')))];
+    how.aReportWaits = true;
+    await Promise.all(all);
+    expect(ran).toEqual(['running', 'the rewrite', 'the risks']);
   });
 
   /* Reads of the record, minutes each, held reports to one call at a time for 434 of the 524 seconds of a run (29 December 2026). */

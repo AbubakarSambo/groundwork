@@ -1,3 +1,4 @@
+import { aReportWaitsForThis, TheTwoLanes } from '../conversation/a-person-never-waits-behind-a-report';
 /**
  * A SHARE WRITES THE REPORT AGAIN FOR AN ANSWER IT WAITS FOR (recording 17, ceb8fa64, 26 December 2026).
  *
@@ -82,6 +83,24 @@ describe('a rewrite that waited behind another write', () => {
     const first = svc.synthesize(G, 1);
     return { svc, report, written, first, itLands: async () => { await new Promise((r) => setImmediate(r)); land(); } };
   }
+
+  it('a share that waits for a rewrite already under way takes it to the front, and a rewrite nobody waits for stays in turn', async () => {
+    const theOrder = async (aShareWaits: boolean) => {
+      const svc = Object.create(ReportsService.prototype) as any;
+      Object.assign(svc, { synthesisWaiting: new Map(), synthesisQueue: new Map(), theRecordsChanges: new Map(), logger: { warn: jest.fn(), log: jest.fn() }, finishTheSharesAskedFor: jest.fn(async () => undefined) });
+      const lanes = new TheTwoLanes(1, 1);
+      const ran: string[] = [];
+      const work = (name: string) => () => new Promise<void>((done) => { ran.push(name); setImmediate(done); });
+      svc.synthesizeInTheOrganisationsDay = jest.fn(() => lanes.inTheBackground(work('the report')));
+      const others = [lanes.inTheBackground(work('another check-in')), lanes.inTheBackground(work('the risks')), lanes.inTheBackground(work('the guides'))];
+      const rewrite = svc.synthesize('g1');
+      const share = aShareWaits ? aReportWaitsForThis(() => svc.synthesize('g1')) : Promise.resolve();
+      await Promise.all([...others, rewrite, share]);
+      return ran.slice(0, 4);
+    };
+    expect((await theOrder(true)).slice(0, 2)).toEqual(['another check-in', 'the report']);
+    expect(await theOrder(false)).toEqual(['another check-in', 'the risks', 'the guides', 'the report']);
+  });
 
   it('writes nothing where the write before it read the same record', async () => {
     const w = aWriteUnderWay();
