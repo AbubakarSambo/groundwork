@@ -1,5 +1,12 @@
 # Morning report
 
+**The name somebody gives when they join was lost (1 January 2027). Live behaviour. Local test branch, nothing merged.** Somebody added by their email address alone was called after that address, for example "A" for a@..., even after they typed their real name on joining.
+1. **The cause.** Adding somebody by address makes a sign-in for them, named after the address. Joining kept the typed name on that sign-in only when it was already tied to the check-in, and it is tied only after they join. So the typed name was kept in one place, and most pages read the other.
+2. **The fix.** Joining now finds their sign-in by the address the invitation went to, and keeps the name there too. Somebody who can already sign in is still never renamed through an invitation.
+3. **What it touches.** The board, reports, emails and Ask read that name. People who joined before this keep the name they have, and can change it in Settings.
+4. **The five rules.** The step that missed them is corrected, and no second place is made for a name (1, 2, 3). Nothing matches words (4). The spec for correcting a name on joining has both cases. It has not been tried on a running product yet (5).
+**Tell Hafsah this**: people added by email alone now appear under the name they give when they join.
+
 **A wait was put on the wrong person (1 January 2027). Live behaviour. Local test branch, nothing merged.** Priti was waiting on "the InfoSec contractor", and the lead's report said Priti was waiting on Daniel.
 1. **The cause.** The code that saves a wait looked for the letters of one name inside the other. The test people were on record as "A" and "B", and "contractor" has an "a" in it. It can happen to real people too: "HR" is inside "Christopher" and "IT" is inside "Titilayo".
 2. **The fix.** That code is deleted. A wait now uses the rule the rest of the product uses for who a name is. A first name, a last name, a full name, or a full name after a title is that person. Where two people share the name, nobody is guessed. Anybody else keeps the name they were given on the wait.
