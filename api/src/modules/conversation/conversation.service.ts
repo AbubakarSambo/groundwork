@@ -5395,6 +5395,7 @@ export class ConversationService {
     }
 
     const intakeBlock = buildIntakeBlock({
+      theOneCall: leanIsOnForThisProcess(),
       scenario: ground.scenario,
       // A cohort at the START is an onboarding period whose end decides
       // something about each person; the same scenario later is a repeatable

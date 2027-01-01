@@ -5,6 +5,7 @@ import { IT_NAMED_THE_UNTOLD_NUMBER } from './an-untold-goals-number-is-not-said
 import { THEY_CORRECTED_YOU } from './asked-twice-and-told-no-twice';
 import { HOW_A_CHECK_IN_ENDS } from './a-short-day';
 import { nothingYet } from './what-we-have-so-far';
+import { buildIntakeBlock } from './prompt-library';
 
 /**
  * ONE CALL HEARS THE CHECK-IN (1 January 2027): it keeps the list of the work, chooses the next question from it and decides the ending. Read
@@ -244,6 +245,16 @@ describe('with the switch off', () => {
 });
 
 describe('what the call is asked for and how it is read', () => {
+  /* The check-in's own notes said a message need not ask, and that his answer is said back. The core says the opposite, and the code refuses a message that asks nothing. */
+  it('the notes on the check-in do not say the opposite of its core, and everywhere else they are as before', () => {
+    const notes = (theOneCall?: boolean) => buildIntakeBlock({ scenario: 'OKR_ALIGNMENT', partyType: 'PARTICIPANT', sessionNumber: 1, totalSessions: 4, theOneCall } as never);
+    for (const opposite of ['you do not have to end every turn with a question', 'say back in a few short sentences what you now hold', 'Do not open with a question', 'work through the pathway below']) {
+      expect(notes(true)).not.toContain(opposite);
+      expect(notes()).toContain(opposite);
+    }
+    expect(notes(true)).toContain('asks for the records they already have');
+  });
+
   it('the list is written before the question and the question before the message', () => {
     const order = THE_ONE_TURN_SCHEMA.input_schema.propertyOrdering;
     expect([...order].sort()).toEqual(Object.keys(THE_ONE_TURN_SCHEMA.input_schema.properties).sort());
