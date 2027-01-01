@@ -134,7 +134,7 @@ export function theListSoFar(soFar: WhatWeHave | null): string {
 /** What they said on an earlier day that they do not know, for the opening and for every message after it: it is their answer, and it holds from one day to the next. */
 export function whatTheyCouldNotSayBefore(earlier: (WhatWeHave | null)[]): string {
   const said = [...new Set(earlier.flatMap((w) => (w?.items ?? []).flatMap((i) => i.notKnown.map((n) => `- About ${i.item}: ${n}`))))];
-  return said.length ? ['ON AN EARLIER DAY THEY SAID THEY DO NOT KNOW THESE. That is their answer. Do not ask for any of them, in your opening or later, unless they tell you something new about that thing today.', ...said].join('\n') : '';
+  return said.length ? ['ON AN EARLIER DAY THEY SAID THEY DO NOT KNOW THESE. That is their answer. Do not ask for any of them, in your opening or later, unless they tell you something new about that thing today. They never said they would find out, so do not ask whether they have.', ...said].join('\n') : '';
 }
 
 /** The last thing to ask, where neither try of the call asked anything that could be sent. It is the question that can end the check-in, so it never leaves them nowhere. */

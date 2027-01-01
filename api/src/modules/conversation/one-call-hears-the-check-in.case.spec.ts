@@ -210,6 +210,7 @@ describe('"I do not know" holds', () => {
     const opening = await h.s.composeSystemPrompt(await h.s.prisma.checkIn.findUnique({ where: { id: 'ci1' } }), undefined, { forTheOpener: true });
     expect(opening).toContain(line);
     expect(opening).not.toContain('by when\n');
+    expect(opening).toContain('do not ask whether they have');
   });
 });
 
