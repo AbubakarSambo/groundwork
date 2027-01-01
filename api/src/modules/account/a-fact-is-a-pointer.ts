@@ -17,15 +17,8 @@ export type APart = { text: string } | AFactPart;
 /** What is kept for people to read: sentences, or parts or a string kept before (served as they were). */
 export type ASentenceKept = string | APart[] | ASaid[];
 
-const WHERE_WORDS_DIFFER_AND_WHAT_IT_IS_ABOUT = 'where somebody\'s words differ from where the record says a thing stands now, say both. List in each sentence\'s about the id of every thing it says anything about: each item, wait, person, file or line.';
 /** The one sentence every writer's prompt carries, beside the schema below. */
-export const SAY_EACH_FACT_AS_THE_RECORD_DOES = `Say every fact as the record below says it, in the words of its \`said\` sentences; ${WHERE_WORDS_DIFFER_AND_WHAT_IT_IS_ABOUT}`;
-/**
- * And as the report's writer is told it: what each fact is, never the record's words for it. Told to use those words, it was then refused for
- * eight of them in a row (said-in-its-own-words.ts), and 15 of 30 first drafts were asked for again (1 January 2027). How a fact is worded there
- * is SYNTHESIS_RULES' first rule.
- */
-export const SAY_EACH_FACT_IN_A_REPORT = `Say every fact as the record below has it, worded as synthesis rule 1 says; ${WHERE_WORDS_DIFFER_AND_WHAT_IT_IS_ABOUT}`;
+export const SAY_EACH_FACT_AS_THE_RECORD_DOES = 'Say every fact as the record below says it, in the words of its `said` sentences; where somebody\'s words differ from where the record says a thing stands now, say both. List in each sentence\'s about the id of every thing it says anything about: each item, wait, person, file or line.';
 
 /** One sentence, as a model writes it. */
 export const A_SENTENCE_SCHEMA = {
