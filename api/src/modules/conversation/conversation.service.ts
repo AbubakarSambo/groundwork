@@ -90,7 +90,7 @@ import { aNumberMadeOfParts, howTheNumbersSit } from '../reports/do-the-parts-ad
 import { somethingTheyCouldNotHaveSaid } from './something-they-could-not-have-said-themselves';
 import { movedTheirTargetToWhereTheyAre, A_STANDING_IS_NOT_A_TARGET } from './where-you-are-is-not-what-you-aim-at';
 import { leanIsOnForThisProcess, aSecondTryTheLeanVersionKeeps, THE_LEAN_CORE, today } from './the-lean-conversation';
-import { theOneTurn, withTheList, itStaysOpen, type TheOneTurn } from './one-call-hears-the-check-in';
+import { theOneTurn, whatTheyCouldNotSayBefore, withTheList, itStaysOpen, type TheOneTurn } from './one-call-hears-the-check-in';
 import { whatToDoAboutTheirDeadline, theDateItHadToSay, didNotSayTheDate, SAY_THE_DATE, theQuestionTheProductAsks, repeatsTheInstruction } from './a-period-is-not-a-day';
 import { theNumbersDoNotMeet, askWhichItIs, theNumbersIn } from './the-numbers-do-not-meet';
 import { thePeriodTheyNamed } from './when-words-mean-a-date';
@@ -6386,7 +6386,7 @@ The ground will close toward one of these end states: ${endStates || 'the partie
     const planned = !leanIsOnForThisProcess();
     if (planned) await this.theNoteFromTheLastTurnLands(checkIn.id);
     /* What the record holds for them across every session of this check-in, not this session's notes alone (M23). */
-    const { whole: notes, theirAnswers } = await this.whatTheRecordHoldsForThem(checkIn.id);
+    const { whole: notes, theirAnswers, before } = await this.whatTheRecordHoldsForThem(checkIn.id);
     const subjects = await this.theSubjectsToCover(checkIn.groundId).catch(() => [] as ASubject[]);
     /*
      * AND WHAT THEY ASKED FOR COMES FIRST, BEFORE EITHER.
@@ -7028,7 +7028,7 @@ The ground will close toward one of these end states: ${endStates || 'the partie
      */
     if (leanIsOnForThisProcess()) {
       const theLeanRules = [THE_LEAN_CORE, theirLanguage].filter(Boolean).join('\n\n');
-      return [THE_LEAN_CORE, theirLanguage, whoSeesBlock, aComplaintBlock, whoRunsIt, today(new Date(), theZoneHere), intakeBlock, recordAlreadyHolds, managingBlock, alreadyGiven, ...pendingLines, ...evidenceLines, theirWeek, howWeDoIt, simplerWords, finalSessionContext, returningUserContext, salesGathersBlock, referencesBlock, feeNotesWaitBlock, invoicesToRaiseBlock, templateBlock, directionBlock, theJob, whatMattersNow, whereTheWorkStands, dynamicContext, docContext, notesBlock, deliveriesBlock, theirCommitments, nobodyOwns, notSettledBlock, leadsQuestions, betweenBlock, howWeWork, theOneThingToday]
+      return [THE_LEAN_CORE, theirLanguage, whoSeesBlock, aComplaintBlock, whoRunsIt, today(new Date(), theZoneHere), intakeBlock, recordAlreadyHolds, managingBlock, alreadyGiven, ...pendingLines, ...evidenceLines, theirWeek, howWeDoIt, simplerWords, finalSessionContext, returningUserContext, salesGathersBlock, referencesBlock, feeNotesWaitBlock, invoicesToRaiseBlock, templateBlock, directionBlock, theJob, whatMattersNow, whereTheWorkStands, dynamicContext, docContext, notesBlock, deliveriesBlock, theirCommitments, nobodyOwns, notSettledBlock, leadsQuestions, betweenBlock, howWeWork, theOneThingToday, whatTheyCouldNotSayBefore(before)]
         .filter(Boolean).join('\n\n').replace(/^[\s\S]*$/, (all) => theRulesKeptTheRestWithoutStandInLabels(all, theLeanRules, calledHere));
     }
     return [systemPrompt, theirLanguage, VOCABULARY_RULE, A_CORRECTION_IS_NOT_A_SCOLDING, ANSWER_THE_REMARK, OPEN_WITH_SOMETHING_THEY_DO_NOT_ALREADY_HAVE, whoSeesBlock, aComplaintBlock, whoRunsIt, planBlock, disagreementBlock, recordAlreadyHolds, doesNotAddUp, theirDealsBlock, managingBlock, alreadyGiven, owedBlock, spineSoFar, intakeBlock, ...pendingLines, ...evidenceLines, theirWeek, whatTheySentBefore, howWeDoIt, simplerWords, clarificationContext, selfCorrectionContext, finalSessionContext, howLongThisRuns, returningUserContext, roleProbeBlock, salesGathersBlock, referencesBlock, feeNotesWaitBlock, invoicesToRaiseBlock, templateBlock, directionBlock, theJob, theOneThingBack, theFloorGiveBack, numbersAndOwners.whoCarries, numbersAndOwners.whereItStands, whoSecuredIt, oneThingToDoBetter, closeHeldLine, documentReadsDifferently, documentNotAsDescribed, theDifferencesToAsk, theRisksOnTheirWork, whereTheWorkStands, rhythmNow, dynamicContext, docContext, docPromptHint, notesBlock, deliveriesBlock, theirCommitments, nobodyOwns, notSettledBlock, leadsQuestions, betweenBlock, howWeWork, theOneThingToday, burden, putThisToThem, askedWhenThisEnds, theJobThisTurn, theirHedge, theHole, salesGathers.last, heldBack, newsFirst, A_REPORT_THEY_POINT_TO, cannotBeMissed, askedLastTurn, whatMattersNow].filter(Boolean).join('\n\n').replace(/^[\s\S]*$/, (all) => theRulesKeptTheRestWithoutStandInLabels(all, theRules, calledHere));
@@ -9069,7 +9069,7 @@ ${told}` : '';
    * said about herself on her own row (aRoleInTheirOwnWords, organisationGiven) counts as said; the lead's words about her do not.
    * `thisSession` is the note being written now, where the caller holds a newer copy than the row.
    */
-  private async whatTheRecordHoldsForThem(checkInId: string, thisSession?: WhatWeHave | null): Promise<{ whole: WhatWeHave; theirAnswers: string[] }> {
+  private async whatTheRecordHoldsForThem(checkInId: string, thisSession?: WhatWeHave | null): Promise<{ whole: WhatWeHave; theirAnswers: string[]; before: (WhatWeHave | null)[] }> {
     const row = await this.prisma.checkIn.findUnique({
       where: { id: checkInId },
       select: { participantId: true, sessionNumber: true, whatWeHave: true, participant: { select: { roleAsDescribed: true, partyType: true, organisationGiven: true } } } as any,
@@ -9086,12 +9086,13 @@ ${told}` : '';
       .findMany({ where: { checkInId: { in: [...earlier.map((c) => c.id), checkInId] }, role: TurnRole.PERSON }, orderBy: { createdAt: 'asc' }, select: { content: true } })
       .then((rows) => rows.map((r) => r.content ?? ''))
       .catch(() => [] as string[]);
+    const before = earlier.map((c) => (c.whatWeHave as WhatWeHave) ?? null);
     const whole = acrossTheirSessions(
-      earlier.map((c) => (c.whatWeHave as WhatWeHave) ?? null),
+      before,
       thisSession ?? ((row?.whatWeHave as WhatWeHave) ?? null),
       { role: aRoleInTheirOwnWords(row?.participant ?? null), organisation: row?.participant?.organisationGiven ?? null },
     );
-    return { whole, theirAnswers };
+    return { whole, theirAnswers, before };
   }
 
   /**

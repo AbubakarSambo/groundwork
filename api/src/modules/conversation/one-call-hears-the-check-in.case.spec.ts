@@ -140,6 +140,29 @@ describe('with the switch on, one call hears the message and writes the reply', 
   });
 });
 
+describe('"I do not know" holds', () => {
+  beforeEach(switchOn);
+  afterEach(switchOff);
+
+  it('a question with one new part is still the question he could not answer, so it is not sent', async () => {
+    const soFar = { ...nothingYet(), items: [], put: [{ item: 'i1', asks: 'next_step' }] };
+    const h = musa('I do not know.', [turnOf({ next: { item: 'i1', asks: ['next_step', 'by_when'] }, reply: 'What will you do next, and on which day?' }), turnOf()], { soFar });
+    expect((await h.send()).reply).toBe('Since when has Batch 7 been with them?');
+  });
+
+  it('from one day to the next, in the opening and in every message after it', async () => {
+    const h = musa('The print button works again.', [turnOf()]);
+    const earlier = { ...nothingYet(), items: [{ id: 'i1', item: 'the calendar page', notKnown: ['what he will do if the icons are late'], stillOpen: ['by when'] }] };
+    h.s.prisma.checkIn.findMany = jest.fn(async (q: any) => (q?.select?.whatWeHave ? [{ id: 'ci0', whatWeHave: earlier }] : []));
+    const line = '- About the calendar page: what he will do if the icons are late';
+    await h.send();
+    expect(h.ours()[0].system).toContain(line);
+    const opening = await h.s.composeSystemPrompt(await h.s.prisma.checkIn.findUnique({ where: { id: 'ci1' } }), undefined, { forTheOpener: true });
+    expect(opening).toContain(line);
+    expect(opening).not.toContain('by when\n');
+  });
+});
+
 describe('the one rule for the ending', () => {
   beforeEach(switchOn);
   afterEach(switchOff);

@@ -131,6 +131,12 @@ export function theListSoFar(soFar: WhatWeHave | null): string {
   ].filter(Boolean).join('\n');
 }
 
+/** What they said on an earlier day that they do not know, for the opening and for every message after it: it is their answer, and it holds from one day to the next. */
+export function whatTheyCouldNotSayBefore(earlier: (WhatWeHave | null)[]): string {
+  const said = [...new Set(earlier.flatMap((w) => (w?.items ?? []).flatMap((i) => i.notKnown.map((n) => `- About ${i.item}: ${n}`))))];
+  return said.length ? ['ON AN EARLIER DAY THEY SAID THEY DO NOT KNOW THESE. That is their answer. Do not ask for any of them, in your opening or later, unless they tell you something new about that thing today.', ...said].join('\n') : '';
+}
+
 /** The last thing to ask, where neither try of the call asked anything that could be sent. It is the question that can end the check-in, so it never leaves them nowhere. */
 export const IS_THERE_ANYTHING_ELSE = 'Is there anything else you would like to add?';
 /** What is sent where the check-in stays open and nothing was asked: what was said, unless it closes, and that question after it. */
@@ -159,7 +165,8 @@ function whyItWasNotSent(turn: any, given: WhatTheOneTurnIsGiven): string | null
   if (passedOver.length && asks.some((q) => q.asks === 'anything_else')) return ONE_IS_NOT_ANSWERED;
   const before = named.filter((p) => !passedOver.some(same(p)));
   const one = asks.filter((q) => !NAMES_NO_ONE_THING.includes(q.asks));
-  return one.length && one.every((q) => before.some(same(q))) ? ASKED_ALREADY : null;
+  /* One part of it is enough: "what will you do next, and on which day?" asks again what somebody has just said they do not know. */
+  return one.some((q) => before.some(same(q))) ? ASKED_ALREADY : null;
 }
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.map((x) => String(x ?? '').trim()).filter(Boolean) : []);
