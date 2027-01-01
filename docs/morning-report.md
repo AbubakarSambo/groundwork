@@ -1,5 +1,12 @@
 # Morning report
 
+**A question put to one founder was sent in the other founder's report (1 January 2027). Live behaviour. Local test branch, nothing merged.** Tunde's report carried "Before you sign, what specific conversation or written scope will you put in front of you so this does not stay unsaid?" Groundwork had asked Ada that, in Ada's own check-in, after Ada spoke of a fear. No page shows it, but it was in what the page is sent, where anybody technical can read it.
+1. **The cause.** The report keeps the last question each person left unanswered, and sent that list to everybody.
+2. **Two more like it.** A participant was also sent a line saying whose document notes "flagged a tension or concern", and a mark that somebody had said something was hard.
+3. **The fix.** The backend no longer sends any of the three to a participant. The lead's copy is the same as before. Each person still gets the reading of their own answers, as you decided on 1 September 2026.
+4. **The five rules.** They are taken out in the one place that cuts a participant's copy (1, 3). One line does it, and the test that lists what a participant may be sent is now three entries shorter (2). Nothing matches words (4). All the report specs pass (5).
+**Tell Hafsah this**: this keeps a rule you already set. Real participants have been sent these fields, without any page showing them.
+
 **Sample sentences said colleagues had mentioned somebody, and one promised a private space (1 January 2027). Live behaviour. Local test branch, nothing merged.** The check-in's instructions hold a rule never to say that colleagues mentioned, said or described anything about a person, because the model is not told that. They also held eight sample sentences that say exactly that, such as "This was mentioned by two colleagues." And where somebody asks what Groundwork is, the answer promised "a private space", while another rule says never to call it private.
 1. **The fix.** The sample sentences are deleted, with the explanations that led to them, and the word "private" is gone from that answer. The two rules stay word for word. Three older sample texts that nothing used are deleted too.
 2. **What people notice.** Nobody should be told that a colleague mentioned them. It is not known whether that ever happened from these lines. A person can still be praised for what they say they did.
