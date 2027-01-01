@@ -72,9 +72,6 @@ export interface ARecordLineFromTheAssessment {
  * check-in by the line (`replacesLines`, the ids the read was given, made the record's ids when the read is kept). Their own word replaces their
  * own word; words that stand proved are replaced only by a correction they backed, as any correction of the record is.
  */
-export function theWordsACorrectionReplaces(a: TheAssessment): Set<string> {
-  return new Set((a.corrections ?? []).flatMap((c: any) => (typeof c.correctsWords === 'string' && c.correctsWords.trim() ? [squash(c.correctsWords)] : [])));
-}
 export function theLinesACorrectionReplaces(a: TheAssessment): { ids: string[]; backed: boolean }[] {
   return (a.corrections ?? []).map((c: any) => ({ ids: (Array.isArray(c.replacesLines) ? c.replacesLines : []).filter((x: unknown): x is string => typeof x === 'string' && !!x), backed: c.backed === true })).filter((c) => c.ids.length);
 }
@@ -176,7 +173,20 @@ export function theRecordLinesIn(a: TheAssessment, hasSpecifics: (text: string) 
     const area = summaryOf(String(i.words ?? ''));
     if (area) heldByTheirWords.set(area, [...(heldByTheirWords.get(area) ?? []), ...(i.saidIn?.length ? i.saidIn : i.from ?? [])]);
   }
-  const replacedWords = theWordsACorrectionReplaces(a);
+  /*
+   * WHAT A CORRECTION REPLACES IS REPLACED IN EVERY READING OF IT (2 January 2027). One sentence is read into several sections, and a correction
+   * names the words of one. After "by 26 January, not 19 January", the same sentence's date, "by 19 January", and a longer line holding the
+   * corrected words still stood. So a line is replaced where it is those words, holds them, or is a part of them that the corrected
+   * sentence no longer says, said in the same message.
+   */
+  const everyItem = THE_SECTIONS.flatMap((s) => s.pick(a));
+  const saidInOne = (x: readonly number[] = [], y: readonly number[] = []) => x.some((n) => y.includes(n));
+  const corrected = (a.corrections ?? []).filter((c: any) => typeof c.correctsWords === 'string' && c.correctsWords.trim()).map((c: any) => {
+    const was = squash(c.correctsWords);
+    return { was, now: squash(String(c.shouldSay ?? '')), saidIn: everyItem.filter((i) => squash(String(i.words ?? '')) === was).flatMap((i) => i.from ?? []) };
+  });
+  const aCorrectionTookItsPlace = (line: string, from: readonly number[]) => corrected.some((c) => line === c.was
+    || (saidInOne(c.saidIn, from) && (line.includes(c.was) || (c.was.includes(line) && !c.now.includes(line)))));
   const backedBy = new Set((a.corrections ?? []).filter((c: any) => c.backed === true && typeof c.correctsWords === 'string').map((c: any) => squash(c.correctsWords)));
   const candidates: (ARecordLineFromTheAssessment & { key: string; onlyWhatIsNew?: true })[] = [];
   for (const s of THE_SECTIONS) {
@@ -199,14 +209,14 @@ export function theRecordLinesIn(a: TheAssessment, hasSpecifics: (text: string) 
         standing: theStandingOf(item, cannot),
         saidAt: whenItWasSaid(a, item, null),
         summary: summaryOf(String(item.words ?? '')) ?? summaryOf(text, item.saidIn?.length ? item.saidIn : item.from ?? [], heldByTheirWords),
-        ...(replacedWords.has(squash(text)) ? { replaced: true as const } : {}),
+        ...(aCorrectionTookItsPlace(squash(text), item.from ?? []) ? { replaced: true as const } : {}),
       });
     }
   }
   const kept: typeof candidates = [];
   for (const c of candidates) {
     /* Two readings of the same words are one line, read by the fewest: a line about somebody stays about them. */
-    const holder = kept.find((k) => k.key.includes(c.key) || (c.onlyWhatIsNew && c.key.includes(k.key)));
+    const holder = kept.find((k) => !!k.replaced === !!c.replaced && (k.key.includes(c.key) || (c.onlyWhatIsNew && c.key.includes(k.key))));
     /* The line is the holder's words, so it keeps the moment they were said: a shorter reading from an earlier message of a check-in that
        was opened again does not move it back (Msingi round 7, R7-1). The same words read from two messages were said first in the
        earlier one, whichever reading is listed first (Halden quarter, R7-15). */

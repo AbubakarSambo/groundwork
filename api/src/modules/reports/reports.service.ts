@@ -7678,7 +7678,8 @@ happened, and what is in the way.`;
     /* Optional-chained like its neighbours: a caller whose prisma double stubs only what it needs
        must get an empty list, not a crash inside a report it was not asking about. */
     return (this.prisma.recordEntry?.findMany?.({
-        where: { participantId },
+        /* A line their own later word replaced is not what they say now, here as everywhere else (who-may-read-a-line.ts). */
+        where: { participantId, replacedAt: null },
         orderBy: [{ createdAt: 'asc' }],
         select: { id: true, participantId: true, type: true, text: true, createdAt: true, disputedAt: true, documentSays: true, ...WHAT_A_MARK_READS, checkIn: { select: { id: true, sessionNumber: true } } },
       }) ?? Promise.resolve([] as any[]))
