@@ -968,14 +968,21 @@ export class BoardListener {
          promise, so the reading judges each kept line again and a line about something else never stays because it fell outside what it was
          shown (retest 23, D-02-R22-05: Musa's insurance line stayed on Achieng's promise to attach Powerline's explanation). */
       const kept = promises.map((p) => p.saidSinceEntryId).filter(Boolean) as string[];
-      const read = { select: { id: true, participantId: true, text: true, createdAt: true, standing: true } };
+      const read = { select: { id: true, participantId: true, text: true, createdAt: true, standing: true, summary: true, checkInId: true } };
       const [newest, keptRows] = await Promise.all([
         db.recordEntry.findMany({ where: { disputedAt: null, ...theLinesThisReaderMayRead(THE_LEAD), participant: { groundId }, createdAt: { gt: since } }, ...read, orderBy: { createdAt: 'desc' }, take: 60 }).catch(() => []),
         kept.length ? db.recordEntry.findMany({ where: { id: { in: kept }, disputedAt: null, ...theLinesThisReaderMayRead(THE_LEAD), participant: { groundId } }, ...read }).catch(() => []) : [],
       ]);
       const rows = [...((newest ?? []) as any[]), ...((keptRows ?? []) as any[]).filter((k) => !((newest ?? []) as any[]).some((n) => n.id === k.id))]
         .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-      const lines = rows.filter((l) => l.standing !== 'cannot be true').map((l) => ({ id: String(l.id), participantId: l.participantId ?? null, text: cleanText(l.text), createdAt: l.createdAt })).filter((l) => l.text).reverse();
+      /* Each with the question it answered and its one reading, as the items' reader is given it (2 January 2027): Mei's "The calendar page opens
+         in two seconds now" answered "Did you get to load one month at a time?", and read bare it was about no promise of hers. */
+      const turns: any[] = rows.length ? (((await db.conversationTurn?.findMany?.({ where: { checkInId: { in: [...new Set(rows.map((l) => l.checkInId).filter(Boolean))] } }, orderBy: { createdAt: 'asc' }, select: { checkInId: true, role: true, content: true } })?.catch?.(() => [])) ?? []) as any[]) : [];
+      const short = (t: unknown) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(-300);
+      const lines = rows.filter((l) => l.standing !== 'cannot be true').map((l) => ({
+        id: String(l.id), participantId: l.participantId ?? null, text: cleanText(l.text), createdAt: l.createdAt,
+        answers: short(theQuestionBefore(turns.filter((t) => t.checkInId === l.checkInId), String(l.text ?? ''))) || null, means: short(cleanText(l.summary ?? '')) || null,
+      })).filter((l) => l.text).reverse();
       if (!lines.length) return 0;
       const people = ((await db.groundParticipant?.findMany?.({ where: { groundId }, select: { id: true, nameGiven: true, user: { select: { firstName: true, lastName: true } } } }).catch(() => [])) ?? []) as any[];
       const nameOf = (pid: string | null) => { const p = people.find((x) => x.id === pid); return [p?.user?.firstName, p?.user?.lastName].filter(Boolean).join(' ').trim() || String(p?.nameGiven ?? '').trim() || 'Somebody'; };

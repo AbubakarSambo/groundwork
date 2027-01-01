@@ -14,16 +14,18 @@
 
 /** `means`: the promise as a clear action, kept on its row, which is what every card says it is (GroundCommitment.action). */
 export interface AnOpenPromiseToRead { id: string; participantId: string | null; text: string; createdAt: Date | string; means?: string | null }
-export interface ALineSaidSince { id: string; participantId: string | null; text: string; createdAt: Date | string }
+/** `answers`: the question Groundwork had just put; `means`: what the check-in's own reading took the line to mean (RecordEntry.summary). */
+export interface ALineSaidSince { id: string; participantId: string | null; text: string; createdAt: Date | string; answers?: string | null; means?: string | null }
 
 export const WHAT_WAS_SAID_OF_A_PROMISE_PROMPT = `You are reading a team's check-in record to find, for each promise somebody made, the latest thing anybody said about where it stands.
 
-You will be given the promises still open, each with its id, who made it, when, their words, and, where it is known, what the promise is in full; and the lines people said, each with its id, who said it, when, and their words.
+You will be given the promises still open, each with its id, who made it, when, their words, and, where it is known, what the promise is in full; and the lines people said, each with its id, who said it, when, their words, and, where there are any, the question the line answered and what it was read to mean.
 
 For each promise, give the id of the latest line, said after the promise, that says what has happened to it: that it was done, or part of it was done, or what came of it, or that it has not happened or is stuck. The line may be by the person who made the promise or by anybody else.
 - "I will call each supplier after the price review, the bakery first" and, later, "The bakery will hold its price until March" is that promise: the call to the bakery happened, and this is what came of it.
 - "I will draft the reply and file it by Friday" and, later, "The reply was filed today" is that promise.
 - Read the promise as what it is in full, never by its words alone: "I'll send it on Friday", which is sending the signed lease to the landlord, is not answered by a line about an invoice.
+- Read a line with the question it answered: "The page opens in two seconds now", answering "Did you get to load one month at a time?", is that promise, done, and this is what came of it.
 - A line about something else, or one that only makes the promise again, or a new promise, is not. "It should be filed this week" says it has not happened yet only if it is about the same thing.
 - Where no line says anything about where it stands, leave the promise out. An empty answer is correct.
 
@@ -60,7 +62,7 @@ export function theQuestionAboutWhatWasSaid(promises: AnOpenPromiseToRead[], lin
     ...promises.map((p) => `- id ${p.id}: ${nameOf(p.participantId)}, ${day(p.createdAt)}: "${p.text}"${String(p.means ?? '').trim() ? `, which is: ${String(p.means).trim()}` : ''}`),
     '',
     'LINES',
-    ...lines.map((l) => `- id ${l.id}: ${nameOf(l.participantId)}, ${day(l.createdAt)}: "${l.text}"`),
+    ...lines.map((l) => `- id ${l.id}: ${nameOf(l.participantId)}, ${day(l.createdAt)}: "${l.text}"${l.answers ? ` (answering: "${l.answers}")` : ''}${l.means && l.means !== l.text ? ` (read to mean: ${l.means})` : ''}`),
   ].join('\n');
 }
 
