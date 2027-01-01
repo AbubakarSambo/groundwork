@@ -16,6 +16,7 @@
  * It plays the first day only. The API must be running on this database, with the settings in .github/workflows/whatsapp-eval.yml.
  */
 import { NestFactory } from '@nestjs/core';
+import { SchedulerRegistry } from '@nestjs/schedule';
 import { AppModule } from '../../src/app.module';
 import { PrismaService } from '../../src/modules/prisma/prisma.service';
 import { AnthropicService, ChatTurn } from '../../src/modules/conversation/anthropic.service';
@@ -428,6 +429,8 @@ async function main() {
   fs.mkdirSync(OUT, { recursive: true });
   await new Promise<void>((r) => recorder.listen(RECORDER, '127.0.0.1', r));
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error'] });
+  /* This process only plays the officers. Left on, its timers would share the API's: answer a turn, or write what is owed, on this process's model. */
+  for (const job of app.get(SchedulerRegistry).getCronJobs().values()) job.stop();
   const prisma: any = app.get(PrismaService);
   const model = app.get(AnthropicService);
   const jwt = app.get(JwtService, { strict: false });
