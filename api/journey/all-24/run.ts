@@ -5,6 +5,7 @@
  */
 import { whatTheStoredReportHasNotReadOf } from '../../src/modules/reports/a-report-is-rebuilt-when-something-new-comes-in';
 import { NestFactory } from '@nestjs/core';
+import { SchedulerRegistry } from '@nestjs/schedule';
 import { AppModule } from '../../src/app.module';
 import { PrismaService } from '../../src/modules/prisma/prisma.service';
 import { AnthropicService, ChatTurn } from '../../src/modules/conversation/anthropic.service';
@@ -272,6 +273,8 @@ async function main() {
   fs.mkdirSync(OUT, { recursive: true });
   log(`Messages go through the ${ROUTE} route.`);
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error'] });
+  /* This process only plays the people. Left on, its timers would share the API's: answer a turn, or write what is owed, on this process's model. */
+  for (const job of app.get(SchedulerRegistry).getCronJobs().values()) job.stop();
   const prisma = app.get(PrismaService);
   const model = app.get(AnthropicService);
   for (const s of THE_SCENARIOS) {
