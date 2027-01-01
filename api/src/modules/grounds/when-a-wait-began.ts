@@ -9,3 +9,22 @@ export function whenAWaitBegan(w: { waitingSince?: Date | string | null; created
   const d = at ? new Date(at) : null;
   return d && Number.isFinite(d.getTime()) ? d : null;
 }
+
+/**
+ * THE DAY A MODEL READ AS THE WAIT'S FIRST (YYYY-MM-DD), IN THE YEAR IT WAS. "With the Assistant Director since 17 December", said on
+ * 1 January 2027, was read as 17 December 2020, and a lead read that year on her page. A wait has begun by the day it is spoken of
+ * (D-315A), so where its own words give no year, it began on the last such day before that. Null for a day after it was said.
+ */
+export function theDayItBegan(day: string | null | undefined, words: string, saidOn: Date): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day ?? '').trim());
+  if (!m) return null;
+  const inTheYear = (y: number) => new Date(Date.UTC(y, Number(m[2]) - 1, Number(m[3])));
+  const read = inTheYear(Number(m[1]));
+  if (read.toISOString().slice(0, 10) !== m[0] || read > saidOn) return null;
+  if (new RegExp(`\\b${m[1]}\\b`).test(words)) return read;
+  for (let y = saidOn.getUTCFullYear(); y > Number(m[1]); y--) {
+    const then = inTheYear(y);
+    if (then <= saidOn && then.getUTCDate() === Number(m[3])) return then;
+  }
+  return read;
+}

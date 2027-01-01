@@ -141,6 +141,11 @@ describe('the handoff the conversation records', () => {
     await since.svc.extractDependencies('c1', 'p-miriam', 'sales');
     expect(since.created[0].createdAt.toISOString().slice(0, 10)).toBe('2026-11-16');
 
+    /* The day they said is kept in the year it was, whatever year the read gave it. */
+    const wrongYear = scaffold({ dependencies: [{ ...finance18, since: 'since 5 November', sinceDay: '2020-11-05' }] });
+    await wrongYear.svc.extractDependencies('c1', 'p-miriam', 'sales');
+    expect(wrongYear.created[0].waitingSince.toISOString().slice(0, 10)).toBe('2026-11-05');
+
     const unsaid = scaffold({ dependencies: [finance18] });
     await unsaid.svc.extractDependencies('c1', 'p-miriam', 'sales');
     expect(unsaid.created[0].createdAt.toISOString().slice(0, 10)).toBe('2026-11-16');

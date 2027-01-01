@@ -271,6 +271,7 @@ import { theUnitOfARound, whenTheNextSessionOpens, THE_TIME_IT_OPENS } from '../
 import { aDailyCheckInWithNoEndSaid } from '../grounds/grounds.service';
 import { withoutTheirWordsHandedBack, withoutAnAnswerToItsOwnQuestion } from './a-reply-neither-hands-back-their-words-nor-answers-itself';
 import { todayForTheModel, theDay } from './each-earlier-thing-has-its-day';
+import { theDayItBegan } from '../grounds/when-a-wait-began';
 import { GAVE_WAY, InTheOrderTheyCame, type TheLine } from '../../common/in-the-order-they-came';
 import { theOrganisationsZone } from '../../common/the-organisations-own-day';
 import { readsAsBroken, ASK_FOR_IT_AGAIN_PLAINLY } from './a-sentence-with-a-word-missing';
@@ -634,12 +635,6 @@ function aDayTheModelRead(day: string | null | undefined): Date | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return null;
   const d = new Date(`${t}T00:00:00.000Z`);
   return Number.isNaN(d.getTime()) ? null : d;
-}
-
-/** The day a wait started, as they said it (YYYY-MM-DD), kept only where it is not after the day they said it (D-315A). */
-function aDayTheySaidItStarted(sinceDay: string | null | undefined, saidAt: Date | null | undefined): Date | null {
-  const day = aDayTheModelRead(sinceDay);
-  return !day || (saidAt && day.getTime() > saidAt.getTime()) ? null : day;
 }
 
 @Injectable()
@@ -12343,8 +12338,8 @@ ${told}` : '';
             /* Their newest words for when, and the newest certain link; left alone where this account says neither. */
             /* A day said about the asking is counted from the day they asked, when they said it (Y5, D-02-R19-05: Zawadi asked on Wednesday
                13 January and was told "by Thursday"; it was stored as 21 January, counted from the 18th, when she told the check-in). */
-            ...(dueSaidBy(d) ? { dueSaid: dueSaidBy(d), dueOn: theDayTheyMeant(dueSaidBy(d), aDayTheySaidItStarted(d.sinceDay, saidAt) ?? saidAt) } : {}),
-            ...(aDayTheySaidItStarted(d.sinceDay, saidAt) ? { waitingSince: aDayTheySaidItStarted(d.sinceDay, saidAt) } : {}),
+            ...(dueSaidBy(d) ? { dueSaid: dueSaidBy(d), dueOn: theDayTheyMeant(dueSaidBy(d), theDayItBegan(d.sinceDay, d.since ?? '', saidAt) ?? saidAt) } : {}),
+            ...(theDayItBegan(d.sinceDay, d.since ?? '', saidAt) ? { waitingSince: theDayItBegan(d.sinceDay, d.since ?? '', saidAt) } : {}),
             ...((d.onLabel ?? d.onName)?.trim() ? { waitingOnGroundId: await waitingOnCheckIn(d, onParticipantId) } : {}),
           },
         });
@@ -12383,9 +12378,9 @@ ${told}` : '';
           /* Their own words for when, word for word, and the day they name if they name one, counted from the day they said it. */
           dueSaid: dueSaidBy(d),
           /* Counted from the day they asked, when they said it, as above (Y5, D-02-R19-05). */
-          dueOn: theDayTheyMeant(dueSaidBy(d), aDayTheySaidItStarted(d.sinceDay, raisedAt) ?? saidAt),
+          dueOn: theDayTheyMeant(dueSaidBy(d), theDayItBegan(d.sinceDay, d.since ?? '', raisedAt) ?? saidAt),
           /* The day it started, as they said it, for "waiting since" (D-315A). */
-          waitingSince: aDayTheySaidItStarted(d.sinceDay, raisedAt),
+          waitingSince: theDayItBegan(d.sinceDay, d.since ?? '', raisedAt),
           /* The other check-in it waits on, only when that is certain from the names (request 18). */
           waitingOnGroundId: await waitingOnCheckIn(d, onParticipantId),
         },
