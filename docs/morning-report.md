@@ -4,7 +4,7 @@
 
 In the saved run of the 24 scenarios, Ngozi said in check-in 3 that she had decided against the fifth email. The lead's board said so. The lead's report said "Nobody has said yet whether it happened." This is a live fault: the report never looked at what was last said of a promise that is still open.
 
-Now the account holds that line on the promise, and both the board and the report read it there. A person's own report uses only their own words about their promise, never what a colleague or the lead said of it. No privacy rule changed.
+Now the account holds that line on the promise, and both the board and the report read it there. Whoever runs the check-in reads the words. A person's own report uses only their own words about their promise, never what a colleague or the lead said of it; where only somebody else has spoken of it, it still says nobody has, as before. An admin outside the check-in reads who spoke and on what day, and never the words. The first version of this fix would have sent that admin the words as well; Model B found it in review, before anything was pushed. No privacy rule changed.
 
 The five rules. The cause is fixed, for every open promise in every report. The board's own look-up of the line is gone, so one place finds it. Nothing matches words. The tests read the report as the lead and as the person who made the promise, through the second rebuild where it was lost again. It also reaches everybody who reads the account, cut by the one rule of who may read a line.
 

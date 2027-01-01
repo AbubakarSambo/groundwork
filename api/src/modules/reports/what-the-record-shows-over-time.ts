@@ -444,8 +444,7 @@ export function aCommitmentSaid(
     const on = c.saidHappened.day ? ` on ${c.saidHappened.day}` : '';
     const words = String(c.saidHappened.words ?? '').trim().replace(/"/g, '\u201d');
     /* Quoted only where they typed it word for word (mayBeQuoted); the record's sentence about it is said plainly (D-02-R26-04). */
-    out.push(!words ? `${by} said${on} that it happened.`
-      : mayBeQuoted(c.saidHappened.saidWordForWord) ? `${by} said${on}, "${/[.!?]$/.test(words) ? words : `${words}.`}"` : whatTheyNowSaySaid(`${by} said${on}`, words));
+    out.push(words && mayBeQuoted(c.saidHappened.saidWordForWord) ? `${by} said${on}, "${/[.!?]$/.test(words) ? words : `${words}.`}"` : whatTheyNowSaySaid(`${by} said${on}`, words));
   } else if (open) {
     out.push(sessionsOpen !== null && sessionsOpen > 0
       ? `It has been open for ${sessionsOpen} ${sessionsOpen === 1 ? 'check-in' : 'check-ins'}, and nobody has said whether it happened.`

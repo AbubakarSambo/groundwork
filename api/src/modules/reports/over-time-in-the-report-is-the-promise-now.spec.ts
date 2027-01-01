@@ -56,7 +56,9 @@ describe('Over time in the report says each promise as it stands now', () => {
  * its reader, where it was lost again.
  */
 describe('a promise still open says what was last said of it, in the report as on the board', () => {
-  const served = async (reader: { isLead: boolean; participantId: string }) => {
+  let rows: any[] = [];
+  let kept: any;
+  const served = async (reader: { runsIt: boolean; participantId: string | null; outside?: boolean }) => {
     const prisma: any = {
       groundParticipant: { findMany: async () => [
         { id: 'p-achieng', partyType: 'INITIATOR', createdAt: new Date('2027-01-01'), user: { firstName: 'Achieng', lastName: 'Odhiambo' } },
@@ -67,20 +69,34 @@ describe('a promise still open says what was last said of it, in the report as o
     };
     const row = (id: string, what: string) => ({ id, participantId: 'p-wairimu', who: 'Participant A', what, when: null, statedInSession: 1, restatedIn: [], status: 'UNKNOWN', theySaidIt: true, settledBy: null, say: 'Nobody has said yet whether it happened.' });
     const stored: any = { sessions: 2, dependencies: [], commitments: [row('pr-email', 'I will send the committee a fifth email'), row('pr-slots', 'I will book the slots')], stillOpen: [], toSettleFirst: [], patterns: [], gaps: [], cannotTellYou: [] };
-    return (overTimeForThisReader(await withTheWaitsNow(prisma, 'g-credit', stored, reader), reader)!.commitments as any[]).map((c) => c.say);
+    kept = stored;
+    rows = overTimeForThisReader(await withTheWaitsNow(prisma, 'g-credit', stored, reader), { isLead: reader.runsIt || !!reader.outside, participantId: reader.participantId })!.commitments as any[];
+    return rows.map((c) => c.say);
   };
 
   it('the lead reads what each person said', async () => {
-    const [email, slots] = await served({ isLead: true, participantId: 'p-achieng' });
+    const [email, slots] = await served({ runsIt: true, participantId: 'p-achieng' });
     expect(email).toContain('Participant A said on 20 January, "I decided against sending another email."');
     expect(slots).toContain('You said on 20 January, "The slots were never booked."');
     expect(`${email} ${slots}`).not.toMatch(/nobody has said/i);
   });
 
   it('the person who made it reads their own words, and never what somebody else said of it', async () => {
-    const [email, slots] = await served({ isLead: false, participantId: 'p-wairimu' });
+    const [email, slots] = await served({ runsIt: false, participantId: 'p-wairimu' });
     expect(email).toContain('You said on 20 January, "I decided against sending another email."');
     expect(slots).not.toContain('never booked');
+  });
+
+  it('an admin outside the check-in reads that somebody has said where it stands, and never the words, in the sentence or beside it', async () => {
+    const [email, slots] = await served({ runsIt: false, outside: true, participantId: null });
+    expect(email).toContain('Participant A said on 20 January where it stands.');
+    expect(`${email} ${slots}`).not.toMatch(/nobody has said|decided against|never booked/i);
+    expect(JSON.stringify(rows)).not.toMatch(/decided against|never booked/i);
+  });
+
+  it('keeps nothing on the stored report, so what one reader is served never reaches another', async () => {
+    await served({ runsIt: true, participantId: 'p-achieng' });
+    expect(JSON.stringify(kept)).not.toMatch(/saidHappened|decided against|never booked/i);
   });
 });
 

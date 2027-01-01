@@ -1,5 +1,6 @@
 import { dependenciesOverTime, withTheWaitsAsTheyStandNow, theCommitmentsAsThePromisesStand, theOnesStillOpen, type ADependencyOverTime, type WhatTheRecordShowsOverTime } from './what-the-record-shows-over-time';
 import { theAccountOf } from '../account/the-account';
+import type { AnAccountsReader } from '../account/the-account-for-this-reader';
 import { labelsForParties } from './party-labels';
 import { cleanText } from './what-the-record-actually-holds';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
@@ -29,7 +30,7 @@ export async function theWaitsOverTime(prisma: any, groundId: string, labelOf: (
 }
 
 /** What the record shows, with the waits as they stand now in place of any kept with the report. In labels, before names go in. */
-export async function withTheWaitsNow<T extends Partial<WhatTheRecordShowsOverTime> | null | undefined>(prisma: any, groundId: string, overTime: T, reader: { isLead: boolean; participantId: string | null } | null = null): Promise<T> {
+export async function withTheWaitsNow<T extends Partial<WhatTheRecordShowsOverTime> | null | undefined>(prisma: any, groundId: string, overTime: T, reader: AnAccountsReader | null = null): Promise<T> {
   if (!overTime || typeof overTime !== 'object') return overTime;
   const parties = await Promise.resolve(prisma?.groundParticipant?.findMany?.({
     where: { groundId },
@@ -47,11 +48,18 @@ export async function withTheWaitsNow<T extends Partial<WhatTheRecordShowsOverTi
   const promises = Array.isArray((now as any).commitments) ? await theAccountOf(prisma, groundId).then((a) => a.promises).catch(() => null) : null;
   if (!promises) return now;
   /* And what was last said of one still open, the line the board says (1 January 2027: the report said "Nobody has said yet whether it happened"
-     of a fifth email the board said was not sent). The lead reads everyone's words; anybody else, here, their own. */
-  const saidHappened = new Map(promises.filter((p) => p.saidHappened && (reader?.isLead || (!!reader?.participantId && p.saidHappened.participantId === reader.participantId))).map((p) => [p.id, {
-    who: p.saidHappened!.participantId === reader?.participantId ? 'You' : labelOf(p.saidHappened!.participantId),
-    day: whenItWas(p.saidHappened!.createdAt, 'dayAndMonthLong', theDayZone()), words: cleanText(p.saidHappened!.text), saidWordForWord: p.saidHappened!.saidWordForWord === true,
-  }]));
+     of a fifth email the board said was not sent). Whoever runs the check-in reads the words, and each person their own. An admin outside it
+     reads who spoke and when, and never the words. */
+  const saidHappened = new Map(promises.flatMap((p) => {
+    const line = p.saidHappened;
+    if (!line || !reader) return [];
+    const theirs = !!reader.participantId && line.participantId === reader.participantId;
+    const words = reader.runsIt || theirs;
+    return words || reader.outside ? [[p.id, {
+      who: theirs ? 'You' : labelOf(line.participantId), day: whenItWas(line.createdAt, 'dayAndMonthLong', theDayZone()),
+      words: words ? cleanText(line.text) : null, saidWordForWord: words && line.saidWordForWord === true,
+    }] as const] : [];
+  }));
   const commitments = theCommitmentsAsThePromisesStand((now as any).commitments, promises.map((p) => ({ ...p, settledByWho: p.settledByParticipantId ? labelOf(p.settledByParticipantId) : null })), sessionsSoFar, { saidHappened });
   const said = new Set(((now as any).commitments as any[]).map((c) => c?.say));
   return { ...now, commitments, stillOpen: [...((now as any).stillOpen ?? []).filter((l: string) => !said.has(l)), ...theOnesStillOpen(commitments).slice(0, 10).map((c) => c.say)] } as T;
