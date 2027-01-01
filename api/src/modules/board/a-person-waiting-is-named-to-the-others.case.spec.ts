@@ -16,7 +16,7 @@ const read = async (s: any, reader: readonly [string, string]) => JSON.stringify
 describe('what Rukia waits for keeps her name, for every reader who may read who waits', () => {
   it('Amina, who runs it, reads "Rukia Mwangi’s leave form" in every sentence, never "their own"', async () => {
     const t = await read(setup(), AMINA);
-    expect(t).toContain('Rukia Mwangi has checked in, and has been waiting on you for a reminder to Janet about Rukia Mwangi’s leave form since 3 September.');
+    expect(t).toContain('Rukia Mwangi has checked in, and has been waiting on you for a reminder to Janet about Rukia Mwangi’s leave form since at least 3 September.');
     expect(t).not.toContain('their own leave form');
   });
 

@@ -128,7 +128,7 @@ describe('a line, its item and its blocker say the day the person said it, not t
     expect(imani.waits).toHaveLength(1);
     expect(imani.waits[0]).toMatchObject({ onParticipantId: 'p-lerato', createdAt: new Date('2026-11-11T12:10:00.000Z') });
     const raised = inNairobi(() => whenTheWaitBegan({ createdAt: imani.waits[0].createdAt }, new Date('2026-11-18T06:00:00Z')));
-    expect(raised?.says).toBe('This wait began on 11 November.');
+    expect(raised?.says).toBe('This wait began on or before 11 November.');
   });
 
   it("the day said is the organisation's day: words written late in the evening in Nairobi are that day there, not the next one in UTC, and the other way round", () => {

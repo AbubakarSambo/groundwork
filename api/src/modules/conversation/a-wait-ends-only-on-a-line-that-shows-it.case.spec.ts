@@ -36,7 +36,7 @@ describe('the line that ends each wait reaches the one reading', () => {
   it('Hamid\'s wait on Achieng is shown with how he raised it, so her yes to the 21st can be read as the answer (D-02-R14-03)', () => {
     const plugs: AWaitToJudge = { id: 'w-plugs', groundId: 'g', fromParticipantId: 'p-hamid', onParticipantId: 'p-achieng', onLabel: null, what: 'the second check on the east row reefer plugs', createdAt: at('2027-01-17T00:16:32Z'), sourceCheckInId: 'c-hamid', dueSaid: 'on the 21st' };
     const asked = theWaitsAsked([{ w: plugs, waiting: 'Hamid Qureshi', on: 'Achieng Oduya', where: 'D2U2 Kitengela yard', raisedAs: ['The reefer plugs on the east row need the second check on the 21st, I asked Achieng for that'] }], []);
-    expect(asked).toContain('w-plugs: Hamid Qureshi is waiting on Achieng Oduya for "the second check on the east row reefer plugs", due "on the 21st", since 2027-01-17, in D2U2 Kitengela yard, raised as "The reefer plugs on the east row need the second check on the 21st, I asked Achieng for that"');
+    expect(asked).toContain('w-plugs: Hamid Qureshi is waiting on Achieng Oduya for "the second check on the east row reefer plugs", due "on the 21st", since at least 2027-01-17, in D2U2 Kitengela yard, raised as "The reefer plugs on the east row need the second check on the 21st, I asked Achieng for that"');
     expect(WAIT_OVER_PROMPT).toMatch(/When what was asked was somebody's answer, yes or agreement, it is over when they gave it/);
     expect(WAIT_OVER_PROMPT).toMatch(/never on a promise|only shows a promise/);
     /* On the scratch copy: Lilian's "I got it. I will have the form retyped for 45,000 on Monday" ended Mercy's wait for the form (S3-12), and
@@ -105,7 +105,7 @@ describe('once it is cleared, as each reader reads it', () => {
     expect((b.blockers ?? []).map((x: any) => x.name)).not.toContain('the sample units');
     expect((b.whoWaitedOnWhom ?? []).map((x: any) => x.says)).toEqual([
       /* Changed 18 October (Hafsah's answer 5): the kit's sales board has no "Not backed:" note, so the sentence ends here. */
-      'Mercy Wairimu said the work was waiting on Joseph Kariuki for the sample units from 13 October until it was cleared on 15 October.',
+      'Mercy Wairimu said the work was waiting on Joseph Kariuki for the sample units until it was cleared on 15 October.',
     ]);
     expect(JSON.stringify(b)).not.toMatch(/days late/);
   });
@@ -114,7 +114,7 @@ describe('once it is cleared, as each reader reads it', () => {
     const b = await boardAs(run(at('2026-10-15T15:05:36Z')), 'u-mercy', 'MEMBER');
     expect((b.blockers ?? []).map((x: any) => x.name)).not.toContain('the sample units');
     expect((b.whoWaitedOnWhom ?? []).map((x: any) => x.says)).toEqual([
-      'You said the work was waiting on Joseph Kariuki for the sample units from 13 October until it was cleared on 15 October.',
+      'You said the work was waiting on Joseph Kariuki for the sample units until it was cleared on 15 October.',
     ]);
   });
 });

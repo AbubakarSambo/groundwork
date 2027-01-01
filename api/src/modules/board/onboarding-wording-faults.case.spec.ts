@@ -10,7 +10,7 @@ describe('onboarding: the wording faults', () => {
     const same: Setup = {
       ...SALES_RUN,
       dependencies: [handoff('d-1', 'p-ngozi', 'the Head of Credit\'s reply', {
-        onLabel: 'the Head of Credit', status: 'CLEARED', createdAt: new Date('2026-09-02T09:00:00Z'), clearedAt: new Date('2026-09-02T15:00:00Z'),
+        onLabel: 'the Head of Credit', status: 'CLEARED', createdAt: new Date('2026-09-02T09:00:00Z'), waitingSince: new Date('2026-09-02T09:00:00Z'), clearedAt: new Date('2026-09-02T15:00:00Z'),
       })],
     };
     const b = await boardAs(same, ...BISI);

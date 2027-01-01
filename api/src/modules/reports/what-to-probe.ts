@@ -163,7 +163,7 @@ export function whatToProbe(i: ProbeInput): WhatToProbe {
         ? `${Who} ${many ? 'are' : 'is'} waiting on ${you ? 'you' : them}${howLong(oldest)} for ${items}. Ask what that is waiting on.`
         : i.holdingUp.length === 1 && !many
           ? `${Who} has been waiting on ${you ? 'you' : them} for ${items} since ${since}. Ask what that is waiting on.`
-          : `${Who} ${many ? 'are' : 'is'} waiting on ${you ? 'you' : them} for ${items}. The first of these waits began on ${since}. Ask what that is waiting on.`,
+          : `${Who} ${many ? 'are' : 'is'} waiting on ${you ? 'you' : them} for ${items}. The first of these has waited since ${since}. Ask what that is waiting on.`,
     );
     const kind = whatKindOfThing(i.holdingUp);
     if (kind) probe.push(kind);

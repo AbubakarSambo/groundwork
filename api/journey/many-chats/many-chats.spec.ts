@@ -57,6 +57,10 @@ describe('what is counted in one chat', () => {
     const m = theMarks(p, s);
     expect([m.endedEarly.length, m.unanswered, m.leaks.length]).toEqual([1, 1, 1]);
   });
+  it('a chat that ends on any answer to "anything else?" was not ended early, and one that ends on a question of theirs was', () => {
+    const ended = (theirs: string) => theMarks(played([...GOOD.slice(0, 5), 'T: Is there anything else?', `P: ${theirs}`, 'T: Thank you, goodbye.']), s).endedEarly.length;
+    expect([ended('Yusuf still has to check the refund screen.'), ended('When will Ada see this?')]).toEqual([0, 1]);
+  });
   it('a number or a day on an item that nobody said is found, and one written another way is not', () => {
     const items = [{ name: 'Security form', dueAt: '2027-01-26T00:00:00.000Z', fields: { Amount: '4,500', 'Waiting on': 'Live payments, two more weeks', _from: { on: '2027-01-01T10:10:10.000Z' } } }, { name: 'Refund screen', dueAt: '2027-01-29T00:00:00.000Z', fields: {} }];
     const m = theMarks(played([...GOOD, 'P: It costs 4500, and waits 2 weeks.'], { lead: { ready: true, board: {}, report: {}, items } }), s);

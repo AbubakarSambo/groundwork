@@ -36,14 +36,14 @@ const theWaitIn = (t: string | null | undefined, what: string) => (t ?? '').spli
 describe('request 117 (7): each fact once per row', () => {
   it('Rukia reads Amani\'s wait once, with its day, then only what to do', async () => {
     const amani = rowOf(await boardAs(review5({ report: REPORT, checkIns: BOTH_ANSWERED_SESSION_2 }), ...RUKIA_RUNS_IT), 'p-amani');
-    expect(amani.says).toBe('Amani Wekesa has checked in, and has been waiting on you for the price list since 28 September.');
+    expect(amani.says).toBe('Amani Wekesa has checked in, and has been waiting on you for the price list since at least 28 September.');
     expect(amani.ask).toBe('Give Amani Wekesa an answer, or say when you will.');
     expect(amani.finding).toMatch(/^Amani( Wekesa)? has set an aim of 3 shops in Kilimani\.$/);
   });
 
   it('Rukia reads Baraka\'s wait once, and no finding that only says it again', async () => {
     const baraka = rowOf(await boardAs(review5({ report: REPORT, checkIns: BOTH_ANSWERED_SESSION_2 }), ...RUKIA_RUNS_IT), 'p-baraka');
-    expect(baraka.says).toBe('Baraka Mwangi has checked in, and has been waiting on you for the discount since 27 September.');
+    expect(baraka.says).toBe('Baraka Mwangi has checked in, and has been waiting on you for the discount since at least 27 September.');
     expect(baraka.ask).toBe('Give Baraka Mwangi an answer, or say when you will.');
     expect(baraka).not.toHaveProperty('finding');
   });
@@ -52,7 +52,7 @@ describe('request 117 (7): each fact once per row', () => {
      so his row still says it, once, beside "has not checked in yet" (22 November 2026). */
   it('Rukia reads that Baraka has not checked in yet, and still reads his wait on her, once', async () => {
     const baraka = rowOf(await boardAs(review5({ report: REPORT }), ...RUKIA_RUNS_IT), 'p-baraka');
-    expect(baraka.says).toBe('Baraka Mwangi has not checked in to check-in 2 yet, and has been waiting on you for the discount since 27 September.');
+    expect(baraka.says).toBe('Baraka Mwangi has not checked in to check-in 2 yet, and has been waiting on you for the discount since at least 27 September.');
     expect(baraka.ask).toBe('Ask Baraka Mwangi to check in.');
     expect(theWaitIn(baraka.says, 'discount') + theWaitIn(baraka.ask, 'discount') + theWaitIn(baraka.finding, 'discount')).toBe(1);
   });
@@ -64,7 +64,7 @@ describe('request 117 (7): each fact once per row', () => {
       const times = theWaitIn(row.says, what) + theWaitIn(row.ask, what) + theWaitIn(row.finding, what);
       expect(times).toBe(1);
     }
-    expect(rowOf(b, 'p-amani').says).toBe('Amani Wekesa has checked in, and has been waiting on Rukia Otieno for the price list since 28 September.');
+    expect(rowOf(b, 'p-amani').says).toBe('Amani Wekesa has checked in, and has been waiting on Rukia Otieno for the price list since at least 28 September.');
     expect(rowOf(b, 'p-amani').ask).toBe('Nobody has said yet what was tried. Ask Amani Wekesa to speak to Rukia Otieno rather than write to them.');
   });
 

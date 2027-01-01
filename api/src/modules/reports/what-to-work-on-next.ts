@@ -382,7 +382,7 @@ export function whatToWorkOnNext(i: CoachingInputs): WhatToWorkOnNext {
         ? `${who} ${named.length > 1 ? 'are' : 'is'} waiting on you${howLong(oldest)} for ${andList(items)}. ${doIt}`
         : items.length === 1 && named.length <= 1
           ? `${who} has been waiting on you for ${andList(items)} since ${since}. ${doIt}`
-          : `${who} ${named.length > 1 ? 'are' : 'is'} waiting on you for ${andList(items)}. The first of these waits began on ${since}. ${doIt}`,
+          : `${who} ${named.length > 1 ? 'are' : 'is'} waiting on you for ${andList(items)}. The first of these has waited since ${since}. ${doIt}`,
     );
     const kind = whatKindOfThing(i.holdingUp);
     if (kind) actions.push(kind);

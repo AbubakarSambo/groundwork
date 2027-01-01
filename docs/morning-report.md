@@ -1,5 +1,25 @@
 # Morning report
 
+### 2 January 2027: made-up statements in the reports, and what a correction replaces (after 54 played check-ins)
+
+Reading the 54 check-ins Model B played found statements in 25 reports that nobody had made. Each cause is fixed where it starts, in a commit of its own. Those marked LIVE change what people read today once they are released; none is released.
+
+- LIVE. An item is "under way" only where somebody said so. Being handed a thing, phoning about it, or not knowing where it stands gives it no stage.
+- LIVE. The day Groundwork was told of a wait is no longer given as the day it began. Where nobody gave the day, every reader reads "since at least 1 January". One function in `grounds/when-a-wait-began.ts` says it, and every screen, message and report reads from it. The outstanding list leaves the day out. The report's writers are told that a day with no other day given is only the day it was said.
+- LIVE. The day somebody will call or visit about a thing is no longer that thing's due day, and the weekday in an item's details comes from the calendar.
+- LIVE. What the lead wants found out is no longer said to have been asked, or to be unanswered. Where nothing came in, the report says nothing is on record yet.
+- LIVE. What somebody says about a promise is read with the question it answered.
+- LIVE. A correction replaces every reading of the words it corrects, so the board and the person's own list no longer show the old day.
+- Behind the test switch: a day is asked only about what somebody will do themselves or has been promised, and saying what their job is no longer ends the check-in.
+
+How it meets the five rules. 1, each cause is fixed where the statement starts, for every reader. 2, the function that guessed which words a correction replaces is gone, and no word list was added. 3, the day a wait began has one owner. 4, the model is told how to read, and only the day is a fixed rule. 5, the full suite was run.
+
+Specs changed, none deleted: about 45 files expected "since" a day that nobody had given in their own rows, so they now expect "since at least", or the row says the day where the test is about a day somebody gave. One effect to know: the longer words take room, and in one very full WhatsApp morning summary a wait on the lead no longer fitted. That test now uses days that were said.
+
+Not proven until the 54 are played again. The two report prompts may have a version in the database that runs in place of the one in the code, so check `promptVersionId` at release.
+
+**Tell Hafsah this**: a wait now reads "since at least 1 January" where the person did not say when it began, and a correction now takes the old words off the board and the person's own list.
+
 ## After the third trial: five things it showed (2 January 2027)
 
 The third trial of four chats brought out every fact, repeated nothing after an answer, and ended nothing early. The reply in the middle took 4.3 seconds. These are what it still got wrong. The first three are behind the test-only switch, the fourth is in the tests, and the fifth is **live**.

@@ -216,7 +216,7 @@ describe('My work, as each reader is served it', () => {
     ]);
     expect(page.focus).toEqual({ line: 'Book the next step, with a day, before you finish each piece of work.', why: '3 of your 5 open deals have no next step with a day.' });
     expect(page.toDo.othersNeed).toEqual([
-      { id: 'w-joseph', text: 'Joseph is waiting on you for the Kiambu route notes.', when: 'Since 14 October' },
+      { id: 'w-joseph', text: 'Joseph is waiting on you for the Kiambu route notes.', when: 'Since at least 14 October' },
       { id: 'w-grace', text: 'Grace is waiting on you for the name of who decides at Ruiru Academy.', when: 'By Monday' },
     ]);
     expect(page.toDo.own.map((t) => [t.text, t.when, t.done, t.late])).toEqual([

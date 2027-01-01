@@ -37,7 +37,7 @@ describe("the lead's morning reads the day a wait began, never the day it was wr
   });
 
   it('a wait nobody gave an earlier day for still reads the day it was written down, today', () => {
-    expect(fatimasMorning([{ ...THE_MINISTRY, waitingSince: null }]).join('\n')).toContain('since Monday 4 January.');
+    expect(fatimasMorning([{ ...THE_MINISTRY, waitingSince: null }]).join('\n')).toContain('since at least Monday 4 January.');
   });
 
   it('a wait on the lead herself reads the day it began too, in the sales morning', () => {

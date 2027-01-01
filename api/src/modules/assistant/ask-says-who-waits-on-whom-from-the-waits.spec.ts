@@ -53,7 +53,7 @@ describe('Achieng asks Ask who is waiting on her', () => {
     const block = lines.slice(at, at + 2).join('\n');
     console.log(`WHAT ASK READS\n${lines.find((l) => l.startsWith('WHO IS WAITING ON SOMEBODY'))}\n${block}`);
     /* Said by the one renderer, with its id and since when (one-source plan, step 4, part 5). */
-    expect(block).toMatch(/- \[[^\]]+\] Kevin Mutua is waiting on you for a signed KEBS renewal form and booking, since Tuesday 12 January\./);
+    expect(block).toMatch(/- \[[^\]]+\] Kevin Mutua is waiting on you for a signed KEBS renewal form and booking, since at least Tuesday 12 January\./);
     expect(all).not.toMatch(/Hamid Qureshi is waiting|Otieno Barasa is waiting/);
     expect(lines.find((l) => l.startsWith('WHO IS WAITING ON SOMEBODY'))).toContain('1 (Kevin Mutua)');
   });

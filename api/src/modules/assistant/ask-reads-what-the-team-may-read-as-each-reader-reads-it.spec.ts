@@ -98,7 +98,7 @@ describe('Ask reads what the team may read, as each reader reads it (retest 24, 
     const said = await asRead('u-moses');
     expect(said).toContain(`Patrick Ssempa said "${THE_DISTRICT}"`);
     expect(said).toContain(`Joy Achen said "${JOYS_TANK}"`);
-    expect(said).toContain('Joy Achen is waiting on Patrick Ssempa for approval of 8,500 shillings to buy a pressure switch, since Monday 18 January.');
+    expect(said).toContain('Joy Achen is waiting on Patrick Ssempa for approval of 8,500 shillings to buy a pressure switch, since at least Monday 18 January.');
     expect(said).toContain('WHO IS WAITING ON SOMEBODY IN THIS CHECK-IN, each person once: 1 (Joy Achen)');
     /* A remark about him is his to read, and the lead's (batch 2, item 1). */
     expect(said).toContain(A_REMARK);
@@ -110,7 +110,7 @@ describe('Ask reads what the team may read, as each reader reads it (retest 24, 
     const said = await asRead('u-joy');
     expect(said).toContain(`Patrick Ssempa said "${THE_DISTRICT}"`);
     expect(said).toContain(`Moses Okwir said "${MOSES_AFTER}"`);
-    expect(said).toContain('You are waiting on Patrick Ssempa for approval of 8,500 shillings to buy a pressure switch, since Monday 18 January.');
+    expect(said).toContain('You are waiting on Patrick Ssempa for approval of 8,500 shillings to buy a pressure switch, since at least Monday 18 January.');
     expect(said).not.toContain(A_REMARK);
     expect(said).not.toMatch(/sloppy/);
   });

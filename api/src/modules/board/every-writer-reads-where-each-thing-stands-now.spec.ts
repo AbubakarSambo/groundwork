@@ -66,13 +66,13 @@ describe('R4-03 Masindi vaccine fridges, as everybody reads the report: nobody g
     ] } }] },
   });
 
-  it('each question goes with what came in for it, and the two counts with "nobody has answered this yet"', async () => {
+  it('each question goes with what came in for it, and the two counts with "nothing has come in for this yet"', async () => {
     const now = await whereEachThingStandsNow(prisma, 'g-r403');
     const asked = whatTheLeadAskedAndWhatCameInSaid(now.asked, (pid) => (pid === 'p-ruth' ? 'Participant A' : null))!;
     const handed = theWholeCheckIn([{ id: 'i-fridge', kind: 'incident', name: 'the fridge at Kigulya clinic', stage: null, dueAt: null, fields: { Site: 'Kigulya' }, ownerLabel: null, stands: null }], { brief: 'Weekly cold chain report from the Masindi clinics.' }, 1, { asked });
     console.log(`WHAT THE REPORT IS HANDED ABOUT THE LEAD'S QUESTIONS:\n${asked}`);
-    expect(handed).toContain('- "How many cold chain fridges at the clinic are working fine?": nobody has answered this yet.');
-    expect(handed).toContain('- "How many cold chain fridges at the clinic are not working or have a problem?": nobody has answered this yet.');
+    expect(handed).toContain('- "How many cold chain fridges at the clinic are working fine?": nothing has come in for this yet.');
+    expect(handed).toContain('- "How many cold chain fridges at the clinic are not working or have a problem?": nothing has come in for this yet.');
     expect(handed).toContain('- "How are the cold chain fridges at the clinic doing?": Participant A answered "All working fine", in their words "All four clinics read between 3 and 6 degrees this morning."');
     expect(handed).not.toContain('The answers she asked for');
   });

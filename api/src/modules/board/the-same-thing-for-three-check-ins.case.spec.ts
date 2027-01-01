@@ -289,7 +289,7 @@ describe('what keeps coming up, under each person on the lead’s board', () => 
        reads it reads it in Groundwork's words (Hafsah, 22 November 2026), so the line is the same without them. */
     const samuelsLine = (rows: any[]) => rows.find((r: any) => r.participantId === 'p-samuel').line;
     expect(samuelsLine(lead.eachPersonToday)).toContain('Samuel Kariuki said on Tuesday 8 September, “I emailed them once.”');
-    expect(samuelsLine(b.eachPersonToday)).toBe('Samuel Kariuki has had something in the way since 8 September. Chasing it, or asking someone else, would move it.');
+    expect(samuelsLine(b.eachPersonToday)).toBe('Samuel Kariuki has had something in the way since at least 8 September. Chasing it, or asking someone else, would move it.');
     expect(JSON.stringify(b)).not.toContain('I emailed them once');
     expect(b.eachPersonToday.find((r: any) => r.participantId === 'p-samuel').keepsComingUp)
       .toBe('Samuel Kariuki has had the same thing in the way for 3 check-ins.');

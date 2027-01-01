@@ -252,7 +252,7 @@ describe('the lead reads the whole week', () => {
     expect(r.forNextWeek).toEqual([
       /* The wait it is about, so Today says it once beside the wait itself (round 8, group E). Changed 25 December 2026 (37683c388): the
          why is the account's one sentence for the wait, the words the report and Ask read, dated, not this list's own "for it". */
-      { do: 'Decide whether a price range counts as a budget.', why: 'Aisha is waiting on you for whether a price range counts as a budget, since Tuesday 22 September.', comesFrom: 'This comes from a blocker.', aboutIds: ['d-1'] },
+      { do: 'Decide whether a price range counts as a budget.', why: 'Aisha is waiting on you for whether a price range counts as a budget, since at least Tuesday 22 September.', comesFrom: 'This comes from a blocker.', aboutIds: ['d-1'] },
       { do: 'Decide whether to hire a second driver.', why: 'You raised this as still to decide.', comesFrom: 'Decision needed' },
     ]);
   });

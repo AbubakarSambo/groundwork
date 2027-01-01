@@ -20,13 +20,13 @@ describe('Femi\'s wait on the customers, as each reader of the sales board reads
   it('Bisi, who runs it, reads the customers\' documents, and no colleague\'s', async () => {
     const r = await read(BISI);
     expect(r.top).toBe("the customers' documents, especially the bank statements");
-    expect(r.tile).toContain("waiting for the customers' documents, especially the bank statements since 2 September.");
+    expect(r.tile).toContain("waiting for the customers' documents, especially the bank statements since at least 2 September.");
   });
 
   it('Femi, whose wait it is, reads the same', async () => {
     const r = await read(FEMI);
     expect(r.top).toBe("the customers' documents, especially the bank statements");
-    expect(r.tile).toContain("waiting for the customers' documents, especially the bank statements since 2 September.");
+    expect(r.tile).toContain("waiting for the customers' documents, especially the bank statements since at least 2 September.");
   });
 
   it('Juma, an admin who only reads, reads the same at the top', async () => {

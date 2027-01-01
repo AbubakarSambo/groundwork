@@ -40,7 +40,7 @@ const TRACE = {
  * account says it to this reader (theFactSaid), who waits, on whom, for what and since which day, where it was "This is waiting on Finance
  * since 14 September.", written by the trace's own sentence. Where Miriam named nobody, the record holds no team, so none is said.
  */
-const MIRIAMS_WAIT = 'Miriam Wanjiku is waiting on Finance for Westgate Deli’s credit terms, since Monday 14 September.';
+const MIRIAMS_WAIT = 'Miriam Wanjiku is waiting on Finance for Westgate Deli’s credit terms, since at least Monday 14 September.';
 const ANCHOR = { id: 'd-anchor', groundId: 'g-sales', fromParticipantId: 'p-miriam', onParticipantId: null, onLabel: 'Finance', waitingOnGroundId: 'g-fin', createdAt: at('14') };
 
 function readAs(userId: string, role: string, opts: { trace?: any; sales?: any; anchor?: any; canOpen?: string[]; waits?: any[] } = {}) {
@@ -88,14 +88,14 @@ describe('Wairimu, who runs Sales and cannot open Finance or Leadership', () => 
 
   it('where Miriam named nobody for the team, it names no team, and never the other check-in\'s name', async () => {
     const { traces } = await readAs('u-wairimu', 'MEMBER', { anchor: { ...ANCHOR, onLabel: null } });
-    expect(traces[0].waitingOn).toBe('Miriam Wanjiku is waiting for Westgate Deli’s credit terms, since Monday 14 September.');
+    expect(traces[0].waitingOn).toBe('Miriam Wanjiku is waiting for Westgate Deli’s credit terms, since at least Monday 14 September.');
   });
 });
 
 describe('the others who read it', () => {
   it('Miriam, in Sales where people see each other, reads the same', async () => {
     const { traces } = await readAs('u-miriam', 'MEMBER');
-    expect(traces[0].waitingOn).toBe('You are waiting on Finance for Westgate Deli’s credit terms, since Monday 14 September.');
+    expect(traces[0].waitingOn).toBe('You are waiting on Finance for Westgate Deli’s credit terms, since at least Monday 14 September.');
     expect(traces[0].steps).toHaveLength(3);
   });
 
@@ -150,7 +150,7 @@ describe('a wait on somebody outside the check-in, with no chain yet', () => {
       id: 'd-baraka',
       steps: [{ kind: 'need', checkIn: 'Sales team, Q3', checkInId: 'g-sales', owner: 'Miriam Wanjiku', text: 'The delivery schedule for Kilimani Fresh' }],
       whereItStarted: null, decisionNeeded: null, decidedBy: null,
-      waitingOn: 'Miriam Wanjiku is waiting on Baraka for the delivery schedule for Kilimani Fresh, since Sunday 20 September, and nothing on record follows it further yet.',
+      waitingOn: 'Miriam Wanjiku is waiting on Baraka for the delivery schedule for Kilimani Fresh, since at least Sunday 20 September, and nothing on record follows it further yet.',
     }]);
   });
 

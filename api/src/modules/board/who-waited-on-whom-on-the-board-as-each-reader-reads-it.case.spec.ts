@@ -10,7 +10,7 @@ import { BISI, FEMI, JUMA, KWAME, NGOZI, SALES_RUN, SETUP_ADMIN, boardAs, handof
 const WITH_A_CLEARED_WAIT: Setup = {
   ...SALES_RUN,
   dependencies: [
-    handoff('d-ngozi-1', 'p-ngozi', 'the Head of Credit\'s reply', { onLabel: 'the Head of Credit', status: 'CLEARED', createdAt: new Date('2026-09-02T17:00:00Z'), clearedAt: new Date('2026-09-16T17:00:00Z') }),
+    handoff('d-ngozi-1', 'p-ngozi', 'the Head of Credit\'s reply', { onLabel: 'the Head of Credit', status: 'CLEARED', createdAt: new Date('2026-09-02T17:00:00Z'), waitingSince: new Date('2026-09-02T17:00:00Z'), clearedAt: new Date('2026-09-16T17:00:00Z') }),
     ...(SALES_RUN.dependencies ?? []),
   ],
 };
@@ -21,9 +21,9 @@ describe('Who waited on whom, as each person reads it', () => {
     const b = await boardAs(WITH_A_CLEARED_WAIT, ...BISI);
     expect(says(b)).toEqual([
       'Ngozi Eze waited on the Head of Credit for the Head of Credit\'s reply from 2 September until it was cleared on 16 September, 14 days in all.',
-      'Femi Okonkwo has been waiting for the bank statements since 16 September, and it has not been cleared.',
-      'Ngozi Eze has been waiting on Mr. Adebayo for a date for the credit decision since 16 September, and it has not been cleared.',
-      'Kwame Mensah says the work has been waiting on you for the approval of five applications since 16 September.',
+      'Femi Okonkwo has been waiting for the bank statements since at least 16 September, and it has not been cleared.',
+      'Ngozi Eze has been waiting on Mr. Adebayo for a date for the credit decision since at least 16 September, and it has not been cleared.',
+      'Kwame Mensah says the work has been waiting on you for the approval of five applications since at least 16 September.',
     ]);
     expect(b.whoWaitedOnWhom[0]).toMatchObject({ startedAt: '2026-09-02', clearedAt: '2026-09-16', days: 14 });
     expect(b.whoWaitedOnWhom[1]).toMatchObject({ startedAt: '2026-09-16', clearedAt: null, days: null });
@@ -33,22 +33,22 @@ describe('Who waited on whom, as each person reads it', () => {
     const b = await boardAs({ ...WITH_A_CLEARED_WAIT, peersVisibleToEachOther: false }, ...NGOZI);
     expect(says(b)).toEqual([
       'You waited on the Head of Credit for the Head of Credit\'s reply from 2 September until it was cleared on 16 September, 14 days in all.',
-      'You have been waiting on Mr. Adebayo for a date for the credit decision since 16 September, and it has not been cleared.',
+      'You have been waiting on Mr. Adebayo for a date for the credit decision since at least 16 September, and it has not been cleared.',
     ]);
   });
 
   it('where people do not see each other, Femi reads only the wait he is in', async () => {
     const b = await boardAs({ ...WITH_A_CLEARED_WAIT, peersVisibleToEachOther: false }, ...FEMI);
-    expect(says(b)).toEqual(['You have been waiting for the bank statements since 16 September, and it has not been cleared.']);
+    expect(says(b)).toEqual(['You have been waiting for the bank statements since at least 16 September, and it has not been cleared.']);
   });
 
   it('an admin who only reads an ordinary check-in reads every wait, with the lead named', async () => {
-    expect(says(await boardAs(WITH_A_CLEARED_WAIT, ...JUMA))[3]).toBe('Kwame Mensah says the work has been waiting on Bisi Adeyemi for the approval of five applications since 16 September.');
+    expect(says(await boardAs(WITH_A_CLEARED_WAIT, ...JUMA))[3]).toBe('Kwame Mensah says the work has been waiting on Bisi Adeyemi for the approval of five applications since at least 16 September.');
   });
 
   it('on an evaluation check-in the person reviewed reads only their own waits, the admin who set it up reads all, and an admin with no access reads nothing', async () => {
     const evaluation: Setup = { ...WITH_A_CLEARED_WAIT, scenario: GroundScenario.PIP, createdByUserId: 'u-setup' };
-    expect(says(await boardAs(evaluation, ...KWAME))).toEqual(['You say the work has been waiting on Bisi Adeyemi for the approval of five applications since 16 September.']);
+    expect(says(await boardAs(evaluation, ...KWAME))).toEqual(['You say the work has been waiting on Bisi Adeyemi for the approval of five applications since at least 16 September.']);
     expect(says(await boardAs(evaluation, ...SETUP_ADMIN))).toHaveLength(4);
     const asJuma = await boardAs(evaluation, ...JUMA).then((b) => b, (e) => e);
     expect(asJuma.whoWaitedOnWhom).toBeUndefined();
@@ -65,14 +65,14 @@ describe('Who waited on whom, as each person reads it', () => {
    */
   it('a wait on a colleague only the speaker claims is their account, with the note, and no days counted against the colleague', async () => {
     const claimed: Setup = { ...SALES_RUN, dependencies: [
-      handoff('d-kw', 'p-kwame', 'the final prices', { onParticipantId: 'p-ngozi', onLabel: null, status: 'CLEARED', createdAt: new Date('2026-09-02T17:00:00Z'), clearedAt: new Date('2026-09-24T17:00:00Z') }),
+      handoff('d-kw', 'p-kwame', 'the final prices', { onParticipantId: 'p-ngozi', onLabel: null, status: 'CLEARED', createdAt: new Date('2026-09-02T17:00:00Z'), waitingSince: new Date('2026-09-02T17:00:00Z'), clearedAt: new Date('2026-09-24T17:00:00Z') }),
       handoff('d-kw2', 'p-kwame', 'the signed forms', { onParticipantId: 'p-ngozi', onLabel: null, triedSaid: 'I chased Ngozi twice on Monday.', status: 'WAITING', createdAt: new Date('2026-09-16T17:00:00Z') }),
     ] };
     const asNgozi = await boardAs(claimed, ...NGOZI);
     expect(says(asNgozi)).toEqual([
       'Kwame Mensah said the work was waiting on you for the final prices from 2 September until it was cleared on 24 September.',
       /* Hafsah, 12 October: with his attempt in the record it is a confirmed block, and reads as any wait does. */
-      'Kwame Mensah has been waiting on you for the signed forms since 16 September, and it has not been cleared.',
+      'Kwame Mensah has been waiting on you for the signed forms since at least 16 September, and it has not been cleared.',
     ]);
     expect(asNgozi.whoWaitedOnWhom[0].days).toBeNull();
     expect(says(asNgozi).join(' ')).not.toMatch(/days in all/);

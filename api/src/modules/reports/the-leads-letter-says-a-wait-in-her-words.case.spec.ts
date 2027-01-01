@@ -37,13 +37,13 @@ describe("Wanjiru's list of what to do this week", () => {
     /* Changed in fix round 27 (37683c388): the wait is said in the account's one sentence for it; "my" is still Aisha's, never Wanjiru's. */
     /* Changed 26 December: since f9d2abe72 what somebody waits for is said from the reader's side by the one owner (aThingInTheirOwnWords), so
        "my reminder", after "Aisha Kamau is waiting", is "their reminder": still hers, never Wanjiru's. This case was set against the older words. */
-    expect(item.decide).toBe('Aisha Kamau is waiting on Upendo Schools for a response to their reminder, since Monday 12 October 2026.');
+    expect(item.decide).toBe('Aisha Kamau is waiting on Upendo Schools for a response to their reminder, since at least Monday 12 October 2026.');
     expect(JSON.stringify(item)).not.toMatch(/\bmy\b/);
   });
   it('the letter keeps "Mr. Baraka" whole', async () => {
     const item = (await wanjirusList()).find((x) => x.decide.includes('proof of payment'))!;
     /* Changed in fix round 27 (37683c388): the holder is in the wait's own sentence now, whole, and the reason says only who cannot move. */
-    expect(item.decide).toBe('Aisha Kamau is waiting on Mr. Baraka for proof of payment, since Monday 12 October 2026.');
+    expect(item.decide).toBe('Aisha Kamau is waiting on Mr. Baraka for proof of payment, since at least Monday 12 October 2026.');
     expect(item.why).toBe('Aisha Kamau cannot move until it is settled.');
     const letter = whatTheLeadsWeeklyReportSays({ weekStart: '2026-10-12', forNextWeek: [{ do: item.decide, why: `${item.why} Once it is settled, I can close it.` }] }, new Date('2026-10-16T14:00:00Z'))!;
     console.log(`WHAT WANJIRU'S LETTER SAYS\n${letter.toDo[0].do} ${letter.toDo[0].why}`);

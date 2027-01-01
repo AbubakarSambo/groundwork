@@ -26,7 +26,7 @@ describe('the sales run, as Bisi who runs it', () => {
       state: 'blocking',
       says: 'Femi Okonkwo is waiting for the bank statements.',
       /* Changed 21 December 2026 (fix plan 15, U2b): the day it was first raised, and no count a row cannot know. */
-      raised: { says: 'This wait began on 16 September.' },
+      raised: { says: 'This wait began on or before 16 September.' },
       timeGiven: 'No time has been given for it.',
       wouldClearIt: 'Femi Okonkwo said, "I will visit a few of them again this week to see if I can collect the statements myself."',
     });

@@ -171,7 +171,7 @@ export function whatIsInTheWay(dependencies: GlanceInput['dependencies'], now: D
     /* The day it began, which reads the same at any hour (request 117, part 9), from the one owner (whenAWaitBegan, D-315A). */
     since: began ? began.toISOString() : null,
     sinceSays: began ? `since ${theDayOfAWait(oldest as any, (d) => theDayInWords(d, now))}` : null,
-    theDayWasSaid: !!(oldest as any)?.waitingSince,
+    theDayWasSaid: began ? !!(oldest as any).waitingSince : undefined,
   };
 }
 

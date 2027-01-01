@@ -147,8 +147,8 @@ describe('decision 93, row 1: the name of the person waiting', () => {
       for (const q of ['where am I needed', 'who is waiting on me']) {
         const b = aBaridi();
         const said = await b.ask(door, 'grace', q);
-        expect(b.given.join('\n')).toContain('Femi Ade has been waiting on you for the signed budget for the Karen shop since 10 September, in the check-in Stock review.');
-        expect(said).toContain('Femi Ade has been waiting on you for the signed budget for the Karen shop since 10 September, in the check-in Stock review.');
+        expect(b.given.join('\n')).toContain('Femi Ade has been waiting on you for the signed budget for the Karen shop since at least 10 September, in the check-in Stock review.');
+        expect(said).toContain('Femi Ade has been waiting on you for the signed budget for the Karen shop since at least 10 September, in the check-in Stock review.');
         expect(said).not.toContain('Somebody in');
       }
     }
@@ -159,7 +159,7 @@ describe('decision 93, row 1: the name of the person waiting', () => {
       for (const q of ['where am I needed', 'who is waiting on me']) {
         const b = aBaridi();
         const said = await b.ask(door, 'miriam', q);
-        expect(said).toContain(`Somebody in ${STOCK} has been waiting on you for the van keys for the Ngong Road route since 12 September.`);
+        expect(said).toContain(`Somebody in ${STOCK} has been waiting on you for the van keys for the Ngong Road route since at least 12 September.`);
         expect(said).not.toContain('Femi');
         /* Femi's name is never given to the model for her either. */
         expect(b.given.length).toBeGreaterThan(0);

@@ -954,6 +954,7 @@ export function whoWaitedOnWhom(handoffs: AHandoff[], r: WhoIsReading): AWait[] 
       /* From the day it started, as they said it, where the record keeps it (waitingSince, D-315A). */
       const since = day(whenAWaitBegan(d as any));
       const sinceSaid = theDayOfAWait(d as any, (x) => saidAsDate(day(x)!));
+      const from = since && (d as any).waitingSince ? ` from ${sinceSaid}` : '';
       const ended = whenAWaitEnded(d);
       const clearedOn = ended?.on ? day(ended.on) : null;
       const cleared = !!ended;
@@ -963,7 +964,7 @@ export function whoWaitedOnWhom(handoffs: AHandoff[], r: WhoIsReading): AWait[] 
         /* "Kevin Odhiambo waited on you for the final prices ... 22 days in all" was a count against Fatuma on his word alone. */
         const account = cleared
           ? (since && clearedOn
-            ? `${who} said the work was waiting${onWhom} for ${what} from ${sinceSaid} until it was cleared on ${saidAsDate(clearedOn)}.`
+            ? `${who} said the work was waiting${onWhom} for ${what}${from} until it was cleared on ${saidAsDate(clearedOn)}.`
             : `${who} said the work was waiting${onWhom} for ${what}, and it has been cleared.`)
           : (since
             ? `${who} ${who === 'You' ? 'say' : 'says'} the work has been waiting${onWhom} for ${what} since ${sinceSaid}.`
@@ -974,7 +975,7 @@ export function whoWaitedOnWhom(handoffs: AHandoff[], r: WhoIsReading): AWait[] 
         ? (since && clearedOn && days === 0
           ? `${who} waited${onWhom} for ${what} on ${saidAsDate(since)}, and it was cleared the same day.`
           : since && clearedOn
-          ? `${who} waited${onWhom} for ${what} from ${sinceSaid} until it was cleared on ${saidAsDate(clearedOn)}${days === null ? '' : `, ${days === 1 ? '1 day' : `${days} days`} in all`}.`
+          ? `${who} waited${onWhom} for ${what}${from} until it was cleared on ${saidAsDate(clearedOn)}${days === null ? '' : `, ${days === 1 ? '1 day' : `${days} days`} in all`}.`
           : `${who} waited${onWhom} for ${what}, and it has been cleared.`)
         : (since
           ? `${who} ${hasHave(who)} been waiting${onWhom} for ${what} since ${sinceSaid}, and it has not been cleared.`

@@ -5,7 +5,7 @@ import { thePromisesSaidDone, whoItWasFor } from '../conversation/a-promise-said
  * DROP ACCESS RUN 1, ITEMS 13, 14 AND 15: GRACE'S MORNING SUMMARY (gw_sweep_drop10, 18 October 2026), from the run's own rows.
  *
  * What Grace read on WhatsApp on Monday 19 October (lead_daily_summary, {{2}}):
- *   "These need you. Joseph is waiting on you for a decision on the KES 4,500 price for Juja Hardware, since Wednesday 14 October.
+ *   "These need you. Joseph is waiting on you for a decision on the KES 4,500 price for Juja Hardware, since at least Wednesday 14 October.
  *    Joseph is waiting on you for approval on the KES 4,500 price for 5 units since Thursday 15 October. You said “I need to decide on
  *    Joseph's pricing request for Juja Hardware”. That was due by Friday 16 October and is three days late. These are overdue on your
  *    team. Joseph said “I'll bring them on Thursday”. That was due by Thursday 15 October and is four days late."
@@ -94,7 +94,7 @@ describe('item 14: one item for one decision, from the record\'s ids', () => {
     expect(o.needsYou).toHaveLength(1);
     expect(o.needsYou[0].about).toEqual({ kind: 'decision', ids: ['86186c63-7d38-4d39-864a-c1ef9234dfe4', '84ac0a7a-8a7b-45c2-9e3e-c23355af1726'] });
     /* Changed 22 November 2026 (release test, bug 34, commit 2b308fa48): this summary speaks with the morning's approved labels (Hafsah, 21 October: "Needs you today:", "Closing:", "Your team:"), the same as the direct morning, so the lead reads one shape every morning. A risk is said under "Your team:" with what is overdue, never with a label of its own. */
-    expect(said(o)).toBe('Needs you today: Joseph is waiting on you for a decision on the KES 4,500 price for Juja Hardware, since Wednesday 14 October. You said you would do it by Friday 16 October, so it is three days late.');
+    expect(said(o)).toBe('Needs you today: Joseph is waiting on you for a decision on the KES 4,500 price for Juja Hardware, since at least Wednesday 14 October. You said you would do it by Friday 16 October, so it is three days late.');
   });
 });
 
@@ -108,7 +108,7 @@ describe('item 15: the risks part says what the record says is at risk', () => {
     const now = new Date('2026-10-26T08:00:00Z');
     const o = await whatIsOutstandingFor(theRecord(now), LEAD, { boards: {} as any, release: new Date('2026-01-01') }, now);
     expect(o.risks).toEqual([]);
-    expect(said(o)).toBe('Needs you today: Joseph is waiting on you for a decision on the KES 4,500 price for Juja Hardware, since Wednesday 14 October. You said you would do it by Friday 16 October, so it is ten days late.');
+    expect(said(o)).toBe('Needs you today: Joseph is waiting on you for a decision on the KES 4,500 price for Juja Hardware, since at least Wednesday 14 October. You said you would do it by Friday 16 October, so it is ten days late.');
   });
   it('when the first part is long, every part still gets its first line before any part gets a second', () => {
     const long = (n: number) => ({ text: `Joseph is waiting on you for thing number ${n}, which has a long description so that it takes up a good part of the room in the message ${'and more words '.repeat(4)}.` });

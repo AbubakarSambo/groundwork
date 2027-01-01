@@ -1,7 +1,7 @@
 import { boardAs, SALES_RUN, BISI, KWAME, type Setup } from './the-switchboards-sections-harness';
 import { theGlanceInASentence } from './the-glance-in-a-sentence';
 
-/** Request 134 item 6: "1 thing is in the way, the oldest being the tax view, waiting since 29 September." */
+/** Request 134 item 6: "1 thing is in the way, the oldest being the tax view, waiting since at least 29 September." */
 const wait = (id: string, from: string, label: string | null, what: string, at: string) => ({
   id, groundId: 'g-1', fromParticipantId: from, onParticipantId: null, onLabel: label, what, status: 'WAITING', blockerKind: null,
   escalatedAt: null, triedSaid: null, dueSaid: null, dueOn: null, namedTheThing: true, sourceCheckInId: null, clearedAt: null, then: null,
@@ -12,11 +12,11 @@ const S: Setup = { ...SALES_RUN, dependencies: [wait('w1', 'p-kwame', 'the tax v
 describe('the header sentence about what is in the way', () => {
   it('says who waits, to the person waiting', async () => {
     const b: any = await boardAs(S, ...KWAME);
-    expect(b.howItIsGoing.glance.inTheWay.says).toBe('One thing is in the way. You have been waiting for the tax view since 29 September.');
+    expect(b.howItIsGoing.glance.inTheWay.says).toBe('One thing is in the way. You have been waiting for the tax view since at least 29 September.');
   });
   it('says who waits, to the lead', async () => {
     const b: any = await boardAs(S, ...BISI);
-    expect(b.howItIsGoing.glance.inTheWay.says).toBe('One thing is in the way. Kwame Mensah has been waiting for the tax view since 29 September.');
+    expect(b.howItIsGoing.glance.inTheWay.says).toBe('One thing is in the way. Kwame Mensah has been waiting for the tax view since at least 29 September.');
   });
   it('never says "the oldest" of one thing, and says nothing is in the way when it is not', () => {
     expect(theGlanceInASentence([], () => null)).toBe('Nothing is in the way.');
