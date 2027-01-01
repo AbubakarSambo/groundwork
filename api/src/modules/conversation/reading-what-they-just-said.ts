@@ -62,7 +62,10 @@ export const READ_THIS_TURN = [
   '                because they are the items it lists, the answer is read from those items, and asking',
   '                the person for it would ask them to count what is already in front of you.',
   '  askedFor      the ids of any FIELDS the message they were answering asked them for, whether or',
-  '                not they answered. None where it asked for something else.',
+  '                not they answered: the one its question is about, or two where it plainly asked',
+  '                for both. None where it asked for something else, and none where it asked about',
+  '                everything at once, such as what is new or how each item stands: that is an',
+  '                opening, and each thing under it is still to be asked.',
   '  cannotSay     the ids of any fields they said they do not know, do not do, or have no way to.',
   '                "I don\'t know" is about what that message asked, and about nothing else: a field',
   '                nobody has asked them for yet is still to be asked. It is an answer, not a blank:',
@@ -138,7 +141,7 @@ export const READ_THIS_TURN_SCHEMA = {
       },
       askedFor: {
         type: 'array',
-        description: 'Field ids the message they were answering asked them for, answered or not. Empty where it asked for something else.',
+        description: 'Field ids the message they were answering asked them for, answered or not. Empty where it asked for something else, or about everything at once.',
         items: { type: 'string' },
       },
       cannotSay: {
