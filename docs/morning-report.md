@@ -1,5 +1,12 @@
 # Morning report
 
+**Sample sentences said colleagues had mentioned somebody, and one promised a private space (1 January 2027). Live behaviour. Local test branch, nothing merged.** The check-in's instructions hold a rule never to say that colleagues mentioned, said or described anything about a person, because the model is not told that. They also held eight sample sentences that say exactly that, such as "This was mentioned by two colleagues." And where somebody asks what Groundwork is, the answer promised "a private space", while another rule says never to call it private.
+1. **The fix.** The sample sentences are deleted, with the explanations that led to them, and the word "private" is gone from that answer. The two rules stay word for word. Three older sample texts that nothing used are deleted too.
+2. **What people notice.** Nobody should be told that a colleague mentioned them. It is not known whether that ever happened from these lines. A person can still be praised for what they say they did.
+3. **Will it run.** The version on production was made active by a deploy, not by hand, so the new words take over by themselves at the next release.
+4. **The five rules.** The lines that caused it are gone (1), and the instructions are shorter (2). One rule is left for what may be said about colleagues (3). Nothing matches words (4). The case is in the spec that covers that rule, and it has not run with the real model yet (5).
+**Tell Hafsah this**: no privacy rule changes. The samples now agree with the rules already there.
+
 **Somebody a concern is about was asked what they were falling short of (1 January 2027). Live behaviour. Local test branch, nothing merged.** In the trial, Nathan had met his numbers, and was asked "What was agreed that your work is falling short of?" and "What did you do, or not do, that helped get it here?" Both take the other side's concern as true.
 1. **The cause.** In "Help someone get back on track", both people were given the same guide, written for the person who raised the concern.
 2. **The fix.** The person who raised it is asked as before. Anybody else is now asked "What was agreed about this work?", "Where is that written down, and have you read it?" and "What has your own part in this been?" The order and the rest of the guide are the same.

@@ -69,7 +69,7 @@ describe('#probing C non-leading own-vs-other guardrail is stated explicitly', (
   it('states plainly that own prior sessions are always fair game', () => {
     const block = ENGINE_RULES.slice(ENGINE_RULES.indexOf('GUARDRAIL - own history vs another'), ENGINE_RULES.indexOf('GUARDRAIL - own history vs another') + 700);
     expect(block).toMatch(/recall and probe freely from THIS person's own prior sessions/);
-    expect(block).toMatch(/degree 1 above is always fair game/);
+    expect(block).toMatch(/that is always fair game/);
   });
 
   it('states plainly that another party\'s account never surfaces, citing THE NARRATION RULE', () => {
