@@ -5,6 +5,7 @@
  *
  *   PART=1/5 npx ts-node -T journey/many-chats/run.ts          one part of the chats of one day
  *   PART=days npx ts-node -T journey/many-chats/run.ts         the chats over three days, alone on their database: a day passes for all at once
+ *   ONLY=office-freely,clinic-vague                            some of the people, by the keys of their sheets
  *   PLAYS=1                                                     how many times each person is played (3 when it is not said)
  *
  * The API must be running on this database, with the settings in .github/workflows/many-chats.yml.
@@ -30,6 +31,8 @@ import { SHEETS } from './sheets';
 
 const OUT = process.env.OUT ?? 'journey/many-chats/out';
 const PLAYS = Number(process.env.PLAYS ?? 3);
+/** Some of the people, by their keys. Everybody when it is not said. */
+const ONLY = (process.env.ONLY ?? '').split(',').filter(Boolean);
 const AT_ONCE = Number(process.env.AT_ONCE ?? 6);
 const MOST_TURNS = 18;
 /** How long a report, and then the patterns, are waited for. */
@@ -157,10 +160,12 @@ async function main() {
   const sheets = [...SHEETS, ...keptBack];
   const faults = sheets.flatMap(faultsIn);
   if (faults.length) throw new Error(`These sheets cannot be counted:\n${faults.join('\n')}`);
+  const unknown = ONLY.filter((k) => !sheets.some((s) => s.key === k));
+  if (unknown.length) throw new Error(`There is no sheet called ${unknown.join(' or ')}.`);
   const overDays = process.env.PART === 'days';
   const [part, of] = overDays ? [1, 1] : (process.env.PART ?? '1/1').split('/').map(Number);
   /* The plays of one person go to different parts, so a part that is slow or fails does not take a whole person with it. */
-  const mine = Array.from({ length: PLAYS }, (_, play) => sheets.filter((s) => (s.way === 'three days') === overDays).map((s, i) => ({ s, play, i }))).flat().filter(({ play, i }) => (i + play) % of === part - 1);
+  const mine = Array.from({ length: PLAYS }, (_, play) => sheets.filter((s) => (s.way === 'three days') === overDays && (!ONLY.length || ONLY.includes(s.key))).map((s, i) => ({ s, play, i }))).flat().filter(({ play, i }) => (i + play) % of === part - 1);
   fs.mkdirSync(`${OUT}/kept-back`, { recursive: true });
   await new Promise<void>((r) => recorder.listen(RECORDER, '127.0.0.1', r));
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error'] });

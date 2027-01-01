@@ -23,15 +23,33 @@ on:
       - "!api/src/modules/conversation/eval-bench/**"
       - "api/journey/whatsapp/**"
       - ".github/workflows/whatsapp-eval.yml"
-  workflow_dispatch: {}
+  # By hand, this check, or the fifty-four chats (many-chats.yml), which are started from here because this file is on main.
+  workflow_dispatch:
+    inputs:
+      what:
+        description: What to run
+        type: choice
+        options: [whatsapp, many chats, "many chats, a trial of four"]
+        default: whatsapp
 
 concurrency:
-  group: whatsapp-eval-${{ github.ref }}
+  group: whatsapp-eval-${{ github.ref }}${{ startsWith(inputs.what, 'many chats') && '-many-chats' || '' }}
   cancel-in-progress: true
 
 jobs:
+  many-chats:
+    name: Many chats
+    if: startsWith(inputs.what, 'many chats')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/many-chats.yml
+    with:
+      trial: ${{ inputs.what == 'many chats, a trial of four' }}
+    secrets: inherit
+
   run:
     name: Office check-in (${{ matrix.code }})
+    if: ${{ !startsWith(inputs.what, 'many chats') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     continue-on-error: ${{ matrix.code != 'this change' }}

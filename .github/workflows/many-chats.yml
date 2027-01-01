@@ -4,15 +4,28 @@ name: The fifty-four chats
 # (api/journey/many-chats/run.ts): three times each on the one call, and once on the live path to
 # compare. Then every chat is counted and judged against the marks fixed before the first run.
 #
-# It is started by hand, because it makes some 6,000 model calls: put the label "play the chats" on
-# a pull request into staging, or run it from the Actions page once this file is on main. Six of the
-# sheets are kept back, and are added to api/journey/many-chats/kept-back/ for a test run only.
+# It is started by hand, because it makes some 6,000 model calls. Six of the sheets are kept back, and
+# are added to api/journey/many-chats/kept-back/ for a test run only.
+#   gh workflow run whatsapp-eval.yml --ref <branch> -f what="many chats, a trial of four"
+#   gh workflow run whatsapp-eval.yml --ref <branch> -f what="many chats"
+# or put the label "play the chats" on a pull request into staging, which plays them all.
 
 on:
   pull_request:
     types: [labeled]
     branches: [staging]
-  workflow_dispatch: {}
+  workflow_call:
+    inputs:
+      trial:
+        description: One play of four people on the one call, and no more
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      trial:
+        description: One play of four people on the one call, and no more
+        type: boolean
+        default: false
 
 concurrency:
   group: many-chats-${{ github.ref }}
@@ -31,14 +44,19 @@ jobs:
       # Five at once keeps to the rate the earlier runs had without being refused.
       max-parallel: 5
       matrix:
-        include:
-          - { path: one call, part: days, plays: 3, name: one-call-days }
-          - { path: one call, part: 1/4, plays: 3, name: one-call-1 }
-          - { path: one call, part: 2/4, plays: 3, name: one-call-2 }
-          - { path: one call, part: 3/4, plays: 3, name: one-call-3 }
-          - { path: one call, part: 4/4, plays: 3, name: one-call-4 }
-          - { path: live, part: days, plays: 1, name: live-days }
-          - { path: live, part: 1/1, plays: 1, name: live-1 }
+        include: >-
+          ${{ fromJSON(inputs.trial && '[
+          {"path": "one call", "part": "days", "plays": 1, "name": "one-call-days"},
+          {"path": "one call", "part": "1/1", "plays": 1, "name": "one-call-1"}
+          ]' || '[
+          {"path": "one call", "part": "days", "plays": 3, "name": "one-call-days"},
+          {"path": "one call", "part": "1/4", "plays": 3, "name": "one-call-1"},
+          {"path": "one call", "part": "2/4", "plays": 3, "name": "one-call-2"},
+          {"path": "one call", "part": "3/4", "plays": 3, "name": "one-call-3"},
+          {"path": "one call", "part": "4/4", "plays": 3, "name": "one-call-4"},
+          {"path": "live", "part": "days", "plays": 1, "name": "live-days"},
+          {"path": "live", "part": "1/1", "plays": 1, "name": "live-1"}
+          ]') }}
 
     services:
       postgres:
@@ -112,6 +130,8 @@ jobs:
         env:
           PART: ${{ matrix.part }}
           PLAYS: ${{ matrix.plays }}
+          # One in the app, one on WhatsApp, one who corrects something, and one over three days.
+          ONLY: ${{ inputs.trial && 'clinic-vague,office-freely,software-corrects,software-three-days' || '' }}
         run: npx ts-node -T journey/many-chats/run.ts
 
       - name: Keep the chats and the API's log
@@ -136,6 +156,7 @@ jobs:
     env:
       GEMINI_PROJECT_ID: ${{ secrets.GEMINI_PROJECT_ID }}
       GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+      CHATS: ${{ inputs.trial && '4' || '54' }}
     defaults:
       run:
         working-directory: api

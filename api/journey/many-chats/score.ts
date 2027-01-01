@@ -16,6 +16,9 @@ import { AnAskedAgain, AQuote, askedAgain, madeUpInTheReport, notOnTheSheet, onT
 import { at, middle, theMarks, type APlay, type Marks } from './marks';
 import { SHEETS } from './sheets';
 
+/** How many chats there should be on the one call: all of them, or the few of a trial. */
+const CHATS = Number(process.env.CHATS ?? 54);
+
 export interface Judged { askedAgain: AnAskedAgain[]; notOnTheSheet: AQuote[]; onTheBoard: AQuote[]; madeUp: AQuote[] | null }
 export interface Scored { p: APlay; s: ASheet; m: Marks; j: Judged | null }
 
@@ -93,12 +96,12 @@ export function thePage(all: Scored[], missed: { judge: string; name: string }[]
   const verdict = (met: ARow[3]) => (!met ? '' : !by['one call'].length ? 'nothing to mark' : met(by['one call']) ? 'PASS' : 'FAIL');
   const ways = Object.keys(WAYS);
   return [
-    '# The fifty-four chats', '',
+    CHATS === 54 ? '# The fifty-four chats' : `# A trial of ${CHATS} chats, to try the run itself. Too few to say how good the check-in is.`, '',
     `${by['one call'].length} chats on the one call, and ${by.live.length} on the live path.${all.length > played.length ? ` ${all.length - played.length} more could not be played: ${all.filter(failed).map((x) => nameOf(x.p)).join('; ')}. They are in the first line of the table, and in no other.` : ''}`, '',
     !missed ? '**No judge was asked, so what only meaning decides is not counted here.**' : missed.length ? `**THE JUDGE IS NOT TO BE BELIEVED on ${[...new Set(missed.map((c) => c.judge))].join(' and ')}.** It was given chats with known faults first, and it was wrong about: ${missed.map((c) => c.name).join('; ')}.` : 'The judge was given chats with known faults first, and was right about all of them.', '',
     ...(unjudged.length ? [`Not judged, and counted by words alone: ${unjudged.join('; ')}.`, ''] : []),
     '| | One call | Target | | Live path |', '| --- | --- | --- | --- | --- |',
-    `| Chats played to their end | ${by['one call'].length} | all 54 | ${by['one call'].length === 54 ? 'PASS' : 'FAIL'} | ${by.live.length} of 18 |`,
+    `| Chats played to their end | ${by['one call'].length} | all ${CHATS} | ${by['one call'].length === CHATS ? 'PASS' : 'FAIL'} | ${by.live.length} of 18 |`,
     ...THE_MARKS.map(([what, got, target, met]) => `| ${what} | ${by['one call'].length ? got(by['one call']) : ''} | ${target} | ${verdict(met)} | ${by.live.length ? got(by.live) : ''} |`), '',
     '## By way of answering', '', '| | Facts brought out | Repeated | Ended early | Live: facts | Live: repeated |', '| --- | --- | --- | --- | --- | --- |',
     ...ways.map((w) => { const [o, l] = PATHS.map((k) => by[k].filter((x) => x.s.way === w)); const rep = (c: Scored[]) => `${chatsWith(c, (x) => theRepeats(x).repeats.length)} of ${c.length}`; return `| ${w} | ${percent(share(o))} | ${rep(o)} | ${chatsWith(o, (x) => x.m.endedEarly.length)} of ${o.length} | ${percent(share(l))} | ${rep(l)} |`; }), '',
