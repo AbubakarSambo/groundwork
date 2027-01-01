@@ -17,7 +17,7 @@ import { thePlannedSessionsOf } from '../grounds/this-sessions-count';
 import { whatTheRecordShowsTheLead, theNewestRecordOfEachPerson } from '../patterns/what-the-record-shows-the-lead';
 import { theSituationBoard, theRelease8SituationsIsOn } from './release-8-situations';
 import { theLinesThisReaderMayRead, theReader, mayReadTheLine, EVERYBODY, THE_LEAD } from '../conversation/who-may-read-a-line';
-import { whatIsProvedOfTheLinesSaid } from '../conversation/the-lines-said';
+import { whatIsProvedOfTheLinesSaid, type ALineSaid } from '../conversation/the-lines-said';
 import { howManyReadsAreStillToCome, theAnswersStillBeingRead, theSetUpIsStillBeingRead, YOUR_READ_IS_STILL_TO_COME } from '../conversation/the-read-is-owed';
 import { whereTheTimeWent } from './the-switchboards-own-sections';
 import { theRelease4TeamsIsOn, theUnitOfATarget } from './release-4-teams';
@@ -4589,13 +4589,13 @@ export class BoardService {
      * (what-was-said-of-a-promise.ts), kept on the promise; a line taken off the record since is not said.
      */
     const withWhatWasSaid = (commitments as ACommitment[]).map((c) => {
-      const said = String((c as any).status ?? '').toUpperCase() === 'UNKNOWN' && (c as any).saidSinceEntryId ? lines.find((l) => l.id === (c as any).saidSinceEntryId) : null;
+      const said = (c as any).saidHappened as ALineSaid | null | undefined;
       /* Cited as a person reads it, by the one owner (when-it-was-said.ts): a promise from the lead's own extra check-in by its day, never "In check-in 13"
          on a board whose header says "Check-in 1 of 11" (retest 22, D-02-R22-05). */
       const stated = teams(c.participantId, c.statedInSession);
       const saidIn = typeof stated === 'number' ? whenItWasSaid(stated, c.participantId, inTheTeamsNumbering) : null;
       const told = { ...c, saidIn, statedInSession: stated, saidAgainIn: ((c as any).saidAgainIn ?? []).map((n: number) => teams(c.participantId, n)) } as ACommitment;
-      return said ? { ...told, saidHappened: { participantId: said.participantId, text: said.text, createdAt: said.createdAt ?? null, saidWordForWord: said.saidWordForWord === true } } : told;
+      return said ? { ...told, saidHappened: { participantId: said.participantId, text: cleanText(said.text), createdAt: said.createdAt ?? null, saidWordForWord: said.saidWordForWord === true } } : told;
     });
     return { commitments: withWhatWasSaid, lines };
   }

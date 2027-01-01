@@ -4,10 +4,17 @@ jest.mock('../account/the-account', () => ({
       id: 'pr-naivas', participantId: 'p-wairimu', text: 'I will confirm the Naivas re-pick myself', status: 'DONE', settledBy: 'SAID',
       settledWords: 'About the Naivas re-pick, Wairimu confirmed it on Monday.', settledAt: new Date('2027-01-18T09:00:00Z'),
       settledWordsOn: new Date('2027-01-22T08:00:00Z'), settledByParticipantId: 'p-achieng',
+    }, {
+      id: 'pr-email', participantId: 'p-wairimu', text: 'I will send the committee a fifth email', status: 'UNKNOWN',
+      saidHappened: { id: 'e-not-sent', participantId: 'p-wairimu', text: 'I decided against sending another email.', createdAt: new Date('2027-01-20T09:00:00Z'), saidWordForWord: true },
+    }, {
+      id: 'pr-slots', participantId: 'p-wairimu', text: 'I will book the slots', status: 'UNKNOWN',
+      saidHappened: { id: 'e-slots', participantId: 'p-achieng', text: 'The slots were never booked.', createdAt: new Date('2027-01-20T09:00:00Z'), saidWordForWord: true },
     }],
   }),
 }));
 import { withTheWaitsNow } from './the-waits-in-what-the-record-shows';
+import { overTimeForThisReader } from './what-the-record-shows-over-time';
 
 /*
  * D-02-R29-01. The cold room report served "It was done on Friday 22 January, as Wairimu said, ..." from the sentence it stored when first
@@ -40,6 +47,40 @@ describe('Over time in the report says each promise as it stands now', () => {
     expect(say).toContain('Monday 18 January');
     expect(say).not.toContain('Friday 22 January, as Participant A said');
     expect(say).not.toContain('I confirm it myself');
+  });
+});
+
+/*
+ * 1 January 2027. Ngozi said in check-in 3 that she had decided against the fifth email. The board said so; the report beside it said "Nobody
+ * has said yet whether it happened". Both read the line the account holds on the promise. Read through the second rebuild the report makes for
+ * its reader, where it was lost again.
+ */
+describe('a promise still open says what was last said of it, in the report as on the board', () => {
+  const served = async (reader: { isLead: boolean; participantId: string }) => {
+    const prisma: any = {
+      groundParticipant: { findMany: async () => [
+        { id: 'p-achieng', partyType: 'INITIATOR', createdAt: new Date('2027-01-01'), user: { firstName: 'Achieng', lastName: 'Odhiambo' } },
+        { id: 'p-wairimu', partyType: 'PARTICIPANT', createdAt: new Date('2027-01-02'), user: { firstName: 'Wairimu', lastName: 'Kamau' } },
+      ] },
+      groundDependency: { findMany: async () => [] },
+      checkIn: { findMany: async () => [] },
+    };
+    const row = (id: string, what: string) => ({ id, participantId: 'p-wairimu', who: 'Participant A', what, when: null, statedInSession: 1, restatedIn: [], status: 'UNKNOWN', theySaidIt: true, settledBy: null, say: 'Nobody has said yet whether it happened.' });
+    const stored: any = { sessions: 2, dependencies: [], commitments: [row('pr-email', 'I will send the committee a fifth email'), row('pr-slots', 'I will book the slots')], stillOpen: [], toSettleFirst: [], patterns: [], gaps: [], cannotTellYou: [] };
+    return (overTimeForThisReader(await withTheWaitsNow(prisma, 'g-credit', stored, reader), reader)!.commitments as any[]).map((c) => c.say);
+  };
+
+  it('the lead reads what each person said', async () => {
+    const [email, slots] = await served({ isLead: true, participantId: 'p-achieng' });
+    expect(email).toContain('Participant A said on 20 January, "I decided against sending another email."');
+    expect(slots).toContain('You said on 20 January, "The slots were never booked."');
+    expect(`${email} ${slots}`).not.toMatch(/nobody has said/i);
+  });
+
+  it('the person who made it reads their own words, and never what somebody else said of it', async () => {
+    const [email, slots] = await served({ isLead: false, participantId: 'p-wairimu' });
+    expect(email).toContain('You said on 20 January, "I decided against sending another email."');
+    expect(slots).not.toContain('never booked');
   });
 });
 

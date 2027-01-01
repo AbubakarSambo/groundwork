@@ -68,6 +68,8 @@ export interface ACommitmentOverTime {
   /** When the words that settled it were said (the settling line's day); settledAt is the day it was done. */
   settledWordsOn?: Date | string | null;
   fromAPaste?: boolean;
+  /** What was last said of it while it is open, put here when it is served and already cut to its reader, so a second rebuild says the same. */
+  saidHappened?: { who: string; day: string | null; words: string | null; saidWordForWord?: boolean | null } | null;
   /**
    * The lead's label as the report is written (the party label, so the wrapper swaps in the lead's
    * name, or "you" for the lead themselves). The sentence names the lead with it, never "the lead".
@@ -1088,9 +1090,10 @@ export function theCommitmentsAsThePromisesStand(
   return stored.map((row) => {
     const p = row?.id ? held.get(row.id) : undefined;
     /* And its day, and its words as an action: a promise moved to another day is said with the new day (retest 43, D-03-R41-02). */
-    const c = p ? { ...row, what: p.text, ...(p.whenSaid !== undefined ? { when: p.whenSaid } : {}), ...(p.action !== undefined ? { action: p.action } : {}), status: p.status, settledBy: p.settledBy, settledWords: p.settledWords ?? null, settledAt: p.settledAt, settledByWho: p.settledByWho ?? null, settledWordsOn: p.settledWordsOn ?? null } : row;
+    const saidHappened = (row?.id && opts.saidHappened?.get(row.id)) || row?.saidHappened || null;
+    const c = p ? { ...row, saidHappened, what: p.text, ...(p.whenSaid !== undefined ? { when: p.whenSaid } : {}), ...(p.action !== undefined ? { action: p.action } : {}), status: p.status, settledBy: p.settledBy, settledWords: p.settledWords ?? null, settledAt: p.settledAt, settledByWho: p.settledByWho ?? null, settledWordsOn: p.settledWordsOn ?? null } : row && { ...row, saidHappened };
     return c && typeof c.what === 'string' && typeof c.who === 'string' && typeof c.theySaidIt === 'boolean'
-      ? theirOwnAsYou({ ...c, say: aCommitmentSaid({ ...theirOwnAsYou(c, opts.readerParticipantId), restatedIn: c.restatedIn ?? [], saidHappened: (c.id && opts.saidHappened?.get(c.id)) || null }, sessionsSoFar) }, opts.readerParticipantId)
+      ? theirOwnAsYou({ ...c, say: aCommitmentSaid({ ...theirOwnAsYou(c, opts.readerParticipantId), restatedIn: c.restatedIn ?? [], saidHappened: c.saidHappened }, sessionsSoFar) }, opts.readerParticipantId)
       : c;
   }) as ACommitmentOverTime[];
 }

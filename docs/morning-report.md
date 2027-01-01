@@ -1,5 +1,15 @@
 # Morning report
 
+## The report says what was last said of a promise, as the board does (1 January 2027)
+
+In the saved run of the 24 scenarios, Ngozi said in check-in 3 that she had decided against the fifth email. The lead's board said so. The lead's report said "Nobody has said yet whether it happened." This is a live fault: the report never looked at what was last said of a promise that is still open.
+
+Now the account holds that line on the promise, and both the board and the report read it there. A person's own report uses only their own words about their promise, never what a colleague or the lead said of it. No privacy rule changed.
+
+The five rules. The cause is fixed, for every open promise in every report. The board's own look-up of the line is gone, so one place finds it. Nothing matches words. The tests read the report as the lead and as the person who made the promise, through the second rebuild where it was lost again. It also reaches everybody who reads the account, cut by the one rule of who may read a line.
+
+**Tell Hafsah this**: the report and the board now say the same thing about a promise somebody has spoken of since.
+
 ## PR 565 is on staging, and one limit is not proven yet (1 January 2027)
 
 Model B, the session that tests and merges, merged PR 565 (the safety fixes) into staging. Abubakar had given a general permission to merge to staging if everything checks out, and did not name 565. The 24 scenarios passed inside their limits, with privacy 24 of 24. The WhatsApp check was red. Model B judged that its faults are the old conversation's, because the run without these fixes has them too, and merged on that judgement. Production has not changed and needs Abubakar's yes.
