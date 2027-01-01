@@ -109,7 +109,11 @@ jobs:
       - name: Database
         run: npx prisma migrate deploy
 
+      # TEST ONLY, NOT FOR MERGE: Groundwork runs on this model. The officers, and the reading of their chats, are played by the next
+      # step, which keeps the model they have always had, so only Groundwork differs from the earlier rounds.
       - name: Start the API
+        env:
+          GEMINI_MODEL: gemini-3.8-flash
         run: |
           npm run build
           node dist/main > api.log 2>&1 &
