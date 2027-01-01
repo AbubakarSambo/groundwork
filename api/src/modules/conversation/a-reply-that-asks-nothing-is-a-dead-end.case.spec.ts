@@ -90,7 +90,7 @@ describe('a reply that asks nothing is a dead end', () => {
     const SERVICE = readFileSync(join(__dirname, 'conversation.service.ts'), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     const checks = SERVICE.indexOf('const theChecks = async');
-    const at = SERVICE.indexOf('if (isADeadEnd(screened.text, closingNow)) await ask(ASK_SOMETHING_OR_CLOSE);');
+    const at = SERVICE.indexOf('if (isADeadEnd(screened.text, closingNow) && styleAndRepeats) await ask(ASK_SOMETHING_OR_CLOSE);');
     expect(at).toBeGreaterThan(checks);
     expect(SERVICE).not.toMatch(/it stands as written/);
     expect(SERVICE).not.toMatch(/withAQuestion\(screened\.text/);
@@ -111,7 +111,7 @@ describe('the model closed and the product did not', () => {
   const SRC = require('node:fs')
     .readFileSync(require('node:path').join(__dirname, 'conversation.service.ts'), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-  const AT = "if (!sessionComplete && !leavingEarlyHandled && !aTurnTheyCanAnswer(aiTurn.content ?? '') && !((theyAskedUs || leanIsOnForThisProcess()) && aiTurn.content?.trim()))";
+  const AT = "if (!sessionComplete && !leavingEarlyHandled && !aTurnTheyCanAnswer(aiTurn.content ?? '') && !((heard ? (heard as TheOneTurn).asksNothing : theyAskedUs || leanIsOnForThisProcess()) && aiTurn.content?.trim()))";
 
   /* Changed in the Halden round 3, group 12 review: it pinned "it stands as written". A refused close that asks nothing is never sent. */
   it('is caught after the close machinery has ruled, and the model is asked for the next question, told the check-in is not over', () => {
@@ -121,9 +121,9 @@ describe('the model closed and the product did not', () => {
     expect(at).toBeGreaterThan(SRC.indexOf('let sessionComplete = close.ready'));
     const block = SRC.slice(at, at + 2200);
     expect(block).toContain('const theCloseWasRefused = signalled && !close.ready;');
-    expect(block).toContain('askOnceMore(askedOnceMoreBecause(whyTheGuardsCut, { mayClose: !theCloseWasRefused }))');
+    expect(block).toContain('askOnceMore(askedOnceMoreBecause(whyTheGuardsCut, { mayClose: !theCloseWasRefused && !oneCall }))');
     /* And if it still asks nothing, it closes in the model's own words, unless they had asked us something, or a check took the model's question out. */
-    expect(block).toContain('sessionComplete = !theyAskedUs && !(itWasStillAsking && itsOwnClose);');
+    expect(block).toContain('sessionComplete = !oneCall && !theyAskedUs && !(itWasStillAsking && itsOwnClose);');
     expect(block).not.toContain('withAQuestion(');
   });
 

@@ -129,6 +129,18 @@ describe('"that was meant for me only" takes his note out of the check-in, and h
     expect(said).toBe('I have taken "Between us, I think Brian overspent on the new chairs" out of the Office move check-in, so nobody else in it can read it now. I have kept it here as a private note for you instead, and nobody else can read it.\n\nThe rest of that message stays in the check-in for the team: "Movers confirmed for the 20th, deposit is 40,000".');
   });
 
+  it('a note that runs past the part he names leaves too, and so does the list one call keeps, which may say it in its own words', async () => {
+    const { prisma, turns, checkIn } = aRecord();
+    const PART = 'Between us, I think Brian overspent on the new chairs.';
+    turns[1].content = `Movers confirmed for the 20th. ${PART}`;
+    checkIn.whatWeHave.claims = [{ id: 'i1-1', item: 'i1', said: `Movers confirmed for the 20th. ${PART}`, session: 1 }, { id: 'i2-1', item: 'i2', said: 'The keys are with Wanjiru', session: 1 }];
+    checkIn.whatWeHave.items = [{ id: 'i1', item: 'Brian spending too much on chairs', notKnown: [], stillOpen: [] }];
+    checkIn.whatWeHave.put = [{ item: 'i1', asks: 'amount' }];
+    await takeItOutOfTheCheckIn(prisma, { turnId: 't-note', checkInId: 's-office-move', words: PART, kept: 'Movers confirmed for the 20th.' });
+    expect(JSON.stringify(checkIn.whatWeHave)).not.toMatch(/Brian|chairs/);
+    expect(checkIn.whatWeHave.claims.map((c: any) => c.id)).toEqual(['i2-1']);
+  });
+
   it('a part the model did not copy from the message as written means the whole message', async () => {
     const { prisma } = aRecord();
     const engine = { extract: jest.fn(async () => ({ takes_back: true, which: 1, private_part: 'something about receipts' })) };

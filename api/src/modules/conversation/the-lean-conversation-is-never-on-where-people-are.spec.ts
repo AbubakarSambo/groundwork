@@ -4,6 +4,7 @@ import { HERS_TO_DRAW } from './a-verdict-is-not-a-question';
 import { IT_NAMED_THE_UNTOLD_NUMBER } from './an-untold-goals-number-is-not-said';
 import { SAY_THE_DATE } from './a-period-is-not-a-day';
 import { A_STANDING_IS_NOT_A_TARGET } from './where-you-are-is-not-what-you-aim-at';
+import { THEY_CORRECTED_YOU } from './asked-twice-and-told-no-twice';
 import { ASK_ONE_THING } from './a-turn-asks-one-thing';
 import { askedOnceMoreBecause } from './nobody-is-left-looking-at-a-paragraph';
 
@@ -46,7 +47,7 @@ describe('a second try the lean conversation does not make', () => {
     const s = service();
     expect(await s.aSecondTry('ci-1', 'THE WORK', ASK_ONE_THING, [])).toBe('');
     expect(s.anthropic.respond).not.toHaveBeenCalled();
-    for (const kept of [HERS_TO_DRAW, IT_NAMED_THE_UNTOLD_NUMBER, SAY_THE_DATE('end of year', 'Thursday 31 December'), A_STANDING_IS_NOT_A_TARGET(4, 6), askedOnceMoreBecause([], { mayClose: false })]) {
+    for (const kept of [HERS_TO_DRAW, IT_NAMED_THE_UNTOLD_NUMBER, THEY_CORRECTED_YOU, SAY_THE_DATE('end of year', 'Thursday 31 December'), A_STANDING_IS_NOT_A_TARGET(4, 6), askedOnceMoreBecause([], { mayClose: false })]) {
       await s.aSecondTry('ci-1', 'THE WORK', kept, []);
       expect(s.anthropic.respond).toHaveBeenLastCalledWith(`THE WORK\n\n${kept}`, []);
     }

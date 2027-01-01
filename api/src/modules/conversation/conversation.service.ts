@@ -89,7 +89,8 @@ import { askWhereTheNumberStands, saysWhereItStands } from './a-number-with-no-s
 import { aNumberMadeOfParts, howTheNumbersSit } from '../reports/do-the-parts-add-up-to-the-whole';
 import { somethingTheyCouldNotHaveSaid } from './something-they-could-not-have-said-themselves';
 import { movedTheirTargetToWhereTheyAre, A_STANDING_IS_NOT_A_TARGET } from './where-you-are-is-not-what-you-aim-at';
-import { leanIsOnForThisProcess, aSecondTryTheLeanVersionKeeps, THE_LEAN_CORE } from './the-lean-conversation';
+import { leanIsOnForThisProcess, aSecondTryTheLeanVersionKeeps, THE_LEAN_CORE, today } from './the-lean-conversation';
+import { theOneTurn, withTheList, type TheOneTurn } from './one-call-hears-the-check-in';
 import { whatToDoAboutTheirDeadline, theDateItHadToSay, didNotSayTheDate, SAY_THE_DATE, theQuestionTheProductAsks, repeatsTheInstruction } from './a-period-is-not-a-day';
 import { theNumbersDoNotMeet, askWhichItIs, theNumbersIn } from './the-numbers-do-not-meet';
 import { thePeriodTheyNamed } from './when-words-mean-a-date';
@@ -2906,10 +2907,15 @@ export class ConversationService {
      */
     const answersTheOfferShowing = anAnswerToTheIdeaOffer(message)
       && ((await (this.prisma as any).workItem?.count?.({ where: { groundId: checkIn.groundId, kind: 'idea-offered', ownerParticipantId: (checkIn as any).participantId ?? '' } })?.catch?.(() => 0)) ?? 0) > 0;
-    if (!answersTheOfferShowing && !unanswered) {
-      this.noteWhatTheySaid(checkIn.id, message).catch((err: any) =>
-        this.logger?.warn?.(`Notes not updated for ${checkIn.id}: ${err?.message}`));
-    }
+    /* ONE CALL HEARS THIS CHECK-IN (one-call-hears-the-check-in.ts): it keeps the list itself, so nothing notes the message apart from it. Setup, a clarification, a self-correction and a finished check-in stay as they are, and so does the team baseline, below. */
+    const oneCallMayHearIt = leanIsOnForThisProcess() && checkIn.status !== CheckInStatus.COMPLETED && !(checkIn as any).isSelfCorrection && !(checkIn as any).isClarification && !(checkIn as any).isSetup;
+    const noteIt = () => {
+      if (!answersTheOfferShowing && !unanswered) {
+        this.noteWhatTheySaid(checkIn.id, message).catch((err: any) =>
+          this.logger?.warn?.(`Notes not updated for ${checkIn.id}: ${err?.message}`));
+      }
+    };
+    if (!oneCallMayHearIt) noteIt();
     const composedBefore = await this.composeSystemPrompt(checkIn, message);
     const anchored = this.theAnchorWeekWords(checkIn.id);
     /* The team baseline learns how their work looks; it does not turn a period into a date or hold what they said against a number. */
@@ -2965,13 +2971,15 @@ export class ConversationService {
     }
 
     /* A promise named only by "it" or "that" is asked once what it is, when nothing else is being asked this turn (a-vague-promise-says-what-it-is). */
-    const whatItIs = inTheBaseline || aboutTheirDeadline || numbersGap ? null : askWhatItIs(message, repliesInThisCheckIn);
+    const whatItIs = oneCallMayHearIt || inTheBaseline || aboutTheirDeadline || numbersGap ? null : askWhatItIs(message, repliesInThisCheckIn);
     if (whatItIs) this.logger.log(`Check-in ${checkIn.id}: a promise named only by a pronoun; asking once what it is.`);
     /* Their answer to that question is marked, so the promise keeps it in their words. */
     const lastReply = await Promise.resolve((this.prisma.conversationTurn as any).findFirst?.({ where: { checkInId: checkIn.id, role: TurnRole.AI }, orderBy: { createdAt: 'desc' }, select: { content: true } }))
       .catch(() => null) as { content: string | null } | null;
     const saysWhatItIs = askedWhatItIs(lastReply?.content ?? '');
     /* No question limit and no forced close: the model offers to wrap up in its own words, and closes when it has what it needs (a-short-day.ts). */
+    const oneCall = oneCallMayHearIt && !inTheBaseline && !anchored.before.length && !anchored.last;
+    if (oneCallMayHearIt && !oneCall) noteIt();
     const fullSystem = [composed, inTheBaseline ? null : A_SHORT_DAY, inTheBaseline ? null : aboutTheirDeadline, numbersGap ? askWhichItIs(numbersGap) : null, whatItIs, inTheBaseline || (checkIn as any).isSelfCorrection ? null : checkIn.status === CheckInStatus.COMPLETED ? IT_IS_FINISHED_ALREADY : HOW_A_CHECK_IN_ENDS]
       .filter(Boolean)
       .join('\n\n')
@@ -2979,9 +2987,11 @@ export class ConversationService {
       + (anchored.last ? `\n\n${anchored.last}` : '')
       /* What happened to the offer they just answered is about this turn alone, so it is the very last thing read. */
       + (whatTheyAgreedTo ? `\n\n${whatTheyAgreedTo}` : '');
-    this.setThePromptForThisTurn(checkIn.id, fullSystem);
+    /* The one call's instructions say how it asks and how it ends, so it is given only what is about this message. */
+    const theSystem = oneCall ? [composed, aboutTheirDeadline, numbersGap ? askWhichItIs(numbersGap) : null, whatTheyAgreedTo].filter(Boolean).join('\n\n') : fullSystem;
+    this.setThePromptForThisTurn(checkIn.id, theSystem);
     /* What this turn is written with: the same, and what a correction changed once it is written (putItRightFirst). */
-    let systemNow = fullSystem;
+    let systemNow = theSystem;
 
     // Persist the person's turn.
     /* Mark the turn when it answers an idea offer that is showing (the turn's own `stage`, which no person's turn used), so no later read has to guess from the words alone. The words are stored as typed. */
@@ -3040,36 +3050,51 @@ export class ConversationService {
     let theyAskedUs = false;
     /* And the model's own reply asked them something: whatever a check then took out of it, the model did not end the conversation. */
     let itWasStillAsking = false;
+    /* What the one call heard, and the messages it read: the list is kept from it when the reply is saved. */
+    let heard: TheOneTurn | null = null;
+    let whatItRead: { id: string; role: TurnRole; content: string | null }[] = [];
     {
       const turns = await this.prisma.conversationTurn.findMany({ where: { checkInId: checkIn.id }, orderBy: { createdAt: 'asc' } });
       const ourLastTurn = [...turns].reverse().find((t) => t.role === TurnRole.AI);
-      const whatTheyMeant = ourLastTurn ? this.whatTheyMean(message, ourLastTurn.content).catch(() => null) : Promise.resolve(null);
+      const whatTheyMeant = !ourLastTurn ? Promise.resolve(null)
+        /* The one call says what they mean itself; what the door has read already costs nothing. */
+        : oneCall ? Promise.resolve(theReadingAlreadyMade(message)).then((r) => r?.means ?? null).catch(() => null)
+        : this.whatTheyMean(message, ourLastTurn.content).catch(() => null);
       const history = theConversationSoFar(turns);
       /* After the read-back, a correction is answered on the line it names, through the claim probe (the-read-back.ts). */
       const answeredOnItsLine = (await this.aCorrectionOfTheReadBack(checkIn as any, personTurn.id, message).catch(() => null))
-        ?? (await this.aTypedFinish(turns, message, whatTheyMeant).catch(() => null));
+        ?? (oneCall ? null : await this.aTypedFinish(turns, message, whatTheyMeant).catch(() => null));
+      const kept = oneCall ? await this.prisma.checkIn.findUnique({ where: { id: checkIn.id }, select: { whatWeHave: true, closeHeldAt: true } }).catch(() => null) : null;
+      whatItRead = turns;
+      /* The reply, with what was added to the prompt: from the one call, or as before where this check-in is not heard by it or it gave nothing. */
+      const theReply = async (added = ''): Promise<string> => {
+        const system = added ? this.keptForTheLeakCheck(checkIn.id, `${systemNow}\n\n${added}`) : systemNow;
+        const turn = oneCall ? await theOneTurn(this.anthropic, { system, history, soFar: (kept?.whatWeHave as unknown as WhatWeHave) ?? null, readBack: !!kept?.closeHeldAt, mayAskAgain: !!aboutTheirDeadline }) : null;
+        if (turn) heard = turn;
+        return turn?.raw ?? this.anthropic.respond(system, history);
+      };
       /*
        * Another of theirs coming is answered with this one, which is kept above and read with it (in-the-order-they-came.ts). It gives way while it
        * is only words: never where their message decided something (a yes or a no to an offer, or that they are done), because this reply says so.
        */
       const line = offerAnswered.forTheModel || offerAnswered.weSay || answeringAnOffer || askedToFinish([message]) ? null : how.line;
       /* A correction is written before the reply that speaks of it, and the reply is told what was written. A door that read the message knows it is one already; in the app the draft is begun meanwhile, and begun again. */
-      const itIsACorrection = async () => !answeredOnItsLine && !(checkIn as any).isSetup && (await whatTheyMeant)?.kind === 'correction';
-      const putItRightFirst = async () => { systemNow = `${fullSystem}\n\n${await this.whatTheirCorrectionChanged(checkIn as any, personTurn.id, message)}`; this.setThePromptForThisTurn(checkIn.id, systemNow); };
+      const itIsACorrection = async () => !answeredOnItsLine && !(checkIn as any).isSetup && ((await whatTheyMeant)?.kind === 'correction' || !!heard?.correctedYou);
+      const putItRightFirst = async () => { systemNow = `${theSystem}\n\n${await this.whatTheirCorrectionChanged(checkIn as any, personTurn.id, message)}`; this.setThePromptForThisTurn(checkIn.id, systemNow); };
       const aDoorReadIt = !line?.waits() && !!(await theReadingAlreadyMade(message)?.catch(() => null))?.means;
       if (aDoorReadIt && await itIsACorrection()) await putItRightFirst();
       const drafted = answeredOnItsLine
         ?? (line?.waits() ? null : await Promise.race([
-          how.streamDraft
+          oneCall ? theReply() : how.streamDraft
             ? this.streamTheDraft(checkIn as any, systemNow, history, turns, message, how.streamDraft)
-            : this.anthropic.respond(systemNow, history),
+            : theReply(),
           ...(line ? [line.comes().then(() => null)] : []),
         ]));
       if (drafted === null) return GAVE_WAY;
       let rawReply: string = drafted;
       if (!aDoorReadIt && await itIsACorrection()) {
         await putItRightFirst();
-        rawReply = await this.anthropic.respond(systemNow, history);
+        rawReply = await theReply();
       }
       theyAskedUs = checkIn.status === CheckInStatus.COMPLETED || ['question', 'help', 'how_to'].includes((await whatTheyMeant)?.kind ?? '');
       /* The conversation without a question of ours that is still open: what every check for a question asked before reads. */
@@ -3084,7 +3109,7 @@ export class ConversationService {
        */
       if (!forHumans(rawReply).trim()) {
         this.logger.warn(`Check-in ${checkIn.id}: the model returned nothing; asking once more.`);
-        rawReply = await this.anthropic.respond(systemNow, history).catch(() => rawReply);
+        rawReply = await theReply().catch(() => rawReply);
       }
       /* Read on the model's own words, before anything strips its marks: whether it says this reply asked the role (N-ROLE-ASKED). */
       itAskedTheRole = theModelSaidItAskedTheRole(rawReply);
@@ -3173,7 +3198,7 @@ export class ConversationService {
       let screened = screen(stripped.text, known, readerName, conversationSoFar);
       /* The model asked once more, with one instruction, and its reply screened and saved by the same steps as this one. */
       askOnceMore = async (instruction: string) => {
-        const again = this.withTheLeadsQuestionsWhereMarked(checkIn.id, await this.aSecondTry(checkIn.id, systemNow, instruction, history).catch(() => ''));
+        const again = this.withTheLeadsQuestionsWhereMarked(checkIn.id, await this.aSecondTry(checkIn.id, systemNow, instruction, history, oneCall).catch(() => ''));
         if (!forHumans(again).trim()) return { text: '', closes: false, askedTheRole: false };
         const second = screen(withoutQuotesTheyDidNotSay(forHumans(again), quotable), known, readerName, conversationSoFar).text;
         return { text: await this.theTurnAsItIsSaved(checkIn as any, second), closes: textHadCloseMarker(again), askedTheRole: theModelSaidItAskedTheRole(again) };
@@ -3230,7 +3255,7 @@ export class ConversationService {
       {
         const theirTurnsHere = [...turns.filter((t) => t.role === TurnRole.PERSON).map((t) => t.content ?? ''), message];
         const cleaned = withoutAnAnswerToItsOwnQuestion(withoutTheirWordsHandedBack(screened.text, theirTurnsHere));
-        if (cleaned !== screened.text && cleaned.trim()) {
+        if (!oneCall && cleaned !== screened.text && cleaned.trim()) {
           this.logger.warn(`Check-in ${checkIn.id}: a reply handed their words back or answered its own question; that part came out.`);
           screened = { ...screened, text: cleaned };
         }
@@ -3246,7 +3271,7 @@ export class ConversationService {
        */
       const askedBefore = turnsAnswered.filter((t) => t.role === TurnRole.AI);
       const lastAi = askedBefore.length ? (askedBefore[askedBefore.length - 1].content ?? null) : null;
-      const notRepeated = notTheSameAsLastTime(screened.text, lastAi, askedBefore.length);
+      const notRepeated = oneCall ? screened.text : notTheSameAsLastTime(screened.text, lastAi, askedBefore.length);
       if (notRepeated !== screened.text) {
         this.logger.warn(`Check-in ${checkIn.id}: a reply repeated the previous one word for word; replaced.`);
         screened.text = notRepeated;
@@ -3281,6 +3306,12 @@ export class ConversationService {
        * cuts), and otherwise the first reply stands with its fallbacks, as each check did before.
        */
       const dateItHadToSay = inTheBaseline ? null : theDateItHadToSay(message, new Date(), repliesInThisCheckIn);
+      /*
+       * WHERE ONE CALL HEARS THE CHECK-IN, ONLY THE FIVE THAT PROTECT SOMEBODY RUN: a verdict on somebody who is not there, a goal they have not
+       * been told, a thing they corrected asked about again, a date it had to say, and a target moved to where they stand. It knows what it has
+       * asked and chooses its own words, so every check on a question asked before or on style is for the others.
+       */
+      const styleAndRepeats = !oneCall;
       const theChecks = async (start: typeof screened, ask: (instruction: string) => Promise<string>, secondLook = false): Promise<typeof screened> => {
         let screened = start;
         /*
@@ -3290,7 +3321,7 @@ export class ConversationService {
          * call of its own, and a second reply is kept only if it asks or closes. Whatever still asks nothing when the turn is saved is asked
          * for once more there (sendMessage, "never sent").
          */
-        if (isADeadEnd(screened.text, closingNow)) await ask(ASK_SOMETHING_OR_CLOSE);
+        if (isADeadEnd(screened.text, closingNow) && styleAndRepeats) await ask(ASK_SOMETHING_OR_CLOSE);
 
         /*
          * ASKED AGAIN AFTER A REAL ANSWER. The two guards above catch a third ask and a refusal. Run 10 (21
@@ -3299,7 +3330,7 @@ export class ConversationService {
          * answered, and what was said; a reply that asks about one of them is told so once, and if it
          * asks again the question comes out. See what-this-session-has-covered.
          */
-        if (earlierAsks.length) {
+        if (earlierAsks.length && styleAndRepeats) {
           const answeredHere = await this.whatThisSessionHasAnswered(checkIn.id).catch(() => [] as { thing: AThingToCover; answer: string }[]);
           const askedAgain = answeredHere.find((a) => askedAbout(a.thing, screened.text) && /\?/.test(screened.text));
           if (askedAgain) {
@@ -3331,7 +3362,7 @@ export class ConversationService {
          * Meridian, as you understand it?" again two turns after she answered it (run 9, shock). See
          * anAnsweredQuestionAskedAgain.
          */
-        {
+        if (styleAndRepeats) {
           const aRealAnswer = (said: string) => !theyDeclined(said) && !theyPushedBackOnTheQuestions(said) && (said ?? '').trim().length >= 3;
           const soFar = turnsAnswered.map((t) => ({ role: t.role === TurnRole.AI ? 'AI' as const : 'PERSON' as const, content: t.content ?? '' }));
           const again = anAnsweredQuestionAskedAgain(soFar, screened.text, aRealAnswer);
@@ -3434,7 +3465,7 @@ export class ConversationService {
          * not, the question that was the last turn is not the next one: it comes out, and where nothing else asks, the product asks
          * what else they want to say.
          */
-        {
+        if (styleAndRepeats) {
           const lastAskHere = earlierAsks[earlierAsks.length - 1] ?? '';
           if (lastAskHere && (repeatsTheLastAskWordForWord(screened.text, lastAskHere) || asksItAgainAfterTheAnswer(lastAskHere, screened.text))) {
             const without = withoutTheQuestionAskedAgain(screened.text, [lastAskHere]);
@@ -3445,7 +3476,7 @@ export class ConversationService {
           }
         }
         const declined = !theyPushedBackOnTheQuestions(message) && theyDeclined(message);
-        if (theyPushedBackOnTheQuestions(message) || declined) {
+        if ((theyPushedBackOnTheQuestions(message) || declined) && styleAndRepeats) {
           const lastAsk = [...turns].reverse().find((t) => t.role === TurnRole.AI)?.content ?? '';
           /* Told once, with what they said, and the model's second reply is not judged by the words again: the product no longer writes
              "Understood." and a question from the plan written before the conversation (the 21 December demo run, F2.4). */
@@ -3472,7 +3503,7 @@ export class ConversationService {
         }
         /* An offer to write their words down quotes those words on purpose: that is the offer, so it is not "saying it back". Only in the anchor's weekly check-in. */
         const anOfferIsBeingMade = !!this.anchorWeekForThisTurn.get(checkIn.id) && isAnOfferToWriteItDown(screened.text);
-        if (!anOfferIsBeingMade && !theyCorrectedMe && !theyAskedUs && opensByRepeatingThem(message, screened.text)) {
+        if (!anOfferIsBeingMade && !theyCorrectedMe && !theyAskedUs && opensByRepeatingThem(message, screened.text) && styleAndRepeats) {
           this.logger.warn(`Check-in ${checkIn.id}: the reply opened by repeating them; asking again.`);
           /* The offending sentence goes back with the instruction. Asking for "no restatement" in the
              abstract lost 58 times out of 75 across nineteen live check-ins. */
@@ -3539,7 +3570,7 @@ export class ConversationService {
          * question. Sixty is the bar for anything still asking.
          */
         const thisIsTheClosingTurn = closingNow && !stillAsking(screened.text);
-        if (isAnEssay(screened.text, thisIsTheClosingTurn)) {
+        if (isAnEssay(screened.text, thisIsTheClosingTurn) && styleAndRepeats) {
           /* Counts, never the words themselves. no-log-line-carries-what-somebody-wrote reads the
              interpolation and not what it evaluates to, and it is right to: a guard that has to
              reason about what a call returns is a guard that will miss the next one. */
@@ -3615,7 +3646,7 @@ export class ConversationService {
          * After the restating guard, because a reply that both restates and asks bare should lose the
          * restatement first - and before the ban list, which is last on purpose.
          */
-        if (asksForAShapeWithoutShowingOne(screened.text)) {
+        if (asksForAShapeWithoutShowingOne(screened.text) && styleAndRepeats) {
           this.logger.warn(`Check-in ${checkIn.id}: asked for a shape without showing one; asking again.`);
           const withOne = await ask(SHOW_WHAT_ONE_LOOKS_LIKE);
           const second = withOne.trim()
@@ -3655,7 +3686,7 @@ export class ConversationService {
          * If the second try asks two as well, the first stands and the save point keeps its first
          * question. See a-turn-asks-one-thing.
          */
-        if (wouldLeaveAQuestionOut(screened.text)) {
+        if (wouldLeaveAQuestionOut(screened.text) && styleAndRepeats) {
           this.logger.warn(`Check-in ${checkIn.id}: the reply asked more than one question; asking again.`);
           const once = await ask(ASK_ONE_THING);
           const second = once.trim()
@@ -3679,7 +3710,7 @@ export class ConversationService {
          */
         const inTheirFirst = this.aboutTheirJobThisTurn.get(checkIn.id) ?? null;
         const jobThing = inTheirFirst?.thing ?? null;
-        if (inTheirFirst && !closingNow && SAYS_WHICH_CHECK_IN_THIS_IS.test(screened.text)) {
+        if (inTheirFirst && !closingNow && SAYS_WHICH_CHECK_IN_THIS_IS.test(screened.text) && styleAndRepeats) {
           this.logger.warn(`Check-in ${checkIn.id}: the reply said what kind of check-in this is; asking again.`);
           const moved = await ask(NEVER_SAY_WHICH_CHECK_IN_THIS_IS);
           const second = moved.trim()
@@ -3693,7 +3724,7 @@ export class ConversationService {
          * before, in this check-in or an earlier one of theirs, is asked again once without it; if the second asks it too, the
          * job question comes out and the rest of the reply stands.
          */
-        if (!closingNow && !jobThing) {
+        if (!closingNow && !jobThing && styleAndRepeats) {
           const earlierHere = turns.filter((t) => t.role === TurnRole.AI).map((t) => t.content ?? '');
           const earlierElsewhere = asksAboutTheirJobAgain(screened.text, earlierHere) ? [] : await this.theirEarlierAiTurns(checkIn as any).catch(() => [] as string[]);
           const earlierAi = [...earlierHere, ...earlierElsewhere];
@@ -3718,7 +3749,7 @@ export class ConversationService {
          * reads whatever ships, this one's rewrite included.
          */
         const jargonHere = managementWordsIn(screened.text, theirWords);
-        if (jargonHere.length) {
+        if (jargonHere.length && styleAndRepeats) {
           this.logger.warn(`Check-in ${checkIn.id}: ${jargonHere.length} management word(s) they did not use; asking again.`);
           const plain = await ask(sayItInPlainWords(jargonHere, screened.text));
           const second = plain.trim()
@@ -3740,7 +3771,7 @@ export class ConversationService {
         }
 
         const notOurWords = wordsWeDoNotUse(screened.text, theirWords);
-        if (notOurWords.length) {
+        if (notOurWords.length && styleAndRepeats) {
           this.logger.warn(`Check-in ${checkIn.id}: ${notOurWords.length} word(s) we do not use; asking again.`);
           const ours = await ask(sayItWithoutThose(notOurWords, screened.text));
           const second = ours.trim()
@@ -3806,17 +3837,19 @@ export class ConversationService {
       screened = firstReply;
       if (failedInstructions.length) {
         this.logger.warn(`Check-in ${checkIn.id}: ${failedInstructions.length} check(s) failed on the reply; asking again once with all of them.`);
-        const again = await this.aSecondTry(checkIn.id, systemNow, failedInstructions.join('\n\n'), history)
-          .catch(() => '');
+        const heardFirst = heard;
+        const allOfThem = failedInstructions.join('\n\n');
+        const again = oneCall ? await theReply(allOfThem).catch(() => '') : await this.aSecondTry(checkIn.id, systemNow, allOfThem, history).catch(() => '');
         const second = again.trim() ? screen(withoutQuotesTheyDidNotSay(forHumans(again), quotable), known, readerName, conversationSoFar) : null;
         let stillFails = false;
-        const secondReply = second?.text && !second.hits.length && !isADeadEnd(second.text, closingNow) && !failedInstructions.some((i) => repeatsTheInstruction(second.text, i))
+        const secondReply = second?.text && !second.hits.length && (oneCall || !isADeadEnd(second.text, closingNow)) && !failedInstructions.some((i) => repeatsTheInstruction(second.text, i))
           ? await theChecks(second, async () => { stillFails = true; return ''; }, true)
           : null;
         if (secondReply && !stillFails) {
           screened = secondReply;
           this.logger.log(`Check-in ${checkIn.id}: the second try passed every check.`);
         } else {
+          heard = heardFirst;
           this.logger.warn(`Check-in ${checkIn.id}: the second try failed a check too; the first stands.`);
         }
       }
@@ -3865,7 +3898,9 @@ export class ConversationService {
 
       /* AND NO HOMEWORK IN A ONE-TIME SESSION. See withoutTheHomework. */
       const cadenceHere = await this.prisma.ground.findUnique({ where: { id: checkIn.groundId }, select: { cadence: true, cadenceDays: true } }).catch(() => null);
-      if (cadenceHere?.cadence === Cadence.ONE_TIME) {
+      if (oneCall) {
+        /* It asks what they will do next once for each thing, by its own list, so nothing is cut for it. */
+      } else if (cadenceHere?.cadence === Cadence.ONE_TIME) {
         const noHomework = withoutTheHomework(screened.text);
         if (noHomework.cut) {
           this.logger.warn(`Check-in ${checkIn.id}: cut "what will you do about this, and by when" from a one-time session.`);
@@ -4005,7 +4040,7 @@ export class ConversationService {
       hadCloseMarker = stripped.hadMarker;
       reply = await this.theTurnAsItIsSaved(checkIn as any, reply, whyTheGuardsCut);
       /* AND NEVER THE QUESTION THEY WERE ASKED ON THE TURN BEFORE, read on the text that is saved (Drop Access, items 26 to 28). */
-      if (!endsOnTheClose(reply)) {
+      if (!oneCall && !endsOnTheClose(reply)) {
         /* Nor a question asked and answered earlier in this check-in (Hafsah, 19 October, point 3). */
         const once = notAQuestionAlreadyAnswered(notTheSameQuestionTwiceInARow(reply, earlierAsks), earlierAsks);
         if (once !== reply.trim()) {
@@ -4044,9 +4079,10 @@ export class ConversationService {
      * no floor of answers before a person may leave (Hafsah, 2 November 2026). What they said is kept. A question never closes it, however it
      * is worded: "Are we ending the session now. How do I know when we are done" holds the words "we are done", and it closed (31 December 2026).
      */
-    const theyAreLeaving = !theyAskedUs && !answeringAnOffer && askedToFinish([message]);
+    /* Where one call heard it, that is the one thing that says so: they said they are done, or had nothing to add when they were asked. */
+    const theyAreLeaving = heard ? (heard as TheOneTurn).ends && !answeringAnOffer : !theyAskedUs && !answeringAnOffer && askedToFinish([message]);
     if (theyAreLeaving && !hadCloseMarker) this.logger.log(`Check-in ${checkIn.id}: they said they are done; the product closes it.`);
-    const signalled = !theyAskedUs && !answeringAnOffer && (hadCloseMarker || theyAreLeaving || this.closesInOtherWords(reply, message));
+    const signalled = heard ? theyAreLeaving : !theyAskedUs && !answeringAnOffer && (hadCloseMarker || theyAreLeaving || this.closesInOtherWords(reply, message));
     const close: { ready: boolean; sayFirst?: string } = signalled ? await this.mayClose(checkIn.id, !!(checkIn as any).isSelfCorrection) : { ready: false };
     /* A close on an apology says, first, that none was owed. See an-apology-is-not-owed. */
     /* WITH THE DIRECT MORNING ON (email/a-direct-email.ts): an apology met in four words. */
@@ -4095,9 +4131,11 @@ export class ConversationService {
      * Where they asked us something, the answer to it is a whole turn, because our question is still open, and it never closes the check-in.
      * In the lean conversation a turn may end without a question (help given, a remark, thanks), so what it wrote stands and stays open.
      */
-    if (!sessionComplete && !leavingEarlyHandled && !aTurnTheyCanAnswer(aiTurn.content ?? '') && !((theyAskedUs || leanIsOnForThisProcess()) && aiTurn.content?.trim())) {
+    if (!sessionComplete && !leavingEarlyHandled && !aTurnTheyCanAnswer(aiTurn.content ?? '') && !((heard ? (heard as TheOneTurn).asksNothing : theyAskedUs || leanIsOnForThisProcess()) && aiTurn.content?.trim())) {
       const theCloseWasRefused = signalled && !close.ready;
-      const second = await askOnceMore(askedOnceMoreBecause(whyTheGuardsCut, { mayClose: !theCloseWasRefused }));
+      const second = await askOnceMore(askedOnceMoreBecause(whyTheGuardsCut, { mayClose: !theCloseWasRefused && !oneCall }));
+      /* The question the list would say was put is not the one they read. */
+      if (heard) heard = { ...(heard as TheOneTurn), put: [] };
       /* Still no goodbye in a turn the product did not close. */
       if (theCloseWasRefused && hasAGoodbye(second.text)) second.text = withoutTheGoodbye(second.text);
       if (aTurnTheyCanAnswer(second.text)) {
@@ -4112,7 +4150,7 @@ export class ConversationService {
          * completed", the model asked for the receipt again, the check for a question asked twice cut it as answered, and with nothing left to
          * answer the product closed her check-in. What is left of the reply stands, and the check-in stays open.
          */
-        sessionComplete = !theyAskedUs && !(itWasStillAsking && itsOwnClose);
+        sessionComplete = !oneCall && !theyAskedUs && !(itWasStillAsking && itsOwnClose);
       }
     }
     this.knownForThisTurn.delete(checkIn.id);
@@ -4278,6 +4316,7 @@ export class ConversationService {
      * turn and served on the transcript, where the screen picks it up.
      */
     aiTurn = await this.prisma.conversationTurn.create({ data: theTurnToSave as any });
+    if (heard) await this.keepTheList(checkIn as any, heard, whatItRead, !sessionComplete && stillAsking(aiTurn.content ?? '')).catch((err: any) => this.logger.warn(`Check-in ${checkIn.id}: the list was not kept, and the next message writes it again: ${err?.message ?? err}`));
     if (sessionComplete) {
       this.startTheEndCard(checkIn as any, aiTurn.id);
       /*
@@ -4662,13 +4701,13 @@ export class ConversationService {
    * It was a stand-in text handed to the model client to be left unsent; the client's check for it was lost in a merge, so that text became the
    * whole prompt of the second opener, and Halima's first check-in opened "what's on your mind today?" (31 December 2026).
    */
-  private async aSecondTry(checkInId: string, system: string, instruction: string, history: { role: 'user' | 'assistant'; content: string }[]): Promise<string> {
-    if (this.theLeanVersionDropsIt(instruction)) return '';
+  private async aSecondTry(checkInId: string, system: string, instruction: string, history: { role: 'user' | 'assistant'; content: string }[], whateverItSays = false): Promise<string> {
+    if (!whateverItSays && this.theLeanVersionDropsIt(instruction)) return '';
     return this.anthropic.respond(this.keptForTheLeakCheck(checkInId, `${system}\n\n${instruction}`), history);
   }
-  /* THE LEAN CONVERSATION (replays on this computer only): no second try for style; the four that guard a hard limit stay, and the one for a reply with nothing left to send. See the-lean-conversation.ts. */
+  /* THE LEAN CONVERSATION (replays on this computer only): no second try for style; the five that guard a hard limit stay, and the one for a reply with nothing left to send. See the-lean-conversation.ts. */
   private theLeanVersionDropsIt(instruction: string): boolean {
-    return leanIsOnForThisProcess() && !aSecondTryTheLeanVersionKeeps(instruction, [HERS_TO_DRAW, IT_NAMED_THE_UNTOLD_NUMBER, SAY_THE_DATE('', ''), A_STANDING_IS_NOT_A_TARGET(0, 0), NOT_SENT]);
+    return leanIsOnForThisProcess() && !aSecondTryTheLeanVersionKeeps(instruction, [HERS_TO_DRAW, IT_NAMED_THE_UNTOLD_NUMBER, THEY_CORRECTED_YOU, SAY_THE_DATE('', ''), A_STANDING_IS_NOT_A_TARGET(0, 0), NOT_SENT]);
   }
   private _retryInstructionsForThisTurn?: Map<string, string[]>;
   private get retryInstructionsForThisTurn(): Map<string, string[]> {
@@ -6325,7 +6364,9 @@ The ground will close toward one of these end states: ${endStates || 'the partie
      * (sendMessage), and the row is read again afterwards rather than trusting the copy fetched
      * before the wait. It is bounded, because a hung note must never hold a conversation.
      */
-    await this.theNoteOnWhatTheySaidLands(checkIn.id);
+    /* The lean conversation is not handed the planner's question, so it waits for no note. */
+    const planned = !leanIsOnForThisProcess();
+    if (planned) await this.theNoteOnWhatTheySaidLands(checkIn.id);
     /* What the record holds for them across every session of this check-in, not this session's notes alone (M23). */
     const { whole: notes, theirAnswers } = await this.whatTheRecordHoldsForThem(checkIn.id);
     const subjects = await this.theSubjectsToCover(checkIn.groundId).catch(() => [] as ASubject[]);
@@ -6338,7 +6379,7 @@ The ground will close toward one of these end states: ${endStates || 'the partie
      * talked about it - decided by the same coverage rule as everything else.
      */
     const frame = await this.theFrameFor(checkIn.groundId).catch(() => [] as AField[]);
-    let theHole = this.whichHoleToPush(notes, subjects, theirAnswers, frame).text;
+    let theHole = planned ? this.whichHoleToPush(notes, subjects, theirAnswers, frame).text : '';
 
     /*
      * AND ONE THING THE ROOM ALREADY KNOWS THAT THEY DO NOT.
@@ -6969,7 +7010,7 @@ The ground will close toward one of these end states: ${endStates || 'the partie
      */
     if (leanIsOnForThisProcess()) {
       const theLeanRules = [THE_LEAN_CORE, theirLanguage].filter(Boolean).join('\n\n');
-      return [THE_LEAN_CORE, theirLanguage, whoSeesBlock, aComplaintBlock, whoRunsIt, intakeBlock, recordAlreadyHolds, managingBlock, alreadyGiven, owedBlock, ...pendingLines, ...evidenceLines, theirWeek, howWeDoIt, simplerWords, finalSessionContext, returningUserContext, roleProbeBlock, salesGathersBlock, referencesBlock, feeNotesWaitBlock, invoicesToRaiseBlock, templateBlock, directionBlock, theJob, theJobThisTurn, whatMattersNow, whereTheWorkStands, dynamicContext, docContext, notesBlock, deliveriesBlock, theirCommitments, nobodyOwns, notSettledBlock, leadsQuestions, betweenBlock, howWeWork, theOneThingToday]
+      return [THE_LEAN_CORE, theirLanguage, whoSeesBlock, aComplaintBlock, whoRunsIt, today(new Date(), theZoneHere), intakeBlock, recordAlreadyHolds, managingBlock, alreadyGiven, ...pendingLines, ...evidenceLines, theirWeek, howWeDoIt, simplerWords, finalSessionContext, returningUserContext, salesGathersBlock, referencesBlock, feeNotesWaitBlock, invoicesToRaiseBlock, templateBlock, directionBlock, theJob, whatMattersNow, whereTheWorkStands, dynamicContext, docContext, notesBlock, deliveriesBlock, theirCommitments, nobodyOwns, notSettledBlock, leadsQuestions, betweenBlock, howWeWork, theOneThingToday]
         .filter(Boolean).join('\n\n').replace(/^[\s\S]*$/, (all) => theRulesKeptTheRestWithoutStandInLabels(all, theLeanRules, calledHere));
     }
     return [systemPrompt, theirLanguage, VOCABULARY_RULE, A_CORRECTION_IS_NOT_A_SCOLDING, ANSWER_THE_REMARK, OPEN_WITH_SOMETHING_THEY_DO_NOT_ALREADY_HAVE, whoSeesBlock, aComplaintBlock, whoRunsIt, planBlock, disagreementBlock, recordAlreadyHolds, doesNotAddUp, theirDealsBlock, managingBlock, alreadyGiven, owedBlock, spineSoFar, intakeBlock, ...pendingLines, ...evidenceLines, theirWeek, whatTheySentBefore, howWeDoIt, simplerWords, clarificationContext, selfCorrectionContext, finalSessionContext, howLongThisRuns, returningUserContext, roleProbeBlock, salesGathersBlock, referencesBlock, feeNotesWaitBlock, invoicesToRaiseBlock, templateBlock, directionBlock, theJob, theOneThingBack, theFloorGiveBack, numbersAndOwners.whoCarries, numbersAndOwners.whereItStands, whoSecuredIt, oneThingToDoBetter, closeHeldLine, documentReadsDifferently, documentNotAsDescribed, theDifferencesToAsk, theRisksOnTheirWork, whereTheWorkStands, rhythmNow, dynamicContext, docContext, docPromptHint, notesBlock, deliveriesBlock, theirCommitments, nobodyOwns, notSettledBlock, leadsQuestions, betweenBlock, howWeWork, theOneThingToday, burden, putThisToThem, askedWhenThisEnds, theJobThisTurn, theirHedge, theHole, salesGathers.last, heldBack, newsFirst, A_REPORT_THEY_POINT_TO, cannotBeMissed, askedLastTurn, whatMattersNow].filter(Boolean).join('\n\n').replace(/^[\s\S]*$/, (all) => theRulesKeptTheRestWithoutStandInLabels(all, theRules, calledHere));
@@ -9643,6 +9684,18 @@ ${told}` : '';
   }
 
   /**
+   * THE LIST THE ONE CALL KEEPS, WRITTEN WITH THE REPLY IT CAME WITH. Not where a message it read has gone or changed since: somebody asked for it
+   * to be taken out while the reply was being written, and the list would put it back. The next message writes it again from what stays.
+   */
+  private async keepTheList(checkIn: { id: string; sessionNumber?: number }, heard: TheOneTurn, whatItRead: { id: string; role: TurnRole; content: string | null }[], itAsked: boolean): Promise<void> {
+    const now = new Map((await this.prisma.conversationTurn.findMany({ where: { checkInId: checkIn.id }, select: { id: true, content: true } })).map((t) => [t.id, t.content]));
+    if (whatItRead.some((t) => now.get(t.id) !== t.content)) return;
+    const before = ((await this.prisma.checkIn.findUnique({ where: { id: checkIn.id }, select: { whatWeHave: true } }))?.whatWeHave as unknown as WhatWeHave) ?? null;
+    const theirs = whatItRead.filter((t) => t.role === TurnRole.PERSON).map((t) => t.content ?? '');
+    await this.prisma.checkIn.update({ where: { id: checkIn.id }, data: { whatWeHave: withTheList(before, heard, theirs, checkIn.sessionNumber ?? 1, itAsked) as any } });
+  }
+
+  /**
    * WHAT THE RECORD ALREADY GIVES OF THE LEAD'S FIELDS, READ WHEN THE CHECK-IN OPENS (recording 18, F1.9). Which fields are given is the
    * notes read's, and it reads the record as well as each answer, but it ran only after an answer, and each turn reads the note before it.
    * So at the first answer nothing had read the record against the fields: Ngozi's opening named her three bills, from the record, and
@@ -9652,7 +9705,7 @@ ${told}` : '';
    */
   async noteWhatTheRecordGives(checkInId: string): Promise<void> {
     /* Optional, as for the notes themselves: a service built off its prototype has no queue, and so no note to add to. */
-    if (!this.notesInFlight) return;
+    if (!this.notesInFlight || leanIsOnForThisProcess()) return;
     const queued = (this.notesInFlight.get(checkInId) ?? Promise.resolve())
       .catch(() => undefined)
       .then(() => this.noteWhatTheRecordGivesNow(checkInId));

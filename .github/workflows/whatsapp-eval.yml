@@ -5,9 +5,10 @@ name: WhatsApp eval (PR)
 # a phone. It covers what the 24 scenarios cannot: which organisation and which check-in a message
 # goes to, whether an answer is kept, and whether somebody is asked about a colleague's work.
 #
-# Added 31 December 2026 (Abubakar), after three people had to test it by hand. It runs twice, on the
-# pull request and on the code it would change, so a result can be compared. Only the pull request's
-# run can fail. The conversations are in each run's summary.
+# Added 31 December 2026 (Abubakar), after three people had to test it by hand. It runs on the
+# pull request and on the code it would change, so a result can be compared, and a third time on the
+# pull request with one call hearing each check-in (one-call-hears-the-check-in.ts), which is on nowhere
+# else. Only the pull request's own run can fail. The conversations are in each run's summary.
 
 on:
   pull_request:
@@ -39,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        code: [this change, before it]
+        code: [this change, before it, one call]
 
     services:
       postgres:
@@ -47,7 +48,7 @@ jobs:
         env:
           POSTGRES_USER: groundwork
           POSTGRES_PASSWORD: groundwork
-          POSTGRES_DB: groundwork_eval
+          POSTGRES_DB: gw_sweep_whatsapp
         ports:
           - 5432:5432
         options: >-
@@ -57,8 +58,10 @@ jobs:
           --health-retries 10
 
     env:
-      DATABASE_URL: postgresql://groundwork:groundwork@127.0.0.1:5432/groundwork_eval
+      DATABASE_URL: postgresql://groundwork:groundwork@127.0.0.1:5432/gw_sweep_whatsapp
       NODE_ENV: development
+      # Read only in development, on a database named gw_sweep_ (the-lean-conversation.ts).
+      GW_LEAN_CONVERSATION: ${{ matrix.code == 'one call' && '1' || '0' }}
       TZ: UTC
       PORT: "3000"
       CORS_ORIGINS: http://127.0.0.1:5173
@@ -123,7 +126,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: whatsapp-${{ matrix.code == 'this change' && 'after' || 'before' }}
+          name: whatsapp-${{ matrix.code == 'this change' && 'after' || matrix.code == 'one call' && 'one-call' || 'before' }}
           path: |
             api/journey/whatsapp/out/
             api/api.log

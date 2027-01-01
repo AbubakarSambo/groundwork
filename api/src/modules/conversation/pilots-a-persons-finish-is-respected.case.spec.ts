@@ -81,7 +81,7 @@ describe('a person saying they are done closes the check-in, whatever the model 
   it('the product closes on their word at any point, not only when the model stops asking', () => {
     const src = withoutComments(readFileSync(join(__dirname, 'conversation.service.ts'), 'utf8'));
     /* Changed 3 November 2026: no count of answers before their word is honoured, and no close on a count of Groundwork's own. */
-    expect(src).toContain('const theyAreLeaving = !theyAskedUs && !answeringAnOffer && askedToFinish([message]);');
+    expect(src).toContain('(heard as TheOneTurn).ends && !answeringAnOffer : !theyAskedUs && !answeringAnOffer && askedToFinish([message]);');
     expect(src).toContain('(hadCloseMarker || theyAreLeaving || this.closesInOtherWords(reply, message))');
     expect(src).not.toMatch(/timeToClose|leavingEarly\b/);
     expect(src).toContain("let sessionComplete = close.ready && (theyAreLeaving || !stillAsking(aiTurn.content ?? ''));");
@@ -143,7 +143,7 @@ describe('a correction in the chat is taken, and the corrected thing is not aske
     expect(src).toContain('theyCorrectedMe = theModelSaidTheyCorrectedIt(rawReply);');
     expect(src).toContain('if (theyCorrectedMe && asksAboutWhatTheyCorrected(message, screened.text, theAskTheyCorrected)) {');
     /* The say-back of a correction is not their answer handed back, so the guard against that leaves it (D-02-R7-01). */
-    expect(src).toContain('if (!anOfferIsBeingMade && !theyCorrectedMe && !theyAskedUs && opensByRepeatingThem(message, screened.text)) {');
+    expect(src).toContain('if (!anOfferIsBeingMade && !theyCorrectedMe && !theyAskedUs && opensByRepeatingThem(message, screened.text) && styleAndRepeats) {');
   });
 });
 

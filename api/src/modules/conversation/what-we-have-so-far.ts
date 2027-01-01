@@ -24,6 +24,7 @@
  * the conversation's job and the report's job.
  */
 import { ENOUGH_TIMES_TO_ASK, timesAsked } from './the-field-this-answer-is-missing';
+import type { AnItem, AQuestionPut } from './one-call-hears-the-check-in';
 
 /** What kind of thing somebody said. The type decides what the claim needs to be checkable. */
 export type ClaimKind = 'FACT' | 'TARGET' | 'PLAN' | 'OPINION';
@@ -48,6 +49,8 @@ export interface Claim {
   date?: string | null;
   /** Where: a state, a market, a corridor. */
   place?: string | null;
+  /** The thing on the list it is about (AnItem.id), where one call keeps the list (one-call-hears-the-check-in.ts). */
+  item?: string;
   session: number;
 }
 
@@ -91,6 +94,9 @@ export interface WhatWeHave {
    */
   askedFields?: string[];
   claims: Claim[];
+  /* Where one call hears the check-in (one-call-hears-the-check-in.ts): each thing they are handling, and every question that was put to them. */
+  items?: AnItem[];
+  put?: AQuestionPut[];
   contradictions: Contradiction[];
   /** How many turns were about the product rather than the work. Counted, never stored as content. */
   remarks: number;
