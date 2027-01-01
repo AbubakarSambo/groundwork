@@ -1,5 +1,11 @@
 # Morning report
 
+**A belief stays a belief in the report (1 January 2027). Live behaviour. Local test branch, nothing merged.** In the trial about two founders, Tunde said "My understanding, from a conversation I had with Ada in March, was that I would be running the product side." The report said the conversation "established" it. It also said both agree that Ada will handle the commercial side. Ada said only that Ada keeps customers and fundraising, and the commercial side was Tunde's assumption.
+1. **The cause.** The record had Tunde's words exactly. The rule for the report's writer protected conditions ("only if") and said nothing about what somebody understood or assumed.
+2. **The fix.** That rule now says to put each thing as surely as the person did, and no more. Two people agree only where each of them said it is so.
+3. **The five rules.** One rule is widened where the fault begins, and no check is added after it (1, 2, 3). It asks the writer to understand, and matches no words (4). It is an instruction, so only a run with the real model can show whether it works. It has not run yet (5).
+**Tell Hafsah this**: on founders, and on anybody with two accounts, the report should stop turning "I understood" into "it was agreed".
+
 **Somebody can put right what they said of their own deal (1 January 2027). Live behaviour. Local test branch, nothing merged.** In the sales trial Femi said two facilities were approved and paid out. In the next check-in Femi said they had not been submitted yet, and said so again in the third. Both stayed "Won". So Femi was asked for the payment records again, and the lead read that they were won "as Femi last said", which was not true.
 1. **The cause.** On a sales team, a check-in could never move a deal to an earlier stage. That rule was made on 18 October because a passing remark had moved a deal back. It also stopped the person whose deal it is from correcting it.
 2. **The fix.** The model that reads the check-in now says when somebody takes back the stage of their own deal, and only then does it move back. A passing remark still moves nothing. Nor does somebody else speaking about the deal, or a deal whose payment or signed order is on file, or one the lead set.
