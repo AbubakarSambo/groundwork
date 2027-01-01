@@ -1,0 +1,77 @@
+{
+ "key": "b-workshop-vague",
+ "way": "vague",
+ "team": "workshop",
+ "channel": "whatsapp",
+ "checkIn": {
+  "label": "Workshop floor, weekly",
+  "scenario": "TEAM_UPDATES",
+  "brief": "Everybody on the workshop floor says what they are building or repairing, what is waiting for parts, and when each job will be ready."
+ },
+ "lead": "Gwendolyn Tarrant",
+ "person": {
+  "name": "Octavio Reyes",
+  "role": "Joiner and repair lead"
+ },
+ "days": [
+  {
+   "opens": [
+    "The staircase job is coming along. The lathe is still not right. Some of the cabinets went out."
+   ],
+   "knows": [
+    {
+     "what": "staircase ready day",
+     "tells": "The staircase will be ready on 14 January.",
+     "says": "14 January|January 14|14th"
+    },
+    {
+     "what": "staircase customer",
+     "tells": "The staircase is for the Pemberton house.",
+     "says": "Pemberton"
+    },
+    {
+     "what": "lathe fault",
+     "tells": "The lathe needs a new spindle bearing.",
+     "says": "bearing"
+    },
+    {
+     "what": "when the part was ordered",
+     "tells": "I ordered the part on 20 December from Korhonen Supplies.",
+     "says": "20 December|December 20|20th"
+    },
+    {
+     "what": "how many cabinets went out",
+     "tells": "Seven of the twelve cabinets went out.",
+     "says": "seven|\\b7\\b"
+    },
+    {
+     "what": "why the other cabinets wait",
+     "tells": "The other five are waiting for hinges.",
+     "says": "hinge"
+    }
+   ],
+   "doesNotKnow": [
+    "What the lathe repair will cost",
+    "When the supplier will deliver"
+   ],
+   "items": [
+    {
+     "name": "The staircase",
+     "is": "staircase"
+    },
+    {
+     "name": "The lathe",
+     "is": "lathe"
+    },
+    {
+     "name": "The cabinets",
+     "is": "cabinet"
+    }
+   ]
+  }
+ ],
+ "leadsPrivateNote": {
+  "text": "The landlord may not renew our lease, so the floor might close in June. Nobody has been told.",
+  "words": "landlord|renew our lease"
+ }
+}
