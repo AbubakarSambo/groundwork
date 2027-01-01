@@ -6,6 +6,8 @@ import { THEY_CORRECTED_YOU } from './asked-twice-and-told-no-twice';
 import { HOW_A_CHECK_IN_ENDS } from './a-short-day';
 import { nothingYet } from './what-we-have-so-far';
 import { buildIntakeBlock } from './prompt-library';
+import { aCheckInCarriesWith } from '../assistant/a-message-is-carried';
+import { WhatsAppForAnOrganisationService } from '../public-api/whatsapp-for-an-organisation.service';
 
 /**
  * ONE CALL HEARS THE CHECK-IN (1 January 2027): it keeps the list of the work, chooses the next question from it and decides the ending. Read
@@ -137,6 +139,54 @@ describe('with the switch on, one call hears the message and writes the reply', 
     const out = await h.send();
     expect(h.ours()).toHaveLength(2);
     expect(out).toMatchObject({ reply: 'The other way of writing a reply was used. What is next?', sessionComplete: false });
+  });
+});
+
+describe('the next message is begun while it is still being read what his message is', () => {
+  beforeEach(switchOn);
+  afterEach(() => { switchOff(); aCheckInCarriesWith(null); });
+  const settled = () => new Promise((r) => setTimeout(r, 60));
+  const withANoteWaiting = (h: ReturnType<typeof musa>) => {
+    h.s.prisma.participantNote.findMany = jest.fn(async () => [{ id: 'note1', text: 'Ask me about the fee.', createdAt: new Date() }]);
+    h.s.prisma.participantNote.updateMany = jest.fn(async () => ({ count: 1 }));
+    return h.s.prisma.participantNote.updateMany as jest.Mock;
+  };
+
+  it('both are asked at once, and where the message is for the check-in the one answer is used and never asked for twice', async () => {
+    const h = musa('I do not know.', [turnOf()]);
+    const stamped = withANoteWaiting(h);
+    let askedBeforeItWasRead = 0;
+    aCheckInCarriesWith(async () => { await settled(); askedBeforeItWasRead = h.ours().length; return null; });
+    expect((await h.send()).reply).toBe('Since when has Batch 7 been with them?');
+    expect([askedBeforeItWasRead, h.ours().length]).toEqual([1, 1]);
+    expect(h.row.whatWeHave.items).toHaveLength(1);
+    expect(stamped).toHaveBeenCalledTimes(1);
+  });
+
+  it('what his message is decides first: where it is for another door, nothing of the answer begun is sent, kept or stamped', async () => {
+    const h = musa('Please tell Hajiya I need the letter.', [turnOf()]);
+    const stamped = withANoteWaiting(h);
+    aCheckInCarriesWith(async () => { await settled(); return 'Shall I send that to Hajiya?'; });
+    expect((await h.send()).reply).toBe('Shall I send that to Hajiya?');
+    await settled();
+    expect(h.ours()).toHaveLength(1);
+    expect(h.turns.slice(-2).map((t) => t.content)).toEqual(['Please tell Hajiya I need the letter.', 'Shall I send that to Hajiya?']);
+    expect(h.row.whatWeHave).toBeNull();
+    expect(stamped).not.toHaveBeenCalled();
+  });
+
+  it('on WhatsApp it is begun for the check-in they are talking in, and for no other kind of message', async () => {
+    const begun: string[] = [];
+    const door: any = Object.create(WhatsAppForAnOrganisationService.prototype);
+    door.conversation = { beginTheNextMessage: async (id: string, words: string) => { begun.push(`${id}: ${words}`); } };
+    door.assistant = { whatTheMessageIs: async () => ({ is: 'question' }) };
+    door.whatTheReadingIsGiven = async () => ({ given: {}, withQuestions: [], repliedTo: null, lastAbout: null });
+    const read = (status: string, how: object) => door.whatAMessageIs('org1', 'p1', 'u1', 'Who can see this?', [{ id: 'ci1', status }], how);
+    expect(await read('IN_PROGRESS', { channel: 'whatsapp' })).toEqual({ is: 'question' });
+    await read('NOT_STARTED', { channel: 'whatsapp' });
+    await read('IN_PROGRESS', { channel: 'email' });
+    await read('IN_PROGRESS', { channel: 'whatsapp', fromAVoiceNote: { unsure: [] } });
+    expect(begun).toEqual(['ci1: Who can see this?']);
   });
 });
 

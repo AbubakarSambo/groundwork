@@ -90,6 +90,8 @@ import { aNumberMadeOfParts, howTheNumbersSit } from '../reports/do-the-parts-ad
 import { somethingTheyCouldNotHaveSaid } from './something-they-could-not-have-said-themselves';
 import { movedTheirTargetToWhereTheyAre, A_STANDING_IS_NOT_A_TARGET } from './where-you-are-is-not-what-you-aim-at';
 import { leanIsOnForThisProcess, aSecondTryTheLeanVersionKeeps, THE_LEAN_CORE, today } from './the-lean-conversation';
+import { aCopyThatOnlyReads } from './a-copy-that-only-reads';
+import { ReadingsStartedAhead } from '../assistant/a-reading-started-ahead';
 import { theOneTurn, whatTheyCouldNotSayBefore, withTheList, itStaysOpen, type TheOneTurn } from './one-call-hears-the-check-in';
 import { whatToDoAboutTheirDeadline, theDateItHadToSay, didNotSayTheDate, SAY_THE_DATE, theQuestionTheProductAsks, repeatsTheInstruction } from './a-period-is-not-a-day';
 import { theNumbersDoNotMeet, askWhichItIs, theNumbersIn } from './the-numbers-do-not-meet';
@@ -2769,6 +2771,86 @@ export class ConversationService {
     }
   }
 
+  /** Whether the one call may hear this check-in. Setup, a clarification, a self-correction and a finished check-in stay as they are, and so does the team baseline, which is known once the prompt is built. */
+  private oneCallMayHear(checkIn: any): boolean {
+    return leanIsOnForThisProcess() && checkIn.status !== CheckInStatus.COMPLETED && !checkIn.isSelfCorrection && !checkIn.isClarification && !checkIn.isSetup;
+  }
+
+  /** What the one call is told: the check-in as it stands, and what is about this message alone. */
+  private whatTheOneCallReads(composed: string, about: { aboutTheirDeadline: string | null; numbersGap: Parameters<typeof askWhichItIs>[0] | null }): string {
+    return [composed, about.aboutTheirDeadline, about.numbersGap ? askWhichItIs(about.numbersGap) : null].filter(Boolean).join('\n\n');
+  }
+
+  /** What they said that has its own question: a time with no day, or a number that does not meet the objective. */
+  private async whatIsAboutThisMessage(checkIn: { id: string; groundId: string; participantId: string }, message: string) {
+    /*
+     * AND WHETHER WHAT THEY JUST SAID MEETS THE OBJECTIVE ON THIS CHECK-IN.
+     *
+     * The gap was on the screen and nothing mentioned it: a check-in aiming at 10,000 units, a
+     * person saying "my target is 150 bags", and the next question about the pricing sheet. It
+     * compares their words against a number they have already been shown, never against anybody
+     * else's account. See the-numbers-do-not-meet.
+     */
+    const theirNumbers = await theTargetsNow<{ name: string; target: number | null; ownerParticipantId: string | null }>(this.prisma, { groundId: checkIn.groundId }, { select: { name: true, target: true, ownerParticipantId: true } });
+    const alreadyTheirs = theirNumbers
+      .filter((o) => o.ownerParticipantId === checkIn.participantId && typeof o.target === 'number')
+      .map((o) => o.target as number);
+    /* ONCE PER GROUND. Bola was asked whether 8,000,000 was her own part of the 180,000,000 in session two and
+       again in session three (run 8, 21 Sep 2026); she had answered the first time. Every check-in of hers counts. */
+    const herOwnCheckIns = await this.prisma.checkIn
+      .findMany({ where: { participantId: checkIn.participantId }, select: { id: true } })
+      .then((rows) => rows.map((r) => r.id))
+      .catch(() => [checkIn.id]);
+    const herEarlierAiTurns = await this.prisma.conversationTurn
+      .findMany({ where: { checkInId: { in: herOwnCheckIns }, role: TurnRole.AI }, select: { content: true, checkInId: true } })
+      .then((rows) => rows ?? [])
+      .catch(() => [] as { content: string | null; checkInId?: string }[]);
+    const earlierAiTurnsForTheGap = herEarlierAiTurns.map((r) => r.content ?? '');
+    /*
+     * WHAT THE PRODUCT ALREADY ASKED IN THIS CHECK-IN, so the date question is asked once. Patience
+     * was asked "Year-end - so 31 December 2026?" seven times in a row, answering the same each
+     * time, until the question limit ended her check-in. Only this check-in's own replies are read.
+     */
+    const repliesInThisCheckIn = herEarlierAiTurns.filter((r) => r.checkInId === checkIn.id).map((r) => r.content ?? '');
+    const aboutTheirDeadline = whatToDoAboutTheirDeadline(message, new Date(), repliesInThisCheckIn);
+    return { repliesInThisCheckIn, aboutTheirDeadline, numbersGap: theNumbersDoNotMeet(theirNumbers, message, alreadyTheirs, earlierAiTurnsForTheGap) };
+  }
+
+  private _startedAhead?: ReadingsStartedAhead;
+  private get startedAhead(): ReadingsStartedAhead {
+    return (this._startedAhead ??= new ReadingsStartedAhead());
+  }
+
+  /**
+   * THE NEXT MESSAGE, BEGUN WHILE IT IS STILL BEING READ WHAT THEIRS IS (2 January 2027). The two calls ran one after the other, 2.5 seconds and then
+   * 3.2, before a word came back. Only the call is begun (assistant/a-reading-started-ahead.ts). What their message is still decides first: where it
+   * is for the check-in, sendMessage asks the one call for itself, and takes this answer only where it asks exactly the same. Where the message
+   * goes to another door, nothing ever asks for it, and it is let go. It is built on a copy that cannot write, so nothing of it is ever kept.
+   */
+  async beginTheNextMessage(one: string | { id: string }, words: string): Promise<void> {
+    if (!leanIsOnForThisProcess()) return;
+    try {
+      const message = withoutBankDetails(words);
+      const copy = aCopyThatOnlyReads(this as ConversationService);
+      const checkIn: any = typeof one === 'string' ? await copy.prisma.checkIn.findUnique({ where: { id: one }, include: { participant: { include: { user: { select: { firstName: true, lastName: true } } } } } }) : one;
+      if (!checkIn || !this.oneCallMayHear(checkIn)) return;
+      const turns = await copy.prisma.conversationTurn.findMany({ where: { checkInId: checkIn.id }, orderBy: { createdAt: 'asc' } });
+      const [composed, about, kept] = await Promise.all([
+        copy.composeSystemPrompt(checkIn, message, { onlyReading: true }),
+        copy.whatIsAboutThisMessage(checkIn, message),
+        copy.prisma.checkIn.findUnique({ where: { id: checkIn.id }, select: { whatWeHave: true, closeHeldAt: true } }),
+      ]);
+      /* The anchor's check-ins are not heard by the one call, or add what they agreed to. */
+      if (copy.anchorWeekForThisTurn.get(checkIn.id)) return;
+      await theOneTurn(this.startedAhead.toStart(this.anthropic) as any, {
+        system: this.whatTheOneCallReads(composed, about), history: theConversationSoFar([...turns, { role: TurnRole.PERSON, content: message }]),
+        soFar: (kept?.whatWeHave as unknown as WhatWeHave) ?? null, readBack: !!kept?.closeHeldAt, mayAskAgain: !!about.aboutTheirDeadline,
+      });
+    } catch {
+      /* It is asked for when it is needed, as it would have been. */
+    }
+  }
+
   async sendMessage(checkInId: string, requestingUserId: WhoIsAsking, message: string, how: { streamDraft?: (text: string) => void; alreadyJoined?: boolean; door?: Door; answering?: string | null; theirTurnLeftWithoutAReply?: boolean; heard?: boolean; /** When the message came, which is its turn's time. */ cameAt?: Date; /** This person's own line, where the door already keeps one. */ line?: TheLine } = {}): Promise<any> {
     const checkIn = await this.aSessionUnderway(checkInId, requestingUserId, { finishedStays: true });
     const cameAt = how.cameAt ?? new Date();
@@ -2881,6 +2963,7 @@ export class ConversationService {
      */
     /* Both turns are kept, their words and what they were told, so the next "yes" is heard as the yes to it and the check-in reads what happened (group 12 review). */
     if ((how.door ?? 'web') === 'web') {
+      if (!theReadingAlreadyMade(message)) void this.beginTheNextMessage(checkIn, message);
       const carried = await carriedFromTheCheckIn({ checkInId: checkIn.id, message });
       if (carried) {
         await keepTheirTurn();
@@ -2913,7 +2996,7 @@ export class ConversationService {
       if (saidBack) return { reply: saidBack.reply, sessionComplete: false };
     }
     /* ONE CALL HEARS THIS CHECK-IN (one-call-hears-the-check-in.ts): it keeps the list itself, so nothing notes the message apart from it. Setup, a clarification, a self-correction and a finished check-in stay as they are, and so does the team baseline, below. */
-    const oneCallMayHearIt = leanIsOnForThisProcess() && checkIn.status !== CheckInStatus.COMPLETED && !(checkIn as any).isSelfCorrection && !(checkIn as any).isClarification && !(checkIn as any).isSetup;
+    const oneCallMayHearIt = this.oneCallMayHear(checkIn);
     const composedBefore = await this.composeSystemPrompt(checkIn, message);
     const anchored = this.theAnchorWeekWords(checkIn.id);
     /* The team baseline learns how their work looks; it does not turn a period into a date or hold what they said against a number. */
@@ -2930,40 +3013,12 @@ export class ConversationService {
      * not about what the product wrote. See a-period-is-not-a-day.
      */
 
-    /*
-     * AND WHETHER WHAT THEY JUST SAID MEETS THE OBJECTIVE ON THIS CHECK-IN.
-     *
-     * The gap was on the screen and nothing mentioned it: a check-in aiming at 10,000 units, a
-     * person saying "my target is 150 bags", and the next question about the pricing sheet. It
-     * compares their words against a number they have already been shown, never against anybody
-     * else's account. See the-numbers-do-not-meet.
-     */
-    const theirNumbers = await theTargetsNow<{ name: string; target: number | null; ownerParticipantId: string | null }>(this.prisma, { groundId: checkIn.groundId }, { select: { name: true, target: true, ownerParticipantId: true } });
-    const alreadyTheirs = theirNumbers
-      .filter((o) => o.ownerParticipantId === checkIn.participantId && typeof o.target === 'number')
-      .map((o) => o.target as number);
-    /* ONCE PER GROUND. Bola was asked whether 8,000,000 was her own part of the 180,000,000 in session two and
-       again in session three (run 8, 21 Sep 2026); she had answered the first time. Every check-in of hers counts. */
-    const herOwnCheckIns = await this.prisma.checkIn
-      .findMany({ where: { participantId: checkIn.participantId }, select: { id: true } })
-      .then((rows) => rows.map((r) => r.id))
-      .catch(() => [checkIn.id]);
-    const herEarlierAiTurns = await this.prisma.conversationTurn
-      .findMany({ where: { checkInId: { in: herOwnCheckIns }, role: TurnRole.AI }, select: { content: true, checkInId: true } })
-      .then((rows) => rows ?? [])
-      .catch(() => [] as { content: string | null; checkInId?: string }[]);
-    const earlierAiTurnsForTheGap = herEarlierAiTurns.map((r) => r.content ?? '');
-    /*
-     * WHAT THE PRODUCT ALREADY ASKED IN THIS CHECK-IN, so the date question is asked once. Patience
-     * was asked "Year-end - so 31 December 2026?" seven times in a row, answering the same each
-     * time, until the question limit ended her check-in. Only this check-in's own replies are read.
-     */
-    const repliesInThisCheckIn = herEarlierAiTurns.filter((r) => r.checkInId === checkIn.id).map((r) => r.content ?? '');
-    const aboutTheirDeadline = whatToDoAboutTheirDeadline(message, new Date(), repliesInThisCheckIn);
+    const about = await this.whatIsAboutThisMessage(checkIn, message);
+    const { repliesInThisCheckIn, aboutTheirDeadline } = about;
     if (aboutTheirDeadline && !inTheBaseline) {
       this.logger.log(`Check-in ${checkIn.id}: they gave a time with no day; asking which.`);
     }
-    const numbersGap = inTheBaseline ? null : theNumbersDoNotMeet(theirNumbers, message, alreadyTheirs, earlierAiTurnsForTheGap);
+    const numbersGap = inTheBaseline ? null : about.numbersGap;
     if (numbersGap) {
       this.logger.log(`Check-in ${checkIn.id}: what they said does not meet the objective; asking which it is.`);
     }
@@ -2985,7 +3040,7 @@ export class ConversationService {
       /* What happened to the offer they just answered is about this turn alone, so it is the very last thing read. */
       + (whatTheyAgreedTo ? `\n\n${whatTheyAgreedTo}` : '');
     /* The one call's instructions say how it asks and how it ends, so it is given only what is about this message. */
-    const theSystem = oneCall ? [composed, aboutTheirDeadline, numbersGap ? askWhichItIs(numbersGap) : null, whatTheyAgreedTo].filter(Boolean).join('\n\n') : fullSystem;
+    const theSystem = oneCall ? [this.whatTheOneCallReads(composed, about), whatTheyAgreedTo].filter(Boolean).join('\n\n') : fullSystem;
     this.setThePromptForThisTurn(checkIn.id, theSystem);
     /* What this turn is written with: the same, and what a correction changed once it is written (putItRightFirst). */
     let systemNow = theSystem;
@@ -3068,7 +3123,7 @@ export class ConversationService {
       /* The reply, with what was added to the prompt: from the one call, or as before where this check-in is not heard by it or it gave nothing. */
       const theReply = async (added = ''): Promise<string> => {
         const system = added ? this.keptForTheLeakCheck(checkIn.id, `${systemNow}\n\n${added}`) : systemNow;
-        const turn = oneCall ? await theOneTurn(this.anthropic, { system, history, soFar: (kept?.whatWeHave as unknown as WhatWeHave) ?? null, readBack: !!kept?.closeHeldAt, mayAskAgain: !!aboutTheirDeadline }) : null;
+        const turn = oneCall ? await theOneTurn(this.startedAhead.toRead(this.anthropic) as any, { system, history, soFar: (kept?.whatWeHave as unknown as WhatWeHave) ?? null, readBack: !!kept?.closeHeldAt, mayAskAgain: !!aboutTheirDeadline }) : null;
         if (turn) heard = turn;
         return turn?.raw ?? this.anthropic.respond(system, history);
       };
@@ -4793,7 +4848,7 @@ export class ConversationService {
     },
     latestMessage?: string,
     /* The opener is a different job from a turn - see only-the-rules-this-turn-needs. */
-    how?: { forTheOpener?: boolean },
+    how?: { forTheOpener?: boolean; /** Built for a call that may be thrown away, on a copy that cannot write (beginTheNextMessage). */ onlyReading?: boolean },
   ): Promise<string> {
     /* Which of their own sessions this is (theirOwnSessionNumber): 1 for their first conversation, even for somebody added in session 3. */
     const theirOwn = await theirOwnSessionNumber(this.prisma, checkIn);
@@ -6691,7 +6746,7 @@ The ground will close toward one of these end states: ${endStates || 'the partie
            * finding from the probe ("the bank has still not issued it") reaches the lead by the risk writer's one store and its same-day send,
            * never by the report alone. Only a turn that answers, never the opener.
            */
-          if (block && latestMessage?.trim() && !how?.forTheOpener) aProbesFindingIsWritten(checkIn.groundId, checkIn.participantId, latestMessage);
+          if (block && latestMessage?.trim() && !how?.forTheOpener && !how?.onlyReading) aProbesFindingIsWritten(checkIn.groundId, checkIn.participantId, latestMessage);
           return block;
         })
         .catch(() => ''),

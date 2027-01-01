@@ -1242,6 +1242,12 @@ export class WhatsAppForAnOrganisationService {
   async whatAMessageIs(organizationId: string, personId: string | null, userId: string | null, said: string, open: AnOpenCheckIn[], o: HowItCame): Promise<TheReading> {
     try {
       const { given, withQuestions, repliedTo, lastAbout } = await this.whatTheReadingIsGiven(organizationId, userId, said, open, o);
+      /*
+       * The next message of the check-in they are talking in is begun beside this reading (conversation.beginTheNextMessage). A voice note is said back first.
+       */
+      const started = open.filter((c) => c.status === 'IN_PROGRESS');
+      const talkingIn = repliedTo ?? lastAbout ?? (started.length === 1 ? started[0] : null);
+      if (talkingIn?.status === 'IN_PROGRESS' && o.channel === 'whatsapp' && !o.fromAVoiceNote) void this.conversation.beginTheNextMessage?.(talkingIn.id, said);
       const read = await this.assistant.whatTheMessageIs(organizationId, personId, given);
       /*
        * WHAT THEY END IS THE CHECK-IN THEY ARE TALKING IN (the Busara run, B3.4): the one the message they replied to, or the last thing said to
@@ -1249,8 +1255,6 @@ export class WhatsAppForAnOrganisationService {
        * to her and named another one. Where the reading names a check-in it is that one, and
        * after Ask spoke last it is the only one they have started: "Okay session done" went to Ask, and nothing was ended (31 December 2026).
        */
-      const started = open.filter((c) => c.status === 'IN_PROGRESS');
-      const talkingIn = repliedTo ?? lastAbout ?? (started.length === 1 ? started[0] : null);
       const ends = A_FINISH_WORD.test(said) || (read as any).means?.kind === 'finished';
       if (ends && talkingIn && talkingIn.status !== 'COMPLETED' && !(read.is === 'answer' && read.checkInId) && !read.reminder) return { ...read, is: 'answer', checkInId: talkingIn.id, stops: false } as TheReading;
       /*
