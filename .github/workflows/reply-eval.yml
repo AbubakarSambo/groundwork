@@ -14,7 +14,13 @@ on:
       - "api/src/modules/conversation/**"
       - "!api/src/**/*.spec.ts"
       - ".github/workflows/reply-eval.yml"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      what:
+        description: What to run
+        type: choice
+        options: [replies, patterns]
+        default: replies
 
 concurrency:
   group: reply-eval-${{ github.ref }}
@@ -27,6 +33,7 @@ env:
 jobs:
   grader:
     name: The grader against the marks
+    if: inputs.what != 'patterns'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -119,3 +126,80 @@ jobs:
           path: api/src/modules/conversation/eval-bench/runs/
           retention-days: 7
           if-no-files-found: ignore
+
+  # The patterns alone, from saved chats between invented people (eval-bench/patterns.ts). Started by hand only:
+  #   gh workflow run reply-eval.yml --ref <branch> -f what=patterns
+  # It is in this file because GitHub starts by hand only a workflow that is already on main.
+  patterns:
+    name: Patterns (${{ matrix.name }})
+    if: inputs.what == 'patterns'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      # Three at a time: each makes up to 24 calls at once.
+      max-parallel: 3
+      matrix:
+        include:
+          - { name: as-it-is, model: gemini-3.8-flash, level: LOW, how: "" }
+          - { name: no-commonest, model: gemini-3.8-flash, level: LOW, how: "--without-commonest" }
+          - { name: medium, model: gemini-3.8-flash, level: MEDIUM, how: "" }
+          - { name: a-period-each, model: gemini-3.8-flash, level: LOW, how: "--a-period-each" }
+          # What it is compared with: the live model, on the same chats.
+          - { name: live-model, model: gemini-2.5-pro, level: "", how: "" }
+    env:
+      GEMINI_MODEL: ${{ matrix.model }}
+      GEMINI_THINKING_LEVEL: ${{ matrix.level }}
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+      - name: Read the saved chats
+        run: |
+          set -o pipefail
+          npm run -s eval:patterns -- --name ${{ matrix.name }} ${{ matrix.how }} | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Keep what it found
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: patterns-${{ matrix.name }}
+          path: api/src/modules/conversation/eval-bench/runs/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  patterns-side-by-side:
+    name: Patterns, side by side
+    needs: patterns
+    if: always() && inputs.what == 'patterns'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: patterns-*
+          path: api/runs-to-compare
+          merge-multiple: true
+      - run: npm run -s eval:patterns -- runs-to-compare/patterns-*.json | tee -a "$GITHUB_STEP_SUMMARY"
