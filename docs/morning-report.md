@@ -1,5 +1,12 @@
 # Morning report
 
+**Advice for the lead was written where everybody reads it (1 January 2027). Live behaviour. Local test branch, nothing merged.** Daniel's own report said "The next step is for Maria Santos to meet with you within two weeks". Maria runs that check-in and had not said so.
+1. **The cause.** Two writers write where things stand, which everybody in a check-in reads. On 30 December one of them was told to recommend nothing there. The other, the team report, was still told to "recommend what to do next".
+2. **The fix.** Both writers are now given the same block, which says no next step is written there. The lead still gets next steps in their own judgement, whose instructions are unchanged, and a participant never reads that.
+3. **How often.** A word search found it in 2 of 29 participant reports on gemini-3.8-flash and 0 of 29 on the live model, which had the same instruction.
+4. **The five rules.** The instruction that caused it is gone (1). Two blocks became one, and no filter is added (2, 3). Nothing matches words (4). The spec now reads both writers' instructions, and this has not run with the real model yet (5).
+**Tell Hafsah this**: no privacy rule changes. What the lead is advised to do should no longer appear in what the team reads.
+
 **A message goes only to the person named (31 December 2026).** In the WhatsApp simulation, "Please tell Musa to send me the certificate for Kanem Sugar" was offered to Sani Umar, in 2 of 3 tries.
 1. **The cause.** The model is given a numbered list of the people the sender can write to and picks one. It was told to pick nobody when it cannot tell who a message is for, but not what to do when the person named is not on the list, so it picked somebody who was.
 2. **Why it matters.** Since pull request 554 every message waits for a yes, so nothing goes to the wrong person unasked. But somebody who says yes without reading the name would still send it to them.
