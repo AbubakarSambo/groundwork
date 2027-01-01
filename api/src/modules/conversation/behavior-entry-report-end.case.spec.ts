@@ -102,7 +102,8 @@ describe('GW-BEHAVIOR-END-D: end-detection is locked AND its cross-path inconsis
 describe('GW-BEHAVIOR-REPORT-G: the synthesis rules carry the report voice', () => {
   it('the load-bearing anti-failure rules are all present', () => {
     // the four failure modes the rules exist to prevent + the longitudinal promise
-    expect(SYNTHESIS_RULES).toContain('PRESERVE SPECIFICS VERBATIM');
+    /* Changed 1 January 2027: the specifics are still kept exactly; the sentence around them is the report's own, because a copied one is refused. */
+    expect(SYNTHESIS_RULES).toContain('KEEP EACH NAME, NUMBER AND DATE EXACTLY, AND SAY EVERYTHING AROUND THEM IN YOUR OWN WORDS');
     expect(SYNTHESIS_RULES).toContain('NO FALSE CONSENSUS');
     // Reworded in the plain-language pass, same rule: do not describe what
     // somebody thinks when they have not spoken yet.

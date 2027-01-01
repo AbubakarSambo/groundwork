@@ -3,7 +3,7 @@ import { THE_PICTURE_SCHEMA } from './the-picture-in-plain-sentences';
 import { THE_JUDGEMENT_SCHEMA, THE_ROOM_JUDGEMENT_SCHEMA } from './the-judgement-over-the-answers';
 import { REPORT_SYNTHESIS, SEED_PROMPTS } from '../conversation/prompt-library';
 import { PromptsService, SEEDED_ON_START } from '../prompts/prompts.service';
-import { SAY_EACH_FACT_AS_THE_RECORD_DOES } from '../account/the-facts-said';
+import { SAY_EACH_FACT_IN_A_REPORT } from '../account/a-fact-is-a-pointer';
 import { aModelWhoseCheckFindsNothing } from '../account/the-writers-check.stand-in';
 
 /**
@@ -248,7 +248,9 @@ describe('the report_synthesis that runs is the new one, proved by the report\'s
     expect(synthesis.system.startsWith(REPORT_SYNTHESIS)).toBe(true);
     expect(synthesis.system).not.toContain('OLD WORDS');
     /* The one sentence every writer is told is said beside the report's form, after the stored words (which never say "account"). */
-    expect(synthesis.system).toContain(`THE SHARED PICTURE'S FACTS. ${SAY_EACH_FACT_AS_THE_RECORD_DOES}`);
+    expect(synthesis.system).toContain(`THE SHARED PICTURE'S FACTS. ${SAY_EACH_FACT_IN_A_REPORT}`);
+    /* Changed 1 January 2027: told to use the record's own words, it was refused for copying them. Nothing it is told asks for that now. */
+    expect(synthesis.system).not.toMatch(/PRESERVE SPECIFICS VERBATIM|in the words of its `said` sentences/);
     /* And the writer is handed the ids its pointers take: the check-in's items as every writer reads them (changed 24 December 2026, one-source plan, step 4). */
     expect(synthesis.content).toContain("THE CHECK-IN'S ITEMS, each with its id:\n{\"items\":[");
   });

@@ -180,7 +180,8 @@ import { whatTheRecordHoldsForBlame, type WhatTheRecordHoldsForBlame } from '../
 import { quotesBuiltAtTheRead, theRecordAQuoteMayComeFrom, theRecordAQuoteMayComeFromByParticipant } from './a-quote-built-at-the-read';
 import { whatTodayReads } from './what-today-reads-from-the-record';
 import { theAccountOf, type TheAccount } from '../account/the-account';
-import { theFactSaid, theFactsFilledIn, theNetworkPictureAsKept, theSentencesKeptIn, theDifferencesHeld, theSentencesGiven, theCheckLogged, theItemsTiedToALine, whatALineIsAboutSaid, theRecordInSentences, thePictureFilledFor, theAccountAndItsFiller, theItemsAsAWriterReadsThem, whatHasEndedSaid, theRoundsSaid, HOW_THE_ROUNDS_STAND, SAY_EACH_FACT_AS_THE_RECORD_DOES, type ASaid } from '../account/the-facts-said';
+import { theFactSaid, theFactsFilledIn, theNetworkPictureAsKept, theSentencesKeptIn, theDifferencesHeld, theSentencesGiven, theCheckLogged, theItemsTiedToALine, whatALineIsAboutSaid, theRecordInSentences, thePictureFilledFor, theAccountAndItsFiller, theItemsAsAWriterReadsThem, whatHasEndedSaid, theRoundsSaid, HOW_THE_ROUNDS_STAND, type ASaid } from '../account/the-facts-said';
+import { SAY_EACH_FACT_IN_A_REPORT } from '../account/a-fact-is-a-pointer';
 import { type AnAccountsReader } from '../account/the-account-for-this-reader';
 import { theSameThingForTheLead } from '../board/the-same-thing-read-from-the-record';
 import { everyLineIsReadBeforeItIsKept, AReader, REWRITE_THE_LINES, theLinesToRewrite, THE_LINES_REWRITTEN, theRewritesById } from './every-line-is-read-before-it-is-kept';
@@ -581,7 +582,7 @@ export const REPORT_SCHEMA = {
 };
 
 export const SYNTHESIS_RULES = `SYNTHESIS RULES (override all other instructions if there is a conflict):
-1. PRESERVE SPECIFICS VERBATIM. Every specific number ("three investor introductions in Q1"), named artifact ("one-page document"), named threshold ("30% cut by Friday"), and named organization or role from the records must appear in the report with the same precision. Never replace a specific with a category (do not convert "three introductions" to "specific milestones").
+1. KEEP EACH NAME, NUMBER AND DATE EXACTLY, AND SAY EVERYTHING AROUND THEM IN YOUR OWN WORDS. Every specific number ("three investor introductions"), named artifact ("one-page document"), named threshold ("30%"), date, organization and role in the records must appear in the report as precisely as it is there. Never replace a specific with a category (do not convert "three introductions" to "specific milestones"). The sentence that holds them is yours: put it in another order, with other verbs, and never repeat a person's sentence, not even a short one made mostly of names and dates. Where somebody said "Order 40 for Green Mart has been with the supplier since 3 March", write "The supplier has held Green Mart's order 40 from 3 March".
 2. CAPTURE CONDITIONS. If someone's agreement is conditional ("I will cooperate provided that X", "but only if Y is agreed"), the agreements section must state the condition. Never flatten a conditional agreement into an unconditional one.
 3. DO NOT PUT WORDS IN THE MOUTH OF SOMEONE WHO HAS NOT CHECKED IN. If someone has not given their side yet, do not describe what they agree with or think. Write "only [label] has checked in so far" rather than "both agree".
 4. SURFACE ACTIONABLE COMMITMENTS. If someone named a specific deliverable, threshold, or exit condition (e.g., "I will leave if X is not met by Y"), it must appear in the shared picture or the gaps, with who said it and the exact terms.
@@ -1492,7 +1493,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
     /* The direct morning (the-direct-morning-is-written-straight): the code's block goes LAST, after the stored version and every code
        block, so it runs whatever version is stored. */
     const theRoundsPeriod = aFigureForAnotherPeriodIsNotADisagreement((ground as any).cadence, (ground as any).cadenceDays);
-    const systemPrompt = withTheDirectMorning(synthesisVersion.content + "\n\n" + SYNTHESIS_RULES + "\n\n" + CITE_EACH_SIDE + "\n\n" + `THE SHARED PICTURE'S FACTS. ${SAY_EACH_FACT_AS_THE_RECORD_DOES}` + "\n\n" + buildLeadershipPatternBlock() + "\n\n" + HOW_TO_READ_A_DISPUTED_LINE + (theRoundsPeriod ? "\n\n" + theRoundsPeriod : "") + (theSituation ? "\n\n" + theSituation : "") + ((ground as any).simplerWords ? "\n\n" + THE_REPORT_IN_SIMPLER_WORDS : ""), THE_DIRECT_TEAM_REPORT);
+    const systemPrompt = withTheDirectMorning(synthesisVersion.content + "\n\n" + SYNTHESIS_RULES + "\n\n" + CITE_EACH_SIDE + "\n\n" + `THE SHARED PICTURE'S FACTS. ${SAY_EACH_FACT_IN_A_REPORT}` + "\n\n" + buildLeadershipPatternBlock() + "\n\n" + HOW_TO_READ_A_DISPUTED_LINE + (theRoundsPeriod ? "\n\n" + theRoundsPeriod : "") + (theSituation ? "\n\n" + theSituation : "") + ((ground as any).simplerWords ? "\n\n" + THE_REPORT_IN_SIMPLER_WORDS : ""), THE_DIRECT_TEAM_REPORT);
 
 
     // Note any invited party who contributed no record - surfaced as an absence,

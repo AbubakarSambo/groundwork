@@ -12,8 +12,8 @@
  * did a participant say this, or did I work it out. This is the check that an answer is given.
  *
  * A CORRECTION TO THE FIRST VERSION OF THIS FILE. It said rule 1 forbids quoting anyone, and used
- * that to argue the old definition was self-contradictory. Rule 1 is PRESERVE SPECIFICS VERBATIM -
- * the opposite. The never-quote rules belong to the post-report guide, and inside the synthesis
+ * that to argue the old definition was self-contradictory. Rule 1 was then PRESERVE SPECIFICS VERBATIM -
+ * the opposite (since 1 January 2027 it keeps only the names, numbers and dates exactly). The never-quote rules belong to the post-report guide, and inside the synthesis
  * they are scoped to leadership gaps and to lead-supplied context, not to the report at large. The
  * empty arrays are real and measured; that explanation of them was not.
  *

@@ -13,7 +13,7 @@ import { doesThisReportMarkItsInferences } from './a-report-that-marks-nothing';
  * marking nothing. It now turns on whether a participant actually said the thing.
  *
  * (An earlier version of this comment said rule 1 forbids quoting and that the old definition was
- * therefore self-contradictory. Rule 1 is PRESERVE SPECIFICS VERBATIM. The measurement stands; that
+ * therefore self-contradictory. Rule 1 was then PRESERVE SPECIFICS VERBATIM. The measurement stands; that
  * explanation of it did not.)
  *
  * This is the check that an answer is being given. It warns rather than refuses, because a short

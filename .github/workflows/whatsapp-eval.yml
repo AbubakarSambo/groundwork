@@ -128,6 +128,14 @@ jobs:
           npx ts-node -T journey/whatsapp/run.ts
           CODE=$?
           [ -f journey/whatsapp/out/whatsapp.md ] && cat journey/whatsapp/out/whatsapp.md >> "$GITHUB_STEP_SUMMARY"
+          # How often a report's first draft was asked for again, and why, from the API's own log.
+          {
+            echo "## The reports' first drafts"
+            echo ""
+            echo "- Written: $(grep -c 'the first draft holds' api.log)"
+            echo "- Asked for again, for any reason: $(grep -cE 'Ground [0-9a-f-]+: asking again' api.log)"
+            echo "- Asked for again because they copied somebody's words: $(grep -E 'Ground [0-9a-f-]+: asking again' api.log | grep -c 'it copied')"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
           exit $CODE
 
       - name: Keep the conversations and the API's log
