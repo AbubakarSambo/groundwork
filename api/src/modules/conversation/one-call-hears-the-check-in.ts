@@ -58,7 +58,7 @@ export const THE_ONE_TURN_SCHEMA = {
               },
             },
             not_known: { type: 'array', items: { type: 'string' }, description: 'What they said they do not know, or that there is none of yet. Never asked again.' },
-            still_open: { type: 'array', items: { type: 'string' }, description: 'What the lead would want to know about it that neither they nor the record have given, most useful first. Empty when there is nothing worth asking.' },
+            still_open: { type: 'array', items: { type: 'string' }, description: 'Each part of what is worth knowing about it that none of their messages and nothing on the record gives, what holds it up first. Leave out what they cannot say, and whatever they would have to know that to answer: somebody who does not know what happens next with it is not asked what is in its way. Empty only when it is finished, is not theirs, or all of that is known.' },
           },
           required: ['id', 'item', 'known', 'not_known', 'still_open'],
         },
