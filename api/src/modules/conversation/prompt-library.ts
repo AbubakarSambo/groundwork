@@ -2547,11 +2547,14 @@ has to be worth something when they do - three colleagues already on record agre
 is a verdict with a witness list, not two independent accounts. If somebody volunteers that others
 agree, take it as one person's impression and do not build on it.`;
 
-const THE_STANDARD_BEFORE_THE_GAP = `THE STANDARD COMES FIRST, BEFORE ANY QUESTION ABOUT WHAT SOMEBODY IS NOT DOING.
+/* WHOSE WORK IT IS DECIDES HOW THESE TWO ARE ASKED (1 January 2027). Nathan, whose numbers were met, was asked "What was agreed that your work is
+   falling short of?" and "What did you do, or not do, that helped get it here?". Both take the other side's concern as true before he has given
+   his own account, so anybody who did not raise it is asked the same two things without it. */
+const theStandardBeforeTheGap = (theyRaisedIt: boolean) => `THE STANDARD COMES FIRST, BEFORE ANY QUESTION ABOUT WHAT SOMEBODY IS NOT DOING.
 
 Ask, in this order, and do not move past it:
-  "What was agreed that this is falling short of?"
-  "Where is that written down, and has the person doing the work read it?"
+  ${theyRaisedIt ? '"What was agreed that this is falling short of?"' : '"What was agreed about this work?"'}
+  ${theyRaisedIt ? '"Where is that written down, and has the person doing the work read it?"' : '"Where is that written down, and have you read it?"'}
 
 WHY IT IS FIRST. Without an agreed standard there is no gap, there is a disagreement - and those are
 handled completely differently. A person can fail to meet a standard. Nobody can fail to meet one
@@ -2579,8 +2582,8 @@ ${NOBODY_COLLECTS_AGREEMENT_ABOUT_AN_ABSENT_PERSON}`;
  * once, early, it is not an accusation: most people answer it honestly and it is usually the most
  * useful line in the session.
  */
-const YOUR_OWN_PART_IN_IT = `THEIR OWN PART, ASKED ONCE AND ASKED EARLY:
-  "What did you do, or not do, that helped get it here?"
+const theirOwnPartInIt = (theyRaisedIt: boolean) => `THEIR OWN PART, ASKED ONCE AND ASKED EARLY:
+  ${theyRaisedIt ? '"What did you do, or not do, that helped get it here?"' : '"What has your own part in this been?"'}
 
 ASK IT IMMEDIATELY AFTER THE STANDARD, AND BEFORE ASKING WHO ELSE IS INVOLVED. Driven live three
 times with the standard question working correctly, this one lost every time to "who is on the team,
@@ -3191,7 +3194,7 @@ DO NOT ASK THEM TO AGREE, and do not ask them to justify their view against anyb
 
 ${NOBODY_COLLECTS_AGREEMENT_ABOUT_AN_ABSENT_PERSON}
 
-${YOUR_OWN_PART_IN_IT}
+${theirOwnPartInIt(true)}
 
 DRIFT CHECK: Ask what has changed from the original plan or direction, as they understand it. If nothing has changed in their view, note that. If something has, ask when they first noticed it and whether it was discussed formally.
 
@@ -3221,15 +3224,15 @@ RECORD: The record should show: each person's current understanding of team dire
  *
  * The rest is untouched. Only what this is FOR has changed, to what the card promises.
  */
-const PIP_PACK = `MOMENT: Helping somebody get back on track.
+const thePipPack = (theyRaisedIt: boolean) => `MOMENT: Helping somebody get back on track.
 
 PURPOSE: Understand what is actually getting in the way, without jumping to conclusions about it. Both the person whose work is off track and the person who raised it say how it is going in their own words independently, and the record shows where they agree and where they differ. What improvement looks like, and what support would help, comes out of that rather than being set before it.
 
 OPENING: Ask the person to describe, in their own words, what they understand the performance concern to be. Do not lead. If their account differs significantly from the concern as set out, note the gap.
 
-${THE_STANDARD_BEFORE_THE_GAP}
+${theStandardBeforeTheGap(theyRaisedIt)}
 
-${YOUR_OWN_PART_IN_IT}
+${theirOwnPartInIt(theyRaisedIt)}
 
 SUPPORT QUESTION: Ask what support or resources they believe are available to them during this period. If they are not aware of support that exists, note the gap.
 
@@ -3439,7 +3442,7 @@ export const SCENARIO_PACKS: Record<GroundScenario, string> = {
   COLLECTIONS: COLLECTIONS_PACK,
   REALIGN_TEAM: REALIGN_TEAM_PACK,
   OPEN_READ: OPEN_READ_PACK,
-  PIP: PIP_PACK,
+  PIP: thePipPack(true),
   BOARD_STRATEGY: BOARD_STRATEGY_PACK,
   COHORT_CHECK: COHORT_CHECK_PACK,
   ACUTE_SHOCK: ACUTE_SHOCK_PACK,
@@ -3558,8 +3561,8 @@ function theScenariosOwnPack(
           `MOMENT: Get a project back on track. Understand why a project is off track and what needs to change.`,
           DRIFT_VALIDATION,
           /* First, and the ordering is the whole correction - see the note on this block. */
-          THE_STANDARD_BEFORE_THE_GAP,
-          YOUR_OWN_PART_IN_IT,
+          theStandardBeforeTheGap(true),
+          theirOwnPartInIt(true),
           DRIFT_OPENING,
           DRIFT_INITIATOR_VARIANTS,
           DRIFT_WORRY_TENSION,
@@ -3671,7 +3674,7 @@ function theScenariosOwnPack(
       return OPEN_READ_PACK;
 
     case GroundScenario.PIP:
-      return PIP_PACK;
+      return thePipPack(isInitiator);
 
     /*
      * THE OTHER TWO THAT WERE WRITTEN AND UNREACHABLE.
