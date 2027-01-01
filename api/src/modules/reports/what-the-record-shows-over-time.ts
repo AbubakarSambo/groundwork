@@ -1089,8 +1089,9 @@ export function theCommitmentsAsThePromisesStand(
   return stored.map((row) => {
     const p = row?.id ? held.get(row.id) : undefined;
     /* And its day, and its words as an action: a promise moved to another day is said with the new day (retest 43, D-03-R41-02). */
-    const saidHappened = (row?.id && opts.saidHappened?.get(row.id)) || row?.saidHappened || null;
-    const c = p ? { ...row, saidHappened, what: p.text, ...(p.whenSaid !== undefined ? { when: p.whenSaid } : {}), ...(p.action !== undefined ? { action: p.action } : {}), status: p.status, settledBy: p.settledBy, settledWords: p.settledWords ?? null, settledAt: p.settledAt, settledByWho: p.settledByWho ?? null, settledWordsOn: p.settledWordsOn ?? null } : row && { ...row, saidHappened };
+    const fresh = row?.id ? opts.saidHappened?.get(row.id) : undefined;
+    const kept = fresh ? { ...row, saidHappened: fresh } : row;
+    const c = p ? { ...kept, what: p.text, ...(p.whenSaid !== undefined ? { when: p.whenSaid } : {}), ...(p.action !== undefined ? { action: p.action } : {}), status: p.status, settledBy: p.settledBy, settledWords: p.settledWords ?? null, settledAt: p.settledAt, settledByWho: p.settledByWho ?? null, settledWordsOn: p.settledWordsOn ?? null } : kept;
     return c && typeof c.what === 'string' && typeof c.who === 'string' && typeof c.theySaidIt === 'boolean'
       ? theirOwnAsYou({ ...c, say: aCommitmentSaid({ ...theirOwnAsYou(c, opts.readerParticipantId), restatedIn: c.restatedIn ?? [], saidHappened: c.saidHappened }, sessionsSoFar) }, opts.readerParticipantId)
       : c;
