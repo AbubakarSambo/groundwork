@@ -1,5 +1,19 @@
 # Morning report
 
+## After the third trial: five things it showed (2 January 2027)
+
+The third trial of four chats brought out every fact, repeated nothing after an answer, and ended nothing early. The reply in the middle took 4.3 seconds. These are what it still got wrong. The first three are behind the test-only switch, the fourth is in the tests, and the fifth is **live**.
+
+- **"What will you do if that does not work?"** is no longer on the list of what is worth knowing. Most people it was put to said they did not know. The model may still ask it where it judges it is worth asking.
+- **"Did you get a chance to ask your team what doing well looks like?"** was asked of somebody who never said they would. The list of what people could not say, added after the second trial, is the likeliest source. It now says they never said they would find out.
+- **The first message** once took 34.8 seconds. It waited for a plan and for a reading of the brief, and the new conversation uses neither. It no longer waits for them. With the switch on, no plan is written, so the learning counts do not hold where each question came from. That has to be settled before the switch goes.
+- **The judge** of repeated questions had an instruction that could be read two ways. It now says plainly that a question passed over and asked once more is to be named.
+- **Live: the day of the week in a report.** One report said both Sunday and Monday for 18 January. The code now names the day, as it already does in the check-in.
+
+The five rules. Each fix is where the fault starts, and three of them take something away. The day of the week has one owner for replies and reports. The next run is the proof for the first four.
+
+**Tell Hafsah this**: a report can no longer give the wrong day of the week for a date, and the first message of a check-in should come much sooner.
+
 ## After the second trial: speed, "I do not know", and the person being played (2 January 2027)
 
 All of this is behind the test-only switch, except one small live change named below.
