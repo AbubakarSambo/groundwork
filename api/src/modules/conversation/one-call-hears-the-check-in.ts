@@ -78,7 +78,7 @@ export const THE_ONE_TURN_SCHEMA = {
       ends: {
         type: 'string',
         enum: ['no', 'they_said_they_are_done', 'they_had_nothing_to_add'],
-        description: 'they_said_they_are_done: they told you to finish or that they are finished. they_had_nothing_to_add: you asked whether there is anything else, and they said there is not. Anything else is no, including an answer that tells you something more, "I do not know", "not yet", "none", waiting for somebody, and asking when or how this ends.',
+        description: 'they_said_they_are_done: they told you to finish or that they are finished. they_had_nothing_to_add: you asked whether there is anything else, and they said there is not. Anything else is no, including an answer that tells you something more, saying what their job is, "I do not know", "not yet", "none", waiting for somebody, and asking when or how this ends.',
       },
       next: {
         type: 'object',
