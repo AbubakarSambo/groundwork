@@ -1,4 +1,4 @@
-import { ONE_VOICE, WHAT_YOU_WERE_GIVEN } from './plain-words';
+import { HOW_A_COLLEAGUE_SAYS_IT, ONE_VOICE, WHAT_YOU_WERE_GIVEN } from './plain-words';
 import { TheTwoLanes } from './a-person-never-waits-behind-a-report';
 import { Injectable, Logger, OnApplicationBootstrap, ServiceUnavailableException } from '@nestjs/common';
 import { A_CONNECTION_OPENS_WITHIN_MS, aConnectionOpensWithin, neverOpened } from './a-connection-opens-within';
@@ -336,7 +336,7 @@ export async function withADeadline<T>(work: Promise<T>, ms: number, whatFailed:
 /** ONE VOICE FOR EVERY CALL (R12-20): the rule is added once to instructions that do not already hold it, as PLAIN_WORDS does. */
 export function withOneVoice(systemPrompt: string): string {
   const s = String(systemPrompt ?? '');
-  const missing = [ONE_VOICE, WHAT_YOU_WERE_GIVEN].filter((r) => !s.includes(r));
+  const missing = [ONE_VOICE, WHAT_YOU_WERE_GIVEN, HOW_A_COLLEAGUE_SAYS_IT].filter((r) => !s.includes(r));
   return missing.length ? [s, ...missing].join('\n\n') : s;
 }
 

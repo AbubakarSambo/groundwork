@@ -17,9 +17,9 @@ describe("Neema's first message gets one question back", () => {
     expect(openPath).toContain('this.theFirstQuestion(current.id, userId!, phone, anAnswer ? WHAT_WOULD_YOU_LIKE_TO_ADD : undefined, ');
     expect(openPath).toContain('const theyAnsweredTheOpening = anAnswer && !!(first as any)?.personalOpening;');
   });
-  it('what is sent before the reply holds no opening question: only the header, the words that switch once, and any missed notice', () => {
-    const sentFirst = openPath.slice(openPath.indexOf('reply = anAnswer && !theyAnsweredTheOpening && !(first as any)?.agreedToBegin'), openPath.indexOf(': `${sessionHeader(current)}${theWords}\\n\\n'));
-    expect(sentFirst).toContain('`${sessionHeader(current)}${theWords}${missed ? `\\n\\n${missed.text}` : \'\'}`');
+  it('what is sent before the reply holds no opening question: only the header and any missed notice', () => {
+    const sentFirst = openPath.slice(openPath.indexOf('reply = anAnswer && !theyAnsweredTheOpening && !(first as any)?.agreedToBegin'), openPath.indexOf(': `${sessionHeader(current)}\\n\\n'));
+    expect(sentFirst).toContain('`${sessionHeader(current)}${missed ? `\\n\\n${missed.text}` : \'\'}`');
     expect(sentFirst).not.toContain('first.reply');
   });
   it('a greeting or START still opens with the opening question, as before', () => {

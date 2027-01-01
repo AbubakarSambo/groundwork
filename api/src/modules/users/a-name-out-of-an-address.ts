@@ -23,3 +23,16 @@ export function aNameOutOfAnAddress(email: string): string {
   if (!first) return 'there';
   return (first.charAt(0).toUpperCase() + first.slice(1)).slice(0, 40);
 }
+
+/**
+ * THE FIRST NAME THEY GAVE, OR NULL WHERE NOBODY GAVE ONE. Sign-up keeps a piece of the address where no name was typed, so somebody at
+ * hjumare@ was greeted "Hello Hjumare" (31 December 2026). A first name that only repeats the address, with no last name beside it, was not
+ * given by anybody, and a greeting with no name is better than a wrong one.
+ */
+export function theNameTheyGave(u: { firstName?: string | null; lastName?: string | null; email?: string | null }): string | null {
+  const first = u.firstName?.trim() ?? '';
+  if (!first || first === 'there') return null;
+  if (u.lastName?.trim()) return first;
+  const local = (u.email ?? '').split('@')[0].toLowerCase();
+  return first.toLowerCase() === local || first === aNameOutOfAnAddress(u.email ?? '') ? null : first;
+}

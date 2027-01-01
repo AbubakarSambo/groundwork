@@ -59,6 +59,8 @@ describe('R14-3: a correction the record backs is answered with what was found a
   it('the check-in is told to say what it found and changed, never only that it is put right', () => {
     expect(A_CORRECTION_IS_NOT_A_SCOLDING).not.toContain('say plainly that it is put right');
     expect(A_CORRECTION_IS_NOT_A_SCOLDING).toContain('Never say only that it is put right or fixed.');
-    expect(A_CORRECTION_IS_NOT_A_SCOLDING).toContain('I have changed the line that said nothing was filed.');
+    /* CHANGED 31 December 2026: the example taught it to say "I have changed the line" where nothing had been. What was changed is told to it after it is written (whatTheReplyMaySayItChanged). */
+    expect(A_CORRECTION_IS_NOT_A_SCOLDING).not.toContain('I have changed the line');
+    expect(A_CORRECTION_IS_NOT_A_SCOLDING).toContain('only where you are told below that it was');
   });
 });

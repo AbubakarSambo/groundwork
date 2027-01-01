@@ -53,7 +53,7 @@ describe('Wanjiku asks for leave in her check-in', () => {
     await h.service.handle('org-1', voice, 'ours');
     expect(h.assistant.whatTheMessageIs.mock.calls[0][2]).toMatchObject({ message: 'Met Kilele, they want 12 units', fromAVoiceNote: { unsure: ['Kilele'] } });
     /* Changed for the 21 December demo run (F1.10): words heard from a voice note are marked so, and the check-in says back what it heard. */
-    expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci1', 'u-1', 'Met Kilele, they want 12 units', { door: 'whatsapp', heard: true });
+    expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci1', 'u-1', 'Met Kilele, they want 12 units', expect.objectContaining({ door: 'whatsapp', heard: true }));
     expect(h.said.join('\n')).not.toMatch(/I think you said/);
     expect(h.thread()?.requestWords ?? null).toBeNull();
   });

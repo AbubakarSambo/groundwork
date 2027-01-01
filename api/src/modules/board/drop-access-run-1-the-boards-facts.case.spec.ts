@@ -122,7 +122,7 @@ describe('Drop Access run 1: the board\'s facts, as each person reads them', () 
   it('A2. a buying date said for a deal is on it: Mercy\'s "Peter said they will buy on the 28th of October" for Tuskys Westgate, and Rose\'s 30 October', () => {
     expect(deal(grace, 'Tuskys Westgate').buyingDate).toBe('2026-10-28');
     expect(deal(grace, 'Mama Mboga Mart').buyingDate).toBe('2026-10-30');
-    expect(deal(mercy, 'Mama Mboga Mart').groupSays).toContain('The customer said they will buy on 30 October.');
+    expect(deal(mercy, 'Mama Mboga Mart').groupSays).toContain('The buying date is 30 October.');
   });
 
   it('A3. Mama Pima answered Joseph on 14 and 19 October, so it is not "has not answered since 12 October"', () => {

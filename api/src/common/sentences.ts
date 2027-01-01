@@ -125,3 +125,19 @@ export function wholeSentences(text: string, most: number, room: number): string
   }
   return out.join(' ');
 }
+
+/** About three lines on the web and on a phone: longer than this, one paragraph reads as too much at once. */
+const A_SHORT_PARAGRAPH = 260;
+/**
+ * A LONG PASSAGE IN SHORT PARAGRAPHS (Hafsah, 31 December 2026: on the web an answer "looks like a lot at once"). Broken only where a sentence
+ * ends, by the one splitter above, so nothing is cut and no word changes. A passage that is short already is given back as it is.
+ */
+export function inShortParagraphs(text: string): string {
+  const out: string[] = [];
+  for (const s of theSentencesOf(text)) {
+    const last = out[out.length - 1];
+    if (last && last.length + 1 + s.length <= A_SHORT_PARAGRAPH) out[out.length - 1] = `${last} ${s}`;
+    else out.push(s);
+  }
+  return out.join('\n\n');
+}

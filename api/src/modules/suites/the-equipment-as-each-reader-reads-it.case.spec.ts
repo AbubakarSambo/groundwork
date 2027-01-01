@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'fs';
 import { join } from 'path';
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { AssistantService } from '../assistant/assistant.service';
 import { EquipmentService, EQUIPMENT_REFUSED } from './the-equipment.service';
 
 /**
@@ -131,6 +132,45 @@ describe('an update somebody told Groundwork, for the engine', () => {
     const { svc } = setup();
     await expect(svc.record(ORG, 'u-tomas', { item: 'Laptop 03', holderId: 'p-faith' })).rejects.toThrow(new ForbiddenException(EQUIPMENT_REFUSED.notInIt));
     await expect(svc.record(ORG, 'u-miriam', { item: 'Laptop 99', holderId: 'p-faith' })).rejects.toThrow(new NotFoundException(EQUIPMENT_REFUSED.notFound));
+  });
+});
+
+/* The Brightwater demo: Tunde, named to look after equipment, told Groundwork three things in one message and none was added. */
+describe('told to Groundwork in a message', () => {
+  const SAID = 'Please add this to the equipment list. Faith has a Dell laptop, Kamau has an HP laptop, and Kwame has a Canon camera.';
+  const things = [{ name: 'Dell laptop', holder: 'Faith' }, { name: 'HP laptop', holder: 'Kamau' }, { name: 'Canon camera', holder: 'Kwame' }];
+  const tell = async (userId: string, read: any[] = things, on = true) => {
+    const s = setup({ on });
+    const assistant: any = Object.create(AssistantService.prototype);
+    assistant.moduleRef = { get: () => s.svc };
+    assistant.engine = { extract: jest.fn(async () => ({ things: read })) };
+    const r = await assistant.theEquipmentList(ORG, 'p-x', userId, SAID);
+    return { ...s, says: r.blocks[0].body as string, engine: assistant.engine };
+  };
+
+  it('every thing in one message is added with who has it, from the keeper and from an admin alike', async () => {
+    for (const who of ['u-comfort', 'u-grace']) {
+      const t = await tell(who);
+      expect(t.items.slice(2).map((i) => [i.name, i.holderExternalId])).toEqual([['Dell laptop', 'p-faith'], ['HP laptop', 'p-kamau'], ['Canon camera', 'p-kwame']]);
+      expect(t.says).toBe('Done. Dell laptop is now on the equipment list, and Faith Kerubo has it.\nHP laptop is now on the equipment list, and Kamau Njenga has it.\nCanon camera is now on the equipment list, and Kwame Boateng has it.');
+      expect(t.engine.extract.mock.calls[0][1][0].content).toContain('1. Laptop 03, with Kamau Njenga, Broken screen.');
+    }
+  });
+
+  it('a thing already on it is changed, a second of one name is numbered, and a name nobody has is said, never guessed', async () => {
+    const t = await tell('u-comfort', [{ item: 1, name: 'Laptop 03', given_back: true }, { name: 'Phone 12', holder: 'Zed' }]);
+    expect(t.items.find((i) => i.id === 'e-1').holderExternalId).toBeNull();
+    expect(t.items[2]).toMatchObject({ name: 'Phone 12 2', holderExternalId: null });
+    expect(t.says).toContain('Laptop 03 is changed on the equipment list, and nobody is down as having it.');
+    expect(t.says).toContain('I could not find Zed among the people in your organisation');
+  });
+
+  it('anybody else is told who looks after it, reads nothing of the list, and changes nothing', async () => {
+    const t = await tell('u-miriam');
+    expect(t.items).toHaveLength(2);
+    expect(t.says).toBe('Comfort Adaji looks after the equipment list, so please tell Comfort, or ask an admin. Nothing on the list has changed.');
+    expect(t.engine.extract).not.toHaveBeenCalled();
+    expect((await tell('u-grace', things, false)).says).toContain('not switched on');
   });
 });
 

@@ -103,7 +103,7 @@ function whoSaidIt(from: ADetail['from'], a: TheAccount, name: Named): string | 
 /** Where it stands, and what that rests on: the file that proves it, the lead, or what somebody said, whatever else is filed on it. */
 /** Where it stands as this reader reads it: the account's stand (standsSaid), with who last spoke of it named where they may read the name. */
 function whereItStandsForThisReader(i: AnItemsAccount, name: Named): string {
-  return whereItStandsInWords(i.stage, i.lastSaidOn ?? null, name(i.saidSince?.[i.saidSince.length - 1]?.participantId));
+  return whereItStandsInWords(i.stage, i.lastSaidOn ?? null, name(i.saidSince?.[i.saidSince.length - 1]?.participantId), (name(i.waitsFor?.participantId) ?? i.waitsFor?.label ?? null)?.replace(/^You$/, 'you') ?? null);
 }
 
 function theStandSaid(i: AnItemsAccount, name: Named): string {
@@ -115,16 +115,20 @@ function theStandSaid(i: AnItemsAccount, name: Named): string {
   if (shows) return `${stands}, and ${shows} shows it`;
   if (i.known === 'settled by the lead') return `${stands}, as the lead set it`;
   /* "done, as you said": a stage is somebody's word, said as theirs; being written down is nobody's claim. */
-  const whose = name(i.whose);
+  /* Whose word the stage is: whoever said the line that put it there, else whoever's record it is. The first line of Sani's certificate was in
+     a spreadsheet Daniel added, so it read "under way, as Daniel said" beside a board that had it as Sani's (31 December). */
+  const putThereBy = i.stood?.[i.stood.length - 1]?.from;
+  const whose = name([i.cameFrom, ...(i.saidSince ?? [])].find((l) => l && l.id === putThereBy)?.participantId ?? i.whose);
   const claim = /^(last )?said to be (.+)$/.exec(stands);
   return `${whose && claim ? `${claim[2]}, as ${whose} ${claim[1] ? 'last said' : 'said'}` : stands}${whatIsFiledSaid(i)}`;
 }
 
-/* What is filed is named, not only what is not, so a writer never reads "nothing filed" where files are (recording 13, F3.7). What each file
+/* What is filed is named. That nothing is, is its own fact beside the item (`proven`, and one sentence in `said`), never part of where it stands: put
+   on every item, a list of eight said it eight times, and the writer says it once for the reply (31 December 2026). What each file
    shows is the account's one reading of it (the `shows` fact), never judged here against the stage: "the inspection checklist filed on it
    does not show that yet" was said of a checklist that showed Chemka 1 had passed (D-12-R29-06). */
 function whatIsFiledSaid(i: AnItemsAccount): string {
-  if (!i.files.length) return ', with nothing filed that shows it yet';
+  if (!i.files.length) return '';
   return `, and ${andList(i.files.map((f) => f.name))} ${i.files.length === 1 ? 'is' : 'are'} filed on it`;
 }
 
@@ -198,6 +202,13 @@ const capital = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
 const ended = (s: string) => { const t = s.trim(); return !t || /[.!?]["”’)]?$/.test(t) ? t : `${t}.`; };
 export const isASaid = (x: unknown): x is ASaid => !!x && typeof x === 'object' && typeof (x as ASaid).says === 'string' && Array.isArray((x as ASaid).about);
 
+/** Whether anything but somebody's word shows where it stands. */
+const isProven = (i: AnItemsAccount): boolean => i.known === 'shown by a file' || i.known === 'settled by the lead';
+/** What nobody has sent proof of, said once for everything it is true of. */
+export const whatHasNoProofSaid = (items: readonly AnItemsAccount[]): string | null => {
+  const names = items.filter((i) => !i.files.length && !isProven(i)).map((i) => i.name);
+  return names.length ? `Nobody has sent proof yet for ${andList(names)}` : null;
+};
 /** An item's facts as Groundwork says them, each a whole sentence: what a writer says them with, and what the check reads them against. */
 export function theItemSaid(i: AnItemsAccount, a: TheAccount, who: WhoIsWho | Named): string[] {
   /* Said from this item as it is given, cut for its reader, never from the same item in a whole account. */
@@ -208,7 +219,7 @@ export function theItemSaid(i: AnItemsAccount, a: TheAccount, who: WhoIsWho | Na
     `${i.name} is ${one('stands')}`, one('due'),
     /* A deal whose signed contract became a project (a-contract-in-the-set-up.ts). A board update said "no signed contract on file" for the contract that had set the project up. */
     i.record?.fields?.[THE_PROJECT_OF_A_DEAL] ? `the signed contract for ${i.name} is on file, and its project was set up from it` : null,
-    files === 'nothing filed' ? null : `${i.name} has ${files} filed on it`, one('files', 'shows'),
+    files !== 'nothing filed' ? `${i.name} has ${files} filed on it` : whatHasNoProofSaid([i]), one('files', 'shows'),
     /* "Export permit application's ministry is ...", the label said as a word ("Vessel" is "vessel", and "ETA" stays "ETA"). */
     ...i.details.map((d) => `${i.name}'${/s$/i.test(i.name) ? '' : 's'} ${d.label.replace(/^(?![A-Z]{2,}\b)./, (c) => c.toLowerCase())} is ${one('detail', d.label)}`),
     ...i.waits.map((w) => theFactSaid({ fact: 'wait', ref: w.id }, it, who)),
@@ -417,7 +428,7 @@ export const anItemAsAWriterReadsIt = (i: AnItemsAccount, a: TheAccount, o: HowA
   /* Where it stands and what that rests on, in the one sentence the `stands` fact is said in: never the bare stage words and a label (`known`)
      beside it, which the writer pasted as "while it is still written down, and last spoken of on Thursday 7 January, as shown by a file" (recording 13, F4). */
   stands: theStandSaid(i, theirName(o)), stoodBefore: [...new Set(i.stood.slice(0, -1).map((x) => whereItStandsInWords(x.stage)))].filter((x) => x !== i.standsSaid),
-  due: i.dueSaid, ...(i.due?.fromTarget ? { dueIsTheTargets: true } : {}),
+  proven: isProven(i), due: i.dueSaid, ...(i.due?.fromTarget ? { dueIsTheTargets: true } : {}),
   details: i.details.map((d) => ({ label: d.label, value: o.inWords(d.value), ...(d.alsoSaid.length ? { alsoSaid: d.alsoSaid.map((x) => o.inWords(x.value)) } : {}) })),
   files: i.files.map((f) => ({ id: f.id, name: f.name, ...(f.shows ? { shows: f.shows } : {}), filedBy: o.who(f.filedBy), on: o.day(f.on) })),
   waits: i.waits.map((w) => aWait(w, a, o)),

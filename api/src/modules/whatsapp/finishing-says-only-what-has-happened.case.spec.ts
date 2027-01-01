@@ -12,7 +12,7 @@ describe('what the person reads on WhatsApp when they finish and the others have
   it('is that it is on record, then when they will hear, and nothing promised in between', () => {
     const read = [theCheckInIsCompleteSaying(), THANKS_YOUR_ANSWER_IS_IN('Pulse check')];
     expect(read).toEqual([
-      'Your check-in is finished. Your answers are in. Your record is being written.',
+      'Your check-in is finished, and what you said is saved.',
       'Thank you, your answer for Pulse check is in. You will be told when the report is ready.',
     ]);
   });

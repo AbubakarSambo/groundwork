@@ -40,7 +40,7 @@ function sweep(leave: { status: string }[]) {
 }
 
 describe('the scheduled nudges and the people who are away', () => {
-  beforeEach(() => jest.useFakeTimers().setSystemTime(NOW));
+  beforeEach(() => jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'] }).setSystemTime(NOW));
   afterEach(() => jest.useRealTimers());
 
   it('nudge the person who is there and not the one who is away', async () => {
@@ -57,7 +57,7 @@ describe('the scheduled nudges and the people who are away', () => {
 });
 
 describe('the "you have missed" mail', () => {
-  beforeEach(() => jest.useFakeTimers().setSystemTime(NOW));
+  beforeEach(() => jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'] }).setSystemTime(NOW));
   afterEach(() => jest.useRealTimers());
 
   const missed = (opened: string[]) => {

@@ -28,9 +28,20 @@ export type ReaderKind = 'everyone' | 'leaders' | 'admin' | 'team' | 'lead' | 'p
 /** A citation: `a:<check-in id>` is that check-in's assessment; `r:<table>:<id>` is a row of the record. */
 export type Cite = string;
 
+/** How sure we are of a statement, in four steps, decided in code from what it rests on. */
+export type HowSure = 'they said it' | 'it was shown' | 'it was noticed once or twice' | 'it keeps happening';
+
 export interface AStatement {
   text: string;
   cites: Cite[];
+  /** Printed after the statement. Absent where it is a row of the record itself, such as a policy or a stage. */
+  sure?: HowSure;
+  /**
+   * What a statement about how somebody works is, for counting across people (what-keeps-happening.ts): which behaviour, and whether it is an
+   * incident or a pattern. And the kind of work somebody does (a function of the role maps). Never printed.
+   */
+  behaviour?: { key: string; is: 'incident' | 'pattern' };
+  roleKind?: string;
   /** The day it was true, YYYY-MM-DD. */
   asOf: string;
   /**
@@ -114,7 +125,7 @@ export function checkTheFile(f: AFileToWrite): string[] {
  * new version every day only because the day changed. Freshness is the header's `reviewBy`, which the writer acts on.
  */
 export function fingerprintOf(f: Pick<AFileToWrite, 'sections' | 'header'>): string {
-  const sections = f.sections.map((s) => ({ ...s, statements: s.statements.map(({ text, cites, counted, describes }) => ({ text, cites, ...(counted ? { counted } : {}), ...(describes ? { describes } : {}) })) }));
+  const sections = f.sections.map((s) => ({ ...s, statements: s.statements.map(({ text, cites, sure, behaviour, roleKind, counted, describes }) => ({ text, cites, ...(sure ? { sure } : {}), ...(behaviour ? { behaviour } : {}), ...(roleKind ? { roleKind } : {}), ...(counted ? { counted } : {}), ...(describes ? { describes } : {}) })) }));
   const body = JSON.stringify({ subject: f.header.subject, scope: f.header.scope, retired: !!f.header.retired, builtFrom: [...f.header.builtFrom].sort(), sections });
   return createHash('sha256').update(body).digest('hex').slice(0, 32);
 }
@@ -145,7 +156,7 @@ export function renderFor(f: Pick<AMemoryFile, 'path' | 'header'>, sections: ASe
   for (const s of sections) {
     if (!s.statements.length) continue;
     lines.push('', `## ${s.title}`, '');
-    for (const st of s.statements) lines.push(`- ${st.text} (as of ${st.asOf}; from ${st.cites.join(', ')})`);
+    for (const st of s.statements) lines.push(`- ${st.text} (as of ${st.asOf}; from ${st.cites.join(', ')})${st.sure ? ` How sure we are: ${st.sure}.` : ''}`);
   }
   return lines.join('\n') + '\n';
 }

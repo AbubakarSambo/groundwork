@@ -41,7 +41,7 @@ function theMorning(states: string[]) {
 }
 
 describe('the morning reminder and a check-in that is not live', () => {
-  beforeEach(() => jest.useFakeTimers().setSystemTime(NOW));
+  beforeEach(() => jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'] }).setSystemTime(NOW));
   afterEach(() => jest.useRealTimers());
 
   it.each(['STALLED', 'CLOSED', 'RESOLVED', 'PAUSED', 'AWAITING_APPROVAL', 'AWAITING_LEAD'])('sends nobody anything about a check-in that is %s', async (state) => {
@@ -61,7 +61,7 @@ describe('the morning reminder and a check-in that is not live', () => {
 });
 
 describe('the morning reminder and the days a team works (B-020)', () => {
-  beforeEach(() => jest.useFakeTimers());
+  beforeEach(() => jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'] }));
   afterEach(() => jest.useRealTimers());
   const withDays = (workingDays: number[]) => {
     const w = theMorning(['ACTIVE']);

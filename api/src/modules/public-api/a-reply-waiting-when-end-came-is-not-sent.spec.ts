@@ -1,3 +1,4 @@
+import { GAVE_WAY } from '../../common/in-the-order-they-came';
 import { anInboundHarness } from '../whatsapp/a-whatsapp-inbound-harness';
 
 /**
@@ -11,15 +12,14 @@ describe('Hamisi writes END while his answer is still being read', () => {
     let status = 'IN_PROGRESS';
     const findUnique = h.prisma.checkIn.findUnique;
     h.prisma.checkIn.findUnique = jest.fn(async (q: any) => (q?.select?.status ? { status, completedAt: null } : findUnique(q)));
-    let release: () => void = () => undefined;
-    h.conversation.sendMessage = jest.fn(() => new Promise((r) => { release = () => r({ reply: 'Where does that leave the Pwani Traders year-end audit this week?', sessionComplete: false }); }));
+    /* Changed 31 December 2026: his messages are taken in order, and an answer still being written gives way to the next one, so END is heard at once. */
+    h.conversation.sendMessage = jest.fn((_id: string, _u: string, _w: string, how: any) => how.line.comes().then(() => GAVE_WAY));
     h.conversation.complete = jest.fn(async () => { status = 'COMPLETED'; return {}; });
 
     const first = h.service.handle('org-1', h.message('Fieldwork at Pwani is half done, the stock count is on Friday.'), 'ours');
     for (let i = 0; i < 50 && !h.conversation.sendMessage.mock.calls.length; i++) await new Promise((r) => setTimeout(r, 5));
     await new Promise((r) => setTimeout(r, 5));
     await h.service.handle('org-1', h.message('END'), 'ours');
-    release();
     await first;
 
     expect(h.conversation.complete).toHaveBeenCalled();

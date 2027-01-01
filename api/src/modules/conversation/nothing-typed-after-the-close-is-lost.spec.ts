@@ -31,3 +31,28 @@ describe('D-329A: nothing typed after the close is lost', () => {
     await expect(aSession(CheckInStatus.DECLINED).s.aSessionUnderway('ci-halima', 'u-halima')).rejects.toThrow(/declined this session/);
   });
 });
+
+/*
+ * A QUESTION ABOUT A FINISHED CHECK-IN DOES NOT OPEN IT AGAIN (31 December 2026). "So what did you write down for me", after "Your check-in is
+ * finished", put it back under way, and "Okay session done" ended it twice, with the whole account said again.
+ */
+describe('a message to a finished check-in is read before it opens it again', () => {
+  const sent = async (kind: string, message: string) => {
+    const k = aSession(CheckInStatus.COMPLETED);
+    k.s.prisma.ground = { findUnique: jest.fn(async () => ({ label: 'Port letters' })) };
+    k.s.whatTheyMean = jest.fn(async () => ({ kind }));
+    k.s.theSameAnswerAgain = jest.fn(async () => { throw new Error('answered as any message is'); });
+    const said = await k.s.sendMessage('ci-halima', 'u-halima', message, { alreadyJoined: true }).catch((e: any) => e.message);
+    return { said, opened: k.updateMany.mock.calls.length > 0 };
+  };
+  it('a question is answered, and it stays finished', async () => {
+    expect(await sent('question', 'so what did you write down for me')).toEqual({ said: 'answered as any message is', opened: false });
+  });
+  it('finishing it again is said to be done already, in a line', async () => {
+    expect(await sent('finished', 'Okay session done')).toEqual({ said: { reply: 'You have already finished "Port letters". Anything else you send about it here is added to it until it next asks you.', sessionComplete: false }, opened: false });
+  });
+  it('news and a correction open it again', async () => {
+    expect((await sent('update', 'the port replied')).opened).toBe(true);
+    expect((await sent('correction', 'it was Tuesday')).opened).toBe(true);
+  });
+});

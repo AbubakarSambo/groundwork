@@ -17,11 +17,11 @@ import { theAnswerInItsShape } from './a-question-is-answered-from-the-documents
 const QUESTION = "What happens if the head of the team doesn't respond within two working days?";
 const SAY_BACK = 'Here is how leave requests will work.\n\n- Each person has 18 days of annual leave a year.\n- Sick leave of more than two working days needs a sick note.\n\nShall I set it up like this? Nothing changes until you say yes.';
 
-function grace(step: 'the_check_in' | 'ask' | 'fails') {
+function grace(step: 'the_check_in' | 'ask' | 'fails', first: any = { is: 'note', checkInId: null, means: { kind: 'update' } }) {
   const engine = {
     respond: jest.fn(async () => ''),
     extract: jest.fn(async (_p: string, _h: any[], tool: any) => {
-      if (tool?.name === WHAT_A_MESSAGE_IS_SCHEMA.name) return { is: 'note', checkInId: null, means: { kind: 'update' } };
+      if (tool?.name === WHAT_A_MESSAGE_IS_SCHEMA.name) return first;
       if (tool?.name === A_STEP_WAITING_SCHEMA.name) { if (step === 'fails') throw new Error('model off'); return { for: step }; }
       return null;
     }),
@@ -43,6 +43,21 @@ describe('a reply to a waiting set-up stays with it', () => {
     const r = await read(o, 'It comes to me after two days.');
     expect(r.is).toBe('request');
     expect(itIsForACheckIn(r)).toBe(false);
+  });
+
+  /* The Brightwater demo, 30 December: "Yes" to "Shall I log 7 hours ... and send it to an admin to approve?" was read as finishing a check-in, and
+     read "Your check-in is finished", with no hours kept. */
+  it('a plain yes read as finishing a check-in goes to the question that waits for it', async () => {
+    const o = grace('the_check_in', { is: 'request', checkInId: null, means: { kind: 'finished' } });
+    const asked = 'Shall I log 7 hours on Atlas for Tuesday 29 December 2026 and send it to an admin to approve?';
+    o.prisma.assistantTurn.findMany = jest.fn(async () => [{ content: asked }]);
+    park(o, 'hours_entry', asked);
+    const r: any = await read(o, 'Yes');
+    expect(r.is).toBe('request');
+    expect(r.means).toBeUndefined();
+    /* With nothing waiting, "I'm done" still finishes the check-in. */
+    o.proposals.length = 0;
+    expect(((await read(o, "I'm done")) as any).means?.kind).toBe('finished');
   });
 
   it('when the read of her reply fails, the set-up still hears it', async () => {

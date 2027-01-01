@@ -71,9 +71,11 @@ function tumaini() {
   return { prisma, requests };
 }
 
-/* A stand-in for the model: the reading of his words gives the period, and no outline comes back, so the outline is the plain one made from the sources. */
+/* A stand-in for the model: the reading of his words gives the period, and the outline names what people sent (changed 31 December: with no
+   outline from the model, one was once made from every source he may read). */
 const engine = {
-  extract: async (_s: string, _h: any[], schema: any) => (schema.name === 'what_they_mean_about_the_report' ? { means: 'ready', formats: [], period: { said: 'January 2027', from: '2027-01-01', to: '2027-01-31' } } : null),
+  extract: async (_s: string, _h: any[], schema: any) => (schema.name === 'what_they_mean_about_the_report' ? { means: 'ready', formats: [], period: { said: 'January 2027', from: '2027-01-01', to: '2027-01-31' } }
+    : schema.name === 'the_outline' ? { sections: [{ heading: 'What people sent you outside the check-ins', sourceIds: [..._h[0].content.matchAll(/^- (D\d+):/gm)].map((m) => m[1]) }] } : null),
 };
 
 describe('a report on request reads what Ask reads (R9-30)', () => {

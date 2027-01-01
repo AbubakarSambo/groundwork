@@ -50,7 +50,7 @@ describe("Joseph opens Thursday's session on Friday afternoon", () => {
     svc.openTheDoor = jest.fn(async () => thursdaysSession);
     svc.closeAsMissed = jest.fn(async () => { rows.push(fridaysSession); return true; });
     svc.openOnce = jest.fn(async (id: string) => ({ reply: `the opening of ${id}` }));
-    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] }).setSystemTime(fridayAt1407);
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask'] }).setSystemTime(fridayAt1407);
     try {
       const opened = await (ConversationService.prototype as any).openOnce.call(svc, thursdaysSession.id, 'u-joseph');
       expect(svc.closeAsMissed).toHaveBeenCalledWith('ci-joseph-4', new Date('2026-10-16T05:00:00Z'));

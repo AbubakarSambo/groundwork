@@ -1,4 +1,5 @@
 import { whatTheLeadSet } from '../board/what-the-lead-set-stays-set';
+import { withOneBuyingDate } from '../board/a-deals-value-and-buying-date';
 import { theDocumentBehind, type ALineToProve } from '../board/the-proof-on-each-item';
 
 /**
@@ -68,6 +69,25 @@ export function whatOtherLinesGave(fields: Record<string, unknown>, readAgain: R
   }));
 }
 
+/**
+ * THE FIELDS LESS WHAT THESE LINES GAVE, ONCE THEIR SPEAKER HAS TAKEN THEM BACK: a detail only they gave goes, and one another line gave too says
+ * what that line said. Unlike a reading (above), nothing is given again here, so a detail kept with no source stays. `gone` is each detail
+ * that went or changed, as it was said.
+ */
+export function withoutWhatTheseLinesGave(fields: Record<string, unknown>, takenBack: ReadonlySet<string>): { fields: Record<string, unknown>; gone: { label: string; was: string }[] } {
+  const had = asObject(fields[DETAILS_FROM]);
+  const theirs = Object.keys(had).filter((k) => Array.isArray(had[k]) && had[k].some((x: any) => takenBack.has(String(x?.from?.entryId))));
+  const left = whatOtherLinesGave(fields, takenBack);
+  const out: Record<string, unknown> = { ...fields, ...(DETAILS_FROM in fields ? { [DETAILS_FROM]: left[DETAILS_FROM] } : {}) };
+  const gone: { label: string; was: string }[] = [];
+  for (const label of theirs) {
+    if (out[label] === undefined || out[label] === left[label]) continue;
+    gone.push({ label, was: String(out[label]) });
+    if (left[label] === undefined) delete out[label]; else out[label] = left[label];
+  }
+  return { fields: out, gone };
+}
+
 /** The sources of two items folded into one, each detail's list from both, so a fold loses nobody's word. */
 export function theSourcesTogether(a: unknown, b: unknown): Record<string, unknown[]> {
   const out: Record<string, unknown[]> = {};
@@ -85,9 +105,9 @@ export function theDetailsWithTheirSources(fields: unknown, takenBack: ReadonlyS
   const from = asObject(f[DETAILS_FROM]);
   const lead = new Set(whatTheLeadSet(fields).details);
   const stands = (x: { from?: WhereADetailCameFrom | null }) => !x.from?.documentId || !takenBack.has(String(x.from.documentId));
-  return Object.entries(f)
+  return withOneBuyingDate(Object.entries(f)
     .filter(([k, v]) => !k.startsWith('_') && typeof v === 'string' && v.trim())
-    .flatMap(([label, value]) => {
+    .flatMap(([label, value]): ADetail[] => {
       const all = (Array.isArray(from[label]) ? from[label] : []) as { value: string; from: WhereADetailCameFrom }[];
       const kept = all.filter(stands);
       const onATakenBackFile = !lead.has(label) && all.some((x) => String(x.value).trim() === String(value).trim()) && !kept.some((x) => String(x.value).trim() === String(value).trim());
@@ -95,5 +115,5 @@ export function theDetailsWithTheirSources(fields: unknown, takenBack: ReadonlyS
       if (!said) return [];
       const source = lead.has(label) ? { kind: 'the lead' as const } : (kept.filter((x) => String(x.value).trim() === said).slice(-1)[0]?.from ?? null);
       return [{ label, value: said, from: source, alsoSaid: kept.filter((x) => String(x.value).trim() !== said) }];
-    });
+    }));
 }

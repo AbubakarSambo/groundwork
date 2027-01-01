@@ -103,14 +103,20 @@ function tumaini() {
 }
 const settle = () => new Promise((r) => setTimeout(r, 30));
 
+/* Changed 31 December 2026: nothing said to Ask goes to anybody until they say yes to it. The yes, as the say-back's answer sends it. */
+const theirYes = (t: ReturnType<typeof tumaini>, person: string, words: string): Promise<string> => onWhatsApp(() => t.service.passedToWhoTheyReportTo('org-t', person, words));
+
 describe('somebody in no check-in that is running writes to Groundwork', () => {
   it('Halima: her update is passed to Amani and her promise is written down as she said it, in one reply, and Ask names it later', async () => {
     const t = tumaini();
     const said = textOf(await onWhatsApp(() => t.service.respondOnWhatsApp('org-t', 'p-halima', HALIMA, READINGS[HALIMA])));
     await settle();
     console.log(`WHAT HALIMA READS\n${said}\n\nWHAT AMANI READS\n${t.mails.map((m) => `${m.subject}\n${m.text}`).join('\n---\n')}`);
-    expect(said).toBe('Thank you. You are not in a check-in that is running, so I have passed this to Amani Otieno. You said you would send Amani the aged debtors list by Wednesday, and I have written that down.');
-    expect(said).not.toMatch(/!|Shall I/);
+    expect(said).toBe('You said you would send Amani the aged debtors list by Wednesday, and I have written that down. You are not in a check-in that is running, so nobody has been told this. Shall I send it to Amani Otieno?');
+    expect(t.mails).toEqual([]);
+    expect(t.forwards).toEqual([]);
+    expect(await theirYes(t, 'p-halima', HALIMA)).toBe('Thank you. You are not in a check-in that is running, so I have passed this to Amani Otieno.');
+    await settle();
     expect(t.mails.map((m) => [m.to, m.subject])).toEqual([['amani@tumaini.test', 'A message from Halima Said']]);
     expect(t.mails[0].text).toContain(HALIMA);
     expect(t.commitments).toEqual([expect.objectContaining({ personExternalId: 'halima', text: 'send Amani the aged debtors list by Wednesday', dueSaid: 'by Wednesday', source: 'said_in_a_message' })]);
@@ -123,12 +129,11 @@ describe('somebody in no check-in that is running writes to Groundwork', () => {
 
   it('Halima sends the same update twice the same day: one short line, and Amani is told once', async () => {
     const t = tumaini();
-    await onWhatsApp(() => t.service.respondOnWhatsApp('org-t', 'p-halima', HALIMA, READINGS[HALIMA]));
-    const again = textOf(await onWhatsApp(() => t.service.respondOnWhatsApp('org-t', 'p-halima', HALIMA, READINGS[HALIMA])));
+    await theirYes(t, 'p-halima', HALIMA);
+    const again = await theirYes(t, 'p-halima', HALIMA);
     await settle();
     expect(again).toBe('I already have this one. You sent me the same thing earlier today, so I have not passed it on again.');
     expect(t.mails).toHaveLength(1);
-    expect(t.commitments).toHaveLength(1);
   });
 
   it('Juma: the locked gate and his request about it are passed to Amani once, as one message', async () => {
@@ -136,7 +141,10 @@ describe('somebody in no check-in that is running writes to Groundwork', () => {
     const said = textOf(await onWhatsApp(() => t.service.respondOnWhatsApp('org-t', 'p-juma', JUMA, READINGS[JUMA])));
     await settle();
     console.log(`WHAT JUMA READS\n${said}`);
-    expect(said).toBe('Thank you. You are not in a check-in that is running, so I have passed this to Amani Otieno.');
+    expect(said).toBe('You are not in a check-in that is running, so nobody has been told this. Shall I send it to Amani Otieno?');
+    expect(t.mails).toHaveLength(0);
+    await theirYes(t, 'p-juma', JUMA);
+    await settle();
     expect(t.mails).toHaveLength(1);
     expect(t.mails[0].text).toContain(JUMA);
   });
@@ -161,7 +169,7 @@ describe('somebody in no check-in that is running writes to Groundwork', () => {
   };
   const halimaAsks = async (day: string) => {
     const t = tumaini();
-    await onTheDay('2027-01-25T09:05:00+03:00', () => onWhatsApp(() => t.service.respondOnWhatsApp('org-t', 'p-halima', HALIMA, READINGS[HALIMA])));
+    await onTheDay('2027-01-25T09:05:00+03:00', () => theirYes(t, 'p-halima', HALIMA));
     t.forwards.push({ organizationId: 'org-t', personId: 'p-halima', userId: 'u-halima', fromAddress: 'halima@tumaini.test', toAddress: 'assistant+ce-tumaini@myground.work', status: 'NO_CHECK_IN', subject: 'Re: Monday check-in', body: JANUARY_CLOSED, attachments: [{ fileName: 'january-collections.csv' }], receivedAt: new Date('2027-02-08T06:00:00Z'), groundId: null });
     const said = textOf(await onTheDay(day, () => onWhatsApp(() => t.service.respondOnWhatsApp('org-t', 'p-halima', FEB, READINGS[FEB]))));
     return { said, given: t.toTheModel.join('\n') };
@@ -236,14 +244,14 @@ describe('somebody on the list with no sign-in asks for something done (channels
     expect(s.verify).toEqual(['faith@tumaini.test']);
     expect(PEOPLE_NOW.find((x) => x.id === 'p-faith')!.linkedUserId).toBe('u-faith');
     expect(t.mails.map((m) => [m.to, m.subject])).toEqual([['amani@tumaini.test', 'Faith is waiting for you to let them in']]);
-    expect(t.mails[0].text).toMatch(/^Let Faith in\?\nFaith Mwende\nThey asked me to set up a check-in\.\nFaith can’t start until an admin lets them in\. You can also reply “let Faith in”\.\nSee who is waiting \(.*\/org\/members\)$/);
+    expect(t.mails[0].text).toMatch(/^Let Faith in\?\nFaith Mwende\nThey asked me to set up a check-in to hear from people regularly about their work\.\nFaith can’t start until an admin lets them in\. You can also reply “let Faith in”\.\nSee who is waiting \(.*\/org\/members\)$/);
   });
 
   it('Faith, on the list by her number only, is asked her address in the chat, and her reply makes the sign-in', async () => {
     const t = tumaini();
     const s = withSignIns(t);
     const asked = textOf(await onWhatsApp(() => t.service.respondOnWhatsApp('org-t', 'p-faith', FAITH, READINGS[FAITH])));
-    expect(asked).toBe('Yes, you can set up a check-in here. It needs your own sign-in to Groundwork, which I can make for you now. What is your email address?');
+    expect(asked).toBe('Yes, you can set up a check-in to hear from people regularly about their work here. It needs your own sign-in to Groundwork, which I can make for you now. What is your email address?');
     expect(s.users).toHaveLength(1);
     const after = textOf(await onWhatsApp(() => t.service.respondOnWhatsApp('org-t', 'p-faith', 'faith@tumaini.test', READINGS['faith@tumaini.test'])));
     console.log(`WHAT FAITH READS\n${asked}\n\n${after}`);
@@ -265,7 +273,10 @@ describe('somebody on the list with no sign-in asks for something done (channels
     console.log(`WHAT PETER READS\n${said}\n\nWHAT AMANI READS\n${t.mails.map((m) => `${m.subject}\n${m.text}`).join('\n---\n')}`);
     expect(t.toTheModel[0]).toContain('They have no sign-in to Groundwork yet.');
     expect(t.toTheModel[0]).not.toMatch(/what the company is working on/);
-    expect(said).toBe('Thank you. You are not in a check-in that is running, so I have passed this to Amani Otieno.');
+    expect(said).toBe('You are not in a check-in that is running, so nobody has been told this. Shall I send it to Amani Otieno?');
+    expect(t.mails).toEqual([]);
+    await theirYes(t, 'p-peter', PETER);
+    await settle();
     expect(said).not.toMatch(/Peter|nothing in Groundwork|I am Groundwork/);
     expect(t.mails.map((m) => [m.to, m.subject])).toEqual([['amani@tumaini.test', 'A message from Peter ole Sankale']]);
     expect(t.mails[0].text).toContain('salary sheet for December');

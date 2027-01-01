@@ -56,7 +56,7 @@ describe('targets given at set-up (D-162, D-156, D-166)', () => {
       { name: 'Onboarding screens finished', target: 2, unit: 'screens', whose: 'Faith Chepkoech' },
     ]);
     const back = saidBack({ ...NOTHING_YET, newOnes: [{ ...n, asks: 'how the sprint is going' }], asked: 'confirm' });
-    expect(back).toContain("The board will track these targets. Aisha Abdi's target is Onboarding screens finished, 4 screens. Faith Chepkoech's target is Onboarding screens finished, 2 screens.");
+    expect(back).toContain("The board will track these targets.\nAisha Abdi's target is Onboarding screens finished, 4 screens.\nFaith Chepkoech's target is Onboarding screens finished, 2 screens.");
   });
 
   it('reads "each" as a target of their own for every person, and an unknown name as the team', () => {

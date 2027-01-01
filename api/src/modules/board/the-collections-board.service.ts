@@ -189,7 +189,7 @@ export async function theOfficeItemsOnRecord(prisma: any, groundId: string, zone
       dueAt: i.due ? `${i.due.day}T12:00:00.000Z` : null,
       fields: (i.record.fields && typeof i.record.fields === 'object' ? i.record.fields : {}) as Record<string, unknown>,
       createdAt: i.record.createdAt,
-      proof: i.proof,
+      proof: i.proof, waitsFor: i.waitsFor ?? null,
       saidIn: [...new Set(said.map((l) => l.checkInId).filter(Boolean).map(String))],
       lastSaidOn: last ? dayOf(last) : null,
     };

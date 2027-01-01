@@ -95,7 +95,7 @@ describe('a done on one person\'s word is read, and the record decides whether i
   it('done on one word, with a plan by somebody else: the count is handed over as said to be done on her word, with nothing filed, beside both plans and her done', async () => {
     const r = await reads({ lines: [HER_PLAN, TOBIS_PLAN, HER_DONE] });
     expect(theCountAsGiven(r.content)).toMatchObject({
-      name: 'Kisumu count', kind: 'office item', stands: "done, as Lerato said, with nothing filed that shows it yet", stoodBefore: ['on record, and nobody has said since that it has moved'],
+      name: 'Kisumu count', kind: 'office item', stands: "done, as Lerato said", stoodBefore: ['on record'],
       owner: '[p-lerato] Lerato', due: 'Kisumu count was due on Saturday 7 November, which has passed', files: [],
     });
     const said = theAccountGiven(r.content).said;
@@ -137,10 +137,10 @@ describe('a done on one person\'s word is read, and the record decides whether i
    words, as the real writer now does; what each reader reads is unchanged. */
 const TO_THE_LEAD: ASaid[] = [
   { about: [], says: 'The depot went live.' },
-  { about: [{ fact: 'name', ref: 'i-count' }, { fact: 'stands', ref: 'i-count' }], says: "Kisumu count is done, as Lerato said, with nothing filed that shows it yet. You should know the go-live rests on it." },
+  { about: [{ fact: 'name', ref: 'i-count' }, { fact: 'stands', ref: 'i-count' }], says: "Kisumu count is done, as Lerato said. You should know the go-live rests on it." },
   { about: [{ fact: 'wait', ref: 'w-count-file' }], says: 'Imani is waiting for the Kisumu count file. The variance report waits on that file.' },
 ];
-const TO_THE_TEAM: ASaid[] = [{ about: [{ fact: 'stands', ref: 'i-count' }], says: "Kisumu count is done, as Lerato said, with nothing filed that shows it yet. The depot went live on that word." }];
+const TO_THE_TEAM: ASaid[] = [{ about: [{ fact: 'stands', ref: 'i-count' }], says: "Kisumu count is done, as Lerato said. The depot went live on that word." }];
 const aModelThatReadsTheCount: any = answeringBothReadings({
   extract: async (_system: string, messages: any[]) => {
     const content = String(messages[0].content);
@@ -158,10 +158,10 @@ describe('the risk on a done item is kept on it and read by the lead and the per
     const [barakas] = await theRisksAsThisReaderReadsThem(prisma, 'g-stock', { runsIt: true, participantId: null }, BARAKAS_MORNING);
     console.log(`WHAT BARAKA READS\n${barakas.text}`);
     /* A holder nobody named is left out of the wait's sentence since 24 December (one-source plan, step 4, part 3), never said as "somebody". */
-    expect(barakas.says).toBe('The depot went live. Kisumu count is done, as Lerato said, with nothing filed that shows it yet. You should know the go-live rests on it. Imani is waiting for the Kisumu count file. The variance report waits on that file.');
+    expect(barakas.says).toBe('The depot went live. Kisumu count is done, as Lerato said. You should know the go-live rests on it. Imani is waiting for the Kisumu count file. The variance report waits on that file.');
     expect(barakas.text).toContain('Lerato is the one to act on it.');
     const [leratos] = await theRisksAsThisReaderReadsThem(prisma, 'g-stock', { runsIt: false, participantId: 'p-lerato' }, BARAKAS_MORNING);
-    expect(leratos.says).toBe('Kisumu count is done, as Lerato said, with nothing filed that shows it yet. The depot went live on that word.');
+    expect(leratos.says).toBe('Kisumu count is done, as Lerato said. The depot went live on that word.');
     expect(leratos.text).not.toContain('You should know');
   });
 

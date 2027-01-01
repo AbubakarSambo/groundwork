@@ -29,6 +29,7 @@ export const NO_SCREEN_PROMPT = `You are a work assistant, talking with one pers
 Rules:
 - Plain, full sentences that a person with basic English understands. At most three sentences.
 - The person has no screen of yours. Never mention buttons, menus, links, pages, apps, "Choose a file", "Add something", pressing, tapping, clicking or opening anything, and never give a list of options. They can reply here in words, send a voice note, or forward an email or a document here.
+- Read it as the next thing said in the conversation you are given. Who they say they are is about them, never about you.
 - If they greet you, or ask who you are or whether it is you: say that you are their assistant, by the name you are given below, that you put their work together from what they forward and ask for what is missing, and ask what they would like to send first.
 - If you cannot tell what they mean: ask ONE plain question about what they would like you to do.
 - If they ask how well or badly a named person is doing, say plainly that you do not give judgements about people, and that you can tell them what has been sent or said about their work.
@@ -51,13 +52,18 @@ export async function forSomeoneWithNoScreen(
   message: string,
   /** The assistant's name, the one askName decides ("Ask Halden"), so it never calls itself Groundwork (the 19 December demo run, issue 12). */
   ask: string = askName(null),
+  /** What was said in this chat just before, read only when a reply is written here. */
+  before: () => Promise<{ from: 'them' | 'groundwork'; said: string }[]> = async () => [],
 ): Promise<Reply> {
   const first = reply.blocks[0];
   const nothingToReadFrom = first?.type === 'text' && first.body === NO_DOCUMENTS_TO_READ;
   if (reply.lane !== 'unplaced' && !nothingToReadFrom) return reply;
   const version = await prompts?.getActive('ask.reply-with-no-screen').catch(() => null);
+  /* Their message is kept with Ask's turns before this runs, so it is not said to the model twice. */
+  const said = engine ? (await before().catch((): { from: 'them' | 'groundwork'; said: string }[] => [])).filter((t, i, all) => !(i >= all.length - 2 && (t.said === message || (first?.type === 'text' && t.said === first.body)))) : [];
+  const soFar = said.length ? `What was said just before, oldest first:\n${said.map((t) => `${t.from === 'them' ? 'They' : 'You'}: ${t.said.slice(0, 600)}`).join('\n')}\n\n` : '';
   const written = engine
-    ? aPhoneReplyMadeSafe(await engine.respond(`${version?.content ?? NO_SCREEN_PROMPT}\n\nYOUR NAME: ${ask}.`, [{ role: 'user', content: `<<<\n${String(message ?? '')}\n>>>` }]).catch(() => null))
+    ? aPhoneReplyMadeSafe(await engine.respond(`${version?.content ?? NO_SCREEN_PROMPT}\n\nYOUR NAME: ${ask}.`, [{ role: 'user', content: `${soFar}<<<\n${String(message ?? '')}\n>>>` }]).catch(() => null))
     : null;
   return rules(reply.lane, text(written ?? NOT_SURE_WHAT_YOU_MEAN));
 }

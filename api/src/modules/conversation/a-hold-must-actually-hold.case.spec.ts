@@ -69,7 +69,7 @@ describe('every door into a session goes through the same door first', () => {
 
   it.each(['sendMessage', 'sendMessageStream'])('%s requires a session already underway before anything else', (method) => {
     /** A message on a NOT_STARTED check-in was a whole session with no meter, because only open() meters. */
-    expect(firstStatementOf(method)).toMatch(/const checkIn = await this\.aSessionUnderway\(checkInId, (requestingUserId|who)\);/);
+    expect(firstStatementOf(method)).toMatch(/const checkIn = await this\.aSessionUnderway\(checkInId, requestingUserId, \{ finishedStays: true \}\);/);
   });
 
   it('the door checks ownership, then the session, then the ground - in that order', () => {

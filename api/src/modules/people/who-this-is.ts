@@ -157,6 +157,21 @@ export function anInvitationWaiting(r: { invitedAt?: Date | string | null; accep
   return !!r.invitedAt && !r.acceptedAt && !r.awaitingSeat && r.ground?.status !== 'AWAITING_APPROVAL';
 }
 
+/** The invitations waiting for somebody in one organisation. One that waits is a check-in open for them, since writing accepts it. */
+export async function theInvitationsWaitingFor(prisma: any, organizationId: string, who: { personId: string | null; userId: string | null; email?: string | null }): Promise<{ email: string | null; person: any; waiting: any[] }> {
+  const person = who.personId ? await prisma.person.findFirst({ where: { id: who.personId, organizationId, active: true }, select: { id: true, email: true, givenName: true, familyName: true, displayName: true } }) : null;
+  const signIn = !person?.email && !who.email && who.userId ? await prisma.user.findUnique({ where: { id: who.userId }, select: { email: true } }).catch(() => null) : null;
+  const email = person?.email ?? who.email ?? signIn?.email ?? null;
+  if (!email) return { email: null, person, waiting: [] };
+  const rows: any[] = (await prisma.groundParticipant.findMany({
+    where: { email: { equals: email, mode: 'insensitive' }, acceptedAt: null, leftAt: null, invitedAt: { not: null }, ground: { organizationId, status: { notIn: [...A_GROUND_IS_OVER] } } },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true, userId: true, inviteToken: true, nameGiven: true, invitedAt: true, acceptedAt: true, awaitingSeat: true, partyType: true, groundId: true, ground: { select: { status: true, label: true } } },
+  })) ?? [];
+  const waiting = rows.filter(anInvitationWaiting);
+  return { email, person, waiting };
+}
+
 /**
  * THE FIRST MESSAGE FROM AN ADDRESS OR NUMBER THE LEAD PUT ON A CHECK-IN ACCEPTS EVERY INVITATION WAITING FOR IT, on WhatsApp and by mail alike
  * (Hafsah, 13 October 2026, D2: "First contact can be on WhatsApp if your company adds your number"; round 3, group 3, for mail). Brian sent Hi
@@ -181,16 +196,7 @@ export async function acceptTheInvitationsWaiting(
   log?: (said: string) => void,
 ): Promise<string | null> {
   if (!accept) return null;
-  const person = who.personId ? await prisma.person.findFirst({ where: { id: who.personId, organizationId, active: true }, select: { id: true, email: true, givenName: true, familyName: true, displayName: true } }) : null;
-  const signIn = !person?.email && !who.email && who.userId ? await prisma.user.findUnique({ where: { id: who.userId }, select: { email: true } }).catch(() => null) : null;
-  const email = person?.email ?? who.email ?? signIn?.email ?? null;
-  if (!email) return null;
-  const rows: any[] = (await prisma.groundParticipant.findMany({
-    where: { email: { equals: email, mode: 'insensitive' }, acceptedAt: null, leftAt: null, invitedAt: { not: null }, ground: { organizationId, status: { notIn: [...A_GROUND_IS_OVER] } } },
-    orderBy: { createdAt: 'asc' },
-    select: { id: true, userId: true, inviteToken: true, nameGiven: true, invitedAt: true, acceptedAt: true, awaitingSeat: true, partyType: true, ground: { select: { status: true } } },
-  })) ?? [];
-  const waiting = rows.filter(anInvitationWaiting);
+  const { email, person, waiting } = await theInvitationsWaitingFor(prisma, organizationId, who);
   if (!waiting.length) return null;
   let joined = 0;
   for (const w of waiting) {

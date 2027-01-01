@@ -26,7 +26,7 @@ describe('the three things', () => {
        to be the final word when there is one. Both are the "read this last" slot by design. */
     /* Last three, in order: what must not be missed, the question it asked last turn, the probe. A
        live run put the same sentence back twice in a row with the repeat block sitting earlier. */
-    expect(line).toMatch(/cannotBeMissed(, askedLastTurn)?(, patternProbeBlock)?\]/);
+    expect(line).toMatch(/cannotBeMissed(, askedLastTurn)?(, whatMattersNow)?\]/);
   });
 
   it('and last in the setup prompt too', () => {

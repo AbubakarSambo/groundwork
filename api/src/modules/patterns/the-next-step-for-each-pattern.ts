@@ -96,6 +96,8 @@ export interface AnIntervention {
   says: string;
   /** What it rests on: the pattern, and the check-ins and words it was seen in. */
   because: string;
+  /** The same, as the person themselves may be told it: their own items and days, with nothing anybody else said and nothing of the lead's view. */
+  becauseForThem?: string;
   /** Where it stands: open and happening on its own, waiting for the lead, worked, or at the end of its ladder. */
   state: 'open' | 'waiting for the lead' | 'worked' | 'ended';
   startedIn: { checkInId: string; sessionNumber: number };
@@ -120,9 +122,18 @@ function atRung(p: APatternAcrossAssessments, rung: number, startedIn: AnInterve
     key: p.key, participantId: p.participantId, ...(p.aboutWhom ? { aboutWhom: p.aboutWhom } : {}), ladder: ladder.name, rung, step,
     forWhom: how.forWhom, theLeadDecides: how.theLeadDecides, says: whatTheStepSays(step, p),
     because: `${p.saying} ${theInstancesAsSentences(p)}`,
+    becauseForThem: inTheirOwnWords(p),
     state: how.theLeadDecides ? 'waiting for the lead' : 'open', startedIn, followedUp,
   };
 }
+
+/** The latest three times, as the person themselves may be told them: their own words and days, never what somebody else said against them. */
+export const inTheirOwnWords = (p: Pick<APatternAcrossAssessments, 'instances'>): string =>
+  theInstancesAsSentences({ instances: p.instances.slice(-3).map(({ saidOtherwise: _theirs, ...own }) => own) });
+
+/** The next step for the person themselves after the ones already tried: a question, then an expectation. Null when both were; what comes after is the lead's. */
+export const theNextStepForThem = (key: APatternKey, tried: string[]): string | null =>
+  [THE_QUESTION[key], THE_EXPECTATION[key]].find((s) => s && !tried.includes(s)) ?? null;
 
 /**
  * Each instance as a plain sentence: the day, and their words in quotation marks only when they typed them word for word
@@ -195,8 +206,17 @@ export function theSmallStepForThePerson(interventions: unknown, checkInId: stri
   const now = steps.find((i) => i.forWhom === 'the person' && !i.theLeadDecides && i.state === 'open' && (!participantId || i.participantId === participantId)
     && (i.startedIn?.checkInId === checkInId || i.followedUp?.[i.followedUp.length - 1]?.checkInId === checkInId));
   if (!now) return null;
-  /* Why: the pattern and its days, so the step is put to them with what prompted it, after they have answered first (Hafsah's D4). */
-  return { key: now.key, step: now.step, noticed: now.says, lookingLike: now.says, reason: now.because || now.says };
+  /* Why: their own items and days, so the step is put to them with what prompted it, after they have answered first (Hafsah's D4). Never
+     `because`, which is written for the lead: it holds what somebody else said against a claim, and the role as the lead described it. */
+  return { key: now.key, step: now.step, noticed: now.says, lookingLike: now.says, reason: now.becauseForThem || now.says };
+}
+
+/**
+ * THE RECOMMENDED RESPONSE TO ONE THING SEEN, for the person's file: the step it stands at now, or, where nothing has started, the first
+ * step of its ladder. The one library of responses is this file's.
+ */
+export function theRecommendedResponse(p: APatternAcrossAssessments, steps: AnIntervention[]): Pick<AnIntervention, 'step' | 'forWhom' | 'says' | 'followedUp' | 'state'> {
+  return [...steps].reverse().find((i) => sameOne(i, p)) ?? atRung(p, 0, { checkInId: '', sessionNumber: 0 }, []);
 }
 
 /**

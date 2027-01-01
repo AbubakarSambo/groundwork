@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
-import { endingOnTheClose, endsOnTheClose, THE_CLOSE, THE_CLOSE_ON } from './the-close-says-what-comes-next';
+import { forHumans } from '../presentation/outbound';
+import { endingOnTheClose, endingWithoutTheFinishLine, endsOnTheClose, THE_CLOSE, THE_CLOSE_ON } from './the-close-says-what-comes-next';
 
 /* What a person reads at the end of a check-in (task 2.7). The prototype: check-in-end-card.txt. */
 
@@ -83,14 +84,20 @@ describe('on a door that shows no end card, the close never says "Below"', () =>
     for (const c of Object.values(THE_CLOSE_ON)) expect(endsOnTheClose(`Thank you.\n\n${c}`)).toBe(true);
   });
 
+  it('the whole account keeps its paragraphs, and the ending is said once', () => {
+    const account = 'You sent both letters to the head\'s office today.\n\nThe three batches are waiting for the head to approve them.\n\nOn Tuesday 5 January you will chase the port.';
+    const kept = endingOnTheClose(forHumans(account), 'web', false, 'read still to come');
+    expect(kept).toBe(`${account}\n\nYour check-in is finished, and what you said is saved.`);
+    expect(endingWithoutTheFinishLine(kept)).toBe(account);
+  });
   it('each door says which door it is, and WhatsApp does not say "finish" twice', () => {
     const wa = readFileSync(join(__dirname, '../public-api/whatsapp-for-an-organisation.service.ts'), 'utf8');
     const api = readFileSync(join(__dirname, '../public-api/a-check-in-a-customer-can-run.service.ts'), 'utf8');
     /* current! since 13 December 2026: the answer is given inside the door's one reading (R12-21), so it is read from inside a closure. */
     /* Changed for the 21 December demo run (F1.10): the call also says when the words were heard from a voice note; the door is the same. */
-    expect(wa).toContain("this.conversation.sendMessage(current!.id, userId!, text, { door: 'whatsapp', ...(fromAVoiceNote ? { heard: true } : {}) })");
+    expect(wa).toContain("this.theirWordsGoIn(current, userId!, text, reading, open, { door: 'whatsapp', ...(fromAVoiceNote ? { heard: true } : {}), ...(out.line ? { cameAt: out.cameAt, line: out.line } : {}) })");
     // Changed 26 October 2026 (Hafsah: item 3): an engine close on WhatsApp no longer asks for "finish" at all; the line is taken off and it says the check-in is complete.
-    expect(wa).toContain('const said = endingWithoutTheFinishLine(r.reply);');
+    expect(wa).toContain('said: [endingWithoutTheFinishLine(r.reply), theCheckInIsCompleteSaying(current.simplerWords), next?.says]');
     expect(wa).toContain('theCheckInIsCompleteSaying(current.simplerWords)');
     expect(wa).not.toContain('enoughToCloseSaying(current.simplerWords)');
     expect(api).toContain("content, { door: 'api' })");
@@ -105,8 +112,8 @@ describe('on a door that shows no end card, the close never says "Below"', () =>
     const email = whatWeSayToTheirAnswer('Tunde', closed);
     console.log(`TUNDE READS IN HIS EMAIL, AT THE CLOSE\n${email}`);
     expect(email).not.toMatch(/below/i);
-    expect(email).toContain('Your check-in is finished, and your answers are in. Your record is being written.');
-    expect(endingOnTheClose('Thank you.', 'email', true)).toBe('Thank you.\n\nYour check-in is finished. Your answers are in. Your record is being written.');
+    expect(email).toContain('Your check-in is finished, and what you said is saved.');
+    expect(endingOnTheClose('Thank you.', 'email', true)).toBe('Thank you.\n\nYour check-in is finished, and what you said is saved.');
     expect(endsOnTheClose(closed)).toBe(true);
   });
 });
@@ -114,8 +121,8 @@ describe('on a door that shows no end card, the close never says "Below"', () =>
 /* D-01-R7-03 (20-day run, retest 7): Neema's closing email read "Thank you  Your check-in is finished" once the question after her thanks was taken out. */
 describe('what is left before the close ends as a sentence', () => {
   it('Neema reads "Thank you." above the close, never "Thank you" run into it', () => {
-    expect(endingOnTheClose('Thank you, is there anything else you want to include before we finish?', 'email')).toBe('Your check-in is finished, and your answers are in. Your record is being written.');
-    expect(endingOnTheClose('Thank you', 'email')).toBe('Thank you.\n\nYour check-in is finished, and your answers are in. Your record is being written.');
+    expect(endingOnTheClose('Thank you, is there anything else you want to include before we finish?', 'email')).toBe('Your check-in is finished, and what you said is saved.');
+    expect(endingOnTheClose('Thank you', 'email')).toBe('Thank you.\n\nYour check-in is finished, and what you said is saved.');
   });
 });
 
@@ -124,9 +131,9 @@ describe('a goodbye before the close goes as a whole sentence, never as words cu
   it('Mercy never reads a sentence cut short; the sentence with the goodbye goes whole, and the rest stays as written', () => {
     const mercy = endingOnTheClose('Thank you, Mercy, I have everything you shared for this check-in, and I will speak to you soon.', 'email');
     console.log(`MERCY READS IN HER EMAIL, AT THE CLOSE\n${mercy}`);
-    expect(mercy).toBe('Your check-in is finished, and your answers are in. Your record is being written.');
+    expect(mercy).toBe('Your check-in is finished, and what you said is saved.');
     expect(mercy).not.toMatch(/and I will\./);
     expect(endingOnTheClose('Thank you, Mercy. I have everything you shared. Speak to you soon.', 'email'))
-      .toBe('Thank you, Mercy. I have everything you shared.\n\nYour check-in is finished, and your answers are in. Your record is being written.');
+      .toBe('Thank you, Mercy. I have everything you shared.\n\nYour check-in is finished, and what you said is saved.');
   });
 });

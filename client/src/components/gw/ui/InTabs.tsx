@@ -3,8 +3,8 @@ import { HowAHeadingIsSaid, SectionPlacement, type PlaceASection } from './Secti
 import { GoToTab } from './go-to-tab'
 import { RowsOpenInPlace } from './rows-open-in-place'
 
-/** One tab, and the headings that belong under it. `count` puts a number on it: how many things are waiting there. */
-export interface ATab { key: string; name: string; count?: boolean; named?: (headings: string[]) => string }
+/** One tab, and the headings that belong under it. `count` puts a number on it: how many things are listed under the headings it matches. */
+export interface ATab { key: string; name: string; count?: RegExp; named?: (headings: string[]) => string }
 export interface HowAPageIsTabbed { tabs: ATab[]; /** The tab a heading belongs under; 'top' is always in view. */ placeOf: (heading: string) => string; /** Fewer parts than this are drawn one under the other. */ from: number; label: string; /** Parts that show only their name until it is tapped: setting something up is done once, and read one at a time. */ fold?: RegExp; say?: (heading: string) => string }
 const FIRST = 3
 
@@ -41,10 +41,10 @@ export function InTabs({ how, children }: { how: HowAPageIsTabbed; children: Rea
       {inTabs && (
         <div className="nl-board-tabs" role="group" aria-label={label}>
           {tabs.map(t => {
-            const n = t.parts.reduce((a, p) => a + p.things, 0)
+            const n = t.parts.reduce((a, p) => a + (t.count?.test(p.heading) ? p.things : 0), 0)
             return (
               <button key={t.key} type="button" aria-pressed={open === t.key} onClick={() => setPicked(t.key)}>
-                <span>{t.named?.(t.parts.map(p => p.heading)) ?? t.name}{t.count && n > 0 && <span className="nl-count">{n}</span>}</span>
+                <span>{t.named?.(t.parts.map(p => p.heading)) ?? t.name}{n > 0 && <span className="nl-count">{n}</span>}</span>
               </button>
             )
           })}

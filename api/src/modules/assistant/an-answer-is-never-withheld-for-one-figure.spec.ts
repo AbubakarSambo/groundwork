@@ -1,4 +1,4 @@
-import { answerFromTheDocuments, theFiguresThatCannotBeChecked } from './a-question-is-answered-from-the-documents';
+import { ANSWER_FROM_THE_DOCUMENTS_PROMPT, answerFromTheDocuments, theFiguresThatCannotBeChecked } from './a-question-is-answered-from-the-documents';
 import { aModelWhoseCheckFindsNothing } from '../account/the-writers-check.stand-in';
 
 /**
@@ -238,5 +238,11 @@ describe('which figures the record can carry', () => {
   it('the standing summary and what a reading was made from are read for the check too', () => {
     expect(theFiguresThatCannotBeChecked('It is KES 212,400.', [{ content: 'A short reading.', standing: 'Write-off KES 212,400.' }])).toEqual([]);
     expect(theFiguresThatCannotBeChecked('It is KES 212,400.', [{ content: 'A short reading.', mayBeQuoted: ['Nakuru write-off is KES 212,400.'] }])).toEqual([]);
+  });
+
+  /* 31 December 2026: "whats 15% of 90 million" was told "that is not in the record here". */
+  it('a sum they ask for is worked out from their own figures, and the result holds', () => {
+    for (const figure of ['13.5 million', '13,500,000']) expect(theFiguresThatCannotBeChecked(`That is ${figure}.`, [], 'whats 15% of 90 million', [{ figure, from: ['15%', '90 million'], by: 'multiplying' }])).toEqual([]);
+    expect(ANSWER_FROM_THE_DOCUMENTS_PROMPT).toContain('such as a capital city or a sum, is answered in a few words');
   });
 });

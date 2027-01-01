@@ -30,6 +30,8 @@ export interface TextBlock {
    * plain lines). `body` stays the words for every other reader, so nothing that reads only `body` loses anything.
    */
   table?: ATable;
+  /** This is why something cannot be done, for the writer and not for the person: the one way out of Ask has it said (whyNotSaidToThem). */
+  whyNot?: true;
 }
 
 /** A table: its column headings, and each row's cells in the same order. */
@@ -183,6 +185,9 @@ export class NotReachedNow extends Error {
 export const notReachedNow = (lane: string): Reply => ({ blocks: [], composedBy: 'rules', lane, notReached: true });
 
 export const text = (body: string): TextBlock => ({ type: 'text', body });
+
+/** Why something they asked for cannot be done, as the code decided it. The writer says it to them, with the next best step; it holds nothing they may not know. */
+export const whyNot = (why: string): TextBlock => ({ type: 'text', body: why, whyNot: true });
 
 export const picker = (options: { key: string; label: string }[]): PickerBlock => ({ type: 'picker', options });
 

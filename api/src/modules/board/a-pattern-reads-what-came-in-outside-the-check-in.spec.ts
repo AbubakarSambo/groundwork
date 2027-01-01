@@ -117,7 +117,7 @@ describe('the patterns across a check-in\'s items', () => {
       expect.objectContaining({ name: 'the acknowledgement letter', shows: 'It is the ministry\'s acknowledgement dated 14 October 2026, with a reply due by 30 November 2026.' }),
       expect.objectContaining({ name: 'the letter somebody else filed' }),
     ]);
-    expect(items.find((i: any) => i.id === 'w-kisauni')).toMatchObject({ stands: expect.stringContaining('on record, and nobody has said since that it has moved'), files: [] });
+    expect(items.find((i: any) => i.id === 'w-kisauni')).toMatchObject({ stands: expect.stringContaining('on record'), files: [] });
     expect(given).not.toContain('Something only its sender reads.');
     expect(given).not.toMatch(/2027-01-07|Logged|not started|no work/);
   });

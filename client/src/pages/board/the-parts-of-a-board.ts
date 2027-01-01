@@ -4,8 +4,9 @@
  * their order inside a tab are the board's own; nothing here decides whether a part is drawn.
  */
 export type Place = 'top' | 'needs' | 'work' | 'people' | 'problems' | 'more'
-export const TABS: { key: Exclude<Place, 'top'>; name: string }[] = [
-  { key: 'needs', name: 'Needs you' }, { key: 'work', name: 'Work' }, { key: 'people', name: 'People' }, { key: 'problems', name: 'Stuck' }, { key: 'more', name: 'More' },
+/** The number on a tab counts what its name says: "Stuck" counts what is stuck, never the risks, open items and differences listed under it. */
+export const TABS: { key: Exclude<Place, 'top'>; name: string; count?: RegExp }[] = [
+  { key: 'needs', name: 'Needs you', count: /./ }, { key: 'work', name: 'Work' }, { key: 'people', name: 'People' }, { key: 'problems', name: 'Stuck', count: /^(Blockers|Waiting on|What is stuck)/ }, { key: 'more', name: 'More' },
 ]
 const WHERE: [Place, RegExp][] = [
   ['top', /^(Nothing is on this board yet$|Your share$|At a glance$)/],

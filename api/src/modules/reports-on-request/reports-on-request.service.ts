@@ -13,7 +13,7 @@
  * keyed to one principal and one year, carry files and a register, and approve a draft that is sent on; this approves an outline that only
  * the person who asked ever reads.
  */
-import { whatWasSaidInAskJustBefore, ANSWERED_LATER, ownAskTurns } from '../assistant/a-persons-own-ask-turns';
+import { whatWasSaidJustBefore, ANSWERED_LATER, ownAskTurns } from '../assistant/a-persons-own-ask-turns';
 import { whatWasDone } from '../assistant/what-was-done';
 import * as crypto from 'crypto';
 import { theReconciliationsForTheFile } from '../alignment/the-reconciliation-runs';
@@ -27,10 +27,10 @@ import { GroundsService } from '../grounds/grounds.service';
 import { theAssistantsAddress } from '../email/the-assistants-address';
 import { inTheirLanguage } from '../public-api/the-language-they-write-in';
 import {
-  ADD_IT_HERE, COULD_NOT_WRITE_IT, NOTHING_TO_WRITE_FROM, NO_REPORT_KEPT, STOPPED, aFileTheySentSaid, theirFileSaid, type AFileTheySent, THE_OUTLINE_KEY, THE_OUTLINE_PROMPT, THE_OUTLINE_SCHEMA,
-  READ_THEIR_WORDS_KEY, READ_THEIR_WORDS_PROMPT, THE_OUTLINE_WAITS_KEY, THE_OUTLINE_WAITS_PROMPT, aReplyWhileTheOutlineWaits, aMaterialLabel, anOutlineMadeSafe, anOutlineWithoutTheModel, howToAddMore, theChosenSources, theOutlineWithWhatCameSince, whatTheOutlineSaw, theOpening,
+  ADD_IT_HERE, COULD_NOT_CHANGE_THE_OUTLINE, couldNotStartItSaid, COULD_NOT_WRITE_IT, NOTHING_TO_WRITE_FROM, NO_REPORT_KEPT, STOPPED, aFileTheySentSaid, theirFileSaid, type AFileTheySent, THE_OUTLINE_KEY, THE_OUTLINE_PROMPT, THE_OUTLINE_SCHEMA,
+  READ_THEIR_WORDS_KEY, READ_THEIR_WORDS_PROMPT, THE_OUTLINE_WAITS_KEY, THE_OUTLINE_WAITS_PROMPT, aReplyWhileTheOutlineWaits, aMaterialLabel, anOutlineMadeSafe, howToAddMore, theChosenSources, whatCameSinceTheOutline, whatTheOutlineSaw, theOpening,
   aFew, theOutlineAsked, theOutlineSaid, whatTheyMeanNow, whatWasAddedSaid, theAskWithItsPeriod, thePeriodOf, thePeriodToKeep, theTitleWithItsPeriod, theRecordStartsSaid,
-  aReportWrittenSaid, aRepeatSaid, aRequestWaitingSaid, aPeriodFrom, theRepeatChangedSaid, theFirstPeriod, thePeriodAfter, theDayItIsWritten, theRepeatSaid, type HowOften,
+  aReportWrittenSaid, aRepeatSaid, whatItIsOf, aRequestWaitingSaid, aPeriodFrom, theRepeatChangedSaid, theFirstPeriod, thePeriodAfter, theDayItIsWritten, theRepeatSaid, type HowOften,
   type APeriod, type AMaterialVia, type WhatWasAdded, type ASection, type ASource, type AnExtractor, type TheChannel, type TheStage, type TheirWordsRead,
 } from './the-report-on-request';
 import { theSourcesThisReaderMayUse, type TheReader } from './the-sources-this-reader-may-use';
@@ -150,7 +150,7 @@ export interface AFileToRead { name: string; mimeType: string; bytes: Buffer | n
  */
 /** `answer`: Groundwork's answer the report is made from, whole, so the report keeps its period and figures (D-128). */
 /** `seen`: the sources there were when the outline was made, so a source that came after it is still read when the report is written. */
-interface TheOutlineKept { about: string | null; said: string[]; sections: ASection[] | null; every?: HowOften; revised?: string | null; lastSent?: string | null; answer?: string | null; seen?: string[]; /** Set up by Groundwork for a duty, and not asked for (the-cashflow-each-month.ts). */ byDuty?: boolean }
+interface TheOutlineKept { about: string | null; said: string[]; sections: ASection[] | null; /** Who the report is for when it is not the person who asked (WHO_READS_THE_REPORT). */ readBy?: string | null; every?: HowOften; revised?: string | null; lastSent?: string | null; answer?: string | null; seen?: string[]; /** Set up by Groundwork for a duty, and not asked for (the-cashflow-each-month.ts). */ byDuty?: boolean }
 
 /** A file the person sent Groundwork, newest first, with how to get its bytes back: kept with a report, or fetched again from the mail it came in. */
 interface AFileOfTheirs { file: AFileTheySent; mimeType: string; key: string; bytes: () => Promise<Buffer | null> }
@@ -327,7 +327,7 @@ export class ReportsOnRequestService {
     const p = await this.prompt(READ_THEIR_WORDS_KEY, READ_THEIR_WORDS_PROMPT);
     /* Each report already written, with where it went and as which files, so a change to one is read as that (R11-27). */
     /* What they and Ask said just before, read here for every door, so "make that into a proper report" is read with the answer it points at (D-093). */
-    const before = await whatWasSaidInAskJustBefore(this.db, a.organizationId, { userId: a.userId });
+    const before = await whatWasSaidJustBefore(this.db, a.organizationId, { userId: a.userId });
     const read = await whatTheyMeanNow({ stage: 'new', message: a.message, before, written: built.map((b) => aReportWrittenSaid(b, theFilesSaid(formatsOf(b)))), repeating: repeats.map(aRepeatSaid), theirFiles: theirs.map((f) => aFileTheySentSaid(f.file)), extract: this.extractor(), prompt: p.content, today: theQuietHoursNow() });
     if (read.means === 'theirs') return { said: await this.theirFileBack(read, theirs, a) };
     if (read.means === 'again' && built.length) return { said: await this.again(built[0], read, a) };
@@ -357,7 +357,7 @@ export class ReportsOnRequestService {
        never written, which fell through to "tell me who will read it". Asking for a report itself, sent again or changed when none was written
        yet, is asking for it outright; only words that say too little to write from, or that documents are coming first, open with what it can
        draw on. */
-    if (['writeNow', 'ready', 'change', 'again', 'revise'].includes(read.means)) return this.anOutline(row, kept, sources, a.message, a.userId, address);
+    if (['writeNow', 'ready', 'change', 'again', 'revise'].includes(read.means)) return (await this.anOutline(row, kept, sources, a.message, a.userId, address)).said;
     const said = theOpening(this.whatItCanDrawOn(sources), a.channel, address, thePeriodOf(row));
     await this.park(a.organizationId, a.userId, row.id, said);
     return said;
@@ -412,16 +412,17 @@ export class ReportsOnRequestService {
     const sources = await this.sources(a.organizationId, a.userId, row.id, row.channel, thePeriodOf(row));
     const said = [...(kept.said ?? []), String(a.message).slice(0, 600)].slice(-12);
     const before = kept.sections ?? [];
-    const sections = await this.outline(theAskWithItsPeriod(row, thePeriodOf(row)), said, before.length ? before : null, sources);
-    if (!sections.length) return theReportNotWritten();
+    const outlined = await this.outline(theAskWithItsPeriod(row, thePeriodOf(row)), said, before.length ? before : null, kept.readBy ?? null, sources);
+    if (!outlined) return whatWasDone({ kind: 'not written', why: couldNotStartItSaid() });
+    const { sections, readBy } = outlined;
     const title = String((row.written as AWrittenReport | null)?.title ?? row.asked);
     const revised = theChangeSaid(title, before, sections);
     /* It goes the way it went before: the same door and the same address, with anything their words ask now. */
     const replyTo = withWhereTheyAsked({ ...(row.replyTo ?? {}), ...(a.replyTo ?? {}) }, read.sendBy, row.replyTo);
     const seen = sources.map(whatTheOutlineSaw);
-    const changed = { status: 'outline', outline: { ...kept, said, sections, revised, seen } as any, replyTo: replyTo as any, ...(read.formats.length ? { formats: read.formats } : {}) };
+    const changed = { status: 'outline', outline: { ...kept, said, sections, readBy, revised, seen } as any, replyTo: replyTo as any, ...(read.formats.length ? { formats: read.formats } : {}) };
     await this.db.reportOnRequest.update({ where: { id: row.id }, data: changed });
-    return this.write({ ...row, ...changed }, { ...kept, said, sections, revised, seen }, row.channel, (documents, channel, formats) => aRevisionSaid(revised, channel, formats));
+    return this.write({ ...row, ...changed }, { ...kept, said, sections, readBy, revised, seen }, row.channel, (documents, channel, formats) => aRevisionSaid(revised, channel, formats));
   }
 
   /**
@@ -484,7 +485,13 @@ export class ReportsOnRequestService {
       const one: TheOutlineKept = { about: kept.about ?? null, said: [], sections: null, ...(kept.byDuty ? { byDuty: true } : {}) };
       const row = await this.db.reportOnRequest.create({ data: { organizationId: s.organizationId, userId: s.userId, status: 'gathering', channel: s.channel, asked: s.asked, formats: s.formats ?? [], ...thePeriodToKeep(period), replyTo: s.replyTo ? { ...s.replyTo, subject: null } : null, outline: one as any } });
       const sources = await this.sources(s.organizationId, s.userId, row.id, s.channel, period);
-      await this.anOutline(row, one, sources, s.asked, s.userId);
+      const outlined = await this.anOutline(row, one, sources, s.asked, s.userId);
+      /* Nobody is waiting at the other end of this one, so they are told where they asked for it, and the row is closed. */
+      if (outlined.couldNot) {
+        await this.db.reportOnRequest.update({ where: { id: row.id }, data: { status: 'stopped' } }).catch(() => undefined);
+        await this.sayWhereTheyAsked(row, s.channel, whatWasDone({ kind: 'not written', why: couldNotStartItSaid(s, period) }));
+        continue;
+      }
       const now2: any = await this.db.reportOnRequest.findUnique({ where: { id: row.id } }).catch(() => null);
       const after = (now2?.outline ?? null) as TheOutlineKept | null;
       if (now2?.status === 'outline' && after?.sections?.length) { await this.write(now2, after, s.channel); written += 1; }
@@ -581,47 +588,62 @@ export class ReportsOnRequestService {
     /* A change and a go-ahead in one message: the outline is changed in their words, then written from it. */
     if (means === 'changeThenWrite' && open.status === 'outline') {
       const changed = await this.anOutline(open, kept, sources, a.message, a.userId);
+      if (!changed.made) return { said: changed.said };
       const now = await this.openRequestOf(a.organizationId, a.userId);
       const after = (now?.outline ?? null) as TheOutlineKept | null;
-      return now?.status === 'outline' && after?.sections?.length ? this.saidWhileWriting(now, await this.write(now, after, a.channel)) : { said: changed };
+      return now?.status === 'outline' && after?.sections?.length ? this.saidWhileWriting(now, await this.write(now, after, a.channel)) : { said: changed.said };
     }
     /* Ready, a change, or a yes before there is an outline: the outline is made, or changed, in their words. */
-    return { said: await this.anOutline(open, kept, sources, a.message, a.userId) };
+    return { said: (await this.anOutline(open, kept, sources, a.message, a.userId)).said };
   }
 
   /** The outline made, or changed, in their words, kept, and parked for their answer in Ask. It is planned from whole readings, so it waits for them. */
+  /** `made`: a new outline is kept, so it may be written from. `couldNot`: the outline step could not say what the report is made from. */
   /** `andHowToAdd`: the assistant's address, when the outline is the first answer to their ask, so it says once how to add more. */
-  private async anOutline(open: any, kept: TheOutlineKept, sources: ASource[], message: string, userId: string, andHowToAdd?: string | null): Promise<string> {
+  private async anOutline(open: any, kept: TheOutlineKept, sources: ASource[], message: string, userId: string, andHowToAdd?: string | null): Promise<{ said: string; made: boolean; couldNot?: boolean }> {
     /* What is being read now is waited for, a while, so a go-ahead sent with a document gets its outline in the same reply (R11-16). */
     const reading = (await this.unread(open.id)).map((id) => this.readSoon(id));
     if (reading.length) await Promise.race([Promise.all(reading), new Promise((done) => setTimeout(done, ReportsOnRequestService.WAIT_FOR_READING_MS).unref?.())]);
     const unread = reading.length ? await this.unread(open.id) : [];
     if (unread.length) {
       const total = sources.filter((s) => s.kind === 'material').length;
-      return theyAreStillBeingRead(unread.length, total);
+      return { said: theyAreStillBeingRead(unread.length, total), made: false };
     }
     const first = open.status !== 'outline';
     const said = [...kept.said, String(message).slice(0, 600)].slice(-12);
-    const sections = await this.outline(theAskWithItsPeriod({ ...open, outline: kept }, thePeriodOf(open)), said, first ? null : kept.sections, sources);
     /* Nothing to write from makes no outline: it is never kept or sent (run 6, R6-31: "It has 0 sections."). They are told what to send. */
-    if (!sections.length) return [NOTHING_TO_WRITE_FROM, howToAddMore(open.channel ?? 'chat', await this.address(open.organizationId)), "When you have sent them, tell me, and I'll send you a first outline to check."].join('\n\n');
+    if (!sources.length) return { made: false, said: [NOTHING_TO_WRITE_FROM, howToAddMore(open.channel ?? 'chat', await this.address(open.organizationId)), "When you have sent them, tell me, and I'll send you a first outline to check."].join('\n\n') };
+    const outlined = await this.outline(theAskWithItsPeriod({ ...open, outline: kept }, thePeriodOf(open)), said, first ? null : kept.sections, first ? null : kept.readBy ?? null, sources);
+    if (!outlined) return { made: false, couldNot: true, said: whatWasDone({ kind: 'not written', why: first ? couldNotStartItSaid() : COULD_NOT_CHANGE_THE_OUTLINE }) };
+    const { sections, readBy } = outlined;
     const text = theOutlineSaid(sections, first);
-    await this.db.reportOnRequest.update({ where: { id: open.id }, data: { status: 'outline', outline: { ...kept, said, sections, lastSent: text, seen: sources.map(whatTheOutlineSaw) } as any } });
+    await this.db.reportOnRequest.update({ where: { id: open.id }, data: { status: 'outline', outline: { ...kept, said, sections, readBy, lastSent: text, seen: sources.map(whatTheOutlineSaw) } as any } });
     await this.park(open.organizationId, userId, open.id, text);
     /* Said once: the line for nothing to write from already says it (the 19 December demo recording: it was said twice in one email). */
-    return andHowToAdd === undefined ? text : `${text}\n\n${howToAddMore(open.channel ?? 'chat', andHowToAdd)}`;
+    return { made: true, said: andHowToAdd === undefined ? text : `${text}\n\n${howToAddMore(open.channel ?? 'chat', andHowToAdd)}` };
   }
 
-  private async outline(asked: string, said: string[], before: ASection[] | null, sources: ASource[]): Promise<ASection[]> {
+  /** The outline, once it names what the report is made from. Asked a second time where it did not or the call failed, and null where it still does not. */
+  private async outline(asked: string, said: string[], before: ASection[] | null, readBefore: string | null, sources: ASource[]): Promise<{ sections: ASection[]; readBy: string | null } | null> {
     const extract = this.extractor();
-    if (extract && sources.length) {
-      const p = await this.prompt(THE_OUTLINE_KEY, THE_OUTLINE_PROMPT);
-      const raw = await extract(p.content, [{ role: 'user', content: theOutlineAsked({ asked, said, outline: before, sources }) }], THE_OUTLINE_SCHEMA, { fast: true }).catch(() => null);
-      const safe = anOutlineMadeSafe(raw, sources);
-      /* An outline that names no source would write nothing: every section then draws on what she may read (her check-ins and the Desk count). */
-      if (safe) return safe.some((x) => x.sourceIds.length) ? safe : safe.map((x) => ({ ...x, sourceIds: sources.map((y) => y.id) }));
+    if (!extract || !sources.length) return null;
+    const p = await this.prompt(THE_OUTLINE_KEY, THE_OUTLINE_PROMPT);
+    for (let n = 0; n < 2; n += 1) {
+      const raw: any = await extract(p.content, [{ role: 'user', content: theOutlineAsked({ asked, said, outline: before, readBy: readBefore, sources }) }], THE_OUTLINE_SCHEMA, { fast: true }).catch(() => null);
+      const sections = anOutlineMadeSafe(raw, sources);
+      if (sections?.some((x) => x.sourceIds.length)) return { sections, readBy: String(raw.readBy ?? '').trim().slice(0, 80) || null };
     }
-    return before ?? anOutlineWithoutTheModel(sources);
+    return null;
+  }
+
+  /** The outline they approved, with a section for what came in since that belongs to what they asked for, as the outline step says. Nothing said, nothing added. */
+  private async theOutlineWithWhatBelongs(open: any, kept: TheOutlineKept, since: ASource[]): Promise<ASection[]> {
+    const approved = kept.sections!;
+    if (!since.length) return approved;
+    const p = await this.prompt(THE_OUTLINE_KEY, THE_OUTLINE_PROMPT);
+    const asked = theOutlineAsked({ asked: theAskWithItsPeriod({ ...open, outline: kept }, thePeriodOf(open)), said: kept.said ?? [], outline: approved, readBy: kept.readBy, sources: since, since: true });
+    const raw = await this.extractor()!(p.content, [{ role: 'user', content: asked }], THE_OUTLINE_SCHEMA, { fast: true }).catch(() => null);
+    return [...approved, ...(anOutlineMadeSafe(raw, since) ?? []).filter((s) => s.sourceIds.length)];
   }
 
   /**
@@ -631,10 +653,9 @@ export class ReportsOnRequestService {
    */
   private async write(open: any, kept: TheOutlineKept, door: TheChannel, say: (documents: number, channel: TheChannel, formats: AFormat[]) => string = writingItNow): Promise<string> {
     const now = await this.sources(open.organizationId, open.userId, open.id, door, thePeriodOf(open));
-    /* What came in after the outline was made is read too (the 21 December demo run, F3.7: every report was outlined before the stock list existed). */
-    kept = { ...kept, sections: theOutlineWithWhatCameSince(kept.sections!, kept.seen, now) };
-    const chosen = theChosenSources(kept.sections!, now);
-    if (!this.extractor() || !chosen.length) return theReportNotWritten();
+    /* What came in after the outline was made is read too, where it belongs (the 21 December demo run, F3.7: every report was outlined before the stock list existed). */
+    const since = whatCameSinceTheOutline(kept.sections!, kept.seen, now);
+    if (!this.extractor() || !(since.length || theChosenSources(kept.sections!, now).length)) return theReportNotWritten();
     const channel = await this.whereItGoes(open, door);
     /* The kinds of file are settled here, by where it goes, and kept, so everything after reads what it went as (formatsOf). */
     const formats = formatsOf(open, channel);
@@ -646,7 +667,10 @@ export class ReportsOnRequestService {
      * back "I could not write the report just now" on her yes, and the same yes a minute later wrote it: the failure was the model's moment,
      * not the record. One more try, after a short wait, and only a second failure is said.
      */
-    const once = () => this.writeItNow(open, kept, chosen, channel);
+    const once = async () => {
+      const whole = { ...kept, sections: await this.theOutlineWithWhatBelongs(open, kept, since) };
+      return this.writeItNow(open, whole, theChosenSources(whole.sections, now), channel);
+    };
     const writing = once().catch(async (err: any) => {
       this.logger.warn(`A report on request could not be written (${err?.message}); trying once more.`);
       await new Promise((go) => setTimeout(go, ReportsOnRequestService.TRY_AGAIN_AFTER_MS));
@@ -655,13 +679,12 @@ export class ReportsOnRequestService {
       this.logger.error(`A report on request could not be written: ${err?.message}`);
       await this.db.reportOnRequest.update({ where: { id: open.id }, data: { status: 'outline' } }).catch(() => undefined);
       /* Said where she asked, from the failed write: on WhatsApp too, where nobody was told before. */
-      await this.sayInTheChat(open, theReportNotWritten()).catch(() => undefined);
-      if (channel === 'whatsapp') await this.sayOnWhatsApp(open, theReportNotWritten()).catch(() => undefined);
+      await this.sayWhereTheyAsked(open, channel, theReportNotWritten());
       return null;
     });
     this.writing.set(open.id, writing);
     void writing.finally(() => this.writing.delete(open.id));
-    const documents = chosen.filter((s) => s.kind === 'material').length;
+    const documents = [...theChosenSources(kept.sections!, now), ...since].filter((s) => s.kind === 'material').length;
     return say(documents, channel, formats);
   }
 
@@ -731,7 +754,7 @@ export class ReportsOnRequestService {
        is where the record starts, not a gap (theAskWithItsPeriod). */
     const org: any = await Promise.resolve().then(() => this.db.organization.findUnique({ where: { id: open.organizationId }, select: { name: true, createdAt: true } })).catch(() => null);
     const organisation = String(org?.name ?? '').trim() || null;
-    /* Who asked, so the report is written to them as "you" (writing-the-report.ts, whoAskedSaid). */
+    /* Who asked, so the report, or what is kept for them beside it, is written to them as "you" (writing-the-report.ts, whoAskedSaid). */
     const asker: any = await Promise.resolve().then(() => this.db.user.findUnique({ where: { id: open.userId }, select: { firstName: true, lastName: true, jobTitle: true } })).catch(() => null);
     const who = [[asker?.firstName, asker?.lastName].filter(Boolean).join(' ').trim(), String(asker?.jobTitle ?? '').trim()].filter(Boolean).join(', ') || null;
     const asked = theAskWithItsPeriod({ ...open, outline: kept }, thePeriodOf(open), since, org?.createdAt ? new Date(org.createdAt) : null);
@@ -758,12 +781,12 @@ export class ReportsOnRequestService {
     const ps = await this.prompt(WRITE_A_SECTION_KEY, WRITE_A_SECTION_PROMPT);
     const aSection = async (section: ASection) => {
       const own = index.filter((x) => section.sourceIds.includes(x.source.id));
-      const ask = aSectionAsked({ today, who, asked, outline: kept.sections!, heading: section.heading, readings: (own.length ? own : index).map(readingOf), across, index });
+      const ask = aSectionAsked({ today, who, readBy: kept.readBy, asked, outline: kept.sections!, heading: section.heading, readings: (own.length ? own : index).map(readingOf), across, index });
       return { heading: section.heading, raw: await extract(ps.content, [{ role: 'user', content: ask }], WRITE_A_SECTION_SCHEMA, { long: true }).catch(() => null) };
     };
     let sections: { heading: string; raw: any }[] = await Promise.all(kept.sections!.map(aSection));
     const p = await this.prompt(FRAME_THE_REPORT_KEY, FRAME_THE_REPORT_PROMPT);
-    const theFrame = () => extract(p.content, [{ role: 'user', content: theFrameAsked({ today, organisation, who, asked, sections, across, index }) }], FRAME_THE_REPORT_SCHEMA, { long: true }).catch(() => null);
+    const theFrame = () => extract(p.content, [{ role: 'user', content: theFrameAsked({ today, organisation, who, readBy: kept.readBy, asked, sections, across, index }) }], FRAME_THE_REPORT_SCHEMA, { long: true }).catch(() => null);
     let frame = await theFrame();
     /*
      * A REPORT READS THE RECORD AS AT ITS PUTTING TOGETHER (recording 18, F4.E6). The sections took seven minutes, and Comfort changed the toner
@@ -784,7 +807,8 @@ export class ReportsOnRequestService {
     const evidence = index.flatMap(({ source }) => (source.reading?.figures ?? []).filter((f) => f.working).map((f) => ({ figure: f.what, value: f.value, where: f.where, working: f.working ?? '', source: nameOf(source) })));
     const written = aWrittenReportFromTheReadings(raw, index, evidence);
     if (!written) throw new Error('the model wrote nothing that could be kept');
-    written.title = theTitleWithItsPeriod(written.title, thePeriodOf(open), organisation);
+    written.readBy = kept.readBy ?? null;
+    written.title = theTitleWithItsPeriod(written.title, thePeriodOf(open), organisation, written.readBy);
     written.recordStarts = theRecordStartsSaid(thePeriodOf(open), org?.createdAt ? new Date(org.createdAt) : null);
     /* The Excel file's reconciliation comes from the Difference rows of the check-ins it draws on, already walled for this reader. */
     const reconciled = chosen.filter((x) => x.id.startsWith('recon:')).map((x) => ({ id: x.id.slice('recon:'.length), name: x.name }));
@@ -839,7 +863,7 @@ export class ReportsOnRequestService {
     const to = open.replyTo?.email ?? who?.email ?? null;
     if (to && this.email) {
       const byDuty = open.outline?.byDuty ? await whichDutyTheyHold(this.db, open.organizationId, open.userId) : null;
-      const mail = theReportByEmail(written, { documents, lead, byDuty, month: byDuty ? on.toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' }) : null });
+      const mail = theReportByEmail(written, { documents, lead, formats, byDuty, month: byDuty ? on.toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' }) : null });
       const subject = channel === 'email' && open.replyTo?.subject ? String(open.replyTo.subject) : mail.subject;
       const body = [lead, theReportInTheChat(written, { on, documents, channel: 'email', formats, went: { emailedTo: null, sentHere: [], attached: true } })].filter(Boolean).join('\n\n');
       const key = `report-on-request:${open.id}:${formats.join('-')}:${on.getTime()}`;
@@ -851,6 +875,19 @@ export class ReportsOnRequestService {
       if (outcome === 'sent' || outcome === 'held') went.emailedTo = to;
     }
     return went;
+  }
+
+  /** A line that something could not be done: in their chat, and by the way the report itself was to go, so nobody waits on an email that never comes. */
+  private async sayWhereTheyAsked(open: any, channel: TheChannel, text: string): Promise<void> {
+    await this.sayInTheChat(open, text).catch(() => undefined);
+    if (channel === 'whatsapp') await this.sayOnWhatsApp(open, text).catch(() => undefined);
+    if (channel !== 'email' || !this.email) return;
+    const who: any = await this.db.user.findUnique({ where: { id: open.userId }, select: { email: true } }).catch(() => null);
+    const to = open.replyTo?.email ?? who?.email ?? null;
+    if (!to) return;
+    const subject = String(open.replyTo?.subject ?? `Your ${whatItIsOf(open)}`);
+    const rest = [`report-on-request:${open.id}:not-written:${Date.now()}`, (await this.address(open.organizationId)) ?? undefined] as const;
+    await (open.outline?.byDuty ? this.email.sendTheCashflowReport(to, subject, text, [], ...rest) : this.email.sendTheYearEndFiles(to, subject, text, [], ...rest, true)).catch(() => null);
   }
 
   /** One line on WhatsApp after the files, on the number she wrote to. */

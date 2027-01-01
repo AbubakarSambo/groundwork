@@ -11,10 +11,12 @@ export function TheGoal({ b, aim, today, unproven, legend, quiet, says, word, ch
   const title = theGoalIs(b.headline?.question) ?? (aim?.name ? String(aim.name).replace(/^The team is aiming for /, '').replace(/[.!?\s]*$/, '').replace(/^./, (c: string) => c.toUpperCase()) : null)
   const done = aim?.count ?? null, target = aim?.target ?? null
   const left = daysLeft(today, aim?.dueDay ?? b.phaseSpine?.endsAt)
-  const parts = (legend ?? []).filter((l) => l.n > 0)
+  /* What somebody said and nothing shows yet is said as said, never as "none yet": 38 of 400 ringed, beside what is counted. */
+  const onlySaid = !legend && done != null && aim?.saidSoFar && aim.saidSoFar.figure > done ? aim.saidSoFar : null
+  const parts = (onlySaid ? [{ n: done, says: 'counted', tone: 'good' }, { n: onlySaid.figure - done, says: 'said, with no proof yet', tone: 'warn' }] : legend ?? []).filter((l) => l.n > 0)
   const measured = done != null && target != null
   /* Nobody has said yet: a nought there is a number nobody gave, so the answer is said and no nought is drawn. */
-  const notKnown = measured && !done && /^Not known yet\b/i.test(b.headline?.answer ?? '')
+  const notKnown = measured && !done && !onlySaid && /^Not known yet\b/i.test(b.headline?.answer ?? '')
   /* The bar has just said how many of how many; the sentence that only repeats it is left out. */
   const more = says && measured ? saidPlainly(says).replace(new RegExp(`^${Number(done).toLocaleString('en-GB')} of (?:the )?${Number(target).toLocaleString('en-GB')}[^.]*? (?:are|is|were) (?:done|sold|finished|complete)\\.\\s*`), '') : null
   return (
@@ -22,9 +24,10 @@ export function TheGoal({ b, aim, today, unproven, legend, quiet, says, word, ch
       {title && (word ? <div className="nl-goal-top"><h2>{title}</h2>{word}</div> : <h2>{title}</h2>)}
       {measured && !notKnown ? (
         <>
-          <p className="nl-goal-n"><span>{done > 0 ? <><b>{Number(done).toLocaleString('en-GB')}</b> so far, {Math.max(0, target - done).toLocaleString('en-GB')} to go</> : <><b>{Number(target).toLocaleString('en-GB')}</b> to go, none yet</>}</span>{left && <span className="nl-left">{left}</span>}</p>
+          <p className="nl-goal-n"><span>{done > 0 ? <><b>{Number(done).toLocaleString('en-GB')}</b> so far, {Math.max(0, target - done).toLocaleString('en-GB')} to go</> : onlySaid ? <><b>{Number(onlySaid.figure).toLocaleString('en-GB')}</b> said so far, none with proof yet</> : <><b>{Number(target).toLocaleString('en-GB')}</b> to go, none yet</>}</span>{left && <span className="nl-left">{left}</span>}</p>
           <span className="nl-goal-bar" role="img" aria-label={`${done} of ${target}`}>{(parts.length ? parts : [{ n: done, says: '', tone: 'good' }]).map((l, i) => <i key={i} className={`nl-${l.tone}`} style={{ width: `${Math.min(100, (l.n / target) * 100)}%` }} />)}</span>
           {parts.length > 0 && <p className="nl-goal-parts">{parts.map((l) => <span key={l.says}><i className={`nl-${l.tone}`} />{l.n} {l.says}</span>)}</p>}
+          {onlySaid && <p className="nl-goal-says">{onlySaid.says}</p>}
           {more && <p className="nl-goal-says">{more}</p>}
         </>
       ) : <>{b.headline?.answer && <p className="nl-goal-says">{saidPlainly(b.headline.answer)}</p>}{left && <p className="nl-small">{left}</p>}</>}

@@ -63,7 +63,7 @@ describe('a thing said done is their word until something shows it, read by the 
       workItem: { findMany: async () => [item] },
     };
     const block = await whereTheCheckInsWorkStands(db, { groundId: 'g', participantId: 'p-tunde' }, false, undefined, new Date('2027-01-11T09:00:00Z'));
-    expect(block).toContain('- packaging machinery IDEC. It is theirs. It is done, as you said, with nothing filed that shows it yet.');
+    expect(block).toContain('- packaging machinery IDEC. It is theirs. It is done, as you said.');
     expect(block).toContain('the proof it does not hold yet');
   });
 

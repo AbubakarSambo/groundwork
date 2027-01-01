@@ -311,7 +311,7 @@ describe('"Start" and "Not now", typed or tapped', () => {
     expect(h.conversation.open).toHaveBeenCalledWith('ci-1', 'u-1', undefined); // no answer written for them: "Start" is not an answer
     expect(h.conversation.sendMessage).not.toHaveBeenCalled();
     /* The header is one plain sentence, not a label (the 21 December demo run, F1.8). */
-    expect(h.said[0]).toBe('This is the first session of your check-in for "the sales team". You can write "ask" at any time to talk to your assistant, "back" to come back to your check-in, and "switch" to choose another check-in.\n\nWhat moved since last time?');
+    expect(h.said[0]).toBe('This is the first session of your check-in for "the sales team".\n\nWhat moved since last time?');
   });
 
   it('"Not now" stops Groundwork writing first today, and the person is told so plainly', async () => {

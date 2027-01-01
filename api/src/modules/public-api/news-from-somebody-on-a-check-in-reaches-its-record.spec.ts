@@ -84,8 +84,8 @@ describe('Tobi emails Baraka about the cold room with no session open', () => {
     expect(reader.asked[0].system).toBe(WHAT_A_MESSAGE_IS_PROMPT);
     expect(reader.asked[0].content).toContain(`1. ${STOCK}. Run by Baraka Mutua. What it is about: "${BRIEF}"`);
 
-    /* His words are in the check-in's record, in week 2, which takes words again for the rest of its period. */
-    expect(w.sessions.find((c) => c.id === 'tobi-2')!.status).toBe('IN_PROGRESS');
+    /* His words go into week 2, which takes words for the rest of its period. Changed 31 December 2026: the check-in itself opens it again, once
+       it has read that they add to it (nothing-typed-after-the-close-is-lost.spec.ts), and here the check-in is a stand-in. */
     expect(w.answers).toEqual([{ checkInId: 'tobi-2', userId: 'u-tobi', words: TOBIS_EMAIL }]);
     expect(w.turns.map((t) => ({ checkInId: t.checkInId, content: t.content }))).toEqual([{ checkInId: 'tobi-2', content: TOBIS_EMAIL }]);
     expect(w.forwards.map((f) => ({ status: f.status, checkInId: f.checkInId }))).toEqual([{ status: 'KEPT', checkInId: 'tobi-2' }]);
@@ -170,7 +170,7 @@ describe('Kito sends the county inspection report on WhatsApp with no session op
     expect(asked[0].content).toContain(`"${CAPTION}"`);
     expect(h.prisma.checkIn.updateMany).toHaveBeenCalledWith({ where: { id: 'kito-3', status: 'COMPLETED' }, data: { status: 'IN_PROGRESS', closedReason: null } });
     expect(uploads).toEqual([{ groundId: 'g-stock', name: expect.any(String), note: CAPTION, shared: true }]);
-    expect(h.prisma.conversationTurn.create).toHaveBeenCalledWith({ data: { checkInId: 'kito-3', role: 'PERSON', content: CAPTION, door: 'whatsapp' } });
+    expect(h.prisma.conversationTurn.create).toHaveBeenCalledWith({ data: { checkInId: 'kito-3', role: 'PERSON', content: CAPTION, door: 'whatsapp', createdAt: expect.any(Date) } });
     console.log(`WHAT KITO READS\n${h.said.join('\n---\n')}`);
     expect(h.said).toEqual([`Your photo is on your check-in, with your note "County inspection done, we passed. They want the temperature written twice a day from now".\n\nThe county passed the Nakuru depot on 24 November. Who is writing the temperature twice a day now?`]);
     expect(h.said.join('\n')).not.toMatch(/history|about the past/);

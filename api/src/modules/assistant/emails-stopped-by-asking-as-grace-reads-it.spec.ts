@@ -67,15 +67,15 @@ describe('stopping the emails Groundwork decides to send, by asking, as Grace re
     expect(g.stopped()).toBe(true);
     expect(said).toBe([
       [
-        'I have stopped the reminders and summaries sent to you by email.',
-        'You will still get anything you ask for.',
+        'I have stopped the reminders and summaries sent to you by email, and the ones that say a check-in is open.',
+        'You will still get sign-in links, approvals waiting for you, and anything you ask me for.',
         'If you want them back, ask me to turn them back on.',
       ].join(' '),
       'If you leave, you will lose access to Baridi straight away, and your sign-in will be turned off, because it is the only organisation you belong to. What you said in your check-ins stays on the record. Are you sure you want to leave Baridi?',
     ].join('\n'));
     /* The long list of what still arrives stays on the link's page only (R6-16): the reply is short. */
     expect(said).not.toContain(WHAT_STILL_ARRIVES);
-    expect(said.split('\n')[0].length).toBeLessThan(260);
+    expect(said.split('\n')[0].length).toBeLessThan(290);
     expect(said).not.toMatch(/\baccount\b|only holds|no way for me|Your settings/i);
   });
 
@@ -84,18 +84,30 @@ describe('stopping the emails Groundwork decides to send, by asking, as Grace re
     const said = await g.says('Please stop sending me these emails.');
     expect(g.stopped()).toBe(true);
     expect(said).toBe([
-      'I have stopped the reminders and summaries sent to you by email.',
-      'You will still get anything you ask for.',
+      'I have stopped the reminders and summaries sent to you by email, and the ones that say a check-in is open.',
+      'You will still get sign-in links, approvals waiting for you, and anything you ask me for.',
       'If you want them back, ask me to turn them back on.',
     ].join(' '));
     expect(said).not.toMatch(/leave|altogether/i);
+  });
+
+  it('said while a check-in is being set up, it stops the emails and leaves the set-up waiting (31 December 2026)', async () => {
+    const g = asGrace({ 'STOP EMAILING ME': { kind: 'wants', guide: 'stop_my_emails' } });
+    const setUp = { id: 'su', kind: 'check_in_setup', state: 'PARKED', summary: 'Who are the drivers?', payload: {}, createdAt: new Date() };
+    g.prisma.assistantProposal.findFirst = jest.fn(async () => setUp);
+    g.prisma.assistantProposal.update = jest.fn(async ({ data }: any) => Object.assign(setUp, data));
+    const said = await g.says('STOP EMAILING ME');
+    expect(g.stopped()).toBe(true);
+    expect(said).toContain('I have stopped the reminders and summaries sent to you by email');
+    expect(said).not.toContain('stopped setting it up');
+    expect(setUp.state).toBe('PARKED');
   });
 
   it('asked again once they are stopped, she is told they already were, and nothing else changes', async () => {
     const g = asGrace({ [HER_REPLY]: { kind: 'wants', guide: 'stop_my_emails' } });
     await g.says(HER_REPLY);
     const said = await g.says(HER_REPLY);
-    expect(said.startsWith('The reminders and summaries sent to you by email were already stopped. You will still get anything you ask for.')).toBe(true);
+    expect(said.startsWith('The reminders and summaries sent to you by email were already stopped. You will still get sign-in links, approvals waiting for you, and anything you ask me for.')).toBe(true);
     expect(g.stopped()).toBe(true);
   });
 

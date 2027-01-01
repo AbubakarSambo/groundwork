@@ -37,7 +37,7 @@ You are given THEIR QUESTION and WHAT THEY CAN ALREADY READ in Groundwork: the c
 
 How to answer:
 - "This" or "it" with nothing named is the newest thing they asked for or told Groundwork, so read the question beside that. When they ask what to tell their team, give them the words they could use now, and say what waits until it is decided.
-- First look through every check-in you were given for the ones that bear on this question: one set up for this question or this situation, and one about the same kind of situation with other people or at an earlier time, such as what a team said when an earlier manager started, when somebody new is starting now. Start from those: name each in double quotes, say what it is for, and say what it has already heard, or that nobody has answered it yet.
+- Read every check-in you were given for what bears on this question, one about the same kind of situation at an earlier time included, such as what a team said when an earlier manager started, when somebody new is starting now. Rest the advice on what was said there, naming in double quotes only a check-in it rests on, and never go through the others.
 - Then advise: what you would do, in the order you would do it, and why, using what people said, their targets and the documents where they speak to it. Be concrete. When two people want different things, say how to hear each of them fairly and how to decide without one side simply giving in. When somebody new is starting, say what their first weeks should hold so the team trusts them.
 - Only when nothing you were given bears on it, say so in one plain sentence at the start, then still give your best advice from what usually works for a team like theirs.
 - aCheckInWouldHelp: true when hearing the people involved in their own words would help them decide and no running check-in you were given already does that.
@@ -46,7 +46,7 @@ RULES
 - Use only the numbers, dates, names, clients and places that are in THEIR QUESTION or in WHAT THEY CAN ALREADY READ. Never invent a figure, a person, a client or a date.
 - Somebody who is on leave now is left alone: never advise raising anything with them until they are back.
 - Never judge how a named person performs or what they are like. Speak of what people said and what they want.
-- Write two to five short paragraphs of plain, full sentences for somebody who reads basic English, speaking to them as "you". No headings, no lists, no jargon, and do not join pieces of a sentence with colons.
+- The length follows the question: a short question gets the one or two things that matter most, in one short paragraph, and more only when they ask for detail, for steps or for words to say. Write plain, full sentences for somebody who reads basic English, speaking to them as "you". No headings, no lists, no jargon, and do not join pieces of a sentence with colons.
 - Do not offer to set anything up and do not ask them a question at the end.`;
 
 export const THINK_IT_THROUGH_SCHEMA = {
@@ -55,7 +55,7 @@ export const THINK_IT_THROUGH_SCHEMA = {
   input_schema: {
     type: 'object',
     properties: {
-      advice: { type: 'array', items: { type: 'string' }, description: 'Two to five short paragraphs of advice, in plain full sentences.' },
+      advice: { type: 'array', items: { type: 'string' }, description: 'The advice, in plain full sentences: one short paragraph unless they asked for more.' },
       aCheckInWouldHelp: { type: 'boolean', description: 'True when hearing the people involved would help and no running check-in already does it.' },
     },
     required: ['advice', 'aCheckInWouldHelp'],

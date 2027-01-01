@@ -1,3 +1,5 @@
+import { InTheOrderTheyCame } from '../../common/in-the-order-they-came';
+import { itLooksLikeItIsFor } from '../assistant/what-a-message-means-at-the-door';
 import { answerFirst } from './answer-the-webhook-then-do-the-work';
 import * as crypto from 'crypto';
 import { Controller, Get, Post, Query, Body, Logger, ForbiddenException, Req, Res, Optional } from '@nestjs/common';
@@ -9,11 +11,11 @@ import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { WhatsAppService } from './whatsapp.service';
-import { UNKNOWN_NUMBER_SAYING } from './a-message-outside-the-window';
+import { A_STOP_WORD, UNKNOWN_NUMBER_SAYING } from './a-message-outside-the-window';
 import { theFirstTimeThisIsSaidTo, toldTheNumberIsNotLinkedOn } from './said-once-to-a-number';
 import { WhatsAppForAnOrganisationService } from '../public-api/whatsapp-for-an-organisation.service';
 import { SomebodyNewWritesService } from '../public-api/somebody-new-writes.service';
-import { pickWasAsked, pickedOrganisation, anotherOrganisationNamed, whichOrganisationAsText, anOrganisationSaid, A_SWITCH_WORD, type AnOrganisationTheyAreIn } from '../public-api/a-whatsapp-message-is-routed';
+import { pickWasAsked, pickedOrganisation, anotherOrganisationNamed, whichOrganisationAsText, whatIsOpenInEach, anOrganisationSaid, A_SWITCH_WORD, type AnOrganisationTheyAreIn } from '../public-api/a-whatsapp-message-is-routed';
 import { theOrganisationsZone } from '../../common/the-organisations-own-day';
 
 /**
@@ -71,6 +73,8 @@ export class WhatsAppController {
     return a.length === b.length && crypto.timingSafeEqual(a, b);
   }
 
+  private readonly whichIsRead = new InTheOrderTheyCame();
+
   @Post()
   @Throttle({ global: { limit: 120, ttl: 60_000 } })
   async receive(@Req() req: RawBodyRequest<Request>): Promise<{ received: true }> {
@@ -106,7 +110,9 @@ export class WhatsAppController {
       if (!message?.from) return { received: true };
       const fromNumber: string = message.from;
       const shown = (body?.entry?.[0]?.changes?.[0]?.value?.contacts?.[0]?.profile?.name ?? null) as string | null;
-      const organizationId = await this.whichOrganisation(fromNumber, message, shown);
+      /* Which organisation is read one message at a time for each number, so a slow reading never lets a later message past it. STOP waits for nothing. */
+      const which = () => this.whichOrganisation(fromNumber, message, shown);
+      const organizationId = A_STOP_WORD.test(message.text?.body ?? '') ? await which() : await this.whichIsRead.inTurn(WhatsAppService.normalize(fromNumber), null, which);
       /* Written to Groundwork's number, so every reply goes back on Groundwork's number (survey item 8). */
       if (organizationId) await this.inbound.handle(organizationId, body, 'ours');
     } catch (err: any) {
@@ -132,6 +138,11 @@ export class WhatsAppController {
    * "try 1" and "the second one" move them; anything else goes to the one their messages go to. With none chosen yet, the one that has a
    * check-in open for them is used without asking; only when that does not settle it are they asked, and what they wrote is kept and
    * answered in the one they choose. With no model, a bare number answers the list and a bare "switch" asks again, as before.
+   *
+   * A REPLY, OR A BUTTON PRESSED, BELONGS TO WHAT IT ANSWERS (Hafsah's own test, 30 December 2026). Start on one organisation's opening was
+   * answered in the organisation she had last written to, and naming the check-in she wanted did not move her, because this read neither the
+   * message she had answered nor what is open in the others. The send record says which organisation a message of ours was about, and the
+   * reading is given what is open in each. Where the words choose another place, the words win.
    */
   private async whichOrganisation(fromNumber: string, message: any, shown: string | null = null): Promise<string | null> {
     const orgs = await (this.whatsapp.whichOrganisationsWhereItWorks?.(fromNumber) ?? this.whatsapp.whichOrganisations(fromNumber));
@@ -154,7 +165,10 @@ export class WhatsAppController {
     if (orgs.length === 1) return orgs[0].id;
     const phone = WhatsAppService.normalize(fromNumber);
     const kept: any = await this.prisma.whatsAppOrganisationPick.findUnique({ where: { phone } }).catch(() => null);
-    const text: string = message?.type === 'text' ? (message.text?.body ?? '') : '';
+    /* The words of it, however they came: typed, written with a photo or a file, or said in a voice note, which is heard here first so that nothing
+       of it is kept in an organisation it is not for. */
+    const typed: string = message?.type === 'text' ? (message.text?.body ?? '') : '';
+    const text: string = typed || (message?.[message?.type]?.caption ?? '') || (message?.type === 'audio' ? (await this.inbound.heardAtTheDoor?.(message, orgs.map((o) => o.id)).catch(() => null)) ?? '' : '');
     const listOffered = !!kept && pickWasAsked(kept.pickPendingAt);
     const current = kept?.organizationId && orgs.some((o) => o.id === kept.organizationId) ? kept.organizationId as string : null;
     const described = await this.whatEachIsLike(fromNumber, orgs);
@@ -166,31 +180,61 @@ export class WhatsAppController {
       /* A reply to what they just wrote, keyed by it, so asking again after another message is sent again (W11). */
       await reply(whichOrganisationAsText(described));
     };
-    /* Their messages go there from now, and what they wrote before they were asked is answered there, or else a "Hi" is. Two of the same name: which one is said by when they joined it. */
-    const moveTo = async (to: AnOrganisationTheyAreIn, held: any) => {
+    /*
+     * Their messages go there from now, and the conversation goes on with what they sent: what they wrote before they were asked, or this
+     * message where it says more than where to go, or else the check-in they named or the only one open. Two of the same name: which one is said
+     * by when they joined it.
+     */
+    const moveTo = async (to: AnOrganisationTheyAreIn, held: any, checkInId: string | null = null, saysMore = false) => {
       const data = { organizationId: to.id, pickPendingAt: null, heldMessage: Prisma.DbNull };
       await this.prisma.whatsAppOrganisationPick.upsert({ where: { phone }, create: { phone, ...data }, update: data });
       const sameName = orgs.filter((o) => o.name.trim().toLowerCase() === to.name.trim().toLowerCase()).length > 1;
-      await reply(`Thank you. Your messages now go to ${to.name}${sameName && to.joinedOn ? `, the one you joined on ${to.joinedOn}` : ''}. To change it, write "switch".`);
-      const next = held?.from ? held : { from: fromNumber, type: 'text', text: { body: 'Hi' } };
+      const open = to.open ?? [];
+      const next = held?.from ? held : saysMore ? message
+        : checkInId || open.length === 1 ? { from: fromNumber, type: 'interactive', interactive: { list_reply: { id: checkInId ?? open[0].id } } }
+          : open.length ? { from: fromNumber, type: 'text', text: { body: 'switch' } } : to.open ? null : { from: fromNumber, type: 'text', text: { body: 'Hi' } };
+      await reply(`Thank you. Your messages now go to ${to.name}${sameName && to.joinedOn ? `, the one you joined on ${to.joinedOn}` : ''}. To change it, write "switch".${next || !to.open ? '' : ' Nothing is waiting for you there. What would you like to ask or tell me?'}`);
+      if (!next) return;
       await this.inbound.handle(to.id, { entry: [{ changes: [{ value: { messages: [next] } }] }] }, 'ours');
     };
 
+    /* What they replied to, or whose button they pressed, says where it is about unless their words say otherwise. */
+    const answered = message?.context?.id ? await this.inbound.whatARepliedMessageWasAbout?.(String(message.context.id)).catch(() => null) : null;
+    const goesTo = orgs.find((o) => o.id === answered?.organizationId)?.id ?? current;
+    const looksLike = listOffered ? orgs.find((o) => o.id === kept?.heldMessage?.looksLike) ?? null : null;
+    /* What it is, read beside where it goes, as if it stays where their messages go now (whatsapp-for-an-organisation.service readAheadIn). An answer to the list just sent moves them, so it is not. */
+    if (typed && goesTo && !listOffered) void this.inbound.readAheadIn?.(goesTo, typed, { channel: 'whatsapp', from: fromNumber, repliesTo: typeof message.context?.id === 'string' ? message.context.id : null });
     const read = text && typeof (this.inbound as any).whatItMeans === 'function' ? await this.inbound.whatItMeans(text, {
       channel: 'whatsapp',
-      organisations: described.map((o) => ({ id: o.id, said: anOrganisationSaid(o) })),
-      currentOrganisationId: current,
+      organisations: described.map((o) => ({ id: o.id, said: anOrganisationSaid(o, described), open: o.open })),
+      currentOrganisationId: goesTo,
+      lastAsked: goesTo ? (looksLike ? itLooksLikeItIsFor(looksLike.name) : await this.inbound.whatWasLastSaidTo?.(goesTo, fromNumber).catch(() => null)) ?? null : null,
       listOffered: listOffered ? 'organisations' : null,
     }).catch(() => null) : null;
     const held = listOffered ? kept?.heldMessage : null;
     if (read) {
+      if (read.means === 'which_are_mine') { await reply(whatIsOpenInEach(described, current)); return null; }
       if (read.means === 'switch_organisation') {
         const to = described.find((o) => o.id === read.organisationId);
-        if (!to) { await askWhich(listOffered ? held : null); return null; }
-        if (to.id === current && !listOffered) { await reply(`Your messages already go to ${to.name}.`); return null; }
-        await moveTo(to, held);
+        if (!to) { await askWhich(listOffered ? held : read.saysMore || !typed ? message : null); return null; }
+        if (to.id === current && !listOffered) {
+          if (read.checkInId || read.saysMore || !typed) return current;
+          await reply(`Your messages already go to ${to.name}.`);
+          return null;
+        }
+        /* News that only looks like it is for another of them: said which, and asked once, before any of it is kept there. */
+        if ((read.saysMore || !typed) && !read.namesIt && !listOffered && message?.from && to.id !== goesTo) {
+          const data = { pickPendingAt: new Date(), heldMessage: { ...message, looksLike: to.id } };
+          await this.prisma.whatsAppOrganisationPick.upsert({ where: { phone }, create: { phone, ...data }, update: data });
+          await reply(itLooksLikeItIsFor(to.name));
+          return null;
+        }
+        /* A photo, a file or a voice note always holds something for that place. */
+        await moveTo(to, held, read.checkInId, read.saysMore || !typed);
         return null;
       }
+      /* Truly unclear: one question, and what they sent is held, kept nowhere, until they answer it. */
+      if (read.whichIsUnclear && !answered?.organizationId) { await askWhich(message); return null; }
     } else {
       /* No model: a bare number answers a fresh list, and a bare "switch" asks again. */
       const picked = listOffered ? pickedOrganisation(text, described) : null;
@@ -201,12 +245,12 @@ export class WhatsAppController {
     const theListIsPassed = async () => {
       if (listOffered) await this.prisma.whatsAppOrganisationPick.update({ where: { phone }, data: { pickPendingAt: null, heldMessage: Prisma.DbNull } });
     };
-    /* One of the others named in a question of theirs: it goes there, and so does what they write next (channels week 1). */
-    const other = (current ? anotherOrganisationNamed(text, orgs, current) : null) ?? await this.theOrganisationTheyRepliedTo(message, orgs, current);
+    /* What they replied to, or the button they pressed, was about one of the others; or, with no model, they named one: it goes there, and so does what they write next. */
+    const other = orgs.find((o) => o.id === answered?.organizationId && o.id !== current) ?? (current && !answered?.organizationId && !read ? anotherOrganisationNamed(text, orgs, current) : null);
     if (other) {
       const data = { organizationId: other.id, pickPendingAt: null, heldMessage: Prisma.DbNull };
       await this.prisma.whatsAppOrganisationPick.upsert({ where: { phone }, create: { phone, ...data }, update: data });
-      await reply(`This is about ${other.name}, so it goes there, and so does what you write next. Write "switch" to choose again.`);
+      if (current) await reply(`This is about ${other.name}, so it goes there, and so does what you write next. Write "switch" to choose again.`);
       return other.id;
     }
     if (current) { await theListIsPassed(); return current; }
@@ -215,18 +259,6 @@ export class WhatsAppController {
     /* What they wrote is kept, and answered in the organisation they choose. */
     await askWhich(message?.from ? message : null);
     return null;
-  }
-
-  /**
-   * A TAP OR A REPLY BELONGS TO THE ORGANISATION THAT SENT THE MESSAGE IT ANSWERS (production, 31 December 2026). A tester in several organisations
-   * tapped Start under "your check-in for Federal liaison test is open", and the check-in of the organisation used last answered. WhatsApp says
-   * which message was answered and each message sent keeps its organisation, so it is read, not guessed. Null where it is the one they are in.
-   */
-  private async theOrganisationTheyRepliedTo(message: any, orgs: { id: string; name: string }[], current: string | null): Promise<{ id: string; name: string } | null> {
-    const answered = message?.context?.id;
-    if (!answered) return null;
-    const sent = await Promise.resolve((this.prisma as any).whatsAppSend?.findFirst?.({ where: { providerMessageId: String(answered) }, select: { organizationId: true } })).catch(() => null);
-    return sent?.organizationId && sent.organizationId !== current ? orgs.find((o) => o.id === sent.organizationId) ?? null : null;
   }
 
   /** For each organisation the number is in: when they joined it, how many people are in it, and the check-ins open for them there. Read from the record; a read that fails is left out, never guessed. */
@@ -244,7 +276,7 @@ export class WhatsAppController {
         read(() => theOrganisationsZone(this.prisma as any, o.id), null as string | null),
       ]);
       const joined = membership?.createdAt ?? person?.createdAt ?? null;
-      const open = userId ? (await read(() => this.inbound.openCheckInsFor(o.id, userId), [] as any[])).filter((c: any) => !c.keptOffThePhone).map((c: any) => String(c.label)) : undefined;
+      const open = here ? (await read<any[] | undefined>(() => this.inbound.whatIsOpenFor(o.id, { personId: here.personId ?? null, userId }), undefined))?.filter((c: any) => !c.keptOffThePhone).map((c: any) => ({ id: String(c.id), label: String(c.label) })) : undefined;
       return {
         ...o,
         joinedOn: joined ? new Date(joined).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: zone ?? 'Africa/Lagos' }) : null,

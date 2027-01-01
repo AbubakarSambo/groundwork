@@ -1,4 +1,7 @@
 import { somethingTheyCouldNotHaveSaid } from './something-they-could-not-have-said-themselves';
+import { howTheNumbersSit } from '../reports/do-the-parts-add-up-to-the-whole';
+
+const sits = (whole: number, ...parts: number[]) => howTheNumbersSit([{ name: 'Units sold', target: whole }, ...parts.map((target, i) => ({ name: 'Units sold', target, ownerParticipantId: `p${i}` }))], parts.length);
 
 /*
  * Part 5, her words: "the give something isn't really working well here." Facts they already hold,
@@ -14,13 +17,24 @@ describe('something they could not have said themselves', () => {
   it('does the arithmetic nobody in the room can do alone', () => {
     const out = somethingTheyCouldNotHaveSaid({
       ...base,
-      whole: { name: 'units', target: 10000 },
-      parts: [{ target: 2000, theirs: false }, { target: 3000, theirs: true }],
+      numbers: sits(10000, 2000, 3000),
     })!;
     expect(out).toContain('5,000');
     expect(out).toContain('10,000');
     expect(out).toMatch(/5,000 short/);
     expect(out).toMatch(/never as a fact about them/);
+  });
+
+  it('never adds numbers that are not parts of the objective, or are counted in something else (31 December 2026)', () => {
+    /* Kitengela yard: a limit of 900 on overtime, 60 containers, and four hours of reefer downtime. "64 against the 900 objective" was said to the person with the hours. */
+    const yard = howTheNumbersSit([
+      { name: 'Yard overtime a week', target: 900, direction: 'LIMIT' },
+      { name: 'Containers stuffed and sealed at the yard', target: 60, ownerParticipantId: 'a' },
+      { name: 'Reefer plug-in downtime a week', target: 4, ownerParticipantId: 'b', direction: 'LIMIT' },
+    ], 2);
+    expect(somethingTheyCouldNotHaveSaid({ ...base, numbers: yard })).toBeNull();
+    const mixed = howTheNumbersSit([{ name: 'Units sold', target: 900 }, { name: 'Containers sealed', target: 60, ownerParticipantId: 'a' }, { name: 'Units sold', target: 4, ownerParticipantId: 'b' }], 2);
+    expect(somethingTheyCouldNotHaveSaid({ ...base, numbers: mixed })).toBeNull();
   });
 
   it('and works out the run rate, which is two numbers they gave and never divided', () => {
@@ -36,8 +50,7 @@ describe('something they could not have said themselves', () => {
 
   it('stays quiet when a better source already fired', () => {
     expect(somethingTheyCouldNotHaveSaid({
-      ...base, somethingBetterFired: true, whole: { name: 'units', target: 10000 },
-      parts: [{ target: 2000, theirs: false }, { target: 3000, theirs: true }],
+      ...base, somethingBetterFired: true, numbers: sits(10000, 2000, 3000),
     })).toBeNull();
   });
 
@@ -55,15 +68,14 @@ describe('something they could not have said themselves', () => {
 
   it('and where the parts already reach the whole, because then there is nothing to say', () => {
     expect(somethingTheyCouldNotHaveSaid({
-      ...base, whole: { name: 'units', target: 4000 },
-      parts: [{ target: 2000, theirs: false }, { target: 3000, theirs: true }],
+      ...base, numbers: sits(4000, 2000, 3000),
     })).toBeNull();
   });
 
   it('and never hands back one number they just said', () => {
     /* One part is not arithmetic, it is their own figure repeated. */
     expect(somethingTheyCouldNotHaveSaid({
-      ...base, whole: { name: 'units', target: 10000 }, parts: [{ target: 3000, theirs: true }],
+      ...base, numbers: sits(10000, 3000),
     })).toBeNull();
   });
 });

@@ -27,7 +27,7 @@ export const THE_REPORT_IN_SIMPLER_WORDS =
  */
 export function theCheckInIsCompleteSaying(_simplerWords?: boolean | null): string {
   /* One sentence for every door, said from what is stored (D-03-12, D-375W): the record is written after the close, never "on record" before it. */
-  return `Your check-in is finished. ${THE_ANSWERS_ARE_IN}`;
+  return THE_ANSWERS_ARE_IN;
 }
 
 /** What WhatsApp adds when there is enough to close and the person has not said "finish". */

@@ -1,3 +1,4 @@
+import { itIsAReminder } from '../assistant/a-reminder-they-asked-for';
 import { thePromisesNow, EVERY_STATE_A_PROMISE_IS_IN } from '../board/where-each-thing-stands-now';
 /**
  * THE OUTSTANDING REGISTER: A VIEW OVER WHAT IS ALREADY KEPT, NEVER A SECOND STORE (spec 30.2).
@@ -379,7 +380,8 @@ export async function buildTheRegister(prisma: any, a: BuildArgs): Promise<TheRe
     const me = await prisma.person.findFirst({ where: { organizationId: a.organizationId, linkedUserId: a.principalUserId }, select: { externalId: true } }).catch(() => null);
     if (me?.externalId) {
       const todos: any[] = (await prisma.todo.findMany({ where: { organizationId: a.organizationId, personExternalId: me.externalId, state: { in: ['OPEN', 'DONE'] }, ...(a.forADelegate ? { source: 'forward' } : {}) } })) ?? [];
-      for (const t of todos) {
+      /* A reminder is said once, on its own day, and never chased here too (a-reminder-they-asked-for.ts). */
+      for (const t of todos.filter((x) => !itIsAReminder(x))) {
         raws.push({
           sourceKind: 'todo', sourceId: t.id, from: t.source === 'forward' ? 'what was forwarded' : 'your own list', text: t.text, action: t.text, owner: 'you', workstream: null,
           whenSaid: t.dueSaid ?? null, dueGiven: t.dueAt ?? null, state: t.state, settledBy: null, settledAt: t.doneAt ?? null,

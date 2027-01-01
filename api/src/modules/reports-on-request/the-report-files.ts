@@ -32,7 +32,7 @@ export function theHeadingsOf(w: TheWrittenReport) {
   const beforeFinal = w.gaps.filter((g) => g.beforeFinal).length;
   return {
     knowFirst: counted(w.knowFirst.length, 'thing matters most, before the rest of this report', 'things matter most, before the rest of this report'),
-    patterns: counted(w.patterns.length, 'pattern runs across the year', 'patterns run across the year'),
+    patterns: counted(w.patterns.length, 'pattern keeps coming back on the record', 'patterns keep coming back on the record'),
     decisions: counted(w.decisions.length, 'decision is needed from leadership', 'decisions are needed from leadership'),
     gaps: `The sources could not support ${aNumberInWords(w.gaps.length)} ${w.gaps.length === 1 ? 'point' : 'points'}${beforeFinal ? `, and ${beforeFinal === w.gaps.length ? (w.gaps.length === 1 ? 'it needs' : 'all of them need') : `${aNumberInWords(beforeFinal)} ${beforeFinal === 1 ? 'needs' : 'need'}`} closing before the final report` : ''}`,
     actions: `${counted(w.register.length, 'action is still open', 'actions are still open')}${high ? `, ${w.register.length === 1 ? 'and it is' : `${aNumberInWords(high)} of them`} high priority` : ''}`,
@@ -60,6 +60,43 @@ const aLineSaid = (l: ALine) => (l.sources.length ? sentence(l.text) : `${senten
 const withItsSources = (text: string, sources: ASource[]) => {
   if (!sources.length) return `${sentence(text)} ${UNVERIFIED}`;
   return `${sentence(text)} This is from ${aFew(sources.map(nameOf), 'other documents')}.`;
+};
+
+/* ------------------------------------------------------------------ a report for somebody else */
+
+/**
+ * THE DOCUMENT ITSELF, WHEN SOMEBODY ELSE READS IT (31 December 2026). A client's report holds the summary and the sections. What is for the person who
+ * asked is not in it, and neither is a line nothing on record backs, nor the names of the organisation's own check-ins it rests on. Every
+ * document is laid out from this; what it leaves out is said to the person who asked (beforeYouShareIt).
+ */
+function theDocumentOf(w: TheWrittenReport): TheWrittenReport {
+  if (!w.readBy) return w;
+  const backed = (x: { sources: ASource[] } | undefined) => !!x?.sources.length;
+  return {
+    ...w, knowFirst: [], patterns: [], decisions: [], gaps: [], register: [], sources: [], recordStarts: null,
+    summary: w.summary.filter(backed),
+    sections: w.sections.map((s) => ({ ...s, blocks: s.blocks.filter((b) => backed(b.line ?? b.table)) })).filter((s) => s.blocks.length),
+  };
+}
+
+/** What the person who asked reads before they pass the report on, and nobody else does: said in the chat, in the email and on WhatsApp alike. */
+export function beforeYouShareIt(w: TheWrittenReport, formats: AFormat[]): { heading: string; lines: string[] }[] {
+  if (!w.readBy) return [];
+  const unbacked = [...w.summary, ...w.sections.flatMap((s) => s.blocks.map((b) => b.line ?? { text: `The table "${b.table!.title || s.heading}"`, sources: b.table!.sources }))].filter((l) => !l.sources.length);
+  return [
+    { heading: 'What you should know first.', lines: w.knowFirst.map((l) => aLineSaid(l)) },
+    { heading: 'What keeps coming back.', lines: w.patterns.map((l) => aLineSaid(l)) },
+    { heading: 'What needs a decision.', lines: w.decisions.map((d) => `${sentence(d.text)} ${whenItIsNeeded(d)}`) },
+    { heading: 'What is not proven or not known yet.', lines: w.gaps.map(aGapSaid) },
+    { heading: 'What I left out of the report because nothing on record backs it.', lines: unbacked.map((l) => sentence(l.text)) },
+    { heading: 'The Excel file is for you only.', lines: formats.includes('xlsx') ? ['It has the outstanding actions and the gaps, so do not send it on with the report.'] : [] },
+  ].filter((p) => p.lines.length);
+}
+const SHARE_IT_AFTER = (w: TheWrittenReport) => `Before you share it with ${w.readBy}, please read this. It is for you, and it is not in the report.`;
+const aGapSaid = (g: AGapWritten) => `${sentence(g.gap)} ${sentence(g.who ? `${g.who} can supply ${asWritten(g.recordsNeeded)}` : `It needs ${asWritten(g.recordsNeeded)}`)}`;
+const beforeYouShareItSaid = (w: TheWrittenReport, formats: AFormat[]): string[] => {
+  const parts = beforeYouShareIt(w, formats);
+  return parts.length ? [SHARE_IT_AFTER(w), ...parts.map((p) => `${p.heading}\n${p.lines.map((l, i) => (p.lines.length === 1 ? l : `${i + 1}. ${l}`)).join('\n')}`)] : [];
 };
 
 /* ------------------------------------------------------------------ the chat */
@@ -123,7 +160,7 @@ export function theOfferOfCheckIns(w: TheWrittenReport, gapsListedAbove: boolean
 
 /** On WhatsApp, after the files: what was made, where it went, and the offer of check-ins for its gaps. Never says a file went when it did not. */
 export function theReportOnWhatsApp(w: TheWrittenReport, formats: AFormat[], went: WhereTheFilesWent): string {
-  return [[`Your report "${w.title}" is ready, as ${theFilesSaid(formats)}.`, whereTheFilesWentSaid(formats, went, 'whatsapp'), 'I have kept this report, so you can ask me for it again at any time.'].join(' '), theOfferOfCheckIns(w, false)].filter(Boolean).join('\n\n');
+  return [[`Your report "${w.title}" is ready, as ${theFilesSaid(formats)}.`, whereTheFilesWentSaid(formats, went, 'whatsapp'), 'I have kept this report, so you can ask me for it again at any time.'].join(' '), ...beforeYouShareItSaid(w, formats), theOfferOfCheckIns(w, !!w.readBy)].filter(Boolean).join('\n\n');
 }
 
 /**
@@ -141,13 +178,15 @@ export function theReportInTheChat(w: TheWrittenReport, a: { on: Date; documents
   const day = a.on.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   /* Written from the documents she gave, or from the record alone (her check-ins and the Desk): said as it was. */
   const from = a.documents ? `${a.documents === 1 ? 'the one document' : a.documents === 2 ? 'both documents' : `all ${a.documents} documents`} you gave me` : aFew(w.sources.map(nameOf), 'other sources') || 'the record';
-  parts.push([`Here is your report, "${w.title}", written on ${day} from ${from}.`, w.recordStarts].filter(Boolean).join(' '));
-  const theFilesName = `${formats.length === 1 ? 'The file names' : 'The files name'} the sources behind every line.`;
-  if (w.summary.length) parts.push(w.summaryAsBullets ? `${w.summary.map((l) => `- ${aLineSaid(l)}`).join('\n')}\n\n${theFilesName}` : `${w.summary.map(aLineSaid).join(' ')} ${theFilesName}`);
-  if (w.knowFirst.length) parts.push(`What you should know first.\n${w.knowFirst.map((l, i) => `${i + 1}. ${withItsSources(l.text, l.sources)}`).join('\n')}`);
-  if (w.decisions.length) parts.push(`What needs a decision.\n${w.decisions.map((d, i) => `${i + 1}. ${sentence(d.text)} ${whenItIsNeeded(d)}${d.sources.length ? '' : ` ${UNVERIFIED}`}`).join('\n')}`);
+  parts.push([`Here is ${w.readBy ? `the report for ${w.readBy}` : 'your report'}, "${w.title}", written on ${day} from ${from}.`, w.recordStarts].filter(Boolean).join(' '));
+  const theFilesName = w.readBy ? '' : `${formats.length === 1 ? 'The file names' : 'The files name'} the sources behind every line.`;
+  const summary = theDocumentOf(w).summary;
+  if (summary.length) parts.push((w.summaryAsBullets ? `${summary.map((l) => `- ${aLineSaid(l)}`).join('\n')}\n\n${theFilesName}` : `${summary.map(aLineSaid).join(' ')} ${theFilesName}`).trim());
+  parts.push(...beforeYouShareItSaid(w, formats));
+  if (!w.readBy && w.knowFirst.length) parts.push(`What you should know first.\n${w.knowFirst.map((l, i) => `${i + 1}. ${withItsSources(l.text, l.sources)}`).join('\n')}`);
+  if (!w.readBy && w.decisions.length) parts.push(`What needs a decision.\n${w.decisions.map((d, i) => `${i + 1}. ${sentence(d.text)} ${whenItIsNeeded(d)}${d.sources.length ? '' : ` ${UNVERIFIED}`}`).join('\n')}`);
   const before = beforeTheFinal(w);
-  if (before.length) parts.push(`What your team should close before the final report.\n${before.map((g, i) => `${i + 1}. ${sentence(g.gap)} ${g.who ? sentence(`${g.who} can supply ${asWritten(g.recordsNeeded)}`) : sentence(`It needs ${asWritten(g.recordsNeeded)}`)}`).join('\n')}`);
+  if (!w.readBy && before.length) parts.push(`What your team should close before the final report.\n${before.map((g, i) => `${i + 1}. ${aGapSaid(g)}`).join('\n')}`);
   parts.push(`${whatTheFilesHold(w, formats)} ${whereTheFilesWentSaid(formats, a.went, a.channel)}`);
   if (before.length) parts.push(theOfferOfCheckIns(w, true));
   parts.push('I have kept this report, so you can ask me for it again at any time.');
@@ -155,7 +194,7 @@ export function theReportInTheChat(w: TheWrittenReport, a: { on: Date; documents
 }
 
 /** THE EMAIL THE FILES GO WITH: the title, the report in short, what it is made from, and what to do next. The rest is in the files. */
-export function theReportByEmail(w: TheWrittenReport, a: { documents: number; lead: string | null; /** Where it comes every month because of a duty they hold. */ byDuty?: 'finance' | 'chief executive' | null; month?: string | null }): { subject: string; html: string } {
+export function theReportByEmail(w: TheWrittenReport, a: { documents: number; lead: string | null; formats?: AFormat[]; /** Where it comes every month because of a duty they hold. */ byDuty?: 'finance' | 'chief executive' | null; month?: string | null }): { subject: string; html: string } {
   const from = a.documents ? `${a.documents} ${a.documents === 1 ? 'document' : 'documents'} you gave me` : aFew(w.sources.map(nameOf), 'other sources') || 'the record';
   if (a.byDuty) {
     const top = `Your cash flow${a.month ? ` for ${a.month}` : ''}`;
@@ -176,10 +215,13 @@ export function theReportByEmail(w: TheWrittenReport, a: { documents: number; le
     };
   }
   const before = beforeTheFinal(w);
+  const forThem = beforeYouShareIt(w, a.formats?.length ? a.formats : THE_USUAL_FILES);
+  const summary = theDocumentOf(w).summary;
   return {
     subject: `Your report: ${w.title}`,
     html: headline(w.title) + (a.lead ? inParagraphs(a.lead) : '')
-      + (w.summary.length ? (w.summaryAsBullets ? section('The report in short') + list(w.summary.map(aLineSaid)) : quoted(w.summary.map(aLineSaid).join(' '), 'The report in short')) : '')
+      + (summary.length ? (w.summaryAsBullets ? section('The report in short') + list(summary.map(aLineSaid)) : quoted(summary.map(aLineSaid).join(' '), 'The report in short')) : '')
+      + (forThem.length ? inParagraphs(SHARE_IT_AFTER(w)) + forThem.map((p) => section(p.heading) + list(p.lines)).join('') : '')
       + sayAll(`It’s made from ${from}. The files are attached.`, w.recordStarts, before.length > 0 && theOfferOfCheckIns(w, true)),
   };
 }
@@ -190,16 +232,18 @@ const asWritten = (s: string) => String(s ?? '').trim();
 
 /* ------------------------------------------------------------------ the Word file */
 
-export function theReportAsBlocks(w: TheWrittenReport, on: Date): Block[] {
+export function theReportAsBlocks(written: TheWrittenReport, on: Date): Block[] {
+  const w = theDocumentOf(written);
   const out: Block[] = [];
   const day = on.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   out.push({ t: 'h1', text: w.title });
   /* When and from what, never by whom: the assistant is Ask and the organisation's name, never "Groundwork", and the file says what it rests
      on, not who wrote it (the 21 December demo run, F5.E7; the slides below the same). */
-  out.push({ t: 'small', text: [`Written on ${day} from ${w.sources.length === 1 ? 'one document' : `${w.sources.length} documents`}. Every part names the documents it rests on.`, w.recordStarts].filter(Boolean).join(' ') });
+  out.push({ t: 'small', text: [w.readBy ? `Written on ${day}.` : `Written on ${day} from ${w.sources.length === 1 ? 'one document' : `${w.sources.length} documents`}. Every part names the documents it rests on.`, w.recordStarts].filter(Boolean).join(' ') });
   /* What each part rests on is said once, at the end of the part: a grey source line after every paragraph broke the reading (recording 21,
      F2.8A). A line with nothing behind it still says so where it stands. */
   const restsOn = (all: ASource[][]) => {
+    if (w.readBy) return;
     const seen = new Map<string, ASource>();
     for (const s of all.flat()) if (!seen.has(nameOf(s))) seen.set(nameOf(s), s);
     if (seen.size) out.push({ t: 'small', text: fromWords([...seen.values()]) });
@@ -244,7 +288,7 @@ export function theReportAsBlocks(w: TheWrittenReport, on: Date): Block[] {
     out.push({ t: 'p', text: `${w.register.length === 1 ? 'It is' : 'Each is'} in the Excel file with its evidence.` });
     out.push({ t: 'table', text: '', columns: ['', 'Action', 'Owner', 'Due', 'Priority'], rows: w.register.map((r) => [r.id, r.action, r.owner, r.due, r.priority]) });
   }
-  out.push({ t: 'h2', text: h.sources });
+  if (!w.readBy) out.push({ t: 'h2', text: h.sources });
   for (const s of w.sources) out.push({ t: 'li', text: nameOf(s) });
   return out;
 }
@@ -255,9 +299,10 @@ const ON_A_SLIDE = 5;
 const ROWS_ON_A_SLIDE = 8;
 
 /** The report as slides: the title, the summary, what to know first, the patterns, each section, the decisions, the gaps, the actions and the documents. */
-export function theReportAsSlides(w: TheWrittenReport, on: Date): ASlide[] {
+export function theReportAsSlides(written: TheWrittenReport, on: Date): ASlide[] {
+  const w = theDocumentOf(written);
   const day = on.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-  const out: ASlide[] = [{ title: w.title, lines: [`Written on ${day} from ${w.sources.length === 1 ? 'one source' : `${w.sources.length} sources`}.`, ...(w.recordStarts ? [w.recordStarts] : []), 'A line with nothing behind it is marked unverified.'] }];
+  const out: ASlide[] = [{ title: w.title, lines: w.readBy ? [`Written on ${day}.`] : [`Written on ${day} from ${w.sources.length === 1 ? 'one source' : `${w.sources.length} sources`}.`, ...(w.recordStarts ? [w.recordStarts] : []), 'A line with nothing behind it is marked unverified.'] }];
   /* The short form the writer's schema holds for a slide (writing-the-report.ts, at most 90 characters), else the line itself. */
   const said = (l: ALine) => { const t = sentence(l.slide || l.text); return l.sources.length ? t : `${t} (unverified)`; };
   const over = (title: string, lines: string[]) => {
@@ -279,7 +324,7 @@ export function theReportAsSlides(w: TheWrittenReport, on: Date): ASlide[] {
     /* A slide with a table says in a line what it rests on, so it is never a title with nothing written under it. */
     for (const b of s.blocks.filter((x) => x.table)) {
       const k = b.table!.sources.length;
-      const from = [k ? `This is from ${k === 1 ? 'one source' : `${k} sources`}, named on the last slide.` : 'Nothing in the sources backs this table, so treat it as unverified.'];
+      const from = w.readBy ? [] : [k ? `This is from ${k === 1 ? 'one source' : `${k} sources`}, named on the last slide.` : 'Nothing in the sources backs this table, so treat it as unverified.'];
       const title = b.table!.title || s.heading;
       /* A table of figures is its chart on the slide. Where the table holds more than the chart shows, its slides follow the chart's. */
       const chart = aChartOfATable('', b.table!.columns, b.table!.rows);

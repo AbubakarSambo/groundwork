@@ -29,7 +29,7 @@ describe('an update sent before the check-in opens goes into it', () => {
     const h = kevin({ is: 'note' });
     await h.service.handle('org-1', h.message('Visited Kilele Hotel, they want ten more units next month'), 'ours');
     expect(h.conversation.open).toHaveBeenCalledWith('ci-next', 'u-kevin', 'What would you like to add?');
-    expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci-next', 'u-kevin', 'Visited Kilele Hotel, they want ten more units next month', { door: 'whatsapp' });
+    expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci-next', 'u-kevin', 'Visited Kilele Hotel, they want ten more units next month', expect.objectContaining({ door: 'whatsapp' }));
     expect(h.said.join('\n')).toContain('Thank you. What happens next?');
     expect(h.prisma.checkIn.update).not.toHaveBeenCalled();
   });

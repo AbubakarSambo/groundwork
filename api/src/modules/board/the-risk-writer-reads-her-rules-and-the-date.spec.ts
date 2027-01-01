@@ -248,7 +248,7 @@ describe('the risk writer reads her rules and the date', () => {
     item.stage = 'Done';
     const seen: string[] = [];
     await writeTheRisks({ prisma, anthropic: aModelWhoseCheckFindsNothing(aModelThatReadsWhatItIsGiven(seen)), history }, 'g-idec', new Date('2026-11-12T06:00:00Z'));
-    expect(theAccountGiven(seen[0]).items[0]).toMatchObject({ id: 'i-035', stands: "done, as Musa said, with nothing filed that shows it yet" });
+    expect(theAccountGiven(seen[0]).items[0]).toMatchObject({ id: 'i-035', stands: "done, as Musa said" });
     expect(item.fields[RISK_KEPT]).toBeDefined();
     await writeTheRisks({ prisma, anthropic: aModelWhoseCheckFindsNothing({ extract: async () => ({ risks: [] }) as any }), history }, 'g-idec', new Date('2026-11-13T06:00:00Z'));
     expect(item.fields[RISK_KEPT]).toBeUndefined();

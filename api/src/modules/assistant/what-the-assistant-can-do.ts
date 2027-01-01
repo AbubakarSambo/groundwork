@@ -539,15 +539,15 @@ export const THE_GUIDE: Guide[] = [
   { key: 'what_is_due', section: 2, who: ['member'], does: 'ask what needs you, what is waiting for you and what is due, not bills before a legislature or what the team reported', example: 'What do I need to deal with this week?' },
   { key: 'who_is_away', section: 4, who: ['member'], does: 'ask who is off', example: 'Who is off next week?' },
   {
-    key: 'add_a_to_do', doneByTellingMe: true, section: 2, who: ['member'], does: 'put something on your own to-do list', example: 'Remind me to book the room on Friday.',
-    onScreen: 'There is no button for it on the To-dos page. Tell me here, for example "Remind me to book the room on Friday", and I will put it on your list once you say yes.',
+    key: 'add_a_to_do', doneByTellingMe: true, section: 2, who: ['member'], does: 'put something on your own to-do list, or be reminded of something once, on the day you choose', example: 'Remind me to book the room on Friday.',
+    onScreen: 'There is no button for it on the To-dos page. Tell me here, for example "Remind me to book the room on Friday", and I will remind you that day.',
   },
   {
     /* Chat is king (channels month, run 6): each of these was answered with the web's steps, and is now done by asking (the-people-page-by-asking.ts). */
     key: 'change_your_phone_number', section: 1, who: ['member'], notOffered: true, doneByTellingMe: true, askingHowStartsIt: true, does: 'change your WhatsApp number, or, for an admin, anybody’s', example: 'Change my number to +254 712 345 678.',
   },
   {
-    key: 'set_up_a_check_in', section: 3, who: ['lead', 'admin', 'opener'], offeredWhen: (r) => r.runsOne || !!r.isAnAdmin, does: 'set up a check-in', example: 'Get updates from my team on deals, payments and visits.', starter: 'How do I set up a check-in?',
+    key: 'set_up_a_check_in', section: 3, who: ['lead', 'admin', 'opener'], offeredWhen: (r) => r.runsOne || !!r.isAnAdmin, does: 'set up a check-in to hear from people regularly about their work', example: 'Get updates from my team on deals, payments and visits.', starter: 'How do I set up a check-in?',
     onScreen: 'Press Start a check-in in the menu. Say what you need updates on and press Continue, answer the questions, and press Invite and finish.',
     askCanDoIt: true,
     /* Chat is king (Halden round 3, group 6): asked how, it is started here, on WhatsApp too, never sent to the web. */
@@ -631,6 +631,12 @@ export const THE_GUIDE: Guide[] = [
     key: 'keep_the_stock', section: 6, who: ['everyone'], notOffered: true, doneByTellingMe: true, askingHowStartsIt: true,
     does: 'keep the office stock list of supplies, such as printer paper, toner, soap and mops: set it up or say what each item records, say who keeps it (an admin), send the current list as a sheet, a photo or typed out, say what came in or went out ("5 boxes of printer paper in", "2 boxes out to the front desk"), correct a count on it ("the toner cartridges are 6, not 8"), or ask how much of something is in stock',
     example: '5 boxes of printer paper in.',
+  },
+  {
+    /* The Brightwater demo: Tunde, named to look after equipment, told Groundwork who has which laptop, and there was nothing here to do it. */
+    key: 'keep_the_equipment', section: 6, who: ['everyone'], notOffered: true, doneByTellingMe: true, askingHowStartsIt: true,
+    does: 'keep the equipment list of things people have, such as laptops, phones and cameras: put one or several things on it and say who has each, say somebody has given one back or has it now, or say what state one is in',
+    example: 'Add a Dell laptop to the equipment list, Grace has it.',
   },
   {
     key: 'connect_a_platform', section: 6, who: ['admin'], does: 'connect Slack, Teams or WhatsApp', example: 'Connect WhatsApp.',
@@ -808,8 +814,8 @@ export const A_PRIVATE_NOTE_KEPT = 'I have kept that as a private note for you. 
  */
 export function youRunNone(r: Pick<TheReader, 'takesPartInOne' | 'mayOpen'>): string {
   return [
-    'You do not run a check-in here, and that is done in a check-in you run.',
-    r.takesPartInOne ? 'In a check-in you are in, say it in your next check-in there, and it goes on the record for the person who runs it.' : '',
+    'That is done by the person who runs a check-in, and you do not run one here.',
+    r.takesPartInOne ? 'In a check-in you are in, say it in your next check-in there, and the person who runs it will have it.' : '',
     r.mayOpen?.may ? 'If you want one of your own, tell me what you want updates on, and I will set it up with you.' : '',
   ].filter(Boolean).join(' ');
 }

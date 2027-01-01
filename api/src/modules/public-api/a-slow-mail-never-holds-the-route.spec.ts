@@ -1,3 +1,4 @@
+import { InTheOrderTheyCame } from '../../common/in-the-order-they-came';
 import { AForwardFromATeamMemberService } from './a-forward-from-a-team-member.service';
 import { DeliveryService } from '../email/delivery.service';
 
@@ -21,7 +22,7 @@ describe('a slow mail never holds the inbound route', () => {
     const order: string[] = [];
     const s: any = Object.create(AForwardFromATeamMemberService.prototype);
     s.logger = { warn: () => undefined };
-    Object.defineProperty(s, 'inTurn', { value: new Map() });
+    Object.defineProperty(s, 'theirMails', { value: new InTheOrderTheyCame() });
     s.handle = jest.fn(async (e: any) => { await new Promise((r) => setTimeout(r, e.data.text === 'first' ? 30 : 1)); order.push(e.data.text); });
     await Promise.all([s.onMail({ event: mail('a', 'kwabena@x.test', 'first') }), s.onMail({ event: mail('b', 'kwabena@x.test', 'second') })]);
     expect(order).toEqual(['first', 'second']);

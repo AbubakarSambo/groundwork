@@ -224,6 +224,8 @@ function aService(w = aWorld(), m = aModel()) {
 /** Every document added is read before the outline, as it is in the product while they are still adding. */
 async function allRead(svc: ReportsOnRequestService, w: ReturnType<typeof aWorld>) { for (const m of w.materials) await svc.readSoon(m.id); }
 
+const COULD_NOT_START = 'I could not start the report, because I could not work out what on record it should be made from. Please ask me for it again, and tell me which work it is about. Nothing was changed.';
+
 describe('a report on request, as each reader reads it', () => {
   it('a department head is told what she can draw on: her own check-in and her department’s, never an evaluation or another department’s', async () => {
     const { svc } = aService();
@@ -509,9 +511,65 @@ describe('a report on request, as each reader reads it', () => {
     const w = aWorld();
     const svc = new ReportsOnRequestService(w.prisma, documents, undefined, undefined, null as any);
     await svc.start({ organizationId: ORG, userId: 'u-ebele', message: 'report', channel: 'chat' });
-    expect((await svc.hear({ organizationId: ORG, userId: 'u-ebele', message: 'ready', channel: 'chat' }))!.said).toContain('Here is a first outline to check.');
-    expect((await svc.hear({ organizationId: ORG, userId: 'u-ebele', message: 'yes', channel: 'chat' }))!.said).toBe('I could not write the report just now. Your outline is kept, so tell me to try again when you are ready. Nothing was changed.');
-    expect(w.requests[0].status).toBe('outline');
+    expect((await svc.hear({ organizationId: ORG, userId: 'u-ebele', message: 'ready', channel: 'chat' }))!.said).toBe(COULD_NOT_START);
+    /* Changed 31 December: with no model an outline was once made from every source she may read. Nothing is written from everything by default. */
+    expect(w.requests[0]).toMatchObject({ status: 'gathering', outline: expect.objectContaining({ sections: null }) });
+  });
+
+  describe('an outline that cannot say what the report is made from', () => {
+    /** The outline step answers each time from `answers`, in turn: nothing (a failed call), or an outline. The writer is the usual one. */
+    const answering = (answers: any[]) => {
+      const m = aModel(); const real = m.engine.extract; const outlined: string[] = [];
+      m.engine.extract = (async (s: string, h: any[], schema: any, ...rest: any[]) => {
+        if (schema.name !== 'the_outline') return (real as any)(s, h, schema, ...rest);
+        outlined.push(h[0].content);
+        const a = answers[Math.min(outlined.length, answers.length) - 1];
+        if (a === 'fails') throw new Error('down');
+        return a;
+      }) as any;
+      return { ...aService(aWorld(), m), outlined };
+    };
+    const NAMES_NOTHING = { sections: [{ heading: 'What happened', sourceIds: [] }] };
+    const me = { organizationId: ORG, userId: 'u-ebele', channel: 'chat' as const };
+
+    it.each([['the call fails', 'fails'], ['it names no source', NAMES_NOTHING]])('%s twice: she is told plainly, and nothing is kept or written', async (_what, answer) => {
+      const { svc, w, m, mailed, outlined } = answering([answer]);
+      const said = (await svc.start({ ...me, message: 'can you show me the outline first and add a section on what is blocking us' }))!.said;
+      expect(said).toBe(COULD_NOT_START);
+      expect(outlined).toHaveLength(2);
+      expect(w.requests[0]).toMatchObject({ status: 'gathering', outline: expect.objectContaining({ sections: null }) });
+      expect(m.sent.filter((x) => x.schema === 'a_section')).toEqual([]);
+      expect(mailed).toEqual([]);
+    });
+
+    it('the second try names a source: the outline is made from that source and no other', async () => {
+      const { svc, w, outlined } = answering(['fails', { sections: [{ heading: 'What happened', sourceIds: ['C1'] }] }]);
+      expect((await svc.start({ ...me, message: 'can you show me the outline first and add a section on what is blocking us' }))!.said).toContain('Here is a first outline to check.');
+      expect(outlined).toHaveLength(2);
+      expect(w.requests[0].outline.sections).toHaveLength(1);
+      expect(w.requests[0].outline.sections[0].sourceIds).toHaveLength(1);
+    });
+
+    it('a change it could not make leaves the outline she has as it was, and says so', async () => {
+      const { svc, w } = answering([{ sections: [{ heading: 'What happened', sourceIds: ['C1'] }] }, 'fails']);
+      await svc.start({ ...me, message: 'can you show me the outline first and add a section on what is blocking us' });
+      const before = JSON.stringify(w.requests[0].outline.sections);
+      expect((await svc.hear({ ...me, message: 'add a section on what is blocking us' }))!.said).toBe('I could not change the outline just now. The one I sent you is kept as it was, so please tell me the change again. Nothing was changed.');
+      expect(w.requests[0].status).toBe('outline');
+      expect(JSON.stringify(w.requests[0].outline.sections)).toBe(before);
+    });
+
+    it('a report that comes every quarter: she is emailed that this one could not be started, and the next is still set', async () => {
+      const { svc, w, mailed } = answering([NAMES_NOTHING]);
+      await svc.start({ ...me, channel: 'email', replyTo: { email: 'ebele@acme.test', subject: 'Re: Board meeting' }, message: 'Please send me a short report every quarter.' });
+      expect(await svc.theReportsThatAreDue(new Date('2027-01-01T06:00:00Z'))).toBe(0);
+      console.log(`A REPEAT THAT COULD NOT BE STARTED: ${mailed[0]?.subject}\n${mailed[0]?.text}`);
+      expect(mailed).toHaveLength(1);
+      expect(mailed[0]).toMatchObject({ to: 'ebele@acme.test', files: [] });
+      expect(mailed[0].text).toMatch(/^I could not start your .* for 1 October to 31 December 2026, because/);
+      expect(w.requests.map((r) => r.status)).toEqual(['scheduled', 'stopped']);
+      expect(w.requests[0]).toMatchObject({ periodFrom: new Date('2027-01-01') });
+    });
   });
 
   it('asked for the outline straight away, it sends one, with the section she asked for and how to add more (round 2, T8)', async () => {
@@ -1012,7 +1070,7 @@ describe('her answer to the outline changes it, and her yes writes it (run 6, R6
   it('an outline with nothing to write from is never sent or kept: she is told what to send', async () => {
     const { svc, w } = aService();
     await svc.start({ ...ask, message: "Annual report\n\nI need to put together an annual report and don't know where to start.", channel: 'email', replyTo: thread });
-    (svc as any).outline = async () => [];
+    (svc as any).sources = async () => [];
     const said = await svc.byEmail(mail('Hello,\n\nI am ready for the outline.\n\nWairimu'));
     console.log(`WITH NOTHING TO WRITE FROM, SHE READS\n${said}`);
     expect(said).toBe("I have nothing to write this report from yet, so I have no outline to send you.\n\nForward me the emails or send me the documents you want included. You can reply to this email with them attached, or forward them to assistant+acme@myground.work.\n\nWhen you have sent them, tell me, and I'll send you a first outline to check.");

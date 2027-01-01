@@ -15,11 +15,11 @@ import { STAGE_DONE, STAGE_IN_PROGRESS, STAGE_WAITING } from './an-offices-open-
    and by whom where the reader may read their name: "was last talked about on Monday 4 January" said neither who nor of what (recording 18, F2.3).
    It is "on record", never "written down": the risk writer pasted that into "the sugar bill is written down" on Fatima's board, which told her
    nothing about the bill (recording 22, F2.1A). */
-export function whereItStandsInWords(stage: string | null | undefined, lastSaidOn: string | null = null, lastSaidBy: string | null = null): string {
+export function whereItStandsInWords(stage: string | null | undefined, lastSaidOn: string | null = null, lastSaidBy: string | null = null, waitsFor: string | null = null): string {
   const s = String(stage ?? '').trim();
-  if (!s || s === 'Logged') return lastSaidOn ? `on record, and ${lastSaidBy ?? 'somebody'} last spoke of it on ${lastSaidOn}` : 'on record, and nobody has said since that it has moved';
+  if (!s || s === 'Logged') return lastSaidOn ? `on record, and ${lastSaidBy ?? 'somebody'} last spoke of it on ${lastSaidOn}` : 'on record';
   if (s === STAGE_DONE) return 'said to be done';
   if (s === STAGE_IN_PROGRESS) return 'said to be under way';
-  if (s === STAGE_WAITING) return 'said to be waiting on somebody else to act';
+  if (s === STAGE_WAITING) return `said to be waiting on ${waitsFor ?? 'somebody else'} to act`;
   return `last said to be ${s.toLowerCase()}`;
 }

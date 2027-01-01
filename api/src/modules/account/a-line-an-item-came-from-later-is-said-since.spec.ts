@@ -6,7 +6,7 @@ import { theItemSaid } from './the-facts-said';
  *
  * Mercy said the stacker's 500-hour service was due and nobody had booked it, and the item was written down from her line. Achieng then said
  * she had booked it under ref CMC-4471, and her line (replaced by its reading) became the line the item comes from. The account left the line
- * an item comes from out of what was said since, so Still open read "written down, and nobody has said since that it has moved" beside her
+ * an item comes from out of what was said since, so Still open read "written down" beside her
  * booking. Names are made up.
  */
 const day = (s: string) => new Date(s);

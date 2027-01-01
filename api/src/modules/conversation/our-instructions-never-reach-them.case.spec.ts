@@ -143,7 +143,9 @@ describe('a reply asked for again is read against the instruction it was asked a
     /* 3 since 2 November 2026: the eighteen re-asks after a reply are one re-ask carrying every failing instruction; with the opener's and the invention note's, three retries, all through the leak check. (20 from 13 October.) */
     /* 4 since the Halden round 3, group 12 review: a turn with nothing to answer is asked for once more, with the reason, where the turn is decided ("never sent"), and that goes through the leak check too. */
     /* 3 again since one-source's f7b2258fc: the re-ask without an invention (askAgainWithoutTheInvention) was deleted, as nothing called it. Every retry left still goes through the leak check. */
-    expect((src.match(/\.respond\(this\.keptForTheLeakCheck\(/g) ?? []).length).toBe(3);
+    /* One call to the model since 31 December 2026 (aSecondTry), which keeps the instruction for the leak check; the three retries all go through it. */
+    expect((src.match(/\.respond\(this\.keptForTheLeakCheck\(/g) ?? []).length).toBe(1);
+    expect((src.match(/await this\.aSecondTry\(/g) ?? []).length).toBe(3);
   });
 });
 

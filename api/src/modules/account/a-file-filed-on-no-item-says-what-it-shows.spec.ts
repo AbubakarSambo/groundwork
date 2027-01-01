@@ -1,6 +1,6 @@
 import { theAccountOf } from './the-account';
 import { theAccountForThisReader } from './the-account-for-this-reader';
-import { theFactSaid, theItemSaid } from './the-facts-said';
+import { theItemSaid, theFactSaid } from './the-facts-said';
 
 /**
  * A FILE FILED ON NO ONE ITEM STILL SAYS WHAT IT SHOWS (recording 10 of the 21 December demo run, F2.8 and F3.7). Ngozi's list of the bills
@@ -42,7 +42,7 @@ describe('a file filed on no one item says what it shows (recording 10, F2.8 and
 /*
  * AND IT IS ON EACH ITEM IT SHOWS, AND SAID SO (recording 13, F3.7). The snapshot said the Sugar Development Council bill stood "on Ngozi
  * Eze's word ... and nothing filed", though her list of bills and the hearing invitation are filed in National Assembly, and the emailed
- * report asked Ngozi to file the invitation she had filed. Each item was said "with nothing filed that shows it yet", which says only what
+ * report asked Ngozi to file the invitation she had filed. Each item was said "with no proof sent yet", which says only what
  * is not shown, and a file filed on no one item reached none of them.
  */
 describe('a file filed on no one item is said on each item it names (recording 13, F3.7)', () => {
@@ -73,7 +73,7 @@ describe('a file filed on no one item is said on each item it names (recording 1
     expect(sugar).toContain('is filed on it');
     expect(sugar).not.toContain('nothing filed');
     /* Recording 14, F3: being written down is nobody's claim, so it is never "on Ngozi Eze's word" beside the list that is filed. */
-    expect(sugar).toMatch(/^on record, and nobody has said since that it has moved, and .+ is filed on it$/);
+    expect(sugar).toMatch(/^on record, and .+ is filed on it$/);
     expect(sugar).not.toMatch(/word|nothing said since about it moving/);
     expect(a.items.find((i) => i.id === 'w-sugar')!.files.map((f) => f.documentId)).toEqual(['d-bills']);
   });
@@ -101,7 +101,7 @@ describe('a file filed on no one item is said on each item it names (recording 1
 
   it('an item no file names is still said with nothing filed', async () => {
     const a = await theAccountOf(theOffice(), 'g-assembly', NOW);
-    expect(theFactSaid({ fact: 'stands', ref: 'w-grant' }, a, who)).toContain('with nothing filed that shows it yet');
+    expect(theItemSaid(a.items.find((i) => i.id === 'w-grant')!, a, who).join(' ')).toMatch(/Nobody has sent proof yet for /);
   });
 
   /* Hafsah, 26 December 2026: this one account is every reader's, so the words of a file kept private are never read into it. */

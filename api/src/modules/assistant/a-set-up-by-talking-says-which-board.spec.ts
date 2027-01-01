@@ -13,7 +13,7 @@ const aSetUp = (n: Record<string, any>) => ({ newOnes: [{
 describe('a set-up made by talking says which board it gets', () => {
   it('as Thabo, setting up Port Elizabeth rail: the board read from it, by name, and that he can change it', () => {
     expect(saidBack(aSetUp({ kindOfWork: 'distribution operations', scenario: 'TEAM_UPDATES' }))).toContain(
-      'It gets the board for distribution operations, because that fits what it tracks. You can change it on the People page. ',
+      'It gets the board for distribution operations, because that fits what it tracks. You can change it on the People page.',
     );
   });
   it('with no kind read yet: the board that fits is picked as soon as it is saved, never the generic one', () => {

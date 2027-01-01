@@ -30,8 +30,8 @@ describe('"shanzu done" is answered in the language Rehema writes in (R11-12)', 
     expect((await r.read(LIKONI)).language).toBe('sw');
     expect(r.person.language).toBe('sw');
     expect((await r.read('shanzu done')).language).toBe('sw');
-    /* Ask turns are never read for her language. The reading is given her last few Ask turns as what was said just before (D-046), and nothing more. */
-    for (const [q] of (r.h.prisma as any).assistantTurn.findMany.mock.calls) expect(q).toEqual(expect.objectContaining({ select: { role: true, content: true, createdAt: true }, take: 4 }));
+    /* Ask turns are never read for her language. The reading is given her last twelve Ask turns, one conversation's worth, as what was said just before (D-046), and nothing more. */
+    for (const [q] of (r.h.prisma as any).assistantTurn.findMany.mock.calls) expect(q).toEqual(expect.objectContaining({ select: { role: true, content: true, createdAt: true }, take: 12 }));
   });
 
   it('a message that shows its language always wins, and is kept: she switched to English, so English it is', async () => {

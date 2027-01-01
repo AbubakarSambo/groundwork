@@ -106,7 +106,7 @@ import { wordedByTheModel, type Drafted, type Compose } from './the-engine-draft
 import { rememberedCompose } from './a-line-worded-once-is-kept';
 import { wordPatternEvidence } from './pattern-evidence-in-plain-words';
 import { runAtOnce, READERS_WARMED_TOGETHER } from './run-at-once-with-a-cap';
-import { Syntheses, theSentenceWhileItIsWritten, withoutTheCountWhileItIsWritten } from './the-report-is-being-written';
+import { Syntheses, theSentenceWhileItIsWritten, withoutTheCountWhileItIsWritten, withTheAnswersSinceNobodyHad } from './the-report-is-being-written';
 import { itWasTakenFurther } from './what-they-said-they-did-about-it';
 import { everyLineTheFinalCheckPasses, type WhatTheRecordHolds } from '../conversation/the-final-check';
 import { whatTheRecordHolds } from '../conversation/what-the-record-holds';
@@ -2830,7 +2830,8 @@ Close the report by framing - neutrally, without recommending one - the choice n
      * "You are the only person invited to this ground and you have not checked in yet" for a lead who had invited three people,
      * and said "ground". The count of people in the round is the product's, and so are these words.
      */
-    if (theCount.answered === 0 && expected > 0) {
+    /* Nobody in any round, not only the one open now: with check-in 2 just opened, two people's answers to check-in 1 read as nobody's (31 December). */
+    if (theCount.answered === 0 && howManyAnswered === 0 && expected > 0) {
       (result as any).sharedPicture = `Nobody has checked in yet, out of ${aNumberInWords(expected)} ${expected === 1 ? 'person' : 'people'}. The shared picture is made once people have answered.`;
     }
     if (praiseHeldBack.length) {
@@ -7888,7 +7889,7 @@ happened, and what is in the way.`;
   private async withBeingWritten<T>(groundId: string, requestingUserId: string, served: T): Promise<T> {
     if (!served || typeof served !== 'object') return served;
     const since = this.synthesesOut?.since(groundId);
-    if (!since) return served;
+    if (!since) return withTheAnswersSinceNobodyHad(served as any) as T;
     const ground = await (this.prisma.ground.findUnique({
       where: { id: groundId },
       select: { initiatorId: true, participants: everybodyTheLettersBelongTo({ roleAsDescribed: true, remitAsGiven: true, managingOnly: true }) } as any,

@@ -27,7 +27,7 @@ describe('the last message of a check-in, as the person reads it', () => {
   it('when the model could not read the conversation, the close says what is saved and points at no empty box', () => {
     const shown = endingOnTheClose('Thank you.', 'web', false, 'read still to come');
     /* Changed for D-341W (retest 10): where the report goes is the chat's own last line, with its link, so the close does not say it too. */
-    expect(shown).toBe('Thank you.\n\nYour answers are in. Your record is being written.');
+    expect(shown).toBe('Thank you.\n\nYour check-in is finished, and what you said is saved.');
     expect(shown).not.toMatch(/My work/);
     expect(shown).not.toMatch(/Below is|Is anything wrong|did not come out right/);
     expect(endsOnTheClose(shown)).toBe(true);
@@ -37,9 +37,9 @@ describe('the last message of a check-in, as the person reads it', () => {
 
   it('in the plainer words, the same two closes read plainly', () => {
     expect(endingOnTheClose('', 'web', true, 'already asked')).toBe('Below is what I wrote down from what you said.');
-    expect(endingOnTheClose('', 'web', true, 'read still to come')).toBe('Your answers are in. Your record is being written.');
+    expect(endingOnTheClose('', 'web', true, 'read still to come')).toBe('Your check-in is finished, and what you said is saved.');
     /* A turn stored with the earlier close is still read as the close, and is closed once. */
-    expect(endingOnTheClose('Thank you.\n\nEverything you said is saved. Your report will be in My work once it is written.', 'web', false, 'read still to come')).toBe('Thank you.\n\nYour answers are in. Your record is being written.');
+    expect(endingOnTheClose('Thank you.\n\nEverything you said is saved. Your report will be in My work once it is written.', 'web', false, 'read still to come')).toBe('Thank you.\n\nYour check-in is finished, and what you said is saved.');
   });
 
   it('WhatsApp and the API close as they always did, whatever the read', () => {

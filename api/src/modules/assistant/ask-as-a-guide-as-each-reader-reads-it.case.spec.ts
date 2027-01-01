@@ -6,6 +6,10 @@ import { THE_GUIDE, mayUse, whyTheyMayNot } from './what-the-assistant-can-do';
 import { whatTheModelSaid } from './ask-understands-with-the-model';
 import { CHECK_IN_SETUP_PROMPT, saidBack, theModelsTurn, whatIsStillMissing } from './a-check-in-set-up-by-talking';
 import { anAddressForANumberOnly } from '../auth/a-workspace-for-somebody-new';
+import { AssistantService } from './assistant.service';
+/* CHANGED 31 DECEMBER 2026: a refusal is now worded by the writer on the way out (why-not-is-said-by-the-writer.spec.ts). No writer runs here, so these
+   read the reason itself as the code decides it and hands it over: who may, who may not, and why are held exactly as before. */
+beforeEach(() => { jest.spyOn(AssistantService.prototype as any, 'whyNotSaidToThem').mockImplementation(async (_o: any, _p: any, _m: any, reply: any) => reply); });
 
 /* The usual end of a check-in is said back before the yes (D-165), worked out from today, so the day is read as a day here. */
 const withTheUsualEnd = (s: string) => s.replace(/runs until \w+ \d+ \w+ \d{4}\./g, 'runs until (the usual end).');
@@ -55,7 +59,7 @@ describe('"What can you help me with?", as each reader reads it', () => {
     expect(r.lane).toBe('what_can_you_do');
     expect(r.text).toBe([
       'Here is what I can help you with.',
-      'You can set up a check-in. For example, say "Get updates from my team on deals, payments and visits."',
+      'You can set up a check-in to hear from people regularly about their work. For example, say "Get updates from my team on deals, payments and visits."',
       'You can get a quarterly or an annual report. For example, say "Get me a quarterly report."',
       'You can set up how leave, spending, time sheets or reviews work. For example, say "Set up our leave process."',
       'You can add a document to the Desk for everyone in your organisation to open. For example, say "Add our staff handbook for everyone."',
@@ -69,7 +73,7 @@ describe('"What can you help me with?", as each reader reads it', () => {
     const r = await asReader('MEMBER', true).say('what can you do');
     expect(r.text.split('\n\n').slice(0, 5)).toEqual([
       'Here is what I can help you with.',
-      'You can set up a check-in. For example, say "Get updates from my team on deals, payments and visits."',
+      'You can set up a check-in to hear from people regularly about their work. For example, say "Get updates from my team on deals, payments and visits."',
       'You can ask how your team is doing. For example, say "How is my team doing?"',
       'You can ask who has not checked in yet. For example, say "Who has not checked in?"',
       'You can add a document or a rule to a check-in you run. For example, say "Add our price list to my check-in."',
@@ -207,7 +211,7 @@ describe('"How do I...?"', () => {
   it('somebody who runs none, asking for what is done in a check-in you run, is told so truthfully', async () => {
     const r = await asReader('MEMBER', false, howTo('share_a_report')).say('How do I send the report to my team?');
     /* From their own check-ins and the organisation's rule on opening one (retest 25, D-20-R25-04). */
-    expect(r.text).toBe('You do not run a check-in here, and that is done in a check-in you run. In a check-in you are in, say it in your next check-in there, and it goes on the record for the person who runs it. If you want one of your own, tell me what you want updates on, and I will set it up with you.');
+    expect(r.text).toBe('That is done by the person who runs a check-in, and you do not run one here. In a check-in you are in, say it in your next check-in there, and the person who runs it will have it. If you want one of your own, tell me what you want updates on, and I will set it up with you.');
   });
 
   /* D-06-R6-01: Thandiwe asked Ask to take Craig, who had left, off Orion and read that it cannot remove people, while People has Remove on every row. */
@@ -310,7 +314,7 @@ describe('a check-in set up by talking, turn by turn, as Grace the lead reads it
     /* Changed 22 November 2026: the situation is said in its card's words (the scenario table), the same words /start uses, since it is now read by the one reading. */
     const back = (await l.say('Every week')).text;
     /* Changed 15 December 2026 (round 4, group F, from group H, D-094): how each is invited is the sender's decision for each person, said by name, never "where I have their number". */
-    expect(withTheUsualEnd(back)).toBe('Here is the check-in I will open. It asks for updates on deals, payments and visits. Mercy Wairimu (mercy@baridi.co.ke) and Juma Otieno (juma@baridi.co.ke, +254 712 345 678) will be in it, and Mercy will be invited by email, and Juma will be invited by email and on WhatsApp. Each of them will read what it is for in these words, "You check in every week with your updates on deals, payments and visits." They will check in every week, from 8 in the morning, and it runs until (the usual end). Tell me if you want it to end on another day. Groundwork picks the board that fits what it tracks as soon as it is saved. You can change it on the People page. Your own WhatsApp number is not on record, so your check-ins will reach you by email. Tell me your number if you want them on WhatsApp as well. You can tell me more people to add at any time. Shall I open it?');
+    expect(withTheUsualEnd(back)).toBe('Here is the check-in I will open. It asks for updates on deals, payments and visits.\n\nMercy Wairimu (mercy@baridi.co.ke) and Juma Otieno (juma@baridi.co.ke, +254 712 345 678) will be in it, and Mercy will be invited by email, and Juma will be invited by email and on WhatsApp.\n\nEach of them will read what it is for in these words, "You check in every week with your updates on deals, payments and visits."\n\nThey will check in every week, from 8 in the morning, and it runs until (the usual end). Tell me if you want it to end on another day.\n\nGroundwork picks the board that fits what it tracks as soon as it is saved. You can change it on the People page.\n\nYour own WhatsApp number is not on record, so your check-ins will reach you by email. Tell me your number if you want them on WhatsApp as well.\n\nYou can tell me more people to add at any time. Shall I open it?');
     expect(created).toEqual([]);
     expect((await l.say('yes')).text).toBe('I have opened "Updates on deals, payments and visits". Mercy Wairimu has been invited by email, and Juma Otieno has been invited by email and on WhatsApp.');
     expect(created[0]).toEqual(expect.objectContaining({ label: 'Updates on deals, payments and visits', scenario: 'PULSE_CHECK', cadence: 'WEEKLY' }));

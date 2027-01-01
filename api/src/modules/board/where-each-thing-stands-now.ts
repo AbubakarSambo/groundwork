@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { whatPlannedItIs } from './what-the-lead-set-stays-set';
 import { theThingDue } from './what-is-due-on-a-due-date';
 import { theProofOnEachItem, type AProofOnAnItem } from './the-proof-on-each-item';
 import { onePerPerson, type AnAnswerInItsSession } from '../reports/one-person-is-one-answer';
@@ -71,8 +72,10 @@ export function theDayAThingIsDue(
   return target?.dueOn ? { day: new Date(target.dueOn).toISOString().slice(0, 10), fromTarget: String(target.name), targetId: target.id } : null;
 }
 
-/** The target a thing is part of: the one its reading linked it to, or, in a check-in with one target, the one it was read against. */
+/** The target a thing is part of: the goal of the plan it is, the one its reading linked it to, or, in a check-in with one target, the one it was read against. */
 export function theTargetAThingIsPartOf<T extends { id: string }>(item: { fields?: unknown }, targets: readonly T[]): T | null {
+  const planned = whatPlannedItIs(item.fields);
+  if (planned) return targets.find((t) => t.id === planned) ?? null;
   const aim = (item.fields as any)?._aim;
   const of: string[] = Array.isArray(aim?.of) ? aim.of : [];
   const linked: string | null = aim?.objectiveId ?? (of.length === 1 && targets.length === 1 ? of[0] : null);
@@ -260,7 +263,8 @@ export function whereEachTargetStandsSaid(
   whose: (pid: string | null) => string | null,
   mayBeRead: (t: ATargetNow) => boolean = () => true,
 ): string | null {
-  const onRecord = targets.filter((t) => t?.count != null);
+  /* A goal with no number is a piece of work: how far it is, its item says. "Finish the questionnaire: 0" stood as the last word on finished work. */
+  const onRecord = targets.filter((t) => t?.count != null && (t.target != null || Number(t.count) > 0));
   const counted = onRecord.filter((t) => mayBeRead(t));
   const heldBack = onRecord.filter((t) => !counted.includes(t));
   if (!counted.length && !heldBack.length) return null;

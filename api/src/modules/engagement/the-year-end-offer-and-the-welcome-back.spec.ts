@@ -21,12 +21,15 @@ const FRI_25_DEC = new Date('2026-12-25T08:15:00Z');
 const SAT_19_DEC = new Date('2026-12-19T08:15:00Z');
 const TUE_5_JAN = new Date('2027-01-05T08:15:00Z');
 
-type AUser = { id: string; organizationId: string; email: string; firstName: string; phoneNumber?: string | null; role: string; groundsInitiated?: any[]; createdAt?: Date };
+type AUser = { id: string; organizationId: string; email: string; firstName: string; lastName?: string; phoneNumber?: string | null; role: string; groundsInitiated?: any[]; createdAt?: Date };
 
-const AMINA: AUser = { id: 'u-amina', organizationId: 'org-h', email: 'amina@halden.test', firstName: 'Amina', role: 'MEMBER', groundsInitiated: [{ id: 'g-sales', label: 'Sales team', createdAt: new Date('2026-09-01'), startsAt: null, organizationId: 'org-h' }] };
-const BARAKA: AUser = { id: 'u-baraka', organizationId: 'org-h', email: 'baraka@halden.test', firstName: 'Baraka', role: 'ADMIN', groundsInitiated: [] };
+const AMINA: AUser = { id: 'u-amina', organizationId: 'org-h', email: 'amina@halden.test', firstName: 'Amina', lastName: 'Otieno', role: 'MEMBER', groundsInitiated: [{ id: 'g-sales', label: 'Sales team', createdAt: new Date('2026-09-01'), startsAt: null, organizationId: 'org-h' }] };
+const BARAKA: AUser = { id: 'u-baraka', organizationId: 'org-h', email: 'baraka@halden.test', firstName: 'Baraka', lastName: 'Mrisho', role: 'ADMIN', groundsInitiated: [] };
 const CHIKU: AUser = { id: 'u-chiku', organizationId: 'org-h', email: 'chiku@halden.test', firstName: 'Chiku', role: 'MEMBER', groundsInitiated: [] };
 const DEJI: AUser = { id: 'u-deji', organizationId: 'org-p', email: 'deji@paused.test', firstName: 'Deji', role: 'ADMIN', groundsInitiated: [{ id: 'g-p', label: 'Ops', createdAt: new Date('2026-09-01'), startsAt: null, organizationId: 'org-p' }] };
+
+/** One answer in each check-in this year, before the break. */
+const A_YEARS_ANSWER = [AMINA.id, DEJI.id].map((lead) => ({ lead, participantId: 'p1', said: [new Date('2026-10-05T09:00:00Z')], ground: { id: 'g-sales', label: 'Sales team' } }));
 
 function aWorld(o: { users?: AUser[]; routineToday?: string[]; whatsappOn?: boolean; whatsapp?: (to: string) => any; checkIns?: any[]; phones?: Record<string, string> } = {}) {
   const users = o.users ?? [AMINA, BARAKA, CHIKU, DEJI];
@@ -42,7 +45,7 @@ function aWorld(o: { users?: AUser[]; routineToday?: string[]; whatsappOn?: bool
           return users.filter((u) => emails.includes(u.email)).map((u) => ({ email: u.email, phoneNumber: u.phoneNumber ?? null }));
         }
         if (where?.phoneNumber) return [];
-        return users.map((u) => ({ ...u, phoneNumber: u.phoneNumber ?? null }));
+        return users.map((u) => ({ ...u, phoneNumber: u.phoneNumber ?? null, organization: { name: u.organizationId === 'org-h' ? 'Halden' : 'Paused' } }));
       }),
       findUnique: jest.fn(async ({ where }: any) => users.find((u) => u.id === where.id) ?? null),
     },
@@ -66,7 +69,7 @@ function aWorld(o: { users?: AUser[]; routineToday?: string[]; whatsappOn?: bool
     whatsAppSend: { findMany: jest.fn(async () => []) },
     scheduledEmail: { findFirst: jest.fn(async () => null) },
     /* A check-in counts as answered over the break by what was said in it, as the record holds its turns: `said`, each a person's message. */
-    checkIn: { findMany: jest.fn(async ({ where }: any) => (o.checkIns ?? []).filter((c) => (where.ground.initiatorId ? c.lead === where.ground.initiatorId : true))
+    checkIn: { findMany: jest.fn(async ({ where }: any) => (o.checkIns ?? A_YEARS_ANSWER).filter((c) => (where.ground.initiatorId ? c.lead === where.ground.initiatorId : true))
       .filter((c) => { const r = where.turns?.some?.createdAt; return !!r && where.turns.some.role === 'PERSON' && (c.said ?? [new Date('2026-12-28T09:00:00Z')]).some((d: Date) => d >= r.gte && d <= r.lte); })) },
   };
   const deps = {
@@ -82,13 +85,13 @@ function aWorld(o: { users?: AUser[]; routineToday?: string[]; whatsappOn?: bool
 }
 
 const THE_OFFER_TO_AMINA = [
-  'Hello Amina. As you close the year, I can write your year-end report from what your team said in their check-ins this year. Reply "year-end report" and I will send it to you as a Word, PDF or PowerPoint file.',
+  'Hello Amina. As you close the year, I can write your year-end report from what your team at Halden said in their check-ins this year. Reply "year-end report" and I will send it to you as a Word, PDF or PowerPoint file.',
   'I can also set up the new year for you. Reply with your three priorities for the first quarter, or send me your 2027 plan, and I will set up check-ins that start on Monday 4 January.',
 ].join('\n\n');
 
 /** The same offer as its email (changed 30 December 2026, every email looks right): the report with a button for each kind of file, then the priorities. */
 function theOfferByEmail(e: { subject: string; words: string; links: { words: string; url: string }[] }) {
-  expect(e.subject).toBe('Your team’s 2026, in one report');
+  expect(e.subject).toBe('Your team’s 2026 at Halden, in one report');
   expect(e.words).toContain('Made from what they told me in their check-ins. Which one shall I send?');
   expect(e.links.map((l) => l.words)).toEqual(['Word', 'PDF', 'PowerPoint']);
   for (const l of e.links) expect(decodeURIComponent(l.url)).toMatch(new RegExp(`^mailto:[^?]*\\+halden@[^?]*\\?subject=Year-end report&body=Year-end report, as a ${l.words} file please\\.$`));
@@ -190,7 +193,7 @@ describe('The welcome back on 5 January, as each reader is sent it', () => {
     const w = aWorld({ users: [AMINA], checkIns: ANSWERED });
     await sendTheNewYearMessages(w.deps as any, TUE_5_JAN);
     expect(w.emails).toHaveLength(1);
-    expect(w.emails[0].subject).toBe('Welcome back. 6 check-ins came in over the break');
+    expect(w.emails[0].subject).toBe('Welcome back. 6 check-ins came in at Halden over the break');
     expect(w.emails[0].words.split('\n')).toEqual([
       'Welcome back, Amina', '6 check-ins came in', 'From 4 people, since 20 December.', 'What they said is on your board.',
       'What matters most from January to March? Reply with your three priorities, or send me your 2027 plan, and I’ll set up the check-ins.',
@@ -206,14 +209,18 @@ describe('The welcome back on 5 January, as each reader is sent it', () => {
     expect(w.emails[0].words.split('\n').slice(0, 4)).toEqual(['Welcome back, Baraka', '9 check-ins came in', 'From 7 people, since 20 December.', 'What they said is on your board.']);
   });
 
-  it('when nothing came in, it says so in one plain sentence, and gives the step', async () => {
+  /* Changed 31 December 2026: Hafsah was sent one for each organisation she is in, most with nothing to report. Nothing came in, so nothing goes. */
+  it('when nothing came in, nothing is sent; nor is the offer where nobody answered this year', async () => {
     const w = aWorld({ users: [AMINA], checkIns: [] });
+    await sendTheNewYearMessages(w.deps as any, MON_14_DEC);
     await sendTheNewYearMessages(w.deps as any, TUE_5_JAN);
-    expect(w.emails[0].subject).toBe('Welcome back to the new year');
-    expect(w.emails[0].words.split('\n').slice(0, 3)).toEqual([
-      'Welcome back, Amina', 'Nothing came in over the break.',
-      'What matters most from January to March? Reply with your three priorities, or send me your 2027 plan, and I’ll set up the check-ins.',
-    ]);
+    expect(w.emails).toEqual([]);
+  });
+
+  it('a first name that is only a piece of the address is not said', async () => {
+    const w = aWorld({ users: [{ ...AMINA, email: 'aotieno@halden.test', firstName: 'Aotieno', lastName: '' }] });
+    await sendTheNewYearMessages(w.deps as any, MON_14_DEC);
+    expect(w.emails[0].words.startsWith('Hello\n')).toBe(true);
   });
 
   /* The 21 December demo run: Tunde and Ngozi had sent their letters that morning into check-ins still open, and Patience read "Nothing came in
@@ -232,7 +239,7 @@ describe('The welcome back on 5 January, as each reader is sent it', () => {
   /* The 21 December demo run: Patience was added to an office set up on 7 January, and read "Welcome back, Patience. Since 20 December, two
      check-ins were answered" with the step for the first quarter, unasked, about a break the office was never in. */
   it('somebody who joined after the break began is not welcomed back, and somebody here before it is', async () => {
-    const patience: AUser = { id: 'u-patience', organizationId: 'org-h', email: 'patience@halden.test', firstName: 'Patience', role: 'ADMIN', groundsInitiated: [], createdAt: new Date('2027-01-07T08:12:00Z') };
+    const patience: AUser = { id: 'u-patience', organizationId: 'org-h', email: 'patience@halden.test', firstName: 'Patience', lastName: 'Eze', role: 'ADMIN', groundsInitiated: [], createdAt: new Date('2027-01-07T08:12:00Z') };
     const before: AUser = { ...BARAKA, createdAt: new Date('2026-10-01T09:00:00Z') };
     const w = aWorld({ users: [patience, before], checkIns: ANSWERED });
     await sendTheNewYearMessages(w.deps as any, new Date('2027-01-07T08:15:00Z'));
@@ -242,14 +249,14 @@ describe('The welcome back on 5 January, as each reader is sent it', () => {
 
   it('a lead who set up her first quarter in December is not given the step again', async () => {
     const set = { ...AMINA, groundsInitiated: [...AMINA.groundsInitiated!, { id: 'g-q1', label: 'First quarter', createdAt: new Date('2026-12-15'), startsAt: new Date('2027-01-04'), organizationId: 'org-h' }] };
-    const w = aWorld({ users: [set], checkIns: [] });
+    const w = aWorld({ users: [set], checkIns: ANSWERED });
     await sendTheNewYearMessages(w.deps as any, TUE_5_JAN);
-    expect(w.emails[0].words.split('\n').slice(0, 2)).toEqual(['Welcome back, Amina', 'Nothing came in over the break.']);
+    expect(w.emails[0].words.split('\n').slice(0, 2)).toEqual(['Welcome back, Amina', '6 check-ins came in']);
     expect(w.emails[0].words).not.toMatch(/priorities|2027 plan/);
   });
 
   it('it goes once, only from 5 January, and waits a day behind the day\'s routine message', async () => {
-    const w = aWorld({ users: [AMINA], routineToday: [AMINA.email] });
+    const w = aWorld({ users: [AMINA], routineToday: [AMINA.email], checkIns: ANSWERED });
     await sendTheNewYearMessages(w.deps as any, new Date('2027-01-04T08:15:00Z'));
     await sendTheNewYearMessages(w.deps as any, TUE_5_JAN);
     expect(w.emails).toEqual([]);

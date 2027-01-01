@@ -45,7 +45,7 @@ describe('which organisation', () => {
 
   it('tells two of the same name apart by when you joined, how many people, and what is open for you there (Ebele, 10 December 2026)', () => {
     expect(whichOrganisationAsText([
-      { id: 'a', name: 'Halden', joinedOn: '3 November 2026', people: 14, open: ['County expansion and Agent activation'] },
+      { id: 'a', name: 'Halden', joinedOn: '3 November 2026', people: 14, open: [{ id: 'c-1', label: 'County expansion and Agent activation' }] },
       { id: 'b', name: 'Halden', joinedOn: '9 December 2026', people: 1, open: [] },
     ])).toBe([
       'You are in two organisations on Groundwork. Which one is this message for? Reply with its name or its number.',

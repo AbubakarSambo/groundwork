@@ -105,7 +105,7 @@ describe('with Release 1\'s sales board on', () => {
     const l = deal(lead, 'Mama Mboga Mart');
     const r = deal(rep, 'Mama Mboga Mart');
     expect(l.buyingDate).toBe('2026-10-30');
-    expect(l.groupSays).toContain('The customer said they will buy on 30 October.');
+    expect(l.groupSays).toContain('The buying date is 30 October.');
     /* The line naming only Rose is a contact with the customer. */
     expect(l.lastSaidOn).toBe('2026-10-15');
     for (const k of ['stage', 'group', 'groupSays', 'buyingDate', 'value', 'nextStep', 'lastSaidOn']) expect(r[k]).toEqual(l[k]);

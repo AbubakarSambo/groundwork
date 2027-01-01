@@ -126,7 +126,8 @@ describe('a detail on record that only replaced lines said is no longer kept (fi
     expect(asked).toContain('Ruth Namubiru had said: She knows, she had 6 hours this week because of the vessels.');
     expect(asked.split('Lines the same person later took back')[0]).not.toContain('6 hours this week');
     const reefer = items.find((i) => i.id === 'w-reefer')!;
-    expect(reefer.fields).toEqual({ Cause: 'The two reefer vessels came in late on Monday night.', _risk: { key: 'r' } });
+    /* CHANGED 31 December 2026: the risk written from the detail goes with it and is written again. Kept, it was read back to its own writer, and Batch 8 still had 4,200,000 at stake nine minutes after Halima took it back. */
+    expect(reefer.fields).toEqual({ Cause: 'The two reefer vessels came in late on Monday night.' });
   });
 });
 

@@ -2,7 +2,7 @@ import { aSentenceAsARow } from '@/lib/a-sentence-as-a-row'
 import { SharingNow } from '@/components/gw/HowTheSharingIsGoing'
 import { aFirstName } from '@/lib/a-first-name'
 import { TheGoal } from '../new/TheGoal'
-import { saidPlainly } from '../new/in-plain-words'
+import { saidPlainly, theirOwnTarget } from '../new/in-plain-words'
 import { TICKET_KINDS, isATicketsKind, theTicketGrid } from './TheTicketsBoard'
 import { ThePeople } from '../new/ThePeople'
 import { WhatIsStuck } from '../new/WhatIsStuck'
@@ -357,9 +357,6 @@ export function useWhatNeedsYou({ b, groundId, deals, sessionRows, manyInTeams =
       })
     }
   }
-  /* "Nothing needs you today." only where nothing here needs her, never beside a real item. */
-  const none = nothingNeedsYou(b)
-  if (!items.length && none) items.push({ key: 'nothing', kind: 'look', title: none })
   /* The lead's own decisions first, as pictured; then the report, then what the work shows. */
   items.sort((a, c) => Number(!a.key.startsWith('d-')) - Number(!c.key.startsWith('d-')))
   return items
@@ -367,13 +364,23 @@ export function useWhatNeedsYou({ b, groundId, deals, sessionRows, manyInTeams =
 
 export function WhatNeedsYou({ b, renderActions, groundId, deals, sessionRows, manyInTeams = false, heading = 'What needs you in this check-in', readOnly = false }: { b: Any; renderActions: (a: Any) => ReactNode; groundId: string; deals: Any; sessionRows: Any[]; manyInTeams?: boolean; heading?: string; readOnly?: boolean }) {
   const items = useWhatNeedsYou({ b, groundId, deals, sessionRows, manyInTeams, readOnly })
+  return <TheNeeds b={b} needs={items} heading={heading} lead={!readOnly} renderActions={renderActions} />
+}
+
+/**
+ * The things that need the reader, drawn the same on every board. "Nothing needs you today." is said only where the list is empty, as a
+ * sentence and never as a row, so whatever counts the list (the tab's number, "One thing needs you") counts none.
+ */
+export function TheNeeds({ b, needs, heading = 'What needs you in this check-in', lead, renderActions }: { b: Any; needs: ANeed[]; heading?: string; lead: boolean; renderActions: (a: Any) => ReactNode }) {
+  const none = needs.length ? null : nothingNeedsYou(b)
   return (
     <>
-      {items.length > 0 && (
+      {none && <Section heading={heading}><p className="ds-text-body">{none}</p></Section>}
+      {needs.length > 0 && (
         <Section heading={heading}>
           <EdgeList label={heading}>
-            {items.map((it) => (
-              <EdgeRow key={it.key} kind={it.kind} title={it.title} detail={it.detail} actions={readOnly ? undefined : (it.node ?? (it.action ? renderActions(it.action) : undefined))} />
+            {needs.map((n) => (
+              <EdgeRow key={n.key} kind={n.kind} title={n.title} detail={n.detail} actions={lead ? (n.node ?? (n.action ? renderActions(n.action) : undefined)) : undefined} />
             ))}
           </EdgeList>
         </Section>
@@ -721,13 +728,6 @@ export function TheTeamToday({ b, deals: dealSection, today, groundId }: { b: An
   const saysOf = new Map<string, string>((b.eachPerson ?? []).filter((p: Any) => p.says).map((p: Any) => [p.participantId, String(p.says)]))
   /* The morning's line about each person (credit, a sale with no proof, leads gone quiet, a check-in not made), on their own row (boards audit S1). */
   const morning = theMorningLines(b, 'team')
-  /* Each person's own number against their own target, as served (boards audit S3): "49 sold, 46 with proof of payment. Kevin’s target is 30." */
-  const theirTarget = (pid: string, first: string): string | null => {
-    const o = ((b.objectives ?? []) as Any[]).find((x: Any) => x.ownerParticipantId === pid && x.target != null)
-    if (!o) return null
-    const done = o.fromTheDeals?.says ?? (o.count != null ? `${Number(o.count).toLocaleString('en-GB')} so far.` : null)
-    return [done, `${first}’s target is ${Number(o.target).toLocaleString('en-GB')}.`].filter(Boolean).join(' ')
-  }
   return (
     <Section heading="The team today">
       {/* How many have answered this check-in, in the server's own words, so every screen says the same number. */}
@@ -736,7 +736,7 @@ export function TheTeamToday({ b, deals: dealSection, today, groundId }: { b: An
         const served = String(reasonOf.get(r.participantId) ?? '')
         const reason = r.checkedInToday === false ? 'has not answered' : r.checkedInToday === true && served === 'has not answered' ? '' : served
         const says = saysOf.get(r.participantId) ?? null
-        const more = [...new Set([theirTarget(r.participantId, firstName(r.who)), designPass ? null : says, ...morning.filter((l) => l.participantId === r.participantId).map((l) => l.text), r.keepsComingUp ?? theirWorkPattern(r.participantId), r.thisWeek].filter(Boolean) as string[])].filter((x) => x !== r.line)
+        const more = [...new Set([theirOwnTarget(b, r.participantId, firstName(r.who)), designPass ? null : says, ...morning.filter((l) => l.participantId === r.participantId).map((l) => l.text), r.keepsComingUp ?? theirWorkPattern(r.participantId), r.thisWeek].filter(Boolean) as string[])].filter((x) => x !== r.line)
         const mine = workOf(r.participantId), proven = mine.filter((w) => w.mark === 'proven').length
         return {
           id: r.participantId, name: callThemOn(b)(r.who), to: `/grounds/${groundId}/person/${r.participantId}`, line: r.line, inToday: r.checkedInToday ?? null, lastIn: r.lastIn ?? null,
@@ -827,7 +827,7 @@ export function TheStageBars({ data }: { data: Any }) {
           {stages.map((s) => (
             <FragmentRow key={s.stage}>
               <span>{s.stage}</span>
-              <TheBar form="stage" label={s.says} of={most} said={s.reported ?? 0} shown={s.lost ? (s.withAReason ?? 0) : (s.met ?? s.withProof ?? 0)} />
+              <TheBar form="stage" label={s.says} of={most} said={Math.max(s.reported ?? 0, s.met ?? 0)} shown={proved(s)} />
               <span>{s.lost ? `${s.reported} lost, ${s.withAReason ?? 0} with a reason` : s.met != null ? howMany(s) : `${s.reported}, ${s.withProof ? `${s.withProof} with proof` : 'no proof yet'}`}</span>
             </FragmentRow>
           ))}
@@ -1008,8 +1008,10 @@ export function WaitingOnOtherTeams({ groundId }: { groundId: string }) {
 
 /* ------------------------------------------------------------------ open issues */
 
-/** "11, all confirmed": how many are at a stage, and how many of them we could confirm. */
-export const howMany = (s: Any): string => { const met = s.met ?? 0, n = Math.max(s.reported ?? 0, met); return n === 0 ? 'None yet' : met >= n ? `${n}, all confirmed` : `${n}, ${met || 'none'} confirmed` }
+/** How many of those at a stage have proof: the server's own count (the-work-by-area-and-by-stage), never what the record meets on words alone. */
+export const proved = (s: Any): number => (s.lost ? s.withAReason ?? 0 : s.withProof ?? 0)
+/** "11, all confirmed": how many are at a stage, and how many of them something shows. */
+export const howMany = (s: Any): string => { const n = Math.max(s.reported ?? 0, s.met ?? 0), shown = proved(s); return n === 0 ? 'None yet' : shown >= n ? `${n}, all confirmed` : `${n}, ${shown || 'none'} confirmed` }
 /** Where an issue is, in words. */
 const STEP_WORDS: Record<string, string> = { Unclear: 'Not clear yet', Understood: 'You both understand it', Options: 'Choosing what to do', Decided: 'Decided', 'Being done': 'Being done', Checked: 'Done and checked' }
 export function WhereItIs({ at }: { at: number }) {

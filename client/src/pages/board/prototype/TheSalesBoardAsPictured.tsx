@@ -22,9 +22,9 @@ import { Section, Panel, EdgeList, EdgeRow, Button, Tag, Table, Empty, Placed } 
 import { useQuery } from '@tanstack/react-query'
 import { checkInLinksApi } from '@/api/check-in-links'
 import { reportsApi } from '@/api/reports'
-import { WhatNeedsYou, TheTeamToday, Blockers, WhatKeepsComingUp, ReportedAgainstTheCriteria, WhoCheckedIn, firstName, calledOn, capital } from './the-board-sections'
+import { TheTeamToday, Blockers, WhatKeepsComingUp, ReportedAgainstTheCriteria, WhoCheckedIn, firstName, calledOn, capital } from './the-board-sections'
 import {
-  dealsByGroup, WhereItIs, aShortDay, isoDay, useWhatNeedsYou, TheGoalAsItStands,
+  dealsByGroup, WhereItIs, aShortDay, isoDay, useWhatNeedsYou, TheNeeds, TheGoalAsItStands,
   theLastSessionThisWeek, weekNumberOf, ISSUE_STEPS, WhereThisIsHeading,
 } from '../pictured/ThePicturedSalesBoard'
 import './the-prototype-boards.css'
@@ -232,7 +232,7 @@ export function TheSalesBoardAsPictured(p: TheSalesBoardAsPicturedProps) {
           <p className="ds-text-secondary">If one of these stops being true, the target needs a second look.</p>
         </Panel></Placed>
       )}
-      <WhatNeedsYou b={b} needs={needs} lead={lead} renderActions={p.renderActions} />
+      <TheNeeds b={b} needs={needs} lead={lead} renderActions={p.renderActions} />
       {deals && (
         <Section heading="Every deal, day by day">
           {inOrder.length === 0 ? <Empty>{lost.length ? 'No deal is open now.' : 'No deals yet. They show up here as people name them in their check-ins.'}</Empty>

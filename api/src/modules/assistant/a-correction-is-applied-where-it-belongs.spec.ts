@@ -15,8 +15,9 @@ import { AssistantService } from './assistant.service';
 const read = (is: string, kind?: string) => ({ is, checkInId: 'ci-1', stops: false, ...(kind ? { means: { kind } } : {}) }) as unknown as TheReading;
 
 describe('a correction is applied where it belongs', () => {
-  it('a correction is never put into a check-in as an answer, and an answer or a note still is', () => {
-    expect(itIsForACheckIn(read('answer', 'correction'))).toBe(false);
+  /* Changed 31 December 2026: putting right what the check-in itself just said is an answer in it, by the reading; one of the record is a note, and is checked. */
+  it('a correction of the record is never put into a check-in, and an answer or a note still is', () => {
+    expect(itIsForACheckIn(read('answer', 'correction'))).toBe(true);
     expect(itIsForACheckIn(read('note', 'correction'))).toBe(false);
     expect(itIsForACheckIn(read('answer', 'update'))).toBe(true);
     expect(itIsForACheckIn(read('note', 'update'))).toBe(true);
