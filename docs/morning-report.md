@@ -1,5 +1,13 @@
 # Morning report
 
+**What would settle a difference is now the lead's to read (1 January 2027). Live behaviour. Local test branch, nothing merged.** Where two people said different things, the report also writes what would settle it, for example "The next step is for Victor Almeida to align the revenue plan dates". A person's own report already left that out, but their board and the page for each session still showed it.
+1. **The fix.** A team member now reads that people said different things, and what each side said. The lead, and an admin who can open the check-in, still read what would settle it. The backend does not send it to anybody else.
+2. **One more thing.** Where a report had no such step, the board's question used what the difference costs in its place, as if that were the answer. It no longer does, for anybody.
+3. **The five rules.** One small function decides it, and both pages use it (1, 3). It takes a field away and adds no check on words (2, 4). The cases are in the specs for the board and for the session page, for each reader (5).
+**Tell Hafsah this**: this was your decision to make. Abubakar asked for your open decisions to be made, and this is one. It is easy to put back.
+
+**Decided since**: what would settle a difference between two people is now served to the lead only. See the note on it above.
+
 **A question put to one founder was sent in the other founder's report (1 January 2027). Live behaviour. Local test branch, nothing merged.** Tunde's report carried "Before you sign, what specific conversation or written scope will you put in front of you so this does not stay unsaid?" Groundwork had asked Ada that, in Ada's own check-in, after Ada spoke of a fear. No page shows it, but it was in what the page is sent, where anybody technical can read it.
 1. **The cause.** The report keeps the last question each person left unanswered, and sent that list to everybody.
 2. **Two more like it.** A participant was also sent a line saying whose document notes "flagged a tension or concern", and a mark that somebody had said something was hard.
