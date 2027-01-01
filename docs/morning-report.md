@@ -13,6 +13,8 @@ All of this is behind the test-only switch, except one small live change named b
 
 The five rules. Each cause is fixed where it starts, and no word list is added. The list of what somebody could not say keeps its one home. Starting early reuses the one way the product already had. It is **not proven yet**: the next trial will show the speed and the repeats.
 
+One older test looked for the exact names on one line of code, and a name was added there. It now looks for the call itself. What it protects is the same: the row is read again only after the note has landed.
+
 **Tell Hafsah this**: somebody who says they do not know something is no longer asked for it again the next day, unless they bring up something new about it.
 
 ## Two faults in the test runs, not in the product (2 January 2027)
