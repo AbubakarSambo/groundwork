@@ -6319,7 +6319,7 @@ happened, and what is in the way.`;
       /* One structured call for every failing line of the report. See every-line-is-read-before-it-is-kept. */
       rewriteAll: async (asks) => {
         const started = Date.now();
-        const answer = await this.anthropic.extract<any>(REWRITE_THE_LINES, [{ role: 'user', content: theLinesToRewrite(asks) }] as any, THE_LINES_REWRITTEN as any);
+        const answer = await this.anthropic.extract<any>(REWRITE_THE_LINES, [{ role: 'user', content: theLinesToRewrite(asks) }] as any, THE_LINES_REWRITTEN as any, { notWorthALongWait: true });
         this.logger.log(`Report for ground ${groundId}: ${asks.length} line(s) sent for a rewrite in one call, ${Date.now() - started} ms.`);
         return theRewritesById(answer);
       },

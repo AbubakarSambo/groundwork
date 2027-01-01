@@ -440,8 +440,8 @@ export class AnthropicService implements OnApplicationBootstrap {
    * ONE LINE FOR EVERY MODEL CALL, WITH WHAT IT WAS AND HOW LONG IT TOOK (standards, Speed: the number of AI calls per reply is measured).
    * Run 12's 47 slow replies could be counted only by their phases, because a call that succeeded left no trace (R12-21).
    */
-  private aCallTook(what: string, startedAt: number, letInAt = startedAt) {
-    this.logger.log(`A model call, ${what}, took ${Date.now() - letInAt} ms${letInAt > startedAt ? ` after ${letInAt - startedAt} ms in the queue` : ''}.`);
+  private aCallTook(what: string, startedAt: number, letInAt = startedAt, used?: { thoughtsTokenCount?: number; candidatesTokenCount?: number } | null) {
+    this.logger.log(`A model call, ${what}, took ${Date.now() - letInAt} ms${letInAt > startedAt ? ` after ${letInAt - startedAt} ms in the queue` : ''}${used ? `, thinking ${used.thoughtsTokenCount ?? 0} tokens and writing ${used.candidatesTokenCount ?? 0}` : ''}.`);
   }
 
   private noteFailure(where: string, err: unknown) {
@@ -708,7 +708,7 @@ export class AnthropicService implements OnApplicationBootstrap {
         true,
       ));
       this.noteSuccess();
-      this.aCallTook('respond', startedAt);
+      this.aCallTook('respond', startedAt, startedAt, res.usageMetadata);
     } catch (err: any) {
       /* A cache Gemini no longer has is forgotten, and the reply is asked once more with the instructions whole. */
       if (cached) {
@@ -774,10 +774,10 @@ export class AnthropicService implements OnApplicationBootstrap {
    * for its thinking as well as its answer, since gemini-4-neon thinks about six thousand tokens on a report and at 8,192 every report
    * ran out before the tool was called (run 5, 28 November 2026). A read of a hundred accounts (`patient`) is waited for as a workbook.
    */
-  private theRoomAndTheWait(o: { fast?: boolean; long?: boolean; patient?: boolean; anAnswer?: boolean }): { room: number; wait: number } {
+  private theRoomAndTheWait(o: { fast?: boolean; long?: boolean; patient?: boolean; anAnswer?: boolean; notWorthALongWait?: boolean }): { room: number; wait: number } {
     const p = o.fast ? this.talking : this.reports;
     const room = o.long ? p.room.aLongRead : o.fast ? p.room.aReading : p.room.aRead;
-    const wait = o.anAnswer ? p.waits.anAnswer : o.long || o.patient ? p.waits.aWorkbook : o.fast ? p.waits.aReading : p.waits.aBackgroundRead;
+    const wait = o.anAnswer || o.notWorthALongWait ? p.waits.anAnswer : o.long || o.patient ? p.waits.aWorkbook : o.fast ? p.waits.aReading : p.waits.aBackgroundRead;
     return { room, wait };
   }
 
@@ -841,7 +841,7 @@ export class AnthropicService implements OnApplicationBootstrap {
     /** `theRecord`: the read that puts what somebody said on the record; `aPersonWaits`: a read a reply waits for (the brief's subjects and
         frame: Grace's first answer waited 21 minutes behind pattern reads for one, D-01-R25-02). Neither ever queues.
         `nothingWaitsForIt`: a read no page, reply or report waits for (the patterns): let in after the rest of the background work. */
-    options: { thinkingBudget?: number; fast?: boolean; patient?: boolean; long?: boolean; temperature?: number; seed?: number; anAnswer?: boolean; theRecord?: boolean; aPersonWaits?: boolean; nothingWaitsForIt?: boolean } = {},
+    options: { thinkingBudget?: number; fast?: boolean; patient?: boolean; long?: boolean; temperature?: number; seed?: number; anAnswer?: boolean; theRecord?: boolean; aPersonWaits?: boolean; nothingWaitsForIt?: boolean; notWorthALongWait?: boolean } = {},
   ): Promise<T | null> {
     /* The stand-in finds nothing, as a model that found nothing would. */
     if (this.standIn) return null;
@@ -923,7 +923,7 @@ export class AnthropicService implements OnApplicationBootstrap {
     const startedAt = Date.now();
     try {
       res = await ask();
-      this.aCallTook(`extract(${tool?.name})`, startedAt, letInAt);
+      this.aCallTook(`extract(${tool?.name})`, startedAt, letInAt, res.usageMetadata);
     } catch (err: any) {
       /* Named by its tool and its size: a refusal of the request itself ("Request contains an invalid argument") says nothing of which of the
          twenty-six reads it was, and for a month the only trace of the assessment's was the provider's own sentence. */

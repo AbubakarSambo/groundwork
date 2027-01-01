@@ -1,5 +1,12 @@
 # Morning report
 
+**One line of a report could hold the whole report up (1 January 2027). Live behaviour. Local test branch, nothing merged.** In one play on gemini-3.8-flash, a lead's report had not arrived after eight minutes. One call, which rewrites a single sentence, had taken 272 seconds.
+1. **The cause.** That call was allowed the long wait meant for a whole report, which is ten minutes on that model. Why the model is sometimes so slow on it is not known.
+2. **The fix.** The rewrite now has the time an answer in Ask has, which is 60 seconds on the live model and 90 on the trial one. After that, what already happens when a rewrite fails happens: the line is left out, or kept as it was first written. In the saved trial runs 14 of 90 rewrites took longer than 90 seconds. How long they take on the live model was not measured.
+3. **To find out why.** The log now says how much each model call thought and wrote.
+4. **The five rules.** The wait is set where the call is made, from the one list of waits (1, 3). No new number is added (2, 4). A case covers it, and that it is not asked again (5).
+**Tell Hafsah this**: a report no longer waits minutes for one sentence.
+
 **What would settle a difference is now the lead's to read (1 January 2027). Live behaviour. Local test branch, nothing merged.** Where two people said different things, the report also writes what would settle it, for example "The next step is for Victor Almeida to align the revenue plan dates". A person's own report already left that out, but their board and the page for each session still showed it.
 1. **The fix.** A team member now reads that people said different things, and what each side said. The lead, and an admin who can open the check-in, still read what would settle it. The backend does not send it to anybody else.
 2. **One more thing.** Where a report had no such step, the board's question used what the difference costs in its place, as if that were the answer. It no longer does, for anybody.
