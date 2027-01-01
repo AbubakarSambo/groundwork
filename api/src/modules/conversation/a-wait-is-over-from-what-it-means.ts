@@ -1,4 +1,4 @@
-import { whenAWaitBegan } from '../grounds/when-a-wait-began';
+import { theDayItBegan, whenAWaitBegan } from '../grounds/when-a-wait-began';
 import { isEvaluationCheckIn } from '../reports/is-this-an-evaluation-check-in';
 import { theMessagesSentThroughGroundwork } from './what-was-sent-through-groundwork';
 import { theDayTheyMeant } from '../grounds/when-a-handoff-is-due';
@@ -435,9 +435,9 @@ export async function theDaysTheWaitsBeganPutRight(prisma: any, engine: Engine |
   let n = 0;
   for (const x of asked) {
     const given = String((Array.isArray(read?.began) ? read.began : []).find((b: any) => String(b?.waitId) === x.w.id)?.day ?? '').trim();
-    const began = /^\d{4}-\d{2}-\d{2}$/.test(given) ? new Date(`${given}T00:00:00.000Z`) : null;
+    const began = theDayItBegan(given, x.now.join(' '), x.said!);
     /* Never after the day it was said, as when it was raised (D-315A). Read once: the write moves updatedAt past the correction. */
-    const waitingSince = began && !Number.isNaN(began.getTime()) && began.getTime() <= x.said!.getTime() ? began : x.w.waitingSince ?? null;
+    const waitingSince = began ?? x.w.waitingSince ?? null;
     const done = await Promise.resolve(prisma.groundDependency.updateMany({ where: { id: x.w.id }, data: { waitingSince } })).catch(() => null);
     if (done?.count && began) n += 1;
   }

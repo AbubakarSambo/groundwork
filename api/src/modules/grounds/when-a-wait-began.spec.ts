@@ -1,6 +1,6 @@
 import { DependencyStatus } from '@prisma/client';
 import { whatIsInTheWay } from './what-a-manager-needs-at-a-glance';
-import { whenAWaitBegan } from './when-a-wait-began';
+import { theDayItBegan, whenAWaitBegan } from './when-a-wait-began';
 import { THE_ASSESSMENT_PROMPT } from '../conversation/the-assessment';
 
 /* D-315A, day 01 retest 16: Pieter said on 13 January he had waited on Harriet since 4 January. The switchboard said 4 January; the
@@ -19,6 +19,24 @@ describe('when a wait began', () => {
   it('the glance says the wait has stood since 4 January, as the switchboard does', () => {
     const way = whatIsInTheWay([wait], new Date('2027-01-14T09:00:00Z'));
     expect(way.sinceSays).toBe('since 4 January');
+  });
+
+  /* A lead read "has been waiting since 17 December 2020" of files her officer had named on 1 January 2027 without a year. */
+  it('is in the year it was, whatever year the model gave', () => {
+    const said = new Date('2027-01-01T09:30:00Z');
+    const began = (day: string, words: string, on = said) => theDayItBegan(day, words, on)?.toISOString().slice(0, 10) ?? null;
+    expect(began('2020-12-17', 'since 17 December')).toBe('2026-12-17');
+    expect(began('2026-12-17', 'since 17 December')).toBe('2026-12-17');
+    expect(began('2025-01-04', 'since 4 January')).toBe('2026-01-04');
+    expect(began('2027-01-04', 'since 4 January', new Date('2027-01-13T10:00:00Z'))).toBe('2027-01-04');
+    /* A year they said, or a document shows, is theirs. */
+    expect(began('2024-10-14', 'the acknowledgement of 14 October 2024')).toBe('2024-10-14');
+    /* A day after it was said, a day that is not one, and none. */
+    expect(began('2027-01-04', 'since 4 January')).toBeNull();
+    expect(began('2026-02-31', 'since February')).toBeNull();
+    expect(began('', '')).toBeNull();
+    /* 29 February is in a year that has one. */
+    expect(began('2024-02-29', 'since 29 February')).toBe('2024-02-29');
   });
 });
 

@@ -197,8 +197,9 @@ describe('the assessment of a check-in', () => {
     expect(whatTheyPromisedThemselves(stored)).toEqual([{ action: 'I will call Westgate on Friday', words: 'I will call Westgate on Friday', clear: null, outcome: null, when: 'on Friday', saidAt: '2026-11-02T08:02:00.000Z', sameAs: null }]);
     /* With the item's own id since 24 November 2026, so a wait the next assessment links to it carries the same row on (the-same-wait-is-one-row). */
     expect(whatTheyAreWaitingOn(stored)).toEqual([expect.objectContaining({ what: 'the price list', onName: 'Grace', onLabel: null, status: 'WAITING', then: null, triedSaid: null, takenFurther: null, dueSaid: null, sinceDay: null, namedTheThing: true })]);
-    /* And `sameAs`, the wait on record it is the same as (the-same-wait-is-one-row), which a wait keeps (one-source plan, step 3, part A). */
-    expect(Object.keys(whatTheyAreWaitingOn(stored)[0]).filter((k) => !['what', 'onName', 'onLabel', 'status', 'then', 'triedSaid', 'takenFurther', 'dueSaid', 'sinceDay', 'namedTheThing', 'id', 'previousItem', 'saidAt', 'raisedAt', 'sameAs'].includes(k))).toEqual([]);
+    /* And `sameAs`, the wait on record it is the same as (the-same-wait-is-one-row), which a wait keeps (one-source plan, step 3, part A). And `since`, their own words
+       for when it began, which say whether the year is theirs (theDayItBegan). */
+    expect(Object.keys(whatTheyAreWaitingOn(stored)[0]).filter((k) => !['what', 'onName', 'onLabel', 'status', 'then', 'triedSaid', 'takenFurther', 'dueSaid', 'since', 'sinceDay', 'namedTheThing', 'id', 'previousItem', 'saidAt', 'raisedAt', 'sameAs'].includes(k))).toEqual([]);
   });
 
   /* Assessment test, 2 November: every second session was a missed Thursday, so "last time" was an empty assessment and no run of
