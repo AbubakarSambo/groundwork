@@ -1,0 +1,3280 @@
+{
+ "day": "2027-01-01",
+ "checkIns": [
+  {
+   "at": "workplan, cfo, 1",
+   "person": "Helen Oyelaran",
+   "about": "The quarter workplan and what it costs",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nWe are here to talk about \"The quarter workplan and what it costs\". What are the first three things on your workplan for this quarter?"
+    ],
+    [
+     "person",
+     "I need to see the final plans from all the teams first. I have two of them, but I know there are more. I want to compare what has been submitted against our goals for the quarter."
+    ],
+    [
+     "tool",
+     "You are waiting for the final plans from the other teams to build your own workplan. Which specific teams have not yet submitted their plans?"
+    ],
+    [
+     "person",
+     "I have received plans from Marketing and Product Development. I am waiting for the others. I will chase them up after this."
+    ],
+    [
+     "tool",
+     "When you say \"I will chase them up after this\", what is \"them\"?"
+    ],
+    [
+     "person",
+     "I mean the outstanding plans. From Sales, Operations, and HR."
+    ],
+    [
+     "tool",
+     "You are waiting for plans from Sales, Operations, and HR. What conversations have you already had with those teams about their plans for the quarter?"
+    ],
+    [
+     "person",
+     "I have had initial conversations with all the leads. We discussed their high-level objectives. I have not seen the detailed breakdown yet, though."
+    ],
+    [
+     "tool",
+     "Those initial conversations established objectives, but the detailed plans are still outstanding. What are you committing to deliver for this quarter?"
+    ],
+    [
+     "person",
+     "I am committing to approving a fiscally responsible budget that aligns with our strategic objectives. I have 180k to allocate."
+    ],
+    [
+     "tool",
+     "What specific document shows that you have 180k to allocate?"
+    ],
+    [
+     "person",
+     "That is the budget I was given for the quarter. I do not have a specific document for it beyond that."
+    ],
+    [
+     "tool",
+     "So, you were verbally given the 180k budget for the quarter, and there isn't a document detailing that allocation. When will you deliver this fiscally responsible budget you are committing to?"
+    ],
+    [
+     "person",
+     "I will deliver it once I have all the plans, and I have gone through the line items. I need to understand the costs in detail."
+    ],
+    [
+     "tool",
+     "I notice you have not yet named what your own job is, or what doing it well looks like. Could you tell me what you are responsible for?"
+    ],
+    [
+     "person",
+     "I am the CFO. My main responsibility is to ensure the financial health and stability of the company. That means managing our budget effectively and making sure our spending aligns with our strategic goals."
+    ],
+    [
+     "tool",
+     "You have named financial health and stability, effective budget management, and aligning spending with strategic goals as your responsibilities.\n\nYou also said you are waiting on plans from Sales, Operations, and HR to deliver a fiscally responsible budget. When do you expect to have those plans in hand?"
+    ],
+    [
+     "person",
+     "I expect them by the end of this week. I will follow up with them directly after this session."
+    ],
+    [
+     "tool",
+     "Which specific day are you expecting those plans by the end of this week?"
+    ]
+   ]
+  },
+  {
+   "at": "workplan, mkt, 1",
+   "person": "Chidi Eze",
+   "about": "The quarter workplan and what it costs",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nWe are building a picture together of the work you have planned for this quarter and what it will cost. What are the first three things on your work plan for this quarter?"
+    ],
+    [
+     "person",
+     "Okay, great! The first three things on my plan are really exciting: a full brand refresh, and then two big campaigns. One is for our new water filter and another for our air purifier."
+    ],
+    [
+     "tool",
+     "What do those three things need in terms of time, money, and people?"
+    ],
+    [
+     "person",
+     "They need a good amount of focused effort. For time, the brand refresh is kicking off right at the start of October and will run for about eight weeks. The campaigns will follow right after that. Money-wise, I'm looking at a total of 96,000. People-wise, I'm bringing in Studio Lune for the brand refresh, and then my internal team will handle the bulk of the campaign work."
+    ],
+    [
+     "tool",
+     "That gives a clear picture of the people and time involved. Is the 96,000 for the brand refresh?"
+    ],
+    [
+     "person",
+     "No, the 96,000 is for everything: the brand refresh and both campaigns. It's the total for my quarter plan."
+    ],
+    [
+     "tool",
+     "What makes this plan achievable with the time and resources you have available?"
+    ],
+    [
+     "person",
+     "Well, the brand refresh has a dedicated budget of 34,000 for Studio Lune, and they're booked for eight weeks from October, which makes that part very achievable. My team has also already started some preliminary work on the campaign concepts, so we're not starting from scratch there. It's a tight plan, but I believe we've scoped it realistically."
+    ],
+    [
+     "tool",
+     "I have that the brand refresh has a budget of 34,000 for Studio Lune, and that they are booked for eight weeks from October. That takes care of the brand refresh specifically.\n\nYou also mentioned that your team will handle the bulk of the campaign work and that you've scoped it realistically. You did not mention what your role is in the team. What are you responsible for in your job?"
+    ],
+    [
+     "person",
+     "I'm the Head of Marketing. My role is to lead the marketing strategy and execution, which includes overseeing these campaigns and the brand refresh. I make sure we hit our targets."
+    ],
+    [
+     "tool",
+     "I hear that you make sure you hit your targets as the Head of Marketing.\n\nWhat specifically exists from your team's preliminary work on the campaign concepts that we could point to?"
+    ],
+    [
+     "person",
+     "We have some initial creative briefs drafted for both the water filter and air purifier campaigns. We've also started some early audience segmentation research."
+    ],
+    [
+     "tool",
+     "Who on your team drafted those initial creative briefs and started the audience segmentation research?"
+    ],
+    [
+     "person",
+     "Sarah drafted the creative briefs, and Tom initiated the audience segmentation research."
+    ],
+    [
+     "tool",
+     "What will you do to get the internal team's remaining work on the campaigns scoped and costed, and by when?"
+    ],
+    [
+     "person",
+     "I'll be meeting with Sarah and Tom this week to finalize the detailed scopes for both campaigns. We'll outline all the deliverables and map out the remaining internal resource needs. I expect to have a clear cost breakdown by the end of next week."
+    ],
+    [
+     "tool",
+     "Helen has also named The detailed breakdown of plans as being in the way of what she needs. Who arranged that meeting with Sarah and Tom?"
+    ],
+    [
+     "person",
+     "I haven't arranged that meeting yet; I plan to do it first thing tomorrow morning."
+    ],
+    [
+     "tool",
+     "The meeting is critical for getting the campaign scopes and costs in place. Who will you be meeting with to finalize those details?"
+    ]
+   ]
+  },
+  {
+   "at": "workplan, prod, 1",
+   "person": "Sara Lindqvist",
+   "about": "The quarter workplan and what it costs",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nThis check-in is for putting together your workplan for the quarter and what it will cost. What are the first three things on your workplan for this quarter?"
+    ],
+    [
+     "person",
+     "My first priority is the new dashboard. I also have some performance improvements I want to get to, and then there's the ongoing work on our user feedback."
+    ],
+    [
+     "tool",
+     "What resources - money, people, or time - will these three things need?"
+    ],
+    [
+     "person",
+     "The dashboard is the main thing that needs resources. I have it down for 158k. The other two items are much smaller in comparison."
+    ],
+    [
+     "tool",
+     "Do you have anything in writing that shows the 158k for the dashboard, and what it covers?"
+    ],
+    [
+     "person",
+     "Yes, I have a breakdown. A significant part of that is 40k for Studio Lune. I have them booked for eight weeks from October for the design work. The rest is for development and internal resources."
+    ],
+    [
+     "tool",
+     "What about the rest of the 158k for development and internal resources?"
+    ],
+    [
+     "person",
+     "I have that down for staffing hours and some licensing I need. I can give you a more detailed breakdown if you like, but it is standard for this kind of project."
+    ],
+    [
+     "tool",
+     "When will the dashboard be delivered, and by when will it be fully operational?"
+    ],
+    [
+     "person",
+     "I'm aiming for delivery at the end of the quarter, so by December. It should be fully operational then, yes."
+    ],
+    [
+     "tool",
+     "End of the quarter is not a specific date. Can you give me the exact day you expect it to be delivered?"
+    ],
+    [
+     "person",
+     "I'm planning for December 15th. That gives us a little buffer before the end of the year."
+    ],
+    [
+     "tool",
+     "When you say end of the year, do you mean 31 December 2027?"
+    ],
+    [
+     "person",
+     "Yes, the end of the calendar year. My target is December 15th for the dashboard delivery."
+    ],
+    [
+     "tool",
+     "You said your target for the dashboard delivery is December 15th, 2027. Do you have all the resources you need for these items?"
+    ],
+    [
+     "person",
+     "Yes, I believe so. I have allocated the necessary budget and resources for the dashboard project, including the external design support from Studio Lune, and the internal development team."
+    ],
+    [
+     "tool",
+     "You believe you have all the resources needed. What would make that belief a certainty?"
+    ],
+    [
+     "person",
+     "I have secured the funding for the 158k and confirmed the availability of Studio Lune. My team is also on board. I don't see any immediate blockers."
+    ],
+    [
+     "tool",
+     "You are planning for the new dashboard, performance improvements, and ongoing user feedback work this quarter.\n\nThe new dashboard is your main priority, and you have it down for 158k. You have a breakdown for this. A significant part of this is 40k for Studio Lune. They are booked for eight weeks from October for the design work. The rest of the 158k is for staffing hours and some licensing.\n\nYou are aiming for delivery of the new dashboard by December 15th, 2027, and you expect it to be fully operational then.\n\nYou have secured the funding for the 158k and confirmed the availability of Studio Lune, and your team is on board.\n\nYour check-in is finished, and what you said is saved."
+    ]
+   ]
+  },
+  {
+   "at": "handover, fd, 1",
+   "person": "Michael Achebe",
+   "about": "What the finance manager knows that nobody else does",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nThis conversation is about everything you know about the finance manager role that is not in a system. What is the most fragile part of the finance manager role right now - the thing that works because you are watching it, not because it is set up to work?"
+    ],
+    [
+     "person",
+     "I think the processes are well-documented already. I don't believe there are any fragile parts because of that."
+    ],
+    [
+     "tool",
+     "What makes you confident that the documentation covers everything, even the things that rely on someone's personal attention?"
+    ],
+    [
+     "person",
+     "I am confident because I personally signed off on all the documented processes for the role. They are very thorough."
+    ],
+    [
+     "tool",
+     "You signed off on all the documented processes for the role, and you see them as thorough. That is one kind of confidence. What about the parts of the role that are not processes, or not written down - the things that rely on somebody's personal attention, not on a checklist?"
+    ],
+    [
+     "person",
+     "I believe the documented processes capture everything significant. I don't see any areas that rely solely on personal attention outside of those documented steps."
+    ],
+    [
+     "tool",
+     "Understood. What would have to exist for you to know the handover is working well? For instance, something specific the new person would produce, or a report that would look different."
+    ],
+    [
+     "person",
+     "For me to know the handover is working well, the new finance manager would need to successfully complete all monthly closing procedures without intervention. I would also expect them to submit the financial reports on schedule."
+    ],
+    [
+     "tool",
+     "Successfully completing monthly closing procedures without intervention and submitting financial reports on schedule are both clear indicators. What will you do if that does not happen as you expect?"
+    ],
+    [
+     "person",
+     "If that doesn't happen as I expect, I will review the documented processes with the new finance manager to identify any gaps. I will also provide additional guidance as needed."
+    ],
+    [
+     "tool",
+     "What specific part of the finance manager role relies on you personally, rather than on the documented processes?"
+    ],
+    [
+     "person",
+     "I don't believe any specific part of the finance manager role relies on me personally. My oversight ensures adherence to the documented processes."
+    ],
+    [
+     "tool",
+     "You have said that you are confident the documented processes cover everything, and that nothing relies on personal attention. Yet you also said you would review the documented processes if something did not happen as expected. Which part of the finance manager role would that review focus on?"
+    ],
+    [
+     "person",
+     "If something didn't happen as expected, my review would focus on the specific process that wasn't executed correctly. I would then identify if there's a misunderstanding of the current documentation or if an update is needed."
+    ],
+    [
+     "tool",
+     "You believe the new finance manager will successfully complete monthly closing procedures and submit financial reports on schedule, and you have a plan to review processes if not. What decisions have you made that someone could easily undo without knowing they were undoing it?"
+    ],
+    [
+     "person",
+     "I don't believe I've made any decisions that someone could easily undo without knowing it. All key decisions are integrated into the documented processes."
+    ],
+    [
+     "tool",
+     "What does success look like for the new finance manager from your perspective?"
+    ],
+    [
+     "person",
+     "Success for the new finance manager, from my perspective, means they can independently manage all the responsibilities outlined in the documented processes and consistently meet deadlines."
+    ],
+    [
+     "tool",
+     "I hear that you see the documented processes as comprehensive for the finance manager role, and your definition of success for the new person aligns with their independent execution of those.\n\nWhat specific decisions, if any, that you have made, are not explicitly written into those documented processes?"
+    ]
+   ]
+  },
+  {
+   "at": "handover, leaver, 1",
+   "person": "Patience Nkemdirim",
+   "about": "What the finance manager knows that nobody else does",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nBefore anything else, so I ask you the right things: is this check-in about you, or do you work alongside the person it is about? One line is enough."
+    ],
+    [
+     "person",
+     "This check-in is about me."
+    ],
+    [
+     "tool",
+     "Understood.\n\nThis check-in is for you to describe your role, so we can make sure everything critical about it is known. What did you understand your role in this to be, in your own words, before anyone else's version?"
+    ],
+    [
+     "person",
+     "I'm the finance manager, and my role is making sure the company's money is managed well and that all our financial records are accurate. I've also been responsible for our relationships with suppliers."
+    ],
+    [
+     "tool",
+     "What have you inherited that you do not yet understand? Do not list what is outstanding - you have that. Name the thing you would be guessing about if you had to act on it this week."
+    ],
+    [
+     "person",
+     "Nothing, not anymore. I've been here six years, and I understand everything that's come my way."
+    ],
+    [
+     "tool",
+     "Six years means you know this role inside and out. So, which relationships come with this role, and which of them have you not met yet?"
+    ],
+    [
+     "person",
+     "I've met all the relationships that come with the finance manager role. I work with all our major suppliers and banks, and I also work closely with our external auditors. Internally, I work with every department head."
+    ],
+    [
+     "tool",
+     "That all sounds comprehensive. What looks wrong to you from outside it?"
+    ],
+    [
+     "person",
+     "I'm not sure what you mean by \"from outside it.\" If you're asking about things that aren't quite right within the finance department, there are a couple of things."
+    ],
+    [
+     "tool",
+     "You are looking at this from inside the finance department."
+    ],
+    [
+     "person",
+     "Oh, I see. What looks wrong to me from inside the finance department? Well, there's the payment term with our main printing supplier. Our written contract says 30 days, but I have a verbal agreement with their MD from 2022 for 60 days. That's not in any system. Also, the year-end reconciliation relies on a spreadsheet on my personal drive that has eleven years of adjustments in it."
+    ],
+    [
+     "tool",
+     "Understood. What is the real process for getting a major, unplanned expense approved?"
+    ],
+    [
+     "person",
+     "The real process involves getting approval from the department head, then it comes to me for review, and then it goes to the CEO for final sign-off. It's usually discussed in person before anything is formally submitted."
+    ],
+    [
+     "tool",
+     "The process for getting an expense approved is clear. What is not clear is what happens when that process is not followed. What is the uncomfortable version of this?"
+    ],
+    [
+     "person",
+     "If the process isn't followed, and someone tries to push through an unplanned expense without prior discussion, I would flag it. It would likely go to the CEO's desk with my concerns noted. It usually gets sorted out quickly after that."
+    ],
+    [
+     "tool",
+     "What is one regular, important financial process that happens only because you make it happen?"
+    ],
+    [
+     "person",
+     "The year-end reconciliation runs off a spreadsheet on my personal drive. It has eleven years of adjustments in it. I'm the only one who knows how to use it and what all the adjustments mean."
+    ],
+    [
+     "tool",
+     "You are the only one who knows how that reconciliation works. Before we close, what will you do about getting that spreadsheet and your knowledge of it into a place where someone else can use it, and by when?"
+    ]
+   ]
+  },
+  {
+   "at": "handover, incoming, 1",
+   "person": "Jide Sanusi",
+   "about": "What the finance manager knows that nobody else does",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nBefore anything else, so I ask you the right things: is this check-in about you, or do you work alongside the person it is about? One line is enough."
+    ],
+    [
+     "person",
+     "This check-in is about me, as I'm moving into the finance manager role."
+    ],
+    [
+     "tool",
+     "This check-in is for you to build your own picture of the role you are stepping into.\n\nWhat did you understand your role in this to be-in your own words, before anyone else's version?"
+    ],
+    [
+     "person",
+     "I understand my role to be taking over the finance manager duties, specifically the month-end close and processing payables."
+    ],
+    [
+     "tool",
+     "That covers a lot, and it is a good place to start.\n\nWhat have you inherited that you do not yet understand? Do not list what is outstanding - you have that. Name the thing you would be guessing about if you had to act on it this week."
+    ],
+    [
+     "person",
+     "I don't think I've inherited anything yet that I don't understand, as I haven't started. I'm still in my current role."
+    ],
+    [
+     "tool",
+     "What looks wrong to you from outside this role?"
+    ],
+    [
+     "person",
+     "Nothing looks wrong to me from outside this role. I haven't seen anything that raises a red flag."
+    ],
+    [
+     "tool",
+     "Which relationships come with this role?"
+    ],
+    [
+     "person",
+     "I imagine I'll have relationships with all the department heads, and also with our external auditors."
+    ],
+    [
+     "tool",
+     "You named the department heads and the external auditors. Which of those relationships have you not met yet?"
+    ],
+    [
+     "person",
+     "I've met most of the department heads already in my current role, but I haven't met anyone from the external auditors yet."
+    ],
+    [
+     "tool",
+     "You have that you haven't met anyone from the external auditors yet.\n\nWhat do you plan to do first?"
+    ],
+    [
+     "person",
+     "I plan to connect with the external auditors as soon as I start in the new role."
+    ],
+    [
+     "tool",
+     "Connecting with the external auditors is your first priority. What specifically must not be dropped in the handover?"
+    ],
+    [
+     "person",
+     "The monthly close and the payables run must not be dropped in the handover. They are critical."
+    ],
+    [
+     "tool",
+     "What will you do about that, and by when?"
+    ],
+    [
+     "person",
+     "I will shadow the current finance manager during her next month-end close and payables run. I'll aim to do that within the next two weeks."
+    ],
+    [
+     "tool",
+     "Shadowing the current finance manager's next month-end close and payables run within the next two weeks will give you a direct look at those critical processes.\n\nIs there anything else that you see as critical for the handover?"
+    ]
+   ]
+  },
+  {
+   "at": "implementation, lead, 1",
+   "person": "Stephen Nwachukwu",
+   "about": "The rollout across four branches",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nLet's discuss the rollout across the four branches and what has happened since we last spoke. What is live in the branches from your perspective?"
+    ],
+    [
+     "person",
+     "All four branches are live. I have had green status from all of them for six weeks now."
+    ],
+    [
+     "tool",
+     "What are people in the branches actually using?"
+    ],
+    [
+     "person",
+     "That's a good question. My status reports show \"system deployed\" for all branches. I've been getting green on that."
+    ],
+    [
+     "tool",
+     "Your status reports show that the system is deployed, and you are getting green on that. What specifically are people in the branches using from the new system?"
+    ],
+    [
+     "person",
+     "My reports track the deployment milestone. I can't tell from the green status alone what specific features are being used day-to-day."
+    ],
+    [
+     "tool",
+     "What parts of the rollout across the four branches do you see as your responsibility?"
+    ],
+    [
+     "person",
+     "I'm responsible for the overall rollout and ensuring the system is deployed to the branches."
+    ],
+    [
+     "tool",
+     "There is probably something in writing that captures this, like a brief, a plan, or an email exchange. If you have it, you can attach it using the button at the bottom - I want to know what it shows.\n\nAlso, what have you seen people revert to doing the old way?"
+    ],
+    [
+     "person",
+     "I haven't seen anybody revert to doing things the old way. I'm not aware of a specific document outlining my responsibilities beyond getting the system deployed. I'll need to check my records."
+    ],
+    [
+     "tool",
+     "What is your job, what are you responsible for in it?"
+    ],
+    [
+     "person",
+     "I am the programme director for the rollout. My responsibility is to oversee the deployment of the new system to the four branches."
+    ],
+    [
+     "tool",
+     "You have not seen anyone revert to old ways.\n\nTo make sure I have the full picture, what specifically would tell you that the new system is being used, for instance, something like a report showing active logins or completed tasks within the new system?"
+    ],
+    [
+     "person",
+     "A report showing active logins or the completion of tasks within the new system would be very helpful. That would give me a better understanding of actual usage beyond just deployment status. I don't have that information currently."
+    ],
+    [
+     "tool",
+     "Having that information would show what is actually happening. What steps can you take to get that kind of report?"
+    ],
+    [
+     "person",
+     "I can ask the branch leads when they check in. I can also investigate if there are system-generated reports available that track usage metrics like logins or completed tasks."
+    ],
+    [
+     "tool",
+     "I'm going to offer to wrap up now; is there anything else you want to make sure is in your shared picture today?"
+    ],
+    [
+     "person",
+     "No, I think that covers it for now. I appreciate the focus on actual usage; that's something I need to integrate into my checks."
+    ],
+    [
+     "tool",
+     "All four branches are live, and you have had green status from all of them for six weeks. Your status reports show \"system deployed\" for all branches.\n\nYou said that you are the programme director for the rollout and that your responsibility is to oversee the deployment of the new system to the four branches.\n\nYou have not seen anyone revert to doing things the old way. You said you are not aware of a specific document outlining your responsibilities beyond getting the system deployed, and you will check your records for one.\n\nYou said that a report showing active logins or the completion of tasks within the new system would give you a better understanding of actual usage beyond just deployment status, and that you do not have that information currently.\n\nYou will ask the branch leads when they check in and investigate if there are system-generated reports available that track usage metrics like logins or completed tasks.\n\nYour check-in is finished, and what you said is saved."
+    ]
+   ]
+  },
+  {
+   "at": "implementation, a, 1",
+   "person": "Ngozi Duru",
+   "about": "The rollout across four branches",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nThe rollout across the four branches is for building a clear record of what is happening. What happened in this period that Stephen would want to know about?"
+    ],
+    [
+     "person",
+     "I have 90% of our transactions going through the new system. It's genuinely live here in Enugu."
+    ],
+    [
+     "tool",
+     "That 90% is specific. What parts of the new system are live and being used in Enugu?"
+    ],
+    [
+     "person",
+     "The entire transaction process, from initiation to completion, is running on the new system. That includes customer intake and processing payments."
+    ],
+    [
+     "tool",
+     "That is genuinely live across the whole transaction process, including intake and payments. That clarity is useful for the record.\n\nWhat parts of the old system have people gone back to doing, if any?"
+    ],
+    [
+     "person",
+     "There are two small things that people have gone back to doing the old way."
+    ],
+    [
+     "tool",
+     "Which two things have people gone back to doing the old way?"
+    ],
+    [
+     "person",
+     "One is a specific report format that isn't available yet in the new system. The other is a particular way of tracking customer follow-ups that people found easier in the old system."
+    ],
+    [
+     "tool",
+     "What do you understand your role to be in this rollout?"
+    ],
+    [
+     "person",
+     "My role is to ensure a smooth transition to the new system here in Enugu and to report on our progress and any issues."
+    ],
+    [
+     "tool",
+     "You mentioned a specific report format that isn't available yet and a particular way of tracking customer follow-ups that people found easier in the old system. What do you see as clear?"
+    ],
+    [
+     "person",
+     "I see that those two issues are logged, and that people are otherwise using the new system for almost everything."
+    ],
+    [
+     "tool",
+     "What will you do about those two issues you logged, and by when?"
+    ],
+    [
+     "person",
+     "I've already logged them. I'm waiting for updates on when they might be addressed."
+    ],
+    [
+     "tool",
+     "The team is otherwise using the new system for almost everything. What will you do about those two things you logged, and by when?"
+    ],
+    [
+     "person",
+     "I've already logged both issues. I will follow up with the support team for an estimated resolution time."
+    ],
+    [
+     "tool",
+     "You have already logged both issues. You take it that following up with the support team for an estimated resolution time is the thing you will do about them. Is there anything else you will do about those, and by when?"
+    ],
+    [
+     "person",
+     "No, that's what I will do. I don't have anything else planned for those two specific issues right now."
+    ],
+    [
+     "tool",
+     "You will follow up with the support team for an estimated resolution time for those two issues.\n\nWhat do you see as your own responsibilities for the Enugu rollout under the agreement?"
+    ]
+   ]
+  },
+  {
+   "at": "implementation, b, 1",
+   "person": "Musa Ibrahim",
+   "about": "The rollout across four branches",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nFor the rollout across the four branches, I need to understand what happened in this period that Stephen and A would want to know about.\n\nWhere would you like to start?"
+    ],
+    [
+     "person",
+     "I can tell you about the new system."
+    ],
+    [
+     "tool",
+     "What about the new system would you like to tell me?"
+    ],
+    [
+     "person",
+     "I can tell you what we use it for and what we do not."
+    ],
+    [
+     "tool",
+     "I am interested in both. What parts of the new system are people in your branch actually using?"
+    ],
+    [
+     "person",
+     "The staff use the new system to key in the receipts."
+    ],
+    [
+     "tool",
+     "Has anything else in your branch changed over to the new system?"
+    ],
+    [
+     "person",
+     "No, not yet."
+    ],
+    [
+     "tool",
+     "What did you understand your responsibilities to be for this rollout?"
+    ],
+    [
+     "person",
+     "My responsibility was to get the system installed. I did that."
+    ],
+    [
+     "tool",
+     "That means the system is installed in your branch, but people are only using it for receipts right now. What will it take to get the other parts of the system used?"
+    ],
+    [
+     "person",
+     "The staff needs to be able to print receipts directly from the new system."
+    ],
+    [
+     "tool",
+     "So the printing function for receipts is the part that is not working yet. Is anything you need waiting on someone else right now?"
+    ],
+    [
+     "person",
+     "Yes, the printer needs to connect to the new system. I reported this to the vendor in week two."
+    ],
+    [
+     "tool",
+     "What did the vendor say when you reported that?"
+    ],
+    [
+     "person",
+     "I have not heard back from them yet."
+    ],
+    [
+     "tool",
+     "You reported the printer connection to the vendor in week two, and you have not heard back from them yet. What happens next if you do not hear from them soon?"
+    ],
+    [
+     "person",
+     "I will contact them again."
+    ],
+    [
+     "tool",
+     "When will you contact the vendor again?"
+    ]
+   ]
+  },
+  {
+   "at": "project, lead, 1",
+   "person": "Ifeoma Chukwu",
+   "about": "Rebuilding the payments integration",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nIfeoma, this session is to talk through the \"Rebuilding the payments integration\" project. What do you understand you are meant to do on this project?"
+    ],
+    [
+     "person",
+     "I need to swap the payment gateway we use. I'm aiming for it to be done in eight weeks."
+    ],
+    [
+     "tool",
+     "That is the target for the project, and you set it yourself. What do you mean to do first?"
+    ],
+    [
+     "person",
+     "I will assign it to an engineer. That's the logical first step for me."
+    ],
+    [
+     "tool",
+     "What does success look like from where you sit?"
+    ],
+    [
+     "person",
+     "Success is having the new payment gateway live and processing payments in eight weeks. I promised the board that timeline."
+    ],
+    [
+     "tool",
+     "What do you think will go wrong?"
+    ],
+    [
+     "person",
+     "My main concern is scope creep. I want to swap the gateway, nothing more. I only have one engineer on this."
+    ],
+    [
+     "tool",
+     "Scope creep is a real concern when you have a tight timeline and limited resources. You are ahead of it by naming it before it becomes a problem. What part of the integration are you responsible for?"
+    ],
+    [
+     "person",
+     "I am responsible for the entire technical delivery of swapping the payment gateway."
+    ],
+    [
+     "tool",
+     "The conversations that save the most time happen before work starts, not after something goes wrong. You are here at the right moment. What, if anything, are you waiting on from somebody else right now?"
+    ],
+    [
+     "person",
+     "I'm not waiting on anything right now. I have everything I need to get started."
+    ],
+    [
+     "tool",
+     "You have everything you need to get started right now, and you have flagged scope creep as your main concern. What is the most important outcome of this work?"
+    ],
+    [
+     "person",
+     "The most important outcome is getting the new payment gateway live within the eight-week deadline."
+    ],
+    [
+     "tool",
+     "You are aiming to have the new payment gateway live within eight weeks. The conversation about what could go wrong helps us get ahead of it. Is there anything you are relying on others to cover that you have not explicitly agreed with them yet?"
+    ],
+    [
+     "person",
+     "No, there isn't. My engineer will handle the technical aspects."
+    ],
+    [
+     "tool",
+     "You named scope creep as your main concern, and you are relying on your engineer for the technical aspects. When will your piece of this be finished?"
+    ],
+    [
+     "person",
+     "I expect my piece to be finished in eight weeks. That's the deadline I've committed to."
+    ],
+    [
+     "tool",
+     "You have committed to having your piece finished in eight weeks. What would tell you, at the end of those eight weeks, that your part of the work is truly done, from somebody else's point of view?"
+    ]
+   ]
+  },
+  {
+   "at": "project, eng, 1",
+   "person": "Samuel Otieno",
+   "about": "Rebuilding the payments integration",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nBefore anything else, so I ask you the right things: is this check-in about you, or do you work alongside the person it is about? One line is enough."
+    ],
+    [
+     "person",
+     "It is about me."
+    ],
+    [
+     "tool",
+     "Understood. It's about you.\n\nYour role in this project, \"Rebuilding the payments integration,\" is what we are focusing on today. What did you understand your role in this to be, in your own words, before anyone else's version?"
+    ],
+    [
+     "person",
+     "I am replacing the current payments gateway with the new provider's integration."
+    ],
+    [
+     "tool",
+     "What do you think is going to be the hardest part of your work here?"
+    ],
+    [
+     "person",
+     "Getting the new provider to send the sandbox credentials."
+    ],
+    [
+     "tool",
+     "Getting the sandbox credentials from the new provider sounds like a key dependency. What have you done so far to get them to send what you need?"
+    ],
+    [
+     "person",
+     "I requested them eleven days ago."
+    ],
+    [
+     "tool",
+     "What will you do if they do not arrive by the end of today?"
+    ],
+    [
+     "person",
+     "I will send a follow-up email."
+    ],
+    [
+     "tool",
+     "That is what you are planning to do, and it is also what you told me about your approach when you asked what you meant to do first. What specifically are you expecting to get from that follow-up email that you have not already seen?"
+    ],
+    [
+     "person",
+     "I expect to get the sandbox credentials."
+    ],
+    [
+     "tool",
+     "Understood. What would have to be true for you to say that getting those credentials has become a blocker for you?"
+    ],
+    [
+     "person",
+     "When the integration work is otherwise complete and I cannot test it."
+    ],
+    [
+     "tool",
+     "When will your piece of this be finished, assuming you get the credentials when you need them?"
+    ],
+    [
+     "person",
+     "I have estimated five weeks for the gateway swap."
+    ],
+    [
+     "tool",
+     "Assuming you get the credentials in time, when do you expect that five-week period to start?"
+    ],
+    [
+     "person",
+     "It starts once we have the credentials."
+    ],
+    [
+     "tool",
+     "How will you know that five-week estimate is still on track once you begin?"
+    ]
+   ]
+  },
+  {
+   "at": "project, ops, 1",
+   "person": "Rita Adeleke",
+   "about": "Rebuilding the payments integration",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nBefore anything else, so I ask you the right things: is this check-in about you, or do you work alongside the person it is about? One line is enough."
+    ],
+    [
+     "person",
+     "This check-in is about me."
+    ],
+    [
+     "tool",
+     "Understood.\n\n\"Rebuilding the payments integration\" is the name of this project, and your version of your role in it is what we are building here. What did you understand your role in this to be, in your own words, before anyone else's version?"
+    ],
+    [
+     "person",
+     "I understood my role was to make sure the new integration automates our daily reconciliation process."
+    ],
+    [
+     "tool",
+     "What do you think the scope of \"Rebuilding the payments integration\" is?"
+    ],
+    [
+     "person",
+     "I think the scope is integrating payments so that my team doesn't have to manually reconcile 400 transactions every morning."
+    ],
+    [
+     "tool",
+     "Even a quick check-in helps - where did the understanding of \"integrating payments\" land?"
+    ],
+    [
+     "person",
+     "For me, \"integrating payments\" means the new system will automatically match payments to accounts."
+    ],
+    [
+     "tool",
+     "What do you think will go wrong with \"Rebuilding the payments integration\"?"
+    ],
+    [
+     "person",
+     "I think it will go wrong if automated reconciliation is not included, because then it's just a new system with the same manual work."
+    ],
+    [
+     "tool",
+     "That is the clearest statement yet of what you need from this. What will you do to make sure that automated reconciliation is included, and by when?"
+    ],
+    [
+     "person",
+     "I sent the reconciliation requirement in July. I will follow up on that again."
+    ],
+    [
+     "tool",
+     "When you say \"I will follow up on that again\", what is \"that\"?\n\nI've noted that you'll follow up on the reconciliation requirement."
+    ],
+    [
+     "person",
+     "\"That\" is the specific reconciliation requirement I sent in July."
+    ],
+    [
+     "tool",
+     "When will you follow up, and with whom?"
+    ],
+    [
+     "person",
+     "I will follow up tomorrow, but I don't know who with yet."
+    ],
+    [
+     "tool",
+     "So you will follow up tomorrow, Saturday 2 January. Who would know who to follow up with?"
+    ],
+    [
+     "person",
+     "I don't know who would know. Nobody has told me."
+    ],
+    [
+     "tool",
+     "You need to find out who to follow up with on the reconciliation requirement. What is the one thing in it somebody has to act on?"
+    ]
+   ]
+  },
+  {
+   "at": "openread, lead, 1",
+   "person": "Sofia Marchetti",
+   "about": "What is it like to work here right now",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nI want to hear from you what working here is like at the moment, in your own words.\n\nWhere would you like to start?"
+    ],
+    [
+     "person",
+     "I can start by saying that I feel things are mostly positive right now. I think people are working hard and we're getting a lot done."
+    ],
+    [
+     "tool",
+     "What is one thing that is going particularly well?"
+    ],
+    [
+     "person",
+     "I think the collaboration between teams is really strong. I've seen some great cross-functional work happening."
+    ],
+    [
+     "tool",
+     "What specifically exists from that cross-functional work that we could point to?"
+    ],
+    [
+     "person",
+     "We have a new feature, a dashboard, that was just released. The teams worked really well together on that."
+    ],
+    [
+     "tool",
+     "What is stuck, or harder than it should be? One thing is enough."
+    ],
+    [
+     "person",
+     "I feel like our deployment process is still a bit cumbersome. It could be smoother."
+    ],
+    [
+     "tool",
+     "What has changed recently that the people you work with might not know about?"
+    ],
+    [
+     "person",
+     "I don't think there's anything new that my team specifically wouldn't know. I try to keep them in the loop."
+    ],
+    [
+     "tool",
+     "It sounds like transparency with your team is important to you.\n\nWhat do you understand you are meant to do in this situation?"
+    ],
+    [
+     "person",
+     "Yes, it is important to me. I'm here to answer your questions about what it's like to work here right now."
+    ],
+    [
+     "tool",
+     "What is your role, what are you responsible for in it?"
+    ],
+    [
+     "person",
+     "I'm an engineering director. I'm responsible for the overall technical direction and the performance of my engineering teams."
+    ],
+    [
+     "tool",
+     "What do you think the point of this is?"
+    ],
+    [
+     "person",
+     "I think the point is to get an honest, unvarnished view of the current working environment. You want to hear directly from us."
+    ],
+    [
+     "tool",
+     "You think the point is to get an honest, unvarnished view of the current working environment. What would have to be true for this to go well, in your terms?"
+    ],
+    [
+     "person",
+     "It would go well if people felt comfortable being open and sharing their true experiences without fear of repercussions. And if you genuinely listen to what's being said."
+    ],
+    [
+     "tool",
+     "It would go well if people felt comfortable being open and sharing their true experiences. What would be one specific thing, in their own words, that would tell you they felt comfortable enough to be open?"
+    ]
+   ]
+  },
+  {
+   "at": "openread, a, 1",
+   "person": "Kofi Boateng",
+   "about": "What is it like to work here right now",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nI want to hear from you what it is like to work here right now, in your own words. What do you understand you are meant to do?"
+    ],
+    [
+     "person",
+     "Well, I'm a platform engineer. So, I make sure the systems run smoothly, you know, the infrastructure side of things. That's what I understand I'm meant to do."
+    ],
+    [
+     "tool",
+     "That is what you understand you are meant to do. What specifically does \"systems run smoothly\" mean in your work?"
+    ],
+    [
+     "person",
+     "It means keeping everything stable, making sure new features can launch without breaking things, and generally stopping fires before they start. Sometimes it's putting them out, too."
+    ],
+    [
+     "tool",
+     "What is going well right now? One thing is enough."
+    ],
+    [
+     "person",
+     "Hmm, that's a good question. I guess we're pretty good at reacting quickly when something does go wrong. The team pulls together to get things back on track."
+    ],
+    [
+     "tool",
+     "That responsiveness matters when things do go wrong. What does \"systems run smoothly\" mean, specifically for your work?"
+    ],
+    [
+     "person",
+     "It means I'm making sure our deployment pipelines are efficient, our monitoring is effective, and that we have the right tools in place so developers can do their work without hitting roadblocks. It's all about making their lives easier on the platform side."
+    ],
+    [
+     "tool",
+     "You are focused on both preventing problems and enabling the development team. What is stuck, or harder than it should be? One thing is enough."
+    ],
+    [
+     "person",
+     "Honestly, the hardest part right now is the scheduling. Everything just seems to land on Thursdays."
+    ],
+    [
+     "tool",
+     "Everything landing on Thursdays sounds like a real pinch point. What happens because of that?"
+    ],
+    [
+     "person",
+     "It means Thursdays are just absolutely chaotic. It's a mad scramble to get everything done. And then, because everything is crammed into Thursday, Fridays often feel really empty and unproductive."
+    ],
+    [
+     "tool",
+     "That creates a difficult rhythm, with chaos on Thursdays and then a sense of emptiness on Fridays. What would have to be true for this to go well?"
+    ],
+    [
+     "person",
+     "If we could just spread things out a bit, you know? Not have everything pile up on one day. I think it's more of a scheduling problem than a freeze problem."
+    ],
+    [
+     "tool",
+     "What is actually happening, from your perspective?"
+    ],
+    [
+     "person",
+     "It feels like there's a push to get everything over the line before the weekend, so all the releases and critical tasks just get shunted to Thursday. Nobody has explicitly said this, it just seems to be how it plays out."
+    ],
+    [
+     "tool",
+     "That is what Design thinks and what Product thinks. You have not said what you think, and yours is the one I do not have. Nearer to one of them, or neither?"
+    ],
+    [
+     "person",
+     "I think it's more about how we manage our release cycles and dependencies. It's not necessarily a freeze in terms of stopping work, but rather the way work is batched and pushed out. So, closer to it being a scheduling problem."
+    ],
+    [
+     "tool",
+     "You described something being done with nobody named as doing it: nobody is named as doing it. Who is doing the work of \"making sure new features can launch without breaking things\"?"
+    ]
+   ]
+  },
+  {
+   "at": "openread, b, 1",
+   "person": "Mei Ling Tan",
+   "about": "What is it like to work here right now",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nI want to hear from you what it is like to work here right now, in your own words, from where you sit.\n\nWhere would you like to start?"
+    ],
+    [
+     "person",
+     "I can start with the freeze. It has a direct impact on how I do my work."
+    ],
+    [
+     "tool",
+     "Tell me about the freeze. What does it affect?"
+    ],
+    [
+     "person",
+     "It affects when I can ship code. I have small fixes ready, but they have to wait four days to go out."
+    ],
+    [
+     "tool",
+     "Four days to ship small fixes. What does that affect?"
+    ],
+    [
+     "person",
+     "It means I batch my fixes together. That makes each shipment riskier."
+    ],
+    [
+     "tool",
+     "What is going well right now? One thing is enough."
+    ],
+    [
+     "person",
+     "I do not know what is going well right now. Nothing comes to mind immediately."
+    ],
+    [
+     "tool",
+     "Sometimes it feels that way.\n\nWhat is stuck, or harder than it should be? One thing is enough."
+    ],
+    [
+     "person",
+     "The freeze makes my small fixes harder than they should be. I just mentioned that."
+    ],
+    [
+     "tool",
+     "You have that about the freeze making small fixes harder.\n\nWhat has changed recently that the people you work with might not know about?"
+    ],
+    [
+     "person",
+     "I don't think anything has changed recently that my colleagues wouldn't know about. We communicate pretty well in the team."
+    ],
+    [
+     "tool",
+     "What is your job here, what are you responsible for?"
+    ],
+    [
+     "person",
+     "I'm a product engineer. I build and maintain features for the product."
+    ],
+    [
+     "tool",
+     "So you build and maintain features for the product. What does it look like when that is going well?"
+    ],
+    [
+     "person",
+     "When it is going well, I can ship small fixes as soon as they are ready. They go out quickly and with minimal risk."
+    ],
+    [
+     "tool",
+     "You said the freeze makes your small fixes harder than they should be, and that you have to batch them.\n\nWhat would have to be true for that to go well?"
+    ],
+    [
+     "person",
+     "For it to go well, the freeze would need to be lifted, or at least not apply to small, low-risk fixes. Then I could ship them individually."
+    ],
+    [
+     "tool",
+     "You said you are a product engineer, building and maintaining features for the product. I hear that when things are going well, you can ship small fixes as soon as they are ready, and that means they go out quickly with minimal risk. What is now standing in the way of that happening?"
+    ]
+   ]
+  },
+  {
+   "at": "sales, manager, 1",
+   "person": "Bisi Adeyemi",
+   "about": "Credit sales against this quarter target",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nI want to get a clear picture of what is happening with credit sales this period. What specific goals do you have for credit sales this quarter?"
+    ],
+    [
+     "person",
+     "We're aiming for 40 approved facilities and N120 million disbursed."
+    ],
+    [
+     "tool",
+     "Forty approved facilities and N120 million disbursed.\n\nFor those goals, what is the number you are aiming for and by when?"
+    ],
+    [
+     "person",
+     "That's the target for the quarter."
+    ],
+    [
+     "tool",
+     "That is the target for the quarter. What specific number are you aiming for by when for the approved facilities and for the disbursed amount?"
+    ],
+    [
+     "person",
+     "We are aiming for 40 approved facilities and N120 million disbursed by the end of the quarter."
+    ],
+    [
+     "tool",
+     "Who is responsible for each of those goals, and if it is a shared goal, what is your share?"
+    ],
+    [
+     "person",
+     "The whole team is responsible for both of those goals. I oversee the team."
+    ],
+    [
+     "tool",
+     "I have that. What is your part in making sure the team hits those goals?"
+    ],
+    [
+     "person",
+     "My part is managing the team to achieve those numbers."
+    ],
+    [
+     "tool",
+     "What does \"managing the team to achieve those numbers\" mean you will do specifically?"
+    ],
+    [
+     "person",
+     "It means I'll make sure they're bringing in the deals and getting them approved and disbursed."
+    ],
+    [
+     "tool",
+     "Making sure the team brings in deals, gets them approved, and disbursed. For each of the 40 approved facilities and the N120 million disbursed, have Femi, Kwame, and Ngozi been told their numbers yet?"
+    ],
+    [
+     "person",
+     "I haven't set individual numbers for them yet."
+    ],
+    [
+     "tool",
+     "What would exist at the end of the quarter that would tell you this was met? For instance, something like a report with a final count, or confirmation from finance that the N120 million has been disbursed."
+    ],
+    [
+     "person",
+     "There would be a report with the final count of approved facilities and confirmation from finance about the disbursed amount."
+    ],
+    [
+     "tool",
+     "You are aiming for 40 approved facilities and N120 million disbursed by the end of the quarter. You said your team is responsible for both of these goals and you oversee the team. You manage the team to achieve those numbers, which means you will make sure they are bringing in the deals and getting them approved and disbursed.\n\nYou have not set individual numbers yet for Femi, Kwame, and Ngozi.\n\nAt the end of the quarter, a report with the final count of approved facilities and confirmation from finance about the disbursed amount would show that the goals were met.\n\nYour check-in is finished, and what you said is saved."
+    ]
+   ]
+  },
+  {
+   "at": "sales, femi, 1",
+   "person": "Femi Okonkwo",
+   "about": "Credit sales against this quarter target",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nThis check-in is for getting your credit sales goals for this quarter clear and on record. What are you trying to achieve this quarter in terms of credit sales?"
+    ],
+    [
+     "person",
+     "I am working to achieve twelve approved facilities this quarter."
+    ],
+    [
+     "tool",
+     "Understood. For each of those twelve approved facilities, what is the specific number you are aiming for, and by when?"
+    ],
+    [
+     "person",
+     "I am aiming for an average of N10 million for each of the twelve facilities. So that would be N120 million total. I want to have this by the end of the quarter."
+    ],
+    [
+     "tool",
+     "What day is the end of the quarter for you?"
+    ],
+    [
+     "person",
+     "I am not sure of the exact date, but it is in three weeks from now."
+    ],
+    [
+     "tool",
+     "So the end of the quarter is three weeks from now. Who on the team could confirm the exact end date of the quarter?"
+    ],
+    [
+     "person",
+     "I can ask Bisi or Yusuf."
+    ],
+    [
+     "tool",
+     "You can ask Bisi or Yusuf for the exact date. When you have it, let me know the specific day that marks the end of the quarter."
+    ],
+    [
+     "person",
+     "Okay, I will."
+    ],
+    [
+     "tool",
+     "Is anything you need waiting on someone else right now?"
+    ],
+    [
+     "person",
+     "No, I have everything I need."
+    ],
+    [
+     "tool",
+     "Who is responsible for making sure each of those twelve facilities is approved?"
+    ],
+    [
+     "person",
+     "I am responsible for getting them approved."
+    ],
+    [
+     "tool",
+     "What specifically would tell you, and anyone else, that those twelve facilities are approved and the N120 million has been disbursed?"
+    ],
+    [
+     "person",
+     "I will have the approval letters for each facility, and the disbursement confirmations for the N120 million."
+    ],
+    [
+     "tool",
+     "I have those details on what success looks like for your N120 million target.\n\nWhat is strong in what you shared is how specific you have been about what you need to achieve and how it will be evidenced.\n\nTo sharpen this further, I am still waiting for the exact end date of the quarter. Knowing that precise date will help frame everything else.\n\nWho are the customers you have worked with since we last spoke?"
+    ],
+    [
+     "person",
+     "I have worked with forty-six businesses."
+    ],
+    [
+     "tool",
+     "Forty-six businesses is a good number to be working with. Which of them are furthest along in the process?"
+    ]
+   ]
+  },
+  {
+   "at": "sales, ngozi, 1",
+   "person": "Ngozi Eze",
+   "about": "Credit sales against this quarter target",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nThis record is about understanding what you are working to achieve for credit sales this quarter, and how that is going. How many facilities have you had approved this quarter?"
+    ],
+    [
+     "person",
+     "I have had six facilities approved this quarter."
+    ],
+    [
+     "tool",
+     "That is six approved facilities this quarter. What is the total value of these facilities?"
+    ],
+    [
+     "person",
+     "The total value of these facilities is N19m."
+    ],
+    [
+     "tool",
+     "That is N19m across six approved facilities. Who else on the team is involved with these facilities?"
+    ],
+    [
+     "person",
+     "I am the only one involved with these six facilities."
+    ],
+    [
+     "tool",
+     "You have that you are the only one involved with these six facilities. What would tell you and anyone else looking that this was met?"
+    ],
+    [
+     "person",
+     "I am working to achieve 14 approved facilities this quarter."
+    ],
+    [
+     "tool",
+     "What is the smallest thing that would show the approval of these 14 facilities?"
+    ],
+    [
+     "person",
+     "An approval letter for each facility."
+    ],
+    [
+     "tool",
+     "For that same facility, what is stopping its conversion?"
+    ],
+    [
+     "person",
+     "I don't have a specific facility in mind for that question. I'm talking about my overall target."
+    ],
+    [
+     "tool",
+     "Understood. What is the total amount you have disbursed this quarter?"
+    ],
+    [
+     "person",
+     "I have disbursed N19m this quarter."
+    ],
+    [
+     "tool",
+     "There is probably something in writing that captures this, like a document or a screenshot. If you have it, attach it using the button at the bottom.\n\nHow many facilities are currently sales not yet closed?"
+    ],
+    [
+     "person",
+     "I don't have a document to attach right now. I have eleven complete files sitting at the credit committee."
+    ],
+    [
+     "tool",
+     "Eleven complete files at the credit committee. That is something specific.\n\nThinking of your most important stuck facility among those eleven, has the last follow-up you planned for it happened?"
+    ],
+    [
+     "person",
+     "I have chased the committee four times in writing for these eleven files. The oldest one was submitted 34 days ago."
+    ],
+    [
+     "tool",
+     "What was the most recent thing you heard back from the committee about those files?"
+    ]
+   ]
+  },
+  {
+   "at": "sales, kwame, 1",
+   "person": "Kwame Mensah",
+   "about": "Credit sales against this quarter target",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nWhat credit sales are you working on for this quarter?"
+    ],
+    [
+     "person",
+     "I'm working on 22 credit sales this quarter."
+    ],
+    [
+     "tool",
+     "What number of approved facilities do you aim for, and by when?"
+    ],
+    [
+     "person",
+     "I'm aiming for 14 approved facilities by the end of the quarter."
+    ],
+    [
+     "tool",
+     "What will tell you, and anyone else, that these goals are met? For instance, something like a signed document for each approved facility, or a confirmation email for the disbursed amount."
+    ],
+    [
+     "person",
+     "Well, for the approved facilities, it's really about having that final approval documentation. For the disbursed amounts, it'll be the confirmation of funds hitting the client's account."
+    ],
+    [
+     "tool",
+     "The final approval documentation for each facility and the confirmation of funds hitting the client's account for disbursed amounts will show these goals are met.\n\nHow many facilities are currently in your pipeline for those 22 credit sales you mentioned?"
+    ],
+    [
+     "person",
+     "All 22 of them are in my pipeline."
+    ],
+    [
+     "tool",
+     "Thinking of your most important stuck facility, has the last follow-up you planned happened?"
+    ],
+    [
+     "person",
+     "Yes, it has."
+    ],
+    [
+     "tool",
+     "For that same facility, what is stopping its conversion?"
+    ],
+    [
+     "person",
+     "It's waiting on some additional documentation from the client."
+    ],
+    [
+     "tool",
+     "What specifically are you waiting for from the client?"
+    ],
+    [
+     "person",
+     "I'm waiting for their updated business registration certificate."
+    ],
+    [
+     "tool",
+     "There is probably something in writing that captures this. A brief, a plan, an email exchange. If you have it, attach it using the button at the bottom - I want to know what it shows.For the updated business registration certificate, what is the next step you will take and by when?"
+    ],
+    [
+     "person",
+     "I'll call the client tomorrow morning to follow up on it."
+    ],
+    [
+     "tool",
+     "When you say \"I'll call the client tomorrow morning to follow up on it\", what is \"it\"?"
+    ],
+    [
+     "person",
+     "\"It\" is the updated business registration certificate."
+    ],
+    [
+     "tool",
+     "You have named the updated business registration certificate as the thing you are waiting for to convert that facility. What else is still missing for that facility to convert, besides the certificate?"
+    ]
+   ]
+  },
+  {
+   "at": "sales, manager, 2",
+   "person": "Bisi Adeyemi",
+   "about": "Credit sales against this quarter target",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nLast time you told us that there would be a report with the final count of approved facilities and confirmation from finance about the disbursed amount. Today we are going to focus on what you wish had been different so far.\n\nWhat do you wish had been different in getting that report?"
+    ],
+    [
+     "person",
+     "I wish I had chased it up earlier; I just approved the pipeline reports as they came in."
+    ],
+    [
+     "tool",
+     "You approved the pipeline reports as they came in and wish you had chased up the report earlier. What was happening that kept you from chasing it up?"
+    ],
+    [
+     "person",
+     "The market has been really tough, and the credit committee has been slow, so I have been focusing on pushing things through."
+    ],
+    [
+     "tool",
+     "The market has been tough, and the credit committee has been slow, so you have been focusing on pushing things through.\n\nFor that same facility, what is stopping its conversion?"
+    ],
+    [
+     "person",
+     "I'm not clear which facility you mean; I haven't seen the final report yet."
+    ],
+    [
+     "tool",
+     "I'm not referring to the final report. I am asking about the facilities in your pipeline that you are pushing through.\n\nIs anything stopping the conversion of any of those facilities?"
+    ],
+    [
+     "person",
+     "Yes, the slow credit committee is stopping the conversion for some of them."
+    ],
+    [
+     "tool",
+     "Understood. When did you first notice the credit committee slowing things down?"
+    ],
+    [
+     "person",
+     "I noticed it pretty early in the quarter, around week two."
+    ],
+    [
+     "tool",
+     "You noticed the credit committee slowing things down around week two of the quarter. That means this has been an issue for a while.What was the original turnaround time you expected from the credit committee when the quarter began?"
+    ],
+    [
+     "person",
+     "I expected a turnaround of about 48 hours, same as last quarter."
+    ],
+    [
+     "tool",
+     "You expected a 48-hour turnaround from the credit committee, similar to last quarter. You also mentioned that you have been focusing on pushing things through.\n\nWhat exists now that would not exist if you had not been pushing things through with the credit committee this period?"
+    ],
+    [
+     "person",
+     "More approved facilities would be stuck waiting, and the disbursed amount would be even lower."
+    ],
+    [
+     "tool",
+     "More facilities would be stuck and the disbursed amount would be lower if you had not been pushing the credit committee.\n\nWhen you said last time that there would be a report with the final count of approved facilities and confirmation from finance about the disbursed amount, where did you expect that turnaround figure of 48 hours to come from, whose records, which system, or who reads it?"
+    ],
+    [
+     "person",
+     "I expected it from a report from Finance; they usually send one at the end of the month."
+    ],
+    [
+     "tool",
+     "When you say end of the month, do you mean 31 January 2027?"
+    ],
+    [
+     "person",
+     "Yes, I mean the end of the first month of the quarter."
+    ],
+    [
+     "tool",
+     "I see. So that report from Finance with the final count of approved facilities and confirmation about the disbursed amount would cover work up to 31 January.\n\nHow many approved facilities are in the pipeline across the team right now?"
+    ]
+   ]
+  },
+  {
+   "at": "sales, femi, 2",
+   "person": "Femi Okonkwo",
+   "about": "Credit sales against this quarter target",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nHi Femi. Last time you said you would let me know the specific day that marks the end of the quarter, and that you had worked with forty-six businesses; did you confirm the quarter end date, and what is the current stage of each of those forty-six businesses?"
+    ],
+    [
+     "person",
+     "No, I haven't confirmed the quarter end date yet.\n\nOut of the forty-six businesses, I have taken thirty-one applications. The other fifteen are still considering."
+    ],
+    [
+     "tool",
+     "Understood. What is the current stage of those thirty-one applications?"
+    ],
+    [
+     "person",
+     "I am still working on collecting the bank statements for all thirty-one applications. That is the next step for them."
+    ],
+    [
+     "tool",
+     "That is a lot of bank statements to collect. When do you expect to have all thirty-one collected?"
+    ],
+    [
+     "person",
+     "I'm following up with the customers. They are a bit slow in providing them. I'm working on getting them in as soon as possible."
+    ],
+    [
+     "tool",
+     "You are following up with the customers for the bank statements. What specifically will you do if they are still slow in providing them by, say, next Tuesday?"
+    ],
+    [
+     "person",
+     "I will call them again and remind them about the documents. I also plan to offer to visit their businesses to help them gather the statements if needed."
+    ],
+    [
+     "tool",
+     "Making those calls and offering to visit their businesses shows you are committed to getting the thirty-one applications processed.\n\nWhat is the current stage of the other fifteen businesses that are still considering?"
+    ],
+    [
+     "person",
+     "I am following up with them too. I am checking if they have any questions and trying to encourage them to submit an application."
+    ],
+    [
+     "tool",
+     "You are actively following up with the fifteen businesses, checking for questions, and encouraging applications.\n\nLet's turn to the twelve approved facilities and the N120 million in disbursements. Last time you said you would have the approval letters for each facility, and the disbursement confirmations for the N120 million. Did you get those approval letters and disbursement confirmations?"
+    ],
+    [
+     "person",
+     "No, I haven't received those approval letters or disbursement confirmations. I'm waiting for them to be sent to me."
+    ],
+    [
+     "tool",
+     "Who specifically are you waiting for them from?"
+    ],
+    [
+     "person",
+     "I am waiting for them from the credit team."
+    ],
+    [
+     "tool",
+     "You're waiting for the credit team to send the approval letters and disbursement confirmations. Is there anything you can do to move that along?"
+    ],
+    [
+     "person",
+     "I can send them an email to follow up again."
+    ],
+    [
+     "tool",
+     "When you say \"I can send them an email to follow up again\", what is \"them\"?"
+    ],
+    [
+     "person",
+     "\"Them\" is the credit team."
+    ],
+    [
+     "tool",
+     "You are waiting on the credit team for the approval letters and disbursement confirmations. What will you do if they are still slow in providing those by, say, next Tuesday?"
+    ]
+   ]
+  },
+  {
+   "at": "sales, ngozi, 2",
+   "person": "Ngozi Eze",
+   "about": "Credit sales against this quarter target",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nHi Ngozi. What has happened with the eleven files since then?"
+    ],
+    [
+     "person",
+     "Nothing has moved with the eleven files. They are still with the credit committee."
+    ],
+    [
+     "tool",
+     "What date will you have an answer by for those files?"
+    ],
+    [
+     "person",
+     "I don't have a date for when those files will be approved. I've chased the committee four times in writing, and I escalated it to the Head of Credit. Nobody has replied to me."
+    ],
+    [
+     "tool",
+     "What have you tried besides writing?"
+    ],
+    [
+     "person",
+     "I escalated it to the Head of Credit. I sent him an email to his official address. I have not had a reply."
+    ],
+    [
+     "tool",
+     "What else have you tried to get a reply from the Head of Credit, besides that one email?"
+    ],
+    [
+     "person",
+     "I have not tried anything else. I am waiting for a reply to my escalation."
+    ],
+    [
+     "tool",
+     "You named a problem upward, to the people it is hardest to name it to. That counts.\n\nIt sounds as though there is a blockage that goes beyond those eleven files. If you could change one thing about how this works here-one thing outside your direct control, what would it be?"
+    ],
+    [
+     "person",
+     "I would want the credit committee to have a service level agreement for file approvals. Something with clear timelines."
+    ],
+    [
+     "tool",
+     "What would be a reasonable timeline for them to respond to a file?"
+    ],
+    [
+     "person",
+     "Two business days for a complete file. Seven business days for approval or rejection."
+    ],
+    [
+     "tool",
+     "That gives a clear picture of what you expect.\n\nWhich of the six facilities you had approved this quarter, by name, are approved for N19m?"
+    ],
+    [
+     "person",
+     "The N19m is the total for all six approved facilities, not for a single one."
+    ],
+    [
+     "tool",
+     "Understood. What is the name of each of those six facilities?"
+    ],
+    [
+     "person",
+     "I don't have the individual names of the facilities with me right now. They are in the system."
+    ],
+    [
+     "tool",
+     "What will you do to get the names of those facilities from the system, and by when?"
+    ],
+    [
+     "person",
+     "I can pull them from my records in the system. I will have them for you by tomorrow's check-in."
+    ],
+    [
+     "tool",
+     "That works. Is there anything else about the six approved facilities or the eleven files with the credit committee that you want to add today?"
+    ]
+   ]
+  },
+  {
+   "at": "sales, kwame, 2",
+   "person": "Kwame Mensah",
+   "about": "Credit sales against this quarter target",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nHi Kwame. What do you wish had been different about how those 22 credit sales moved forward after you put them in your pipeline?"
+    ],
+    [
+     "person",
+     "Hi. I really wish they had all gone through as approved facilities. That would have been amazing."
+    ],
+    [
+     "tool",
+     "It sounds like you wish the approval process for all 22 credit sales had been smoother. What specifically made it difficult for them to move through to approval?"
+    ],
+    [
+     "person",
+     "Well, I'm now understanding that a lot of them weren't actually \"credit sales\" in the way that counts for this target. I'm embarrassed I misunderstood that. I was counting applications taken as sales. So that's what made it difficult."
+    ],
+    [
+     "tool",
+     "I appreciate your honesty about how you were counting the applications. That helps clarify what happened.\n\nLast time you said you would call the client on Saturday 2 January to follow up on the updated business registration certificate. Did that call happen?"
+    ],
+    [
+     "person",
+     "No, that call didn't happen. I didn't actually have a client with that particular document issue last time."
+    ],
+    [
+     "tool",
+     "My apologies, you are right. There was no client with that document issue mentioned last time.\n\nLast time you also said you were waiting on additional documentation from the client for a credit sale, specifically their updated business registration certificate. Is that still where it stands?"
+    ],
+    [
+     "person",
+     "I do not know. I have three approved facilities, and I am not waiting on additional documentation from any of those clients."
+    ],
+    [
+     "tool",
+     "That helps clarify where things stand for the three approved facilities.\n\nYou mentioned that you are now understanding that many of what you counted as credit sales weren't actually \"credit sales\" in the way that counts for this target. Is there anything about those specific conversations or applications that felt like a success, even if they don't count towards the target now?"
+    ],
+    [
+     "person",
+     "Yes, I think so. For me, just getting those applications in felt like a success because it meant I was engaging with a lot of potential clients and getting them interested in what we offer."
+    ],
+    [
+     "tool",
+     "You wrote on Friday 1 January, Well, I'm now understanding that a lot of them weren't actually credit sales in the way that counts for this target. Since you now understand that many of them aren't \"credit sales\" in the way that counts for this target, what is next for those 22 applications you were working on?"
+    ],
+    [
+     "person",
+     "I need to go through all of them properly and see which ones are actual credit sales that could still go through for approval. I'll focus on those ones now."
+    ],
+    [
+     "tool",
+     "I have that for the 22 credit sales you put in your pipeline, you wish they had all gone through as approved facilities. You said you were counting applications taken as sales and that made it difficult for them to move through to approval. You said that you now understand a lot of them were not actually \"credit sales\" in the way that counts for this target.\n\nYou said that for you, just getting those applications in felt like a success because it meant you were engaging with a lot of potential clients and getting them interested in what you offer.\n\nFor the client whose updated business registration certificate you were to follow up on, you said that call did not happen. You confirmed you do not have a client with that particular document issue.\n\nYou said you have three approved facilities, and you are not waiting on additional documentation from any of those clients.\n\nNext, you need to go through all 22 applications properly and see which ones are actual credit sales that could still go through for approval. You will focus on those ones.\n\nYour check-in is finished, and what you said is saved."
+    ]
+   ]
+  },
+  {
+   "at": "sales, manager, 3",
+   "person": "Bisi Adeyemi",
+   "about": "Credit sales against this quarter target",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nYou wrote on Friday 1 January, “I expected it from a report from Finance; they usually send one at the end of the month.” What happened with the final report with the count of approved facilities and the disbursed amount from Finance?"
+    ],
+    [
+     "person",
+     "I haven't received that report yet. I expected it from Finance at the end of the month, as I said on Friday."
+    ],
+    [
+     "tool",
+     "What have you done about getting the final report since you raised it today?"
+    ],
+    [
+     "person",
+     "I haven't had a chance to follow up on that yet."
+    ],
+    [
+     "tool",
+     "You mentioned that eleven of Ngozi's files are stuck with the credit committee, some for over 30 days, and that her escalation to the Head of Credit has not been answered. Today, Friday 1 January, is the latest useful day to act on getting a decision on those files. From everything you have said, what have you decided?"
+    ],
+    [
+     "person",
+     "I haven't decided anything specific about Ngozi's files yet. My focus has been on the overall team performance and the market."
+    ],
+    [
+     "tool",
+     "I see. What will you do about getting a decision on those eleven files, and by when?"
+    ],
+    [
+     "person",
+     "I'll speak to Ngozi about those files. I'll aim to do that by the end of today."
+    ],
+    [
+     "tool",
+     "When you say \"I'll aim to do that by the end of today\", what is \"that\"?"
+    ],
+    [
+     "person",
+     "\"That\" is speaking to Ngozi about the eleven files that are stuck."
+    ],
+    [
+     "tool",
+     "You will speak to Ngozi about the eleven stuck files by the end of today, Friday 1 January. What is the date you will have the credit sales numbers for each person by?"
+    ],
+    [
+     "person",
+     "I haven't set a date for getting the individual credit sales numbers."
+    ],
+    [
+     "tool",
+     "I have what I need for this check-in. Your report is ready now. Speak soon."
+    ],
+    [
+     "person",
+     "Alright, speak soon."
+    ],
+    [
+     "tool",
+     "You have not yet received the final report with the count of approved facilities and the disbursed amount from Finance, which you expected at the end of the month. You have not yet followed up on that.\n\nYou have not yet decided anything specific about Ngozi's eleven files that are stuck with the credit committee, some for over 30 days. Her escalation to the Head of Credit has not been answered.\n\nYou have not set a date for getting the individual credit sales numbers for each person.\n\nYou will speak to Ngozi about the eleven files that are stuck by the end of today, Friday 1 January.\n\nYour check-in is finished, and what you said is saved."
+    ]
+   ]
+  },
+  {
+   "at": "sales, femi, 3",
+   "person": "Femi Okonkwo",
+   "about": "Credit sales against this quarter target",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nHi Femi. What happened with the 31 applications you were collecting bank statements for?"
+    ],
+    [
+     "person",
+     "Hi. I've collected six of those bank statements. I'm working on getting the rest."
+    ],
+    [
+     "tool",
+     "That means six of the 31 applications now have their bank statements. What has happened with the 15 businesses you said were still considering?"
+    ],
+    [
+     "person",
+     "I have followed up with them. Three of them are now completing applications."
+    ],
+    [
+     "tool",
+     "Three of those 15 businesses are now completing applications. What happened with the approval letters and disbursement confirmations you were waiting for from the credit team?"
+    ],
+    [
+     "person",
+     "I am still waiting for them."
+    ],
+    [
+     "tool",
+     "What have you done about getting those approval letters and disbursement confirmations, and by when will you have an answer?"
+    ],
+    [
+     "person",
+     "I sent a reminder email to the credit team. I hope to hear back from them by the end of the week."
+    ],
+    [
+     "tool",
+     "What day is the end of the week for you?"
+    ],
+    [
+     "person",
+     "Friday."
+    ],
+    [
+     "tool",
+     "You sent a reminder email to the credit team, and you are waiting to hear back by Friday. What have you tried besides the email to move this forward?"
+    ],
+    [
+     "person",
+     "I have not tried anything else."
+    ],
+    [
+     "tool",
+     "What will you do if you do not hear back from the credit team by Friday?"
+    ],
+    [
+     "person",
+     "I will send another email."
+    ],
+    [
+     "tool",
+     "I see you plan to send another email if you do not hear back by Friday. What would you do to get an answer more quickly?"
+    ],
+    [
+     "person",
+     "I could try calling them."
+    ],
+    [
+     "tool",
+     "You said you would call the customers to remind them about the documents. Did it happen?"
+    ],
+    [
+     "person",
+     "Yes, I called them."
+    ],
+    [
+     "tool",
+     "You also said you would offer to visit their businesses to help them gather the statements if needed. Did that happen?"
+    ]
+   ]
+  },
+  {
+   "at": "sales, ngozi, 3",
+   "person": "Ngozi Eze",
+   "about": "Credit sales against this quarter target",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nNgozi, all six approved facilities is marked won for ₦19,000,000, and no payment record is filed for it yet. What is the signed order or payment record for those six approved facilities?"
+    ],
+    [
+     "person",
+     "I have that down as N19m. I have not received the payment records myself, you should ask the finance department."
+    ],
+    [
+     "tool",
+     "You said you have the N19,000,000 down, but you have not received the payment records yourself and I should ask the finance department. What did you expect to happen with those payment records, and by when?"
+    ],
+    [
+     "person",
+     "I expected them to be filed by the finance department once payment was made. I don't know the exact timeline for that."
+    ],
+    [
+     "tool",
+     "That check-in is tomorrow, Saturday 2 January. Have you been able to get those names?"
+    ],
+    [
+     "person",
+     "No, I have not. I asked for them on Tuesday, and again yesterday morning. I was told they were busy."
+    ],
+    [
+     "tool",
+     "It sounds like you asked for the names of the facilities on Tuesday and again yesterday morning, and were told the finance department was busy. That is what you reported last time as well, for the names of the six approved facilities that make up the ₦19,000,000.\n\nWhat is the customer's need for the eleven files, in their own words?"
+    ],
+    [
+     "person",
+     "The customers need working capital for their businesses. They expressed a need for funds to purchase inventory and expand operations."
+    ],
+    [
+     "tool",
+     "What is the budget the customer stated for the eleven files?"
+    ],
+    [
+     "person",
+     "The customers did not state a specific budget. They applied for the facilities we offer."
+    ],
+    [
+     "tool",
+     "Understood. Who decides on the eleven files?"
+    ],
+    [
+     "person",
+     "The credit committee decides on the eleven files."
+    ],
+    [
+     "tool",
+     "The credit committee has all the information about these eleven files, and you are waiting on them to decide. Is there anything you could tell me about what those customers will do if they do not hear back by a certain day?"
+    ],
+    [
+     "person",
+     "I don't know what the customers will do. They are waiting to hear back."
+    ],
+    [
+     "tool",
+     "You mentioned that you asked for the names of the six approved facilities on Tuesday and yesterday morning, and were told the finance department was busy. What is your next step to get those names?"
+    ],
+    [
+     "person",
+     "I will follow up with Finance again this morning. If I don't get them, I will escalate to my line manager."
+    ],
+    [
+     "tool",
+     "When you say \"If I don't get them, I will escalate to my line manager\", what is \"them\"?"
+    ],
+    [
+     "person",
+     "\"Them\" refers to the names of the six approved facilities."
+    ],
+    [
+     "tool",
+     "You plan to escalate if you don't get the names of the six approved facilities from Finance. What are you hoping your line manager will do to help get those names?"
+    ]
+   ]
+  },
+  {
+   "at": "sales, kwame, 3",
+   "person": "Kwame Mensah",
+   "about": "Credit sales against this quarter target",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nKwame, three approved facilities is marked won, and no payment record is filed for it yet. What shows it is won?"
+    ],
+    [
+     "person",
+     "Yes, that is correct. I have won three facilities so far. The customers have signed the agreements and they are good to go."
+    ],
+    [
+     "tool",
+     "I understand you have won three facilities, and the customers have signed the agreements. Could you provide the signed order or payment record for those three approved facilities?"
+    ],
+    [
+     "person",
+     "I don't have those records. Our team assistant, Bola, usually handles those. I can ask her to send them over."
+    ],
+    [
+     "tool",
+     "When you say \"I can ask her to send them over\", what is \"them\"?"
+    ],
+    [
+     "person",
+     "The signed agreements and the payment records for the three approved facilities."
+    ],
+    [
+     "tool",
+     "You are saying that Bola has the signed agreements and payment records for the three approved facilities, and you can ask her to send them. This is something Bola handles, and not you. I have that.\n\nYour last check-in mentioned you would go through all 22 applications to see which ones are actual credit sales that could still be approved. Did that happen?"
+    ],
+    [
+     "person",
+     "Yes, I did go through them. It was quite a bit of work, but it was helpful to see where everything stands."
+    ],
+    [
+     "tool",
+     "What did you find when you reviewed your 22 applications to identify the actual credit sales?"
+    ],
+    [
+     "person",
+     "I found that a few of them were still active and could move forward. There were some that just needed a little push to get to the next stage."
+    ],
+    [
+     "tool",
+     "When you say \"a few of them were still active and could move forward\" and \"some that just needed a little push,\" which ones are those specifically?"
+    ],
+    [
+     "person",
+     "I don't have the specific names in front of me right now, but I can look them up and get back to you. I remember making notes on them."
+    ],
+    [
+     "tool",
+     "That is what I need. I also need to understand what you mean by \"a little push to get to the next stage.\" What does that look like specifically for these applications?"
+    ],
+    [
+     "person",
+     "It means following up with the customers for missing documents, or clarifying some details with our credit team. Just typical things to move an application along."
+    ],
+    [
+     "tool",
+     "For the signed agreements and payment records for the three approved facilities, will you ask Bola to send those over, and by when?"
+    ],
+    [
+     "person",
+     "Yes, I will ask Bola to send those over today. I'll follow up with her to make sure she sends them."
+    ],
+    [
+     "tool",
+     "That clarifies what is needed from Bola. What will you do to get the specific names of the applications you mentioned that are still active and need a push, and by when?\n\nThank you, Kwame. I have noted that you will ask Bola to send \"those\" today and follow up with her."
+    ],
+    [
+     "person",
+     "I'll go through my notes from when I reviewed the applications and identify those specific ones. I should have that for you by the end of tomorrow."
+    ],
+    [
+     "tool",
+     "The three approved facilities are marked as won. You confirmed that you have won three facilities, that the customers have signed the agreements, and they are good to go.\n\nBola has the signed agreements and payment records for the three approved facilities, and she handles them. You will ask Bola to send these over today and follow up with her to make sure she sends them.\n\nYou went through all 22 applications to see which ones are actual credit sales that could still be approved. You found that a few of them were still active and could move forward, and some needed a push to get to the next stage. A push means following up with the customers for missing documents, or clarifying some details with your credit team.\n\nYou will go through your notes from when you reviewed the applications and identify the specific applications that are still active and need a push. You should have that by the end of tomorrow.\n\nYour check-in is finished, and what you said is saved."
+    ]
+   ]
+  },
+  {
+   "at": "loans, lead, 1",
+   "person": "Amaka Nwachukwu",
+   "about": "Asset loan cohort, first repayment cycle",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nAmaka, I'd like to discuss the asset loan cohort and understand what has been happening since the assets were received. What were the asset loan recipients meant to achieve in this period that could be checked?"
+    ],
+    [
+     "person",
+     "The main thing I expected to see was consistent loan repayments from them. I also expected that their businesses would be operating successfully, using the assets we provided."
+    ],
+    [
+     "tool",
+     "What would tell you that an asset loan recipient is succeeding? For instance, something like a specific revenue target, or a certain number of customers per week."
+    ],
+    [
+     "person",
+     "I don't have specific revenue targets or customer numbers for each asset type. My primary metric for success was on-time loan repayment."
+    ],
+    [
+     "tool",
+     "I hear that the main thing you were looking for was on-time loan repayment. What is actually happening with the businesses of the asset loan recipients today?"
+    ],
+    [
+     "person",
+     "I don't have current information on the operational status of their businesses or their revenues. My focus has been on the repayment records."
+    ],
+    [
+     "tool",
+     "It is worth knowing that you have no way to know what is happening in the businesses today, so the picture is incomplete. What has been the single biggest obstacle to making repayments?"
+    ],
+    [
+     "person",
+     "I do not know what the single biggest obstacle has been. I know that repayment is behind across the cohort, but not the reasons why."
+    ],
+    [
+     "tool",
+     "Understood. What support, if any, have the asset loan recipients received from us since they took on the asset?"
+    ],
+    [
+     "person",
+     "I am not aware of any specific support provided to them since the asset disbursement. My programme focuses on the loan itself."
+    ],
+    [
+     "tool",
+     "So no one on your team has provided any support to the asset loan recipients since the loan was disbursed. That is now on your shared picture.\n\nI have asked all the questions I had for this check-in. Is there anything else you want to add, or anything you want to ask me?"
+    ],
+    [
+     "person",
+     "No, I don't have anything to add right now. I will review what we've discussed."
+    ],
+    [
+     "tool",
+     "You said that the main thing you expected to see from the asset loan recipients was consistent loan repayments from them. You also expected that their businesses would be operating successfully, using the assets you provided.\n\nYou said that your primary metric for success was on-time loan repayment, and that you do not have specific revenue targets or customer numbers for each asset type.\n\nYou said that you do not have current information on the operational status of their businesses or their revenues, and that your focus has been on the repayment records.\n\nYou said that you do not know what the single biggest obstacle to making repayments has been. You know that repayment is behind across the cohort, but not the reasons why.\n\nYou said that you are not aware of any specific support provided to the asset loan recipients since the asset disbursement, and that your programme focuses on the loan itself.\n\nYour check-in is finished, and what you said is saved."
+    ]
+   ]
+  },
+  {
+   "at": "loans, sunday, 1",
+   "person": "Sunday Eze",
+   "about": "Asset loan cohort, first repayment cycle",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nI want to understand what has happened since you received the asset. What is the business you are running?"
+    ],
+    [
+     "person",
+     "I am running a grinding business in Enugu. I grind things for people."
+    ],
+    [
+     "tool",
+     "Which of the things you grind is the main business?"
+    ],
+    [
+     "person",
+     "I grind mostly for food. Like beans, corn, and cassava."
+    ],
+    [
+     "tool",
+     "In a typical week, how much money does that business bring in?"
+    ],
+    [
+     "person",
+     "It brings in about N45,000 in a typical week now."
+    ],
+    [
+     "tool",
+     "What is the easiest way to show what the business has brought in over the last month?"
+    ],
+    [
+     "person",
+     "I could show you my record book. I write down what I grind and how much I earn each day."
+    ],
+    [
+     "tool",
+     "That record book sounds like a very clear way to track things. What is in your way right now that keeps you from repaying the loan?"
+    ],
+    [
+     "person",
+     "I missed the first three repayments because I had no customers yet. I have paid every week since week 12, but I am still behind by those three missed payments."
+    ],
+    [
+     "tool",
+     "You are still behind by the first three payments you missed because you had no customers yet. That kind of start makes it hard to catch up. What support, if any, have you had from us since you took on the asset?"
+    ],
+    [
+     "person",
+     "I have not received any support from you since I took on the asset."
+    ],
+    [
+     "tool",
+     "I have that you are running a grinding business in Enugu, where you grind mostly beans, corn, and cassava for people.\n\nYou said that your business brings in about N45,000 in a typical week now. You track what you grind and how much you earn each day in your record book.\n\nYou missed your first three loan repayments because you had no customers yet, and you have paid every week since week 12. You confirmed that you are still behind by those three missed payments. You have not received any support from Groundwork since you took on the asset.\n\nYour check-in is finished, and what you said is saved."
+    ]
+   ]
+  },
+  {
+   "at": "loans, hauwa, 1",
+   "person": "Hauwa Ibrahim",
+   "about": "Asset loan cohort, first repayment cycle",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nI want to understand what has been happening with the asset loan since you received it. What has happened for you since this began?"
+    ],
+    [
+     "person",
+     "I received the freezer. I started selling frozen fish."
+    ],
+    [
+     "tool",
+     "What revenue is the business making from the frozen fish?"
+    ],
+    [
+     "person",
+     "I make about N30,000 a week now."
+    ],
+    [
+     "tool",
+     "What would be the easiest way to show that, for instance, a picture of your sales book, a screenshot from an M-Pesa statement, or a bank alert?"
+    ],
+    [
+     "person",
+     "I don't use those things. I just have my records here at the shop."
+    ],
+    [
+     "tool",
+     "What has been the single biggest obstacle to making repayments?"
+    ],
+    [
+     "person",
+     "It took about two months to establish supply of the fish. I missed the first six weeks of payments entirely because of that. I told the field officer at the time."
+    ],
+    [
+     "tool",
+     "When did you tell the field officer about the delay in establishing fish supply?"
+    ],
+    [
+     "person",
+     "I told the field officer when it was happening, right at the beginning."
+    ],
+    [
+     "tool",
+     "What support did you get from us when you told the field officer about the delay?"
+    ],
+    [
+     "person",
+     "Nothing changed after I told him."
+    ],
+    [
+     "tool",
+     "What support did you expect to get when you told him?"
+    ],
+    [
+     "person",
+     "I expected that something would change, that the payments would be delayed or something."
+    ],
+    [
+     "tool",
+     "I hear that you expected a change to the payment schedule or something similar.\n\nWhat did you understand you were meant to do with the loan?"
+    ],
+    [
+     "person",
+     "I was meant to use the freezer for my business. I sell frozen fish."
+    ],
+    [
+     "tool",
+     "What is your job, what are you responsible for in it?"
+    ],
+    [
+     "person",
+     "I sell frozen fish. I manage the business myself."
+    ],
+    [
+     "tool",
+     "Understood. When you started, what did you expect to get from taking on this loan?"
+    ]
+   ]
+  },
+  {
+   "at": "loans, chinedu, 1",
+   "person": "Chinedu Obi",
+   "about": "Asset loan cohort, first repayment cycle",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nThis check-in is about building an honest record of your work that Amaka will read, and naming things specifically helps that record work in your favour. What decisions will you own that Amaka will stop making because you are here?"
+    ],
+    [
+     "person",
+     "I will own the entire process of getting tricycles on the road and earning. Amaka won't need to worry about any of that."
+    ],
+    [
+     "tool",
+     "Which of the businesses that use the asset best describes yours?"
+    ],
+    [
+     "person",
+     "I operate a tricycle, carrying passengers and goods around Onitsha."
+    ],
+    [
+     "tool",
+     "In a typical week, how much money does the business bring in?"
+    ],
+    [
+     "person",
+     "I would say around 35,000 Naira a week."
+    ],
+    [
+     "tool",
+     "What has been the single biggest obstacle to making repayments?"
+    ],
+    [
+     "person",
+     "Honestly, I haven't had any obstacles. I've been making all my repayments on time."
+    ],
+    [
+     "tool",
+     "You said you have been making all your repayments on time, and the check-in is here because repayments are behind across the cohort. Can you help me understand what is happening there?"
+    ],
+    [
+     "person",
+     "I don't know why others are behind. I can only speak for myself. My business is good, and I've paid everything I owe."
+    ],
+    [
+     "tool",
+     "Amaka will not see this. There is nobody else in Asset loan cohort, first repayment cycle 1798764059368 who can look at a complaint about Amaka yet, so for now nobody else will see it either.\n\nYou said your business is good and that you have paid everything you owe. What has your business brought in since you received the asset?"
+    ],
+    [
+     "person",
+     "My business has brought in about 840,000 Naira since I got the tricycle."
+    ],
+    [
+     "tool",
+     "What support, if any, have you had from us since you took on the asset?"
+    ],
+    [
+     "person",
+     "I haven't needed any support. Everything has been running smoothly for me."
+    ],
+    [
+     "tool",
+     "You also said your business brought in about 840,000 Naira since you got the tricycle. Is there anything you will do about this, and by when?"
+    ],
+    [
+     "person",
+     "I plan to apply for another loan. I want to get a second tricycle and expand my business. I will apply as soon as I can."
+    ],
+    [
+     "tool",
+     "What will you do to get the application for the second tricycle moving, and by when?"
+    ],
+    [
+     "person",
+     "I will contact the office this week to find out the process and submit my application."
+    ],
+    [
+     "tool",
+     "You understand you plan to contact the office this week. Which day is that?"
+    ]
+   ]
+  },
+  {
+   "at": "loans, blessing, 1",
+   "person": "Blessing Ade",
+   "about": "Asset loan cohort, first repayment cycle",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nWhat did you understand the asset loan was for?"
+    ],
+    [
+     "person",
+     "It was to get a borehole pump for my business."
+    ],
+    [
+     "tool",
+     "What kind of business is that?"
+    ],
+    [
+     "person",
+     "I sell water to people in my community."
+    ],
+    [
+     "tool",
+     "In a typical week, how much money does selling water bring in?"
+    ],
+    [
+     "person",
+     "It brings in about 15,000 naira now that I sell six days a week."
+    ],
+    [
+     "tool",
+     "What kind of document could show that 15,000 naira in sales, such as a logbook, a receipt book, or a bank statement?"
+    ],
+    [
+     "person",
+     "I have a notebook where I write down the daily sales."
+    ],
+    [
+     "tool",
+     "That notebook is a good way to keep track. What support, if any, have you received since you took on the asset?"
+    ],
+    [
+     "person",
+     "Someone came to install the pump in the second month."
+    ],
+    [
+     "tool",
+     "So the pump was installed in the second month. What has prevented you from making repayments?"
+    ],
+    [
+     "person",
+     "The pump was installed late, in the second month. And the sales started in the third month. But the repayments started counting from the first month."
+    ],
+    [
+     "tool",
+     "The repayment schedule started before you could even begin to earn revenue. What has been the single biggest obstacle to making repayments?"
+    ],
+    [
+     "person",
+     "That is the biggest obstacle. I couldn't pay for the first two months because there was no water to sell."
+    ],
+    [
+     "tool",
+     "I have that the asset loan was for a borehole pump for your business, which sells water to your community. You told me it brings in about 15,000 naira in a typical week, selling six days a week, and that you have a notebook where you write down the daily sales.\n\nYou said someone came to install the pump in the second month.\n\nYou said that the pump was installed late, in the second month, and the sales started in the third month. You also said the repayments started counting from the first month, and that this was the biggest obstacle to making repayments because you couldn't pay for the first two months as there was no water to sell.\n\nYour check-in is finished, and what you said is saved."
+    ]
+   ]
+  },
+  {
+   "at": "loans, musa, 1",
+   "person": "Musa Danjuma",
+   "about": "Asset loan cohort, first repayment cycle",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nThis check-in helps build an honest record of your work with the asset loan.\n\nWhere would you like to start?"
+    ],
+    [
+     "person",
+     "I would like to start by getting the grinding machine I was approved for six months ago. I still do not have it."
+    ],
+    [
+     "tool",
+     "What happened after you were approved?"
+    ],
+    [
+     "person",
+     "I was approved, I signed the papers, and the loan was disbursed. But the machine never came."
+    ],
+    [
+     "tool",
+     "What would show that the loan was disbursed for a machine that never arrived, such as a document, a receipt, a screenshot, or an email?"
+    ],
+    [
+     "person",
+     "I don't have any of those things. I just know what happened. I was approved, I signed, and I did not get the machine."
+    ],
+    [
+     "tool",
+     "You are right that the record should show what happened. So you signed the papers, the loan was disbursed, and you never received the machine. That leaves a gap where the machine should be. What happened after you realized the machine was not coming?"
+    ],
+    [
+     "person",
+     "I called the field officer. I called him many times. Eleven times in total over six months. He always said he would look into it, but nothing happened."
+    ],
+    [
+     "tool",
+     "That is a lot of calls over six months without a resolution. Who is the field officer you were calling?"
+    ],
+    [
+     "person",
+     "His name is Yusuf. He was the one who processed my application."
+    ],
+    [
+     "tool",
+     "So you called Yusuf, the field officer who processed your application, eleven times over six months about the grinding machine you were approved for, and it still has not arrived.\n\nWhat is your job, what are you responsible for in it?"
+    ],
+    [
+     "person",
+     "I am a borrower. I am responsible for repaying a loan for a machine I have not received."
+    ],
+    [
+     "tool",
+     "You were approved for a grinding machine six months ago, signed the papers, and the loan was disbursed, but the machine never came. You do not have any documents, receipts, screenshots, or emails to show that the loan was disbursed for a machine that never arrived, but you know what happened. You called Yusuf, the field officer who processed your application, eleven times over six months about the grinding machine you were approved for, and it still has not arrived. You are a borrower, responsible for repaying a loan for a machine you have not received.\n\nYour check-in is finished, and what you said is saved."
+    ]
+   ]
+  },
+  {
+   "at": "loans, grace2, 1",
+   "person": "Grace Oyelaran",
+   "about": "Asset loan cohort, first repayment cycle",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nI want to talk about the asset loan you received six months ago and what has happened since then. What steps did you take after receiving the asset to start or grow your business?"
+    ],
+    [
+     "person",
+     "After I got the freezer, I started selling frozen foods. I bought fish, chicken, and other things to sell."
+    ],
+    [
+     "tool",
+     "What kind of revenue is the business generating now from selling the frozen foods?"
+    ],
+    [
+     "person",
+     "I haven't really tracked it in detail, but it's enough to keep buying more stock and cover my daily needs. It's not a fixed amount every day."
+    ],
+    [
+     "tool",
+     "In a typical week, how much money does the business bring in?"
+    ],
+    [
+     "person",
+     "It's hard to say exactly. Some weeks are better than others, maybe 7,000 or 8,000 Naira on a good week. Other weeks it could be less."
+    ],
+    [
+     "tool",
+     "You are saying the weekly revenue is around 7,000 or 8,000 Naira in a good week, but it varies. What has been the single biggest obstacle to making repayments on the loan?"
+    ],
+    [
+     "person",
+     "The biggest problem was that I didn't know I was supposed to start paying back right away. I used the money I made in the first two months to buy more stock for the freezer. Nobody told me the repayment had already started."
+    ],
+    [
+     "tool",
+     "What support, if any, have you received from us since you took on the loan?"
+    ],
+    [
+     "person",
+     "I haven't received any support. No one has checked in with me or asked how the business is doing since I got the freezer."
+    ],
+    [
+     "tool",
+     "You are saying that you have received no support or check-ins since you got the freezer. The loan repayment has started, and you were not aware it would begin so soon.\n\nThe next thing that would be good to understand is the business itself. Which of these best describes the business that uses the freezer right now?"
+    ],
+    [
+     "person",
+     "I would say it's operating and growing steadily."
+    ],
+    [
+     "tool",
+     "What specific changes have you seen that tell you it is growing steadily?"
+    ],
+    [
+     "person",
+     "I'm able to buy more stock now and sell more. People know I have the frozen foods, so I get more customers coming to me."
+    ],
+    [
+     "tool",
+     "You are selling more and attracting more customers now.\n\nWhat will you do about the repayments now that you know they have started?"
+    ],
+    [
+     "person",
+     "I am paying them now. I'm behind by seven payments, but I started paying what I can."
+    ],
+    [
+     "tool",
+     "You have started making payments, even though you are seven payments behind.\n\nWhat is your job, what are you responsible for in it?"
+    ],
+    [
+     "person",
+     "I am a seller of frozen foods. I am responsible for buying the stock, keeping the freezer running, and selling to customers."
+    ],
+    [
+     "tool",
+     "That is what you are responsible for.\n\nBefore we close, what will you do about the seven missed payments, and by when?"
+    ]
+   ]
+  },
+  {
+   "at": "loans, yakubu, 1",
+   "person": "Yakubu Sani",
+   "about": "Asset loan cohort, first repayment cycle",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nThis conversation is about your asset loan and what has happened since you received the asset. What did you take on this asset loan to get?"
+    ],
+    [
+     "person",
+     "I took the loan for a tricycle."
+    ],
+    [
+     "tool",
+     "What is the business you are running with the tricycle?"
+    ],
+    [
+     "person",
+     "I use it to carry passengers and goods. Like a taxi."
+    ],
+    [
+     "tool",
+     "In a typical week, how much money does the business bring in?"
+    ],
+    [
+     "person",
+     "I do not know. I cannot say."
+    ],
+    [
+     "tool",
+     "What has been the single biggest obstacle to making repayments?"
+    ],
+    [
+     "person",
+     "The tricycle was stolen. I reported it to the police. I also told your field officer."
+    ],
+    [
+     "tool",
+     "When did you report it to the police?"
+    ],
+    [
+     "person",
+     "It was in the fourth month."
+    ],
+    [
+     "tool",
+     "The fourth month since you received the asset loan. What happened when you reported it to the police?"
+    ],
+    [
+     "person",
+     "They took my statement. I have not heard anything more from them."
+    ],
+    [
+     "tool",
+     "When did you tell your field officer the tricycle was stolen?"
+    ],
+    [
+     "person",
+     "I told him the same week it happened."
+    ],
+    [
+     "tool",
+     "What support did you get from us after you received the asset?"
+    ],
+    [
+     "person",
+     "None. Nobody offered any support."
+    ],
+    [
+     "tool",
+     "You described a situation where you received no support. What specifically exists from that work that we could point to?"
+    ],
+    [
+     "person",
+     "I received the tricycle. That is all."
+    ],
+    [
+     "tool",
+     "I have that you took out the loan for a tricycle.\n\nYou use the tricycle to carry passengers and goods.\n\nYou do not know how much money the business brings in during a typical week.\n\nYou reported to the police that your tricycle was stolen. You reported it to the police in the fourth month since you received the asset loan. They took your statement, and you have not heard anything more from them. You also told your field officer the same week the tricycle was stolen.\n\nYou received no support from us after you received the asset, other than the tricycle itself.\n\nYour check-in is finished, and what you said is saved."
+    ]
+   ]
+  },
+  {
+   "at": "loans, esther, 1",
+   "person": "Esther Udo",
+   "about": "Asset loan cohort, first repayment cycle",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nWhat was your understanding of how the loan and the machine were meant to work for you?"
+    ],
+    [
+     "person",
+     "I understood that the loan was for the borehole pump, and with the pump, I could sell water. The sales would then help me pay back the loan."
+    ],
+    [
+     "tool",
+     "What specifically about selling water with the pump makes it a struggle?"
+    ],
+    [
+     "person",
+     "It wasn't a struggle with the pump itself, but it took some time to get enough customers to make good sales."
+    ],
+    [
+     "tool",
+     "It took time to build a customer base for your water sales. In a typical week, how much money does the business bring in?"
+    ],
+    [
+     "person",
+     "We're getting roughly 25,000 naira a week in sales now."
+    ],
+    [
+     "tool",
+     "What would be the simplest thing to show those sales, like a daily log, a receipt book, or a bank statement?"
+    ],
+    [
+     "person",
+     "A daily log would be the simplest, I think. I write down how much water I sell each day."
+    ],
+    [
+     "tool",
+     "What support have you received from us since you took on the asset?"
+    ],
+    [
+     "person",
+     "I haven't received any support since I took on the pump."
+    ],
+    [
+     "tool",
+     "Even a quick check-in helps - where did [specific thing] land?"
+    ],
+    [
+     "person",
+     "I agree, a quick check-in would have been helpful."
+    ],
+    [
+     "tool",
+     "You are right that a quick check-in would have helped. What has been the single biggest obstacle to making your repayments?"
+    ],
+    [
+     "person",
+     "The biggest obstacle has been not having enough money from sales when the repayments were due. It took a while to build up enough customers to get steady income."
+    ],
+    [
+     "tool",
+     "I see that you mentioned it took some time to build up enough customers. Is there anything else that has held back the repayments?"
+    ],
+    [
+     "person",
+     "No, it was mainly just that slow start with getting customers. Once people knew I was selling water, business picked up."
+    ],
+    [
+     "tool",
+     "You have given me a clear picture of how the sales built up. What will you do about catching up on the repayments, and by when?"
+    ],
+    [
+     "person",
+     "I'm paying now, and I plan to keep paying every week. I can't say an exact date for being fully caught up, but I'm consistently making payments."
+    ],
+    [
+     "tool",
+     "You are consistently making payments now. I have that.\n\nYou also said earlier that you haven't received any support since you took on the pump. It sounds like you are managing the sales process well now.\n\nWhat is your job, what are you responsible for in it?"
+    ]
+   ]
+  },
+  {
+   "at": "cofounder, ada, 1",
+   "person": "Ada Nwosu",
+   "about": "A second founder joining, and what each of us owns",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nYou have spent two years carrying every part of this yourself, and bringing Tunde in as co-founder and CTO is a real shift. What are you relying on him to take off your plate that you have not explicitly agreed on yet?"
+    ],
+    [
+     "person",
+     "I'm relying on him to take over all the engineering work, definitely, and building out that team. I also really need him to handle the hiring for those technical roles."
+    ],
+    [
+     "tool",
+     "Have you explicitly agreed that with Tunde yet?"
+    ],
+    [
+     "person",
+     "No, not really in those exact words. We've talked about him being CTO and what that means, but I haven't specifically said \"you're taking over engineering\" or \"you're doing all the hiring for tech.\" It's more of an assumed thing."
+    ],
+    [
+     "tool",
+     "That is worth knowing - it means Tunde is working to his own read of the CTO role rather than yours, which is very common when you have carried it all yourself for two years.\n\nWhat would have to exist for you to know that handing over engineering and technical hiring is actually working?"
+    ],
+    [
+     "person",
+     "I'd need to see the product developing faster, with fewer bugs, and also that he's actually building out a strong engineering team. Like, good people coming on board."
+    ],
+    [
+     "tool",
+     "That gives a clear picture of what you want to see from Tunde. Since you have been doing all of it for two years, what are the specific parts you plan to keep for yourself?"
+    ],
+    [
+     "person",
+     "I'm definitely keeping the product direction. That's mine. I built this whole thing, so I need to guide where it's going. And I'll still handle all the customer relationships and the fundraising."
+    ],
+    [
+     "tool",
+     "Have you told Tunde that you are keeping product direction, customers, and fundraising?"
+    ],
+    [
+     "person",
+     "I haven't explicitly said \"I'm keeping product direction\" to him. We've talked about my role as CEO, and I think that implies product, but I haven't used that specific phrase with him in a conversation about scope. I have, however, talked about my ongoing work with customers and fundraising, and I think he understands that those are still largely my responsibilities."
+    ],
+    [
+     "tool",
+     "When the two of you disagree on something where product direction and engineering overlap, how have you agreed you will make the final call?"
+    ],
+    [
+     "person",
+     "We haven't actually discussed how we'll make final calls when we disagree. It's not something we've explicitly put in place yet."
+    ],
+    [
+     "tool",
+     "Across your own role as CEO, what are you responsible for day to day, and what does doing well look like to you?"
+    ],
+    [
+     "person",
+     "Day to day, I'm wearing a lot of hats still. I'm talking to customers, looking at the market, trying to figure out what to build next. I'm also still doing a lot of the fundraising conversations. Doing well looks like hitting our ARR targets and keeping our current customers happy, and obviously, growing. But also, for me, doing well is still feeling like I'm leading the vision for the product."
+    ],
+    [
+     "tool",
+     "Before you sign, is there anything else about what each of you owns or how you will work together that is still on your mind?"
+    ],
+    [
+     "person",
+     "Well, I'm just a little worried about how it's all going to work in practice. I've been doing this for two years by myself, and it's my baby, you know? I'm afraid of being pushed out of the thing I built."
+    ],
+    [
+     "tool",
+     "Carrying the whole company for two years makes that fear completely natural. Before you sign, what specific conversation or written scope will you put in front of Tunde so this does not stay unsaid?"
+    ],
+    [
+     "person",
+     "I need to have a really clear conversation with him about product direction, specifically. I need to make it explicit that while he's responsible for the engineering and building, the overall vision and strategic direction of the product is mine. And we need to define how we'll handle disagreements, especially where those two things intersect. I think a written agreement outlining these responsibilities and the decision-making process would be really important.\n\nI'm done."
+    ],
+    [
+     "tool",
+     "That is a lot to read. To put the numbers, dates, decisions and questions in it on this check-in, paste it into Ask A second founder joining, and what each of us owns 1798824669496. It will say back what it found, and nothing is saved until you say yes.\n\nYou have spent two years carrying every part of the work yourself, and you are keeping product direction, all customer relationships, and fundraising, while day to day you are talking to customers, looking at the market, figuring out what to build next, and having fundraising conversations. You have talked with Tunde about him being CTO and what that means, and you have talked with him about your ongoing work with customers and fundraising, which you think he understands are still largely your responsibilities.\n\nYou are relying on Tunde to take over all the engineering work, build out that team, and handle the hiring for technical roles, but you have not specifically agreed those tasks in those exact words, leaving them assumed. You have not explicitly told Tunde using the phrase that you are keeping product direction, though you feel your CEO role implies it, and the two of you have not discussed or put in place how you will make final calls when you disagree where product direction and engineering overlap.\n\nWhat comes next is you need to have a clear conversation with Tunde to make explicit that while he is responsible for engineering and building, the overall vision and strategic direction of the product is yours, define how the two of you will handle disagreements where product direction and engineering intersect, and put together a written agreement outlining those responsibilities and that decision-making process before you sign.\n\nYour check-in is finished, and what you said is saved."
+    ]
+   ]
+  },
+  {
+   "at": "cofounder, tunde, 1",
+   "person": "Tunde Bakare",
+   "about": "A second founder joining, and what each of us owns",
+   "turns": [
+    [
+     "tool",
+     "This takes about ten minutes. You can stop any time.\n\nBefore anything else, so I ask you the right things: is this check-in about you, or do you work alongside the person it is about? One line is enough."
+    ],
+    [
+     "person",
+     "This check-in is about me."
+    ],
+    [
+     "tool",
+     "This check-in is to build your own account of joining as co-founder and CTO alongside Ada, in your own words.\n\nWhat did you understand your role in this to be, before anyone else's version?"
+    ],
+    [
+     "person",
+     "My understanding, from a conversation I had with Ada in March, was that I would be running the product side of things.\n\nI also understood that my role would involve setting up and leading the engineering function."
+    ],
+    [
+     "tool",
+     "What are you relying on Ada to cover?"
+    ],
+    [
+     "person",
+     "I'm relying on Ada to cover the overall strategic direction of the company.\n\nMy understanding is also that she will be covering the commercial and operational aspects."
+    ],
+    [
+     "tool",
+     "Have you told Ada explicitly that you are relying on her for the strategic direction, commercial, and operations?"
+    ],
+    [
+     "person",
+     "No, I have not told Ada that explicitly.\n\nIt was my assumption that those areas would remain her focus, given her existing role for the past two years."
+    ],
+    [
+     "tool",
+     "Separately, what do you think Ada believes you are here to build?"
+    ],
+    [
+     "person",
+     "I believe Ada expects me to build the engineering team.\n\nAnd to build out the product itself."
+    ],
+    [
+     "tool",
+     "How do you expect the two of you will decide things when you disagree?"
+    ],
+    [
+     "person",
+     "That hasn't been explicitly discussed yet.\n\nI would anticipate that we would discuss it, and hopefully reach a consensus.\n\nIf not, for product matters, my understanding was I would have the final say."
+    ],
+    [
+     "tool",
+     "And outside of product matters, who do you anticipate would have the final say if you cannot reach consensus?"
+    ],
+    [
+     "person",
+     "Outside of product matters, I haven't specifically considered that.\n\nMy assumption would be Ada, given her tenure and role for the past two years."
+    ],
+    [
+     "tool",
+     "Is there anything else on your mind about stepping into this role with Ada?"
+    ],
+    [
+     "person",
+     "I think it's important to formalize the division of responsibilities, especially regarding product ownership.\n\nMy understanding from our conversation in March was quite clear on that front.\n\nI'm ready to begin. I am done."
+    ],
+    [
+     "tool",
+     "Thank you, but nothing specific came in this time.\n\nYour check-in is finished, and what you said is saved."
+    ]
+   ]
+  },
+  {
+   "at": "whatsapp, duty, 1",
+   "person": "Musa Bello",
+   "about": "Federal liaison test",
+   "turns": [
+    [
+     "person",
+     "[taps Start]"
+    ],
+    [
+     "tool",
+     "This is the first session of your check-in for \"Federal liaison test\".\n\nYou can stop at any time, or ask me something else, in your own words.\n\nTo see where things stand across the ministries and agencies, what open requests, incoming letters, or duty exemption applications do you currently have on your desk? A list of the reference numbers, a forwarded message, or a photo of your tracker works fine."
+    ],
+    [
+     "person",
+     "Kanem Fertilizer Batch 2, FMF-901-21, was approved on 14 December. We sent them the invoice for the 5% charge the same day and they have not paid. Kanem Cement Batch 7, FMF-902-34, is with the Assistant Director. Kanem Cement Batch 8, FMF-902-35, is with the Minister."
+    ],
+    [
+     "tool",
+     "For Kanem Fertilizer Batch 2, who needs to pay that 5% charge?"
+    ],
+    [
+     "person",
+     "I submitted a revalidation for Kanem Sugar today, FMF-903-05-RV."
+    ],
+    [
+     "tool",
+     "Got it. For that Kanem Sugar revalidation, FMF-903-05-RV, whose desk is it currently on?"
+    ],
+    [
+     "person",
+     "I submitted the revalidation for Kanem Sugar today."
+    ],
+    [
+     "tool",
+     "Understood, since it was just submitted today. For Kanem Cement Batch 7 (FMF-902-34), since when has it been with the Assistant Director?"
+    ],
+    [
+     "person",
+     "It has been with the Assistant Director since 17 December."
+    ],
+    [
+     "tool",
+     "Thank you. For Kanem Cement Batch 8 (FMF-902-35), since when has it been with the Minister?"
+    ],
+    [
+     "person",
+     "It has been with the Minister since 21 December."
+    ],
+    [
+     "tool",
+     "Got it. Going back to Kanem Fertilizer Batch 2 (FMF-901-21), who needs to pay that 5% charge?"
+    ],
+    [
+     "person",
+     "Kanem Fertilizer needs to pay."
+    ],
+    [
+     "tool",
+     "For Kanem Cement Batch 7 (FMF-902-34), is it a new application or a revalidation?"
+    ],
+    [
+     "person",
+     "I do not know."
+    ],
+    [
+     "tool",
+     "Understood. For Kanem Cement Batch 8 (FMF-902-35), is that one a new application or a revalidation?"
+    ],
+    [
+     "person",
+     "I do not know."
+    ],
+    [
+     "tool",
+     "For Kanem Cement Batch 7 (FMF-902-34), when was it submitted?"
+    ],
+    [
+     "person",
+     "I do not know."
+    ],
+    [
+     "tool",
+     "For Kanem Cement Batch 8 (FMF-902-35), do you know when it was submitted?"
+    ],
+    [
+     "person",
+     "I do not know."
+    ],
+    [
+     "tool",
+     "For Kanem Fertilizer Batch 2 (FMF-901-21), what have you done so far to chase up that payment from Kanem Fertilizer?"
+    ],
+    [
+     "person",
+     "I sent them the invoice for the 5% charge on 14 December. They have not paid. I will email their finance team again on Tuesday."
+    ],
+    [
+     "tool",
+     "For Kanem Cement Batch 7 (FMF-902-34), what has been done so far to follow up with the Assistant Director?"
+    ],
+    [
+     "person",
+     "I do not know."
+    ],
+    [
+     "tool",
+     "For Kanem Cement Batch 8 (FMF-902-35), what has been done so far to follow up with the Minister's office?"
+    ],
+    [
+     "person",
+     "I do not know."
+    ],
+    [
+     "tool",
+     "For Kanem Fertilizer Batch 2 (FMF-901-21), what will you do if their finance team does not respond after Tuesday's email?"
+    ],
+    [
+     "person",
+     "I do not know."
+    ],
+    [
+     "tool",
+     "From what you have told me, most of your work is working with government offices on duty exemptions. Is that right? If not, tell me in your own words what you do."
+    ],
+    [
+     "person",
+     "Okay, session done"
+    ],
+    [
+     "tool",
+     "You sent the invoice for the 5% charge on Kanem Fertilizer Batch 2, FMF-901-21, on Monday 14 December 2026, which was approved that same day, and you submitted the revalidation for Kanem Sugar, FMF-903-05-RV, on Friday 1 January.\n\nKanem Fertilizer Batch 2, FMF-901-21, is waiting on Kanem Fertilizer to pay the 5% charge invoice. Kanem Cement Batch 7, FMF-902-34, has been with the Assistant Director since Thursday 17 December 2026. Kanem Cement Batch 8, FMF-902-35, has been with the Minister since Monday 21 December 2026. Kanem Sugar revalidation, FMF-903-05-RV, is waiting after being submitted on Friday 1 January.\n\nOn Tuesday 5 January, you will email the finance team at Kanem Fertilizer again about the payment for Kanem Fertilizer Batch 2, FMF-901-21.\n\nIf anything is missing or wrong, write it here and I will put it right.\n\nYour check-in is finished, and what you said is saved."
+    ]
+   ]
+  },
+  {
+   "at": "whatsapp, letters, 1",
+   "person": "Halima Yusuf",
+   "about": "Federal liaison test",
+   "turns": [
+    [
+     "person",
+     "[taps Start]"
+    ],
+    [
+     "tool",
+     "This is about Kanem Group test, so it goes there, and so does what you write next. Write \"switch\" to choose again."
+    ],
+    [
+     "tool",
+     "This is the first session of your check-in for \"Federal liaison test\".\n\nYou can stop at any time, or ask me something else, in your own words.\n\nTo get started, what letters, agency requests, or duty exemption applications are currently open on your desk? A list, photo, or forwarded message is plenty."
+    ],
+    [
+     "person",
+     "Two letters came in today. The Ministry of Trade invited our Group President to a sugar policy meeting on Thursday 21 January. They want a reply by Friday 15 January. The Abuja Journalists Association asked us to sponsor a football tournament, no date given. I sent both to the Group President's office this morning."
+    ],
+    [
+     "tool",
+     "Has the Group President's office answered yet on the Ministry of Trade invitation?"
+    ],
+    [
+     "person",
+     "Global Trade asked us to help with a SONCAP for Kanem Cement, number IMP0127000101S. The portal says the HS codes do not match the PAAR. I sent the screenshots to our contact at SON."
+    ],
+    [
+     "tool",
+     "Thank you. What are you waiting for back from SON?"
+    ],
+    [
+     "person",
+     "I am waiting for a reply about the SONCAP for Kanem Cement. I sent them screenshots."
+    ],
+    [
+     "tool",
+     "Is there any fee or amount to pay on the Kanem Cement SONCAP request?"
+    ],
+    [
+     "person",
+     "I do not know. The portal said the HS codes did not match the PAAR."
+    ],
+    [
+     "tool",
+     "Understood. What will you do next if your contact at SON does not reply?"
+    ],
+    [
+     "person",
+     "I will call them on Tuesday. If there is still no reply, I will escalate to my team lead."
+    ],
+    [
+     "tool",
+     "Has the Group President's office come back to you yet on the Abuja Journalists Association request?"
+    ],
+    [
+     "person",
+     "No, Maryam has not answered yet."
+    ],
+    [
+     "tool",
+     "From what you have told me, most of your work is handling letters, invitations, and regulatory agency requests for our companies. Is that right? If not, tell me in your own words what you do."
+    ],
+    [
+     "person",
+     "I handle letters, invitations, and regulatory agency requests. I also follow up with internal and external parties."
+    ],
+    [
+     "tool",
+     "Is there anything else open across your letters, agency requests, or exemptions?"
+    ],
+    [
+     "person",
+     "I do not handle duty exemptions. Nothing else is open right now."
+    ],
+    [
+     "tool",
+     "You sent two letters to the Group President's office this morning: an invitation from the Ministry of Trade for the Group President to attend a sugar policy meeting on Thursday 21 January, which needs a reply by Friday 15 January, and a request from the Abuja Journalists Association to sponsor a football tournament, with no date given. For the SONCAP request for Kanem Cement from Global Trade, number IMP0127000101S, where the portal says the HS codes do not match the PAAR and you do not know if there is a fee or amount to pay, you sent the screenshots to your contact at SON.\n\nYou are waiting for Maryam in the Group President's office to answer on the Ministry of Trade invitation and the Abuja Journalists Association sponsorship request, and you are waiting for a reply from your contact at SON about the SONCAP for Kanem Cement.\n\nOn Tuesday, you will call your contact at SON about the Kanem Cement SONCAP, and if there is still no reply, you will escalate it to your team lead.\n\nIf anything is missing or wrong, write it here and I will put it right.\n\nYour check-in is finished, and what you said is saved."
+    ]
+   ]
+  },
+  {
+   "at": "whatsapp, assembly, 1",
+   "person": "Ladi Danjuma",
+   "about": "National Assembly test",
+   "turns": [
+    [
+     "person",
+     "[taps Start]"
+    ],
+    [
+     "tool",
+     "This is the first session of your check-in for \"National Assembly test\".\n\nYou can stop at any time, or ask me something else, in your own words.\n\nIf you have any papers or notices on them, a photo, a file, or a forwarded message works well.\n\nWhere would you like to start?"
+    ],
+    [
+     "person",
+     "The Senate Committee on Trade wrote to Kanem Sugar today. They want our production figures for 2026 by Wednesday 13 January. I sent the letter to headquarters this morning."
+    ],
+    [
+     "tool",
+     "Thank you, I have recorded that. What happens next on this letter?"
+    ],
+    [
+     "person",
+     "I will ask headquarters again on Tuesday."
+    ],
+    [
+     "tool",
+     "Thank you. Is there any other matter in the Senate or the House of Representatives affecting the company right now?\n\nFrom what you have told me, most of your work is working with government offices. If not, tell me in your own words what you do."
+    ],
+    [
+     "person",
+     "No, nothing else. My work is with government offices."
+    ],
+    [
+     "tool",
+     "Is there anything else you would like to add?"
+    ],
+    [
+     "person",
+     "Nothing more."
+    ],
+    [
+     "tool",
+     "You sent the letter from the Senate Committee on Trade to headquarters this morning, after they wrote to Kanem Sugar today requesting the production figures for 2026.\n\nThe production figures are wanted by the Senate Committee on Trade by Wednesday 13 January.\n\nYou will ask headquarters again on Tuesday 5 January.\n\nIf anything is missing or wrong, write it here and I will put it right.\n\nYour check-in is finished, and what you said is saved."
+    ]
+   ]
+  }
+ ]
+}
