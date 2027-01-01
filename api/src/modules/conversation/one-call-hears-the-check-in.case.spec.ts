@@ -19,7 +19,7 @@ const switchOff = () => { for (const [k, v] of Object.entries(was)) if (v === un
 const turnOf = (o: Record<string, unknown> = {}) => ({
   they_mean: 'Batch 7 is with the Assistant Director.',
   items: [{ id: 'i1', item: 'Batch 7', known: [{ words: 'Batch 7 is with the Assistant Director', owner: 'Assistant Director' }], not_known: [], still_open: ['since when'] }],
-  they_asked_you: false, corrected_you: false, pass_it_on: false, ends: 'no', next: { item: 'i1', asks: ['since_when'] },
+  not_answered: [], they_asked_you: false, corrected_you: false, pass_it_on: false, ends: 'no', next: { item: 'i1', asks: ['since_when'] },
   reply: 'Since when has Batch 7 been with them?', ...o,
 });
 const anythingElse = { next: { item: '', asks: ['anything_else'] }, reply: 'Thank you. Is there anything else?' };
@@ -69,18 +69,18 @@ describe('with the switch on, one call hears the message and writes the reply', 
   it('keeps the list with the reply, each thing known in his own words, and hands it back with the next message', async () => {
     const h = musa('I do not know.', [turnOf({ items: [
       { id: 'i1', item: 'Batch 7', known: [{ words: 'batch 7 is with the Assistant Director' }, { words: 'It was approved on Friday' }], not_known: [], still_open: ['since when'] },
-      { id: 'i2', item: 'Batch 8', known: [{ words: 'Batch 8 is with the Minister.' }], not_known: [{ what: 'the next step', for_all: false }], still_open: [] },
+      { id: 'i2', item: 'Batch 8', known: [{ words: 'Batch 8 is with the Minister.' }], not_known: ['the next step'], still_open: [] },
     ] })]);
     await h.send();
     const kept = h.row.whatWeHave;
     /* What he never wrote is not kept as his. */
     expect(kept.claims.map((c: any) => [c.item, c.said])).toEqual([['i1', 'Batch 7 is with the Assistant Director'], ['i2', 'Batch 8 is with the Minister']]);
-    expect(kept.items[1]).toEqual({ id: 'i2', item: 'Batch 8', notKnown: [{ what: 'the next step', forAll: false }], stillOpen: [] });
+    expect(kept.items[1]).toEqual({ id: 'i2', item: 'Batch 8', notKnown: ['the next step'], stillOpen: [] });
     expect(kept.put).toEqual([{ item: 'i1', asks: 'since_when' }]);
     const next = musa('Since 17 December', [turnOf({ next: { item: 'i1', asks: ['next_step'] }, reply: 'What will you do next about Batch 7?' })], { soFar: kept });
     await next.send();
     expect(next.ours()[0].system).toContain('i2, Batch 8. They said: "Batch 8 is with the Minister" They cannot say: the next step.');
-    expect(next.ours()[0].system).toContain('never asked again: i1 since_when.');
+    expect(next.ours()[0].system).toContain('asked once more at most: i1 since_when.');
   });
 
   it('a question put before, in any words, is not sent: it is asked to move on, once', async () => {
@@ -94,8 +94,26 @@ describe('with the switch on, one call hears the message and writes the reply', 
 
   it('a question he asks us leaves ours open, so it may be put back after the answer', async () => {
     const soFar = { ...nothingYet(), put: [{ item: 'i1', asks: 'since_when' }] };
-    const h = musa('Who will read this?', [turnOf({ they_asked_you: true, reply: 'Your lead reads it. Since when has Batch 7 been with them?' })], { soFar });
+    const h = musa('Who will read this?', [turnOf({ they_asked_you: true, not_answered: [{ item: 'i1', asks: 'since_when' }], reply: 'Your lead reads it. Since when has Batch 7 been with them?' })], { soFar });
     expect((await h.send()).reply).toContain('Since when has Batch 7 been with them?');
+    expect(h.ours()).toHaveLength(1);
+  });
+
+  /* Musa was asked who pays the 5% invoice, told us about another file, and was never asked again (1 January 2027). */
+  it('a question he passed over is asked once more before he is asked whether there is anything else, and not a third time', async () => {
+    const passedOver = { not_answered: [{ item: 'i1', asks: 'since_when' }] };
+    const once = musa('I submitted another one today.', [turnOf({ ...anythingElse, ...passedOver }), turnOf({ ...passedOver, reply: 'And from which day has Batch 7 been with them?' })], { soFar: { ...nothingYet(), put: [{ item: 'i1', asks: 'since_when' }] } });
+    expect((await once.send()).reply).toBe('And from which day has Batch 7 been with them?');
+    expect(once.ours()[1].system).toContain('ask once more');
+    expect(once.row.whatWeHave.put).toHaveLength(2);
+    const twice = musa('I submitted another one today.', [turnOf({ ...anythingElse, ...passedOver })], { soFar: once.row.whatWeHave });
+    expect((await twice.send()).reply).toContain('Is there anything else?');
+    expect(twice.ours()).toHaveLength(1);
+  });
+
+  it('a question he passed over does not keep him when he says he is done', async () => {
+    const h = musa('Done.', [turnOf({ ...closing, ends: 'they_said_they_are_done', not_answered: [{ item: 'i1', asks: 'since_when' }] })], { soFar: { ...nothingYet(), put: [{ item: 'i1', asks: 'since_when' }] } });
+    await h.send();
     expect(h.ours()).toHaveLength(1);
   });
 
@@ -289,27 +307,6 @@ describe('what the call is asked for and how it is read', () => {
     expect(withTheList(before, turn([]), theirs, 1, false).items).toEqual([]);
     expect(THE_ONE_TURN_SCHEMA.input_schema.properties.items.description).toMatch(/^Everything they are handling/);
     expect(theListSoFar(before)).toContain('bring the list up to date from the whole conversation');
-  });
-
-  /* Musa was asked for the type and then the submission date of each batch in turn, and said "I do not know" nine times (1 January 2027). */
-  it('a detail they do not know, and would not know of their other things, is not asked about those: it is asked for another question once', async () => {
-    const items = (for_all: boolean) => [
-      { id: 'i1', item: 'Batch 7', known: [], not_known: [{ what: 'the day it was submitted', for_all }], still_open: [] },
-      { id: 'i2', item: 'Batch 8', known: [], not_known: [], still_open: ['what was tried'] },
-    ];
-    const asks = (item: string, not_known: string, reply: string) => ({ next: { item, asks: ['something_else_about_it'], not_known }, reply });
-    const another = turnOf({ items: items(true), next: { item: 'i2', asks: ['what_was_tried'], not_known: '' }, reply: 'What have you tried for Batch 8?' });
-    const put = async (first: any) => {
-      const extract = jest.fn().mockResolvedValueOnce(first).mockResolvedValue(another);
-      const turn = (await theOneTurn({ extract }, { system: 's', history: [], soFar: null }))!;
-      return { raw: turn.raw, tries: extract.mock.calls.length, turn };
-    };
-    expect(await put(turnOf({ items: items(true), ...asks('i2', 'The day it was submitted', 'When was Batch 8 submitted?') }))).toMatchObject({ raw: 'What have you tried for Batch 8?', tries: 2 });
-    expect(await put(turnOf({ items: items(false), ...asks('i1', 'the day it was submitted', 'When was Batch 7 submitted?') }))).toMatchObject({ raw: 'What have you tried for Batch 8?', tries: 2 });
-    /* About that one thing alone, it says nothing about the other. */
-    expect(await put(turnOf({ items: items(false), ...asks('i2', 'the day it was submitted', 'When was Batch 8 submitted?') }))).toMatchObject({ raw: 'When was Batch 8 submitted?', tries: 1 });
-    const { turn } = await put(another);
-    expect(theListSoFar(withTheList(null, turn, [SAID], 1, true))).toContain('They cannot say: the day it was submitted (nor for their other things).');
   });
 
   it('a new list replaces the old one, so nothing is kept twice, and only a question that reached them counts as asked', async () => {
