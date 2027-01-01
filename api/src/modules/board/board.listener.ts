@@ -495,6 +495,8 @@ export class BoardListener {
         /* A file's reading of an item already on record adds what it gives, and never its stage or whose it is: the document's filing owns
            the step it shows (proof-filed-on-its-item.ts), and a file names nobody (the 21 December demo run, F4.E1). */
         .map((r) => (aFile && r.sameAs ? { ...r, stage: null, ownerParticipantId: '', ownerNamed: false, merges: [] } : r));
+      /* What was offered beside what was kept, so a reading that gave nothing and one whose records were all refused are not the same silence. */
+      this.logger.log(`Kept ${kept.length} of the ${answer.records?.length ?? 0} record(s) of ${kind} offered from check-in ${e.checkInId}.`);
       const speakerOf = new Map(lines.map((l: any) => [l.id, l.participantId]));
       /*
        * WHICH CHECK-IN SAID EACH OF A DEAL'S FOUR CRITERIA (Hafsah's answer to Needs Hafsah 7; a-deals-four-criteria): the need,
@@ -712,7 +714,6 @@ export class BoardListener {
       }
       await theOnesNoLongerRead();
       await endTheWaitsThisReadingEnds();
-      this.logger.log(`Kept ${kept.length} record(s) of ${kind} from check-in ${e.checkInId}.`);
       await linkTheWaitsToTheirItems(this.prisma, e.groundId, { itemOfLine });
       if (isASalesKind(kind)) await this.fileTheBuyingDatesSaid(e.groundId, lines, saidIn);
       return cameOnRecord;

@@ -378,6 +378,14 @@ describe('records are read from what somebody said, and never invented', () => {
     expect(onlyRecordsTheLinesSay('sales org', [{ lineId: 'e1', kind: 'deal', name: 'Eastside Foods', stage: 'Signed' }], LINES, null)[0].stage).toBeNull();
   });
 
+  /* The office's instructions asked for a letter "by who sent it and what it is about", and a name with a word the line does not have is refused. */
+  it("an office's letter is kept under the sender the line names, as its instructions now say, and refused under a word the line does not have", () => {
+    const line = [{ id: 'e1', participantId: 'p-rukia', text: 'The Ministry of Works wrote to us about the road levy on 30 December.' }];
+    const named = (name: string) => onlyRecordsTheLinesSay("an office's open items", [{ lineId: 'e1', kind: 'office item', name }], line, null).map((r) => r.name);
+    expect(named('Ministry of Works')).toEqual(['Ministry of Works']);
+    expect(named('letter from the Ministry of Works')).toEqual([]);
+  });
+
   it('when a check-in completes, writes a new deal once and moves an existing one on', async () => {
     const created: any[] = [];
     const updated: any[] = [];
