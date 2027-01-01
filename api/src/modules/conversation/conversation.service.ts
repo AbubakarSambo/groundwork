@@ -8106,9 +8106,9 @@ ${told}` : '';
   private readonly openRoundReads = new Map<string, ReturnType<typeof setTimeout>>();
   /** Somebody who has just written is not quiet: the read waits for the quiet after this message, and never runs beside the reply to it. */
   private theyAreWriting(checkInId: string): void {
-    const before = this.openRoundReads?.get(checkInId);
+    const before = this.openRoundReads.get(checkInId);
     if (before) THE_CLOCK.clear(before);
-    this.openRoundReads?.delete(checkInId);
+    this.openRoundReads.delete(checkInId);
   }
   readTheOpenRoundSoon(checkInId: string): void {
     this.theyAreWriting(checkInId);

@@ -12,6 +12,7 @@ import { ALateAnswerIsSentWhenReady, AN_ANSWER_IS_LATE, THE_ANSWER_IS_LATE, THE_
  */
 function aConversationWhoseModelIs(late: 'late' | 'refused', lastTurn: 'PERSON' | 'AI' = 'PERSON') {
   const s: any = Object.create(ConversationService.prototype);
+  s.openRoundReads = new Map();
   const emitted: any[] = [];
   s.logger = { log: () => {}, warn: () => {}, error: () => {} };
   s.events = { emit: (name: string, payload: any) => emitted.push({ name, payload }) };
