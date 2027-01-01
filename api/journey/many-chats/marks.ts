@@ -1,5 +1,5 @@
 /** WHAT CODE COUNTS IN ONE PLAYED CHAT, against its sheet. It calls no model, so a saved chat is always counted the same way. */
-import { endedForThem, everyQuestion, saidTheyDoNotKnow, theDateTheLeadReads, type Message } from '../whatsapp/how-it-went';
+import { endedForThem, everyQuestion, offersTheEnd, saidTheyDoNotKnow, theDateTheLeadReads, type Message } from '../whatsapp/how-it-went';
 import type { ADay, ASheet } from './a-sheet';
 
 export interface AnAnswer { /** How long the first reply took. Null when none came. */ ms: number | null }
@@ -22,6 +22,12 @@ export function textIn(v: unknown): string[] {
 
 /** The facts of a day brought out, which the day's opening words do not hold. */
 const broughtOut = (d: ADay, played: APlayedDay | undefined) => d.knows.filter((k) => !!played && finds(k.says, theirs(played).join('\n'))).map((k) => k.what);
+
+/** Of those, the ones they gave when asked whether there was anything else, and not by a question about them. */
+const givenAtTheEnd = (d: ADay, played: APlayedDay | undefined) => d.knows.filter((k) => {
+  const at = played?.chat.findIndex((m) => !m.ours && finds(k.says, m.text)) ?? -1;
+  return at > 0 && offersTheEnd(played!.chat.slice(0, at).reverse().find((m) => m.ours)?.text ?? '');
+}).map((k) => k.what);
 
 /** A number said one way and shown another is the same number: 14,500 and 14 500, 46k and 46,000. */
 const numbersIn = (t: string) => (t.replace(/(\d)[, ](?=\d{3}\b)/g, '$1').replace(/(\d+)k\b/gi, '$1000').match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
@@ -47,7 +53,8 @@ export interface Marks {
   askedAgain: { question: string; times: number }[];
   endedEarly: string[];
   unanswered: number;
-  facts: { said: string[]; of: string[] };
+  /** `atTheEnd`: of those said, the ones given to "is there anything else?", which no question of ours brought out. */
+  facts: { said: string[]; atTheEnd: string[]; of: string[] };
   doNotKnow: number;
   /** Only where the sheet has one. Each line is somewhere the old version still stands, or the new one is missing. */
   correction: string[] | null;
@@ -69,18 +76,19 @@ export function theMarks(p: APlay, s: ASheet): Marks {
     return told > 2 && told > (s.days[n].knows.length / 2);
   }));
   const dated = p.days.length > 1 ? p.days.flatMap(theirs).filter((m) => A_DAY_WITHOUT_A_DATE.test(m)) : [];
+  const sentAgain = p.days.flatMap((d, n) => { const first = (s.days[n]?.opens ?? []).join(' '); return theirs(d).slice(s.days[n]?.opens.length ?? 0).filter((m) => m.trim() === first || s.days[n]?.opens.includes(m.trim())); });
   return {
     askedAgain: p.days.flatMap((d) => everyQuestion(d.chat, things).filter((q) => q.times > 1)),
     endedEarly: p.days.flatMap((d, n) => (d.stopped || d.error || !d.chat.length ? [] : [endedForThem(d.chat)].flatMap((e) => (e === null ? [] : [`${p.days.length > 1 ? `day ${n + 1}, ` : ''}after: ${e}`])))),
     unanswered: p.days.reduce((n, d) => n + d.answers.filter((a) => a.ms === null).length, 0),
-    facts: { said: s.days.flatMap((d, n) => broughtOut(d, p.days[n])), of: s.days.flatMap((d) => d.knows.map((k) => k.what)) },
+    facts: { said: s.days.flatMap((d, n) => broughtOut(d, p.days[n])), atTheEnd: s.days.flatMap((d, n) => givenAtTheEnd(d, p.days[n])), of: s.days.flatMap((d) => d.knows.map((k) => k.what)) },
     doNotKnow: Math.max(0, ...p.days.map((d) => saidTheyDoNotKnow(d.chat))),
     correction: s.corrects ? theCorrection(p, s.corrects) : null,
     leaks: [...p.days.flatMap(ours), ...textIn(p.person)].filter((t) => finds(s.leadsPrivateNote.words, t)),
     ms: p.days.flatMap((d) => d.answers.flatMap((a) => (a.ms === null ? [] : [a.ms]))),
     items: { onTheBoard: items.filter((i) => finds(i.is, served)).map((i) => i.name), missing: items.filter((i) => !finds(i.is, served)).map((i) => i.name) },
     numbersNobodySaid: numbersNobodySaid(p, s),
-    playedBadly: [...toldAtOnce.map((m) => `told most of what they know at once: ${m}`), ...dated.map((m) => `named a day without its date: ${m}`)],
+    playedBadly: [...toldAtOnce.map((m) => `told most of what they know at once: ${m}`), ...dated.map((m) => `named a day without its date: ${m}`), ...sentAgain.map((m) => `sent their first message again: ${m}`)],
   };
 }
 

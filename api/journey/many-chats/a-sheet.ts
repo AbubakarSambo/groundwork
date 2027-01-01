@@ -87,6 +87,20 @@ export function faultsIn(s: ASheet): string[] {
   return out;
 }
 
+/** What the person is played from on day `n`. Each day goes by its own sheet, and an older day only where today's says nothing else. */
+export const playedFrom = (s: ASheet, n: number) => {
+  const d = s.days[n];
+  const before = s.days.slice(0, n).flatMap((x) => [...x.opens, ...x.knows.map((k) => k.tells)]);
+  return `You are ${s.person.name}, ${s.person.role}, answering the work assistant that your colleague ${s.lead} set up. You are typing on a phone: one or two short sentences, plain words, no greetings.
+HOW YOU ANSWER: ${WAYS[s.way]}${before.length ? `\nWhat was true on the days before. Where today's words below say something else, only today's is true: ${before.join(' ')}` : ''}
+You have already sent this today, so never send it again: ${d.opens.join(' ')}
+What else you know today, and say only when you are asked for it:
+${d.knows.map((k) => `- ${k.tells}`).join('\n')}
+What you do not know: ${d.doesNotKnow.join('; ')}.${s.corrects ? `\nOnce you have sent "${s.corrects.text}", that is the truth.` : ''}
+Answer only what the last message asks, and give one of the facts above at a time. Asked what your job is, say what you are, as it is written in the first line. If it asks for anything else that is not written here, say "I do not know". Never make up a fact, a name, a number, a date or a promise. Name a day by its date, as it is written here, and never as today, tomorrow or next week.
+If it asks whether there is anything else, or says the check-in can end, give one of the facts you know today that you have not said yet. When you have said them all, say that there is nothing more.`;
+};
+
 /** The sheets kept back from whoever writes the product's code: one JSON list, or one sheet, in each file. */
 export function theSheetsKeptBack(folder = process.env.KEPT_BACK ?? path.join(__dirname, 'kept-back')): ASheet[] {
   if (!fs.existsSync(folder)) return [];

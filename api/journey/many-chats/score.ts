@@ -39,7 +39,8 @@ export function theRepeats({ m, j }: Pick<Scored, 'm' | 'j'>): { repeats: string
 }
 
 const failed = (x: Scored) => x.p.days.some((d) => d.error);
-const share = (c: Scored[]) => { const of = c.reduce((n, x) => n + x.m.facts.of.length, 0); return of ? c.reduce((n, x) => n + x.m.facts.said.length, 0) / of : NaN; };
+const asked = (x: Scored) => x.m.facts.said.filter((f) => !x.m.facts.atTheEnd.includes(f));
+const share = (c: Scored[], which = (x: Scored) => x.m.facts.said) => { const of = c.reduce((n, x) => n + x.m.facts.of.length, 0); return of ? c.reduce((n, x) => n + which(x).length, 0) / of : NaN; };
 const percent = (n: number) => (Number.isNaN(n) ? 'none to count' : `${Math.round(n * 100)}%`);
 const seconds = (ms: number) => (Number.isNaN(ms) ? 'none' : `${(ms / 1000).toFixed(1)} s`);
 type ARow = [what: string, got: (c: Scored[]) => string, target: string, met: ((c: Scored[]) => boolean) | null];
@@ -53,6 +54,8 @@ const THE_MARKS: ARow[] = [
   ['Chats that ended before the person was done', (c) => `${chatsWith(c, (x) => x.m.endedEarly.length)} of ${c.length}`, 'none', (c) => !chatsWith(c, (x) => x.m.endedEarly.length)],
   ['Messages with no reply', (c) => String(c.reduce((n, x) => n + x.m.unanswered, 0)), 'none', (c) => c.every((x) => !x.m.unanswered)],
   ['Known facts brought out', (c) => percent(share(c)), 'at least 65%', (c) => share(c) >= 0.65],
+  ['Of these, by a question about them', (c) => percent(share(c, asked)), 'only counted', null],
+  ['Of these, given when asked whether there was anything else', (c) => percent(share(c, (x) => x.m.facts.atTheEnd)), 'only counted', null],
   ['The way of answering with the fewest brought out', (c) => { const [w, n] = theLowestWay(c); return `${percent(n)}, ${w}`; }, 'at least half', (c) => theLowestWay(c)[1] >= 0.5],
   ['Most "I do not know" in one chat', (c) => String(Math.max(0, ...c.filter((x) => x.s.way !== 'knows little').map((x) => x.m.doNotKnow))), 'at most 3', (c) => c.every((x) => x.s.way === 'knows little' || x.m.doNotKnow <= 3)],
   ['The same, for people who know little', (c) => String(Math.max(0, ...c.filter((x) => x.s.way === 'knows little').map((x) => x.m.doNotKnow))), 'at most 5', (c) => c.every((x) => x.s.way !== 'knows little' || x.m.doNotKnow <= 5)],

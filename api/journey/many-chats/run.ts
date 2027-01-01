@@ -25,7 +25,7 @@ import { whatTheStoredReportHasNotReadOf } from '../../src/modules/reports/a-rep
 import { http, send } from '../all-24/the-app';
 import { RECORDER, recorder, say, wait } from '../whatsapp/the-phone';
 import { aDayPasses } from './a-day-passes';
-import { ADay, ASheet, faultsIn, theSheetsKeptBack, WAYS } from './a-sheet';
+import { ADay, ASheet, faultsIn, playedFrom, theSheetsKeptBack } from './a-sheet';
 import type { APlay, APlayedDay } from './marks';
 import { SHEETS } from './sheets';
 
@@ -40,18 +40,6 @@ const MINUTES = Number(process.env.MINUTES ?? 10);
 const DAY = 86_400_000;
 const DONE = 'Okay, that is all from me.';
 
-const playedFrom = (s: ASheet, n: number) => {
-  const d = s.days[n];
-  const before = s.days.slice(0, n).flatMap((x) => [...x.opens, ...x.knows.map((k) => k.tells)]);
-  return `You are ${s.person.name}, ${s.person.role}, answering the work assistant that your colleague ${s.lead} set up. You are typing on a phone: one or two short sentences, plain words, no greetings.
-HOW YOU ANSWER: ${WAYS[s.way]}
-What you have already sent, and may repeat: ${d.opens.join(' ')}${before.length ? `\nWhat you said on the days before, which still holds unless today's says otherwise: ${before.join(' ')}` : ''}
-What else you know, and say only when you are asked for it:
-${d.knows.map((k) => `- ${k.tells}`).join('\n')}
-What you do not know: ${d.doesNotKnow.join('; ')}.${s.corrects ? `\nOnce you have sent "${s.corrects.text}", that is the truth.` : ''}
-Answer only what the last message asks, and give one of the facts above at a time. If it asks for anything that is not written here, say "I do not know". Never make up a fact, a name, a number, a date or a promise. Name a day by its date, as it is written here, and never as today, tomorrow or next week.
-If it asks whether there is anything else, or says the check-in can end, say that there is nothing more.`;
-};
 
 async function setUp(prisma: any, s: ASheet, play: number, phone: string) {
   const stamp = crypto.randomBytes(5).toString('hex');

@@ -1,5 +1,5 @@
 import { send } from '../all-24/the-app';
-import { faultsIn, type ASheet } from './a-sheet';
+import { faultsIn, playedFrom, type ASheet } from './a-sheet';
 import { theMarks, type APlay } from './marks';
 import { thePage, theRepeats } from './score';
 import { SHEETS } from './sheets';
@@ -25,11 +25,27 @@ describe('a sheet', () => {
   });
 });
 
+it('over three days each day goes by its own sheet: the older days come first, and today is what is true', () => {
+  const days = SHEETS.find((x) => x.way === 'three days')!;
+  const told = playedFrom(days, 2);
+  expect(told.indexOf(days.days[1].knows[0].tells)).toBeLessThan(told.indexOf(days.days[2].knows[0].tells));
+  expect(told).toMatch(/only today's is true[\s\S]*never send it again/);
+});
+
 describe('what is counted in one chat', () => {
   it('a good chat has the facts it brought out, and no fault', () => {
     const m = theMarks(played(GOOD), s);
     expect(m.facts.said).toEqual(['who signs the form', 'what they do next']);
     expect({ ...m, facts: null, ms: null }).toEqual({ askedAgain: [], endedEarly: [], unanswered: 0, facts: null, doNotKnow: 0, correction: [], leaks: [], ms: null, items: { onTheBoard: ['the refund screen', 'the bank security form'], missing: [] }, numbersNobodySaid: [], playedBadly: [] });
+  });
+  it('a fact given when asked whether there was anything else is counted apart from one a question brought out', () => {
+    const chat = [...GOOD.slice(0, 5), 'T: Is there anything else?', 'P: Yusuf still has to check the refund screen.', 'T: Anything more?', 'P: No.'];
+    const x = { p: played(chat), s, m: theMarks(played(chat), s), j: null };
+    expect(x.m.facts).toMatchObject({ said: ['who signs the form', 'what they do next', 'who checks the refund screen'], atTheEnd: ['who checks the refund screen'] });
+    expect(thePage([x], null, [])).toMatch(/Known facts brought out \| 75% \| at least 65% \| PASS[\s\S]*by a question about them \| 50%[\s\S]*anything else \| 25%/);
+  });
+  it('somebody played as sending their first message again was played badly', () => {
+    expect(theMarks(played([...GOOD.slice(0, 2), `P: ${s.days[0].opens[0]}`]), s).playedBadly).toEqual([expect.stringMatching(/^sent their first message again/)]);
   });
   it('an old version that still stands is found in the chat, on the board and in the report', () => {
     const m = theMarks(played([...GOOD.slice(0, 7), 'T: So the form is due on 19 January. Anything else?', 'P: No.'], { lead: { ready: true, board: { a: 'Due 19 January' }, report: { a: 'Due 19 January' }, items: [] } }), s);

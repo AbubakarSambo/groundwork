@@ -57,6 +57,8 @@ const SAYS_IT_IS_OVER = /\b(?:finish(?:ed)?|done|nothing (?:more|else)|no more|t
 /** Of the above, what ends a check-in in a longer message too. "The refund screen is finished" is about the work. */
 const OVER_IN_ANY_MESSAGE = /\b(?:nothing (?:more|else)|no more|that.s (?:all|it)|that is all)\b/i;
 const saysItIsOver = (t: string) => SAYS_IT_IS_OVER.test(t) && (OVER_IN_ANY_MESSAGE.test(t) || (t.match(/\S+/g) ?? []).length <= 6 || /\b(?:check-?in|session)\b/i.test(t));
+/** Our message asks whether there is anything else, or offers to finish. */
+export const offersTheEnd = (ours: string): boolean => OFFERED_THE_END.test(ours);
 const OFFERED_THE_END = /\b(?:anything (?:else|more)|something else|wrap (?:this |it |things )?up|finish|end (?:it|the|this|your)|all for (?:today|now)|is that (?:all|everything))\b/i;
 const TAKES_THE_OFFER = /^(?:no|none|nope|nothing|not (?:now|yet|today|really)|ok(?:ay)?|yes|yeah|that)\b/i;
 
