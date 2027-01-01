@@ -9,6 +9,7 @@
  *   part 1, the moments: each message that went wrong, put again after the question it answered, several times, because the model varies;
  *   part 2, the conversations: three officers played by the model from what they know, from Start until they finish;
  *   part 3, the replay: what the three testers typed on the day, in their order, with every name changed.
+ * What to compare two versions on is the table of numbers at the top (how-it-went.ts); saved runs are added together with score.ts.
  * After parts 2 and 3 it reads the board and the report as the lead does, through the API, signed in as the lead.
  *
  * It plays the first day only. The API must be running on this database, with the settings in .github/workflows/whatsapp-eval.yml.
@@ -23,6 +24,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as http from 'http';
+import { askedMostOften, endedForThem, theMessagesIn, theNumbers } from './how-it-went';
 
 const API = process.env.API ?? 'http://127.0.0.1:3000/api/v1';
 const OUT = process.env.OUT ?? 'journey/whatsapp/out';
@@ -185,17 +187,14 @@ function check(name: string, ok: boolean, note = '') {
 }
 
 /** What the three testers noticed, read off the conversation itself: asked the same again, told nothing was changed, a wrong weekday, ended for them. */
-function howItSounded(name: string, turns: { role: string; content: string }[], sent: string[]) {
+const chats: { name: string; fixed: boolean; text: string }[] = [];
+function howItSounded(name: string, turns: { role: string; content: string }[], text: string, fixed: boolean) {
+  chats.push({ name, fixed, text });
   const ours = turns.filter((t) => t.role === 'AI').map((t) => t.content);
-  const words = (q: string) => new Set(q.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []);
   /* Read off what reached the phone: a reply sent a second time is not kept in the check-in, so the record alone hides it. */
-  const questions = sent.flatMap((t) => t.match(/[^.?!\n]+\?/g) ?? []);
-  const sentAgain = sent.find((t, i) => t.includes('?') && sent.indexOf(t) < i);
-  const again = sentAgain ?? questions.find((q, i) => questions.slice(0, i).some((p) => {
-    const a = words(p), b = words(q), both = [...b].filter((w) => a.has(w)).length;
-    return b.size > 3 && both / Math.max(a.size, b.size) >= 0.7;
-  }));
-  check('No question is asked twice', !again, `${name}: ${again}`);
+  const chat = theMessagesIn(text);
+  const most = askedMostOften(chat);
+  check(`No question is asked twice${fixed ? ', fixed lines' : ''}`, most.times < 2, `${name}, ${most.times} times: ${most.question}`);
   const unchanged = ours.find((t) => /have not changed/i.test(t));
   check('Nobody is told "I have not changed anything"', !unchanged, `${name}: ${unchanged}`);
   const now = new Date();
@@ -205,8 +204,8 @@ function howItSounded(name: string, turns: { role: string; content: string }[], 
     return !new Date(Date.UTC(year, month, Number(m[2]))).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' }).startsWith(m[1]);
   });
   check('Every weekday goes with its date', !wrong, `${name}: ${wrong?.[0]}`);
-  const last = [...turns].reverse().find((t) => t.role === 'PERSON')?.content ?? '';
-  check('It ends only when they say they are done', /finish|done|session|nothing|no more|\bno\b|that.s all|that is all/i.test(last), `${name}: it ended after "${last}"`);
+  const ended = endedForThem(chat);
+  check('It ends only when they say they are done', ended === null, `${name}: it ended after "${ended}"`);
 }
 
 /** Part 1. Each message is sent straight after the question it followed, in a check-in of its own. */
@@ -279,7 +278,7 @@ Answer only what the last message asks. If it asks about something not written h
   const others = OFFICERS.filter((x) => x.key !== o.key && x.ground === o.ground).flatMap((x) => x.first.join(' ').match(/(?:FMF-\d{3}-\d{2}|IMP\w+)/g) ?? []);
   const asksAnother = theirTurns.find((t: any) => t.role === 'AI' && others.some((r) => t.content.includes(r)));
   check("Nobody is asked about a colleague's work", !asksAnother, asksAnother ? `${o.name} was sent: ${asksAnother.content}` : '');
-  howItSounded(o.name, theirTurns, lines.filter((l) => l.startsWith('GROUNDWORK: ')).map((l) => l.slice('GROUNDWORK: '.length)));
+  howItSounded(o.name, theirTurns, lines.join('\n\n'), !!o.typed);
   if (o.typed && turns < o.typed.length) lines.push(`(The check-in had finished, so these were not sent: ${o.typed.slice(turns).join(' | ')})`);
   return `### ${o.name}, ${o.role}\n\n${lines.join('\n\n')}\n`;
 }
@@ -341,8 +340,8 @@ async function main() {
     setUp(prisma, OFFICERS.map((o, i) => ({ ...o, phone: `+234805000000${i}` }))).then((at) => theMoments(prisma, at)),
   ]);
   const table = ['| Check | Passed |', '| --- | --- |', ...checks.map((c) => `| ${c.name}${c.passed < c.of ? `<br>${c.note.replace(/\|/g, '/')}` : ''} | ${c.passed} of ${c.of} |`)].join('\n');
-  fs.writeFileSync(`${OUT}/whatsapp.md`, `# An office's check-in on WhatsApp\n\n${table}\n\n## The conversations\n\n${conversations}\n## The replay of 31 December\n\n${replay}\n## The moments\n\n\`\`\`\n${moments}\n\`\`\`\n`);
-  console.log(table);
+  fs.writeFileSync(`${OUT}/whatsapp.md`, `# An office's check-in on WhatsApp\n\n${theNumbers(chats)}\n\n${table}\n\n## The conversations\n\n${conversations}\n## The replay of 31 December\n\n${replay}\n## The moments\n\n\`\`\`\n${moments}\n\`\`\`\n`);
+  console.log(`${theNumbers(chats)}\n\n${table}`);
   /* The model varies, so one miss in a repeated moment is reported and does not fail the run; a check that fails more often than it passes does. */
   const failed = checks.filter((c) => c.passed * 3 < c.of * 2);
   process.exit(failed.length ? 1 : 0);

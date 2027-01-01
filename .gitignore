@@ -152,6 +152,8 @@ api/journey/the-suite/*
 !api/journey/whatsapp/
 api/journey/whatsapp/*
 !api/journey/whatsapp/run.ts
+!api/journey/whatsapp/how-it-went.ts
+!api/journey/whatsapp/score.ts
 
 # Audit and fix-plan working notes. Written while reading the product, kept on disk, never in a PR:
 # they are how the work was decided, not the work. The product docs (api-terms, edge-protection)
