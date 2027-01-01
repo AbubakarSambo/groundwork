@@ -26,6 +26,7 @@
     "eval:privacy": "ts-node -T src/modules/conversation/eval-bench/privacy.ts",
     "eval:asked": "ts-node -T src/modules/conversation/eval-bench/asked.ts",
     "eval:patterns": "ts-node -T src/modules/conversation/eval-bench/patterns.ts",
+    "eval:waits": "ts-node -T src/modules/conversation/eval-bench/waits.ts",
     "eval:scenarios:judge": "ts-node -T journey/all-24/judge.ts",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",

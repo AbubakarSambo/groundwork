@@ -1,5 +1,13 @@
 # Morning report
 
+## Waits: the right answers and the brief for step 2 (1 January 2027)
+
+Nothing in the product changed. Forty-one saved check-ins between invented people now have every true wait in them marked, from the chat alone, before anybody looked at what the product kept. A small script compares any record with those marks. What the lead's board showed in those saved runs was 19 of 26 true waits kept right, 4 missed, 2 called over while still open, 4 invented, 2 with a wrong day and 6 kept twice. Those runs are from before today's rule that something not asked for yet is not a wait. They hold no due days, so due days are not checked. `docs/waits-brief.md` tells a fresh session what a wait is, who writes and reads one, the rules that must hold and what done means.
+
+The five rules: this only measures, so no cause is fixed yet. It gives step 2 one set of right answers to be judged by, and the brief names the writers to delete.
+
+**Tell Hafsah this**: the marks are one reader's, and she can change any of them in `waits-marks.ts`.
+
 **Decided for Hafsah: taking out private words also takes out the notes that hold them (1 January 2027).** Abubakar handed this decision to the two workspaces while she is away. Built in pull request 564, not merged, and not part of the safety release. When somebody asks for words to be taken out of a check-in, a note that holds those words and more is now removed whole. Before, the note stayed, and the words with it. What is lost is anything else that note said, which the person can say again. It takes more away than before and shows nobody anything new.
 **Tell Hafsah this**: this touches privacy, so she should hear it first and can turn it back. It goes live only if Abubakar says yes to 564.
 
