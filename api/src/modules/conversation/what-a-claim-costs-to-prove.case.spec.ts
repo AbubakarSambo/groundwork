@@ -158,12 +158,12 @@ describe('and it is ranked behind what they asked for', () => {
     expect(rank.indexOf('sayThisChallenge(challenge)')).toBeLessThan(rank.indexOf('theHoleToAskAbout('));
   });
 
-  /* Marked as put once they have answered it, not while the prompt is being built - a prompt is
+  /* Marked as put after the reply has gone, not while the prompt is being built - a prompt is
      assembled whether or not the turn ever reaches anybody. */
   it('and is remembered after the turn, not during it', () => {
     const notes = SRC.slice(SRC.indexOf('async noteWhatTheySaid('), SRC.indexOf('async writeTheRecordFromTheAssessment('));
     /* And not by a turn that said goodbye: that reply put nothing to anybody, and a challenge
        marked as said without being said is a challenge nobody ever gets. */
-    expect(notes).toMatch(/const putLastTurn = !wasPutToThem \? null : theChallengeWorthPutting\(before\.claims, before\.challenged/);
+    expect(notes).toMatch(/const putLastTurn = row\.completedAt \? null : theChallengeWorthPutting\(before\.claims, before\.challenged/);
   });
 });

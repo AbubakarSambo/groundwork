@@ -1694,7 +1694,7 @@ export class ConversationService {
      * COMPOSED ONLY WHERE IT IS GOING TO BE USED.
      *
      * A second full prompt was composed here on every opener and used for nothing but the length in
-     * the log line below - and composing is no longer cheap: it waits for a note being written and
+     * the log line below - and composing is no longer cheap: it waits for the last turn's note and
      * reads the brief's subjects. The comparison was interesting once; it is not worth seconds of
      * somebody's arrival.
      */
@@ -2903,26 +2903,8 @@ export class ConversationService {
       const saidBack = await this.saidBackAsATurn(checkIn as any, { heard: message }).catch((err: any) => { this.logger.warn(`Check-in ${checkIn.id}: the voice note could not be said back, so it is answered as typed words: ${err?.message ?? err}`); return null; });
       if (saidBack) return { reply: saidBack.reply, sessionComplete: false };
     }
-    /*
-     * THEIR ANSWER IS NOTED BEFORE THE NEXT QUESTION IS CHOSEN (1 January 2027). The note was written after the reply, so what to ask next was
-     * always chosen without the message being answered, and could be the very thing they had just said. Started here, beside the rest of the
-     * prompt being built, which waits for it where the question is chosen (theNoteOnWhatTheySaidLands), and never for long. Words sent again
-     * because their reply failed were noted the first time.
-     *
-     * The idea offer's own yes or no is not something they said about the work (known issue B12), only while an offer is waiting for them: a
-     * "Not now." typed to any other question is their answer and is noted.
-     */
-    const answersTheOfferShowing = anAnswerToTheIdeaOffer(message)
-      && ((await (this.prisma as any).workItem?.count?.({ where: { groundId: checkIn.groundId, kind: 'idea-offered', ownerParticipantId: (checkIn as any).participantId ?? '' } })?.catch?.(() => 0)) ?? 0) > 0;
     /* ONE CALL HEARS THIS CHECK-IN (one-call-hears-the-check-in.ts): it keeps the list itself, so nothing notes the message apart from it. Setup, a clarification, a self-correction and a finished check-in stay as they are, and so does the team baseline, below. */
     const oneCallMayHearIt = leanIsOnForThisProcess() && checkIn.status !== CheckInStatus.COMPLETED && !(checkIn as any).isSelfCorrection && !(checkIn as any).isClarification && !(checkIn as any).isSetup;
-    const noteIt = () => {
-      if (!answersTheOfferShowing && !unanswered) {
-        this.noteWhatTheySaid(checkIn.id, message).catch((err: any) =>
-          this.logger?.warn?.(`Notes not updated for ${checkIn.id}: ${err?.message}`));
-      }
-    };
-    if (!oneCallMayHearIt) noteIt();
     const composedBefore = await this.composeSystemPrompt(checkIn, message);
     const anchored = this.theAnchorWeekWords(checkIn.id);
     /* The team baseline learns how their work looks; it does not turn a period into a date or hold what they said against a number. */
@@ -2986,7 +2968,6 @@ export class ConversationService {
     const saysWhatItIs = askedWhatItIs(lastReply?.content ?? '');
     /* No question limit and no forced close: the model offers to wrap up in its own words, and closes when it has what it needs (a-short-day.ts). */
     const oneCall = oneCallMayHearIt && !inTheBaseline && !anchored.before.length && !anchored.last;
-    if (oneCallMayHearIt && !oneCall) noteIt();
     const fullSystem = [composed, inTheBaseline ? null : A_SHORT_DAY, inTheBaseline ? null : aboutTheirDeadline, numbersGap ? askWhichItIs(numbersGap) : null, whatItIs, inTheBaseline || (checkIn as any).isSelfCorrection ? null : checkIn.status === CheckInStatus.COMPLETED ? IT_IS_FINISHED_ALREADY : HOW_A_CHECK_IN_ENDS]
       .filter(Boolean)
       .join('\n\n')
@@ -3002,6 +2983,8 @@ export class ConversationService {
 
     // Persist the person's turn.
     /* Mark the turn when it answers an idea offer that is showing (the turn's own `stage`, which no person's turn used), so no later read has to guess from the words alone. The words are stored as typed. */
+    const answersTheOfferShowing = anAnswerToTheIdeaOffer(message)
+      && ((await (this.prisma as any).workItem?.count?.({ where: { groundId: checkIn.groundId, kind: 'idea-offered', ownerParticipantId: (checkIn as any).participantId ?? '' } })?.catch?.(() => 0)) ?? 0) > 0;
     const theMark = answersTheOfferShowing ? ANSWERED_THE_IDEA_OFFER : saysWhatItIs ? SAID_WHAT_IT_IS : null;
     if (theMark && (personTurn as any).stage !== theMark) {
       await this.prisma.conversationTurn.update({ where: { id: personTurn.id }, data: { stage: theMark } }).catch(() => undefined);
@@ -4170,6 +4153,26 @@ export class ConversationService {
     }
     this.knownForThisTurn.delete(checkIn.id);
     this.theirEarlierWordsForThisTurn.delete(checkIn.id);
+    /*
+     * AND THE WORKING NOTES, AFTER THE REPLY AND NEVER IN FRONT OF IT.
+     *
+     * Fire and forget: it costs a model call and the person waiting for this answer should not pay
+     * for it, and a conversation must never fail over its own notes. The state is one turn behind
+     * when the next reply is composed, which is the right arrangement - what reads from it is a
+     * challenge about accumulated claims, not a comment on the word just typed. See
+     * what-we-have-so-far and reading-what-they-just-said. Started here, before the read-back below, which reads them.
+     */
+    /*
+     * The idea offer's own yes or no is not something they said about the work (known issue B12). Only while an offer is waiting for them: the check-in row
+     * carries no ground here, so the test read nothing and every "Yes, capture it" was noted; and a "Not now." typed to any other question is their answer
+     * and is kept (review of fd583ba5, where it was noted as a plan and read as contradicting the plan before it).
+     */
+    const answersAWaitingIdeaOffer = anAnswerToTheIdeaOffer(message)
+      && ((await (this.prisma as any).workItem?.count?.({ where: { groundId: checkIn.groundId, kind: 'idea-offered', ownerParticipantId: (checkIn as any).participantId ?? '' } })?.catch?.(() => 0)) ?? 0) > 0;
+    if (!oneCall && !answersAWaitingIdeaOffer) {
+      this.noteWhatTheySaid(checkIn.id, message).catch((err: any) =>
+        this.logger?.warn?.(`Notes not updated for ${checkIn.id}: ${err?.message}`));
+    }
     /*
      * THE READ-BACK, ONCE, AS THE LAST MESSAGE BEFORE THE CLOSE (the-read-back.ts; batch 2, group 4): the conversation's assessment, the one
      * reading every page reads, said back line by line with each line's item kept behind it. It is the whole message: no new question
@@ -6364,7 +6367,7 @@ The ground will close toward one of these end states: ${endStates || 'the partie
      * "the questions dont help us get what we want". See the-ground-the-brief-asks-us-to-cover.
      */
     /*
-     * AND THE NOTE ON WHAT THEY JUST SAID HAS TO HAVE LANDED, OR NONE OF THIS IS WORTH ANYTHING.
+     * AND THE NOTE FROM THE LAST TURN HAS TO HAVE LANDED, OR NONE OF THIS IS WORTH ANYTHING.
      *
      * Read live on 23 September 2026: six answers, and a minute after the conversation had closed
      * the notes were perfect - every claim, the 30,000 smallholders, the 30% income target, and the
@@ -6373,13 +6376,14 @@ The ground will close toward one of these end states: ${endStates || 'the partie
      * whole apparatus - the claims, the coverage, the challenge - was permanently one turn behind a
      * conversation that only had six.
      *
-     * So this turn waits for the note on the message it answers, started as the message was kept
-     * (sendMessage), and the row is read again afterwards rather than trusting the copy fetched
-     * before the wait. It is bounded, because a hung note must never hold a conversation.
+     * So this turn waits for the last turn's note, and the row is read again afterwards rather than
+     * trusting the copy fetched before the wait. With the note itself now fast, a person who pauses
+     * to type waits for nothing; the wait only ever costs anything to somebody answering faster
+     * than they could read. It is bounded, because a hung note must never hold a conversation.
      */
     /* The lean conversation is not handed the planner's question, so it waits for no note. */
     const planned = !leanIsOnForThisProcess();
-    if (planned) await this.theNoteOnWhatTheySaidLands(checkIn.id);
+    if (planned) await this.theNoteFromTheLastTurnLands(checkIn.id);
     /* What the record holds for them across every session of this check-in, not this session's notes alone (M23). */
     const { whole: notes, theirAnswers } = await this.whatTheRecordHoldsForThem(checkIn.id);
     const subjects = await this.theSubjectsToCover(checkIn.groundId).catch(() => [] as ASubject[]);
@@ -9031,9 +9035,10 @@ ${told}` : '';
   /**
    * WHAT WE HAVE SO FAR, KEPT UP TO DATE ONE TURN AT A TIME.
    *
-   * Runs as soon as their message is kept and before the reply to it is planned, so the next question
-   * is chosen knowing what they just said. Best-effort, so a conversation never fails over its own
-   * working notes. See reading-what-they-just-said.
+   * Runs AFTER the reply has gone, so nobody waits for it, and best-effort, so a conversation never
+   * fails over its own working notes. The state is therefore one turn behind when the next reply is
+   * composed - which is the right arrangement: what reads from it is a challenge about accumulated
+   * claims, not a comment on the word just typed. See reading-what-they-just-said.
    *
    * A remark about the product is counted and nothing else: it is not an answer, so it adds no
    * claims, and the extractor is not even asked about it.
@@ -9667,14 +9672,15 @@ ${told}` : '';
   /**
    * HOW LONG A NOTE MAY HOLD UP A REPLY.
    *
-   * Not a target - the note usually takes about a second, beside the rest of the prompt being built.
-   * This is the point at which a note that has gone wrong stops being the conversation's problem.
-   * Twelve seconds, which is under the chat's own ceiling, so the worst case is a reply composed
-   * without what they just said rather than a person watching a spinner.
+   * Not a target - the note takes two or three seconds and the wait is normally zero, because
+   * anybody typing an answer has already spent longer than that. This is the point at which a note
+   * that has gone wrong stops being the conversation's problem. Twelve seconds, which is under the
+   * chat's own ceiling, so the worst case is a reply composed without the last turn's claims rather
+   * than a person watching a spinner.
    */
   private static readonly A_NOTE_MAY_HOLD_A_TURN_FOR = 12_000;
 
-  private async theNoteOnWhatTheySaidLands(checkInId: string): Promise<void> {
+  private async theNoteFromTheLastTurnLands(checkInId: string): Promise<void> {
     /* Optional because the guards that assemble a prompt build the service off its prototype, so
        the field initialiser has never run. No map means no note in flight, which is the truth. */
     const running = this.notesInFlight?.get(checkInId);
@@ -9689,7 +9695,7 @@ ${told}` : '';
     ]);
     if (timer) clearTimeout(timer);
     const held = Date.now() - waited;
-    if (held > 2000) this.logger?.warn?.(`Check-in ${checkInId}: waited ${held}ms for the note on what they said.`);
+    if (held > 2000) this.logger?.warn?.(`Check-in ${checkInId}: waited ${held}ms for the last turn's note.`);
   }
 
   async noteWhatTheySaid(checkInId: string, theirTurn: string): Promise<void> {
@@ -9775,17 +9781,6 @@ ${told}` : '';
     const before: WhatWeHave = ((row as any).whatWeHave as WhatWeHave) ?? nothingYet();
 
     /*
-     * SOMETHING WAS PUT TO THEM ONLY WHERE THE TURN JUST BEFORE THEIRS IS OURS. Two messages sent before our reply answer one question: each is
-     * noted, and only the first counts a subject, a field or a challenge as put. Worked out for both, the second took the next subject, which
-     * nobody had asked, and marked it covered (1 January 2027). A closed conversation ended on a goodbye, which put nothing to anybody.
-     */
-    const lately = await this.prisma.conversationTurn
-      .findMany({ where: { checkInId }, orderBy: { createdAt: 'asc' }, select: { role: true, content: true } })
-      .catch(() => [] as { role: TurnRole; content: string }[]);
-    const theirs = lately.map((t) => t.role === TurnRole.PERSON && t.content === theirTurn).lastIndexOf(true);
-    const wasPutToThem = !row.completedAt && lately[theirs - 1]?.role === TurnRole.AI;
-
-    /*
      * A STEER IS KEPT, and kept before anything else is decided about the turn: the brief told them
      * they could direct this conversation, so what they asked for is the most important thing in
      * the record of it. Same phrase twice is one steer. See they-can-tell-us-what-to-ask.
@@ -9795,9 +9790,9 @@ ${told}` : '';
      *
      * Recorded here rather than where it is composed, because the prompt is assembled on every
      * turn and writing there would mark a challenge as put whether or not the turn went out. This
-     * runs when they have answered it. See what-a-claim-costs-to-prove.
+     * runs after the reply has gone. See what-a-claim-costs-to-prove.
      */
-    const putLastTurn = !wasPutToThem ? null : theChallengeWorthPutting(before.claims, before.challenged ?? []);
+    const putLastTurn = row.completedAt ? null : theChallengeWorthPutting(before.claims, before.challenged ?? []);
     if (putLastTurn) {
       before.challenged = Array.from(new Set([...(before.challenged ?? []), putLastTurn.key]));
     }
@@ -9834,14 +9829,16 @@ ${told}` : '';
      *
      * AFTER THE REMARK CHECK, because a remark is not an answer. A subject was put to somebody who
      * replied "you already asked me that" - it is still owed, and marking it covered would retire
-     * it on the strength of a complaint.
+     * it on the strength of a complaint. And nothing at all is marked once the conversation has
+     * closed: that reply was a goodbye and put nothing to anybody.
      */
+    const stillTalking = !row.completedAt;
     /* The same view the prompt was composed from: every session of theirs, minus the answer just given. */
     const record = await this.whatTheRecordHoldsForThem(checkInId, before);
     const priorAnswers = record.theirAnswers.slice(0, -1);
     const subjects = await this.theSubjectsToCover(row.groundId).catch(() => [] as ASubject[]);
     const frame = await this.theFrameFor(row.groundId).catch(() => [] as AField[]);
-    const lastTurnPut = wasPutToThem
+    const lastTurnPut = stillTalking
       ? this.whichHoleToPush(record.whole, subjects, priorAnswers, frame)
       : null;
     const putToThem = lastTurnPut?.subject ?? null;
@@ -9850,6 +9847,10 @@ ${told}` : '';
       this.logger?.log?.(`Check-in ${checkInId}: they answered on "${putToThem.subject}".`);
     }
     /* What they were answering: the last thing put to them before these words. Without it "I don't know" was read as about every field at once. */
+    const lately = await this.prisma.conversationTurn
+      .findMany({ where: { checkInId }, orderBy: { createdAt: 'asc' }, select: { role: true, content: true } })
+      .catch(() => [] as { role: TurnRole; content: string }[]);
+    const theirs = lately.map((t) => t.role === TurnRole.PERSON && t.content === theirTurn).lastIndexOf(true);
     const theyWereAnswering = lately.slice(0, Math.max(theirs, 0)).reverse().find((t) => t.role === TurnRole.AI)?.content?.trim() ?? '';
 
     const read = await this.anthropic.extract<{
@@ -9900,7 +9901,7 @@ ${told}` : '';
      * counting the plan's left the one really asked to be asked again. The plan's stands only where nothing read the message.
      */
     const planned = lastTurnPut?.thing ?? null;
-    const reallyAsked = wasPutToThem ? read?.askedFor?.filter((id) => theFields.has(id)) : undefined;
+    const reallyAsked = stillTalking ? read?.askedFor?.filter((id) => theFields.has(id)) : undefined;
     const putNow = [...(planned && !(reallyAsked && theFields.has(planned)) ? [planned] : []), ...new Set(reallyAsked ?? [])];
     if (putNow.length) {
       before.askedFields = [...(before.askedFields ?? []), ...putNow];
