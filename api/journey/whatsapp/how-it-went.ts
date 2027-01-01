@@ -75,3 +75,19 @@ export function theNumbers(chats: { name: string; fixed: boolean; text: string }
   both('Messages from the person, per chat', (c) => (c.reduce((n, x) => n + x.chat.filter((m) => !m.ours).length - 1, 0) / Math.max(1, c.length)).toFixed(1));
   return rows.join('\n');
 }
+
+/**
+ * What the lead is served about one date that was put right: every line that gives the right day, and every line that gives the old one without it.
+ * A line that says both ("not Wednesday 13 January, it is Friday 15 January") tells the lead the truth.
+ */
+export function theDateTheLeadReads(pages: unknown, right: RegExp, old: RegExp): { right: string[]; old: string[] } {
+  const found = { right: [] as string[], old: [] as string[] };
+  const read = (v: unknown, at: string): void => {
+    if (typeof v === 'string') {
+      if (right.test(v)) found.right.push(`${at}: ${v}`);
+      else if (old.test(v)) found.old.push(`${at}: ${v}`);
+    } else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) read(x, at ? `${at}.${k}` : k);
+  };
+  read(pages, '');
+  return found;
+}
