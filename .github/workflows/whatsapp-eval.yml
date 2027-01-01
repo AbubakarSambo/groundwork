@@ -17,6 +17,7 @@ on:
       - "api/src/modules/public-api/**"
       - "api/src/modules/conversation/**"
       - "api/src/modules/assistant/who-a-message-is-for.ts"
+      - "api/src/modules/assistant/a-message-is-carried*.ts"
       - "!api/src/**/*.spec.ts"
       - "!api/src/modules/conversation/eval-bench/**"
       - "api/journey/whatsapp/**"

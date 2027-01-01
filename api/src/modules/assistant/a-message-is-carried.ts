@@ -629,7 +629,8 @@ async function theMessageToCarry(doors: TheCarryDoors, a: { organizationId: stri
     return question;
   }
   const n = Number(read?.to);
-  const named = Number.isInteger(n) && n >= 1 && n <= people.length ? people[n - 1] : null;
+  /* Nobody is picked for somebody who is not listed: "tell Musa" was offered to Sani. */
+  const named = read?.listed !== false && Number.isInteger(n) && n >= 1 && n <= people.length ? people[n - 1] : null;
   /* Where colleagues were left out because they do not see each other, a message for somebody not offered is offered to the one person who runs their check-in. */
   const runsTheirs = withheld && !named ? people.filter((p) => p.runs.length) : [];
   const kept = before?.to ? people.find((p) => (!!before.to.userId && p.userId === before.to.userId) || (!!before.to.email && p.email === before.to.email) || (!!before.to.phone && p.phone === before.to.phone) || (!p.userId && !p.email && p.name === before.to.name)) ?? null : null;

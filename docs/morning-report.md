@@ -1,5 +1,11 @@
 # Morning report
 
+**A message goes only to the person named (31 December 2026).** In the WhatsApp simulation, "Please tell Musa to send me the certificate for Kanem Sugar" was offered to Sani Umar, in 2 of 3 tries.
+1. **The cause.** The model is given a numbered list of the people the sender can write to and picks one. It was told to pick nobody when it cannot tell who a message is for, but not what to do when the person named is not on the list, so it picked somebody who was.
+2. **Why it matters.** Since pull request 554 every message waits for a yes, so nothing goes to the wrong person unasked. But somebody who says yes without reading the name would still send it to them.
+3. **The change.** The model first writes the name the sender used, then says whether that name is on the list. Where it is not, the code lets nobody be picked. Groundwork says it cannot send to that person, and asks who else it could go to. It does not say why, so nobody learns who is in which check-in. Telling the model in words alone was tried first, and Sani was still offered it once in 3 tries.
+4. **The five rules.** The fix is where the person is picked, which every channel uses (1, 3). No name matching was added, because people write titles, nicknames and misspellings (2, 4). The simulation's own check, "A message for Musa is not offered to somebody else", is the proof with the real model (5). The simulation now starts on its own when this file changes, which it did not.
+**Tell Hafsah this**: the reply to a name Groundwork cannot reach is new, for example "I cannot send a message to Musa from here. Is there somebody else it should go to?"
 **A report somebody waits for no longer waits behind other work (31 December 2026).** In the WhatsApp play, the lead of the check-in with two officers often had no finished report eight minutes after the last answer.
 1. **What happened.** The report was written again to hold the last answers, and it is shared only then. One step of that rewrite waited 341 seconds in the queue and then took 34.
 2. **The cause.** A report somebody waits for goes to the front of the queue of model calls. But when a rewrite of the same report is already under way because the record changed, the share waits for that rewrite, and the rewrite kept its place behind work nobody was waiting for.
