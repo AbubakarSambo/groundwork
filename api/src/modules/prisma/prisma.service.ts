@@ -63,8 +63,24 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   }
 
   async onModuleDestroy() {
+    await this.locks?.$disconnect();
     await this.$disconnect();
     this.logger.log('Database connection closed');
+  }
+
+  /**
+   * THE LOCKS HAVE CONNECTIONS OF THEIR OWN (1 January 2027). Each lock holds one while its job runs, and the job needs another to work on.
+   * From one pool, eight jobs starting on the same quarter of an hour took every connection there was and waited on each other, and every
+   * message waited with them. There is room here for every job at once, and a connection is opened only when a lock needs it.
+   */
+  private locks?: PrismaClient;
+  private theLocksOwn(): PrismaClient {
+    if (!this.locks) {
+      const url = new URL(process.env.DATABASE_URL as string);
+      url.searchParams.set('connection_limit', String(Object.keys(CronLock).length));
+      this.locks = new PrismaClient({ datasources: { db: { url: url.toString() } }, log: ['error'] });
+    }
+    return this.locks;
   }
 
   /**
@@ -91,7 +107,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
      * the ordinary client, so a failing job rolls back nothing of its own.
      */
     let ran = false;
-    await this.$transaction(
+    await this.theLocksOwn().$transaction(
       async (tx) => {
         const rows = await tx.$queryRaw<{ locked: boolean }[]>`SELECT pg_try_advisory_xact_lock(${key}) AS locked`;
         if (!rows[0]?.locked) {

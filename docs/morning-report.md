@@ -1,5 +1,13 @@
 # Morning report
 
+**Every quarter of an hour the product could stop for ten seconds (1 January 2027). Live behaviour. Local test branch, nothing merged.** In the trial, 25 database reads failed at the same second because no connection was free.
+1. **The cause.** Each timed job takes a lock, so that only one copy of the product runs it, and the lock holds one database connection until the job ends. The job needs a second one to work on. Eight such jobs start together every quarter of an hour. Where the product has five connections, the locks took them all, every job waited for the others, and so did people's messages.
+2. **The fix.** The locks now have a small set of connections of their own. A new case with two connections failed before the change and passes after it.
+3. **Production.** It has the same code, but had 69 connections open when this was checked, so eight locks should not have blocked it. Small machines, such as the ones the trials run on, were affected.
+4. **Goals not told yet.** The read that protects them is now tried twice before a reply is given up. If both fail, what the person wrote is already kept, and the job that runs every minute answers it, the same way they wrote.
+5. **The five rules.** The cause is removed, and no wait or limit was made longer (1, 2). One place takes every lock (3). Nothing matches words (4). The lock tests were run against a local database (5).
+**Tell Hafsah this**: nothing changes on any screen.
+
 **Sample sentences said colleagues had mentioned somebody, and one promised a private space (1 January 2027). Live behaviour. Local test branch, nothing merged.** The check-in's instructions hold a rule never to say that colleagues mentioned, said or described anything about a person, because the model is not told that. They also held eight sample sentences that say exactly that, such as "This was mentioned by two colleagues." And where somebody asks what Groundwork is, the answer promised "a private space", while another rule says never to call it private.
 1. **The fix.** The sample sentences are deleted, with the explanations that led to them, and the word "private" is gone from that answer. The two rules stay word for word. Three older sample texts that nothing used are deleted too.
 2. **What people notice.** Nobody should be told that a colleague mentioned them. It is not known whether that ever happened from these lines. A person can still be praised for what they say they did.
