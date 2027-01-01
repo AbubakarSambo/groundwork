@@ -111,7 +111,7 @@ describe('the model closed and the product did not', () => {
   const SRC = require('node:fs')
     .readFileSync(require('node:path').join(__dirname, 'conversation.service.ts'), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-  const AT = "if (!sessionComplete && !leavingEarlyHandled && !aTurnTheyCanAnswer(aiTurn.content ?? '') && !((heard ? (heard as TheOneTurn).asksNothing : theyAskedUs || leanIsOnForThisProcess()) && aiTurn.content?.trim()))";
+  const AT = "if (!sessionComplete && !leavingEarlyHandled && !aTurnTheyCanAnswer(aiTurn.content ?? '') && !((heard ? (heard as TheOneTurn).asksNothing : theyAskedUs || (!oneCall && leanIsOnForThisProcess())) && aiTurn.content?.trim()))";
 
   /* Changed in the Halden round 3, group 12 review: it pinned "it stands as written". A refused close that asks nothing is never sent. */
   it('is caught after the close machinery has ruled, and the model is asked for the next question, told the check-in is not over', () => {

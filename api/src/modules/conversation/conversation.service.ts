@@ -90,7 +90,7 @@ import { aNumberMadeOfParts, howTheNumbersSit } from '../reports/do-the-parts-ad
 import { somethingTheyCouldNotHaveSaid } from './something-they-could-not-have-said-themselves';
 import { movedTheirTargetToWhereTheyAre, A_STANDING_IS_NOT_A_TARGET } from './where-you-are-is-not-what-you-aim-at';
 import { leanIsOnForThisProcess, aSecondTryTheLeanVersionKeeps, THE_LEAN_CORE, today } from './the-lean-conversation';
-import { theOneTurn, withTheList, type TheOneTurn } from './one-call-hears-the-check-in';
+import { theOneTurn, withTheList, itStaysOpen, type TheOneTurn } from './one-call-hears-the-check-in';
 import { whatToDoAboutTheirDeadline, theDateItHadToSay, didNotSayTheDate, SAY_THE_DATE, theQuestionTheProductAsks, repeatsTheInstruction } from './a-period-is-not-a-day';
 import { theNumbersDoNotMeet, askWhichItIs, theNumbersIn } from './the-numbers-do-not-meet';
 import { thePeriodTheyNamed } from './when-words-mean-a-date';
@@ -2630,9 +2630,15 @@ export class ConversationService {
   private async finishedWithWhatTheySaid(checkInId: string): Promise<void> {
     const checkIn: any = await this.prisma.checkIn.findUnique({ where: { id: checkInId }, include: { participant: { include: { user: { select: { firstName: true, lastName: true } } } } } });
     if (!checkIn) return;
-    await this.itIsFinished(checkInId);
-    void this.finishTheSession(checkIn, 'the person', { waitForTheCard: false, told: true })
-      .catch((err: any) => this.logger.warn(`Check-in ${checkInId}: finishing with what was said about it in another check-in failed: ${err?.message ?? err}`));
+    await this.finishedBehindTheReply(checkIn, { waitForTheCard: false, told: true });
+  }
+
+  /** ONE WAY TO FINISH WHERE SOMEBODY IS WAITING FOR THE REPLY: the check-in is finished now, and its record is written behind the reply, which takes minutes. */
+  private async finishedBehindTheReply(checkIn: any, how: { waitForTheCard: boolean; told?: boolean }): Promise<{ status: 'completed'; groundId: string }> {
+    await this.itIsFinished(checkIn.id);
+    void this.finishTheSession(checkIn, 'the person', how)
+      .catch((err: any) => this.logger.warn(`Check-in ${checkIn.id}: writing its record after it finished failed: ${err?.message ?? err}`));
+    return { status: 'completed', groundId: checkIn.groundId };
   }
 
   /**
@@ -2772,6 +2778,7 @@ export class ConversationService {
         this.logger.log(`Check-in ${checkInId}: the same answer arrived while it was still being answered; it gets the same reply.`);
         return running;
       }
+      this.theyAreWriting(checkInId);
       /* And every copy of the API can see it is being answered, so the clock never answers it a second time (R6-7; grounds.cron.ts). */
       const since = new Date();
       /* Kept in this copy's list before anything is awaited, so the same answer pressed twice in the same moment still joins it. */
@@ -3122,7 +3129,8 @@ export class ConversationService {
        * reading of the message says it now, on every door that read it; the model's mark is read only where no door did.
        */
       const read = await theReadingAlreadyMade(message)?.catch(() => null);
-      passItOn = read && read.is !== 'unclear' && read.is !== 'unread' ? read.passesOn === true : theModelSaidPassItOn(rawReply);
+      /* Where one call heard the message, it says so itself: one reading of it, not two that can differ. */
+      passItOn = !heard && read && read.is !== 'unclear' && read.is !== 'unread' ? read.passesOn === true : theModelSaidPassItOn(rawReply);
       /* And which confirmed question it asked, written in the lead's words (F5.D4). */
       rawReply = this.withTheLeadsQuestionsWhereMarked(checkIn.id, rawReply);
       // Strip the close marker before it is stored or shown - it is machinery.
@@ -4082,8 +4090,8 @@ export class ConversationService {
     /* Where one call heard it, that is the one thing that says so: they said they are done, or had nothing to add when they were asked. */
     const theyAreLeaving = heard ? (heard as TheOneTurn).ends && !answeringAnOffer : !theyAskedUs && !answeringAnOffer && askedToFinish([message]);
     if (theyAreLeaving && !hadCloseMarker) this.logger.log(`Check-in ${checkIn.id}: they said they are done; the product closes it.`);
-    const signalled = heard ? theyAreLeaving : !theyAskedUs && !answeringAnOffer && (hadCloseMarker || theyAreLeaving || this.closesInOtherWords(reply, message));
-    const close: { ready: boolean; sayFirst?: string } = signalled ? await this.mayClose(checkIn.id, !!(checkIn as any).isSelfCorrection) : { ready: false };
+    const signalled = oneCall ? theyAreLeaving : !theyAskedUs && !answeringAnOffer && (hadCloseMarker || theyAreLeaving || this.closesInOtherWords(reply, message));
+    const close: { ready: boolean; sayFirst?: string } = signalled ? await this.mayClose(checkIn.id, !!(checkIn as any).isSelfCorrection, !!heard && theyAreLeaving) : { ready: false };
     /* A close on an apology says, first, that none was owed. See an-apology-is-not-owed. */
     /* WITH THE DIRECT MORNING ON (email/a-direct-email.ts): an apology met in four words. */
     if (close.ready && isAnApology(message)) close.sayFirst = NOTHING_TO_APOLOGISE_FOR;
@@ -4131,8 +4139,9 @@ export class ConversationService {
      * Where they asked us something, the answer to it is a whole turn, because our question is still open, and it never closes the check-in.
      * In the lean conversation a turn may end without a question (help given, a remark, thanks), so what it wrote stands and stays open.
      */
-    if (!sessionComplete && !leavingEarlyHandled && !aTurnTheyCanAnswer(aiTurn.content ?? '') && !((heard ? (heard as TheOneTurn).asksNothing : theyAskedUs || leanIsOnForThisProcess()) && aiTurn.content?.trim())) {
+    if (!sessionComplete && !leavingEarlyHandled && !aTurnTheyCanAnswer(aiTurn.content ?? '') && !((heard ? (heard as TheOneTurn).asksNothing : theyAskedUs || (!oneCall && leanIsOnForThisProcess())) && aiTurn.content?.trim())) {
       const theCloseWasRefused = signalled && !close.ready;
+      const whatIsLeft = hadCloseMarker || this.closesInOtherWords(reply, message) ? '' : aiTurn.content ?? '';
       const second = await askOnceMore(askedOnceMoreBecause(whyTheGuardsCut, { mayClose: !theCloseWasRefused && !oneCall }));
       /* The question the list would say was put is not the one they read. */
       if (heard) heard = { ...(heard as TheOneTurn), put: [] };
@@ -4151,6 +4160,12 @@ export class ConversationService {
          * answer the product closed her check-in. What is left of the reply stands, and the check-in stays open.
          */
         sessionComplete = !oneCall && !theyAskedUs && !(itWasStillAsking && itsOwnClose);
+        /* A check-in one call hears ends only on their word, so here it is open: a close is never sent, what else was left stands, and they are asked the question that can end it. */
+        if (oneCall) {
+          const open = itStaysOpen(whatIsLeft);
+          aiTurn = changed({ content: open.reply, askedTheRole: false });
+          if (heard) heard = { ...(heard as TheOneTurn), put: open.put };
+        }
       }
     }
     this.knownForThisTurn.delete(checkIn.id);
@@ -4316,7 +4331,7 @@ export class ConversationService {
      * turn and served on the transcript, where the screen picks it up.
      */
     aiTurn = await this.prisma.conversationTurn.create({ data: theTurnToSave as any });
-    if (heard) await this.keepTheList(checkIn as any, heard, whatItRead, !sessionComplete && stillAsking(aiTurn.content ?? '')).catch((err: any) => this.logger.warn(`Check-in ${checkIn.id}: the list was not kept, and the next message writes it again: ${err?.message ?? err}`));
+    if (heard) await this.keepTheList(checkIn as any, heard, whatItRead, !sessionComplete && aTurnTheyCanAnswer(aiTurn.content)).catch((err: any) => this.logger.warn(`Check-in ${checkIn.id}: the list was not kept, and the next message writes it again: ${err?.message ?? err}`));
     if (sessionComplete) {
       this.startTheEndCard(checkIn as any, aiTurn.id);
       /*
@@ -4326,9 +4341,7 @@ export class ConversationService {
        */
       /* ONE STATE FOR A SESSION (29 October): it is COMPLETED now, before the reply goes, so every door reads the same thing; the record is
          written after, on the same row, and completedAt is stamped when it is (Faith was told "complete" and then "still open"). */
-      await this.itIsFinished(checkIn.id);
-      void this.finishTheSession(checkIn as any, 'the person', { waitForTheCard: true })
-        .catch((err: any) => this.logger.warn(`Check-in ${checkIn.id}: finishing on its own failed: ${err?.message}`));
+      await this.finishedBehindTheReply(checkIn, { waitForTheCard: true });
     } else if ((checkIn as any).completedAt && !(checkIn as any).isSetup && checkIn.status !== CheckInStatus.COMPLETED) {
       /*
        * WHAT A FINISHED SESSION TAKES IS KEPT WHEN IT IS SAID (round 7, R7-1). A session that finished before and takes words again in its
@@ -4433,14 +4446,14 @@ export class ConversationService {
    * question before the close (Hafsah, 2 November 2026: no question limits and no forced close). The team baseline waits only for an
    * idea in their last answer to be offered before the goodbye.
    */
-  private async mayClose(checkInId: string, isSelfCorrection = false): Promise<{ ready: boolean }> {
+  private async mayClose(checkInId: string, isSelfCorrection = false, theySaidSo = false): Promise<{ ready: boolean }> {
     const [row, turns] = await Promise.all([
       this.prisma.checkIn.findUnique({ where: { id: checkInId }, select: { sessionNumber: true, participant: { select: { partyType: true } }, ground: { select: { cadence: true, cadenceDays: true, scenario: true, startedFrom: true } } } }),
       this.prisma.conversationTurn.findMany({ where: { checkInId, role: TurnRole.PERSON }, orderBy: { createdAt: 'asc' }, select: { content: true } }),
     ]);
     const personSaid = turns.map((t) => t.content ?? '');
     /* Their own finish is honoured at any point once anything real was said; "finish" as the first thing they say keeps nothing. */
-    if (personSaid.length > 0 && askedToFinish(personSaid)) return { ready: !nothingRealWasSaid(personSaid) };
+    if (personSaid.length > 0 && (theySaidSo || askedToFinish(personSaid))) return { ready: !nothingRealWasSaid(personSaid) };
     if (almostNothingHereYet(personSaid, isSelfCorrection)) {
       this.logger.log(`Holding the close on ${checkInId}: almost nothing in the record yet.`);
       return { ready: false };
@@ -7924,7 +7937,10 @@ ${told}` : '';
     }
 
     if (typeof requestingUserId === 'string' && !checkIn.isSelfCorrection && !checkIn.isSetup) await this.theirWeekEndsToo(checkIn.id, requestingUserId);
-    return this.finishTheSession(checkIn, 'the person', { waitForTheCard: how.waitForTheCard !== false });
+    /* A door that cannot hold its reply for the card does not wait for the reading the card is written from either: "finish" on WhatsApp was
+       answered after five minutes, when the whole conversation had been read for the report (1 January 2027). */
+    if (how.waitForTheCard === false) return this.finishedBehindTheReply(checkIn, { waitForTheCard: false });
+    return this.finishTheSession(checkIn, 'the person', { waitForTheCard: true });
   }
 
   /**
@@ -8084,9 +8100,14 @@ ${told}` : '';
    */
   static READ_AN_OPEN_ROUND_AFTER_MS = 15_000;
   private readonly openRoundReads = new Map<string, ReturnType<typeof setTimeout>>();
-  readTheOpenRoundSoon(checkInId: string): void {
-    const before = this.openRoundReads.get(checkInId);
+  /** Somebody who has just written is not quiet: the read waits for the quiet after this message, and never runs beside the reply to it. */
+  private theyAreWriting(checkInId: string): void {
+    const before = this.openRoundReads?.get(checkInId);
     if (before) THE_CLOCK.clear(before);
+    this.openRoundReads?.delete(checkInId);
+  }
+  readTheOpenRoundSoon(checkInId: string): void {
+    this.theyAreWriting(checkInId);
     const timer = THE_CLOCK.set(() => {
       this.openRoundReads.delete(checkInId);
       void this.readTheOpenRound(checkInId)

@@ -37,7 +37,7 @@ export const THE_ONE_TURN_SCHEMA = {
       they_mean: { type: 'string', description: 'What their last message means, read beside your last question and the whole conversation, in one plain sentence.' },
       items: {
         type: 'array',
-        description: 'Everything they are handling, one entry for each separate thing, written from the whole conversation. Two names for one thing are one entry.',
+        description: 'The things your list does not have yet, and the things their last message changes, one entry for each. Leave out a thing that stays as your list has it. Two names for one thing are one entry.',
         items: {
           type: 'object',
           properties: {
@@ -45,7 +45,7 @@ export const THE_ONE_TURN_SCHEMA = {
             item: { type: 'string', description: 'What it is, in a few words.' },
             known: {
               type: 'array',
-              description: 'Each thing they said about it.',
+              description: 'Each thing they have said about it in the whole conversation. What they have since put right is left out.',
               items: {
                 type: 'object',
                 properties: {
@@ -69,7 +69,7 @@ export const THE_ONE_TURN_SCHEMA = {
       ends: {
         type: 'string',
         enum: ['no', 'they_said_they_are_done', 'they_had_nothing_to_add'],
-        description: 'they_said_they_are_done: they told you to finish or that they are finished. they_had_nothing_to_add: you asked whether there is anything else, and they said no. Anything else is no, including "I do not know", "not yet", "none", waiting for somebody, and asking when or how this ends.',
+        description: 'they_said_they_are_done: they told you to finish or that they are finished. they_had_nothing_to_add: you asked whether there is anything else, and they said there is not. Anything else is no, including an answer that tells you something more, "I do not know", "not yet", "none", waiting for somebody, and asking when or how this ends.',
       },
       next: {
         type: 'object',
@@ -116,21 +116,31 @@ export function theListSoFar(soFar: WhatWeHave | null): string {
     return [`${i.id}, ${i.item}.`, known.length ? `They said: ${known.join(' ')}` : '', i.notKnown.length ? `They cannot say: ${i.notKnown.join('; ')}.` : '', i.stillOpen.length ? `Still open: ${i.stillOpen.join('; ')}.` : ''].filter(Boolean).join(' ');
   });
   return [
-    'YOUR LIST SO FAR, from before their last message. Keep each id, and bring the list up to date from the whole conversation.',
+    'YOUR LIST SO FAR, from before their last message. Keep each id. What you leave out of items stays as it is here.',
     ...lines,
     put.length ? `ALREADY ASKED, answered or not, and never asked again: ${put.map((p) => `${p.item || 'no one thing'} ${p.asks}`).join('; ')}.` : '',
   ].filter(Boolean).join('\n');
 }
 
+/** The last thing to ask, where neither try of the call asked anything that could be sent. It is the question that can end the check-in, so it never leaves them nowhere. */
+export const IS_THERE_ANYTHING_ELSE = 'Is there anything else you would like to add?';
+/** What is sent where the check-in stays open and nothing was asked: what was said, unless it closes, and that question after it. */
+export const itStaysOpen = (said: string): { reply: string; put: AQuestionPut[] } =>
+  ({ reply: [said.trim(), IS_THERE_ANYTHING_ELSE].filter(Boolean).join('\n\n'), put: [{ item: '', asks: 'anything_else' }] });
+
 const ASKED_ALREADY = 'YOUR MESSAGE WAS NOT SENT. You have already asked them that. Leave it, answered or not, and ask about something in still_open that you have not asked about. When there is nothing, ask whether there is anything else.';
 const NOT_OVER_YET = 'YOUR MESSAGE WAS NOT SENT. They have not said they are done, and you have not yet asked whether there is anything else, so the check-in is not over. Ask the next thing that is still open. When there is nothing, ask whether there is anything else.';
+const IT_ASKED_NOTHING = 'YOUR MESSAGE WAS NOT SENT. It asks them nothing, and by your own account the check-in is not over. If their last message says they are done, or that there is nothing else, say so in ends. Otherwise ask the next thing that is still open, and when there is nothing, ask whether there is anything else.';
 
 /** What is wrong with this turn by what it says of itself and what was put to them before, or null. */
 function whyItWasNotSent(turn: any, given: WhatTheOneTurnIsGiven): string | null {
   const put = given.soFar?.put ?? [];
   const last = put[put.length - 1];
   if (turn.ends === 'they_had_nothing_to_add' && !given.readBack && last?.asks !== 'anything_else') return NOT_OVER_YET;
-  if (turn.ends !== 'no' || given.mayAskAgain) return null;
+  if (turn.ends !== 'no') return null;
+  /* Only the answer to something they asked may end without a question: theirs was answered, and ours is still open. */
+  if (turn.they_asked_you !== true && !turn.reply.includes('?') && theQuestionIn(turn).every((q) => q.asks === 'nothing')) return IT_ASKED_NOTHING;
+  if (given.mayAskAgain) return null;
   /* A question of theirs leaves ours open, so it may be put back after the answer. */
   const before = turn.they_asked_you === true ? put.filter((p) => p.item !== last?.item) : put;
   const asks = theQuestionIn(turn).filter((q) => !NAMES_NO_ONE_THING.includes(q.asks));
@@ -147,12 +157,13 @@ type TheModel = { extract: (system: string, history: ChatTurn[], tool: any, opti
 
 /**
  * ONE CALL FOR ONE MESSAGE. Asked a second time only where it gave no message, where by its own account its question is one already put, or where
- * it ended a check-in nobody had finished. Null when neither try gave a message, and at once where the call itself failed: it has had its wait.
+ * it ended a check-in nobody had finished. Ended twice like that, it asks whether there is anything else: words that close are never sent while the
+ * check-in is open (1 January 2027: Halima read "I will close this check-in for today then." six times, and it stayed open). Null when neither try gave a message, and at once where the call itself failed: it has had its wait.
  */
 export async function theOneTurn(model: TheModel, given: WhatTheOneTurnIsGiven): Promise<TheOneTurn | null> {
   const system = [given.system, theListSoFar(given.soFar)].filter(Boolean).join('\n\n');
   const ask = async (added = '') => {
-    const turn = await model.extract([system, added].filter(Boolean).join('\n\n'), given.history, THE_ONE_TURN_SCHEMA, { aPersonWaits: true, anAnswer: true, thinkingBudget: 1024 });
+    const turn = await model.extract([system, added].filter(Boolean).join('\n\n'), given.history, THE_ONE_TURN_SCHEMA, { aPersonWaits: true, anAnswer: true, thinkingBudget: 512 });
     return typeof turn?.reply === 'string' && turn.reply.replace(SESSION_CLOSE_MARKER, '').trim() ? turn : null;
   };
   let turn: any;
@@ -163,7 +174,12 @@ export async function theOneTurn(model: TheModel, given: WhatTheOneTurnIsGiven):
     if (second && (!turn || !whyItWasNotSent(second, given))) turn = second;
   }
   if (!turn) return null;
-  const ends = turn.ends === 'they_said_they_are_done' || (turn.ends === 'they_had_nothing_to_add' && whyItWasNotSent(turn, given) === null);
+  const stillWrong = whyItWasNotSent(turn, given);
+  /* Where it ended the check-in, its words are a close and are left out. Where it only asked nothing (a refusal), they stand. */
+  if (stillWrong === NOT_OVER_YET || stillWrong === IT_ASKED_NOTHING) {
+    turn = { ...turn, ends: 'no', next: { item: '', asks: ['anything_else'] }, reply: itStaysOpen(stillWrong === NOT_OVER_YET ? '' : turn.reply.replace(SESSION_CLOSE_MARKER, '')).reply };
+  }
+  const ends = turn.ends === 'they_said_they_are_done' || turn.ends === 'they_had_nothing_to_add';
   const put = ends ? [] : theQuestionIn(turn).filter((q) => q.asks !== 'nothing');
   return {
     raw: [
@@ -175,8 +191,8 @@ export async function theOneTurn(model: TheModel, given: WhatTheOneTurnIsGiven):
       known: (Array.isArray(i.known) ? i.known : []).filter((k: any) => String(k?.words ?? '').trim()),
     })),
     put,
-    /* It says itself that it asks nothing (help given, thanks): that stands. A close nobody asked for does not. */
-    asksNothing: turn.ends === 'no' && !put.length,
+    /* They asked something and this answers it: that stands without a question. */
+    asksNothing: turn.ends === 'no' && turn.they_asked_you === true && !put.length,
     correctedYou: turn.corrected_you === true,
     ends,
   };
@@ -195,7 +211,8 @@ function asTheyWroteIt(words: string, theirMessages: readonly string[]): string 
 }
 
 /**
- * THE LIST AS IT IS KEPT on the check-in. It is written whole each time, from the whole chat, so nothing is added twice. What is known is kept
+ * THE LIST AS IT IS KEPT on the check-in. The call writes only the things a message adds or changes, each one whole, and that entry takes the place
+ * of the one before it, so nothing is added twice and nobody waits for the rest to be written out again. What is known is kept
  * only in words they wrote: the assessment reads those as its draft, and words somebody asks to have taken out are found by them
  * (what-was-meant-for-them-only.ts).
  */
@@ -205,9 +222,12 @@ export function withTheList(before: WhatWeHave | null, turn: TheOneTurn, theirMe
     const said = asTheyWroteIt(String(k.words), theirMessages);
     return said ? [{ id: `${i.id}-${n + 1}`, item: i.id, kind: 'FACT' as const, said, number: k.number || null, date: k.date || null, owner: k.owner || null, session }] : [];
   }));
+  const written = new Map(turn.items.map(({ id, item, notKnown, stillOpen }) => [id, { id, item, notKnown, stillOpen }]));
+  const had = state.items ?? [];
   return {
-    ...state, claims, answers: theirMessages.length,
-    items: turn.items.map(({ id, item, notKnown, stillOpen }) => ({ id, item, notKnown, stillOpen })),
+    ...state, answers: theirMessages.length,
+    claims: [...state.claims.filter((c) => !written.has(c.item ?? '')), ...claims],
+    items: [...had.map((i) => written.get(i.id) ?? i), ...[...written.values()].filter((i) => !had.some((h) => h.id === i.id))],
     put: [...(state.put ?? []), ...(wasPut ? turn.put : [])],
   };
 }

@@ -24,6 +24,7 @@ function kevinsCheckIn(answers: string[]) {
     conversationTurn: { findMany: jest.fn(async () => answers.map((content) => ({ content }))) },
     ground: { findUnique: jest.fn(async () => ({ scenario: 'TEAM_DAILY' })) },
   };
+  svc.itIsFinished = jest.fn(async () => undefined);
   svc.finishTheSession = jest.fn(async (c: any) => { finished.push(c.id); return { status: 'completed' }; });
   return { svc, finished };
 }
@@ -31,19 +32,28 @@ function kevinsCheckIn(answers: string[]) {
 describe("a person's finish is respected at any point", () => {
   it('Kevin, four answers and "finish": the check-in completes, and nothing asks him for more', async () => {
     const { svc, finished } = kevinsCheckIn(KEVIN);
-    await expect(svc.complete('c-4', 'u-kevin', { waitForTheCard: false })).resolves.toEqual({ status: 'completed' });
+    await expect(svc.complete('c-4', 'u-kevin', { waitForTheCard: false })).resolves.toEqual({ status: 'completed', groundId: 'g-1' });
     expect(finished).toEqual(['c-4']);
+  });
+
+  it('his "finish" on WhatsApp is answered at once: it never waits for the conversation to be read for the report', async () => {
+    const { svc } = kevinsCheckIn(KEVIN);
+    svc.logger = { warn: jest.fn() };
+    svc.finishTheSession = jest.fn(() => new Promise(() => undefined));
+    await expect(svc.complete('c-4', 'u-kevin', { waitForTheCard: false, theyAskedToFinish: true })).resolves.toEqual({ status: 'completed', groundId: 'g-1' });
+    expect(svc.itIsFinished).toHaveBeenCalledWith('c-4');
+    expect(svc.finishTheSession).toHaveBeenCalledTimes(1);
   });
 
   it('with two answers it completes too: no count holds it', async () => {
     const { svc, finished } = kevinsCheckIn(KEVIN.slice(0, 2));
-    await expect(svc.complete('c-4', 'u-kevin', { waitForTheCard: false })).resolves.toEqual({ status: 'completed' });
+    await expect(svc.complete('c-4', 'u-kevin', { waitForTheCard: false })).resolves.toEqual({ status: 'completed', groundId: 'g-1' });
     expect(finished).toEqual(['c-4']);
   });
 
   it('with one real answer and "I am done", what he said is kept', async () => {
     const { svc, finished } = kevinsCheckIn([KEVIN[0], 'I am done']);
-    await expect(svc.complete('c-4', 'u-kevin', { waitForTheCard: false })).resolves.toEqual({ status: 'completed' });
+    await expect(svc.complete('c-4', 'u-kevin', { waitForTheCard: false })).resolves.toEqual({ status: 'completed', groundId: 'g-1' });
     expect(finished).toEqual(['c-4']);
   });
 
