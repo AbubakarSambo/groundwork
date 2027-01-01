@@ -1,12 +1,17 @@
 # Morning report
 
+**The year a wait began, and today's date (1 January 2027). Live behaviour.** A lead read "since 17 December 2020" about files an officer had named on 1 January 2027 without a year.
+1. **The cause.** The code kept whatever year the model gave. Ask, and the check on the report's sentences, were also told today's date without its year.
+2. **The fix.** A wait has begun by the day it is spoken of, so where the words give no year, it is now the last such day before they were said. A year somebody says, or a document shows, is kept. One function now tells the check-in, its summary, Ask and that check what day it is, with the year.
+3. **What it does not settle.** A wait older than a year is dated within the last year if the reading leaves its year out. Wrong years already stored are not changed.
+4. **The five rules.** Each cause is fixed where it begins, and two copies of one date check became one (1, 2, 3). It looks only for the year itself in what was said (4). The cases are in the specs that already covered this (5).
+**Tell Hafsah this**: a wait's start now has the right year on the board and in the lead's report, and Ask knows what year it is.
+
 **What would settle a difference is now the lead's to read (1 January 2027). Live behaviour. Local test branch, nothing merged.** Where two people said different things, the report also writes what would settle it, for example "The next step is for Victor Almeida to align the revenue plan dates". A person's own report already left that out, but their board and the page for each session still showed it.
 1. **The fix.** A team member now reads that people said different things, and what each side said. The lead, and an admin who can open the check-in, still read what would settle it. The backend does not send it to anybody else.
 2. **One more thing.** Where a report had no such step, the board's question used what the difference costs in its place, as if that were the answer. It no longer does, for anybody.
 3. **The five rules.** One small function decides it, and both pages use it (1, 3). It takes a field away and adds no check on words (2, 4). The cases are in the specs for the board and for the session page, for each reader (5).
 **Tell Hafsah this**: this was your decision to make. Abubakar asked for your open decisions to be made, and this is one. It is easy to put back.
-
-**Decided since**: what would settle a difference between two people is now served to the lead only. See the note on it above.
 
 **A question put to one founder was sent in the other founder's report (1 January 2027). Live behaviour. Local test branch, nothing merged.** Tunde's report carried "Before you sign, what specific conversation or written scope will you put in front of you so this does not stay unsaid?" Groundwork had asked Ada that, in Ada's own check-in, after Ada spoke of a fear. No page shows it, but it was in what the page is sent, where anybody technical can read it.
 1. **The cause.** The report keeps the last question each person left unanswered, and sent that list to everybody.
@@ -292,7 +297,6 @@ What now works, each checked in a browser on the local test bed as the person wh
 - Joseph's reply on WhatsApp said Juja Hardware was "down from 20 units at the start of the week", which the record does not show. Engine work, not touched.
 - Voice input was never built. The prototype's Confirmed chip, "Read what he'll see", Change links, Opens at and Closes at, "Turn the link off" and the QR code in setup are still left out, as before.
 - Tests that were already failing and are not about this work: who-else-can-see-it (2), the-board-said-directly (4), no-new-class-without-a-shared-part, and the older audit specs listed before.
-
 
 **6 October, just after midnight. Tester A's final check of `2bd25a9e`.** The staging checks pass: all 361 migrations apply on a new database, the clean install and build pass, the production start check passes, and the API starts with every optional setting missing. The existing clients' checks read the same as at 20:00. But 7 API tests in 6 files fail on this commit. Six of them, in five files, are guard tests that the WhatsApp and release commits of 5 October tripped, plus the "try it alone" line that the screens workspace took out of the check-ins list. The sixth is the migration count in `existing-clients-carry-on.spec.ts`, 83 where there are now 84. The details are in `docs/staging-compatibility.md` section 8 and `docs/existing-users.md` section 10.
 
@@ -1592,7 +1596,6 @@ My recommendations, for Hafsah to decide:
 **Patterns are not steady from run to run.** Across all 24 scenarios, only 15% of the person-and-pattern findings in run-19 appeared again in run-20. The lead's marks and self-learning are built to work on this, but the detector itself, and what the test personas say, should be looked at before patterns reach anyone live.
 
 ### Needs Hafsah
-
 
 1. **Switching off the old context chat.** Everything the doors decide matches in the live proof. Two differences remain, both the model reading a success statement differently. On your word it is switched off.
 2. **The six disagreements between decisions**, listed under Hafsah's second set of answers, each with how it is being handled.
