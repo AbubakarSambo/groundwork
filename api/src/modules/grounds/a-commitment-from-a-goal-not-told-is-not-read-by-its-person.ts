@@ -15,14 +15,14 @@ export function mayThisGoalBeCopiedToCommitments(goal: { awareness?: string | nu
   return !notToldYet(goal);
 }
 
-/** The commitments of a person's own, less any copied from a goal the lead has not told them about. Rows without a source are all kept. */
+/** The commitments of a person's own, less any copied from a goal the lead has not told them about. Rows without a source are all kept. A read that fails is thrown, never "none". */
 export async function withoutCommitmentsFromGoalsNotToldYet<T extends { sourcePersonObjectiveId?: string | null }>(prisma: any, rows: readonly T[]): Promise<T[]> {
   const ids = [...new Set(rows.map((r) => r.sourcePersonObjectiveId).filter((x): x is string => !!x))];
   if (!ids.length) return [...rows];
   const goals: any[] = ((await prisma.personObjective?.findMany?.({
     where: { id: { in: ids }, awareness: 'NOT_TOLD' },
     select: { id: true, awareness: true, authoredBy: true },
-  })?.catch?.(() => [])) ?? []) as any[];
+  })) ?? []) as any[];
   const notTold = new Set(goals.filter(notToldYet).map((g) => g.id as string));
   return notTold.size ? rows.filter((r) => !(r.sourcePersonObjectiveId && notTold.has(r.sourcePersonObjectiveId))) : [...rows];
 }

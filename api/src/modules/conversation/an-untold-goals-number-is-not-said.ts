@@ -1,4 +1,5 @@
 import { theNumbersIn } from '../../common/a-number-as-written';
+import { intoSentences } from './nothing-invented-reaches-them';
 /**
  * DECISION 56, ITEM 2, SECOND LAYER. `describeObjective` in prompt-library.ts already gives the
  * model only the area of an untold goal - no number, no date, no target - and tells it never to say
@@ -44,6 +45,19 @@ export function saysWhatAnUntoldGoalWithholds(reply: string, untold: AnUntoldGoa
     for (const n of numbersIn(o.text)) if (n.length >= 2 && saidNumbers.has(n)) return true;
   }
   return false;
+}
+
+/**
+ * The turn with every sentence that gives one away taken out, and nothing at all where what is left still does. Run where every turn is saved, so
+ * whatever the tries before it wrote, a goal the lead has not told them about is never sent (1 January 2027: when the second try named it too, the
+ * first was sent).
+ */
+export function withoutWhatAnUntoldGoalWithholds(reply: string, untold: AnUntoldGoal[]): { text: string; cut: string[] } {
+  if (!saysWhatAnUntoldGoalWithholds(reply, untold)) return { text: reply, cut: [] };
+  const sentences = intoSentences(reply);
+  const text = sentences.filter((s) => !saysWhatAnUntoldGoalWithholds(s, untold)).join('').trim();
+  const cut = sentences.filter((s) => saysWhatAnUntoldGoalWithholds(s, untold));
+  return saysWhatAnUntoldGoalWithholds(text, untold) ? { text: '', cut: sentences } : { text, cut };
 }
 
 /** The instruction sent back when the first reply withheld nothing. */

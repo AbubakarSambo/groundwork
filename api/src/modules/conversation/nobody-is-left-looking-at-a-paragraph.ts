@@ -50,6 +50,7 @@ export const WHY_IT_WAS_CUT = {
   notOnRecord: 'It said something the record does not hold, or that nobody said.',
   theLeadsSetup: 'It repeated the setup words of the person who runs this check-in, which are context for you and never quoted.',
   somebodyElse: 'It named somebody else in a check-in where people do not see each other. Name only this person and the person who runs the check-in.',
+  aGoalNotTold: 'It stated a number or a target, or said that something has been set for them. Ask about the work itself, and say nothing about a number, a target or a deadline.',
   aComment: 'It commented on their answer instead of asking about it.',
 } as const;
 
@@ -75,11 +76,12 @@ export function askedOnceMoreBecause(why: readonly string[], o: { mayClose: bool
  * because each fallback put its one sentence on whatever turn needed it. Each is still a plain question
  * that claims nothing; where the first has been asked, the next one not yet asked is used.
  */
+export const THE_NEXT_THING = 'What is the next thing coming up for you?';
 export const PLAIN_QUESTIONS = [
   'What would you like to add about that?',
   'What has happened for you since this began?',
   'What matters most to you about this right now?',
-  'What is the next thing coming up for you?',
+  THE_NEXT_THING,
 ];
 
 const asWords = (t: string) => (t ?? '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();

@@ -92,7 +92,7 @@ export class ParticipantsService {
     const goalsNotToldYet: any[] = await ((this.prisma as any).personObjective?.findMany?.({
       where: { groundId: participant.groundId, participantId: participant.id, awareness: 'NOT_TOLD' },
       select: { id: true, participantId: true, text: true, awareness: true, authoredBy: true, createdAt: true },
-    }) ?? Promise.resolve([])).catch(() => []);
+    }) ?? Promise.resolve([]));
     const leadFirst = theFirstNameFrom(ground.initiator.firstName, ground.initiator.lastName);
 
     /*

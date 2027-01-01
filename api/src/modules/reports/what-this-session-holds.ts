@@ -283,7 +283,7 @@ export async function whatThisSessionHolds(prisma: PrismaService, groundId: stri
   const untoldRows = (reader.runsIt ?? reader.isLead) ? [] : await ((prisma as any).personObjective?.findMany?.({
     where: { groundId, awareness: 'NOT_TOLD' },
     select: { participantId: true, text: true, awareness: true, authoredBy: true, createdAt: true },
-  })?.catch?.(() => []) ?? Promise.resolve([]));
+  }) ?? Promise.resolve([]));
   const notToldOut = withoutWhatTheLeadHasNotToldThemAbout(shownTargets, (untoldRows ?? []) as any[], ((theGround as any)?.participants ?? []) as any[], !!(reader.runsIt ?? reader.isLead)).kept as unknown as { id: string; count: number; target?: number | null }[];
   /* And in an anchor check-in the lead's own aims are hers alone: the ground read serves a member none (decision 96, item 8), so the tile counts none either (final check, 9 October: "2 targets are set" over a page listing no target). */
   const objectives = withoutTheLeadsSetUpForAMember({ objectives: notToldOut }, { startedFrom: (theGround as any)?.startedFrom ?? null, scenario: (theGround as any)?.scenario ?? null, runsIt: !!(reader.runsIt ?? reader.isLead) }).objectives;

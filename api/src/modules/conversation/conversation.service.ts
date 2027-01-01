@@ -362,7 +362,7 @@ import { theMPesaCodesSaid, theMPesaCodesForTheModel, theScreenshotWasAskedFor, 
 import { withoutTheLeadsBrief, aSentenceThatQuotesTheBrief, theLeadsSetupWords } from './the-leads-brief-is-never-quoted-to-them';
 import { withoutSentencesAboutOneOfThem } from '../reports/one-persons-circumstances-stay-their-own';
 import { isEvaluationCheckIn } from '../reports/is-this-an-evaluation-check-in';
-import { aTurnTheyCanAnswer, askedOnceMoreBecause, NOT_SENT, WHY_IT_WAS_CUT } from './nobody-is-left-looking-at-a-paragraph';
+import { aTurnTheyCanAnswer, askedOnceMoreBecause, NOT_SENT, THE_NEXT_THING, WHY_IT_WAS_CUT } from './nobody-is-left-looking-at-a-paragraph';
 import { carriedFromTheCheckIn, theWorkHearsWhatWasSaid } from '../assistant/a-message-is-carried';
 import { whatTheyAlreadySaidToWhoRunsIt, whatTheySentWhileNoCheckInRan } from './what-they-sent-while-no-check-in-ran';
 import { namesOnTheRoster, targetsHiddenFrom, withoutHiddenTargets } from '../board/a-hidden-target-stays-hidden';
@@ -389,7 +389,7 @@ import { askNameOf } from '../assistant/ask-name';
 import { whereToTakeALongPaste } from './a-long-paste-from-the-lead-has-a-better-door';
 import { notToldYet } from '../grounds/a-goal-not-told-stays-with-the-lead';
 import { wordTheAreaOfAGoal, areaOfGoalOrFallback } from '../grounds/the-area-of-a-goal-is-worded-once';
-import { saysWhatAnUntoldGoalWithholds, IT_NAMED_THE_UNTOLD_NUMBER, type AnUntoldGoal } from './an-untold-goals-number-is-not-said';
+import { saysWhatAnUntoldGoalWithholds, withoutWhatAnUntoldGoalWithholds, IT_NAMED_THE_UNTOLD_NUMBER, type AnUntoldGoal } from './an-untold-goals-number-is-not-said';
 import { aTeamMembersOpeningFor, theOneThingTodayBlock, type ATeamMembersOpening } from './the-one-thing-today';
 import { onTimeForThemselves } from '../engagement/who-answers-and-when';
 import { writeOrOwe, type AnOwedWrite } from './a-write-is-owed-until-it-lands';
@@ -746,12 +746,24 @@ export class ConversationService {
     return withoutWhatTheLeadHasNotToldThemAbout(shown as any[], untold, (ground.participants ?? []) as any[], isLead).kept;
   }
 
-  /** The goals the lead has set for somebody on this check-in and not yet told them (decision 56). */
+  /**
+   * The goals this person has not been told about, whole, for the checks on what is sent to them. A read that fails is thrown and nothing is
+   * sent: taken as "none", it would let one through.
+   */
+  private async goalsTheyHaveNotBeenTold(checkIn: { groundId?: string; participantId?: string }): Promise<AnUntoldGoal[]> {
+    const rows: any[] = await (this.prisma.personObjective?.findMany?.({
+      where: { groundId: checkIn.groundId, participantId: checkIn.participantId, awareness: 'NOT_TOLD' },
+      select: { text: true, target: true, authoredBy: true, awareness: true },
+    }) ?? Promise.resolve([]));
+    return (rows ?? []).filter(notToldYet).map((o) => ({ text: o.text as string, target: o.target ?? null }));
+  }
+
+  /** The goals the lead has set for somebody on this check-in and not yet told them (decision 56). A read that fails is thrown, never "none". */
   private async untoldGoalsOn(groundId: string): Promise<AnUntoldGoalRow[]> {
     const rows = await ((this.prisma as any).personObjective?.findMany?.({
       where: { groundId, awareness: 'NOT_TOLD' },
       select: { participantId: true, text: true, awareness: true, authoredBy: true, createdAt: true },
-    }) ?? Promise.resolve([])).catch(() => []);
+    }) ?? Promise.resolve([]));
     return (rows as any[]).filter(notToldYet);
   }
 
@@ -1350,7 +1362,7 @@ export class ConversationService {
     const raw = await this.anthropic.respond(`${instructions}\n\n${writeOnlyTheQuestion(line, recordsQuestion)}`, [
       { role: 'user', content: '<<BEGIN_CHECK_IN>> The person has just arrived, and their opening line is already written. Write only the first question.' },
     ]).catch(() => '');
-    const saved = await this.theTurnAsItIsSaved(checkIn, forHumans(raw).replace(line, '').trim()).catch(() => forHumans(raw));
+    const saved = await this.theTurnAsItIsSaved(checkIn, forHumans(raw).replace(line, '').trim()).catch(() => '');
     const theQuestion = (t: string) => t.split(/(?<=[.!?])\s+/).map((x) => x.trim()).find((x) => x.endsWith('?')) ?? '';
     const asked = theQuestion(saved);
     if (asked) return asked;
@@ -2188,7 +2200,11 @@ export class ConversationService {
     /* AND NO SENTENCE STARTS IN LOWER CASE. See a-sentence-starts-with-a-capital. */
     const capitalised = aSentenceStartsWithACapital(oneInASentence.text);
     if (capitalised.changed) this.logger.warn(`Check-in ${(checkIn as any).id}: a sentence started in lower case and was repaired before saving.`);
-    const text = await this.noStandInLabelInATurn(checkIn as any, capitalised.text);
+    /* AND NO GOAL THE LEAD HAS NOT TOLD THEM ABOUT, last of all, whatever wrote the turn. See withoutWhatAnUntoldGoalWithholds. */
+    const withheld = withoutWhatAnUntoldGoalWithholds(capitalised.text, await this.goalsTheyHaveNotBeenTold(checkIn as any));
+    because(withheld.cut, WHY_IT_WAS_CUT.aGoalNotTold);
+    if (withheld.cut.length) this.logger.warn(`Check-in ${(checkIn as any).id}: cut ${withheld.cut.length} sentence(s) naming a goal the lead has not told them about.`);
+    const text = await this.noStandInLabelInATurn(checkIn as any, withheld.text);
     if (!text || !mentionsTheLeadByALabel(text)) return text;
     if (checkIn?.participant?.partyType === PartyType.INITIATOR || !checkIn?.groundId) return text;
     const lead = await (this.prisma.ground?.findUnique?.({ where: { id: checkIn.groundId }, select: { initiator: { select: { firstName: true, lastName: true } } } }) ?? Promise.resolve(null))
@@ -3368,12 +3384,7 @@ export class ConversationService {
          * if either slipped through, the model is asked again once. See
          * an-untold-goals-number-is-not-said.ts.
          */
-        const untoldGoalsHere: AnUntoldGoal[] = await (this.prisma.personObjective?.findMany?.({
-          where: { groundId: checkIn.groundId, participantId: checkIn.participantId, awareness: 'NOT_TOLD' },
-          select: { text: true, target: true, authoredBy: true, awareness: true },
-        }) ?? Promise.resolve([] as any[]))
-          .catch(() => [] as any[])
-          .then((rows: any[]) => rows.filter(notToldYet).map((o) => ({ text: o.text as string, target: o.target ?? null })));
+        const untoldGoalsHere = await this.goalsTheyHaveNotBeenTold(checkIn);
         if (untoldGoalsHere.length && saysWhatAnUntoldGoalWithholds(screened.text, untoldGoalsHere)) {
           this.logger.warn(`Check-in ${checkIn.id}: a reply named a number or a goal the lead has not told them about; asking again.`);
           const withheld = await ask(IT_NAMED_THE_UNTOLD_NUMBER);
@@ -3384,7 +3395,7 @@ export class ConversationService {
             screened = second;
             this.logger.log(`Check-in ${checkIn.id}: the second try withheld it.`);
           } else {
-            this.logger.warn(`Check-in ${checkIn.id}: the second try named it too; the first stands.`);
+            this.logger.warn(`Check-in ${checkIn.id}: the second try named it too; what names it comes out where the turn is saved.`);
           }
         }
 
@@ -4086,7 +4097,8 @@ export class ConversationService {
         this.logger.warn(`Check-in ${checkIn.id}: the turn had nothing to answer${whyTheGuardsCut.length ? ` after ${whyTheGuardsCut.length} cut(s)` : ''}; the model was asked once more and asked something.`);
         aiTurn = changed({ content: second.text, askedFor: stampWhatItAskedFor(second.text), askedTheRole: second.askedTheRole });
       } else {
-        const itsOwnClose = second.text.trim() || reply.trim();
+        /* Nothing was left of either try and it was still asking: a plain question, never a check-in ended on them by a cut. */
+        const itsOwnClose = second.text.trim() || reply.trim() || (itWasStillAsking ? THE_NEXT_THING : '');
         this.logger.warn(`Check-in ${checkIn.id}: the turn had nothing to answer and the model's second try asked nothing either${itWasStillAsking ? '; what is left stands and the check-in stays open' : "; it closes in the model's own words"}.`);
         if (itsOwnClose !== (aiTurn.content ?? '')) aiTurn = changed({ content: itsOwnClose, ...(second.text.trim() ? { askedTheRole: second.askedTheRole } : {}) });
         /*
@@ -4524,12 +4536,14 @@ export class ConversationService {
     /* Decision 75, item 13: a sentence quoting the lead's brief is not shown to a participant while it streams
        either, the same test the saved turn is held to (theTurnAsItIsSaved). */
     const quotesTheBrief = await this.aSentenceThatQuotesTheBriefFor(checkIn as any, personWords);
+    /* And nor is one that names a goal they have not been told about, before the whole reply is checked. */
+    const notTold = await this.goalsTheyHaveNotBeenTold(checkIn as any);
     const gate = new SentenceGate(
       known,
       readerName,
       turns.map((t) => t.content ?? ''),
       [...personWords, ...(this.theirEarlierWordsForThisTurn.get(checkIn.id) ?? [])],
-      quotesTheBrief ?? undefined,
+      (sentence) => !!quotesTheBrief?.(sentence) || saysWhatAnUntoldGoalWithholds(sentence, notTold),
     );
     let raw = '';
     let emitted = 0;

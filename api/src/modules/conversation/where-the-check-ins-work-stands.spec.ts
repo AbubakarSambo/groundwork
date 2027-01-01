@@ -95,6 +95,14 @@ describe("what the check-in is handed about where its work stands", () => {
     expect(block).not.toContain('Mombasa scanners');
   });
 
+  /* The aim came in whole while the board and the account left it out, so the model could say its number (1 January 2027). */
+  it('an aim the lead has not told Lerato about is not handed to her turn, and is to Baraka, who runs it', async () => {
+    const hers = { id: 'o-depots', groundId: 'g1', name: 'All four depots live on Ledgerline', target: 4, count: 0, ownerParticipantId: 'p-lerato', isADecisionAboutAPerson: false };
+    const db = { ...aWorld(), groundObjective: { findMany: async () => [hers] }, personObjective: { findMany: async (q: any) => (q?.where?.awareness === 'NOT_TOLD' ? [{ id: 'po', participantId: 'p-lerato', text: 'All four depots live on Ledgerline', awareness: 'NOT_TOLD', authoredBy: 'LEAD' }] : []) }, groundParticipant: { findMany: async () => [{ id: 'p-lerato', userId: 'u-lerato', nameGiven: 'Lerato Nkosi' }] } };
+    expect(await whereTheCheckInsWorkStands(db, { groundId: 'g1', participantId: 'p-lerato' }, false)).not.toContain('All four depots live');
+    expect(await whereTheCheckInsWorkStands(db, { groundId: 'g1', participantId: 'p-baraka' }, true)).toContain('All four depots live');
+  });
+
   it('nothing at all where the check-in keeps no aims and no items', async () => {
     const db = { ...aWorld(), workItem: { findMany: async () => [] } };
     expect(await whereTheCheckInsWorkStands(db, { groundId: 'g1', participantId: 'p-lerato' }, false)).toBe('');

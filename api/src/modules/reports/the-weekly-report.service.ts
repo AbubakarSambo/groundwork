@@ -619,7 +619,7 @@ export class TheWeeklyReportService {
     const notTold: any[] = runsTheCheckIn ? [] : (((await ((this.prisma as any).personObjective?.findMany?.({
       where: { groundId, awareness: 'NOT_TOLD' },
       select: { id: true, participantId: true, text: true, awareness: true, authoredBy: true, createdAt: true },
-    }) ?? Promise.resolve([])).catch(() => [])) ?? []) as any[]);
+    }) ?? Promise.resolve([]))) ?? []) as any[]);
     const asObjectives = (facts?.targets ?? []).map((t: any) => ({ ...t, setByParticipantId: t.setByTheHolder ? t.ownerParticipantId ?? null : null }));
     const finish = <T,>(served: T): T => (notTold.length
       ? withoutGoalsNotToldIn(served, theWordsOfWhatTheLeadHasNotToldThemAbout(asObjectives, notTold, parties, false))
