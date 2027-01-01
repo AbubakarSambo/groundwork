@@ -69,6 +69,8 @@ The next check-in also reads them, as w1, w2 and so on (`conversation/the-board-
 - Part of it came: still open.
 - A wait raised on Monday and repeated on Friday in one chat began on Monday.
 - "Waiting on myself" is their own work, not a wait.
+- "The supplier will not send the gloves until we pay the old bill" is the supplier waiting on us. It was written as Daniel waiting on the supplier for payment, the wrong way round (trial of 1 January 2027).
+- "The certificate ran out, so a new inspection has to be booked. I do not know who is booking it" is a wait on nobody yet. It was written as waiting on the fire office, which nobody said (the same trial).
 - Asking Groundwork to read a file is not a wait on anybody.
 - A wait an earlier reading found and the newest does not is removed, unless it had already ended.
 
