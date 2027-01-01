@@ -44,7 +44,8 @@ export function todayForTheModel(now: Date, zone?: string, openedOn?: Date | str
     ? `This check-in is the one that opened on ${theDay(opened, zone)}, and what they tell you in it is for that period unless they say it is for another.`
     : null;
   return [
-    `TODAY IS ${theDay(now, zone)}.`,
+    /* With its year: on 1 January 2027 a closing summary was told only "Friday 1 January", and gave December's days as 2020. */
+    `TODAY IS ${theDay(now, zone)} ${new Date(dayIn(now, zone)).getUTCFullYear()}.`,
     ...(theSession ? [theSession] : []),
     `Each earlier thing below says the day it was said. ${A_DAY_IN_A_SENTENCE}`,
     'Never ask what happened on a day that has not come yet, and never say something was missed or late before its day has passed.',
