@@ -6,6 +6,7 @@ import { THEY_CORRECTED_YOU } from './asked-twice-and-told-no-twice';
 import { HOW_A_CHECK_IN_ENDS } from './a-short-day';
 import { nothingYet } from './what-we-have-so-far';
 import { buildIntakeBlock } from './prompt-library';
+import { ConversationContextService } from './context.service';
 import { aCheckInCarriesWith } from '../assistant/a-message-is-carried';
 import { WhatsAppForAnOrganisationService } from '../public-api/whatsapp-for-an-organisation.service';
 
@@ -173,6 +174,42 @@ describe('the next message is begun while it is still being read what his messag
     expect(h.turns.slice(-2).map((t) => t.content)).toEqual(['Please tell Hajiya I need the letter.', 'Shall I send that to Hajiya?']);
     expect(h.row.whatWeHave).toBeNull();
     expect(stamped).not.toHaveBeenCalled();
+  });
+
+  /* The stamps are collected, not made: a note put to him, a delivery, how specific he was, the coaching step raised. Any write on any table is seen. */
+  it('begun, it writes nothing on any table; once the message is the check-in\'s, the one prompt is used and each stamp is made once', async () => {
+    const h = musa('I sent 12 letters on Tuesday.', [turnOf()]);
+    withANoteWaiting(h);
+    h.s.prisma.delivery.findMany = jest.fn(async () => [{ id: 'd1', text: 'The letters', evidence: null, objective: null }]);
+    h.s.prisma.coachingState = { findUnique: jest.fn(async () => ({ currentStep: 'name the blocker out loud', stepGivenAt: 1, staircase: null, staircasePosition: 0, history: [{ step: 'name the blocker out loud', givenAt: 1, sessionNumber: 1, outcome: null }] })), upsert: jest.fn() };
+    h.s.prisma.groundParticipant.findUnique = jest.fn(async () => ({ id: 'p1', specificityHistory: [0.5] }));
+    const writes: string[] = [];
+    const tables: any = h.s.prisma;
+    h.s.prisma = new Proxy(tables, { get: (db, table) => {
+      const held = db[table];
+      if (!held || typeof held !== 'object') return held;
+      return new Proxy(held, { get: (t: any, does) => (/^(create|update|upsert|delete)/.test(String(does)) ? async (q: any) => { writes.push(`${String(table)}.${String(does)}`); return (await t[does]?.(q)) ?? {}; } : t[does]) });
+    } });
+    h.s.context = new ConversationContextService(h.s.prisma);
+    const built = jest.spyOn(h.s, 'composeSystemPrompt');
+    await h.s.beginTheNextMessage('ci1', 'I sent 12 letters on Tuesday.');
+    expect([writes, h.ours().length]).toEqual([[], 1]);
+    aCheckInCarriesWith(async () => null);
+    jest.spyOn(h.s, 'beginTheNextMessage').mockResolvedValue(undefined);
+    await h.send();
+    expect([built.mock.calls.length, h.ours().length]).toEqual([1, 1]);
+    for (const w of ['participantNote.updateMany', 'delivery.updateMany', 'groundParticipant.update', 'coachingState.upsert']) expect([w, writes.filter((x) => x === w).length]).toEqual([w, 1]);
+  });
+
+  it('where something was said since it was begun, it is built again, and only what that one raised is stamped', async () => {
+    const h = musa('I do not know.', [turnOf()]);
+    const stamped = withANoteWaiting(h);
+    await h.s.beginTheNextMessage('ci1', 'I do not know.');
+    h.turns.push({ id: 'x', role: 'PERSON', content: 'And Batch 9 came back.' });
+    const built = jest.spyOn(h.s, 'composeSystemPrompt');
+    jest.spyOn(h.s, 'beginTheNextMessage').mockResolvedValue(undefined);
+    await h.send();
+    expect([built.mock.calls.length, stamped.mock.calls.length]).toEqual([1, 1]);
   });
 
   it('on WhatsApp it is begun for the check-in they are talking in, and for no other kind of message', async () => {

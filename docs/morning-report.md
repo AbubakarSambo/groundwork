@@ -1,5 +1,13 @@
 # Morning report
 
+### 2 January 2027: what a message is told is built once, not twice (behind the test switch)
+
+The next message is begun while Groundwork is still reading what theirs is. It used to be built on a copy of the service whose writes did nothing, and then built again. Now it is built once, and what it raises (a note, a delivery, how specific they were, a coaching step, a risk's finding) is kept in a list. Where the message is for the check-in, the same prompt is used and the list is written. Where it is for somebody else, nothing is written. Where anything was said in between, it is built again.
+
+How it meets the five rules. 1, the copy was there because building the prompt wrote things, so those writes are what moved. 2, the copy is deleted. 3, one prompt for one message. 4, nothing here reads what people mean. 5, a test watches every table and fails on any write before the message is the check-in's, and another checks each thing is written once.
+
+**Tell Hafsah this**: nothing changes in what people read. The reply should come a little sooner, and that is not measured yet.
+
 ### 2 January 2027: made-up statements in the reports, and what a correction replaces (after 54 played check-ins)
 
 Reading the 54 check-ins Model B played found statements in 25 reports that nobody had made. Each cause is fixed where it starts, in a commit of its own. Those marked LIVE change what people read today once they are released; none is released.

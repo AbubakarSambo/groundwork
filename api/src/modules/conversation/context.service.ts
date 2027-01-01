@@ -208,6 +208,8 @@ export class ConversationContextService {
     checkInId?: string;
     /** Whether they hold a member's role in the check-in's organisation (aMemberHere), read once per turn by the prompt's composer. */
     aMemberHere: boolean;
+    /** How the write is made, where the message may turn out not to be the check-in's (beginTheNextMessage). Made at once where it is not given. */
+    stamp?: (write: () => Promise<unknown>) => Promise<void>;
   }): Promise<{ block: string; tone: string }> {
     const { groundId, participantId, sessionNumber, latestMessage, checkInId, aMemberHere } = params;
 
@@ -231,7 +233,8 @@ export class ConversationContextService {
 
       // Update rolling specificity history (cap 5) for trust calibration.
       const nextHistory = [...history, intake.specificity].slice(-5);
-      await this.prisma.groundParticipant.update({ where: { id: participantId }, data: { specificityHistory: nextHistory } });
+      const keep = () => this.prisma.groundParticipant.update({ where: { id: participantId }, data: { specificityHistory: nextHistory } });
+      await (params.stamp ? params.stamp(keep) : keep());
 
       const trust = trustFrom(nextHistory, sessionNumber);
       tone = trust.tone;

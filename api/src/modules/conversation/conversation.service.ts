@@ -90,7 +90,6 @@ import { aNumberMadeOfParts, howTheNumbersSit } from '../reports/do-the-parts-ad
 import { somethingTheyCouldNotHaveSaid } from './something-they-could-not-have-said-themselves';
 import { movedTheirTargetToWhereTheyAre, A_STANDING_IS_NOT_A_TARGET } from './where-you-are-is-not-what-you-aim-at';
 import { leanIsOnForThisProcess, aSecondTryTheLeanVersionKeeps, THE_LEAN_CORE, today } from './the-lean-conversation';
-import { aCopyThatOnlyReads } from './a-copy-that-only-reads';
 import { ReadingsStartedAhead } from '../assistant/a-reading-started-ahead';
 import { theOneTurn, whatTheyCouldNotSayBefore, withTheList, itStaysOpen, type TheOneTurn } from './one-call-hears-the-check-in';
 import { whatToDoAboutTheirDeadline, theDateItHadToSay, didNotSayTheDate, SAY_THE_DATE, theQuestionTheProductAsks, repeatsTheInstruction } from './a-period-is-not-a-day';
@@ -636,6 +635,9 @@ function aDayTheModelRead(day: string | null | undefined): Date | null {
   const d = new Date(`${t}T00:00:00.000Z`);
   return Number.isNaN(d.getTime()) ? null : d;
 }
+
+/** A write that says something was put to them, made once their message is the check-in's. */
+type AStamp = () => Promise<unknown>;
 
 @Injectable()
 export class ConversationService {
@@ -2821,27 +2823,36 @@ export class ConversationService {
     return (this._startedAhead ??= new ReadingsStartedAhead());
   }
 
+  /** The prompt begun for a message whose door is still being read, one for each check-in, with what is stamped once the message is the check-in's. */
+  private _begun?: Map<string, { message: string; turnsBefore: number; prompt: Promise<string>; stamps: AStamp[] }>;
+  private get begun() {
+    return (this._begun ??= new Map<string, { message: string; turnsBefore: number; prompt: Promise<string>; stamps: AStamp[] }>());
+  }
+
   /**
    * THE NEXT MESSAGE, BEGUN WHILE IT IS STILL BEING READ WHAT THEIRS IS (2 January 2027). The two calls ran one after the other, 2.5 seconds and then
-   * 3.2, before a word came back. Only the call is begun (assistant/a-reading-started-ahead.ts). What their message is still decides first: where it
-   * is for the check-in, sendMessage asks the one call for itself, and takes this answer only where it asks exactly the same. Where the message
-   * goes to another door, nothing ever asks for it, and it is let go. It is built on a copy that cannot write, so nothing of it is ever kept.
+   * 3.2, before a word came back. What their message is still decides first. The prompt is built once: where the message is for the check-in,
+   * sendMessage takes the one begun here, stamps what it raised (thePromptFor), and takes the answer begun where it asks exactly the same. Where the
+   * message goes to another door, nobody takes either, and nothing is stamped.
    */
   async beginTheNextMessage(one: string | { id: string }, words: string): Promise<void> {
     if (!leanIsOnForThisProcess()) return;
     try {
       const message = withoutBankDetails(words);
-      const copy = aCopyThatOnlyReads(this as ConversationService);
-      const checkIn: any = typeof one === 'string' ? await copy.prisma.checkIn.findUnique({ where: { id: one }, include: { participant: { include: { user: { select: { firstName: true, lastName: true } } } } } }) : one;
+      const checkIn: any = typeof one === 'string' ? await this.prisma.checkIn.findUnique({ where: { id: one }, include: { participant: { include: { user: { select: { firstName: true, lastName: true } } } } } }) : one;
       if (!checkIn || !this.oneCallMayHear(checkIn)) return;
-      const turns = await copy.prisma.conversationTurn.findMany({ where: { checkInId: checkIn.id }, orderBy: { createdAt: 'asc' } });
+      const turns = await this.prisma.conversationTurn.findMany({ where: { checkInId: checkIn.id }, orderBy: { createdAt: 'asc' } });
+      const stamps: AStamp[] = [];
+      const prompt = this.composeSystemPrompt(checkIn, message, { stampLater: stamps });
+      prompt.catch(() => undefined);
+      this.begun.set(checkIn.id, { message, turnsBefore: turns.length, prompt, stamps });
       const [composed, about, kept] = await Promise.all([
-        copy.composeSystemPrompt(checkIn, message, { onlyReading: true }),
-        copy.whatIsAboutThisMessage(checkIn, message),
-        copy.prisma.checkIn.findUnique({ where: { id: checkIn.id }, select: { whatWeHave: true, closeHeldAt: true } }),
+        prompt,
+        this.whatIsAboutThisMessage(checkIn, message),
+        this.prisma.checkIn.findUnique({ where: { id: checkIn.id }, select: { whatWeHave: true, closeHeldAt: true } }),
       ]);
       /* The anchor's check-ins are not heard by the one call, or add what they agreed to. */
-      if (copy.anchorWeekForThisTurn.get(checkIn.id)) return;
+      if (this.anchorWeekForThisTurn.get(checkIn.id)) return;
       await theOneTurn(this.startedAhead.toStart(this.anthropic) as any, {
         system: this.whatTheOneCallReads(composed, about), history: theConversationSoFar([...turns, { role: TurnRole.PERSON, content: message }]),
         soFar: (kept?.whatWeHave as unknown as WhatWeHave) ?? null, readBack: !!kept?.closeHeldAt, mayAskAgain: !!about.aboutTheirDeadline,
@@ -2849,6 +2860,21 @@ export class ConversationService {
     } catch {
       /* It is asked for when it is needed, as it would have been. */
     }
+  }
+
+  /** The prompt for their message, which is now this check-in's: the one begun for it where nothing was said since, and its stamps, or one built now. */
+  private async thePromptFor(checkIn: any, message: string): Promise<string> {
+    const begun = this.begun.get(checkIn.id);
+    this.begun.delete(checkIn.id);
+    if (begun?.message === message) {
+      /* Their own turn is kept by now, so one more than when it was begun. */
+      const [prompt, turns] = await Promise.all([begun.prompt.catch(() => null), this.prisma.conversationTurn.findMany({ where: { checkInId: checkIn.id }, select: { id: true } })]);
+      if (prompt !== null && turns.length === begun.turnsBefore + 1) {
+        for (const stamp of begun.stamps) await stamp();
+        return prompt;
+      }
+    }
+    return this.composeSystemPrompt(checkIn, message);
   }
 
   async sendMessage(checkInId: string, requestingUserId: WhoIsAsking, message: string, how: { streamDraft?: (text: string) => void; alreadyJoined?: boolean; door?: Door; answering?: string | null; theirTurnLeftWithoutAReply?: boolean; heard?: boolean; /** When the message came, which is its turn's time. */ cameAt?: Date; /** This person's own line, where the door already keeps one. */ line?: TheLine } = {}): Promise<any> {
@@ -2997,7 +3023,7 @@ export class ConversationService {
     }
     /* ONE CALL HEARS THIS CHECK-IN (one-call-hears-the-check-in.ts): it keeps the list itself, so nothing notes the message apart from it. Setup, a clarification, a self-correction and a finished check-in stay as they are, and so does the team baseline, below. */
     const oneCallMayHearIt = this.oneCallMayHear(checkIn);
-    const composedBefore = await this.composeSystemPrompt(checkIn, message);
+    const composedBefore = await this.thePromptFor(checkIn, message);
     const anchored = this.theAnchorWeekWords(checkIn.id);
     /* The team baseline learns how their work looks; it does not turn a period into a date or hold what they said against a number. */
     const inTheBaseline = !!this.anchorWeekForThisTurn.get(checkIn.id)?.isTheBaseline;
@@ -4848,8 +4874,9 @@ export class ConversationService {
     },
     latestMessage?: string,
     /* The opener is a different job from a turn - see only-the-rules-this-turn-needs. */
-    how?: { forTheOpener?: boolean; /** Built for a call that may be thrown away, on a copy that cannot write (beginTheNextMessage). */ onlyReading?: boolean },
+    how?: { forTheOpener?: boolean; /** Given where the message may turn out not to be the check-in's: what the prompt raises is put here to stamp, and not stamped (thePromptFor). */ stampLater?: AStamp[] },
   ): Promise<string> {
+    const stamp = async (write: AStamp): Promise<void> => { if (how?.stampLater) how.stampLater.push(write); else await write(); };
     /* Which of their own sessions this is (theirOwnSessionNumber): 1 for their first conversation, even for somebody added in session 3. */
     const theirOwn = await theirOwnSessionNumber(this.prisma, checkIn);
     /**
@@ -5685,6 +5712,7 @@ export class ConversationService {
         latestMessage,
         checkInId: checkIn.id,
         aMemberHere: memberHere,
+        stamp,
       }),
       /**
        * THE SESSION MUST SEE THE SAME DOCUMENTS THE PERSON CAN SEE. W8-6.
@@ -5986,24 +6014,24 @@ export class ConversationService {
     if (pendingDeliveries.length) {
       // Stamped on being PUT to them, exactly as a note is, so abandoning a session does not
       // re-raise the same claim every time after.
-      await this.prisma.delivery
+      await stamp(() => this.prisma.delivery
         .updateMany({
           where: { id: { in: pendingDeliveries.map((d) => d.id) } },
           data: { carriedIntoCheckInId: checkIn.id },
         })
-        .catch((e) => this.logger.error(`Could not mark deliveries carried for check-in ${checkIn.id}: ${e?.message ?? e}`));
+        .catch((e) => this.logger.error(`Could not mark deliveries carried for check-in ${checkIn.id}: ${e?.message ?? e}`)));
     }
 
     if (pendingNotes.length) {
       // Stamped now rather than on completion: a note that has been PUT to somebody
       // has been raised, whether or not they finish the session. Otherwise abandoning
       // a session would re-raise the same note next time and every time after.
-      await this.prisma.participantNote
+      await stamp(() => this.prisma.participantNote
         .updateMany({
           where: { id: { in: pendingNotes.map((n) => n.id) }, carriedIntoCheckInId: null },
           data: { carriedIntoCheckInId: checkIn.id },
         })
-        .catch((e) => this.logger.error(`Could not mark notes carried for check-in ${checkIn.id}: ${e?.message ?? e}`));
+        .catch((e) => this.logger.error(`Could not mark notes carried for check-in ${checkIn.id}: ${e?.message ?? e}`)));
     }
 
     /* Not in a one-time session: nobody there is evidencing anything to anybody, and "attach the brief"
@@ -6314,7 +6342,7 @@ The ground will close toward one of these end states: ${endStates || 'the partie
     /* Judgements of a person off for this organisation: no coaching, pattern or earlier "seen before" about them reaches the model (organisation/person-judgements.ts). */
     const judgedHere = await thePersonJudgementsAreOn(this.prisma, (ground as any)?.organizationId ?? null);
     /* Coaching is always on (Hafsah, 22 November 2026): no setting, flag or organisation switch turns it off. */
-    const coachingBlock = await this.coachingBlock(checkIn.participantId, checkIn.sessionNumber);
+    const coachingBlock = await this.coachingBlock(checkIn.participantId, checkIn.sessionNumber, stamp);
     /*
      * GROUNDWORK MANAGES, INSIDE THE CHECK-IN (groundwork-manages-the-check-in.ts): what is late, what they said and nothing shows, a
      * figure that changed, and one line of coaching on their own pattern, from their own record as it was last built. Only where the
@@ -6747,7 +6775,7 @@ The ground will close toward one of these end states: ${endStates || 'the partie
            * finding from the probe ("the bank has still not issued it") reaches the lead by the risk writer's one store and its same-day send,
            * never by the report alone. Only a turn that answers, never the opener.
            */
-          if (block && latestMessage?.trim() && !how?.forTheOpener && !how?.onlyReading) aProbesFindingIsWritten(checkIn.groundId, checkIn.participantId, latestMessage);
+          if (block && latestMessage?.trim() && !how?.forTheOpener) void stamp(async () => aProbesFindingIsWritten(checkIn.groundId, checkIn.participantId, latestMessage));
           return block;
         })
         .catch(() => ''),
@@ -7463,7 +7491,7 @@ ${told}` : '';
    * the session turned out to contain - and a step chosen before somebody speaks is
    * chosen from their last week rather than this one.
    */
-  private async coachingBlock(participantId: string, sessionNumber: number): Promise<string> {
+  private async coachingBlock(participantId: string, sessionNumber: number, stamp: (write: AStamp) => Promise<void> = async (write) => { await write(); }): Promise<string> {
     /* Always on (Hafsah, 22 November 2026): the `coaching_live` setting is gone. Rows can still be read at /admin/coaching. */
     try {
       const row = await this.prisma.coachingState.findUnique({ where: { participantId } });
@@ -7491,12 +7519,12 @@ ${told}` : '';
         const named = fromTheLibrary ? await theNamedPattern(this.prisma, participantId, outstanding.pattern!) : null;
         /* The pattern no longer holds for them (their lead marked it wrong, or it is no longer theirs to read): nothing is raised. */
         if (fromTheLibrary && !named) {
-          await this.prisma.coachingState.upsert({ where: { participantId }, create: { participantId, currentStep: null }, update: { currentStep: null } });
+          await stamp(() => this.prisma.coachingState.upsert({ where: { participantId }, create: { participantId, currentStep: null }, update: { currentStep: null } }));
           return '';
         }
         const raised = afterRaising(state, sessionNumber, named?.seen ?? null);
         if (raised !== state) {
-          await this.prisma.coachingState.upsert({ where: { participantId }, create: { participantId, history: raised.history as any }, update: { history: raised.history as any } });
+          await stamp(() => this.prisma.coachingState.upsert({ where: { participantId }, create: { participantId, history: raised.history as any }, update: { history: raised.history as any } }));
         }
         const because = (row as any).lastInput?.offered === state.currentStep && (row as any).lastInput?.reason ? String((row as any).lastInput.reason) : 'what came up in their last check-ins';
         return coachingBlockFor({ move: 'offer', step: state.currentStep!, because, named: named?.named ?? null }) ?? '';
