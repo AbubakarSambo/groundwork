@@ -189,7 +189,7 @@ describe('the filler, the writer\'s check and the backstop', () => {
     expect(schema).toBe(THE_WRITERS_CHECK_SCHEMA);
     expect(how).toEqual({ fast: true, thinkingBudget: 0 });
     expect(content).toContain('[w-pack] Packaging approval');
-    expect(content).toContain('TODAY IS ');
+    expect(content).toMatch(/^TODAY IS \w+ \d+ \w+ 20\d\d\./);
     expect(content).not.toContain('CORRECTIONS');
     expect(content).toContain('{"sentence":1,"says":"Cabinet memo is due on Friday 15 January, on Joseph\'s word, so Joseph should send a draft.","lists":["w-memo","p-joseph"],"about":[{"id":"w-memo","said":["Cabinet memo is on record.","Cabinet memo is due on Friday 15 January.","Nobody has sent proof yet for Cabinet memo."]},{"id":"p-joseph","said":["Joseph"]}]}');
   });

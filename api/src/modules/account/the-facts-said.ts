@@ -8,6 +8,7 @@ import { everybodyTheLettersBelongTo, labelsForParties, namesVisibleTo, readsWit
 import { theAccountOf, type TheAccount, type AnItemsAccount, type AWaitInTheAccount, type ADetail } from './the-account';
 import { withoutBankDetails } from '../documents/bank-details-are-never-kept';
 import { mayReadTheLine, EVERYBODY } from '../conversation/who-may-read-a-line';
+import { todayIs } from '../conversation/each-earlier-thing-has-its-day';
 import { cleanText } from '../reports/what-the-record-actually-holds';
 import { whereItStandsInWords } from '../conversation/where-the-check-ins-work-stands';
 import { theDaySaid } from '../reports/an-item-and-its-history';
@@ -553,7 +554,7 @@ export async function whatTheRecordRefuses(sentences: readonly ASentenceChecked[
   if (!read.length) return why;
   const given = read.map((x, n) => ({ sentence: n + 1, says: x.said.says.trim(), lists: [...new Set(x.said.about.map((p) => p.ref))], about: whatTheRecordSaysOf(x.said.about, a, who) }));
   const everything = everythingInTheRecord(a, who);
-  const content = `TODAY IS ${aDay(a.asOf, a)}.\n\nEVERYTHING IN THE RECORD, by id:\n${everything.join('\n')}\n\nTHE SENTENCES:\n${JSON.stringify(given)}`;
+  const content = `${todayIs(a.asOf, theDayZone())}\n\nEVERYTHING IN THE RECORD, by id:\n${everything.join('\n')}\n\nTHE SENTENCES:\n${JSON.stringify(given)}`;
   let found: { found?: { sentence?: unknown; reason?: unknown; record_says?: unknown; id?: unknown; says?: unknown }[] } | null;
   let failed = 'the model gave no answer';
   found = await Promise.resolve().then(() => model.extract<typeof found>(THE_WRITERS_CHECK_PROMPT, [{ role: 'user', content }], THE_WRITERS_CHECK_SCHEMA, { fast: true, thinkingBudget: 0 }))
