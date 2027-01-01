@@ -1,3 +1,4 @@
+import { send } from '../all-24/the-app';
 import { faultsIn, type ASheet } from './a-sheet';
 import { theMarks, type APlay } from './marks';
 import { thePage, theRepeats } from './score';
@@ -69,4 +70,14 @@ it('the page passes and fails the one call only, and says so when the judge cann
   expect(page).toMatch(/Chats played to their end \| 1 \| all 54 \| FAIL \| 1 of 18/);
   expect(thePage([good], null, [])).toMatch(/No judge was asked/);
   expect(page).toMatch(/Known facts brought out \| 50% \| at least 65% \| FAIL/);
+});
+
+describe('what the runs send to the app is what the screen sends', () => {
+  it('sends the question on their screen with their answer, so the same words twice are a new answer', async () => {
+    const sent: any[] = [];
+    const real = global.fetch;
+    global.fetch = (async (_url: string, o: any) => { sent.push(JSON.parse(o.body)); return { ok: true, text: async () => 'data: {"type":"done","reply":"Who has it?"}\n' }; }) as any;
+    try { await send('ci-1', 'I do not know.', 'a-token', 'What is next?'); } finally { global.fetch = real; }
+    expect(sent).toEqual([{ message: 'I do not know.', answering: 'What is next?' }]);
+  });
 });

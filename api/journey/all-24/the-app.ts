@@ -37,13 +37,16 @@ export async function http(path: string, o: { method?: string; body?: any; token
  * left showing, which is what is stored. ROUTE=plain keeps the old route, for comparison only.
  */
 export const ROUTE = process.env.ROUTE === 'plain' ? 'plain' : 'streamed';
-export async function send(checkInId: string, message: string, token: string, retries = 3): Promise<any> {
-  if (ROUTE === 'plain') return http(`/check-ins/${checkInId}/messages`, { method: 'POST', token, body: { message }, retries });
+/* `answering` is the last thing on their screen, as ChatPage sends it: without it the same words twice running are a second press, and the old reply
+   comes back (2 January 2027: one question was "asked" 17 times to somebody who kept saying "I do not know."). */
+export async function send(checkInId: string, message: string, token: string, answering: string, retries = 3): Promise<any> {
+  const body = answering ? { message, answering } : { message };
+  if (ROUTE === 'plain') return http(`/check-ins/${checkInId}/messages`, { method: 'POST', token, body, retries });
   try {
     const res = await fetch(`${API}/check-ins/${checkInId}/messages/stream`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-      body: JSON.stringify({ message }),
+      body: JSON.stringify(body),
     });
     if (!res.ok) { const e: any = new Error(`${res.status} /messages/stream :: ${(await res.text()).slice(0, 350)}`); e.status = res.status; throw e; }
     const text = await res.text();
@@ -59,8 +62,8 @@ export async function send(checkInId: string, message: string, token: string, re
     if (!done) throw new Error('stream ended with no done event');
     return done;
   } catch (e: any) {
-    if (retries > 0 && /429|Too many tries/i.test(e.message ?? '')) { await new Promise((r) => setTimeout(r, 65000)); return send(checkInId, message, token, retries - 1); }
-    if (retries > 0 && /fetch failed|ECONN|socket|timeout|503/i.test(e.message ?? '')) { await new Promise((r) => setTimeout(r, 5000)); return send(checkInId, message, token, retries - 1); }
+    if (retries > 0 && /429|Too many tries/i.test(e.message ?? '')) { await new Promise((r) => setTimeout(r, 65000)); return send(checkInId, message, token, answering, retries - 1); }
+    if (retries > 0 && /fetch failed|ECONN|socket|timeout|503/i.test(e.message ?? '')) { await new Promise((r) => setTimeout(r, 5000)); return send(checkInId, message, token, answering, retries - 1); }
     throw e;
   }
 }

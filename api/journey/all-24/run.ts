@@ -177,12 +177,16 @@ async function runScenario(prisma: any, model: AnthropicService, s: AScenario) {
   return record;
 }
 
+/*
+ * EACH CHECK-IN OPENS WHEN IT OPENS (1 January 2027). Each was written as open since yesterday, before its own people's first one existed, so
+ * everybody read as having joined late and their numbers were moved on: "In check-in 4, Kwame Mensah said" of somebody who had done three.
+ */
 async function runCheckIn(prisma: any, model: AnthropicService, gid: string, s: AScenario, p: APerson, row: any, email: string, n: number) {
   let ci = await prisma.checkIn.findFirst({ where: { participantId: row.id, sessionNumber: n } });
   if (!ci) {
-    ci = await prisma.checkIn.create({ data: { groundId: gid, participantId: row.id, sessionNumber: n, status: 'NOT_STARTED', availableFrom: new Date(Date.now() - 86400000) } });
+    ci = await prisma.checkIn.create({ data: { groundId: gid, participantId: row.id, sessionNumber: n, status: 'NOT_STARTED', availableFrom: new Date() } });
   } else if (ci.availableFrom && ci.availableFrom > new Date()) {
-    await prisma.checkIn.update({ where: { id: ci.id }, data: { availableFrom: new Date(Date.now() - 86400000) } });
+    await prisma.checkIn.update({ where: { id: ci.id }, data: { availableFrom: new Date() } });
   }
   if (ci.status === 'COMPLETED') return { key: p.key, skipped: true };
 
@@ -211,7 +215,7 @@ async function runCheckIn(prisma: any, model: AnthropicService, gid: string, s: 
     chat.push({ role: 'assistant', content: said });
     turns.push({ from: p.name.toUpperCase(), text: said });
     try {
-      const r = await send(ci.id, said, token);
+      const r = await send(ci.id, said, token, asked);
       asked = r?.reply ?? '';
       const now = await theList();
       /* `heard`: this message was answered by the one call, and not by the old path it falls back to. `asks`: what it says its question asks for. */

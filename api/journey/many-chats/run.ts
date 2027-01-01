@@ -92,14 +92,14 @@ async function theChat(prisma: any, jwt: JwtService, model: AnthropicService, at
   const over = async () => (await prisma.checkIn.findUnique({ where: { id: checkIn.id }, select: { status: true } })).status === 'COMPLETED';
   const token = jwt.sign(sessionClaims(at.person, 'link') as any);
   const heard = (replies: string[], ms: number | null) => { played.answers.push({ ms }); for (const text of replies) played.chat.push({ ours: true, text }); return replies.join('\n\n'); };
+  let asked = '';
   const says = async (text: string, then?: string) => {
     played.chat.push(...[text, then].filter((t): t is string => !!t).map((t) => ({ ours: false, text: t })));
     if (s.channel === 'whatsapp') { const r = await say(at.phone, text, { then }); return heard(r.replies, r.firstAfterMs); }
     const started = Date.now();
-    const r = await send(checkIn.id, text, token).catch(() => null);
+    const r = await send(checkIn.id, text, token, asked).catch(() => null);
     return heard(r?.reply ? [r.reply] : [], r?.reply ? Date.now() - started : null);
   };
-  let asked: string;
   if (s.channel === 'whatsapp') {
     const opening = `wamid.opening.${crypto.randomUUID()}`;
     await prisma.whatsAppSend.create({ data: { organizationId: at.org.id, phone: at.phone, checkInId: checkIn.id, kind: 'checkin-open:template', sentAt: now, providerMessageId: opening } });
