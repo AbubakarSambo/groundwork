@@ -111,11 +111,11 @@ describe('the note that merges onto what is already held', () => {
    */
   it('and the turn waits for it, briefly, and then reads the row again', () => {
     const compose = SRC.slice(SRC.indexOf('private async composeSystemPrompt('), SRC.indexOf('private whichHoleToPush('));
-    expect(compose).toMatch(/await this\.theNoteFromTheLastTurnLands\(checkIn\.id\)/);
+    expect(compose).toMatch(/await this\.theNoteOnWhatTheySaidLands\(checkIn\.id\)/);
     /* The copy fetched before the wait is stale by definition, so the row is read again, after the wait, by the one view of
        the record across her sessions (M23), which reads this session's row fresh. */
     expect(compose.indexOf('const { whole: notes, theirAnswers } = await this.whatTheRecordHoldsForThem(checkIn.id);'))
-      .toBeGreaterThan(compose.indexOf('await this.theNoteFromTheLastTurnLands(checkIn.id)'));
+      .toBeGreaterThan(compose.indexOf('await this.theNoteOnWhatTheySaidLands(checkIn.id)'));
     const owner = SRC.slice(SRC.indexOf('private async whatTheRecordHoldsForThem('), SRC.indexOf('private whichHoleToPush('));
     expect(owner).toMatch(/this\.prisma\.checkIn\.findUnique\(\{\s*where: \{ id: checkInId \}/);
   });
@@ -187,10 +187,10 @@ describe('the bookkeeping for what was put to them', () => {
   const notes = SRC.slice(SRC.indexOf('private async noteWhatTheySaidNow('), SRC.indexOf('async writeTheRecordFromTheAssessment('));
 
   it('nothing is marked once the conversation has closed', () => {
-    expect(notes).toMatch(/const putLastTurn = row\.completedAt \? null : theChallengeWorthPutting\(/);
-    expect(notes).toMatch(/const stillTalking = !row\.completedAt;/);
+    expect(notes).toMatch(/const wasPutToThem = !row\.completedAt && /);
+    expect(notes).toMatch(/const putLastTurn = !wasPutToThem \? null : theChallengeWorthPutting\(/);
     /* Now also the field or the hole it asked for, so a check-in with no subjects and no frame counts its asks too (M23). */
-    expect(notes).toMatch(/const lastTurnPut = stillTalking\s*\n\s*\? this\.whichHoleToPush\(/);
+    expect(notes).toMatch(/const lastTurnPut = wasPutToThem\s*\n\s*\? this\.whichHoleToPush\(/);
   });
 
   it('and a remark is not an answer, so it covers nothing', () => {

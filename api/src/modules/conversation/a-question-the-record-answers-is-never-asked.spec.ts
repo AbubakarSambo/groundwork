@@ -4,6 +4,7 @@ import { READ_THIS_TURN } from './reading-what-they-just-said';
 import { acrossTheirSessions, nothingYet, whatIsMissing, withThisTurn, type WhatWeHave } from './what-we-have-so-far';
 import { ENOUGH_TIMES_TO_ASK } from './the-field-this-answer-is-missing';
 import type { ASubject } from './the-ground-the-brief-asks-us-to-cover';
+import { aCheckIn } from './__fixtures__/a-check-in-with-a-stand-in-model';
 
 /**
  * A QUESTION THE RECORD ALREADY ANSWERS IS NEVER ASKED (M23, round 3b; M16 in round 2).
@@ -78,16 +79,20 @@ function aWorld(opts: { frame?: typeof FRAME; subjects?: ASubject[]; participant
     const who = /Nobody has said what this person does/.test(block) ? 'What is your job, and which depots do you cover?' : null;
     return { block, sheReads: field ?? subject ?? who ?? 'Thank you, Lerato. That is clear.' };
   };
-  /** She answers; the reading (a stand-in) says what the answer gave; the note is written after the reply, as it is live. */
+  /** She answers; the reading (a stand-in) says what the answer gave; the note is written before the next question is chosen, as it is live. */
   const sheSays = async (session: string, words: string, read: any, question = '(the question)') => {
     turns.push({ checkInId: session, role: 'AI', content: question, at: clock++ });
     turns.push({ checkInId: session, role: 'PERSON', content: words, at: clock++ });
     reading = read;
-    /* The next reply is saved before the note is written, as it is live. */
-    turns.push({ checkInId: session, role: 'AI', content: '(the next reply)', at: clock++ });
     await svc.noteWhatTheySaidNow(session, words);
   };
-  return { rows, svc, theNextQuestion, sheSays, given };
+  /** And a second message, sent before our reply to the first. */
+  const andSends = async (session: string, words: string, read: any) => {
+    turns.push({ checkInId: session, role: 'PERSON', content: words, at: clock++ });
+    reading = read;
+    await svc.noteWhatTheySaidNow(session, words);
+  };
+  return { rows, svc, theNextQuestion, sheSays, andSends, given };
 }
 
 describe('Lerato, Msingi Foods: what she said in session 1 is never asked again', () => {
@@ -117,7 +122,6 @@ describe('Lerato, Msingi Foods: what she said in session 1 is never asked again'
     const w = aWorld({ frame: FRAME });
     await w.sheSays('s1', "I don't know", { askedFor: ['variance'], cannotSay: ['variance'] }, 'What was the variance on the last count?');
     expect(w.given[0]).toContain('THE MESSAGE THEY WERE ANSWERING:\nWhat was the variance on the last count?');
-    expect(w.given[0]).not.toContain('(the next reply)');
     expect((await w.theNextQuestion('s1')).sheReads).toBe('Which depots do you cover?');
   });
 
@@ -184,6 +188,87 @@ describe('Lerato, Msingi Foods: what she said in session 1 is never asked again'
     const baraka = aWorld({ participant: { partyType: 'INITIATOR', roleAsDescribed: 'Head of operations, all four depots', organisationGiven: null } });
     expect((await baraka.svc.whatTheRecordHoldsForThem('s2')).whole.who).toEqual({ role: 'Head of operations, all four depots' });
     expect((await baraka.theNextQuestion('s2')).block).not.toMatch(/Nobody has said what this person does/);
+  });
+});
+
+/* The note was written after the reply, so each question was chosen without the answer just given: every field was asked twice, and one the first
+   message had already given was asked anyway (1 January 2027). */
+describe('the next question is chosen knowing the message just sent', () => {
+  const askedOver = async (first: string[], read: (field: string) => any) => {
+    const w = aWorld({ frame: FRAME });
+    const asked: string[] = [];
+    await w.sheSays('s1', 'The first message.', { fills: first }, 'What would you like to add?');
+    for (let n = 0; n < FRAME.length + 1; n++) {
+      const { sheReads } = await w.theNextQuestion('s1');
+      const field = FRAME.find((f) => f.asks === sheReads);
+      if (!field) break;
+      asked.push(field.id);
+      await w.sheSays('s1', `Answer ${n}.`, { askedFor: [field.id], ...read(field.id) }, sheReads);
+    }
+    return asked;
+  };
+
+  it('each thing is asked once when every question is answered', async () => {
+    expect(await askedOver([], (f) => ({ fills: [f] }))).toEqual(['count-sheet', 'variance', 'depots']);
+  });
+  it('and once when they say they do not know', async () => {
+    expect(await askedOver([], (f) => ({ cannotSay: [f] }))).toEqual(['count-sheet', 'variance', 'depots']);
+  });
+  it('and what the first message gave is not asked at all', async () => {
+    expect(await askedOver(['depots', 'count-sheet'], (f) => ({ fills: [f] }))).toEqual(['variance']);
+  });
+
+  /* People split an answer on WhatsApp. The second message's note took the next subject as the one they were answering, and it was never asked. */
+  it('two messages sent before our reply answer one question: no subject is covered without being asked', async () => {
+    const NAMES = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot'];
+    const w = aWorld({ subjects: NAMES.map((id) => ({ id, subject: id, ask: `What about ${id}?`, words: [id] })) });
+    await w.sheSays('s1', 'Good morning.', { who: { role: 'logistics officer' } }, 'What about alpha?');
+    const asked = ['alpha'];
+    for (let n = 0; n < NAMES.length + 2; n++) {
+      const { sheReads } = await w.theNextQuestion('s1');
+      const subject = NAMES.find((id) => sheReads === `What about ${id}?`);
+      if (!subject) break;
+      asked.push(subject);
+      await w.sheSays('s1', `First part ${n}.`, {}, sheReads);
+      await w.andSends('s1', `Second part ${n}.`, {});
+      expect((w.rows.s1.whatWeHave?.covered ?? []).filter((id) => !asked.includes(id))).toEqual([]);
+    }
+    expect(asked).toEqual(NAMES);
+  });
+  it('and a field asked for once is counted once, so it may still be asked again', async () => {
+    const w = aWorld({ frame: FRAME });
+    await w.sheSays('s1', 'Good morning.', { askedFor: ['variance'] }, 'What was the variance on the last count?');
+    await w.andSends('s1', 'One moment.', { askedFor: ['variance'] });
+    expect(w.rows.s1.whatWeHave?.askedFields).toEqual(['variance']);
+  });
+  it('and one challenge is remembered as put, not two', async () => {
+    const w = aWorld();
+const opens = ['a', 'b', 'c'].map((id) => ({ id, kind: 'TARGET', said: `raise the income of group ${id}`, measure: 'income' }));
+    await w.sheSays('s1', 'The results.', { opens });
+    await w.sheSays('s1', 'They are right.', {});
+    await w.andSends('s1', 'All of them.', {});
+    expect(w.rows.s1.whatWeHave?.challenged).toHaveLength(1);
+  });
+
+  it('and what is said after the conversation closed counts nothing as asked', async () => {
+    const w = aWorld({ frame: FRAME, subjects: SUBJECTS });
+    await w.sheSays('s1', 'The results.', { opens: [{ id: 'a', kind: 'TARGET', said: 'raise the income of the group', measure: 'income' }] }, 'Good morning.');
+    const before = structuredClone(w.rows.s1.whatWeHave);
+    w.rows.s1.completedAt = new Date();
+    await w.sheSays('s1', 'Thank you.', { askedFor: ['variance'] }, 'Your check-in is finished.');
+    for (const kept of ['covered', 'askedFields', 'challenged'] as const) expect(w.rows.s1.whatWeHave?.[kept]).toEqual(before?.[kept]);
+  });
+
+  it('the note on their message has landed before the reply to it is written', async () => {
+    const { service } = aCheckIn(['Thank you. What is next?']);
+    const order: string[] = [];
+    (service as any).noteWhatTheySaidNow = async (_id: string, words: string) => { await new Promise((r) => setTimeout(r, 50)); order.push(`noted: ${words}`); };
+    const respond = (service as any).anthropic.respond;
+    (service as any).anthropic.respond = async (...a: any[]) => { order.push('replied'); return respond(...a); };
+    await service.sendMessage('ci1', 'user-1', 'The Kisumu count is done.');
+    expect(order[0]).toBe('noted: The Kisumu count is done.');
+    expect(order.filter((o) => o.startsWith('noted'))).toHaveLength(1);
+    expect(order).toContain('replied');
   });
 });
 

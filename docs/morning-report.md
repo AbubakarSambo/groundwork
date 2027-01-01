@@ -1,5 +1,14 @@
 # Morning report
 
+**The next question is chosen after the answer is read (1 January 2027).** Groundwork chose what to ask next before it had noted the message it was replying to, so it could ask for the very thing just said.
+1. **The cause.** The note on each message was written after the reply, so the plan was always one answer behind. Run in the live order, the plan asked for a field the first message had already given. With the change described below this note, it asked for every field twice.
+2. **The change.** Each message is noted as soon as it is kept, and the next question waits for that note. It usually takes about a second and is never waited for longer than 12 seconds. If it is late or fails, the reply still goes out.
+3. **Two messages sent quickly.** The first is now noted too, where before it was not. They answer one question, so only the first counts a question as asked. Otherwise a subject nobody had asked about was marked as covered.
+4. **Dates in questions.** "Which Tuesday are you going to call?" went out as "Which Tuesday 5 January are you going to call?", and an invented officer was asked about it again and again. A question now goes out as it was written. Other sentences still give the date.
+5. **The WhatsApp simulation's measures.** It now shows how many chats repeat a question, end before the person is done, and bring out what the person knows. `api/journey/whatsapp/score.ts` scores saved chats the same way.
+6. **The five rules.** The order is the cause, and no check on the reply was added (1). The old note step and a second copy of one check are gone (2). Whether something was put to them is read from the conversation in one place (3). The model still reads what people mean (4). The cases are in the existing specs, and one of them fails on the old order (5).
+7. **Not proved yet.** The simulation has not run with the real model on this change. It needs 18 chats on each side.
+**Tell Hafsah this**: each reply now waits for the note on the message it answers, usually about a second.
 **An answer is read with the question it answers (1 January 2027).** In the WhatsApp simulation, Groundwork asked for something it had already been told in about half the chats.
 1. **The cause.** After each answer, a step notes which of the lead's questions it answered. That step was never shown the question. So "I don't know" was noted as "cannot answer" for many things at once, once for 12 of 12, in nearly every saved run, and a short answer such as "the boss" was often not noted at all.
 2. **A second cause in the same step.** What counted as asked was what the plan had next, not what the message asked. When the model asked about something else, that was not counted, so it could be asked again.
