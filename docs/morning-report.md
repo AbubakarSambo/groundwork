@@ -1,5 +1,12 @@
 # Morning report
 
+**Advice for the lead was written where everybody reads it (1 January 2027). Live behaviour. Local test branch, nothing merged.** Daniel's own report said "The next step is for Maria Santos to meet with you within two weeks". Maria runs that check-in and had not said so.
+1. **The cause.** Two writers write where things stand, which everybody in a check-in reads. On 30 December one of them was told to recommend nothing there. The other, the team report, was still told to "recommend what to do next".
+2. **The fix.** Both writers are now given the same block, which says no next step is written there. The lead still gets next steps in their own judgement, whose instructions are unchanged, and a participant never reads that.
+3. **How often.** A word search found it in 2 of 29 participant reports on gemini-3.8-flash and 0 of 29 on the live model, which had the same instruction.
+4. **The five rules.** The instruction that caused it is gone (1). Two blocks became one, and no filter is added (2, 3). Nothing matches words (4). The spec now reads both writers' instructions, and this has not run with the real model yet (5).
+**Tell Hafsah this**: no privacy rule changes. What the lead is advised to do should no longer appear in what the team reads.
+
 **The report was told to copy, then refused for copying (1 January 2027). Live behaviour. Local test branch, nothing merged.** A report may not repeat eight words in a row that somebody said. In the last round of chats on gemini-3.8-flash, 15 of 30 first drafts broke that rule and were written again, which makes the report slower.
 1. **The cause.** Two of our instructions asked for it. One said to keep specifics "verbatim", and the other said to say each fact "in the words of" the record.
 2. **The fix.** The report is now told to keep each name, number and date exactly, and to say everything around them in its own words. The rule that protects people's words is unchanged, and so are its tests.
