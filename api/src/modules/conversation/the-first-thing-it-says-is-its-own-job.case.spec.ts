@@ -39,7 +39,8 @@ describe('the opener instruction', () => {
   /* Short is the whole mechanism: it works because it is read, and it is read because it is last
      and small. The three-lines-last block is held to the same discipline for the same reason. */
   it('stays short enough to be read as an instruction', () => {
-    expect(THE_OPENER_IS_ONE_MESSAGE.length).toBeLessThan(1800);
+    /* 1800 before 31 December 2026, when naming a thing as they would know it went in. */
+    expect(THE_OPENER_IS_ONE_MESSAGE.length).toBeLessThan(2200);
   });
 
   /*

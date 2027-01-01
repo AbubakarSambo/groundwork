@@ -751,7 +751,7 @@ describe('a guest asks about their own work in their own check-in (week 24)', ()
     it('reads his own lines back, never a line he disputed, one the product only inferred, or anybody else\'s', async () => {
       const f = fixture();
       const said = await kofiAsks(f, 'What did I say?');
-      expect(said).toBe('This is what you said in Sales team, Q3, as it is on your record.\nWe shipped 40 cartons to Harbor Foods in August.');
+      expect(said).toBe('This is what you said in Sales team, Q3.\nWe shipped 40 cartons to Harbor Foods in August.');
       expect(said).not.toMatch(LEAKS);
     });
 
@@ -759,7 +759,7 @@ describe('a guest asks about their own work in their own check-in (week 24)', ()
       const f = fixture();
       f.db.recordEntry.length = 0;
       expect(await kofiAsks(f, 'what have I said so far?')).toBe(
-        'There is nothing from you on the record for Sales team, Q3 yet. What you say in a check-in is added once you have finished it.',
+        'You have not told me anything in Sales team, Q3 yet. What you say in a check-in is added once you have finished it.',
       );
     });
   });

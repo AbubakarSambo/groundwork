@@ -67,6 +67,6 @@ describe('what Groundwork starts, for an organisation that never turned WhatsApp
   });
   it('a reply to something the person wrote always goes', async () => {
     const { wa } = aSender({ addOn: false });
-    expect((await wa.sendFor('org-1', '+254712345678', 'Your check-in is finished. Your answers are in. Your record is being written.')).sent).toBe(true);
+    expect((await wa.sendFor('org-1', '+254712345678', 'Your check-in is finished, and what you said is saved.')).sent).toBe(true);
   });
 });

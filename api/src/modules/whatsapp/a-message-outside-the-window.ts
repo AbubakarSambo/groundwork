@@ -61,6 +61,8 @@ export const BUSINESS_INITIATED: ReadonlySet<string> = new Set([
   /* A message somebody asked Groundwork to pass to a named person, sent on their yes the same day (assistant/a-message-is-carried.ts; Halden round 3,
      group 12, decision D2). Groundwork writes first, so the 24 hours, the night and STOP hold; outside the 24 hours the same words go by email. */
   'carried',
+  /* A reminder they asked for, on the day they chose (assistant/a-reminder-they-asked-for.ts). STOP, the night and the 24 hours hold; it is not one of the day's messages. Outside the 24 hours it goes by email. */
+  'reminder',
   /* What a check-in found, told to each person in it when it closes (email/round-digest.service.ts; channels month, run 12, R12-7). The same
      message as its email, on a second door, so it counts once and is held only by STOP, the night and their own "Not now". */
   ROUND_CLOSED_KIND,

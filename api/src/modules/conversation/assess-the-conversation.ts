@@ -145,7 +145,7 @@ export async function assessTheConversation(deps: AssessmentDeps, checkInId: str
      */
     /* The lead's read is given every goal on record by id, so a goal she changes, with her yes, is named (a-goal-changed-by-its-lead). */
     const goalsOnRecord = row.participant?.partyType === 'INITIATOR'
-      ? await theTargetsNow<any>(deps.prisma, { groundId: row.groundId }, { select: { id: true, name: true, target: true }, orderBy: { sortOrder: 'asc' } })
+      ? await theTargetsNow<any>(deps.prisma, { groundId: row.groundId }, { select: { id: true, name: true, target: true, dueOn: true }, orderBy: { sortOrder: 'asc' } })
       : [];
     const priorities = (await theTargetsNow<any>(deps.prisma, { groundId: row.groundId }, { select: { name: true, ownerParticipantId: true } }))
       .filter((o) => !o.ownerParticipantId || o.ownerParticipantId === row.participantId)

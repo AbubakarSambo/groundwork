@@ -1,3 +1,5 @@
+import { asANameIsSaid } from '../../common/names-that-tell-people-apart';
+
 /**
  * A TITLE IS NOT A FIRST NAME.
  *
@@ -47,7 +49,7 @@ function split(fullName: string): { titles: string[]; rest: string[] } {
  * "Dr Amina Bello", "Dr Bello" for "Dr Bello", "Hon" for "Hon".
  */
 export function theShortNameOf(fullName: string): string {
-  const name = (fullName ?? '').trim();
+  const name = asANameIsSaid((fullName ?? '').trim());
   const { titles, rest } = split(name);
   if (!titles.length) return rest[0] ?? name;
   if (rest.length >= 2) return rest[0];
@@ -61,7 +63,7 @@ export function theShortNameOf(fullName: string): string {
  * the first-name field, as they wrote it.
  */
 export function theFirstNameFrom(firstName: string | null | undefined, lastName?: string | null): string | null {
-  const first = (firstName ?? '').trim();
+  const first = asANameIsSaid((firstName ?? '').trim());
   if (!first) return null;
   const words = first.split(/\s+/);
   if (!isATitle(words[0])) return first;
@@ -74,7 +76,7 @@ export function theFirstNameFrom(firstName: string | null | undefined, lastName?
  * A title ("Dr") is never taken as the first name. Null when there is no name at all.
  */
 export function theFirstNameOfAParticipant(p: { user?: { firstName?: string | null; lastName?: string | null } | null; nameGiven?: string | null } | null | undefined): string | null {
-  const typed = (p?.user?.firstName ?? '').trim();
+  const typed = asANameIsSaid((p?.user?.firstName ?? '').trim());
   const fromAccount = theFirstNameFrom(typed, p?.user?.lastName);
   /* Signup stores whatever was typed for the name whole, so "Rukia Otieno" can sit in the first-name field: only its first word is the first name. */
   if (fromAccount) return typed && !isATitle(typed.split(/\s+/)[0]) ? typed.split(/\s+/)[0] : fromAccount;

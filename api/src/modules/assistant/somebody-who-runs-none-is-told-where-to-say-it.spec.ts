@@ -16,7 +16,7 @@ describe('somebody who runs no check-in is told where to say it, from their own 
     jest.spyOn(h.service as any, 'theReader').mockResolvedValue(omari);
     const said = textOf(await (h.service as any).howToDoIt('org-a', 'p1', 'omari-1', 'u-omari', 'add_to_a_check_in', HIS_WORDS));
     console.log(`OMARI WRITES\n${HIS_WORDS}\nHE READS\n${said}`);
-    expect(said).toBe('You do not run a check-in here, and that is done in a check-in you run. In a check-in you are in, say it in your next check-in there, and it goes on the record for the person who runs it.');
+    expect(said).toBe('That is done by the person who runs a check-in, and you do not run one here. In a check-in you are in, say it in your next check-in there, and the person who runs it will have it.');
   });
 
   it('and asked how to set one up, he reads the organisation\'s own reason', async () => {

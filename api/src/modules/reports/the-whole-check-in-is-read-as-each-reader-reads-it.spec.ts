@@ -166,7 +166,7 @@ describe('a report after thirteen rounds is about the whole check-in, as each re
     const synthesis = h.asked.find((a) => a.content.includes('PARTY ROSTER'))!;
     for (const a of [picture, synthesis]) {
       /* Changed in the one-source plan, step 4, part 6: where it stands is said as the account says it, with how it is known. */
-      expect(a.content).toContain("- office item: HB 1423 mining levy bill, Participant A's, under way, as Participant A said, with nothing filed that shows it yet, due 2026-12-02 (Affected business unit Cement; Potential cost NGN 174,000,000 a year)");
+      expect(a.content).toContain("- office item: HB 1423 mining levy bill, Participant A's, under way, as Participant A said, due 2026-12-02 (Affected business unit Cement; Potential cost NGN 174,000,000 a year)");
       expect(a.content).toContain('Tell me plainly when a bill could cost a business unit money, even if Ibrahim does not flag it.');
       expect(a.content).toContain('THIS REPORT IS ABOUT EVERY CHECK-IN SO FAR, NOT ONLY CHECK-IN 13.');
       expect(a.content).not.toContain('A private matter');

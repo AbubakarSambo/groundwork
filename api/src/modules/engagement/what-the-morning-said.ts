@@ -1,5 +1,5 @@
 import { KEY } from './a-message-sent-once';
-import { theAccountAndItsFiller, type APart } from '../account/the-facts-said';
+import { whatHasNoProofSaid, theAccountAndItsFiller, type APart } from '../account/the-facts-said';
 import { theAccountOf, type TheAccount } from '../account/the-account';
 import { howAnItemStands } from '../account/the-record-changed';
 import { theRisksAsThisReaderReadsThem } from '../board/the-risk-writer';
@@ -171,6 +171,7 @@ export async function theNumberedThingsAsTheyStandNow(prisma: any, sent: { numbe
     const moved = item?.stood.slice(-1)[0];
     const since = moved && Number.isFinite(sentAt) && new Date(moved.on).getTime() > sentAt
       ? ` It came to stand like this after the morning message was sent, ${moved.by === 'board' ? 'by a change on the board' : moved.by === 'document' ? 'from a document filed on it' : 'from what was said in a check-in'}.` : '';
-    return `${asSent}${x.words ? ' Here is where it stands now, as the record holds it. ' : ' '}${r.fill(lead, [...(w ? itsWaits : theItem), ...(w ? theItem : itsWaits)])}${since}`;
+    const noProof = item && whatHasNoProofSaid([item]);
+    return `${asSent}${x.words ? ' Here is where it stands now, as the record holds it. ' : ' '}${r.fill(lead, [...(w ? itsWaits : theItem), ...(w ? theItem : itsWaits)])}${noProof ? ` ${noProof}.` : ''}${since}`;
   });
 }

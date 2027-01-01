@@ -98,7 +98,7 @@ function theCarry(prisma: any) {
         /* The stand-in for the model's read of their reply to the say-back, the only read that sends it (fix round 29, D-12-R29-01). */ if (schema?.name === 'what_they_do') return { does: /Their message: no\b/i.test(String(messages?.[0]?.content)) ? 'no' : 'yes' };
         const content = String(messages?.[0]?.content ?? '');
         const who = /^(\d+)\. Zawadi Achieng/m.exec(content);
-        return who ? { to: Number(who[1]), words: HIS_GO_AHEAD, asWritten: true, lines: [], share: false, said: [] } : null;
+        return who ? { to: Number(who[1]), words: HIS_GO_AHEAD, lines: [], share: false, said: [] } : null;
       },
     }) as any,
     send: {
@@ -133,8 +133,11 @@ describe('a lead\'s go-ahead in Ask is on the record when the payment is made (R
     const { doors, sent } = theCarry(t.prisma);
 
     /* 26 January: his go-ahead, by the road Ask sends it on when nothing was filed to approve. */
-    const back = await hearACarry(doors, { organizationId: ORG, userId: 'u-amani', message: HIS_GO_AHEAD, now: GO_AHEAD_ON, onlyAtOnce: true });
-    expect(back).toBe(`I have sent Zawadi your message on WhatsApp, as you wrote it. “${HIS_GO_AHEAD}”`);
+    /* Changed 30 December 2026: said back first like every message, and sent on his yes. */
+    const back = await hearACarry(doors, { organizationId: ORG, userId: 'u-amani', message: HIS_GO_AHEAD, now: GO_AHEAD_ON, oneOfSeveral: true });
+    expect(back).toContain(`“${HIS_GO_AHEAD}” Shall I send it?`);
+    expect(sent).toHaveLength(0);
+    expect(await hearACarry(doors, { organizationId: ORG, userId: 'u-amani', message: 'Yes', now: GO_AHEAD_ON })).toMatch(/^I have sent Zawadi your message on WhatsApp/);
     expect(sent.map((s) => s.to)).toEqual(['+254711200005']);
 
     /* 27 January, after she paid: the risk writer reads it as his own word, in his reading only. */

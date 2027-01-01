@@ -44,10 +44,13 @@ import { notTheWordParty } from '../reports/not-the-word-party';
 import { theDocumentsTheyMayOpen } from '../assistant/a-question-is-answered-from-the-documents';
 import { whatWasPassedToYou, whatYouSentThatNoCheckInHeld, type AMessageThatCameIn } from '../assistant/what-somebody-in-no-check-in-sends';
 import { aMaterialLabel, inThePeriod, mayBeAboutThePeriod, theDayDueDaysAreSaidAgainst, type APeriod, type ASource, type TheChannel } from './the-report-on-request';
+import { mayReadTheLine, EVERYBODY } from '../conversation/who-may-read-a-line';
 import { theFactsOnRecord, aFactAsALine, type AFact } from '../conversation/the-facts-on-record';
 import { aDaySaidInFull } from '../board/a-day-said-in-full';
 import { theAccountOf } from '../account/the-account';
 import { theAccountForThisReader } from '../account/the-account-for-this-reader';
+import { theGoalChangesOn, theChangeThatMadeThisGoal, theChangeAsASentence } from '../grounds/a-goal-changed-by-its-lead';
+import { whatPlannedItIs } from '../board/what-the-lead-set-stays-set';
 import { theItemSaid, whatHasEndedSaid, theItemsLineForAFact, whatALineIsAboutSaid, theRoundsSaid, HOW_THE_ROUNDS_STAND } from '../account/the-facts-said';
 import { StockService } from '../suites/the-stock.service';
 import { theMoneyAhead, type ABoardToRead } from './the-money-ahead';
@@ -62,7 +65,7 @@ const asText = (x: unknown): string => (Array.isArray(x) ? x.map(asText).filter(
 export interface TheReader { userId: string; organizationId: string; role: string | null; email: string | null }
 
 /** What the lines of a check-in source are, and what each standing means on the record. */
-export const HOW_A_LINE_STANDS = 'What each person said in their check-ins, oldest first. Each line says how it stands. Proven means the file or link they sent with it is on record, so it was supplied. Their word means nothing on record backs it. Where the record holds another person\'s line on the same thing that says otherwise, that line follows, with who said it. The record holds no other disagreement between these lines. A line the record ties to an item has, beside it, where that item stands now in the record\'s own sentences: say where the item stands as those sentences do, with the line as what it rests on, never a second reading of the line.';
+export const HOW_A_LINE_STANDS = 'What each person said in their check-ins, oldest first. Each line says how it stands. Proven means the file or link they sent with it is on record, so it was supplied. Their word means nothing on record backs it. Where the record holds another person\'s line on the same thing that says otherwise, that line follows, with who said it. The record holds no other disagreement between these lines. A line the record ties to an item has, beside it, where that item stands now in the record\'s own sentences: say where the item stands as those sentences do, with the line as what it rests on, never a second reading of the line. A goal changed by whoever runs the check-in stands among the lines at the time it was changed, with what it was before.';
 
 /**
  * GROUNDWORK'S OWN LIST, NEVER A FINDING (the 21 December demo run, F4.E6 and F5.E7). The report told the head of office that "status logs
@@ -99,7 +102,7 @@ export async function theSourcesThisReaderMayUse(prisma: any, grounds: any, read
     const ground: any = await prisma.ground.findUnique({
       where: { id: g.id },
       select: {
-        label: true, scenario: true, peersVisibleToEachOther: true, subjectsToCover: true,
+        label: true, scenario: true, peersVisibleToEachOther: true, subjectsToCover: true, groundAuditLog: true,
         /* Everybody ever on it, so the report's letters are the ones it was written with (everybodyTheLettersBelongTo). Its lines are read
            from everybody still in it (stillInIt, below), as the check-in's own report reads them. */
         participants: everybodyTheLettersBelongTo({ user: { select: { firstName: true, lastName: true, email: true } } }),
@@ -187,7 +190,27 @@ export async function theSourcesThisReaderMayUse(prisma: any, grounds: any, read
       const asALine = aFactAsALine(line ? { ...f, detail: null } : f, (d) => aDaySaidInFull(d), me && f.participantId === me.id ? 'you' : f.who);
       return asTheSourceNamesIt(line ? `${asALine}${whatALineIsAboutSaid(line, account!, nameOf)}` : asALine);
     };
-    const said = facts.filter((f) => mayBeAboutThePeriod(period, f.on)).map(aFactSaid);
+    /* And what was said outside a session, in Ask or in a message passed on, from the same lines of the account Ask reads: no assessment holds
+       them, so the facts above do not (31 December). Held to what everybody in the check-in may read, as the facts are. */
+    const outsideASession = (account && !byDuty ? account.lines : [])
+      .filter((l) => !l.checkInId && (runsIt || l.participantId === me?.id) && mayReadTheLine(l, EVERYBODY, whole.wall.whoSeesTargets) && mayBeAboutThePeriod(period, l.createdAt))
+      .map((l) => ({ at: l.createdAt as Date | string | null, says: asTheSourceNamesIt(`- ${aDaySaidInFull(l.createdAt)}, ${nameOf(l.participantId) ?? 'somebody who has left'} said, outside a check-in, their word: ${l.text}${whatALineIsAboutSaid(l.id, account!, nameOf)}`) }));
+    /* And each goal its lead changed, from the one log of changes Ask and the board read (a-goal-changed-by-its-lead). The goal's new day was here
+       and the change was not, so "may need to move", said before Adam moved it, was written as still open (31 December). Only a goal this source
+       already holds: one of its items, or one everybody in the check-in reads. */
+    const everybodys = new Set(theAccountForThisReader(whole, { participantId: null, runsIt: false, outside: false }).targets.map((t) => t.id));
+    const names = stillInIt.map((p: any) => String(p.user?.firstName ?? p.nameGiven ?? '').trim()).filter(Boolean);
+    const changes = inIt && account ? theGoalChangesOn(ground.groundAuditLog) : [];
+    const goalsChanged = [...new Set(changes.map((c) => c.objectiveId))].flatMap((id) => {
+      const c = theChangeThatMadeThisGoal(changes, id);
+      const item = account!.items.find((i) => whatPlannedItIs(i.record?.fields) === id);
+      if (!c || !(item || everybodys.has(id)) || !mayBeAboutThePeriod(period, c.at)) return [];
+      const by = nameOf(c.byParticipantId);
+      return [{ at: c.at as Date | string | null, says: `- ${aDaySaidInFull(new Date(c.at))}, ${by === 'you' ? 'you, who run' : `${by ?? 'somebody'}, who runs`} the check-in, changed the goal “${c.toName}”. This is decided. ${theChangeAsASentence(c, names, runsIt)}${item ? ` It stands now as follows: ${theItemSaid(item, account!, nameOf).join(' ')}` : ''}` }];
+    });
+    const when = (x: { at: Date | string | null }) => (x.at ? new Date(x.at).getTime() : 0);
+    const said = [...facts.filter((f) => mayBeAboutThePeriod(period, f.on)).map((f) => ({ at: f.on as Date | string | null, says: aFactSaid(f) })), ...outsideASession, ...goalsChanged]
+      .sort((x, y) => when(x) - when(y)).map((x) => x.says);
     const work = (account?.items ?? []).map((i) => `- ${theItemSaid(i, account!, nameOf).join(' ')}`).map(asTheSourceNamesIt);
     /* And what has ended, from the account, beside the lines that said it was owed (fix round 26, K: D-17-R26-01). */
     const ended = account ? whatHasEndedSaid(account, nameOf) : '';

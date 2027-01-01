@@ -47,8 +47,8 @@ describe('no question limit and no forced close', () => {
     }
   });
 
-  it('a-short-day.ts holds only the short day and the two ways a conversation ends', () => {
-    expect(Object.keys(aShortDay).sort()).toEqual(['A_SHORT_DAY', 'HOW_A_CHECK_IN_ENDS', 'HOW_SETUP_ENDS']);
+  it('a-short-day.ts holds only the short day, the two ways a conversation ends, and what is said once it has', () => {
+    expect(Object.keys(aShortDay).sort()).toEqual(['A_SHORT_DAY', 'HOW_A_CHECK_IN_ENDS', 'HOW_SETUP_ENDS', 'IT_IS_FINISHED_ALREADY']);
   });
 
   it('the WhatsApp copy no longer swaps in a scripted "reply END now" offer', () => {

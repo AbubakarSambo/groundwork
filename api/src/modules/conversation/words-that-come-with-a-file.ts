@@ -11,7 +11,8 @@ export async function keepWhatTheySaid(
   checkInId: string,
   content: string,
   door: string,
+  cameAt?: Date,
 ): Promise<void> {
-  await prisma.conversationTurn.create({ data: { checkInId, role: 'PERSON' as any, content, door } });
+  await prisma.conversationTurn.create({ data: { checkInId, role: 'PERSON' as any, content, door, ...(cameAt ? { createdAt: cameAt } : {}) } });
   try { conversation?.readTheOpenRoundSoon?.(checkInId); } catch { /* a read of the open round is never why their words are not kept */ }
 }

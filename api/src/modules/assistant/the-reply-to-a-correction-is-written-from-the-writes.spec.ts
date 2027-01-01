@@ -5,8 +5,8 @@ jest.mock('../conversation/a-wait-is-over-from-what-it-means', () => ({
 }));
 
 import { askGroundwork } from './request-92-harness';
-import { CORRECTION_SCHEMA, type WhatTheRecordHolds } from './a-correction-is-checked-like-a-claim';
-import { CORRECTION_REPLY_SCHEMA, theReplyAsked } from './the-reply-to-a-correction';
+import { CORRECTION_PROMPT, CORRECTION_SCHEMA, theVerdictMadeSafe, type WhatTheRecordHolds } from './a-correction-is-checked-like-a-claim';
+import { A_NEW_FACT_IS_TAKEN_AS_GIVEN, CORRECTION_REPLY_SCHEMA, theReplyAsked } from './the-reply-to-a-correction';
 
 /**
  * THE REPLY TO A CORRECTION IS WRITTEN FROM THE WRITES (retest 22: D-02-R21-01, D-02-R22-01, D-12-R22-01, D-12-R22-02).
@@ -64,7 +64,7 @@ describe('Achieng tells Ask the re-picked Naivas order was delivered', () => {
     console.log(`WHAT ACHIENG READS, NOT WRITTEN\n${reply}`);
     expect(checked.written).toEqual([]);
     expect(changesIn(handed)).toEqual(['- None. Nothing was changed.']);
-    expect(reply).toBe('I have not changed anything. I tried to change Wairimu Njoroge\'s promise "I will re-pick the Naivas order and deliver it on Thursday.", and it did not change on the record.');
+    expect(reply).toBe('I have not changed anything. I tried to change Wairimu Njoroge\'s promise "I will re-pick the Naivas order and deliver it on Thursday.", and it did not change.');
     expect(reply).not.toMatch(/noted|marked|settled|updated/);
   });
 });
@@ -85,8 +85,8 @@ describe('Daniel’s correction rewords his wait on Lilian, and the line it name
     console.log(`WHAT DANIEL READS\n${reply}`);
     expect(checked.written.map((c: any) => c.id)).toEqual(['6fb52d68']);
     expect(changesIn(handed)).toEqual(['- You waiting on Lilian Chebet, still open. Before, it said "approval of 8,500 shillings to buy a replacement pump controller for Chemka 2". Now it says "approval of 8,500 shillings to buy a pressure switch for Chemka 2".']);
-    expect(handed).toContain('- I tried to change the line "Daniel needs 8,500 approved for a replacement pump controller.", and it did not change on the record.');
-    expect(reply).toBe('You are still waiting on Lilian Chebet, now for approval of 8,500 shillings to buy a pressure switch for Chemka 2. I tried to change the line "Daniel needs 8,500 approved for a replacement pump controller.", and it did not change on the record.');
+    expect(handed).toContain('- I tried to change the line "Daniel needs 8,500 approved for a replacement pump controller.", and it did not change.');
+    expect(reply).toBe('You are still waiting on Lilian Chebet, now for approval of 8,500 shillings to buy a pressure switch for Chemka 2. I tried to change the line "Daniel needs 8,500 approved for a replacement pump controller.", and it did not change.');
     expect(reply).not.toMatch(/ended|no longer waiting|I changed the remaining line/);
   });
 });
@@ -172,10 +172,10 @@ describe('Grace takes back the burnt board and the 11,200 quote', () => {
     expect(checked.written.map((c: any) => c.id)).toEqual(['5df93556', '1d3c5240']);
     expect(changesIn(handed)).toEqual([
       /* Changed 26 December (D-02-R26-04): what moved, in words, never a state quoted as if the line said it. */
-      '- Your line "The controller board is burnt, and the fundi quoted 11,200 to replace it." in Chemka 2 pump is off the record.',
+      '- Your line "The controller board is burnt, and the fundi quoted 11,200 to replace it." in Chemka 2 pump is taken out.',
       '- The promise "I can forward it later." is closed, because the line it rested on was taken back.',
     ]);
-    expect(reply).toBe('Your line "The controller board is burnt, and the fundi quoted 11,200 to replace it." in Chemka 2 pump is off the record. The promise "I can forward it later." is closed, because the line it rested on was taken back.');
+    expect(reply).toBe('Your line "The controller board is burnt, and the fundi quoted 11,200 to replace it." in Chemka 2 pump is taken out. The promise "I can forward it later." is closed, because the line it rested on was taken back.');
   });
 });
 
@@ -183,7 +183,7 @@ describe('the reply step is handed only the person’s words, the changes writte
   it('with nothing written, its input holds no change to claim', () => {
     const handed = theReplyAsked({ firstName: 'Achieng', message: 'Otieno has the number now.', verdict: 'needs_proof', found: 'Nothing on your record shows Otieno has the number yet.', written: [], notWritten: [] });
     expect(changesIn(handed)).toEqual(['- None. Nothing was changed.']);
-    expect(handed).toContain('What the check found that was not changed, and why:\n- Nothing on your record shows it yet, so I have not changed anything.');
+    expect(handed).toContain('What the check found that was not changed, and why:\n- Nobody has sent me anything that shows it yet, so I have not changed anything.');
   });
 
   it('the model’s reply is said when it is reached', async () => {
@@ -223,6 +223,46 @@ describe('Ruth: a line that no longer stands is not said to be taken off', () =>
     console.log(`WHAT RUTH READS\n${reply}`);
     expect(checked.written).toEqual([]);
     expect(lines.d49c55a1.disputedAt).toBeNull();
-    expect(reply).toBe('I have not changed anything. Your line "I can send a photo of our minute book page tomorrow when I see the secretary." is already off the record.');
+    expect(reply).toBe('I have not changed anything. Your line "I can send a photo of our minute book page tomorrow when I see the secretary." was already taken out.');
+  });
+});
+
+/*
+ * A NEW FACT IS TAKEN AS GIVEN (31 December 2026). Yusuf emailed "I never said friday. I said I'm going to be off TUESDAY 12 january. fix it" and read
+ * "I have not changed anything because I do not have anything down about you being off ... Which line do you mean, or where did you see Friday".
+ * Nothing on record was about it, so there is no line to ask about: the reply is handed his fact, and that Musa decides on it.
+ */
+describe('Yusuf puts right a day nothing on record holds', () => {
+  const MESSAGE = "I never said friday. I said I'm going to be off TUESDAY 12 january. fix it";
+  const record: WhatTheRecordHolds = { ...EMPTY, firstName: 'Yusuf', runBy: [{ name: 'Musa Danladi', checkIn: 'Federal liaison test' }] };
+
+  it('the reply is handed a new fact, who decides, and the offer, and never that a line was not changed', async () => {
+    const h = ask({ userId: 'u-yusuf', record, check: { holds: [], verdict: 'new_fact', found: 'You will be off on Tuesday 12 January.' } });
+    const { reply, handed, checked } = await h.run(MESSAGE);
+    console.log(`WHAT THE REPLY IS HANDED\n${handed}\n\nWHAT YUSUF READS WITHOUT THE MODEL\n${reply}`);
+    expect(checked).toMatchObject({ verdict: 'new_fact', written: [] });
+    expect(handed).toContain('It is a new fact: nothing on the record was about it.');
+    expect(handed).toContain('- Musa Danladi, who runs Federal liaison test');
+    expect(handed).toContain(A_NEW_FACT_IS_TAKEN_AS_GIVEN);
+    expect(handed).not.toMatch(/Nothing was changed|have not changed|Which one is it/);
+    expect(reply).toBe('You had not told me this before, so there was no line to change. I will go by what you have just told me.');
+  });
+
+  it('who runs his check-in is read from the check-in', async () => {
+    const h = askGroundwork({ userId: 'u-yusuf', engine: { extract: jest.fn(async () => null) }, participants: [] });
+    h.prisma.groundParticipant = { ...h.prisma.groundParticipant, findMany: jest.fn(async () => [{ id: 'p-yusuf', groundId: 'g1', ground: { id: 'g1', label: 'Federal liaison test', initiatorId: 'u-musa', initiator: { firstName: 'Musa', lastName: 'Danladi' } } }]) };
+    const held: WhatTheRecordHolds = await (h.service as any).whatTheRecordHoldsFor('org-a', 'u-yusuf');
+    expect(held.runBy).toEqual(record.runBy);
+  });
+
+  it('the check may say so, and is told never to ask which line', () => {
+    expect(CORRECTION_SCHEMA.input_schema.properties.verdict.enum).toContain('new_fact');
+    expect(CORRECTION_PROMPT).toContain('- new_fact: only when holds is empty.');
+  });
+
+  it('news about a promise on record is still written, whatever the check called it', () => {
+    const moses: WhatTheRecordHolds = { ...EMPTY, firstName: 'Moses', promises: [{ id: 'p1', table: 'commitment', text: 'Fix the nine tanks.', status: 'UNKNOWN', checkIn: 'Tanks', madeOn: 'Monday 28 December' }] };
+    const news = [{ about: 'p1', says: 'Moses says he has fixed two more of the nine tanks.', kind: 'PROGRESS' }];
+    expect(theVerdictMadeSafe({ holds: ['p1'], verdict: 'new_fact', found: 'x', news }, moses)).toMatchObject({ verdict: 'backed', news });
   });
 });

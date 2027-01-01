@@ -56,6 +56,11 @@ export interface WhereAFileCouldGo {
    */
   setUp?: boolean;
   /**
+   * What Groundwork last asked them in a check-in set-up being talked through now ("Who should be in it?"). A file sent then is read beside that
+   * question, so a plan that names the people answers it and the set-up goes on with it. Null when no set-up is being talked through.
+   */
+  settingUp?: string | null;
+  /**
    * They keep the office stock list (its named keeper, or an admin): a stock sheet or a photo of the paper list is read into it (Halden
    * recording, issue 10: Comfort's sheet and photo were passed to the admins and kept as history). Optional, so a caller that has none offers none.
    */
@@ -115,7 +120,7 @@ function aPlaceSaid(p: AFileIsFor, could: WhereAFileCouldGo): string {
     case 'receipt': return `with your request to spend ${could.receipt!.said}`;
     case 'report': return 'in the report you asked for';
     case 'desk': return `on the Desk, for everyone at ${could.desk!.organisation}`;
-    case 'set-up': return 'into check-ins I set up from it';
+    case 'set-up': return could.settingUp ? 'into the check-in you are setting up with me now' : 'into check-ins I set up from it';
     case 'stock': return 'into the office stock list';
     case 'history': return `with the history of ${could.history!.organisation}`;
     case 'pass-on': return `to ${could.passOn!.to}`;
@@ -137,6 +142,8 @@ function inAList(items: string[]): string {
  * the check-in it was sent in, else nothing.
  */
 function withNothingToRead(places: AFileIsFor[], could: WhereAFileCouldGo): WhereAFileGoes {
+  /* A set-up being talked through is what they were last asked about, so a file with nothing to say otherwise is for it. */
+  if (could.settingUp && places.includes('set-up') && !could.checkIn) return { for: 'set-up' };
   const waiting = places.filter((p) => p === 'receipt' || p === 'report');
   if (waiting.length === 1 && !places.includes('check-in')) return { for: waiting[0] };
   /* In no check-in, with nothing waiting for it, it goes where their messages go, so a person reads it. */
@@ -151,6 +158,7 @@ const THE_QUESTION_PROMPT = [
   'A person has sent a file to their workplace assistant. Say what the file is for, from the places it can go and what they wrote with it.',
   'Read what they mean, in any words: a receipt or a bill they want paid back or approved goes with a request to spend; a document for the whole organisation to use goes on the Desk; material about the office\'s past or background that is finished and needs nothing more, such as last year\'s reports, an old tracker, a handover note or a note written after something went wrong, goes with the history; material for the report they asked for goes in the report; a plan, a list of priorities or targets for the months ahead, such as their plan for next year, goes to set-up, so check-ins are set up from it; a contract, a grant or an agreement signed for new work goes to set-up too, even while a check-in is open, so its project is set up from it; a list or count of the office\'s supplies or stock as it is now, such as a stock sheet or a photo of the store room list, goes to stock; something about the work one of their check-ins is about goes on that check-in, however official it is and however long ago it was written, such as an inspection report, a delivery note, job cards, a count sheet, a letter or application still waiting for a reply, an invitation to something coming up, or a list of the things they follow, with what they wrote about it. Something about their own work, from somebody with none of their check-ins running, such as a letter, an application or anything still open, goes to pass-on, so the person it is passed to reads it. Anything still open, with a date, an amount or something still due, is work, not history. Where several check-ins are offered, choose the one whose work the file is about.',
   'When their words ask the assistant itself to do something with the file that no other place offered does, such as setting the organisation\'s direction or its goals from a strategy, choose ask. Words that only say what the file is, or tell how work stands, never ask for anything.',
+  'While they are setting up a check-in with the assistant, a file that says who does what, the work, its dates or its targets answers what they were asked, and goes to set-up, even with no words of theirs. It goes anywhere else only when their words or the file itself are plainly about something else.',
   'When their words say where to keep it, such as in the history, that is the place, even when they add who it is for or who may use it.',
   'Their words may answer a question about the file. Read them with that question. A yes to a question that offered one place means that place. A yes to a question that offered several places names none of them.',
   'Answer with one of the keys given, exactly. If what they wrote does not say, or it could be more than one, answer unclear.',
@@ -184,6 +192,7 @@ export async function whereAFileGoes(extract: Extract | undefined, could: WhereA
     THE_QUESTION_PROMPT,
     [{ role: 'user', content: [
       `The places it can go: ${offered.map((o) => `${o.key} (${o.said})`).join('; ')}.`,
+      ...(could.settingUp ? [`They are setting up a check-in with the assistant now, and it last asked them: "${could.settingUp.replace(/\s+/g, ' ').trim().slice(0, 600)}"`] : []),
       f.asked?.trim() ? `The question they were asked about it: "${f.asked.replace(/\s+/g, ' ').trim().slice(0, 600)}"\nWhat they answered: ${caption ? `"${caption}"` : 'nothing'}.` : `What they wrote with it: ${caption ? `"${caption}"` : 'nothing'}.`,
       words ? `The file begins: "${words}"` : `It is a ${f.what ?? 'file'} with no words that can be read.`,
     ].join('\n') }],
@@ -220,6 +229,9 @@ export function whatIsItFor(f: AFileThatArrived, could: WhereAFileCouldGo): stri
   }
   return `${cap(theFile(f))} is here. What is it for? It can go ${inAList(places.map((p) => aPlaceSaid(p, could)))}. Tell me which, in your own words.`;
 }
+
+/** Said when a file went on one of their check-ins from Ask; from the app, only they can see it until they say otherwise. */
+export const ON_THEIR_CHECK_IN = (f: AFileThatArrived, label: string, onlyThem: boolean) => `${cap(theFile(f))} is on your check-in "${label}".${onlyThem ? ' Only you can see it until you say otherwise.' : ''}`;
 
 /** Said in front of Ask's own reply, when the file waits for the request their caption starts. */
 export const KEPT_FOR_THE_REQUEST = (f: AFileThatArrived) => `I have kept ${theFile(f)}, and it will go with your request to spend once you send it.`;

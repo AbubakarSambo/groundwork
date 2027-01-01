@@ -137,7 +137,7 @@ describe('on the phone, Tunde reads only the reply to "Done", never the opening 
     h.assistant.whatTheMessageIs = jest.fn(async () => ({ is: 'answer', checkInId: 'ci-4', stops: false }));
     await h.service.handle('org-1', h.message('Done.'), 'ours');
     expect(h.conversation.open).toHaveBeenCalledWith('ci-4', expect.any(String), WHAT_WOULD_YOU_LIKE_TO_ADD);
-    expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci-4', expect.any(String), 'Done.', { door: 'whatsapp' });
+    expect(h.conversation.sendMessage).toHaveBeenCalledWith('ci-4', expect.any(String), 'Done.', expect.objectContaining({ door: 'whatsapp' }));
     const read = h.said.join('\n');
     expect(read).toContain('Thank you. I have marked the packaging machinery reply as received.');
     expect(read).not.toContain(ASKS);

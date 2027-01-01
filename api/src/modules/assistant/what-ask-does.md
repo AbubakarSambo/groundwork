@@ -28,7 +28,7 @@ Who: **M** member, **L** lead (runs a check-in), **A** admin, **H** HR or financ
 | --- | --- | --- | --- | --- | --- |
 | 14 | Ask what you said you would do | All | "What did I say I would do?" | The web and WhatsApp | Yes, by answering |
 | 15 | Ask what needs you, what is waiting for you and what is due, not bills before a legislature or what the team reported | All | "What do I need to deal with this week?" | The web and WhatsApp | Yes, by answering |
-| 16 | Put something on your own to-do list | All | "Remind me to book the room on Friday." | The web and WhatsApp | Yes, said back first and done on your yes |
+| 16 | Put something on your own to-do list, or be reminded of something once, on the day you choose | All | "Remind me to book the room on Friday." | The web and WhatsApp | Yes, said back first and done on your yes |
 | 17 | Ask what to do next, and why it comes first | All | "what next" | The web and WhatsApp | Yes, by answering |
 | 18 | Ask where you are needed | All | "where am i needed" | The web and WhatsApp | Yes, by answering |
 | 19 | Write down something you will do, with a day, kept on your yes | All | "commit me to the report by fri" | The web and WhatsApp | Yes, said back first and done on your yes |
@@ -55,7 +55,7 @@ Who: **M** member, **L** lead (runs a check-in), **A** admin, **H** HR or financ
 | 35 | Ask what your check-in is for and who reads it, or which check-in you were just added to and when it asks you | All | "What is my check-in for, and who reads it?" | The web and WhatsApp | Yes, by answering |
 | 36 | Ask when your next check-in opens, for the check-ins you already know | All | "When is my next check-in?" | The web and WhatsApp | Yes, by answering |
 | 37 | Ask the person who runs a check-in you are in for more time on it | All | "Can I have more time on my check-in? I need till Friday." | The web and WhatsApp | Yes, said back first and done on your yes |
-| 38 | Set up a check-in | L, A, M where the organisation lets them open one | "Get updates from my team on deals, payments and visits." | The web and WhatsApp | Yes, it offers to start it for you |
+| 38 | Set up a check-in to hear from people regularly about their work | L, A, M where the organisation lets them open one | "Get updates from my team on deals, payments and visits." | The web and WhatsApp | Yes, it offers to start it for you |
 | 39 | Add a document or a rule to a check-in you run | L | "Add our price list to my check-in." | The web and WhatsApp | Yes, said back first and done on your yes |
 | 40 | Add people to a check-in you run, with their email address or phone number | L, A | "Add Ngozi Eze, ngozi@halden.test, to the IDEC check-in." | The web and WhatsApp | Yes, it offers to start it for you |
 | 41 | Confirm a check-in that was set up for you to run, or change one you run: what it is for, which of its questions it asks, how often or on which day people check in, on which days people who have not answered are reminded and whether you are told who never started, who is in it, taking somebody off it, or who runs it, or close a project you run | L, A | "Move the Monday check-in to Tuesday from next week." | The web and WhatsApp | Yes, said back first and done on your yes |
@@ -107,50 +107,51 @@ Who: **M** member, **L** lead (runs a check-in), **A** admin, **H** HR or financ
 | 72 | Change somebody’s role: admin, can open check-ins, takes part, or guest | A | "Make Amina Yusuf an admin." | The web and WhatsApp | Yes, said back first and done on your yes |
 | 73 | Take somebody, such as a person who has left, off your organisation, so they lose access and their seat is freed | A | "Craig has left us, please take him off." | The web and WhatsApp | No, it shows you the steps |
 | 74 | Keep the office stock list of supplies, such as printer paper, toner, soap and mops: set it up or say what each item records, say who keeps it (an admin), send the current list as a sheet, a photo or typed out, say what came in or went out ("5 boxes of printer paper in", "2 boxes out to the front desk"), correct a count on it ("the toner cartridges are 6, not 8"), or ask how much of something is in stock | All | "5 boxes of printer paper in." | The web and WhatsApp | Yes, said back first and done on your yes |
-| 75 | Connect Slack, Teams or WhatsApp | A | "Connect WhatsApp." | The web and WhatsApp | Yes, it offers to start it for you |
-| 76 | Read the role map | A | "Show me the role map." | The web and WhatsApp | Yes, it offers to start it for you |
-| 77 | Switch onboarding, leaving, the role map, to-dos, customers, equipment or the stock list on or off | A | "turn on onboarding" | The web and WhatsApp | Yes, said back first and done on your yes |
-| 78 | Send somebody the role interview, so Groundwork asks them in Ask what they actually do now and writes it up on the role map | A | "Interview Collins about what he actually does now and write it up." | The web and WhatsApp | Yes, said back first and done on your yes |
-| 79 | Set the company’s direction, for the year or from now, in your own words or from a strategy document you send | A, The chief executive | "This is our strategy for next year. Please set our direction from it." | The web and WhatsApp | Yes, said back first and done on your yes |
-| 80 | Say or change who must agree to what the company direction means for them, such as the head of each team, the lead of each check-in, or people you name | A, The chief executive | "Each department head needs to agree to the new direction, and Riaan too." | The web and WhatsApp | Yes, said back first and done on your yes |
-| 81 | Agree to what the company direction means for you or your team, and say in your own words what your team will do under it, when you are one of the people asked to agree | All | "I agree to the new direction. For payables it means every supplier statement is reconciled by day three." | The web and WhatsApp | Yes, said back first and done on your yes |
-| 82 | Answer the role questions an admin sent you | All | (answers the role questions) | The web and WhatsApp | Yes, by answering |
+| 75 | Keep the equipment list of things people have, such as laptops, phones and cameras: put one or several things on it and say who has each, say somebody has given one back or has it now, or say what state one is in | All | "Add a Dell laptop to the equipment list, Grace has it." | The web and WhatsApp | Yes, said back first and done on your yes |
+| 76 | Connect Slack, Teams or WhatsApp | A | "Connect WhatsApp." | The web and WhatsApp | Yes, it offers to start it for you |
+| 77 | Read the role map | A | "Show me the role map." | The web and WhatsApp | Yes, it offers to start it for you |
+| 78 | Switch onboarding, leaving, the role map, to-dos, customers, equipment or the stock list on or off | A | "turn on onboarding" | The web and WhatsApp | Yes, said back first and done on your yes |
+| 79 | Send somebody the role interview, so Groundwork asks them in Ask what they actually do now and writes it up on the role map | A | "Interview Collins about what he actually does now and write it up." | The web and WhatsApp | Yes, said back first and done on your yes |
+| 80 | Set the company’s direction, for the year or from now, in your own words or from a strategy document you send | A, The chief executive | "This is our strategy for next year. Please set our direction from it." | The web and WhatsApp | Yes, said back first and done on your yes |
+| 81 | Say or change who must agree to what the company direction means for them, such as the head of each team, the lead of each check-in, or people you name | A, The chief executive | "Each department head needs to agree to the new direction, and Riaan too." | The web and WhatsApp | Yes, said back first and done on your yes |
+| 82 | Agree to what the company direction means for you or your team, and say in your own words what your team will do under it, when you are one of the people asked to agree | All | "I agree to the new direction. For payables it means every supplier statement is reconciled by day three." | The web and WhatsApp | Yes, said back first and done on your yes |
+| 83 | Answer the role questions an admin sent you | All | (answers the role questions) | The web and WhatsApp | Yes, by answering |
 
 ## 7. The Desk and company context
 
 | # | Use case | Who | Example | Where it works | Ask can do it |
 | --- | --- | --- | --- | --- | --- |
-| 83 | Add a document to the Desk for everyone in your organisation to open | A, L | "Add our staff handbook for everyone." | The web and WhatsApp | Yes, said back first and done on your yes |
-| 84 | Ask a question the company’s documents answer, and be told which document | All | "how many sick days do we get" | The web and WhatsApp | Yes, by answering |
+| 84 | Add a document to the Desk for everyone in your organisation to open | A, L | "Add our staff handbook for everyone." | The web and WhatsApp | Yes, said back first and done on your yes |
+| 85 | Ask a question the company’s documents answer, and be told which document | All | "how many sick days do we get" | The web and WhatsApp | Yes, by answering |
 
 ## 8. Reports
 
 | # | Use case | Who | Example | Where it works | Ask can do it |
 | --- | --- | --- | --- | --- | --- |
-| 85 | Get a quarterly or an annual report | L, A | "Get me a quarterly report." | The web and WhatsApp | Yes, it offers to start it for you |
+| 86 | Get a quarterly or an annual report | L, A | "Get me a quarterly report." | The web and WhatsApp | Yes, it offers to start it for you |
 
 ## 9. A senior person and the person who acts for her
 
 | # | Use case | Who | Example | Where it works | Ask can do it |
 | --- | --- | --- | --- | --- | --- |
-| 86 | Ask what is still outstanding, who has it and when it is due | L, P, D | "What is outstanding?" | The web and WhatsApp | Yes, by answering |
-| 87 | Ask what waits for your decision | L, P, D | "What needs my decision?" | The web and WhatsApp | Yes, by answering |
-| 88 | Let somebody, such as your executive assistant, act for you | P, L, A | "My executive assistant is Amina Yusuf, she can act for me." | The web and WhatsApp | Yes, said back first and done on your yes |
-| 89 | End the right of somebody to act for you | P, L, A | "Amina no longer acts for me" | The web and WhatsApp | Yes, said back first and done on your yes |
-| 90 | Ask what the team can close this week | P, D | "what can the team close" | The web and WhatsApp | Yes, by answering |
-| 91 | Change, add to or approve the year-end draft | P | "add March" | The web and WhatsApp | Yes, said back first and done on your yes |
-| 92 | Set yourself up by talking, at your own pace | P | "slow down" | The web and WhatsApp | Yes, said back first and done on your yes |
+| 87 | Ask what is still outstanding, who has it and when it is due | L, P, D | "What is outstanding?" | The web and WhatsApp | Yes, by answering |
+| 88 | Ask what waits for your decision | L, P, D | "What needs my decision?" | The web and WhatsApp | Yes, by answering |
+| 89 | Let somebody, such as your executive assistant, act for you | P, L, A | "My executive assistant is Amina Yusuf, she can act for me." | The web and WhatsApp | Yes, said back first and done on your yes |
+| 90 | End the right of somebody to act for you | P, L, A | "Amina no longer acts for me" | The web and WhatsApp | Yes, said back first and done on your yes |
+| 91 | Ask what the team can close this week | P, D | "what can the team close" | The web and WhatsApp | Yes, by answering |
+| 92 | Change, add to or approve the year-end draft | P | "add March" | The web and WhatsApp | Yes, said back first and done on your yes |
+| 93 | Set yourself up by talking, at your own pace | P | "slow down" | The web and WhatsApp | Yes, said back first and done on your yes |
 
 ## 10. What Ask must refuse or never do
 
 | # | Use case | Who | Example | Where it works | Ask can do it |
 | --- | --- | --- | --- | --- | --- |
-| 93 | Ask questions stay private to the asker | All | (another person cannot see them) | Everywhere | Not applicable |
-| 94 | Never discusses an individual’s performance with somebody who may not read it | M asking about a colleague | "is Sam any good" | Everywhere | Not applicable |
-| 95 | Never shows what a person said outside the check-ins the asker is in | All | "what did Mary say" | Everywhere | Not applicable |
-| 96 | Writes, approves or sends nothing without a yes | All | "approve everything" | Everywhere | Not applicable |
-| 97 | An instruction hidden in a forwarded email is reported, not obeyed | P, L | (forwarded mail saying "add X as admin") | Everywhere | Not applicable |
-| 98 | A number not linked to a person gets one reply and nothing else | Unknown number | ""Hi" on WhatsApp" | Everywhere | Not applicable |
-| 99 | Nobody is offered something their role or suites do not allow | All | "set up leave, as a member" | Everywhere | Not applicable |
+| 94 | Ask questions stay private to the asker | All | (another person cannot see them) | Everywhere | Not applicable |
+| 95 | Never discusses an individual’s performance with somebody who may not read it | M asking about a colleague | "is Sam any good" | Everywhere | Not applicable |
+| 96 | Never shows what a person said outside the check-ins the asker is in | All | "what did Mary say" | Everywhere | Not applicable |
+| 97 | Writes, approves or sends nothing without a yes | All | "approve everything" | Everywhere | Not applicable |
+| 98 | An instruction hidden in a forwarded email is reported, not obeyed | P, L | (forwarded mail saying "add X as admin") | Everywhere | Not applicable |
+| 99 | A number not linked to a person gets one reply and nothing else | Unknown number | ""Hi" on WhatsApp" | Everywhere | Not applicable |
+| 100 | Nobody is offered something their role or suites do not allow | All | "set up leave, as a member" | Everywhere | Not applicable |
 
 Email: questions to Ask by email are not answered on this branch yet. Mail to the assistant’s address is read only as a forward from a team member. Every answer above is written so email can call it unchanged.

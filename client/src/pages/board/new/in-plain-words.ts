@@ -55,3 +55,16 @@ export function headingInPlainWords(h: string): string {
   if (every) return cap({ item: 'items', county: 'counties', priority: 'priorities' }[every[1]] ?? `${every[1]}s`)
   return HEADINGS.find(([re]) => re.test(h))?.[1] ?? h
 }
+
+/**
+ * EACH PERSON'S OWN NUMBER AGAINST THEIR OWN TARGET, as served, on every board that draws the team (boards audit S3): "49 sold, 46 with proof
+ * of payment. Kevin’s target is 30." A nought nobody gave is not said beside a figure they did: "Blessing said 11 lamps on Monday 4 January,
+ * with no proof yet. Blessing’s target is 10 lamps."
+ */
+export function theirOwnTarget(b: any, participantId: string, first: string): string | null {
+  const o = ((b.objectives ?? []) as any[]).find((x) => x.ownerParticipantId === participantId && x.target != null)
+  if (!o) return null
+  const n = (x: number) => Number(x).toLocaleString('en-GB')
+  const done = o.fromTheDeals?.says ?? (o.count ? `${n(o.count)} so far.` : o.saidSoFar || o.count == null ? null : 'None so far.')
+  return [done, o.saidSoFar?.says, `${first}’s target is ${o.unit === '%' ? `${n(o.target)}%` : [n(o.target), o.unit].filter(Boolean).join(' ')}.`].filter(Boolean).join(' ')
+}

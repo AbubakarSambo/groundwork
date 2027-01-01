@@ -17,6 +17,7 @@ jest.mock('../patterns/what-the-record-shows-the-lead', () => ({
   }] : [])),
 }));
 
+import { whatTheRecordShowsTheLead } from '../patterns/what-the-record-shows-the-lead';
 import { theRecordTheyMayRead, ANSWER_FROM_THE_DOCUMENTS_PROMPT } from './a-question-is-answered-from-the-documents';
 
 /**
@@ -51,6 +52,19 @@ describe('what keeps happening with each person, in the lead\'s Ask', () => {
     const content = thePatterns(await theRecordTheyMayRead(aPrisma(), { organizationId: 'o', userId: 'u-lead' }, NOW));
     console.log(`WHAT KEEPS HAPPENING, AS ASK READS IT FOR THE LEAD\n${content}`);
     expect(content).toContain('- About Musa Garba: Musa has said three times that the potash letter would go out, and it has not. On 16 September he said it would go that week, on 30 September by Friday, and on 21 October by the end of the month. This rests on 3 separate things from 3 check-ins. In Abuja office.');
+  });
+
+  /* 31 December 2026: "who is my worst staff? one name. no essay" was answered with nothing useful, then with 200 words about everybody. */
+  it('who is worst: the name and its strongest facts first, the others offered, and their work given when no length was asked for', async () => {
+    const rule = ANSWER_FROM_THE_DOCUMENTS_PROMPT.slice(ANSWER_FROM_THE_DOCUMENTS_PROMPT.indexOf('- When asked how somebody is doing'));
+    const at = ['who is best, worst or weakest', 'Lead with the name and the one or two strongest facts for it', '"the patterns across your check-ins" gives comes first', 'coach them towards', 'Where it is too early to say, lead with one short clause that says so, then the person to look at first and why', 'is given only when no length was asked for or they ask for it; otherwise end the lead by offering it'].map((x) => rule.indexOf(x));
+    expect(at.every((n, i) => n > (at[i - 1] ?? -1))).toBe(true);
+    expect(ANSWER_FROM_THE_DOCUMENTS_PROMPT).not.toMatch(/closed sessions|sessions that have closed|sessions still to close/);
+    /* With a pattern the lead reads it (above); before there is one, each person's work is still there to answer from. */
+    (whatTheRecordShowsTheLead as jest.Mock).mockResolvedValueOnce([]);
+    const early = await theRecordTheyMayRead(aPrisma(), { organizationId: 'o', userId: 'u-lead' }, NOW);
+    expect(thePatterns(early)).toBe('');
+    expect(early.map((d) => d.content).join('\n')).toContain('PERSON: Musa Garba');
   });
 
   it('Musa, a participant, never reads it', async () => {

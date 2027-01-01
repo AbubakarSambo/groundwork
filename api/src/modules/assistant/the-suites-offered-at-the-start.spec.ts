@@ -7,9 +7,12 @@
 import { askGroundwork, textOf } from './request-92-harness';
 import { OFFER_PROMPT, ANSWER_PROMPT, LEFT_OFF, SUITES_OFFER_KIND, theSuitesOfferedAtTheStart, theyAreOfferedTheSuites, theOfferWithNoModel } from './the-suites-offered-at-the-start';
 import { anOrganisationToSetUp } from './an-organisation-to-set-up-for-specs';
+import { WHO_THEY_NAMED_PROMPT } from './a-suite-switched-by-talking';
 import { SUITES } from '../suites/the-ten-suites';
 
 const OFFER = 'Your tools are all switched off for now. The stock list would count your office supplies, and leave requests would check days left before anyone is away. Tell me which ones you want switched on, or switch them on yourself on the Suites page.';
+/* Offered only where she asks what it can do or finishes a step of setting up: it used to ride on whatever she said first (31 December 2026). */
+const ASKS = 'What can you help me with?';
 const PEOPLE = [{ id: 'u-wairimu', name: 'Wairimu Kamau' }, { id: 'u-grace', name: 'Grace Achieng' }];
 
 function office(role: 'ADMIN' | 'MEMBER', opts: { touched?: boolean; wants?: string[] } = {}) {
@@ -33,14 +36,14 @@ function office(role: 'ADMIN' | 'MEMBER', opts: { touched?: boolean; wants?: str
     switch: jest.fn(async (r: any, key: string, input: any) => { switched.push({ r, key, input }); return {}; }),
   };
   const say = async (m: string) => textOf(await h.service.respond('org-a', 'p1', m));
-  return { say, switched, proposals, extract };
+  return { say, switched, proposals, extract, service: h.service };
 }
 
 describe('the suites, offered once at the start', () => {
   it('Grace, an admin of a new office, reads the offer once after her reply, and what she names is switched on as if she had asked', async () => {
     /* The 19 December demo run, issue 12: an office stock list is the Stock list, a suite of its own, no longer a corner of Equipment. */
     const g = office('ADMIN', { wants: ['stock'] });
-    const first = await g.say('Thank you.');
+    const first = await g.say(ASKS);
     console.log(`GRACE READS\n${first}`);
     expect(first.endsWith(OFFER)).toBe(true);
     expect(g.proposals.filter((p) => p.kind === SUITES_OFFER_KIND)).toHaveLength(1);
@@ -53,22 +56,73 @@ describe('the suites, offered once at the start', () => {
 
   it('two suites named are taken one after the other: the second is begun once the first is switched on', async () => {
     const g = office('ADMIN', { wants: ['todos', 'equipment'] });
-    await g.say('Thank you.');
-    expect(await g.say('To-dos and equipment, please.')).toBe('I will switch on to-dos. Shall I go ahead?');
+    await g.say(ASKS);
+    /* Changed after the Brightwater demo: every suite named is said back, so nobody thinks only the first was heard. */
+    expect(await g.say('To-dos and equipment, please.')).toBe('I will go through to-dos and equipment with you, one at a time.\nI will switch on to-dos. Shall I go ahead?');
     expect(await g.say('yes')).toBe('To-dos is switched on. You can change it by asking me again, or on the Suites page.\nTo switch on equipment, I need to know one thing. Who looks after equipment and repairs?');
   });
 
   it('a no leaves every suite off, says where to find them, and the offer is never made again', async () => {
     const g = office('ADMIN', { wants: [] });
-    await g.say('Thank you.');
+    await g.say(ASKS);
     expect(await g.say('Not now, thanks.')).toBe(LEFT_OFF);
     expect(g.switched).toHaveLength(0);
     expect(await g.say('Thank you.')).not.toContain('Suites page');
   });
 
+  /* The Brightwater demo: the offer still waited when Adam asked for something else, and his message was answered as a no to it. */
+  it('a message that neither names a suite nor turns them down lets the offer go and is answered as itself', async () => {
+    const g = office('ADMIN', { wants: [] });
+    await g.say(ASKS);
+    g.extract.mockImplementation(async (prompt: string) => (prompt === ANSWER_PROMPT ? { suites: [], declines: false } : null));
+    expect(await g.say('When is my next check-in?')).not.toContain(LEFT_OFF);
+    expect(g.proposals.find((p) => p.kind === SUITES_OFFER_KIND)!.state).toBe('DROPPED');
+    expect(g.switched).toHaveLength(0);
+  });
+
+  it('several named are all said back, the people named with them are kept, and stopping one says which are left', async () => {
+    const g = office('ADMIN');
+    g.extract.mockImplementation((async (prompt: string, h: any[]) => (prompt === WHO_THEY_NAMED_PROMPT && h[0].content.includes('Who keeps the stock list?') ? { named: [{ question: 'keeper', person: 'Wairimu' }] } : null)) as any);
+    const said = 'Please switch on to-dos, the equipment list and the stock list. Wairimu keeps the stock.';
+    const at = { organizationId: 'org-a', userId: 'u-grace', who: 'p-grace' };
+    const ask = async () => textOf(await (g.service as any).theSuitesAskedFor(at.organizationId, at.who, at.userId, said, { suites: ['todos', 'equipment', 'stock'], invoices: false }));
+    expect(await ask()).toBe('I will go through to-dos, equipment and the stock list with you, one at a time.\nI will switch on to-dos. Shall I go ahead?');
+    const [todos] = g.proposals.slice(-1);
+    expect(todos.payload).toMatchObject({ then: ['equipment', 'stock'], words: said });
+    /* A no is to to-dos alone: equipment is asked about next, in the same reply. */
+    jest.spyOn(g.service as any, 'signedInAs').mockResolvedValue('u-grace');
+    expect(textOf(await (g.service as any).resolveParkedSwitch('org-a', 'p-grace', todos, 'decline'))).toContain('To switch on equipment, I need to know one thing.');
+    const [equipment] = g.proposals.slice(-1);
+    /* Wairimu, named for the stock list in the first message, is never asked for again once its turn comes. */
+    expect(textOf(await (g.service as any).startTheSuitesNamed('org-a', 'p-grace', 'u-grace', ['stock'], equipment.payload.words, true))).toBe('I will switch on the stock list. Wairimu Kamau keeps the stock list. Shall I go ahead?');
+    expect(textOf(await (g.service as any).resolveParkedSwitchAsk('org-a', 'p1', 'p-grace', equipment, 'stop'))).toContain('I have not switched on the stock list either. Ask me when you want to go on with it.');
+  });
+
+  /* Tutorial filming, 31 December 2026: asked to switch several off in one message, only one was heard. */
+  it('several to switch off are said back together, and one yes switches every one of them off', async () => {
+    const g = office('ADMIN', { touched: true });
+    const on = ['equipment', 'stock', 'leave'].map((suite) => ({ suite, isOn: true }));
+    (g.service as any).prisma.organizationSuite.findMany = jest.fn(async () => on);
+    g.extract.mockImplementation(async (prompt: string) => (prompt === ANSWER_PROMPT ? { suites: [], off: ['equipment', 'stock', 'leave', 'todos'], declines: false } : null));
+    const said = textOf(await (g.service as any).doItForYou('org-a', 'p1', 'grace', 'u-grace', 'switch_a_suite', 'Turn off equipment, the stock list, leave and to-dos', null, 'equipment off'));
+    expect(said).toBe('To-dos is already switched off. I will switch off leave requests, equipment and the stock list. What was set for them stays, so switching them on again brings it back. Shall I go ahead?');
+    expect(g.switched).toHaveLength(0);
+    const done = textOf(await (g.service as any).resolveParkedSwitch('org-a', 'grace', g.proposals[g.proposals.length - 1], 'accept'));
+    expect(g.switched.map((s) => [s.key, s.input.on])).toEqual([['leave', false], ['equipment', false], ['stock', false]]);
+    expect(done).toContain('I have switched off leave requests, equipment and the stock list. What was set for them is kept.');
+  });
+
+  it('never rides on an answer about something else, and still waits to be offered (31 December 2026)', async () => {
+    const g = office('ADMIN');
+    expect(await g.say('Thank you.')).not.toContain(OFFER);
+    expect(await g.say('who is my worst staff? one name. no essay')).not.toContain(OFFER);
+    expect(g.proposals.filter((p) => p.kind === SUITES_OFFER_KIND)).toHaveLength(0);
+    expect(await g.say(ASKS)).toContain(OFFER);
+  });
+
   it('a member is never offered them, and neither is an admin once a suite has been touched', async () => {
-    expect(await office('MEMBER').say('Thank you.')).not.toContain(OFFER);
-    expect(await office('ADMIN', { touched: true }).say('Thank you.')).not.toContain(OFFER);
+    expect(await office('MEMBER').say(ASKS)).not.toContain(OFFER);
+    expect(await office('ADMIN', { touched: true }).say(ASKS)).not.toContain(OFFER);
   });
 
   it('is offered only to an admin, only where no suite was touched, and only once', async () => {

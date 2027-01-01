@@ -171,10 +171,13 @@ describe('with the flag on, the step reaches the assembled prompt', () => {
      * every block that comes after the coaching one and judging the coaching block by their words.
      * It went green for months because nothing was appended after coaching; the three-things block
      * now is, and "they are telling you about the question" tripped a rule about how a COACHING line
-     * may speak. The slice stops where the coaching block does.
+     * may speak. The slice stops where the coaching block does: it now sits inside the block of saved lines
+     * (memory/what-matters-for-them-now.ts), so what follows it is what sendMessage adds after the prompt.
      */
     const from = captured[0].indexOf("Last session's step");
-    const until = captured[0].indexOf('BEFORE ANY OF THE ABOVE', from);
+    const until = captured[0].indexOf('KEEP TODAY SHORT', from);
+    expect(from).toBeGreaterThan(-1);
+    expect(until).toBeGreaterThan(from);
     const block = captured[0].slice(from, until === -1 ? undefined : until);
     for (const p of [/\bthey are\b/i, /\bhas failed\b/i, /\bmust\b/, /\brequired\b/i]) {
       expect({ p: String(p), hit: p.test(block) }).toMatchObject({ hit: false });

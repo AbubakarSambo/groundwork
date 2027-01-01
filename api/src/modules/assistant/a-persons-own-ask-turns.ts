@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { keptInTheApp, notAKeptCheckIn, theChannel } from './a-check-in-kept-in-the-app-is-not-read-on-whatsapp';
 
 /**
  * THE ONE PLACE WHAT SOMEBODY TYPED TO ASK GROUNDWORK IS READ BACK (Hafsah, 15 November 2026).
@@ -95,22 +96,41 @@ export function searchOwnQuestions(
 export const ONE_CONVERSATION_MS = 6 * 60 * 60 * 1000;
 
 /**
- * WHAT THIS PERSON AND ASK SAID JUST BEFORE: their last few turns from the last six hours, oldest first, their own words and Groundwork's to
- * them only. One reader for the message reading and for a report asked for in Ask, so "make that into a proper report" is read with the answer
- * it points at on every door (20-day run, day 01, D-093: on WhatsApp the report was never given what was said before, and rewrote an older
- * report). Found by their person row, or by their sign-in. Never throws.
+ * WHAT THIS PERSON AND GROUNDWORK SAID JUST BEFORE, on the door they are writing from: the last few turns of the last six hours, oldest first,
+ * their own words and Groundwork's to them only. One reader for the message reading, for Ask and for a report asked for in Ask, so "make that
+ * into a proper report" is read with the answer it points at on every door (20-day run, day 01, D-093). Found by their person row, or by
+ * their sign-in. Never throws.
+ *
+ * ON WHATSAPP AND BY EMAIL IT IS ONE CONVERSATION, SO IT IS ONE MEMORY (31 December 2026). Ask and an open check-in each remembered only their
+ * own half of one chat: the check-in asked somebody what their role was, "I am the team assistant" reached Ask, which had not heard the
+ * question, and Ask answered with its own name. What was said in their check-ins here is read with what was said in Ask. It is read for
+ * this person alone, and never the other way: what they typed to Ask is private, so no check-in is given it. In the app the two are two pages.
  */
-export async function whatWasSaidInAskJustBefore(prisma: any, organizationId: string, who: { personId?: string | null; userId?: string | null; externalId?: string | null }): Promise<{ from: 'them' | 'groundwork'; said: string }[]> {
+export async function whatWasSaidJustBefore(prisma: any, organizationId: string, who: { personId?: string | null; userId?: string | null; externalId?: string | null }): Promise<{ from: 'them' | 'groundwork'; said: string }[]> {
   try {
-    const me = who.externalId ? { externalId: who.externalId } : who.personId
-      ? await prisma.person.findFirst({ where: { id: who.personId, organizationId }, select: { externalId: true } })
-      : who.userId ? await prisma.person.findFirst({ where: { linkedUserId: who.userId, organizationId }, select: { externalId: true } }) : null;
+    const oneChat = theChannel() !== 'web';
+    const me = who.externalId && !oneChat ? { externalId: who.externalId, linkedUserId: null }
+      : await prisma.person.findFirst({ where: { organizationId, ...(who.personId ? { id: who.personId } : who.externalId ? { externalId: who.externalId } : { linkedUserId: who.userId }) }, select: { externalId: true, linkedUserId: true } });
     if (!me?.externalId) return [];
-    const since = Date.now() - ONE_CONVERSATION_MS;
-    const turns: any[] = (await Promise.resolve(ownAskTurns(prisma, organizationId, me.externalId, { select: { role: true, content: true, createdAt: true }, take: 4 }))) ?? [];
-    return turns.filter((t) => t?.content && new Date(t.createdAt ?? 0).getTime() >= since).reverse()
-      .map((t) => ({ from: t.role === 'assistant' ? 'groundwork' as const : 'them' as const, said: String(t.content) }));
+    const since = new Date(Date.now() - ONE_CONVERSATION_MS);
+    const [asked, inCheckIns] = await Promise.all([
+      Promise.resolve(ownAskTurns(prisma, organizationId, me.externalId, { select: { role: true, content: true, createdAt: true }, take: oneChat ? 12 : 4 })).catch(() => [] as any[]),
+      oneChat && (who.userId ?? me.linkedUserId) ? theirOwnCheckInTurns(prisma, organizationId, (who.userId ?? me.linkedUserId)!, since) : [],
+    ]);
+    return [
+      ...(asked ?? []).map((t: any) => ({ at: new Date(t.createdAt ?? 0).getTime(), from: t.role === 'assistant' ? 'groundwork' as const : 'them' as const, said: String(t.content ?? '') })),
+      ...inCheckIns.map((t: any) => ({ at: new Date(t.createdAt).getTime(), from: t.role === 'AI' ? 'groundwork' as const : 'them' as const, said: String(t.content ?? '') })),
+    ].filter((t) => t.said && t.at >= since.getTime()).sort((a, b) => a.at - b.at).slice(-12).map(({ from, said }) => ({ from, said }));
   } catch {
     return [];
   }
+}
+
+/** What was said in this person's own check-ins since, newest first. Never one its lead keeps in the app. */
+async function theirOwnCheckInTurns(prisma: any, organizationId: string, userId: string, since: Date): Promise<any[]> {
+  const here = { organizationId, ...notAKeptCheckIn(await keptInTheApp(prisma, organizationId)) };
+  return (await Promise.resolve(prisma.conversationTurn?.findMany?.({
+    where: { createdAt: { gte: since }, checkIn: { participant: { userId }, ground: here } },
+    orderBy: { createdAt: 'desc' }, take: 12, select: { role: true, content: true, createdAt: true },
+  })).catch(() => [])) ?? [];
 }

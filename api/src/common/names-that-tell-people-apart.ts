@@ -9,9 +9,17 @@
  * The screens keep the same rule for the names they draw (client/src/lib/names-that-tell-people-apart.ts).
  */
 
+/**
+ * A NAME AS IT IS SAID STARTS WITH A CAPITAL (31 December 2026: "abu hasn't checked in" in a lead's morning summary). Only as it is said: what
+ * they typed is kept as they typed it. One with a capital anywhere of its own ("eThekwini") is said as it is written.
+ */
+export function asANameIsSaid(name: string): string {
+  return name && name === name.toLowerCase() && !name.includes('@') ? name.replace(/(^|\s)(\p{L})/gu, (_, before, letter) => `${before}${letter.toUpperCase()}`) : name;
+}
+
 const firstWordOf = (name: string): string => name.trim().split(/\s+/)[0] ?? '';
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
-const tidy = (n: string | null | undefined): string => String(n ?? '').trim().replace(/\s+/g, ' ');
+const tidy = (n: string | null | undefined): string => asANameIsSaid(String(n ?? '').trim().replace(/\s+/g, ' '));
 
 /** The name to call `full` by, among `everyone` (whole names, `full` itself included or not). */
 export function theNameToCall(full: string | null | undefined, everyone: readonly (string | null | undefined)[]): string {

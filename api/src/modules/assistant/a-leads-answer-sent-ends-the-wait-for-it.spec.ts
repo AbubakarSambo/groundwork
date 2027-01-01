@@ -2,6 +2,8 @@ import { theRecordChangedIsToldBy } from '../account/the-record-changed';
 import { afterTheRecordChanged } from '../board/the-risk-writer';
 import { hearACarry, type TheCarryDoors } from './a-message-is-carried';
 import { WAIT_OVER_SCHEMA } from '../conversation/a-wait-is-over-from-what-it-means';
+import { BoardListener } from '../board/board.listener';
+import { GroundworkEvents } from '../../common/events';
 import { aWaitSaidInFull } from '../board/a-wait-said-in-full';
 
 /**
@@ -82,7 +84,7 @@ function theDoors(prisma: any) {
         return { over: line ? [{ waitId: 'w-fee', shownBy: line[1], why: 'Amani gave Faith his yes on the waiver.' }] : [] };
       }
       /* The stand-in for the model's read of their reply to the say-back, the only read that sends it (fix round 29, D-12-R29-01). */ if (schema?.name === 'what_they_do') return { does: /Their message: no\b/i.test(String(messages?.[0]?.content)) ? 'no' : 'yes' };
-      if (/^\d+\. Faith Mwende/m.test(content)) return { to: Number(/^(\d+)\. Faith Mwende/m.exec(content)![1]), words: FOR_FAITH, asWritten: true, lines: [], share: false, said: [] };
+      if (/^\d+\. Faith Mwende/m.test(content)) return { to: Number(/^(\d+)\. Faith Mwende/m.exec(content)![1]), words: FOR_FAITH, lines: [], share: false, said: [] };
       return null;
     },
   };
@@ -110,12 +112,15 @@ describe('a lead\'s answer sent to the person who asked ends the wait for it (R1
     const amaniOnTheBoard = (w: any) => aWaitSaidInFull({ from: 'Faith Mwende', fromParticipantId: w.fromParticipantId, on: 'Amani Otieno', onParticipantId: w.onParticipantId, status: w.status, what: w.what }, 'gp-amani');
     const before = amaniOnTheBoard(t.waits[0]);
 
-    const back = await hearACarry(doors, { organizationId: ORG, userId: 'u-amani', message: HIS_WORDS, now: NOW });
+    /* Changed 30 December 2026: every message is said back first, so it goes on his yes and no longer at once. */
+    await hearACarry(doors, { organizationId: ORG, userId: 'u-amani', message: HIS_WORDS, now: NOW });
+    expect(t.waits[0].clearedAt).toBeFalsy();
+    const back = await hearACarry(doors, { organizationId: ORG, userId: 'u-amani', message: 'Yes', now: NOW });
     await settle(() => !!t.waits[0].clearedAt);
     const after = amaniOnTheBoard(t.waits[0]);
     console.log(`WHAT AMANI READS WHEN HE SENDS IT\n${back}\n\nWHAT HE READ ABOUT FAITH BEFORE\n${before}\n\nWHAT HE READS AFTER\n${after}`);
 
-    expect(back).toBe(`I have sent Faith this summary of your message on WhatsApp. ${FOR_FAITH}`);
+    expect(back).toMatch(/^I have sent Faith your message on WhatsApp/);
     expect(before).toBe('Faith Mwende is waiting on you.');
     /* The waits were read again when it went, with his message among what they were read against. */
     expect(shownForTheWaits.join('\n')).toMatch(/Amani Otieno, a message sent through Groundwork, in a message to Faith Mwende, on 2027-01-21: "Yes, waive the reconnection fee but only for the December estimate cases/);
@@ -124,4 +129,33 @@ describe('a lead\'s answer sent to the person who asked ends the wait for it (R1
     expect(after).toBe('Faith Mwende was waiting on you, and that has been cleared.');
   });
 
+  /*
+   * A WAIT ON AN ITEM, IN A CHECK-IN THE APPROVER DOES NOT RUN (31 December 2026). Daniel (here Faith) waited for Adam's (here Amani's) approval of
+   * an order; Adam approved it in Ask. The item is read again with his message, which ends the wait, and then the report of that check-in hears that its record changed.
+   */
+  it('Daniel waits for Adam\'s approval of an order, Adam approves in Ask, and the board and the report no longer say Daniel waits on him', async () => {
+    const t = tumaini();
+    const { doors } = theDoors(t.prisma);
+    const monday = await t.prisma.ground.findUnique();
+    Object.assign(monday, { initiatorId: 'u-lead', kindOfWork: "an office's open items", brief: 'Where each order stands.' });
+    monday.participants.forEach((p: any) => { p.partyType = 'PARTICIPANT'; p.leftAt = null; });
+    t.prisma.ground.findMany = async ({ where }: any) => (where?.initiatorId && where.initiatorId !== monday.initiatorId ? [] : [monday]);
+    t.waits[0].workItemId = 'i-fee';
+    const reader = { extract: async (_s: string, m: any[]) => {
+      const line = /^\[(\S+)\] On [\d-]+, Amani Otieno sent Faith Mwende: Yes, waive/m.exec(String(m[0].content));
+      return { records: [], waitsOver: line ? [{ waitId: 'w-fee', lineId: line[1] }] : [] };
+    } };
+    const board = new BoardListener(t.prisma, reader as any);
+    const reportsWrittenAgain: { groundId: string; theWaitWasOver: boolean }[] = [];
+    theRecordChangedIsToldBy({ emitAsync: async (event: string, p: any) => {
+      if (event === GroundworkEvents.RECORD_WRITTEN) return [await board.onTheRecordWritten(p)];
+      reportsWrittenAgain.push({ groundId: p.groundId, theWaitWasOver: t.waits[0].status === 'CLEARED' });
+      return [];
+    } });
+    await hearACarry(doors, { organizationId: ORG, userId: 'u-amani', message: HIS_WORDS, now: NOW });
+    await hearACarry(doors, { organizationId: ORG, userId: 'u-amani', message: 'Yes', now: NOW });
+    await settle(() => reportsWrittenAgain.length > 0);
+    expect(t.waits[0]).toMatchObject({ status: 'CLEARED' });
+    expect(reportsWrittenAgain).toEqual([{ groundId: 'g-monday', theWaitWasOver: true }]);
+  });
 });

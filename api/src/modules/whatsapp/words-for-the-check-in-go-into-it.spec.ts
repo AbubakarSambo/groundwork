@@ -28,7 +28,9 @@ describe('the part of her message for her check-in goes into it, never "send it 
   it('with two check-ins open, she is asked which once, and "1" puts the same words in', async () => {
     const h = mercy();
     await h.service.handle('org-kodi', h.message(YES_AND_MORE), 'ours');
-    expect(h.said[0]).toBe(SENT);
+    /* One message, one reply (31 December 2026): what Ask did is said with the question, never on its own before it. */
+    expect(h.said).toHaveLength(1);
+    expect(h.said[0].startsWith(`${SENT}\n\n`)).toBe(true);
     expect(h.said.join('\n')).toContain('You have more than one check-in open. Which is this for?');
     expect(h.said.join('\n')).not.toMatch(/send it again|write "back"/);
     expect(h.conversation.sendMessage).not.toHaveBeenCalled();
@@ -42,7 +44,7 @@ describe('the part of her message for her check-in goes into it, never "send it 
   it('with one check-in open, the words go straight in', async () => {
     const h = mercy([TWO_OPEN[0]]);
     await h.service.handle('org-kodi', h.message(YES_AND_MORE), 'ours');
-    expect(h.said[0]).toBe(SENT);
+    expect(h.said).toEqual([`${SENT}\n\nThank you. What happens next?`]);
     expect(h.conversation.sendMessage).toHaveBeenCalledWith('s-kodi', expect.anything(), COMMISSION, expect.objectContaining({ door: 'whatsapp' }));
   });
 
@@ -59,7 +61,7 @@ describe('the part of her message for her check-in goes into it, never "send it 
     expect(onThePhone).toMatchObject({ forTheCheckIn: COMMISSION, blocks: [] });
     const onTheWeb: any = await withTheReadingOf(COMMISSION, forACheckIn, () => ask.doItForYou('org-kodi', 'p-mercy', 'mercy', 'u-mercy', 'an_update', COMMISSION));
     expect(onTheWeb.forTheCheckIn).toBeUndefined();
-    expect(onTheWeb.blocks[0].body).toBe('Thank you. That is not on your record yet. To put it there, say it in your check-in, or press Add something on your check-in.');
+    expect(onTheWeb.blocks[0].body).toBe('Thank you. I have not added that to your check-in yet. To put it there, say it in your check-in, or press Add something on your check-in.');
     const aQuestion: any = await onWhatsApp(() => withTheReadingOf(COMMISSION, { is: 'question', checkInId: null, stops: false } as any, () => ask.doItForYou('org-kodi', 'p-mercy', 'mercy', 'u-mercy', 'an_update', COMMISSION)));
     expect(aQuestion.forTheCheckIn).toBeUndefined();
   });

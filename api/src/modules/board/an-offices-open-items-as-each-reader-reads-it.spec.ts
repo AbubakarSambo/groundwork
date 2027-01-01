@@ -8,6 +8,7 @@ import { theCollectionsTypeFor } from './the-collections-record';
 import { theRecordsPrompt, THE_KINDS_IN_WORDS_PROMPT } from './the-kind-of-work';
 import { whatTheSwitchboardServes } from './the-switchboard';
 import { buildTheOfficeItemsBoard } from './an-offices-open-items';
+import { whoAnItemWaitsFor } from './an-offices-steps';
 import { fileTheProofOnItsItem, WHAT_THE_PROOF_IS_PROMPT } from '../documents/proof-filed-on-its-item';
 import { aModelWhoseCheckFindsNothing } from '../account/the-writers-check.stand-in';
 
@@ -418,8 +419,8 @@ describe('a document that shows a step of an office item moves it, as each reade
     expect(row.payment).toEqual({ says: 'Done on 27 November, with proof', mark: 'proven' });
     expect(row.proof).toEqual(['The duty exemption certificate was added on 27 November. It is the duty exemption certificate for IDEC-2026-030, the girth gear, issued on 26 November.']);
     expect(b.stand.groups.find((g) => g.label === 'Done')).toMatchObject({ count: 3, says: 'Two shown by a document, and one on somebody’s word only.' });
-    /* The share done with proof is counted from the same items the rows show. */
-    expect(b.bar).toEqual({ proven: 50, said: 25 });
+    /* Of every item on record, as the headline counts them. Changed 31 December: it was out of the items due so far (50 and 25), so the bar was longer than its words. */
+    expect(b.bar).toEqual({ proven: 40, said: 20 });
     expect(JSON.stringify(b)).not.toMatch(/IMG_0412|IDEC\/MITI\/2026\/1296\\nApplication/);
 
     /* Amina reads her item done with proof; the words of the certificate Tunde added are his and the lead's. */
@@ -524,5 +525,37 @@ describe('a check-in read again puts its stages again (20-day run, retest 8, D-1
     const listener = new BoardListener(o.prisma, aModelWhoseCheckFindsNothing({ extract: jest.fn(async () => null) }) as any);
     await (listener as any).readTheRecordsFrom({ groundId: 'g-abuja', checkInId: 'c-1' });
     expect(bill.stage).toBe('In progress');
+  });
+});
+
+/*
+ * WHO AN ITEM WAITS FOR (the demo of 31 December): a form waiting for the lead's signature said "Waiting on someone else" on her own board.
+ */
+describe('an item waiting for the reader says it waits for them', () => {
+  const people = [{ id: 'p-ebele', firstName: 'Ebele', isTheLead: true }, { id: 'p-amina', firstName: 'Amina', isTheLead: false }];
+  const item = (waitsFor: any, dueAt = '2026-12-20T12:00:00Z') => ({ id: 'i-1', kind: 'office item', name: 'Waste permit renewal form', stage: 'Waiting on someone else', ownerParticipantId: 'p-amina', dueAt, fields: {}, createdAt: NOW, proof: [], saidIn: [], lastSaidOn: '2026-11-26', waitsFor });
+  const read = (waitsFor: any, me = 'p-ebele') => buildTheOfficeItemsBoard({ rows: [item(waitsFor)] as any, people, now: NOW, zone: 'Africa/Lagos', reader: { runsIt: me === 'p-ebele', participantId: me } });
+  const waiting = (b: any) => b.stand.groups.find((g: any) => g.group === 'on-event');
+
+  it('the lead reads that it waits on her, in its row, its group and what needs her, days before it is due', () => {
+    const b = read({ participantId: 'p-ebele', label: null });
+    expect(b.every.rows[0].payment.says).toBe('Waiting on you');
+    expect(waiting(b)).toMatchObject({ label: 'Waiting on you', count: 1 });
+    expect(b.needsYou.rows).toEqual([{ title: 'Waste permit renewal form is waiting on you', says: 'It is due on Sunday 20 December. Amina has it.' }]);
+  });
+  it('its owner reads who it waits on, and an item waiting on nobody named still says someone else', () => {
+    expect(read({ participantId: 'p-ebele', label: null }, 'p-amina').every.rows[0].payment.says).toBe('Waiting on Ebele');
+    expect(read({ participantId: null, label: 'State Fire Service' }).every.rows[0].payment.says).toBe('Waiting on State Fire Service');
+    expect(read(null).every.rows[0].payment.says).toBe('Waiting on someone else');
+    expect(read(null).needsYou.rows).toEqual([]);
+  });
+  it('who it is, from the open wait on it, else as the record names them, and nobody once the wait is over', () => {
+    const who = [{ id: 'p-ebele', firstName: 'Ebele', name: 'Ebele Dagogo Tamuno' }, { id: 'p-amina', firstName: 'Amina', name: 'Amina Bello' }];
+    const waits = [{ open: true, onParticipantId: 'p-amina', onLabel: null }];
+    const named = { stage: 'Waiting on someone else', fields: { 'Waiting on': 'Ebele' } };
+    expect(whoAnItemWaitsFor(named, [], who)).toEqual({ participantId: 'p-ebele', label: null });
+    expect(whoAnItemWaitsFor(named, waits, who)).toEqual({ participantId: 'p-amina', label: null });
+    expect(whoAnItemWaitsFor({ ...named, fields: {} }, [{ ...waits[0], open: false }], who)).toBeNull();
+    expect(whoAnItemWaitsFor({ ...named, stage: 'In progress' }, waits, who)).toBeNull();
   });
 });

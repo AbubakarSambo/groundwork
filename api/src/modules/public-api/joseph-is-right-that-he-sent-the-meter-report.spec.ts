@@ -62,9 +62,9 @@ describe('Joseph corrects the close message, and the correction is checked again
   it('a correction is read as one on every door, and nothing else the reading calls a note is', () => {
     expect(itIsForACheckIn({ is: 'note', checkInId: null, stops: false, means: { kind: 'correction' } } as any)).toBe(false);
     expect(itIsForACheckIn({ is: 'note', checkInId: null, stops: false, means: { kind: 'update' } } as any)).toBe(true);
-    /* Read as an answer, a correction still goes to the check of a correction, never into the check-in: Tunde's correction of a letter's date
-       went in as an answer and was met with "Understood" (the 19 December demo recording, F4.D5). */
-    expect(itIsForACheckIn({ is: 'answer', checkInId: 'c', stops: false, means: { kind: 'correction' } } as any)).toBe(false);
+    /* Changed 31 December 2026: a correction said inside their check-in is answered there, in the one conversation (\"You missed me\", \"*misread\").
+       The check-in corrects itself (whatsapp/one-conversation-on-whatsapp.spec.ts); a correction said to Ask is still checked against the record. */
+    expect(itIsForACheckIn({ is: 'answer', checkInId: 'c', stops: false, means: { kind: 'correction' } } as any)).toBe(true);
     expect(itIsForACheckIn({ is: 'answer', checkInId: 'c', stops: false, means: { kind: 'update' } } as any)).toBe(true);
   });
 

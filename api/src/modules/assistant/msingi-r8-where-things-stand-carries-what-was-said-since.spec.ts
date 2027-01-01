@@ -53,8 +53,8 @@ describe('where things stand carries what was said of the work since (R8-10)', (
     console.log(`WHERE THINGS STAND, AS ASK READS IT FOR BARAKA\n${standing}`);
     /* As the account's item, one JSON line each, with whose word it stands on and what is filed said inside where it stands (recording 13, F3.7). */
     const item = (name: string) => standing.split('\n').filter((l) => l.startsWith('{"id"')).map((l) => JSON.parse(l)).find((i) => i.name === name);
-    expect(item('Kisumu')).toMatchObject({ kind: 'depot', owner: '[p-lerato] Lerato Nkosi', stands: 'live, as Lerato Nkosi last said, with nothing filed that shows it yet', due: 'Kisumu has no due day', files: [] });
-    expect(item('Mombasa')).toMatchObject({ kind: 'depot', owner: '[p-tobi] Tobi Adeyemi', stands: 'under way, as Tobi Adeyemi said, with nothing filed that shows it yet', due: 'Mombasa has no due day', files: [] });
+    expect(item('Kisumu')).toMatchObject({ kind: 'depot', owner: '[p-lerato] Lerato Nkosi', stands: 'live, as Lerato Nkosi last said', due: 'Kisumu has no due day', files: [] });
+    expect(item('Mombasa')).toMatchObject({ kind: 'depot', owner: '[p-tobi] Tobi Adeyemi', stands: 'under way, as Tobi Adeyemi said', due: 'Mombasa has no due day', files: [] });
     /* What was said since is read with the record, each person's newest lines with their day and who said it (one-source plan: the
        "what was said most recently" block is gone; each person's own record carries it). */
     expect(doc.content).toContain(`Tuesday 24 November, Tobi Adeyemi said, work updates, their word: ${SCANNERS}`);

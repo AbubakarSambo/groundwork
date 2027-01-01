@@ -130,8 +130,8 @@ describe('leaving Groundwork by asking, as the person who asks reads it', () => 
     } });
     const said = await a.says(BOTH);
     expect(said).toBe([
-      'I have stopped the reminders and summaries sent to you by email.',
-      'You will still get anything you ask for.',
+      'I have stopped the reminders and summaries sent to you by email, and the ones that say a check-in is open.',
+      'You will still get sign-in links, approvals waiting for you, and anything you ask me for.',
       'If you want them back, ask me to turn them back on.',
     ].join(' ') + '\n' + WHAT_LEAVING_MEANS);
     expect(a.prisma.emailAddressPreference.upsert).toHaveBeenCalled();

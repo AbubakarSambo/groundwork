@@ -132,7 +132,7 @@ describe('an update is told where it goes (Ask #27)', () => {
      is true whether one is open or not, and Ask still never puts it on the record itself. */
   it('"sold 12 today" is told how to put it on her record, and Ask does not put it there', async () => {
     const w = asWairimu(aModel({ 'sold 12 today': { kind: 'question', guide: 'an_update' } }));
-    expect(await w.say('sold 12 today')).toBe('Thank you. That is not on your record yet. To put it there, say it in your check-in, or press Add something on your check-in.');
+    expect(await w.say('sold 12 today')).toBe('Thank you. I have not added that to your check-in yet. To put it there, say it in your check-in, or press Add something on your check-in.');
   });
 });
 

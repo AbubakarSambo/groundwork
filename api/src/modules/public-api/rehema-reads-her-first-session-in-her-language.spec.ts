@@ -38,7 +38,7 @@ describe('Rehema reads her first session as her first, in the language she write
     /* Changed 20 December 2026 (the 20 December demo run, F2.5): no opening was sent to her, so her message is her first answer and she reads
        the reply to it after the header (C34). The harness's send log used to count any row as her opening, so the opening was said here too. */
     /* The header is a plain sentence, not a label (the 21 December demo run, F1.8). */
-    expect(h.said[0].startsWith(SW(`This is the first session of your check-in for "${LABEL}". You can write "ask" at any time to talk to your assistant, "back" to come back to your check-in, and "switch" to choose another check-in.\n\nThank you. What happens next?`))).toBe(true);
+    expect(h.said[0].startsWith(SW(`This is the first session of your check-in for "${LABEL}".\n\nThank you. What happens next?`))).toBe(true);
     expect(h.said[0]).not.toMatch(/session 2/);
     /* The translation keeps the words she types as they are. */
     const told = (h.service as any).anthropic.respond.mock.calls[0][0];

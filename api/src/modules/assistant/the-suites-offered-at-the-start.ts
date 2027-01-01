@@ -92,15 +92,16 @@ export async function theSuitesOfferedAtTheStart(prisma: ThePrisma, extract: Ext
   return says;
 }
 
-export const ANSWER_PROMPT = `An admin wants some of their organisation's tools switched on, set up or changed: Groundwork offered them and this is the reply, or this is the admin asking. Read it and say which of the offered tools they want this for now, by meaning: "the stock list", "inventory" or "supplies" is the Stock list, "laptops" is Equipment, "leave" is Leave requests, "all of them" is every one. Their rules or their policies, set up without saying which ("set up our rules from the policies I pasted"), are leave, spending, time sheets and performance reviews. Give none when they say no, not now, later, or name nothing. Also say whether they want invoices switched on or followed, which is not one of the tools.`;
+export const ANSWER_PROMPT = `An admin wants some of their organisation's tools switched on, set up or changed: Groundwork offered them and this is the reply, or this is the admin asking. Read it and say which of the offered tools they want this for now, by meaning: "the stock list", "inventory" or "supplies" is the Stock list, "laptops" is Equipment, "leave" is Leave requests, "all of them" is every one. Their rules or their policies, set up without saying which ("set up our rules from the policies I pasted"), are leave, spending, time sheets and performance reviews. Give none when they say no, not now, later, or name nothing. Say whether they turn the tools down (no, not now, later, leave them off): a message about anything else, such as a file, a check-in or a question, turns nothing down. Give in off, and never in suites, the tools they want switched off or stopped, every one of them ("turn off equipment, the stock list and time sheets" is three). Also say whether they want invoices switched on or followed, which is not one of the tools.`;
 
 const ANSWER_SCHEMA = {
   name: 'the_suites_they_want',
   description: 'Which offered tools they want switched on now.',
-  input_schema: { type: 'object', properties: { suites: { type: 'array', items: { type: 'string', enum: KEYS } }, invoices: { type: 'boolean' } }, required: ['suites'] },
+  input_schema: { type: 'object', properties: { suites: { type: 'array', items: { type: 'string', enum: KEYS } }, off: { type: 'array', items: { type: 'string', enum: KEYS } }, declines: { type: 'boolean' }, invoices: { type: 'boolean' } }, required: ['suites', 'declines'] },
 };
 
-export interface TheSuitesWanted { suites: SuiteKey[]; invoices: boolean }
+/** `off` is every one they want switched off. `aboutThem` is false when the message neither named a tool nor turned them down, so it is about something else. */
+export interface TheSuitesWanted { suites: SuiteKey[]; off?: SuiteKey[]; invoices: boolean; aboutThem?: boolean }
 
 /** The suites their words name, in the order the Suites page lists them, and whether they named invoices; null when the model was not reached. */
 export async function theSuitesTheyWant(extract: Extract | undefined, offered: SuiteKey[], reply: string): Promise<TheSuitesWanted | null> {
@@ -113,9 +114,10 @@ export async function theSuitesTheyWant(extract: Extract | undefined, offered: S
   ].join('\n');
   const raw = await extract(ANSWER_PROMPT, [{ role: 'user', content }], ANSWER_SCHEMA, { thinkingBudget: 128 }).catch(() => null);
   if (!raw || !Array.isArray(raw.suites)) return null;
-  const named = new Set(raw.suites.filter((k: unknown) => typeof k === 'string' && offered.includes(k as SuiteKey)));
-  return { suites: KEYS.filter((k) => named.has(k)), invoices: raw.invoices === true };
+  const off = KEYS.filter((k) => offered.includes(k) && Array.isArray(raw.off) && raw.off.includes(k));
+  const named = new Set(raw.suites.filter((k: unknown) => typeof k === 'string' && offered.includes(k as SuiteKey) && !off.includes(k as SuiteKey)));
+  return { suites: KEYS.filter((k) => named.has(k)), ...(off.length ? { off } : {}), invoices: raw.invoices === true, aboutThem: named.size > 0 || off.length > 0 || raw.invoices === true || raw.declines !== false };
 }
 
-/** A no, or nothing named: nothing changes, and where to find them later is said. */
+/** A no: nothing changes, and where to find them later is said. */
 export const LEFT_OFF = 'All right. I have left them switched off. You can switch any of them on later by asking me, or on the Suites page.';

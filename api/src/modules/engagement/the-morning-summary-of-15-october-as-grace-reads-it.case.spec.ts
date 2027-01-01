@@ -51,7 +51,11 @@ describe('Grace’s morning summary on Thursday 15 October', () => {
 
   it('inside the 24 hours, the same things, with what is due under its own heading', () => {
     const w = theWindowForm('Grace', facts, `${BASE}/today`);
-    expect(w).toContain('Closing: Joseph has promised Mercy the samples for Tuskys Westgate three check-ins running, for today.');
+    /* Changed 30 December 2026: it was the template's one paragraph here too, a long block on the phone. Each label and each line starts its own. */
+    expect(w).toContain('\nClosing:\nJoseph has promised Mercy the samples for Tuskys Westgate three check-ins running, for today.');
+    expect(w).toMatch(/^Good morning Grace\. Here is today's summary of your check-ins\.\n\n/);
+    /* The same words as the template carries, only laid out. */
+    expect(w.replace(/\s+/g, ' ')).toBe(theTemplateParagraph('Grace', facts, `${BASE}/today`).text.replace(/\s+/g, ' '));
   });
 
   /* Release 1, pull request 5: an answer she owes with no day of its own reaches "Needs you" only with the switch on, so with it off the

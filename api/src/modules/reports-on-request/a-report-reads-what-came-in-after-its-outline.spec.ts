@@ -3,14 +3,15 @@
  *
  * Every report Hajiya Fatima asked for was outlined before Comfort's stock list existed. The report was written from the sources its outline
  * named, so none of them said a word about stock, though the list was there when each was written. Now the outline keeps which sources there
- * were when it was made, and a source there at writing time that was not there then gets the section the plain outline gives its kind. A
+ * were when it was made, and a source there at writing time that was not there then gets a section where the outline step says it belongs
+ * (changed 31 December: code added every one, so a client's report on one study held the government relations office). A
  * source that was there and that the outline left out stays out. Shown here with Amani's January report in Tumaini (the fixture of
  * a-report-is-written-from-what-ask-reads.spec.ts), and the stock list switched on between the outline and his yes.
  */
 jest.mock('../assistant/a-quarter-or-a-year-by-asking', () => ({ theDeskInOneSentence: async () => null }));
 import { ReportsOnRequestService } from './reports-on-request.service';
 import { StockService } from '../suites/the-stock.service';
-import { theOutlineWithWhatCameSince, whatTheOutlineSaw, type ASection, type ASource } from './the-report-on-request';
+import { whatCameSinceTheOutline, whatTheOutlineSaw, type ASection, type ASource } from './the-report-on-request';
 
 const ORG = 'org-t';
 const ASKED = 'Can you put together a report on January for me to read over the weekend? Email is better for that.';
@@ -77,8 +78,13 @@ function tumaini() {
   return { prisma, requests, stock };
 }
 
+/** The outline step, asked about what came in since: by default the stock belongs to a report on everything. */
+let belongs = [{ heading: 'The office stock list', sourceIds: ['C1'] }];
+const askedSince: string[] = [];
 const engine = {
-  extract: async (_s: string, _h: any[], schema: any) => (schema.name === 'what_they_mean_about_the_report' ? { means: 'ready', formats: [], period: { said: 'January 2027', from: '2027-01-01', to: '2027-01-31' } } : null),
+  extract: async (_s: string, _h: any[], schema: any) => (schema.name === 'the_outline' && /came in or changed since they approved/.test(_h[0].content) ? (askedSince.push(_h[0].content), { sections: belongs })
+    : schema.name === 'the_outline' ? { sections: [['What people sent you outside the check-ins', 'D'], ['The office stock list', 'C']].map(([heading, k]) => ({ heading, sourceIds: [..._h[0].content.matchAll(new RegExp(`^- (${k}\\d+):`, 'gm'))].map((m: any) => m[1]) })).filter((x) => x.sourceIds.length) }
+    : schema.name === 'what_they_mean_about_the_report' ? { means: 'ready', formats: [], period: { said: 'January 2027', from: '2027-01-01', to: '2027-01-31' } } : null),
 };
 
 /** Amani's outline, made before the stock list was switched on; then the list, and his yes. What the writer is handed is returned. */
@@ -124,9 +130,22 @@ describe('a report reads what came in after its outline was made (F3.7)', () => 
   it('an outline kept before it recorded what it saw is written as it was', () => {
     const outline: ASection[] = [{ heading: 'One', sourceIds: ['a'] }];
     const now = [{ id: 'a', kind: 'message', name: 'a', label: 'a', text: 'a' }, { id: 'stock', kind: 'stock', name: 'the office stock list', label: 'the office stock list', text: 'x' }] as ASource[];
-    expect(theOutlineWithWhatCameSince(outline, undefined, now)).toBe(outline);
-    expect(theOutlineWithWhatCameSince(outline, now.map(whatTheOutlineSaw), now)).toBe(outline);
-    expect(theOutlineWithWhatCameSince(outline, ['a', 'stock'], now).map((s) => s.heading)).toEqual(['One', 'The office stock list']);
+    expect(whatCameSinceTheOutline(outline, undefined, now)).toEqual([]);
+    expect(whatCameSinceTheOutline(outline, now.map(whatTheOutlineSaw), now)).toEqual([]);
+    expect(whatCameSinceTheOutline(outline, ['a', 'stock'], now).map((s) => s.id)).toEqual(['stock']);
+  });
+
+  /* 31 December: Adam's client report on one study was given the government relations check-in, which somebody had answered since its outline. */
+  it('what came in since that has nothing to do with what they asked for never reaches the writer', async () => {
+    const before = belongs; belongs = []; askedSince.length = 0;
+    try {
+      const { kept, chosen } = await writtenAfterTheStockListCame((o) => { o.sections = [{ heading: 'Billing', sourceIds: ['message:from:Halima Said'] }]; });
+      expect(kept.sections.map((s: ASection) => s.heading)).toEqual(['Billing']);
+      expect(chosen.map((s) => s.id)).toEqual(['message:from:Halima Said']);
+      /* It is asked with the outline approved and only what came in. */
+      expect(askedSince[0]).toContain('1. Billing\nWhat came in or changed since they approved the outline:\n- C1: the office stock list.');
+      expect(askedSince[0]).not.toContain('- D1');
+    } finally { belongs = before; }
   });
 
   /*

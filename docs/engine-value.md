@@ -1,6 +1,6 @@
 # What the engine does well, and must not lose
 
-Making the product sound better must never make it know less. Each item below is something the current engine does well, with where it lives (from the backend contract) and how it is measured. `tools/score_run.py` measures the numbers on the 24-scenario run. **If any number drops by more than a tenth against `docs/baseline.json`, the change is rejected**, however good the wording looks.
+Making the product sound better must never make it know less. Each item below is something the current engine does well, with where it lives (from the backend contract) and how it is measured. `tools/score_run.py` measures the numbers on the 24-scenario run. **If any number falls more than a fifth below the lowest of the normal runs in `docs/baseline.json`, the change is rejected**, however good the wording looks.
 
 ## In the conversation
 

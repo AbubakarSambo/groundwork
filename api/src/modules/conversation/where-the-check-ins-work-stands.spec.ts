@@ -56,7 +56,7 @@ describe("what the check-in is handed about where its work stands", () => {
     /* Changed for the 21 December demo run (F5.E3, F4.E1): each item now carries what the record holds on it, and "No date was given for it"
        is gone, because it was said even where the record held a date in the item's details (the Sugar bill's hearing on 13 January). */
     /* CHANGED 24 DECEMBER (one-source plan, step 4, part 4): each fact said by the one renderer from the account cut for this reader. */
-    expect(block).toContain('- Kisumu stock count. It is theirs. It is on record, and nobody has said since that it has moved, with nothing filed that shows it yet. Kisumu stock count was due on Saturday 7 November, which has passed.');
+    expect(block).toContain('- Kisumu stock count. It is theirs. It is on record. Kisumu stock count was due on Saturday 7 November, which has passed.');
     /* CHANGED 31 DECEMBER (production): the scanners are Tobi's, so Lerato is not handed them until she speaks of them. An officer was asked about
        every item of a colleague's, and agreed to things about them she did not know (see "a colleague's work" below). */
     expect(block).not.toContain('Mombasa scanners');
@@ -140,7 +140,7 @@ describe("what the check-in is handed about where its work stands", () => {
     /* Changed again 26 December (67cced438, fix round 29, CF): what is filed is named, and what it shows is its own fact; the stand no longer
        judges a file against the stage, since that said a checklist showing Chemka 1 had passed did not show it (D-12-R29-06). */
     expect(block).toContain('- TED/IDEC/2026/0418 sugar refinery spare parts. It is theirs. It is waiting on somebody else to act, as you said, and the acknowledgement letter is filed on it. TED/IDEC/2026/0418 sugar refinery spare parts is due on Tuesday 12 January 2027. The record holds Amount at stake, ₦185,000,000. The record holds What is asked, Send the bill of lading and the pro forma invoice. Filed on it: the acknowledgement letter. It is the acknowledgement of the 14 October 2026 application, under review, with a reply due by 30 November 2026.');
-    expect(block).toContain('- boiler parts IDEC. It is theirs. It is on record, and nobody has said since that it has moved, with nothing filed that shows it yet. Boiler parts IDEC has no due day. The record holds From, Tariff and Exemptions Department.');
+    expect(block).toContain('- boiler parts IDEC. It is theirs. It is on record. Boiler parts IDEC has no due day. The record holds From, Tariff and Exemptions Department.');
     /* Changed for the 21 December demo run (F2.4): what they said earlier in the same conversation counts as held too (see the case below).
        Changed again (F1.10, F1.9): and what Groundwork said back to them that they confirmed (see "what Groundwork said and they let stand"). */
     /* Changed again (the 21 December demo run, F2.4, F4.E2, F5.E3): never asking what they said or confirmed in this conversation is the one
@@ -173,7 +173,7 @@ describe("what the check-in is handed about where its work stands", () => {
     expect(block).not.toContain('may not be on the record yet');
     /* Said since, so never "with nothing said since about it moving" beside what he said (fix round 26, L). */
     /* CHANGED (recording 18, F2.3): who last spoke of it is said, by name or as "you" for its reader, never only the day. */
-    expect(block).toContain('- boiler parts IDEC. It is theirs. It is on record, and you last spoke of it on Tuesday 5 January 2027, with nothing filed that shows it yet. Boiler parts IDEC has no due day. The record holds From, Ministry of Finance. The record holds Amount at stake, ₦40,000,000. The record holds Sent, Tuesday 5 January 2027. Said since, in this conversation: "We also sent the boiler parts IDEC application to the ministry today."');
+    expect(block).toContain('- boiler parts IDEC. It is theirs. It is on record, and you last spoke of it on Tuesday 5 January 2027. Boiler parts IDEC has no due day. The record holds From, Ministry of Finance. The record holds Amount at stake, ₦40,000,000. The record holds Sent, Tuesday 5 January 2027. Said since, in this conversation: "We also sent the boiler parts IDEC application to the ministry today."');
   });
 
   /*
@@ -197,7 +197,7 @@ describe("what the check-in is handed about where its work stands", () => {
   it("Ngozi's turn reads the hearing date the record holds; the lead's filing is read only by the lead", async () => {
     const ngozi = await whereTheCheckInsWorkStands(anOffice([ACK, INVITATION]), { groundId: 'g-fed', participantId: 'p-ngozi' }, false);
     /* CHANGED 24 DECEMBER (one-source plan, step 4, part 4): each fact said by the one renderer from the account cut for this reader. */
-    expect(ngozi).toContain('- National Sugar Development Council (Amendment) Bill 2026. It is theirs. It is on record, and nobody has said since that it has moved, with nothing filed that shows it yet. National Sugar Development Council (Amendment) Bill 2026 is due on Friday 8 January 2027. The record holds Hearing date, 13 January 2027. The record holds Committee, House Committee on Industry. Nothing they sent is filed on it.');
+    expect(ngozi).toContain('- National Sugar Development Council (Amendment) Bill 2026. It is theirs. It is on record. National Sugar Development Council (Amendment) Bill 2026 is due on Friday 8 January 2027. The record holds Hearing date, 13 January 2027. The record holds Committee, House Committee on Industry. Nothing they sent is filed on it.');
     expect(ngozi).not.toContain('invitation');
     /* Fatima runs it, so she reads every filing. Whether she runs it is read from the check-in where the caller does not say. */
     const fatima = await whereTheCheckInsWorkStands(anOffice([ACK, INVITATION]), { groundId: 'g-fed', participantId: 'p-fatima' });
@@ -243,7 +243,7 @@ describe("what the check-in is handed about where its work stands", () => {
 
   it("says each of Groundwork's own stages in words", () => {
     expect(['Logged', 'In progress', 'Waiting on someone else', 'Done', 'Quoted'].map((s) => whereItStandsInWords(s))).toEqual([
-      'on record, and nobody has said since that it has moved', 'said to be under way', 'said to be waiting on somebody else to act', 'said to be done', 'last said to be quoted',
+      'on record', 'said to be under way', 'said to be waiting on somebody else to act', 'said to be done', 'last said to be quoted',
     ]);
   });
 });

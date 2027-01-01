@@ -29,7 +29,7 @@ export interface WithNoCheckInRunning {
   /** Where they stand, from the record (whenIsMyNextCheckIn); null when it was not read. */
   whereTheyStand?: string | null;
   /**
-   * The last thing Ask said to them, kept as theirs (whatWasSaidInAskJustBefore), welcomes and a list's first question included: Comfort, just asked
+   * The last thing Ask said to them, kept as theirs (whatWasSaidJustBefore), welcomes and a list's first question included: Comfort, just asked
    * for her stock list, said "Hi" and was told only that no check-in was waiting (the 21 December demo run, F3.3).
    */
   saidToThemLast?: string | null;

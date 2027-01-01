@@ -21,5 +21,5 @@ export function theStreamedRouteRunsThePlainRoute(src: string): boolean {
     /* Nothing of its own that could drift: no model call, no write, no reply built here. */
     && !/this\.anthropic\./.test(stream)
     && !/conversationTurn\.(create|update)/.test(stream)
-    && /how\.streamDraft\s*\?\s*await this\.streamTheDraft\(/.test(src);
+    && /how\.streamDraft\s*\?\s*this\.streamTheDraft\(/.test(src);
 }

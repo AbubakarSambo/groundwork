@@ -145,7 +145,7 @@ describe('Grace: the reply says only the rows written in this turn (D-12-R23-03)
     expect(h.prisma.recordEntry.create).not.toHaveBeenCalled();
     expect(h.prisma.groundCommitment.update).toHaveBeenCalledWith({ where: { id: '1d3c5240' }, data: expect.objectContaining({ status: 'DROPPED' }) });
     expect(checked.written.map((c: any) => c.id)).toEqual(['1d3c5240']);
-    expect(checked.reply).toBe('Your promise "I can forward it later." in Chemka 2 pump is now marked called off. I tried to change the line "The controller board is burnt and the fundi quoted 11,200 to fit a new one on Saturday 23 January.", and it did not change on the record.');
+    expect(checked.reply).toBe('Your promise "I can forward it later." in Chemka 2 pump is now marked called off. I tried to change the line "The controller board is burnt and the fundi quoted 11,200 to fit a new one on Saturday 23 January.", and it did not change.');
     expect(checked.reply).not.toMatch(/now says it was withdrawn|not done/);
   });
 });

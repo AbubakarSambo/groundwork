@@ -7,6 +7,11 @@
  * (theFactsIn), so a correction that held up is right everywhere and never said again; one that did not hold up is kept as unproven and
  * changes nothing anybody reads. Counted from here and nowhere else (correctionsMade).
  */
+import { A_NEW_FACT_IS_TAKEN_AS_GIVEN, type AChangeWritten } from '../assistant/the-reply-to-a-correction';
+import { withoutWhatTheseLinesGave } from '../account/a-detail-keeps-its-source';
+import { withoutTheStagesItsLinesPut } from '../board/a-deals-stages-are-kept';
+import { overWhatTheLeadSet } from '../board/what-the-lead-set-stays-set';
+import { withoutTheRiskKept } from '../board/the-risk-writer';
 import { theLinesThisReaderMayRead, THE_LEAD } from './who-may-read-a-line';
 import { thePromisesNow, EVERY_STATE_A_PROMISE_IS_IN } from '../board/where-each-thing-stands-now';
 import { theSameMeasure } from '../grounds/a-dump-is-many-things';
@@ -82,6 +87,48 @@ async function theLineItWroteIsReplaced(prisma: any, checkInId: string, before: 
     replaced.push({ id: String(l.id), before: was, byId: String(made?.id ?? ''), now: text });
   }
   return replaced;
+}
+
+/**
+ * AND WHAT THE BOARD'S ITEMS HELD ONLY FROM THAT LINE GOES WITH IT (31 December 2026). Halima took back the 4.2 million she had made up; her line
+ * was replaced, and Batch 8 kept "Amount at stake: 4,200,000" until its items were next read, and its risk kept saying it after that. Each
+ * detail and stage the item has only from a line taken back is taken off now, with the risk that was written from them, which is written again
+ * from what is left. What another line gave, a document shows or the lead set stays. Returns each change, as it was written.
+ */
+export async function whatTheItemsNoLongerSay(prisma: any, lineIds: readonly string[]): Promise<AChangeWritten[]> {
+  if (!lineIds.length || !prisma.workItem?.findMany) return [];
+  const lines: any[] = (await Promise.resolve(prisma.recordEntry.findMany({ where: { id: { in: [...lineIds] } }, select: { createdAt: true, checkIn: { select: { groundId: true } } } })).catch(() => [])) ?? [];
+  const groundIds = [...new Set(lines.map((l) => l.checkIn?.groundId).filter(Boolean))];
+  if (!groundIds.length) return [];
+  const saidAt = new Set(lines.map((l) => new Date(l.createdAt).toISOString()));
+  const items: any[] = (await Promise.resolve(prisma.workItem.findMany({ where: { groundId: { in: groundIds } }, select: { id: true, name: true, stage: true, fields: true } })).catch(() => [])) ?? [];
+  const out: AChangeWritten[] = [];
+  for (const item of items) {
+    const { fields, gone } = withoutWhatTheseLinesGave((item.fields ?? {}) as Record<string, unknown>, new Set(lineIds));
+    const stands = withoutTheStagesItsLinesPut(fields, saidAt);
+    if (!gone.length && !stands) continue;
+    const left = withoutTheRiskKept(overWhatTheLeadSet((item.fields ?? {}) as Record<string, unknown>, stands?.fields ?? fields) as Record<string, unknown>);
+    await prisma.workItem.update({ where: { id: item.id }, data: { fields: left, ...(stands ? { stage: stands.stage } : {}) } });
+    for (const g of gone) if (left[g.label] !== g.was) out.push({ id: item.id, what: `"${item.name}", ${g.label}`, before: g.was, now: null, said: `"${g.was}" is taken off "${item.name}", where it was kept as "${g.label}".` });
+    if (stands && stands.stage !== item.stage && item.stage) out.push({ id: item.id, what: `"${item.name}"`, before: null, now: null, said: `"${item.name}" is no longer kept as "${item.stage}".` });
+  }
+  return out;
+}
+
+/** What the reply to a correction in a check-in is told, last of all: what was written, or that nothing was, so it says only that. */
+export function whatTheReplyMaySayItChanged(put: { checked: { verdict: string; found?: string | null }; written: readonly AChangeWritten[] } | null): string {
+  if (!put?.written.length) {
+    return [
+      'THEY ARE PUTTING SOMETHING RIGHT, AND NOTHING ON THE RECORD HAS BEEN CHANGED FOR IT. What they said just now goes on the record after this reply, as everything they say does.',
+      ...(put?.checked.found && put.checked.verdict !== 'backed' ? [`What the record shows about it: ${put.checked.found}`] : []),
+      `${A_NEW_FACT_IS_TAKEN_AS_GIVEN} Then go on.`,
+    ].join('\n');
+  }
+  return [
+    'THEY PUT SOMETHING RIGHT, AND THE RECORD HAS BEEN CHANGED FOR IT ALREADY. This is all that was changed:',
+    ...put.written.map((c) => `- ${c.said}`),
+    'You may say this was done, in a few plain words of your own, never these. Say of nothing else that it was changed.',
+  ].join('\n');
 }
 
 /**

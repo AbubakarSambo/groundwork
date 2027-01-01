@@ -114,7 +114,7 @@ describe('what can you help me with', () => {
     s.prisma.groundParticipant = { findMany: jest.fn(async () => [{ groundId: 'g1', partyType: 'INITIATOR' }, { groundId: 'g2', partyType: 'INITIATOR' }]) };
     const r = await said(s, 'what can you do');
     expect(r.text.split('\n\n')[1]).toBe('1 request waits for you to approve. Ask me what is waiting for you to approve, or tell me to approve or decline one.');
-    expect(r.text.split('\n\n')[2]).toBe('You can set up a check-in. For example, say "Get updates from my team on deals, payments and visits."');
+    expect(r.text.split('\n\n')[2]).toBe('You can set up a check-in to hear from people regularly about their work. For example, say "Get updates from my team on deals, payments and visits."');
     expect(r.text).toContain('You can ask how your team is doing.');
   });
 

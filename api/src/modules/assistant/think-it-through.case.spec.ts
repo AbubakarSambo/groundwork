@@ -257,6 +257,9 @@ describe('Amani, who runs the check-in set up for her question (D-09-R5-03)', ()
     expect(THINK_IT_THROUGH_PROMPT).toContain('such as what a team said when an earlier manager started, when somebody new is starting now');
     expect(THINK_IT_THROUGH_PROMPT).toContain('Only when nothing you were given bears on it, say so in one plain sentence at the start');
     expect(THINK_IT_THROUGH_PROMPT).not.toContain('onRecord');
+    /* 31 December 2026: "What should I stop doing?" got four paragraphs that went through fifteen check-ins. */
+    expect(THINK_IT_THROUGH_PROMPT).toContain('a short question gets the one or two things that matter most, in one short paragraph');
+    expect(THINK_IT_THROUGH_PROMPT).toContain('naming in double quotes only a check-in it rests on, and never go through the others');
   });
 });
 

@@ -203,6 +203,14 @@ async function runScenario(prisma: any, model: AnthropicService, s: AScenario) {
       try { sess.participantBoard = await http(`/grounds/${gid}/board`, { token: tokens[email(firstOther)] }); } catch (e: any) { sess.participantBoardError = e.message.slice(0, 200); }
       sess.participantSeen = firstOther.key;
     }
+    /*
+     * COPIED ONCE EVERY CHECK-IN HAS BEEN READ FOR THEM (31 December 2026). Patterns are read in the background, behind the report, and they were
+     * copied the moment the report was in: 25 saved runs held 44% of the patterns their own next session showed were there.
+     */
+    const theirPatternsAreRead = async () => (await prisma.checkIn.count({ where: { groundId: gid, status: 'COMPLETED' as any, patternsAnalyzedAt: null } })) === 0;
+    let read = await theirPatternsAreRead();
+    for (let i = 0; !read && i < 150; i++) { await new Promise((r) => setTimeout(r, 4000)); read = await theirPatternsAreRead(); }
+    if (!read) log('    *** THE PATTERNS WERE STILL BEING READ after 10 minutes. Those captured below are not all of them. ***');
     sess.patterns = await prisma.patternDetection.findMany({
       where: { groundId: gid },
       select: { code: true, status: true, seenInSessions: true, observationText: true, participant: { select: { email: true } } },
@@ -214,24 +222,6 @@ async function runScenario(prisma: any, model: AnthropicService, s: AScenario) {
     record.sessions.push(sess);
     fs.writeFileSync(`${OUT}/${s.key}.json`, JSON.stringify(record, null, 1));
     log(`    report ${released ? 'released' : 'NOT RELEASED'} · commitments ${Array.isArray(sess.commitments) ? sess.commitments.length : '?'} · patterns ${(sess.patterns ?? []).map((x: any) => `${x.code}/${x.status}`).join(' ') || 'none'}`);
-  }
-  /*
-   * DECISION 68: WHAT EACH PERSON WOULD BE SHOWN, ONCE THE LAST SESSION HAS BEEN READ.
-   * Patterns are read after a check-in ends, in the background, so the last session's reading may
-   * not be done when the loop above stops. Wait until every check-in on this ground has been read
-   * (up to ten minutes), then keep the patterns as they finally stand.
-   */
-  if (SESSIONS) {
-    for (let i = 0; i < 150; i++) {
-      const left = await prisma.checkIn.count({ where: { groundId: gid, status: 'COMPLETED' as any, patternsAnalyzedAt: null } }).catch(() => 0);
-      if (left === 0) break;
-      await new Promise((r) => setTimeout(r, 4000));
-    }
-    record.finalPatterns = await prisma.patternDetection.findMany({
-      where: { groundId: gid },
-      select: { code: true, status: true, seenInSessions: true, observationText: true, participant: { select: { email: true } } },
-    }).catch(() => []);
-    fs.writeFileSync(`${OUT}/${s.key}.json`, JSON.stringify(record, null, 1));
   }
   return record;
 }

@@ -1,3 +1,5 @@
+import { HOW_A_COLLEAGUE_SAYS_IT } from '../conversation/plain-words';
+import { withOneVoice } from '../conversation/anthropic.service';
 import { answerFromTheDocuments, ANSWER_FROM_THE_DOCUMENTS_PROMPT } from './a-question-is-answered-from-the-documents';
 
 /**
@@ -29,11 +31,12 @@ describe('when Ask cannot answer, the lead is told why and what Ask can do', () 
 
   it('with no reason from the model, still says what was looked at', async () => {
     const said = await ask({ found: false, answer: '' }, 'What is the weather?');
-    expect(said).toBe('I looked at what the team has said and at the files you can open, and the answer is not in them.');
+    expect(said).toBe('I do not have an answer to that. If you tell me who might know, I can ask them for you.');
   });
 
-  it('the model is asked to say what it can tell them instead, where that helps, in its own reason', () => {
-    expect(ANSWER_FROM_THE_DOCUMENTS_PROMPT).toContain('and, where it helps, what you can tell them instead from the record.');
+  /* Changed 31 December 2026: what helps comes first, and what it does not have after it, because answers opened with "I cannot". */
+  it('the model is asked to begin with what helps, and to say after it what it does not have', () => {
+    expect(ANSWER_FROM_THE_DOCUMENTS_PROMPT).toContain('the step that gets them closer to it, and then, in a few words, what you do not have.');
   });
 
   it('the model is asked for the reason, and told never to start with "the document does not state"', () => {
@@ -43,10 +46,18 @@ describe('when Ask cannot answer, the lead is told why and what Ask can do', () 
 });
 
 /* RE-TEST, 22 NOVEMBER 2026 EVENING (bug 33): Grace asked "how is Wairimu doing?" and read "There is no record of Wairimu Njoroge's check-ins
-   or performance in the files." The prompt itself told the model to call the record "the files". */
-describe('the record is never called "the files"', () => {
-  it('tells the model to say "the record", never "the files"', () => {
-    expect(ANSWER_FROM_THE_DOCUMENTS_PROMPT).not.toMatch(/say "what the team has said" or "the files"/);
-    expect(ANSWER_FROM_THE_DOCUMENTS_PROMPT).toContain('never use the words "documents" or "files" for what is on record: say "what the team has said" or "the record".');
+   or performance in the files." The prompt was then told to say "the record" instead, and 156 live replies of 31 December said "nothing on record
+   here" and "I only read the record". Hafsah: people need words they understand. So neither is ordered now: the one instruction every writer reads
+   (HOW_A_COLLEAGUE_SAYS_IT) says it as a person would, and what is only said is still said to be unproven. */
+describe('where something comes from is said as a colleague would', () => {
+  it('what people said is never called documents or files, and the model is not told to say "the record"', () => {
+    expect(ANSWER_FROM_THE_DOCUMENTS_PROMPT).toContain('never call what people have said "documents" or "files"');
+    expect(ANSWER_FROM_THE_DOCUMENTS_PROMPT).not.toContain('say "what the team has said" or "the record"');
+  });
+  it('the one instruction is in Ask once, and is added to every call that lacks it', () => {
+    expect(ANSWER_FROM_THE_DOCUMENTS_PROMPT.split(HOW_A_COLLEAGUE_SAYS_IT).length).toBe(2);
+    expect(withOneVoice('Write one line.').split(HOW_A_COLLEAGUE_SAYS_IT).length).toBe(2);
+    expect(HOW_A_COLLEAGUE_SAYS_IT).toContain('Say once in a reply what is not proven yet');
+    expect(HOW_A_COLLEAGUE_SAYS_IT).toContain('Never leave somebody with nothing useful');
   });
 });

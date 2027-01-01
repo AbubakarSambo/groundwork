@@ -178,10 +178,12 @@ describe('what Wairimu reads on her phone, inside the 24 hours (an ordinary mess
   it('has each part on its own with each line on its own line, at most three lines each, and the link', async () => {
     const m = aMorning();
     await m.run();
-/* Changed 22 November 2026 (release test, bug 34): the summary speaks with the morning's approved labels, "Needs you today:", "Closing:" and "Your team:", and the phone reads the same words inside the 24 hours as outside. */
+/* Changed 22 November 2026 (release test, bug 34): the summary speaks with the morning's approved labels, "Needs you today:", "Closing:" and "Your team:", and the phone reads the same words inside the 24 hours as outside.
+   Changed 30 December 2026 (the Brightwater demo): they arrived as one long block, which only the template needs. Each label and each line starts its own. */
     const said = m.whats[0].text as string;
-    expect(said.startsWith("Good morning Wairimu. Here is today's summary of your check-ins. Needs you today: Amina's leave")).toBe(true);
-    expect(said).toContain('Your team: Omar committed to “send the price list”.');
+    expect(said.startsWith("Good morning Wairimu. Here is today's summary of your check-ins.\n\nNeeds you today:\nAmina's leave")).toBe(true);
+    expect(said).toContain('\nYour team:\nOmar committed to “send the price list”.');
+    expect(m.whats[0].context.params.join(' ')).not.toMatch(/[\r\n]/);
     expect(said).not.toMatch(/\nNeeds you\n|Overdue on your team\n/);
   });
 

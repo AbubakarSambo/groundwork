@@ -109,7 +109,7 @@ describe('what Amani is told when she writes "finish", and about the report', ()
   });
   it('and with the switch off the words are the ones always sent', () => {
     const { theCheckInIsCompleteSaying, enoughToCloseSaying } = require('../grounds/what-is-sent-in-simpler-words');
-    expect(theCheckInIsCompleteSaying(false)).toBe('Your check-in is finished. Your answers are in. Your record is being written.');
+    expect(theCheckInIsCompleteSaying(false)).toBe('Your check-in is finished, and what you said is saved.');
     expect(enoughToCloseSaying(undefined)).toBe('That is enough to close this check-in. Reply "finish" to complete it, or keep going.');
   });
 });

@@ -44,6 +44,19 @@ export class AQuestionDto {
   openedFrom?: typeof OPENED_FROM_CHECK_IN_SETUP;
 }
 
+/** What was typed beside a file chosen in Ask, and the check-in it was about, where there was one. */
+export class WhatCameWithAFileDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(A_MESSAGE_MAX, { message: A_MESSAGE_IS_TOO_LONG })
+  message?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  groundId?: string;
+}
+
 /** A yes or a no to one request Ask Groundwork said back. */
 export class AnAnswerDto {
   @IsUUID()
@@ -93,6 +106,14 @@ export class AskController {
   })
   async question(@CurrentUser() user: CurrentUserData, @Body() dto: AQuestionDto) {
     return this.ask.ask(this.asker(user), { message: dto.message ?? '', groundId: dto.groundId, openedFrom: dto.openedFrom });
+  }
+
+  @Post('file')
+  @HttpCode(200)
+  @UseInterceptors(FileInterceptor('file', ONE_FILE))
+  @ApiOperation({ summary: 'A file chosen in Ask, with whatever was typed beside it. One decision says what it is for, as for a file sent on WhatsApp.' })
+  async file(@CurrentUser() user: CurrentUserData, @UploadedFile() file: Express.Multer.File, @Body() dto: WhatCameWithAFileDto) {
+    return this.ask.addAFile(this.asker(user), file, { message: dto.message, groundId: dto.groundId });
   }
 
   @Post('document')

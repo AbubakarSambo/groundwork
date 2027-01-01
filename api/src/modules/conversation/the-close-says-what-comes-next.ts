@@ -27,10 +27,18 @@ export const THE_CLOSE = 'Below is what I wrote down from your answers. Is anyth
  *    closes, so the close says it is finished and what they said is kept, which is true wherever the email is read.
  */
 export type Door = 'web' | 'whatsapp' | 'email' | 'api';
+/*
+ * ONE SENTENCE FOR "WHAT IS STORED NOW", SAID THE MOMENT THE ANSWERS ARE IN (D-03-12, D-375W). "Everything you said is saved" and "complete and
+ * on record" were said before the record was written, and sometimes it never was. When the close is said, their words are stored and the
+ * record is still to be written, so that is what it says. Every door that closes a check-in reads it from here, and says it once.
+ */
+export const THE_ANSWERS_ARE_IN = 'Your check-in is finished, and what you said is saved.';
+/** Said when somebody finishes a check-in that is finished already, on every door. */
+export const alreadyFinished = (label: string): string => `You have already finished "${label}". Anything else you send about it here is added to it until it next asks you.`;
 export const THE_CLOSE_ON: Record<Door, string> = {
   web: THE_CLOSE,
   whatsapp: 'Reply "finish" to close this check-in, and your report will come here.',
-  email: 'Your check-in is finished, and your answers are in. Your record is being written.',
+  email: THE_ANSWERS_ARE_IN,
   api: 'When this check-in is closed, your answers go into the report.',
 };
 
@@ -44,7 +52,7 @@ export const THE_CLOSE_ON: Record<Door, string> = {
 export const THE_CLOSE_ON_IN_SIMPLER_WORDS: Record<Door, string> = {
   web: 'Below is what I wrote down from what you said. Is anything wrong?',
   whatsapp: 'Write "finish" to end this check-in. Your report will come to this chat.',
-  email: 'Your check-in is finished. Your answers are in. Your record is being written.',
+  email: THE_ANSWERS_ARE_IN,
   api: 'When this check-in is closed, your answers go into the report.',
 };
 
@@ -59,19 +67,11 @@ const THE_CLOSE_ALREADY_ASKED = 'Below is what I wrote down from your answers.';
 const THE_CLOSE_ALREADY_ASKED_PLAIN = 'Below is what I wrote down from what you said.';
 /* Where the report goes is the chat's own last line on the web, with its link and whether it is ready ("Done. Your report is being written, and
    it will be in My work when it is done."), so the close says only what is saved, and the two never say it twice (D-341W, retest 10). */
-/*
- * ONE SENTENCE FOR "WHAT IS STORED NOW", SAID THE MOMENT THE ANSWERS ARE IN (D-03-12, D-375W). "Everything you said is saved" and "complete and
- * on record" were said before the record was written, and sometimes it never was. When the close is said, their words are stored and the
- * record is still to be written, so that is what it says. Every door that closes a check-in reads it from here.
- */
-export const THE_ANSWERS_ARE_IN = 'Your answers are in. Your record is being written.';
-const THE_CLOSE_READ_STILL_TO_COME = THE_ANSWERS_ARE_IN;
-const THE_CLOSE_READ_STILL_TO_COME_PLAIN = THE_ANSWERS_ARE_IN;
 
 /** The close for this door, in the plainer form when the check-in is set to use simpler words. Only the web shows a card, so only the web close varies. */
 export function theCloseFor(door: Door, simplerWords?: boolean | null, kind: TheCloseKind = 'usual'): string {
   if (door === 'web' && kind === 'already asked') return simplerWords ? THE_CLOSE_ALREADY_ASKED_PLAIN : THE_CLOSE_ALREADY_ASKED;
-  if (door === 'web' && kind === 'read still to come') return simplerWords ? THE_CLOSE_READ_STILL_TO_COME_PLAIN : THE_CLOSE_READ_STILL_TO_COME;
+  if (door === 'web' && kind === 'read still to come') return THE_ANSWERS_ARE_IN;
   return (simplerWords ? THE_CLOSE_ON_IN_SIMPLER_WORDS : THE_CLOSE_ON)[door] ?? THE_CLOSE;
 }
 
@@ -82,6 +82,7 @@ export function theCloseFor(door: Door, simplerWords?: boolean | null, kind: The
  * that holds one is still read as the close and never gets a second.
  */
 const CLOSES_SAID_BEFORE = [
+  'Your check-in is finished, and your record is being written.',
   'Everything you said is saved. Your report will be in My work once it is written.',
   'That’s all for today. Below is what I wrote down from your answers. Is anything wrong?',
   'That’s all for today. Reply "finish" to close this check-in, and your report will come here.',
@@ -99,11 +100,15 @@ const CLOSES_SAID_BEFORE = [
   'Your check-in is finished, and everything you said is kept on your record.',
   'Your check-in is finished. Everything you said is kept on your record.',
   'Everything you said is saved.',
+  /* Said before 31 December 2026, up to three times in one ending. */
+  'Your check-in is finished, and your answers are in. Your record is being written.',
+  'Your check-in is finished. Your answers are in. Your record is being written.',
+  'Your answers are in. Your record is being written.',
 ];
 const EVERY_CLOSE = [
   ...CLOSES_SAID_BEFORE,
   ...Object.values(THE_CLOSE_ON), ...Object.values(THE_CLOSE_ON_IN_SIMPLER_WORDS),
-  THE_CLOSE_ALREADY_ASKED, THE_CLOSE_ALREADY_ASKED_PLAIN, THE_CLOSE_READ_STILL_TO_COME, THE_CLOSE_READ_STILL_TO_COME_PLAIN,
+  THE_CLOSE_ALREADY_ASKED, THE_CLOSE_ALREADY_ASKED_PLAIN,
 ];
 
 /**
@@ -178,9 +183,9 @@ export function endsOnTheClose(text: string): boolean {
   return EVERY_CLOSE.some((c) => t.endsWith(c));
 }
 
-/** The closing turn without the line that tells them to write "finish": for when their own words already closed it (WhatsApp). */
+/** The closing turn without its close, for a door that says itself that the check-in is finished: WhatsApp, and Ask on the web. */
 export function endingWithoutTheFinishLine(text: string): string {
   let out = String(text ?? '');
-  for (const c of [THE_CLOSE_ON.whatsapp, THE_CLOSE_ON_IN_SIMPLER_WORDS.whatsapp]) out = out.split(c).join('');
+  for (const c of EVERY_CLOSE) out = out.split(c).join('');
   return out.trim();
 }

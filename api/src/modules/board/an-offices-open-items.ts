@@ -20,7 +20,7 @@ import { aDayInWords, theDayOf, NOT_HEARD_DAYS, withNothingOfWhatItDoesNotHold, 
  * reading, with its details under the labels below, as said.
  */
 
-import { STAGE_DONE, STAGE_WAITING, theStepSaid, theItemsCounted } from './an-offices-steps';
+import { STAGE_DONE, STAGE_WAITING, theStepSaid, theItemsCounted, type WhoItWaitsFor } from './an-offices-steps';
 export { STAGE_DONE, STAGE_WAITING, STAGE_IN_PROGRESS, THE_STEPS_A_DOCUMENT_SHOWS, theItemsCounted, type TheItemsCounted } from './an-offices-steps';
 
 /** The details an item keeps, by the labels the reading is given (the-kind-of-work.ts, AN_OFFICES_OPEN_ITEM_PROMPT). */
@@ -47,7 +47,7 @@ const OFFICE_GROUPS: readonly AGroup[] = ['paid', 'on-track', 'behind-in-touch',
 const ROW_ORDER: readonly AGroup[] = ['not-heard', 'behind-in-touch', 'on-event', 'on-track', 'paid'];
 
 /** An item as the board reads it: the collections board's row, with the last day somebody spoke of it in a check-in. */
-export type AnOfficeItemOnTheBoard = ABillOnTheBoard & { lastSaidOn: string | null };
+export type AnOfficeItemOnTheBoard = ABillOnTheBoard & { lastSaidOn: string | null; /** Who it waits for, as the account reads it (whoAnItemWaitsFor). */ waitsFor?: WhoItWaitsFor | null };
 
 export interface TheOfficeItemsInput {
   rows: AnOfficeItemOnTheBoard[];
@@ -118,6 +118,15 @@ export function buildTheOfficeItemsBoard(input: TheOfficeItemsInput): TheCollect
   const silent = ofGroup('not-heard');
   const waiting = ofGroup('on-event');
   const hasOrHave = (pid: string | null) => (nameOf(pid) === 'You' ? 'You have it.' : `${nameOf(pid)} has it.`);
+  /* Who it waits for, as this reader reads it: "you" for the person it waits for, a name, or someone else where nobody said who. */
+  const whoItWaitsFor = (r: AnOfficeItemOnTheBoard) => {
+    const w = r.waitsFor;
+    const who = w?.participantId ? nameOf(w.participantId) : w?.label ?? null;
+    return who === 'You' ? 'you' : who && who !== 'A colleague' ? who : 'someone else';
+  };
+  const waitsForYou = (r: AnOfficeItemOnTheBoard) => r.stage === STAGE_WAITING && whoItWaitsFor(r) === 'you';
+  const stepSaid = (r: AnOfficeItemOnTheBoard) => (r.stage === STAGE_WAITING ? `Waiting on ${whoItWaitsFor(r)}` : theStepSaid(r.stage as string));
+  const stepInASentence = (r: AnOfficeItemOnTheBoard) => { const s = stepSaid(r); return ` It is ${s.charAt(0).toLowerCase()}${s.slice(1)}.`; };
   const dueWords = (due: string) => {
     const ago = daysBetween(due, today);
     return `${aDayInWords(due, zone)}, ${ago === 1 ? 'yesterday' : `${ago} days ago`}`;
@@ -143,9 +152,9 @@ export function buildTheOfficeItemsBoard(input: TheOfficeItemsInput): TheCollect
     const lateWords = !late ? 'None is overdue.'
       : `${count(late)} ${isAre(late)} overdue.${!silent.length ? '' : silent.length === late ? ` Nobody has spoken of ${late === 1 ? 'it' : 'them'} ${weeks}.` : ` Nobody has spoken of ${countLower(silent.length)} of them ${weeks}.`}`;
     answer = `${onRecord} ${doneWords} ${lateWords}${closing ? ` ${theDifferenceSaid(closing).title}` : ''}`;
-    if (dueOrDone.length) {
-      bar = { proven: Math.round((shown.length / dueOrDone.length) * 100), said: Math.round((saidOnly.length / dueOrDone.length) * 100) };
-    }
+    /* Out of every item on record, as the sentence beside it counts them: out of the few due so far, two done of ten drew a bar nearly half full. */
+    const of = rows.length + causes.length;
+    if (done.length) bar = { proven: Math.round((shown.length / of) * 100), said: Math.round((saidOnly.length / of) * 100) };
   }
   const answerFrom = 'An item counts as done with proof where a document or a colleague shows it is done. Everything else is from what people said in their check-ins.';
 
@@ -169,11 +178,13 @@ export function buildTheOfficeItemsBoard(input: TheOfficeItemsInput): TheCollect
     if (group === 'not-heard' && due) {
       need.push({ ref, rank: 1, title: `Nobody has spoken of ${r.name} for ${NOT_HEARD_DAYS / 7} weeks`, says: `It was due on ${dueWords(due)}. ${hasOrHave(r.ownerParticipantId)} Nobody has said where it stands${r.lastSaidOn ? ` since ${aDayInWords(r.lastSaidOn, zone)}` : ''}.` });
     } else if (group === 'behind-in-touch' && due) {
-      need.push({ ref, rank: 2, title: `${Cap(r.name)} is overdue`, says: `It was due on ${dueWords(due)}. ${hasOrHave(r.ownerParticipantId)}${r.stage === STAGE_WAITING ? ' It is waiting on someone else.' : ''}` });
+      need.push({ ref, rank: 2, title: `${Cap(r.name)} is overdue`, says: `It was due on ${dueWords(due)}. ${hasOrHave(r.ownerParticipantId)}${r.stage === STAGE_WAITING ? stepInASentence(r) : ''}` });
     } else if (group === 'paid' && !isShown) {
       need.push({ ref, rank: 3, title: `${Cap(r.name)} is said to be done, and nothing shows it yet`, says: `${nameOf(r.ownerParticipantId) === 'You' ? 'You said' : `${nameOf(r.ownerParticipantId)} said`} it is done. Filing a document that shows it is done would show it here.` });
+    } else if (waitsForYou(r)) {
+      need.push({ ref, rank: 1, title: `${Cap(r.name)} is waiting on you`, says: `${due ? `It is due ${due === today ? 'today' : `on ${aDayInWords(due, zone, true)}`}. ` : ''}${hasOrHave(r.ownerParticipantId)}` });
     } else if (group !== 'paid' && due && daysBetween(today, due) <= 3) {
-      need.push({ ref, rank: 4, title: `${Cap(r.name)} is due ${due === today ? 'today' : `on ${aDayInWords(due, zone, true)}`}`, says: `${hasOrHave(r.ownerParticipantId)}${r.stage ? ` It is ${theStepSaid(r.stage).toLowerCase()}.` : ''}` });
+      need.push({ ref, rank: 4, title: `${Cap(r.name)} is due ${due === today ? 'today' : `on ${aDayInWords(due, zone, true)}`}`, says: `${hasOrHave(r.ownerParticipantId)}${r.stage ? stepInASentence(r) : ''}` });
     }
   }
   if (closing) {
@@ -188,6 +199,7 @@ export function buildTheOfficeItemsBoard(input: TheOfficeItemsInput): TheCollect
     : { heading: 'What needs you', rows: [], empty: null };
 
   /* ------------------------------------------------------------ where they stand */
+  const yours = waiting.filter(({ r }) => waitsForYou(r)).length;
   const groupSays = (g: AGroup, n: number): string => {
     if (!n) return 'None at the moment.';
     switch (g) {
@@ -198,7 +210,8 @@ export function buildTheOfficeItemsBoard(input: TheOfficeItemsInput): TheCollect
       }
       case 'on-track': return 'The day it is due has not passed, or no day is set yet.';
       case 'behind-in-touch': return 'Past the day it was due, and somebody has spoken of it in the last three weeks.';
-      case 'on-event': return 'Waiting for another office, a ministry or a business unit to act or answer, and its day has not passed.';
+      case 'on-event': if (yours) return yours === n ? 'Waiting for you to act or answer, and its day has not passed.' : `${count(yours)} of them ${yours === 1 ? 'waits' : 'wait'} for you to act or answer.`;
+        return 'Waiting for another office, a ministry or a business unit to act or answer, and its day has not passed.';
       case 'not-heard': return `Past the day it was due, and nobody has spoken of it for ${NOT_HEARD_DAYS / 7} weeks.`;
       default: return 'None at the moment.';
     }
@@ -209,7 +222,7 @@ export function buildTheOfficeItemsBoard(input: TheOfficeItemsInput): TheCollect
     groups: OFFICE_GROUPS.map((g) => {
       const n = ofGroup(g).length;
       const m = n + (g === 'on-track' ? causes.length : 0);
-      return { group: g, label: OFFICE_GROUP_LABEL[g] as string, count: m, says: groupSays(g, m) };
+      return { group: g, label: g === 'on-event' && yours ? (yours === n ? 'Waiting on you' : 'Waiting on you or someone else') : OFFICE_GROUP_LABEL[g] as string, count: m, says: groupSays(g, m) };
     }),
   };
 
@@ -222,7 +235,7 @@ export function buildTheOfficeItemsBoard(input: TheOfficeItemsInput): TheCollect
       ? (isShown
         ? { says: `Done${doneDay ? ` on ${aDayInWords(doneDay, zone)}` : ''}, with proof`, mark: 'proven' }
         : { says: `Done, as ${said === 'You' ? 'you' : said === 'A colleague' ? 'a colleague' : said} said, and nothing shows it yet`, mark: 'said' })
-      : { says: r.stage ? (group === 'behind-in-touch' || group === 'not-heard' ? `${theStepSaid(r.stage)}, and overdue` : theStepSaid(r.stage)) : group === 'behind-in-touch' || group === 'not-heard' ? 'Overdue' : 'Not said yet', mark: 'none' };
+      : { says: r.stage ? (group === 'behind-in-touch' || group === 'not-heard' ? `${stepSaid(r)}, and overdue` : stepSaid(r)) : group === 'behind-in-touch' || group === 'not-heard' ? 'Overdue' : 'Not said yet', mark: 'none' };
     const proofWords = r.proof
       .filter((p) => mayReadWhatAFileShows(reader, p.addedBy))
       .map((p) => `${p.name ? `${p.name.charAt(0).toUpperCase()}${p.name.slice(1)}` : p.readAs} was added on ${aDayInWords(new Date(p.on), zone)}.${p.shows ? ` ${String(p.shows).trim().replace(/[.\s]+$/, '')}.` : ''}`);
@@ -330,9 +343,9 @@ export function buildTheOfficeItemsBoard(input: TheOfficeItemsInput): TheCollect
     if (silent.length) outcomes.push({ says: 'Find out where the items nobody has spoken of stand', more: `${items(silent.length)}.` });
     if (saidOnly.length) outcomes.push({ says: 'Ask for what shows the items said to be done', more: `${items(saidOnly.length)}.` });
     const signals: NonNullable<TheCollectionsBoard['heading']>['signals'] = [];
-    if (dueOrDone.length) signals.push({ says: `${bar?.proven ?? 0}% of the items due are done with proof`, from: 'From the documents and confirmations on each one', tone: 'watch' });
+    if (dueOrDone.length) signals.push({ says: `${Math.round((shown.length / dueOrDone.length) * 100)}% of the items due are done with proof`, from: 'From the documents and confirmations on each one', tone: 'watch' });
     if (overdue.length + silent.length) signals.push({ says: `${items(overdue.length + silent.length)} ${isAre(overdue.length + silent.length)} overdue`, from: 'From the due dates people gave in their check-ins', tone: 'concern' });
-    if (waiting.length) signals.push({ says: `${items(waiting.length)} ${isAre(waiting.length)} waiting on someone else`, from: 'From what people said in their check-ins', tone: 'watch' });
+    if (waiting.length) signals.push({ says: `${items(waiting.length)} ${isAre(waiting.length)} waiting on ${!yours ? 'someone else' : yours === waiting.length ? 'you' : 'you or someone else'}`, from: 'From what people said in their check-ins', tone: 'watch' });
     heading = {
       heading: 'Where this is heading',
       outcomes,

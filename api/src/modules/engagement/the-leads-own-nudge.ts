@@ -1,3 +1,4 @@
+import { theFirstNameOfAParticipant } from '../reports/a-title-is-not-a-first-name';
 import { b, button, headline, quoted, say, t, type AWrittenEmail } from '../email/the-email-parts';
 import { THE_FIELDS_A_SESSION_IS_TOLD_BY } from '../grounds/the-sessions-done';
 import { withWhatEachPersonSent } from '../board/did-they-say-anything';
@@ -59,7 +60,6 @@ export interface WhatBecameOfTheNudge {
 }
 
 const capital = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
-const firstOf = (p: any) => String(p?.user?.firstName ?? p?.nameGiven ?? '').trim().split(/\s+/)[0] || null;
 
 /** The words of the nudge, from the lead by name, about the person's one thing today. */
 export function theNudgeSays(firstName: string | null, leadFirst: string, opening: ATeamMembersOpening | null, label: string): { text: string; byEmail: (link: string) => AWrittenEmail } {
@@ -131,8 +131,8 @@ export class TheLeadsOwnNudgeService {
     const lead = (ground.participants ?? []).find(isLead);
     const them = (ground.participants ?? []).find((p: any) => p.id === participantId);
     if (!them || isLead(them) || them.managingOnly || them.leftAt) throw new NotFoundException('That person is not on this check-in’s team, so there is nobody to nudge.');
-    const first = firstOf(them) ?? 'They';
-    const leadFirst = firstOf(lead) ?? 'Your lead';
+    const first = theFirstNameOfAParticipant(them) ?? 'They';
+    const leadFirst = theFirstNameOfAParticipant(lead) ?? 'Your lead';
     const zone = (await theOrganisationsZone(prisma, ground.organizationId).catch(() => null)) ?? THE_PRODUCTS_OWN_ZONE;
 
     /* At most one a person a day. */

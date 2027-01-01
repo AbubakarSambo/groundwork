@@ -257,8 +257,8 @@ const bare = (s: string) => s.trim().replace(/[.!]+$/, '');
 
 /** What the guest said, as their own lines on their own record. Their words, never ours. */
 export function whatTheySaid(label: string, lines: string[]): Reply {
-  if (!lines.length) return rules('guest_said', text(`There is nothing from you on the record for ${label} yet. What you say in a check-in is added once you have finished it.`));
-  return rules('guest_said', text(`This is what you said in ${label}, as it is on your record.\n${lines.map(asASentence).join('\n')}`));
+  if (!lines.length) return rules('guest_said', text(`You have not told me anything in ${label} yet. What you say in a check-in is added once you have finished it.`));
+  return rules('guest_said', text(`This is what you said in ${label}.\n${lines.map(asASentence).join('\n')}`));
 }
 
 /** What the guest was told about the check-in. It is the same sentence a participant is shown, or nothing but its name. */

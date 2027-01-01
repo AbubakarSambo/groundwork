@@ -9,8 +9,12 @@ It counts three things:
 
 Usage:
   python3 tools/score_run.py <run-folder-with-raw>                     # print the scores
-  python3 tools/score_run.py <run-folder> --save docs/baseline.json    # save them as the baseline
-  python3 tools/score_run.py <run-folder> --against docs/baseline.json # compare, and fail if anything got worse
+  python3 tools/score_run.py <run-folder> --save scores.json           # save them; to make the run a normal one, put them under "runs" in the baseline
+  python3 tools/score_run.py <run-folder> --against docs/baseline.json # compare, and fail if anything is outside its normal range
+
+The baseline holds several normal runs, because the same kind of code scores differently each time (differences found went from 17 to 30).
+A run fails when an engine value is more than a fifth below the lowest normal run, when a problem is above the highest, or when a count in
+HOW_IT_READS is more than a fifth, and more than one, above the highest.
 """
 import json, glob, re, sys, os, statistics
 
@@ -18,7 +22,7 @@ PROBLEMS = {
  "slot names glued to answers": r"(said this was for:|What they report:|Where they say they stand now:|What they say is in the way:|reported this:|named this as being in the way:)",
  "internal labels shown (initiator, Participant A, the person who set this up)": r"\b(the initiator|The initiator|Participants? [A-Z](?:, [A-Z])*(?:,? and [A-Z])?\b|the person who set this up)",
  "machine table words shown (FIELD:, standing:, by kind -, answered ·)": r"(FIELD:|standing: |by kind - | · answered )",
- "sentence starting in lower case": r"(?<=[a-z])(?<!\bvs)(?<!\betc)(?<!e\.g)(?<!i\.e)\. (?!e\.g|i\.e)[a-z]{2,}\b",
+ "sentence starting in lower case": r"(?<=[a-z])(?<!\bvs)(?<!\betc)(?<!e\.g)(?<!i\.e)(?<!a\.m)(?<!p\.m)\. (?!e\.g|i\.e)[a-z]{2,}\b",
  "\"nothing contradicts\" then differences": r"nothing in any single account contradicts",
  "name with a stray full stop": r"\"participantLabel\": \"[A-Z][a-z]+ [A-Z][a-z]+\.\"",
  "\"1 people\"": r"\b1 people\b|\b1 of 1 people\b",
@@ -98,37 +102,48 @@ def score(folder):
     conv["average words per Groundwork turn"] = round(statistics.mean(words), 1) if words else 0
     return {"files": len(files), "problems": prob, "problems_in_scenarios": {k: len(v) for k, v in prob_where.items()}, "engine_value": value, "conversation": conv}
 
-def table(title, d, base=None, better="down"):
-    lines = [f"\n## {title}\n", "| What | Now |" + (" Baseline | Change |" if base else ""), "| --- | --- |" + (" --- | --- |" if base else "")]
+HOW_IT_READS = ("turns that ask more than one question", "curt turns (under 5 words, not a question)", "jargon in Groundwork's turns")
+
+def limits(runs):
+    """For each number: the middle of the normal runs, the limit, and whether passing it means falling below or rising above."""
+    out = {}
+    for group in ("problems", "engine_value", "conversation"):
+        for k in runs[0][group]:
+            v = [r[group][k] for r in runs]
+            if group == "engine_value": limit, side = min(v) * 0.8, "below"
+            elif group == "problems": limit, side = max(v), "above"
+            elif k in HOW_IT_READS: limit, side = max(v) + max(1, max(v) * 0.2), "above"
+            else: limit, side = None, None
+            out[k] = (statistics.median(v), limit, side)
+    return out
+
+def outside(s, lim):
+    """Every number outside its normal range, in words."""
+    now = {**s["problems"], **s["engine_value"], **s["conversation"]}
+    return [f"{k}: {now[k]}, {side} the limit of {limit:g} (normally about {mid:g})" for k, (mid, limit, side) in lim.items()
+            if side and (now[k] < limit if side == "below" else now[k] > limit)]
+
+def table(title, d, lim=None):
+    lines = [f"\n## {title}\n", "| What | Now |" + (" Normally | Limit |" if lim else ""), "| --- | --- |" + (" --- | --- |" if lim else "")]
     for k, v in d.items():
-        if base is not None and k in base:
-            b = base[k]; ch = v - b
-            lines.append(f"| {k} | {v} | {b} | {'+' if ch > 0 else ''}{ch} |")
-        else:
-            lines.append(f"| {k} | {v} |" + (" | |" if base else ""))
+        mid, limit, side = lim[k] if lim else (None, None, None)
+        lines.append(f"| {k} | {v} |" + (f" {mid:g} | {'not ' + side + f' {limit:g}' if side else 'none'} |" if lim else ""))
     return "\n".join(lines)
 
 if __name__ == "__main__":
     if len(sys.argv) < 2: sys.exit(__doc__)
     s = score(sys.argv[1])
-    base = None
+    lim = None
     if "--save" in sys.argv:
         json.dump(s, open(sys.argv[sys.argv.index("--save") + 1], "w"), indent=1, ensure_ascii=False)
     if "--against" in sys.argv:
-        base = json.load(open(sys.argv[sys.argv.index("--against") + 1]))
+        lim = limits(list(json.load(open(sys.argv[sys.argv.index("--against") + 1]))["runs"].values()))
     print(f"# Scores for {s['files']} scenarios")
-    print(table("Problems in what people read (must go down to zero)", s["problems"], base and base["problems"]))
-    print(table("Engine value (must not go down)", s["engine_value"], base and base["engine_value"]))
-    print(table("The conversation", s["conversation"], base and base["conversation"]))
-    if base:
-        worse = []
-        for k, v in s["engine_value"].items():
-            b = base["engine_value"].get(k, 0)
-            if b and v < b * 0.9: worse.append(f"engine value dropped: {k} ({b} to {v})")
-        for k, v in s["problems"].items():
-            if v > base["problems"].get(k, 0): worse.append(f"problem rose: {k} ({base['problems'].get(k,0)} to {v})")
-        for k in ("turns that ask more than one question", "curt turns (under 5 words, not a question)", "jargon in Groundwork's turns"):
-            if s["conversation"][k] > base["conversation"].get(k, 0): worse.append(f"conversation got worse: {k}")
+    print(table("Problems in what people read (must go down to zero)", s["problems"], lim))
+    print(table("Engine value (must not go down)", s["engine_value"], lim))
+    print(table("The conversation", s["conversation"], lim))
+    if lim:
+        worse = outside(s, lim)
         print("\n## Verdict\n")
-        print("WORSE THAN THE BASELINE:\n- " + "\n- ".join(worse) if worse else "Nothing got worse than the baseline.")
+        print("OUTSIDE THE NORMAL RANGE:\n- " + "\n- ".join(worse) if worse else "Everything is inside its normal range.")
         sys.exit(1 if worse else 0)

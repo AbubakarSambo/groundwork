@@ -64,6 +64,7 @@ describe('a line a person can read: the same tests as the scorer', () => {
   it('leaves a plain line alone', () => {
     expect(whatIsWrongWith('Ngozi sent her file to the credit committee on Friday, and is waiting for their answer.')).toEqual([]);
     expect(whatIsWrongWith('Some documents, e.g. bank statements, are late.')).toEqual([]);
+    expect(whatIsWrongWith('Ngozi will send the file by 5 p.m. today, and call at 9 a.m. tomorrow.')).toEqual([]);
   });
 
   it('never counts what is inside somebody\'s own words', () => {

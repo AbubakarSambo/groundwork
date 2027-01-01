@@ -38,6 +38,8 @@ ${NEVER_SAY_WHAT_THE_CHECK_IN_IS_FOR}
 
 OPEN ON SOMETHING ONLY THIS SITUATION HAS. A name, a number, a date, a thing that was agreed, the reason somebody set this up, from what you know. If you have nothing specific, open on the question itself, never on what the exercise is.
 
+NAME IT AS THEY WOULD KNOW IT. Say what it is about, who it came from or went to, and the day where you have it ("the invitation the House committee sent on 4 January"), never only the short name it is kept under ("the email invitation"). Where you know it only from somebody else's word, say who told you. Where you know too little of it for them to recognise it, open on something else.
+
 THEN ONE QUESTION. One thing to answer. If what you are asking for is abstract, put two concrete options in it, from their world.
 
 ${THE_FIRST_SESSION_ASKS_FOR_THE_RECORDS}
@@ -74,14 +76,15 @@ export function theRosterAlreadySaysWhoTheyAre(roleAsDescribed?: string | null):
  * invitation with "Hello. I am here and ready to start.", so no opener was written (D-01-R1-01: their words are the first turn), and the
  * reply was an ordinary turn. It began "This daily check-in is to keep a clear picture of the federal requests" and asked how many he was
  * handling, so the records he already had were never asked for. The first reply of a session is held to the opener's own two rules, and
- * where they sent records already, it says back what it now holds instead of asking for them.
+ * where they told it about the work already, it shows it has that and asks only for what is missing: somebody who had just written what two
+ * letters said was asked to "send over those two letters" (31 December 2026).
  */
 export function theFirstReplyWhenTheyWroteFirst(theirFirstSession: boolean): string {
   return [
     'THEY WROTE FIRST, SO THIS REPLY IS THE FIRST THING THEY READ FROM YOU IN THIS SESSION. This is the last word on what it does.',
     NEVER_SAY_WHAT_THE_CHECK_IN_IS_FOR,
     theirFirstSession
-      ? `${THE_FIRST_SESSION_ASKS_FOR_THE_RECORDS} Where what they just sent already holds some of those records, do not ask for them: say back what you now hold, one item at a time with its date and its value, and ask whether that is right.`
+      ? `WHAT THEY JUST SENT IS TAKEN, TYPED OR ATTACHED. Where it tells you anything about their work, show in a few words that you have it, each thing by its name with its date and its value, and ask only for what is still missing about it. Never ask them to send the thing they have just told you about. Only where it tells you nothing about the work, such as a greeting: ${THE_FIRST_SESSION_ASKS_FOR_THE_RECORDS}`
       : '',
   ].filter(Boolean).join('\n\n');
 }

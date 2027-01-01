@@ -43,9 +43,9 @@ export const NOT_A_LINK_WE_KNOW_SAYS = 'Nothing has been changed. If emails you 
    (channels month, run 6, R6-16: Grace read eight kinds of email that still reach her, in one long sentence). The link's page keeps the full
    list (WHAT_STILL_ARRIVES), where somebody is deciding. */
 /* Said by the assistant, so it never names Groundwork as somebody else who sends them (the 21 December demo run, F5.D5, round 6 group C item 2). */
-export const STOPPED_BY_ASKING = 'I have stopped the reminders and summaries sent to you by email.';
+export const STOPPED_BY_ASKING = 'I have stopped the reminders and summaries sent to you by email, and the ones that say a check-in is open.';
 export const ALREADY_STOPPED = 'The reminders and summaries sent to you by email were already stopped.';
-export const WHAT_YOU_STILL_GET = 'You will still get anything you ask for.';
+export const WHAT_YOU_STILL_GET = 'You will still get sign-in links, approvals waiting for you, and anything you ask me for.';
 export const HOW_TO_GET_THEM_BACK = 'If you want them back, ask me to turn them back on.';
 export const BACK_ON_BY_ASKING = 'I have turned the reminders, summaries and insights sent to you by email back on, so they will reach you again.';
 /* Plain, as a person says it (recording 21, F1.8: "were not stopped, so they will keep reaching you. Nothing has changed." read like a notice). */

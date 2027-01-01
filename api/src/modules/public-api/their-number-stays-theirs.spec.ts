@@ -53,14 +53,12 @@ describe('one route, two doors', () => {
   const CONTROLLER = readFileSync(join(__dirname, 'whatsapp-for-an-organisation.controller.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
   it('the webhook and the relay both go through it', () => {
-    expect(SRC).toMatch(/private async route\(/);
-    /* Two doors, each with its own way of answering. Changed 3 December 2026: the route also calls itself once, with the same door, for a
-       message held while a shared phone was asked who is writing (a-phone-several-people-share.ts), so the doors are counted by the
-       answering they bring, not by every call. */
-    expect(SRC.match(/this\.route\(organizationId, from, [^,]+, \{/g)).toHaveLength(2);
-    expect(SRC.match(/this\.route\(organizationId, from, held, out, true\)/g)).toHaveLength(1);
-    expect(SRC).toMatch(/who: 'we do',/);
-    expect(SRC).toMatch(/who: 'they do',/);
+    /* Each door puts what came into the person's one line, with its own way of answering, and only the line routes it, so neither can be
+       answered by a second set of rules (since 31 December 2026 both go through the line; this counted the calls before). */
+    const doors = SRC.split('private async inTheirLine(')[0];
+    expect(doors.split('this.inTheirLine(').slice(1).map((d) => d.match(/who: '([^']+)',/)?.[1])).toEqual(['we do', 'they do']);
+    expect(doors).not.toMatch(/this\.route(It)?\(/);
+    expect(SRC.slice(SRC.indexOf('private async inTheirLine('))).toMatch(/this\.route\(organizationId, from, arrived, /);
   });
 
   /* The reply is returned, never sent: we hold no credential for their number and must not. */
@@ -133,7 +131,7 @@ describe('the first message into a check-in that has not started', () => {
     expect(route).toContain('sessionHeader(current)');
     expect(route).toContain('${first.reply}');
     /* And the answer is appended to that rather than replacing it. */
-    expect(route).toContain('${r.reply}');
+    expect(route).toContain('this.theirWordsGoIn(');
   });
 
   /* A greeting on its own gets the opener and stops - there is nothing to answer yet. */

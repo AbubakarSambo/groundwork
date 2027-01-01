@@ -28,7 +28,7 @@ describe('the team line names the round the count reads', () => {
 
 describe('one still-open list, read from the account by the report', () => {
   const said = [
-    "The 6 signed job cards are written down, and nobody has said since that it has moved, with nothing filed that shows it yet.",
+    "The 6 signed job cards are written down.",
     'Grace Nansubuga is waiting on the county office for the final deadline for all fifteen rainwater tanks, since Monday 4 January.',
   ];
   it('the report lists the same lines under What is still open, never "Nothing is open"', () => {

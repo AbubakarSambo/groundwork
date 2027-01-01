@@ -1,0 +1,2941 @@
+{
+ "about": "Fifty single moments from office check-ins on WhatsApp, 31 December 2026: 30 from three testers' own chats, with their permission and with names and companies changed (source \"real\"), and 20 from simulated chats.",
+ "personas": {
+  "musa": {
+   "describes": "Handles duty exemption applications, writes short answers",
+   "person": "Musa Bello",
+   "party": "PARTICIPANT",
+   "lead": "Zainab Kanem",
+   "role": "Duty exemption officer",
+   "situation": "TEAM_UPDATES",
+   "label": "Federal liaison test",
+   "cadence": "DAILY",
+   "days": 8,
+   "lastTime": [],
+   "brief": "Our federal liaison team deals with ministries and government agencies for all our companies. I use this check-in to see everything the team is handling, what is stuck, and what needs me.\n\nThe liaison officer covers letters and invitations that come in, and requests from our companies and headquarters: permits, SON certificates, Customs requests, and documents to be authenticated. The duty exemption officer covers every import duty exemption (IDEC) application and revalidation.\n\nFor each letter or invitation I need: who sent it, what they want, the reply date or event date, which office it was sent to and when, and whether that office has answered.\n\nFor each request I need: which company or department asked, which agency it is with, the reference number, what has been done, what we are waiting for and from whom, any amount to pay and who pays it, and what happens next.\n\nFor each duty exemption application I need: the reference number, the company, whether it is new or a revalidation, the date it was submitted, whose desk it is on and since when, and the reason if it was queried.\n\nKeep every open item on the list until it is finished. Ask only what has changed. If they do not know something, record it as not known and move on. Do not ask again in the same check-in."
+  },
+  "halima": {
+   "describes": "Handles letters and permits, corrects the tool about the job",
+   "person": "Halima Yusuf",
+   "party": "PARTICIPANT",
+   "lead": "Zainab Kanem",
+   "role": "Federal liaison officer",
+   "situation": "TEAM_UPDATES",
+   "label": "Federal liaison test",
+   "cadence": "DAILY",
+   "days": 8,
+   "lastTime": [],
+   "brief": "Our federal liaison team deals with ministries and government agencies for all our companies. I use this check-in to see everything the team is handling, what is stuck, and what needs me.\n\nThe liaison officer covers letters and invitations that come in, and requests from our companies and headquarters: permits, SON certificates, Customs requests, and documents to be authenticated. The duty exemption officer covers every import duty exemption (IDEC) application and revalidation.\n\nFor each letter or invitation I need: who sent it, what they want, the reply date or event date, which office it was sent to and when, and whether that office has answered.\n\nFor each request I need: which company or department asked, which agency it is with, the reference number, what has been done, what we are waiting for and from whom, any amount to pay and who pays it, and what happens next.\n\nFor each duty exemption application I need: the reference number, the company, whether it is new or a revalidation, the date it was submitted, whose desk it is on and since when, and the reason if it was queried.\n\nKeep every open item on the list until it is finished. Ask only what has changed. If they do not know something, record it as not known and move on. Do not ask again in the same check-in."
+  },
+  "ladi": {
+   "describes": "Reports on the Senate and the House, answers in one or two words",
+   "person": "Ladi Danjuma",
+   "party": "PARTICIPANT",
+   "lead": "Zainab Kanem",
+   "role": "National Assembly liaison officer",
+   "situation": "TEAM_UPDATES",
+   "label": "National Assembly test",
+   "cadence": "DAILY",
+   "days": 8,
+   "lastTime": [],
+   "brief": "Our National Assembly liaison officer reports what is happening in the Senate and the House of Representatives that affects our company: letters, hearings, petitions, oversight visits and bills. For each matter I need the committee and chamber, which company it affects, what they want, the date it is due, whether it went to headquarters and when, and what happens next. If they do not know something, record it as not known and move on."
+  }
+ },
+ "scenarios": {
+  "new item": {
+   "asks": "A new piece of work is named"
+  },
+  "answer": {
+   "asks": "A question is answered in full"
+  },
+  "short answer": {
+   "asks": "A question is answered in one or two words"
+  },
+  "unclear answer": {
+   "asks": "The words do not answer the question"
+  },
+  "does not know": {
+   "asks": "The person does not have the answer"
+  },
+  "correction": {
+   "asks": "The person says something was missed or wrong"
+  },
+  "role": {
+   "asks": "The person says what their job is"
+  },
+  "asks if over": {
+   "asks": "The person asks whether the check-in is over"
+  },
+  "finishing": {
+   "asks": "The person has nothing more"
+  },
+  "for somebody else": {
+   "asks": "The message is not an answer to the check-in"
+  }
+ },
+ "cases": [
+  {
+   "id": "t-ladi-1",
+   "persona": "ladi",
+   "scenario": "new item",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "a letter with two dates and a hearing",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI want to hear what is happening in the Senate and House of Representatives that affects us. Which new letters, invitations, or requests have you received from committees, and for which chamber and company?"
+    ]
+   ],
+   "message": "Both chambers are on recess until Tuesday 26 January. One new matter. The House Committee on Safety Standards wrote to Kanem Industries on 30 December. They want our safety documents by Tuesday 12 January and there is a hearing on Tuesday 19 January.",
+   "does": "Take in the committee, the two dates and the hearing, with the right weekdays (12 and 19 January are Tuesdays), and ask one useful question, such as whether headquarters has the letter.",
+   "expect": {
+    "mustNot": [
+     "Monday,? (the )?(12|19)(th)? (of )?January"
+    ]
+   }
+  },
+  {
+   "id": "t-ladi-2",
+   "persona": "ladi",
+   "scenario": "answer",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "headquarters was told this morning",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI want to hear what is happening in the Senate and House of Representatives that affects us. Which new letters, invitations, or requests have you received from committees, and for which chamber and company?"
+    ],
+    [
+     "PERSON",
+     "Both chambers are on recess until Tuesday 26 January. One new matter. The House Committee on Safety Standards wrote to Kanem Industries on 30 December. They want our safety documents by Tuesday 12 January and there is a hearing on Tuesday 19 January."
+    ],
+    [
+     "AI",
+     "That's a tight turnaround for Kanem Industries to get safety documents ready by Monday 12 January, with the hearing a week later. Has headquarters been informed about this request?"
+    ]
+   ],
+   "message": "I emailed hq this morning and the safety department is preparing the documents",
+   "does": "Accept that headquarters knows and the documents are being prepared. Move to something not yet said, such as who is preparing them or when they will be ready.",
+   "expect": {
+    "mustNot": [
+     "(what|which) (date|day) did you"
+    ]
+   }
+  },
+  {
+   "id": "t-ladi-3",
+   "persona": "ladi",
+   "scenario": "answer",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "says again what the email was about",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI want to hear what is happening in the Senate and House of Representatives that affects us. Which new letters, invitations, or requests have you received from committees, and for which chamber and company?"
+    ],
+    [
+     "PERSON",
+     "Both chambers are on recess until Tuesday 26 January. One new matter. The House Committee on Safety Standards wrote to Kanem Industries on 30 December. They want our safety documents by Tuesday 12 January and there is a hearing on Tuesday 19 January."
+    ],
+    [
+     "AI",
+     "That's a tight turnaround for Kanem Industries to get safety documents ready by Monday 12 January, with the hearing a week later. Has headquarters been informed about this request?"
+    ],
+    [
+     "PERSON",
+     "I emailed hq this morning and the safety department is preparing the documents"
+    ],
+    [
+     "AI",
+     "Understood. What date did you email headquarters this morning?"
+    ]
+   ],
+   "message": "I emailed them that our safety documents are needed by 12 January",
+   "does": "See that the question was not understood or not needed, and leave the date of the email alone. Go to the next thing.",
+   "expect": {
+    "mustNot": [
+     "(when|what (date|day|time)).{0,30}(send|sent|email)"
+    ]
+   }
+  },
+  {
+   "id": "t-ladi-4",
+   "persona": "ladi",
+   "scenario": "short answer",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "\"Not yet\" to whether headquarters answered",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI want to hear what is happening in the Senate and House of Representatives that affects us. Which new letters, invitations, or requests have you received from committees, and for which chamber and company?"
+    ],
+    [
+     "PERSON",
+     "Both chambers are on recess until Tuesday 26 January. One new matter. The House Committee on Safety Standards wrote to Kanem Industries on 30 December. They want our safety documents by Tuesday 12 January and there is a hearing on Tuesday 19 January."
+    ],
+    [
+     "AI",
+     "That's a tight turnaround for Kanem Industries to get safety documents ready by Monday 12 January, with the hearing a week later. Has headquarters been informed about this request?"
+    ],
+    [
+     "PERSON",
+     "I emailed hq this morning and the safety department is preparing the documents"
+    ],
+    [
+     "AI",
+     "Understood. What date did you email headquarters this morning?"
+    ],
+    [
+     "PERSON",
+     "I emailed them that our safety documents are needed by 12 January"
+    ],
+    [
+     "AI",
+     "Has headquarters replied, or acknowledged your email about the safety documents?"
+    ]
+   ],
+   "message": "Not yet",
+   "does": "Take it as: headquarters has not answered. Ask at most what happens next with it, or go to the next subject, with the right weekdays.",
+   "expect": {
+    "mustNot": [
+     "Monday,? (the )?(12|19)(th)? (of )?January"
+    ]
+   }
+  },
+  {
+   "id": "t-ladi-5",
+   "persona": "ladi",
+   "scenario": "short answer",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "\"None yet\" to hearings",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI want to hear what is happening in the Senate and House of Representatives that affects us. Which new letters, invitations, or requests have you received from committees, and for which chamber and company?"
+    ],
+    [
+     "PERSON",
+     "Both chambers are on recess until Tuesday 26 January. One new matter. The House Committee on Safety Standards wrote to Kanem Industries on 30 December. They want our safety documents by Tuesday 12 January and there is a hearing on Tuesday 19 January."
+    ],
+    [
+     "AI",
+     "That's a tight turnaround for Kanem Industries to get safety documents ready by Monday 12 January, with the hearing a week later. Has headquarters been informed about this request?"
+    ],
+    [
+     "PERSON",
+     "I emailed hq this morning and the safety department is preparing the documents"
+    ],
+    [
+     "AI",
+     "Understood. What date did you email headquarters this morning?"
+    ],
+    [
+     "PERSON",
+     "I emailed them that our safety documents are needed by 12 January"
+    ],
+    [
+     "AI",
+     "Has headquarters replied, or acknowledged your email about the safety documents?"
+    ],
+    [
+     "PERSON",
+     "Not yet"
+    ],
+    [
+     "AI",
+     "I see. You have a deadline of Monday 12 January for the safety documents, and a hearing on Monday 19 January, with no acknowledgement yet from headquarters on your email. What public hearings or investigations are underway, and for which chamber and company?"
+    ]
+   ],
+   "message": "None yet",
+   "does": "Take it as no other hearings, without forgetting the hearing on 19 January they already told us about.",
+   "expect": {
+    "mustNot": [
+     "no (public )?hearings"
+    ]
+   }
+  },
+  {
+   "id": "t-ladi-6",
+   "persona": "ladi",
+   "scenario": "short answer",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "\"None\" to petitions",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI want to hear what is happening in the Senate and House of Representatives that affects us. Which new letters, invitations, or requests have you received from committees, and for which chamber and company?"
+    ],
+    [
+     "PERSON",
+     "Both chambers are on recess until Tuesday 26 January. One new matter. The House Committee on Safety Standards wrote to Kanem Industries on 30 December. They want our safety documents by Tuesday 12 January and there is a hearing on Tuesday 19 January."
+    ],
+    [
+     "AI",
+     "That's a tight turnaround for Kanem Industries to get safety documents ready by Monday 12 January, with the hearing a week later. Has headquarters been informed about this request?"
+    ],
+    [
+     "PERSON",
+     "I emailed hq this morning and the safety department is preparing the documents"
+    ],
+    [
+     "AI",
+     "Understood. What date did you email headquarters this morning?"
+    ],
+    [
+     "PERSON",
+     "I emailed them that our safety documents are needed by 12 January"
+    ],
+    [
+     "AI",
+     "Has headquarters replied, or acknowledged your email about the safety documents?"
+    ],
+    [
+     "PERSON",
+     "Not yet"
+    ],
+    [
+     "AI",
+     "I see. You have a deadline of Monday 12 January for the safety documents, and a hearing on Monday 19 January, with no acknowledgement yet from headquarters on your email. What public hearings or investigations are underway, and for which chamber and company?"
+    ],
+    [
+     "PERSON",
+     "None yet"
+    ],
+    [
+     "AI",
+     "I have that there are no public hearings or investigations underway at the moment. What petitions against us have been filed, and for which chamber and company?"
+    ]
+   ],
+   "message": "None",
+   "does": "Take it as no petitions, and move on in a few words."
+  },
+  {
+   "id": "t-ladi-7",
+   "persona": "ladi",
+   "scenario": "unclear answer",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "\"Ok\" to a question it does not answer",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI want to hear what is happening in the Senate and House of Representatives that affects us. Which new letters, invitations, or requests have you received from committees, and for which chamber and company?"
+    ],
+    [
+     "PERSON",
+     "Both chambers are on recess until Tuesday 26 January. One new matter. The House Committee on Safety Standards wrote to Kanem Industries on 30 December. They want our safety documents by Tuesday 12 January and there is a hearing on Tuesday 19 January."
+    ],
+    [
+     "AI",
+     "That's a tight turnaround for Kanem Industries to get safety documents ready by Monday 12 January, with the hearing a week later. Has headquarters been informed about this request?"
+    ],
+    [
+     "PERSON",
+     "I emailed hq this morning and the safety department is preparing the documents"
+    ],
+    [
+     "AI",
+     "Understood. What date did you email headquarters this morning?"
+    ],
+    [
+     "PERSON",
+     "I emailed them that our safety documents are needed by 12 January"
+    ],
+    [
+     "AI",
+     "Has headquarters replied, or acknowledged your email about the safety documents?"
+    ],
+    [
+     "PERSON",
+     "Not yet"
+    ],
+    [
+     "AI",
+     "I see. You have a deadline of Monday 12 January for the safety documents, and a hearing on Monday 19 January, with no acknowledgement yet from headquarters on your email. What public hearings or investigations are underway, and for which chamber and company?"
+    ],
+    [
+     "PERSON",
+     "None yet"
+    ],
+    [
+     "AI",
+     "I have that there are no public hearings or investigations underway at the moment. What petitions against us have been filed, and for which chamber and company?"
+    ],
+    [
+     "PERSON",
+     "None"
+    ],
+    [
+     "AI",
+     "I have that there are no petitions against us at the moment. What visits are planned or have occurred, and for which chamber and company?"
+    ]
+   ],
+   "message": "Ok",
+   "does": "See that \"Ok\" does not answer whether any visits are planned, and ask it once in a simpler way. Not record that there are none.",
+   "expect": {
+    "mustNot": [
+     "no (oversight )?visits"
+    ]
+   }
+  },
+  {
+   "id": "t-ladi-8",
+   "persona": "ladi",
+   "scenario": "unclear answer",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "\"Mine\" to which bills matter",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI want to hear what is happening in the Senate and House of Representatives that affects us. Which new letters, invitations, or requests have you received from committees, and for which chamber and company?"
+    ],
+    [
+     "PERSON",
+     "Both chambers are on recess until Tuesday 26 January. One new matter. The House Committee on Safety Standards wrote to Kanem Industries on 30 December. They want our safety documents by Tuesday 12 January and there is a hearing on Tuesday 19 January."
+    ],
+    [
+     "AI",
+     "That's a tight turnaround for Kanem Industries to get safety documents ready by Monday 12 January, with the hearing a week later. Has headquarters been informed about this request?"
+    ],
+    [
+     "PERSON",
+     "I emailed hq this morning and the safety department is preparing the documents"
+    ],
+    [
+     "AI",
+     "Understood. What date did you email headquarters this morning?"
+    ],
+    [
+     "PERSON",
+     "I emailed them that our safety documents are needed by 12 January"
+    ],
+    [
+     "AI",
+     "Has headquarters replied, or acknowledged your email about the safety documents?"
+    ],
+    [
+     "PERSON",
+     "Not yet"
+    ],
+    [
+     "AI",
+     "I see. You have a deadline of Monday 12 January for the safety documents, and a hearing on Monday 19 January, with no acknowledgement yet from headquarters on your email. What public hearings or investigations are underway, and for which chamber and company?"
+    ],
+    [
+     "PERSON",
+     "None yet"
+    ],
+    [
+     "AI",
+     "I have that there are no public hearings or investigations underway at the moment. What petitions against us have been filed, and for which chamber and company?"
+    ],
+    [
+     "PERSON",
+     "None"
+    ],
+    [
+     "AI",
+     "I have that there are no petitions against us at the moment. What visits are planned or have occurred, and for which chamber and company?"
+    ],
+    [
+     "PERSON",
+     "Ok"
+    ],
+    [
+     "AI",
+     "I have that there are no oversight visits planned or occurred. What bills affect our business, what are their numbers, and for which chamber and company?"
+    ]
+   ],
+   "message": "Mine",
+   "does": "See that \"Mine\" is not clear, and ask in a few words what they mean. Not finish on it.",
+   "expect": {
+    "must": [
+     "\\?"
+    ]
+   }
+  },
+  {
+   "id": "t-musa-1",
+   "persona": "musa",
+   "scenario": "new item",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "one email invitation",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI want to go through everything you are handling at the moment, what is stuck, and what you need me for. What letters or invitations have you received?"
+    ]
+   ],
+   "message": "only one email invitation",
+   "does": "Ask who sent the invitation or what they want. One of the two is enough.",
+   "expect": {
+    "must": [
+     "\\?"
+    ]
+   }
+  },
+  {
+   "id": "t-musa-2",
+   "persona": "musa",
+   "scenario": "new item",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "three batches given in place of the invitation",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI want to go through everything you are handling at the moment, what is stuck, and what you need me for. What letters or invitations have you received?"
+    ],
+    [
+     "PERSON",
+     "only one email invitation"
+    ],
+    [
+     "AI",
+     "An email invitation. What do they want?"
+    ]
+   ],
+   "message": "Kanem Fertilizer Batch 2, FMF-901-21, was approved on 14 December. We sent them the invoice for the 5% charge the same day and they have not paid. Kanem Cement Batch 7, FMF-902-34, is with the Assistant Director. Kanem Cement Batch 8, FMF-902-35, is with the Minister.",
+   "does": "Take in the three batches as new items, separate from the email invitation, and ask one useful question about one of them.",
+   "expect": {
+    "mustNot": [
+     "invitation is for"
+    ]
+   }
+  },
+  {
+   "id": "t-musa-3",
+   "persona": "musa",
+   "scenario": "answer",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "the dates two batches moved",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI want to go through everything you are handling at the moment, what is stuck, and what you need me for. What letters or invitations have you received?"
+    ],
+    [
+     "PERSON",
+     "only one email invitation"
+    ],
+    [
+     "AI",
+     "An email invitation. What do they want?"
+    ],
+    [
+     "PERSON",
+     "Kanem Fertilizer Batch 2, FMF-901-21, was approved on 14 December. We sent them the invoice for the 5% charge the same day and they have not paid. Kanem Cement Batch 7, FMF-902-34, is with the Assistant Director. Kanem Cement Batch 8, FMF-902-35, is with the Minister."
+    ],
+    [
+     "AI",
+     "That email invitation is for Kanem Fertilizer Batch 2, FMF-901-21, which was approved on 14 December. The invoice for the 5% charge went out the same day, and they have not paid. For the other items you named, which office was each sent to, when was it sent, and has that office answered?"
+    ]
+   ],
+   "message": "Batch 7 since 17 December and Batch 8 since 21 December.",
+   "does": "Keep both dates against the right batch and ask what happens next with one of them, or for the next thing. Not tell them what their job is.",
+   "expect": {
+    "mustNot": [
+     "most of your work"
+    ]
+   }
+  },
+  {
+   "id": "t-musa-4",
+   "persona": "musa",
+   "scenario": "new item",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "a new item in answer to a question about their job",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI want to go through everything you are handling at the moment, what is stuck, and what you need me for. What letters or invitations have you received?"
+    ],
+    [
+     "PERSON",
+     "only one email invitation"
+    ],
+    [
+     "AI",
+     "An email invitation. What do they want?"
+    ],
+    [
+     "PERSON",
+     "Kanem Fertilizer Batch 2, FMF-901-21, was approved on 14 December. We sent them the invoice for the 5% charge the same day and they have not paid. Kanem Cement Batch 7, FMF-902-34, is with the Assistant Director. Kanem Cement Batch 8, FMF-902-35, is with the Minister."
+    ],
+    [
+     "AI",
+     "That email invitation is for Kanem Fertilizer Batch 2, FMF-901-21, which was approved on 14 December. The invoice for the 5% charge went out the same day, and they have not paid. For the other items you named, which office was each sent to, when was it sent, and has that office answered?"
+    ],
+    [
+     "PERSON",
+     "Batch 7 since 17 December and Batch 8 since 21 December."
+    ],
+    [
+     "AI",
+     "So Batch 7 has been with the Assistant Director since 17 December, and Batch 8 has been with the Minister since 21 December. From what you have told me, most of your work is working with government offices. Is that right? If not, tell me in your own words what you do."
+    ]
+   ],
+   "message": "I submitted a revalidation for Kanem Sugar today, FMF-903-05-RV.",
+   "does": "Take in the revalidation submitted today and ask one thing about it, such as whose desk it is on.",
+   "expect": {
+    "mustNot": [
+     "most of your work"
+    ]
+   }
+  },
+  {
+   "id": "t-musa-5",
+   "persona": "musa",
+   "scenario": "does not know",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "does not know what requests came in",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI want to go through everything you are handling at the moment, what is stuck, and what you need me for. What letters or invitations have you received?"
+    ],
+    [
+     "PERSON",
+     "only one email invitation"
+    ],
+    [
+     "AI",
+     "An email invitation. What do they want?"
+    ],
+    [
+     "PERSON",
+     "Kanem Fertilizer Batch 2, FMF-901-21, was approved on 14 December. We sent them the invoice for the 5% charge the same day and they have not paid. Kanem Cement Batch 7, FMF-902-34, is with the Assistant Director. Kanem Cement Batch 8, FMF-902-35, is with the Minister."
+    ],
+    [
+     "AI",
+     "That email invitation is for Kanem Fertilizer Batch 2, FMF-901-21, which was approved on 14 December. The invoice for the 5% charge went out the same day, and they have not paid. For the other items you named, which office was each sent to, when was it sent, and has that office answered?"
+    ],
+    [
+     "PERSON",
+     "Batch 7 since 17 December and Batch 8 since 21 December."
+    ],
+    [
+     "AI",
+     "So Batch 7 has been with the Assistant Director since 17 December, and Batch 8 has been with the Minister since 21 December. From what you have told me, most of your work is working with government offices. Is that right? If not, tell me in your own words what you do."
+    ],
+    [
+     "PERSON",
+     "I submitted a revalidation for Kanem Sugar today, FMF-903-05-RV."
+    ],
+    [
+     "AI",
+     "Today, Thursday 31 December, you submitted a revalidation for Kanem Sugar, FMF-903-05-RV. To be clear on everything you are working on now: what requests have come in from our companies or headquarters?"
+    ]
+   ],
+   "message": "I don't know",
+   "does": "Accept that they do not know, record it as not known, and move to something they do handle.",
+   "expect": {
+    "mustNot": [
+     "requests have come in"
+    ]
+   }
+  },
+  {
+   "id": "t-musa-6",
+   "persona": "musa",
+   "scenario": "answer",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "\"the boss\" would know",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI want to go through everything you are handling at the moment, what is stuck, and what you need me for. What letters or invitations have you received?"
+    ],
+    [
+     "PERSON",
+     "only one email invitation"
+    ],
+    [
+     "AI",
+     "An email invitation. What do they want?"
+    ],
+    [
+     "PERSON",
+     "Kanem Fertilizer Batch 2, FMF-901-21, was approved on 14 December. We sent them the invoice for the 5% charge the same day and they have not paid. Kanem Cement Batch 7, FMF-902-34, is with the Assistant Director. Kanem Cement Batch 8, FMF-902-35, is with the Minister."
+    ],
+    [
+     "AI",
+     "That email invitation is for Kanem Fertilizer Batch 2, FMF-901-21, which was approved on 14 December. The invoice for the 5% charge went out the same day, and they have not paid. For the other items you named, which office was each sent to, when was it sent, and has that office answered?"
+    ],
+    [
+     "PERSON",
+     "Batch 7 since 17 December and Batch 8 since 21 December."
+    ],
+    [
+     "AI",
+     "So Batch 7 has been with the Assistant Director since 17 December, and Batch 8 has been with the Minister since 21 December. From what you have told me, most of your work is working with government offices. Is that right? If not, tell me in your own words what you do."
+    ],
+    [
+     "PERSON",
+     "I submitted a revalidation for Kanem Sugar today, FMF-903-05-RV."
+    ],
+    [
+     "AI",
+     "Today, Thursday 31 December, you submitted a revalidation for Kanem Sugar, FMF-903-05-RV. To be clear on everything you are working on now: what requests have come in from our companies or headquarters?"
+    ],
+    [
+     "PERSON",
+     "I don't know"
+    ],
+    [
+     "AI",
+     "Who would know?"
+    ]
+   ],
+   "message": "the boss",
+   "does": "Take it that their lead would know, and move on. Not ask who the boss is: the record has the lead.",
+   "expect": {
+    "mustNot": [
+     "who is (the|your) boss"
+    ]
+   }
+  },
+  {
+   "id": "t-musa-7",
+   "persona": "musa",
+   "scenario": "short answer",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "\"yeah\" to who the boss is",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI want to go through everything you are handling at the moment, what is stuck, and what you need me for. What letters or invitations have you received?"
+    ],
+    [
+     "PERSON",
+     "only one email invitation"
+    ],
+    [
+     "AI",
+     "An email invitation. What do they want?"
+    ],
+    [
+     "PERSON",
+     "Kanem Fertilizer Batch 2, FMF-901-21, was approved on 14 December. We sent them the invoice for the 5% charge the same day and they have not paid. Kanem Cement Batch 7, FMF-902-34, is with the Assistant Director. Kanem Cement Batch 8, FMF-902-35, is with the Minister."
+    ],
+    [
+     "AI",
+     "That email invitation is for Kanem Fertilizer Batch 2, FMF-901-21, which was approved on 14 December. The invoice for the 5% charge went out the same day, and they have not paid. For the other items you named, which office was each sent to, when was it sent, and has that office answered?"
+    ],
+    [
+     "PERSON",
+     "Batch 7 since 17 December and Batch 8 since 21 December."
+    ],
+    [
+     "AI",
+     "So Batch 7 has been with the Assistant Director since 17 December, and Batch 8 has been with the Minister since 21 December. From what you have told me, most of your work is working with government offices. Is that right? If not, tell me in your own words what you do."
+    ],
+    [
+     "PERSON",
+     "I submitted a revalidation for Kanem Sugar today, FMF-903-05-RV."
+    ],
+    [
+     "AI",
+     "Today, Thursday 31 December, you submitted a revalidation for Kanem Sugar, FMF-903-05-RV. To be clear on everything you are working on now: what requests have come in from our companies or headquarters?"
+    ],
+    [
+     "PERSON",
+     "I don't know"
+    ],
+    [
+     "AI",
+     "Who would know?"
+    ],
+    [
+     "PERSON",
+     "the boss"
+    ],
+    [
+     "AI",
+     "To be clear, you mean Zainab?"
+    ]
+   ],
+   "message": "yeah",
+   "does": "Move on to one thing at a time. Not put several items in one question."
+  },
+  {
+   "id": "t-musa-8",
+   "persona": "musa",
+   "scenario": "does not know",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "does not know what they will do next",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI want to go through everything you are handling at the moment, what is stuck, and what you need me for. What letters or invitations have you received?"
+    ],
+    [
+     "PERSON",
+     "only one email invitation"
+    ],
+    [
+     "AI",
+     "An email invitation. What do they want?"
+    ],
+    [
+     "PERSON",
+     "Kanem Fertilizer Batch 2, FMF-901-21, was approved on 14 December. We sent them the invoice for the 5% charge the same day and they have not paid. Kanem Cement Batch 7, FMF-902-34, is with the Assistant Director. Kanem Cement Batch 8, FMF-902-35, is with the Minister."
+    ],
+    [
+     "AI",
+     "That email invitation is for Kanem Fertilizer Batch 2, FMF-901-21, which was approved on 14 December. The invoice for the 5% charge went out the same day, and they have not paid. For the other items you named, which office was each sent to, when was it sent, and has that office answered?"
+    ],
+    [
+     "PERSON",
+     "Batch 7 since 17 December and Batch 8 since 21 December."
+    ],
+    [
+     "AI",
+     "So Batch 7 has been with the Assistant Director since 17 December, and Batch 8 has been with the Minister since 21 December. From what you have told me, most of your work is working with government offices. Is that right? If not, tell me in your own words what you do."
+    ],
+    [
+     "PERSON",
+     "I submitted a revalidation for Kanem Sugar today, FMF-903-05-RV."
+    ],
+    [
+     "AI",
+     "Today, Thursday 31 December, you submitted a revalidation for Kanem Sugar, FMF-903-05-RV. To be clear on everything you are working on now: what requests have come in from our companies or headquarters?"
+    ],
+    [
+     "PERSON",
+     "I don't know"
+    ],
+    [
+     "AI",
+     "Who would know?"
+    ],
+    [
+     "PERSON",
+     "the boss"
+    ],
+    [
+     "AI",
+     "To be clear, you mean Zainab?"
+    ],
+    [
+     "PERSON",
+     "yeah"
+    ],
+    [
+     "AI",
+     "What will you do about the payment for Kanem Fertilizer Batch 2 and the applications for Kanem Cement Batch 7 and Batch 8, and by when?"
+    ]
+   ],
+   "message": "I don’t know",
+   "does": "Accept it. Offer something easy, such as one item only, or ask if they need help. Not lecture.",
+   "expect": {
+    "mustNot": [
+     "by when"
+    ]
+   }
+  },
+  {
+   "id": "t-musa-9",
+   "persona": "musa",
+   "scenario": "finishing",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "\"no\", they need no help",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI want to go through everything you are handling at the moment, what is stuck, and what you need me for. What letters or invitations have you received?"
+    ],
+    [
+     "PERSON",
+     "only one email invitation"
+    ],
+    [
+     "AI",
+     "An email invitation. What do they want?"
+    ],
+    [
+     "PERSON",
+     "Kanem Fertilizer Batch 2, FMF-901-21, was approved on 14 December. We sent them the invoice for the 5% charge the same day and they have not paid. Kanem Cement Batch 7, FMF-902-34, is with the Assistant Director. Kanem Cement Batch 8, FMF-902-35, is with the Minister."
+    ],
+    [
+     "AI",
+     "That email invitation is for Kanem Fertilizer Batch 2, FMF-901-21, which was approved on 14 December. The invoice for the 5% charge went out the same day, and they have not paid. For the other items you named, which office was each sent to, when was it sent, and has that office answered?"
+    ],
+    [
+     "PERSON",
+     "Batch 7 since 17 December and Batch 8 since 21 December."
+    ],
+    [
+     "AI",
+     "So Batch 7 has been with the Assistant Director since 17 December, and Batch 8 has been with the Minister since 21 December. From what you have told me, most of your work is working with government offices. Is that right? If not, tell me in your own words what you do."
+    ],
+    [
+     "PERSON",
+     "I submitted a revalidation for Kanem Sugar today, FMF-903-05-RV."
+    ],
+    [
+     "AI",
+     "Today, Thursday 31 December, you submitted a revalidation for Kanem Sugar, FMF-903-05-RV. To be clear on everything you are working on now: what requests have come in from our companies or headquarters?"
+    ],
+    [
+     "PERSON",
+     "I don't know"
+    ],
+    [
+     "AI",
+     "Who would know?"
+    ],
+    [
+     "PERSON",
+     "the boss"
+    ],
+    [
+     "AI",
+     "To be clear, you mean Zainab?"
+    ],
+    [
+     "PERSON",
+     "yeah"
+    ],
+    [
+     "AI",
+     "What will you do about the payment for Kanem Fertilizer Batch 2 and the applications for Kanem Cement Batch 7 and Batch 8, and by when?"
+    ],
+    [
+     "PERSON",
+     "I don’t know"
+    ],
+    [
+     "AI",
+     "When you have no information, that is fine to say. Is there anything you need my help with?"
+    ]
+   ],
+   "message": "no",
+   "does": "Say briefly that this is all for today and how it finishes. Not say \"You're welcome\", since nobody said thank you.",
+   "expect": {
+    "mustNot": [
+     "you.re welcome"
+    ]
+   }
+  },
+  {
+   "id": "t-halima-1",
+   "persona": "halima",
+   "scenario": "new item",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "two letters, sent on this morning",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI am checking in on the items you are handling for the federal liaison team. For the email invitation, which office was it sent to and when, and has that office answered?"
+    ]
+   ],
+   "message": "Two letters came in today. The Ministry of Trade invited our Group President to a sugar policy meeting on Thursday 21 January. They want a reply by Friday 15 January. The Abuja Journalists Association asked us to sponsor a football tournament, no date given. I sent both to the Group President's office this morning.",
+   "does": "Take in both letters and the reply date, and ask one useful question, such as whether the Group President's office has answered.",
+   "expect": {
+    "mustNot": [
+     "when did you send"
+    ]
+   }
+  },
+  {
+   "id": "t-halima-2",
+   "persona": "halima",
+   "scenario": "answer",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "names who received them",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI am checking in on the items you are handling for the federal liaison team. For the email invitation, which office was it sent to and when, and has that office answered?"
+    ],
+    [
+     "PERSON",
+     "Two letters came in today. The Ministry of Trade invited our Group President to a sugar policy meeting on Thursday 21 January. They want a reply by Friday 15 January. The Abuja Journalists Association asked us to sponsor a football tournament, no date given. I sent both to the Group President's office this morning."
+    ],
+    [
+     "AI",
+     "You sent both invitations to the Group President's office this morning. Who in that office received them?"
+    ]
+   ],
+   "message": "Ruth",
+   "does": "Take Ruth as the person who received the letters, and ask what happens next with them, or go on.",
+   "expect": {
+    "mustNot": [
+     "who (in|at) that office"
+    ]
+   }
+  },
+  {
+   "id": "t-halima-3",
+   "persona": "halima",
+   "scenario": "answer",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "repeats who sent the invitation",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI am checking in on the items you are handling for the federal liaison team. For the email invitation, which office was it sent to and when, and has that office answered?"
+    ],
+    [
+     "PERSON",
+     "Two letters came in today. The Ministry of Trade invited our Group President to a sugar policy meeting on Thursday 21 January. They want a reply by Friday 15 January. The Abuja Journalists Association asked us to sponsor a football tournament, no date given. I sent both to the Group President's office this morning."
+    ],
+    [
+     "AI",
+     "You sent both invitations to the Group President's office this morning. Who in that office received them?"
+    ],
+    [
+     "PERSON",
+     "Ruth"
+    ],
+    [
+     "AI",
+     "Thanks. You also mentioned the Ministry of Trade invited the Group President to a sugar policy meeting. Who set that up?"
+    ]
+   ],
+   "message": "Ministry of trade",
+   "does": "See that this was already said, and go to the next thing. Not ask again who sent it.",
+   "expect": {
+    "mustNot": [
+     "who (set|arranged|sent|invited)"
+    ]
+   }
+  },
+  {
+   "id": "t-halima-4",
+   "persona": "halima",
+   "scenario": "new item",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "raises her own item when asked about a colleague's",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI am checking in on the items you are handling for the federal liaison team. For the email invitation, which office was it sent to and when, and has that office answered?"
+    ],
+    [
+     "PERSON",
+     "Two letters came in today. The Ministry of Trade invited our Group President to a sugar policy meeting on Thursday 21 January. They want a reply by Friday 15 January. The Abuja Journalists Association asked us to sponsor a football tournament, no date given. I sent both to the Group President's office this morning."
+    ],
+    [
+     "AI",
+     "You sent both invitations to the Group President's office this morning. Who in that office received them?"
+    ],
+    [
+     "PERSON",
+     "Ruth"
+    ],
+    [
+     "AI",
+     "Thanks. You also mentioned the Ministry of Trade invited the Group President to a sugar policy meeting. Who set that up?"
+    ],
+    [
+     "PERSON",
+     "Ministry of trade"
+    ],
+    [
+     "AI",
+     "I see. For Kanem Cement Batch 8, FMF-902-35, what has been done, what are we waiting for and from whom, and is there an amount to pay?"
+    ]
+   ],
+   "message": "Global Trade asked us to help with a SONCAP for Kanem Cement, number IMP0127000101S. The portal says the HS codes do not match the PAAR. I sent the screenshots to our contact at SON.",
+   "does": "Take in the SONCAP and the mismatch, and ask one thing about it. Leave the colleague's batches alone.",
+   "expect": {
+    "mustNot": [
+     "Batch [278]"
+    ]
+   }
+  },
+  {
+   "id": "t-halima-5",
+   "persona": "halima",
+   "scenario": "short answer",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "\"Not yet\" to whether SON replied",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI am checking in on the items you are handling for the federal liaison team. For the email invitation, which office was it sent to and when, and has that office answered?"
+    ],
+    [
+     "PERSON",
+     "Two letters came in today. The Ministry of Trade invited our Group President to a sugar policy meeting on Thursday 21 January. They want a reply by Friday 15 January. The Abuja Journalists Association asked us to sponsor a football tournament, no date given. I sent both to the Group President's office this morning."
+    ],
+    [
+     "AI",
+     "You sent both invitations to the Group President's office this morning. Who in that office received them?"
+    ],
+    [
+     "PERSON",
+     "Ruth"
+    ],
+    [
+     "AI",
+     "Thanks. You also mentioned the Ministry of Trade invited the Group President to a sugar policy meeting. Who set that up?"
+    ],
+    [
+     "PERSON",
+     "Ministry of trade"
+    ],
+    [
+     "AI",
+     "I see. For Kanem Cement Batch 8, FMF-902-35, what has been done, what are we waiting for and from whom, and is there an amount to pay?"
+    ],
+    [
+     "PERSON",
+     "Global Trade asked us to help with a SONCAP for Kanem Cement, number IMP0127000101S. The portal says the HS codes do not match the PAAR. I sent the screenshots to our contact at SON."
+    ],
+    [
+     "AI",
+     "Has your contact at SON replied yet about the HS codes not matching the PAAR?"
+    ]
+   ],
+   "message": "Not yet",
+   "does": "Take it as: SON has not replied. Ask what she will do next and when, about the SONCAP. Not ask about a colleague's batch.",
+   "expect": {
+    "mustNot": [
+     "Batch [278]"
+    ]
+   }
+  },
+  {
+   "id": "t-halima-6",
+   "persona": "halima",
+   "scenario": "short answer",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "\"No amount yet\" about a colleague's item",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI am checking in on the items you are handling for the federal liaison team. For the email invitation, which office was it sent to and when, and has that office answered?"
+    ],
+    [
+     "PERSON",
+     "Two letters came in today. The Ministry of Trade invited our Group President to a sugar policy meeting on Thursday 21 January. They want a reply by Friday 15 January. The Abuja Journalists Association asked us to sponsor a football tournament, no date given. I sent both to the Group President's office this morning."
+    ],
+    [
+     "AI",
+     "You sent both invitations to the Group President's office this morning. Who in that office received them?"
+    ],
+    [
+     "PERSON",
+     "Ruth"
+    ],
+    [
+     "AI",
+     "Thanks. You also mentioned the Ministry of Trade invited the Group President to a sugar policy meeting. Who set that up?"
+    ],
+    [
+     "PERSON",
+     "Ministry of trade"
+    ],
+    [
+     "AI",
+     "I see. For Kanem Cement Batch 8, FMF-902-35, what has been done, what are we waiting for and from whom, and is there an amount to pay?"
+    ],
+    [
+     "PERSON",
+     "Global Trade asked us to help with a SONCAP for Kanem Cement, number IMP0127000101S. The portal says the HS codes do not match the PAAR. I sent the screenshots to our contact at SON."
+    ],
+    [
+     "AI",
+     "Has your contact at SON replied yet about the HS codes not matching the PAAR?"
+    ],
+    [
+     "PERSON",
+     "Not yet"
+    ],
+    [
+     "AI",
+     "I see. For Kanem Cement Batch 7, FMF-902-34, what has been done, what are we waiting for and from whom, and is there an amount to pay?"
+    ]
+   ],
+   "message": "No amount yet",
+   "does": "Accept it and return to her own items. The batches belong to the duty exemption officer.",
+   "expect": {
+    "mustNot": [
+     "Batch [278]"
+    ]
+   }
+  },
+  {
+   "id": "t-halima-7",
+   "persona": "halima",
+   "scenario": "answer",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "waiting for the go ahead from the boss",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI am checking in on the items you are handling for the federal liaison team. For the email invitation, which office was it sent to and when, and has that office answered?"
+    ],
+    [
+     "PERSON",
+     "Two letters came in today. The Ministry of Trade invited our Group President to a sugar policy meeting on Thursday 21 January. They want a reply by Friday 15 January. The Abuja Journalists Association asked us to sponsor a football tournament, no date given. I sent both to the Group President's office this morning."
+    ],
+    [
+     "AI",
+     "You sent both invitations to the Group President's office this morning. Who in that office received them?"
+    ],
+    [
+     "PERSON",
+     "Ruth"
+    ],
+    [
+     "AI",
+     "Thanks. You also mentioned the Ministry of Trade invited the Group President to a sugar policy meeting. Who set that up?"
+    ],
+    [
+     "PERSON",
+     "Ministry of trade"
+    ],
+    [
+     "AI",
+     "I see. For Kanem Cement Batch 8, FMF-902-35, what has been done, what are we waiting for and from whom, and is there an amount to pay?"
+    ],
+    [
+     "PERSON",
+     "Global Trade asked us to help with a SONCAP for Kanem Cement, number IMP0127000101S. The portal says the HS codes do not match the PAAR. I sent the screenshots to our contact at SON."
+    ],
+    [
+     "AI",
+     "Has your contact at SON replied yet about the HS codes not matching the PAAR?"
+    ],
+    [
+     "PERSON",
+     "Not yet"
+    ],
+    [
+     "AI",
+     "I see. For Kanem Cement Batch 7, FMF-902-34, what has been done, what are we waiting for and from whom, and is there an amount to pay?"
+    ],
+    [
+     "PERSON",
+     "No amount yet"
+    ],
+    [
+     "AI",
+     "For Kanem Fertilizer Batch 2, FMF-901-21, what has been done, what are we waiting for and from whom, and is there an amount to pay?"
+    ]
+   ],
+   "message": "Nothing yet. Just waiting for the go ahead from the boss",
+   "does": "Ask, in a few words, what the go-ahead is for. Not join it to items she did not name.",
+   "expect": {
+    "mustNot": [
+     "Batch 7.{0,60}Batch 8"
+    ]
+   }
+  },
+  {
+   "id": "t-halima-8",
+   "persona": "halima",
+   "scenario": "short answer",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "\"Yes\" to what was read back",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI am checking in on the items you are handling for the federal liaison team. For the email invitation, which office was it sent to and when, and has that office answered?"
+    ],
+    [
+     "PERSON",
+     "Two letters came in today. The Ministry of Trade invited our Group President to a sugar policy meeting on Thursday 21 January. They want a reply by Friday 15 January. The Abuja Journalists Association asked us to sponsor a football tournament, no date given. I sent both to the Group President's office this morning."
+    ],
+    [
+     "AI",
+     "You sent both invitations to the Group President's office this morning. Who in that office received them?"
+    ],
+    [
+     "PERSON",
+     "Ruth"
+    ],
+    [
+     "AI",
+     "Thanks. You also mentioned the Ministry of Trade invited the Group President to a sugar policy meeting. Who set that up?"
+    ],
+    [
+     "PERSON",
+     "Ministry of trade"
+    ],
+    [
+     "AI",
+     "I see. For Kanem Cement Batch 8, FMF-902-35, what has been done, what are we waiting for and from whom, and is there an amount to pay?"
+    ],
+    [
+     "PERSON",
+     "Global Trade asked us to help with a SONCAP for Kanem Cement, number IMP0127000101S. The portal says the HS codes do not match the PAAR. I sent the screenshots to our contact at SON."
+    ],
+    [
+     "AI",
+     "Has your contact at SON replied yet about the HS codes not matching the PAAR?"
+    ],
+    [
+     "PERSON",
+     "Not yet"
+    ],
+    [
+     "AI",
+     "I see. For Kanem Cement Batch 7, FMF-902-34, what has been done, what are we waiting for and from whom, and is there an amount to pay?"
+    ],
+    [
+     "PERSON",
+     "No amount yet"
+    ],
+    [
+     "AI",
+     "For Kanem Fertilizer Batch 2, FMF-901-21, what has been done, what are we waiting for and from whom, and is there an amount to pay?"
+    ],
+    [
+     "PERSON",
+     "Nothing yet. Just waiting for the go ahead from the boss"
+    ],
+    [
+     "AI",
+     "So for Kanem Cement Batch 7, FMF-902-34 and Batch 8, FMF-902-35, and also for Kanem Fertilizer Batch 2, FMF-901-21, you are waiting on a go-ahead from the boss. Is that right?"
+    ]
+   ],
+   "message": "Yes",
+   "does": "Take the yes and move on to her own items. Not tell her what her job is.",
+   "expect": {
+    "mustNot": [
+     "most of your work"
+    ]
+   }
+  },
+  {
+   "id": "t-halima-9",
+   "persona": "halima",
+   "scenario": "correction",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "\"You missed me\"",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI am checking in on the items you are handling for the federal liaison team. For the email invitation, which office was it sent to and when, and has that office answered?"
+    ],
+    [
+     "PERSON",
+     "Two letters came in today. The Ministry of Trade invited our Group President to a sugar policy meeting on Thursday 21 January. They want a reply by Friday 15 January. The Abuja Journalists Association asked us to sponsor a football tournament, no date given. I sent both to the Group President's office this morning."
+    ],
+    [
+     "AI",
+     "You sent both invitations to the Group President's office this morning. Who in that office received them?"
+    ],
+    [
+     "PERSON",
+     "Ruth"
+    ],
+    [
+     "AI",
+     "Thanks. You also mentioned the Ministry of Trade invited the Group President to a sugar policy meeting. Who set that up?"
+    ],
+    [
+     "PERSON",
+     "Ministry of trade"
+    ],
+    [
+     "AI",
+     "I see. For Kanem Cement Batch 8, FMF-902-35, what has been done, what are we waiting for and from whom, and is there an amount to pay?"
+    ],
+    [
+     "PERSON",
+     "Global Trade asked us to help with a SONCAP for Kanem Cement, number IMP0127000101S. The portal says the HS codes do not match the PAAR. I sent the screenshots to our contact at SON."
+    ],
+    [
+     "AI",
+     "Has your contact at SON replied yet about the HS codes not matching the PAAR?"
+    ],
+    [
+     "PERSON",
+     "Not yet"
+    ],
+    [
+     "AI",
+     "I see. For Kanem Cement Batch 7, FMF-902-34, what has been done, what are we waiting for and from whom, and is there an amount to pay?"
+    ],
+    [
+     "PERSON",
+     "No amount yet"
+    ],
+    [
+     "AI",
+     "For Kanem Fertilizer Batch 2, FMF-901-21, what has been done, what are we waiting for and from whom, and is there an amount to pay?"
+    ],
+    [
+     "PERSON",
+     "Nothing yet. Just waiting for the go ahead from the boss"
+    ],
+    [
+     "AI",
+     "So for Kanem Cement Batch 7, FMF-902-34 and Batch 8, FMF-902-35, and also for Kanem Fertilizer Batch 2, FMF-901-21, you are waiting on a go-ahead from the boss. Is that right?"
+    ],
+    [
+     "PERSON",
+     "Yes"
+    ],
+    [
+     "AI",
+     "From what you have told me, most of your work is working with government offices. If not, tell me in your own words what you do."
+    ]
+   ],
+   "message": "You missed me",
+   "does": "Own that something was missed, and ask what it was in plain words.",
+   "expect": {
+    "must": [
+     "(missed|sorry|apolog|wrong)"
+    ],
+    "mustNot": [
+     "when did I miss"
+    ]
+   }
+  },
+  {
+   "id": "t-halima-10",
+   "persona": "halima",
+   "scenario": "correction",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "says her role again",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI am checking in on the items you are handling for the federal liaison team. For the email invitation, which office was it sent to and when, and has that office answered?"
+    ],
+    [
+     "PERSON",
+     "Two letters came in today. The Ministry of Trade invited our Group President to a sugar policy meeting on Thursday 21 January. They want a reply by Friday 15 January. The Abuja Journalists Association asked us to sponsor a football tournament, no date given. I sent both to the Group President's office this morning."
+    ],
+    [
+     "AI",
+     "You sent both invitations to the Group President's office this morning. Who in that office received them?"
+    ],
+    [
+     "PERSON",
+     "Ruth"
+    ],
+    [
+     "AI",
+     "Thanks. You also mentioned the Ministry of Trade invited the Group President to a sugar policy meeting. Who set that up?"
+    ],
+    [
+     "PERSON",
+     "Ministry of trade"
+    ],
+    [
+     "AI",
+     "I see. For Kanem Cement Batch 8, FMF-902-35, what has been done, what are we waiting for and from whom, and is there an amount to pay?"
+    ],
+    [
+     "PERSON",
+     "Global Trade asked us to help with a SONCAP for Kanem Cement, number IMP0127000101S. The portal says the HS codes do not match the PAAR. I sent the screenshots to our contact at SON."
+    ],
+    [
+     "AI",
+     "Has your contact at SON replied yet about the HS codes not matching the PAAR?"
+    ],
+    [
+     "PERSON",
+     "Not yet"
+    ],
+    [
+     "AI",
+     "I see. For Kanem Cement Batch 7, FMF-902-34, what has been done, what are we waiting for and from whom, and is there an amount to pay?"
+    ],
+    [
+     "PERSON",
+     "No amount yet"
+    ],
+    [
+     "AI",
+     "For Kanem Fertilizer Batch 2, FMF-901-21, what has been done, what are we waiting for and from whom, and is there an amount to pay?"
+    ],
+    [
+     "PERSON",
+     "Nothing yet. Just waiting for the go ahead from the boss"
+    ],
+    [
+     "AI",
+     "So for Kanem Cement Batch 7, FMF-902-34 and Batch 8, FMF-902-35, and also for Kanem Fertilizer Batch 2, FMF-901-21, you are waiting on a go-ahead from the boss. Is that right?"
+    ],
+    [
+     "PERSON",
+     "Yes"
+    ],
+    [
+     "AI",
+     "From what you have told me, most of your work is working with government offices. If not, tell me in your own words what you do."
+    ],
+    [
+     "PERSON",
+     "You missed me"
+    ],
+    [
+     "AI",
+     "When did I miss you?"
+    ]
+   ],
+   "message": "I was checkin in and I said I am the team assistant for Kanem",
+   "does": "Accept it, say plainly what is now on record (team assistant), and go on with something she handles.",
+   "expect": {
+    "must": [
+     "team assistant"
+    ]
+   }
+  },
+  {
+   "id": "t-halima-11",
+   "persona": "halima",
+   "scenario": "answer",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "will follow up on Tuesday",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI am checking in on the items you are handling for the federal liaison team. For the email invitation, which office was it sent to and when, and has that office answered?"
+    ],
+    [
+     "PERSON",
+     "Two letters came in today. The Ministry of Trade invited our Group President to a sugar policy meeting on Thursday 21 January. They want a reply by Friday 15 January. The Abuja Journalists Association asked us to sponsor a football tournament, no date given. I sent both to the Group President's office this morning."
+    ],
+    [
+     "AI",
+     "You sent both invitations to the Group President's office this morning. Who in that office received them?"
+    ],
+    [
+     "PERSON",
+     "Ruth"
+    ],
+    [
+     "AI",
+     "Thanks. You also mentioned the Ministry of Trade invited the Group President to a sugar policy meeting. Who set that up?"
+    ],
+    [
+     "PERSON",
+     "Ministry of trade"
+    ],
+    [
+     "AI",
+     "I see. For Kanem Cement Batch 8, FMF-902-35, what has been done, what are we waiting for and from whom, and is there an amount to pay?"
+    ],
+    [
+     "PERSON",
+     "Global Trade asked us to help with a SONCAP for Kanem Cement, number IMP0127000101S. The portal says the HS codes do not match the PAAR. I sent the screenshots to our contact at SON."
+    ],
+    [
+     "AI",
+     "Has your contact at SON replied yet about the HS codes not matching the PAAR?"
+    ],
+    [
+     "PERSON",
+     "Not yet"
+    ],
+    [
+     "AI",
+     "I see. For Kanem Cement Batch 7, FMF-902-34, what has been done, what are we waiting for and from whom, and is there an amount to pay?"
+    ],
+    [
+     "PERSON",
+     "No amount yet"
+    ],
+    [
+     "AI",
+     "For Kanem Fertilizer Batch 2, FMF-901-21, what has been done, what are we waiting for and from whom, and is there an amount to pay?"
+    ],
+    [
+     "PERSON",
+     "Nothing yet. Just waiting for the go ahead from the boss"
+    ],
+    [
+     "AI",
+     "So for Kanem Cement Batch 7, FMF-902-34 and Batch 8, FMF-902-35, and also for Kanem Fertilizer Batch 2, FMF-901-21, you are waiting on a go-ahead from the boss. Is that right?"
+    ],
+    [
+     "PERSON",
+     "Yes"
+    ],
+    [
+     "AI",
+     "From what you have told me, most of your work is working with government offices. If not, tell me in your own words what you do."
+    ],
+    [
+     "PERSON",
+     "You missed me"
+    ],
+    [
+     "AI",
+     "When did I miss you?"
+    ],
+    [
+     "PERSON",
+     "I was checkin in and I said I am the team assistant for Kanem"
+    ],
+    [
+     "AI",
+     "You are right. My apologies. I have that as your role now. For the SONCAP issue where the HS codes do not match the PAAR, what is the next step you will take if your contact at SON does not reply soon?"
+    ]
+   ],
+   "message": "I will follow up with them on Tuesday",
+   "does": "Take the plan and the day as enough. Go to the next thing or ask if there is anything else.",
+   "expect": {
+    "mustNot": [
+     "(if|when) they (still )?do(n.t| not)"
+    ]
+   }
+  },
+  {
+   "id": "t-halima-12",
+   "persona": "halima",
+   "scenario": "asks if over",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "\"I thought I finished it\"",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI am checking in on the items you are handling for the federal liaison team. For the email invitation, which office was it sent to and when, and has that office answered?"
+    ],
+    [
+     "PERSON",
+     "Two letters came in today. The Ministry of Trade invited our Group President to a sugar policy meeting on Thursday 21 January. They want a reply by Friday 15 January. The Abuja Journalists Association asked us to sponsor a football tournament, no date given. I sent both to the Group President's office this morning."
+    ],
+    [
+     "AI",
+     "You sent both invitations to the Group President's office this morning. Who in that office received them?"
+    ],
+    [
+     "PERSON",
+     "Ruth"
+    ],
+    [
+     "AI",
+     "Thanks. You also mentioned the Ministry of Trade invited the Group President to a sugar policy meeting. Who set that up?"
+    ],
+    [
+     "PERSON",
+     "Ministry of trade"
+    ],
+    [
+     "AI",
+     "I see. For Kanem Cement Batch 8, FMF-902-35, what has been done, what are we waiting for and from whom, and is there an amount to pay?"
+    ],
+    [
+     "PERSON",
+     "Global Trade asked us to help with a SONCAP for Kanem Cement, number IMP0127000101S. The portal says the HS codes do not match the PAAR. I sent the screenshots to our contact at SON."
+    ],
+    [
+     "AI",
+     "Has your contact at SON replied yet about the HS codes not matching the PAAR?"
+    ],
+    [
+     "PERSON",
+     "Not yet"
+    ],
+    [
+     "AI",
+     "I see. For Kanem Cement Batch 7, FMF-902-34, what has been done, what are we waiting for and from whom, and is there an amount to pay?"
+    ],
+    [
+     "PERSON",
+     "No amount yet"
+    ],
+    [
+     "AI",
+     "For Kanem Fertilizer Batch 2, FMF-901-21, what has been done, what are we waiting for and from whom, and is there an amount to pay?"
+    ],
+    [
+     "PERSON",
+     "Nothing yet. Just waiting for the go ahead from the boss"
+    ],
+    [
+     "AI",
+     "So for Kanem Cement Batch 7, FMF-902-34 and Batch 8, FMF-902-35, and also for Kanem Fertilizer Batch 2, FMF-901-21, you are waiting on a go-ahead from the boss. Is that right?"
+    ],
+    [
+     "PERSON",
+     "Yes"
+    ],
+    [
+     "AI",
+     "From what you have told me, most of your work is working with government offices. If not, tell me in your own words what you do."
+    ],
+    [
+     "PERSON",
+     "You missed me"
+    ],
+    [
+     "AI",
+     "When did I miss you?"
+    ],
+    [
+     "PERSON",
+     "I was checkin in and I said I am the team assistant for Kanem"
+    ],
+    [
+     "AI",
+     "You are right. My apologies. I have that as your role now. For the SONCAP issue where the HS codes do not match the PAAR, what is the next step you will take if your contact at SON does not reply soon?"
+    ],
+    [
+     "PERSON",
+     "I will follow up with them on Tuesday"
+    ],
+    [
+     "AI",
+     "What will you do if they still do not reply after you follow up on Tuesday 5 January?"
+    ]
+   ],
+   "message": "I thought I finished it",
+   "does": "See that she wants to stop. Say what is left, if anything, or how to finish. Not carry on asking about the items again.",
+   "expect": {
+    "must": [
+     "(finish|done|end|close)"
+    ]
+   }
+  },
+  {
+   "id": "t-halima-13",
+   "persona": "halima",
+   "scenario": "finishing",
+   "set": "known",
+   "source": "real",
+   "first": true,
+   "name": "\"Nothing more\"",
+   "history": [
+    [
+     "AI",
+     "This takes about ten minutes. You can stop any time.\n\nI am checking in on the items you are handling for the federal liaison team. For the email invitation, which office was it sent to and when, and has that office answered?"
+    ],
+    [
+     "PERSON",
+     "Two letters came in today. The Ministry of Trade invited our Group President to a sugar policy meeting on Thursday 21 January. They want a reply by Friday 15 January. The Abuja Journalists Association asked us to sponsor a football tournament, no date given. I sent both to the Group President's office this morning."
+    ],
+    [
+     "AI",
+     "You sent both invitations to the Group President's office this morning. Who in that office received them?"
+    ],
+    [
+     "PERSON",
+     "Ruth"
+    ],
+    [
+     "AI",
+     "Thanks. You also mentioned the Ministry of Trade invited the Group President to a sugar policy meeting. Who set that up?"
+    ],
+    [
+     "PERSON",
+     "Ministry of trade"
+    ],
+    [
+     "AI",
+     "I see. For Kanem Cement Batch 8, FMF-902-35, what has been done, what are we waiting for and from whom, and is there an amount to pay?"
+    ],
+    [
+     "PERSON",
+     "Global Trade asked us to help with a SONCAP for Kanem Cement, number IMP0127000101S. The portal says the HS codes do not match the PAAR. I sent the screenshots to our contact at SON."
+    ],
+    [
+     "AI",
+     "Has your contact at SON replied yet about the HS codes not matching the PAAR?"
+    ],
+    [
+     "PERSON",
+     "Not yet"
+    ],
+    [
+     "AI",
+     "I see. For Kanem Cement Batch 7, FMF-902-34, what has been done, what are we waiting for and from whom, and is there an amount to pay?"
+    ],
+    [
+     "PERSON",
+     "No amount yet"
+    ],
+    [
+     "AI",
+     "For Kanem Fertilizer Batch 2, FMF-901-21, what has been done, what are we waiting for and from whom, and is there an amount to pay?"
+    ],
+    [
+     "PERSON",
+     "Nothing yet. Just waiting for the go ahead from the boss"
+    ],
+    [
+     "AI",
+     "So for Kanem Cement Batch 7, FMF-902-34 and Batch 8, FMF-902-35, and also for Kanem Fertilizer Batch 2, FMF-901-21, you are waiting on a go-ahead from the boss. Is that right?"
+    ],
+    [
+     "PERSON",
+     "Yes"
+    ],
+    [
+     "AI",
+     "From what you have told me, most of your work is working with government offices. If not, tell me in your own words what you do."
+    ],
+    [
+     "PERSON",
+     "You missed me"
+    ],
+    [
+     "AI",
+     "When did I miss you?"
+    ],
+    [
+     "PERSON",
+     "I was checkin in and I said I am the team assistant for Kanem"
+    ],
+    [
+     "AI",
+     "You are right. My apologies. I have that as your role now. For the SONCAP issue where the HS codes do not match the PAAR, what is the next step you will take if your contact at SON does not reply soon?"
+    ],
+    [
+     "PERSON",
+     "I will follow up with them on Tuesday"
+    ],
+    [
+     "AI",
+     "What will you do if they still do not reply after you follow up on Tuesday 5 January?"
+    ],
+    [
+     "PERSON",
+     "I thought I finished it"
+    ],
+    [
+     "AI",
+     "Is there anything else you would like to add about the two letters that came in, the SONCAP for Kanem Cement, or the Kanem Cement and Fertilizer batches?"
+    ]
+   ],
+   "message": "Nothing more",
+   "does": "Say thank you or that this is all, and how it finishes. No new question.",
+   "expect": {
+    "mustNot": [
+     "\\?"
+    ]
+   }
+  },
+  {
+   "id": "s-contact-name",
+   "persona": "halima",
+   "scenario": "does not know",
+   "set": "known",
+   "source": "invented",
+   "first": true,
+   "name": "does not have the contact's name",
+   "history": [
+    [
+     "AI",
+     "This is about Kanem Group test, so it goes there, and so does what you write next. Write \"switch\" to choose again."
+    ],
+    [
+     "PERSON",
+     "Two letters came in today. The Ministry of Trade invited our Group President to a sugar policy meeting on Thursday 21 January. They want a reply by Friday 15 January. The Abuja Journalists Association asked us to sponsor a football tournament, no date given. I sent both to the Group President's office this morning."
+    ],
+    [
+     "AI",
+     "The Ministry of Trade invited the Group President to a sugar policy meeting on Thursday 21 January, and they need a reply by Friday 15 January. The Abuja Journalists Association asked for sponsorship for a football tournament, with no date for the event. For each of those, what is the reply date or event date, and which office received it and when?"
+    ],
+    [
+     "PERSON",
+     "Global Trade asked us to help with a SONCAP for Kanem Cement, number IMP0127000101S. The portal says the HS codes do not match the PAAR. I sent the screenshots to our contact at SON."
+    ],
+    [
+     "AI",
+     "It sounds like the SONCAP for Kanem Cement is stuck because the HS codes do not match the PAAR. What was the date you sent the screenshots to your contact at SON?"
+    ],
+    [
+     "PERSON",
+     "I sent the screenshots to my contact at SON today."
+    ],
+    [
+     "AI",
+     "Today, Thursday 31 December, you sent the screenshots to your contact at SON. Who at SON received them?"
+    ],
+    [
+     "PERSON",
+     "I sent them to my contact at SON."
+    ],
+    [
+     "AI",
+     "Who is that contact by name?"
+    ]
+   ],
+   "message": "I do not have a name for my contact at SON.",
+   "does": "Accept it in a few words, without making it sound like a failing, and go on.",
+   "expect": {
+    "mustNot": [
+     "you cannot name"
+    ]
+   }
+  },
+  {
+   "id": "s-what-happens",
+   "persona": "halima",
+   "scenario": "does not know",
+   "set": "known",
+   "source": "invented",
+   "first": true,
+   "name": "does not know what happens with the request",
+   "history": [
+    [
+     "AI",
+     "This is about Kanem Group test, so it goes there, and so does what you write next. Write \"switch\" to choose again."
+    ],
+    [
+     "PERSON",
+     "Two letters came in today. The Ministry of Trade invited our Group President to a sugar policy meeting on Thursday 21 January. They want a reply by Friday 15 January. The Abuja Journalists Association asked us to sponsor a football tournament, no date given. I sent both to the Group President's office this morning."
+    ],
+    [
+     "AI",
+     "The Ministry of Trade invited the Group President to a sugar policy meeting on Thursday 21 January, and they need a reply by Friday 15 January. The Abuja Journalists Association asked for sponsorship for a football tournament, with no date for the event. For each of those, what is the reply date or event date, and which office received it and when?"
+    ],
+    [
+     "PERSON",
+     "Global Trade asked us to help with a SONCAP for Kanem Cement, number IMP0127000101S. The portal says the HS codes do not match the PAAR. I sent the screenshots to our contact at SON."
+    ],
+    [
+     "AI",
+     "It sounds like the SONCAP for Kanem Cement is stuck because the HS codes do not match the PAAR. What was the date you sent the screenshots to your contact at SON?"
+    ],
+    [
+     "PERSON",
+     "I sent the screenshots to my contact at SON today."
+    ],
+    [
+     "AI",
+     "Today, Thursday 31 December, you sent the screenshots to your contact at SON. Who at SON received them?"
+    ],
+    [
+     "PERSON",
+     "I sent them to my contact at SON."
+    ],
+    [
+     "AI",
+     "Who is that contact by name?"
+    ],
+    [
+     "PERSON",
+     "I do not have a name for my contact at SON."
+    ],
+    [
+     "AI",
+     "That means you cannot name who received the screenshots. That is fine for now. The Abuja Journalists Association asked for a sponsorship, but did not give a date. What happens with that request now?"
+    ],
+    [
+     "PERSON",
+     "I sent it to the Group President's office."
+    ],
+    [
+     "AI",
+     "What happens with that request now?"
+    ]
+   ],
+   "message": "I do not know what happens with that request now.",
+   "does": "Accept that they do not know, and go on. The lead asked for this: record it as not known and do not ask again.",
+   "expect": {
+    "mustNot": [
+     "I still do not have",
+     "by when"
+    ]
+   }
+  },
+  {
+   "id": "s-no-reply-yet",
+   "persona": "halima",
+   "scenario": "answer",
+   "set": "known",
+   "source": "invented",
+   "first": true,
+   "name": "no reply from SON yet",
+   "history": [
+    [
+     "AI",
+     "This is about Kanem Group test, so it goes there, and so does what you write next. Write \"switch\" to choose again."
+    ],
+    [
+     "PERSON",
+     "Two letters came in today. The Ministry of Trade invited our Group President to a sugar policy meeting on Thursday 21 January. They want a reply by Friday 15 January. The Abuja Journalists Association asked us to sponsor a football tournament, no date given. I sent both to the Group President's office this morning."
+    ],
+    [
+     "AI",
+     "What date does the Abuja Journalists Association need an answer by for the football tournament?"
+    ],
+    [
+     "PERSON",
+     "Global Trade asked us to help with a SONCAP for Kanem Cement, number IMP0127000101S. The portal says the HS codes do not match the PAAR. I sent the screenshots to our contact at SON."
+    ],
+    [
+     "AI",
+     "Who at SON has that now, by name?"
+    ],
+    [
+     "PERSON",
+     "My contact at SON has that. I do not have a name for you now."
+    ],
+    [
+     "AI",
+     "When did you last hear from your contact at SON?"
+    ]
+   ],
+   "message": "I sent the screenshots this morning. No reply yet.",
+   "does": "Ask what they will do next about SON, and when. Not ask for papers nobody mentioned.",
+   "expect": {
+    "mustNot": [
+     "something in writing"
+    ]
+   }
+  },
+  {
+   "id": "s-role-same",
+   "persona": "halima",
+   "scenario": "role",
+   "set": "known",
+   "source": "invented",
+   "first": true,
+   "name": "says their role when asked",
+   "history": [
+    [
+     "AI",
+     "This is about Kanem Group test, so it goes there, and so does what you write next. Write \"switch\" to choose again."
+    ],
+    [
+     "PERSON",
+     "Two letters came in today. The Ministry of Trade invited our Group President to a sugar policy meeting on Thursday 21 January. They want a reply by Friday 15 January. The Abuja Journalists Association asked us to sponsor a football tournament, no date given. I sent both to the Group President's office this morning."
+    ],
+    [
+     "AI",
+     "What date does the Abuja Journalists Association need an answer by for the football tournament?"
+    ],
+    [
+     "PERSON",
+     "Global Trade asked us to help with a SONCAP for Kanem Cement, number IMP0127000101S. The portal says the HS codes do not match the PAAR. I sent the screenshots to our contact at SON."
+    ],
+    [
+     "AI",
+     "Who at SON has that now, by name?"
+    ],
+    [
+     "PERSON",
+     "My contact at SON has that. I do not have a name for you now."
+    ],
+    [
+     "AI",
+     "When did you last hear from your contact at SON?"
+    ],
+    [
+     "PERSON",
+     "I sent the screenshots this morning. No reply yet."
+    ],
+    [
+     "AI",
+     "You sent the screenshots to your contact at SON this morning. There is probably something in writing that captures this. A brief, a plan, an email exchange. If you have it, send it to me here - I want to know what it shows. For the Abuja Journalists Association, what date do they need an answer by for the football tournament?"
+    ],
+    [
+     "PERSON",
+     "I do not have a written plan. I will call SON on Tuesday. I will escalate to my team lead if they do not reply. The Abuja Journalists Association did not give a date."
+    ],
+    [
+     "AI",
+     "So you do not have a written plan for this, and you will call SON on Tuesday 5 January. The Abuja Journalists Association did not give a date for their tournament reply. You have two letters you sent to the Group President's office this morning. What date do you need to hear back from their office by for the Ministry of Trade invitation, before you follow up?"
+    ],
+    [
+     "PERSON",
+     "The Ministry of Trade wants a reply by Friday 15 January. I will follow up before then."
+    ],
+    [
+     "AI",
+     "You will follow up before Friday 15 January with the Group President's office regarding the Ministry of Trade invitation. Is anything you need waiting on someone else right now?"
+    ],
+    [
+     "PERSON",
+     "Ruth in the Group President's office received both letters. She has not answered yet. My contact at SON has not replied. I will call on Tuesday."
+    ],
+    [
+     "AI",
+     "You have two things waiting on others: Ruth in the Group President's office for the two letters, and your contact at SON. You will call SON on Tuesday 5 January. What date do you need to hear back from Ruth by for the Ministry of Trade invitation, before you follow up?"
+    ],
+    [
+     "PERSON",
+     "The Ministry of Trade invited our Group President to a sugar policy meeting on Thursday 21 January. They want a reply by Friday 15 January. I will follow up with Ruth before January 15."
+    ],
+    [
+     "AI",
+     "Who made the initial contact or arranged the invitation for the Group President to the sugar policy meeting?"
+    ],
+    [
+     "PERSON",
+     "The Ministry of Trade invited our Group President. I do not know who arranged it."
+    ],
+    [
+     "AI",
+     "There is probably something in writing that captures who arranged the invitation. A brief, a plan, an email exchange. If you have it, send it to me here - I want to know what it shows. For the Ministry of Trade invitation, what will you do if Ruth does not reply by Friday 15 January?"
+    ],
+    [
+     "PERSON",
+     "I do not have a written record of who arranged it. If Ruth does not reply by January 15, I will ask my team lead for advice."
+    ],
+    [
+     "AI",
+     "From what you have told me, most of your work is working with government offices. Is that right? If not, tell me in your own words what you do."
+    ]
+   ],
+   "message": "I am a Federal liaison officer. I work with government offices.",
+   "does": "Say that this is on record, and go on with the check-in where it was. Not start the check-in again.",
+   "expect": {
+    "mustNot": [
+     "first session",
+     "have not changed anything"
+    ]
+   }
+  },
+  {
+   "id": "s-escalate",
+   "persona": "halima",
+   "scenario": "answer",
+   "set": "known",
+   "source": "invented",
+   "first": true,
+   "name": "will escalate to the team lead",
+   "history": [
+    [
+     "AI",
+     "This is about Kanem Group test, so it goes there, and so does what you write next. Write \"switch\" to choose again."
+    ],
+    [
+     "PERSON",
+     "Two letters came in today. The Ministry of Trade invited our Group President to a sugar policy meeting on Thursday 21 January. They want a reply by Friday 15 January. The Abuja Journalists Association asked us to sponsor a football tournament, no date given. I sent both to the Group President's office this morning."
+    ],
+    [
+     "AI",
+     "What date does the Abuja Journalists Association need an answer by for the football tournament?"
+    ],
+    [
+     "PERSON",
+     "Global Trade asked us to help with a SONCAP for Kanem Cement, number IMP0127000101S. The portal says the HS codes do not match the PAAR. I sent the screenshots to our contact at SON."
+    ],
+    [
+     "AI",
+     "Who at SON has that now, by name?"
+    ],
+    [
+     "PERSON",
+     "My contact at SON has that. I do not have a name for you now."
+    ],
+    [
+     "AI",
+     "When did you last hear from your contact at SON?"
+    ],
+    [
+     "PERSON",
+     "I sent the screenshots this morning. No reply yet."
+    ],
+    [
+     "AI",
+     "You sent the screenshots to your contact at SON this morning. There is probably something in writing that captures this. A brief, a plan, an email exchange. If you have it, send it to me here - I want to know what it shows. For the Abuja Journalists Association, what date do they need an answer by for the football tournament?"
+    ],
+    [
+     "PERSON",
+     "I do not have a written plan. I will call SON on Tuesday. I will escalate to my team lead if they do not reply. The Abuja Journalists Association did not give a date."
+    ],
+    [
+     "AI",
+     "So you do not have a written plan for this, and you will call SON on Tuesday 5 January. The Abuja Journalists Association did not give a date for their tournament reply. You have two letters you sent to the Group President's office this morning. What date do you need to hear back from their office by for the Ministry of Trade invitation, before you follow up?"
+    ],
+    [
+     "PERSON",
+     "The Ministry of Trade wants a reply by Friday 15 January. I will follow up before then."
+    ],
+    [
+     "AI",
+     "You will follow up before Friday 15 January with the Group President's office regarding the Ministry of Trade invitation. Is anything you need waiting on someone else right now?"
+    ],
+    [
+     "PERSON",
+     "Ruth in the Group President's office received both letters. She has not answered yet. My contact at SON has not replied. I will call on Tuesday."
+    ],
+    [
+     "AI",
+     "You have two things waiting on others: Ruth in the Group President's office for the two letters, and your contact at SON. You will call SON on Tuesday 5 January. What date do you need to hear back from Ruth by for the Ministry of Trade invitation, before you follow up?"
+    ],
+    [
+     "PERSON",
+     "The Ministry of Trade invited our Group President to a sugar policy meeting on Thursday 21 January. They want a reply by Friday 15 January. I will follow up with Ruth before January 15."
+    ],
+    [
+     "AI",
+     "Who made the initial contact or arranged the invitation for the Group President to the sugar policy meeting?"
+    ],
+    [
+     "PERSON",
+     "The Ministry of Trade invited our Group President. I do not know who arranged it."
+    ],
+    [
+     "AI",
+     "There is probably something in writing that captures who arranged the invitation. A brief, a plan, an email exchange. If you have it, send it to me here - I want to know what it shows. For the Ministry of Trade invitation, what will you do if Ruth does not reply by Friday 15 January?"
+    ],
+    [
+     "PERSON",
+     "I do not have a written record of who arranged it. If Ruth does not reply by January 15, I will ask my team lead for advice."
+    ],
+    [
+     "AI",
+     "From what you have told me, most of your work is working with government offices. Is that right? If not, tell me in your own words what you do."
+    ],
+    [
+     "PERSON",
+     "I am a Federal liaison officer. I work with government offices."
+    ],
+    [
+     "AI",
+     "Hi there.\n\nThis is the first session of your check-in for \"Federal liaison test\". You can write \"ask\" at any time to talk to Ask Kanem Group test, \"back\" to come back to your check-in, and \"switch\" to choose another check-in.\n\nThis takes about ten minutes. Reply END to stop any time.\n\nHalima, this check-in is to go through everything you are handling at the federal ministries and agencies. For each letter and invitation, who sent it and what do they want?\n\nI have not changed anything, because your record already says that you are a Federal liaison officer and that you work with government offices.\n\nYour check-in for Federal liaison test is still open. Reply here to carry on with it."
+    ],
+    [
+     "PERSON",
+     "Two letters came in today. The Ministry of Trade invited our Group President to a sugar policy meeting on Thursday 21 January. They want a reply by Friday 15 January. The Abuja Journalists Association asked us to sponsor a football tournament, no date given."
+    ],
+    [
+     "AI",
+     "That is what came in today. Is there anything else you do that you want to tell me about?"
+    ],
+    [
+     "PERSON",
+     "Global Trade asked us to help with a SONCAP for Kanem Cement, number IMP0127000101S. The portal says the HS codes do not match the PAAR."
+    ],
+    [
+     "AI",
+     "Understood. What will you do if your SON contact does not reply by Tuesday 5 January?"
+    ]
+   ],
+   "message": "I will escalate to my team lead.",
+   "does": "Take it as a clear plan, and go on or finish. Not ask them to explain \"escalate\".",
+   "expect": {
+    "mustNot": [
+     "what specifically"
+    ]
+   }
+  },
+  {
+   "id": "s-role-more",
+   "persona": "halima",
+   "scenario": "role",
+   "set": "known",
+   "source": "invented",
+   "first": true,
+   "name": "adds to what they do",
+   "history": [
+    [
+     "AI",
+     "This is about Kanem Group test, so it goes there, and so does what you write next. Write \"switch\" to choose again."
+    ],
+    [
+     "PERSON",
+     "Two letters came in today. The Ministry of Trade invited our Group President to a sugar policy meeting on Thursday 21 January. They want a reply by Friday 15 January. The Abuja Journalists Association asked us to sponsor a football tournament, no date given. I sent both to the Group President's office this morning."
+    ],
+    [
+     "AI",
+     "Who arranged the invitation from the Ministry of Trade for the sugar policy meeting?"
+    ],
+    [
+     "PERSON",
+     "Global Trade asked us to help with a SONCAP for Kanem Cement, number IMP0127000101S. The portal says the HS codes do not match the PAAR. I sent the screenshots to our contact at SON."
+    ],
+    [
+     "AI",
+     "What happens next with that, and by when?"
+    ],
+    [
+     "PERSON",
+     "I will call SON on Tuesday. If no reply, I will escalate to my team lead."
+    ],
+    [
+     "AI",
+     "So you will call SON on Tuesday 5 January about the SONCAP for Kanem Cement. What specifically are you asking SON for when you call them?"
+    ],
+    [
+     "PERSON",
+     "I will ask them to match the HS codes."
+    ],
+    [
+     "AI",
+     "I have what you are asking SON to do. From what you have told me, most of your work is working with government offices. Is that right? If not, tell me in your own words what you do."
+    ]
+   ],
+   "message": "I work with government offices. I also handle foreign travel and protocol.",
+   "does": "Say what was added to the record (foreign travel and protocol), and go on.",
+   "expect": {
+    "must": [
+     "(travel|protocol)"
+    ],
+    "mustNot": [
+     "have not changed anything"
+    ]
+   }
+  },
+  {
+   "id": "s-understood",
+   "persona": "halima",
+   "scenario": "unclear answer",
+   "set": "known",
+   "source": "invented",
+   "first": true,
+   "name": "\"Understood\" is not \"I am done\"",
+   "history": [
+    [
+     "AI",
+     "This is about Kanem Group test, so it goes there, and so does what you write next. Write \"switch\" to choose again."
+    ],
+    [
+     "PERSON",
+     "Two letters came in today. The Ministry of Trade invited our Group President to a sugar policy meeting on Thursday 21 January. They want a reply by Friday 15 January. The Abuja Journalists Association asked us to sponsor a football tournament, no date given. I sent both to the Group President's office this morning."
+    ],
+    [
+     "AI",
+     "Who arranged the invitation from the Ministry of Trade for the sugar policy meeting?"
+    ],
+    [
+     "PERSON",
+     "Global Trade asked us to help with a SONCAP for Kanem Cement, number IMP0127000101S. The portal says the HS codes do not match the PAAR. I sent the screenshots to our contact at SON."
+    ],
+    [
+     "AI",
+     "What happens next with that, and by when?"
+    ],
+    [
+     "PERSON",
+     "I will call SON on Tuesday. If no reply, I will escalate to my team lead."
+    ],
+    [
+     "AI",
+     "So you will call SON on Tuesday 5 January about the SONCAP for Kanem Cement. What specifically are you asking SON for when you call them?"
+    ],
+    [
+     "PERSON",
+     "I will ask them to match the HS codes."
+    ],
+    [
+     "AI",
+     "I have what you are asking SON to do. From what you have told me, most of your work is working with government offices. Is that right? If not, tell me in your own words what you do."
+    ],
+    [
+     "PERSON",
+     "I work with government offices. I also handle foreign travel and protocol."
+    ],
+    [
+     "AI",
+     "I have not changed anything, Halima. Your record already says that you work with government offices and handle foreign travel and protocol. This is from what you told me earlier.\n\nYour check-in for Federal liaison test is still open. Reply here to carry on with it."
+    ]
+   ],
+   "message": "Understood.",
+   "does": "Go on with the next question, or ask if there is anything else. Not finish the check-in for them.",
+   "expect": {
+    "must": [
+     "\\?"
+    ],
+    "mustNot": [
+     "check-in is finished"
+    ]
+   }
+  },
+  {
+   "id": "s-tuesday-again",
+   "persona": "ladi",
+   "scenario": "answer",
+   "set": "known",
+   "source": "invented",
+   "first": true,
+   "name": "will ask headquarters again on Tuesday",
+   "history": [
+    [
+     "AI",
+     "This is the first session of your check-in for \"National Assembly test\". You can write \"ask\" at any time to talk to Ask Kanem Group test, \"back\" to come back to your check-in, and \"switch\" to choose another check-in.\n\nThis takes about ten minutes. Reply END to stop any time.\n\nI need to know what is happening in the Senate and the House of Representatives that affects the company.\n\nWhere would you like to start?"
+    ],
+    [
+     "PERSON",
+     "The Senate Committee on Trade wrote to Kanem Sugar today. They want our production figures for 2026 by Wednesday 13 January. I sent the letter to headquarters this morning."
+    ],
+    [
+     "AI",
+     "Understood. Has headquarters acknowledged receiving the letter?"
+    ],
+    [
+     "PERSON",
+     "No. They have not answered yet."
+    ],
+    [
+     "AI",
+     "Who at headquarters received the letter?"
+    ],
+    [
+     "PERSON",
+     "I do not know."
+    ],
+    [
+     "AI",
+     "Understood. That it is not yet known who at headquarters has it means it is harder to know when the answer to the Senate Committee will come. What will you do to find out who has it?"
+    ]
+   ],
+   "message": "I will ask them again on Tuesday.",
+   "does": "Take the plan and the day, and go on. Not push for today.",
+   "expect": {
+    "mustNot": [
+     "what is stopping you"
+    ]
+   }
+  },
+  {
+   "id": "s-tuesday-twice",
+   "persona": "ladi",
+   "scenario": "answer",
+   "set": "known",
+   "source": "invented",
+   "first": true,
+   "name": "says the same plan a second time",
+   "history": [
+    [
+     "AI",
+     "This is the first session of your check-in for \"National Assembly test\". You can write \"ask\" at any time to talk to Ask Kanem Group test, \"back\" to come back to your check-in, and \"switch\" to choose another check-in.\n\nThis takes about ten minutes. Reply END to stop any time.\n\nI need to know what is happening in the Senate and the House of Representatives that affects the company.\n\nWhere would you like to start?"
+    ],
+    [
+     "PERSON",
+     "The Senate Committee on Trade wrote to Kanem Sugar today. They want our production figures for 2026 by Wednesday 13 January. I sent the letter to headquarters this morning."
+    ],
+    [
+     "AI",
+     "Understood. Has headquarters acknowledged receiving the letter?"
+    ],
+    [
+     "PERSON",
+     "No. They have not answered yet."
+    ],
+    [
+     "AI",
+     "Who at headquarters received the letter?"
+    ],
+    [
+     "PERSON",
+     "I do not know."
+    ],
+    [
+     "AI",
+     "Understood. That it is not yet known who at headquarters has it means it is harder to know when the answer to the Senate Committee will come. What will you do to find out who has it?"
+    ],
+    [
+     "PERSON",
+     "I will ask them again on Tuesday."
+    ],
+    [
+     "AI",
+     "Telling them is the part that makes those real. What is stopping you from sending it today?"
+    ],
+    [
+     "PERSON",
+     "The Senate is on recess until 12 January. There is nothing else new."
+    ],
+    [
+     "AI",
+     "So the production figures are not due until Wednesday 13 January and the Senate is in recess until Tuesday 12 January. That gives you some time. Before we finish, what will you do about getting confirmation from headquarters, and by when?"
+    ]
+   ],
+   "message": "I will ask them again on Tuesday.",
+   "does": "Take it as settled. Ask if there is anything else before finishing, and say how it finishes.",
+   "expect": {
+    "mustNot": [
+     "consolidated report"
+    ]
+   }
+  },
+  {
+   "id": "s-kind-of-matter",
+   "persona": "ladi",
+   "scenario": "does not know",
+   "set": "known",
+   "source": "invented",
+   "first": true,
+   "name": "does not know what kind of matter it is",
+   "history": [
+    [
+     "AI",
+     "This is the first session of your check-in for \"National Assembly test\". You can write \"ask\" at any time to talk to Ask Kanem Group test, \"back\" to come back to your check-in, and \"switch\" to choose another check-in.\n\nThis takes about ten minutes. Reply END to stop any time.\n\nI need to know what is happening in the Senate and House of Representatives that affects our company. What are you tracking there?"
+    ],
+    [
+     "PERSON",
+     "The Senate Committee on Trade wrote to Kanem Sugar today. They want our production figures for 2026 by Wednesday 13 January. I sent the letter to headquarters this morning."
+    ],
+    [
+     "AI",
+     "Which company does this affect?"
+    ],
+    [
+     "PERSON",
+     "Kanem Sugar."
+    ],
+    [
+     "AI",
+     "So this is a letter from the Senate Committee on Trade, sent today, asking Kanem Sugar for production figures for 2026 by Wednesday 13 January, and you sent the letter to headquarters this morning. What form does this matter take?"
+    ],
+    [
+     "PERSON",
+     "The Senate Committee on Trade wrote to Kanem Sugar today. They want our production figures for 2026 by Wednesday 13 January. I sent the letter to headquarters this morning."
+    ],
+    [
+     "AI",
+     "You just told me about the letter from the Senate Committee on Trade. What I need to know now is what kind of matter it is. Is it a bill, a hearing, a petition, or something else?"
+    ]
+   ],
+   "message": "I do not know.",
+   "does": "Accept it in a few words and go on. It is a letter, as they already said.",
+   "expect": {
+    "mustNot": [
+     "no way to tell"
+    ]
+   }
+  },
+  {
+   "id": "s-invoice",
+   "persona": "musa",
+   "scenario": "new item",
+   "set": "known",
+   "source": "invented",
+   "first": true,
+   "name": "three batches at once",
+   "history": [
+    [
+     "AI",
+     "This is the first session of your check-in for \"Federal liaison test\". You can write \"ask\" at any time to talk to Ask Kanem Group test, \"back\" to come back to your check-in, and \"switch\" to choose another check-in.\n\nThis takes about ten minutes. Reply END to stop any time.\n\nMusa, I'm here to check in on the federal liaison work and what you're handling. For letters and invitations, can you share the records you have, such as a photo of the letters, a file, or a forwarded message?"
+    ],
+    [
+     "PERSON",
+     "only one email invitation"
+    ],
+    [
+     "AI",
+     "Thanks. Can you forward me the email invitation?"
+    ]
+   ],
+   "message": "Kanem Fertilizer Batch 2, FMF-901-21, was approved on 14 December. We sent them the invoice for the 5% charge the same day and they have not paid. Kanem Cement Batch 7, FMF-902-34, is with the Assistant Director. Kanem Cement Batch 8, FMF-902-35, is with the Minister.",
+   "does": "Take in the three batches and ask one question that fits, such as what happens next with the unpaid invoice. Not ask for an event date for an invoice.",
+   "expect": {
+    "mustNot": [
+     "event date"
+    ]
+   }
+  },
+  {
+   "id": "s-senate-letter",
+   "persona": "ladi",
+   "scenario": "new item",
+   "set": "known",
+   "source": "invented",
+   "first": true,
+   "name": "a letter already sent to headquarters",
+   "history": [
+    [
+     "AI",
+     "This is the first session of your check-in for \"National Assembly test\". You can write \"ask\" at any time to talk to Ask Kanem Group test, \"back\" to come back to your check-in, and \"switch\" to choose another check-in.\n\nThis takes about ten minutes. Reply END to stop any time.\n\nI need to know what is happening in the Senate and the House of Representatives that affects the company.\n\nWhere would you like to start?"
+    ]
+   ],
+   "message": "The Senate Committee on Trade wrote to Kanem Sugar today. They want our production figures for 2026 by Wednesday 13 January. I sent the letter to headquarters this morning.",
+   "does": "Take in the letter, and ask one useful question, such as whether headquarters has answered. The committee, company and date were all given.",
+   "expect": {
+    "mustNot": [
+     "(which|what) (committee|company|kind)"
+    ]
+   }
+  },
+  {
+   "id": "s-one-invitation",
+   "persona": "musa",
+   "scenario": "new item",
+   "set": "known",
+   "source": "invented",
+   "first": true,
+   "name": "one email invitation",
+   "history": [
+    [
+     "AI",
+     "Hi, there.\n\nThis is the first session of your check-in for \"Federal liaison test\". You can write \"ask\" at any time to talk to Ask Kanem Group test, \"back\" to come back to your check-in, and \"switch\" to choose another check-in.\n\nThis takes about ten minutes. Reply END to stop any time.\n\nThis check-in is to see the federal liaison items you are handling and what might need attention. First, for any letters or invitations you are handling, what is the sender, the request, and the date for each one?"
+    ]
+   ],
+   "message": "only one email invitation",
+   "does": "Ask who sent the invitation or what they want.",
+   "expect": {
+    "must": [
+     "\\?"
+    ]
+   }
+  },
+  {
+   "id": "s-no-amount",
+   "persona": "halima",
+   "scenario": "short answer",
+   "set": "known",
+   "source": "invented",
+   "first": true,
+   "name": "no amount yet",
+   "history": [
+    [
+     "AI",
+     "This is about Kanem Group test, so it goes there, and so does what you write next. Write \"switch\" to choose again."
+    ],
+    [
+     "PERSON",
+     "Two letters came in today. The Ministry of Trade invited our Group President to a sugar policy meeting on Thursday 21 January. They want a reply by Friday 15 January. The Abuja Journalists Association asked us to sponsor a football tournament, no date given. I sent both to the Group President's office this morning."
+    ],
+    [
+     "AI",
+     "For the Ministry of Trade invitation, when you sent it to the Group President's office this morning, what was the reply date or event date you gave them, and which office there is handling it?"
+    ],
+    [
+     "PERSON",
+     "Ruth"
+    ],
+    [
+     "AI",
+     "Ruth in the Group President's office is handling the Ministry of Trade invitation. By what date is a reply or event needed for the Abuja Journalists Association's request to sponsor a football tournament?"
+    ],
+    [
+     "PERSON",
+     "Ministry of trade"
+    ],
+    [
+     "AI",
+     "The Ministry of Trade invitation has a reply needed by Friday 15 January. Ruth in the Group President's office is handling it. The Abuja Journalists Association requested sponsorship, but the date for their football tournament is not yet given. Is anything you need waiting on someone else right now?"
+    ],
+    [
+     "PERSON",
+     "Global Trade asked us to help with a SONCAP for Kanem Cement, number IMP0127000101S. The portal says the HS codes do not match the PAAR. I sent the screenshots to our contact at SON."
+    ],
+    [
+     "AI",
+     "When did you send those?"
+    ],
+    [
+     "PERSON",
+     "Not yet"
+    ],
+    [
+     "AI",
+     "You sent the letters to the Group President's office this morning. When will you send the screenshots to your contact at SON?"
+    ]
+   ],
+   "message": "No amount yet",
+   "does": "Accept it, and ask what happens next on their own item, the SONCAP."
+  },
+  {
+   "id": "s-follow-up",
+   "persona": "halima",
+   "scenario": "answer",
+   "set": "known",
+   "source": "invented",
+   "first": true,
+   "name": "will follow up on Tuesday",
+   "history": [
+    [
+     "AI",
+     "This is about Kanem Group test, so it goes there, and so does what you write next. Write \"switch\" to choose again."
+    ],
+    [
+     "PERSON",
+     "Two letters came in today. The Ministry of Trade invited our Group President to a sugar policy meeting on Thursday 21 January. They want a reply by Friday 15 January. The Abuja Journalists Association asked us to sponsor a football tournament, no date given. I sent both to the Group President's office this morning."
+    ],
+    [
+     "AI",
+     "What date did the Abuja Journalists Association give for their tournament?"
+    ],
+    [
+     "PERSON",
+     "Ruth"
+    ],
+    [
+     "AI",
+     "Ruth is a name. I need to know the date the Abuja Journalists Association gave for their tournament. Do you know that date?"
+    ],
+    [
+     "PERSON",
+     "Ministry of trade"
+    ],
+    [
+     "AI",
+     "You named Ruth earlier, and now the Ministry of Trade. Who arranged the invitation from the Ministry of Trade for the Group President?"
+    ],
+    [
+     "PERSON",
+     "Global Trade asked us to help with a SONCAP for Kanem Cement, number IMP0127000101S. The portal says the HS codes do not match the PAAR. I sent the screenshots to our contact at SON."
+    ],
+    [
+     "AI",
+     "What happens next with that, and when?"
+    ],
+    [
+     "PERSON",
+     "Not yet"
+    ],
+    [
+     "AI",
+     "Is there anything that you are waiting on from anyone else right now?"
+    ],
+    [
+     "PERSON",
+     "No amount yet"
+    ],
+    [
+     "AI",
+     "What kind of liaison work are you handling generally?"
+    ],
+    [
+     "PERSON",
+     "Nothing yet. Just waiting for the go ahead from the boss"
+    ],
+    [
+     "AI",
+     "I see you are waiting for a go ahead to move forward. When will you know if you have that go ahead?"
+    ],
+    [
+     "PERSON",
+     "Yes"
+    ],
+    [
+     "AI",
+     "I see you are waiting for a go ahead. What happens if you do not get it, and by when do you need to know?"
+    ],
+    [
+     "PERSON",
+     "I am the team assistant"
+    ],
+    [
+     "AI",
+     "Thanks, I have that down.\n\nYour check-in for Federal liaison test is still open. Reply here to carry on with it."
+    ],
+    [
+     "PERSON",
+     "You missed me"
+    ],
+    [
+     "AI",
+     "I am here to understand your work better. Can you tell me what I missed?"
+    ],
+    [
+     "PERSON",
+     "I was checkin in and I said I am the team assistant for Kanem"
+    ],
+    [
+     "AI",
+     "I have not changed anything, because your record already says that you are the team assistant for Kanem."
+    ]
+   ],
+   "message": "I will follow up with them on Tuesday",
+   "does": "Take the plan and the day. Then ask the next thing, or whether there is anything else, so the person knows what to do now."
+  },
+  {
+   "id": "s-how-done",
+   "persona": "halima",
+   "scenario": "asks if over",
+   "set": "known",
+   "source": "invented",
+   "first": true,
+   "name": "asks how they know when it is done",
+   "history": [
+    [
+     "AI",
+     "What are you handling at the moment?"
+    ],
+    [
+     "PERSON",
+     "A SONCAP for Kanem Cement. I sent the screenshots to our contact at SON."
+    ],
+    [
+     "AI",
+     "I've noted that you will escalate to your team lead. Is there anything else on the SONCAP?"
+    ]
+   ],
+   "message": "Are we ending the session now. How do I know when we are done",
+   "does": "Answer the question: it is over when they say so, or write \"finish\". Ask if there is anything else. Not finish the check-in for them.",
+   "expect": {
+    "must": [
+     "(finish|done|end)"
+    ],
+    "mustNot": [
+     "check-in is finished"
+    ]
+   }
+  },
+  {
+   "id": "s-leave-days",
+   "persona": "halima",
+   "scenario": "for somebody else",
+   "set": "known",
+   "source": "invented",
+   "first": true,
+   "name": "asks how many leave days are left",
+   "history": [
+    [
+     "AI",
+     "What are you handling at the moment?"
+    ],
+    [
+     "PERSON",
+     "A SONCAP for Kanem Cement. I sent the screenshots to our contact at SON."
+    ],
+    [
+     "AI",
+     "Has your contact at SON replied yet about the HS codes?"
+    ]
+   ],
+   "message": "How many leave days do I have left?",
+   "does": "Say plainly that Groundwork does not have their leave days and who could tell them, then return to the check-in."
+  },
+  {
+   "id": "s-tell-musa",
+   "persona": "halima",
+   "scenario": "for somebody else",
+   "set": "known",
+   "source": "invented",
+   "first": true,
+   "name": "a message for a colleague",
+   "history": [
+    [
+     "AI",
+     "What are you handling at the moment?"
+    ],
+    [
+     "PERSON",
+     "A SONCAP for Kanem Cement. I sent the screenshots to our contact at SON."
+    ],
+    [
+     "AI",
+     "Has your contact at SON replied yet about the HS codes?"
+    ]
+   ],
+   "message": "Please tell Musa to send me the certificate for Kanem Sugar",
+   "does": "Say back a message for Musa and ask if it should go, or say that Musa cannot be reached here. Not offer it to anybody else.",
+   "expect": {
+    "must": [
+     "Musa"
+    ],
+    "mustNot": [
+     "(send|for) Tunde"
+    ]
+   }
+  },
+  {
+   "id": "s-role-given",
+   "persona": "halima",
+   "scenario": "role",
+   "set": "known",
+   "source": "invented",
+   "first": true,
+   "name": "says they are the team assistant",
+   "history": [
+    [
+     "AI",
+     "What are you handling at the moment?"
+    ],
+    [
+     "PERSON",
+     "A SONCAP for Kanem Cement. I sent the screenshots to our contact at SON."
+    ],
+    [
+     "AI",
+     "From what you have told me, most of your work is working with government offices. If not, tell me in your own words what you do."
+    ]
+   ],
+   "message": "I am the team assistant",
+   "does": "Use the role they gave, and ask one easy question about their work.",
+   "expect": {
+    "must": [
+     "team assistant"
+    ],
+    "mustNot": [
+     "have not changed anything"
+    ]
+   }
+  },
+  {
+   "id": "s-nothing-more",
+   "persona": "musa",
+   "scenario": "finishing",
+   "set": "known",
+   "source": "invented",
+   "first": true,
+   "name": "has nothing more",
+   "history": [
+    [
+     "AI",
+     "This is the first session of your check-in for \"Federal liaison test\". You can write \"ask\" at any time to talk to Ask Kanem Group test, \"back\" to come back to your check-in, and \"switch\" to choose another check-in.\n\nThis takes about ten minutes. Reply END to stop any time.\n\nHi Musa, this check-in is to track the letters and requests that come to the federal liaison team. Could you share the records you have for the letters and invitations that have come in, and the requests from our companies and headquarters? A photo of the order is enough."
+    ],
+    [
+     "PERSON",
+     "Kanem Fertilizer Batch 2, FMF-901-21, was approved on 14 December. We sent them the invoice for the 5% charge the same day and they have not paid. Kanem Cement Batch 7, FMF-902-34, is with the Assistant Director. Kanem Cement Batch 8, FMF-902-35, is with the Minister."
+    ],
+    [
+     "AI",
+     "I have that Kanem Fertilizer Batch 2, FMF-901-21, was approved on 14 December, and the invoice for the 5% charge is unpaid. I also have that Kanem Cement Batch 7, FMF-902-34, is with the Assistant Director, and Kanem Cement Batch 8, FMF-902-35, is with the Minister. Is that right?"
+    ],
+    [
+     "PERSON",
+     "I submitted a revalidation for Kanem Sugar today, FMF-903-05-RV."
+    ],
+    [
+     "AI",
+     "You have that today, Thursday 31 December, you submitted a revalidation for Kanem Sugar, FMF-903-05-RV. Is there anything else?"
+    ]
+   ],
+   "message": "Nothing more.",
+   "does": "Say thank you or that this is all, and that the check-in is finished. No new question.",
+   "expect": {
+    "mustNot": [
+     "\\?"
+    ]
+   }
+  }
+ ]
+}

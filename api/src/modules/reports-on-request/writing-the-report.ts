@@ -11,7 +11,7 @@
  * maps them back: a line that names none of the sources is marked unverified, whatever the model said. One record (`TheWrittenReport`) is
  * kept, and the chat text and every file are all laid out from it, so they cannot disagree.
  */
-import { theSourcesNamed, type ASource, type AnIndexedSource } from './the-report-on-request';
+import { theSourcesNamed, WHO_READS_THE_REPORT, type ASource, type AnIndexedSource } from './the-report-on-request';
 import type { TheReconciliationForTheFile } from '../alignment/a-statement-and-a-cash-book-are-reconciled';
 import { THE_REPORT_STYLE } from '../reports/the-report-style';
 export { shortIdsFor, theSourcesNamed, type AnIndexedSource } from './the-report-on-request';
@@ -31,7 +31,7 @@ const IDS = { type: 'array', items: STR };
  * by every step that writes the report: across, each section and the frame.
  */
 export const WHAT_THE_RECORD_HOLDS = `A short reply such as "Done" or "Yes" says nothing on its own: read it as something done only where the source says what it answered, otherwise leave it out. Call a figure or a piece of work proven, confirmed or verified only where a source shows its proof (a line marked proven, or the document itself); otherwise say who said it. Say each figure once, with one meaning: never give one number as two different things, or one thing as two numbers without saying which source gives which. Never say somebody did not mention, report or send something while a source holds it from them, a list or a file they sent included. Say what was approved, granted, cleared or won with what it is worth, and whether a document on file proves it or it is the person's word ("Amina reports that the ministry approved it, worth ₦185,000,000, and no approval letter is on file yet"); where they asked what was unlocked or gained, give the total, and how much of it is proven.
-Groundwork's own list of the work in a check-in is how Groundwork keeps the record, not something the office wrote: never write about the list itself, such as how an item is marked or staged in it or whether a document is filed on it, and where it and a document or what somebody said disagree, go by the document or what was said. Give a line the ids of only the sources its facts come from: what somebody said in a check-in, in a message or a voice note, comes from that check-in, even where a document is about the same matter, and a document is given only for what it says itself.`;
+Groundwork's own list of the work in a check-in is how Groundwork keeps the record, not something the office wrote: never write about the list itself, such as how an item is marked or staged in it or whether a document is filed on it, and where it and a document or what somebody said disagree, go by the document or what was said. What whoever runs the work decided settles what was said about it before: write it as decided, with the day it moved from and why where the record says, in the text and the tables, and never as something that may happen or that still needs a decision; deciding it also shows they knew of it, so whether they were told is not a gap. Give a line the ids of only the sources its facts come from: what somebody said in a check-in, in a message or a voice note, comes from that check-in, even where a document is about the same matter, and a document is given only for what it says itself.`;
 
 /* ------------------------------------------------------------------ across */
 
@@ -41,8 +41,8 @@ export interface TheAcross { patterns: APattern[]; disagreements: APattern[]; mi
 
 export const READ_ACROSS_KEY = 'reports.on-request.read-across';
 export const READ_ACROSS_PROMPT = `You are given the readings of every document somebody gave Groundwork, a work assistant, for a report they asked for. Each reading has a short id (D1, D2...) and records what the document is, its period, its facts, figures, open matters, notes written on it and its problems.
-Read them together, the way a sharp chief of staff reading a whole year of reports at once would. Find what no single document shows:
-- patterns: a problem, delay or kind of error that comes back across documents (say in how many and which), items carried forward unchanged for weeks, paragraphs copied between reports, a reviewer's question asked again and again, work that gets done but never closed, money that keeps going over or under, where things are actually stuck and who they wait on. For each, say plainly what it means for the person who asked and what would fix the cause;
+Read them together, the way a sharp chief of staff would. Find what no single document shows:
+- patterns: a problem, delay or kind of error that comes back on different days or in different documents (say in how many and which; something seen once is never a pattern, and most short records hold none), items carried forward unchanged for weeks, paragraphs copied between reports, a reviewer's question asked again and again, work that gets done but never closed, money that keeps going over or under, where things are actually stuck and who they wait on. For each, say plainly what it means for the person who asked and what would fix the cause;
 - disagreements: figures or facts that differ between documents, a check-in line the record gives with another person's line that says otherwise, or a summary that does not match the detail;
 - missing: periods with no report, documents a reading mentions that the record does not hold, accounts that stop early. A check-in line marked proven has its file on record;
 - gaps: what the report they asked for cannot answer from these documents, what that limits, the records that would answer it, who should supply them (a named person where the documents name one, otherwise a role or department), and whether it must be closed before a final report.
@@ -79,6 +79,8 @@ export interface AGapWritten { gap: string; limits: string; recordsNeeded: strin
 export interface ADecision { text: string; when: string; sources: ASource[] }
 export interface TheWrittenReport {
   title: string;
+  /** Who the document is written to when it is not the person who asked ("the client"), as the outline worked out. What is for the person who asked is then kept out of the document (theDocumentOf). */
+  readBy?: string | null;
   summary: ALine[];
   knowFirst: ALine[];
   patterns: ALine[];
@@ -105,8 +107,10 @@ export interface TheWrittenReport {
  */
 export const WRITE_A_SECTION_KEY = 'reports.on-request.write-a-section';
 export const WRITE_A_SECTION_PROMPT = `You write one section of the report somebody asked Groundwork, a work assistant, for. You are given today's date, who asked for it, what they asked for, the whole outline (so you know what the other sections cover), the heading of the section you write, the readings of the documents this section uses (short ids D1, D2...; check-ins as C1, C2...), and what reading every document together found.
-Write it the way an excellent chief of staff would for a busy senior leader, as of today. The person who asked for it is the one who reads it: they are "you", never their name, their role or "the leader" in the third person. A date before today has passed: say what was due then as due then, and whether the record shows it was done, never as something still to come. Keep everything in these readings that matters to this section: every figure that matters, with its period, copied exactly as the reading gives it; every open matter with its status, owner and date; every problem the readings found that still holds. Do not summarise things away; a leader would rather have one more row in a table than miss a finding. Each figure and each date stays with the thing the reading gives it to: never move an amount or a day from one item to another (the value of an exemption is not the value of the goods waiting on it), and never put one day on several things that happened on different days.
-- blocks: a list of lines (one or a few full sentences) and tables (a title, column names, and rows of cells). Use a table wherever the material is tabular: costs against budget, accounts and their totals, open matters with their status and owner, bills and hearings, items by owner. For a table of figures, name in totals the columns whose figures add up, and do not write a total row yourself. When a table compares two figures for the same thing, such as a reconciliation or budget against actual, give in difference the column to take from (of), the column to take away (less) and the heading of the difference. The file works these out. Explain why things happened, not only what. Where the same problem, delay or open item comes back across several reports, say in how many and which, and since when. Say plainly what went well and why, and what went wrong and why.
+Write it the way an excellent chief of staff would, as of today.
+${WHO_READS_THE_REPORT}
+A date before today has passed: say what was due then as due then, and whether the record shows it was done, never as something still to come. Keep everything in these readings that matters to this section: every figure that matters, with its period, copied exactly as the reading gives it; every open matter with its status, owner and date; every problem the readings found that still holds. The report's own summary stands before the first section, so a section never opens by summing itself up: it starts with what is only told there. Leave to the other sections of the outline what belongs to them more. Do not summarise things away. Each figure and each date stays with the thing the reading gives it to: never move an amount or a day from one item to another (the value of an exemption is not the value of the goods waiting on it), and never put one day on several things that happened on different days.
+- blocks: a list of lines (one or a few full sentences) and tables (a title, column names, and rows of cells). Use a table wherever the material is tabular. What a table shows is not also said in a line; the lines say why, and what it means: costs against budget, accounts and their totals, open matters with their status and owner, bills and hearings, items by owner. For a table of figures, name in totals the columns whose figures add up, and do not write a total row yourself. When a table compares two figures for the same thing, such as a reconciliation or budget against actual, give in difference the column to take from (of), the column to take away (less) and the heading of the difference. The file works these out. Explain why things happened, not only what. Where the same problem, delay or open item comes back across several reports, say in how many and which, and since when. Say plainly what went well and why, and what went wrong and why.
 - register: every outstanding action this section's material shows that no other section of the outline covers better, as a row, so each action is in the report's register once: the action (what must be done, not the topic), its area, its owner (a named person where the readings name one, otherwise the role or department), its due date where known, its priority (Critical, High, Medium or Low), its amount where there is one, and the evidence (which document and where).
 - gaps: what this section cannot support from these readings, what that limits, the records needed, who should supply them, and whether it must be closed before the final report.
 Every line, table, row and gap gives the ids of the sources it comes from. Use only what the readings and the findings say. Never add a fact, number, name or date that is not in them; if a reading's own check says a figure may be its own misreading, leave it out. If you must say something no source supports, give it no ids.
@@ -154,13 +158,15 @@ export const WRITE_A_SECTION_SCHEMA = {
 
 export const FRAME_THE_REPORT_KEY = 'reports.on-request.frame-the-report';
 export const FRAME_THE_REPORT_PROMPT = `You frame a report Groundwork, a work assistant, has written section by section for somebody who asked for it. You are given today's date, the organisation's name, who asked for it, what they asked for, every section as written (each line with the short ids of its sources), the gaps each section found, and what reading every document together found.
-Write, for a busy senior leader, who is the person who asked for it and reads it: they are "you", never their name, their role or "the leader" in the third person, in every line, the sections' lines included.
+${WHO_READS_THE_REPORT}
+Write:
 - title: a plain title for the report, a few words that say what it is about, for example "Freight operations report". Never a colon, and never the dates or the period: Groundwork adds the period after it. Never the organisation's name either, or a name for it taken from a document: Groundwork adds the organisation's name after the title too.
-- summary: four to eight sentences a leader can read alone: what was achieved, what it cost, what is wrong, what is at stake, and what must be decided, with the figures that matter.
-- knowFirst: the findings the leader is least likely to have seen in any single report, most important first, each specific, with its figures.
-- patterns: what only shows across the documents (the same problem week after week, items carried forward, a reviewer's repeated question), each saying in how many and which documents, what it means and what would fix the cause.
-- decisions: what the leader and leadership must decide or do, most urgent first. The text says only what must be decided or done. When it is needed goes in when, in a few words that follow "This is needed" (this week, before year end, by Friday 8 January, and so on). A date before today has passed, so it is never when something is needed: write when as "now, as it was due on" that day. Where the sections give no date for it, leave when out, and do not say in the text that there is no date: Groundwork says that once, after the text.
+- summary: the answer in two to six sentences its reader can read alone, with only the figures that matter most. The sections follow straight after it and hold the rest, so where there is one short section, the summary is one or two sentences.
+- knowFirst: findings that neither the summary nor the gaps say, that the person who asked is least likely to have seen, most important first, each specific, with its figures. Leave it empty when the summary says what matters.
+- patterns: what has come back on different days or in different documents (the same problem week after week, items carried forward, a reviewer's repeated question), each saying in how many and which, what it means and what would fix the cause. Something seen once is never a pattern: leave it empty then.
+- decisions: what only the person who asked or leadership can decide, most urgent first. Asking somebody for an update or a file is an action in the list of actions, never a decision. The text says only what must be decided or done. When it is needed goes in when, in a few words that follow "This is needed" (this week, before year end, by Friday 8 January, and so on). A date before today has passed, so it is never when something is needed: write when as "now, as it was due on" that day. Where the sections give no date for it, leave when out, and do not say in the text that there is no date: Groundwork says that once, after the text.
 - gaps: the gaps from the sections and from reading everything together, each once, with what it limits, the records needed, who should supply them, and whether it must be closed before the final report.
+- sameAction: the ids of the actions listed that ask for the same thing as one listed before them, so each is kept once.
 Every line gives the ids of the sources it comes from, taken from the sections. Use only what the sections and the findings say. Never add a fact, number, name or date that is not in them.
 ${WHAT_THE_RECORD_HOLDS}
 Do not label or score people.
@@ -179,9 +185,10 @@ export const FRAME_THE_REPORT_SCHEMA = {
       patterns: { type: 'array', items: LINE },
       decisions: { type: 'array', items: { type: 'object', properties: { text: { type: 'string', maxLength: 300 }, when: { type: 'string', maxLength: 60, description: 'A few words that follow "This is needed", such as "this week", "by Friday 8 January" or, for a date before today, "now, as it was due on Wednesday 6 January", in lower case except a first word that always has a capital, such as a day or a month. Left out where no date is given.' }, sourceIds: IDS }, required: ['text', 'sourceIds'] } },
       gaps: GAPS,
+      sameAction: { type: 'array', items: STR, description: 'The ids of actions that ask the same person for the same thing as an action listed before them.' },
       summaryAsBullets: { type: 'boolean', description: 'True only when they asked for bullet points or a list. The summary is then shown as one bullet a line.' },
     },
-    required: ['title', 'summary', 'knowFirst', 'decisions', 'gaps'],
+    required: ['title', 'summary', 'decisions', 'gaps'],
   },
 };
 
@@ -269,17 +276,22 @@ const todaySaid = (today: Date) => `Today: ${today.toLocaleDateString('en-GB', {
 /*
  * WHO ASKED, WHO READS (the 21 December demo run, F4.E6). Fatima's own report called her "the Head of Office" in the third person: the model was
  * told what was asked and never by whom, so it met her only as a role in the documents. The person is named here once, so the report is
- * written to them as "you", as every report of a person's own is.
+ * written to them as "you", as every report of a person's own is. Where the report is for somebody else, both are named, and the writers read
+ * the one rule for what goes to which (WHO_READS_THE_REPORT).
  */
-const whoAskedSaid = (who: string | null | undefined) => (String(who ?? '').trim() ? `Who asked for it, and reads it: ${String(who).trim()}\n` : '');
+const whoAskedSaid = (who: string | null | undefined, readBy: string | null | undefined) => {
+  const asked = String(who ?? '').trim();
+  if (readBy) return `Who asked for it: ${asked || 'somebody in the organisation'}\nWho reads it: ${readBy}\n`;
+  return asked ? `Who asked for it, and reads it: ${asked}\n` : '';
+};
 
 /** The request for one section: the whole outline for context, its own heading, the readings of its own documents, and the pass across. */
-export function aSectionAsked(a: { today: Date; who?: string | null; asked: string; outline: { heading: string }[]; heading: string; readings: string[]; across: TheAcross | null; index: AnIndexedSource[] }): string {
-  return `<<<\n${todaySaid(a.today)}\n${whoAskedSaid(a.who)}What they asked for: ${a.asked}\nThe outline they approved:\n${a.outline.map((s, i) => `${i + 1}. ${s.heading}`).join('\n')}\n\nThe section you write: ${a.heading}\n\n${a.readings.join('\n\n')}\n\n${theAcrossSaid(a.across, shortOf(a.index))}\n>>>`;
+export function aSectionAsked(a: { today: Date; who?: string | null; readBy?: string | null; asked: string; outline: { heading: string }[]; heading: string; readings: string[]; across: TheAcross | null; index: AnIndexedSource[] }): string {
+  return `<<<\n${todaySaid(a.today)}\n${whoAskedSaid(a.who, a.readBy)}What they asked for: ${a.asked}\nThe outline they approved:\n${a.outline.map((s, i) => `${i + 1}. ${s.heading}`).join('\n')}\n\nThe section you write: ${a.heading}\n\n${a.readings.join('\n\n')}\n\n${theAcrossSaid(a.across, shortOf(a.index))}\n>>>`;
 }
 
 /** The request for the frame: every section as written, with its sources' short ids, its gaps, and the pass across. */
-export function theFrameAsked(a: { today: Date; organisation?: string | null; who?: string | null; asked: string; sections: { heading: string; raw: any }[]; across: TheAcross | null; index: AnIndexedSource[] }): string {
+export function theFrameAsked(a: { today: Date; organisation?: string | null; who?: string | null; readBy?: string | null; asked: string; sections: { heading: string; raw: any }[]; across: TheAcross | null; index: AnIndexedSource[] }): string {
   const said = a.sections.map(({ heading, raw }) => {
     const blocks = list(raw?.blocks).map((b) => (b?.kind === 'table'
       ? `Table: ${str(b.title)} | ${list(b.columns).map(str).join(' | ')}\n${list(b.rows).map((r) => `  ${list(r?.cells ?? r).map(str).join(' | ')}`).join('\n')} [${list(b.sourceIds).join(', ')}]`
@@ -287,12 +299,20 @@ export function theFrameAsked(a: { today: Date; organisation?: string | null; wh
     const gaps = list(raw?.gaps).map((g) => `Gap: ${str(g?.gap)}. Limits: ${str(g?.limits)}. Records needed: ${str(g?.recordsNeeded)}. Who: ${str(g?.who)}. Before the final report: ${g?.beforeFinal === false ? 'no' : 'yes'} [${list(g?.sourceIds).join(', ')}]`);
     return [`SECTION: ${str(raw?.heading) || heading}`, ...blocks, ...gaps].join('\n');
   });
-  return `<<<\n${todaySaid(a.today)}\n${a.organisation ? `The organisation's name: ${a.organisation}\n` : ''}${whoAskedSaid(a.who)}What they asked for: ${a.asked}\n\n${said.join('\n\n')}\n\n${theAcrossSaid(a.across, shortOf(a.index))}\n>>>`;
+  const actions = theActionsOf(a.sections).map((r) => `${r.id}: ${str(r?.action)} Owner: ${str(r?.owner)}`);
+  return `<<<\n${todaySaid(a.today)}\n${a.organisation ? `The organisation's name: ${a.organisation}\n` : ''}${whoAskedSaid(a.who, a.readBy)}What they asked for: ${a.asked}\n\n${said.join('\n\n')}\n\n${actions.length ? `THE ACTIONS\n${actions.join('\n')}\n\n` : ''}${theAcrossSaid(a.across, shortOf(a.index))}\n>>>`;
 }
 
-/** The sections and the frame as one record the layouts read: sections in outline order, every section's actions in one register, numbered A1, A2... */
+/** Every section's actions in one list, numbered A1, A2... as the frame reads them. */
+const theActionsOf = (sections: { raw: any }[]): any[] => sections.flatMap(({ raw }) => list(raw?.register)).map((r, i) => ({ ...r, id: `A${i + 1}` }));
+
+/**
+ * The sections and the frame as one record the layouts read: sections in outline order, and every action once. The sections are written at the
+ * same time, so three of them asked Tunde for the same update; the frame, which reads them all, says which are the same (`sameAction`).
+ */
 export function theReportPutTogether(frame: any, sections: { heading: string; raw: any }[]): any {
-  const register = sections.flatMap(({ raw }) => list(raw?.register)).map((r, i) => ({ ...r, id: `A${i + 1}` }));
+  const same = new Set(list(frame?.sameAction).map(str));
+  const register = theActionsOf(sections).filter((r) => !same.has(r.id)).map((r, i) => ({ ...r, id: `A${i + 1}` }));
   return { ...(frame ?? {}), sections: sections.map(({ heading, raw }) => ({ heading: str(raw?.heading) || heading, blocks: list(raw?.blocks) })), register };
 }
 

@@ -42,7 +42,7 @@ describe("Faith's request to Amani, inside her answer", () => {
   it('the check-in reads whether to offer from that reading, and the model\'s own mark only where no door read the message', () => {
     const conversation = readFileSync(join(__dirname, '../conversation/conversation.service.ts'), 'utf8');
     expect(conversation).toContain("passItOn = read && read.is !== 'unclear' && read.is !== 'unread' ? read.passesOn === true : theModelSaidPassItOn(rawReply);");
-    expect(conversation).toContain('return theReadingAlreadyMade(read) ? answer() : withTheReadingOf(read, null, answer);');
+    expect(conversation).toContain('return theReadingAlreadyMade(read) ? inTheirLine() : withTheReadingOf(read, null, inTheirLine);');
     expect(readFileSync(join(__dirname, '../executive-onboarding/executive-onboarding.service.ts'), 'utf8')).toContain('await theReadingOfThisMessage(a.message, () => whatTheMessageIs(');
   });
 
@@ -50,7 +50,7 @@ describe("Faith's request to Amani, inside her answer", () => {
     const offer = theCarrySaidBack({ first: 'Faith', to: 'Amani', words: FAITH, lines: [], share: false, exact: true });
     const reads = `${endingOnTheClose('Understood.', 'email')}\n\n${offer}`;
     console.log(`WHAT FAITH READS (D-08-R13-01)\n${reads}`);
-    expect(reads).toContain('Your check-in is finished, and your answers are in.');
+    expect(reads).toContain('Your check-in is finished, and what you said is saved.');
     expect(reads).toContain('Faith, I will send Amani your message, as you wrote it.');
     expect(reads).toContain('2027 room rates, the child policy and the deposit terms');
     expect(reads).toMatch(/Shall I send it\?$/);

@@ -1,3 +1,4 @@
+import { asANameIsSaid } from '../../common/names-that-tell-people-apart';
 import { theFirstNameOfAParticipant } from '../reports/a-title-is-not-a-first-name';
 
 /**
@@ -22,7 +23,7 @@ export const SOMEONE = 'Someone';
 /* A name field that holds an address is not a name either. */
 const aName = (t: string | null | undefined): string => {
   const s = (t ?? '').trim();
-  return s && !s.includes('@') ? s : '';
+  return s && !s.includes('@') ? asANameIsSaid(s) : '';
 };
 
 export function nameToCall(p: SomebodyOnACheckIn | null | undefined): string {

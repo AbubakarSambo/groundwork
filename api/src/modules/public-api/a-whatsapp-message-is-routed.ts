@@ -26,6 +26,8 @@ export interface AnOpenCheckIn {
   simplerWords?: boolean;
   /** When it is due, for "the one closing soonest first" (decision 106 item 1). */
   dueAt?: Date | null;
+  /** When this session opened, so an older message about another check-in is not taken for what they are answering now. */
+  openedAt?: Date | null;
   /** This is the person's first session of this check-in, whatever round the check-in is on (run 6, R6-27). */
   theirFirst?: boolean;
 }
@@ -69,17 +71,40 @@ export function whichOneRows(open: AnOpenCheckIn[]): { id: string; title: string
   }));
 }
 
+/** What is open for somebody in each organisation they are in, the one their messages go to first, so a check-in they name next is done where it is. */
+export function whatIsOpenInEach(orgs: AnOrganisationTheyAreIn[], currentId: string | null): string {
+  const checkIns = (o: AnOrganisationTheyAreIn) => (o.open ?? []).map((c) => `"${c.label}"`).join(' and ');
+  const here = orgs.find((o) => o.id === currentId);
+  const others = orgs.filter((o) => o !== here);
+  const open = others.filter((o) => o.open?.length);
+  return [
+    here ? `Your messages go to ${here.name} now. ${here.open?.length ? `Your check-in ${checkIns(here)} is open there.` : 'No check-in is open for you there.'}` : '',
+    ...open.map((o) => `At ${o.name}, your check-in ${checkIns(o)} is open.`),
+    others.length > open.length ? `Nothing is open for you at ${others.filter((o) => !o.open?.length).map((o) => o.name).join(', ')}.` : '',
+    here?.open?.length || open.length ? 'Tell me the name of the one you want to do, and we will do it here.' : '',
+  ].filter(Boolean).join('\n');
+}
+
 export function whichOneAsText(open: AnOpenCheckIn[]): string {
   return [
     'You have more than one check-in open. Which is this for? Reply with the number.',
     ...open.slice(0, 10).map((c, i) => `${i + 1}. ${c.label}, ${whichSession(c)}${c.status === 'IN_PROGRESS' ? ' (started)' : ''}`),
+    ...(open.length > 10 ? [theOnesNotShown(open)] : []),
   ].join('\n');
+}
+
+/** A LIST THAT HOLDS TEN SAYS WHEN THERE ARE MORE (31 December 2026): Wairimu had fourteen open, was shown ten, and nothing told her of the other four. */
+const theOnesNotShown = (open: AnOpenCheckIn[]): string => `You have ${open.length - 10} more open. If the one you want is not in this list, write its name.`;
+
+/** The question, its tappable rows, and the same as a numbered text: what the door sends whenever somebody has to say which check-in. */
+export function whichOne(open: AnOpenCheckIn[], first = ''): [string, ReturnType<typeof whichOneRows>, string] {
+  return [`${first}You have more than one check-in open. Which is this for?${open.length > 10 ? ` ${theOnesNotShown(open)}` : ''}`, whichOneRows(open), `${first}${whichOneAsText(open)}`];
 }
 
 /** A typed number or a tapped row id picks one; anything else picks nothing. */
 export function pickedOne(said: string, open: AnOpenCheckIn[]): AnOpenCheckIn | null {
   const t = (said ?? '').trim();
-  const byId = open.find((c) => c.id === t);
+  const byId = open.find((c) => c.id === t || (!!c.groundId && c.groundId === t));
   if (byId) return byId;
   const n = /^\d{1,2}$/.test(t) ? Number(t) : NaN;
   if (Number.isInteger(n) && n >= 1 && n <= open.length) return open[n - 1];
@@ -295,22 +320,23 @@ export interface AnOrganisationTheyAreIn {
   /** The day they joined it, already written for reading ("3 November 2026"). */
   joinedOn?: string | null;
   people?: number | null;
-  /** The check-ins open for them there right now, by name. */
-  open?: string[];
+  /** The check-ins open for them there right now. */
+  open?: { id: string; label: string }[];
 }
 
 const andJoined = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const howMany = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 
 /**
- * WHICH ORGANISATION, WHEN A NUMBER IS ON MORE THAN ONE (Hafsah, 10 December 2026). Ebele was asked "1. Halden 2. Halden" and could not
- * answer it. Each is told apart by what she knows about it: when she joined, how many people are in it, and what is open for her there.
+ * WHICH ORGANISATION, WHEN A NUMBER IS ON MORE THAN ONE (Hafsah, 10 December 2026). Each is said by its name and the check-ins open for them
+ * there. When they joined it and how many people are in it are said only where another has the same name: Ebele was asked "1. Halden 2. Halden"
+ * and could not answer it, and to everybody else they are only more to read (31 December 2026).
  */
-/** One organisation, told apart from the others by when they joined it, how many people are in it, and what is open for them there. */
-export function anOrganisationSaid(o: AnOrganisationTheyAreIn): string {
-  const first = [o.name, o.joinedOn ? `which you joined on ${o.joinedOn}` : ''].filter(Boolean).join(', ');
-  const people = typeof o.people === 'number' ? `It has ${o.people} ${o.people === 1 ? 'person' : 'people'}` : '';
-  const open = o.open === undefined ? '' : o.open.length ? `your check-in for ${andJoined(o.open)} is open there` : 'nothing is open for you there right now';
+export function anOrganisationSaid(o: AnOrganisationTheyAreIn, among: AnOrganisationTheyAreIn[]): string {
+  const sameName = among.filter((x) => x.name.trim().toLowerCase() === o.name.trim().toLowerCase()).length > 1;
+  const first = [o.name, sameName && o.joinedOn ? `which you joined on ${o.joinedOn}` : ''].filter(Boolean).join(', ');
+  const people = sameName && typeof o.people === 'number' ? `It has ${o.people} ${o.people === 1 ? 'person' : 'people'}` : '';
+  const open = o.open === undefined ? '' : o.open.length ? `your check-in for ${andJoined(o.open.map((c) => c.label))} is open there` : 'nothing is open for you there right now';
   const second = people && open ? `${people}, and ${open}.` : people ? `${people}.` : open ? `${open.charAt(0).toUpperCase()}${open.slice(1)}.` : '';
   return `${first}.${second ? ` ${second}` : ''}`;
 }
@@ -320,7 +346,7 @@ export const WHICH_ORGANISATION = 'Which one is this message for?';
 
 export function whichOrganisationAsText(orgs: AnOrganisationTheyAreIn[]): string {
   const n = orgs.length;
-  return [`You are in ${howMany[n] ?? n} organisations on Groundwork. ${WHICH_ORGANISATION} Reply with its name or its number.`, ...orgs.map((o, i) => `${i + 1}. ${anOrganisationSaid(o)}`)].join('\n');
+  return [`You are in ${howMany[n] ?? n} organisations on Groundwork. ${WHICH_ORGANISATION} Reply with its name or its number.`, ...orgs.map((o, i) => `${i + 1}. ${anOrganisationSaid(o, orgs)}`)].join('\n');
 }
 
 export function pickedOrganisation<T extends { id: string; name: string }>(text: string, orgs: T[]): T | null {
@@ -384,8 +410,6 @@ export const A_SWITCH_WORD = /^\s*switch\s*[.!]?\s*$/i;
 export const A_YES = /^\s*(?:(?:yes|yeah|yep|ok|okay|sure)(?:\s+(?:please|thanks|thank\s+you|do))?|y|please\s+do|go\s+ahead|yes,?\s+please)\s*[.!]?\s*$/i;
 export const A_NO = /^\s*(no|nope|n|no thanks|keep it|keep it in the check-?in)\s*[.!]?\s*$/i;
 
-/** The one sentence that says the words, said when a check-in starts on WhatsApp. */
-export const THE_WORDS = (ask: string = askName(null)) => `You can write "ask" at any time to talk to ${ask}, "back" to come back to your check-in, and "switch" to choose another check-in.`;
 /* Somebody from outside the organisation (a guest, an aide, a partner) is offered only what they may ask about: their own check-ins (Ebele's aide, 25 January 2027, was offered "anything about the company"). */
 export const NOW_ASKING = (ask: string = askName(null), fromOutside = false) => fromOutside
   ? `You are now talking to ${ask}. Ask me about your own check-ins and what you have sent. Write "back" to return to your check-in.`

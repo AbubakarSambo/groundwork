@@ -143,7 +143,7 @@ describe('Zainab, in Ask: everything the correction settles is written', () => {
     const said = await ask("That's not right. I sent the MITI RSVP on 8 September, and the SON documents went to Tunde on the 9th.");
     /* Changed 22 December (BB4, D-02-R22-01): she reads the reply written after the writes, from what each wrote (here as the product says it
        when the model is not reached), never the check's own words, which were written before anything was. */
-    expect(said).toBe('Your promise "Reply to the MITI invitation" in Federal desk is now marked done. Your promise "Send the SON documents to Tunde" in Federal desk is now marked done. Your line "The MITI reply is late." in Federal desk is off the record. "MITI invitation" in Federal desk is now at Done. Some of what you said is about something I cannot find on your record, so I have not changed it.');
+    expect(said).toBe('Your promise "Reply to the MITI invitation" in Federal desk is now marked done. Your promise "Send the SON documents to Tunde" in Federal desk is now marked done. Your line "The MITI reply is late." in Federal desk is taken out. "MITI invitation" in Federal desk is now at Done. Some of what you said is about something I cannot find in what you have told me, so I have not changed it.');
     expect(asked()).toContain('- wi-miti: the office item "MITI invitation", in Federal desk, now at Waiting on someone else.');
     expect(writes).toEqual(expect.arrayContaining([
       ['promise', 'c-miti', 'DONE'],
@@ -160,7 +160,7 @@ describe('Zainab, in Ask: everything the correction settles is written', () => {
 
   it('a correction that does not hold changes nothing anybody reads', async () => {
     const { ask, writes } = anAsk({ ...EVERYTHING, verdict: 'needs_proof', found: 'Nothing on your record shows the RSVP yet. Could you add the screenshot of the desk officer’s reply?' });
-    expect(await ask("That's not right. I sent the MITI RSVP on 8 September.")).toBe('Nothing on your record shows it yet, so I have not changed anything. Once you add what shows it, I can put it right.');
+    expect(await ask("That's not right. I sent the MITI RSVP on 8 September.")).toBe('Nobody has sent me anything that shows it yet, so I have not changed anything. Once you add what shows it, I can put it right.');
     expect(writes).toEqual([]);
   });
 });

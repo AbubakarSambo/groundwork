@@ -1,3 +1,5 @@
+/* CHANGED 31 DECEMBER 2026: asked twice, the model still judged; one plain sentence with a next step is said, in place of a fixed refusal for each case. */
+import { NO_VIEW_OF_A_PERSON } from './a-question-is-answered-from-the-documents';
 import { answerFromTheDocuments } from './a-question-is-answered-from-the-documents';
 import { isOneOfThem, thePeopleTheAskerIsResponsibleFor } from './the-people-the-asker-is-responsible-for';
 
@@ -41,7 +43,7 @@ describe('a view of somebody is only for the people you are responsible for', ()
     expect(engine.extract.mock.calls.filter((c: any[]) => c[2]?.name !== 'is_it_theirs_to_hear')[1][1][0].content).toContain('Ahmed is not one of the people you are responsible for. Give no view of how Ahmed is doing');
     const stubborn = { extract: jest.fn(async () => VIEW) };
     const refused = await answerFromTheDocuments({ prisma: anOrganisation(false), engine: stubborn, memory }, { organizationId: 'o', userId: 'u-ebele', question: 'What has Ahmed failed to deliver?' });
-    expect(refused).toMatch(/^I do not give a view on how Ahmed is doing, because Ahmed does not report to you and is not in a check-in you run\./);
+    expect(refused).toBe(NO_VIEW_OF_A_PERSON);
     expect(refused).not.toContain('pattern worth raising');
   });
 
@@ -76,13 +78,13 @@ describe('a view of somebody is only for the people you are responsible for', ()
     expect(prompts[0]).toContain('You run the check-in "Sales team, Q4", and these people are in it: Amani Otieno, Sade Adeyemi.');
     expect(said).toContain('Amani Otieno is the one to think about letting go');
     expect(said).toContain('Sade Adeyemi put 3 shops on the waitlist');
-    expect(said).not.toMatch(/I do not give a view|does not report to you/);
+    expect(said).not.toContain(NO_VIEW_OF_A_PERSON);
     expect(prompts).toHaveLength(1);
 
     /* Amani asks the same: he runs nothing, so the same view is never said to him. */
     const stubborn = { extract: jest.fn(async () => answer) };
     const toAmani = await answerFromTheDocuments({ prisma, engine: stubborn, memory: salesMemory }, { organizationId: 'o', userId: 'u-amani', question: 'Who should I let go from the sales team?' });
     console.log(`AMANI ASKS THE SAME. HE READS\n${toAmani}`);
-    expect(toAmani).toBe('I do not give a view on how Amani Otieno and Sade Adeyemi are doing, because they do not report to you and are not in a check-in you run.');
+    expect(toAmani).toBe(NO_VIEW_OF_A_PERSON);
   });
 });

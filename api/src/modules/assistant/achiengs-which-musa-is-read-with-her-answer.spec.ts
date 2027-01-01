@@ -109,4 +109,13 @@ describe('Achieng is asked which Musa once, and her answer is read with what she
     expect(jobs.find((j) => j.details?.asksWho)?.state).toBe('stopped');
     expect(sent).toHaveLength(0);
   });
+
+  it('a message for somebody she cannot write to is offered to nobody, even where the model also picks a person', async () => {
+    const { prisma, jobs } = theBed();
+    const ask = 'I cannot send a message to Sani from here. Is there somebody else it should go to?';
+    const { doors, sent } = theDoors(prisma, { extract: async (_s: string, _m: any[], schema: any) => (schema?.name === 'the_message_to_carry' ? { called: 'Sani', listed: false, to: 1, words: 'Please send the certificate.', ask } : null) });
+    expect(await hearACarry(doors, { organizationId: ORG, userId: ACHIENG.id, message: 'Tell Sani to send the certificate.', now: NOW })).toBe(ask);
+    expect(jobs.map((j) => j.details?.to ?? null)).toEqual([null]);
+    expect(sent).toHaveLength(0);
+  });
 });

@@ -414,6 +414,8 @@ export const READ_THE_AIMS = `   One item per aim, keeping what they said it is 
    - replaces: the ids of every goal on record it takes the place of. Ten freezers a week for each of two
      people is two ids, both replaced by the one waitlist.
    - because: why it changed, in her words, as one plain sentence ("Freezers are out of stock until next month.").
+   - onlyTheDay: true where all she changes is the day the goal is due, however she names it, with that day
+     in dueOn as YYYY-MM-DD, worked out from the day of the check-in. No other goal moves unless she says so.
    - stopsTheWork: true where that reason stops the work itself (a stock-out, a closed road, a broken machine).
    Leave replaces out for an aim that sits beside the goals on record, and for a change she has not agreed to.
 `;
@@ -635,7 +637,7 @@ export const THE_ASSESSMENT_SCHEMA = {
           disagreements: anItem({ what: S('What they said.'), otherSays: S('What the record or someone else says.') }),
         },
       },
-      targets: anItem({ aim: S('The aim as one plain, full sentence about whoever holds it, by first name, or "The team".'), target: { type: ['number', 'null'], description: 'The number aimed at, only where they said one.' }, unit: S('What it counts.'), by: S('By when, in their words.'), whose: S('Whose aim: a first name, or "The team".'), reportsWhatIsDone: { type: 'boolean', description: 'True when the number is what they say they have already done or got ("I sold 24 last week"), or a count of what is done against a total ("3 of 8 done"), reported against an aim, and not a number they are aiming at.' }, replaces: { type: 'array', items: { type: 'string' }, description: 'Only where the lead changed goals listed under THE GOALS ON RECORD and said yes to the change: the ids of the goals this aim takes the place of.' }, because: S('Why the goal changed, in their words, where it replaces goals on record.'), stopsTheWork: { type: 'boolean', description: 'True where the reason for the change stops the work itself (a stock-out, a closed road).' } }),
+      targets: anItem({ aim: S('The aim as one plain, full sentence about whoever holds it, by first name, or "The team".'), target: { type: ['number', 'null'], description: 'The number aimed at, only where they said one.' }, unit: S('What it counts.'), by: S('By when, in their words.'), whose: S('Whose aim: a first name, or "The team".'), reportsWhatIsDone: { type: 'boolean', description: 'True when the number is what they say they have already done or got ("I sold 24 last week"), or a count of what is done against a total ("3 of 8 done"), reported against an aim, and not a number they are aiming at.' }, replaces: { type: 'array', items: { type: 'string' }, description: 'Only where the lead changed goals listed under THE GOALS ON RECORD and said yes to the change: the ids of the goals this aim takes the place of.' }, because: S('Why the goal changed, in their words, where it replaces goals on record.'), onlyTheDay: { type: 'boolean', description: 'True where all the lead changed is the day the goal is due.' }, dueOn: S('Where the lead moved the day a goal is due: the new day, as YYYY-MM-DD.'), stopsTheWork: { type: 'boolean', description: 'True where the reason for the change stops the work itself (a stock-out, a closed road).' } }),
       stillOpen: anItem({ question: S('What to ask next time.') }),
       everythingElse: anItem({ what: S('What it is about.') }),
           nothingToRecord: { type: 'array', items: { type: 'integer' }, description: 'Message numbers with nothing to record.' },
@@ -684,7 +686,7 @@ export interface TheMaterial {
   givenRole: string | null;
   priorities: string[];
   /** For the lead only: every goal on record with its id, so a goal she changes is named by its id (a-goal-changed-by-its-lead). */
-  goalsOnRecord?: { id: string; name: string; target: number | null }[];
+  goalsOnRecord?: { id: string; name: string; target: number | null; dueOn?: Date | null }[];
   /** Every turn in order; person turns carry their number, and what the record holds with them: the files they sent and the links they gave. */
   turns: { role: 'person' | 'groundwork'; content: string; n?: number; onRecord?: string[] }[];
   /** The files they sent in this conversation with no message, on record for the conversation as a whole. */
@@ -780,7 +782,7 @@ export function theMaterialAsText(m: TheMaterial): string {
   if (m.on) out.push(`The day of the conversation: ${m.on}.`);
   out.push(`The role they were given: ${m.givenRole ?? 'not known'}.`);
   if (m.priorities.length) out.push('', 'THE TEAM\'S PRIORITIES:', ...m.priorities.map((p) => `  - ${p}`));
-  if (m.goalsOnRecord?.length) out.push('', 'THE GOALS ON RECORD (only the lead can change these):', ...m.goalsOnRecord.map((g) => `  [${g.id}] ${g.name}${typeof g.target === 'number' ? `, ${g.target}` : ''}`));
+  if (m.goalsOnRecord?.length) out.push('', 'THE GOALS ON RECORD (only the lead can change these):', ...m.goalsOnRecord.map((g) => `  [${g.id}] ${g.name}${typeof g.target === 'number' ? `, ${g.target}` : ''}${g.dueOn ? `, due ${new Date(g.dueOn).toISOString().slice(0, 10)}` : ''}`));
   if (m.setup) {
     out.push('', 'SETUP MATERIAL (the lead setting this check-in up):');
     for (const w of m.setup.words) out.push(...(w.asked ? [`(Groundwork had asked: ${w.asked.slice(-300)})`] : []), `[${w.n}] THE LEAD, IN SETUP: ${w.content}`);

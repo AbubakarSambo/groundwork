@@ -24,7 +24,7 @@ describe('D-046: a yes answers the last thing offered', () => {
     h.prisma.assistantProposal.updateMany = jest.fn(async () => ({ count: 1 }));
     h.prisma.assistantTurn.findMany = jest.fn(async () => [
       { role: 'assistant', content: `Here is your report, "Freight operations report". ... ${GAPS}`, createdAt: new Date() },
-      { role: 'person', content: 'Write me a report on how freight operations have gone.', createdAt: new Date() },
+      { role: 'person', content: 'Write me a report on how freight operations have gone.', createdAt: new Date(Date.now() - 1000) },
     ]);
     const answered = jest.spyOn(h.service as any, 'aQuestionAnsweredFromTheDocuments').mockResolvedValue({ lane: 'answer_from_documents', composedBy: 'rules', blocks: [{ type: 'text', body: PARAGRAPH }] });
     return { ...h, extract, answered };

@@ -205,11 +205,11 @@ describe('the missed notice for somebody on WhatsApp', () => {
   it('comes first in the first WhatsApp message after they reply, before the first question, and the email opening is left out', () => {
     const strip = (x: string) => x.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     const wa = strip(readFileSync(join(__dirname, '..', 'public-api', 'whatsapp-for-an-organisation.service.ts'), 'utf8'));
-    /* Changed 20 Oct 2026: the words that switch are said through theWordsOnce, which with the direct morning on says them the first time only. */
+    /* Changed 31 December 2026: the words that switch are no longer taught, so the notice follows the header. */
     /* Changed 20 November 2026 (WhatsApp test, C34): where their first message is itself an answer, no first question is sent, and the
-       notice follows the words that switch; otherwise it still comes before the first question. */
-    expect(wa).toMatch(/: `\$\{sessionHeader\(current\)\}\$\{theWords\}\\n\\n\$\{missed \? `\$\{missed\.text\}\\n\\n` : ''\}\$\{first\.reply\}`;/);
-    expect(wa).toMatch(/\? `\$\{sessionHeader\(current\)\}\$\{theWords\}\$\{missed \? `\\n\\n\$\{missed\.text\}` : ''\}`/);
+       notice follows the header; otherwise it still comes before the first question. */
+    expect(wa).toMatch(/: `\$\{sessionHeader\(current\)\}\\n\\n\$\{missed \? `\$\{missed\.text\}\\n\\n` : ''\}\$\{first\.reply\}`;/);
+    expect(wa).toMatch(/\? `\$\{sessionHeader\(current\)\}\$\{missed \? `\\n\\n\$\{missed\.text\}` : ''\}`/);
     const cron = strip(readFileSync(join(__dirname, '..', 'grounds', 'grounds.cron.ts'), 'utf8'));
     expect(cron).toMatch(/if \(await theyAreConnectedOnWhatsApp\(this\.prisma, \{ organizationId: \(p\.ground as any\)\.organizationId, userId: p\.userId, email: p\.email \}\)\) \{/);
   });

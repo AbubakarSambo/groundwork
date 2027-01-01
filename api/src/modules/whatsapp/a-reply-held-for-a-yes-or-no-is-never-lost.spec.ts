@@ -20,7 +20,7 @@ describe('Aisha asks for leave during her check-in', () => {
     await h.service.handle('org-1', h.message('I want leave on 20 October'), 'ours');
     await h.aFreshCopy().handle('org-1', h.message('Sales were slow this week because of the rain.'), 'ours');
     expect(h.assistant.respond).toHaveBeenCalledWith('org-1', 'person-1', 'I want leave on 20 October');
-    expect(h.conversation.sendMessage.mock.calls).toEqual([['ci-1', 'u-1', 'Sales were slow this week because of the rain.', { door: 'whatsapp' }]]);
+    expect(h.conversation.sendMessage.mock.calls).toEqual([['ci-1', 'u-1', 'Sales were slow this week because of the rain.', expect.objectContaining({ door: 'whatsapp' })]]);
     expect(h.said.join('\n')).not.toMatch(/Shall I treat this as|ten minutes/);
     expect(h.thread()?.requestWords ?? null).toBeNull();
   });
