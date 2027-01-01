@@ -301,10 +301,10 @@ export function whatProvesEachItemSaid(items: readonly { id: string; name: strin
 export function whatTheLeadAskedAndWhatCameInSaid(asked: readonly AnAskNow[], whose: (pid: string) => string | null, theirWords: (t: string) => string = (t) => t): string | null {
   if (!asked.length) return null;
   return [
-    'WHAT THE LEAD ASKED EACH CHECK-IN TO GIVE, AND WHAT CAME IN FOR EACH. Where nobody has answered a question, nobody has: never give it an answer, a count or a figure, and never work one out from another answer.',
+    'WHAT THE LEAD ASKED EACH CHECK-IN TO GIVE, AND WHAT CAME IN FOR EACH. Where nothing has come in, nothing has: never give it an answer, a count or a figure, and never work one out from another answer. It may not have been put to anybody, so never write that somebody was asked it or has not answered it.',
     ...asked.map((q) => ended(`- "${theirWords(q.asks)}": ${q.answers.length
       ? q.answers.map((a) => `${whose(a.participantId) ?? 'somebody'} ${a.couldNotSay ? 'said they could not say' : `answered "${theirWords(String(a.value))}"${a.said ? `, in their words "${theirWords(a.said)}"` : ''}`}`).join('; ')
-      : 'nobody has answered this yet'}`)),
+      : 'nothing has come in for this yet'}`)),
   ].join('\n');
 }
 

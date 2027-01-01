@@ -312,12 +312,12 @@ export function theSentenceSaid(s: ASaid, a: TheAccount): string | null {
 }
 
 /** What the rounds of a check-in are, said once, so a writer never counts them from what was said. */
-export const HOW_THE_ROUNDS_STAND = 'How many questions this check-in asks, and each time it was held (check-in 1, check-in 2 and so on), when it opened and who answered it, from the record\'s own count.';
+export const HOW_THE_ROUNDS_STAND = 'How many things the lead wants found out, and each time it was held (check-in 1, check-in 2 and so on), when it opened and who answered it, from the record\'s own count. Groundwork asks about them as a check-in goes, and may not have put one to anybody: never write that one was asked, or that nobody has answered it. Where nothing has come in for it, say that nothing is on record about it yet.';
 
 /**
  * EVERY ROUND OF THE CHECK-IN, AS THE ACCOUNT COUNTS IT (DIL Abuja recording 24, F2.1A and F4.E4A). A report on request was given each check-in
  * as prose, and wrote "nobody has answered the five check-in questions" of a check-in with two questions that Ngozi had answered, and "nobody has
- * answered check-in 2" when Tunde and Ngozi both had. These are the record's own facts, said once: how many questions it asks, and for each
+ * answered check-in 2" when Tunde and Ngozi both had. These are the record's own facts, said once: how many things the lead wants found out, and for each
  * round when it opened and who answered it, from checkIn.sessions, among the people this reader's cut holds. `name` null says who answered as a
  * count, for a reader who may know that people answered and not who (a manager outside the check-in).
  */
@@ -337,7 +337,7 @@ export function theRoundsSaid(a: TheAccount, name: Named | null, asks: readonly 
     return [head, ...answered, waiting.length ? `${capital(andList(waiting))} ${waiting.length === 1 && waiting[0] !== 'you' ? 'has' : 'have'} not answered it.` : ''].filter(Boolean).join(' ');
   }).filter((x): x is string => !!x);
   const questions = asks.map((q) => String(q ?? '').trim()).filter(Boolean);
-  const count = questions.length ? [`It asks ${questions.length === 1 ? 'one question' : `${questions.length} questions`}. ${questions.map((q) => ended(q)).join(' ')}`] : [];
+  const count = questions.length ? [`The lead wants to find out ${questions.length === 1 ? 'one thing' : `${questions.length} things`}. ${questions.map((q) => ended(q)).join(' ')}`] : [];
   return [...count, ...rounds];
 }
 
