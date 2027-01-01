@@ -1,5 +1,8 @@
 # Morning report
 
+**Decided for Hafsah: taking out private words also takes out the notes that hold them (1 January 2027).** Abubakar handed this decision to the two workspaces while she is away. Built in pull request 564, not merged, and not part of the safety release. When somebody asks for words to be taken out of a check-in, a note that holds those words and more is now removed whole. Before, the note stayed, and the words with it. What is lost is anything else that note said, which the person can say again. It takes more away than before and shows nobody anything new.
+**Tell Hafsah this**: this touches privacy, so she should hear it first and can turn it back. It goes live only if Abubakar says yes to 564.
+
 **Something nobody has asked for yet is no longer a wait (1 January 2027). Live behaviour. Local test branch, nothing merged.** In the workplan scenario Sara said "I have not asked Helen to approve the budget or the Studio Lune booking yet", and the record said that Sara was waiting on Helen. Helen was being shown as holding up something she had never been asked for.
 1. **The cause.** The rule for reading waits asked only whether the person needs the thing. It did not ask whether anybody had been asked for it.
 2. **The fix.** One sentence in that rule: where they say they have not asked yet, asking is still theirs to do, and it is left out of the waits.
