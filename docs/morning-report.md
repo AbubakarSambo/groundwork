@@ -1,5 +1,12 @@
 # Morning report
 
+**A question put to one founder was sent in the other founder's report (1 January 2027). Live behaviour. Local test branch, nothing merged.** Tunde's report carried "Before you sign, what specific conversation or written scope will you put in front of you so this does not stay unsaid?" Groundwork had asked Ada that, in Ada's own check-in, after Ada spoke of a fear. No page shows it, but it was in what the page is sent, where anybody technical can read it.
+1. **The cause.** The report keeps the last question each person left unanswered, and sent that list to everybody.
+2. **Two more like it.** A participant was also sent a line saying whose document notes "flagged a tension or concern", and a mark that somebody had said something was hard.
+3. **The fix.** The backend no longer sends any of the three to a participant. The lead's copy is the same as before. Each person still gets the reading of their own answers, as you decided on 1 September 2026.
+4. **The five rules.** They are taken out in the one place that cuts a participant's copy (1, 3). One line does it, and the test that lists what a participant may be sent is now three entries shorter (2). Nothing matches words (4). All the report specs pass (5).
+**Tell Hafsah this**: this keeps a rule you already set. Real participants have been sent these fields, without any page showing them.
+
 **Every quarter of an hour the product could stop for ten seconds (1 January 2027). Live behaviour. Local test branch, nothing merged.** In the trial, 25 database reads failed at the same second because no connection was free.
 1. **The cause.** Each timed job takes a lock, so that only one copy of the product runs it, and the lock holds one database connection until the job ends. The job needs a second one to work on. Eight such jobs start together every quarter of an hour. Where the product has five connections, the locks took them all, every job waited for the others, and so did people's messages.
 2. **The fix.** The locks now have a small set of connections of their own. A new case with two connections failed before the change and passes after it.
