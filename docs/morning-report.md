@@ -1,5 +1,30 @@
 # Morning report
 
+## Two faults in the test runs, not in the product (2 January 2027)
+
+**The same question came back up to 17 times** in the trial chats played through the app. The runner did not send the question on the person's screen with their answer, as the real screen does. So "I do not know." typed twice running was taken for a second press, and the old reply came back. The runner now sends what the screen sends.
+
+**"In check-in 4, Kwame Mensah said"**, when Kwame had done three. The runner of the 24 scenarios wrote each check-in as open since the day before, which was before its own people had started, so everybody was read as having joined late and their numbers were moved on. Each check-in now opens when it opens. In the live product, counted read-only, nobody's number had been moved this way.
+
+The five rules. Both causes are fixed in the runner, and no check or filter was added. Earlier saved runs of the sales and senior hire scenarios hold the wrong numbers.
+
+**Tell Hafsah this**: a repeated question in the app runs before 2 January, or a check-in number that is too high, may be the test's fault and not Groundwork's.
+
+## The one conversation call follows up what is held up (2 January 2027)
+
+This is behind the test-only switch. Nobody's live check-in changes.
+
+In the 24 scenarios, a thing somebody was waiting for was often named and then left. "By when" was missed for 36 waits, and in 33 of them Groundwork itself moved on to "anything else". Its own list said nothing was still open: 11 of 148 things had anything open at the end. Two places said what is worth asking. The instructions named it, and the list asked only for what the lead "would want to know". The instructions also never named what has been tried.
+
+- The list now keeps open whatever the instructions say is worth knowing, and what holds work up comes first. What has been tried is named. The next step and its day are one question.
+- After "I do not know", it also leaves out what they would have to know that to answer.
+- An office or trade word is the person's to use first. The opening question had said "pipeline" to people who never did.
+- A one-off read (the Snapshot) asks for less, by its own guide, and still does.
+
+The five rules. One place says what is worth asking, and the list follows it. Sentences are reworded, and no check or word list is added. It is **not proven yet**: only a run with the real model can show more waits followed up, without more repeats or longer chats. If chats get longer or repeat, it comes out.
+
+**Tell Hafsah this**: the next run will show whether waits are followed up, and she should read a few of those chats.
+
 ## The report says what was last said of a promise, as the board does (1 January 2027)
 
 In the saved run of the 24 scenarios, Ngozi said in check-in 3 that she had decided against the fifth email. The lead's board said so. The lead's report said "Nobody has said yet whether it happened." This is a live fault: the report never looked at what was last said of a promise that is still open.
