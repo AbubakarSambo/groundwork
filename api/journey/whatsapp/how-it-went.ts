@@ -20,8 +20,14 @@ function aboutOtherThings(a: string, b: string): boolean {
 }
 function theSameQuestion(a: string, b: string): boolean {
   if (aboutOtherThings(a, b)) return false;
+  if (words(b).size <= 3 || shared(a, b) < 0.7) return false;
+  /* "For the Kanem Sugar revalidation, what is it for?" and "..., what is the next step?" share most of their words and ask two things. So where both name the thing first, what they ask has to be alike too. */
+  const [asksA, asksB] = [a, b].map((q) => /^(?:\w+,? )?(?:for|on|about|regarding)\b[^,]*,\s*(.*)$/i.exec(q)?.[1]);
+  return !asksA || !asksB || shared(asksA, asksB) >= 0.4;
+}
+function shared(a: string, b: string): number {
   const x = words(a), y = words(b);
-  return y.size > 3 && [...y].filter((w) => x.has(w)).length / Math.max(x.size, y.size) >= 0.7;
+  return [...y].filter((w) => x.has(w)).length / Math.max(x.size, y.size, 1);
 }
 
 /**

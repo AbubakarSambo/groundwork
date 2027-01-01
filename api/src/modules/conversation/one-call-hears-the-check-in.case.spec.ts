@@ -87,8 +87,24 @@ describe('with the switch on, one call hears the message and writes the reply', 
     const h = musa('I do not know.', [turnOf({ reply: 'From which day did the Assistant Director have it?' }), turnOf({ next: { item: 'i1', asks: ['next_step'] }, reply: 'What will you do next about Batch 7?' })], { soFar });
     expect((await h.send()).reply).toBe('What will you do next about Batch 7?');
     expect(h.ours()).toHaveLength(2);
-    expect(h.ours()[1].system).toContain('You have already asked them that.');
+    expect(h.ours()[1].system).toMatch(/You have already asked them what it asks[^]*not sent: "From which day did the Assistant Director have it\?"/);
     expect(h.row.whatWeHave.put).toEqual([{ item: 'i1', asks: 'since_when' }, { item: 'i1', asks: 'next_step' }]);
+  });
+
+  /* Halima and Musa each read one question twice, word for word: the second try asked it again too, and the first was sent. */
+  it('and when it asks the same thing twice over, neither is sent: he is asked whether there is anything else', async () => {
+    const soFar = { ...nothingYet(), items: [], put: [{ item: 'i1', asks: 'since_when' }] };
+    const h = musa('I submitted a revalidation today.', [turnOf()], { soFar });
+    expect(await h.send()).toMatchObject({ reply: IS_THERE_ANYTHING_ELSE, sessionComplete: false });
+    expect(h.ours()).toHaveLength(2);
+    expect(h.row.whatWeHave.put.at(-1)).toEqual({ item: '', asks: 'anything_else' });
+  });
+
+  it('a question written after a check took the first one out is the one call\'s own, and is kept as asked', async () => {
+    const h = musa('I do not know.', [turnOf({ reply: 'Thank you for telling me.' }), turnOf({ next: { item: 'i1', asks: ['next_step'] }, reply: 'What will you do next about Batch 7?' })]);
+    expect((await h.send()).reply).toBe('What will you do next about Batch 7?');
+    expect(h.systems).toHaveLength(0);
+    expect(h.row.whatWeHave.put).toEqual([{ item: 'i1', asks: 'next_step' }]);
   });
 
   it('a question he asks us leaves ours open, so it may be put back after the answer', async () => {
