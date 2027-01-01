@@ -35,7 +35,7 @@ import { fileTheFeeNotesDueOnAnEvent } from './a-fee-note-due-on-an-event';
 import { aSaleWonIsAnInvoiceToRaise } from './raising-invoices-on-time';
 import { withAClaim } from './a-claim-on-a-record-is-checked-first';
 import { withTheStageKept, theStagesToKeep, theStagesKept, withoutTheStagesItsLinesPut, whereItStands, STAGES_KEPT } from './a-deals-stages-are-kept';
-import { theFilingsOnItems, A_PAYMENT, A_SIGNED_ORDER, itShowsSomething, howTheLineWasProved, HOW_IT_WAS_PROVED_IN_WORDS, WHAT_PROOF_READS } from './the-proof-on-each-item';
+import { theFilingsOnItems, itIsAPayment, itIsASignedOrder, itShowsSomething, howTheLineWasProved, HOW_IT_WAS_PROVED_IN_WORDS, WHAT_PROOF_READS } from './the-proof-on-each-item';
 import { aDealTheLeadNamedBecomesTheReps } from './one-deal-per-customer';
 import { aDealNamedAsAPerson, theDealThePersonIsAt, thePersonsDetailsOnTheDeal, theQuestionBefore, theMessageALineIsIn } from './a-deals-contact-is-never-a-deal';
 import { theAimsCountedNow } from './an-aim-is-counted-now';
@@ -651,7 +651,7 @@ export class BoardListener {
           const readElsewhere = (COLLECTIONS_ITEM_KINDS as readonly string[]).includes(String(same.kind)) && r.kind !== same.kind;
           const tookBack = !!r.stage && speaker === same.ownerParticipantId && (answer?.noLongerSaid ?? []).some((g) => g?.stageToo === true && String(g.id) === String(same.id))
             && (theStagesKept(same.fields).slice(-1)[0]?.by ?? 'check-in') === 'check-in'
-            && !filed.some((f) => f.workItemId === String(same.id) && [A_PAYMENT, A_SIGNED_ORDER].includes(String(f.countsAs)));
+            && !filed.some((f) => f.workItemId === String(same.id) && (itIsAPayment(f) || itIsASignedOrder(f)));
           const stageSaid = r.stage && !readElsewhere && !(!tookBack && isASalesKind(kind) && r.kind === 'deal' && anEarlierStage(r.stage, same.stage, ground?.workStages)) ? r.stage : null;
           const before = same.fields;
           const fields = overWhatTheLeadSet(same.fields, stamped(r, before, theStageOf(same, stageSaid, !same.ownerParticipantId && r.ownerParticipantId && r.ownerParticipantId === speakerOf.get(r.sourceEntryId)
