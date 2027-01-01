@@ -1008,7 +1008,7 @@ export class ReviewsService {
       ? ((await db.personObjective?.findMany?.({
         where: { groundId: { in: groundIds }, participantId: { in: theirPlace.map((x) => x.id) }, awareness: 'NOT_TOLD' },
         select: { id: true, groundId: true, participantId: true, text: true, awareness: true, authoredBy: true, createdAt: true },
-      }).catch(() => [])) ?? []).filter(notToldYet)
+      })) ?? []).filter(notToldYet)
       : [];
     if (isThePerson || !userId || !groundIds.length) return { isThePerson, inCheckIns: new Set(), runsCheckIns: new Set(), notTold };
     const [ins, runs] = await Promise.all([

@@ -44,6 +44,8 @@ import { everyQuoteFromTheRecord } from '../reports/a-quote-is-what-they-said';
 import { thePersonJudgementsAreOn } from '../organisation/person-judgements';
 import type { ReadLevel } from '../grounds/who-may-read-this-check-in';
 import { isASalesKind } from '../board/the-kind-of-work';
+import { theDayZone } from '../../common/the-organisations-own-day';
+import { todayIs } from '../conversation/each-earlier-thing-has-its-day';
 import { theDealsOnRecord, itsPaymentIsTheirsToShow, theAimsTheDealsCount, theSalesStages, theSalesAnswer, theUnitsOf, theMoneyOf, whatWasSold, type ADealOnRecord } from '../board/a-sales-aim-is-counted-from-the-deals';
 import { aDepositSaid } from '../board/a-deals-proof-is-about-that-deal';
 import { aNumberPeopleCanRead } from '../board/an-aim-is-a-sentence-about-somebody';
@@ -587,7 +589,7 @@ export async function theRecordTheyMayRead(
       const asks = await whatItAsksAndWhoAnswered(prisma, g, everyone, named, now);
       const work = byDuty ? await theWorkReadByDuty(prisma, g, everyone, named, now) : null;
       if (!setItUp && !asks.said.length && !work?.said.length) continue;
-      const standing = [...(g.cadence ? [`HOW OFTEN PEOPLE CHECK IN: ${howOftenItRuns(g)}.`] : []), `TODAY IS ${DAY_SAID(now)}.`, ...whereItStands(g, everyone, named, true, now), ...asks.said, ...(work?.said ?? [])].join('\n');
+      const standing = [...(g.cadence ? [`HOW OFTEN PEOPLE CHECK IN: ${howOftenItRuns(g)}.`] : []), todayIs(now, theDayZone()), ...whereItStands(g, everyone, named, true, now), ...asks.said, ...(work?.said ?? [])].join('\n');
       out.push({ fileName: `the record of ${g.label}`, content: standing, standing, mayBeQuoted: asks.words, ...(work ? { account: work.account } : {}) });
       continue;
     }
@@ -621,7 +623,7 @@ export async function theRecordTheyMayRead(
     /* How often people check in, from the check-in itself (howOftenItRuns, the one wording), never guessed from the days things were
        said: Ask told a lead "the team checks in every Monday" of a check-in set to Monday and Thursday (assessment test, 2 November). */
     /* What day it is, so a goal set this morning and a session that opened today are read as new (release test, 22 November 2026, N5). */
-    const lines: string[] = [...(g.cadence ? [`HOW OFTEN PEOPLE CHECK IN: ${howOftenItRuns(g)}.`] : []), `TODAY IS ${DAY_SAID(now)}.`, ...whereItStands(g, people, nameOf, isLead, now)];
+    const lines: string[] = [...(g.cadence ? [`HOW OFTEN PEOPLE CHECK IN: ${howOftenItRuns(g)}.`] : []), todayIs(now, theDayZone()), ...whereItStands(g, people, nameOf, isLead, now)];
     if (isLead && !NOT_SHARED_YET.includes(String(g.status ?? ''))) {
       const here = owing.filter((o) => o.groundId === g.id).map((o) => o.name);
       lines.push(here.length ? `WHO HAS NOT ANSWERED WHAT IS OPEN NOW: ${here.join(', ')}.` : 'WHO HAS NOT ANSWERED WHAT IS OPEN NOW: nobody.');

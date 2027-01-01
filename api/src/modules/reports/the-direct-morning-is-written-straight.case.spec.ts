@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import { ReportsService, POST_REPORT_GUIDE_PROMPT } from './reports.service';
 import { theRoomJudgementTemplate, theJudgementOverARoom, THE_JUDGEMENT_ROOM_KEY } from './the-judgement-over-the-answers';
 import {
-  withTheDirectMorning, whichDirectBlockRan, THE_DIRECT_TEAM_REPORT, THE_DIRECT_PICTURE, THE_DIRECT_JUDGEMENT, THE_DIRECT_OWN_REPORT, THE_DIRECT_MORNING_BLOCKS,
+  withTheDirectMorning, whichDirectBlockRan, THE_DIRECT_TEAM_REPORT, THE_DIRECT_JUDGEMENT, THE_DIRECT_OWN_REPORT, THE_DIRECT_MORNING_BLOCKS,
 } from './the-direct-morning-is-written-straight';
 import { aModelWhoseCheckFindsNothing } from '../account/the-writers-check.stand-in';
 
@@ -62,13 +62,14 @@ describe('the team report, as the model is told to write it', () => {
     expect(synthesis.endsWith(`\n\n${THE_DIRECT_TEAM_REPORT}`)).toBe(true);
     expect(synthesis.indexOf('SYNTHESIS RULES')).toBeLessThan(synthesis.indexOf('THE DIRECT MORNING.'));
     expect(synthesis).toContain('it overrides every earlier line, stored or not, about voice, style, framing and what may be recommended');
-    expect(synthesis).toContain('Recommend what to do next: the next step on the work, who it sits with, and by when.');
     /* And the report says which stored version ran, and that the direct block ran after it. */
     const data = upserts.find((u) => u?.create?.promptVersionId)?.create;
     expect(data.promptVersionId).toBe('pv-synthesis-7');
     expect(data.engagement.theDirectMorning).toBe(THE_DIRECT_MORNING_BLOCKS);
     /* The judgement written beside it in the same synthesis carries the block too. */
     expect(systems.some((s) => s.includes('You are writing the judgement') && s.endsWith(THE_DIRECT_JUDGEMENT))).toBe(true);
+    /* And only there is a next step recommended: the lead alone reads the judgement. */
+    expect(THE_DIRECT_JUDGEMENT).toContain('Recommend what to do next: the next step on the work, who it sits with, and by when.');
   });
 
 });
@@ -119,20 +120,20 @@ describe('the board\'s judgement, as the model is told to write it', () => {
 
 });
 
-/* Everybody in the check-in reads the opening and each person's paragraph. The direct block comes last and overrides what is before it, and it told this
-   writer to recommend who does what, so a participant read "Stephen needs to address the conflicting reports" of the person who runs the
-   check-in (30 December 2026). */
-describe('the paragraphs everybody reads, as the model is told to write them', () => {
-  it('never say what anybody must do, in the opening or a paragraph: the last word on it is that all of it is news', async () => {
+/* Everybody in the check-in reads where things stand, and two writers write it: the team report and the picture. The direct block comes last
+   and overrides what is before it, and it told them to recommend who does what, so participants read "Stephen needs to address the conflicting
+   reports" and "The next step is for Maria to meet with you" of the person who runs the check-in (30 December 2026, 1 January 2027). */
+describe('what everybody reads, as the model is told to write it', () => {
+  it.each([['the team report', 'STORED SYNTHESIS v7.'], ['the opening and paragraphs', 'ONE PARAGRAPH PER PERSON']])('%s: never say what anybody must do: the last word is that it is news', async (_which, is) => {
     const { run, systems } = theSynthesis(true);
     await run();
-    const picture = systems.find((s) => s.includes('ONE PARAGRAPH PER PERSON'))!;
-    expect(picture).toBeDefined();
-    expect(picture.endsWith(`\n\n${THE_DIRECT_PICTURE}`)).toBe(true);
-    const last = picture.slice(picture.lastIndexOf('THE DIRECT MORNING.'));
-    expect(last).toContain("neither the opening nor a person's paragraph says what anybody should, must or needs to do, or what the next step is.");
-    expect(picture).not.toMatch(/recommend what to do next|most needs doing|no longer apply to the work/i);
-    expect(picture).toContain('never "Ada needs to send the plan"');
+    const prompt = systems.find((s) => s.includes(is))!;
+    expect(prompt).toBeDefined();
+    expect(prompt.endsWith(`\n\n${THE_DIRECT_TEAM_REPORT}`)).toBe(true);
+    const last = prompt.slice(prompt.lastIndexOf('THE DIRECT MORNING.'));
+    expect(last).toContain("neither the shared picture, the opening nor a person's paragraph says what anybody should, must or needs to do, or what the next step is.");
+    expect(last).not.toMatch(/recommend what to do next|most needs doing|no longer apply to the work/i);
+    if (is === 'ONE PARAGRAPH PER PERSON') expect(prompt).toContain('never "Ada needs to send the plan"');
   });
 });
 
@@ -142,15 +143,16 @@ describe('the blocks themselves', () => {
     expect(whichDirectBlockRan()).toEqual({ theDirectMorning: THE_DIRECT_MORNING_BLOCKS });
   });
 
-  it('delete the alignment framing and the hedges, and allow a recommendation', () => {
+  it('delete the alignment framing and the hedges, and allow a recommendation only in the judgement', () => {
     for (const block of [THE_DIRECT_TEAM_REPORT, THE_DIRECT_JUDGEMENT]) {
       for (const p of ['a shared picture', 'the gap', 'what the gap reveals', 'the question to carry', 'described differently', 'settled and still open', 'a conversation worth having']) {
         expect(block).toContain(`"${p}"`);
       }
       expect(block).toMatch(/Never these words or ideas/);
-      expect(block).toContain('Three earlier lines no longer apply to the work. The first is "No recommendations for what either person should do". The second is "Do not say what either person should do next". The third is "Do not produce a verdict".');
       expect(block).toMatch(/Say the fact, or say nothing\./);
     }
+    expect(THE_DIRECT_JUDGEMENT).toContain('Three earlier lines no longer apply to the work. The first is "No recommendations for what either person should do". The second is "Do not say what either person should do next". The third is "Do not produce a verdict".');
+    expect(THE_DIRECT_TEAM_REPORT).not.toContain('Recommend what to do next');
   });
 
   it('keep every wall: labels stay labels, no name is written, no label or score on a person, and the guide still names nobody', () => {

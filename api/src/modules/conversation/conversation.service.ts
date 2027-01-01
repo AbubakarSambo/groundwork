@@ -271,6 +271,7 @@ import { theUnitOfARound, whenTheNextSessionOpens, THE_TIME_IT_OPENS } from '../
 import { aDailyCheckInWithNoEndSaid } from '../grounds/grounds.service';
 import { withoutTheirWordsHandedBack, withoutAnAnswerToItsOwnQuestion } from './a-reply-neither-hands-back-their-words-nor-answers-itself';
 import { todayForTheModel, theDay } from './each-earlier-thing-has-its-day';
+import { theDayItBegan } from '../grounds/when-a-wait-began';
 import { GAVE_WAY, InTheOrderTheyCame, type TheLine } from '../../common/in-the-order-they-came';
 import { theOrganisationsZone } from '../../common/the-organisations-own-day';
 import { readsAsBroken, ASK_FOR_IT_AGAIN_PLAINLY } from './a-sentence-with-a-word-missing';
@@ -361,7 +362,7 @@ import { theMPesaCodesSaid, theMPesaCodesForTheModel, theScreenshotWasAskedFor, 
 import { withoutTheLeadsBrief, aSentenceThatQuotesTheBrief, theLeadsSetupWords } from './the-leads-brief-is-never-quoted-to-them';
 import { withoutSentencesAboutOneOfThem } from '../reports/one-persons-circumstances-stay-their-own';
 import { isEvaluationCheckIn } from '../reports/is-this-an-evaluation-check-in';
-import { aTurnTheyCanAnswer, askedOnceMoreBecause, NOT_SENT, WHY_IT_WAS_CUT } from './nobody-is-left-looking-at-a-paragraph';
+import { aTurnTheyCanAnswer, askedOnceMoreBecause, NOT_SENT, THE_NEXT_THING, WHY_IT_WAS_CUT } from './nobody-is-left-looking-at-a-paragraph';
 import { carriedFromTheCheckIn, theWorkHearsWhatWasSaid } from '../assistant/a-message-is-carried';
 import { whatTheyAlreadySaidToWhoRunsIt, whatTheySentWhileNoCheckInRan } from './what-they-sent-while-no-check-in-ran';
 import { namesOnTheRoster, targetsHiddenFrom, withoutHiddenTargets } from '../board/a-hidden-target-stays-hidden';
@@ -383,12 +384,9 @@ import { theSameMeasure } from '../grounds/a-dump-is-many-things';
 import { aRoleInTheirOwnWords } from '../grounds/the-leads-words-about-someone';
 import { withoutBankDetails } from '../documents/bank-details-are-never-kept';
 import { writeADocumentsNumbers } from '../documents/write-a-documents-numbers';
-import { contextIsInAskGroundwork } from '../admin/what-is-hidden-at-release';
-import { askNameOf } from '../assistant/ask-name';
-import { whereToTakeALongPaste } from './a-long-paste-from-the-lead-has-a-better-door';
 import { notToldYet } from '../grounds/a-goal-not-told-stays-with-the-lead';
 import { wordTheAreaOfAGoal, areaOfGoalOrFallback } from '../grounds/the-area-of-a-goal-is-worded-once';
-import { saysWhatAnUntoldGoalWithholds, IT_NAMED_THE_UNTOLD_NUMBER, type AnUntoldGoal } from './an-untold-goals-number-is-not-said';
+import { saysWhatAnUntoldGoalWithholds, withoutWhatAnUntoldGoalWithholds, IT_NAMED_THE_UNTOLD_NUMBER, type AnUntoldGoal } from './an-untold-goals-number-is-not-said';
 import { aTeamMembersOpeningFor, theOneThingTodayBlock, type ATeamMembersOpening } from './the-one-thing-today';
 import { onTimeForThemselves } from '../engagement/who-answers-and-when';
 import { writeOrOwe, type AnOwedWrite } from './a-write-is-owed-until-it-lands';
@@ -636,12 +634,6 @@ function aDayTheModelRead(day: string | null | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-/** The day a wait started, as they said it (YYYY-MM-DD), kept only where it is not after the day they said it (D-315A). */
-function aDayTheySaidItStarted(sinceDay: string | null | undefined, saidAt: Date | null | undefined): Date | null {
-  const day = aDayTheModelRead(sinceDay);
-  return !day || (saidAt && day.getTime() > saidAt.getTime()) ? null : day;
-}
-
 @Injectable()
 export class ConversationService {
   /** Answers being worked on right now, so the same answer arriving twice is answered once. See sendMessage. */
@@ -751,13 +743,26 @@ export class ConversationService {
     return withoutWhatTheLeadHasNotToldThemAbout(shown as any[], untold, (ground.participants ?? []) as any[], isLead).kept;
   }
 
-  /** The goals the lead has set for somebody on this check-in and not yet told them (decision 56). */
+  /**
+   * The goals this person has not been told about, whole, for the checks on what is sent to them. A read that fails is tried once more, then
+   * thrown and nothing is sent: taken as "none", it would let one through. Their own words are kept by then, so they are answered at the next
+   * sweep (answerTheTurnsLeftWithoutAReply).
+   */
+  private async goalsTheyHaveNotBeenTold(checkIn: { groundId?: string; participantId?: string }): Promise<AnUntoldGoal[]> {
+    const read = async (): Promise<any[]> => (this.prisma.personObjective?.findMany?.({
+      where: { groundId: checkIn.groundId, participantId: checkIn.participantId, awareness: 'NOT_TOLD' },
+      select: { text: true, target: true, authoredBy: true, awareness: true },
+    }) ?? []);
+    return ((await read().catch(read)) ?? []).filter(notToldYet).map((o) => ({ text: o.text as string, target: o.target ?? null }));
+  }
+
+  /** The goals the lead has set for somebody on this check-in and not yet told them (decision 56). A read that fails is thrown, never "none". */
   private async untoldGoalsOn(groundId: string): Promise<AnUntoldGoalRow[]> {
-    const rows = await ((this.prisma as any).personObjective?.findMany?.({
+    const read = async (): Promise<any[]> => ((this.prisma as any).personObjective?.findMany?.({
       where: { groundId, awareness: 'NOT_TOLD' },
       select: { participantId: true, text: true, awareness: true, authoredBy: true, createdAt: true },
-    }) ?? Promise.resolve([])).catch(() => []);
-    return (rows as any[]).filter(notToldYet);
+    }) ?? []);
+    return ((await read().catch(read)) ?? []).filter(notToldYet);
   }
 
   /**
@@ -1355,7 +1360,7 @@ export class ConversationService {
     const raw = await this.anthropic.respond(`${instructions}\n\n${writeOnlyTheQuestion(line, recordsQuestion)}`, [
       { role: 'user', content: '<<BEGIN_CHECK_IN>> The person has just arrived, and their opening line is already written. Write only the first question.' },
     ]).catch(() => '');
-    const saved = await this.theTurnAsItIsSaved(checkIn, forHumans(raw).replace(line, '').trim()).catch(() => forHumans(raw));
+    const saved = await this.theTurnAsItIsSaved(checkIn, forHumans(raw).replace(line, '').trim()).catch(() => '');
     const theQuestion = (t: string) => t.split(/(?<=[.!?])\s+/).map((x) => x.trim()).find((x) => x.endsWith('?')) ?? '';
     const asked = theQuestion(saved);
     if (asked) return asked;
@@ -2193,7 +2198,11 @@ export class ConversationService {
     /* AND NO SENTENCE STARTS IN LOWER CASE. See a-sentence-starts-with-a-capital. */
     const capitalised = aSentenceStartsWithACapital(oneInASentence.text);
     if (capitalised.changed) this.logger.warn(`Check-in ${(checkIn as any).id}: a sentence started in lower case and was repaired before saving.`);
-    const text = await this.noStandInLabelInATurn(checkIn as any, capitalised.text);
+    /* AND NO GOAL THE LEAD HAS NOT TOLD THEM ABOUT, last of all, whatever wrote the turn. See withoutWhatAnUntoldGoalWithholds. */
+    const withheld = withoutWhatAnUntoldGoalWithholds(capitalised.text, await this.goalsTheyHaveNotBeenTold(checkIn as any));
+    because(withheld.cut, WHY_IT_WAS_CUT.aGoalNotTold);
+    if (withheld.cut.length) this.logger.warn(`Check-in ${(checkIn as any).id}: cut ${withheld.cut.length} sentence(s) naming a goal the lead has not told them about.`);
+    const text = await this.noStandInLabelInATurn(checkIn as any, withheld.text);
     if (!text || !mentionsTheLeadByALabel(text)) return text;
     if (checkIn?.participant?.partyType === PartyType.INITIATOR || !checkIn?.groundId) return text;
     const lead = await (this.prisma.ground?.findUnique?.({ where: { id: checkIn.groundId }, select: { initiator: { select: { firstName: true, lastName: true } } } }) ?? Promise.resolve(null))
@@ -3373,12 +3382,7 @@ export class ConversationService {
          * if either slipped through, the model is asked again once. See
          * an-untold-goals-number-is-not-said.ts.
          */
-        const untoldGoalsHere: AnUntoldGoal[] = await (this.prisma.personObjective?.findMany?.({
-          where: { groundId: checkIn.groundId, participantId: checkIn.participantId, awareness: 'NOT_TOLD' },
-          select: { text: true, target: true, authoredBy: true, awareness: true },
-        }) ?? Promise.resolve([] as any[]))
-          .catch(() => [] as any[])
-          .then((rows: any[]) => rows.filter(notToldYet).map((o) => ({ text: o.text as string, target: o.target ?? null })));
+        const untoldGoalsHere = await this.goalsTheyHaveNotBeenTold(checkIn);
         if (untoldGoalsHere.length && saysWhatAnUntoldGoalWithholds(screened.text, untoldGoalsHere)) {
           this.logger.warn(`Check-in ${checkIn.id}: a reply named a number or a goal the lead has not told them about; asking again.`);
           const withheld = await ask(IT_NAMED_THE_UNTOLD_NUMBER);
@@ -3389,7 +3393,7 @@ export class ConversationService {
             screened = second;
             this.logger.log(`Check-in ${checkIn.id}: the second try withheld it.`);
           } else {
-            this.logger.warn(`Check-in ${checkIn.id}: the second try named it too; the first stands.`);
+            this.logger.warn(`Check-in ${checkIn.id}: the second try named it too; what names it comes out where the turn is saved.`);
           }
         }
 
@@ -4091,7 +4095,8 @@ export class ConversationService {
         this.logger.warn(`Check-in ${checkIn.id}: the turn had nothing to answer${whyTheGuardsCut.length ? ` after ${whyTheGuardsCut.length} cut(s)` : ''}; the model was asked once more and asked something.`);
         aiTurn = changed({ content: second.text, askedFor: stampWhatItAskedFor(second.text), askedTheRole: second.askedTheRole });
       } else {
-        const itsOwnClose = second.text.trim() || reply.trim();
+        /* Nothing was left of either try and it was still asking: a plain question, never a check-in ended on them by a cut. */
+        const itsOwnClose = second.text.trim() || reply.trim() || (itWasStillAsking ? THE_NEXT_THING : '');
         this.logger.warn(`Check-in ${checkIn.id}: the turn had nothing to answer and the model's second try asked nothing either${itWasStillAsking ? '; what is left stands and the check-in stays open' : "; it closes in the model's own words"}.`);
         if (itsOwnClose !== (aiTurn.content ?? '')) aiTurn = changed({ content: itsOwnClose, ...(second.text.trim() ? { askedTheRole: second.askedTheRole } : {}) });
         /*
@@ -4260,19 +4265,12 @@ export class ConversationService {
      * was asked. See whatTheDocumentWaitsFor.
      */
     const tookTheNumbers = await this.whatTheDocumentWaitsFor(checkIn as any, message);
-    /* A long paste from the lead is kept as their words, and they are told where it can be put on the check-in. */
-    const whereToTakeIt = whereToTakeALongPaste({
-      isTheLead: checkIn.participant?.partyType === PartyType.INITIATOR,
-      message,
-      askGroundworkTakesContext: await contextIsInAskGroundwork(this.prisma).catch(() => false),
-      ask: await askNameOf(this.prisma, (await this.prisma.ground.findUnique({ where: { id: checkIn.groundId }, select: { organizationId: true } }).catch(() => null))?.organizationId),
-    });
     /*
      * AND WHAT WE SAID BEFORE THE MODEL SPOKE IS KEPT IN THE TURN, so the transcript holds it too. The
      * streamed route always did this ("nine targets were written and the screen said only 'Right.
      * The Q4 targets are clear.'"); since both routes are one, this is where it happens for both.
      */
-    const ourOwnWords = [contextNotSaid, tookTheNumbers, whereToTakeIt, offerAnswered.weSay].filter(Boolean).join('\n\n');
+    const ourOwnWords = [contextNotSaid, tookTheNumbers, offerAnswered.weSay].filter(Boolean).join('\n\n');
     if (ourOwnWords) {
       aiTurn = changed({ content: `${ourOwnWords}\n\n${aiTurn.content}` });
     }
@@ -4326,7 +4324,7 @@ export class ConversationService {
       { groundId: checkIn.groundId, startedFrom, participantId: (checkIn as any).participantId ?? null, message, sessionComplete },
     ) : {};
     const answer: any = {
-      reply: [contextNotSaid, tookTheNumbers, whereToTakeIt, offerAnswered.weSay, theReplyItself].filter(Boolean).join('\n\n'),
+      reply: [contextNotSaid, tookTheNumbers, offerAnswered.weSay, theReplyItself].filter(Boolean).join('\n\n'),
       sessionComplete,
       ...(idea.ideaOffer ? { ideaOffer: idea.ideaOffer } : {}),
       ...(request.requestOffer ? { requestOffer: request.requestOffer } : {}),
@@ -4529,12 +4527,14 @@ export class ConversationService {
     /* Decision 75, item 13: a sentence quoting the lead's brief is not shown to a participant while it streams
        either, the same test the saved turn is held to (theTurnAsItIsSaved). */
     const quotesTheBrief = await this.aSentenceThatQuotesTheBriefFor(checkIn as any, personWords);
+    /* And nor is one that names a goal they have not been told about, before the whole reply is checked. */
+    const notTold = await this.goalsTheyHaveNotBeenTold(checkIn as any);
     const gate = new SentenceGate(
       known,
       readerName,
       turns.map((t) => t.content ?? ''),
       [...personWords, ...(this.theirEarlierWordsForThisTurn.get(checkIn.id) ?? [])],
-      quotesTheBrief ?? undefined,
+      (sentence) => !!quotesTheBrief?.(sentence) || saysWhatAnUntoldGoalWithholds(sentence, notTold),
     );
     let raw = '';
     let emitted = 0;
@@ -12167,7 +12167,7 @@ ${told}` : '';
     const releaseOneHere = await theReleaseOneSalesBoardIsOnFor(this.prisma, groundId).catch(() => false);
     const ground = await this.prisma.ground.findUnique({
       where: { id: groundId },
-      select: { mode: true, scenario: true, organizationId: true, peersVisibleToEachOther: true, participants: { select: { id: true, email: true, partyType: true, managingOnly: true, createdAt: true, user: { select: { firstName: true, lastName: true } } } } },
+      select: { mode: true, scenario: true, organizationId: true, peersVisibleToEachOther: true, participants: { select: { id: true, email: true, partyType: true, managingOnly: true, createdAt: true, nameGiven: true, user: { select: { firstName: true, lastName: true } } } } },
     });
     if (!ground) return;
     /**
@@ -12201,21 +12201,6 @@ ${told}` : '';
       if (gone?.count) this.logger.log(`Check-in ${checkInId}: ${gone.count} wait(s) an earlier reading wrote, which this reading does not hold, are no longer on the record.`);
     };
     if (valid.length === 0) { await theStaleOnes([]); return; }
-
-    const matchParticipant = (name?: string | null): string | null => {
-      if (!name?.trim()) return null;
-      const needle = name.trim().toLowerCase();
-      const hit = ground.participants.find((p) => {
-        const full = [p.user?.firstName, p.user?.lastName].filter(Boolean).join(' ').toLowerCase();
-        const first = (p.user?.firstName ?? '').toLowerCase();
-        return (
-          (!!full && (full === needle || full.includes(needle) || needle.includes(full))) ||
-          (!!first && first === needle) ||
-          (p.email ?? '').toLowerCase() === needle
-        );
-      });
-      return hit?.id ?? null;
-    };
 
     const openForThisPerson = await this.prisma.groundDependency.findMany({
       where: { groundId, fromParticipantId: participantId },
@@ -12284,7 +12269,7 @@ ${told}` : '';
          later ones (R7-15). Its clearing and its "by Friday" still read the moment of its own words. */
       const raisedAt = await this.whenItWasSaid(d.raisedAt ?? d.saidAt, checkInId);
       /* A colleague named only as the label ("Njeri") is that colleague, so the wait is on her and she can end it (polish round 15, F4). */
-      let onParticipantId = matchParticipant(d.onName) ?? matchParticipant(d.onLabel);
+      let onParticipantId = [d.onName, d.onLabel].map((name) => whoThisNameIs(name ?? '', ground.participants)?.id).find(Boolean) ?? null;
       /* Blocking or waiting, as they said it. Never over from this reading: a wait ends only on the line that shows it was done or
          answered (a-wait-is-over-from-what-it-means.ts, U2). Musa's promise to forward the PDF was read as the wait over (D-02-R14-05). */
       const status = d.status === 'BLOCKING' ? DependencyStatus.BLOCKING : DependencyStatus.WAITING;
@@ -12343,8 +12328,8 @@ ${told}` : '';
             /* Their newest words for when, and the newest certain link; left alone where this account says neither. */
             /* A day said about the asking is counted from the day they asked, when they said it (Y5, D-02-R19-05: Zawadi asked on Wednesday
                13 January and was told "by Thursday"; it was stored as 21 January, counted from the 18th, when she told the check-in). */
-            ...(dueSaidBy(d) ? { dueSaid: dueSaidBy(d), dueOn: theDayTheyMeant(dueSaidBy(d), aDayTheySaidItStarted(d.sinceDay, saidAt) ?? saidAt) } : {}),
-            ...(aDayTheySaidItStarted(d.sinceDay, saidAt) ? { waitingSince: aDayTheySaidItStarted(d.sinceDay, saidAt) } : {}),
+            ...(dueSaidBy(d) ? { dueSaid: dueSaidBy(d), dueOn: theDayTheyMeant(dueSaidBy(d), theDayItBegan(d.sinceDay, d.since ?? '', saidAt) ?? saidAt) } : {}),
+            ...(theDayItBegan(d.sinceDay, d.since ?? '', saidAt) ? { waitingSince: theDayItBegan(d.sinceDay, d.since ?? '', saidAt) } : {}),
             ...((d.onLabel ?? d.onName)?.trim() ? { waitingOnGroundId: await waitingOnCheckIn(d, onParticipantId) } : {}),
           },
         });
@@ -12383,9 +12368,9 @@ ${told}` : '';
           /* Their own words for when, word for word, and the day they name if they name one, counted from the day they said it. */
           dueSaid: dueSaidBy(d),
           /* Counted from the day they asked, when they said it, as above (Y5, D-02-R19-05). */
-          dueOn: theDayTheyMeant(dueSaidBy(d), aDayTheySaidItStarted(d.sinceDay, raisedAt) ?? saidAt),
+          dueOn: theDayTheyMeant(dueSaidBy(d), theDayItBegan(d.sinceDay, d.since ?? '', raisedAt) ?? saidAt),
           /* The day it started, as they said it, for "waiting since" (D-315A). */
-          waitingSince: aDayTheySaidItStarted(d.sinceDay, raisedAt),
+          waitingSince: theDayItBegan(d.sinceDay, d.since ?? '', raisedAt),
           /* The other check-in it waits on, only when that is certain from the names (request 18). */
           waitingOnGroundId: await waitingOnCheckIn(d, onParticipantId),
         },

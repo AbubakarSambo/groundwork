@@ -51,7 +51,7 @@ describe('the day is the clock\'s, a local test run\'s moved clock included', ()
       user: { findMany: async () => [] },
     };
     const record = (await theRecordTheyMayRead(prisma, { organizationId: 'o', userId: 'u-amani' })).find((d) => d.fileName === 'the record of Monday check-in');
-    expect(record?.content).toContain('TODAY IS Tuesday 9 February');
+    expect(record?.content).toContain('TODAY IS Tuesday 9 February 2027.');
   });
 });
 

@@ -1,5 +1,75 @@
 # Morning report
 
+**The year a wait began, and today's date (1 January 2027). Live behaviour.** A lead read "since 17 December 2020" about files an officer had named on 1 January 2027 without a year.
+1. **The cause.** The code kept whatever year the model gave. Ask, and the check on the report's sentences, were also told today's date without its year.
+2. **The fix.** A wait has begun by the day it is spoken of, so where the words give no year, it is now the last such day before they were said. A year somebody says, or a document shows, is kept. One function now tells the check-in, its summary, Ask and that check what day it is, with the year.
+3. **What it does not settle.** A wait older than a year is dated within the last year if the reading leaves its year out. Wrong years already stored are not changed.
+4. **The five rules.** Each cause is fixed where it begins, and two copies of one date check became one (1, 2, 3). It looks only for the year itself in what was said (4). The cases are in the specs that already covered this (5).
+**Tell Hafsah this**: a wait's start now has the right year on the board and in the lead's report, and Ask knows what year it is.
+
+**What would settle a difference is now the lead's to read (1 January 2027). Live behaviour. Local test branch, nothing merged.** Where two people said different things, the report also writes what would settle it, for example "The next step is for Victor Almeida to align the revenue plan dates". A person's own report already left that out, but their board and the page for each session still showed it.
+1. **The fix.** A team member now reads that people said different things, and what each side said. The lead, and an admin who can open the check-in, still read what would settle it. The backend does not send it to anybody else.
+2. **One more thing.** Where a report had no such step, the board's question used what the difference costs in its place, as if that were the answer. It no longer does, for anybody.
+3. **The five rules.** One small function decides it, and both pages use it (1, 3). It takes a field away and adds no check on words (2, 4). The cases are in the specs for the board and for the session page, for each reader (5).
+**Tell Hafsah this**: this was your decision to make. Abubakar asked for your open decisions to be made, and this is one. It is easy to put back.
+
+**A question put to one founder was sent in the other founder's report (1 January 2027). Live behaviour. Local test branch, nothing merged.** Tunde's report carried "Before you sign, what specific conversation or written scope will you put in front of you so this does not stay unsaid?" Groundwork had asked Ada that, in Ada's own check-in, after Ada spoke of a fear. No page shows it, but it was in what the page is sent, where anybody technical can read it.
+1. **The cause.** The report keeps the last question each person left unanswered, and sent that list to everybody.
+2. **Two more like it.** A participant was also sent a line saying whose document notes "flagged a tension or concern", and a mark that somebody had said something was hard.
+3. **The fix.** The backend no longer sends any of the three to a participant. The lead's copy is the same as before. Each person still gets the reading of their own answers, as you decided on 1 September 2026.
+4. **The five rules.** They are taken out in the one place that cuts a participant's copy (1, 3). One line does it, and the test that lists what a participant may be sent is now three entries shorter (2). Nothing matches words (4). All the report specs pass (5).
+**Tell Hafsah this**: this keeps a rule you already set. Real participants have been sent these fields, without any page showing them.
+
+**Sample sentences said colleagues had mentioned somebody, and one promised a private space (1 January 2027). Live behaviour. Local test branch, nothing merged.** The check-in's instructions hold a rule never to say that colleagues mentioned, said or described anything about a person, because the model is not told that. They also held eight sample sentences that say exactly that, such as "This was mentioned by two colleagues." And where somebody asks what Groundwork is, the answer promised "a private space", while another rule says never to call it private.
+1. **The fix.** The sample sentences are deleted, with the explanations that led to them, and the word "private" is gone from that answer. The two rules stay word for word. Three older sample texts that nothing used are deleted too.
+2. **What people notice.** Nobody should be told that a colleague mentioned them. It is not known whether that ever happened from these lines. A person can still be praised for what they say they did.
+3. **Will it run.** The version on production was made active by a deploy, not by hand, so the new words take over by themselves at the next release.
+4. **The five rules.** The lines that caused it are gone (1), and the instructions are shorter (2). One rule is left for what may be said about colleagues (3). Nothing matches words (4). The case is in the spec that covers that rule, and it has not run with the real model yet (5).
+**Tell Hafsah this**: no privacy rule changes. The samples now agree with the rules already there.
+
+**Somebody a concern is about was asked what they were falling short of (1 January 2027). Live behaviour. Local test branch, nothing merged.** In the trial, Nathan had met his numbers, and was asked "What was agreed that your work is falling short of?" and "What did you do, or not do, that helped get it here?" Both take the other side's concern as true.
+1. **The cause.** In "Help someone get back on track", both people were given the same guide, written for the person who raised the concern.
+2. **The fix.** The person who raised it is asked as before. Anybody else is now asked "What was agreed about this work?", "Where is that written down, and have you read it?" and "What has your own part in this been?" The order and the rest of the guide are the same.
+3. **The five rules.** One guide is still the only source, and it now knows who it is for (1, 3). No guard is added (2), and nothing matches words (4). The case is in the spec that covers these questions, and it has not run with the real model yet (5).
+**Tell Hafsah this**: this wording was yours to decide. Abubakar asked for your open decisions to be made, and this is one. It is easy to put back.
+
+**Two check-ins ended with the wrong words (1 January 2027). Live behaviour. Local test branch, nothing merged.** Both were in the trial about a second founder joining, with the one call and gemini-3.8-flash. The code behind both is the same for real people today.
+1. **"Nothing specific came in this time."** Tunde read that after eight full answers, and the record had kept twelve lines from them. The instruction for the closing summary offered that sentence, and its examples of what counts were letters, payments and tasks. Tunde had spoken about what each founder understood their part to be, and the writer took that as nothing. The sentence is no longer offered. Somebody who only says that all is fine is thanked. What people understand, expect, rely on or have not agreed now counts, and is said back as that, never as settled.
+2. **"That is a lot to read ... paste it into Ask."** Ada read that after a long, honest answer about being pushed out of the company. Any message of 400 letters or more from the person who runs a check-in was taken for a pasted document. Ada's answer was kept in the record. The sentence and its code are deleted, because a message in a check-in is an answer, however long it is. A lead who does paste a whole update there is no longer told to take it to Ask. Their words are still kept and read, as before.
+3. **The five rules.** Each cause is removed where it begins (1). One file, one length rule and one sentence are gone, and no guard is added (2, 3). Nothing measures or matches their words any more (4). The cases are in the specs for the closing summary and the check-in, for the live conversation as well as the one call. The new closing words have not run with the real model yet (5).
+**Tell Hafsah this**: a check-in no longer tells somebody that nothing came in, and a long answer is no longer sent elsewhere.
+
+**A goal somebody had not been told about could be sent to them (1 January 2027). Live behaviour. Local test branch, nothing merged.** A lead can set a goal for somebody and choose to tell them first. Until then nothing may show it to that person. No case is known of it reaching a real person, but the code allowed it.
+1. **The cause.** A reply that named such a goal was written once more. If the second try named it too, the first was sent. And where the goals could not be read from the database, the code took that as "there are none", so nothing was checked. The same second fault was in the joining page, the board, My work, Ask, the reports and the reviews.
+2. **Two more found while looking.** In the app, a reply is shown while it is being written, before any check. And the notes about the work, which the writer of each reply is given, listed the goal with its number.
+3. **The fix.** The notes now leave the goal out, as the board does. Every message written by the model, the first one included, passes one check as it is saved: the sentence that names the goal comes out, and where nothing is left a plain question is asked, so the check-in goes on. The app holds such a sentence back while it is shown. A read that fails is now a failure, and nothing is sent or shown.
+4. **What people may notice.** If the database fails at that moment, somebody sees an error and tries again, where before they would have seen the page. A reply that repeats a number which is also in an untold goal loses that sentence, even where the person said the number first.
+5. **What it does not settle.** The check knows a goal by its number, or by words such as "your lead has set a goal". A reply that describes the goal in other words, without the number, is not caught, and the reply to a file and the closing summary do not pass the check. Neither of those is given the goal any more.
+6. **The five rules.** The goal is taken out where it came in, and every read that hid a failure is corrected (1). One function reads the goals for these checks in a check-in, where there were two (2, 3). No list of words is added (4). The cases are in the specs that already covered this, for a reply, a shown draft, the notes and Ask, and the full test suite passes. It has not run with the real model yet (5).
+**Tell Hafsah this**: no privacy rule changes. The rule she set is now kept where it could fail before.
+
+**The name somebody gives when they join was lost (1 January 2027). Live behaviour. Local test branch, nothing merged.** Somebody added by their email address alone was called after that address, for example "A" for a@..., even after they typed their real name on joining.
+1. **The cause.** Adding somebody by address makes a sign-in for them, named after the address. Joining kept the typed name on that sign-in only when it was already tied to the check-in, and it is tied only after they join. So the typed name was kept in one place, and most pages read the other.
+2. **The fix.** Joining now finds their sign-in by the address the invitation went to, and keeps the name there too. Somebody who can already sign in is still never renamed through an invitation.
+3. **What it touches.** The board, reports, emails and Ask read that name. People who joined before this keep the name they have, and can change it in Settings.
+4. **The five rules.** The step that missed them is corrected, and no second place is made for a name (1, 2, 3). Nothing matches words (4). The spec for correcting a name on joining has both cases. It has not been tried on a running product yet (5).
+**Tell Hafsah this**: people added by email alone now appear under the name they give when they join.
+
+**A wait was put on the wrong person (1 January 2027). Live behaviour. Local test branch, nothing merged.** Priti was waiting on "the InfoSec contractor", and the lead's report said Priti was waiting on Daniel.
+1. **The cause.** The code that saves a wait looked for the letters of one name inside the other. The test people were on record as "A" and "B", and "contractor" has an "a" in it. It can happen to real people too: "HR" is inside "Christopher" and "IT" is inside "Titilayo".
+2. **The fix.** That code is deleted. A wait now uses the rule the rest of the product uses for who a name is. A first name, a last name, a full name, or a full name after a title is that person. Where two people share the name, nobody is guessed. Anybody else keeps the name they were given on the wait.
+3. **What else it touches.** The board, Today, Ask, reports and reminders read who a wait is on, so they change with it. The shared rule now also knows a last name alone and a full name after a title, so targets set in chat or read from a document match those too.
+4. **What it does not settle.** "Mr Ibrahim" is not matched to Musa Ibrahim, as before. Waits already saved on the wrong person are not changed.
+5. **The five rules.** The copy of the rule that caused it is gone (1, 2), and one rule is left (3). No list of words is used (4). The cases are in the two specs that already covered this, and it has not run with the real model yet (5).
+**Tell Hafsah this**: when somebody waits on HR, a supplier or anybody outside the check-in, the board now says so and does not name a colleague.
+
+**Advice for the lead was written where everybody reads it (1 January 2027). Live behaviour. Local test branch, nothing merged.** Daniel's own report said "The next step is for Maria Santos to meet with you within two weeks". Maria runs that check-in and had not said so.
+1. **The cause.** Two writers write where things stand, which everybody in a check-in reads. On 30 December one of them was told to recommend nothing there. The other, the team report, was still told to "recommend what to do next".
+2. **The fix.** Both writers are now given the same block, which says no next step is written there. The lead still gets next steps in their own judgement, whose instructions are unchanged, and a participant never reads that.
+3. **How often.** A word search found it in 2 of 29 participant reports on gemini-3.8-flash and 0 of 29 on the live model, which had the same instruction.
+4. **The five rules.** The instruction that caused it is gone (1). Two blocks became one, and no filter is added (2, 3). Nothing matches words (4). The spec now reads both writers' instructions, and this has not run with the real model yet (5).
+**Tell Hafsah this**: no privacy rule changes. What the lead is advised to do should no longer appear in what the team reads.
+
 **A message goes only to the person named (31 December 2026).** In the WhatsApp simulation, "Please tell Musa to send me the certificate for Kanem Sugar" was offered to Sani Umar, in 2 of 3 tries.
 1. **The cause.** The model is given a numbered list of the people the sender can write to and picks one. It was told to pick nobody when it cannot tell who a message is for, but not what to do when the person named is not on the list, so it picked somebody who was.
 2. **Why it matters.** Since pull request 554 every message waits for a yes, so nothing goes to the wrong person unasked. But somebody who says yes without reading the name would still send it to them.
@@ -227,7 +297,6 @@ What now works, each checked in a browser on the local test bed as the person wh
 - Joseph's reply on WhatsApp said Juja Hardware was "down from 20 units at the start of the week", which the record does not show. Engine work, not touched.
 - Voice input was never built. The prototype's Confirmed chip, "Read what he'll see", Change links, Opens at and Closes at, "Turn the link off" and the QR code in setup are still left out, as before.
 - Tests that were already failing and are not about this work: who-else-can-see-it (2), the-board-said-directly (4), no-new-class-without-a-shared-part, and the older audit specs listed before.
-
 
 **6 October, just after midnight. Tester A's final check of `2bd25a9e`.** The staging checks pass: all 361 migrations apply on a new database, the clean install and build pass, the production start check passes, and the API starts with every optional setting missing. The existing clients' checks read the same as at 20:00. But 7 API tests in 6 files fail on this commit. Six of them, in five files, are guard tests that the WhatsApp and release commits of 5 October tripped, plus the "try it alone" line that the screens workspace took out of the check-ins list. The sixth is the migration count in `existing-clients-carry-on.spec.ts`, 83 where there are now 84. The details are in `docs/staging-compatibility.md` section 8 and `docs/existing-users.md` section 10.
 
@@ -1527,7 +1596,6 @@ My recommendations, for Hafsah to decide:
 **Patterns are not steady from run to run.** Across all 24 scenarios, only 15% of the person-and-pattern findings in run-19 appeared again in run-20. The lead's marks and self-learning are built to work on this, but the detector itself, and what the test personas say, should be looked at before patterns reach anyone live.
 
 ### Needs Hafsah
-
 
 1. **Switching off the old context chat.** Everything the doors decide matches in the live proof. Two differences remain, both the model reading a success statement differently. On your word it is switched off.
 2. **The six disagreements between decisions**, listed under Hafsah's second set of answers, each with how it is being handled.

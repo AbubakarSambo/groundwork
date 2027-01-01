@@ -187,6 +187,10 @@ function withoutOtherPeoplesRatings<T extends Record<string, any>>(
      everybody else, so a member's API call never carries it (the-four-reports, leadOnly). */
   if (engagement) {
     for (const [field, placed] of Object.entries(WHERE_IT_BELONGS)) if (placed.leadOnly) delete engagement[field];
+    /* NOR WHAT CAME FROM SOMEBODY ELSE'S CHECK-IN (1 January 2027). Tunde's report carried the last question put to Ada in Ada's own check-in ("what ... will you
+       put in front of you so this does not stay unsaid?", session2Focus), whose document notes flagged a tension (docStatus), and that
+       somebody had said a thing was hard (difficultyDisclosures). No page shows these, so nobody saw that they were sent. */
+    for (const field of ['session2Focus', 'docStatus', 'difficultyDisclosures']) delete engagement[field];
   }
 
   /* Concerns about people. Not a participant's to read about anyone, including themselves - a

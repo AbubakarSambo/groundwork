@@ -117,18 +117,15 @@ const THE_NAMED_PATTERNS: [string, string][] = [
   ['M1', 'Directional Executor'],
   ['M1+', 'Verified Delivery'],
   ['M2', 'Velocity Multiplier'],
-  ['M2+', 'Force Multiplier'],
   ['M3', 'Catalyst'],
   ['M3+', 'High Leverage Catalyst'],
   ['M4', 'Invisible Backbone'],
-  ['M4+', 'Invisible Backbone Surfaced'],
   ['N1', 'Strategic Narrator'],
   ['N2', 'Process Generator'],
   ['N3', 'Visibility Optimiser'],
   ['R1', 'Dependency Bottleneck'],
   ['R2', 'Ambiguity Generator'],
   ['R3', 'Trust Anchor'],
-  ['R3+', 'Trust Anchor'],
   ['R4', 'Relationship Drift'],
 ];
 

@@ -32,6 +32,9 @@ export function theDay(d: Date | string, zone?: string): string {
   return whenItWas(new Date(d), 'weekdayAndDay', zone);
 }
 
+/** What day it is, with its year: on 1 January 2027 a closing summary was told only "Friday 1 January", and gave December's days as 2020. Every model told the day is told it here. */
+export const todayIs = (now: Date, zone?: string): string => `TODAY IS ${theDay(now, zone)} ${new Date(dayIn(now, zone)).getUTCFullYear()}.`;
+
 /**
  * The line that tells the model what day it is, and how to count a day somebody named. `openedOn` is the day this session opened, the period
  * it is for (channels month, run 11, R11-19): Zawadi's Friday spending check-in opened on Friday 5 February, she answered "KES 74,200" on
@@ -44,7 +47,7 @@ export function todayForTheModel(now: Date, zone?: string, openedOn?: Date | str
     ? `This check-in is the one that opened on ${theDay(opened, zone)}, and what they tell you in it is for that period unless they say it is for another.`
     : null;
   return [
-    `TODAY IS ${theDay(now, zone)}.`,
+    todayIs(now, zone),
     ...(theSession ? [theSession] : []),
     `Each earlier thing below says the day it was said. ${A_DAY_IN_A_SENTENCE}`,
     'Never ask what happened on a day that has not come yet, and never say something was missed or late before its day has passed.',

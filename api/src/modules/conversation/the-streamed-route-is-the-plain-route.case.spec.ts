@@ -14,6 +14,9 @@ const SRC = readFileSync(join(__dirname, 'conversation.service.ts'), 'utf8')
  * out on the stream as the model wrote them, because the stream was a copy of the plain route that
  * never got the second tries. The runs measured the plain route; people used the stream.
  */
+/* The draft reads the goals not told yet before it shows a word (1 January 2027), so a service built by hand is given none. */
+const noGoals = { personObjective: { findMany: async () => [] } };
+
 describe('the streamed route is the plain route', () => {
   it('runs sendMessage itself, and has no model call or write of its own', () => {
     expect(theStreamedRouteRunsThePlainRoute(SRC)).toBe(true);
@@ -69,9 +72,24 @@ describe('the streamed route is the plain route', () => {
     await expect(run(svc)).rejects.toThrow('refused');
   });
 
+  it('a sentence that names a goal the lead has not told them about is never shown, and nothing is shown where the goals cannot be read', async () => {
+    const svc = Object.create(ConversationService.prototype) as any;
+    svc.anthropic = { respondStream: async function* () { yield 'How will you get to 40 by Friday? '; yield 'What moved this week?'; } };
+    svc._knownForThisTurn = new Map(); svc._theirEarlierWordsForThisTurn = new Map();
+    svc.prisma = { personObjective: { findMany: async () => [{ text: 'Hit 40 stock counts by Friday', target: '40', authoredBy: 'LEAD', awareness: 'NOT_TOLD' }] } };
+    const shown: string[] = [];
+    await svc.streamTheDraft({ id: 'c-1' }, 'system', [], [], 'hi', (t: string) => shown.push(t));
+    expect(shown.join('')).not.toContain('40');
+    svc.prisma = { personObjective: { findMany: async () => { throw new Error('the database is away'); } } };
+    shown.length = 0;
+    await expect(svc.streamTheDraft({ id: 'c-1' }, 'system', [], [], 'hi', (t: string) => shown.push(t))).rejects.toThrow('the database is away');
+    expect(shown).toEqual([]);
+  });
+
   it('shows the draft through the same sentence gate, with the close marker held back', async () => {
     const svc = Object.create(ConversationService.prototype) as any;
     svc.anthropic = { respondStream: async function* () { yield 'What moved '; yield 'this week?'; } };
+    svc.prisma = noGoals;
     svc._knownForThisTurn = new Map(); svc._theirEarlierWordsForThisTurn = new Map();
     const shown: string[] = [];
     const raw = await svc.streamTheDraft({ id: 'c-1' }, 'system', [], [], 'hi', (t: string) => shown.push(t));
@@ -88,6 +106,7 @@ describe('a stream that fails is asked for again the plain way', () => {
       respondStream: async function* () { throw new Error('Gemini respondStream() did not open after 20s'); },
       respond: async () => 'What moved this week?',
     };
+    svc.prisma = noGoals;
     svc._knownForThisTurn = new Map(); svc._theirEarlierWordsForThisTurn = new Map();
     const shown: string[] = [];
     const raw = await svc.streamTheDraft({ id: 'c-1' }, 'system', [], [], 'hi', (t: string) => shown.push(t));
@@ -102,6 +121,7 @@ describe('a stream that fails is asked for again the plain way', () => {
       respondStream: async function* () { throw new Error('fetch failed'); },
       respond: async () => { throw new Error('busy'); },
     };
+    svc.prisma = noGoals;
     svc._knownForThisTurn = new Map(); svc._theirEarlierWordsForThisTurn = new Map();
     await expect(svc.streamTheDraft({ id: 'c-1' }, 'system', [], [], 'hi', () => undefined)).rejects.toThrow('busy');
   });

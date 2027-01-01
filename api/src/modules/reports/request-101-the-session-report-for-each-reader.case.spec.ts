@@ -88,7 +88,14 @@ describe('request 101 (d): the reader is "you" about themselves', () => {
     expect(read.strings.join(' ')).toMatch(/Amani Wekesa is waiting on you for/);
   });
 
-  it.each([['Amani, a participant', 'u-amani'], ['Juma, an admin who only reads', 'u-juma'], ['Grace, the admin who set it up', 'u-grace']])(
+  /* Changed 1 January 2027: what would settle a difference is the lead's and the admins' to read, never a team member's. */
+  it('Amani, a participant, reads that they differ, and not what would settle it', async () => {
+    const read = await bothSessionsAs('sales', 'u-amani');
+    expect(read.strings.join(' ')).not.toMatch(/makes? a decision on the discount/i);
+    expect(read.one.whereThingsStand.openWithReasons.length).toBeGreaterThan(0);
+  });
+
+  it.each([['Juma, an admin who only reads', 'u-juma'], ['Grace, the admin who set it up', 'u-grace']])(
     '%s reads Rukia by her name, since it is not about them',
     async (_who, userId) => {
       const read = await bothSessionsAs('sales', userId);

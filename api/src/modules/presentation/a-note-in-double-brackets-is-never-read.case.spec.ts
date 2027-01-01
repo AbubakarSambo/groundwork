@@ -49,6 +49,7 @@ describe('on every route', () => {
   it('the stream never shows any of the note while it is being written', async () => {
     for (const s of SEEN) {
       const svc = Object.create(ConversationService.prototype) as any;
+      svc.prisma = { personObjective: { findMany: async () => [] } };
       svc.anthropic = { respondStream: async function* () { for (let i = 0; i < s.length; i += 7) yield s.slice(i, i + 7); } };
       svc._knownForThisTurn = new Map(); svc._theirEarlierWordsForThisTurn = new Map();
       const shown: string[] = [];

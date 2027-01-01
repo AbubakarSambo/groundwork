@@ -41,7 +41,7 @@ describe('what this person said last time, with its day, under today', () => {
       saidLastTime: ['I chased their HR manager about them yesterday.'], saidLastTimeOn: [at('2026-10-13T03:30:57Z')],
     });
     /* Changed 21 December (fix plan 16, V5): the check-in reads the one instruction for days, A_DAY_IN_A_SENTENCE, in place of its own sentence. */
-    expect(block.startsWith(`TODAY IS Wednesday 14 October. Each earlier thing below says the day it was said. ${A_DAY_IN_A_SENTENCE}`)).toBe(true);
+    expect(block.startsWith(`TODAY IS Wednesday 14 October 2026. Each earlier thing below says the day it was said. ${A_DAY_IN_A_SENTENCE}`)).toBe(true);
     expect(block).toContain('a weekday alone in something that has already happened, such as "it burnt out on Wednesday", is the one before the day it was said');
     expect(block).toContain('- On Tuesday 13 October they said "I chased their HR manager about them yesterday." ("yesterday" there is Monday 12 October.)');
   });
@@ -54,7 +54,7 @@ describe('what this person said last time, with its day, under today', () => {
 describe('the day this session opened, said beside today', () => {
   it("Saturday's answer is read as Friday 5 February's", () => {
     const block = whatTheRecordAlreadyHolds({ targets: [], inTheWay: [], saidLastTime: [], now: at('2027-02-06T06:00:08Z'), zone: ZONE, sayToday: true, sessionOpenedOn: at('2027-02-05T05:00:00Z') });
-    expect(block.startsWith('TODAY IS Saturday 6 February. This check-in is the one that opened on Friday 5 February, and what they tell you in it is for that period unless they say it is for another.')).toBe(true);
+    expect(block.startsWith('TODAY IS Saturday 6 February 2027. This check-in is the one that opened on Friday 5 February, and what they tell you in it is for that period unless they say it is for another.')).toBe(true);
   });
   it('a session that opened today says nothing more', () => {
     const block = whatTheRecordAlreadyHolds({ targets: [], inTheWay: [], saidLastTime: [], now: at('2027-02-05T13:30:00Z'), zone: ZONE, sayToday: true, sessionOpenedOn: at('2027-02-05T05:00:00Z') });
@@ -115,7 +115,7 @@ describe('the days named in the check-in in hand, counted from the day they were
       ],
     });
     console.log(`WHAT THE MODEL IS HANDED\n${block}`);
-    expect(block.startsWith('TODAY IS Saturday 16 January.')).toBe(true);
+    expect(block.startsWith('TODAY IS Saturday 16 January 2027.')).toBe(true);
     expect(block).toContain('THE DAYS THEY HAVE NAMED IN THIS CHECK-IN');
     expect(block).toContain('"Thursday" there is Thursday 14 January if it came before they said it, or Thursday 21 January if after');
     /* A line that names no day is in the conversation already and is not given again. */

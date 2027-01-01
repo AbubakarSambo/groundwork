@@ -24,6 +24,11 @@ describe('what Tobi owes', () => {
     expect((await withoutCommitmentsFromGoalsNotToldYet(prisma, rows)).map((r) => r.text)).toEqual(['Send the Westgate quote', 'Call Mama Fresh']);
   });
 
+  it('is never read as "none not told" when the goals cannot be read', async () => {
+    const away: any = { personObjective: { findMany: async () => { throw new Error('the database is away'); } } };
+    await expect(withoutCommitmentsFromGoalsNotToldYet(away, rows)).rejects.toThrow('the database is away');
+  });
+
   it('is left out of his own record', async () => {
     const p: any = {
       ...prisma,
