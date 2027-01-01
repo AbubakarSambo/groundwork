@@ -47,7 +47,7 @@ jobs:
         env:
           POSTGRES_USER: groundwork
           POSTGRES_PASSWORD: groundwork
-          POSTGRES_DB: groundwork_eval
+          POSTGRES_DB: gw_sweep_eval
         ports:
           - 5432:5432
         options: >-
@@ -57,8 +57,10 @@ jobs:
           --health-retries 10
 
     env:
-      DATABASE_URL: postgresql://groundwork:groundwork@127.0.0.1:5432/groundwork_eval
+      DATABASE_URL: postgresql://groundwork:groundwork@127.0.0.1:5432/gw_sweep_eval
       NODE_ENV: development
+      # Only this branch: the short conversation (the-lean-conversation.ts) against today's, on a test database.
+      GW_LEAN_CONVERSATION: ${{ matrix.code == 'this change' && '1' || '' }}
       TZ: UTC
       PORT: "3000"
       CORS_ORIGINS: http://127.0.0.1:5173
