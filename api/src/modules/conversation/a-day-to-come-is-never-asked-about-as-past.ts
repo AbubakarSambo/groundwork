@@ -81,8 +81,9 @@ export function withNoPastQuestionAboutADayToCome(reply: string, earlier: readon
     /* Put back with its date: "on Friday" is "on Friday 16 October", where that Friday is still to come. Never inside quotation marks:
        a quotation is their words as they wrote them (D-02-R3-01: Achieng's "on Wednesday", a day gone by, was quoted back to her as
        "on Wednesday 20 January", a day she never wrote, because another line of hers named a Wednesday to come). A sentence that already
-       says a date needs none: "Tuesday afternoon, 12 January" went to Tunde as "Tuesday 12 January afternoon, 12 January". */
-    if (named.length && !A_DATE.test(s)) {
+       says a date needs none: "Tuesday afternoon, 12 January" went to Tunde as "Tuesday 12 January afternoon, 12 January". A question goes
+       as it was written: "Which Tuesday are you going to call?" went out as "Which Tuesday 5 January are you going to call?", ten turns running. */
+    if (named.length && !A_DATE.test(s) && !/\?\s*$/.test(s)) {
       const [dated] = outsideTheirQuotes(s, startsInAQuote, (part) => part.replace(A_WEEKDAY, (w: string) => {
         const at = said.get(w.toLowerCase());
         if (!at || at <= today) return w;
