@@ -33,6 +33,16 @@ describe('a sentence that already says the date is never given it twice (Tunde, 
   });
 });
 
+describe('a question about a day to come', () => {
+  const HERS = [{ content: 'My contact has not replied. I will call him on Tuesday.', at: '2026-12-31T16:30:00Z' }];
+  const read = (said: string, questionsAsWritten?: boolean) => withNoPastQuestionAboutADayToCome(said, HERS, new Date('2026-12-31T16:35:00Z'), { questionsAsWritten }).text;
+  it('is given its date, and goes as it was written only where that is asked for', () => {
+    expect(read('Which Tuesday are you going to call him?')).toBe('Which Tuesday 5 January are you going to call him?');
+    expect(read('Which Tuesday are you going to call him?', true)).toBe('Which Tuesday are you going to call him?');
+    expect(read('You will call him on Tuesday.', true)).toBe('You will call him on Tuesday 5 January.');
+  });
+});
+
 describe('Mercy, Wednesday 14 October', () => {
   const MERCY_THAT_MORNING = [{ content: "I need to get samples to Peter at Tuskys Westgate. Joseph said he'd have them for me on Thursday.", at: '2026-10-14T06:31:30.000Z' }];
   const SENT = 'Last time you mentioned needing to get samples to Peter at Tuskys Westgate, and that Joseph would have them for you on Thursday. What happened with that?';

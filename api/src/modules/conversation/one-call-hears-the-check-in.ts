@@ -37,7 +37,7 @@ export const THE_ONE_TURN_SCHEMA = {
       they_mean: { type: 'string', description: 'What their last message means, read beside your last question and the whole conversation, in one plain sentence.' },
       items: {
         type: 'array',
-        description: 'The things your list does not have yet, and the things their last message changes, one entry for each. Leave out a thing that stays as your list has it. Two names for one thing are one entry.',
+        description: 'Everything they are handling, one entry for each separate thing, written from the whole conversation. Two names for one thing are one entry.',
         items: {
           type: 'object',
           properties: {
@@ -45,7 +45,7 @@ export const THE_ONE_TURN_SCHEMA = {
             item: { type: 'string', description: 'What it is, in a few words.' },
             known: {
               type: 'array',
-              description: 'Each thing they have said about it in the whole conversation. What they have since put right is left out.',
+              description: 'Each thing they have said about it, in any message. What they have since put right is left out.',
               items: {
                 type: 'object',
                 properties: {
@@ -116,7 +116,7 @@ export function theListSoFar(soFar: WhatWeHave | null): string {
     return [`${i.id}, ${i.item}.`, known.length ? `They said: ${known.join(' ')}` : '', i.notKnown.length ? `They cannot say: ${i.notKnown.join('; ')}.` : '', i.stillOpen.length ? `Still open: ${i.stillOpen.join('; ')}.` : ''].filter(Boolean).join(' ');
   });
   return [
-    'YOUR LIST SO FAR, from before their last message. Keep each id. What you leave out of items stays as it is here.',
+    'YOUR LIST SO FAR, from before their last message. Keep each id, and bring the list up to date from the whole conversation.',
     ...lines,
     put.length ? `ALREADY ASKED, answered or not, and never asked again: ${put.map((p) => `${p.item || 'no one thing'} ${p.asks}`).join('; ')}.` : '',
   ].filter(Boolean).join('\n');
@@ -211,8 +211,8 @@ function asTheyWroteIt(words: string, theirMessages: readonly string[]): string 
 }
 
 /**
- * THE LIST AS IT IS KEPT on the check-in. The call writes only the things a message adds or changes, each one whole, and that entry takes the place
- * of the one before it, so nothing is added twice and nobody waits for the rest to be written out again. What is known is kept
+ * THE LIST AS IT IS KEPT on the check-in. It is written whole each time, from the whole chat, so nothing is added twice, and nothing stays open
+ * after it was answered: kept from one message to the next, an old "still open" could be asked for again (1 January 2027). What is known is kept
  * only in words they wrote: the assessment reads those as its draft, and words somebody asks to have taken out are found by them
  * (what-was-meant-for-them-only.ts).
  */
@@ -222,12 +222,9 @@ export function withTheList(before: WhatWeHave | null, turn: TheOneTurn, theirMe
     const said = asTheyWroteIt(String(k.words), theirMessages);
     return said ? [{ id: `${i.id}-${n + 1}`, item: i.id, kind: 'FACT' as const, said, number: k.number || null, date: k.date || null, owner: k.owner || null, session }] : [];
   }));
-  const written = new Map(turn.items.map(({ id, item, notKnown, stillOpen }) => [id, { id, item, notKnown, stillOpen }]));
-  const had = state.items ?? [];
   return {
-    ...state, answers: theirMessages.length,
-    claims: [...state.claims.filter((c) => !written.has(c.item ?? '')), ...claims],
-    items: [...had.map((i) => written.get(i.id) ?? i), ...[...written.values()].filter((i) => !had.some((h) => h.id === i.id))],
+    ...state, claims, answers: theirMessages.length,
+    items: turn.items.map(({ id, item, notKnown, stillOpen }) => ({ id, item, notKnown, stillOpen })),
     put: [...(state.put ?? []), ...(wasPut ? turn.put : [])],
   };
 }

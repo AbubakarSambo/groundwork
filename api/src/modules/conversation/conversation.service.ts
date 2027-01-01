@@ -1982,7 +1982,7 @@ export class ConversationService {
    * `why` collects, for the model, the reason for each cut a guard made here (WHY_IT_WAS_CUT), so a turn a guard left with nothing to answer is
    * asked for once more with that reason, never filled with fixed words (Halden round 3, group 12 review). See sendMessage, "never sent".
    */
-  private async theTurnAsItIsSaved(checkIn: { groundId?: string; participant?: { partyType?: PartyType } }, raw: string, why: string[] = []): Promise<string> {
+  private async theTurnAsItIsSaved(checkIn: { groundId?: string; participant?: { partyType?: PartyType } }, raw: string, why: string[] = [], oneCall = false): Promise<string> {
     const because = (cut: unknown[] | boolean, reason: string) => { if ((Array.isArray(cut) ? cut.length : cut) && !why.includes(reason)) why.push(reason); };
     /* NO INTERNAL NAME, LAST OF ALL HERE TOO: every saved turn comes through (night quality run 2, "NEW_PROJECT"). */
     raw = aPersonNeverReadsAnInternalName(raw, `check-in ${(checkIn as any)?.id ?? ''} turn`, this.logger);
@@ -2067,7 +2067,7 @@ export class ConversationService {
       if ((checkIn as any)?.participantId && /\b(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i.test(raw)) {
         const theirs: AnEarlierWord[] = await (this.prisma.conversationTurn?.findMany?.({ where: { role: TurnRole.PERSON, checkIn: { participantId: (checkIn as any).participantId } }, select: { content: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 200 }) ?? Promise.resolve([]))
           .then((rows: any[]) => (rows ?? []).map((r) => ({ content: r.content ?? '', at: r.createdAt }))).catch(() => [] as AnEarlierWord[]);
-        const notYet = withNoPastQuestionAboutADayToCome(raw, theirs, new Date());
+        const notYet = withNoPastQuestionAboutADayToCome(raw, theirs, new Date(), { questionsAsWritten: oneCall });
         because(notYet.cut, WHY_IT_WAS_CUT.aDayToCome);
         for (const c of notYet.cut) this.logger.warn(`Check-in ${(checkIn as any).id}: cut a question about a day that has not come: "${c.slice(0, 160)}"`);
         raw = notYet.text;
@@ -3192,7 +3192,7 @@ export class ConversationService {
         const again = this.withTheLeadsQuestionsWhereMarked(checkIn.id, await this.aSecondTry(checkIn.id, systemNow, instruction, history, oneCall).catch(() => ''));
         if (!forHumans(again).trim()) return { text: '', closes: false, askedTheRole: false };
         const second = screen(withoutQuotesTheyDidNotSay(forHumans(again), quotable), known, readerName, conversationSoFar).text;
-        return { text: await this.theTurnAsItIsSaved(checkIn as any, second), closes: textHadCloseMarker(again), askedTheRole: theModelSaidItAskedTheRole(again) };
+        return { text: await this.theTurnAsItIsSaved(checkIn as any, second, [], oneCall), closes: textHadCloseMarker(again), askedTheRole: theModelSaidItAskedTheRole(again) };
       };
       /*
        * IT IS WRITTEN DOWN, NOT ASKED AGAIN. See DELETES_WHAT_IT_FINDS in the gate for the whole
@@ -4029,7 +4029,7 @@ export class ConversationService {
         if (where?.replaceTheReply) itAskedTheRole = false;
       }
       hadCloseMarker = stripped.hadMarker;
-      reply = await this.theTurnAsItIsSaved(checkIn as any, reply, whyTheGuardsCut);
+      reply = await this.theTurnAsItIsSaved(checkIn as any, reply, whyTheGuardsCut, oneCall);
       /* AND NEVER THE QUESTION THEY WERE ASKED ON THE TURN BEFORE, read on the text that is saved (Drop Access, items 26 to 28). */
       if (!oneCall && !endsOnTheClose(reply)) {
         /* Nor a question asked and answered earlier in this check-in (Hafsah, 19 October, point 3). */

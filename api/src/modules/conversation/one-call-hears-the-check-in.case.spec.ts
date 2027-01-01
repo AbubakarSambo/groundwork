@@ -26,8 +26,8 @@ const closing = { next: { item: '', asks: ['nothing'] }, reply: 'Thank you, that
 
 const SAID = 'Batch 7 is with the Assistant Director. Batch 8 is with the Minister.';
 /** Musa's check-in, with what the one call gives on each ask. `soFar` is the list kept before this message. */
-function musa(message: string, gives: (Record<string, unknown> | null)[], o: { soFar?: any; readBack?: boolean; asked?: string; earlier?: string } = {}) {
-  const it = aCheckIn(['The other way of writing a reply was used. What is next?'], {}, { user: { firstName: 'Musa', lastName: 'Bello' } });
+function musa(message: string, gives: (Record<string, unknown> | null)[], o: { soFar?: any; readBack?: boolean; asked?: string; earlier?: string; otherWriter?: string } = {}) {
+  const it = aCheckIn([o.otherWriter ?? 'The other way of writing a reply was used. What is next?'], {}, { user: { firstName: 'Musa', lastName: 'Bello' } });
   const s: any = it.service;
   const turns: any[] = [
     { id: 'a0', role: 'AI', content: 'What do you do here?' }, { id: 'b0', role: 'PERSON', content: 'I handle the duty exemptions.' },
@@ -216,6 +216,23 @@ describe('the checks that protect somebody still run on its reply', () => {
   });
 });
 
+/* "Which Tuesday are you going to call?" went out as "Which Tuesday 5 January are you going to call?". The live conversation is not changed until Hafsah says yes. */
+describe('a question about a weekday they named, still to come', () => {
+  const inThreeDays = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'Africa/Nairobi' }).format(new Date(Date.now() + 3 * 86_400_000));
+  const question = `Which ${inThreeDays} are you going to call him?`;
+  const earlier = `My contact has not replied. I will call him on ${inThreeDays}.`;
+  afterEach(switchOff);
+
+  it('goes as it was written where one call hears the check-in', async () => {
+    switchOn();
+    expect((await musa('He is at SON.', [turnOf({ next: { item: 'i1', asks: ['by_when'] }, reply: question })], { earlier }).send()).reply).toBe(question);
+  });
+  it('and everywhere else is given its date, as before', async () => {
+    const { reply } = await musa('He is at SON.', [null], { earlier, otherWriter: question }).send();
+    expect(reply).toMatch(new RegExp(`^Which ${inThreeDays} \\d{1,2} [A-Z][a-z]+ are you going to call him\\?$`));
+  });
+});
+
 describe('with the switch off', () => {
   it('the one call is never made, and the message is noted as before', async () => {
     const h = musa('I do not know.', [turnOf()]);
@@ -234,20 +251,17 @@ describe('what the call is asked for and how it is read', () => {
     expect(order.indexOf('next')).toBeLessThan(order.indexOf('reply'));
   });
 
-  it('only what a message changes is written again: the rest of the list stays, and a thing put right is not kept twice', () => {
+  /* Halima said "no date given" and was asked whether there was a date. A thing left out of the answer used to keep what was still open about it. */
+  it('the list is written whole each time: nothing stays open from the list before, and a thing put right is not kept twice', () => {
     const turn = (items: any[]): any => ({ raw: '', put: [], asksNothing: false, correctedYou: false, ends: false, items });
-    const theirs = ['Batch 7 is with the Director. They want it by Wednesday.', 'No, by Friday.'];
-    const before = withTheList(null, turn([
-      { id: 'i1', item: 'Batch 7', notKnown: [], stillOpen: ['since when'], known: [{ words: 'Batch 7 is with the Director' }] },
-      { id: 'i2', item: 'the letter', notKnown: [], stillOpen: [], known: [{ words: 'They want it by Wednesday' }] },
-    ]), theirs, 1, false);
-    const after = withTheList(before, turn([
-      { id: 'i2', item: 'the letter', notKnown: ['who signs'], stillOpen: [], known: [{ words: 'by Friday' }] },
-      { id: 'i3', item: 'the photo', notKnown: [], stillOpen: [], known: [] },
-    ]), theirs, 1, false);
-    expect(after.items!.map((i) => i.id)).toEqual(['i1', 'i2', 'i3']);
-    expect(after.items![0].stillOpen).toEqual(['since when']);
-    expect(after.claims.map((c) => [c.item, c.said])).toEqual([['i1', 'Batch 7 is with the Director'], ['i2', 'by Friday']]);
+    const theirs = ['The Journalists want a sponsor, no date given. The letter is due by Wednesday.', 'No, by Friday.'];
+    const before = withTheList(null, turn([{ id: 'i1', item: 'the Journalists', notKnown: [], stillOpen: ['a date'], known: [] }, { id: 'i2', item: 'the letter', notKnown: [], stillOpen: [], known: [{ words: 'due by Wednesday' }] }]), theirs, 1, false);
+    const after = withTheList(before, turn([{ id: 'i1', item: 'the Journalists', notKnown: [], stillOpen: [], known: [{ words: 'no date given' }] }, { id: 'i2', item: 'the letter', notKnown: [], stillOpen: [], known: [{ words: 'by Friday' }] }]), theirs, 1, false);
+    expect(after.items!.flatMap((i) => i.stillOpen)).toEqual([]);
+    expect(after.claims.map((c) => c.said)).toEqual(['no date given', 'by Friday']);
+    expect(withTheList(before, turn([]), theirs, 1, false).items).toEqual([]);
+    expect(THE_ONE_TURN_SCHEMA.input_schema.properties.items.description).toMatch(/^Everything they are handling/);
+    expect(theListSoFar(before)).toContain('bring the list up to date from the whole conversation');
   });
 
   it('a new list replaces the old one, so nothing is kept twice, and only a question that reached them counts as asked', async () => {
