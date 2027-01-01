@@ -153,6 +153,7 @@ api/journey/the-suite/*
 api/journey/whatsapp/*
 !api/journey/whatsapp/run.ts
 !api/journey/whatsapp/how-it-went.ts
+!api/journey/whatsapp/how-it-went.spec.ts
 !api/journey/whatsapp/score.ts
 
 # Audit and fix-plan working notes. Written while reading the product, kept on disk, never in a PR:

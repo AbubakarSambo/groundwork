@@ -12,8 +12,8 @@ export function theMessagesIn(chat: string): Message[] {
 }
 
 const words = (q: string) => new Set(q.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []);
-/** What the played officers are handling. The same words about another of these ("the next step for Batch 7", "for Batch 8") are another question. */
-const THE_THINGS = [/Batch 7|902-34/i, /Batch 8|902-35/i, /fertili[sz]er|Batch 2|901-21/i, /Kanem Sugar|revalidation|903-05/i, /SONCAP|\bSON\b|screenshots/i, /Ministry of Trade|policy meeting/i, /Journalists|football|sponsor/i, /Senate/i, /House Committee|safety/i];
+/** What the played officers are handling. The same words about another of these ("the next step for Batch 7", "for Batch 8") are another question. Each is known by words that can be said of none of the others: any of them can be "a new application or a revalidation". */
+const THE_THINGS = [/Batch 7|902-34/i, /Batch 8|902-35/i, /fertili[sz]er|Batch 2|901-21/i, /Kanem Sugar|903-05/i, /SONCAP|\bSON\b|screenshots/i, /Ministry of Trade|policy meeting/i, /Journalists|football|sponsor/i, /Senate/i, /House Committee|safety/i];
 function aboutOtherThings(a: string, b: string): boolean {
   const x = THE_THINGS.filter((t) => t.test(a)), y = THE_THINGS.filter((t) => t.test(b));
   return !!x.length && !!y.length && !x.some((t) => y.includes(t));
