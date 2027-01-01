@@ -199,13 +199,22 @@ describe('the last message before the close is written by the model, from what t
   const { theLastMessageToWrite } = require('./the-read-back');
   const josephs = [{ id: 'c-j#a', says: 'You said that everything is good on your side and progress is fine.' }, { id: 'c-j#b', says: 'You said you will give a fuller update next week.' }];
   const told: string = theLastMessageToWrite(josephs);
+  /* "Nothing specific came in this time" closed a full check-in about what two founders each understood their part to be (1 January 2027). */
+  it('neither closing instruction offers to say that nothing came in, and both count what somebody understands or expects', () => {
+    const { THE_WHOLE_SAID_BACK } = require('./the-read-back');
+    for (const words of [told, THE_WHOLE_SAID_BACK as string]) {
+      expect(words).not.toContain('nothing specific');
+      expect(words).toContain('So does what they understand, expect, rely on somebody for, worry about or have not agreed yet');
+    }
+  });
   it('hands the model his lines, and asks it to write the message itself', () => {
     expect(told).toContain('- You said that everything is good on your side and progress is fine.');
     expect(told).toContain('- You said you will give a fuller update next week.');
     expect(told).toContain('Write your last message before the close, in your own words');
   });
   it('a vague check-in gets an easy question from the record or a plain close, never the fixed question', () => {
-    expect(told).toContain('If nothing specific came in');
+    /* Changed 1 January 2027: what counts is what they said, not a judgement that it was not specific (see below). */
+    expect(told).toContain('If all they said is that things are fine, or that they will say more later');
     expect(told).toContain('ask one specific question that is easy to answer, drawn from what the record holds about their work, or end the session plainly');
     expect(told).not.toContain('Is anything wrong? Tell me and I will put it right.');
   });

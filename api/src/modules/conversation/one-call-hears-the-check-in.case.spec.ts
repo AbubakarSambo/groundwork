@@ -192,6 +192,22 @@ describe('the one rule for the ending', () => {
   });
 });
 
+/* A lead's own long answer about being pushed out of their company was met with "That is a lot to read. ... paste it into Ask" (1 January 2027). */
+describe('a long answer from whoever runs the check-in', () => {
+  afterEach(switchOff);
+  const long = 'I need to have a clear conversation about who decides on the product. '.repeat(8);
+  for (const one of [true, false]) {
+    it(`is taken as their answer where ${one ? 'one call hears it' : 'people are today'}`, async () => {
+      if (one) switchOn();
+      const h = musa(long, [turnOf()], { otherWriter: 'Since when has Batch 7 been with them?' });
+      const find = h.s.prisma.checkIn.findUnique;
+      h.s.prisma.checkIn.findUnique = jest.fn(async (q: any) => { const row = await find(q); return { ...row, participant: { ...row.participant, partyType: 'INITIATOR' } }; });
+      expect((await h.send()).reply).toBe('Since when has Batch 7 been with them?');
+      expect(h.turns.some((t) => t.role === 'PERSON' && t.content === long.trim() || t.content === long)).toBe(true);
+    });
+  }
+});
+
 describe('the checks that protect somebody still run on its reply', () => {
   beforeEach(switchOn);
   afterEach(switchOff);

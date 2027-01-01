@@ -385,9 +385,6 @@ import { theSameMeasure } from '../grounds/a-dump-is-many-things';
 import { aRoleInTheirOwnWords } from '../grounds/the-leads-words-about-someone';
 import { withoutBankDetails } from '../documents/bank-details-are-never-kept';
 import { writeADocumentsNumbers } from '../documents/write-a-documents-numbers';
-import { contextIsInAskGroundwork } from '../admin/what-is-hidden-at-release';
-import { askNameOf } from '../assistant/ask-name';
-import { whereToTakeALongPaste } from './a-long-paste-from-the-lead-has-a-better-door';
 import { notToldYet } from '../grounds/a-goal-not-told-stays-with-the-lead';
 import { wordTheAreaOfAGoal, areaOfGoalOrFallback } from '../grounds/the-area-of-a-goal-is-worded-once';
 import { saysWhatAnUntoldGoalWithholds, withoutWhatAnUntoldGoalWithholds, IT_NAMED_THE_UNTOLD_NUMBER, type AnUntoldGoal } from './an-untold-goals-number-is-not-said';
@@ -4316,19 +4313,12 @@ export class ConversationService {
      * was asked. See whatTheDocumentWaitsFor.
      */
     const tookTheNumbers = await this.whatTheDocumentWaitsFor(checkIn as any, message);
-    /* A long paste from the lead is kept as their words, and they are told where it can be put on the check-in. */
-    const whereToTakeIt = whereToTakeALongPaste({
-      isTheLead: checkIn.participant?.partyType === PartyType.INITIATOR,
-      message,
-      askGroundworkTakesContext: await contextIsInAskGroundwork(this.prisma).catch(() => false),
-      ask: await askNameOf(this.prisma, (await this.prisma.ground.findUnique({ where: { id: checkIn.groundId }, select: { organizationId: true } }).catch(() => null))?.organizationId),
-    });
     /*
      * AND WHAT WE SAID BEFORE THE MODEL SPOKE IS KEPT IN THE TURN, so the transcript holds it too. The
      * streamed route always did this ("nine targets were written and the screen said only 'Right.
      * The Q4 targets are clear.'"); since both routes are one, this is where it happens for both.
      */
-    const ourOwnWords = [contextNotSaid, tookTheNumbers, whereToTakeIt, offerAnswered.weSay].filter(Boolean).join('\n\n');
+    const ourOwnWords = [contextNotSaid, tookTheNumbers, offerAnswered.weSay].filter(Boolean).join('\n\n');
     if (ourOwnWords) {
       aiTurn = changed({ content: `${ourOwnWords}\n\n${aiTurn.content}` });
     }
@@ -4381,7 +4371,7 @@ export class ConversationService {
       { groundId: checkIn.groundId, startedFrom, participantId: (checkIn as any).participantId ?? null, message, sessionComplete },
     ) : {};
     const answer: any = {
-      reply: [contextNotSaid, tookTheNumbers, whereToTakeIt, offerAnswered.weSay, theReplyItself].filter(Boolean).join('\n\n'),
+      reply: [contextNotSaid, tookTheNumbers, offerAnswered.weSay, theReplyItself].filter(Boolean).join('\n\n'),
       sessionComplete,
       ...(idea.ideaOffer ? { ideaOffer: idea.ideaOffer } : {}),
       ...(request.requestOffer ? { requestOffer: request.requestOffer } : {}),
