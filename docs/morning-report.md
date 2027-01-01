@@ -1,5 +1,12 @@
 # Morning report
 
+**An answer is read with the question it answers (1 January 2027).** In the WhatsApp simulation, Groundwork asked for something it had already been told in about half the chats.
+1. **The cause.** After each answer, a step notes which of the lead's questions it answered. That step was never shown the question. So "I don't know" was noted as "cannot answer" for many things at once, once for 12 of 12, in nearly every saved run, and a short answer such as "the boss" was often not noted at all.
+2. **A second cause in the same step.** What counted as asked was what the plan had next, not what the message asked. When the model asked about something else, that was not counted, so it could be asked again.
+3. **The change.** The step now reads the message they were answering. It says what that message asked for, and "I don't know" counts for that alone.
+4. **The five rules.** The fix is where answers are noted, not one more check on the reply (1, 2). The message itself is the one source for what was asked, and the plan's guess is used only when that reading fails (3). The model does the reading, with no word lists (4). Cases are in the existing spec for this step (5).
+5. **What else it changes.** Things nobody asked about stay open, where before one "I don't know" closed them. A person who often does not know may be asked about more things.
+**Tell Hafsah this**: a short answer such as "I don't know" now closes only the question it answered.
 **A message goes only to the person named (31 December 2026).** In the WhatsApp simulation, "Please tell Musa to send me the certificate for Kanem Sugar" was offered to Sani Umar, in 2 of 3 tries.
 1. **The cause.** The model is given a numbered list of the people the sender can write to and picks one. It was told to pick nobody when it cannot tell who a message is for, but not what to do when the person named is not on the list, so it picked somebody who was.
 2. **Why it matters.** Since pull request 554 every message waits for a yes, so nothing goes to the wrong person unasked. But somebody who says yes without reading the name would still send it to them.

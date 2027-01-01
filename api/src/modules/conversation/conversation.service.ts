@@ -9776,25 +9776,19 @@ ${told}` : '';
       before.covered = Array.from(new Set([...(before.covered ?? []), putToThem.id]));
       this.logger?.log?.(`Check-in ${checkInId}: they answered on "${putToThem.subject}".`);
     }
-    /*
-     * AND THE FIELD IT PUT TO THEM IS REMEMBERED WHETHER OR NOT THEY ANSWERED IT.
-     *
-     * Not conditional on the answer, which is the whole point: driven live, the conversation asked
-     * what products she wanted three turns running - through an answer about farmers and agents and
-     * an answer about vetting - because nothing recorded that it had already asked. One entry per
-     * ask, and two asks is enough.
-     */
-    /* And a hole it pushed on, the same way: one count of asks per thing, a field or a hole, kept on this session's row and read across all of theirs (M23). */
-    if (lastTurnPut?.thing) {
-      before.askedFields = [...(before.askedFields ?? []), lastTurnPut.thing];
-      this.logger?.log?.(`Check-in ${checkInId}: asked for "${lastTurnPut.thing}".`);
-    }
+    /* What they were answering: the last thing put to them before these words. Without it "I don't know" was read as about every field at once. */
+    const lately = await this.prisma.conversationTurn
+      .findMany({ where: { checkInId }, orderBy: { createdAt: 'asc' }, select: { role: true, content: true } })
+      .catch(() => [] as { role: TurnRole; content: string }[]);
+    const theirs = lately.map((t) => t.role === TurnRole.PERSON && t.content === theirTurn).lastIndexOf(true);
+    const theyWereAnswering = lately.slice(0, Math.max(theirs, 0)).reverse().find((t) => t.role === TurnRole.AI)?.content?.trim() ?? '';
 
     const read = await this.anthropic.extract<{
       opens?: Partial<Claim>[];
       sharpens?: (Partial<Claim> & { id: string })[];
       who?: { name?: string; role?: string; organisation?: string };
       fills?: string[];
+      askedFor?: string[];
       cannotSay?: string[];
       covered?: string[];
       contradiction?: { between?: string[]; why?: string };
@@ -9811,6 +9805,7 @@ ${told}` : '';
           frame.length ? await whereTheCheckInsWorkStands(this.prisma, { groundId: row.groundId, participantId: (row as any).participantId, id: checkInId }).catch(() => '') : '',
           anAnchorMember && frame.length ? THE_ANCHOR_GIVES_IT_PASSING_WEIGHT : '',
           theSubjectsToJudgeAgainst(subjects),
+          theyWereAnswering ? `THE MESSAGE THEY WERE ANSWERING:\n${theyWereAnswering}` : '',
           `WHAT THEY JUST SAID:\n${theirTurn}`,
         ].filter(Boolean).join('\n\n'),
       }],
@@ -9829,6 +9824,19 @@ ${told}` : '';
       this.logger?.warn?.(`Could not note what was said on ${checkInId}: ${err?.message}`);
       return null;
     });
+    const theFields = new Set(frame.map((f) => f.id));
+    /*
+     * AND WHAT WAS PUT TO THEM IS REMEMBERED WHETHER OR NOT THEY ANSWERED IT, one entry per ask, for a field or a hole: two asks is enough (M23).
+     * A field is what the message itself asked for, as the read says: the model often asks for another than the one the plan handed it, and
+     * counting the plan's left the one really asked to be asked again. The plan's stands only where nothing read the message.
+     */
+    const planned = lastTurnPut?.thing ?? null;
+    const reallyAsked = stillTalking ? read?.askedFor?.filter((id) => theFields.has(id)) : undefined;
+    const putNow = [...(planned && !(reallyAsked && theFields.has(planned)) ? [planned] : []), ...new Set(reallyAsked ?? [])];
+    if (putNow.length) {
+      before.askedFields = [...(before.askedFields ?? []), ...putNow];
+      this.logger?.log?.(`Check-in ${checkInId}: asked for "${putNow.join('", "')}".`);
+    }
     /*
      * A FAILED READ STILL COUNTS THE ANSWER.
      *
@@ -9880,7 +9888,6 @@ ${told}` : '';
      * same reason as the subjects: an invented one would mark a column complete that nobody has
      * answered, and the column is the whole product.
      */
-    const theFields = new Set(frame.map((f) => f.id));
     const nowFilled = (read.fills ?? []).filter((id) => theFields.has(id));
     const nowRuledOut = (read.cannotSay ?? []).filter((id) => theFields.has(id));
     let after = withThisTurn(before, [...opened, ...sharpened], false);
