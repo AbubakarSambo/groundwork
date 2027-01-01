@@ -1,5 +1,11 @@
 # Morning report
 
+**What would settle a difference is now the lead's to read (1 January 2027). Live behaviour. Local test branch, nothing merged.** Where two people said different things, the report also writes what would settle it, for example "The next step is for Victor Almeida to align the revenue plan dates". A person's own report already left that out, but their board and the page for each session still showed it.
+1. **The fix.** A team member now reads that people said different things, and what each side said. The lead, and an admin who can open the check-in, still read what would settle it. The backend does not send it to anybody else.
+2. **One more thing.** Where a report had no such step, the board's question used what the difference costs in its place, as if that were the answer. It no longer does, for anybody.
+3. **The five rules.** One small function decides it, and both pages use it (1, 3). It takes a field away and adds no check on words (2, 4). The cases are in the specs for the board and for the session page, for each reader (5).
+**Tell Hafsah this**: this was your decision to make. Abubakar asked for your open decisions to be made, and this is one. It is easy to put back.
+
 **A question put to one founder was sent in the other founder's report (1 January 2027). Live behaviour. Local test branch, nothing merged.** Tunde's report carried "Before you sign, what specific conversation or written scope will you put in front of you so this does not stay unsaid?" Groundwork had asked Ada that, in Ada's own check-in, after Ada spoke of a fear. No page shows it, but it was in what the page is sent, where anybody technical can read it.
 1. **The cause.** The report keeps the last question each person left unanswered, and sent that list to everybody.
 2. **Two more like it.** A participant was also sent a line saying whose document notes "flagged a tension or concern", and a mark that somebody had said something was hard.
@@ -64,7 +70,7 @@
 3. **How often.** A word search found it in 2 of 29 participant reports on gemini-3.8-flash and 0 of 29 on the live model, which had the same instruction.
 4. **The five rules.** The instruction that caused it is gone (1). Two blocks became one, and no filter is added (2, 3). Nothing matches words (4). The spec now reads both writers' instructions, and this has not run with the real model yet (5).
 **Tell Hafsah this**: no privacy rule changes. What the lead is advised to do should no longer appear in where things stand.
-**Needs Hafsah**: where two people said different things, the report also writes what would settle it, for example "The next step is for Victor Almeida to align the revenue plan dates". A participant's own report leaves those differences out, and the code says they are written for the lead. But a participant's board still shows them with that step, and the page for each session is built with it too. In the saved runs it was on participant boards in at least two check-ins on gemini-3.8-flash and one on the live model. No decision on it was found. Should participants see what would settle a difference, see the difference without that step, or see neither? Nothing is changed until you say.
+**Decided since**: what would settle a difference between two people is now served to the lead only. See the note on it above.
 
 **The report was told to copy, then refused for copying (1 January 2027). Live behaviour. Local test branch, nothing merged.** A report may not repeat eight words in a row that somebody said. In the last round of chats on gemini-3.8-flash, 15 of 30 first drafts broke that rule and were written again, which makes the report slower.
 1. **The cause.** Two of our instructions asked for it. One said to keep specifics "verbatim", and the other said to say each fact "in the words of" the record.

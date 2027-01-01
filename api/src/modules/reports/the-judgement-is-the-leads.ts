@@ -123,6 +123,17 @@ export function whatAParticipantMayRead<T extends Record<string, any>>(
 }
 
 /**
+ * WHERE PEOPLE SAID DIFFERENT THINGS, A TEAM MEMBER READS THE DIFFERENCE AND THE LEAD READS WHAT WOULD SETTLE IT (1 January 2027). The step
+ * names who should do what ("The next step is for Victor to align the dates"), which is advice for whoever runs the check-in. The one cut for
+ * the board and for a session's report.
+ */
+export const theDifferenceFor = <D>(d: D, viewer: { isLead: boolean }): D => {
+  if (viewer.isLead || !d || typeof d !== 'object') return d;
+  const { settledBy: _theLeads, ...said } = d as any;
+  return said as D;
+};
+
+/**
  * The same rule for the board, which reaches for two of these fields by name rather than spreading
  * a row. Kept beside the list so the board cannot drift from the report: a field added above is
  * gone from both the moment it is added, and neither caller has to be edited.

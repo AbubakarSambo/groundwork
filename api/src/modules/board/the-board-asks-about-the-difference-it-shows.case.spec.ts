@@ -23,7 +23,8 @@ describe('the board asks about the difference it is showing', () => {
     expect(call).toContain('differences:');
     expect(call).toContain('report.divergences');
     expect(call).toMatch(/topic: String\(d\.topic\)/);
-    expect(call).toMatch(/settledBy: d\.settledBy \?\? d\.atStake \?\? null/);
+    /* Changed 1 January 2027: what it costs is never said as what settles it, and a team member is served neither. */
+    expect(call).toMatch(/settledBy: d\.settledBy \?\? null/);
   });
 
   it('and the difference is what the question is then about', () => {

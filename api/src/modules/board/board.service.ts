@@ -242,7 +242,7 @@ import { whatTheyReportedBesideTheTarget, theLineTheCountCameFrom, theFigureSaid
 import { splitTheTotal, sayingWhatTheSplitDoes, thePeriodOf } from '../alignment/a-total-splits-by-what-people-did';
 import { peopleFrom } from '../alignment/a-file-of-people-becomes-people';
 import { whatTheyTried } from '../conversation/a-blocker-is-not-a-blocker-until-you-have-tried';
-import { theBoardsJudgementFor } from '../reports/the-judgement-is-the-leads';
+import { theBoardsJudgementFor, theDifferenceFor } from '../reports/the-judgement-is-the-leads';
 import { withTheCountsBehindIt } from './the-counts-behind-this';
 import { isEvaluationCheckIn, theSubjectOfAnEvaluationCheckIn, viewerIsTheSubjectOfAnEvaluationCheckIn } from '../reports/is-this-an-evaluation-check-in';
 import { whatEachHandoffPersonTyped, withTheirWordsChecked } from './the-handoff-words-the-person-typed';
@@ -904,6 +904,8 @@ export class BoardService {
       me?.id ?? null,
       runsThisGround,
     );
+    /* What would settle a difference is the lead's to read, here as in the session's report (theDifferenceFor). */
+    if (Array.isArray((ground as any).report?.divergences)) (ground as any).report = { ...(ground as any).report, divergences: (ground as any).report.divergences.map((d: any) => theDifferenceFor(d, { isLead: runsThisGround })) };
     const theLabelsAsStored = new WeakMap<object, string[]>();
     for (const d of (Array.isArray((ground as any).report?.divergences) ? (ground as any).report.divergences : []) as any[]) {
       if (!d || typeof d !== 'object' || !(THE_PLACE_AS_STORED in d)) continue;
@@ -5938,7 +5940,7 @@ export class BoardService {
        */
       differences: ((report.divergences ?? []) as any[])
         .filter((d) => d?.topic)
-        .map((d) => ({ topic: String(d.topic), settledBy: d.settledBy ?? d.atStake ?? null })),
+        .map((d) => ({ topic: String(d.topic), settledBy: d.settledBy ?? null })),
     });
     /* The tiles are counted over the round in play, so "this session" is now true on the board too;
        the rewrite to "across every session" that used to sit here was papering over lifetime counts. */

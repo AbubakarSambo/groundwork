@@ -70,4 +70,13 @@ describe('Where people differ, on a renewal, as the person reviewed reads it', (
     const b = await boardAs(RECORD, ...BARAKA);
     expect(JSON.stringify(items(b))).toContain('We agreed 98% on-time delivery.');
   });
+
+  it('what would settle it is served to Amina, who runs it, and to nobody else, anywhere on the board (1 January 2027)', async () => {
+    expect(JSON.stringify(await boardAs(RECORD, ...AMINA))).toContain('handover conflict is a main cause');
+    for (const who of [RUKIA, BARAKA]) {
+      const b = await boardAs(RECORD, ...who);
+      expect(JSON.stringify(b)).not.toContain('handover conflict is a main cause');
+      expect(items(b)[0].topic).toContain('how serious the handover conflict is');
+    }
+  });
 });
