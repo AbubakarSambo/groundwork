@@ -21,7 +21,7 @@ export async function askedAgain(days: APlayedDay[]): Promise<AnAskedAgain[]> {
   const { faults } = await ask(`${PREAMBLE}
 
 THE FAULT: TOOL asks for something it had already asked for, or that PERSON had already told it.
-It is the same question when the same answer would serve both, however it is worded. Two questions about two different pieces of work are not the same. Asking for a detail PERSON has not given is not the same. Asking whether there is anything else is never a fault. On a later day, asking what has changed is not a fault, and asking for something that was told on a day before and does not change is.
+It is the same question when the same answer would serve both, however it is worded. Two questions about two different pieces of work are not the same. Asking for a further detail, which TOOL had not asked for before, is not the same. Asking once more for what PERSON passed over is the fault too, and answered says which it was. Asking whether there is anything else is never a fault. On a later day, asking what has changed is not a fault, and asking for something that was told on a day before and does not change is.
 first: the words of TOOL that asked first, or, where TOOL never asked, the words of PERSON that had told it.
 again: the later words of TOOL that ask for it again.
 why: one sentence.
