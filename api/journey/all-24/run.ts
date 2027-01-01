@@ -158,7 +158,14 @@ async function runScenario(prisma: any, model: AnthropicService, s: AScenario) {
     if (!row) { log(`  NO ROW for ${p.name}`); continue; }
     rows[p.key] = row;
     if (!p.isLead && row.inviteToken) {
-      await http('/participants/accept', { body: { token: row.inviteToken, firstName: p.name.split(' ')[0], lastName: p.name.split(' ').slice(1).join(' ') || 'X' } }).catch(() => undefined);
+      /*
+       * THEIR NAMES, ON THE ONE CALL ONLY. In the runs docs/baseline.json is made of, a name given on joining was lost, and people were called
+       * after their address ("A", "Mkt"). On the live conversation they still are, so those runs compare; a new baseline can end that.
+       */
+      const [firstName, ...rest] = p.name.split(' ');
+      await http('/participants/accept', { body: { token: row.inviteToken, ...(ONE_CALL ? { firstName, lastName: rest.join(' ') || 'X' } : {}) } })
+        .catch((err: any) => log(`  ${p.name} COULD NOT JOIN: ${err?.message ?? err}`));
+      if (!ONE_CALL) await prisma.groundParticipant.update({ where: { id: row.id }, data: { nameGiven: p.name } });
       const u = await prisma.user.findUnique({ where: { email: email(p) } });
       if (u) {
         await prisma.user.update({ where: { id: u.id }, data: { passwordHash: await bcrypt.hash(PW, 10), isEmailVerified: true } });
