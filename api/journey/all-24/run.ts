@@ -3,6 +3,7 @@
  * participant would actually read, so the board, the conversations and both reports can be rated
  * against what is known to be true.
  */
+import { leanIsOnForThisProcess } from '../../src/modules/conversation/the-lean-conversation';
 import { whatTheStoredReportHasNotReadOf } from '../../src/modules/reports/a-report-is-rebuilt-when-something-new-comes-in';
 import { NestFactory } from '@nestjs/core';
 import { SchedulerRegistry } from '@nestjs/schedule';
@@ -20,7 +21,13 @@ const API = 'http://localhost:3000/api/v1';
 const PW = 'SuiteRun123!';
 const OUT = process.env.OUT ?? 'journey/all-24/out';
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
-const MAX_TURNS = Number(process.env.MAX_TURNS ?? 9);
+/*
+ * THE ONE CALL ENDS A CHECK-IN ONLY WHEN THE PERSON SAYS THEY ARE DONE (one-call-hears-the-check-in.ts), so with the test-only switch on, the people
+ * played here are told that they may, and have room to get there. With it off, nothing here differs from the runs in docs/baseline.json.
+ */
+const ONE_CALL = leanIsOnForThisProcess();
+const MAX_TURNS = Number(process.env.MAX_TURNS ?? (ONE_CALL ? 14 : 9));
+const THEY_MAY_END_IT = 'You may end this check-in yourself. When you have answered what it asks and have nothing more to add, say that you are done.';
 /* Decision 68: SESSIONS=6 runs every scenario for six sessions, so patterns can reach three periods. */
 const SESSIONS = process.env.SESSIONS ? Number(process.env.SESSIONS) : null;
 
@@ -245,7 +252,10 @@ async function runCheckIn(prisma: any, model: AnthropicService, gid: string, s: 
   } catch (e: any) { return { key: p.key, error: `open: ${e.message.slice(0, 180)}` }; }
   turns.push({ from: 'GROUNDWORK', text: asked });
 
-  const system = thePersonaFor(p, s, n);
+  const system = [thePersonaFor(p, s, n), ONE_CALL ? THEY_MAY_END_IT : ''].filter(Boolean).join('\n\n');
+  /* The list the one call keeps, as it stands on the check-in: how many of their messages it has heard, and each question it put. */
+  const theList = async () => (ONE_CALL ? ((await prisma.checkIn.findUnique({ where: { id: ci.id }, select: { whatWeHave: true } }))?.whatWeHave ?? {}) : {}) as any;
+  let before = await theList();
   const chat: ChatTurn[] = [];
   let closed = false;
   for (let t = 0; t < MAX_TURNS && !closed; t++) {
@@ -260,18 +270,22 @@ async function runCheckIn(prisma: any, model: AnthropicService, gid: string, s: 
     try {
       const r = await send(ci.id, said, token);
       asked = r?.reply ?? '';
-      turns.push({ from: 'GROUNDWORK', text: asked, ...(Array.isArray(r?.suggestedAnswers) ? { suggestedAnswers: r.suggestedAnswers } : {}) });
+      const now = await theList();
+      /* `heard`: this message was answered by the one call, and not by the old path it falls back to. `asks`: what it says its question asks for. */
+      const byTheOneCall = ONE_CALL ? { heard: (now.answers ?? 0) > (before.answers ?? 0), asks: (now.put ?? []).slice((before.put ?? []).length) } : {};
+      before = now;
+      turns.push({ from: 'GROUNDWORK', text: asked, ...byTheOneCall, ...(Array.isArray(r?.suggestedAnswers) ? { suggestedAnswers: r.suggestedAnswers } : {}) });
       if (r?.sessionComplete || r?.complete) closed = true;
     } catch (e: any) { turns.push({ from: 'ERROR', text: e.message.slice(0, 220) }); break; }
   }
   try { await http(`/check-ins/${ci.id}/complete`, { method: 'POST', token }); } catch { /* fine */ }
   log(`    ${p.name}: ${turns.filter((x) => x.from === 'GROUNDWORK').length} questions, closed naturally=${closed}`);
-  return { key: p.key, name: p.name, isLead: !!p.isLead, checkInId: ci.id, naturalClose: closed, turns };
+  return { key: p.key, name: p.name, isLead: !!p.isLead, checkInId: ci.id, naturalClose: closed, turns, ...(ONE_CALL ? { limit: MAX_TURNS, whatWeHave: await theList() } : {}) };
 }
 
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
-  log(`Messages go through the ${ROUTE} route.`);
+  log(`Messages go through the ${ROUTE} route${ONE_CALL ? ', and one call hears each check-in' : ''}.`);
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error'] });
   /* This process only plays the people. Left on, its timers would share the API's: answer a turn, or write what is owed, on this process's model. */
   for (const job of app.get(SchedulerRegistry).getCronJobs().values()) job.stop();

@@ -35,6 +35,7 @@ A version can also be `dir=<api folder of another working copy>`, and parts comb
 | `controls.json`, `judge-controls.ts` | Replies known to be good or bad, which the judges must tell apart. |
 | `run.ts`, `compare.ts` | The runner and the comparison. |
 | `baseline.json` | The baseline and the noise between its two runs. |
+| `asked.ts`, `old-conversation-chats.json` | Proof, what is in the way, questions asked again and how each chat ended, for the 24 scenarios, beside two saved runs of the old conversation (five scenarios, invented people). `npm run eval:asked -- --name <name> <folder>`; `-- --controls` tests its reader. In GitHub, start `prompt-eval.yml` by hand with `conversation` set to `one call`. |
 | `patterns.ts`, `pattern-chats.json`, `pattern-marks.ts` | The patterns alone: 54 saved check-ins from four of the 24 scenarios, each played on two models, read by the product's own `PatternsService`, and which patterns are right. `npm run eval:patterns -- --name <name>`; in GitHub, start `reply-eval.yml` by hand with `what` set to `patterns`. |
 | `runs/` | Stored results (not committed). |
 
