@@ -90,7 +90,7 @@ import { aNumberMadeOfParts, howTheNumbersSit } from '../reports/do-the-parts-ad
 import { somethingTheyCouldNotHaveSaid } from './something-they-could-not-have-said-themselves';
 import { movedTheirTargetToWhereTheyAre, A_STANDING_IS_NOT_A_TARGET } from './where-you-are-is-not-what-you-aim-at';
 import { leanIsOnForThisProcess, aSecondTryTheLeanVersionKeeps, THE_LEAN_CORE, today } from './the-lean-conversation';
-import { ReadingsStartedAhead } from '../assistant/a-reading-started-ahead';
+import { KEPT_FOR_MS, ReadingsStartedAhead } from '../assistant/a-reading-started-ahead';
 import { theOneTurn, whatTheyCouldNotSayBefore, withTheList, itStaysOpen, type TheOneTurn } from './one-call-hears-the-check-in';
 import { whatToDoAboutTheirDeadline, theDateItHadToSay, didNotSayTheDate, SAY_THE_DATE, theQuestionTheProductAsks, repeatsTheInstruction } from './a-period-is-not-a-day';
 import { theNumbersDoNotMeet, askWhichItIs, theNumbersIn } from './the-numbers-do-not-meet';
@@ -2845,7 +2845,10 @@ export class ConversationService {
       const stamps: AStamp[] = [];
       const prompt = this.composeSystemPrompt(checkIn, message, { stampLater: stamps });
       prompt.catch(() => undefined);
-      this.begun.set(checkIn.id, { message, turnsBefore: turns.length, prompt, stamps });
+      const begun = { message, turnsBefore: turns.length, prompt, stamps };
+      this.begun.set(checkIn.id, begun);
+      /* Where the message went to another door nobody takes it, so it is let go, as the answer begun is (a-reading-started-ahead.ts). */
+      setTimeout(() => { if (this.begun.get(checkIn.id) === begun) this.begun.delete(checkIn.id); }, KEPT_FOR_MS).unref?.();
       const [composed, about, kept] = await Promise.all([
         prompt,
         this.whatIsAboutThisMessage(checkIn, message),

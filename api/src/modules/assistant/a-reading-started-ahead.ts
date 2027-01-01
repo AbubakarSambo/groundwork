@@ -11,7 +11,7 @@ import { createHash } from 'crypto';
  */
 type Engine = { extract?: (prompt: string, history: any[], tool: any, options?: any) => Promise<any> } | null | undefined;
 
-const KEPT_FOR_MS = 60_000;
+export const KEPT_FOR_MS = 60_000;
 /* Never the words themselves: only a mark that the same thing was asked. */
 const whatWasAsked = (prompt: string, history: any[], tool: any) => createHash('sha256').update(JSON.stringify([prompt, history, tool?.name])).digest('hex');
 

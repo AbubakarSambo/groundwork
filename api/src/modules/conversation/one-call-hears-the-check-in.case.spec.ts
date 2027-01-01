@@ -165,6 +165,7 @@ describe('the next message is begun while it is still being read what his messag
   });
 
   it('what his message is decides first: where it is for another door, nothing of the answer begun is sent, kept or stamped', async () => {
+    const kept = jest.spyOn(global, 'setTimeout');
     const h = musa('Please tell Hajiya I need the letter.', [turnOf()]);
     const stamped = withANoteWaiting(h);
     aCheckInCarriesWith(async () => { await settled(); return 'Shall I send that to Hajiya?'; });
@@ -174,6 +175,12 @@ describe('the next message is begun while it is still being read what his messag
     expect(h.turns.slice(-2).map((t) => t.content)).toEqual(['Please tell Hajiya I need the letter.', 'Shall I send that to Hajiya?']);
     expect(h.row.whatWeHave).toBeNull();
     expect(stamped).not.toHaveBeenCalled();
+    /* Nobody takes it, so it is let go after a minute. */
+    expect(h.s.begun.size).toBe(1);
+    const letGo = kept.mock.calls.filter((c: any[]) => c[1] === 60_000).map((c: any[]) => c[0] as () => void);
+    kept.mockRestore();
+    letGo.forEach((f) => f());
+    expect(h.s.begun.size).toBe(0);
   });
 
   /* The stamps are collected, not made: a note put to him, a delivery, how specific he was, the coaching step raised. Any write on any table is seen. */
