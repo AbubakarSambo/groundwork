@@ -79,12 +79,10 @@ function aWorld(opts: { frame?: typeof FRAME; subjects?: ASubject[]; participant
     return { block, sheReads: field ?? subject ?? who ?? 'Thank you, Lerato. That is clear.' };
   };
   /** She answers; the reading (a stand-in) says what the answer gave; the note is written after the reply, as it is live. */
-  const sheSays = async (session: string, words: string, read: any, question = '(the question)') => {
-    turns.push({ checkInId: session, role: 'AI', content: question, at: clock++ });
+  const sheSays = async (session: string, words: string, read: any) => {
+    turns.push({ checkInId: session, role: 'AI', content: '(the question)', at: clock++ });
     turns.push({ checkInId: session, role: 'PERSON', content: words, at: clock++ });
     reading = read;
-    /* The next reply is saved before the note is written, as it is live. */
-    turns.push({ checkInId: session, role: 'AI', content: '(the next reply)', at: clock++ });
     await svc.noteWhatTheySaidNow(session, words);
   };
   return { rows, svc, theNextQuestion, sheSays, given };
@@ -111,22 +109,6 @@ describe('Lerato, Msingi Foods: what she said in session 1 is never asked again'
         await w.sheSays('s2', 'The count went in on Monday.', {});
       }
     }
-  });
-
-  it('her answer is read with the message it answers, so "I don\'t know" is about that one thing', async () => {
-    const w = aWorld({ frame: FRAME });
-    await w.sheSays('s1', "I don't know", { askedFor: ['variance'], cannotSay: ['variance'] }, 'What was the variance on the last count?');
-    expect(w.given[0]).toContain('THE MESSAGE THEY WERE ANSWERING:\nWhat was the variance on the last count?');
-    expect(w.given[0]).not.toContain('(the next reply)');
-    expect((await w.theNextQuestion('s1')).sheReads).toBe('Which depots do you cover?');
-  });
-
-  it('what counts as asked is what the message asked for, not what the plan had next', async () => {
-    const w = aWorld({ frame: FRAME });
-    /* The plan had the depots next; the message asked about the variance, both times. */
-    for (const words of ['We were busy.', 'Still busy.']) await w.sheSays('s1', words, { askedFor: ['variance'] }, 'What was the variance on the last count?');
-    expect(w.rows.s1.whatWeHave?.askedFields).toEqual(['variance', 'variance']);
-    expect((await w.theNextQuestion('s1')).sheReads).toBe('Which depots do you cover?');
   });
 
   it('and the count sheet, asked and not answered, is asked at most twice across her sessions', async () => {

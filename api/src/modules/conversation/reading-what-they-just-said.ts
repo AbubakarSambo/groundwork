@@ -23,8 +23,7 @@
  */
 
 export const READ_THIS_TURN = [
-  'You are keeping working notes on one conversation about somebody\'s work. You are given the notes so far, the message they were answering, and the single thing the person just said.',
-  'A short answer means what it means as an answer to that message: "the Minister" after "who has it now?" says who has it. Their answer is the only thing you take notes from: the message is there so you can understand it, and nothing in it is something they said.',
+  'You are keeping working notes on one conversation about somebody\'s work. You are given the notes so far and the single thing the person just said.',
   '',
   'Return only what THIS answer adds, and put it in one of TWO places:',
   '  opens    - things they are telling you about for the first time. Each gets a new short id.',
@@ -56,18 +55,14 @@ export const READ_THIS_TURN = [
   '  who           their name, their role, the organisation they answer for',
   '  contradiction two claim ids that cannot both hold, and why in one clause',
   '  fills         the ids of any FIELDS, from the list you are given, that this answer gives a real',
-  '                value for.',
+  '                value for - and separately the ids of any they were asked for and said they do',
+  '                not know, do not do, or have no way to. That second one is an answer, not a blank:',
+  '                somebody with no way to check a new supplier has told you the most useful thing',
+  '                in the conversation.',
   '                A field the record already answers is given too, so put it in `fills`: where what the',
   '                record holds says how many of something there are, or what they are worth together,',
   '                because they are the items it lists, the answer is read from those items, and asking',
   '                the person for it would ask them to count what is already in front of you.',
-  '  askedFor      the ids of any FIELDS the message they were answering asked them for, whether or',
-  '                not they answered. None where it asked for something else.',
-  '  cannotSay     the ids of any fields they said they do not know, do not do, or have no way to.',
-  '                "I don\'t know" is about what that message asked, and about nothing else: a field',
-  '                nobody has asked them for yet is still to be asked. It is an answer, not a blank:',
-  '                somebody with no way to check a new supplier has told you the most useful thing',
-  '                in the conversation.',
   '  covered       the ids of any subjects, from the list you are given, that this answer says',
   '                something about. Judge it by what the answer MEANS, not by whether it repeats the',
   '                subject\'s wording: "Niger and Kogi" covers the states they want to expand into,',
@@ -134,11 +129,6 @@ export const READ_THIS_TURN_SCHEMA = {
       fills: {
         type: 'array',
         description: 'Field ids this answer gives a real value for, or that what the record already holds answers.',
-        items: { type: 'string' },
-      },
-      askedFor: {
-        type: 'array',
-        description: 'Field ids the message they were answering asked them for, answered or not. Empty where it asked for something else.',
         items: { type: 'string' },
       },
       cannotSay: {
