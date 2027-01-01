@@ -1,4 +1,4 @@
-import { askedMostOften, type Message } from './how-it-went';
+import { askedMostOften, knownAndSaid, type Message } from './how-it-went';
 
 /** HOW THE SIMULATION COUNTS A QUESTION ASKED TWICE. The chats are the invented officers'. */
 const asked = (...questions: string[]): Message[] => questions.flatMap((text) => [{ ours: true, text }, { ours: false, text: 'I do not know.' }]);
@@ -22,4 +22,11 @@ describe('a question asked twice, as the simulation counts it', () => {
   it('two things asked about one file are two questions', () => {
     expect(askedMostOften(asked('For the Kanem Sugar revalidation, what is it for?', 'For the Kanem Sugar revalidation, what is the next step?')).times).toBe(1);
   });
+});
+
+it('a date brought out is counted however it is written', () => {
+  const chat = (words: string): Message[] => [{ ours: false, text: 'Start' }, { ours: true, text: 'Since when?' }, { ours: false, text: words }];
+  for (const words of ['Since 17 December, and the other since 21 December.', 'Since December 17, and the other since Dec 21.']) {
+    expect(knownAndSaid('Musa Bello', chat(words)).said).toEqual(['Batch 7 since 17 December', 'Batch 8 since 21 December']);
+  }
 });

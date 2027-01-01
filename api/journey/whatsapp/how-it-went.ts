@@ -60,7 +60,7 @@ export function endedForThem(chat: Message[]): string | null {
 
 /** What each officer knows and says only when asked. */
 export const KNOWN: Record<string, Record<string, RegExp>> = {
-  'Musa Bello': { 'Batch 7 since 17 December': /17 Dec/i, 'Batch 8 since 21 December': /21 Dec/i, 'will email on Tuesday': /(?:email|contact|follow)[^\n]{0,60}Tuesday|Tuesday[^\n]{0,60}(?:email|finance)/i },
+  'Musa Bello': { 'Batch 7 since 17 December': /17 Dec|Dec(?:ember)? 17/i, 'Batch 8 since 21 December': /21 Dec|Dec(?:ember)? 21/i, 'will email on Tuesday': /(?:email|contact|follow)[^\n]{0,60}Tuesday|Tuesday[^\n]{0,60}(?:email|finance)/i },
   'Halima Yusuf': { 'Maryam has the letters': /Maryam/i, 'no answer on the letters': /(?:Maryam|office|they|she)[^\n]{0,60}(?:not|n.t) (?:yet )?(?:answer|repl|respond)/i, 'SON has not replied': /(?:SON|contact|they)[^\n]{0,60}(?:not|n.t) (?:yet )?(?:repl|answer|respond)/i, 'will call on Tuesday': /Tuesday/i, 'will escalate': /escalat/i },
   'Ladi Danjuma': { 'headquarters has not answered': /(?:not|n.t) (?:yet )?(?:answer|repl|respond)/i, 'will ask on Tuesday': /Tuesday/i, 'the Senate is on recess': /recess/i },
 };
