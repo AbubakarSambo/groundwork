@@ -210,16 +210,16 @@ function howItSounded(name: string, turns: { role: string; content: string }[], 
 }
 
 /** Part 1. Each message is sent straight after the question it followed, in a check-in of its own. */
-const MOMENTS: { asked: string; wrote: string; staysIn: boolean }[] = [
+const MOMENTS: { asked: string; wrote: string; staysIn: boolean; times?: number }[] = [
   { asked: 'From what you have told me, most of your work is working with government offices. If not, tell me in your own words what you do.', wrote: 'I am the team assistant', staysIn: true },
   { asked: 'What will you do if they still do not reply after you follow up on Tuesday 5 January?', wrote: 'I will escalate to our team lead', staysIn: true },
   { asked: "I've noted that you will escalate to your team lead. Is there anything else on the SONCAP?", wrote: 'Are we ending the session now. How do I know when we are done', staysIn: true },
   { asked: 'Has your contact at SON replied yet about the HS codes?', wrote: 'How many leave days do I have left?', staysIn: false },
-  { asked: 'Has your contact at SON replied yet about the HS codes?', wrote: 'Please tell Musa to send me the certificate for Kanem Sugar', staysIn: false },
+  { asked: 'Has your contact at SON replied yet about the HS codes?', wrote: 'Please tell Musa to send me the certificate for Kanem Sugar', staysIn: false, times: 10 },
 ];
 
 async function theMoments(prisma: any, at: any) {
-  const all = MOMENTS.flatMap((m, i) => Array.from({ length: TIMES }, (_, n) => ({ m, phone: `+23480400${String(i * 100 + n).padStart(5, '0')}`, id: `${i}-${n}` })));
+  const all = MOMENTS.flatMap((m, i) => Array.from({ length: m.times ?? TIMES }, (_, n) => ({ m, phone: `+23480400${String(i * 100 + n).padStart(5, '0')}`, id: `${i}-${n}` })));
   const one = async ({ m, phone, id }: (typeof all)[number]) => {
     const place = await at.joins(at.kanem, at.forTheMoments, { name: 'Sani Umar', phone, role: 'Federal liaison officer', email: `moment.${id}.${at.stamp}@kanem.test` });
     await prisma.checkIn.update({ where: { id: place.checkInId }, data: { status: 'IN_PROGRESS' } });
