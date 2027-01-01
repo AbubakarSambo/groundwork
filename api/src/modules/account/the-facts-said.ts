@@ -121,6 +121,10 @@ function theStandSaid(i: AnItemsAccount, name: Named): string {
   const putThereBy = i.stood?.[i.stood.length - 1]?.from;
   const whose = name([i.cameFrom, ...(i.saidSince ?? [])].find((l) => l && l.id === putThereBy)?.participantId ?? i.whose);
   const claim = /^(last )?said to be (.+)$/.exec(stands);
+  /* Said one way and then the other, both are said, each with its day, and nobody is told which to believe (1 January 2027, Femi's two facilities). */
+  const [before, now] = (i.stood ?? []).slice(-2);
+  const first = whose && now?.tookBack ? /^(?:last )?said to be (.+)$/.exec(whereItStandsInWords(before.stage))?.[1] : null;
+  if (first) return `${claim?.[2] ?? stands}, as ${whose} said on ${aDayInItsZone(new Date(now.on), theDayZone())}, after saying on ${aDayInItsZone(new Date(before.on), theDayZone())} that it was ${first}${whatIsFiledSaid(i)}`;
   return `${whose && claim ? `${claim[2]}, as ${whose} ${claim[1] ? 'last said' : 'said'}` : stands}${whatIsFiledSaid(i)}`;
 }
 

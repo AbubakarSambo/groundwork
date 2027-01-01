@@ -35,7 +35,7 @@ import { fileTheFeeNotesDueOnAnEvent } from './a-fee-note-due-on-an-event';
 import { aSaleWonIsAnInvoiceToRaise } from './raising-invoices-on-time';
 import { withAClaim } from './a-claim-on-a-record-is-checked-first';
 import { withTheStageKept, theStagesToKeep, theStagesKept, withoutTheStagesItsLinesPut, whereItStands, STAGES_KEPT } from './a-deals-stages-are-kept';
-import { theFilingsOnItems, itShowsSomething, howTheLineWasProved, HOW_IT_WAS_PROVED_IN_WORDS, WHAT_PROOF_READS } from './the-proof-on-each-item';
+import { theFilingsOnItems, A_PAYMENT, A_SIGNED_ORDER, itShowsSomething, howTheLineWasProved, HOW_IT_WAS_PROVED_IN_WORDS, WHAT_PROOF_READS } from './the-proof-on-each-item';
 import { aDealTheLeadNamedBecomesTheReps } from './one-deal-per-customer';
 import { aDealNamedAsAPerson, theDealThePersonIsAt, thePersonsDetailsOnTheDeal, theQuestionBefore, theMessageALineIsIn } from './a-deals-contact-is-never-a-deal';
 import { theAimsCountedNow } from './an-aim-is-counted-now';
@@ -449,7 +449,7 @@ export class BoardListener {
        * of the model's own tries, or a timeout) was taken as "no records", so the items silently kept what an older reading wrote. It is asked
        * once more, and where it fails again the failure is logged and nothing is changed.
        */
-      type TheReading = { records?: AnOfferedRecord[]; alreadyPlanned?: { id?: string; plannedId?: string }[]; noLongerSaid?: { id?: string; labels?: string[] }[]; waitsOver?: { waitId?: string; lineId?: string }[] };
+      type TheReading = { records?: AnOfferedRecord[]; alreadyPlanned?: { id?: string; plannedId?: string }[]; noLongerSaid?: { id?: string; labels?: string[]; stageToo?: boolean }[]; waitsOver?: { waitId?: string; lineId?: string }[] };
       const askTheReader = (): Promise<TheReading | null> => this.anthropic.extract<TheReading>(
         theRecordsPrompt(kind, ground?.workStages),
         [{
@@ -558,8 +558,8 @@ export class BoardListener {
       /* The items this check-in puts on record, which a document filed on nothing is read against again. */
       const cameOnRecord: string[] = [];
       /* `from`: the line that puts it at the stage, kept with the stage, so the account reads that line as what the stage rests on. */
-      const theStageOf = (a: any, stage: string | null | undefined, fields: unknown, at: Date, from?: string | null) => {
-        const kept = withTheStageKept(fields, stage, at, 'check-in', { stage: a.stage ?? null, since: (a.sourceEntryId && saidOn.get(a.sourceEntryId)) || (a.createdAt ? new Date(a.createdAt) : null) }, from);
+      const theStageOf = (a: any, stage: string | null | undefined, fields: unknown, at: Date, from?: string | null, tookBack = false) => {
+        const kept = withTheStageKept(fields, stage, at, 'check-in', { stage: a.stage ?? null, since: (a.sourceEntryId && saidOn.get(a.sourceEntryId)) || (a.createdAt ? new Date(a.createdAt) : null) }, from, tookBack);
         /* Kept in hand too, so a second line about the same deal in this check-in adds to what the first one wrote. */
         a.fields = kept;
         return kept;
@@ -641,18 +641,22 @@ export class BoardListener {
            * A CHECK-IN NEVER MOVES A DEAL BACK A STAGE (the four criteria, Drop Access test bed, 18 October). Juja Hardware was at
            * Pitched; Joseph said the owner "still wants 5 units", which reads as the customer's need, and the deal went back to Need
            * established. On a sales team, a stage earlier than the one on record is not taken from a check-in; the lead can still
-           * move it on the board.
+           * move it on the board. Whoever's deal it is can take back what they said of it (1 January 2027: Femi said twice that two facilities
+           * had not been submitted, and both stayed Won). What the lead set or a file shows is not theirs to take back.
            */
           /* Where it stands is its stages' owner's, the lines and the files together (whereItStands, a-deals-stages-are-kept.ts). */
           /* An invoice or a loan is read by its own reader (fileTheBillsSaid), which alone says what it is and where it stands. A bank slip for MDT-001, read
              here, made the invoice an office's item; its own reader no longer found it, and put a second MDT-001 on the board as the one paid (27 December
              Busara recording, B4.5). Its details are still taken. */
           const readElsewhere = (COLLECTIONS_ITEM_KINDS as readonly string[]).includes(String(same.kind)) && r.kind !== same.kind;
-          const stageSaid = r.stage && !readElsewhere && !(isASalesKind(kind) && r.kind === 'deal' && anEarlierStage(r.stage, same.stage, ground?.workStages)) ? r.stage : null;
+          const tookBack = !!r.stage && speaker === same.ownerParticipantId && (answer?.noLongerSaid ?? []).some((g) => g?.stageToo === true && String(g.id) === String(same.id))
+            && (theStagesKept(same.fields).slice(-1)[0]?.by ?? 'check-in') === 'check-in'
+            && !filed.some((f) => f.workItemId === String(same.id) && [A_PAYMENT, A_SIGNED_ORDER].includes(String(f.countsAs)));
+          const stageSaid = r.stage && !readElsewhere && !(!tookBack && isASalesKind(kind) && r.kind === 'deal' && anEarlierStage(r.stage, same.stage, ground?.workStages)) ? r.stage : null;
           const before = same.fields;
           const fields = overWhatTheLeadSet(same.fields, stamped(r, before, theStageOf(same, stageSaid, !same.ownerParticipantId && r.ownerParticipantId && r.ownerParticipantId === speakerOf.get(r.sourceEntryId)
             ? withAClaim(withTheirSources({ ...((same.fields as any) ?? {}), ...r.fields }, r.fields, sourceOf(r)), r.ownerParticipantId, r.sourceEntryId ?? null, new Date())
-            : withTheirSources({ ...((same.fields as any) ?? {}), ...r.fields }, r.fields, sourceOf(r)), saidAt(r), r.sourceEntryId)));
+            : withTheirSources({ ...((same.fields as any) ?? {}), ...r.fields }, r.fields, sourceOf(r)), saidAt(r), r.sourceEntryId, tookBack)));
           same.fields = fields;
           const stage = whereItStands(fields) ?? stageSaid;
           /* What it is follows the latest reading too (D-03-R7-02): Ruth's Kigulya fridge was read as an office's item before the check-in

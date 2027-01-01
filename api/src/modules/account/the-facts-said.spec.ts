@@ -64,6 +64,12 @@ describe('the one renderer says each fact as the account holds it', () => {
     expect(said('stands', 'w-pack')).toBe("under way, as Kevin said, and the Ministry of Finance acknowledgement is filed on it");
   });
 
+  it('a stage its owner took back is said with what they said before, each with its day', () => {
+    const stood = [{ stage: 'Won', on: '2027-01-01T15:00:00.000Z', by: 'check-in' as const }, { stage: 'Contacted', on: '2027-01-08T15:00:00.000Z', by: 'check-in' as const, tookBack: true }];
+    const b = { ...a, items: [anItem({ id: 'w-tolu', kind: 'deal', name: "Mama Tolu's Provisions", whose: 'p-kevin', ownerParticipantId: 'p-kevin', stage: 'Contacted', stood })] };
+    expect(theFactSaid({ fact: 'stands', ref: 'w-tolu' } as any, b, WHO)).toBe('contacted, as Kevin said on 8 January 2027, after saying on 1 January 2027 that it was won');
+  });
+
   it('a wait that ended is said as ended, on its day and how', () => {
     expect(said('wait', 'd-parts')).toBe('Kevin was waiting on the supplier for the spare parts; that ended on Friday 8 January');
   });
