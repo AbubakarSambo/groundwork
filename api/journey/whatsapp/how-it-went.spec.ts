@@ -21,6 +21,12 @@ describe('a question asked twice, as the simulation counts it', () => {
 
   it('two things asked about one file are two questions', () => {
     expect(askedMostOften(asked('For the Kanem Sugar revalidation, what is it for?', 'For the Kanem Sugar revalidation, what is the next step?')).times).toBe(1);
+    expect(askedMostOften(asked('For Kanem Cement Batch 7 (FMF-902-34), since when has it been with the Assistant Director?', 'For Kanem Cement Batch 7 (FMF-902-34), what has been done so far to follow up with the Assistant Director?')).times).toBe(1);
+  });
+
+  it('one thing asked about one file in other words is one question, asked twice', () => {
+    expect(askedMostOften(asked('For Kanem Cement Batch 7 (FMF-902-34), since when has it been with the Assistant Director?', 'For Kanem Cement Batch 7, FMF-902-34, how long has it been with the Assistant Director?')).times).toBe(2);
+    expect(askedMostOften(asked('For the Kanem Fertilizer Batch 2 invoice, what is the latest date the payment can arrive?', 'For the Kanem Fertilizer Batch 2 invoice, what date do you need payment by?')).times).toBe(2);
   });
 });
 

@@ -22,8 +22,14 @@ function theSameQuestion(a: string, b: string): boolean {
   if (aboutOtherThings(a, b)) return false;
   if (words(b).size <= 3 || shared(a, b) < 0.7) return false;
   /* "For the Kanem Sugar revalidation, what is it for?" and "..., what is the next step?" share most of their words and ask two things. So where both name the thing first, what they ask has to be alike too. */
-  const [asksA, asksB] = [a, b].map((q) => /^(?:\w+,? )?(?:for|on|about|regarding)\b[^,]*,\s*(.*)$/i.exec(q)?.[1]);
-  return !asksA || !asksB || shared(asksA, asksB) >= 0.4;
+  const [asksA, asksB] = [a, b].map((q) => /^(?:\w+,? )?(?:for|on|about|regarding)\b[^,]*,\s*(?:[A-Z]+-[\d-]+,\s*)?(.*)$/i.exec(q)?.[1]);
+  return !asksA || !asksB || asksTheSame(asksA, asksB);
+}
+/** Words nearly every question has. Left in, "since when has it been with the Assistant Director" is "what has been done to follow up with the Assistant Director". */
+const IN_ANY_QUESTION = new Set(['the', 'and', 'for', 'with', 'you', 'its', 'has', 'have', 'been', 'are', 'was', 'will', 'did', 'does', 'how', 'what', 'which', 'that', 'this', 'each', 'one', 'now', 'yet']);
+function asksTheSame(a: string, b: string): boolean {
+  const [x, y] = [a, b].map((q) => [...words(q)].filter((w) => !IN_ANY_QUESTION.has(w)));
+  return x.filter((w) => y.includes(w)).length / Math.max(Math.min(x.length, y.length), 1) > 0.5;
 }
 function shared(a: string, b: string): number {
   const x = words(a), y = words(b);
