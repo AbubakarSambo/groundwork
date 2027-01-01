@@ -1,5 +1,11 @@
 # Morning report
 
+**Something nobody has asked for yet is no longer a wait (1 January 2027). Live behaviour. Local test branch, nothing merged.** In the workplan scenario Sara said "I have not asked Helen to approve the budget or the Studio Lune booking yet", and the record said that Sara was waiting on Helen. Helen was being shown as holding up something she had never been asked for.
+1. **The cause.** The rule for reading waits asked only whether the person needs the thing. It did not ask whether anybody had been asked for it.
+2. **The fix.** One sentence in that rule: where they say they have not asked yet, asking is still theirs to do, and it is left out of the waits.
+3. **The five rules.** The one rule that decides what a wait is now says it, and nothing filters waits afterwards (1, 2, 3). It goes by what the person means, with no list of words (4). It is an instruction, so only a run with the real model can show that it works and that no true wait is lost. It has not run yet. The workplan scenario is where to look (5).
+**Tell Hafsah this**: a lead will no longer be told that somebody is waiting on them for an approval that was never asked for.
+
 **The patterns found since the first comparison are marked, and the picture changed a little (1 January 2027). Test data only.** Nineteen more patterns were read against their chats and marked right, repeated or wrong, without looking at which version found each one.
 1. **What the saved runs now show.** Of the 25 right ones known, today's model (2.5 Pro) found 15, and gave 21 wrong ones and 8 repeats. 3.8 Flash reading one period at a time found 13, with none wrong and 2 repeats. 3.8 Flash as it is found 5, with 1 wrong and 1 repeat.
 2. **What this does not show.** The right ones are only those some version found, so what every version missed is not counted. Each version was read once, by one reader, and some marks are a matter of judgement.

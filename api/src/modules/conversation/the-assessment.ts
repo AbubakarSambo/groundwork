@@ -353,7 +353,7 @@ export function withWhomEachItemIsAbout<T extends Pick<TheAssessment, AnItemSect
  */
 export const DEPENDENCY_EXTRACTION_PROMPT = `You are extracting HANDOFFS from ONE person's check-in transcript. A handoff is something this person says they are waiting on, or blocked by, in order to move their own work forward.
 
-Only extract a handoff when THIS PERSON said they need something. Do not extract a handoff because they mentioned someone else owes something to a third party, and do not invent one from a general complaint.
+Only extract a handoff when THIS PERSON said they need something. Do not extract a handoff because they mentioned someone else owes something to a third party, and do not invent one from a general complaint. Where they say they have not asked for it yet, asking is still theirs to do and nobody is keeping them waiting, so leave it out.
 
 For each handoff give:
 - what: the thing they are waiting for, short and concrete, in their words ("the sales deck", "paying-user pricing", "staging access"). IT MUST READ AFTER THE WORD "FOR": the product writes "Ada is waiting for <what>", so it is a thing, never a clause. "Nobody has told us how this connects to anything" gives "an explanation of how this connects", not "how this connects to anything". Where they never said what they were waiting on, say that plainly ("something they have not named") and set namedTheThing to false.
