@@ -59,6 +59,12 @@ describe('a goal their lead has not told them about is never sent', () => {
     expect(out).toMatchObject({ reply: 'What is the next thing coming up for you?', sessionComplete: false });
   });
 
+  it('a read that fails once is tried again, and the reply goes', async () => {
+    let n = 0;
+    const out = await sent(['Which shop is next?'], async () => { n += 1; if (n === 1) throw new Error('no connection was free'); return notTold(); });
+    expect(out.reply).toBe('Which shop is next?');
+  });
+
   it('when the goals cannot be read, nothing is sent', async () => {
     await expect(sent(['How will you get to 40 by Friday?'], () => Promise.reject(new Error('the database is away')))).rejects.toThrow('the database is away');
   });

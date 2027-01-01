@@ -744,24 +744,25 @@ export class ConversationService {
   }
 
   /**
-   * The goals this person has not been told about, whole, for the checks on what is sent to them. A read that fails is thrown and nothing is
-   * sent: taken as "none", it would let one through.
+   * The goals this person has not been told about, whole, for the checks on what is sent to them. A read that fails is tried once more, then
+   * thrown and nothing is sent: taken as "none", it would let one through. Their own words are kept by then, so they are answered at the next
+   * sweep (answerTheTurnsLeftWithoutAReply).
    */
   private async goalsTheyHaveNotBeenTold(checkIn: { groundId?: string; participantId?: string }): Promise<AnUntoldGoal[]> {
-    const rows: any[] = await (this.prisma.personObjective?.findMany?.({
+    const read = async (): Promise<any[]> => (this.prisma.personObjective?.findMany?.({
       where: { groundId: checkIn.groundId, participantId: checkIn.participantId, awareness: 'NOT_TOLD' },
       select: { text: true, target: true, authoredBy: true, awareness: true },
-    }) ?? Promise.resolve([]));
-    return (rows ?? []).filter(notToldYet).map((o) => ({ text: o.text as string, target: o.target ?? null }));
+    }) ?? []);
+    return ((await read().catch(read)) ?? []).filter(notToldYet).map((o) => ({ text: o.text as string, target: o.target ?? null }));
   }
 
   /** The goals the lead has set for somebody on this check-in and not yet told them (decision 56). A read that fails is thrown, never "none". */
   private async untoldGoalsOn(groundId: string): Promise<AnUntoldGoalRow[]> {
-    const rows = await ((this.prisma as any).personObjective?.findMany?.({
+    const read = async (): Promise<any[]> => ((this.prisma as any).personObjective?.findMany?.({
       where: { groundId, awareness: 'NOT_TOLD' },
       select: { participantId: true, text: true, awareness: true, authoredBy: true, createdAt: true },
-    }) ?? Promise.resolve([]));
-    return (rows as any[]).filter(notToldYet);
+    }) ?? []);
+    return ((await read().catch(read)) ?? []).filter(notToldYet);
   }
 
   /**
