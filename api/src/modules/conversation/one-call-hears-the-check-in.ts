@@ -22,9 +22,7 @@ export type WhatAQuestionAsks = (typeof WHAT_A_QUESTION_ASKS)[number];
 const NAMES_NO_ONE_THING: readonly string[] = ['something_else_about_it', 'anything_else', 'nothing'];
 
 /** One thing they are handling. What is known about it is their own words, held as claims (Claim.item), so it has one home. */
-export interface AnItem { id: string; item: string; notKnown: string[]; stillOpen: AnOpenPoint[] }
-/** Something still to find out about a thing, and which kind of question would ask it, so an open point can be told from a question already put. */
-export interface AnOpenPoint { asks: WhatAQuestionAsks; what: string }
+export interface AnItem { id: string; item: string; notKnown: string[]; stillOpen: string[] }
 /** A question that reached them: the thing it was about, and what it asked. */
 export interface AQuestionPut { item: string; asks: WhatAQuestionAsks }
 
@@ -60,7 +58,7 @@ export const THE_ONE_TURN_SCHEMA = {
               },
             },
             not_known: { type: 'array', items: { type: 'string' }, description: 'What they said they do not know, or that there is none of yet. Never asked again.' },
-            still_open: { type: 'array', items: { type: 'object', properties: { asks: { type: 'string', enum: WHAT_A_QUESTION_ASKS.filter((a) => a !== 'anything_else' && a !== 'nothing'), description: 'Which kind of question would ask it.' }, what: { type: 'string', description: 'What is still to find out, in a few words.' } }, required: ['asks', 'what'] }, description: 'What the lead would want to know about it that no message of theirs and nothing in the record has given, most useful first. A thing that is not finished has something open until they have told you where it stands, what they will do next and when, or have said they do not know. That somebody else has it does not close it. Empty only when there is nothing left worth asking.' },
+            still_open: { type: 'array', items: { type: 'string' }, description: 'What the lead would want to know about it that neither they nor the record have given, most useful first. Empty when there is nothing worth asking.' },
           },
           required: ['id', 'item', 'known', 'not_known', 'still_open'],
         },
@@ -71,7 +69,7 @@ export const THE_ONE_TURN_SCHEMA = {
       ends: {
         type: 'string',
         enum: ['no', 'they_said_they_are_done', 'they_had_nothing_to_add'],
-        description: 'they_said_they_are_done: they told you to finish or that they are finished. they_had_nothing_to_add: your last message asked whether there is anything else, and their answer is that there is not. Anything else is no, including an answer that tells you something, whatever it is about, an answer that does not fit the question, "I do not know", "not yet", waiting for somebody, and asking when or how this ends.',
+        description: 'they_said_they_are_done: they told you to finish or that they are finished. they_had_nothing_to_add: you asked whether there is anything else, and they said there is not. Anything else is no, including an answer that tells you something more, "I do not know", "not yet", "none", waiting for somebody, and asking when or how this ends.',
       },
       next: {
         type: 'object',
@@ -96,8 +94,6 @@ export interface TheOneTurn {
   asksNothing: boolean;
   correctedYou: boolean;
   ends: boolean;
-  /** Why a try was not sent, for the log: a saved run could not show whether a question was seen as a repeat. */
-  notSent: string[];
 }
 
 export interface WhatTheOneTurnIsGiven {
@@ -117,7 +113,7 @@ export function theListSoFar(soFar: WhatWeHave | null): string {
   if (!items.length && !put.length) return '';
   const lines = items.map((i) => {
     const known = (soFar?.claims ?? []).filter((c) => c.item === i.id).map((c) => `"${c.said}"`);
-    return [`${i.id}, ${i.item}.`, known.length ? `They said: ${known.join(' ')}` : '', i.notKnown.length ? `They cannot say: ${i.notKnown.join('; ')}.` : '', i.stillOpen.length ? `Still open: ${i.stillOpen.map((o) => o.what).join('; ')}.` : ''].filter(Boolean).join(' ');
+    return [`${i.id}, ${i.item}.`, known.length ? `They said: ${known.join(' ')}` : '', i.notKnown.length ? `They cannot say: ${i.notKnown.join('; ')}.` : '', i.stillOpen.length ? `Still open: ${i.stillOpen.join('; ')}.` : ''].filter(Boolean).join(' ');
   });
   return [
     'YOUR LIST SO FAR, from before their last message. Keep each id, and bring the list up to date from the whole conversation.',
@@ -126,41 +122,15 @@ export function theListSoFar(soFar: WhatWeHave | null): string {
   ].filter(Boolean).join('\n');
 }
 
-/** The last thing to ask, where neither try of the call gave a message that could be sent. It is the question that can end the check-in, so it never leaves them nowhere. */
+/** The last thing to ask, where neither try of the call asked anything that could be sent. It is the question that can end the check-in, so it never leaves them nowhere. */
 export const IS_THERE_ANYTHING_ELSE = 'Is there anything else you would like to add?';
 /** What is sent where the check-in stays open and nothing was asked: what was said, unless it closes, and that question after it. */
 export const itStaysOpen = (said: string): { reply: string; put: AQuestionPut[] } =>
   ({ reply: [said.trim(), IS_THERE_ANYTHING_ELSE].filter(Boolean).join('\n\n'), put: [{ item: '', asks: 'anything_else' }] });
 
-const ASKED_ALREADY = 'YOUR MESSAGE WAS NOT SENT. You have already asked them what it asks, about the same thing. Leave that question, answered or not.';
-const THERE_IS_MORE = 'YOUR MESSAGE WAS NOT SENT. It asks whether there is anything else, and by your own list there is something open that you have not asked about.';
+const ASKED_ALREADY = 'YOUR MESSAGE WAS NOT SENT. You have already asked them that. Leave it, answered or not, and ask about something in still_open that you have not asked about. When there is nothing, ask whether there is anything else.';
 const NOT_OVER_YET = 'YOUR MESSAGE WAS NOT SENT. They have not said they are done, and you have not yet asked whether there is anything else, so the check-in is not over. Ask the next thing that is still open. When there is nothing, ask whether there is anything else.';
 const IT_ASKED_NOTHING = 'YOUR MESSAGE WAS NOT SENT. It asks them nothing, and by your own account the check-in is not over. If their last message says they are done, or that there is nothing else, say so in ends. Otherwise ask the next thing that is still open, and when there is nothing, ask whether there is anything else.';
-
-const IN_THE_LOG: Record<string, string> = { [ASKED_ALREADY]: 'asked already', [THERE_IS_MORE]: 'more to ask', [NOT_OVER_YET]: 'not over yet', [IT_ASKED_NOTHING]: 'asked nothing', '': 'no message' };
-
-const theOpenPoints = (item: any): AnOpenPoint[] => (Array.isArray(item?.still_open) ? item.still_open : []).filter((o: any) => String(o?.what ?? '').trim() && (WHAT_A_QUESTION_ASKS as readonly string[]).includes(o.asks)).map((o: any) => ({ asks: o.asks, what: String(o.what).trim() }));
-
-/** What it may ask instead, from the list it has just written: each unfinished thing, what is open about it and not asked yet, and what was asked. */
-function whatItMayAsk(turn: any, put: readonly AQuestionPut[]): { left: number; told: string } {
-  const things = (Array.isArray(turn.items) ? turn.items : []).map((i: any) => {
-    const asked = put.filter((p) => p.item === i?.id).map((p) => p.asks);
-    const open = theOpenPoints(i);
-    return { i, asked, open, notAsked: open.filter((o) => !asked.includes(o.asks)) };
-  }).filter((t: any) => t.open.length);
-  return {
-    left: things.reduce((n: number, t: any) => n + t.notAsked.length, 0),
-    told: things.length ? [
-      'WHAT YOU MAY ASK, from your own list:',
-      ...things.map((t: any) => [
-        `${t.i.id}, ${t.i.item}.`,
-        t.notAsked.length ? `Open and not asked yet: ${t.notAsked.map((o: AnOpenPoint) => `${o.what} (${o.asks})`).join('; ')}.` : 'Each open point has been asked.',
-        t.asked.length ? `Asked already: ${[...new Set(t.asked)].join(', ')}.` : '',
-      ].filter(Boolean).join(' ')),
-      'Ask the one the lead most needs. Where each open point about a thing has been asked, you may ask another kind of question about that thing, if they have not told you the answer or said they do not know: what they will do next, and when. Ask whether there is anything else only when none of these is worth asking.',
-    ].join('\n') : 'Nothing is open on your list. Ask whether there is anything else.',
-  };
-}
 
 /** What is wrong with this turn by what it says of itself and what was put to them before, or null. */
 function whyItWasNotSent(turn: any, given: WhatTheOneTurnIsGiven): string | null {
@@ -171,12 +141,9 @@ function whyItWasNotSent(turn: any, given: WhatTheOneTurnIsGiven): string | null
   /* Only the answer to something they asked may end without a question: theirs was answered, and ours is still open. */
   if (turn.they_asked_you !== true && !turn.reply.includes('?') && theQuestionIn(turn).every((q) => q.asks === 'nothing')) return IT_ASKED_NOTHING;
   if (given.mayAskAgain) return null;
-  const question = theQuestionIn(turn);
-  /* Halima named three things and was asked whether there was anything else, with two of them still open (1 January 2027). */
-  if (!given.readBack && turn.they_asked_you !== true && question.length && question.every((q) => q.asks === 'anything_else') && whatItMayAsk(turn, put).left) return THERE_IS_MORE;
   /* A question of theirs leaves ours open, so it may be put back after the answer. */
   const before = turn.they_asked_you === true ? put.filter((p) => p.item !== last?.item) : put;
-  const asks = question.filter((q) => !NAMES_NO_ONE_THING.includes(q.asks));
+  const asks = theQuestionIn(turn).filter((q) => !NAMES_NO_ONE_THING.includes(q.asks));
   return asks.length && asks.every((q) => before.some((p) => p.item === q.item && p.asks === q.asks)) ? ASKED_ALREADY : null;
 }
 
@@ -190,8 +157,8 @@ type TheModel = { extract: (system: string, history: ChatTurn[], tool: any, opti
 
 /**
  * ONE CALL FOR ONE MESSAGE. Asked a second time only where it gave no message, where by its own account its question is one already put, or where
- * it ended a check-in nobody had finished. Where it asks again, or asks for anything else too soon, it is told what it may ask, from its own list. Refused twice, it asks whether there is anything else: a question already put is never sent again (two
- * people read the same one twice, word for word), and words that close are never sent while the check-in is open (1 January 2027: Halima read "I will close this check-in for today then." six times, and it stayed open). Null when neither try gave a message, and at once where the call itself failed: it has had its wait.
+ * it ended a check-in nobody had finished. Ended twice like that, it asks whether there is anything else: words that close are never sent while the
+ * check-in is open (1 January 2027: Halima read "I will close this check-in for today then." six times, and it stayed open). Null when neither try gave a message, and at once where the call itself failed: it has had its wait.
  */
 export async function theOneTurn(model: TheModel, given: WhatTheOneTurnIsGiven): Promise<TheOneTurn | null> {
   const system = [given.system, theListSoFar(given.soFar)].filter(Boolean).join('\n\n');
@@ -203,17 +170,14 @@ export async function theOneTurn(model: TheModel, given: WhatTheOneTurnIsGiven):
   try { turn = await ask(); } catch { return null; }
   const why = turn ? whyItWasNotSent(turn, given) : '';
   if (why !== null) {
-    /* It is shown what it wrote: told only that it had asked before, it wrote the same question again. */
-    const second = await ask([why, turn ? whatItMayAsk(turn, given.soFar?.put ?? []).told : '', turn ? `The message that was not sent: "${turn.reply}"` : ''].filter(Boolean).join('\n')).catch(() => null);
-    /* Asking for anything else while something is open is a question that can be sent, so a second try that asks it stands. */
-    if (second && (!turn || [null, THERE_IS_MORE].includes(whyItWasNotSent(second, given)))) turn = second;
+    const second = await ask(why).catch(() => null);
+    if (second && (!turn || !whyItWasNotSent(second, given))) turn = second;
   }
   if (!turn) return null;
   const stillWrong = whyItWasNotSent(turn, given);
-  const notSent = [why, stillWrong].filter((w): w is string => w !== null).map((w) => IN_THE_LOG[w]);
-  /* Where it closed the check-in, or asked again what it had asked, its words are left out. Where it only asked nothing (a refusal), they stand. Where it asked twice whether there is anything else, that is its question. */
-  if (stillWrong && stillWrong !== THERE_IS_MORE) {
-    turn = { ...turn, ends: 'no', next: { item: '', asks: ['anything_else'] }, reply: itStaysOpen(stillWrong === IT_ASKED_NOTHING ? turn.reply.replace(SESSION_CLOSE_MARKER, '') : '').reply };
+  /* Where it ended the check-in, its words are a close and are left out. Where it only asked nothing (a refusal), they stand. */
+  if (stillWrong === NOT_OVER_YET || stillWrong === IT_ASKED_NOTHING) {
+    turn = { ...turn, ends: 'no', next: { item: '', asks: ['anything_else'] }, reply: itStaysOpen(stillWrong === NOT_OVER_YET ? '' : turn.reply.replace(SESSION_CLOSE_MARKER, '')).reply };
   }
   const ends = turn.ends === 'they_said_they_are_done' || turn.ends === 'they_had_nothing_to_add';
   const put = ends ? [] : theQuestionIn(turn).filter((q) => q.asks !== 'nothing');
@@ -223,7 +187,7 @@ export async function theOneTurn(model: TheModel, given: WhatTheOneTurnIsGiven):
       turn.corrected_you === true ? THEY_CORRECTED_ME_MARKER : '', turn.pass_it_on === true ? PASS_IT_ON_MARKER : '', ends ? SESSION_CLOSE_MARKER : '',
     ].filter(Boolean).join(' '),
     items: (Array.isArray(turn.items) ? turn.items : []).filter((i: any) => String(i?.id ?? '').trim() && String(i?.item ?? '').trim()).map((i: any) => ({
-      id: String(i.id).trim(), item: String(i.item).trim(), notKnown: strings(i.not_known), stillOpen: theOpenPoints(i),
+      id: String(i.id).trim(), item: String(i.item).trim(), notKnown: strings(i.not_known), stillOpen: strings(i.still_open),
       known: (Array.isArray(i.known) ? i.known : []).filter((k: any) => String(k?.words ?? '').trim()),
     })),
     put,
@@ -231,7 +195,6 @@ export async function theOneTurn(model: TheModel, given: WhatTheOneTurnIsGiven):
     asksNothing: turn.ends === 'no' && turn.they_asked_you === true && !put.length,
     correctedYou: turn.corrected_you === true,
     ends,
-    notSent,
   };
 }
 

@@ -3060,11 +3060,7 @@ export class ConversationService {
       const theReply = async (added = ''): Promise<string> => {
         const system = added ? this.keptForTheLeakCheck(checkIn.id, `${systemNow}\n\n${added}`) : systemNow;
         const turn = oneCall ? await theOneTurn(this.anthropic, { system, history, soFar: (kept?.whatWeHave as unknown as WhatWeHave) ?? null, readBack: !!kept?.closeHeldAt, mayAskAgain: !!aboutTheirDeadline }) : null;
-        if (turn) {
-          heard = turn;
-          /* Counts and kinds, never their words. */
-          this.logger.log(`Check-in ${checkIn.id}: the one call has ${turn.items.length} thing(s), still open ${turn.items.map((i) => i.stillOpen.length).join(', ') || 'none'}; it asks ${turn.put.map((p) => p.asks).join(', ') || 'nothing'}${turn.ends ? ' and ends' : ''}${turn.notSent.length ? `; not sent first: ${turn.notSent.join(', ')}` : ''}.`);
-        }
+        if (turn) heard = turn;
         return turn?.raw ?? this.anthropic.respond(system, history);
       };
       /*
@@ -3193,7 +3189,7 @@ export class ConversationService {
       let screened = screen(stripped.text, known, readerName, conversationSoFar);
       /* The model asked once more, with one instruction, and its reply screened and saved by the same steps as this one. */
       askOnceMore = async (instruction: string) => {
-        const again = this.withTheLeadsQuestionsWhereMarked(checkIn.id, oneCall ? await theReply(instruction).catch(() => '') : await this.aSecondTry(checkIn.id, systemNow, instruction, history).catch(() => ''));
+        const again = this.withTheLeadsQuestionsWhereMarked(checkIn.id, await this.aSecondTry(checkIn.id, systemNow, instruction, history, oneCall).catch(() => ''));
         if (!forHumans(again).trim()) return { text: '', closes: false, askedTheRole: false };
         const second = screen(withoutQuotesTheyDidNotSay(forHumans(again), quotable), known, readerName, conversationSoFar).text;
         return { text: await this.theTurnAsItIsSaved(checkIn as any, second, [], oneCall), closes: textHadCloseMarker(again), askedTheRole: theModelSaidItAskedTheRole(again) };
@@ -4129,9 +4125,9 @@ export class ConversationService {
     if (!sessionComplete && !leavingEarlyHandled && !aTurnTheyCanAnswer(aiTurn.content ?? '') && !((heard ? (heard as TheOneTurn).asksNothing : theyAskedUs || (!oneCall && leanIsOnForThisProcess())) && aiTurn.content?.trim())) {
       const theCloseWasRefused = signalled && !close.ready;
       const whatIsLeft = hadCloseMarker || this.closesInOtherWords(reply, message) ? '' : aiTurn.content ?? '';
-      /* The question the list would say was put is not the one they will read; the one call says which that is, so it is never asked again. */
-      if (heard) heard = { ...(heard as TheOneTurn), put: [] };
       const second = await askOnceMore(askedOnceMoreBecause(whyTheGuardsCut, { mayClose: !theCloseWasRefused && !oneCall }));
+      /* The question the list would say was put is not the one they read. */
+      if (heard) heard = { ...(heard as TheOneTurn), put: [] };
       /* Still no goodbye in a turn the product did not close. */
       if (theCloseWasRefused && hasAGoodbye(second.text)) second.text = withoutTheGoodbye(second.text);
       if (aTurnTheyCanAnswer(second.text)) {
@@ -4721,8 +4717,8 @@ export class ConversationService {
    * It was a stand-in text handed to the model client to be left unsent; the client's check for it was lost in a merge, so that text became the
    * whole prompt of the second opener, and Halima's first check-in opened "what's on your mind today?" (31 December 2026).
    */
-  private async aSecondTry(checkInId: string, system: string, instruction: string, history: { role: 'user' | 'assistant'; content: string }[]): Promise<string> {
-    if (this.theLeanVersionDropsIt(instruction)) return '';
+  private async aSecondTry(checkInId: string, system: string, instruction: string, history: { role: 'user' | 'assistant'; content: string }[], whateverItSays = false): Promise<string> {
+    if (!whateverItSays && this.theLeanVersionDropsIt(instruction)) return '';
     return this.anthropic.respond(this.keptForTheLeakCheck(checkInId, `${system}\n\n${instruction}`), history);
   }
   /* THE LEAN CONVERSATION (replays on this computer only): no second try for style; the five that guard a hard limit stay, and the one for a reply with nothing left to send. See the-lean-conversation.ts. */
