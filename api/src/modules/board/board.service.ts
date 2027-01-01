@@ -4883,7 +4883,7 @@ export class BoardService {
     const rows = await ((this.prisma as any).personObjective?.findMany?.({
       where: { groundId, awareness: 'NOT_TOLD' },
       select: { text: true, awareness: true, authoredBy: true },
-    }) ?? Promise.resolve([])).catch(() => []);
+    }) ?? Promise.resolve([]));
     return (rows as any[]).filter(notToldYet).map((r) => String(r.text ?? '')).filter(Boolean);
   }
 
@@ -4892,7 +4892,7 @@ export class BoardService {
     const rows = await ((this.prisma as any).personObjective?.findMany?.({
       where: { groundId, awareness: 'NOT_TOLD' },
       select: { participantId: true, text: true, awareness: true, authoredBy: true, createdAt: true },
-    }) ?? Promise.resolve([])).catch(() => []);
+    }) ?? Promise.resolve([]));
     return (rows as any[]).filter(notToldYet);
   }
 

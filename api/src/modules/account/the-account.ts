@@ -224,7 +224,7 @@ export async function theAccountOf(prisma: any, groundId: string, now: Date = ne
   const userIds = participants.map((p) => p.userId).filter((u): u is string => !!u);
   const [targets, untold, saidLines, proof, filings, takenBack, provedLines, waitRows, promiseRowsAll, round, nextOpens, assessments, sayers, notRead, replaced, documentRows, openWords, figuresSaid] = await Promise.all([
     theTargetsNow<any>(prisma, { groundId, ...(opts.asOf ? { createdAt: { lte: day } } : {}) }, { select: { id: true, name: true, dueOn: true, target: true, count: true, unit: true, direction: true, ownerParticipantId: true, setByParticipantId: true, isADecisionAboutAPerson: true } }, day, { asOf: !!opts.asOf }).catch(() => []),
-    Promise.resolve(prisma?.personObjective?.findMany?.({ where: { groundId, awareness: 'NOT_TOLD' }, select: { id: true, participantId: true, text: true, awareness: true, authoredBy: true, kind: true } })).catch(() => []),
+    Promise.resolve(prisma?.personObjective?.findMany?.({ where: { groundId, awareness: 'NOT_TOLD' }, select: { id: true, participantId: true, text: true, awareness: true, authoredBy: true, kind: true } })),
     everyLineSaid(prisma, { groundId, reader: THE_LEAD }),
     theProofOnEachItem(prisma, groundId, items).catch(() => new Map()),
     theFilingsOnItems(prisma, groundId, { itemIds: items.map((i) => String(i.id)) }).catch(() => []),

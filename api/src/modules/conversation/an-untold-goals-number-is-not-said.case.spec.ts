@@ -1,4 +1,5 @@
-import { saysWhatAnUntoldGoalWithholds } from './an-untold-goals-number-is-not-said';
+import { aCheckIn } from './__fixtures__/a-check-in-with-a-stand-in-model';
+import { saysWhatAnUntoldGoalWithholds, withoutWhatAnUntoldGoalWithholds } from './an-untold-goals-number-is-not-said';
 
 /**
  * DECISION 56, ITEM 2, SECOND LAYER: the reply guard that catches a number or a "goal has been set"
@@ -34,5 +35,36 @@ describe('saysWhatAnUntoldGoalWithholds', () => {
 
   it('a short number like a session count is not treated as the target by accident', () => {
     expect(saysWhatAnUntoldGoalWithholds('This is session 4 of 8.', untold)).toBe(false);
+  });
+});
+
+/* When the second try named it too, the first was sent (1 January 2027). Read through the real sendMessage, on the conversation people are in. */
+describe('a goal their lead has not told them about is never sent', () => {
+  const PRISMA = (goals: () => Promise<any[]>) => ({ findMany: jest.fn((q: any) => (q?.where?.awareness === 'NOT_TOLD' ? goals() : Promise.resolve([]))) });
+  const notTold = async () => [{ participantId: 'p1', text: 'Hit 40 stock counts by Friday', target: '40', authoredBy: 'LEAD', awareness: 'NOT_TOLD' }];
+  const sent = async (replies: string[], goals: () => Promise<any[]>) => {
+    const it = aCheckIn(replies);
+    (it.service as any).prisma.personObjective = PRISMA(goals);
+    return it.service.sendMessage('ci1', 'user-1', 'I did the counts at the two smaller shops.') as Promise<any>;
+  };
+
+  it('when every try names it, that sentence comes out and the question stands', async () => {
+    const out = await sent(['Your lead has set a goal of 40. Which shop is next?'], notTold);
+    expect(out.reply).toContain('Which shop is next?');
+    expect(out.reply).not.toMatch(/40|goal/);
+  });
+
+  it('when nothing else is left of any try, a plain question is asked and the check-in stays open', async () => {
+    const out = await sent(['How will you get to 40 by Friday?'], notTold);
+    expect(out).toMatchObject({ reply: 'What is the next thing coming up for you?', sessionComplete: false });
+  });
+
+  it('when the goals cannot be read, nothing is sent', async () => {
+    await expect(sent(['How will you get to 40 by Friday?'], () => Promise.reject(new Error('the database is away')))).rejects.toThrow('the database is away');
+  });
+
+  it('where what is left still says it, none of it is sent', () => {
+    expect(withoutWhatAnUntoldGoalWithholds('How are the counts going?', untold)).toEqual({ text: 'How are the counts going?', cut: [] });
+    expect(withoutWhatAnUntoldGoalWithholds('You need 40. How are the counts going?', untold)).toEqual({ text: 'How are the counts going?', cut: [expect.stringContaining('40')] });
   });
 });

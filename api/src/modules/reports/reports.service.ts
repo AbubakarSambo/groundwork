@@ -8072,7 +8072,7 @@ happened, and what is in the way.`;
       const notTold = await ((this.prisma as any).personObjective?.findMany?.({
         where: { groundId, awareness: 'NOT_TOLD' },
         select: { participantId: true, text: true, awareness: true, authoredBy: true },
-      }) ?? Promise.resolve([])).catch(() => []);
+      }) ?? Promise.resolve([]));
       /* And the objectives the engine wrote from them, in its own words (decisions 48 and 56). */
       served = withoutGoalsNotToldIn(served, theWordsOfWhatTheLeadHasNotToldThemAbout(ground.objectives ?? [], notTold as any[], ground.participants ?? [], false));
       /*

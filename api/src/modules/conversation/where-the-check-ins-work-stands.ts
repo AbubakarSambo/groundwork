@@ -92,12 +92,14 @@ export async function whereTheCheckInsWorkStands(
   const firstName = (pid: string | null) => firstNameOf(people.find((x) => x.id === pid));
 
   /* THE AIMS, AS THE BOARD SERVES THEM TO THIS READER. */
-  const aims = targetsFor(
+  /* Of those, only the ones the account holds for them: a target their lead has not told them about is in neither. */
+  const theirs = new Set(account.targets.map((t) => t.id));
+  const aims = (targetsFor(
     await theTargetsNow(db, { groundId: checkIn.groundId }, { select: { id: true, name: true, target: true, count: true, ownerParticipantId: true, isADecisionAboutAPerson: true } }),
     checkIn.participantId,
     ground.whoSeesTargets === 'EVERYBODY' ? 'everybody' : UNLESS_SOMEBODY_SAYS,
     { isLead: runsIt },
-  ).shown as { id: string; name: string; target: number | null; fromTheDeals?: unknown }[];
+  ).shown as { id: string; name: string; target: number | null; fromTheDeals?: unknown }[]).filter((a) => runsIt || theirs.has(a.id));
   const counted = new Map(aims.filter((a) => a.fromTheDeals).map((a) => [a.id, a.fromTheDeals]));
   /* Which ones are said done reaches this reader only where the wall lets them read their colleagues' work (theCountThisReaderReads). */
   const wall = theCheckInsWallFor(ground, reader);
