@@ -1,5 +1,13 @@
 # Morning report
 
+**A wait was put on the wrong person (1 January 2027). Live behaviour. Local test branch, nothing merged.** Priti was waiting on "the InfoSec contractor", and the lead's report said Priti was waiting on Daniel.
+1. **The cause.** The code that saves a wait looked for the letters of one name inside the other. The test people were on record as "A" and "B", and "contractor" has an "a" in it. It can happen to real people too: "HR" is inside "Christopher" and "IT" is inside "Titilayo".
+2. **The fix.** That code is deleted. A wait now uses the rule the rest of the product uses for who a name is. A first name, a last name, a full name, or a full name after a title is that person. Where two people share the name, nobody is guessed. Anybody else keeps the name they were given on the wait.
+3. **What else it touches.** The board, Today, Ask, reports and reminders read who a wait is on, so they change with it. The shared rule now also knows a last name alone and a full name after a title, so targets set in chat or read from a document match those too.
+4. **What it does not settle.** "Mr Ibrahim" is not matched to Musa Ibrahim, as before. Waits already saved on the wrong person are not changed.
+5. **The five rules.** The copy of the rule that caused it is gone (1, 2), and one rule is left (3). No list of words is used (4). The cases are in the two specs that already covered this, and it has not run with the real model yet (5).
+**Tell Hafsah this**: when somebody waits on HR, a supplier or anybody outside the check-in, the board now says so and does not name a colleague.
+
 **Advice for the lead was written where everybody reads it (1 January 2027). Live behaviour. Local test branch, nothing merged.** Daniel's own report said "The next step is for Maria Santos to meet with you within two weeks". Maria runs that check-in and had not said so.
 1. **The cause.** Two writers write where things stand, which everybody in a check-in reads. On 30 December one of them was told to recommend nothing there. The other, the team report, was still told to "recommend what to do next".
 2. **The fix.** Both writers are now given the same block, which says no next step is written there. The lead still gets next steps in their own judgement, whose instructions are unchanged, and a participant never reads that.

@@ -155,6 +155,15 @@ describe('who a name in a document is', () => {
     expect(whoThisNameIs('Dayo Adebayo', twoDayos)?.id).toBe('p1');
   });
 
+  it('matches a last name alone and a full name after a title, and never a name inside another word', () => {
+    const musa = { id: 'p7', email: 'musa@x.test', user: { firstName: 'Musa', lastName: 'Ibrahim' } };
+    expect(whoThisNameIs('Ibrahim', [dayo, musa])?.id).toBe('p7');
+    expect(whoThisNameIs('Dr. Musa Ibrahim', [dayo, musa])?.id).toBe('p7');
+    for (const somebodyElse of ['Musa Ibrahim Stores', 'Ibrahim Stores', 'Musab', 'us']) expect(whoThisNameIs(somebodyElse, [dayo, musa])).toBeNull();
+    /* A last name two people share is nobody. */
+    expect(whoThisNameIs('Ibrahim', [musa, { id: 'p8', email: 'z@x.test', user: { firstName: 'Zainab', lastName: 'Ibrahim' } }])).toBeNull();
+  });
+
   it('matches the first name of a person added by name who has not opened the invitation yet', () => {
     const amani = { id: 'p5', email: 'amani.wekesa@x.test', nameGiven: 'Amani Wekesa', user: null };
     expect(whoThisNameIs('Amani', [dayo, amani])?.id).toBe('p5');

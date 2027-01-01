@@ -12162,7 +12162,7 @@ ${told}` : '';
     const releaseOneHere = await theReleaseOneSalesBoardIsOnFor(this.prisma, groundId).catch(() => false);
     const ground = await this.prisma.ground.findUnique({
       where: { id: groundId },
-      select: { mode: true, scenario: true, organizationId: true, peersVisibleToEachOther: true, participants: { select: { id: true, email: true, partyType: true, managingOnly: true, createdAt: true, user: { select: { firstName: true, lastName: true } } } } },
+      select: { mode: true, scenario: true, organizationId: true, peersVisibleToEachOther: true, participants: { select: { id: true, email: true, partyType: true, managingOnly: true, createdAt: true, nameGiven: true, user: { select: { firstName: true, lastName: true } } } } },
     });
     if (!ground) return;
     /**
@@ -12196,21 +12196,6 @@ ${told}` : '';
       if (gone?.count) this.logger.log(`Check-in ${checkInId}: ${gone.count} wait(s) an earlier reading wrote, which this reading does not hold, are no longer on the record.`);
     };
     if (valid.length === 0) { await theStaleOnes([]); return; }
-
-    const matchParticipant = (name?: string | null): string | null => {
-      if (!name?.trim()) return null;
-      const needle = name.trim().toLowerCase();
-      const hit = ground.participants.find((p) => {
-        const full = [p.user?.firstName, p.user?.lastName].filter(Boolean).join(' ').toLowerCase();
-        const first = (p.user?.firstName ?? '').toLowerCase();
-        return (
-          (!!full && (full === needle || full.includes(needle) || needle.includes(full))) ||
-          (!!first && first === needle) ||
-          (p.email ?? '').toLowerCase() === needle
-        );
-      });
-      return hit?.id ?? null;
-    };
 
     const openForThisPerson = await this.prisma.groundDependency.findMany({
       where: { groundId, fromParticipantId: participantId },
@@ -12279,7 +12264,7 @@ ${told}` : '';
          later ones (R7-15). Its clearing and its "by Friday" still read the moment of its own words. */
       const raisedAt = await this.whenItWasSaid(d.raisedAt ?? d.saidAt, checkInId);
       /* A colleague named only as the label ("Njeri") is that colleague, so the wait is on her and she can end it (polish round 15, F4). */
-      let onParticipantId = matchParticipant(d.onName) ?? matchParticipant(d.onLabel);
+      let onParticipantId = [d.onName, d.onLabel].map((name) => whoThisNameIs(name ?? '', ground.participants)?.id).find(Boolean) ?? null;
       /* Blocking or waiting, as they said it. Never over from this reading: a wait ends only on the line that shows it was done or
          answered (a-wait-is-over-from-what-it-means.ts, U2). Musa's promise to forward the PDF was read as the wait over (D-02-R14-05). */
       const status = d.status === 'BLOCKING' ? DependencyStatus.BLOCKING : DependencyStatus.WAITING;
