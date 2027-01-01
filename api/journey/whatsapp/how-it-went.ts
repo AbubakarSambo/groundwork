@@ -71,6 +71,9 @@ export function knownAndSaid(name: string, chat: Message[]): { said: string[]; o
   return { said: known.filter(([, says]) => says.test(theirs)).map(([what]) => what), of: known.length };
 }
 
+/** How often they answered that they do not know. Several in one chat is a person asked for what they cannot give. */
+export const saidTheyDoNotKnow = (chat: Message[]): number => chat.filter((m) => !m.ours && /^(?:\w+, )?I (?:do not|don.t) know\b/i.test(m.text)).length;
+
 /** The numbers two versions are compared on, with the played officers and the fixed lines apart: a fixed line answers questions nobody asked, so asking again is sometimes fair. */
 export function theNumbers(chats: { name: string; fixed: boolean; text: string }[]): string {
   const rows = ['| | Officers who answer | Fixed lines |', '| --- | --- | --- |'];
@@ -85,6 +88,7 @@ export function theNumbers(chats: { name: string; fixed: boolean; text: string }
     const f = c.map((x) => knownAndSaid(x.name, x.chat));
     return `${f.reduce((n, x) => n + x.said.length, 0)} of ${f.reduce((n, x) => n + x.of, 0)}`;
   });
+  both('Times the person said they do not know', (c) => `${c.reduce((n, x) => n + saidTheyDoNotKnow(x.chat), 0)}, at most ${Math.max(0, ...c.map((x) => saidTheyDoNotKnow(x.chat)))} in one chat`);
   both('Messages from the person, per chat', (c) => (c.reduce((n, x) => n + x.chat.filter((m) => !m.ours).length - 1, 0) / Math.max(1, c.length)).toFixed(1));
   return rows.join('\n');
 }

@@ -21,8 +21,10 @@ export type WhatAQuestionAsks = (typeof WHAT_A_QUESTION_ASKS)[number];
 /** These name no one thing, so asking one again is not asking the same question again. */
 const NAMES_NO_ONE_THING: readonly string[] = ['something_else_about_it', 'anything_else', 'nothing'];
 
+/** Something they do not know about one thing. `forAll`: a detail they would not know of their other things either, so it is not asked about those. */
+export interface NotKnown { what: string; forAll: boolean }
 /** One thing they are handling. What is known about it is their own words, held as claims (Claim.item), so it has one home. */
-export interface AnItem { id: string; item: string; notKnown: string[]; stillOpen: string[] }
+export interface AnItem { id: string; item: string; notKnown: NotKnown[]; stillOpen: string[] }
 /** A question that reached them: the thing it was about, and what it asked. */
 export interface AQuestionPut { item: string; asks: WhatAQuestionAsks }
 
@@ -57,8 +59,19 @@ export const THE_ONE_TURN_SCHEMA = {
                 required: ['words'],
               },
             },
-            not_known: { type: 'array', items: { type: 'string' }, description: 'What they said they do not know, or that there is none of yet. Never asked again.' },
-            still_open: { type: 'array', items: { type: 'string' }, description: 'What the lead would want to know about it that neither they nor the record have given, most useful first. Empty when there is nothing worth asking.' },
+            not_known: {
+              type: 'array',
+              description: 'What they said they do not know about it, or that there is none of yet.',
+              items: {
+                type: 'object',
+                properties: {
+                  what: { type: 'string', description: 'The detail, in a few words.' },
+                  for_all: { type: 'boolean', description: 'True when not knowing it here shows they would not know it of their other things either, such as the type of an application or the day it was submitted. False when it is about this one thing, or when they have given the same detail for another.' },
+                },
+                required: ['what', 'for_all'],
+              },
+            },
+            still_open: { type: 'array', items: { type: 'string' }, description: 'What the lead would want to know about it that neither they nor the record have given and that they would know, going by every not_known, most useful first. Empty when there is nothing worth asking.' },
           },
           required: ['id', 'item', 'known', 'not_known', 'still_open'],
         },
@@ -77,8 +90,9 @@ export const THE_ONE_TURN_SCHEMA = {
         properties: {
           item: { type: 'string', description: 'The id of the thing it is about. Empty when it is about none of them.' },
           asks: { type: 'array', items: { type: 'string', enum: [...WHAT_A_QUESTION_ASKS] }, description: 'What it asks for. anything_else when nothing is still open. nothing when the message asks no question.' },
+          not_known: { type: 'string', description: 'Where it asks for a detail that is in the not_known of any of their things, that detail, copied from there. Empty when it asks for anything else.' },
         },
-        required: ['item', 'asks'],
+        required: ['item', 'asks', 'not_known'],
       },
       reply: { type: 'string', description: 'The message to send them, and nothing else. It asks the question in next. When the check-in ends it asks nothing.' },
     },
@@ -113,7 +127,7 @@ export function theListSoFar(soFar: WhatWeHave | null): string {
   if (!items.length && !put.length) return '';
   const lines = items.map((i) => {
     const known = (soFar?.claims ?? []).filter((c) => c.item === i.id).map((c) => `"${c.said}"`);
-    return [`${i.id}, ${i.item}.`, known.length ? `They said: ${known.join(' ')}` : '', i.notKnown.length ? `They cannot say: ${i.notKnown.join('; ')}.` : '', i.stillOpen.length ? `Still open: ${i.stillOpen.join('; ')}.` : ''].filter(Boolean).join(' ');
+    return [`${i.id}, ${i.item}.`, known.length ? `They said: ${known.join(' ')}` : '', i.notKnown.length ? `They cannot say: ${i.notKnown.map((k) => `${k.what}${k.forAll ? ' (nor for their other things)' : ''}`).join('; ')}.` : '', i.stillOpen.length ? `Still open: ${i.stillOpen.join('; ')}.` : ''].filter(Boolean).join(' ');
   });
   return [
     'YOUR LIST SO FAR, from before their last message. Keep each id, and bring the list up to date from the whole conversation.',
@@ -129,6 +143,7 @@ export const itStaysOpen = (said: string): { reply: string; put: AQuestionPut[] 
   ({ reply: [said.trim(), IS_THERE_ANYTHING_ELSE].filter(Boolean).join('\n\n'), put: [{ item: '', asks: 'anything_else' }] });
 
 const ASKED_ALREADY = 'YOUR MESSAGE WAS NOT SENT. You have already asked them that. Leave it, answered or not, and ask about something in still_open that you have not asked about. When there is nothing, ask whether there is anything else.';
+const THEY_CANNOT_SAY = 'YOUR MESSAGE WAS NOT SENT. They have already shown you that they do not know that detail. Ask about something in still_open that they would know. When there is nothing, ask whether there is anything else.';
 const NOT_OVER_YET = 'YOUR MESSAGE WAS NOT SENT. They have not said they are done, and you have not yet asked whether there is anything else, so the check-in is not over. Ask the next thing that is still open. When there is nothing, ask whether there is anything else.';
 const IT_ASKED_NOTHING = 'YOUR MESSAGE WAS NOT SENT. It asks them nothing, and by your own account the check-in is not over. If their last message says they are done, or that there is nothing else, say so in ends. Otherwise ask the next thing that is still open, and when there is nothing, ask whether there is anything else.';
 
@@ -141,6 +156,8 @@ function whyItWasNotSent(turn: any, given: WhatTheOneTurnIsGiven): string | null
   /* Only the answer to something they asked may end without a question: theirs was answered, and ours is still open. */
   if (turn.they_asked_you !== true && !turn.reply.includes('?') && theQuestionIn(turn).every((q) => q.asks === 'nothing')) return IT_ASKED_NOTHING;
   if (given.mayAskAgain) return null;
+  const detail = String(turn.next?.not_known ?? '').trim().toLowerCase();
+  if (detail && theItemsIn(turn).some((i) => i.notKnown.some((k) => k.what.toLowerCase() === detail && (k.forAll || i.id === String(turn.next.item ?? '').trim())))) return THEY_CANNOT_SAY;
   /* A question of theirs leaves ours open, so it may be put back after the answer. */
   const before = turn.they_asked_you === true ? put.filter((p) => p.item !== last?.item) : put;
   const asks = theQuestionIn(turn).filter((q) => !NAMES_NO_ONE_THING.includes(q.asks));
@@ -148,6 +165,13 @@ function whyItWasNotSent(turn: any, given: WhatTheOneTurnIsGiven): string | null
 }
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.map((x) => String(x ?? '').trim()).filter(Boolean) : []);
+function theItemsIn(turn: any): TheOneTurn['items'] {
+  return (Array.isArray(turn.items) ? turn.items : []).filter((i: any) => String(i?.id ?? '').trim() && String(i?.item ?? '').trim()).map((i: any) => ({
+    id: String(i.id).trim(), item: String(i.item).trim(), stillOpen: strings(i.still_open),
+    notKnown: (Array.isArray(i.not_known) ? i.not_known : []).filter((k: any) => String(k?.what ?? '').trim()).map((k: any) => ({ what: String(k.what).trim(), forAll: k.for_all === true })),
+    known: (Array.isArray(i.known) ? i.known : []).filter((k: any) => String(k?.words ?? '').trim()),
+  }));
+}
 function theQuestionIn(turn: any): AQuestionPut[] {
   const item = String(turn?.next?.item ?? '').trim();
   return strings(turn?.next?.asks).filter((a): a is WhatAQuestionAsks => (WHAT_A_QUESTION_ASKS as readonly string[]).includes(a)).map((asks) => ({ item, asks }));
@@ -186,10 +210,7 @@ export async function theOneTurn(model: TheModel, given: WhatTheOneTurnIsGiven):
       houseStyle(turn.reply.replace(SESSION_CLOSE_MARKER, '').trim()),
       turn.corrected_you === true ? THEY_CORRECTED_ME_MARKER : '', turn.pass_it_on === true ? PASS_IT_ON_MARKER : '', ends ? SESSION_CLOSE_MARKER : '',
     ].filter(Boolean).join(' '),
-    items: (Array.isArray(turn.items) ? turn.items : []).filter((i: any) => String(i?.id ?? '').trim() && String(i?.item ?? '').trim()).map((i: any) => ({
-      id: String(i.id).trim(), item: String(i.item).trim(), notKnown: strings(i.not_known), stillOpen: strings(i.still_open),
-      known: (Array.isArray(i.known) ? i.known : []).filter((k: any) => String(k?.words ?? '').trim()),
-    })),
+    items: theItemsIn(turn),
     put,
     /* They asked something and this answers it: that stands without a question. */
     asksNothing: turn.ends === 'no' && turn.they_asked_you === true && !put.length,
