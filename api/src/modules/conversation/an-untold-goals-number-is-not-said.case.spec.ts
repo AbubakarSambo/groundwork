@@ -1,3 +1,4 @@
+import { IS_THERE_ANYTHING_ELSE } from './one-call-hears-the-check-in';
 import { aCheckIn } from './__fixtures__/a-check-in-with-a-stand-in-model';
 import { saysWhatAnUntoldGoalWithholds, withoutWhatAnUntoldGoalWithholds } from './an-untold-goals-number-is-not-said';
 
@@ -56,7 +57,7 @@ describe('a goal their lead has not told them about is never sent', () => {
 
   it('when nothing else is left of any try, a plain question is asked and the check-in stays open', async () => {
     const out = await sent(['How will you get to 40 by Friday?'], notTold);
-    expect(out).toMatchObject({ reply: 'What is the next thing coming up for you?', sessionComplete: false });
+    expect(out).toMatchObject({ reply: IS_THERE_ANYTHING_ELSE, sessionComplete: false });
   });
 
   it('a read that fails once is tried again, and the reply goes', async () => {

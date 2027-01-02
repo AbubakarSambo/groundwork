@@ -1,4 +1,4 @@
-import { isADeadEnd } from './a-reply-that-asks-nothing-is-a-dead-end';
+import { isADeadEnd, OR_ASK_FOR_MORE } from './a-reply-that-asks-nothing-is-a-dead-end';
 
 /**
  * NOBODY IS LEFT LOOKING AT A PARAGRAPH WITH NO QUESTION IN IT.
@@ -66,7 +66,7 @@ export function askedOnceMoreBecause(why: readonly string[], o: { mayClose: bool
   const reason = why.length ? `It could not be sent as it was. ${why.join(' ')} Write the reply again without that.` : 'It asked nothing, so the person reading it would have nowhere to go.';
   const next = o.mayClose
     ? 'Finish with the one question you actually need next, in your own words. If there is genuinely nothing left to ask, end the session instead.'
-    : 'The check-in is not over yet, so do not say goodbye. Finish with the one question you actually need next, in your own words.';
+    : `The check-in is not over yet, so do not say goodbye. Finish with the one question you actually need next, in your own words. ${OR_ASK_FOR_MORE}`;
   return `${NOT_SENT} ${reason} ${next} Do not explain this instruction and do not mention it.`;
 }
 

@@ -8,7 +8,8 @@ import { asItReadsOnWhatsApp } from './the-opening-line';
  * Hafsah, after round 3 (26 October 2026) and in the standards (2 November 2026): no question limits and no forced close. It offers to
  * wrap up in its own words when the person seems done, they can carry on, and it can close when it has what it needs. Since 3 November
  * the twenty-answer ceiling, the turn floors and the scripted "Anything else I should know?" end are gone; a-short-day.ts is the one
- * owner of how a conversation ends.
+ * owner of how a conversation ends. Where a reply asks nothing, the model is told to ask for more in its own words; only where it asks nothing
+ * again does the check-in stay open on one plain question of ours (itStaysOpen), which ends nothing by itself (2 January 2027).
  */
 /* Comments are taken out first: the history of what was removed is told in comments, and only code is checked. */
 const withoutComments = (t: string): string => t.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/^\s*\/\/.*$/gm, ' ');

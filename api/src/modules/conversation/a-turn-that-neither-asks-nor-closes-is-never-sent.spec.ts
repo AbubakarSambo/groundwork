@@ -1,5 +1,5 @@
 import { aCheckIn } from './__fixtures__/a-check-in-with-a-stand-in-model';
-import { ASK_SOMETHING_OR_CLOSE } from './a-reply-that-asks-nothing-is-a-dead-end';
+import { ASK_THEM_SOMETHING } from './a-reply-that-asks-nothing-is-a-dead-end';
 import { IS_THERE_ANYTHING_ELSE } from './one-call-hears-the-check-in';
 import { NOT_SENT, WHY_IT_WAS_CUT, askedOnceMoreBecause, aTurnTheyCanAnswer } from './nobody-is-left-looking-at-a-paragraph';
 
@@ -27,7 +27,7 @@ describe('a reply that asks nothing is asked for once more, with the reason', ()
     expect(out.reply).toBe('Who will correct the voucher register, and by which day?');
     expect(saved[saved.length - 1].content).toBe(out.reply);
     expect(systems).toHaveLength(2);
-    expect(systems[1]).toContain(ASK_SOMETHING_OR_CLOSE);
+    expect(systems[1]).toContain(ASK_THEM_SOMETHING);
     expect(out.sessionComplete).toBe(false);
   });
 
@@ -85,7 +85,8 @@ describe('what the model is told', () => {
       expect(told).not.toMatch(/\?/);
     }
     expect(askedOnceMoreBecause([], { mayClose: false })).toContain('The check-in is not over yet, so do not say goodbye.');
-    expect(askedOnceMoreBecause([], { mayClose: false })).not.toContain('end the session');
+    expect(askedOnceMoreBecause([], { mayClose: false })).not.toContain('end the session instead');
+    for (const told of [ASK_THEM_SOMETHING, askedOnceMoreBecause([], { mayClose: false })]) expect(told).toContain('in your own words whether there is anything more, and do not end the session.');
   });
 
   it('a turn they can answer asks something; an empty one or a statement cannot be answered', () => {

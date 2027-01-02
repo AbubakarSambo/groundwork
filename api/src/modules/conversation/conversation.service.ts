@@ -91,7 +91,7 @@ import { somethingTheyCouldNotHaveSaid } from './something-they-could-not-have-s
 import { movedTheirTargetToWhereTheyAre, A_STANDING_IS_NOT_A_TARGET } from './where-you-are-is-not-what-you-aim-at';
 import { theNewConversationIsFor, theNewConversationIsForSomebody, aSecondTryTheLeanVersionKeeps, THE_LEAN_CORE, today } from './the-lean-conversation';
 import { KEPT_FOR_MS, ReadingsStartedAhead } from '../assistant/a-reading-started-ahead';
-import { theOneTurn, toSettleWithThem, whatTheLeadWantsFoundOut, whatTheyCouldNotSayBefore, withTheList, itStaysOpen, IS_THERE_ANYTHING_ELSE, type TheOneTurn } from './one-call-hears-the-check-in';
+import { theOneTurn, toSettleWithThem, whatTheLeadWantsFoundOut, whatTheyCouldNotSayBefore, withTheList, itStaysOpen, weAskedForMore, type TheOneTurn } from './one-call-hears-the-check-in';
 import { whatToDoAboutTheirDeadline, theDateItHadToSay, didNotSayTheDate, SAY_THE_DATE, theQuestionTheProductAsks, repeatsTheInstruction } from './a-period-is-not-a-day';
 import { theNumbersDoNotMeet, askWhichItIs, theNumbersIn } from './the-numbers-do-not-meet';
 import { thePeriodTheyNamed } from './when-words-mean-a-date';
@@ -294,7 +294,7 @@ import {
   whichCard, owedFor, type Owed, type Role,
 } from './what-a-check-in-owes';
 import { everythingOwedFor } from './what-every-check-in-owes';
-import { isADeadEnd, ASK_SOMETHING_OR_CLOSE } from './a-reply-that-asks-nothing-is-a-dead-end';
+import { isADeadEnd, ASK_THEM_SOMETHING } from './a-reply-that-asks-nothing-is-a-dead-end';
 import { withAQuestion } from './nobody-is-left-looking-at-a-paragraph';
 import { theReportIsNotTheirsYet, withoutPromisingTheReport } from './the-report-is-not-yours-to-promise';
 import { notTheSameAsLastTime } from './the-same-sentence-five-times';
@@ -2310,7 +2310,7 @@ export class ConversationService {
     const faults = (text: string) => {
       const out: { why: string; instruction: string }[] = [];
       if (isAnEssay(text, false)) out.push({ why: `${howManyWords(text)} words`, instruction: SAY_IT_SHORTER });
-      if (isADeadEnd(text, false)) out.push({ why: 'asks nothing', instruction: ASK_SOMETHING_OR_CLOSE });
+      if (isADeadEnd(text, false)) out.push({ why: 'asks nothing', instruction: ASK_THEM_SOMETHING });
       const banned = wordsWeDoNotUse(text, []);
       if (banned.length) out.push({ why: `words we do not use: ${banned.join(', ')}`, instruction: sayItWithoutThose(banned, text) });
       /* An opener is the one question asked completely cold, so it is the question that most needs
@@ -3208,7 +3208,7 @@ export class ConversationService {
       itAskedTheRole = theModelSaidItAskedTheRole(rawReply);
       /* From the reading the reply already waited for, never from a mark the model puts on its reply: it left the mark off, and "So the Senate Committee wants the figures by Friday 15 January." was cut as Ladi's own words handed back (2 January 2027). */
       theyCorrectedMe = await theyCorrectedUs();
-      theyWereAskedForMore = !oursIsStillOpen && !theyCorrectedMe && !!ourLastTurn?.content?.includes(IS_THERE_ANYTHING_ELSE);
+      theyWereAskedForMore = !oursIsStillOpen && !theyCorrectedMe && weAskedForMore(ourLastTurn?.content);
       /*
        * WHETHER THEY ASKED FOR SOMETHING TO BE PASSED ON IS THE READING OF THEIR MESSAGE (20-day run, retest 13, D-08-R13-01). It was only the
        * mark the model put on its reply, and a reply that also closed left it off: Faith asked Amani for the 2027 room rates, the child policy,
@@ -3416,7 +3416,7 @@ export class ConversationService {
          * call of its own, and a second reply is kept only if it asks or closes. Whatever still asks nothing when the turn is saved is asked
          * for once more there (sendMessage, "never sent").
          */
-        if (isADeadEnd(screened.text, closingNow) && styleAndRepeats) await ask(ASK_SOMETHING_OR_CLOSE);
+        if (isADeadEnd(screened.text, closingNow) && styleAndRepeats) await ask(ASK_THEM_SOMETHING);
 
         /*
          * ASKED AGAIN AFTER A REAL ANSWER. The two guards above catch a third ask and a refusal. Run 10 (21
@@ -4215,7 +4215,8 @@ export class ConversationService {
      *
      * The model is asked once more, the way every second try here is asked: with the reason, never with fixed words. A guard's cut gives its
      * reason (WHY_IT_WAS_CUT); a refused close is told the check-in is not over. Its reply is screened and saved by the same steps, and kept if
-     * it asks something. If it still asks nothing, what was said stands and they are asked whether there is anything else. IT NEVER ENDS ON THEM:
+     * it asks something. Where nothing is left to ask it asks, in its own words, whether
+     * there is more. If it still asks nothing, what was said stands and that is asked in ours, as a last resort. IT NEVER ENDS ON THEM:
      * it used to close there, in the model's own words, and 88 of 110 live check-ins in five full runs ended that way, 5 of the 80 that could
      * be read on somebody who had said they were done (2 January 2027). It ends when they say so, or once they were asked that and there is nothing left to ask.
      *

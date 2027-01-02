@@ -165,6 +165,8 @@ export function whatTheyCouldNotSayBefore(earlier: (WhatWeHave | null)[], theLea
 
 /** The last thing to ask, where neither try of the call asked anything that could be sent. It is the question that can end the check-in, so it never leaves them nowhere. */
 export const IS_THERE_ANYTHING_ELSE = 'Is there anything else you would like to add?';
+/** Whether that is what our last message asked them. */
+export const weAskedForMore = (ours: string | null | undefined): boolean => !!ours?.includes(IS_THERE_ANYTHING_ELSE);
 /** What is sent where the check-in stays open and nothing was asked: what was said, unless it closes, and that question after it. */
 export const itStaysOpen = (said: string): { reply: string; put: AQuestionPut[] } =>
   ({ reply: [said.trim(), IS_THERE_ANYTHING_ELSE].filter(Boolean).join('\n\n'), put: [{ item: '', asks: 'anything_else' }] });
