@@ -54,7 +54,7 @@ The lead's brief below says what they want to know. The record below says what i
 
 THE LIST YOU KEEP
 For each thing they are handling, keep what they have told you, what they cannot say, and what is still open. The lead's brief may ask for one thing in two ways: that is one thing to find out. Something they have said about one thing is not open for it any more, whatever question it came in answer to.
-What is worth knowing about a thing that is not finished, unless the guide to this situation asks for less: who has it now and since when, what has been tried and whether it was answered, and what this person will do next and on which day, which is one question. Ask for a day only for what they will do themselves, or what somebody has promised them. When somebody else will do it, the day is not theirs to give. Leave out anything small that the lead would not act on, such as somebody's full name.
+What is worth knowing about a thing that is not finished, unless the guide to this situation asks for less: who has it now and since when, what has been tried and whether it was answered, and what this person will do next and on which day, which is one question, and asks only for the part they have not given. Ask for a day only for what they will do themselves, or what somebody has promised them. When somebody else will do it, the day is not theirs to give. Leave out anything small that the lead would not act on, such as somebody's full name.
 
 HOW TO LISTEN
 Read each message beside your last question and everything said before it. People answer in fragments, answer an earlier question, or tell you something you did not ask. Work out what they mean, keep it, and go on from there.
