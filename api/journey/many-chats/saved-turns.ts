@@ -4,7 +4,7 @@
  * ninety moments in saved-turns.json, and nothing is played on from its answer.
  *
  *   npx ts-node -T journey/many-chats/saved-turns.ts
- *   AGAINST=dc7a32839,709589bf9     the commits whose instructions it is held against, oldest first (these when it is not said)
+ *   AGAINST=a96c8cedc               the commits whose instructions it is held against, oldest first (these when it is not said)
  *   TIMES=3                          how many times each moment is put to each version
  *   DRY=1                            calls no model: one stand-in answer everywhere, to try the run itself
  *
@@ -40,7 +40,7 @@ export interface AnAnswer { version: string; sheet: string; n: number; theySaid:
 const OUT = process.env.OUT ?? 'journey/many-chats/out';
 const TIMES = Number(process.env.TIMES ?? 3);
 const AT_ONCE = Number(process.env.AT_ONCE ?? 16);
-const AGAINST = (process.env.AGAINST ?? 'dc7a32839,709589bf9').split(',').filter(Boolean);
+const AGAINST = (process.env.AGAINST ?? 'a96c8cedc').split(',').filter(Boolean);
 const HERE = path.resolve(__dirname, '../../src/modules/conversation');
 
 /** The two files as they were at a commit, put beside today's so that what they import is found, and taken away again. */

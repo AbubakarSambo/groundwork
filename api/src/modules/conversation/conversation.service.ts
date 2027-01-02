@@ -4181,7 +4181,7 @@ export class ConversationService {
      * is worded: "Are we ending the session now. How do I know when we are done" holds the words "we are done", and it closed (31 December 2026).
      */
     /* Where one call heard it, that is the one thing that says so: they said they are done, or had nothing to add when they were asked. */
-    const theyAreLeaving = heard ? (heard as TheOneTurn).ends && !answeringAnOffer : !theyAskedUs && !answeringAnOffer && askedToFinish([message]);
+    const theyAreLeaving = heard ? !!(heard as TheOneTurn).ends && !answeringAnOffer : !theyAskedUs && !answeringAnOffer && askedToFinish([message]);
     if (theyAreLeaving && !hadCloseMarker) this.logger.log(`Check-in ${checkIn.id}: they said they are done; the product closes it.`);
     const signalled = oneCall ? theyAreLeaving : !theyAskedUs && !answeringAnOffer && (hadCloseMarker || theyAreLeaving || this.closesInOtherWords(reply, message));
     const close: { ready: boolean; sayFirst?: string } = signalled ? await this.mayClose(checkIn.id, !!(checkIn as any).isSelfCorrection, !!heard && theyAreLeaving) : { ready: false };
@@ -4434,6 +4434,8 @@ export class ConversationService {
     if (heard) await this.keepTheList(checkIn as any, heard, whatItRead, !sessionComplete && aTurnTheyCanAnswer(aiTurn.content)).catch((err: any) => this.logger.warn(`Check-in ${checkIn.id}: the list was not kept, and the next message writes it again: ${err?.message ?? err}`));
     if (sessionComplete) {
       this.startTheEndCard(checkIn as any, aiTurn.id);
+      /* Which ending the one call took it for, so that one nobody asked for can be traced. Only where its answer was used, and never a word of theirs. */
+      if (heard) this.logger.log(`Check-in ${checkIn.id}: the one call ended it, ${(heard as TheOneTurn).ends}.`);
       /*
        * IT ENDS ON ITS OWN (Hafsah, 26 October 2026). Once Groundwork has closed it, the session is marked finished here, on every door,
        * with no button to press: on the live platform check-ins were left open after the goodbye. It waits for the card, then writes the

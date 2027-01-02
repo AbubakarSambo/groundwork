@@ -61,7 +61,7 @@ export const THE_ONE_TURN_SCHEMA = {
               },
             },
             not_known: { type: 'array', items: { type: 'string' }, description: 'What they said they do not know, or that there is none of yet.' },
-            still_open: { type: 'array', items: { type: 'string' }, description: 'Each part worth knowing that neither they nor the record have given, what holds it up first. Leave out what they cannot say, and what they would have to know that to answer. When they say it is done, the one part is something that shows it, where a photo, a file or a message could and none was given. Empty when it is not theirs, or is a part of their job rather than a piece of work, such as looking after the stores.' },
+            still_open: { type: 'array', items: { type: 'string' }, description: 'Each part worth knowing that neither they nor the record have given and that they would know from their own work, what holds it up first. Leave out what they cannot say and what rests on it, such as the next step or the day, and what is somebody else\'s to know. When they say it is done, the one part is something that shows it, where a photo, a file or a message could and none was given. Empty when it is not theirs, or is a part of their job rather than a piece of work, such as looking after the stores.' },
           },
           required: ['id', 'item', 'known', 'not_known', 'still_open'],
         },
@@ -82,7 +82,7 @@ export const THE_ONE_TURN_SCHEMA = {
       ends: {
         type: 'string',
         enum: ['no', 'they_said_they_are_done', 'they_had_nothing_to_add'],
-        description: 'they_said_they_are_done: they told you to finish or that they are finished. they_had_nothing_to_add: you asked whether there is anything else, and they said there is not, or you asked it twice in a row and neither answer told you anything new. Anything else is no, including an answer that tells you something more, "I do not know", "none", waiting for somebody, saying what their job is, and asking when or how this ends.',
+        description: 'they_said_they_are_done: they told you to finish or that they are finished. they_had_nothing_to_add: you asked whether there is anything else, and they said there is not, or you asked it twice in a row and both answers were only that they do not know. Anything else is no, including an answer that tells you something more, even about a thing already on your list, one "I do not know", "none", waiting for somebody, saying what their job is, and asking when or how this ends.',
       },
       next: {
         type: 'object',
@@ -107,7 +107,8 @@ export interface TheOneTurn {
   nowKnown: string[];
   asksNothing: boolean;
   correctedYou: boolean;
-  ends: boolean;
+  /** Which of the two endings it was, or null while it stays open. */
+  ends: 'they_said_they_are_done' | 'they_had_nothing_to_add' | null;
 }
 
 export interface WhatTheOneTurnIsGiven {
@@ -146,7 +147,7 @@ export const whatTheLeadWantsFoundOut = (fields: readonly Pick<AField, 'asks'>[]
 export const toSettleWithThem = (found: readonly string[]): string => {
   const parts = found.filter((p) => p.trim());
   return parts.length ? [
-    'TO BE SETTLED WITH THIS PERSON. The record found what follows. Put each on your list, as still open for the thing it is about, and ask about it once. It is settled by any answer, and "I do not know" is an answer. After two of those in a row, leave these too. Say only what is written here: if they ask who said so or how it is known, and it is not written here, say that you cannot tell them that.',
+    'TO BE SETTLED WITH THIS PERSON. The record found what follows. Put each on your list, as still open for the thing it is about, and ask about it once. It is settled by any answer, and "I do not know" is an answer. Say only what is written here: if they ask who said so or how it is known, and it is not written here, say that you cannot tell them that.',
     ...parts,
   ].join('\n\n') : '';
 };
@@ -237,7 +238,7 @@ export async function theOneTurn(model: TheModel, given: WhatTheOneTurnIsGiven):
   if (stillWrong === NOT_OVER_YET || stillWrong === IT_ASKED_NOTHING) {
     turn = { ...turn, ends: 'no', next: { item: '', asks: ['anything_else'] }, reply: itStaysOpen(stillWrong === NOT_OVER_YET ? '' : turn.reply.replace(SESSION_CLOSE_MARKER, '')).reply };
   }
-  const ends = turn.ends === 'they_said_they_are_done' || turn.ends === 'they_had_nothing_to_add';
+  const ends: TheOneTurn['ends'] = turn.ends === 'they_said_they_are_done' || turn.ends === 'they_had_nothing_to_add' ? turn.ends : null;
   const put = ends ? [] : theQuestionIn(turn).filter((q) => q.asks !== 'nothing');
   return {
     raw: [

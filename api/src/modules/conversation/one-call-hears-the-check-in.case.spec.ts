@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { aCheckIn } from './__fixtures__/a-check-in-with-a-stand-in-model';
 import { theListSoFar, theOneTurn, withTheList, IS_THERE_ANYTHING_ELSE, THE_ONE_TURN_SCHEMA } from './one-call-hears-the-check-in';
 import { HERS_TO_DRAW } from './a-verdict-is-not-a-question';
@@ -325,6 +326,18 @@ describe('the one rule for the ending', () => {
     const no = musa('I do not know.', [turnOf({ ends: 'they_had_nothing_to_add', ...closing }), turnOf(anythingElse)]);
     expect(await no.send()).toMatchObject({ reply: 'Thank you. Is there anything else?', sessionComplete: false });
     expect(no.ours()[1].system).toContain('the check-in is not over');
+  });
+
+  it('which of the two endings it was is in the log, without a word of his, and a check-in that stays open says none', async () => {
+    const said = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    const endings = () => said.mock.calls.map(([line]) => String(line)).filter((line) => line.includes('the one call ended it'));
+    try {
+      await musa('I do not know.', [turnOf({ ends: 'they_had_nothing_to_add', ...closing })]).send();
+      expect(endings()).toEqual([]);
+      await musa('Okay, session done', [turnOf({ ends: 'they_said_they_are_done', ...closing })]).send();
+      await musa('No', [turnOf({ ends: 'they_had_nothing_to_add', ...closing })], { soFar: offered, asked: 'Is there anything else?' }).send();
+      expect(endings()).toEqual(['Check-in ci1: the one call ended it, they_said_they_are_done.', 'Check-in ci1: the one call ended it, they_had_nothing_to_add.']);
+    } finally { said.mockRestore(); }
   });
 
   it('"No" to what was read back to him closes it', async () => {
