@@ -23,7 +23,7 @@ describe('the Blockers tile, as each reader reads it', () => {
   it.each([['Amina, who runs it', AMINA], ['Juma, an admin', JUMA]])('%s reads both waits it counts, and the one waiting longest', async (_w, reader) => {
     const t = await tile(reader as readonly [string, string]);
     expect(t.value).toBe('2');
-    expect(t.says).toBe('2 things are in the way. The one waiting longest is an update on a fix, since at least 2 September.');
+    expect(t.says).toBe('2 things are in the way. The oldest is an update on a fix, which was said on 2 September.');
   });
   it('Rukia, who checks in, never reads the softer wait named as the hard one', async () => {
     const t = await tile(RUKIA);

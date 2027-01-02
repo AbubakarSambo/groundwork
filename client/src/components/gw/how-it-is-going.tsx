@@ -40,6 +40,8 @@ export interface Glance {
         which creeps forward on every visit. Draw this when it is sent; fall back to the day
         count only when it is absent. */
     sinceSays?: string | null
+    /* "This was said on 27 September.", where nobody said when it began. */
+    saidOnSays?: string | null
     /** What stops the team's work, with its day and the goal it changed, said by the engine (a-goal-changed-by-its-lead). */
     stopped?: string | null
   }
@@ -195,6 +197,7 @@ export function HowItIsGoing({ summary, brief, glance, tone = 'light', waitingTo
                   */}
                   {glance!.inTheWay.sinceSays
                     ? `, waiting ${glance!.inTheWay.sinceSays}`
+                    : glance!.inTheWay.saidOnSays ? `. ${glance!.inTheWay.saidOnSays.replace(/\.$/, '')}`
                     : glance!.inTheWay.daysWaiting != null && glance!.inTheWay.daysWaiting > 0
                       ? `, waiting ${glance!.inTheWay.daysWaiting} ${glance!.inTheWay.daysWaiting === 1 ? 'day' : 'days'}`
                       : ''}

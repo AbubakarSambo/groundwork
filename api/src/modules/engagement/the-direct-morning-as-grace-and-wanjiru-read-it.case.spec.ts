@@ -59,13 +59,13 @@ describe('Grace’s direct morning, Tuesday 20 October, Drop Access (test), from
       ] },
       { key: 'needsYou', heading: 'What needs you today', lines: [
         'Juja Hardware wants 5 units at KES 4,500 instead of 5,000, and Joseph is waiting for a yes or no from Management, so get it for Joseph.',
-        'Peter is waiting on you for a specific area to focus on, since at least Thursday 15 October.',
-        'Peter is waiting for a list of leads for this week, since at least Monday 19 October, and nobody has been named to give it, so send it or say who will.',
+        'Peter is waiting on you for a specific area to focus on.',
+        'Peter is waiting for a list of leads for this week, and nobody has been named to give it, so send it or say who will.',
       ],
       /* The same three as board rows, a short title and one line of detail (Hafsah, 25 October); the message keeps the sentences above. */
       rows: [
         { title: 'Juja Hardware wants 5 units at KES 4,500, not 5,000', detail: 'Joseph is waiting for a yes or no from Management. Get it for Joseph.' },
-        { title: 'Peter is waiting on you', detail: 'Peter is waiting on you for a specific area to focus on, since at least Thursday 15 October.' },
+        { title: 'Peter is waiting on you', detail: 'Peter is waiting on you for a specific area to focus on.' },
         { title: 'Peter is waiting for a list of leads for this week', detail: 'Nobody is named to give it. Send it or say who will.' },
       ],
       /* The board's own item each line says, where it has one, so the board draws it once, with its buttons (boards audit S2, 30 October). */
@@ -122,7 +122,7 @@ describe('the summary she is sent, with the switch on', () => {
     expect(ctx.kind).toBe('lead-summary');
     expect(ctx.params[0]).toBe('Grace');
     expect(ctx.params[2]).toBe(`${BASE}/grounds/${DROP}/board`);
-    expect(ctx.params[1]).toBe('Target: 75 of 120 sold, 47 paid, 45 short, and the open deals cover 40. Needs you today: 1. Juja Hardware wants 5 units at KES 4,500 instead of 5,000, and Joseph is waiting for a yes or no from Management, so get it for Joseph. 2. Peter is waiting on you for a specific area to focus on, since at least Thursday 15 October. 3. Peter is waiting for a list of leads for this week, since at least Monday 19 October, and nobody has been named to give it, so send it or say who will. Your team: 4. Joseph said 3 times that something was sold or paid with nothing on file, and took 2 back later. Groundwork asked for the proof and has coached Joseph since Wednesday 14 October, and nothing has changed, so call Joseph.');
+    expect(ctx.params[1]).toBe('Target: 75 of 120 sold, 47 paid, 45 short, and the open deals cover 40. Needs you today: 1. Juja Hardware wants 5 units at KES 4,500 instead of 5,000, and Joseph is waiting for a yes or no from Management, so get it for Joseph. 2. Peter is waiting on you for a specific area to focus on. 3. Peter is waiting for a list of leads for this week, and nobody has been named to give it, so send it or say who will. Your team: 4. Joseph said 3 times that something was sold or paid with nothing on file, and took 2 back later. Groundwork asked for the proof and has coached Joseph since Wednesday 14 October, and nothing has changed, so call Joseph.');
     const whole = TEMPLATES['lead-summary'].body.replace(/\{\{(\d+)\}\}/g, (_x: string, n: string) => ctx.params[Number(n) - 1]);
     expect(whole.length).toBeLessThanOrEqual(1024);
     const first = ctx.paramsFor.groundwork_first_contact[0];
@@ -133,7 +133,7 @@ describe('the summary she is sent, with the switch on', () => {
        the lead reads "Target: / Needs you today: / Your team:" either way, never the email's headings. */
     /* Changed 19 December 2026 (the 19 December demo recording, issue 8): the same words, with each numbered thing starting its own line, so a list reads as a list. */
     expect(text.replace(/\n+/g, ' ')).toBe(TEMPLATES['lead-summary'].body.replace('{{1}}', 'Grace').replace('{{2}}', ctx.params[1]).replace('{{3}}', ctx.params[2]));
-    expect(text).toContain('\n2. Peter is waiting on you for a specific area to focus on, since at least Thursday 15 October.');
+    expect(text).toContain('\n2. Peter is waiting on you for a specific area to focus on.');
     /* Once a day: the 9am sweep does not send it again. */
     const again = await sendTheLeadsDailyNudges(d.deps, new Date('2026-10-20T08:00:00Z'));
     expect(again.tried).toBe(0);
@@ -191,10 +191,10 @@ describe('Wanjiru’s direct morning, Muchemi & Co (test): fee notes and the lit
     const listed = theParagraph([fees!, lit!], 5000);
     expect(listed.items).toEqual([
       'Nyota Logistics disputes FN-008, saying the contract review was billed twice, and Brian follows it up, so decide whether to correct it.',
-      'Brian is waiting on you for guidance on how to proceed with the double-billing claim, since at least Monday 12 October.',
+      'Brian is waiting on you for guidance on how to proceed with the double-billing claim.',
       'Aisha said 4 times that a client had paid with nothing on file, and took 1 back later. Groundwork asked for the proof and has coached Aisha since Monday 19 October, and nothing has changed, so call Aisha.',
-      "Brian is waiting for the court's e-filing portal to be working, since at least Tuesday 13 October.",
-      'Brian is waiting on you about the Nyota Logistics fee dispute, since at least Thursday 15 October.',
+      "Brian is waiting for the court's e-filing portal to be working.",
+      'Brian is waiting on you about the Nyota Logistics fee dispute.',
       /* Changed 1 December 2026 (Halden round 3, group 11, rule 2): the report's open gap ("People said different things about ...,
          so settle it with them.") is no longer a morning line; it stays on the board under what needs deciding. */
     ]);
@@ -266,15 +266,15 @@ describe('each wait in the direct morning is one plain sentence', () => {
 
   it('the thing waited on is said once, as the holder', () => {
     expect(portal.onLabel).toBe("the court's e-filing portal");
-    expect(said(portal, [[portal.fromParticipantId, 'Brian']])).toBe("Brian is waiting for the court's e-filing portal to be working, since at least Tuesday 13 October");
+    expect(said(portal, [[portal.fromParticipantId, 'Brian']])).toBe("Brian is waiting for the court's e-filing portal to be working");
     /* A holder who is not the thing itself is said as who he waits on. */
     const baraka = { ...portal, id: 'w-baraka', onLabel: 'Mr. Baraka', what: 'proof of payment for FN-006' };
-    expect(said(baraka, [[portal.fromParticipantId, 'Aisha']])).toBe('Aisha is waiting on Mr. Baraka for proof of payment for FN-006, since at least Tuesday 13 October');
+    expect(said(baraka, [[portal.fromParticipantId, 'Aisha']])).toBe('Aisha is waiting on Mr. Baraka for proof of payment for FN-006');
   });
 
   it('a dispute is what he waits on you about, never a thing to be given', () => {
-    expect(said(dispute, [[dispute.fromParticipantId, 'Brian'], [dispute.onParticipantId, 'you']])).toBe('Brian is waiting on you about the Nyota Logistics fee dispute, since at least Thursday 15 October');
-    expect(said({ ...dispute, what: 'guidance on how to proceed with the double-billing claim' }, [[dispute.fromParticipantId, 'Brian'], [dispute.onParticipantId, 'you']])).toBe('Brian is waiting on you for guidance on how to proceed with the double-billing claim, since at least Thursday 15 October');
+    expect(said(dispute, [[dispute.fromParticipantId, 'Brian'], [dispute.onParticipantId, 'you']])).toBe('Brian is waiting on you about the Nyota Logistics fee dispute');
+    expect(said({ ...dispute, what: 'guidance on how to proceed with the double-billing claim' }, [[dispute.fromParticipantId, 'Brian'], [dispute.onParticipantId, 'you']])).toBe('Brian is waiting on you for guidance on how to proceed with the double-billing claim');
   });
 
   it('no line of Grace’s or Wanjiru’s morning says the same thing twice in a row or ends on "from you since"', async () => {

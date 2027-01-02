@@ -108,7 +108,7 @@ export interface TheRead {
 
 import { ESCALATE_AFTER_DAYS } from '../webhooks/a-handoff-that-has-sat-too-long';
 import { theDayInWords } from '../board/the-day-in-words';
-import { theDayOfAWait } from '../grounds/when-a-wait-began';
+import { theDayInItsSentence, theDayOfAWait } from '../grounds/when-a-wait-began';
 import { ConfidenceBand } from '../reports/confidence-in-the-picture';
 
 export const REFUSAL =
@@ -156,8 +156,8 @@ export function sayHandoff(w: WaitingRow, now: Date, as: { waiter?: string; on?:
   const on = (as.on ?? '').trim() || w.onLabel?.trim() || null;
   const waiter = (as.waiter ?? '').trim() || 'Somebody';
   const day = (d: Date | string | null | undefined) => (d ? theDayInWords(new Date(d as any), now) : null);
-  const since = theDayOfAWait(w.theDayWasSaid === false ? { createdAt: w.since as any } : { waitingSince: w.since }, day);
-  const head = `${waiter} has been waiting${on ? ` on ${on}` : ''} for ${w.what}${since ? ` since ${since}` : ''}.`
+  const { since, told } = theDayInItsSentence(theDayOfAWait(w.theDayWasSaid === false ? { createdAt: w.since as any } : { waitingSince: w.since }, day), waiter);
+  const head = `${waiter} has been waiting${on ? ` on ${on}` : ''} for ${w.what}${since}.${told}`
     + (String(w.status).toUpperCase() === 'BLOCKING' ? ' They have said it stops their work.' : '');
   const notTold = on ? ` It does not tell ${on} directly.` : '';
 

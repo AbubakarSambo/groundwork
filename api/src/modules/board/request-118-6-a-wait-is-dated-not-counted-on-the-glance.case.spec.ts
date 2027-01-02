@@ -5,7 +5,7 @@ import { review5, RUKIA_RUNS_IT, AMANI, JUMA_READS, GRACE_SET_IT_UP } from './__
  * REQUEST 118 (6): THE GLANCE'S WAIT IS SAID BY THE DAY IT BEGAN, NOT A COUNT THAT DISAGREES WITH IT.
  *
  * On "Sales team, Q3" `howItIsGoing.glance.inTheWay` served `daysWaiting: 2` (counted to the board's last change,
- * 30 September) beside `sinceSays: "since at least 27 September"`. A count to the moment of reading would change on opening
+ * 30 September) beside `sinceSays: "since 27 September"`. A count to the moment of reading would change on opening
  * (decision 7). The count is now not sent (null); the screen draws `sinceSays`. Read the same by every reader, and at
  * two different hours.
  */
@@ -17,13 +17,13 @@ describe('request 118 (6): the wait on the glance has no count of days', () => {
       const w = b.howItIsGoing?.glance?.inTheWay;
       if (!w || !w.since) continue;
       expect(w.daysWaiting).toBeNull();
-      expect(w.sinceSays).toMatch(/^since at least \d{1,2} [A-Z][a-z]+$/);
+      expect(w.saidOnSays).toMatch(/^This was said on \d{1,2} [A-Z][a-z]+\.$/);
     }
-    expect(early.howItIsGoing?.glance?.inTheWay?.sinceSays ?? null).toBe(late.howItIsGoing?.glance?.inTheWay?.sinceSays ?? null);
+    expect(early.howItIsGoing?.glance?.inTheWay?.saidOnSays ?? null).toBe(late.howItIsGoing?.glance?.inTheWay?.saidOnSays ?? null);
   });
 
   it('Rukia is served a wait on the glance at all, so the check above is not empty', async () => {
     const b = await boardAs(review5(), ...RUKIA_RUNS_IT);
-    expect(b.howItIsGoing?.glance?.inTheWay?.sinceSays).toMatch(/^since /);
+    expect(b.howItIsGoing?.glance?.inTheWay?.saidOnSays).toMatch(/^This was said on /);
   });
 });

@@ -89,7 +89,7 @@ describe('the Blockers tile, with three waits from an earlier session still open
      the one the top line and the Blockers section name, instead of leading with the worries and saying "Nothing is blocking work" above a
      wait the board shows.
      Changed 25 December: since 21 December the tile gives the count of the one list of waits and the board's own top line (theBlockersTileIsTheTopLine). */
-  const READS = '3 things are in the way. The one waiting longest is the co-founder agreement, since at least 15 September.';
+  const READS = '3 things are in the way. The oldest is the co-founder agreement, which was said on 15 September.';
 
   it('Ada, who runs it, reads that three earlier waits are still open', async () => {
     expect(await theTileAs('u-ada')).toEqual({ value: '3', says: READS });

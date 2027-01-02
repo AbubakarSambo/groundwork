@@ -1,3 +1,4 @@
+import { theDayInItsSentence } from '../grounds/when-a-wait-began';
 import { runsTheirOwnBusiness } from '../board/function-detection';
 import { eachWaitUnderWhoeverHoldsIt, waitingOnEachHolder } from './each-wait-under-whoever-holds-it';
 import { BAD_FAITH_CODES, POSITIVE_CODES, CARRYING_CODES, ALIGNMENT_FEED_ONLY_CODES } from '../patterns/pattern-library';
@@ -84,6 +85,8 @@ export interface Dependency {
   daysOld: number;
   /** The day it began, in words ("27 September"), said in place of a count of days (request 117, part 9). */
   since?: string | null;
+  /** Where nobody gave that day, the day it was said (theDayOfAWait). */
+  saidOn?: string | null;
   escalated: boolean;
   /** What kind of thing is in the way, where the person waiting said. Decides who can move it. */
   kind?: Kind | null;
@@ -258,6 +261,8 @@ function aboutWaiting(d: Dependency): string {
     return `You have already taken ${it} to somebody above them. Put a date on when you need it by, and say what you will do if it does not arrive.`;
   }
   if (d.daysOld >= 14) {
+    const { told } = theDayInItsSentence(d, 'You');
+    if (told) return `You have been waiting${from} for ${it}.${told} You have not taken it any further. Put the request in writing with a date, or take it to whoever is above them.`;
     return d.since
       ? `You have been waiting${from} for ${it} since ${d.since}, and you have not taken it any further. Put the request in writing with a date, or take it to whoever is above them.`
       : `You have been waiting ${howLong(d.daysOld)}${from} for ${it}, and you have not taken it any further. Put the request in writing with a date, or take it to whoever is above them.`;
@@ -374,15 +379,16 @@ export function whatToWorkOnNext(i: CoachingInputs): WhatToWorkOnNext {
     const who = named.length === 1 ? named[0] : named.length ? `${named.slice(0, -1).join(', ')} and ${named[named.length - 1]}` : 'Somebody';
     const items = i.holdingUp.map((d) => theThing(d.what, false));
     const oldest = Math.max(...i.holdingUp.map((d) => d.daysOld));
-    const since = [...i.holdingUp].sort((a, b) => b.daysOld - a.daysOld)[0]?.since ?? null;
+    const first = [...i.holdingUp].sort((a, b) => b.daysOld - a.daysOld)[0];
+    const since = first?.since ?? first?.saidOn ?? null;
     const doIt = `Either do ${items.length > 1 ? 'them' : 'it'}, or give a date you can do ${items.length > 1 ? 'them' : 'it'} by.`;
     /* The day it began, never a count of days from the reading (request 117, part 9). */
     actions.push(
       !since
         ? `${who} ${named.length > 1 ? 'are' : 'is'} waiting on you${howLong(oldest)} for ${andList(items)}. ${doIt}`
         : items.length === 1 && named.length <= 1
-          ? `${who} has been waiting on you for ${andList(items)} since ${since}. ${doIt}`
-          : `${who} ${named.length > 1 ? 'are' : 'is'} waiting on you for ${andList(items)}. The first of these has waited since ${since}. ${doIt}`,
+          ? `${who} has been waiting on you for ${andList(items)}${theDayInItsSentence(first, who).since}.${theDayInItsSentence(first, who).told} ${doIt}`
+          : `${who} ${named.length > 1 ? 'are' : 'is'} waiting on you for ${andList(items)}. ${first.since ? `The first of these waits began on ${since}` : `The first of these was said on ${since}`}. ${doIt}`,
     );
     const kind = whatKindOfThing(i.holdingUp);
     if (kind) actions.push(kind);

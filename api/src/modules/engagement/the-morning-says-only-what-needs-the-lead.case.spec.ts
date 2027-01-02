@@ -32,7 +32,7 @@ describe('Grace, Drop Access (test), on a normal day', () => {
   beforeAll(async () => { m = await morningOf('drop', await theNightRunsDatabaseWithRecords('drop', { directMorning: true })); });
 
   it('reads the target in one line, her decisions, and Joseph, whom Groundwork could not move', () => {
-    expect(theParagraph([m], 900).text).toBe('Target: 75 of 120 sold, 47 paid, 45 short, and the open deals cover 40. Needs you today: 1. Juja Hardware wants 5 units at KES 4,500 instead of 5,000, and Joseph is waiting for a yes or no from Management, so get it for Joseph. 2. Peter is waiting on you for a specific area to focus on, since at least Thursday 15 October. 3. Peter is waiting for a list of leads for this week, since at least Monday 19 October, and nobody has been named to give it, so send it or say who will. Your team: 4. Joseph said 3 times that something was sold or paid with nothing on file, and took 2 back later. Groundwork asked for the proof and has coached Joseph since Wednesday 14 October, and nothing has changed, so call Joseph.');
+    expect(theParagraph([m], 900).text).toBe('Target: 75 of 120 sold, 47 paid, 45 short, and the open deals cover 40. Needs you today: 1. Juja Hardware wants 5 units at KES 4,500 instead of 5,000, and Joseph is waiting for a yes or no from Management, so get it for Joseph. 2. Peter is waiting on you for a specific area to focus on. 3. Peter is waiting for a list of leads for this week, and nobody has been named to give it, so send it or say who will. Your team: 4. Joseph said 3 times that something was sold or paid with nothing on file, and took 2 back later. Groundwork asked for the proof and has coached Joseph since Wednesday 14 October, and nothing has changed, so call Joseph.');
   });
 
   it('never names Kevin or Mercy in the message: they backed what they said, so neither is the problem', () => {
@@ -75,7 +75,7 @@ describe('Grace on a day nothing needs her', () => {
 describe('Wanjiru, Muchemi & Co (test)', () => {
   it('on fee notes reads what is owed, her decisions, and Aisha, whose payments are only said; never Njeri', async () => {
     const m = await morningOf('fees', await theNightRunsDatabaseWithRecords('fees', { directMorning: true }));
-    expect(theParagraph([m!], 900).text).toBe('Target: KES 850,000 is owed on 6 fee notes, and 2 of them have no amount on record. 3 of them are marked paid on somebody’s word, with no slip or message on file. Nothing is paid with proof yet. Needs you today: 1. Nyota Logistics disputes FN-008, saying the contract review was billed twice, and Brian follows it up, so decide whether to correct it. 2. Brian is waiting on you for guidance on how to proceed with the double-billing claim, since at least Monday 12 October. Your team: 3. Aisha said 4 times that a client had paid with nothing on file, and took 1 back later. Groundwork asked for the proof and has coached Aisha since Monday 19 October, and nothing has changed, so call Aisha.');
+    expect(theParagraph([m!], 900).text).toBe('Target: KES 850,000 is owed on 6 fee notes, and 2 of them have no amount on record. 3 of them are marked paid on somebody’s word, with no slip or message on file. Nothing is paid with proof yet. Needs you today: 1. Nyota Logistics disputes FN-008, saying the contract review was billed twice, and Brian follows it up, so decide whether to correct it. 2. Brian is waiting on you for guidance on how to proceed with the double-billing claim. Your team: 3. Aisha said 4 times that a client had paid with nothing on file, and took 1 back later. Groundwork asked for the proof and has coached Aisha since Monday 19 October, and nothing has changed, so call Aisha.');
     expect(theMessage(m)).not.toMatch(/\bNjeri\b/);
   });
 
@@ -96,24 +96,17 @@ describe('Wanjiru, Muchemi & Co (test)', () => {
 
 describe('Wanjiru’s two check-ins in one WhatsApp message', () => {
   it('when there is no room for everything, Aisha is kept with the decisions only Wanjiru can make', async () => {
-    /* Brian said the days himself (2 January 2027): a wait with no day given reads "since at least", and nine more letters a wait change what fits. What this checks is which lines are kept. */
-    const withTheDaysSaid = async (g: 'fees' | 'lit') => {
-      const db: any = await theNightRunsDatabaseWithRecords(g, { directMorning: true });
-      const findMany = db.groundDependency.findMany;
-      db.groundDependency.findMany = async (q: any) => (await findMany(q)).map((w: any) => ({ ...w, waitingSince: w.waitingSince ?? w.createdAt }));
-      return db;
-    };
-    const fees = await morningOf('fees', await withTheDaysSaid('fees'));
-    const lit = await morningOf('lit', await withTheDaysSaid('lit'));
+    const fees = await morningOf('fees', await theNightRunsDatabaseWithRecords('fees', { directMorning: true }));
+    const lit = await morningOf('lit', await theNightRunsDatabaseWithRecords('lit', { directMorning: true }));
     /* The room lead_daily_summary leaves for {{2}}: 1,024 characters, less the template's own words, her name and the link. */
     const body = 'Good morning {{1}}. Here is today\'s summary of your check-ins. {{2}} You can open your board for the full picture here {{3}} If you would rather not hear from us here again today, reply "not now".';
     const room = 1024 - body.replace(/\{\{\d+\}\}/g, '').length - 'Wanjiru'.length - `https://myground.work/grounds/${N.fees.ground.id}/board`.length - 4;
     const text = theParagraph([fees!, lit!], room).text;
     /* Changed 20 December (the demo re-record, F4.E4): only a target's first line is always kept, so the litigation team's first line, Brian's
        wait for the court's portal (nothing Wanjiru does), no longer stays ahead of Brian waiting on her since 12 October. */
-    expect(text).toContain('2. Brian is waiting on you for guidance on how to proceed with the double-billing claim, since Monday 12 October');
+    expect(text).toContain('2. Brian is waiting on you for guidance on how to proceed with the double-billing claim');
     expect(text).toContain('Your team: 3. Aisha said 4 times that a client had paid with nothing on file, and took 1 back later.');
-    expect(text).toContain('4. Brian is waiting on you about the Nyota Logistics fee dispute, since Thursday 15 October');
+    expect(text).toContain('4. Brian is waiting on you about the Nyota Logistics fee dispute');
     expect(text).not.toContain('e-filing portal');
     expect(text).toContain('Nyota Logistics disputes FN-008');
     expect(text.length).toBeLessThanOrEqual(room);
@@ -123,7 +116,7 @@ describe('Wanjiru’s two check-ins in one WhatsApp message', () => {
 describe('the switches', () => {
   it('with judgements of a person off, no record is read and nobody is named for it: the rest is the same', async () => {
     const m = await morningOf('drop', await theNightRunsDatabaseWithRecords('drop', { directMorning: true, judgements: false }));
-    expect(theParagraph([m!], 900).text).toBe('Target: 75 of 120 sold, 47 paid, 45 short, and the open deals cover 40. Needs you today: 1. Juja Hardware wants 5 units at KES 4,500 instead of 5,000, and Joseph is waiting for a yes or no from Management, so get it for Joseph. 2. Peter is waiting on you for a specific area to focus on, since at least Thursday 15 October. 3. Peter is waiting for a list of leads for this week, since at least Monday 19 October, and nobody has been named to give it, so send it or say who will.');
+    expect(theParagraph([m!], 900).text).toBe('Target: 75 of 120 sold, 47 paid, 45 short, and the open deals cover 40. Needs you today: 1. Juja Hardware wants 5 units at KES 4,500 instead of 5,000, and Joseph is waiting for a yes or no from Management, so get it for Joseph. 2. Peter is waiting on you for a specific area to focus on. 3. Peter is waiting for a list of leads for this week, and nobody has been named to give it, so send it or say who will.');
     expect(theMessage(m)).not.toMatch(/coached|Groundwork asked/);
   });
 

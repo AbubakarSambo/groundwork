@@ -133,7 +133,7 @@ describe('a lead who runs only the check-in it ends in', () => {
     const out = everything(traces);
     expect(out).not.toMatch(/Finance, Q3|Leadership|Grace|Amani|sign-off|supplier decision/);
     /* Decision 75, item 5: but always which team it waits on, and since when, from Miriam's own words in Sales. */
-    expect(traces[0].waitingOn).toBe('Miriam Wanjiku is waiting on Finance for the credit terms, since at least Monday 14 September.');
+    expect(traces[0].waitingOn).toBe('Miriam Wanjiku is waiting on Finance for the credit terms. Miriam said so on Monday 14 September.');
   });
 });
 
@@ -141,7 +141,7 @@ describe('a person in the check-in', () => {
   it('Miriam reads her own steps as "You", and her colleague by name, and nothing from Finance or Leadership', async () => {
     const { traces } = await setup().read('miriam');
     expect(traces[0].steps.map((s) => [s.kind, s.owner])).toEqual([['need', 'You'], ['request', 'You'], ['effect', 'Wairimu Kamau']]);
-    expect(traces[0].waitingOn).toBe('You are waiting on Finance for the credit terms, since at least Monday 14 September.');
+    expect(traces[0].waitingOn).toBe('You are waiting on Finance for the credit terms. You said so on Monday 14 September.');
     expect(everything(traces)).not.toMatch(/Finance, Q3|Leadership|Grace|Amani|sign-off/);
   });
 });

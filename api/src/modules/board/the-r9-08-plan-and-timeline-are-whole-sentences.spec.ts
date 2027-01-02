@@ -52,6 +52,6 @@ describe('the R9-08 brochure board, as Amani reads it', () => {
     const wait = { id: 'w-faith', fromParticipantId: 'p-faith', onParticipantId: 'p-amani', onLabel: null, what: 'the 2027 room rates, the child policy and the deposit terms', status: 'WAITING', createdAt: new Date('2027-01-17T08:00:00Z') };
     const said = theFactSaid({ fact: 'wait', ref: 'w-faith' }, { waits: theWaitsAsTheAccountReadsThem([wait]), items: [], people: [], asOf: new Date('2027-01-17T10:00:00Z') } as any, new Map([['p-faith', 'Faith'], ['p-amani', 'you']]));
     console.log(`WHAT AMANI READS IN HIS MORNING\n${said}`);
-    expect(said).toBe('Faith is waiting on you for the 2027 room rates, the child policy and the deposit terms, since at least Sunday 17 January');
+    expect(said).toBe('Faith is waiting on you for the 2027 room rates, the child policy and the deposit terms');
   });
 });

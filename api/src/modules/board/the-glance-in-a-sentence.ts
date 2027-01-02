@@ -1,3 +1,4 @@
+import { theDayInItsSentence } from '../grounds/when-a-wait-began';
 import { inWords } from '../../common/how-long-a-check-in-takes';
 /**
  * WHAT IS IN THE WAY, IN FULL SENTENCES (request 134 item 6). The header put a count and a name together in the screen
@@ -24,15 +25,16 @@ export function theGlanceInASentence(blockers: AListedBlocker[], dayOf: (iso: st
   const oldest = dated[0] ?? blockers[0];
   const thing = oldest.name ? bare(String(oldest.name)) : '';
   const day = oldest.raised?.firstRaisedAt ? dayOf(String(oldest.raised.firstRaisedAt)) : null;
-  const since = day && oldest.raised?.theDayWasSaid === false ? `at least ${day}` : day;
+  const itsDay = oldest.raised?.theDayWasSaid === false ? { saidOn: day } : { since: day };
   if (n === 1) {
     if (!thing) return 'One thing is in the way.';
     const who = (oldest.who ?? '').trim();
     const subject = who === 'You' ? 'You have' : who ? `${who} has` : 'Somebody has';
-    return `One thing is in the way. ${subject} been waiting for ${thing}${since ? ` since ${since}` : ''}.`;
+    const { since, told } = theDayInItsSentence(itsDay, who || 'Somebody');
+    return `One thing is in the way. ${subject} been waiting for ${thing}${since}.${told}`;
   }
   if (!thing) return `${n} things are in the way.`;
-  return `${n} things are in the way. The one waiting longest is ${thing}${since ? `, since ${since}` : ''}.`;
+  return `${n} things are in the way. ${itsDay.saidOn ? `The oldest is ${thing}, which was said on ${itsDay.saidOn}` : `The one waiting longest is ${thing}${day ? `, since ${day}` : ''}`}.`;
 }
 
 /**

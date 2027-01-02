@@ -10,15 +10,30 @@ export function whenAWaitBegan(w: { waitingSince?: Date | string | null; created
   return d && Number.isFinite(d.getTime()) ? d : null;
 }
 
-/**
- * THAT DAY IN A SENTENCE: "since 4 January" where somebody said it, and "since at least 1 January" where nobody did, because the day we were
- * told of a wait is not the day it began (2 January 2027: every wait first spoken of on 1 January read "since 1 January"). `say` is how the
- * reader's page writes a day.
- */
-export function theDayOfAWait(w: Parameters<typeof whenAWaitBegan>[0], say: (d: Date) => string | null): string | null {
+/** A wait's day, as the reader's page writes a day: `since` where somebody said when it began, `saidOn` where nobody did, which is the day they told us of it. */
+export interface AWaitsDay { since?: string | null; saidOn?: string | null }
+
+/** The day a wait is said with. The day we were told of a wait is not the day it began (2 January 2027: every wait first spoken of on 1 January read "since 1 January"). */
+export function theDayOfAWait(w: Parameters<typeof whenAWaitBegan>[0], say: (d: Date) => string | null): { since: string | null; saidOn: string | null } {
   const began = whenAWaitBegan(w);
   const day = began && say(began);
-  return day ? (w?.waitingSince ? day : `at least ${day}`) : null;
+  return w?.waitingSince ? { since: day, saidOn: null } : { since: null, saidOn: day };
+}
+
+/**
+ * THAT DAY IN A SENTENCE: "has been waiting on you for the price list since 4 January." where the day was given, and where it was not "... for the
+ * price list. Femi said so on 10 September." (decided for Hafsah, 2 January 2027). `since` goes where the day goes, and `told` after the full stop.
+ * `who` is the person waiting, as that same sentence calls them, so a name this reader may not read is never said here either. Every wait is
+ * written from the waiting person's own check-in, so it is always they who said it.
+ */
+export function theDayInItsSentence(d: AWaitsDay, who: string): { since: string; told: string } {
+  return { since: d.since ? ` since ${d.since}` : '', told: !d.since && d.saidOn ? ` ${who.charAt(0).toUpperCase()}${who.slice(1)} said so on ${d.saidOn}.` : '' };
+}
+
+/** And as a sentence of its own, on the blocker card and behind what a lead needs to do: "This wait began on 4 January." or "Femi told us on 10 September." */
+export function theDayOnItsOwn(w: Parameters<typeof whenAWaitBegan>[0], say: (d: Date) => string | null, who: string): string | null {
+  const { since, saidOn } = theDayOfAWait(w, say);
+  return since ? `This wait began on ${since}.` : saidOn ? `${who} told us on ${saidOn}.` : null;
 }
 
 /**

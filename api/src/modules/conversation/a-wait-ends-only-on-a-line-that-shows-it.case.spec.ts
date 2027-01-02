@@ -36,7 +36,7 @@ describe('the line that ends each wait reaches the one reading', () => {
   it('Hamid\'s wait on Achieng is shown with how he raised it, so her yes to the 21st can be read as the answer (D-02-R14-03)', () => {
     const plugs: AWaitToJudge = { id: 'w-plugs', groundId: 'g', fromParticipantId: 'p-hamid', onParticipantId: 'p-achieng', onLabel: null, what: 'the second check on the east row reefer plugs', createdAt: at('2027-01-17T00:16:32Z'), sourceCheckInId: 'c-hamid', dueSaid: 'on the 21st' };
     const asked = theWaitsAsked([{ w: plugs, waiting: 'Hamid Qureshi', on: 'Achieng Oduya', where: 'D2U2 Kitengela yard', raisedAs: ['The reefer plugs on the east row need the second check on the 21st, I asked Achieng for that'] }], []);
-    expect(asked).toContain('w-plugs: Hamid Qureshi is waiting on Achieng Oduya for "the second check on the east row reefer plugs", due "on the 21st", since at least 2027-01-17, in D2U2 Kitengela yard, raised as "The reefer plugs on the east row need the second check on the 21st, I asked Achieng for that"');
+    expect(asked).toContain('w-plugs: Hamid Qureshi is waiting on Achieng Oduya for "the second check on the east row reefer plugs", due "on the 21st", said on 2027-01-17, in D2U2 Kitengela yard, raised as "The reefer plugs on the east row need the second check on the 21st, I asked Achieng for that"');
     expect(WAIT_OVER_PROMPT).toMatch(/When what was asked was somebody's answer, yes or agreement, it is over when they gave it/);
     expect(WAIT_OVER_PROMPT).toMatch(/never on a promise|only shows a promise/);
     /* On the scratch copy: Lilian's "I got it. I will have the form retyped for 45,000 on Monday" ended Mercy's wait for the form (S3-12), and

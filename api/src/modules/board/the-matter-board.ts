@@ -1,4 +1,4 @@
-import { theDayOfAWait } from '../grounds/when-a-wait-began';
+import { theDayInItsSentence, theDayOfAWait } from '../grounds/when-a-wait-began';
 import { F, aDay } from './the-collections-record';
 import { anAmount, money, theSumSaid, aDayInWords, theDueDay, theOpenPromise, type ABillOnTheBoard } from './the-collections-board';
 import { DUE_ON_AN_EVENT, plainWords, asHappened } from './a-fee-note-due-on-an-event';
@@ -200,9 +200,8 @@ export function buildTheMatterBoard(input: TheMatterInput): TheMatterBoard {
     for (const w of waits) {
       const who = nameOf(w.fromParticipantId);
       /* Since when, from the day the wait was first said. */
-      const day = theDayOfAWait(w, (d) => aDayInWords(theDayOf(d, zone), zone));
-      const since = day ? ` since ${day}` : '';
-      says.push(`${who} ${who === 'You' ? 'have' : 'has'} been waiting on ${w.on ?? 'somebody'}${since} for ${stop(w.what)}.`);
+      const { since, told } = theDayInItsSentence(theDayOfAWait(w, (d) => aDayInWords(theDayOf(d, zone), zone)), who);
+      says.push(`${who} ${who === 'You' ? 'have' : 'has'} been waiting on ${w.on ?? 'somebody'}${since} for ${stop(w.what)}.${told}`);
     }
     if (!waits.length) says.push(reader.runsIt ? 'Nothing is in the way that has not been cleared.' : 'Nothing is in your way on this matter that has not been cleared.');
     const fees = theFeesLine(m, input);

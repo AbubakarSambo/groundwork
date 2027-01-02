@@ -7235,7 +7235,7 @@ happened, and what is in the way.`;
              Only a resolved participant is somebody you can be waiting on. */
           who: d.onParticipantId ? nameOf(d.onParticipantId, null) : null,
           daysOld: held.wholeDays(whenAWaitBegan(d as any)!),
-          since: held.since(d as any),
+          ...held.since(d as any),
           escalated: itWasTakenFurther(d),
           kind: (d.blockerKind as any) ?? null,
         })),
@@ -7245,7 +7245,7 @@ happened, and what is in the way.`;
           what: d.what,
           who: nameOf(d.fromParticipantId, null),
           daysOld: held.wholeDays(whenAWaitBegan(d as any)!),
-          since: held.since(d as any),
+          ...held.since(d as any),
           escalated: itWasTakenFurther(d),
           kind: (d.blockerKind as any) ?? null,
         })),
@@ -7514,7 +7514,7 @@ happened, and what is in the way.`;
              Only a resolved participant is somebody you can be waiting on. */
           who: d.onParticipantId ? nameOf(d.onParticipantId, null) : null,
               daysOld: held.wholeDays(whenAWaitBegan(d as any)!),
-              since: held.since(d as any),
+              ...held.since(d as any),
               escalated: itWasTakenFurther(d),
               /* Their words for what they did, only for whoever runs the check-in; an admin who only reads gets Groundwork's account (D-315A). */
               tried: opts.withPatterns ? (whatTheyTriedInFull({ triedSaid: d.triedSaid, triedSaidAt: (d as any).triedSaidAt ?? null, createdAt: d.createdAt }, nameOf(p.id, null) ?? nameOf2(p.id)) || null) : null,
@@ -7527,7 +7527,7 @@ happened, and what is in the way.`;
               what: d.what,
               who: nameOf(d.fromParticipantId, null),
               daysOld: held.wholeDays(whenAWaitBegan(d as any)!),
-              since: held.since(d as any),
+              ...held.since(d as any),
               kind: (d.blockerKind as any) ?? null,
             })),
           /*

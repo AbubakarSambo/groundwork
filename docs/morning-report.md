@@ -1,5 +1,19 @@
 # Morning report
 
+## 2 January 2027: how a wait is said when nobody gave the day it began (LIVE)
+
+**This is a wording decision made for Hafsah, under the permission Abubakar gave on 1 January.** Somebody can tell Groundwork about a wait long after it began. The day they told it is not the day the wait began, so the two are now said differently.
+
+- The day was given: "Femi has been waiting on you for the price list since 10 September." This is as before.
+- The day was not given: "Femi is waiting on you for the price list. Femi said so on 10 September."
+- On the blocker card: "Femi told us on 10 September."
+- In the lead's WhatsApp morning summary, the second sentence is left out, so the wait is said with no day.
+- Where names are hidden, the second sentence calls the person what the first one does: "Somebody in Sales team, Q3 said so on 18 September."
+
+How it meets the five rules. One, the cause was that one day was used for two different things. Two, no check or filter was added, and the card no longer takes a value it did not use. Three, `grounds/when-a-wait-began.ts` alone decides which day is said and writes the sentence; the board, Ask, the reports, Today and the morning all read it. Four, nothing is matched by words: the day is either on the wait or it is not. Five, every sentence that changed was read old beside new. About 50 spec files now expect the new words. None was deleted, and the tests for hidden names are as strict as they were.
+
+**Tell Hafsah this**: a wait now says who told us and on which day, where nobody said when it began. She can change these words.
+
 ### 2 January 2027: what a message is told is built once, not twice (behind the test switch)
 
 The next message is begun while Groundwork is still reading what theirs is. It used to be built on a copy of the service whose writes did nothing, and then built again. Now it is built once, and what it raises (a note, a delivery, how specific they were, a coaching step, a risk's finding) is kept in a list. Where the message is for the check-in, the same prompt is used and the list is written. Where it is for somebody else, nothing is written. Where anything was said in between, it is built again.
@@ -13,7 +27,7 @@ How it meets the five rules. 1, the copy was there because building the prompt w
 Reading the 54 check-ins Model B played found statements in 25 reports that nobody had made. Each cause is fixed where it starts, in a commit of its own. Those marked LIVE change what people read today once they are released; none is released.
 
 - LIVE. An item is "under way" only where somebody said so. Being handed a thing, phoning about it, or not knowing where it stands gives it no stage.
-- LIVE. The day Groundwork was told of a wait is no longer given as the day it began. Where nobody gave the day, every reader reads "since at least 1 January". One function in `grounds/when-a-wait-began.ts` says it, and every screen, message and report reads from it. The outstanding list leaves the day out. The report's writers are told that a day with no other day given is only the day it was said.
+- LIVE. The day Groundwork was told of a wait is no longer given as the day it began. Where nobody gave the day, every reader is told who said so and on which day (the note above this one has the exact words). One function in `grounds/when-a-wait-began.ts` says it, and every screen, message and report reads from it. The outstanding list leaves the day out. The report's writers are told that a day with no other day given is only the day it was said.
 - LIVE. The day somebody will call or visit about a thing is no longer that thing's due day, and the weekday in an item's details comes from the calendar.
 - LIVE. What the lead wants found out is no longer said to have been asked, or to be unanswered. Where nothing came in, the report says nothing is on record yet.
 - LIVE. What somebody says about a promise is read with the question it answered.
@@ -22,11 +36,11 @@ Reading the 54 check-ins Model B played found statements in 25 reports that nobo
 
 How it meets the five rules. 1, each cause is fixed where the statement starts, for every reader. 2, the function that guessed which words a correction replaces is gone, and no word list was added. 3, the day a wait began has one owner. 4, the model is told how to read, and only the day is a fixed rule. 5, the full suite was run.
 
-Specs changed, none deleted: about 45 files expected "since" a day that nobody had given in their own rows, so they now expect "since at least", or the row says the day where the test is about a day somebody gave. One effect to know: the longer words take room, and in one very full WhatsApp morning summary a wait on the lead no longer fitted. That test now uses days that were said.
+Specs changed, none deleted: about 45 files expected "since" a day that nobody had given in their own rows, so they now expect the new words, or the row says the day where the test is about a day somebody gave.
 
 Not proven until the 54 are played again. The two report prompts may have a version in the database that runs in place of the one in the code, so check `promptVersionId` at release.
 
-**Tell Hafsah this**: a wait now reads "since at least 1 January" where the person did not say when it began, and a correction now takes the old words off the board and the person's own list.
+**Tell Hafsah this**: a correction now takes the old words off the board and the person's own list.
 
 ## After the third trial: five things it showed (2 January 2027)
 

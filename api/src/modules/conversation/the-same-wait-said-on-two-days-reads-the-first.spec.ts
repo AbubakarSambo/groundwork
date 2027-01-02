@@ -151,7 +151,7 @@ describe('a wait said in other words on its second day is still raised on the fi
     const waits = await theWaitsWritten(a, TURNS);
     expect(waits).toHaveLength(1);
     expect(waits[0]).toMatchObject({ fromParticipantId: 'p-mercy', onParticipantId: 'p-joseph', createdAt: new Date(FOUR_NOVEMBER) });
-    for (const who of ['p-grace', 'p-mercy', 'p-joseph']) expect(theRaisedTextFor(who, waits[0], a)).toBe('This wait began on or before 4 November.');
+    for (const who of ['p-grace', 'p-mercy', 'p-joseph']) expect(theRaisedTextFor(who, waits[0], a)).toBe(who === 'p-mercy' ? 'You told us on 4 November.' : 'Mercy told us on 4 November.');
   });
 
   /* Changed 25 December: since retest 14 (D-02-R14-05, U2) this read never ends a wait. It is written open on its first day, and ends only on the

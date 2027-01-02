@@ -1,5 +1,5 @@
 import { whenItWasSaid } from '../grounds/when-it-was-said';
-import { theDayOfAWait, whenAWaitBegan } from '../grounds/when-a-wait-began';
+import { theDayInItsSentence, theDayOfAWait, theDayOnItsOwn, whenAWaitBegan } from '../grounds/when-a-wait-began';
 import { theDifferenceSaid, type ADifferenceKept } from '../alignment/a-statement-and-a-cash-book-are-reconciled';
 import { theDifferencesNotToldAsARisk } from './the-risk-writer';
 import { whenItWas } from '../../common/a-date-reads-the-same-everywhere';
@@ -395,9 +395,7 @@ const MOST_RISKS = 10;
 
 /** When a wait began (the one owner, fix plan 17, W2), what was tried, and the time given, in full sentences. */
 function theFactsOfAWait(d: AHandoff, who: string): string {
-  const since = day(whenAWaitBegan(d as any));
-  const facts: string[] = [];
-  if (since) facts.push(`This wait began on ${(d as any).waitingSince ? '' : 'or before '}${saidAsDate(since)}.`);
+  const facts: string[] = [theDayOnItsOwn(d as any, (x) => saidAsDate(day(x)!), who)].filter((f): f is string => !!f);
   facts.push(whatWasTriedSaid(d, who) ?? 'Nobody has said what has been tried.');
   facts.push(theTimeGivenSaid(d, who) ?? 'No time has been given for it.');
   return facts.join(' ');
@@ -953,8 +951,9 @@ export function whoWaitedOnWhom(handoffs: AHandoff[], r: WhoIsReading): AWait[] 
       const what = inASentence(on ? aThingWithoutItsHolder(d.what, d.onLabel) : d.what);
       /* From the day it started, as they said it, where the record keeps it (waitingSince, D-315A). */
       const since = day(whenAWaitBegan(d as any));
-      const sinceSaid = theDayOfAWait(d as any, (x) => saidAsDate(day(x)!));
-      const from = since && (d as any).waitingSince ? ` from ${sinceSaid}` : '';
+      const itsDay = theDayOfAWait(d as any, (x) => saidAsDate(day(x)!));
+      const from = itsDay.since ? ` from ${itsDay.since}` : '';
+      const { since: sinceSaid, told } = theDayInItsSentence(itsDay, who);
       const ended = whenAWaitEnded(d);
       const clearedOn = ended?.on ? day(ended.on) : null;
       const cleared = !!ended;
@@ -966,9 +965,7 @@ export function whoWaitedOnWhom(handoffs: AHandoff[], r: WhoIsReading): AWait[] 
           ? (since && clearedOn
             ? `${who} said the work was waiting${onWhom} for ${what}${from} until it was cleared on ${saidAsDate(clearedOn)}.`
             : `${who} said the work was waiting${onWhom} for ${what}, and it has been cleared.`)
-          : (since
-            ? `${who} ${who === 'You' ? 'say' : 'says'} the work has been waiting${onWhom} for ${what} since ${sinceSaid}.`
-            : `${who} ${who === 'You' ? 'say' : 'says'} the work is waiting${onWhom} for ${what}.`);
+          : `${who} ${who === 'You' ? 'say' : 'says'} the work ${sinceSaid ? 'has been' : 'is'} waiting${onWhom} for ${what}${sinceSaid}.${told}`;
         return { id: d.id, says: `${account}${thatWaitsOn(d)}${theNoteHere(d, r, who)}`, startedAt: since, clearedAt: cleared ? clearedOn : null, days: null };
       }
       const says = cleared
@@ -977,8 +974,9 @@ export function whoWaitedOnWhom(handoffs: AHandoff[], r: WhoIsReading): AWait[] 
           : since && clearedOn
           ? `${who} waited${onWhom} for ${what}${from} until it was cleared on ${saidAsDate(clearedOn)}${days === null ? '' : `, ${days === 1 ? '1 day' : `${days} days`} in all`}.`
           : `${who} waited${onWhom} for ${what}, and it has been cleared.`)
-        : (since
-          ? `${who} ${hasHave(who)} been waiting${onWhom} for ${what} since ${sinceSaid}, and it has not been cleared.`
+        : told ? `${who} ${hasHave(who)} been waiting${onWhom} for ${what}.${told} It has not been cleared.`
+        : (sinceSaid
+          ? `${who} ${hasHave(who)} been waiting${onWhom} for ${what}${sinceSaid}, and it has not been cleared.`
           : `${who} ${isAre(who)} waiting${onWhom} for ${what}, and it has not been cleared.`);
       return { id: d.id, says: `${says}${thatWaitsOn(d)}`, startedAt: since, clearedAt: cleared ? clearedOn : null, days: cleared ? days : null };
     });

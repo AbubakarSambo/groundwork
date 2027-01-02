@@ -108,6 +108,8 @@ export function aDayInFull(key: string, today: string): string {
 }
 
 /** "since yesterday", "since Monday" within the week, "since 9 October" before it. */
+/** The same day for something said on it: "on 12 October", "yesterday". */
+const aDayOn = (key: string, today: string) => sinceTheDay(key, today).replace(/^since (this morning|yesterday)$/, '$1').replace(/^since /, 'on ');
 export function sinceTheDay(key: string, today: string): string {
   const n = daysFrom(key, today);
   if (n <= 0) return 'since this morning';
@@ -265,7 +267,7 @@ export function theThingsThatMatter(r: TheRecordForOnePerson): AThingThatMatters
       });
       continue;
     }
-    const when = due ? (overdue ? `, which was due ${aDayInFull(due, today)}` : `, due ${aDayInFull(due, today)}`) : `, ${w.waitingSince ? sinceTheDay(since, today) : sinceTheDay(since, today).replace('since ', 'since at least ')}`;
+    const when = due ? (overdue ? `, which was due ${aDayInFull(due, today)}` : `, due ${aDayInFull(due, today)}`) : w.waitingSince ? `, ${sinceTheDay(since, today)}` : `. ${/^a colleague$/i.test(Who) ? 'They' : Who} said so ${aDayOn(since, today)}`;
     out.push({
       key: `wait:${w.id}`, rank: 1, order,
       says: `${Who} is waiting on you for ${what}${when}.`,

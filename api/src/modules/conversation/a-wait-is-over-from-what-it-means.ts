@@ -136,7 +136,8 @@ export function theWaitsAsked(waits: { w: AWaitToJudge; waiting: string; on: str
     const due = String(w.dueSaid ?? '').trim() ? `, due "${String(w.dueSaid).trim()}"` : '';
     const as = (raisedAs ?? []).length ? `, raised as "${raisedAs!.map((t) => String(t).replace(/\s+/g, ' ').trim()).join(' ').slice(0, 400)}"` : '';
     const then = String(w.then ?? '').trim() ? `, and once it ends "${String(w.then).trim()}"` : '';
-    return `- ${w.id}: ${waiting} is waiting on ${on} for "${w.what}"${then}${due}, since ${theDayOfAWait(w, day)}, in ${where}${as}`;
+    const { since, saidOn } = theDayOfAWait(w, day);
+    return `- ${w.id}: ${waiting} is waiting on ${on} for "${w.what}"${then}${due}, ${since ? `since ${since}` : `said on ${saidOn}`}, in ${where}${as}`;
   }).join('\n');
   const ls = witnesses
     .slice()

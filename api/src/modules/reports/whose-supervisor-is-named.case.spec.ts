@@ -43,7 +43,7 @@ describe('the thing for Wanjiru to do about David\'s wait', () => {
     const item = (await wanjirusList()).find((x) => x.decide.includes('a clear role defined'))!;
     /* Changed in fix round 27 (37683c388): the wait is said in the account's one sentence for it, which names whose supervisor as before. */
     console.log(`WHAT WANJIRU READS\n${item.decide} ${item.why}`);
-    expect(item.decide).toBe('David Mwangi is waiting on David Mwangi’s supervisor for a clear role defined for the Jamii Clinics employment claim, since at least Monday 12 October 2026.');
+    expect(item.decide).toBe('David Mwangi is waiting on David Mwangi’s supervisor for a clear role defined for the Jamii Clinics employment claim. David Mwangi said so on Monday 12 October 2026.');
     expect(item.why).toBe('David Mwangi cannot move until it is settled.');
     expect(JSON.stringify(item)).not.toMatch(/\bmy supervisor\b/);
   });

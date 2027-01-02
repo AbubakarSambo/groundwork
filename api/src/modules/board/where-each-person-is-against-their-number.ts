@@ -1,3 +1,4 @@
+import { theDayInItsSentence } from '../grounds/when-a-wait-began';
 import { A_FORTNIGHT, waysThrough, type Effort } from '../conversation/a-blocker-is-not-a-blocker-until-you-have-tried';
 import { carriesANumber } from '../reports/a-number-written-as-a-word-is-a-number';
 import { theyHaveAnsweredAndItIsBeingRead } from '../conversation/the-read-is-owed';
@@ -53,7 +54,7 @@ export interface PersonRow {
   /** `onTheReader`: what they wait on is with the person reading the board (request 65). */
   /** `since`: the day it began, said in place of a count of days (request 117, part 9). `days` is measured to the record's own clock. */
   /** `triedSaid`: what they said they tried, as the record keeps it, said only through whatTheyTriedInFull (N4: D-02-R11-02). */
-  inTheWay: { what: string; owner: string | null; days: number; tried: Effort; onTheReader?: boolean; since?: string | null; triedSaid?: string | null; triedSaidAt?: Date | string | null; createdAt?: Date | string | null }[];
+  inTheWay: { what: string; owner: string | null; days: number; tried: Effort; onTheReader?: boolean; since?: string | null; saidOn?: string | null; triedSaid?: string | null; triedSaidAt?: Date | string | null; createdAt?: Date | string | null }[];
   /**
    * WHETHER ANYTHING THEY SAID THIS ROUND CAN BE CHECKED: the check-in's own read of how checkable
    * their answers were, and, for a check-in not read yet, whether the record of it holds a number, a
@@ -236,6 +237,8 @@ function aWaitInWords(w: PersonRow['inTheWay'][number]): string {
   if (w.since) return on ? `has been waiting on ${on} for ${forWhat} since ${w.since}` : `has been waiting for ${forWhat} since ${w.since}`;
   return on ? `is waiting on ${on} for ${forWhat}` : `is waiting for ${forWhat}`;
 }
+/** The sentence after it, where nobody said when it began: " Femi said so on 10 September." */
+const whenTheySaidIt = (row: PersonRow, w: PersonRow['inTheWay'][number]): string => theDayInItsSentence(w, subjectFor(row, true)).told;
 
 /** The wait a row says: the one on the reader, who can act on it, or else the oldest. */
 function theWaitToSay(row: PersonRow): PersonRow['inTheWay'][number] | undefined {
@@ -257,7 +260,7 @@ export function whatHappened(row: PersonRow, reason: Reason, roundsPlanned: numb
       const w = theWaitToSay(row);
       /* The round is named, never "not checked in yet" as if never (D-08-R17-02): Faith had checked in to check-in 1. */
       const toIt = row.round ? ` to check-in ${row.round}` : '';
-      return w ? `${start} has not checked in${toIt} yet, and ${aWaitInWords(w)}.` : `${start} has not checked in${toIt} yet.`;
+      return w ? `${start} has not checked in${toIt} yet, and ${aWaitInWords(w)}.${whenTheySaidIt(row, w)}` : `${start} has not checked in${toIt} yet.`;
     }
     case 'not joined':
       return `${start} has not joined yet.`;
@@ -265,13 +268,14 @@ export function whatHappened(row: PersonRow, reason: Reason, roundsPlanned: numb
       const oldest = sittingUnchased(row)[0];
       /* The day it began, never a count of days from the reading (request 117, part 9). */
       const days = `${oldest.days} ${oldest.days === 1 ? 'day' : 'days'}`;
-      if (oldest.onTheReader) return oldest.since ? `${start} has been waiting on you for ${oldest.what} since ${oldest.since}.` : `${start} has been waiting ${days} on you for ${oldest.what}.`;
-      const sat = oldest.since ? `since ${oldest.since}` : `for ${days}`;
+      const told = whenTheySaidIt(row, oldest);
+      if (oldest.onTheReader) return told ? `${start} has been waiting on you for ${oldest.what}.${told}` : oldest.since ? `${start} has been waiting on you for ${oldest.what} since ${oldest.since}.` : `${start} has been waiting ${days} on you for ${oldest.what}.`;
+      const sat = told ? '' : oldest.since ? ` since ${oldest.since}` : ` for ${days}`;
       const tried = whatTheyTriedSaid(row, oldest);
       if (!tried) {
-        return `${start} has had something in the way ${sat}, and nobody has said yet what was tried to clear it. Finding out who could clear it, and asking them, would move it.`;
+        return `${start} has had something in the way${sat}${told ? `.${told} Nobody` : ', and nobody'} has said yet what was tried to clear it. Finding out who could clear it, and asking them, would move it.`;
       }
-      return `${start} has had something in the way ${sat}. ${tried} Chasing it, or asking someone else, would move it.`;
+      return `${start} has had something in the way${sat}.${told} ${tried} Chasing it, or asking someone else, would move it.`;
     }
     case 'behind the pace': {
       const gone = Math.min(row.roundsSoFar, roundsPlanned ?? row.roundsSoFar);
@@ -288,12 +292,12 @@ export function whatHappened(row: PersonRow, reason: Reason, roundsPlanned: numb
     case 'being read':
       return theyHaveAnsweredAndItIsBeingRead([start]) ?? `${start} has answered.`;
     case 'waiting on someone':
-      return `${start} has checked in, and ${aWaitInWords(theWaitToSay(row)!)}.`;
+      return `${start} has checked in, and ${aWaitInWords(theWaitToSay(row)!)}.${whenTheySaidIt(row, theWaitToSay(row)!)}`;
     case 'nothing to do':
     default: {
       /* Never "nothing here needs you" while they are waiting on you (week 16): Today lists it too. */
       const onYou = row.inTheWay.find((b) => b.onTheReader);
-      if (onYou) return `${start} has checked in, and ${aWaitInWords(onYou)}.`;
+      if (onYou) return `${start} has checked in, and ${aWaitInWords(onYou)}.${whenTheySaidIt(row, onYou)}`;
       /* Decision 53, item 11: never told "nothing here needs you" when this reader cannot see
          whether that is true. */
       if (row.targetHiddenFromReader) return `${start} has checked in.`;
@@ -380,6 +384,7 @@ export function whatToAskFor(row: PersonRow, alreadySaid: boolean | 'the wait' =
    * chased, came out with no ask at all: the prototype's "Nothing checkable" with nothing beside it.
    * Where the thing in the way gives no ask of its own, the ask is the one that would make it checkable.
    */
+  const told = whenTheySaidIt(row, worst);
   const noAskFromWhatIsInTheWay = !worst.onTheReader && worst.days < A_FORTNIGHT && worst.tried !== 'nothing';
   if (noAskFromWhatIsInTheWay && !row.saidAnythingCheckable) return askForSomethingCheckable;
   /*
@@ -391,6 +396,7 @@ export function whatToAskFor(row: PersonRow, alreadySaid: boolean | 'the wait' =
     const waiting = worst.days === 0 ? 'is waiting' : `has been waiting ${worst.days} ${worst.days === 1 ? 'day' : 'days'}`;
     const theAsk = `Give ${them} an answer, or say when you will.`;
     if (alreadySaid) return theAsk;
+    if (told) return `${start} has been waiting on you for ${worst.what}.${told} ${theAsk}`;
     return worst.since
       ? `${start} has been waiting on you for ${worst.what} since ${worst.since}. ${theAsk}`
       : `${start} ${waiting} on you for ${worst.what}. ${theAsk}`;
@@ -421,6 +427,7 @@ export function whatToAskFor(row: PersonRow, alreadySaid: boolean | 'the wait' =
   /* "has been waiting 0 days" was read live on run-14. Something that came up today says so. */
   const tried = whatTheyTriedSaid(row, worst);
   const andWhatWasTried = tried ? `. ${tried}` : ', and nobody has said yet what was tried.';
+  if (told) return `${start} has been waiting on ${worst.what}.${told} ${tried || 'Nobody has said yet what was tried.'} ${theAsk}`;
   if (worst.since) return `${start} has been waiting on ${worst.what} since ${worst.since}${andWhatWasTried} ${theAsk}`;
   const since = worst.days === 0 ? 'is waiting' : `has been waiting ${worst.days} ${worst.days === 1 ? 'day' : 'days'}`;
   return `${start} ${since} on ${worst.what}${andWhatWasTried} ${theAsk}`;
@@ -454,7 +461,7 @@ export function whereEachPersonIs(rows: PersonRow[], roundsPlanned: number | nul
       const theWaitAsked = sorted.filter((b) => b.tried !== 'escalated' && b.tried !== 'went-around')[0];
       const saidAlready = reason === 'something in the way two weeks'
         ? true
-        : theWaitSaid?.since && theWaitAsked && theWaitSaid === theWaitAsked ? (theWaitSaid.onTheReader ? true : 'the wait' as const) : false;
+        : (theWaitSaid?.since || theWaitSaid?.saidOn) && theWaitAsked && theWaitSaid === theWaitAsked ? (theWaitSaid.onTheReader ? true : 'the wait' as const) : false;
       const ask = whatToAskFor(r, saidAlready);
       return {
         participantId: r.participantId,

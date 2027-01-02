@@ -527,11 +527,12 @@ export function myWorkFrom(r: TheRecordForOnePerson, checkInName: string): Omit<
     .map((d) => {
       const who = d.fromName || 'A colleague';
       const by = String(d.dueSaid ?? '').trim().replace(/^by\s+/i, '');
+      const { since, saidOn } = theDayOfAWait(d as any, (x) => aDay(x, r.timeZone));
       return {
         id: d.id,
         /* "Wanjiru is waiting on you to see the payment for FN-004 in the bank", never "for to see" (Muchemi & Co, second night run). */
         text: `${who} ${who === 'You' ? 'are' : 'is'} waiting on ${self ? 'you' : first} ${/^to\b/i.test(String(d.what).trim()) ? '' : 'for '}${String(d.what).trim().replace(/[.\s]+$/, '')}.`,
-        when: by ? `By ${by}` : `Since ${theDayOfAWait(d as any, (x) => aDay(x, r.timeZone))}`,
+        when: by ? `By ${by}` : since ? `Since ${since}` : `Said on ${saidOn}`,
       };
     });
   const recentlyDone = (c: ACommitmentRow) => c.status === 'DONE' && !!c.settledAt && r.now.getTime() - new Date(c.settledAt).getTime() <= 14 * DAY;
