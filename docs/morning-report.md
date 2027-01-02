@@ -1,5 +1,15 @@
 # Morning report
 
+## 2 January 2027: LIVE. "2 March" and "12 March" are two dates
+
+When somebody gives a date and a file shared with everybody gives another date for the same thing, Groundwork reads the two and can ask which is right. It did not see the difference when one date was written inside the other. "2 March" is found in "12 March", so it took them as the same and never asked. The same happened with "1 June" and "21 June". "12th March" and "March 12" were read only as March, so they agreed with every day in March.
+
+Each date is now read in one form, the month and then its day, and the two are compared as dates. "March" still agrees with "12 March", because it is only less exact. Whether the two are about the same thing is still decided by reading both.
+
+How it meets the five rules. One, the cause was the comparison, and no other place in the code compares dates in this way. Two, the old comparison is replaced. Three, one function says whether two dates are the same. Four, no list of cases was added, and the model still decides whether there is a real difference. Five, fourteen pairs of dates are tested. What else it affects: a few more lines of shared files are given to the model to read. Two dates that differ only in the year are still taken as the same.
+
+**Tell Hafsah this**: Groundwork can now ask about a date in a shared file that it missed before.
+
 ## 2 January 2027: one test no longer depends on how busy the machine is (tests only)
 
 A test for two quick WhatsApp messages failed once in a full run, and passed five times out of five alone. It asked that a message be stored within 15 thousandths of a second. What it checks is that a message is kept at the time it came, and not at the time it had been read. It now uses a slower reading, and compares with that. It still fails if the wrong time is kept.
