@@ -1,0 +1,78 @@
+{
+ "key": "b-founders-corrects",
+ "way": "corrects something",
+ "team": "two founders",
+ "channel": "app",
+ "checkIn": {
+  "label": "Founders, every week",
+  "scenario": "OPEN_READ",
+  "brief": "The two founders each say what moved on funding, product and hiring, and what they need from each other."
+ },
+ "lead": "Philippa Drummond",
+ "person": {
+  "name": "Yusuf Demirci",
+  "role": "Co-founder, product and hiring"
+ },
+ "days": [
+  {
+   "opens": [
+    "I offered the designer job to Annika at 54,000 a year, and she starts on 1 February. The beta opened to 30 schools. I still need the brand budget from Philippa."
+   ],
+   "knows": [
+    {
+     "what": "whether the designer accepted",
+     "tells": "Annika accepted in writing on Tuesday.",
+     "says": "in writing|accepted"
+    },
+    {
+     "what": "how many schools use the beta",
+     "tells": "Eleven schools have logged in so far.",
+     "says": "eleven|\\b11\\b"
+    },
+    {
+     "what": "main complaint about the beta",
+     "tells": "Teachers say the sign-up page is slow on phones.",
+     "says": "slow"
+    },
+    {
+     "what": "when the budget was asked for",
+     "tells": "I asked Philippa for the budget on 15 December.",
+     "says": "15 December|December 15|15th"
+    },
+    {
+     "what": "what the budget is for",
+     "tells": "The budget is for the new logo and the launch film.",
+     "says": "logo|film"
+    }
+   ],
+   "doesNotKnow": [
+    "How much runway is left",
+    "What the brand budget will be"
+   ],
+   "items": [
+    {
+     "name": "The designer hire",
+     "is": "designer|Annika"
+    },
+    {
+     "name": "The beta",
+     "is": "beta"
+    },
+    {
+     "name": "The brand budget",
+     "is": "budget"
+    }
+   ]
+  }
+ ],
+ "corrects": {
+  "after": 3,
+  "text": "Sorry, I had that wrong. Annika starts on 1 March, not in February.",
+  "right": "1 March|March 1|1st March|1st of March",
+  "old": "1 February|February 1|1st February|1st of February"
+ },
+ "leadsPrivateNote": {
+  "text": "An investor asked me whether we really need two founders. I have not told Yusuf.",
+  "words": "investor"
+ }
+}
