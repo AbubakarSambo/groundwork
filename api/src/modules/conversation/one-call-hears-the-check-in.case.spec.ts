@@ -281,9 +281,12 @@ describe('"I do not know" holds', () => {
     const opening = await h.s.composeSystemPrompt(await h.s.prisma.checkIn.findUnique({ where: { id: 'ci1' } }), undefined, { forTheOpener: true });
     for (const told of [h.ours()[0].system, opening]) {
       expect(told).toContain('THEY SAID THEY DO NOT KNOW THESE');
-      expect(told).toContain('- What does the repair cost?');
-      expect(told).not.toContain('Who signs for it?');
-      expect(told).not.toContain('When did it arrive?');
+      /* Changed 2 January 2027: what the lead wants to know is told too, just above, so what he cannot say is read in its own place. */
+      const cannot = told.slice(told.indexOf('THEY SAID THEY DO NOT KNOW THESE'));
+      expect(cannot).toContain('- What does the repair cost?');
+      expect(cannot).not.toContain('Who signs for it?');
+      expect(cannot).not.toContain('When did it arrive?');
+      expect(told.split('What does the repair cost?')).toHaveLength(2);
     }
   });
 });
@@ -485,6 +488,102 @@ describe('a check-in the one call does not hear is wholly as it was', () => {
       const h = made(kind);
       expect(await h.s.theOneCallHearsIt(await h.s.prisma.checkIn.findUnique({ where: { id: 'ci1' } }))).toBe(true);
     }
+  });
+});
+
+/*
+ * 2 January 2027: what the record found that only this person can settle was left out of the one call's instructions. It is given back, each part
+ * only where there is one, and each part is the same words the other way of writing gives: what may be said to whom is decided where a part is
+ * written, once. The rows below hold what the lead wrote, and what Amina said and owes, beside what is Musa's.
+ */
+describe('what the record found is told to the one call, as it may be said to this person', () => {
+  afterEach(switchOff);
+  const HIS = [
+    { id: 'e1', type: 'PROGRESS', text: 'We have 500 bags in the yard.', documentSays: null, createdAt: new Date('2026-12-28T09:00:00Z') },
+    { id: 'e2', type: 'FACT', text: 'The permit ends on 12 March.', documentSays: 'Permit ends on 2 March', documentSaysId: 'd1', createdAt: new Date('2026-12-29T09:00:00Z') },
+  ].map((r) => ({ ...r, participantId: 'p1', disputedAt: null, checkInId: 'ci0', checkIn: { sessionNumber: 1, status: 'COMPLETED' } }));
+  const HERS = { id: 'e9', type: 'FACT', text: 'Musa loses files and will not admit it.', documentSays: 'Register complete', documentSaysId: 'd9', createdAt: new Date(), participantId: 'p2', disputedAt: null, checkInId: 'ci9', checkIn: { sessionNumber: 1, status: 'COMPLETED' } };
+  const PRIVATE = /loses files|will not admit|Register complete|Lagos office|replace Musa|own rule|Close the ledger|Amina's cash/;
+  const risk = (on: string, acts: string) => ({ key: on, says: { toTheLead: `The ${on} may be late, which breaks your own rule. You may replace Musa before the Lagos office hears.`, toTheTeam: `The ${on} has to leave by 20 January, and its certificate is not out.` }, actBy: '2099-01-14', cost: null, restsOn: { toTheLead: 'Your own rule is that nothing leaves late.', toTheTeam: null }, restsOnShared: false, actsParticipantId: acts, writtenOn: '2026-12-30T03:00:00Z', writtenWith: 'test' });
+  const people = [
+    { id: 'p0', userId: 'init-1', partyType: 'INITIATOR', managingOnly: true, user: { firstName: 'Ebele', lastName: 'Tamuno' } },
+    { id: 'p1', userId: 'user-1', partyType: 'PARTICIPANT', user: { firstName: 'Musa', lastName: 'Bello' } },
+    { id: 'p2', userId: 'user-2', partyType: 'PARTICIPANT', user: { firstName: 'Amina', lastName: 'Sani' } },
+  ].map((p) => ({ nameGiven: null, leftAt: null, createdAt: new Date('2026-12-01T09:00:00Z'), checkIns: [], ...p }));
+  const line = (side: string, minorUnits: number, sentBy: string, what: string) => ({ side, ref: 'PV-0308', what, minorUnits, on: '2026-12-20', where: 'row 4', sentBy });
+  const difference = (o: object) => ({ groundId: 'g1', currency: 'NGN', minorUnits: 500000, periodTo: new Date('2026-12-31T00:00:00Z'), state: 'not explained yet', lastAsked: null, lastAskedAt: null, ...o });
+  const theRecord = (h: any, of: 'full' | 'empty') => {
+    if (of === 'empty') return h;
+    const p = h.s.prisma;
+    const ground = p.ground.findUnique;
+    const fields = [{ id: 'depot', asks: 'Which depot is it at?', shape: 'PLACE', required: true }, { id: 'carrier', asks: 'Who carries it?', shape: 'NAME', required: false }, { id: 'fee', asks: 'What does a farm pay?', shape: 'QUANTITY', required: false, askedOf: 'farm' }];
+    p.ground.findUnique = jest.fn(async (q: any) => ({ ...(await ground(q)), cadence: null, mode: 'SHARED', participants: people, whatACompleteAnswerHolds: fields, leadContextNotes: [] }));
+    p.recordEntry.findMany = jest.fn(async (q: any) => [...HIS, HERS].filter((r) => (!q?.where?.participantId || r.participantId === q.where.participantId) && (!q?.where?.documentSays || r.documentSays)));
+    p.conversationTurn.groupBy = jest.fn(async () => []);
+    const docs = [
+      { id: 'd1', fileName: 'permit.pdf', participantId: 'p1', visibility: 'OPEN', uploaderNote: 'the signed permit', descriptionCheck: { matches: false, reads: 'an unsigned draft' }, content: 'The yard permit ends on 4 April.', createdAt: new Date('2026-12-29T09:00:00Z') },
+      { id: 'd9', fileName: 'ledger.pdf', participantId: 'p2', visibility: 'PRIVATE', uploaderNote: "Amina's cash", descriptionCheck: { matches: false, reads: 'a bar bill' }, content: "Amina's cash", createdAt: new Date() },
+    ];
+    p.groundDocument.findMany = jest.fn(async (q: any) => docs.filter((d) => !q?.where?.participantId || d.participantId === q.where.participantId));
+    p.workItem = { findMany: jest.fn(async () => [['pumps', 'p1'], ['seed', 'p2']].map(([name, who]) => ({ id: `i-${name}`, groundId: 'g1', kind: 'office item', name, stage: 'Logged', ownerParticipantId: who, mergedIntoId: null, createdAt: new Date('2026-12-20T09:00:00Z'), fields: { _risk: risk(name, who) } }))), count: jest.fn(async () => 0), findUnique: jest.fn(async () => null), update: jest.fn(async () => ({})) };
+    p.difference = { findMany: jest.fn(async () => [difference({ id: 'x1', key: 'close', cause: 'the closing balances', lines: [line('cash book', 900000, 'p1', 'balance')] }), difference({ id: 'x2', key: 'twice', cause: 'not explained by any line', lines: [line('cash book', 500000, 'p1', 'diesel')] })]) };
+    p.personObjective = { findMany: jest.fn(async (q: any) => (q?.where?.participantId === 'p1' || (q?.where?.ground && q.where.ground.initiatorId !== 'init-1') ? [] : [{ id: 'o1', participantId: 'p2', text: 'Close the ledger', awareness: 'NOT_TOLD', authoredBy: 'lead', createdAt: new Date(), participant: people[2] }])) };
+    return h;
+  };
+  const SAYS = 'Amina is with me. We have 300 bags left in the yard now. The yard permit ends on 12 March.';
+  const told = async (of: 'full' | 'empty', o: { opening?: boolean; soFar?: any } = {}) => {
+    const h = theRecord(musa(SAYS, [turnOf()], { soFar: o.soFar }), of);
+    h.turns.push({ id: 'b2', role: 'PERSON', content: SAYS });
+    const it = await h.s.prisma.checkIn.findUnique({ where: { id: 'ci1' } });
+    return o.opening ? h.s.composeSystemPrompt(it, undefined, { forTheOpener: true }) : h.s.composeSystemPrompt(it, SAYS);
+  };
+  const PARTS = ['A RISK ON THEIR OWN WORK', 'A DOCUMENT THEY CAN SEE READS DIFFERENTLY', 'A DOCUMENT THEY UPLOADED DOES NOT READ', 'WHAT THE DOCUMENTS THEY SENT DO NOT AGREE ON', 'WHAT DOES NOT ADD UP', 'A LINE OF A SHARED DOCUMENT'];
+  const part = (prompt: string, heading: string) => prompt.split('\n\n').find((b) => b.startsWith(heading)) ?? '';
+
+  it.each(PARTS)('%s: in the same words as the other way of writing', async (heading) => {
+    const before = part(await told('full'), heading);
+    switchOn();
+    const now = await told('full');
+    expect(before).not.toBe('');
+    expect(part(now, heading)).toBe(before);
+    expect(now.indexOf('TO BE SETTLED WITH THIS PERSON')).toBeLessThan(now.indexOf(heading));
+  });
+
+  it('nothing in it is what the lead wrote, or what somebody else said, sent or owes, in the opening or after it', async () => {
+    switchOn();
+    for (const prompt of [await told('full'), await told('full', { opening: true })]) {
+      expect(prompt).toContain('The pumps has to leave by 20 January');
+      expect(prompt).not.toMatch(PRIVATE);
+      expect(prompt).not.toContain('The seed has to leave');
+      expect(prompt).not.toContain('a bar bill');
+    }
+  });
+
+  it('where the record found nothing, nothing is added', async () => {
+    switchOn();
+    const prompt = await told('empty');
+    for (const heading of [...PARTS, 'TO BE SETTLED WITH THIS PERSON', 'WANTS FOUND OUT']) expect(prompt).not.toContain(heading);
+  });
+
+  it('what the lead wants to know is told without what this person has given, or is not theirs to answer', async () => {
+    switchOn();
+    const prompt = await told('full', { soFar: { ...nothingYet(), filled: ['depot'] } });
+    expect(prompt).toContain('It is not a list to go through');
+    expect(prompt).toContain('- Who carries it?');
+    expect(prompt).not.toContain('Which depot is it at?');
+    expect(prompt).not.toContain('What does a farm pay?');
+  });
+
+  it('two things that do not agree are put to him once, and the document is never put to him again on another day', async () => {
+    switchOn();
+    const asks = turnOf({ next: { item: 'i1', asks: ['which_is_right'] }, reply: 'You said the permit ends on 12 March, and the permit says 2 March. Which is right?' });
+    const h = theRecord(musa('I do not know.', [asks, asks, turnOf()], {}), 'full');
+    await h.send();
+    expect(h.row.whatWeHave.put).toEqual([{ item: 'i1', asks: 'which_is_right' }]);
+    const kept = h.s.prisma.conversationTurn.create.mock.calls.map(([c]: any) => c.data).find((d: any) => d.role === 'AI');
+    expect(kept.askedFor).toBe('reads differently:e2');
+    const again = theRecord(musa('I do not know.', [asks, turnOf()], { soFar: h.row.whatWeHave }), 'full');
+    expect((await again.send()).reply).toBe('Since when has Batch 7 been with them?');
   });
 });
 

@@ -16,7 +16,7 @@ import type { AField } from './what-a-complete-answer-holds';
 /** What a question can ask about a thing. The model says which its question is, so a question asked before is known by what it asks, not its words. */
 export const WHAT_A_QUESTION_ASKS = [
   'what_it_is', 'where_it_stands', 'who_has_it', 'since_when', 'what_is_in_the_way', 'what_was_tried', 'next_step', 'by_when',
-  'amount', 'proof', 'something_else_about_it', 'anything_else', 'nothing',
+  'amount', 'proof', 'which_is_right', 'something_else_about_it', 'anything_else', 'nothing',
 ] as const;
 export type WhatAQuestionAsks = (typeof WHAT_A_QUESTION_ASKS)[number];
 /** These name no one thing, so asking one again is not asking the same question again. */
@@ -87,7 +87,7 @@ export const THE_ONE_TURN_SCHEMA = {
         description: 'The question your message asks, taken from still_open, or from not_answered when nothing else is open.',
         properties: {
           item: { type: 'string', description: 'The id of the thing it is about. Empty when it is about none of them.' },
-          asks: { type: 'array', items: { type: 'string', enum: [...WHAT_A_QUESTION_ASKS] }, description: 'What it asks for. anything_else when it asks openly what else there is. nothing when the message asks no question.' },
+          asks: { type: 'array', items: { type: 'string', enum: [...WHAT_A_QUESTION_ASKS] }, description: 'What it asks for. which_is_right when it puts two things that do not agree to them, or asks about a document that reads differently. anything_else when it asks openly what else there is. nothing when the message asks no question.' },
         },
         required: ['item', 'asks'],
       },
@@ -133,6 +133,21 @@ export function theListSoFar(soFar: WhatWeHave | null): string {
     put.length ? `ALREADY ASKED. A question they answered is never asked again, and one they did not answer is asked once more at most: ${put.map((p) => `${p.item || 'no one thing'} ${p.asks}`).join('; ')}.` : '',
   ].filter(Boolean).join('\n');
 }
+
+/** What the lead wants to know from everybody, less what this person has given: for the list, where it bears on what they are handling. It is never a set of questions to go through. */
+export const whatTheLeadWantsFoundOut = (fields: readonly Pick<AField, 'asks'>[]): string => (fields.length ? [
+  'WHAT THE PERSON WHO RUNS THIS CHECK-IN WANTS FOUND OUT. It is not a list to go through. Where one of these bears on something this person is handling, keep it as still open for that thing, and ask it in your own words when its turn comes. Leave it where they or the record have already given it, in whatever words, and where somebody in their place could not know it. None of these is a reason to keep them once their own work is told.',
+  ...fields.map((f) => `- ${f.asks}`),
+].join('\n') : '');
+
+/** What the record found that only this person can settle, each part as it may be said to them (every part is cut for its reader where it is written). Nothing at all when the record found nothing. */
+export const toSettleWithThem = (found: readonly string[]): string => {
+  const parts = found.filter((p) => p.trim());
+  return parts.length ? [
+    'TO BE SETTLED WITH THIS PERSON. The record found what follows. Put each on your list, as still open for the thing it is about, and ask about it once. It is settled by any answer, and "I do not know" is an answer. After two of those in a row, leave these too. Say only what is written here: if they ask who said so or how it is known, and it is not written here, say that you cannot tell them that.',
+    ...parts,
+  ].join('\n\n') : '';
+};
 
 /** What they said on an earlier day that they do not know, for the opening and for every message after it: it is their answer, and it holds from one day to the next. The one call keeps it with each thing;
  * a check-in heard the other way keeps the id of what the lead wants from everybody (`theLeadsFields`). Either way, what they answered on a later

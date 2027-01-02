@@ -91,7 +91,7 @@ import { somethingTheyCouldNotHaveSaid } from './something-they-could-not-have-s
 import { movedTheirTargetToWhereTheyAre, A_STANDING_IS_NOT_A_TARGET } from './where-you-are-is-not-what-you-aim-at';
 import { theNewConversationIsFor, theNewConversationIsForSomebody, aSecondTryTheLeanVersionKeeps, THE_LEAN_CORE, today } from './the-lean-conversation';
 import { KEPT_FOR_MS, ReadingsStartedAhead } from '../assistant/a-reading-started-ahead';
-import { theOneTurn, whatTheyCouldNotSayBefore, withTheList, itStaysOpen, type TheOneTurn } from './one-call-hears-the-check-in';
+import { theOneTurn, toSettleWithThem, whatTheLeadWantsFoundOut, whatTheyCouldNotSayBefore, withTheList, itStaysOpen, type TheOneTurn } from './one-call-hears-the-check-in';
 import { whatToDoAboutTheirDeadline, theDateItHadToSay, didNotSayTheDate, SAY_THE_DATE, theQuestionTheProductAsks, repeatsTheInstruction } from './a-period-is-not-a-day';
 import { theNumbersDoNotMeet, askWhichItIs, theNumbersIn } from './the-numbers-do-not-meet';
 import { thePeriodTheyNamed } from './when-words-mean-a-date';
@@ -320,7 +320,7 @@ import {
   READ_THIS_TURN, READ_THIS_TURN_SCHEMA, theNotesSoFar, theSubjectsToJudgeAgainst, theFieldsToJudgeAgainst,
 } from './reading-what-they-just-said';
 import {
-  askForThisField, theFieldWorthAsking, theFrameComesFirst,
+  askForThisField, theFieldWorthAsking, theFrameComesFirst, whatIsStillOwed as whatIsStillOwedOfTheFrame,
 } from './the-field-this-answer-is-missing';
 import {
   READ_THE_FRAME, READ_THE_FRAME_AGAIN, READ_THE_FRAME_SCHEMA, theFrameFrom, whatTheFrameLeftOut,
@@ -5484,7 +5484,8 @@ export class ConversationService {
       /* Split by what this session has already done with each: still to ask, answered (quoted), asked
          once without a specific, or to be left. Only the first list is "still to cover". */
       const covered = sayWhatHasBeenCovered(still, whatThisSessionHasCovered(still, turnsThisSession));
-      owedBlock = [sayWhatIsMissing(covered.notAsked as any, stage), covered.block].filter(Boolean).join('\n\n');
+      /* The one call keeps its own list of what was asked and answered today, so it is given only what the record does not hold. */
+      owedBlock = [sayWhatIsMissing(covered.notAsked as any, stage), oneCall ? '' : covered.block].filter(Boolean).join('\n\n');
       stillOwedForThePlan = covered.notAsked.map((o) => o.what);
       declinedForThePlan = [
         ...covered.leave.map((l) => `${l.thing.what} (${l.why} this session)`),
@@ -6481,7 +6482,7 @@ The ground will close toward one of these end states: ${endStates || 'the partie
     if (planned) await this.theNoteFromTheLastTurnLands(checkIn.id);
     /* What the record holds for them across every session of this check-in, not this session's notes alone (M23). */
     const { whole: notes, theirAnswers, before } = await this.whatTheRecordHoldsForThem(checkIn.id);
-    /* Nor for what the brief asks about and the fields a full answer holds: only the planner's question is chosen from them. */
+    /* Nor for what the brief asks about and the fields a full answer holds: only the planner's question is chosen from them. Once the fields are kept on the check-in, it is given those this person has not filled. */
     const subjects = planned ? await this.theSubjectsToCover(checkIn.groundId).catch(() => [] as ASubject[]) : [];
     /*
      * AND WHAT THEY ASKED FOR COMES FIRST, BEFORE EITHER.
@@ -7122,7 +7123,11 @@ The ground will close toward one of these end states: ${endStates || 'the partie
      */
     if (oneCall) {
       const theLeanRules = [THE_LEAN_CORE, theirLanguage].filter(Boolean).join('\n\n');
-      return [THE_LEAN_CORE, theirLanguage, whoSeesBlock, aComplaintBlock, whoRunsIt, today(new Date(), theZoneHere), intakeBlock, recordAlreadyHolds, managingBlock, alreadyGiven, ...pendingLines, ...evidenceLines, theirWeek, howWeDoIt, simplerWords, finalSessionContext, returningUserContext, salesGathersBlock, referencesBlock, feeNotesWaitBlock, invoicesToRaiseBlock, templateBlock, directionBlock, theJob, whatMattersNow, whereTheWorkStands, dynamicContext, docContext, notesBlock, deliveriesBlock, theirCommitments, nobodyOwns, notSettledBlock, leadsQuestions, betweenBlock, howWeWork, theOneThingToday, whatTheyCouldNotSayBefore(before, Array.isArray((ground as any).whatACompleteAnswerHolds) ? (ground as any).whatACompleteAnswerHolds : [])]
+      const held = (ground as any).whatACompleteAnswerHolds;
+      const theLeadsFields: AField[] = Array.isArray(held) ? held : [];
+      return [THE_LEAN_CORE, theirLanguage, whoSeesBlock, aComplaintBlock, whoRunsIt, today(new Date(), theZoneHere), intakeBlock, recordAlreadyHolds, managingBlock, alreadyGiven, ...pendingLines, ...evidenceLines, theirWeek, howWeDoIt, simplerWords, finalSessionContext, returningUserContext, salesGathersBlock, referencesBlock, feeNotesWaitBlock, invoicesToRaiseBlock, templateBlock, directionBlock, theJob, whatMattersNow, whereTheWorkStands, dynamicContext, docContext, notesBlock, deliveriesBlock, theirCommitments, nobodyOwns, notSettledBlock, leadsQuestions, betweenBlock, howWeWork, theOneThingToday,
+        theirDealsBlock, whatTheySentBefore, theOneThingBack, owedBlock, whatTheLeadWantsFoundOut(whatIsStillOwedOfTheFrame(theLeadsFields, notes, [notes.who?.organisation, notes.who?.role].filter(Boolean).join(' '))),
+        toSettleWithThem([theRisksOnTheirWork, documentReadsDifferently, documentNotAsDescribed, theDifferencesToAsk, doesNotAddUp, putThisToThem]), whatTheyCouldNotSayBefore(before, theLeadsFields)]
         .filter(Boolean).join('\n\n').replace(/^[\s\S]*$/, (all) => theRulesKeptTheRestWithoutStandInLabels(all, theLeanRules, calledHere));
     }
     return [systemPrompt, theirLanguage, VOCABULARY_RULE, A_CORRECTION_IS_NOT_A_SCOLDING, ANSWER_THE_REMARK, OPEN_WITH_SOMETHING_THEY_DO_NOT_ALREADY_HAVE, whoSeesBlock, aComplaintBlock, whoRunsIt, planBlock, disagreementBlock, recordAlreadyHolds, doesNotAddUp, theirDealsBlock, managingBlock, alreadyGiven, owedBlock, spineSoFar, intakeBlock, ...pendingLines, ...evidenceLines, theirWeek, whatTheySentBefore, howWeDoIt, simplerWords, clarificationContext, selfCorrectionContext, finalSessionContext, howLongThisRuns, returningUserContext, roleProbeBlock, salesGathersBlock, referencesBlock, feeNotesWaitBlock, invoicesToRaiseBlock, templateBlock, directionBlock, theJob, theOneThingBack, theFloorGiveBack, numbersAndOwners.whoCarries, numbersAndOwners.whereItStands, whoSecuredIt, oneThingToDoBetter, closeHeldLine, documentReadsDifferently, documentNotAsDescribed, theDifferencesToAsk, theRisksOnTheirWork, whereTheWorkStands, rhythmNow, dynamicContext, docContext, docPromptHint, notesBlock, deliveriesBlock, theirCommitments, nobodyOwns, notSettledBlock, leadsQuestions, betweenBlock, howWeWork, theOneThingToday, burden, putThisToThem, askedWhenThisEnds, theJobThisTurn, theirHedge, theHole, salesGathers.last, heldBack, newsFirst, A_REPORT_THEY_POINT_TO, cannotBeMissed, askedLastTurn, whatMattersNow].filter(Boolean).join('\n\n').replace(/^[\s\S]*$/, (all) => theRulesKeptTheRestWithoutStandInLabels(all, theRules, calledHere));

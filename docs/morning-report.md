@@ -1,5 +1,27 @@
 # Morning report
 
+## 2 January 2027: the new conversation is told again what the record found (the new conversation only)
+
+The new conversation was not told some of what the old one is told, and nobody had decided that on purpose. `docs/engine-value.md` lists four of these as things that must be kept. They are given back: what does not add up in what the person said, what this kind of check-in still needs from them, the one useful fact to say back to them, and what the lead wants to know from everybody. So are seven more: the risks on their own work, what their documents do not agree on, a document that reads differently from what they said, a document that is not what they said it was, their own deals, what they sent while no check-in was running, and a line of a shared document that bears on what they just said.
+
+Each one is there only when there is something to say. The new conversation puts it on its own list and asks about it once. "I do not know" settles it. After two of those in a row it leaves these too. What the lead wants to know is not a list to go through: what the person has already given is not asked, and neither is what they could not know.
+
+Who may read what is decided in the same place as before, and the words are the same. A new test builds one record with private things in it: what the lead wrote about a risk, a goal a colleague has not been told, and what a colleague said, sent and owes. It reads the whole of what the new conversation is told, at the opening and after it, and none of the private things is in it. The later checks that the old conversation relied on for privacy also run on the new one's replies.
+
+**Not decided, for Hafsah.** Nine more things are still left out of the new conversation. Nobody has said whether they should come back:
+- What two people disagree on, told to each of them (`disagreementBlock`). It sits close to the lead's own judgement.
+- Who carries a number (`whoCarries`), and where that number stands (`whereItStands`).
+- Who won a piece of work (`whoSecuredIt`).
+- What the person seems to be holding back (`heldBack`).
+- The one thing the lead could do better (`oneThingToDoBetter`).
+- How long these check-ins run for (`howLongThisRuns`).
+- The offer to add a document (`docPromptHint`).
+- The useful fact that is given when there is no other (`theFloorGiveBack`).
+
+How it meets the five rules. One, the cause was a second list of what to tell the model, written apart from the first. Two, no new check or word list was added, and the facts are the ones already worked out. Three, one place writes each of them for both conversations. Four, the model decides when and how to ask, and only who may read something is a fixed rule. Five, the tests above, and four new test people who start with something on the record.
+
+**Tell Hafsah this**: please say, for each of the nine, whether the new conversation should have it.
+
 ## 2 January 2027: an answer given on a later day is heard, and the lead's first check-in stays as it is (the new conversation only)
 
 In the new conversation, what a person does not know is remembered from one day to the next, so that it is not asked again. But it was never taken off. Somebody who said on Monday that they did not know who signs, and on Tuesday told us who signs, was still written down on Wednesday as not knowing. Now the new conversation says which of those things they have answered today, and they come off.
