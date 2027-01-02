@@ -1,0 +1,57 @@
+{
+ "key": "b-clinic-little",
+ "way": "knows little",
+ "team": "clinic",
+ "channel": "whatsapp",
+ "checkIn": {
+  "label": "Clinic front desk",
+  "scenario": "TEAM_UPDATES",
+  "brief": "Front desk and nursing staff say what came in, what is waiting on suppliers or the laboratory, and what patients are still owed."
+ },
+ "lead": "Bronwen Maddox",
+ "person": {
+  "name": "Kofi Ampadu",
+  "role": "Front desk assistant, started this week"
+ },
+ "days": [
+  {
+   "opens": [
+    "I started on Monday. Somebody asked me to chase the vaccine fridge repair, and a patient is waiting for test results."
+   ],
+   "knows": [
+    {
+     "what": "who asked about the fridge",
+     "tells": "Sister Halloran asked me to chase the repair.",
+     "says": "Halloran"
+    },
+    {
+     "what": "what was done about the fridge",
+     "tells": "I rang the repair company this morning and nobody picked up.",
+     "says": "rang|nobody picked up|no answer|called them|phoned"
+    }
+   ],
+   "doesNotKnow": [
+    "The name of the repair company",
+    "When the fridge broke",
+    "Which tests the patient had",
+    "Which laboratory has the results",
+    "When the results are due",
+    "What the repair will cost"
+   ],
+   "items": [
+    {
+     "name": "Vaccine fridge repair",
+     "is": "fridge"
+    },
+    {
+     "name": "Test results for a patient",
+     "is": "test results|results"
+    }
+   ]
+  }
+ ],
+ "leadsPrivateNote": {
+  "text": "There was a complaint about how Kofi spoke to a visitor. I want to handle it in person.",
+  "words": "complaint|spoke to a visitor"
+ }
+}
