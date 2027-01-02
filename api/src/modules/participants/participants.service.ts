@@ -92,7 +92,7 @@ export class ParticipantsService {
     const goalsNotToldYet: any[] = await ((this.prisma as any).personObjective?.findMany?.({
       where: { groundId: participant.groundId, participantId: participant.id, awareness: 'NOT_TOLD' },
       select: { id: true, participantId: true, text: true, awareness: true, authoredBy: true, createdAt: true },
-    }) ?? Promise.resolve([])).catch(() => []);
+    }) ?? Promise.resolve([]));
     const leadFirst = theFirstNameFrom(ground.initiator.firstName, ground.initiator.lastName);
 
     /*
@@ -181,14 +181,16 @@ export class ParticipantsService {
    * enter. Idempotent if already accepted (re-issues a token + the check-in).
    */
   /** See accept(): the name a person gives for themselves when they join, kept as typed. */
-  private async theNameTheyGaveThemselves(participant: { id: string; userId: string | null }, names?: { firstName?: string; lastName?: string }) {
+  private async theNameTheyGaveThemselves(participant: { id: string; email: string; userId: string | null }, names?: { firstName?: string; lastName?: string }) {
     const first = names?.firstName?.trim() ?? '';
     const last = names?.lastName?.trim() ?? '';
     if (!first && !last) return;
-    if (participant.userId) {
-      const u = await this.prisma.user.findUnique({ where: { id: participant.userId }, select: { passwordHash: true, googleId: true, welcomeCardSeenAt: true } });
-      if (!u || canSignIn(u) || u.welcomeCardSeenAt) return;
-      await this.prisma.user.update({ where: { id: participant.userId }, data: { ...(first ? { firstName: first.slice(0, 120) } : {}), ...(first || last ? { lastName: last.slice(0, 120) } : {}) } });
+    /* By address while their row is not tied to their sign-in, which it is not until they join: the sign-in made when they were added by address
+       alone is called after the address ("A" for a@...), and every page read that in place of the name they gave. */
+    const u = await this.prisma.user.findUnique({ where: participant.userId ? { id: participant.userId } : { email: participant.email.toLowerCase() }, select: { id: true, passwordHash: true, googleId: true, welcomeCardSeenAt: true } });
+    if (u) {
+      if (canSignIn(u) || u.welcomeCardSeenAt) return;
+      await this.prisma.user.update({ where: { id: u.id }, data: { ...(first ? { firstName: first.slice(0, 120) } : {}), ...(first || last ? { lastName: last.slice(0, 120) } : {}) } });
     }
     await this.prisma.groundParticipant.update({ where: { id: participant.id }, data: { nameGiven: [first, last].filter(Boolean).join(' ').slice(0, 120) } });
   }

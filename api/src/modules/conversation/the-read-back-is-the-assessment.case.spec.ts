@@ -199,14 +199,35 @@ describe('the last message before the close is written by the model, from what t
   const { theLastMessageToWrite } = require('./the-read-back');
   const josephs = [{ id: 'c-j#a', says: 'You said that everything is good on your side and progress is fine.' }, { id: 'c-j#b', says: 'You said you will give a fuller update next week.' }];
   const told: string = theLastMessageToWrite(josephs);
+  /* "Nothing specific came in this time" closed a full check-in about what two founders each understood their part to be (1 January 2027). */
+  it('neither closing instruction offers to say that nothing came in, and both count what somebody understands or expects', () => {
+    const { THE_WHOLE_SAID_BACK } = require('./the-read-back');
+    for (const words of [told, THE_WHOLE_SAID_BACK as string]) {
+      expect(words).not.toContain('nothing specific');
+      expect(words).toContain('So does what they understand, expect, rely on somebody for, worry about or have not agreed yet');
+    }
+  });
   it('hands the model his lines, and asks it to write the message itself', () => {
     expect(told).toContain('- You said that everything is good on your side and progress is fine.');
     expect(told).toContain('- You said you will give a fuller update next week.');
     expect(told).toContain('Write your last message before the close, in your own words');
   });
   it('a vague check-in gets an easy question from the record or a plain close, never the fixed question', () => {
-    expect(told).toContain('If nothing specific came in');
+    /* Changed 1 January 2027: what counts is what they said, not a judgement that it was not specific (see below). */
+    expect(told).toContain('If all they said is that things are fine, or that they will say more later');
     expect(told).toContain('ask one specific question that is easy to answer, drawn from what the record holds about their work, or end the session plainly');
     expect(told).not.toContain('Is anything wrong? Tell me and I will put it right.');
+  });
+});
+
+/* A lead's own long answer about being pushed out of their company was met with "That is a lot to read. ... paste it into Ask" (1 January 2027). */
+describe('a long answer from whoever runs the check-in', () => {
+  it('is taken as their answer', async () => {
+    const { aCheckIn } = require('./__fixtures__/a-check-in-with-a-stand-in-model');
+    const it = aCheckIn(['What will you settle with them first?']);
+    const find = it.service.prisma.checkIn.findUnique;
+    it.service.prisma.checkIn.findUnique = jest.fn(async (q: any) => { const row = await find(q); return { ...row, participant: { ...row.participant, partyType: 'INITIATOR' } }; });
+    const out = await it.service.sendMessage('ci1', 'user-1', 'I need to have a clear conversation about who decides on the product. '.repeat(8));
+    expect(out.reply).toBe('What will you settle with them first?');
   });
 });

@@ -108,9 +108,10 @@ describe('a private guide is private', () => {
    */
   it('every engagement key reaching a participant has been decided on', () => {
     const DECIDED_FOR_PARTICIPANTS = [
-      // about the report, not about a person
-      'note', 'coverage', 'coverageBand', 'docStatus', 'documentBacked', 'documentBackedPct',
-      'currentBestReading', 'session2Focus', 'difficultyDisclosures',
+      // about the report, not about a person. docStatus, session2Focus and difficultyDisclosures were here until 1 January 2027: they carry
+      // what somebody else said or was asked in their own check-in, so a participant is no longer sent them (own-reads-only).
+      'note', 'coverage', 'coverageBand', 'documentBacked', 'documentBackedPct',
+      'currentBestReading',
       // participation is deliberately shared - see this file's header
       'sessionCounts', 'parties',
       // per-person, reduced to the reader's own

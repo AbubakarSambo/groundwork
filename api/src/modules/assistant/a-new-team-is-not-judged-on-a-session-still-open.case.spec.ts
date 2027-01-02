@@ -54,7 +54,7 @@ describe('a new team is not judged on a session still open or a goal set this mo
   it('the record Wairimu is given says what day it is, that session 3 is still open, which sessions were missed, and the day the goal was set', async () => {
     const [record] = await theRecordTheyMayRead(theOrganisation(), { organizationId: ORG, userId: WAIRIMU }, NOW);
     console.log(`THE RECORD GIVEN FOR WAIRIMU\n${record.content}`);
-    expect(record.content).toContain('TODAY IS Sunday 22 November.');
+    expect(record.content).toContain('TODAY IS Sunday 22 November 2026.');
     expect(record.content).toMatch(/PERSON: Amani Wekesa\n- Their check-ins: session 1 answered on [^,]+, session 2 answered on [^,]+, session 3 still open since Sunday 22 November and not answered yet\./);
     expect(record.content).toMatch(/PERSON: Juma Otieno\n- Their check-ins: session 1 answered on [^,]+, session 2 not answered\./);
     expect(record.content).not.toContain('session 3 not answered');

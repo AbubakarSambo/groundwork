@@ -39,4 +39,13 @@ describe('a lead-only field is stripped on the server for a member', () => {
       expect(out[k]).toBeUndefined();
     }
   });
+
+  /* A question Groundwork put to one founder, in their own check-in, was in the other founder's report (1 January 2027). */
+  it('a member is not sent what came from somebody else\'s check-in, such as a question put to them there', () => {
+    const engagement = { coverage: 'moderate', session2Focus: ['What will you put in front of Tunde so this does not stay unsaid?'], docStatus: { discrepancyFlags: ['Document annotation from Ada flagged a tension or concern.'] }, difficultyDisclosures: true };
+    const member: any = withoutOtherPeoplesReads({ engagement }, { viewerLabel: 'Participant A', viewerParticipantId: 'p-a', viewerIsLead: false });
+    expect(member.engagement).toEqual({ coverage: 'moderate' });
+    const lead: any = withoutOtherPeoplesReads({ engagement }, { viewerLabel: null, viewerParticipantId: null, viewerIsLead: true });
+    expect(lead.engagement.session2Focus).toEqual(engagement.session2Focus);
+  });
 });

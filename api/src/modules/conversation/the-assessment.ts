@@ -39,7 +39,7 @@ export const ASSESSMENT_PROMPT_KEY = 'assessment';
  * said they were waiting on them, never the day the problem began or something fell due. The one sentence, read by the assessment and by the
  * data step that reads the stored waits again (qa/groundwork-20day/tools/when-waits-began-read-again.ts).
  */
-export const WHEN_A_WAIT_BEGAN_MEANS = '`since` is when the wait began, as they said it or as a document they sent shows it: the day they first asked the one holding it for the thing, or first said they were waiting on them ("I asked Halima on Tuesday" is that Tuesday; "I have been waiting on Harriet since 4 January" is 4 January; a ministry\'s acknowledgement of their application, dated 14 October, that they send with the wait is 14 October, never the day they sent it). It is never the day the problem itself began ("the paper ran out on Thursday") and never the day something fell due ("the service was due on Wednesday"). `sinceDay` is that day as a date (YYYY-MM-DD), worked out from their words, their documents and the day of the conversation; null when neither says they asked or waited from an earlier day, and then the wait began the day they said it.';
+export const WHEN_A_WAIT_BEGAN_MEANS = '`since` is when the wait began, as they said it or as a document they sent shows it: the day they first asked the one holding it for the thing, or first said they were waiting on them ("I asked Halima on Tuesday" is that Tuesday; "I have been waiting on Harriet since 4 January" is 4 January; a ministry\'s acknowledgement of their application, dated 14 October, that they send with the wait is 14 October, never the day they sent it). It is never the day the problem itself began ("the paper ran out on Thursday") and never the day something fell due ("the service was due on Wednesday"). Where their words or the document say which year, `since` has the year too ("November last year", said in 2026, is "November 2025"); otherwise it has none. `sinceDay` is that day as a date (YYYY-MM-DD), worked out from their words, their documents and the day of the conversation; null when neither says they asked or waited from an earlier day, and then the wait began the day they said it.';
 
 import { THE_PARTS_OF_A_JOB } from './the-parts-of-a-job';
 export { THE_PARTS_OF_A_JOB };
@@ -1091,7 +1091,7 @@ export function theItemsToCompareAgainst(previous: TheAssessment | null): { id: 
 const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
 /** The waits, in the shape the waits writer (extractDependencies) always took. */
-export function whatTheyAreWaitingOn(a: TheAssessment | null): { what: string; onName: string | null; onLabel: string | null; status: string; then: string | null; triedSaid: string | null; takenFurther: boolean | null; dueSaid: string | null; sinceDay: string | null; namedTheThing?: boolean; id?: string | null; previousItem?: string | null; sameAs: string | null; saidAt: string | null; raisedAt: string | null }[] {
+export function whatTheyAreWaitingOn(a: TheAssessment | null): { what: string; onName: string | null; onLabel: string | null; status: string; then: string | null; triedSaid: string | null; takenFurther: boolean | null; dueSaid: string | null; since: string | null; sinceDay: string | null; namedTheThing?: boolean; id?: string | null; previousItem?: string | null; sameAs: string | null; saidAt: string | null; raisedAt: string | null }[] {
   return (a?.blockers ?? []).map((b) => ({
     what: text(b.what) ?? text(b.words) ?? '',
     /* The moment of the message it came from (whenItWasSaid): the wait's row is dated by it, never by the day the row was written. */
@@ -1110,6 +1110,7 @@ export function whatTheyAreWaitingOn(a: TheAssessment | null): { what: string; o
     status: text(b.status) ?? 'WAITING',
     then: text(b.then), triedSaid: text(b.triedSaid), takenFurther: typeof b.takenFurther === 'boolean' ? b.takenFurther : null, dueSaid: text(b.dueSaid),
     /* The day it started, from their own "since": a wait is dated from it, not from the session it was said in. */
+    since: text(b.since),
     sinceDay: /^\d{4}-\d{2}-\d{2}$/.test(text(b.sinceDay) ?? '') ? text(b.sinceDay) : null,
     ...(typeof b.namedTheThing === 'boolean' ? { namedTheThing: b.namedTheThing } : {}),
   })).filter((d) => d.what);

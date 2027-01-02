@@ -357,7 +357,8 @@ export interface SomebodyOnTheCheckIn {
  * The same rule the spoken path uses, in one place, because two copies of a name-matching rule is two
  * answers to "is this Dayo". Full name, the name they gave at the end of an open link, first name, the
  * address's local part with dots and underscores read as spaces, or the role as the lead described it.
- * Case and spacing are ignored; nothing else is. A first name that two people share matches NEITHER -
+ * Where nobody is called that, a last name alone ("Ibrahim"), or a full name after whatever it is introduced with ("Dr Musa Ibrahim").
+ * Case and spacing are ignored; nothing else is, and a name is never found inside another word: "HR" is not Christopher. A first name that two people share matches NEITHER -
  * a target on the wrong person is worse than a target nobody holds, and the caller says the name out
  * loud instead.
  */
@@ -381,7 +382,12 @@ export function whoThisNameIs(name: string, people: SomebodyOnTheCheckIn[]): Som
     (p.roleAsDescribed ?? '').toLowerCase().trim(),
   ].filter(Boolean);
   const hits = people.filter((p) => ways(p).includes(n));
-  return hits.length === 1 ? hits[0] : null;
+  if (hits.length) return hits.length === 1 ? hits[0] : null;
+  const closest = people.filter((p) => {
+    const full = ways(p)[0];
+    return (p.user?.lastName ?? '').toLowerCase().trim() === n || (full.includes(' ') && n.endsWith(` ${full}`));
+  });
+  return closest.length === 1 ? closest[0] : null;
 }
 
 /** How this person is named back to a reader: their own name, the one they gave, else their address. */

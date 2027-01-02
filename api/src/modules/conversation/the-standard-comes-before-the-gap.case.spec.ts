@@ -91,6 +91,15 @@ describe('the standard comes before the gap', () => {
     });
   });
 
+  /* Nathan had met his numbers and was asked what his work was falling short of (1 January 2027). */
+  it('the person the concern is about is asked the same two things without taking it as true', () => {
+    const his = buildScenarioPackForParty(GroundScenario.PIP, PartyType.PARTICIPANT, null);
+    expect(his).toContain('"What was agreed about this work?"');
+    expect(his).toContain('"What has your own part in this been?"');
+    expect(his).not.toMatch(/falling short of|helped get it here/);
+    expect(his).toMatch(/IF THERE IS NO WRITTEN STANDARD, THAT IS THE FINDING/);
+  });
+
   it('and the falling-short framing stays off the scenario that is only about difference', () => {
     const realign = buildScenarioPackForParty(GroundScenario.REALIGN_TEAM, PartyType.INITIATOR, null);
     expect(realign).not.toMatch(/falling short of/i);

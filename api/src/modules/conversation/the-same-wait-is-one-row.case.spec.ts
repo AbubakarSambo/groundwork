@@ -91,4 +91,24 @@ describe('the same wait is one row', () => {
     expect(created.map((c) => ({ from: c.data.fromParticipantId, on: c.data.onParticipantId, what: c.data.what })))
       .toEqual([{ from: 'nafiu', on: 'amani', what: 'the sunset sail duration and 2027 price per person from the dhow captain, Bwana Athman' }]);
   });
+
+  /* Three of six made-up statements in the 1 January 2027 runs: "the InfoSec contractor" was tied to somebody whose whole name on record was "A". */
+  it('a wait is on a person only when it says that person, and anybody else keeps the name they were given', async () => {
+    const person = (id: string, firstName: string, lastName: string) => ({ id, email: `${id}@x.test`, user: { firstName, lastName } });
+    const here = [person('nafiu', 'Nafiu', 'Bello'), person('a', 'A', ''), person('p-musa', 'Musa', 'Ibrahim'), person('p-amina-1', 'Amina', 'Otieno'), person('p-amina-2', 'Amina', 'Yusuf'), person('p-chris', 'Christopher', 'Adu'), person('p-titi', 'Titilayo', 'Ojo')];
+    const waitsOn = async (named: { onName?: string; onLabel?: string }) => {
+      const { service, created } = world([], { 'ci-3': anAssessment([{ id: 'r1.blockers.0', what: 'the signed form', status: 'WAITING', ...named }]) });
+      (service as any).prisma.ground.findUnique = jest.fn(async () => ({ mode: 'SHARED', scenario: 'PULSE_CHECK', organizationId: 'o', participants: here }));
+      await (service as any).extractDependencies('ci-3', 'nafiu', 'g');
+      expect(created).toHaveLength(1);
+      return [created[0].data.onParticipantId, created[0].data.onLabel];
+    };
+    for (const called of ['Musa', 'musa ibrahim', 'Ibrahim', 'Dr Musa Ibrahim']) expect(await waitsOn({ onName: called })).toEqual(['p-musa', null]);
+    expect(await waitsOn({ onLabel: 'Musa' })).toEqual(['p-musa', null]);
+    /* Two people called Amina: nobody is guessed, and the name stays on the wait. */
+    expect(await waitsOn({ onName: 'Amina' })).toEqual([null, 'Amina']);
+    expect(await waitsOn({ onName: 'Amina Yusuf' })).toEqual(['p-amina-2', null]);
+    for (const outside of ['HR', 'IT', 'the InfoSec contractor', 'Musa Ibrahim Stores']) expect(await waitsOn({ onLabel: outside })).toEqual([null, outside]);
+    expect(await waitsOn({ onName: 'Brian' })).toEqual([null, 'Brian']);
+  });
 });

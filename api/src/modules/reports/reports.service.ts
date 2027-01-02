@@ -22,7 +22,7 @@ import { notABlockerTheyRaised } from '../board/not-a-blocker-they-raised';
 import { targetsFor, type Target } from '../board/whose-number-is-whose-business';
 import { thePersonJudgementsAreOnFor } from '../organisation/person-judgements';
 import { theFactsOnRecord, theLinesTakenBack, type AFact } from '../conversation/the-facts-on-record';
-import { withTheDirectMorning, whichDirectBlockRan, THE_DIRECT_TEAM_REPORT, THE_DIRECT_PICTURE, THE_DIRECT_JUDGEMENT, THE_DIRECT_OWN_REPORT } from './the-direct-morning-is-written-straight';
+import { withTheDirectMorning, whichDirectBlockRan, THE_DIRECT_TEAM_REPORT, THE_DIRECT_JUDGEMENT, THE_DIRECT_OWN_REPORT } from './the-direct-morning-is-written-straight';
 import { whatTheSwitchboardServes, type TheSwitchboardServed } from '../board/the-switchboard';
 import { theWaitsOverTime, withTheWaitsNow } from './the-waits-in-what-the-record-shows';
 import { theCorrectionsOnTheCheckIn, withWhatACorrectionSettled, whoIsBehindALabel } from './a-correction-is-their-latest-word';
@@ -186,7 +186,7 @@ import { theSameThingForTheLead } from '../board/the-same-thing-read-from-the-re
 import { everyLineIsReadBeforeItIsKept, AReader, REWRITE_THE_LINES, theLinesToRewrite, THE_LINES_REWRITTEN, theRewritesById } from './every-line-is-read-before-it-is-kept';
 import { aNameInTheirWordsIsTheLabel } from './a-name-in-their-words-is-the-label';
 import { everyQuoteFromTheRecord, theLinesAQuoteMayComeFrom, type ALabelAndAName } from './a-quote-is-what-they-said';
-import { whatAParticipantMayRead } from './the-judgement-is-the-leads';
+import { whatAParticipantMayRead, theDifferenceFor } from './the-judgement-is-the-leads';
 import { isEvaluationCheckIn, viewerIsTheSubjectOfAnEvaluationCheckIn } from './is-this-an-evaluation-check-in';
 import { onlyCountsAndPatternsAboutTheOthers, theLeadsNamesOf, askTheReportsDoor, withoutSentencesAboutOneOfThem } from './one-persons-circumstances-stay-their-own';
 
@@ -3898,7 +3898,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
        * running one session with 24 organisations...:" as a name (run 8, 21 Sep 2026). The same rule
        * as the rows: a name where this reader may see one, the role's handle where they may not.
        */
-      divergences: ((snapshot?.divergences ?? ground.report?.divergences ?? []) as any[]).map((d) => {
+      divergences: ((snapshot?.divergences ?? ground.report?.divergences ?? []) as any[]).map((x) => theDifferenceFor(x, { isLead: viewerIsLead })).map((d) => {
         const sides = Array.isArray(d?.positions) ? d.positions : Array.isArray(d?.perspectives) ? d.perspectives : null;
         if (!sides) return d;
         const named = sides.map((p: any) => {
@@ -4541,7 +4541,7 @@ Close the report by framing - neutrally, without recommending one - the choice n
           /* The difference this round found, and what the report says settles it - see draftTheQuestion. */
           differences: ((snapshot?.divergences ?? ground.report?.divergences ?? []) as any[])
             .filter((d) => d?.topic)
-            .map((d) => ({ topic: String(d.topic), settledBy: d.settledBy ?? d.atStake ?? null })),
+            .map((d) => ({ topic: String(d.topic), settledBy: theDifferenceFor(d, { isLead: viewerIsLead }).settledBy ?? null })),
           /* The role map's probe is the lead's question to ask, never put to a participant (B-103). */
           forTheLead: viewerIsLead,
         });
@@ -6772,7 +6772,7 @@ happened, and what is in the way.`;
     try {
       const content = [about.theWholeCheckIn ?? '', ...facts.map((f) => aPersonAsTheWriterReadsIt(f, nameFor)), `THE CHECK-IN'S ITEMS, each with its id:\n${theItemsAsAWriterReadsThem(theAccount.account, theAccount.who)}`].filter(Boolean).join('\n\n');
       const ask = () => this.anthropic.extract<any>(
-        withTheDirectMorning(thePictureInstruction(about), THE_DIRECT_PICTURE),
+        withTheDirectMorning(thePictureInstruction(about), THE_DIRECT_TEAM_REPORT),
         [{ role: 'user', content }],
         THE_PICTURE_SCHEMA as any,
         { patient: true },
@@ -8071,7 +8071,7 @@ happened, and what is in the way.`;
       const notTold = await ((this.prisma as any).personObjective?.findMany?.({
         where: { groundId, awareness: 'NOT_TOLD' },
         select: { participantId: true, text: true, awareness: true, authoredBy: true },
-      }) ?? Promise.resolve([])).catch(() => []);
+      }) ?? Promise.resolve([]));
       /* And the objectives the engine wrote from them, in its own words (decisions 48 and 56). */
       served = withoutGoalsNotToldIn(served, theWordsOfWhatTheLeadHasNotToldThemAbout(ground.objectives ?? [], notTold as any[], ground.participants ?? [], false));
       /*
