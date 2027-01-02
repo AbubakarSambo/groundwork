@@ -97,6 +97,8 @@ export interface WhatWeHave {
   /* Where one call hears the check-in (one-call-hears-the-check-in.ts): each thing they are handling, and every question that was put to them. */
   items?: AnItem[];
   put?: AQuestionPut[];
+  /* What they could not say on an earlier day and have answered in this one, in the words of whatTheyCouldNotSayBefore. */
+  nowKnown?: string[];
   contradictions: Contradiction[];
   /** How many turns were about the product rather than the work. Counted, never stored as content. */
   remarks: number;

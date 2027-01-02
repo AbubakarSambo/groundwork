@@ -257,6 +257,18 @@ describe('"I do not know" holds', () => {
     expect(opening).toContain('do not ask whether they have');
   });
 
+  it('until he answers it on a later day, and then that answer stands', async () => {
+    const line = 'About the calendar page: what he will do if the icons are late';
+    const monday = { ...nothingYet(), items: [{ id: 'i1', item: 'the calendar page', notKnown: ['what he will do if the icons are late', 'who draws them'], stillOpen: [] }] };
+    const earlier = (days: any[]) => (h: ReturnType<typeof musa>) => { h.s.prisma.checkIn.findMany = jest.fn(async (q: any) => (q?.select?.whatWeHave ? days.map((whatWeHave, n) => ({ id: `ci0${n}`, whatWeHave })) : [])); return h; };
+    const tuesday = earlier([monday])(musa('If the icons are late I will use the old ones.', [turnOf({ now_known: [`- ${line}`] })]));
+    await tuesday.send();
+    const wednesday = earlier([monday, tuesday.row.whatWeHave])(musa('The page is up.', [turnOf()]));
+    await wednesday.send();
+    expect(wednesday.ours()[0].system).not.toContain(line);
+    expect(wednesday.ours()[0].system).toContain('- About the calendar page: who draws them');
+  });
+
   it('on a day heard the other way too, where it was kept as what the lead wants from everybody, unless he has answered it since', async () => {
     const h = musa('The print button works again.', [turnOf()]);
     const find = h.s.prisma.ground.findUnique;
@@ -434,10 +446,13 @@ describe('a check-in the one call does not hear is wholly as it was', () => {
     ['a finished check-in', { row: { status: 'COMPLETED', completedAt: new Date() } }],
     ['the team baseline, the first week from the anchor', { row: { sessionNumber: 1 }, ground: { scenario: 'HELP_TEAM_UNDERSTAND' } }],
     ['a later week from the anchor', { row: { sessionNumber: 2 }, ground: { scenario: 'HELP_TEAM_UNDERSTAND' } }],
+    ['the lead\'s own check-in from the anchor', { row: { lead: true }, ground: { scenario: 'HELP_TEAM_UNDERSTAND' } }],
   ];
   const made = ({ row, ground }: { row?: any; ground?: any }) => {
     const h = musa('It was not October.', [turnOf()]);
-    Object.assign(h.row, row);
+    const { lead, ...rest } = row ?? {};
+    Object.assign(h.row, rest);
+    if (lead) { const its = h.s.prisma.checkIn.findUnique; h.s.prisma.checkIn.findUnique = jest.fn(async (q: any) => { const c = await its(q); return { ...c, participant: { ...c.participant, partyType: 'INITIATOR' } }; }); }
     const find = h.s.prisma.ground.findUnique;
     h.s.prisma.ground.findUnique = jest.fn(async (q: any) => ({ ...(await find(q)), ...ground }));
     h.s.prisma.report = { findUnique: jest.fn(async () => ({ inferences: [{ id: 'inf1', text: QUESTIONED, reason: 'he said so', participantLabel: 'P1' }] })) };
@@ -464,9 +479,9 @@ describe('a check-in the one call does not hear is wholly as it was', () => {
     expect(h.systems.length).toBeGreaterThan(0);
   });
 
-  it('whoever leads an anchor check-in, and an ordinary check-in, are heard by it', async () => {
+  it('an ordinary check-in is heard by it, the lead\'s own too', async () => {
     switchOn();
-    for (const kind of [{ ground: {} }, { row: { participant: { partyType: 'INITIATOR' } }, ground: { scenario: 'HELP_TEAM_UNDERSTAND' } }]) {
+    for (const kind of [{}, { row: { lead: true } }]) {
       const h = made(kind);
       expect(await h.s.theOneCallHearsIt(await h.s.prisma.checkIn.findUnique({ where: { id: 'ci1' } }))).toBe(true);
     }

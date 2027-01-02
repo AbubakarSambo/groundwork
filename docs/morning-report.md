@@ -1,5 +1,15 @@
 # Morning report
 
+## 2 January 2027: an answer given on a later day is heard, and the lead's first check-in stays as it is (the new conversation only)
+
+In the new conversation, what a person does not know is remembered from one day to the next, so that it is not asked again. But it was never taken off. Somebody who said on Monday that they did not know who signs, and on Tuesday told us who signs, was still written down on Wednesday as not knowing. Now the new conversation says which of those things they have answered today, and they come off.
+
+The check-ins that start from the link we send to a new lead stay wholly on the old conversation, and now that is true for the lead as well as for the team. No test has played one of these on the new conversation.
+
+How it meets the five rules. One, the cause was a list that could only grow. Two, one exception is gone from the code. Three, one place still decides who the new conversation hears, and one place says what is still not known. Four, whether a message answers something is understood by the model, and no words are matched. Five, a test follows one person over three days, and another shows the lead's first check-in gets the same instructions word for word.
+
+**Tell Hafsah this**: a later answer takes the place of "I do not know", as a correction does.
+
 ## 2 January 2027: what the lead expects of somebody is said back to the lead only (this changes the live conversation)
 
 When a person named a colleague in their check-in, Groundwork was given what is expected of that colleague, and whether the colleague had been told. It was meant for the lead, who wrote it. But it was given to whoever was typing. So a person who wrote "Rita is working on the pricing" could have read what the lead expects of Rita, even where the lead had said that Rita does not know yet. Now only the person who runs the check-in is given it, and only what was written as theirs. What Rita promised for herself is no longer called something the lead expects of her.

@@ -2781,13 +2781,13 @@ export class ConversationService {
   /**
    * WHETHER THE ONE CALL HEARS THIS CHECK-IN. The one place it is decided, for the prompt, the opening, the reply and its checks alike: decided in
    * two places, a clarification was written the old way from the new prompt, which never said what had been questioned (2 January 2027). Setup, a
-   * clarification, a self-correction, a finished check-in and the anchor's check-ins with somebody on the lead's team stay wholly as they are.
+   * clarification, a self-correction, a finished check-in and the anchor's check-ins stay wholly as they are, the lead's own too: no run has played one.
    */
   private async theOneCallHearsIt(checkIn: any): Promise<boolean> {
     if (!theNewConversationIsForSomebody() || checkIn.status === CheckInStatus.COMPLETED || checkIn.isSelfCorrection || checkIn.isClarification || checkIn.isSetup) return false;
     const ground = await this.prisma.ground.findUnique({ where: { id: checkIn.groundId }, select: { organizationId: true, startedFrom: true, scenario: true } });
     if (!theNewConversationIsFor(ground?.organizationId)) return false;
-    return checkIn.participant?.partyType === PartyType.INITIATOR || !(aCheckInStartedFromTheAnchor(ground) && (await theAnchorScenarioIsOn(this.prisma)) === true);
+    return !(aCheckInStartedFromTheAnchor(ground) && (await theAnchorScenarioIsOn(this.prisma)) === true);
   }
 
   /** What the one call is told: the check-in as it stands, and what is about this message alone. */

@@ -33,7 +33,7 @@ export const THE_ONE_TURN_SCHEMA = {
   input_schema: {
     type: 'object',
     /* The list is written before the question, and the question before the message, so each follows from the one before it. */
-    propertyOrdering: ['they_mean', 'items', 'not_answered', 'they_asked_you', 'corrected_you', 'pass_it_on', 'ends', 'next', 'reply'],
+    propertyOrdering: ['they_mean', 'items', 'now_known', 'not_answered', 'they_asked_you', 'corrected_you', 'pass_it_on', 'ends', 'next', 'reply'],
     properties: {
       they_mean: { type: 'string', description: 'What their last message means, read beside your last question and the whole conversation, in one plain sentence.' },
       items: {
@@ -64,6 +64,7 @@ export const THE_ONE_TURN_SCHEMA = {
           required: ['id', 'item', 'known', 'not_known', 'still_open'],
         },
       },
+      now_known: { type: 'array', items: { type: 'string' }, description: 'Each line under ON AN EARLIER DAY THEY SAID THEY DO NOT KNOW THESE that a message of theirs today answers, copied exactly as it stands there. Saying again that they do not know is not an answer. Empty when there is none.' },
       not_answered: {
         type: 'array',
         description: 'Each question in ALREADY ASKED that none of their messages answers, such as one they passed over to tell you about something else. "I do not know", "not yet" and "none" are answers. Empty when there is none.',
@@ -92,7 +93,7 @@ export const THE_ONE_TURN_SCHEMA = {
       },
       reply: { type: 'string', description: 'The message to send them, and nothing else. It asks the question in next. When the check-in ends it asks nothing.' },
     },
-    required: ['they_mean', 'items', 'not_answered', 'they_asked_you', 'corrected_you', 'pass_it_on', 'ends', 'next', 'reply'],
+    required: ['they_mean', 'items', 'now_known', 'not_answered', 'they_asked_you', 'corrected_you', 'pass_it_on', 'ends', 'next', 'reply'],
   },
 };
 
@@ -101,6 +102,7 @@ export interface TheOneTurn {
   raw: string;
   items: (AnItem & { known: { words: string; number?: string | null; date?: string | null; owner?: string | null }[] })[];
   put: AQuestionPut[];
+  nowKnown: string[];
   asksNothing: boolean;
   correctedYou: boolean;
   ends: boolean;
@@ -133,13 +135,16 @@ export function theListSoFar(soFar: WhatWeHave | null): string {
 }
 
 /** What they said on an earlier day that they do not know, for the opening and for every message after it: it is their answer, and it holds from one day to the next. The one call keeps it with each thing;
- * a check-in heard the other way keeps the id of what the lead wants from everybody (`theLeadsFields`), less what they have answered since. */
+ * a check-in heard the other way keeps the id of what the lead wants from everybody (`theLeadsFields`). Either way, what they answered on a later
+ * day comes off. */
 export function whatTheyCouldNotSayBefore(earlier: (WhatWeHave | null)[], theLeadsFields: readonly Pick<AField, 'id' | 'asks'>[]): string {
   const ruledOut = acrossTheirSessions(earlier, null).cannotSay ?? [];
-  const said = [...new Set([
-    ...earlier.flatMap((w) => (w?.items ?? []).flatMap((i) => i.notKnown.map((n) => `- About ${i.item}: ${n}`))),
-    ...theLeadsFields.filter((f) => ruledOut.includes(f.id)).map((f) => `- ${f.asks}`),
-  ])];
+  const lines = new Set(theLeadsFields.filter((f) => ruledOut.includes(f.id)).map((f) => `- ${f.asks}`));
+  for (const day of earlier) {
+    for (const line of day?.nowKnown ?? []) lines.delete(`- ${line.replace(/^-\s*/, '')}`);
+    for (const i of day?.items ?? []) for (const n of i.notKnown) lines.add(`- About ${i.item}: ${n}`);
+  }
+  const said = [...lines];
   return said.length ? ['ON AN EARLIER DAY THEY SAID THEY DO NOT KNOW THESE. That is their answer. Do not ask for any of them, in your opening or later, unless they tell you something new about that thing today. They never said they would find out, so do not ask whether they have.', ...said].join('\n') : '';
 }
 
@@ -219,6 +224,7 @@ export async function theOneTurn(model: TheModel, given: WhatTheOneTurnIsGiven):
       known: (Array.isArray(i.known) ? i.known : []).filter((k: any) => String(k?.words ?? '').trim()),
     })),
     put,
+    nowKnown: strings(turn.now_known),
     /* They asked something and this answers it: that stands without a question. */
     asksNothing: turn.ends === 'no' && turn.they_asked_you === true && !put.length,
     correctedYou: turn.corrected_you === true,
@@ -254,5 +260,6 @@ export function withTheList(before: WhatWeHave | null, turn: TheOneTurn, theirMe
     ...state, claims, answers: theirMessages.length,
     items: turn.items.map(({ id, item, notKnown, stillOpen }) => ({ id, item, notKnown, stillOpen })),
     put: [...(state.put ?? []), ...(wasPut ? turn.put : [])],
+    nowKnown: turn.nowKnown,
   };
 }
