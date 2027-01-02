@@ -29,11 +29,11 @@ on:
       what:
         description: What to run
         type: choice
-        options: [whatsapp, many chats, "many chats, a trial of four"]
+        options: [whatsapp, many chats, "many chats, a trial of four", saved turns]
         default: whatsapp
 
 concurrency:
-  group: whatsapp-eval-${{ github.ref }}${{ startsWith(inputs.what, 'many chats') && '-many-chats' || '' }}
+  group: whatsapp-eval-${{ github.ref }}${{ startsWith(inputs.what, 'many chats') && '-many-chats' || inputs.what == 'saved turns' && '-saved-turns' || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -47,9 +47,75 @@ jobs:
       trial: ${{ inputs.what == 'many chats, a trial of four' }}
     secrets: inherit
 
+  # Ninety saved moments put to the one call's instructions as they were at two commits and as they are now (journey/many-chats/saved-turns.ts).
+  # It passes or fails nothing.
+  #   gh workflow run whatsapp-eval.yml --ref <branch> -f what="saved turns"
+  saved-turns:
+    name: The same saved moments, old instructions and new
+    if: inputs.what == 'saved turns'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: groundwork
+          POSTGRES_PASSWORD: groundwork
+          POSTGRES_DB: gw_sweep_saved_turns
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U groundwork"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://groundwork:groundwork@127.0.0.1:5432/gw_sweep_saved_turns
+      NODE_ENV: development
+      NEW_CONVERSATION_FOR: everyone
+      GEMINI_MODEL: gemini-3.8-flash
+      TZ: UTC
+      JWT_SECRET: ci-eval-secret-not-for-production
+      BILLING_ENABLED: "false"
+      RESEND_API_KEY: re_test
+      WHATSAPP_GRAPH_BASE_URL: http://127.0.0.1:4010
+      GEMINI_PROJECT_ID: ${{ secrets.GEMINI_PROJECT_ID }}
+      GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+      NODE_OPTIONS: --max-old-space-size=6144
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      # The whole history, for the instructions as they were.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci
+      - run: npx prisma migrate deploy
+      - name: Put the moments to each version
+        run: |
+          set -o pipefail
+          npx ts-node -T journey/many-chats/saved-turns.ts 2>&1 | grep -v '^prisma:query'
+          sed '/<details>/,$d' journey/many-chats/out/saved-turns.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep every answer
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: saved-turns
+          path: api/journey/many-chats/out/
+          retention-days: 14
+          if-no-files-found: ignore
+
   run:
     name: Office check-in (${{ matrix.code }})
-    if: ${{ !startsWith(inputs.what, 'many chats') }}
+    if: ${{ !inputs.what || inputs.what == 'whatsapp' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     continue-on-error: ${{ matrix.code != 'this change' }}

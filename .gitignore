@@ -161,6 +161,7 @@ api/journey/whatsapp/*
 !api/journey/many-chats/
 api/journey/many-chats/*
 !api/journey/many-chats/*.ts
+!api/journey/many-chats/saved-turns.json
 
 # Audit and fix-plan working notes. Written while reading the product, kept on disk, never in a PR:
 # they are how the work was decided, not the work. The product docs (api-terms, edge-protection)
