@@ -24,7 +24,7 @@ export const READ_WHAT_HAPPENED = [
   '',
   'For each numbered thing, say what THEY said happened to it in this check-in:',
   '  - "DONE" only when they plainly said it already happened, in the past tense ("I sent it on Tuesday", "that is done", "they placed the order yesterday"), or when a later message of theirs delivers it: the figures, the file or the thing it promised ("all 120 invoices checked, list attached" delivers a promised check). For DONE, also give "words": their own words that say it happened, copied exactly from what they said, and only those: never a heading before them ("the invoices:") or what they tell Groundwork about how to keep it ("Please put that down as from me.").',
-  '  - For DONE and NOT_DONE, give "on": the day it was done, or the day it was due and did not happen, as YYYY-MM-DD, worked out from their words, the day the promise was said and the day of this conversation. "I called him at 7", about a call promised on Monday 18 January for first thing tomorrow, was done on Tuesday 19 January. Where nothing says which day, give an empty string, and the day of this conversation is kept.',
+  '  - For DONE and NOT_DONE, give "on": the day it was done, or the day it was due and did not happen, as YYYY-MM-DD, worked out from their words, the day the promise was said and the day of this conversation. "I called him at 7", about a call promised on Monday 18 January for first thing tomorrow, was done on Tuesday 19 January. Where their words do not say which day, give an empty string. The day of this conversation is the day they told you, not the day it was done, unless they say it was today.',
   '  - "NOT_DONE" when they plainly said they did not do it. For example: "I did not get to it", "I never called her". It is also NOT_DONE when its day has passed and they promise it again for a later day. The promise slipped, and what they promise now is a new promise. For NOT_DONE, "words" are their words that say so.',
   '  - "OPEN" for everything else: they did not mention it, its day has not passed yet and they gave a new date or time, they said it is in progress or partly done, or you are not sure.',
   '',
@@ -47,6 +47,12 @@ export function theDayTheReadingGave(x: unknown, now: Date = new Date()): Date |
 
 /** A day the store holds as read from words: theDayTheReadingGave keeps noon UTC, and a time heard is never exactly that. */
 export const aDayReadFromWords = (d: Date | string | null | undefined): boolean => !!d && new Date(d).toISOString().endsWith('T12:00:00.000Z');
+
+/**
+ * THE DAY A PROMISE ENDED, FOR EVERY SENTENCE THAT SAYS ONE, or null where nobody gave it. `settledAt` keeps the time it was heard where the words
+ * gave no day, and the day somebody told us is not the day it was done: a page made faster before 1 January read "It was done on Saturday 2 January".
+ */
+export const theDayItEnded = (settledAt: Date | string | null | undefined): Date | null => (aDayReadFromWords(settledAt) ? new Date(settledAt!) : null);
 
 /*
  * THE DAY THE WORDS THAT SETTLED A PROMISE GIVE, READ ONCE FOR A PROMISE SETTLED BEFORE THE READINGS GAVE ONE (fix round 29, CA: D-02-R28-02,

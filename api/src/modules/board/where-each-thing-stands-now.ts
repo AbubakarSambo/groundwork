@@ -1,3 +1,4 @@
+import { theDayItEnded } from '../conversation/what-happened-to-what-they-said';
 import { Prisma } from '@prisma/client';
 import { whatPlannedItIs } from './what-the-lead-set-stays-set';
 import { theThingDue } from './what-is-due-on-a-due-date';
@@ -323,7 +324,7 @@ export function whatEachPromiseCameToSaid(promises: readonly APromiseNow[], whoS
       const outcome = c.status === 'DONE' ? 'done' : c.status === 'NOT_DONE' ? 'not done' : c.status === 'DROPPED' ? 'dropped' : null;
       const cameTo = !outcome ? 'Nobody has said yet whether it happened.'
         : c.settledWords ? whatSettledIt(whoSaid(c.participantId), outcome, c.settledWords.replace(/\s+/g, ' ').trim(), c.settledAt, c.settledWordsOn ?? null)
-        : outcome === 'done' ? `It was done${c.settledAt ? ` on ${dayOf(new Date(c.settledAt))}` : ''}.` : outcome === 'dropped' ? 'It was called off.' : 'It did not happen.';
+        : outcome === 'done' ? `It was done${((d) => (d ? ` on ${dayOf(d)}` : ''))(theDayItEnded(c.settledAt))}.` : outcome === 'dropped' ? 'It was called off.' : 'It did not happen.';
       return ended(`- [${c.id}] ${whoSaid(c.participantId)} said they would "${c.text.replace(/\s+/g, ' ').trim()}"${when}. ${cameTo}`);
     }),
   ].join('\n');

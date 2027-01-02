@@ -1,3 +1,4 @@
+import { theDayItEnded } from '../conversation/what-happened-to-what-they-said';
 import { thePromisesOf, thePromisesCounted, whatHappenedToThePromises } from '../grounds/the-promises-counted-once';
 import { aFilingIsProof, theDocumentsProvedLinesRestOn } from '../board/the-proof-on-each-item';
 /**
@@ -132,7 +133,7 @@ export async function theRunningRecordFrom(prisma: any, ids: string[], label: Ma
   const settlers = others.length ? ((await Promise.resolve(prisma.groundParticipant?.findMany?.({ where: { id: { in: others } }, select: { id: true, nameGiven: true, user: { select: { firstName: true } } } })).catch(() => [])) ?? []) as any[] : [];
   const firstNameOf = new Map(settlers.map((p) => [p.id, String(p.user?.firstName ?? p.nameGiven ?? '').trim().split(/\s+/)[0] || null]));
   return theRunningRecord(
-    promises.filter((c) => label.has(c.groundId)).map((c) => ({ id: c.id, text: c.text, status: c.status, checkIn: label.get(c.groundId)!, session: null, settledOn: day(c.settledAt), madeOn: day(c.createdAt) ?? day(c.t)!, explicit: c.explicit, settledByWho: c.settledByParticipantId ? firstNameOf.get(c.settledByParticipantId) ?? null : null })),
+    promises.filter((c) => label.has(c.groundId)).map((c) => ({ id: c.id, text: c.text, status: c.status, checkIn: label.get(c.groundId)!, session: null, settledOn: day(String(c.status).toUpperCase() === 'DONE' ? theDayItEnded(c.settledAt) : c.settledAt), madeOn: day(c.createdAt) ?? day(c.t)!, explicit: c.explicit, settledByWho: c.settledByParticipantId ? firstNameOf.get(c.settledByParticipantId) ?? null : null })),
     ((proof as any[]) ?? []).map((x) => ({ itemName: String(x.itemName ?? ''), countsAsProof: aFilingIsProof(x, provedDocuments), on: day(x.createdAt)! })),
     ((versions as any[]) ?? []).map((v) => ({ name: v.name, outcome: v.outcome === 'stopped' ? 'stopped' : v.outcome === 'continued' ? 'continued' : 'changed', newName: v.newName ?? null, on: day(v.decidedAt)!, byThem: v.decidedBy === 'person' })),
   );

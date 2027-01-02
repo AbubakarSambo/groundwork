@@ -41,7 +41,7 @@ describe('D2U2 Kitengela yard, as Achieng (the lead) is warned: the risk writer 
     expect(reading.content).toContain('- Yard overtime a week: 730 dollars, against a limit of 900 dollars, so it is within the limit.');
     /* Changed 22 December 2026: the risk writer says a day in today's year without its year on purpose (fix plan 17, W4, D-03-R17-04). */
     /* Changed 24 December 2026 (the 20-day rebuild on 3ec7c5025): the lead is named by her real id, never "[lead]", which the writer copied into its sentences' refs and the cut then dropped for every reader. */
-    expect(reading.content).toContain(`- [c-ts] [p-achieng] Achieng said they would "I'll have the timesheet totals", by Friday. It was done on Saturday 16 January, as [p-achieng] Achieng said, "Yes, overtime for the week totals 710 dollars on the signed timesheets."`);
+    expect(reading.content).toContain(`- [c-ts] [p-achieng] Achieng said they would "I'll have the timesheet totals", by Friday. It was done, as [p-achieng] Achieng said on Saturday 16 January, "Yes, overtime for the week totals 710 dollars on the signed timesheets."`);
     /* CHANGED (fix round 28, BA): settledAt is now the day it was done, and the words keep their own day, from the settling line; this stand-in
        record has no lines, so the words are given with no day rather than the day it was done. */
     expect(reading.forTheTeam).toContain('- Yard overtime a week: 730 dollars');

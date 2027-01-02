@@ -1,3 +1,4 @@
+import { theDayItEnded } from '../conversation/what-happened-to-what-they-said';
 import { theDayInItsSentence, theDayOfAWait } from '../grounds/when-a-wait-began';
 import { Logger } from '@nestjs/common';
 import { aDayInItsZone } from '../board/a-day-said-in-full';
@@ -158,7 +159,8 @@ const aPersonIn = (a: TheAccount, ref: string) => a.people.some((p) => p.partici
 export function whatHasEndedSaid(a: TheAccount, who: Named, words: (t: string) => string = (t) => t): string {
   const waits = a.waits.filter((w) => !w.open).map((w) => theFactSaid({ fact: 'wait', ref: w.id }, a, who)).filter(Boolean).map((x) => `- ${ended(capital(x!))}`);
   const promises = a.promises.filter((p) => p.status !== 'UNKNOWN').map((p) => {
-    const on = p.settledAt ? ` on ${theDaySaid(p.settledAt)}` : '';
+    const day = theDayItEnded(p.settledAt);
+    const on = day ? ` on ${theDaySaid(day)}` : '';
     const end = p.status === 'DONE' ? `It was done${on}.` : p.status === 'DROPPED' ? `It was called off${on}, so nobody failed it.` : `It was not done${on}.`;
     return `[${who(p.participantId) ?? 'a party'}] promised "${words(p.text).trim().replace(/[.\s]+$/, '')}". ${end}`;
   });

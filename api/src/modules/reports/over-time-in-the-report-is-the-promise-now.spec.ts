@@ -2,7 +2,7 @@ jest.mock('../account/the-account', () => ({
   theAccountOf: async () => ({
     promises: [{
       id: 'pr-naivas', participantId: 'p-wairimu', text: 'I will confirm the Naivas re-pick myself', status: 'DONE', settledBy: 'SAID',
-      settledWords: 'About the Naivas re-pick, Wairimu confirmed it on Monday.', settledAt: new Date('2027-01-18T09:00:00Z'),
+      settledWords: 'About the Naivas re-pick, Wairimu confirmed it on Monday.', settledAt: new Date('2027-01-18T12:00:00Z'),
       settledWordsOn: new Date('2027-01-22T08:00:00Z'), settledByParticipantId: 'p-achieng',
     }, {
       id: 'pr-email', participantId: 'p-wairimu', text: 'I will send the committee a fifth email', status: 'UNKNOWN',

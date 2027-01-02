@@ -222,7 +222,7 @@ describe('My work, as each reader is served it', () => {
     expect(page.toDo.own.map((t) => [t.text, t.when, t.done, t.late])).toEqual([
       ['Book a follow-up with Westgate Deli', 'It was due on 16 October.', false, true],
       ['Send Mama Mboga Mart the quote, with a photo', 'Today', false, false],
-      ['Visit Greenfield to take the order', 'Done on 13 October.', true, false],
+      ['Visit Greenfield to take the order', 'Marked done on 13 October.', true, false],
     ]);
     expect(page.achieved.items).toEqual([
       { text: 'Greenfield Hardware was won, for KES 112,500.', proof: 'A signed order' },

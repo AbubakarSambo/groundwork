@@ -1,3 +1,4 @@
+import { theDayItEnded } from '../conversation/what-happened-to-what-they-said';
 import { mayBeQuoted, whatTheyNowSaySaid } from '../conversation/their-words-as-said';
 import { whenItWasSaid, type ARowItWasSaidIn } from '../grounds/when-it-was-said';
 import { aWeekdayWithItsDate } from '../board/a-day-said-in-full';
@@ -481,11 +482,13 @@ export function whatSettledIt(who: string, outcome: string, words: string | null
   const mid = who === 'You' ? 'you' : who;
   /*
    * THE DAY IT WAS DONE AND THE DAY IT WAS SAID ARE TWO DAYS (fix round 28, BA). `at` (settledAt) is the day it was done, as the words say it;
-   * the words have their own day, the settling line's (`wordsOn`). Neema said on Friday 22 January "I called him at 7", done on Tuesday 19
+   * the words have their own day, the settling line's (`wordsOn`), or, where they gave no day for it, the time `at` was heard (theDayItEnded). Neema said on Friday 22 January "I called him at 7", done on Tuesday 19
    * January. A correction has no line of theirs, so its words are given with no day rather than the wrong one.
    */
-  const day = at ? whenItWas(at, 'weekdayAndDay') : '';
-  const saidOn = wordsOn ? ` on ${whenItWas(wordsOn, 'weekdayAndDay')}` : '';
+  const endedOn = theDayItEnded(at);
+  const day = endedOn ? whenItWas(endedOn, 'weekdayAndDay') : '';
+  const heardOn = wordsOn ?? (endedOn ? null : at);
+  const saidOn = heardOn ? ` on ${whenItWas(heardOn, 'weekdayAndDay')}` : '';
   const ended = outcome === 'done' ? `It was done${day ? ` on ${day}` : ''}` : outcome === 'not done' ? 'It did not happen' : outcome === 'dropped' ? `It was called off${day ? ` on ${day}` : ''}` : `It is marked ${outcome}`;
   return `${ended}, as ${mid} said${saidOn}, "${/[.!?]$/.test(said) ? said : `${said}.`}"`;
 }

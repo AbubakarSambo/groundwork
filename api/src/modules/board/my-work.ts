@@ -1,3 +1,4 @@
+import { theDayItEnded } from '../conversation/what-happened-to-what-they-said';
 import { theDayOfAWait } from '../grounds/when-a-wait-began';
 import { theAccountOf } from '../account/the-account';
 import { theAccountForThisReader } from '../account/the-account-for-this-reader';
@@ -540,7 +541,7 @@ export function myWorkFrom(r: TheRecordForOnePerson, checkInName: string): Omit<
     .filter((c) => c.status === 'UNKNOWN' || !c.status || recentlyDone(c))
     .map((c) => {
       const isDone = c.status === 'DONE';
-      const when = isDone ? `Done on ${aDay(c.settledAt!, r.timeZone)}.` : whenItWasFor(c.whenSaid, c.createdAt ?? null, r.now);
+      const when = isDone ? ((d) => (d ? `Done on ${aDay(d, r.timeZone)}.` : `Marked done on ${aDay(c.settledAt!, r.timeZone)}.`))(theDayItEnded(c.settledAt)) : whenItWasFor(c.whenSaid, c.createdAt ?? null, r.now);
       const late = !isDone && !!when && /^It was due on /.test(when);
       return {
         id: c.id,
