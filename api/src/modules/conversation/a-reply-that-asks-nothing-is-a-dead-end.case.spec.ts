@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { isADeadEnd, asksSomething, ASK_SOMETHING_OR_CLOSE } from './a-reply-that-asks-nothing-is-a-dead-end';
+import { isADeadEnd, asksSomething, ASK_THEM_SOMETHING } from './a-reply-that-asks-nothing-is-a-dead-end';
 
 /**
  * THE TWO REPLIES THAT STRANDED SOMEBODY, kept verbatim from a walked check-in.
@@ -51,9 +51,10 @@ describe('a reply that asks nothing is a dead end', () => {
      * question is the most valuable thing in a check-in because it comes from what THIS person just
      * said. Code holds the shape; the model writes the words.
      */
-    expect(ASK_SOMETHING_OR_CLOSE).toContain('in your own words');
-    expect(ASK_SOMETHING_OR_CLOSE).toContain('end the session instead');
-    expect(ASK_SOMETHING_OR_CLOSE).not.toMatch(/\?/);
+    expect(ASK_THEM_SOMETHING).toContain('in your own words');
+    /* It was told to end the session where nothing was left to ask, and live check-ins ended on people who had not said they were done (2 January 2027). */
+    expect(ASK_THEM_SOMETHING).toContain('do not end the session');
+    expect(ASK_THEM_SOMETHING).not.toMatch(/\?/);
   });
 
   /**
@@ -90,7 +91,7 @@ describe('a reply that asks nothing is a dead end', () => {
     const SERVICE = readFileSync(join(__dirname, 'conversation.service.ts'), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     const checks = SERVICE.indexOf('const theChecks = async');
-    const at = SERVICE.indexOf('if (isADeadEnd(screened.text, closingNow) && styleAndRepeats) await ask(ASK_SOMETHING_OR_CLOSE);');
+    const at = SERVICE.indexOf('if (isADeadEnd(screened.text, closingNow) && styleAndRepeats) await ask(ASK_THEM_SOMETHING);');
     expect(at).toBeGreaterThan(checks);
     expect(SERVICE).not.toMatch(/it stands as written/);
     expect(SERVICE).not.toMatch(/withAQuestion\(screened\.text/);
@@ -121,9 +122,9 @@ describe('the model closed and the product did not', () => {
     expect(at).toBeGreaterThan(SRC.indexOf('let sessionComplete = close.ready'));
     const block = SRC.slice(at, at + 2200);
     expect(block).toContain('const theCloseWasRefused = signalled && !close.ready;');
-    expect(block).toContain('askOnceMore(askedOnceMoreBecause(whyTheGuardsCut, { mayClose: !theCloseWasRefused && !oneCall }))');
-    /* And if it still asks nothing, it closes in the model's own words, unless they had asked us something, or a check took the model's question out. */
-    expect(block).toContain('sessionComplete = !oneCall && !theyAskedUs && !(itWasStillAsking && itsOwnClose);');
+    expect(block).toContain('askOnceMore(askedOnceMoreBecause(whyTheGuardsCut, { mayClose: itMayEnd }))');
+    /* And if it still asks nothing, it never ends on them: it closes only once they were asked whether there is anything else (2 January 2027). */
+    expect(block).toContain('sessionComplete = itMayEnd && !!itsOwnWords;');
     expect(block).not.toContain('withAQuestion(');
   });
 

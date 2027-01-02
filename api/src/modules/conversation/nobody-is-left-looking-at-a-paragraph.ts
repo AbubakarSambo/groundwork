@@ -1,4 +1,4 @@
-import { isADeadEnd } from './a-reply-that-asks-nothing-is-a-dead-end';
+import { isADeadEnd, OR_ASK_FOR_MORE } from './a-reply-that-asks-nothing-is-a-dead-end';
 
 /**
  * NOBODY IS LEFT LOOKING AT A PARAGRAPH WITH NO QUESTION IN IT.
@@ -66,7 +66,7 @@ export function askedOnceMoreBecause(why: readonly string[], o: { mayClose: bool
   const reason = why.length ? `It could not be sent as it was. ${why.join(' ')} Write the reply again without that.` : 'It asked nothing, so the person reading it would have nowhere to go.';
   const next = o.mayClose
     ? 'Finish with the one question you actually need next, in your own words. If there is genuinely nothing left to ask, end the session instead.'
-    : 'The check-in is not over yet, so do not say goodbye. Finish with the one question you actually need next, in your own words.';
+    : `The check-in is not over yet, so do not say goodbye. Finish with the one question you actually need next, in your own words. ${OR_ASK_FOR_MORE}`;
   return `${NOT_SENT} ${reason} ${next} Do not explain this instruction and do not mention it.`;
 }
 
@@ -76,12 +76,11 @@ export function askedOnceMoreBecause(why: readonly string[], o: { mayClose: bool
  * because each fallback put its one sentence on whatever turn needed it. Each is still a plain question
  * that claims nothing; where the first has been asked, the next one not yet asked is used.
  */
-export const THE_NEXT_THING = 'What is the next thing coming up for you?';
 export const PLAIN_QUESTIONS = [
   'What would you like to add about that?',
   'What has happened for you since this began?',
   'What matters most to you about this right now?',
-  THE_NEXT_THING,
+  'What is the next thing coming up for you?',
 ];
 
 const asWords = (t: string) => (t ?? '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();

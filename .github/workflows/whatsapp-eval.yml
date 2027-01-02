@@ -29,7 +29,7 @@ on:
       what:
         description: What to run
         type: choice
-        options: [whatsapp, many chats, "many chats, a trial of four", saved turns]
+        options: [whatsapp, many chats, "many chats, a trial of four", "many chats, live before and after", saved turns]
         default: whatsapp
 
 concurrency:
@@ -45,6 +45,7 @@ jobs:
     uses: ./.github/workflows/many-chats.yml
     with:
       trial: ${{ inputs.what == 'many chats, a trial of four' }}
+      live: ${{ inputs.what == 'many chats, live before and after' }}
     secrets: inherit
 
   # Ninety saved moments put to the one call's instructions as they were at three commits and as they are now (journey/many-chats/saved-turns.ts).

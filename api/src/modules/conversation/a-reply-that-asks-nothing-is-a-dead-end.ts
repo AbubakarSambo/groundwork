@@ -58,8 +58,10 @@ export function isADeadEnd(text: string | null | undefined, closing: boolean): b
 }
 
 /** What to tell the model when its reply left somebody with nowhere to go. */
-export const ASK_SOMETHING_OR_CLOSE =
+/** What a reply that asks nothing is told where nothing is left to ask: never to end it. They are asked first, in the model's own words (HOW_A_CHECK_IN_ENDS). */
+export const OR_ASK_FOR_MORE = 'If there is genuinely nothing left to ask, ask them in your own words whether there is anything more, and do not end the session.';
+export const ASK_THEM_SOMETHING =
   'YOUR LAST REPLY ASKED NOTHING AND DID NOT END THE SESSION, so the person reading it has nowhere '
   + 'to go. Say the same thing again and finish with the one question you actually need next, in '
-  + 'your own words. If there is genuinely nothing left to ask, end the session instead. Do not '
+  + `your own words. ${OR_ASK_FOR_MORE} Do not `
   + 'explain this instruction and do not mention it.';
