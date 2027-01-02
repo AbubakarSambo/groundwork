@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { understandTheMessage } from '../assistant/ask-understands-with-the-model';
 import { aCheckIn } from './__fixtures__/a-check-in-with-a-stand-in-model';
 import { ASK_THEM_SOMETHING } from './a-reply-that-asks-nothing-is-a-dead-end';
@@ -318,12 +319,39 @@ describe('the model\'s own closing mark, or its goodbye, never ends a check-in o
       expect(out.reply).toBe('Kofi reads the statement.');
     });
 
+    it('nor does it come again when the model writes it itself, asked for its message once more', async () => {
+      const again = `Kofi reads the statement.\n\n${IS_THERE_ANYTHING_ELSE}`;
+      const { out, systems } = await send([...START, IS_THERE_ANYTHING_ELSE, 'You have that wrong. Kofi reads it.'], 'correction', ['Kofi reads the statement.', 'Kofi reads the statement.', again]);
+      expect(systems.length).toBeGreaterThan(2);
+      expect(out.reply).toBe('Kofi reads the statement.');
+      expect(out.sessionComplete).toBe(false);
+    });
+
     it('asked once, it may still come again', async () => {
       const { out } = await send([...START, IS_THERE_ANYTHING_ELSE, NEW, 'Who signs while he is away?', 'Nobody does.'], 'update', ['Nobody signs it while he is away.']);
       expect(out.sessionComplete).toBe(false);
       expect(out.reply.endsWith(IS_THERE_ANYTHING_ELSE)).toBe(true);
     });
   });
+});
+
+/* Three of 18 live chats closed on "I do not know", and the log could not say what had ended them (2 January 2027). */
+it('the log says how we know they are done, without a word of theirs', async () => {
+  const said = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+  try {
+    for (const [message, kind, how] of [['There is nothing more.', 'finished', 'from the reading of their message'], ['I am done', 'update', 'from their own words'], ['I do not know.', 'update', null]] as const) {
+      said.mockClear();
+      const it = aCheckIn(['Who checks the register next?']);
+      const rows = ['What happened with the cash book?', PATIENCE, 'What is left on the voucher register?', message].map((content, i) => ({ id: `t${i}`, role: i % 2 ? 'PERSON' : 'AI', content, createdAt: new Date(Date.now() - (4 - i) * 60_000) }));
+      (it.service as any).prisma.conversationTurn.findMany = jest.fn(async (a: any) => rows.filter((t) => !a?.where?.role || t.role === a.where.role));
+      (it.service as any).anthropic.extract = jest.fn(async () => ({ kind }));
+      (it.service as any).prompts.getActive = jest.fn(async () => null);
+      const out: any = await it.service.sendMessage('ci1', 'user-1', message);
+      expect(out.sessionComplete).toBe(how !== null);
+      const lines = said.mock.calls.map(([l]) => String(l)).filter((l) => l.includes('they are taken to be done'));
+      expect(lines).toEqual(how ? [`Check-in ci1: they are taken to be done, ${how}.`] : []);
+    }
+  } finally { said.mockRestore(); }
 });
 
 /* What their answer means depends on the question, which stands at the end of our message: only its first 300 letters were read, so "No" after a long message had no question before it. */

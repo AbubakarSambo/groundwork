@@ -62,6 +62,8 @@ describe('what ends a check-in, and how somebody feels', () => {
     expect(THE_DOOR_PROMPT).toContain(WHAT_ENDS_A_CHECK_IN);
     expect(WHAT_THEY_MEAN_PART).toContain(WHAT_ENDS_A_CHECK_IN);
     expect(WHAT_ENDS_A_CHECK_IN).toContain('When it could be either, it is not an end.');
+    /* Three of 18 live chats closed on "I do not know", one of them after "Before we finish, what will you do ...?" (2 January 2027). */
+    expect(WHAT_ENDS_A_CHECK_IN).toContain('"I do not know" is such an answer');
   });
   it('how somebody feels is for the conversation they are in, and never asks which organisation', () => {
     expect(THE_DOOR_PROMPT).toContain('they are answered as a person, at once, in the conversation they are in');

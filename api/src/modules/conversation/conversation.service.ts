@@ -3158,7 +3158,7 @@ export class ConversationService {
         : this.whatTheyMean(message, ourLastTurn.content).catch(() => null);
       const history = theConversationSoFar(turns);
       /* After the read-back, a correction is answered on the line it names, through the claim probe (the-read-back.ts). */
-      const answeredOnItsLine = (await this.aCorrectionOfTheReadBack(checkIn as any, personTurn.id, message).catch(() => null))
+      const answeredOnItsLine = (await this.aCorrectionOfTheReadBack(checkIn as any, personTurn.id, message, oneCall ? undefined : whatTheyMeant).catch(() => null))
         ?? (oneCall ? null : await this.aTypedFinish(turns, message, whatTheyMeant).catch(() => null));
       const kept = await this.prisma.checkIn.findUnique({ where: { id: checkIn.id }, select: { whatWeHave: true, closeHeldAt: true } }).catch(() => null);
       whatItRead = turns;
@@ -3212,7 +3212,11 @@ export class ConversationService {
       itAskedTheRole = theModelSaidItAskedTheRole(rawReply);
       /* From the reading the reply already waited for, never from a mark the model puts on its reply: it left the mark off, and "So the Senate Committee wants the figures by Friday 15 January." was cut as Ladi's own words handed back (2 January 2027). */
       theyCorrectedMe = await theyCorrectedUs();
-      theySaidTheyAreDone ||= (await whatTheyMeant)?.kind === 'finished' || textHadCloseMarker(answeredOnItsLine ?? '');
+      const readAsFinished = (await whatTheyMeant)?.kind === 'finished';
+      const inTheirWords = theySaidTheyAreDone;
+      theySaidTheyAreDone ||= readAsFinished || textHadCloseMarker(answeredOnItsLine ?? '');
+      /* How we know, so that an ending nobody asked for can be traced. Never a word of theirs. */
+      if (theySaidTheyAreDone) this.logger.log(`Check-in ${checkIn.id}: they are taken to be done, ${inTheirWords ? 'from their own words' : readAsFinished ? 'from the reading of their message' : 'from the read-back'}.`);
       /* The one call says for itself when it is over, so neither of these is read there. */
       const justAskedForMore = !oneCall && weAskedForMore(ourLastTurn?.content);
       askedForMoreEnough = justAskedForMore || (!oneCall && turns.filter((t) => t.role === TurnRole.AI && weAskedForMore(t.content)).length >= 2);
@@ -3302,12 +3306,26 @@ export class ConversationService {
       /* Kept until the reply is saved: the final check where every turn is saved reads it too (theTurnAsItIsSaved). */
       const conversationSoFar = turns.map((t) => t.content ?? '');
       let screened = screen(stripped.text, known, readerName, conversationSoFar);
+      /* The questions they have been asked and have answered. */
+      const earlierAsks = turnsAnswered.filter((t) => t.role === TurnRole.AI).map((t) => t.content ?? '');
+      /*
+       * NEVER THE QUESTION THEY WERE ASKED ON THE TURN BEFORE (Drop Access, items 26 to 28), nor one asked and answered earlier in this check-in
+       * (Hafsah, 19 October, point 3). Read on the text that is saved, whoever wrote it: a second try went round it, and somebody who had just
+       * answered "Is there anything else you would like to add?" read it again (2 January 2027).
+       */
+      const notAskedAgain = (text: string): string => {
+        if (oneCall || endsOnTheClose(text)) return text;
+        const once = notAQuestionAlreadyAnswered(notTheSameQuestionTwiceInARow(text, earlierAsks), earlierAsks);
+        if (once === text.trim()) return text;
+        this.logger.warn(`Check-in ${checkIn.id}: the reply asked the question of the turn before again; it was replaced.`);
+        return once;
+      };
       /* The model asked once more, with one instruction, and its reply screened and saved by the same steps as this one. */
       askOnceMore = async (instruction: string) => {
         const again = this.withTheLeadsQuestionsWhereMarked(checkIn.id, await this.aSecondTry(checkIn.id, systemNow, instruction, history).catch(() => ''));
         if (!forHumans(again).trim()) return { text: '', closes: false, askedTheRole: false };
         const second = screen(withoutQuotesTheyDidNotSay(forHumans(again), quotable), known, readerName, conversationSoFar).text;
-        return { text: await this.theTurnAsItIsSaved(checkIn as any, second, [], oneCall), closes: textHadCloseMarker(again), askedTheRole: theModelSaidItAskedTheRole(again) };
+        return { text: notAskedAgain(await this.theTurnAsItIsSaved(checkIn as any, second, [], oneCall)), closes: textHadCloseMarker(again), askedTheRole: theModelSaidItAskedTheRole(again) };
       };
       /*
        * IT IS WRITTEN DOWN, NOT ASKED AGAIN. See DELETES_WHAT_IT_FINDS in the gate for the whole
@@ -3400,7 +3418,6 @@ export class ConversationService {
        * questions are wrong, and most people never do: they answer something adjacent and take the
        * same question again. Seen in a first setup conversation, three turns running.
        */
-      const earlierAsks = turnsAnswered.filter((t) => t.role === TurnRole.AI).map((t) => t.content ?? '');
       /*
        * EVERY CHECK BELOW ASKS FOR ONE INSTRUCTION, AND THE MODEL IS ASKED AGAIN ONCE FOR ALL OF THEM (2 November 2026).
        *
@@ -4139,16 +4156,7 @@ export class ConversationService {
         if (where?.replaceTheReply) itAskedTheRole = false;
       }
       hadCloseMarker = stripped.hadMarker;
-      reply = await this.theTurnAsItIsSaved(checkIn as any, reply, whyTheGuardsCut, oneCall);
-      /* AND NEVER THE QUESTION THEY WERE ASKED ON THE TURN BEFORE, read on the text that is saved (Drop Access, items 26 to 28). */
-      if (!oneCall && !endsOnTheClose(reply)) {
-        /* Nor a question asked and answered earlier in this check-in (Hafsah, 19 October, point 3). */
-        const once = notAQuestionAlreadyAnswered(notTheSameQuestionTwiceInARow(reply, earlierAsks), earlierAsks);
-        if (once !== reply.trim()) {
-          this.logger.warn(`Check-in ${checkIn.id}: the reply asked the question of the turn before again; it was replaced.`);
-          reply = once;
-        }
-      }
+      reply = notAskedAgain(await this.theTurnAsItIsSaved(checkIn as any, reply, whyTheGuardsCut, oneCall));
       /*
        * ONLY NOW ARE THIS TURN'S KNOWN LINES LET GO. They were let go before the save, so the final check there held none of them: the
        * names of the people in it, the targets, and the sentence the product wrote for the model to say were cut from the lead's reply
@@ -4176,7 +4184,7 @@ export class ConversationService {
      */
     /* Where one call heard it, that is the one thing that says so: they said they are done, or had nothing to add when they were asked. */
     const theyAreLeaving = heard ? (heard as TheOneTurn).ends && !answeringAnOffer : !theyAskedUs && !answeringAnOffer && theySaidTheyAreDone;
-    if (theyAreLeaving && !hadCloseMarker) this.logger.log(`Check-in ${checkIn.id}: they said they are done; the product closes it.`);
+    if (theyAreLeaving) this.logger.log(`Check-in ${checkIn.id}: they said they are done; the product closes it.`);
     const close: { ready: boolean; sayFirst?: string } = theyAreLeaving ? await this.mayClose(checkIn.id, !!(checkIn as any).isSelfCorrection, !!heard && theyAreLeaving) : { ready: false };
     /* A close on an apology says, first, that none was owed. See an-apology-is-not-owed. */
     /* WITH THE DIRECT MORNING ON (email/a-direct-email.ts): an apology met in four words. */
@@ -10229,13 +10237,13 @@ ${told}` : '';
    * changed, the proof it needs, or which line they mean. A correction that held up closes the check-in. Null for anything else, which the
    * conversation answers as before.
    */
-  private async aCorrectionOfTheReadBack(checkIn: { id: string; participant?: any }, turnId: string, message: string): Promise<string | null> {
+  private async aCorrectionOfTheReadBack(checkIn: { id: string; participant?: any }, turnId: string, message: string, meant?: ReturnType<typeof understandTheMessage>): Promise<string | null> {
     const row: any = await this.prisma.checkIn.findUnique({ where: { id: checkIn.id }, select: { closeHeldAt: true, sessionReport: true } }).catch(() => null);
     const lines = row?.closeHeldAt ? theLinesReadBackIn(row.sessionReport) : [];
     if (!lines.length) return null;
     /* Read against what they were actually asked, which the model wrote (theLastMessageToWrite). */
     const asked: any = await Promise.resolve((this.prisma as any).conversationTurn?.findFirst?.({ where: { checkInId: checkIn.id, role: TurnRole.AI }, orderBy: { createdAt: 'desc' }, select: { content: true } })).catch(() => null);
-    const understood = await this.whatTheyMean(message, asked?.content || THE_READ_BACK_ASKS).catch(() => null);
+    const understood = await (meant ?? this.whatTheyMean(message, asked?.content || THE_READ_BACK_ASKS)).catch(() => null);
     /* Their answer to "Is anything wrong?" is that nothing is: the check-in closes, in one plain word, with no question (the model understood it, this only acts on it). */
     if (understood?.kind === 'agreement') return `Understood. ${SESSION_CLOSE_MARKER}`;
     if (understood?.kind !== 'correction') return null;
