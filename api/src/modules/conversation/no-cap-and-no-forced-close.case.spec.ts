@@ -2,14 +2,14 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import * as aShortDay from './a-short-day';
 import { A_SHORT_DAY, HOW_A_CHECK_IN_ENDS, HOW_SETUP_ENDS } from './a-short-day';
+import { IS_THERE_ANYTHING_ELSE } from './one-call-hears-the-check-in';
 import { asItReadsOnWhatsApp } from './the-opening-line';
 
 /**
  * Hafsah, after round 3 (26 October 2026) and in the standards (2 November 2026): no question limits and no forced close. It offers to
  * wrap up in its own words when the person seems done, they can carry on, and it can close when it has what it needs. Since 3 November
  * the twenty-answer ceiling, the turn floors and the scripted "Anything else I should know?" end are gone; a-short-day.ts is the one
- * owner of how a conversation ends. Where a reply asks nothing, the model is told to ask for more in its own words; only where it asks nothing
- * again does the check-in stay open on one plain question of ours (itStaysOpen), which ends nothing by itself (2 January 2027).
+ * owner of how a conversation ends.
  */
 /* Comments are taken out first: the history of what was removed is told in comments, and only code is checked. */
 const withoutComments = (t: string): string => t.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/^\s*\/\/.*$/gm, ' ');
@@ -46,6 +46,19 @@ describe('no question limit and no forced close', () => {
       expect(src).not.toMatch(/theFloorFor|A_CHECK_IN_IS_NOT_DONE_IN|AN_UPDATE_IS_NOT_DONE_IN|tooFewAnswersToFinish|NOT_ENOUGH_YET_TO_FINISH|mayCompleteAfter/);
       expect(src).not.toMatch(/Anything else I should know\?|ANYTHING_ELSE|whereTheEndStands|itIsTimeToClose|YOU_CAN_END_NOW|whereSetupEnds/);
     }
+  });
+
+  /*
+   * THE ONE FIXED QUESTION THAT IS ALLOWED (2 January 2027). Where a reply asks nothing, the model is asked once more, and told to ask for more in its
+   * own words. Only where it asks nothing again is our own plain question sent, and sending it keeps the check-in open. That it never ends one, for a
+   * correction, an answer, "I do not know" or an order to us, and that the model's own question is sent where it has one, is proved through the real
+   * sendMessage in a-turn-that-neither-asks-nor-closes-is-never-sent.spec.ts. Here: it has one way in, after the second try.
+   */
+  it('our own question about anything else is sent from one place, after the second try asked nothing', () => {
+    expect(conversation.match(/itStaysOpen\(/g)).toHaveLength(1);
+    expect(conversation.indexOf('itStaysOpen(')).toBeGreaterThan(conversation.indexOf('await askOnceMore(askedOnceMoreBecause('));
+    for (const src of [conversation, entry]) expect(src).not.toContain(IS_THERE_ANYTHING_ELSE);
+    expect(entry).not.toMatch(/itStaysOpen|weAskedForMore/);
   });
 
   it('a-short-day.ts holds only the short day, the two ways a conversation ends, and what is said once it has', () => {

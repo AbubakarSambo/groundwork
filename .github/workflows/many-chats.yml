@@ -8,6 +8,8 @@ name: The fifty-four chats
 # are added to api/journey/many-chats/kept-back/ for a test run only.
 #   gh workflow run whatsapp-eval.yml --ref <branch> -f what="many chats, a trial of four"
 #   gh workflow run whatsapp-eval.yml --ref <branch> -f what="many chats"
+# What people have today, without the one call, played on staging's code and on this branch's, each scored on a page of its own:
+#   gh workflow run whatsapp-eval.yml --ref <branch> -f what="many chats, live before and after"
 # or put the label "play the chats" on a pull request into staging, which plays them all.
 
 on:
@@ -20,10 +22,18 @@ on:
         description: One play of four people on the one call, and no more
         type: boolean
         default: false
+      live:
+        description: One play of everybody on the live path alone, on staging and on this branch
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       trial:
         description: One play of four people on the one call, and no more
+        type: boolean
+        default: false
+      live:
+        description: One play of everybody on the live path alone, on staging and on this branch
         type: boolean
         default: false
 
@@ -33,7 +43,7 @@ concurrency:
 
 jobs:
   play:
-    name: ${{ matrix.path }}, ${{ matrix.part }}
+    name: ${{ matrix.path }}, ${{ matrix.part }}${{ inputs.live && (matrix.code == 'before' && ', before' || ', after') || '' }}
     if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'play the chats'
     runs-on: ubuntu-latest
     timeout-minutes: 150
@@ -45,7 +55,12 @@ jobs:
       max-parallel: 5
       matrix:
         include: >-
-          ${{ fromJSON(inputs.trial && '[
+          ${{ fromJSON(inputs.live && '[
+          {"path": "live", "part": "days", "plays": 1, "code": "before", "name": "before-days"},
+          {"path": "live", "part": "1/1", "plays": 1, "code": "before", "name": "before-1"},
+          {"path": "live", "part": "days", "plays": 1, "name": "after-days"},
+          {"path": "live", "part": "1/1", "plays": 1, "name": "after-1"}
+          ]' || inputs.trial && '[
           {"path": "one call", "part": "days", "plays": 1, "name": "one-call-days"},
           {"path": "one call", "part": "1/1", "plays": 1, "name": "one-call-1"}
           ]' || '[
@@ -102,6 +117,15 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Removed first, so that a file this branch adds does not stay among the code before it, which it may not compile with.
+      - name: The code before this change, with this branch's run
+        if: matrix.code == 'before'
+        run: |
+          git rm -rq src prisma
+          git checkout origin/staging -- src prisma package.json package-lock.json
 
       - uses: actions/setup-node@v4
         with:
@@ -114,11 +138,7 @@ jobs:
       - name: Database
         run: npx prisma migrate deploy
 
-      # TEST ONLY: Groundwork runs on this model, on both paths, so only the path differs. The people are played by the next step, on the
-      # product's usual model, so that Groundwork is not talking to itself.
       - name: Start the API
-        env:
-          GEMINI_MODEL: gemini-3.8-flash
         run: |
           npm run build
           node dist/main > api.log 2>&1 &
@@ -133,7 +153,15 @@ jobs:
           PLAYS: ${{ matrix.plays }}
           # One in the app, one on WhatsApp, one who corrects something, and one over three days.
           ONLY: ${{ inputs.trial && 'clinic-vague,office-freely,software-corrects,software-three-days' || '' }}
-        run: npx ts-node -T journey/many-chats/run.ts
+        run: |
+          npx ts-node -T journey/many-chats/run.ts
+          # How often a reply asked nothing even the second time, and what was done about it: read from the API's own log.
+          {
+            echo "## Replies that asked nothing twice (${{ matrix.name }})"
+            echo ""
+            echo "- It ended the check-in: $(grep -cE "asked nothing either; (it closes|they were asked)" api.log)"
+            echo "- They were asked our own fixed question: $(grep -c 'asked nothing either; they are asked whether' api.log)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the chats and the API's log
         if: always()
@@ -147,13 +175,17 @@ jobs:
           if-no-files-found: ignore
 
   score:
-    name: Count and judge
+    name: Count and judge${{ matrix.code && format(', {0}', matrix.code) || '' }}
     needs: play
     if: ${{ !cancelled() && needs.play.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        code: ${{ fromJSON(inputs.live && '["before", "after"]' || '[""]') }}
     env:
       GEMINI_PROJECT_ID: ${{ secrets.GEMINI_PROJECT_ID }}
       GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
@@ -171,7 +203,7 @@ jobs:
       - run: npm ci
       - uses: actions/download-artifact@v4
         with:
-          pattern: chats-*
+          pattern: chats-${{ matrix.code && format('{0}-', matrix.code) || '' }}*
           path: api/chats
       - name: Count and judge every chat
         run: |
@@ -180,7 +212,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: scored
+          name: scored${{ matrix.code && format('-{0}', matrix.code) || '' }}
           path: api/journey/many-chats/scored/
           retention-days: 14
           if-no-files-found: ignore

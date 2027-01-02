@@ -9,7 +9,7 @@ import { NOT_SENT, WHY_IT_WAS_CUT, askedOnceMoreBecause, aTurnTheyCanAnswer } fr
  * The reviewer read "Thank you. That is noted." in the middle of a check-in, where a guard had cut a whole reply: round 2 failed XP-FIN for
  * ending on that exact line. And a reply that asked nothing and did not close was sent as it was. Now the model is asked once more, with the
  * reason, the way every second try in a turn is asked; and if it still asks nothing, they are asked whether there is anything else. It never
- * ends on them there: 88 of 110 live check-ins in five full runs did, when nobody had said they were done (2 January 2027).
+ * ends on them there: 31 of 291 check-ins in our WhatsApp runs did, and 16 of 160 right after a correction (2 January 2027).
  *
  * What is checked is what the person reads (the reply sendMessage returns and saves), and what the model was told.
  */

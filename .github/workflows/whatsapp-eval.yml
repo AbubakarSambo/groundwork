@@ -29,7 +29,7 @@ on:
       what:
         description: What to run
         type: choice
-        options: [whatsapp, many chats, "many chats, a trial of four"]
+        options: [whatsapp, many chats, "many chats, a trial of four", "many chats, live before and after"]
         default: whatsapp
 
 concurrency:
@@ -45,6 +45,7 @@ jobs:
     uses: ./.github/workflows/many-chats.yml
     with:
       trial: ${{ inputs.what == 'many chats, a trial of four' }}
+      live: ${{ inputs.what == 'many chats, live before and after' }}
     secrets: inherit
 
   run:

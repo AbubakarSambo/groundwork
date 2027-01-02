@@ -4217,8 +4217,8 @@ export class ConversationService {
      * reason (WHY_IT_WAS_CUT); a refused close is told the check-in is not over. Its reply is screened and saved by the same steps, and kept if
      * it asks something. Where nothing is left to ask it asks, in its own words, whether
      * there is more. If it still asks nothing, what was said stands and that is asked in ours, as a last resort. IT NEVER ENDS ON THEM:
-     * it used to close there, in the model's own words, and 88 of 110 live check-ins in five full runs ended that way, 5 of the 80 that could
-     * be read on somebody who had said they were done (2 January 2027). It ends when they say so, or once they were asked that and there is nothing left to ask.
+     * it used to close there, in the model's own words, and 31 of 291 check-ins in our WhatsApp runs ended that way, and 16 of 160 when
+     * somebody had just corrected us (2 January 2027). It ends when they say so, or once they were asked that and there is nothing left to ask.
      *
      * Where they asked us something, the answer to it is a whole turn, because our question is still open, and it never closes the check-in.
      */
