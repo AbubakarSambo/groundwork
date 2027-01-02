@@ -171,6 +171,8 @@ describe('a second try of a read is the same request as the first, with the same
     s.reports = { ...p, waits: { ...p.waits, aBackgroundRead: 20 } };
     s.talking = { ...THE_MODEL_PROFILES['gemini-2.5-flash'], waits: { ...THE_MODEL_PROFILES['gemini-2.5-flash'].waits, aReading: 20 } };
     s.client = { models: { generateContent: (req: any) => { asked.push(req); return answers[Math.min(asked.length - 1, answers.length - 1)](req.config); } } };
+    /* These two profiles answer in different regions, which no real pair does; the one stand-in client answers for both. */
+    s.clientIn = () => s.client;
     return { s, asked };
   }
   const tool = { name: 'emit', description: 'd', input_schema: { type: 'object', properties: { items: { type: 'array', items: { type: 'object', properties: { text: { type: 'string' } } } } } } };

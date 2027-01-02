@@ -13,7 +13,8 @@ import * as os from 'os';
 import * as path from 'path';
 import { theModelStandInIsOn, theStandInReply, THE_STAND_IN_READ_NO_FILE } from './a-stand-in-for-the-model';
 import { TheFixedInstructions, asACachedAsk } from './the-fixed-instructions-are-cached';
-import { theModelProfile, TheModelProfile } from './the-model-profile';
+import { THE_ONE_CALL_RUNS_ON, theModelProfile, TheModelProfile } from './the-model-profile';
+import { theNewConversationIsForSomebody } from './the-lean-conversation';
 
 
 /**
@@ -344,6 +345,8 @@ export function withOneVoice(systemPrompt: string): string {
 export class AnthropicService implements OnApplicationBootstrap {
   private readonly logger = new Logger(AnthropicService.name);
   private client: GoogleGenAI;
+  /** A client for each other region a model in use answers in, made when it is first asked. */
+  private elsewhere = new Map<string, GoogleGenAI>();
   private model: string;
   /** A local browser test's stand-in for the model (a-stand-in-for-the-model.ts). Never on in production. */
   private readonly standIn: boolean;
@@ -382,7 +385,7 @@ export class AnthropicService implements OnApplicationBootstrap {
      * person talks to is named by this one's profile, and every profile's is a model we have terms
      * for (the-model-profile.spec.ts).
      */
-    const notAllowed = whyThisModelIsNotAllowed(this.model);
+    const notAllowed = whyThisModelIsNotAllowed(this.model) ?? whyThisModelIsNotAllowed(THE_ONE_CALL_RUNS_ON);
     if (notAllowed) throw new Error(`Refusing to start: ${notAllowed}`);
     /* A model with no profile does not start: nothing would know its region, thinking form, room or waits (the-model-profile.ts). */
     this.reports = theModelProfile(this.model);
@@ -398,14 +401,21 @@ export class AnthropicService implements OnApplicationBootstrap {
    */
   /** The longest deadline any model call has: the client's ceiling and the transport's stream timeouts (aConnectionOpensWithin) are this one value. */
   get theLongestCall(): number {
-    return Math.max(this.reports.waits.aWorkbook, this.talking.waits.aWorkbook);
+    return Math.max(...[this.reports, this.talking, theModelProfile(THE_ONE_CALL_RUNS_ON)].map((p) => p.waits.aWorkbook));
   }
 
-  private buildClient(): GoogleGenAI {
+  private clientIn(region: string): GoogleGenAI {
+    if (region === this.reports.region) return this.client;
+    const there = this.elsewhere.get(region) ?? this.buildClient(region);
+    this.elsewhere.set(region, there);
+    return there;
+  }
+
+  private buildClient(region = this.reports.region): GoogleGenAI {
     return new GoogleGenAI({
       vertexai: true,
       project: this.config.get<string>('gemini.projectId') || 'groundwork-500011',
-      location: this.reports.region,
+      location: region,
       /* EVERY CALL HAS A CEILING, ONE OWNER FOR IT (Msingi round 9): the health check and extract()'s two retries had none, and one
          hung socket held the night's jobs, and with them the whole test clock, for nine hours. The client stops any call at the longest
          wait either profile allows; calls with a shorter deadline of their own still stop at theirs. */
@@ -451,6 +461,7 @@ export class AnthropicService implements OnApplicationBootstrap {
         `${this.consecutiveFailures} consecutive AI failures (${where}). Rebuilding the client - a stale client is the known failure mode here.`,
       );
       this.client = this.buildClient();
+      this.elsewhere.clear();
       this.lastRebuildAt = new Date();
       this.consecutiveFailures = 0;
     }
@@ -512,17 +523,18 @@ export class AnthropicService implements OnApplicationBootstrap {
     if (this.standIn) return { ok: true, latencyMs: 0, model: this.model, models: this.modelsInUse(), lastRebuildAt: this.lastRebuildAt, error: 'the model stand-in is on (local test only); no model was called' };
     try {
       /*
-       * ON THE CONVERSATION MODEL, THE CHEAPER OF THE TWO WE USE (3 November 2026). Both are reached through this one
-       * client, project and region, so one answer from either proves the engine is up; this was a reports-model call
+       * ON THE CONVERSATION MODEL, THE CHEAPER OF THE TWO WE USE (3 November 2026). Both are reached through one
+       * client, project and region, so one answer from either proves both are up. The one call's model may be in another region, so it is
+       * asked too, where anybody has the one call; this was a reports-model call
        * with thinking, every five minutes, and now it is the conversation turn's own setting. Real headroom still: a
        * tiny cap would make a working engine report unhealthy.
        */
-      const res = await this.client.models.generateContent({
-        model: this.conversationModel,
+      const answers = await Promise.all([this.conversationModel, ...(theNewConversationIsForSomebody() ? [THE_ONE_CALL_RUNS_ON] : [])].map((model) => this.clientIn(theModelProfile(model).region).models.generateContent({
+        model,
         contents: [{ role: 'user', parts: [{ text: 'Reply with the single word: ok' }] }],
-        config: { maxOutputTokens: 1024, thinkingConfig: thinkingFor(this.conversationModel, this.talking.thinksOnATurn) },
-      });
-      const ok = !!res?.text;
+        config: { maxOutputTokens: 1024, thinkingConfig: thinkingFor(model, theModelProfile(model).thinksOnATurn) },
+      })));
+      const ok = answers.every((res) => !!res?.text);
       if (ok) this.noteSuccess();
       else this.noteFailure('healthCheck', new Error('empty response'));
       return { ok, latencyMs: Date.now() - started, model: this.model, models: this.modelsInUse(), lastRebuildAt: this.lastRebuildAt };
@@ -661,7 +673,7 @@ export class AnthropicService implements OnApplicationBootstrap {
 
   /** For logs and the health page. */
   modelsInUse() {
-    return { conversation: this.conversationModel, reports: this.model };
+    return { conversation: this.conversationModel, reports: this.model, ...(theNewConversationIsForSomebody() ? { theOneCall: THE_ONE_CALL_RUNS_ON } : {}) };
   }
 
   /**
@@ -774,8 +786,7 @@ export class AnthropicService implements OnApplicationBootstrap {
    * for its thinking as well as its answer, since gemini-4-neon thinks about six thousand tokens on a report and at 8,192 every report
    * ran out before the tool was called (run 5, 28 November 2026). A read of a hundred accounts (`patient`) is waited for as a workbook.
    */
-  private theRoomAndTheWait(o: { fast?: boolean; long?: boolean; patient?: boolean; anAnswer?: boolean; notWorthALongWait?: boolean }): { room: number; wait: number } {
-    const p = o.fast ? this.talking : this.reports;
+  private theRoomAndTheWait(p: TheModelProfile, o: { fast?: boolean; long?: boolean; patient?: boolean; anAnswer?: boolean; notWorthALongWait?: boolean }): { room: number; wait: number } {
     const room = o.long ? p.room.aLongRead : o.fast ? p.room.aReading : p.room.aRead;
     const wait = o.anAnswer || o.notWorthALongWait ? p.waits.anAnswer : o.long || o.patient ? p.waits.aWorkbook : o.fast ? p.waits.aReading : p.waits.aBackgroundRead;
     return { room, wait };
@@ -841,7 +852,8 @@ export class AnthropicService implements OnApplicationBootstrap {
     /** `theRecord`: the read that puts what somebody said on the record; `aPersonWaits`: a read a reply waits for (the brief's subjects and
         frame: Grace's first answer waited 21 minutes behind pattern reads for one, D-01-R25-02). Neither ever queues.
         `nothingWaitsForIt`: a read no page, reply or report waits for (the patterns): let in after the rest of the background work. */
-    options: { thinkingBudget?: number; fast?: boolean; patient?: boolean; long?: boolean; temperature?: number; seed?: number; anAnswer?: boolean; theRecord?: boolean; aPersonWaits?: boolean; nothingWaitsForIt?: boolean; notWorthALongWait?: boolean } = {},
+    /** `model`: the one call's own (THE_ONE_CALL_RUNS_ON), with its region, room and waits. Nothing else names one. */
+    options: { model?: string; thinkingBudget?: number; fast?: boolean; patient?: boolean; long?: boolean; temperature?: number; seed?: number; anAnswer?: boolean; theRecord?: boolean; aPersonWaits?: boolean; nothingWaitsForIt?: boolean; notWorthALongWait?: boolean } = {},
   ): Promise<T | null> {
     /* The stand-in finds nothing, as a model that found nothing would. */
     if (this.standIn) return null;
@@ -851,14 +863,15 @@ export class AnthropicService implements OnApplicationBootstrap {
       parts: [{ text: t.content }],
     }));
 
-    const { room, wait } = this.theRoomAndTheWait(options);
+    const profile = options.model ? theModelProfile(options.model) : options.fast ? this.talking : this.reports;
+    const { room, wait } = this.theRoomAndTheWait(profile, options);
     const thinkingBudget = theThinkingThatLeavesRoom(room, systemPrompt.length + history.reduce((n, t) => n + String(t.content ?? '').length, 0), options.thinkingBudget ?? (options.fast ? this.talking.thinksOnATurn : undefined));
     /*
      * ONE WAY THIS READ IS ASKED (Msingi round 9, R9-12). The first try and both second tries below are the same request, with the same
      * model, room, thinking and clock. The second tries used to be bare calls with no deadline and the reports model whatever the first
      * used, so a hung one waited for as long as the socket held.
      */
-    const theModel = options.fast ? this.conversationModel : this.model;
+    const theModel = options.model ?? (options.fast ? this.conversationModel : this.model);
     /* Same treatment as respond(): an extraction lost to a burst is a report built from less. */
     /*
      * THIS ONE HAD NO CEILING AT ALL. `respond` and `respondWithMedia` each carried ninety
@@ -873,7 +886,7 @@ export class AnthropicService implements OnApplicationBootstrap {
     const aPersonWaits = !!(options.fast || options.anAnswer || options.theRecord || options.aPersonWaits);
     const lane = <R>(work: () => Promise<R>) => (options.theRecord ? this.lanes.theRecordIsRead(work) : aPersonWaits ? this.lanes.aPersonWaits(work) : this.lanes.inTheBackground(work, options.nothingWaitsForIt));
     let letInAt: number | undefined;
-    const ask = () => lane(() => (letInAt = Date.now(), tryAgainIfItIsJustBusy((stop = new AbortController()) => withADeadline(this.client.models.generateContent({
+    const ask = () => lane(() => (letInAt = Date.now(), tryAgainIfItIsJustBusy((stop = new AbortController()) => withADeadline(this.clientIn(profile.region).models.generateContent({
         model: theModel,
         contents,
         config: {

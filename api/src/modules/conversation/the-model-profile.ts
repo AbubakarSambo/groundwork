@@ -103,6 +103,13 @@ export const THE_MODEL_PROFILES: Readonly<Record<string, TheModelProfile>> = {
   },
 };
 
+/**
+ * THE MODEL THE ONE CALL RUNS ON, whatever GEMINI_MODEL names (2 January 2027). The one call was built and measured on it, and the reports, the
+ * patterns, the board and Ask were better on gemini-2.5-pro: on the 24 scenarios the patterns found fell from 55 to 4 on this one. Named here and nowhere
+ * else; its region, waits and room are its profile's, as for any model. Only for whom NEW_CONVERSATION_FOR names.
+ */
+export const THE_ONE_CALL_RUNS_ON = 'gemini-3.8-flash';
+
 /** The profile for this model, or a refusal that says what to do. */
 export function theModelProfile(model: string): TheModelProfile {
   const named = String(model ?? '').trim();

@@ -1,6 +1,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { geminiConfig } from '../../config/configuration';
+import { THE_ONE_CALL_RUNS_ON } from './the-model-profile';
 
 /**
  * THE PRIVACY PAGE NAMES THE PROVIDER WE CALL.
@@ -21,7 +22,7 @@ const providerOf = (model: string): string | null => PROVIDER_OF.find(([p]) => p
 
 describe('the processors the page names', () => {
   const cfg = geminiConfig() as { model: string; conversationModel: string };
-  const called = new Set([cfg.model, cfg.conversationModel].map(providerOf));
+  const called = new Set([cfg.model, cfg.conversationModel, THE_ONE_CALL_RUNS_ON].map(providerOf));
 
   it('every configured model maps to a provider we can name', () => {
     expect([...called]).not.toContain(null);

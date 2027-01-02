@@ -1,5 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
-import { THE_MODEL_PROFILES, theModelProfile } from './the-model-profile';
+import { THE_MODEL_PROFILES, THE_ONE_CALL_RUNS_ON, theModelProfile } from './the-model-profile';
 import { MODELS_WE_HAVE_TERMS_FOR } from './a-preview-model-has-no-data-terms';
 import { AnthropicService, thinkingFor } from './anthropic.service';
 import { geminiConfig } from '../../config/configuration';
@@ -18,7 +18,8 @@ const aService = (model: string) => new AnthropicService({ get: (k: string) => (
 describe('the model profile', () => {
   it('every model we have terms for has a profile, and every profile is a model we have terms for', () => {
     expect(Object.keys(THE_MODEL_PROFILES).sort()).toEqual([...MODELS_WE_HAVE_TERMS_FOR].sort());
-    for (const p of Object.values(THE_MODEL_PROFILES)) expect(THE_MODEL_PROFILES[p.aPersonTalksTo]).toBeDefined();
+    /* And it answers where the reports model does: replies go through that one client. */
+    for (const p of Object.values(THE_MODEL_PROFILES)) expect(THE_MODEL_PROFILES[p.aPersonTalksTo]?.region).toBe(p.region);
   });
 
   it('a model with no profile does not start, and says what to do', () => {
@@ -64,6 +65,43 @@ describe('the model profile', () => {
     (GoogleGenAI as unknown as jest.Mock).mockClear();
     expect(aService('gemini-2.5-pro').modelsInUse()).toEqual({ conversation: 'gemini-2.5-flash', reports: 'gemini-2.5-pro' });
     expect((GoogleGenAI as unknown as jest.Mock).mock.calls[0][0]).toMatchObject({ location: 'us-central1' });
+  });
+
+  describe('the one call names its own model, and nothing else moves with it', () => {
+    const answers = (client: any) => { client.models.generateContent = jest.fn(async () => ({ candidates: [{ content: { parts: [{ functionCall: { name: 't', args: { a: 1 } } }] } }], text: 'ok' })); return client.models.generateContent as jest.Mock; };
+    const tool = { name: 't', description: '', input_schema: { type: 'object', properties: {} } };
+    const before = process.env.NEW_CONVERSATION_FOR;
+    afterEach(() => { if (before === undefined) delete process.env.NEW_CONVERSATION_FOR; else process.env.NEW_CONVERSATION_FOR = before; });
+
+    it('is asked in its own region, with its own room, and the reads beside it stay where they were', async () => {
+      (GoogleGenAI as unknown as jest.Mock).mockClear();
+      const s: any = aService('gemini-2.5-pro');
+      const here = answers(s.client);
+      const there = answers(s.clientIn('global'));
+      await s.extract('S', [], tool, { model: THE_ONE_CALL_RUNS_ON, aPersonWaits: true, anAnswer: true, thinkingBudget: 512 });
+      await s.extract('S', [], tool, { fast: true });
+      await s.extract('S', [], tool, { theRecord: true });
+      expect(there.mock.calls.map(([c]) => [c.model, c.config.maxOutputTokens, c.config.thinkingConfig])).toEqual([['gemini-3.8-flash', theModelProfile('gemini-3.8-flash').room.aRead, { thinkingLevel: 'LOW' }]]);
+      expect(here.mock.calls.map(([c]) => c.model)).toEqual(['gemini-2.5-flash', 'gemini-2.5-pro']);
+      expect((GoogleGenAI as unknown as jest.Mock).mock.calls.map(([c]) => c.location)).toEqual(['us-central1', 'global']);
+    });
+
+    it('is a model whose terms are read, and is on the health page and in its probe only where somebody has the one call', async () => {
+      expect(MODELS_WE_HAVE_TERMS_FOR).toContain(THE_ONE_CALL_RUNS_ON);
+      const s: any = aService('gemini-2.5-pro');
+      const here = answers(s.client);
+      const there = answers(s.clientIn('global'));
+      delete process.env.NEW_CONVERSATION_FOR;
+      await s.healthCheck();
+      expect([here.mock.calls.length, there.mock.calls.length]).toEqual([1, 0]);
+      expect(s.modelsInUse()).toEqual({ conversation: 'gemini-2.5-flash', reports: 'gemini-2.5-pro' });
+      process.env.NEW_CONVERSATION_FOR = 'everyone';
+      expect((await s.healthCheck()).ok).toBe(true);
+      expect(there.mock.calls.map(([c]) => c.model)).toEqual(['gemini-3.8-flash']);
+      expect(s.modelsInUse()).toMatchObject({ theOneCall: 'gemini-3.8-flash' });
+      there.mockImplementation(async () => { throw new Error('not reached'); });
+      expect((await s.healthCheck()).ok).toBe(false);
+    });
   });
 
   it('a model that cannot cache is never asked to (R77: 76 refusals in round 2)', () => {

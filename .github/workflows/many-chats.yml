@@ -114,11 +114,7 @@ jobs:
       - name: Database
         run: npx prisma migrate deploy
 
-      # TEST ONLY: Groundwork runs on this model, on both paths, so only the path differs. The people are played by the next step, on the
-      # product's usual model, so that Groundwork is not talking to itself.
       - name: Start the API
-        env:
-          GEMINI_MODEL: gemini-3.8-flash
         run: |
           npm run build
           node dist/main > api.log 2>&1 &

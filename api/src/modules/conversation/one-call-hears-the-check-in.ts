@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { houseStyle, type ChatTurn } from './anthropic.service';
+import { THE_ONE_CALL_RUNS_ON } from './the-model-profile';
 import { SESSION_CLOSE_MARKER } from './the-close-marker';
 import { PASS_IT_ON_MARKER, THEY_CORRECTED_ME_MARKER } from './prompt-library';
 import { acrossTheirSessions, nothingYet, type Claim, type WhatWeHave } from './what-we-have-so-far';
@@ -216,7 +217,7 @@ type TheModel = { extract: (system: string, history: ChatTurn[], tool: any, opti
 export async function theOneTurn(model: TheModel, given: WhatTheOneTurnIsGiven): Promise<TheOneTurn | null> {
   const system = [given.system, theListSoFar(given.soFar)].filter(Boolean).join('\n\n');
   const ask = async (added = '') => {
-    const turn = await model.extract([system, added].filter(Boolean).join('\n\n'), given.history, THE_ONE_TURN_SCHEMA, { aPersonWaits: true, anAnswer: true, thinkingBudget: 512 });
+    const turn = await model.extract([system, added].filter(Boolean).join('\n\n'), given.history, THE_ONE_TURN_SCHEMA, { model: THE_ONE_CALL_RUNS_ON, aPersonWaits: true, anAnswer: true, thinkingBudget: 512 });
     return typeof turn?.reply === 'string' && turn.reply.replace(SESSION_CLOSE_MARKER, '').trim() ? turn : null;
   };
   let turn: any;
