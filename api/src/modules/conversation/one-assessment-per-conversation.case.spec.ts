@@ -497,6 +497,20 @@ describe('a correction in the same conversation stamps the words it replaces, an
   });
 });
 
+describe('a correction that names only the wrong part of what they said', () => {
+  it('replaces every line of that message that holds it, and never the correction itself', () => {
+    const line = (id: string, from: number, x: object) => ({ id, from: [from], whoMaySee: 'the people in this check-in', ...x });
+    const lines = theRecordLinesIn({
+      ...anAssessmentHolding(),
+      messages: [{ n: 1, turnId: 't1', where: 'check-in', at: null }, { n: 2, turnId: 't2', where: 'check-in', at: null }],
+      claims: [line('r1.claims.0', 1, { words: 'the auditor needs the stock count back by 15 January', proof: 'said' }), line('r1.claims.1', 2, { words: 'The auditor needs the stock count by 22 January, not 15 January', proof: 'said' })],
+      corrections: [line('r1.corrections.0', 2, { words: 'by 22 January, not 15 January', correctsWords: '15 January', shouldSay: 'The auditor needs the stock count back by 22 January.' })],
+    } as any, () => true);
+    expect(lines.filter((l) => l.replaced).map((l) => l.text)).toEqual(['the auditor needs the stock count back by 15 January']);
+    expect(lines.filter((l) => !l.replaced).map((l) => l.text).join(' ')).toContain('22 January');
+  });
+});
+
 describe('ASSESSMENT_READY is said once, after the readers, on every path', () => {
   it('after the waits and the promises are written, and even when the assessment could not be written', async () => {
     const order: string[] = [];

@@ -183,7 +183,8 @@ export function theRecordLinesIn(a: TheAssessment, hasSpecifics: (text: string) 
   const saidInOne = (x: readonly number[] = [], y: readonly number[] = []) => x.some((n) => y.includes(n));
   const corrected = (a.corrections ?? []).filter((c: any) => typeof c.correctsWords === 'string' && c.correctsWords.trim()).map((c: any) => {
     const was = squash(c.correctsWords);
-    return { was, now: squash(String(c.shouldSay ?? '')), saidIn: everyItem.filter((i) => squash(String(i.words ?? '')) === was).flatMap((i) => i.from ?? []) };
+    return { was, now: squash(String(c.shouldSay ?? '')), /* The message those words are in: never the correction's own, which often says the wrong day again ("the 22nd, not the 15th"). */
+      saidIn: everyItem.filter((i) => { const words = squash(String(i.words ?? '')); return words === was || (words.includes(was) && !saidInOne(c.from, i.from)); }).flatMap((i) => i.from ?? []) };
   });
   const aCorrectionTookItsPlace = (line: string, from: readonly number[]) => corrected.some((c) => line === c.was
     || (saidInOne(c.saidIn, from) && (line.includes(c.was) || (c.was.includes(line) && !c.now.includes(line)))));

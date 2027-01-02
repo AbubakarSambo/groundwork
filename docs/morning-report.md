@@ -1,5 +1,13 @@
 # Morning report
 
+## 2 January 2027: a correction is written down every time (LIVE)
+
+In one of six test chats, somebody said "Sorry, I gave you the wrong day" and gave the new one. The new day was kept as news, but nothing was written as a correction, so the old day was not marked as replaced. The cause was most likely in the reading's own instructions. They asked for the earlier words as they stood on an item, while another line told the reading to leave the earlier item out. They also never said that a correction is written in two places. They now say both plainly.
+
+How it meets the five rules. One, the instruction that could not be followed is the cause. Two, it is corrected in place, and no second reading or check was added. Three, the correction alone decides what it replaces. Four, the model reads that somebody had it wrong, and no list of words like "sorry" was added. Five, the specs about corrections pass, with a new one for a correction that names only the wrong day. Whether the model now writes it every time can only be seen in a real run, which has not been done yet.
+
+**Tell Hafsah this**: when somebody corrects themselves, the old words should now be replaced every time, and we will check this in the next run.
+
 ## 2 January 2027: nobody is asked what their job is when they have already said it (LIVE)
 
 On the first day of a test chat, somebody said what they look after without being asked about their job. On a later day Groundwork still asked them to confirm their job, because it only checked whether it had asked. It now also checks what they said.
