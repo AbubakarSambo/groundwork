@@ -183,11 +183,14 @@ export function theRecordLinesIn(a: TheAssessment, hasSpecifics: (text: string) 
   const saidInOne = (x: readonly number[] = [], y: readonly number[] = []) => x.some((n) => y.includes(n));
   const corrected = (a.corrections ?? []).filter((c: any) => typeof c.correctsWords === 'string' && c.correctsWords.trim()).map((c: any) => {
     const was = squash(c.correctsWords);
-    return { was, now: squash(String(c.shouldSay ?? '')), /* The message those words are in: never the correction's own, which often says the wrong day again ("the 22nd, not the 15th"). */
-      saidIn: everyItem.filter((i) => { const words = squash(String(i.words ?? '')); return words === was || (words.includes(was) && !saidInOne(c.from, i.from)); }).flatMap((i) => i.from ?? []) };
+    /* What holds those words: never the correction itself, which often says the wrong day again ("the 8th, not the 6th"). */
+    const holders = everyItem.map((i) => ({ words: squash(String(i.words ?? '')), from: i.from ?? [] })).filter((i) => i.words === was || (i.words.includes(was) && !saidInOne(c.from, i.from)));
+    /* One thing they said, however many times it was read. Where two different things hold them, such as two things due on one day, they do not say which was wrong. */
+    const longest = holders.filter((h) => !holders.some((o) => o.words !== h.words && o.words.includes(h.words)));
+    return { was, now: squash(String(c.shouldSay ?? '')), ofOneThing: new Set(longest.map((h) => h.words)).size === 1, saidIn: holders.flatMap((h) => h.from) };
   });
   const aCorrectionTookItsPlace = (line: string, from: readonly number[]) => corrected.some((c) => line === c.was
-    || (saidInOne(c.saidIn, from) && (line.includes(c.was) || (c.was.includes(line) && !c.now.includes(line)))));
+    || (saidInOne(c.saidIn, from) && ((c.ofOneThing && line.includes(c.was)) || (c.was.includes(line) && !c.now.includes(line)))));
   const backedBy = new Set((a.corrections ?? []).filter((c: any) => c.backed === true && typeof c.correctsWords === 'string').map((c: any) => squash(c.correctsWords)));
   const candidates: (ARecordLineFromTheAssessment & { key: string; onlyWhatIsNew?: true })[] = [];
   for (const s of THE_SECTIONS) {

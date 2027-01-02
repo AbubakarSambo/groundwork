@@ -1,5 +1,15 @@
 # Morning report
 
+## 2 January 2027: a correction replaces only the thing it is about (LIVE)
+
+Somebody says "The stock count is due on 15 January, and the auditor comes on 15 January", and then "Sorry, the count is due on the 22nd". If the correction named only "15 January", both lines were marked as replaced, and the auditor left the board although that was still true. Model B saw this before it reached anybody. The reading is now told to name what the day belongs to. If it still names only the day, and two different things hold that day, neither line is replaced, because the words do not say which was wrong.
+
+Examples in the instructions that came from our own test chats were also changed to other subjects and other days. A model that has read the answer in its instructions proves little when it then passes that chat.
+
+How it meets the five rules. One, the cause was that a day alone does not say what it is about. Two, this adds a few lines to the one place that decides what is replaced, and no new check elsewhere. Three, that place is still the only one that decides. Four, no words are matched beyond what the person said. Five, the auditor case was written as a test first and failed, and it now passes with the other correction specs.
+
+**Tell Hafsah this**: correcting one day no longer touches another thing said for the same day.
+
 ## 2 January 2027: a day said about one thing is not put on another (LIVE)
 
 Somebody said the hospital can keep the vaccines until 20 January, and the board said the fridge repair was due on 20 January. In another chat, somebody said they would go to the water office on 13 January, and the report asked whether the engineer's visit would happen before 13 January. The instructions for the board and for the two parts of the report that write this now say that a day belongs only to the thing it was said about.
