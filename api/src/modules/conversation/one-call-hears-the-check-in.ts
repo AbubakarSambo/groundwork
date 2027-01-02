@@ -61,7 +61,7 @@ export const THE_ONE_TURN_SCHEMA = {
               },
             },
             not_known: { type: 'array', items: { type: 'string' }, description: 'What they said they do not know, or that there is none of yet.' },
-            still_open: { type: 'array', items: { type: 'string' }, description: 'Each part worth knowing that neither they nor the record have given and that they would know from their own work, what holds it up first. Leave out what they cannot say and what rests on it, such as the next step or the day, and what is somebody else\'s to know. When they say it is done, the one part is something that shows it, where a photo, a file or a message could and none was given. Empty when it is not theirs, or is a part of their job rather than a piece of work, such as looking after the stores.' },
+            still_open: { type: 'array', items: { type: 'string' }, description: 'Each part worth knowing that neither they nor the record have given and that they would know from their own work, what holds it up first. Leave out what you have asked and they have answered, however little they said, what they cannot say and what rests on it, such as the next step or the day, and what is somebody else\'s to know. When they say it is done, the one part is something that shows it, where a photo, a file or a message could and none was given. Empty when it is not theirs, or is a part of their job rather than a piece of work, such as looking after the stores.' },
           },
           required: ['id', 'item', 'known', 'not_known', 'still_open'],
         },
@@ -89,7 +89,7 @@ export const THE_ONE_TURN_SCHEMA = {
         description: 'The question your message asks, taken from still_open, or from not_answered when nothing else is open.',
         properties: {
           item: { type: 'string', description: 'The id of the thing it is about. Empty when it is about none of them.' },
-          asks: { type: 'array', items: { type: 'string', enum: [...WHAT_A_QUESTION_ASKS] }, description: 'What it asks for. which_is_right when two things do not agree, or a document reads differently. anything_else when it asks openly what else there is. nothing when the message asks no question.' },
+          asks: { type: 'array', items: { type: 'string', enum: [...WHAT_A_QUESTION_ASKS] }, description: 'What it asks for. what_is_in_the_way when it asks what holds something up, in any words. by_when when it asks for a day to come, also the day of their own next step. something_else_about_it only when none of the others fits. which_is_right when two things do not agree, or a document reads differently. anything_else when it asks openly what else there is. nothing when the message asks no question.' },
         },
         required: ['item', 'asks'],
       },
