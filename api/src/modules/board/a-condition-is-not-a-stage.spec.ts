@@ -71,7 +71,7 @@ describe('the records reader reads the other check-ins and each line as it stand
     const prompt = theRecordsPrompt("an office's open items" as any);
     expect(prompt).toContain('A line marked as proved, however it was proved, says where a thing stands over a line that is only somebody\'s word, even a later one');
     expect(prompt).not.toMatch(/proved by a document/);
-    expect(prompt).toContain('In progress (a line says somebody has started working on it and nothing is sent yet)');
+    expect(prompt).toContain('In progress (a line says somebody has started working on it and nothing is sent yet; what is wrong with it, that nobody has it, or what somebody will do about it later has started nothing)');
     expect(prompt).toContain('it failed a check or an inspection and waits for a repair or a fix');
   });
 });

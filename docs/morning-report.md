@@ -1,5 +1,13 @@
 # Morning report
 
+## 2 January 2027: work nobody has started is not "under way" (LIVE)
+
+The county asked an office for a certificate, and the person said they did not know who was handling it. The board still said the certificate was under way. The cause was a line in our own instructions: when somebody outside asks the office for something, the item is "In progress". That is now only for an item the office has already worked on. A new request is on record and nothing more. The same goes for something that is broken, something nobody has, and something somebody will do later.
+
+How it meets the five rules. One, the line that gave the stage is the cause. Two, it is corrected where it stands. Three, the stage is still decided in this one reading. Four, no words are matched. Five, two specs that held the old sentences now hold the new ones, because the old sentences were the fault. Whether it holds can only be seen in a real run, which has not been done yet.
+
+**Tell Hafsah this**: a request that has just come in now reads as "on record" until somebody says they have started on it.
+
 ## 2 January 2027: a correction is written down every time (LIVE)
 
 In one of six test chats, somebody said "Sorry, I gave you the wrong day" and gave the new one. The new day was kept as news, but nothing was written as a correction, so the old day was not marked as replaced. The cause was most likely in the reading's own instructions. They asked for the earlier words as they stood on an item, while another line told the reading to leave the earlier item out. They also never said that a correction is written in two places. They now say both plainly.
