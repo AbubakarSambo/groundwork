@@ -796,9 +796,11 @@ export class WhatsAppForAnOrganisationService {
       /*
        * Words: the one reading says what they are and which check-in they answer. A question, an instruction or a report request goes there, and
        * the check-in stays where it was. "finish", and START or a greeting that begins one, are the person's own fixed words (decision 83): the
-       * reading only says which check-in they are for.
+       * reading only says which check-in they are for. START or "Hi" on its own names none, so there is nothing in it to read, and nothing is
+       * waited for (the fourth run, 2 January 2027: 16 to 27 seconds were spent on reading the word "Start", and its answer was not used).
        */
-      const r = await readIt();
+      const namesNone = A_START_WORD.test(said) || A_GREETING_ALONE.test(said);
+      const r: TheReading = beginning && namesNone ? { is: 'answer', checkInId: null, stops: false } : await readIt();
       const only = open.length === 1 ? open[0] : null;
       const theirFixedWords = A_FINISH_WORD.test(said) || (beginning && isAGreetingOrARequestToStart(said));
       if (!theirFixedWords && (await this.whereItGoesIfNotACheckIn(r, { organizationId, personId: who.personId, userId, text: said, say, from, keep, after: only ? (answered: string) => this.sayOnceADayThatItIsStillOpen(only, organizationId, from, userId, answered, r.is === 'request') : undefined }))) return;
@@ -810,8 +812,7 @@ export class WhatsAppForAnOrganisationService {
        * here: news for the record goes on the check-in they run, and anything else is Ask's, which reads the record and checks a correction.
        */
       /* A check-in named by its own id, or by the check-in whose session is open (one they run and are checking in to themselves). */
-      /* START or "Hi" on its own names none, so none is guessed: it goes with the last message sent to them, or they are asked which. */
-      const namesNone = A_START_WORD.test(said) || A_GREETING_ALONE.test(said);
+      /* Where the words name none, none is guessed: it goes with the last message sent to them, or they are asked which. */
       const named = (namesNone ? null : open.find((c) => c.groundId && c.groundId === (r as any).checkInId)?.id ?? (r as any).checkInId) as string | null | undefined;
       const theirsNamed = !theirFixedWords && named && userId && !open.some((c) => c.id === named) ? await this.theirSessionOf(organizationId, userId, named) : null;
       if (theirsNamed) open.push(theirsNamed);

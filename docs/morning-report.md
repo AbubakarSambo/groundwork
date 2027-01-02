@@ -1,5 +1,7 @@
 # Morning report
 
+**LIVE, 2 January 2027: pressing "Start" on WhatsApp opens the check-in without first having the model read the word "Start".** In the fourth run of the 54 the slowest first replies took 27 to 33 seconds, and 16 to 27 of those went on reading that one word. Its answer was then not used, because "Start" and a greeting on its own are the person's own fixed words. (1) The cause is the reading itself, so it is no longer asked for where there is nothing in the message to read. (2) One check is moved up, and its second copy is gone. (3) The same two owners of what a start word and a greeting are still decide it. (4) Nothing is matched that was not matched before. (5) The WhatsApp and public API specs pass, and one now checks that the model is not called. What is still waited for at the start is the reading of the person's role, 2 to 10 seconds. **Tell Hafsah this**: the first reply after "Start" comes much sooner.
+
 ## 2 January 2027: LIVE. "2 March" and "12 March" are two dates
 
 When somebody gives a date and a file shared with everybody gives another date for the same thing, Groundwork reads the two and can ask which is right. It did not see the difference when one date was written inside the other. "2 March" is found in "12 March", so it took them as the same and never asked. The same happened with "1 June" and "21 June". "12th March" and "March 12" were read only as March, so they agreed with every day in March.
