@@ -19,7 +19,7 @@ on:
       what:
         description: What to run
         type: choice
-        options: [replies, patterns]
+        options: [replies, patterns, a correction]
         default: replies
 
 concurrency:
@@ -33,7 +33,7 @@ env:
 jobs:
   grader:
     name: The grader against the marks
-    if: inputs.what != 'patterns'
+    if: (inputs.what || 'replies') == 'replies'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -123,6 +123,68 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: replies-${{ matrix.code == 'this change' && 'after' || 'before' }}
+          path: api/src/modules/conversation/eval-bench/runs/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # One moment, a person putting a date right, put forty times to the live code and to this branch (eval-bench/one-moment.ts). Started by hand only:
+  #   gh workflow run reply-eval.yml --ref <branch> -f what="a correction"
+  correction:
+    name: A correction (${{ matrix.code }})
+    if: inputs.what == 'a correction'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [the live code, this branch]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: groundwork
+          POSTGRES_PASSWORD: groundwork
+          POSTGRES_DB: groundwork_eval
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U groundwork"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      EVAL_BENCH_DATABASE_SERVER: postgresql://groundwork:groundwork@127.0.0.1:5432
+      NODE_OPTIONS: --max-old-space-size=6144
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: The live code, with this branch's bench
+        if: matrix.code == 'the live code'
+        run: |
+          git checkout origin/staging -- src prisma package-lock.json
+          git checkout HEAD -- src/modules/conversation/eval-bench
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+      - name: Put it
+        run: |
+          set -o pipefail
+          npx ts-node -T src/modules/conversation/eval-bench/one-moment.ts | grep -v '^prisma:' | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Keep every reply
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a-correction-${{ strategy.job-index }}
           path: api/src/modules/conversation/eval-bench/runs/
           retention-days: 7
           if-no-files-found: ignore

@@ -494,7 +494,7 @@ export function withoutTheQuestionAskedAgain(reply: string, earlierAsks: string[
  * THEY CORRECTED US (Hafsah, 13 October 2026: "AI is always going to make mistakes; what matters is people can go in their
  * chat and clarify"). David wrote "I told you, the title search came back yesterday. It is not blocked." and was asked
  * "What is the date you will have an answer by?" about the same title search. Whether a message is a correction is read by
- * the model, which marks its reply (THEY_CORRECTED_ME_MARKER in prompt-library); a list of phrases missed "It wasn't the 21st,
+ * the model, in the one reading of their message (whatTheyMean in conversation.service); a list of phrases missed "It wasn't the 21st,
  * that's next week" (D-02-R7-01). What they say is the record from here, and the thing they corrected is not asked about again.
  */
 
