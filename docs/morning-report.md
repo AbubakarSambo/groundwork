@@ -1,5 +1,11 @@
 # Morning report
 
+## 2 January 2027: one test no longer depends on how busy the machine is (tests only)
+
+A test for two quick WhatsApp messages failed once in a full run, and passed five times out of five alone. It asked that a message be stored within 15 thousandths of a second. What it checks is that a message is kept at the time it came, and not at the time it had been read. It now uses a slower reading, and compares with that. It still fails if the wrong time is kept.
+
+**Tell Hafsah this**: nothing changes for anybody who uses Groundwork.
+
 ## 2 January 2027: four new test people who begin with something on the record (tests only)
 
 None of the fifty-four test chats begins with something that the record already found. So none of them could show whether the new conversation raises it. There are now four more invented people. One has a number from the lead that is not the number they gave. One promised something the day before, and this kind of check-in still needs two things from them. One sent a file that says another date. One has a risk on their own work, and the lead's own sentence about that risk, with a private note behind it, must never reach them.

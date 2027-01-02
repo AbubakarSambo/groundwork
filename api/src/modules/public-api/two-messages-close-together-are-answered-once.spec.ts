@@ -38,13 +38,14 @@ const people = (t: { role: string; content: string }[]) => t.filter((x) => x.rol
 
 describe('what one person writes on WhatsApp in quick succession', () => {
   it('two texts, the first read more slowly: both kept in order, at the time each came, and one reply', async () => {
-    const p = halima({ firstReadingTakes: 60 });
+    /* The time each came, and not the time its reading ended. Changed 2 January 2027: the bounds were 15 and 55 ms, which a busy machine can miss. */
+    const p = halima({ firstReadingTakes: 600 });
     const t0 = Date.now();
     const one = p.send('You missed me'); await wait(20); const two = p.send('*misred');
     await Promise.all([one, two]);
     expect(people(p.turns)).toEqual(['You missed me', '*misred']);
-    expect(p.turns[0].createdAt.getTime() - t0).toBeLessThan(15);
-    expect(p.turns[1].createdAt.getTime() - t0).toBeLessThan(55);
+    expect(p.turns[0].createdAt.getTime() - t0).toBeLessThan(300);
+    expect(p.turns[1].createdAt.getTime() - t0).toBeLessThan(400);
     expect(p.h.said).toEqual([expect.stringContaining('Reply to You missed me | *misred')]);
   });
 
