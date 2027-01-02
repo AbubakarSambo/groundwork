@@ -76,12 +76,11 @@ export function askedOnceMoreBecause(why: readonly string[], o: { mayClose: bool
  * because each fallback put its one sentence on whatever turn needed it. Each is still a plain question
  * that claims nothing; where the first has been asked, the next one not yet asked is used.
  */
-export const THE_NEXT_THING = 'What is the next thing coming up for you?';
 export const PLAIN_QUESTIONS = [
   'What would you like to add about that?',
   'What has happened for you since this began?',
   'What matters most to you about this right now?',
-  THE_NEXT_THING,
+  'What is the next thing coming up for you?',
 ];
 
 const asWords = (t: string) => (t ?? '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();

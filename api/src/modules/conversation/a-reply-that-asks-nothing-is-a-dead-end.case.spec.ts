@@ -121,9 +121,9 @@ describe('the model closed and the product did not', () => {
     expect(at).toBeGreaterThan(SRC.indexOf('let sessionComplete = close.ready'));
     const block = SRC.slice(at, at + 2200);
     expect(block).toContain('const theCloseWasRefused = signalled && !close.ready;');
-    expect(block).toContain('askOnceMore(askedOnceMoreBecause(whyTheGuardsCut, { mayClose: !theCloseWasRefused && !oneCall }))');
-    /* And if it still asks nothing, it closes in the model's own words, unless they had asked us something, or a check took the model's question out. */
-    expect(block).toContain('sessionComplete = !oneCall && !theyAskedUs && !(itWasStillAsking && itsOwnClose);');
+    expect(block).toContain('askOnceMore(askedOnceMoreBecause(whyTheGuardsCut, { mayClose: itMayEnd }))');
+    /* And if it still asks nothing, it never ends on them: it closes only once they were asked whether there is anything else (2 January 2027). */
+    expect(block).toContain('sessionComplete = itMayEnd && !!itsOwnWords;');
     expect(block).not.toContain('withAQuestion(');
   });
 
