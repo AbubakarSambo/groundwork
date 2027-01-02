@@ -529,6 +529,38 @@ describe('a correction that names only the wrong part of what they said', () => 
   it('leaves it alone when the correction names only the day, which does not say which of the two was wrong', () => {
     expect(twoThingsOnOneDay('15 January').find((l) => /auditor/.test(l.text))?.replaced).toBeUndefined();
   });
+
+  /* They name the old time more loosely than they first said it, so no words of the correction stand in the first message (2 January 2027: both lines stood). */
+  const moreLoosely = (corrects: object, first: string[] = ['She starts on the 6th of June']) => {
+    const line = (id: string, from: number, x: object) => ({ id, from: [from], whoMaySee: 'the people in this check-in', ...x });
+    return theRecordLinesIn({
+      ...anAssessmentHolding(),
+      messages: [1, 2, 3].map((n) => ({ n, turnId: `t${n}`, where: 'check-in', at: null })),
+      claims: [...first.map((words, i) => line(`r1.claims.${i}`, 1, { words, proof: 'said' })), line('r1.claims.8', 2, { words: 'The desk has come', proof: 'said' }), line('r1.claims.9', 3, { words: 'she starts in July, not in June', proof: 'said' })],
+      dates: [line('r1.dates.0', 1, { words: 'the 6th of June', when: 'the 6th of June' })],
+      corrections: [line('r1.corrections.0', 3, { words: 'she starts in July, not in June', shouldSay: 'She starts in July.', ...corrects })],
+    } as any, () => true);
+  };
+  const standing = (lines: { text: string; replaced?: true }[]) => lines.filter((l) => !l.replaced).map((l) => l.text).join(' | ');
+  it.each(['', 'in June', 'June', 'not in June', 'she starts in June', 'She starts on the 6th of June'])('replaces what the message it points at said, when the old words are given as "%s"', (correctsWords) => {
+    const now = standing(moreLoosely({ correctsMessage: 1, correctsWords }));
+    expect(now).not.toMatch(/6th of June/);
+    expect(now).toMatch(/July/);
+    expect(now).toContain('The desk has come');
+  });
+  it('takes the whole sentence of that message, and leaves the other thing the message said', () => {
+    const now = standing(moreLoosely({ correctsMessage: 1, correctsWords: 'She starts on the 6th of June, for three months.' }, ['She starts on the 6th of June', 'the office has no heating']));
+    expect(now).not.toMatch(/6th of June/);
+    expect(now).toContain('the office has no heating');
+  });
+  it('replaces nothing where the message said two things and the words do not say which', () => {
+    const now = standing(moreLoosely({ correctsMessage: 1, correctsWords: 'not in June' }, ['She starts on the 6th of June', 'the office has no heating']));
+    expect(now).toContain('She starts on the 6th of June');
+    expect(now).toContain('the office has no heating');
+  });
+  it('never takes the message of the correction itself as the one it corrects', () => {
+    expect(standing(moreLoosely({ correctsMessage: 3, correctsWords: 'in June' }))).toMatch(/July/);
+  });
 });
 
 describe('ASSESSMENT_READY is said once, after the readers, on every path', () => {

@@ -68,7 +68,7 @@ export interface ARecordLineFromTheAssessment {
 
 /**
  * WHICH WORDS A LATER WORD REPLACES, AS THE READ SAYS (fix plan 14, T5). The read, not the code, decides which earlier words a correction or a
- * later figure replaces: in this conversation by those words (`correctsWords`, copied from the item as the marks are), and in an earlier
+ * later figure replaces: in this conversation by the message that said them (`correctsMessage`) and the part of it (`correctsWords`), and in an earlier
  * check-in by the line (`replacesLines`, the ids the read was given, made the record's ids when the read is kept). Their own word replaces their
  * own word; words that stand proved are replaced only by a correction they backed, as any correction of the record is.
  */
@@ -174,24 +174,29 @@ export function theRecordLinesIn(a: TheAssessment, hasSpecifics: (text: string) 
     if (area) heldByTheirWords.set(area, [...(heldByTheirWords.get(area) ?? []), ...(i.saidIn?.length ? i.saidIn : i.from ?? [])]);
   }
   /*
-   * WHAT A CORRECTION REPLACES IS REPLACED IN EVERY READING OF IT (2 January 2027). One sentence is read into several sections, and a correction
-   * names the words of one. After "by 26 January, not 19 January", the same sentence's date, "by 19 January", and a longer line holding the
+   * WHAT A CORRECTION REPLACES IS REPLACED IN EVERY READING OF IT (2 January 2027). The correction points at the message that said it
+   * (`correctsMessage`), and its words say which part of that message. Where that message said one thing, that thing is it, whatever the words:
+   * people name the old time more loosely than they first said it. One sentence is read into several sections. After "by 26 January, not 19 January", the same sentence's date, "by 19 January", and a longer line holding the
    * corrected words still stood. So a line is replaced where it is those words, holds them, or is a part of them that the corrected
    * sentence no longer says, said in the same message.
    */
   const everyItem = THE_SECTIONS.flatMap((s) => s.pick(a));
   const saidInOne = (x: readonly number[] = [], y: readonly number[] = []) => x.some((n) => y.includes(n));
-  const corrected = (a.corrections ?? []).filter((c: any) => typeof c.correctsWords === 'string' && c.correctsWords.trim()).map((c: any) => {
-    const was = squash(c.correctsWords);
+  const corrected = (a.corrections ?? []).map((c: any) => {
+    const was = squash(String(c.correctsWords ?? ''));
+    /* A message before the correction. A read from before 2 January 2027 points at none, and its words are looked for in every other message. */
+    const message: number | null = Number.isInteger(c.correctsMessage) && (c.from ?? []).every((n: number) => c.correctsMessage < n) ? c.correctsMessage : null;
     /* What holds those words: never the correction itself, which often says the wrong day again ("the 8th, not the 6th"). */
-    const holders = everyItem.map((i) => ({ words: squash(String(i.words ?? '')), from: i.from ?? [] })).filter((i) => i.words === was || (i.words.includes(was) && !saidInOne(c.from, i.from)));
+    const readings = everyItem.map((i) => ({ words: squash(String(i.words ?? '')), from: i.from ?? [] })).filter((i) => i.words && (message === null ? i.words === was || !saidInOne(c.from, i.from) : i.from.includes(message)));
+    const named = was ? readings.filter((i) => i.words.includes(was)) : [];
+    const holders = named.length || message === null ? named : readings;
     /* One thing they said, however many times it was read. Where two different things hold them, such as two things due on one day, they do not say which was wrong. */
     const longest = holders.filter((h) => !holders.some((o) => o.words !== h.words && o.words.includes(h.words)));
-    return { was, now: squash(String(c.shouldSay ?? '')), ofOneThing: new Set(longest.map((h) => h.words)).size === 1, saidIn: holders.flatMap((h) => h.from) };
-  });
-  const aCorrectionTookItsPlace = (line: string, from: readonly number[]) => corrected.some((c) => line === c.was
-    || (saidInOne(c.saidIn, from) && ((c.ofOneThing && line.includes(c.was)) || (c.was.includes(line) && !c.now.includes(line)))));
-  const backedBy = new Set((a.corrections ?? []).filter((c: any) => c.backed === true && typeof c.correctsWords === 'string').map((c: any) => squash(c.correctsWords)));
+    const ofOneThing = new Set(longest.map((h) => h.words)).size === 1;
+    return { was, now: squash(String(c.shouldSay ?? '')), lines: new Set(ofOneThing ? holders.map((h) => h.words) : []), saidIn: message === null ? holders.flatMap((h) => h.from) : [message], backed: c.backed === true };
+  }).filter((c) => c.was || c.lines.size);
+  const whatTookItsPlace = (line: string, from: readonly number[]) => corrected.filter((c) => line === c.was || (saidInOne(c.saidIn, from) && (c.lines.has(line) || (c.was.includes(line) && !c.now.includes(line)))));
+  const backedBy = new Set<string>();
   const candidates: (ARecordLineFromTheAssessment & { key: string; onlyWhatIsNew?: true })[] = [];
   for (const s of THE_SECTIONS) {
     for (const item of s.pick(a)) {
@@ -202,6 +207,8 @@ export function theRecordLinesIn(a: TheAssessment, hasSpecifics: (text: string) 
       const text = String([...(item.history ?? [])].filter((h) => h.backed).pop()?.nowSays ?? item.words ?? '').trim();
       if (!text) continue;
       const proved = (item as any).proof === 'proved';
+      const tookItsPlace = whatTookItsPlace(squash(text), item.from ?? []);
+      if (tookItsPlace.some((c) => c.backed)) backedBy.add(squash(text));
       candidates.push({
         key: squash(text),
         onlyWhatIsNew: s.onlyWhatIsNew,
@@ -213,7 +220,7 @@ export function theRecordLinesIn(a: TheAssessment, hasSpecifics: (text: string) 
         standing: theStandingOf(item, cannot),
         saidAt: whenItWasSaid(a, item, null),
         summary: summaryOf(String(item.words ?? '')) ?? summaryOf(text, item.saidIn?.length ? item.saidIn : item.from ?? [], heldByTheirWords),
-        ...(aCorrectionTookItsPlace(squash(text), item.from ?? []) ? { replaced: true as const } : {}),
+        ...(tookItsPlace.length ? { replaced: true as const } : {}),
       });
     }
   }
