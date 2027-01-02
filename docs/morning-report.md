@@ -1,5 +1,13 @@
 # Morning report
 
+## 2 January 2027: a day said about one thing is not put on another (LIVE)
+
+Somebody said the hospital can keep the vaccines until 20 January, and the board said the fridge repair was due on 20 January. In another chat, somebody said they would go to the water office on 13 January, and the report asked whether the engineer's visit would happen before 13 January. The instructions for the board and for the two parts of the report that write this now say that a day belongs only to the thing it was said about.
+
+How it meets the five rules. One, the board and the report each had the same gap, and both are corrected. Two, one sentence was added to each instruction and no check was added after them, so this is the one change today that adds words and removes none. Three, the day still comes only from the person's words. Four, no words are matched. Five, whether it holds can only be seen in a real run, which has not been done yet.
+
+**Tell Hafsah this**: a day somebody gives for one thing should no longer appear as the day for something else.
+
 ## 2 January 2027: work nobody has started is not "under way" (LIVE)
 
 The county asked an office for a certificate, and the person said they did not know who was handling it. The board still said the certificate was under way. The cause was a line in our own instructions: when somebody outside asks the office for something, the item is "In progress". That is now only for an item the office has already worked on. A new request is on record and nothing more. The same goes for something that is broken, something nobody has, and something somebody will do later.
