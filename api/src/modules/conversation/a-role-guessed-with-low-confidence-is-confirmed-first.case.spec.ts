@@ -28,6 +28,12 @@ describe('roleConfirmationBlockFor', () => {
     expect(block).toContain('From what you have told me, most of your work is selling. Is that right? If not, tell me in your own words what you do.');
   });
 
+  it('where the one call hears the check-in, asks what their job is, and puts no guess to them', async () => {
+    const block = await (svc() as any).roleConfirmationBlockFor('p1', 'OPS', 0.4, 3, true);
+    expect(block).toContain('What is your job here, in your own words?');
+    expect(block).not.toMatch(/most of your work|Is that right/);
+  });
+
   it('adds nothing when there is no guessed function at all', async () => {
     const s = svc();
     expect(await (s as any).roleConfirmationBlockFor('p1', null, 0, 3)).toBe('');

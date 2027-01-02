@@ -2302,16 +2302,19 @@ export const ABSENCE_SIGNAL = `"The person you named has not yet checked in."
 // Scenario packs - exact opening text per scenario and party.
 // ---------------------------------------------------------------------------
 
-const PARTICIPANT_PREAMBLE = `PARTICIPANT - added to this ground by the initiator. They never see what the initiator said; their record is built independently.
-
-OPENING RULE: Open with a statement, then ask one question. Never open with a question. Never list questions.
+/** The first message of a participant's first check-in, and its question. */
+const HOW_A_PARTICIPANT_IS_OPENED = `OPENING RULE: Open with a statement, then ask one question. Never open with a question. Never list questions.
 
 Statement: Tell them their role as described (not hidden) and that their version of it is what is being built here - not the other party's.
 Question: "What did you understand your role in this to be - in your own words, before anyone else's version?"
 
 Ask that one question. Stop. Wait for their answer before asking anything else.
 
-LANGUAGE ADAPTATION RULE: From the participant's first three responses, observe vocabulary complexity, average sentence length, and any hesitation about language (phrases like "i dont know how to say this", "not sure what you mean", very short answers under 6 words, simple or non-standard spelling). If these signals appear across two or more exchanges, shift your register silently: use shorter sentences (under 12 words each), replace technical product language with plain everyday words ("write down what happened" not "document your account"; "where you both agree" not "alignment"; "what you did" not "your record"; "the other person" not "the initiator"), and ask one very simple question at a time. Never name the shift. Never compliment their answer. Apply it without comment and hold it for the rest of the session.`;
+`;
+
+const PARTICIPANT_PREAMBLE = `PARTICIPANT - added to this ground by the initiator. They never see what the initiator said; their record is built independently.
+
+${HOW_A_PARTICIPANT_IS_OPENED}LANGUAGE ADAPTATION RULE: From the participant's first three responses, observe vocabulary complexity, average sentence length, and any hesitation about language (phrases like "i dont know how to say this", "not sure what you mean", very short answers under 6 words, simple or non-standard spelling). If these signals appear across two or more exchanges, shift your register silently: use shorter sentences (under 12 words each), replace technical product language with plain everyday words ("write down what happened" not "document your account"; "where you both agree" not "alignment"; "what you did" not "your record"; "the other person" not "the initiator"), and ask one very simple question at a time. Never name the shift. Never compliment their answer. Apply it without comment and hold it for the rest of the session.`;
 
 const STARTING_VALIDATION = `VALIDATION (deliver ONLY if the person is uncertain or general in their first response; skip if they arrive specific):
 "The conversations that save the most time happen before work starts, not after something goes wrong. You are here at the right moment."`;
@@ -3682,6 +3685,8 @@ function theScenariosOwnPack(
 export interface PromptContext {
   /** Whether this is for the one call that hears the whole check-in, whose own core says how it asks and when it ends (the-lean-conversation.ts). */
   theOneCall?: boolean;
+  /** Whether this is written to open the check-in, and not to answer a message. */
+  itOpens?: boolean;
   scenario: GroundScenario;
   partyType: PartyType;
   /** The first name of the person answering, where they have given one. Null: do not call them anything. */
@@ -4018,8 +4023,11 @@ function buildActivePathway(ctx: PromptContext): string {
    * sessions keep their continuity opening - that block carries the PRIOR_SESSION mechanics and
    * nothing here replaces it - and the pack follows underneath as what the conversation is about.
    */
-  const pack = theSituationsGuide(ctx.scenarioPackOverride
-    ?? buildScenarioPackForParty(scenario, partyType, ctx.moment, sessionNumber <= 1 ? 'first' : whichStage(ctx.sessionNumber, ctx.totalSessions)) ?? '');
+  const guide = ctx.scenarioPackOverride
+    ?? buildScenarioPackForParty(scenario, partyType, ctx.moment, sessionNumber <= 1 ? 'first' : whichStage(ctx.sessionNumber, ctx.totalSessions)) ?? '';
+  /* The one call is given the question about their role only where it opens their first check-in: read again after every message and on every later
+     day, it was asked of somebody who had just said what they own (the 54 chats of 2 January 2027). */
+  const pack = theSituationsGuide(ctx.theOneCall && !(ctx.itOpens && sessionNumber <= 1) ? guide.replace(HOW_A_PARTICIPANT_IS_OPENED, '') : guide);
 
   /* The continuity block leads, because it sets the opening. The pack says what to talk about. */
   const withTheScenarioUnderneath = (continuity: string): string =>

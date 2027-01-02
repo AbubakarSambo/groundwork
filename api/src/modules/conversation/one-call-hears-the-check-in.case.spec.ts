@@ -668,6 +668,18 @@ describe('what the call is asked for and how it is read', () => {
     expect(notes(true)).toContain('asks for the records they already have');
   });
 
+  /* Somebody had just said what they own and was asked it, and somebody else was asked on day 2 what they had said on day 1 (2 January 2027). */
+  it('what they understood their role to be is there only to open their first check-in, and everywhere else the notes are as before', () => {
+    const asksTheirRole = (o: object) => buildIntakeBlock({ scenario: 'NEW_COFOUNDER', partyType: 'PARTICIPANT', sessionNumber: 1, totalSessions: 4, ...o } as never).includes('What did you understand your role in this to be');
+    const one = { theOneCall: true };
+    expect(asksTheirRole({ ...one, itOpens: true })).toBe(true);
+    expect(asksTheirRole({ ...one, itOpens: false })).toBe(false);
+    expect(asksTheirRole({ ...one, itOpens: true, sessionNumber: 2 })).toBe(false);
+    expect(asksTheirRole({ ...one, itOpens: true, sessionNumber: 3, theirOwnSession: 1 })).toBe(true);
+    for (const o of [{}, { itOpens: true }, { sessionNumber: 2 }]) expect(asksTheirRole(o)).toBe(true);
+    expect(buildIntakeBlock({ scenario: 'NEW_COFOUNDER', partyType: 'PARTICIPANT', sessionNumber: 2, totalSessions: 4, ...one } as never)).toContain('LANGUAGE ADAPTATION RULE');
+  });
+
   it('the list is written before the question and the question before the message', () => {
     const order = THE_ONE_TURN_SCHEMA.input_schema.propertyOrdering;
     expect([...order].sort()).toEqual(Object.keys(THE_ONE_TURN_SCHEMA.input_schema.properties).sort());

@@ -173,6 +173,12 @@ export function roleConfirmationQuestion(fn: RoleFunction): string {
   return `From what you have told me, most of your work is ${THE_WORK_IN_PLAIN_WORDS[fn] ?? plainFunctionName(fn)}. Is that right? If not, tell me in your own words what you do.`;
 }
 
+/**
+ * The same question where the one call hears the check-in, asked plainly and with no guess in it. In the 54 chats of 2 January 2027 people were told
+ * that most of their work is "keeping the day-to-day work running", and they put it right with their job title. The answer is read the same way.
+ */
+export const WHAT_IS_YOUR_JOB = 'What is your job here, in your own words?';
+
 /*
  * ASKED ONCE, NOT EVERY CHECK-IN (decision 57, item 5, tightened 30 September 2026; N-ROLE-ASKED, 3 December 2026).
  *

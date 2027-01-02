@@ -173,7 +173,7 @@ import {
 } from '../coaching/one-step-at-a-time';
 import { thePatternToNameTo, theNamedPattern, cameBackSince, THE_STEP_AGREED } from '../coaching/a-pattern-named-to-the-person';
 import {
-  detectUniversalModes, needsRoleConfirmation, roleConfirmationQuestion,
+  detectUniversalModes, needsRoleConfirmation, roleConfirmationQuestion, WHAT_IS_YOUR_JOB,
   ROLE_CONFIRMATION_READ_PROMPT, ROLE_CONFIRMATION_READ_SCHEMA,
   theRoleConfirmationVerdict, aFunctionThatMayBeUsed, theStatedRole, theKindOfWorkAgrees, type DetectionResult,
 } from '../board/function-detection';
@@ -5504,6 +5504,7 @@ export class ConversationService {
 
     const intakeBlock = buildIntakeBlock({
       theOneCall: oneCall,
+      itOpens: !!how?.forTheOpener,
       scenario: ground.scenario,
       // A cohort at the START is an onboarding period whose end decides
       // something about each person; the same scenario later is a repeatable
@@ -6346,7 +6347,7 @@ The ground will close toward one of these end states: ${endStates || 'the partie
     /* A role guessed with low confidence is confirmed before it is used (decision 57, item 5). */
     /* Never in the opener (N-ROLE-ASKED): it waits behind what they say, and an opener is prepared ahead, cut to one question or asked
        again, so the model's own mark that it asked could not reach the turn that is saved. See roleConfirmationBlockFor. */
-    let roleConfirmationBlock = how?.forTheOpener ? '' : await this.roleConfirmationBlockFor(checkIn.participantId, roleRead.fn, roleRead.confidence, checkIn.sessionNumber);
+    let roleConfirmationBlock = how?.forTheOpener ? '' : await this.roleConfirmationBlockFor(checkIn.participantId, roleRead.fn, roleRead.confidence, checkIn.sessionNumber, oneCall);
 
     /**
      * G42. THE COACHING STEP, AND THE FIRST TIME ANYTHING HAS READ THESE ROWS.
@@ -10701,7 +10702,7 @@ ${told}` : '';
    * was asked in other words, so nothing knew it had been asked: the cooldown never started and her answer was never read. Now its own
    * wording is fine, and it writes ASKED_THE_ROLE_MARKER on the turn it asks; the turn is marked as it is saved (askedTheRole).
    */
-  private async roleConfirmationBlockFor(participantId: string, fn: string | null, _confidence: number | null, _sessionNumber: number): Promise<string> {
+  private async roleConfirmationBlockFor(participantId: string, fn: string | null, _confidence: number | null, _sessionNumber: number, oneCall = false): Promise<string> {
     if (!fn) return '';
     const participant = await this.prisma.groundParticipant
       .findUnique({ where: { id: participantId }, select: { detectedFunctionConfirmedAt: true, userId: true, ground: { select: { kindOfWork: true, organizationId: true } } } as any })
@@ -10732,7 +10733,7 @@ ${told}` : '';
       .catch(() => []) : [];
     if ((theirAiTurns ?? []).some((t) => askedAboutTheirJob(t?.content ?? ''))) return '';
 
-    return `CONFIRM THE ROLE, ONCE IN THIS CHECK-IN (decision 57, item 5). This waits behind what they have just told you. While something they said still needs asking about (a claim that something is done, a date, a number, or proof the record does not hold yet), ask about that, and leave this for a later turn of this check-in. When nothing they said is waiting for a question, ask it plainly, as a line of its own and not joined to any other question. Your own words are fine; for example: "${roleConfirmationQuestion(fn as RoleFunction)}" On the turn you ask it, write ${ASKED_THE_ROLE_MARKER} at the very end of your reply. Nobody reads it; it is how Groundwork knows you asked. Their answer is their own statement of their role, not a score. If it has already been asked in this check-in, do not ask it again.`;
+    return `CONFIRM THE ROLE, ONCE IN THIS CHECK-IN (decision 57, item 5). This waits behind what they have just told you. While something they said still needs asking about (a claim that something is done, a date, a number, or proof the record does not hold yet), ask about that, and leave this for a later turn of this check-in. When nothing they said is waiting for a question, ask it plainly, as a line of its own and not joined to any other question. Your own words are fine; for example: "${oneCall ? WHAT_IS_YOUR_JOB : roleConfirmationQuestion(fn as RoleFunction)}" On the turn you ask it, write ${ASKED_THE_ROLE_MARKER} at the very end of your reply. Nobody reads it; it is how Groundwork knows you asked. Their answer is their own statement of their role, not a score. If it has already been asked in this check-in, do not ask it again.`;
   }
 
   /**
