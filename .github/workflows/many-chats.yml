@@ -2,7 +2,7 @@ name: The fifty-four chats
 
 # Eighteen invented people, each answering in a way of their own, played on WhatsApp and in the app
 # (api/journey/many-chats/run.ts): three times each on the one call, and once on the live path to
-# compare. Then every chat is counted and judged against the marks fixed before the first run.
+# compare. Four more people begin with something already on record, and are counted apart. Then every chat is counted and judged against the marks fixed before the first run.
 #
 # It is started by hand, because it makes some 6,000 model calls. Six of the sheets are kept back, and
 # are added to api/journey/many-chats/kept-back/ for a test run only.
@@ -54,6 +54,7 @@ jobs:
           {"path": "one call", "part": "2/4", "plays": 3, "name": "one-call-2"},
           {"path": "one call", "part": "3/4", "plays": 3, "name": "one-call-3"},
           {"path": "one call", "part": "4/4", "plays": 3, "name": "one-call-4"},
+          {"path": "one call", "part": "record", "plays": 3, "name": "one-call-record"},
           {"path": "live", "part": "days", "plays": 1, "name": "live-days"},
           {"path": "live", "part": "1/1", "plays": 1, "name": "live-1"}
           ]') }}

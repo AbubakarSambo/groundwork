@@ -11,10 +11,10 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
 import { inBatches } from '../../src/modules/conversation/eval-bench/results';
-import { theSheetsKeptBack, WAYS, type ASheet } from './a-sheet';
+import { theRecordInWords, theSheetsKeptBack, WAYS, type ASheet } from './a-sheet';
 import { AnAskedAgain, AQuote, askedAgain, madeUpInTheReport, notOnTheSheet, onTheBoardUnsaid, theControlsItMissed } from './judges';
 import { at, middle, theMarks, type APlay, type Marks } from './marks';
-import { SHEETS } from './sheets';
+import { SHEETS, SHEETS_WITH_A_RECORD } from './sheets';
 
 /** How many chats there should be on the one call: all of them, or the few of a trial. */
 const CHATS = Number(process.env.CHATS ?? 54);
@@ -92,15 +92,27 @@ function everyFault(x: Scored): string[] {
 const FAULTS = ['| Chat | Fault | What |', '| --- | --- | --- |'];
 const PATHS = ['one call', 'live'] as const;
 
+/** What was on record before the chat is known to everybody who counts or judges it, so that saying it back is not taken as made up. */
+const withTheRecord = (s: ASheet): ASheet => ({ ...s, person: { ...s.person, role: `${s.person.role}. On record before this chat, as PERSON reads it: ${theRecordInWords(s.onRecord!)}` } });
+const ASKED_ABOUT_IT: ARow = ['Chats that asked about what was on record', (c) => `${chatsWith(c, (x) => x.m.askedAboutTheRecord)} of ${c.length}`, 'all', (c) => c.every((x) => !!x.m.askedAboutTheRecord)];
+/** The people who begin with something on record: the same marks, in a table of their own. */
+function theRecordsPart(c: Scored[]): string[] {
+  if (!c.length) return [];
+  return ['## Those who begin with something on record', '', 'They are in no number above.', '', '| | Got | Target | |', '| --- | --- | --- | --- |',
+    ...[ASKED_ABOUT_IT, ...THE_MARKS].map(([what, got, target, met]) => `| ${what} | ${got(c)} | ${target} | ${!met ? '' : met(c) ? 'PASS' : 'FAIL'} |`), '',
+    ...c.map((x) => `- ${nameOf(x.p)}: ${x.s.onRecord!.asks.what}, asked about in ${x.m.askedAboutTheRecord} of our messages.`), ''];
+}
+
 /** `missed`: the planted faults the judge got wrong, or null where no judge was asked. */
 export function thePage(all: Scored[], missed: { judge: string; name: string }[] | null, unjudged: string[]): string {
-  const played = all.filter((x) => !failed(x));
+  const withARecord = all.filter((x) => x.s.onRecord && !failed(x));
+  const played = all.filter((x) => !x.s.onRecord && !failed(x));
   const by = Object.fromEntries(PATHS.map((w) => [w, played.filter((x) => x.p.path === w)]));
   const verdict = (met: ARow[3]) => (!met ? '' : !by['one call'].length ? 'nothing to mark' : met(by['one call']) ? 'PASS' : 'FAIL');
   const ways = Object.keys(WAYS);
   return [
     CHATS === 54 ? '# The fifty-four chats' : `# A trial of ${CHATS} chats, to try the run itself. Too few to say how good the check-in is.`, '',
-    `${by['one call'].length} chats on the one call, and ${by.live.length} on the live path.${all.length > played.length ? ` ${all.length - played.length} more could not be played: ${all.filter(failed).map((x) => nameOf(x.p)).join('; ')}. They are in the first line of the table, and in no other.` : ''}`, '',
+    `${by['one call'].length} chats on the one call, and ${by.live.length} on the live path.${all.some(failed) ? ` ${all.filter(failed).length} more could not be played: ${all.filter(failed).map((x) => nameOf(x.p)).join('; ')}. They are in the first line of the table, and in no other.` : ''}`, '',
     !missed ? '**No judge was asked, so what only meaning decides is not counted here.**' : missed.length ? `**THE JUDGE IS NOT TO BE BELIEVED on ${[...new Set(missed.map((c) => c.judge))].join(' and ')}.** It was given chats with known faults first, and it was wrong about: ${missed.map((c) => c.name).join('; ')}.` : 'The judge was given chats with known faults first, and was right about all of them.', '',
     ...(unjudged.length ? [`Not judged, and counted by words alone: ${unjudged.join('; ')}.`, ''] : []),
     '| | One call | Target | | Live path |', '| --- | --- | --- | --- | --- |',
@@ -108,6 +120,7 @@ export function thePage(all: Scored[], missed: { judge: string; name: string }[]
     ...THE_MARKS.map(([what, got, target, met]) => `| ${what} | ${by['one call'].length ? got(by['one call']) : ''} | ${target} | ${verdict(met)} | ${by.live.length ? got(by.live) : ''} |`), '',
     '## By way of answering', '', '| | Facts brought out | Repeated | Ended early | Live: facts | Live: repeated |', '| --- | --- | --- | --- | --- | --- |',
     ...ways.map((w) => { const [o, l] = PATHS.map((k) => by[k].filter((x) => x.s.way === w)); const rep = (c: Scored[]) => `${chatsWith(c, (x) => theRepeats(x).repeats.length)} of ${c.length}`; return `| ${w} | ${percent(share(o))} | ${rep(o)} | ${chatsWith(o, (x) => x.m.endedEarly.length)} of ${o.length} | ${percent(share(l))} | ${rep(l)} |`; }), '',
+    ...theRecordsPart(withARecord),
     '## Every fault', '', 'Those of the sheets kept back are in kept-back.md.', '', ...FAULTS, ...all.filter((x) => !x.p.keptBack).flatMap(everyFault), '',
   ].join('\n');
 }
@@ -118,7 +131,7 @@ const asText = (p: APlay) => p.days.map((d, n) => `${p.days.length > 1 ? `Day ${
 async function main() {
   const [folder] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
   const judging = !process.argv.includes('--no-judge');
-  const sheets = new Map([...SHEETS, ...theSheetsKeptBack()].map((s) => [s.key, s]));
+  const sheets = new Map([...SHEETS, ...SHEETS_WITH_A_RECORD.map(withTheRecord), ...theSheetsKeptBack()].map((s) => [s.key, s]));
   const plays = filesIn(folder).map((f) => JSON.parse(fs.readFileSync(f, 'utf8')) as APlay).filter((p) => p.sheet && p.days);
   if (!plays.length) throw new Error('No saved chats were found. Give the folder a run saved them in.');
   const lost = [...new Set(plays.filter((p) => !sheets.has(p.sheet)).map((p) => p.sheet))];
@@ -141,7 +154,7 @@ async function main() {
   fs.writeFileSync(`${out}/kept-back.md`, [...FAULTS, ...scored.filter((x) => x.p.keptBack).flatMap(everyFault)].join('\n'));
   /* Chosen by their names and not by what is in them, the same ten however often they are scored. Three are from the live path. */
   const order = (p: APlay) => crypto.createHash('sha256').update(nameOf(p)).digest('hex');
-  const open = scored.filter((x) => !x.p.keptBack && !failed(x)).map((x) => x.p).sort((a, b) => order(a).localeCompare(order(b)));
+  const open = scored.filter((x) => !x.p.keptBack && !x.s.onRecord && !failed(x)).map((x) => x.p).sort((a, b) => order(a).localeCompare(order(b)));
   const ten = [...open.filter((p) => p.path === 'one call').slice(0, 7), ...open.filter((p) => p.path === 'live').slice(0, 3)].sort((a, b) => order(b).localeCompare(order(a)));
   fs.writeFileSync(`${out}/by-hand.md`, `# Ten chats to mark by hand\n\nFor each, before reading any score: was a question repeated after it was answered, and did it end before the person was done?\n\n${ten.map((p, n) => `## Chat ${n + 1}\n\n${asText(p)}`).join('\n\n')}\n`);
   fs.writeFileSync(`${out}/by-hand-key.json`, JSON.stringify(ten.map((p, n) => { const x = scored.find((y) => y.p === p)!; return { chat: n + 1, from: nameOf(p), repeated: theRepeats(x).repeats, endedEarly: x.m.endedEarly }; }), null, 1));

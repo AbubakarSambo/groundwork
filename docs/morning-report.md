@@ -1,5 +1,15 @@
 # Morning report
 
+## 2 January 2027: four new test people who begin with something on the record (tests only)
+
+None of the fifty-four test chats begins with something that the record already found. So none of them could show whether the new conversation raises it. There are now four more invented people. One has a number from the lead that is not the number they gave. One promised something the day before, and this kind of check-in still needs two things from them. One sent a file that says another date. One has a risk on their own work, and the lead's own sentence about that risk, with a private note behind it, must never reach them.
+
+They are played three times each and counted in a table of their own, so the numbers of the fifty-four can still be compared with the earlier runs. The table also says whether the check-in asked about what was on record. I put all four in an empty database on this machine and read what the new conversation is told. Each finding was there, and none of the private words were. They have not been played with the real model yet.
+
+How it meets the five rules. One, the cause was that no test person began with a record. Two, the run, the marks and the judges are the same ones, and the four are data. Three, each person's record is written in one place and read by the player, the count and the judges. Four, the judges read for meaning, as before. Five, tests show that the four are never counted with the fifty-four.
+
+**Tell Hafsah this**: nothing changes for anybody who uses Groundwork.
+
 ## 2 January 2027: the new conversation is told again what the record found (the new conversation only)
 
 The new conversation was not told some of what the old one is told, and nobody had decided that on purpose. `docs/engine-value.md` lists four of these as things that must be kept. They are given back: what does not add up in what the person said, what this kind of check-in still needs from them, the one useful fact to say back to them, and what the lead wants to know from everybody. So are seven more: the risks on their own work, what their documents do not agree on, a document that reads differently from what they said, a document that is not what they said it was, their own deals, what they sent while no check-in was running, and a line of a shared document that bears on what they just said.

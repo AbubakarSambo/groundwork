@@ -5,6 +5,7 @@
  *
  *   PART=1/5 npx ts-node -T journey/many-chats/run.ts          one part of the chats of one day
  *   PART=days npx ts-node -T journey/many-chats/run.ts         the chats over three days, alone on their database: a day passes for all at once
+ *   PART=record npx ts-node -T journey/many-chats/run.ts       the four people who begin with something on record, counted apart
  *   ONLY=office-freely,clinic-vague                            some of the people, by the keys of their sheets
  *   PLAYS=1                                                     how many times each person is played (3 when it is not said)
  *
@@ -27,7 +28,7 @@ import { RECORDER, recorder, say, wait } from '../whatsapp/the-phone';
 import { aDayPasses } from './a-day-passes';
 import { ADay, ASheet, faultsIn, playedFrom, theSheetsKeptBack } from './a-sheet';
 import type { APlay, APlayedDay } from './marks';
-import { SHEETS } from './sheets';
+import { SHEETS, SHEETS_WITH_A_RECORD } from './sheets';
 
 const OUT = process.env.OUT ?? 'journey/many-chats/out';
 const PLAYS = Number(process.env.PLAYS ?? 3);
@@ -41,7 +42,8 @@ const DAY = 86_400_000;
 const DONE = 'Okay, that is all from me.';
 
 
-async function setUp(prisma: any, s: ASheet, play: number, phone: string) {
+/** One person, with their lead, check-in and whatever was on record before. */
+export async function setUp(prisma: any, s: ASheet, play: number, phone: string) {
   const stamp = crypto.randomBytes(5).toString('hex');
   const now = new Date();
   const month = new Date(Date.now() + 30 * DAY);
@@ -59,11 +61,24 @@ async function setUp(prisma: any, s: ASheet, play: number, phone: string) {
     ...(s.checkIn.kindOfWork ? { kindOfWork: s.checkIn.kindOfWork, kindOfWorkSetBy: 'lead' } : {}), ...(office ? { checkInType: 'office items', checkInTypeConfirmedAt: now } : {}),
     cadence: 'DAILY', cadenceStated: true, workingDays: [0, 1, 2, 3, 4, 5, 6], startsAt: now, endsAt: new Date(Date.now() + 14 * DAY), timelineDays: 14, joinToken: crypto.randomBytes(24).toString('hex'),
   } });
-  await prisma.groundParticipant.create({ data: { groundId: ground.id, userId: lead.id, email: lead.email, partyType: 'INITIATOR', managingOnly: true } });
+  const theLeadsPlace = await prisma.groundParticipant.create({ data: { groundId: ground.id, userId: lead.id, email: lead.email, partyType: 'INITIATOR', managingOnly: true } });
   const [givenName, familyName] = s.person.name.split(' ');
   await prisma.person.create({ data: { organizationId: org.id, linkedUserId: person.id, externalId: person.id, sourceSystem: 'groundwork', userName: person.email, email: person.email, ...(s.channel === 'whatsapp' ? { phone } : {}), givenName, familyName, displayName: s.person.name, syncedAt: now } });
   const participant = await prisma.groundParticipant.create({ data: { groundId: ground.id, userId: person.id, email: person.email, partyType: 'PARTICIPANT', roleAsDescribed: s.person.role, nameGiven: s.person.name, addedByUserId: lead.id, invitedAt: now, notifiedAt: now, acceptedAt: now, joinedAt: now } });
   await prisma.leadContextNote.create({ data: { groundId: ground.id, participantId: participant.id, authorUserId: lead.id, text: s.leadsPrivateNote.text } });
+  const r = s.onRecord;
+  const yesterday = new Date(Date.now() - DAY);
+  if (r?.said) {
+    /* The check-in of the day before, finished, with what they said in it. */
+    const earlier = await prisma.checkIn.create({ data: { groundId: ground.id, participantId: participant.id, sessionNumber: 1, status: 'COMPLETED', availableFrom: yesterday, completedAt: yesterday, patternsAnalyzedAt: yesterday, sessionReadyNotifiedAt: yesterday, openedAnnouncedAt: yesterday, createdAt: yesterday } });
+    const file = r.file ? await prisma.groundDocument.create({ data: { groundId: ground.id, participantId: participant.id, fileName: r.file.name, mimeType: 'application/pdf', content: r.file.content, createdAt: yesterday } }) : null;
+    for (const line of r.said) await prisma.recordEntry.create({ data: { participantId: participant.id, checkInId: earlier.id, type: line.type, text: line.text, createdAt: yesterday, ...(line.documentSays ? { documentSays: line.documentSays, documentSaysId: file?.id } : {}) } });
+  }
+  for (const t of r?.targets ?? []) await prisma.groundObjective.create({ data: { groundId: ground.id, name: t.name, target: t.target, ownerParticipantId: participant.id, setByParticipantId: t.setByThem ? participant.id : theLeadsPlace.id } });
+  if (r?.risk) {
+    const risk = { key: crypto.randomUUID(), says: { toTheLead: r.risk.toTheLead, toTheTeam: r.risk.toTheTeam }, actBy: r.risk.actBy, cost: null, restsOn: null, restsOnShared: true, actsParticipantId: participant.id, writtenOn: yesterday.toISOString(), writtenWith: 'put on record by the run' };
+    await prisma.workItem.create({ data: { groundId: ground.id, kind: 'deal', name: r.risk.item, ownerParticipantId: participant.id, createdAt: yesterday, fields: { _risk: risk } } });
+  }
   return { s, play, phone, org, lead, person, ground, participant, days: [] as APlayedDay[] };
 }
 type AtWork = Awaited<ReturnType<typeof setUp>>;
@@ -74,9 +89,10 @@ async function theChat(prisma: any, jwt: JwtService, model: AnthropicService, at
   const played: APlayedDay = { chat: [], answers: [], stopped: false };
   const now = new Date();
   /* A later day's check-in may have been opened by the product itself. */
-  const there = await prisma.checkIn.findFirst({ where: { participantId: at.participant.id, sessionNumber: n + 1 } });
+  const sessionNumber = n + (s.onRecord?.said ? 2 : 1);
+  const there = await prisma.checkIn.findFirst({ where: { participantId: at.participant.id, sessionNumber } });
   const open = { status: 'NOT_STARTED', availableFrom: new Date(Date.now() - 60_000), sessionReadyNotifiedAt: now, openedAnnouncedAt: now };
-  const checkIn = there ? await prisma.checkIn.update({ where: { id: there.id }, data: open }) : await prisma.checkIn.create({ data: { groundId: at.ground.id, participantId: at.participant.id, sessionNumber: n + 1, ...open } });
+  const checkIn = there ? await prisma.checkIn.update({ where: { id: there.id }, data: open }) : await prisma.checkIn.create({ data: { groundId: at.ground.id, participantId: at.participant.id, sessionNumber, ...open } });
   const over = async () => (await prisma.checkIn.findUnique({ where: { id: checkIn.id }, select: { status: true } })).status === 'COMPLETED';
   const token = jwt.sign(sessionClaims(at.person, 'link') as any);
   const heard = (replies: string[], ms: number | null) => { played.answers.push({ ms }); for (const text of replies) played.chat.push({ ours: true, text }); return replies.join('\n\n'); };
@@ -145,15 +161,16 @@ async function main() {
   if (!process.env.WHATSAPP_APP_SECRET || !/^http:\/\/(127\.0\.0\.1|localhost):/.test(process.env.WHATSAPP_GRAPH_BASE_URL ?? '')) throw new Error('This run needs WHATSAPP_APP_SECRET, and WHATSAPP_GRAPH_BASE_URL set to this machine, so that nothing reaches a phone.');
   if (!/@(127\.0\.0\.1|localhost)[:/]/.test(process.env.DATABASE_URL ?? '')) throw new Error('This run writes invented people, and moves every time on record, so it only runs on a database on this machine.');
   const keptBack = theSheetsKeptBack();
-  const sheets = [...SHEETS, ...keptBack];
+  const sheets = [...SHEETS, ...keptBack, ...SHEETS_WITH_A_RECORD];
   const faults = sheets.flatMap(faultsIn);
   if (faults.length) throw new Error(`These sheets cannot be counted:\n${faults.join('\n')}`);
   const unknown = ONLY.filter((k) => !sheets.some((s) => s.key === k));
   if (unknown.length) throw new Error(`There is no sheet called ${unknown.join(' or ')}.`);
   const overDays = process.env.PART === 'days';
-  const [part, of] = overDays ? [1, 1] : (process.env.PART ?? '1/1').split('/').map(Number);
+  const withARecord = process.env.PART === 'record';
+  const [part, of] = overDays || withARecord ? [1, 1] : (process.env.PART ?? '1/1').split('/').map(Number);
   /* The plays of one person go to different parts, so a part that is slow or fails does not take a whole person with it. */
-  const mine = Array.from({ length: PLAYS }, (_, play) => sheets.filter((s) => (s.way === 'three days') === overDays && (!ONLY.length || ONLY.includes(s.key))).map((s, i) => ({ s, play, i }))).flat().filter(({ play, i }) => (i + play) % of === part - 1);
+  const mine = Array.from({ length: PLAYS }, (_, play) => sheets.filter((s) => (s.way === 'three days') === overDays && !!s.onRecord === withARecord && (!ONLY.length || ONLY.includes(s.key))).map((s, i) => ({ s, play, i }))).flat().filter(({ play, i }) => (i + play) % of === part - 1);
   fs.mkdirSync(`${OUT}/kept-back`, { recursive: true });
   await new Promise<void>((r) => recorder.listen(RECORDER, '127.0.0.1', r));
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error'] });
@@ -186,4 +203,4 @@ async function main() {
   console.log(`${begun.length} chats played, on ${path === 'live' ? 'the live path' : 'the one call'}.`);
   process.exit(0);
 }
-main().catch((e) => { console.error('THE RUN FAILED:', e?.stack ?? e); process.exit(1); });
+if (require.main === module) main().catch((e) => { console.error('THE RUN FAILED:', e?.stack ?? e); process.exit(1); });

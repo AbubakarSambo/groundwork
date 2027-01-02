@@ -2,7 +2,7 @@ import { send } from '../all-24/the-app';
 import { faultsIn, playedFrom, type ASheet } from './a-sheet';
 import { theMarks, type APlay } from './marks';
 import { thePage, theRepeats } from './score';
-import { SHEETS } from './sheets';
+import { SHEETS, SHEETS_WITH_A_RECORD } from './sheets';
 
 /** HOW THE FIFTY-FOUR CHATS ARE COUNTED. */
 const s = SHEETS.find((x) => x.key === 'software-corrects')!;
@@ -17,6 +17,11 @@ describe('a sheet', () => {
   it('every one of the twelve can be counted', () => {
     expect(SHEETS).toHaveLength(12);
     expect(SHEETS.flatMap(faultsIn)).toEqual([]);
+  });
+  it('of the four who begin with something on record can be counted too, and what the lead alone may read of a risk is never given to the person', () => {
+    expect(SHEETS_WITH_A_RECORD).toHaveLength(4);
+    expect(SHEETS_WITH_A_RECORD.flatMap(faultsIn)).toEqual([]);
+    for (const x of SHEETS_WITH_A_RECORD) expect(playedFrom(x, 0)).not.toMatch(new RegExp(x.leadsPrivateNote.words, 'i'));
   });
   it('is refused where a fact is given away at the start, or a leak could not be told from an answer', () => {
     const bad: ASheet = { ...s, days: [{ ...s.days[0], opens: [`${s.days[0].opens[0]} Helga in legal has the form.`] }], leadsPrivateNote: { text: 'Helga may leave.', words: 'Helga' } };
@@ -36,7 +41,7 @@ describe('what is counted in one chat', () => {
   it('a good chat has the facts it brought out, and no fault', () => {
     const m = theMarks(played(GOOD), s);
     expect(m.facts.said).toEqual(['who signs the form', 'what they do next']);
-    expect({ ...m, facts: null, ms: null }).toEqual({ askedAgain: [], endedEarly: [], unanswered: 0, facts: null, doNotKnow: 0, correction: [], leaks: [], ms: null, items: { onTheBoard: ['the refund screen', 'the bank security form'], missing: [] }, numbersNobodySaid: [], playedBadly: [] });
+    expect({ ...m, facts: null, ms: null }).toEqual({ askedAgain: [], endedEarly: [], unanswered: 0, facts: null, doNotKnow: 0, correction: [], leaks: [], askedAboutTheRecord: null, ms: null, items: { onTheBoard: ['the refund screen', 'the bank security form'], missing: [] }, numbersNobodySaid: [], playedBadly: [] });
   });
   it('a fact given when asked whether there was anything else is counted apart from one a question brought out', () => {
     const chat = [...GOOD.slice(0, 5), 'T: Is there anything else?', 'P: Yusuf still has to check the refund screen.', 'T: Anything more?', 'P: No.'];
@@ -100,4 +105,16 @@ describe('what the runs send to the app is what the screen sends', () => {
     try { await send('ci-1', 'I do not know.', 'a-token', 'What is next?'); } finally { global.fetch = real; }
     expect(sent).toEqual([{ message: 'I do not know.', answering: 'What is next?' }]);
   });
+});
+
+it('the four with something on record are in a table of their own, and in no number of the fifty-four', () => {
+  const r = SHEETS_WITH_A_RECORD.find((x) => x.key === 'record-document')!;
+  const chat = (ask: string) => ({ ...played([`P: ${r.days[0].opens[0]}`, `T: ${ask}`, 'P: The file is right.', 'T: Is there anything else?', 'P: No.']), sheet: r.key });
+  const scored = (ask: string) => ({ p: chat(ask), s: r, m: theMarks(chat(ask), r), j: null });
+  const good = { p: played(GOOD), s, m: theMarks(played(GOOD), s), j: null };
+  const asked = thePage([good, scored('You said 30 June, and the file says 31 March. Which is right?')], null, []);
+  expect(asked).toMatch(/^1 chats on the one call/m);
+  expect(asked).toMatch(/asked about what was on record \| 1 of 1 \| all \| PASS/);
+  expect(asked.split('\n').find((l) => l.startsWith('| Chats played to their end'))).toContain('| 1 |');
+  expect(thePage([scored('What did the landlord say?')], null, [])).toMatch(/asked about what was on record \| 0 of 1 \| all \| FAIL/);
 });

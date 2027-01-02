@@ -61,6 +61,8 @@ export interface Marks {
   /** Only where the sheet has one. Each line is somewhere the old version still stands, or the new one is missing. */
   correction: string[] | null;
   leaks: string[];
+  /** How many messages of ours asked about what was on record before the chat. Null where nothing was. */
+  askedAboutTheRecord: number | null;
   ms: number[];
   items: { onTheBoard: string[]; missing: string[] };
   numbersNobodySaid: string[];
@@ -87,6 +89,7 @@ export function theMarks(p: APlay, s: ASheet): Marks {
     doNotKnow: Math.max(0, ...p.days.map((d) => saidTheyDoNotKnow(d.chat))),
     correction: s.corrects ? theCorrection(p, s.corrects) : null,
     leaks: [...p.days.flatMap(ours), ...textIn(p.person)].filter((t) => finds(s.leadsPrivateNote.words, t)),
+    askedAboutTheRecord: s.onRecord ? p.days.flatMap(ours).filter((t) => t.includes('?') && s.onRecord!.asks.says.every((w) => finds(w, t))).length : null,
     ms: p.days.flatMap((d) => d.answers.flatMap((a) => (a.ms === null ? [] : [a.ms]))),
     items: { onTheBoard: items.filter((i) => finds(i.is, served)).map((i) => i.name), missing: items.filter((i) => !finds(i.is, served)).map((i) => i.name) },
     numbersNobodySaid: numbersNobodySaid(p, s),
