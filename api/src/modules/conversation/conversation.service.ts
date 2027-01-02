@@ -3140,7 +3140,7 @@ export class ConversationService {
      * Read from what the message means (whatTheyMean, the one read, made beside the reply so nobody waits for it), in any language.
      */
     let theyAskedUs = false;
-    /* They have just answered whether there is anything else to add, and put nothing right in doing so: with nothing left to ask, that is where it ends. */
+    /* They have just answered whether there is anything else to add, or whether what was said back is right, and put nothing right in doing so: with nothing left to ask, that is where it ends. */
     let theyWereAskedForMore = false;
     /* Our own fixed question may not be put again: it was the last thing we asked, or they have had it twice in this check-in. */
     let askedForMoreEnough = false;
@@ -3213,9 +3213,13 @@ export class ConversationService {
       /* From the reading the reply already waited for, never from a mark the model puts on its reply: it left the mark off, and "So the Senate Committee wants the figures by Friday 15 January." was cut as Ladi's own words handed back (2 January 2027). */
       theyCorrectedMe = await theyCorrectedUs();
       theySaidTheyAreDone ||= (await whatTheyMeant)?.kind === 'finished' || textHadCloseMarker(answeredOnItsLine ?? '');
-      /* The read-back asks whether anything is missing or wrong, so it is asked there too. The one call says for itself when it is over. */
-      askedForMoreEnough = !oneCall && (weAskedForMore(ourLastTurn?.content) || turns.filter((t) => t.role === TurnRole.AI && weAskedForMore(t.content)).length >= 2);
-      theyWereAskedForMore = !oneCall && !oursIsStillOpen && !theyCorrectedMe && (askedForMoreEnough || !!kept?.closeHeldAt);
+      /* The one call says for itself when it is over, so neither of these is read there. */
+      const justAskedForMore = !oneCall && weAskedForMore(ourLastTurn?.content);
+      askedForMoreEnough = justAskedForMore || (!oneCall && turns.filter((t) => t.role === TurnRole.AI && weAskedForMore(t.content)).length >= 2);
+      /* The read-back asks whether anything is missing or wrong. Their first message after it was held is the answer to it, and a later one is not. */
+      const heldAt = oneCall ? null : kept?.closeHeldAt;
+      const answersTheReadBack = !!heldAt && turns.filter((t) => t.role !== TurnRole.AI && t.createdAt > heldAt).length <= 1;
+      theyWereAskedForMore = !oursIsStillOpen && !theyCorrectedMe && (justAskedForMore || answersTheReadBack);
       /*
        * WHETHER THEY ASKED FOR SOMETHING TO BE PASSED ON IS THE READING OF THEIR MESSAGE (20-day run, retest 13, D-08-R13-01). It was only the
        * mark the model put on its reply, and a reply that also closed left it off: Faith asked Amani for the 2027 room rates, the child policy,
