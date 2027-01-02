@@ -36,10 +36,10 @@ export const THE_ONE_TURN_SCHEMA = {
     /* The list is written before the question, and the question before the message, so each follows from the one before it. */
     propertyOrdering: ['they_mean', 'items', 'now_known', 'not_answered', 'they_asked_you', 'corrected_you', 'pass_it_on', 'ends', 'next', 'reply'],
     properties: {
-      they_mean: { type: 'string', description: 'What their last message means, read beside your last question and the whole conversation, in one plain sentence.' },
+      they_mean: { type: 'string', description: 'What their last message means, read beside your last question, in one plain sentence.' },
       items: {
         type: 'array',
-        description: 'Everything they are handling, one entry for each separate thing, written from the whole conversation. Two names for one thing are one entry.',
+        description: 'Everything they are handling, from the whole conversation. Two names for one thing are one entry.',
         items: {
           type: 'object',
           properties: {
@@ -59,16 +59,16 @@ export const THE_ONE_TURN_SCHEMA = {
                 required: ['words'],
               },
             },
-            not_known: { type: 'array', items: { type: 'string' }, description: 'What they said they do not know, each part of the question they said it to, or that there is none of yet. Never asked again.' },
-            still_open: { type: 'array', items: { type: 'string' }, description: 'Each part of what is worth knowing about it that none of their messages gives, in any words, and nothing on the record gives, what holds it up first. Leave out what they cannot say, and whatever they would have to know that to answer: somebody who does not know what happens next with it is not asked what is in its way. Empty only when it is finished, is not theirs, is a part of their job rather than a piece of work (such as looking after the stores), or all of that is known.' },
+            not_known: { type: 'array', items: { type: 'string' }, description: 'What they said they do not know, or that there is none of yet.' },
+            still_open: { type: 'array', items: { type: 'string' }, description: 'Each part worth knowing that neither they nor the record have given, what holds it up first. Leave out what they cannot say, and what they would have to know that to answer. Empty when it is finished, is not theirs, or is a part of their job rather than a piece of work, such as looking after the stores.' },
           },
           required: ['id', 'item', 'known', 'not_known', 'still_open'],
         },
       },
-      now_known: { type: 'array', items: { type: 'string' }, description: 'Each line under ON AN EARLIER DAY THEY SAID THEY DO NOT KNOW THESE that a message of theirs today answers, copied exactly as it stands there. Saying again that they do not know is not an answer. Empty when there is none.' },
+      now_known: { type: 'array', items: { type: 'string' }, description: 'Each line under ON AN EARLIER DAY THEY SAID THEY DO NOT KNOW THESE that a message of theirs today answers, copied exactly. Saying again that they do not know is not an answer.' },
       not_answered: {
         type: 'array',
-        description: 'Each question in ALREADY ASKED that none of their messages answers, such as one they passed over to tell you about something else. "I do not know", "not yet" and "none" are answers. Empty when there is none.',
+        description: 'Each question in ALREADY ASKED that they passed over. "I do not know", "not yet" and "none" are answers.',
         items: {
           type: 'object',
           properties: { item: { type: 'string', description: 'The id, as it stands there.' }, asks: { type: 'string', enum: [...WHAT_A_QUESTION_ASKS], description: 'What it asked, as it stands there.' } },
@@ -81,18 +81,18 @@ export const THE_ONE_TURN_SCHEMA = {
       ends: {
         type: 'string',
         enum: ['no', 'they_said_they_are_done', 'they_had_nothing_to_add'],
-        description: 'they_said_they_are_done: they told you to finish or that they are finished. they_had_nothing_to_add: you asked whether there is anything else, and they said there is not, or you asked it twice in a row and neither answer told you anything new. Anything else is no, including an answer that tells you something more, saying again what you already have, saying what their job is, "I do not know", "not yet", "none", waiting for somebody, and asking when or how this ends.',
+        description: 'they_said_they_are_done: they told you to finish or that they are finished. they_had_nothing_to_add: you asked whether there is anything else, and they said there is not, or you asked it twice in a row and neither answer told you anything new. Anything else is no, including an answer that tells you something more, "I do not know", "none", waiting for somebody, saying what their job is, and asking when or how this ends.',
       },
       next: {
         type: 'object',
         description: 'The question your message asks, taken from still_open, or from not_answered when nothing else is open.',
         properties: {
           item: { type: 'string', description: 'The id of the thing it is about. Empty when it is about none of them.' },
-          asks: { type: 'array', items: { type: 'string', enum: [...WHAT_A_QUESTION_ASKS] }, description: 'What it asks for. which_is_right when it puts two things that do not agree to them, or asks about a document that reads differently. anything_else when it asks openly what else there is. nothing when the message asks no question.' },
+          asks: { type: 'array', items: { type: 'string', enum: [...WHAT_A_QUESTION_ASKS] }, description: 'What it asks for. which_is_right when two things do not agree, or a document reads differently. anything_else when it asks openly what else there is. nothing when the message asks no question.' },
         },
         required: ['item', 'asks'],
       },
-      reply: { type: 'string', description: 'The message to send them, and nothing else. It asks the question in next. When the check-in ends it asks nothing.' },
+      reply: { type: 'string', description: 'The message to send them. It asks the question in next, and when the check-in ends it asks nothing.' },
     },
     required: ['they_mean', 'items', 'now_known', 'not_answered', 'they_asked_you', 'corrected_you', 'pass_it_on', 'ends', 'next', 'reply'],
   },
