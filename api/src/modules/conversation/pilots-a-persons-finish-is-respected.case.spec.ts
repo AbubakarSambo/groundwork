@@ -126,7 +126,7 @@ describe('a question already answered is not asked again', () => {
 });
 
 import { asksAboutWhatTheyCorrected } from './asked-twice-and-told-no-twice';
-import { theModelSaidTheyCorrectedIt, stripCloseMarker, A_CORRECTION_IS_NOT_A_SCOLDING, THEY_CORRECTED_ME_MARKER } from './prompt-library';
+import { aCheckIn } from './__fixtures__/a-check-in-with-a-stand-in-model';
 
 /* Comments are taken out before anything is matched, so a sentence in a comment cannot satisfy a check (a-guard-that-a-comment-satisfies-is-not-a-guard). */
 const withoutComments = (t: string): string => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
@@ -135,25 +135,36 @@ const withoutComments = (t: string): string => t.replace(/\/\*[\s\S]*?\*\//g, ''
 describe('a correction in the chat is taken, and the corrected thing is not asked again (Hafsah’s principle)', () => {
   const LAST = 'For the title search you mentioned, what have you done to unblock it so far?';
   const DAVID = 'I told you, the title search came back yesterday. It is not blocked.';
-  it('the model reads whether they corrected it, and marks its reply; the mark is never shown (D-02-R7-01)', () => {
-    expect(A_CORRECTION_IS_NOT_A_SCOLDING).toContain(THEY_CORRECTED_ME_MARKER);
-    const reply = `So the genset tripped on Thursday 14 January, not the 21st. Who is checking the reefers? ${THEY_CORRECTED_ME_MARKER}`;
-    expect(theModelSaidTheyCorrectedIt(reply)).toBe(true);
-    expect(theModelSaidTheyCorrectedIt('Who is checking the reefers?')).toBe(false);
-    expect(stripCloseMarker(reply).text).toBe('So the genset tripped on Thursday 14 January, not the 21st. Who is checking the reefers?');
-    expect(stripCloseMarker('Who is checking it? <<THEY_CORRECTED_ME>>').text).toBe('Who is checking it?');
-  });
   it('the unblock question, and its follow-up for a date, are caught; a question about something else is not', () => {
     expect(asksAboutWhatTheyCorrected(DAVID, 'Thanks. What have you done to unblock the title search?', LAST)).toBe(true);
     expect(asksAboutWhatTheyCorrected(DAVID, 'Understood. What is the date you will have an answer by?', LAST)).toBe(true);
     expect(asksAboutWhatTheyCorrected(DAVID, 'Good. What is left on the Lakeview lease documents?', LAST)).toBe(false);
   });
-  it('the conversation takes the correction before anything else is checked', () => {
-    const src = withoutComments(readFileSync(join(__dirname, 'conversation.service.ts'), 'utf8'));
-    expect(src).toContain('theyCorrectedMe = theModelSaidTheyCorrectedIt(rawReply);');
-    expect(src).toContain('if (theyCorrectedMe && asksAboutWhatTheyCorrected(message, screened.text, theAskTheyCorrected)) {');
-    /* The say-back of a correction is not their answer handed back, so the guard against that leaves it (D-02-R7-01). */
-    expect(src).toContain('if (!anOfferIsBeingMade && !theyCorrectedMe && !theyAskedUs && opensByRepeatingThem(message, screened.text) && styleAndRepeats) {');
+
+  /* Ladi put the date right, the acceptance was written twice and cut twice, and only "What specifically do they want?" was sent (2 January 2027). */
+  const ACCEPTED = 'So the Senate Committee wants the figures by Friday 15 January. What specifically do they want?';
+  const ladi = async (kind: string | null, writes = ACCEPTED) => {
+    const h = aCheckIn([writes], {}, { user: { firstName: 'Ladi', lastName: 'Danjuma' } });
+    const s: any = h.service;
+    const turns: any[] = [
+      { id: 'a0', role: 'AI', content: 'Which letters, hearings, petitions, or bills are you tracking now?' },
+      { id: 'b0', role: 'PERSON', content: 'The Senate Committee on Trade wrote to Kanem Sugar today. They want our production figures for 2026 by Wednesday 13 January. I sent the letter to headquarters this morning.' },
+      { id: 'a1', role: 'AI', content: 'Which chamber is this coming from?' },
+    ];
+    s.prisma.conversationTurn.findMany = jest.fn(async (q: any) => turns.filter((t) => !q?.where?.role || t.role === q.where.role).map((t) => ({ createdAt: new Date(), ...t })));
+    s.whatTheyMean = jest.fn(async () => { if (kind === 'fails') throw new Error('the reading failed'); return kind ? { kind } : null; });
+    s.whatTheirCorrectionChanged = jest.fn(async () => '');
+    const out: any = await s.sendMessage('ci1', 'user-1', 'You have the date wrong. The Senate Committee wants the figures by Friday 15 January, not Wednesday 13 January.');
+    return { reply: out.reply as string, read: s.whatTheyMean.mock.calls.length as number };
+  };
+  it('the acceptance reaches the person, though the model puts no mark on its reply', async () => {
+    expect((await ladi('correction')).reply).toBe(ACCEPTED);
+  });
+  it('the same words handed back to somebody who corrected nothing still come out, and so they do where the reading failed', async () => {
+    for (const kind of ['update', null, 'fails']) expect((await ladi(kind)).reply).toBe('What specifically do they want?');
+  });
+  it('and the message is read no more often for it', async () => {
+    expect((await ladi('correction')).read).toBe((await ladi('update')).read);
   });
 });
 

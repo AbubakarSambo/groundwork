@@ -200,20 +200,6 @@ export const OPEN_WITH_SOMETHING_THEY_DO_NOT_ALREADY_HAVE = [
  * information: it says what they have already told you, so use it in the next question.
  */
 /**
- * THE MODEL SAYS THEY CORRECTED IT, THE WAY IT SAYS IT ASKED THE ROLE (D-02-R7-01, 20-day run, retest 8). Whether a message corrects
- * Groundwork was read with a list of phrases ("I told you", "that is wrong", "it was David, not Otieno"); "It wasn't the 21st, that's next
- * week" was not on it, so the say-back the first principle asks for was cut as their own words handed back. The model reads the message
- * and writes this mark; anything in double square brackets is machinery and never shown (MACHINERY below).
- */
-export const THEY_CORRECTED_ME_MARKER = '[[THEY_CORRECTED_ME]]';
-const ANY_BRACKETING_OF_THE_CORRECTION_MARKER = /[[<({|]{1,2}\s*THEY_CORRECTED_ME\s*[\]>)}|]{1,2}/i;
-
-/** Did the model mark this reply as the one answering a correction? Read on its own words before anything strips them. */
-export function theModelSaidTheyCorrectedIt(raw: string | null | undefined): boolean {
-  return ANY_BRACKETING_OF_THE_CORRECTION_MARKER.test(raw ?? '');
-}
-
-/**
  * THE MODEL SAYS IT WAS ASKED TO PASS SOMETHING ON, THE WAY IT SAYS IT IS CLOSING (20-day run, retest 11, D-08-R11-02 and D-02-R9-01). The
  * check-in offered in its own words to send Nia's request to Amani, and nothing kept the offer: her "Yes please, send it to her like that."
  * found nothing waiting, and was asked "Who should I send this to?". Now the check-in never offers in its own words. It writes this mark, and
@@ -232,8 +218,6 @@ export const A_CORRECTION_IS_NOT_A_SCOLDING = [
   'No "my apologies", no "my mistake", no "you are right", no explaining yourself. They do not want an apology, they want the conversation to move.',
   /* D-02-R3-01 (20-day run, retest 3): Achieng said "That date is wrong, Musa sent them on Wednesday the 13th" and the reply went straight on to overtime, so she could not tell it was heard. A correction that holds up is said back (CLAUDE.md, the first principle). */
   'Say back in one plain sentence what is right now, in their words, such as "So the papers went to the insurer on Wednesday 13 January." Then use it: ask about something you do not already have.',
-  /* D-02-R7-01 (20-day run, retest 8): Achieng's "It wasn't the 21st, that's next week. It was this past Thursday, the 14th." got "Got it." The guard against opening with their own words took the say-back out, because nothing told it this was a correction. The model reads that; the mark carries it to the guard. */
-  `On the turn they correct you, write ${THEY_CORRECTED_ME_MARKER} at the very end of your reply. Nobody reads it; it is how Groundwork knows your first sentence is the say-back of a correction and not their answer handed back.`,
   'If they say you already told them something, you did: do not ask for it again in other words. Ask for the next thing.',
   /* D-305A (20-day run, day 01): Halima, who was quoting, said "Nobody ever said 16 January, that came from you", and was asked twice to send her updated quote. */
   'IF THEY SAY A DATE, A NUMBER OR A WORD CAME FROM YOU, READ THIS CONVERSATION. Where you said it first and they never did, it was yours: drop it, use theirs, and say so in one plain sentence. Never put to them a date nobody in the conversation or a shared document gave.',
@@ -368,10 +352,10 @@ export function stripCloseMarker(reply: string): { text: string; hadMarker: bool
   const said = reply ?? '';
   const hadMarker = ANY_BRACKETING_OF_THE_MARKER.test(said);
   ANY_BRACKETING_OF_THE_MARKER.lastIndex = 0;
-  const roleMark = theModelSaidItAskedTheRole(said) || theModelSaidTheyCorrectedIt(said) || theModelSaidPassItOn(said);
+  const roleMark = theModelSaidItAskedTheRole(said) || theModelSaidPassItOn(said);
   if (!hadMarker && !roleMark && !MACHINERY.test(said)) { MACHINERY.lastIndex = 0; return { text: reply, hadMarker: false }; }
   MACHINERY.lastIndex = 0;
-  const text = said.replace(ANY_BRACKETING_OF_THE_MARKER, '').replace(ANY_BRACKETING_OF_THE_ROLE_MARKER, '').replace(new RegExp(ANY_BRACKETING_OF_THE_CORRECTION_MARKER.source, 'gi'), '').replace(new RegExp(ANY_BRACKETING_OF_THE_PASS_IT_ON_MARKER.source, 'gi'), '').replace(MACHINERY, '').replace(/\n{3,}/g, '\n\n').trim();
+  const text = said.replace(ANY_BRACKETING_OF_THE_MARKER, '').replace(ANY_BRACKETING_OF_THE_ROLE_MARKER, '').replace(new RegExp(ANY_BRACKETING_OF_THE_PASS_IT_ON_MARKER.source, 'gi'), '').replace(MACHINERY, '').replace(/\n{3,}/g, '\n\n').trim();
   ANY_BRACKETING_OF_THE_ROLE_MARKER.lastIndex = 0;
   ANY_BRACKETING_OF_THE_MARKER.lastIndex = 0;
   return { text, hadMarker };

@@ -1,6 +1,6 @@
 import { houseStyle, type ChatTurn } from './anthropic.service';
 import { SESSION_CLOSE_MARKER } from './the-close-marker';
-import { PASS_IT_ON_MARKER, THEY_CORRECTED_ME_MARKER } from './prompt-library';
+import { PASS_IT_ON_MARKER } from './prompt-library';
 import { acrossTheirSessions, nothingYet, type Claim, type WhatWeHave } from './what-we-have-so-far';
 import type { AField } from './what-a-complete-answer-holds';
 
@@ -232,7 +232,7 @@ export async function theOneTurn(model: TheModel, given: WhatTheOneTurnIsGiven):
   return {
     raw: [
       houseStyle(turn.reply.replace(SESSION_CLOSE_MARKER, '').trim()),
-      turn.corrected_you === true ? THEY_CORRECTED_ME_MARKER : '', turn.pass_it_on === true ? PASS_IT_ON_MARKER : '', ends ? SESSION_CLOSE_MARKER : '',
+      turn.pass_it_on === true ? PASS_IT_ON_MARKER : '', ends ? SESSION_CLOSE_MARKER : '',
     ].filter(Boolean).join(' '),
     items: (Array.isArray(turn.items) ? turn.items : []).filter((i: any) => String(i?.id ?? '').trim() && String(i?.item ?? '').trim()).map((i: any) => ({
       id: String(i.id).trim(), item: String(i.item).trim(), notKnown: strings(i.not_known), stillOpen: strings(i.still_open),

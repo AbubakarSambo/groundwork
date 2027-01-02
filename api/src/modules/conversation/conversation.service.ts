@@ -102,7 +102,7 @@ import { theCheckInItWaitsOn } from './which-check-in-it-waits-on';
 import { theDayTheyMeant } from '../grounds/when-a-handoff-is-due';
 import { aWaitOnOneself } from '../board/a-thing-is-not-somebody';
 import { BLOCKER_TRACE_PROMPT, BLOCKER_TRACE_PROMPT_KEY, BLOCKER_TRACE_SCHEMA, theChainFrom, theInputKey, theRecordForTheModel, theTraceTheRecordSupports, type TheModelsTrace } from './where-the-blocker-started';
-import { buildScenarioPackForParty, VOCABULARY_RULE, A_CORRECTION_IS_NOT_A_SCOLDING, OPEN_WITH_SOMETHING_THEY_DO_NOT_ALREADY_HAVE, SESSION_CLOSE_MARKER, stripCloseMarker, ASKED_THE_ROLE_MARKER, theModelSaidItAskedTheRole, theModelSaidTheyCorrectedIt, theModelSaidPassItOn, buildIntakeBlock, EXPECTATION_PROMPT, EXPECTATION_SCHEMA, ALIGNMENT_PROMPT, ALIGNMENT_SCHEMA, OBJECTION_PROMPT, OBJECTION_SCHEMA } from './prompt-library';
+import { buildScenarioPackForParty, VOCABULARY_RULE, A_CORRECTION_IS_NOT_A_SCOLDING, OPEN_WITH_SOMETHING_THEY_DO_NOT_ALREADY_HAVE, SESSION_CLOSE_MARKER, stripCloseMarker, ASKED_THE_ROLE_MARKER, theModelSaidItAskedTheRole, theModelSaidPassItOn, buildIntakeBlock, EXPECTATION_PROMPT, EXPECTATION_SCHEMA, ALIGNMENT_PROMPT, ALIGNMENT_SCHEMA, OBJECTION_PROMPT, OBJECTION_SCHEMA } from './prompt-library';
 import { GroundworkEvents, CheckInCompletedEvent, BlockerEvent, CommitmentsSettledEvent, type AssessmentReadyEvent, type SetupReadEvent } from '../../common';
 import { onlyWhatWeCouldRead } from '../documents/a-document-we-could-not-read-is-not-a-source';
 import { recordRoundCompletion } from '../grounds/round-completion';
@@ -3105,7 +3105,7 @@ export class ConversationService {
     let hadCloseMarker = false;
     /* Whether this turn asked them to confirm their role, as the model itself marked it (theModelSaidItAskedTheRole). Saved on the turn. */
     let itAskedTheRole = false;
-    /* Whether the model read their message as a correction of what Groundwork said (THEY_CORRECTED_ME_MARKER): its say-back is not their words handed back. */
+    /* Whether their message corrects what Groundwork said, as it was read (whatTheyMean): its say-back is not their words handed back. */
     let theyCorrectedMe = false;
     /* Whether they asked for something to be passed on, as the model marked it (theModelSaidPassItOn): the one carry says it back below. */
     let passItOn = false;
@@ -3171,7 +3171,8 @@ export class ConversationService {
        */
       const line = offerAnswered.forTheModel || offerAnswered.weSay || answeringAnOffer || askedToFinish([message]) ? null : how.line;
       /* A correction is written before the reply that speaks of it, and the reply is told what was written. A door that read the message knows it is one already; in the app the draft is begun meanwhile, and begun again. */
-      const itIsACorrection = async () => !answeredOnItsLine && !(checkIn as any).isSetup && ((await whatTheyMeant)?.kind === 'correction' || !!heard?.correctedYou);
+      const theyCorrectedUs = async () => !answeredOnItsLine && ((await whatTheyMeant)?.kind === 'correction' || !!heard?.correctedYou);
+      const itIsACorrection = async () => !(checkIn as any).isSetup && (await theyCorrectedUs());
       const putItRightFirst = async () => { systemNow = `${theSystem}\n\n${await this.whatTheirCorrectionChanged(checkIn as any, personTurn.id, message)}`; this.setThePromptForThisTurn(checkIn.id, systemNow); };
       const aDoorReadIt = !line?.waits() && !!(await theReadingAlreadyMade(message)?.catch(() => null))?.means;
       if (aDoorReadIt && await itIsACorrection()) await putItRightFirst();
@@ -3206,7 +3207,8 @@ export class ConversationService {
       /* Read on the model's own words, before anything strips its marks: whether it says this reply asked the role (N-ROLE-ASKED). */
       itAskedTheRole = theModelSaidItAskedTheRole(rawReply);
       itWasStillAsking = !textHadCloseMarker(rawReply) && stillAsking(forHumans(rawReply));
-      theyCorrectedMe = theModelSaidTheyCorrectedIt(rawReply);
+      /* From the reading the reply already waited for, never from a mark the model puts on its reply: it left the mark off, and "So the Senate Committee wants the figures by Friday 15 January." was cut as Ladi's own words handed back (2 January 2027). */
+      theyCorrectedMe = await theyCorrectedUs();
       /*
        * WHETHER THEY ASKED FOR SOMETHING TO BE PASSED ON IS THE READING OF THEIR MESSAGE (20-day run, retest 13, D-08-R13-01). It was only the
        * mark the model put on its reply, and a reply that also closed left it off: Faith asked Amani for the 2027 room rates, the child policy,
