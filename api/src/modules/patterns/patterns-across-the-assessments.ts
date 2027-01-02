@@ -29,6 +29,7 @@
  * words, and where.
  */
 import { inWords } from '../../common/how-long-a-check-in-takes';
+import { inOurVoice } from '../reports/what-the-record-shows-over-time';
 import { aPromiseOfTheirOwn, whenItWasSaid, type AnItem, type TheAssessment } from '../conversation/the-assessment';
 
 export type APatternKey =
@@ -440,18 +441,24 @@ function thePatternsFor(participantId: string, name: string, seen: AnAssessmentS
   return found.filter((p): p is APatternAcrossAssessments => !!p);
 }
 
+/** What they promised, said to them after "you": as what they would do, or in their own words where it cannot be said so. */
+const saidTheyWould = (promise: string, name: string): string => {
+  const clause = inOurVoice(promise, 'you', name);
+  return clause ? `said you would ${clause}.` : `said ${quote(promise)}`;
+};
+
 /** What the record cannot settle, as the next check-in's questions to this person: their own items, in their words. */
 function whatToAskNextTime(name: string, seen: AnAssessmentSeen[]): string[] {
   const promises = thePromisesRead(seen);
   const claims = theClaimsRead(seen);
   const out: string[] = [];
-  for (const r of promises.notMentioned) out.push(`You said you would ${thePromise(r.due).replace(/^I will /i, '').replace(/\.$/, '')}. What happened with it?`);
+  for (const r of promises.notMentioned) out.push(`You ${saidTheyWould(thePromise(r.due), name)} What happened with it?`);
   const latest = answered(seen).slice(-1)[0];
   /* What they said last time that matters, put back to them to confirm (Hafsah's corrections, change 2c): each wait still open and
      each promise of their own. Where it was recorded wrong, their answer corrects it, like any claim. */
   for (const p of ((latest?.assessment.promises ?? []) as AnItem[]).filter(aPromiseOfTheirOwn)) {
-    const what = (text(p.clear) || text(p.action)).replace(/^I will /i, '').replace(/\.$/, '');
-    if (what) out.push(`Last time you said you would ${lowerFirst(what)}. Did it happen?`);
+    const what = text(p.clear) || text(p.action);
+    if (what) out.push(`Last time you ${saidTheyWould(what, name)} Did it happen?`);
   }
   for (const b of ((latest?.assessment.blockers ?? []) as AnItem[])) {
     if (b.status !== 'CLEARED' && text(b.words)) out.push(`Last time you said ${quote(text(b.words))} Is that still where it stands?`);

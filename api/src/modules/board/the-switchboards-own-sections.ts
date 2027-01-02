@@ -279,13 +279,16 @@ export function thatWaitsOn(d: { what: string; onLabel?: string | null; onPartic
   return ` That waits on ${inASentence(on)}.`;
 }
 
+/** The name of the one who made a promise, the reader's own name included, or null where this reader may not read it. */
+const theMakerOf = (participantId: string, r: WhoIsReading): string | null => (participantId === r.meId ? r.myNames?.[0] : r.nameOf(participantId)) ?? null;
+
 /** What a person committed to, as the end of a sentence, or null when it cannot be said in our voice. */
-const clauseOf = (c: ACommitment, r?: WhoIsReading): string | null => {
+const clauseOf = (c: ACommitment, r?: WhoIsReading, maker: string | null = r && c.participantId ? theMakerOf(c.participantId, r) : null): string | null => {
   /* "me" in a promise about themselves is "you" to the person and "them" to anybody else (request 123, item 9). */
   /* The promise as the clear action the record keeps, where it keeps one: George Omondi's row kept "Within a week of receiving it." as its
      words and "Pay the Mto Mawe pump supplier within a week of finance receiving the invoice" as its action, and the board said "George
      Omondi committed to within a week of receiving it." (D-17-R2-01). */
-  const clause = inOurVoice(String(c.action ?? '').trim() || c.text, r?.meId && c.participantId === r.meId ? 'you' : 'them');
+  const clause = inOurVoice(String(c.action ?? '').trim() || c.text, r?.meId && c.participantId === r.meId ? 'you' : 'them', maker);
   return clause && r ? theReaderSaidAsYou(clause, r.myNames) : clause;
 };
 
@@ -293,8 +296,8 @@ const clauseOf = (c: ACommitment, r?: WhoIsReading): string | null => {
  * A promise as the end of "<who> committed to ...", for a reader: "send a photo of the delivery sheets on
  * Friday". The same rule the work plan says it by (request 123 item 9), for "Who owns what" (request 130 b).
  */
-export function whatTheyCommittedTo(text: string, participantId: string | null, meId: string | null, myNames?: string[], action?: string | null): string | null {
-  return clauseOf({ text, action, participantId } as ACommitment, { meId, myNames } as WhoIsReading);
+export function whatTheyCommittedTo(text: string, participantId: string | null, meId: string | null, myNames?: string[], action?: string | null, maker: string | null = null): string | null {
+  return clauseOf({ text, action, participantId } as ACommitment, { meId, myNames } as WhoIsReading, maker);
 }
 
 /* ------------------------------------------------------------------------------------------------
@@ -337,6 +340,7 @@ export function theWorkPlan(
       const who = c.participantId ? whoIs(r, c.participantId) : null;
       const says = aCommitmentSaid({
         who: who ?? 'Somebody',
+        maker: c.participantId ? theMakerOf(c.participantId, r) : null,
         /* Without their words, the row says what was promised in Groundwork's own words, from the promise as a clear action ("committed to
            check the papers for the two vessels ..."), never in quotation marks: Hafsah's decision of 22 November, an admin outside reads a
            summary (D-216). */

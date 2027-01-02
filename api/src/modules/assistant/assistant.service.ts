@@ -96,6 +96,7 @@ import { DependencyStatus, Prisma } from '@prisma/client';
 import { aQuestionAskedAboutARequest, aQuestionSaidBack, aQuestionSent, aQuestionNotSent, WHICH_REQUEST_TO_ASK_ABOUT, NOTHING_TO_ASK_ABOUT, HOURS_TAKE_NO_QUESTION, WHAT_IS_YOUR_QUESTION } from '../suites/an-approver-asks-by-saying-so';
 import { HOW_DO_I_CAN_BE_ASKED, whatYouCanAskSaid, WHAT_YOU_CAN_DO_AS_A_COLLEAGUE, WHAT_YOU_CAN_DO_TOOL, whatYouCanDoForTheModel } from './what-you-can-ask-here';
 import { route, whatICanDoWith, itIsAHello, Lane } from './the-router-is-deterministic';
+import { withoutItsMaker } from '../conversation/what-they-said-they-would-do-next';
 import { aPromiseAsASentence, whatTheyWouldDo } from './a-promise-as-a-sentence';
 import { noSeatYetSays, whenIsMyNextCheckIn, whatMyCheckInIsFor, theCompanysPriorities, asksWhatTheCompanyIsWorkingOn, isTheStrategyMoving, THE_REQUEST_STARTERS, howToAskForLeaveOrSpending } from './about-your-check-ins-and-the-company';
 import { Reply, rules, text, whyNot, picker, type Block, SourceBlock, NotReachedNow, notReachedNow } from './a-reply-is-a-payload-not-a-string';
@@ -10989,7 +10990,7 @@ export class AssistantService {
     /* Held for a seat keeps their own promises (decision 110, B3): only the seat limit stops, and only new participation. */
     const places: any[] = linkedUserId ? await (this.prisma as any).groundParticipant?.findMany?.({
       where: { userId: linkedUserId, ground: { organizationId, ...notAKeptCheckIn(kept) } },
-      select: { id: true, groundId: true, ground: { select: { label: true, status: true, initiatorId: true, initiator: { select: { firstName: true } } } } },
+      select: { id: true, groundId: true, user: { select: { firstName: true, lastName: true } }, ground: { select: { label: true, status: true, initiatorId: true, initiator: { select: { firstName: true } } } } },
     })?.catch?.(() => []) ?? [] : [];
     const elsewhere: any[] = who && !places.some((p) => !A_GROUND_IS_OVER.includes(p.ground?.status))
       ? await withoutCommitmentsFromGoalsNotToldYet(this.prisma, await this.prisma.commitment.findMany({ where: { organizationId, personExternalId: who, state: 'OPEN', ...notFromAKeptCheckIn(kept, 'sourceGroundId') }, orderBy: [{ statedAt: 'asc' }] }))
@@ -11002,7 +11003,7 @@ export class AssistantService {
       account.promises.forEach((x) => inTheAccounts.add(x.id));
       for (const p of account.promises.filter((x) => x.participantId === String(place.id) && x.theySaidIt && x.status === 'UNKNOWN')) {
         out.push({
-          id: p.id, text: String(p.action ?? '').trim() || p.text, whenSaid: p.whenSaid, createdAt: p.createdAt, ground: { label: String(place.ground?.label ?? 'your check-in') },
+          id: p.id, text: withoutItsMaker(String(p.action ?? ''), [place.user?.firstName, place.user?.lastName].filter(Boolean).join(' ')) || p.text, whenSaid: p.whenSaid, createdAt: p.createdAt, ground: { label: String(place.ground?.label ?? 'your check-in') },
           /* Who they were talking to in each: the lead who runs it, so "I'll send you the list" is read back as "send Amani the list" (R6-22). */
           toWhom: place.ground?.initiatorId && !runsIt ? place.ground?.initiator?.firstName ?? null : null,
         });

@@ -178,6 +178,9 @@ describe('a promise is said from the action the record keeps (D-17-R2-01)', () =
     expect(whatTheyCommittedTo('Within a week of receiving it.', 'p-george', null, [], 'Pay the Mto Mawe pump supplier within a week of finance receiving the invoice'))
       .toBe('pay the Mto Mawe pump supplier within a week of finance receiving the invoice');
   });
+  it('says it without his own name again, where an older record holds it in the action', () => {
+    expect(whatTheyCommittedTo('Within a week.', 'p-george', null, [], 'George Omondi will pay the pump supplier', 'George Omondi')).toBe('pay the pump supplier');
+  });
   it('reads their words where no action is kept', () => {
     expect(whatTheyCommittedTo('I will phone the supplier tomorrow.', 'p-george', null, [])).toBe('phone the supplier tomorrow');
   });

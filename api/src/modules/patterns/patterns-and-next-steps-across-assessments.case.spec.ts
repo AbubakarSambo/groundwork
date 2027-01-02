@@ -55,6 +55,11 @@ describe('what the record shows is counted from distinct items, never from one c
     expect(r.toAskNextTime).toEqual(['You said you would call q-1. What happened with it?', 'You said you would call q-2. What happened with it?', 'You said you would call q-3. What happened with it?']);
   });
 
+  it('a promise read with her own name in front is asked about without it', () => {
+    const one = seen(1, (a) => { a.promises = [item('r1.promises.1', 'I will call them', { byThePerson: true, whatTheWordsAre: 'promise', action: 'call them', clear: 'Amani Wekesa will call the school.' })]; });
+    expect(theRecordAcrossTime('p', [one]).toAskNextTime).toContain('Last time you said you would call the school. Did it happen?');
+  });
+
   it('a report with no record id is not counted: the record owns a promise\'s state', () => {
     const noId = [1, 2].map((n) => seen(n, (a) => { a.comparedWithLastTime.promisesDue = [item(`d${n}`, 'I did not ask Grace', { outcome: 'not kept' })]; }));
     expect(record(noId).patterns).toEqual([]);

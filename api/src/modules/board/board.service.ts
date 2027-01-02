@@ -2378,7 +2378,7 @@ export class BoardService {
           const text = cleanText(c.text);
           const mark = theMarkOf({ type: 'COMMITMENT', text, recallBased: false, participantId: pid } as any, whoAdded);
           /* Not kept word for word: said in our voice from the promise, never an empty "has made a commitment". */
-          const clause = c.saidWordForWord === true ? null : whatTheyCommittedTo(text, pid, me?.id ?? null, myNames, (c as any).action ?? null);
+          const clause = c.saidWordForWord === true ? null : whatTheyCommittedTo(text, pid, me?.id ?? null, myNames, (c as any).action ?? null, pid === me?.id ? myNames[0] ?? null : nameOf(pid));
           return {
             at: new Date(c.createdAt ?? 0).getTime(),
             line: {

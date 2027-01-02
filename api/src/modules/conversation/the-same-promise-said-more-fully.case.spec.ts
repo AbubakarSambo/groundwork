@@ -12,7 +12,7 @@ async function run(stored: any[], extracted: any[], said: string[]) {
   const fake: any = {
     prisma: {
       /* The promises come from the conversation's assessment now (one source, 1 November 2026), not a call of the writer's own. */
-      checkIn: { findUnique: async () => ({ groundId: 'g', sessionNumber: 1, participantId: 'p', sessionReport: anAssessmentHolding({ promises: extracted }), turns: said.map((content) => ({ content })) }) },
+      checkIn: { findUnique: async () => ({ groundId: 'g', sessionNumber: 1, participantId: 'p', participant: { user: { firstName: 'Amani', lastName: 'Wekesa' } }, sessionReport: anAssessmentHolding({ promises: extracted }), turns: said.map((content) => ({ content })) }) },
       groundCommitment: {
         create: async ({ data }: any) => { created.push(data); return { id: `n${created.length}` }; },
         findMany: async () => rows,
@@ -50,6 +50,10 @@ describe('the same promise said short and then whole is one row (request 96)', (
     expect(r.updated[0].data.text).toBe(WHOLE.action);
     expect(r.updated[0].data.statedInSession).toBeUndefined();
     expect(r.updated[0].data.saidWordForWord).toBe(true);
+  });
+  it('its clear action is kept without her name in front, which every reader has already said', async () => {
+    const r = await run([], [{ ...WHOLE, clear: 'Amani Wekesa will deliver the cookers to Tuskys on 9 October.' }], SAID);
+    expect(r.created[0]).toMatchObject({ text: WHOLE.action, action: 'Deliver the cookers to Tuskys on 9 October' });
   });
   it('two different promises stay two', async () => {
     const r = await run([], [SHORT, { action: 'I will send the van to Mombasa', when: 'on Friday', outcome: null }], SAID);

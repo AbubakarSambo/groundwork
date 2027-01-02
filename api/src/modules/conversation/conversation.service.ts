@@ -9447,6 +9447,7 @@ ${told}` : '';
       where: { id: checkInId },
       select: {
         groundId: true, sessionNumber: true, participantId: true, sessionReport: true,
+        participant: { select: { user: { select: { firstName: true, lastName: true } } } },
         turns: { where: { role: TurnRole.PERSON }, orderBy: { createdAt: 'asc' }, select: { content: true, stage: true, createdAt: true } },
       },
     });
@@ -9461,7 +9462,8 @@ ${told}` : '';
     /* Only their own promises: one whose subject is a customer or a colleague is that person's (Hafsah's point 13, Release 1). */
     /* And on a "Collect what's owed" check-in with Release 2 on: a client's promise to pay is filed on the bill as the client's (the-collections-record). */
     const somebodyElses = (await theReleaseOneSalesBoardIsOnFor(this.prisma, row.groundId)) || (await aCollectionsCheckInWithRelease2(this.prisma, row.groundId)) ? aPromiseSomebodyElseMade : () => false;
-    const keep = theOnesToKeep(Array.isArray(read?.commitments) ? read.commitments : []).filter((c) => !somebodyElses(c.action));
+    const maker = [row.participant?.user?.firstName, row.participant?.user?.lastName].filter(Boolean).join(' ');
+    const keep = theOnesToKeep(Array.isArray(read?.commitments) ? read.commitments : [], maker).filter((c) => !somebodyElses(c.action));
     if (!keep.length) return;
 
     const theirs = await this.prisma.groundCommitment.findMany({

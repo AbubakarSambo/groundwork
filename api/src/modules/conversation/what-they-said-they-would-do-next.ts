@@ -67,7 +67,7 @@ export const READ_WHAT_THEY_PROMISED = [
   '  - Keep their punctuation and their quotation marks exactly as they typed them. Never add marks, never take theirs away, and never change double marks to single ones or single to double.',
   '  - `when` is the timing exactly as they said it: "next week", "by Friday", "before the end of the month". Leave it out if they gave none. NEVER convert it to a date.',
   '  - `outcome` only where they said what it is for. Leave it out otherwise.',
-  '  - `clear` is the same promise as one short, plain action a colleague could read on its own: the verb, the thing, the person or customer by name, and the time if they gave one ("Confirm the delivery time with Mrs Achola on Friday"). Put the names and things in place of "her", "them", "it", "that" and "then", from the question and their answers. Never add anything they did not say.',
+  '  - `clear` is the same promise as one short, plain action a colleague could read on its own. It begins with the verb, never with who will do it: the verb, the thing, the person or customer by name, and the time if they gave one ("Confirm the delivery time with Mrs Achola on Friday"). Put the names and things in place of "her", "them", "it", "that" and "then", from the question and their answers. Never add anything they did not say.',
   '  - Two sentences about the same action are ONE item.',
   '  - An empty list is the right answer for a session where somebody committed to nothing.',
 ].join('\n');
@@ -109,7 +109,7 @@ export function worthWritingDown(c: ACommitmentTheyMade): boolean {
 export const HOW_MANY_FROM_ONE_SESSION = 6;
 
 /** The rows to write, deduped inside the session and capped, in the order they said them. */
-export function theOnesToKeep(commitments: ACommitmentTheyMade[]): ACommitmentTheyMade[] {
+export function theOnesToKeep(commitments: ACommitmentTheyMade[], maker?: string | null): ACommitmentTheyMade[] {
   const kept: ACommitmentTheyMade[] = [];
   for (const c of commitments ?? []) {
     if (!worthWritingDown(c)) continue;
@@ -118,7 +118,7 @@ export function theOnesToKeep(commitments: ACommitmentTheyMade[]): ACommitmentTh
     /* The places are for new promises: one on record said again is that promise, not a new one, so it takes none (retest 48, D-03-R47-02:
        six old promises said again left the spare tap, the gutter check and the spare float unwritten). */
     if (!c.sameAs && kept.filter((k) => !k.sameAs).length >= HOW_MANY_FROM_ONE_SESSION) continue;
-    kept.push({ action: c.action.trim(), clear: aClearAction(c.clear), outcome: c.outcome?.trim() || null, when: c.when?.trim() || null, saidAt: c.saidAt ?? null, sameAs: c.sameAs ?? null });
+    kept.push({ action: c.action.trim(), clear: aClearAction(c.clear, maker), outcome: c.outcome?.trim() || null, when: c.when?.trim() || null, saidAt: c.saidAt ?? null, sameAs: c.sameAs ?? null });
   }
   return kept;
 }
@@ -141,9 +141,24 @@ export function openSince(
   return { sessionsOpen, restated, say: `open ${sessions}, said again in ${restated} of them` };
 }
 
+/**
+ * A promise's action without the one who made it in front: "call the school" for "Musa Kiprono will call the school", so a sentence that has named
+ * them does not name them again ("Musa Kiprono said they would musa Kiprono will call the school", 2 January 2027). Null where their name is
+ * the subject in any other way ("Musa circulates the minutes"), which cannot follow "would".
+ */
+export function withoutItsMaker(action: string, maker: string | null | undefined): string | null {
+  const t = action.trim();
+  const name = String(maker ?? '').trim();
+  const inFront = [name, name.split(/\s+/)[0]].find((n) => n && t.toLowerCase().startsWith(`${n.toLowerCase()} `));
+  if (!inFront) return t;
+  const rest = t.slice(inFront.length).trim();
+  const verb = rest.replace(/^(?:will|would|is going to|has to|needs to|is to|must|to)\s+/i, '');
+  return verb === rest ? null : verb;
+}
+
 /** The clear action the model gave, kept only when it reads as one: a verb first, at most twenty-five words, no "her", "them" or "that" left with nothing named. */
-export function aClearAction(clear: string | null | undefined): string | null {
-  const t = String(clear ?? '').replace(/\s+/g, ' ').trim().replace(/[.!]+$/, '');
+export function aClearAction(clear: string | null | undefined, maker?: string | null): string | null {
+  const t = withoutItsMaker(String(clear ?? '').replace(/\s+/g, ' ').trim().replace(/[.!]+$/, ''), maker) ?? '';
   if (t.length < 6 || t.split(' ').length > 25) return null;
   if (/^(?:i|we)\b/i.test(t)) return null;
   if (/\b(?:with|to|for|on|call|ask|tell|email|confirm)\s+(?:her|him|them|it|that)\b/i.test(t) && !/\b[A-Z][a-z]+/.test(t.slice(1))) return null;

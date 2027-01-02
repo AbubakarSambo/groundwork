@@ -45,6 +45,15 @@ describe('a promise is kept as a clear action, beside their words', () => {
     expect(theOnesToKeep([{ action: 'I need to confirm that with Mrs. Achola', clear: 'Confirm the delivery date with Mrs Achola', when: 'tomorrow' }])[0]).toMatchObject({ clear: 'Confirm the delivery date with Mrs Achola' });
   });
 
+  /* "Amani Wekesa said they would amani Wekesa will call the school": in the report and on the board in 11 of 18 live chats (2 January 2027). */
+  it('never begins with the one who made it, whose name is said before it wherever it is read', () => {
+    expect(aClearAction('Amani Wekesa will call the school on 12 January.', 'Amani Wekesa')).toBe('Call the school on 12 January');
+    expect(aClearAction('Amani will call the school on 12 January.', 'Amani Wekesa')).toBe('Call the school on 12 January');
+    expect(aClearAction('Amani Wekesa circulates the minutes', 'Amani Wekesa')).toBeNull();
+    expect(aClearAction('Confirm Grace will come to the school', 'Amani Wekesa')).toBe('Confirm Grace will come to the school');
+    expect(READ_WHAT_THEY_PROMISED).toContain('It begins with the verb, never with who will do it');
+  });
+
   it('every page shows the clear action where there is one, and their words where there is not', () => {
     const said = onePromiseOneState([
       { id: 'c1', groundId: 'g', participantId: 'p', text: 'Need to confirm that with Mrs. Achola.', whenSaid: null, status: 'UNKNOWN', action: 'Confirm the delivery date with Mrs Achola', createdAt: new Date('2026-10-14') },

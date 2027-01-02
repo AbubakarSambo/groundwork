@@ -1,5 +1,6 @@
 import { theDayItEnded } from '../conversation/what-happened-to-what-they-said';
 import { mayBeQuoted, whatTheyNowSaySaid } from '../conversation/their-words-as-said';
+import { withoutItsMaker } from '../conversation/what-they-said-they-would-do-next';
 import { whenItWasSaid, type ARowItWasSaidIn } from '../grounds/when-it-was-said';
 import { aWeekdayWithItsDate } from '../board/a-day-said-in-full';
 import { theThingWaitedFor } from '../board/a-wait-said-in-full';
@@ -275,8 +276,9 @@ const SECOND_PERSON_WORD = /\b(?:you|your|yours|yourself|yourselves)\b/i;
  * turned, because they take no verb after them. A line with "I" or "we" in it still cannot be said in our voice.
  */
 const OBJECT_FIRST_PERSON = /\b(?:me|my|myself)\b/gi;
-export function inOurVoice(what: string | null | undefined, aboutThem?: 'you' | 'them'): string | null {
-  const trimmed = String(what ?? '').trim();
+/** `maker` is the name of the one who made it, which comes off the front as an "I will" does: a record from before 2 January 2027 may hold it. */
+export function inOurVoice(what: string | null | undefined, aboutThem?: 'you' | 'them', maker?: string | null): string | null {
+  const trimmed = withoutItsMaker(String(what ?? ''), maker);
   if (!trimmed) return null;
   const continuing = FIRST_PERSON_CONTINUING.exec(trimmed);
   /* "going to continue with that", kept without its "I" (item 21, the support desk board): "You committed to going to continue with that." */
@@ -327,7 +329,7 @@ export function inOurVoice(what: string | null | undefined, aboutThem?: 'you' | 
  */
 export function aCommitmentSaid(
   c: {
-    who: string; what: string; action?: string | null; when: string | null; statedInSession: number | null; saidIn?: string | null; statedOn?: string | null; statedAt?: Date | string | null; restatedIn: number[];
+    who: string; /** Their name, where `who` is "You". */ maker?: string | null; what: string; action?: string | null; when: string | null; statedInSession: number | null; saidIn?: string | null; statedOn?: string | null; statedAt?: Date | string | null; restatedIn: number[];
     status: string; theySaidIt: boolean; settledBy?: string | null; settledWords?: string | null; settledAt?: Date | string | null; settledWordsOn?: Date | string | null; settledByWho?: string | null; fromAPaste?: boolean; leadLabel?: string;
     saidWordForWord?: boolean; whenSaidWordForWord?: boolean;
     /** Somebody else said it happened (board/somebody-said-it-happened.ts): who, the day, and their words where this reader may read them. */
@@ -362,11 +364,12 @@ export function aCommitmentSaid(
   /* What they said they would do, said about them where it is not in their own marks: the promise as a clear action where the record
      holds one, so "I will check their papers" is said as what "their" meant, "check the papers for the two vessels" (D-216). */
   const ourWords = quoteWhat ? c.what : String(c.action ?? '').trim() || c.what;
-  const clause = inOurVoice(ourWords, who === 'You' ? 'you' : 'them');
+  const maker = c.maker ?? who;
+  const clause = inOurVoice(ourWords, who === 'You' ? 'you' : 'them', maker);
   /* The clear action the record holds, where it says more than their words do. */
   const squashed = (t: string) => t.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
   const theClearAction = String(c.action ?? '').trim() && squashed(String(c.action)) !== squashed(String(c.what ?? '')) ? String(c.action).trim() : '';
-  const clauseOfTheAction = theClearAction ? inOurVoice(theClearAction, who === 'You' ? 'you' : 'them') : '';
+  const clauseOfTheAction = theClearAction ? inOurVoice(theClearAction, who === 'You' ? 'you' : 'them', maker) : '';
   /* The time is already said when every word of it is in their words, in any order (live copy, 21 November: "Monday morning... Wednesday"
      beside "call her monday morning, if nothing ill go to their westlands office wednesday" was said a second time on the end). */
   /* Read on the words that tell the time where it has any: "within a week of receiving it" is already said by "pay the supplier within a
@@ -1096,7 +1099,7 @@ export function theCommitmentsAsThePromisesStand(
     const kept = fresh ? { ...row, saidHappened: fresh } : row;
     const c = p ? { ...kept, what: p.text, ...(p.whenSaid !== undefined ? { when: p.whenSaid } : {}), ...(p.action !== undefined ? { action: p.action } : {}), status: p.status, settledBy: p.settledBy, settledWords: p.settledWords ?? null, settledAt: p.settledAt, settledByWho: p.settledByWho ?? null, settledWordsOn: p.settledWordsOn ?? null } : kept;
     return c && typeof c.what === 'string' && typeof c.who === 'string' && typeof c.theySaidIt === 'boolean'
-      ? theirOwnAsYou({ ...c, say: aCommitmentSaid({ ...theirOwnAsYou(c, opts.readerParticipantId), restatedIn: c.restatedIn ?? [], saidHappened: c.saidHappened }, sessionsSoFar) }, opts.readerParticipantId)
+      ? theirOwnAsYou({ ...c, say: aCommitmentSaid({ ...theirOwnAsYou(c, opts.readerParticipantId), maker: c.who, restatedIn: c.restatedIn ?? [], saidHappened: c.saidHappened }, sessionsSoFar) }, opts.readerParticipantId)
       : c;
   }) as ACommitmentOverTime[];
 }
