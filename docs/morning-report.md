@@ -1,5 +1,13 @@
 # Morning report
 
+## 2 January 2027: "I do not know" is remembered from before the new conversation too (behind the test switch)
+
+When somebody says they do not know something, they are not asked it again on a later day. The new conversation and today's conversation keep that answer in different places, and the new one read only its own. So in everybody's first check-in after the change, Groundwork could have asked again for what they had already said they do not know. It now reads both places, and leaves out what they have answered since. Nine check-ins by eight people hold such an answer today.
+
+How it meets the five rules. One, the cause was that one of the two places was never read. Two, this adds a few lines and removes none, because the older answers are kept only in the older form. Three, what is still not known across their sessions is worked out by the one function that already does it. Four, no words are matched. Five, a test plays somebody with an older check-in, in the opening and in the next message.
+
+**Tell Hafsah this**: when the new conversation is switched on, people will not be asked again for what they have already said they do not know.
+
 ## 2 January 2027: one decision on who gets the new conversation (behind the test switch)
 
 With the test switch on, every check-in was given the new conversation's instructions, but the new conversation does not take all of them. Somebody asked to clarify something, or somebody correcting an earlier session, was answered the old way from instructions that no longer said what had been questioned. No run showed it, because none of the played chats is one of those. Nobody real met it, because the switch works only in tests.

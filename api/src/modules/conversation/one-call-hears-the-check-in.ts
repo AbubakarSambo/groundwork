@@ -1,7 +1,8 @@
 import { houseStyle, type ChatTurn } from './anthropic.service';
 import { SESSION_CLOSE_MARKER } from './the-close-marker';
 import { PASS_IT_ON_MARKER, THEY_CORRECTED_ME_MARKER } from './prompt-library';
-import { nothingYet, type Claim, type WhatWeHave } from './what-we-have-so-far';
+import { acrossTheirSessions, nothingYet, type Claim, type WhatWeHave } from './what-we-have-so-far';
+import type { AField } from './what-a-complete-answer-holds';
 
 /**
  * ONE CALL HEARS THE CHECK-IN (1 January 2027). Until now one read noted what somebody said, a planner chose the next question from the lead's
@@ -131,9 +132,14 @@ export function theListSoFar(soFar: WhatWeHave | null): string {
   ].filter(Boolean).join('\n');
 }
 
-/** What they said on an earlier day that they do not know, for the opening and for every message after it: it is their answer, and it holds from one day to the next. */
-export function whatTheyCouldNotSayBefore(earlier: (WhatWeHave | null)[]): string {
-  const said = [...new Set(earlier.flatMap((w) => (w?.items ?? []).flatMap((i) => i.notKnown.map((n) => `- About ${i.item}: ${n}`))))];
+/** What they said on an earlier day that they do not know, for the opening and for every message after it: it is their answer, and it holds from one day to the next. The one call keeps it with each thing;
+ * a check-in heard the other way keeps the id of what the lead wants from everybody (`theLeadsFields`), less what they have answered since. */
+export function whatTheyCouldNotSayBefore(earlier: (WhatWeHave | null)[], theLeadsFields: readonly Pick<AField, 'id' | 'asks'>[]): string {
+  const ruledOut = acrossTheirSessions(earlier, null).cannotSay ?? [];
+  const said = [...new Set([
+    ...earlier.flatMap((w) => (w?.items ?? []).flatMap((i) => i.notKnown.map((n) => `- About ${i.item}: ${n}`))),
+    ...theLeadsFields.filter((f) => ruledOut.includes(f.id)).map((f) => `- ${f.asks}`),
+  ])];
   return said.length ? ['ON AN EARLIER DAY THEY SAID THEY DO NOT KNOW THESE. That is their answer. Do not ask for any of them, in your opening or later, unless they tell you something new about that thing today. They never said they would find out, so do not ask whether they have.', ...said].join('\n') : '';
 }
 

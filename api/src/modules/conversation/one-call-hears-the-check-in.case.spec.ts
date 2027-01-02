@@ -256,6 +256,24 @@ describe('"I do not know" holds', () => {
     expect(opening).not.toContain('by when\n');
     expect(opening).toContain('do not ask whether they have');
   });
+
+  it('on a day heard the other way too, where it was kept as what the lead wants from everybody, unless he has answered it since', async () => {
+    const h = musa('The print button works again.', [turnOf()]);
+    const find = h.s.prisma.ground.findUnique;
+    const fields = [{ id: 'cost', asks: 'What does the repair cost?' }, { id: 'owner', asks: 'Who signs for it?' }, { id: 'when', asks: 'When did it arrive?' }];
+    h.s.prisma.ground.findUnique = jest.fn(async (q: any) => ({ ...(await find(q)), whatACompleteAnswerHolds: fields }));
+    h.s.prisma.checkIn.findMany = jest.fn(async (q: any) => (q?.select?.whatWeHave ? [
+      { id: 'ci0', whatWeHave: { ...nothingYet(), cannotSay: ['cost', 'owner'] } }, { id: 'ci00', whatWeHave: { ...nothingYet(), filled: ['owner'] } },
+    ] : []));
+    await h.send();
+    const opening = await h.s.composeSystemPrompt(await h.s.prisma.checkIn.findUnique({ where: { id: 'ci1' } }), undefined, { forTheOpener: true });
+    for (const told of [h.ours()[0].system, opening]) {
+      expect(told).toContain('THEY SAID THEY DO NOT KNOW THESE');
+      expect(told).toContain('- What does the repair cost?');
+      expect(told).not.toContain('Who signs for it?');
+      expect(told).not.toContain('When did it arrive?');
+    }
+  });
 });
 
 describe('the opening', () => {
