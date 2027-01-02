@@ -1,5 +1,13 @@
 # Morning report
 
+## 2 January 2027: nobody is asked what their job is when they have already said it (LIVE)
+
+On the first day of a test chat, somebody said what they look after without being asked about their job. On a later day Groundwork still asked them to confirm their job, because it only checked whether it had asked. It now also checks what they said.
+
+How it meets the five rules. One, the cause was that the question looked at whether it was asked and not at whether it was answered. Two, it uses the record that was already kept, and nothing new is stored. Three, what somebody said of their job is read from the one row their first check-in keeps. Four, nothing is matched by words: the row holds the name of the job or what they look after, or it does not. Five, the specs about the role question pass, with a new case for somebody who was never asked, and one for somebody who only said what gets in their way, who is still asked.
+
+**Tell Hafsah this**: somebody who has told us their job in their first check-in is not asked to confirm it later.
+
 ## 2 January 2027: an amount keeps the currency it was said in, and no other (LIVE)
 
 In one of the 54 chats of the second run, somebody said a repair costs 38,000, and the board said KES 38,000. Nobody had said a currency. The cause was our own instruction, which told the model to write every amount "with its currency sign". It now says to write the sign only where the currency was said, or the item already holds it.

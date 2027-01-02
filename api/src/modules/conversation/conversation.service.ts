@@ -176,6 +176,7 @@ import {
   ROLE_CONFIRMATION_READ_PROMPT, ROLE_CONFIRMATION_READ_SCHEMA,
   theRoleConfirmationVerdict, aFunctionThatMayBeUsed, theStatedRole, theKindOfWorkAgrees, type DetectionResult,
 } from '../board/function-detection';
+import { NOT_NAMED_YET } from '../suites/correct-their-job';
 import { RoleFunction } from '../board/role-maps';
 import { whoOpenedThis } from './who-opened-this';
 import { documentWhereFor } from '../documents/who-can-see-a-document';
@@ -10682,9 +10683,13 @@ ${told}` : '';
   private async roleConfirmationBlockFor(participantId: string, fn: string | null, _confidence: number | null, _sessionNumber: number): Promise<string> {
     if (!fn) return '';
     const participant = await this.prisma.groundParticipant
-      .findUnique({ where: { id: participantId }, select: { detectedFunctionConfirmedAt: true, ground: { select: { kindOfWork: true } } } as any })
+      .findUnique({ where: { id: participantId }, select: { detectedFunctionConfirmedAt: true, userId: true, ground: { select: { kindOfWork: true, organizationId: true } } } as any })
       .catch(() => null) as any;
     if (!needsRoleConfirmation({ fn: fn as RoleFunction }, participant?.detectedFunctionConfirmedAt ?? null, participant?.ground?.kindOfWork ?? null)) return '';
+    /* Their first check-in kept what they said of their job, asked or not. Where it holds the name of the job or what they look after, nothing is left to ask. */
+    const job: any = participant?.userId && participant.ground?.organizationId
+      ? await theirJobAsKept({ prisma: this.prisma as any, anthropic: this.anthropic as any }, participant.userId, participant.ground.organizationId) : null;
+    if (job?.owns || (job?.roleName && job.roleName !== NOT_NAMED_YET)) return '';
 
     /*
      * ASKED ONCE, EVER (Msingi R5-12: Lerato's role was asked four times across her check-ins). The turn that asked is marked as it is
