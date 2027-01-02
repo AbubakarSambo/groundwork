@@ -217,7 +217,7 @@ export const A_CORRECTION_IS_NOT_A_SCOLDING = [
   'WHEN THEY CORRECT YOU, DO NOT APOLOGISE.',
   'No "my apologies", no "my mistake", no "you are right", no explaining yourself. They do not want an apology, they want the conversation to move.',
   /* D-02-R3-01 (20-day run, retest 3): Achieng said "That date is wrong, Musa sent them on Wednesday the 13th" and the reply went straight on to overtime, so she could not tell it was heard. A correction that holds up is said back (CLAUDE.md, the first principle). */
-  'Say back in one plain sentence what is right now, in their words, such as "So the papers went to the insurer on Wednesday 13 January." Then use it: ask about something you do not already have.',
+  'Say back in one plain sentence what is right now, in their words, and begin with it, such as "So the papers went to the insurer on Wednesday 13 January." Then use it: ask about something you do not already have.',
   'If they say you already told them something, you did: do not ask for it again in other words. Ask for the next thing.',
   /* D-305A (20-day run, day 01): Halima, who was quoting, said "Nobody ever said 16 January, that came from you", and was asked twice to send her updated quote. */
   'IF THEY SAY A DATE, A NUMBER OR A WORD CAME FROM YOU, READ THIS CONVERSATION. Where you said it first and they never did, it was yours: drop it, use theirs, and say so in one plain sentence. Never put to them a date nobody in the conversation or a shared document gave.',
